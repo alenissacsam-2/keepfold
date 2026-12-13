@@ -45,12 +45,12 @@ onJobEnd.push((j) => {
   if (j.name === 'Start at login' && !j.error) toast.ok('The receiver now starts at login.');
 });
 
-function Computer({ rows, hm }: { rows: Row[]; hm: string }) {
+function Computer({ rows, hm, at }: { rows: Row[]; hm: string; at: string }) {
   // at most one primary on the board: the first Check or Failed row's first fix
   const lead = rows.findIndex((r) => (r.state === 'warn' || r.state === 'bad') && (r.import?.length || r.login_hint || r.resume || r.fix || r.install));
   return (
     <Card title="This computer" id="computer"
-      note={<>checked <span className="num">{hm}</span></>}
+      note={<>Checked <DateLabel ts={at} words={hm} /></>}
       action={<Button variant="quiet" onClick={() => loadSection('status', true)}>Check again</Button>}>
       {rows.length === 0 && <p className="pad soft">Nothing to check yet. Check again in a moment.</p>}
       {rows.map((r, i) => {
@@ -270,7 +270,7 @@ function Status({ d }: { d: Data }) {
   const wn = d.whats_new ?? {};
   const [hidden, setHidden] = useState(false); // Got it or Close folded the card away
   const [manual, setManual] = useState(false); // Updates' What's new opened this version's card
-  const h = useMemo(() => { const t = new Date(); return `${pad2(t.getHours())}:${pad2(t.getMinutes())}`; }, [d]);
+  const [h, at] = useMemo(() => { const t = new Date(); return [`${pad2(t.getHours())}:${pad2(t.getMinutes())}`, t.toISOString()]; }, [d]);
   const pending = !!wn.show?.length && !hidden;
   const entries = pending ? wn.show! : manual && wn.current ? [wn.current] : null;
   const toH1 = () => { setHidden(true); setManual(false); (document.querySelector('#s-status h1') as HTMLElement | null)?.focus(); };
@@ -286,7 +286,7 @@ function Status({ d }: { d: Data }) {
           }} />
       )}
       <Problem rows={d.rows ?? []} />
-      <Computer rows={d.rows ?? []} hm={h} />
+      <Computer rows={d.rows ?? []} hm={h} at={at} />
       <Work rows={d.rows ?? []} />
       <Edition />
       {!d.first_run && <ChatImport on={d.chat_import !== false} />}

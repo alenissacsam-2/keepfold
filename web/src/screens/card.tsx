@@ -7,7 +7,7 @@ import '../r3d.css';
 /* R3d: the card, the lifecycle chip and the empty line that Status, What AI apps were told, the notes folder, About you,
    Business, Updates and What's new share.
 
-   Card: one IndexCard per object (a paper card, the rod-hole notch). Its heading line keeps the old board's hooks
+   Card: one IndexCard per object (a paper card, the rod-hole notch). Its heading line goes through IndexCard's head prop (the crease rule and the rod-hole come from the primitive) and keeps the old board's hooks
    (`.board`, `.board-band`, the h2's id `${id}-h`) so every test id and role holds. Rows inside (SettingsRow, Row,
    the screen's own fields) are split by inset hairlines (r3d.css), never a card in a card.
    LifeChip: one of the six lifecycle words as shape plus word, in ink (never colour alone, never vermilion).
@@ -19,12 +19,14 @@ export function Card({ title, note, action, id, className, boxRef, headRef, chil
 }) {
   return (
     <IndexCard as="section" ref={boxRef as Ref<HTMLDivElement>} className={`board r3-card${className ? ' ' + className : ''}`} id={id}
-      aria-labelledby={id ? `${id}-h` : undefined}>
-      <div className="board-band">
-        <h2 id={id ? `${id}-h` : undefined} tabIndex={headRef ? -1 : undefined}>{title}</h2>
-        {note != null && <span className="board-note">{note}</span>}
-        {action}
-      </div>
+      aria-labelledby={id ? `${id}-h` : undefined}
+      head={(
+        <div className="board-band">
+          <h2 id={id ? `${id}-h` : undefined} tabIndex={headRef ? -1 : undefined}>{title}</h2>
+          {note != null && <span className="board-note">{note}</span>}
+          {action}
+        </div>
+      )}>
       {children}
     </IndexCard>
   );

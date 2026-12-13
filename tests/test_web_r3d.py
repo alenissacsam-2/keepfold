@@ -206,8 +206,8 @@ def test_screenshots_of_the_r3d_screens(tmp_path, url, name):
     base = [READY, until(ready, 8000), *pre, wait(600)]
     phone = list(base)
     for scheme in ("light", "dark"):
-        for tag, h in (("phone", 844), ("phone-tall", 2400)):
-            phone += [{"op": "media", "features": [{"name": "prefers-color-scheme", "value": scheme}]}, {"op": "viewport", "w": 390, "h": h}, wait(500),
+        for tag, w, h in (("phone", 390, 844), ("phone-tall", 390, 2400), ("phone375", 375, 2400)):
+            phone += [{"op": "media", "features": [{"name": "prefers-color-scheme", "value": scheme}]}, {"op": "viewport", "w": w, "h": h}, wait(500),
                       {"op": "shot", "path": str(SHOTS / f"{name}-{tag}-{scheme}.png")}]
     TD.clean(run_page(tmp_path, url + "#" + section, phone, init=init, limit=150, dpr=3))
     desk = base + [{"op": "media", "features": [{"name": "prefers-color-scheme", "value": "light"}]}, {"op": "viewport", "w": 1440, "h": 900}, wait(500),
