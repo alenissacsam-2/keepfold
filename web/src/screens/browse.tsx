@@ -1,0 +1,340 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Board, State } from '../Board';
+import Button from '../Button';
+import HistoryRows, { importTicked, type History } from '../HistoryRows';
+import Pre from '../Pre';
+import SettingsRow from '../SettingsRow';
+import Torn from '../Torn';
+import { api, reopen } from '../api';
+import { job, post } from '../actions';
+import { SavedMark, announceLater, toast, useSaved } from '../feedback';
+import { LastAction } from '../lastaction';
+import { loadSection } from '../lifecycle';
+import { daysAgo } from '../ago';
+import { Pick } from './llm';
+import '../browse.css';
+
+/* R8 Browsing (INVENTORY R8, S-5). PRIVACY: this page shows counts and states, never a page title, an address or a search. The one
+   exception is the chat titles under "Chats kept private", and only while that board is unlocked. So every field below is read by
+   name from the answer (never spread), and nothing here is written to a toast, a live region or the console except fixed words and
+   numbers. The three domain lists are the user's own settings, not browsing records. */
+type Settings = {
+  available?: boolean; visible_to_claude?: boolean; private_mcp?: boolean; categories?: string[]; audience?: Record<string, string>;
+  deny?: string[]; allow?: string[]; private?: string[]; auto_import_hours?: number;
+};
+type Cloud = {
+  cloud_processing?: boolean; provider?: string | null; model?: string | null; base_url?: string | null; api_key_env?: string | null;
+  key_set?: boolean; presets: string[]; runs: { ts?: string; provider?: string; model?: string; items?: number; chars?: number; skipped?: number }[];
+};
+type Login = { supported?: boolean; exists?: boolean; command?: string };
+type Data = { available?: boolean; settings?: Settings; last_processed?: string | null; login: Login; history?: History; cloud?: Cloud };
+
+const CATEGORY_NAMES: Record<string, string> = { adult: 'Adult', health: 'Health', money: 'Money and banking', betting: 'Betting', dating: 'Dating', sexuality: 'Sexuality', drugs: 'Drugs', selfharm: 'Self-harm' };
+const AUDIENCE = [{ value: 'skip', label: 'Don\'t save' }, { value: 'local', label: 'Local AI only' }, { value: 'cloud', label: 'Cloud AI apps can read' }];
+const PROVIDERS: Record<string, string> = { openai: 'OpenAI', openrouter: 'OpenRouter', gemini: 'Google Gemini', anthropic: 'Anthropic', custom: 'Custom (OpenAI-compatible)' };
+const LOGIN_HINT = 'New history comes in only while Keepfold runs. Start the receiver at login to keep it going in the background.';
+const reload = () => loadSection('browse');
+const saved = (r: unknown) => { if (r) { toast.ok('Saved.'); void reload(); } };
+
+// the help line under a field is tied to it by aria-describedby
+function Field({ id, label, help, children }: { id: string; label: string; help?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="bro-field">
+      <label htmlFor={id}>{label}</label>
+      {children}
+      {help && <p className="bro-help" id={`${id}-help`}>{help}</p>}
+    </div>
+  );
+}
+
+function Privacy({ s }: { s: Settings }) {
+  const cats = s.categories ?? [];
+  const [vis, setVis] = useState(s.visible_to_claude === true);
+  const [local, setLocal] = useState(s.private_mcp === true);
+  const [aud, setAud] = useState<Record<string, string>>(() => Object.fromEntries(cats.map((c) => [c, (s.audience ?? {})[c] || 'local'])));
+  const [lists, setLists] = useState({ deny: (s.deny ?? []).join('\n'), allow: (s.allow ?? []).join('\n'), private: (s.private ?? []).join('\n') });
+  const save = async () => saved(await post('/api/browse/settings', {
+    visible_to_claude: vis, private_mcp: local, audience: Object.fromEntries(cats.map((c) => [c, aud[c]])),
+    deny: lists.deny, allow: lists.allow, private: lists.private,
+  }));
+  const list = (k: 'deny' | 'allow' | 'private', id: string, label: string, help: string) => (
+    <Field id={id} label={label} help={help}>
+      <textarea id={id} className="bro-area" rows={6} spellCheck={false} placeholder="example.com" aria-describedby={`${id}-help`}
+        value={lists[k]} onChange={(e) => setLists({ ...lists, [k]: e.target.value })} />
+    </Field>
+  );
+  return (
+    <Board title="Privacy" id="b-privacy" action={<Button variant="primary" aria-label="Save: Privacy" onClick={save}>Save</Button>}>
+      <SettingsRow id="b-vis" label="Cloud AI apps can read"
+        detail="Off (the default): browsing goes only to private pages that Obsidian and local models read; no cloud AI app (Claude, Gemini, ChatGPT, Cursor…) sees it. On: Keepfold also writes pages that cloud AI apps read through Keepfold: your topics and time, interest lines in your journal, and the sites you visit with their page titles, the searches that led to them and the searches made on them. That covers all your browsing except the categories below set to Local AI only (or Don't save), which never reach a cloud AI app."
+        check={{ checked: vis, onChange: setVis, local: true }} />
+      <SettingsRow label="Sensitive categories"
+        detail="Don't save: dropped before anything is stored. Local AI only: kept on your private pages; only models on this computer read them. Cloud AI apps can read: treated like the rest of your browsing, so cloud AI apps read its sites, page titles and searches while the switch above is on." />
+      {cats.map((c) => (
+        <SettingsRow key={c} label={CATEGORY_NAMES[c] || c}
+          actions={<Pick id={`b-aud-${c}`} name={CATEGORY_NAMES[c] || c} value={aud[c]} onChange={(v) => setAud({ ...aud, [c]: v })} groups={[{ items: AUDIENCE }]} />} />
+      ))}
+      <SettingsRow id="b-local" label="Local AI access (LM Studio only)"
+        detail="Off (the default). On: Connect AI apps offers LM Studio a private search over all your browsing, private pages included. It runs only with a model on this computer; no other app is ever given it."
+        check={{ checked: local, onChange: setLocal, local: true }} />
+      <SettingsRow label="Domain lists" detail="One domain per line; a domain covers its subdomains." />
+      <div className="bro-stack">
+        {list('deny', 'b-deny', 'Never record', 'These sites are dropped before anything is stored.')}
+        {list('allow', 'b-allow', 'Only record', 'When not empty, every other site is dropped.')}
+        {list('private', 'b-private', 'Private only', 'Kept, but only on your private pages.')}
+      </div>
+    </Board>
+  );
+}
+
+/* A table that stacks under 720 px: each row becomes its first cell as a line and the rest as a sub line. The roles are written out
+   because a table drawn as blocks loses its own in some browsers. */
+type Col = { key: string; label: string; num?: boolean };
+function Table({ cols, rows, labelled, titleCell }: { cols: Col[]; rows: Record<string, string | number>[]; labelled?: boolean; titleCell?: (i: number) => { ref: (e: HTMLTableCellElement | null) => void } }) {
+  return (
+    <div className={'bro-tw' + (labelled ? ' bro-lab' : '')}>
+      <table className="bro-table" role="table">
+        <thead role="rowgroup">
+          <tr role="row">{cols.map((c) => <th key={c.key} scope="col" role="columnheader" className={c.num ? 'n' : undefined}>{c.label}</th>)}</tr>
+        </thead>
+        <tbody role="rowgroup">
+          {rows.map((r, i) => (
+            <tr key={i} role="row">
+              {cols.map((c, j) => (
+                <td key={c.key} role="cell" className={c.num ? 'n' : undefined} data-label={c.label}
+                  {...(j === 0 && titleCell ? { tabIndex: -1, ...titleCell(i) } : {})}>{r[c.key]}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+type Chat = { title: string; app: string; date: string; category: string };
+type Page = { total?: number; offset?: number; locked?: boolean; by_category?: Record<string, number>; rows?: Chat[] };
+type KeptState = { phase: 'loading' | 'ready' | 'error'; error: string; total: number; locked: boolean; cats: Record<string, number>; rows: Chat[] };
+
+// imported AI chats the import made private for a sensitive category: titles, never chat text, and only while Private is open
+function Kept({ refresh }: { refresh: unknown }) {
+  const [k, setK] = useState<KeptState>({ phase: 'loading', error: '', total: 0, locked: false, cats: {}, rows: [] });
+  const seq = useRef(0);
+  const had = useRef<Chat[]>([]); // the rows drawn so far (a later page adds to them)
+  const cells = useRef<(HTMLTableCellElement | null)[]>([]);
+  const focusAt = useRef<number | null>(null);
+  const page = async (at: number) => {
+    const n = ++seq.current;
+    try {
+      const r = await api<Page>('/api/browse/private-chats?offset=' + at);
+      if (n !== seq.current) return;
+      const locked = r.locked === true;
+      // a locked answer carries no rows; if a server sent some they are dropped here, not drawn
+      const got = locked ? [] : (r.rows ?? []).map((c) => ({ title: String(c.title), app: String(c.app), date: String(c.date), category: String(c.category) }));
+      const rows = locked ? [] : at ? [...had.current, ...got] : got;
+      if (at && !locked) {
+        focusAt.current = had.current.length;
+        announceLater(`${rows.length} of ${r.total ?? 0} chats shown.`);
+      }
+      had.current = rows;
+      setK({ phase: 'ready', error: '', total: r.total ?? 0, locked, cats: r.by_category ?? {}, rows });
+    } catch (e) {
+      if (n === seq.current) setK((o) => ({ ...o, phase: 'error', error: (e as Error).message }));
+    }
+  };
+  useEffect(() => { void page(0); }, [refresh]);
+  useEffect(() => {
+    if (focusAt.current !== null) cells.current[focusAt.current]?.focus();
+    focusAt.current = null;
+  }, [k.rows]);
+  const unlock = async () => {
+    const u = await post<{ unlocked?: boolean; message?: string }>('/api/home/unlock', {});
+    if (!u) return;
+    if (u.unlocked) await page(0);
+    else toast(u.message || 'Private items stay hidden.', { long: true });
+  };
+  let body: ReactNode;
+  if (k.phase === 'loading') body = <p className="pad soft">Loading…</p>;
+  else if (k.phase === 'error') body = <p className="pad">{k.error}</p>;
+  else if (!k.total) body = <p className="pad soft">No imported chat was made private.</p>;
+  else if (k.locked) {
+    const cats = Object.entries(k.cats);
+    body = (
+      <SettingsRow
+        label={<>{`${k.total} chat${k.total === 1 ? '' : 's'} kept private`}{cats.length > 0 && <> {'('}{cats.map(([c, n], i) => <span key={c}>{i > 0 && ', '}{CATEGORY_NAMES[c] || c} <span className="num">{n}</span></span>)}{')'}</>}{'.'}</>}
+        detail="Unlock Private to see their titles."
+        actions={<Button onClick={unlock}>Unlock Private</Button>} />
+    );
+  } else {
+    body = (
+      <>
+        <Table cols={[{ key: 'title', label: 'Chat' }, { key: 'app', label: 'App' }, { key: 'date', label: 'Date' }, { key: 'cat', label: 'Category' }]}
+          rows={k.rows.map((c) => ({ title: c.title, app: c.app, date: c.date, cat: CATEGORY_NAMES[c.category] || c.category }))}
+          titleCell={(i) => ({ ref: (e) => { cells.current[i] = e; } })} />
+        {k.rows.length < k.total && (
+          <div className="pad"><Button aria-label="Show more: Chats kept private" onClick={() => page(k.rows.length)}>Show more</Button></div>
+        )}
+      </>
+    );
+  }
+  return (
+    <Board title="Chats kept private" id="b-chats" note="newest first">
+      <p className="pad soft">Imported AI chats that Keepfold saved as private pages because they fall in a sensitive category set to Local AI only. Only models on this computer read them.</p>
+      {body}
+    </Board>
+  );
+}
+
+// the steps for the computer this runs on; an unknown one gets all three
+function osSteps(name: string): { os: string; how: string; text: string }[] {
+  const ua = navigator.userAgent;
+  const all = [
+    { os: 'win', how: 'Windows: in PowerShell run this, then open a new terminal.', text: `setx ${name} "your-key"` },
+    { os: 'mac', how: 'macOS: add this line to ~/.zshrc, then open a new terminal.', text: `export ${name}="your-key"` },
+    { os: 'linux', how: 'Linux: add this line to ~/.profile, then log out and in.', text: `export ${name}="your-key"` },
+  ];
+  const mine = /Windows/i.test(ua) ? 'win' : /Mac/i.test(ua) ? 'mac' : /Linux|X11/i.test(ua) ? 'linux' : '';
+  return mine ? all.filter((x) => x.os === mine) : all;
+}
+
+function CloudModel({ c }: { c: Cloud }) {
+  const [on, setOn] = useState(c.cloud_processing === true);
+  const [prov, setProv] = useState(c.provider || '');
+  const [model, setModel] = useState(c.model || '');
+  const [base, setBase] = useState(c.base_url || '');
+  const [env, setEnv] = useState(c.api_key_env || '');
+  const save = async () => saved(await post('/api/browse/cloud', {
+    cloud_processing: on, provider: prov, model: model.trim(), base_url: prov === 'custom' ? base.trim() : '', api_key_env: env.trim(),
+  }));
+  const name = c.api_key_env || 'NAME';
+  const text = (id: string, value: string, set: (v: string) => void, ph: string) => (
+    <input id={id} className="field-in bro-32" type="text" value={value} placeholder={ph} spellCheck={false} autoComplete="off" onChange={(e) => set(e.target.value)} />
+  );
+  return (
+    <>
+      <Board title="Cloud model" id="b-cloud" note={c.cloud_processing ? 'on' : 'off'} action={<Button variant="primary" aria-label="Save: Cloud model" onClick={save}>Save</Button>}>
+        <SettingsRow id="c-on" label="Let a cloud model sort and summarise"
+          detail="Off (the default). On: when Keepfold processes browsing, pages of categories set to Cloud AI apps can read (with that switch on) go to this cloud model for short descriptions. Local AI only pages never leave this computer and never fall back to the cloud. A request that looks like it holds a key or token is not sent, and each run sends at most 500 requests unless cloudllm.max_items in the config says otherwise."
+          check={{ checked: on, onChange: setOn, local: true }} />
+        <SettingsRow label="Provider"
+          actions={<Pick id="c-provider" name="Provider" value={prov} onChange={setProv} groups={[{ items: [{ value: '', label: 'Choose a provider' }, ...[...c.presets, 'custom'].map((p) => ({ value: p, label: PROVIDERS[p] || p }))] }] } />} />
+        {prov === 'custom' && <SettingsRow label={<label htmlFor="c-base">Base URL (https only)</label>} actions={text('c-base', base, setBase, 'e.g. https://example.com/v1')} />}
+        <SettingsRow label={<label htmlFor="c-model">Model</label>} actions={text('c-model', model, setModel, 'e.g. gpt-4o-mini')} />
+        <SettingsRow label={<label htmlFor="c-env">Name of the environment variable that holds your API key</label>}
+          detail={`Keepfold never asks for the key itself and never stores it. Set the variable yourself as below, then click Quit (top right). ${reopen()}`}
+          actions={text('c-env', env, setEnv, 'e.g. OPENAI_API_KEY')} />
+        <SettingsRow id="c-key" state={<State s={c.key_set ? 'ok' : 'off'} word={c.key_set ? 'Set' : 'Not set'} />}
+          label={c.api_key_env ? `${c.api_key_env} is ${c.key_set ? 'set' : 'not set'} for this app.` : 'No variable named yet.'} />
+        {osSteps(name).map((x) => (
+          <div key={x.os} className="bro-step">
+            <p className="bro-help">{x.how}</p>
+            <Pre text={x.text} />
+          </div>
+        ))}
+      </Board>
+      <Board title="Recent cloud runs" id="b-runs" note="counts only">
+        {c.runs.length ? (
+          <Table labelled cols={[{ key: 'ts', label: 'When' }, { key: 'provider', label: 'Provider' }, { key: 'model', label: 'Model' }, { key: 'items', label: 'Requests', num: true }, { key: 'chars', label: 'Characters', num: true }, { key: 'skipped', label: 'Skipped for a secret', num: true }]}
+            rows={c.runs.map((r) => ({ ts: (r.ts || '').replace('T', ' ').replace('Z', ' UTC'), provider: r.provider ?? '', model: r.model ?? '', items: r.items ?? 0, chars: r.chars ?? 0, skipped: r.skipped ?? 0 }))} />
+        ) : <p className="pad soft">No cloud runs yet.</p>}
+      </Board>
+    </>
+  );
+}
+
+// browse.auto_import_hours: it saves on change; empty is not 0 (it never turns import off by accident)
+function AutoHours({ hours }: { hours: number }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [err, setErr] = useState('');
+  const [on, mark] = useSaved();
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const change = async () => {
+      const v = el.value.trim() === '' ? NaN : Number(el.value);
+      if (!(v >= 0 && v <= 168)) {
+        const m = 'Enter hours from 0 to 168; 0 turns it off.';
+        setErr(m);
+        toast(m);
+        return;
+      }
+      setErr('');
+      const r = await post('/api/browse/auto', { hours: v });
+      if (!r) return;
+      if (v) mark(el);
+      else toast.ok('Saved: automatic import is off.');
+    };
+    el.addEventListener('change', change);
+    return () => el.removeEventListener('change', change);
+  });
+  return (
+    <SettingsRow label={<label htmlFor="b-auto">Import new history automatically</label>}
+      detail={<>Browsers keep about 90 days of history; days not imported by then are gone.{err && <span className="bro-err" id="b-auto-err"><Torn />{err}</span>}</>}
+      actions={(
+        <span className="bro-inline">
+          <span>every</span>
+          <input ref={ref} id="b-auto" className="field-in bro-6" type="number" min={0} max={168} step={1} defaultValue={String(hours)}
+            aria-invalid={err ? true : undefined} aria-describedby={err ? 'b-auto-err' : undefined} />
+          <span>hours while Keepfold runs (0 = off)</span>
+          <SavedMark on={on} />
+        </span>
+      )} />
+  );
+}
+
+function PastHistory({ d }: { d: Data }) {
+  const s = d.settings ?? {}, hist = d.history, login = d.login;
+  const at = hist?.imported ? new Date(hist.imported) : null, ok = at !== null && !isNaN(at.getTime());
+  const has = !!hist && hist.available && hist.sources.length > 0;
+  return (
+    <Board title="Past history" id="b-history" note={hist?.imported ? `last import ${hist.imported}` : 'never imported'}>
+      {has && (
+        <>
+          <SettingsRow label="Last import" value={ok ? daysAgo(hist!.imported!, true) : 'never'} time={ok ? at!.toLocaleString() : undefined}
+            actions={<Button onClick={() => importTicked(hist!, 'browse')}>Import new history now</Button>} />
+          <AutoHours key={s.auto_import_hours ?? 6} hours={s.auto_import_hours ?? 6} />
+          {s.auto_import_hours && login?.supported && !login.exists
+            ? <SettingsRow label={LOGIN_HINT} actions={<Button variant="quiet" onClick={() => job('/api/browse/login', { on: true })}>Start at login</Button>} /> : null}
+        </>
+      )}
+      <HistoryRows hist={hist} from="browse" />
+    </Board>
+  );
+}
+
+function Browse({ d }: { d: Data }) {
+  if (d.available === false) return <Board title="Browsing"><p className="pad soft">Not available in this version yet.</p></Board>;
+  const s = d.settings ?? {};
+  const login = d.login ?? {};
+  const on = login.exists === true;
+  return (
+    <>
+      {s.available !== false && <Privacy key={JSON.stringify(s)} s={s} />}
+      <Kept refresh={d} />
+      {d.cloud && <CloudModel key={JSON.stringify(d.cloud)} c={d.cloud} />}
+      <PastHistory d={d} />
+      <Board title="Receiver" id="b-receiver">
+        {login.supported && (
+          <SettingsRow id="b-login" state={<State s={on ? 'ok' : 'off'} word={on ? 'On' : 'Off'} />} label="Start at login"
+            detail="The receiver imports new browser history in the background, with no window. This adds or removes its login entry (a Run entry on Windows, a LaunchAgent on macOS, a user service on Linux), only when you click. It runs:"
+            actions={<Button onClick={() => job('/api/browse/login', { on: !on })}>{on ? 'Remove' : 'Add'}</Button>} />
+        )}
+        {login.command && <Pre text={login.command} />}
+      </Board>
+      <Board title="Actions" id="b-actions" note={`processed ${d.last_processed || 'never'}`}>
+        <SettingsRow label="Process now" detail="Turns new browser history into your private day pages."
+          actions={<Button onClick={() => job('/api/browse/process', {})}>Process now</Button>} />
+        <SettingsRow label="Self-test" detail="Runs the whole import on made-up history in a temp folder; your notes folder and browsers are not touched."
+          actions={<Button onClick={() => job('/api/browse/selftest', {})}>Run self-test</Button>} />
+        <SettingsRow label="Private pages" detail="Your browsing pages are for you only: open them in Obsidian."
+          actions={<Button variant="quiet" onClick={async () => {
+            const r = await post<{ obsidian?: boolean }>('/api/open', { what: 'private' });
+            if (r && r.obsidian === false) toast('Obsidian is not installed, so it opened with this computer’s own app.', { long: true });
+          }}>Open private folder in Obsidian</Button>} />
+      </Board>
+      <LastAction section="browse" />
+    </>
+  );
+}
+
+export const browseScreen = (d: Data) => <Browse d={d} />;

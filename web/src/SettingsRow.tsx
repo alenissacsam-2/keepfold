@@ -15,7 +15,8 @@
      actions  buttons; at most one variant="primary" per board, the one that fixes the row's problem
      check    { checked, onChange(next), disabled? }: a Base UI Checkbox row whose label is its text.
               onChange may return a promise; once it settles (and did not give false) the Saved mark
-              shows beside the label for 1.5 s and is announced. false puts the box back.
+              shows beside the label for 1.5 s and is announced. false puts the box back. local: true is a form field
+              that a board's own Save sends later (Browsing): nothing was saved yet, so no Saved mark.
      id       DOM id of the row (tests, links) */
 import { Checkbox } from '@base-ui/react/checkbox';
 import { Tooltip } from '@base-ui/react/tooltip';
@@ -30,7 +31,7 @@ export type SettingsRowProps = {
   time?: string;
   state?: ReactNode;
   actions?: ReactNode;
-  check?: { checked: boolean; onChange: (next: boolean) => unknown; disabled?: boolean };
+  check?: { checked: boolean; onChange: (next: boolean) => unknown; disabled?: boolean; local?: boolean };
   id?: string;
 };
 
@@ -86,7 +87,7 @@ export default function SettingsRow({ id, state, label, detail, value, time, act
         onCheckedChange={async (next) => {
           setOn(next);
           if ((await check.onChange(next)) === false) setOn(!next);
-          else save(text.current);
+          else if (!check.local) save(text.current);
         }}
       >
         <Checkbox.Indicator className="cb-i">
