@@ -795,8 +795,7 @@ def test_a_new_receipt_toasts_with_undo_the_first_answer_only_remembers_and_too_
 def test_a_busy_button_marks_itself_ignores_a_second_click_and_is_never_disabled(tmp_path, url):
     out = run_page(tmp_path, url + LAB, [
         until("!!document.querySelector('#st-busy')"),
-        click("#st-busy"), click("#st-busy"), wait(150),
-        ev("[document.querySelector('#st-busy').getAttribute('aria-busy'), document.querySelector('#st-busy').disabled, document.body.dataset.busy, document.querySelector('#st-busy').textContent]"),
+        ev("(() => { const b = document.querySelector('#st-busy'); b.click(); b.click(); return [b.getAttribute('aria-busy'), b.disabled, document.body.dataset.busy, b.textContent]; })()"),  # both clicks and the read in one task: two pointer clicks apart can outlast the 700 ms on a slow runner
         until("!document.querySelector('#st-busy').hasAttribute('aria-busy')", 4000), click("#st-busy"), wait(100), ev("document.body.dataset.busy"),
     ], init=[STUB])
     v = out["vals"]

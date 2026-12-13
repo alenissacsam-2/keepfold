@@ -23,6 +23,7 @@ from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     live,
     run_page,
     until,
+    until_skip,
     url,
     wait,
 )
@@ -134,13 +135,13 @@ def test_the_dialog_lists_each_destination_with_its_state_word_and_last_run_clos
         ev("[document.querySelector('#egress').getAttribute('role'), document.querySelector('#egress-title').textContent, document.querySelector('#egress').getAttribute('aria-labelledby'), getComputedStyle(document.querySelector('#egress-title')).fontSize, document.activeElement.id, document.querySelector('#egress-close').textContent]"),
         ev(ROWS),
         ev("document.querySelector('#root').hasAttribute('data-base-ui-inert')"),
-        *ESC, ev("[!!document.querySelector('#egress'), document.activeElement.id]"),
-        click("#local-badge"), until("!!document.querySelector('#egress')"), wait(300), click("#egress-close"), wait(500),
+        *ESC_EGRESS, ev("[!!document.querySelector('#egress'), document.activeElement.id]"),
+        click("#local-badge"), until("!!document.querySelector('#egress')"), wait(300), click("#egress-close"), until("!document.querySelector('#egress')", 4000),
         ev("[!!document.querySelector('#egress'), document.activeElement.id]"),
         ev(GETS),
     ])
     clean(out)
-    _, head, rows, inert, closed, _, again, gets = out["v"]
+    _, head, rows, inert, _, closed, _, _, again, gets = out["v"]
     assert head == ["dialog", "What can leave this PC", "egress-title", "21.5px", "egress-close", "Close"]  # Close takes the first focus
     assert len(rows) == len(egress_mod.REGISTRY)
     upd = next(r for r in rows if r["label"] == "github.com")
@@ -349,6 +350,10 @@ DSHEET = """(() => { const p = document.querySelector('#st-popup'), s = getCompu
   return { w: r.width, h: r.height, radius: s.borderTopLeftRadius, shadow: s.boxShadow !== 'none', bodyScroll: b.scrollHeight > b.clientHeight, bodyOverflow: getComputedStyle(b).overflowY,
     scrim: getComputedStyle(document.querySelector('.sheet-scrim')).backgroundColor, focus: document.activeElement.id, role: p.getAttribute('role'), label: p.getAttribute('aria-labelledby') }; })()"""
 POP_D = "(() => { const p = document.querySelector('#st-popup'); return p ? new DOMMatrix(getComputedStyle(p).transform).d : null; })()"
+# the sheet has finished unfolding: no starting style, fully opaque
+SETTLED = "(() => { const p = document.querySelector('#st-popup'); return !!p && !p.hasAttribute('data-starting-style') && getComputedStyle(p).opacity === '1'; })()"
+# the first frame in which the fold has begun (scaleY below 1), or null if the sheet is gone without one
+FOLDING = "new Promise((res) => { const t = (n) => { const d = (" + POP_D + "); if (d === null || d < 1 || n > 120) res(d); else requestAnimationFrame(() => t(n + 1)); }; t(0); })"
 
 
 @pytest.mark.slow
@@ -357,10 +362,10 @@ def test_the_sheet_sizes_scrolls_unfolds_from_the_top_folds_up_and_is_a_full_scr
     out = page(tmp_path, url, setup(), [
         {"op": "viewport", "w": 1000, "h": 600},
         *SHEET, until("!!document.querySelector('#st-popup')"), ev("[getComputedStyle(document.querySelector('#st-popup')).transformOrigin.split(' ')[1], " + POP_D + ", +getComputedStyle(document.querySelector('#st-popup')).opacity]"),
-        wait(500), ev(DSHEET),
-        key("Escape", "Escape", 27), wait(80), ev(POP_D),
-        wait(500), ev("!!document.querySelector('#st-popup')"),
-        {"op": "viewport", "w": 400, "h": 700}, *SHEET, wait(500),
+        until_skip(SETTLED), ev(DSHEET),
+        key("Escape", "Escape", 27), ev(FOLDING),
+        until_skip("!document.querySelector('#st-popup')", 4000), ev("!!document.querySelector('#st-popup')"),
+        {"op": "viewport", "w": 400, "h": 700}, *SHEET, until_skip(SETTLED),
         ev("(() => { const r = document.querySelector('#st-popup').getBoundingClientRect(); return [r.left === 0 && r.width >= innerWidth - 20, r.height, getComputedStyle(document.querySelector('#st-popup')).borderTopLeftRadius]; })()"),
         {"op": "viewport", "w": 1000, "h": 600}, wait(300), ev("document.querySelector('#st-popup').getBoundingClientRect().width"),
     ], hash_=LAB, ready="!!document.querySelector('#st-sheet')")
@@ -372,7 +377,8 @@ def test_the_sheet_sizes_scrolls_unfolds_from_the_top_folds_up_and_is_a_full_scr
     assert d["scrim"] == "rgba(20, 20, 20, 0.4)" and d["focus"] == "st-sheet-close" and d["role"] == "dialog" and d["label"]
     assert v[3] is not None and v[3] < 1  # folding up (scaleY heading to 0)
     assert v[4] is False  # gone once the fold is done
-    assert v[5] == [True, 700, "0px"]  # the full width less a classic scrollbar the page lock leaves as a gutter and v[6] == 640  # under 600 px a full-screen sheet; wide again, 640
+    assert v[5] == [True, 700, "0px"]  # under 600 px a full-screen sheet: the full width less a classic scrollbar the page lock leaves as a gutter
+    assert v[6] == 640  # wide again, 640
 
 
 @pytest.mark.slow
@@ -433,12 +439,12 @@ def test_the_dialog_with_a_toast_and_a_confirm_passes_axe_in_light_and_dark_at_b
     steps += ESC
     steps += [{"op": "viewport", "w": 320, "h": 700}, *OPEN]
     steps += axe_both([ev("document.getElementById('st-error').click(); 0"), wait(400)], ESC)
-    steps += [{"op": "viewport", "w": 1440, "h": 900}, click("#st-sheet"), wait(500)]
+    steps += [{"op": "viewport", "w": 1440, "h": 900}, *SHEET, until_skip(SETTLED)]  # a DOM click and a wait for the unfold: axe must see the open sheet, not the page behind it
     steps += axe_both([], ESC)
     out = page(tmp_path, url, setup(), steps, hash_=LAB, ready="!!document.querySelector('#st-sheet')")
     clean(out)
     found = [x for x in out["v"] if isinstance(x, list)]
-    assert len(found) == 10 and all(x == [] for x in found), found
+    assert len(found) == 10 and all(x == [] for x in found), str(found)
 
 
 # ---- the sources: text only, the plainest kit, props documented at the top ----
@@ -724,7 +730,7 @@ def test_the_llm_overlays_and_open_states_pass_axe_in_light_and_dark(tmp_path, u
     out = llm_page(tmp_path, url, llm_payload(background_model="gone-model:1b"), steps, fnstub("/api/llm/size", sized))
     clean(out)
     found = [x for x in out["v"] if isinstance(x, list)]
-    assert len(found) == 10 and all(x == [] for x in found), found
+    assert len(found) == 10 and all(x == [] for x in found), str(found)
 
 
 @pytest.mark.slow

@@ -7,6 +7,7 @@ helpers as test_web_shell.py; skipped without node 22+ or a Chromium browser."""
 
 import json
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -349,7 +350,7 @@ def test_copy_writes_the_text_tells_the_app_which_pack_and_clears_the_changed_no
     assert v[0][0] == [text] and v[0][1] == [["/api/connect/copied", {"pack": "general", "chars": 1500, "hash": "00000000000005dc"}]]
     assert v[0][2] is False and v[0][3].startswith("Copied")
     assert v[2][:5] == [True, 12, len(text), 0, len(text)] and v[2][6] is True  # selected, and focused
-    assert v[3] == ["Copy is blocked here; the text is selected, press Ctrl+C."] and v[4] == 0  # a blocked copy tells the app nothing
+    assert v[3] == ["Copy is blocked here; the text is selected, press " + ("Cmd+C" if sys.platform == "darwin" else "Ctrl+C") + "."] and v[4] == 0  # a blocked copy tells the app nothing
     mac = cpage(tmp_path, url, p, [ev("window.__clip = 'no'; 0"), click(f"{GEN} .srow-acts button"), wait(600), ev(TOASTS)], "Object.defineProperty(navigator, 'platform', {get: () => 'MacIntel'}); 0")
     clean(mac)
     assert mac["v"][-1] == ["Copy is blocked here; the text is selected, press Cmd+C."]
