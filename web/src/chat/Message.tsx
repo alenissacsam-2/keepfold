@@ -1,6 +1,6 @@
 import { Check, Copy } from 'lucide-react';
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { post } from '../actions';
+import { job, post } from '../actions';
 import { Row } from '../Board';
 import Button from '../Button';
 import Torn from '../Torn';
@@ -8,7 +8,7 @@ import { api } from '../api';
 import { announce, toast } from '../feedback';
 import { show } from '../route';
 import { Md } from './Md';
-import { runJob, type Conflict, type Facts, type Fail, type Msg, type Off, type Src } from './state';
+import { type Conflict, type Facts, type Fail, type Msg, type Off, type Src } from './state';
 
 /* One message of the log: the user's slip, the answer with its citations, sources, passage and
    evidence, the facts Keepfold computed, and the boards of an answer that did not come. Every server
@@ -89,7 +89,7 @@ function OffLine({ o }: { o: Off }) {
     <p className="soft small off">
       <span>{o.say}</span>{' '}
       {o.act === 'on' && <Button variant="quiet" onClick={() => show('llm', true)}>Turn on</Button>}
-      {o.act === 'lms' && <Button variant="quiet" onClick={() => runJob('/api/llm/load', { model: o.model })}>Start LM Studio</Button>}
+      {o.act === 'lms' && <Button variant="quiet" onClick={() => job('/api/llm/load', { model: o.model })}>Start LM Studio</Button>}
     </p>
   );
 }

@@ -411,6 +411,28 @@ def test_rows_show_counts_fixes_resume_install_links_and_jumps_and_the_board_has
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
+def test_a_git_install_that_needs_admin_offers_the_machine_install_whose_body_differs_only_in_scope(tmp_path, url):
+    """G1 (test_app_js.py::test_installs_offer_admin_override_and_licenses): the per-user install posts {from}; when it stops for admin rights
+    the Last action board offers "Install Git for all users (Windows will ask for admin permission)", which posts the same body plus
+    scope: 'machine', and a License link sits beside it."""
+    git = {"id": "git", "label": "Git", "state": "warn", "value": "missing", "detail": "History needs Git.", "install": {"label": "Install Git", "license": "https://example.com/license"}}
+    ended = job_ended(name="Installing Git", section="status", result={"ok": False, "admin": "Git needs administrator rights to install for everyone.", "license": "https://example.com/license"})
+    init = setup(payload(rows=[git]), stub("/api/setup/git", {"job": True}), stub("/api/job", ended))
+    out = page(tmp_path, url, init, [
+        click("#row-git button:nth-of-type(1)"), until("window.__posts.length === 1") | {"skip": True},
+        until("[...document.querySelectorAll('button')].some((b) => b.textContent.startsWith('Install Git for all users'))", 8000) | {"skip": True},
+        ev("(() => { const b = [...document.querySelectorAll('button')].find((b) => b.textContent.startsWith('Install Git for all users')); return [b.textContent, b.className.includes('btn-primary'), [...b.closest('.srow').querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])]; })()"),
+        {"op": "eval", "js": "[...document.querySelectorAll('button')].find((b) => b.textContent.startsWith('Install Git for all users')).click(); 0", "skip": True},
+        until("window.__posts.length === 2") | {"skip": True}, wait(200), ev(POSTS),
+    ])
+    clean(out)
+    offer, posts = out["v"]
+    assert offer == ["Install Git for all users (Windows will ask for admin permission)", True, [["License", "https://example.com/license"]]]
+    assert posts == [["/api/setup/git", {"from": "status"}], ["/api/setup/git", {"scope": "machine", "from": "status"}]]  # the per-user body; then the same body plus the scope, sent once
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
 def test_the_notes_count_reads_in_words(tmp_path, url):
     out = page(tmp_path, url, setup(payload(rows=[ROW_VAULT, {**ROW_VAULT, "id": "one", "count": 1}])), [ev("[...document.querySelectorAll('.count')].map((c) => c.textContent)")])
     clean(out)

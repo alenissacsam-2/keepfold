@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Board, Row, State } from '../Board';
 import Button from '../Button';
-import { post, setReview, undoReceipt, type Receipt } from '../actions';
+import { job, post, setReview, undoReceipt, type Receipt } from '../actions';
 import { api } from '../api';
 import { TodayBoard, useCardRoot } from '../cards';
 import { confirmDialog, toast } from '../feedback';
-import { poll } from '../job';
 import { loadSection, peekSection, putSection } from '../lifecycle';
 import { makers, todayCards } from '../makers';
 import { show } from '../route';
@@ -20,17 +19,6 @@ const hhmm = (s: number) => {
   const t = new Date(s * 1000);
   return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
 };
-
-// a job a button starts (app.js job()): too little free space asks first, then the job line follows it
-async function startJob(path: string, body: object): Promise<unknown> {
-  const r = await post<{ disk?: string }>(path, body);
-  if (r?.disk) {
-    confirmDialog({ title: 'Not enough free space', ok: 'Continue anyway', body: <p>{r.disk}</p>, run: () => startJob(path, { ...body, override: true }) });
-    return null;
-  }
-  if (r) void poll();
-  return r;
-}
 
 /* ---- Today: 24 cells, the counts as four figures, the sources as chips ---- */
 function Today({ d }: { d: any }) {
@@ -148,7 +136,7 @@ function Learned({ d }: { d: any }) {
               onClick={() => confirmDialog({
                 title: `Undo ${g.client}’s session?`, ok: 'Undo',
                 body: <p>{`Everything ${g.client} saved in session ${g.session} is reverted, including the ${plural(g.rows.length, 'change')} listed here. This cannot be redone from the app.`}</p>,
-                run: () => startJob('/api/tonight/undo', { session: g.session }),
+                run: () => job('/api/tonight/undo', { session: g.session }),
               })}>
               Undo
             </Button>} />

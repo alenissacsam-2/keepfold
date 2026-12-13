@@ -3,7 +3,7 @@ import { post } from '../actions';
 import { api, gone, reopen, T } from '../api';
 import { setRecall } from '../eyes';
 import { confirmDialog, toast } from '../feedback';
-import { onJobEnd, poll, type Job } from '../job';
+import { onJobEnd, type Job } from '../job';
 import { loadSection } from '../lifecycle';
 import { show } from '../route';
 import { createStore } from '../store';
@@ -178,17 +178,6 @@ export async function saveSetting(body: object): Promise<boolean> {
   cs.set({ settings: s });
   return true;
 }
-/** A job: POST, then follow it on the job line. Too little disk space asks first (app.js job()). */
-export async function runJob(path: string, body: object): Promise<unknown> {
-  const r = await post<{ disk?: string }>(path, body);
-  if (r?.disk) {
-    confirmDialog({ title: 'Not enough free space', ok: 'Continue anyway', body: <p>{r.disk}</p>, run: () => runJob(path, { ...body, override: true }) });
-    return null;
-  }
-  if (r) void poll();
-  return r;
-}
-
 /* ---- files ---- */
 export async function attachFile(f?: File | null) {
   if (!f || st().reading) return;

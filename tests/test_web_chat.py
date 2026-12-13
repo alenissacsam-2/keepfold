@@ -831,6 +831,33 @@ def test_the_settings_popover_is_remembered_open_across_sections_and_the_chat_te
     assert "Score pass: 38 of 40 passed" in g["out"][1] and "q1 Which?, no source. Answer: none" in g["out"][1] and "·" not in g["out"][1]
 
 
+@SLOW
+@GROUP
+def test_a_chat_job_refused_for_disk_space_asks_once_and_continue_anyway_posts_the_same_body_with_override_exactly_once(tmp_path, url):
+    """G1, a chat job (Run Chat test): {disk} opens one confirm with the app's words; Cancel posts nothing more; Continue anyway re-posts
+    the same body plus override: true, once."""
+    posts = LOGCALLS % "/api/chat/eval"
+    dialog = "(() => { const d = [...document.querySelectorAll('.dialog')]; return [d.length, d.length && d[0].querySelector('.dialog-title').textContent, d.length && d[0].querySelector('.dialog-body').textContent]; })()"
+    run = "[...document.querySelectorAll('.pop .btn')].find((b) => b.textContent.trim() === 'Run Chat test').click()"
+    r = Run()
+    r.js("window.__r['/api/chat/eval'] = (b) => (b.override ? {ok: true} : {disk: 'Only 1.1 GB is free on C:. This needs about 4 GB.'})")
+    r.do(click("#chat-settings"), until("!!document.querySelector('.pop')"))
+    r.js(run)
+    r.until("!!document.querySelector('.dialog')")
+    r.ev("dialog", dialog)
+    r.ev("first", posts)
+    r.do(click("#confirm-no"), until("!document.querySelector('.dialog')"), wait(300))
+    r.ev("cancelled", posts)
+    r.js(run)
+    r.until("!!document.querySelector('.dialog')")
+    r.do(click("#confirm-ok"), until(f"({posts}).length === 3"), until("!document.querySelector('.dialog')"), wait(300))
+    r.ev("last", posts)
+    g = r.go(tmp_path, url, limit=150)
+    assert g["dialog"] == [1, "Not enough free space", "Only 1.1 GB is free on C:. This needs about 4 GB."]
+    assert g["first"] == [{}] and g["cancelled"] == [{}]
+    assert g["last"] == [{}, {}, {"override": True}]
+
+
 # ---- the narrow layout and the shape of the page ----
 
 @SLOW

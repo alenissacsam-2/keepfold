@@ -443,6 +443,32 @@ def test_every_button_sends_once_shows_busy_and_a_failure_is_an_error_toast(tmp_
     clean(out)
 
 
+# ---- G1 (S-12 C1): the disk stop, from an action button (test_app_js.py::test_installs_offer_admin_override_and_licenses) ----
+
+DISK = "(o) => JSON.parse(o.body).override ? {job: true} : {disk: 'Only 1.1 GB is free on C:. This needs about 4 GB.'}"
+DISK_DIALOG = "(() => { const d = [...document.querySelectorAll('.dialog')]; return [d.length, d.length && d[0].querySelector('.dialog-title').textContent, d.length && d[0].querySelector('.dialog-body').textContent, d.length && [...d[0].querySelectorAll('button')].map((b) => b.textContent)]; })()"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_start_refused_for_disk_space_asks_once_and_continue_anyway_posts_the_same_body_with_override_exactly_once(tmp_path, url):
+    """G1, an action button: the app answers {disk}: one confirm "Not enough free space" with the app's words; Cancel posts nothing more;
+    Continue anyway re-posts the same path and body plus override: true, once."""
+    init = setup(view(), LOCKED, fnstub("/api/browse/process", DISK))
+    out = page(tmp_path, url, init, [
+        press("#s-browse", "Process now"), wt("!!document.querySelector('.dialog')"), ev(DISK_DIALOG), ev(POSTS),
+        click("#confirm-no"), wt("!document.querySelector('.dialog')"), wait(300), ev(POSTS),
+        press("#s-browse", "Process now"), wt("!!document.querySelector('.dialog')"),
+        click("#confirm-ok"), wt("window.__posts.length === 3"), wt("!document.querySelector('.dialog')"), wait(300), ev(POSTS),
+    ])
+    clean(out)
+    dialog, first, cancelled, last = out["v"]
+    assert dialog == [1, "Not enough free space", "Only 1.1 GB is free on C:. This needs about 4 GB.", ["Cancel", "Continue anyway"]]
+    assert first == [["/api/browse/process", {}]]
+    assert cancelled == first  # Cancel sends nothing
+    assert last == [["/api/browse/process", {}], ["/api/browse/process", {}], ["/api/browse/process", {"override": True}]]  # once, the same path and body plus override
+
+
 # ---- Chats kept private: locked, unlocked, paged ----
 
 @pytest.mark.slow
