@@ -1,0 +1,45 @@
+/* Browsing (screens/browse.tsx, R8): the domain-list fields, the field widths, the stacking tables and the profile rows. Static CSS over
+   the tokens in theme.css; boards, rows and settings rows are shell.css's. Under reduced motion theme.css turns every transition off. */
+.bro-stack { display: flex; flex-direction: column; gap: 0; }
+.bro-field { padding: 12px 24px 16px; border-top: 1px solid var(--color-crease); }
+.bro-field label { display: block; margin-bottom: 8px; font-weight: 500; }
+.bro-area {
+  display: block; box-sizing: border-box; width: 100%; max-width: 60ch; padding: 8px 12px; font: inherit; line-height: 1.5; color: var(--color-ink);
+  background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-control); resize: vertical;
+}
+.bro-help { margin: 8px 0 0; max-width: 60ch; font-size: var(--text-xs); color: var(--color-ink-soft); }
+.bro-step { padding: 0 24px; }
+.bro-step .bro-help { margin: 12px 0 4px; }
+.bro-step .pre { margin-inline: 0; }
+.field-in.bro-32 { width: 32ch; }
+.field-in.bro-6 { width: 6ch; font-variant-numeric: tabular-nums; }
+.bro-inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bro-err { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--color-ink); }
+.bro-err .torn { flex: none; }
+
+/* a real table: titles wrap, they are never cut with an ellipsis */
+.bro-tw { padding: 0 24px 8px; }
+.bro-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.bro-table th { padding: 8px 16px 8px 0; font-weight: 500; text-align: left; border-bottom: 1px solid var(--color-edge); }
+.bro-table td { padding: 10px 16px 10px 0; vertical-align: top; border-top: 1px solid var(--color-crease); overflow-wrap: anywhere; }
+.bro-table tbody tr:first-child td { border-top: 0; }
+.bro-table .n { text-align: right; font-variant-numeric: tabular-nums; }
+.bro-table td:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+@media (max-width: 719.98px) {
+  .bro-table, .bro-table tbody, .bro-table tr, .bro-table td { display: block; }
+  .bro-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .bro-table tr { padding: 10px 0; border-top: 1px solid var(--color-crease); }
+  .bro-table tbody tr:first-child { border-top: 0; }
+  .bro-table td { display: inline; padding: 0; border: 0; font-size: var(--text-xs); color: var(--color-ink-soft); }
+  .bro-table td:first-child { display: block; font-size: var(--text-sm); font-weight: 500; color: var(--color-ink); }
+  .bro-table td:nth-child(n+3)::before { content: ", "; }
+  .bro-table .n { text-align: left; }
+  .bro-lab td:nth-child(n+2)::before { content: attr(data-label) " "; }
+  .bro-lab td:nth-child(n+3)::before { content: ", " attr(data-label) " "; }
+}
+
+/* browser profiles: a checkbox and its name on one line, the count at the right, the sentence under it */
+.hrow-label { display: inline-flex; align-items: center; gap: 12px; cursor: pointer; }
+.hrow-sub { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-xs); color: var(--color-ink-soft); }
+.hrow-help { margin: 0; padding: 12px 24px 0; font-size: var(--text-xs); color: var(--color-ink-soft); }
+.hrow-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 24px 16px; }

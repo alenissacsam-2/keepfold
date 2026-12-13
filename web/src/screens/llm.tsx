@@ -31,7 +31,7 @@ const LARGER = 'Larger: slower to download and needs a strong laptop (16 GB RAM 
 
 type Opt = { value: string; label: string; soft?: boolean };
 /** One Select: `groups` have a label (a runner) or none (the first line). The id goes on the trigger, which says `name`. */
-function Pick({ id, name, value, onChange, groups }: { id: string; name: string; value: string; onChange: (v: string) => void; groups: { label?: string; items: Opt[] }[] }) {
+export function Pick({ id, name, value, onChange, groups }: { id: string; name: string; value: string; onChange: (v: string) => void; groups: { label?: string; items: Opt[] }[] }) {
   const flat = groups.flatMap((g) => g.items);
   const item = (o: Opt) => (
     <Select.Item key={o.value} value={o.value} className="select-item" data-opt={o.value}>

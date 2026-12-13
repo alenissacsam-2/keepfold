@@ -17,7 +17,7 @@
               onChange may return a promise; once it settles (and did not give false) the Saved mark
               shows beside the label for 1.5 s and is announced. false puts the box back.
               id: DOM id of the checkbox. quiet: no Saved mark, for a box that only chooses (Connect's
-              app boxes are saved by Apply, not by the click).
+              app boxes are saved by Apply, Browsing's form boxes by the board's Save, not by the click).
      id       DOM id of the row (tests, links) */
 import { Checkbox } from '@base-ui/react/checkbox';
 import { Tooltip } from '@base-ui/react/tooltip';
