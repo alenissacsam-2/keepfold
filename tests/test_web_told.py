@@ -18,8 +18,10 @@ from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     READY,
     STUB,
+    TIMEZONES,
     TOASTS,
     click,
+    days_init,
     ev,
     key,
     live,
@@ -315,6 +317,23 @@ def test_a_call_is_a_folding_row_whose_open_state_is_kept(tmp_path, url):
     assert fields == ["car motor", "You use Pipenv.", "motors", 2, 2]  # dry run, trace, compare: text and results
     assert back == redrawn and fields2 == fields  # and again after a visit to Status
     assert k_first == "true" and k_space == "false"  # Enter does not reach a button in this driver; Space (a real button's key) closes it
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize(("tz", "hour"), TIMEZONES)
+def test_the_wide_read_warning_names_the_local_day_far_from_utc_and_yesterday_by_local_time(tmp_path, url, tz, hour):
+    """G3 (test_app_js.py::test_an_old_date_is_the_local_day_far_from_utc): the warning's day is the local one under America/Los_Angeles and
+    Pacific/Auckland, not the UTC one; a read from local yesterday says "yesterday"."""
+    patch = ("window.__stub['/api/xray'].clients[0].wide.end = window.__days.old; "
+             "window.__stub['/api/xray'].clients[1].wide = {n: 5, day: 'x', end: window.__days.yday}; 0")
+    out = page(tmp_path, url, setup(VIEW) + [days_init(tz, hour), patch], [
+        ev("window.__days"), ev("[...document.querySelectorAll('#s-xray .state')].map((s) => s.textContent).filter((t) => t.includes('pages in 15 minutes'))"),
+    ], timezone=tz)
+    clean(out)
+    d, warns = out["v"]
+    assert d["zone"] == tz and d["localOld"] != d["utcOld"]
+    assert [w[:w.index(" Chats rarely")] for w in warns] == [f"Claude Code read 64 pages in 15 minutes on {d['localOld']}.", "mystery-app read 5 pages in 15 minutes yesterday."]
 
 
 # ---- empty states and the plainest cases ----

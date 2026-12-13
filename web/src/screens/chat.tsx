@@ -2,11 +2,12 @@ import { Trash2 } from 'lucide-react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { Board, Row } from '../Board';
 import Button from '../Button';
+import { daysAgo } from '../ago';
 import { Bot, Failed, Missing, User } from '../chat/Message';
 import { Composer } from '../chat/Composer';
 import { ChatSettings } from '../chat/Settings';
 import {
-  attachFile, cs, daysAgo, deleteChat, followEnd, onScroll, openChat, send, stop, syncData, type ChatData,
+  attachFile, cs, deleteChat, followEnd, onScroll, openChat, send, stop, syncData, type ChatData,
 } from '../chat/state';
 import '../chat/chat.css';
 import { show } from '../route';

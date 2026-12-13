@@ -17,8 +17,10 @@ from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     READY,
     STUB,
+    TIMEZONES,
     TOASTS,
     click,
+    days_init,
     ev,
     key,
     live,
@@ -437,6 +439,22 @@ def test_the_notes_count_reads_in_words(tmp_path, url):
     out = page(tmp_path, url, setup(payload(rows=[ROW_VAULT, {**ROW_VAULT, "id": "one", "count": 1}])), [ev("[...document.querySelectorAll('.count')].map((c) => c.textContent)")])
     clean(out)
     assert out["v"][0] == ["1,234 notes", "1 note"]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize(("tz", "hour"), TIMEZONES)
+def test_the_import_age_counts_local_calendar_days_far_from_utc(tmp_path, url, tz, hour):
+    """G3 (test_app_js.py::test_an_old_date_is_the_local_day_far_from_utc), the hours form that Status and the Local-only dialog share: an
+    import 10 UTC days ago reads the days between local dates under America/Los_Angeles and Pacific/Auckland; one from local yesterday reads
+    "yesterday"."""
+    patch = "window.__stub['/api/status'].rows[0].at = window.__days.old; window.__stub['/api/status'].rows[1].at = window.__days.yday; 0"
+    init = setup(payload(rows=[ROW_STALE, {**ROW_STALE, "id": "history2"}])) + [days_init(tz, hour), patch]
+    out = page(tmp_path, url, init, [ev("window.__days"), ev("['#row-history', '#row-history2'].map((s) => document.querySelector(s + ' .srow-val').textContent)")], timezone=tz)
+    clean(out)
+    d, values = out["v"]
+    assert d["zone"] == tz and d["localOld"] != d["utcOld"]
+    assert values == [f"last import {d['nOld']} days ago", "last import yesterday"]
 
 
 # ---- Edition, Where Keepfold connects, Something not working? ----

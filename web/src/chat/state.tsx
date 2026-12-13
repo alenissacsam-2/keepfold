@@ -81,18 +81,6 @@ onJobEnd.push((j) => {
   if (j.section === 'chat') cs.set({ test: j });
 });
 
-/* ---- days, in words ---- */
-// hours: under a day in hours, then "n days ago" at any age
-export function daysAgo(ts: string, hours = false): string {
-  const d = new Date(ts);
-  if (isNaN(d.getTime())) return '';
-  const hr = Math.floor((Date.now() - d.getTime()) / 36e5);
-  if (hours && hr < 24) return hr < 1 ? 'less than an hour ago' : `${hr} hour${hr === 1 ? '' : 's'} ago`;
-  const n = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
-  const day = new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-  return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 7 || hours ? `${n} days ago` : day;
-}
-
 /* ---- scrolling: the page follows a streaming answer only while the reader is at the bottom ---- */
 let follow = true;
 const toEnd = () => window.scrollTo(0, document.documentElement.scrollHeight);

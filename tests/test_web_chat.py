@@ -16,7 +16,9 @@ import pytest
 from a11y_harness import check_a11y
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_shell import (  # noqa: F401  (url and live are fixtures)
+    TIMEZONES,
     click,
+    days_init,
     ev,
     key,
     live,
@@ -856,6 +858,25 @@ def test_a_chat_job_refused_for_disk_space_asks_once_and_continue_anyway_posts_t
     assert g["dialog"] == [1, "Not enough free space", "Only 1.1 GB is free on C:. This needs about 4 GB."]
     assert g["first"] == [{}] and g["cancelled"] == [{}]
     assert g["last"] == [{}, {}, {"override": True}]
+
+
+@SLOW
+@GROUP
+@pytest.mark.parametrize(("tz", "hour"), TIMEZONES)
+def test_the_past_chats_show_the_local_day_far_from_utc_and_yesterday_by_local_time(tmp_path, url, tz, hour):
+    """G3 (test_app_js.py::test_an_old_date_is_the_local_day_far_from_utc): under America/Los_Angeles and Pacific/Auckland a chat from 10 UTC days
+    ago, whose UTC date is not its local date, shows the local date; one from local yesterday says "yesterday"."""
+    patch = ("window.__r['/api/chat'].chats = window.__r['/api/chat/list'].chats = [{id: 'c1', title: 'Old', updated: window.__days.old, count: 2}, "
+             "{id: 'c2', title: 'Yday', updated: window.__days.yday, count: 2}]; 0")
+    r = Run()
+    r.ev("days", "window.__days")
+    r.ev("side", "[...document.querySelectorAll('.chat-list .chat-open')].map((b) => [b.querySelector('.t').textContent, b.querySelector('.d').textContent])")
+    r.ev("pick", "[...document.querySelectorAll('#chat-pick option')].map((o) => o.textContent)")
+    g = r.go(tmp_path, url, timezone=tz, init=[CHAT_STUB, days_init(tz, hour), patch])
+    d = g["days"]
+    assert d["zone"] == tz and d["localOld"] != d["utcOld"]  # the zone took, and the UTC date is the wrong one
+    assert g["side"] == [["Old", d["localOld"]], ["Yday", "yesterday"]]
+    assert g["pick"] == ["New chat", f"Old, {d['localOld']}", "Yday, yesterday"]
 
 
 # ---- the narrow layout and the shape of the page ----

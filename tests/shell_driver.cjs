@@ -1,7 +1,7 @@
 // Scripted browser driver for tests/test_web_shell.py: one headless Chrome/Edge session runs the
 // steps in cfg.steps and prints one JSON line {errors, csp, styles, results}.
 // usage: node shell_driver.cjs cfg.json
-// cfg: browser, profile, url, width, height, reduced, scheme, init[] (scripts run in every new
+// cfg: browser, profile, url, width, height, reduced, scheme, timezone, init[] (scripts run in every new
 // document), steps[]. A step is {op, ...}; every op adds one entry to results.
 //   eval js | until js ms | wait ms | goto url | reload | viewport w h | media [{name,value}]
 //   click sel | move sel | down sel | up | key key code vk | keydown ... | keyup ... | shot path
@@ -65,6 +65,8 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
   for (const s of cfg.init || []) await send('Page.addScriptToEvaluateOnNewDocument', { source: s });
   // a headless page is not focused: focus() and :focus-visible need this
   await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+  // cfg.timezone: an IANA zone for every Date in the page (a day that is not the UTC one)
+  if (cfg.timezone) await send('Emulation.setTimezoneOverride', { timezoneId: cfg.timezone });
   const media = async (features) => send('Emulation.setEmulatedMedia', { features });
   await media([{ name: 'prefers-color-scheme', value: cfg.scheme || 'light' },
     { name: 'prefers-reduced-motion', value: cfg.reduced ? 'reduce' : 'no-preference' }]);

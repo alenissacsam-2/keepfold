@@ -74,6 +74,23 @@ def key(k: str, code: str | None = None, vk: int = 0) -> dict:
     return {"op": "key", "key": k, "code": code or k, "vk": vk}
 
 
+# G3 (S-12 C1): the days a page shows, far from UTC. Run the page with timezone=<zone> (CDP Emulation.setTimezoneOverride); this init script
+# then puts window.__days in it: an item 10 UTC days old at hour `h` (its UTC date and its local date differ), one from local yesterday, and
+# the local date and the local calendar distance of the old one, read with Intl (independent of the page's own Date arithmetic).
+TIMEZONES = [("America/Los_Angeles", 3), ("Pacific/Auckland", 20)]
+
+
+def days_init(tz: str, h: int) -> str:
+    return """(() => {
+  const tz = %s, h = %d;
+  const old = new Date(); old.setUTCDate(old.getUTCDate() - 10); old.setUTCHours(h, 0, 0, 0);
+  const yday = new Date(); yday.setDate(yday.getDate() - 1); yday.setHours(0, 5, 0, 0); // local yesterday, past 24 h ago unless the run is in the day's first minutes
+  const day = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(d);
+  const n = (a, b) => Math.round((Date.UTC(...day(a).split('-').map((x, i) => x - (i === 1))) - Date.UTC(...day(b).split('-').map((x, i) => x - (i === 1)))) / 864e5);
+  window.__days = { old: old.toISOString(), yday: yday.toISOString(), localOld: day(old), utcOld: old.toISOString().slice(0, 10), nOld: n(new Date(), old), zone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+})();""" % (json.dumps(tz), h)
+
+
 UP = "http://127.0.0.1:%d/next?t=%s"
 READY = until("!!document.querySelector('main h1')")
 
