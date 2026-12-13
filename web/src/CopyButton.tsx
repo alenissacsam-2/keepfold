@@ -4,9 +4,9 @@ import Button from './Button';
 import { announce, toast } from './feedback';
 
 /** Copy: the label turns to a check and "Copied" for 1.5 s (announced). A failure runs `fail` (a
-    function, e.g. to show the text selected) or toasts it as an error. */
-export default function CopyButton({ text, label = 'Copy', variant = 'secondary', fail = 'Copy failed.' }: {
-  text: () => string | Promise<string>; label?: string; variant?: 'primary' | 'secondary' | 'quiet'; fail?: string | (() => void);
+    function, e.g. to show the text selected) or toasts it as an error. onDone runs after a copy that worked. */
+export default function CopyButton({ text, label = 'Copy', variant = 'secondary', fail = 'Copy failed.', onDone }: {
+  text: () => string | Promise<string>; label?: string; variant?: 'primary' | 'secondary' | 'quiet'; fail?: string | (() => void); onDone?: () => void;
 }) {
   const [done, setDone] = useState(false);
   const t = useRef(0);
@@ -17,6 +17,7 @@ export default function CopyButton({ text, label = 'Copy', variant = 'secondary'
       onClick={() => Promise.resolve().then(text).then((s) => navigator.clipboard.writeText(s)).then(
         () => {
           announce('Copied');
+          onDone?.();
           setDone(true);
           clearTimeout(t.current);
           t.current = window.setTimeout(() => setDone(false), 1500);

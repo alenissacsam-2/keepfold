@@ -1,0 +1,408 @@
+import { Checkbox } from '@base-ui/react/checkbox';
+import { Collapsible } from '@base-ui/react/collapsible';
+import { Check, ChevronRight, Download } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Board, State } from '../Board';
+import Button from '../Button';
+import Chips from '../Chips';
+import CopyButton from '../CopyButton';
+import Pre from '../Pre';
+import SettingsRow from '../SettingsRow';
+import Torn from '../Torn';
+import { job, post } from '../actions';
+import { SavedMark, confirmDialog, toast, useSaved } from '../feedback';
+import { useMedia } from '../hooks';
+import { onJobEnd, type Job } from '../job';
+import { loadSection } from '../lifecycle';
+import { createStore, useStore } from '../store';
+import './connect.css';
+
+/* R6 Connect AI apps (INVENTORY R6, S-4): AI apps, What cloud AI apps see, Claude Desktop skill, Context packs, Agent profiles.
+   Rows are SettingsRow. Every word from the server (labels, files, snippets, notes, pack text) is set as text. The app boxes
+   only choose: Apply (plan, a confirm that lists the exact files, then the job) is what changes anything. No vermilion:
+   connecting an app is not memory moving. */
+type Change = { change: string; label?: string; file?: string; detail?: string };
+type Target = {
+  id: string; label: string; detected: boolean; connected: boolean; stale?: boolean; private?: boolean; private_offer?: boolean;
+  files: string[]; snippet?: string; commands?: boolean; note?: string; paste?: string; error?: string; undo?: { file: string; when: string }[];
+};
+type Size = { chars: number; text: string; hash: string; changed: boolean };
+type Pack = { id: string; sizes: Size[] };
+type Prof = { profiles: { match: string; scopes: string[] }[]; unknown: string[] };
+type Data = {
+  targets: Target[]; vault: boolean; instructions: string; skill_zip: string; skill_zip_found: boolean; skill_url: string; hide_ids: boolean;
+  skill_stale?: string[]; packs?: Pack[]; profiles?: Prof; scopes?: string[];
+};
+
+const COPY_KEY = (navigator.platform || '').startsWith('Mac') ? 'Cmd+C' : 'Ctrl+C';
+const SKILL_HOW = 'Skills cannot be installed by file. In Claude Desktop, open Settings \u2192 Capabilities. First turn on Code execution and file creation on that page, then upload this zip under Skills; /keepfold then works in Chat.';
+const RESTART_DESKTOP = 'Claude Desktop loads Keepfold only when it starts, and closing its window does not stop it: right-click the Claude icon near the clock (the tray; on a Mac, the menu bar), choose Quit, then open Claude again.';
+const COPY_FAIL = 'Copy failed; the text is in docs/CONNECT.md, and `keepfold setup` prints it.';
+const OPS: Record<string, string> = { add: 'Add', update: 'Update', remove: 'Remove', ran: 'Ran', error: 'Error', none: '' };
+
+const reload = () => loadSection('connect');
+
+/* ---- the last Apply: its rows, and what to do next (app.js resultNodes) ---- */
+const last = createStore({ j: null as Job | null });
+type Result = { rows?: Change[]; cancelled?: boolean; ok?: boolean; need?: string };
+const resultOf = (j: Job) => (j.result ?? {}) as Result;
+const failed = (j: Job) => !!j.error || (resultOf(j).ok === false && !resultOf(j).cancelled && !resultOf(j).need);
+const desktopChanged = (j: Job) => (resultOf(j).rows ?? []).some((x) => (x as Change & { id?: string }).id === 'claude-desktop' && x.change !== 'error');
+onJobEnd.push((j) => {
+  if (j.section !== 'connect') return;
+  last.set({ j });
+  if (!failed(j) && desktopChanged(j)) toast(RESTART_DESKTOP, { long: true });
+});
+
+/** The files an Apply or an Undo touches: one line each, the file as code text. Scrolls past half the screen. */
+function Changes({ rows, lead }: { rows: Change[]; lead?: string }) {
+  return (
+    <>
+      {lead && <p className="soft">{lead}</p>}
+      <ul className="cn-chg" tabIndex={0} aria-label="Files">
+        {rows.map((r, i) => (
+          <li key={i}>
+            <span className="cn-op">{r.change === 'error' && <Torn />}{OPS[r.change] ?? r.change}</span>
+            {r.label && <strong>{r.label}</strong>}
+            {r.file && <code className="cn-file">{r.file}</code>}
+            {r.detail && <span className="soft">{r.detail}</span>}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function LastApply() {
+  const j = useStore(last).j;
+  if (!j) return null;
+  const r = resultOf(j);
+  return (
+    <Board title={`Last action: ${j.name}`} id="connect-last" note={failed(j) ? 'failed' : 'finished'}>
+      {j.error && <SettingsRow label="Failed" detail={j.error} />}
+      {r.cancelled && <SettingsRow label="Cancelled" detail="Stopped before it finished; run it again any time." />}
+      {r.rows && (r.rows.length ? <div className="cn-pad"><Changes rows={r.rows} /></div> : <p className="pad soft">Nothing changed.</p>)}
+      {desktopChanged(j) && <SettingsRow label="Next: restart Claude Desktop" detail={RESTART_DESKTOP} />}
+    </Board>
+  );
+}
+
+/* ---- AI apps ---- */
+const moveDialog = () => confirmDialog({
+  title: 'Move Keepfold to Applications', ok: 'Move',
+  body: (
+    <>
+      <p className="soft">Keepfold is running from a temporary place, so it cannot connect AI apps yet. Move copies it to your Applications folder and opens it from there.</p>
+      <p className="soft">If Move does not work: quit Keepfold, drag Keepfold from its disk image or your Downloads folder to Applications in Finder, and open it from there.</p>
+    </>
+  ),
+  run: async () => { if (await post('/api/app/move', {})) toast.ok('Keepfold is reopening from Applications.'); },
+});
+
+function App({ t, d, on, priv, setOn, setPriv }: { t: Target; d: Data; on: boolean; priv: boolean; setOn: (v: boolean) => void; setPriv: (v: boolean) => void }) {
+  const [open, setOpen] = useState(false);
+  const off = !t.detected && !t.connected;
+  // the tag: Connected (filled glyph) or Out of date (half glyph); a changed state fades in once, never on the first draw
+  const tag = t.stale ? 'warn' : t.connected ? 'ok' : '';
+  const was = useRef('');
+  const moved = was.current !== '' && was.current !== tag;
+  useEffect(() => { was.current = tag || 'none'; });
+  const sub = off ? 'Not found on this computer.' : t.stale ? 'Its Keepfold entry is out of date (another folder or program). Apply updates it.'
+    : t.connected ? 'Keepfold is connected.' : 'Found on this computer; not connected.';
+  const paste = !!t.paste && !off;
+  const undo = () => confirmDialog({
+    title: `Undo the last change to ${t.label}?`, ok: 'Restore', cancelFirst: true,
+    body: <Changes lead="Keepfold puts these files back as they were before its last change. Each file as it is now is backed up first."
+      rows={(t.undo ?? []).map((u) => ({ change: 'Restore', file: u.file, detail: `backup from ${u.when}` }))} />,
+    run: async () => {
+      const r = await post<{ rows: unknown[] }>('/api/connect/undo', { id: t.id });
+      if (r) {
+        toast.ok(`Restored ${r.rows.length === 1 ? 'a file' : r.rows.length + ' files'}.`);
+        void reload();
+      }
+    },
+  });
+  return (
+    <div className="cn-t" data-off={off ? '' : undefined} data-id={t.id}>
+      <SettingsRow
+        label={t.label}
+        value={tag ? <span key={tag} className={'cn-tag' + (moved ? ' cn-fade' : '')}><State s={tag} word={tag === 'ok' ? 'Connected' : 'Out of date'} /></span> : undefined}
+        detail={<><span className="block">{sub + (t.error ? ` ${t.error}` : '')}</span>{paste && <span className="block">{t.paste}</span>}</>}
+        check={{ id: `cb-${t.id}`, checked: on, disabled: off, quiet: true, onChange: (v) => setOn(v) }}
+        actions={(paste || !!t.undo?.length) ? (
+          <>
+            {paste && <CopyButton label="Copy instructions" text={() => d.instructions} fail={COPY_FAIL} />}
+            {!!t.undo?.length && <Button variant="quiet" aria-label={`Undo the last change to ${t.label}`} onClick={undo}>Undo the last change</Button>}
+          </>
+        ) : undefined}
+      />
+      {t.private_offer && (
+        <div className="cn-nest">
+          <SettingsRow label="Include private browsing search (this computer only)" check={{ id: `pv-${t.id}`, checked: priv, quiet: true, onChange: (v) => setPriv(v) }} />
+        </div>
+      )}
+      <Collapsible.Root className="cn-what" open={open} onOpenChange={setOpen}>
+        <Collapsible.Trigger className="btn btn-quiet more-trigger" aria-label={`What this changes: ${t.label}`}>
+          <ChevronRight className="foldlist-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
+          What this changes
+        </Collapsible.Trigger>
+        <Collapsible.Panel>
+          <div className="cn-panel">
+            {t.files.length > 0 && (
+              <>
+                <p className="soft">Files:</p>
+                <ul className="cn-files">{t.files.map((f) => <li key={f}><code>{f}</code></li>)}</ul>
+              </>
+            )}
+            {t.snippet ? (
+              <>
+                <p className="soft">{t.commands ? 'Commands Keepfold runs:' : 'The entry Keepfold adds:'}</p>
+                <Pre text={t.snippet} fail={COPY_FAIL} />
+              </>
+            ) : <p className="soft">Set up a notes folder first; the entry points at it.</p>}
+            {t.note && <p className="soft">{t.note}</p>}
+          </div>
+        </Collapsible.Panel>
+      </Collapsible.Root>
+    </div>
+  );
+}
+
+function Apps({ d }: { d: Data }) {
+  // apps on this computer first (a stable sort)
+  const rows = [...d.targets].sort((a, b) => Number(!(a.detected || a.connected)) - Number(!(b.detected || b.connected)));
+  const init = () => Object.fromEntries(d.targets.map((t) => [t.id, t.connected]));
+  const initPv = () => Object.fromEntries(d.targets.map((t) => [t.id, !!t.private]));
+  const [want, setWant] = useState<Record<string, boolean>>(init);
+  const [pv, setPv] = useState<Record<string, boolean>>(initPv);
+  useEffect(() => { setWant(init()); setPv(initPv()); }, [d.targets]); // eslint-disable-line react-hooks/exhaustive-deps
+  const found = d.targets.filter((t) => t.detected).length, on = d.targets.filter((t) => t.connected).length;
+  const apply = async () => {
+    const w: Record<string, boolean | 'private'> = {};
+    for (const t of d.targets) if (t.detected || t.connected) w[t.id] = want[t.id] && t.private_offer && pv[t.id] ? 'private' : !!want[t.id];
+    const p = await post<{ rows?: Change[]; move?: boolean }>('/api/connect/plan', { want: w });
+    if (!p) return;
+    if (p.move) { moveDialog(); return; } // a translocated Mac app connects nothing
+    if (!p.rows?.length) { toast('Nothing to change.'); return; }
+    confirmDialog({
+      title: 'Apply these changes?', ok: 'Apply',
+      body: <Changes lead="Keepfold will change these files, backing each one up first:" rows={p.rows} />,
+      run: () => job('/api/connect/apply', { want: w }),
+    });
+  };
+  return (
+    <Board title="AI apps" id="connect-apps" note={<span className="num">{`${found} found \u00b7 ${on} connected`}</span>}
+      action={<Button variant="primary" onClick={apply}>Apply…</Button>}>
+      {rows.map((t) => (
+        <App key={t.id} t={t} d={d} on={!!want[t.id]} priv={!!pv[t.id]}
+          setOn={(v) => setWant((w) => ({ ...w, [t.id]: v }))} setPriv={(v) => setPv((w) => ({ ...w, [t.id]: v }))} />
+      ))}
+      <p className="cn-foot">{d.vault ? 'Apply shows the exact files first. Backups are named <file>.keepfold-<date>.bak, next to each file.' : 'Set up a notes folder first (Setup); each entry points at it.'}</p>
+    </Board>
+  );
+}
+
+/* ---- What cloud AI apps see ---- */
+function Seen({ d }: { d: Data }) {
+  const [ids, setIds] = useState(d.hide_ids);
+  useEffect(() => setIds(d.hide_ids), [d.hide_ids]);
+  const save = async () => {
+    if (await post('/api/privacy', { hide_ids: ids })) {
+      toast.ok('Saved.');
+      void reload();
+    }
+  };
+  return (
+    <Board title="What cloud AI apps see" id="connect-see" action={<Button variant="primary" aria-label="Save: What cloud AI apps see" onClick={save}>Save</Button>}>
+      <SettingsRow label="Hide ID numbers from cloud AI apps" check={{ id: 'c-ids', checked: ids, quiet: true, onChange: setIds }}
+        detail="On (the default): Aadhaar, PAN, passport and card numbers are replaced with a note before Claude, ChatGPT, Gemini or any other cloud AI app gets your pages. Your notes folder and your local model keep the full numbers." />
+    </Board>
+  );
+}
+
+/* ---- Claude Desktop skill ---- */
+function Skill({ d }: { d: Data }) {
+  return (
+    <Board title="Claude Desktop skill" id="connect-skill">
+      <SettingsRow label="keepfold-skill.zip" value={d.skill_zip_found ? <code>{d.skill_zip}</code> : undefined} detail={SKILL_HOW}
+        actions={d.skill_zip_found ? (
+          <>
+            <Button aria-label="Open folder: Claude Desktop skill" onClick={() => post('/api/open', { what: 'skill_zip' })}>Open folder</Button>
+            <CopyButton text={() => d.skill_zip} fail="Copy failed; select the path and copy it." />
+          </>
+        ) : /^https?:\/\//i.test(d.skill_url ?? '') ? (
+          <a className="btn btn-secondary" href={d.skill_url} target="_blank" rel="noopener noreferrer" aria-label="Download keepfold-skill.zip, opens a website">
+            Download keepfold-skill.zip
+            <Download size={14} strokeWidth={1.75} aria-hidden="true" />
+          </a>
+        ) : undefined} />
+      {(d.skill_stale ?? []).map((m, i) => <SettingsRow key={i} state={<State s="warn" />} label="A skill copy is older than this Keepfold" detail={m} />)}
+    </Board>
+  );
+}
+
+/* ---- Context packs: for web chats with no MCP; Copy, else the text is selected ---- */
+const PACK_NAMES: Record<string, string> = { general: 'General', coding: 'Coding', writing: 'Writing', interview: 'Interview', research: 'Research', review: 'Review' };
+const PACK_PREFS: Record<string, string> = {
+  interview: 'career and communication preferences, for a job interview practice chat',
+  research: 'learning, project and communication preferences, for a research collaboration chat',
+  review: 'coding and communication preferences, for a code review chat',
+};
+const n0 = (n: number) => n.toLocaleString('en-US');
+
+function PackRow({ p }: { p: Pack }) {
+  const name = PACK_NAMES[p.id] ?? p.id;
+  const [chars, setChars] = useState(p.sizes[0]?.chars ?? 0); // 1,500 characters each time the page opens
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState('');
+  const [pick, setPick] = useState(0);
+  const area = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!pick) return;
+    const f = requestAnimationFrame(() => { area.current?.focus(); area.current?.select(); });
+    return () => cancelAnimationFrame(f);
+  }, [pick]);
+  if (!p.sizes.some((s) => s.text)) return <SettingsRow label={name} detail="Nothing to pack yet: add lines to me/core.md or me/preferences.md." />;
+  const cur = p.sizes.find((s) => s.chars === chars) ?? p.sizes[0];
+  const changed = cur.changed && copied !== cur.hash;
+  const sizeLabel = (s: Size) => <>{n0(s.chars)}<span className="visually-hidden"> characters</span></>;
+  return (
+    <SettingsRow
+      id={`pack-${p.id}`}
+      label={name}
+      value={<span className="num">{`${n0(cur.text.length)} characters`}</span>}
+      detail={(
+        <>
+          <span className="block">{`Your pinned core, then your ${PACK_PREFS[p.id] ?? (p.id === 'general' ? 'preferences' : name.toLowerCase() + ' preferences')}. Paste it at the start of a chat. Private pages are never in it.`}</span>
+          {changed && <span className="cn-stale"><span className="cn-dot" aria-hidden="true" />Changed since your last copy</span>}
+          <Chips kind="many" label={`${name} pack size`} options={p.sizes.map((s) => ({ value: String(s.chars), label: sizeLabel(s) }))}
+            value={[String(cur.chars)]} onToggle={(v) => setChars(Number(v))} />
+          <Collapsible.Root className="cn-what" open={open} onOpenChange={setOpen}>
+            <Collapsible.Trigger className="btn btn-quiet more-trigger cn-text-trigger">
+              <ChevronRight className="foldlist-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
+              Show the text
+            </Collapsible.Trigger>
+            <Collapsible.Panel>
+              <textarea ref={area} className="inset mono cn-area" readOnly rows={12} value={cur.text} aria-label={`${name} pack text`} onFocus={(e) => e.currentTarget.select()} />
+            </Collapsible.Panel>
+          </Collapsible.Root>
+        </>
+      )}
+      actions={(
+        <CopyButton text={() => cur.text}
+          fail={() => { setOpen(true); setPick((n) => n + 1); toast(`Copy is blocked here; the text is selected, press ${COPY_KEY}.`); }}
+          onDone={() => { void post('/api/connect/copied', { pack: p.id, chars: cur.chars, hash: cur.hash }).then((r) => r && setCopied(cur.hash)); }} />
+      )}
+    />
+  );
+}
+
+/* ---- Agent profiles: which scopes each AI app gets over MCP; saved at once, from this page only ---- */
+const clone = (p: Prof): Prof => ({ profiles: p.profiles.map((x) => ({ ...x, scopes: [...x.scopes] })), unknown: [...p.unknown] });
+const scopeName = (s: string) => (s === 'all' ? 'everything except private' : s);
+
+function PBox({ id, label, text, checked, change }: { id: string; label: string; text?: string; checked: boolean; change: (on: boolean) => Promise<boolean> }) {
+  const [saved, save] = useSaved();
+  const [on, setOn] = useState(checked);
+  const ref = useRef<HTMLLabelElement>(null);
+  useEffect(() => setOn(checked), [checked]);
+  return (
+    <label className="cn-pbox" ref={ref}>
+      <Checkbox.Root id={id} className="cb" checked={on} aria-label={label}
+        onCheckedChange={async (n) => {
+          setOn(n);
+          if (await change(n)) save(ref.current);
+          else setOn(!n);
+        }}>
+        <Checkbox.Indicator className="cb-i"><Check size={14} strokeWidth={2.5} aria-hidden="true" /></Checkbox.Indicator>
+      </Checkbox.Root>
+      {text && <span>{text}</span>}
+      <SavedMark on={saved} />
+    </label>
+  );
+}
+
+function Profiles({ profiles, scopes }: { profiles: Prof; scopes: string[] }) {
+  const [data, setData] = useState(() => clone(profiles));
+  const dr = useRef(data);
+  useEffect(() => { dr.current = clone(profiles); setData(dr.current); }, [profiles]);
+  const wide = useMedia('(min-width: 720px)');
+  const flip = (p: Prof, key: number | 'other', s: string, on: boolean) => {
+    const list = key === 'other' ? p.unknown : p.profiles[key].scopes;
+    const i = list.indexOf(s);
+    if (on && i < 0) list.push(s);
+    if (!on && i >= 0) list.splice(i, 1);
+  };
+  const change = (key: number | 'other', s: string) => async (on: boolean) => {
+    const next = clone(dr.current);
+    flip(next, key, s, on);
+    dr.current = next;
+    setData(next);
+    if (await post('/api/profiles', next)) return true;
+    const back = clone(dr.current); // the post failed: the box goes back
+    flip(back, key, s, !on);
+    dr.current = back;
+    setData(back);
+    return false;
+  };
+  type Line = { key: number | 'other'; title: string; sub: string; list: string[] };
+  const lines: Line[] = [
+    ...data.profiles.map((p, i) => ({ key: i, title: `Apps whose name contains “${p.match}”`, sub: 'The first name that matches the app wins.', list: p.scopes })),
+    { key: 'other', title: 'Any other app', sub: 'Apps no name above matches.', list: data.unknown },
+  ];
+  const box = (l: Line, s: string, text?: string) => (
+    <PBox id={`pf-${l.key}-${s}`} label={`${l.title}: ${scopeName(s)}`} text={text} checked={l.list.includes(s)} change={change(l.key, s)} />
+  );
+  return (
+    <Board title="Agent profiles" id="connect-profiles" note="what each AI app may read">
+      {wide ? (
+        <div className="cn-tbl" role="region" aria-label="Agent profiles table" tabIndex={0}>
+          <table>
+            <caption className="visually-hidden">Which scopes each AI app may read</caption>
+            <thead>
+              <tr>
+                <th scope="col"><span className="visually-hidden">Rule</span></th>
+                {scopes.map((s) => <th key={s} scope="col">{scopeName(s)}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((l) => (
+                <tr key={l.key}>
+                  <th scope="row">{l.title}<span className="block soft">{l.sub}</span></th>
+                  {scopes.map((s) => <td key={s}>{box(l, s)}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : lines.map((l) => (
+        <fieldset key={l.key} className="cn-fs">
+          <legend>{l.title}</legend>
+          <p className="soft">{l.sub}</p>
+          {scopes.map((s) => <div key={s}>{box(l, s, scopeName(s))}</div>)}
+        </fieldset>
+      ))}
+      <p className="cn-foot">core: your pinned lines. projects: your project pages. learning: also the teaching contract. Each other scope: that section of your preferences. personal: your profile, goals, journal, people and past chats.</p>
+      <p className="cn-foot">Private pages never go to an AI app over MCP, under any profile.</p>
+    </Board>
+  );
+}
+
+function Connect({ d }: { d: Data }) {
+  return (
+    <>
+      <Apps d={d} />
+      <Seen d={d} />
+      <Skill d={d} />
+      {d.packs && (
+        <Board title="Context packs" id="connect-packs" note="for ChatGPT, Gemini and other web chats">
+          {d.packs.map((p) => <PackRow key={p.id} p={p} />)}
+        </Board>
+      )}
+      {d.profiles && <Profiles profiles={d.profiles} scopes={d.scopes ?? []} />}
+      <LastApply />
+    </>
+  );
+}
+
+export const connectScreen = (d: Data): ReactNode => <Connect d={d} />;
