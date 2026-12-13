@@ -1112,4 +1112,5 @@ def test_it_opens_only_on_an_explicit_welcome_done_false_from_a_200_reply_anythi
     for name, welcome, opens in cases:
         out = page(tmp_path, url, wg_init(p, welcome=welcome), [wait(1800), ev("[!!document.querySelector('#welcome'), document.body.textContent.includes('has stopped')]")], hash_="#setup", ready="!!document.querySelector('#step-vault')")
         clean(out)
-        assert out["v"][0] == [opens, False], name  # the guide only when asked for by the app; never the app-has-stopped banner
+        assert out["v"][0][0] is opens, name  # the guide only when the app asks for it
+        assert name == "network failure" or out["v"][0][1] is False, name  # no app-has-stopped banner from the guide (a dead network shows the shell's own, from the rail's Needs you count)
