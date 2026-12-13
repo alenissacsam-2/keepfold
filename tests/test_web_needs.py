@@ -172,7 +172,9 @@ def test_unsorted_chat_cards_show_titles_as_text_post_the_answers_and_keep_a_car
         click(".rc-pick:nth-child(1) .rc-radio:nth-child(2)"), until("document.querySelectorAll('[role=radio][aria-checked=true]').length === 1"),
         click(".rc-pick:nth-child(2) .rc-radio:nth-child(4)"), until("document.querySelectorAll('[role=radio][aria-checked=true]').length === 2"),
         N("checked", "[...document.querySelectorAll('[role=radio][aria-checked=true]')].length"),
-        click("button[aria-label^='Save:']"), wait(700),
+        click("button[aria-label^='Save:']"), until(POSTS + ".length === 1"),
+        # the answer redraws the card (folds it, then the server's view puts it back): wait until it stands there with nothing moving
+        until("(() => { const c = document.querySelector('[data-key=\"chats:p3\"]'); return !!c && c.getBoundingClientRect().height > 40 && !c.getAnimations({subtree: true}).some((a) => a.playState === 'running' && isFinite(a.effect.getComputedTiming().endTime)); })()", 6000), wait(300),
         N("card3", "!!document.querySelector('[data-key=\"chats:p3\"]') && document.querySelector('[data-key=\"chats:p3\"]').getBoundingClientRect().height > 40"),
         click("button[aria-label^='Rename: Create a Projects']"), until("!!document.querySelector('.rc-input')"),
         N("field", "[document.activeElement.className, document.activeElement.getAttribute('aria-label'), document.activeElement.value]"),
@@ -731,7 +733,7 @@ def test_night_shift_and_saves_show_loading_and_failure_with_the_shared_state_pi
     bad = {"status": 500, "json": {"error": "x"}}
     out = play(tmp_path, url + "#tonight", [
         stub("/api/tonight", tonight()), stub("/api/night", bad), stub("/api/night/letter", bad), stub("/api/receipts", bad), {"op": "reload"},
-        until("[...document.querySelectorAll('#s-tonight .state')].length >= 2", 8000), N("failed", STATES),
+        until("[...document.querySelectorAll('#s-tonight .state')].length >= 2 && ![...document.querySelectorAll('#s-tonight .state')].some((x) => x.textContent.startsWith('Loading'))", 8000), N("failed", STATES),  # the loading states count too: wait until they have turned into the failures
     ])
     assert out["n"]["failed"] == [["Night shift", [["Step health is not available right now.", True]]], ["Saves", [["x", True]]]]
     clean(out)
@@ -762,7 +764,8 @@ def test_the_rail_badge_follows_the_count_the_screen_draws(tmp_path, url):
     out = play(tmp_path, url + "#review", [
         stub("/api/review", v), {"op": "reload"}, READY_CARDS, wait(300),
         N("badge", "(() => { const a = document.querySelector('.rail a[href=\"#review\"]'); return [a.textContent.trim(), !!a.querySelector('.rail-dot')]; })()"),
-        rec("/api/review/approve", view(pending=[pending(2)], today=[{"type": "pending", "key": "p2"}], count=1, more=1)), click("button[aria-label^='Approve: Line 1']"), wait(900),
+        rec("/api/review/approve", view(pending=[pending(2)], today=[{"type": "pending", "key": "p2"}], count=1, more=1)), click("button[aria-label^='Approve: Line 1']"),
+        until("document.querySelector('.rail a[href=\"#review\"]').textContent.trim() === 'Needs you, 1 waiting1'", 6000),  # the answer redraws the screen, then the badge
         N("after", "document.querySelector('.rail a[href=\"#review\"]').textContent.trim()"),
     ])
     assert out["n"]["badge"] == ["Needs you, 2 waiting2", True] and out["n"]["after"] == "Needs you, 1 waiting1"

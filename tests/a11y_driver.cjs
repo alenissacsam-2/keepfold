@@ -98,15 +98,19 @@ const SPACING = '*{line-height:1.5 !important;letter-spacing:.12em !important;wo
   await emulate([{ name: 'prefers-color-scheme', value: 'dark' }]);
   await axePass('dark'); await emulate([]);
 
+  // wait until the page has the new width and two frames ran (media query listeners and their renders are done)
+  const settled = (width) => ev(`new Promise((done) => { const t0 = performance.now(); let n = 0;
+    const frame = () => { if (${width ? 'window.innerWidth === ' + width : 'true'}) n++; if (n >= 2 || performance.now() - t0 > 2000) return setTimeout(done, 0); requestAnimationFrame(frame); };
+    frame(); setTimeout(done, 2500); })`, true);
   const reflow = async (name, width, scale) => {
     await send('Emulation.setDeviceMetricsOverride', { width, height: 700, deviceScaleFactor: scale, mobile: false });
-    await sleep(300);
+    await settled(width);
     out.passes[name] = { hscroll: await ev(HSCROLL), clipped: await ev(CLIPPED) };
   };
   await reflow('reflow-320', 320, 1);
   await reflow('zoom-200', 640, 2);
   await send('Emulation.clearDeviceMetricsOverride');
-  await sleep(300);
+  await settled(0);
 
   // WCAG 1.4.12: an inspector sheet is outside the page CSP, so the app policy stays as it is
   const frame = (await send('Page.getFrameTree')).frameTree.frame.id;

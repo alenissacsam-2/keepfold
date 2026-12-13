@@ -68,12 +68,36 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
   const media = async (features) => send('Emulation.setEmulatedMedia', { features });
   await media([{ name: 'prefers-color-scheme', value: cfg.scheme || 'light' },
     { name: 'prefers-reduced-motion', value: cfg.reduced ? 'reduce' : 'no-preference' }]);
-  const view = (w, h) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+  // After a viewport change wait until the page has the new width and two frames ran, so the media
+  // query listeners and the renders they cause (React's useMedia) are done before the next step.
+  const view = async (w, h) => {
+    await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+    await ev(`new Promise((done) => { const t0 = performance.now(); let n = 0;
+      const frame = () => { if (window.innerWidth === ${w}) n++; if (n >= 2 || performance.now() - t0 > 2000) return setTimeout(done, 0); requestAnimationFrame(frame); };
+      frame(); setTimeout(done, 2500); })`).catch(() => {});  // a page that is not up yet has no frames to wait for
+  };
   await view(cfg.width || 1440, cfg.height || 900);
   let pressed = [5, 5];  // where the last 'down' pressed
+  // Where to click: scroll the element in, then wait until it has stood still for two frames with no
+  // finite animation or transition running on it or an ancestor (a popup places itself, opens and
+  // flips after it mounts; a click on the first measure lands on the wrong item). Gives up after 2 s.
   const centre = async (sel) => {
-    const r = await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null;
-      e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()`);
+    const r = await ev(`new Promise((done) => {
+      const sel = ${JSON.stringify(sel)};
+      const busy = (e) => { for (; e; e = e.parentElement) if (e.getAnimations().some((a) => a.playState === 'running' && isFinite(a.effect.getComputedTiming().endTime))) return true; return false; };
+      const t0 = performance.now(); let last = '', same = 0, scrolled = false;
+      const frame = () => {
+        const e = document.querySelector(sel);
+        if (!e) return done(null);
+        if (!scrolled) { e.scrollIntoView({ block: 'center' }); scrolled = true; }
+        const b = e.getBoundingClientRect(), key = [b.left, b.top, b.width, b.height].join();
+        same = !busy(e) && key === last ? same + 1 : 0; last = key;
+        if (same >= 2 || performance.now() - t0 > 2000) return done([b.left + b.width / 2, b.top + b.height / 2]);
+        requestAnimationFrame(frame);
+      };
+      frame();
+      setTimeout(() => done((() => { const e = document.querySelector(sel); if (!e) return null; const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()), 2500);
+    })`);
     if (!r) throw new Error('no element for ' + sel);
     return r;
   };
@@ -100,7 +124,12 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
       case 'reload': { const l = new Promise((r) => once.push((m) => m.method === 'Page.loadEventFired' && (r(), true))); await send('Page.reload'); await l; break; }
       case 'viewport': await view(s.w, s.h); break;
       case 'media': await media(s.features); break;
-      case 'click': { const [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y); await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y); break; }
+      case 'click': {
+        // hovering can move things (a hover transition, a list's scroll arrow): measure again once the pointer is there
+        let [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y, { button: 'none', clickCount: 0 });
+        [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y, { button: 'none', clickCount: 0 });
+        await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y); break;
+      }
       case 'move': { const [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y, { button: 'none', clickCount: 0 }); break; }
       case 'moveaway': await mouse('mouseMoved', 5, 5, { button: 'none', clickCount: 0 }); break;
       case 'down': { const [x, y] = await centre(s.sel); pressed = [x, y]; await mouse('mouseMoved', x, y); await mouse('mousePressed', x, y); break; }

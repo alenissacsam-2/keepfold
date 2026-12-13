@@ -61,6 +61,11 @@ def wait(ms: int) -> dict:
     return {"op": "wait", "ms": ms}
 
 
+def until_skip(js: str, ms: int = 5000) -> dict:
+    """A condition wait that adds no answer to out["vals"] (so a test's v[N] indices do not move)."""
+    return {"op": "until", "js": js, "ms": ms, "skip": True}
+
+
 def click(sel: str) -> dict:
     return {"op": "click", "sel": sel}
 
@@ -358,7 +363,7 @@ def test_a_toast_shows_one_at_a_time_is_held_on_hover_and_on_focus_and_an_error_
     out = run_page(tmp_path, url + LAB, [
         until("!!document.querySelector('#st-toast')"),
         # one at a time: the second replaces the first
-        click("#st-toast"), click("#st-toast2"), wait(500), ev(TOASTS), ev(ALL_TOASTS),
+        click("#st-toast"), click("#st-toast2"), until_skip("document.querySelectorAll('.toast').length === 1 && (" + TOASTS + ").includes('Copied to the clipboard.')"), ev(TOASTS), ev(ALL_TOASTS),  # the first one has finished leaving
         # the duration is as app.js: min(4 s, 2.5 s + 25 ms a character), here "Saved." = 2.65 s
         ev(timed), click("#st-toast"), until("!!document.querySelector('.toast')", 1000),
         until("!document.querySelector('.toast')", 6000), ev("performance.now() - window.__t"),
@@ -375,7 +380,7 @@ def test_a_toast_shows_one_at_a_time_is_held_on_hover_and_on_focus_and_an_error_
         wait(4800), ev(TOASTS),  # still there after the 2.5 s an ordinary message gets
         # an action button, and the close button
         click("#st-action"), wait(300), ev("document.querySelector('.toast .btn').textContent"),
-        click(".toast .btn"), wait(400), ev(TOASTS),
+        click(".toast .btn"), until_skip("(" + TOASTS + ").includes('Undone.')"), ev(TOASTS),
         click(".toast-x"), until("!document.querySelector('.toast')", 3000), ev("document.querySelector('.toast-x') === null"),
     ], init=[STUB], limit=150)
     v = out["vals"]
@@ -409,11 +414,11 @@ def test_confirm_esc_cancels_ok_closes_then_runs_and_hold_needs_600_ms_with_canc
         ev("!!document.querySelector('#hold-hint')"),
         # the page behind is out of reach: marked, and Tab stays inside the dialog
         ev("[document.querySelector('.dialog').getAttribute('aria-modal'), document.querySelector('#root').hasAttribute('data-base-ui-inert')]"),
-        key("Tab", "Tab", 9), key("Tab", "Tab", 9), key("Tab", "Tab", 9), key("Tab", "Tab", 9), key("Tab", "Tab", 9),
-        wait(200), ev("!!document.activeElement.closest('.dialog')"),
-        key("Escape", "Escape", 27), wait(400), ev("document.querySelector('.dialog') === null"), ev(TOASTS),
+        *[s for _ in range(5) for s in (key("Tab", "Tab", 9), until_skip("!!document.activeElement.closest('.dialog')"))],  # each Tab ends inside the dialog (the focus guards hand it back in a frame)
+        ev("!!document.activeElement.closest('.dialog')"),
+        key("Escape", "Escape", 27), until_skip("document.querySelector('.dialog') === null"), ev("document.querySelector('.dialog') === null"), ev(TOASTS),
         # OK closes the dialog, then runs the action
-        click("#st-confirm"), until("!!document.querySelector('#confirm-ok')"), click("#confirm-ok"), wait(500),
+        click("#st-confirm"), until("!!document.querySelector('#confirm-ok')"), click("#confirm-ok"), until_skip("document.querySelector('.dialog') === null && (" + TOASTS + ").includes('Applied.')"),
         ev("document.querySelector('.dialog') === null"), ev(TOASTS),
         # hold to confirm: Cancel takes focus first; a quick click does nothing
         click("#st-hold"), until("!!document.querySelector('.dialog')"), FOCUSED, ev(DIALOG),
@@ -423,17 +428,17 @@ def test_confirm_esc_cancels_ok_closes_then_runs_and_hold_needs_600_ms_with_canc
         {"op": "down", "sel": "#confirm-ok"}, wait(100), ev("getComputedStyle(document.querySelector('#confirm-ok')).getPropertyValue('--hold') || document.querySelector('#confirm-ok').style.getPropertyValue('--hold')"),
         {"op": "up", "sel": "#confirm-ok"}, wait(800), ev("[!!document.querySelector('.dialog'), " + GOT + ", document.querySelector('#confirm-ok').style.getPropertyValue('--hold')]"),
         # held 600 ms: it fires, the dialog closes first
-        {"op": "down", "sel": "#confirm-ok"}, wait(800), {"op": "up"}, wait(500),  # it fired at 600 ms, so the button may be gone
+        {"op": "down", "sel": "#confirm-ok"}, wait(800), {"op": "up"}, until_skip("document.querySelector('.dialog') === null && " + GOT),  # it fired at 600 ms, so the button may be gone
         ev("[document.querySelector('.dialog') === null, " + GOT + "]"),
         # held with the keyboard: Tab to the action, hold Enter (the last message is closed first)
-        click(".toast-x"), wait(600),
+        click(".toast-x"), until_skip("!document.querySelector('.toast')"),
         click("#st-hold"), until("!!document.querySelector('.dialog')"), FOCUSED, key("Tab", "Tab", 9), ev("document.activeElement.id"),
         {"op": "keydown", "key": "Enter", "code": "Enter", "vk": 13}, wait(100), {"op": "keyup", "key": "Enter", "code": "Enter", "vk": 13},
         wait(200), ev("[!!document.querySelector('.dialog'), " + GOT + "]"),
         {"op": "keydown", "key": "Enter", "code": "Enter", "vk": 13}, wait(900), {"op": "keyup", "key": "Enter", "code": "Enter", "vk": 13},
-        wait(500), ev("[document.querySelector('.dialog') === null, " + GOT + "]"),
+        until_skip("document.querySelector('.dialog') === null && " + GOT), ev("[document.querySelector('.dialog') === null, " + GOT + "]"),
         # Esc cancels a hold dialog too
-        click("#st-hold"), until("!!document.querySelector('.dialog')"), key("Escape", "Escape", 27), wait(400), ev("document.querySelector('.dialog') === null"),
+        click("#st-hold"), until("!!document.querySelector('.dialog')"), key("Escape", "Escape", 27), until_skip("document.querySelector('.dialog') === null"), ev("document.querySelector('.dialog') === null"),
     ], init=[STUB], focus=True, limit=150)
     v = out["vals"]
     assert v[2] == ["Apply these changes?", "confirm-ok"]  # the action has focus on an ordinary confirm
