@@ -246,7 +246,7 @@ def test_the_chart_has_8_bars_a_summary_a_numbers_table_and_data_slot_1_in_light
         E("closed", "document.querySelector('.wk-nums').open"),
         E("light", fill),
         dark, wait(200), E("dark", fill), light,
-        {"op": "move", "sel": ".wk g:nth-of-type(5) .wk-hit"}, E("tip", "[!!document.querySelector('.ctip'), document.querySelector('.ctip')?.textContent, document.querySelector('.ctip')?.getAttribute('aria-hidden')]"),
+        wait(400), {"op": "move", "sel": ".wk g:nth-of-type(5) .wk-hit"}, wait(150), E("tip", "[!!document.querySelector('.ctip'), document.querySelector('.ctip')?.textContent, document.querySelector('.ctip')?.getAttribute('aria-hidden')]"),
         click(".wk-nums summary"), E("open", "document.querySelector('.wk-nums').open"),
         E("table", "[[...document.querySelectorAll('.wk-nums tbody tr')].map((r) => [r.querySelector('th').textContent, +r.querySelector('td').textContent]), [...document.querySelectorAll('.wk-nums thead th')].map((t) => t.textContent)]"),
     ], init=app())
