@@ -1,21 +1,21 @@
 /* "Add your history" (INVENTORY R5): one card per source, each export source opening a three-step guide; the Browser card is
-   HistoryRows, the one list the Browsing section (R8) shares; watched folders. Behaviour is app.js's (CARDS, guidePanel,
+   HistoryRows (web/src/HistoryRows.tsx), the one list the Browsing section (R8) shares; watched folders. Behaviour is app.js's (CARDS, guidePanel,
    historyRows, watchedRows); the guide's state lives in state.ts. Everything a source or a file says is set as text. */
 import { Checkbox } from '@base-ui/react/checkbox';
 import { Check } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import Button from '../Button';
 import ExtLink from '../ExtLink';
+import HistoryRows from '../HistoryRows';
 import SettingsRow from '../SettingsRow';
+import StepBar from '../StepBar';
 import Torn from '../Torn';
 import { job, post } from '../actions';
 import { toast } from '../feedback';
 import { useMedia } from '../hooks';
 import { useStore } from '../store';
 import { AUDIENCE, Field, Filled, Pick, TextInput } from './common';
-import { check, guided, importTicked, reload, sentText, seedUntick, setGuide, setOpened, ui, untick, upload, type Guide } from './state';
-
-const BROWSERS: Record<string, string> = { chrome: 'Chrome', edge: 'Edge', brave: 'Brave', comet: 'Comet', chromium: 'Chromium', firefox: 'Firefox' };
+import { check, guided, reload, setGuide, setOpened, ui, upload, type Guide } from './state';
 
 /** A tick row for a local choice (nothing is saved on a tick, so no Saved mark): the box, its label, a value and a detail. */
 export function Tick({ id, label, value, detail, checked, onChange }: { id: string; label: ReactNode; value?: ReactNode; detail?: ReactNode; checked: boolean; onChange: (on: boolean) => void }) {
@@ -36,37 +36,6 @@ export function Tick({ id, label, value, detail, checked, onChange }: { id: stri
       {value != null && value !== '' && <div className="srow-v"><span className="srow-val">{value}</span></div>}
       {detail && <div className="srow-detail" id={`${u}-d`}>{detail}</div>}
     </div>
-  );
-}
-
-/* ---- the browsers on this computer: shared by Setup's Browser card and the Browsing section (R8) ---- */
-type Hist = { available?: boolean; imported?: string | null; sources: { key: string; browser: string; profile: string; skip?: boolean; error?: unknown; visits?: number | null; first?: string; last?: string; dropped?: number; private?: number }[] };
-export function HistoryRows({ hist, from }: { hist: Hist | undefined; from: string }) {
-  if (!hist || !hist.available) return <p className="pad soft">Not available in this version yet.</p>;
-  const intro = <p className="pad soft">Keepfold can read the history your browsers already keep, on this computer only, and turn it into private day pages. The first time can take a while. If the local model is on, it writes the day summaries; when its time budget runs out, later days get simple rule-made lines.</p>;
-  if (!hist.sources.length) return <>{intro}<p className="pad soft">No browser history found on this computer (looked for Comet, Chrome, Edge, Brave and Firefox).</p></>;
-  seedUntick(hist);
-  return (
-    <>
-      {intro}
-      {hist.sources.map((s) => {
-        const counted = s.visits != null;
-        const sub = s.error ? 'Could not be read; close that browser and scan again.'
-          : !counted ? 'Not counted yet: Scan reads the counts only.'
-            : s.first ? `From ${s.first} to ${s.last}. The privacy filter would leave out ${s.dropped} and keep ${s.private} private.` : 'No visits.';
-        return (
-          <Tick key={s.key} id={`h-${from}-${s.key.replace(/[^A-Za-z0-9]/g, '_')}`} checked={!untick.has(s.key)}
-            label={`${BROWSERS[s.browser] || s.browser}, ${s.profile}`} value={counted ? `${s.visits!.toLocaleString()} visits` : undefined} detail={sub}
-            onChange={(on) => { if (on) untick.delete(s.key); else untick.add(s.key); }} />
-        );
-      })}
-      <p className="pad help">Unticked profiles are also left out of the automatic imports.</p>
-      <div className="pad foot">
-        <Button onClick={() => job('/api/browse/scan', { from })}>Scan (counts only)</Button>
-        <Button variant="primary" onClick={() => importTicked(hist, from)}>Import my past history</Button>
-        <span className="soft">{hist.imported ? `Last import ${hist.imported}.` : 'Never imported.'}</span>
-      </div>
-    </>
   );
 }
 
@@ -103,12 +72,7 @@ function Drop({ guide }: { guide: Guide }) {
       onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (!busy && f) void upload(f); }}>
       <strong>{guide.busy || 'Drop the file here'}</strong>
-      {busy && guide.sent && (
-        <>
-          <progress id="up-bar" className="upbar" max={guide.sent.total || 1} value={guide.sent.loaded} aria-label="Upload progress" />
-          <span id="up-text" className="soft num">{sentText(guide.sent)}</span>
-        </>
-      )}
+      {busy && <StepBar id="up-bar" done={0} total={1} label={guide.busy!} name="Upload progress" />}
       <label className="btn btn-secondary drop-pick" aria-disabled={busy || undefined}>
         Choose a file
         <input type="file" id="imp-file" className="visually-hidden" accept=".zip,.json,.html,.md,.txt,.ics,.csv,.pdf,.docx,.mbox,.apkg,.colpkg" disabled={busy}

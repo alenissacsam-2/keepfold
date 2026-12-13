@@ -1,15 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
+// Read the query on every render and re-render in the same task as the "change" event, so no frame is drawn with the old answer.
 export function useMedia(query: string): boolean {
-  const [on, setOn] = useState(() => matchMedia(query).matches);
-  useEffect(() => {
+  const subscribe = useCallback((notify: () => void) => {  // stable per query: a new function each render would resubscribe
     const m = matchMedia(query);
-    const f = () => setOn(m.matches);
-    f();
-    m.addEventListener('change', f);
-    return () => m.removeEventListener('change', f);
+    m.addEventListener('change', notify);
+    return () => m.removeEventListener('change', notify);
   }, [query]);
-  return on;
+  return useSyncExternalStore(subscribe, () => matchMedia(query).matches);
 }
 export const REDUCE = '(prefers-reduced-motion: reduce)';
 export const reduced = () => matchMedia(REDUCE).matches;

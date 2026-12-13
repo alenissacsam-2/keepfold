@@ -60,6 +60,8 @@ export function applyDelta(d: Delta) {
   flash('wake', 700);
 }
 
+/** Ask for the next data load now (a write on Home shows at once, as the 3 s poll would). */
+export const pollNow = () => poll();
 async function poll() {
   clearTimeout(pollTimer);
   if (polling || document.hidden) return; // hidden: no timer; showing the tab polls at once

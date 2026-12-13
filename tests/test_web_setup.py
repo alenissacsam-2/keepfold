@@ -293,18 +293,13 @@ def test_the_search_model_step_offers_both_models_warns_on_low_memory_and_the_st
 
 
 FILE = "(name, mb) => { const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array(mb * 2 ** 20)], name)); const i = document.querySelector('#imp-file'); i.files = dt.files; i.dispatchEvent(new Event('change', {bubbles: true})); return 1; }"
-XHR_STUB = """window.__xhr = [];
-XMLHttpRequest.prototype.open = function (m, u) { this.__m = m; this.__u = u; this.__h = {}; };
-XMLHttpRequest.prototype.setRequestHeader = function (k, v) { this.__h[k] = v; };
-XMLHttpRequest.prototype.send = function (b) { window.__xhr.push(this); this.__size = b && b.size; };
-0"""
 GUIDE_JOB = """(o) => ({job: {name: 'Checking the file', section: 'setup', running: false, cancellable: false, line: '', seconds: 1, error: null, progress: null,
   result: window.__last === '/api/import/run' ? {ok: true, lines: ['Added 3 notes.'], counts: {notes: 3}} : window.__prev || {found: true, lines: ['3 notes found'], note: 'Pages stay private.', tier: 'cloud'}}})"""
 
 
 def hist_page(tmp_path, url, p, steps, *more, **routes):
     q = copy.deepcopy(p)
-    return page(tmp_path, url, sp(q, XHR_STUB, *more, **routes), [uw("!!document.querySelector('#card-chatgpt')"), *steps], ready="!!document.querySelector('#step-history')")
+    return page(tmp_path, url, sp(q, *more, **routes), [uw("!!document.querySelector('#card-chatgpt')"), *steps], ready="!!document.querySelector('#step-history')")
 
 
 @pytest.mark.slow
@@ -360,29 +355,29 @@ def test_history_cards_are_a_grid_one_guide_opens_under_its_row_and_walks_three_
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_upload_sends_the_file_raw_with_the_key_and_the_bar_moves_in_place(tmp_path, url, base):
-    """test_app_js.py :495: raw octet-stream XHR with the key, the name URL-encoded; #up-bar and #up-text change in place, no redraw; a file over 4 GB is refused in the panel."""
+def test_the_upload_sends_the_file_raw_with_the_key_and_shows_the_busy_state_until_it_lands(tmp_path, url, base):
+    """test_app_js.py :495: a raw octet-stream POST with the key, the name URL-encoded (through the app's fetch helper, no XMLHttpRequest); while it is out the drop zone says Adding and the step bar
+    stands empty with the words (no percent); a file over 4 GB is refused in the panel."""
     p = variant(base, vault=1, connect=1, embed=1)
+    hold = "(o) => new Promise((r) => { window.__up = {m: o.method, h: o.headers, size: o.body && o.body.size}; window.__upDone = () => r({upload: 'u1'}); })"
     out = hist_page(tmp_path, url, p, [
         act("document.querySelector('#card-chatgpt .btn').click(); 0"), wait(300), act("__btn('.gstep-b', 'I have the file').click(); 0"), wait(300),
         act(f"({FILE})('my export.zip', 4)"), wait(300),
-        ev("(() => { const x = window.__xhr[0]; window.__bar = document.querySelector('#up-bar'); return [x.__m, x.__u, x.__h, x.__size, document.querySelector('#up-bar').max, document.querySelector('#up-bar').value, document.querySelector('#up-text').textContent, document.querySelector('.drop strong').textContent, document.querySelector('#imp-file').disabled]; })()"),
-        ev("window.__xhr[0].upload.onprogress({lengthComputable: true, loaded: 2 ** 20}); [window.__bar === document.querySelector('#up-bar'), document.querySelector('#up-bar').value, document.querySelector('#up-text').textContent]"),
-        ev("window.__xhr[0].upload.onprogress({lengthComputable: false, loaded: 3 * 2 ** 20}); document.querySelector('#up-bar').value"),  # an uncomputable event changes nothing
-        act("(() => { const x = window.__xhr[0]; Object.defineProperty(x, 'status', {value: 200}); Object.defineProperty(x, 'responseText', {value: JSON.stringify({upload: 'u1'})}); x.onload(); return 1; })()"), wait(600),
+        ev("[window.__up, document.querySelector('.drop strong').textContent, document.querySelector('#imp-file').disabled, document.querySelector('#up-bar').getAttribute('role'), document.querySelector('#up-bar').getAttribute('aria-valuenow'), document.querySelector('#up-bar').getAttribute('aria-valuetext'), !!document.querySelector('#up-text')]"),
+        act("window.__upDone(); 0"), wait(600),
         ev("[window.__posts, !!document.querySelector('#up-bar'), document.querySelector('.gsteps > li.on .gstep-t').textContent]"),
-    ], fnstub("/api/job", GUIDE_JOB), **{"/api/import/preview": {}})
+    ], fnstub("/api/job", GUIDE_JOB), fnstub("/api/import/upload", hold), **{"/api/import/preview": {}})
     clean(out)
     v = out["v"]
-    assert v[0][:2] == ["POST", "/api/import/upload"] and v[0][3] == 4 * 2**20
-    assert v[0][2]["Content-Type"] == "application/octet-stream" and v[0][2]["X-Keepfold-Name"] == "my%20export.zip" and v[0][2]["X-Keepfold-Token"]
-    assert v[0][4:] == [4 * 2**20, 0, "0% · 0.0 of 4.0 MB", "Adding my export.zip…", True]
-    assert v[1] == [True, 2**20, "25% · 1.0 of 4.0 MB"] and v[2] == 2**20
-    assert v[3] == [[["/api/import/preview", {"source": "chatgpt", "upload": "u1"}]], False, "3. Check and import"]
+    up = v[0][0]
+    assert up["m"] == "POST" and up["size"] == 4 * 2**20
+    assert up["h"]["Content-Type"] == "application/octet-stream" and up["h"]["X-Keepfold-Name"] == "my%20export.zip" and up["h"]["X-Keepfold-Token"]
+    assert v[0][1:] == ["Adding my export.zip…", True, "progressbar", "0", "Adding my export.zip…", False]  # the words and an empty step bar, no percent
+    assert v[1] == [[["/api/import/preview", {"source": "chatgpt", "upload": "u1"}]], False, "3. Check and import"]
     big = hist_page(tmp_path, url, p, [
         act("document.querySelector('#card-chatgpt .btn').click(); 0"), wait(300), act("__btn('.gstep-b', 'I have the file').click(); 0"), wait(300),
         act("(() => { const i = document.querySelector('#imp-file'); Object.defineProperty(i, 'files', {value: [{name: 'big.zip', size: 5 * 2 ** 30}]}); i.dispatchEvent(new Event('change', {bubbles: true})); return 1; })()"), wait(300),
-        ev("[window.__xhr.length, document.querySelector('.gpanel .srow-detail') && document.querySelector('.gpanel .srow-detail').textContent]"),
+        ev("[window.__calls.filter((c) => c.includes('/api/import/upload')).length, document.querySelector('.gpanel .srow-detail') && document.querySelector('.gpanel .srow-detail').textContent]"),
     ])
     assert big["v"][-1] == [0, "The file is larger than 4 GB; unzip it and paste the path of the file inside instead."]
 
@@ -657,7 +652,7 @@ def wg_variant(base, **done):
 def wg_init(p, *more, welcome=FIRST, **routes):
     r = {"/api/connect/running": {"running": []}, "/api/import/pickup": {"remind": False, "found": None}, "/api/xray": {"clients": []}, "/api/setup/intent": {}, "/api/open": {}, "/api/app/autostart": {}, "/api/app/update-check": {}}
     r.update(routes)
-    return setup_init(p, SET, BTN, XHR_STUB, *more, welcome=welcome, **r)
+    return setup_init(p, SET, BTN, *more, welcome=welcome, **r)
 
 
 def wg_page(tmp_path, url, p, steps, *more, welcome=FIRST, hash_="#setup", ready="!!document.querySelector('#wg-next')", **routes):
@@ -1031,7 +1026,7 @@ def test_the_slide_and_the_fold_run_and_finish_when_motion_is_allowed(tmp_path, 
 def test_import_claude_opens_setup_with_that_cards_steps_open_and_home_help_is_the_welcome_hash(tmp_path, url, base):
     """Home's claude.ai reminder lands on #import-claude: Setup with the Claude card's steps open. test_dashboard_js.py :1212 pins the Help link (/manage#welcome)."""
     p = variant(base, vault=1, connect=1, embed=1)
-    out = page(tmp_path, url, sp(p, XHR_STUB), [wait(500), ev("[document.querySelector('#step-history').hasAttribute('data-collapsed'), document.querySelector('#card-claude .btn').getAttribute('aria-expanded'), document.querySelector('.gsteps > li.on .gstep-t').textContent, location.hash]")],
+    out = page(tmp_path, url, sp(p), [wait(500), ev("[document.querySelector('#step-history').hasAttribute('data-collapsed'), document.querySelector('#card-claude .btn').getAttribute('aria-expanded'), document.querySelector('.gsteps > li.on .gstep-t').textContent, location.hash]")],
                 hash_="#import-claude", ready="!!document.querySelector('#step-history')")
     clean(out)
     assert out["v"][0] == [False, "true", "1. Get your export", "#setup"]

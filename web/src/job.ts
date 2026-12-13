@@ -10,7 +10,7 @@ import { createStore } from './store';
 type Progress = { step: number; steps: number; label: string; pct: number; overall: number; eta_s?: number | null };
 export type Job = {
   name: string; section?: string; running: boolean; cancellable?: boolean; line?: string; seconds: number;
-  error?: string | null; result?: { cancelled?: boolean; need?: string; error?: string; ok?: boolean } | null; progress?: Progress | null;
+  error?: string | null; result?: { cancelled?: boolean; need?: string; error?: string; ok?: boolean; needs_passphrase?: boolean; no_backup?: boolean } | null; progress?: Progress | null;
 };
 export type JobView = { j: Job; word: string; kind: 'running' | 'ok' | 'bad' | 'ended' };
 export const jobs = createStore({ view: null as JobView | null });
@@ -19,6 +19,7 @@ export function jobWord(j: Job): string {
   const r = j.result || {};
   return j.error ? 'failed' : r.cancelled ? 'cancelled' : r.need === 'embed' ? 'stopped: needs the search model'
     : r.need === 'voice' ? 'stopped: needs the speech model' : r.error === 'no_answer' ? 'no answer'
+    : r.needs_passphrase ? 'stopped: needs its passphrase' : r.no_backup ? 'stopped: no backup yet'
     : r.error ? 'stopped: needs setup' : r.ok === false ? 'failed' : 'done';
 }
 export function stepText(p: Progress): string {
@@ -27,9 +28,10 @@ export function stepText(p: Progress): string {
     : s < 3600 ? ` · about ${Math.round(s / 60)} min left` : ` · about ${Math.round(s / 3600)} h left`;
   return `Step ${p.step} of ${p.steps} · ${p.label} · ${p.pct}%${left}`;
 }
-const jobFailed = (j: Job) => {
+// a backup test that could not run (sealed, none yet) stopped; it did not fail: no error toast
+export const jobFailed = (j: Job) => {
   const r = j.result || {};
-  return !!j.error || (r.ok === false && !r.cancelled && !r.need);
+  return !!j.error || (r.ok === false && !r.cancelled && !r.need && !r.needs_passphrase && !r.no_backup);
 };
 
 let polling = false, pollAgain = false, hideTimer = 0;

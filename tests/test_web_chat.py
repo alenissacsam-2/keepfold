@@ -247,7 +247,7 @@ def test_thinking_counts_the_seconds_the_eyes_recall_until_the_first_text_then_a
     r.ev("step", "document.querySelector('.thinking').textContent")
     r.js("window.__stream.push({t: 'think'})")
     r.until("document.querySelector('.thinking').textContent.startsWith('Thinking')")
-    r.do(wait(1200))
+    r.until("/^Thinking… [1-9]\\d* s$/.test(document.querySelector('.thinking').textContent)", 6000)  # the count ticks once a second: wait for it to reach 1
     r.ev("tick", "document.querySelector('.thinking').textContent")
     r.js("window.__stream.push({t: 'tok', s: 'Because '}, {t: 'tok', s: 'of **light** [1].'})")
     r.until("!!document.querySelector('.caret')")
@@ -719,7 +719,7 @@ def test_opening_a_past_chat_shows_it_marks_where_the_model_remembers_and_the_na
 def test_deleting_a_chat_or_all_holds_to_confirm_posts_once_and_reloads(tmp_path, url):
     r = Run()
     r.ev("del", "[...document.querySelectorAll('.chat-del')].map((b) => b.getAttribute('aria-label'))")
-    r.do({"op": "move", "sel": ".chat-item:first-child"}, wait(300))
+    r.do({"op": "move", "sel": ".chat-item:first-child"}, until("getComputedStyle(document.querySelector('.chat-del')).opacity === '1'", 3000))  # the hover fades the button in
     r.ev("visible", "getComputedStyle(document.querySelector('.chat-del')).opacity")
     r.do(click(".chat-del"), until("!!document.querySelector('.dialog')"), wait(300))
     r.ev("dialog", "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body').textContent, document.getElementById('confirm-ok').textContent.trim(), document.querySelector('.hold-hint').textContent, document.activeElement.id]")
@@ -764,22 +764,25 @@ def test_chat_settings_is_a_popover_with_every_control_saved_once_on_change_with
     posts = LOGCALLS % "/api/chat/settings"
     saved = "[...document.querySelectorAll('.pop .saved')].map((s) => s.textContent.trim())"
 
-    def pick_option(trigger, label):  # a Base UI select: open it, choose by its option
-        return [click(trigger), until(f"[...document.querySelectorAll('[role=option]')].some((o) => o.textContent.trim() === '{label}')"),
-                {"op": "eval", "js": f"[...document.querySelectorAll('[role=option]')].find((o) => o.textContent.trim() === '{label}').click()", "skip": True}, wait(400)]
+    shown_opts = "[...document.querySelectorAll('[role=option]')].filter((o) => o.getClientRects().length)"  # Base UI keeps a closed popup's options in the DOM, unrendered
+
+    def pick_option(trigger, label, n):  # a Base UI select: open it, choose by its option, wait for the n-th post and for its popup to be gone
+        return [click(trigger), until(f"{shown_opts}.some((o) => o.textContent.trim() === '{label}')"),
+                {"op": "eval", "js": f"{shown_opts}.find((o) => o.textContent.trim() === '{label}').click()", "skip": True},
+                until(f"({posts}).length === {n} && {shown_opts}.length === 0")]
     r = Run()
     r.ev("closed", "[document.getElementById('chat-settings').textContent.trim(), document.getElementById('chat-settings').getAttribute('aria-expanded'), !!document.querySelector('.pop')]")
     r.do(click("#chat-settings"), until("!!document.getElementById('chat-length')"))
     r.ev("labels", "[document.querySelector('.pop').getAttribute('role'), document.querySelector('.pop').getAttribute('aria-label'), [...document.querySelectorAll('.pop label, .pop .lbl')].map((l) => l.textContent.trim()), [...document.querySelectorAll('.pop .btn')].map((b) => b.textContent.trim()), document.getElementById('chat-length').textContent.trim(), document.getElementById('chat-k').textContent.trim()]")
-    r.do(*pick_option("#chat-length", "Short"))
+    r.do(*pick_option("#chat-length", "Short", 1), until(f"({saved}).length === 1"))
     r.ev("length", [posts, saved])
-    r.do({"op": "eval", "js": "document.querySelector('.pop input[type=range]').focus()", "skip": True}, key("ArrowRight", "ArrowRight", 39), wait(400))
+    r.do({"op": "eval", "js": "document.querySelector('.pop input[type=range]').focus()", "skip": True}, key("ArrowRight", "ArrowRight", 39), until(f"({posts}).length === 2 && ({saved}).length === 1"))
     r.ev("temp", [posts, saved])
-    r.do(*pick_option("#chat-k", "4"))
+    r.do(*pick_option("#chat-k", "4", 3))
     r.ev("k", [posts, saved])
     for i in range(1, 5):  # the visible control (Base UI keeps its own input hidden)
-        r.do(click(f".pop fieldset label:nth-of-type({i}) .cb"), wait(300))
-    r.do(click("#chat-keep-label .cb"), wait(300))
+        r.do(click(f".pop fieldset label:nth-of-type({i}) .chat-cb"), until(f"({posts}).length === {3 + i}"))
+    r.do(click("#chat-keep-label .chat-cb"), until(f"({posts}).length === 8"))
     r.ev("boxes", [posts, "[...document.querySelectorAll('.pop [role=checkbox]')].map((c) => c.getAttribute('aria-checked'))"])
     r.ev("legend", "[document.querySelector('.pop fieldset legend').textContent, [...document.querySelectorAll('.pop fieldset label')].map((l) => l.textContent.trim())]")
     r.js("const b = [...document.querySelectorAll('.pop .btn')].find((b) => b.textContent.trim() === 'Run Chat test'); b.click(); b.click()")
@@ -788,7 +791,7 @@ def test_chat_settings_is_a_popover_with_every_control_saved_once_on_change_with
     # a failure: an error toast, and no Saved mark
     r.do(wait(1700))  # the last Saved mark has gone
     r.js("window.__r['/api/chat/settings'] = {status: 500, json: {error: 'boom /api/chat/settings'}}")
-    r.do(click("#chat-keep-label .cb"), wait(400))
+    r.do(click("#chat-keep-label .chat-cb"), wait(400))
     r.ev("fail", [TOAST, "document.querySelector('.toast').getAttribute('data-type')", "[...document.querySelectorAll('.pop .saved')].length"])
     r.do(key("Escape", "Escape", 27), wait(300))
     r.ev("esc", "[!!document.querySelector('.pop'), document.getElementById('chat-settings').getAttribute('aria-expanded')]")

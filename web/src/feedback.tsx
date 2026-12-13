@@ -36,6 +36,7 @@ export function toast(msg: string, o: ToastOpts = {}) {
       if (current === id) {
         current = undefined;
         live.set({ on: false });
+        drain();
       }
     },
   });
@@ -114,6 +115,19 @@ function say(msg: string, assertive = false) {
   setTimeout(() => {
     if (ann.get()[k] === msg) ann.set({ [k]: '' });
   }, 1500);
+}
+// Words that must be heard but were not the toast's own (a step that turned done while "Saved" showed) wait for the toast
+// to go, then are said; a later toast that is up by then makes them wait again.
+const queued: string[] = [];
+function drain() {
+  setTimeout(() => {
+    if (!live.get().on && queued.length) say(queued.splice(0).join(' '));
+  }, 0);
+}
+/** Like announce, but never dropped: said at once, or after the toast on screen is gone. */
+export function announceLater(msg: string) {
+  if (!live.get().on) say(msg);
+  else queued.push(msg);
 }
 /** A short confirmation (Saved, Copied), skipped while a visible toast is being said already. */
 export function announce(msg: string) {

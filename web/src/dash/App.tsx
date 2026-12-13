@@ -12,9 +12,11 @@ import { LIVE } from './mode';
 import { show, useRoute, useSections } from './route';
 import { TITLES, type Section } from './sections';
 import { boot, dash, openPage } from './store';
+import Help from './home/Help';
+import Home from './home/Home';
 
 // One panel per section, kept in the DOM (hidden unless current) so a section's own state is never
-// thrown away by a tab change. D1 to D5 fill them; until then each shows its title and says so.
+// thrown away by a tab change. D1 (Home, Help) to D5 fill them; until then each shows its title and says so.
 function Panel({ id, current, tabs }: { id: Section; current: boolean; tabs: boolean }) {
   return (
     <section
@@ -26,10 +28,12 @@ function Panel({ id, current, tabs }: { id: Section; current: boolean; tabs: boo
       hidden={!current}
     >
       <h1 id={`h-${id}`} tabIndex={-1}>{TITLES[id]}</h1>
-      <p className="dnote">
-        Not moved yet.
-        {LIVE && <> <a href="/">Open it in the current dashboard</a></>}
-      </p>
+      {id === 'home' ? <Home /> : id === 'help' ? <Help /> : (
+        <p className="dnote">
+          Not moved yet.
+          {LIVE && <> <a href="/">Open it in the current dashboard</a></>}
+        </p>
+      )}
     </section>
   );
 }

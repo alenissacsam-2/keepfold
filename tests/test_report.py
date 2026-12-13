@@ -3,6 +3,7 @@
 board's two buttons (app.js under node)."""
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -153,7 +154,9 @@ def test_route_is_a_read_only_get_and_equals_doctor_report(fake_home):
                   for p in vault.rglob("*") if p.is_file()) == before
     r = CliRunner().invoke(cli, ["doctor", "--report", "--vault", str(vault)])
     assert r.exit_code == 0, r.output
-    assert r.output.strip() == text.strip()
+    def free(t):  # the drive's free space moves between the two calls
+        return re.sub(r"[\d.]+ GB free", "N GB free", t.strip())
+    assert free(r.output) == free(text)
     assert a.status()["issue_url"] == (
         f"https://github.com/{update.REPO}/issues/new?template=bug_report.yml")
 

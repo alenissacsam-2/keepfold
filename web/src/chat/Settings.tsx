@@ -53,7 +53,7 @@ function Pick<V extends string | number>({ id, label, items, value, onChange, ma
 function Check1({ id, label, checked, onChange, mark }: { id: string; label: string; checked: boolean; onChange: (b: boolean) => void; mark: React.ReactNode }) {
   return (
     <label className="check">
-      <Checkbox.Root id={id} className="cb" checked={checked} onCheckedChange={onChange}>
+      <Checkbox.Root id={id} className="chat-cb" checked={checked} onCheckedChange={onChange}>
         <Checkbox.Indicator className="cb-ck"><Check size={14} strokeWidth={2} aria-hidden="true" /></Checkbox.Indicator>
       </Checkbox.Root>
       <span>{label}</span>

@@ -68,10 +68,6 @@ a.btn-quiet { text-decoration: underline; }
 .drop[data-over] { border-style: solid; border-color: var(--color-ink); background: var(--color-sheet); }
 .drop-pick:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .drop-pick[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
-.upbar { appearance: none; width: min(320px, 100%); height: 6px; border: 0; border-radius: 0; background: var(--color-crease); color: var(--color-ink); }
-.upbar::-webkit-progress-bar { background: var(--color-crease); }
-.upbar::-webkit-progress-value { background: var(--color-ink); }
-@media (forced-colors: active) { .upbar { forced-color-adjust: none; background: GrayText; } .upbar::-webkit-progress-bar { background: GrayText; } .upbar::-webkit-progress-value { background: CanvasText; } }
 table.counts { border-collapse: collapse; font-size: var(--text-sm); }
 .counts th, .counts td { padding: 4px 12px 4px 0; text-align: left; }
 .counts .n { text-align: right; font-variant-numeric: tabular-nums; }

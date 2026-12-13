@@ -46,10 +46,13 @@ window.fetch = (u, o) => {
     res(new Response(JSON.stringify(r.json), {status: r.status || 200}));
   }, r.delay || 0));
 };
-setInterval(() => { // when the box got cleared after a save
-  const i = document.getElementById('cap');
-  if (i && window.__answered && !i.value && !window.__cleared) window.__cleared = performance.now();
-}, 10);"""
+{ // when the box got cleared after a save: stamped by the clearing write itself, not by a poll that a busy runner can starve
+  const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  Object.defineProperty(HTMLInputElement.prototype, 'value', {...d, set(v) {
+    d.set.call(this, v);
+    if (this.id === 'cap' && !v && window.__answered && !window.__cleared) window.__cleared = performance.now();
+  }});
+}"""
 SLOW = "const r0 = window.__reply; window.__reply = (p, b) => ({...r0(p, b), delay: 400});"
 TYPE = lambda t: ev(  # noqa: E731
     "(() => { const i = document.getElementById('cap'); i.value = %s; i.dispatchEvent(new Event('input'));"
@@ -196,7 +199,7 @@ def test_a_save_shows_the_result_with_happy_eyes_then_clears_and_hides(tmp_path,
         ("anims", ev("document.getAnimations().map((a) => [a.animationName, a.effect.getTiming().duration])")),
         ("eyes", ev(f"[{shown('.cap-mascot .mk-arcs')}, {shown('.cap-mascot .mk-eyes')}]")),
         ("size", ev("(({width, height}) => [width, height])(document.querySelector('.cap-mascot').getBoundingClientRect())")),
-        until("!document.getElementById('cap').value", 3000),
+        until("!document.getElementById('cap').value && !!window.__cleared", 8000),
         ("after", ev(HINT)), ("state_after", ev(STATE)), ("after_eyes", ev(f"[{shown('.cap-mascot .mk-arcs')}, {shown('.cap-mascot .mk-eyes')}]")),
         ("ms", ev("window.__cleared - window.__answered")),
         ("posts", ev(POSTS)),
@@ -276,9 +279,12 @@ def test_a_real_line_is_saved_through_the_app(tmp_path, url):
 
 # ---- the first paint ----
 
-PAINT = """(() => { const n = performance.getEntriesByType('navigation')[0];
-  return {paint: Object.fromEntries(performance.getEntriesByType('paint').map((p) => [p.name, p.startTime])),
-    responseEnd: n.responseEnd, dcl: n.domContentLoadedEventEnd, load: n.loadEventStart, script: window.__script_at}; })()"""
+PAINT = """new Promise((done) => { const n = performance.getEntriesByType('navigation')[0];
+  const at = []; const tick = (t) => { at.push(t); if (at.length < 9) return requestAnimationFrame(tick);
+    const gaps = at.slice(1).map((x, i) => x - at[i]).sort((x, y) => x - y);  // this runner's frame length, measured on the page
+    done({paint: Object.fromEntries(performance.getEntriesByType('paint').map((p) => [p.name, p.startTime])),
+      responseEnd: n.responseEnd, dcl: n.domContentLoadedEventEnd, load: n.loadEventStart, script: window.__script_at, frame: gaps[gaps.length >> 1]}); };
+  requestAnimationFrame(tick); })"""
 
 
 @pytest.mark.slow
@@ -293,12 +299,13 @@ def test_the_first_paint_comes_inside_one_frame_of_load(tmp_path, url):
     runs = [v for v in out["vals"] if isinstance(v, dict)]
     after_load = sorted(v["paint"]["first-contentful-paint"] - v["load"] for v in runs)
     after_response = sorted(v["paint"]["first-contentful-paint"] - v["responseEnd"] for v in runs)
+    frame = max(16.7, sorted(v["frame"] for v in runs)[len(runs) // 2])  # in frames, not ms: a slow runner has longer frames
     print("FIRST PAINT ms after load:", [round(x, 1) for x in after_load], "after the response:", [round(x, 1) for x in after_response])
     # the paint needs only the HTML and the stylesheet (the markup is static), so it lands with the load
     # event: at best before it, never more than a frame or two after, and far inside the 400 ms threshold
-    assert after_load[0] <= 16.7, after_load  # at least one of the five painted inside a frame of load
-    assert after_load[len(runs) // 2] <= 50, after_load  # the median is within three frames
-    assert after_response[len(runs) // 2] < 150, after_response
+    assert after_load[0] <= frame, (after_load, frame)  # at least one of the five painted inside a frame of load
+    assert after_load[len(runs) // 2] <= 3 * frame, (after_load, frame)  # the median is within three frames
+    assert after_response[len(runs) // 2] < 9 * frame, (after_response, frame)
 
 
 # ---- accessibility: the P2-2 harness on the states, light, dark and forced colours, 320 px and 200 % ----
