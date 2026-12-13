@@ -30,6 +30,8 @@
 .r3-card .srow[data-has-state] .srow-acts { justify-content: flex-start; margin-top: 8px; }
 .r3-card .srow[data-has-state] .srow-detail { max-width: 60ch; }
 @media (max-width: 719.98px) {
+  .r3-card .srow[data-has-state] { grid-template-areas: "head state" "value value" "detail detail" "acts acts"; }
+  .r3-card .srow[data-has-state] .srow-v { max-width: none; text-align: left; }
   .r3-card .srow-acts .btn-primary { flex: 1 1 100%; }
   .r3-card .srow-acts .btn { flex: 0 1 auto; }
 }
@@ -95,7 +97,7 @@
 .r3-hits li::before { content: counter(hit); grid-row: 1 / span 2; font-variant-numeric: tabular-nums; font-weight: 650; color: var(--color-ink-soft); }
 .r3-hits li:first-child { background: none; }
 .r3-hit-t { font-size: var(--text-md); font-weight: 650; line-height: var(--leading-heading); overflow-wrap: anywhere; }
-.r3-hit-score { font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; }
+.r3-hit-score { font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; }
 .r3-hit-why { grid-column: 2 / span 2; color: var(--color-ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .r3-recall-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding: 12px 24px; color: var(--color-ink-soft); font-variant-numeric: tabular-nums; }
 .r3-recall-head .btn { margin-left: auto; }

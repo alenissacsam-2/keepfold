@@ -10,7 +10,6 @@ from contextlib import contextmanager
 
 from keepfold.app.routes._common import DRY_IDLE_S
 
-
 RECALL_MAX = 500  # characters of a tested question
 RECALL_LIMIT = 8
 

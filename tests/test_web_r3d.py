@@ -4,7 +4,6 @@ headless Chrome or Edge under the app's CSP: the one problem line, the lifecycle
 spaces of a team, the three empty lines of a list, and a skeleton shaped like the final layout. Same driver and helpers as the screens' own
 test files; skipped without node 22+ or a Chromium browser. KEEPFOLD_SHOTS=<folder> also writes the shots."""
 
-import json
 import os
 from pathlib import Path
 
@@ -101,7 +100,8 @@ def test_test_recall_ranks_with_score_and_why_and_toggles_memory(tmp_path, url):
         ev("[...document.querySelectorAll('#xray-recall button')].find((b) => b.textContent === 'Clear').click(); 0"), until("!document.querySelector('.r3-hits')"),
         ev("[document.querySelector('#xray-recall .r3-empty').dataset.kind, document.querySelector('#xray-recall .r3-empty').textContent]"),
     ])
-    first, posts, hits, head, sinks, without, cleared = out["v"][0], out["v"][1], out["v"][2], out["v"][3], out["v"][4], out["v"][5], out["v"][6]
+    v = out["v"]  # the answers of every ev and until, in order
+    first, posts, hits, head, sinks, without, cleared = v[2], v[5], v[6], v[7], v[8], v[11], v[16]
     assert first[0] == "first" and "ranked, with a score and the reason" in first[1]
     assert posts == [["/api/xray/recall", {"client": "claude-code", "query": "car motor"}]]
     assert hits == [["<b>Engines</b>", "0.981", "Close in meaning to your question."], ["a private page", "0.400", "Shares words with your question."]]
@@ -117,8 +117,8 @@ def test_test_recall_with_no_hits_says_what_was_asked_and_how_to_widen_it(tmp_pa
         ev(TAB), until("!!document.querySelector('#xray-recall')"), TD.typ("#xray-recall-q", "zebra"), click("#xray-recall .xline > .btn"), until("!!document.querySelector('.r3-recall-head')"),
         ev("document.querySelector('#xray-recall .r3-empty').dataset.kind + ' ' + document.querySelector('#xray-recall .r3-empty').textContent"), ev(TD.POSTS),
     ])
-    assert out["v"][0] == "none Nothing in your notes matched “zebra” for Any other app. Try other words, or pick another app above."
-    assert out["v"][1] == [["/api/xray/recall", {"client": "", "query": "zebra"}]]
+    assert out["v"][4] == "none Nothing in your notes matched “zebra” for Any other app. Try other words, or pick another app above."
+    assert out["v"][5] == [["/api/xray/recall", {"client": "", "query": "zebra"}]]
 
 
 @pytest.mark.slow
