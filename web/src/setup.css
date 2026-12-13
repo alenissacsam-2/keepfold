@@ -165,3 +165,4 @@ table.counts { border-collapse: collapse; font-size: var(--text-sm); }
 .srow-detail .btn-quiet svg { display: inline; vertical-align: -1px; margin-left: 4px; }
 .first-call .new-today { align-items: flex-start; }
 .setup-top .btn-quiet { padding-inline: 0; }
+.first-call .fc-body > .btn-quiet { padding-inline: 0; }
