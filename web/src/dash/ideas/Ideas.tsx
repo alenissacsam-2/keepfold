@@ -24,7 +24,7 @@ function Loops() {
   const loops = (useCtx().home.loops || []) as any[];
   const known = new Set(TYPES.map((t) => t[0]));
   return (
-    <Board id="b-loops" title="Open loops" note={plural(loops.length, 'open loop')}>
+    <Board id="bi-loops" title="Open loops" note={plural(loops.length, 'open loop')}>
       {!loops.length && <p className="hempty">No open loops. Say 'remind me to…' in any Claude chat.</p>}
       {[...TYPES, ['', 'Other'] as [string, string]].map(([t, word]) => {
         const ls = loops.filter((l) => (t ? l.loop_type === t : !known.has(l.loop_type)));
@@ -56,13 +56,13 @@ function Body() {
     <div className="ideas">
       <div className="ideas-grid">
         <Loops />
-        <BoardList id="b-follow" title="Decisions to revisit" rows={follow} cap={1e9}
+        <BoardList id="bi-follow" title="Decisions to revisit" rows={follow} cap={1e9}
           empty="No decisions waiting for a second look. A decision with a review date shows up here when it is due." />
-        <BoardList id="b-back" title="Back on your mind" rows={back} cap={1e9}
+        <BoardList id="bi-back" title="Back on your mind" rows={back} cap={1e9}
           empty="Nothing coming back today. Old ideas and decisions return here when they are due another look." />
       </div>
       <h2 className="id-h">Recent ideas</h2>
-      <Board id="b-recent" title="Notes from the last 30 days" note={plural(ideas.length, 'note')}>
+      <Board id="bi-recent" title="Notes from the last 30 days" note={plural(ideas.length, 'note')}>
         {!ideas.length && <p className="hempty">No new ideas in the last 30 days. Say "note this idea" in any Claude chat.</p>}
         {ideas.map((p) => (
           <DashRow key={p.id} id={p.id} title={p.title} brainId={p.id} prompt={`/keepfold about ${p.id}`}

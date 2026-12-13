@@ -22,7 +22,7 @@ export default function Weeks({ weeks }: { weeks: Week[] }) {
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const fit = () => setW(Math.max(280, Math.floor(el.clientWidth)));
+    const fit = () => setW(Math.max(160, Math.floor(el.clientWidth)));
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);

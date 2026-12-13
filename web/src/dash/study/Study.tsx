@@ -37,9 +37,10 @@ function Tiles({ counts }: { counts: Record<string, number> }) {
   return (
     <div className="st-tiles" role="group" aria-label="Concepts by state">
       {STATES.map((s) => (
-        <button key={s} type="button" className="st-tile" data-state={s} aria-label={`${STATE_WORD[s]}: ${counts[s] || 0}, show on the 2D map`} onClick={() => brainBus.showState(s)}>
+        <button key={s} type="button" className="st-tile" data-state={s} onClick={() => brainBus.showState(s)}>
           <State s={STATE_SHAPE[s]} word={STATE_WORD[s]} />
           <span className="st-n tabular">{counts[s] || 0}</span>
+          <span className="visually-hidden">concepts, show on the 2D map</span>
         </button>
       ))}
     </div>
@@ -57,7 +58,7 @@ function Plan() {
       {leeches.length > 0 && (
         <p className="st-leech">{first && openable(first) ? <button type="button" className="linkbtn" onClick={() => openPage(first)}>{text}</button> : text}</p>
       )}
-      {home.first_run ? <FirstRun /> : home.plan_cleared ? (
+      {home.first_run ? <FirstRun id="st-first-run" /> : home.plan_cleared ? (
         <div className="board done-card">Done for today <span aria-hidden="true">✓</span></div>
       ) : !today.length && <Empty>Nothing planned yet. Run /keepfold in Claude to pick what to learn next.</Empty>}
       {Object.entries(GROUPS).map(([kind, head]) => {
@@ -128,7 +129,7 @@ function Coming() {
     <div id="st-coming">
       {U.length > 0 ? (
         <section className="board">
-          {U.map((u) => <SettleRow key={u.id} u={u} openKey={settling} setOpen={(k) => drafts.set({ settling: k })} />)}
+          {U.map((u) => <SettleRow key={u.id} scope="st:" u={u} openKey={settling} setOpen={(k) => drafts.set({ settling: k })} />)}
         </section>
       ) : !A.length && <Empty>Nothing scheduled. Tell any Claude chat about a test and its date.</Empty>}
       {A.map((a) => <Assess key={a.id} a={a} />)}

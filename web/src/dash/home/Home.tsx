@@ -27,7 +27,7 @@ function useNewestFirst(on: Record<string, boolean>): string[] {
 
 // Nothing planned and nothing ever checked: three first steps instead of "Done for today"; for someone
 // who does not study, steps that fit everyone (shown until something is imported).
-export function FirstRun() {
+export function FirstRun({ id = 'first-run' }: { id?: string }) {
   const studies = useCtx().studies;
   const steps: [string, string, string | null][] = studies ? [
     ['Add a test date', 'Tell any Claude chat about a test and its date, or add one in assessments/.', null],
@@ -37,7 +37,7 @@ export function FirstRun() {
     ['Connect an AI app', 'In the Keepfold app: Connect AI apps. Claude, ChatGPT, Codex or Cursor then know your preferences.', null],
     ['Ask Chat', "In the Keepfold app: Chat. Ask about anything you've saved.", null]];
   return (
-    <Board id="first-run" title="Start here">
+    <Board id={id} title="Start here">
       {steps.map(([title, sub, prompt], i) => <DashRow key={i} title={title} sub={sub} prompt={prompt} left={<span className="code">{i + 1}</span>} />)}
     </Board>
   );
