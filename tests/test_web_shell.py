@@ -88,7 +88,7 @@ def days_init(tz: str, h: int) -> str:
   const day = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(d);
   const n = (a, b) => Math.round((Date.UTC(...day(a).split('-').map((x, i) => x - (i === 1))) - Date.UTC(...day(b).split('-').map((x, i) => x - (i === 1)))) / 864e5);
   window.__days = { old: old.toISOString(), yday: yday.toISOString(), localOld: day(old), utcOld: old.toISOString().slice(0, 10), nOld: n(new Date(), old), zone: Intl.DateTimeFormat().resolvedOptions().timeZone };
-})();""" % (json.dumps(tz), h)
+})();""" % (json.dumps(tz), h)  # noqa: UP031
 
 
 UP = "http://127.0.0.1:%d/next?t=%s"
