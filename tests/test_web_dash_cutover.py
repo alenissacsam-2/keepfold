@@ -4,17 +4,24 @@ a fixture vault opened in the new page (G1), the URLs and the owner data in the 
 copy site (G5, G10), the old words in each tab's text (G7), the controls and the focus ring (G8, G9), and the
 dates the page trusts (G11, G12, G13). Skipped without node 22+ or a Chromium browser."""
 
+import base64
 import json
 import re
 import shutil
-from datetime import UTC, datetime
+from array import array
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_home import _note, _sites
-from test_web_dash import STUB, E, U, run, type_text
-from test_web_shell import click, until
+from test_web_dash import STUB, URL, E, U, run, type_text
+from test_web_dash_brain import B, demo, tab  # noqa: F401  (demo: a fixture)
+from test_web_dash_brain import app as brain_app
+from test_web_dash_home import APP, rich
+from test_web_shell import click, run_page, until
+from test_web_skeleton import live  # noqa: F401  (a fixture)
+from web_data import OLD_PLACES, OLD_WORDS
 
 from keepfold import dashboard, flags, intent
 from keepfold.app import desktop
@@ -137,9 +144,6 @@ def server_web(name: str) -> Path:
 
 # ---- the live page, for the tests below ----
 
-from test_web_dash import URL  # noqa: E402
-from test_web_dash_home import APP, rich  # noqa: E402
-from test_web_skeleton import live  # noqa: E402,F401  (a fixture)
 
 
 @pytest.fixture
@@ -180,12 +184,7 @@ def test_a_copy_the_clipboard_api_refuses_runs_the_exec_fallback_and_when_both_f
 
 # ---- G11 and G13: the growth scrubber ----
 
-import base64  # noqa: E402
-from array import array  # noqa: E402
-from datetime import date  # noqa: E402
 
-from test_web_dash_brain import B, demo, tab  # noqa: E402,F401  (demo: a fixture)
-from test_web_dash_brain import app as brain_app
 
 BARS = "[...document.querySelectorAll('#scrub .sb i')].map((i) => i.offsetHeight)"
 RANGE = "(() => { const r = document.querySelector('#scrub-range'); return [+r.max, document.querySelector('#scrub output').textContent]; })()"
@@ -280,7 +279,6 @@ def full(**over) -> dict:
 
 # ---- G7: the old product words in every tab's text, in both themes ----
 
-from web_data import OLD_PLACES, OLD_WORDS  # noqa: E402
 
 TEXTS = """(() => { const out = [document.body.innerText];
   document.querySelectorAll('[aria-label],[title],[placeholder],[alt]').forEach((e) => ['aria-label', 'title', 'placeholder', 'alt'].forEach((a) => e.getAttribute(a) && out.push(e.getAttribute(a))));
@@ -385,3 +383,125 @@ def test_every_copy_control_in_every_tab_the_reader_and_the_palette_copies_an_id
         assert PROMPT.fullmatch(text), text  # a /keepfold command with an id, or the file-this-chat or loop sentence with ids
         assert not any(m in text for m in markers), text
     assert out["errors"] == []
+
+
+# ---- G8: no dead control ----
+
+SWEEP = r"""(async (scope) => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (s) => document.querySelector(s);
+  const until = async (f, n = 60) => { for (let i = 0; i < n && !f(); i++) await sleep(40); };
+  const esc = () => { for (let i = 0; i < 3; i++) (document.activeElement || document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); };
+  const tab = async (t) => { $('#tab-' + t).click(); await until(() => !$('#view-' + t).hidden); await sleep(60); };
+  const SETUP = {
+    timeline: () => tab('timeline'), study: () => tab('study'), help: () => tab('help'),
+    reader: async () => { await tab('home'); $('#b-feed .brow-ttl').click(); await until(() => $('#reader')); await sleep(60); },
+    palette: async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); await until(() => $('.palette')); await sleep(200); },
+  };
+  const ROOT = { timeline: '#view-timeline', study: '#view-study', help: '#view-help', reader: '#reader', palette: '.palette' };
+  const SEL = 'button, input, select, summary, [role=tab], [role=treeitem], [role=button], [role=gridcell], [cmdk-item]';
+  const vis = (e) => e.getClientRects().length > 0 && !e.disabled && e.getAttribute('aria-disabled') !== 'true';
+  const label = (e) => (e.getAttribute('aria-label') || e.textContent.trim() || e.title || e.id || e.tagName).replace(/\s+/g, ' ').slice(0, 60);
+  const controls = () => {
+    const root = $(ROOT[scope]), seen = {}, out = [];
+    if (!root) return out;
+    for (const e of root.querySelectorAll(SEL)) {
+      if (!vis(e)) continue;
+      const k = label(e);
+      if (/, no pages$/.test(k)) continue;  // a day with no page has nothing to open
+      seen[k] = (seen[k] || 0) + 1;
+      out.push({ key: seen[k] > 1 ? `${k} #${seen[k]}` : k, el: e });
+    }
+    return out;
+  };
+  const sig = () => [document.body.innerText, location.hash, document.body.dataset.reader || '', document.documentElement.dataset.theme, window.__copied.length,
+    [...document.querySelectorAll('[aria-pressed],[aria-expanded],[aria-selected],[aria-checked]')].map((e) => ['aria-pressed', 'aria-expanded', 'aria-selected', 'aria-checked'].map((a) => e.getAttribute(a)).join()).join(';'),
+    [...document.querySelectorAll('input, select')].map((i) => i.value + i.checked).join(';')].join('\u0001');
+  const act = (e) => {
+    const fire = (t) => e.dispatchEvent(new Event(t, { bubbles: true }));
+    if (e.tagName === 'INPUT' && e.type === 'range') { e.value = e.value === e.min ? e.max : e.min; fire('input'); fire('change'); }
+    else if (e.tagName === 'INPUT' && e.type !== 'checkbox') {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, e.value === 'binary' ? 'loop' : 'binary'); fire('input');
+    } else if (e.tagName === 'SELECT') { const o = [...e.options].find((x) => x.value !== e.value); if (o) e.value = o.value; fire('change'); }
+    else e.click();
+  };
+  esc(); await SETUP[scope]();
+  let keys = controls().sort((a, b) => (a.el.tagName === 'INPUT') - (b.el.tagName === 'INPUT')).map((c) => c.key);  // a field that keeps its text (the palette's query) goes last
+  const total = keys.length, step = Math.max(1, Math.ceil(keys.length / 60));  // a grid of days is sampled, every nth
+  keys = keys.filter((_, i) => i % step === 0);
+  const dead = [], gone = [];
+  for (const k of keys) {
+    esc(); await sleep(40); await SETUP[scope]();
+    const c = controls().find((x) => x.key === k);
+    if (!c) { gone.push(k); continue; }
+    const e = c.el, before = sig(), now = e.getAttribute('aria-pressed') === 'true' || e.getAttribute('aria-selected') === 'true' || e.hasAttribute('aria-current') || e.checked;
+    act(e);
+    let changed = false;
+    for (let t = 0; t < 25 && !changed; t++) { await sleep(20); changed = sig() !== before; }
+    if (!changed && !now) dead.push(k);
+  }
+  return { total, tried: keys.length - gone.length, dead, gone };
+})"""
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize("scope, least", [("timeline", 3), ("study", 10), ("help", 3), ("reader", 4), ("palette", 4)])
+def test_no_dead_control_in_the_timeline_study_help_reader_or_palette(tmp_path, url, scope, least):
+    """Every control changes something visible (the text, the hash, a pressed or expanded state, a value, the reader, the clipboard or a toast)
+    and raises no console error. A control that is the current choice (pressed, selected) is allowed to change nothing."""
+    out = run(tmp_path, url, [READY, until("!!document.querySelector('#home .board')"), E("sweep", f"({SWEEP})({json.dumps(scope)})")], init=app(full()), limit=290)
+    sweep = out["by"]["sweep"]
+    assert sweep["tried"] >= least, sweep  # the sweep found the controls
+    assert sweep["dead"] == [], sweep
+    assert out["errors"] == []
+
+
+# ---- G9: Tab reaches every control, each with a visible focus ring ----
+
+FOCUSABLE = "button, a[href], input, select, textarea, summary, [tabindex]"
+# the elements of `scope` that Tab stops on (visible, tabIndex >= 0), as their position in the document; `after`: how many Tab stops the
+# document has from `start` on, which is the most presses a walk can need
+TABSTOPS = """((scope, start) => {
+  const all = [...document.querySelectorAll('*')], vis = (e) => e.getClientRects().length > 0 && !e.disabled && e.tabIndex >= 0 && !e.closest('[hidden], [inert]')
+    && !(e.type === 'radio' && !e.checked && document.querySelector(`input[type=radio][name="${e.name}"]:checked`));  // a radio group is one Tab stop: the chosen one
+  const stops = [...document.querySelectorAll(FOCUSABLE)].filter(vis);
+  const from = stops.indexOf(document.querySelector(start));
+  return { in: stops.filter((e) => e.closest(scope)).map((e) => all.indexOf(e)), after: from < 0 ? stops.length : stops.length - from, names: stops.filter((e) => e.closest(scope)).map((e) => (e.getAttribute('aria-label') || e.textContent.trim() || e.className || e.outerHTML).slice(0, 60)) };
+})""".replace("FOCUSABLE", json.dumps(FOCUSABLE))
+RINGED = """(() => { const a = document.activeElement; if (!a || a === document.body) return null; const cs = getComputedStyle(a);
+  return { at: [...document.querySelectorAll('*')].indexOf(a), fv: a.matches(':focus-visible'), ring: (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== 'none' }; })()"""
+TAB_KEY = {"op": "key", "key": "Tab", "code": "Tab", "vk": 9}
+SCOPES = {
+    "home": ([click("#tab-home")], "#view-home", "#tab-home"),
+    "library": ([click("#tab-library"), until("!!document.querySelector('#ltable')")], "#view-library", "#tab-library"),
+    "ideas": ([click("#tab-ideas"), wait_(300)], "#view-ideas", "#tab-ideas"),
+    "study": ([click("#tab-study"), wait_(300)], "#view-study", "#tab-study"),
+    "help": ([click("#tab-help"), wait_(300)], "#view-help", "#tab-help"),
+    "reader": ([click("#tab-home"), click("#b-feed .brow-ttl"), until("!!document.querySelector('#reader')"), wait_(300)], "#reader", "#reader h2"),
+    "palette": ([{"op": "eval", "js": "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); 1"}, until("!!document.querySelector('.palette')"), wait_(300)], ".palette", ".pal-input"),
+}
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize("scope", list(SCOPES))
+def test_tab_reaches_every_control_of_home_library_reader_ideas_study_help_and_the_palette_each_with_a_focus_ring(tmp_path, url, scope):
+    setup, root, start = SCOPES[scope]
+    ready = [READY, until("!!document.querySelector('#home .board')"), *setup]
+    stops = run_page(tmp_path, url, [*ready, E_("stops", f"({TABSTOPS})({json.dumps(root)}, {json.dumps(start)})")], init=app(full()))["vals"][-1]
+    assert stops["in"], scope
+    steps = [*ready, {"op": "eval", "js": f"document.querySelector({json.dumps(start)}).focus(); 1"}]
+    for _ in range(stops["after"] + 1):
+        steps += [TAB_KEY, {"op": "eval", "js": RINGED}]
+    out = run_page(tmp_path, url, steps, init=app(full()), limit=280)
+    walked = [v for v in out["vals"][-(stops["after"] + 1):] if v]
+    got = {v["at"]: v for v in walked}
+    missed = [n for i, n in zip(stops["in"], stops["names"], strict=True) if i not in got]
+    assert missed == [], f"Tab never reached: {missed}"
+    bare = [stops["names"][stops["in"].index(i)] for i in stops["in"] if not (got[i]["ring"] and got[i]["fv"])]
+    assert bare == [], f"no visible focus ring on: {bare}"
+    assert out["errors"] == []
+
+
+def E_(name, js):
+    return {"op": "eval", "js": js}

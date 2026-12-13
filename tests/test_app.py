@@ -176,7 +176,8 @@ def test_home_is_the_live_dashboard(app):
         st, _, body, rr = call(app, "GET", f"/{name}", token=False)
         assert st == 200 and body == (server.WEB / name).read_bytes()
         assert rr.getheader("Content-Security-Policy") == server.CSP
-    for gone in ("dashboard.css", "d3.v7.min.js", "brain3d.js", "dashboard.js", "next-dash"):  # the old page's files and its trial route
+    # the old page's files and the trial route are gone
+    for gone in ("dashboard.css", "d3.v7.min.js", "brain3d.js", "dashboard.js", "next-dash"):
         assert call(app, "GET", f"/{gone}")[0] == 404, gone
     csp = r.getheader("Content-Security-Policy")
     assert "default-src 'self'" in csp and "unsafe" not in csp
