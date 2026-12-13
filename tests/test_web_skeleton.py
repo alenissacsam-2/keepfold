@@ -229,7 +229,7 @@ BUNDLE_URLS = {
     "https://lmstudio.ai/download": "Local model: the Get LM Studio link, opened by the user",
     "https://lmstudio.ai/models": "Local model: the Get models link",
     "https://ollama.com/library": "Local model: the ollama.com/library link",
-    "https://claude.ai/download": "Setup, Connect AI apps: the Get Claude Desktop link, opened by the user",
+    "https://claude.ai/download": "Setup: the Get Claude Desktop link, opened by the user",
 }
 
 
