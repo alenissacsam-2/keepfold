@@ -531,8 +531,25 @@ def test_the_job_line_shows_running_stepped_ended_and_failed_jobs_from_the_job_r
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_job_that_was_cancelled_reads_cancelled_and_is_not_an_error(tmp_path, url):
+    """G9 (test_app_js.py::test_a_command_that_failed_shows_as_failed): a result {ok: false, cancelled: true} reads "<job>: cancelled": the
+    line is ended, not failed, and no error toast says otherwise."""
+    look = "document.dispatchEvent(new Event('visibilitychange'))"
 
-
+    def stub(body, then=""):
+        return {"op": "eval", "js": f"window.__stub['/api/job'] = {body}; {then}; 0", "skip": True}
+    out = run_page(tmp_path, url + "#status", [
+        READY, FIRST_POLL, stub(_job(), look), until("document.querySelector('#jobline').dataset.state === 'running'"),
+        stub(_job(running=False, cancellable=False, result={"ok": False, "cancelled": True})),
+        until("document.querySelector('#jobline').dataset.state === 'ended'", 3000), ev(JOBLINE), wait(300),
+        ev("[...document.querySelectorAll('[role=alert], .toast[data-type=error]')].map((e) => e.textContent).filter((t) => t)"),
+    ], init=[STUB], limit=150)
+    v = out["vals"]
+    assert (v[3]["state"], v[3]["name"], v[3]["cancel"], v[3]["torn"]) == ("ended", "Indexing your notes: cancelled", False, False)
+    assert v[4] == []
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
 # ---- gone (INVENTORY X1) ----

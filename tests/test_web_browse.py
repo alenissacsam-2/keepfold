@@ -469,6 +469,31 @@ def test_a_start_refused_for_disk_space_asks_once_and_continue_anyway_posts_the_
     assert last == [["/api/browse/process", {}], ["/api/browse/process", {}], ["/api/browse/process", {"override": True}]]  # once, the same path and body plus override
 
 
+# ---- G10 (S-12 C1): a start refused as busy shows the other job at once (test_app_js.py::test_a_job_the_page_did_not_start_shows_with_cancel) ----
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_start_refused_as_busy_shows_the_running_job_with_cancel_at_once(tmp_path, url):
+    """G10: the history import holds the one job slot by itself. A start answered 409 names that job in the toast, and the job line shows it
+    with Cancel straight away: the page looks at /api/job because of the refusal, not at its next 15 s look."""
+    running = {"job": {"name": "Importing new history", "section": "browse", "running": True, "cancellable": True, "line": "chrome/Default: 120 visits read",
+                       "seconds": 4, "error": None, "result": None, "progress": None}}
+    refuse = ("(o) => { window.__stub['/api/job'] = " + json.dumps(running) + "; return {status: 409, json: {error: 'Wait: Importing new history is still running.'}}; }")
+    line = "(() => { const l = document.querySelector('#jobline'); return [l.dataset.state, l.querySelector('#job-name').textContent, l.querySelector('#job-line').textContent, !l.querySelector('#job-cancel').hidden]; })()"
+    init = setup(view(), LOCKED, fnstub("/api/browse/process", refuse))
+    out = page(tmp_path, url, init, [
+        ev(line), press("#s-browse", "Process now"),
+        wt("document.querySelector('#jobline').dataset.state === 'running'", 3000),  # well under the 15 s look
+        ev(line), ev(TOASTS), ev(POSTS),
+    ])
+    clean(out)
+    before, shown, toasts, posts = out["v"]
+    assert before[:2] == ["idle", "Nothing running."]
+    assert shown == ["running", "Importing new history", "chrome/Default: 120 visits read", True]
+    assert "Wait: Importing new history is still running." in toasts
+    assert posts == [["/api/browse/process", {}]]
+
+
 # ---- Chats kept private: locked, unlocked, paged ----
 
 @pytest.mark.slow

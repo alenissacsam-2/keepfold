@@ -307,7 +307,7 @@ export function ConfirmHost({ inSheet }: { inSheet?: boolean }) {
                 {s.hold ? (
                   <HoldButton label={s.ok} done={() => { closeConfirm(); s.run(); }} />
                 ) : (
-                  <Button id="confirm-ok" variant="primary" onClick={() => { closeConfirm(); s.run(); }}>
+                  <Button id="confirm-ok" variant="primary" onClick={() => { closeConfirm(); return Promise.resolve(s.run()); }}>
                     {s.ok}
                   </Button>
                 )}
