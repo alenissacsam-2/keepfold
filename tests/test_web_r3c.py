@@ -127,7 +127,7 @@ def test_setup_says_what_can_leave_links_the_xray_and_asks_for_the_first_call(tm
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_setup_waits_for_the_connected_apps_first_call_and_shows_it_when_it_lands(tmp_path, url, base):
-    later = "window.__stub['/api/xray'] = " + json.dumps(xray(("Claude Desktop", [call("2999-01-01T00:00:00Z", 4)]))) + "; 0"
+    later = "window.__stub['/api/xray'] = " + json.dumps(xray(("Claude Desktop", [call(stamp(seconds=-900), 4)]))) + "; 0"
     out = spage(tmp_path, url, setup_init(two_apps(base, True), stub("/api/xray", xray())), [
         ev("document.querySelector('#first-call').textContent"), ev(later),
         until("document.querySelectorAll('#first-call .nt-dot').length === 1", 9000), ev("[document.querySelector('#first-call').textContent, document.querySelectorAll('.nt-dot').length]"),
@@ -318,7 +318,7 @@ def test_on_a_phone_the_restart_note_and_connect_are_pinned_in_the_foot(tmp_path
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-@pytest.mark.parametrize(("ts", "dot"), [(stamp(seconds=-40), 1), ("2099-01-01T10:02:00Z", 0)])
+@pytest.mark.parametrize(("ts", "dot"), [(stamp(seconds=-900), 1), ("2099-01-01T10:02:00Z", 0)])
 def test_the_guides_last_step_shows_the_call_landing_with_the_dot_only_when_it_was_today(tmp_path, url, base, ts, dot):
     p = wg_variant(base, vault=1, connect=1)
     out = wg_page(tmp_path, url, p, [NEXT, wait(400), NEXT, wait(400), NEXT, wait(400), until("!!document.querySelector('.wgp-ok')", 9000), ev("[document.querySelectorAll('#wg-body .wgp-ok .nt-dot').length, document.querySelectorAll('#wg-body .wgp-ok svg').length, document.querySelector('.wgp-ok').textContent]")],

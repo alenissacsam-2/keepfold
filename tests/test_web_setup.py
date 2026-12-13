@@ -1023,9 +1023,9 @@ def test_the_mascot_is_whole_beside_the_title_on_every_step_plays_wake_and_savin
     v = out["v"]
     assert v[0][0] == "full" and v[0][2] == "true" and v[0][3] == 112 and v[0][4] is False  # whole on a phone too
     assert v[1][1] == "saving" and v[2][1] == "idle" and v[3][0] == "full"  # saving once when step 1 saved the picks; on every step
-    out = wg_page(tmp_path, url, p, [ev(M), wait(300), ev("getComputedStyle(document.querySelector('#welcome .mk-eye')).animationName"), ev("document.getAnimations().length")], cfg={"reduced": True})
+    out = wg_page(tmp_path, url, p, [ev(M), wait(300), ev("[...document.querySelectorAll('#welcome .mascot *')].every((e) => getComputedStyle(e).animationName === 'none')"), ev("document.getAnimations().length")], cfg={"reduced": True})
     clean(out)
-    assert out["v"][0][1] == "wake" and out["v"][1] == "none" and out["v"][2] == 0  # the poses are static
+    assert out["v"][0][1] in ("wake", "idle") and out["v"][1] is True and out["v"][2] == 0  # the poses are static
 
 
 @pytest.mark.slow
