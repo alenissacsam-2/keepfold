@@ -14,6 +14,8 @@ import { TITLES, type Section } from './sections';
 import { boot, dash, openPage } from './store';
 import Help from './home/Help';
 import Home from './home/Home';
+import Timeline from './timeline/Timeline';
+import You from './you/You';
 
 // One panel per section, kept in the DOM (hidden unless current) so a section's own state is never
 // thrown away by a tab change. D1 (Home, Help) to D5 fill them; until then each shows its title and says so.
@@ -27,8 +29,8 @@ function Panel({ id, current, tabs }: { id: Section; current: boolean; tabs: boo
       tabIndex={tabs ? -1 : undefined}
       hidden={!current}
     >
-      <h1 id={`h-${id}`} tabIndex={-1}>{TITLES[id]}</h1>
-      {id === 'home' ? <Home /> : id === 'help' ? <Help /> : (
+      <h1 id={`h-${id}`} tabIndex={-1}>{id === 'you' ? dash.get().home?.owner?.name || TITLES[id] : TITLES[id]}</h1>
+      {id === 'home' ? <Home /> : id === 'help' ? <Help /> : id === 'you' ? <You /> : id === 'timeline' ? <Timeline /> : (
         <p className="dnote">
           Not moved yet.
           {LIVE && <> <a href="/">Open it in the current dashboard</a></>}
