@@ -74,6 +74,23 @@ def key(k: str, code: str | None = None, vk: int = 0) -> dict:
     return {"op": "key", "key": k, "code": code or k, "vk": vk}
 
 
+# G3 (S-12 C1): the days a page shows, far from UTC. Run the page with timezone=<zone> (CDP Emulation.setTimezoneOverride); this init script
+# then puts window.__days in it: an item 10 UTC days old at hour `h` (its UTC date and its local date differ), one from local yesterday, and
+# the local date and the local calendar distance of the old one, read with Intl (independent of the page's own Date arithmetic).
+TIMEZONES = [("America/Los_Angeles", 3), ("Pacific/Auckland", 20)]
+
+
+def days_init(tz: str, h: int) -> str:
+    return """(() => {
+  const tz = %s, h = %d;
+  const old = new Date(); old.setUTCDate(old.getUTCDate() - 10); old.setUTCHours(h, 0, 0, 0);
+  const yday = new Date(); yday.setDate(yday.getDate() - 1); yday.setHours(0, 5, 0, 0); // local yesterday, past 24 h ago unless the run is in the day's first minutes
+  const day = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(d);
+  const n = (a, b) => Math.round((Date.UTC(...day(a).split('-').map((x, i) => x - (i === 1))) - Date.UTC(...day(b).split('-').map((x, i) => x - (i === 1)))) / 864e5);
+  window.__days = { old: old.toISOString(), yday: yday.toISOString(), localOld: day(old), utcOld: old.toISOString().slice(0, 10), nOld: n(new Date(), old), zone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+})();""" % (json.dumps(tz), h)  # noqa: UP031
+
+
 UP = "http://127.0.0.1:%d/next?t=%s"
 READY = until("!!document.querySelector('main h1')")
 
@@ -531,8 +548,46 @@ def test_the_job_line_shows_running_stepped_ended_and_failed_jobs_from_the_job_r
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_stepped_job_fill_moves_by_scalex_of_its_fraction(tmp_path, url):
+    """G11 (test_motion.py::test_a_progress_fill_moves_with_scalex; the press and toast-slide tests are dropped, the design owns motion now): a
+    stepped job's bar is scaleX(--f), read as the computed matrix: the fraction on its x scale, nothing on y, no move."""
+    look = "document.dispatchEvent(new Event('visibilitychange'))"
+    fill = "(() => { const l = document.querySelector('#jobline'); const m = new DOMMatrix(getComputedStyle(l.querySelector('.job-bar'), '::after').transform); return [getComputedStyle(l.querySelector('.job-bar'), '::after').transform, m.a, m.d, m.e, l.style.getPropertyValue('--f')]; })()"
+
+    def step(overall):
+        return {"op": "eval", "js": "window.__stub['/api/job'] = " + _job(progress={"step": 1, "steps": 2, "label": "reading", "done": overall, "total": 100, "pct": overall, "overall": overall}) + "; 0", "skip": True}
+    out = run_page(tmp_path, url + "#status", [
+        READY, FIRST_POLL, step(48), {"op": "eval", "js": look, "skip": True},
+        until("document.querySelector('#jobline').hasAttribute('data-determinate')", 3000), ev(fill),
+        step(100), until("document.querySelector('#jobline').style.getPropertyValue('--f') === '1'", 3000), ev(fill),
+    ], init=[STUB], limit=150)
+    v = out["vals"]
+    assert v[2] == ["matrix(0.48, 0, 0, 1, 0, 0)", 0.48, 1, 0, "0.48"]
+    assert v[4][1:4] == [1, 1, 0] and v[4][4] == "1"
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_job_that_was_cancelled_reads_cancelled_and_is_not_an_error(tmp_path, url):
+    """G9 (test_app_js.py::test_a_command_that_failed_shows_as_failed): a result {ok: false, cancelled: true} reads "<job>: cancelled": the
+    line is ended, not failed, and no error toast says otherwise."""
+    look = "document.dispatchEvent(new Event('visibilitychange'))"
+
+    def stub(body, then=""):
+        return {"op": "eval", "js": f"window.__stub['/api/job'] = {body}; {then}; 0", "skip": True}
+    out = run_page(tmp_path, url + "#status", [
+        READY, FIRST_POLL, stub(_job(), look), until("document.querySelector('#jobline').dataset.state === 'running'"),
+        stub(_job(running=False, cancellable=False, result={"ok": False, "cancelled": True})),
+        until("document.querySelector('#jobline').dataset.state === 'ended'", 3000), ev(JOBLINE), wait(300),
+        ev("[...document.querySelectorAll('[role=alert], .toast[data-type=error]')].map((e) => e.textContent).filter((t) => t)"),
+    ], init=[STUB], limit=150)
+    v = out["vals"]
+    assert (v[3]["state"], v[3]["name"], v[3]["cancel"], v[3]["torn"]) == ("ended", "Indexing your notes: cancelled", False, False)
+    assert v[4] == []
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
 # ---- gone (INVENTORY X1) ----

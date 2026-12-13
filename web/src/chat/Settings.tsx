@@ -4,10 +4,11 @@ import { Select } from '@base-ui/react/select';
 import { Slider } from '@base-ui/react/slider';
 import { Check, ChevronsUpDown, Settings2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { job } from '../actions';
 import Button from '../Button';
 import { SavedMark, useSaved } from '../feedback';
 import { useStore } from '../store';
-import { cs, deleteAll, runJob, saveSetting, type Settings } from './state';
+import { cs, deleteAll, saveSetting, type Settings } from './state';
 import type { Job } from '../job';
 
 /* Chat settings (INVENTORY R3): a Base UI Popover from a top-bar button, the same controls in the
@@ -142,7 +143,7 @@ function Body({ set }: { set: Settings }) {
       </div>
       <div className="field"><Button onClick={deleteAll}>Delete all chats</Button></div>
       <div className="field">
-        <Button onClick={() => runJob('/api/chat/eval', {})}>Run Chat test</Button>
+        <Button onClick={() => job('/api/chat/eval', {})}>Run Chat test</Button>
         <p className="help">Asks Chat 40 questions about a made-up notes folder and scores the answers. Your own notes and browsing are not used.</p>
         {test && <TestResult j={test} />}
       </div>

@@ -3,7 +3,7 @@ import { post } from '../actions';
 import { api, gone, reopen, T } from '../api';
 import { setRecall } from '../eyes';
 import { confirmDialog, toast } from '../feedback';
-import { onJobEnd, poll, type Job } from '../job';
+import { onJobEnd, type Job } from '../job';
 import { loadSection } from '../lifecycle';
 import { show } from '../route';
 import { createStore } from '../store';
@@ -80,18 +80,6 @@ window.addEventListener('drop', (e) => e.preventDefault());
 onJobEnd.push((j) => {
   if (j.section === 'chat') cs.set({ test: j });
 });
-
-/* ---- days, in words ---- */
-// hours: under a day in hours, then "n days ago" at any age
-export function daysAgo(ts: string, hours = false): string {
-  const d = new Date(ts);
-  if (isNaN(d.getTime())) return '';
-  const hr = Math.floor((Date.now() - d.getTime()) / 36e5);
-  if (hours && hr < 24) return hr < 1 ? 'less than an hour ago' : `${hr} hour${hr === 1 ? '' : 's'} ago`;
-  const n = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
-  const day = new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-  return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 7 || hours ? `${n} days ago` : day;
-}
 
 /* ---- scrolling: the page follows a streaming answer only while the reader is at the bottom ---- */
 let follow = true;
@@ -178,17 +166,6 @@ export async function saveSetting(body: object): Promise<boolean> {
   cs.set({ settings: s });
   return true;
 }
-/** A job: POST, then follow it on the job line. Too little disk space asks first (app.js job()). */
-export async function runJob(path: string, body: object): Promise<unknown> {
-  const r = await post<{ disk?: string }>(path, body);
-  if (r?.disk) {
-    confirmDialog({ title: 'Not enough free space', ok: 'Continue anyway', body: <p>{r.disk}</p>, run: () => runJob(path, { ...body, override: true }) });
-    return null;
-  }
-  if (r) void poll();
-  return r;
-}
-
 /* ---- files ---- */
 export async function attachFile(f?: File | null) {
   if (!f || st().reading) return;

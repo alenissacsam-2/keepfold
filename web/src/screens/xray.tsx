@@ -2,7 +2,7 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { Select } from '@base-ui/react/select';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { Check, ChevronDown, ChevronRight } from 'lucide-react';
-import { createContext, useContext, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { createContext, useContext, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { Board, Row, State } from '../Board';
 import Button from '../Button';
 import { post } from '../actions';
@@ -111,11 +111,21 @@ const enter = (go: () => void, ctrl = false) => (e: KeyboardEvent) => {
 };
 
 /* ---- Reads: the scope chips ---- */
-function Chip({ label, pressed, why, onClick }: { label: string; pressed: boolean; why?: string; onClick: () => void }) {
+function Chip({ label, pressed, why, onClick }: { label: string; pressed: boolean; why?: string; onClick: () => unknown }) {
+  // a save that is still running ignores a second click and shows aria-busy (the shared Button's rule; a chip is not a Button)
+  const click = (e: MouseEvent<HTMLButtonElement>) => {
+    const b = e.currentTarget;
+    if (why || b.getAttribute('aria-busy') === 'true') return;
+    const r = onClick() as Promise<unknown> | null;
+    if (!r || typeof r.then !== 'function') return;
+    b.setAttribute('aria-busy', 'true');
+    const done = () => b.removeAttribute('aria-busy');
+    r.then(done, done);
+  };
   // the reason is the button's description too (aria-description), so it is read without a tooltip
   const btn = (
     <button type="button" className="chip" aria-pressed={pressed} aria-disabled={why ? true : undefined} aria-description={why}
-      onClick={() => { if (!why) onClick(); }}>{label}</button>
+      onClick={click}>{label}</button>
   );
   if (!why) return btn;
   return (
@@ -164,7 +174,7 @@ function Scopes({ g }: { g: Client }) {
         {d.all_scopes.map((s) => {
           const locked = !named || (all && s !== 'all');
           return (
-            <Chip key={s} label={scopeName(s)} pressed={all || g.scopes.includes(s)} onClick={() => void set(s)}
+            <Chip key={s} label={scopeName(s)} pressed={all || g.scopes.includes(s)} onClick={() => set(s)}
               why={locked ? (!named ? `Change “Any other app” under ${PROFILES}` : 'Turn off Everything first') : undefined} />
           );
         })}

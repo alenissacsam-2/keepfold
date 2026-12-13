@@ -703,6 +703,29 @@ def test_tonight_boards_learned_saves_tomorrow_and_the_way_into_needs_you(tmp_pa
     clean(out)
 
 
+def test_tonight_undo_refused_for_disk_space_asks_once_and_continue_anyway_posts_the_same_body_with_override_exactly_once(tmp_path, url):
+    """G1, Tonight: Undo everything Claude saved confirms, then the app answers {disk}: one more confirm with the app's words; Cancel posts
+    nothing more; Continue anyway re-posts {session} plus override: true, once."""
+    learned = [{"client": "Claude", "session": "s1", "rows": [{"text": "Likes tea", "id": "c-1", "time": "09:12"}]}]
+    disk = ("window.__stub['/api/tonight/undo'] = (o) => { const b = JSON.parse(o.body); window.__posts.push(['/api/tonight/undo', b]); "
+            "return b.override ? {ok: true} : {disk: 'Only 1.1 GB is free on C:. This needs about 4 GB.'}; }; 0")
+    title = "(document.querySelector('.dialog-title') || {}).textContent"
+    undo = [click("button[aria-label^='Undo everything Claude']"), until(f"{title} === 'Undo Claude’s session?'"), click("#confirm-ok"), until(f"{title} === 'Not enough free space'")]
+    out = play(tmp_path, url + "#tonight", [
+        stub("/api/tonight", tonight(learned=learned)), stub("/api/night", {"passes": []}), stub("/api/night/letter", {"lines": [], "morning": False, "week": None}),
+        {"op": "eval", "js": disk, "skip": True}, {"op": "reload"},
+        until("!!document.querySelector('button[aria-label^=\"Undo everything Claude\"]')", 8000),
+        *undo, N("dialog", "[document.querySelectorAll('.dialog').length, document.querySelector('.dialog-body').textContent, [...document.querySelectorAll('.dialog button')].map((b) => b.textContent)]"), N("first", POSTS),
+        click("#confirm-no"), until("!document.querySelector('.dialog')"), wait(300), N("cancelled", POSTS),
+        *undo, click("#confirm-ok"), until("window.__posts.length === 3"), until("!document.querySelector('.dialog')"), wait(300), N("last", POSTS),
+    ])
+    n = out["n"]
+    assert n["dialog"] == [1, "Only 1.1 GB is free on C:. This needs about 4 GB.", ["Cancel", "Continue anyway"]]
+    assert n["first"] == [["/api/tonight/undo", {"session": "s1"}]] and n["cancelled"] == n["first"]
+    assert n["last"] == [["/api/tonight/undo", {"session": "s1"}]] * 2 + [["/api/tonight/undo", {"session": "s1", "override": True}]]
+    clean(out)
+
+
 def test_tonight_hides_tomorrow_without_studies_and_says_so_when_a_board_is_empty_or_fails(tmp_path, url):
     out = play(tmp_path, url + "#tonight", [
         stub("/api/tonight", tonight(studies=False, tomorrow=[], learned=[])), stub("/api/night", {"passes": []}), stub("/api/night/letter", {"lines": [], "morning": False, "week": None}),

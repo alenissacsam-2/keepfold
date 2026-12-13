@@ -17,8 +17,10 @@ from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     READY,
     STUB,
+    TIMEZONES,
     TOASTS,
     click,
+    days_init,
     ev,
     key,
     live,
@@ -411,10 +413,48 @@ def test_rows_show_counts_fixes_resume_install_links_and_jumps_and_the_board_has
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
+def test_a_git_install_that_needs_admin_offers_the_machine_install_whose_body_differs_only_in_scope(tmp_path, url):
+    """G1 (test_app_js.py::test_installs_offer_admin_override_and_licenses): the per-user install posts {from}; when it stops for admin rights
+    the Last action board offers "Install Git for all users (Windows will ask for admin permission)", which posts the same body plus
+    scope: 'machine', and a License link sits beside it."""
+    git = {"id": "git", "label": "Git", "state": "warn", "value": "missing", "detail": "History needs Git.", "install": {"label": "Install Git", "license": "https://example.com/license"}}
+    ended = job_ended(name="Installing Git", section="status", result={"ok": False, "admin": "Git needs administrator rights to install for everyone.", "license": "https://example.com/license"})
+    init = setup(payload(rows=[git]), stub("/api/setup/git", {"job": True}), stub("/api/job", ended))
+    out = page(tmp_path, url, init, [
+        click("#row-git button:nth-of-type(1)"), until("window.__posts.length === 1") | {"skip": True},
+        until("[...document.querySelectorAll('button')].some((b) => b.textContent.startsWith('Install Git for all users'))", 8000) | {"skip": True},
+        ev("(() => { const b = [...document.querySelectorAll('button')].find((b) => b.textContent.startsWith('Install Git for all users')); return [b.textContent, b.className.includes('btn-primary'), [...b.closest('.srow').querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])]; })()"),
+        {"op": "eval", "js": "[...document.querySelectorAll('button')].find((b) => b.textContent.startsWith('Install Git for all users')).click(); 0", "skip": True},
+        until("window.__posts.length === 2") | {"skip": True}, wait(200), ev(POSTS),
+    ])
+    clean(out)
+    offer, posts = out["v"]
+    assert offer == ["Install Git for all users (Windows will ask for admin permission)", True, [["License", "https://example.com/license"]]]
+    assert posts == [["/api/setup/git", {"from": "status"}], ["/api/setup/git", {"scope": "machine", "from": "status"}]]  # the per-user body; then the same body plus the scope, sent once
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
 def test_the_notes_count_reads_in_words(tmp_path, url):
     out = page(tmp_path, url, setup(payload(rows=[ROW_VAULT, {**ROW_VAULT, "id": "one", "count": 1}])), [ev("[...document.querySelectorAll('.count')].map((c) => c.textContent)")])
     clean(out)
     assert out["v"][0] == ["1,234 notes", "1 note"]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize(("tz", "hour"), TIMEZONES)
+def test_the_import_age_counts_local_calendar_days_far_from_utc(tmp_path, url, tz, hour):
+    """G3 (test_app_js.py::test_an_old_date_is_the_local_day_far_from_utc), the hours form that Status and the Local-only dialog share: an
+    import 10 UTC days ago reads the days between local dates under America/Los_Angeles and Pacific/Auckland; one from local yesterday reads
+    "yesterday"."""
+    patch = "window.__stub['/api/status'].rows[0].at = window.__days.old; window.__stub['/api/status'].rows[1].at = window.__days.yday; 0"
+    init = setup(payload(rows=[ROW_STALE, {**ROW_STALE, "id": "history2"}])) + [days_init(tz, hour), patch]
+    out = page(tmp_path, url, init, [ev("window.__days"), ev("['#row-history', '#row-history2'].map((s) => document.querySelector(s + ' .srow-val').textContent)")], timezone=tz)
+    clean(out)
+    d, values = out["v"]
+    assert d["zone"] == tz and d["localOld"] != d["utcOld"]
+    assert values == [f"last import {d['nOld']} days ago", "last import yesterday"]
 
 
 # ---- Edition, Where Keepfold connects, Something not working? ----
@@ -457,6 +497,20 @@ def test_copy_details_writes_the_clipboard_and_a_blocked_copy_shows_the_text_sel
     assert links == [["Report on GitHub", "https://github.com/example/keepfold/issues/new", "_blank", "noopener noreferrer"]]
     assert copied == ["Copied", "Copied", ["keepfold report: all fine"]] and back == "Copy details"
     assert shown == [True, "keepfold report: all fine", "Problem report details", True, 0, len("keepfold report: all fine"), len("keepfold report: all fine"), "Select the text and press " + ("Cmd+C" if sys.platform == "darwin" else "Ctrl+C") + "."]  # the app names the platform's own copy key
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize(("platform", "keys"), [("MacIntel", "Cmd+C"), ("Linux x86_64", "Ctrl+C")])
+def test_a_blocked_copy_names_cmd_c_on_a_mac_and_ctrl_c_elsewhere(tmp_path, url, platform, keys):
+    """G8 (test_app_js.py::test_copy_hint_uses_cmd_on_mac): with navigator.platform stubbed, the hint under the selected report text names the
+    platform's own copy key."""
+    out = page(tmp_path, url, setup(None, f"Object.defineProperty(navigator, 'platform', {{get: () => {json.dumps(platform)}}}); 0"), [
+        ev("window.__clip = 'blocked'; 0"), click("#report .srow-acts button"), until("!!document.querySelector('#report textarea')"), wait(200),
+        ev("document.querySelector('#report .pad p').textContent"),
+    ])
+    clean(out)
+    assert out["v"][-1] == f"Select the text and press {keys}."
 
 
 @pytest.mark.slow
