@@ -988,10 +988,13 @@ def press_enter(focused, lit) -> None:
         lit()
 
 
-# night colours of the retired app stylesheet; rule is its amber .16 over the ground
-NIGHT = {"ground": "#0b0b0a", "panel": "#141412", "band": "#1b1a17", "ink": "#efe7d6",
-         "ink2": "#b9ab90", "ink3": "#958870", "lit": "#ffb000", "rule": "#322509",
-         "refresh": "#d0607f", "ok": "#1D9E75"}
+# the redesign's dark tokens (world/tokens.css): frame, field, card, text, rule. "lit" is paper on
+# dark (the primary button, the bar, the title); vermilion is the mascot's alone. ok and refresh are
+# the green and rose index-tab hues; every state also has a glyph or a word, never colour alone.
+NIGHT = {"ground": "#0C0C0B", "panel": "#1B1917", "band": "#2A2723", "ink": "#F1ECE2",
+         "ink2": "#CFC7B8", "ink3": "#A39B8D", "lit": "#F1ECE2", "rule": "#3D3833",
+         "refresh": "#D88FB0", "ok": "#8DBF8A"}
+LIT_HOVER, BAND_HOVER, PAPER_INK = "#FAF7F0", "#35312C", "#141414"  # lighter; button text
 # the window (install has the About lines too) and the open log, in 96-dpi pixels
 SIZE, DETAILS = {"update": (560, 380), "install": (560, 420)}, 190
 
@@ -1054,14 +1057,15 @@ def _style(root, c: dict, ui: tuple, px):
     st.theme_use("clam")  # the one built-in theme whose colours can all be set
     st.configure(".", background=c["ground"], foreground=c["ink"], font=ui,
                  bordercolor=c["rule"], focuscolor=c["ink"])
-    for name, bg, fg, hover, ring in (("Lit", c["lit"], c["ground"], "#ffc23d", c["ground"]),
-                                      ("Quiet", c["band"], c["ink"], "#26241f", c["ink"])):
+    # the focus ring: a white border outside, the button's own text colour in the dotted inner box
+    for name, bg, fg, hover, inner in (("Lit", c["lit"], PAPER_INK, LIT_HOVER, PAPER_INK),
+                                       ("Quiet", c["band"], c["ink"], BAND_HOVER, c["ink"])):
         st.configure(f"{name}.TButton", background=bg, foreground=fg, padding=(px(16), px(6)),
-                     bordercolor=bg, lightcolor=bg, darkcolor=bg, focuscolor=ring,
-                     focusthickness=1, relief="flat")
+                     bordercolor=bg, lightcolor=bg, darkcolor=bg, focuscolor=inner,
+                     focusthickness=2, relief="flat")
         st.map(f"{name}.TButton", background=[("pressed", bg), ("active", hover)],
                lightcolor=[("active", hover)], darkcolor=[("active", hover)],
-               bordercolor=[("focus", ring)])
+               bordercolor=[("focus", "#FFFFFF")])
     st.configure("Link.TButton", background=c["ground"], foreground=c["ink2"],
                  padding=(px(2), px(4)),
                  bordercolor=c["ground"], lightcolor=c["ground"], darkcolor=c["ground"],
@@ -1077,14 +1081,14 @@ def _style(root, c: dict, ui: tuple, px):
     st.configure("TEntry", fieldbackground=c["panel"], foreground=c["ink"],
                  insertcolor=c["ink"], bordercolor=c["rule"], lightcolor=c["panel"],
                  darkcolor=c["panel"], padding=(px(8), px(5)), selectbackground=c["lit"],
-                 selectforeground=c["ground"])
+                 selectforeground=PAPER_INK)
     st.map("TEntry", bordercolor=[("disabled", c["rule"]), ("focus", c["lit"])],
            fieldbackground=[("disabled", c["ground"])], foreground=[("disabled", c["ink3"])])
     st.configure("Vertical.TScrollbar", background=c["band"], troughcolor=c["panel"],
                  bordercolor=c["panel"], arrowcolor=c["ink3"], lightcolor=c["band"],
                  darkcolor=c["band"])
     # clam greys a disabled scrollbar (a short log) light: keep it dark
-    st.map("Vertical.TScrollbar", background=[("disabled", c["band"]), ("active", "#26241f")],
+    st.map("Vertical.TScrollbar", background=[("disabled", c["band"]), ("active", BAND_HOVER)],
            arrowcolor=[("disabled", c["ink3"])])
     return st
 
@@ -1157,7 +1161,7 @@ def window(opts: argparse.Namespace, say_file) -> int:
     log = tk.Text(details, height=1, bg=c["panel"], fg=c["ink2"], font=("Consolas", 9), bd=0,
                   highlightthickness=0, wrap="word", padx=px(8), pady=px(6), state="disabled",
                   insertbackground=c["ink"], selectbackground=c["lit"],
-                  selectforeground=c["ground"])
+                  selectforeground=PAPER_INK)
     scroll = ttk.Scrollbar(details, orient="vertical", command=log.yview)
     log.configure(yscrollcommand=scroll.set)
     scroll.pack(side="right", fill="y")
