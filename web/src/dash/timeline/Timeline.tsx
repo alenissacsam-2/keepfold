@@ -117,14 +117,14 @@ function Body() {
                   const inner = (
                     <>
                       <span className="tl-wstack" aria-hidden="true">{d.n ? Array.from({ length: lines }, (_, k) => <i key={k} />) : future ? null : <b />}</span>
-                      <span className="tl-wd" aria-hidden="true">{WD[i]}</span>
-                      <span className="tl-wn tabular" aria-hidden="true">{+d.day.slice(8, 10)}</span>
+                      <span className="tl-wd">{WD[i]}</span>
+                      <span className="tl-wn tabular">{+d.day.slice(8, 10)}</span>
                     </>
                   );
                   return d.n ? (
-                    <button key={d.day} type="button" className="tl-wcell" data-wday={d.day} data-today={d.day === c.today ? '' : undefined} aria-label={label(d.day, d.n)} onClick={() => pick(d.day)}>{inner}</button>
+                    <button key={d.day} type="button" className="tl-wcell" data-wday={d.day} data-today={d.day === c.today ? '' : undefined} aria-label={`${WD[i]} ${+d.day.slice(8, 10)}, ${label(d.day, d.n)}`} onClick={() => pick(d.day)}>{inner}</button>
                   ) : (
-                    <span key={d.day} className="tl-wcell" data-today={d.day === c.today ? '' : undefined} role="img" aria-label={label(d.day, 0)}>{inner}</span>
+                    <span key={d.day} className="tl-wcell" data-today={d.day === c.today ? '' : undefined} role="img" aria-label={`${WD[i]} ${+d.day.slice(8, 10)}, ${label(d.day, 0)}`}>{inner}</span>
                   );
                 })}
               </div>

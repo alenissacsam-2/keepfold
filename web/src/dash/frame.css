@@ -41,9 +41,9 @@
 }
 .dtop .chip { color: var(--color-rail-text); background: transparent; border-color: color-mix(in srgb, var(--color-rail-text) 28%, transparent); }
 .chip-state svg, .chip-act svg { flex: none; }
-/* the state note is one line on the bar: the words are all there, clipped with an ellipsis, and the title carries them */
-.chip-state { flex: 0 1 auto; min-width: 0; max-width: 34ch; flex-wrap: nowrap; line-height: 1.25; }
-.chip-state span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the state note keeps the bar's one row: at most two short lines beside the buttons, never clipped */
+.chip-state { flex: 0 1 auto; min-width: 0; max-width: 32ch; flex-wrap: nowrap; padding-block: 3px; line-height: 1.2; }
+.chip-state span { min-width: 0; overflow-wrap: anywhere; }
 .chip-act { cursor: pointer; min-height: 40px; }
 
 @media (max-width: 1299.98px) {
@@ -55,7 +55,6 @@
   .dtop { flex-wrap: wrap; padding-inline: 0 8px; }
   .dtop-brand { width: auto; padding-left: 16px; }
   .chip-state { order: 9; flex: 1 1 100%; max-width: none; margin: 0 8px 8px 16px; border-radius: var(--radius-control); }
-  .chip-state span { white-space: normal; }
 }
 
 /* ---- drawer fronts (ported from R2's drawer.css): a greige plate, a label holder, the pull; pulled out it slides 6 px ---- */

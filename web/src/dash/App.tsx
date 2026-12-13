@@ -46,6 +46,9 @@ function Panel({ id, current, tabs }: { id: Section; current: boolean; tabs: boo
   );
 }
 
+// Skeleton pattern: shadcn/ui Skeleton (https://ui.shadcn.com/docs/components/skeleton), re-done as static CSS with an opacity pulse that
+// reduced motion turns off. Magic UI number-ticker (https://magicui.design/docs/components/number-ticker) was considered for the counts and
+// not used: the counts carry no event and the tests read them at once.
 // Before the first data: shapes laid out like Home (the rail's drawers, a title, a slip, a card), never a lone spinner. Decoration only.
 const SkelRail = () => <div className="drail-col" aria-hidden="true"><div className="drail">{Array.from({ length: 8 }, (_, i) => <span key={i} className="dskel-drawer" />)}</div></div>;
 function Skeleton() {

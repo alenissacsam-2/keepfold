@@ -275,7 +275,6 @@ def type_text(text: str, settle: bool = True) -> list:
 ITEMS = "[...document.querySelectorAll('[cmdk-item]')].map((o) => o.textContent)"
 PICKED = "[...document.querySelectorAll('[cmdk-item]')].findIndex((o) => o.getAttribute('aria-selected') === 'true')"
 HEADINGS = "[...document.querySelectorAll('[cmdk-group-heading]')].map((h) => h.textContent)"
-EYES = "document.querySelector('.dash-eyes .mascot').dataset.state"
 OPEN_PAL = [{"op": "eval", "js": "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); 1"}, U("open", OPEN)]
 
 
@@ -347,19 +346,19 @@ def test_enter_opens_a_section_copies_a_command_and_opens_a_page(tmp_path, url):
 def test_the_palette_groups_pages_with_kind_region_and_snippet_and_says_when_nothing_matches(tmp_path, url):
     out = run(tmp_path, url, [
         READY, *OPEN_PAL, *type_text("limit"), U("pages", "document.querySelectorAll('[cmdk-group-heading]').length > 0 && document.querySelector('[cmdk-group-heading]').textContent === 'Pages'"),
-        E("heads", HEADINGS), E("rows", ITEMS), E("eyes", EYES), E("foot", "document.querySelector('.pal-foot').textContent"),
+        E("heads", HEADINGS), E("rows", ITEMS), E("foot", "document.querySelector('.pal-foot').textContent"),
         # the first page for "limit" matches by title; Series only by its body, so it shows a snippet without [[ ]] or markup
         E("n", "document.querySelectorAll('[cmdk-item]').length"),
         {"op": "eval", "js": "document.querySelector('.pal-input').select(); 1"}, *type_text("converges"), E("snip_row", ITEMS),
         {"op": "eval", "js": "document.querySelector('.pal-input').select(); 1"}, *type_text("zzzz"), U("none", "!!document.querySelector('.pal-empty')"),
         E("empty", "document.querySelector('.pal-empty').textContent"), E("empty_items", "document.querySelectorAll('[cmdk-item]').length"),
-        key("Escape", "Escape", 27), U("closed", "!document.querySelector('.palette')"), U("eyes_idle", "document.querySelector('.dash-eyes .mascot').dataset.state === 'idle'"),
+        key("Escape", "Escape", 27), U("closed", "!document.querySelector('.palette')"),
         # reopened, the last query is still there, selected
         *OPEN_PAL, E("again", "[document.querySelector('.pal-input').value, document.querySelector('.pal-input').selectionStart, document.querySelector('.pal-input').selectionEnd]"),
     ], init=page())
     v = out["by"]
     assert v["heads"] == ["Pages"] and v["rows"][0] == "Limits and continuityConceptMathsHow a function behaves near a point."
-    assert v["eyes"] == "recall" and v["foot"] == "Enter opens, arrows move, Esc closes."
+    assert v["foot"] == "Enter opens, arrows move, Esc closes."
     # Series has no summary: the line is the body around the match, with no [[ ]], link target or Markdown mark
     assert len(v["snip_row"]) == 1 and v["snip_row"][0].startswith("SeriesNoteMaths") and "converges" in v["snip_row"][0]
     assert not re.search(r"\[\[|notes/limits|#", v["snip_row"][0]) and "Limits decide" in v["snip_row"][0]
@@ -451,33 +450,29 @@ def test_boot_retries_every_3_s_with_the_loading_chip_and_a_key_chip_until_the_a
     out = run(tmp_path, url, [
         U("loading", f"({CHIP}) !== null"), E("chip1", CHIP), E("role", "document.querySelector('.chip-state').getAttribute('role')"),
         E("early", "[document.querySelectorAll('[role=tab]').length, document.querySelectorAll('main section').length, document.querySelector('.dgreet')]"),
-        E("eyes", EYES),
         U("key", f"({CHIP}) === 'Open Keepfold from the tray or Start menu.'", 6000),
         U("ready", "document.querySelectorAll('[role=tab]').length === 8", 6000), E("chip3", CHIP), E("n", "window.__n"),
     ], init=[STUB, serve() + boot])
     v = out["by"]
     assert v["chip1"] == "Loading your notes (up to a minute after Keepfold starts)" and v["role"] == "status"
     assert v["early"] == [0, 0, None]  # nothing of the dashboard but its header until the app answers
-    assert v["eyes"] in ("idle", "sleep")
     assert v["chip3"] is None and v["n"] == 3
     clean(out)
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_a_poll_delta_updates_the_header_in_place_with_no_remount_focus_scroll_and_the_eyes_wake(tmp_path, url):
+def test_a_poll_delta_updates_the_header_in_place_with_no_remount_focus_scroll(tmp_path, url):
     new = [{"id": f"x/n{i}", "title": f"New {i}", "kind": "note", "cluster": None, "summary": None, "body": "", "tags": [], "props": {}, "links": []} for i in (1, 2)]
     delta = {"v": "v2", "full": False, "sections": {"owner": {"name": "Asha R"}}, "pages": {"upsert": new, "removed": ["notes/rust"], "order": ["notes/limits", "notes/series", "x/n1", "x/n2"]}}
-    eyes = "window.__eyes = []; { const el = document.querySelector('.dash-eyes .mascot'); new MutationObserver(() => window.__eyes.push(el.dataset.state)).observe(el, { attributes: true, attributeFilter: ['data-state'] }); } 1"
     out = run(tmp_path, url + "#library", [
         READY, until("!!document.querySelector('#tab-library')"), click("#tab-library"), E("count0", PAGES_N), E("focus0", FOCUS),
         E("mark", "window.__tab = document.querySelector('#tab-library'); window.__panel = document.querySelector('#view-library'); window.__panel.style.setProperty('height', '3000px'); window.scrollTo(0, 400); window.scrollY"),
-        E("watch", eyes),
         E("flip", f"window.__stub['/api/home/version'] = {{ v: 'v2', private: false, update: null }}; window.__stub['/api/home/delta'] = {json.dumps(delta)}; 1"),
         U("count1", f"{PAGES_N} === '4'", 8000),
         E("same", "[document.activeElement === window.__tab, document.querySelector('#tab-library') === window.__tab, document.querySelector('#view-library') === window.__panel, window.scrollY]"),
         E("greet", "document.querySelector('.dgreet').textContent"),
-        E("calls", "window.__calls.filter((c) => c.includes('/api/home/')).slice(0, 4)"), E("eyes", "window.__eyes"),
+        E("calls", "window.__calls.filter((c) => c.includes('/api/home/')).slice(0, 4)"),
         # the same version again asks nothing more
         wait(3600), E("calls2", "window.__calls.filter((c) => c.includes('/delta')).length"),
     ], init=page())
@@ -486,7 +481,7 @@ def test_a_poll_delta_updates_the_header_in_place_with_no_remount_focus_scroll_a
     assert v["same"] == [True, True, True, 400]  # focus, scroll and the panel node survive
     assert v["greet"].endswith(", Asha R")
     assert v["calls"][0] == "GET /api/home/version" and "GET /api/home/delta?since=v1" in v["calls"]
-    assert "wake" in v["eyes"] and v["calls2"] == 1
+    assert v["calls2"] == 1
     clean(out)
 
 
@@ -497,9 +492,9 @@ def test_a_failed_poll_shows_the_stale_chip_and_the_next_answer_clears_it(tmp_pa
         READY, E("none", CHIP),
         E("down", "window.__stub['/api/home/version'] = 'fail'; 1"),
         U("stale", f"({CHIP}) !== null", 8000), E("chip", CHIP), E("role", "document.querySelector('.chip-state').getAttribute('role')"),
-        E("glyph", "!!document.querySelector('.chip-state svg path')"), U("sleep", f"{EYES} === 'sleep'"),
+        E("glyph", "!!document.querySelector('.chip-state svg path')"),
         E("up", "window.__stub['/api/home/version'] = { v: 'v1', private: false, update: null }; 1"),
-        U("cleared", f"({CHIP}) === null", 8000), U("awake", f"{EYES} !== 'sleep'"),
+        U("cleared", f"({CHIP}) === null", 8000),
         E("key", "window.__stub['/api/home/version'] = { status: 401, json: { error: 'token' } }; 1"),
         U("keychip", f"({CHIP}) === 'Open Keepfold from the tray or Start menu.'", 8000),
         E("still", "document.querySelectorAll('[role=tab]').length"),  # read-only: the page stays
@@ -573,7 +568,7 @@ def test_a_relock_on_the_server_refetches_the_public_home_whole(tmp_path, url):
     clean(out)
 
 
-# ---- the header (X4): greeting, clock, wordmark, eyes, chips, buttons ----
+# ---- the header (X4): greeting, clock, wordmark, chips, buttons ----
 
 def at_hour(h: int) -> str:
     """A page init that makes `new Date()` (no arguments) the given hour of 12 Dec 2026."""
@@ -582,7 +577,7 @@ def at_hour(h: int) -> str:
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_header_greets_by_the_hour_shows_the_clock_the_wordmark_the_eyes_and_a_56_px_lid(tmp_path, url):
+def test_the_header_greets_by_the_hour_shows_the_clock_the_wordmark_and_a_56_px_ink_lid(tmp_path, url):
     steps = [until("!!document.querySelector('.dgreet')"), E("greet", "document.querySelector('.dgreet').textContent")]
     greets = {}
     for h in (3, 7, 13, 19, 23):
@@ -592,29 +587,27 @@ def test_the_header_greets_by_the_hour_shows_the_clock_the_wordmark_the_eyes_and
     out = run(tmp_path, url, [
         READY, E("clock", "[document.querySelector('.dclock').innerText, document.querySelector('.dclock').title]"),
         E("mark", "(() => { const s = document.querySelector('#top svg.logo'); return [s.getAttribute('role'), s.getAttribute('aria-label'), s.getBoundingClientRect().width, s.querySelectorAll('path').length, s.textContent]; })()"),
-        E("eyes", "(() => { const e = document.querySelector('.dash-eyes'); const b = e.querySelector('svg').getBoundingClientRect(); return [e.getAttribute('aria-hidden'), b.width, b.height]; })()"),
         E("lid", "(() => { const h = document.querySelector('#top'); const c = getComputedStyle(h); return [h.getBoundingClientRect().height, c.borderBottomWidth, c.backgroundColor, getComputedStyle(document.body).backgroundColor]; })()"),
         E("caps", "[...document.querySelectorAll('#top *')].some((e) => getComputedStyle(e).textTransform === 'uppercase')"),
         E("btns", "[...document.querySelectorAll('#top .dbtn')].map((b) => [b.getAttribute('aria-label'), b.textContent.trim()])"),
         E("order", "[...document.querySelectorAll('#top > *')].map((e) => e.className.toString().split(' ')[0] || e.tagName)"),
         {"op": "viewport", "w": 1200, "h": 800}, wait(200), E("clock1200", "document.querySelector('.dclock').innerText"), E("greet1200", "getComputedStyle(document.querySelector('.dgreet')).display"),
         {"op": "viewport", "w": 700, "h": 800}, wait(300),
-        E("narrow", "[!!document.querySelector('[role=tablist]'), document.querySelector('#section-select').value, [...document.querySelector('#section-select').options].map((o) => o.textContent), document.querySelector('#top svg.logo').getBoundingClientRect().width]"),
+        E("narrow", "[!!document.querySelector('[role=tablist]'), [...document.querySelectorAll('.dtabbar a, .dtabbar button')].map((o) => o.textContent), document.querySelector('#top svg.logo').getBoundingClientRect().width]"),
         E("narrow_btns", "[...document.querySelectorAll('#top .dbtn')].every((b) => b.getAttribute('aria-label') && !b.textContent.trim())"),
-        {"op": "eval", "js": "(() => { const s = document.querySelector('#section-select'); s.value = 'ideas'; s.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()"}, wait(150),
+        click(".dtabbar button"), U("sheet", "!!document.querySelector('.dmore')"), click(".dmore a[href='#ideas']"), wait(300),
         E("picked", "[location.hash, [...document.querySelectorAll('[role=tabpanel], .dpanel')].filter((p) => !p.hidden).map((p) => p.id)]"),
         {"op": "viewport", "w": 320, "h": 700}, wait(300), E("flow", "document.scrollingElement.scrollWidth <= document.scrollingElement.clientWidth"),
     ], init=page())
     v = out["by"]
     assert v["clock"] == ["As of 14:05", "Built 12 Dec 2026, 14:05"]
-    assert v["mark"][:2] == ["img", "Keepfold"] and round(v["mark"][2]) == 196 and v["mark"][4] == ""  # the lockup at 32 px, the word drawn as a path: no font
+    assert v["mark"][:2] == ["img", "Keepfold"] and round(v["mark"][2]) == 147 and v["mark"][4] == ""  # the lockup at 24 px, the word drawn as a path: no font
     assert v["mark"][3] == 10  # the legless box (8 paths and the hairline) and the word
-    assert v["eyes"] == ["true", 32, 24]
-    assert v["lid"][:2] == [56, "1px"] and v["lid"][2] != v["lid"][3]  # a sheet on the kraft ground, with its crease
+    assert v["lid"][0] == 56 and v["lid"][2] == "rgb(20, 20, 20)" and v["lid"][2] != v["lid"][3]  # the ink bar on the greige ground
     assert v["caps"] is False
     assert v["btns"] == [["Show private items", ""], ["Search (Ctrl+K)", ""], ["Dark", ""]] or [b[0] for b in v["btns"]][:2] == ["Show private items", "Search (Ctrl+K)"]
     assert v["clock1200"] == "14:05" and v["greet1200"] == "none"
-    assert v["narrow"][0] is False and v["narrow"][1] == "home" and v["narrow"][2][-1] == "Help" and round(v["narrow"][3]) == 171  # the lockup at 28 px under 760
+    assert v["narrow"][0] is False and v["narrow"][1] == ["Home", "Brain", "Library", "You", "More"] and round(v["narrow"][2]) == 135  # the tab bar and the lockup at 22 px under 900
     assert v["narrow_btns"] is True and v["picked"] == ["#ideas", ["view-ideas"]] and v["flow"] is True
     clean(out)
 
@@ -664,23 +657,25 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_system_until_ch
     bg = "getComputedStyle(document.body).backgroundColor"
     scheme = lambda v: {"op": "media", "features": [{"name": "prefers-color-scheme", "value": v}]}  # noqa: E731
     stage = ("(() => { const d = document.createElement('div'); d.className = 'stage'; document.body.append(d); const c = getComputedStyle(d).getPropertyValue('--color-data-1').trim(); d.remove(); return c; })()")
-    label = "document.querySelector('#top .dbtn[aria-label=Dark], #top .dbtn[aria-label=Light]').getAttribute('aria-label')"
+    label = "document.querySelector('#top [role=radio][aria-checked=true]').getAttribute('aria-label')"  # the three-way control: System, Light, Dark
     out = run(tmp_path, url, [
         READY, E("start", f"[document.documentElement.dataset.theme || null, {bg}, {label}, {stage}]"),
-        scheme("dark"), U("dark", "matchMedia('(prefers-color-scheme: dark)').matches"), U("relabel", f"{label} === 'Light'"), wait(300), E("sys_dark", f"[document.documentElement.dataset.theme || null, {bg}, {label}, {stage}]"),
+        scheme("dark"), U("dark", "matchMedia('(prefers-color-scheme: dark)').matches"), wait(300), E("sys_dark", f"[document.documentElement.dataset.theme || null, {bg}, {label}, {stage}]"),
         scheme("light"), U("light", "matchMedia('(prefers-color-scheme: light)').matches"), wait(300),
-        click("#top .dbtn[aria-label=Dark]"), wait(300), E("chosen", f"[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme'), {bg}, {label}, {stage}]"),
+        click("#top [role=radio][aria-label=Dark]"), wait(300), E("chosen", f"[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme'), {bg}, {label}, {stage}]"),
         scheme("dark"), U("dark2", "matchMedia('(prefers-color-scheme: dark)').matches"), wait(300), E("sticks", bg),
+        click("#top [role=radio][aria-label=System]"), wait(300), E("system", f"[document.documentElement.dataset.theme || null, localStorage.getItem('keepfold-theme'), {label}]"),
         # the legacy key is read, never written
         E("legacy", "localStorage.removeItem('keepfold-theme'); localStorage.setItem('keepfold-app-theme', 'day'); 1"), {"op": "reload"}, READY, wait(200),
         E("legacy_read", f"[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), {bg}]"),
-        click("#top .dbtn[aria-label=Dark]"), wait(300), E("legacy_write", "[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme')]"),
+        click("#top [role=radio][aria-label=Dark]"), wait(300), E("legacy_write", "[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme')]"),
     ], init=page())
     v = out["by"]
     light_bg, dark_bg = "rgb(221, 214, 201)", "rgb(27, 25, 23)"
-    assert v["start"] == [None, light_bg, "Dark", "#6295d4"]  # follows the system (light); the stage takes the dark data set
-    assert v["sys_dark"] == [None, dark_bg, "Light", "#6295d4"]  # follows the system live
-    assert v["chosen"] == ["dark", "night", None, dark_bg, "Light", "#6295d4"] and v["sticks"] == dark_bg
+    assert v["start"] == [None, light_bg, "System", "#6295d4"]  # follows the system (light); the stage takes the dark data set
+    assert v["sys_dark"] == [None, dark_bg, "System", "#6295d4"]  # follows the system live
+    assert v["chosen"] == ["dark", "night", None, dark_bg, "Dark", "#6295d4"] and v["sticks"] == dark_bg
+    assert v["system"] == [None, None, "System"]  # System removes the key and follows the device again
     assert v["legacy_read"][0] == "light" and v["legacy_read"][1] is None and v["legacy_read"][2] == light_bg
     assert v["legacy_write"] == ["dark", "night", "day"]
     clean(out)
@@ -708,15 +703,15 @@ def test_the_snapshot_opens_under_the_hash_csp_with_no_request_no_write_controls
         READY, wait(3600),  # a live page would have polled by now
         E("calls", "window.__calls"), E("resources", "performance.getEntriesByType('resource').map((r) => r.name).filter((n) => !n.startsWith('data:'))"),
         E("controls", "[...document.querySelectorAll('#top .dbtn, #top .chip-act, #top a')].map((e) => e.getAttribute('aria-label'))"),
-        E("chip", CHIP), E("eyes", EYES), E("tabs", TABS), E("meta", "document.querySelector('meta[http-equiv=Content-Security-Policy]').content.slice(0, 40)"),
+        E("chip", CHIP), E("tabs", TABS), E("meta", "document.querySelector('meta[http-equiv=Content-Security-Policy]').content.slice(0, 40)"),
         click("#tab-help"), E("sel", SEL), E("links", "[...document.querySelectorAll('main a')].length"),
         *OPEN_PAL, *type_text("series", settle=False), key("Enter", "Enter", 13), U("closed", "!document.querySelector('.palette')"), E("reader", "document.body.dataset.reader"),
         E("styles", "document.querySelectorAll('style').length"),
     ], init=[STUB])
     v = out["by"]
     assert v["calls"] == [] and v["resources"] == []  # zero requests to /api, and none at all: no timers either
-    assert v["controls"] == ["Search (Ctrl+K)", "Dark"]  # no lock, no settings, no update chip
-    assert v["chip"] is None and v["eyes"] == "idle" and v["tabs"][0] == "Home" and v["sel"] == "Help" and v["links"] == 0
+    assert v["controls"] == ["Search (Ctrl+K)", "System", "Light", "Dark"]  # no lock, no settings, no update chip
+    assert v["chip"] is None and v["tabs"][0] == "Home" and v["sel"] == "Help" and v["links"] == 0
     assert v["meta"].startswith("default-src 'none'; script-src") and v["reader"] == "notes/series" and v["styles"] == 1
     assert out["errors"] == [] and out["csp"] == []  # no violation: the hash covers the script and the style
 

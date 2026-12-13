@@ -17,6 +17,7 @@ import './dash/brain.css';
 import './dash/library.css';
 import './dash/glass.css';
 import './dash/catalogue.css';
+import './dash/scroll.css';
 
 applyTheme(); // before the first paint, so a chosen theme never flashes the other one
 

@@ -1,0 +1,26 @@
+/* Scroll-driven motion (COMPONENT-PICKS, R4): pure CSS, no script, CSP-safe. Every rule sits behind @supports (animation-timeline: view())
+   and prefers-reduced-motion: no-preference, so without support, or with reduced motion, the page is simply static. Each does a job:
+   orientation (the top bar condenses; the reader shows how far you have read) or continuity (a card enters, never chrome or headings). */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* the top bar condenses over the first 80 px of scroll: 56 to 48 px */
+    .dtop { animation: dtop-condense linear both; animation-timeline: scroll(root); animation-range: 0 80px; }
+    @keyframes dtop-condense { to { min-height: 48px; } }
+
+    /* a card enters: an 8 px rise over the first 30 % of its way in; cards only. No fade: a card below the fold would hold partial opacity, and
+       the contrast check (axe) reads a blended colour; the rise alone keeps every text at full contrast */
+    .dash :is(.home, .library, .you, .study, .ideas, .brain-tab) > :is(.board, .lib-table, .st-tiles),
+    .dash .tl-week, .dash :is(.home-row, .ideas-grid, .you-grid, .st-cols) > .board {
+      animation: dcard-in linear both; animation-timeline: view(); animation-range: entry 0% 30%;
+    }
+    @keyframes dcard-in { from { translate: 0 8px; } }
+
+    /* the reader's reading-progress hairline: a 2 px ink line pinned to its top edge fills with how far the text has scrolled */
+    .reader::before {
+      content: ""; display: block; position: sticky; top: 0; z-index: 2; height: 2px; margin: -16px -24px -2px; background: var(--color-ink);
+      transform-origin: 0 50%; animation: rd-progress linear both; animation-timeline: scroll(nearest);
+    }
+    @keyframes rd-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    @media (max-width: 1099.98px) { .reader::before { margin-inline: calc(-1 * var(--pad)); } }
+  }
+}

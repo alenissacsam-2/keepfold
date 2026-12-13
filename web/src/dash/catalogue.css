@@ -96,9 +96,8 @@
 .dash .lib-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin: 0; color: var(--color-ink-soft); font-size: 14px; }
 .dash .lib-key b { font-weight: 560; color: var(--color-ink); }
 .dash .lib-key .state { color: var(--color-ink); font-weight: 560; }
-.dash .lib-table { position: relative; overflow: visible; box-shadow: var(--shadow-card); }
+.dash .lib-table { position: relative; box-shadow: var(--shadow-card); } /* it scrolls sideways at 320 px, so no notch on it */
 .dash .lib-table > table { display: table; }
-.dash .lib-table::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; translate: -50% 0; pointer-events: none; border-radius: 50%; background: var(--color-kraft); border: 1px solid var(--color-crease); clip-path: inset(0 0 50% 0); }
 .dash .lib-table thead th { height: 34px; padding-block: 0; vertical-align: middle; }
 .dash .lib-table th, .dash .lib-table td { border-top-style: dotted; }
 .dash .lib-table thead th { border-top: 0; border-bottom: 1px solid var(--color-crease); }
@@ -124,7 +123,7 @@
 .dash .lg-states { gap: 4px 20px; }
 .dash .rail-h, .dash .brain-under .brain-save-note { font-weight: 560; }
 @media (forced-colors: active) {
-  .dash .brain-legend #legend::after, .dash .brain-rail::after, .dash .brain-insp::after, .dash .lib-table::after, .dash .help .md::after { display: none; }
+  .dash .brain-legend #legend::after, .dash .brain-rail::after, .dash .brain-insp::after, .dash .help .md::after { display: none; }
 }
 
 /* ---- Timeline: five week cards on one fixed scale; each page that moved is one line in its day's stack ---- */
