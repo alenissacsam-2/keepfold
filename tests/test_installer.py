@@ -1321,7 +1321,8 @@ def test_a_real_brain_process_is_ended_and_a_stranger_is_not(tmp_path, monkeypat
 
 def test_the_window_palette_is_the_dark_tokens_and_its_text_reads():
     c = setup_app.NIGHT
-    assert (c["ground"], c["panel"], c["band"], c["rule"]) == ("#0C0C0B", "#1B1917", "#2A2723", "#3D3833")
+    got = (c["ground"], c["panel"], c["band"], c["rule"])
+    assert got == ("#0C0C0B", "#1B1917", "#2A2723", "#3D3833")
     assert c["lit"] == c["ink"] and c["lit"].upper() != "#E2492B"
 
     def lum(h):
