@@ -218,7 +218,7 @@ function CloudModel({ c }: { c: Cloud }) {
           check={{ checked: on, onChange: setOn, local: true }} />
         <SettingsRow label="Provider"
           actions={<Pick id="c-provider" name="Provider" value={prov} onChange={setProv} groups={[{ items: [{ value: '', label: 'Choose a provider' }, ...[...c.presets, 'custom'].map((p) => ({ value: p, label: PROVIDERS[p] || p }))] }] } />} />
-        {prov === 'custom' && <SettingsRow label={<label htmlFor="c-base">Base URL (https only)</label>} actions={text('c-base', base, setBase, 'e.g. https://example.com/v1')} />}
+        {prov === 'custom' && <SettingsRow label={<label htmlFor="c-base">Base URL (https only)</label>} actions={text('c-base', base, setBase, 'e.g. api.example.com/v1')} />}
         <SettingsRow label={<label htmlFor="c-model">Model</label>} actions={text('c-model', model, setModel, 'e.g. gpt-4o-mini')} />
         <SettingsRow label={<label htmlFor="c-env">Name of the environment variable that holds your API key</label>}
           detail={`Keepfold never asks for the key itself and never stores it. Set the variable yourself as below, then click Quit (top right). ${reopen()}`}
