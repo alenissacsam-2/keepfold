@@ -9,6 +9,7 @@ import './theme.css';
 import './shell.css';
 import './wave3c.css';
 import './setup.css';
+import './glass.css'; // last: it lays the glass material over the sheets, the dialog and the toast above
 
 applyTheme(); // before the first paint, so a chosen theme never flashes the other one
 
