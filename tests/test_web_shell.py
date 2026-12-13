@@ -175,24 +175,26 @@ BUSINESS = "window.__stub['/api/business'] = {edition: 'business'};"
 NAV = "[...document.querySelectorAll('nav[aria-label=Sections] a')].map((a) => a.textContent.trim())"
 RAIL_GROUPS = """[...document.querySelectorAll('.rail [role=group]')].map((g) => [g.getAttribute('aria-labelledby') && document.getElementById(g.getAttribute('aria-labelledby')).textContent,
   [...g.querySelectorAll('a')].map((a) => a.textContent.trim())])"""
-SELECT_GROUPS = """[...document.querySelectorAll('.section-select optgroup')].map((g) => [g.label,
-  [...g.querySelectorAll('option')].map((o) => o.textContent.replace(/ \\(\\d+\\)$/, ''))])"""
+MORE = ".tabbar button[aria-haspopup='dialog']"
+SELECT_GROUPS = """[...document.querySelectorAll('#more-sheet [role=group]')].map((g) => [document.getElementById(g.getAttribute('aria-labelledby')).textContent,
+  [...g.querySelectorAll('a')].map((a) => a.textContent.trim())])"""
 H1 = "document.querySelector('main h1').textContent"
 CUR = "(document.querySelector('.rail [aria-current=page]') || {}).textContent"
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_rail_and_the_narrow_select_hold_the_same_sections_in_the_same_groups(tmp_path, url):
+def test_the_rail_and_the_more_sheet_hold_the_same_sections_in_the_same_groups(tmp_path, url):
     out = run_page(tmp_path, url + "#status", [
         READY, ev(RAIL_GROUPS), ev("document.querySelectorAll('.rail a').length"),
-        {"op": "viewport", "w": 600, "h": 800}, until("!!document.querySelector('.section-select')"),
+        {"op": "viewport", "w": 600, "h": 800}, until("!!document.querySelector('.tabbar')"),
+        click(MORE), until("!!document.querySelector('#more-sheet')"), wait(300),
         ev(SELECT_GROUPS), ev("document.querySelectorAll('nav[aria-label=Sections]').length"),
     ], init=[STUB])
-    _, rail, n_items, _, _, select, navs = out["results"]
+    _, rail, n_items, _, _, _, _, _, select, navs = out["results"]
     assert n_items == 12  # Home and the sections, Business hidden unless business
     assert [g[0] for g in rail] == ["Every day", "Your setup", "Check"]
-    assert rail == select  # the same sections, words and order, in the same three groups
+    assert rail == select  # the same sections, words and order, in the same three groups (More sheet)
     assert rail[0][1][0] == "Home" and navs == 1  # one Sections landmark at a time
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
@@ -204,21 +206,21 @@ def test_business_shows_only_for_business_and_needs_you_counts_with_a_dot_and_a_
     assert "Business" not in plain["results"][-1]
     out = run_page(tmp_path, url + "#status", [
         READY, until("[...document.querySelectorAll('.rail a')].some((a) => a.textContent.includes('Business'))"), ev(NAV),
-        until("!!document.querySelector('.rail-need')"),
+        until("!!document.querySelector('.rail .holder-n')"),
         ev("(() => { const a = [...document.querySelectorAll('.rail a')].find((a) => a.getAttribute('href') === '#review'); "
-           "return [a.querySelector('.rail-dot') && getComputedStyle(a.querySelector('.rail-dot')).width, a.textContent.trim(), a.querySelector('.rail-need').textContent]; })()"),
+           "return [a.querySelector('.rail-dot'), a.textContent.trim(), a.querySelector('.holder-n').textContent]; })()"),
         click(".rail-btn[aria-label^='Fold']"), wait(100),
         ev("(() => { const a = [...document.querySelectorAll('.rail a')].find((a) => a.getAttribute('href') === '#review'); "
-           "return [!!a.querySelector('.rail-dot-corner'), a.textContent.trim(), a.getBoundingClientRect().width, a.hasAttribute('aria-label')]; })()"),
+           "return [!!a.querySelector('.rail-dot-corner'), a.textContent.trim(), a.getBoundingClientRect().width, a.hasAttribute('aria-label'), getComputedStyle(a.querySelector('.rail-dot')).width, getComputedStyle(a.querySelector('.rail-dot')).backgroundColor]; })()"),
         ev("[...document.querySelectorAll('.rail [role=group] > p')].map((p) => p.className)"),
         ev(SELECT_GROUPS),
     ], init=[STUB, BUSINESS + NEEDS])
     r = out["results"]
     assert "Business" in r[2] and r[2][:2] == ["Home", "Today’s wrap-up"]
-    # an 8 px dot and the number beside the label; the name is "Needs you, 3 waiting" from the content
-    assert r[4] == ["8px", "Needs you, 3 waiting3", "3"]
-    # folded: icon only, the dot on the icon's corner, the same name
-    assert r[7] == [True, "Needs you, 3 waiting", 40, False]
+    # the number in the drawer's label holder, no dot; the name is "Needs you, 3 waiting" from the content
+    assert r[4] == [None, "Needs you, 3 waiting3", "3"]
+    # folded: icon only, a plain 7 px dot on the icon's corner (the frame's text colour, never vermilion), the same name
+    assert r[7][:5] == [True, "Needs you, 3 waiting", 40, False, "7px"] and r[7][5] == "rgb(246, 242, 234)"
     assert r[8] == ["visually-hidden"] * 3  # the group headings still label their groups
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
@@ -301,25 +303,30 @@ def test_the_skip_link_is_first_visible_on_focus_and_lands_on_the_section(tmp_pa
 def test_the_narrow_top_bar_appears_at_320_with_no_sideways_scroll(tmp_path, url):
     wide = "document.scrollingElement.scrollWidth <= document.scrollingElement.clientWidth"
     out = run_page(tmp_path, url + "#xray", [
-        READY, {"op": "viewport", "w": 720, "h": 700}, wait(400), ev("[!!document.querySelector('.rail'), !!document.querySelector('.topbar')]"),
-        {"op": "viewport", "w": 719, "h": 700}, {"op": "until", "js": "!!document.querySelector('.topbar')", "ms": 5000, "skip": True}, wait(100),
+        READY, {"op": "viewport", "w": 900, "h": 700}, wait(400), ev("[!!document.querySelector('.rail'), !!document.querySelector('.topbar')]"),
+        {"op": "viewport", "w": 899, "h": 700}, {"op": "until", "js": "!!document.querySelector('.topbar')", "ms": 5000, "skip": True}, wait(100),
         ev("[!!document.querySelector('.rail'), !!document.querySelector('.topbar')]"),
         {"op": "viewport", "w": 320, "h": 700}, wait(400),
         ev("[!!document.querySelector('.rail'), !!document.querySelector('.topbar'), " + wide + "]"),
-        ev("[document.querySelector('.section-select').value, document.querySelector('.rail-btn[aria-label^=\"Fold\"]'), document.querySelector('.rail-btn[aria-label^=\"Unfold\"]')]"),
-        ev("[...document.querySelectorAll('.topbar button')].map((b) => b.getAttribute('aria-label'))"),
+        ev("[document.querySelector('.topbar-title').textContent, document.querySelector('.tab[aria-current=page]'), document.querySelector('.rail-btn[aria-label^=\"Fold\"]'), document.querySelector('.rail-btn[aria-label^=\"Unfold\"]')]"),
+        ev("[...document.querySelectorAll('.topbar button')].length"),
         ev("[...document.querySelectorAll('.topbar [data-eyes] svg')].map((s) => s.getAttribute('aria-hidden') + ' ' + s.getAttribute('width'))"),
-        # the select changes the section like the rail, and Home leaves for /
-        {"op": "eval", "js": "(() => { const s = document.querySelector('.section-select'); s.value = 'chat'; s.dispatchEvent(new Event('change', { bubbles: true })); return new Promise((r) => setTimeout(() => r([location.hash, document.querySelector('main h1').textContent, wide_()]), 200)); })()".replace("wide_()", wide)},
+        ev("[...document.querySelectorAll('.tabbar > *')].map((t) => t.textContent.trim())"),
+        # the tab bar changes the section like the rail
+        click(".tab[href='#chat']"), wait(200),
+        ev("[location.hash, document.querySelector('main h1').textContent, document.querySelector('.tab[aria-current=page]').textContent, " + wide + "]"),
+        # the capture slot asks the app window for Quick capture; the page has no window, so it says so
+        click(".tab-capture"), until("[...document.querySelectorAll('.toast-msg')].some((m) => m.textContent.startsWith('Quick capture'))"),
     ], init=[STUB])
     v = out["vals"]
-    assert v[1] == [True, False]  # 720: the rail
-    assert v[2] == [False, True]  # 719: the top bar
+    assert v[1] == [True, False]  # 900: the rail
+    assert v[2] == [False, True]  # 899: the top bar
     assert v[3] == [False, True, True]  # 320: top bar, no sideways scroll
-    assert v[4] == ["xray", None, None]  # the select shows the section; fold is gone
-    assert v[5] == ["Switch to the night theme", "Quit"]
-    assert v[6] == ["true 48"]
-    assert v[7] == ["#chat", "Chat", True]
+    assert v[4] == ["What AI apps were told", None, None, None]  # the bar names the screen; no tab is current for it; fold is gone
+    assert v[5] == 0  # theme and Quit live in the More sheet, not in the bar
+    assert v[6] == ["true 34"]
+    assert v[7] == ["Today", "Chat", "Capture", "Review", "More"]
+    assert v[8] == ["#chat", "Chat", "Chat", True]
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
@@ -887,3 +894,109 @@ def test_axe_finds_nothing_serious_in_the_folded_rail_the_job_line_a_toast_and_a
 
 
 
+
+
+# ---- R2: the paper primitives, the drawer fronts and the glass on floating layers ----
+
+PAPER = """(() => {
+  const q = (s) => document.querySelector(s), cs = (e, p) => getComputedStyle(e, p);
+  const card = q('#st-icard'), date = q('#st-slip .date-label'), dot = q('.nt-dot'), row = q('#st-slip .slip-rows li');
+  const notch = cs(card, '::after');
+  return { head: card.querySelector('.icard-head .callno').textContent, rule: cs(card.querySelector('.icard-head')).borderBottomWidth, radius: cs(card).borderTopLeftRadius,
+    notch: [notch.width, notch.height, notch.borderRadius],
+    date: [date.textContent, cs(date).fontSize, cs(date).fontWeight, cs(date).fontVariantNumeric, cs(date).color === cs(card.querySelector('.callno')).color, date.getAttribute('title') !== null],
+    row: [...row.children[0].children].map((c) => c.className).concat(row.children[1].className),
+    dot: [dot.getAttribute('aria-hidden'), cs(dot).width, cs(dot).height, cs(dot).backgroundColor], dotText: dot.nextElementSibling.textContent,
+    drawer: [q('#paper .drawer .holder-label').textContent, q('#paper .drawer .holder-n').textContent, !!q('#paper .drawer .pull'), q('#paper .drawer').getAttribute('data-size')] };
+})()"""
+GLASS = """(() => {
+  const s = (sel) => { const e = document.querySelector(sel); if (!e) return null; const c = getComputedStyle(e); return [c.backdropFilter, c.backgroundColor, c.transitionProperty]; };
+  return { sheet: s('#st-popup'), scrim: s('.sheet-scrim'), toast: s('.toast'), rail: s('.rail'), card: s('#st-icard') };
+})()"""
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_paper_primitives_have_their_anatomy_and_the_glass_stays_on_floating_layers_and_goes_solid_under_a_scrim(tmp_path, url):
+    out = run_page(tmp_path, url + LAB, [
+        until("!!document.querySelector('#st-icard')"), ev(PAPER),
+        click("#st-toast"), wait(500), ev(GLASS),  # a toast on the page: nothing covers it, so it is glass
+        click("#st-sheet"), until("!!document.querySelector('#st-popup')"), wait(600), click("#st-sheet-toast"), wait(500), ev(GLASS),  # a toast over an open sheet
+    ], init=[STUB])
+    p, page_toast, over = out["vals"][1], out["vals"][2], out["vals"][4]
+    assert p["head"] == "QA76.9 .G7" and p["rule"] == "1px" and p["radius"] == "5px" and p["notch"] == ["12px", "12px", "50%"]
+    assert p["date"][:4] == ["12 Dec", "14px", "560", "tabular-nums"] and p["date"][4:] == [True, True]  # the call number's colour, the exact time as title
+    assert p["row"] == ["slip-ti", "callno", "slip-d"]  # the title, then the call number, then the date at the right
+    assert p["dot"] == ["true", "7px", "7px", "rgb(180, 50, 26)"] and p["dotText"] == "4 cards from Claude arrived today"  # vermilion-ink on greige
+    assert p["drawer"] == ["Needs you", "2", True, "cabinet"]
+    blur = "blur(24px) saturate(1.2)"
+    assert page_toast["toast"][0] == blur and page_toast["toast"][1] == "rgba(243, 239, 230, 0.84)"
+    assert page_toast["rail"][0] == "none" and page_toast["card"][0] == "none"  # no glass on the frame or on a card
+    # the layer budget (fix a): under a scrim the toast stops blurring and its tint goes solid; fix b: only opacity and transform move
+    assert over["sheet"][0] == blur and over["sheet"][1] == "rgba(243, 239, 230, 0.84)" and over["scrim"][0] == "blur(3px)"
+    assert over["toast"][0] == "none" and over["toast"][1] == "rgb(246, 242, 234)"
+    assert "filter" not in over["sheet"][2] and "filter" not in over["toast"][2]
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
+
+
+def test_the_glass_falls_back_to_the_solid_sheet_for_reduced_transparency_more_contrast_and_forced_colours():
+    css = (SRC / "glass.css").read_text(encoding="utf-8")
+    assert re.search(r"@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\) \{\s*:root:root:root \{ --glass-bg: var\(--color-sheet\); --glass-blur: none;", css)
+    assert re.search(r"@media \(forced-colors: active\) \{\s*:root:root:root \{ --glass-bg: Canvas; --glass-blur: none;", css)
+    assert not re.search(r"(?<!backdrop-)\bfilter\s*:", css)  # nothing applies or animates a plain filter on a glass layer
+    # glass is only on the floating layers: the CSS names them, never the frame, the bars, the cards or the drawers
+    assert not re.search(r"\.(rail|topbar|tabbar|icard|rcard|slip-paper|drawer)\b", css)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_axe_finds_nothing_serious_in_the_tab_bar_and_the_open_more_sheet(tmp_path, url, scheme):
+    state = lambda js: {"op": "eval", "js": js + "; 0", "skip": True}  # noqa: E731
+    out = run_page(tmp_path, url + LAB, [
+        until("!!document.querySelector('#st-toast')"), state(_axe_script()),
+        {"op": "viewport", "w": 390, "h": 844}, until("!!document.querySelector('.tabbar')"), wait(300), ev(AXE_RUN),
+        click(MORE), until("!!document.querySelector('#more-sheet')"), wait(700), ev(AXE_RUN),
+        ev("[document.activeElement.closest('#more-sheet') !== null, document.querySelectorAll('#more-sheet a').length]"),
+        key("Escape", "Escape", 27), until("!document.querySelector('#more-sheet')", 4000),
+    ], init=[STUB, BUSINESS + NEEDS], scheme=scheme, limit=150)
+    v = [x for x in out["vals"] if isinstance(x, list)]
+    assert v[0] == [] and v[1] == [] and v[2][0] is True and v[2][1] == 13  # 12 sections and Home; Business shows for the business edition
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
+
+
+# ---- R2 addendum: the owner's UI rules (13 Dec) ----
+
+def test_the_theme_color_metas_the_motion_durations_and_the_text_wrap_are_in_the_sources():
+    web = ROOT / "web"
+    for f in ("index.html", "capture.html"):
+        t = (web / f).read_text(encoding="utf-8")
+        assert '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#141414">' in t and '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0C0C0B">' in t
+    assert "theme-color" not in (web / "dash.html").read_text(encoding="utf-8")  # R4 owns the dashboard page
+    theme = (SRC / "theme.css").read_text(encoding="utf-8")
+    assert "--duration-drawer: 240ms" in theme and "--duration-sheet: 280ms" in theme and "--duration-sheet-out: 200ms" in theme
+    assert "h1, h2, h3 { text-wrap: balance; }" in theme and "p { text-wrap: pretty; }" in theme
+    assert theme.count("--glass-bg: rgb(59 55 50 / 0.86)") == 2 and theme.count("--color-ink-soft: #c1baad") == 2
+    assert not re.search(r"--ease-spring", "".join(p.read_text(encoding="utf-8") for p in SRC.glob("*.css") if p.name != "theme.css"))  # never on a button, press, sheet or tab
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(tmp_path, url):
+    key = "localStorage.getItem('keepfold-theme')"
+    look = "[document.documentElement.dataset.theme || null, " + key + ", document.documentElement.classList.contains('theme-flip')]"
+    out = run_page(tmp_path, url + "#status", [
+        READY, until("!!document.querySelector('.rail-btn[aria-label*=theme]')"), ev(look),
+        click(".rail-btn[aria-label^='Switch to the night']"), ev("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(" + look + "))))"),
+        click(".rail-btn[aria-label='Follow the system theme']"), wait(100), ev(look), ev("!!document.querySelector('.rail-btn[aria-label=\"Follow the system theme\"]')"),
+        {"op": "viewport", "w": 390, "h": 844}, until("!!document.querySelector('.tabbar')"), click(MORE), until("!!document.querySelector('#more-sheet')"), wait(400),
+        click(".theme-opt:nth-child(3)"), wait(100), ev(look), ev("[...document.querySelectorAll('.theme-opt')].map((b) => b.textContent + ':' + b.getAttribute('aria-checked'))"),
+        click(".theme-opt:nth-child(1)"), wait(100), ev(look),
+    ], init=[STUB], scheme="light")
+    v = out["vals"]
+    assert v[2] == [None, None, False]  # following the system
+    assert v[3] == ["dark", "night", False]  # chosen; the flip class is gone a frame later
+    assert v[4] == [None, None, False] and v[5] is False  # System removes the key and the button
+    assert v[8] == ["dark", "night", False] and v[9] == ["System:false", "Light:false", "Dark:true"]
+    assert v[10] == [None, None, False]
+    assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0

@@ -1,7 +1,7 @@
 // Scripted browser driver for tests/test_web_shell.py: one headless Chrome/Edge session runs the
 // steps in cfg.steps and prints one JSON line {errors, csp, styles, results}.
 // usage: node shell_driver.cjs cfg.json
-// cfg: browser, profile, url, width, height, reduced, scheme, timezone, useragent, platform, init[] (scripts run in every new
+// cfg: browser, profile, url, width, height, dpr (device scale, default 1), reduced, scheme, timezone, useragent, platform, init[] (scripts run in every new
 // document), steps[]. A step is {op, ...}; every op adds one entry to results.
 //   eval js | until js ms | wait ms | goto url | reload | viewport w h | media [{name,value}]
 //   click sel | move sel | down sel | up | key key code vk | keydown ... | keyup ... | shot path
@@ -75,7 +75,7 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
   // After a viewport change wait until the page has the new width and two frames ran, so the media
   // query listeners and the renders they cause (React's useMedia) are done before the next step.
   const view = async (w, h) => {
-    await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+    await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: cfg.dpr || 1, mobile: false });
     await ev(`new Promise((done) => { const t0 = performance.now(); let n = 0;
       const frame = () => { if (window.innerWidth === ${w}) n++; if (n >= 2 || performance.now() - t0 > 2000) return setTimeout(done, 0); requestAnimationFrame(frame); };
       frame(); setTimeout(done, 2500); })`).catch(() => {});  // a page that is not up yet has no frames to wait for

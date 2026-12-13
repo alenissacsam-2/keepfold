@@ -245,18 +245,17 @@ def test_a_page_that_is_not_shown_stops_polling_the_job_and_polling_resumes_when
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
-# ---- the rail eyes: 16 px from the top, the left eye on the items' 24 px line ----
+# ---- the rail mascot: 16 px from the top, its left edge on the headings' 24 px line ----
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_rail_eyes_sit_16_px_down_and_their_left_eye_on_the_items_24_px_line(tmp_path, url):
+def test_the_rail_mascot_sits_16_px_down_and_on_the_headings_24_px_line(tmp_path, url):
     geo = """(() => { const s = document.querySelector('.rail-eyes svg').getBoundingClientRect();
-      const c = document.querySelector('.rail-eyes circle').getBoundingClientRect();
-      const i = document.querySelector('.rail-item .rail-ico').getBoundingClientRect();
-      return [Math.round(s.left), Math.round(s.top), Math.round(s.width), Math.round(s.height), Math.round(c.left), Math.round(i.left)]; })()"""
+      const i = document.querySelector('.rail-head, .rail-item').getBoundingClientRect();
+      return [Math.round(s.left), Math.round(s.top), Math.round(s.width), Math.round(s.height), Math.round(i.left)]; })()"""
     out = run_page(tmp_path, url + "#status", [
         READY, ev(geo), click(".rail-btn[aria-label='Fold the rail']"), wait(300), ev(geo),
     ], init=[STUB])
     v = out["vals"]
-    assert v[1][:4] == [12, 16, 64, 48] and v[1][4] == 24 and abs(v[1][5] - 24) <= 1  # the left eye and the item icons (1 px border) share the 24 px line
-    assert v[2][:4] == [0, 16, 64, 48]  # folded: the 64 x 48 box is the rail's width
+    assert v[1][:4] == [24, 16, 40, 46] and v[1][4] == 24  # the mascot's box and the group headings share the 24 px line
+    assert v[2][:4] == [12, 16, 40, 46] and v[2][4] == 12  # folded: centred in the 64 px rail, on the item plates' left edge

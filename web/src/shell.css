@@ -6,6 +6,10 @@
   --torn: polygon(0 0, 100% 0, 55% 10%, 100% 20%, 55% 30%, 100% 40%, 55% 50%, 100% 60%, 55% 70%, 100% 80%, 55% 90%, 100% 100%, 0 100%);
 }
 [hidden] { display: none !important; }
+/* a native select and its options take explicit colours, so a Windows dropdown stays readable in both themes */
+select, option { color: var(--color-ink); background-color: var(--color-sheet); }
+/* during a theme flip every transition is off for one frame (theme.ts), so surfaces switch crisply instead of smearing */
+html.theme-flip, html.theme-flip *, html.theme-flip *::before, html.theme-flip *::after { transition: none !important; }
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
   white-space: nowrap; clip-path: inset(50%);

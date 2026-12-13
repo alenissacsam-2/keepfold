@@ -62,7 +62,7 @@
   --color-rail: #141414;           /* the frame: rail, top bar, tab bar (the box's ink face) */
   --color-rail-line: #2a2826;
   --color-rail-text: #f6f2ea;      /* text on the frame */
-  --color-rail-text-2: #b9b1a1;
+  --color-rail-text-2: #bdb6a6;
 
   /* Data colours: brain regions and map clusters, fixed order, never cycled, no red. */
   --color-data-1: #3d73b6;  /* blue */
@@ -98,14 +98,15 @@
   --shadow-float: 0 24px 60px -24px rgb(20 20 20 / 0.45), 0 2px 8px rgb(20 20 20 / 0.10);
 
   --ease-fold: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
+  --ease-spring: cubic-bezier(0.3, 1.4, 0.5, 1); /* only for releasing a drag and the mascot: never a button, press, sheet or tab */
   --duration-reduced: 120ms;  /* every transition under prefers-reduced-motion */
   --duration-icon: 160ms;
   --duration-press: 180ms;
   --duration-unfold: 220ms;
   --duration-save: 300ms;
-  --duration-drawer: 320ms;
-  --duration-sheet: 420ms;
+  --duration-drawer: 240ms;
+  --duration-sheet: 280ms;   /* a sheet entering */
+  --duration-sheet-out: 200ms; /* a sheet leaving */
 }
 
 :root {
@@ -137,8 +138,8 @@
    .stage's data set) stay identical. */
 :root[data-theme="dark"] {
   --color-ink: #f1ece2;
-  --color-ink-2: #cfc7b8;
-  --color-ink-soft: #a39b8d;
+  --color-ink-2: #d7d0c2;
+  --color-ink-soft: #c1baad;
   --color-kraft: #1b1917;
   --color-greige-2: #262320;
   --color-sheet: #2a2723;
@@ -147,11 +148,11 @@
   --color-crease: #3d3833;
   --color-eye: #141414;
   --color-vermilion: #f0603f;
-  --color-vermilion-ink: #ff8466;
+  --color-vermilion-ink: #ff9d84;
   --color-rail: #0c0c0b;
   --color-rail-line: #26231f;
   --color-rail-text: #f1ece2;
-  --color-rail-text-2: #8f887c;
+  --color-rail-text-2: #b7b1a6;
   --color-data-1: #6295d4;
   --color-data-2: #6da361;
   --color-data-3: #b47ab7;
@@ -162,7 +163,7 @@
   --color-data-8: #9186d1;
   --shadow-card: 0 1px 0 rgb(0 0 0 / 0.4), 0 2px 8px -2px rgb(0 0 0 / 0.5);
   --shadow-drawer: inset 0 -2px 0 rgb(0 0 0 / 0.45), 0 1px 0 rgb(255 255 255 / 0.04);
-  --glass-bg: rgb(36 33 30 / 0.86);
+  --glass-bg: rgb(59 55 50 / 0.86);
   --glass-edge: rgb(255 255 255 / 0.10);
   --glass-hi: inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 -1px 0 rgb(0 0 0 / 0.3);
   color-scheme: dark;
@@ -170,8 +171,8 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --color-ink: #f1ece2;
-    --color-ink-2: #cfc7b8;
-    --color-ink-soft: #a39b8d;
+    --color-ink-2: #d7d0c2;
+    --color-ink-soft: #c1baad;
     --color-kraft: #1b1917;
     --color-greige-2: #262320;
     --color-sheet: #2a2723;
@@ -180,11 +181,11 @@
     --color-crease: #3d3833;
     --color-eye: #141414;
     --color-vermilion: #f0603f;
-    --color-vermilion-ink: #ff8466;
+    --color-vermilion-ink: #ff9d84;
     --color-rail: #0c0c0b;
     --color-rail-line: #26231f;
     --color-rail-text: #f1ece2;
-    --color-rail-text-2: #8f887c;
+    --color-rail-text-2: #b7b1a6;
     --color-data-1: #6295d4;
     --color-data-2: #6da361;
     --color-data-3: #b47ab7;
@@ -195,7 +196,7 @@
     --color-data-8: #9186d1;
     --shadow-card: 0 1px 0 rgb(0 0 0 / 0.4), 0 2px 8px -2px rgb(0 0 0 / 0.5);
     --shadow-drawer: inset 0 -2px 0 rgb(0 0 0 / 0.45), 0 1px 0 rgb(255 255 255 / 0.04);
-    --glass-bg: rgb(36 33 30 / 0.86);
+    --glass-bg: rgb(59 55 50 / 0.86);
     --glass-edge: rgb(255 255 255 / 0.10);
     --glass-hi: inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 -1px 0 rgb(0 0 0 / 0.3);
     color-scheme: dark;
@@ -265,6 +266,8 @@
     font-size: var(--text-sm);
     line-height: var(--leading-body);
   }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
   :lang(hi), :lang(ml) {
     line-height: var(--leading-indic);
   }

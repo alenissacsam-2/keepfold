@@ -1,4 +1,4 @@
-import { Moon, PanelLeftClose, PanelLeftOpen, Power, Sun } from 'lucide-react';
+import { Monitor, Moon, PanelLeftClose, PanelLeftOpen, Power, Sun } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import DrawerFront from './DrawerFront';
 import Mascot from './Mascot';
@@ -11,7 +11,7 @@ import { useMedia, useReduced } from './hooks';
 import { show, route } from './route';
 import { GROUPS, HOME, META, type NavId } from './sections';
 import { useStore } from './store';
-import { useTheme } from './theme';
+import { useTheme, type ThemeMode } from './theme';
 
 const RAIL = 'keepfold-rail';
 const readRail = (): 'open' | 'folded' | null => {
@@ -113,15 +113,36 @@ function IconButton({ label, onClick, children }: { label: string; onClick: () =
   );
 }
 
+// The rail: one button flips day and night; once a theme is chosen, a second one goes back to following the system.
 export function ThemeToggle() {
-  const { day, toggle } = useTheme();
+  const { day, mode, set, toggle } = useTheme();
   return (
-    <IconButton label={day ? 'Switch to the night theme' : 'Switch to the day theme'} onClick={toggle}>
-      <span className="swap" data-day={day}>
-        <Sun className="i-sun" size={20} strokeWidth={1.75} aria-hidden="true" />
-        <Moon className="i-moon" size={20} strokeWidth={1.75} aria-hidden="true" />
-      </span>
-    </IconButton>
+    <>
+      <IconButton label={day ? 'Switch to the night theme' : 'Switch to the day theme'} onClick={toggle}>
+        <span className="swap" data-day={day}>
+          <Sun className="i-sun" size={20} strokeWidth={1.75} aria-hidden="true" />
+          <Moon className="i-moon" size={20} strokeWidth={1.75} aria-hidden="true" />
+        </span>
+      </IconButton>
+      {mode !== 'system' && (
+        <IconButton label="Follow the system theme" onClick={() => set('system')}>
+          <Monitor size={20} strokeWidth={1.75} aria-hidden="true" />
+        </IconButton>
+      )}
+    </>
+  );
+}
+
+// The three-way choice (the More sheet): System, Light, Dark. System removes the stored choice.
+const MODES: [ThemeMode, string][] = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
+export function ThemeChoice() {
+  const { mode, set } = useTheme();
+  return (
+    <div className="theme-choice" role="radiogroup" aria-label="Theme">
+      {MODES.map(([m, label]) => (
+        <button key={m} type="button" role="radio" aria-checked={mode === m} className="theme-opt" onClick={() => set(m)}>{label}</button>
+      ))}
+    </div>
   );
 }
 

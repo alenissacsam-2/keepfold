@@ -1,10 +1,10 @@
 /* The More sheet (phone): the full section list as drawer fronts in the rail's three groups, with the same words, the
-   same order and the same names as the rail, plus the theme switch and Quit. A bottom sheet (a Base UI Dialog), a floating
+   same order and the same names as the rail, plus the three-way theme choice and Quit. A bottom sheet (a Base UI Dialog), a floating
    layer, so it takes glass (glass.css). Choosing a section closes it; Esc and a tap outside close it.
    `moreUi.set({ open })` opens it; TabBar's More slot does. */
 import { Dialog } from '@base-ui/react/dialog';
 import DrawerFront from './DrawerFront';
-import { QuitButton, ThemeToggle } from './Rail';
+import { QuitButton, ThemeChoice } from './Rail';
 import { app } from './state';
 import { route, show } from './route';
 import { GROUPS, HOME, META } from './sections';
@@ -51,7 +51,7 @@ export default function MoreSheet() {
             </div>
           ))}
           <div className="msheet-foot">
-            <ThemeToggle />
+            <ThemeChoice />
             <QuitButton before={close} />
           </div>
         </Dialog.Popup>
