@@ -5,14 +5,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Board, State } from '../Board';
 import Button from '../Button';
 import CopyButton from '../CopyButton';
-import DotMatrix from '../DotMatrix';
 import ExtLink from '../ExtLink';
 import SettingsRow from '../SettingsRow';
 import Torn from '../Torn';
 import { job, post } from '../actions';
 import { api } from '../api';
 import { SavedMark, toast, useSaved } from '../feedback';
-import { useReduced } from '../hooks';
 import { LastAction } from '../lastaction';
 import { loadSection } from '../lifecycle';
 import { onJobEnd } from '../job';
@@ -45,29 +43,12 @@ onJobEnd.push((j) => {
   if (j.name === 'Start at login' && !j.error) toast.ok('The receiver now starts at login.');
 });
 
-/* the dot-matrix clock: a digit that changed cross-fades in over 160 ms (none under reduced motion) */
-function Clock({ hm }: { hm: string }) {
-  const still = useReduced();
-  const prev = useRef(hm);
-  const was = prev.current;
-  useEffect(() => { prev.current = hm; }, [hm]);
-  return (
-    <span className="clock" role="img" aria-label={hm}>
-      {[...hm].map((ch, i) => (
-        <span key={`${i}${ch}`} className={!still && was[i] !== ch ? 'dm-in' : undefined} aria-hidden="true">
-          <DotMatrix text={ch} size={2} />
-        </span>
-      ))}
-    </span>
-  );
-}
-
 function Computer({ rows, hm }: { rows: Row[]; hm: string }) {
   // at most one primary on the board: the first Check or Failed row's first fix
   const lead = rows.findIndex((r) => (r.state === 'warn' || r.state === 'bad') && (r.import?.length || r.login_hint || r.resume || r.fix || r.install));
   return (
     <Board title="This computer" id="computer"
-      note={<>checked <Clock hm={hm} /></>}
+      note={<>checked <span className="num">{hm}</span></>}
       action={<Button variant="quiet" onClick={() => loadSection('status', true)}>Check again</Button>}>
       {rows.length === 0 && <p className="pad soft">Nothing to check yet. Check again in a moment.</p>}
       {rows.map((r, i) => {

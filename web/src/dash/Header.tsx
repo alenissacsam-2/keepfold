@@ -1,7 +1,7 @@
 import { Tabs } from '@base-ui/react/tabs';
 import { Download, Lock, LockOpen, Moon, Search, Settings, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
-import DotMatrix from '../DotMatrix';
+import Logo from '../Logo';
 import Mascot from '../Mascot';
 import Tip from '../Tip';
 import { useEyes } from '../eyes';
@@ -113,7 +113,7 @@ export default function Header({ sections, current }: { sections: Section[]; cur
       <div className="dash-eyes" data-eyes="" aria-hidden="true">
         <Mascot state={LIVE && stale ? 'sleep' : eyes} crop="eyes" size={32} />
       </div>
-      <DotMatrix text="KEEPFOLD" size={narrow ? 2 : 3} label="Keepfold" />
+      <Logo variant="lockup" size={narrow ? 28 : 36} />
       {home && <span className="dgreet">{greeting(home.owner?.name ?? '')}</span>}
       {home && !narrow && (
         <Tabs.List className="dtabs" aria-label="Sections" activateOnFocus>

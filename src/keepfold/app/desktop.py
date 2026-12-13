@@ -54,10 +54,9 @@ ICON = Path(__file__).resolve().parent.parent / "assets" / "keepfold.ico"  # scr
 # window whose icon fails to load is never made (trial build 2's blank, hung GUI smoke test)
 ICON_PNG = ICON.with_suffix(".png")
 SIZE, MIN_SIZE = (1200, 800), (640, 480)
-AMBER, ICON_GROUND = "#ffb000", "#0b0b0a"  # the tray icon's amber dots on its dark square
 # the ground behind a window until the page paints: kraft (light) or the dark box (theme.css
 # --color-kraft in each theme)
-LIGHT_GROUND, DARK_GROUND = "#ddd6c9", "#1c1a18"
+LIGHT_GROUND, DARK_GROUND = "#ddd6c9", "#1b1917"
 # app.notify in config.yaml: on by default, but OPT_IN ones only when explicitly true
 NOTIFY = ("reviews", "exams", "jobs", "updates", "letter")
 OPT_IN = ("letter",)  # D-6: the morning letter's notification is silent unless turned on
@@ -1101,41 +1100,64 @@ class Desktop:
         self.quit()
 
 
-LETTER_K = ("#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#")
-SMALL = 32  # up to this size the dots are whole-pixel squares, so the K stays crisp
+# The logo, drawn from the owner's box art (docs/images/brand/mascot/keepfold.svg, 140 x 192 units
+# with legs). A shape is (colour, flat x y list); the lid's rounded end is a short polygon.
+GREIGE, INK, CREASE, FLAP = "#ddd6c9", "#141414", "#b9b1a1", "#f3efe6"
+VERMILION, EYE = "#e2492b", "#f6f2ea"
+
+
+def _pts(flat: str) -> tuple[tuple[int, int], ...]:
+    n = [int(v) for v in flat.split()]
+    return tuple(zip(n[::2], n[1::2], strict=True))
+
+
+_BOX = tuple((c, _pts(p)) for c, p in (
+    (INK, "131 125 161 92 178 103 215 94 205 110 256 128 182 147"),
+    (GREIGE, "161 92 230 74 236 75 239 81 236 87 233 88 179 103 170 104"),  # the lid
+    (GREIGE, "189 111 205 107 256 128 224 133"),
+    (GREIGE, "131 125 182 147 182 226 131 203"),
+    (CREASE, "131 125 157 174 182 226 155 176"),  # the one crease line
+    (CREASE, "182 147 156 177 131 203 158 174"),
+    (INK, "182 147 256 128 256 206 182 226"),
+    (VERMILION, "175 125 204 118 204 131 182 147"),
+    (FLAP, "131 125 159 118 193 133 182 147"),
+))
+_LEGS = tuple(_pts(p) for p in (
+    "154 214 166 218 149 257 141 257", "188 225 198 222 197 246 190 246",
+    "220 216 230 213 245 257 237 257"))
+_HAIR = _pts("182 147 256 128 256 206 182 226")  # a crease round the ink face, for a dark tray
 
 
 def mark(size: int):
-    """The Keepfold logo at `size` px (Pillow, already a dependency): a dark rounded square with
-    an amber dot-matrix K, as the KEEPFOLD wordmark draws it. The tray, the window, the
-    shortcuts and Keepfold.exe all use it (scripts/make_icon.py writes assets/keepfold.ico)."""
+    """The Keepfold logo at `size` px (Pillow, already a dependency): the mascot's box on a clear
+    ground. Legs from 48 px up; 17 to 47 px the box alone; at 16 px or less the lid and the crease
+    go and the eyes grow. The tray, the window, the shortcuts and Keepfold.exe all use it
+    (scripts/make_icon.py writes assets/keepfold.ico)."""
     from PIL import Image, ImageDraw
-    k = 1 if size <= SMALL else 4  # round dots are drawn at 4x and scaled down
-    n = size * k
-    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    k = 4  # drawn at 4x and scaled down
+    legs, tiny = size >= 48, size <= 16
+    x0, y0, w, h = (125, 101, 136, 130) if tiny else (124, 68, 140, 192 if legs else 162)
+    unit = size * k / max(w, h)
+    ox, oy = (size * k - w * unit) / 2, (size * k - h * unit) / 2
+    img = Image.new("RGBA", (size * k, size * k), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
-    m = round(size * 0.06) * k
-    side = n - 2 * m
-    draw.rounded_rectangle((m, m, n - m - 1, n - m - 1), radius=round(side * 0.22),
-                           fill=ICON_GROUND)
-    rows, cols = len(LETTER_K), len(LETTER_K[0])
-    if k == 1:  # whole pixels
-        pitch = max(1, round(side * 0.6 / rows))
-        x0, y0 = (n - cols * pitch) // 2, (n - rows * pitch) // 2
-    else:
-        pitch = side * 0.6 / rows
-        x0, y0 = (n - cols * pitch) / 2, (n - rows * pitch) / 2
-    gap = pitch * 0.1  # round dots are 80% of the pitch
-    for r, line in enumerate(LETTER_K):
-        for c, cell in enumerate(line):
-            if cell != "#":
-                continue
-            x, y = x0 + c * pitch, y0 + r * pitch
-            if k == 1:
-                draw.rectangle((x, y, x + pitch - 1, y + pitch - 1), fill=AMBER)
-            else:
-                draw.ellipse((x + gap, y + gap, x + pitch - gap, y + pitch - gap), fill=AMBER)
-    return img if k == 1 else img.resize((size, size), Image.LANCZOS)
+
+    def p(pt):
+        return ((pt[0] - x0) * unit + ox, (pt[1] - y0) * unit + oy)
+
+    if legs:
+        for leg in _LEGS:
+            draw.polygon([p(q) for q in leg], fill=INK, outline=CREASE, width=round(1.5 * k))
+    for i, (colour, poly) in enumerate(_BOX):
+        if tiny and i in (1, 4, 5):
+            continue
+        draw.polygon([p(q) for q in poly], fill=colour)
+    draw.line([p(q) for q in _HAIR], fill=CREASE, width=max(1, round(6.3 * unit)), joint="curve")
+    r = (9 if tiny else 6.5 if size <= 32 else 5) * unit
+    for cx, cy in (((204, 178), (237, 169)) if tiny else ((203, 176), (238, 166))):
+        c = p((cx, cy))
+        draw.ellipse((c[0] - r, c[1] - r, c[0] + r, c[1] + r), fill=EYE)
+    return img.resize((size, size), Image.LANCZOS)
 
 
 def _icon_image():

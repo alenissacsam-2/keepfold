@@ -591,7 +591,7 @@ def test_the_header_greets_by_the_hour_shows_the_clock_the_wordmark_the_eyes_and
     assert greets == {3: "Late night, Asha", 7: "Good morning, Asha", 13: "Good afternoon, Asha", 19: "Good evening, Asha", 23: "Late night, Asha"}
     out = run(tmp_path, url, [
         READY, E("clock", "[document.querySelector('.dclock').innerText, document.querySelector('.dclock').title]"),
-        E("mark", "(() => { const s = document.querySelector('#top svg.dm'); return [s.getAttribute('role'), s.getAttribute('aria-label'), s.getBoundingClientRect().width, s.querySelectorAll('path').length, s.textContent]; })()"),
+        E("mark", "(() => { const s = document.querySelector('#top svg.logo'); return [s.getAttribute('role'), s.getAttribute('aria-label'), s.getBoundingClientRect().width, s.querySelectorAll('path').length, s.textContent]; })()"),
         E("eyes", "(() => { const e = document.querySelector('.dash-eyes'); const b = e.querySelector('svg').getBoundingClientRect(); return [e.getAttribute('aria-hidden'), b.width, b.height]; })()"),
         E("lid", "(() => { const h = document.querySelector('#top'); const c = getComputedStyle(h); return [h.getBoundingClientRect().height, c.borderBottomWidth, c.backgroundColor, getComputedStyle(document.body).backgroundColor]; })()"),
         E("caps", "[...document.querySelectorAll('#top *')].some((e) => getComputedStyle(e).textTransform === 'uppercase')"),
@@ -599,7 +599,7 @@ def test_the_header_greets_by_the_hour_shows_the_clock_the_wordmark_the_eyes_and
         E("order", "[...document.querySelectorAll('#top > *')].map((e) => e.className.toString().split(' ')[0] || e.tagName)"),
         {"op": "viewport", "w": 1200, "h": 800}, wait(200), E("clock1200", "document.querySelector('.dclock').innerText"), E("greet1200", "getComputedStyle(document.querySelector('.dgreet')).display"),
         {"op": "viewport", "w": 700, "h": 800}, wait(300),
-        E("narrow", "[!!document.querySelector('[role=tablist]'), document.querySelector('#section-select').value, [...document.querySelector('#section-select').options].map((o) => o.textContent), document.querySelector('#top svg.dm').getBoundingClientRect().width]"),
+        E("narrow", "[!!document.querySelector('[role=tablist]'), document.querySelector('#section-select').value, [...document.querySelector('#section-select').options].map((o) => o.textContent), document.querySelector('#top svg.logo').getBoundingClientRect().width]"),
         E("narrow_btns", "[...document.querySelectorAll('#top .dbtn')].every((b) => b.getAttribute('aria-label') && !b.textContent.trim())"),
         {"op": "eval", "js": "(() => { const s = document.querySelector('#section-select'); s.value = 'ideas'; s.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()"}, wait(150),
         E("picked", "[location.hash, [...document.querySelectorAll('[role=tabpanel], .dpanel')].filter((p) => !p.hidden).map((p) => p.id)]"),
@@ -607,13 +607,14 @@ def test_the_header_greets_by_the_hour_shows_the_clock_the_wordmark_the_eyes_and
     ], init=page())
     v = out["by"]
     assert v["clock"] == ["As of 14:05", "Built 12 Dec 2026, 14:05"]
-    assert v["mark"] == ["img", "Keepfold", 188, 2, ""]  # 8 letters of 5 x 7 dots, 3 px, drawn as circles: no font
+    assert v["mark"][:2] == ["img", "Keepfold"] and round(v["mark"][2]) == 203 and v["mark"][4] == ""  # the lockup at 36 px, the word drawn as a path: no font
+    assert v["mark"][3] == 10  # the legless box (8 paths and the hairline) and the word
     assert v["eyes"] == ["true", 32, 24]
     assert v["lid"][:2] == [56, "1px"] and v["lid"][2] != v["lid"][3]  # a sheet on the kraft ground, with its crease
     assert v["caps"] is False
     assert v["btns"] == [["Show private items", ""], ["Search (Ctrl+K)", ""], ["Dark", ""]] or [b[0] for b in v["btns"]][:2] == ["Show private items", "Search (Ctrl+K)"]
     assert v["clock1200"] == "14:05" and v["greet1200"] == "none"
-    assert v["narrow"][0] is False and v["narrow"][1] == "home" and v["narrow"][2][-1] == "Help" and v["narrow"][3] == 141  # 2 px dots under 760
+    assert v["narrow"][0] is False and v["narrow"][1] == "home" and v["narrow"][2][-1] == "Help" and round(v["narrow"][3]) == 158  # the lockup at 28 px under 760
     assert v["narrow_btns"] is True and v["picked"] == ["#ideas", ["view-ideas"]] and v["flow"] is True
     clean(out)
 
@@ -737,13 +738,13 @@ def test_a_snapshot_older_than_12_hours_says_so_and_a_fresh_one_does_not(tmp_pat
 def test_the_snapshot_loads_the_indic_fonts_only_when_the_text_has_them(tmp_path):
     faces = "[...document.fonts].map((f) => f.family.replace(/\"/g, ''))"
     out = run(tmp_path, _snap(tmp_path, home_data(), "en.html"), [READY, E("faces", faces)], init=[STUB])
-    assert out["by"]["faces"] == ["Anek Latin", "Anek Latin"]
+    assert out["by"]["faces"] == ["Mona Sans", "Mona Sans"]
     hi = home_data(owner={"name": "आशा"}, pages=[{**PAGES[0], "title": "संख्या"}])
     out = run(tmp_path, _snap(tmp_path, hi, "hi.html"), [READY, U("deva", "[...document.fonts].some((f) => f.family.includes('Devanagari') && f.status === 'loaded')"), E("faces", faces)], init=[STUB])
-    assert out["by"]["faces"] == ["Anek Latin", "Anek Latin", "Anek Devanagari"] and out["errors"] == [] and out["csp"] == []
+    assert out["by"]["faces"] == ["Mona Sans", "Mona Sans", "Anek Devanagari"] and out["errors"] == [] and out["csp"] == []
     ml = home_data(owner={"name": "ആശ"})
     out = run(tmp_path, _snap(tmp_path, ml, "ml.html"), [READY, U("mal", "[...document.fonts].some((f) => f.family.includes('Malayalam') && f.status === 'loaded')"), E("faces", faces)], init=[STUB])
-    assert out["by"]["faces"] == ["Anek Latin", "Anek Latin", "Anek Malayalam"]
+    assert out["by"]["faces"] == ["Mona Sans", "Mona Sans", "Anek Malayalam"]
 
 
 @pytest.mark.slow
