@@ -1006,7 +1006,7 @@ def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(t
 
 CTRL_K = {"op": "key", "key": "k", "code": "KeyK", "vk": 75, "mod": 2}
 TYPE = "(() => { const i = document.querySelector('.apal-input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, %s); i.dispatchEvent(new Event('input', {bubbles: true})); return i.value; })()"
-ROWS_P = "[...document.querySelectorAll('.apal [cmdk-group]')].map((g) => [g.querySelector('[cmdk-group-heading]').textContent, [...g.querySelectorAll('[cmdk-item]')].map((r) => r.textContent)])"
+ROWS_P = "[...document.querySelectorAll('.apal [role=group]')].map((g) => [g.getAttribute('aria-label'), [...g.querySelectorAll('[role=option]')].map((r) => r.textContent)])"
 SPACES = "window.__stub['/api/business'] = {edition: 'business', spaces: [{id: 'a', name: 'Team notes', access: 'Everyone', count: 120}, {id: 'b', name: 'Legal', access: 'Admins', count: 8}]};"
 
 
