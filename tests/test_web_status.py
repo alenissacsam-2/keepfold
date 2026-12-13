@@ -501,6 +501,20 @@ def test_copy_details_writes_the_clipboard_and_a_blocked_copy_shows_the_text_sel
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize(("platform", "keys"), [("MacIntel", "Cmd+C"), ("Linux x86_64", "Ctrl+C")])
+def test_a_blocked_copy_names_cmd_c_on_a_mac_and_ctrl_c_elsewhere(tmp_path, url, platform, keys):
+    """G8 (test_app_js.py::test_copy_hint_uses_cmd_on_mac): with navigator.platform stubbed, the hint under the selected report text names the
+    platform's own copy key."""
+    out = page(tmp_path, url, setup(None, f"Object.defineProperty(navigator, 'platform', {{get: () => {json.dumps(platform)}}}); 0"), [
+        ev("window.__clip = 'blocked'; 0"), click("#report .srow-acts button"), until("!!document.querySelector('#report textarea')"), wait(200),
+        ev("document.querySelector('#report .pad p').textContent"),
+    ])
+    clean(out)
+    assert out["v"][-1] == f"Select the text and press {keys}."
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
 def test_copy_details_says_so_when_the_details_did_not_load(tmp_path, url):
     out = page(tmp_path, url, setup(None, stub("/api/status/report", {"status": 500, "json": {"error": "no"}})), [
         ev("window.__clip = 'blocked'; 0"), click("#report .srow-acts button"), until("(" + TOASTS + ").length > 0"), ev(TOASTS), ev("!!document.querySelector('#report textarea')")])

@@ -443,6 +443,41 @@ def test_every_button_sends_once_shows_busy_and_a_failure_is_an_error_toast(tmp_
     clean(out)
 
 
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_cloud_key_help_is_for_this_computers_platform_and_no_text_says_windows_only(tmp_path, url):
+    """G8 (test_app_js.py::test_copy_hint_uses_cmd_on_mac): with navigator.userAgent stubbed, the help for setting the key variable names the
+    Linux file (~/.profile), the Mac one, or the Windows command, and a computer it cannot name gets all three; with no receiver for this
+    computer ({supported: false}) nothing says "Windows only"."""
+    helps = "[...document.querySelectorAll('#b-cloud .bro-step')].map((s) => [s.querySelector('.bro-help').textContent, s.querySelector('pre').textContent])"
+
+    def as_(agent, platform):  # another computer from here on (CDP), then a redraw of the cloud board (typing in a field)
+        return [{"op": "useragent", "ua": agent, "platform": platform, "skip": True}, typ("#c-model", platform[:3]), ev(helps)]
+    out = page(tmp_path, url, setup(view(login={"supported": False}), LOCKED), [
+        *as_("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0 Safari/537.36", "Linux x86_64"),
+        *as_("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/130.0 Safari/537.36", "MacIntel"),
+        *as_("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0 Safari/537.36", "Win32"),
+        *as_("SomethingElse/1.0", "Other"),
+        ev("document.getElementById('s-browse').innerText"),
+    ])
+    clean(out)
+    linux, mac, win, other, text = out["v"]
+    assert linux == [["Linux: add this line to ~/.profile, then log out and in.", 'export NAME="your-key"']]
+    assert mac == [["macOS: add this line to ~/.zshrc, then open a new terminal.", 'export NAME="your-key"']]
+    assert win == [["Windows: in PowerShell run this, then open a new terminal.", 'setx NAME "your-key"']]
+    assert [h[0].split(":")[0] for h in other] == ["Windows", "macOS", "Linux"]  # unknown: all three
+    assert "Windows only" not in text and "Windows-only" not in text
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_cloud_model_fields_show_their_example_placeholders(tmp_path, url):
+    """G4 (test_app.py::test_cloud_on_needs_provider_model_and_variable): the empty cloud fields hint at a model and a variable name."""
+    out = page(tmp_path, url, setup(view(), LOCKED), [ev("['#c-model', '#c-env'].map((s) => [document.querySelector(s).value, document.querySelector(s).placeholder])")])
+    clean(out)
+    assert out["v"][0] == [["", "e.g. gpt-4o-mini"], ["", "e.g. OPENAI_API_KEY"]]
+
+
 # ---- G1 (S-12 C1): the disk stop, from an action button (test_app_js.py::test_installs_offer_admin_override_and_licenses) ----
 
 DISK = "(o) => JSON.parse(o.body).override ? {job: true} : {disk: 'Only 1.1 GB is free on C:. This needs about 4 GB.'}"

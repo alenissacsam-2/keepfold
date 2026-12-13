@@ -384,6 +384,44 @@ def test_the_upload_sends_the_file_raw_with_the_key_and_shows_the_busy_state_unt
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
+def test_the_git_row_on_linux_shows_its_command_to_run_by_hand_and_no_install_button(tmp_path, url, base):
+    """G8 (test_app_js.py::test_copy_hint_uses_cmd_on_mac, "Linux's Git row shows its command"): the app answers an install with no command of
+    its own and one to show; on a Linux user agent the row says "Run this yourself:" with that text and a Copy, and offers no Install."""
+    p = variant(base)
+    p["git"] = {"found": False, "enabled": True, "install": {"run": None, "show": "sudo apt install git", "source": "Ubuntu's apt", "size": "about 60 MB", "page": "https://git-scm.com/downloads", "license": None}}
+    out = page(tmp_path, url, sp(p), [
+        ev("(() => { const s = document.querySelector('#step-vault'); return [[...s.querySelectorAll('.pad')].map((d) => d.querySelector('.soft') && d.querySelector('.soft').textContent), s.querySelector('pre').textContent, s.querySelector('.pre .btn').textContent, [...s.querySelectorAll('button')].map((b) => b.textContent).filter((t) => t.startsWith('Install'))]; })()"),
+    ], useragent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0 Safari/537.36", platform="Linux x86_64")
+    clean(out)
+    pads, command, copy, installs = out["v"][0]
+    assert "Run this yourself:" in pads and command == "sudo apt install git" and copy == "Copy" and installs == []
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_every_history_card_starts_by_name_and_the_file_picker_takes_a_takeout_html(tmp_path, url, base):
+    """G6 (test_app_js.py::test_app_js_boots_into_setup_and_upload_progress, "every history card's Start names its source") and G4
+    (test_app.py::test_html_my_activity_uploads_for_google_activity_and_gemini, the picker's accept): the cards past Claude, ChatGPT and
+    Gemini, Notes, Calendar, Browser history and Anki decks, say "Start" and name their source; the file picker accepts .html."""
+    p = variant(base, vault=1, connect=1, embed=1)
+    out = hist_page(tmp_path, url, p, [
+        ev("[...document.querySelectorAll('.gcard')].map((c) => [c.id, c.querySelector('.btn').textContent, c.querySelector('.btn').getAttribute('aria-label')])"),
+        act("document.querySelector('#card-chatgpt .btn').click(); 0"), wait(300), act("__btn('.gstep-b', 'I have the file').click(); 0"), wait(300),
+        ev("document.querySelector('#imp-file').getAttribute('accept').split(',')"),
+    ])
+    clean(out)
+    cards, accept = out["v"]
+    by = {c[0]: c[1:] for c in cards}
+    assert all(c[1] == "Start" for c in cards)
+    assert by["card-notes"] == ["Start", "Start: Notes (Obsidian, Notion or a folder)"]
+    assert by["card-calendar"] == ["Start", "Start: Calendar (Google, Outlook or Apple)"]
+    assert by["card-browser"] == ["Start", "Start: Browser history"]
+    assert by["card-anki"] == ["Start", "Start: Anki decks"]
+    assert ".html" in accept and ".zip" in accept and ".json" in accept  # a Takeout My Activity page is a file the picker offers
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
 def test_the_guide_says_what_failed_in_a_row_and_asks_for_the_search_model_before_any_import(tmp_path, url, base):
     p = variant(base, vault=1, connect=1, embed=1)
     need = {"found": True, "need": "embed", "lines": ["Needs the search model."], "tier": None}
