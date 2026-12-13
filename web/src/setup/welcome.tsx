@@ -21,7 +21,7 @@ import { jobs, onJobEnd, type Job } from '../job';
 import { show } from '../route';
 import { app, EDITIONS } from '../state';
 import { createStore, useStore } from '../store';
-import { ClaudeSteps, Field, Filled, RESTART_DESKTOP, TextInput, planThenApply } from './common';
+import { ClaudeSteps, Field, Filled, RESTART_DESKTOP, TextInput, planThenApply, shape } from './common';
 import { Tick } from './history';
 import { vaultJob } from './state';
 
@@ -169,7 +169,7 @@ function wgSet(d: D) {
 }
 async function wgLoad() {
   try {
-    const d = await api('/api/setup');
+    const d = shape(await api('/api/setup'));
     wgSet(d);
     // screen 2: the connected apps still open (for Restart), or the web-chat profile when none is found (screen 4: none connected);
     // screen 3: an export already in Downloads
@@ -424,7 +424,7 @@ export default function WelcomeDialog() {
     probe<{ welcome_done?: boolean; vault?: boolean }>('/api/app/welcome').then((w) => {
       if (typeof w.welcome_done !== 'boolean' || w.welcome_done || S().open) { wg.set({ done: w.welcome_done === true }); return null; }
       if (!w.vault) return auto();
-      return probe('/api/setup').then((sd: D) => { if (!S().open && sd.vault && !(sd.connect_skipped || wgConnected(sd))) auto(sd); });
+      return probe('/api/setup').then((raw: D) => { const sd = shape(raw); if (!S().open && sd.vault && !(sd.connect_skipped || wgConnected(sd))) auto(sd); });
     }).catch(() => {});
   }, []);
   useEffect(() => { // gone() closes the guide; nothing is recorded, the app is not answering

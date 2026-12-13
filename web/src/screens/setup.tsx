@@ -16,7 +16,7 @@ import { LastAction } from '../lastaction';
 import { loadSection } from '../lifecycle';
 import { route } from '../route';
 import { useStore } from '../store';
-import { ClaudeSteps, Field, Filled, LARGER, NavLink, RESTART_DESKTOP, RSTATE, RUNNER, TextInput, cap, gb, planThenApply } from '../setup/common';
+import { ClaudeSteps, Field, Filled, LARGER, NavLink, RESTART_DESKTOP, RSTATE, RUNNER, TextInput, cap, gb, planThenApply, shape } from '../setup/common';
 import { HistoryBody } from '../setup/history';
 import { reload, setOpened, skip, ui, vaultJob } from '../setup/state';
 import { openWelcome } from '../setup/welcome';
@@ -136,6 +136,7 @@ function RadioRow({ o, rec, have }: { o: D; rec: boolean; have: boolean }) {
 function LlmStep({ d }: { d: D }) {
   const st = useStore(ui);
   const rn = d.runner, md = d.model, inst = rn.install;
+  if (!md.options.length) return <p className="pad soft">Not available from this app yet.</p>; // an empty answer: no models to offer
   const rec = md.options.find((o: D) => o.id === md.recommend);
   const model: string = st.model ?? md.recommend;
   const runner: string = st.runner ?? (rn.ollama.found || rn.ollama.serving ? 'ollama' : rn.lmstudio.found ? 'lmstudio' : 'ollama');
@@ -299,4 +300,4 @@ function Setup({ d }: { d: D }) {
   );
 }
 
-export const setupScreen = (d: D) => <Setup d={d} />;
+export const setupScreen = (d: D) => <Setup d={shape(d)} />;

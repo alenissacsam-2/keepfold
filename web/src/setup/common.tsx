@@ -72,6 +72,19 @@ export async function planThenApply(want: Record<string, boolean>, apply: () => 
   confirmChanges(p.rows, apply);
 }
 
+/** /api/setup as the screens read it. A partial or empty answer (an older app, a stub) gets the empty shape here, once, where the data enters; the screens then read arrays and objects without a guard. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function shape(d: any): any {
+  const x = d && typeof d === 'object' ? d : {};
+  return {
+    ...x,
+    vault: { done: false, ...(x.vault ?? {}) }, connect: x.connect ?? [], embed: { done: false, presets: [], ...(x.embed ?? {}) },
+    model: { options: [], installed: [], ...(x.model ?? {}) }, runner: { ollama: {}, lmstudio: {}, ...(x.runner ?? {}) },
+    history: x.history ?? { available: false, sources: [] }, imports: x.imports ?? {}, guides: { chatgpt: {}, claude: {}, gemini: {}, ...(x.guides ?? {}) }, test: x.test ?? {},
+    first_prompts: x.first_prompts ?? [], intent: { picks: [], follow: [], ...(x.intent ?? {}) }, order: x.order ?? ['vault', 'connect', 'embed', 'history', 'llm'],
+  };
+}
+
 /** WAVE-B 19: once Claude Desktop is connected, the two steps Keepfold cannot do for it, and the tip.
     Used by the welcome guide's Connect step and Setup's Connect and Try it steps (/api/setup's `claude`). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

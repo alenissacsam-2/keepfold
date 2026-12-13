@@ -220,6 +220,7 @@ export function HistoryBody({ d }: { d: D }) {
   const after = open < 0 ? -1 : Math.min(CARDS.length - 1, Math.ceil((open + 1) / cols) * cols - 1);
   const items: ReactNode[] = [];
   CARDS.forEach((id, i) => {
+    if (!d.guides[id]?.name && id !== 'browser') return; // an answer without this source's guide (an empty one) draws no card for it
     const imp = d.imports[id], isOpen = open === i;
     const [name, blurb] = d.guides[id] ? [d.guides[id].name, CARD[id] as string] : (CARD[id] as string[]);
     const stat = imp ? (imp.count ? `imported ${imp.count.toLocaleString()} on ${imp.when.slice(0, 10)}` : 'not yet')

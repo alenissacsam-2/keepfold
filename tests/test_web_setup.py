@@ -1109,3 +1109,25 @@ def test_it_opens_only_on_an_explicit_welcome_done_false_from_a_200_reply_anythi
         clean(out)
         assert out["v"][0][0] is opens, name  # the guide only when the app asks for it
         assert name == "network failure" or out["v"][0][1] is False, name  # no app-has-stopped banner from the guide (a dead network shows the shell's own, from the rail's Needs you count)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_an_empty_setup_answer_throws_nothing_setup_and_the_guide_still_draw_a_readable_board(tmp_path, url, base):
+    """An older app or a stub answers /api/setup with {}: the answer is given its empty shape where it enters, so neither Setup nor the guide (all four screens) throws."""
+    out = wg_page(tmp_path, url, {}, [
+        ev("[!!document.querySelector('#welcome'), document.querySelector('#wg-title') && document.querySelector('#wg-title').textContent]"),
+        wait(700), click("#wg-x"), uw("!document.querySelector('#welcome')"), wait(500),
+        ev("[document.querySelector('#s-setup .setup-top .sb-text').textContent, [...document.querySelectorAll('.step h2')].map((h) => h.textContent)]"),
+    ])
+    clean(out)  # no page error, no CSP report
+    v = out["v"]
+    assert v[0] == [True, "What brings you to Keepfold?"]
+    assert v[1][0] == "0 of 6 done"
+    assert v[1][1] == ["Notes folder", "Connect AI apps", "Search model", "Add your history", "Local model", "Try it"]
+    # a partial answer (only the notes folder known): all four guide screens draw
+    part = wg_page(tmp_path, url, {"vault": {"done": True}}, [
+        NEXT, wait(500), NEXT, wait(500), NEXT, wait(700), ev("[document.querySelector('#wg-title').textContent, !!document.querySelector('#wg-body')]"),
+    ])
+    clean(part)
+    assert part["v"][0] == ["Try it: three prompts", True]
