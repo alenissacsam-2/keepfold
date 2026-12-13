@@ -735,7 +735,7 @@ def test_a_snapshot_bakes_the_pinned_order_and_has_no_pin_link_and_no_write_cont
     assert v["gone"] == [0] * 8 and v["calls"] == [] and v["copy"] is True and v["rowb"] is True
     assert out["errors"] == [] and out["csp"] == []  # the one inlined style is the snapshot's own
     full = rich(as_of=_now_iso(), day=_now_iso()[:10])
-    out = run(tmp_path, snap(tmp_path, full, "full.html"), [until(HOME), E("settle", "[document.querySelectorAll('.settle').length, document.querySelectorAll('.settle button').length]"), E("heads", HEADS)], init=[STUB])
+    out = run(tmp_path, snap(tmp_path, full, "full.html"), [until(HOME), E("settle", "[document.querySelectorAll('#b-exams .settle').length, document.querySelectorAll('#b-exams .settle button').length]"), E("heads", HEADS)], init=[STUB])
     assert out["by"]["settle"][0] == 3 and out["by"]["settle"][1] == 0
     assert out["by"]["heads"] == ["Next up", "Your brain", "Exams and deadlines", "Open loops", "Back on your mind"]
 
