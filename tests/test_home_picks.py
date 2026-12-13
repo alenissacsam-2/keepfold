@@ -6,7 +6,6 @@ Made-up vaults only."""
 import json
 
 import pytest
-from browser_harness import _run
 from conftest import tiers
 from test_app import _serve, call
 from test_home_layout import _new_vault, _quiet, _row
@@ -70,32 +69,8 @@ def test_home_carries_the_pick_order_and_study_from_day_one(tmp_path, monkeypatc
         srv.server_close()
 
 
-PROBE = r"""(async () => {
-  const $ = (id) => document.getElementById(id), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  for (let i = 0; i < 200 && !document.querySelector('.home-pin .linkbtn'); i++) await sleep(50);
-  return { heads: [...$('view-home').querySelectorAll('.board h2')].map((h) => h.textContent)
-    .filter((t) => ['Exams and deadlines', 'Open loops', 'Back on your mind'].includes(t)) };
-})()"""  # noqa: E501  (JavaScript)
-
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-@pytest.mark.parametrize("picks, heads", [
-    ([], ["Open loops", "Back on your mind"]),  # Skip: today's order
-    (["research", "working"], ["Back on your mind", "Open loops"]),
-    (["goals", "student", "research"], ["Exams and deadlines", "Back on your mind", "Open loops"])])
-def test_an_empty_home_orders_its_boards_by_the_picks(tmp_path, monkeypatch, picks, heads):
-    """Nothing is hidden by a pick, Study shows on day one for a student."""
-    _quiet(monkeypatch)
-    root = _new_vault(tmp_path)
-    intent.save(Vault(root), picks)
-    srv, app = _serve(root)
-    try:
-        out = _run(tmp_path, None, url=f"http://127.0.0.1:{app.port}/?t={app.token}", probe=PROBE)
-    finally:
-        srv.shutdown()
-        srv.server_close()
-    assert out["errors"] == [] and out["probe"]["heads"] == heads, out
+# (the order of an empty Home's boards by the picks is test_web_dash_home's
+# test_an_empty_home_orders_its_boards_by_the_picks)
 
 
 def test_about_you_changes_the_picks_only_in_intent_json(fresh):

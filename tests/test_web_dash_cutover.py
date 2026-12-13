@@ -61,6 +61,7 @@ def snapshot_file(tmp_path, root, name) -> str:
 # ---- G1: the real snapshot() in the new page ----
 
 def test_the_real_snapshot_holds_the_public_home_with_its_prefs_and_no_private_page_no_stem_and_no_live_key(root):
+    assert blob(dashboard.snapshot(Vault(root), now=datetime.now(UTC)))["home_layout"] is None  # no pin: the signals order Home
     desktop._merge_app(lambda a: {**a, "home_layout": ["research", "build", "study"]})
     intent.save(Vault(root), ["student"])
     page = dashboard.snapshot(Vault(root), now=datetime.now(UTC))
@@ -84,10 +85,14 @@ def test_the_real_snapshot_opens_in_the_new_page_with_its_home_rows_study_by_edi
     flags.set_edition(edition)
     intent.save(Vault(root), picks)
     _note(root, "loops", "ship-it", {"kind": "loop", "title": "Ship the parser", "loop_type": "commitment", "status": "open"})
+    _note(root, "people", "ana", {"id": "ana", "kind": "person", "private": False, "title": "Ana <b>Rao</b>", "summary": "Runs the lab"})  # the server strips the markup; the page sets text
+    _note(root, "assessments", "past-oa", {"title": "Past test", "company": "Past", "kind": "oa", "date": "2026-01-01", "outcome": "pending"})  # date passed: an unsettled row
     desktop._merge_app(lambda a: {**a, **({"home_layout": pin} if pin else {})})
     out = run(tmp_path, snapshot_file(tmp_path, root, f"{edition}-{bool(pin)}.html"), [
         READY, E("tabs", TABS), E("boards", BOARDS), E("rows", "[...document.querySelectorAll('#view-home .brow-ttl, #view-home .nu-ttl')].map((t) => t.textContent)"),
         E("text", "document.body.innerText"), E("calls", "window.__calls"), E("pin", "document.querySelectorAll('.home-pin').length"),
+        E("people", "(document.querySelector('#b-people') || {}).innerText"),
+        E("settle", "[document.querySelectorAll('#b-exams .settle').length, document.querySelectorAll('#b-exams .settle .brow-acts button').length]"),
     ], init=[STUB])
     v = out["by"]
     assert v["tabs"][0] == "Home" and ("Study" in v["tabs"]) is (edition == "student"), v["tabs"]
@@ -95,6 +100,11 @@ def test_the_real_snapshot_opens_in_the_new_page_with_its_home_rows_study_by_edi
     assert "Two Sum II" in v["rows"] and "Ship the parser" in v["text"]
     assert ("Exams and deadlines" in v["boards"] and "Acme OA" in v["rows"]) is (edition == "student")  # a personal Home has no study board
     assert v["calls"] == [] and v["pin"] == 0  # no request, no Pin layout link
+    assert "<b>" not in v["text"]  # the server strips the markup of a title, the page sets the rest as text
+    if edition == "personal":
+        assert v["people"] == "People\nAna Rao\nRuns the lab"
+    if edition == "student":
+        assert v["settle"][0] >= 1 and v["settle"][1] == 0  # an unsettled row is listed, with no button to settle it in a file
     for secret in ("Private concept", STEM_SITE):
         assert secret not in v["text"]
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 1  # the one inlined style is the snapshot's own

@@ -1,11 +1,11 @@
-"""D1a: the shared `md()` of the new UI (web/src/dash/md.ts), an exact port of dashboard.js
-`INLINE`/`inline()`/`md()`. The page tests open the story page `#md` of the committed build under the
+"""D1a: the shared `md()` of the new UI (web/src/dash/md.ts), the port of the old dashboard's
+markdown renderer. The page tests open the story page `#md` of the committed build under the
 app's real CSP in headless Chrome or Edge (a small CDP driver in node) and are skipped without node 22+
 or a Chromium browser. One browser run per test.
 
 - table-driven cases (the escaped pipe, the quick chat answer shapes);
-- a seeded property test: the OLD md (code sliced out of dashboard.js, run in the same page) against
-  the new one, both through one strict DOM normalizer; KEEPFOLD_MD_SEED=<n> replays a run;
+- (until the dashboard cut-over a seeded property test held the port equal to the old renderer, code
+  sliced out of dashboard.js; that file is gone, and the table-driven cases below keep its outputs;)
 - a hostile corpus: only the allowed elements, no `on*` attribute, no href or src;
 - speed: a 200 KB note under 200 ms.
 """
@@ -13,7 +13,6 @@ or a Chromium browser. One browser run per test.
 # ruff: noqa: E501  (the corpus and the expected DOM strings are data, one case a line)
 
 import json
-import os
 import random
 import shutil
 import subprocess
@@ -21,7 +20,7 @@ import sys
 import time
 
 import pytest
-from browser_harness import BROWSER, BROWSER_ENV, ROOT
+from browser_harness import BROWSER, BROWSER_ENV
 from test_app import (
     _serve,  # noqa: F401
     fakes,  # noqa: F401  (a fixture: nothing real runs)
@@ -103,23 +102,6 @@ def live(root_committed, request):
     srv.server_close()
 
 
-def _old_md_js() -> str:
-    """The old renderer, sliced out of dashboard.js as test_a_table_cell_keeps_its_escaped_pipe
-    slices `cells`, with the helpers it needs; `window.__old(src)` gives its DocumentFragment."""
-    js = (ROOT / "src/keepfold/assets/dashboard.js").read_text(encoding="utf-8")
-
-    def cut(start: str, end: str) -> str:
-        a = js.index(start)
-        return js[a:js.index(end, a)]
-
-    el = cut("  function el(tag, cls, text) {", "  function svgEl(")
-    button = cut("  function button(cls, text, onClick, label) {", "  const isDay")
-    body = cut("  let selfId = null;", "  let BACK = null;")
-    pages = ",".join(f"[{json.dumps(k)},{{title:{json.dumps(v)}}}]" for k, v in PAGES.items())
-    return (f"window.__old = (() => {{ const PAGES = new Map([{pages}]); const openReader = () => {{}};\n"
-            f"{el}\n{button}\n{body}\nreturn (src) => md(src); }})();")
-
-
 def _run(tmp_path, live, script: str, vars=None, *, pre: str | None = None, watchdog: int = 150) -> dict:
     node = shutil.which("node")
     if node is None or BROWSER is None:
@@ -158,7 +140,7 @@ def _s(text):
 
 WL = _tag("button", _s("Alpha"), **{"class": "wl", "type": "button"})
 CASES = [
-    # the escaped pipe (test_dashboard_js.py :1331): `a\|b` in a cell is one cell holding `a|b`
+    # the escaped pipe: `a\|b` in a cell is one cell holding `a|b`
     ("| `log assessment\\|result\\|solved` | Records results |\n|---|---|\n| x | y \\| z |",
      _tag("div", _tag("table", _tag("thead", _tag("tr", _tag("th", _tag("code", _s("log assessment|result|solved"))),
                                                  _tag("th", _s("Records results")))),
@@ -205,7 +187,7 @@ def test_a_resolved_wikilink_is_a_button_that_opens_the_page(tmp_path, live):
     assert got == [["a"], ["b-c"], [], ["x y"], []]
 
 
-# ---- 2. old against new, a seeded grammar ----
+# ---- 2. the grammar the speed test builds a note from ----
 
 INLINES = ["word", "two words", "snake_case_name", "2*3*4", "**bold**", "__bold__", "*em*", "_em_", "`code`",
            "``a`b``", "`", "``", "*", "**", "_", "__", "[", "]", "(", ")", "[[a]]", "[[b-c|alias]]", "[[nope]]",
@@ -258,51 +240,6 @@ def _block(rng):
     if k == 12:
         return _inline(rng, 1)
     return rng.choice(["*", "-", "- ", "1.", "# ", ">", "> ", "|", "| |", "```", "~~~", "[[", "---|---"])
-
-
-def corpus(seed: int, n: int) -> list[str]:
-    rng = random.Random(seed)
-    cases = []
-    for _ in range(n):
-        doc = rng.choice(["\n", "\n\n", "\n", "\r\n"]).join(_block(rng) for _ in range(rng.randint(1, 7)))
-        cases.append(doc)
-    return cases
-
-
-COMPARE = r"""
-(() => {
-  const S = window.__mdStory;
-  const run = (f, src) => { try { return f(src); } catch (e) { return 'THROW ' + e.name; } };
-  const bad = [];
-  window.__vars.cases.forEach((src, i) => {
-    const old = run((s) => S.norm(window.__old(s)), src), now = run((s) => S.render(s), src);
-    if (old !== now && bad.length < 5) bad.push({ i, src, old, now });
-  });
-  return { n: window.__vars.cases.length, bad };
-})()
-"""
-
-
-def test_the_port_equals_the_old_md_on_a_seeded_grammar(tmp_path, live):
-    seed = int(os.environ.get("KEEPFOLD_MD_SEED") or random.SystemRandom().randrange(2**31))
-    cases = corpus(seed, 3000)
-    print(f"md property test: seed={seed}, {len(cases)} cases (KEEPFOLD_MD_SEED={seed} replays it)")
-    got = _run(tmp_path, live, COMPARE, {"cases": cases}, pre=_old_md_js())
-    assert got["n"] == len(cases) >= 2000
-    if got["bad"]:
-        first = got["bad"][0]
-        pytest.fail(f"seed={seed}: the port differs from the old md on case {first['i']} "
-                    f"({len(got['bad'])} shown)\ninput {first['src']!r}\nold  {first['old']}\nnew  {first['now']}")
-
-
-def test_the_grammar_is_deterministic_and_reaches_the_hard_shapes():
-    a = corpus(7, 3000)
-    assert a == corpus(7, 3000) and a != corpus(8, 3000)
-    text = "\n".join(a)
-    for needle in ("```", "~~~", "\\|", "[[b-c|alias]]", "![a](b)", "<script>", "&amp;", "[x] ", ">>>>>>>>>>>>>>>>>>>>>>>>>",
-                   "\r\n", "###### ", "####### ", "|---|"):
-        assert needle in text, needle
-    assert sum("> > > > > > > > > > > > > > > > > > > > >" in c for c in a) > 0  # 21 and 25 deep, spaced
 
 
 # ---- 3. hostile input ----

@@ -9,7 +9,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from browser_harness import _run
 from test_app import _serve, call
 from test_home import FIXTURES, _note
 
@@ -230,21 +229,6 @@ def test_get_started_ticks_from_the_vault_and_hides_for_good(tmp_path, monkeypat
     assert dashboard.build_data(Vault(root), now=NOW)["get_started"] is None
 
 
-# ---- in a real headless browser (skipped without node and Chrome or Edge) ----
-
-SHOT = r"""(async () => {
-  if (document.documentElement.dataset.theme !== 'THEME') document.getElementById('theme').click();
-  await new Promise((r) => setTimeout(r, 150));
-  SCROLL;
-  await new Promise((r) => setTimeout(r, 150));
-})()"""
-
-
-def _shots(tmp_path, name: str, width: int, scroll: str) -> list:
-    return [[SHOT.replace("THEME", t).replace("SCROLL", scroll),
-             str(tmp_path / f"ux-e-{name}-{width}-{t}.png")] for t in ("night", "day")]
-
-
 def _quiet(monkeypatch):
     """Nothing real runs or answers: no LLM runner, no AI app found, no browser opened."""
     def no_runner(*a, **k):
@@ -256,137 +240,8 @@ def _quiet(monkeypatch):
     monkeypatch.setattr(targets, "_run", lambda args, timeout=300: (False, "faked"))
 
 
-HOME_PROBE = r"""(async () => {
-  const $ = (id) => document.getElementById(id), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const link = () => document.querySelector('.home-pin .linkbtn');
-  for (let i = 0; i < 200 && !link(); i++) await sleep(50);
-  const rowB = () => [...$('home-row-b').querySelectorAll('h2')].map((h) => h.textContent);
-  const out = { heads: [...$('view-home').querySelectorAll('.board h2')].map((h) => h.textContent),
-    rowB: rowB(), pin: link().textContent, last: $('view-home').lastElementChild === link().parentElement,
-    gs: !!document.querySelector('.get-started'), study: !!$('tab-study'),
-    overflow: document.documentElement.scrollWidth > innerWidth };
-  link().click();
-  for (let i = 0; i < 200 && link().textContent !== 'Unpin layout'; i++) await sleep(50);
-  out.pinned = [link().textContent, document.activeElement === link(), $('toast').textContent];
-  out.after = rowB();
-  return out;
-})()"""  # noqa: E501  (JavaScript)
-
-
-@pytest.mark.slow
-@pytest.mark.parametrize("width", [1280, 375])
-@pytest.mark.xdist_group("browser")
-def test_a_builders_home_puts_build_first_and_pins(tmp_path, monkeypatch, width):
-    """Open loops (build) before Back on your mind (research), no Exams board (study is 0), no
-    sideways scroll; Pin layout saves the order and turns into Unpin layout."""
-    _quiet(monkeypatch)
-    srv, app = _serve(_builder(tmp_path))
-    try:
-        out = _run(tmp_path, None, url=f"http://127.0.0.1:{app.port}/?t={app.token}",
-                   probe=HOME_PROBE, narrow=width,
-                   shots=_shots(tmp_path, "home", width, "document.querySelector("
-                                "'.home-pin').scrollIntoView({ block: 'end' })"))
-    finally:
-        srv.shutdown()
-        srv.server_close()
-    assert out["errors"] == []
-    p = out["probe"]
-    assert "Exams and deadlines" not in p["heads"] and not p["study"], p
-    assert p["rowB"] == ["Open loops", "Back on your mind"], p
-    assert p["pin"] == "Pin layout" and p["last"] and not p["gs"] and not p["overflow"], p
-    assert p["pinned"] == ["Unpin layout", True, "Home keeps this layout."], p
-    assert p["after"] == p["rowB"]
-    assert taint.config()["app"]["home_layout"] == ["build", "research", "study"]
-    for t in ("night", "day"):
-        assert (tmp_path / f"ux-e-home-{width}-{t}.png").stat().st_size > 10_000
-
-
-SNAP_PROBE = r"""(async () => ({
-  heads: [...document.querySelectorAll('#home-row-a h2')].map((h) => h.textContent),
-  pin: !!document.querySelector('.home-pin'), gs: !!document.querySelector('.get-started') }))()"""
-
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-def test_a_snapshot_bakes_the_pinned_order_and_has_no_pin_link(tmp_path):
-    v = Vault(_researcher(tmp_path))
-    assert '"home_layout":null' in dashboard.snapshot(v, now=NOW)
-    taint.write_config({"app": {"home_layout": ["build", "research", "study"]}})
-    html = dashboard.snapshot(v, now=NOW)
-    assert '"home_layout":["build","research","study"]' in html
-    page = tmp_path / "pinned.html"
-    page.write_text(html, encoding="utf-8")
-    out = _run(tmp_path, page, probe=SNAP_PROBE)
-    assert out["errors"] == []
-    # pinned: build before research, though research scores higher; no study, no link
-    assert out["probe"] == {"heads": ["Open loops", "Back on your mind"], "pin": False,
-                            "gs": False}
-
-
-START_PROBE = r"""(async () => {
-  const $ = (id) => document.getElementById(id), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  for (let i = 0; i < 200 && !document.querySelector('.get-started'); i++) await sleep(50);
-  const b = document.querySelector('.get-started');
-  const read = () => ({ note: b.querySelector('.band-note').textContent,
-    codes: [...b.querySelectorAll('.brow .code')].map((c) => [c.textContent, c.getAttribute('aria-label')]) });
-  const shown = (x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth; };
-  const out = { first: b === $('view-home').firstElementChild, title: b.querySelector('h2').textContent, ...read(),
-    steps: [...b.querySelectorAll('.brow .ttl')].map((t) => t.textContent),
-    links: [...b.querySelectorAll('a.btn')].map((a) => [a.textContent, a.getAttribute('href')]),
-    hide: [...b.querySelectorAll('.foot .linkbtn')].map((x) => [x.textContent, x.getAttribute('aria-label')]),
-    input: [$('gs-fact').getAttribute('aria-label'), $('gs-fact').maxLength],
-    startHere: !!document.querySelector('.first-run'),
-    inside: [...b.querySelectorAll('input, button, a')].every(shown),
-    overflow: document.documentElement.scrollWidth > innerWidth };
-  $('gs-fact').value = 'I work night shifts as a nurse';
-  $('gs-fact').closest('form').requestSubmit();
-  for (let i = 0; i < 200 && read().codes[0][0] !== '✓'; i++) await sleep(50);
-  out.after = read();
-  out.said = $('announce').textContent;
-  out.toast = $('toast').textContent;
-  out.cleared = $('gs-fact').value;
-  return out;
-})()"""  # noqa: E501  (JavaScript)
-HIDE = r"""(async () => {
-  document.querySelector('.get-started .foot .linkbtn').click();
-  for (let i = 0; i < 100 && document.querySelector('.get-started'); i++) await new Promise((r) => setTimeout(r, 50));
-})()"""  # noqa: E501  (JavaScript)
-
-
-@pytest.mark.slow
-@pytest.mark.parametrize("width", [1280, 375])
-@pytest.mark.xdist_group("browser")
-def test_a_new_vault_gets_started_in_three_steps(tmp_path, monkeypatch, width):
-    """0 of 3 at first, Get started first on Home and the only first-run board; a line about
-    you ticks step 1 (said in the live region); Hide closes it and sets first_run_hidden."""
-    _quiet(monkeypatch)
-    root = _new_vault(tmp_path)
-    srv, app = _serve(root)
-    try:
-        out = _run(tmp_path, None, url=f"http://127.0.0.1:{app.port}/?t={app.token}",
-                   probe=START_PROBE, narrow=width,
-                   shots=_shots(tmp_path, "start", width, "window.scrollTo(0, 0)")
-                   + [[HIDE, str(tmp_path / "hidden.png")]])
-    finally:
-        srv.shutdown()
-        srv.server_close()
-    assert out["errors"] == []
-    p = out["probe"]
-    assert p["first"] and p["title"] == "Get started" and p["note"] == "0 of 3 done", p
-    assert p["codes"] == [["1", "Step 1"], ["2", "Step 2"], ["3", "Step 3"]], p
-    assert p["steps"] == GS and p["input"] == ["One thing about you", 300], p
-    assert p["links"] == [["Connect", "/manage#connect"], ["Import", "/manage#setup"]], p
-    assert p["hide"] == [["Hide", "Hide Get started"]] and not p["startHere"], p
-    assert p["inside"] and not p["overflow"], p
-    assert p["after"] == {"note": "1 of 3 done", "codes": [["✓", "Done"], ["2", "Step 2"],
-                                                           ["3", "Step 3"]]}, p
-    assert p["said"] == f"Step 1 of 3 done: {GS[0]}." and p["toast"] == "Saved to your profile."
-    assert p["cleared"] == ""
-    assert "I work night shifts as a nurse" in (root / "me" / "profile.md").read_text(
-        encoding="utf-8")
-    assert taint.config()["app"] == {"first_run_hidden": True}
-    for t in ("night", "day"):
-        assert (tmp_path / f"ux-e-start-{width}-{t}.png").stat().st_size > 10_000
+# (Home's page tests, a builder's order, the pin, the snapshot's baked order and Get started's three
+# steps, are in test_web_dash_home; the real snapshot's blob in test_web_dash_cutover.)
 
 
 def test_a_changed_body_gets_its_source_label_again():

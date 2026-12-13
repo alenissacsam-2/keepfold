@@ -3,7 +3,7 @@ import { createStore, useStore } from '../store';
 import { ALL, sectionsFor, type Section } from './sections';
 import { dash } from './store';
 
-// Sections, as dashboard.js's show(): replaceState (never pushState); hashchange shows the section;
+// Sections, as the old dashboard script's show(): replaceState (never pushState); hashchange shows the section;
 // boot reads the hash, else Home; the page scrolls to the top on a change.
 const fromHash = (): Section => {
   const h = location.hash.slice(1);

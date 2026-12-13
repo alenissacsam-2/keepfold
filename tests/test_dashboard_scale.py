@@ -1,9 +1,11 @@
-"""R58 T8b: the dashboard page over a synthetic vault is byte for byte what the code before the
-50k speed-up (brainmap's snap to the nearest sample) built. Change HTML_SHA256 only for a change
-of the dashboard itself."""
+"""R58 T8b: the dashboard's data blob over a synthetic vault is byte for byte what the code before
+the 50k speed-up (brainmap's snap to the nearest sample) built. Change BLOB_SHA256 only for a
+change of the blob itself. (Until the dashboard cut-over it pinned the whole old page; the page is
+now a built bundle with its own tests, so the blob, which the scale work cares about, is pinned.)"""
 
 import hashlib
 import importlib.util
+import json
 import os
 from datetime import UTC, datetime
 from pathlib import Path
@@ -17,10 +19,10 @@ pytestmark = pytest.mark.usefixtures("home")
 HERE = Path(__file__).resolve().parent
 NOW = datetime(2026, 12, 11, 6, 0, tzinfo=UTC)
 NOON = datetime(2026, 10, 1, 12, 0, tzinfo=UTC).timestamp()  # the same local day in every zone
-HTML_SHA256 = "35a672d6077b97fbf04c939aaecf00e780d5d598b103a7d3f1cfa21489850bbb"
+BLOB_SHA256 = "0c059cf57bcc9a48bdbba9bed7727a62264fc96f189e5443e34fedb14f1066da"
 
 
-def test_dashboard_html_unchanged(tmp_path):
+def test_dashboard_blob_unchanged(tmp_path):
     script = HERE.parent / "scripts" / "gen_vault.py"
     spec = importlib.util.spec_from_file_location("gen_vault", script)
     gen = importlib.util.module_from_spec(spec)
@@ -29,5 +31,6 @@ def test_dashboard_html_unchanged(tmp_path):
     gen.generate(root, 300, seed=3)
     for p in root.rglob("*.md"):
         os.utime(p, (NOON, NOON))
-    html = dashboard.render_html(dashboard.build(Vault(root), now=NOW))
-    assert hashlib.sha256(html.encode()).hexdigest() == HTML_SHA256
+    data = dashboard.build(Vault(root), now=NOW)
+    blob = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    assert hashlib.sha256(blob.encode()).hexdigest() == BLOB_SHA256

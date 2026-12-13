@@ -1,12 +1,12 @@
 import { createElement, type ReactNode } from 'react';
 
-// The one Markdown path of the new UI: an exact port of dashboard.js `INLINE`/`inline()` and
+// The one Markdown path of the new UI: an exact port of the old dashboard script's `INLINE`/`inline()` and
 // `md()` (the old renderer, DOM nodes only). It makes React elements, never HTML strings, and
 // every note-derived string is a text child. Allowed output: p, h4-h6, pre, code, hr, blockquote,
 // table (thead, tbody, tr, th, td, in a div.md-table), ul, ol, li, strong, em, span.wl-missing and
 // the wikilink button. Images give nothing; `[label](url)` keeps the label; no href, no src, no
-// event attribute is ever made. Keep it byte for byte equal to the old one: tests/test_web_md.py
-// runs both side by side on a seeded corpus.
+// event attribute is ever made. Its output is pinned by tests/test_web_md.py (the table-driven
+// cases, a hostile corpus and a speed check).
 
 export type MdPage = { title: string };
 export type MdOptions = {

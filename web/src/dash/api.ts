@@ -1,6 +1,6 @@
 import { LIVE } from './mode';
 
-// The dashboard's own calls: the app's key as app.js and dashboard.js keep it (from the link once,
+// The dashboard's own calls: the app's key as the app's other pages keep it (from the link once,
 // then this tab's sessionStorage), sent as X-Keepfold-Token. Unlike the app's api.ts this never
 // raises the full-page "gone" banner: the dashboard keeps working read-only when the app is gone, and
 // says so with a header chip plus a toast. A refused key (401, 403) throws an error marked `key`.
