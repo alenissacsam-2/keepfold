@@ -1083,8 +1083,8 @@ def test_screenshots(tmp_path, url, base):
     cases = {
         "setup-start": (variant(base), "#setup", [], WELCOME_DONE),
         "setup-search-and-connect": (variant(base, vault=1), "#setup", [act("document.querySelector('[aria-label^=\"Open: Search\"]').click(); 0"), wait(700)], WELCOME_DONE),
-        "setup-history-guide": (variant(base, vault=1, connect=1, embed=1), "#setup", [act("document.querySelector('[aria-label^=\"Open: Add\"]').click(); 0"), wait(700), act("document.querySelector('#card-notes .btn').click(); 0"), wait(500)], WELCOME_DONE),
-        "setup-upload": (variant(base, vault=1, connect=1, embed=1), "#setup", [act("document.querySelector('[aria-label^=\"Open: Add\"]').click(); 0"), wait(700), act("document.querySelector('#card-chatgpt .btn').click(); 0"), wait(500), act("__btn('.gstep-b', 'I have the file').click(); 0"), wait(400)], WELCOME_DONE),
+        "setup-history-guide": (variant(base, vault=1, connect=1, embed=1), "#setup", [act("[...document.querySelectorAll('[aria-label^=\"Open: Add\"]')].forEach((b) => b.click()); 0"), wait(700), act("document.querySelector('#card-notes .btn').click(); 0"), wait(500)], WELCOME_DONE),
+        "setup-upload": (variant(base, vault=1, connect=1, embed=1), "#setup", [act("[...document.querySelectorAll('[aria-label^=\"Open: Add\"]')].forEach((b) => b.click()); 0"), wait(700), act("document.querySelector('#card-chatgpt .btn').click(); 0"), wait(500), act("__btn('.gstep-b', 'I have the file').click(); 0"), wait(400)], WELCOME_DONE),
         "setup-local-model": (llm_step(base), "#setup", [act(OPEN_ALL), wait(800), act("document.querySelector('.more-trigger').click(); 0"), wait(500)], WELCOME_DONE),
         "setup-done": (variant(base, vault=1, connect=1, embed=1, history=1, llm=1), "#setup", [], WELCOME_DONE),
         "welcome-1": (wg_variant(base, vault=1), "#setup", [act("[...document.querySelectorAll('#wg-picks button')].slice(3, 5).forEach((b) => b.click()); 0"), wait(500)], FIRST),
@@ -1094,7 +1094,7 @@ def test_screenshots(tmp_path, url, base):
     }
     for name, (p, hash_, steps, welcome) in cases.items():
         for scheme in ("light", "dark"):
-            for w, h in ((1440, 900), (375, 760)):
+            for w, h in ((1440, 900), (375, 760), (320, 700)):
                 tall = h if name.startswith("welcome") else 2400 if w == 1440 else 3600
                 shots = [{"op": "media", "features": [{"name": "prefers-color-scheme", "value": scheme}]}, {"op": "viewport", "w": w, "h": tall}, wait(500), *steps, wait(300), {"op": "shot", "path": str(d / f"{name}-{scheme}-{w}.png")}]
                 out = page(tmp_path, url, wg_init(p, welcome=welcome), shots, hash_=hash_, ready="!!document.querySelector('#wg-next')" if welcome is FIRST else "!!document.querySelector('#step-vault')")
