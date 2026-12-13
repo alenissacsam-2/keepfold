@@ -330,7 +330,7 @@ def test_the_reader_opens_from_the_palette_next_up_the_feed_and_a_library_row_an
         ESC, U("l_closed", "!" + RDR), E("l_back", "document.activeElement.classList.contains('linkbtn') && !!document.activeElement.closest('#ltable')"),
         # the opener is gone: focus goes to the h1 of the tab (a title in a table that left the page)
         click("#ltable tbody tr:nth-child(1) .linkbtn"), U("g_open", RDR), tab("home"), E("g_still", RDR), ESC, U("g_closed", "!" + RDR), U("g_h1", "document.activeElement.tagName === 'H1' && document.activeElement.closest('#view-home') !== null"),
-        E("anims", "document.getAnimations().length"),
+        E("anims", "document.getAnimations().filter((a) => !a.timeline || a.timeline.constructor === DocumentTimeline).length"),  # scroll-driven CSS (a card rise, a progress hairline) is not motion on its own
     ], init=[STUB, serve(rich_home()) + HOME_APP + BRAIN_APP])
     v = out["by"]
     assert v["none"] == [False, None]

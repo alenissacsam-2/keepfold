@@ -117,7 +117,7 @@ function Body() {
                   const inner = (
                     <>
                       <span className="tl-wstack" aria-hidden="true">{d.n ? Array.from({ length: lines }, (_, k) => <i key={k} />) : future ? null : <b />}</span>
-                      <span className="tl-wd">{WD[i]}</span>
+                      <span className="tl-wd">{WD[i]}</span>{' '}
                       <span className="tl-wn tabular">{+d.day.slice(8, 10)}</span>
                     </>
                   );

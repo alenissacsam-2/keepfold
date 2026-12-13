@@ -9,8 +9,8 @@
 
     /* a card enters: an 8 px rise over the first 30 % of its way in; cards only. No fade: a card below the fold would hold partial opacity, and
        the contrast check (axe) reads a blended colour; the rise alone keeps every text at full contrast */
-    .dash :is(.home, .library, .you, .study, .ideas, .brain-tab) > :is(.board, .lib-table, .st-tiles),
-    .dash .tl-week, .dash :is(.home-row, .ideas-grid, .you-grid, .st-cols) > .board {
+    .dash :is(.home, .library) > :is(.board, .lib-table),
+    .dash .tl-week, .dash .home-row > .board {
       animation: dcard-in linear both; animation-timeline: view(); animation-range: entry 0% 30%;
     }
     @keyframes dcard-in { from { translate: 0 8px; } }
