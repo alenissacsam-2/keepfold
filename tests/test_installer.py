@@ -1317,3 +1317,21 @@ def test_a_real_brain_process_is_ended_and_a_stranger_is_not(tmp_path, monkeypat
         for p in (brain, other):
             p.kill()
             p.wait()
+
+
+def test_the_window_palette_is_the_dark_tokens_and_its_text_reads():
+    c = setup_app.NIGHT
+    assert (c["ground"], c["panel"], c["band"], c["rule"]) == ("#0C0C0B", "#1B1917", "#2A2723", "#3D3833")
+    assert c["lit"] == c["ink"] and c["lit"].upper() != "#E2492B"
+
+    def lum(h):
+        v = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        v = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+
+    def ratio(a, b):
+        hi, lo = sorted((lum(a), lum(b)), reverse=True)
+        return (hi + 0.05) / (lo + 0.05)
+    for fg in ("ink", "ink2", "ink3", "ok", "refresh"):
+        assert ratio(c[fg], c["panel"]) >= 4.5 and ratio(c[fg], c["ground"]) >= 4.5, fg
+    assert ratio(c["lit"], setup_app.PAPER_INK) >= 4.5  # the primary button's text
