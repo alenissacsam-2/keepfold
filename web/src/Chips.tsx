@@ -16,7 +16,7 @@ import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import type { ReactNode } from 'react';
 
-type Option = { value: string; label: ReactNode; disabled?: boolean };
+type Option = { value: string; label: ReactNode; disabled?: boolean; id?: string };
 type Props = { label: string; options: Option[]; id?: string } & (
   | { kind: 'one'; value: string; onChange: (value: string) => void }
   | { kind: 'many'; value: string[]; onToggle: (value: string, pressed: boolean) => void }
@@ -37,7 +37,7 @@ export default function Chips(p: Props) {
       {p.options.map((o) => {
         const on = p.value.includes(o.value);
         return (
-          <button key={o.value} type="button" className="chip" aria-pressed={on} disabled={o.disabled} onClick={() => p.onToggle(o.value, !on)}>{o.label}</button>
+          <button key={o.value} id={o.id} type="button" className="chip" aria-pressed={on} disabled={o.disabled} onClick={() => p.onToggle(o.value, !on)}>{o.label}</button>
         );
       })}
     </div>
