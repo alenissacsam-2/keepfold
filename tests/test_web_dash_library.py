@@ -1,6 +1,6 @@
 # ruff: noqa: E501, F811
 """D3: the dashboard's Library (R21), the reader and the rest of the brain inspector (X6) in the React build
-(web/src/dash/library, web/src/dash/reader), live (the page at /next-dash, under the app's CSP) and as a snapshot (a file under
+(web/src/dash/library, web/src/dash/reader), live (the page at /, under the app's CSP) and as a snapshot (a file under
 the hash-only CSP), in a real headless Chrome or Edge driven by tests/shell_driver.cjs. They port the old dashboard's Library and
 reader tests (INVENTORY R21 and X6: test_dashboard_js.py :547 :587 :750 :1241 :1306 :1660, test_dashboard.py) and add the S-9 list.
 Skipped without node 22+ or a Chromium browser. The app's answers are stubbed in the page (window.__stub)."""

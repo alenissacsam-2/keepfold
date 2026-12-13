@@ -2,7 +2,7 @@
 """D4: the dashboard's You (R22) and Timeline (R23) tabs in the React build (web/src/dash/you,
 web/src/dash/timeline, scale.ts): the Mind Mirror (timeline lanes and a list), the guess chip, the knows
 bars, About you beside Profile, Patterns, the heat grid (an HTML role=grid), the day list and the Months,
-live (the page at /next-dash, under the app's CSP) and as a snapshot (a file under the hash-only CSP), in
+live (the page at /, under the app's CSP) and as a snapshot (a file under the hash-only CSP), in
 a real headless Chrome or Edge driven by tests/shell_driver.cjs. They port the old dashboard's tests
 (test_dashboard_js.py :547 :587 :750 :887). Skipped without node 22+ or a Chromium browser. The app's
 answers are stubbed in the page (window.__stub), so nothing real runs."""
@@ -433,7 +433,7 @@ def test_hostile_text_in_a_line_a_chain_a_title_and_a_me_body_renders_as_text_or
 def _serve(live, monkeypatch, **over):
     monkeypatch.setitem(live.get, "/api/home", lambda *_: data(**over))
     monkeypatch.setitem(live.get, "/api/home/version", lambda *_: {"v": "v1", "private": False, "update": None})
-    return f"http://127.0.0.1:{live.port}/next-dash?t={live.token}"
+    return f"http://127.0.0.1:{live.port}/?t={live.token}"
 
 
 READY_YOU = "(location.hash !== '#you' && (location.hash = '#you'), !document.querySelector('#view-you').hidden && !!document.querySelector('#b-mind .mm-bar'))"

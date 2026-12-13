@@ -1,7 +1,7 @@
 # ruff: noqa: E501, F811
 """D0: the dashboard shell in the React build (web/src/dash: the 56 px header, tabs, chips, the live
 data store, the command palette, the global keys, the Esc order, toasts) and its snapshot mode, in a
-real headless Chrome or Edge under the app's CSP (the page at /next-dash) or the snapshot's hash-only
+real headless Chrome or Edge under the app's CSP (the page at /) or the snapshot's hash-only
 CSP (a file), driven by tests/shell_driver.cjs. Skipped without node 22+ or a Chromium browser."""
 
 import json
@@ -22,7 +22,7 @@ pytestmark = pytest.mark.usefixtures("home", "fakes")
 ROOT = Path(__file__).resolve().parents[1]
 DASH_SRC = ROOT / "web" / "src" / "dash"
 WEB = server.WEB
-URL = "http://127.0.0.1:%d/next-dash?t=%s"
+URL = "http://127.0.0.1:%d/?t=%s"
 READY = until("!!document.querySelector('#view-home h1')")
 CTRL, MOD_K = 2, {"op": "key", "key": "k", "code": "KeyK", "vk": 75, "mod": 2}
 
@@ -101,8 +101,8 @@ OPEN = "!!document.querySelector('.palette')"
 
 # ---- the files and the route (no browser) ----
 
-def test_next_dash_serves_under_the_app_csp_with_the_templating_filled(live):
-    st, _, raw, r = call(live, "GET", f"/next-dash?t={live.token}", token=False)
+def test_the_root_serves_the_dashboard_under_the_app_csp_with_the_templating_filled(live):
+    st, _, raw, r = call(live, "GET", f"/?t={live.token}", token=False)
     assert st == 200 and r.getheader("Content-Security-Policy") == server.CSP
     assert r.getheader("Content-Type") == "text/html; charset=utf-8" and r.getheader("Cache-Control") == "no-store"
     assert b"{{" not in raw and f'src="./dash.js?t={live.token}"'.encode() in raw and f'href="./dash.css?t={live.token}"'.encode() in raw
@@ -111,15 +111,15 @@ def test_next_dash_serves_under_the_app_csp_with_the_templating_filled(live):
         st, _, body, r = call(live, "GET", f"/{name}?t={live.token}", token=False)
         assert st == 200 and body == (WEB / name).read_bytes() and r.getheader("Content-Type") == ctype
     # without the key in the link, none goes into the page
-    raw = call(live, "GET", "/next-dash", token=False)[2]
+    raw = call(live, "GET", "/", token=False)[2]
     assert live.token.encode() not in raw and b'dash.js?t="' in raw and b"{{" not in raw
     assert call(live, "GET", "/api/home", token=False)[0] == 401  # the API still needs the key
 
 
-def test_next_dash_shows_the_read_only_banner_like_manage(live, monkeypatch):
+def test_the_root_shows_the_read_only_banner_once_like_manage(live, monkeypatch):
     monkeypatch.setattr(type(live), "banner", lambda self: b'<p class="readonly">R</p>')
-    raw = call(live, "GET", f"/next-dash?t={live.token}", token=False)[2]
-    assert b'<p class="readonly">R</p>' in raw and b"{{READONLY}}" not in raw
+    raw = call(live, "GET", f"/?t={live.token}", token=False)[2]
+    assert raw.count(b'<p class="readonly">R</p>') == 1 and b"{{READONLY}}" not in raw  # the template's slot only: no second banner
 
 
 def test_the_dash_build_is_one_self_contained_script_with_no_inline_code_and_no_fetched_url():

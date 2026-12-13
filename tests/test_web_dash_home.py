@@ -1,7 +1,7 @@
 # ruff: noqa: E501, F811
 """D1: the dashboard's Home and Help in the React build (web/src/dash/home): the departures stack (Get
 started, the morning card, the pickup card, the 90-second check), Next up as a real table, the boards,
-Quick chat, Pin layout and Help, live (the page at /next-dash, under the app's CSP) and as a snapshot (a
+Quick chat, Pin layout and Help, live (the page at /, under the app's CSP) and as a snapshot (a
 file under the hash-only CSP), in a real headless Chrome or Edge, driven by tests/shell_driver.cjs. They
 port the old dashboard's Home and Help tests (test_dashboard_js.py :547 :750 :955 :988 :1084 :1168 :1212
 :1306 :1432 :1740, test_home_layout.py, test_home_picks.py). Skipped without node 22+ or a Chromium
@@ -924,7 +924,7 @@ def _serve_home(live, monkeypatch, **over):
     monkeypatch.setitem(live.get, "/api/chat", lambda *_: {"missing": [], "loads": None})
     monkeypatch.setitem(live.get, "/api/import/pickup", lambda *_: {"found": None, "remind": False})
     monkeypatch.setitem(live.get, "/api/night/letter", lambda *_: {"morning": False, "lines": []})
-    return f"http://127.0.0.1:{live.port}/next-dash?t={live.token}"
+    return f"http://127.0.0.1:{live.port}/?t={live.token}"
 
 
 @pytest.mark.slow

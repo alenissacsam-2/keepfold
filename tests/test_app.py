@@ -171,16 +171,18 @@ def test_home_is_the_live_dashboard(app):
     status_, _, raw, r = call(app, "GET", f"/?t={app.token}", token=False)
     assert status_ == 200 and b'id="data"' not in raw and b"{{" not in raw
     assert b"<script>" not in raw and b"<style>" not in raw and b"http-equiv" not in raw
-    for name in ("dashboard.css", "d3.v7.min.js", "brain3d.js", "dashboard.js"):
-        assert f"/{name}?t={app.token}".encode() in raw
+    for name in ("dash.css", "dash.js"):
+        assert f"./{name}?t={app.token}".encode() in raw
         st, _, body, rr = call(app, "GET", f"/{name}", token=False)
-        assert st == 200 and body == (server.WEB.parent / name).read_bytes()
+        assert st == 200 and body == (server.WEB / name).read_bytes()
         assert rr.getheader("Content-Security-Policy") == server.CSP
+    for gone in ("dashboard.css", "d3.v7.min.js", "brain3d.js", "dashboard.js", "next-dash"):  # the old page's files and its trial route
+        assert call(app, "GET", f"/{gone}")[0] == 404, gone
     csp = r.getheader("Content-Security-Policy")
     assert "default-src 'self'" in csp and "unsafe" not in csp
     assert r.getheader("Referrer-Policy") == "no-referrer"
     raw = call(app, "GET", "/?t=wrong", token=False)[2]
-    assert app.token.encode() not in raw and b"/dashboard.js?t=\"" in raw
+    assert app.token.encode() not in raw and b"./dash.js?t=\"" in raw
     assert call(app, "GET", "/api/home", token=False)[0] == 401
     assert call(app, "GET", "/api/home/version", token="wrong")[0] == 401
     assert call(app, "GET", "/api/home/version")[0] == 200
