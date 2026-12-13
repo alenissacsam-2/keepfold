@@ -1258,8 +1258,8 @@ def test_desktop_json_is_written_whole(home):
 
 def test_the_mark_is_the_box_at_every_size_and_the_ico_is_drawn_from_it():
     """The logo: the mascot's box on a clear ground (greige face, ink face with two paper eyes, the
-    vermilion flap). The committed keepfold.ico is `mark` at every size (scripts/make_icon.py), and the
-    tray icon is the same mark."""
+    vermilion flap). keepfold.ico is `mark` at every size (scripts/make_icon.py); the tray icon too.
+    """
     from PIL import Image
 
     for size in (16, 24, 32, 48, 256):
