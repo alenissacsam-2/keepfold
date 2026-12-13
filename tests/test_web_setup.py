@@ -1000,7 +1000,7 @@ def test_gone_closes_the_guide_without_recording_and_the_shell_is_inert(tmp_path
     """test_app_js.py :395-459 (the page's inert checks after gone()), for the welcome guide."""
     p = wg_variant(base, vault=1)
     out = wg_page(tmp_path, url, p, [
-        act("window.__stub['/api/job'] = 'fail'; document.dispatchEvent(new Event('visibilitychange')); 0"), uw("!!document.querySelector('#gone')", 4000), wait(900),
+        act("window.__stub['/api/job'] = 'fail'; document.dispatchEvent(new Event('visibilitychange')); 0"), uw("!!document.querySelector('#gone')", 4000), uw("!document.querySelector('#welcome')", 6000),
         ev("[!!document.querySelector('#welcome'), ['.rail-slot', 'header', '#jobline', '.page'].map((s) => document.querySelector(s).inert), document.querySelector('#gone').textContent.startsWith('The Keepfold app has stopped.')]"),
         ev(posted("/api/app/welcome")),
     ])
@@ -1052,7 +1052,7 @@ def test_no_animation_runs_after_the_open_the_step_slide_the_fold_or_the_close_u
 def test_the_slide_and_the_fold_run_and_finish_when_motion_is_allowed(tmp_path, url, base):
     p = wg_variant(base, vault=1)
     out = wg_page(tmp_path, url, p, [
-        NEXT, wait(60), ev("[document.querySelector('.wg-slide').dataset.dir, getComputedStyle(document.querySelector('.wg-slide')).animationName, document.getAnimations().length > 0]"), wait(500), ev("document.getAnimations().map((a) => a.animationName || a.transitionProperty)"),
+        NEXT, wait(60), ev("[document.querySelector('.wg-slide').dataset.dir, getComputedStyle(document.querySelector('.wg-slide')).animationName, document.getAnimations().length > 0]"), uw("document.getAnimations().length === 0", 4000), ev("document.getAnimations().map((a) => a.animationName || a.transitionProperty)"),
         BACK, wait(60), ev("document.querySelector('.wg-slide').dataset.dir"),
     ])
     clean(out)

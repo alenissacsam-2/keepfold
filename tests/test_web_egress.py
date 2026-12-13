@@ -275,8 +275,8 @@ def test_a_toast_up_before_the_dialog_opened_moves_into_it_and_a_confirm_opens_n
         ev("[...document.querySelectorAll('.toasts')].map((t) => t.closest('#egress') ? 'in' : 'page')"),
         ev("document.getElementById('st-confirm').click(); 0"), until("!!document.querySelector('.dialog')"), wait(500),
         ev("[document.activeElement.id, !!document.querySelector('#egress')]"),
-        *ESC, ev("[!!document.querySelector('.dialog'), !!document.querySelector('#egress'), !!document.activeElement.closest('#egress')]"),
-        ev("document.getElementById('st-confirm').click(); 0"), until("!!document.querySelector('.dialog')"), wait(400), click("#confirm-ok"), wait(500),
+        *ESC, until_skip("!document.querySelector('.dialog')", 5000), ev("[!!document.querySelector('.dialog'), !!document.querySelector('#egress'), !!document.activeElement.closest('#egress')]"),  # (the confirm fades out slower under glass on a software renderer)
+        ev("document.getElementById('st-confirm').click(); 0"), until("!!document.querySelector('.dialog')"), wait(400), click("#confirm-ok"), until_skip("!document.querySelector('.dialog')", 5000),
         ev("[!!document.querySelector('.dialog'), !!document.querySelector('#egress'), (" + TOASTS + ").includes('Applied.'), [...document.querySelectorAll('.toasts')].map((t) => t.closest('#egress') ? 'in' : 'page')]"),
     ], hash_=LAB, ready="!!document.querySelector('#st-toast')")
     clean(out)

@@ -267,7 +267,8 @@ def test_night_proposals_are_diff_cards_with_why_and_sources_as_text(tmp_path, u
                    "[...c.querySelectorAll('.rc-del, .rc-ins')].map((p) => [p.className, p.textContent])])"),
         N("tags", "[...document.querySelectorAll('.rcard')].map((c) => [...c.querySelectorAll('*')].map((e) => e.tagName.toLowerCase()).filter((t) => !['div', 'span', 'button', 'p', 'svg', 'path', 'kbd', 'del', 'ins', 'circle', 'line', 'polyline', 'rect'].includes(t)))"),
         N("style", "(() => { const d = document.querySelector('.rc-del del'), i = document.querySelector('.rc-ins'); return [getComputedStyle(d).textDecorationLine, getComputedStyle(i).borderLeftWidth, getComputedStyle(i).borderLeftStyle]; })()"),
-        click("button[aria-label^='Create: ']"), wait(700), N("posted", POSTS),
+        click("button[aria-label^='Create: ']"), until("!!(document.querySelector('.rc-panel .rgroup') && document.querySelector('.rc-panel .rgroup').querySelector('.rc-empty'))", 5000), N("posted", POSTS),  # the glass toast makes the fold slower on a software renderer: wait for the redraw, not a time
+        
         N("after", "(() => { const g = document.querySelector('.rc-panel .rgroup'); return [g.querySelector('.board-note').textContent, g.querySelector('.rc-empty').textContent]; })()"),
         N("toast", TOASTS),
     ])
@@ -294,7 +295,7 @@ def test_every_board_of_needs_you_says_when_it_is_empty_and_the_fold_is_remember
     v = view(count=0, more=0, expired=[], receipt_lines=["Forgotten: tabs", "- 2 pages"], guesses=0)
     out = play(tmp_path, url + "#review", [
         stub("/api/review", v), {"op": "reload"}, READY_CARDS,
-        N("done", "(() => { const s = document.querySelector('.rc-done'); return [s.querySelector('h2').textContent, s.querySelector('p').textContent, !!s.querySelector('svg.mascot'), s.querySelector('svg').getAttribute('aria-hidden'), Math.round(s.querySelector('svg').getBoundingClientRect().width), s.className.includes('sheet')]; })()"),
+        N("done", "(() => { const s = document.querySelector('.rc-done'); return [s.querySelector('h2').textContent, s.querySelector('p').textContent, !!s.querySelector('svg.mascot'), s.querySelector('svg').getAttribute('aria-hidden'), Math.round(s.querySelector('svg').getBoundingClientRect().width), s.className.includes('icard')]; })()"),
         N("receipt", "(() => { const b = document.querySelector('#forget-receipt'); return [b.querySelector('h2').textContent, b.querySelector('.board-note').textContent, [...b.querySelectorAll('.rc-receipt, .rc-receipt-list li')].map((p) => p.textContent), b.querySelectorAll('ul').length, Math.round(b.getBoundingClientRect().width)]; })()"),
         N("trigger", "(() => { const t = document.querySelector('.rc-fold-t'); return [t.textContent, t.getAttribute('aria-expanded'), document.querySelectorAll('.rcard').length]; })()"),
         click(".rc-fold-t"), until("!!document.querySelector('.rc-panel[data-open]:not([data-starting-style]) .rgroup')"),
@@ -791,7 +792,7 @@ def test_the_rail_badge_follows_the_count_the_screen_draws(tmp_path, url):
         until("document.querySelector('.rail a[href=\"#review\"]').textContent.trim() === 'Needs you, 1 waiting1'", 6000),  # the answer redraws the screen, then the badge
         N("after", "document.querySelector('.rail a[href=\"#review\"]').textContent.trim()"),
     ])
-    assert out["n"]["badge"] == ["Needs you, 2 waiting2", True] and out["n"]["after"] == "Needs you, 1 waiting1"
+    assert out["n"]["badge"] == ["Needs you, 2 waiting2", False] and out["n"]["after"] == "Needs you, 1 waiting1"  # the count is a plain number in the drawer's holder; no dot when open
     clean(out)
 
 

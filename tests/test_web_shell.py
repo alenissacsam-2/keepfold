@@ -623,7 +623,7 @@ def test_gone_shows_the_alert_banner_makes_the_shell_inert_closes_dialogs_and_th
     out = run_page(tmp_path, f"{base}?t={live.token}{LAB}", [
         until("!!document.querySelector('#st-confirm')"), FIRST_POLL, wait(1000), click("#st-confirm"), until("!!document.querySelector('.dialog')"),
         ev("window.__stub['/api/job'] = 'fail'; document.dispatchEvent(new Event('visibilitychange')); 0"),
-        until("!!document.querySelector('#gone')", 3000), wait(600),
+        until("!!document.querySelector('#gone')", 3000), until_skip("document.querySelector('.dialog') === null", 5000),
         ev("[document.querySelector('.dialog') === null, document.querySelector('#gone').textContent, " + EYES + "]"),
     ], init=[STUB])
     assert out["vals"][4] == [True, "The Keepfold app has stopped. " + server.reopen(), "sleep"]
