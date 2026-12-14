@@ -129,14 +129,16 @@ export function makers(cx: Cx) {
     acts: [dismiss(x.title, '/api/review/import/dismiss', { key: x.key }, 'Dismissed. Both pages stay as they are.')],
   });
   // NUI (D8 10): a night proposal as a diff card, its Why and its chats
-  const NIGHT_ASK: Record<string, string> = { decision: 'Save this decision from your chats?', project: 'Start this project from your chats?' };
+  const NIGHT_ASK: Record<string, string> = { decision: 'Save this decision from your chats?', project: 'Start this project from your chats?',
+    syllabus_topic: 'Add this topic from your syllabus?', syllabus_assessment: 'Add this date from your syllabus?' };
   const night = (p: X): CardSpec => {
     const ask = NIGHT_ASK[p.type] || 'Add this from your chats?';
+    const syl = String(p.type).startsWith('syllabus_');
     const say = (answer: string) => ({ pid: p.pid, answer });
     return {
-      id: `night:${p.pid}`, skip: `night:${p.pid}`, title: ask, label: `${ask} ${p.after}`, where: `from ${chats(p.sources.length)}`,
+      id: `night:${p.pid}`, skip: `night:${p.pid}`, title: ask, label: `${ask} ${p.after}`, where: syl ? 'from your syllabus' : `from ${chats(p.sources.length)}`,
       diff: { before: p.before, after: p.after },
-      lines: [...(p.why ? [`Why: you wrote “${p.why}” in a chat.`] : []), `Sources: ${p.sources.join(', ')}`],
+      lines: [...(p.why ? [syl ? `Why: ${p.why}.` : `Why: you wrote “${p.why}” in a chat.`] : []), `Sources: ${p.sources.join(', ')}`],
       acts: [a('Create', `Create: ${p.after}`, 'y', go('keep', '/api/review/night', say('create'), 'Created.')),
         a('Not now', `Not now: ${p.after}`, 'n', go('dismiss', '/api/review/night', say('dismiss'), 'Dismissed. It will not be suggested again.'))],
     };

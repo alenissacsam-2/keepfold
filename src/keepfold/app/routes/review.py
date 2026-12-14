@@ -42,13 +42,15 @@ class ReviewRoutes:
 
     def _night_cards(self, v, evs: list, view: dict) -> list[dict]:
         """NUI: Review's "From your chats" (D8 §10): the night proposals that wait
-        (night.proposals.pending), none while RR-10 paused them; shown text only, each source
-        as its chat's plain title."""
+        (night.proposals.pending), none of a kind while RR-10 paused its producer (night_pages:
+        decisions and projects; syllabus: syllabus topics and dates); shown text only, each
+        source as its chat's plain title."""
         from keepfold import render
         from keepfold.night import proposals
         from keepfold.vault import VaultError
-        if proposals.PRODUCER in {p["producer"] for p in view["paused"]}:
-            return []
+        off = {p["producer"] for p in view["paused"]}
+        hide = (*(proposals.TYPES if proposals.PRODUCER in off else ()),
+                *(proposals.SYLLABUS if proposals.SYLLABUS_PRODUCER in off else ()))
 
         def title(s: str) -> str:
             try:
@@ -60,7 +62,7 @@ class ReviewRoutes:
                  "after": render.plain(str(p.get("after") or p.get("title") or "")),
                  "why": render.plain(str(p.get("why") or ""), 80),
                  "sources": [title(s) for s in p.get("sources") or ()]}
-                for p in proposals.pending(v, evs)]
+                for p in proposals.pending(v, evs) if p["type"] not in hide]
 
     # ---- UX-B: "#" pages in Chat, related pages beside Review cards ----
     RELATED = 3

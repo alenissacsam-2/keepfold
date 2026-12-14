@@ -214,3 +214,28 @@ def test_review_lists_waiting_proposals_as_shown_text(app, vault):  # noqa: F811
     assert view["more"] >= 1
     status, after, _, _ = _click(app, {"pid": pid, "answer": "dismiss"})
     assert status == 200 and after["night"] == []
+
+
+# ---- G28: a paused producer hides only its own kind of card --------------------------------
+
+@pytest.mark.parametrize("off, shown", [
+    (proposals.PRODUCER, {"syllabus_topic", "syllabus_assessment"}),
+    (proposals.SYLLABUS_PRODUCER, {"decision"}),
+    (None, {"decision", "syllabus_topic", "syllabus_assessment"})])
+def test_a_paused_producer_hides_only_its_own_cards(app, vault, monkeypatch, off, shown):  # noqa: F811
+    from pathlib import Path
+
+    from keepfold import syllabus
+    chat(vault, "c1", SAID)
+    extract.run(Vault(vault))
+    syllabus.propose(Vault(vault), Path(__file__).parent / "fixtures" / "syllabus" / "db.md")
+    real = review.ledger
+
+    def ledger(*a, **k):
+        out = real(*a, **k)
+        if off:
+            out[off] = {**out[off], "paused": True}
+        return out
+    monkeypatch.setattr(review, "ledger", ledger)
+    status, js, _, _ = call(app, "GET", "/api/review")
+    assert status == 200 and {c["type"] for c in js["night"]} == shown

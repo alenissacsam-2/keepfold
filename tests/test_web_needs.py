@@ -289,6 +289,22 @@ def test_night_proposals_are_diff_cards_with_why_and_sources_as_text(tmp_path, u
     clean(out)
 
 
+def test_syllabus_proposals_are_asked_and_explained_as_a_syllabus_not_a_chat(tmp_path, url):
+    """G28: a syllabus topic and a syllabus date draw as cards that say "from your syllabus", with the
+    Why as the proposal states it and no "you wrote ... in a chat"."""
+    night = [{"pid": "s1", "type": "syllabus_topic", "day": "2026-12-05", "before": None, "after": "Normalization", "why": "a heading in your syllabus", "sources": ["Syllabus: DBMS"]},
+             {"pid": "s2", "type": "syllabus_assessment", "day": "2026-12-05", "before": None, "after": "DBMS: Quiz 1", "why": "a dated line in your syllabus", "sources": ["Syllabus: DBMS"]}]
+    out = play(tmp_path, url + "#review", [
+        stub("/api/review", view(night=night, more=2)), {"op": "reload"}, READY_CARDS, *OPEN_MORE,
+        N("cards", "[...document.querySelectorAll('.rcard')].map((c) => [c.querySelector('.rc-title').textContent, c.querySelector('.rc-where').textContent, "
+                   "[...c.querySelectorAll('.rc-sub')].map((s) => s.textContent)])"),
+    ])
+    assert out["n"]["cards"] == [
+        ["Add this topic from your syllabus?", "from your syllabus", ["Why: a heading in your syllabus.", "Sources: Syllabus: DBMS"]],
+        ["Add this date from your syllabus?", "from your syllabus", ["Why: a dated line in your syllabus.", "Sources: Syllabus: DBMS"]]]
+    clean(out)
+
+
 def test_every_board_of_needs_you_says_when_it_is_empty_and_the_fold_is_remembered(tmp_path, url):
     """The empty sentence of each board (app.js 2257-2322), "Done for today" with the mascot and its two
     sentences, the fold's count, the Forgotten receipt, and the open state kept when you leave and come back."""

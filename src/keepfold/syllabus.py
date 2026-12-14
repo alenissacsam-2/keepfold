@@ -269,7 +269,8 @@ def save_source(vault: Vault, found: Found, text: str, name: str) -> str:
         vault.create_note(
             "resource", pid,
             {"title": title, "kind": "resource", "resource_type": "course", "status": "reference",
-             "covers": [], "related": [], "summary": f"Syllabus text imported from {name}"},
+             "covers": [], "related": [],
+             "summary": f"Syllabus text imported from {render.plain(name, 80)}"},
             f"# {title}\n\nImported from {render.plain(name, 80)}; text as read, untrusted.\n\n"
             f"{text}\n")
     return pid
