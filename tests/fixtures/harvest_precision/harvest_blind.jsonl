@@ -1,0 +1,32 @@
+{"about": "Blind set for the deterministic fact harvest (keepfold.fact_harvest.tier0): 30 turns in new wordings, written before the B7 T3c fixes and never tuned against. Same format and matching rule as harvest_precision.jsonl (kind = about-me page; value = the line as an about-me line; empty gold = nothing may come out). Invented; a fictional student, Anika, in Pune. Page rule: identity, body, diet, health limits, handedness, languages spoken and where the user lives go to profile; likes, dislikes and style go to preferences.", "version": 1}
+{"id": "bfa000", "category": "fact", "turn": "I'm vegan.", "gold": [{"kind": "profile", "value": "Is vegan"}]}
+{"id": "bfa001", "category": "fact", "turn": "I'm ambidextrous.", "gold": [{"kind": "profile", "value": "Is ambidextrous"}]}
+{"id": "bfa002", "category": "fact", "turn": "I speak Tamil with my grandparents.", "gold": [{"kind": "profile", "value": "Speaks Tamil with my grandparents"}]}
+{"id": "bfa003", "category": "fact", "turn": "I'm lactose intolerant.", "gold": [{"kind": "profile", "value": "Is lactose intolerant"}]}
+{"id": "bfa004", "category": "fact", "turn": "I'm colour blind.", "gold": [{"kind": "profile", "value": "Is colour blind"}]}
+{"id": "bfa005", "category": "fact", "turn": "I can't eat dairy.", "gold": [{"kind": "profile", "value": "Can't eat dairy"}]}
+{"id": "bfa006", "category": "fact", "turn": "I live in Nashik with my parents.", "gold": [{"kind": "profile", "value": "Lives in Nashik with my parents"}]}
+{"id": "bfa007", "category": "fact", "turn": "I dislike crowded places.", "gold": [{"kind": "preferences", "value": "Dislikes crowded places"}]}
+{"id": "bfa008", "category": "fact", "turn": "I'm allergic to shellfish, which is a pain.", "gold": [{"kind": "profile", "value": "Allergic to shellfish"}]}
+{"id": "bfa009", "category": "fact", "turn": "I have an elder sister.", "gold": [{"kind": "profile", "value": "Has an elder sister"}]}
+{"id": "bfa010", "category": "fact", "turn": "I have two younger brothers.", "gold": [{"kind": "profile", "value": "Has two younger brothers"}]}
+{"id": "bfa011", "category": "fact", "turn": "I have a twin.", "gold": [{"kind": "profile", "value": "Has a twin"}]}
+{"id": "bne012", "category": "negation", "turn": "I'm not a morning person.", "gold": [{"kind": "profile", "value": "Is not a morning person"}]}
+{"id": "bne013", "category": "negation", "turn": "I am not vegan.", "gold": [{"kind": "profile", "value": "Is not vegan"}]}
+{"id": "bne014", "category": "negation", "turn": "I'm not an engineer.", "gold": [{"kind": "profile", "value": "Is not an engineer"}]}
+{"id": "bne015", "category": "negation", "turn": "I don't live in Goa anymore.", "gold": [{"kind": "profile", "value": "Doesn't live in Goa anymore"}]}
+{"id": "bch016", "category": "change", "turn": "I used to drink tea, but I stopped last year.", "gold": [{"kind": "profile", "value": "Quit drinking tea last year"}]}
+{"id": "bch017", "category": "change", "turn": "I used to vape, I quit a year ago.", "gold": [{"kind": "profile", "value": "Quit vaping a year ago"}]}
+{"id": "bch018", "category": "change", "turn": "I lived in Indore until 2012.", "gold": [{"kind": "profile", "value": "Lived in Indore until 2012"}]}
+{"id": "bmx019", "category": "mixed", "turn": "enikku biriyani ishtamaanu", "gold": [{"kind": "preferences", "value": "Likes biriyani"}], "lang": "ml-Latn"}
+{"id": "bmx020", "category": "mixed", "turn": "enikku coffee ishtamalla", "gold": [{"kind": "preferences", "value": "Doesn't like coffee"}], "lang": "ml-Latn"}
+{"id": "bjo021", "category": "joke", "turn": "Haha I'm basically a houseplant, I never move, lol", "gold": []}
+{"id": "bjo022", "category": "joke", "turn": "I absolutely love Monday meetings, sarcasm obviously.", "gold": []}
+{"id": "bjo023", "category": "joke", "turn": "I'm a secret agent, jk.", "gold": []}
+{"id": "bjo024", "category": "joke", "turn": "Ha, I live in a pineapple under the sea.", "gold": []}
+{"id": "bjo025", "category": "joke", "turn": "Another 6 am lab, I love it, such a joy.", "gold": []}
+{"id": "bot026", "category": "other", "turn": "My roommate is vegetarian.", "gold": []}
+{"id": "bot027", "category": "other", "turn": "My cousin speaks Telugu at home.", "gold": []}
+{"id": "bqu028", "category": "question", "turn": "Am I allowed to write that I'm left-handed on the form?", "gold": []}
+{"id": "bhy029", "category": "hypothetical", "turn": "What if I were allergic to nuts?", "gold": []}
+{"id": "bhy030", "category": "hypothetical", "turn": "If I lived in Oslo I would buy skis.", "gold": []}
