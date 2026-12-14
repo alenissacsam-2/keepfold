@@ -161,3 +161,16 @@ def test_every_requirement_has_a_sha256():
             assert re.fullmatch(r" {4}--hash=sha256:[0-9a-f]{64}( \\)?", lines[j]), lines[j]
             j += 1
         assert j > i + 1, lines[i]
+
+
+def test_the_seal_opens_a_real_session_on_its_own_identity_model():
+    # the seal proves CUDA by opening a session, so its embedded model must be a valid graph;
+    # here the env's CPU onnxruntime runs it (the CUDA half was checked by hand on an RTX 4050)
+    np = pytest.importorskip("numpy")
+    ort = pytest.importorskip("onnxruntime")
+    assert 'preload_dlls(directory="")' in pack.SEAL
+    assert 'get_providers()[0] == "CUDAExecutionProvider"' in pack.SEAL
+    ns: dict = {}
+    exec(re.search(r"^IDENTITY = \(.*?\)$", pack.SEAL, re.M | re.S)[0], ns)
+    s = ort.InferenceSession(ns["IDENTITY"], providers=["CPUExecutionProvider"])
+    assert s.run(None, {"x": np.array([2.5], dtype=np.float32)})[0].tolist() == [2.5]

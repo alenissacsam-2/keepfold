@@ -18,19 +18,23 @@ REQUIREMENTS = Path(__file__).with_name("requirements-cuda.txt")
 MARKER = ".complete"
 SEAL_TIMEOUT = 180
 
-# A child that imports the pack the way the worker will: its DLL and library folders first, then
-# onnxruntime from the pack folder itself. A CUDA provider name alone proves little, so the file
-# of the imported module is checked too.
+# A child that imports the pack the way the worker will: onnxruntime from the pack folder itself,
+# then `preload_dlls("")`, which loads the pack's own nvidia DLLs (the provider DLL is loaded with
+# the plain search order, so `os.add_dll_directory` never reaches its cuBLAS dependencies). A CUDA
+# provider name in `get_available_providers` proves nothing, so the seal opens a real session on a
+# one-node Identity model and checks that CUDA holds it.
 SEAL = r"""
-import glob, os, sys
+import os, sys
 pack = sys.argv[1]
 sys.path.insert(0, pack)
-for d in glob.glob(os.path.join(pack, "nvidia", "*", "bin" if os.name == "nt" else "lib")):
-    if os.name == "nt":
-        os.add_dll_directory(d)
 import onnxruntime as ort
 assert os.path.realpath(ort.__file__).startswith(os.path.realpath(pack)), "wrong onnxruntime"
-assert "CUDAExecutionProvider" in ort.get_available_providers(), "no CUDA provider"
+ort.preload_dlls(directory="")
+IDENTITY = (b'\x08\x08\x12\x00:7\n\x10\n\x01x\x12\x01y"\x08Identity\x12\x01gZ\x0f\n\x01x\x12\n'
+            b'\n\x08\x08\x01\x12\x04\n\x02\x08\x01b\x0f\n\x01y\x12\n\n\x08\x08\x01\x12\x04\n\x02'
+            b'\x08\x01B\x04\n\x00\x10\r')
+got = ort.InferenceSession(IDENTITY, providers=["CUDAExecutionProvider", "CPUExecutionProvider"])
+assert got.get_providers()[0] == "CUDAExecutionProvider", "CUDA did not load (see the lines above)"
 print(ort.__version__)
 """
 
