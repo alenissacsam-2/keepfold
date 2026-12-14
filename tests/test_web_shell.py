@@ -983,7 +983,7 @@ def test_the_theme_color_metas_the_motion_durations_and_the_text_wrap_are_in_the
     theme = (SRC / "theme.css").read_text(encoding="utf-8")
     assert "--duration-drawer: 240ms" in theme and "--duration-sheet: 280ms" in theme and "--duration-sheet-out: 200ms" in theme
     assert "h1, h2, h3 { text-wrap: balance; }" in theme and "p { text-wrap: pretty; }" in theme
-    assert theme.count("--glass-bg: rgb(59 55 50 / 0.86)") == 2 and theme.count("--color-ink-soft: #c1baad") == 2
+    assert theme.count("--glass-bg: rgb(59 55 50 / 0.86)") == 2 and theme.count("--color-ink-soft: #c8c1b4") == 2
     assert not re.search(r"--ease-spring", "".join(p.read_text(encoding="utf-8") for p in SRC.glob("*.css") if p.name != "theme.css"))  # never on a button, press, sheet or tab
 
 

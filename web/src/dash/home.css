@@ -54,7 +54,7 @@ kbd {
 }
 .ftime { margin-right: 8px; font-size: var(--text-xs); color: var(--color-ink-soft); }
 /* memory moving: a vermilion dot before an item that is new since the last data (the word "New" is in the text) */
-.fresh-dot { display: inline-block; flex: none; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: var(--color-vermilion); vertical-align: middle; }
+.fresh-dot { display: inline-block; margin-right: 8px; vertical-align: middle; } /* with .dc-dot (paper.css): the 7 px vermilion-ink dot on the field */
 .settle .brow-acts { justify-content: flex-end; }
 
 /* ---- Next up: a real table; the caption is its name, the board's h2 is what the eye reads ---- */
@@ -184,6 +184,5 @@ ul.prose li { margin-bottom: 4px; }
 
 @media (forced-colors: active) {
   .seg-opt input:checked + span, .step-done { forced-color-adjust: none; color: HighlightText; background: Highlight; }
-  .fresh-dot { forced-color-adjust: none; background: Highlight; }
   .brain-slot { border: 1px solid CanvasText; }
 }

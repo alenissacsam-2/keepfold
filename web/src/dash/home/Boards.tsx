@@ -95,7 +95,7 @@ export function FeedBoard() {
     out.push(
       <DashRow key={feedKey(i) + n} className={fresh.has(feedKey(i)) ? 'hrow-new' : undefined} id={i.id} title={i.title} sub={<>{i.detail}<LifecycleChip status={i.status} /></>}
         left={<>
-          {fresh.has(feedKey(i)) && <><span className="fresh-dot" aria-hidden="true" /><span className="visually-hidden">New</span></>}
+          {fresh.has(feedKey(i)) && <><span className="dc-dot fresh-dot" aria-hidden="true" /><span className="visually-hidden">New</span></>}
           {time && <span className="ftime tabular">{time}</span>}
         </>} />,
     );

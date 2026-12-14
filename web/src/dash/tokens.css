@@ -9,18 +9,18 @@
   --duration-sheet-out: 200ms;
 }
 :root[data-theme="dark"] {
-  --color-ink-2: #d7d0c2;
-  --color-ink-soft: #c1baad;
+  --color-ink-2: #ddd6c9;
+  --color-ink-soft: #c8c1b4;
   --color-rail-text-2: #b7b1a6;
-  --color-vermilion-ink: #ff9d84;
+  --color-vermilion-ink: #ffa68f;
   --glass-bg: rgb(59 55 50 / 0.86); /* a floating layer sits lighter than the cards under it */
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --color-ink-2: #d7d0c2;
-    --color-ink-soft: #c1baad;
+    --color-ink-2: #ddd6c9;
+    --color-ink-soft: #c8c1b4;
     --color-rail-text-2: #b7b1a6;
-    --color-vermilion-ink: #ff9d84;
+    --color-vermilion-ink: #ffa68f;
     --glass-bg: rgb(59 55 50 / 0.86);
   }
 }
