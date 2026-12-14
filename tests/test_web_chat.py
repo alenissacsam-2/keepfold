@@ -354,7 +354,7 @@ def test_a_citation_opens_its_passage_as_text_and_folds_again_and_a_locked_one_o
     o = g["open"]
     assert o[:2] == ["region", "Passage 1"] and "Basics" in o[2] and o[2].startswith("note")
     assert o[3] == "A heap keeps the smallest on top. <img src=x>" and o[4] == 0  # text, never markup
-    assert o[5] == ["Open the page in Obsidian", "Close"] and o[6] == "true" and o[7] == "true" and o[8] == "4px"
+    assert o[5] == ["Open the page in Obsidian", "Close"] and o[6] == "true" and o[7] == "true" and o[8] == "5px"
     assert o[9] == ["/api/chat/passage?path=notes%2Fheap.md&at=0&len=10"]
     assert g["folded"] == [False, "false"]
     assert g["obsidian"] == [{"what": "page", "path": "notes/heap.md"}]

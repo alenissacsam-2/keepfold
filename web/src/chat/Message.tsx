@@ -3,6 +3,7 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import { job, post } from '../actions';
 import { Row } from '../Board';
 import Button from '../Button';
+import IndexCard from '../IndexCard';
 import Torn from '../Torn';
 import { api } from '../api';
 import { announce, toast } from '../feedback';
@@ -24,13 +25,13 @@ const skey = (s: Src) => `${s.path}|${s.at || 0}|${s.len || 0}`;
 /** What is still missing, and the button that sets each up (the missing board over the log, and a failed answer's). */
 export function Missing({ keys, why }: { keys: string[]; why?: string | null }) {
   return (
-    <div className="board chat-missing">
+    <IndexCard className="board chat-missing">
       <p className="pad soft">{why || 'Chat needs two things on this computer. Still missing:'}</p>
       {keys.map((k) => {
         const [title, value, help, label] = MISSING[k];
         return <Row key={k} title={title} value={value} sub={help} actions={<Button onClick={() => show('setup', true)}>{label}</Button>} />;
       })}
-    </div>
+    </IndexCard>
   );
 }
 
@@ -283,8 +284,8 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
 export function Failed({ fail }: { fail: Fail }) {
   if (fail.code === 'not_set_up' || fail.code === 'no_local_model') return <Missing keys={[fail.code === 'not_set_up' ? 'embed' : 'llm']} why={fail.message} />;
   return (
-    <div className="board chat-fail" role="group" aria-label="No answer">
+    <IndexCard className="board chat-fail" role="group" aria-label="No answer">
       <Row title={<span className="fail-t"><Torn /> No answer</span>} sub={fail.message} />
-    </div>
+    </IndexCard>
   );
 }

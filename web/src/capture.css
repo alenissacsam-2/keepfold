@@ -1,4 +1,5 @@
-/* Quick capture (R17): one sheet in the hotkey window (560 x 120 CSS px). Tokens come from theme.css. */
+/* Quick capture (R17, R3b): one paper slip in the hotkey window (560 x 120 CSS px): paper ground, a crease-rule border, the typed line on a ruled
+   underline. Tokens come from theme.css. No notch: the window is too short for the rod-hole. */
 body.capture {
   height: 100vh;
   overflow: hidden;
@@ -11,9 +12,9 @@ body.capture {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr);
   column-gap: 14px;
-  align-content: start;
-  padding: 22px 24px 12px;
-  border: 1px solid var(--color-edge);
+  align-content: center;
+  padding: 12px 24px;
+  border: 1px solid var(--color-crease);
 }
 .cap-mascot { margin-top: 8px; }
 .cap-field {
@@ -36,6 +37,7 @@ body.capture {
   font: inherit;
   font-size: var(--text-lg);
   line-height: var(--leading-heading);
+  font-weight: 500;
 }
 #cap::placeholder { color: var(--color-ink-soft); opacity: 1; }
 #cap:focus, #cap:focus-visible { outline: none; } /* the field's rule is the focus mark */
@@ -44,6 +46,7 @@ body.capture {
   font-size: var(--text-xs);
   color: var(--color-ink-soft);
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 /* the hint keeps one colour in every state: the glyph carries the state, and under reduced motion a colour change would still run a 120 ms transition */
 .cap-glyph { display: none; vertical-align: -2px; margin-inline-end: 6px; }
