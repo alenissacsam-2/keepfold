@@ -8,9 +8,9 @@ XNLI only, because ANLI is non-commercial data). Only `keepfold model download n
 Tier R alone, silently. `load` hashes the files again and refuses a mismatch.
 
 `Model` is the `model(pairs) -> list[bool]` seam of `night.nli.run` (with a `revision`). A pair goes
-to the network only when both of its forms are switched on in `GATE` (T4's go/no-go per form;
-none is recorded for Tier M yet, so every form is off). It scores both directions and takes the
-smaller contradiction probability, so a one-way artefact does not flag. The onnxruntime session
+to the network only when both of its forms are switched on in `GATE` (the go/no-go per form of
+docs/benchmarks/contra.md; none passed on 14 Dec 2026, so every form is off). It scores both
+directions and takes the smaller contradiction probability, so a one-way artefact does not flag. The onnxruntime session
 (CPUExecutionProvider only, 2 threads) loads on the first gated pair and `close` drops it.
 """
 
@@ -27,9 +27,9 @@ from keepfold.vault import VaultError
 
 MARKER = ".complete-nli"
 THREADS, MAX_LEN, BATCH = 2, 256, 16  # statements are at most 300 characters
-THRESHOLD = 0.9  # provisional: T4 freezes it on the dev split before any test number
+THRESHOLD = 0.9  # R61 G: no dev threshold met the bar for either spec, so it stays (contra.md)
 FORMS = ("en", "hi-deva", "hi-roman", "ml-mlym", "ml-roman", "zh")
-# a form is on only when T4's model arm met the precision bar on it; none has been run yet
+# a form is on only when the model arm met the bar on it; R61 G (14 Dec 2026): none did, A or B
 GATE: dict[str, bool] = dict.fromkeys(FORMS, False)
 
 MISMATCH = ("The downloaded disagreement model did not match the expected file. Run `keepfold "
