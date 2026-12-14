@@ -1,6 +1,7 @@
 import './theme.css';
 import './mascot.css';
 import './capture.css';
+import { t, tn } from './i18n';
 
 // Quick capture's box (the desktop app's hotkey): one line, Enter saves it through POST /api/capture,
 // Esc or the box losing focus hides it (the text stays for the next open). Text goes in with
@@ -18,11 +19,6 @@ const list = document.getElementById('cap-list') as HTMLElement;
 const sheet = document.querySelector('.cap-sheet') as HTMLElement;
 const SHOW_MS = 1200; // a saved line's result, then the box hides and clears
 const TAG = /(?<![\w:/])\/\/(pref|fact|forget):/i; // tags.TAG's start
-const WHAT = {
-  pref: 'Enter saves it as your preference (//pref)',
-  fact: 'Enter saves it about you (//fact)',
-  forget: 'Enter forgets it about you (//forget)',
-};
 type Hit = { id: string; title: string; excerpt: string; day: string; origin: string };
 let hits: Hit[] = []; // the listed pages of a ? line; [] while no list shows
 let active = 0;
@@ -42,19 +38,25 @@ function theme() {
   else delete html.dataset.theme;
 }
 // what Enter will do with the line as typed now (the server's own three kinds)
+// whole sentences per kind, so a translation can order the words; the hint always ends "Esc closes."
 function what(text: string) {
-  if (text.startsWith('?')) return 'Enter shows what you saved about it';
+  if (text.startsWith('?')) return t('Enter shows what you saved about it. Esc closes.');
   const m = TAG.exec(text);
-  if (m) return WHAT[m[1].toLowerCase() as keyof typeof WHAT];
-  if (/^https?:\/\/\S+$/i.test(text.trim())) return 'Enter saves this link';
-  return 'Enter adds it to today’s journal';
+  if (m) {
+    const kind = m[1].toLowerCase();
+    if (kind === 'pref') return t('Enter saves it as your preference (//pref). Esc closes.');
+    if (kind === 'fact') return t('Enter saves it about you (//fact). Esc closes.');
+    return t('Enter forgets it about you (//forget). Esc closes.');
+  }
+  if (/^https?:\/\/\S+$/i.test(text.trim())) return t('Enter saves this link. Esc closes.');
+  return t('Enter adds it to today’s journal. Esc closes.');
 }
 function say(text: string, kind?: 'ok' | 'bad') {
   if (msg.textContent !== text) msg.textContent = text; // a live region: only a real change is read out
   hint.className = 'cap-hint' + (kind ? ' ' + kind : '');
 }
 const update = () => {
-  if (shown === null) say(`${what(input.value)}. Esc closes.`);
+  if (shown === null) say(what(input.value));
 };
 type Reply = { error?: string; said?: string; hits?: Hit[] };
 async function send(path: string, body: object): Promise<Reply> {
@@ -69,8 +71,8 @@ async function send(path: string, body: object): Promise<Reply> {
   } catch {
     /* no body */
   }
-  if (r.status === 401) throw new Error('This box lost its key. Quit Keepfold and start it again.');
-  if (!r.ok) throw new Error(data.error || `The app answered ${r.status}.`);
+  if (r.status === 401) throw new Error(t('This box lost its key. Quit Keepfold and start it again.'));
+  if (!r.ok) throw new Error(data.error || t('The app answered {status}.', { status: r.status }));
   return data;
 }
 // the box is as tall as its content (the app resizes the window, its top edge fixed); a window that cannot
@@ -98,9 +100,14 @@ const hide = () => {
 function meta(h: Hit) {
   const d = new Date(h.day + 'T12:00');
   const n = Math.round((new Date().setHours(12, 0, 0, 0) - d.getTime()) / 864e5);
-  const when = isNaN(d.getTime()) ? '' : n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 7 ? `${n} days ago`
+  const when = isNaN(d.getTime()) ? '' : n < 7 ? ago(n)
     : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
   return [when, h.origin].filter(Boolean).join(' · ');
+}
+// "today", "yesterday" or "N days ago" (under a week): the words, not the number, are the translation's
+function ago(n: number) {
+  // n < 7 here (meta's branch); a day of 0 or less is today
+  return n <= 0 ? t('today') : n === 1 ? t('yesterday') : tn(n, '{n} day ago', '{n} days ago');
 }
 function mark(i: number) {
   active = i;
@@ -142,12 +149,16 @@ async function recall() {
     const r = await send('/api/capture/recall', { q });
     if (input.value !== asked) return; // edited meanwhile: that answer is stale
     if (!r.hits?.length) {
-      shown = 'Nothing saved matches that yet.';
+      shown = t('Nothing saved matches that yet.');
       say(shown);
     } else {
       show(r.hits);
       const n = r.hits.length;
-      shown = `${n} saved ${n === 1 ? 'page matches' : 'pages match'}. Up and Down choose, Enter opens, Esc closes.`;
+      shown = tn(
+        n,
+        '{n} saved page matches. Up and Down choose, Enter opens, Esc closes.',
+        '{n} saved pages match. Up and Down choose, Enter opens, Esc closes.',
+      );
       say(shown);
       fit();
     }
@@ -236,6 +247,11 @@ const opened = () => {
 window.addEventListener('focus', opened);
 document.addEventListener('visibilitychange', opened);
 window.addEventListener('storage', theme);
+// the English in capture.html paints first; these swap in the language table's text
+document.title = t('Quick capture');
+input.placeholder = t('A thought, a link, or //fact: …');
+input.setAttribute('aria-label', t('Quick capture'));
+list.setAttribute('aria-label', t('Pages you saved'));
 theme();
 update();
 input.focus();
