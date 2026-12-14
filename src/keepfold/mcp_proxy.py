@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import re
 import socket
 import sys
@@ -174,19 +175,47 @@ class _Child:
     close). Why a child: the SDK's stdio server is bound to this process's stdin and stdout, which
     the relay owns; a thread would need its own stream adapter (what the brain has) for no gain.
     The child inherits the cwd and environment, so its context is the proxy's own, and it ends on
-    its stdin's EOF if this process dies. Its server speaks the same MCP lines as the brain's."""
+    its stdin's EOF if this process dies. Its server speaks the same MCP lines as the brain's.
+
+    A pipe has no read timeout, so a thread reads the child's stdout into a queue and `readline`
+    waits on that queue for the time `settimeout` set: a silent child (still loading the SDK under
+    load, or hung) ends the replay with a TimeoutError instead of blocking the session for ever,
+    and nothing waits on the pipe itself, so a child that cannot be killed (Windows: its launcher
+    dies, the real python stays) cannot hold a lock on it."""
 
     def __init__(self, p):
-        self.p, self.f, self.s = p, p.stdout, self
+        self.p, self.f, self.s = p, self, self
+        self.timeout: float | None = None
+        self.q: queue.SimpleQueue[bytes] = queue.SimpleQueue()
+        threading.Thread(target=self._pump, daemon=True, name="keepfold-mcp-child").start()
+
+    def _pump(self) -> None:
+        try:
+            while line := self.p.stdout.readline(LINE_MAX + 1):
+                self.q.put(line)
+        except (OSError, ValueError):
+            pass
+        self.q.put(b"")
+        try:
+            self.p.stdout.close()  # here, not in close(): this thread holds the buffer's lock
+        except OSError:
+            pass
+
+    def readline(self, n: int = -1) -> bytes:
+        try:
+            line = self.q.get(timeout=self.timeout)
+        except queue.Empty:
+            raise TimeoutError("the child server did not answer") from None
+        if not line:
+            self.q.put(b"")  # the end stays the end
+        return line
 
     def sendall(self, data: bytes) -> None:
         self.p.stdin.write(data)
         self.p.stdin.flush()
 
     def settimeout(self, t) -> None:
-        # shortcut: a pipe has no read timeout, so a hung child hangs the replay; add a watchdog
-        # when that matters
-        pass
+        self.timeout = t
 
     def shutdown(self, how) -> None:
         try:
@@ -197,11 +226,10 @@ class _Child:
     def close(self) -> None:
         import subprocess
 
-        for f in (self.p.stdin, self.p.stdout):
-            try:
-                f.close()
-            except OSError:
-                pass
+        try:
+            self.p.stdin.close()
+        except OSError:
+            pass
         try:
             self.p.wait(3)
         except subprocess.TimeoutExpired:
@@ -402,9 +430,13 @@ class _Relay:
                     return False
             return False
 
-    def _await(self, conn, key: str):
-        """The server's answer to request `key`, other lines dropped; None when the stream ends."""
+    def _await(self, conn, key: str, end: float):
+        """The server's answer to request `key`, other lines dropped; None when the stream ends,
+        a TimeoutError when `end` passes (a socket's timeout is per read: lines that never answer
+        `key` must not keep it for ever)."""
         while line := conn.f.readline(LINE_MAX + 1):
+            if time.monotonic() > end:
+                raise TimeoutError("no answer in time")
             if len(line) > LINE_MAX or not line.endswith(b"\n"):
                 return None
             m, k = _parse(line)
@@ -417,17 +449,18 @@ class _Relay:
         when the tool list differs."""
         try:
             conn.s.settimeout(REPLAY_S)
+            end = time.monotonic() + REPLAY_S
             if self.init is not None:
                 line, key = self.init
                 conn.s.sendall(line)
-                if (m := self._await(conn, key)) is None or "error" in m:
+                if (m := self._await(conn, key, end)) is None or "error" in m:
                     return False
                 if self.inited is not None:
                     conn.s.sendall(self.inited)
                 if self.tools is not None:
                     conn.s.sendall(proto.line({"jsonrpc": "2.0", "id": PROBE,
                                                "method": "tools/list"}))
-                    got = self._await(conn, json.dumps(PROBE))
+                    got = self._await(conn, json.dumps(PROBE), end)
                     if got is not None and (sig := _sig(got)) is not None and sig != self.tools:
                         self.tools = sig
                         self.out.write(proto.line({
@@ -435,7 +468,8 @@ class _Relay:
                         self.out.flush()
             conn.s.settimeout(None)
             return True
-        except (OSError, ValueError):
+        except (OSError, ValueError) as e:  # TimeoutError is an OSError: a silent server
+            log.warning("the replay on the new server failed (%s)", type(e).__name__)
             return False
 
 

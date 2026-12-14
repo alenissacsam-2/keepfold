@@ -545,8 +545,11 @@ def test_older_proxy_falls_back_inproc(root, brains, monkeypatch):
 
 def _kill_tree(pid):
     if os.name == "nt":
-        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True,
-                       creationflags=NO_WINDOW)
+        try:  # a cleanup must never hang a worker: taskkill can stall under load
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True,
+                           creationflags=NO_WINDOW, timeout=30)
+        except subprocess.TimeoutExpired:
+            pass
     else:
         os.kill(pid, signal.SIGKILL)
 
@@ -568,9 +571,13 @@ def _stop_brain(root):
 
 
 @pytest.mark.slow
-def test_real_brain_process_killed_then_next_call_succeeds(tmp_path, brain_env):
+def test_real_brain_process_killed_then_next_call_succeeds(tmp_path, brain_env, monkeypatch):
     """A real brain process is killed (taskkill /T or SIGKILL): the proxy starts another, the
     session continues, and the next call is answered. The seconds it took are printed."""
+    # this test is about the kill, not the spawn speed: a loaded box (-n 8 plus builders) needs
+    # far more than the product's 3 s for a brain process and a child server to load the SDK
+    monkeypatch.setattr(brain_client, "SPAWN_WAIT_S", 60.0)
+    monkeypatch.setattr(mcp_proxy, "REPLAY_S", 100.0)
     root = tmp_path / "mini"
     shutil.copytree(FIXTURES / "vault_mini", root)
     try:
@@ -590,10 +597,36 @@ def test_real_brain_process_killed_then_next_call_succeeds(tmp_path, brain_env):
         took = time.perf_counter() - t
         assert got["result"]["structuredContent"]["hits"]
         print(f"failover: brain killed to next answer {took:.2f} s")
-        assert took < 60
+        assert took < 110
         assert h.close() == 0
     finally:
         _stop_brain(root)
+
+
+def test_a_child_that_never_answers_ends_the_replay_at_its_cap(monkeypatch):
+    """The in-process fallback is a child on pipes, and a pipe has no read timeout: a child that
+    never answers the replayed initialize (hung, or still loading under load) must end the
+    replay at REPLAY_S, kill the child and end the session with 1, not block the relay for ever."""
+    monkeypatch.setattr(mcp_proxy, "REPLAY_S", 0.5)
+    one, kids = Scripted(), []
+
+    def reopen(no_brain):
+        kids.append(subprocess.Popen(  # reads its stdin and says nothing
+            [sys.executable, "-c", "import sys; sys.stdin.buffer.read()"], stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, creationflags=NO_WINDOW))
+        return mcp_proxy._Child(kids[-1]), True
+    h = Harness(one.conn, reopen)
+    h.handshake()
+    t = time.monotonic()
+    one.die()
+    try:
+        assert h.done.wait(30), "the replay on a silent child never ended"
+        assert h.code == [1] and time.monotonic() - t < 20
+        assert len(kids) == 1 and kids[0].wait(10) is not None  # the child was ended too
+    finally:
+        for p in kids:
+            p.kill()
+            p.wait(10)
 
 
 def test_main_wires_the_failover(root, brain_env, monkeypatch):
