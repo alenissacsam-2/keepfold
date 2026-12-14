@@ -86,7 +86,8 @@ Read this with care. Measure (a) is 100% for every rival because they serve ever
 
 ## Rerun
 
-    export MEMLIFE_RIVALS=D:/tmp/rivals            # or any folder; the venvs below go under it
+    export MEMLIFE_RIVALS=~/memlife-rivals          # any folder; the venvs below go under it
+    # on Windows the venv python is Scripts/python.exe; on macOS and Linux, bin/python
     export MEM0_TELEMETRY=False
     uv venv --python 3.12 $MEMLIFE_RIVALS/mem0
     uv pip install --python $MEMLIFE_RIVALS/mem0/Scripts/python.exe --only-binary :all: --exclude-newer 2026-11-20T00:00:00Z "mem0ai==2.2.1" "fastembed==0.9.1"
