@@ -138,6 +138,7 @@ Run these in any terminal. From a source checkout, prefix `uv run`.
 | Command | What it does |
 |---|---|
 | `keepfold today` | Prints today's plan |
+| `keepfold cram [test]` | A one-page cram sheet for a dated test, to print the night before ([below](#cram-sheet-before-a-test)): `--out <file>` writes it, `--json` prints JSON |
 | `keepfold app` | The Keepfold app in your browser (stops after 30 minutes idle); `--window` opens it in its own window with a tray icon, as the **Keepfold** shortcut does on Windows; `--safe` is read-only (no background work, no changes), for backing up or exporting when the app misbehaves |
 | `keepfold brief` | Your brief, teaching contract and Today |
 | `keepfold dashboard` | Opens the Keepfold app's home, starting the app if needed, and rewrites `index.md` |
@@ -583,6 +584,41 @@ Once a local model runs (Ollama or LM Studio; Qwen 3.5 2B is enough), talk with 
 `keepfold syllabus <file>` reads a syllabus or timetable (`.pdf`, `.docx`, `.ics`, `.md` or `.txt`) and proposes what it finds: a topic for each heading (`Week 3: Normalization`) and a dated item for each exam, midterm, quiz, test, viva, practical, or assignment or project that is due. It prints each proposal and writes none of them as a topic or an assessment. Open Keepfold's Review, find them under *From your chats*, and press Create on the ones you want (Not now drops one, and it does not come back). A topic becomes a concept under a domain named for the course. An item becomes a pending assessment.
 
 Dates are never guessed silently. A date with no year takes the year the file uses, and the line says so. An ambiguous one such as `03/04` is kept as the file wrote it: the assessment is created with no date, and you add it. Running the command again on the same file adds nothing new. Everything is read on this computer, with no network and no model; the file's text is saved as one resource page so every proposal can quote it.
+
+
+### Cram sheet before a test
+
+The night before a test, `keepfold cram` prints a one-page sheet for the nearest pending test dated today or later (`keepfold cram <test page id>` picks another one, `--out cram.md` writes a file instead of printing, `--json` prints the data). Print it from any Markdown viewer. The tests are the pages in `assessments/`; a test with no date, a past date or a result is never picked on its own.
+
+The sheet holds the test's concepts, weakest first, at most 25 (it says how many were left out, always the ones you know best). Keepfold finds them in the pages you already have: the test's `tests:` map (concepts, areas or domains), its `tested_concepts:` and `concepts:` links, and the concepts a track links when that track links the test. A test made from a syllabus has none of these until you add them; the sheet then says how. For each concept you get its level and how much you should still recall today, the first two lines of your note, the last two answers you got wrong or half right, and one question to test yourself with, always one you were already asked (a plain "explain it from memory" when none was). Everything is worked out when you run the command from your notes and answers. It adds no page, no answer and no setting, and your note text is shown as plain words, with no links, pictures or HTML.
+
+A sample, from the test notes folder Keepfold's own tests use:
+
+```
+# Cram sheet: Acme OA
+
+**2026-11-20** · 5 days to go · 2 of 2 concepts, weakest first
+
+## 1. Two pointers
+
+Level: Learning · recall 71%
+
+- Move the pointer on the smaller side.
+- Missed (wrong): When do the pointers stop? You said: When they are equal
+
+- [ ] Test yourself: When do the pointers stop?
+
+## 2. Array basics
+
+Level: Learning · recall 84%
+
+- [ ] Test yourself: What does an index point to?
+
+---
+Made by `keepfold cram` on 2026-11-15 from your notes and answers; levels worked out now, nothing was changed.
+```
+
+With no pending test, it says so and how to add one: `keepfold log assessment <id> --outcome pending --date YYYY-MM-DD --kind exam`.
 
 ---
 

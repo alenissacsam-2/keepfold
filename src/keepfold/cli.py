@@ -21,6 +21,7 @@ import typer
 
 from keepfold import atomic, levels, planner, render, seams, taint, vault_format
 from keepfold import backup as backup_mod
+from keepfold import cram as cram_mod
 from keepfold import dashboard as dashboard_mod
 from keepfold import doctor as doctor_mod
 from keepfold import pocket as pocket_mod
@@ -5006,3 +5007,22 @@ def pocket_import(path: Annotated[Path | None, typer.Argument(
                   vault: VaultOpt = None) -> None:
     """Log the grades you filled in as review answers."""
     typer.echo(pocket_mod.summary(pocket_mod.import_(_vault(vault), path)))
+
+
+@app.command("cram")
+@_errors
+def cram_cmd(test: Annotated[str | None, typer.Argument(
+                 help="The test's page id (default: the nearest pending test from today).")] = None,
+             out: Annotated[Path | None, typer.Option(
+                 help="Write the sheet to this file instead of printing it.")] = None,
+             as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+             vault: VaultOpt = None) -> None:
+    """A one-page cram sheet for a dated test: its concepts, weakest first. Changes nothing."""
+    v = _vault(vault)
+    s = cram_mod.sheet(v, test)
+    text = cram_mod.render_json(s) if as_json else cram_mod.render_md(s)
+    if out is None:
+        typer.echo(text, nl=False)
+        return
+    cram_mod.write(v, out, text)
+    typer.echo(f"{len(s['concepts'])} concepts written to {out.name}")
