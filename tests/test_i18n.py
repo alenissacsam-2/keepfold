@@ -65,6 +65,17 @@ def python_keys() -> set[str]:
                        and any(a.name.endswith("i18n") for a in n.names))
                    for n in ast.walk(tree)):
             continue
+        # module-level NAME = "text" or NAME = {k: "text"}, for t(NAME) and t(NAME[k])
+        consts: dict[str, str | list[str]] = {}
+        for n in tree.body:
+            if not (isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)):
+                continue
+            v = n.value
+            if isinstance(v, ast.Constant) and isinstance(v.value, str):
+                consts[n.targets[0].id] = v.value
+            elif isinstance(v, ast.Dict) and v.values and all(
+                    isinstance(x, ast.Constant) and isinstance(x.value, str) for x in v.values):
+                consts[n.targets[0].id] = [x.value for x in v.values]
         for n in ast.walk(tree):
             if not isinstance(n, ast.Call):
                 continue
@@ -73,7 +84,13 @@ def python_keys() -> set[str]:
                     else f.attr if isinstance(f, ast.Attribute) else "")
             lits = [a.value for a in n.args
                     if isinstance(a, ast.Constant) and isinstance(a.value, str)]
-            if name == "t" and n.args and lits[:1]:
+            a0 = n.args[0] if n.args else None
+            if name == "t" and isinstance(a0, ast.Name) and isinstance(consts.get(a0.id), str):
+                out.add(consts[a0.id])
+            elif (name == "t" and isinstance(a0, ast.Subscript) and isinstance(a0.value, ast.Name)
+                  and isinstance(consts.get(a0.value.id), list)):
+                out.update(consts[a0.value.id])
+            elif name == "t" and n.args and lits[:1]:
                 out.add(lits[0])
             elif name == "tc" and len(lits) >= 2:
                 out.add(f"{lits[0]}::{lits[1]}")
@@ -153,11 +170,13 @@ def test_real_language_files_pass_the_rules(code):
     assert check_table(code, load(code), known, glossary()) == []
 
 
-def test_real_files_are_partial_metadata_only():
+def test_real_files_metadata():
+    """English is the keys, so en.json stays metadata only; hi and ml grow to full drafts (W4)."""
     assert real_langs() == ["en", "hi", "ml"]
-    for code in real_langs():
+    assert list(load("en")) == ["@meta"] and load("en")["@meta"]["coverage"] == "partial"
+    for code in ("hi", "ml"):
         t = load(code)
-        assert list(t) == ["@meta"] and t["@meta"]["coverage"] == "partial"
+        assert t["@meta"]["coverage"] == ("full" if len(t) > 1 else "partial")
     assert load("hi")["@meta"]["plural_one"] == [0, 1]
     assert load("ml")["@meta"]["plural_one"] == [1]
 
@@ -209,9 +228,12 @@ def test_python_key_scan_reads_literals(tmp_path, monkeypatch):
     mod = tmp_path / "m.py"
     mod.write_text("from keepfold.i18n import t, tn, tc\n"
                    "t('Quit'); tc('button', 'Open'); tn(n, '{n} page', '{n} pages')\n"
-                   "t(var)\n", encoding="utf-8")
+                   "t(var)\n"
+                   "SAVES = ('Recent ' 'saves')\nFIX = {'a': 'Setup → Notes folder.'}\n"
+                   "t(SAVES); t(FIX[k])\n", encoding="utf-8")
     monkeypatch.setitem(python_keys.__globals__, "SRC", tmp_path)
-    assert python_keys() == {"Quit", "button::Open", "{n} page | {n} pages"}
+    assert python_keys() == {"Quit", "button::Open", "{n} page | {n} pages", "Recent saves",
+                             "Setup → Notes folder."}
 
 
 def test_plural_one_agrees_with_intl():
