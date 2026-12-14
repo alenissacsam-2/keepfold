@@ -231,3 +231,27 @@ def test_the_font_faces_are_the_four_files_by_unicode_range_and_font_display_swa
     assert sans == '"Mona Sans", "Anek Devanagari", "Anek Malayalam", system-ui, sans-serif'
     css = re.sub(r"/\*.*?\*/", "", THEME.read_text(encoding="utf-8"), flags=re.S)
     assert "index.css" not in css and "http" not in css  # no package index, no CDN
+
+
+def test_indic_typography_is_keyed_on_the_page_script_and_english_rules_are_untouched():
+    """G19 L1: leading, heading leading, tracking reset and long-word wrapping hang on
+    html[data-script=indic]; no page-level :lang(hi)/:lang(ml) rule is left in theme.css."""
+    theme = THEME.read_text(encoding="utf-8")
+    root = _find(":root")
+    assert root["--leading-indic"] == "1.7" and root["--leading-heading-indic"] == "1.4"
+    css = re.sub(r"/\*.*?\*/", "", theme, flags=re.S)
+    assert ":lang(" not in css
+    blocks = [(re.sub(r"\s+", " ", s), d) for _, s, d in _blocks(theme)]
+    assert ('[data-script="indic"] body', {"line-height": "var(--leading-indic)"}) in blocks
+    indic = [(s, d) for s, d in blocks if s.startswith('html[data-script="indic"]')]
+    assert any("line-height" in d and "h1" in s and "--leading-heading-indic" in d["line-height"] for s, d in indic)
+    assert any(d.get("white-space") == "normal" and d.get("overflow-wrap") == "anywhere" for s, d in indic)
+    reset = " ".join(s for s, d in indic if d.get("letter-spacing") == "normal")
+    for f in SRC.rglob("*.css"):
+        for _, sel, d in _blocks(f.read_text(encoding="utf-8")):
+            if d.get("letter-spacing", "normal") not in ("normal", "0"):
+                for one in re.sub(r"\s+", " ", sel).split(","):
+                    assert one.strip() in reset, (f.name, one)  # tracking needs an Indic reset
+    # the content-language rule stays on :lang(); the summary no longer inherits the page leading
+    lib = (SRC / "dash" / "library.css").read_text(encoding="utf-8")
+    assert ".rd-sum { font-size: var(--text-md); line-height: var(--leading-body); }" in lib

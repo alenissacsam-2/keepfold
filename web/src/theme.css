@@ -129,6 +129,7 @@
   --leading-body: 1.5;
   --leading-heading: 1.2;
   --leading-indic: 1.7;      /* Devanagari and Malayalam need room for matras and conjuncts */
+  --leading-heading-indic: 1.4; /* headings over two lines: stacked matras must not clip */
   --focus-ring: var(--color-ink);
   color-scheme: light;
 }
@@ -273,7 +274,7 @@
   }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
-  :lang(hi), :lang(ml) {
+  [data-script="indic"] body {
     line-height: var(--leading-indic);
   }
   :focus-visible {
@@ -292,4 +293,25 @@
     /* no transitions at all: a duration on every element made instant changes (a focus edge) transition */
     transition-property: none !important;
   }
+}
+
+/* ---- Indic pages (html[data-script=indic], set per language in i18n): body leading is the
+   page rule in @layer base; headings and tight UI text, tracking and long words are reset here.
+   Unlayered with an html prefix so they beat the class rules they override. English is untouched. ---- */
+html[data-script="indic"] :is(
+  h1, h2, h3, .dialog-title, .dsheet-title, #welcome .dsheet-title, .msheet-title, .topbar-title, .slip-title,
+  .board-band h2, .board-band h3, .rg-band h2, .rc-done h2, .rc-title, .r3-banner h2, .r3-spaces-h, .r3-hit-t,
+  .xcol h3, .help h2, .dmore h2, .dpanel .dhead > h1, .you-h, .id-h, .st-h, .st-h3, .tl-wh, .tl-wd, .tl-wn,
+  .hero-g, .rd-head h2, .reader h3:not(.rd-md *), .vchip, .rc-chip, .chip-state, .date-label
+) {
+  line-height: var(--leading-heading-indic);
+}
+/* tracking breaks conjunct clusters */
+html[data-script="indic"] :is(.callno, .dpanel .dhead > h1, #welcome .dsheet-title) {
+  letter-spacing: normal;
+}
+/* Malayalam words of 20+ characters: chips and labels wrap instead of overflowing */
+html[data-script="indic"] :is(.vchip, .rc-chip, .life-chip, .life-badge, .sp-badge, .cn-tag, .chip-guess, .kind, .dgreet, .help-sections th) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
