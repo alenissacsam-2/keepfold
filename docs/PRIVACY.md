@@ -117,6 +117,8 @@ These measures lower the risk; they do not remove it. Review changes to your `me
 - Watched folders and Zotero keep their files. Keepfold remembers each watched file's path, so an unchanged file is not read again; a file that changes comes in again without the forgotten text (the forget list below), so delete it there or stop watching its folder.
 - Your own pages that still mention it: Keepfold leaves what you wrote and lists those pages.
 
+`keepfold verify-forgotten` checks the result: it reads the notes folder and `~/.keepfold` (never writing, never going online) for a string you type at a hidden prompt, and says where any copy is left or that none is in those places; it also lists what it cannot see (git history, backups, sync history, other apps' copies, swap, freed disk space).
+
 A forget cannot be undone.
 
 ## Browsing
