@@ -883,13 +883,16 @@ def test_axe_finds_nothing_serious_in_the_folded_rail_the_job_line_a_toast_and_a
     state = lambda js: {"op": "eval", "js": js + "; 0", "skip": True}  # noqa: E731
     out = run_page(tmp_path, url + LAB, [
         until("!!document.querySelector('#st-toast')"), state(_axe_script()),
+        # Business fades in over 160 ms at boot: a mid-fade read blends its label with the ink and fails contrast on a slow runner
+        until_skip("[...document.querySelectorAll('.rail-biz')].every((e) => e.getAnimations().length === 0)"),
         ev(AXE_RUN),  # the rail open, Needs you counted, Business shown
         click(".rail-btn[aria-label='Fold the rail']"), wait(200), ev(AXE_RUN),  # folded: icon only, dot on the icon
         state("window.__stub['/api/job'] = " + _job(progress={"step": 3, "steps": 5, "label": "checking titles", "done": 42, "total": 100, "pct": 42, "overall": 48, "eta_s": 130})
               + "; document.dispatchEvent(new Event('visibilitychange'))"),
         until("document.querySelector('#jobline').hasAttribute('data-determinate')", 3000),
-        click("#st-toast"), wait(500), ev(AXE_RUN),  # a stepped job line and a toast
-        click("#st-error"), wait(500), ev(AXE_RUN),  # an error toast: every axe rule is on
+        # one toast and nothing left of the one it replaced (limit 1: the old one leaves aria-hidden with its close button still in the tree until its 160 ms out is done)
+        click("#st-toast"), until_skip("document.querySelectorAll('.toast').length === 1 && document.getAnimations().every((a) => !(a.effect.target && a.effect.target.closest && a.effect.target.closest('.toast')))"), ev(AXE_RUN),  # a stepped job line and a toast
+        click("#st-error"), until_skip("document.querySelectorAll('.toast').length === 1 && !document.querySelector('.toast[data-ending-style]') && document.getAnimations().every((a) => !(a.effect.target && a.effect.target.closest && a.effect.target.closest('.toast')))"), ev(AXE_RUN),  # an error toast: every axe rule is on
         click("#st-hold"), until("!!document.querySelector('.dialog')"), wait(600), ev(AXE_RUN),  # an open hold dialog
         key("Escape", "Escape", 27), wait(400), click(".toast-x"), wait(600),
         {"op": "viewport", "w": 320, "h": 700}, wait(400), ev(AXE_RUN),  # the top bar
