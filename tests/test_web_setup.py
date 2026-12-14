@@ -617,8 +617,8 @@ def test_local_model_step_installed_models_use_this_one_and_test_and_model_names
     p = llm_step(base, model={"installed": inst}, test={"done": False, "model": "qwen/qwen3.5-2b", "runner": "lmstudio"})
     out = page(tmp_path, url, sp(p, **{"/api/llm/settings": {}, "/api/llm/test": {"job": True}}), [
         act(OPEN_ALL), wait(700), ev(RO("#step-llm") + ".slice(0, 2)"), ev("document.querySelectorAll('#step-llm img').length"),
-        click(f"#step-llm [aria-label='Use this one: {evil}']"), wait(400), ev("[window.__posts, " + TOASTS + "]"),
-        click("#step-llm [aria-label^='Test: Qwen']"), wait(300), ev("window.__posts.slice(-1)"),
+        click(f"#step-llm [aria-label='Use this one: {evil}']"), until_skip("window.__posts.length > 0 && " + TOASTS + ".length > 0", 4000), ev("[window.__posts, " + TOASTS + "]"),
+        click("#step-llm [aria-label^='Test: Qwen']"), until_skip("window.__posts.length > 1", 4000), ev("window.__posts.slice(-1)"),
         ev("document.querySelector('#step-llm .pad.soft').textContent"),
     ])
     clean(out)
