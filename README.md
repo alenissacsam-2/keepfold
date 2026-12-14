@@ -411,6 +411,10 @@ The first script writes [docs/benchmarks/results.json](docs/benchmarks/results.j
 Measured on 2026-12-04 at commit `44fbd6e`, on AMD Ryzen 7 7435HS (16 logical cores), Windows-11-10.0.26300-SP0, Python 3.14.0; each time is the median of 3 runs. The processor was 50% busy before the runs (median of the samples; other programs were running), so these times are likely slower than on an idle machine.
 <!-- /numbers:machine -->
 
+### What it costs a chat in tokens
+
+- A chat's first message gets a prime of about 800 characters at the median (around 200 tokens), over 10 first messages on a made-up vault. The cap is 2,000 characters. Each chat also pays once for Keepfold's tool list: 14,306 characters for Studying and 10,903 for the other profiles. All token figures are estimates (characters divided by 4), not counts from a tokenizer. The tables are in [docs/benchmarks/tokens.md](docs/benchmarks/tokens.md). [docs/benchmarks/tokens-rivals.md](docs/benchmarks/tokens-rivals.md) sets six rival memory tools beside them, and we counted those sizes from their source code and did not run them.
+
 ### Start-up and indexing
 
 When an AI app starts Keepfold, it can call Keepfold's tools once the MCP server has answered its first message. The first time Keepfold opens a vault it builds a search index of every note; after that it starts from a saved snapshot and reads only the notes that changed. Script: [scripts/bench_index.py](scripts/bench_index.py) (a vault with the mix of note kinds and lengths of a real one).
