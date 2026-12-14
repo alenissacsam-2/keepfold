@@ -8,6 +8,7 @@ import Mascot from './Mascot';
 import { post } from './actions';
 import { savePulse, toast } from './feedback';
 import { reduced } from './hooks';
+import { t, tn, tr } from './i18n';
 import { app } from './state';
 import { createStore, useStore } from './store';
 import './cards.css';
@@ -29,6 +30,7 @@ export type CardSpec = {
   id: string; // React key and data-key
   skip?: string; // the id S adds to `skipped`; none: S only moves on
   kind?: string; // the 12.5 px line: the board's name
+  since?: string; // the date a line was suggested (YYYY-MM-DD): the Recent chip reads it, never the sub text
   where?: string;
   title: string;
   label?: string; // aria-label when it is not the title
@@ -165,8 +167,8 @@ export function useCardRoot(root: RefObject<HTMLElement | null>) {
 }
 
 /* ---- the pieces ---- */
-const GUESS_TIP = 'A guess Keepfold made: not confirmed by you';
-export const GuessChip = () => <span className="rc-chip" role="img" title={GUESS_TIP} aria-label={GUESS_TIP}>Guess</span>;
+const GUESS_TIP = t('A guess Keepfold made: not confirmed by you');
+export const GuessChip = () => <span className="rc-chip" role="img" title={GUESS_TIP} aria-label={GUESS_TIP}>{t('Guess')}</span>;
 
 // a button's keycap is drawn by CSS (data-key), so it is not part of the button's text: axe and
 // speech control (WCAG 2.5.3) read the label alone
@@ -175,7 +177,7 @@ export function KeysHelp() {
   const K = ({ k }: { k: string }) => <kbd className="keycap">{k}</kbd>;
   return (
     <p className="rc-help">
-      Keys: <K k="J" /> and <K k="K" /> move between cards, <K k="Y" /> approve, <K k="N" /> dismiss, <K k="R" /> retire, <K k="S" /> skip.
+      {tr('Keys: {j} and {k} move between cards, {y} approve, {n} dismiss, {r} retire, {s} skip.', { j: <K k="J" />, k: <K k="K" />, y: <K k="Y" />, n: <K k="N" />, r: <K k="R" />, s: <K k="S" /> })}
     </p>
   );
 }
@@ -219,13 +221,13 @@ export function ReviewCard({ c }: { c: CardSpec }) {
         <div className="rc-diff">
           {c.diff.before && (
             <p className="rc-del">
-              <span className="visually-hidden">Before: </span>
+              <span className="visually-hidden">{t('Before:')} </span>
               <span aria-hidden="true" className="rc-mark">−</span>
               <del>{c.diff.before}</del>
             </p>
           )}
           <p className="rc-ins">
-            <span className="visually-hidden">After: </span>
+            <span className="visually-hidden">{t('After:')} </span>
             <span aria-hidden="true" className="rc-mark">+</span>
             <ins>{c.diff.after}</ins>
           </p>
@@ -235,11 +237,11 @@ export function ReviewCard({ c }: { c: CardSpec }) {
       {c.body}
       {c.related && c.related.length > 0 && (
         <p className="rc-sub rc-rel">
-          Related:{' '}
+          {t('Related:')}{' '}
           {c.related.map((p, i) => (
             <span key={i}>
               {i > 0 && ', '}
-              <Button variant="quiet" className="rc-link" aria-label={`${p.title}, open in Obsidian`} onClick={() => post('/api/open', { what: 'page', path: p.path })}>
+              <Button variant="quiet" className="rc-link" aria-label={t('{title}, open in Obsidian', { title: p.title })} onClick={() => post('/api/open', { what: 'page', path: p.path })}>
                 {p.title}
               </Button>
             </span>
@@ -286,7 +288,7 @@ export function MoreFold({ n, children }: { n: number; children: ReactNode }) {
     <Collapsible.Root className="rc-fold" open={open} onOpenChange={(o) => more.set({ open: o })}>
       <Collapsible.Trigger className="btn btn-secondary rc-fold-t">
         <ChevronRight className="rc-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
-        More, only if you want ({n})
+        {t('More, only if you want ({n})', { n })}
       </Collapsible.Trigger>
       <Collapsible.Panel className="rc-panel">
         <div className="rc-panel-in"><div className="rc-panel-pad">{children}</div></div>
@@ -297,17 +299,17 @@ export function MoreFold({ n, children }: { n: number; children: ReactNode }) {
 
 /** Today's 5 or Done for today (todayBoard, app.js 2154): the view's `today` keys as cards, skips left out. */
 export function TodayBoard({ cards, guesses, extra }: { cards: CardSpec[]; guesses: number; extra?: ReactNode }) {
-  const gs = guesses > 0 ? `${guesses} guess${guesses === 1 ? '' : 'es'}` : null;
-  const waiting = guesses > 0 ? `, ${guesses} ${guesses === 1 ? 'is a guess' : 'are guesses'}` : '';
+  const gs = guesses > 0 ? tn(guesses, '{n} guess', '{n} guesses') : null;
+  const waiting = guesses > 0 ? `, ${tn(guesses, '{n} is a guess', '{n} are guesses')}` : '';
   if (!cards.length) {
     return (
       <>
         <IndexCard as="section" className="rc-done" aria-labelledby="today5-h">
           <Mascot state="sleep" size={56} />
           <div>
-            <h2 id="today5-h">Done for today</h2>
+            <h2 id="today5-h">{t('Done for today')}</h2>
             {gs && <span className="board-note">{gs}</span>}
-            <p>Nothing else needs you. Keepfold saves and tidies the rest itself.</p>
+            <p>{t('Nothing else needs you. Keepfold saves and tidies the rest itself.')}</p>
           </div>
         </IndexCard>
         {extra}
@@ -316,7 +318,7 @@ export function TodayBoard({ cards, guesses, extra }: { cards: CardSpec[]; guess
   }
   return (
     <>
-      <Group id="today5" title="Today’s 5" note={`${cards.length} waiting${waiting}`}>
+      <Group id="today5" title={t('Today’s 5')} note={`${t('{n} waiting', { n: cards.length })}${waiting}`}>
         <KeysHelp />
         {cards.map((c) => <ReviewCard key={c.id} c={c} />)}
       </Group>

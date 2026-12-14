@@ -2,6 +2,7 @@ import type { ReactNode, Ref } from 'react';
 import { State } from '../Board';
 import Torn from '../Torn';
 import IndexCard from '../IndexCard';
+import { t } from '../i18n';
 import '../r3d.css';
 
 /* R3d: the card, the lifecycle chip and the empty line that Status, What AI apps were told, the notes folder, About you,
@@ -34,8 +35,8 @@ export function Card({ title, note, action, id, className, boxRef, headRef, chil
 
 export type Life = 'queued' | 'searchable' | 'forming' | 'done' | 'delayed' | 'failed';
 const LIFE: Record<Life, ['ok' | 'warn' | 'off' | 'bad', string]> = {
-  queued: ['off', 'Queued'], searchable: ['ok', 'Searchable now'], forming: ['warn', 'Forming'],
-  done: ['ok', 'Done'], delayed: ['warn', 'Delayed'], failed: ['bad', 'Failed'],
+  queued: ['off', t('Queued')], searchable: ['ok', t('Searchable now')], forming: ['warn', t('Forming')],
+  done: ['ok', t('Done')], delayed: ['warn', t('Delayed')], failed: ['bad', t('Failed')],
 };
 export const LifeChip = ({ k }: { k: Life }) => <span className="life-chip" data-life={k}><State s={LIFE[k][0]} word={LIFE[k][1]} /></span>;
 

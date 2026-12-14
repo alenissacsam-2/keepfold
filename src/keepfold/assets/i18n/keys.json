@@ -240,9 +240,11 @@
   },
   "A guess Keepfold made: not confirmed by you": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
+      "src/cards.tsx",
       "src/dash/you/You.tsx"
     ],
     "plural": false
@@ -347,6 +349,15 @@
     ],
     "plural": false
   },
+  "AI apps do not get this line until you keep it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "About you": {
     "where": [
       "app",
@@ -435,6 +446,33 @@
     ],
     "plural": false
   },
+  "Add this date from your syllabus?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Add this from your chats?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Add this topic from your syllabus?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Add your history": {
     "where": [
       "app"
@@ -453,6 +491,24 @@
     ],
     "plural": false
   },
+  "Added to your core lines.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Added to your preferences.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Adding {name}…": {
     "where": [
       "app"
@@ -468,6 +524,15 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "After:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/cards.tsx"
     ],
     "plural": false
   },
@@ -558,6 +623,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "An AI app wrote this line in me/{page}, and it holds a command to run: {what}. AI apps don't get it until you keep it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -699,6 +773,51 @@
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Approve": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Approve all": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "Approve all {n} repeated corrections": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "Approve: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Approved.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -910,6 +1029,15 @@
     ],
     "plural": false
   },
+  "Before:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/cards.tsx"
+    ],
+    "plural": false
+  },
   "Better at meaning, and at Hindi, Malayalam and many other languages.": {
     "where": [
       "app"
@@ -952,6 +1080,24 @@
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Both hold": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Both hold: {a} and {b}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -1231,6 +1377,24 @@
     ],
     "plural": false
   },
+  "Changed outside Keepfold": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "Changed outside Keepfold: keep? me/{page}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Changed since your last copy": {
     "where": [
       "app"
@@ -1436,6 +1600,15 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Choose a topic for {n} in {area}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -2108,12 +2281,31 @@
     ],
     "plural": false
   },
+  "Core": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Core lines": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Corrections you repeat": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx",
+      "src/screens/review.tsx"
     ],
     "plural": false
   },
@@ -2141,6 +2333,60 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Create": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Create a Projects topic for your {count} coding sessions?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Create the topic: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Create: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Created and filed.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Created.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -2186,6 +2432,15 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Cut for space in {cut} of the {seen} primes that offered it, in the last {window} primes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -2252,6 +2507,15 @@
     ],
     "plural": false
   },
+  "Decisions in your commits": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
   "Decisions to revisit": {
     "where": [
       "dash"
@@ -2266,6 +2530,7 @@
       "app"
     ],
     "files": [
+      "src/screens/card.tsx",
       "src/setup/life.ts"
     ],
     "plural": false
@@ -2342,6 +2607,60 @@
     ],
     "plural": false
   },
+  "Dismiss": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Dismiss: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Dismissed. Both pages stay as they are.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Dismissed. It will not be flagged again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Dismissed. It will not be suggested again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Dismissed. Nothing was changed.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Do something slow": {
     "where": [
       "app"
@@ -2394,6 +2713,7 @@
     ],
     "files": [
       "src/screens/browse.tsx",
+      "src/screens/card.tsx",
       "src/screens/setup.tsx",
       "src/screens/tonight.tsx",
       "src/setup/history.tsx",
@@ -2404,9 +2724,11 @@
   },
   "Done for today": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
+      "src/cards.tsx",
       "src/dash/study/Study.tsx"
     ],
     "plural": false
@@ -2685,6 +3007,15 @@
     ],
     "plural": false
   },
+  "Ended {until}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "English first.": {
     "where": [
       "app"
@@ -2803,6 +3134,24 @@
     ],
     "plural": false
   },
+  "Every playbook is still served.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "Every playbook reached an AI app lately.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
   "Every saved chat is deleted from this computer. This cannot be undone.": {
     "where": [
       "app"
@@ -2904,6 +3253,15 @@
     ],
     "plural": false
   },
+  "Expiring": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/r3a.tsx"
+    ],
+    "plural": false
+  },
   "Export": {
     "where": [
       "app"
@@ -2949,6 +3307,7 @@
       "src/Board.tsx",
       "src/dash/study/Study.tsx",
       "src/lastaction.tsx",
+      "src/screens/card.tsx",
       "src/screens/connect.tsx",
       "src/screens/tonight.tsx",
       "src/setup/history.tsx",
@@ -2971,6 +3330,33 @@
     ],
     "files": [
       "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "File all": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "File all {count} under {area}?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "File these {count} under {hub}?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -3000,6 +3386,15 @@
       "src/screens/tonight.tsx"
     ],
     "plural": true
+  },
+  "Filed.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
   },
   "Files": {
     "where": [
@@ -3235,12 +3630,48 @@
     ],
     "plural": false
   },
+  "Forget it": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Forget it: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Forget this chat?": {
     "where": [
       "app"
     ],
     "files": [
       "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Forgotten": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "Forgotten everywhere Keepfold keeps it. The receipt is at the top of Needs you.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -3258,6 +3689,7 @@
       "app"
     ],
     "files": [
+      "src/screens/card.tsx",
       "src/setup/life.ts"
     ],
     "plural": false
@@ -3323,6 +3755,15 @@
     ],
     "files": [
       "src/dash/reader/Reader.tsx"
+    ],
+    "plural": false
+  },
+  "From your chats": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
     ],
     "plural": false
   },
@@ -3608,6 +4049,15 @@
     ],
     "plural": false
   },
+  "Goals": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Got it": {
     "where": [
       "app"
@@ -3656,9 +4106,11 @@
   },
   "Guess": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
+      "src/cards.tsx",
       "src/dash/you/You.tsx"
     ],
     "plural": false
@@ -3881,6 +4333,15 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Imported notes you edited": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
     ],
     "plural": false
   },
@@ -4219,6 +4680,15 @@
     ],
     "plural": false
   },
+  "Keep": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Keep Keepfold running when you sign in (it saves chats as you go).": {
     "where": [
       "app"
@@ -4246,6 +4716,33 @@
     ],
     "plural": false
   },
+  "Keep and pin: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Keep both": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Keep both: {a} and {b}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Keep chat history": {
     "where": [
       "app"
@@ -4255,12 +4752,93 @@
     ],
     "plural": false
   },
+  "Keep first": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Keep first: only {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Keep it": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Keep it out": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Keep it out: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Keep it: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Keep second": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Keep second: only {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Keep your notes folder’s history in git (lets you undo sessions; uses more disk as it grows)": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Keep: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -4580,6 +5158,24 @@
     ],
     "plural": false
   },
+  "Kept and pinned: AI apps get it first.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Kept both.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Kept in": {
     "where": [
       "dash"
@@ -4589,12 +5185,84 @@
     ],
     "plural": false
   },
+  "Kept one; the other is retired.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Kept out: the line moved to Past.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Kept, but only on your private pages.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Kept.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Kept. AI apps get the line again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Kept. AI apps get the line from now on.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Kept. Asked again in 60 days.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Kept. Earlier results no longer count.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Keys: {j} and {k} move between cards, {y} approve, {n} dismiss, {r} retire, {s} skip.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/cards.tsx"
     ],
     "plural": false
   },
@@ -4699,6 +5367,15 @@
     ],
     "plural": false
   },
+  "Last confirmed {since}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Last done {when}": {
     "where": [
       "app"
@@ -4796,6 +5473,15 @@
     ],
     "files": [
       "src/dash/brain/host.ts"
+    ],
+    "plural": false
+  },
+  "Left as they are. Keepfold will not suggest these again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -4933,6 +5619,45 @@
     ],
     "files": [
       "src/dash/you/MindMirror.tsx"
+    ],
+    "plural": false
+  },
+  "Lines that may conflict": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx",
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "Lines that may disagree": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx",
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "Lines that may steer an AI": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx",
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "Lines you asked to forget": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
     ],
     "plural": false
   },
@@ -5160,6 +5885,15 @@
     ],
     "plural": false
   },
+  "Matched \"{word}\"": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Matched against what Keepfold gave {client} in its last {calls}. The reply was not saved.": {
     "where": [
       "app"
@@ -5343,6 +6077,15 @@
     ],
     "plural": false
   },
+  "More, only if you want ({n})": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/cards.tsx"
+    ],
+    "plural": false
+  },
   "Most linked": {
     "where": [
       "dash"
@@ -5511,6 +6254,24 @@
     ],
     "plural": false
   },
+  "New topic: {name} (provisional name) ({n}), under {area}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "New topic: {name} ({n}), under {area}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "New visits come in on their own while Keepfold runs.": {
     "where": [
       "app"
@@ -5612,6 +6373,24 @@
     ],
     "plural": false
   },
+  "No AI app was served it in the last {calls} calls Keepfold keeps (since {since}); last changed {changed}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "No AI app was served it in the last {calls} calls Keepfold keeps; last changed {changed}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "No answer": {
     "where": [
       "app"
@@ -5684,6 +6463,15 @@
     ],
     "plural": false
   },
+  "No chats wait for a topic.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
   "No chats yet. Ask something to start one.": {
     "where": [
       "app"
@@ -5711,6 +6499,15 @@
     ],
     "plural": false
   },
+  "No decisions found in your commits.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
   "No decisions left to revisit.": {
     "where": [
       "dash"
@@ -5726,6 +6523,15 @@
     ],
     "files": [
       "src/dash/ideas/Ideas.tsx"
+    ],
+    "plural": false
+  },
+  "No edited imports.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
     ],
     "plural": false
   },
@@ -5753,6 +6559,69 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "No line changed outside Keepfold.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "No line is crowded out.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "No line is past its end date.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "No line looks like an instruction to an AI.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "No line matched": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "No lines seem to conflict.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "No lines seem to disagree.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
     ],
     "plural": false
   },
@@ -5901,6 +6770,15 @@
     ],
     "plural": false
   },
+  "No repeated corrections found.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
   "No rule names this app, so it gets what “Any other app” gets. Changing a chip adds a rule for “{name}”.": {
     "where": [
       "app"
@@ -6018,6 +6896,15 @@
     ],
     "plural": false
   },
+  "None of these": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "None of what Keepfold gave {client} recently matches this reply. The reply may come from the app's own memory or the model itself.": {
     "where": [
       "app"
@@ -6033,6 +6920,33 @@
     ],
     "files": [
       "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "Not a clash": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Not a clash: {a} and {b}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Not asked again for 6 months.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -6119,6 +7033,24 @@
     ],
     "plural": false
   },
+  "Not now": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Not now: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Not read yet: the first pass runs within 10 minutes.": {
     "where": [
       "app"
@@ -6134,6 +7066,15 @@
     ],
     "files": [
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Not served: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -6252,6 +7193,15 @@
     ],
     "plural": false
   },
+  "Nothing else needs you. Keepfold saves and tidies the rest itself.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/cards.tsx"
+    ],
+    "plural": false
+  },
   "Nothing from last night. When the Night shift files or reads your chats, it shows here the next morning.": {
     "where": [
       "app"
@@ -6267,6 +7217,15 @@
     ],
     "files": [
       "src/dash/brain/host.ts"
+    ],
+    "plural": false
+  },
+  "Nothing from your chats yet. Decisions and projects the Night shift finds in your chats wait here the morning after.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
     ],
     "plural": false
   },
@@ -6303,6 +7262,15 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing is waiting.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
     ],
     "plural": false
   },
@@ -6415,6 +7383,15 @@
     ],
     "plural": false
   },
+  "Nothing to check this month.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
   "Nothing to check yet. Check again in a moment.": {
     "where": [
       "app"
@@ -6430,6 +7407,15 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing to forget.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
     ],
     "plural": false
   },
@@ -6723,6 +7709,7 @@
     ],
     "files": [
       "src/dash/brain/Inspector.tsx",
+      "src/makers.tsx",
       "src/palette.ts",
       "src/screens/setup.tsx"
     ],
@@ -6843,6 +7830,15 @@
     ],
     "plural": false
   },
+  "Open in Obsidian: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Open loops": {
     "where": [
       "dash"
@@ -6882,6 +7878,24 @@
     ],
     "plural": false
   },
+  "Open page": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Open page: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Open private folder in Obsidian": {
     "where": [
       "app"
@@ -6915,7 +7929,8 @@
       "app"
     ],
     "files": [
-      "src/palette.ts"
+      "src/palette.ts",
+      "src/screens/review.tsx"
     ],
     "plural": false
   },
@@ -7202,6 +8217,16 @@
     ],
     "plural": false
   },
+  "Past their end date": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx",
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
   "Paste a reply from {client} that surprised you": {
     "where": [
       "app"
@@ -7310,6 +8335,15 @@
     ],
     "plural": false
   },
+  "Personality": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Pick a day to list its pages.": {
     "where": [
       "dash"
@@ -7355,6 +8389,24 @@
     ],
     "plural": false
   },
+  "Pin to Core": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Pin to Core: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Pinned and muted": {
     "where": [
       "app"
@@ -7388,6 +8440,33 @@
     ],
     "files": [
       "src/dash/brain/Growth.tsx"
+    ],
+    "plural": false
+  },
+  "Playbook": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Portrait": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Preferences": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -7526,16 +8605,19 @@
     ],
     "files": [
       "src/dash/you/You.tsx",
+      "src/makers.tsx",
       "src/screens/xray.tsx"
     ],
     "plural": false
   },
   "Projects": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
-      "src/dash/brain/model.ts"
+      "src/dash/brain/model.ts",
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -7598,6 +8680,7 @@
       "app"
     ],
     "files": [
+      "src/screens/card.tsx",
       "src/setup/life.ts"
     ],
     "plural": false
@@ -7674,6 +8757,16 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Rarely reach your apps: still worth keeping?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx",
+      "src/screens/review.tsx"
     ],
     "plural": false
   },
@@ -7782,7 +8875,8 @@
       "app"
     ],
     "files": [
-      "src/palette.ts"
+      "src/palette.ts",
+      "src/screens/r3a.tsx"
     ],
     "plural": false
   },
@@ -7858,6 +8952,15 @@
     ],
     "plural": false
   },
+  "Related:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/cards.tsx"
+    ],
+    "plural": false
+  },
   "Release notes": {
     "where": [
       "app"
@@ -7900,6 +9003,7 @@
     ],
     "files": [
       "src/chat/Composer.tsx",
+      "src/makers.tsx",
       "src/screens/browse.tsx",
       "src/screens/connect.tsx",
       "src/setup/common.tsx"
@@ -7912,6 +9016,51 @@
     ],
     "files": [
       "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
+  "Remove: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Removed. AI apps do not get it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Rename": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Rename: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Replaced": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/r3a.tsx"
     ],
     "plural": false
   },
@@ -8119,8 +9268,27 @@
       "app"
     ],
     "files": [
+      "src/makers.tsx",
       "src/screens/about.tsx",
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Retire the line you meant": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Retire: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -8142,12 +9310,30 @@
     ],
     "plural": false
   },
+  "Retired.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Retired. AI apps no longer get this line.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Retired. The page stays; tag it playbook again to bring it back.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -8393,6 +9579,7 @@
     ],
     "files": [
       "src/ShellStory.tsx",
+      "src/makers.tsx",
       "src/screens/about.tsx",
       "src/screens/browse.tsx",
       "src/screens/connect.tsx",
@@ -8442,6 +9629,15 @@
     ],
     "files": [
       "src/dash/brain/Brain.tsx"
+    ],
+    "plural": false
+  },
+  "Save this decision from your chats?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -8508,6 +9704,15 @@
     ],
     "plural": false
   },
+  "Save: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Saved": {
     "where": [
       "app",
@@ -8536,6 +9741,15 @@
     ],
     "plural": false
   },
+  "Saved as a decision.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Saved as {title}": {
     "where": [
       "app"
@@ -8545,12 +9759,22 @@
     ],
     "plural": false
   },
+  "Saved {since}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Saved.": {
     "where": [
       "app"
     ],
     "files": [
       "src/ShellStory.tsx",
+      "src/makers.tsx",
       "src/screens/about.tsx",
       "src/screens/browse.tsx",
       "src/screens/business.tsx",
@@ -8675,6 +9899,7 @@
       "app"
     ],
     "files": [
+      "src/screens/card.tsx",
       "src/setup/life.ts"
     ],
     "plural": false
@@ -8887,6 +10112,33 @@
     ],
     "plural": false
   },
+  "Set aside": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Set aside {count} tiny or repeated chat? | Set aside {count} tiny or repeated chats?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": true
+  },
+  "Set aside. Nothing was deleted.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Set by the rule for apps named “{rule}”, shared with {apps}.": {
     "where": [
       "app"
@@ -9001,6 +10253,7 @@
       "app"
     ],
     "files": [
+      "src/makers.tsx",
       "src/sections.ts"
     ],
     "plural": false
@@ -9249,6 +10502,15 @@
     ],
     "plural": false
   },
+  "Show the {n}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Show what {client} got": {
     "where": [
       "app"
@@ -9431,6 +10693,15 @@
     ],
     "plural": false
   },
+  "Sources: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Space": {
     "where": [
       "app"
@@ -9541,6 +10812,15 @@
     ],
     "plural": false
   },
+  "Start this project from your chats?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Start: {name}": {
     "where": [
       "app"
@@ -9634,6 +10914,53 @@
     ],
     "plural": false
   },
+  "Still how you do this?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx",
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "Still true": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Still true: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Still true?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx",
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "Still your goal?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Stop": {
     "where": [
       "app"
@@ -9699,6 +11026,16 @@
     ],
     "plural": false
   },
+  "Stopped serving this playbook": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx",
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
   "Stopped. What was read is saved, and the next import goes on from there.": {
     "where": [
       "app"
@@ -9752,6 +11089,15 @@
     "files": [
       "src/ShellStory.tsx",
       "src/state.ts"
+    ],
+    "plural": false
+  },
+  "Suggested {since}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -9815,6 +11161,15 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Teaching rule": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -10313,6 +11668,24 @@
     ],
     "plural": false
   },
+  "This line in me/{page} holds invisible characters: {what}. Keep it out, or Keep it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "This line in me/{page} looks like an instruction to an AI: {what}. Keep it out, or Keep it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "This notes folder is in a temporary folder": {
     "where": [
       "app"
@@ -10398,6 +11771,15 @@
     ],
     "plural": false
   },
+  "Today’s 5": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/cards.tsx"
+    ],
+    "plural": false
+  },
   "Today’s wrap-up": {
     "where": [
       "app"
@@ -10444,6 +11826,15 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Topic name": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -10867,11 +12258,13 @@
   },
   "Unsorted chats": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
       "src/dash/brain/Toolbar.tsx",
-      "src/dash/brain/model.ts"
+      "src/dash/brain/model.ts",
+      "src/screens/review.tsx"
     ],
     "plural": false
   },
@@ -11111,6 +12504,15 @@
     ],
     "plural": false
   },
+  "Voice": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Waiting": {
     "where": [
       "app"
@@ -11162,6 +12564,16 @@
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Waiting for your approval": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx",
+      "src/screens/review.tsx"
     ],
     "plural": false
   },
@@ -11772,6 +13184,24 @@
     ],
     "plural": false
   },
+  "Why: you wrote “{why}” in a chat.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Why: {why}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "Windows can empty it at any time. Use Change folder to pick your real notes folder.": {
     "where": [
       "app"
@@ -11954,6 +13384,24 @@
     ],
     "plural": false
   },
+  "You keep coming back to this. Pin it to Core?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "You told {count} chats: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "YouTube month": {
     "where": [
       "dash"
@@ -12050,6 +13498,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Your edited page {page} is kept; the changed file came in as {new}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -12212,6 +13669,15 @@
     ],
     "files": [
       "src/dash/you/You.tsx"
+    ],
+    "plural": false
+  },
+  "a page says something newer took its place.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/r3a.tsx"
     ],
     "plural": false
   },
@@ -12614,6 +14080,24 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "from your syllabus": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "from {chats}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -13114,6 +14598,15 @@
     ],
     "plural": false
   },
+  "or: {line} ({where})": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "page added | pages added": {
     "where": [
       "app"
@@ -13159,6 +14652,15 @@
     ],
     "plural": false
   },
+  "past its end date or due for a check within 14 days.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/r3a.tsx"
+    ],
+    "plural": false
+  },
   "preferences": {
     "where": [
       "app"
@@ -13179,10 +14681,12 @@
   },
   "private": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
-      "src/dash/brain/model.ts"
+      "src/dash/brain/model.ts",
+      "src/makers.tsx"
     ],
     "plural": false
   },
@@ -13384,6 +14888,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "touched in the last 7 days.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/r3a.tsx"
     ],
     "plural": false
   },
@@ -13744,6 +15257,15 @@
     ],
     "plural": false
   },
+  "{label}: {title}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
   "{matches}. Also searched: {list}": {
     "where": [
       "app"
@@ -14063,6 +15585,15 @@
     ],
     "plural": true
   },
+  "{n} chat | {n} chats": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": true
+  },
   "{n} concept keeps slipping: simplify its note. | {n} concepts keep slipping: simplify their notes.": {
     "where": [
       "dash"
@@ -14137,12 +15668,30 @@
     ],
     "plural": true
   },
+  "{n} guess | {n} guesses": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/cards.tsx"
+    ],
+    "plural": true
+  },
   "{n} hour ago | {n} hours ago": {
     "where": [
       "app"
     ],
     "files": [
       "src/ago.ts"
+    ],
+    "plural": true
+  },
+  "{n} is a guess | {n} are guesses": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/cards.tsx"
     ],
     "plural": true
   },
@@ -14218,6 +15767,24 @@
       "src/dash/brain/Legend.tsx"
     ],
     "plural": true
+  },
+  "{n} need you. Clear them and the box sleeps.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "{n} needs you. Clear it and the box sleeps.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/review.tsx"
+    ],
+    "plural": false
   },
   "{n} note | {n} notes": {
     "where": [
@@ -14397,6 +15964,15 @@
     ],
     "plural": true
   },
+  "{n} waiting": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/cards.tsx"
+    ],
+    "plural": false
+  },
   "{n} website | {n} websites": {
     "where": [
       "dash"
@@ -14574,6 +16150,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "{title}, open in Obsidian": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/cards.tsx"
     ],
     "plural": false
   },
