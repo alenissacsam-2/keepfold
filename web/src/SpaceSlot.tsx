@@ -2,6 +2,7 @@
    only for the business edition with more than one space (a student or a normal install, or a team with one space, never sees it).
    The answer of /api/business carries `spaces: [{ id, name, access, count }]`; the choice is kept in localStorage
    (keepfold-space) until the server has a per-space call. The same choices are palette actions ("Switch space"). */
+import { t } from './i18n';
 import { Select } from '@base-ui/react/select';
 import { Check, ChevronDown } from 'lucide-react';
 import { useEffect } from 'react';
@@ -25,7 +26,7 @@ export default function SpaceSlot({ className }: { className?: string }) {
   return (
     <div className={className ?? 'space-slot'}>
       <Select.Root value={st.space || st.spaces[0].id} items={items} onValueChange={(v) => v && setSpace(v)}>
-        <Select.Trigger className="select space-trigger" aria-label="Space">
+        <Select.Trigger className="select space-trigger" aria-label={t('Space')}>
           <Select.Value />
           <Select.Icon><ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" /></Select.Icon>
         </Select.Trigger>

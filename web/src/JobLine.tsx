@@ -1,3 +1,5 @@
+import { t } from './i18n';
+import { jobWordText } from './job';
 import { useEffect, useRef, type CSSProperties } from 'react';
 import Button from './Button';
 import Torn from './Torn';
@@ -38,11 +40,11 @@ export default function JobLine() {
     >
       <span id="job-name" className="job-name">
         {v?.kind === 'bad' && <Torn />}
-        {j ? (j.running ? j.name : `${j.name}: ${v.word}`) : 'Nothing running.'}
+        {j ? (j.running ? j.name : t('{name}: {word}', { name: j.name, word: jobWordText(v.word) })) : t('Nothing running.')}
       </span>
       <span id="job-line" className="job-text">{p ? stepText(p) : j?.running ? j.line : ''}</span>
-      <span id="job-time" className="job-time">{j ? `${Math.round(j.seconds)} s` : ''}</span>
-      <Button id="job-cancel" hidden={!(j?.running && j.cancellable)} onClick={cancelJob}>Cancel</Button>
+      <span id="job-time" className="job-time">{j ? t('{n} s', { n: Math.round(j.seconds) }) : ''}</span>
+      <Button id="job-cancel" hidden={!(j?.running && j.cancellable)} onClick={cancelJob}>{t('Cancel')}</Button>
       {v?.kind === 'running' && <span className="job-bar" aria-hidden="true" />}
     </div>
   );

@@ -16,6 +16,7 @@ import WelcomeDialog from './setup/welcome';
 import { Announcer, ConfirmHost, ToastHost, ToastProvider } from './feedback';
 import { flash } from './eyes';
 import { useMedia } from './hooks';
+import { t } from './i18n';
 import { poll } from './job';
 import { boot, route } from './route';
 import { useStore } from './store';
@@ -71,7 +72,7 @@ export default function App() {
             h1?.scrollIntoView({ block: 'start' });
           }}
         >
-          Skip to the section
+          {t('Skip to the section')}
         </a>
         <div className="shell" data-rail={rail.open ? 'open' : 'folded'}>
           <div inert={!!gone} className="rail-slot">

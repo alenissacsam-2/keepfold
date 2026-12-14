@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { Check } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import Button from './Button';
@@ -9,23 +10,23 @@ export default function CopyButton({ text, label = 'Copy', variant = 'secondary'
   text: () => string | Promise<string>; label?: string; variant?: 'primary' | 'secondary' | 'quiet'; fail?: string | (() => void); onDone?: () => void;
 }) {
   const [done, setDone] = useState(false);
-  const t = useRef(0);
-  useEffect(() => () => clearTimeout(t.current), []);
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <Button
       variant={variant}
       onClick={() => Promise.resolve().then(text).then((s) => navigator.clipboard.writeText(s)).then(
         () => {
-          announce('Copied');
+          announce(t('Copied'));
           onDone?.();
           setDone(true);
-          clearTimeout(t.current);
-          t.current = window.setTimeout(() => setDone(false), 1500);
+          clearTimeout(timer.current);
+          timer.current = window.setTimeout(() => setDone(false), 1500);
         },
         () => (typeof fail === 'function' ? fail() : toast.error(fail)),
       )}
     >
-      {done ? <><Check size={16} strokeWidth={1.75} aria-hidden="true" />Copied</> : label}
+      {done ? <><Check size={16} strokeWidth={1.75} aria-hidden="true" />{t('Copied')}</> : label}
     </Button>
   );
 }

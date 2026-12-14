@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { useLayoutEffect, useRef, type FocusEvent } from 'react';
 import { Board } from './Board';
 import Button from './Button';
@@ -66,7 +67,7 @@ export default function Section({ id }: { id: SectionId }) {
     body = null;
   } else if (entry.error) {
     body = (
-      <Board title="Not available" action={<Button onClick={reload}>Try again</Button>}>
+      <Board title={t('Not available')} action={<Button onClick={reload}>{t('Try again')}</Button>}>
         <p className="pad">{entry.error}</p>
       </Board>
     );

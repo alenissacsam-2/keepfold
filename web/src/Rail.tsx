@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { Monitor, Moon, PanelLeftClose, PanelLeftOpen, Power, Search, Sun } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import DrawerFront from './DrawerFront';
@@ -44,7 +45,7 @@ export function useRail() {
   };
 }
 
-const needsName = (n: number) => `Needs you, ${n} waiting`;
+const needsName = (n: number) => t('Needs you, {n} waiting', { n });
 
 function Eyes({ size }: { size: number }) {
   return (
@@ -70,7 +71,7 @@ function Item({ id, folded }: { id: NavId; folded: boolean }) {
   };
   // open: a drawer front (the label in its holder, the count a plain number); the name is always "Needs you, N waiting"
   // (the label plus the hidden words), so it holds the visible words
-  if (!folded) return <DrawerFront size="rail" label={meta.title} srText={needs ? `, ${review} waiting` : undefined} count={needs ? review : undefined} current={current} {...go} />;
+  if (!folded) return <DrawerFront size="rail" label={meta.title} srText={needs ? t(', {n} waiting', { n: review }) : undefined} count={needs ? review : undefined} current={current} {...go} />;
   // folded: a plate with the section's icon; the pulled one is greige
   return (
     <Tip label={needs ? needsName(review) : meta.title}>
@@ -80,7 +81,7 @@ function Item({ id, folded }: { id: NavId; folded: boolean }) {
           {needs && <span className="rail-dot rail-dot-corner" aria-hidden="true" />}
         </span>
         <span className="visually-hidden">{meta.title}</span>
-        {needs && <span className="visually-hidden">, {review} waiting</span>}
+        {needs && <span className="visually-hidden">{t(', {n} waiting', { n: review })}</span>}
       </a>
     </Tip>
   );
@@ -120,14 +121,14 @@ export function ThemeToggle() {
   const { day, mode, set, toggle } = useTheme();
   return (
     <>
-      <IconButton label={day ? 'Switch to the night theme' : 'Switch to the day theme'} onClick={toggle}>
+      <IconButton label={day ? t('Switch to the night theme') : t('Switch to the day theme')} onClick={toggle}>
         <span className="swap" data-day={day}>
           <Sun className="i-sun" size={20} strokeWidth={1.75} aria-hidden="true" />
           <Moon className="i-moon" size={20} strokeWidth={1.75} aria-hidden="true" />
         </span>
       </IconButton>
       {mode !== 'system' && (
-        <IconButton label="Follow the system theme" onClick={() => set('system')}>
+        <IconButton label={t('Follow the system theme')} onClick={() => set('system')}>
           <Monitor size={20} strokeWidth={1.75} aria-hidden="true" />
         </IconButton>
       )}
@@ -136,25 +137,26 @@ export function ThemeToggle() {
 }
 
 // The three-way choice (the More sheet): System, Light, Dark. System removes the stored choice.
-const MODES: [ThemeMode, string][] = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
+const MODES: ThemeMode[] = ['system', 'light', 'dark'];
+const modeName = (m: ThemeMode) => (m === 'light' ? t('Light') : m === 'dark' ? t('Dark') : t('System'));
 export function ThemeChoice() {
   const { mode, set } = useTheme();
   return (
-    <div className="theme-choice" role="radiogroup" aria-label="Theme" data-i={MODES.findIndex(([m]) => m === mode)}>
-      {MODES.map(([m, label]) => (
-        <button key={m} type="button" role="radio" aria-checked={mode === m} className="theme-opt" onClick={() => set(m)}>{label}</button>
+    <div className="theme-choice" role="radiogroup" aria-label={t('Theme')} data-i={MODES.indexOf(mode)}>
+      {MODES.map((m) => (
+        <button key={m} type="button" role="radio" aria-checked={mode === m} className="theme-opt" onClick={() => set(m)}>{modeName(m)}</button>
       ))}
     </div>
   );
 }
 
 export const askQuit = () => confirmDialog({
-  title: 'Stop Keepfold?', ok: 'Quit', run: quit,
-  body: <p>Running jobs are cancelled; your notes folder is not affected.</p>,
+  title: t('Stop Keepfold?'), ok: t('Quit'), run: quit,
+  body: <p>{t('Running jobs are cancelled; your notes folder is not affected.')}</p>,
 });
 export function QuitButton({ before }: { before?: () => void } = {}) {
   return (
-    <IconButton label="Quit" onClick={() => { before?.(); askQuit(); }}>
+    <IconButton label={t('Quit')} onClick={() => { before?.(); askQuit(); }}>
       <Power size={20} strokeWidth={1.75} aria-hidden="true" />
     </IconButton>
   );
@@ -195,7 +197,7 @@ export default function Rail({ open, toggle }: { open: boolean; toggle: () => vo
     };
   }, [cur, folded, review, edition]);
   return (
-    <nav ref={ref} className="rail" aria-label="Sections" data-folded={folded}>
+    <nav ref={ref} className="rail" aria-label={t('Sections')} data-folded={folded}>
       <span className="rail-ind" aria-hidden="true" />
       <Eyes size={40} />
       {!folded && <SpaceSlot className="space-slot" />}
@@ -206,11 +208,11 @@ export default function Rail({ open, toggle }: { open: boolean; toggle: () => vo
         </div>
       ))}
       <div className="rail-foot">
-        <IconButton label="Search and actions" onClick={openPalette}>
+        <IconButton label={t('Search and actions')} onClick={openPalette}>
           <Search size={20} strokeWidth={1.75} aria-hidden="true" />
         </IconButton>
         <ThemeToggle />
-        <IconButton label={open ? 'Fold the rail' : 'Unfold the rail'} onClick={toggle}>
+        <IconButton label={open ? t('Fold the rail') : t('Unfold the rail')} onClick={toggle}>
           <Fold size={20} strokeWidth={1.75} aria-hidden="true" />
         </IconButton>
         <QuitButton />

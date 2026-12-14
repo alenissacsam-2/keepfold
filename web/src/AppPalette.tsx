@@ -6,7 +6,8 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { actions, closePalette, openPalette, paletteUi, recents, registryVersion, remember, type PaletteAction } from './palette';
+import { actions, closePalette, openPalette, paletteUi, recents, registryVersion, remember, headText, type PaletteAction } from './palette';
+import { t } from './i18n';
 import { show } from './route';
 import { useStore } from './store';
 import './palette.css';
@@ -30,13 +31,13 @@ function build(q: string, list: PaletteAction[]): Group[] {
     const mine = list.filter((a) => a.verb === v && hit(a));
     if (mine.length) out.push({ heading: v, rows: mine.map((a) => row(a)) });
   }
-  if (q) out.push({ heading: 'Ask', rows: [{ value: ASK, title: `Ask Chat: ${q}`, run: () => show('chat', true) }] });
+  if (q) out.push({ heading: 'Ask', rows: [{ value: ASK, title: t('Ask Chat: {q}', { q }), run: () => show('chat', true) }] });
   return out;
 }
 
 export function PaletteButton({ className }: { className?: string }) {
   return (
-    <button type="button" className={className} aria-label="Search and actions" aria-haspopup="dialog" onClick={openPalette}>
+    <button type="button" className={className} aria-label={t('Search and actions')} aria-haspopup="dialog" onClick={openPalette}>
       <Search size={20} strokeWidth={1.75} aria-hidden="true" />
     </button>
   );
@@ -84,10 +85,10 @@ export default function AppPalette() {
         <Dialog.Backdrop className="scrim apal-scrim" />
         <Dialog.Popup id="palette" className="apal" aria-modal="true" initialFocus={() => input.current}
           onKeyDown={(e) => { if (e.key === 'Tab') { e.preventDefault(); input.current?.focus(); } }}>
-          <Dialog.Title className="visually-hidden">Search and actions</Dialog.Title>
+          <Dialog.Title className="visually-hidden">{t('Search and actions')}</Dialog.Title>
           <input
             ref={input} className="apal-input" role="combobox" aria-expanded="true" aria-controls="apal-list" aria-autocomplete="list"
-            aria-activedescendant={flat.length ? 'apal-opt-' + at : undefined} placeholder="Search or run an action" aria-label="Search or run an action"
+            aria-activedescendant={flat.length ? 'apal-opt-' + at : undefined} placeholder={t('Search or run an action')} aria-label={t('Search or run an action')}
             value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return;
@@ -98,10 +99,10 @@ export default function AppPalette() {
               else if (e.key === 'Enter') { e.preventDefault(); run(flat[at]); }
             }}
           />
-          <div id="apal-list" className="apal-list" role="listbox" aria-label="Actions">
+          <div id="apal-list" className="apal-list" role="listbox" aria-label={t('Actions')}>
             {groups.map((g) => (
-              <div key={g.heading} className="apal-group" role="group" aria-label={g.heading}>
-                <p className="apal-head" aria-hidden="true">{g.heading}</p>
+              <div key={g.heading} className="apal-group" role="group" aria-label={headText(g.heading)}>
+                <p className="apal-head" aria-hidden="true">{headText(g.heading)}</p>
                 {g.rows.map((r) => {
                   const i = ++n;
                   return (
@@ -112,8 +113,8 @@ export default function AppPalette() {
               </div>
             ))}
           </div>
-          {q.trim() && !flat.length && <p className="apal-empty" role="status">Nothing matches. Try fewer words.</p>}
-          <p className="apal-foot">Enter runs, arrows move, Esc closes.</p>
+          {q.trim() && !flat.length && <p className="apal-empty" role="status">{t('Nothing matches. Try fewer words.')}</p>}
+          <p className="apal-foot">{t('Enter runs, arrows move, Esc closes.')}</p>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

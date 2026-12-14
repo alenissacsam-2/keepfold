@@ -1,3 +1,4 @@
+import { t, tr } from './i18n';
 import { useEffect } from 'react';
 import { State } from './Board';
 import DateLabel from './DateLabel';
@@ -37,7 +38,7 @@ function Dest({ r }: { r: EgressRow }) {
       id={r.module ? `egress-${r.module.replace(/\W+/g, '-')}` : undefined}
       state={state ?? <span />}
       label={r.dest}
-      detail={<>{`${upper1(r.what)}. ${upper1(r.when)}.`}{auto && <>{' Last run: '}{r.last_run ? <DateLabel ts={r.last_run} /> : 'never'}{'.'}</>}</>}
+      detail={<>{`${upper1(r.what)}. ${upper1(r.when)}.`}{auto && <>{' '}{r.last_run ? tr('Last run: {ts}.', { ts: <DateLabel ts={r.last_run} /> }) : t('Last run: never.')}</>}</>}
     />
   );
 }
@@ -55,11 +56,11 @@ export default function EgressDialog() {
       open={open}
       onClose={close}
       id="egress"
-      title="What can leave this PC"
+      title={t('What can leave this PC')}
       titleId="egress-title"
       bodyId="egress-body"
       initialFocus={() => document.getElementById('egress-close')}
-      footer={<Dialog.Close id="egress-close" className="btn btn-secondary">Close</Dialog.Close>}
+      footer={<Dialog.Close id="egress-close" className="btn btn-secondary">{t('Close')}</Dialog.Close>}
     >
       {rows.map((r, i) => <Dest key={r.module ?? i} r={r} />)}
     </DialogSheet>
