@@ -68,6 +68,7 @@ function release() {
   heldAt = 0;
 }
 
+// one toast at a time (limit 1): Base UI hides a Close button that is not expanded or focused, though it stays tabbable (axe aria-hidden-focus), so keep it exposed
 function ToastList() {
   const { toasts } = Toast.useToastManager();
   return toasts.map((t) => (
@@ -76,7 +77,7 @@ function ToastList() {
       <Toast.Content className="toast-body">
         <Toast.Title className="toast-msg" />
         {t.actionProps && <Toast.Action className="btn btn-secondary" />}
-        <Toast.Close className="toast-x" aria-label="Close the message">
+        <Toast.Close className="toast-x" aria-label="Close the message" aria-hidden={false}>
           <X size={16} strokeWidth={1.75} aria-hidden="true" />
         </Toast.Close>
       </Toast.Content>
