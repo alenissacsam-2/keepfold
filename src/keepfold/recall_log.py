@@ -69,8 +69,9 @@ def eval_set(rows: list[dict]) -> list[tuple[str, set[str]]]:
     for r in rows:
         if r.get("opened"):
             opened.setdefault(r["opened"], set()).add(str(r.get("id")))
-    return [(r["query"], rel) for r in rows
-            if r.get("rid") and (rel := opened.get(r["rid"])) and rel & set(r.get("ids") or [])]
+    return [(r["query"], rel) for r in rows  # a query a forget took ("[forgotten]") asks nothing
+            if r.get("rid") and r["query"] != "[forgotten]"
+            and (rel := opened.get(r["rid"])) and rel & set(r.get("ids") or [])]
 
 
 def evaluate(index, pairs, embed, k: int = 8) -> dict[str, tuple[float, float]]:

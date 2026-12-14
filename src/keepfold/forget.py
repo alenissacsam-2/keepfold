@@ -689,9 +689,18 @@ def _sweep_json(vault: Vault, p: Path, pat, hashes, needles) -> bool:
 
 
 def _cache_fix(pat, hashes):
-    """`_lines`'s fix for a .keepfold JSONL cache: an object scrubbed, a bare text swept."""
-    return lambda o: _scrub(o, pat, hashes) if not isinstance(o, str) else (
-        pat.sub(MARK, o) if pat else o)
+    """`_lines`'s fix for a .keepfold JSONL cache: an object scrubbed, a bare text swept. A
+    recall-log row (`query` and `ids`) whose ids lost a forgotten page found it, so its query
+    goes whole too: a lone name asked for is in no phrase `pat` holds."""
+    def fix(o):
+        if isinstance(o, str):
+            return pat.sub(MARK, o) if pat else o
+        new = _scrub(o, pat, hashes)
+        if isinstance(o, dict) and "query" in o and isinstance(o.get("ids"), list) \
+                and new.get("ids") != o["ids"]:
+            new["query"] = MARK
+        return new
+    return fix
 
 
 # ---- the ledger again (R17b) ------------------------------------------------------------------
