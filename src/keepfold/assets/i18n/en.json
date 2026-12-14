@@ -1,0 +1,16 @@
+{
+  "@meta": {
+    "code": "en",
+    "name": "English",
+    "english": "English",
+    "locale": "en-GB",
+    "dir": "ltr",
+    "script": "latin",
+    "status": "reviewed",
+    "coverage": "partial",
+    "plural_one": [
+      1
+    ],
+    "reviewed": []
+  }
+}
