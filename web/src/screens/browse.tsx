@@ -9,6 +9,7 @@ import { api, reopen } from '../api';
 import { job, post } from '../actions';
 import { SavedMark, announceLater, toast, useSaved } from '../feedback';
 import { LastAction } from '../lastaction';
+import { t, tn } from '../i18n';
 import { RCard } from './rcard';
 import { loadSection } from '../lifecycle';
 import { daysAgo } from '../ago';
@@ -33,12 +34,12 @@ type Cloud = {
 type Login = { supported?: boolean; exists?: boolean; command?: string };
 type Data = { available?: boolean; settings?: Settings; last_processed?: string | null; login: Login; history?: History; cloud?: Cloud };
 
-const CATEGORY_NAMES: Record<string, string> = { adult: 'Adult', health: 'Health', money: 'Money and banking', betting: 'Betting', dating: 'Dating', sexuality: 'Sexuality', drugs: 'Drugs', selfharm: 'Self-harm' };
-const AUDIENCE = [{ value: 'skip', label: 'Don\'t save' }, { value: 'local', label: 'Local AI only' }, { value: 'cloud', label: 'Cloud AI apps can read' }];
-const PROVIDERS: Record<string, string> = { openai: 'OpenAI', openrouter: 'OpenRouter', gemini: 'Google Gemini', anthropic: 'Anthropic', custom: 'Custom (OpenAI-compatible)' };
-const LOGIN_HINT = 'New history comes in only while Keepfold runs. Start the receiver at login to keep it going in the background.';
+const CATEGORY_NAMES: Record<string, string> = { adult: t('Adult'), health: t('Health'), money: t('Money and banking'), betting: t('Betting'), dating: t('Dating'), sexuality: t('Sexuality'), drugs: t('Drugs'), selfharm: t('Self-harm') };
+const AUDIENCE = [{ value: 'skip', label: t("Don't save") }, { value: 'local', label: t('Local AI only') }, { value: 'cloud', label: t('Cloud AI apps can read') }];
+const PROVIDERS: Record<string, string> = { openai: 'OpenAI', openrouter: 'OpenRouter', gemini: 'Google Gemini', anthropic: 'Anthropic', custom: t('Custom (OpenAI-compatible)') };
+const LOGIN_HINT = t('New history comes in only while Keepfold runs. Start the receiver at login to keep it going in the background.');
 const reload = () => loadSection('browse');
-const saved = (r: unknown) => { if (r) { toast.ok('Saved.'); void reload(); } };
+const saved = (r: unknown) => { if (r) { toast.ok(t('Saved.')); void reload(); } };
 
 // the help line under a field is tied to it by aria-describedby
 function Field({ id, label, help, children }: { id: string; label: string; help?: ReactNode; children: ReactNode }) {
@@ -68,24 +69,24 @@ function Privacy({ s }: { s: Settings }) {
     </Field>
   );
   return (
-    <RCard title="Privacy" id="b-privacy" action={<Button variant="primary" aria-label="Save: Privacy" onClick={save}>Save</Button>}>
-      <SettingsRow id="b-vis" label="Cloud AI apps can read"
-        detail="Off (the default): browsing goes only to private pages that Obsidian and local models read; no cloud AI app (Claude, Gemini, ChatGPT, Cursor…) sees it. On: Keepfold also writes pages that cloud AI apps read through Keepfold: your topics and time, interest lines in your journal, and the sites you visit with their page titles, the searches that led to them and the searches made on them. That covers all your browsing except the categories below set to Local AI only (or Don't save), which never reach a cloud AI app."
+    <RCard title={t('Privacy')} id="b-privacy" action={<Button variant="primary" aria-label={t('Save: Privacy')} onClick={save}>{t('Save')}</Button>}>
+      <SettingsRow id="b-vis" label={t('Cloud AI apps can read')}
+        detail={t("Off (the default): browsing goes only to private pages that Obsidian and local models read; no cloud AI app (Claude, Gemini, ChatGPT, Cursor…) sees it. On: Keepfold also writes pages that cloud AI apps read through Keepfold: your topics and time, interest lines in your journal, and the sites you visit with their page titles, the searches that led to them and the searches made on them. That covers all your browsing except the categories below set to Local AI only (or Don't save), which never reach a cloud AI app.")}
         check={{ checked: vis, onChange: setVis, quiet: true }} />
-      <SettingsRow label="Sensitive categories"
-        detail="Don't save: dropped before anything is stored. Local AI only: kept on your private pages; only models on this computer read them. Cloud AI apps can read: treated like the rest of your browsing, so cloud AI apps read its sites, page titles and searches while the switch above is on." />
+      <SettingsRow label={t('Sensitive categories')}
+        detail={t("Don't save: dropped before anything is stored. Local AI only: kept on your private pages; only models on this computer read them. Cloud AI apps can read: treated like the rest of your browsing, so cloud AI apps read its sites, page titles and searches while the switch above is on.")} />
       {cats.map((c) => (
         <SettingsRow key={c} label={CATEGORY_NAMES[c] || c}
           actions={<Pick id={`b-aud-${c}`} name={CATEGORY_NAMES[c] || c} value={aud[c]} onChange={(v) => setAud({ ...aud, [c]: v })} groups={[{ items: AUDIENCE }]} />} />
       ))}
-      <SettingsRow id="b-local" label="Local AI access (LM Studio only)"
-        detail="Off (the default). On: Connect AI apps offers LM Studio a private search over all your browsing, private pages included. It runs only with a model on this computer; no other app is ever given it."
+      <SettingsRow id="b-local" label={t('Local AI access (LM Studio only)')}
+        detail={t('Off (the default). On: Connect AI apps offers LM Studio a private search over all your browsing, private pages included. It runs only with a model on this computer; no other app is ever given it.')}
         check={{ checked: local, onChange: setLocal, quiet: true }} />
-      <SettingsRow label="Domain lists" detail="One domain per line; a domain covers its subdomains." />
+      <SettingsRow label={t('Domain lists')} detail={t('One domain per line; a domain covers its subdomains.')} />
       <div className="bro-stack">
-        {list('deny', 'b-deny', 'Never record', 'These sites are dropped before anything is stored.')}
-        {list('allow', 'b-allow', 'Only record', 'When not empty, every other site is dropped.')}
-        {list('private', 'b-private', 'Private only', 'Kept, but only on your private pages.')}
+        {list('deny', 'b-deny', t('Never record'), t('These sites are dropped before anything is stored.'))}
+        {list('allow', 'b-allow', t('Only record'), t('When not empty, every other site is dropped.'))}
+        {list('private', 'b-private', t('Private only'), t('Kept, but only on your private pages.'))}
       </div>
     </RCard>
   );
@@ -138,7 +139,7 @@ function Kept({ refresh }: { refresh: unknown }) {
       const rows = locked ? [] : at ? [...had.current, ...got] : got;
       if (at && !locked) {
         focusAt.current = had.current.length;
-        announceLater(`${rows.length} of ${r.total ?? 0} chats shown.`);
+        announceLater(t('{shown} of {total} chats shown.', { shown: String(rows.length), total: String(r.total ?? 0) }));
       }
       had.current = rows;
       setK({ phase: 'ready', error: '', total: r.total ?? 0, locked, cats: r.by_category ?? {}, rows });
@@ -155,35 +156,35 @@ function Kept({ refresh }: { refresh: unknown }) {
     const u = await post<{ unlocked?: boolean; message?: string }>('/api/home/unlock', {});
     if (!u) return;
     if (u.unlocked) await page(0);
-    else toast(u.message || 'Private items stay hidden.', { long: true });
+    else toast(u.message || t('Private items stay hidden.'), { long: true });
   };
   let body: ReactNode;
-  if (k.phase === 'loading') body = <p className="pad soft">Loading…</p>;
+  if (k.phase === 'loading') body = <p className="pad soft">{t('Loading…')}</p>;
   else if (k.phase === 'error') body = <p className="pad">{k.error}</p>;
-  else if (!k.total) body = <p className="pad soft">No imported chat was made private.</p>;
+  else if (!k.total) body = <p className="pad soft">{t('No imported chat was made private.')}</p>;
   else if (k.locked) {
     const cats = Object.entries(k.cats);
     body = (
       <SettingsRow
-        label={<>{`${k.total} chat${k.total === 1 ? '' : 's'} kept private`}{cats.length > 0 && <> {'('}{cats.map(([c, n], i) => <span key={c}>{i > 0 && ', '}{CATEGORY_NAMES[c] || c} <span className="num">{n}</span></span>)}{')'}</>}{'.'}</>}
-        detail="Unlock Private to see their titles."
-        actions={<Button onClick={unlock}>Unlock Private</Button>} />
+        label={<>{tn(k.total, '{n} chat kept private', '{n} chats kept private')}{cats.length > 0 && <> {'('}{cats.map(([c, n], i) => <span key={c}>{i > 0 && ', '}{CATEGORY_NAMES[c] || c} <span className="num">{n}</span></span>)}{')'}</>}{'.'}</>}
+        detail={t('Unlock Private to see their titles.')}
+        actions={<Button onClick={unlock}>{t('Unlock Private')}</Button>} />
     );
   } else {
     body = (
       <>
-        <Table cols={[{ key: 'title', label: 'Chat' }, { key: 'app', label: 'App' }, { key: 'date', label: 'Date' }, { key: 'cat', label: 'Category' }]}
+        <Table cols={[{ key: 'title', label: t('Chat') }, { key: 'app', label: t('App') }, { key: 'date', label: t('Date') }, { key: 'cat', label: t('Category') }]}
           rows={k.rows.map((c) => ({ title: c.title, app: c.app, date: c.date, cat: CATEGORY_NAMES[c.category] || c.category }))}
           titleCell={(i) => ({ ref: (e) => { cells.current[i] = e; } })} />
         {k.rows.length < k.total && (
-          <div className="pad"><Button aria-label="Show more: Chats kept private" onClick={() => page(k.rows.length)}>Show more</Button></div>
+          <div className="pad"><Button aria-label={t('Show more: Chats kept private')} onClick={() => page(k.rows.length)}>{t('Show more')}</Button></div>
         )}
       </>
     );
   }
   return (
-    <RCard title="Chats kept private" id="b-chats" note="newest first">
-      <p className="pad soft">Imported AI chats that Keepfold saved as private pages because they fall in a sensitive category set to Local AI only. Only models on this computer read them.</p>
+    <RCard title={t('Chats kept private')} id="b-chats" note={t('newest first')}>
+      <p className="pad soft">{t('Imported AI chats that Keepfold saved as private pages because they fall in a sensitive category set to Local AI only. Only models on this computer read them.')}</p>
       {body}
     </RCard>
   );
@@ -193,9 +194,9 @@ function Kept({ refresh }: { refresh: unknown }) {
 function osSteps(name: string): { os: string; how: string; text: string }[] {
   const ua = navigator.userAgent;
   const all = [
-    { os: 'win', how: 'Windows: in PowerShell run this, then open a new terminal.', text: `setx ${name} "your-key"` },
-    { os: 'mac', how: 'macOS: add this line to ~/.zshrc, then open a new terminal.', text: `export ${name}="your-key"` },
-    { os: 'linux', how: 'Linux: add this line to ~/.profile, then log out and in.', text: `export ${name}="your-key"` },
+    { os: 'win', how: t('Windows: in PowerShell run this, then open a new terminal.'), text: `setx ${name} "your-key"` },
+    { os: 'mac', how: t('macOS: add this line to ~/.zshrc, then open a new terminal.'), text: `export ${name}="your-key"` },
+    { os: 'linux', how: t('Linux: add this line to ~/.profile, then log out and in.'), text: `export ${name}="your-key"` },
   ];
   const mine = /Windows/i.test(ua) ? 'win' : /Mac/i.test(ua) ? 'mac' : /Linux|X11/i.test(ua) ? 'linux' : '';
   return mine ? all.filter((x) => x.os === mine) : all;
@@ -216,19 +217,19 @@ function CloudModel({ c }: { c: Cloud }) {
   );
   return (
     <>
-      <RCard title="Cloud model" id="b-cloud" note={c.cloud_processing ? 'on' : 'off'} action={<Button variant="primary" aria-label="Save: Cloud model" onClick={save}>Save</Button>}>
-        <SettingsRow id="c-on" label="Let a cloud model sort and summarise"
-          detail="Off (the default). On: when Keepfold processes browsing, pages of categories set to Cloud AI apps can read (with that switch on) go to this cloud model for short descriptions. Local AI only pages never leave this computer and never fall back to the cloud. A request that looks like it holds a key or token is not sent, and each run sends at most 500 requests unless cloudllm.max_items in the config says otherwise."
+      <RCard title={t('Cloud model')} id="b-cloud" note={c.cloud_processing ? t('on') : t('off')} action={<Button variant="primary" aria-label={t('Save: Cloud model')} onClick={save}>{t('Save')}</Button>}>
+        <SettingsRow id="c-on" label={t('Let a cloud model sort and summarise')}
+          detail={t('Off (the default). On: when Keepfold processes browsing, pages of categories set to Cloud AI apps can read (with that switch on) go to this cloud model for short descriptions. Local AI only pages never leave this computer and never fall back to the cloud. A request that looks like it holds a key or token is not sent, and each run sends at most 500 requests unless cloudllm.max_items in the config says otherwise.')}
           check={{ checked: on, onChange: setOn, quiet: true }} />
-        <SettingsRow label="Provider"
-          actions={<Pick id="c-provider" name="Provider" value={prov} onChange={setProv} groups={[{ items: [{ value: '', label: 'Choose a provider' }, ...[...c.presets, 'custom'].map((p) => ({ value: p, label: PROVIDERS[p] || p }))] }] } />} />
-        {prov === 'custom' && <SettingsRow label={<label htmlFor="c-base">Base URL (https only)</label>} actions={text('c-base', base, setBase, 'e.g. api.example.com/v1')} />}
-        <SettingsRow label={<label htmlFor="c-model">Model</label>} actions={text('c-model', model, setModel, 'e.g. gpt-4o-mini')} />
-        <SettingsRow label={<label htmlFor="c-env">Name of the environment variable that holds your API key</label>}
-          detail={`Keepfold never asks for the key itself and never stores it. Set the variable yourself as below, then click Quit (top right). ${reopen()}`}
-          actions={text('c-env', env, setEnv, 'e.g. OPENAI_API_KEY')} />
-        <SettingsRow id="c-key" state={<State s={c.key_set ? 'ok' : 'off'} word={c.key_set ? 'Set' : 'Not set'} />}
-          label={c.api_key_env ? `${c.api_key_env} is ${c.key_set ? 'set' : 'not set'} for this app.` : 'No variable named yet.'} />
+        <SettingsRow label={t('Provider')}
+          actions={<Pick id="c-provider" name={t('Provider')} value={prov} onChange={setProv} groups={[{ items: [{ value: '', label: t('Choose a provider') }, ...[...c.presets, 'custom'].map((p) => ({ value: p, label: PROVIDERS[p] || p }))] }] } />} />
+        {prov === 'custom' && <SettingsRow label={<label htmlFor="c-base">{t('Base URL (https only)')}</label>} actions={text('c-base', base, setBase, t('e.g. {example}', { example: 'api.example.com/v1' }))} />}
+        <SettingsRow label={<label htmlFor="c-model">{t('Model')}</label>} actions={text('c-model', model, setModel, t('e.g. {example}', { example: 'gpt-4o-mini' }))} />
+        <SettingsRow label={<label htmlFor="c-env">{t('Name of the environment variable that holds your API key')}</label>}
+          detail={t('Keepfold never asks for the key itself and never stores it. Set the variable yourself as below, then click Quit (top right). {reopen}', { reopen: reopen() })}
+          actions={text('c-env', env, setEnv, t('e.g. {example}', { example: 'OPENAI_API_KEY' }))} />
+        <SettingsRow id="c-key" state={<State s={c.key_set ? 'ok' : 'off'} word={c.key_set ? t('Set') : t('Not set')} />}
+          label={c.api_key_env ? (c.key_set ? t('{name} is set for this app.', { name: c.api_key_env }) : t('{name} is not set for this app.', { name: c.api_key_env })) : t('No variable named yet.')} />
         {osSteps(name).map((x) => (
           <div key={x.os} className="bro-step">
             <p className="bro-help">{x.how}</p>
@@ -236,11 +237,11 @@ function CloudModel({ c }: { c: Cloud }) {
           </div>
         ))}
       </RCard>
-      <RCard title="Recent cloud runs" id="b-runs" note="counts only">
+      <RCard title={t('Recent cloud runs')} id="b-runs" note={t('counts only')}>
         {c.runs.length ? (
-          <Table labelled cols={[{ key: 'ts', label: 'When' }, { key: 'provider', label: 'Provider' }, { key: 'model', label: 'Model' }, { key: 'items', label: 'Requests', num: true }, { key: 'chars', label: 'Characters', num: true }, { key: 'skipped', label: 'Skipped for a secret', num: true }]}
+          <Table labelled cols={[{ key: 'ts', label: t('When') }, { key: 'provider', label: t('Provider') }, { key: 'model', label: t('Model') }, { key: 'items', label: t('Requests'), num: true }, { key: 'chars', label: t('Characters'), num: true }, { key: 'skipped', label: t('Skipped for a secret'), num: true }]}
             rows={c.runs.map((r) => ({ ts: (r.ts || '').replace('T', ' ').replace('Z', ' UTC'), provider: r.provider ?? '', model: r.model ?? '', items: r.items ?? 0, chars: r.chars ?? 0, skipped: r.skipped ?? 0 }))} />
-        ) : <p className="pad soft">No cloud runs yet.</p>}
+        ) : <p className="pad soft">{t('No cloud runs yet.')}</p>}
       </RCard>
     </>
   );
@@ -257,7 +258,7 @@ function AutoHours({ hours }: { hours: number }) {
     const change = async () => {
       const v = el.value.trim() === '' ? NaN : Number(el.value);
       if (!(v >= 0 && v <= 168)) {
-        const m = 'Enter hours from 0 to 168; 0 turns it off.';
+        const m = t('Enter hours from 0 to 168; 0 turns it off.');
         setErr(m);
         toast(m);
         return;
@@ -266,20 +267,20 @@ function AutoHours({ hours }: { hours: number }) {
       const r = await post('/api/browse/auto', { hours: v });
       if (!r) return;
       if (v) mark(el);
-      else toast.ok('Saved: automatic import is off.');
+      else toast.ok(t('Saved: automatic import is off.'));
     };
     el.addEventListener('change', change);
     return () => el.removeEventListener('change', change);
   });
   return (
-    <SettingsRow label={<label htmlFor="b-auto">Import new history automatically</label>}
-      detail={<>Browsers keep about 90 days of history; days not imported by then are gone.{err && <span className="bro-err" id="b-auto-err"><Torn />{err}</span>}</>}
+    <SettingsRow label={<label htmlFor="b-auto">{t('Import new history automatically')}</label>}
+      detail={<>{t('Browsers keep about 90 days of history; days not imported by then are gone.')}{err && <span className="bro-err" id="b-auto-err"><Torn />{err}</span>}</>}
       actions={(
         <span className="bro-inline">
-          <span>every</span>
+          <span>{t('every')}</span>
           <input ref={ref} id="b-auto" className="field-in bro-6" type="number" min={0} max={168} step={1} defaultValue={String(hours)}
             aria-invalid={err ? true : undefined} aria-describedby={err ? 'b-auto-err' : undefined} />
-          <span>hours while Keepfold runs (0 = off)</span>
+          <span>{t('hours while Keepfold runs (0 = off)')}</span>
           <SavedMark on={on} />
         </span>
       )} />
@@ -291,14 +292,14 @@ function PastHistory({ d }: { d: Data }) {
   const at = hist?.imported ? new Date(hist.imported) : null, ok = at !== null && !isNaN(at.getTime());
   const has = !!hist && hist.available && hist.sources.length > 0;
   return (
-    <RCard title="Past history" id="b-history" note={hist?.imported ? `last import ${hist.imported}` : 'never imported'}>
+    <RCard title={t('Past history')} id="b-history" note={hist?.imported ? t('last import {date}', { date: hist.imported }) : t('never imported')}>
       {has && (
         <>
-          <SettingsRow label="Last import" value={ok ? daysAgo(hist!.imported!, true) : 'never'} time={ok ? at!.toLocaleString() : undefined}
-            actions={<Button onClick={() => importTicked(hist!, 'browse')}>Import new history now</Button>} />
+          <SettingsRow label={t('Last import')} value={ok ? daysAgo(hist!.imported!, true) : t('never')} time={ok ? at!.toLocaleString() : undefined}
+            actions={<Button onClick={() => importTicked(hist!, 'browse')}>{t('Import new history now')}</Button>} />
           <AutoHours key={s.auto_import_hours ?? 6} hours={s.auto_import_hours ?? 6} />
           {s.auto_import_hours && login?.supported && !login.exists
-            ? <SettingsRow label={LOGIN_HINT} actions={<Button variant="quiet" onClick={() => job('/api/browse/login', { on: true })}>Start at login</Button>} /> : null}
+            ? <SettingsRow label={LOGIN_HINT} actions={<Button variant="quiet" onClick={() => job('/api/browse/login', { on: true })}>{t('Start at login')}</Button>} /> : null}
         </>
       )}
       <HistoryRows hist={hist} from="browse" />
@@ -320,23 +321,23 @@ function ImportStatus({ d }: { d: Data }) {
     const word = l.kind === 'queued' ? 'off' : l.kind === 'forming' || l.kind === 'delayed' ? 'warn' : l.kind === 'failed' ? 'bad' : 'ok';
     row = (
       <SettingsRow id="b-life" state={<State s={word} word={l.word} />} label={l.title} detail={l.sentence}
-        actions={l.fix === 'embed' ? <Button variant="primary" onClick={() => job('/api/setup/embed', {})}>Download the search model</Button>
-          : l.fix === 'retry' ? <Button variant="primary" onClick={again}>Try again</Button> : undefined} />
+        actions={l.fix === 'embed' ? <Button variant="primary" onClick={() => job('/api/setup/embed', {})}>{t('Download the search model')}</Button>
+          : l.fix === 'retry' ? <Button variant="primary" onClick={again}>{t('Try again')}</Button> : undefined} />
     );
   } else if (d.history?.imported) {
-    row = <SettingsRow id="b-life" state={<State s="ok" word="Done" />} label="Last import" value={<span className="num">{d.history.imported}</span>} detail="New visits come in on their own while Keepfold runs." />;
+    row = <SettingsRow id="b-life" state={<State s="ok" word={t('Done')} />} label={t('Last import')} value={<span className="num">{d.history.imported}</span>} detail={t('New visits come in on their own while Keepfold runs.')} />;
   } else {
     row = (
-      <SettingsRow id="b-life" state={<State s="off" word="Not yet" />} label="Nothing imported yet"
-        detail={has ? 'Import my past history and its progress shows here, from queued to searchable.' : 'Once a browser is found on this computer, import its history and its progress shows here.'}
-        actions={has ? <Button variant="primary" onClick={() => importTicked(hist!, 'browse')}>Import my past history</Button> : undefined} />
+      <SettingsRow id="b-life" state={<State s="off" word={t('Not yet')} />} label={t('Nothing imported yet')}
+        detail={has ? t('Import my past history and its progress shows here, from queued to searchable.') : t('Once a browser is found on this computer, import its history and its progress shows here.')}
+        actions={has ? <Button variant="primary" onClick={() => importTicked(hist!, 'browse')}>{t('Import my past history')}</Button> : undefined} />
     );
   }
-  return <RCard title="Import status" id="b-status">{row}</RCard>;
+  return <RCard title={t('Import status')} id="b-status">{row}</RCard>;
 }
 
 function Browse({ d }: { d: Data }) {
-  if (d.available === false) return <RCard title="Browsing"><p className="pad soft">Not available in this version yet.</p></RCard>;
+  if (d.available === false) return <RCard title={t('Browsing')}><p className="pad soft">{t('Not available in this version yet.')}</p></RCard>;
   const s = d.settings ?? {};
   const login = d.login ?? {};
   const on = login.exists === true;
@@ -347,24 +348,24 @@ function Browse({ d }: { d: Data }) {
       <Kept refresh={d} />
       {d.cloud && <CloudModel key={JSON.stringify(d.cloud)} c={d.cloud} />}
       <PastHistory d={d} />
-      <RCard title="Receiver" id="b-receiver">
+      <RCard title={t('Receiver')} id="b-receiver">
         {login.supported && (
-          <SettingsRow id="b-login" state={<State s={on ? 'ok' : 'off'} word={on ? 'On' : 'Off'} />} label="Start at login"
-            detail="The receiver imports new browser history in the background, with no window. This adds or removes its login entry (a Run entry on Windows, a LaunchAgent on macOS, a user service on Linux), only when you click. It runs:"
-            actions={<Button onClick={() => job('/api/browse/login', { on: !on })}>{on ? 'Remove' : 'Add'}</Button>} />
+          <SettingsRow id="b-login" state={<State s={on ? 'ok' : 'off'} word={on ? t('On') : t('Off')} />} label={t('Start at login')}
+            detail={t('The receiver imports new browser history in the background, with no window. This adds or removes its login entry (a Run entry on Windows, a LaunchAgent on macOS, a user service on Linux), only when you click. It runs:')}
+            actions={<Button onClick={() => job('/api/browse/login', { on: !on })}>{on ? t('Remove') : t('Add')}</Button>} />
         )}
         {login.command && <Pre text={login.command} />}
       </RCard>
-      <RCard title="Actions" id="b-actions" note={`processed ${d.last_processed || 'never'}`}>
-        <SettingsRow label="Process now" detail="Turns new browser history into your private day pages."
-          actions={<Button onClick={() => job('/api/browse/process', {})}>Process now</Button>} />
-        <SettingsRow label="Self-test" detail="Runs the whole import on made-up history in a temp folder; your notes folder and browsers are not touched."
-          actions={<Button onClick={() => job('/api/browse/selftest', {})}>Run self-test</Button>} />
-        <SettingsRow label="Private pages" detail="Your browsing pages are for you only: open them in Obsidian."
+      <RCard title={t('Actions')} id="b-actions" note={t('processed {when}', { when: d.last_processed || t('never') })}>
+        <SettingsRow label={t('Process now')} detail={t('Turns new browser history into your private day pages.')}
+          actions={<Button onClick={() => job('/api/browse/process', {})}>{t('Process now')}</Button>} />
+        <SettingsRow label={t('Self-test')} detail={t('Runs the whole import on made-up history in a temp folder; your notes folder and browsers are not touched.')}
+          actions={<Button onClick={() => job('/api/browse/selftest', {})}>{t('Run self-test')}</Button>} />
+        <SettingsRow label={t('Private pages')} detail={t('Your browsing pages are for you only: open them in Obsidian.')}
           actions={<Button variant="quiet" onClick={async () => {
             const r = await post<{ obsidian?: boolean }>('/api/open', { what: 'private' });
-            if (r && r.obsidian === false) toast('Obsidian is not installed, so it opened with this computer’s own app.', { long: true });
-          }}>Open private folder in Obsidian</Button>} />
+            if (r && r.obsidian === false) toast(t('Obsidian is not installed, so it opened with this computer’s own app.'), { long: true });
+          }}>{t('Open private folder in Obsidian')}</Button>} />
       </RCard>
       <LastAction section="browse" />
     </>

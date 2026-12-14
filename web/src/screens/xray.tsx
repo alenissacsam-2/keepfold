@@ -13,6 +13,7 @@ import { post } from '../actions';
 import { daysAgo } from '../ago';
 import { toast } from '../feedback';
 import { loadSection } from '../lifecycle';
+import { t, tn, tr } from '../i18n';
 import { createStore, useStore } from '../store';
 import '../xray.css';
 
@@ -38,13 +39,13 @@ type Side = Dry & { withheld: string[] };
 type Cmp = { a: Side; b: Side; an: string; bn: string };
 
 const BLOCK: Record<string, string> = {
-  core: 'Core lines', profile: 'Profile', preferences: 'Lines about you', contract: 'Teaching contract', related: 'Related pages',
-  mistakes: 'Open mistakes', hub: 'Topic', topic: 'Topic concepts', claims: 'Lines about you', found: 'Found', recalled: 'Recalled', read: 'Read',
+  core: t('Core lines'), profile: t('Profile'), preferences: t('Lines about you'), contract: t('Teaching contract'), related: t('Related pages'),
+  mistakes: t('Open mistakes'), hub: t('Topic'), topic: t('Topic concepts'), claims: t('Lines about you'), found: t('Found'), recalled: t('Recalled'), read: t('Read'),
 };
 const PRIVATE = 'a private page';
-const PROFILES = 'Connect, Agent profiles'; // where an app's rule is changed (the old words had an arrow)
+const PROFILES = t('Connect, Agent profiles'); // where an app's rule is changed (the old words had an arrow)
 const UNNAMED = '%unnamed'; // a Select item cannot hold "": an app that sends no name
-const scopeName = (s: string) => (s === 'all' ? 'Everything except private' : s);
+const scopeName = (s: string) => (s === 'all' ? t('Everything except private') : s);
 
 /* ---- kept state (INVENTORY R12 "Persistent state"): xrayOpen, xrayDry, xrayTrace, xrayCmp ---- */
 const kept = createStore({ v: 0 });
@@ -70,11 +71,11 @@ function Tog({ x, which }: { x: Item; which: 'pin' | 'mute' }) {
   const { act } = useContext(X);
   const pin = which === 'pin';
   const on = !!(pin ? x.pinned : x.muted);
-  const word = pin ? (on ? 'Unpin' : 'Pin') : on ? 'Unmute' : 'Mute';
-  const said = pin ? (on ? 'Unpinned.' : 'Pinned. Keepfold now serves it in every first call.') : on ? 'Unmuted.' : 'Muted. Keepfold will not serve it again.';
+  const word = pin ? (on ? t('Unpin') : t('Pin')) : on ? t('Unmute') : t('Mute');
+  const said = pin ? (on ? t('Unpinned.') : t('Pinned. Keepfold now serves it in every first call.')) : on ? t('Unmuted.') : t('Muted. Keepfold will not serve it again.');
   // the word flips (Pin, Unpin), so no aria-pressed: both would announce the state twice
   return (
-    <Button variant="quiet" className="xtog" aria-label={`${word}: ${x.title}`}
+    <Button variant="quiet" className="xtog" aria-label={t('{word}: {title}', { word, title: x.title })}
       onClick={() => act(pin ? '/api/xray/pin' : '/api/xray/mute', { ...ref(x), on: !on }, said)}>{word}</Button>
   );
 }
@@ -90,7 +91,7 @@ function ItemRow({ x, block, cut, tag }: { x: Item; block: string; cut?: boolean
   const { now } = useContext(X);
   const y = now(x);
   return (
-    <Row title={<Title x={y} tag={tag} />} value={BLOCK[block] || block} sub={cut ? 'cut for space' : y.where || undefined}
+    <Row title={<Title x={y} tag={tag} />} value={BLOCK[block] || block} sub={cut ? t('cut for space') : y.where || undefined}
       actions={y.id && y.kind !== 'me' ? <><Tog x={y} which="pin" /><Tog x={y} which="mute" /></> : undefined} />
   );
 }
@@ -149,7 +150,7 @@ function Scopes({ g }: { g: Client }) {
   const { d } = useContext(X);
   const all = g.scopes.includes('all');
   const named = !!g.name;
-  const reads = (list: string[]) => (list.includes('all') ? 'everything except private' : d.all_scopes.filter((s) => list.includes(s)).join(', ') || 'nothing');
+  const reads = (list: string[]) => (list.includes('all') ? t('everything except private') : d.all_scopes.filter((s) => list.includes(s)).join(', ') || t('nothing'));
   const set = (s: string) => {
     const data: Profiles = { profiles: d.profiles.profiles.map((p) => ({ ...p, scopes: [...p.scopes] })), unknown: [...d.profiles.unknown] };
     // the first rule with this match is the one the server matched; none: a new rule for this app at the
@@ -157,7 +158,7 @@ function Scopes({ g }: { g: Client }) {
     let p = g.rule == null ? undefined : data.profiles.find((x) => x.match === g.rule);
     if (!p) {
       if (data.profiles.length >= d.profiles_max) {
-        toast.error(`Keepfold keeps at most ${d.profiles_max} rules. Remove one under ${PROFILES}, then try again.`);
+        toast.error(t('Keepfold keeps at most {max} rules. Remove one under {where}, then try again.', { max: String(d.profiles_max), where: PROFILES }));
         return null;
       }
       p = { match: g.name.slice(0, 60), scopes: [...data.unknown] };
@@ -167,20 +168,20 @@ function Scopes({ g }: { g: Client }) {
     if (i >= 0) p.scopes.splice(i, 1);
     else p.scopes.push(s);
     const mine = p;
-    return post('/api/profiles', data).then((r) => r && loadSection('xray').then(() => toast.ok(`Saved. ${g.client} reads: ${reads(mine.scopes)}.`)));
+    return post('/api/profiles', data).then((r) => r && loadSection('xray').then(() => toast.ok(t('Saved. {client} reads: {reads}.', { client: g.client, reads: reads(mine.scopes) }))));
   };
-  const why = !named ? `This app sends no name, so it gets what “Any other app” gets. Change that under ${PROFILES}.`
-    : g.rule != null ? `Set by the rule for apps named “${g.rule}”${g.shared.length ? `, shared with ${g.shared.join(', ')}` : ''}.`
-      : `No rule names this app, so it gets what “Any other app” gets. Changing a chip adds a rule for “${g.name}”.`;
+  const why = !named ? t('This app sends no name, so it gets what “Any other app” gets. Change that under {where}.', { where: PROFILES })
+    : g.rule != null ? (g.shared.length ? t('Set by the rule for apps named “{rule}”, shared with {apps}.', { rule: g.rule, apps: g.shared.join(', ') }) : t('Set by the rule for apps named “{rule}”.', { rule: g.rule }))
+      : t('No rule names this app, so it gets what “Any other app” gets. Changing a chip adds a rule for “{name}”.', { name: g.name });
   return (
     <div className="xfield">
-      <div className="xchips" role="group" aria-label={`What ${g.client} reads`}>
-        <span className="lbl">Reads:</span>
+      <div className="xchips" role="group" aria-label={t('What {client} reads', { client: g.client })}>
+        <span className="lbl">{t('Reads:')}</span>
         {d.all_scopes.map((s) => {
           const locked = !named || (all && s !== 'all');
           return (
             <Chip key={s} label={scopeName(s)} pressed={all || g.scopes.includes(s)} onClick={() => set(s)}
-              why={locked ? (!named ? `Change “Any other app” under ${PROFILES}` : 'Turn off Everything first') : undefined} />
+              why={locked ? (!named ? t('Change “Any other app” under {where}', { where: PROFILES }) : t('Turn off Everything first')) : undefined} />
           );
         })}
       </div>
@@ -200,18 +201,18 @@ function Dryrun({ g, k }: { g: Client; k: number }) {
   return (
     <>
       <div className="xfield" ref={box}>
-        <label htmlFor={id}>{`What would ${g.client} get for this prompt?`}</label>
+        <label htmlFor={id}>{t('What would {client} get for this prompt?', { client: g.client })}</label>
         <div className="xline">
           <input id={id} className="xin" type="text" value={st.prompt} maxLength={2000} spellCheck={false} autoComplete="off"
             onChange={(e) => { st.prompt = e.target.value; touch(); }} onKeyDown={enter(() => st.prompt.trim() && click())} />
-          <Button disabled={!st.prompt.trim()} onClick={go}>Show</Button>
+          <Button disabled={!st.prompt.trim()} onClick={go}>{t('Show')}</Button>
         </div>
       </div>
       {r && (
         <div className="xout inset unfold">
-          <p className="pad soft" role="status">{`Dry run: ${r.chars} characters. Nothing was sent or logged.`}</p>
+          <p className="pad soft" role="status">{t('Dry run: {n} characters. Nothing was sent or logged.', { n: String(r.chars) })}</p>
           <Blocks served={r.served} trimmed={r.trimmed} />
-          {!r.served.length && !r.trimmed.length && <p className="pad soft">Nothing would be served.</p>}
+          {!r.served.length && !r.trimmed.length && <p className="pad soft">{t('Nothing would be served.')}</p>}
         </div>
       )}
     </>
@@ -228,7 +229,7 @@ function Trace({ g, k }: { g: Client; k: number }) {
   const retire = (x: Hit) => post('/api/review/retire', { id: x.id!.slice(1) }).then((r) => {
     if (!r) return;
     st.r = { ...st.r!, hits: st.r!.hits.filter((y) => y.id !== x.id) };
-    toast.ok('Retired. AI apps no longer get this line.');
+    toast.ok(t('Retired. AI apps no longer get this line.'));
     touch();
     void loadSection('xray');
   });
@@ -236,26 +237,26 @@ function Trace({ g, k }: { g: Client; k: number }) {
   return (
     <>
       <div className="xfield" ref={box}>
-        <label htmlFor={id}>{`Paste a reply from ${g.client} that surprised you`}</label>
+        <label htmlFor={id}>{t('Paste a reply from {client} that surprised you', { client: g.client })}</label>
         <div className="xline">
           <textarea id={id} className="xin" rows={4} maxLength={4000} spellCheck={false} value={st.text}
             onChange={(e) => { st.text = e.target.value; touch(); }} onKeyDown={enter(() => st.text.trim() && click(), true)} />
-          <Button disabled={!st.text.trim()} onClick={go}>Trace</Button>
+          <Button disabled={!st.text.trim()} onClick={go}>{t('Trace')}</Button>
         </div>
       </div>
       {r && (
         <div className="xout inset unfold">
-          <p className="pad soft" role="status">{`Matched against what Keepfold gave ${g.client} in its last ${r.calls} call${r.calls === 1 ? '' : 's'}. The reply was not saved.`}</p>
+          <p className="pad soft" role="status">{t('Matched against what Keepfold gave {client} in its last {calls}. The reply was not saved.', { client: g.client, calls: tn(r.calls, '{n} call', '{n} calls') })}</p>
           {r.hits.length
             ? r.hits.map((h, i) => {
               const x = now(h) as Hit;
               return (
                 <Row key={`${h.id ?? h.token ?? 'p'}${i}`} title={<Title x={x} />}
-                  sub={<><span className="block">{`served by ${h.tool}, ${h.ts ? daysAgo(h.ts, true) : ''}`}</span>{h.words && h.words.length > 0 && <span className="block">{`Shared words: ${h.words.join(', ')}`}</span>}</>}
-                  actions={<>{h.id && h.kind !== 'me' && <Tog x={x} which="mute" />}{h.id && h.kind === 'claim' && <Button variant="quiet" aria-label={`Retire: ${h.title}`} onClick={() => retire(h)}>Retire</Button>}</>} />
+                  sub={<><span className="block">{t('served by {tool}, {when}', { tool: h.tool, when: h.ts ? daysAgo(h.ts, true) : '' })}</span>{h.words && h.words.length > 0 && <span className="block">{t('Shared words: {words}', { words: h.words.join(', ') })}</span>}</>}
+                  actions={<>{h.id && h.kind !== 'me' && <Tog x={x} which="mute" />}{h.id && h.kind === 'claim' && <Button variant="quiet" aria-label={t('Retire: {title}', { title: h.title })} onClick={() => retire(h)}>{t('Retire')}</Button>}</>} />
               );
             })
-            : <p className="pad soft">{`None of what Keepfold gave ${g.client} recently matches this reply. The reply may come from the app's own memory or the model itself.`}</p>}
+            : <p className="pad soft">{t("None of what Keepfold gave {client} recently matches this reply. The reply may come from the app's own memory or the model itself.", { client: g.client })}</p>}
         </div>
       )}
     </>
@@ -275,13 +276,13 @@ function CallRow({ c, client }: { c: Call; client: string }) {
         <span className="xcall-tool">{c.tool}<span className="visually-hidden">, </span></span>
         <span className="xcall-rest">
           {when && <span>{when}<span className="visually-hidden">, </span></span>}
-          <span>{`${c.chars} characters`}<span className="visually-hidden">, </span></span>
-          <span>{`${n(c.served)} served${c.trimmed.length ? `, ${n(c.trimmed)} cut for space` : ''}`}</span>
+          <span>{t('{n} characters', { n: String(c.chars) })}<span className="visually-hidden">, </span></span>
+          <span>{c.trimmed.length ? t('{n} served, {cut} cut for space', { n: String(n(c.served)), cut: String(n(c.trimmed)) }) : t('{n} served', { n: String(n(c.served)) })}</span>
         </span>
       </Collapsible.Trigger>
       <Collapsible.Panel>
         <Blocks served={c.served} trimmed={c.trimmed} />
-        {!c.served.length && !c.trimmed.length && <p className="pad soft">Nothing was served.</p>}
+        {!c.served.length && !c.trimmed.length && <p className="pad soft">{t('Nothing was served.')}</p>}
       </Collapsible.Panel>
     </Collapsible.Root>
   );
@@ -292,24 +293,24 @@ function Wide({ g }: { g: Client }) {
   const w = g.wide;
   if (!w) return null;
   const s = daysAgo(w.end);
-  const when = /^\d{4}-/.test(s) ? `on ${s}` : s;
+  const when = /^\d{4}-/.test(s) ? t('on {date}', { date: s }) : s;
   return (
-    <Row title={<State s="warn" word={`${g.client} read ${w.n} pages in 15 minutes ${when}. Chats rarely need that many. If you didn't ask for it, narrow what it reads below, or remove the app under Connect.`} />}
-      actions={<Button aria-label={`Got it: ${g.client} read ${w.n} pages`}
-        onClick={() => act('/api/xray/ack', { client: g.name, end: w.end }, 'Hidden until it reads that widely again.')}>Got it</Button>} />
+    <Row title={<State s="warn" word={t("{client} read {n} pages in 15 minutes {when}. Chats rarely need that many. If you didn't ask for it, narrow what it reads below, or remove the app under Connect.", { client: g.client, n: String(w.n), when })} />}
+      actions={<Button aria-label={t('Got it: {client} read {n} pages', { client: g.client, n: String(w.n) })}
+        onClick={() => act('/api/xray/ack', { client: g.name, end: w.end }, t('Hidden until it reads that widely again.'))}>{t('Got it')}</Button>} />
   );
 }
 
 function App({ g, k }: { g: Client; k: number }) {
   return (
-    <Card id={`xray-app-${k}`} title={g.client} note={`${g.total} call${g.total === 1 ? '' : 's'}`}>
+    <Card id={`xray-app-${k}`} title={g.client} note={tn(g.total, '{n} call', '{n} calls')}>
       <Wide g={g} />
       <Scopes g={g} />
       {g.often.length > 0 && (
         <>
-          <p className="xhead">Served most often</p>
+          <p className="xhead">{t('Served most often')}</p>
           {g.often.map((x, i) => (
-            <Row key={`${x.id ?? x.token}${i}`} title={<Title x={x} />} value={`served ${x.count} time${x.count === 1 ? '' : 's'}`} sub={x.where || undefined}
+            <Row key={`${x.id ?? x.token}${i}`} title={<Title x={x} />} value={tn(x.count ?? 0, 'served {n} time', 'served {n} times')} sub={x.where || undefined}
               actions={x.id && x.kind !== 'me' ? <><Tog x={x} which="pin" /><Tog x={x} which="mute" /></> : undefined} />
           ))}
         </>
@@ -357,11 +358,11 @@ function Column({ s, name, other }: { s: Side; name: string; other: Side }) {
   return (
     <div className="xcol">
       <h3>{name}</h3>
-      <p className="help">{`${s.chars} characters`}</p>
-      {s.served.flatMap((b) => b.items.map((x, i) => <ItemRow key={`s${b.block}${i}`} x={x} block={b.block} tag={theirs.has(x.id || x.token) ? undefined : `only ${name}`} />))}
+      <p className="help">{t('{n} characters', { n: String(s.chars) })}</p>
+      {s.served.flatMap((b) => b.items.map((x, i) => <ItemRow key={`s${b.block}${i}`} x={x} block={b.block} tag={theirs.has(x.id || x.token) ? undefined : t('only {name}', { name })} />))}
       {s.trimmed.flatMap((b) => b.items.map((x, i) => <ItemRow key={`t${b.block}${i}`} x={x} block={b.block} cut />))}
-      {s.withheld.map((w) => <Row key={w} title={<State s="off" word={`Not given: ${scopeName(w)}`} />} />)}
-      {none && <p className="pad soft">Nothing would be served.</p>}
+      {s.withheld.map((w) => <Row key={w} title={<State s="off" word={t('Not given: {scope}', { scope: scopeName(w) })} />} />)}
+      {none && <p className="pad soft">{t('Nothing would be served.')}</p>}
     </div>
   );
 }
@@ -384,15 +385,15 @@ function Compare({ apps }: { apps: Client[] }) {
   const ok = !!xrayCmp.prompt.trim() && a !== b;
   const r = xrayCmp.r;
   return (
-    <Card id="xray-compare" title="Compare two apps">
+    <Card id="xray-compare" title={t('Compare two apps')}>
       <div className="xfield" ref={box}>
-        <label htmlFor="xray-cmp-prompt">Prompt</label>
+        <label htmlFor="xray-cmp-prompt">{t('Prompt')}</label>
         <input id="xray-cmp-prompt" className="xin" type="text" value={xrayCmp.prompt} maxLength={2000} spellCheck={false} autoComplete="off"
           onChange={(e) => { xrayCmp.prompt = e.target.value; touch(); }} onKeyDown={enter(() => ok && click())} />
         <div className="xline xpicks">
-          <Pick id="xray-cmp-a" label="First app" value={a} apps={apps} onChange={(n) => { xrayCmp.a = n; touch(); }} />
-          <Pick id="xray-cmp-b" label="Second app" value={b} apps={apps} onChange={(n) => { xrayCmp.b = n; touch(); }} />
-          <Button disabled={!ok} onClick={go}>Show</Button>
+          <Pick id="xray-cmp-a" label={t('First app')} value={a} apps={apps} onChange={(n) => { xrayCmp.a = n; touch(); }} />
+          <Pick id="xray-cmp-b" label={t('Second app')} value={b} apps={apps} onChange={(n) => { xrayCmp.b = n; touch(); }} />
+          <Button disabled={!ok} onClick={go}>{t('Show')}</Button>
         </div>
       </div>
       {r && (
@@ -401,7 +402,7 @@ function Compare({ apps }: { apps: Client[] }) {
           <Column s={r.b} name={r.bn} other={r.a} />
         </div>
       )}
-      <p className="pad soft">Dry run: nothing was sent or logged.</p>
+      <p className="pad soft">{t('Dry run: nothing was sent or logged.')}</p>
     </Card>
   );
 }
@@ -417,7 +418,7 @@ function Recall({ apps }: { apps: Client[] }) {
   useStore(kept);
   const { box, click } = useRun();
   const st = xrayRecall;
-  const list = apps.length ? apps : [{ name: '', client: 'Any other app' } as Client]; // an app that sends no name gets what “Any other app” gets
+  const list = apps.length ? apps : [{ name: '', client: t('Any other app') } as Client]; // an app that sends no name gets what “Any other app” gets
   if (st.app == null || !list.some((g) => g.name === st.app)) st.app = list[0].name;
   const who = list.find((g) => g.name === st.app)!.client;
   const go = () => post<RRes>('/api/xray/recall', { client: st.app, query: st.q }).then((r) => {
@@ -428,39 +429,39 @@ function Recall({ apps }: { apps: Client[] }) {
   });
   const r = st.r;
   return (
-    <Card id="xray-recall" title="Test recall" note={r ? `${r.hits.length} result${r.hits.length === 1 ? '' : 's'}` : undefined}>
+    <Card id="xray-recall" title={t('Test recall')} note={r ? tn(r.hits.length, '{n} result', '{n} results') : undefined}>
       <div className="r3-recall-form" ref={box}>
         <div>
-          <label htmlFor="xray-recall-q">Question</label>
+          <label htmlFor="xray-recall-q">{t('Question')}</label>
           <div className="xline">
-            <input id="xray-recall-q" className="xin" type="text" value={st.q} maxLength={500} spellCheck={false} autoComplete="off" placeholder="What did I decide about the exam date?"
+            <input id="xray-recall-q" className="xin" type="text" value={st.q} maxLength={500} spellCheck={false} autoComplete="off" placeholder={t('What did I decide about the exam date?')}
               onChange={(e) => { st.q = e.target.value; touch(); }} onKeyDown={enter(() => st.q.trim() && click())} />
-            <Button variant="primary" disabled={!st.q.trim()} onClick={go}>Test recall</Button>
+            <Button variant="primary" disabled={!st.q.trim()} onClick={go}>{t('Test recall')}</Button>
           </div>
         </div>
         <div className="r3-recall-opts">
-          <Pick id="xray-recall-app" label="As this app" value={st.app ?? ''} apps={list} onChange={(n) => { st.app = n; touch(); }} />
-          <Chips kind="one" label="Memory" value={st.mode} onChange={(v) => { st.mode = v as 'with' | 'without'; touch(); }}
-            options={[{ value: 'with', label: 'With memory' }, { value: 'without', label: 'Without memory' }]} />
+          <Pick id="xray-recall-app" label={t('As this app')} value={st.app ?? ''} apps={list} onChange={(n) => { st.app = n; touch(); }} />
+          <Chips kind="one" label={t('Memory')} value={st.mode} onChange={(v) => { st.mode = v as 'with' | 'without'; touch(); }}
+            options={[{ value: 'with', label: t('With memory') }, { value: 'without', label: t('Without memory') }]} />
         </div>
       </div>
       {!r && (st.cleared
-        ? <Empty kind="cleared">Cleared. Type another question to test again.</Empty>
-        : <Empty kind="first">Type a question above and Keepfold shows the notes {who} would get for it, ranked, with a score and the reason for each.</Empty>)}
+        ? <Empty kind="cleared">{t('Cleared. Type another question to test again.')}</Empty>
+        : <Empty kind="first">{tr('Type a question above and Keepfold shows the notes {who} would get for it, ranked, with a score and the reason for each.', { who })}</Empty>)}
       {r && (
         <>
           <div className="r3-recall-head" role="status">
-            <span>{`${r.hits.length} result${r.hits.length === 1 ? '' : 's'} for “${r.asked}” as ${r.who}, in ${r.ms} ms`}</span>
-            <Button variant="quiet" onClick={() => { st.r = null; st.cleared = true; touch(); }}>Clear</Button>
+            <span>{t('{results} for “{asked}” as {who}, in {ms} ms', { results: tn(r.hits.length, '{n} result', '{n} results'), asked: r.asked, who: r.who, ms: String(r.ms) })}</span>
+            <Button variant="quiet" onClick={() => { st.r = null; st.cleared = true; touch(); }}>{t('Clear')}</Button>
           </div>
           {st.mode === 'without' && (
-            <p className="r3-without">{`Without memory, ${r.who} answers from the model alone: nothing from your notes goes with the question. Switch to With memory to see the ${r.hits.length} note${r.hits.length === 1 ? '' : 's'} it would get.`}</p>
+            <p className="r3-without">{t('Without memory, {who} answers from the model alone: nothing from your notes goes with the question. Switch to With memory to see the {notes} it would get.', { who: r.who, notes: tn(r.hits.length, '{n} note', '{n} notes') })}</p>
           )}
           {st.mode === 'with' && r.keyword_only && (
-            <Empty kind="none" action={<Button variant="quiet" onClick={() => show('setup', true)}>Open Setup</Button>}>Ranked by keywords only: the search model is not on this computer. Download it in Setup.</Empty>
+            <Empty kind="none" action={<Button variant="quiet" onClick={() => show('setup', true)}>{t('Open Setup')}</Button>}>{t('Ranked by keywords only: the search model is not on this computer. Download it in Setup.')}</Empty>
           )}
           {st.mode === 'with' && !r.hits.length && (
-            <Empty kind="none">{`Nothing in your notes matched “${r.asked}” for ${r.who}. Try other words, or pick another app above.`}</Empty>
+            <Empty kind="none">{t('Nothing in your notes matched “{asked}” for {who}. Try other words, or pick another app above.', { asked: r.asked, who: r.who })}</Empty>
           )}
           {st.mode === 'with' && r.hits.length > 0 && (
             <ol className="r3-hits">
@@ -496,29 +497,29 @@ function Xray({ d: got }: { d: Data }) {
     },
   };
   const flags = (xs: Item[], which: 'pin' | 'mute') => xs.map((x, i) => (
-    <Row key={`${which}${x.id ?? x.token}${i}`} title={<Title x={x} />} value={x.kind === 'claim' ? 'Line about you' : 'Page'} sub={x.where || undefined} actions={<Tog x={x} which={which} />} />
+    <Row key={`${which}${x.id ?? x.token}${i}`} title={<Title x={x} />} value={x.kind === 'claim' ? t('Line about you') : t('Page')} sub={x.where || undefined} actions={<Tog x={x} which={which} />} />
   ));
   const none = !d.pinned.length && !d.muted.length;
   if (!none) hadPins = true;
   return (
     <X.Provider value={ctx}>
       <Tabs.Root value={xrayTab.v} onValueChange={(v) => { xrayTab.v = String(v); touch(); }}>
-        <Tabs.List className="r3-tabs" aria-label="What to look at">
-          <Tabs.Tab value="apps" className="r3-tab">AI apps</Tabs.Tab>
-          <Tabs.Tab value="recall" className="r3-tab">Test recall</Tabs.Tab>
+        <Tabs.List className="r3-tabs" aria-label={t('What to look at')}>
+          <Tabs.Tab value="apps" className="r3-tab">{t('AI apps')}</Tabs.Tab>
+          <Tabs.Tab value="recall" className="r3-tab">{t('Test recall')}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="apps">
-          <Card id="xray-pinned" title="Pinned and muted" note={String(d.pinned.length + d.muted.length)}>
+          <Card id="xray-pinned" title={t('Pinned and muted')} note={String(d.pinned.length + d.muted.length)}>
             {none
-              ? <Empty kind={hadPins ? 'cleared' : 'first'}>{hadPins ? 'Nothing pinned or muted now.' : 'Nothing pinned or muted. Pin or mute a page or line from a call below.'}</Empty>
+              ? <Empty kind={hadPins ? 'cleared' : 'first'}>{hadPins ? t('Nothing pinned or muted now.') : t('Nothing pinned or muted. Pin or mute a page or line from a call below.')}</Empty>
               : <>{flags(d.pinned, 'pin')}{flags(d.muted, 'mute')}</>}
           </Card>
           {d.clients.length >= 2 && <Compare apps={d.clients} />}
           {d.clients.length
             ? d.clients.map((g, k) => <App key={`${g.name}|${g.client}`} g={g} k={k} />)
             : (
-              <Card id="xray-none" title="No calls yet">
-                <Empty kind="first" action={<Button onClick={() => show('connect', true)}>Connect an AI app</Button>}>When an AI app asks Keepfold about you, each call shows here. Connect one to see the first.</Empty>
+              <Card id="xray-none" title={t('No calls yet')}>
+                <Empty kind="first" action={<Button onClick={() => show('connect', true)}>{t('Connect an AI app')}</Button>}>{t('When an AI app asks Keepfold about you, each call shows here. Connect one to see the first.')}</Empty>
               </Card>
             )}
         </Tabs.Panel>

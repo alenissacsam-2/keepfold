@@ -107,5 +107,37 @@
     "C:\\Notes\\MyNotes",
     "ok",
     "warn"
+  ],
+  "src/screens/browse.tsx": [
+    "b-aud-{}",
+    "b-auto-err",
+    "example.com",
+    "n",
+    "off",
+    "ok",
+    "{}-help"
+  ],
+  "src/screens/connect.tsx": [
+    "cn-need",
+    "pack-{}",
+    "pf-{}-{}"
+  ],
+  "src/screens/llm.tsx": [
+    "llm-need",
+    "lm-n-{}",
+    "lm-s-{}",
+    "off",
+    "ok",
+    "ollama.com/library",
+    "primary",
+    "qwen3.5:4b",
+    "secondary"
+  ],
+  "src/screens/xray.tsx": [
+    "cleared",
+    "first",
+    "s{}{}",
+    "t{}{}",
+    "xray-app-{}"
   ]
 }
