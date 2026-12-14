@@ -8,6 +8,7 @@ import { brainBus } from '../brainBus';
 import { State } from '../../Board';
 import { STATES, dateOf, fmtFull, modelOf, stateOf, stateWord } from '../brain/model';
 import { MON as MONTHS, STATE_SHAPE, fmtDay, regionColor } from '../home/model';
+import { TopicDot } from '../home/ui';
 import { readerBus, rd } from '../reader/bus';
 import { search, kindWord } from '../search';
 import { dash, type Page } from '../store';
@@ -32,10 +33,9 @@ function Topic({ id }: { id?: string | null }) {
   const { home } = useStore(dash);
   const c = home && home.clusters?.find((x) => x.id === id);
   if (!home || !c) return <><span aria-hidden="true">—</span><span className="visually-hidden">No topic</span></>;
-  const col = regionColor(home, c.id) ?? 'var(--color-ink-soft)';
   return (
     <button type="button" className="chip lib-topic" aria-label={`Filter by topic: ${c.title}`} onClick={() => lib.set({ lobe: c.id, shown: STEP })}>
-      <i className="ti-sw" aria-hidden="true" style={{ background: col }} />{c.title}
+      <TopicDot color={regionColor(home, c.id)} />{c.title}
     </button>
   );
 }

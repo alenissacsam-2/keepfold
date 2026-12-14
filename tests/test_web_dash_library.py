@@ -846,3 +846,40 @@ def test_dl4_the_library_table_stacks_under_600_px_and_keeps_its_columns_from_60
     for k in ("w600", "w1440"):
         assert v[k][:3] == ["table", "table-row", True] and v[k][3] == ["Date", "Title", "Kind", "Topic", "Source", "Updated"] and v[k][4] == 3 and v[k][5] == 6, v[k]
     clean(out)
+
+
+# ---- P4B critique fixes (DL1-DL4) ----
+
+SLOTTED = lib_home(brain={"lobes": [{"id": "c1", "slot": 1}]})
+DOT = "(e) => { const s = getComputedStyle(e); return [e.className, s.backgroundColor, s.borderTopWidth, s.borderTopColor, s.borderRadius, s.width, s.height, s.forcedColorAdjust]; }"
+
+
+def test_dl2_one_topic_swatch_component_in_home_the_library_and_the_reader():
+    ui = (SRC / "home" / "ui.tsx").read_text(encoding="utf-8")
+    assert "export const TopicDot" in ui and ui.count("<TopicDot") == 2  # both of RegionChip's dots
+    for f in ("library/Library.tsx", "reader/Reader.tsx"):
+        src = (SRC / f).read_text(encoding="utf-8")
+        assert "<TopicDot" in src and "ti-sw" not in src and "rdot" not in src
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_dl2_the_library_chip_and_the_reader_chip_draw_the_same_dot_and_an_unfiled_topic_a_ring(tmp_path, url):
+    pick = f"(() => {{ const f = {DOT}; return (sel) => f(document.querySelector(sel)); }})()"
+    out = run(tmp_path, url, [
+        *LIBTAB,
+        E("lib", f"({pick})('#ltable tbody tr .lib-topic .rdot')"),
+        E("libN", "document.querySelectorAll('#ltable .lib-topic .ti-sw').length"),
+        click("#ltable tbody tr .linkbtn"), U("o", RDR),
+        E("rd", f"({pick})('#reader .chip-region .rdot')"),
+        E("cnt", "document.querySelectorAll('#ltable .lib-topic .rdot:not(.rdot-none)').length"),
+    ], init=app(SLOTTED))
+    v = out["by"]
+    same = lambda d: [d[i] for i in (0, 1, 2, 4, 5, 6, 7)]  # noqa: E731  (a 0 px border's colour does not draw)
+    assert v["libN"] == 0 and same(v["lib"]) == same(v["rd"]), (v["lib"], v["rd"])
+    assert v["lib"][0] == "rdot" and v["lib"][1] != "rgba(0, 0, 0, 0)"  # the slot colour fills the dot (size and radius are catalogue.css's rdot, shared with Home)
+    assert v["lib"][7] == "none" and v["cnt"] >= 1  # forced colours keep it visible
+    clean(out)
+    out = run(tmp_path, url, [*LIBTAB, E("ring", f"({pick})('#ltable tbody tr .lib-topic .rdot')")], init=app())  # no slot: the unfiled ring
+    ring = out["by"]["ring"]
+    assert ring[0] == "rdot rdot-none" and ring[2] != "0px" and ring[1] == "rgba(0, 0, 0, 0)"

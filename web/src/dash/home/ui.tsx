@@ -111,16 +111,19 @@ export function LifecycleChip({ status }: { status?: string | null }) {
 }
 export const Foot = ({ children, className }: { children: ReactNode; className?: string }) => <div className={`hfoot${className ? ' ' + className : ''}`}>{children}</div>;
 
+// The one topic swatch of the dashboard: the data colour as a dot, a ring in ink-soft when the topic is unfiled.
+export const TopicDot = ({ color }: { color?: string | null }) => <span className={color ? 'rdot' : 'rdot rdot-none'} aria-hidden="true" style={color ? { background: color } : undefined} />;
+
 // The topic: the region's data colour as a dot, then its name; the dot is never alone.
 export function RegionChip({ lobe, subject }: { lobe?: string | null; subject?: { id: string; title: string } | null }) {
   const c = useCtx();
   const l = (c.home.clusters ?? []).find((x) => x.id === lobe);
-  if (!l && subject) return <span className="chip-region" title={subject.title}><span className="rdot rdot-none" aria-hidden="true" />{subject.title}</span>;
+  if (!l && subject) return <span className="chip-region" title={subject.title}><TopicDot />{subject.title}</span>;
   if (!l) return <span className="chip-region"><span aria-hidden="true">—</span><span className="visually-hidden">No topic</span></span>;
   const col = regionColor(c.home, l.id);
   return (
     <span className="chip-region" title={l.title}>
-      <span className={col ? 'rdot' : 'rdot rdot-none'} aria-hidden="true" style={col ? { background: col } : undefined} />
+      <TopicDot color={col} />
       {l.title}
     </span>
   );
