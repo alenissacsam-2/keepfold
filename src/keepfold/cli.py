@@ -3172,20 +3172,88 @@ def _download_setup() -> None:
     os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
 
+def _download_nli() -> None:
+    """`keepfold model download nli`: the edition's pinned disagreement model, hash-checked."""
+    from keepfold import nli_model, semantic
+
+    s = nli_model.spec()
+    typer.echo(f"model {s.repo} (about {s.size_mb} MB): licence {s.licence}; "
+               f"downloading if missing into {semantic.models_dir()} ...")
+    try:
+        _download_setup()
+        nli_model.download(s)
+    except Exception as e:  # noqa: BLE001  (a plain sentence, never a traceback)
+        typer.echo(_download_error(e, []), err=True)
+        raise typer.Exit(1) from None
+    typer.echo(f"disagreement model ready: {s.size_mb} MB in {semantic.models_dir()}")
+
+
+def _download_gpu() -> None:
+    """`keepfold model download --gpu`: the pack, sealed by a child that imports it."""
+    from keepfold.gpu import pack
+
+    try:
+        _download_setup()
+        pack.install(typer.echo)
+    except Exception as e:  # noqa: BLE001  (a plain sentence, never a traceback)
+        typer.echo(str(e) if isinstance(e, RuntimeError)
+                   else f"The GPU pack install stopped ({type(e).__name__}). Try again later "
+                        "or on another network.", err=True)
+        raise typer.Exit(1) from None
+    typer.echo(f"GPU pack ready in {pack.folder()}")
+
+
+@model_app.command("remove")
+@_errors
+def model_remove(gpu: Annotated[bool, typer.Option(
+        "--gpu", help="Delete the GPU pack.")] = False) -> None:
+    """Delete an optional download. Today only the GPU pack."""
+    from keepfold.gpu import pack
+
+    if not gpu:
+        raise VaultError("invalid_argument", "Say what to remove: `keepfold model remove --gpu`.")
+    try:
+        gone = pack.remove()
+    except OSError as e:
+        typer.echo(f"The GPU pack is in use or locked ({type(e).__name__}). Close Keepfold and "
+                   "try again.", err=True)
+        raise typer.Exit(1) from None
+    typer.echo("GPU pack removed" if gone else "no GPU pack installed")
+
+
 @model_app.command("download")
 @_errors
-def model_download(vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
+def model_download(what: Annotated[str | None, typer.Argument(
+        help="nli: instead, the optional model of the disagreement check (about 360 MB, "
+             "450 MB for the business edition).")] = None,
+        vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
         "--voice", help="Instead: install faster-whisper and download the local speech model "
                         "for voice memos (about 150 MB).")] = False,
         ann: Annotated[bool, typer.Option(
             "--ann", help="Instead: install the usearch package (about 2 MB) for the fast "
                           "search index of a very large vault, and build the index.")] = False,
+        gpu: Annotated[bool, typer.Option(
+            "--gpu", help="Instead: the optional GPU pack for NVIDIA cards on Windows and Linux "
+                          "(about 1.2 GB from pypi.org; NVIDIA's licence applies to its "
+                          "libraries).")] = False,
         preset: Annotated[str | None, typer.Option(
             "--preset", help="fast or meaning; default: the one chosen with `keepfold model "
                              "use` (fast until then).")] = None) -> None:
     """Download the embedding model once, then build the vault's vector cache."""
     from keepfold import semantic
 
+    if gpu and (what is not None or voice or ann):
+        raise VaultError("invalid_argument", "--gpu stands alone: run it without a name, "
+                         "--voice or --ann.")
+    if gpu:
+        _download_gpu()
+        return
+    if what is not None:
+        if what != "nli":
+            raise VaultError("invalid_argument", f"Nothing to download called {what[:40]!r}: "
+                             "use `nli`, or no name for the search model.")
+        _download_nli()
+        return
     if voice:
         from keepfold import voice_memos
         try:
@@ -3353,6 +3421,13 @@ def model_status(vault: VaultOpt = None) -> None:
     else:
         typer.echo(f"model {used}: ready, {_dir_mb(d):.0f} MB in {d}")
     typer.echo(f"search model: {p} chosen, {semantic.active(root)} in use")
+    from keepfold import nli_model
+
+    s = nli_model.spec()
+    typer.echo(f"disagreement model {s.repo}: "
+               + ("ready" if nli_model.state(s) == "ready" else "not downloaded, rules only; "
+                  "run `keepfold model download nli`")
+               + f"; forms on: {', '.join(f for f, on in nli_model.GATE.items() if on) or 'none'}")
     if v is None:
         return
     if p != semantic.active(root):

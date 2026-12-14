@@ -88,8 +88,14 @@ register("ann", _ann, "Fast search index")  # R58 T4u: rebuild a stale usearch i
 
 
 def _nli(app, until):
+    from keepfold import nli_model
     from keepfold.night import nli  # heavy imports: only when a tick runs
-    return nli.run(app, until)
+    model = nli_model.lazy()  # None unless `keepfold model download nli` finished
+    try:
+        return nli.run(app, until, model=model)
+    finally:
+        if model is not None:
+            model.close()  # the session lives for this tick only
 
 
 register("nli", _nli, "Disagreement check")  # R61: flags statements that disagree (lead copy)

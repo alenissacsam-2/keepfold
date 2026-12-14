@@ -14,6 +14,7 @@ Your vault is plain Markdown and JSONL in a folder you choose. Keepfold needs no
   - Ollama itself (about 1 GB): `winget install Ollama.Ollama` on Windows (from ollama.com) or `brew install ollama` on macOS (from Homebrew). On Linux the app only shows the install command.
   - A local model: `ollama pull` (from Ollama's library) or `lms get` (LM Studio's catalogue), about 2 to 6 GB depending on the model you pick.
   - In Connect AI apps, adding the Claude Code plugin runs `claude plugin marketplace add` and `claude plugin install` on your Keepfold folder (or, when Keepfold has no source folder, on its GitHub repository, which Claude Code then downloads).
+- **The GPU pack** (optional, NVIDIA graphics cards on Windows and Linux): onnxruntime-gpu and NVIDIA's CUDA and cuDNN libraries, about 1.2 GB from pypi.org, into `~/.keepfold/gpu`. Only when you run `keepfold model download --gpu`. NVIDIA's libraries come under NVIDIA's licence. Remove it with `keepfold model remove --gpu`.
 - **Installing and upgrading** (uv, git and the Python packages) download from their usual sources.
 
 **Servers on this computer only.** These listen on 127.0.0.1 (loopback), so no other computer can reach them:
@@ -37,6 +38,7 @@ Every place in Keepfold's code that can reach the network is listed in one regis
 - **github.com**: the newest Keepfold version and, when there is a newer one, the installer and its checksum. A minute after the app starts, every 6 hours while it runs, and when you click Check for updates or Update now.
 - **ollama.com, git-scm.com and LM Studio's catalogue**: a model's size, and the downloads of Ollama, Git or a local model. Only when you click Install, Download or Get.
 - **pypi.org and huggingface.co**: the voice-memo speech model and its package. Only from `keepfold model download --voice` or its Download button.
+- **pypi.org**: the GPU pack. Only from `keepfold model download --gpu`.
 - **huggingface.co**: the search model you choose. Only from `keepfold model download` or Setup's Use this model, with Hugging Face's telemetry turned off (`HF_HUB_DISABLE_TELEMETRY`).
 - **Your cloud model's address**: titles of browsed pages in categories you set to cloud, with your API key. Only when you turn on cloud processing.
 - **github.com through Claude Code**: Claude Code downloads the Keepfold plugin. Only when you connect Claude Code or say yes in `keepfold setup`.
