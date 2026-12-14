@@ -32,3 +32,20 @@ def test_pairs_in_blocks_match_brute_force():
     want = {(i, j) for i, j in zip(*np.nonzero(dist < h), strict=True) if i != j}
     assert {(int(i), int(j)) for i, j in zip(a, b, strict=True)} == want
     assert len(a) == len(want) and np.allclose(d, p[a] - p[b])
+
+
+@settings(max_examples=25, deadline=None)
+@given(st.integers(0, 10**6), st.integers(1, 9), st.integers(0, 500), st.booleans())
+def test_best_matches_k_argmax_passes_with_ties_and_a_short_last_chunk(seed, k, extra, ties):
+    """R58: `_best` searches a wide row in the chunks with the k largest maxima; the k best,
+    ties by the lower column, are the ones k argmax passes give."""
+    m = np.random.default_rng(seed).normal(size=(6, 8 * k * brainmap.CHUNK + extra))
+    m = np.round(m, 1 if ties else 6).astype(np.float32)
+    q, want, ref = np.arange(6), [], m.copy()
+    for _ in range(k):
+        j = ref.argmax(1)
+        want.append((j, ref[q, j]))
+        ref[q, j] = -np.inf
+    got = brainmap._best(m.copy(), k)
+    assert (got[0] == np.stack([w[0] for w in want], 1)).all()
+    assert (got[1] == np.stack([w[1] for w in want], 1)).all()

@@ -1003,11 +1003,42 @@ def _knn_rows(x: np.ndarray, rows: np.ndarray, k: int, block: int = 1024, until=
         m = (x[s:s + block] if rows is None else x[r]) @ x.T
         q = np.arange(len(r))
         m[q, r] = -np.inf
+        idx[s + q], sim[s + q] = _best(m, k)
+    return idx, sim
+
+
+CHUNK = 512  # columns a chunk of `_best`'s first pass
+
+
+def _best(m: np.ndarray, k: int) -> tuple[np.ndarray, np.ndarray]:
+    """Each row of `m`'s k largest entries, best first, a tie by the lower column: k argmax passes,
+    each of them over the whole row. Over a wide row the k best are searched in the k chunks with
+    the largest maxima (a tie of maxima to the lower chunk) and the short last one: an entry
+    outside them has k chunks' best before it, whatever the tie. `m` is changed."""
+    rows, wide = len(m), m.shape[1]
+    q = np.arange(rows)
+    if wide < 8 * k * CHUNK:
+        got, val = np.zeros((rows, k), np.int64), np.zeros((rows, k), m.dtype)
         for t in range(k):
             j = m.argmax(1)
-            idx[s + q, t], sim[s + q, t] = j, m[q, j]
+            got[:, t], val[:, t] = j, m[q, j]
             m[q, j] = -np.inf
-    return idx, sim
+        return got, val
+    whole = wide // CHUNK  # the short chunk after the whole ones is always searched
+    cut = m[:, :whole * CHUNK].reshape(rows, whole, CHUNK)
+    top = cut.max(2)
+    pick = np.zeros((rows, k), np.int64)
+    for t in range(k):
+        j = top.argmax(1)
+        pick[:, t] = j
+        top[q, j] = -np.inf
+    pick.sort(1)  # the chunks in column order
+    sub = np.concatenate([cut[q[:, None], pick].reshape(rows, -1), m[:, whole * CHUNK:]], 1)
+    tail = np.arange(whole * CHUNK, wide)
+    col = np.concatenate([(pick[:, :, None] * CHUNK + np.arange(CHUNK)).reshape(rows, -1),
+                          np.broadcast_to(tail, (rows, len(tail)))], 1)
+    j, val = _best(sub, k)
+    return col[q[:, None], j], val
 
 
 def _knn(x: np.ndarray, k: int, block: int = 1024, until=None, part: dict | None = None
