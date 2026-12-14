@@ -18,7 +18,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from keepfold import translit
+from keepfold import dates, reldates, translit
 from keepfold.textnorm import MARKS, han_text, normalize_for_search
 from keepfold.vault import HEADING_RE, ID_RE, Note
 
@@ -147,20 +147,24 @@ def derive(note: Note, catalog_entry: Any = None) -> Derived:
         (catalog_entry.parent if catalog_entry else None)
     domain = str(f.get("domain") or (catalog_entry.domain if catalog_entry else "") or "")
     names = (title, " ".join(aliases(f)), str(f.get("summary") or ""))
-    cols, rest = search_cols(names, heads, note.body)
+    # a chat turn's relative dates ("next Tuesday") also search as the days they meant: in the
+    # derived columns only, never in the page
+    days = reldates.tail(note.body)
+    cols, rest = search_cols(names, heads, f"{note.body}\n{days}" if days else note.body)
     phon, words = phonetic(cols, rest)
     return Derived((title, names[1], " ".join(heads), names[2]), cols, phon, words, edges(note),
                    parent, domain)
 
 
 def _folds() -> str:
-    """A hash of the sources that decide `derive`: this module, textnorm, translit and the
-    Han table. Random when one cannot be read, so such a build never trusts its rows."""
+    """A hash of the sources that decide `derive`: this module, dates, reldates, textnorm,
+    translit and the Han table. Random when one cannot be read, so such a build never trusts its
+    rows."""
     from keepfold import textnorm
     h = hashlib.sha256()
     try:
-        for f in (__file__, textnorm.__file__, translit.__file__,
-                  Path(textnorm.__file__).parent / "assets" / "han_t2s.txt"):
+        for f in (__file__, dates.__file__, reldates.__file__, textnorm.__file__,
+                  translit.__file__, Path(textnorm.__file__).parent / "assets" / "han_t2s.txt"):
             h.update(Path(f).read_bytes())
     except (OSError, TypeError):
         return secrets.token_hex(8)

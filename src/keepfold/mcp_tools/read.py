@@ -22,6 +22,7 @@ from keepfold import (
     people,
     planner,
     prime,
+    reldates,
     render,
     review,
     tombstone,
@@ -537,6 +538,13 @@ class ReadTools:
                 row["at"], text = semantic.passage(n, h.get("at", 0), query)
                 row["passage"] = _wrap(h["id"], text)
                 self._expose_on(h["id"], n["kind"], n["fields"])
+            words = semantic._words(query)
+            for h, row in zip(hits, out["hits"], strict=False):  # a chat's relative days, resolved
+                body = self.index._notes[h["id"]]["body"]
+                if drop := self._unheld(h["id"]):
+                    body = drop(body)
+                if got := reldates.lines(body, words):
+                    row["dates"] = _wrap(h["id"], "\n".join(got))
         if notice:
             out["notice"] = notice
         # RR-14: weak when, with the model, no hit cleared the meaning floor (keyword or
