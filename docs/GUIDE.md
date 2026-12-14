@@ -157,6 +157,7 @@ Run these in any terminal. From a source checkout, prefix `uv run`.
 | `keepfold night status` / `night on` / `night off` | The night passes, which file your unsorted chats into topics and read chats, while the app is open: on or off (off until you turn them on), each pass's last run and result (filed, unsure, left) and what it waits for. Filing needs the search model: one already in memory, or, when the PC has been idle 2 minutes and is plugged in, the pass loads it itself. Coding-agent sessions (Claude Code, Codex, Gemini CLI, Copilot CLI) are never filed under a topic, only under a topic titled Projects if you have one |
 | `keepfold night run [--pass file\|extract]` | Runs one pass now in the terminal, even with the passes off, and prints what it filed. Each filing can be undone in the app, and a chat you unfile stays unfiled. `keepfold topics attach` logs its filings the same way |
 | `keepfold undo <session>` | Reverts one chat's changes |
+| `keepfold correct "<wrong>" --to "<right>"` | Lists every place one wrong claim lives and the fix for each, and sends the about-me fixes to Review with `--propose` ([below](#fix-a-wrong-fact-everywhere)) |
 | `keepfold doctor` | Health check, including which Claude apps are connected and when each last called Keepfold, and per import source the page-length quartiles and the share of pages that are mostly links or numbers only (numbers only, never page text) |
 | `keepfold doctor --report` | The details to paste into a bug report: versions and each check's state, with no paths, names or notes (the app's Status, Something not working?, Copy details prints the same) |
 | `keepfold doctor --security` | A self-test of Keepfold's memory guards ([below](#the-security-self-test)) |
@@ -176,6 +177,22 @@ Run these in any terminal. From a source checkout, prefix `uv run`.
 | `keepfold kill` | Emergency stop for anything that acts as you |
 
 `keepfold --help` lists everything.
+
+### Fix a wrong fact everywhere
+
+Say a line about you is wrong in many places: "Lives in Pune" is in a page, in your profile, in a goal, in a lesson and in a plan. Run:
+
+```
+keepfold correct "Lives in Pune" --to "Lives in Mumbai"
+```
+
+Keepfold lists each place, grouped by kind, with the new line it would put there. It also lists the lessons and other pages that cite a page holding the claim but do not say it themselves, as "stale, ask". Nothing is written.
+
+A line that says no ("Doesn't live in Pune"), says it ended ("Used to live in Pune") or only shares some words is left out, and so is anything under Past or Not me. Sessions, saved sources, your journal and browsing pages are not searched. A line that says the same thing in other words is listed with no new line, for you to fix by hand. A private page is listed too, marked `(private)`: the list stays on your computer.
+
+Add `--propose` to send the fixes to the Review in the Keepfold app. Only about-me lines (me/ pages) can wait there, so those are the ones sent. Open Review and press Approve on each one you want. Your pages change only when you do. Every other place is listed with its new line, for you to type in yourself.
+
+`--json` prints the list for a script. `--limit` sets how many places to list (50 by default); the count left out is printed. Without `--to`, every place is listed as stale with no new line. To remove a page or line from everywhere instead, use `keepfold forget`.
 
 ### Encrypted backups, restore and shred
 
