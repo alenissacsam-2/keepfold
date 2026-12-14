@@ -179,5 +179,9 @@
   "src/dash/reader/Reader.tsx": [
     "off",
     "reader{}"
+  ],
+  "src/screens/status.tsx": [
+    "row-{}",
+    "work-{}"
   ]
 }
