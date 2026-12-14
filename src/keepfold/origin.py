@@ -149,16 +149,22 @@ def web_paste(body: str, words: list[str], tokens) -> bool:
     text to its word set, as search does).
     Stored text only, never a tag in it. shortcut: cue words for en, hi, ml and zh only; add a
     language's pair to _PASTE and _SITE."""
+    from keepfold.semantic import ROMAN_FRAME  # lazy: semantic is large and imports much
+
     need = set(words)
+    # a romanised question's frame ("aap bata sakte ho ki", "entha ennu parayamo") is no content
+    content = need - ROMAN_FRAME or need
     # per turn: the title's cut-off quote must not pair with a turn's
     for ln in me_turns(body):
         for m in _QUOTE.finditer(ln):
             lead = ln[max(0, m.start() - 100):m.start()]
-            hit = len(need & tokens(m[1]))
-            # half of the words, two at least (a Latin-script Hindi or Malayalam question
-            # keeps words search does not drop: "kya hai", "enthaanennu parayaamo")
-            if (_PASTE.search(lead) and _SITE.search(lead)
-                    and hit and 2 * hit >= len(need) and (hit > 1 or len(need) == 1)):
+            held = tokens(m[1])
+            hit = len(need & held)
+            # half of the content words, two words at least (a Latin-script Hindi or Malayalam
+            # question keeps words search does not drop: "kya hai", "enthaanennu parayaamo")
+            if (_PASTE.search(lead) and _SITE.search(lead) and hit
+                    and 2 * len(content & held) >= len(content)
+                    and (hit > 1 or len(need) == 1)):
                 return True
     return False
 
