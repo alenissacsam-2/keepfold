@@ -28,3 +28,7 @@ Tests use only the made-up data in `tests/fixtures/`. Never copy a real vault in
 ## Docs
 
 [README.md](README.md) (start here), [docs/GUIDE.md](docs/GUIDE.md) (the user guide), [docs/INSTALL.md](docs/INSTALL.md), [docs/PRIVACY.md](docs/PRIVACY.md), [docs/tools.md](docs/tools.md) (tool schemas), and [filemap.md](filemap.md) (every file). The rules for contributors and AI agents are in [CLAUDE.md](CLAUDE.md).
+
+## Before a release
+
+`uv run python scripts/release_gate.py` runs the quick release checks (one version everywhere, a CHANGELOG section, a current `uv.lock`, a current web build, the plugin skill copy) and prints what still needs a person. Add `--ci` to also look up the "Full suite" run on GitHub (needs `gh`), and `--json` for machine output. It changes nothing. PASS is good, WAIT means not yet, FAIL means fix it; the exit code is 0 unless something FAILs.
