@@ -212,3 +212,18 @@ def test_windowed_read_and_reading_on(vault, monkeypatch):
         with pytest.raises(VaultError) as e:
             c.keepfold_read("garage", **bad)
         assert e.value.code == "invalid_argument", bad
+
+
+def test_a_frame_word_in_a_title_is_no_title_escape(vault):
+    """A romanised Hindi or Malayalam chat page is titled with its first words, so a frame word
+    ("ente", "entha") is in its title and in every question: that is not a shared topic. A
+    question whose content words no page holds ("ammayude", "peru") is weak though the top hit's
+    title shares only "ente"; one whose content words a page holds is not."""
+    for i in range(30):
+        note(vault, f"notes/pad{i}.md", f"title: Pad {i}\n", f"# Pad {i}\n\nfiller text {i}")
+    note(vault, "notes/chat1.md", "title: Ente roommate light\n",
+         "# Ente roommate light\n\nEnte roommate light off cheyyaan marakkum, entha cheyyuka.")
+    c = Keepfold(Vault(vault))
+    out = c.keepfold_recall("ente ammayude peru entha?")
+    assert "chat1" in ids(out) and 'No page has "ammayude"' in out["next"]
+    assert "searched" not in c.keepfold_recall("ente roommate light entha?")
