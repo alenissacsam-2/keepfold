@@ -72,6 +72,27 @@ def ratio(a: str, b: str) -> float:
     return (hi + 0.05) / (lo + 0.05)
 
 
+def apca(text: str, bg: str) -> float:
+    """APCA-W3 0.0.98G-4g Lc: positive for dark text on a light ground, negative for light on dark."""
+    def y(h: str) -> float:
+        v = sum(c * (int(h[i:i + 2], 16) / 255) ** 2.4 for c, i in zip((.2126729, .7151522, .0721750), (1, 3, 5), strict=True))
+        return v if v >= .022 else v + (.022 - v) ** 1.414
+    yt, yb = y(text), y(bg)
+    if abs(yb - yt) < .0005:
+        return 0.0
+    if yb > yt:
+        s = (yb ** .56 - yt ** .57) * 1.14
+        return 0.0 if s < .1 else (s - .027) * 100
+    s = (yb ** .65 - yt ** .62) * 1.14
+    return 0.0 if s > -.1 else (s + .027) * 100
+
+
+def test_apca_known_values():  # the published reference values
+    assert apca("#000000", "#ffffff") == pytest.approx(106.04, abs=.05)
+    assert apca("#ffffff", "#000000") == pytest.approx(-107.88, abs=.05)
+    assert apca("#888888", "#ffffff") == pytest.approx(63.06, abs=.05)
+
+
 # (theme, token, on, the minimum, the ratio DIRECTION.md states or None): 4.5 text, 3 non-text
 TEXT, MARK = 4.5, 3.0
 PAIRS = [
@@ -89,6 +110,10 @@ PAIRS = [
     ("dark", "vermilion-ink", "kraft", TEXT, 9.27), ("dark", "vermilion-ink", "sheet", TEXT, 7.86),
     ("dark", "eye", "ink", TEXT, 15.65), ("dark", "rail-text", "rail", TEXT, 16.62),
 ]
+# the soft-text tokens (dashboard tokens.css used to override them): stated None, the gates alone
+PAIRS += [(t, "ink-2", on, TEXT, None) for t in ("light", "dark") for on in ("kraft", "sheet")]
+PAIRS += [(t, "rail-text-2", "rail", TEXT, None) for t in ("light", "dark")]
+PAIRS += [("light", "ink-soft", "slip", TEXT, None), ("dark", "ink-soft", "slip", TEXT, None)]
 # data colours are marks: on the paper (sheet, kraft) in light, on the ground and the sheet in dark
 PAIRS += [("light", d, on, MARK, None) for d in DATA for on in ("sheet", "kraft")]
 PAIRS += [("dark", d, on, MARK, None) for d in DATA for on in ("kraft", "sheet")]
@@ -101,6 +126,27 @@ def test_every_palette_pair_meets_its_minimum(theme, token, on, minimum, stated)
     assert got >= minimum, f"{theme} {token} on {on}: {got:.2f} < {minimum}"
     if stated is not None:  # the doc's number: a changed hex shows here, not only a failed floor
         assert abs(got - stated) < 0.01, f"{theme} {token} on {on}: {got:.2f}, DIRECTION says {stated}"
+
+
+# vermilion is only ever a mark (the new-today dot, the mascot flap; no CSS sets it as a text colour). Dark WCAG keeps the 4.5 above;
+# its APCA floor is the non-text 30, because the Lc 60 colour would be the pale vermilion-ink and the flap would stop being vermilion.
+VERMILION_IS_A_MARK = {("dark", "vermilion")}
+
+
+@pytest.mark.parametrize("theme,token,on,minimum,stated", PAIRS)
+def test_every_palette_pair_meets_apca(theme, token, on, minimum, stated):
+    """DESIGN.md's two gates: WCAG above, and APCA here. Text |Lc| >= 60; marks (borders, vermilion, data) >= 30."""
+    colors = LIGHT if theme == "light" else DARK
+    lc = abs(apca(colors[token], colors[on]))
+    floor = 30 if minimum == MARK or (theme, token) in VERMILION_IS_A_MARK else 60
+    assert lc >= floor, f"{theme} {token} on {on}: Lc {lc:.1f} < {floor}"
+
+
+def test_no_custom_property_is_declared_in_both_theme_css_and_dash_tokens_css():
+    def decls(path):
+        return {(a, s, k) for a, s, d in _blocks(path.read_text(encoding="utf-8")) for k in d if k.startswith("--")}
+    both = decls(THEME) & decls(SRC / "dash" / "tokens.css")
+    assert not both, sorted(both)
 
 
 def test_the_stage_is_dark_and_takes_the_dark_data_set():
