@@ -10,8 +10,9 @@ Tier R alone, silently. `load` hashes the files again and refuses a mismatch.
 `Model` is the `model(pairs) -> list[bool]` seam of `night.nli.run` (with a `revision`). A pair goes
 to the network only when both of its forms are switched on in `GATE` (the go/no-go per form of
 docs/benchmarks/contra.md; none passed on 14 Dec 2026, so every form is off). It scores both
-directions and takes the smaller contradiction probability, so a one-way artefact does not flag. The onnxruntime session
-(CPUExecutionProvider only, 2 threads) loads on the first gated pair and `close` drops it.
+directions and takes the smaller contradiction probability, so a one-way artefact does not
+flag. The onnxruntime session (CPUExecutionProvider only, 2 threads) loads on the first gated
+pair and `close` drops it.
 """
 
 from __future__ import annotations
