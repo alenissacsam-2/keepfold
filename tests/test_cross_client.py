@@ -13,7 +13,7 @@ from keepfold.events import EventLog, local_day
 from keepfold.mcp_server import build_server
 from keepfold.vault import Vault
 
-pytestmark = pytest.mark.usefixtures("home")
+pytestmark = [pytest.mark.usefixtures("home"), pytest.mark.slow]  # ~60 s: two servers start
 FORGED = {"predicted_p": 0.99, "id": "evil", "ts": "1999-01-01T00:00:00Z", "day": "1999-01-01",
           "source": "evil", "grader": {"client": "evil"}}
 Q = {"concept": "two-pointers", "item_type": "recall", "question": "When do two pointers apply?"}
