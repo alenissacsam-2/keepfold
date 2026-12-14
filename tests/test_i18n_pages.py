@@ -132,11 +132,11 @@ def test_language_post_validates_writes_and_clears(live, langs, monkeypatch):
 def test_language_post_keeps_the_other_app_settings_and_relabels_the_tray(live, langs):
     desktop._merge_app(lambda a: {**a, "hotkey": "Ctrl+Alt+K"})
     seen = []
-    live.desktop = type("D", (), {"refresh_menu": lambda self: seen.append(1)})()
+    live.desktop = type("D", (), {"refresh_tray": lambda self: seen.append(1)})()
     call(live, "POST", "/api/app/language", {"language": "hi"})
     cfg = desktop._app_cfg()
     assert seen == [1] and (cfg["hotkey"], cfg["language"]) == ("Ctrl+Alt+K", "hi")
-    live.desktop = type("D", (), {"refresh_menu": lambda self: 1 / 0})()  # a tray failure
+    live.desktop = type("D", (), {"refresh_tray": lambda self: 1 / 0})()  # a tray failure
     assert call(live, "POST", "/api/app/language", {"language": None})[0] == 200
     live.desktop = object()  # no hook yet (S2 not merged): fine
     assert call(live, "POST", "/api/app/language", {"language": "hi"})[0] == 200

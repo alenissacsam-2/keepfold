@@ -11,7 +11,7 @@ import shutil
 import time
 from pathlib import Path
 
-from keepfold import crashlog, secret_rules
+from keepfold import crashlog, i18n, secret_rules
 from keepfold.app import status
 
 TAIL = 40
@@ -93,7 +93,13 @@ def _tail(name: str, root: Path | None) -> list[str]:
 
 
 def bundle(root: Path | None, logs: bool = True) -> str:
-    """The text for a bug report. `logs` False leaves the log tails out."""
+    """The text for a bug report, in English whatever the UI language (G19 S2: Status rows are
+    translated, the maintainers read English). `logs` False leaves the log tails out."""
+    with i18n.english():
+        return _bundle(root, logs)
+
+
+def _bundle(root: Path | None, logs: bool) -> str:
     out = [status.report(root), "", "Why a check is not fine:", *_reasons(root), "",
            "Doctor checks that fail or warn:", *_checks(root), "", "Vault:", *_counts(root)]
     tz = time.localtime()

@@ -33,7 +33,7 @@ class LangRoutes:
             desktop._merge_app(lambda a: {**a, "language": code})
         else:
             raise ValueError("that language is not available")
-        refresh = getattr(self.desktop, "refresh_menu", None)  # the tray's labels (slice S2)
+        refresh = getattr(self.desktop, "refresh_tray", None)  # the tray's labels (slice S2)
         if callable(refresh):
             try:
                 refresh()

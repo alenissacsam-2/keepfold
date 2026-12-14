@@ -12,6 +12,8 @@ import json
 import os
 import re
 import sys
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
@@ -152,9 +154,24 @@ def detect(platform: str | None = None, env: dict[str, str] | None = None) -> st
     return "en"
 
 
+_forced: ContextVar[str | None] = ContextVar("keepfold_i18n_forced", default=None)
+
+
+@contextmanager
+def english():
+    """English inside the block whatever the setting: the bug report is read by maintainers."""
+    token = _forced.set("en")
+    try:
+        yield
+    finally:
+        _forced.reset(token)
+
+
 def current(cfg: dict | None = None) -> str:
     """Language code: `app.language` (usable file), `KEEPFOLD_LANG`, the OS, else `en`.
     `cfg`: a config already in hand (default: ~/.keepfold/config.yaml via taint)."""
+    if _forced.get():
+        return _forced.get()
     if cfg is None:
         from . import taint
         cfg = taint.config()

@@ -386,3 +386,17 @@ def test_the_literal_check_sees_a_bare_literal(tmp_path, monkeypatch):
     monkeypatch.setattr(sys.modules[__name__], "SRC", tmp_path)
     monkeypatch.setattr(sys.modules[__name__], "IN_SCOPE", ["x.py"])
     assert [s for _, _, s in untranslated()] == ["Bare", "Bare ", "Bare toast", "Bare item", "a"]
+
+
+def test_the_bug_report_stays_english_in_a_hindi_ui(vault, hindi, monkeypatch):
+    from keepfold import diagnostics
+    stub_slow_rows(monkeypatch)
+    for fn in ("llm_row", "history_row", "git_row"):  # the report reads each row's state
+        monkeypatch.setattr(status, fn, lambda *a, fn=fn, **k: {
+            "id": fn[:-4], "label": fn, "state": "off"})
+    assert status.rows(vault)[0]["label"] == hi("Notes folder")  # the UI is in Hindi
+    text = diagnostics.bundle(vault, logs=False)
+    assert "Notes folder" in text and hi("Notes folder") not in text
+    with i18n.english():
+        assert i18n.current() == "en"
+    assert i18n.current() == "hi"  # the override ends with the block
