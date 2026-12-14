@@ -3,12 +3,13 @@ newest automatic chat_saved is over 3 days old while one of its transcripts chan
 those days. Shown once per stall; again only after the app saves again and then stalls again;
 an app never saved, or no longer used, gets nothing; the prime caps hold."""
 
+import json
 import os
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from keepfold import chat_import, prime
+from keepfold import prime, prime_hook
 from keepfold.events import EventLog
 from keepfold.mcp_server import Keepfold
 from keepfold.vault import Vault
@@ -26,9 +27,14 @@ def v(root, monkeypatch, tmp_path):
 
 @pytest.fixture
 def transcripts(monkeypatch, tmp_path):
-    """The apps' transcript files, all under tmp_path: `use(source, days_ago)` makes one."""
-    files = []
-    monkeypatch.setattr(chat_import, "_transcripts", lambda: iter(files))
+    """The apps' transcript files, all under tmp_path: `use(source, days_ago)` makes one;
+    `use.scans` lists each app whose files were listed."""
+    files, scans = [], []
+
+    def lister(src):
+        scans.append(src)
+        return iter([p for s, p in files if s == src])
+    monkeypatch.setattr(prime, "_capture_files", lister)
 
     def use(source, days_ago):
         p = tmp_path / f"{source}-{len(files)}.jsonl"
@@ -36,6 +42,7 @@ def transcripts(monkeypatch, tmp_path):
         t = (NOW - timedelta(days=days_ago)).timestamp()
         os.utime(p, (t, t))
         files.append((source, p))
+    use.scans = scans
     return use
 
 
@@ -114,3 +121,45 @@ def test_mcp_prime_serves_it_once_within_the_cap(v, transcripts, monkeypatch):
     first = c.keepfold_prime("hello there")["context"]
     assert "Chats from Codex stopped saving" in first and len(first) <= prime.PRIME_MAX
     assert "stopped saving" not in Keepfold(v).keepfold_prime("hello there")["context"]
+
+
+def test_idle_stalled_app_is_scanned_once_a_day(v, transcripts):
+    saved(v, "codex", 20)
+    transcripts("codex", 15)  # abandoned: no live file
+    assert line(v) == "" and line(v) == "" and transcripts.scans == ["codex"]
+    tomorrow = NOW + timedelta(days=1)
+    prime.capture_line(v, list(EventLog(v).iter_events()), tomorrow, 500)
+    assert transcripts.scans == ["codex", "codex"]
+
+
+def test_a_shown_stall_never_scans_and_a_fresh_app_is_not_listed(v, transcripts):
+    saved(v, "codex", 6)
+    saved(v, "gemini-cli", 1)
+    transcripts("codex", 1)
+    assert line(v)
+    transcripts.scans.clear()
+    assert line(v) == "" and transcripts.scans == []  # shown: no scan; gemini is fresh
+
+
+def test_quiet_when_chat_import_is_off(v, transcripts, monkeypatch):
+    saved(v, "codex", 6)
+    transcripts("codex", 1)
+    monkeypatch.setattr("keepfold.chat_import.enabled", lambda: False)
+    assert line(v) == "" and transcripts.scans == []
+
+
+def test_hook_first_prompt_shows_it_once(v, transcripts, monkeypatch):
+    saved(v, "codex", 6)
+    transcripts("codex", 1)
+    real = prime.capture_line
+    monkeypatch.setattr(prime, "capture_line", lambda *a, **k: real(a[0], a[1], NOW, *a[3:], **k))
+
+    def hook(sid):
+        out = prime_hook.run(json.dumps({"session_id": sid, "cwd": str(v.root),
+                                         "hook_event_name": "UserPromptSubmit",
+                                         "prompt": "tell me about graphs"}))
+        return json.loads(out)["hookSpecificOutput"]["additionalContext"]
+
+    sid = "019a7c3e-55b1-7d42-9e0a-2f6c1b8d4e2{}"
+    assert "Chats from Codex stopped saving on 2026-12-08" in hook(sid.format(1))
+    assert "stopped saving" not in hook(sid.format(2))
