@@ -1,8 +1,9 @@
 import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { State } from '../../Board';
-import { STATE_SHAPE, plural, regionColor } from '../home/model';
+import { STATE_SHAPE, regionColor } from '../home/model';
 import { useStore } from '../../store';
+import { t, tn } from '../../i18n';
 import { dash } from '../store';
 import { bs, ctl } from './host';
 import { MODE_LINES, SHAPES, modelOf, ringWords, STATES, stateWord } from './model';
@@ -13,6 +14,10 @@ import { MODE_LINES, SHAPES, modelOf, ringWords, STATES, stateWord } from './mod
 // window of at least 1300 x 900, then it remembers `keepfold.legend`.
 const KEY = 'keepfold.legend';
 const SHOWN = 16;
+// the map's shape words, one phrase each (the shape name doubles as a class, so it stays English in the key logic)
+const SHAPE_LINES: Record<string, string> = {
+  chat: t('Triangle: a saved chat'), decision: t('Diamond: a decision'), project: t('Hexagon: a project'), note: t('Square: a note'), concept: t('Circle: a concept'),
+};
 // the states by lightness on the stage (S-8); the two without a mastery are drawn as a hollow ring in the brain's neutral
 const STATE_INK: Record<string, string> = { solid: '#f6f2ea', learning: '#b9b1a1', needs_refresh: '#8f8676', unverified: '#8b93a1', not_started: '#8b93a1' };
 
@@ -47,14 +52,14 @@ export default function Legend() {
           </li>
         ))}
       </ul>
-      {topics.length > SHOWN && <p>{`${plural(topics.length - SHOWN, 'more topic')} in the outline.`}</p>}
+      {topics.length > SHOWN && <p>{tn(topics.length - SHOWN, '{n} more topic in the outline.', '{n} more topics in the outline.')}</p>}
     </>
   );
   return (
     <div className="brain-legend">
       <button type="button" className="chip" id="legend-toggle" aria-expanded={open} aria-controls="legend"
         onClick={() => { setOpen(!open); try { localStorage.setItem(KEY, open ? 'closed' : 'open'); } catch { /* not kept */ } }}>
-        <ChevronRight className="lg-chev" size={14} strokeWidth={1.75} aria-hidden="true" />Legend
+        <ChevronRight className="lg-chev" size={14} strokeWidth={1.75} aria-hidden="true" />{t('Legend')}
       </button>
       <div id="legend" hidden={!open}>
         {b.legend && three && <p className="honest">{b.legend.charAt(0).toUpperCase() + b.legend.slice(1)}</p>}
@@ -73,16 +78,16 @@ export default function Legend() {
         ) : three && mode === 'growth' ? <><p>{MODE_LINES.growth}</p>{rows}</> : (
           <>
             {rows}
-            {three ? <p>{MODE_LINES.activity}</p> : <><p>Bigger means more linked. Brighter means changed lately.</p><p>Use the outline or the list to reach each page by keyboard.</p></>}
+            {three ? <p>{MODE_LINES.activity}</p> : <><p>{t('Bigger means more linked. Brighter means changed lately.')}</p><p>{t('Use the outline or the list to reach each page by keyboard.')}</p></>}
           </>
         )}
         {!three && (
           <>
-            <ul className="lg-vocab" aria-label="Shapes and borders on the map">
-              {SHAPES.map(([k, shape]) => <li key={k}><i className={`lg-shape lg-${shape}`} aria-hidden="true" />{`${shape[0].toUpperCase()}${shape.slice(1)}: ${k === 'chat' ? 'a saved chat' : k === 'decision' ? 'a decision' : k === 'project' ? 'a project' : k === 'note' ? 'a note' : 'a concept'}`}</li>)}
-              <li><i className="lg-ring lg-solid" aria-hidden="true" />Solid ring: touched in the last 7 days</li>
-              <li><i className="lg-ring lg-dashed" aria-hidden="true" />Dashed ring: replaced by a newer page</li>
-              <li><i className="lg-ring lg-dotted" aria-hidden="true" />Dotted ring: a review date within 14 days, or past</li>
+            <ul className="lg-vocab" aria-label={t('Shapes and borders on the map')}>
+              {SHAPES.map(([k, shape]) => <li key={k}><i className={`lg-shape lg-${shape}`} aria-hidden="true" />{SHAPE_LINES[k] ?? SHAPE_LINES.concept}</li>)}
+              <li><i className="lg-ring lg-solid" aria-hidden="true" />{t('Solid ring: touched in the last 7 days')}</li>
+              <li><i className="lg-ring lg-dashed" aria-hidden="true" />{t('Dashed ring: replaced by a newer page')}</li>
+              <li><i className="lg-ring lg-dotted" aria-hidden="true" />{t('Dotted ring: a review date within 14 days, or past')}</li>
             </ul>
           </>
         )}
@@ -91,9 +96,10 @@ export default function Legend() {
         {three && st && st.shown > 0 && (
           <>
             <p>
-              {`The stem below holds ${plural(st.shown, 'website')} from your browsing: size by visits, brightness by the last visit, colour by category`
-                + (st.sites.some((x) => x[5]) ? ', a hollow ring when private' : '') + '.'
-                + (st.total > st.shown ? ` It shows the most visited and those of the last 30 days; the other ${st.total - st.shown} stay in the browsing store.` : '')}
+              {(st.sites.some((x) => x[5])
+                ? t('The stem below holds {sites} from your browsing: size by visits, brightness by the last visit, colour by category, a hollow ring when private.', { sites: tn(st.shown, '{n} website', '{n} websites') })
+                : t('The stem below holds {sites} from your browsing: size by visits, brightness by the last visit, colour by category.', { sites: tn(st.shown, '{n} website', '{n} websites') }))
+                + (st.total > st.shown ? ' ' + t('It shows the most visited and those of the last 30 days; the other {n} stay in the browsing store.', { n: st.total - st.shown }) : '')}
             </p>
             <ul className="lg-cats">
               {Object.keys(st.colors || {}).sort().filter((c) => /^#[0-9a-f]{6}$/i.test(String(st.colors![c]))).map((c) => (

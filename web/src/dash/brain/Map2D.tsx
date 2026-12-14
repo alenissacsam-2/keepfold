@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../store';
+import { t } from '../../i18n';
 import { kindWord } from '../search';
 import { dash } from '../store';
 import { bf, bs, choose, mapFrame, setPick } from './host';
@@ -276,8 +277,8 @@ export default function Map2D() {
     return out;
   }, [g, W, H, sx, sy]);
 
-  if (!m || !g || !g.pts.length) return <p className="hempty" id="map-empty">No topics or pages on the map yet. Run /keepfold learn in Claude to start one.</p>;
-  const label = `Map of ${g.pts.length.toLocaleString('en')} pages in ${g.centres.length.toLocaleString('en')} topics, seen from above.`;
+  if (!m || !g || !g.pts.length) return <p className="hempty" id="map-empty">{t('No topics or pages on the map yet. Run /keepfold learn in Claude to start one.')}</p>;
+  const label = t('Map of {pages} pages in {topics} topics, seen from above.', { pages: g.pts.length, topics: g.centres.length });
   const hp = hover != null ? g.pts[hover.i] : null, hpage = hp ? m.pages.get(hp.id) : null;
   const pp = pick && !pick.site ? g.pts.find((p) => p.id === pick.id) : null;
   return (

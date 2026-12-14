@@ -5,6 +5,7 @@ import Chips from '../../Chips';
 import { State } from '../../Board';
 import { useMedia } from '../../hooks';
 import { useStore } from '../../store';
+import { t } from '../../i18n';
 import { STATE_SHAPE } from '../home/model';
 import { LIVE } from '../mode';
 import { dash } from '../store';
@@ -29,33 +30,33 @@ function Rail() {
   const f = useStore(bf);
   const [text, setText] = useState('');
   const [note, setNote] = useState('');
-  const t = useRef(0);
-  useEffect(() => () => clearTimeout(t.current), []);
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
   // a Clear search elsewhere (the List) empties the box here too
   useEffect(() => { if (!f.q) { setText(''); setNote(''); } }, [f.q]);
   return (
-    <aside className="brain-rail" id="rail" aria-label="Filters">
-      <button type="button" className="chip" id="rail-toggle" aria-expanded={open} aria-controls="rail-body" onClick={() => setOpen(!open)}>Filters</button>
+    <aside className="brain-rail" id="rail" aria-label={t('Filters')}>
+      <button type="button" className="chip" id="rail-toggle" aria-expanded={open} aria-controls="rail-body" onClick={() => setOpen(!open)}>{t('Filters')}</button>
       <div id="rail-body" hidden={!open}>
-        <label className="rail-label" htmlFor="bq">Find in the brain</label>
+        <label className="rail-label" htmlFor="bq">{t('Find in the brain')}</label>
         <div className="rail-find">
           <Search size={16} strokeWidth={1.75} aria-hidden="true" />
           <input id="bq" type="search" autoComplete="off" value={text}
             onChange={(e) => {
               const v = e.target.value;
               setText(v);
-              clearTimeout(t.current);
-              t.current = window.setTimeout(() => { const msg = setFind(v); setNote(msg); if (msg) say(msg); }, 160);
+              clearTimeout(timer.current);
+              timer.current = window.setTimeout(() => { const msg = setFind(v); setNote(msg); if (msg) say(msg); }, 160);
             }} />
         </div>
         <p className="rail-note" id="bq-note">{note}</p>
-        <h2 className="rail-h">Kinds</h2>
-        <Chips id="bkinds" kind="many" label="Kinds" value={KGROUPS.map(([k]) => k).filter((k) => f.kinds.has(k))}
+        <h2 className="rail-h">{t('Kinds')}</h2>
+        <Chips id="bkinds" kind="many" label={t('Kinds')} value={KGROUPS.map(([k]) => k).filter((k) => f.kinds.has(k))}
           options={KGROUPS.map(([value, label]) => ({ value, label }))} onToggle={(k) => toggleKind(k)} />
-        <h2 className="rail-h">Concept states</h2>
-        <Chips id="bstates" kind="many" label="Concept states" value={STATES.filter((s) => f.states.has(s))}
+        <h2 className="rail-h">{t('Concept states')}</h2>
+        <Chips id="bstates" kind="many" label={t('Concept states')} value={STATES.filter((s) => f.states.has(s))}
           options={STATES.map((s) => ({ value: s, label: <State s={STATE_SHAPE[s]} word={stateWord(s)} /> }))} onToggle={(s) => toggleState(s)} />
-        <h2 className="rail-h">Outline</h2>
+        <h2 className="rail-h">{t('Outline')}</h2>
         <Outline />
       </div>
     </aside>
@@ -87,8 +88,8 @@ export default function Brain() {
             <Legend />
             {LIVE && view === '3d' && !failed && (
               <div className="brain-save">
-                <Button variant="secondary" onClick={savePicture}>Save picture</Button>
-                <span className="brain-save-note">Drawn on this computer.</span>
+                <Button variant="secondary" onClick={savePicture}>{t('Save picture')}</Button>
+                <span className="brain-save-note">{t('Drawn on this computer.')}</span>
               </div>
             )}
           </div>

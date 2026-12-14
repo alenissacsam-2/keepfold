@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useStore } from '../../store';
+import { t } from '../../i18n';
 import { LIVE } from '../mode';
 import { route } from '../route';
 import { dash } from '../store';
@@ -13,8 +14,8 @@ import { modelOf, siteWords, stateWord, stateOf } from './model';
 export function NoBrain() {
   return (
     <p className="brain-none">
-      The 3D brain could not start on this computer.
-      {LIVE && <> <button type="button" className="linkbtn" onClick={() => location.reload()}>Reload</button></>}
+      {t('The 3D brain could not start on this computer.')}
+      {LIVE && <> <button type="button" className="linkbtn" onClick={() => location.reload()}>{t('Reload')}</button></>}
     </p>
   );
 }

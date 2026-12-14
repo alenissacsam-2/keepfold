@@ -3,7 +3,8 @@
     "Class names, element ids and React keys built from a template (not shown text): btn, drawer, egress-, h-, icard, more-, rail-, s-, p1 mk-fill-red, toasts, announce, alert, space-slot.",
     "Attribute values that are not shown text: data-state (idle, ready, loading), data-rail (open, folded), aria-current (page), aria-current on a step (step), class visually-hidden, class rail-head.",
     "Sample data in the ShellStory harness: a timestamp and a shell command with markup, used to test the text rules.",
-    "Chat: element ids built from a template (chat-pk-, chat-src-), aria-current true, and the brand name Keepfold as a label."
+    "Chat: element ids built from a template (chat-pk-, chat-src-), aria-current true, and the brand name Keepfold as a label.",
+    "Dash brain and reader (E8a): class names (sb{}, ring, lg-shape lg-{}, brain-slot, reader{}), the state-shape id fallback off, the range step any, and the ARIA sort values ascending and descending are codes, not shown text."
   ],
   "*": [
     "page",
@@ -152,5 +153,31 @@
   ],
   "src/screens/chat.tsx": [
     "true"
+  ],
+  "src/dash/brain/Growth.tsx": [
+    "sb{}"
+  ],
+  "src/dash/brain/Inspector.tsx": [
+    "off"
+  ],
+  "src/dash/brain/Legend.tsx": [
+    "ring",
+    "lg-shape lg-{}"
+  ],
+  "src/dash/brain/List.tsx": [
+    "ascending",
+    "descending",
+    "off"
+  ],
+  "src/dash/brain/Look.tsx": [
+    "any"
+  ],
+  "src/dash/brain/Slot.tsx": [
+    "brain-slot",
+    "brain-slot brain-slot-tab"
+  ],
+  "src/dash/reader/Reader.tsx": [
+    "off",
+    "reader{}"
   ]
 }

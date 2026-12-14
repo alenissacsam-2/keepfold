@@ -1,5 +1,6 @@
 import { announceLater } from '../../feedback';
 import { createStore } from '../../store';
+import { t } from '../../i18n';
 import { route } from '../route';
 
 // The reader's one door. `open(id, opener)` shows a page; `close()` puts focus back on the opener, or on the tab's h1 when
@@ -47,6 +48,6 @@ export const readerBus = {
   gone(): void {
     if (rd.get().id == null) return;
     readerBus.close();
-    announceLater('That page is no longer shown.');
+    announceLater(t('That page is no longer shown.'));
   },
 };

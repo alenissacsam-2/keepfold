@@ -1,8 +1,9 @@
 import { announceLater, toast } from '../../feedback';
 import { createStore } from '../../store';
+import { t, tn } from '../../i18n';
 import { dapi } from '../api';
 import { clearLens, lens } from '../brainBus';
-import { fmtDay, fmtMonth, isDay, plural } from '../home/model';
+import { fmtDay, fmtMonth, isDay } from '../home/model';
 import { LIVE } from '../mode';
 import { route, show } from '../route';
 import { search } from '../search';
@@ -107,7 +108,7 @@ function mount(keep?: Keep): Ctl | null {
   try {
     brain = eng.mount(host, {
       brain: m.blob, pages: enginePages(m), today: m.day, camera: keep?.camera, mode: keep?.mode, colors: COLORS,
-      style: hasStyle() ? keep?.style || savedStyle() : undefined, keyHelp: hasStyle() ? 'L opens Look.' : '',
+      style: hasStyle() ? keep?.style || savedStyle() : undefined, keyHelp: hasStyle() ? t('L opens Look.') : '',
       onHover(n: any, pos: any) {
         if (!n || !pos) { if (bs.get().tip) bs.set({ tip: null }); return; }
         bs.set({ tip: { x: pos.x, y: pos.y, id: n.id } });
@@ -120,14 +121,17 @@ function mount(keep?: Keep): Ctl | null {
           const p = modelOf(home()!).pages.get(n.id);
           if (p) {
             const lobe = modelOf(home()!).clusters.get(p.cluster ?? '');
-            say(`Selected ${p.title}, ${p.kind}${lobe ? ' in ' + lobe.title : ''}: ${plural(info.linked.length + (info.hiddenLinks || 0), 'link')}, ${(info.similar || []).length} similar.`);
-          } else say(`Selected ${n.title}, ${siteWords(n).join(', ')}.`);
+            {
+              const links = tn(info.linked.length + (info.hiddenLinks || 0), '{n} link', '{n} links'), similar = (info.similar || []).length;
+              say(lobe ? t('Selected {title}, {kind} in {topic}: {links}, {similar} similar.', { title: p.title, kind: p.kind, topic: lobe.title, links, similar }) : t('Selected {title}, {kind}: {links}, {similar} similar.', { title: p.title, kind: p.kind, links, similar }));
+            }
+          } else say(t('Selected {title}, {words}.', { title: n.title, words: siteWords(n).join(', ') }));
         }
       },
-      onToday(st: any) { bs.set({ today: st ? { n: st.n, at: st.at } : null }); if (st) say(st.at >= 0 ? `${st.at + 1} of ${st.n}` : `${st.n} today`); },
+      onToday(st: any) { bs.set({ today: st ? { n: st.n, at: st.at } : null }); if (st) say(st.at >= 0 ? t('{at} of {n}', { at: st.at + 1, n: st.n }) : t('{n} today', { n: st.n })); },
       onLens() { clearLens(); }, // Esc in the brain, or Today, ended the lens
       onCluster(c: any) { bs.set({ lobe: c ? c.id : null }); },
-      onLobe(c: any) { if (c) { bs.set({ lobePick: c.id, pick: null }); say(`${c.title}: ${plural(c.count, 'page')}.`); } },
+      onLobe(c: any) { if (c) { bs.set({ lobePick: c.id, pick: null }); say(t('{title}: {pages}.', { title: c.title, pages: tn(c.count, '{n} page', '{n} pages') })); } },
       onMode(mode: string) { bs.set({ mode }); },
       onSpin(on: boolean) { bs.set({ spin: !!on }); },
       onAlive(on: boolean) { bs.set({ alive: !!on }); },
@@ -213,7 +217,7 @@ function growCheck(): any {
   const p = G.pending(added, seen, (id: string) => brain.shows(id), new Date().toISOString());
   if (p.newest && p.newest !== seen) { seenMem = p.newest; G.write(store(), SEEN_KEY, p.newest); }
   const got = p.ids.length ? brain.grow(p.ids) : null;
-  if (got) say(`The brain grew: ${got.labels.join(', ')}.`);
+  if (got) say(t('The brain grew: {labels}.', { labels: got.labels.join(', ') }));
   return got;
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && growWait) growCheck(); });
@@ -307,7 +311,7 @@ export function applyFind(): string {
   const hits = search(h, q).map((x) => x.h.p.id);
   brain?.highlight(hits);
   bf.set({ hits: new Set(hits) });
-  return hits.length ? `${plural(hits.length, 'page')} lit` : `No pages match "${q}".`;
+  return hits.length ? tn(hits.length, '{n} page lit', '{n} pages lit') : t('No pages match "{q}".', { q });
 }
 export function setFind(q: string): string {
   bf.set({ q });
@@ -324,7 +328,7 @@ export function setSpread(v: number) {
 export function toggleStem() {
   if (!brain) return;
   const on = brain.stem();
-  say(on ? 'Showing the websites in the brain stem.' : 'Back to the whole brain.');
+  say(on ? t('Showing the websites in the brain stem.') : t('Back to the whole brain.'));
   syncFromBrain();
 }
 export function todayStep(d: number) { brain?.todayStep(d); }
@@ -332,7 +336,7 @@ export function todayStep(d: number) { brain?.todayStep(d); }
 export function toggleToday() {
   const m = model();
   if (!brain || !m) return;
-  if (brain.todayIds) { brain.overview(); say('Left Today.'); return; }
+  if (brain.todayIds) { brain.overview(); say(t('Left Today.')); return; }
   // the feed's today (taught, tested, asked, added, chats) and every page the owner saved today, newest first;
   // already privacy-filtered. A chat the import brought in today counts only when the chat is from today (or undated)
   const h = m.home, day = m.day;
@@ -342,7 +346,7 @@ export function toggleToday() {
   const fresh = (i: any) => i.kind !== 'chat' || !m.pages.has(i.id) || !m.pages.get(i.id)!.date || m.pages.get(i.id)!.date === day;
   const ids = [...new Set<string>([...(((h.feed && h.feed.today) || []) as any[]).filter(fresh).map((i) => i.id), ...saved])].filter((id) => m.ids.has(id));
   brain.today(ids);
-  say(ids.length ? `Showing ${plural(ids.length, 'page')} from today.` : 'Nothing from today yet.');
+  say(ids.length ? tn(ids.length, 'Showing {n} page from today.', 'Showing {n} pages from today.') : t('Nothing from today yet.'));
 }
 export function setGrowth(month: string | null) {
   bs.set({ growth: month });
@@ -373,17 +377,17 @@ export function choose(id: string) {
   if (!m) return;
   if (bs.get().view === '3d' && brain) {
     const info = brain.explore(id);
-    if (info) { setPick(id, info); say(`Selected ${m.pages.get(id)?.title ?? id}.`); return; }
+    if (info) { setPick(id, info); say(t('Selected {title}.', { title: m.pages.get(id)?.title ?? id })); return; }
   }
   setPick(id);
   const p = m.pages.get(id);
-  if (p) say(`Selected ${p.title}, ${p.kind}.`);
+  if (p) say(t('Selected {title}, {kind}.', { title: p.title, kind: p.kind }));
 }
 export function chooseSite(id: string) {
   const n = brain?.node(id), info = n && brain.explore(id); // the engine returns what it lit; the page draws the inspector
   if (n && info) {
     bs.set({ lobePick: null, pick: { id, site: true, info: { linked: info.linked || [], similar: info.similar || [], hiddenLinks: info.hiddenLinks || 0, beacons: info.beacons || [] }, node: n } });
-    say(`Selected ${n.title}, ${siteWords(n).join(', ')}.`);
+    say(t('Selected {title}, {words}.', { title: n.title, words: siteWords(n).join(', ') }));
   }
 }
 /** The 2D map frames a topic (the outline's click) when this counts up. */
@@ -447,7 +451,7 @@ lens.sub(() => {
   if (!model()?.ids.has(id)) { clearLens(); return; }
   if (!applyLens(id, false)) return;
   slots.home?.scrollIntoView?.({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  say(`Focus: ${model()?.pages.get(id)?.title ?? id}, ${plural(lensCount.get().n, 'linked page')}.`);
+  say(t('Focus: {title}, {pages}.', { title: model()?.pages.get(id)?.title ?? id, pages: tn(lensCount.get().n, '{n} linked page', '{n} linked pages') }));
 });
 
 /* ---- Home's rows talk to the brain through brainBus ---- */
@@ -512,22 +516,25 @@ export function birthOf(m: Model, id: string): string {
 export async function askAbout(title: string) {
   show('home');
   await frames(2);
-  document.dispatchEvent(new CustomEvent('kf:quick-chat-fill', { detail: `What do my notes say about ${title}?` }));
+  document.dispatchEvent(new CustomEvent('kf:quick-chat-fill', { detail: t('What do my notes say about {title}?', { title }) }));
 }
 export { fmtMonth };
 
 /* ---- Save picture: the brain's shape and light as a 1200 x 675 PNG, safe to post anywhere. Its only text is
    the caption, built from two counts and the day, never from a page field. ---- */
 const PIC_W = 1200, PIC_H = 675;
+// the page's own face (Anek for Devanagari and Malayalam), read once; the old stack when the variable is empty
+let pictureFont = '';
+const canvasFont = () => (pictureFont ||= `18px ${getComputedStyle(document.documentElement).getPropertyValue('--font-sans').trim() || 'system-ui, "Segoe UI", sans-serif'}`);
 function brainPicture(day: string): HTMLCanvasElement | null {
   const p = brain && brain.picture && brain.picture(PIC_W, PIC_H);
   if (!p) return null;
-  const g = p.canvas.getContext('2d'), n = (k: number, w: string) => `${k.toLocaleString('en')} ${w}${k === 1 ? '' : 's'}`;
-  g.font = '18px system-ui, "Segoe UI", sans-serif';
+  const g = p.canvas.getContext('2d');
+  g.font = canvasFont();
   g.textBaseline = 'alphabetic';
   g.textAlign = 'left';
   g.fillStyle = 'rgba(246, 242, 234, 0.85)';
-  g.fillText(`${n(p.pages, 'page')} in ${n(p.areas, 'area')}, kept on this computer`, 24, PIC_H - 24);
+  g.fillText(t('{pages} in {areas}, kept on this computer', { pages: tn(p.pages, '{n} page', '{n} pages'), areas: tn(p.areas, '{n} area', '{n} areas') }), 24, PIC_H - 24);
   g.textAlign = 'right';
   g.fillStyle = '#ada69a';
   g.fillText(`${fmtDay(day)} ${day.slice(0, 4)}`, PIC_W - 24, PIC_H - 24);
@@ -547,17 +554,17 @@ export async function savePicture() {
   try {
     const c = brainPicture(day);
     const blob = c && await new Promise<Blob | null>((r) => c.toBlob(r, 'image/png'));
-    if (!blob) throw new Error('That picture could not be made.');
-    if (!LIVE) { downloadBlob(blob, name); toast('Picture saved'); return; }
+    if (!blob) throw new Error(t('That picture could not be made.'));
+    if (!LIVE) { downloadBlob(blob, name); toast(t('Picture saved')); return; }
     const url = await new Promise<string>((ok, no) => {
       const fr = new FileReader();
       fr.onload = () => ok(String(fr.result));
-      fr.onerror = () => no(new Error('That picture could not be made.'));
+      fr.onerror = () => no(new Error(t('That picture could not be made.')));
       fr.readAsDataURL(blob);
     });
     const r = await dapi('/api/brain/picture', { png: url.slice(url.indexOf(',') + 1), day });
     if (r.download) downloadBlob(blob, name);
-    if (r.download || r.saved) toast('Picture saved');
+    if (r.download || r.saved) toast(t('Picture saved'));
   } catch (e) { toast.error((e as Error).message); }
 }
 

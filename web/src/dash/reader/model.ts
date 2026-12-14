@@ -1,6 +1,7 @@
-import { fmtDay, isDay, loopPrompt, plural } from '../home/model';
+import { fmtDay, isDay, loopPrompt } from '../home/model';
 import { decode, modelOf, STATES, type Model } from '../brain/model';
 import type { Home, Page } from '../store';
+import { t, tn } from '../../i18n';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // What the reader reads from the home data, as plain functions (the old dashboard script's lines 283-320, 416-430, 480-540).
@@ -17,9 +18,9 @@ export const obsidianUrl = (vault: string, path: string) => 'obsidian://open?vau
 
 const dayNum = (s: string) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5;
 export function nextText(due: unknown, today: string): string {
-  if (!isDay(due)) return 'no refresh scheduled';
+  if (!isDay(due)) return t('no refresh scheduled');
   const n = Math.round(dayNum(due) - dayNum(today));
-  return n > 0 ? `refresh in ${plural(n, 'day')}` : n === 0 ? 'refresh due today' : `due since ${plural(-n, 'day')}`;
+  return n > 0 ? tn(n, 'refresh in {n} day', 'refresh in {n} days') : n === 0 ? t('refresh due today') : tn(-n, 'due since {n} day', 'due since {n} days');
 }
 
 // the pages that link to one page, each with the line that does (the first one), computed once per page list
@@ -97,5 +98,5 @@ export function groupCounts(home: Home, n: { id: string; kind: string }): Record
   return c;
 }
 
-export const VERDICT: Record<string, [string, string]> = { correct: ['✓', 'correct'], partial: ['½', 'partial'], wrong: ['✗', 'wrong'] };
+export const VERDICT: Record<string, [string, string]> = { correct: ['✓', t('correct')], partial: ['½', t('partial')], wrong: ['✗', t('wrong')] };
 export { fmtDay, modelOf };

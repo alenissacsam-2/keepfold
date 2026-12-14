@@ -1,6 +1,7 @@
 import { Pause, Play } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReduced } from '../../hooks';
+import { fmt, t } from '../../i18n';
 import { useStore } from '../../store';
 import { useLayer } from '../layers';
 import { route } from '../route';
@@ -12,7 +13,7 @@ import { modelOf } from './model';
 // span, and Play, which runs the handle through it. The bars are decoration and pointer only; the range
 // is the keyboard's way. Play is not offered under reduced motion.
 const PLAY_MS = 6000;
-const monthName = (k: string) => new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, 1)).toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const monthName = (k: string) => fmt.date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, 1), { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 export default function Growth() {
   const { mode } = useStore(bs);
@@ -57,19 +58,19 @@ export default function Growth() {
         ))}
       </div>
       <div className="scrub-row">
-        <label htmlFor="scrub-range">Up to</label>
+        <label htmlFor="scrub-range">{t('Up to')}</label>
         <input id="scrub-range" type="range" min={0} max={Math.max(0, span.length - 1)} value={k} disabled={none}
-          aria-label="Growth: show pages up to this month" aria-valuetext={month ? monthName(month) : ''}
+          aria-label={t('Growth: show pages up to this month')} aria-valuetext={month ? monthName(month) : ''}
           onChange={(e) => { stop(); choose(span[+e.target.value] ?? null); }} />
         <output htmlFor="scrub-range">{month ? monthName(month) : ''}</output>
-        <span className="scrub-span" role="group" aria-label="Span">
-          <button type="button" className="chip" aria-pressed={year} disabled={none} onClick={() => { stop(); setYear(true); choose(data.months[data.months.length - 1] ?? null); }}>1 year</button>
-          <button type="button" className="chip" aria-pressed={!year} disabled={none} onClick={() => { stop(); setYear(false); choose(data.months[data.months.length - 1] ?? null); }}>All</button>
+        <span className="scrub-span" role="group" aria-label={t('Span')}>
+          <button type="button" className="chip" aria-pressed={year} disabled={none} onClick={() => { stop(); setYear(true); choose(data.months[data.months.length - 1] ?? null); }}>{t('1 year')}</button>
+          <button type="button" className="chip" aria-pressed={!year} disabled={none} onClick={() => { stop(); setYear(false); choose(data.months[data.months.length - 1] ?? null); }}>{t('All')}</button>
         </span>
         {!reduced && (
           <button type="button" className="chip" disabled={none} onClick={() => (playing ? stop() : start())}>
             {playing ? <Pause size={14} strokeWidth={1.75} aria-hidden="true" /> : <Play size={14} strokeWidth={1.75} aria-hidden="true" />}
-            {playing ? 'Pause' : 'Play'}
+            {playing ? t('Pause') : t('Play')}
           </button>
         )}
       </div>
