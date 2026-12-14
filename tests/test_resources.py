@@ -41,7 +41,8 @@ def attach(root, client, reads=(), **kw):
 
     async def main():
         async with Client(server, client_info=Implementation(name=client, version="1")) as c:
-            listed = {str(r.uri): r for r in (await c.list_resources()).resources}
+            listed = {str(r.uri): r for r in (await c.list_resources()).resources
+                      if not str(r.uri).startswith("ui://")}  # the data-free card: test_mcp_apps
             got = {}
             for uri in reads:
                 try:
