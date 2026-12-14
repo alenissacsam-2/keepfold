@@ -318,7 +318,7 @@ def test_on_a_phone_the_restart_note_and_connect_are_pinned_in_the_foot(tmp_path
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-@pytest.mark.parametrize(("ts", "dot"), [(stamp(seconds=-900), 1), ("2099-01-01T10:02:00Z", 0)])
+@pytest.mark.parametrize(("ts", "dot"), [(stamp(seconds=-900), 1), ("2099-01-01T10:02:00Z", 0)], ids=["today", "later"])  # fixed ids: xdist workers collect at different seconds
 def test_the_guides_last_step_shows_the_call_landing_with_the_dot_only_when_it_was_today(tmp_path, url, base, ts, dot):
     p = wg_variant(base, vault=1, connect=1)
     out = wg_page(tmp_path, url, p, [NEXT, wait(400), NEXT, wait(400), NEXT, wait(400), until("!!document.querySelector('.wgp-ok')", 9000), ev("[document.querySelectorAll('#wg-body .wgp-ok .nt-dot').length, document.querySelectorAll('#wg-body .wgp-ok svg').length, document.querySelector('.wgp-ok').textContent]")],
