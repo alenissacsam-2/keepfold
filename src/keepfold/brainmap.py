@@ -769,6 +769,22 @@ _D = np.array(SLOT_DE, float)
 
 def _slots(adj: np.ndarray, order: list[int], stored: dict[int, int],
            improve: bool = True) -> dict[int, int]:
+    """`_slots_once`; a colouring from nothing is polished by `_slots_once` again on its own
+    result while that finds a strictly better one, so that a layout's stored slots are a fixed
+    point: a rebuild from them (a restart) changes nothing. Each step gains on `_worth`, so it
+    ends; SLOT_ROUNDS is only a guard. (With slots stored the one pass stands: lobes held at the
+    floor must not move.)"""
+    slot = _slots_once(adj, order, stored, improve)
+    for _ in range(0 if stored else SLOT_ROUNDS):
+        again = _slots_once(adj, order, slot, improve)
+        if again == slot:
+            break
+        slot = again
+    return slot
+
+
+def _slots_once(adj: np.ndarray, order: list[int], stored: dict[int, int],
+                improve: bool = True) -> dict[int, int]:
     """A slot (0-7) for each lobe of `order` (the angle order, the first-pass preference: lobe
     number t starts its ring order at slot SLOT_RING[t % 8]), so that touching lobes are as far
     apart as SLOT_DE allows. With nothing `stored` (the lobe's slot in the layout), a search
@@ -864,7 +880,21 @@ def _slots(adj: np.ndarray, order: list[int], stored: dict[int, int],
                     slot[k], moved = s, True
         if not moved:
             break
-    return _improve(near, order, held, slot) if improve else slot
+    slot = _improve(near, order, held, slot) if improve else slot
+    # a complete stored colouring stays unless the new one is strictly better: the greedy rounds
+    # can trade a pair for a worse map, and rebuilding from the stored slots then flip-flopped
+    if all(k in stored for k in order) and _worth(near, order, slot) <= _worth(near, order, stored):
+        return dict(stored)
+    return slot
+
+
+def _worth(near, order, slot) -> tuple:
+    """A colouring's (worst touching distance, minus the pairs under SLOT_FLOOR, minus those
+    under SLOT_GOAL, sum of distances): the tuple `_improve` climbs."""
+    d = [_D[slot[k], slot[j]] for k in order for j in near[k] if k < j]
+    if not d:
+        return (np.inf, 0, 0, 0.0)
+    return (min(d), -sum(x < SLOT_FLOOR for x in d), -sum(x < SLOT_GOAL for x in d), sum(d))
 
 
 def _improve(near, order, held, slot) -> dict[int, int]:
@@ -995,11 +1025,42 @@ def _knn_rows(x: np.ndarray, rows: np.ndarray, k: int, block: int = 1024, until=
         m = (x[s:s + block] if rows is None else x[r]) @ x.T
         q = np.arange(len(r))
         m[q, r] = -np.inf
+        idx[s + q], sim[s + q] = _best(m, k)
+    return idx, sim
+
+
+CHUNK = 512  # columns a chunk of `_best`'s first pass
+
+
+def _best(m: np.ndarray, k: int) -> tuple[np.ndarray, np.ndarray]:
+    """Each row of `m`'s k largest entries, best first, a tie by the lower column: k argmax passes,
+    each of them over the whole row. Over a wide row the k best are searched in the k chunks with
+    the largest maxima (a tie of maxima to the lower chunk) and the short last one: an entry
+    outside them has k chunks' best before it, whatever the tie. `m` is changed."""
+    rows, wide = len(m), m.shape[1]
+    q = np.arange(rows)
+    if wide < 8 * k * CHUNK:
+        got, val = np.zeros((rows, k), np.int64), np.zeros((rows, k), m.dtype)
         for t in range(k):
             j = m.argmax(1)
-            idx[s + q, t], sim[s + q, t] = j, m[q, j]
+            got[:, t], val[:, t] = j, m[q, j]
             m[q, j] = -np.inf
-    return idx, sim
+        return got, val
+    whole = wide // CHUNK  # the short chunk after the whole ones is always searched
+    cut = m[:, :whole * CHUNK].reshape(rows, whole, CHUNK)
+    top = cut.max(2)
+    pick = np.zeros((rows, k), np.int64)
+    for t in range(k):
+        j = top.argmax(1)
+        pick[:, t] = j
+        top[q, j] = -np.inf
+    pick.sort(1)  # the chunks in column order
+    sub = np.concatenate([cut[q[:, None], pick].reshape(rows, -1), m[:, whole * CHUNK:]], 1)
+    tail = np.arange(whole * CHUNK, wide)
+    col = np.concatenate([(pick[:, :, None] * CHUNK + np.arange(CHUNK)).reshape(rows, -1),
+                          np.broadcast_to(tail, (rows, len(tail)))], 1)
+    j, val = _best(sub, k)
+    return col[q[:, None], j], val
 
 
 def _knn(x: np.ndarray, k: int, block: int = 1024, until=None, part: dict | None = None
