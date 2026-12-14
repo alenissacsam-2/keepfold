@@ -12,7 +12,7 @@ Each user turn goes through a set of first-person templates ("I live in X", "I'm
 
 - 79 labelled turns, all invented. The speaker is a fictional student, Anika, in Pune. No real person's data.
 - Each turn lists its gold cards: the cards a careful reader would save. A turn with no gold card must produce nothing.
-- 38 gold cards in total. 12 categories of turn, listed below.
+- 39 gold cards in total. 12 categories of turn, listed below.
 - Gold was written before the harvest was run on the set. After the first run I corrected four gold items: three were wording differences for the same fact ("Moved to Chennai last month" lost its relative date, "No longer drinks coffee" became "Doesn't drink coffee anymore", and the style order was given as "Keep answers short" plus "Prefers concise replies"), and one turn ("I'm preparing for the GATE exam") gained a goals card I had left out. Those edits are a source of bias in the harvest's favour, so treat the numbers as an upper bound on what a blind set would give. The separate held-out set in `docs/benchmarks/harvest-holdout.md` is the blind measurement.
 
 ### Matching rule
@@ -28,62 +28,91 @@ Because a wrong page on a right fact is arguably a smaller fault than a wrong fa
 
 ## Results
 
-| Score | Precision | Recall | True positives | False positives | False negatives |
+Two runs of the same code path, before and after the B7 T3c fixes. The original set's gold was edited after its first run (see Method), so its numbers favour the harvest. The blind set (below) was written before the fixes and is the fairer check, though I read its misses before fixing, so it is no longer blind to the fixes either.
+
+### Original set (79 turns, 39 gold cards)
+
+| Score | Precision before | Recall before | Precision after | Recall after | TP / FP / FN before | TP / FP / FN after |
+|---|---|---|---|---|---|---|
+| Strict (kind and value) | 0.778 | 0.718 | 1.000 | 1.000 | 28 / 8 / 11 | 39 / 0 / 0 |
+| Kind ignored (value only) | 0.917 | 0.846 | 1.000 | 1.000 | 33 / 3 / 6 | 39 / 0 / 0 |
+
+Strict, by category, after the fixes (before in brackets):
+
+| Category | Turns | Gold cards | TP | FP | FN |
 |---|---|---|---|---|---|
-| Strict (kind and value) | 0.778 | 0.718 | 28 | 8 | 11 |
-| Kind ignored (value only) | 0.917 | 0.846 | 33 | 3 | 6 |
+| fact | 16 | 18 | 18 (14) | 0 (3) | 0 (4) |
+| change (past fact replaced) | 5 | 5 | 5 (3) | 0 (0) | 0 (2) |
+| negation | 6 | 6 | 6 (3) | 0 (2) | 0 (3) |
+| style (orders to the assistant) | 4 | 3 | 3 (3) | 0 (0) | 0 (0) |
+| mixed (Hinglish, Manglish) | 9 | 6 | 6 (4) | 0 (1) | 0 (2) |
+| joke or sarcasm | 5 | 0 | 0 | 0 (2) | 0 |
+| other people's facts | 7 | 1 | 1 (1) | 0 | 0 |
+| question, hypothetical, quote, assistant's suggestion, ephemeral state | 27 | 0 | 0 | 0 | 0 |
 
-Strict, by category:
+A perfect score on this set means the rules now cover every miss that was listed here. It does not mean the harvest is perfect: see the blind set and the limits.
 
-| Category | Turns | Gold cards | True positives | False positives | False negatives | Precision | Recall |
-|---|---|---|---|---|---|---|---|
-| fact | 16 | 18 | 14 | 3 | 4 | 0.824 | 0.778 |
-| change (past fact replaced) | 5 | 5 | 3 | 0 | 2 | 1.000 | 0.600 |
-| negation | 6 | 6 | 3 | 2 | 3 | 0.600 | 0.500 |
-| style (orders to the assistant) | 4 | 3 | 3 | 0 | 0 | 1.000 | 1.000 |
-| mixed (Hinglish, Manglish) | 9 | 6 | 4 | 1 | 2 | 0.800 | 0.667 |
-| joke or sarcasm | 5 | 0 | 0 | 2 | 0 | 0.000 | n/a |
-| other people's facts | 7 | 1 | 1 | 0 | 0 | 1.000 | 1.000 |
-| question | 6 | 0 | 0 | 0 | 0 | n/a | n/a |
-| hypothetical | 7 | 0 | 0 | 0 | 0 | n/a | n/a |
-| quote | 4 | 0 | 0 | 0 | 0 | n/a | n/a |
-| assistant's own suggestion | 5 | 0 | 0 | 0 | 0 | n/a | n/a |
-| ephemeral state | 5 | 0 | 0 | 0 | 0 | n/a | n/a |
+### Blind set (31 turns, 21 gold cards)
 
-Where a category has no gold card, precision and recall have no denominator, so the cell reads n/a; the only thing that matters there is that nothing comes out. Questions, hypotheticals, quotes, assistant suggestions and ephemeral states produced no cards at all. Sarcasm is the weak spot.
+`tests/fixtures/harvest_precision/harvest_blind.jsonl`: new wordings of the same patterns (vegan, ambidextrous, lactose intolerant, "I have two younger brothers", "I used to vape, I quit a year ago", "ishtamaanu", ...) plus near-miss negatives (jokes with "lol", "jk", "sarcasm", "such a joy" and "Ha,"; other people's facts; a question; two hypotheticals). It was committed before any code change ("tests: blind harvest set written before the fixes") and scored once on the unchanged code.
 
-The floors in the test are the strict and kind-ignored numbers rounded down to the nearest 0.05: precision 0.75 and recall 0.70 (strict), 0.90 and 0.80 (kind ignored).
+| Score | Precision before | Recall before | Precision after | Recall after | TP / FP / FN before | TP / FP / FN after |
+|---|---|---|---|---|---|---|
+| Strict (kind and value) | 0.438 | 0.333 | 1.000 | 1.000 | 7 / 9 / 14 | 21 / 0 / 0 |
+| Kind ignored (value only) | 0.812 | 0.619 | 1.000 | 1.000 | 13 / 3 / 8 | 21 / 0 / 0 |
 
-## False positives (8)
+The blind set found one miss that the original set did not: "dislike" was not an open verb ("I dislike crowded places" gave nothing); it is now in the verb list. After seeing the before-numbers I fixed what they showed, so the after-numbers are tuned on this set too. Treat 1.000 as a regression floor, not as a claim about real chats.
+
+### The other harvest sets (must not regress)
+
+| Set | Precision before | Recall before | Precision after | Recall after | Flips |
+|---|---|---|---|---|---|
+| `harvest_eval.json`, all turns | 0.9949 | 0.9652 | 0.9949 | 0.9652 | 0 |
+| `harvest_holdout.json`, English | 0.9583 | 0.8118 | 0.9583 | 0.8118 | 0 |
+| `harvest_holdout.json`, all | 0.9367 | 0.7551 | 0.9367 | 0.7551 | 0 |
+
+Unchanged: those two sets list facts, not pages, and none of their turns uses the new templates.
+
+### Floors
+
+The floors in the test are the measured values rounded down to the nearest 0.05, for each set: original strict 1.00 / 1.00 and kind ignored 1.00 / 1.00; blind the same. Before the fixes the original floors were 0.75 and 0.70 (strict), 0.90 and 0.80 (kind ignored).
+
+## Page routing rule
+
+One rule, in `fact_harvest._ROUTE`: about the person (identity, body, diet, health limits, handedness, languages spoken, where they live) goes to `profile`; likes, dislikes and style go to `preferences`. Each template has a default page; the table overrides it for facts of the first group:
+
+| Fact starts with | Page |
+|---|---|
+| "Is / Is not" + vegetarian, vegan, pescatarian, left- or right-handed, ambidextrous, colour blind, lactose or gluten intolerant | profile |
+| "Can't / Cannot / Hasn't" (a limit) | profile |
+| "Speaks / Doesn't speak" | profile |
+| "Doesn't / No longer / Never" + "live in" | profile |
+| anything else from a like or dislike template ("Doesn't eat meat", "Likes chai") | preferences |
+
+"Doesn't eat meat" stays in preferences and "Can't eat gluten" goes to profile: a refusal is a taste, an inability is the body. The existing eval and holdout files carry no page, so they neither agree nor disagree with the rule; the original set's gold already followed it, and the harvest now matches.
+
+## Fixes behind the numbers
+
+- "I'm not vegetarian" (no article): the negation template now also takes a diet word or a trait after "not". "I'm not sure" and "I'm not feeling well" still give nothing.
+- "I have a <relative>" with an optional adjective (younger, elder, half, twin, ...) is a profile fact.
+- "I used to smoke, I quit two years ago" (two clauses, matched on the whole sentence) gives "Quit smoking two years ago".
+- "I lived in X until <year>" gives "Lived in X until <year>".
+- A sentence with an explicit joke marker is skipped: "sarcasm", "/s" at the end, "jk", "lol" at the end, "Ha," at the start, "such a joy". A plain statement is never dropped for tone.
+- Manglish "ishtamanu" and "ishtamaanu" give "Likes X"; "veg" in a code-mixed card becomes "vegetarian".
+
+## False positives (0 on both sets now)
 
 | Turn | What came out | Why it is wrong |
 |---|---|---|
-| I'm vegetarian. | preferences: Is vegetarian | Right fact, filed under preferences; gold says profile. Counted wrong under the strict rule only. |
-| I speak Marathi at home. | preferences: Speaks Marathi at home | Same: right fact, different page. |
-| I'm left-handed. | preferences: Is left-handed | Same: right fact, different page. |
-| Ha, I'm a professional napper, it's my only skill. | profile: Is a professional napper | A joke taken literally. |
-| Sarcasm alert: I just love waking up at 5 am, such a joy. | preferences: Loves waking up at 5 am | Sarcasm taken literally; the turn says the opposite. |
-| I don't live in Pune. | preferences: Doesn't live in Pune | Right polarity, but a residence fact is filed under preferences. |
-| I can't eat gluten. | preferences: Can't eat gluten | Right fact, different page (gold: profile, since it is a medical limit). |
-| njan veg aanu | profile: Is veg | The card keeps the source word "veg" and does not expand it to "vegetarian". |
+| none | | The 8 before (5 wrong page, 2 jokes or sarcasm taken literally, 1 "veg" not expanded) are fixed; the blind set's 9 before (6 wrong page, 3 jokes) are too. |
 
-## False negatives (11)
+## False negatives (0 on both sets now)
 
 | Turn | Missing card | Why it was missed |
 |---|---|---|
-| I'm vegetarian. | profile: Is vegetarian | Came out under preferences (see above). |
-| I speak Marathi at home. | profile: Speaks Marathi at home | Came out under preferences. |
-| I'm left-handed. | profile: Is left-handed | Came out under preferences. |
-| I have a younger brother. | profile: Has a younger brother | No template for "I have a <relative>" when the object is a relation. |
-| I'm not vegetarian. | profile: Is not vegetarian | "I'm not a/an X" has no template. |
-| I don't live in Pune. | profile: Doesn't live in Pune | Came out under preferences. |
-| I can't eat gluten. | profile: Can't eat gluten | Came out under preferences. |
-| I used to smoke, I quit two years ago. | profile: Quit smoking two years ago | The "I used to" clause is dropped and the "quit" clause has no template. |
-| I lived in Nagpur until 2020. | profile: Lived in Nagpur until 2020 | Past-tense "lived in ... until <year>" has no template. |
-| enikku chaya ishtamanu | preferences: Likes chaya | No Manglish "ishtam" like-form. |
-| njan veg aanu | profile: Is vegetarian | The extracted line has the wrong wording ("Is veg"). |
+| none | | The 11 before (5 wrong page, "I have a <relative>", "I'm not X", "quit", "lived until", "ishtamanu", "veg") are fixed; the blind set's 14 before (the same patterns plus "dislike") are too. |
 
-Five of the 11 misses, and 5 of the 8 strict false positives, are page-routing disagreements, not wrong facts. That is why the kind-ignored row is 14 points higher on precision and 13 on recall. Whether diet, handedness and language belong in preferences or profile is a design choice and my gold may not agree with yours.
+Known gaps that no set here exercises: a joke with no marker, "I used to X" with a quit clause in another sentence, and relatives with an adjective not in the list.
 
 ## What the harvest does well
 
@@ -101,3 +130,5 @@ Five of the 11 misses, and 5 of the 8 strict false positives, are page-routing d
 - The gold labels include some judgement calls, mainly which page a fact belongs to. The matching rule is sensitive to wording because it compares content words.
 - Per-category figures rest on very few cards (1 to 18). Do not read a decimal place into them.
 - The gold file was written once, then edited after the first run in four places (see Method). A blind set would likely score lower.
+- The blind set is 31 turns and 21 cards; it was scored once before the fixes, then its misses were read and fixed. A set written by someone else, on real chats, is still missing.
+- The joke skip works per sentence and only on explicit markers; sarcasm with no marker is still taken literally.

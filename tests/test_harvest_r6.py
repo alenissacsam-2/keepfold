@@ -72,12 +72,12 @@ def test_tier0_skips_a_reaction_to_the_chat(turn):
 @pytest.mark.parametrize("turn,want", [  # L8: the verbs, nouns, negations, rules, clauses ...
     ("I revise my SQL notes every Sunday.", [("preferences", "Revises my SQL notes every Sunday")]),
     ("My CGPA is 8.1.", [("profile", "Cgpa is 8.1")]),
-    ("I can't eat spicy food.", [("preferences", "Can't eat spicy food")]),
+    ("I can't eat spicy food.", [("profile", "Can't eat spicy food")]),
     ("I don't have any backlogs.", [("preferences", "Doesn't have any backlogs")]),
     ("pls always show code before the explanation",
      [("preferences", "Always show code before the explanation")]),
     ("I wear contact lenses and I'm colour blind.",
-     [("preferences", "Wears contact lenses"), ("preferences", "Is colour blind")]),
+     [("preferences", "Wears contact lenses"), ("profile", "Is colour blind")]),
     ("tbh i'm kind of an introvert.", [("profile", "Is an introvert")]),
     ("I used to live in Pune, now I'm in Kochi.", [("profile", "Lives in Kochi")]),
     ("Please make it shorter, I prefer concise.", []),  # a request's taste, not a standing one

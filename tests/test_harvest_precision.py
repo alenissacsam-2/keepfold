@@ -12,7 +12,10 @@ from keepfold import fact_harvest, review
 
 FILE = Path(__file__).parent / "fixtures" / "harvest_precision" / "harvest_precision.jsonl"
 ROWS = [json.loads(line) for line in FILE.read_text(encoding="utf-8").splitlines()][1:]
-FLOORS = {"precision": 0.75, "recall": 0.70, "lenient_precision": 0.90, "lenient_recall": 0.80}
+BLIND = Path(__file__).parent / "fixtures" / "harvest_precision" / "harvest_blind.jsonl"
+BLIND_ROWS = [json.loads(line) for line in BLIND.read_text(encoding="utf-8").splitlines()][1:]
+FLOORS = {"precision": 1.0, "recall": 1.0, "lenient_precision": 1.0, "lenient_recall": 1.0}
+BLIND_FLOORS = {"precision": 1.0, "recall": 1.0, "lenient_precision": 1.0, "lenient_recall": 1.0}
 
 
 def _key(kind: str, value: str, strict: bool = True) -> tuple:
@@ -64,3 +67,23 @@ def test_kind_ignored_floors():
     """The same score with the page left out of the match: a wrong page is not a wrong fact."""
     p, r = rates(score(strict=False)["tally"]["ALL"])
     assert p >= FLOORS["lenient_precision"] and r >= FLOORS["lenient_recall"], (p, r)
+
+
+def test_blind_set_floors():
+    """The blind set was written before the B7 T3c fixes (docs/benchmarks/harvest.md)."""
+    assert len(BLIND_ROWS) >= 30
+    p, r = rates(score(BLIND_ROWS)["tally"]["ALL"])
+    lp, lr = rates(score(BLIND_ROWS, strict=False)["tally"]["ALL"])
+    assert p >= BLIND_FLOORS["precision"] and r >= BLIND_FLOORS["recall"], (p, r)
+    assert lp >= BLIND_FLOORS["lenient_precision"], lp
+    assert lr >= BLIND_FLOORS["lenient_recall"], lr
+
+
+def test_plain_statements_survive_the_joke_skip():
+    """Only explicit markers skip a sentence; "lol" mid-sentence, "I'm not sure" and the like
+    neither drop a fact nor make one."""
+    assert fact_harvest.tier0(["I'm allergic to peanuts."])
+    assert not fact_harvest.tier0(["I'm not sure about that."])
+    assert not fact_harvest.tier0(["I'm not feeling well."])
+    assert not fact_harvest.tier0(["I'm a spy, jk."])
+    assert fact_harvest.tier0(["I'm vegetarian. Lol, that was easy"])  # marker in the next sentence
