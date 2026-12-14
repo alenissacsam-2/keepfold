@@ -30,7 +30,7 @@ from keepfold import (
 )
 from keepfold.contract import MAX_CHARS as CONTRACT_MAX
 from keepfold.contract import scope_contract
-from keepfold.events import _VIEWS, EventLog, View, local_day
+from keepfold.events import _VIEWS, EventLog, View, local_day, parse_ts
 from keepfold.index import STOPWORDS, TRUNCATED, _edge_targets, _neutralise, _wrap
 from keepfold.textnorm import WORD_RE
 from keepfold.vault import (
@@ -1074,6 +1074,63 @@ def handoff_block(vault: Vault, scopes, client: str | None, now: datetime,
         return "", 0
     block = f"## {HANDOFF_HEAD}\n{HANDOFF_SAYS}\n{_wrap('handoff', chr(10).join(lines))}"
     return block, len(block) + 2
+
+
+# CAPTURE: one line when an AI app's chats stopped saving, once per stall. Stalled: the app's
+# newest automatic chat_saved is older than CAPTURE_DAYS while one of its transcripts changed
+# inside that time (still in use, so the import is what broke, not the habit). The shown stall
+# is its newest save's time, kept in a small file under .keepfold/ (vault.write_text); the line
+# shows again only after the app saves again and then stalls again.
+CAPTURE_FILE, CAPTURE_DAYS = ".keepfold/capture_notice.json", 3
+CAPTURE_APPS = {"claude-code": "Claude Code", "codex": "Codex", "gemini-cli": "Gemini CLI",
+                "copilot-cli": "Copilot CLI"}
+CAPTURE_HEAD = "Chat capture"
+
+
+def capture_line(vault: Vault, events, now: datetime, room: int, mark: bool = True) -> str:
+    """The prime's last block ("" when none), only when it fits in `room` chars; `mark` records
+    that this stall was shown (a dry run passes False). The app's name and a date only."""
+    newest: dict[str, str] = {}
+    for e in events:
+        p = e.get("payload")
+        if (e.get("kind") == "log" and isinstance(p, dict) and p.get("kind") == "chat_saved"
+                and p.get("auto") and p.get("source") in CAPTURE_APPS):
+            newest[p["source"]] = max(newest.get(p["source"], ""), str(e.get("ts")))
+    cut = now - timedelta(days=CAPTURE_DAYS)
+    due = []
+    for src, ts in newest.items():
+        try:
+            if parse_ts(ts) < cut:
+                due.append((src, ts))
+        except (TypeError, ValueError):
+            continue
+    if not due:
+        return ""
+    try:
+        seen = json.loads((vault.root / CAPTURE_FILE).read_text("utf-8"))
+    except (OSError, ValueError):
+        seen = {}
+    if not isinstance(seen, dict):
+        seen = {}
+    from keepfold import chat_import  # only a stalled app pays for the transcript scan
+
+    live = set()
+    for src, p in chat_import._transcripts():
+        try:
+            if src in CAPTURE_APPS and p.stat().st_mtime >= cut.timestamp():
+                live.add(src)
+        except OSError:
+            continue
+    for src, ts in sorted(due, key=lambda x: x[1]):
+        if src in live and seen.get(src) != ts:
+            block = (f"## {CAPTURE_HEAD}\nChats from {CAPTURE_APPS[src]} stopped saving on "
+                     f"{local_day(parse_ts(ts))}; run `keepfold doctor` to check.")
+            if len(block) + 2 > room:
+                return ""
+            if mark:
+                vault.write_text(vault.root / CAPTURE_FILE, json.dumps({**seen, src: ts}))
+            return block
+    return ""
 
 
 def core(vault: Vault, prompt: str, events: list[dict] | View, now: datetime,

@@ -434,6 +434,9 @@ def _light(root, prompt: str, seen: set[str] | None = None,
                     prime.putter(parts, left)("Related", "\n".join(lines), "related", cap)
                 served["related"] = [i for i, _ in rel[:len(lines)]] if parts and parts[
                     -1].startswith("## Related\n") else []
+                if allow is None and (cap := prime.capture_line(  # CAPTURE: last, dropped first
+                        vault, evs, datetime.now(UTC), left[0])):
+                    parts.append(cap)
                 out = "\n\n".join(parts)
                 ids += served["related"]  # a later prompt never serves them again
             else:
