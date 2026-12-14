@@ -1919,6 +1919,7 @@ jahan wahan yahan jab tab us un unke unka uski uska iska iske isliye is ye woh w
 si ne ko ka ki ke mein me par pe se hai hain tha thi hoga hogi honge ho hoon hun aur ya bhi toh
 ab mera meri mere mujhe main hum humne aap tum apna apni apne baare liye
 kar karo karna karne kijiye bata batao bataiye batana bana banao banau banaiye
+sakte sakta sakti sakein
 entha enthanu enthu enthokke entokke ethu ethokke ethanu evide evideya eppozha eppozhaanu eppol
 eppozhekku engane aaru aano aanu aanennu undu undo illa illaa oru ee aa ente enikku enne njan
 njaan ninte nee ningal ivayokke athu ithu ippo ippol ennu ennaal
