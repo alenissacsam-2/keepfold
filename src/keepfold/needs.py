@@ -17,10 +17,12 @@ import unicodedata
 from bisect import bisect
 from datetime import date
 from functools import cache
+from typing import TYPE_CHECKING
 
-from keepfold import dates
-from keepfold.index import Index
 from keepfold.topics import page_date, page_source
+
+if TYPE_CHECKING:
+    from keepfold.index import Index
 
 NEEDS_MAX = 5
 FAMILIES = ("safety", "diet", "access", "budget", "availability")  # served in this order
@@ -175,6 +177,8 @@ _BULLET = re.compile(r"^\s*(?:[-*]\s+)?(.*?)(?:\s+\^c-\w+)?\s*$")
 
 
 def _num(s: str) -> int:
+    from keepfold import dates  # late: the MCP start must not load the date rules
+
     return int(s) if s.isdigit() else dates._zn(s)
 
 
