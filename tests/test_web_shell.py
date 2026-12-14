@@ -1049,7 +1049,7 @@ def test_the_space_slot_shows_only_for_a_business_with_more_than_one_space_and_t
     out = run_page(tmp_path, url + "#status", [
         READY, until("!!document.querySelector('.space-slot')"), ev("document.querySelector('.space-trigger').textContent"),
         CTRL_K, until("!!document.querySelector('.apal')"), ev(TYPE % json.dumps("legal")),
-        until_skip("(document.querySelector('.apal [role=option][aria-selected=true]') || {}).textContent?.includes('Legal')"),  # Enter runs the selected row: wait until the filter has put Legal on it
+        until_skip("document.activeElement.classList.contains('apal-input') && (document.querySelector('.apal [role=option][aria-selected=true]') || {}).textContent?.includes('Legal')"),  # Enter runs the selected row from the input: wait until the dialog has focused it (a slow runner focuses it late) and the filter has put Legal on the row
         key("Enter", "Enter", 13), until("!document.querySelector('.apal')", 4000), wait(200),
         ev("[document.querySelector('.space-trigger').textContent, localStorage.getItem('keepfold-space')]"),
     ], init=[STUB, SPACES])
