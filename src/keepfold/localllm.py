@@ -730,6 +730,9 @@ def ensure_lmstudio(model: str | None, ttl: int = 600, config: dict | None = Non
             return None  # not on this machine: `lms load` could offer a download
         if disk.get("deviceIdentifier"):
             raise ValueError(_CLOUD)
+        from keepfold.gpu import client
+
+        client.yield_now()  # R64 D8: a GPU embedding run goes on the CPU before the model loads
         _lms(exe, "load", model, "--ttl", str(int(ttl)), "-y", "--context-length",
              str(context_for(_free_ram())), timeout=180, parse=False)
         if (st := lmstudio_state(config)) is None or (row := _row(st["loaded"], model)) is None:

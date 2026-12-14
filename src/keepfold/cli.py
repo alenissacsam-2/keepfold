@@ -4737,11 +4737,13 @@ def llm_start(runner: Annotated[str | None, typer.Option(
     """Start an installed local runner: Ollama (its app, else `ollama serve`) or LM Studio
     (`lms server start`), and wait until it answers. Never installs or downloads."""
     from keepfold.app import wizard
+    from keepfold.gpu import client
 
     if runner is None:
         cfg = taint.config().get("localllm")
         runner = cfg.get("runner") if isinstance(cfg, dict) else None
         runner = runner if runner in wizard.RUNNERS else "ollama"
+    client.yield_now()  # R64 D8: a GPU embedding run goes on the CPU before a model loads
     try:
         out = wizard.start(runner)
     except ValueError as e:

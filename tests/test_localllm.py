@@ -525,6 +525,19 @@ def test_lmstudio_starts_the_server_and_loads_the_model(lms, monkeypatch):
     assert not any(c.startswith(("load", "server start")) for c in calls())
 
 
+def test_lmstudio_load_touches_the_gpu_yield_file_only_when_it_loads(lms, monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.setattr(localllm, "_free_ram", lambda: 5 * 2**30)
+    flag = Path.home() / ".keepfold" / "gpu" / "yield"  # R64 D8: a GPU embedding run yields
+    cfg, _ = lms(loaded=[{"identifier": QWEN, "deviceIdentifier": None}], disk=DISK)
+    assert localllm.ensure_lmstudio(QWEN, config=cfg) == "http://127.0.0.1:1235"
+    assert not flag.exists()  # nothing loads
+    cfg, _ = lms(disk=DISK)
+    assert localllm.ensure_lmstudio(QWEN, config=cfg) == "http://127.0.0.1:1235"
+    assert flag.is_file()
+
+
 def test_lmstudio_never_downloads_or_uses_a_remote_model(lms):
     cfg, calls = lms(disk=DISK)
     assert localllm.ensure_lmstudio("not-on-disk-7b", config=cfg) is None
