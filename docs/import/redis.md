@@ -70,3 +70,12 @@ Something you changed since the import stays, and the undo message counts it. A 
 - A file over 2 GB is not read at all.
 - A memory with no text, one that is not an object, and a working memory with no messages are skipped and listed in the report.
 - Memories marked `documentManaged` are not imported.
+
+## What is tested
+
+- Semantic memories come through as claims, and episodic events keep their event date as the world time.
+- Message-type and preference-note memories are held for review, not made live.
+- Working-memory sessions come through as chats, one per session, with their turns.
+- Bad UTF-8 and deep nesting are handled, and instruction-like text is kept as data.
+
+These tests run on small hand-made files shaped like Redis Agent Memory's export format (`tests/fixtures/memimport/redis/`), not on a real export from Redis Agent Memory. If your export differs, tell us.

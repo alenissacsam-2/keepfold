@@ -71,3 +71,12 @@ A note you undid stays out of later runs.
 - A page longer than 200,000 characters is cut there.
 - A folder whose notes add up to more than 2 GB is read only up to that size. The report says truncated.
 - Frontmatter is read as plain `key: value` lines and lists. A nested key is ignored.
+
+## What is tested
+
+- Note titles, observations and relations come through as pages, claims and links, and a relation that names a note links to that note.
+- A created date in a note's front matter is kept as the memory's time, and a date that does not parse gives no time.
+- Symlinks are skipped, and ignored folders and files are left out.
+- Note text that reads like an instruction is kept as plain data.
+
+These tests run on small hand-made files shaped like Basic Memory's export format (`tests/fixtures/memimport/basicmem/`), not on a real export from Basic Memory. If your export differs, tell us.

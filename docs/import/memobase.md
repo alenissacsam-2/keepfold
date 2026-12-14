@@ -89,3 +89,12 @@ Something you changed since the import stays, and the undo message counts it. An
 - A file over 2 GB is not read at all.
 - A user unit with none of the four lists, or one that is not an object, is skipped and listed in the report.
 - Code, image and transcript blobs are not imported.
+
+## What is tested
+
+- Profile topics and sub-topics come through as claims, with the topic kept.
+- Profile delta history makes older values past claims, and a delta that equals the live line is not counted as past.
+- Gists and tips come through as episodes, and chat blobs keep only the user's turns.
+- Oversize files are not read, and bad lines or units are skipped and counted.
+
+These tests run on small hand-made files shaped like Memobase's export format (`tests/fixtures/memimport/memobase/`), not on a real export from Memobase. If your export differs, tell us.

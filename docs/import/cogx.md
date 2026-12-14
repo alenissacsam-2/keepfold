@@ -82,3 +82,12 @@ An item you undid stays out of later runs.
 - A zip with more than 10,000 members, or a zip over 2 GB, is not read, and the report says truncated. A folder is read up to 2 GB in all, and the report says truncated if more was left.
 - A page longer than 200,000 characters is cut there.
 - Cognee's graph edges, embeddings and ranking numbers are not imported.
+
+## What is tested
+
+- A zip archive reads to the same records as the folder it was made from.
+- Episodes come through as chats with their turns, facts as claims with links, and entity descriptions as pages.
+- Zip entries with unsafe paths or links are refused, and a zip bomb stops at the total size cap.
+- An archive from a newer major format version is refused, not guessed at.
+
+These tests run on small hand-made files shaped like Cognee's export format (`tests/fixtures/memimport/cogx/`), not on a real export from Cognee. If your export differs, tell us.
