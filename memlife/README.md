@@ -183,6 +183,16 @@ event and questions and it equals the v3 world byte for byte (a test checks it, 
 v1, v2 and v3 still reproduce their committed bytes and hashes). The question ids of S20 follow
 S18's. The hand-written roman text of v3 is used in v4, with the same S20 template keys.
 
+`--version 5` (or `generate(..., version=5)`) is v4 with the forget requests moved. In v1 to v4 a
+`forget` request sat in a session that also told unrelated facts, so a system that forgot correctly
+(by removing the whole session) lost those answers too. In v5 every forget request and its
+acknowledgement sit in the free session (no slot at all) nearest the old one, inside the window the
+questions need (after the fact is told; before the question that follows the forget). Slots, keys,
+questions and question ids equal v4's; what changes is each forget event's `after_session` and
+`date`, the end day of the forgotten slots, and the filler text of the sessions after the first move
+(the text draws shift). A test checks that no forget session holds any other slot, that v4 still has
+the flaw and still reproduces its bytes. Scores on v5 are not comparable with v4 for S8 and S20.
+
 ## Splits
 
 - dev: seed `memlife-v1-dev` (public), committed in `data/v1/dev/`. Dataset hash
@@ -193,6 +203,8 @@ S18's. The hand-written roman text of v3 is used in v4, with the same S20 templa
   `628a8dd41bfdaa936a3ea20d87b0256848a984a0206587c61f27a176ebee4140`. There is no v3 test split yet.
 - dev, dataset v4: the same seed, `--version 4`, committed in `data/v4/dev/`. Dataset hash
   `986086a0681de5e0d60574cd14ed50785bbb4968daedc0fd48a67f79e2d58842`. There is no v4 test split yet.
+- dev, dataset v5: the same seed, `--version 5`, committed in `data/v5/dev/`. Dataset hash
+  `d6df40d66f942815c81e7ffd01d51c1c5d315e2cabb2e08382498e0c41cdd036`. There is no v5 test split yet.
 - test: sealed. `data/v1/TEST_SEED.sha256` holds the sha256 of the seed, and
   `data/v1/TEST_MANIFEST.sha256` the dataset hash the test split produces
   (`e50b88b387d6e173088519960248160fdbdf99dbd24bb3287654cdb5d84bc954`). The seed is revealed
@@ -224,7 +236,7 @@ Run the benchmark runner against the dev split (offline, using an isolated tempo
     uv run python -m memlife.run --system keepfold --split dev --worlds en-1,hi-deva-1 --runs 5 --out results.jsonl
     uv run python -m memlife.report results.jsonl --out report/
 
-`--data-version 2` runs the v2 dev split, `--data-version 3` the v3 dev split and `--data-version 4` the v4 dev split (S20); then pass `--data memlife/data/v2/dev` (or `v3`, `v4`) to `memlife.report`.
+`--data-version 2` runs the v2 dev split, `--data-version 3` the v3 dev split and `--data-version 4` the v4 dev split (S20), `--data-version 5` the v5 dev split (forget fix); then pass `--data memlife/data/v2/dev` (or `v3`, `v4`) to `memlife.report`.
 
 Each adapter implements the six-call contract in `memlife/adapters/base.py` (`reset`, `ingest`, `settle`, `query`, `forget`, `export`) with `k = 10` items per query, fixed query-order seeds, and failed calls recorded as `error` misses. An adapter may also define `task(text, k)` and declare `support()["task"]` (S20, below); the default `task` is `query`:
 

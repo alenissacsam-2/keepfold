@@ -241,9 +241,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--system", required=True, choices=sorted(ADAPTERS))
     ap.add_argument("--split", default="dev", choices=("dev",))
     ap.add_argument(
-        "--data-version", type=int, choices=(1, 2, 3, 4), default=1,
+        "--data-version", type=int, choices=(1, 2, 3, 4, 5), default=1,
         help="2 adds S17 and S18; 3 is 2 with hand-written code-mixed hi-roman and ml-roman; "
-        "4 adds S20 procedural lessons",
+        "4 adds S20 procedural lessons; 5 moves forget requests off sessions that hold other facts",
     )
     ap.add_argument("--worlds", default="", help="Comma-separated world ids (default: all)")
     ap.add_argument("--runs", type=int, default=5)
