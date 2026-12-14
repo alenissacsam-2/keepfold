@@ -5904,7 +5904,16 @@
     ],
     "plural": false
   },
-  "No AI app was served it in the last {calls} calls Keepfold keeps": {
+  "No AI app was served it in the last {calls} calls Keepfold keeps (since {since}); last changed {changed}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "No AI app was served it in the last {calls} calls Keepfold keeps; last changed {changed}": {
     "where": [
       "app"
     ],
@@ -13032,15 +13041,6 @@
     ],
     "plural": false
   },
-  "last changed {changed}": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/makers.tsx"
-    ],
-    "plural": false
-  },
   "last import {date}": {
     "where": [
       "app"
@@ -13589,15 +13589,6 @@
       "src/screens/xray.tsx"
     ],
     "plural": true
-  },
-  "since {since}": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/makers.tsx"
-    ],
-    "plural": false
   },
   "stopped": {
     "where": [

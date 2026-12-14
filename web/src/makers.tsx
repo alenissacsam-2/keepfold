@@ -104,7 +104,8 @@ export function makers(cx: Cx) {
   });
   const unused = (x: X): CardSpec => ({
     id: `unused:${x.id}`, skip: `unused:${x.id}`, kind: t('Still how you do this?'), where: t('Playbook'), title: x.title,
-    sub: t('No AI app was served it in the last {calls} calls Keepfold keeps', { calls: String(x.calls) }) + (x.since ? ` (${t('since {since}', { since: x.since })})` : '') + `; ${t('last changed {changed}', { changed: x.changed })}`,
+    sub: x.since ? t('No AI app was served it in the last {calls} calls Keepfold keeps (since {since}); last changed {changed}', { calls: String(x.calls), since: x.since, changed: x.changed })
+      : t('No AI app was served it in the last {calls} calls Keepfold keeps; last changed {changed}', { calls: String(x.calls), changed: x.changed }),
     acts: [a(t('Keep'), t('Keep: {text}', { text: x.title }), 'y', go('keep', '/api/review/playbook/keep', { id: x.id }, t('Kept. Asked again in 60 days.'))), open(x.title, x.path)],
   });
   // R28a: a preferences line that keeps coming back, offered for Core (one a month at most)
