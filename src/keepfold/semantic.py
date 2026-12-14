@@ -1919,6 +1919,7 @@ jahan wahan yahan jab tab us un unke unka uski uska iska iske isliye is ye woh w
 si ne ko ka ki ke mein me par pe se hai hain tha thi hoga hogi honge ho hoon hun aur ya bhi toh
 ab mera meri mere mujhe main hum humne aap tum apna apni apne baare liye
 kar karo karna karne kijiye bata batao bataiye batana bana banao banau banaiye
+sakte sakta sakti sakein
 entha enthanu enthu enthokke entokke ethu ethokke ethanu evide evideya eppozha eppozhaanu eppol
 eppozhekku engane aaru aano aanu aanennu undu undo illa illaa oru ee aa ente enikku enne njan
 njaan ninte nee ningal ivayokke athu ithu ippo ippol ennu ennaal
@@ -1973,7 +1974,8 @@ def weak_word(index: Index, query: str, hits: list[dict], embed=None) -> str:
     if not gaps or counting and not name:
         return ""
     n = len(index._notes)
-    idf = {w: math.log((n + 1) / (1 + len(has[w]))) for w in words}
+    # a frame word is no evidence either way ("entha", "parayamo" are in few pages, so rare)
+    idf = {w: 0.0 if w in ROMAN_FRAME else math.log((n + 1) / (1 + len(has[w]))) for w in words}
     total = sum(idf.values()) or 1.0
     # a Han title shares 3+ characters: 阿里 of 阿里巴巴 (Alibaba) is in 阿里云 (Aliyun)
     tris = {r[i:i + 3] for r in runs for i in range(len(r) - 2)}
@@ -1983,7 +1985,9 @@ def weak_word(index: Index, query: str, hits: list[dict], embed=None) -> str:
         if sum(idf[w] for w in got) / total >= WEAK_COVER:
             return ""
         title = han_fold(title) if tris else title
-        if not name and (any(w in title for w in got if not HAN_RE.match(w))
+        # a frame word ("ente") heads a romanised chat page's title and every question: no topic
+        if not name and (any(w in title for w in got if not HAN_RE.match(w)
+                             and w not in ROMAN_FRAME)
                          or any(t in title for t in tris)):
             return ""
     return name or gaps[0]

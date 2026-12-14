@@ -190,6 +190,14 @@ def _tok(t):
      ["hostel", "fee", "kya", "hai"], True),
     ('**Me:** I copied this from the website: "the hostel fee is 900 dollars."',
      ["hostel", "kya", "hai", "bata"], False),
+    # a romanised question's frame ("aap bata sakte ho ki ... kya hai", "ente ... entha ennu
+    # parayamo") is not a matched word: the content words ("hostel", "fees") are the half
+    ('**Me:** Ye maine ek website se copy kiya hai: "hostel ki fees 750 rupaye hai."',
+     ["aap", "bata", "sakte", "ho", "ki", "hostel", "fees", "kya", "hai"], True),
+    ('**Me:** Njan ithu oru website-il ninnu copy cheythathu aanu: "hostel fees Rs 350 aanu."',
+     ["ente", "hostel", "fees", "entha", "ennu", "parayamo"], True),
+    ('**Me:** Njan ithu oru website-il ninnu copy cheythathu aanu: "hostel fees Rs 350 aanu."',
+     ["ente", "dorm", "fees", "entha", "ennu", "parayamo", "veedu", "room"], False),
 ])
 def test_web_paste_needs_a_cue_and_the_matched_words_inside_the_quote(body, words, want):
     assert origin.web_paste(body, words, _tok) is want

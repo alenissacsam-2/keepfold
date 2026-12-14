@@ -212,3 +212,33 @@ def test_windowed_read_and_reading_on(vault, monkeypatch):
         with pytest.raises(VaultError) as e:
             c.keepfold_read("garage", **bad)
         assert e.value.code == "invalid_argument", bad
+
+
+def test_a_frame_word_in_a_title_is_no_title_escape(vault):
+    """A romanised Hindi or Malayalam chat page is titled with its first words, so a frame word
+    ("ente", "entha") is in its title and in every question: that is not a shared topic. A
+    question whose content words no page holds ("ammayude", "peru") is weak though the top hit's
+    title shares only "ente"; one whose content words a page holds is not."""
+    for i in range(30):
+        note(vault, f"notes/pad{i}.md", f"title: Pad {i}\n", f"# Pad {i}\n\nfiller text {i}")
+    note(vault, "notes/chat1.md", "title: Ente roommate light\n",
+         "# Ente roommate light\n\nEnte roommate light off cheyyaan marakkum, entha cheyyuka.")
+    c = Keepfold(Vault(vault))
+    out = c.keepfold_recall("ente ammayude peru entha?")
+    assert "chat1" in ids(out) and 'No page has "ammayude"' in out["next"]
+    assert "searched" not in c.keepfold_recall("ente roommate light entha?")
+
+
+def test_a_romanised_can_you_is_a_frame_word(vault):
+    """"Aap bata sakte ho ki meri billi ka naam kya hai" is "can you tell me my cat's name":
+    `sakte` is the request's frame, so a page holding it and "naam" shares no topic with a
+    question about a "billi" no page has."""
+    for i in range(30):
+        note(vault, f"notes/pad{i}.md", f"title: Pad {i}\n", f"# Pad {i}\n\nnaam filler text {i}")
+    note(vault, "notes/chat2.md", "title: Mera roommate\n",
+         "# Mera roommate\n\nMera roommate ka naam Ravi hai, aap bata sakte ho ki kya.")
+    c = Keepfold(Vault(vault))
+    out = c.keepfold_recall("Aap bata sakte ho ki meri billi ka naam kya hai?")
+    assert "chat2" in ids(out) and 'No page has "billi"' in out["next"]
+    same = c.keepfold_recall("Aap bata sakte ho ki mera roommate ka naam kya hai?")
+    assert "searched" not in same
