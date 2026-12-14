@@ -78,4 +78,4 @@ Something you changed since the import stays, and the undo message counts it. A 
 - Working-memory sessions come through as chats, one per session, with their turns.
 - Bad UTF-8 and deep nesting are handled, and instruction-like text is kept as data.
 
-These tests run on small hand-made files shaped like Redis Agent Memory's export format (`tests/fixtures/memimport/redis/`), not on a real export from Redis Agent Memory. If your export differs, tell us.
+The working-memory tests also run on a real export from the Agent Memory Server (`tests/fixtures/memimport/redis/real_working_memory.json`, made with the real server, no key). The long-term-memory tests run on small hand-made files shaped like the export format, not on a real export, because storing a long-term memory needs an embedding key. If your export differs, tell us.
