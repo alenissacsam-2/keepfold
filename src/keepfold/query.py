@@ -20,6 +20,10 @@ from keepfold.textnorm import WORD_RE, normalize_for_search
 # (bench, 2 Dec 2026: first/latest questions through keepfold_recall .366 -> .681 with Fast,
 # .710 -> .872 with Best for meaning; .70 to .80 score the same)
 SORT_SURE = 0.75
+# an as-of question's fill lists first the pages scoring at least this share of the best that were
+# written by the day it asks about (newest first); the midpoint of the 0.29 chat noise and the
+# 0.40 weakest held value measured on MemLife v5 (15 Dec 2026)
+HELD_SURE = 0.35
 # a named service -> (its name, its sites); every site is a "video" one in browse.lists
 SERVICES = (
     (r"you\s*tube|\byt\b|यूट्यूब|യൂട്യൂബ്?", "YouTube", ("youtube.com", "youtu.be")),

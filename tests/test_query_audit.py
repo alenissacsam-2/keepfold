@@ -306,3 +306,58 @@ def test_a_worded_questions_date_is_a_hint_other_days_follow(vault, root):
                                       until="2026-11-22")["hits"] == []
     assert "zebra" not in recall(v, "what did I do last week")
     assert "zebra" not in recall(v, "zebra crossing on YouTube")
+
+
+# ---- as-of: a worded question's day, no page dated that day ------------------------------------
+def chat_page(root, day, *turns, title="Rent"):
+    body = ["# Chat", "", f"Timeline: · Source: Claude · Date: {day} · My turns only", ""]
+    for d, text in turns:
+        body += [f"### {d} 09:30", f"**Me:** {text}", ""]
+    front = f"title: {title}\nkind: resource\n"
+    note(root, f"resources/chat-{day}-rent.md", front, "\n".join(body))
+
+
+def asof_vault(root, monkeypatch, *pages):
+    monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
+    monkeypatch.setattr(localllm, "find", lambda config=None, **_: None)
+    for day, text, *title in pages:
+        chat_page(root, day, (day, text), title=(title or ["Rent"])[0])
+    return Vault(root)
+
+
+OLD = ("2026-05-10", "my rent for the flat is $2300")
+NEW = ("2026-06-19", "rent for the flat is now $1,750, rent for the flat changed, rent flat")
+
+
+def served(v, q):
+    out = _server(v).keepfold_recall(q)
+    return [(h["id"], h.get("outside")) for h in out["hits"]]
+
+
+def test_a_dated_question_serves_the_value_held_that_day_before_a_later_one(root, monkeypatch):
+    v = asof_vault(root, monkeypatch, OLD, NEW)
+    assert served(v, "What was my rent for the flat on June 18?") == [
+        ("chat-2026-05-10-rent", True), ("chat-2026-06-19-rent", True)]
+
+
+def test_a_dated_question_lists_a_later_chat_whose_relative_day_lands_in_range(root, monkeypatch):
+    v = asof_vault(root, monkeypatch, ("2026-03-05", "the rent for the flat was $1200"),
+                   ("2026-03-12", "last Tuesday the rent for the flat was $900"),
+                   ("2026-03-25", "rent for the flat is now $1,750, rent for the flat changed"))
+    got = [i for i, _ in served(v, "What was my rent for the flat on 10 March?")]
+    assert got[:2] == ["chat-2026-03-12-rent", "chat-2026-03-05-rent"]  # held, newest first
+
+
+def test_a_weak_old_page_does_not_jump_the_held_order(root, monkeypatch):
+    weak = ("2026-06-01", "we should flat out ask", "Chat")  # newer than OLD, a fifth of the best
+    v = asof_vault(root, monkeypatch, OLD, weak, NEW)
+    got = [i for i, _ in served(v, "What was my rent for the flat on June 18?")]
+    assert got == ["chat-2026-05-10-rent", "chat-2026-06-19-rent", "chat-2026-06-01-rent"]
+
+
+def test_a_hindi_month_day_question_serves_the_held_value(root, monkeypatch):
+    v = asof_vault(root, monkeypatch, ("2026-05-10", "मेरा फ्लैट का किराया ₹2300 है"),
+                   ("2026-06-19", "फ्लैट का किराया अब ₹1750 है, फ्लैट का किराया बदला, किराया"))
+    assert [i for i, _ in served(v, "जून 18 को फ्लैट का किराया क्या था?")] == [
+        "chat-2026-05-10-rent", "chat-2026-06-19-rent"]
+
