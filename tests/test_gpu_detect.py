@@ -113,7 +113,8 @@ def test_doctor_gpu_no_pack(home, monkeypatch):
     status, name, detail, _ = row(monkeypatch, one())
     assert (status, name) == ("PASS", "GPU")
     assert detail == ("RTX 4050 Laptop GPU, driver 610.62, 6 GB (6 GB free); "
-                      "Keepfold embeds on the CPU in this version")
+                      "Keepfold embeds on the CPU; `keepfold model download --gpu` adds "
+                      "the optional GPU speed-up")
 
 
 def test_doctor_no_gpu(home, monkeypatch):

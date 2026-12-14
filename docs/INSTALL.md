@@ -309,7 +309,7 @@ keepfold model remove --gpu
 `keepfold doctor` shows a GPU row. Its state depends on what is found:
 
 - No NVIDIA card: `none found (not needed; Keepfold runs on the CPU)`.
-- An NVIDIA card, no pack installed: the card, its driver and its memory, then `Keepfold embeds on the CPU in this version`.
+- An NVIDIA card, no pack installed: the card, its driver and its memory, then `Keepfold embeds on the CPU; `keepfold model download --gpu` adds the optional GPU speed-up`.
 - An NVIDIA card and the pack installed: the card, its driver and its memory, then `GPU pack installed`.
 - The pack installed, but the driver is older than 580, or the last GPU run fell back to the CPU: the row is a warning. It says why.
 

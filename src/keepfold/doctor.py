@@ -699,7 +699,8 @@ def check_gpu() -> tuple[str, str, str, str]:
     if got["pack"] is None:
         if got["name"] is None:
             return "PASS", name, "none found (not needed; Keepfold runs on the CPU)", ""
-        return "PASS", name, text + "; Keepfold embeds on the CPU in this version", ""
+        return ("PASS", name, f"{text}; Keepfold embeds on the CPU; `keepfold model download "
+                "--gpu` adds the optional GPU speed-up", "")
     if not got["usable"]:
         return ("WARN", name, f"{text}; GPU pack installed, but {got['why']}",
                 "Update the NVIDIA driver to 580 or newer.")
