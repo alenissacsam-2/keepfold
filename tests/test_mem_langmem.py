@@ -13,7 +13,8 @@ from keepfold import mem_langmem, memrec
 from keepfold.memrec import Record, Report
 
 FIX = Path(__file__).parent / "fixtures" / "memimport" / "langmem"
-CASES = ("store_items.jsonl", "poisoned.jsonl")
+# real_*: langmem 0.0.30, R81 T22
+CASES = ("store_items.jsonl", "poisoned.jsonl", "real_store_items.jsonl")
 
 
 def run(lines: list[Any] | bytes, tmp_path: Path) -> tuple[list[Record], Report]:
