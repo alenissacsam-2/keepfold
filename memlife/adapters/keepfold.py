@@ -350,6 +350,8 @@ class KeepfoldAdapter(Adapter):
             text_parts.append(clean_body)
         elif recall_line:
             text_parts.append(recall_line)
+        if hit.get("dates"):  # the hit's own resolved-day lines, which an AI app reads with it
+            text_parts.append(_strip_untrusted(str(hit["dates"])))
         text = "\n".join(text_parts).strip()
 
         marks: list[str] = []
