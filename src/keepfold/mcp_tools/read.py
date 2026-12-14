@@ -22,6 +22,7 @@ from keepfold import (
     people,
     planner,
     prime,
+    reldates,
     render,
     review,
     tombstone,
@@ -536,6 +537,8 @@ class ReadTools:
                     n = {**n, "body": drop(n["body"])}
                 row["at"], text = semantic.passage(n, h.get("at", 0), query)
                 row["passage"] = _wrap(h["id"], text)
+                if got := reldates.lines(n["body"], semantic._words(query)):
+                    row["dates"] = _wrap(h["id"], "\n".join(got))  # chat turns, resolved
                 self._expose_on(h["id"], n["kind"], n["fields"])
         if notice:
             out["notice"] = notice
