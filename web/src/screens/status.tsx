@@ -172,7 +172,7 @@ function Language() {
   const label = (l: Lang) => [l.name, l.english !== l.name ? l.english : '', l.status === 'machine draft' ? t('machine draft') : ''].filter(Boolean).join(DOT);
   const opts = [{ value: AUTO, label: auto, code: undefined as string | undefined }, ...d.languages.map((l) => ({ value: l.code, label: label(l), code: l.code }))];
   return (
-    <Card title={t('Language')} id="language">
+    <Card title={t('Language')} id="language-board">
       <SettingsRow id="language-field" label={t('Language')}
         detail={t('Hindi and Malayalam were translated by an AI model and have not been checked by a native speaker yet. To send a better word, use Report a problem.')}
         actions={

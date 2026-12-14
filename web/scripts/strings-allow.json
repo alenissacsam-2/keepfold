@@ -90,5 +90,9 @@
     "secondary",
     "f",
     "b"
+  ],
+  "src/screens/status.tsx": [
+    "row-{}",
+    "work-{}"
   ]
 }
