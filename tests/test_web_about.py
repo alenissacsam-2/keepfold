@@ -249,13 +249,14 @@ def test_the_chosen_path_shows_the_filled_glyph_and_its_word(tmp_path, url, choi
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("edition", ["student", "personal", "business"])
 def test_the_rail_shows_business_only_for_the_business_edition(tmp_path, url, edition):
-    """test_app_js :760's nav groups, as the rail and the narrow select hold them: Business only when /api/business says business."""
+    """test_app_js :760's nav groups, as the rail and the More sheet hold them: Business only when /api/business says business."""
     out = page(tmp_path, url, setup(**{"/api/business": biz(edition=edition)}), [
-        wait(500), ev(RAIL), {"op": "viewport", "w": 600, "h": 800}, until("!!document.querySelector('.section-select')"),
-        ev("[...document.querySelectorAll('.section-select option')].map((o) => o.textContent)"),
+        wait(500), ev(RAIL), {"op": "viewport", "w": 600, "h": 800}, until("!!document.querySelector('.tabbar')"),
+        click(".tabbar button[aria-haspopup='dialog']"), until("!!document.querySelector('#more-sheet')"), wait(300),
+        ev("[...document.querySelectorAll('#more-sheet a')].map((o) => o.textContent.trim())"),
     ], section="business")
     clean(out)
-    rail, select = out["v"][0], out["v"][2]
+    rail, select = out["v"][0], out["v"][3]
     assert ("Business" in rail) == (edition == "business") and ("Business" in select) == (edition == "business")
 
 

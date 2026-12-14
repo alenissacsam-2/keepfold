@@ -295,7 +295,7 @@ def test_every_board_of_needs_you_says_when_it_is_empty_and_the_fold_is_remember
     v = view(count=0, more=0, expired=[], receipt_lines=["Forgotten: tabs", "- 2 pages"], guesses=0)
     out = play(tmp_path, url + "#review", [
         stub("/api/review", v), {"op": "reload"}, READY_CARDS,
-        N("done", "(() => { const s = document.querySelector('.rc-done'); return [s.querySelector('h2').textContent, s.querySelector('p').textContent, !!s.querySelector('svg.mascot'), s.querySelector('svg').getAttribute('aria-hidden'), Math.round(s.querySelector('svg').getBoundingClientRect().width), s.className.includes('sheet')]; })()"),
+        N("done", "(() => { const s = document.querySelector('.rc-done'); return [s.querySelector('h2').textContent, s.querySelector('p').textContent, !!s.querySelector('svg.mascot'), s.querySelector('svg').getAttribute('aria-hidden'), Math.round(s.querySelector('svg').getBoundingClientRect().width), s.className.includes('icard')]; })()"),
         N("receipt", "(() => { const b = document.querySelector('#forget-receipt'); return [b.querySelector('h2').textContent, b.querySelector('.board-note').textContent, [...b.querySelectorAll('.rc-receipt, .rc-receipt-list li')].map((p) => p.textContent), b.querySelectorAll('ul').length, Math.round(b.getBoundingClientRect().width)]; })()"),
         N("trigger", "(() => { const t = document.querySelector('.rc-fold-t'); return [t.textContent, t.getAttribute('aria-expanded'), document.querySelectorAll('.rcard').length]; })()"),
         click(".rc-fold-t"), until("!!document.querySelector('.rc-panel[data-open]:not([data-starting-style]) .rgroup')"),
@@ -792,7 +792,7 @@ def test_the_rail_badge_follows_the_count_the_screen_draws(tmp_path, url):
         until("document.querySelector('.rail a[href=\"#review\"]').textContent.trim() === 'Needs you, 1 waiting1'", 6000),  # the answer redraws the screen, then the badge
         N("after", "document.querySelector('.rail a[href=\"#review\"]').textContent.trim()"),
     ])
-    assert out["n"]["badge"] == ["Needs you, 2 waiting2", True] and out["n"]["after"] == "Needs you, 1 waiting1"
+    assert out["n"]["badge"] == ["Needs you, 2 waiting2", False] and out["n"]["after"] == "Needs you, 1 waiting1"  # the count is a plain number in the drawer's holder; no dot when open
     clean(out)
 
 

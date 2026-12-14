@@ -1,7 +1,9 @@
-import { m } from 'motion/react';
-import { Moon, PanelLeftClose, PanelLeftOpen, Power, Sun } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Monitor, Moon, PanelLeftClose, PanelLeftOpen, Power, Search, Sun } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import DrawerFront from './DrawerFront';
 import Mascot from './Mascot';
+import SpaceSlot from './SpaceSlot';
+import { openPalette } from './palette';
 import Tip from './Tip';
 import { quit } from './actions';
 import { app } from './state';
@@ -11,7 +13,7 @@ import { useMedia, useReduced } from './hooks';
 import { show, route } from './route';
 import { GROUPS, HOME, META, type NavId } from './sections';
 import { useStore } from './store';
-import { useTheme } from './theme';
+import { useTheme, type ThemeMode } from './theme';
 
 const RAIL = 'keepfold-rail';
 const readRail = (): 'open' | 'folded' | null => {
@@ -47,15 +49,9 @@ const needsName = (n: number) => `Needs you, ${n} waiting`;
 function Eyes({ size }: { size: number }) {
   return (
     <div className="rail-eyes" data-eyes="">
-      <Mascot state={useEyes()} crop="eyes" size={size} />
+      <Mascot state={useEyes()} crop="bar" size={size} />
     </div>
   );
-}
-
-function Tab() {
-  const still = useReduced();
-  // the current item's sheet tab slides between items (220 ms, --ease-fold); reduced motion: no slide
-  return still ? <span className="rail-tab" /> : <m.span layoutId="rail-tab" className="rail-tab" transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }} />;
 }
 
 function Item({ id, folded }: { id: NavId; folded: boolean }) {
@@ -65,33 +61,29 @@ function Item({ id, folded }: { id: NavId; folded: boolean }) {
   const Icon = meta.icon;
   const current = id === cur;
   const needs = id === 'review' && review > 0;
-  const link = (
-    <a
-      className="rail-item"
-      href={id === 'home' ? '/' : '#' + id}
-      aria-current={current ? 'page' : undefined}
-      onClick={id === 'home' ? undefined : (e) => {
-        e.preventDefault();
-        show(id, true);
-      }}
-    >
-      {current && <Tab />}
-      <span className="rail-ico">
-        <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
-        {needs && folded && <span className="rail-dot rail-dot-corner" aria-hidden="true" />}
-      </span>
-      <span className={folded ? 'visually-hidden' : 'rail-label'}>{meta.title}</span>
-      {/* the name is always "Needs you, N waiting": the label plus this, so it holds the visible words */}
-      {needs && <span className="visually-hidden">, {review} waiting</span>}
-      {needs && !folded && (
-        <span className="rail-need" aria-hidden="true">
-          <span className="rail-dot" />
-          {review}
+  const go = {
+    href: id === 'home' ? '/' : '#' + id,
+    onClick: id === 'home' ? undefined : (e: React.MouseEvent) => {
+      e.preventDefault();
+      show(id, true);
+    },
+  };
+  // open: a drawer front (the label in its holder, the count a plain number); the name is always "Needs you, N waiting"
+  // (the label plus the hidden words), so it holds the visible words
+  if (!folded) return <DrawerFront size="rail" label={meta.title} srText={needs ? `, ${review} waiting` : undefined} count={needs ? review : undefined} current={current} {...go} />;
+  // folded: a plate with the section's icon; the pulled one is greige
+  return (
+    <Tip label={needs ? needsName(review) : meta.title}>
+      <a className="rail-item" aria-current={current ? 'page' : undefined} {...go}>
+        <span className="rail-ico">
+          <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+          {needs && <span className="rail-dot rail-dot-corner" aria-hidden="true" />}
         </span>
-      )}
-    </a>
+        <span className="visually-hidden">{meta.title}</span>
+        {needs && <span className="visually-hidden">, {review} waiting</span>}
+      </a>
+    </Tip>
   );
-  return folded ? <Tip label={needs ? needsName(review) : meta.title}>{link}</Tip> : link;
 }
 
 // Business shows only for the business edition: it fades and grows in and out over 160 ms (S-5 R9); under reduced motion it just appears
@@ -123,15 +115,36 @@ function IconButton({ label, onClick, children }: { label: string; onClick: () =
   );
 }
 
+// The rail: one button flips day and night; once a theme is chosen, a second one goes back to following the system.
 export function ThemeToggle() {
-  const { day, toggle } = useTheme();
+  const { day, mode, set, toggle } = useTheme();
   return (
-    <IconButton label={day ? 'Switch to the night theme' : 'Switch to the day theme'} onClick={toggle}>
-      <span className="swap" data-day={day}>
-        <Sun className="i-sun" size={20} strokeWidth={1.75} aria-hidden="true" />
-        <Moon className="i-moon" size={20} strokeWidth={1.75} aria-hidden="true" />
-      </span>
-    </IconButton>
+    <>
+      <IconButton label={day ? 'Switch to the night theme' : 'Switch to the day theme'} onClick={toggle}>
+        <span className="swap" data-day={day}>
+          <Sun className="i-sun" size={20} strokeWidth={1.75} aria-hidden="true" />
+          <Moon className="i-moon" size={20} strokeWidth={1.75} aria-hidden="true" />
+        </span>
+      </IconButton>
+      {mode !== 'system' && (
+        <IconButton label="Follow the system theme" onClick={() => set('system')}>
+          <Monitor size={20} strokeWidth={1.75} aria-hidden="true" />
+        </IconButton>
+      )}
+    </>
+  );
+}
+
+// The three-way choice (the More sheet): System, Light, Dark. System removes the stored choice.
+const MODES: [ThemeMode, string][] = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
+export function ThemeChoice() {
+  const { mode, set } = useTheme();
+  return (
+    <div className="theme-choice" role="radiogroup" aria-label="Theme" data-i={MODES.findIndex(([m]) => m === mode)}>
+      {MODES.map(([m, label]) => (
+        <button key={m} type="button" role="radio" aria-checked={mode === m} className="theme-opt" onClick={() => set(m)}>{label}</button>
+      ))}
+    </div>
   );
 }
 
@@ -139,9 +152,9 @@ export const askQuit = () => confirmDialog({
   title: 'Stop Keepfold?', ok: 'Quit', run: quit,
   body: <p>Running jobs are cancelled; your notes folder is not affected.</p>,
 });
-export function QuitButton() {
+export function QuitButton({ before }: { before?: () => void } = {}) {
   return (
-    <IconButton label="Quit" onClick={askQuit}>
+    <IconButton label="Quit" onClick={() => { before?.(); askQuit(); }}>
       <Power size={20} strokeWidth={1.75} aria-hidden="true" />
     </IconButton>
   );
@@ -150,9 +163,42 @@ export function QuitButton() {
 export default function Rail({ open, toggle }: { open: boolean; toggle: () => void }) {
   const folded = !open;
   const Fold = open ? PanelLeftClose : PanelLeftOpen;
+  const ref = useRef<HTMLElement>(null);
+  const cur = useStore(route).current;
+  const { review, edition } = useStore(app);
+  // the shared indicator: one plate (the pulled-out drawer's greige) that moves to the current section. It is placed from the
+  // current item's box; it slides on a pointer (200 ms ease-out) and is instant on a key or the first paint (drawer.css).
+  useLayoutEffect(() => {
+    const nav = ref.current;
+    const ind = nav?.querySelector<HTMLElement>('.rail-ind');
+    if (!nav || !ind) return undefined;
+    const place = () => {
+      const c = nav.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!c) {
+        ind.style.setProperty('opacity', '0');
+        return;
+      }
+      const n = nav.getBoundingClientRect(), b = c.getBoundingClientRect();
+      ind.style.setProperty('opacity', '1');
+      ind.style.setProperty('--x', `${b.left - n.left}px`);
+      ind.style.setProperty('--y', `${b.top - n.top + nav.scrollTop}px`);
+      ind.style.setProperty('--w', `${b.width}px`);
+      ind.style.setProperty('--h', `${b.height}px`);
+    };
+    place();
+    const f = requestAnimationFrame(() => ind.setAttribute('data-ready', ''));
+    const ro = new ResizeObserver(place);
+    ro.observe(nav);
+    return () => {
+      cancelAnimationFrame(f);
+      ro.disconnect();
+    };
+  }, [cur, folded, review, edition]);
   return (
-    <nav className="rail" aria-label="Sections" data-folded={folded}>
-      <Eyes size={64} />
+    <nav ref={ref} className="rail" aria-label="Sections" data-folded={folded}>
+      <span className="rail-ind" aria-hidden="true" />
+      <Eyes size={40} />
+      {!folded && <SpaceSlot className="space-slot" />}
       {GROUPS.map((g) => (
         <div key={g.id} role="group" aria-labelledby={`rail-${g.id}`} className="rail-group">
           <p id={`rail-${g.id}`} className={folded ? 'visually-hidden' : 'rail-head'}>{g.title}</p>
@@ -160,6 +206,9 @@ export default function Rail({ open, toggle }: { open: boolean; toggle: () => vo
         </div>
       ))}
       <div className="rail-foot">
+        <IconButton label="Search and actions" onClick={openPalette}>
+          <Search size={20} strokeWidth={1.75} aria-hidden="true" />
+        </IconButton>
         <ThemeToggle />
         <IconButton label={open ? 'Fold the rail' : 'Unfold the rail'} onClick={toggle}>
           <Fold size={20} strokeWidth={1.75} aria-hidden="true" />

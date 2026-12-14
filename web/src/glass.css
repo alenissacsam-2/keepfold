@@ -1,0 +1,50 @@
+/* Glass, on floating layers only: the dialog sheet (DialogSheet), the confirm dialog, toasts and the phone More sheet. The
+   material is vellum, from the glass trial (31d05534): translucent paper (84 % in light, 86 % in dark), blur(24px) saturate(1.2),
+   a 1.5 px top rim that catches the light, and a 3 px frost on the scrim. Never on cards, the rail or the bars: those are paper
+   and ink. The values are tokens in theme.css (--glass-*); this file only puts them on the layers.
+   Rules: glass only on layers that float; at most three backdrop layers at once (an open scrim covers what is under it, so those
+   layers go solid, blur AND tint); only opacity and transform ever animate on a glass layer (a filter on an ancestor would break
+   every backdrop-filter under it, so no entrance uses filter). Reduced transparency, more contrast and forced colours each fall
+   back to the solid sheet. Soft text on glass is --glass-soft (ink-soft pulled 40 % toward ink) so it holds 4.5:1 on any backdrop. */
+:root { --glass-soft: color-mix(in srgb, var(--color-ink) 40%, var(--color-ink-soft)); }
+
+.dsheet, .dialog, .toast, .msheet, .apal {
+  --color-ink-soft: var(--glass-soft);
+  background-color: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border-color: transparent; box-shadow: var(--glass-hi), var(--shadow-float);
+}
+/* the edge: an uneven specular bevel, not a uniform ring. A ::before ring in a 135 degree gradient (oklab), bright at the top left
+   and the bottom right where light would catch, faint along the other two edges, cut out of the middle with mask-composite: exclude. */
+:root { --bevel-hi: light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.32)); --bevel-lo: light-dark(rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.05)); }
+.dsheet::before, .dialog::before, .toast::before, .msheet::before, .apal::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; padding: 1.5px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(in oklab 135deg, var(--bevel-hi), var(--bevel-lo) 32%, var(--bevel-lo) 68%, var(--bevel-hi));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+}
+.scrim { background-color: var(--glass-scrim); -webkit-backdrop-filter: var(--glass-scrim-blur); backdrop-filter: var(--glass-scrim-blur); }
+
+/* the layer budget: an open scrim covers the toast, and a confirm covers the sheet it opened over. Their blur goes off and, with it,
+   the tint goes solid, or the text behind would show through a layer that no longer blurs it. A toast inside a sheet lies on glass
+   already: it stays paper too. */
+:root:has(.scrim) .toast,
+:root:has(.dialog) :is(.dsheet, .msheet, .apal, .sheet-scrim, .msheet-scrim, .apal-scrim) {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+:root:has(.scrim) .toast,
+:root:has(.dialog) :is(.dsheet, .msheet, .apal) { background-color: var(--color-sheet); }
+
+/* no backdrop-filter in this browser: a near-solid tint */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root:root:root { --glass-bg: color-mix(in srgb, var(--color-sheet) 96%, transparent); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root:root:root { --glass-bg: var(--color-sheet); --glass-blur: none; --glass-scrim-blur: none; --glass-edge: var(--color-edge); --glass-hi: none; }
+  .dsheet, .dialog, .toast, .msheet, .apal { border-color: var(--color-edge); }
+  .dsheet::before, .dialog::before, .toast::before, .msheet::before, .apal::before { display: none; }
+}
+@media (forced-colors: active) {
+  :root:root:root { --glass-bg: Canvas; --glass-blur: none; --glass-scrim-blur: none; --glass-hi: none; }
+  .dsheet, .dialog, .toast, .msheet, .apal { border: 1px solid CanvasText; box-shadow: none; }
+  .dsheet::before, .dialog::before, .toast::before, .msheet::before, .apal::before { display: none; }
+}

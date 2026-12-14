@@ -77,7 +77,7 @@ BADGE = "(() => { const b = document.querySelector('#local-badge'); return b && 
 BADGE_LOOK = "(() => { const b = document.querySelector('#local-badge'), s = getComputedStyle(b); return [s.borderTopWidth, s.borderTopColor, getComputedStyle(b.querySelector('#lb-net')).color, getComputedStyle(document.body).color, b.offsetHeight]; })()"
 ROWS = """[...document.querySelectorAll('#egress .srow')].map((r) => ({ id: r.id, label: r.querySelector('.srow-label').textContent,
   state: (r.querySelector('.state') || {}).textContent || null, detail: r.querySelector('.srow-detail').textContent,
-  stamp: (r.querySelector('.stamp') || {}).title || null }))"""
+  stamp: (r.querySelector('.date-label') || {}).title || null }))"""
 GETS = "window.__urls.filter((u) => u === 'GET /api/egress').length"
 OPEN = [click("#local-badge"), until("!!document.querySelector('#egress')"), wait(400)]
 ESC = [key("Escape", "Escape", 27), wait(500)]
@@ -275,8 +275,8 @@ def test_a_toast_up_before_the_dialog_opened_moves_into_it_and_a_confirm_opens_n
         ev("[...document.querySelectorAll('.toasts')].map((t) => t.closest('#egress') ? 'in' : 'page')"),
         ev("document.getElementById('st-confirm').click(); 0"), until("!!document.querySelector('.dialog')"), wait(500),
         ev("[document.activeElement.id, !!document.querySelector('#egress')]"),
-        *ESC, ev("[!!document.querySelector('.dialog'), !!document.querySelector('#egress'), !!document.activeElement.closest('#egress')]"),
-        ev("document.getElementById('st-confirm').click(); 0"), until("!!document.querySelector('.dialog')"), wait(400), click("#confirm-ok"), wait(500),
+        *ESC, until_skip("!document.querySelector('.dialog')", 5000), ev("[!!document.querySelector('.dialog'), !!document.querySelector('#egress'), !!document.activeElement.closest('#egress')]"),  # (the confirm fades out slower under glass on a software renderer)
+        ev("document.getElementById('st-confirm').click(); 0"), until("!!document.querySelector('.dialog')"), wait(400), click("#confirm-ok"), until_skip("!document.querySelector('.dialog')", 5000),
         ev("[!!document.querySelector('.dialog'), !!document.querySelector('#egress'), (" + TOASTS + ").includes('Applied.'), [...document.querySelectorAll('.toasts')].map((t) => t.closest('#egress') ? 'in' : 'page')]"),
     ], hash_=LAB, ready="!!document.querySelector('#st-toast')")
     clean(out)
@@ -348,7 +348,8 @@ def test_code_text_is_text_in_the_code_font_wraps_at_320_and_copies(tmp_path, ur
 
 DSHEET = """(() => { const p = document.querySelector('#st-popup'), s = getComputedStyle(p), r = p.getBoundingClientRect(), b = document.querySelector('#st-popup .dsheet-body');
   return { w: r.width, h: r.height, radius: s.borderTopLeftRadius, shadow: s.boxShadow !== 'none', bodyScroll: b.scrollHeight > b.clientHeight, bodyOverflow: getComputedStyle(b).overflowY,
-    scrim: getComputedStyle(document.querySelector('.sheet-scrim')).backgroundColor, focus: document.activeElement.id, role: p.getAttribute('role'), label: p.getAttribute('aria-labelledby') }; })()"""
+    scrim: getComputedStyle(document.querySelector('.sheet-scrim')).backgroundColor, frost: getComputedStyle(document.querySelector('.sheet-scrim')).backdropFilter, glass: [s.backdropFilter, s.backgroundColor],
+    focus: document.activeElement.id, role: p.getAttribute('role'), label: p.getAttribute('aria-labelledby') }; })()"""
 POP_D = "(() => { const p = document.querySelector('#st-popup'); return p ? new DOMMatrix(getComputedStyle(p).transform).d : null; })()"
 # the sheet has finished unfolding: no starting style, fully opaque
 SETTLED = "(() => { const p = document.querySelector('#st-popup'); return !!p && !p.hasAttribute('data-starting-style') && getComputedStyle(p).opacity === '1'; })()"
@@ -373,8 +374,10 @@ def test_the_sheet_sizes_scrolls_unfolds_from_the_top_folds_up_and_is_a_full_scr
     v = out["v"]
     assert v[1][0] == "0px" and v[1][1] <= 1  # it unfolds from its top edge (the 160 ms start itself is too short to catch reliably)
     d = v[2]
-    assert d["w"] == 640 and d["h"] <= 600 * 0.85 + 1 and d["radius"] == "8px" and d["shadow"] and d["bodyScroll"] and d["bodyOverflow"] == "auto"
-    assert d["scrim"] == "rgba(20, 20, 20, 0.4)" and d["focus"] == "st-sheet-close" and d["role"] == "dialog" and d["label"]
+    assert d["w"] == 640 and d["h"] <= 600 * 0.85 + 1 and d["radius"] == "24px" and d["shadow"] and d["bodyScroll"] and d["bodyOverflow"] == "auto"
+    # the vellum glass (R2): a 26 % ink scrim with a 3 px frost, the sheet 84 % paper under blur(24px) saturate(1.2)
+    assert d["scrim"] == "rgba(27, 25, 23, 0.26)" and d["frost"] == "blur(3px)" and d["glass"] == ["blur(24px) saturate(1.2)", "rgba(243, 239, 230, 0.84)"]
+    assert d["focus"] == "st-sheet-close" and d["role"] == "dialog" and d["label"]
     assert v[3] is not None and v[3] < 1  # folding up (scaleY heading to 0)
     assert v[4] is False  # gone once the fold is done
     assert v[5] == [True, 700, "0px"]  # under 600 px a full-screen sheet: the full width less a classic scrollbar the page lock leaves as a gutter
@@ -449,7 +452,7 @@ def test_the_dialog_with_a_toast_and_a_confirm_passes_axe_in_light_and_dark_at_b
 
 # ---- the sources: text only, the plainest kit, props documented at the top ----
 
-PARTS_FILES = ["Pre.tsx", "StepBar.tsx", "Chips.tsx", "DialogSheet.tsx", "Stamp.tsx", "EgressDialog.tsx"]
+PARTS_FILES = ["Pre.tsx", "StepBar.tsx", "Chips.tsx", "DialogSheet.tsx", "DateLabel.tsx", "EgressDialog.tsx"]
 NEW_SOURCES = [SRC / f for f in PARTS_FILES] + [SRC / "screens" / "llm.tsx", SRC / "Header.tsx", SRC / "ExtLink.tsx"]
 
 
@@ -465,7 +468,7 @@ def test_the_new_sources_have_no_html_sinks_no_middle_dots_no_arrows_no_fetch_an
 
 def test_the_shared_parts_document_their_props_at_the_top_of_their_files():
     docs = {"Pre.tsx": ["text", "fail"], "StepBar.tsx": ["done", "total", "label", "name", "id", "text"], "Chips.tsx": ["label", "options", "kind", "value", "onChange", "onToggle", "id"],
-            "DialogSheet.tsx": ["open", "onClose", "title", "id", "titleId", "wide", "head", "footer", "initialFocus", "bodyId", "children"], "Stamp.tsx": ["ts", "words"]}
+            "DialogSheet.tsx": ["open", "onClose", "title", "id", "titleId", "wide", "head", "footer", "initialFocus", "bodyId", "children"], "DateLabel.tsx": ["ts", "words"]}
     for f, props in docs.items():
         t = (SRC / f).read_text(encoding="utf-8")
         head = t.split("*/")[0]

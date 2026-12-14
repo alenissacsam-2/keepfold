@@ -1,6 +1,7 @@
 import { createStore } from './store';
 
 export type EgressRow = { on?: boolean | null; loopback?: boolean; module?: string; dest?: string; what?: string; when?: string; switch?: string; last_run?: string | null };
+export type Space = { id: string; name: string; access: string; count: number };
 export type Egress = { rows?: EgressRow[]; apps?: number };
 
 // Page-wide state: the banner text once the app is gone, the edition (Business shows only for
@@ -9,6 +10,8 @@ export const app = createStore({
   gone: '',
   edition: 'student',
   review: 0,
+  spaces: [] as Space[], // the Business server's spaces (SpaceSlot shows only with more than one)
+  space: '',
   egress: null as Egress | null,
 });
 
@@ -21,3 +24,23 @@ export const EDITIONS: [string, string, string][] = [
   ['personal', 'My own life and work', 'One memory for every AI app: today, open loops, people, chats and your journal.'],
   ['business', 'My team or company', 'Everything in Personal, plus a team server your firm’s AI apps share.'],
 ];
+
+const SPACE = 'keepfold-space';
+export function setSpace(id: string) {
+  app.set({ space: id });
+  try {
+    localStorage.setItem(SPACE, id);
+  } catch {
+    /* storage off */
+  }
+}
+export function setSpaces(list?: unknown) {
+  const spaces = Array.isArray(list) ? (list as Space[]).filter((s) => s && typeof s.id === 'string' && typeof s.name === 'string').map((s) => ({ id: s.id, name: s.name, access: String(s.access ?? ''), count: Number(s.count) || 0 })) : [];
+  let saved = '';
+  try {
+    saved = localStorage.getItem(SPACE) || '';
+  } catch {
+    /* storage off */
+  }
+  app.set({ spaces, space: spaces.some((s) => s.id === saved) ? saved : spaces[0]?.id ?? '' });
+}

@@ -1,0 +1,121 @@
+/* The app's command palette: a Base UI Dialog around a plain combobox and listbox (ARIA 1.2: the input keeps focus, aria-activedescendant
+   names the active option). No cmdk here: its bundled Radix dialog carries a style-element injector the app's CSP must never see.
+   Ctrl+K (Cmd+K) toggles it. It acts: rows are actions from the registry (palette.ts) grouped by verb, recents first on an empty
+   query, and an "Ask" row on any text. Keyboard first: opened or closed by a key it has no motion at all; opened by a pointer the
+   backdrop dims (80 ms) and the palette scales .98 to 1 (160 ms). Results never animate while typing. */
+import { Dialog } from '@base-ui/react/dialog';
+import { Search } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { actions, closePalette, openPalette, paletteUi, recents, registryVersion, remember, type PaletteAction } from './palette';
+import { show } from './route';
+import { useStore } from './store';
+import './palette.css';
+
+type Row = { value: string; title: string; run: () => void };
+type Group = { heading: string; rows: Row[] };
+const ASK = 'ask';
+
+function build(q: string, list: PaletteAction[]): Group[] {
+  const needle = q.toLowerCase();
+  const hit = (a: PaletteAction) => !needle || (a.title + ' ' + (a.keywords ?? '') + ' ' + a.verb).toLowerCase().includes(needle);
+  const out: Group[] = [];
+  const row = (a: PaletteAction, value = a.id): Row => ({ value, title: a.title, run: a.run });
+  if (!needle) {
+    const r = recents().map((id) => list.find((a) => a.id === id)).filter((a): a is PaletteAction => !!a);
+    if (r.length) out.push({ heading: 'Recent', rows: r.map((a) => row(a, 'recent:' + a.id)) });
+  }
+  const verbs: string[] = [];
+  for (const a of list) if (!verbs.includes(a.verb)) verbs.push(a.verb);
+  for (const v of verbs) {
+    const mine = list.filter((a) => a.verb === v && hit(a));
+    if (mine.length) out.push({ heading: v, rows: mine.map((a) => row(a)) });
+  }
+  if (q) out.push({ heading: 'Ask', rows: [{ value: ASK, title: `Ask Chat: ${q}`, run: () => show('chat', true) }] });
+  return out;
+}
+
+export function PaletteButton({ className }: { className?: string }) {
+  return (
+    <button type="button" className={className} aria-label="Search and actions" aria-haspopup="dialog" onClick={openPalette}>
+      <Search size={20} strokeWidth={1.75} aria-hidden="true" />
+    </button>
+  );
+}
+
+export default function AppPalette() {
+  const { open } = useStore(paletteUi);
+  useStore(registryVersion);
+  const [q, setQ] = useState('');
+  const [sel, setSel] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (paletteUi.get().open) closePalette();
+        else openPalette();
+      }
+    };
+    addEventListener('keydown', f);
+    return () => removeEventListener('keydown', f);
+  }, []);
+  useEffect(() => {
+    if (!open) {
+      setQ('');
+      setSel(0);
+    }
+  }, [open]);
+  const groups = useMemo(() => (open ? build(q.trim(), actions()) : []), [open, q]);
+  const flat = groups.flatMap((g) => g.rows);
+  const at = Math.max(0, Math.min(sel, flat.length - 1));
+  useEffect(() => {
+    document.getElementById('apal-opt-' + at)?.scrollIntoView({ block: 'nearest' });
+  }, [at, open]);
+  const run = (r: Row | undefined) => {
+    if (!r) return;
+    if (r.value !== ASK) remember(r.value.replace(/^recent:/, ''));
+    closePalette();
+    r.run();
+  };
+  let n = -1;
+  return (
+    <Dialog.Root open={open} onOpenChange={(o) => !o && closePalette()}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="scrim apal-scrim" />
+        <Dialog.Popup id="palette" className="apal" aria-modal="true" initialFocus={() => input.current}
+          onKeyDown={(e) => { if (e.key === 'Tab') { e.preventDefault(); input.current?.focus(); } }}>
+          <Dialog.Title className="visually-hidden">Search and actions</Dialog.Title>
+          <input
+            ref={input} className="apal-input" role="combobox" aria-expanded="true" aria-controls="apal-list" aria-autocomplete="list"
+            aria-activedescendant={flat.length ? 'apal-opt-' + at : undefined} placeholder="Search or run an action" aria-label="Search or run an action"
+            value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === 'ArrowDown') { e.preventDefault(); setSel(Math.min(at + 1, flat.length - 1)); }
+              else if (e.key === 'ArrowUp') { e.preventDefault(); setSel(Math.max(at - 1, 0)); }
+              else if (e.key === 'Home') { e.preventDefault(); setSel(0); }
+              else if (e.key === 'End') { e.preventDefault(); setSel(flat.length - 1); }
+              else if (e.key === 'Enter') { e.preventDefault(); run(flat[at]); }
+            }}
+          />
+          <div id="apal-list" className="apal-list" role="listbox" aria-label="Actions">
+            {groups.map((g) => (
+              <div key={g.heading} className="apal-group" role="group" aria-label={g.heading}>
+                <p className="apal-head" aria-hidden="true">{g.heading}</p>
+                {g.rows.map((r) => {
+                  const i = ++n;
+                  return (
+                    <div key={r.value} id={'apal-opt-' + i} role="option" aria-selected={i === at} className="apal-row" data-selected={i === at}
+                      onMouseMove={() => i !== at && setSel(i)} onClick={() => run(r)}>{r.title}</div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+          {q.trim() && !flat.length && <p className="apal-empty" role="status">Nothing matches. Try fewer words.</p>}
+          <p className="apal-foot">Enter runs, arrows move, Esc closes.</p>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

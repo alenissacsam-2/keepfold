@@ -649,7 +649,7 @@ def test_go_back_row_dialog_post_and_the_returned_note_in_the_gone_banner(tmp_pa
 def test_go_back_failure_is_an_error_toast_and_nothing_else_changes(tmp_path, url):
     msg = "No earlier version of Keepfold is kept on this computer (or its copy is damaged); nothing was changed."
     init = setup(payload(update={**UPDATE, "previous": "0.6.3"}), stub("/api/update/back", {"status": 400, "json": {"error": msg}}))
-    out = page(tmp_path, url, init, [click(GO_BACK), until("!!document.querySelector('.dialog')"), wait(300), click("#confirm-ok"), until("(" + TOASTS + ").length > 0"), wait(300),
+    out = page(tmp_path, url, init, [click(GO_BACK), until("!!document.querySelector('.dialog')"), wait(300), click("#confirm-ok"), until("(" + TOASTS + ").length > 0"), until("!document.querySelector('.dialog')", 5000),  # the confirm fades out slower under glass on a software renderer
                                     ev("[" + TOASTS + ", !!document.querySelector('#gone'), !!document.querySelector('.dialog'), !!document.querySelector('#go-back'), !!document.querySelector('.toast-torn')]")])
     clean(out)
     assert out["v"][-1] == [[msg], False, False, True, True]

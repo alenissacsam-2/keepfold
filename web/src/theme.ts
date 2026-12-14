@@ -2,14 +2,17 @@ import { useEffect, useState } from 'react';
 
 // One key with Home (the dashboard): 'keepfold-theme' is 'day' or 'night'; 'keepfold-app-theme' was
 // this page's own key before and is only read. data-theme on <html> is set only once the user chose
-// (light or dark); until then prefers-color-scheme decides, live (theme.css).
+// (light or dark); until then prefers-color-scheme decides, live (theme.css). Three modes: System (no key),
+// Light (day) and Dark (night).
 const KEY = 'keepfold-theme';
+const OLD = 'keepfold-app-theme';
 const html = document.documentElement;
 const day = matchMedia('(prefers-color-scheme: light)');
+export type ThemeMode = 'system' | 'light' | 'dark';
 
 function chosen(): 'day' | 'night' | null {
   try {
-    const t = localStorage.getItem(KEY) || localStorage.getItem('keepfold-app-theme');
+    const t = localStorage.getItem(KEY) || localStorage.getItem(OLD);
     return t === 'day' || t === 'night' ? t : null;
   } catch {
     return null; /* storage off */
@@ -21,25 +24,38 @@ export function applyTheme() {
   else delete html.dataset.theme;
 }
 const isDay = () => (html.dataset.theme ? html.dataset.theme === 'light' : day.matches);
+const modeNow = (): ThemeMode => { const t = chosen(); return t === 'day' ? 'light' : t === 'night' ? 'dark' : 'system'; };
 
-export function useTheme(): { day: boolean; toggle: () => void } {
+// While the theme flips, transitions are off (class theme-flip, shell.css) until the next animation frame; the forced
+// style read makes the flip render under that class.
+function flip(mode: ThemeMode) {
+  html.classList.add('theme-flip');
+  try {
+    if (mode === 'system') {
+      localStorage.removeItem(KEY);
+      localStorage.removeItem(OLD);
+    } else localStorage.setItem(KEY, mode === 'light' ? 'day' : 'night');
+  } catch {
+    /* storage off */
+  }
+  if (mode === 'system') delete html.dataset.theme;
+  else html.dataset.theme = mode;
+  void getComputedStyle(html).color;
+  requestAnimationFrame(() => html.classList.remove('theme-flip'));
+}
+
+export function useTheme(): { day: boolean; mode: ThemeMode; set: (m: ThemeMode) => void; toggle: () => void } {
   const [d, setD] = useState(isDay);
+  const [mode, setMode] = useState(modeNow);
   useEffect(() => {
     const f = () => setD(isDay());
     day.addEventListener('change', f);
     return () => day.removeEventListener('change', f);
   }, []);
-  return {
-    day: d,
-    toggle() {
-      const next = isDay() ? 'night' : 'day';
-      html.dataset.theme = next === 'day' ? 'light' : 'dark';
-      try {
-        localStorage.setItem(KEY, next);
-      } catch {
-        /* storage off */
-      }
-      setD(next === 'day');
-    },
+  const set = (m: ThemeMode) => {
+    flip(m);
+    setMode(m);
+    setD(isDay());
   };
+  return { day: d, mode, set, toggle: () => set(isDay() ? 'dark' : 'light') };
 }

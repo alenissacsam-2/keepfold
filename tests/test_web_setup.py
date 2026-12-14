@@ -1001,7 +1001,7 @@ def test_gone_closes_the_guide_without_recording_and_the_shell_is_inert(tmp_path
     """test_app_js.py :395-459 (the page's inert checks after gone()), for the welcome guide."""
     p = wg_variant(base, vault=1)
     out = wg_page(tmp_path, url, p, [
-        act("window.__stub['/api/job'] = 'fail'; document.dispatchEvent(new Event('visibilitychange')); 0"), uw("!!document.querySelector('#gone')", 4000), wait(900),
+        act("window.__stub['/api/job'] = 'fail'; document.dispatchEvent(new Event('visibilitychange')); 0"), uw("!!document.querySelector('#gone')", 4000), uw("!document.querySelector('#welcome')", 6000),
         ev("[!!document.querySelector('#welcome'), ['.rail-slot', 'header', '#jobline', '.page'].map((s) => document.querySelector(s).inert), document.querySelector('#gone').textContent.startsWith('The Keepfold app has stopped.')]"),
         ev(posted("/api/app/welcome")),
     ])

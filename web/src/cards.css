@@ -26,17 +26,20 @@
   color: var(--color-ink-soft); background: transparent; border: 1px solid var(--color-edge); border-radius: var(--radius-chip);
 }
 
-/* ---- the card: a sheet with a roving tab stop ---- */
-.rcard {
-  position: relative; box-sizing: border-box; max-width: calc(var(--measure) + 48px); margin: 0 0 12px; padding: 24px;
-  background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-card);
-}
+/* ---- the card: an index card with a roving tab stop ---- */
+/* an IndexCard (IndexCard.tsx): paper, the crease rule under the kind line, the rod-hole at the bottom. Only its size and place are here. */
+.rcard { --icard-px: 24px; max-width: calc(var(--measure) + 48px); margin: 0 0 16px; padding-bottom: 26px; }
 .rcard:focus-visible { box-shadow: var(--shadow-float); }
+/* the paper lift: a card under the pointer rises one step (shadow, 1 px up); no tilt, no glow */
+@media (hover: hover) {
+  .rcard { transition: box-shadow 160ms var(--ease-fold), transform 160ms var(--ease-fold); }
+  .rcard:hover { transform: translateY(-1px); box-shadow: var(--shadow-float); }
+}
 .rcard.leaving { overflow: hidden; }
 .rc-sweep { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, transparent, rgb(20 20 20 / 0.16) 50%, transparent); }
-.rc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: var(--text-xs); color: var(--color-ink-soft); }
+.rc-meta { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: var(--text-xs); color: var(--color-ink-soft); }
 .rc-meta .rc-chip { margin-left: auto; }
-.rc-title { margin: 4px 0 0; font-size: var(--text-md); font-weight: 600; line-height: var(--leading-heading); overflow-wrap: anywhere; }
+.rc-title { margin: 0; font-size: var(--text-md); font-weight: 600; line-height: var(--leading-heading); overflow-wrap: anywhere; }
 .rc-sub { margin: 4px 0 0; color: var(--color-ink-soft); overflow-wrap: anywhere; }
 .rc-ico { display: inline-block; margin-right: 6px; vertical-align: -3px; }
 .rc-diff { display: grid; gap: 4px; margin: 12px 0 0; }
@@ -85,7 +88,7 @@
 .rc-shown .rc-panel-in { padding-top: 0; }
 
 /* ---- Done for today ---- */
-.rc-done { display: flex; align-items: center; gap: 24px; margin-bottom: 24px; }
+.rc-done { display: flex; align-items: center; gap: 24px; margin-bottom: 24px; padding-bottom: 26px; }
 .rc-done h2 { display: inline-block; margin: 0 12px 4px 0; font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-heading); }
 .rc-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: -8px 0 24px; }
 

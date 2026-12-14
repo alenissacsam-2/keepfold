@@ -180,6 +180,8 @@
   }
 }
 
+.mascot[data-crop='bar'] .mk-hair { stroke: var(--mk-crease); }
+
 /* ---- the Logo (Logo.tsx): the word takes the ground's text colour; on ink, and on paper in the dark
    theme, the ink face gets a crease hairline (and the legs an outline) so it reads on a dark ground ---- */
 .logo { --lg-hair: none; }

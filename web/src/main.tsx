@@ -4,11 +4,13 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import MascotStory from './MascotStory';
 import MdStory from './dash/MdStory';
+import './input';
 import { applyTheme } from './theme';
 import './theme.css';
 import './shell.css';
 import './wave3c.css';
 import './setup.css';
+import './glass.css'; // last: it lays the glass material over the sheets, the dialog and the toast above
 
 applyTheme(); // before the first paint, so a chosen theme never flashes the other one
 
