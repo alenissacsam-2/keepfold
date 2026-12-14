@@ -766,12 +766,20 @@ def check_sync_copies(root: Path) -> tuple[str, str, str, str]:
     """WARN on a sync tool's conflict copies (sync_copies.find_visible): a copied page is not
     read (its edit lives only there); the event log reads each event once, copies included.
     Up to 5 are named; a private page's copies are only counted, as an agent may run doctor."""
-    from keepfold import sync_copies
+    from keepfold import sync_copies, sync_resolve
 
     name = "Sync conflict copies"
-    shown, private = sync_copies.find_visible(Vault(root))
+    vault = Vault(root)
+    shown, private = sync_copies.find_visible(vault)
     if not shown and not private:
         return "PASS", name, "none", ""
+    try:  # G15: how many `keepfold sync resolve` settles by itself; a count never fails doctor
+        auto = sum(p["action"] in ("same", "merge") for p in sync_resolve.plan(vault, shown))
+    except Exception:  # noqa: BLE001
+        auto = 0
+    hint = (f" `keepfold sync resolve` settles {auto} of the {len(shown)} automatically "
+            "(a copy that only differs in Keepfold's own status lines, or whose edits do not "
+            "overlap the original's) and lists the rest." if auto else "")
     parts = [", ".join(c for c, _ in shown[:5])] if shown else []
     if len(shown) > 5:
         parts.append(f"{len(shown) - 5} more")
@@ -779,7 +787,7 @@ def check_sync_copies(root: Path) -> tuple[str, str, str, str]:
         parts.append(f"{private} cop{'y' if private == 1 else 'ies'} of private pages")
     return ("WARN", name, f"{len(shown) + private} found: {' and '.join(parts)}",
             f"{SYNC_COPY_FIX} Keepfold does not read a copied page, so an edit made on the "
-            "other device is only in the copy.")
+            f"other device is only in the copy.{hint}")
 
 
 def check_damaged_stores(root: Path) -> list[tuple[str, str, str, str]]:
