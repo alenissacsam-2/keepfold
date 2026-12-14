@@ -27,11 +27,11 @@ from keepfold.gpu import detect, worker
 
 log = logging.getLogger(__name__)
 
-HANDSHAKE = 60  # seconds the child gets to load the model and say hello (D9)
+HANDSHAKE = 120  # seconds the child gets to load the model and say hello (D9; 24 s on a busy box)
 POLL = 15  # seconds between asking whether a local LLM has loaded (D8)
 RECENT = 60  # a yield file touched this recently: an LLM is loading, so do not start (D8)
 MAX_DIM = 65536
-PRIORITY = NO_WINDOW | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)  # D10
+PRIORITY = NO_WINDOW  # D10: the child lowers itself after its hello (worker._lower)
 
 
 class GpuGone(Exception):
@@ -214,7 +214,7 @@ def open(preset: str, cmd: list[str] | None = None) -> Client | None:  # noqa: A
             cmd or [sys.executable, "-m", "keepfold.gpu.worker", preset, str(s["pack"]),
                     str(spec["gpu_mb"])],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            creationflags=PRIORITY)  # on Linux the child nices itself
+            creationflags=PRIORITY)
     except OSError as e:
         os.close(fd)
         _fail(type(e).__name__)

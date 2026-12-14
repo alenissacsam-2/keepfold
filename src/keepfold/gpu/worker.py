@@ -19,11 +19,14 @@ import numpy as np
 BATCH = 32  # the GPU batch for both presets (G0); the CPU fallback keeps the preset's own
 
 
-def serve(inp: BinaryIO, out: BinaryIO, embed: Callable[..., np.ndarray], hello: dict) -> None:
-    """Write `hello`, then answer each line of `inp` with `embed(texts, batch_size=BATCH)` until
-    EOF. An exception ends the child with no reply (the parent reads EOF as a crash)."""
+def serve(inp: BinaryIO, out: BinaryIO, embed: Callable[..., np.ndarray], hello: dict,
+          then: Callable[[], None] = lambda: None) -> None:
+    """Write `hello`, call `then`, then answer each line of `inp` with `embed(texts,
+    batch_size=BATCH)` until EOF. An exception ends the child with no reply (the parent reads EOF
+    as a crash)."""
     out.write(json.dumps(hello).encode() + b"\n")
     out.flush()
+    then()
     for line in inp:
         rows = np.ascontiguousarray(embed(json.loads(line)["texts"], batch_size=BATCH),
                                     dtype="<f4")
@@ -68,10 +71,19 @@ def start(preset: str, pack: str, gpu_mb: int) -> tuple[Callable[..., np.ndarray
             {"ok": True, "providers": sess.get_providers(), "ort": ort.__version__})
 
 
+def _lower() -> None:
+    """D10, only after the hello: started below normal, a busy box starved the model load past the
+    handshake (14 Dec, all cores busy: hello in 1125 s below normal, 24 s at normal)."""
+    if hasattr(os, "nice"):
+        os.nice(10)
+    elif sys.platform == "win32":
+        import ctypes
+        k = ctypes.windll.kernel32
+        k.SetPriorityClass(k.GetCurrentProcess(), 0x00004000)  # BELOW_NORMAL_PRIORITY_CLASS
+
+
 def main(argv: list[str] | None = None) -> None:
     preset, pack, gpu_mb = (argv if argv is not None else sys.argv[1:])[:3]
-    if hasattr(os, "nice"):
-        os.nice(10)  # D10; Windows gets BELOW_NORMAL from the parent's creationflags
     out = sys.stdout.buffer
     sys.stdout = sys.stderr  # a stray print from a library must not corrupt the frames
     try:
@@ -80,7 +92,7 @@ def main(argv: list[str] | None = None) -> None:
         out.write(json.dumps({"ok": False, "why": type(e).__name__}).encode() + b"\n")
         out.flush()
         return
-    serve(sys.stdin.buffer, out, embed, hello)
+    serve(sys.stdin.buffer, out, embed, hello, then=_lower)
 
 
 if __name__ == "__main__":

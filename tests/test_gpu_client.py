@@ -113,6 +113,13 @@ def test_serve_writes_hello_then_one_frame_per_line_and_ends_at_eof():
     assert seen == [(["a", "b"], 32), (["é"], 32)]
 
 
+def test_serve_lowers_priority_only_after_the_hello():
+    out, seen = io.BytesIO(), []
+    worker.serve(io.BytesIO(b""), out, lambda *a, **k: None, {"ok": True},
+                 then=lambda: seen.append(out.getvalue()))
+    assert seen == [b'{"ok": true}\n']  # a busy box starved a below-normal load past the handshake
+
+
 def test_start_refuses_an_onnxruntime_that_is_not_the_packs(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "path", list(sys.path))  # start() puts the pack folder first
     with pytest.raises(ImportError):
