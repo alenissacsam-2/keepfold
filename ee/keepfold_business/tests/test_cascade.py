@@ -394,7 +394,8 @@ def test_keep_backup_key_leaves_the_old_backup_readable_and_the_audit_names_it(s
     assert rec["meta"]["reason_len"] == len("Claim 4417 against Acme")
     (fu,) = records(sw.root, "forget.user")
     assert fu["meta"]["backup_key"] == "kept" and fu["meta"]["reason_len"] == 23
-    assert "4417" not in json.dumps(rec) + json.dumps(fu)  # the length, never the text
+    blob = json.dumps(rec) + json.dumps(fu)  # the length, never the text (a bare 4417 fits a hash)
+    assert "Claim 4417" not in blob and "Acme" not in blob
     assert sw.st.users_get(sw.gus)["status"] == "deleted"  # the live data went all the same
 
 
