@@ -489,6 +489,9 @@ def test_no_raw_table_sql_outside_index():
                      r"|fts5vocab|INSERT\s+INTO\s+(phon|phw|edges|nodes|fts)\b")  # SQL, not prose
     own = {root / "src" / "keepfold" / "index.py", root / "src" / "keepfold" / "index_store.py",
            root / "src" / "keepfold" / "index_ro.py", root / "src" / "keepfold" / "graph.py",
+           # verify-forgotten (B1 T1) reads fts5vocab in a temp COPY of any database to report
+           # counts of a forgotten string; it serves no client, so no withhold set applies
+           root / "src" / "keepfold" / "verify_forgotten.py",
            # a connector's own database (its own fts table, principals joined in SQL), not the index
            root / "ee" / "keepfold_business" / "src" / "keepfold_business" / "conn_store.py"}
     hits = [f"{p.relative_to(root)}:{n}"
