@@ -240,4 +240,5 @@ def test_a_romanised_can_you_is_a_frame_word(vault):
     c = Keepfold(Vault(vault))
     out = c.keepfold_recall("Aap bata sakte ho ki meri billi ka naam kya hai?")
     assert "chat2" in ids(out) and 'No page has "billi"' in out["next"]
-    assert "searched" not in c.keepfold_recall("Aap bata sakte ho ki mera roommate ka naam kya hai?")
+    same = c.keepfold_recall("Aap bata sakte ho ki mera roommate ka naam kya hai?")
+    assert "searched" not in same
