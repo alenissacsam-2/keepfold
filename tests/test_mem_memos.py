@@ -12,7 +12,8 @@ import pytest
 from keepfold import mem_memos, memrec
 
 FIX = Path(__file__).parent / "fixtures" / "memimport" / "memos"
-CASES = ("graph_dump", "bare_list", "poisoned")
+# real_naive: MemoryOS 2.0.33, R81 T22
+CASES = ("graph_dump", "bare_list", "poisoned", "real_naive")
 
 
 def run(path: Path) -> tuple[list[memrec.Record], memrec.Report]:
