@@ -522,11 +522,11 @@ def import_preview(job, source: str, path: Path, root: Path | None = None) -> di
     if kind in TIERED:
         # C2: the page asks the tier before Import, starting from the last choice or default
         v = _vault(root)
-        t = _tier(v, kind, path)[0]
-        counted = sources.Audience.CLOUD if t is sources.Audience.SKIP else t
+        tier = _tier(v, kind, path)[0]
+        counted = sources.Audience.CLOUD if tier is sources.Audience.SKIP else tier
     if kind == "voice-memos":  # counted only: transcribing waits for Import
         n, new = voice_memos.count(v, path)
-        return {"ok": True, "kind": "import-preview", "found": new, "tier": t.value,
+        return {"ok": True, "kind": "import-preview", "found": new, "tier": tier.value,
                 "lines": [f"Found {n:,} recording{_s(n)}, {new:,} of them new. Each new one is "
                           "transcribed on this computer when you click Import, which can take "
                           "a while; the progress shows at the top."]}
@@ -534,18 +534,18 @@ def import_preview(job, source: str, path: Path, root: Path | None = None) -> di
         src = _source(kind, path)
         r = _readable(sources.run, v, src, counted, True)
         return {"ok": True, "kind": "import-preview", "found": r["imported"] + r["updated"],
-                "tier": t.value, "lines": [_found(r), importers.report_line(src.label, r)]}
+                "tier": tier.value, "lines": [_found(r), importers.report_line(src.label, r)]}
     if kind == "notes":
         r = _readable(importers.import_notes, v, path, None, True, False, counted)
         new, same, skipped = r["new"], r["same"], r["skipped"]
-        return {"ok": True, "kind": "import-preview", "found": new, "tier": t.value, "lines": [
+        return {"ok": True, "kind": "import-preview", "found": new, "tier": tier.value, "lines": [
             f"Found {new:,} new {_notes(r['source'], new)}"
             + (f", {same:,} already imported" if same else "")
             + (f"; {skipped:,} file{_s(skipped)} skipped (hidden, not text or over 5 MB)"
                if skipped else "") + "."]}
     if kind == "calendar":
         r = _readable(importers.import_calendar, v, path, True, False, counted)
-        return {"ok": True, "kind": "import-preview", "found": r["new"], "tier": t.value,
+        return {"ok": True, "kind": "import-preview", "found": r["new"], "tier": tier.value,
                 "lines": [f"Found {r['events']:,} event{_s(r['events'])} in {r['months']:,} "
                           f"month{_s(r['months'])}, {r['new']:,} of them new."]}
     got, new, old = _readable(chats.import_export, path, None, True,
