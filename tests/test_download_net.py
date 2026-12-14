@@ -129,3 +129,12 @@ def test_download_children_get_the_system_proxy(monkeypatch):
         assert env["HTTPS_PROXY"] == "http://proxy.campus:8080"
     assert started[0]["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
     assert os.environ.get("HTTPS_PROXY", "") == ""  # spawning never changes our own env
+
+
+def test_the_disk_sentence_names_the_model_and_its_size():
+    full = OSError(28, "No space left on device")
+    assert "the search model needs about 150 MB free" in cli._download_error(full, [])
+    nli = cli._download_error(full, [], "disagreement model", "about 359 MB")
+    assert "the disagreement model needs about 359 MB free" in nli
+    assert "The disagreement model download stopped" in cli._download_error(
+        RuntimeError("odd {x}"), [], "disagreement model")  # braces in the error stay inert

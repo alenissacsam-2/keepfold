@@ -3101,8 +3101,7 @@ def _dir_mb(d: Path) -> float:
 _AGAIN = " Then try again: the download starts over."
 _DOWNLOAD_ERRORS = (  # (words in the error, in lower case; the plain sentence), first match wins
     (("no space left", "errno 28", "os error 112", "winerror 112", "not enough space"),
-     "Your disk is full: the search model needs about 150 MB free. Free up some space, then "
-     "try again."),
+     "Your disk is full: the {model} needs {size} free. Free up some space, then try again."),
     (("407", "proxy"),
      "Your network's proxy refused the download from huggingface.co (it may need you to sign "
      "in first). Try a phone hotspot or another network." + _AGAIN),
@@ -3119,11 +3118,16 @@ _DOWNLOAD_ERRORS = (  # (words in the error, in lower case; the plain sentence),
 )
 
 
-def _download_error(e: BaseException, seen: list[str]) -> str:
+def _download_error(e: BaseException, seen: list[str], model: str = "search model",
+                    size: str = "about 150 MB") -> str:
     """One plain sentence for a failed model download. fastembed swallows the network error and
     raises a bare ValueError, so `seen` (its logged errors) is read along with the chain."""
     if isinstance(e, VaultError) and e.code == "model_mismatch":
         return str(e)  # G11: already a plain sentence
+    return _download_sentence(e, seen).format(model=model, size=size)
+
+
+def _download_sentence(e: BaseException, seen: list[str]) -> str:
     if isinstance(e, OSError) and (e.errno == 28 or getattr(e, "winerror", None) == 112):
         return _DOWNLOAD_ERRORS[0][1]
     parts, x = [*seen], e
@@ -3134,7 +3138,7 @@ def _download_error(e: BaseException, seen: list[str]) -> str:
     for words, sentence in _DOWNLOAD_ERRORS:
         if any(w in text for w in words):
             return sentence
-    return "The search model download stopped. Try again later or on another network." + _AGAIN
+    return "The {model} download stopped. Try again later or on another network." + _AGAIN
 
 
 def _log_download_error(e: BaseException, seen: list[str]) -> Path:
@@ -3183,7 +3187,7 @@ def _download_nli() -> None:
         _download_setup()
         nli_model.download(s)
     except Exception as e:  # noqa: BLE001  (a plain sentence, never a traceback)
-        typer.echo(_download_error(e, []), err=True)
+        typer.echo(_download_error(e, [], "disagreement model", f"about {s.size_mb} MB"), err=True)
         raise typer.Exit(1) from None
     typer.echo(f"disagreement model ready: {s.size_mb} MB in {semantic.models_dir()}")
 
@@ -3313,7 +3317,8 @@ def model_download(what: Annotated[str | None, typer.Argument(
             embed = semantic.embedder_for(p, download=True)
             semantic.seal(p)
     except Exception as e:  # noqa: BLE001  (a plain sentence, never a traceback)
-        sentence = _download_error(e, seen)
+        sentence = _download_error(e, seen, size="about 150 MB" if p == semantic.DEFAULT
+                                   else semantic.PRESETS[p]["size"])
         try:
             log = _log_download_error(e, seen)
             sentence += f" Details are in the log: {log}"
