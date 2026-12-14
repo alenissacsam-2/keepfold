@@ -191,7 +191,7 @@ def test_the_switch_posts_read_the_badge_again_and_it_changes_its_words(tmp_path
     update = {"current": "0.6.4", "mode": "installer", "ready": None, "auto": True, "previous": None}
     init = setup(None, "window.__eg = " + json.dumps(eg_payload(registry(True))) + "; 0", fnstub("/api/egress", "() => window.__eg"), stub("/api/status", {**STATUS, "update": update}),
                  fnstub("/api/app/update-check", "() => { window.__eg = " + json.dumps(eg_payload(registry(False))) + "; return {enabled: false}; }"))
-    out = page(tmp_path, url, init, [ev(BADGE), click("#update-check [role=checkbox]"), until("window.__posts.length > 0"), wait(500), ev(BADGE), ev(GETS)])
+    out = page(tmp_path, url, init, [ev(BADGE), click("#update-check [role=checkbox]"), until("window.__posts.length > 0"), until_skip("document.querySelector('#lb-net').textContent === 'Local only'", 10000), ev(BADGE), ev(GETS)])
     clean(out)
     assert out["v"][0][2] == "Local, plus update check" and out["v"][2][2] == "Local only"
     assert out["v"][3] == 2  # boot, and once after the POST to the switch
