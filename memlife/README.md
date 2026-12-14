@@ -246,3 +246,5 @@ Each adapter implements the six-call contract in `memlife/adapters/base.py` (`re
     uv run python -m memlife run --system mempalace --data-version 4 --ingests 1 --runs 1 --out mempalace.jsonl
 
 The S8 byte scan (`uv run python -m memlife.adapters.s8_scan mempalace basic-memory mem0`) plants a canary, greps the system's whole data folder for its bytes (UTF-8 and UTF-16), forgets it, and greps again, live and after the process stops. The probe counts only if the canary is found before the forget. The scored S8 stays on each system's own surfaces (search, export); the byte scan is reported beside it.
+
+First scored rival runs (dataset v4 dev): `docs/benchmarks/rivals.md`.

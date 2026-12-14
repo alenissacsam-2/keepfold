@@ -1,0 +1,20 @@
+{
+ "system": "basic-memory",
+ "version": "1.0.0",
+ "probe_works": true,
+ "files_before": [
+  "bm/chat/s1-0.md",
+  "cfg/memory.db",
+  "cfg/memory.db-wal"
+ ],
+ "served_before": true,
+ "served_after": false,
+ "exported_after": false,
+ "files_after_live": [
+  "cfg/memory.db",
+  "cfg/memory.db-wal"
+ ],
+ "files_after_closed": [
+  "cfg/memory.db"
+ ]
+}

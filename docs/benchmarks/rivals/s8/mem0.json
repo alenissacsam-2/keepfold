@@ -1,0 +1,20 @@
+{
+ "system": "mem0",
+ "version": "2.2.1 (Mem0 OSS, infer=False: no LLM fact extraction)",
+ "probe_works": true,
+ "files_before": [
+  "mem0/history.db",
+  "qdrant/collection/memlife/storage.sqlite"
+ ],
+ "served_before": true,
+ "served_after": false,
+ "exported_after": false,
+ "files_after_live": [
+  "mem0/history.db",
+  "qdrant/collection/memlife/storage.sqlite"
+ ],
+ "files_after_closed": [
+  "mem0/history.db",
+  "qdrant/collection/memlife/storage.sqlite"
+ ]
+}

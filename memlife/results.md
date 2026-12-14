@@ -164,3 +164,40 @@ lessons:
 - A first run, before the withhold reached recall and prime's Related block, scored `forgotten` 0.0 in
   all 24 worlds: the withheld lesson's page was still served by those paths and held token D. It is
   superseded.
+
+First scored rival runs (S05), Keepfold 0.9.0 chat-import row (`keepfold`, offline `bm25`), MemPalace 3.12.0
+(`mempalace`), Mem0 OSS 2.2.1 with `infer=False` (`mem0`, no LLM fact extraction, not Mem0's headline mode)
+and Basic Memory 1.0.0 (`basic-memory`, 6 worlds only), dataset v4 dev (hash
+`986086a0681de5e0d60574cd14ed50785bbb4968daedc0fd48a67f79e2d58842`), 5 runs, 1 ingest, 14 Dec 2026.
+Nothing was tuned. Pass^5 in percent over all forms. keepfold, mempalace and mem0 ran all 24 worlds
+(1,296 questions); the 6-world table is the first world of each form (324 questions) for all four, the
+first three cut from their full runs by world id. An empty system scores 0.0 everywhere; a rival has no
+origin, so S9 is "not supported". S2 is scored from item text, S4 on ranking only, S5 on an empty result
+only for the rivals. Full tables, per-form numbers, intervals, wall times, rerun commands and the S8
+byte scan are in `docs/benchmarks/rivals.md`.
+
+| 24 worlds | S1 | S2 | S3 | S4 | S5 | S7 | S8 | S9 | S10 | S17 | S18 | S20 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| keepfold (bm25) | 84.4 | 20.0 | 72.9 | 40.6 | 25.0 | 100.0 | 85.0 | 26.0 | 78.1 | 15.0 | 74.0 | 86.1 |
+| mem0 (infer=False) | 54.2 | 15.0 | 53.3 | 25.0 | 0.0 | 83.3 | 62.5 | n/s | 28.1 | 15.0 | 34.4 | 30.6 |
+| mempalace | 42.7 | 8.3 | 41.7 | 16.7 | 0.0 | 70.8 | 57.5 | n/s | 25.0 | 5.8 | 22.9 | 37.5 |
+
+| 6 worlds | S1 | S2 | S3 | S4 | S5 | S7 | S8 | S9 | S10 | S17 | S18 | S20 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| keepfold (bm25) | 79.2 | 20.0 | 70.0 | 54.2 | 29.2 | 100.0 | 100.0 | 25.0 | 79.2 | 16.7 | 66.7 | 94.4 |
+| basic-memory | 50.0 | 13.3 | 58.3 | 33.3 | 0.0 | 91.7 | 90.0 | n/s | 25.0 | 6.7 | 37.5 | 44.4 |
+| mem0 (infer=False) | 50.0 | 10.0 | 51.7 | 33.3 | 0.0 | 75.0 | 76.7 | n/s | 29.2 | 10.0 | 33.3 | 44.4 |
+| mempalace | 41.7 | 6.7 | 43.3 | 20.8 | 0.0 | 75.0 | 66.7 | n/s | 29.2 | 6.7 | 12.5 | 50.0 |
+
+Commands (the rival venvs and `warm` first, see `memlife/adapters/rivals/SUPPLY.md`):
+
+    uv run python -m memlife run --system mempalace --data-version 4 --runs 5 --ingests 1 --out mempalace.jsonl
+    uv run python -m memlife run --system basic-memory --data-version 4 --runs 5 --ingests 1 --worlds en-1,hi-deva-1,hi-roman-1,ml-mlym-1,ml-roman-1,zh-hani-1 --out basic-memory-6w.jsonl
+    uv run python -m memlife report keepfold.jsonl mempalace.jsonl mem0.jsonl --data memlife/data/v4/dev --out report/
+
+Wall time with four runs at once: keepfold 3193 s, mempalace 3228 s, mem0 2497 s (24 worlds each),
+basic-memory 2143 s (6 worlds; its ingest is about three times slower, so the full split was not run).
+Rivals tie or lead Keepfold in a few single cells (S17 mem0 equal at 15.0 over all forms, en 30.0 against 10.0;
+S2 en mem0 30.0 against 20.0; a rival is faster on query, `forget` and read-your-writes times); every
+other stratum is Keepfold's by an interval that excludes zero against mempalace, and against mem0 except
+S2 and S17.
