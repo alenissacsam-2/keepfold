@@ -237,7 +237,7 @@ def test_indic_typography_is_keyed_on_the_page_script_and_english_rules_are_unto
     """G19 L1: leading, heading leading, tracking reset and long-word wrapping hang on
     html[data-script=indic]; no page-level :lang(hi)/:lang(ml) rule is left in theme.css."""
     theme = THEME.read_text(encoding="utf-8")
-    root = _find("@theme static")
+    root = _find(":root")
     assert root["--leading-indic"] == "1.7" and root["--leading-heading-indic"] == "1.4"
     css = re.sub(r"/\*.*?\*/", "", theme, flags=re.S)
     assert ":lang(" not in css
