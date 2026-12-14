@@ -10,6 +10,7 @@ import {
   attachFile, cs, deleteChat, followEnd, onScroll, openChat, send, stop, syncData, type ChatData,
 } from '../chat/state';
 import '../chat/chat.css';
+import { registerAction } from '../palette';
 import { show } from '../route';
 import type { Screen } from '../screens';
 import { useStore } from '../store';
@@ -19,6 +20,9 @@ import { useStore } from '../store';
 const EXAMPLES = ['What did I decide about the payments retry?', 'Which papers did I read on contrastive learning?', 'What did I read about binary search?', 'Which sites did I visit yesterday?'];
 // answered from Keepfold's own data, with no search model and no local model (chat.site_list, chat_study)
 const DATA_EXAMPLES = ['Which sites did I visit yesterday?', 'What should I study today?', 'What is due for review?', 'Where am I weak?'];
+
+// the palette's Chat actions (Supermemory parity 5): a fresh chat from anywhere
+registerAction({ id: 'new-chat', verb: 'Chat', title: 'New chat', keywords: 'ask question talk', run: () => { show('chat'); openChat(null); cs.set({ focus: true }); } });
 
 const hasFiles = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes('Files');
 
