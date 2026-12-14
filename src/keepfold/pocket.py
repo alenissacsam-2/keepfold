@@ -3,15 +3,13 @@ answers back in as ordinary grade events. A `When:` line is the learner's claim,
 payload as `claimed_at`; the event's ts is stamped at import."""
 from __future__ import annotations
 
-import os
 import re
-import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
 from ulid import ULID
 
-from . import planner, render
+from . import atomic, planner, render
 from .catalog import Catalog
 from .events import EventLog, local_day
 from .vault import Vault, VaultError
@@ -33,10 +31,7 @@ def _write(v: Vault, path: Path, text: str) -> None:
         v.write_text(path, text)  # locked, atomic, secret-scanned like Today.md
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
-    os.replace(tmp, path)
+    atomic.replace(path, text, newline="\n")  # an --out file the owner names, outside the vault
 
 
 def export(v: Vault, out: Path | None = None, limit: int = LIMIT,
