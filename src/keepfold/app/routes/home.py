@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 from keepfold import home as home_mod
 from keepfold.app import status, targets
-from keepfold.app.routes._common import CAPTURE_MAX, URL_ONLY, NotFound
+from keepfold.app.routes._common import CAPTURE_MAX, RECALL_MAX, URL_ONLY, NotFound
 from keepfold.secret_rules import log_where
 
 
@@ -469,6 +469,42 @@ class HomeRoutes:
         if "error" in out:
             raise ValueError(out.get("message") or out["error"])
         return {"kind": "journal", "said": f"Added to today's journal {out['hhmm']}"}
+
+    def capture_recall(self, body: dict) -> dict:
+        """The box's `?` line: up to RECALL_MAX pages in keepfold_find's own order (`_find` of
+        the shared core, where private and hidden pages never rank; `visible` and `private:`
+        check again). {hits: [{id, title, excerpt, day, origin}]}: every text is note text
+        through `plain` (no link, image, URL or tag), the excerpt cut at 140 characters; origin
+        is Keepfold's words (review.CONTRA_ORIGIN). Nothing is written."""
+        import re
+
+        from keepfold.mcp_tools.read import page_day
+        from keepfold.render import plain
+        from keepfold.review import CONTRA_ORIGIN
+        q = body.get("q")
+        if not isinstance(q, str) or len(q) > CAPTURE_MAX:
+            raise ValueError("Type something first.")
+        if not q.strip():
+            return {"hits": []}
+
+        def find(core) -> list[dict]:
+            out = core._find(q.strip(), None, RECALL_MAX, None, None, None)
+            idx, og = core.index, core._origin()
+            paths = {i: p for p, i in idx._ids.items()}
+            rows = []
+            for h in out.get("hits") or []:
+                n = idx._notes.get(h["id"])
+                if n is None or not idx.visible(h["id"]) or n["fields"].get("private") is True:
+                    continue
+                text = str(n["fields"].get("summary") or "") or re.sub(
+                    r"^#[^\n]*\n", "", str(n["body"]).lstrip())
+                word = CONTRA_ORIGIN.get(og(h["id"]), "imported")
+                rows.append({"id": h["id"], "title": plain(str(n["title"]), 120) or h["id"],
+                             "excerpt": plain(text, 140),
+                             "day": page_day(idx, h["id"], n, paths.get(h["id"])),
+                             "origin": "imported" if word == CONTRA_ORIGIN["chat"] else word})
+            return rows[:RECALL_MAX]
+        return {"hits": self._with_core(find, "Quick capture search in the Keepfold app")}
 
     def lock(self, body: dict | None = None) -> dict:
         self.private_until = 0.0

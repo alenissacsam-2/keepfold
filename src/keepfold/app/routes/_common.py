@@ -17,6 +17,7 @@ IMPORTS = ("claude", "chatgpt", "gemini", "perplexity", "google-activity", "note
            "photos", "spotify", "voice-memos", "anki")
 
 CAPTURE_MAX = 1000  # quick capture: a line's characters
+RECALL_MAX = 5  # quick capture's `?` line: hits shown
 
 URL_ONLY = re.compile(r"https?://\S+", re.I)  # a quick-capture line that is one link
 

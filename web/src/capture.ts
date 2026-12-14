@@ -6,12 +6,16 @@ import './capture.css';
 // Esc or the box losing focus hides it (the text stays for the next open). Text goes in with
 // textContent only; the key arrives once in the URL, as on the app page. Behaviour is the old
 // capture.js, word for word; the page's markup is static so it paints before this script runs.
+// A line that starts with ? is a search instead (G31): Enter lists up to five saved pages under the
+// input (POST /api/capture/recall), Up and Down choose, Enter opens one in the app's window.
 const T = new URLSearchParams(location.search).get('t') || '';
 history.replaceState(null, '', location.pathname);
 const input = document.getElementById('cap') as HTMLInputElement;
 const hint = document.getElementById('cap-hint') as HTMLElement;
 const msg = document.getElementById('cap-msg') as HTMLElement;
 const mascot = document.querySelector('.cap-mascot') as SVGElement;
+const list = document.getElementById('cap-list') as HTMLElement;
+const sheet = document.querySelector('.cap-sheet') as HTMLElement;
 const SHOW_MS = 1200; // a saved line's result, then the box hides and clears
 const TAG = /(?<![\w:/])\/\/(pref|fact|forget):/i; // tags.TAG's start
 const WHAT = {
@@ -19,6 +23,9 @@ const WHAT = {
   fact: 'Enter saves it about you (//fact)',
   forget: 'Enter forgets it about you (//forget)',
 };
+type Hit = { id: string; title: string; excerpt: string; day: string; origin: string };
+let hits: Hit[] = []; // the listed pages of a ? line; [] while no list shows
+let active = 0;
 let busy = false;
 let shown: string | null = null; // a result on the hint line until the box hides
 
@@ -36,6 +43,7 @@ function theme() {
 }
 // what Enter will do with the line as typed now (the server's own three kinds)
 function what(text: string) {
+  if (text.startsWith('?')) return 'Enter shows what you saved about it';
   const m = TAG.exec(text);
   if (m) return WHAT[m[1].toLowerCase() as keyof typeof WHAT];
   if (/^https?:\/\/\S+$/i.test(text.trim())) return 'Enter saves this link';
@@ -48,13 +56,14 @@ function say(text: string, kind?: 'ok' | 'bad') {
 const update = () => {
   if (shown === null) say(`${what(input.value)}. Esc closes.`);
 };
-async function send(path: string, body: object) {
+type Reply = { error?: string; said?: string; hits?: Hit[] };
+async function send(path: string, body: object): Promise<Reply> {
   const r = await fetch(path, {
     method: 'POST',
     headers: { 'X-Keepfold-Token': T, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  let data: { error?: string; said?: string } = {};
+  let data: Reply = {};
   try {
     data = await r.json();
   } catch {
@@ -64,11 +73,107 @@ async function send(path: string, body: object) {
   if (!r.ok) throw new Error(data.error || `The app answered ${r.status}.`);
   return data;
 }
+// the box is as tall as its content (the app resizes the window, its top edge fixed); a window that cannot
+// resize keeps its size and the sheet scrolls
+const fit = () =>
+  send('/api/capture/size', { h: hits.length ? sheet.scrollHeight + 2 : 0 }).catch(() => {
+    /* the app is gone */
+  });
+function clearList() {
+  if (!hits.length && list.hidden) return;
+  hits = [];
+  list.replaceChildren();
+  list.hidden = true;
+  for (const a of ['role', 'aria-expanded', 'aria-controls', 'aria-activedescendant']) input.removeAttribute(a);
+}
 const hide = () => {
+  clearList(); // the app shrinks a grown box as it hides it
   send('/api/capture/hide', {}).catch(() => {
     /* the app is gone */
   });
 };
+
+// The day as ago.ts's daysAgo says it ("today", "yesterday", "N days ago" under a week), then the date ("12 Dec"), then where the
+// page came from. Not imported: a module shared with the app's script would be a second built file the server has no route for.
+function meta(h: Hit) {
+  const d = new Date(h.day + 'T12:00');
+  const n = Math.round((new Date().setHours(12, 0, 0, 0) - d.getTime()) / 864e5);
+  const when = isNaN(d.getTime()) ? '' : n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 7 ? `${n} days ago`
+    : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+  return [when, h.origin].filter(Boolean).join(' · ');
+}
+function mark(i: number) {
+  active = i;
+  list.querySelectorAll('[role=option]').forEach((o, j) => o.setAttribute('aria-selected', String(j === i)));
+  input.setAttribute('aria-activedescendant', 'cap-o' + i);
+  document.getElementById('cap-o' + i)?.scrollIntoView({ block: 'nearest' });
+}
+function show(found: Hit[]) {
+  hits = found;
+  list.replaceChildren(
+    ...found.map((h, i) => {
+      const row = document.createElement('li');
+      row.id = 'cap-o' + i;
+      row.className = 'cap-opt';
+      row.setAttribute('role', 'option');
+      for (const [cls, text] of [['cap-t', h.title], ['cap-m', meta(h)], ['cap-x', h.excerpt]]) {
+        const span = document.createElement('span');
+        span.className = cls;
+        span.textContent = text;
+        row.append(span);
+      }
+      row.addEventListener('mousedown', (e) => e.preventDefault()); // focus stays in the input
+      row.addEventListener('click', () => open(i));
+      return row;
+    }),
+  );
+  list.hidden = false;
+  input.setAttribute('role', 'combobox');
+  input.setAttribute('aria-expanded', 'true');
+  input.setAttribute('aria-controls', 'cap-list');
+  mark(0);
+}
+async function recall() {
+  const q = input.value.slice(1).trim();
+  if (busy || !q) return;
+  busy = true;
+  const asked = input.value;
+  try {
+    const r = await send('/api/capture/recall', { q });
+    if (input.value !== asked) return; // edited meanwhile: that answer is stale
+    if (!r.hits?.length) {
+      shown = 'Nothing saved matches that yet.';
+      say(shown);
+    } else {
+      show(r.hits);
+      const n = r.hits.length;
+      shown = `${n} saved ${n === 1 ? 'page matches' : 'pages match'}. Up and Down choose, Enter opens, Esc closes.`;
+      say(shown);
+      fit();
+    }
+  } catch (e) {
+    shown = (e as Error).message;
+    say(shown, 'bad');
+  } finally {
+    busy = false;
+  }
+}
+async function open(i: number) {
+  const h = hits[i];
+  if (!h || busy) return;
+  busy = true;
+  try {
+    await send('/api/capture/open', { id: h.id }); // the app hides the box and shows the page
+    clearList();
+    shown = null;
+    update();
+  } catch (e) {
+    shown = (e as Error).message;
+    say(shown, 'bad');
+  } finally {
+    busy = false;
+  }
+}
 
 async function save() {
   if (busy || !input.value.trim()) return;
@@ -95,6 +200,10 @@ async function save() {
 }
 
 input.addEventListener('input', () => {
+  if (hits.length) {
+    clearList();
+    fit();
+  }
   if (!busy) {
     shown = null;
     update();
@@ -103,7 +212,13 @@ input.addEventListener('input', () => {
 input.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.isComposing) {
     e.preventDefault();
-    save();
+    if (hits.length) open(active);
+    else if (input.value.startsWith('?')) recall();
+    else save();
+  }
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && hits.length && !e.isComposing) {
+    e.preventDefault();
+    mark(Math.min(hits.length - 1, Math.max(0, active + (e.key === 'ArrowDown' ? 1 : -1))));
   }
   if (e.key === 'Escape') {
     e.preventDefault();

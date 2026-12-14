@@ -846,3 +846,17 @@ def test_dl4_the_library_table_stacks_under_600_px_and_keeps_its_columns_from_60
     for k in ("w600", "w1440"):
         assert v[k][:3] == ["table", "table-row", True] and v[k][3] == ["Date", "Title", "Kind", "Topic", "Source", "Updated"] and v[k][4] == 3 and v[k][5] == 6, v[k]
     clean(out)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_quick_capture_boxs_hit_opens_the_reader_from_the_address(tmp_path, url):
+    # G31: the desktop app loads /?t=…#read=<id>; the reader opens once the pages are in, the address goes back to a section
+    out = run(tmp_path, url + "#read=notes%2Fseries", [
+        until(RDR), E("h2", RH2 + ".textContent"), E("body", READER), E("hash", "location.hash"), ESC, U("closed", "!" + RDR),
+        {"op": "goto", "url": url + "#read=nope"}, READY, wait(400), E("none", RDR), E("hash2", "location.hash"),
+    ], init=[STUB, serve(rich_home()) + HOME_APP + BRAIN_APP])
+    v = out["by"]
+    assert v["h2"] == "Series" and v["body"] == "notes/series" and v["hash"] == "#home"
+    assert v["none"] is False and v["hash2"] == "#home"  # an id that is not there opens nothing
+    clean(out)

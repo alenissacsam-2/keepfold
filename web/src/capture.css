@@ -13,6 +13,7 @@ body.capture {
   grid-template-columns: 24px minmax(0, 1fr);
   column-gap: 14px;
   align-content: center;
+  align-content: safe center; /* a grown box (the ? hits) never clips its top */
   padding: 12px 24px;
   border: 1px solid var(--color-crease);
 }
@@ -48,6 +49,34 @@ body.capture {
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
+/* The ? line's hits (G31): a listbox under the hint; a row is the title, the day and origin on its right, then one line of
+   excerpt. The active row has a bar as well as a ground, so the mark is not colour alone. No motion. */
+.cap-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.cap-list[hidden] { display: none; }
+.cap-opt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  padding: 6px 8px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.cap-opt[aria-selected='true'] {
+  background: var(--color-slip);
+  box-shadow: inset 2px 0 0 var(--color-ink);
+}
+.cap-t, .cap-x { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cap-t { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
+.cap-m { font-size: var(--text-xs); color: var(--color-ink-soft); align-self: center; text-align: end; }
+.cap-x { grid-column: 1 / -1; font-size: var(--text-xs); color: var(--color-ink-soft); }
+/* narrow (reflow at 320 px, 400 % zoom): nothing is cut, the lines wrap */
+@media (max-width: 480px) {
+  .cap-t, .cap-x { white-space: normal; overflow-wrap: anywhere; }
+}
 /* the hint keeps one colour in every state: the glyph carries the state, and under reduced motion a colour change would still run a 120 ms transition */
 .cap-glyph { display: none; vertical-align: -2px; margin-inline-end: 6px; }
 .cap-hint.ok .cap-check, .cap-hint.bad .cap-torn { display: inline-block; }
@@ -70,4 +99,5 @@ body.capture {
 }
 @media (forced-colors: active) {
   .cap-field:focus-within { outline: 2px solid Highlight; }
+  .cap-opt[aria-selected='true'] { outline: 2px solid Highlight; }
 }
