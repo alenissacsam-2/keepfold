@@ -26,3 +26,21 @@ are created (the generated `wing`, `room` and `hall` columns of `documents` are 
 - `kg.sqlite3`: a knowledge graph alone, the user named "Me" with type unknown.
 - `poisoned_palace/`: instructions in a drawer's text, in a triple's predicate and object, and in
   an entity name, including a fake `</untrusted_note>` and a markdown image.
+
+## Real palace (layer 2, R81 T22 / EDGE B3 T1, 14 Dec 2026, synthetic data)
+
+- `real_palace/`: made by real `mempalace` 3.12.0 (`make_real.py`, NOT run by the suite): the real
+  `mempalace mine` on the `sqlite_exact` backend (2 files, 1 drawer each; no embedding model, no
+  key, no network) and the real `KnowledgeGraph` (`add_entity`, `add_triple`, `invalidate`: one
+  fact that changed, "prefers morning study" until 2026-04-10, then "prefers evening study").
+  HOME, USERPROFILE, `MEMPALACE_CONFIG_DIR` and the palace were all set into a work folder on D:,
+  so no real home folder was touched. Both SQLite files were folded into one file each. Golden:
+  `real_palace.records.jsonl`. Drawer dates are the run day (`filed_at`); `source_file` is the
+  maker's work path. Invented person (Asha).
+- Real shape notes: the real tables match what the adapter reads, no adapter bug found. mine put
+  a `creative` hall on the chat file. A fact about a named person folds into a summary page, as
+  designed; mempalace 3.12.0 has no user entity convention, so the adapter's user rule (name
+  "user", "me"...) stays unverified.
+- Supply check: PyPI `mempalace` first release 2026-03-28 (young), wheel and sdist, author field
+  names an individual (GitHub org MemPalace), OSV shows no advisory for 3.12.0. Installed from
+  wheels only (`--only-binary :all:`) into a throwaway venv.
