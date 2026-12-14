@@ -55,6 +55,11 @@ def test_english_is_the_key_with_placeholders_braces_and_numbers(rt):
 
 
 @needs_node
+def test_langof_reads_the_script_of_user_text(rt):
+    assert rt["langOf"] == ["en", "hi", "ml", "hi", None, None, None]
+
+
+@needs_node
 def test_an_absent_or_broken_block_means_english_with_one_warning(rt):
     assert len(rt["broken"]) == 4
     for b in rt["broken"]:

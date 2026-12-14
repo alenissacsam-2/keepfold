@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import Button from '../../Button';
 import Mascot from '../../Mascot';
 import { useStore } from '../../store';
-import { t } from '../../i18n';
+import { langOf, t } from '../../i18n';
 import { brainBus } from '../brainBus';
 import { State } from '../../Board';
 import { STATES, dateOf, fmtFull, modelOf, stateOf, stateWord } from '../brain/model';
@@ -174,8 +174,8 @@ export default function Library() {
                       onFocus={() => brainBus.hover(p.id)} onBlur={() => brainBus.hover(null)}>
                       <td className="lib-date tabular">{d ? fmtFull(d) : ''}</td>
                       <td className="lib-ttl">
-                        <button type="button" className="linkbtn" onClick={(e) => readerBus.open(p.id, e.currentTarget)}>{p.title}</button>
-                        {p.summary && <span className="lib-sum">{String(p.summary)}</span>}
+                        <button type="button" className="linkbtn" lang={langOf(String(p.title))} onClick={(e) => readerBus.open(p.id, e.currentTarget)}>{p.title}</button>
+                        {p.summary && <span className="lib-sum" lang={langOf(String(p.summary))}>{String(p.summary)}</span>}
                       </td>
                       <td>{kindWord(String(p.kind))}</td>
                       <td><Topic id={p.cluster} /></td>

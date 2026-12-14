@@ -93,3 +93,19 @@ export const fmt = {
     return n < 7 || hours ? rtf.format(-Math.max(n, 0), 'day') : day;
   },
 };
+
+// Script of user text: over the first 400 chars, letters in Devanagari / Malayalam / Latin; a script with more than half the letters wins; under 3 letters or any other script: undefined (inherit the page).
+export function langOf(text: string): string | undefined {
+  const c = { hi: 0, ml: 0, en: 0 };
+  let n = 0;
+  for (const ch of text.slice(0, 400)) {
+    if (!/\p{L}/u.test(ch)) continue;
+    n++;
+    const cp = ch.codePointAt(0)!;
+    if (cp >= 0x900 && cp <= 0x97f) c.hi++;
+    else if (cp >= 0xd00 && cp <= 0xd7f) c.ml++;
+    else if (/\p{Script=Latin}/u.test(ch)) c.en++;
+  }
+  if (n < 3) return undefined;
+  return (['hi', 'ml', 'en'] as const).find((k) => c[k] * 2 > n);
+}

@@ -4,7 +4,7 @@ import { State } from '../../Board';
 import { STATE_SHAPE, regionColor } from '../home/model';
 import Button from '../../Button';
 import { useStore } from '../../store';
-import { fmt, t, tn } from '../../i18n';
+import { fmt, langOf, t, tn } from '../../i18n';
 import { ApiError, dapi } from '../api';
 import { useLayer } from '../layers';
 import { filterLibraryLobe, libraryFind } from '../library/lib';
@@ -119,7 +119,7 @@ export default function Inspector() {
   return (
     <aside className="brain-insp" id="inspector" aria-labelledby="insp-h" hidden={hidden}>
       <div className="insp-head">
-        <h2 id="insp-h">{title}</h2>
+        <h2 id="insp-h" lang={langOf(title)}>{title}</h2>
         <button type="button" className="dbtn" aria-label={t('Close')} onClick={close}><X size={18} strokeWidth={1.75} aria-hidden="true" /></button>
       </div>
       {p ? (
