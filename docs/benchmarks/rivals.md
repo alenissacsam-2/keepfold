@@ -50,6 +50,8 @@ Report: `report-6w.md`; numbers: `scores-6w.json`. 54 questions per world, 324 i
 | mem0 (OSS, infer=False) | 50.0 | 10.0 | 51.7 | 33.3 | 0.0 | 75.0 | 76.7 | not supported | 29.2 | 10.0 | 33.3 | 44.4 |
 | mempalace | 41.7 | 6.7 | 43.3 | 20.8 | 0.0 | 75.0 | 66.7 | not supported | 29.2 | 6.7 | 12.5 | 50.0 |
 
+Per writing form (en, hi-deva, hi-roman, ml-mlym, ml-roman, zh-hani): [forms.md](forms.md).
+
 ## Where a rival ties or beats Keepfold
 
 - S17 cue-trigger constraint: Keepfold on `bm25` has no semantic link, and the rivals' embeddings give no consistent edge: on the 24 worlds mem0 ties Keepfold (15.0 against 15.0, interval -8.3 to +8.3), mempalace is lower. Per form (20 questions each) a rival is ahead in some cells: en mem0 30.0 against 10.0, ml-roman mempalace 15.0 and mem0 10.0 against 0.0, zh-hani mem0 30.0 and mempalace 15.0 against 10.0. Each is one to four questions.
