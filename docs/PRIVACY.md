@@ -119,6 +119,8 @@ These measures lower the risk; they do not remove it. Review changes to your `me
 
 `keepfold verify-forgotten` checks the result: it reads the notes folder and `~/.keepfold` (never writing, never going online) for a string you type at a hidden prompt, and says where any copy is left or that none is in those places; it also lists what it cannot see (git history, backups, sync history, other apps' copies, swap, freed disk space).
 
+A sample receipt, a sample check and the limits in one place are in [FORGET.md](FORGET.md).
+
 A forget cannot be undone.
 
 ## Browsing
