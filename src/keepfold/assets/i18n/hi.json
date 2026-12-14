@@ -7,7 +7,7 @@
     "dir": "ltr",
     "script": "indic",
     "status": "machine draft",
-    "coverage": "partial",
+    "coverage": "full",
     "plural_one": [
       0,
       1
@@ -1555,7 +1555,7 @@
   "This box lost its key. Quit Keepfold and start it again.": "इस बॉक्स का एक्सेस टोकन खो गया है। Keepfold बंद करके दोबारा शुरू करें।",
   "This changes Home, the screens and the tools your AI apps are offered. Your notes and history stay exactly as they are, and switching back brings everything back.": "इससे होम, स्क्रीन और वे टूल बदल जाते हैं जो आपके AI ऐप को दिए जाते हैं। आपके नोट्स और हिस्ट्री ठीक वैसी ही रहती हैं, और वापस बदलने पर सब लौट आता है।",
   "This computer": "यह कंप्यूटर",
-  "This computer has {gb} GB of memory. Best for meaning is meant for 8 GB or more and may slow the computer while it builds its index.": "इस कंप्यूटर में {gb} GB मेमोरी है। Best for meaning 8 GB या ज़्यादा के लिए है और इंडेक्स बनाते समय कंप्यूटर को धीमा कर सकता है।",
+  "This computer has {gb} GB of memory. Best for meaning is meant for 8 GB or more and may slow the computer while it builds its index.": "इस कंप्यूटर में {gb} GB मेमोरी है। मतलब के लिए सबसे अच्छा 8 GB या ज़्यादा के लिए है और इंडेक्स बनाते समय कंप्यूटर को धीमा कर सकता है।",
   "This dashboard": "यह डैशबोर्ड",
   "This file is over {max} MB, the most Keepfold reads from one {ext} file.": "यह फ़ाइल {max} MB से बड़ी है, जो Keepfold एक {ext} फ़ाइल से सबसे ज़्यादा पढ़ता है।",
   "This gives Keepfold your past. It can wait.": "इससे Keepfold को आपका बीता हुआ कल मिलता है। यह बाद में भी हो सकता है।",
@@ -1765,7 +1765,7 @@
   "Working on something": "किसी चीज़ पर काम करना",
   "Writes the answer on this computer, never in the cloud. Start Ollama or LM Studio, or set one up (a download of a few GB).": "जवाब इसी कंप्यूटर पर लिखता है, क्लाउड में कभी नहीं। Ollama या LM Studio शुरू करें, या कोई सेट अप करें (कुछ GB का डाउनलोड)।",
   "Writing": "लेखन",
-  "Writing in Hindi or Malayalam? Best for meaning finds those notes much better.": "हिंदी या मलयालम में लिखते हैं? Best for meaning उन नोट्स को कहीं बेहतर ढूँढता है।",
+  "Writing in Hindi or Malayalam? Best for meaning finds those notes much better.": "हिंदी या मलयालम में लिखते हैं? “मतलब के लिए सबसे अच्छा” उन नोट्स को कहीं बेहतर ढूँढता है।",
   "You": "आप",
   "You already have a model Keepfold can use. Use one, and nothing more downloads. | You already have {n} models Keepfold can use. Use one, and nothing more downloads.": {
     "one": "आपके पास Keepfold के इस्तेमाल लायक {n} मॉडल पहले से है। एक इस्तेमाल करें, और कुछ और डाउनलोड नहीं होगा।",
@@ -1867,5 +1867,587 @@
   "exam": "परीक्षा",
   "failed": "फ़ेल हुआ",
   "file": "फ़ाइल",
-  "finished": "पूरा हुआ"
+  "finished": "पूरा हुआ",
+  "first time: {title} ({src})": "पहली बार: {title} ({src})",
+  "for ChatGPT, Gemini and other web chats": "ChatGPT, Gemini और दूसरी वेब चैट के लिए",
+  "found": "मिला",
+  "from your data": "आपके डेटा से",
+  "from your syllabus": "आपके सिलेबस से",
+  "from {chats}": "{chats} से",
+  "from {month}": "{month} से",
+  "from {range}": "{range} से",
+  "from {range}, then retired": "{range} से, फिर रिटायर",
+  "history": "हिस्ट्री",
+  "hours while Keepfold runs (0 = off)": "Keepfold चलने के दौरान घंटे (0 = बंद)",
+  "imported {count} on {date}": "{date} को {count} इम्पोर्ट हुए",
+  "in the section tabs: move between sections": "सेक्शन टैब में: सेक्शन के बीच जाएँ",
+  "indexed {n}": "{n} इंडेक्स हुए",
+  "installed, not running": "इंस्टॉल है, चालू नहीं",
+  "items across {span}": "{span} में फैले आइटम",
+  "journal": "डायरी",
+  "journal lines": "डायरी की लाइनें",
+  "last import {date}": "आखिरी इम्पोर्ट {date}",
+  "last time: {title} ({src})": "पिछली बार: {title} ({src})",
+  "learning, project and communication preferences, for a research collaboration chat": "सीखने, प्रोजेक्ट और बातचीत की पसंद, रिसर्च सहयोग वाली चैट के लिए",
+  "less than an hour ago": "एक घंटे से कम पहले",
+  "macOS: add this line to ~/.zshrc, then open a new terminal.": "macOS: यह लाइन ~/.zshrc में जोड़ें, फिर नया टर्मिनल खोलें।",
+  "machine draft": "मशीन ड्राफ़्ट",
+  "matches": "मैच",
+  "mentions": "ज़िक्र",
+  "model {model}": "मॉडल {model}",
+  "month::Apr": "अप्रैल",
+  "month::Aug": "अग.",
+  "month::Dec": "दिस.",
+  "month::Feb": "फ़र.",
+  "month::Jan": "जन.",
+  "month::Jul": "जुल.",
+  "month::Jun": "जून",
+  "month::Mar": "मार्च",
+  "month::May": "मई",
+  "month::Nov": "नव.",
+  "month::Oct": "अक्टू.",
+  "month::Sep": "सित.",
+  "never": "कभी नहीं",
+  "never imported": "कभी इम्पोर्ट नहीं हुआ",
+  "newest first": "सबसे नया पहले",
+  "no answer": "कोई जवाब नहीं",
+  "no date": "कोई तारीख नहीं",
+  "no pages": "कोई पेज नहीं",
+  "no refresh scheduled": "कोई रिफ़्रेश तय नहीं",
+  "none": "कोई नहीं",
+  "none blocked": "कुछ भी रुका नहीं",
+  "none chosen": "कुछ चुना नहीं",
+  "not downloaded": "डाउनलोड नहीं हुआ",
+  "not found": "नहीं मिला",
+  "not installed": "इंस्टॉल नहीं",
+  "not running": "चालू नहीं",
+  "not yet": "अभी नहीं",
+  "note": "नोट",
+  "notes": "नोट्स",
+  "notes folder {folder}": "नोट्स फ़ोल्डर {folder}",
+  "nothing": "कुछ नहीं",
+  "now": "अभी",
+  "off": "बंद",
+  "on": "चालू",
+  "on {date}": "{date} को",
+  "on, port {port}": "चालू, पोर्ट {port}",
+  "only {name}": "सिर्फ़ {name}",
+  "open loops, decisions to revisit, ideas coming back and recent notes": "खुले लूप, दोबारा देखने लायक फ़ैसले, लौटते विचार और हाल के नोट्स",
+  "or: {line} ({where})": "या: {line} ({where})",
+  "page added | pages added": {
+    "one": "पेज जुड़ा",
+    "other": "पेज जुड़े"
+  },
+  "page changed | pages changed": {
+    "one": "पेज बदला",
+    "other": "पेज बदले"
+  },
+  "pages": "पेज",
+  "pages by the day they were written, month by month": "पेज उनके लिखे जाने के दिन के हिसाब से, महीने-दर-महीने",
+  "pages under {title}": "{title} के तहत पेज",
+  "partial": "आंशिक",
+  "past its end date or due for a check within 14 days.": "आखिरी तारीख निकल चुकी या 14 दिन के अंदर जाँच ड्यू है।",
+  "plan past its deadline, {day}": "प्लान डेडलाइन पार कर चुका, {day}",
+  "preferences": "पसंद",
+  "presets, then switches and sliders for each part of the brain; Esc closes it": "प्रीसेट, फिर ब्रेन के हर हिस्से के स्विच और स्लाइडर; Esc से बंद करें",
+  "private": "निजी",
+  "processed {when}": "प्रोसेस हुआ {when}",
+  "refresh due today": "आज रिफ़्रेश ड्यू",
+  "refresh in {n} day | refresh in {n} days": {
+    "one": "{n} दिन में रिफ़्रेश",
+    "other": "{n} दिन में रिफ़्रेश"
+  },
+  "result not out, taken {day}": "नतीजा नहीं आया, {day} को दिया",
+  "running": "चालू",
+  "saved AI chats": "सेव की गई AI चैट",
+  "search pages, sections and commands": "पेज, सेक्शन और कमांड सर्च करें",
+  "served by {tool}, {when}": "{tool} ने दिया, {when}",
+  "served {n} time | served {n} times": {
+    "one": "{n} बार दिया गया",
+    "other": "{n} बार दिया गया"
+  },
+  "since {day}": "{day} से",
+  "stopped": "रुका",
+  "stopped early": "बीच में रुका",
+  "stopped: needs its passphrase": "रुका: पासफ़्रेज़ चाहिए",
+  "stopped: needs setup": "रुका: सेटअप चाहिए",
+  "stopped: needs the search model": "रुका: सर्च मॉडल चाहिए",
+  "stopped: needs the speech model": "रुका: स्पीच मॉडल चाहिए",
+  "stopped: no backup yet": "रुका: अभी कोई बैकअप नहीं",
+  "story": "स्टोरी",
+  "study": "पढ़ाई",
+  "study events": "पढ़ाई के इवेंट",
+  "switch sections": "सेक्शन बदलें",
+  "the bar is {bar} of {total}": "पास होने के लिए {total} में से {bar} चाहिए",
+  "thing recorded by AI apps | things recorded by AI apps": {
+    "one": "AI ऐप ने एक चीज़ रिकॉर्ड की",
+    "other": "AI ऐप ने कुछ चीज़ें रिकॉर्ड कीं"
+  },
+  "thinking…": "सोच रहा है…",
+  "this page": "यह पेज",
+  "today": "आज",
+  "topic pages found": "विषय के पेज मिले",
+  "touched in the last 7 days.": "पिछले 7 दिनों में छुआ गया।",
+  "undated": "बिना तारीख",
+  "visits": "विज़िट",
+  "website": "वेबसाइट",
+  "what Keepfold knows about you, lines waiting for your yes, and your me/ pages": "Keepfold आपके बारे में क्या जानता है, आपकी हाँ का इंतज़ार करती लाइनें, और आपके me/ पेज",
+  "what each AI app may read": "हर AI ऐप क्या पढ़ सकता है",
+  "what is due today, what is coming, open loops and what changed this week": "आज क्या ड्यू है, आगे क्या आ रहा है, खुले लूप और इस हफ़्ते क्या बदला",
+  "what the answer said": "जवाब में क्या कहा गया था",
+  "wrong": "गलत",
+  "yesterday": "बीता कल",
+  "you confirmed": "आपने पक्का किया",
+  "your local model": "आपका लोकल मॉडल",
+  "your study plans, learning states, the plan, readiness for tests, mistakes and weekly answers": "आपके पढ़ाई के प्लान, सीखने की स्थिति, प्लान, टेस्ट की तैयारी, गलतियाँ और हफ़्ते के जवाब",
+  "{answer}: {title}": "{answer} — {title}",
+  "{app}, a new chat": "{app}, एक नई चैट",
+  "{at} of {n}": "{n} में से {at}",
+  "{at}: {line}": "{at} — {line}",
+  "{a} and {b}": "{a} और {b}",
+  "{a} of {b} {unit}": "{b} {unit} में से {a}",
+  "{a} {ua} of {b} {ub}": "{b} {ub} में से {a} {ua}",
+  "{client} asked Keepfold about you at {time} and got {n} line. | {client} asked Keepfold about you at {time} and got {n} lines.": {
+    "one": "{client} ने {time} पर Keepfold से आपके बारे में पूछा और {n} लाइन पाई।",
+    "other": "{client} ने {time} पर Keepfold से आपके बारे में पूछा और {n} लाइनें पाईं।"
+  },
+  "{client} asked Keepfold and got {n} line. A second app knows you. | {client} asked Keepfold and got {n} lines. A second app knows you.": {
+    "one": "{client} ने Keepfold से पूछा और {n} लाइन पाई। दूसरा ऐप आपको जानता है।",
+    "other": "{client} ने Keepfold से पूछा और {n} लाइनें पाईं। दूसरा ऐप आपको जानता है।"
+  },
+  "{client} asked Keepfold at {time} and got {n} line. | {client} asked Keepfold at {time} and got {n} lines.": {
+    "one": "{client} ने {time} पर Keepfold से पूछा और {n} लाइन पाई।",
+    "other": "{client} ने {time} पर Keepfold से पूछा और {n} लाइनें पाईं।"
+  },
+  "{client} connected. {heard}": "{client} कनेक्ट हो गया। {heard}",
+  "{client} last asked Keepfold on {day} and got {n} line. | {client} last asked Keepfold on {day} and got {n} lines.": {
+    "one": "{client} ने आखिरी बार {day} को Keepfold से पूछा और {n} लाइन पाई।",
+    "other": "{client} ने आखिरी बार {day} को Keepfold से पूछा और {n} लाइनें पाईं।"
+  },
+  "{client} read {n} pages in 15 minutes {when}. Chats rarely need that many. If you didn't ask for it, narrow what it reads below, or remove the app under Connect.": "{client} ने 15 मिनट में {n} पेज पढ़े {when}। चैट को शायद ही इतने की ज़रूरत होती है। अगर आपने नहीं कहा था, तो नीचे उसका पढ़ना सीमित करें, या कनेक्ट में से ऐप हटा दें।",
+  "{client}: {changes}": "{client} — {changes}",
+  "{days} with dated pages": "{days} जिनमें तारीख वाले पेज हैं",
+  "{day}, {pages}": "{day}: {pages}",
+  "{day}, {title}": "{day}: {title}",
+  "{day}, {title}, replaced by {by}": "{day}, {title}, {by} से बदला गया",
+  "{day}, {title}, {status}": "{day}: {title}, {status}",
+  "{done} done, {left} left": "{done} हो गए, {left} बाकी",
+  "{done} of {n} still in place": "{n} में से {done} अब भी वैसे ही",
+  "{file}, from {host}": "{file}, {host} से",
+  "{found} found, {on} connected": "{found} मिले, {on} कनेक्ट",
+  "{from} to {to}": "{from} से {to}",
+  "{from} to {until}": "{from} से {until}",
+  "{from}–{to}: {events}": "{from}–{to} — {events}",
+  "{greeting}, {name}": "{greeting}, {name} जी",
+  "{greeting}. Here is everything Keepfold can do.": "{greeting}। Keepfold जो कुछ कर सकता है, वह सब यहाँ है।",
+  "{hw}: {model} suits it": "{hw}: {model} इसके लिए ठीक है",
+  "{id} board": "{id} बोर्ड",
+  "{id} {question}, {why}. Answer: {answer}": "{id} {question}, {why}। जवाब: {answer}",
+  "{kept} you changed since stayed as you made them.": "{kept} जो आपने बाद में बदले, वैसे ही रहे जैसे आपने बनाए थे।",
+  "{key} is taken by another app. Pick another.": "{key} किसी और ऐप के पास है। कोई और चुनें।",
+  "{kind} {n}": "{kind}: {n}",
+  "{label}: {title}": "{label} — {title}",
+  "{matches}. Also searched: {list}": "{matches}। इनमें भी सर्च हुआ: {list}",
+  "{model} is set up; LM Studio loads it into memory when you ask. To turn it off: {link}.": "{model} सेट अप है; पूछने पर LM Studio उसे मेमोरी में लोड करता है। इसे बंद करने के लिए: {link}।",
+  "{mode} mode ({key} in the brain)": "{mode} मोड (ब्रेन में {key})",
+  "{name} (not found now)": "{name} (अभी नहीं मिला)",
+  "{name} (not found)": "{name} (नहीं मिला)",
+  "{name} (pid {pid})": "{name} (प्रोसेस pid {pid})",
+  "{name} closes and opens again, so it sees Keepfold. {extra}": "{name} बंद होकर फिर खुलता है, ताकि वह Keepfold को देख सके। {extra}",
+  "{name} did not finish. Check again, then copy the details under Something not working?": "{name} पूरा नहीं हुआ। फिर से जाँचें, फिर “कुछ काम नहीं कर रहा?” के नीचे ब्योरा कॉपी करें।",
+  "{name} export in Downloads": "डाउनलोड में {name} एक्सपोर्ट",
+  "{name} finished.": "{name} पूरा हुआ।",
+  "{name} is not set for this app.": "इस ऐप के लिए {name} सेट नहीं है।",
+  "{name} is open. It needs to restart to see Keepfold.": "{name} खुला है। Keepfold को देखने के लिए उसे रीस्टार्ट करना होगा।",
+  "{name} is set for this app.": "इस ऐप के लिए {name} सेट है।",
+  "{name} is under way.": "{name} चल रहा है।",
+  "{name} pack size": "{name} पैक का साइज़",
+  "{name} pack text": "{name} पैक का टेक्स्ट",
+  "{name} preferences": "{name} की पसंद",
+  "{name} restarted.": "{name} रीस्टार्ट हो गया।",
+  "{name} was cancelled. Nothing was changed; run it again any time.": "{name} रद्द कर दिया गया। कुछ नहीं बदला; जब चाहें दोबारा चलाएँ।",
+  "{name}, opens a website": "{name}, एक वेबसाइट खुलती है",
+  "{name}: done.": "{name}: हो गया।",
+  "{name}: failed.": "{name}: फ़ेल हुआ।",
+  "{name}: who may read it": "{name}: इसे कौन पढ़ सकता है",
+  "{name}: {word}": "{name} — {word}",
+  "{name}… {line}": "{name} … {line}",
+  "{n} Dec": "{n} दिस.",
+  "{n} answer | {n} answers": {
+    "one": "{n} जवाब",
+    "other": "{n} जवाब"
+  },
+  "{n} app | {n} apps": {
+    "one": "{n} ऐप",
+    "other": "{n} ऐप"
+  },
+  "{n} area | {n} areas": {
+    "one": "{n} क्षेत्र",
+    "other": "{n} क्षेत्र"
+  },
+  "{n} backup, the last on {date}, in {folder} | {n} backups, the last on {date}, in {folder}": {
+    "one": "{n} बैकअप, आखिरी {date} को, {folder} में",
+    "other": "{n} बैकअप, आखिरी {date} को, {folder} में"
+  },
+  "{n} blocked": "{n} रुके",
+  "{n} call | {n} calls": {
+    "one": "{n} कॉल",
+    "other": "{n} कॉल"
+  },
+  "{n} change | {n} changes": {
+    "one": "{n} बदलाव",
+    "other": "{n} बदलाव"
+  },
+  "{n} character | {n} characters": {
+    "one": "{n} अक्षर",
+    "other": "{n} अक्षर"
+  },
+  "{n} characters": "{n} अक्षर",
+  "{n} chat kept private | {n} chats kept private": {
+    "one": "{n} चैट निजी रखी गई",
+    "other": "{n} चैट निजी रखी गईं"
+  },
+  "{n} chat | {n} chats": {
+    "one": "{n} चैट",
+    "other": "{n} चैट"
+  },
+  "{n} concept keeps slipping: simplify its note. | {n} concepts keep slipping: simplify their notes.": {
+    "one": "{n} कॉन्सेप्ट बार-बार छूट रहा है: उसका नोट आसान करें।",
+    "other": "{n} कॉन्सेप्ट बार-बार छूट रहे हैं: उनके नोट आसान करें।"
+  },
+  "{n} confirmed line | {n} confirmed lines": {
+    "one": "{n} पक्की की हुई लाइन",
+    "other": "{n} पक्की की हुई लाइनें"
+  },
+  "{n} day ago | {n} days ago": {
+    "one": "{n} दिन पहले",
+    "other": "{n} दिन पहले"
+  },
+  "{n} day left | {n} days left": {
+    "one": "{n} दिन बाकी",
+    "other": "{n} दिन बाकी"
+  },
+  "{n} day page is in search now. Its summary forms later, when the local model is idle. | {n} day pages are in search now. Their summaries form later, when the local model is idle.": {
+    "one": "{n} डे पेज अब सर्च में है। इसका सार बाद में बनेगा, जब लोकल मॉडल खाली होगा।",
+    "other": "{n} डे पेज अब सर्च में हैं। इनके सार बाद में बनेंगे, जब लोकल मॉडल खाली होगा।"
+  },
+  "{n} day page written. | {n} day pages written.": {
+    "one": "{n} डे पेज लिखा गया।",
+    "other": "{n} डे पेज लिखे गए।"
+  },
+  "{n} day | {n} days": {
+    "one": "{n} दिन",
+    "other": "{n} दिन"
+  },
+  "{n} days ago": "{n} दिन पहले",
+  "{n} event | {n} events": {
+    "one": "{n} इवेंट",
+    "other": "{n} इवेंट"
+  },
+  "{n} guess | {n} guesses": {
+    "one": "{n} अंदाज़ा",
+    "other": "{n} अंदाज़े"
+  },
+  "{n} hour ago | {n} hours ago": {
+    "one": "{n} घंटे पहले",
+    "other": "{n} घंटे पहले"
+  },
+  "{n} is a guess | {n} are guesses": {
+    "one": "{n} अंदाज़ा है",
+    "other": "{n} अंदाज़े हैं"
+  },
+  "{n} lines {say}": "{n} लाइनें {say}",
+  "{n} link | {n} links": {
+    "one": "{n} लिंक",
+    "other": "{n} लिंक"
+  },
+  "{n} linked page | {n} linked pages": {
+    "one": "{n} जुड़ा पेज",
+    "other": "{n} जुड़े पेज"
+  },
+  "{n} member | {n} members": {
+    "one": "{n} सदस्य",
+    "other": "{n} सदस्य"
+  },
+  "{n} model | {n} models": {
+    "one": "{n} मॉडल",
+    "other": "{n} मॉडल"
+  },
+  "{n} month | {n} months": {
+    "one": "{n} महीना",
+    "other": "{n} महीने"
+  },
+  "{n} more": "{n} और",
+  "{n} more in {where}": "{n} और {where} में",
+  "{n} more topic in the outline. | {n} more topics in the outline.": {
+    "one": "आउटलाइन में {n} और विषय।",
+    "other": "आउटलाइन में {n} और विषय।"
+  },
+  "{n} need you. Clear them and the box sleeps.": "आपके लिए {n} हैं। इन्हें निपटाएँ और बॉक्स सो जाएगा।",
+  "{n} needs you. Clear it and the box sleeps.": "आपके लिए {n} है। इसे निपटाएँ और बॉक्स सो जाएगा।",
+  "{n} note | {n} notes": {
+    "one": "{n} नोट",
+    "other": "{n} नोट"
+  },
+  "{n} of 3 done": "3 में से {n} पूरे",
+  "{n} of 5 done": "5 में से {n} पूरे",
+  "{n} of {total} done": "{total} में से {n} पूरे",
+  "{n} open": "{n} खुले",
+  "{n} open loop | {n} open loops": {
+    "one": "{n} खुला लूप",
+    "other": "{n} खुले लूप"
+  },
+  "{n} page found | {n} pages found": {
+    "one": "{n} पेज मिला",
+    "other": "{n} पेज मिले"
+  },
+  "{n} page lit | {n} pages lit": {
+    "one": "{n} पेज चमका",
+    "other": "{n} पेज चमके"
+  },
+  "{n} page saved today | {n} pages saved today": {
+    "one": "आज {n} पेज सेव हुआ",
+    "other": "आज {n} पेज सेव हुए"
+  },
+  "{n} page | {n} pages": {
+    "one": "{n} पेज",
+    "other": "{n} पेज"
+  },
+  "{n} part | {n} parts": {
+    "one": "{n} हिस्सा",
+    "other": "{n} हिस्से"
+  },
+  "{n} result | {n} results": {
+    "one": "{n} नतीजा",
+    "other": "{n} नतीजे"
+  },
+  "{n} s": "{n} सेकंड",
+  "{n} saved page matches. Up and Down choose, Enter opens, Esc closes. | {n} saved pages match. Up and Down choose, Enter opens, Esc closes.": {
+    "one": "{n} सेव किया पेज मेल खाता है। ऊपर-नीचे से चुनें, Enter से खोलें, Esc से बंद करें।",
+    "other": "{n} सेव किए पेज मेल खाते हैं। ऊपर-नीचे से चुनें, Enter से खोलें, Esc से बंद करें।"
+  },
+  "{n} served": "{n} दिए गए",
+  "{n} served, {cut} cut for space": "{n} दिए गए, {cut} जगह की वजह से हटाए",
+  "{n} thing recorded by AI apps today | {n} things recorded by AI apps today": {
+    "one": "आज AI ऐप ने {n} चीज़ रिकॉर्ड की",
+    "other": "आज AI ऐप ने {n} चीज़ें रिकॉर्ड कीं"
+  },
+  "{n} today": "आज {n}",
+  "{n} topic | {n} topics": {
+    "one": "{n} विषय",
+    "other": "{n} विषय"
+  },
+  "{n} visit | {n} visits": {
+    "one": "{n} विज़िट",
+    "other": "{n} विज़िट"
+  },
+  "{n} visits | {n} visits": {
+    "one": "{n} विज़िट",
+    "other": "{n} विज़िट"
+  },
+  "{n} waiting": "{n} इंतज़ार में",
+  "{n} website | {n} websites": {
+    "one": "{n} वेबसाइट",
+    "other": "{n} वेबसाइट"
+  },
+  "{n} week | {n} weeks": {
+    "one": "{n} हफ़्ता",
+    "other": "{n} हफ़्ते"
+  },
+  "{n} year | {n} years": {
+    "one": "{n} साल",
+    "other": "{n} साल"
+  },
+  "{pages} in {areas}, kept on this computer": "{pages} {areas} में, इसी कंप्यूटर पर रखे गए",
+  "{pages} pages in {topics}": "{topics} में {pages} पेज",
+  "{pct}% of the test's weight solid, {topics}": "टेस्ट के वज़न का {pct}% पक्का, {topics}",
+  "{pct}% solid": "{pct}% पक्का",
+  "{range}, retired": "{range}, रिटायर",
+  "{results} for “{asked}” as {who}, in {ms} ms": "“{asked}” के लिए {results}, {who} के रूप में, {ms} ms में",
+  "{result}: {passed} of {ran} passed": "{result}: {ran} में से {passed} पास",
+  "{right} of {of} right": "{of} में से {right} सही",
+  "{right} of {of} right, {partial} partial": "{of} में से {right} सही, {partial} आंशिक",
+  "{rule}: {scope}": "{rule} — {scope}",
+  "{runner}, in use": "{runner}, इस्तेमाल में",
+  "{shown} of {total} chats shown.": "{total} में से {shown} चैट दिखाई गईं।",
+  "{shown} of {total} pages": "{total} में से {shown} पेज",
+  "{shown} of {total} pages, showing the first {first}": "{total} में से {shown} पेज, पहले {first} दिखाए जा रहे हैं",
+  "{size}, from {source}.": "{size}, {source} से।",
+  "{solid} of {topics}": "{topics} में से {solid}",
+  "{subject}: {line}": "{subject} — {line}",
+  "{term}: {total}": "{term} — {total}",
+  "{term}: {total}, most in {title} (written {day})": "{term}: {total}, सबसे ज़्यादा {title} में ({day} को लिखा)",
+  "{thin}: check the sources": "{thin}: सोर्स जाँचें",
+  "{time} left": "{time} बाकी",
+  "{time}, undone": "{time}, अनडू हुआ",
+  "{title} done": "{title} हो गया",
+  "{title}, last changed {day}": "{title}, आखिरी बदलाव {day}",
+  "{title}, open in Obsidian": "{title}, Obsidian में खोलें",
+  "{title}: {pages}.": "{title} — {pages}।",
+  "{topics} solid": "{topics} पक्के",
+  "{tradeoff} {larger}": "{tradeoff}। {larger}",
+  "{verdict}: {why}": "{verdict} — {why}",
+  "{weekday} {day}, {label}": "{weekday} {day} — {label}",
+  "{weekday}, {day} {month}": "{day} {month}, {weekday}",
+  "{what} You can change this later in About you.": "{what} आप इसे बाद में “आपके बारे में” में बदल सकते हैं।",
+  "{what} {size} to download and {ram} of memory.": "{what} {size} डाउनलोड और {ram} मेमोरी।",
+  "{what}… {secs} s": "{what}… {secs} सेकंड",
+  "{when}, {date}": "{when} — {date}",
+  "{word}: {title}": "{word} — {title}",
+  "“{title}” is deleted from this computer. This cannot be undone.": "“{title}” इस कंप्यूटर से हटा दी जाएगी। इसे वापस नहीं किया जा सकता।",
+  "An AI app still uses your old notes folder. Open Connect AI apps and click Apply.": "एक AI ऐप अब भी आपका पुराना नोट्स फ़ोल्डर इस्तेमाल करता है। AI ऐप कनेक्ट करें खोलें और लागू करें पर क्लिक करें।",
+  "Automatic import is off: new visits come in only when you import them. Turn it on under Browsing.": "ऑटोमैटिक इम्पोर्ट बंद है: नई विज़िट तभी आती हैं जब आप उन्हें इम्पोर्ट करें। इसे ब्राउज़िंग में चालू करें।",
+  "Backup": "बैकअप",
+  "Best for meaning": "मतलब के लिए सबसे अच्छा",
+  "Browsing history": "ब्राउज़िंग हिस्ट्री",
+  "Building its index. {keeps} until it is done.": "इंडेक्स बन रहा है। पूरा होने तक {keeps}।",
+  "Building its index: {done} of {total} pages. {keeps} until it is done.": "इंडेक्स बन रहा है: {total} में से {done} पेज। पूरा होने तक {keeps}।",
+  "Capture health": "कैप्चर की सेहत",
+  "Chat archive": "चैट आर्काइव",
+  "Claude Code": "Claude कोड",
+  "Claude Code runs Keepfold {have}, the app is {app}": "Claude Code Keepfold {have} चलाता है, ऐप {app} है",
+  "Claude Code runs an unknown Keepfold version, the app is {app}": "Claude Code एक अनजान Keepfold वर्शन चलाता है, ऐप {app} है",
+  "Claude Code's hooks and tools start the first keepfold on your PATH ({found}), a different copy.": "Claude Code के हुक और टूल आपके PATH का पहला keepfold ({found}) शुरू करते हैं, जो एक अलग कॉपी है।",
+  "Claude Code's hooks and tools start the first keepfold on your PATH ({found}), an older copy.": "Claude Code के हुक और टूल आपके PATH का पहला keepfold ({found}) शुरू करते हैं, जो एक पुरानी कॉपी है।",
+  "Claude Desktop runs a different copy of Keepfold": "Claude Desktop, Keepfold की एक अलग कॉपी चलाता है",
+  "Downloading…": "डाउनलोड हो रहा है…",
+  "Failing for more than a day. Keepfold keeps trying; if it goes on, report it with Copy details.": "एक दिन से ज़्यादा से फ़ेल हो रहा है। Keepfold कोशिश करता रहता है; अगर यह चलता रहे, तो ब्योरा कॉपी करें के साथ इसकी रिपोर्ट करें।",
+  "Fast": "तेज़",
+  "Finds notes by meaning, not just matching words.": "सिर्फ़ मिलते शब्दों से नहीं, मतलब से नोट्स ढूँढता है।",
+  "Fix": "ठीक करें",
+  "Fix puts the app's copy first; then restart Claude.": "ठीक करें ऐप की कॉपी को पहले रखता है; फिर Claude रीस्टार्ट करें।",
+  "Git": "गिट",
+  "Import your past history once under Browsing; after that Keepfold keeps it up to date.": "ब्राउज़िंग में अपनी पुरानी हिस्ट्री एक बार इम्पोर्ट करें; उसके बाद Keepfold उसे अप-टू-डेट रखता है।",
+  "It stopped: {reason}. {keeps}.": "यह रुक गया: {reason}। {keeps}।",
+  "Its folder ({folder}) is on the system PATH, which comes first, so Keepfold cannot fix this. Remove that folder from the system PATH, or update that copy; then restart Claude.": "इसका फ़ोल्डर ({folder}) सिस्टम PATH में है, जो पहले आता है, इसलिए Keepfold इसे ठीक नहीं कर सकता। उस फ़ोल्डर को सिस्टम PATH से हटाएँ, या उस कॉपी को अपडेट करें; फिर Claude रीस्टार्ट करें।",
+  "Keepfold keeps your notes in a folder you choose.": "Keepfold आपके नोट्स आपके चुने हुए फ़ोल्डर में रखता है।",
+  "Keepfold tries again on its next pass.": "Keepfold अगली बार फिर कोशिश करेगा।",
+  "Keepfold's reminders and update notices don't pop up. Turn them on in System Settings, Notifications, Keepfold.": "Keepfold के रिमाइंडर और अपडेट की सूचनाएँ नहीं आतीं। इन्हें System Settings, Notifications, Keepfold में चालू करें।",
+  "Keeps your notes folder's history, so undo works.": "आपके नोट्स फ़ोल्डर की हिस्ट्री रखता है, ताकि अनडू काम करे।",
+  "Last import {ago}: newer visits are not in Keepfold yet.": "आखिरी इम्पोर्ट {ago}: नई विज़िट अभी Keepfold में नहीं हैं।",
+  "Loaded now.": "अभी लोड है।",
+  "Loads when needed.": "ज़रूरत पड़ने पर लोड होता है।",
+  "Moved from Cortex": "Cortex से लाया गया",
+  "New visits come in every {hours} hours.": "नई विज़िट हर {hours} घंटे में आती हैं।",
+  "No Cortex folders here.": "यहाँ कोई Cortex फ़ोल्डर नहीं।",
+  "Notifications": "सूचनाएँ",
+  "Off. Optional: a small AI that runs on this computer.": "बंद। वैकल्पिक: इसी कंप्यूटर पर चलने वाला एक छोटा AI।",
+  "On, but LM Studio is not on this computer. Open Local model to set it up.": "चालू, लेकिन इस कंप्यूटर पर LM Studio नहीं है। उसे सेट अप करने के लिए लोकल मॉडल खोलें।",
+  "On, but neither Ollama nor LM Studio is running. Open Local model to start one.": "चालू, लेकिन न Ollama चल रहा है न LM Studio। कोई एक शुरू करने के लिए लोकल मॉडल खोलें।",
+  "On, but no model is chosen. Open Local model to choose one.": "चालू, लेकिन कोई मॉडल नहीं चुना गया। चुनने के लिए लोकल मॉडल खोलें।",
+  "On, but {name} does not have {model}. Open Local model to get it or choose another model.": "चालू, लेकिन {name} में {model} नहीं है। उसे पाने या कोई और मॉडल चुनने के लिए लोकल मॉडल खोलें।",
+  "On, but {name} is not running. Open Local model to start it.": "चालू, लेकिन {name} चल नहीं रहा। उसे शुरू करने के लिए लोकल मॉडल खोलें।",
+  "On: sorts your browsing on this computer.": "चालू: इसी कंप्यूटर पर आपकी ब्राउज़िंग को छाँटता है।",
+  "Open Keepfold": "Keepfold खोलें",
+  "Out of git, still searchable. To undo: run `{undo}` in a terminal.": "git से बाहर, फिर भी सर्च हो सकता है। अनडू के लिए: टर्मिनल में `{undo}` चलाएँ।",
+  "Pages or event files Keepfold could not read (broken encoding or a read error).": "वे पेज या इवेंट फ़ाइलें जिन्हें Keepfold पढ़ नहीं सका (एन्कोडिंग टूटी हुई या पढ़ने में एरर)।",
+  "Prompt context": "प्रॉम्प्ट कॉन्टेक्स्ट",
+  "Quick capture ({key})": "झटपट नोट ({key})",
+  "Ready. Search now uses {name}.": "तैयार। अब सर्च {name} इस्तेमाल करता है।",
+  "Recent saves": "हाल के सेव",
+  "Retrying": "फिर कोशिश हो रही है",
+  "Right-click your notes folder in File Explorer and choose Always keep on this device: Keepfold reads a page or event only once the sync app has downloaded it.": "File Explorer में अपने नोट्स फ़ोल्डर पर राइट-क्लिक करें और Always keep on this device चुनें: Keepfold कोई पेज या इवेंट तभी पढ़ता है जब सिंक ऐप उसे डाउनलोड कर चुका हो।",
+  "Safe mode": "सेफ़ मोड",
+  "Safe mode is on": "सेफ़ मोड चालू है",
+  "Search keeps using {name}": "सर्च {name} ही इस्तेमाल करता रहता है",
+  "Setup → Connect AI apps.": "सेटअप → AI ऐप कनेक्ट करें।",
+  "Setup → Local model → Start.": "सेटअप → लोकल मॉडल → शुरू करें।",
+  "Setup → Notes folder.": "सेटअप → नोट्स फ़ोल्डर।",
+  "Setup → Search model → Use this model.": "सेटअप → सर्च मॉडल → यह मॉडल इस्तेमाल करें।",
+  "Some AI apps got your context late; Keepfold keeps trying.": "कुछ AI ऐप को आपका कॉन्टेक्स्ट देर से मिला; Keepfold कोशिश करता रहता है।",
+  "Start with Windows": "Windows के साथ शुरू करें",
+  "Sync": "सिंक",
+  "That folder is inside Windows' temporary folder, which Windows can empty at any time. Pick a folder outside it, such as one in Documents.": "वह फ़ोल्डर Windows के अस्थायी फ़ोल्डर के अंदर है, जिसे Windows कभी भी खाली कर सकता है। उसके बाहर का कोई फ़ोल्डर चुनें, जैसे Documents में।",
+  "That folder is inside the system's temporary folder, which can be emptied at any time. Pick a folder in your home folder instead.": "वह फ़ोल्डर सिस्टम के अस्थायी फ़ोल्डर के अंदर है, जिसे कभी भी खाली किया जा सकता है। इसके बजाय अपने होम फ़ोल्डर में कोई फ़ोल्डर चुनें।",
+  "They read and record through Keepfold.": "वे Keepfold के ज़रिए पढ़ते और रिकॉर्ड करते हैं।",
+  "This folder is not a Keepfold notes folder yet.": "यह फ़ोल्डर अभी Keepfold का नोट्स फ़ोल्डर नहीं है।",
+  "This notes folder is in a temporary folder. Windows can empty it at any time. Use Change folder to pick your real notes folder.": "यह नोट्स फ़ोल्डर एक अस्थायी फ़ोल्डर में है। Windows इसे कभी भी खाली कर सकता है। अपना असली नोट्स फ़ोल्डर चुनने के लिए फ़ोल्डर बदलें इस्तेमाल करें।",
+  "Unreadable files": "न पढ़ी जा सकने वाली फ़ाइलें",
+  "What Keepfold read, learned and served; counts only.": "Keepfold ने क्या पढ़ा, सीखा और दिया; सिर्फ़ गिनती।",
+  "Without it, search matches words only.": "इसके बिना, सर्च सिर्फ़ शब्दों से मेल करता है।",
+  "Without one, nothing reads or records anything.": "इसके बिना, कुछ भी न पढ़ा जाता है न रिकॉर्ड होता है।",
+  "Your Cortex settings and notes folder now use the Keepfold names.": "आपकी Cortex सेटिंग्स और नोट्स फ़ोल्डर अब Keepfold के नामों का इस्तेमाल करते हैं।",
+  "Your choice: Keepfold keeps no history of your notes folder, so undo is off.": "आपका चुनाव: Keepfold आपके नोट्स फ़ोल्डर की कोई हिस्ट्री नहीं रखता, इसलिए अनडू बंद है।",
+  "Your notes folder is in {svc}. Keepfold works best outside synced folders.": "आपका नोट्स फ़ोल्डर {svc} में है। Keepfold सिंक वाले फ़ोल्डर के बाहर सबसे अच्छा चलता है।",
+  "cloud sync": "क्लाउड सिंक",
+  "downloaded, {name} in use": "डाउनलोड हो गया, {name} इस्तेमाल में",
+  "failed ({error})": "फ़ेल हुआ ({error})",
+  "failed {n} times ({error})": "{n} बार फ़ेल हुआ ({error})",
+  "failed {n} times since {since} ({error})": "{since} से {n} बार फ़ेल हुआ ({error})",
+  "installed": "इंस्टॉल है",
+  "it failed": "यह फ़ेल हो गया",
+  "last chat archive {h} h ago": "आखिरी चैट आर्काइव {h} घंटे पहले",
+  "last import {ago}": "आखिरी इम्पोर्ट {ago}",
+  "memory size unknown": "मेमोरी का साइज़ पता नहीं",
+  "no model chosen": "कोई मॉडल नहीं चुना",
+  "none connected": "कोई कनेक्ट नहीं",
+  "none running": "कोई चालू नहीं",
+  "not set": "सेट नहीं",
+  "off in System Settings": "System Settings में बंद",
+  "off in settings": "सेटिंग्स में बंद",
+  "prompt hook {warm} warm, {cold} cold, {lost} lost": "प्रॉम्प्ट हुक: {warm} वार्म, {cold} कोल्ड, {lost} खोए",
+  "{count} chat filed | {count} chats filed": {
+    "one": "{count} चैट रखी गई",
+    "other": "{count} चैट रखी गईं"
+  },
+  "{count} fact may be out of date | {count} facts may be out of date": {
+    "one": "{count} तथ्य पुराना हो सकता है",
+    "other": "{count} तथ्य पुराने हो सकते हैं"
+  },
+  "{count} new page waiting | {count} new pages waiting": {
+    "one": "{count} नया पेज इंतज़ार में",
+    "other": "{count} नए पेज इंतज़ार में"
+  },
+  "{count} thing found about you | {count} things found about you": {
+    "one": "आपके बारे में {count} चीज़ मिली",
+    "other": "आपके बारे में {count} चीज़ें मिलीं"
+  },
+  "{count} to confirm": "{count} पक्का करने हैं",
+  "{day} {month} {time}": "{day} {month}, {time}",
+  "{files} starts another keepfold than the installed app, so its updates do not reach Claude Desktop. Apply under Connect points it at the installed one (backup beside the file); then quit Claude Desktop from the tray and open it again.": "{files} इंस्टॉल किए ऐप से अलग keepfold शुरू करती है, इसलिए उसके अपडेट Claude Desktop तक नहीं पहुँचते। कनेक्ट में लागू करें उसे इंस्टॉल वाले की ओर कर देता है (फ़ाइल के बगल में बैकअप); फिर ट्रे से Claude Desktop बंद करें और उसे दोबारा खोलें।",
+  "{gb} GB of graphics memory (AMD)": "{gb} GB ग्राफ़िक्स मेमोरी (AMD)",
+  "{gb} GB of graphics memory (NVIDIA)": "{gb} GB ग्राफ़िक्स मेमोरी (NVIDIA)",
+  "{gb} GB of memory (no NVIDIA graphics card found)": "{gb} GB मेमोरी (NVIDIA ग्राफ़िक्स कार्ड नहीं मिला)",
+  "{gb} GB of memory (no graphics memory found)": "{gb} GB मेमोरी (ग्राफ़िक्स मेमोरी नहीं मिली)",
+  "{gb} GB of unified memory (Apple Silicon)": "{gb} GB यूनिफ़ाइड मेमोरी (Apple Silicon)",
+  "{job} failed": "{job} फ़ेल हुआ",
+  "{job} finished": "{job} पूरा हुआ",
+  "{name} is building its index.": "{name} अपना इंडेक्स बना रहा है।",
+  "{name} test in {days} days": "{name} का टेस्ट {days} दिन में",
+  "{name} test tomorrow": "{name} का टेस्ट कल",
+  "{name}, {model}": "{name} — {model}",
+  "{n} chat page moved to {folder} on {day} | {n} chat pages moved to {folder} on {day}": {
+    "one": "{n} चैट पेज {day} को {folder} में ले जाया गया",
+    "other": "{n} चैट पेज {day} को {folder} में ले जाए गए"
+  },
+  "{n} chat read | {n} chats read": {
+    "one": "{n} चैट पढ़ी गई",
+    "other": "{n} चैट पढ़ी गईं"
+  },
+  "{n} chat waiting | {n} chats waiting": {
+    "one": "{n} चैट इंतज़ार में",
+    "other": "{n} चैट इंतज़ार में"
+  },
+  "{n} line learned | {n} lines learned": {
+    "one": "{n} लाइन सीखी गई",
+    "other": "{n} लाइनें सीखी गईं"
+  },
+  "{n} line retired | {n} lines retired": {
+    "one": "{n} लाइन रिटायर हुई",
+    "other": "{n} लाइनें रिटायर हुईं"
+  },
+  "{n} line served this week | {n} lines served this week": {
+    "one": "इस हफ़्ते {n} लाइन दी गई",
+    "other": "इस हफ़्ते {n} लाइनें दी गईं"
+  },
+  "{n} online-only file | {n} online-only files": {
+    "one": "{n} सिर्फ़-ऑनलाइन फ़ाइल",
+    "other": "{n} सिर्फ़-ऑनलाइन फ़ाइलें"
+  },
+  "{n} review due today | {n} reviews due today": {
+    "one": "आज {n} रिवीज़न ड्यू",
+    "other": "आज {n} रिवीज़न ड्यू"
+  },
+  "{on} of the last {total} on time (p95 {p95} s)": "पिछले {total} में से {on} समय पर (p95 {p95} सेकंड)",
+  "{where}, {files}": "{where} — {files}"
 }
