@@ -147,3 +147,27 @@ def test_a_light_failure_falls_back_to_fastembed(pinned_dir, monkeypatch):
     monkeypatch.setitem(sys.modules, "fastembed", type(sys)("fastembed"))
     sys.modules["fastembed"].TextEmbedding = Fast
     assert isinstance(semantic._text_embedding(), Fast)
+
+
+def test_default_providers_are_the_cpu_list_and_fastembed_gets_no_kwarg(monkeypatch, tmp_path):
+    """R64 T4: with the default PROVIDERS today's fastembed call is unchanged, for both models."""
+    assert semantic.PROVIDERS == ["CPUExecutionProvider"]
+    monkeypatch.setattr(semantic, "models_dir", lambda: tmp_path)
+    got = []
+
+    class Fast:
+        def __init__(self, *a, **k):
+            got.append(k)
+    monkeypatch.setitem(sys.modules, "fastembed", type(sys)("fastembed"))
+    sys.modules["fastembed"].TextEmbedding = Fast
+    semantic._text_embedding()
+    assert "providers" not in got[-1]
+    monkeypatch.setattr(semantic, "PROVIDERS", ["CUDAExecutionProvider", "CPUExecutionProvider"])
+    semantic._text_embedding()
+    assert got[-1]["providers"] == ["CUDAExecutionProvider", "CPUExecutionProvider"]
+
+
+def test_light_session_takes_the_providers_list(light, monkeypatch, tmp_path):
+    monkeypatch.setattr(semantic, "PROVIDERS", ["CUDAExecutionProvider", "CPUExecutionProvider"])
+    semantic._Light(tmp_path, threads=2)
+    assert _Session.seen[-1][1] == ["CUDAExecutionProvider", "CPUExecutionProvider"]

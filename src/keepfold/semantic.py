@@ -246,6 +246,7 @@ PRESETS = {
                  "tokenizer_config.json":
                      "0b29c7bfc889e53b36d9dd3e686dd4300f6525110eaa98c76a5dafceb2029f53"},
              "dim": 384, "query": QUERY_PREFIX, "passage": "", "tag": "",
+             "gpu": True, "gpu_mb": 800,  # R64 G0: 77x on the GPU, +621 MB of VRAM
              "size": "about 65 MB", "ram": "about 0.5 GB", "languages": "English",
              "licence": "MIT", "licence_url": "https://huggingface.co/BAAI/bge-small-en-v1.5"},
     "meaning": {"model": "onnx-community/embeddinggemma-2-ONNX", "dim": 768,
@@ -274,6 +275,7 @@ PRESETS = {
                 # at 16, 1128 at 32, 1967 at 64 (fastembed's default), all in 31-35 s; 40 long
                 # notes (218 full chunks) 1234 MB at 8, 2177 at 16, 142 vs 147 s
                 "batch": 8,
+                "gpu": True, "gpu_mb": 3800,  # R64 G0: 20x on the GPU, +3.4 GB of VRAM
                 "onnx": {"file": "onnx/model_q4.onnx", "extra": ["onnx/model_q4.onnx_data"],
                          "output": "sentence_embedding", "gb": 0.17, "max_len": 2048,
                          "empty": ["image_features", "video_features", "audio_features"]}},
@@ -602,7 +604,7 @@ class _Light:
                            pad_type_id=pad.get("pad_type_id", 0), pad_token=pad_token)
         self.tokenizer = tok
         self.model = ort.InferenceSession(str(folder / "model_optimized.onnx"),
-                                          providers=["CPUExecutionProvider"],
+                                          providers=PROVIDERS,
                                           sess_options=session_options(threads))
         self._names = {n.name for n in self.model.get_inputs()}
 
@@ -629,6 +631,15 @@ def _fast_folder() -> Path | None:
     return d if all((d / rel).is_file() for rel in s["sha256"]) else None
 
 
+# onnxruntime's execution providers; the GPU worker (R64) sets it before it loads a model. A
+# fastembed call gets `providers=` only when it is not this default: today's call stays as it was.
+PROVIDERS: list = ["CPUExecutionProvider"]
+
+
+def _provider_kw() -> dict:
+    return {} if PROVIDERS == ["CPUExecutionProvider"] else {"providers": PROVIDERS}
+
+
 def _text_embedding(download: bool = False, threads: int | None = None):
     if LIGHT and not download and (folder := _fast_folder()) is not None:
         try:
@@ -638,7 +649,7 @@ def _text_embedding(download: bool = False, threads: int | None = None):
     from fastembed import TextEmbedding  # slow import: keep it off CLI and server start
 
     return TextEmbedding(MODEL, cache_dir=str(models_dir()), local_files_only=not download,
-                         threads=threads, enable_cpu_mem_arena=ARENA)
+                         threads=threads, enable_cpu_mem_arena=ARENA, **_provider_kw())
 
 
 def _load_model(preset: str, download: bool = False, threads: int | None = None):
@@ -661,7 +672,7 @@ def _load_model(preset: str, download: bool = False, threads: int | None = None)
     def make():
         return TextEmbedding(spec["model"], cache_dir=str(models_dir()),
                              local_files_only=not download, threads=threads,
-                             enable_cpu_mem_arena=ARENA)
+                             enable_cpu_mem_arena=ARENA, **_provider_kw())
     try:
         m = make()
     except ValueError:
@@ -808,8 +819,10 @@ class _Held:
         with self.lock:
             if not self.model or self.busy or now - self.used < IDLE_UNLOAD:
                 return False
-            self.model = None
-            return True
+            m, self.model = self.model, None
+        if close := getattr(m, "close", None):  # the GPU embedder ends its child (R64)
+            close()
+        return True
 
 
 def drop_idle(now: float | None = None) -> list[str]:
@@ -908,7 +921,21 @@ def background():
 
 def _capped_load(preset: str = DEFAULT):
     """The capped copy of `preset`'s model (made on first background use, again after an idle
-    drop), or False when it cannot be loaded: the full model does background work then."""
+    drop), or False when it cannot be loaded: the full model does background work then. R64: a
+    preset on the GPU allow list gets the sidecar when `gpu.client.open` returns one (every D7
+    check lives there), wrapped so a GPU failure goes on with today's copy."""
+    if PRESETS[preset].get("gpu"):
+        try:
+            from keepfold.gpu import client  # lazy: no GPU code at import
+
+            if (c := client.open(preset)) is not None:
+                return client.Embedder(c, lambda: _cpu_capped(preset) or _load_model(preset))
+        except Exception as e:  # D9: silent, the type name only
+            log.warning("GPU embedding not used: %s", type(e).__name__)
+    return _cpu_capped(preset)
+
+
+def _cpu_capped(preset: str):
     before = _threads()
     try:
         m = _load_model(preset, threads=BG_THREADS)

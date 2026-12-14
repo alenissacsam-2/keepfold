@@ -807,3 +807,125 @@ def test_chinese_question_words_leave_the_query_terms():
     assert semantic._terms("如何配置Redis吗") == semantic._terms("配置Redis")
     assert semantic._words("什么") == ["什么"]  # nothing else left: kept, as QUESTION_WORDS are
     assert semantic._words("吗啡副作用") == ["吗啡副作用"]  # a particle only at the end
+
+
+# ---- R64 T4: the GPU sidecar behind the capped copy ------------------------------------------
+
+class _GpuEmbedder:
+    """Stands in for keepfold.gpu.client.Embedder: rows of 7s, counts closes."""
+    made: list = []
+
+    def __init__(self, client, cpu_load):
+        self.client, self.cpu_load, self.closed, self.seen = client, cpu_load, 0, []
+        _GpuEmbedder.made.append(self)
+
+    def embed(self, texts, batch_size=None, **_):
+        self.seen.append((list(texts), batch_size))
+        yield from (np.full(4, 7, np.float32) for _ in texts)
+
+    def close(self):
+        self.closed += 1
+
+
+class _Cpu:
+    loads: list = []
+
+    def __init__(self, threads=None):
+        _Cpu.loads.append(threads)
+
+    def embed(self, texts, **_):
+        return [np.ones(4, np.float32) for _ in texts]
+
+
+@pytest.fixture
+def gpu(monkeypatch):
+    """A fake keepfold.gpu.client (the real one is T3's) and a counted CPU model."""
+    import sys
+    import types
+
+    import keepfold.gpu
+
+    opened = []
+    fake = types.SimpleNamespace(open=lambda preset, cmd=None: opened.append(preset) or object(),
+                                 Embedder=_GpuEmbedder)
+    monkeypatch.setitem(sys.modules, "keepfold.gpu.client", fake)
+    monkeypatch.setattr(keepfold.gpu, "client", fake, raising=False)
+    monkeypatch.setattr(_GpuEmbedder, "made", [])
+    monkeypatch.setattr(_Cpu, "loads", [])
+    monkeypatch.setattr(semantic, "_text_embedding",
+                        lambda download=False, threads=None: _Cpu(threads))
+    semantic.models_dir().mkdir(parents=True)
+    fake.opened = opened
+    return fake
+
+
+def test_both_presets_are_on_the_gpu_allow_list():
+    assert semantic.PRESETS["fast"]["gpu"] is True and semantic.PRESETS["fast"]["gpu_mb"] == 800
+    assert semantic.PRESETS["meaning"]["gpu"] is True
+    assert semantic.PRESETS["meaning"]["gpu_mb"] == 3800
+
+
+def test_background_embeds_on_the_gpu_client_and_closes_it_on_exit(gpu):
+    embed = REAL_LOAD()
+    with semantic.background():
+        assert embed(["a", "b"]).tolist() == [[7.0] * 4] * 2
+        embed(["c"])
+        (g,) = _GpuEmbedder.made  # one child for the whole run
+        assert g.closed == 0 and gpu.opened == ["fast"]
+        assert semantic.BG_THREADS not in _Cpu.loads  # no capped CPU copy
+    assert g.closed == 1 and semantic._capped.model is None
+    assert g.seen == [(["a", "b"], None), (["c"], None)]  # the CPU batch is not forced on it
+
+
+def test_the_cpu_fallback_given_to_the_gpu_embedder_is_todays_capped_load(gpu):
+    embed = REAL_LOAD()
+    with semantic.background():
+        embed(["a"])
+        (g,) = _GpuEmbedder.made
+        m = g.cpu_load()
+    assert isinstance(m, _Cpu) and _Cpu.loads[-1] == semantic.BG_THREADS
+
+
+def test_open_returning_none_leaves_todays_cpu_capped_copy(gpu, monkeypatch):
+    monkeypatch.setattr(gpu, "open", lambda preset, cmd=None: None)
+    embed = REAL_LOAD()
+    with semantic.background():
+        assert embed(["a"]).tolist() == [[1.0] * 4]
+        assert isinstance(semantic._capped.model, _Cpu)
+    assert _Cpu.loads.count(semantic.BG_THREADS) == 1 and _GpuEmbedder.made == []
+
+
+def test_a_failing_open_is_a_silent_cpu_run(gpu, monkeypatch):
+    def boom(preset, cmd=None):
+        raise OSError("note text must not matter")
+    monkeypatch.setattr(gpu, "open", boom)
+    embed = REAL_LOAD()
+    with semantic.background():
+        assert embed(["a"]).tolist() == [[1.0] * 4]
+    assert _Cpu.loads.count(semantic.BG_THREADS) == 1
+
+
+def test_a_preset_off_the_allow_list_never_asks_the_gpu(gpu, monkeypatch):
+    monkeypatch.setitem(semantic.PRESETS["fast"], "gpu", False)
+    embed = REAL_LOAD()
+    with semantic.background():
+        embed(["a"])
+    assert gpu.opened == [] and _Cpu.loads.count(semantic.BG_THREADS) == 1
+
+
+def test_queries_and_the_main_model_never_touch_the_gpu_client(gpu):
+    REAL_LOAD()(["a person's query"])  # outside background()
+    assert gpu.opened == [] and _GpuEmbedder.made == []
+    assert semantic._main.model is not None
+
+
+def test_dropping_a_held_model_closes_it_when_it_can_be_closed(monkeypatch):
+    held = semantic._Held(lambda: _GpuEmbedder(None, None))
+    with held.use() as m:
+        assert held.drop(float("inf")) is False and m.closed == 0  # in use
+    assert held.drop(time.monotonic() + semantic.IDLE_UNLOAD + 1) is True
+    assert m.closed == 1 and held.model is None
+    plain = semantic._Held(lambda: object())  # a model with no close(): as before
+    with plain.use():
+        pass
+    assert plain.drop(float("inf")) is True
