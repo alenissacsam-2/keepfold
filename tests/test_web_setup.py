@@ -281,7 +281,7 @@ def test_the_search_model_step_offers_both_models_warns_on_low_memory_and_the_st
         click("#step-embed [aria-label='Use this model: Best for meaning']"), uw("!!document.querySelector('.dialog')"), wait(300),
         ev("[document.querySelector('.dialog-title').textContent, document.querySelector('#confirm-ok').textContent, document.querySelector('.dialog-body').textContent]"),
         click("#confirm-no"), wait(400), ev("[!!document.querySelector('.dialog'), window.__posts]"),
-        click("#step-embed [aria-label='Use this model: Best for meaning']"), uw("!!document.querySelector('.dialog')"), wait(300), click("#confirm-ok"), wait(300),
+        click("#step-embed [aria-label='Use this model: Best for meaning']"), uw("!!document.querySelector('.dialog')"), wait(300), click("#confirm-ok"), uw("!document.querySelector('.dialog')"),  # the dialog's close, not a fixed 300 ms
         click("#step-embed [aria-label='Use this model: Fast']"), wait(300),  # Fast never asks
         ev("[...document.querySelectorAll('#step-embed .status button')].map((b) => [b.textContent, b.className])"), ev("__btn('#step-embed .status', 'Try again').click(); 0"), wait(300), ev("window.__posts"),
     ], **{"/api/setup/embed": {"job": True}})

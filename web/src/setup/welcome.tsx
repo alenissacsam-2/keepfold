@@ -404,7 +404,7 @@ function StepTry({ d }: { d: D }) {
       <p className="pad help">{t('Keepfold cannot see the chat’s text, only its own calls: a tick means the app called Keepfold and was served these lines.')}</p>
       <ClaudeSteps d={d} />
       {sw && sw.autostart.supported && <Tick id="wg-autostart" checked={!!s.autostart} onChange={(on) => wg.set({ autostart: on })}
-        label={sw.autostart.label === 'Start with Windows' ? t('Keep Keepfold running when you sign in to Windows (it saves chats as you go).') : t('Keep Keepfold running when you sign in (it saves chats as you go).')} />}
+        label={(navigator.platform || '').startsWith('Win') /* not the label: S2 translates it */ ? t('Keep Keepfold running when you sign in to Windows (it saves chats as you go).') : t('Keep Keepfold running when you sign in (it saves chats as you go).')} />}
       {sw && <Tick id="wg-updates" checked={!!s.updates} onChange={(on) => wg.set({ updates: on })} label={t('Check github.com for new Keepfold versions (it sends nothing about you).')} />}
       <WgJob step={4} />
     </>
