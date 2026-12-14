@@ -110,3 +110,12 @@ Run it again on the same folder and Keepfold skips what already landed.
 - Documents bring their text only (`content`, else `summary`). Other fields are kept as plain notes or dropped.
 - One namespace per call. Repeat the steps for each namespace you want.
 - Size: your files together can be up to 2 GB, and one line up to 8 MB.
+
+## What is tested
+
+- A memory's text, its document date and its first container tag come through, and the document date is kept as the world time.
+- Memories marked forgotten are left out and counted, and a secret in the metadata is dropped.
+- A version chain of three memories becomes one live line and two past lines.
+- The Supermemory fixtures import into the vault and undo cleanly.
+
+These tests run on small hand-made files shaped like Supermemory's export format (`tests/fixtures/memimport/supermemory/`), not on a real export from Supermemory. If your export differs, tell us.

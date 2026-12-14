@@ -70,3 +70,12 @@ keepfold import undo <batch>
 - Embeddings and scores are never imported. Keepfold builds its own search index on your computer.
 - Keepfold reads the whole dump before it writes anything.
 - One run reads one dump. Repeat the steps for each graph you want.
+
+## What is tested
+
+- Facts come through as claims, with valid_at as the start time, and an invalidated fact is past until its invalid time.
+- A newer fact that starts when an older one ended supersedes it, and a fact with a different relation is not in that chain.
+- Episodes come through as chats with mapped roles, and entity summaries become pages with their facts.
+- A dump folder is read file by file, symlinks are not followed, and instruction-like text is kept as data.
+
+These tests run on small hand-made files shaped like Zep or Graphiti's export format (`tests/fixtures/memimport/zep/`), not on a real export from Zep or Graphiti. If your export differs, tell us.

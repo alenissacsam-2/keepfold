@@ -67,3 +67,12 @@ A line you undid stays out of later runs of the same file.
 - Lines are not merged or split. A memory that wraps over two lines becomes two lines, or the second is skipped.
 - Every line lands on your Profile page. Move a line to Preferences or Goals yourself if it belongs there.
 - A file over 2 GB is not read at all, and the report says truncated.
+
+## What is tested
+
+- Dated lines and dated bullets all read as entries, and the date is kept as the entry's time.
+- A date that is not real, such as 2026-02-30, gives no date, and the text is kept.
+- Importing the same pasted file a second time adds nothing, and the CLI says "Nothing new".
+- A pasted file imports into the vault, and undoing the batch returns the vault to its earlier state.
+
+These tests run on small hand-made pasted-text files (`tests/fixtures/memimport/paste/`), not on text copied from a real AI app. If your text reads differently, tell us.

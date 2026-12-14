@@ -65,3 +65,12 @@ A memory you undid stays out of later runs.
 - `NaN` and `Infinity` are not valid JSON. A file holding one is read line by line as JSON Lines, so a pretty-printed export with one imports nothing.
 - A file over 2 GB is not read at all, and the report says truncated.
 - Mem0's graph relations between entities are not imported.
+
+## What is tested
+
+- Memory text, categories and scope (user, agent, session, org, project) are kept.
+- A superseded memory is past and links to the newer one, and embedding and score fields are counted and dropped.
+- The records read from the fixtures match a checked-in golden file, and a single memory is read in any of its shapes.
+- The Mem0 fixtures import into the vault and undo cleanly.
+
+These tests run on small hand-made files shaped like Mem0's export format (`tests/fixtures/memimport/mem0/`), not on a real export from Mem0. If your export differs, tell us.

@@ -76,3 +76,12 @@ Something you changed since the import stays, and the undo message counts it. A 
 - A single file over 2 GB is not read at all. In a folder, files are read in name order until their sizes pass 2 GB; the rest are not read.
 - Edges are not imported, except that a `MERGED_TO` edge moves the merged memory under `## Past`. `PARENT`, `RELATE_TO`, `FOLLOWS`, `INFERS` and `AGGREGATE_TO` edges are dropped.
 - Working, context, tool, parametric and activation memory is never imported. The report counts what was skipped and says why.
+
+## What is tested
+
+- Graph nodes come through as claims, playbooks and pages, with their links and their user, session and namespace scope.
+- Transient, tool and deleted memories are skipped and counted.
+- Parametric or activation memories are skipped, and fields that look like secrets or scores are dropped.
+- A folder of JSON files is read file by file, and an unreadable file is skipped and counted.
+
+These tests run on small hand-made files shaped like MemOS's export format (`tests/fixtures/memimport/memos/`), not on a real export from MemOS. If your export differs, tell us.

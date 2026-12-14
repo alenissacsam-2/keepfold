@@ -71,3 +71,12 @@ keepfold import undo <batch>
 - A palace whose files add up to more than 2 GB is not read at all. The report says truncated.
 - Keepfold reads the whole palace before it writes anything.
 - One run reads one palace. Repeat the steps for each palace you want.
+
+## What is tested
+
+- Drawers come through as held AI pages, dated by when they were filed, and a repeated drawer id keeps its first copy.
+- Chat chunks join into one held page in chunk order.
+- Triples become claims, and a newer triple that starts when an older one ended supersedes it.
+- Only the palace's text is read: vector and closet rows are never read, and the source SQLite files are left untouched.
+
+These tests run on small hand-made files shaped like MemPalace's export format (`tests/fixtures/memimport/mempalace/`), not on a real export from MemPalace. If your export differs, tell us.

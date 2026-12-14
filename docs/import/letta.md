@@ -71,3 +71,12 @@ An item you undid stays out of later runs.
 - A block whose text changed lands as a new page or new lines. The old ones stay.
 - A MemFS folder is read up to 2 GB in all. An Agent File over 2 GB is not read. The report says truncated.
 - One run reads one Agent File or one folder.
+
+## What is tested
+
+- Human-block lines come through as profile claims, and the persona block is held as a page, never as a claim.
+- Each agent's chat comes through with only its user and assistant text.
+- Tool code and system-prompt text in an agent file are not imported.
+- Memory folders skip links, git data and other files, and handle deep nesting and bad bytes.
+
+These tests run on small hand-made files shaped like Letta's export format (`tests/fixtures/memimport/letta/`), not on a real export from Letta. If your export differs, tell us.

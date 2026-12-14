@@ -78,3 +78,12 @@ An item you undid stays out of later runs.
 - Only the top level of a value is read. A nested value is not imported.
 - Links between memories are not imported. A Triple becomes text, not a link.
 - A line or page whose text changed lands as a new one. The old one stays.
+
+## What is tested
+
+- Store items come through as claims, playbooks and pages, and the namespace is kept as the memory's scope.
+- Profile fields come through one claim per field, and episodes are held for review as playbooks.
+- Blank lines, lines that are not objects, lines with no value and bad JSON are counted and skipped, not fatal.
+- Text that reads like an instruction is kept as plain data, and NUL or lone-surrogate characters are cleaned out.
+
+These tests run on small hand-made files shaped like LangMem's export format (`tests/fixtures/memimport/langmem/`), not on a real export from LangMem. If your export differs, tell us.
