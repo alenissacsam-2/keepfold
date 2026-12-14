@@ -23,6 +23,7 @@ from keepfold import atomic, levels, planner, render, seams, taint, vault_format
 from keepfold import backup as backup_mod
 from keepfold import dashboard as dashboard_mod
 from keepfold import doctor as doctor_mod
+from keepfold import pocket as pocket_mod
 from keepfold import session as session_mod
 from keepfold._proc import NO_WINDOW, proxy_env
 from keepfold.catalog import Catalog, page_slug, resolve_or_inbox
@@ -4902,3 +4903,27 @@ def mount_plugins(target: typer.Typer) -> None:
 
 
 mount_plugins(app)
+
+
+pocket_app = typer.Typer(no_args_is_help=True, help="Review on your phone: a file of due cards.")
+app.add_typer(pocket_app, name="pocket")
+
+
+@pocket_app.command("export")
+@_errors
+def pocket_export(limit: Annotated[int, typer.Option(help="Most cards to write.")] = 20,
+                  out: Annotated[Path | None, typer.Option(
+                      help="Write here instead of the vault's Pocket review.md.")] = None,
+                  vault: VaultOpt = None) -> None:
+    """Write the cards due now to one Markdown file you can answer on a phone."""
+    path, n = pocket_mod.export(_vault(vault), out, limit)
+    typer.echo(f"{n} cards written to {path.name}")
+
+
+@pocket_app.command("import")
+@_errors
+def pocket_import(path: Annotated[Path | None, typer.Argument(
+                      help="The filled-in file (default: the vault's Pocket review.md).")] = None,
+                  vault: VaultOpt = None) -> None:
+    """Log the grades you filled in as review answers."""
+    typer.echo(pocket_mod.summary(pocket_mod.import_(_vault(vault), path)))

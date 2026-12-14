@@ -65,6 +65,8 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `harvest status` | Progress of learning from your old chats, and undo commands |
 | `safety-net` (`--dry-run`, `--undo`) | Record the topics and concepts your recent chats covered that the chat forgot to log |
 | `fact-harvest` | Save facts you stated about yourself in recent chats as guesses about you (needs a local model already loaded) |
+| `pocket export` (`--limit`, `--out`) | Write the cards due now to `Pocket review.md`, to answer on a phone |
+| `pocket import [file]` | Log the grades you filled in (again, hard, good, easy); each card once |
 | `export context` | A paste-ready "about me" file for ChatGPT, Gemini or Cursor |
 | `pack general\|coding\|writing\|interview\|research\|review` | A context pack (≤ 1,500 characters, or 5,000 with `--chars 5000`) to paste into a web chat |
 | `undo <session>` / `void` | Revert one chat's changes / cancel one record |
