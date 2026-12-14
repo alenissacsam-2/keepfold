@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 import subprocess
 import zipfile
@@ -713,7 +714,8 @@ def test_old_names_are_hidden_aliases():
                if "--mcp-config" in p.opts)
     assert mcp.hidden
     top = run("--help").output
-    assert not any(line.split()[1:2] in (["saved"], ["know"]) for line in top.splitlines())
+    # a command name sits right after the border; a wrapped help line starts with spaces
+    assert not any(re.match(r"^\W (saved|know) ", ln) for ln in top.splitlines())
     ev = run("eval", "--help").output
     assert all(f" {c} " in ev for c in ("recall", "learning", "all")) and " harvest " not in ev
     assert "--mcp-config" not in run("export", "context", "--help").output
