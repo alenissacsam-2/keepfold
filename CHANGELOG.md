@@ -42,6 +42,7 @@ Everything since 0.9.0 (released 4 December 2026).
 - A Helm chart and Dockerfile for the team server.
 - Release builds carry a signed build attestation and an SBOM. `docs/INSTALL.md` shows how to verify them with `gh attestation verify`.
 - A public memory benchmark in `memlife/` that scores Keepfold and other memory tools on the same questions, with a Docker Compose kit to rerun it.
+- The app and the dashboard speak Hindi and Malayalam. Both are machine drafts that no native speaker has checked yet; pick a language in Status.
 
 ### Changed
 

@@ -730,3 +730,11 @@ The app's **Dashboard and notes folder** page has two settings under **History**
 **A forgotten page's old versions cannot be shown or restored.** A forget does not rewrite git history, so the old text is still inside the `.git` folder (`keepfold verify-forgotten` lists this as not scanned), but `history --show` and `--restore` refuse a forgotten page, and any version that holds text you forgot. `history` may still list the commits of a forgotten page; it prints no text.
 
 **One catch:** the Claude desktop **Chat tab** uses a separately uploaded copy of the skill, which predates `harvest`, `sweep` and `mock`. To get them there, download `keepfold-skill.zip` from the latest release (github.com/alenissacsam-2/keepfold/releases) and upload it again in Chat's skill settings (from a source checkout: `uv run python scripts/build_skills.py` builds it into `dist/`). Claude Code already has them after a restart. `keepfold doctor` says when the Chat skill or the Claude Code plugin's skill is older than your Keepfold, and how to update it.
+
+## 10. Language
+
+The Keepfold app and its dashboard speak English, Hindi and Malayalam. To change it, open **Status** in the app and pick a language in the **Language** row. **Same as this computer** follows your computer's language again; without a match you get English.
+
+Hindi and Malayalam were translated by an AI model and no native speaker has checked them yet. They are marked "machine draft" in the picker. To send a better word, use **Report a problem** in the app.
+
+Some text stays English on purpose: error messages from the vault and the command line, the output of `keepfold` commands and of the `--help` screen, the text AI apps read through MCP, and the files in your notes folder. Your own notes, chats and the AI's answers are never translated.
