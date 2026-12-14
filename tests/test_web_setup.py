@@ -616,7 +616,8 @@ def test_local_model_step_installed_models_use_this_one_and_test_and_model_names
     inst = [{"name": "Qwen 3.5 2B", "params": "2B", "size": 2 * 10**9, "runner": "lmstudio", "model": "qwen/qwen3.5-2b"}, {"name": evil, "params": "", "size": None, "runner": "ollama", "model": evil}]
     p = llm_step(base, model={"installed": inst}, test={"done": False, "model": "qwen/qwen3.5-2b", "runner": "lmstudio"})
     out = page(tmp_path, url, sp(p, **{"/api/llm/settings": {}, "/api/llm/test": {"job": True}}), [
-        act(OPEN_ALL), wait(700), ev(RO("#step-llm") + ".slice(0, 2)"), ev("document.querySelectorAll('#step-llm img').length"),
+        # the click goes to the button's centre: wait for the steps' opening animations to end first (a fixed 700 ms missed under load)
+        act(OPEN_ALL), wait(300), until_skip("document.getAnimations().every((a) => a.playState !== 'running' || !isFinite(a.effect.getComputedTiming().endTime))"), ev(RO("#step-llm") + ".slice(0, 2)"), ev("document.querySelectorAll('#step-llm img').length"),
         click(f"#step-llm [aria-label='Use this one: {evil}']"), until_skip("window.__posts.length > 0 && " + TOASTS + ".length > 0", 4000), ev("[window.__posts, " + TOASTS + "]"),
         click("#step-llm [aria-label^='Test: Qwen']"), until_skip("window.__posts.length > 1", 4000), ev("window.__posts.slice(-1)"),
         ev("document.querySelector('#step-llm .pad.soft').textContent"),
