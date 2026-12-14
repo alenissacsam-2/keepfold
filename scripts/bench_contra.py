@@ -269,7 +269,9 @@ def peak_mb() -> float:
     k.GetCurrentProcess.restype = wintypes.HANDLE
     c = C()
     c.cb = ctypes.sizeof(C)
-    ctypes.windll.psapi.GetProcessMemoryInfo(k.GetCurrentProcess(), ctypes.byref(c), c.cb)
+    f = ctypes.windll.psapi.GetProcessMemoryInfo
+    f.argtypes = [wintypes.HANDLE, ctypes.POINTER(C), wintypes.DWORD]
+    f(k.GetCurrentProcess(), ctypes.byref(c), c.cb)
     return c.peak / 2**20
 
 
