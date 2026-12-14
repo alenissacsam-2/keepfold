@@ -1120,7 +1120,9 @@ def capture_line(vault: Vault, events, now: datetime, room: int, mark: bool = Tr
     if not chat_import.enabled():
         return ""
     newest: dict[str, str] = {}
-    for e in events:
+    # a View hands over only its chat_saved rows (indexed); a plain list is walked whole
+    rows = events.of_kinds(("log:chat_saved",)) if isinstance(events, View) else events
+    for e in rows:
         p = e.get("payload")
         if (e.get("kind") == "log" and isinstance(p, dict) and p.get("kind") == "chat_saved"
                 and p.get("auto") and p.get("source") in CAPTURE_APPS):
