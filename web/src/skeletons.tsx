@@ -37,4 +37,7 @@ export const SKELETONS: Partial<Record<SectionId, ReactNode>> = {
   connect: <><Card rows={4} last="3rem" /><Card rows={3} /><Card rows={2} /></>,
   llm: <><Card rows={4} last="4rem" /><Card rows={3} /><Card rows={2} /></>,
   browse: <><Card rows={1} /><Card rows={5} last="9rem" /><Card rows={3} /></>,
+  // R3a: Needs you is a lead line, then its cards; Today's wrap-up is its boards
+  review: <><Lead /><Card rows={2} last="7rem" /><Card rows={2} last="7rem" /></>,
+  tonight: <><Card rows={2} last="3rem" /><Card rows={3} last="3rem" /><Card rows={2} /></>,
 };

@@ -207,7 +207,7 @@ def test_still_true_card_of_a_guess_says_saved_and_a_confirmed_line_says_last_co
         {"page": "preferences", "id": "c-bbbbb", "text": "Uses Vim", "since": "2026-10-20", "ids": ["c-bbbbb"], "guess": True}])
     out = play(tmp_path, url + "#review", [stub("/api/review", v), {"op": "reload"}, READY_CARDS, *OPEN_MORE, N("cards", CARDS)])
     cards = out["n"]["cards"]
-    assert [c[4] for c in cards] == ["Last confirmed 2025-10-01", "Saved 2026-10-20"]
+    assert [c[4] for c in cards] == ["Last confirmed 2025-10-01 Expiring", "Saved 2026-10-20 Expiring"]
     assert [c[1] for c in cards] == ["Still true?"] * 2 and [c[5] for c in cards] == [["Still true", "Retire"]] * 2
     clean(out)
 
@@ -220,7 +220,7 @@ def test_goal_card_is_drawn_in_todays_5_and_left_out_of_the_still_true_board(tmp
     out = play(tmp_path, url + "#review", [stub("/api/review", v), {"op": "reload"}, READY_CARDS, *OPEN_MORE, N("cards", CARDS),
                                            N("empty", "[...document.querySelectorAll('.rc-panel .rgroup')].find((g) => g.querySelector('h2').textContent === 'Still true?').textContent")])
     (only,) = out["n"]["cards"]  # drawn once: Today's 5, not again on the Still true? board
-    assert only[1:5] == ["Still your goal?", "Goals", "Land an internship", "Last confirmed 2026-10-01"] and only[5] == ["Still true", "Retire", "Skip"]
+    assert only[1:5] == ["Still your goal?", "Goals", "Land an internship", "Last confirmed 2026-10-01 Expiring"] and only[5] == ["Still true", "Retire", "Skip"]
     assert out["n"]["empty"].endswith("Nothing to check this month.")
     clean(out)
 
@@ -295,7 +295,7 @@ def test_every_board_of_needs_you_says_when_it_is_empty_and_the_fold_is_remember
     v = view(count=0, more=0, expired=[], receipt_lines=["Forgotten: tabs", "- 2 pages"], guesses=0)
     out = play(tmp_path, url + "#review", [
         stub("/api/review", v), {"op": "reload"}, READY_CARDS,
-        N("done", "(() => { const s = document.querySelector('.rc-done'); return [s.querySelector('h2').textContent, s.querySelector('p').textContent, !!s.querySelector('svg.mascot'), s.querySelector('svg').getAttribute('aria-hidden'), Math.round(s.querySelector('svg').getBoundingClientRect().width), s.className.includes('icard')]; })()"),
+        N("done", "(() => { const s = document.querySelector('.rc-done'); return [s.querySelector('h2').textContent, s.querySelector('p').textContent, !!s.querySelector('svg.mascot'), s.querySelector('svg').getAttribute('aria-hidden'), Math.round(s.querySelector('svg').getBoundingClientRect().width), s.className.includes('icard'), s.querySelector('svg').dataset.state]; })()"),
         N("receipt", "(() => { const b = document.querySelector('#forget-receipt'); return [b.querySelector('h2').textContent, b.querySelector('.board-note').textContent, [...b.querySelectorAll('.rc-receipt, .rc-receipt-list li')].map((p) => p.textContent), b.querySelectorAll('ul').length, Math.round(b.getBoundingClientRect().width)]; })()"),
         N("trigger", "(() => { const t = document.querySelector('.rc-fold-t'); return [t.textContent, t.getAttribute('aria-expanded'), document.querySelectorAll('.rcard').length]; })()"),
         click(".rc-fold-t"), until("!!document.querySelector('.rc-panel[data-open]:not([data-starting-style]) .rgroup')"),
@@ -306,7 +306,7 @@ def test_every_board_of_needs_you_says_when_it_is_empty_and_the_fold_is_remember
         click(".rc-fold-t"), wait(500), N("closed", "[document.querySelector('.rc-fold-t').getAttribute('aria-expanded'), document.querySelectorAll('.rc-panel .rgroup').length]"),
     ])
     n = out["n"]
-    assert n["done"] == ["Done for today", "Nothing else needs you. Keepfold saves and tidies the rest itself.", True, "true", 48, True]
+    assert n["done"] == ["Done for today", "Nothing else needs you. Keepfold saves and tidies the rest itself.", True, "true", 56, True, "sleep"]
     assert n["receipt"][:4] == ["Forgotten", "receipt", ["tabs", "2 pages"], 1]  # N1: no raw "- " and no repeated "Forgotten:"; the list is a ul
     assert n["trigger"] == ["More, only if you want (0)", "false", 0]
     assert [e[0] for e in n["empties"]] == [
@@ -348,7 +348,7 @@ def test_the_other_card_boards_make_their_cards_with_today_s_words_and_calls(tmp
     n = out["n"]
     by = {c[3]: c for c in n["cards"]}
     assert by["Line 1"][1:3] == ["Waiting for your approval", "Preferences, Personal"] and by["Line 1"][4] == "Suggested 2026-11-20"
-    assert by["Old goal"][1:5] == ["Past their end date", "Goals", "Old goal", "Ended 2026-11-01"] and by["Old goal"][5] == ["Retire"]
+    assert by["Old goal"][1:5] == ["Past their end date", "Goals", "Old goal", "Ended 2026-11-01 Expiring"] and by["Old goal"][5] == ["Retire"]
     assert by["Left"][4] == "or: Right (Preferences)" and by["Left"][5] == ["Keep both", "Keep first", "Keep second"]
     assert by["A"][2:5] == ["T1, 2026-01-01, chat", "A", "or: B (T2, 2026-02-02, note), a check"] and by["A"][5] == ["Not a clash", "Both hold", "Open page"]
     assert by["You told 3 chats: Be brief"][2] == "Preferences" and by["You told 2 chats: Use SI"][2] == "Core"
@@ -822,7 +822,8 @@ def test_review_and_tonight_draw_the_night_cards_as_text_in_both_themes(tmp_path
     n = out["n"]
     assert HOSTILE in n["review"][0] and n["reviewEls"] == 0 and n["week"] == "This week" + "Sunday" + week and n["els"] == 0
     assert n["night"][:2] == ["Filed 140 chats", "Linked 12 chats to pages"]
-    assert n["bg"] == ("rgb(39, 36, 33)" if theme == "dark" else "rgb(243, 239, 230)")  # the sheet of each theme
+    # the Night shift card is an IndexCard (R3a, d/tonight.png): paper is --color-sheet in each theme (R2 moved the page's boards from --color-slip to it)
+    assert n["bg"] == ("rgb(42, 39, 35)" if theme == "dark" else "rgb(246, 242, 234)")
     clean(out)
 
 

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { Board } from '../Board';
+import { Card } from './card';
 import Button from '../Button';
 import { setReview } from '../actions';
 import { act, Group, MoreFold, ReviewCard, skipped, TodayBoard, useCardRoot } from '../cards';
 import { putSection } from '../lifecycle';
 import { ChatCard, makers, todayCards } from '../makers';
+import { show } from '../route';
 import type { Screen } from '../screens';
+import { chipped, Lead, VocabLegend, vocabOf } from './r3a';
 
 /** The Forgotten receipt: the server's lines as text; a leading "- " becomes a list item and the "Forgotten:" the heading already says is dropped. */
 function Receipt({ lines }: { lines: string[] }) {
@@ -50,26 +52,33 @@ function Needs({ d }: { d: any }) {
       Approve all
     </Button>
   ) : undefined;
+  const today = todayCards(d, m).map(chipped);
+  // the legend stays on the page while any chip is: one Today's 5 shows, or a card the fold holds
+  const chips = today.some((c) => vocabOf(c)) || (d.expired || []).length + stale.length > 0 || pending.some((p) => vocabOf(m.pending(p)));
   return (
     <div ref={root}>
+      {d.count > 0 && <Lead><b>{d.count}</b> {d.count === 1 ? 'needs' : 'need'} you. Clear {d.count === 1 ? 'it' : 'them'} and the box sleeps.</Lead>}
+      {chips && <VocabLegend />}
       {lines.length > 0 && (
-        <Board title="Forgotten" note="receipt" id="forget-receipt">
+        <Card title="Forgotten" note="receipt" id="forget-receipt">
           <Receipt lines={lines} />
-        </Board>
+        </Card>
       )}
-      <TodayBoard cards={todayCards(d, m)} guesses={Number(d.guesses) || 0} />
+      <TodayBoard cards={today} guesses={Number(d.guesses) || 0} extra={today.length === 0 ? (
+        <div className="rc-extra"><Button variant="quiet" onClick={() => show('tonight', true)}>Open today’s wrap-up</Button></div>
+      ) : undefined} />
       <MoreFold n={folded}>
         <Group title="From your chats" note={n(d.night)} empty="Nothing from your chats yet. Decisions and projects the Night shift finds in your chats wait here the morning after.">
           {(d.night || []).map((p: any) => <ReviewCard key={p.pid} c={m.night(p)} />)}
         </Group>
         <Group title="Waiting for your approval" note={String(pending.length)} empty="Nothing is waiting.">
-          {pending.map((p) => <ReviewCard key={p.key} c={m.pending(p)} />)}
+          {pending.map((p) => <ReviewCard key={p.key} c={chipped(m.pending(p))} />)}
         </Group>
         <Group title="Past their end date" note={n(d.expired)} empty="No line is past its end date.">
-          {(d.expired || []).map((x: any) => <ReviewCard key={x.id} c={m.expired(x)} />)}
+          {(d.expired || []).map((x: any) => <ReviewCard key={x.id} c={chipped(m.expired(x))} />)}
         </Group>
         <Group title="Still true?" note={String(stale.length)} empty="Nothing to check this month.">
-          {stale.map((x) => <ReviewCard key={x.id} c={m.stale(x)} />)}
+          {stale.map((x) => <ReviewCard key={x.id} c={chipped(m.stale(x))} />)}
         </Group>
         <Group title="Rarely reach your apps: still worth keeping?" note={String(crowded.length)} empty="No line is crowded out.">
           {crowded.map((x) => <ReviewCard key={x.id} c={m.crowded(x)} />)}

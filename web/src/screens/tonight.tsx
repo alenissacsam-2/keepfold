@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Board, Row, State } from '../Board';
+import { Row, State } from '../Board';
+import NewTodayDot from '../NewTodayDot';
+import { Card, Empty } from './card';
+import { chipped } from './r3a';
 import Button from '../Button';
 import { job, post, setReview, undoReceipt, type Receipt } from '../actions';
 import { api } from '../api';
@@ -24,7 +27,13 @@ const hhmm = (s: number) => {
 function Today({ d }: { d: any }) {
   const c = d.counts;
   const empty = !d.pulse.some((x: any) => x.n);
-  if (empty) return <p className="rc-empty">Nothing recorded today yet.</p>;
+  if (empty) {
+    return (
+      <Empty kind="first" action={<Button onClick={() => show('connect', true)}>Connect an AI app</Button>}>
+        <span className="rc-empty">Nothing recorded today yet.</span> What an AI app saves shows here.
+      </Empty>
+    );
+  }
   const s = (n: number) => (n === 1 ? '' : 's');
   const figs: [number, string][] = [
     [c.added, `page${s(c.added)} added`], [c.changed, `page${s(c.changed)} changed`],
@@ -89,7 +98,7 @@ function Night({ d }: { d: any }) {
     };
   }, [d.night]);
   const n = d.night || { events: [] };
-  if (!c) return <Board title={n.title || 'Night shift'} note={n.day}><p className="pad"><State s="off" word="Loading…" /></p></Board>;
+  if (!c) return <Card title={n.title || 'Night shift'} note={n.day}><p className="pad"><State s="off" word="Loading…" /></p></Card>;
   const week = c.letter && c.letter.week;
   const live = n.events.reduce((k: number, e: any) => k + e.in_effect, 0);
   const undo = () => {
@@ -106,8 +115,8 @@ function Night({ d }: { d: any }) {
   };
   return (
     <>
-      {week && <Board title="This week" note="Sunday"><p className="pad">{week.text}</p></Board>}
-      <Board title={n.title || 'Night shift'} note={n.day}>
+      {week && <Card title="This week" note="Sunday"><p className="pad">{week.text}</p></Card>}
+      <Card title={n.title || 'Night shift'} note={n.day}>
         {n.events.length === 0 && <p className="rc-empty pad">Nothing from last night. When the Night shift files or reads your chats, it shows here the next morning.</p>}
         {n.events.map((e: any) => (
           <Row key={e.id} title={(NIGHT_DID[e.kind] || ((k: number) => `Made ${plural(k, 'change')}`))(e.n)} value={e.time}
@@ -119,7 +128,7 @@ function Night({ d }: { d: any }) {
           </div>
         )}
         {c.health && c.health.passes ? c.health.passes.map(passRow) : <p className="pad"><State s="bad" word="Step health is not available right now." /></p>}
-      </Board>
+      </Card>
     </>
   );
 }
@@ -127,7 +136,7 @@ function Night({ d }: { d: any }) {
 /* ---- What AI apps learned today: one group per client, Undo for the session is a job ---- */
 function Learned({ d }: { d: any }) {
   return (
-    <Board title="What AI apps learned today" note={String(d.learned.reduce((k: number, g: any) => k + g.rows.length, 0))}>
+    <Card title="What AI apps learned today" note={String(d.learned.reduce((k: number, g: any) => k + g.rows.length, 0))}>
       {d.learned.length === 0 && <p className="rc-empty pad">No AI app saved anything today.</p>}
       {d.learned.map((g: any) => (
         <div key={g.session} role="group" aria-label={`${g.client}: ${plural(g.rows.length, 'change')}`}>
@@ -143,7 +152,7 @@ function Learned({ d }: { d: any }) {
           {g.rows.map((x: any, i: number) => <Row key={i} title={x.text} value={x.id} sub={x.time} />)}
         </div>
       ))}
-    </Board>
+    </Card>
   );
 }
 
@@ -172,7 +181,7 @@ function Saves({ dep }: { dep: unknown }) {
         actions={r.undone ? null : <Button aria-label={`Undo: ${r.text}`} onClick={() => undoReceipt(r)}>Undo</Button>} />
     ));
   }
-  return <Board title="Saves">{body}</Board>;
+  return <Card title="Saves">{body}</Card>;
 }
 
 function Tonight({ d }: { d: any }) {
@@ -183,10 +192,12 @@ function Tonight({ d }: { d: any }) {
   // a review answer replaces the view's `review` and draws again (app.js act())
   const cx = useMemo(() => ({ commit: (r: unknown) => putSection('tonight', { ...(peekSection('tonight') as object), review: r }) }), []);
   const paused: { label: string }[] = rv.paused || [];
+  const recorded = Number(d.counts?.recorded) || 0;
   return (
     <div ref={root}>
-      <Board title="Today" note={d.day}><Today d={d} /></Board>
-      <TodayBoard cards={todayCards(rv, makers(cx))} guesses={Number(rv.guesses) || 0} extra={
+      {recorded > 0 && <div className="r3a-new"><NewTodayDot>{`${plural(recorded, 'thing')} recorded by AI apps today`}</NewTodayDot></div>}
+      <Card title="Today" note={d.day}><Today d={d} /></Card>
+      <TodayBoard cards={todayCards(rv, makers(cx)).map(chipped)} guesses={Number(rv.guesses) || 0} extra={
         <div className="rc-extra">
           <Button variant="quiet" onClick={() => show('review', true)}>Open Needs you</Button>
           {paused.length > 0 && <p className="rc-empty">{`Needs you stopped offering ${paused.map((p) => p.label).join(', ')}; Status has Resume.`}</p>}
@@ -195,11 +206,11 @@ function Tonight({ d }: { d: any }) {
       <Learned d={d} />
       <Saves dep={d} />
       {d.studies !== false && (
-        <Board title="Tomorrow" note={d.tomorrow_day}>
+        <Card title="Tomorrow" note={d.tomorrow_day}>
           {d.tomorrow.length === 0 && <p className="rc-empty pad">Nothing due tomorrow.</p>}
           {d.tomorrow.map((x: any, i: number) => <Row key={i} title={x.title} value={x.subject} />)}
           {d.tomorrow.length > 0 && <p className="pad rc-empty">A 2-minute cold check tomorrow: ask any AI app <code>/keepfold review</code>.</p>}
-        </Board>
+        </Card>
       )}
     </div>
   );

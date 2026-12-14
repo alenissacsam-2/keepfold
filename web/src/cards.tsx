@@ -299,7 +299,7 @@ export function TodayBoard({ cards, guesses, extra }: { cards: CardSpec[]; guess
     return (
       <>
         <IndexCard as="section" className="rc-done" aria-labelledby="today5-h">
-          <Mascot state="idle" size={48} />
+          <Mascot state="sleep" size={56} />
           <div>
             <h2 id="today5-h">Done for today</h2>
             {gs && <span className="board-note">{gs}</span>}
