@@ -160,8 +160,9 @@ def check_table(code: str, table: dict, known: set[str], gloss: list[dict]) -> l
                 continue
             en = BRACES.sub("", k.split("::", 1)[-1])  # "{topic}" is a value, not the word
             hit = (en.lower() == g["en"].lower() if g.get("whole")
-                   else re.search(rf"\b{re.escape(g['en'])}\b", en, re.I))
-            if hit and g[code] not in text:
+                   else re.search(rf"\b{re.escape(g['en'])}\b", en, 0 if g.get("case") else re.I))
+            # Malayalam inflects on the stem: പേജ് -> പേജുകൾ, സ്വകാര്യം -> സ്വകാര്യ
+            if hit and g[code].rstrip("\u0d4d\u0d02") not in text:
                 bad.append(f"8: glossary {g['en']!r} in {k!r}")
     return bad
 
