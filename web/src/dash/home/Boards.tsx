@@ -6,12 +6,14 @@ import { feedItems, feedKey, fmtDay, fmtMonth, hhmm, isDay, loopPrompt } from '.
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Home's plain boards: a title, rows (at most as many as today), one empty sentence, a link to the rest.
-export function BoardList({ id, title, rows, cap, empty, more }: {
-  id: string; title: string; rows: ReactNode[]; cap: number; empty: string; more?: { where: string; section: 'study' | 'ideas' | 'library' | 'timeline' };
+export function BoardList({ id, title, rows, cap, empty, cleared, more }: {
+  id: string; title: string; rows: ReactNode[]; cap: number; empty: string; cleared?: string; more?: { where: string; section: 'study' | 'ideas' | 'library' | 'timeline' };
 }) {
+  const had = useRef(false); // rows were here and are gone: the quiet line, not the first-use one
+  if (rows.length) had.current = true;
   return (
     <Board id={id} title={title}>
-      {!rows.length && <Empty>{empty}</Empty>}
+      {!rows.length && <Empty>{had.current && cleared ? cleared : empty}</Empty>}
       {rows.slice(0, cap)}
       {more && rows.length > cap && <More n={rows.length - cap} where={more.where} section={more.section} />}
     </Board>
