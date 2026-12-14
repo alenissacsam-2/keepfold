@@ -7,7 +7,7 @@
     "dir": "ltr",
     "script": "indic",
     "status": "machine draft",
-    "coverage": "partial",
+    "coverage": "full",
     "plural_one": [
       1
     ],
@@ -381,7 +381,7 @@
   "Downloaded and checked. Keepfold closes, installs it and reopens.": "ഡൗൺലോഡ് ചെയ്ത് പരിശോധിച്ചു. Keepfold അടച്ച് ഇൻസ്റ്റാൾ ചെയ്ത് വീണ്ടും തുറക്കും.",
   "Downloaded in {runner}": "{runner}-ൽ ഡൗൺലോഡ് ചെയ്തത്",
   "Downloading {name}": "{name} ഡൗൺലോഡ് ചെയ്യുന്നു",
-  "Downloads it here with progress (Cancel stops it), then sends one made-up sentence and turns the local model on when it answers.": "പുരോഗതി കാണിച്ചുകൊണ്ട് ഇവിടെ ഡൗൺലോഡ് ചെയ്യും (റദ്ദാക്കുക എന്നത് നിർത്തും), പിന്നെ ഒരു സാങ്കൽപ്പിക വാക്യം അയക്കും; മറുപടി വന്നാൽ ലോക്കൽ മോഡൽ ഓൺ ആക്കും.",
+  "Downloads it here with progress (Cancel stops it), then sends one made-up sentence and turns the local model on when it answers.": "പുരോഗതി കാണിച്ചുകൊണ്ട് ഇവിടെ ഡൗൺലോഡ് ചെയ്യും (റദ്ദാക്കുക അമർത്തിയാൽ നിൽക്കും), പിന്നെ ഒരു സാങ്കൽപ്പിക വാക്യം അയക്കും; മറുപടി വന്നാൽ ലോക്കൽ മോഡൽ ഓൺ ആക്കും.",
   "Drawn on this computer.": "ഈ കമ്പ്യൂട്ടറിൽ വരച്ചത്.",
   "Drop the file here": "ഫയൽ ഇവിടെ ഡ്രോപ്പ് ചെയ്യൂ",
   "Drop to attach": "അറ്റാച്ച് ചെയ്യാൻ ഡ്രോപ്പ് ചെയ്യൂ",
@@ -681,7 +681,7 @@
   "Keepfold keeps at most {max} rules. Remove one under {where}, then try again.": "Keepfold പരമാവധി {max} നിയമങ്ങൾ സൂക്ഷിക്കും. {where}-ന് കീഴിൽ ഒന്ന് നീക്കി വീണ്ടും ശ്രമിക്കൂ.",
   "Keepfold keeps what you tell it in a folder on this computer. You own it. Only what an AI app you connect asks for leaves this computer.": "നിങ്ങൾ പറയുന്നത് Keepfold ഈ കമ്പ്യൂട്ടറിലെ ഒരു ഫോൾഡറിൽ സൂക്ഷിക്കും. അത് നിങ്ങളുടേതാണ്. നിങ്ങൾ ബന്ധിപ്പിക്കുന്ന AI ആപ്പ് ചോദിക്കുന്നത് മാത്രമേ ഈ കമ്പ്യൂട്ടറിന് പുറത്ത് പോകൂ.",
   "Keepfold looked in {path} and found nothing. Nothing was changed. The folder may have moved, or its drive may be unplugged.": "Keepfold {path}-ൽ നോക്കിയിട്ട് ഒന്നും കണ്ടില്ല. ഒന്നും മാറ്റിയിട്ടില്ല. ഫോൾഡർ മാറ്റിയിരിക്കാം, അല്ലെങ്കിൽ അതിന്റെ ഡ്രൈവ് വിച്ഛേദിച്ചിരിക്കാം.",
-  "Keepfold never asks for the key itself and never stores it. Set the variable yourself as below, then click Quit (top right). {reopen}": "Keepfold കീ ഒരിക്കലും ചോദിക്കില്ല, സൂക്ഷിക്കുകയുമില്ല. വേരിയബിൾ താഴെ പറയുന്നത് പോലെ നിങ്ങൾ തന്നെ സെറ്റ് ചെയ്യൂ, എന്നിട്ട് Quit ക്ലിക്ക് ചെയ്യൂ (മുകളിൽ വലത്). {reopen}",
+  "Keepfold never asks for the key itself and never stores it. Set the variable yourself as below, then click Quit (top right). {reopen}": "Keepfold കീ ഒരിക്കലും ചോദിക്കില്ല, സൂക്ഷിക്കുകയുമില്ല. വേരിയബിൾ താഴെ പറയുന്നത് പോലെ നിങ്ങൾ തന്നെ സെറ്റ് ചെയ്യൂ, എന്നിട്ട് ക്വിറ്റ് ക്ലിക്ക് ചെയ്യൂ (മുകളിൽ വലത്). {reopen}",
   "Keepfold now uses {path}.": "Keepfold ഇപ്പോൾ {path} ഉപയോഗിക്കുന്നു.",
   "Keepfold now uses {vault}.": "Keepfold ഇപ്പോൾ {vault} ഉപയോഗിക്കുന്നു.",
   "Keepfold now uses {vault}. Your AI apps still use your old folder. Open Connect AI apps and click Apply to move them.": "Keepfold ഇപ്പോൾ {vault} ഉപയോഗിക്കുന്നു. നിങ്ങളുടെ AI ആപ്പുകൾ ഇപ്പോഴും പഴയ ഫോൾഡർ ഉപയോഗിക്കുന്നു. അവയെ മാറ്റാൻ AI ആപ്പുകൾ ബന്ധിപ്പിക്കുക തുറന്ന് പ്രയോഗിക്കുക ക്ലിക്ക് ചെയ്യൂ.",
@@ -1866,5 +1866,587 @@
   "exam": "പരീക്ഷ",
   "failed": "പരാജയപ്പെട്ടു",
   "file": "ഫയൽ",
-  "finished": "പൂർത്തിയായി"
+  "finished": "പൂർത്തിയായി",
+  "first time: {title} ({src})": "ആദ്യ തവണ: {title} ({src})",
+  "for ChatGPT, Gemini and other web chats": "ChatGPT, Gemini, മറ്റ് വെബ് ചാറ്റുകൾ എന്നിവയ്ക്ക്",
+  "found": "കണ്ടെത്തി",
+  "from your data": "നിങ്ങളുടെ ഡാറ്റയിൽ നിന്ന്",
+  "from your syllabus": "നിങ്ങളുടെ സിലബസിൽ നിന്ന്",
+  "from {chats}": "{chats}-ൽ നിന്ന്",
+  "from {month}": "{month} മുതൽ",
+  "from {range}": "{range} മുതൽ",
+  "from {range}, then retired": "{range} മുതൽ, പിന്നീട് അവസാനിപ്പിച്ചു",
+  "history": "ഹിസ്റ്ററി",
+  "hours while Keepfold runs (0 = off)": "Keepfold പ്രവർത്തിക്കുമ്പോൾ മണിക്കൂർ (0 = ഓഫ്)",
+  "imported {count} on {date}": "{date}-ന് {count} ഇംപോർട്ട് ചെയ്തു",
+  "in the section tabs: move between sections": "വിഭാഗ ടാബുകളിൽ: വിഭാഗങ്ങൾക്കിടയിൽ നീങ്ങുക",
+  "indexed {n}": "ഇൻഡെക്സ് ചെയ്തത് {n}",
+  "installed, not running": "ഇൻസ്റ്റാൾ ചെയ്തു, പ്രവർത്തിക്കുന്നില്ല",
+  "items across {span}": "{span} കാലയളവിലെ ഇനങ്ങൾ",
+  "journal": "ഡയറി",
+  "journal lines": "ഡയറി വരികൾ",
+  "last import {date}": "അവസാന ഇംപോർട്ട് {date}",
+  "last time: {title} ({src})": "കഴിഞ്ഞ തവണ: {title} ({src})",
+  "learning, project and communication preferences, for a research collaboration chat": "ഗവേഷണ സഹകരണ ചാറ്റിനുള്ള പഠനം, പ്രോജക്ട്, ആശയവിനിമയ ഇഷ്ടങ്ങൾ",
+  "less than an hour ago": "ഒരു മണിക്കൂറിൽ താഴെ മുൻപ്",
+  "macOS: add this line to ~/.zshrc, then open a new terminal.": "macOS: ഈ വരി ~/.zshrc-ൽ ചേർത്ത ശേഷം ഒരു പുതിയ ടെർമിനൽ തുറക്കൂ.",
+  "machine draft": "മെഷീൻ ഡ്രാഫ്റ്റ്",
+  "matches": "പൊരുത്തങ്ങൾ",
+  "mentions": "പരാമർശങ്ങൾ",
+  "model {model}": "മോഡൽ {model}",
+  "month::Apr": "ഏപ്രി",
+  "month::Aug": "ഓഗ",
+  "month::Dec": "ഡിസം",
+  "month::Feb": "ഫെബ്രു",
+  "month::Jan": "ജനു",
+  "month::Jul": "ജൂലൈ",
+  "month::Jun": "ജൂൺ",
+  "month::Mar": "മാർ",
+  "month::May": "മേയ്",
+  "month::Nov": "നവം",
+  "month::Oct": "ഒക്ടോ",
+  "month::Sep": "സെപ്തം",
+  "never": "ഒരിക്കലുമില്ല",
+  "never imported": "ഒരിക്കലും ഇംപോർട്ട് ചെയ്തിട്ടില്ല",
+  "newest first": "പുതിയത് ആദ്യം",
+  "no answer": "ഉത്തരം ഇല്ല",
+  "no date": "തീയതി ഇല്ല",
+  "no pages": "പേജുകൾ ഇല്ല",
+  "no refresh scheduled": "പുതുക്കൽ ഷെഡ്യൂൾ ചെയ്തിട്ടില്ല",
+  "none": "ഒന്നുമില്ല",
+  "none blocked": "ഒന്നും തടഞ്ഞിട്ടില്ല",
+  "none chosen": "ഒന്നും തിരഞ്ഞെടുത്തിട്ടില്ല",
+  "not downloaded": "ഡൗൺലോഡ് ചെയ്തിട്ടില്ല",
+  "not found": "കണ്ടെത്തിയില്ല",
+  "not installed": "ഇൻസ്റ്റാൾ ചെയ്തിട്ടില്ല",
+  "not running": "പ്രവർത്തിക്കുന്നില്ല",
+  "not yet": "ഇതുവരെ ഇല്ല",
+  "note": "നോട്ട്",
+  "notes": "നോട്ടുകൾ",
+  "notes folder {folder}": "നോട്ട്സ് ഫോൾഡർ {folder}",
+  "nothing": "ഒന്നുമില്ല",
+  "now": "ഇപ്പോൾ",
+  "off": "ഓഫ്",
+  "on": "ഓൺ",
+  "on {date}": "{date}-ന്",
+  "on, port {port}": "ഓൺ, പോർട്ട് {port}",
+  "only {name}": "{name} മാത്രം",
+  "open loops, decisions to revisit, ideas coming back and recent notes": "തുറന്ന ലൂപ്പുകൾ, വീണ്ടും നോക്കേണ്ട തീരുമാനങ്ങൾ, തിരിച്ചുവരുന്ന ആശയങ്ങൾ, സമീപകാല നോട്ടുകൾ",
+  "or: {line} ({where})": "അല്ലെങ്കിൽ: {line} ({where})",
+  "page added | pages added": {
+    "one": "പേജ് ചേർത്തു",
+    "other": "പേജുകൾ ചേർത്തു"
+  },
+  "page changed | pages changed": {
+    "one": "പേജ് മാറ്റി",
+    "other": "പേജുകൾ മാറ്റി"
+  },
+  "pages": "പേജുകൾ",
+  "pages by the day they were written, month by month": "പേജുകൾ എഴുതിയ ദിവസം അനുസരിച്ച്, മാസം തോറും",
+  "pages under {title}": "{title}-ന് കീഴിലെ പേജുകൾ",
+  "partial": "ഭാഗികം",
+  "past its end date or due for a check within 14 days.": "അവസാന തീയതി കഴിഞ്ഞതോ 14 ദിവസത്തിനുള്ളിൽ പരിശോധന വേണ്ടതോ.",
+  "plan past its deadline, {day}": "പ്ലാൻ ഡെഡ്‌ലൈൻ കഴിഞ്ഞു, {day}",
+  "preferences": "ഇഷ്ടങ്ങൾ",
+  "presets, then switches and sliders for each part of the brain; Esc closes it": "പ്രീസെറ്റുകൾ, പിന്നെ ബ്രെയിനിന്റെ ഓരോ ഭാഗത്തിനും സ്വിച്ചുകളും സ്ലൈഡറുകളും; Esc ഇത് അടയ്ക്കും",
+  "private": "സ്വകാര്യം",
+  "processed {when}": "പ്രോസസ്സ് ചെയ്തത് {when}",
+  "refresh due today": "ഇന്ന് പുതുക്കണം",
+  "refresh in {n} day | refresh in {n} days": {
+    "one": "{n} ദിവസത്തിൽ പുതുക്കണം",
+    "other": "{n} ദിവസത്തിൽ പുതുക്കണം"
+  },
+  "result not out, taken {day}": "ഫലം വന്നിട്ടില്ല, {day}-ന് എഴുതി",
+  "running": "പ്രവർത്തിക്കുന്നു",
+  "saved AI chats": "സേവ് ചെയ്ത AI ചാറ്റുകൾ",
+  "search pages, sections and commands": "പേജുകൾ, വിഭാഗങ്ങൾ, കമാൻഡുകൾ എന്നിവ തിരയുക",
+  "served by {tool}, {when}": "{tool} നൽകിയത്, {when}",
+  "served {n} time | served {n} times": {
+    "one": "{n} തവണ നൽകി",
+    "other": "{n} തവണ നൽകി"
+  },
+  "since {day}": "{day} മുതൽ",
+  "stopped": "നിർത്തി",
+  "stopped early": "നേരത്തെ നിർത്തി",
+  "stopped: needs its passphrase": "നിർത്തി: പാസ്‌ഫ്രേസ് വേണം",
+  "stopped: needs setup": "നിർത്തി: സെറ്റപ്പ് വേണം",
+  "stopped: needs the search model": "നിർത്തി: സെർച്ച് മോഡൽ വേണം",
+  "stopped: needs the speech model": "നിർത്തി: സ്പീച്ച് മോഡൽ വേണം",
+  "stopped: no backup yet": "നിർത്തി: ബാക്കപ്പ് ഇതുവരെ ഇല്ല",
+  "story": "സ്റ്റോറി",
+  "study": "പഠനം",
+  "study events": "പഠന ഇവന്റുകൾ",
+  "switch sections": "വിഭാഗങ്ങൾ മാറുക",
+  "the bar is {bar} of {total}": "ബാർ {total}-ൽ {bar} ആണ്",
+  "thing recorded by AI apps | things recorded by AI apps": {
+    "one": "AI ആപ്പുകൾ രേഖപ്പെടുത്തിയ കാര്യം",
+    "other": "AI ആപ്പുകൾ രേഖപ്പെടുത്തിയ കാര്യങ്ങൾ"
+  },
+  "thinking…": "ചിന്തിക്കുന്നു…",
+  "this page": "ഈ പേജ്",
+  "today": "ഇന്ന്",
+  "topic pages found": "കണ്ടെത്തിയ വിഷയം പേജുകൾ",
+  "touched in the last 7 days.": "കഴിഞ്ഞ 7 ദിവസത്തിൽ തൊട്ടത്.",
+  "undated": "തീയതി ഇല്ലാത്തത്",
+  "visits": "സന്ദർശനങ്ങൾ",
+  "website": "വെബ്സൈറ്റ്",
+  "what Keepfold knows about you, lines waiting for your yes, and your me/ pages": "Keepfold-ന് നിങ്ങളെക്കുറിച്ച് അറിയാവുന്നത്, നിങ്ങളുടെ സമ്മതത്തിനായി കാത്തിരിക്കുന്ന വരികൾ, നിങ്ങളുടെ me/ പേജുകൾ",
+  "what each AI app may read": "ഓരോ AI ആപ്പ് എന്ത് വായിക്കാം",
+  "what is due today, what is coming, open loops and what changed this week": "ഇന്ന് എന്ത് വേണം, എന്ത് വരാനുണ്ട്, തുറന്ന ലൂപ്പുകൾ, ഈ ആഴ്ച എന്ത് മാറി",
+  "what the answer said": "ഉത്തരം എന്ത് പറഞ്ഞു",
+  "wrong": "തെറ്റ്",
+  "yesterday": "ഇന്നലെ",
+  "you confirmed": "നിങ്ങൾ സ്ഥിരീകരിച്ചത്",
+  "your local model": "നിങ്ങളുടെ ലോക്കൽ മോഡൽ",
+  "your study plans, learning states, the plan, readiness for tests, mistakes and weekly answers": "നിങ്ങളുടെ പഠന പ്ലാനുകൾ, പഠന നിലകൾ, പ്ലാൻ, ടെസ്റ്റുകൾക്കുള്ള തയ്യാറെടുപ്പ്, തെറ്റുകൾ, ആഴ്ചയിലെ ഉത്തരങ്ങൾ",
+  "{answer}: {title}": "{answer} – {title}",
+  "{app}, a new chat": "{app}, ഒരു പുതിയ ചാറ്റ്",
+  "{at} of {n}": "{n}-ൽ {at}",
+  "{at}: {line}": "{at} – {line}",
+  "{a} and {b}": "{a}, {b}",
+  "{a} of {b} {unit}": "{b} {unit}-ൽ {a}",
+  "{a} {ua} of {b} {ub}": "{b} {ub}-ൽ {a} {ua}",
+  "{client} asked Keepfold about you at {time} and got {n} line. | {client} asked Keepfold about you at {time} and got {n} lines.": {
+    "one": "{time}-ന് {client} നിങ്ങളെക്കുറിച്ച് Keepfold-നോട് ചോദിച്ച് {n} വരി നേടി.",
+    "other": "{time}-ന് {client} നിങ്ങളെക്കുറിച്ച് Keepfold-നോട് ചോദിച്ച് {n} വരികൾ നേടി."
+  },
+  "{client} asked Keepfold and got {n} line. A second app knows you. | {client} asked Keepfold and got {n} lines. A second app knows you.": {
+    "one": "{client} Keepfold-നോട് ചോദിച്ച് {n} വരി നേടി. രണ്ടാമത്തെ ആപ്പിന് നിങ്ങളെ അറിയാം.",
+    "other": "{client} Keepfold-നോട് ചോദിച്ച് {n} വരികൾ നേടി. രണ്ടാമത്തെ ആപ്പിന് നിങ്ങളെ അറിയാം."
+  },
+  "{client} asked Keepfold at {time} and got {n} line. | {client} asked Keepfold at {time} and got {n} lines.": {
+    "one": "{time}-ന് {client} Keepfold-നോട് ചോദിച്ച് {n} വരി നേടി.",
+    "other": "{time}-ന് {client} Keepfold-നോട് ചോദിച്ച് {n} വരികൾ നേടി."
+  },
+  "{client} connected. {heard}": "{client} ബന്ധിപ്പിച്ചു. {heard}",
+  "{client} last asked Keepfold on {day} and got {n} line. | {client} last asked Keepfold on {day} and got {n} lines.": {
+    "one": "{client} അവസാനം Keepfold-നോട് ചോദിച്ചത് {day}-ന്, {n} വരി നേടി.",
+    "other": "{client} അവസാനം Keepfold-നോട് ചോദിച്ചത് {day}-ന്, {n} വരികൾ നേടി."
+  },
+  "{client} read {n} pages in 15 minutes {when}. Chats rarely need that many. If you didn't ask for it, narrow what it reads below, or remove the app under Connect.": "{when} 15 മിനിറ്റിൽ {client} {n} പേജുകൾ വായിച്ചു. ചാറ്റുകൾക്ക് അത്രയും അപൂർവ്വമായേ വേണ്ടൂ. നിങ്ങൾ ചോദിച്ചിട്ടില്ലെങ്കിൽ, അത് വായിക്കുന്നത് താഴെ ചുരുക്കൂ, അല്ലെങ്കിൽ ബന്ധിപ്പിക്കുക എന്നതിന് കീഴിൽ നിന്ന് ആപ്പ് നീക്കൂ.",
+  "{client}: {changes}": "{client} – {changes}",
+  "{days} with dated pages": "തീയതിയുള്ള പേജുകളുള്ള {days}",
+  "{day}, {pages}": "{day} – {pages}",
+  "{day}, {title}": "{day} – {title}",
+  "{day}, {title}, replaced by {by}": "{day} – {title}, {by} മാറ്റി",
+  "{day}, {title}, {status}": "{day} – {title}, {status}",
+  "{done} done, {left} left": "{done} കഴിഞ്ഞു, {left} ബാക്കി",
+  "{done} of {n} still in place": "{n}-ൽ {done} ഇപ്പോഴും അതേപടി",
+  "{file}, from {host}": "{file}, {host}-ൽ നിന്ന്",
+  "{found} found, {on} connected": "{found} കണ്ടെത്തി, {on} ബന്ധിപ്പിച്ചു",
+  "{from} to {to}": "{from} മുതൽ {to} വരെ",
+  "{from} to {until}": "{from} മുതൽ {until} വരെ",
+  "{from}–{to}: {events}": "{from}–{to} – {events}",
+  "{greeting}, {name}": "{greeting}, {name}!",
+  "{greeting}. Here is everything Keepfold can do.": "{greeting}. Keepfold-ന് ചെയ്യാൻ കഴിയുന്നതെല്ലാം ഇതാ.",
+  "{hw}: {model} suits it": "{hw}: ഇതിന് {model} ചേരും",
+  "{id} board": "{id} ബോർഡ്",
+  "{id} {question}, {why}. Answer: {answer}": "{id} {question}, {why}. ഉത്തരം: {answer}",
+  "{kept} you changed since stayed as you made them.": "അതിനു ശേഷം നിങ്ങൾ മാറ്റിയ {kept} നിങ്ങൾ ചെയ്തത് പോലെ തന്നെ നിന്നു.",
+  "{key} is taken by another app. Pick another.": "{key} മറ്റൊരു ആപ്പ് എടുത്തിട്ടുണ്ട്. മറ്റൊന്ന് തിരഞ്ഞെടുക്കൂ.",
+  "{kind} {n}": "{kind} നമ്പർ {n}",
+  "{label}: {title}": "{label} – {title}",
+  "{matches}. Also searched: {list}": "{matches}. ഇതും തിരഞ്ഞു: {list}",
+  "{model} is set up; LM Studio loads it into memory when you ask. To turn it off: {link}.": "{model} സെറ്റപ്പ് ചെയ്തിട്ടുണ്ട്; നിങ്ങൾ ചോദിക്കുമ്പോൾ LM Studio അത് മെമ്മറിയിലേക്ക് ലോഡ് ചെയ്യും. ഓഫ് ചെയ്യാൻ: {link}.",
+  "{mode} mode ({key} in the brain)": "{mode} മോഡ് (ബ്രെയിനിൽ {key})",
+  "{name} (not found now)": "{name} (ഇപ്പോൾ കണ്ടെത്തിയില്ല)",
+  "{name} (not found)": "{name} (കണ്ടെത്തിയില്ല)",
+  "{name} (pid {pid})": "{name} (പിഐഡി {pid})",
+  "{name} closes and opens again, so it sees Keepfold. {extra}": "{name} അടച്ച് വീണ്ടും തുറക്കും, അങ്ങനെ അത് Keepfold കാണും. {extra}",
+  "{name} did not finish. Check again, then copy the details under Something not working?": "{name} പൂർത്തിയായില്ല. വീണ്ടും പരിശോധിച്ച ശേഷം “എന്തെങ്കിലും പ്രവർത്തിക്കുന്നില്ലേ?” എന്നതിന് കീഴിൽ വിവരങ്ങൾ കോപ്പി ചെയ്യൂ.",
+  "{name} export in Downloads": "ഡൗൺലോഡ്സിൽ {name} എക്സ്പോർട്ട്",
+  "{name} finished.": "{name} പൂർത്തിയായി.",
+  "{name} is not set for this app.": "ഈ ആപ്പിന് {name} സെറ്റ് ചെയ്തിട്ടില്ല.",
+  "{name} is open. It needs to restart to see Keepfold.": "{name} തുറന്നിരിക്കുന്നു. Keepfold കാണാൻ അത് റീസ്റ്റാർട്ട് ചെയ്യണം.",
+  "{name} is set for this app.": "ഈ ആപ്പിന് {name} സെറ്റ് ചെയ്തിട്ടുണ്ട്.",
+  "{name} is under way.": "{name} നടക്കുന്നു.",
+  "{name} pack size": "{name} പാക്കിന്റെ വലുപ്പം",
+  "{name} pack text": "{name} പാക്ക് ടെക്സ്റ്റ്",
+  "{name} preferences": "{name} ഇഷ്ടങ്ങൾ",
+  "{name} restarted.": "{name} റീസ്റ്റാർട്ട് ചെയ്തു.",
+  "{name} was cancelled. Nothing was changed; run it again any time.": "{name} റദ്ദാക്കി. ഒന്നും മാറ്റിയിട്ടില്ല; എപ്പോൾ വേണമെങ്കിലും വീണ്ടും റൺ ചെയ്യാം.",
+  "{name}, opens a website": "{name}, വെബ്സൈറ്റ് തുറക്കും",
+  "{name}: done.": "{name} – കഴിഞ്ഞു.",
+  "{name}: failed.": "{name} – പരാജയപ്പെട്ടു.",
+  "{name}: who may read it": "{name} – ആർക്ക് വായിക്കാം",
+  "{name}: {word}": "{name} – {word}",
+  "{name}… {line}": "{name}… – {line}",
+  "{n} Dec": "{n} ഡിസം",
+  "{n} answer | {n} answers": {
+    "one": "{n} ഉത്തരം",
+    "other": "{n} ഉത്തരങ്ങൾ"
+  },
+  "{n} app | {n} apps": {
+    "one": "{n} ആപ്പ്",
+    "other": "{n} ആപ്പുകൾ"
+  },
+  "{n} area | {n} areas": {
+    "one": "{n} മേഖല",
+    "other": "{n} മേഖലകൾ"
+  },
+  "{n} backup, the last on {date}, in {folder} | {n} backups, the last on {date}, in {folder}": {
+    "one": "{n} ബാക്കപ്പ്, അവസാനത്തേത് {date}-ന്, {folder}-ൽ",
+    "other": "{n} ബാക്കപ്പുകൾ, അവസാനത്തേത് {date}-ന്, {folder}-ൽ"
+  },
+  "{n} blocked": "{n} തടഞ്ഞു",
+  "{n} call | {n} calls": {
+    "one": "{n} കോൾ",
+    "other": "{n} കോളുകൾ"
+  },
+  "{n} change | {n} changes": {
+    "one": "{n} മാറ്റം",
+    "other": "{n} മാറ്റങ്ങൾ"
+  },
+  "{n} character | {n} characters": {
+    "one": "{n} അക്ഷരം",
+    "other": "{n} അക്ഷരങ്ങൾ"
+  },
+  "{n} characters": "{n} അക്ഷരങ്ങൾ",
+  "{n} chat kept private | {n} chats kept private": {
+    "one": "{n} ചാറ്റ് സ്വകാര്യം ആയി സൂക്ഷിച്ചു",
+    "other": "{n} ചാറ്റുകൾ സ്വകാര്യം ആയി സൂക്ഷിച്ചു"
+  },
+  "{n} chat | {n} chats": {
+    "one": "{n} ചാറ്റ്",
+    "other": "{n} ചാറ്റുകൾ"
+  },
+  "{n} concept keeps slipping: simplify its note. | {n} concepts keep slipping: simplify their notes.": {
+    "one": "{n} ആശയം ഇടയ്ക്കിടെ മറന്നു പോകുന്നു: അതിന്റെ നോട്ട് ലളിതമാക്കൂ.",
+    "other": "{n} ആശയങ്ങൾ ഇടയ്ക്കിടെ മറന്നു പോകുന്നു: അവയുടെ നോട്ടുകൾ ലളിതമാക്കൂ."
+  },
+  "{n} confirmed line | {n} confirmed lines": {
+    "one": "സ്ഥിരീകരിച്ച {n} വരി",
+    "other": "സ്ഥിരീകരിച്ച {n} വരികൾ"
+  },
+  "{n} day ago | {n} days ago": {
+    "one": "{n} ദിവസം മുൻപ്",
+    "other": "{n} ദിവസം മുൻപ്"
+  },
+  "{n} day left | {n} days left": {
+    "one": "{n} ദിവസം ബാക്കി",
+    "other": "{n} ദിവസം ബാക്കി"
+  },
+  "{n} day page is in search now. Its summary forms later, when the local model is idle. | {n} day pages are in search now. Their summaries form later, when the local model is idle.": {
+    "one": "{n} ദിവസ പേജ് ഇപ്പോൾ തിരയലിൽ ഉണ്ട്. അതിന്റെ സംഗ്രഹം പിന്നീട്, ലോക്കൽ മോഡൽ ഒഴിവായിരിക്കുമ്പോൾ ഉണ്ടാകും.",
+    "other": "{n} ദിവസ പേജുകൾ ഇപ്പോൾ തിരയലിൽ ഉണ്ട്. അവയുടെ സംഗ്രഹങ്ങൾ പിന്നീട്, ലോക്കൽ മോഡൽ ഒഴിവായിരിക്കുമ്പോൾ ഉണ്ടാകും."
+  },
+  "{n} day page written. | {n} day pages written.": {
+    "one": "{n} ദിവസ പേജ് എഴുതി.",
+    "other": "{n} ദിവസ പേജുകൾ എഴുതി."
+  },
+  "{n} day | {n} days": {
+    "one": "{n} ദിവസം",
+    "other": "{n} ദിവസം"
+  },
+  "{n} days ago": "{n} ദിവസം മുൻപ്",
+  "{n} event | {n} events": {
+    "one": "{n} ഇവന്റ്",
+    "other": "{n} ഇവന്റുകൾ"
+  },
+  "{n} guess | {n} guesses": {
+    "one": "{n} ഊഹം",
+    "other": "{n} ഊഹങ്ങൾ"
+  },
+  "{n} hour ago | {n} hours ago": {
+    "one": "{n} മണിക്കൂർ മുൻപ്",
+    "other": "{n} മണിക്കൂർ മുൻപ്"
+  },
+  "{n} is a guess | {n} are guesses": {
+    "one": "{n} ഒരു ഊഹമാണ്",
+    "other": "{n} എണ്ണം ഊഹങ്ങളാണ്"
+  },
+  "{n} lines {say}": "{n} വരികൾ {say}",
+  "{n} link | {n} links": {
+    "one": "{n} ലിങ്ക്",
+    "other": "{n} ലിങ്കുകൾ"
+  },
+  "{n} linked page | {n} linked pages": {
+    "one": "ബന്ധപ്പെട്ട {n} പേജ്",
+    "other": "ബന്ധപ്പെട്ട {n} പേജുകൾ"
+  },
+  "{n} member | {n} members": {
+    "one": "{n} അംഗം",
+    "other": "{n} അംഗങ്ങൾ"
+  },
+  "{n} model | {n} models": {
+    "one": "{n} മോഡൽ",
+    "other": "{n} മോഡലുകൾ"
+  },
+  "{n} month | {n} months": {
+    "one": "{n} മാസം",
+    "other": "{n} മാസം"
+  },
+  "{n} more": "{n} എണ്ണം കൂടി",
+  "{n} more in {where}": "{where}-ൽ {n} എണ്ണം കൂടി",
+  "{n} more topic in the outline. | {n} more topics in the outline.": {
+    "one": "ഔട്ട്‌ലൈനിൽ ഇനിയും {n} വിഷയം.",
+    "other": "ഔട്ട്‌ലൈനിൽ ഇനിയും {n} വിഷയം."
+  },
+  "{n} need you. Clear them and the box sleeps.": "{n} എണ്ണം നിങ്ങളെ കാത്തിരിക്കുന്നു. അവ തീർത്താൽ ബോക്സ് ഉറങ്ങും.",
+  "{n} needs you. Clear it and the box sleeps.": "{n} നിങ്ങൾക്കായി കാത്തിരിക്കുന്നു. അത് തീർത്താൽ ബോക്സ് ഉറങ്ങും.",
+  "{n} note | {n} notes": {
+    "one": "{n} നോട്ട്",
+    "other": "{n} നോട്ടുകൾ"
+  },
+  "{n} of 3 done": "3-ൽ {n} കഴിഞ്ഞു",
+  "{n} of 5 done": "5-ൽ {n} കഴിഞ്ഞു",
+  "{n} of {total} done": "{total}-ൽ {n} കഴിഞ്ഞു",
+  "{n} open": "{n} തുറന്നത്",
+  "{n} open loop | {n} open loops": {
+    "one": "{n} തുറന്ന ലൂപ്പ്",
+    "other": "{n} തുറന്ന ലൂപ്പുകൾ"
+  },
+  "{n} page found | {n} pages found": {
+    "one": "{n} പേജ് കണ്ടെത്തി",
+    "other": "{n} പേജുകൾ കണ്ടെത്തി"
+  },
+  "{n} page lit | {n} pages lit": {
+    "one": "{n} പേജ് തെളിഞ്ഞു",
+    "other": "{n} പേജുകൾ തെളിഞ്ഞു"
+  },
+  "{n} page saved today | {n} pages saved today": {
+    "one": "ഇന്ന് {n} പേജ് സേവ് ചെയ്തു",
+    "other": "ഇന്ന് {n} പേജുകൾ സേവ് ചെയ്തു"
+  },
+  "{n} page | {n} pages": {
+    "one": "{n} പേജ്",
+    "other": "{n} പേജുകൾ"
+  },
+  "{n} part | {n} parts": {
+    "one": "{n} ഭാഗം",
+    "other": "{n} ഭാഗങ്ങൾ"
+  },
+  "{n} result | {n} results": {
+    "one": "{n} ഫലം",
+    "other": "{n} ഫലങ്ങൾ"
+  },
+  "{n} s": "{n} സെ.",
+  "{n} saved page matches. Up and Down choose, Enter opens, Esc closes. | {n} saved pages match. Up and Down choose, Enter opens, Esc closes.": {
+    "one": "സേവ് ചെയ്ത {n} പേജ് യോജിക്കുന്നു. മുകളിൽ, താഴെ കീകൾ തിരഞ്ഞെടുക്കും, Enter തുറക്കും, Esc അടയ്ക്കും.",
+    "other": "സേവ് ചെയ്ത {n} പേജുകൾ യോജിക്കുന്നു. മുകളിൽ, താഴെ കീകൾ തിരഞ്ഞെടുക്കും, Enter തുറക്കും, Esc അടയ്ക്കും."
+  },
+  "{n} served": "{n} നൽകി",
+  "{n} served, {cut} cut for space": "{n} നൽകി, {cut} സ്ഥലം തികയാതെ ഒഴിവാക്കി",
+  "{n} thing recorded by AI apps today | {n} things recorded by AI apps today": {
+    "one": "ഇന്ന് AI ആപ്പുകൾ രേഖപ്പെടുത്തിയ {n} കാര്യം",
+    "other": "ഇന്ന് AI ആപ്പുകൾ രേഖപ്പെടുത്തിയ {n} കാര്യങ്ങൾ"
+  },
+  "{n} today": "ഇന്ന് {n}",
+  "{n} topic | {n} topics": {
+    "one": "{n} വിഷയം",
+    "other": "{n} വിഷയം"
+  },
+  "{n} visit | {n} visits": {
+    "one": "{n} സന്ദർശനം",
+    "other": "{n} സന്ദർശനങ്ങൾ"
+  },
+  "{n} visits | {n} visits": {
+    "one": "{n} സന്ദർശനങ്ങൾ",
+    "other": "{n} സന്ദർശനങ്ങൾ"
+  },
+  "{n} waiting": "{n} കാത്തിരിക്കുന്നു",
+  "{n} website | {n} websites": {
+    "one": "{n} വെബ്സൈറ്റ്",
+    "other": "{n} വെബ്സൈറ്റുകൾ"
+  },
+  "{n} week | {n} weeks": {
+    "one": "{n} ആഴ്ച",
+    "other": "{n} ആഴ്ച"
+  },
+  "{n} year | {n} years": {
+    "one": "{n} വർഷം",
+    "other": "{n} വർഷം"
+  },
+  "{pages} in {areas}, kept on this computer": "{areas}-ൽ {pages}, ഈ കമ്പ്യൂട്ടറിൽ സൂക്ഷിച്ചത്",
+  "{pages} pages in {topics}": "{topics}-ൽ {pages} പേജുകൾ",
+  "{pct}% of the test's weight solid, {topics}": "ടെസ്റ്റിന്റെ വെയ്റ്റിന്റെ {pct}% ഉറച്ചതാണ്, {topics}",
+  "{pct}% solid": "{pct}% ഉറച്ചത്",
+  "{range}, retired": "{range}, അവസാനിപ്പിച്ചു",
+  "{results} for “{asked}” as {who}, in {ms} ms": "{who} ആയി “{asked}”-ന് {results}, {ms} ms-ൽ",
+  "{result}: {passed} of {ran} passed": "{result}: {ran}-ൽ {passed} ജയിച്ചു",
+  "{right} of {of} right": "{of}-ൽ {right} ശരി",
+  "{right} of {of} right, {partial} partial": "{of}-ൽ {right} ശരി, {partial} ഭാഗികം",
+  "{rule}: {scope}": "{rule} – {scope}",
+  "{runner}, in use": "{runner}, ഉപയോഗത്തിൽ",
+  "{shown} of {total} chats shown.": "{total} ചാറ്റുകളിൽ {shown} കാണിക്കുന്നു.",
+  "{shown} of {total} pages": "{total} പേജുകളിൽ {shown}",
+  "{shown} of {total} pages, showing the first {first}": "{total} പേജുകളിൽ {shown}, ആദ്യത്തെ {first} കാണിക്കുന്നു",
+  "{size}, from {source}.": "{source}-ൽ നിന്ന്, {size}.",
+  "{solid} of {topics}": "{topics}-ൽ {solid}",
+  "{subject}: {line}": "{subject} – {line}",
+  "{term}: {total}": "{term} – {total}",
+  "{term}: {total}, most in {title} (written {day})": "{term} – {total}, ഏറ്റവും കൂടുതൽ {title}-ൽ ({day}-ന് എഴുതിയത്)",
+  "{thin}: check the sources": "{thin}: സോഴ്സുകൾ പരിശോധിക്കൂ",
+  "{time} left": "{time} ബാക്കി",
+  "{time}, undone": "{time}, അൺഡൂ ചെയ്തു",
+  "{title} done": "{title} കഴിഞ്ഞു",
+  "{title}, last changed {day}": "{title}, അവസാനം മാറ്റിയത് {day}",
+  "{title}, open in Obsidian": "{title}, Obsidian-ൽ തുറക്കുക",
+  "{title}: {pages}.": "{title} – {pages}.",
+  "{topics} solid": "{topics} ഉറച്ചത്",
+  "{tradeoff} {larger}": "{tradeoff} – {larger}",
+  "{verdict}: {why}": "{verdict} – {why}",
+  "{weekday} {day}, {label}": "{weekday} {day} – {label}",
+  "{weekday}, {day} {month}": "{day} {month}, {weekday}",
+  "{what} You can change this later in About you.": "{what} ഇത് പിന്നീട് “നിങ്ങളെക്കുറിച്ച്” എന്നതിൽ മാറ്റാം.",
+  "{what} {size} to download and {ram} of memory.": "{what} {size} ഡൗൺലോഡും {ram} മെമ്മറിയും വേണം.",
+  "{what}… {secs} s": "{what}… {secs} സെ.",
+  "{when}, {date}": "{when} – {date}",
+  "{word}: {title}": "{word} – {title}",
+  "“{title}” is deleted from this computer. This cannot be undone.": "“{title}” ഈ കമ്പ്യൂട്ടറിൽ നിന്ന് ഡിലീറ്റ് ചെയ്യും. ഇത് തിരിച്ചെടുക്കാൻ കഴിയില്ല.",
+  "An AI app still uses your old notes folder. Open Connect AI apps and click Apply.": "ഒരു AI ആപ്പ് ഇപ്പോഴും നിങ്ങളുടെ പഴയ നോട്ട്സ് ഫോൾഡർ ഉപയോഗിക്കുന്നു. AI ആപ്പുകൾ ബന്ധിപ്പിക്കുക തുറന്ന് പ്രയോഗിക്കുക ക്ലിക്ക് ചെയ്യൂ.",
+  "Automatic import is off: new visits come in only when you import them. Turn it on under Browsing.": "തനിയെയുള്ള ഇംപോർട്ട് ഓഫ് ആണ്: നിങ്ങൾ ഇംപോർട്ട് ചെയ്താൽ മാത്രമേ പുതിയ സന്ദർശനങ്ങൾ വരൂ. ബ്രൗസിങ്ങിന് കീഴിൽ ഇത് ഓൺ ചെയ്യൂ.",
+  "Backup": "ബാക്കപ്പ്",
+  "Best for meaning": "അർത്ഥത്തിന് മികച്ചത്",
+  "Browsing history": "ബ്രൗസിങ് ഹിസ്റ്ററി",
+  "Building its index. {keeps} until it is done.": "ഇൻഡെക്സ് ഉണ്ടാക്കുന്നു. {keeps}, ഇത് കഴിയുന്നത് വരെ.",
+  "Building its index: {done} of {total} pages. {keeps} until it is done.": "ഇൻഡെക്സ് ഉണ്ടാക്കുന്നു: {total} പേജുകളിൽ {done}. {keeps}, ഇത് കഴിയുന്നത് വരെ.",
+  "Capture health": "ക്യാപ്ചർ ആരോഗ്യം",
+  "Chat archive": "ചാറ്റ് ആർക്കൈവ്",
+  "Claude Code": "Claude കോഡ്",
+  "Claude Code runs Keepfold {have}, the app is {app}": "Claude Code പ്രവർത്തിപ്പിക്കുന്നത് Keepfold {have} ആണ്, ആപ്പ് {app} ആണ്",
+  "Claude Code runs an unknown Keepfold version, the app is {app}": "Claude Code പ്രവർത്തിപ്പിക്കുന്നത് അറിയാത്ത ഒരു Keepfold പതിപ്പാണ്, ആപ്പ് {app} ആണ്",
+  "Claude Code's hooks and tools start the first keepfold on your PATH ({found}), a different copy.": "Claude Code-ന്റെ ഹുക്കുകളും ടൂളുകളും നിങ്ങളുടെ PATH-ലെ ആദ്യത്തെ keepfold ({found}) തുടങ്ങുന്നു, അത് മറ്റൊരു കോപ്പിയാണ്.",
+  "Claude Code's hooks and tools start the first keepfold on your PATH ({found}), an older copy.": "Claude Code-ന്റെ ഹുക്കുകളും ടൂളുകളും നിങ്ങളുടെ PATH-ലെ ആദ്യത്തെ keepfold ({found}) തുടങ്ങുന്നു, അത് ഒരു പഴയ കോപ്പിയാണ്.",
+  "Claude Desktop runs a different copy of Keepfold": "Claude Desktop Keepfold-ന്റെ മറ്റൊരു കോപ്പി പ്രവർത്തിപ്പിക്കുന്നു",
+  "Downloading…": "ഡൗൺലോഡ് ചെയ്യുന്നു…",
+  "Failing for more than a day. Keepfold keeps trying; if it goes on, report it with Copy details.": "ഒരു ദിവസത്തിൽ കൂടുതലായി പരാജയപ്പെടുന്നു. Keepfold ശ്രമിച്ചുകൊണ്ടിരിക്കും; തുടർന്നാൽ വിവരങ്ങൾ കോപ്പി ചെയ്യുക ഉപയോഗിച്ച് റിപ്പോർട്ട് ചെയ്യൂ.",
+  "Fast": "വേഗമേറിയത്",
+  "Finds notes by meaning, not just matching words.": "വാക്കുകൾ യോജിക്കുന്നത് മാത്രമല്ല, അർത്ഥം നോക്കിയും നോട്ടുകൾ കണ്ടെത്തും.",
+  "Fix": "ശരിയാക്കുക",
+  "Fix puts the app's copy first; then restart Claude.": "ശരിയാക്കുക ആപ്പിന്റെ കോപ്പി ആദ്യം വയ്ക്കും; എന്നിട്ട് Claude റീസ്റ്റാർട്ട് ചെയ്യൂ.",
+  "Git": "ഗിറ്റ്",
+  "Import your past history once under Browsing; after that Keepfold keeps it up to date.": "ബ്രൗസിങ്ങിന് കീഴിൽ നിങ്ങളുടെ പഴയ ഹിസ്റ്ററി ഒരു തവണ ഇംപോർട്ട് ചെയ്യൂ; അതിന് ശേഷം Keepfold അത് പുതുതായി സൂക്ഷിക്കും.",
+  "It stopped: {reason}. {keeps}.": "ഇത് നിന്നു: {reason}. {keeps}.",
+  "Its folder ({folder}) is on the system PATH, which comes first, so Keepfold cannot fix this. Remove that folder from the system PATH, or update that copy; then restart Claude.": "അതിന്റെ ഫോൾഡർ ({folder}) സിസ്റ്റം PATH-ൽ ആണ്, അത് ആദ്യം വരുന്നു, അതിനാൽ Keepfold-ന് ഇത് ശരിയാക്കാൻ കഴിയില്ല. ആ ഫോൾഡർ സിസ്റ്റം PATH-ൽ നിന്ന് നീക്കൂ, അല്ലെങ്കിൽ ആ കോപ്പി അപ്ഡേറ്റ് ചെയ്യൂ; എന്നിട്ട് Claude റീസ്റ്റാർട്ട് ചെയ്യൂ.",
+  "Keepfold keeps your notes in a folder you choose.": "നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന ഒരു ഫോൾഡറിൽ Keepfold നിങ്ങളുടെ നോട്ടുകൾ സൂക്ഷിക്കുന്നു.",
+  "Keepfold tries again on its next pass.": "അടുത്ത റൗണ്ടിൽ Keepfold വീണ്ടും ശ്രമിക്കും.",
+  "Keepfold's reminders and update notices don't pop up. Turn them on in System Settings, Notifications, Keepfold.": "Keepfold-ന്റെ ഓർമ്മപ്പെടുത്തലുകളും അപ്ഡേറ്റ് അറിയിപ്പുകളും വരുന്നില്ല. System Settings, Notifications, Keepfold എന്നതിൽ അവ ഓൺ ചെയ്യൂ.",
+  "Keeps your notes folder's history, so undo works.": "നിങ്ങളുടെ നോട്ട്സ് ഫോൾഡർ ഹിസ്റ്ററി സൂക്ഷിക്കും, അതിനാൽ അൺഡൂ പ്രവർത്തിക്കും.",
+  "Last import {ago}: newer visits are not in Keepfold yet.": "അവസാന ഇംപോർട്ട് {ago}: പുതിയ സന്ദർശനങ്ങൾ ഇതുവരെ Keepfold-ൽ ഇല്ല.",
+  "Loaded now.": "ഇപ്പോൾ ലോഡ് ചെയ്തിരിക്കുന്നു.",
+  "Loads when needed.": "ആവശ്യമുള്ളപ്പോൾ ലോഡ് ആകും.",
+  "Moved from Cortex": "Cortex-ൽ നിന്ന് മാറ്റി",
+  "New visits come in every {hours} hours.": "ഓരോ {hours} മണിക്കൂറിലും പുതിയ സന്ദർശനങ്ങൾ വരും.",
+  "No Cortex folders here.": "ഇവിടെ Cortex ഫോൾഡറുകൾ ഇല്ല.",
+  "Notifications": "അറിയിപ്പുകൾ",
+  "Off. Optional: a small AI that runs on this computer.": "ഓഫ്. ഓപ്ഷണൽ: ഈ കമ്പ്യൂട്ടറിൽ പ്രവർത്തിക്കുന്ന ഒരു ചെറിയ AI.",
+  "On, but LM Studio is not on this computer. Open Local model to set it up.": "ഓൺ ആണ്, പക്ഷേ LM Studio ഈ കമ്പ്യൂട്ടറിൽ ഇല്ല. സെറ്റപ്പ് ചെയ്യാൻ ലോക്കൽ മോഡൽ തുറക്കൂ.",
+  "On, but neither Ollama nor LM Studio is running. Open Local model to start one.": "ഓൺ ആണ്, പക്ഷേ Ollama-യും LM Studio-യും പ്രവർത്തിക്കുന്നില്ല. ഒന്ന് തുടങ്ങാൻ ലോക്കൽ മോഡൽ തുറക്കൂ.",
+  "On, but no model is chosen. Open Local model to choose one.": "ഓൺ ആണ്, പക്ഷേ മോഡൽ ഒന്നും തിരഞ്ഞെടുത്തിട്ടില്ല. ഒന്ന് തിരഞ്ഞെടുക്കാൻ ലോക്കൽ മോഡൽ തുറക്കൂ.",
+  "On, but {name} does not have {model}. Open Local model to get it or choose another model.": "ഓൺ ആണ്, പക്ഷേ {name}-ൽ {model} ഇല്ല. അത് നേടാനോ മറ്റൊരു മോഡൽ തിരഞ്ഞെടുക്കാനോ ലോക്കൽ മോഡൽ തുറക്കൂ.",
+  "On, but {name} is not running. Open Local model to start it.": "ഓൺ ആണ്, പക്ഷേ {name} പ്രവർത്തിക്കുന്നില്ല. അത് തുടങ്ങാൻ ലോക്കൽ മോഡൽ തുറക്കൂ.",
+  "On: sorts your browsing on this computer.": "ഓൺ: നിങ്ങളുടെ ബ്രൗസിങ് ഈ കമ്പ്യൂട്ടറിൽ തരംതിരിക്കുന്നു.",
+  "Open Keepfold": "Keepfold തുറക്കുക",
+  "Out of git, still searchable. To undo: run `{undo}` in a terminal.": "git-ന് പുറത്താണ്, എന്നിട്ടും തിരയാം. അൺഡൂ ചെയ്യാൻ: ടെർമിനലിൽ `{undo}` റൺ ചെയ്യൂ.",
+  "Pages or event files Keepfold could not read (broken encoding or a read error).": "Keepfold-ന് വായിക്കാൻ കഴിയാത്ത പേജുകളോ ഇവന്റ് ഫയലുകളോ (തകരാറായ എൻകോഡിങ് അല്ലെങ്കിൽ വായനാ പിശക്).",
+  "Prompt context": "പ്രോംപ്റ്റ് കോൺടെക്സ്റ്റ്",
+  "Quick capture ({key})": "ക്വിക്ക് ക്യാപ്ചർ ({key})",
+  "Ready. Search now uses {name}.": "തയ്യാർ. തിരയൽ ഇപ്പോൾ {name} ഉപയോഗിക്കുന്നു.",
+  "Recent saves": "സമീപകാല സേവുകൾ",
+  "Retrying": "വീണ്ടും ശ്രമിക്കുന്നു",
+  "Right-click your notes folder in File Explorer and choose Always keep on this device: Keepfold reads a page or event only once the sync app has downloaded it.": "File Explorer-ൽ നിങ്ങളുടെ നോട്ട്സ് ഫോൾഡർ റൈറ്റ്-ക്ലിക്ക് ചെയ്ത് Always keep on this device തിരഞ്ഞെടുക്കൂ: സിങ്ക് ആപ്പ് ഡൗൺലോഡ് ചെയ്ത ശേഷം മാത്രമേ Keepfold ഒരു പേജ് അല്ലെങ്കിൽ ഇവന്റ് വായിക്കൂ.",
+  "Safe mode": "സേഫ് മോഡ്",
+  "Safe mode is on": "സേഫ് മോഡ് ഓൺ ആണ്",
+  "Search keeps using {name}": "തിരയൽ {name} ഉപയോഗിച്ചുകൊണ്ടിരിക്കും",
+  "Setup → Connect AI apps.": "സെറ്റപ്പ് → AI ആപ്പുകൾ ബന്ധിപ്പിക്കുക.",
+  "Setup → Local model → Start.": "സെറ്റപ്പ് → ലോക്കൽ മോഡൽ → തുടങ്ങുക.",
+  "Setup → Notes folder.": "സെറ്റപ്പ് → നോട്ട്സ് ഫോൾഡർ.",
+  "Setup → Search model → Use this model.": "സെറ്റപ്പ് → സെർച്ച് മോഡൽ → ഈ മോഡൽ ഉപയോഗിക്കുക.",
+  "Some AI apps got your context late; Keepfold keeps trying.": "ചില AI ആപ്പുകൾക്ക് നിങ്ങളുടെ കോൺടെക്സ്റ്റ് വൈകിയാണ് കിട്ടിയത്; Keepfold ശ്രമിച്ചുകൊണ്ടിരിക്കും.",
+  "Start with Windows": "Windows-നൊപ്പം തുടങ്ങുക",
+  "Sync": "സിങ്ക്",
+  "That folder is inside Windows' temporary folder, which Windows can empty at any time. Pick a folder outside it, such as one in Documents.": "ആ ഫോൾഡർ Windows-ന്റെ താൽക്കാലിക ഫോൾഡറിനുള്ളിലാണ്, Windows അത് എപ്പോൾ വേണമെങ്കിലും ഒഴിപ്പിക്കാം. അതിന് പുറത്തുള്ള, ഉദാഹരണത്തിന് Documents-ലെ, ഒരു ഫോൾഡർ തിരഞ്ഞെടുക്കൂ.",
+  "That folder is inside the system's temporary folder, which can be emptied at any time. Pick a folder in your home folder instead.": "ആ ഫോൾഡർ സിസ്റ്റത്തിന്റെ താൽക്കാലിക ഫോൾഡറിനുള്ളിലാണ്, അത് എപ്പോൾ വേണമെങ്കിലും ഒഴിപ്പിക്കാം. പകരം നിങ്ങളുടെ ഹോം ഫോൾഡറിലെ ഒരു ഫോൾഡർ തിരഞ്ഞെടുക്കൂ.",
+  "They read and record through Keepfold.": "അവ Keepfold വഴി വായിക്കുകയും രേഖപ്പെടുത്തുകയും ചെയ്യുന്നു.",
+  "This folder is not a Keepfold notes folder yet.": "ഈ ഫോൾഡർ ഇതുവരെ ഒരു Keepfold നോട്ട്സ് ഫോൾഡർ അല്ല.",
+  "This notes folder is in a temporary folder. Windows can empty it at any time. Use Change folder to pick your real notes folder.": "ഈ നോട്ട്സ് ഫോൾഡർ ഒരു താൽക്കാലിക ഫോൾഡറിലാണ്. Windows ഇത് എപ്പോൾ വേണമെങ്കിലും ഒഴിപ്പിക്കാം. നിങ്ങളുടെ യഥാർത്ഥ നോട്ട്സ് ഫോൾഡർ തിരഞ്ഞെടുക്കാൻ ഫോൾഡർ മാറ്റുക ഉപയോഗിക്കൂ.",
+  "Unreadable files": "വായിക്കാൻ കഴിയാത്ത ഫയലുകൾ",
+  "What Keepfold read, learned and served; counts only.": "Keepfold വായിച്ചതും പഠിച്ചതും നൽകിയതും; എണ്ണം മാത്രം.",
+  "Without it, search matches words only.": "ഇതില്ലെങ്കിൽ തിരയൽ വാക്കുകൾ മാത്രം യോജിപ്പിക്കും.",
+  "Without one, nothing reads or records anything.": "ഒന്നുമില്ലെങ്കിൽ ഒന്നും വായിക്കുകയോ രേഖപ്പെടുത്തുകയോ ചെയ്യില്ല.",
+  "Your Cortex settings and notes folder now use the Keepfold names.": "നിങ്ങളുടെ Cortex സെറ്റിങ്ങുകളും നോട്ട്സ് ഫോൾഡർ-ഉം ഇപ്പോൾ Keepfold പേരുകൾ ഉപയോഗിക്കുന്നു.",
+  "Your choice: Keepfold keeps no history of your notes folder, so undo is off.": "നിങ്ങളുടെ തിരഞ്ഞെടുപ്പ്: Keepfold നിങ്ങളുടെ നോട്ട്സ് ഫോൾഡർ ഹിസ്റ്ററി സൂക്ഷിക്കില്ല, അതിനാൽ അൺഡൂ ഓഫ് ആണ്.",
+  "Your notes folder is in {svc}. Keepfold works best outside synced folders.": "നിങ്ങളുടെ നോട്ട്സ് ഫോൾഡർ {svc}-ൽ ആണ്. സിങ്ക് ചെയ്ത ഫോൾഡറുകൾക്ക് പുറത്താണ് Keepfold ഏറ്റവും നന്നായി പ്രവർത്തിക്കുന്നത്.",
+  "cloud sync": "ക്ലൗഡ് സിങ്ക്",
+  "downloaded, {name} in use": "ഡൗൺലോഡ് ചെയ്തു, {name} ഉപയോഗത്തിൽ",
+  "failed ({error})": "പരാജയപ്പെട്ടു ({error})",
+  "failed {n} times ({error})": "{n} തവണ പരാജയപ്പെട്ടു ({error})",
+  "failed {n} times since {since} ({error})": "{since} മുതൽ {n} തവണ പരാജയപ്പെട്ടു ({error})",
+  "installed": "ഇൻസ്റ്റാൾ ചെയ്തു",
+  "it failed": "അത് പരാജയപ്പെട്ടു",
+  "last chat archive {h} h ago": "അവസാന ചാറ്റ് ആർക്കൈവ് {h} മണിക്കൂർ മുൻപ്",
+  "last import {ago}": "അവസാന ഇംപോർട്ട് {ago}",
+  "memory size unknown": "മെമ്മറി വലുപ്പം അറിയില്ല",
+  "no model chosen": "മോഡൽ തിരഞ്ഞെടുത്തിട്ടില്ല",
+  "none connected": "ഒന്നും ബന്ധിപ്പിച്ചിട്ടില്ല",
+  "none running": "ഒന്നും പ്രവർത്തിക്കുന്നില്ല",
+  "not set": "സെറ്റ് ചെയ്തിട്ടില്ല",
+  "off in System Settings": "System Settings-ൽ ഓഫ് ആണ്",
+  "off in settings": "സെറ്റിങ്ങുകളിൽ ഓഫ് ആണ്",
+  "prompt hook {warm} warm, {cold} cold, {lost} lost": "പ്രോംപ്റ്റ് ഹുക്ക്: {warm} വാം, {cold} കോൾഡ്, {lost} നഷ്ടം",
+  "{count} chat filed | {count} chats filed": {
+    "one": "{count} ചാറ്റ് ഫയൽ ചെയ്തു",
+    "other": "{count} ചാറ്റുകൾ ഫയൽ ചെയ്തു"
+  },
+  "{count} fact may be out of date | {count} facts may be out of date": {
+    "one": "{count} വസ്തുത പഴയതായിരിക്കാം",
+    "other": "{count} വസ്തുതകൾ പഴയതായിരിക്കാം"
+  },
+  "{count} new page waiting | {count} new pages waiting": {
+    "one": "{count} പുതിയ പേജ് കാത്തിരിക്കുന്നു",
+    "other": "{count} പുതിയ പേജുകൾ കാത്തിരിക്കുന്നു"
+  },
+  "{count} thing found about you | {count} things found about you": {
+    "one": "നിങ്ങളെക്കുറിച്ച് {count} കാര്യം കണ്ടെത്തി",
+    "other": "നിങ്ങളെക്കുറിച്ച് {count} കാര്യങ്ങൾ കണ്ടെത്തി"
+  },
+  "{count} to confirm": "{count} സ്ഥിരീകരിക്കാനുണ്ട്",
+  "{day} {month} {time}": "{day} {month}, {time}",
+  "{files} starts another keepfold than the installed app, so its updates do not reach Claude Desktop. Apply under Connect points it at the installed one (backup beside the file); then quit Claude Desktop from the tray and open it again.": "{files} ഇൻസ്റ്റാൾ ചെയ്ത ആപ്പിൽ നിന്ന് വ്യത്യസ്തമായ ഒരു keepfold തുടങ്ങുന്നു, അതിനാൽ അതിന്റെ അപ്ഡേറ്റുകൾ Claude Desktop-ൽ എത്തുന്നില്ല. ബന്ധിപ്പിക്കുക എന്നതിന് കീഴിലെ പ്രയോഗിക്കുക അതിനെ ഇൻസ്റ്റാൾ ചെയ്തതിലേക്ക് ചൂണ്ടും (ഫയലിന്റെ അടുത്ത് ബാക്കപ്പ്); എന്നിട്ട് ട്രേയിൽ നിന്ന് Claude Desktop ക്വിറ്റ് ചെയ്ത് വീണ്ടും തുറക്കൂ.",
+  "{gb} GB of graphics memory (AMD)": "{gb} GB ഗ്രാഫിക്സ് മെമ്മറി (AMD)",
+  "{gb} GB of graphics memory (NVIDIA)": "{gb} GB ഗ്രാഫിക്സ് മെമ്മറി (NVIDIA)",
+  "{gb} GB of memory (no NVIDIA graphics card found)": "{gb} GB മെമ്മറി (NVIDIA ഗ്രാഫിക്സ് കാർഡ് കണ്ടെത്തിയില്ല)",
+  "{gb} GB of memory (no graphics memory found)": "{gb} GB മെമ്മറി (ഗ്രാഫിക്സ് മെമ്മറി കണ്ടെത്തിയില്ല)",
+  "{gb} GB of unified memory (Apple Silicon)": "{gb} GB യൂണിഫൈഡ് മെമ്മറി (Apple Silicon)",
+  "{job} failed": "{job} പരാജയപ്പെട്ടു",
+  "{job} finished": "{job} പൂർത്തിയായി",
+  "{name} is building its index.": "{name} ഇൻഡെക്സ് ഉണ്ടാക്കുകയാണ്.",
+  "{name} test in {days} days": "{name} ടെസ്റ്റ് {days} ദിവസത്തിൽ",
+  "{name} test tomorrow": "{name} ടെസ്റ്റ് നാളെ",
+  "{name}, {model}": "{name} – {model}",
+  "{n} chat page moved to {folder} on {day} | {n} chat pages moved to {folder} on {day}": {
+    "one": "{n} ചാറ്റ് പേജ് {day}-ന് {folder}-ലേക്ക് മാറ്റി",
+    "other": "{n} ചാറ്റ് പേജുകൾ {day}-ന് {folder}-ലേക്ക് മാറ്റി"
+  },
+  "{n} chat read | {n} chats read": {
+    "one": "{n} ചാറ്റ് വായിച്ചു",
+    "other": "{n} ചാറ്റുകൾ വായിച്ചു"
+  },
+  "{n} chat waiting | {n} chats waiting": {
+    "one": "{n} ചാറ്റ് കാത്തിരിക്കുന്നു",
+    "other": "{n} ചാറ്റുകൾ കാത്തിരിക്കുന്നു"
+  },
+  "{n} line learned | {n} lines learned": {
+    "one": "{n} വരി പഠിച്ചു",
+    "other": "{n} വരികൾ പഠിച്ചു"
+  },
+  "{n} line retired | {n} lines retired": {
+    "one": "{n} വരി അവസാനിപ്പിച്ചു",
+    "other": "{n} വരികൾ അവസാനിപ്പിച്ചു"
+  },
+  "{n} line served this week | {n} lines served this week": {
+    "one": "ഈ ആഴ്ച {n} വരി നൽകി",
+    "other": "ഈ ആഴ്ച {n} വരികൾ നൽകി"
+  },
+  "{n} online-only file | {n} online-only files": {
+    "one": "{n} ഓൺലൈൻ-മാത്രം ഫയൽ",
+    "other": "{n} ഓൺലൈൻ-മാത്രം ഫയലുകൾ"
+  },
+  "{n} review due today | {n} reviews due today": {
+    "one": "ഇന്ന് {n} റിവിഷൻ വേണം",
+    "other": "ഇന്ന് {n} റിവിഷനുകൾ വേണം"
+  },
+  "{on} of the last {total} on time (p95 {p95} s)": "അവസാന {total}-ൽ {on} കൃത്യസമയത്ത് (p95 {p95} സെ.)",
+  "{where}, {files}": "{where} – {files}"
 }
