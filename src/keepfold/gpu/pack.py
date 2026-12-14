@@ -85,7 +85,9 @@ def _env(d: Path | None, target: Path) -> dict[str, str]:
         env["UV_CACHE_DIR"] = str(d / "cache")
     if os.name != "nt":
         libs = [str(p) for p in target.glob("nvidia/*/lib")]
-        env["LD_LIBRARY_PATH"] = os.pathsep.join(libs + [env.get("LD_LIBRARY_PATH", "")])
+        # no empty entry: a trailing separator would put the current folder on the search path
+        old = env.get("LD_LIBRARY_PATH", "")
+        env["LD_LIBRARY_PATH"] = os.pathsep.join(p for p in [*libs, old] if p)
     return env
 
 
