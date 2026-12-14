@@ -308,13 +308,13 @@ def test_two_me_pages_are_left_to_the_review_conflicts(root_plain):
     assert tick(r)["flags"] >= 1
 
 
-def test_private_pages_are_never_read(root_plain):
-    r = root_plain
+def test_private_pages_are_read_but_their_flag_is_never_an_event(root_plain):
+    r = root_plain  # R61 Q3; tests/test_night_nli_private.py holds the rest
     page(r, "aa-one", "Priya works at Acme Corp in Berlin.")
     page(r, "bb-two", "Priya does not work at Acme Corp in Berlin.", extra="private: true\n")
     out = tick(r)
-    assert out["flags"] == 0 and not flags(r)
-    assert Ledger(Vault(r)).get("nli", "bb-two") is None  # not even a ledger row
+    assert out["flags"] == 1 and not flags(r) and pend(r) == []
+    assert Ledger(Vault(r)).get("nli", "bb-two") is None  # a private page has no night.sqlite row
 
 
 def test_outside_against_outside_is_not_flagged_but_own_against_outside_is(root_plain):

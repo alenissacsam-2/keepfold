@@ -33,7 +33,8 @@ Where a page's or line's text can sit, and how a forget clears it:
   too, which is then copied without its dead rows (`vecmap.Matrix.compact`);
   the old .npz the store was read from is deleted when it holds such a row;
 - the night ledger (.keepfold/night.sqlite): a forgotten page's rows, and its chats' rows,
-  deleted (it holds ids and hashes, never text);
+  deleted (it holds ids and hashes, never text); likewise the flags and rows naming it in
+  .keepfold/private-contra.json (night.nli's store of flags with a private page);
 - the SQLite stores (vectors.db, chat-import.sqlite, night.sqlite; with a browse forget also
   the browse store, its vectors and the visit items' vectors; a vector store as every search
   model's copy of it): secure_delete, WAL checkpoint(TRUNCATE), VACUUM;
@@ -913,8 +914,9 @@ def _drop_chats(vault: Vault, chats_: list[dict]) -> int:
 def _drop_night(vault: Vault, items: list[str]) -> int:
     """The night ledger's rows of a forgotten page and its chats (any pass); none when the
     ledger was never made. Rows deleted; not on the receipt (ids and hashes, never text)."""
-    from keepfold.night import ledger
+    from keepfold.night import ledger, nli
 
+    nli.forget(vault, items)  # R61 Q3: its app-only store of flags with a private page
     if not (vault.root / NIGHT).is_file():
         return 0
     with closing(ledger.Ledger(vault)) as led:

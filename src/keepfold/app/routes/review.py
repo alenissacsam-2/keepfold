@@ -35,7 +35,7 @@ class ReviewRoutes:
         from keepfold.night.ledger import legacy
         v = self._vault()
         evs = list(EventLog(v).iter_events())
-        view = review.view(v, evs, self._today(), legacy(v))
+        view = review.view(v, evs, self._today(), legacy(v), private=True)  # R61 Q3: the app only
         view["night"] = self._night_cards(v, evs, view)
         view["more"] += len(view["night"])
         return self._related(v, view, evs)
@@ -441,7 +441,7 @@ class ReviewRoutes:
         if answer not in ("dismiss", "both"):
             raise ValueError("answer must be dismiss or both.")
         if not isinstance(key, str) or not any(f["pid"] == key for f in nli.pending(
-                v, self._today())):
+                v, self._today(), private=True)):
             raise NotFound
         tool, op = ("dismiss", "dismiss") if answer == "dismiss" else ("decide", "keep_both")
 
