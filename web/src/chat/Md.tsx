@@ -1,6 +1,6 @@
 import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { md } from '../dash/md';
-import { t } from '../i18n';
+import { langOf, t } from '../i18n';
 
 /* Chat's text is the shared md() (dash/md.ts: the one Markdown path, text children only, no link,
    no image). Two things Chat adds on top of its output, without touching it: `[n]` citation chips
@@ -43,5 +43,5 @@ export function Md({ text, cite, open, caret }: { text: string; cite: Cite; open
     if (blocks.length) blocks[blocks.length - 1] = withCaret(blocks[blocks.length - 1]);
     else blocks.push(CARET);
   }
-  return <div className="md">{blocks}</div>;
+  return <div className="md" lang={langOf(text)}>{blocks}</div>;
 }

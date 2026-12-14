@@ -78,4 +78,6 @@ const ago = async (block) => { ({ m } = await load(block)); const now = Date.now
     d2h: m.fmt.ago(d(2), true), bad: m.fmt.ago('nonsense'), badDate: m.fmt.date('nonsense', {}) }; };
 out.ago = await ago({ '@meta': M('en', 'en-GB') });
 out.agoHi = await ago({ '@meta': M('hi', 'hi-IN', 'ltr', 'indic') });
+// langOf: the script of user text (G19 A1)
+out.langOf = ['Hello, this is a note', 'यह एक हिंदी वाक्य है', 'ഇത് ഒരു മലയാളം വാക്യമാണ്', 'यह एक छोटा सा नोट है और यह note और test', '这是一个中文句子', '123 !!', ''].map((x) => m.langOf(x) ?? null);
 console.log(JSON.stringify(out));

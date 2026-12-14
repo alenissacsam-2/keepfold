@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { State } from '../../Board';
 import { STATE_SHAPE, regionColor } from '../home/model';
 import { useStore } from '../../store';
-import { t } from '../../i18n';
+import { langOf, t } from '../../i18n';
 import { kindWord } from '../search';
 import { dash } from '../store';
 import { bf, bs, setFind, showInBrain } from './host';
@@ -60,7 +60,7 @@ export default function List() {
             const lobe = m.clusters.get(p.cluster ?? ''), st = p.kind === 'concept' ? m.gn.get(p.id)?.state ?? null : null, nx = m.gn.get(p.id)?.next_due;
             return (
               <tr key={p.id}>
-                <td><button type="button" className="linkbtn" onClick={() => void showInBrain(p.id)}>{p.title}</button></td>
+                <td><button type="button" className="linkbtn" lang={langOf(String(p.title))} onClick={() => void showInBrain(p.id)}>{p.title}</button></td>
                 <td>{lobe ? <span className="insp-topic"><i className="ti-sw" aria-hidden="true" style={{ background: regionColor(m.home, p.cluster) ?? 'var(--color-ink-soft)' }} />{lobe.title}</span> : ''}</td>
                 <td>{kindWord(p.kind)}</td>
                 <td>{st ? <State s={STATE_SHAPE[st] ?? 'off'} word={stateWord(st)} /> : ''}</td>

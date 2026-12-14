@@ -5,7 +5,7 @@ import Button from '../../Button';
 import Tip from '../../Tip';
 import { toast } from '../../feedback';
 import { useStore } from '../../store';
-import { t, tn } from '../../i18n';
+import { langOf, t, tn } from '../../i18n';
 import { dapi } from '../api';
 import { brainBus } from '../brainBus';
 import { modelOf, stateWord, type Model } from '../brain/model';
@@ -153,7 +153,7 @@ function PageView({ home, m, p, n }: { home: Home; m: Model; p: Page; n: any }) 
   return (
     <>
       {n && (n.kind === 'concept' || n.kind === 'domain' || n.kind === 'area') && <Concept home={home} m={m} n={n} />}
-      {p.summary && <p className="rd-sum">{String(p.summary)}</p>}
+      {p.summary && <p className="rd-sum" lang={langOf(String(p.summary))}>{String(p.summary)}</p>}
       {tags.length > 0 && (
         <div className="rd-chips" id="rd-tags">{tags.map((tag) => <button key={tag} type="button" className="chip" aria-label={t('Show pages tagged {tag} in the Library', { tag })} onClick={() => setTag(tag)}>{'#' + tag}</button>)}</div>
       )}
@@ -164,7 +164,7 @@ function PageView({ home, m, p, n }: { home: Home; m: Model; p: Page; n: any }) 
           ))}</tbody></table>
         </Section>
       )}
-      <div className="md rd-md" id="rd-md">{dropTitleH1(md(String(p.body ?? ''), opts), String(p.title))}</div>
+      <div className="md rd-md" id="rd-md" lang={langOf(String(p.body ?? ''))}>{dropTitleH1(md(String(p.body ?? ''), opts), String(p.title))}</div>
       {links.length > 0 && <Section title={t('Links')}><div className="rd-chips">{links.map((id) => <Chip key={id} m={m} id={id} />)}</div></Section>}
       <Section title={t('Backlinks')}>
         {!back.length ? <p className="muted">{t('No backlinks: no other page links here yet.')}</p> : (
