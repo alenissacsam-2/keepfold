@@ -2971,6 +2971,60 @@ def forget(
         typer.echo(line)
 
 
+@app.command("verify-forgotten")
+@_errors
+def verify_forgotten_cmd(
+    args: Annotated[list[str] | None, typer.Argument(hidden=True)] = None,
+    stdin: Annotated[bool, typer.Option("--stdin", help="Read the string from standard input "
+                                        "(one trailing newline dropped) instead of a hidden "
+                                        "prompt.")] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Print the report as one JSON "
+                                          "object.")] = False,
+    vault: VaultOpt = None,
+) -> None:
+    """After `keepfold forget`, check that no copy of a string is left in the vault folder and
+    in ~/.keepfold. Read-only and offline. The string is typed at a hidden prompt, or piped with
+    --stdin; it is never taken from the command line (shell history and the process list would
+    keep it) and never printed, only its length. At least 4 characters. It looks for UTF-8,
+    UTF-16 and JSON-escaped copies, in NFC and NFD spelling, ASCII in any case, also inside
+    .zip and .gz files and in the full-text index terms. The report names each file, form, count
+    and byte offset (never the text around it) and always lists what is not scanned (git history,
+    backups, sync history, other apps' copies, swap, freed disk space). Exit 0: no copy found and
+    everything was read. Exit 1: a copy was found. Exit 2: none found, but something could not be
+    read (in use, encrypted, damaged). Exit 3: bad input (the string was given on the command
+    line, or is shorter than 4 characters)."""
+    from keepfold import verify_forgotten
+
+    def refuse(why: str) -> None:
+        typer.echo(f"error: {why}", err=True)
+        raise typer.Exit(3)
+    if args:
+        refuse("Keepfold never takes the string from the command line (shell history and the "
+               "process list would keep it). Run it with no argument and type the string at the "
+               "hidden prompt, or pipe it in with --stdin.")
+    root = vault_dir(vault)  # a Vault is not opened: nothing may be created in the folder
+    try:
+        if stdin:
+            text = sys.stdin.buffer.read().decode("utf-8")
+            text = text.removesuffix("\n").removesuffix("\r")
+        else:
+            text = typer.prompt("String to look for (hidden)", hide_input=True)
+    except (typer.Abort, UnicodeDecodeError, EOFError):
+        refuse("no string given, or it is not UTF-8 text.")
+    if len(text) < verify_forgotten.MIN_LEN:
+        refuse(f"the string must be at least {verify_forgotten.MIN_LEN} characters "
+               f"(it has {len(text)}).")
+    try:
+        rep = verify_forgotten.verify(root, text)
+    except Exception as e:  # not re-raised: a traceback would show the string in its locals
+        typer.echo(f"error: the scan failed ({type(e).__name__}); nothing was changed.", err=True)
+        raise typer.Exit(2) from None
+    typer.echo(json.dumps(rep, ensure_ascii=False, indent=2) if as_json
+               else "\n".join(verify_forgotten.lines(rep)))
+    if rep["exit"]:
+        raise typer.Exit(rep["exit"])
+
+
 @app.command("retire-key")
 @_errors
 def retire_key(
