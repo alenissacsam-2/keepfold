@@ -2,7 +2,8 @@
   "_why": [
     "Class names, element ids and React keys built from a template (not shown text): btn, drawer, egress-, h-, icard, more-, rail-, s-, p1 mk-fill-red, toasts, announce, alert, space-slot.",
     "Attribute values that are not shown text: data-state (idle, ready, loading), data-rail (open, folded), aria-current (page), aria-current on a step (step), class visually-hidden, class rail-head.",
-    "Sample data in the ShellStory harness: a timestamp and a shell command with markup, used to test the text rules."
+    "Sample data in the ShellStory harness: a timestamp and a shell command with markup, used to test the text rules.",
+    "Chat: element ids built from a template (chat-pk-, chat-src-), aria-current true, and the brand name Keepfold as a label."
   ],
   "*": [
     "page",
@@ -90,5 +91,17 @@
     "secondary",
     "f",
     "b"
+  ],
+  "src/chat/Composer.tsx": [
+    "chat-pk-{}"
+  ],
+  "src/chat/Settings.tsx": [
+    "chat-src-{}"
+  ],
+  "src/chat/Message.tsx": [
+    "Keepfold"
+  ],
+  "src/screens/chat.tsx": [
+    "true"
   ]
 }

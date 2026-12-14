@@ -7,6 +7,7 @@ import IndexCard from '../IndexCard';
 import Torn from '../Torn';
 import { api } from '../api';
 import { announce, toast } from '../feedback';
+import { t, tc, tn, tr } from '../i18n';
 import { show } from '../route';
 import { Md } from './Md';
 import { type Conflict, type Facts, type Fail, type Msg, type Off, type Src } from './state';
@@ -14,10 +15,10 @@ import { type Conflict, type Facts, type Fail, type Msg, type Off, type Src } fr
 /* One message of the log: the user's slip, the answer with its citations, sources, passage and
    evidence, the facts Keepfold computed, and the boards of an answer that did not come. Every server
    string is a text node. */
-const KIND: Record<string, string> = { note: 'note', chat: 'chat', browse: 'browsing', file: 'file' };
+const KIND: Record<string, string> = { note: t('note'), chat: t('chat'), browse: t('browsing'), file: t('file') };
 const MISSING: Record<string, [string, string, string, string]> = {
-  embed: ['Search model', 'not downloaded', 'Finds the notes and pages that answer your question. A one-time download.', 'Set up the search model'],
-  llm: ['Local model', 'not running', 'Writes the answer on this computer, never in the cloud. Start Ollama or LM Studio, or set one up (a download of a few GB).', 'Set up a local model'],
+  embed: [t('Search model'), t('not downloaded'), t('Finds the notes and pages that answer your question. A one-time download.'), t('Set up the search model')],
+  llm: [t('Local model'), t('not running'), t('Writes the answer on this computer, never in the cloud. Start Ollama or LM Studio, or set one up (a download of a few GB).'), t('Set up a local model')],
 };
 const noop = () => {};
 const skey = (s: Src) => `${s.path}|${s.at || 0}|${s.len || 0}`;
@@ -26,7 +27,7 @@ const skey = (s: Src) => `${s.path}|${s.at || 0}|${s.len || 0}`;
 export function Missing({ keys, why }: { keys: string[]; why?: string | null }) {
   return (
     <IndexCard className="board chat-missing">
-      <p className="pad soft">{why || 'Chat needs two things on this computer. Still missing:'}</p>
+      <p className="pad soft">{why || t('Chat needs two things on this computer. Still missing:')}</p>
       {keys.map((k) => {
         const [title, value, help, label] = MISSING[k];
         return <Row key={k} title={title} value={value} sub={help} actions={<Button onClick={() => show('setup', true)}>{label}</Button>} />;
@@ -38,7 +39,7 @@ export function Missing({ keys, why }: { keys: string[]; why?: string | null }) 
 export function User({ m }: { m: Msg }) {
   return (
     <div className="msg you">
-      <div className="who">You</div>
+      <div className="who">{t('You')}</div>
       <Md text={m.text} cite={noop} />
     </div>
   );
@@ -48,25 +49,25 @@ export function User({ m }: { m: Msg }) {
 function Thinking({ m }: { m: Msg }) {
   const [, tick] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
-    const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
+    const tm = setInterval(tick, 1000);
+    return () => clearInterval(tm);
   }, []);
   const secs = Math.floor((Date.now() - (m.t0 ?? Date.now())) / 1000);
-  return <p className="thinking">{`${m.thinking ? 'Thinking' : m.step || 'Sending your question'}… ${secs} s`}</p>;
+  return <p className="thinking">{t('{what}… {secs} s', { what: m.thinking ? t('Thinking') : m.step || t('Sending your question'), secs: String(secs) })}</p>;
 }
 
 function CopyButton({ text }: { text: () => string }) {
   const [done, setDone] = useState(false);
-  const t = useRef(0);
-  useEffect(() => () => clearTimeout(t.current), []);
+  const tm = useRef(0);
+  useEffect(() => () => clearTimeout(tm.current), []);
   const copy = () => Promise.resolve().then(() => navigator.clipboard.writeText(text())).then(
     () => {
-      announce('Copied');
+      announce(t('Copied'));
       setDone(true);
-      clearTimeout(t.current);
-      t.current = window.setTimeout(() => setDone(false), 1500);
+      clearTimeout(tm.current);
+      tm.current = window.setTimeout(() => setDone(false), 1500);
     },
-    () => toast.error('Copy failed; select the answer and copy it.'),
+    () => toast.error(t('Copy failed; select the answer and copy it.')),
   );
   return (
     <Button variant="quiet" onClick={copy}>
@@ -74,14 +75,23 @@ function CopyButton({ text }: { text: () => string }) {
         <Copy className="cp-copy" size={16} strokeWidth={1.75} />
         <Check className="cp-done" size={16} strokeWidth={1.75} />
       </span>
-      {done ? 'Copied' : 'Copy'}
+      {done ? t('Copied') : t('Copy')}
     </Button>
   );
 }
 
-const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MON = [tc('month', 'Jan'), tc('month', 'Feb'), tc('month', 'Mar'), tc('month', 'Apr'), tc('month', 'May'), tc('month', 'Jun'), tc('month', 'Jul'), tc('month', 'Aug'), tc('month', 'Sep'), tc('month', 'Oct'), tc('month', 'Nov'), tc('month', 'Dec')];
 const monthYear = (ym: string) => { const [y, mo] = String(ym).split('-'); return MON[Number(mo) - 1] ? `${MON[Number(mo) - 1]} ${y}` : String(ym); };
 const dayText = (d?: string) => { const [y, mo, da] = String(d || '').split('-'); return MON[Number(mo) - 1] && da ? `${Number(da)} ${MON[Number(mo) - 1]} ${y}` : ''; };
+// "N days" and the like, for the timeline's head: day, week, month, year are counted words
+const span = (k: number, unit: string, n: (x: number) => string) => {
+  const o = { n: n(k) };
+  return unit === 'day' ? tn(k, '{n} day', '{n} days', o) : unit === 'week' ? tn(k, '{n} week', '{n} weeks', o)
+    : unit === 'month' ? tn(k, '{n} month', '{n} months', o) : unit === 'year' ? tn(k, '{n} year', '{n} years', o) : `${n(k)} ${unit}s`;
+};
+const readLine = (cov: { read: number; matched: number; more?: boolean | number }) =>
+  tn(cov.matched === 1 && !cov.more ? 1 : 2, 'Read {read} of {matched}{plus} match', 'Read {read} of {matched}{plus} matches',
+    { read: String(cov.read), matched: String(cov.matched), plus: cov.more ? '+' : '' });
 const withDay = (d?: string) => (dayText(d) ? ` (${dayText(d)})` : '');
 
 // the server's chat.model_off: no local model wrote this answer, why, and the one way to fix it
@@ -89,43 +99,46 @@ function OffLine({ o }: { o: Off }) {
   return (
     <p className="soft small off">
       <span>{o.say}</span>{' '}
-      {o.act === 'on' && <Button variant="quiet" onClick={() => show('llm', true)}>Turn on</Button>}
-      {o.act === 'lms' && <Button variant="quiet" onClick={() => job('/api/llm/load', { model: o.model })}>Start LM Studio</Button>}
+      {o.act === 'on' && <Button variant="quiet" onClick={() => show('llm', true)}>{t('Turn on')}</Button>}
+      {o.act === 'lms' && <Button variant="quiet" onClick={() => job('/api/llm/load', { model: o.model })}>{t('Start LM Studio')}</Button>}
     </p>
   );
 }
 
 // the facts Keepfold computed (chat_facts), above the model's words: exactly as counted
-const FACT_NOUN: Record<string, string> = { notes: 'notes', chats: 'saved AI chats', journal: 'journal lines', browsing: 'visits', study: 'study events' };
-const FACT_SRC: Record<string, string> = { notes: 'notes', chats: 'chats', journal: 'journal', browsing: 'browsing', study: 'study' };
-const PAGE_KIND: Record<string, string> = { inventory: 'pages', schedule: 'coming up', decisions: 'decisions' };
+const FACT_NOUN: Record<string, string> = { notes: t('notes'), chats: t('saved AI chats'), journal: t('journal lines'), browsing: t('visits'), study: t('study events') };
+const FACT_SRC: Record<string, string> = { notes: t('notes'), chats: t('chats'), journal: t('journal'), browsing: t('browsing'), study: t('study') };
+const PAGE_KIND: Record<string, string> = { inventory: t('pages'), schedule: t('coming up'), decisions: t('decisions') };
 function FactsBox({ f }: { f: Facts }) {
   const n = (x: number) => Number(x).toLocaleString();
-  const period = f.period ? (f.period[0] === f.period[1] ? f.period[0] : `${f.period[0]} to ${f.period[1]}`) : 'all time';
+  const period = f.period ? (f.period[0] === f.period[1] ? f.period[0] : t('{from} to {to}', { from: f.period[0], to: f.period[1] })) : t('all time');
+  const ti = f.item ? { title: f.item.title, src: FACT_SRC[f.item.source] || f.item.source } : { title: '', src: '' };
   let head: [string | number, string];
-  if (f.kind === 'count') head = [n(f.total), f.unit === 'days' ? 'days' : f.focus ? FACT_NOUN[f.focus] : 'mentions'];
-  else if (f.kind === 'timeline') head = [n(f.total), `items across ${n(f.rows.length + (f.more || 0))} ${f.unit}s`];
-  else if (f.kind === 'about' || f.kind === 'compare') head = [n(f.total), 'mentions'];
-  else if (f.kind === 'gaps') head = [n(f.total), f.page ? `pages under ${f.page.title}` : 'topic pages found'];
+  if (f.kind === 'count') head = [n(f.total), f.unit === 'days' ? t('days') : f.focus ? FACT_NOUN[f.focus] : t('mentions')];
+  else if (f.kind === 'timeline') head = [n(f.total), t('items across {span}', { span: span(f.rows.length + (f.more || 0), f.unit, n) })];
+  else if (f.kind === 'about' || f.kind === 'compare') head = [n(f.total), t('mentions')];
+  else if (f.kind === 'gaps') head = [n(f.total), f.page ? t('pages under {title}', { title: f.page.title }) : t('topic pages found')];
   else if (PAGE_KIND[f.kind]) head = [n(f.total), f.kind === 'inventory' ? f.query : PAGE_KIND[f.kind]];
-  else head = f.item ? [f.item.day, `${f.kind} time: ${f.item.title} (${FACT_SRC[f.item.source] || f.item.source})`] : ['0', 'matches'];
+  else head = f.item ? [f.item.day, (f.kind === 'first' ? t('first time: {title} ({src})', ti) : f.kind === 'last' ? t('last time: {title} ({src})', ti) : `${f.kind} time: ${ti.title} (${ti.src})`)] : ['0', t('matches')];
   let lines: string[] = [];
-  if (f.kind === 'about' && f.first) lines = [`First ${f.first.day}, last ${f.last.day}` + (f.page ? `, page: ${f.page.title}` : '')];
-  if (f.kind === 'compare') lines = (f.rows || []).map((r: Facts) => `${r.term}: ${n(r.total)}` + (r.page ? `, most in ${r.page.title} (written ${r.page.day})` : ''));
+  if (f.kind === 'about' && f.first) lines = [f.page ? t('First {first}, last {last}, page: {title}', { first: f.first.day, last: f.last.day, title: f.page.title }) : t('First {first}, last {last}', { first: f.first.day, last: f.last.day })];
+  if (f.kind === 'compare') lines = (f.rows || []).map((r: Facts) => (r.page ? t('{term}: {total}, most in {title} (written {day})', { term: r.term, total: n(r.total), title: r.page.title, day: r.page.day }) : t('{term}: {total}', { term: r.term, total: n(r.total) })));
   if (f.kind === 'gaps') {
-    lines = (f.rows || []).slice(0, 10).map((r: Facts) => `${r.title}, last changed ${r.day}`);
-    if (f.unopened?.length) lines.push(`Searched, opened nothing: ${f.unopened.join('; ')}`);
+    lines = (f.rows || []).slice(0, 10).map((r: Facts) => t('{title}, last changed {day}', { title: r.title, day: r.day }));
+    if (f.unopened?.length) lines.push(t('Searched, opened nothing: {list}', { list: f.unopened.join('; ') }));
   }
   if (PAGE_KIND[f.kind]) { // chat_pages: rows {title, day} and, for a decision, what replaced it
-    lines = (f.rows || []).slice(0, 10).map((r: Facts) => `${r.day || 'undated'}, ${r.title}`
-      + (r.replaced_by ? `, replaced by ${r.replaced_by}` : r.replaced ? `, ${r.status}` : ''));
-    if (f.total > lines.length) lines.push(`and ${n(f.total - lines.length)} more`);
+    lines = (f.rows || []).slice(0, 10).map((r: Facts) => {
+      const row = { day: r.day || t('undated'), title: r.title };
+      return r.replaced_by ? t('{day}, {title}, replaced by {by}', { ...row, by: r.replaced_by }) : r.replaced ? t('{day}, {title}, {status}', { ...row, status: r.status }) : t('{day}, {title}', row);
+    });
+    if (f.total > lines.length) lines.push(t('and {n} more', { n: n(f.total - lines.length) }));
   }
   const cov = f.coverage || {};
   return (
-    <div className="facts" role="group" aria-label="Facts computed by Keepfold">
+    <div className="facts" role="group" aria-label={t('Facts computed by Keepfold')}>
       <div className="fx-top">
-        <span className="fx-ttl">Computed from your data</span>
+        <span className="fx-ttl">{t('Computed from your data')}</span>
         <span className="soft">{period}</span>
         {f.query && <span className="soft">{`“${f.query}”`}</span>}
       </div>
@@ -140,8 +153,8 @@ function FactsBox({ f }: { f: Facts }) {
       )}
       {cov.read != null && (
         <div className="fx-cov">
-          {`Counted all ${n(cov.matched)} matches in ${n(cov.read)} items read`}
-          {cov.off?.length ? `. Switched off: ${cov.off.join(', ')}` : ''}
+          {cov.off?.length ? t('Counted all {matched} matches in {read} items read. Switched off: {list}', { matched: n(cov.matched), read: n(cov.read), list: cov.off.join(', ') })
+            : t('Counted all {matched} matches in {read} items read', { matched: n(cov.matched), read: n(cov.read) })}
         </div>
       )}
     </div>
@@ -152,22 +165,22 @@ function FactsBox({ f }: { f: Facts }) {
 type Pv = { data?: { kind: string; title?: string; heading?: string; text?: string; locked?: boolean }; error?: string };
 function Passage({ s, p, close, unlock }: { s: Src; p: Pv; close: () => void; unlock: () => void }) {
   return (
-    <div className="passage" role="region" aria-label={`Passage ${s.n || ''}`.trim()}>
-      {p.error ? <p className="soft small">{p.error}</p> : !p.data ? <p className="thinking">Opening the passage…</p> : (
+    <div className="passage" role="region" aria-label={s.n ? t('Passage {n}', { n: String(s.n) }) : t('Passage')}>
+      {p.error ? <p className="soft small">{p.error}</p> : !p.data ? <p className="thinking">{t('Opening the passage…')}</p> : (
         <>
           <div className="pv-where">
             <span className="tag">{KIND[p.data.kind] || p.data.kind}</span>
             <strong>{p.data.title || s.path}</strong>
             {p.data.heading && <span className="soft">{`› ${p.data.heading}`}</span>}
           </div>
-          <div className="pv-text">{p.data.text || '(this part of the page is empty now)'}</div>
+          <div className="pv-text">{p.data.text || t('(this part of the page is empty now)')}</div>
         </>
       )}
       <div className="msg-acts">
         {p.data?.locked
-          ? <Button variant="quiet" onClick={unlock}>Unlock Private</Button>
-          : <Button variant="quiet" onClick={() => post('/api/open', { what: 'page', path: s.path })}>Open the page in Obsidian</Button>}
-        <Button variant="quiet" onClick={close}>Close</Button>
+          ? <Button variant="quiet" onClick={unlock}>{t('Unlock Private')}</Button>
+          : <Button variant="quiet" onClick={() => post('/api/open', { what: 'page', path: s.path })}>{t('Open the page in Obsidian')}</Button>}
+        <Button variant="quiet" onClick={close}>{t('Close')}</Button>
       </div>
     </div>
   );
@@ -209,7 +222,7 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
     s.kind === 'file'
       ? <span key={i} className="src-pill" data-n={s.n}><span className="ct">{label}</span><span className="tag">{KIND.file}</span></span>
       : (
-        <button key={i} type="button" className="src-pill" data-n={s.n} aria-pressed={isOpen(s)} title="Show the passage" onClick={() => open(s)}>
+        <button key={i} type="button" className="src-pill" data-n={s.n} aria-pressed={isOpen(s)} title={t('Show the passage')} onClick={() => open(s)}>
           <span className="ct">{label}</span><span className="tag">{KIND[s.kind] || s.kind}</span>
         </button>
       )
@@ -225,19 +238,19 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
     <div className="msg bot">
       <div className="who">
         <span>Keepfold</span>
-        {m.model === 'Keepfold' ? <span>from your data</span> : m.model ? <span>{m.model}</span> : null}
-        {!live && m.seconds ? <span>{`${Math.round(m.seconds)} s`}</span> : null}
+        {m.model === 'Keepfold' ? <span>{t('from your data')}</span> : m.model ? <span>{m.model}</span> : null}
+        {!live && m.seconds ? <span>{t('{n} s', { n: String(Math.round(m.seconds)) })}</span> : null}
       </div>
       {m.off && !live && <OffLine o={m.off} />}
       {m.facts && <FactsBox f={m.facts} />}
       {live && !m.text ? <Thinking m={m} />
-        : m.thinking && !m.text ? <p className="thinking">thinking…</p>
+        : m.thinking && !m.text ? <p className="thinking">{t('thinking…')}</p>
           : <Md text={m.text} cite={cite} open={shown ? String(shown.n) : null} caret={live} />}
       {shown && p && <Passage s={shown} p={p} close={() => void open(shown)}
         unlock={async () => {
           const u = await post<{ unlocked?: boolean; message?: string }>('/api/home/unlock', {});
           if (!u) return;
-          if (u.unlocked) { const s = shown; setShown(null); setP(null); void open(s); } else toast(u.message || 'Private items stay hidden.', { long: true });
+          if (u.unlocked) { const s = shown; setShown(null); setP(null); void open(s); } else toast(u.message || t('Private items stay hidden.'), { long: true });
         }} />}
       {!live && m.text && (
         <div className="msg-acts">
@@ -245,37 +258,36 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
         </div>
       )}
       {!srcs.length && searched.length > 0 && (
-        <div className="chat-src"><span className="soft small">Searched, not cited</span>{searched.map((s, i) => pill(s, s.title || s.path, i))}</div>
+        <div className="chat-src"><span className="soft small">{t('Searched, not cited')}</span>{searched.map((s, i) => pill(s, s.title || s.path, i))}</div>
       )}
       {srcs.length > 0 && (
-        <div className="chat-src"><span className="soft small">Sources</span>{srcs.map((s, i) => pill(s, `${s.n}. ${s.title || s.path}`, i))}</div>
+        <div className="chat-src"><span className="soft small">{t('Sources')}</span>{srcs.map((s, i) => pill(s, `${s.n}. ${s.title || s.path}`, i))}</div>
       )}
       {evidence && (
         <p className="chat-evidence">
           <span>
-            {c === 'exact' ? 'Exact: counted or quoted from your pages'
-              : c === 'grounded' ? `From ${srcs.length} of your pages`
-                : c === 'thin' ? <><strong>Thin</strong>: check the sources</> : 'Nothing on record'}
+            {c === 'exact' ? t('Exact: counted or quoted from your pages')
+              : c === 'grounded' ? t('From {n} of your pages', { n: String(srcs.length) })
+                : c === 'thin' ? tr('{thin}: check the sources', { thin: <strong>{t('Thin')}</strong> }) : t('Nothing on record')}
           </span>
-          {(c === 'thin' || c === 'none') && hz?.first && hz.last && <>{' '}<span className="hz">{`Your data covers ${monthYear(hz.first)} to ${monthYear(hz.last)}`}</span></>}
+          {(c === 'thin' || c === 'none') && hz?.first && hz.last && <>{' '}<span className="hz">{t('Your data covers {from} to {to}', { from: monthYear(hz.first), to: monthYear(hz.last) })}</span></>}
         </p>
       )}
       {evidence && (m.conflicts || []).map((x, i) => (
         <p key={i} className="chat-evidence chat-conflict">
-          Changed: {pageLink(x.new)}{`${withDay(x.new.day)} replaces `}{pageLink(x.old)}{withDay(x.old.day)}
+          {tr('Changed: {new}{newDay} replaces {old}{oldDay}', { new: pageLink(x.new), newDay: withDay(x.new.day), old: pageLink(x.old), oldDay: withDay(x.old.day) })}
         </p>
       ))}
       {cov && !live && (
         <p className="soft small cov">
-          {`Read ${cov.read} of ${cov.matched}${cov.more ? '+' : ''} match${cov.matched === 1 && !cov.more ? '' : 'es'}`}
-          {cov.also?.length ? `. Also searched: ${cov.also.join(', ')}` : ''}
+          {cov.also?.length ? t('{matches}. Also searched: {list}', { matches: readLine(cov), list: cov.also.join(', ') }) : readLine(cov)}
         </p>
       )}
       {/* quotes no cited passage holds: the model may have made them up */}
       {m.unquoted && m.unquoted.length > 0 && !live && (
-        <p className="soft small cov qflag">{`Quote not found in a cited passage: ${m.unquoted.map((q) => `“${q}”`).join(', ')}`}</p>
+        <p className="soft small cov qflag">{t('Quote not found in a cited passage: {quotes}', { quotes: m.unquoted.map((q) => `“${q}”`).join(', ') })}</p>
       )}
-      {m.stopped && <p className="soft small stopped"><Torn size={12} /> Stopped before the end.</p>}
+      {m.stopped && <p className="soft small stopped"><Torn size={12} /> {t('Stopped before the end.')}</p>}
     </div>
   );
 }
@@ -284,8 +296,8 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
 export function Failed({ fail }: { fail: Fail }) {
   if (fail.code === 'not_set_up' || fail.code === 'no_local_model') return <Missing keys={[fail.code === 'not_set_up' ? 'embed' : 'llm']} why={fail.message} />;
   return (
-    <IndexCard className="board chat-fail" role="group" aria-label="No answer">
-      <Row title={<span className="fail-t"><Torn /> No answer</span>} sub={fail.message} />
+    <IndexCard className="board chat-fail" role="group" aria-label={t('No answer')}>
+      <Row title={<span className="fail-t"><Torn /> {t('No answer')}</span>} sub={fail.message} />
     </IndexCard>
   );
 }

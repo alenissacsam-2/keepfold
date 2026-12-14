@@ -1,5 +1,6 @@
 import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { md } from '../dash/md';
+import { t } from '../i18n';
 
 /* Chat's text is the shared md() (dash/md.ts: the one Markdown path, text children only, no link,
    no image). Two things Chat adds on top of its output, without touching it: `[n]` citation chips
@@ -15,7 +16,7 @@ function chips(n: ReactNode, cite: Cite, open?: string | null): ReactNode {
     return n.split(MARK).map((part, i) => {
       if (!/^\[\d/.test(part)) return part;
       return part.slice(1, -1).split(',').map((x) => x.trim()).map((k, j) => (
-        <button key={`${i}-${j}`} type="button" className="cite" aria-label={`Source ${k}`} aria-pressed={open === k} onClick={() => cite(k)}>
+        <button key={`${i}-${j}`} type="button" className="cite" aria-label={t('Source {n}', { n: k })} aria-pressed={open === k} onClick={() => cite(k)}>
           {k}
         </button>
       ));

@@ -17,6 +17,42 @@
     ],
     "plural": false
   },
+  "(read from a scan)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
+  "(searched up to page {cut})": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
+  "(the first {cut} are searched)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
+  "(this part of the page is empty now)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   ", about {n} h left": {
     "where": [
       "app"
@@ -236,6 +272,15 @@
     ],
     "plural": false
   },
+  "Answer length": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
   "Any chat or task running in it stops.": {
     "where": [
       "app"
@@ -301,6 +346,15 @@
     ],
     "plural": false
   },
+  "Ask about anything you've saved or browsed.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
   "Ask to confirm": {
     "where": [
       "app"
@@ -316,6 +370,33 @@
     ],
     "files": [
       "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Asks Chat 40 questions about a made-up notes folder and scores the answers. Your own notes and browsing are not used.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "Attach a .pdf, .docx, .txt or .md file.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/state.tsx"
+    ],
+    "plural": false
+  },
+  "Attach a file": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
     ],
     "plural": false
   },
@@ -344,6 +425,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Blockers": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
     ],
     "plural": false
   },
@@ -388,6 +478,7 @@
       "app"
     ],
     "files": [
+      "src/chat/Settings.tsx",
       "src/screens/setup.tsx",
       "src/sections.ts"
     ],
@@ -399,6 +490,15 @@
     ],
     "files": [
       "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "By query kind": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
     ],
     "plural": false
   },
@@ -432,6 +532,15 @@
     ],
     "plural": false
   },
+  "Cancelled: stopped before it finished; run it again any time.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
   "Capture": {
     "where": [
       "app"
@@ -442,14 +551,42 @@
     ],
     "plural": false
   },
+  "Changed: {new}{newDay} replaces {old}{oldDay}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "Chat": {
     "where": [
       "app"
     ],
     "files": [
       "src/TabBar.tsx",
+      "src/screens/chat.tsx",
       "src/screens/setup.tsx",
       "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Chat needs two things on this computer. Still missing:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Chat settings": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
     ],
     "plural": false
   },
@@ -571,6 +708,7 @@
     "files": [
       "src/EgressDialog.tsx",
       "src/ShellStory.tsx",
+      "src/chat/Message.tsx",
       "src/setup/history.tsx"
     ],
     "plural": false
@@ -636,6 +774,15 @@
     ],
     "files": [
       "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Computed from your data": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -739,12 +886,22 @@
     ],
     "plural": false
   },
+  "Conversation": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
   "Copied": {
     "where": [
       "app"
     ],
     "files": [
-      "src/CopyButton.tsx"
+      "src/CopyButton.tsx",
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -754,6 +911,24 @@
     ],
     "files": [
       "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Copy": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Copy failed; select the answer and copy it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -803,6 +978,33 @@
     ],
     "plural": false
   },
+  "Counted all {matched} matches in {read} items read": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Counted all {matched} matches in {read} items read. Switched off: {list}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Creativity": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
   "Dark": {
     "where": [
       "app"
@@ -829,6 +1031,60 @@
       "src/setup/life.ts"
     ],
     "plural": false
+  },
+  "Delete": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/state.tsx"
+    ],
+    "plural": false
+  },
+  "Delete all chats": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "Delete all chats?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/state.tsx"
+    ],
+    "plural": false
+  },
+  "Delete chat: {title}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "Delete this chat?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/state.tsx"
+    ],
+    "plural": false
+  },
+  "Deleted {n} chat. | Deleted {n} chats.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/state.tsx"
+    ],
+    "plural": true
   },
   "Did you move your notes folder?": {
     "where": [
@@ -921,6 +1177,15 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Drop to attach": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
     ],
     "plural": false
   },
@@ -1023,6 +1288,15 @@
     ],
     "plural": false
   },
+  "Every saved chat is deleted from this computer. This cannot be undone.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/state.tsx"
+    ],
+    "plural": false
+  },
   "Everything in Personal, plus a team server your firm’s AI apps share.": {
     "where": [
       "app",
@@ -1030,6 +1304,15 @@
     ],
     "files": [
       "src/state.ts"
+    ],
+    "plural": false
+  },
+  "Exact: counted or quoted from your pages": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -1070,6 +1353,15 @@
     ],
     "plural": false
   },
+  "Facts computed by Keepfold": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "Failed": {
     "where": [
       "app",
@@ -1080,6 +1372,15 @@
       "src/lastaction.tsx",
       "src/setup/history.tsx",
       "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Failed: {error}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
     ],
     "plural": false
   },
@@ -1101,6 +1402,15 @@
     ],
     "plural": false
   },
+  "Finds the notes and pages that answer your question. A one-time download.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "Finish": {
     "where": [
       "app"
@@ -1116,6 +1426,24 @@
     ],
     "files": [
       "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "First {first}, last {last}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "First {first}, last {last}, page: {title}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -1215,6 +1543,15 @@
     ],
     "files": [
       "src/HistoryRows.tsx"
+    ],
+    "plural": false
+  },
+  "From {n} of your pages": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -1605,6 +1942,15 @@
     ],
     "plural": false
   },
+  "Keep chat history": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
   "Keepfold adds its own folders and a history there, and never changes notes you already have.": {
     "where": [
       "app"
@@ -1758,6 +2104,15 @@
     ],
     "plural": false
   },
+  "Last action: {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
   "Last action: {title}": {
     "where": [
       "app"
@@ -1800,6 +2155,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Left: sticks closely to your pages. Right: freer wording.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
     ],
     "plural": false
   },
@@ -1899,6 +2263,7 @@
       "app"
     ],
     "files": [
+      "src/chat/Message.tsx",
       "src/screens/setup.tsx",
       "src/sections.ts"
     ],
@@ -1922,6 +2287,15 @@
     ],
     "plural": false
   },
+  "Long": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
   "Look again": {
     "where": [
       "app"
@@ -1937,6 +2311,33 @@
     ],
     "files": [
       "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Message": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
+  "Message Keepfold": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
+  "Misses": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
     ],
     "plural": false
   },
@@ -2027,6 +2428,24 @@
     ],
     "plural": false
   },
+  "New chat": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "New text": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
   "Next": {
     "where": [
       "app"
@@ -2045,12 +2464,39 @@
     ],
     "plural": false
   },
+  "No answer": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "No browser history found on this computer (looked for Comet, Chrome, Edge, Brave and Firefox). Use one of them once, then look again.": {
     "where": [
       "app"
     ],
     "files": [
       "src/HistoryRows.tsx"
+    ],
+    "plural": false
+  },
+  "No chats yet. Ask something to start one.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "No notes folder yet": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
     ],
     "plural": false
   },
@@ -2063,12 +2509,30 @@
     ],
     "plural": false
   },
+  "No question failed.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
   "No visits.": {
     "where": [
       "app"
     ],
     "files": [
       "src/HistoryRows.tsx"
+    ],
+    "plural": false
+  },
+  "Normal": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
     ],
     "plural": false
   },
@@ -2144,6 +2608,15 @@
     ],
     "plural": false
   },
+  "Notes and mistakes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
   "Notes folder": {
     "where": [
       "app"
@@ -2181,6 +2654,15 @@
     ],
     "plural": false
   },
+  "Nothing on record": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "Nothing running.": {
     "where": [
       "app"
@@ -2215,6 +2697,15 @@
     ],
     "files": [
       "src/Board.tsx"
+    ],
+    "plural": false
+  },
+  "Off: new chats are forgotten when the app stops; nothing is written.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
     ],
     "plural": false
   },
@@ -2311,6 +2802,15 @@
     ],
     "plural": false
   },
+  "Open Setup": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
   "Open a sheet": {
     "where": [
       "app"
@@ -2335,6 +2835,16 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Open the page in Obsidian": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx",
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -2371,6 +2881,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Opening the passage…": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -2416,6 +2935,51 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Pages read per answer": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "Pages to attach": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
+  "Passage": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Passage {n}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Past chats": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
     ],
     "plural": false
   },
@@ -2465,6 +3029,24 @@
     ],
     "plural": false
   },
+  "Private items stay hidden.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Private notes and browsing": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
   "Queued": {
     "where": [
       "app"
@@ -2501,12 +3083,39 @@
     ],
     "plural": false
   },
+  "Quote not found in a cited passage: {quotes}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "Ran": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Read {read} of {matched}{plus} match | Read {read} of {matched}{plus} matches": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": true
+  },
+  "Reading {name}…": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
     ],
     "plural": false
   },
@@ -2579,7 +3188,17 @@
       "app"
     ],
     "files": [
+      "src/chat/Composer.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Remove {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
     ],
     "plural": false
   },
@@ -2647,6 +3266,15 @@
     ],
     "plural": false
   },
+  "Run Chat test": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
   "Run a team server for your firm’s AI apps, join one, or stay on your own for now. Your own notes stay on this computer either way.": {
     "where": [
       "app"
@@ -2692,12 +3320,48 @@
     ],
     "plural": false
   },
+  "Runs on this computer with {model}. Nothing leaves it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
+  "Runs on this computer with {model}: LM Studio loads it into memory when you ask (turn it off on the Local model page). Nothing leaves it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
+  "Runs on this computer. Nothing leaves it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
   "Save": {
     "where": [
       "app"
     ],
     "files": [
       "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Save to your brain": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
     ],
     "plural": false
   },
@@ -2720,6 +3384,24 @@
     ],
     "plural": false
   },
+  "Saved AI chats": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "Saved as {title}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
   "Saved.": {
     "where": [
       "app"
@@ -2738,6 +3420,15 @@
     ],
     "plural": false
   },
+  "Score": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
   "Search and actions": {
     "where": [
       "app"
@@ -2748,11 +3439,21 @@
     ],
     "plural": false
   },
+  "Search in": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
   "Search model": {
     "where": [
       "app"
     ],
     "files": [
+      "src/chat/Message.tsx",
       "src/screens/setup.tsx"
     ],
     "plural": false
@@ -2785,6 +3486,24 @@
     ],
     "plural": false
   },
+  "Searched, not cited": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Searched, opened nothing: {list}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "Searches, YouTube and Chrome activity, from Google Takeout: My Activity, or YouTube's own watch and search history.": {
     "where": [
       "app"
@@ -2813,12 +3532,57 @@
     ],
     "plural": false
   },
+  "Send": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
+  "Sending your question": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Set one up first.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "Set up a local model": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "Set up the notes folder first.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Set up the search model": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -2856,6 +3620,15 @@
     "files": [
       "src/screens/setup.tsx",
       "src/skeletons.tsx"
+    ],
+    "plural": false
+  },
+  "Short": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
     ],
     "plural": false
   },
@@ -2910,6 +3683,15 @@
     ],
     "files": [
       "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Show the passage": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -2986,6 +3768,24 @@
     ],
     "plural": false
   },
+  "Source {n}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Md.tsx"
+    ],
+    "plural": false
+  },
+  "Sources": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "Space": {
     "where": [
       "app"
@@ -3002,6 +3802,15 @@
     "files": [
       "src/screens/setup.tsx",
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Start LM Studio": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -3078,12 +3887,30 @@
     ],
     "plural": false
   },
+  "Stop": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
   "Stop Keepfold?": {
     "where": [
       "app"
     ],
     "files": [
       "src/Rail.tsx"
+    ],
+    "plural": false
+  },
+  "Stop the answer": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
     ],
     "plural": false
   },
@@ -3112,6 +3939,15 @@
     "files": [
       "src/lastaction.tsx",
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Stopped before the end.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -3235,6 +4071,24 @@
     ],
     "plural": false
   },
+  "The app answered {status}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/state.tsx"
+    ],
+    "plural": false
+  },
+  "The app is not answering.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/state.tsx"
+    ],
+    "plural": false
+  },
   "The button runs:": {
     "where": [
       "app"
@@ -3308,12 +4162,30 @@
     ],
     "plural": false
   },
+  "The local model is not used: {why}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
   "The mail you sent, from an .mbox file: your own words, never addresses.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "The model remembers from here": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
     ],
     "plural": false
   },
@@ -3344,6 +4216,24 @@
     ],
     "plural": false
   },
+  "Thin": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Thinking": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "This computer": {
     "where": [
       "app"
@@ -3359,6 +4249,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "This file is over {max} MB, the most Keepfold reads from one {ext} file.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/state.tsx"
     ],
     "plural": false
   },
@@ -3386,6 +4285,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "This page lost its key.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/state.tsx"
     ],
     "plural": false
   },
@@ -3462,12 +4370,30 @@
     ],
     "plural": false
   },
+  "Turn on": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "Two prompts in {a}, then one in {b}.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Type a message first.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/state.tsx"
     ],
     "plural": false
   },
@@ -3527,12 +4453,39 @@
     ],
     "plural": false
   },
+  "Unlock Private": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "Unticked profiles are also left out of the automatic imports.": {
     "where": [
       "app"
     ],
     "files": [
       "src/HistoryRows.tsx"
+    ],
+    "plural": false
+  },
+  "Until then, Chat can still answer questions like these from what Keepfold already has:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "Up to 3 pages": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/state.tsx"
     ],
     "plural": false
   },
@@ -3798,6 +4751,24 @@
     ],
     "plural": false
   },
+  "What did I decide about the payments retry?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "What did I read about binary search?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
   "What do you know about how I like answers?": {
     "where": [
       "app"
@@ -3822,6 +4793,24 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "What is due for review?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "What should I study today?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
     ],
     "plural": false
   },
@@ -3870,6 +4859,15 @@
     ],
     "plural": false
   },
+  "Where am I weak?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
   "Where you were: one city per day from your Google Timeline, never an address.": {
     "where": [
       "app"
@@ -3885,6 +4883,24 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Which papers did I read on contrastive learning?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "Which sites did I visit yesterday?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
     ],
     "plural": false
   },
@@ -3942,6 +4958,15 @@
     ],
     "plural": false
   },
+  "Writes the answer on this computer, never in the cloud. Start Ollama or LM Studio, or set one up (a download of a few GB).": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "Writing": {
     "where": [
       "app"
@@ -3957,6 +4982,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "You": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -4032,6 +5066,15 @@
     ],
     "plural": false
   },
+  "Your data covers {from} to {to}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "Your events, from an .ics calendar file.": {
     "where": [
       "app"
@@ -4095,6 +5138,24 @@
     ],
     "plural": false
   },
+  "all time": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "and {n} more": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "app A": {
     "where": [
       "app"
@@ -4113,6 +5174,15 @@
     ],
     "plural": false
   },
+  "browsing": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "browsing last imported {date}": {
     "where": [
       "app"
@@ -4128,6 +5198,51 @@
     ],
     "files": [
       "src/job.ts"
+    ],
+    "plural": false
+  },
+  "chat": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "chats": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "coming up": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "days": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "decisions": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -4163,8 +5278,18 @@
       "app"
     ],
     "files": [
+      "src/chat/Settings.tsx",
       "src/job.ts",
       "src/lastaction.tsx"
+    ],
+    "plural": false
+  },
+  "file": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -4173,7 +5298,26 @@
       "app"
     ],
     "files": [
+      "src/chat/Settings.tsx",
       "src/lastaction.tsx"
+    ],
+    "plural": false
+  },
+  "first time: {title} ({src})": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "from your data": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -4204,12 +5348,183 @@
     ],
     "plural": false
   },
+  "items across {span}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "journal": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "journal lines": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "last time: {title} ({src})": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "less than an hour ago": {
     "where": [
       "app"
     ],
     "files": [
       "src/ago.ts"
+    ],
+    "plural": false
+  },
+  "matches": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "mentions": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "model {model}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "month::Apr": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "month::Aug": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "month::Dec": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "month::Feb": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "month::Jan": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "month::Jul": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "month::Jun": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "month::Mar": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "month::May": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "month::Nov": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "month::Oct": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "month::Sep": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -4232,6 +5547,24 @@
     ],
     "plural": false
   },
+  "none blocked": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "not downloaded": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "not installed": {
     "where": [
       "app"
@@ -4239,6 +5572,15 @@
     "files": [
       "src/screens/setup.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "not running": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -4251,6 +5593,51 @@
     ],
     "plural": false
   },
+  "note": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "notes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "notes folder {folder}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "pages": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "pages under {title}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "running": {
     "where": [
       "app"
@@ -4260,12 +5647,30 @@
     ],
     "plural": false
   },
+  "saved AI chats": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "stopped": {
     "where": [
       "app"
     ],
     "files": [
       "src/lastaction.tsx"
+    ],
+    "plural": false
+  },
+  "stopped early": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
     ],
     "plural": false
   },
@@ -4323,12 +5728,75 @@
     ],
     "plural": false
   },
+  "study": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "study events": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "the bar is {bar} of {total}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "thinking…": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "today": {
     "where": [
       "app"
     ],
     "files": [
       "src/ago.ts"
+    ],
+    "plural": false
+  },
+  "topic pages found": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "undated": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "visits": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -4347,6 +5815,15 @@
     ],
     "files": [
       "src/ago.ts"
+    ],
+    "plural": false
+  },
+  "your local model": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
     ],
     "plural": false
   },
@@ -4413,12 +5890,66 @@
     ],
     "plural": true
   },
+  "{day}, {title}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "{day}, {title}, replaced by {by}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "{day}, {title}, {status}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "{from} to {to}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "{id} board": {
     "where": [
       "app"
     ],
     "files": [
       "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "{id} {question}, {why}. Answer: {answer}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "{matches}. Also searched: {list}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -4540,6 +6071,15 @@
     ],
     "plural": true
   },
+  "{n} blocked": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
   "{n} day page is in search now. Its summary forms later, when the local model is idle. | {n} day pages are in search now. Their summaries form later, when the local model is idle.": {
     "where": [
       "app"
@@ -4555,6 +6095,15 @@
     ],
     "files": [
       "src/setup/life.ts"
+    ],
+    "plural": true
+  },
+  "{n} day | {n} days": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": true
   },
@@ -4576,6 +6125,15 @@
     ],
     "plural": true
   },
+  "{n} month | {n} months": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": true
+  },
   "{n} of 5 done": {
     "where": [
       "app"
@@ -4594,12 +6152,31 @@
     ],
     "plural": false
   },
+  "{n} page | {n} pages": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
+    ],
+    "plural": true
+  },
+  "{n} part | {n} parts": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
+    ],
+    "plural": true
+  },
   "{n} s": {
     "where": [
       "app"
     ],
     "files": [
-      "src/JobLine.tsx"
+      "src/JobLine.tsx",
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -4612,6 +6189,33 @@
     ],
     "plural": true
   },
+  "{n} week | {n} weeks": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": true
+  },
+  "{n} year | {n} years": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": true
+  },
+  "{result}: {passed} of {ran} passed": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
   "{runner}, in use": {
     "where": [
       "app"
@@ -4621,12 +6225,48 @@
     ],
     "plural": false
   },
+  "{term}: {total}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "{term}: {total}, most in {title} (written {day})": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "{thin}: check the sources": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "{title} done": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "{title}, last changed {day}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -4645,6 +6285,24 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "{what}… {secs} s": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "“{title}” is deleted from this computer. This cannot be undone.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/state.tsx"
     ],
     "plural": false
   }

@@ -4,6 +4,7 @@ import { api, gone, reopen, T } from '../api';
 import { setRecall } from '../eyes';
 import { confirmDialog, toast } from '../feedback';
 import { onJobEnd, type Job } from '../job';
+import { t, tn } from '../i18n';
 import { loadSection } from '../lifecycle';
 import { show } from '../route';
 import { createStore } from '../store';
@@ -133,8 +134,8 @@ async function reloadChats() {
 }
 export function deleteChat(c: ChatItem) {
   confirmDialog({
-    title: 'Delete this chat?', ok: 'Delete', hold: true,
-    body: <p>{`“${c.title}” is deleted from this computer. This cannot be undone.`}</p>,
+    title: t('Delete this chat?'), ok: t('Delete'), hold: true,
+    body: <p>{t('“{title}” is deleted from this computer. This cannot be undone.', { title: c.title })}</p>,
     run: async () => {
       if (!(await post('/api/chat/delete', { id: c.id }))) return;
       if (st().id === c.id) {
@@ -147,12 +148,12 @@ export function deleteChat(c: ChatItem) {
 }
 export function deleteAll() {
   confirmDialog({
-    title: 'Delete all chats?', ok: 'Delete', hold: true,
-    body: <p>Every saved chat is deleted from this computer. This cannot be undone.</p>,
+    title: t('Delete all chats?'), ok: t('Delete'), hold: true,
+    body: <p>{t('Every saved chat is deleted from this computer. This cannot be undone.')}</p>,
     run: async () => {
       const r = await post<{ deleted: number }>('/api/chat/delete', { all: true });
       if (!r) return;
-      toast.ok(`Deleted ${r.deleted} chat${r.deleted === 1 ? '' : 's'}.`);
+      toast.ok(tn(r.deleted, 'Deleted {n} chat.', 'Deleted {n} chats.', { n: String(r.deleted) }));
       cs.set({ id: null, msgs: [], remembers: 0, tail: null });
       void loadSection('chat');
     },
@@ -170,8 +171,8 @@ export async function saveSetting(body: object): Promise<boolean> {
 export async function attachFile(f?: File | null) {
   if (!f || st().reading) return;
   const ext = (/\.[^.]+$/.exec(f.name) || [''])[0].toLowerCase();
-  const err = !(ext in FILE_MAX) ? 'Attach a .pdf, .docx, .txt or .md file.'
-    : f.size > FILE_MAX[ext] * 2 ** 20 ? `This file is over ${FILE_MAX[ext]} MB, the most Keepfold reads from one ${ext} file.` : null;
+  const err = !(ext in FILE_MAX) ? t('Attach a .pdf, .docx, .txt or .md file.')
+    : f.size > FILE_MAX[ext] * 2 ** 20 ? t('This file is over {max} MB, the most Keepfold reads from one {ext} file.', { max: String(FILE_MAX[ext]), ext }) : null;
   cs.set({ fileErr: err, reading: err ? null : f.name });
   if (err) return;
   try {
@@ -183,7 +184,7 @@ export async function attachFile(f?: File | null) {
         body: f,
       });
     } catch {
-      throw new Error('The app is not answering.');
+      throw new Error(t('The app is not answering.'));
     }
     let data: { upload?: string; error?: string } = {};
     try {
@@ -191,7 +192,7 @@ export async function attachFile(f?: File | null) {
     } catch {
       /* no body */
     }
-    if (!x.ok) throw new Error(data.error || `The app answered ${x.status}.`);
+    if (!x.ok) throw new Error(data.error || t('The app answered {status}.', { status: String(x.status) }));
     const got = await api<FileLine>('/api/chat/attach', { upload: data.upload, name: f.name });
     cs.set({ files: [...st().files, got].slice(-3) }); // the server keeps 3: the oldest drops
   } catch (e) {
@@ -242,7 +243,7 @@ export function pkPick(ta: HTMLTextAreaElement, i: number) {
   pk.set({ shut: -1 });
   if (!r) return;
   if (!st().pages.some((p) => p.id === r.id)) {
-    if (st().pages.length >= PAGES_MAX) return void toast('Up to 3 pages');
+    if (st().pages.length >= PAGES_MAX) return void toast(t('Up to 3 pages'));
     cs.set({ pages: [...st().pages, { id: r.id, title: r.title }] });
   }
   if (at) { // the "#words" go; the page is a line above the box instead
@@ -274,7 +275,7 @@ export async function send() {
   const s0 = st();
   if (s0.busy) return;
   const text = s0.draft.trim();
-  if (!text) return void toast('Type a message first.');
+  if (!text) return void toast(t('Type a message first.'));
   const ctrl = new AbortController(), t0 = Date.now();
   const prior = s0.msgs, pages = s0.pages, files = s0.files;
   let m: Msg = { role: 'assistant', text: '', sources: [], model: s0.d?.model ?? undefined, t0 };
@@ -303,8 +304,8 @@ export async function send() {
       } catch {
         /* no body */
       }
-      if (r.status === 401) gone('This page lost its key. ' + reopen());
-      throw new Error(data.error || `The app answered ${r.status}.`);
+      if (r.status === 401) gone(t('This page lost its key.') + ' ' + reopen());
+      throw new Error(data.error || t('The app answered {status}.', { status: String(r.status) }));
     }
     const reader = r.body!.getReader(), dec = new TextDecoder();
     let buf = '';
@@ -341,7 +342,7 @@ export async function send() {
     }
   } catch (e) {
     if ((e as Error).name === 'AbortError') m = { ...m, stopped: true };
-    else failed = { code: 'app', message: (e as Error).name === 'TypeError' ? 'The app is not answering.' : (e as Error).message };
+    else failed = { code: 'app', message: (e as Error).name === 'TypeError' ? t('The app is not answering.') : (e as Error).message };
   }
   setRecall(false);
   if (failed) {
