@@ -40,7 +40,8 @@ export default defineConfig(({ mode }) => ({
       input: DASH(mode) ? fileURLToPath(new URL('./dash.html', import.meta.url)) : { next: 'index.html', capture: 'capture.html' },
       output: {
         entryFileNames: DASH(mode) ? 'dash.js' : (chunk) => (chunk.name === 'capture' ? 'capture-next.js' : 'next.js'),
-        chunkFileNames: DASH(mode) ? 'dash-[name].js' : 'next-[name].js',
+        // the app and quick capture share one chunk (i18n + React), so it gets one fixed name the server lists
+        chunkFileNames: DASH(mode) ? 'dash-[name].js' : (c) => (c.moduleIds.some((id) => /[\\/]i18n\.ts$/.test(id)) ? 'next-shared.js' : 'next-[name].js'),
         // the one stylesheet is next.css (dash.css); the Anek fonts are content-hashed under fonts/
         assetFileNames: (info) => (info.names?.some((n) => n.endsWith('.css')) ? (DASH(mode) ? 'dash.css' : 'next.css') : 'fonts/[name]-[hash][extname]'),
       },

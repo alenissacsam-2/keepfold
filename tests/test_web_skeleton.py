@@ -149,7 +149,7 @@ def test_the_build_is_fixed_names_plus_hashed_fonts_with_no_inline_code():
     assert sorted(p.name for p in WEB.iterdir()) == [
         "capture-next.js", "capture.html", "dash.css", "dash.html", "dash.js", "fonts",
         "index.html",
-        "next.css", "next.js"]
+        "next-shared.js", "next.css", "next.js"]
     fonts = sorted(p.name for p in (WEB / "fonts").iterdir())
     assert len(fonts) == 4
     assert all(re.fullmatch(r"(anek|mona)-[a-z-]+-[\w-]{8}\.woff2", n) for n in fonts)

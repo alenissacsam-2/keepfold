@@ -98,6 +98,8 @@ STATIC = {"/": (WEB / "dash.html", _HTML),
           # quick capture's box (the desktop app's hotkey): its own page and script
           "/capture": (WEB / "capture.html", _HTML),
           "/capture-next.js": (WEB / "capture-next.js", _JS),
+          # the chunk the app and quick capture share (i18n.ts + React; vite.config.ts names it)
+          "/next-shared.js": (WEB / "next-shared.js", _JS),
           # the built Anek fonts (content-hashed names); only files that exist, no path parameter
           **{"/fonts/" + p.name: (p, "font/woff2") for p in (WEB / "fonts").glob("*.woff2")},
           "/favicon.ico": (WEB.parent / "keepfold.ico", "image/x-icon")}  # browsers ask unasked

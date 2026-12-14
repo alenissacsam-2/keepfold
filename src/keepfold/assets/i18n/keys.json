@@ -256,6 +256,15 @@
     ],
     "plural": false
   },
+  "A thought, a link, or //fact: …": {
+    "where": [
+      "capture"
+    ],
+    "files": [
+      "src/capture.ts"
+    ],
+    "plural": false
+  },
   "A, M and G switch Activity, Mastery and Growth; S turns spin on or off; L opens Look": {
     "where": [
       "dash"
@@ -2412,6 +2421,24 @@
     ],
     "plural": false
   },
+  "Enter adds it to today’s journal. Esc closes.": {
+    "where": [
+      "capture"
+    ],
+    "files": [
+      "src/capture.ts"
+    ],
+    "plural": false
+  },
+  "Enter forgets it about you (//forget). Esc closes.": {
+    "where": [
+      "capture"
+    ],
+    "files": [
+      "src/capture.ts"
+    ],
+    "plural": false
+  },
   "Enter hours from 0 to 168; 0 turns it off.": {
     "where": [
       "app"
@@ -2427,6 +2454,42 @@
     ],
     "files": [
       "src/AppPalette.tsx"
+    ],
+    "plural": false
+  },
+  "Enter saves it about you (//fact). Esc closes.": {
+    "where": [
+      "capture"
+    ],
+    "files": [
+      "src/capture.ts"
+    ],
+    "plural": false
+  },
+  "Enter saves it as your preference (//pref). Esc closes.": {
+    "where": [
+      "capture"
+    ],
+    "files": [
+      "src/capture.ts"
+    ],
+    "plural": false
+  },
+  "Enter saves this link. Esc closes.": {
+    "where": [
+      "capture"
+    ],
+    "files": [
+      "src/capture.ts"
+    ],
+    "plural": false
+  },
+  "Enter shows what you saved about it. Esc closes.": {
+    "where": [
+      "capture"
+    ],
+    "files": [
+      "src/capture.ts"
     ],
     "plural": false
   },
@@ -5663,6 +5726,15 @@
     ],
     "plural": false
   },
+  "Nothing saved matches that yet.": {
+    "where": [
+      "capture"
+    ],
+    "files": [
+      "src/capture.ts"
+    ],
+    "plural": false
+  },
   "Nothing saved today.": {
     "where": [
       "app"
@@ -6323,6 +6395,15 @@
     ],
     "plural": false
   },
+  "Pages you saved": {
+    "where": [
+      "capture"
+    ],
+    "files": [
+      "src/capture.ts"
+    ],
+    "plural": false
+  },
   "Passage": {
     "where": [
       "app"
@@ -6705,9 +6786,11 @@
   },
   "Quick capture": {
     "where": [
-      "app"
+      "app",
+      "capture"
     ],
     "files": [
+      "src/capture.ts",
       "src/screens/status.tsx"
     ],
     "plural": false
@@ -8905,9 +8988,11 @@
   },
   "The app answered {status}.": {
     "where": [
-      "app"
+      "app",
+      "capture"
     ],
     "files": [
+      "src/capture.ts",
       "src/chat/state.tsx"
     ],
     "plural": false
@@ -9180,6 +9265,15 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "This box lost its key. Quit Keepfold and start it again.": {
+    "where": [
+      "capture"
+    ],
+    "files": [
+      "src/capture.ts"
     ],
     "plural": false
   },
@@ -12090,10 +12184,12 @@
   },
   "today": {
     "where": [
-      "app"
+      "app",
+      "capture"
     ],
     "files": [
-      "src/ago.ts"
+      "src/ago.ts",
+      "src/capture.ts"
     ],
     "plural": false
   },
@@ -12162,10 +12258,12 @@
   },
   "yesterday": {
     "where": [
-      "app"
+      "app",
+      "capture"
     ],
     "files": [
-      "src/ago.ts"
+      "src/ago.ts",
+      "src/capture.ts"
     ],
     "plural": false
   },
@@ -12713,6 +12811,15 @@
     ],
     "plural": true
   },
+  "{n} day ago | {n} days ago": {
+    "where": [
+      "capture"
+    ],
+    "files": [
+      "src/capture.ts"
+    ],
+    "plural": true
+  },
   "{n} day page is in search now. Its summary forms later, when the local model is idle. | {n} day pages are in search now. Their summaries form later, when the local model is idle.": {
     "where": [
       "app"
@@ -12910,6 +13017,15 @@
       "src/chat/Message.tsx"
     ],
     "plural": false
+  },
+  "{n} saved page matches. Up and Down choose, Enter opens, Esc closes. | {n} saved pages match. Up and Down choose, Enter opens, Esc closes.": {
+    "where": [
+      "capture"
+    ],
+    "files": [
+      "src/capture.ts"
+    ],
+    "plural": true
   },
   "{n} served": {
     "where": [
