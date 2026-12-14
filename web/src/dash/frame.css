@@ -55,6 +55,9 @@
   .dtop { flex-wrap: wrap; padding-inline: 0 8px; }
   .dtop-brand { width: auto; padding-left: 16px; }
   .chip-state { order: 9; flex: 1 1 100%; max-width: none; margin: 0 8px 8px 16px; border-radius: var(--radius-control); }
+  /* the theme switch wraps to its own row (the buttons are too wide to share one at 375 px): inset it like the state note, 44 px targets */
+  .dtheme { margin: 0 8px 8px 16px; }
+  .dtheme-b { width: 44px; height: 44px; }
 }
 
 /* ---- drawer fronts (ported from R2's drawer.css): a greige plate, a label holder, the pull; pulled out it slides 6 px ---- */

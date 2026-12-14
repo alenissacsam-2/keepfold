@@ -63,7 +63,7 @@
 .me-view { padding: 12px 24px 16px; border-top: 1px solid var(--color-crease); }
 
 /* the Timeline: the heat grid */
-.hg-wrap { overflow-x: auto; padding: 0 24px 8px; border-top: 1px solid var(--color-crease); }
+.hg-wrap { overflow-x: auto; overscroll-behavior-x: contain; padding: 0 24px 8px; border-top: 1px solid var(--color-crease); }
 .hg { border-collapse: collapse; table-layout: fixed; width: max-content; min-width: 100%; }
 .hg th, .hg td { padding: 0; text-align: center; }
 .hg thead th { height: 28px; font-size: var(--text-xs); font-weight: 400; color: var(--color-ink-soft); }
