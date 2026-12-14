@@ -90,5 +90,22 @@
     "secondary",
     "f",
     "b"
+  ],
+  "src/screens/about.tsx": [
+    "cleared",
+    "first",
+    "primary",
+    "secondary"
+  ],
+  "src/screens/tonight.tsx": [
+    "pcell l{}{}",
+    "time",
+    "t{}",
+    "/keepfold review"
+  ],
+  "src/screens/vault.tsx": [
+    "C:\\Notes\\MyNotes",
+    "ok",
+    "warn"
   ]
 }

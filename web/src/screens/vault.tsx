@@ -7,6 +7,7 @@ import { job, post } from '../actions';
 import { download } from '../api';
 import { savePulse, toast } from '../feedback';
 import { useReduced } from '../hooks';
+import { t, tn, tr } from '../i18n';
 import { LastAction } from '../lastaction';
 import { onJobEnd, poll } from '../job';
 import { loadSection } from '../lifecycle';
@@ -22,9 +23,9 @@ type V = {
   git?: { enabled: boolean; private_browsing: boolean };
 };
 
-const RECONNECT = 'Your AI apps still use your old folder. Open Connect AI apps and click Apply to move them.';
-const VAULT_HELP = 'Keepfold adds its own folders and a git history there, and never changes notes you already have. Obsidian can open it too. Your current notes folder stays where it is.';
-const TEST = 'Testing the newest backup';
+const RECONNECT = t('Your AI apps still use your old folder. Open Connect AI apps and click Apply to move them.');
+const VAULT_HELP = t('Keepfold adds its own folders and a git history there, and never changes notes you already have. Obsidian can open it too. Your current notes folder stays where it is.');
+const TEST = 'Testing the newest backup'; // the server's job name, compared, never shown
 
 // the change-folder field's state lives above the screen (app.js vaultChange): it survives a redraw
 const vc = createStore({ open: false, text: '', reconnect: false });
@@ -38,8 +39,8 @@ onJobEnd.push((j) => {
   const r = (j.result || {}) as { vault?: string; reconnect?: boolean };
   if (j.name === 'Setting up the vault' && r.vault) { // server.setup_vault's job
     vc.set({ open: false, text: '', reconnect: !!r.reconnect }); // AI apps still name the old folder: Connect's Apply moves them
-    if (r.reconnect) toast(`Keepfold now uses ${r.vault}. ${RECONNECT}`, { long: true, action: ['Open Connect AI apps', () => show('connect', true)] });
-    else toast.ok(`Keepfold now uses ${r.vault}.`);
+    if (r.reconnect) toast(`${t('Keepfold now uses {path}.', { path: r.vault })} ${RECONNECT}`, { long: true, action: [t('Open Connect AI apps'), () => show('connect', true)] });
+    else toast.ok(t('Keepfold now uses {path}.', { path: r.vault }));
   } else if (j.section === 'connect') vc.set({ reconnect: false });
   // a backup kept, or one that restores, is memory kept: the save pulse plays once
   if (route.get().current === 'vault' && (j.name === 'Backing up your notes folder' || j.name === TEST)) {
@@ -66,7 +67,7 @@ async function exportSnapshot() {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    toast.ok('Snapshot saved to your downloads.');
+    toast.ok(t('Snapshot saved to your downloads.'));
   } catch (e) { toast.error((e as Error).message); }
 }
 
@@ -74,20 +75,20 @@ function Change() {
   const text = useStore(vc).text;
   const ref = useRef<HTMLInputElement>(null);
   const still = useReduced();
-  useEffect(() => { const t = setTimeout(() => ref.current?.focus(), 0); return () => clearTimeout(t); }, []);
+  useEffect(() => { const h = setTimeout(() => ref.current?.focus(), 0); return () => clearTimeout(h); }, []);
   return (
     <div className={'field' + (still ? '' : ' unfold')} id="vault-change"
       onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); closeChange(); } }}>
-      <label htmlFor="vault-change-path">Use another folder for your notes</label>
+      <label htmlFor="vault-change-path">{t('Use another folder for your notes')}</label>
       <div className="inline">
         <input ref={ref} type="text" id="vault-change-path" value={text} placeholder="C:\Notes\MyNotes" spellCheck={false}
-          aria-label="Use another folder for your notes"
+          aria-label={t('Use another folder for your notes')}
           onChange={(e) => vc.set({ text: e.target.value })}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && text.trim()) { e.preventDefault(); e.currentTarget.closest('.field')?.querySelector<HTMLButtonElement>('.btn-primary')?.click(); }
           }} />
-        <Button variant="primary" disabled={!text.trim()} onClick={() => job('/api/setup/vault', { path: text.trim() })}>Use this folder</Button>
-        <Button variant="quiet" onClick={closeChange}>Cancel</Button>
+        <Button variant="primary" disabled={!text.trim()} onClick={() => job('/api/setup/vault', { path: text.trim() })}>{t('Use this folder')}</Button>
+        <Button variant="quiet" onClick={closeChange}>{t('Cancel')}</Button>
       </div>
       <p className="help">{VAULT_HELP}</p>
     </div>
@@ -96,12 +97,12 @@ function Change() {
 
 // the Backups row's line: the zips live outside the vault (D7 §6); backup_folder is null when backup.folder points inside it
 function backupsLine(d: V) {
-  if (!d.backup_folder) return 'backup.folder in config.yaml points inside your notes folder; pick a folder outside it';
-  if (!d.backups) return `No backup yet; they go to ${d.backup_folder}`;
-  return `${d.backups} backup${d.backups === 1 ? '' : 's'}, the last on ${d.last_backup}, in ${d.backup_folder}`;
+  if (!d.backup_folder) return t('backup.folder in config.yaml points inside your notes folder; pick a folder outside it');
+  if (!d.backups) return t('No backup yet; they go to {folder}', { folder: d.backup_folder });
+  return tn(d.backups, '{n} backup, the last on {date}, in {folder}', '{n} backups, the last on {date}, in {folder}', { date: d.last_backup, folder: d.backup_folder });
 }
 
-const noteCount = (n: number) => `${Number(n).toLocaleString('en-US')} note${Number(n) === 1 ? '' : 's'}`;
+const noteCount = (n: number) => tn(Number(n), '{n} note', '{n} notes');
 
 function Folder({ d }: { d: V }) {
   const { open, reconnect } = useStore(vc);
@@ -110,44 +111,44 @@ function Folder({ d }: { d: V }) {
   const lead = () => (first ? ((first = false), 'primary' as const) : 'secondary' as const);
   const rt = d.restore_test;
   return (
-    <Card title="Notes folder" id="folder">
-      <SettingsRow id="row-folder" label="Folder"
-        detail={<><span className="block path">{d.path}</span><span className="block">Your notes live here as Markdown files.</span></>}
+    <Card title={t('Notes folder')} id="folder">
+      <SettingsRow id="row-folder" label={t('Folder')}
+        detail={<><span className="block path">{d.path}</span><span className="block">{t('Your notes live here as Markdown files.')}</span></>}
         actions={<>
           <Button onClick={() => post('/api/open', { what: 'vault' }).then((r: { obsidian?: boolean } | null) => {
-            if (r && r.obsidian === false) toast('Obsidian is not installed, so it opened with this computer’s own app.', { long: true });
-          })}>Open notes folder in Obsidian</Button>
-          <Button variant="quiet" aria-label="Open folder: Notes folder" onClick={() => post('/api/open', { what: 'folder' })}>Open folder</Button>
-          <Button id="change-folder" variant="quiet" aria-label="Change folder: Notes folder" aria-expanded={open}
-            onClick={() => vc.set({ open: true })}>Change folder</Button>
+            if (r && r.obsidian === false) toast(t('Obsidian is not installed, so it opened with this computer’s own app.'), { long: true });
+          })}>{t('Open notes folder in Obsidian')}</Button>
+          <Button variant="quiet" aria-label={t('Open folder: Notes folder')} onClick={() => post('/api/open', { what: 'folder' })}>{t('Open folder')}</Button>
+          <Button id="change-folder" variant="quiet" aria-label={t('Change folder: Notes folder')} aria-expanded={open}
+            onClick={() => vc.set({ open: true })}>{t('Change folder')}</Button>
         </>} />
       {open && <Change />}
       {d.temp && (
-        <SettingsRow id="row-temp" state={<State s="warn" />} label="This notes folder is in a temporary folder"
-          detail="Windows can empty it at any time. Use Change folder to pick your real notes folder."
-          actions={<Button variant={lead()} aria-label="Change folder: temporary notes folder" onClick={() => vc.set({ open: true })}>Change folder</Button>} />
+        <SettingsRow id="row-temp" state={<State s="warn" />} label={t('This notes folder is in a temporary folder')}
+          detail={t('Windows can empty it at any time. Use Change folder to pick your real notes folder.')}
+          actions={<Button variant={lead()} aria-label={t('Change folder: temporary notes folder')} onClick={() => vc.set({ open: true })}>{t('Change folder')}</Button>} />
       )}
       {reconnect && (
-        <SettingsRow id="row-reconnect" state={<State s="warn" />} label="Your AI apps still use your old folder"
-          detail="Open Connect AI apps and click Apply to move them."
-          actions={<Button variant={lead()} onClick={() => show('connect', true)}>Open Connect AI apps</Button>} />
+        <SettingsRow id="row-reconnect" state={<State s="warn" />} label={t('Your AI apps still use your old folder')}
+          detail={t('Open Connect AI apps and click Apply to move them.')}
+          actions={<Button variant={lead()} onClick={() => show('connect', true)}>{t('Open Connect AI apps')}</Button>} />
       )}
-      <SettingsRow id="row-notes" label="Notes" value={noteCount(d.notes ?? 0)}
-        detail={<>Last indexed <span title={d.last_index ?? undefined}>{d.last_index || 'not yet'}</span>.</>} />
-      <SettingsRow id="row-snapshot" label="Snapshot"
-        detail="One page of your notes and the 3D brain that opens without Keepfold. Private items are never in it."
-        actions={<Button onClick={exportSnapshot}>Export snapshot</Button>} />
-      <SettingsRow id="backups-row" label="Backups"
+      <SettingsRow id="row-notes" label={t('Notes')} value={noteCount(d.notes ?? 0)}
+        detail={tr('Last indexed {when}.', { when: <span title={d.last_index ?? undefined}>{d.last_index || t('not yet')}</span> })} />
+      <SettingsRow id="row-snapshot" label={t('Snapshot')}
+        detail={t('One page of your notes and the 3D brain that opens without Keepfold. Private items are never in it.')}
+        actions={<Button onClick={exportSnapshot}>{t('Export snapshot')}</Button>} />
+      <SettingsRow id="backups-row" label={t('Backups')}
         detail={<>
           <span className="block">{backupsLine(d)}</span>
-          {rt && <span className="srow-sub" id="restore-test"><State s={rt[0] === 'PASS' ? 'ok' : 'warn'} word="" />{`Last restore test: ${rt[1]}`}</span>}
+          {rt && <span className="srow-sub" id="restore-test"><State s={rt[0] === 'PASS' ? 'ok' : 'warn'} word="" />{t('Last restore test: {result}', { result: rt[1] })}</span>}
         </>}
         actions={<>
-          <Button onClick={() => job('/api/vault/backup', {})}>Back up notes folder</Button>
-          <Button onClick={() => job('/api/backup/verify', {})}>Test the newest backup</Button>
+          <Button onClick={() => job('/api/vault/backup', {})}>{t('Back up notes folder')}</Button>
+          <Button onClick={() => job('/api/backup/verify', {})}>{t('Test the newest backup')}</Button>
         </>} />
-      <SettingsRow id="row-health" label="Health" detail="Checks that Keepfold and your notes folder are working, and finds common problems."
-        actions={<Button onClick={() => job('/api/vault/doctor', {})}>Check for problems</Button>} />
+      <SettingsRow id="row-health" label={t('Health')} detail={t('Checks that Keepfold and your notes folder are working, and finds common problems.')}
+        actions={<Button onClick={() => job('/api/vault/doctor', {})}>{t('Check for problems')}</Button>} />
     </Card>
   );
 }
@@ -162,12 +163,12 @@ function History({ g }: { g: { enabled: boolean; private_browsing: boolean } }) 
     return true;
   };
   return (
-    <Card title="History" id="history">
-      <SettingsRow id="g-on" label="Keep your notes folder’s history in git (lets you undo sessions; uses more disk as it grows)"
-        detail="On (the default): each session is saved as a git commit you can undo. Off: no new history is kept and undo is off; history already there is left as it is."
+    <Card title={t('History')} id="history">
+      <SettingsRow id="g-on" label={t('Keep your notes folder’s history in git (lets you undo sessions; uses more disk as it grows)')}
+        detail={t('On (the default): each session is saved as a git commit you can undo. Off: no new history is kept and undo is off; history already there is left as it is.')}
         check={{ checked: s.enabled, onChange: (v) => save({ ...s, enabled: v }) }} />
-      <SettingsRow id="g-private" label="Include private browsing pages in git history"
-        detail="Off (the default): private browsing pages stay out of git. On: they are saved in the history with everything else, so undo covers them and deleting one later leaves a copy in old commits."
+      <SettingsRow id="g-private" label={t('Include private browsing pages in git history')}
+        detail={t('Off (the default): private browsing pages stay out of git. On: they are saved in the history with everything else, so undo covers them and deleting one later leaves a copy in old commits.')}
         check={{ checked: s.private_browsing, disabled: !s.enabled, onChange: (v) => save({ ...s, private_browsing: v }) }} />
     </Card>
   );
@@ -178,13 +179,13 @@ function Vault({ d }: { d: V }) {
   if (!d.ok && d.path && d.exists === false) { // a folder was chosen once and is not there now: say so, change nothing, offer the way out
     return (
       <>
-        <Banner id="folder-missing" title="Your notes folder is missing"
-          actions={<><Button variant="primary" onClick={() => vc.set({ open: true })}>Choose the folder</Button><Button onClick={() => loadSection('vault', true)}>Check again</Button></>}>
-          Keepfold looked in <b>{d.path}</b> and found nothing. Nothing was changed. The folder may have moved, or its drive may be unplugged.
+        <Banner id="folder-missing" title={t('Your notes folder is missing')}
+          actions={<><Button variant="primary" onClick={() => vc.set({ open: true })}>{t('Choose the folder')}</Button><Button onClick={() => loadSection('vault', true)}>{t('Check again')}</Button></>}>
+          {tr('Keepfold looked in {path} and found nothing. Nothing was changed. The folder may have moved, or its drive may be unplugged.', { path: <b>{d.path}</b> })}
         </Banner>
-        <Card title="Notes folder" id="folder">
-          <SettingsRow id="row-folder" state={<State s="bad" word="Not found" />} label="Folder"
-            detail={<><span className="block path">{d.path}</span><span className="block">Your notes live here as Markdown files.</span></>} />
+        <Card title={t('Notes folder')} id="folder">
+          <SettingsRow id="row-folder" state={<State s="bad" word={t('Not found')} />} label={t('Folder')}
+            detail={<><span className="block path">{d.path}</span><span className="block">{t('Your notes live here as Markdown files.')}</span></>} />
           {open && <Change />}
         </Card>
       </>
@@ -192,9 +193,9 @@ function Vault({ d }: { d: V }) {
   }
   if (!d.ok) {
     return (
-      <Card title="Notes folder" id="folder">
-        <SettingsRow id="row-none" label="No notes folder yet" value={d.path || ''} detail="Set one up first."
-          actions={<Button variant="primary" onClick={() => show('setup', true)}>Open Setup</Button>} />
+      <Card title={t('Notes folder')} id="folder">
+        <SettingsRow id="row-none" label={t('No notes folder yet')} value={d.path || ''} detail={t('Set one up first.')}
+          actions={<Button variant="primary" onClick={() => show('setup', true)}>{t('Open Setup')}</Button>} />
       </Card>
     );
   }

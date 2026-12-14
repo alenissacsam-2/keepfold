@@ -8,6 +8,7 @@ import { job, post, setReview, undoReceipt, type Receipt } from '../actions';
 import { api } from '../api';
 import { TodayBoard, useCardRoot } from '../cards';
 import { confirmDialog, toast } from '../feedback';
+import { t, tn, tr } from '../i18n';
 import { loadSection, peekSection, putSection } from '../lifecycle';
 import { makers, todayCards } from '../makers';
 import { show } from '../route';
@@ -17,10 +18,9 @@ import './tonight.css';
 /* R2 Today's wrap-up (app.js renderTonight 2380-2414): one GET holds every board. Today's 5 is
    Needs you's own board, answered through Needs you's endpoints. Every text is the server's. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const hhmm = (s: number) => {
-  const t = new Date(s * 1000);
-  return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+  const d = new Date(s * 1000);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
 /* ---- Today: 24 cells, the counts as four figures, the sources as chips ---- */
@@ -29,21 +29,20 @@ function Today({ d }: { d: any }) {
   const empty = !d.pulse.some((x: any) => x.n);
   if (empty) {
     return (
-      <Empty kind="first" action={<Button onClick={() => show('connect', true)}>Connect an AI app</Button>}>
-        <span className="rc-empty">Nothing recorded today yet.</span> What an AI app saves shows here.
+      <Empty kind="first" action={<Button onClick={() => show('connect', true)}>{t('Connect an AI app')}</Button>}>
+        <span className="rc-empty">{t('Nothing recorded today yet.')}</span> {t('What an AI app saves shows here.')}
       </Empty>
     );
   }
-  const s = (n: number) => (n === 1 ? '' : 's');
   const figs: [number, string][] = [
-    [c.added, `page${s(c.added)} added`], [c.changed, `page${s(c.changed)} changed`],
-    [c.chat_turns, `chat turn${s(c.chat_turns)}`], [c.recorded, `thing${s(c.recorded)} recorded by AI apps`],
+    [c.added, tn(c.added, 'page added', 'pages added')], [c.changed, tn(c.changed, 'page changed', 'pages changed')],
+    [c.chat_turns, tn(c.chat_turns, 'chat turn', 'chat turns')], [c.recorded, tn(c.recorded, 'thing recorded by AI apps', 'things recorded by AI apps')],
   ];
   return (
     <div className="td">
       <div className="pulse">
         {d.pulse.map((x: any, i: number) => {
-          const label = `${x.from}–${x.to}: ${plural(x.n, 'event')}`;
+          const label = t('{from}–{to}: {events}', { from: x.from, to: x.to, events: tn(x.n, '{n} event', '{n} events') });
           return <span key={i} className={`pcell l${x.level}${i === d.hour ? ' now' : ''}`} role="img" aria-label={label} title={label} aria-current={i === d.hour ? 'time' : undefined} />;
         })}
       </div>
@@ -71,16 +70,16 @@ function Today({ d }: { d: any }) {
 type NightData = { of: unknown; health: any; letter: any };
 let nightCache: NightData | null = null; // one fetch per tonight answer
 const NIGHT_DID: Record<string, (n: number) => string> = {
-  filed: (n) => `Filed ${plural(n, 'chat')}`, linked: (n) => `Linked ${plural(n, 'chat')} to pages`,
-  proposed: () => 'Found a page that needs you', change: () => 'Saved a guess about you',
+  filed: (n) => tn(n, 'Filed {n} chat', 'Filed {n} chats'), linked: (n) => tn(n, 'Linked {n} chat to pages', 'Linked {n} chats to pages'),
+  proposed: () => t('Found a page that needs you'), change: () => t('Saved a guess about you'),
 };
-const NIGHT_WAIT: Record<string, string> = { wait_idle: 'Waiting for the PC to be idle and plugged in.', wait_model: 'Waiting for the search model. Setup can download it.' };
+const NIGHT_WAIT: Record<string, string> = { wait_idle: t('Waiting for the PC to be idle and plugged in.'), wait_model: t('Waiting for the search model. Setup can download it.') };
 
 function passRow(p: any) {
   const [s, word, sub]: [any, string, string] = p.fails
-    ? [p.state === 'ok' ? 'warn' : p.state, 'Failed', `Failed ${plural(p.fails, 'time')} in a row since ${hhmm(p.first_fail)} (${p.last_error}). Keepfold tries again on its next pass.`]
-    : p.waiting ? ['warn', 'Waiting', NIGHT_WAIT[p.waiting] || 'Waiting for its next chance to run.']
-      : p.last_ok != null ? ['ok', 'Done', `Last done ${hhmm(p.last_ok)}`] : ['off', 'Not run yet', 'Runs on its own when Keepfold is open.'];
+    ? [p.state === 'ok' ? 'warn' : p.state, t('Failed'), tn(p.fails, 'Failed {n} time in a row since {when} ({error}). Keepfold tries again on its next pass.', 'Failed {n} times in a row since {when} ({error}). Keepfold tries again on its next pass.', { when: hhmm(p.first_fail), error: p.last_error })]
+    : p.waiting ? ['warn', t('Waiting'), NIGHT_WAIT[p.waiting] || t('Waiting for its next chance to run.')]
+      : p.last_ok != null ? ['ok', t('Done'), t('Last done {when}', { when: hhmm(p.last_ok) })] : ['off', t('Not run yet'), t('Runs on its own when Keepfold is open.')];
   return <Row key={p.name ?? p.label} title={p.label} value={<State s={s} word={word} />} sub={sub} />;
 }
 
@@ -98,36 +97,36 @@ function Night({ d }: { d: any }) {
     };
   }, [d.night]);
   const n = d.night || { events: [] };
-  if (!c) return <Card title={n.title || 'Night shift'} note={n.day}><p className="pad"><State s="off" word="Loading…" /></p></Card>;
+  if (!c) return <Card title={n.title || t('Night shift')} note={n.day}><p className="pad"><State s="off" word={t('Loading…')} /></p></Card>;
   const week = c.letter && c.letter.week;
   const live = n.events.reduce((k: number, e: any) => k + e.in_effect, 0);
   const undo = () => {
     if (!live) return;
     confirmDialog({
-      title: 'Undo last night?', ok: 'Undo',
-      body: <p>{`Everything the Night shift did on ${n.day} that is still in place goes back. Anything you changed since stays as you made it. Pages you approved stay.`}</p>,
+      title: t('Undo last night?'), ok: t('Undo'),
+      body: <p>{t('Everything the Night shift did on {day} that is still in place goes back. Anything you changed since stays as you made it. Pages you approved stay.', { day: n.day })}</p>,
       run: () => post<any>('/api/night/undo', {}).then((r) => {
         if (!r) return;
-        toast.ok(`Undone: ${plural(r.undone, 'change')}.` + (r.kept ? ` ${r.kept} you changed since stayed as you made them.` : ''));
+        toast.ok(tn(r.undone, 'Undone: {n} change.', 'Undone: {n} changes.') + (r.kept ? ' ' + t('{kept} you changed since stayed as you made them.', { kept: String(r.kept) }) : ''));
         void loadSection('tonight');
       }),
     });
   };
   return (
     <>
-      {week && <Card title="This week" note="Sunday"><p className="pad">{week.text}</p></Card>}
-      <Card title={n.title || 'Night shift'} note={n.day}>
-        {n.events.length === 0 && <p className="rc-empty pad">Nothing from last night. When the Night shift files or reads your chats, it shows here the next morning.</p>}
+      {week && <Card title={t('This week')} note={t('Sunday')}><p className="pad">{week.text}</p></Card>}
+      <Card title={n.title || t('Night shift')} note={n.day}>
+        {n.events.length === 0 && <p className="rc-empty pad">{t('Nothing from last night. When the Night shift files or reads your chats, it shows here the next morning.')}</p>}
         {n.events.map((e: any) => (
-          <Row key={e.id} title={(NIGHT_DID[e.kind] || ((k: number) => `Made ${plural(k, 'change')}`))(e.n)} value={e.time}
-            sub={e.in_effect >= e.n ? null : e.in_effect ? `${e.in_effect} of ${e.n} still in place` : 'Undone or changed since'} />
+          <Row key={e.id} title={(NIGHT_DID[e.kind] || ((k: number) => tn(k, 'Made {n} change', 'Made {n} changes')))(e.n)} value={e.time}
+            sub={e.in_effect >= e.n ? null : e.in_effect ? t('{done} of {n} still in place', { done: String(e.in_effect), n: String(e.n) }) : t('Undone or changed since')} />
         ))}
         {n.events.length > 0 && (
           <div className="pad inline">
-            <Button aria-label={`Undo last night (${n.day})`} aria-disabled={!live} onClick={undo}>{n.undo || 'Undo last night'}</Button>
+            <Button aria-label={t('Undo last night ({day})', { day: n.day })} aria-disabled={!live} onClick={undo}>{n.undo || t('Undo last night')}</Button>
           </div>
         )}
-        {c.health && c.health.passes ? c.health.passes.map(passRow) : <p className="pad"><State s="bad" word="Step health is not available right now." /></p>}
+        {c.health && c.health.passes ? c.health.passes.map(passRow) : <p className="pad"><State s="bad" word={t('Step health is not available right now.')} /></p>}
       </Card>
     </>
   );
@@ -136,18 +135,18 @@ function Night({ d }: { d: any }) {
 /* ---- What AI apps learned today: one group per client, Undo for the session is a job ---- */
 function Learned({ d }: { d: any }) {
   return (
-    <Card title="What AI apps learned today" note={String(d.learned.reduce((k: number, g: any) => k + g.rows.length, 0))}>
-      {d.learned.length === 0 && <p className="rc-empty pad">No AI app saved anything today.</p>}
+    <Card title={t('What AI apps learned today')} note={String(d.learned.reduce((k: number, g: any) => k + g.rows.length, 0))}>
+      {d.learned.length === 0 && <p className="rc-empty pad">{t('No AI app saved anything today.')}</p>}
       {d.learned.map((g: any) => (
-        <div key={g.session} role="group" aria-label={`${g.client}: ${plural(g.rows.length, 'change')}`}>
-          <Row title={g.client} value={plural(g.rows.length, 'change')} sub={`Session ${g.session}`} actions={
-            <Button aria-label={`Undo everything ${g.client} saved in session ${g.session}`}
+        <div key={g.session} role="group" aria-label={t('{client}: {changes}', { client: g.client, changes: tn(g.rows.length, '{n} change', '{n} changes') })}>
+          <Row title={g.client} value={tn(g.rows.length, '{n} change', '{n} changes')} sub={t('Session {session}', { session: String(g.session) })} actions={
+            <Button aria-label={t('Undo everything {client} saved in session {session}', { client: g.client, session: String(g.session) })}
               onClick={() => confirmDialog({
-                title: `Undo ${g.client}’s session?`, ok: 'Undo',
-                body: <p>{`Everything ${g.client} saved in session ${g.session} is reverted, including the ${plural(g.rows.length, 'change')} listed here. This cannot be redone from the app.`}</p>,
+                title: t('Undo {client}’s session?', { client: g.client }), ok: t('Undo'),
+                body: <p>{t('Everything {client} saved in session {session} is reverted, including the {changes} listed here. This cannot be redone from the app.', { client: g.client, session: String(g.session), changes: tn(g.rows.length, '{n} change', '{n} changes') })}</p>,
                 run: () => job('/api/tonight/undo', { session: g.session }),
               })}>
-              Undo
+              {t('Undo')}
             </Button>} />
           {g.rows.map((x: any, i: number) => <Row key={i} title={x.text} value={x.id} sub={x.time} />)}
         </div>
@@ -172,16 +171,16 @@ function Saves({ dep }: { dep: unknown }) {
   }, [dep]);
   let body: ReactNode;
   if (s.err) body = <p className="pad"><State s="bad" word={s.err} /></p>;
-  else if (!s.rs) body = <p className="pad"><State s="off" word="Loading…" /></p>;
-  else if (!s.rs.length) body = <p className="rc-empty pad">Nothing saved today.</p>;
+  else if (!s.rs) body = <p className="pad"><State s="off" word={t('Loading…')} /></p>;
+  else if (!s.rs.length) body = <p className="rc-empty pad">{t('Nothing saved today.')}</p>;
   else {
     body = s.rs.map((r) => (
-      <Row key={r.id} title={r.text} value={r.undone ? `${r.time}, undone` : r.time}
+      <Row key={r.id} title={r.text} value={r.undone ? t('{time}, undone', { time: r.time }) : r.time}
         sub={r.lines.length ? r.lines.map((l, i) => <span key={i} className="rc-line">{l}</span>) : null}
-        actions={r.undone ? null : <Button aria-label={`Undo: ${r.text}`} onClick={() => undoReceipt(r)}>Undo</Button>} />
+        actions={r.undone ? null : <Button aria-label={t('Undo: {text}', { text: r.text })} onClick={() => undoReceipt(r)}>{t('Undo')}</Button>} />
     ));
   }
-  return <Card title="Saves">{body}</Card>;
+  return <Card title={t('Saves')}>{body}</Card>;
 }
 
 function Tonight({ d }: { d: any }) {
@@ -195,21 +194,21 @@ function Tonight({ d }: { d: any }) {
   const recorded = Number(d.counts?.recorded) || 0;
   return (
     <div ref={root}>
-      {recorded > 0 && <div className="r3a-new"><NewTodayDot>{`${plural(recorded, 'thing')} recorded by AI apps today`}</NewTodayDot></div>}
-      <Card title="Today" note={d.day}><Today d={d} /></Card>
+      {recorded > 0 && <div className="r3a-new"><NewTodayDot>{tn(recorded, '{n} thing recorded by AI apps today', '{n} things recorded by AI apps today')}</NewTodayDot></div>}
+      <Card title={t('Today')} note={d.day}><Today d={d} /></Card>
       <TodayBoard cards={todayCards(rv, makers(cx)).map(chipped)} guesses={Number(rv.guesses) || 0} extra={
         <div className="rc-extra">
-          <Button variant="quiet" onClick={() => show('review', true)}>Open Needs you</Button>
-          {paused.length > 0 && <p className="rc-empty">{`Needs you stopped offering ${paused.map((p) => p.label).join(', ')}; Status has Resume.`}</p>}
+          <Button variant="quiet" onClick={() => show('review', true)}>{t('Open Needs you')}</Button>
+          {paused.length > 0 && <p className="rc-empty">{t('Needs you stopped offering {list}; Status has Resume.', { list: paused.map((p) => p.label).join(', ') })}</p>}
         </div>} />
       <Night d={d} />
       <Learned d={d} />
       <Saves dep={d} />
       {d.studies !== false && (
-        <Card title="Tomorrow" note={d.tomorrow_day}>
-          {d.tomorrow.length === 0 && <p className="rc-empty pad">Nothing due tomorrow.</p>}
+        <Card title={t('Tomorrow')} note={d.tomorrow_day}>
+          {d.tomorrow.length === 0 && <p className="rc-empty pad">{t('Nothing due tomorrow.')}</p>}
           {d.tomorrow.map((x: any, i: number) => <Row key={i} title={x.title} value={x.subject} />)}
-          {d.tomorrow.length > 0 && <p className="pad rc-empty">A 2-minute cold check tomorrow: ask any AI app <code>/keepfold review</code>.</p>}
+          {d.tomorrow.length > 0 && <p className="pad rc-empty">{tr('A 2-minute cold check tomorrow: ask any AI app {cmd}.', { cmd: <code>/keepfold review</code> })}</p>}
         </Card>
       )}
     </div>

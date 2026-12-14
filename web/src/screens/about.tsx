@@ -5,6 +5,7 @@ import Chips from '../Chips';
 import SettingsRow from '../SettingsRow';
 import { post, setEdition } from '../actions';
 import { toast } from '../feedback';
+import { t, tn } from '../i18n';
 import { peekSection, putSection } from '../lifecycle';
 import { EDITIONS } from '../state';
 import '../about.css';
@@ -17,8 +18,8 @@ type Playbook = { id: string; title: string; summary: string; ticked?: boolean }
 type Data = { picks: string[]; edition: string; goals: Goal[]; max_chars: number; playbooks: Playbook[] };
 
 // PLAN 13.1 screen 1: the six picks (app.js WG_PICKS)
-const WG_PICKS: [string, string][] = [['student', 'I’m a student'], ['learning', 'Learning something new'], ['working', 'Working on something'],
-  ['research', 'Researching'], ['goals', 'I have goals to reach'], ['remember', 'I want my AI apps to remember me']];
+const WG_PICKS: [string, string][] = [['student', t('I’m a student')], ['learning', t('Learning something new')], ['working', t('Working on something')],
+  ['research', t('Researching')], ['goals', t('I have goals to reach')], ['remember', t('I want my AI apps to remember me')]];
 
 async function aboutDo(path: string, body: unknown, said?: string): Promise<boolean> {
   const r = await post<Partial<Data>>(path, body);
@@ -36,13 +37,13 @@ const lit = (dirty: boolean) => (dirty ? 'primary' : 'quiet');
 function Edition({ d }: { d: Data }) {
   const [ed, setEd] = useState(d.edition);
   const same = ed === d.edition;
-  const save = <Button className="abt-save" variant={lit(!same)} disabled={same} aria-label="Save: What you use Keepfold for"
-    onClick={() => aboutDo('/api/about/edition', { edition: ed }, 'Saved. Home changes the next time you open it.')}>Save</Button>;
+  const save = <Button className="abt-save" variant={lit(!same)} disabled={same} aria-label={t('Save: What you use Keepfold for')}
+    onClick={() => aboutDo('/api/about/edition', { edition: ed }, t('Saved. Home changes the next time you open it.'))}>{t('Save')}</Button>;
   return (
-    <Card title="What you use Keepfold for" id="about-edition" action={save}>
-      <p className="abt-help">This changes Home, the screens and the tools your AI apps are offered. Your notes and history stay exactly as they are, and switching back brings everything back.</p>
+    <Card title={t('What you use Keepfold for')} id="about-edition" action={save}>
+      <p className="abt-help">{t('This changes Home, the screens and the tools your AI apps are offered. Your notes and history stay exactly as they are, and switching back brings everything back.')}</p>
       <div className="abt-chips">
-        <Chips kind="one" label="What will you use Keepfold for?" value={ed} onChange={setEd}
+        <Chips kind="one" label={t('What will you use Keepfold for?')} value={ed} onChange={setEd}
           options={EDITIONS.map(([id, label]) => ({ value: id, label, id: 'about-ed-' + id }))} />
       </div>
       <p className="abt-help" id="about-ed-what">{EDITIONS.find((x) => x[0] === ed)?.[2]}</p>
@@ -54,13 +55,13 @@ function Edition({ d }: { d: Data }) {
 function Picks({ d }: { d: Data }) {
   const [picks, setPicks] = useState(d.picks);
   const same = picks.length === d.picks.length && picks.every((p, i) => p === d.picks[i]);
-  const save = <Button className="abt-save" variant={lit(!same)} disabled={same} aria-label="Save picks: What brings you here"
-    onClick={() => aboutDo('/api/about/picks', { picks }, 'Saved.')}>Save picks</Button>;
+  const save = <Button className="abt-save" variant={lit(!same)} disabled={same} aria-label={t('Save picks: What brings you here')}
+    onClick={() => aboutDo('/api/about/picks', { picks }, t('Saved.'))}>{t('Save picks')}</Button>;
   return (
-    <Card title="What brings you here" id="about-picks" action={save}>
-      <p className="abt-help">Your picks only choose the order of Home. AI apps never see them.</p>
+    <Card title={t('What brings you here')} id="about-picks" action={save}>
+      <p className="abt-help">{t('Your picks only choose the order of Home. AI apps never see them.')}</p>
       <div className="abt-chips">
-        <Chips kind="many" label="What brings you to Keepfold?" value={picks}
+        <Chips kind="many" label={t('What brings you to Keepfold?')} value={picks}
           onToggle={(id, on) => setPicks(on ? [...picks, id] : picks.filter((p) => p !== id))}
           options={WG_PICKS.map(([id, label]) => ({ value: id, label, id: 'about-pick-' + id }))} />
       </div>
@@ -75,12 +76,12 @@ function GoalEdit({ g, max, done }: { g: Goal; max: number; done: () => void }) 
   useEffect(() => ref.current?.focus(), []);
   return (
     <SettingsRow
-      label={<input ref={ref} id="about-goal-edit" className="field-in abt-in" type="text" value={text} maxLength={max} spellCheck aria-label="Reword this goal"
+      label={<input ref={ref} id="about-goal-edit" className="field-in abt-in" type="text" value={text} maxLength={max} spellCheck aria-label={t('Reword this goal')}
         onChange={(e) => setText(e.target.value)} />}
       actions={(
         <>
-          <Button variant="primary" onClick={async () => { if (await aboutDo('/api/about/goal', { op: 'revise', id: g.id, text }, 'Saved.')) done(); }}>Save</Button>
-          <Button variant="quiet" onClick={done}>Cancel</Button>
+          <Button variant="primary" onClick={async () => { if (await aboutDo('/api/about/goal', { op: 'revise', id: g.id, text }, t('Saved.'))) done(); }}>{t('Save')}</Button>
+          <Button variant="quiet" onClick={done}>{t('Cancel')}</Button>
         </>
       )} />
   );
@@ -98,27 +99,27 @@ function Goals({ d }: { d: Data }) {
     back.current = null;
   }, [edit]);
   const add = async () => {
-    if (await aboutDo('/api/about/goal', { op: 'add', text }, 'Goal added.')) setText('');
+    if (await aboutDo('/api/about/goal', { op: 'add', text }, t('Goal added.'))) setText('');
   };
   return (
-    <Card title="Your goals" id="about-goals">
+    <Card title={t('Your goals')} id="about-goals">
       {d.goals.map((g) => (edit === g.id
         ? <GoalEdit key={g.id} g={g} max={d.max_chars} done={() => { back.current = g.id; setEdit(null); }} />
         : (
           <SettingsRow key={g.id} label={<span className="abt-goal">{g.text}</span>}
             actions={(
               <>
-                <button ref={(e) => { btns.current.set(g.id, e); }} type="button" className="btn btn-quiet" onClick={() => setEdit(g.id)}>Edit</button>
-                <Button variant="quiet" onClick={() => aboutDo('/api/about/goal', { op: 'retire', id: g.id }, 'Goal retired.')}>Retire</Button>
+                <button ref={(e) => { btns.current.set(g.id, e); }} type="button" className="btn btn-quiet" onClick={() => setEdit(g.id)}>{t('Edit')}</button>
+                <Button variant="quiet" onClick={() => aboutDo('/api/about/goal', { op: 'retire', id: g.id }, t('Goal retired.'))}>{t('Retire')}</Button>
               </>
             )} />
         )))}
-      {!d.goals.length && <Empty kind={hadGoals ? 'cleared' : 'first'}>{hadGoals ? 'All goals retired. Add the next one below.' : 'No goals yet. Add your first one below.'}</Empty>}
+      {!d.goals.length && <Empty kind={hadGoals ? 'cleared' : 'first'}>{hadGoals ? t('All goals retired. Add the next one below.') : t('No goals yet. Add your first one below.')}</Empty>}
       <SettingsRow
-        label={<input id="about-goal-new" className="field-in abt-in" type="text" value={text} maxLength={d.max_chars} spellCheck placeholder="Clear the GATE exam by Feb 2027"
-          aria-label="Add a goal" onChange={(e) => setText(e.target.value)}
+        label={<input id="about-goal-new" className="field-in abt-in" type="text" value={text} maxLength={d.max_chars} spellCheck placeholder={t('Clear the GATE exam by Feb 2027')}
+          aria-label={t('Add a goal')} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void add(); } }} />}
-        actions={<Button variant={text.trim() ? 'primary' : 'secondary'} onClick={add}>Add goal</Button>} />
+        actions={<Button variant={text.trim() ? 'primary' : 'secondary'} onClick={add}>{t('Add goal')}</Button>} />
     </Card>
   );
 }
@@ -132,13 +133,13 @@ function Playbooks({ d }: { d: Data }) {
     let n = 0;
     for (const p of d.playbooks) if (ticks.has(p.id) && await post('/api/playbooks/copy', { id: p.id })) n++;
     if (n) {
-      toast.ok(n === 1 ? 'Copied 1 playbook.' : `Copied ${n} playbooks.`);
+      toast.ok(tn(n, 'Copied {n} playbook.', 'Copied {n} playbooks.'));
       setCopied(new Set(ticks));
     }
   };
   return (
-    <Card title="Starter playbooks" id="about-playbooks" action={<Button className="abt-save" variant={dirty ? 'primary' : 'secondary'} onClick={copy}>Copy ticked playbooks</Button>}>
-      <p className="abt-help">A copy is your own page. Change it however you like.</p>
+    <Card title={t('Starter playbooks')} id="about-playbooks" action={<Button className="abt-save" variant={dirty ? 'primary' : 'secondary'} onClick={copy}>{t('Copy ticked playbooks')}</Button>}>
+      <p className="abt-help">{t('A copy is your own page. Change it however you like.')}</p>
       {d.playbooks.map((p) => (
         <SettingsRow key={p.id} label={<b>{p.title}</b>} detail={p.summary}
           check={{ id: 'about-pb-' + p.id, checked: ticks.has(p.id), quiet: true,
