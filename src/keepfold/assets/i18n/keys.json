@@ -235,6 +235,24 @@
     ],
     "plural": false
   },
+  "Business": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Business screen": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "Calendar": {
     "where": [
       "app"
@@ -253,6 +271,15 @@
     ],
     "plural": false
   },
+  "Change": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "Chat": {
     "where": [
       "app"
@@ -267,6 +294,7 @@
       "app"
     ],
     "files": [
+      "src/screens/status.tsx",
       "src/setup/history.tsx",
       "src/setup/welcome.tsx"
     ],
@@ -296,6 +324,15 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Checked {when}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -488,6 +525,33 @@
     ],
     "plural": false
   },
+  "Copy details": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Copy details, then paste them into the form. Nothing is sent until you submit it on GitHub.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Copy failed: the details did not load. Try again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "Copy failed; select the prompt and copy it.": {
     "where": [
       "app"
@@ -654,6 +718,15 @@
     ],
     "plural": false
   },
+  "Edition": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "English first.": {
     "where": [
       "app"
@@ -669,6 +742,33 @@
     ],
     "files": [
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Every 5 minutes, your Claude Code, Codex, Gemini CLI and Copilot CLI sessions and the chats you imported become chat pages: your own messages only (a coding session as a short summary of files and commits, never code), with keys and passwords removed. No AI model is used. Chats in a category you set to skip are never saved.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Everything else on this computer is working.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Everything on this computer is working.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -715,6 +815,15 @@
     ],
     "files": [
       "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Fix it below.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -786,7 +895,8 @@
       "app"
     ],
     "files": [
-      "src/screens/setup.tsx"
+      "src/screens/setup.tsx",
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -916,6 +1026,15 @@
     ],
     "plural": false
   },
+  "Hindi and Malayalam were translated by an AI model and have not been checked by a native speaker yet. To send a better word, use Report a problem.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "I have goals to reach": {
     "where": [
       "app"
@@ -952,12 +1071,30 @@
     ],
     "plural": false
   },
+  "Import new history now": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "Importing; the progress shows at the top.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Imports, clips and chats": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -1075,6 +1212,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Just you for now": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -1222,6 +1368,15 @@
     ],
     "plural": false
   },
+  "Language": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "Larger: slower to download and needs a strong laptop (16 GB RAM with 8 GB free, or 8 GB of graphics memory)": {
     "where": [
       "app"
@@ -1272,7 +1427,8 @@
       "app"
     ],
     "files": [
-      "src/screens/setup.tsx"
+      "src/screens/setup.tsx",
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -1327,6 +1483,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "New history comes in only while Keepfold runs. Start the receiver at login to keep it going in the background.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -1421,6 +1586,15 @@
     ],
     "plural": false
   },
+  "Nothing has come in yet. Import your past history under Browsing, and each import shows here from queued to done.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "Nothing new since the last import.": {
     "where": [
       "app"
@@ -1436,6 +1610,15 @@
     ],
     "files": [
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing to check yet. Check again in a moment.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -1466,6 +1649,24 @@
     ],
     "plural": false
   },
+  "One thing needs you. | {n} things need you.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": true
+  },
+  "Only in the desktop app.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "Only the lines an AI app you connect asks for, and anything you switch on yourself, leave this computer. {link} lists each one.": {
     "where": [
       "app"
@@ -1489,7 +1690,8 @@
       "app"
     ],
     "files": [
-      "src/screens/setup.tsx"
+      "src/screens/setup.tsx",
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -1602,6 +1804,15 @@
     ],
     "plural": false
   },
+  "Past AI chats": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "Paste the path first.": {
     "where": [
       "app"
@@ -1629,12 +1840,48 @@
     ],
     "plural": false
   },
+  "Personal": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Problem report details": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "Queued": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Quick capture": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Quick capture key": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -1653,6 +1900,15 @@
     ],
     "files": [
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Read it again any time: Updates, What’s new.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -1698,6 +1954,24 @@
     ],
     "files": [
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Report a problem": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Report on GitHub": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -1755,6 +2029,33 @@
     ],
     "plural": false
   },
+  "Resume": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Resume: {value}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Resumed: Needs you offers these cards again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "Run this yourself:": {
     "where": [
       "app"
@@ -1779,6 +2080,33 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Same as Windows": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Same as this computer": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Save new AI chats to your notes automatically": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -1833,6 +2161,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Select the text and press {keys}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -1936,6 +2273,15 @@
     ],
     "plural": false
   },
+  "Something not working?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "Start": {
     "where": [
       "app"
@@ -1943,6 +2289,15 @@
     "files": [
       "src/screens/setup.tsx",
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Start at login": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -2007,6 +2362,15 @@
     ],
     "files": [
       "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Study and placement screens are off; your notes are unchanged.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -2119,6 +2483,15 @@
     ],
     "plural": false
   },
+  "The receiver now starts at login.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "The size a model can use well depends on this.": {
     "where": [
       "app"
@@ -2128,12 +2501,22 @@
     ],
     "plural": false
   },
+  "The team server was set up on this computer": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "This computer": {
     "where": [
       "app"
     ],
     "files": [
-      "src/screens/setup.tsx"
+      "src/screens/setup.tsx",
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -2533,6 +2916,15 @@
     ],
     "plural": false
   },
+  "Where Keepfold connects": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "Where you were: one city per day from your Google Timeline, never an address.": {
     "where": [
       "app"
@@ -2620,6 +3012,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "You joined a team": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -2785,6 +3186,15 @@
     ],
     "plural": false
   },
+  "machine draft": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "none": {
     "where": [
       "app"
@@ -2876,6 +3286,15 @@
     ],
     "plural": true
   },
+  "{key} is taken by another app. Pick another.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "{name} (not found)": {
     "where": [
       "app"
@@ -2894,12 +3313,30 @@
     ],
     "plural": false
   },
+  "{name} did not finish. Check again, then copy the details under Something not working?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "{name} export in Downloads": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "{name} finished.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -2912,12 +3349,30 @@
     ],
     "plural": false
   },
+  "{name} is under way.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
   "{name} restarted.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "{name} was cancelled. Nothing was changed; run it again any time.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": false
   },
@@ -2990,6 +3445,15 @@
     ],
     "files": [
       "src/setup/life.ts"
+    ],
+    "plural": true
+  },
+  "{n} note | {n} notes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/status.tsx"
     ],
     "plural": true
   },

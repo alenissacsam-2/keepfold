@@ -17,6 +17,7 @@ import { loadSection } from '../lifecycle';
 import DateLabel from '../DateLabel';
 import { jobWord, jobs, onJobEnd, type Job } from '../job';
 import { show } from '../route';
+import { t, tn, tr } from '../i18n';
 import { daysAgo } from '../time';
 import { app, biz, EDITIONS } from '../state';
 import { createStore, useStore } from '../store';
@@ -36,23 +37,23 @@ type Data = {
   whats_new?: { show?: News[]; current?: News | null };
 };
 
-const LOGIN_HINT = 'New history comes in only while Keepfold runs. Start the receiver at login to keep it going in the background.';
+const LOGIN_HINT = t('New history comes in only while Keepfold runs. Start the receiver at login to keep it going in the background.');
 const COPY_KEY = (navigator.platform || '').startsWith('Mac') ? 'Cmd+C' : 'Ctrl+C';
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 // Start at login's job name says it ended: the toast was app.js finish()'s
 onJobEnd.push((j) => {
-  if (j.name === 'Start at login' && !j.error) toast.ok('The receiver now starts at login.');
+  if (j.name === 'Start at login' && !j.error) toast.ok(t('The receiver now starts at login.'));
 });
 
 function Computer({ rows, hm, at }: { rows: Row[]; hm: string; at: string }) {
   // at most one primary on the board: the first Check or Failed row's first fix
   const lead = rows.findIndex((r) => (r.state === 'warn' || r.state === 'bad') && (r.import?.length || r.login_hint || r.resume || r.fix || r.install));
   return (
-    <Card title="This computer" id="computer"
-      note={<>Checked <DateLabel ts={at} words={hm} /></>}
-      action={<Button variant="quiet" onClick={() => loadSection('status', true)}>Check again</Button>}>
-      {rows.length === 0 && <p className="pad soft">Nothing to check yet. Check again in a moment.</p>}
+    <Card title={t('This computer')} id="computer"
+      note={tr('Checked {when}', { when: <DateLabel ts={at} words={hm} /> })}
+      action={<Button variant="quiet" onClick={() => loadSection('status', true)}>{t('Check again')}</Button>}>
+      {rows.length === 0 && <p className="pad soft">{t('Nothing to check yet. Check again in a moment.')}</p>}
       {rows.map((r, i) => {
         let first = i === lead;
         const v = () => (first ? ((first = false), 'primary' as const) : 'secondary' as const);
@@ -63,13 +64,13 @@ function Computer({ rows, hm, at }: { rows: Row[]; hm: string; at: string }) {
             label={r.label} value={fill(val)} time={r.at ? new Date(r.at).toLocaleString() : undefined}
             detail={r.detail || r.login_hint ? <>{r.detail && <span className="block">{fill(r.detail)}</span>}{r.login_hint && <span className="block">{LOGIN_HINT}</span>}</> : undefined}
             actions={<>
-              {r.count != null && <span className="count">{`${Number(r.count).toLocaleString('en-US')} note${Number(r.count) === 1 ? '' : 's'}`}</span>}
-              {r.import && r.import.length > 0 && <Button variant={v()} onClick={() => job('/api/browse/import', { sources: r.import, from: 'browse' })}>Import new history now</Button>}
-              {r.login_hint && <Button variant={v()} onClick={() => job('/api/browse/login', { on: true })}>Start at login</Button>}
+              {r.count != null && <span className="count">{tn(Number(r.count), '{n} note', '{n} notes')}</span>}
+              {r.import && r.import.length > 0 && <Button variant={v()} onClick={() => job('/api/browse/import', { sources: r.import, from: 'browse' })}>{t('Import new history now')}</Button>}
+              {r.login_hint && <Button variant={v()} onClick={() => job('/api/browse/login', { on: true })}>{t('Start at login')}</Button>}
               {r.resume && (
-                <Button variant={v()} aria-label={`Resume: ${val}`} onClick={async () => {
-                  if (await post('/api/review/resume', { producer: r.resume })) { toast.ok('Resumed: Needs you offers these cards again.'); void loadSection('status'); }
-                }}>Resume</Button>
+                <Button variant={v()} aria-label={t('Resume: {value}', { value: val })} onClick={async () => {
+                  if (await post('/api/review/resume', { producer: r.resume })) { toast.ok(t('Resumed: Needs you offers these cards again.')); void loadSection('status'); }
+                }}>{t('Resume')}</Button>
               )}
               {r.fix && (
                 <Button variant={v()} aria-label={`${r.fix.label}: ${val}`} onClick={async () => {
@@ -78,8 +79,8 @@ function Computer({ rows, hm, at }: { rows: Row[]; hm: string; at: string }) {
                 }}>{r.fix.label}</Button>
               )}
               {r.install && <Button variant={v()} onClick={() => job('/api/setup/git', { from: 'status' })}>{r.install.label}</Button>}
-              {r.install && <ExtLink href={r.install.license}>License</ExtLink>}
-              {r.page && <ExtLink href={r.page}>Get Git</ExtLink>}
+              {r.install && <ExtLink href={r.install.license}>{t('License')}</ExtLink>}
+              {r.page && <ExtLink href={r.page}>{t('Get Git')}</ExtLink>}
               {r.action && <Button onClick={() => show(r.action!.go, true)}>{r.action.label}</Button>}
             </>} />
         );
@@ -96,11 +97,11 @@ const lastWork = createStore({ j: null as Job | null });
 onJobEnd.push((j) => { if (WORK.test(j.name)) lastWork.set({ j }); });
 const firstLine = (t?: string | null) => (t ?? '').split('\n')[0].trim();
 function lifeOf(j: Job): [Life, string] {
-  if (j.running) return ['forming', j.line ? firstLine(j.line) : `${j.name} is under way.`];
+  if (j.running) return ['forming', j.line ? firstLine(j.line) : t('{name} is under way.', { name: j.name })];
   const w = jobWord(j);
-  if (w === 'done') return ['done', `${j.name} finished.`];
-  if (w === 'failed') return ['failed', firstLine(j.error) || `${j.name} did not finish. Check again, then copy the details under Something not working?`];
-  if (w === 'cancelled') return ['delayed', `${j.name} was cancelled. Nothing was changed; run it again any time.`];
+  if (w === 'done') return ['done', t('{name} finished.', { name: j.name })];
+  if (w === 'failed') return ['failed', firstLine(j.error) || t('{name} did not finish. Check again, then copy the details under Something not working?', { name: j.name })];
+  if (w === 'cancelled') return ['delayed', t('{name} was cancelled. Nothing was changed; run it again any time.', { name: j.name })];
   return ['delayed', `${j.name} ${w}.`];
 }
 function Work({ rows }: { rows: Row[] }) {
@@ -115,10 +116,10 @@ function Work({ rows }: { rows: Row[] }) {
     items.push({ key: 'history', life: h.state === 'warn' ? 'delayed' : 'done', name: h.label, say, at: h.at });
   }
   return (
-    <Card title="Imports, clips and chats" id="work" note={items.length ? String(items.length) : undefined}>
+    <Card title={t('Imports, clips and chats')} id="work" note={items.length ? String(items.length) : undefined}>
       {items.length === 0 && (
-        <Empty kind="first" action={<Button onClick={() => show('browse', true)}>Open Browsing</Button>}>
-          Nothing has come in yet. Import your past history under Browsing, and each import shows here from queued to done.
+        <Empty kind="first" action={<Button onClick={() => show('browse', true)}>{t('Open Browsing')}</Button>}>
+          {t('Nothing has come in yet. Import your past history under Browsing, and each import shows here from queued to done.')}
         </Empty>
       )}
       {items.map((x) => (
@@ -128,27 +129,76 @@ function Work({ rows }: { rows: Row[] }) {
   );
 }
 
-const BIZ_WORDS: Record<string, string> = { solo: 'Just you for now', server: 'The team server was set up on this computer', joined: 'You joined a team' };
+const bizWord = (c: string) => ({ solo: t('Just you for now'), server: t('The team server was set up on this computer'), joined: t('You joined a team') } as Record<string, string>)[c];
 function Edition() {
   const ed = useStore(app).edition;
   const choice = useStore(biz).choice;
   const e = EDITIONS.find((x) => x[0] === ed);
   if (ed === 'student' || !e) return null; // Student is today's app and shows no card
-  const sub = `${e[2]} Study and placement screens are off; your notes are unchanged.` + (ed === 'business' && choice && BIZ_WORDS[choice] ? ` ${BIZ_WORDS[choice]}.` : '');
+  const sub = `${e[2]} ${t('Study and placement screens are off; your notes are unchanged.')}` + (ed === 'business' && choice && bizWord(choice) ? ` ${bizWord(choice)}.` : '');
   return (
-    <Card title="Edition" id="edition">
-      <SettingsRow label={e[1]} value={ed === 'business' ? 'Business' : 'Personal'} detail={sub}
-        actions={<><Button onClick={() => show('about', true)}>Change</Button>{ed === 'business' && <Button onClick={() => show('business', true)}>Business screen</Button>}</>} />
+    <Card title={t('Edition')} id="edition">
+      <SettingsRow label={e[1]} value={ed === 'business' ? t('Business') : t('Personal')} detail={sub}
+        actions={<><Button onClick={() => show('about', true)}>{t('Change')}</Button>{ed === 'business' && <Button onClick={() => show('business', true)}>{t('Business screen')}</Button>}</>} />
     </Card>
   );
 }
 
 function ChatImport({ on }: { on: boolean }) {
   return (
-    <Card title="Past AI chats" id="chat-import-board">
-      <SettingsRow id="chat-import" label="Save new AI chats to your notes automatically"
-        detail="Every 5 minutes, your Claude Code, Codex, Gemini CLI and Copilot CLI sessions and the chats you imported become chat pages: your own messages only (a coding session as a short summary of files and commits, never code), with keys and passwords removed. No AI model is used. Chats in a category you set to skip are never saved."
+    <Card title={t('Past AI chats')} id="chat-import-board">
+      <SettingsRow id="chat-import" label={t('Save new AI chats to your notes automatically')}
+        detail={t("Every 5 minutes, your Claude Code, Codex, Gemini CLI and Copilot CLI sessions and the chats you imported become chat pages: your own messages only (a coding session as a short summary of files and commits, never code), with keys and passwords removed. No AI model is used. Chats in a category you set to skip are never saved.")}
         check={{ checked: on, onChange: async (v) => (await post('/api/app/chat-import', { enabled: v })) !== null }} />
+    </Card>
+  );
+}
+
+/* The interface language (G19): "Same as this computer" clears the choice; a pick is stored and the page reloads in it.
+   Each option is read in its own language (lang), so a screen reader says the name right. */
+type Lang = { code: string; name: string; english: string; status?: string | null };
+type Langs = { language: string; chosen: boolean; languages: Lang[] };
+const AUTO = '';
+const DOT = ' \u00b7 ';
+function Language() {
+  const [d, setD] = useState<Langs | null>(null);
+  useEffect(() => {
+    let live = true;
+    api<Langs>('/api/app/language').then((x) => live && setD(x), () => {});
+    return () => { live = false; };
+  }, []);
+  if (!d) return null;
+  const auto = (navigator.platform || '').startsWith('Win') ? t('Same as Windows') : t('Same as this computer');
+  const label = (l: Lang) => [l.name, l.english !== l.name ? l.english : '', l.status === 'machine draft' ? t('machine draft') : ''].filter(Boolean).join(DOT);
+  const opts = [{ value: AUTO, label: auto, code: undefined as string | undefined }, ...d.languages.map((l) => ({ value: l.code, label: label(l), code: l.code }))];
+  return (
+    <Card title={t('Language')} id="language">
+      <SettingsRow id="language-field" label={t('Language')}
+        detail={t('Hindi and Malayalam were translated by an AI model and have not been checked by a native speaker yet. To send a better word, use Report a problem.')}
+        actions={
+          <Select.Root value={d.chosen ? d.language : AUTO} items={opts.map(({ value, label }) => ({ value, label }))} onValueChange={async (v) => {
+            if (await post('/api/app/language', { language: v === AUTO ? null : v })) location.reload();
+          }}>
+            <Select.Trigger id="language" className="select" aria-label={t('Language')}>
+              <Select.Value />
+              <Select.Icon><ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" /></Select.Icon>
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner className="select-pos" sideOffset={4} alignItemWithTrigger={false}>
+                <Select.Popup className="select-popup">
+                  <Select.List>
+                    {opts.map((o) => (
+                      <Select.Item key={o.value} value={o.value} className="select-item" lang={o.code}>
+                        <Select.ItemIndicator className="select-check"><Check size={14} strokeWidth={2} aria-hidden="true" /></Select.ItemIndicator>
+                        <Select.ItemText lang={o.code}>{o.label}</Select.ItemText>
+                      </Select.Item>
+                    ))}
+                  </Select.List>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        } />
     </Card>
   );
 }
@@ -166,10 +216,10 @@ function QuickCapture() {
   }, []);
   const taken = (s: Hotkey) => {
     const c = s.choices.find((x) => x.key === s.key);
-    return s.taken && c ? `${c.label} is taken by another app. Pick another.` : '';
+    return s.taken && c ? t('{key} is taken by another app. Pick another.', { key: c.label }) : '';
   };
   let ctl: ReactNode = null;
-  if (hk && !hk.desktop) ctl = <span className="soft">{hk.note || 'Only in the desktop app.'}</span>;
+  if (hk && !hk.desktop) ctl = <span className="soft">{hk.note || t('Only in the desktop app.')}</span>;
   else if (hk) {
     ctl = (
       <div className="hk" ref={box}>
@@ -181,7 +231,7 @@ function QuickCapture() {
           setHk(s);
           save(box.current);
         }}>
-          <Select.Trigger id="hotkey" className="select" aria-label="Quick capture key">
+          <Select.Trigger id="hotkey" className="select" aria-label={t('Quick capture key')}>
             <Select.Value />
             <Select.Icon><ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" /></Select.Icon>
           </Select.Trigger>
@@ -206,8 +256,8 @@ function QuickCapture() {
   }
   const note = hk?.desktop ? taken(hk) : '';
   return (
-    <Card title="Quick capture" id="quick-capture">
-      <SettingsRow id="hotkey-field" label="Quick capture key" actions={ctl}
+    <Card title={t('Quick capture')} id="quick-capture">
+      <SettingsRow id="hotkey-field" label={t('Quick capture key')} actions={ctl}
         detail={hk?.desktop ? <p id="hotkey-taken" className="taken" role="status">{note && <><Torn />{note}</>}</p> : undefined} />
     </Card>
   );
@@ -224,17 +274,17 @@ function Report({ url }: { url: string }) {
   useEffect(() => { got().catch(() => {}); }, []); // the click asks again
   useEffect(() => { if (shown != null) { area.current?.focus(); area.current?.select(); } }, [shown]);
   const fail = () => {
-    if (text.current == null) toast.error('Copy failed: the details did not load. Try again.');
+    if (text.current == null) toast.error(t('Copy failed: the details did not load. Try again.'));
     else setShown(text.current);
   };
   return (
-    <Card title="Something not working?" id="report">
-      <SettingsRow label="Report a problem" detail="Copy details, then paste them into the form. Nothing is sent until you submit it on GitHub."
-        actions={<><CopyButton label="Copy details" text={() => text.current ?? got()} fail={fail} /><ExtLink href={url}>Report on GitHub</ExtLink></>} />
+    <Card title={t('Something not working?')} id="report">
+      <SettingsRow label={t('Report a problem')} detail={t('Copy details, then paste them into the form. Nothing is sent until you submit it on GitHub.')}
+        actions={<><CopyButton label={t('Copy details')} text={() => text.current ?? got()} fail={fail} /><ExtLink href={url}>{t('Report on GitHub')}</ExtLink></>} />
       {shown != null && (
         <div className="pad">
-          <p className="soft">{`Select the text and press ${COPY_KEY}.`}</p>
-          <textarea ref={area} className="inset mono" readOnly rows={8} aria-label="Problem report details" value={shown} onFocus={(e) => e.currentTarget.select()} />
+          <p className="soft">{t('Select the text and press {keys}.', { keys: COPY_KEY })}</p>
+          <textarea ref={area} className="inset mono" readOnly rows={8} aria-label={t('Problem report details')} value={shown} onFocus={(e) => e.currentTarget.select()} />
         </div>
       )}
     </Card>
@@ -246,7 +296,7 @@ function Connects({ lines }: { lines: string[] }) {
     <Collapsible.Root className="board foldlist r3-card icard icard-notch" id="connects">
       <Collapsible.Trigger className="foldlist-trigger">
         <ChevronRight className="foldlist-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
-        Where Keepfold connects
+        {t('Where Keepfold connects')}
       </Collapsible.Trigger>
       <Collapsible.Panel>
         <ul className="pad">{lines.map((t, i) => <li key={i}>{t}</li>)}</ul>
@@ -261,7 +311,7 @@ function Problem({ rows }: { rows: Row[] }) {
   if (!rows.length) return null;
   return (
     <p className="r3-problem" id="problem">
-      {n === 0 ? 'Everything on this computer is working.' : <><b>{n === 1 ? 'One thing needs you.' : `${n} things need you.`}</b>{' '}{n === rows.length ? 'Fix it below.' : 'Everything else on this computer is working.'}</>}
+      {n === 0 ? t('Everything on this computer is working.') : <><b>{tn(n, 'One thing needs you.', '{n} things need you.')}</b>{' '}{n === rows.length ? t('Fix it below.') : t('Everything else on this computer is working.')}</>}
     </p>
   );
 }
@@ -281,7 +331,7 @@ function Status({ d }: { d: Data }) {
         <WhatsNew entries={entries} pending={pending} gone={toH1}
           onGotIt={async () => {
             if (!(await post('/api/whats_new/seen', {}))) return false;
-            toast.ok('Read it again any time: Updates, What’s new.');
+            toast.ok(t('Read it again any time: Updates, What’s new.'));
             return true;
           }} />
       )}
@@ -290,6 +340,7 @@ function Status({ d }: { d: Data }) {
       <Work rows={d.rows ?? []} />
       <Edition />
       {!d.first_run && <ChatImport on={d.chat_import !== false} />}
+      {!d.first_run && <Language />}
       {!d.first_run && <QuickCapture />}
       {d.update && <Updates u={d.update} current={wn.current ?? null} onNews={() => { if (document.getElementById('whats-new-h')) document.getElementById('whats-new-h')!.focus(); else openNews(); }} />}
       {d.connects && d.connects.length > 0 && <Connects lines={d.connects} />}
