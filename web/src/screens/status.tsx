@@ -159,7 +159,6 @@ function ChatImport({ on }: { on: boolean }) {
 type Lang = { code: string; name: string; english: string; status?: string | null };
 type Langs = { language: string; chosen: boolean; languages: Lang[] };
 const AUTO = '';
-const DOT = ' \u00b7 ';
 function Language() {
   const [d, setD] = useState<Langs | null>(null);
   useEffect(() => {
@@ -169,7 +168,7 @@ function Language() {
   }, []);
   if (!d) return null;
   const auto = (navigator.platform || '').startsWith('Win') ? t('Same as Windows') : t('Same as this computer');
-  const label = (l: Lang) => [l.name, l.english !== l.name ? l.english : '', l.status === 'machine draft' ? t('machine draft') : ''].filter(Boolean).join(DOT);
+  const label = (l: Lang) => [l.name, l.english !== l.name ? l.english : '', l.status === 'machine draft' ? t('machine draft') : ''].filter(Boolean).join(', ');
   const opts = [{ value: AUTO, label: auto, code: undefined as string | undefined }, ...d.languages.map((l) => ({ value: l.code, label: label(l), code: l.code }))];
   return (
     <Card title={t('Language')} id="language-board">
