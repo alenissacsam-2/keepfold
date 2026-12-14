@@ -14,15 +14,16 @@ import { registerAction } from '../palette';
 import { show } from '../route';
 import type { Screen } from '../screens';
 import { useStore } from '../store';
+import { t } from '../i18n';
 
 // Chat (INVENTORY R3): the chat list, one reading sheet, the composer, Chat settings. The state and
 // the stream live in chat/state.tsx (an answer goes on while another section shows); this draws it.
-const EXAMPLES = ['What did I decide about the payments retry?', 'Which papers did I read on contrastive learning?', 'What did I read about binary search?', 'Which sites did I visit yesterday?'];
+const EXAMPLES = [t('What did I decide about the payments retry?'), t('Which papers did I read on contrastive learning?'), t('What did I read about binary search?'), t('Which sites did I visit yesterday?')];
 // answered from Keepfold's own data, with no search model and no local model (chat.site_list, chat_study)
-const DATA_EXAMPLES = ['Which sites did I visit yesterday?', 'What should I study today?', 'What is due for review?', 'Where am I weak?'];
+const DATA_EXAMPLES = [t('Which sites did I visit yesterday?'), t('What should I study today?'), t('What is due for review?'), t('Where am I weak?')];
 
 // the palette's Chat actions (Supermemory parity 5): a fresh chat from anywhere
-registerAction({ id: 'new-chat', verb: 'Chat', title: 'New chat', keywords: 'ask question talk', run: () => { show('chat'); openChat(null); cs.set({ focus: true }); } });
+registerAction({ id: 'new-chat', verb: 'Chat', title: t('New chat'), keywords: 'ask question talk', run: () => { show('chat'); openChat(null); cs.set({ focus: true }); } });
 
 const hasFiles = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes('Files');
 
@@ -55,8 +56,8 @@ function Chat({ d }: { d: ChatData }) {
 
   if (!d.vault) {
     return (
-      <Board title="Chat">
-        <Row title="No notes folder yet" sub="Set one up first." actions={<Button onClick={() => show('setup', true)}>Open Setup</Button>} />
+      <Board title={t('Chat')}>
+        <Row title={t('No notes folder yet')} sub={t('Set one up first.')} actions={<Button onClick={() => show('setup', true)}>{t('Open Setup')}</Button>} />
       </Board>
     );
   }
@@ -78,32 +79,32 @@ function Chat({ d }: { d: ChatData }) {
   return (
     <div className="chat" onKeyDown={esc}>
       <div className="chat-side" id="chat-side">
-        <Button variant="primary" className="chat-new" onClick={() => openChat(null)}>New chat</Button>
+        <Button variant="primary" className="chat-new" onClick={() => openChat(null)}>{t('New chat')}</Button>
         {chats.length ? (
-          <ul className="chat-list" aria-label="Past chats">
+          <ul className="chat-list" aria-label={t('Past chats')}>
             {chats.map((c) => (
               <li key={c.id} className={'chat-item' + (c.id === s.id ? ' on' : '')}>
                 <button type="button" className="chat-open" aria-current={c.id === s.id ? 'true' : undefined} onClick={() => openChat(c.id)}>
                   <span className="t">{c.title}</span>
                   <span className="d">{daysAgo(c.updated)}</span>
                 </button>
-                <Button variant="quiet" className="chat-del" aria-label={`Delete chat: ${c.title}`} onClick={() => deleteChat(c)}>
+                <Button variant="quiet" className="chat-del" aria-label={t('Delete chat: {title}', { title: c.title })} onClick={() => deleteChat(c)}>
                   <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
                 </Button>
               </li>
             ))}
           </ul>
-        ) : <p className="soft small">No chats yet. Ask something to start one.</p>}
+        ) : <p className="soft small">{t('No chats yet. Ask something to start one.')}</p>}
       </div>
       <div className="chat-main">
         <div className="chat-bar">
-          <select className="chat-pick" id="chat-pick" aria-label="Chat" value={s.id ?? ''} onChange={(e) => openChat(e.target.value || null)}>
-            <option value="">New chat</option>
+          <select className="chat-pick" id="chat-pick" aria-label={t('Chat')} value={s.id ?? ''} onChange={(e) => openChat(e.target.value || null)}>
+            <option value="">{t('New chat')}</option>
             {chats.map((c) => <option key={c.id} value={c.id}>{`${c.title}, ${daysAgo(c.updated)}`}</option>)}
           </select>
           <ChatSettings />
         </div>
-        {missing.length > 0 && <Missing keys={missing} why={d.llm_error ? `The local model is not used: ${d.llm_error}` : null} />}
+        {missing.length > 0 && <Missing keys={missing} why={d.llm_error ? t('The local model is not used: {why}', { why: d.llm_error }) : null} />}
         <div
           className="chat-sheet"
           data-drop={drop}
@@ -116,18 +117,18 @@ function Chat({ d }: { d: ChatData }) {
             void attachFile(e.dataTransfer?.files[0]);
           }}
         >
-          <div id="chat-log" className="chat-log" role="log" aria-live="polite" aria-label="Conversation" aria-busy={!!s.busy}>
+          <div id="chat-log" className="chat-log" role="log" aria-live="polite" aria-label={t('Conversation')} aria-busy={!!s.busy}>
             {all.map((m, i) => (
               <Fragment key={i}>
                 {m.role === 'user' ? <User m={m} /> : <Bot m={m} live={!!s.tail && !s.tail.fail && i === all.length - 1 && !m.done} />}
-                {i === memAt && <div className="chat-mem">The model remembers from here</div>}
+                {i === memAt && <div className="chat-mem">{t('The model remembers from here')}</div>}
               </Fragment>
             ))}
             {s.tail?.fail && <Failed fail={s.tail.fail} />}
             {!all.length && !s.tail && (
               <div className="chat-empty">
-                <p>Ask about anything you&apos;ve saved or browsed.</p>
-                {missing.length > 0 && <p>Until then, Chat can still answer questions like these from what Keepfold already has:</p>}
+                <p>{t("Ask about anything you've saved or browsed.")}</p>
+                {missing.length > 0 && <p>{t('Until then, Chat can still answer questions like these from what Keepfold already has:')}</p>}
                 <div className="examples">
                   {(missing.length ? DATA_EXAMPLES : EXAMPLES).map((x) => (
                     <Button key={x} onClick={() => cs.set({ draft: x, focus: true })}>{x}</Button>
@@ -136,7 +137,7 @@ function Chat({ d }: { d: ChatData }) {
               </div>
             )}
           </div>
-          {drop && <p className="drop-line">Drop to attach</p>}
+          {drop && <p className="drop-line">{t('Drop to attach')}</p>}
         </div>
         <Composer d={d} />
       </div>

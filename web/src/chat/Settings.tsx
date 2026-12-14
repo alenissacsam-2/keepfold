@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { job } from '../actions';
 import Button from '../Button';
 import { SavedMark, useSaved } from '../feedback';
+import { t } from '../i18n';
 import { useStore } from '../store';
 import { cs, deleteAll, saveSetting, type Settings } from './state';
 import type { Job } from '../job';
@@ -14,9 +15,9 @@ import type { Job } from '../job';
 /* Chat settings (INVENTORY R3): a Base UI Popover from a top-bar button, the same controls in the
    same order as today's `details`, each saved on change with the Saved mark beside it. The open
    state is remembered (cs.setOpen). */
-const LENGTHS = [{ label: 'Short', value: 'short' }, { label: 'Normal', value: 'normal' }, { label: 'Long', value: 'long' }];
+const LENGTHS = [{ label: t('Short'), value: 'short' }, { label: t('Normal'), value: 'normal' }, { label: t('Long'), value: 'long' }];
 const PASSAGES = [4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => ({ label: String(n), value: n }));
-const SOURCES: [string, string][] = [['notes', 'Notes and mistakes'], ['chats', 'Saved AI chats'], ['browsing', 'Browsing'], ['private', 'Private notes and browsing']];
+const SOURCES: [string, string][] = [['notes', t('Notes and mistakes')], ['chats', t('Saved AI chats')], ['browsing', t('Browsing')], ['private', t('Private notes and browsing')]];
 
 function Pick<V extends string | number>({ id, label, items, value, onChange, mark }: {
   id: string; label: string; items: { label: string; value: V }[]; value: V; onChange: (v: V) => void; mark: React.ReactNode;
@@ -69,22 +70,22 @@ function TestResult({ j }: { j: Job }) {
   const r: any = j.result || {};
   const bad = !!j.error || (r.ok === false && !r.cancelled && !r.need);
   const eval_ = r.kind === 'chat_eval';
-  const blocked = eval_ && (r.blocked ? `${r.blocked} blocked${r.model ? '' : ` (${r.model_note})`}` : 'none blocked');
+  const blocked = eval_ && (r.blocked ? t('{n} blocked', { n: String(r.blocked) }) + (r.model ? '' : ` (${r.model_note})`) : t('none blocked'));
   return (
     <div className="test-out">
-      <h3>{`Last action: ${j.name}`} <span className="soft">{bad ? 'failed' : 'finished'}</span></h3>
-      {j.error && <p>{`Failed: ${j.error}`}</p>}
-      {r.cancelled && <p>Cancelled: stopped before it finished; run it again any time.</p>}
+      <h3>{t('Last action: {name}', { name: j.name })} <span className="soft">{bad ? t('failed') : t('finished')}</span></h3>
+      {j.error && <p>{t('Failed: {error}', { error: j.error })}</p>}
+      {r.cancelled && <p>{t('Cancelled: stopped before it finished; run it again any time.')}</p>}
       {eval_ && (
         <>
-          <p><strong>Score</strong> {`${r.result}: ${r.passed} of ${r.ran} passed`}</p>
-          <p className="soft small">{`${blocked}, the bar is ${r.bar} of ${r.total}${r.model ? `, model ${r.model}` : ''}${r.stopped ? ', stopped early' : ''}, notes folder ${r.manifest}`}</p>
-          <p><strong>By query kind</strong> {Object.entries(r.queries).map(([k, v]) => `${k} ${v}`).join(', ')}</p>
-          <p><strong>Misses</strong> {Object.entries(r.misses).map(([k, n]) => `${k.replace('_', ' ')} ${n}`).join(', ')}</p>
-          <p><strong>Blockers</strong> {r.blockers.map((b: { state: string; name: string }) => `${b.state}: ${b.name}`).join(', ')}</p>
+          <p><strong>{t('Score')}</strong> {t('{result}: {passed} of {ran} passed', { result: r.result, passed: String(r.passed), ran: String(r.ran) })}</p>
+          <p className="soft small">{[blocked, t('the bar is {bar} of {total}', { bar: String(r.bar), total: String(r.total) }), r.model && t('model {model}', { model: r.model }), r.stopped && t('stopped early'), t('notes folder {folder}', { folder: r.manifest })].filter(Boolean).join(', ')}</p>
+          <p><strong>{t('By query kind')}</strong> {Object.entries(r.queries).map(([k, v]) => `${k} ${v}`).join(', ')}</p>
+          <p><strong>{t('Misses')}</strong> {Object.entries(r.misses).map(([k, n]) => `${k.replace('_', ' ')} ${n}`).join(', ')}</p>
+          <p><strong>{t('Blockers')}</strong> {r.blockers.map((b: { state: string; name: string }) => `${b.state}: ${b.name}`).join(', ')}</p>
           {r.failures.length
-            ? <ul>{r.failures.map((f: { id: string; question: string; why: string; answer: string }) => <li key={f.id}>{`${f.id} ${f.question}, ${f.why}. Answer: ${f.answer}`}</li>)}</ul>
-            : <p>No question failed.</p>}
+            ? <ul>{r.failures.map((f: { id: string; question: string; why: string; answer: string }) => <li key={f.id}>{t('{id} {question}, {why}. Answer: {answer}', { id: f.id, question: f.question, why: f.why, answer: f.answer })}</li>)}</ul>
+            : <p>{t('No question failed.')}</p>}
         </>
       )}
       {!eval_ && r.lines?.length > 0 && <pre className="out">{r.lines.join('\n')}</pre>}
@@ -106,9 +107,9 @@ function Body({ set }: { set: Settings }) {
   const mark = (k: string) => <SavedMark on={on && at === k} />;
   return (
     <>
-      <Pick id="chat-length" label="Answer length" items={LENGTHS} value={set.length} onChange={(v) => change('length', { length: v }, 'chat-length')} mark={mark('length')} />
+      <Pick id="chat-length" label={t('Answer length')} items={LENGTHS} value={set.length} onChange={(v) => change('length', { length: v }, 'chat-length')} mark={mark('length')} />
       <div className="field">
-        <span id="chat-temp-l" className="lbl">Creativity</span>
+        <span id="chat-temp-l" className="lbl">{t('Creativity')}</span>
         <div className="ctl" id="chat-temp">
           <Slider.Root
             className="sl"
@@ -128,23 +129,23 @@ function Body({ set }: { set: Settings }) {
           </Slider.Root>
           {mark('temp')}
         </div>
-        <p className="help">Left: sticks closely to your pages. Right: freer wording.</p>
+        <p className="help">{t('Left: sticks closely to your pages. Right: freer wording.')}</p>
       </div>
-      <Pick id="chat-k" label="Pages read per answer" items={PASSAGES} value={set.passages} onChange={(v) => change('k', { passages: v }, 'chat-k')} mark={mark('k')} />
+      <Pick id="chat-k" label={t('Pages read per answer')} items={PASSAGES} value={set.passages} onChange={(v) => change('k', { passages: v }, 'chat-k')} mark={mark('k')} />
       <fieldset className="field">
-        <legend className="lbl">Search in</legend>
+        <legend className="lbl">{t('Search in')}</legend>
         {SOURCES.map(([key, label]) => (
           <Check1 key={key} id={`chat-src-${key}`} label={label} checked={!!set.sources[key]} onChange={(b) => change('src-' + key, { sources: { [key]: b } }, `chat-src-${key}-label`)} mark={mark('src-' + key)} />
         ))}
       </fieldset>
       <div className="field">
-        <Check1 id="chat-keep" label="Keep chat history" checked={set.history} onChange={(b) => change('keep', { history: b }, 'chat-keep-label')} mark={mark('keep')} />
-        <p className="help">Off: new chats are forgotten when the app stops; nothing is written.</p>
+        <Check1 id="chat-keep" label={t('Keep chat history')} checked={set.history} onChange={(b) => change('keep', { history: b }, 'chat-keep-label')} mark={mark('keep')} />
+        <p className="help">{t('Off: new chats are forgotten when the app stops; nothing is written.')}</p>
       </div>
-      <div className="field"><Button onClick={deleteAll}>Delete all chats</Button></div>
+      <div className="field"><Button onClick={deleteAll}>{t('Delete all chats')}</Button></div>
       <div className="field">
-        <Button onClick={() => job('/api/chat/eval', {})}>Run Chat test</Button>
-        <p className="help">Asks Chat 40 questions about a made-up notes folder and scores the answers. Your own notes and browsing are not used.</p>
+        <Button onClick={() => job('/api/chat/eval', {})}>{t('Run Chat test')}</Button>
+        <p className="help">{t('Asks Chat 40 questions about a made-up notes folder and scores the answers. Your own notes and browsing are not used.')}</p>
         {test && <TestResult j={test} />}
       </div>
     </>
@@ -166,11 +167,11 @@ export function ChatSettings() {
     >
       <Popover.Trigger className="btn btn-secondary" id="chat-settings">
         <Settings2 size={16} strokeWidth={1.75} aria-hidden="true" />
-        Chat settings
+        {t('Chat settings')}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner className="pop-pos" side="bottom" align="end" sideOffset={8} collisionAvoidance={{ side: 'none', align: 'shift' }}>
-          <Popover.Popup className="pop" aria-label="Chat settings">
+          <Popover.Popup className="pop" aria-label={t('Chat settings')}>
             <Body set={settings} />
           </Popover.Popup>
         </Popover.Positioner>
