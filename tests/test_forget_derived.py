@@ -24,7 +24,11 @@ from keepfold.catalog import Catalog
 from keepfold.index import Index
 from keepfold.vault import Vault
 
-pytestmark = [pytest.mark.usefixtures("home"), pytest.mark.slow]
+# One build serves every case (`_RUN`, filled by the first case a worker runs, under the full
+# conftest isolation); the group puts the file on one worker under `--dist loadgroup`, so CI
+# builds once, not once per worker.
+pytestmark = [pytest.mark.usefixtures("home"), pytest.mark.slow,
+              pytest.mark.xdist_group("forget-derived")]
 NAME = "Zorvathine"  # a made-up person: no page or word of the fixture vault holds it
 
 # store -> does a hit's (place, path) belong to it? The path is the report's (a name holding the
@@ -58,10 +62,6 @@ KEPT = {"automatic backup"}
 EMPTY = {"journal and log", "dashboard snapshot", "prime hook caches", "brain map caches",
          "Today.md", "vector cache files"}
 PLANTED = set(STORES) - EMPTY
-# A real bug: the recall log keeps `"query":"<name>"` of a recall that asked for a lone name; the
-# forget sweeps the phrases of the forgotten text ("Friend <name>", "my best friend is <name>"),
-# not one capitalised word. Reported, not fixed here.
-BUGS = {"recall log": "the recall log keeps the query of a recall for a lone forgotten name"}
 _RUN: dict = {}
 
 
@@ -102,8 +102,6 @@ def scan(root, home):
 
 
 def run_all(root, home, monkeypatch):
-    if _RUN:
-        return _RUN
     got = build(root, home, monkeypatch)
     before = scan(root, home)
     v = Vault(root)
@@ -115,7 +113,6 @@ def run_all(root, home, monkeypatch):
            cli("forget", got["add"]["id"], "--vault", root),
            cli("forget", "cn-lesson", "--vault", root)]
     _RUN.update(before=before, after=scan(root, home), receipts="\n".join(out))
-    return _RUN
 
 
 def hit_stores(rep):
@@ -128,13 +125,15 @@ def hit_stores(rep):
 
 
 @pytest.fixture
-def ran(root, home, monkeypatch):
-    return run_all(root, home, monkeypatch)
+def ran(request):
+    """The one build and forget, made by the first case a worker runs (under every conftest
+    isolation fixture: it touches git, the home and the MCP server); later cases copy no vault."""
+    if not _RUN:
+        run_all(*(request.getfixturevalue(n) for n in ("root", "home", "monkeypatch")))
+    return _RUN
 
 
-@pytest.mark.parametrize("store", [
-    pytest.param(s, marks=pytest.mark.xfail(strict=True, reason=BUGS[s])) if s in BUGS else s
-    for s in sorted(STORES)])
+@pytest.mark.parametrize("store", sorted(STORES))
 def test_the_store_loses_the_string(store, ran):
     before, after = hit_stores(ran["before"]), hit_stores(ran["after"])
     if store in PLANTED:
