@@ -769,6 +769,22 @@ _D = np.array(SLOT_DE, float)
 
 def _slots(adj: np.ndarray, order: list[int], stored: dict[int, int],
            improve: bool = True) -> dict[int, int]:
+    """`_slots_once`; a colouring from nothing is polished by `_slots_once` again on its own
+    result while that finds a strictly better one, so that a layout's stored slots are a fixed
+    point: a rebuild from them (a restart) changes nothing. Each step gains on `_worth`, so it
+    ends; SLOT_ROUNDS is only a guard. (With slots stored the one pass stands: lobes held at the
+    floor must not move.)"""
+    slot = _slots_once(adj, order, stored, improve)
+    for _ in range(0 if stored else SLOT_ROUNDS):
+        again = _slots_once(adj, order, slot, improve)
+        if again == slot:
+            break
+        slot = again
+    return slot
+
+
+def _slots_once(adj: np.ndarray, order: list[int], stored: dict[int, int],
+                improve: bool = True) -> dict[int, int]:
     """A slot (0-7) for each lobe of `order` (the angle order, the first-pass preference: lobe
     number t starts its ring order at slot SLOT_RING[t % 8]), so that touching lobes are as far
     apart as SLOT_DE allows. With nothing `stored` (the lobe's slot in the layout), a DSatur search
@@ -842,7 +858,21 @@ def _slots(adj: np.ndarray, order: list[int], stored: dict[int, int],
                     slot[k], moved = s, True
         if not moved:
             break
-    return _improve(near, order, held, slot) if improve else slot
+    slot = _improve(near, order, held, slot) if improve else slot
+    # a complete stored colouring stays unless the new one is strictly better: the greedy rounds
+    # can trade a pair for a worse map, and rebuilding from the stored slots then flip-flopped
+    if all(k in stored for k in order) and _worth(near, order, slot) <= _worth(near, order, stored):
+        return dict(stored)
+    return slot
+
+
+def _worth(near, order, slot) -> tuple:
+    """A colouring's (worst touching distance, minus the pairs under SLOT_FLOOR, minus those
+    under SLOT_GOAL, sum of distances): the tuple `_improve` climbs."""
+    d = [_D[slot[k], slot[j]] for k in order for j in near[k] if k < j]
+    if not d:
+        return (np.inf, 0, 0, 0.0)
+    return (min(d), -sum(x < SLOT_FLOOR for x in d), -sum(x < SLOT_GOAL for x in d), sum(d))
 
 
 def _improve(near, order, held, slot) -> dict[int, int]:

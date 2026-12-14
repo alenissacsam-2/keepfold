@@ -793,6 +793,17 @@ def test_slots_are_deterministic_and_a_stored_colouring_holds(g):
     assert brainmap._slots(adj, list(order), dict(slot)) == slot  # kept while at the floor
 
 
+@pytest.mark.parametrize("n, p, seed", [(20, 0.5, 3), (30, 0.3, 1), (40, 0.5, 0)])
+def test_a_dense_map_is_a_fixed_point_of_its_own_stored_slots(n, p, seed):
+    """R58: at 50k pages (60 lobes, 286 touching pairs) the restart's layout differed from the
+    stored one: the greedy rounds moved lobes of a stored colouring and made the map worse, and
+    the next rebuild moved them back. A colouring read back from the layout must come back."""
+    a = np.triu(np.random.default_rng(seed).random((n, n)) < p, 1)
+    adj, order = a | a.T, list(range(n))
+    slot = brainmap._slots(adj, order, {})
+    assert brainmap._slots(adj, order, dict(slot)) == slot
+
+
 def test_slots_with_a_4_clique_still_colour_every_lobe_and_spread_the_worst():
     adj = ~np.eye(5, dtype=bool)  # K5: no colouring reaches 6; the pass takes the best it finds
     slot = brainmap._slots(adj, list(range(5)), {})
