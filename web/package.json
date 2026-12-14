@@ -10,7 +10,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build && vite build --mode dash",
-    "check": "node scripts/check.mjs"
+    "check": "node scripts/check.mjs",
+    "strings": "node scripts/strings.mjs",
+    "strings:check": "node scripts/strings.mjs --check"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
