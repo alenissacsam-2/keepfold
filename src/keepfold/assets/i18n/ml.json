@@ -1,0 +1,16 @@
+{
+  "@meta": {
+    "code": "ml",
+    "name": "മലയാളം",
+    "english": "Malayalam",
+    "locale": "ml-IN",
+    "dir": "ltr",
+    "script": "indic",
+    "status": "machine draft",
+    "coverage": "partial",
+    "plural_one": [
+      1
+    ],
+    "reviewed": []
+  }
+}

@@ -1,0 +1,372 @@
+[
+ {
+  "en": "Keepfold",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "Claude",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "ChatGPT",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "Gemini",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "Perplexity",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "MCP",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "Ollama",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "Qwen",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "GitHub",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "Obsidian",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "Windows",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "macOS",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "Linux",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "Hermes",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "Anki",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "Zotero",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "keepfold app",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "/keepfold",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "//pref:",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "//fact:",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "//forget:",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "Ctrl",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "Alt",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "Esc",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "Enter",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "MB",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "GB",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "notes folder",
+  "hi": "नोट्स फ़ोल्डर",
+  "ml": "നോട്ട്സ് ഫോൾഡർ",
+  "keep": false,
+  "note": "the vault; the UI never says \"vault\""
+ },
+ {
+  "en": "page",
+  "hi": "पेज",
+  "ml": "പേജ്",
+  "keep": false,
+  "note": "one note page"
+ },
+ {
+  "en": "topic",
+  "hi": "विषय",
+  "ml": "വിഷയം",
+  "keep": false,
+  "note": "brain region / cluster"
+ },
+ {
+  "en": "Home",
+  "hi": "होम",
+  "ml": "ഹോം",
+  "keep": false,
+  "note": "dash tab",
+  "whole": true
+ },
+ {
+  "en": "Brain",
+  "hi": "ब्रेन",
+  "ml": "ബ്രെയിൻ",
+  "keep": false,
+  "note": "dash tab and \"Your brain\"; transliterated so it reads as the product's map, not anatomy",
+  "whole": true
+ },
+ {
+  "en": "Library",
+  "hi": "लाइब्रेरी",
+  "ml": "ലൈബ്രറി",
+  "keep": false,
+  "note": "dash tab",
+  "whole": true
+ },
+ {
+  "en": "You",
+  "hi": "आप",
+  "ml": "നിങ്ങൾ",
+  "keep": false,
+  "note": "dash tab",
+  "whole": true
+ },
+ {
+  "en": "Timeline",
+  "hi": "टाइमलाइन",
+  "ml": "ടൈംലൈൻ",
+  "keep": false,
+  "note": "dash tab",
+  "whole": true
+ },
+ {
+  "en": "Ideas",
+  "hi": "विचार",
+  "ml": "ആശയങ്ങൾ",
+  "keep": false,
+  "note": "dash tab",
+  "whole": true
+ },
+ {
+  "en": "Study",
+  "hi": "पढ़ाई",
+  "ml": "പഠനം",
+  "keep": false,
+  "note": "dash tab",
+  "whole": true
+ },
+ {
+  "en": "Help",
+  "hi": "मदद",
+  "ml": "സഹായം",
+  "keep": false,
+  "note": "dash tab",
+  "whole": true
+ },
+ {
+  "en": "review",
+  "hi": "रिवीज़न",
+  "ml": "റിവിഷൻ",
+  "keep": false,
+  "note": "spaced review: what Indian students call it"
+ },
+ {
+  "en": "Needs you",
+  "hi": "आपके लिए",
+  "ml": "നിങ്ങൾക്കായി",
+  "keep": false,
+  "note": "the Review section's title"
+ },
+ {
+  "en": "Today’s wrap-up",
+  "hi": "आज का सार",
+  "ml": "ഇന്നത്തെ ചുരുക്കം",
+  "keep": false,
+  "note": "section"
+ },
+ {
+  "en": "AI app",
+  "hi": "AI ऐप",
+  "ml": "AI ആപ്പ്",
+  "keep": false,
+  "note": ""
+ },
+ {
+  "en": "Local model",
+  "hi": "लोकल मॉडल",
+  "ml": "ലോക്കൽ മോഡൽ",
+  "keep": false,
+  "note": ""
+ },
+ {
+  "en": "search model",
+  "hi": "सर्च मॉडल",
+  "ml": "സെർച്ച് മോഡൽ",
+  "keep": false,
+  "note": ""
+ },
+ {
+  "en": "Dashboard",
+  "hi": "डैशबोर्ड",
+  "ml": "ഡാഷ്‌ബോർഡ്",
+  "keep": false,
+  "note": ""
+ },
+ {
+  "en": "snapshot",
+  "hi": "स्नैपशॉट",
+  "ml": "സ്നാപ്ഷോട്ട്",
+  "keep": false,
+  "note": ""
+ },
+ {
+  "en": "backup",
+  "hi": "बैकअप",
+  "ml": "ബാക്കപ്പ്",
+  "keep": false,
+  "note": ""
+ },
+ {
+  "en": "Quick capture",
+  "hi": "झटपट नोट",
+  "ml": "ക്വിക്ക് ക്യാപ്ചർ",
+  "keep": false,
+  "note": "the hotkey box"
+ },
+ {
+  "en": "journal",
+  "hi": "डायरी",
+  "ml": "ഡയറി",
+  "keep": false,
+  "note": "\"today’s journal\""
+ },
+ {
+  "en": "Private",
+  "hi": "निजी",
+  "ml": "സ്വകാര്യം",
+  "keep": false,
+  "note": "private pages and the switch"
+ },
+ {
+  "en": "pin",
+  "hi": "पिन",
+  "ml": "പിൻ",
+  "keep": false,
+  "note": "X-ray action"
+ },
+ {
+  "en": "mute",
+  "hi": "म्यूट",
+  "ml": "മ്യൂട്ട്",
+  "keep": false,
+  "note": "X-ray action"
+ },
+ {
+  "en": "playbook",
+  "hi": "प्लेबुक",
+  "ml": "പ്ലേബുക്ക്",
+  "keep": false,
+  "note": ""
+ },
+ {
+  "en": "lesson",
+  "hi": "सबक",
+  "ml": "പാഠം",
+  "keep": false,
+  "note": ""
+ },
+ {
+  "en": "exam",
+  "hi": "परीक्षा",
+  "ml": "പരീക്ഷ",
+  "keep": false,
+  "note": ""
+ },
+ {
+  "en": "Safe mode",
+  "hi": "सेफ़ मोड",
+  "ml": "സേഫ് മോഡ്",
+  "keep": false,
+  "note": ""
+ },
+ {
+  "en": "Setup",
+  "hi": "सेटअप",
+  "ml": "സെറ്റപ്പ്",
+  "keep": false,
+  "note": "section",
+  "whole": true
+ },
+ {
+  "en": "Chat",
+  "hi": "चैट",
+  "ml": "ചാറ്റ്",
+  "keep": false,
+  "note": "section",
+  "whole": true
+ },
+ {
+  "en": "Status",
+  "hi": "स्थिति",
+  "ml": "സ്ഥിതി",
+  "keep": false,
+  "note": "section",
+  "whole": true
+ }
+]

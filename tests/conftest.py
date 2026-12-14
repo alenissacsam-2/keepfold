@@ -666,3 +666,10 @@ def has_plain_magic(data: bytes, *texts: bytes) -> bool:
     and an end record, so two or more do."""
     return (any(m in data for m in (b"SQLite format 3\0", *texts))
             or data.count(b"PK\x03\x04") + data.count(b"PK\x05\x06") >= 2)
+
+
+@pytest.fixture(autouse=True)
+def _ui_language_en(monkeypatch):
+    """The OS UI language never leaks into a test: Python UI strings resolve to English unless a
+    test sets its own KEEPFOLD_LANG (keepfold.i18n)."""
+    monkeypatch.setenv("KEEPFOLD_LANG", "en")
