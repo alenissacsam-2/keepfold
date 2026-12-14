@@ -18,6 +18,7 @@ from pathlib import Path
 
 from keepfold._proc import NO_WINDOW, Tree
 from keepfold.app import status
+from keepfold.i18n import t
 
 TEST_TEXT = "Dijkstra shortest path tutorial"  # synthetic: never the owner's data
 TEST_LABELS = ["programming", "cooking", "sports"]
@@ -160,7 +161,7 @@ def doctor(job, root: Path | None) -> dict:
             name = line[6:].split(":", 1)[0]
         elif (name in APP_FIX and "fix:" in line
               and ("keepfold app" in line or "Start menu" in line)):
-            line = line[:line.index("fix:")] + "fix: in this app, " + APP_FIX[name]
+            line = line[:line.index("fix:")] + "fix: in this app, " + t(APP_FIX[name])
         lines.append(line)
     return {**out, "lines": lines}
 

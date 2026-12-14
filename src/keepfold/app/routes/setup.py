@@ -23,6 +23,7 @@ from keepfold.app.routes._common import (
     _domains,
     skill_url,
 )
+from keepfold.i18n import t
 from keepfold.secret_rules import log_where
 
 BUSINESS_CHOICES = ("solo", "server", "joined")  # app.business_choice: the screen's last action
@@ -50,6 +51,14 @@ def business_package() -> dict:
 def team_root() -> Path:
     """Where "Run the team server on this computer" keeps its files: ~/.keepfold/team."""
     return Path.home() / ".keepfold" / "team"
+
+
+def _preset_text(presets: list[dict]) -> list[dict]:
+    """The search presets' `size`, `ram` and `languages` phrases in the app's language
+    (`semantic.PRESETS` stays English: the CLI prints it)."""
+    from keepfold import semantic
+    return [{**p, "size": t(p["size"]), "ram": t(p["ram"]),
+             "languages": t(semantic.PRESETS[p["id"]]["languages"])} for p in presets]
 
 
 class SetupRoutes:
@@ -144,6 +153,7 @@ class SetupRoutes:
         sw = getattr(self, "search_switch", None)  # (job, preset) of the last Use this model
         job, preset = sw if sw is not None and sw[0] is self.jobs.cur else (None, None)
         st["embed"] |= wizard.search_card(self.entry() and self.root, job, preset)
+        st["embed"]["presets"] = _preset_text(st["embed"]["presets"])
         from keepfold import flags, intent, packs, taint
         from keepfold.vault import Vault
         cfg = desktop._app_cfg()
@@ -307,6 +317,8 @@ class SetupRoutes:
         if self.warming not in (None, threading.current_thread()):
             self.warming.join()  # the warm-up is asking the same probes: wait, not ask twice
         d, hw = status.llm(quick=True), wizard.hardware()  # kept like Status's (~3 s fresh)
+        hw = {**hw, "label": wizard.hardware_label(hw["label"])}
+        sizes = wizard.models()
 
         def chats(names):
             return [n for n in names if not localllm._NOT_CHAT.search(n)]
@@ -314,8 +326,9 @@ class SetupRoutes:
                 "ollama_state": wizard._ollama_state(d["ollama"]),  # the words Setup uses
                 "models": [m for m in status.kept(("lms_models", None), status.lms_models)
                            if chats([m["key"]])],
-                "hardware": hw, "recommend": wizard.model(wizard.recommend()),
-                "sizes": wizard.MODELS}  # the larger ones go under More sizes
+                "hardware": hw, "recommend": next(
+                    m for m in sizes if m["id"] == wizard.recommend()),
+                "sizes": sizes}  # the larger ones go under More sizes
 
     def llm_settings(self, body: dict) -> dict:
         from keepfold import taint

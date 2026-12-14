@@ -28,6 +28,7 @@ from urllib.parse import urljoin, urlsplit
 from keepfold import egress, session, update
 from keepfold._proc import proxy_env
 from keepfold.app import actions, status, targets
+from keepfold.i18n import t
 
 # The models Setup offers: edit tags and sizes here. Sizes are approximate (4-bit downloads).
 MODELS = [
@@ -145,6 +146,30 @@ def recommend() -> str:
     """The 2B on every computer (owner rule: nothing larger by default). The 4B and 9B stay
     offered under More sizes, for a laptop that can run them."""
     return "2b"
+
+
+def models() -> list[dict]:
+    """MODELS as Setup shows them: `size` and `tradeoff` in the app's language (the label is
+    the model's own name and `bytes` and the tags are data)."""
+    return [{**m, "size": t(m["size"]), "tradeoff": t(m["tradeoff"])} for m in MODELS]
+
+
+def hardware_label(label: str) -> str:
+    """`hardware()["label"]` (English, cached) in the app's language."""
+    m = re.fullmatch(r"([\d.]+) GB of (.*)", label)
+    gb, rest = (m[1], m[2]) if m else ("", label)
+    words = {
+        "graphics memory (NVIDIA)": lambda: t("{gb} GB of graphics memory (NVIDIA)", gb=gb),
+        "unified memory (Apple Silicon)": lambda: t(
+            "{gb} GB of unified memory (Apple Silicon)", gb=gb),
+        "graphics memory (AMD)": lambda: t("{gb} GB of graphics memory (AMD)", gb=gb),
+        "memory (no NVIDIA graphics card found)": lambda: t(
+            "{gb} GB of memory (no NVIDIA graphics card found)", gb=gb),
+        "memory (no graphics memory found)": lambda: t(
+            "{gb} GB of memory (no graphics memory found)", gb=gb)}
+    if rest in words and m:
+        return words[rest]()
+    return t("memory size unknown") if label == "memory size unknown" else label
 
 
 def model(id: str) -> dict:
@@ -315,8 +340,8 @@ def state(root: Path | None, scanned: dict | None = None) -> dict:
     q = status.llm(quick=True)  # the slow probes (~2.7 s), kept and shared with Status's
     ollama, lms_exe = q["ollama"], q["lms"]
     lms = status.kept(("lms_models", None), status.lms_models) if lms_exe else []
-    hw = hardware()
-    models = [{**m, "have": _have(m, ollama, lms)} for m in MODELS]
+    hw = {**hardware(), "label": hardware_label(hardware()["label"])}
+    opts = [{**m, "have": _have(m, ollama, lms)} for m in models()]
     have = installed(ollama, lms)
     cfg = status.config().get("localllm")
     cfg = cfg if isinstance(cfg, dict) else {}
@@ -341,7 +366,7 @@ def state(root: Path | None, scanned: dict | None = None) -> dict:
                                 "state": l_state},
                    "install": install_plan()},
         "model": {"done": bool(have), "hardware": hw, "recommend": recommend(),
-                  "options": models, "installed": have},
+                  "options": opts, "installed": have},
         # done: the configured runner holds the configured model, whatever its name, and it is on
         "test": {"done": cfg.get("enabled") is True and held,
                  "model": cfg.get("model"), "runner": cfg.get("runner")},
@@ -361,9 +386,9 @@ TEMP_REFUSED = ("That folder is inside Windows' temporary folder, which Windows 
 def temp_refused() -> str:
     """The temp-folder refusal in this OS's words (TEMP_REFUSED on Windows)."""
     if sys.platform == "win32":
-        return TEMP_REFUSED
-    return ("That folder is inside the system's temporary folder, which can be emptied at any "
-            "time. Pick a folder in your home folder instead.")
+        return t(TEMP_REFUSED)
+    return t("That folder is inside the system's temporary folder, which can be emptied at any "
+             "time. Pick a folder in your home folder instead.")
 
 
 def vault_path(path) -> Path:
@@ -438,28 +463,30 @@ def search_card(root: Path | None, job=None, preset: str | None = None) -> dict:
     `retry`: the preset Try again starts again."""
     from keepfold import semantic
     from keepfold.vault import Vault
-    names, now = status.SEARCH_NAMES, semantic.active(root)
+    names = {k: t(v) for k, v in status.SEARCH_NAMES.items()}
+    now = semantic.active(root)
     use = now if semantic.downloaded(now) else None
     busy = bool(job is not None and job.running)
     line = retry = None
     if job is not None:
         r = job.result if isinstance(job.result, dict) else {}
-        keeps = f"Search keeps using {names[now]}"
+        keeps = t("Search keeps using {name}", name=names[now])
         if busy and not semantic.downloaded(preset):
-            line = "Downloading…"
+            line = t("Downloading…")
         elif use == preset:
-            line = f"Ready. Search now uses {names[preset]}."
+            line = t("Ready. Search now uses {name}.", name=names[preset])
         elif busy:
             pages = None
             try:  # read while the build writes: a busy store gives no counts, never an error
                 pages = semantic.progress(Vault(root), preset)["pages"] if root else None
             except Exception:  # noqa: BLE001
                 pass
-            line = (f"Building its index: {pages[0]} of {pages[1]} pages. {keeps} until it is "
-                    "done." if pages else f"Building its index. {keeps} until it is done.")
+            line = (t("Building its index: {done} of {total} pages. {keeps} until it is done.",
+                      done=pages[0], total=pages[1], keeps=keeps) if pages else
+                    t("Building its index. {keeps} until it is done.", keeps=keeps))
         elif job.error or (r.get("ok") is False and not r.get("cancelled")):
-            reason = str(job.error or (r.get("lines") or ["it failed"])[-1]).rstrip(". ")
-            line, retry = f"It stopped: {reason}. {keeps}.", preset
+            reason = str(job.error or (r.get("lines") or [t("it failed")])[-1]).rstrip(". ")
+            line, retry = t("It stopped: {reason}. {keeps}.", reason=reason, keeps=keeps), preset
     return {"presets": [{"id": p, "name": names[p], "size": s["size"], "ram": s["ram"],
                          "licence_url": s["licence_url"]} for p, s in semantic.PRESETS.items()],
             "in_use": use, "ram_gb": _ram_gb(), "line": line, "retry": retry, "busy": busy}
