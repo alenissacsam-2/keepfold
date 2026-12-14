@@ -1026,7 +1026,7 @@ def test_the_palette_runs_actions_grouped_by_verb_filters_asks_and_remembers_rec
     ], init=[STUB, NEEDS])
     v = out["vals"]
     groups = [g[0] for g in v[2]]
-    assert groups == ["Capture", "Review", "Test", "Open", "Export", "Go to"], groups  # grouped by verb, no Recent yet, no Switch space
+    assert groups == ["Capture", "Review", "Test", "Open", "Export", "Go to", "Chat"], groups  # grouped by verb, no Recent yet, no Switch space
     assert ["Add a note"] in [g[1] for g in v[2]] and ["Start review", "Open today\u2019s wrap-up"] in [g[1] for g in v[2]]
     assert [g[0] for g in v[4]] == ["Review", "Go to", "Ask"] and v[4][-1][1] == ["Ask Chat: review"]  # filtered; the Ask row on any text
     assert [g[0] for g in v[8]][0] == "Recent" and v[8][0][1][0] in ("Start review", "Go to Needs you", "Needs you")  # what ran is first next time
