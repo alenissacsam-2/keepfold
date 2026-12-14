@@ -139,4 +139,5 @@ select = ["E", "F", "I", "B", "UP"]
 testpaths = ["tests"]  # ee/keepfold_business/tests run separately (they need that package)
 markers = ["slow: takes over ~10 s (deselect with -m 'not slow')",
            "perf: a timing benchmark; skipped under -n, run alone with -m perf",
+           "team_gate: the ee leak gate and threat tests (G1)",
            "first_run: the web tests' live app keeps its first-run state (the welcome guide opens by itself)"]
