@@ -19,7 +19,7 @@ from typing import Annotated
 
 import typer
 
-from keepfold import atomic, levels, planner, render, seams, taint, vault_format
+from keepfold import atomic, levels, planner, render, seams, sync_resolve, taint, vault_format
 from keepfold import backup as backup_mod
 from keepfold import cram as cram_mod
 from keepfold import dashboard as dashboard_mod
@@ -4429,6 +4429,36 @@ def _print_mcp_config(vault: Path | None) -> None:
 
     entry = clients.server_entry(clients.mcp_command(), _vault(vault).root.resolve())
     typer.echo(json.dumps({"mcpServers": {"keepfold": entry}}, indent=2))
+
+
+sync_app = typer.Typer(no_args_is_help=True, help="Two-device sync leftovers.")
+app.add_typer(sync_app, name="sync")
+
+
+@sync_app.command("resolve")
+@_errors
+def sync_resolve_cmd(dry_run: Annotated[bool, typer.Option(
+                         "--dry-run", help="Show what would be settled; change nothing.")] = False,
+                     as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+                     vault: VaultOpt = None) -> None:
+    """Settle sync conflict copies that need no choice: identical ones, and ones that only add
+    lines. Changed lines are left for you."""
+    r = sync_resolve.resolve(_vault(vault), dry_run)
+    if as_json:
+        return typer.echo(json.dumps(r, indent=2))
+    n = r["counts"]
+    if not (r["applied"] or r["left"] or any(n.values())):
+        return typer.echo("no sync conflict copies")
+    verb = "would settle" if r["dry_run"] else "settled"
+    for a in r["applied"]:
+        typer.echo(f"{verb} {a['copy']} -> {a['original']} ({a['action']})")
+    for x in r["left"]:
+        typer.echo(f"left {x['copy']} -> {x['original']}: {x['why']}")
+    priv = f", private {n['private']}" if n.get("private") else ""
+    typer.echo(f"same {n['same']}, merge {n['merge']}, conflict {n['conflict']}, "
+               f"skip {n['skip']}{priv}")
+    if r["commit"]:
+        typer.echo(f"commit {r['commit'][:10]}")
 
 
 export_app = typer.Typer(no_args_is_help=True, help="Snapshots for other assistants.")
