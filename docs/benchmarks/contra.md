@@ -17,7 +17,7 @@ language range. A precision of 1.000 says "no false flag on these frames", not "
 on real prose"; the haystack bench is the check on real text. The 3,094 pairs (not about 600)
 are what the "40 test pairs per form per rule kind" floor needs with every kind on every form.
 Not measured here: own-vs-outside (the pass's eligibility, `tests/test_night_nli.py`), public
-NLI sets (no download), Tier M (not built).
+NLI sets (no download). Tier M: see the last section (R61 G, 14 Dec).
 
 ## Test split
 
@@ -310,3 +310,119 @@ instead cost about 30% of the backlog rate in an earlier run (66 against 47 CPU-
 10k, before the strict-first search). In a vault with a rare name per entity the neighbours and
 the best hit come first and fit under the cap; the fixture does not measure that. A hit that
 needs a word prefix, a stem or the warm embedder is lost (shortcut in `_search`).
+
+## Tier M: the real-model check (R61 G, run 14 Dec 2026)
+
+Result: no form passes the bar for either spec. `nli_model.GATE` stays False on all six forms and
+`THRESHOLD` stays 0.9. The optional model tier flags nothing today; Tier R ships alone.
+
+Method. `scripts/bench_contra.py --model a|b --split dev|test` (the pre-registration is in its
+docstring, committed before any model number was read). The arm scores every pair that both lines
+are checkable and no SHIP rule flags (what the pass sends to the model: 785 dev and 774 test
+pairs of 1,531 and 1,563) with `nli_model.Model.score` (both directions, the smaller contradiction
+probability). Bar per form, same as the rules: precision >= 0.90, Wilson 95% LB >= 0.80,
+hard-negative rate <= 2%, and at least 40 "clash" pairs reaching the model on that form. The
+threshold was to be the smallest of {0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.98} at which all dev forms
+together meet the bar; none did for either spec, so it stays 0.9. Test split scored once per spec
+at 0.9, after the dev run (a first test run crashed in the RAM probe after scoring and before any
+number was printed; the probe was fixed and the run repeated, nothing else changed). Models
+loaded from the pinned revisions with every sha256 matching (the download sealed), CPU only, 2
+threads, in a scratch home on D:.
+
+What reaches the model. The rules already take polarity, date and number clashes, so the model
+sees only the pairs rules cannot flag: antonym (en only), entity swap and cross-language
+positives (about 10-20 a form) against all hard negatives (96-131 a form, 88% of the pairs).
+This is the model's hard ground, by design.
+
+### Spec A, mDeBERTa-v3-base-xnli int8 (`b5113eb38ab63efdd7f280f8c144ea8b13f978ce`), test split, threshold 0.9
+
+| form | reach | clash pairs | flagged | true | precision | Wilson LB | hard neg flagged | hard neg rate | go/no-go |
+|---|---|---|---|---|---|---|---|---|---|
+| en | 146 | 18 | 1 | 1 | 1.000 | 0.207 | 0/128 | 0.000 | no-go (1 flag, 18 reach, LB far under 0.8) |
+| hi-deva | 114 | 18 | 0 | 0 | n/a | n/a | 0/96 | 0.000 | no flags |
+| hi-roman | 128 | 19 | 0 | 0 | n/a | n/a | 0/109 | 0.000 | no flags |
+| ml-mlym | 123 | 14 | 0 | 0 | n/a | n/a | 0/109 | 0.000 | no flags |
+| ml-roman | 122 | 16 | 0 | 0 | n/a | n/a | 0/106 | 0.000 | no flags |
+| zh | 141 | 10 | 0 | 0 | n/a | n/a | 0/131 | 0.000 | no flags |
+
+Every form also misses the 40-positive floor (10-19 reach the model). Dev, threshold 0.9: 0 flags
+on every form. Dev sweep (pooled over forms; precision is the share of flags that are clashes):
+
+| threshold | flagged | precision | Wilson LB | hard neg rate |
+|---|---|---|---|---|
+| 0.5 | 88 | 0.170 | 0.106 | 0.107 |
+| 0.6 | 68 | 0.162 | 0.093 | 0.084 |
+| 0.7 | 40 | 0.175 | 0.087 | 0.048 |
+| 0.8 | 10 | 0.100 | 0.018 | 0.013 |
+| 0.9 / 0.95 / 0.98 | 0 | n/a | n/a | 0.000 |
+
+Why. A is calibrated cautiously (int8, 3-way head): entity swap ("lives in Brindle" against
+"lives in Karsk") scores about 0.16 median (max 0.28 on dev), a different place is "neutral" to an
+NLI model. Cross-language positives median 0.26, antonym median 0.38. Meanwhile hard negatives of
+the kind "Marnie can carry 12 bags / cannot carry 12 cards" (negation plus another subject or
+object) reach 0.6-0.9, the same level as true antonyms. So no threshold separates them: at 0.7 a
+flag is a clash 17% of the time. Recall of the model alone on test: antonym en 0.100 (CI
+0.000-0.300), cross-language 0.000 on all five forms, entity swap 0.000 on all six forms. Rules
+plus model together: recall 790/884 = 0.894 on test (rules alone 789; the model adds 1).
+
+### Spec B, multilingual-MiniLMv2-L6 fp32 (`0a71e92a985b6e1ad1828cf67ce9c459639c1dca`), the business row, test split, threshold 0.9
+
+| form | reach | clash pairs | flagged | true | precision | Wilson LB | hard neg flagged | hard neg rate | go/no-go |
+|---|---|---|---|---|---|---|---|---|---|
+| en | 146 | 18 | 57 | 12 | 0.211 | 0.125 | 45/128 | 0.352 | no-go |
+| hi-deva | 114 | 18 | 25 | 0 | 0.000 | 0.000 | 25/96 | 0.260 | no-go |
+| hi-roman | 128 | 19 | 32 | 0 | 0.000 | 0.000 | 32/109 | 0.294 | no-go |
+| ml-mlym | 123 | 14 | 35 | 0 | 0.000 | 0.000 | 35/109 | 0.321 | no-go |
+| ml-roman | 122 | 16 | 40 | 1 | 0.025 | 0.004 | 39/106 | 0.368 | no-go |
+| zh | 141 | 10 | 45 | 0 | 0.000 | 0.000 | 45/131 | 0.344 | no-go |
+
+B flags a quarter to a third of all hard negatives, so its hard-negative rate is 13 to 18 times
+the 2% line. Dev sweep, pooled: hard-negative rate 0.537 at 0.5, 0.336 at 0.9, 0.208 at 0.95,
+0.040 at 0.98 (30 flags, precision 0.100); no threshold meets any line. B does find en entity
+swaps (test recall 8/8) and some en antonyms (0.400, CI 0.100-0.700), and nothing in the other
+forms (entity swap hi-deva 0.000 test, cross-language 0.000 on all five forms). Rules plus B:
+recall 802/884 = 0.907 on test (A: 0.894; rules alone 789), bought with the false flags above.
+
+### Latency and RAM (CPU, 2 threads, onnxruntime `CPUExecutionProvider`, one process)
+
+Per pair = both directions (2 inferences), 80 test-split pairs (half en), after a 2-pair warm-up.
+The box was shared with other agents (CPU load 100% at the end of the run), so read these as upper
+bounds; one pass, not 3 alternating rounds.
+
+| spec | cold start (load + 2 pairs) | per pair p50 | p95 | max | batched (16 a call) | peak working set |
+|---|---|---|---|---|---|---|
+| A (int8, 359 MB) | 8.5 s | 293 ms | 615 ms | 1,781 ms | 2.0 pairs/s | 852 MB |
+| B (fp32, 450 MB) | 5.8 s | 33 ms | 62 ms | 288 ms | 10.7 pairs/s | 1,131 MB |
+
+Against the plan (expect about 10-30 pairs/s for the int8 base model): A reaches 2.0 pairs/s here,
+below the range; at that rate the 2,000-pair cap takes about 1,000 s (17 minutes) of model time a
+night, which does not fit the 30 s tick cap without about 35 ticks. B (10.7 pairs/s) is at the low
+end of the range: 2,000 pairs is 3 minutes, over about 6 ticks. Peak RAM is 0.85 GB (A) and 1.13 GB
+(B) with the benchmark's own data included; the plan sets no RAM bar. The session loads on the first
+gated pair and is dropped at the end of the tick, so a tick that sends pairs pays the cold start
+(6-9 s of the 30 s tick).
+
+### form_of and the gate
+
+`nli_model.form_of` (a script test plus two word lists for the roman forms) agrees with the
+fixture's form on line a for 80.6% of pairs (1,259 of 1,563 test); the misses were not
+broken down by form. As gated (all forms off) no pair reaches the network. Had a form gone,
+this 19% disagreement would need a look first (a roman-script line the lists miss is read as
+`en`).
+
+### Not run (stated)
+
+- Haystack bar (at most 1 false flag per 1,000 pages): the model arm has no haystack run; with
+  no form on, the model adds no flag to a haystack.
+- XNLI, IndicXNLI, DNLI, DECODE: not downloaded, licences unchecked.
+- Comparator C and the 2B LLM arm: not run.
+- 3 alternating rounds for latency: one pass on a loaded box.
+- Malayalam in-domain: no Malayalam NLI fine-tune was tried (no new models, by the brief).
+
+### What would change the answer
+
+Not the threshold. The scores for the clash pairs the rules cannot flag (entity swap, cross-language)
+sit below the scores of negation-with-another-subject hard negatives, so any cut loses on one side.
+A model that separates them, or a candidate filter that removes the negation-with-another-subject
+pairs before the model (they are the bulk of A's false flags above 0.7), would be the next step;
+neither is in this round.
