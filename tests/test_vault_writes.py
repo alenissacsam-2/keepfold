@@ -43,6 +43,9 @@ ALLOWED = {
     "export_notes.py": "open_sealed: an encrypted export unpacked into a new or empty folder the "
                        "owner names (a .partial temp folder beside it, then os.replace)",
     "redteam.py": "P2's made-up chat export in the red team's own temp folder, not a vault file",
+    "gpu/pack.py": "the GPU pack's .complete mark in its own folder under ~/.keepfold, not the "
+                   "vault",
+    "nli_model.py": "the NLI model's .complete-nli mark in ~/.keepfold/models, not the vault",
     "semantic.py": "the meaning preset's tokenizer_config.json in ~/.keepfold/models (adds the "
                    "model_max_length fastembed needs), not the vault",
     "ann_usearch.py": "the approximate-search index (.usearch) and its stamp file under "

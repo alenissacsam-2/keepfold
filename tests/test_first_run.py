@@ -91,7 +91,8 @@ def test_a_line_keepfold_refuses_is_not_saved(fresh):
 
 def test_picks_never_reach_prime_context_or_the_xray(fresh):
     """PLAN §13.1: the picks are a UI hint; prime and context read the same with or without
-    them, the X-ray holds none, and only the app's Setup route reads intent.json."""
+    them, the X-ray holds none, and only the app's Setup route and the home blob (its group order)
+    read intent.json."""
     app = server.App(fresh)
     app.setup_intent({"picks": ["goals"], "answers": {"goals": GOAL}})
     path = fresh / intent.FILE
@@ -113,7 +114,8 @@ def test_picks_never_reach_prime_context_or_the_xray(fresh):
                          isinstance(n, (ast.Import, ast.ImportFrom)) and "intent" in [
                              a.name.split(".")[-1] for a in n.names]
                          for n in ast.walk(ast.parse(p.read_text(encoding="utf-8")))))
-    assert readers == ["app/routes/home.py", "app/routes/setup.py", "intent.py"]  # the app's pages
+    assert readers == ["app/routes/home.py", "app/routes/setup.py", "home.py",
+                       "intent.py"]  # the app's pages
 
 
 def test_follow_up_lines_keep_prime_under_2000_characters(fresh):
