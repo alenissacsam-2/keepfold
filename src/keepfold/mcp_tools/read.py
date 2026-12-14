@@ -23,7 +23,6 @@ from keepfold import (
     people,
     planner,
     prime,
-    reldates,
     render,
     review,
     tombstone,
@@ -560,6 +559,8 @@ class ReadTools:
                 row["at"], text = semantic.passage(n, h.get("at", 0), query)
                 row["passage"] = _wrap(h["id"], text)
                 self._expose_on(h["id"], n["kind"], n["fields"])
+            from keepfold import reldates  # here: not before `initialize` (test_budgets)
+
             words = semantic._words(query)
             for h, row in zip(hits, out["hits"], strict=False):  # a chat's relative days, resolved
                 body = self.index._notes[h["id"]]["body"]
