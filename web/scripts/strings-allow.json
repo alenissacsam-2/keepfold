@@ -4,7 +4,8 @@
     "Attribute values that are not shown text: data-state (idle, ready, loading), data-rail (open, folded), aria-current (page), aria-current on a step (step), class visually-hidden, class rail-head.",
     "Sample data in the ShellStory harness: a timestamp and a shell command with markup, used to test the text rules.",
     "Chat: element ids built from a template (chat-pk-, chat-src-), aria-current true, and the brand name Keepfold as a label.",
-    "Dash brain and reader (E8a): class names (sb{}, ring, lg-shape lg-{}, brain-slot, reader{}), the state-shape id fallback off, the range step any, and the ARIA sort values ascending and descending are codes, not shown text."
+    "Dash brain and reader (E8a): class names (sb{}, ring, lg-shape lg-{}, brain-slot, reader{}), the state-shape id fallback off, the range step any, and the ARIA sort values ascending and descending are codes, not shown text.",
+    "Review cards (G19 e6): class and id strings built from a template (board r3-card{}, board rc{}, u{}, p{}, pick-{}-{}) and the button variant secondary are not shown text; reason: class/id."
   ],
   "*": [
     "page",
@@ -183,5 +184,21 @@
   "src/screens/status.tsx": [
     "row-{}",
     "work-{}"
+  ],
+  "src/cards.tsx": [
+    "secondary"
+  ],
+  "src/makers.tsx": [
+    "pick-{}-{}"
+  ],
+  "src/screens/card.tsx": [
+    "board r3-card{}"
+  ],
+  "src/screens/rcard.tsx": [
+    "board rc{}"
+  ],
+  "src/screens/review.tsx": [
+    "u{}",
+    "p{}"
   ]
 }

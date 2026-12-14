@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { CardSpec } from '../cards';
+import { t } from '../i18n';
 import './r3a.css';
 
 /* R3a: what Needs you and Today's wrap-up add to the R3d card. The graph vocabulary's border words (parity #3: recent, expiring,
@@ -7,16 +8,16 @@ import './r3a.css';
    style carries the word (solid, dotted, dashed), never colour. */
 export type Vocab = 'recent' | 'expiring' | 'superseded';
 const WORD: Record<Vocab, [string, string]> = {
-  recent: ['Recent', 'touched in the last 7 days'],
-  expiring: ['Expiring', 'past its end date or due for a check within 14 days'],
-  superseded: ['Replaced', 'a page says something newer took its place'],
+  recent: [t('Recent'), t('touched in the last 7 days.')],
+  expiring: [t('Expiring'), t('past its end date or due for a check within 14 days.')],
+  superseded: [t('Replaced'), t('a page says something newer took its place.')],
 };
 export const VocabChip = ({ k }: { k: Vocab }) => <span className="vchip" data-vocab={k}>{WORD[k][0]}</span>;
 
 /** The legend: every chip with what it means; a line of text, so it is always one tap away (none). */
 export const VocabLegend = () => (
   <p className="r3a-legend" id="vocab-legend">
-    {(Object.keys(WORD) as Vocab[]).map((k) => <span key={k}><VocabChip k={k} /> {WORD[k][1]}.</span>)}
+    {(Object.keys(WORD) as Vocab[]).map((k) => <span key={k}><VocabChip k={k} /> {WORD[k][1]}</span>)}
   </p>
 );
 
@@ -25,8 +26,8 @@ const DAY = 86400000;
 export function vocabOf(c: CardSpec, now = Date.now()): Vocab | null {
   const kind = c.id.split(':')[0];
   if (kind === 'expired' || kind === 'goal' || kind === 'stale') return 'expiring';
-  const m = typeof c.sub === 'string' ? /Suggested (\d{4}-\d{2}-\d{2})/.exec(c.sub) : null;
-  if (kind === 'pending' && m && now - Date.parse(m[1]) <= 7 * DAY && now >= Date.parse(m[1])) return 'recent';
+  const m = c.since ? /^\d{4}-\d{2}-\d{2}/.exec(c.since) : null;
+  if (kind === 'pending' && m && now - Date.parse(m[0]) <= 7 * DAY && now >= Date.parse(m[0])) return 'recent';
   return null;
 }
 
