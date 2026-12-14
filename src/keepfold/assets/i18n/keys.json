@@ -17,6 +17,62 @@
     ],
     "plural": false
   },
+  ", about {n} h left": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/job.ts"
+    ],
+    "plural": false
+  },
+  ", about {n} min left": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/job.ts"
+    ],
+    "plural": false
+  },
+  ", less than a minute left": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/job.ts"
+    ],
+    "plural": false
+  },
+  ", {n} waiting": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/MoreSheet.tsx",
+      "src/Rail.tsx",
+      "src/TabBar.tsx"
+    ],
+    "plural": false
+  },
+  "4 cards from Claude arrived today": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "A control in the body": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
   "A folder of PDFs, Word documents and text files.": {
     "where": [
       "app"
@@ -35,12 +91,48 @@
     ],
     "plural": false
   },
+  "A sheet": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
   "A small AI on this computer for Chat.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "A task failed. Open it": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/TopBar.tsx"
+    ],
+    "plural": false
+  },
+  "About you": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Actions": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/AppPalette.tsx"
     ],
     "plural": false
   },
@@ -51,6 +143,15 @@
     "files": [
       "src/setup/common.tsx",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Add a note": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/palette.ts"
     ],
     "plural": false
   },
@@ -126,6 +227,15 @@
     ],
     "plural": false
   },
+  "An optional small AI that runs on this computer. Chat answers with it, and the browse import uses it to sort your browsing into topics. Nothing is sent anywhere.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
   "Any chat or task running in it stops.": {
     "where": [
       "app"
@@ -135,11 +245,21 @@
     ],
     "plural": false
   },
+  "Applied.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
   "Apply": {
     "where": [
       "app"
     ],
     "files": [
+      "src/ShellStory.tsx",
       "src/setup/common.tsx"
     ],
     "plural": false
@@ -149,7 +269,26 @@
       "app"
     ],
     "files": [
+      "src/ShellStory.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Ask": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/palette.ts"
+    ],
+    "plural": false
+  },
+  "Ask Chat: {q}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/AppPalette.tsx"
     ],
     "plural": false
   },
@@ -159,6 +298,24 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Ask to confirm": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Ask to confirm and hold": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
     ],
     "plural": false
   },
@@ -231,7 +388,8 @@
       "app"
     ],
     "files": [
-      "src/screens/setup.tsx"
+      "src/screens/setup.tsx",
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -240,7 +398,8 @@
       "app"
     ],
     "files": [
-      "src/screens/status.tsx"
+      "src/screens/status.tsx",
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -262,12 +421,34 @@
     ],
     "plural": false
   },
+  "Cancel": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/JobLine.tsx",
+      "src/feedback.tsx"
+    ],
+    "plural": false
+  },
   "Cancelled": {
     "where": [
       "app"
     ],
     "files": [
+      "src/lastaction.tsx",
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Capture": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/TabBar.tsx",
+      "src/palette.ts"
     ],
     "plural": false
   },
@@ -285,7 +466,20 @@
       "app"
     ],
     "files": [
-      "src/screens/setup.tsx"
+      "src/TabBar.tsx",
+      "src/screens/setup.tsx",
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Check": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/Board.tsx",
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -404,7 +598,28 @@
       "app"
     ],
     "files": [
+      "src/EgressDialog.tsx",
+      "src/ShellStory.tsx",
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Close the day: what happened, what waits for you, what comes tomorrow.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Close the message": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/feedback.tsx"
     ],
     "plural": false
   },
@@ -444,12 +659,22 @@
     ],
     "plural": false
   },
+  "Coding": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
   "Connect AI apps": {
     "where": [
       "app"
     ],
     "files": [
-      "src/screens/setup.tsx"
+      "src/screens/setup.tsx",
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -516,12 +741,48 @@
     ],
     "plural": false
   },
+  "Connected AI apps: {n}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Header.tsx"
+    ],
+    "plural": false
+  },
   "Connected.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Continue anyway": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/actions.tsx"
+    ],
+    "plural": false
+  },
+  "Copied": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/CopyButton.tsx"
+    ],
+    "plural": false
+  },
+  "Copied to the clipboard.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
     ],
     "plural": false
   },
@@ -598,6 +859,24 @@
     ],
     "plural": false
   },
+  "Dark": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Rail.tsx"
+    ],
+    "plural": false
+  },
+  "Dashboard and notes folder": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
   "Delayed": {
     "where": [
       "app"
@@ -613,6 +892,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Do something slow": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
     ],
     "plural": false
   },
@@ -669,6 +957,7 @@
       "app"
     ],
     "files": [
+      "src/lastaction.tsx",
       "src/setup/history.tsx"
     ],
     "plural": false
@@ -691,12 +980,30 @@
     ],
     "plural": false
   },
+  "Due today": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
   "Each app restarts once so it can see Keepfold.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Each part of Keepfold on this computer, and what to do when one needs you.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -723,7 +1030,17 @@
       "app"
     ],
     "files": [
+      "src/ShellStory.tsx",
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "End the recall": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
     ],
     "plural": false
   },
@@ -733,6 +1050,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Enter runs, arrows move, Esc closes.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/AppPalette.tsx"
     ],
     "plural": false
   },
@@ -754,12 +1080,31 @@
     ],
     "plural": false
   },
+  "Every day": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
   "Everything else on this computer is working.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Everything in Personal, plus a team server your firm’s AI apps share.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/state.ts"
     ],
     "plural": false
   },
@@ -772,11 +1117,51 @@
     ],
     "plural": false
   },
-  "Failed": {
+  "Exams": {
     "where": [
       "app"
     ],
     "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Exams, courses and placements: reviews, tests and your next question.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/state.ts"
+    ],
+    "plural": false
+  },
+  "Export": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/palette.ts"
+    ],
+    "plural": false
+  },
+  "Export or back up notes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/palette.ts"
+    ],
+    "plural": false
+  },
+  "Failed": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/Board.tsx",
+      "src/lastaction.tsx",
       "src/setup/history.tsx",
       "src/setup/life.ts"
     ],
@@ -827,12 +1212,57 @@
     ],
     "plural": false
   },
+  "Fold the rail": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Rail.tsx"
+    ],
+    "plural": false
+  },
+  "Follow the system theme": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Rail.tsx"
+    ],
+    "plural": false
+  },
   "For Zotero, leave the path empty to use the library on this computer, or paste its data folder.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Forget": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Forget this chat?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Forgotten.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
     ],
     "plural": false
   },
@@ -872,6 +1302,15 @@
     ],
     "plural": false
   },
+  "From {first} to {last}. The privacy filter would leave out {dropped} and keep {private} private.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/HistoryRows.tsx"
+    ],
+    "plural": false
+  },
   "Get Claude Desktop": {
     "where": [
       "app"
@@ -906,6 +1345,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Get Keepfold working on this computer, one step at a time. Every step can be skipped and done later.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -999,6 +1447,15 @@
     ],
     "plural": false
   },
+  "Go to": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/palette.ts"
+    ],
+    "plural": false
+  },
   "Go to Connect AI apps": {
     "where": [
       "app"
@@ -1035,6 +1492,15 @@
     ],
     "plural": false
   },
+  "Home": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
   "I have goals to reach": {
     "where": [
       "app"
@@ -1068,6 +1534,15 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Import my past history": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/HistoryRows.tsx"
     ],
     "plural": false
   },
@@ -1131,6 +1606,24 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Install Git for all users (Windows will ask for admin permission)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/lastaction.tsx"
+    ],
+    "plural": false
+  },
+  "Install Git for everyone on this computer": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/lastaction.tsx"
     ],
     "plural": false
   },
@@ -1260,6 +1753,15 @@
     ],
     "plural": false
   },
+  "Keepfold can read the history your browsers already keep, on this computer only, and turn it into private day pages. The first time can take a while. If the local model is on, it writes the day summaries; when its time budget runs out, later days get simple rule-made lines.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/HistoryRows.tsx"
+    ],
+    "plural": false
+  },
   "Keepfold cannot see the chat’s text, only its own calls: a tick means the app called Keepfold and was served these lines.": {
     "where": [
       "app"
@@ -1350,6 +1852,15 @@
     ],
     "plural": false
   },
+  "Keepfold will change these files.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
   "Kindle clippings, a Readwise export or a Pocket list.": {
     "where": [
       "app"
@@ -1383,6 +1894,42 @@
     ],
     "files": [
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Last action: {title}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/lastaction.tsx"
+    ],
+    "plural": false
+  },
+  "Last import {date}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/HistoryRows.tsx"
+    ],
+    "plural": false
+  },
+  "Last run: never.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/EgressDialog.tsx"
+    ],
+    "plural": false
+  },
+  "Last run: {ts}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/EgressDialog.tsx"
     ],
     "plural": false
   },
@@ -1427,6 +1974,7 @@
       "app"
     ],
     "files": [
+      "src/lastaction.tsx",
       "src/screens/setup.tsx",
       "src/screens/status.tsx"
     ],
@@ -1438,6 +1986,33 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Light": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Rail.tsx"
+    ],
+    "plural": false
+  },
+  "Line {n} of a long body.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Lines about you and your rules that wait for your own click. A teaching rule an AI app suggests applies only after you approve it here.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -1464,7 +2039,44 @@
       "app"
     ],
     "files": [
-      "src/screens/setup.tsx"
+      "src/screens/setup.tsx",
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Local only": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Header.tsx"
+    ],
+    "plural": false
+  },
+  "Local, plus {apps}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Header.tsx"
+    ],
+    "plural": false
+  },
+  "Look again": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/HistoryRows.tsx"
+    ],
+    "plural": false
+  },
+  "Marker": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
     ],
     "plural": false
   },
@@ -1477,12 +2089,81 @@
     ],
     "plural": false
   },
+  "More": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/MoreSheet.tsx",
+      "src/TabBar.tsx"
+    ],
+    "plural": false
+  },
   "More sizes": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Moved 3 notes.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "My own life and work": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/ShellStory.tsx",
+      "src/state.ts"
+    ],
+    "plural": false
+  },
+  "My team or company": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/ShellStory.tsx",
+      "src/state.ts"
+    ],
+    "plural": false
+  },
+  "Needs you": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx",
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Needs you, {n} waiting": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Rail.tsx"
+    ],
+    "plural": false
+  },
+  "Never imported.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/HistoryRows.tsx"
     ],
     "plural": false
   },
@@ -1513,6 +2194,15 @@
     ],
     "plural": false
   },
+  "No browser history found on this computer (looked for Comet, Chrome, Edge, Brave and Firefox). Use one of them once, then look again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/HistoryRows.tsx"
+    ],
+    "plural": false
+  },
   "No other AI app found": {
     "where": [
       "app"
@@ -1522,12 +2212,48 @@
     ],
     "plural": false
   },
+  "No visits.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/HistoryRows.tsx"
+    ],
+    "plural": false
+  },
+  "Not available": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Section.tsx"
+    ],
+    "plural": false
+  },
   "Not available from this app yet.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Not available in this version yet.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/HistoryRows.tsx"
+    ],
+    "plural": false
+  },
+  "Not enough free space": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/actions.tsx"
     ],
     "plural": false
   },
@@ -1595,12 +2321,30 @@
     ],
     "plural": false
   },
+  "Nothing matches. Try fewer words.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/AppPalette.tsx"
+    ],
+    "plural": false
+  },
   "Nothing new since the last import.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Nothing running.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/JobLine.tsx"
     ],
     "plural": false
   },
@@ -1631,6 +2375,16 @@
     ],
     "plural": false
   },
+  "Off": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/Board.tsx"
+    ],
+    "plural": false
+  },
   "Old AI chats, notes and calendars.": {
     "where": [
       "app"
@@ -1646,6 +2400,25 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "One memory for every AI app: today, open loops, people, chats and your journal.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/state.ts"
+    ],
+    "plural": false
+  },
+  "One more step": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
     ],
     "plural": false
   },
@@ -1681,6 +2454,7 @@
       "app"
     ],
     "files": [
+      "src/palette.ts",
       "src/screens/setup.tsx"
     ],
     "plural": false
@@ -1714,6 +2488,24 @@
     ],
     "plural": false
   },
+  "Open Settings, Connect AI apps": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/palette.ts"
+    ],
+    "plural": false
+  },
+  "Open a sheet": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
   "Open folder": {
     "where": [
       "app"
@@ -1729,6 +2521,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Open today’s wrap-up": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/palette.ts"
     ],
     "plural": false
   },
@@ -1849,6 +2650,25 @@
     ],
     "plural": false
   },
+  "Picks": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Press and hold": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/feedback.tsx"
+    ],
+    "plural": false
+  },
   "Problem report details": {
     "where": [
       "app"
@@ -1882,6 +2702,24 @@
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Quick capture opens in the Keepfold window.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/palette.ts"
+    ],
+    "plural": false
+  },
+  "Quit": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Rail.tsx"
     ],
     "plural": false
   },
@@ -1921,12 +2759,40 @@
     ],
     "plural": false
   },
+  "Ready": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/Board.tsx"
+    ],
+    "plural": false
+  },
+  "Recent": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/palette.ts"
+    ],
+    "plural": false
+  },
   "Recommended": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Refresh": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
     ],
     "plural": false
   },
@@ -2056,6 +2922,25 @@
     ],
     "plural": false
   },
+  "Review": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/TabBar.tsx",
+      "src/palette.ts"
+    ],
+    "plural": false
+  },
+  "Run a team server for your firm’s AI apps, join one, or stay on your own for now. Your own notes stay on this computer either way.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
   "Run this yourself:": {
     "where": [
       "app"
@@ -2071,6 +2956,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Running jobs are cancelled; your notes folder is not affected.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Rail.tsx"
     ],
     "plural": false
   },
@@ -2101,6 +2995,15 @@
     ],
     "plural": false
   },
+  "Save": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
   "Save new AI chats to your notes automatically": {
     "where": [
       "app"
@@ -2119,6 +3022,44 @@
     ],
     "plural": false
   },
+  "Saved": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/feedback.tsx"
+    ],
+    "plural": false
+  },
+  "Saved.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Scan (counts only)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/HistoryRows.tsx"
+    ],
+    "plural": false
+  },
+  "Search and actions": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/AppPalette.tsx",
+      "src/Rail.tsx"
+    ],
+    "plural": false
+  },
   "Search model": {
     "where": [
       "app"
@@ -2133,7 +3074,17 @@
       "app"
     ],
     "files": [
+      "src/lastaction.tsx",
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Search or run an action": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/AppPalette.tsx"
     ],
     "plural": false
   },
@@ -2152,6 +3103,16 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Sections": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Rail.tsx",
+      "src/TabBar.tsx"
     ],
     "plural": false
   },
@@ -2200,12 +3161,76 @@
     ],
     "plural": false
   },
+  "Setup": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
   "Setup progress": {
     "where": [
       "app"
     ],
     "files": [
-      "src/screens/setup.tsx"
+      "src/screens/setup.tsx",
+      "src/skeletons.tsx"
+    ],
+    "plural": false
+  },
+  "Shortest paths, and when each algorithm applies.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Show a message": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Show a message here": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Show a message with Undo": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Show a second message": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Show an error": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
     ],
     "plural": false
   },
@@ -2255,6 +3280,15 @@
     ],
     "plural": false
   },
+  "Skip to the section": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/App.tsx"
+    ],
+    "plural": false
+  },
   "Skip: {title}": {
     "where": [
       "app"
@@ -2282,6 +3316,15 @@
     ],
     "plural": false
   },
+  "Space": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/SpaceSlot.tsx"
+    ],
+    "plural": false
+  },
   "Start": {
     "where": [
       "app"
@@ -2292,12 +3335,30 @@
     ],
     "plural": false
   },
+  "Start a recall": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
   "Start at login": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Start review": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/palette.ts"
     ],
     "plural": false
   },
@@ -2311,6 +3372,24 @@
     ],
     "plural": false
   },
+  "State": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Status": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
   "Step {n} of {total}": {
     "where": [
       "app"
@@ -2320,12 +3399,30 @@
     ],
     "plural": false
   },
+  "Step {step} of {steps}, {label}, {pct}%{left}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/job.ts"
+    ],
+    "plural": false
+  },
   "Step {step} of {steps}: {label}. {pct}% of this step.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Stop Keepfold?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Rail.tsx"
     ],
     "plural": false
   },
@@ -2352,6 +3449,7 @@
       "app"
     ],
     "files": [
+      "src/lastaction.tsx",
       "src/setup/history.tsx"
     ],
     "plural": false
@@ -2365,12 +3463,68 @@
     ],
     "plural": false
   },
+  "Story progress": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
   "Study and placement screens are off; your notes are unchanged.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Studying": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/ShellStory.tsx",
+      "src/state.ts"
+    ],
+    "plural": false
+  },
+  "Switch to the day theme": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Rail.tsx"
+    ],
+    "plural": false
+  },
+  "Switch to the night theme": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Rail.tsx"
+    ],
+    "plural": false
+  },
+  "System": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Rail.tsx"
+    ],
+    "plural": false
+  },
+  "Talk with a model on this computer about your notes, saved AI chats, mistakes and browsing. Each answer shows the pages it used.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -2388,7 +3542,17 @@
       "app"
     ],
     "files": [
+      "src/palette.ts",
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Test recall": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/palette.ts"
     ],
     "plural": false
   },
@@ -2410,12 +3574,30 @@
     ],
     "plural": false
   },
+  "The Keepfold app has stopped. You can close this tab.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/actions.tsx"
+    ],
+    "plural": false
+  },
   "The button runs:": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "The chat is removed from your notes.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
     ],
     "plural": false
   },
@@ -2483,6 +3665,15 @@
     ],
     "plural": false
   },
+  "The notes folder is not writable. Pick another folder in Setup.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
   "The receiver now starts at login.": {
     "where": [
       "app"
@@ -2507,6 +3698,15 @@
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Theme": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Rail.tsx"
     ],
     "plural": false
   },
@@ -2565,11 +3765,48 @@
     ],
     "plural": false
   },
+  "Tick each AI app that should use Keepfold. Apply adds Keepfold to the ticked ones and removes it from the others, after showing exactly which files change. Every file is backed up first.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Today": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/TabBar.tsx"
+    ],
+    "plural": false
+  },
+  "Today’s wrap-up": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Too late to undo here; the Saves list in Today’s wrap-up still can.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/actions.tsx"
+    ],
+    "plural": false
+  },
   "Try again": {
     "where": [
       "app"
     ],
     "files": [
+      "src/Section.tsx",
       "src/screens/setup.tsx"
     ],
     "plural": false
@@ -2616,6 +3853,53 @@
     ],
     "files": [
       "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Undo": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx",
+      "src/actions.tsx"
+    ],
+    "plural": false
+  },
+  "Undone.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx",
+      "src/actions.tsx"
+    ],
+    "plural": false
+  },
+  "Undone. {n} change made since was kept. | Undone. {n} changes made since were kept.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/actions.tsx"
+    ],
+    "plural": true
+  },
+  "Unfold the rail": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Rail.tsx"
+    ],
+    "plural": false
+  },
+  "Unticked profiles are also left out of the automatic imports.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/HistoryRows.tsx"
     ],
     "plural": false
   },
@@ -2781,6 +4065,15 @@
     ],
     "plural": false
   },
+  "Web access on": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/TopBar.tsx"
+    ],
+    "plural": false
+  },
   "Welcome guide progress": {
     "where": [
       "app"
@@ -2804,7 +4097,17 @@
       "app"
     ],
     "files": [
-      "src/screens/setup.tsx"
+      "src/screens/setup.tsx",
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "What Keepfold told each AI app about you in its first calls: the pages and lines it served, and what it cut for space. Pin a page or line to have it served every time; mute one to keep it out. Private pages show only as “a private page”.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -2853,6 +4156,15 @@
     ],
     "plural": false
   },
+  "What can leave this PC": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/EgressDialog.tsx"
+    ],
+    "plural": false
+  },
   "What do you know about how I like answers?": {
     "where": [
       "app"
@@ -2895,6 +4207,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "What you use Keepfold for, your goals and some starter playbooks. Goals you change here are saved as your own words.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -2979,12 +4300,30 @@
     ],
     "plural": false
   },
+  "Working on 1 task": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/TopBar.tsx"
+    ],
+    "plural": false
+  },
   "Working on something": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Writing": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
     ],
     "plural": false
   },
@@ -3060,6 +4399,15 @@
     ],
     "plural": false
   },
+  "Your browsing, kept on this computer. This page only ever shows counts, never page titles, addresses or searches.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
   "Your claude.ai chats.": {
     "where": [
       "app"
@@ -3096,6 +4444,15 @@
     ],
     "plural": false
   },
+  "Your notes folder, its dashboard, backups and health checks.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
+    ],
+    "plural": false
+  },
   "Your own git projects: READMEs, languages and your commit messages, never the code.": {
     "where": [
       "app"
@@ -3111,6 +4468,15 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Your setup": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/sections.ts"
     ],
     "plural": false
   },
@@ -3141,6 +4507,15 @@
     ],
     "plural": false
   },
+  "cancelled": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/job.ts"
+    ],
+    "plural": false
+  },
   "default": {
     "where": [
       "app"
@@ -3150,12 +4525,40 @@
     ],
     "plural": false
   },
+  "done": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/job.ts"
+    ],
+    "plural": false
+  },
   "downloaded": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "failed": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/job.ts",
+      "src/lastaction.tsx"
+    ],
+    "plural": false
+  },
+  "finished": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/lastaction.tsx"
     ],
     "plural": false
   },
@@ -3186,6 +4589,15 @@
     ],
     "plural": false
   },
+  "less than an hour ago": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ago.ts"
+    ],
+    "plural": false
+  },
   "machine draft": {
     "where": [
       "app"
@@ -3195,11 +4607,21 @@
     ],
     "plural": false
   },
+  "no answer": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/job.ts"
+    ],
+    "plural": false
+  },
   "none": {
     "where": [
       "app"
     ],
     "files": [
+      "src/ShellStory.tsx",
       "src/setup/history.tsx"
     ],
     "plural": false
@@ -3232,6 +4654,96 @@
     ],
     "plural": false
   },
+  "stopped": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/lastaction.tsx"
+    ],
+    "plural": false
+  },
+  "stopped: needs its passphrase": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/job.ts"
+    ],
+    "plural": false
+  },
+  "stopped: needs setup": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/job.ts"
+    ],
+    "plural": false
+  },
+  "stopped: needs the search model": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/job.ts"
+    ],
+    "plural": false
+  },
+  "stopped: needs the speech model": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/job.ts"
+    ],
+    "plural": false
+  },
+  "stopped: no backup yet": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/job.ts"
+    ],
+    "plural": false
+  },
+  "story": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "today": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ago.ts"
+    ],
+    "plural": false
+  },
+  "what the answer said": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "yesterday": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ago.ts"
+    ],
+    "plural": false
+  },
   "{app}, a new chat": {
     "where": [
       "app"
@@ -3247,6 +4759,15 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "{a} and {b}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Header.tsx"
     ],
     "plural": false
   },
@@ -3285,6 +4806,15 @@
       "src/setup/calls.ts"
     ],
     "plural": true
+  },
+  "{id} board": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
   },
   "{key} is taken by another app. Pick another.": {
     "where": [
@@ -3399,6 +4929,7 @@
       "app"
     ],
     "files": [
+      "src/job.ts",
       "src/setup/welcome.tsx"
     ],
     "plural": false
@@ -3412,12 +4943,30 @@
     ],
     "plural": false
   },
+  "{name}: {word}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/JobLine.tsx"
+    ],
+    "plural": false
+  },
   "{name}… {line}": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "{n} Dec": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
     ],
     "plural": false
   },
@@ -3448,6 +4997,24 @@
     ],
     "plural": true
   },
+  "{n} days ago": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ago.ts"
+    ],
+    "plural": false
+  },
+  "{n} hour ago | {n} hours ago": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ago.ts"
+    ],
+    "plural": true
+  },
   "{n} note | {n} notes": {
     "where": [
       "app"
@@ -3457,6 +5024,15 @@
     ],
     "plural": true
   },
+  "{n} of 5 done": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
   "{n} of {total} done": {
     "where": [
       "app"
@@ -3465,6 +5041,24 @@
       "src/screens/setup.tsx"
     ],
     "plural": false
+  },
+  "{n} s": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/JobLine.tsx"
+    ],
+    "plural": false
+  },
+  "{n} visits | {n} visits": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/HistoryRows.tsx"
+    ],
+    "plural": true
   },
   "{runner}, in use": {
     "where": [

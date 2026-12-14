@@ -1,6 +1,94 @@
 {
-  "src/screens/setup.tsx": ["connect-need", "Ollama", "step-{}", "step-{}-h"],
-  "src/setup/common.tsx": ["btn btn-{}"],
-  "src/setup/history.tsx": ["{}-l", "{}-d", "on", "done", "step", "card-{}", "C:\\Users\\you\\Downloads\\export.zip", "C:\\Users\\you\\Documents\\Papers"],
-  "src/setup/welcome.tsx": ["wg-a-{}", "wg-connect-pin", "wg-cb-{}", "primary", "secondary", "f", "b"]
+  "_why": [
+    "Class names, element ids and React keys built from a template (not shown text): btn, drawer, egress-, h-, icard, more-, rail-, s-, p1 mk-fill-red, toasts, announce, alert, space-slot.",
+    "Attribute values that are not shown text: data-state (idle, ready, loading), data-rail (open, folded), aria-current (page), aria-current on a step (step), class visually-hidden, class rail-head.",
+    "Sample data in the ShellStory harness: a timestamp and a shell command with markup, used to test the text rules."
+  ],
+  "*": [
+    "page",
+    "step",
+    "visually-hidden",
+    "rail-head",
+    "{}-h",
+    "{}-n",
+    "{}-d",
+    "{}-l",
+    "btn btn-{}{}"
+  ],
+  "src/App.tsx": [
+    "open",
+    "folded"
+  ],
+  "src/DrawerFront.tsx": [
+    "drawer{}"
+  ],
+  "src/EgressDialog.tsx": [
+    "egress-{}"
+  ],
+  "src/HistoryRows.tsx": [
+    "h-{}-{}"
+  ],
+  "src/IndexCard.tsx": [
+    "icard{}{}"
+  ],
+  "src/JobLine.tsx": [
+    "idle"
+  ],
+  "src/Mascot.tsx": [
+    "{} mk-stroke-eye",
+    "p{} mk-fill-red"
+  ],
+  "src/MoreSheet.tsx": [
+    "more-{}"
+  ],
+  "src/Rail.tsx": [
+    "rail-{}"
+  ],
+  "src/Section.tsx": [
+    "ready",
+    "loading",
+    "s-{}"
+  ],
+  "src/ShellStory.tsx": [
+    "2026-12-{}T09:00:00",
+    "uv tool run keepfold mcp --vault C:\\Users\\x\\Notes <img src=x onerror=alert(1)>"
+  ],
+  "src/SpaceSlot.tsx": [
+    "space-slot"
+  ],
+  "src/feedback.tsx": [
+    "sheet",
+    "toasts toasts-in",
+    "toasts",
+    "announce{}",
+    "alert{}"
+  ],
+  "src/screens/setup.tsx": [
+    "connect-need",
+    "Ollama",
+    "step-{}",
+    "step-{}-h"
+  ],
+  "src/setup/common.tsx": [
+    "btn btn-{}"
+  ],
+  "src/setup/history.tsx": [
+    "{}-l",
+    "{}-d",
+    "on",
+    "done",
+    "step",
+    "card-{}",
+    "C:\\Users\\you\\Downloads\\export.zip",
+    "C:\\Users\\you\\Documents\\Papers"
+  ],
+  "src/setup/welcome.tsx": [
+    "wg-a-{}",
+    "wg-connect-pin",
+    "wg-cb-{}",
+    "primary",
+    "secondary",
+    "f",
+    "b"
+  ]
 }

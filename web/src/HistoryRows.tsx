@@ -2,6 +2,7 @@
    profile, its visit count in tabular figures, then Scan and Import. The `untick` set is page-wide, so a profile unticked in one
    place is unticked in the other (app.js untick/seeded). It is seeded once from browse.skip_profiles; the user's clicks win after.
    Counts and states only: a profile row never shows a page, a title or an address. */
+import { t, tn } from './i18n';
 import { Checkbox } from '@base-ui/react/checkbox';
 import { Check } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -43,7 +44,7 @@ function Profile({ s, from }: { s: Source; from: string }) {
   const counted = s.visits != null;
   const sub = s.error ? 'Could not be read; close that browser and scan again.'
     : !counted ? 'Not counted yet: Scan reads the counts only.'
-      : s.first ? `From ${s.first} to ${s.last}. The privacy filter would leave out ${s.dropped} and keep ${s.private} private.` : 'No visits.';
+      : s.first ? t('From {first} to {last}. The privacy filter would leave out {dropped} and keep {private} private.', { first: s.first, last: s.last, dropped: s.dropped, private: s.private }) : t('No visits.');
   return (
     <Row
       title={(
@@ -64,21 +65,21 @@ function Profile({ s, from }: { s: Source; from: string }) {
           <span id={`${uid}-n`}>{`${BROWSERS[s.browser] || s.browser}, ${s.profile}`}</span>
         </label>
       )}
-      value={counted ? <span className="num">{`${s.visits!.toLocaleString()} visits`}</span> : null}
+      value={counted ? <span className="num">{tn(s.visits!, '{n} visits', '{n} visits')}</span> : null}
       sub={<span id={`${uid}-d`} className="hrow-sub">{s.error && <State s="warn" word="" />}{sub}</span>}
     />
   );
 }
 
 export default function HistoryRows({ hist, from }: { hist?: History | null; from: string }) {
-  if (!hist || !hist.available) return <p className="pad soft">Not available in this version yet.</p>;
-  const intro = <p className="pad soft">Keepfold can read the history your browsers already keep, on this computer only, and turn it into private day pages. The first time can take a while. If the local model is on, it writes the day summaries; when its time budget runs out, later days get simple rule-made lines.</p>;
+  if (!hist || !hist.available) return <p className="pad soft">{t('Not available in this version yet.')}</p>;
+  const intro = <p className="pad soft">{t('Keepfold can read the history your browsers already keep, on this computer only, and turn it into private day pages. The first time can take a while. If the local model is on, it writes the day summaries; when its time budget runs out, later days get simple rule-made lines.')}</p>;
   if (!hist.sources.length) {
     return (
       <>
         {intro}
-        <p className="pad soft">No browser history found on this computer (looked for Comet, Chrome, Edge, Brave and Firefox). Use one of them once, then look again.</p>
-        <div className="hrow-foot"><Button onClick={() => loadSection(from === 'setup' ? 'setup' : 'browse')}>Look again</Button></div>
+        <p className="pad soft">{t('No browser history found on this computer (looked for Comet, Chrome, Edge, Brave and Firefox). Use one of them once, then look again.')}</p>
+        <div className="hrow-foot"><Button onClick={() => loadSection(from === 'setup' ? 'setup' : 'browse')}>{t('Look again')}</Button></div>
       </>
     );
   }
@@ -87,11 +88,11 @@ export default function HistoryRows({ hist, from }: { hist?: History | null; fro
     <>
       {intro}
       {hist.sources.map((s) => <Profile key={s.key} s={s} from={from} />)}
-      <p className="hrow-help">Unticked profiles are also left out of the automatic imports.</p>
+      <p className="hrow-help">{t('Unticked profiles are also left out of the automatic imports.')}</p>
       <div className="hrow-foot">
-        <Button onClick={() => job('/api/browse/scan', { from })}>Scan (counts only)</Button>
-        <Button variant="primary" onClick={() => importTicked(hist, from)}>Import my past history</Button>
-        <span className="hrow-sub">{hist.imported ? `Last import ${hist.imported}.` : 'Never imported.'}</span>
+        <Button onClick={() => job('/api/browse/scan', { from })}>{t('Scan (counts only)')}</Button>
+        <Button variant="primary" onClick={() => importTicked(hist, from)}>{t('Import my past history')}</Button>
+        <span className="hrow-sub">{hist.imported ? t('Last import {date}.', { date: hist.imported }) : t('Never imported.')}</span>
       </div>
     </>
   );

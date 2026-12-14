@@ -2,6 +2,7 @@
    It is the page's one "Sections" landmark on the phone (the rail is the landmark from 900 px). Today, Chat and Review are
    sections (their names here are the short ones; the More sheet holds every section under its full name); the capture slot
    opens Quick capture in the Keepfold app window; More opens the sheet. */
+import { t } from './i18n';
 import { Ellipsis } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import MoreSheet, { moreUi } from './MoreSheet';
@@ -32,7 +33,7 @@ function Tab({ id, label }: { id: SectionId; label: string }) {
         {needs && <span className="tab-n" aria-hidden="true">{review}</span>}
       </span>
       {label}
-      {needs && <span className="visually-hidden">, {review} waiting</span>}
+      {needs && <span className="visually-hidden">{t(', {n} waiting', { n: review })}</span>}
     </a>
   );
 }
@@ -44,17 +45,17 @@ export default function TabBar() {
   const at = cur === 'tonight' ? 0 : cur === 'chat' ? 1 : cur === 'review' ? 3 : -1;
   return (
     <>
-      <nav className="tabbar" aria-label="Sections" data-i={at} style={{ '--i': at } as CSSProperties}>
-        <Tab id="tonight" label="Today" />
-        <Tab id="chat" label="Chat" />
+      <nav className="tabbar" aria-label={t('Sections')} data-i={at} style={{ '--i': at } as CSSProperties}>
+        <Tab id="tonight" label={t('Today')} />
+        <Tab id="chat" label={t('Chat')} />
         <button type="button" className="tab tab-capture" onClick={capture}>
           <span className="slot" aria-hidden="true" />
-          Capture
+          {t('Capture')}
         </button>
-        <Tab id="review" label="Review" />
+        <Tab id="review" label={t('Review')} />
         <button type="button" className="tab" aria-haspopup="dialog" aria-expanded={more} onClick={() => moreUi.set({ open: true })}>
           <span className="tab-ico"><Ellipsis size={22} strokeWidth={1.75} aria-hidden="true" /></span>
-          More
+          {t('More')}
         </button>
       </nav>
       <MoreSheet />

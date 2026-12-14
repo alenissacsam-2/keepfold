@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { createStore } from './store';
 
 export type EgressRow = { on?: boolean | null; loopback?: boolean; module?: string; dest?: string; what?: string; when?: string; switch?: string; last_run?: string | null };
@@ -20,9 +21,9 @@ export const biz = createStore({ choice: null as string | null });
 
 // [id, name, what] as app.js's EDITIONS (Status's Edition card, About you's picker).
 export const EDITIONS: [string, string, string][] = [
-  ['student', 'Studying', 'Exams, courses and placements: reviews, tests and your next question.'],
-  ['personal', 'My own life and work', 'One memory for every AI app: today, open loops, people, chats and your journal.'],
-  ['business', 'My team or company', 'Everything in Personal, plus a team server your firm’s AI apps share.'],
+  ['student', t('Studying'), t('Exams, courses and placements: reviews, tests and your next question.')],
+  ['personal', t('My own life and work'), t('One memory for every AI app: today, open loops, people, chats and your journal.')],
+  ['business', t('My team or company'), t('Everything in Personal, plus a team server your firm’s AI apps share.')],
 ];
 
 const SPACE = 'keepfold-space';

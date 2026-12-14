@@ -15,7 +15,7 @@ import { SavedMark, toast, useSaved } from '../feedback';
 import { LastAction } from '../lastaction';
 import { loadSection } from '../lifecycle';
 import DateLabel from '../DateLabel';
-import { jobWord, jobs, onJobEnd, type Job } from '../job';
+import { jobWord, jobWordText, jobs, onJobEnd, type Job } from '../job';
 import { show } from '../route';
 import { t, tn, tr } from '../i18n';
 import { daysAgo } from '../time';
@@ -102,7 +102,7 @@ function lifeOf(j: Job): [Life, string] {
   if (w === 'done') return ['done', t('{name} finished.', { name: j.name })];
   if (w === 'failed') return ['failed', firstLine(j.error) || t('{name} did not finish. Check again, then copy the details under Something not working?', { name: j.name })];
   if (w === 'cancelled') return ['delayed', t('{name} was cancelled. Nothing was changed; run it again any time.', { name: j.name })];
-  return ['delayed', `${j.name} ${w}.`];
+  return ['delayed', `${j.name} ${jobWordText(w)}.`];
 }
 function Work({ rows }: { rows: Row[] }) {
   const live = useStore(jobs).view?.j;
