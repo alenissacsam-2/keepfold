@@ -17,7 +17,16 @@ and double-quoted text taken out. A turn that sets up a roleplay or a hypothetic
 `_HYPO`) gives nothing; so does a sentence with an "if" (`_IF`) or a passing time ("today",
 "right now": `_NOW`), and a clause (split on ", " and "; ") with a "?", a question word or a
 request to the assistant (`_META`). Each line it finds goes through `check` as a model's
-does, with its clause as the quote. `keepfold eval harvest-facts` measures it on
+does, with its clause as the quote. L8 widened it, measured on the held-out set
+(docs/benchmarks/harvest-holdout.md): an open verb (`_LIFE`, or any verb beside a habit word,
+`_HABIT`, minus the chat's own verbs, `_STOPV`); "my <noun> is ..." for any noun but a guarded
+one (`_MYK`, `_MYX`); can't, haven't, "do not have", dont and never beside a verb; style orders
+with always/never alone (`_STYLE_V`); a clause after "and", ", ", ": " or "since"; "now I'm in
+Kochi" after "I used to ..." (the current fact, never the old one); trait, role and skill
+self-descriptions; "I prefer concise" after an order is no standing taste (`asked`); and
+code-mixed Latin script (`_MIXED`: Hinglish and Manglish verb and postposition forms, an English
+line from the owner's own words, no free text translated; it skips `check`, as `_style` does,
+and takes `_vet` instead). `keepfold eval harvest-facts` measures it on
 tests/fixtures/harvest_eval.json. With a model, the model pass runs too and a Tier-0 copy is
 dropped (the same line in the chat, or keepfold_patch's near-copy rule); with none, the chat is
 done but marked `l2: false`, so a later pass with a model reads it again (model only).
@@ -124,13 +133,13 @@ def _norm(s: str) -> str:
     return " ".join(s.replace("’", "'").split()).casefold()
 
 
-def said(quote: str, turns: list[str]) -> bool:
+def said(quote: str, turns: list[str], min_len: int = MIN_QUOTE) -> bool:
     """Is `quote` the user's own first-person statement: verbatim in one of `turns`, with a
     first-person word, and its clause (split on ", " and "; " too) not a question?"""
     if quote.rstrip().endswith("?"):
         return False
     q = _norm(quote).rstrip(" .!,;:")
-    if len(q) < MIN_QUOTE or len(q) > QUOTE_CHARS or not _FIRST.search(q):
+    if len(q) < min_len or len(q) > QUOTE_CHARS or not _FIRST.search(q):
         return False
     for t in turns:
         n = _norm(t)
@@ -145,9 +154,10 @@ def said(quote: str, turns: list[str]) -> bool:
     return False
 
 
-def check(item, turns: list[str]) -> tuple[str, str] | None:
+def check(item, turns: list[str], loose: bool = False) -> tuple[str, str] | None:
     """(page, fact) for one model item that passes every check (the module docstring's), else
-    None."""
+    None. `loose` (Tier 0's inferred lines, a "~" format: "now I'm in Kochi" -> "Lives in
+    Kochi"): the quote need not hold the fact's words (`_backed`) and may be short."""
     if not isinstance(item, dict):
         return None
     page, fact, quote = item.get("page"), item.get("fact"), item.get("quote")
@@ -157,7 +167,8 @@ def check(item, turns: list[str]) -> tuple[str, str] | None:
     if (page not in PAGES or not 3 <= len(fact) <= LINE_CHARS or "\n" in fact
             or claims.unsafe(f"{PAGES[page]}\n{fact}", page) or claims.command(fact)
             or secret_pattern(fact)
-            or not said(quote, turns) or not _backed(fact, quote)):
+            or not said(quote, turns, 4 if loose else MIN_QUOTE)
+            or not (loose or _backed(fact, quote))):
         return None
     return page, fact
 
@@ -188,7 +199,7 @@ _CODE = re.compile(r"```.*?(?:```|\Z)|`[^`\n]*`", re.S)
 _BLOCKQUOTE = re.compile(r"^[ \t]*>.*$", re.M)
 _QUOTED = re.compile(r"\"[^\"\n]*\"|“[^”\n]*”")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+|\s*\n\s*")
-_CLAUSE = re.compile(r"[,;]\s+")
+_CLAUSE = re.compile(r"[,;:]\s+|\s+[-\u2013\u2014]\s+")
 # a whole turn: a roleplay or a hypothetical set up for the assistant
 _ROLE = re.compile(r"\b(?:you are|you're|youre|act as|acting as|pretend|role-?play|play the role|"
                    r"in character|let's play)\b", re.I)
@@ -196,18 +207,29 @@ _HYPO = re.compile(r"\b(?:imagine|suppose|supposing|let's say|lets say|hypotheti
                    r"what if|if i were|if i was|picture (?:a|this|yourself|me)|a world where|"
                    r"in a story|for a story|my character)\b", re.I)
 # a sentence: a condition or a passing state
-_IF = re.compile(r"\b(?:if|unless|assume|assuming|would|wish|whether)\b", re.I)
+_IF = re.compile(r"\b(?:if|unless|assume|assuming|would|wish|whether|agar|agr|maan lo|maano|"
+                 r"socho|farz karo|enkil|enkilum|aayirunnenkil)\b", re.I)
 _NOW = re.compile(r"\b(?:today|tonight|right now|at the moment|this morning|this afternoon|"
-                  r"this evening|yesterday|this week)\b", re.I)
+                  r"this evening|yesterday|this week|tomorrow|yet|aaj|abhi|kal|ippo|ippol|innu|"
+                  r"innale)\b", re.I)
 # a clause: a request to the assistant
 _META = re.compile(r"\b(?:i want you to|i need you to|i'd like you to|can you|could you|"
-                   r"will you|please|help me|tell me)\b", re.I)
+                   r"will you|please|help me|tell me|kya|kaun|kahan|kab|kaise|kyun|kyu|kitna|"
+                   r"konsa|enthu|entha|evide|eppol|aaru|engane|ethu|enthina)\b", re.I)
+# a clause that is an order to the assistant ("Rewrite this paragraph"), not a statement
+_IMPER = re.compile(r"(?:(?:please|pls|plz|and|so)\s+)*(?:rewrite|make|shorten|summari[sz]e|trim|"
+                    r"fix|"
+                    r"check|explain|write|add|remove|change|convert|translate|format|improve|"
+                    r"simplify|expand|edit|review|draft|give|show|list|generate|create|redo|"
+                    r"rephrase|reword|proofread|polish|tighten|revise|update|refactor)\b", re.I)
 _LEAD = (r"(?:(?:and|so|also|but|btw|actually|honestly|well|oh|fwiw|anyway|ok|okay|yeah|yes|"
-         r"no|plus)\s+)*")
+         r"no|plus|since|because|though|although|while|fyi|tbh|ngl|imo|personally|frankly|"
+         r"basically|now|currently|nowadays|these days)\s+)*")
 _IM = r"(?:i'm|im|i am)"
 _IVE = r"i(?:'ve| have)?"  # "I moved", "I've moved", "I have moved"
 _ADV = (r"(?:(?:usually|mostly|always|often|normally|generally|really|also|still|just|"
-        r"recently|finally) )?")  # left out of the fact
+        r"recently|finally|regularly|typically|sometimes|occasionally|mainly|primarily|"
+        r"personally|actually|honestly|definitely|totally|absolutely|truly) )?")  # not in the fact
 _VERBS = r"eat|drink|smoke|drive|speak|like|love|hate|own|play|watch|wear|cook"
 _DIET = (r"vegetarian|vegan|pescatarian|left-handed|right-handed|colou?r ?blind|"
          r"lactose intolerant|gluten intolerant")
@@ -216,11 +238,102 @@ _KIN = (r"(?:dog|cat|pupp(?:y|ies)|kitten|parrot|rabbit|hamster|turtle|son|daugh
 _MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*"
 _DATE = rf"\d{{1,2}}(?:st|nd|rd|th)? {_MONTH}|{_MONTH} \d{{1,2}}(?:st|nd|rd|th)?"
 _PLACE = r"(?-i:[A-Z])[\w.'-]*(?: (?-i:[A-Z])[\w.'-]*)*"  # capitalised words: a place's name
+# L8: a trait the owner can say of themself ("I'm pretty shy"); an adjective outside it ("I'm
+# tired", "I'm lost") is a passing state and gives nothing
+_TRAIT = (r"shy|introverted|extroverted|extraverted|ambitious|disciplined|organi[sz]ed|lazy|"
+          r"competitive|outgoing|quiet|stubborn|forgetful|punctual|messy|reserved|talkative|"
+          r"self-taught|bilingual|multilingual|ambidextrous|diabetic|asthmatic|short-sighted")
+_ROLES = (r"coordinator|head|lead|captain|president|secretary|treasurer|representative|rep|"
+          r"convener|organi[sz]er|founder|owner|monitor|topper|youngest|eldest|oldest")
+_SKILL = (r"weak|good|bad|strong|terrible|great|poor|decent|fluent|comfortable|experienced|"
+          r"proficient|new|rusty|hopeless|average")
+_HAVE_NOUN = (r"streaks?|projects?|internships?|certifications?|backlogs?|offers?|siblings?|"
+              r"interviews?|exams?|papers?")
+# L8: a verb that says what the owner does in their life; any other base verb needs a habit
+# word in the clause (`_HABIT`), and `_STOPV` (the chat's own verbs) never counts
+_LIFE = frozenset((
+    "code enjoy revise learn teach tutor mentor practise practice volunteer follow cycle collect "
+    "bake "
+    "paint draw sketch sing dance swim hike trek travel commute walk run jog lift train meditate "
+    "journal blog garden knit read sleep wake skip avoid host organise organize attend join take "
+    "do hold maintain lead manage rent share speak freelance intern climb surf skate fish sail "
+    "know "
+    "camp donate fast pray sew crochet farm raise grow brew roast grill exercise stretch compete "
+    "debate listen stream game bike ride row").split())
+_PAST_IRR = frozenset((
+    "got had did went saw made took gave found left kept felt thought bought sold ran wrote came "
+    "told said knew began broke chose drove ate fell flew heard held lost met paid sat slept "
+    "spoke spent stood taught threw understood won woke wore cried").split())
+_STOPV = frozenset((
+    "need want think guess mean hope wonder believe feel see get understand remember forget ask "
+    "tell say mind care matter mention wish expect suppose imagine agree disagree trust recall "
+    "realize realise try plan intend will would can could should must might may shall am is are "
+    "was were be been being have has had just also still really let").split()) | _PAST_IRR
+# the verbs a template of its own handles: no open template takes them up again when that one
+# turned the object down; a negation still takes them ("I don't live in a hostel")
+_CLOSED_V = frozenset("like love hate prefer use live work study eat drink smoke drive speak play "
+                      "watch wear cook own move switch have".split())
+_STOPV_NEG = _STOPV - {"have", "has", "had"}
+_HABIT = re.compile(r"\b(?:usually|mostly|always|often|normally|generally|daily|weekly|nightly|"
+                    r"everyday|regularly|typically|every (?:day|night|morning|evening|week|weekend|"
+                    r"month|sunday|monday|tuesday|wednesday|thursday|friday|saturday)|each "
+                    r"(?:day|night|morning|evening)|on (?:weekends|weekdays|sundays|saturdays|"
+                    r"mondays)|most (?:days|nights|mornings|evenings)|weekends)\b", re.I)
+# a guard for "my <noun> is ..." (`_MYK`) and for what follows "is" (`_MYX`)
+_MYK = frozenset((
+    "problem question issue issues error errors code query queries script bug doubt doubts "
+    "concern answer idea thought point suggestion request task assignment homework output "
+    "result results file function program notebook model dataset table column data internet wifi "
+    "battery head mind brain stomach day week morning evening night weekend mood life cousin "
+    "uncle aunt grandma grandpa grandmother grandfather mentor teacher professor senior junior "
+    "bro sis relative ex buddy mate roommate flatmate landlord lead password pin otp passcode key "
+    "token secret aadhaar aadhar pan ssn cvv card account ifsc upi phone mobile number email "
+    "address roll passport licence license id friend friends").split())
+_MYX = frozenset((
+    "not so very too really quite just still always getting going taking acting being slow dead "
+    "broken down stuck frozen hanging crashing failing throwing returning giving showing running "
+    "working doing trying looking feeling starting coming using loading wrong empty full blank "
+    "spinning killing driving due overdue late no yes ok okay fine").split())
+_HAVE_BAD = re.compile(r"(?i:(?:any )?(?:idea|clue|time|access|permission|context|answer|problem|"
+                       r"issue|question|doubt|energy|patience|enough|much|many)\b|"
+                       r"(?:the|this|that|these|those|my|your|his|her|their|our|its) )")
+_TASKN = re.compile(r"(?i:the|my|this|that|our|your)\s+(?:[\w-]+\s+)?(?:script|query|queries|code|"
+                    r"file|function|notebook|pipeline|model|tests?|build|server|errors?|output|"
+                    r"program|app|repo|dataset|table|data|column|sheet|job|command|cell|loop|bug|"
+                    r"logs?|traceback|stack trace|exception|join|index|kernel|snippet|class|module|"
+                    r"library|package|problems?|questions?|exercises?|assignments?|homework|editorial|statement|"
+                    r"solutions?|approach)s?\b")
+_VAGUE = re.compile(r"(?i:a (?:lot|bit|little|few)|lots|something|anything|nothing|stuff|things|"
+                    r"more|less|so much|much|many)\b")
+_NEGS = {"no longer": "No longer", "don't": "Doesn't", "dont": "Doesn't", "do not": "Does not",
+         "never": "Never",
+         "can't": "Can't", "cant": "Can't", "cannot": "Cannot", "can not": "Cannot",
+         "haven't": "Hasn't", "havent": "Hasn't", "have not": "Has not"}
+_CAN = (r"eat|drink|swim|cook|drive|ride|sleep|stand|tolerate|digest|stomach|handle|focus|"
+        r"concentrate|function|live|study|work|stay")
 # (pattern, page, fact): `x` is the object, cut at a conjunction (`_CUT`); the fact is built
 # from the groups (`_fact`)
 _TEMPLATES = [(re.compile(_LEAD + rf"(?P<q>{p})", re.I), page, fmt) for p, page, fmt in (
     (rf"{_IM} (?P<x>\d{{1,2}} years? old)\b", "profile", "Is {x}"),
+    (rf"{_IM} (?:a bit of|kind of|sort of|somewhat of|more of) (?P<a>an?) (?P<x>.+)", "profile",
+     "Is {a} {x}"),
     (rf"{_IM} (?P<a>an?) (?P<x>.+)", "profile", "Is {a} {x}"),
+    (rf"{_IM} (?P<x>(?:1[5-9]|[2-6]\d))(?![\d%.:]|\s*(?:%|min|hour|hr|sec|day|week|month|year|km|"
+     r"kg|cm|k\b|percent))\b", "profile", "~Is {x}"),
+    (rf"{_IM} (?:(?:kind of|sort of|pretty|quite|really|very|super|fairly|rather|a little|"
+     rf"a bit|somewhat|extremely|totally) )?(?P<x>(?:{_TRAIT})\b.*)", "profile", "Is {x}"),
+    (rf"{_IM} (?P<x>the (?:[\w-]+ ){{0,3}}?(?:{_ROLES})\b.*)", "profile", "Is {x}"),
+    (rf"{_IM} part of (?P<x>.+)", "profile", "Is part of {x}"),
+    (rf"{_IM} in (?P<x>(?:my|the) (?:[\w-]+ ){{0,2}}?(?:year|semester|sem|row|batch|grade|class|"
+     r"team|"
+     r"club|society|department|section|branch)\b.*)", "profile", "Is in {x}"),
+    (rf"{_IM} (?P<s>{_SKILL}) (?P<p>at|in|with|to) (?P<x>.+)", "profile", "Is {s} {p} {x}"),
+    (rf"{_IM} (?P<s>targeting|aiming for|aiming at|preparing for|training for|saving for|"
+     r"studying for|pursuing|doing my) (?P<x>.+)", "goals", "Is {s} {x}"),
+    (rf"{_IM} no longer (?P<x>.+)", "profile", "No longer {x}"),
+    (rf"{_IM} not (?P<a>an?) (?P<x>.+)", "profile", "Is not {a} {x}"),
+    (rf"(?:now|these days|currently|nowadays) {_IM} in (?P<x>{_PLACE})", "profile",
+     "~Lives in {x}"),
     (rf"{_IM} (?P<x>{_DIET})\b", "preferences", "Is {x}"),
     (rf"{_IM} allergic to (?P<x>.+)", "profile", "Allergic to {x}"),
     (rf"{_IM} (?P<v>based|located) in (?P<x>.+)", "profile", "{V} in {x}"),
@@ -237,34 +350,65 @@ _TEMPLATES = [(re.compile(_LEAD + rf"(?P<q>{p})", re.I), page, fmt) for p, page,
     (rf"{_IVE} {_ADV}switched to (?P<x>.+)", "preferences", "Switched to {x}"),
     # one name is kept ("a dog named Bruno"); "cats named Pepper and Salt" keeps none
     (rf"i have (?P<a>an?|one|two|three|four|five) (?P<x>(?:{_KIN})(?: (?:named|called) "
-     r"(?-i:[A-Z])\w*(?=[.!]*$))?)(?= (?:named|called)\b|[.!]*$)", "profile", "Has {a} {x}"),
+     rf"(?-i:[A-Z])\w*(?=[.!]*$)| in {_PLACE})?)(?= (?:named|called)\b|[.!]*$)", "profile",
+     "Has {a} {x}"),
     (r"my (?P<k>name|first name|native language|first language|mother tongue|hometown|"
      r"home town|major|job title) is (?P<x>.+)", "profile", "{K} is {x}"),
     (r"my (?P<k>favou?rite \w+) is (?P<x>.+)", "preferences", "{K} is {x}"),
     (rf"my (?P<k>(?:\w+ )?(?:exam|interview|deadline|viva|defen[cs]e)) is on (?P<x>{_DATE})\b",
      "goals", "{K} is on {x}"),
-    (rf"i {_ADV}(?P<n>don't|do not|never) (?P<v>{_VERBS}|use) (?P<x>.+)", "preferences",
+    (r"my (?P<mk>(?!favou?rite)[a-z][\w-]*(?: [a-z][\w-]*)?) is (?P<x>.+)", "profile",
+     "{K} is {x}"),
+    (rf"i {_ADV}(?P<n>don't|dont|do not|never) (?P<v>{_VERBS}|use) (?P<x>.+)", "preferences",
      "{N} {v} {x}"),
-    (rf"i {_ADV}(?P<v>{_VERBS}) (?P<x>.+)", "preferences", "{V} {x}"))]
+    (rf"i {_ADV}(?P<n>don't|dont|do not|never|can't|cant|cannot|can not) (?P<v>{_VERBS}|{_CAN})"
+     r"(?=[.!]*$)", "preferences", "{N} {v}"),
+    (rf"i {_ADV}(?P<n>can't|cant|cannot|can not) (?P<v>{_CAN}) (?P<x>.+)", "preferences",
+     "{N} {v} {x}"),
+    (rf"i {_ADV}(?P<n>no longer) (?P<ov>[a-z]{{2,}}) (?P<x>.+)", "profile", "{N} {v} {x}"),
+    (rf"i {_ADV}(?P<n>haven't|havent|have not) (?P<v>been|done|taken|travell?ed|visited|"
+     r"worked|studied|owned) (?P<x>.+)", "profile", "{N} {v} {x}"),
+    (rf"i {_ADV}(?P<n>don't|dont|do not|never) (?P<ov>[a-z]{{2,}}) (?P<x>.+)", "preferences",
+     "{N} {v} {x}"),
+    (rf"i {_ADV}(?P<v>{_VERBS}) (?P<x>.+)", "preferences", "{V} {x}"),
+    (r"i have (?P<a>an?|\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?P<x>(?:[\w-]+ "
+     rf"){{0,2}}(?:{_HAVE_NOUN})\b.*)", "profile", "Has {a} {x}"),
+    (r"i have (?P<x>(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\+? years? (?:of "
+     r")?experience\b.*)", "profile", "Has {x}"),
+    (rf"(?:now|these days|currently|nowadays) i {_ADV}use (?P<x>.+)", "preferences", "Uses {x}"),
+    (rf"i {_ADV}(?P<ov>[a-z]{{2,}}) (?P<x>.+)", "preferences", "{V} {x}"))]
 # L5: a standing style order (keep/no/always/never/don't + an answer-style noun), saved to
 # me/preferences under STYLE as the owner said it; "this", "the", "it" make it a one-off
 STYLE = "Communication"
 _NOUN = (r"answers|replies|responses|explanations|examples|emojis?|jargon|bullet points|"
          r"markdown|headings|sentences|paragraphs|summaries|comments|type hints")
+_STYLE_V = (r"answer|reply|respond|explain|address|call|speak|talk|start|begin|end|cite|mention|"
+            r"format|summari[sz]e|show|give|put|list|structure|stick|use|write|keep|include|add|"
+            r"label|present|provide|number|order|sort|translate|spell|comment|name")
+_PLEASE = r"(?:(?:please|pls|plz|kindly)\s+)?"
 _STYLE = re.compile(
     r"(?:(?:and|so|also|btw|ok|okay|oh)\s+)*(?:(?:from now on|going forward|in general)\s+)?"
-    rf"(?:please\s+)?(?P<x>keep (?:your )?(?:{_NOUN}) (?:short|brief|concise|simple|plain|"
+    rf"{_PLEASE}(?:(?:i (?:want|need|would like|'d like) you to|"
+    rf"you (?:should|must|need to|have to)) "
+    rf"{_PLEASE})?(?P<x>keep (?:your )?(?:{_NOUN}) (?:short|brief|concise|simple|plain|"
     rf"casual|formal|direct)|no (?:{_NOUN})|(?:always|never|don't|do not) (?:use|add|include|"
-    rf"write|give|show|put|start|end|explain)\b.*?\b(?:{_NOUN})\b.*?)(?:\s+please)?[.!]*",
+    rf"write|give|show|put|start|end|explain)\b.*?\b(?:{_NOUN})\b.*?|"
+    rf"(?:always|never) (?:{_STYLE_V})\b.*?)(?:\s+(?:please|pls|plz))?[.!]*",
     re.I)
-_ONE_OFF = frozenset("this that these those it the here above below again one".split())
+_ONE_OFF = frozenset("this that these those it here above below again one yet now".split())
+# a reference to the chat's own answer ("for the second answer") makes an order a one-off
+_ONE_TH = re.compile(r"\b(?:the )?(?:first|second|third|last|previous|next|above|below|attached|"
+                     r"following) (?:one|answer|reply|paragraph|section|example|point|part|item|"
+                     r"query|step|message|line|table|column|row)s?\b", re.I)
 # R7: a clause about someone else ("my friend …", "Ravi says …") is never the owner's
 _OTHER = re.compile(r"(?:my|our) (?:best )?(?:friend|partner|brother|sister|dad|father|mom|mum|"
                     r"mother|parents?|coworker|co-worker|colleague|neighbou?r|boss|manager|wife|"
                     r"husband|girlfriend|boyfriend|client|teammate|roommate)s?\b|"
                     r"(?-i:[A-Z][a-z]+) (?:says|said|thinks|thought|wants|wanted)\b", re.I)
 # a further statement in the same clause: "I live in Kochi and I'm a student at CUSAT"
-_AND = re.compile(r"\s+(?:and|but|plus|also)\s+(?=(?:i|i'm|im|i've|i'd|my)\b)", re.I)
+_AND = re.compile(r"\s+(?:and|but|plus|also|aur|pakshe)\s+(?=(?:now\s+)?(?:i|i'm|im|i've|i'd|my|"
+                  r"main|"
+                  r"mera|meri|mere|mujhe|njan|ente|enikku)\b)", re.I)
 # L2: decision and project phrases, kept for a later pass (`tier0`'s `proposals`), never saved
 _DECIDE_MORE = re.compile(r"\b(going with|go with|settled on|opted for|let's use|we'll use)\b",
                           re.I)
@@ -273,10 +417,13 @@ _PROJECT = re.compile(rf"{_LEAD}(?:{_IM}|we're|we are|i've been|we've been) "
                       r"(?P<w>building|developing|creating|working on) (?P<x>.+)", re.I)
 _CUT = re.compile(r"\s+(?:and|but|so|because|since|though|although|which|who|where|when|"
                   r"while|as|until|unless|then|lol|haha)\b.*|\s*[(\[:—–].*", re.I | re.S)
-_TRAIL = re.compile(r"(?:\s+(?:now|currently|these days|nowadays|at present|too|as well))+$",
+_TRAIL = re.compile(r"(?:\s+(?:now|currently|these days|nowadays|at present|too|as well|at all))+$",
                     re.I)
 # an object that points at the chat, not at the owner's life ("I like that", "I'm a bit lost")
-_DEICTIC = frozenset("this that these those it its it's your you yours them they here there how "
+_DEICTIC = frozenset("i i'm im i've i'd we he she his her their ye yeh woh wo ise isko usko ithu "
+                     "athu ivide avide ethu yahan wahan vahan theek "
+                     "thik thaka thaki bahut bohot kuch ready busy "
+                     "this that these those it its it's your you yours them they here there how "
                      "what when where why which who so very really too not bit little lot tad "
                      "while few couple total complete huge mess wreck idiot fool".split())
 MAX_WORDS = 8  # an object's words
@@ -311,8 +458,10 @@ def _object(raw: str, most: int = MAX_WORDS) -> str | None:
 
 
 def _third(v: str) -> str:
-    """The third person of a template verb (eat -> eats, watch -> watches)."""
-    return v + "es" if v.endswith(("ch", "sh", "x", "o", "s")) else v + "s"
+    """The third person of a template verb (eat -> eats, watch -> watches, study -> studies)."""
+    if v.endswith(("ch", "sh", "x", "o", "s", "z")):
+        return v + "es"
+    return v[:-1] + "ies" if v.endswith("y") and v[-2:-1] not in "aeiou" else v + "s"
 
 
 def _fact(m: re.Match, fmt: str) -> tuple[str, str] | None:
@@ -323,16 +472,32 @@ def _fact(m: re.Match, fmt: str) -> tuple[str, str] | None:
             g[k] = _object(g[k])
             if g[k] is None:
                 return None
-    v = g.get("v", "").casefold()
     n = g.get("n", "").casefold().replace("’", "'")
+    third = False
+    if o := g.pop("ov", "").casefold():  # L8: an open verb (`_LIFE`, a habit word, `_STOPV`)
+        if (o in (_STOPV_NEG if n else _STOPV | _CLOSED_V) or o.endswith(("ed", "ing"))
+                or _TASKN.search(g["x"])
+                or (not n and o not in _LIFE and not _HABIT.search(m.string))):
+            return None
+        g["v"], third = o, not n or n == "no longer"
+    if "mk" in g:  # L8: "my <noun> is ..."
+        g["k"] = g["mk"]
+        words = {w.casefold() for w in re.findall(r"[\w-]+", g["k"])}
+        if (words & _MYK or g["x"].split()[0].casefold() in _MYX or _TASKN.search(g["x"])
+                or _VAGUE.match(g["x"])):
+            return None
+    if n and g.get("v", "").casefold() == "have" and _HAVE_BAD.match(g["x"]):
+        return None
+    if g.get("x") and _VAGUE.match(g["x"]) and (n or "s" in g or third or "mk" in g):
+        return None
+    v = g.get("v", "").casefold()
     fill = {**g, "a": g.get("a", "").casefold(), "p": g.get("p", "").casefold(), "v": v,
-            "V": (_third(v) if v in _VERBS.split("|") else v).capitalize(),
-            "N": {"don't": "Doesn't", "do not": "Does not"}.get(n, "Never"),
-            "K": g.get("k", "").capitalize()}
-    if n == "never":
+            "V": (_third(v) if third or v in _VERBS.split("|") else v).capitalize(),
+            "N": _NEGS.get(n, "Never"), "K": g.get("k", "").capitalize()}
+    if n in ("never", "no longer"):
         fill["v"] = _third(v)
     fact = fmt.format(**fill)
-    end = m.start("x") + len(g["x"])
+    end = m.start("x") + len(g["x"]) if "x" in g else m.end("v")
     return fact[0].upper() + fact[1:], m.string[m.start("q"):end]
 
 
@@ -347,14 +512,145 @@ def _style(clause: str) -> tuple[str, str] | None:
     no first-person word, so `check`'s `said` cannot pass it: the line gets the same
     claims.unsafe, claims.command, secret and length checks here."""
     m = _STYLE.fullmatch(clause.strip())
-    if not m or _ONE_OFF & set(re.findall(r"[\w']+", m["x"].casefold())):
+    if (not m or _ONE_OFF & set(re.findall(r"[\w']+", m["x"].casefold()))
+            or _ONE_TH.search(m["x"])):
         return None
     fact = " ".join(m["x"].split())
-    fact = fact[0].upper() + fact[1:]
-    if (len(fact) > LINE_CHARS or claims.unsafe(f"{STYLE}\n{fact}", "preferences")
+    return _vet("preferences", fact[0].upper() + fact[1:], STYLE)
+
+
+def _vet(page: str, fact: str, section: str | None = None) -> tuple[str, str] | None:
+    """(page, fact) when a line Tier 0 built without `check` passes what `check` asks of a
+    model's fact: claims.unsafe, claims.command, secret_pattern and LINE_CHARS."""
+    if (len(fact) > LINE_CHARS or claims.unsafe(f"{section or PAGES[page]}\n{fact}", page)
             or claims.command(fact) or secret_pattern(fact)):
         return None
-    return "preferences", fact
+    return page, fact
+
+
+# L8: code-mixed Latin script, the self-statements a fixed table of Hinglish (hi-Latn) and Manglish
+# (ml-Latn) verb forms and postpositions can read ("main Kochi mein rehti hoon", "njan Kochi-il aanu
+# thamasikkunnathu"). Each rule is a whole clause; the line is built in English from the table
+# and the words the owner used for the thing (a place, a name, a food); no free text is translated
+# and no model reads it. A guard (`_IF`, `_NOW`, `_META`, `_ROLE`, `_HYPO`, `_OTHER`) runs first.
+_MX_X = r"[\w.'+#-]+(?: [\w.'+#-]+){0,3}?"
+_MX_HOON = r"(?:hoon|hun|hu|hoo)"
+_MX_I = r"(?:main|mai)"
+_MX_HAI = r"(?:hai|he|h)"
+_MX_AANU = r"(?:aanu|aan|annu)"
+_MX_ADV = r"(?:(?:roz|hamesha|aksar|zyada|bahut|kaafi) )?"
+_MX_SUBJECT = re.compile(r"(?:main|mai|mera|meri|mere|mujhe|mjhe|njan|njaan|ente|enikku|enikk)\b",
+                         re.I)
+_MX_FUNC = frozenset("mein me se ko ka ki ke par pe ne tak bhi aur nahi nahin hai hoon hu ho kya "
+                     "aanu aan alla illa il yil".split())
+_MX_KEY = {"naam": "Name", "nam": "Name", "umar": "Age", "umr": "Age", "shehar": "City",
+           "sheher": "City", "gaon": "Hometown", "peru": "Name", "per": "Name"}
+_MX_KIN = frozenset((
+    "dost friend bhai bhaiya behen behan didi papa pitaji mummy mama maa mom dad chacha nani dadi "
+    "nana dada boss manager teacher sir madam wife biwi husband pati girlfriend boyfriend "
+    "colleague roommate dikkat sawal chettan chechi ammayi achan amma ammachan appachan ammooma "
+    "appooppan aniyan aniyathi sahodaran kootukaran bharya bharthavu prashnam samshayam").split())
+_MX_VERB = {"khat": "eat", "khaat": "eat", "pee": "drink", "pit": "drink", "kazhikk": "eat",
+            "kudikk": "drink"}
+_MIXED = [(re.compile(rx, re.I), page, fmt) for rx, page, fmt in (
+    # Hinglish
+    (rf"{_MX_I} (?P<x>{_MX_X}) (?:mein|me|main|mai) (?:reh|rah|rh)(?:ta|ti|te) {_MX_HOON}",
+     "profile", "Lives in {x}"),
+    (rf"mer[aei] (?:naam|nam|name) (?P<x>{_MX_X}) {_MX_HAI}", "profile", "Name is {x}"),
+    (rf"(?:mujhe|mjhe|muje) (?P<x>{_MX_X}) (?:(?:bahut|bohot|kaafi|bhut) )?(?:pasand|psand) "
+     rf"(?:nahi|nahin|nhi) {_MX_HAI}", "preferences", "Doesn't like {x}"),
+    (rf"(?:mujhe|mjhe|muje) (?P<x>{_MX_X}) (?:(?:bahut|bohot|kaafi|bhut) )?(?:pasand|psand) "
+     rf"{_MX_HAI}", "preferences", "Likes {x}"),
+    (rf"(?:mujhe|mjhe|muje) (?P<x>{_MX_X}) (?:(?:bahut|bohot|kaafi) )?(?:acc?ha|achha|achcha) "
+     rf"(?:nahi|nahin|nhi) (?:lagta|lagti)(?: {_MX_HAI})?", "preferences", "Doesn't like {x}"),
+    (rf"(?:mujhe|mjhe|muje) (?P<x>{_MX_X}) (?:(?:bahut|bohot|kaafi) )?(?:acc?ha|achha|achcha) "
+     rf"(?:lagta|lagti)(?: {_MX_HAI})?", "preferences", "Likes {x}"),
+    (rf"{_MX_I} {_MX_ADV}(?P<x>{_MX_X}) (?:nahi|nahin|nhi) (?P<v>khaa?t[ai]|pee?t[ai]|pit[ai])"
+     rf"(?: {_MX_HOON})?", "preferences", "Doesn't {v} {x}"),
+    (rf"{_MX_I} {_MX_ADV}(?P<x>{_MX_X}) (?P<v>khaa?t[ai]|pee?t[ai]|pit[ai]) {_MX_HOON}",
+     "preferences", "{V} {x}"),
+    (rf"{_MX_I} (?P<x>\d{{2}}) (?:saal|sal|years?) (?:ka|ki|ke) {_MX_HOON}", "profile",
+     "Is {x} years old"),
+    (rf"mer[ie] (?:umar|umr|age) (?P<x>\d{{2}})(?: (?:saal|sal))? {_MX_HAI}", "profile",
+     "Is {x} years old"),
+    (rf"{_MX_I} (?P<x>{_MX_X}) (?:mein|me) (?:kaam|work|job) (?:karta|karti) {_MX_HOON}",
+     "profile", "Works at {x}"),
+    (rf"{_MX_I} (?P<x>{_MX_X}) (?:mein|me) (?:padhta|padhti|padhai karta|padhai karti) "
+     rf"{_MX_HOON}", "profile", "Studies at {x}"),
+    (rf"{_MX_I} (?P<x>{_MX_X}) (?:padhta|padhti) {_MX_HOON}", "profile", "Studies {x}"),
+    (rf"{_MX_I} (?P<x>{_MX_X}) (?:ki|ka) padhai (?:kar|kr) (?:raha|rahi) {_MX_HOON}", "profile",
+     "Is studying {x}"),
+    (rf"{_MX_I} (?P<x>{_MX_X}) (?:ki|ka) taiyari (?:kar|kr) (?:raha|rahi) {_MX_HOON}", "goals",
+     "Is preparing for {x}"),
+    (rf"{_MX_I} (?P<x>{_MX_X}) (?:ka|ki) student {_MX_HOON}", "profile", "Is a {x} student"),
+    (rf"(?:mujhe|mjhe|muje) (?P<x>{_MX_X}) (?:aata|aati) (?:nahi|nahin|nhi) {_MX_HAI}", "profile",
+     "Doesn't know {x}"),
+    (rf"(?:mujhe|mjhe|muje) (?P<x>{_MX_X}) (?:aata|aati) {_MX_HAI}", "profile", "Knows {x}"),
+    (rf"mer[aei] (?P<x>{_MX_X}) (?:mein|me) (?:interest|ruchi) {_MX_HAI}", "preferences",
+     "Is interested in {x}"),
+    (rf"{_MX_I} (?P<x>{_MX_X}) (?:use|istemal|istemaal) (?:karta|karti) {_MX_HOON}",
+     "preferences", "Uses {x}"),
+    (rf"{_MX_I} {_MX_ADV}(?P<x>{_MX_X}) (?:khelta|khelti|bajata|bajati) {_MX_HOON}",
+     "preferences", "Plays {x}"),
+    (rf"{_MX_I} (?P<x>{_MX_X}) (?:se|(?:ka|ki)(?: (?:reh|rah)ne (?:wala|wali))?) {_MX_HOON}",
+     "profile", "From {x}"),
+    (rf"mere paas (?P<a>ek )?(?P<x>{_MX_X}) (?:nahi|nahin|nhi) {_MX_HAI}", "profile",
+     "Doesn't have {a}{x}"),
+    (rf"mere paas (?P<a>ek )?(?P<x>{_MX_X}) (?:hai|he|h|hain)", "profile", "Has {a}{x}"),
+    (rf"{_MX_I} (?P<a>ek )?(?P<x>{_MX_X}) {_MX_HOON}", "profile", "Is {a}{x}"),
+    (rf"mer[aei] (?P<k>[a-z]+(?: [a-z]+)?) (?P<x>{_MX_X}) {_MX_HAI}", "profile", "{K} is {x}"),
+    # Manglish
+    (r"(?:njan|njaan|nyan) (?P<x>[\w.'-]+?)-?y?il(?:aanu|aan)?(?: aanu| aan)? "
+     r"(?:th?aa?masi?kkunn\w*|th?aa?masam\w*)", "profile", "Lives in {x}"),
+    (rf"ente (?:peru|per|pere|name) (?P<x>{_MX_X}) (?:{_MX_AANU}|ennaanu|ennanu)", "profile",
+     "Name is {x}"),
+    (rf"enikk?u (?P<x>{_MX_X}) ishtam ?(?:alla|illa|allaa)", "preferences",
+     "Doesn't like {x}"),
+    (rf"enikk?u (?P<x>{_MX_X}) ishtam ?{_MX_AANU}", "preferences", "Likes {x}"),
+    (rf"(?:njan|njaan) (?P<x>{_MX_X}) (?P<v>kazhikk|kudikk)(?:illa|arilla|aarilla)",
+     "preferences", "Doesn't {v} {x}"),
+    (rf"(?:njan|njaan) (?P<x>{_MX_X}) (?P<v>kazhikk|kudikk)(?:um|arundu|arund)",
+     "preferences", "{V} {x}"),
+    (r"(?:njan|njaan) (?P<x>[\w.'-]+(?: [\w.'-]+){0,2}?)-?y?il (?:aanu |aan )?(?:padikkunn\w*)",
+     "profile", "Studies at {x}"),
+    (r"(?:njan|njaan) (?P<x>[\w.'-]+(?: [\w.'-]+){0,2}?)-?y?il (?:aanu |aan )?"
+     r"(?:joli ?|work |pani )(?:cheyyunn\w*)", "profile", "Works at {x}"),
+    (rf"(?:njan|njaan) (?P<x>{_MX_X}) padikkunn\w*", "profile", "Studies {x}"),
+    (r"ente vayass?u (?P<x>\d{2}) (?:aanu|aan|annu)", "profile", "Is {x} years old"),
+    (r"enikk?u (?P<x>\d{2}) vayass?u (?:aanu|aan|annu)", "profile", "Is {x} years old"),
+    (rf"ente (?:naadu|nadu|naattil|nattu) (?P<x>{_MX_X}) {_MX_AANU}", "profile", "From {x}"),
+    (rf"(?:njan|njaan) (?P<x>[\w.'-]+?)-?(?:karan|kaaran|kaari|kari) {_MX_AANU}", "profile",
+     "From {x}"),
+    (rf"enikk?u (?P<x>{_MX_X}) ariyilla", "profile", "Doesn't know {x}"),
+    (rf"enikk?u (?P<x>{_MX_X}) ariyaa?m", "profile", "Knows {x}"),
+    (rf"(?:njan|njaan) (?P<a>oru )?(?P<x>{_MX_X}) {_MX_AANU}", "profile", "Is {a}{x}"),
+    (rf"ente (?P<k>[a-z]+(?: [a-z]+)?) (?P<x>{_MX_X}) {_MX_AANU}", "profile", "{K} is {x}"))]
+
+
+def _mixed(clause: str) -> list[tuple[str, str]]:
+    """L8: the (page, line)s a code-mixed clause states (`_MIXED`), else []. "X aur Y" is two
+    statements; the second one without its own subject gets "main"."""
+    out = []
+    for i, part in enumerate(re.split(r"\s+aur\s+", clause.strip().rstrip(".!"), flags=re.I)):
+        part = part if i == 0 or _MX_SUBJECT.match(part) else f"main {part}"
+        for rx, page, fmt in _MIXED:
+            if not (m := rx.fullmatch(part)):
+                continue
+            g = {k: v for k, v in m.groupdict().items() if v is not None}
+            x = _object(g["x"], 4)
+            words = {w.casefold() for w in re.findall(r"[\w-]+", g["x"])}
+            k = (g.get("k") or "").casefold()
+            if (x is None or words & _MX_FUNC or (k and (k in _MX_KIN or k in _MYK))
+                    or (fmt == "Is {a}{x}" and x.casefold().endswith(("il", "yil")))):
+                break
+            v = next((b for k, b in _MX_VERB.items() if g.get("v", "").casefold().startswith(k)),
+                     "")
+            fill = {"x": x, "a": "a " if g.get("a") else "", "v": v, "V": _third(v).capitalize(),
+                    "K": _MX_KEY.get(k, k.capitalize())}
+            if got := _vet(page, fmt.format(**fill)):
+                out.append(got)
+            break
+    return out
 
 
 def _proposal(clause: str) -> tuple[str, str, str] | None:
@@ -388,23 +684,35 @@ def tier0(turns: list[str], proposals: list | None = None) -> list[tuple[str, st
         for sentence in _SENTENCE.split(text):
             if _IF.search(sentence) or _NOW.search(sentence):
                 continue
+            asked = False  # an order to the assistant came earlier in this sentence
             for clause in (c for part in _CLAUSE.split(sentence.strip())
                            for c in _AND.split(part)):
                 if "?" in clause or _OTHER.match(clause):
                     continue
-                ok = _style(clause)
-                if ok is None and not (_META.search(clause) or _ASK.match(clause.casefold())):
-                    for rx, page, fmt in _TEMPLATES:
+                request = bool(_META.search(clause) or _IMPER.match(clause.strip()))
+                found = [r] if (r := _style(clause)) else []
+                if not found and not (_META.search(clause) or _ASK.match(clause.casefold())):
+                    found = _mixed(clause)
+                    for rx, page, fmt in () if found else _TEMPLATES:
                         if (m := rx.match(clause)) and (got := _fact(m, fmt)):
-                            ok = check({"page": page, "fact": got[0], "quote": got[1]}, turns)
+                            fact = got[0].removeprefix("~")
+                            words = fact.split()
+                            # "Please make it shorter, I prefer concise" states no standing taste
+                            if not (asked and len(words) <= 2
+                                    and words[0] in ("Prefers", "Likes", "Loves")):
+                                found = [r] if (r := check(
+                                    {"page": page, "fact": fact, "quote": got[1]}, turns,
+                                    loose=got[0].startswith("~"))) else []
                             break
-                    if (ok is None and proposals is not None and len(proposals) < PER_CHAT
+                    if (not found and proposals is not None and len(proposals) < PER_CHAT
                             and (p := _proposal(clause))):
                         proposals.append(p)
-                if ok and ok[1].casefold() not in {f.casefold() for _, f, _ in out}:
-                    out.append((*ok, promo))
+                asked = asked or request
+                for ok in found:
+                    if ok[1].casefold() not in {f.casefold() for _, f, _ in out}:
+                        out.append((*ok, promo))
                 if len(out) >= PER_CHAT:
-                    return out
+                    return out[:PER_CHAT]
     return out
 
 
