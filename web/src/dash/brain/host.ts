@@ -307,7 +307,7 @@ export function applyFind(): string {
   const hits = search(h, q).map((x) => x.h.p.id);
   brain?.highlight(hits);
   bf.set({ hits: new Set(hits) });
-  return hits.length ? `${plural(hits.length, 'page')} lit` : 'No pages match.';
+  return hits.length ? `${plural(hits.length, 'page')} lit` : `No pages match "${q}".`;
 }
 export function setFind(q: string): string {
   bf.set({ q });

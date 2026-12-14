@@ -78,15 +78,15 @@ PAIRS = [
     ("light", "ink", "kraft", TEXT, 12.75), ("light", "ink", "sheet", TEXT, 16.5),
     ("light", "eye", "ink", TEXT, 16.5),
     ("light", "ink-soft", "sheet", TEXT, 6.21), ("light", "ink-soft", "kraft", TEXT, 4.8),
-    ("light", "edge", "sheet", MARK, 4.26), ("light", "edge", "kraft", MARK, 3.29),
+    ("light", "edge", "sheet", MARK, 4.78), ("light", "edge", "kraft", MARK, 3.70),
     ("light", "vermilion", "sheet", MARK, 3.60), ("light", "vermilion", "ink", MARK, 4.58),
     ("light", "vermilion-ink", "sheet", TEXT, 5.51), ("light", "vermilion-ink", "slip", TEXT, 5.36),
     ("light", "rail-text", "rail", TEXT, 16.5),
     ("dark", "ink", "kraft", TEXT, 14.89), ("dark", "ink", "sheet", TEXT, 12.62),
-    ("dark", "ink-soft", "kraft", TEXT, 9.09), ("dark", "ink-soft", "sheet", TEXT, 7.71),
+    ("dark", "ink-soft", "kraft", TEXT, 9.80), ("dark", "ink-soft", "sheet", TEXT, 8.31),
     ("dark", "edge", "kraft", MARK, 4.69), ("dark", "edge", "sheet", MARK, 3.97),
     ("dark", "vermilion", "kraft", TEXT, 5.38), ("dark", "vermilion", "sheet", TEXT, 4.56),
-    ("dark", "vermilion-ink", "kraft", TEXT, 8.69), ("dark", "vermilion-ink", "sheet", TEXT, 7.37),
+    ("dark", "vermilion-ink", "kraft", TEXT, 9.27), ("dark", "vermilion-ink", "sheet", TEXT, 7.86),
     ("dark", "eye", "ink", TEXT, 15.65), ("dark", "rail-text", "rail", TEXT, 16.62),
 ]
 # data colours are marks: on the paper (sheet, kraft) in light, on the ground and the sheet in dark

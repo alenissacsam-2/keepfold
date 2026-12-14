@@ -48,14 +48,14 @@
 @theme static {
   /* Light: the mascot's three faces */
   --color-ink: #141414;            /* text, primary button fill */
-  --color-ink-2: #3a3732;          /* strong secondary text */
-  --color-ink-soft: #5f594f;       /* meta text (world text-3: 4.8:1 on the field, 6.2:1 on paper); no small text on greige-2 (4.1:1) */
+  --color-ink-2: #35322d;          /* strong secondary text */
+  --color-ink-soft: #5f594f;       /* meta text (4.8:1 on the field, 6.2:1 on paper); never on greige-2 (4.1:1): drawer fronts use ink */
   --color-kraft: #ddd6c9;          /* the field: page ground (the box's greige left face) */
   --color-greige-2: #cfc7b8;       /* drawer fronts, pressed */
   --color-sheet: #f6f2ea;          /* paper: index cards, dialogs, inputs */
   --color-slip: #f3efe6;           /* slips and sheets (the flap colour) */
-  --color-edge: #7a7264;           /* control borders (WCAG 1.4.11, 3:1) */
-  --color-crease: #b9b1a1;         /* hairlines and card rules: never text, never a control's only boundary */
+  --color-edge: #726a5c;           /* control borders (WCAG 1.4.11, 3:1) */
+  --color-crease: #afa797;         /* hairlines and card rules: never text, never a control's only boundary */
   --color-eye: #f6f2ea;            /* text and icons on an ink fill */
   --color-vermilion: #e2492b;      /* memory moving: the new-today dot and the mascot flap only */
   --color-vermilion-ink: #b4321a;  /* vermilion for small text on paper */
@@ -98,7 +98,6 @@
   --shadow-float: 0 24px 60px -24px rgb(20 20 20 / 0.45), 0 2px 8px rgb(20 20 20 / 0.10);
 
   --ease-fold: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-spring: cubic-bezier(0.3, 1.4, 0.5, 1); /* only for releasing a drag and the mascot: never a button, press, sheet or tab */
   --duration-reduced: 120ms;  /* every transition under prefers-reduced-motion */
   --duration-icon: 160ms;
   --duration-press: 180ms;
@@ -138,17 +137,17 @@
    .stage's data set) stay identical. */
 :root[data-theme="dark"] {
   --color-ink: #f1ece2;
-  --color-ink-2: #d7d0c2;
-  --color-ink-soft: #c1baad;
+  --color-ink-2: #ddd6c9;
+  --color-ink-soft: #c8c1b4;
   --color-kraft: #1b1917;
   --color-greige-2: #262320;
   --color-sheet: #2a2723;
   --color-slip: #24211e;
   --color-edge: #8c8374;
-  --color-crease: #3d3833;
+  --color-crease: #4a443d;
   --color-eye: #141414;
   --color-vermilion: #f0603f;
-  --color-vermilion-ink: #ff9d84;
+  --color-vermilion-ink: #ffa68f;
   --color-rail: #0c0c0b;
   --color-rail-line: #26231f;
   --color-rail-text: #f1ece2;
@@ -171,17 +170,17 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --color-ink: #f1ece2;
-    --color-ink-2: #d7d0c2;
-    --color-ink-soft: #c1baad;
+    --color-ink-2: #ddd6c9;
+    --color-ink-soft: #c8c1b4;
     --color-kraft: #1b1917;
     --color-greige-2: #262320;
     --color-sheet: #2a2723;
     --color-slip: #24211e;
     --color-edge: #8c8374;
-    --color-crease: #3d3833;
+    --color-crease: #4a443d;
     --color-eye: #141414;
     --color-vermilion: #f0603f;
-    --color-vermilion-ink: #ff9d84;
+    --color-vermilion-ink: #ffa68f;
     --color-rail: #0c0c0b;
     --color-rail-line: #26231f;
     --color-rail-text: #f1ece2;

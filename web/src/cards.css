@@ -80,12 +80,14 @@
 .rc-fold-t { gap: 8px; }
 .rc-chev { flex: none; transition: transform var(--duration-icon); }
 [data-panel-open] > .rc-chev { transform: rotate(90deg); }
-.rc-panel { margin-inline: -4px; padding-inline: 4px; overflow: hidden; height: var(--collapsible-panel-height); transition: height var(--duration-unfold) var(--ease-fold); }
-.rc-panel[data-starting-style], .rc-panel[data-ending-style] { height: 0; }
+/* the fold opens by a grid row going 0fr to 1fr (no height transition); the inner clips only while it moves */
+.rc-panel { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--duration-unfold) var(--ease-fold); }
+.rc-panel[data-starting-style], .rc-panel[data-ending-style] { grid-template-rows: 0fr; }
+html[data-input="key"] .rc-panel { transition: none; }
 .rc-panel[hidden]:not([hidden="until-found"]) { display: none; }
-.rc-panel[data-open]:not([data-starting-style]):not([data-ending-style]) { overflow: visible; }
-.rc-panel-in { padding-top: 24px; }
-.rc-shown .rc-panel-in { padding-top: 0; }
+.rc-panel-in { min-height: 0; margin-inline: -4px; padding-inline: 4px; overflow: hidden; }
+.rc-panel[data-open]:not([data-starting-style]):not([data-ending-style]) > .rc-panel-in { overflow: visible; }
+.rc-panel-pad { padding-top: 24px; }
 
 /* ---- Done for today ---- */
 .rc-done { display: flex; align-items: center; gap: 24px; margin-bottom: 24px; padding-bottom: 26px; }

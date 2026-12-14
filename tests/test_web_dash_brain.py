@@ -419,7 +419,7 @@ def test_the_rail_finds_filters_kinds_and_states_and_websites_are_never_filtered
     v = out["by"]
     assert v["rail"][:3] == ["ASIDE", "true", "Find in the brain"] and v["rail"][3] == ["Concepts", "Notes", "Projects", "Decisions", "Chats", "YouTube", "People", "Other"]
     assert [x.split()[0] if x != "Needs refresh" else x for x in v["rail"][4]] == ["Solid", "Learning", "Needs refresh", "Unverified", "Not"] and v["all"] is True
-    assert v["early"] == "" and v["note"].endswith("lit") and v["note"] == v["live"] and v["none"] == "No pages match." and v["clear"] == ""
+    assert v["early"] == "" and v["note"].endswith("lit") and v["note"] == v["live"] and v["none"] == 'No pages match "zzzzqqqq".' and v["clear"] == ""
     assert v["no_concepts"][0] == "false" and v["no_concepts"][1] == 0 and v["no_concepts"][2] == v["site0"] > 0 and v["before"] > 0
     assert v["weak_set"] == "false,true,true,false,false"
     clean(out)

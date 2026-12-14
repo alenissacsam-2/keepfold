@@ -48,7 +48,7 @@ export type Cx = { commit: (view: any) => void };
 type Leave = 'fold' | 'drop' | 'skip';
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 async function leave(el: HTMLElement | null, kind: Leave): Promise<() => void> {
-  if (!el || reduced()) return () => {};
+  if (!el || reduced() || document.documentElement.dataset.input === 'key') return () => {};
   const anims: Animation[] = [];
   let sweep: HTMLElement | null = null;
   if (kind === 'skip') anims.push(el.animate({ opacity: [1, 0] }, { duration: 120, fill: 'forwards' }));
@@ -259,10 +259,14 @@ export function ReviewCard({ c }: { c: CardSpec }) {
   );
 }
 
-/** The cards of a board are sheets on the ground, an h2 over them; empty: one line in ink-soft. */
-export function Group({ title, note, action, id, empty, children }: { title: string; note?: ReactNode; action?: ReactNode; id?: string; empty?: string; children?: ReactNode }) {
+const CLEARED = 'That was the last one. Nothing more waits here.';
+/** The cards of a board are sheets on the ground, an h2 over them; empty: one line in ink-soft. `empty` is the first-use line; a board that
+ *  held cards in this view and now holds none shows `cleared` instead (RULES-13DEC: first use and cleared are two states). */
+export function Group({ title, note, action, id, empty, cleared = CLEARED, children }: { title: string; note?: ReactNode; action?: ReactNode; id?: string; empty?: string; cleared?: string; children?: ReactNode }) {
   const kids = Array.isArray(children) ? children.flat(9).filter(Boolean) : children;
   const none = !kids || (Array.isArray(kids) && kids.length === 0);
+  const had = useRef(false);
+  if (!none) had.current = true;
   return (
     <section className="rgroup" id={id} aria-labelledby={id ? `${id}-h` : undefined}>
       <div className="rg-band">
@@ -270,7 +274,7 @@ export function Group({ title, note, action, id, empty, children }: { title: str
         {note != null && <span className="board-note">{note}</span>}
         {action}
       </div>
-      {none ? <p className="rc-empty">{empty}</p> : kids}
+      {none ? <p className="rc-empty">{had.current ? cleared : empty}</p> : kids}
     </section>
   );
 }
@@ -285,7 +289,7 @@ export function MoreFold({ n, children }: { n: number; children: ReactNode }) {
         More, only if you want ({n})
       </Collapsible.Trigger>
       <Collapsible.Panel className="rc-panel">
-        <div className="rc-panel-in">{children}</div>
+        <div className="rc-panel-in"><div className="rc-panel-pad">{children}</div></div>
       </Collapsible.Panel>
     </Collapsible.Root>
   );

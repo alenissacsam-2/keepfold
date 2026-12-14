@@ -232,7 +232,7 @@ export function ChatCard({ c, cx }: { c: X; cx: Cx }) {
                 Show the {n}
               </Collapsible.Trigger>
               <Collapsible.Panel className="rc-panel">
-                <ul className="rc-chats">{c.chats.map((x: X, i: number) => <li key={i}>{x.title}</li>)}</ul>
+                <div className="rc-panel-in"><ul className="rc-chats">{c.chats.map((x: X, i: number) => <li key={i}>{x.title}</li>)}</ul></div>
               </Collapsible.Panel>
             </Collapsible.Root>
           </>
