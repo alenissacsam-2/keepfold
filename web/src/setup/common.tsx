@@ -8,17 +8,18 @@ import ExtLink from '../ExtLink';
 import Torn from '../Torn';
 import { post } from '../actions';
 import { confirmDialog, toast } from '../feedback';
+import { t } from '../i18n';
 import { show } from '../route';
 
 export const gb = (b?: number | null) => (b ? `${(b / 1e9).toFixed(1)} GB` : '');
 // a runner's state, the same words here and on the Local model page (wizard.runner_state)
-export const RSTATE: Record<string, string> = { running: 'running', stopped: 'installed, not running', not_installed: 'not installed' };
+export const RSTATE: Record<string, string> = { running: t('running'), stopped: t('installed, not running'), not_installed: t('not installed') };
 export const RUNNER: Record<string, string> = { ollama: 'Ollama', lmstudio: 'LM Studio' };
-export const LARGER = 'Larger: slower to download and needs a strong laptop (16 GB RAM with 8 GB free, or 8 GB of graphics memory)';
-export const AUDIENCE: Record<string, string> = { skip: 'Don\'t save', local: 'Local AI only', cloud: 'Cloud AI apps can read' };
-export const SKILL_HOW = 'Skills cannot be installed by file. In Claude Desktop, open Settings → Capabilities. First turn on Code execution and file creation on that page, then upload this zip under Skills; /keepfold then works in Chat.';
-export const RESTART_DESKTOP = 'Claude Desktop loads Keepfold only when it starts, and closing its window does not stop it: right-click the Claude icon near the clock (the tray; on a Mac, the menu bar), choose Quit, then open Claude again.';
-export const COPY_FAIL = 'Copy failed; the text is in docs/CONNECT.md, and `keepfold setup` prints it.';
+export const LARGER = t('Larger: slower to download and needs a strong laptop (16 GB RAM with 8 GB free, or 8 GB of graphics memory)');
+export const AUDIENCE: Record<string, string> = { skip: t("Don't save"), local: t('Local AI only'), cloud: t('Cloud AI apps can read') };
+export const SKILL_HOW = t('Skills cannot be installed by file. In Claude Desktop, open Settings → Capabilities. First turn on Code execution and file creation on that page, then upload this zip under Skills; /keepfold then works in Chat.');
+export const RESTART_DESKTOP = t('Claude Desktop loads Keepfold only when it starts, and closing its window does not stop it: right-click the Claude icon near the clock (the tray; on a Mac, the menu bar), choose Quit, then open Claude again.');
+export const COPY_FAIL = t('Copy failed; the text is in docs/CONNECT.md, and `keepfold setup` prints it.');
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** A link to another section: a real anchor (opens in a new tab with a modifier), moving focus to that section's h1 on a plain click. */
@@ -42,11 +43,11 @@ export const Filled = ({ size = 14 }: { size?: number }) => (
 );
 
 /* ---- Connect's plan, then the confirm that lists the exact files, then the caller's job ---- */
-const OPS: Record<string, string> = { add: 'Add', update: 'Update', remove: 'Remove', ran: 'Ran', error: 'Error', none: '' };
+const OPS: Record<string, string> = { add: t('Add'), update: t('Update'), remove: t('Remove'), ran: t('Ran'), error: t('Error'), none: '' };
 export type Change = { change: string; label?: string; file?: string; detail?: string };
 export function ChangeList({ rows }: { rows: Change[] }) {
   return (
-    <ul className="chg-list" tabIndex={0} aria-label="Files that change">
+    <ul className="chg-list" tabIndex={0} aria-label={t('Files that change')}>
       {rows.map((r, i) => (
         <li key={i} className="chg">
           <span className="chg-op">{r.change === 'error' && <Torn />}{OPS[r.change] ?? r.change}</span>
@@ -60,15 +61,15 @@ export function ChangeList({ rows }: { rows: Change[] }) {
 }
 export function confirmChanges(rows: Change[], ok: () => unknown) {
   confirmDialog({
-    title: 'Apply these changes?', ok: 'Apply', run: ok,
-    body: <><p className="soft">Keepfold will change these files, backing each one up first:</p><ChangeList rows={rows} /></>,
+    title: t('Apply these changes?'), ok: t('Apply'), run: ok,
+    body: <><p className="soft">{t('Keepfold will change these files, backing each one up first:')}</p><ChangeList rows={rows} /></>,
   });
 }
 /** POST /api/connect/plan {want}; nothing to change says so, else the confirm, then `apply` (a job). */
 export async function planThenApply(want: Record<string, boolean>, apply: () => unknown) {
   const p = await post<{ rows?: Change[] }>('/api/connect/plan', { want });
   if (!p) return;
-  if (!p.rows?.length) { toast('Nothing to change.'); return; }
+  if (!p.rows?.length) { toast(t('Nothing to change.')); return; }
   confirmChanges(p.rows, apply);
 }
 
@@ -95,17 +96,17 @@ export function ClaudeSteps({ d }: { d: any }) {
     <div className="pad csteps">
       <ol className="how">
         <li>
-          <strong>Claude Desktop instructions</strong>
+          <strong>{t('Claude Desktop instructions')}</strong>
           <span className="block soft">{c.paste}</span>
-          <CopyButton text={() => c.instructions} label="Copy instructions" fail={COPY_FAIL} />
+          <CopyButton text={() => c.instructions} label={t('Copy instructions')} fail={COPY_FAIL} />
         </li>
         <li>
-          <strong>Claude Desktop skill</strong>
+          <strong>{t('Claude Desktop skill')}</strong>
           <span className="block soft">{SKILL_HOW}</span>
-          <ExtLink href={c.skill_url} name="Download keepfold-skill.zip, opens a website">Download keepfold-skill.zip</ExtLink>
+          <ExtLink href={c.skill_url} name={t('Download keepfold-skill.zip, opens a website')}>{t('Download keepfold-skill.zip')}</ExtLink>
         </li>
       </ol>
-      <p className="help">When Claude asks before a Keepfold tool call, choose Always allow, or saving stops at every prompt.</p>
+      <p className="help">{t('When Claude asks before a Keepfold tool call, choose Always allow, or saving stops at every prompt.')}</p>
     </div>
   );
 }

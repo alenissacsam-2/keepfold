@@ -1,1 +1,3041 @@
-{}
+{
+  "(more questions later, on Home)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "(pick any)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "A folder of PDFs, Word documents and text files.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "A second app already knows you. Your notes: {open} Everything else is in Setup.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "A small AI on this computer for Chat.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Add": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx",
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Add it": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Add or remove single apps, and see what each change does.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Add your history": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Add {file}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Adding {name}…": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/state.ts"
+    ],
+    "plural": false
+  },
+  "Also download the search model ({size}, from {source}). It lets AI apps find notes by meaning. It downloads in the background.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "An Obsidian vault, a Notion export or a folder of .md and .txt notes.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "An app with its own model library; Keepfold uses its lms command.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Any chat or task running in it stops.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Apply": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Apply these changes?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Ask a first question and see what Keepfold knows.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "B.Tech biotech, 3rd year": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Back": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx",
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Better at meaning, and at Hindi, Malayalam and many other languages.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Bring in what you already have": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Bring in what you already have, one source at a time. Each guide shows how to get the file, then checks it before anything is imported.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Bring in your browser history, privately.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Browser history": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Browsing": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Calendar": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Cancelled": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Chat": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Check again": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx",
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Check and import": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Check github.com for new Keepfold versions (it sends nothing about you).": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Check this file": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Checking the file…": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Choose a file": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Choose apps one by one": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Claude Desktop instructions": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Claude Desktop loads Keepfold only when it starts, and closing its window does not stop it: right-click the Claude icon near the clock (the tray; on a Mac, the menu bar), choose Quit, then open Claude again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Claude Desktop skill": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Clear the GATE exam by Feb 2027": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Close": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Close the welcome guide": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Close: {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Cloud AI apps can read": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Code projects": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Connect AI apps": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Connect an AI app first (above) and restart it. Then try these in Claude:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Connect one AI app, then ask it something, and its first call lands here live.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Connect your AI apps": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Connect {names}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Connect {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Connect {n} app | Connect {n} apps": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": true
+  },
+  "Connected": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Connected.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Copy failed; select the prompt and copy it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx",
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Copy failed; the same text is on Connect AI apps, under Context packs.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Copy failed; the text is in docs/CONNECT.md, and `keepfold setup` prints it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Copy instructions": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Count": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Delayed": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Did you move your notes folder?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Documents": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Don't save": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Done": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx",
+      "src/setup/history.tsx",
+      "src/setup/life.ts",
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Download keepfold-skill.zip": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Download keepfold-skill.zip, opens a website": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Download the search model": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Downloads it here with progress (Cancel stops it), then sends one made-up sentence and turns the local model on when it answers.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Drop the file here": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Each app restarts once so it can see Keepfold.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Edit": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Edit: {title}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "English first.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Error": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Failed": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx",
+      "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Files that change": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Find notes by meaning. A download of {size}, once.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Finish": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Finished.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "For Zotero, leave the path empty to use the library on this computer, or paste its data folder.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Forming": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Found on this computer; not connected.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Found on this laptop": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Found: {names}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Get Claude Desktop": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Get Claude Desktop, opens a website": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Get Git": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Get Git, opens a website": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Get Ollama": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Get Ollama, opens a website": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Get my ChatGPT chats": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Get my ChatGPT chats, opens a website": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Get my Claude chats": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Get my Claude chats, opens a website": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Get my Google data": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Get my Google data, opens a website": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Get your export": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Git (history and undo)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Go to Connect AI apps": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Hide": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Hide: {title}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "I have goals to reach": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "I have the file": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "I want my AI apps to remember me": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Import": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Importing; the progress shows at the top.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "In use": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Index my notes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Install": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Install Git ({size}, via {source})": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Install Ollama ({size}, via {source})": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Install or start a runner first (above).": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "It did not finish. What was already saved is safe; try it again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "It needs the search model first. Download it and run the import again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "It stopped before it could run. Check Setup, then run it again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "I’ll do it": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "I’ll use LM Studio": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "I’ll use LM Studio, opens a website": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "I’m a student": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Keep Keepfold running when you sign in (it saves chats as you go).": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Keep Keepfold running when you sign in to Windows (it saves chats as you go).": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold adds its own folders and a history there, and never changes notes you already have.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold adds its own folders and a history there, and never changes notes you already have. Obsidian can open it too.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold cannot see the chat’s text, only its own calls: a tick means the app called Keepfold and was served these lines.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold finds your notes by meaning with a model that runs on this computer. Pick the one that suits it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold found these. Pick the ones you want to know you.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold imports the new and changed files in these folders by itself, every 10 minutes while the app runs; files it has read are not read again until they change.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold keeps what you tell it in a folder on this computer. You own it. Only what an AI app you connect asks for leaves this computer.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold now uses {vault}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/state.ts"
+    ],
+    "plural": false
+  },
+  "Keepfold now uses {vault}. Your AI apps still use your old folder. Open Connect AI apps and click Apply to move them.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/state.ts"
+    ],
+    "plural": false
+  },
+  "Keepfold used {path}, which is not there any more. Paste the folder’s new location below, or a new folder to start an empty notes folder.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold used {path}, which is not there any more. Type the folder’s new location, or a new folder to start an empty notes folder.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold will change these files, backing each one up first:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Kindle clippings, a Readwise export or a Pocket list.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "LM Studio’s catalogue": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Larger: slower to download and needs a strong laptop (16 GB RAM with 8 GB free, or 8 GB of graphics memory)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Learning something new": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Let Claude, Cursor and others read and add to it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Licence: Apache 2.0, with Gemma's prohibited use policy.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Licence: MIT.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "License": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "License, opens a website": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Loading…": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Local AI only": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Local model": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Model size": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "More sizes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Next": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "No AI app found yet": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "No other AI app found": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Not available from this app yet.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Not found; kept, and checked again on the next pass.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Not read yet: the first pass runs within 10 minutes.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Not yet": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Notes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Notes folder": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx",
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Notes you sent yourself: a WhatsApp chat with yourself or Telegram Saved Messages.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing new since the last import.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Nothing to change.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing to count.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Old AI chats, notes and calendars.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "One goal, with a date if it has one": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Only the lines an AI app you connect asks for, and anything you switch on yourself, leave this computer. {link} lists each one.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Open": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Open Browsing": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Open Chat": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Open Connect AI apps": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx",
+      "src/setup/state.ts"
+    ],
+    "plural": false
+  },
+  "Open folder": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Open one you use once, then Check again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Open {host}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Open {host}, opens a website": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Open: {title}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Optional": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Optional: skip this to run Keepfold on rules and the search model only. A model is a download of several GB.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Or ask about your notes here, with a model on this computer.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Or download a new one:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Or paste its full path (a file or a folder)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Paste the path first.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Paste this at the start of a ChatGPT chat or into its custom instructions.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Perplexity threads, exported as Markdown.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Queued": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Quiz me on one topic I am studying.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Ran": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Reads every note once so search by meaning can find it. Safe to stop and run again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Recommended": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Remember that I like code reviews short and direct.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Remember that I prefer short answers.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Remove": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Researching": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Restart": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Restart it after connecting it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Restart {names} first, so it loads Keepfold.{extra} Then try these in Claude:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Restart {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Restart {name}?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Run this yourself:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Runner:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Runs AI models on this computer. Free.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Save your work in it first.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Search model": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Search model needed": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Searchable now": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Searches, YouTube and Chrome activity, from Google Takeout: My Activity, or YouTube's own watch and search history.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "See every line an app was told": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Set up the notes folder first.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Set up {model} (downloaded)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Set up {model} ({size}, from {src})": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Setup progress": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Show the welcome guide": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Show what {client} got": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx",
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Skills cannot be installed by file. In Claude Desktop, open Settings → Capabilities. First turn on Code execution and file creation on that page, then upload this zip under Skills; /keepfold then works in Chat.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Skip": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Skip for now": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Skip: {title}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Skipped": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Start": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx",
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Start: {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx",
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Step {n} of {total}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Step {step} of {steps}: {label}. {pct}% of this step.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Stop watching": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Stop watching: {path}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Stopped before it finished; run it again any time.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Stopped. What was read is saved, and the next import goes on from there.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Tell Keepfold one thing about you": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Test": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Test: {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "That did not work": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "The button runs:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "The file is larger than 4 GB; unzip it and paste the path of the file inside instead.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/state.ts"
+    ],
+    "plural": false
+  },
+  "The file to pick: {pick}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "The folder for your notes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "The folder where your notes live.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "The folder’s new location": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx",
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "The history your browsers keep on this computer.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "The mail you sent, from an .mbox file: your own words, never addresses.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "The size a model can use well depends on this.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "This computer": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "This computer has {gb} GB of memory. Best for meaning is meant for 8 GB or more and may slow the computer while it builds its index.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "This gives Keepfold your past. It can wait.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "This is a static copy and cannot tick. Installing Claude Desktop or Cursor can.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "This is what lets Claude and your other AI apps know you. Keepfold adds itself to each app’s settings; you see the exact files first, and each one is backed up.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "This step never gets a check mark: Keepfold cannot see your chats in Claude. When Claude answers one of these using Keepfold, you are set.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Try again": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Try it": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Try it: three prompts": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Two prompts in {a}, then one in {b}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Typical wait: {wait}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Under way.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Update": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Upload progress": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Use ChatGPT or Gemini in a browser? You can paste a short card about you into them later, from Connect.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Use it anyway": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Use this folder": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Use this model": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Use this model: {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Use this one": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Use this one: {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Using ChatGPT or Gemini in a browser?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Using {name}. Test it next.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Waiting for {names} to call Keepfold. Restart it so it loads Keepfold, then ask:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Waiting to start. It begins in a moment.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Watch": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Watch a folder (its full path)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Watched folders": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Watching it: the first pass runs within 10 minutes.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "We will watch your Downloads folder and offer it on Home when it lands. You can close this.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Welcome guide progress": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "What": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "What AI apps were told": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "What are you learning?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "What are you researching?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "What are you studying?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "What are you working on?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "What brings you to Keepfold?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "What do you know about how I like answers?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "What do you know about how I like code reviewed?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "What do you know about me?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "What the folder holds": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "What will you use Keepfold for?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "When Claude asks before a Keepfold tool call, choose Always allow, or saving stops at every prompt.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "When you took photos, and in which albums: dates and folder names only, never the images.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Where you were: one city per day from your Google Timeline, never an address.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Where you work or study, or what you are into": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Who may read its pages": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Who may read these pages": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Windows: hold Shift, right-click the file and choose Copy as path. macOS: select the file in Finder and press Option-Command-C.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Without git, Keepfold keeps no history of your notes folder, so undo does nothing. Free.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Working on something": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Writing in Hindi or Malayalam? Best for meaning finds those notes much better.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "You already have a model Keepfold can use. Use one, and nothing more downloads. | You already have {n} models Keepfold can use. Use one, and nothing more downloads.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": true
+  },
+  "You can change this later in About you.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Your Anki decks: cards, reviews, how much you recall and the cards you keep forgetting.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Your ChatGPT chats.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Your Gemini prompts, from Google Takeout.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Your Spotify years: hours, top artists, tracks and podcasts; nothing per play.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Your claude.ai chats.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Your events, from an .ics calendar file.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Your first call": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Your notes are in {path}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Your own git projects: READMEs, languages and your commit messages, never the code.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Your recordings, transcribed on this computer; the audio never leaves it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "app A": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "app B": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "browsing last imported {date}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "default": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "downloaded": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "imported {count} on {date}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "indexed {n}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "installed, not running": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "none": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "not installed": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx",
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "not yet": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "running": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "{app}, a new chat": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "{at}: {line}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "{client} asked Keepfold about you at {time} and got {n} line. | {client} asked Keepfold about you at {time} and got {n} lines.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": true
+  },
+  "{client} asked Keepfold and got {n} line. A second app knows you. | {client} asked Keepfold and got {n} lines. A second app knows you.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": true
+  },
+  "{client} asked Keepfold at {time} and got {n} line. | {client} asked Keepfold at {time} and got {n} lines.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/calls.ts"
+    ],
+    "plural": true
+  },
+  "{client} last asked Keepfold on {day} and got {n} line. | {client} last asked Keepfold on {day} and got {n} lines.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/calls.ts"
+    ],
+    "plural": true
+  },
+  "{name} (not found)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "{name} closes and opens again, so it sees Keepfold. {extra}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "{name} export in Downloads": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "{name} is open. It needs to restart to see Keepfold.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "{name} restarted.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "{name}, opens a website": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "{name}: done.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "{name}: failed.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "{name}: who may read it": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "{name}… {line}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "{n} app | {n} apps": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": true
+  },
+  "{n} day page is in search now. Its summary forms later, when the local model is idle. | {n} day pages are in search now. Their summaries form later, when the local model is idle.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/life.ts"
+    ],
+    "plural": true
+  },
+  "{n} day page written. | {n} day pages written.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/life.ts"
+    ],
+    "plural": true
+  },
+  "{n} of {total} done": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "{runner}, in use": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "{title} done": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "{what} You can change this later in About you.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "{what} {size} to download and {ram} of memory.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/setup.tsx"
+    ],
+    "plural": false
+  }
+}
