@@ -1,0 +1,12 @@
+{
+  "note": "R61 Q3 fixture: invented pages. The two private ones carry the markers the leak tests grep for (id, title, the 'does not work' line).",
+  "pages": {
+    "normal": {"id": "aa-one", "title": "aa-one", "private": false,
+               "body": "# one\n\nPriya works at Acme Corp in Berlin."},
+    "private_no": {"id": "zz-quokka", "title": "Quokka Diary", "private": true,
+                   "body": "# quokka\n\nPriya does not work at Acme Corp in Berlin."},
+    "private_yes": {"id": "zz-emu", "title": "Emu Diary", "private": true,
+                    "body": "# emu\n\nPriya works at Acme Corp in Berlin."}
+  },
+  "markers": ["zz-quokka", "Quokka", "does not work"]
+}

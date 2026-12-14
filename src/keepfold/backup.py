@@ -478,6 +478,7 @@ def backup(root: Path, dest_dir: Path | None = None, private: bool = True,
            if private or not ((root / d).is_relative_to(browse) or d == CHAT_STATE)]
     skip_files = {tmp, dest, root / ".keepfold" / "lock", root / ".keepfold" / "dashboard.html",
                   browse / "lock", browse / "token", *caches,
+                  *(() if private else (kf / "private-contra.json",)),  # nli.PRIVATE_FILE
                   *(Path(f"{root / db}{s}") for db in every for s in ("", "-wal", "-shm")),
                   *(() if private else private_files(root)), *quarantine.found(root)}
     files = list(_walk(root, skip_dirs | {git}, skip_files | {gitignore}))

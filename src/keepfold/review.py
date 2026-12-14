@@ -1249,7 +1249,7 @@ def answered_today(events, today: str, goals: set[str] = frozenset()) -> int:
     return len(said)
 
 
-def view(vault, events, today: str, legacy: dict | None = None) -> dict:
+def view(vault, events, today: str, legacy: dict | None = None, private: bool = False) -> dict:
     """The Review view: every text is shown text (`_shown`). D4: the badge `count` is the
     Today's 5 cards still unanswered; `more` counts every board's cards. R3-4: a
     single inference (a waiting line other than a teaching rule that fewer than SIGHTINGS
@@ -1345,7 +1345,7 @@ def view(vault, events, today: str, legacy: dict | None = None) -> dict:
     marked |= {c["id"] for g in forget for c in g["candidates"] if c.get("guess")}
     left = max(0, TODAY_MAX - answered_today(events, today, {
         r["id"] for r in rows if r["page"] == "goals"}))
-    contra = [] if "night_contra" in off else contra_cards(vault, events, today)
+    contra = [] if "night_contra" in off else contra_cards(vault, events, today, private)
     first = ([{"type": "unsafe", "key": x["key"]} for x in unsafe]  # G6: always asked, first
              + [{"type": OUTSIDE, "key": x["key"]} for x in outside])  # R5a: likewise
     goal = [{"type": GOAL, "key": x["key"]} for x in old if x.get("ask")]  # 1b: next, when room
@@ -1367,19 +1367,21 @@ def view(vault, events, today: str, legacy: dict | None = None) -> dict:
             + len(books) + len(pin) + len(sort)}
 
 
-def contra_cards(vault, events, today: str) -> list[dict]:
+def contra_cards(vault, events, today: str, private: bool = False) -> list[dict]:
     """R61 T3: the night's disagreement flags that wait (night.nli.pending) as Review cards
     {key (the pid), by (Keepfold's words), a, b}, each side {page, title, date, origin (words),
     text}; every text is note text, shown through `plain`. Keepfold never says which side is
-    right. Nothing is read unless a flag waits (nli.live, from the log alone)."""
+    right. Nothing is read unless a flag waits (nli.live, from the log alone). `private` (only the
+    app's Review passes it; R61 Q3): also the flags with a private page, whose private side says
+    so in its origin words; no other caller ever gets one."""
     from keepfold.catalog import Catalog
     from keepfold.index import Index
     from keepfold.night import nli
-    if not nli.live(events, today):  # no flag waits: no index is opened
-        return []
+    if not nli.live(events, today) and not (private and nli.stored_live(vault, events, today)):
+        return []  # no flag waits: no index is opened
     idx = Index(vault, Catalog.load(vault))
     try:
-        flags = nli.pending(vault, today, events, idx)
+        flags = nli.pending(vault, today, events, idx, private)
         paths = {i: idx._rel(p) for p, i in idx._ids.items()} if flags else {}
     finally:
         idx.close()
@@ -1388,10 +1390,13 @@ def contra_cards(vault, events, today: str) -> list[dict]:
         word = CONTRA_ORIGIN.get(x["origin"], "imported")
         if x["origin"] == "chat" and not x["own"]:
             word = "imported"
+        if x["private"]:
+            word += ", Private page"
         return {"page": x["page"], "path": paths.get(x["page"]), "title": plain(x["title"], 80),
-                "date": x["date"] or "", "origin": word, "text": plain(x["text"], SHOWN)}
+                "date": x["date"] or "", "origin": word, "private": x["private"],
+                "text": plain(x["text"], SHOWN)}
     return [{"key": f["pid"], "by": CONTRA_BY.get(f["by"], "meaning check"),
-             "a": side(f["a"]), "b": side(f["b"])} for f in flags]
+             "a": side(f["a"]), "b": side(f["b"]), "private": f["private"]} for f in flags]
 
 
 def contra_asks(vault, view, idx, today: str, memo: dict, in_scope) -> dict[str, tuple[str, str]]:
