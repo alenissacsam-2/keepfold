@@ -102,7 +102,7 @@ Exit codes:
 ## Limits
 
 - **Git history.** A forget does not rewrite the vault's history, so old versions of the page stay there. Run the `git filter-repo` command from the receipt yourself. Then delete any clone or remote copy too.
-- **Backups.** Zips in `.keepfold/backups/` and any made with `keepfold backup --to` keep the old vault. Delete them, or shred the keys of sealed backups.
+- **Backups.** Zips in `~/.keepfold/backups/` and any made with `keepfold backup --to` keep the old vault. Delete them. For sealed backups made with `backup.shreddable: true`, `keepfold backup shred --before <date>` destroys their keys instead (see [GUIDE.md](GUIDE.md#encrypted-backups-restore-and-shred) for its own limits).
 - **Sync version history.** OneDrive, Dropbox, iCloud, Syncthing and similar tools keep old versions and recycle bins. Keepfold cannot see them.
 - **What AI apps already received.** Chats, memories and transcripts in other apps stay as they are. Keepfold cannot reach them.
 - **Paraphrases.** The sweep matches the exact text, in any case and spacing. It does not match a reworded version.
@@ -111,6 +111,6 @@ Exit codes:
 - **Files in use or encrypted.** On Windows, a file that is open in another program, or encrypted, can hide its bytes from the check. That gives exit 2.
 - **Swap, hibernation and freed disk space.** Text can sit in the swap file, the hibernation file or freed sectors until those are overwritten. The check does not read them.
 - **Your own pages.** Pages you wrote that mention the text are left as written, and the receipt lists them.
-- **The deletion benchmark.** The benchmark behind the deletion claims was written by the Keepfold project itself, not by an independent party.
+- **The deletion benchmark.** The benchmark behind the deletion claims (MemLife stratum S8, in [benchmarks/forms.md](benchmarks/forms.md) and [benchmarks/rivals.md](benchmarks/rivals.md)) was written by the Keepfold project itself, not by an independent party.
 
 For the full list of what a forget removes and what it keeps, read [PRIVACY.md](PRIVACY.md#forgetting-one-thing).
