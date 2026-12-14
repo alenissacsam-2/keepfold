@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>What Keepfold found</title>
+<style>
+:root { --bg: #F4F1E8; --ink: #141414; --mute: #5A5446; --rule: #B9B1A1; --dot: #E2492B; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1C1A18; --ink: #EDE7DB; --mute: #B9B1A1; --rule: #4A453E; }
+}
+:root[data-theme="light"] { --bg: #F4F1E8; --ink: #141414; --mute: #5A5446; --rule: #B9B1A1; }
+:root[data-theme="dark"] { --bg: #1C1A18; --ink: #EDE7DB; --mute: #B9B1A1; --rule: #4A453E; }
+* { box-sizing: border-box; }
+html { color-scheme: light dark; }
+body { margin: 0; padding: 14px 16px; background: var(--bg); color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+h1 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+.dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--dot); }
+ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+li { padding: 8px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
+.t { font-weight: 600; }
+.k { margin-left: 8px; color: var(--mute); font-size: 12px; }
+.x { margin: 2px 0 0; color: var(--mute); }
+.msg, pre { margin: 8px 0 0; }
+pre { padding: 8px; border: 1px solid var(--rule); white-space: pre-wrap; overflow-wrap: anywhere;
+  overflow: auto; max-height: 240px; font: 12px/1.4 ui-monospace, Consolas, monospace; }
+.foot { margin: 10px 0 0; color: var(--mute); font-size: 12px; }
+[hidden] { display: none; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+<h1><span class="dot" aria-hidden="true"></span>What Keepfold found</h1>
+<div id="out" aria-live="polite">
+<ul id="list" hidden></ul>
+<p id="msg" class="msg" hidden></p>
+<pre id="raw" tabindex="0" hidden></pre>
+</div>
+<p class="foot">Only these lines were sent to this chat.</p>
+</main>
+<script>
+(() => {
+  "use strict";
+  const host = window.parent;
+  const $ = (id) => document.getElementById(id);
+  const send = (m) => host.postMessage({ jsonrpc: "2.0", ...m }, "*");
+  // note text is untrusted: drop the wrapper tags and markdown images, keep only a link's label (CLAUDE.md)
+  const strip = (s) => String(s).replace(/<\/?untrusted_note\b[^>]*>/g, "")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").trim();
+  const clip = (s, n) => { s = s.replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
+  const LINE = /^- \[\[([^\]]+)\]\] (.*?) \[(?:you|AI|chat|browse|web)\](.*)$/;
+
+  // recall's real shape: hits[{id, kind, passage?}] and text, one "- [[id]] title [origin] ..." line per hit
+  function parse(sc) {
+    if (!sc || !Array.isArray(sc.hits) || typeof sc.text !== "string") return null;
+    const lines = {};
+    for (const ln of strip(sc.text).split("\n")) { const m = LINE.exec(ln); if (m) lines[m[1]] = m; }
+    return sc.hits.map((h) => {
+      const m = lines[h && h.id] || [];
+      const rest = m[3] || "";
+      const sum = / — (.*?)(?: · "|$)/.exec(rest);
+      const quote = / · "(.*?)" \[/.exec(rest);
+      const pass = typeof h.passage === "string" ? strip(h.passage) : "";
+      return { title: m[2] || String(h.id), kind: typeof h.kind === "string" ? h.kind : "",
+               text: clip(pass || (sum && sum[1]) || (quote && quote[1]) || "", 140) };
+    });
+  }
+
+  function show(res) {
+    const sc = res && res.structuredContent, list = $("list"), msg = $("msg"), raw = $("raw");
+    list.replaceChildren(); list.hidden = msg.hidden = raw.hidden = true;
+    const rows = !res || res.isError ? null : parse(sc);
+    if (rows && rows.length) {
+      for (const r of rows) {
+        const li = document.createElement("li"), t = document.createElement("span");
+        t.className = "t"; t.textContent = r.title; li.append(t);
+        if (r.kind) { const k = document.createElement("span"); k.className = "k"; k.textContent = r.kind; li.append(k); }
+        if (r.text) { const x = document.createElement("p"); x.className = "x"; x.textContent = r.text; li.append(x); }
+        list.append(li);
+      }
+      list.hidden = false;
+    } else if (rows) {
+      msg.textContent = "Keepfold has nothing on this yet."; msg.hidden = false;
+    } else {
+      const c = res && Array.isArray(res.content) ? res.content : [];
+      raw.textContent = c.map((p) => (p && typeof p.text === "string" ? strip(p.text) : "")).filter(Boolean).join("\n");
+      raw.hidden = !raw.textContent;
+    }
+  }
+
+  function context(c) {
+    if (c && (c.theme === "light" || c.theme === "dark")) document.documentElement.dataset.theme = c.theme;
+  }
+
+  let last = "";
+  const size = () => {
+    const h = Math.ceil(document.documentElement.scrollHeight), w = Math.ceil(document.documentElement.scrollWidth);
+    if (w + "x" + h !== last) { last = w + "x" + h; send({ method: "ui/notifications/size-changed", params: { width: w, height: h } }); }
+  };
+
+  window.addEventListener("message", (e) => {
+    const m = e.source === host ? e.data : null;
+    if (!m || m.jsonrpc !== "2.0") return;
+    if (m.id === 1 && m.result) { context(m.result.hostContext); send({ method: "ui/notifications/initialized" }); }
+    else if (m.method === "ui/notifications/tool-result") show(m.params);
+    else if (m.method === "ui/notifications/host-context-changed") context(m.params);
+    else if (m.method === "ui/resource-teardown" && m.id != null) send({ id: m.id, result: {} });
+  });
+  new ResizeObserver(size).observe(document.body);
+  send({ id: 1, method: "ui/initialize", params: { appInfo: { name: "keepfold-recall", version: "1" }, appCapabilities: {}, protocolVersion: "2026-01-26" } });
+})();
+</script>
+</body>
+</html>

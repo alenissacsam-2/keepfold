@@ -205,7 +205,11 @@
    "title": null
   },
   {
-   "_meta": null,
+   "_meta": {
+    "ui": {
+     "resourceUri": "ui://keepfold/recall.html"
+    }
+   },
    "annotations": {
     "destructiveHint": null,
     "idempotentHint": null,
