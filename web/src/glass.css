@@ -39,12 +39,12 @@
   :root:root:root { --glass-bg: color-mix(in srgb, var(--color-sheet) 96%, transparent); }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root:root:root { --glass-bg: var(--color-sheet); --glass-blur: none; --glass-scrim-blur: none; --glass-edge: var(--color-edge); --glass-hi: none; }
+  :root:root:root { --glass-bg: var(--color-sheet); --glass-blur: none; --glass-scrim-blur: none; --glass-edge: var(--color-edge); --glass-hi: 0 0 0 0 transparent; }
   .dsheet, .dialog, .toast, .msheet, .apal { border-color: var(--color-edge); }
   .dsheet::before, .dialog::before, .toast::before, .msheet::before, .apal::before { display: none; }
 }
 @media (forced-colors: active) {
-  :root:root:root { --glass-bg: Canvas; --glass-blur: none; --glass-scrim-blur: none; --glass-hi: none; }
+  :root:root:root { --glass-bg: Canvas; --glass-blur: none; --glass-scrim-blur: none; --glass-hi: 0 0 0 0 transparent; }
   .dsheet, .dialog, .toast, .msheet, .apal { border: 1px solid CanvasText; box-shadow: none; }
   .dsheet::before, .dialog::before, .toast::before, .msheet::before, .apal::before { display: none; }
 }

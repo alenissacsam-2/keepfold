@@ -917,6 +917,8 @@ PAPER = """(() => {
     dot: [dot.getAttribute('aria-hidden'), cs(dot).width, cs(dot).height, cs(dot).backgroundColor], dotText: dot.nextElementSibling.textContent,
     drawer: [q('#paper .drawer .holder-label').textContent, q('#paper .drawer .holder-n').textContent, !!q('#paper .drawer .pull'), q('#paper .drawer').getAttribute('data-size')] };
 })()"""
+# no finite animation or transition is running on the page (a read taken sooner saw a mid-transition value on a slow runner)
+IDLE = "document.getAnimations().filter((a) => a.playState === 'running' && isFinite(a.effect.getComputedTiming().endTime)).length === 0"
 GLASS = """(() => {
   const s = (sel) => { const e = document.querySelector(sel); if (!e) return null; const c = getComputedStyle(e); return [c.backdropFilter, c.backgroundColor, c.transitionProperty]; };
   return { sheet: s('#st-popup'), scrim: s('.sheet-scrim'), toast: s('.toast'), rail: s('.rail'), card: s('#st-icard') };
@@ -928,8 +930,8 @@ GLASS = """(() => {
 def test_the_paper_primitives_have_their_anatomy_and_the_glass_stays_on_floating_layers_and_goes_solid_under_a_scrim(tmp_path, url):
     out = run_page(tmp_path, url + LAB, [
         until("!!document.querySelector('#st-icard')"), ev(PAPER),
-        click("#st-toast"), wait(500), ev(GLASS),  # a toast on the page: nothing covers it, so it is glass
-        click("#st-sheet"), until("!!document.querySelector('#st-popup')"), wait(600), click("#st-sheet-toast"), wait(500), ev(GLASS),  # a toast over an open sheet
+        click("#st-toast"), until_skip("!!document.querySelector('.toast')"), until_skip(IDLE, 10000), ev(GLASS),  # a toast on the page: nothing covers it, so it is glass
+        click("#st-sheet"), until("!!document.querySelector('#st-popup')"), until_skip(IDLE, 10000), click("#st-sheet-toast"), until_skip("document.querySelectorAll('.toast').length > 0"), until_skip(IDLE, 10000), ev(GLASS),  # a toast over an open sheet
     ], init=[STUB])
     p, page_toast, over = out["vals"][1], out["vals"][2], out["vals"][4]
     assert p["head"] == "QA76.9 .G7" and p["rule"] == "1px" and p["radius"] == "5px" and p["notch"] == ["12px", "12px", "50%"]

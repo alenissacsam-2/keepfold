@@ -41,13 +41,13 @@
   .palette::before, .dialog::before, .toast::before, .dmore::before, .look::before { display: none; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root:root:root { --glass-bg: var(--color-sheet); --glass-blur: none; --glass-scrim-blur: none; --glass-edge: var(--color-edge); --glass-hi: none; }
+  :root:root:root { --glass-bg: var(--color-sheet); --glass-blur: none; --glass-scrim-blur: none; --glass-edge: var(--color-edge); --glass-hi: 0 0 0 0 transparent; }
   .palette, .dialog, .toast, .dmore, .look { border-color: var(--color-edge); }
   .reader { border-image: none; border-left-color: var(--color-edge); }
   .palette::before, .dialog::before, .toast::before, .dmore::before, .look::before { display: none; }
 }
 @media (forced-colors: active) {
-  :root:root:root { --glass-bg: Canvas; --glass-blur: none; --glass-scrim-blur: none; --glass-hi: none; }
+  :root:root:root { --glass-bg: Canvas; --glass-blur: none; --glass-scrim-blur: none; --glass-hi: 0 0 0 0 transparent; }
   .palette, .reader, .dialog, .toast, .dmore, .look { border: 1px solid CanvasText; border-image: none; box-shadow: none; }
   .palette::before, .dialog::before, .toast::before, .dmore::before, .look::before { display: none; }
 }

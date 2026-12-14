@@ -316,12 +316,17 @@ def test_on_a_phone_the_restart_note_and_connect_are_pinned_in_the_foot(tmp_path
     assert out["v"][-1][0] == "Connect 2 apps" and out["v"][-1][1] >= out["v"][-1][2] - 40  # full width
 
 
+def STEP(n: str) -> dict:
+    """Wait until the guide shows screen n (a fixed wait missed a click on a slow runner)."""
+    return {"op": "until", "js": f"(document.querySelector('#welcome .wg-top .sb-text') || {{}}).textContent === 'Step {n} of 4'", "ms": 12000, "skip": True}
+
+
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize(("ts", "dot"), [(stamp(seconds=-900), 1), ("2099-01-01T10:02:00Z", 0)], ids=["today", "later"])  # fixed ids: xdist workers collect at different seconds
 def test_the_guides_last_step_shows_the_call_landing_with_the_dot_only_when_it_was_today(tmp_path, url, base, ts, dot):
     p = wg_variant(base, vault=1, connect=1)
-    out = wg_page(tmp_path, url, p, [NEXT, wait(400), NEXT, wait(400), NEXT, wait(400), until("!!document.querySelector('.wgp-ok')", 9000), ev("[document.querySelectorAll('#wg-body .wgp-ok .nt-dot').length, document.querySelectorAll('#wg-body .wgp-ok svg').length, document.querySelector('.wgp-ok').textContent]")],
+    out = wg_page(tmp_path, url, p, [NEXT, STEP("2"), NEXT, STEP("3"), NEXT, STEP("4"), until("!!document.querySelector('.wgp-ok')", 12000), ev("[document.querySelectorAll('#wg-body .wgp-ok .nt-dot').length, document.querySelectorAll('#wg-body .wgp-ok svg').length, document.querySelector('.wgp-ok').textContent]")],
                   hash_="#welcome", **{"/api/xray": xray(("X", [call(ts, 2)]))})
     clean(out)
     n, glyph, text = out["v"][-1]

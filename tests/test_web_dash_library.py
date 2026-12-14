@@ -330,6 +330,7 @@ def test_the_reader_opens_from_the_palette_next_up_the_feed_and_a_library_row_an
         ESC, U("l_closed", "!" + RDR), E("l_back", "document.activeElement.classList.contains('linkbtn') && !!document.activeElement.closest('#ltable')"),
         # the opener is gone: focus goes to the h1 of the tab (a title in a table that left the page)
         click("#ltable tbody tr:nth-child(1) .linkbtn"), U("g_open", RDR), tab("home"), E("g_still", RDR), ESC, U("g_closed", "!" + RDR), U("g_h1", "document.activeElement.tagName === 'H1' && document.activeElement.closest('#view-home') !== null"),
+        U("anims_done", "document.getAnimations().filter((a) => !a.timeline || a.timeline.constructor === DocumentTimeline).length === 0", 12000),  # the reader's close may still be settling on a slow runner
         E("anims", "document.getAnimations().filter((a) => !a.timeline || a.timeline.constructor === DocumentTimeline).length"),  # scroll-driven CSS (a card rise, a progress hairline) is not motion on its own
     ], init=[STUB, serve(rich_home()) + HOME_APP + BRAIN_APP])
     v = out["by"]
@@ -480,7 +481,7 @@ def test_the_reader_is_the_right_column_on_the_library_and_lies_over_other_tabs_
         E("w1440", geo), E("table1440", "Math.round(document.querySelector('#ltable').getBoundingClientRect().right) <= Math.round(document.querySelector('#reader').getBoundingClientRect().left)"),
         {"op": "viewport", "w": 1200, "h": 900}, E("w1200", geo), E("table1200", "Math.round(document.querySelector('#ltable').getBoundingClientRect().right) <= Math.round(document.querySelector('#reader').getBoundingClientRect().left)"),
         {"op": "viewport", "w": 800, "h": 900}, E("w800", geo), {"op": "viewport", "w": 320, "h": 700}, E("w320", geo),
-        {"op": "viewport", "w": 1440, "h": 900}, tab("home"), E("home", geo), E("still", RDR),
+        {"op": "viewport", "w": 1440, "h": 900}, tab("home"), U("lifted", f"({geo})[3] === false"), E("home", geo), E("still", RDR),
         E("dialog", "[document.querySelector('#reader').getAttribute('role'), document.querySelector('#reader').getAttribute('aria-modal'), document.querySelector('[inert]') === null]"),
     ], init=app())
     v = out["by"]

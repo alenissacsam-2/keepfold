@@ -73,9 +73,12 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
   if (cfg.timezone) await send('Emulation.setTimezoneOverride', { timezoneId: cfg.timezone });
   // cfg.useragent + cfg.platform: the user agent and navigator.platform of another computer (Linux, a Mac)
   if (cfg.useragent) await send('Emulation.setUserAgentOverride', { userAgent: cfg.useragent, platform: cfg.platform || '' });
+  const NEUTRAL = [{ name: 'prefers-contrast', value: 'no-preference' }, { name: 'prefers-reduced-transparency', value: 'no-preference' }];
   const media = async (features) => send('Emulation.setEmulatedMedia', { features });
   await media([{ name: 'prefers-color-scheme', value: cfg.scheme || 'light' },
-    { name: 'prefers-reduced-motion', value: cfg.reduced ? 'reduce' : 'no-preference' }]);
+    { name: 'prefers-reduced-motion', value: cfg.reduced ? 'reduce' : 'no-preference' },
+    // a CI Mac reports reduced transparency (no GPU): the glass tests read the full-glass look, so say so
+    ...NEUTRAL]);
   // After a viewport change wait until the page has the new width and two frames ran, so the media
   // query listeners and the renders they cause (React's useMedia) are done before the next step.
   const view = async (w, h) => {
@@ -134,7 +137,7 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
       case 'reload': { const l = new Promise((r) => once.push((m) => m.method === 'Page.loadEventFired' && (r(), true))); await send('Page.reload'); await l; break; }
       case 'useragent': await send('Emulation.setUserAgentOverride', { userAgent: s.ua, platform: s.platform || '' }); break; // another computer, from here on
       case 'viewport': await view(s.w, s.h); break;
-      case 'media': await media(s.features); break;
+      case 'media': await media([...s.features, ...NEUTRAL.filter((f) => !s.features.some((g) => g.name === f.name))]); break;
       case 'click': {
         // hovering can move things (a hover transition, a list's scroll arrow): measure again once the pointer is there
         let [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y, { button: 'none', clickCount: 0 });

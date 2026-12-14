@@ -853,7 +853,7 @@ def test_quick_chat_says_thinking_asks_once_and_waits_for_enter_outside_a_compos
     ("JSON.stringify({ t: 'text', s: '' }) + '\\n'", ("No answer.", None), ""),
     ("'{broken'.concat('\\n')", ("Expected property name", None), "q")])
 def test_quick_chat_shows_each_failure_in_the_servers_words_with_the_page_that_fixes_it(tmp_path, url, body, want, kept):
-    ask = "(async () => { window.__setv('#qc-q', 'q'); document.querySelector('#b-chat .btn-primary').click(); for (let i = 0; i < 100 && document.querySelector('.qc-out').getAttribute('aria-busy') !== 'false'; i++) await new Promise((r) => setTimeout(r, 25)); await new Promise((r) => setTimeout(r, 50)); const p = document.querySelector('.qc-out p'); return [p ? p.textContent : '', p && p.querySelector('a') ? p.querySelector('a').getAttribute('href') : null, document.querySelector('#qc-q').value]; })()"
+    ask = "(async () => { window.__setv('#qc-q', 'q'); document.querySelector('#b-chat .btn-primary').click(); for (let i = 0; i < 400 && document.querySelector('.qc-out').getAttribute('aria-busy') !== 'false'; i++) await new Promise((r) => setTimeout(r, 25)); await new Promise((r) => setTimeout(r, 50)); const p = document.querySelector('.qc-out p'); return [p ? p.textContent : '', p && p.querySelector('a') ? p.querySelector('a').getAttribute('href') : null, document.querySelector('#qc-q').value]; })()"
     out = run(tmp_path, url, [until(HOME), E("setv", SETV + " window.__setv = setv; 1"), E("fail", f"window.__chat = () => new Response({body}, {{ status: 200 }}); 1"), E("got", ask)], init=app())
     text, href, left = out["by"]["got"]
     assert want[0] in text and href == want[1] and left == kept  # a failed question stays for another try
@@ -863,7 +863,7 @@ def test_quick_chat_shows_each_failure_in_the_servers_words_with_the_page_that_f
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_quick_chat_failures_of_the_app_itself_and_the_nudges_when_nothing_is_set_up(tmp_path, url):
-    ask = "(async () => { window.__setv('#qc-q', 'q'); document.querySelector('#b-chat .btn-primary').click(); for (let i = 0; i < 100 && document.querySelector('.qc-out').getAttribute('aria-busy') !== 'false'; i++) await new Promise((r) => setTimeout(r, 25)); await new Promise((r) => setTimeout(r, 50)); return document.querySelector('.qc-out').textContent; })()"
+    ask = "(async () => { window.__setv('#qc-q', 'q'); document.querySelector('#b-chat .btn-primary').click(); for (let i = 0; i < 400 && document.querySelector('.qc-out').getAttribute('aria-busy') !== 'false'; i++) await new Promise((r) => setTimeout(r, 25)); await new Promise((r) => setTimeout(r, 50)); return document.querySelector('.qc-out').textContent; })()"
     out = run(tmp_path, url, [
         until(HOME), E("setv", SETV + " window.__setv = setv; 1"),
         E("http", "window.__chat = () => ({ status: 409, json: { error: 'Wait: Indexing is still running.' } }); 1"), E("h", ask),

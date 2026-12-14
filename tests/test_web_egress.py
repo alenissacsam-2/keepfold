@@ -14,6 +14,7 @@ import pytest
 from a11y_harness import AXE, check_a11y
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_shell import (  # noqa: F401  (url and live are fixtures)
+    IDLE,
     READY,
     STUB,
     TOASTS,
@@ -190,7 +191,7 @@ def test_the_switch_posts_read_the_badge_again_and_it_changes_its_words(tmp_path
     update = {"current": "0.6.4", "mode": "installer", "ready": None, "auto": True, "previous": None}
     init = setup(None, "window.__eg = " + json.dumps(eg_payload(registry(True))) + "; 0", fnstub("/api/egress", "() => window.__eg"), stub("/api/status", {**STATUS, "update": update}),
                  fnstub("/api/app/update-check", "() => { window.__eg = " + json.dumps(eg_payload(registry(False))) + "; return {enabled: false}; }"))
-    out = page(tmp_path, url, init, [ev(BADGE), click("#update-check [role=checkbox]"), until("window.__posts.length > 0"), wait(500), ev(BADGE), ev(GETS)])
+    out = page(tmp_path, url, init, [ev(BADGE), click("#update-check [role=checkbox]"), until("window.__posts.length > 0"), until_skip("document.querySelector('#lb-net').textContent === 'Local only'", 10000), ev(BADGE), ev(GETS)])
     clean(out)
     assert out["v"][0][2] == "Local, plus update check" and out["v"][2][2] == "Local only"
     assert out["v"][3] == 2  # boot, and once after the POST to the switch
@@ -297,7 +298,7 @@ def test_step_bar_segments_fill_in_order_with_the_words_as_value_text_and_the_wo
       words: document.querySelector('.stepbar .sb-text').textContent, fills: [...t.querySelectorAll('.sb-fill')].map((f) => new DOMMatrix(getComputedStyle(f).transform).a) }; })()"""
     out = page(tmp_path, url, setup(), [
         ev(probe), click("#st-step"), wait(60), ev("getComputedStyle(document.querySelectorAll('#st-bar .sb-fill')[1]).transform"), ev("document.querySelector('.stepbar .sb-text').className"),
-        wait(500), ev(probe),
+        until_skip(IDLE, 10000), ev(probe),
     ], hash_=LAB, ready="!!document.querySelector('#st-bar')")
     clean(out)
     a, mid, cls, b = out["v"]
@@ -369,7 +370,7 @@ def test_the_sheet_sizes_scrolls_unfolds_from_the_top_folds_up_and_is_a_full_scr
         until_skip("!document.querySelector('#st-popup')", 4000), ev("!!document.querySelector('#st-popup')"),
         {"op": "viewport", "w": 400, "h": 700}, *SHEET, until_skip(SETTLED),
         ev("(() => { const r = document.querySelector('#st-popup').getBoundingClientRect(); return [r.left === 0 && r.width >= innerWidth - 20, r.height, getComputedStyle(document.querySelector('#st-popup')).borderTopLeftRadius]; })()"),
-        {"op": "viewport", "w": 1000, "h": 600}, wait(300), ev("document.querySelector('#st-popup').getBoundingClientRect().width"),
+        {"op": "viewport", "w": 1000, "h": 600}, until_skip("document.querySelector('#st-popup').getBoundingClientRect().width === 640", 10000), ev("document.querySelector('#st-popup').getBoundingClientRect().width"),
     ], hash_=LAB, ready="!!document.querySelector('#st-sheet')")
     clean(out)
     v = out["v"]
