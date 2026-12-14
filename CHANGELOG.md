@@ -1,0 +1,259 @@
+# Changelog
+
+All notable changes to Keepfold are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [1.0.0] - Unreleased
+
+Everything since 0.9.0 (released 4 December 2026).
+
+### Added
+
+- Your first run asks what you will use Keepfold for: studying, your own life and work, or your team or company. The answer changes what Home shows and which tools your AI apps are offered. Your notes are never touched. Change it any time under About you.
+- A welcome guide opens the first time you start the app. Six steps cover your notes folder, connecting your AI apps, the optional extras and where things are.
+- `keepfold forget <page or line>` removes a page or a line about you from everything Keepfold keeps: the page, its text in the event log, the search index, the vector files, the brain map and chat pages. It prints a receipt. A forgotten item is not brought back by importing the same export again.
+- `keepfold verify-forgotten` checks that a forget worked. You type the text at a hidden prompt, and it says where any copy is left and what it cannot see, such as git history and backups.
+- `//forget: <text>` in a chat retires the matching line about you at once. The app then removes it from everywhere within 10 minutes.
+- `keepfold backup setup` turns on encrypted backups under a passphrase, with a written recovery key. The app then makes a backup by itself when the newest is 7 days old. `keepfold backup check`, `verify`, `rekey` and `import-key` cover checking, changing the passphrase and moving to a new computer.
+- Shreddable backups: with `backup.shreddable: true`, `keepfold backup shred` makes older backups unreadable by destroying their keys. The guide spells out the limits, including that it is not legal erasure.
+- Backups carry your allow-listed settings. `keepfold backup --with-chats` adds your Chat history, which is restored only if you say yes.
+- `keepfold export notes <file> --encrypt` writes an encrypted export, and `keepfold export open` unpacks it.
+- `keepfold history <page>` lists a page's versions from the notes folder's git. `--show` prints an old version and `--restore` puts it back.
+- `keepfold cram` prints a one-page cram sheet for a dated test, with its concepts weakest first.
+- `keepfold syllabus <file>` proposes topics and dated tests from a PDF, Word, calendar, Markdown or text syllabus. Nothing is created until you click Create in Review.
+- `keepfold pocket export` writes the cards due now to one Markdown file you can answer on a phone, and `keepfold pocket import` logs your grades.
+- `keepfold clip <address>...` saves web pages as clean pages in your vault. It fetches public sites only, obeys robots.txt and keeps no images, scripts or links. With `web.agent_fetch` on, an AI app can do the same through `keepfold_clip`.
+- Import from other memory tools: Hermes Agent, Supermemory, Mem0, Zep and Graphiti, Memobase, MemOS, Redis Agent Memory, MemPalace, Basic Memory, Cognee, Letta, LangMem and memories you paste from an AI app (`keepfold import --source ...`). Each shows a dry run first, and guesses wait for you to confirm.
+- `keepfold import-clients` reads Tally and GST return exports and keeps each client apart in its own folder.
+- Anki decks import from `.apkg` and `.colpkg` files.
+- `keepfold lessons list`, `outcome` and `retire` show how your playbooks have worked. AI apps report whether a playbook helped, and one that hurt more than it helped stops being served.
+- Reminders for later: tell an AI app "remind me about X when Y" and it saves an open loop that comes back at the right date, topic or app.
+- A one-line notice in the first chat of the day when an AI app's chats have stopped being saved.
+- The Needs you, Today's wrap-up and What AI apps were told screens in the app. The last one shows what each AI app was told, when, and how much was cut for space.
+- Page labels tell you where a line came from: you, an AI app, an imported chat, browsing or the web.
+- `keepfold model download nli` adds an optional checker that flags two pages that seem to disagree. They are served marked "(ask)" and never changed.
+- `keepfold model download --gpu` adds an optional NVIDIA speed-up for building the search index and large imports. `keepfold doctor` shows a GPU row.
+- Pages that rest on a premise that changed, such as a plan whose test now has a result, are served as a question, never changed or hidden.
+- `keepfold sync resolve` settles sync conflict copies that need no choice: identical copies and ones that only add lines.
+- `keepfold index rebuild` rebuilds the search index file from your pages. The index is a cache, so your pages and events are not touched.
+- `keepfold vault release` turns a team vault back into a plain vault.
+- A read-only recall card for AI apps that can show one.
+- The Business edition, a separate `keepfold-business` package, runs a team server with personal and shared spaces, sign-in by OIDC or SAML, SCIM provisioning, per-app tool rules, an audit trail and legal holds. Connectors read Slack, Linear, Notion, SharePoint, Drive, Teams, Outlook, Gmail, Confluence, Jira and GitHub. See `docs/TEAM.md`.
+- A Helm chart and Dockerfile for the team server.
+- Release builds carry a signed build attestation and an SBOM. `docs/INSTALL.md` shows how to verify them with `gh attestation verify`.
+- A public memory benchmark in `memlife/` that scores Keepfold and other memory tools on the same questions, with a Docker Compose kit to rerun it.
+
+### Changed
+
+- The app has a new look: ink top bar, index-card boards, a new mascot and wordmark, a phone tab bar and a command palette. Chat, quick capture, Status, Setup and the welcome guide share it.
+- Plain words in the app: notes folder, topic, Needs you, Today's wrap-up and What AI apps were told.
+- Many AI apps share one background brain per notes folder, so notes load once and each new client starts in a fraction of a second. It listens on this computer only and stops after 20 minutes with no one connected.
+- Search is faster on large vaults. The search index is stored in a database file, reads come from it instead of rescanning your pages, and a build that races a forget leaves no index file.
+- Levels are computed from only the new events since the last run, with saved checkpoints, so opening a vault with a long history is quicker.
+- The 3D brain builds faster on big vaults, and Brain has a Spread topics control.
+- Search resolves a relative date in a chat (next Tuesday, kal hai, 明天) against the day of that chat, and a recall hit that holds such a date carries it.
+- Search handles Chinese final particles, and Hindi and Malayalam words stay whole in Chat and the prompt hook.
+- Keepfold writes its own `crash.log` for what hooks and the stdio server swallowed, and rotates its logs.
+- `keepfold doctor` adds rows for home-folder permissions, clock skew and the GPU pack.
+- AI apps see shorter tool descriptions, so each chat costs fewer tokens.
+
+### Fixed
+
+- A held vault lock is reported as a wait, not a crash.
+- A lost forget key no longer locks restores and imports for ever.
+- A note left for the next AI app loses forgotten words when it is served.
+- A chat that read outside text, and a server limited to local models, can no longer leave a note for other AI apps.
+- Chat's `#` list no longer serves another space's pages on a team vault.
+- A clipped PDF is keyed on its address, so a changed PDF at the same address updates its page.
+- Web clean-up keeps Malayalam endings and no longer rewrites ordinary "Data: ..." prose.
+- A backup test that cannot run says it stopped instead of showing an error toast.
+- A new brain waits for a leaving brain's lock, so an app starting just as another stops no longer fails.
+- Benchmark scripts print UTF-8, so a Windows console no longer crashes after the results are written.
+
+### Security and privacy
+
+- Web pages Keepfold saves lose hidden text, such as white-on-white and zero-width text, comments, images and links, before anything reads them.
+- Calls to an address someone else chose, such as a cloud model, go only to a public address Keepfold checked once and connected to directly. The Ollama lookup is https only, with no proxy and no redirect.
+- `privacy.local_model_only: true` keeps everything on this PC. An AI app that is not a local model then gets no note text.
+- A new `~/.keepfold` folder is readable by your account only on macOS and Linux.
+- The model, GPU pack and disagreement checker download only when you run their commands. Nothing else downloads them.
+- ID numbers stay hidden from cloud AI apps in the shared team space too: a proposal for a shared space is cleaned before it is stored.
+- `docs/PRIVACY.md` and `docs/NETWORK.md` list what Keepfold stores, which hosts each feature calls and what leaves your computer.
+- A line that reads like an instruction is served as quoted text, and five more instruction patterns are refused.
+
+### Removed
+
+- The old app pages (the earlier web app and quick-capture page) are replaced by the new build.
+- The old `vectors-v3.npz` file is read once into the new vector database and never written again.
+
+## [0.9.0] - 2026-12-04
+
+Better search for the AI apps that use your memory, checked against a public benchmark you can rerun. [Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.9.0)
+
+- Search scores rose on the 116-question benchmark in English, Hindi and Malayalam: Fast from 0.743 to 0.785 and Best for meaning from 0.855 to 0.870.
+- Hindi and Malayalam filler words no longer count as search words, and 92 common loanwords meet their Hindi and Malayalam spellings.
+- Chinese search finds a word inside a longer run of characters, and Traditional and Simplified characters find each other.
+- A date in a question, such as "last week", is a soft range: pages from that range come first and others still follow.
+- ID numbers (Aadhaar, PAN, passport, card) are hidden from cloud AI apps. A new vault is readable by your account only. Windows Hello now guards more private actions.
+- Memory receipts list what each AI app saved, with Undo on each.
+- AI apps get an Always block for allergies and medical needs, your current goal, and a project or decision page that matches a later message.
+- Search no longer waits while new pages are embedded: the slowest 5% of `keepfold_recall` calls went from 5.1 s to 0.23 s on a 6,300-page vault.
+
+## [0.8.0] - 2026-11-30
+
+Search reads the question first. [Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.8.0)
+
+- Dates, sites and whether you want a list or a count become filters before anything is ranked.
+- Hindi and Malayalam work in script or in English letters.
+- Choose the search model in Setup: Fast (about 65 MB) or Best for meaning (about 200 MB).
+- Each video or page you visited is one searchable item, and Chat works with no local model.
+- Backups go to `~/.keepfold/backups`, and `keepfold restore` brings one back.
+- `//off` at the start of a line turns Keepfold's memory off for that chat.
+- Connect AI apps shows what it will change before writing and has Undo.
+
+## [0.7.0] - 2026-11-28
+
+Keepfold on Mac and Ubuntu. [Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.7.0)
+
+- Mac (Apple silicon) and Ubuntu apps, with one-click updates that check each download's SHA-256.
+- `keepfold uninstall` disconnects Keepfold from your AI apps and stops it starting at login. Your vault is kept.
+- Linux imports browsing history from Snap, Flatpak and other browser folders, and both Mac and Linux read scanned PDFs.
+- On Mac and Linux the Private switch asks for Touch ID or your password.
+
+## [0.6.4] - 2026-11-27
+
+[Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.6.4)
+
+- Titles in any script can be saved.
+- One unreadable page about you no longer breaks every chat's first call.
+- Saves made at almost the same moment wait their turn.
+- Saving works on a PC whose name has non-Latin letters, and backup works for a vault on a network share.
+
+## [0.6.3] - 2026-11-27
+
+[Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.6.3)
+
+- `keepfold doctor` and the app agree about Claude Code.
+- `keepfold import` no longer gets stuck on its question when no one can answer it.
+- `keepfold brief` on a new vault no longer starts with "(BRIEF.md is missing)".
+
+## [0.6.2] - 2026-11-26
+
+Cortex is now Keepfold. [Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.6.2)
+
+- The app checks for updates automatically, and you can turn that off.
+- A new icon.
+- A typo in your settings file no longer resets your privacy choices.
+- Logs and error messages hold less, and the privacy docs say exactly what leaves your computer.
+
+## [0.6.1] - 2026-11-25
+
+[Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.6.1)
+
+- Folders with a space in the path install and update.
+- When setup fails, the window shows the real error first.
+- Setup and updates use Windows' proxy setting, and Windows on ARM laptops get the x64 Python the packages need.
+
+## [0.6.0] - 2026-11-25
+
+[Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.6.0)
+
+- A welcome guide for new users, with six short steps.
+- Installing and updating happen in one window with a progress bar.
+- Change your vault folder from the app.
+- Status has Copy details and a button to report a problem on GitHub.
+- Connect AI apps works on a new laptop without Git Bash.
+
+## [0.5.0] - 2026-11-24
+
+[Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.5.0)
+
+- A calmer day theme and a sidebar in three groups.
+- Chat says how sure it is of each answer.
+- Quick capture with Ctrl+Alt+Space.
+- Codex, Gemini CLI and GitHub Copilot CLI sessions become chat pages.
+- The Mind Mirror shows how your views and decisions changed.
+- A warm search on 5,000 pages takes about 100 ms, down from about 580 ms.
+
+## [0.4.2] - 2026-11-23
+
+[Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.4.2)
+
+- Search models unload after 10 quiet minutes and load again on the next search.
+- Codex CLI and Gemini CLI are primed on every prompt.
+- A line added to your core or teaching rules outside Keepfold is not served to AI apps until you confirm it.
+
+## [0.4.1] - 2026-11-22
+
+[Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.4.1)
+
+- Review no longer merges two different facts.
+- One Review answer is one Undo.
+- More lines that try to steer an AI are refused.
+
+## [0.4.0] - 2026-11-22
+
+[Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.4.0)
+
+- Review tidies the lines about you by itself and keeps one of near-copies.
+- A chat's guesses about you are saved at once, as guesses.
+- Every AI app gets your profile, preferences and playbooks.
+- A Tonight tab shows your day and what AI apps learned today, with Undo.
+- Agent X-ray shows what each AI app was given.
+
+## [0.3.1] - 2026-11-20
+
+[Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.3.1)
+
+- The installed app runs under its own name and icon.
+- Settings opens at once.
+- A chat in the Chat tab and the same chat in a claude.ai export become one page.
+- Resuming a paused history import continues where it stopped.
+
+## [0.3.0] - 2026-11-20
+
+[Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.3.0)
+
+- The app has its own window and a tray icon, and starts with Windows.
+- A live 3D brain is the first page, with your browsing as the brain stem.
+- A Private switch behind Windows Hello.
+- Notifications, quiet background updates and an exportable one-file snapshot.
+
+## [0.2.3] - 2026-11-19
+
+[Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.2.3)
+
+- Status warns when your browsing history is getting old.
+- Chat answers from a big history are fast.
+- A What's new card shows once after each update.
+
+## [0.2.2] - 2026-11-19
+
+[Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.2.2)
+
+- Chat shows each step as it works, and Esc stops an answer.
+- "Which sites did I visit?" lists every site.
+- New browser history comes in by itself.
+- Chat knows your studying: what is due, where you are weak.
+
+## [0.2.1] - 2026-11-19
+
+[Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.2.1)
+
+- Forgetting a browsing category also removes the pages sorted into it.
+- Check for updates falls back to GitHub's release page on busy networks.
+- Chat no longer reads words like "market" as dates.
+
+## [0.2.0] - 2026-11-19
+
+[Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.2.0)
+
+- Chat with a model on your own computer, about your notes, saved AI chats, mistakes and browsing.
+- Check for updates, which verifies the download's SHA-256.
+- Pick any model already in Ollama or LM Studio.
+
+## [0.1.0] - 2026-11-18
+
+The first public release: a local-first second brain and study planner that Claude and other AI apps read and write through MCP. [Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.1.0)
+
+- A Windows installer that sets up for your user only.
+- A Setup screen for your vault, connecting AI apps, the search model, your history and an optional local model.
