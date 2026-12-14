@@ -101,3 +101,18 @@ def test_pocket_file_is_not_a_page(v):
 def test_out_outside_vault(v, tmp_path):
     path, _ = pocket.export(v, tmp_path / "phone" / "p.md", now=NOW)
     assert path.is_file() and not (v.root / "Pocket review.md").exists()
+
+
+def test_cli_round_trip_with_nothing_due(tmp_path):
+    from typer.testing import CliRunner
+
+    from keepfold.cli import app
+    root = tmp_path / "vault"
+    shutil.copytree(FIXTURES / "vault_mini", root)  # no grades yet, so no card is due
+    r = CliRunner()
+    out = r.invoke(app, ["pocket", "export", "--vault", str(root)])
+    assert out.exit_code == 0 and "0 cards" in out.output
+    back = r.invoke(app, ["pocket", "import", "--vault", str(root)])
+    assert back.exit_code == 0 and back.output.strip() == "0 graded, 0 blank"
+    gone = r.invoke(app, ["pocket", "import", str(tmp_path / "nope.md"), "--vault", str(root)])
+    assert gone.exit_code != 0 and "does not exist" in gone.output

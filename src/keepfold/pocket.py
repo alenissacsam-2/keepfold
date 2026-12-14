@@ -79,7 +79,7 @@ def import_(v: Vault, path: Path | None = None, now: datetime | None = None) -> 
     seen = {e.get("key") for e in log.iter_events()}
     n = {"graded": 0, "blank": 0, "already": 0, "unknown": 0, "wrong_export": 0, "bad_grade": 0}
     marks = list(_CARD.finditer(text))
-    for m, nxt in zip(marks, [*marks[1:], None], strict=True):
+    for m, nxt in zip(marks, [*marks[1:], None], strict=False):  # no cards: None pairs with nothing
         card, exp = m.groups()
         block = text[m.end(): nxt.start() if nxt else len(text)]
         grade = re.search(_FIELD.format("Grade"), block, re.M).group(1).strip().lower() \
