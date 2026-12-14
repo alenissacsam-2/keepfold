@@ -681,7 +681,7 @@ The app's **Dashboard and notes folder** page has two settings under **History**
 
 ### Page history
 
-`keepfold history <page>` lists the commits that changed one page (give its id, as `keepfold find` shows it), newest first: a short revision, the day, the chat session it belongs to (when a chat made the change), the lines added and removed, and the page's path then. It follows a page that moved to another folder.
+`keepfold history <page>` lists the commits that changed one page (give its id: the page's file name without .md), newest first: a short revision, the day, the chat session it belongs to (when a chat made the change), the lines added and removed, and the page's path then. It follows a page that moved to another folder.
 
 - `keepfold history <page> --show <rev>` prints the page as it was at that revision.
 - `keepfold history <page> --restore <rev>` puts that version back. Keepfold writes it the way it writes any page, refreshes the derived stamps and Today, and commits it as `keepfold: restore ...`, so the restore shows up in the history and can be undone by restoring a newer revision. It refuses while the notes folder has uncommitted changes (close the open chat first) or git is in the middle of a merge or revert.

@@ -53,7 +53,7 @@ def _paths(v: Vault, page_id: str) -> list[str]:
     folder, _, stem = str(page_id).strip().removesuffix(".md").rpartition("/")
     if not ID_RE.fullmatch(stem):
         raise VaultError("invalid_id", "A page id is lowercase letters, digits, dots and "
-                         "dashes, as keepfold find shows it.")
+                         "dashes, as its file name shows it.")
     dirs = _dirs()
     if folder and folder not in dirs:
         raise VaultError("unknown_id", f"No page folder '{folder[:40]}'; use the page's id.")
@@ -137,7 +137,7 @@ def history(vault: Vault, page_id: str, limit: int = 20) -> dict:
     if not commits and not any((vault.root / p).is_file() for p in paths) \
             and not _forgotten(vault, page_id, paths):
         raise VaultError("unknown_id", f"No page '{str(page_id)[:60]}'; use its id, as "
-                         "keepfold find shows it.")
+                         "its file name shows it.")
     return {"on": True, "page": str(page_id).strip().removesuffix(".md"), "commits": commits}
 
 

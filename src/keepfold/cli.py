@@ -2933,7 +2933,7 @@ def undo(session_id: str, vault: VaultOpt = None) -> None:
 @app.command()
 @_errors
 def history(page: Annotated[str, typer.Argument(
-                metavar="PAGE", help="A page's id, as keepfold find shows it.")],
+                metavar="PAGE", help="A page's id: its file name without .md.")],
             show: Annotated[str | None, typer.Option(
                 "--show", metavar="REV", help="Print the page as it was at this commit "
                 "(a revision from the list).")] = None,
