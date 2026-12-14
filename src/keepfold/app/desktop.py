@@ -38,6 +38,7 @@ from urllib.parse import urlsplit
 
 from keepfold import atomic
 from keepfold.app import server, status
+from keepfold.i18n import t, tn
 from keepfold.secret_rules import log_exc
 
 AUTOSTART = "Keepfold"  # the HKCU Run value: `"<Keepfold.exe>" -m keepfold.app.launch --hidden`
@@ -162,7 +163,7 @@ def autostart_command() -> str:
 
 def autostart_label() -> str:
     """The setting's name, in the tray and on the page."""
-    return "Start with Windows" if sys.platform == "win32" else "Start at login"
+    return t("Start with Windows") if sys.platform == "win32" else t("Start at login")
 
 
 def autostart_file() -> Path | None:
@@ -559,6 +560,24 @@ class GnomeHotkey:
         pass
 
 
+def _letter_note(lt: dict) -> str | None:
+    """`night.letter.note` in the app's language (the same counts, worded at send time)."""
+    say = {"filed": lambda n: tn(n, "{count} chat filed", "{count} chats filed", count=f"{n:,}"),
+           "found": lambda n: tn(n, "{count} thing found about you",
+                                 "{count} things found about you", count=f"{n:,}"),
+           "stale": lambda n: tn(n, "{count} fact may be out of date",
+                                 "{count} facts may be out of date", count=f"{n:,}"),
+           "pages": lambda n: tn(n, "{count} new page waiting", "{count} new pages waiting",
+                                 count=f"{n:,}")}
+    parts = []
+    for ln in lt.get("lines") or ():
+        if ln["id"] in say:
+            parts.append(say[ln["id"]](ln["n"]))
+            if ln.get("k"):
+                parts.append(t("{count} to confirm", count=f"{ln['k']:,}"))
+    return ", ".join(parts) or None
+
+
 def daily_notes(root: Path, now: datetime) -> list[tuple[str, str]]:
     """Today's (key, text) notes: reviews due and exams in 3 days or tomorrow, counted and named
     from non-private concepts and assessments only; the morning letter's counts (opt-in, D-6).
@@ -575,17 +594,18 @@ def daily_notes(root: Path, now: datetime) -> list[tuple[str, str]]:
         hide = planner.hidden(vault, cat)
         n = sum(1 for c, st in states.items() if c not in hide and planner.is_due(st, day))
         if n:
-            out.append((f"reviews:{day}", f"{n} review{'s' * (n != 1)} due today"))
+            out.append((f"reviews:{day}", tn(n, "{n} review due today", "{n} reviews due today")))
     if on["exams"]:
         for a in planner._upcoming(vault, date.fromisoformat(day)):
             if not a["private"] and a["days"] in EXAM_DAYS:
-                when = "tomorrow" if a["days"] == 1 else f"in {a['days']} days"
                 name = (a["company"] or a["id"])[:60]
-                out.append((f"exam:{a['id']}:{a['date']}:{a['days']}", f"{name} test {when}"))
+                text = (t("{name} test tomorrow", name=name) if a["days"] == 1
+                        else t("{name} test in {days} days", name=name, days=a["days"]))
+                out.append((f"exam:{a['id']}:{a['date']}:{a['days']}", text))
     if on["letter"] and LETTER_HOURS[0] <= now.astimezone().hour < LETTER_HOURS[1]:
         from keepfold.browse import titles
         from keepfold.night import letter
-        if not titles.full_screen() and (text := letter.note(letter.build(vault, now))):
+        if not titles.full_screen() and (text := _letter_note(letter.build(vault, now))):
             out.append((f"letter:{day}", text))  # once a letter; a full screen waits
     return out
 
@@ -631,7 +651,8 @@ class Notifier:
             return
         failed = job.error is not None or (
             isinstance(job.result, dict) and job.result.get("ok") is False)
-        self.send(f"{job.name} {'failed' if failed else 'finished'}")
+        name = t(job.name)
+        self.send(t("{job} failed", job=name) if failed else t("{job} finished", job=name))
 
 
 # ---- the window and the tray -----------------------------------------------------------------
@@ -1059,7 +1080,7 @@ class Desktop:
 
     def capture_label(self) -> str:
         key = self.hotkey.label() if self.hotkey is not None else None
-        return f"Quick capture ({key})" if key else "Quick capture"
+        return t("Quick capture ({key})", key=key) if key else t("Quick capture")
 
     def change_hotkey(self) -> None:
         """app.hotkey changed: register it again now, and the tray's text follows."""
@@ -1123,6 +1144,8 @@ class Desktop:
             self.hide()
 
     def refresh_tray(self) -> None:
+        """Draw the tray menu's text again (after a setting or the language changes); a no-op
+        without a tray icon."""
         if self.tray is not None:
             self.tray.update_menu()
 
@@ -1221,13 +1244,13 @@ def _tray(d: Desktop):
     import pystray
     item = pystray.MenuItem
     icon = pystray.Icon("keepfold", _icon_image(), "Keepfold", pystray.Menu(
-        item("Open Keepfold", lambda: d.show(), default=True),
+        item(lambda _: t("Open Keepfold"), lambda: d.show(), default=True),
         item(lambda _: d.capture_label(), lambda: d.capture()),
-        item(SAVES, lambda: d.saves()),
-        item(autostart_label(), lambda: d.toggle_autostart(),
+        item(lambda _: t(SAVES), lambda: d.saves()),
+        item(lambda _: autostart_label(), lambda: d.toggle_autostart(),
              checked=lambda _: autostart_state()["enabled"]),
         pystray.Menu.SEPARATOR,
-        item("Quit", lambda: d.quit())))
+        item(lambda _: t("Quit"), lambda: d.quit())))
     if linux or sys.platform == "darwin":
         icon.run_detached()
     else:
@@ -1238,12 +1261,12 @@ def _tray(d: Desktop):
 def _window_menu(d: Desktop, menu) -> list:
     """With no tray, its items in the window's own menu (pywebview's `webview.menu`)."""
     return [menu.Menu("Keepfold", [
-        menu.MenuAction("Open Keepfold", d.show),
+        menu.MenuAction(t("Open Keepfold"), d.show),
         menu.MenuAction(d.capture_label(), d.capture),
-        menu.MenuAction(SAVES, d.saves),
+        menu.MenuAction(t(SAVES), d.saves),
         menu.MenuAction(autostart_label(), d.toggle_autostart),
         menu.MenuSeparator(),
-        menu.MenuAction("Quit", d.quit)])]
+        menu.MenuAction(t("Quit"), d.quit)])]
 
 
 def _webview():
