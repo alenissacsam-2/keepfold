@@ -83,4 +83,4 @@ A note you undid stays out of later runs.
 - Symlinks are skipped, and ignored folders and files are left out.
 - Note text that reads like an instruction is kept as plain data.
 
-These tests run on small hand-made files shaped like Basic Memory's export format (`tests/fixtures/memimport/basicmem/`), not on a real export from Basic Memory. If your export differs, tell us.
+These tests run on small hand-made files shaped like Basic Memory's export format (`tests/fixtures/memimport/basicmem/`), and on the real export named in "How well this is tested" above.

@@ -88,4 +88,4 @@ Something you changed since the import stays, and the undo message counts it. A 
 - Parametric or activation memories are skipped, and fields that look like secrets or scores are dropped.
 - A folder of JSON files is read file by file, and an unreadable file is skipped and counted.
 
-These tests run on small hand-made files shaped like MemOS's export format (`tests/fixtures/memimport/memos/`), not on a real export from MemOS. If your export differs, tell us.
+These tests run on small hand-made files shaped like MemOS's export format (`tests/fixtures/memimport/memos/`), and on the real export named in "How well this is tested" above.

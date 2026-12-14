@@ -90,4 +90,4 @@ An item you undid stays out of later runs.
 - Blank lines, lines that are not objects, lines with no value and bad JSON are counted and skipped, not fatal.
 - Text that reads like an instruction is kept as plain data, and NUL or lone-surrogate characters are cleaned out.
 
-These tests run on small hand-made files shaped like LangMem's export format (`tests/fixtures/memimport/langmem/`), not on a real export from LangMem. If your export differs, tell us.
+These tests run on small hand-made files shaped like LangMem's export format (`tests/fixtures/memimport/langmem/`), and on the real export named in "How well this is tested" above.

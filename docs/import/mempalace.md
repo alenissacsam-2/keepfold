@@ -83,4 +83,4 @@ keepfold import undo <batch>
 - Triples become claims, and a newer triple that starts when an older one ended supersedes it.
 - Only the palace's text is read: vector and closet rows are never read, and the source SQLite files are left untouched.
 
-These tests run on small hand-made files shaped like MemPalace's export format (`tests/fixtures/memimport/mempalace/`), not on a real export from MemPalace. If your export differs, tell us.
+These tests run on small hand-made files shaped like MemPalace's export format (`tests/fixtures/memimport/mempalace/`), and on the real export named in "How well this is tested" above.

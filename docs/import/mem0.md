@@ -77,4 +77,4 @@ A memory you undid stays out of later runs.
 - The records read from the fixtures match a checked-in golden file, and a single memory is read in any of its shapes.
 - The Mem0 fixtures import into the vault and undo cleanly.
 
-These tests run on small hand-made files shaped like Mem0's export format (`tests/fixtures/memimport/mem0/`), not on a real export from Mem0. If your export differs, tell us.
+These tests run on small hand-made files shaped like Mem0's export format (`tests/fixtures/memimport/mem0/`), and on the real export named in "How well this is tested" above.
