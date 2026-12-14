@@ -579,6 +579,7 @@ They use only made-up data in `tests/fixtures/` and temp folders.
 - Memory and disk use (beyond the snapshot size), the app's page load and the 3D brain's frame rate.
 - macOS and Linux: every time above comes from one Windows laptop. *(0.9.0)* Best for meaning's search scores are also checked on macOS (Apple silicon) and Ubuntu by a GitHub workflow anyone can run, and they match Windows.
 - Answer accuracy on LongMemEval and LoCoMo: those runs score retrieval only.
+- How memory does in each writing form (English, Hindi and Malayalam in both scripts, Chinese), for Keepfold and three rivals: [docs/benchmarks/forms.md](docs/benchmarks/forms.md).
 - Whether the study plan and readiness forecasts predict real test results.
 
 ## How Keepfold differs
