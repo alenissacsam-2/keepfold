@@ -588,9 +588,12 @@ def test_a_job_that_was_cancelled_reads_cancelled_and_is_not_an_error(tmp_path, 
     def stub(body, then=""):
         return {"op": "eval", "js": f"window.__stub['/api/job'] = {body}; {then}; 0", "skip": True}
     out = run_page(tmp_path, url + "#status", [
-        READY, FIRST_POLL, stub(_job(), look), until("document.querySelector('#jobline').dataset.state === 'running'"),
+        # a look sent while the page's first poll is in flight is dropped by design (initial polls do not queue), so each wait asks again
+        # until the line has the state (a macOS and a Windows runner lost the one look and sat idle)
+        READY, FIRST_POLL, stub(_job()),
+        until("(" + look + ", document.querySelector('#jobline').dataset.state === 'running')", 10000),
         stub(_job(running=False, cancellable=False, result={"ok": False, "cancelled": True})),
-        until("document.querySelector('#jobline').dataset.state === 'ended'", 3000), ev(JOBLINE), wait(300),
+        until("(" + look + ", document.querySelector('#jobline').dataset.state === 'ended')", 10000), ev(JOBLINE), wait(300),
         ev("[...document.querySelectorAll('[role=alert], .toast[data-type=error]')].map((e) => e.textContent).filter((t) => t)"),
     ], init=[STUB], limit=150)
     v = out["vals"]
@@ -880,13 +883,16 @@ def test_axe_finds_nothing_serious_in_the_folded_rail_the_job_line_a_toast_and_a
     state = lambda js: {"op": "eval", "js": js + "; 0", "skip": True}  # noqa: E731
     out = run_page(tmp_path, url + LAB, [
         until("!!document.querySelector('#st-toast')"), state(_axe_script()),
+        # Business fades in over 160 ms at boot: a mid-fade read blends its label with the ink and fails contrast on a slow runner
+        until_skip("[...document.querySelectorAll('.rail-biz')].every((e) => e.getAnimations().length === 0)"),
         ev(AXE_RUN),  # the rail open, Needs you counted, Business shown
         click(".rail-btn[aria-label='Fold the rail']"), wait(200), ev(AXE_RUN),  # folded: icon only, dot on the icon
         state("window.__stub['/api/job'] = " + _job(progress={"step": 3, "steps": 5, "label": "checking titles", "done": 42, "total": 100, "pct": 42, "overall": 48, "eta_s": 130})
               + "; document.dispatchEvent(new Event('visibilitychange'))"),
         until("document.querySelector('#jobline').hasAttribute('data-determinate')", 3000),
-        click("#st-toast"), wait(500), ev(AXE_RUN),  # a stepped job line and a toast
-        click("#st-error"), wait(500), ev(AXE_RUN),  # an error toast: every axe rule is on
+        # one toast and nothing left of the one it replaced (limit 1: the old one leaves aria-hidden with its close button still in the tree until its 160 ms out is done)
+        click("#st-toast"), until_skip("document.querySelectorAll('.toast').length === 1 && document.getAnimations().every((a) => !(a.effect.target && a.effect.target.closest && a.effect.target.closest('.toast')))"), ev(AXE_RUN),  # a stepped job line and a toast
+        click("#st-error"), until_skip("document.querySelectorAll('.toast').length === 1 && !document.querySelector('.toast[data-ending-style]') && document.getAnimations().every((a) => !(a.effect.target && a.effect.target.closest && a.effect.target.closest('.toast')))"), ev(AXE_RUN),  # an error toast: every axe rule is on
         click("#st-hold"), until("!!document.querySelector('.dialog')"), wait(600), ev(AXE_RUN),  # an open hold dialog
         key("Escape", "Escape", 27), wait(400), click(".toast-x"), wait(600),
         {"op": "viewport", "w": 320, "h": 700}, wait(400), ev(AXE_RUN),  # the top bar
@@ -971,10 +977,9 @@ def test_axe_finds_nothing_serious_in_the_tab_bar_and_the_open_more_sheet(tmp_pa
 
 def test_the_theme_color_metas_the_motion_durations_and_the_text_wrap_are_in_the_sources():
     web = ROOT / "web"
-    for f in ("index.html", "capture.html"):
+    for f in ("index.html", "capture.html", "dash.html"):  # R4 gave the dashboard the same ink bar
         t = (web / f).read_text(encoding="utf-8")
         assert '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#141414">' in t and '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0C0C0B">' in t
-    assert "theme-color" not in (web / "dash.html").read_text(encoding="utf-8")  # R4 owns the dashboard page
     theme = (SRC / "theme.css").read_text(encoding="utf-8")
     assert "--duration-drawer: 240ms" in theme and "--duration-sheet: 280ms" in theme and "--duration-sheet-out: 200ms" in theme
     assert "h1, h2, h3 { text-wrap: balance; }" in theme and "p { text-wrap: pretty; }" in theme
@@ -1043,7 +1048,8 @@ def test_the_space_slot_shows_only_for_a_business_with_more_than_one_space_and_t
     assert plain["vals"][1] is False  # not a business: hidden
     out = run_page(tmp_path, url + "#status", [
         READY, until("!!document.querySelector('.space-slot')"), ev("document.querySelector('.space-trigger').textContent"),
-        CTRL_K, until("!!document.querySelector('.apal')"), ev(TYPE % json.dumps("legal")), wait(200),
+        CTRL_K, until("!!document.querySelector('.apal')"), ev(TYPE % json.dumps("legal")),
+        until_skip("document.activeElement.classList.contains('apal-input') && (document.querySelector('.apal [role=option][aria-selected=true]') || {}).textContent?.includes('Legal')"),  # Enter runs the selected row from the input: wait until the dialog has focused it (a slow runner focuses it late) and the filter has put Legal on the row
         key("Enter", "Enter", 13), until("!document.querySelector('.apal')", 4000), wait(200),
         ev("[document.querySelector('.space-trigger').textContent, localStorage.getItem('keepfold-space')]"),
     ], init=[STUB, SPACES])

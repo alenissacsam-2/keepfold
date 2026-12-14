@@ -578,14 +578,14 @@ def llm_step(base, **kw):
 def test_local_model_step_runners_sizes_runner_choice_and_set_up(tmp_path, url, base):
     p = llm_step(base)
     out = page(tmp_path, url, sp(p, **{"/api/setup/install": {"job": True}, "/api/setup/model": {"job": True}}), [
-        act(OPEN_ALL), wait(700),
+        act(OPEN_ALL), wait(300), until_skip("document.getAnimations().every((a) => a.playState !== 'running' || !isFinite(a.effect.getComputedTiming().endTime))"),
         ev(RO("#step-llm")), ev("[...document.querySelectorAll('#step-llm .pre pre')].map((x) => x.textContent)"),
         ev("[...document.querySelectorAll('#step-llm [role=radio]')].map((r) => [r.dataset.id, r.getAttribute('aria-checked')])"),
         ev("[document.querySelector('#step-llm .btn-primary').textContent, document.querySelector('#step-llm .btn-primary').disabled, document.querySelector('#step-llm .btn-primary').getAttribute('aria-describedby'), document.querySelector('#m-help').textContent]"),
-        click("#step-llm .more-trigger"), wait(400), ev("[...document.querySelectorAll('#m-more [role=radio]')].map((r) => r.textContent)"),
-        click("[data-id='9b']"), wait(300), ev("[document.querySelector('#step-llm .btn-primary').textContent, document.querySelector(\"[data-id='9b']\").getAttribute('aria-checked')]"),
-        click("#step-llm .more-trigger"), wait(400), ev("[document.querySelector(\"[data-id='2b']\").getAttribute('aria-checked'), !!document.querySelector('#m-more')]"),  # closing it puts the 2B back
-        click("#step-llm .srow .btn"), wait(300), ev("window.__posts"),
+        click("#step-llm .more-trigger"), until_skip("document.querySelectorAll('#m-more [role=radio]').length === 2"), ev("[...document.querySelectorAll('#m-more [role=radio]')].map((r) => r.textContent)"),
+        click("[data-id='9b']"), until_skip("document.querySelector(\"[data-id='9b']\").getAttribute('aria-checked') === 'true'"), ev("[document.querySelector('#step-llm .btn-primary').textContent, document.querySelector(\"[data-id='9b']\").getAttribute('aria-checked')]"),
+        click("#step-llm .more-trigger"), until_skip("!document.querySelector('#m-more')"), ev("[document.querySelector(\"[data-id='2b']\").getAttribute('aria-checked'), !!document.querySelector('#m-more')]"),  # closing it puts the 2B back
+        click("#step-llm .srow .btn"), until_skip("window.__posts.length > 0"), ev("window.__posts"),
     ])
     clean(out)
     v = out["v"]
@@ -601,8 +601,8 @@ def test_local_model_step_runners_sizes_runner_choice_and_set_up(tmp_path, url, 
     # a runner found: Set up is on, and posts the model and the runner
     q = llm_step(base, runner={"done": True, "ollama": {"found": True, "serving": True, "state": "running"}})
     out = page(tmp_path, url, sp(q, **{"/api/setup/model": {"job": True}}), [
-        act(OPEN_ALL), wait(700), ev("[document.querySelector('#step-llm .btn-primary').disabled, document.querySelector('#m-help').textContent, document.querySelector('[data-id=lmstudio]').hasAttribute('data-disabled'), document.querySelector('[data-id=ollama]').getAttribute('aria-checked')]"),
-        click("#step-llm .btn-primary"), wait(300), ev("window.__posts"),
+        act(OPEN_ALL), wait(300), until_skip("document.getAnimations().every((a) => a.playState !== 'running' || !isFinite(a.effect.getComputedTiming().endTime))"), ev("[document.querySelector('#step-llm .btn-primary').disabled, document.querySelector('#m-help').textContent, document.querySelector('[data-id=lmstudio]').hasAttribute('data-disabled'), document.querySelector('[data-id=ollama]').getAttribute('aria-checked')]"),
+        click("#step-llm .btn-primary"), until_skip("window.__posts.length > 0"), ev("window.__posts"),
     ])
     clean(out)
     assert out["v"][0] == [False, "Downloads it here with progress (Cancel stops it), then sends one made-up sentence and turns the local model on when it answers.", True, "true"]
@@ -907,10 +907,10 @@ def test_screen_four_prompts_tick_from_xray_calls_after_it_opened_and_finish_app
 def test_the_guide_waits_for_another_dialog_and_opens_when_it_closes(tmp_path, url, base):
     """test_app_js.py :1327: the guide does not open over another dialog (a confirm); it opens once that one closes."""
     p = wg_variant(base, vault=1)
-    late = "(o) => new Promise((r) => setTimeout(() => r({welcome_done: false, vault: false}), 1200))"
+    late = "(o) => new Promise((r) => { const t = setInterval(() => { if (window.__go) { clearInterval(t); r({welcome_done: false, vault: false}); } }, 50); })"  # answers once the test lets it: a fixed delay lost the race on a slow runner
     init = [*wg_init(p, SET), fnstub("/api/app/welcome", late)]
     out = run_page(tmp_path, url + "#shell-story", [READY, until("!!document.querySelector('#st-confirm')", 8000), click("#st-confirm"), until("!!document.querySelector('.dialog')"),
-                                                    wait(2200), ev("[!!document.querySelector('#welcome'), !!document.querySelector('.dialog')]"),
+                                                    ev("window.__go = true; 0"), wait(2200), ev("[!!document.querySelector('#welcome'), !!document.querySelector('.dialog')]"),
                                                     key("Escape", "Escape", 27), wait(1500), ev("[!!document.querySelector('#welcome'), !!document.querySelector('.dialog')]")], init=init, limit=150)
     clean(out)
     assert out["vals"][-2:] == [[False, True], [True, False]]
@@ -1059,7 +1059,7 @@ def test_no_animation_runs_after_the_open_the_step_slide_the_fold_or_the_close_u
 def test_the_slide_and_the_fold_run_and_finish_when_motion_is_allowed(tmp_path, url, base):
     p = wg_variant(base, vault=1)
     out = wg_page(tmp_path, url, p, [
-        NEXT, wait(60), ev("[document.querySelector('.wg-slide').dataset.dir, getComputedStyle(document.querySelector('.wg-slide')).animationName, document.getAnimations().length > 0]"), until_skip("document.getAnimations().length === 0", 5000), ev("document.getAnimations().map((a) => a.animationName || a.transitionProperty)"),
+        NEXT, wait(60), ev("[document.querySelector('.wg-slide').dataset.dir, getComputedStyle(document.querySelector('.wg-slide')).animationName, document.getAnimations().length > 0]"), until_skip("!document.getAnimations().some((a) => (a.animationName || '').startsWith('wg-'))", 5000), ev("document.getAnimations().map((a) => a.animationName || a.transitionProperty).filter((n) => n.startsWith('wg-'))"),  # the mascot beside the title idles forever (mk-i-*) by design: only the slide must finish
         BACK, wait(60), ev("document.querySelector('.wg-slide').dataset.dir"),
     ])
     clean(out)

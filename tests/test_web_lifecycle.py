@@ -29,6 +29,7 @@ from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     live,
     run_page,
     until,
+    until_skip,
     url,
     wait,
 )
@@ -126,7 +127,9 @@ def test_every_rail_section_opens_its_own_screen(tmp_path, url):
 def test_a_toast_held_near_its_end_keeps_at_least_one_second_after_it_is_let_go(tmp_path, url):
     out = run_page(tmp_path, url + LAB, [
         until("!!document.querySelector('#st-toast')"), FIRST_POLL,
-        ev("window.__t0 = performance.now(); 0"), click("#st-toast"), wait(1900), {"op": "move", "sel": ".toast"},
+        ev("window.__t0 = 0; 0"), click("#st-toast"),
+        # the age is counted from the first frame the toast is seen, not from the click (which waits for the button to settle: 0.6 s on a loaded box)
+        until_skip("(window.__t0 = window.__t0 || performance.now(), !!document.querySelector('.toast'))"), until_skip("performance.now() - window.__t0 >= 1900"), {"op": "move", "sel": ".toast"},
         ev("performance.now() - window.__t0"),  # "Saved." lasts 2.65 s: under a second is left here
         wait(1500), ev(TOASTS),  # held: still there
         ev("window.__t1 = performance.now(); 0"), {"op": "moveaway"}, until("!document.querySelector('.toast')", 5000),

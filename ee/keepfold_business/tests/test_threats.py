@@ -240,7 +240,8 @@ def test_t3_protocol_text_per_user(world):
 
 # ---- t4: stale authorization -----------------------------------------------------------------
 
-def refused_fast(m: Mcp, limit: float = 1.0) -> float:
+# the refusal takes 10-35 ms on a quiet box; a loaded Windows runner took 1.06 s
+def refused_fast(m: Mcp, limit: float = 3.0) -> float:
     t0 = time.monotonic()
     out = m.call("keepfold_find", query="anything")
     dt = time.monotonic() - t0
