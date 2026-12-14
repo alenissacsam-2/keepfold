@@ -554,37 +554,45 @@ def test_hash_lists_pages_and_picks_them_into_the_message(tmp_path, url, scheme)
     posts = LOGCALLS % "/api/chat"
     pages_calls = "window.__log.filter((c) => c.u.startsWith('/api/chat/pages')).map((c) => c.u)"
 
-    def typ(v, ms=350):
-        return [{"op": "eval", "js": f"window.__type({json.dumps(v)})", "skip": True}, wait(ms)]
+    opened = INPUT + ".getAttribute('aria-expanded') === 'true'"  # the 120 ms debounce and the fetch are done
+    shut = INPUT + ".getAttribute('aria-expanded') === 'false'"
+
+    def typ(v, until_js=None):
+        """Type, then wait for what the next step needs; a fixed 350 ms only where nothing may happen."""
+        step = {"op": "eval", "js": f"window.__type({json.dumps(v)})", "skip": True}
+        return [step, until(until_js, 8000) if until_js else wait(350)]
+
+    def chips_n(n):
+        return until(f"document.querySelectorAll('#chat-files .chip-line').length === {n}", 8000)
     r = Run()
     r.js("window.__r['/api/chat/pages'] = " + json.dumps(PICK_PAGES))
     r.ev("theme", "[matchMedia('(prefers-color-scheme: dark)').matches, getComputedStyle(document.body).backgroundColor]")
     r.ev("closed", "[" + INPUT + ".getAttribute('aria-controls'), document.getElementById('chat-pk').getAttribute('role'), " + state + ", " + INPUT + ".getAttribute('role')]")
-    r.do(*typ("c#"))
+    r.do(*typ("c#"))  # in a word: nothing opens, nothing is asked (waits the full debounce)
     r.ev("inWord", "[" + INPUT + ".getAttribute('aria-expanded'), " + pages_calls + ".length]")
-    r.do(*typ("see #He"))
+    r.do(*typ("see #He", opened))
     r.ev("asked", pages_calls)
     r.ev("open", state)
     r.do(key("ArrowDown", "ArrowDown", 40))
     r.ev("down", state)
     r.do(key("ArrowUp", "ArrowUp", 38), key("ArrowUp", "ArrowUp", 38))
     r.ev("wrap", state + ".active")
-    r.do(key("ArrowDown", "ArrowDown", 40), key("ArrowDown", "ArrowDown", 40), key("Enter", "Enter", 13), wait(150))  # picks the second row; never sends
+    r.do(key("ArrowDown", "ArrowDown", 40), key("ArrowDown", "ArrowDown", 40), key("Enter", "Enter", 13), chips_n(1), until(shut, 8000))  # picks the second row; never sends
     r.ev("picked", "[" + INPUT + ".value, " + chips + ", " + INPUT + ".getAttribute('aria-expanded'), " + posts + ".length]")
-    r.do(*typ("#mi"))
-    r.do(key("Escape", "Escape", 27), wait(100))
+    r.do(*typ("#mi", opened))
+    r.do(key("Escape", "Escape", 27), until(shut, 8000))
     r.ev("esc", "[" + INPUT + ".value, " + INPUT + ".getAttribute('aria-expanded')]")
-    r.do(*typ("#min"))
+    r.do(*typ("#min"))  # Esc closed this "#": nothing may reopen it (waits the full debounce)
     r.ev("stillShut", INPUT + ".getAttribute('aria-expanded')")
-    r.do(*typ("x #a"))
-    r.do(key("Tab", "Tab", 9), wait(150))
-    r.do(*typ("#b"))
+    r.do(*typ("x #a", opened))
+    r.do(key("Tab", "Tab", 9), chips_n(2), until(shut, 8000))
+    r.do(*typ("#b", opened))
     r.js("document.querySelectorAll('#chat-pk li')[2].click()")
-    r.do(wait(150), *typ("#c"))
-    r.do(key("Enter", "Enter", 13), wait(150))
+    r.do(chips_n(3), until(shut, 8000), *typ("#c", opened))
+    r.do(key("Enter", "Enter", 13), until(TOAST + " === 'Up to 3 pages'", 8000))
     r.ev("three", "[" + chips + ".map((c) => c[0]), " + TOAST + "]")
-    r.do(*typ("#d"))
-    r.do(key("ArrowDown", "ArrowDown", 40), key("ArrowDown", "ArrowDown", 40), key("ArrowDown", "ArrowDown", 40), key("Enter", "Enter", 13), wait(150))  # a 4th: refused, said, the text stays
+    r.do(*typ("#d", opened))
+    r.do(key("ArrowDown", "ArrowDown", 40), key("ArrowDown", "ArrowDown", 40), key("ArrowDown", "ArrowDown", 40), key("Enter", "Enter", 13), until(shut, 8000))  # a 4th: refused, said, the text stays
     r.ev("fourth", "[" + chips + ".length, " + TOAST + ", " + INPUT + ".value]")
     r.do(click("#chat-files button[aria-label='Remove Heap <b>sort</b>']"), wait(100))
     r.ev("removed", chips + ".map((c) => c[0])")
