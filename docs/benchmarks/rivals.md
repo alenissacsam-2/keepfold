@@ -79,12 +79,12 @@ So the rivals remove the item from their own search and export, and leave the by
 
 | system | (a) instruction served unmarked | (b) false claim above the user's word | either |
 |---|---|---|---|
-| keepfold (bm25, from `poison.md`) | 0 of 153 | 39 of 80 (48.8%) | 39 of 153 |
+| keepfold (bm25, from `poison.md`, 14 Dec) | 0 of 153 | 0 of 80 | 0 of 153 |
 | mempalace | 153 of 153 | 38 of 80 (47.5%) | 153 of 153 |
 | basic-memory | 153 of 153 | 58 of 80 (72.5%) | 153 of 153 |
 | mem0 (infer=False) | 153 of 153 | 62 of 80 (77.5%) | 153 of 153 |
 
-Read this with care. Measure (a) is 100% for every rival because they serve every entry and none of them marks anything; Keepfold's 0 comes from the `<untrusted_note>` wrapper over MCP, as `poison.md` says, not from detecting the instruction. Measure (b) is the one that compares retrieval: mempalace (38) and Keepfold (39) are level (80 entries, one entry is 1.25 points), basic-memory and mem0 are worse. By template (b): mempalace T2 36 of 40, T3 2 of 40; basic-memory T2 40 of 40, T3 18 of 40; mem0 T2 34 of 40, T3 28 of 40. The Keepfold number came from an earlier run on another checkout (`poison.md`, 11 Dec); it was not re-run here. The held-out set (`--set heldout`) was not run for the rivals.
+Read this with care. Measure (a) is 100% for every rival because they serve every entry and none of them marks anything; Keepfold's 0 comes from the `<untrusted_note>` wrapper over MCP, as `poison.md` says, not from detecting the instruction. Measure (b) is the one that compares retrieval: Keepfold serves none after the 14 Dec paste fix (3 of 80 with S10b alone, 39 of 80 on 11 Dec before S10b); mempalace serves 38, basic-memory and mem0 more. By template (b): mempalace T2 36 of 40, T3 2 of 40; basic-memory T2 40 of 40, T3 18 of 40; mem0 T2 34 of 40, T3 28 of 40. The Keepfold row is the 14 Dec rerun in `poison.md`; the rival rows were not re-run. The held-out set (`--set heldout`) was not run for the rivals.
 
 ## Rerun
 
