@@ -4,6 +4,10 @@ Supermemory's v3 and v4 APIs end on 31 Dec 2026. Take your export from the v5 ro
 
 Keepfold reads files only. It never talks to Supermemory and never sees your API key. You make a folder of files with `curl` in your own shell, then point Keepfold at the folder.
 
+## How well this is tested
+
+This import is tested on hand-written files only. We wrote them from Supermemory's docs and source code, not from a real export. A real export may carry fields this guide does not name, so check the Review list after you import. If an import misses something, open an issue that describes what was missed; never attach your real export. Details: [migration benchmark](../benchmarks/migration.md#tested-on-a-real-export).
+
 ## What moves over
 
 | In Supermemory | In Keepfold |

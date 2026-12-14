@@ -4,6 +4,10 @@ Zep keeps its graph in Zep's cloud, and Graphiti keeps it in a graph database yo
 
 Keepfold reads files only. It never talks to Zep or to your database and never sees your API key. You make the dump yourself, then point Keepfold at it.
 
+## How well this is tested
+
+This import is tested on hand-written files only. We wrote them from Zep and Graphiti's docs and source code, not from a real export, because it needs a graph database and an AI model to store anything. A real export may carry fields this guide does not name, so check the Review list after you import. If an import misses something, open an issue that describes what was missed; never attach your real export. Details: [migration benchmark](../benchmarks/migration.md#tested-on-a-real-export).
+
 ## What moves over
 
 | In Zep or Graphiti | In Keepfold |

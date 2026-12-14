@@ -4,6 +4,10 @@ LangMem keeps memories in a LangGraph Store, a database your own app opens. The 
 
 Keepfold reads files only. It never talks to your Store or its database and never sees your keys. It never reads embeddings or search scores.
 
+## How well this is tested
+
+We made a real export with langmem 0.0.30, using made-up data, and the tests check this import against it. A newer version of LangMem may write its files differently. If an import misses something, open an issue that describes what was missed; never attach your real export. Details: [migration benchmark](../benchmarks/migration.md#tested-on-a-real-export).
+
 ## What moves over
 
 | In your Store | In Keepfold |

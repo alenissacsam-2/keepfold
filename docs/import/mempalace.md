@@ -4,6 +4,10 @@ MemPalace keeps a "palace" as a folder on your own computer. Point Keepfold at t
 
 Keepfold reads files only. It never runs MemPalace or Chroma, and it never reads vectors or embeddings. Your palace is never changed.
 
+## How well this is tested
+
+We made a real export with mempalace 3.12.0, using made-up data, and the tests check this import against it. A newer version of MemPalace may write its files differently. If an import misses something, open an issue that describes what was missed; never attach your real export. Details: [migration benchmark](../benchmarks/migration.md#tested-on-a-real-export).
+
 ## What moves over
 
 | In MemPalace | In Keepfold |

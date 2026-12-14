@@ -4,6 +4,10 @@ Cognee can write what it knows as a COGX archive: a folder of JSON Lines files, 
 
 Keepfold reads files only. It never talks to Cognee, never sees your keys, and never extracts the zip to disk. It never reads `permissions.json`, which holds user emails and password hashes.
 
+## How well this is tested
+
+This import is tested on hand-written files only. We wrote them from Cognee's docs and source code, not from a real export. A real export may carry fields this guide does not name, so check the Review list after you import. If an import misses something, open an issue that describes what was missed; never attach your real export. Details: [migration benchmark](../benchmarks/migration.md#tested-on-a-real-export).
+
 ## What moves over
 
 | In Cognee | In Keepfold |

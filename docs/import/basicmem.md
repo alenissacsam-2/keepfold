@@ -4,6 +4,10 @@ Basic Memory keeps your notes as Markdown files in a folder on your own computer
 
 Keepfold reads files only. It never runs Basic Memory, never reads its SQLite index, and never changes your notes.
 
+## How well this is tested
+
+We made a real export with basic-memory 1.1.0, using made-up data, and the tests check this import against it. A newer version of Basic Memory may write its files differently. If an import misses something, open an issue that describes what was missed; never attach your real export. Details: [migration benchmark](../benchmarks/migration.md#tested-on-a-real-export).
+
 ## What moves over
 
 | In Basic Memory | In Keepfold |
