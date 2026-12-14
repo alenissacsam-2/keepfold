@@ -284,7 +284,7 @@ def test_night_proposals_are_diff_cards_with_why_and_sources_as_text(tmp_path, u
     assert n["tags"] == [[], []]  # no img, a or b: the hostile text made no element
     assert n["style"] == ["line-through", "2px", "solid"]
     assert n["posted"] == [["/api/review/night", {"pid": "p1", "answer": "create"}]]
-    assert n["after"][0] == "0" and n["after"][1].startswith("Nothing from your chats yet.")
+    assert n["after"][0] == "0" and n["after"][1] == "That was the last one. Nothing more waits here."
     assert n["toast"] == ["Created."]
     clean(out)
 

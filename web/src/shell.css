@@ -63,7 +63,7 @@ h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .btn-primary { background: var(--color-ink); color: var(--color-eye); }
 .btn-secondary { background: transparent; color: var(--color-ink); border-color: var(--color-edge); }
 .btn-quiet { background: transparent; color: var(--color-ink); text-decoration: underline; }
-.btn-busy { width: 0; opacity: 0; margin-left: -8px; transition: opacity var(--duration-icon), width var(--duration-icon); }
+.btn-busy { width: 0; opacity: 0; margin-left: -8px; transition: opacity var(--duration-icon); }
 .btn[aria-busy="true"] .btn-busy { width: 16px; opacity: 1; animation: btn-spin 1s linear infinite; }
 @keyframes btn-spin { to { transform: rotate(360deg); } }
 .hold { overflow: hidden; }

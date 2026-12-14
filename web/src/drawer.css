@@ -56,10 +56,10 @@
 /* the shared indicator: the pulled-out plate, placed by Rail.tsx from the current item's box. Instant until first paint (no data-ready),
    200 ms ease-out when a pointer moved it, none when a key did. */
 .rail-ind {
-  position: absolute; z-index: 0; left: var(--x, 0); top: var(--y, 0); width: var(--w, 0); height: var(--h, 0); opacity: 0; pointer-events: none;
+  position: absolute; z-index: 0; left: 0; top: 0; translate: var(--x, 0) var(--y, 0); width: var(--w, 0); height: var(--h, 0); opacity: 0; pointer-events: none;
   border-radius: var(--radius-drawer); background: light-dark(var(--color-greige-2), #3a352f); box-shadow: var(--shadow-drawer), 0 6px 12px -6px rgb(0 0 0 / 0.6);
 }
-.rail-ind[data-ready] { transition: left 200ms var(--ease-fold), top 200ms var(--ease-fold), width 200ms var(--ease-fold), height 200ms var(--ease-fold); }
+.rail-ind[data-ready] { transition: translate 200ms var(--ease-fold); }
 html[data-input="key"] .rail-ind[data-ready] { transition: none; }
 .rail[data-folded="true"] .rail-ind { border-radius: var(--radius-control); }
 .space-slot { flex: none; }
