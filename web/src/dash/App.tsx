@@ -11,7 +11,7 @@ import Rail from './Rail';
 import TabBar from './TabBar';
 import { installKeys } from './keys';
 import { openPalette } from './layers';
-import { show, useRoute, useSections } from './route';
+import { route, show, useRoute, useSections } from './route';
 import { TITLES, type Section } from './sections';
 import { boot, dash } from './store';
 import Brain from './brain/Brain';
@@ -19,6 +19,7 @@ import Help from './home/Help';
 import Home from './home/Home';
 import Ideas from './ideas/Ideas';
 import Library from './library/Library';
+import { readerBus } from './reader/bus';
 import Reader from './reader/Reader';
 import Study from './study/Study';
 import Timeline from './timeline/Timeline';
@@ -80,6 +81,18 @@ export default function DashApp() {
     void boot();
     return installKeys(() => list.current);
   }, []);
+  // the desktop's quick capture box opens a hit as /?t=…#read=<id> (G31): the reader opens once the pages are in
+  const loaded = !!home;
+  useEffect(() => {
+    const m = loaded && /^#read=(.+)$/.exec(location.hash);
+    if (!m) return;
+    try {
+      readerBus.open(decodeURIComponent(m[1]));
+    } catch {
+      /* a bad escape: no page */
+    }
+    history.replaceState(null, '', '#' + route.get().current);
+  }, [loaded]);
   return (
     <Tooltip.Provider>
       <ToastProvider>

@@ -264,6 +264,94 @@ def test_esc_and_losing_focus_hide_and_the_text_stays(tmp_path, url):
     assert by["kept"] == "kept"
 
 
+# ---- the ? line: search what was saved (G31) ----
+
+# the recall, size and open calls answered on the page; a hostile title and excerpt come back as text
+RECALL = r"""{
+const r0 = window.__reply;
+const day = (n) => { const d = new Date(Date.now() - n * 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+window.__reply = (p, b) => p === '/api/capture/recall'
+  ? {json: {hits: b.q.includes('nothing') ? [] : [
+      {id: 'evil', title: '<img src=x onerror=window.__pwn=1>', excerpt: 'First <b>excerpt</b>', day: day(0), origin: 'you wrote'},
+      {id: 'two', title: 'Second page', excerpt: 'Second excerpt', day: day(3), origin: 'imported'},
+      {id: 'three', title: 'Third page', excerpt: 'Third excerpt', day: '2020-12-12', origin: 'an AI wrote'}]}}
+  : p === '/api/capture/size' ? {json: {sized: true}}
+  : p === '/api/capture/open' ? {json: {opened: true}} : r0(p, b);
+}"""
+LIST = "document.getElementById('cap-list')"
+SHOWN = f"!{LIST}.hidden"
+OPTS = f"[...{LIST}.querySelectorAll('[role=option]')].map((o) => [o.id, o.getAttribute('aria-selected'), [...o.children].map((c) => c.textContent)])"
+COMBO = "(i => [i.getAttribute('role'), i.getAttribute('aria-expanded'), i.getAttribute('aria-controls'), i.getAttribute('aria-activedescendant')])(document.getElementById('cap'))"
+DOWN = key("ArrowDown", "ArrowDown", 40)
+ARROW_UP = key("ArrowUp", "ArrowUp", 38)
+HELP = "Enter shows what you saved about it. Esc closes."
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_question_mark_line_lists_what_was_saved_and_enter_opens_one(tmp_path, url):
+    out = go(tmp_path, url, [
+        ("hint", TYPE("?zebra")), ("saves_none", ev(POSTS)),
+        ENTER, until(SHOWN),
+        ("said", ev(HINT)), ("rows", ev(OPTS)), ("combo", ev(COMBO)), ("role", ev(f"[{LIST}.getAttribute('role'), {LIST}.getAttribute('aria-label')]")),
+        ("text_only", ev(f"[{LIST}.querySelectorAll('img, b').length, window.__pwn === undefined, {LIST}.querySelector('.cap-t').textContent]")),
+        ("sized", ev(POSTS)),
+        DOWN, ("one", ev(COMBO)), DOWN, DOWN, DOWN, ("clamped", ev(COMBO)), ARROW_UP, ("up", ev(COMBO)), ("sel", ev(OPTS)),
+        ENTER, until(f"{LIST}.hidden"),
+        ("posts", ev(POSTS)), ("after", ev(COMBO)), ("kept", ev("document.getElementById('cap').value")),
+    ], init=[RECALL])
+    by = out["by"]
+    assert by["hint"] == HELP and by["saves_none"] == []
+    assert by["said"][1] == "cap-hint" and by["said"][0] == "3 saved pages match. Up and Down choose, Enter opens, Esc closes."
+    assert [r[0] for r in by["rows"]] == ["cap-o0", "cap-o1", "cap-o2"] and [r[1] for r in by["rows"]] == ["true", "false", "false"]
+    # title, then meta (the day in words, then where it came from), then the excerpt; markup is text
+    assert by["rows"][0][2] == ["<img src=x onerror=window.__pwn=1>", "today · you wrote", "First <b>excerpt</b>"]
+    assert by["rows"][1][2][1] == "3 days ago · imported" and by["rows"][2][2][1] == "12 Dec 2020 · an AI wrote"
+    assert by["combo"] == ["combobox", "true", "cap-list", "cap-o0"] and by["role"] == ["listbox", "Pages you saved"]
+    assert by["text_only"] == [0, True, "<img src=x onerror=window.__pwn=1>"]
+    assert [p[0] for p in by["sized"]] == ["/api/capture/recall", "/api/capture/size"] and by["sized"][0][1] == {"q": "zebra"}
+    assert by["sized"][1][1]["h"] >= 120 and by["sized"][0][2] and by["sized"][0][2] == by["sized"][1][2]
+    assert by["one"][3] == "cap-o1" and by["clamped"][3] == "cap-o2" and by["up"][3] == "cap-o1"
+    assert [r[1] for r in by["sel"]] == ["false", "true", "false"]
+    assert [p[0] for p in by["posts"]] == ["/api/capture/recall", "/api/capture/size", "/api/capture/open"] and by["posts"][2][1] == {"id": "two"}
+    assert by["after"] == [None, None, None, None] and by["kept"] == "?zebra"  # the list is gone, the text stays as after Esc
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_editing_or_esc_clears_the_list_nothing_found_is_said_and_a_bare_question_mark_asks_nothing(tmp_path, url):
+    out = go(tmp_path, url, [
+        TYPE("?"), ENTER, wait(150), ("bare", ev(POSTS)),
+        TYPE("?nothing"), ENTER, until("document.getElementById('cap-hint').textContent.startsWith('Nothing')"),
+        ("none", ev(f"[{HINT}, {SHOWN}]")), TYPE("?zebra"), ("typed", ev(HINT)),
+        ENTER, until(SHOWN), TYPE("?zebr"), ("edited", ev(f"[{SHOWN}, {COMBO}]")), ("hint_back", ev(HINT)),
+        ENTER, until(SHOWN), ESC, wait(100), ("esc", ev(f"[{SHOWN}, {COMBO}]")), ("kept", ev("document.getElementById('cap').value")),
+        ENTER, until(SHOWN), ("again", ev(f"{LIST}.children.length")),
+        ev("window.dispatchEvent(new Event('blur'))"), wait(100), ("blur", ev(SHOWN)),
+        ("sizes", ev("window.__posts.filter((p) => p[0] === '/api/capture/size').map((p) => p[1].h > 0)")),
+    ], init=[RECALL])
+    by = out["by"]
+    assert by["bare"] == []  # "?" alone asks nothing
+    assert by["none"][0][0] == "Nothing saved matches that yet." and by["none"][1] is False
+    assert by["typed"][0] == HELP and by["hint_back"][0] == "Enter shows what you saved about it. Esc closes."
+    assert by["edited"][0] is False and by["edited"][1] == [None, None, None, None]  # editing clears the rows
+    assert by["esc"][0] is False and by["kept"] == "?zebr" and by["again"] == 3 and by["blur"] is False
+    assert by["sizes"] == [True, False, True, True]  # up for the rows, back to the base when an edit clears them (Esc and blur: the app shrinks it as it hides)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_list_moves_nothing_under_reduced_motion_and_a_plain_line_is_still_saved(tmp_path, url):
+    out = go(tmp_path, url, [
+        TYPE("?zebra"), ENTER, until(SHOWN), DOWN, wait(100), ("anims", ev("document.getAnimations().length")),
+        ("transition", ev(f"getComputedStyle({LIST}.querySelector('.cap-opt')).transitionDuration")),
+        TYPE("call mom"), ENTER, OK, ("saved", ev(HINT)),
+    ], init=[RECALL], reduced=True)
+    by = out["by"]
+    assert by["anims"] == 0 and by["transition"] == "0s"
+    assert by["saved"][0] == SAID and by["saved"][1] == "cap-hint ok"
+
+
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_a_real_line_is_saved_through_the_app(tmp_path, url):
@@ -322,6 +410,7 @@ STATES = {
     "idle": READY,
     "typed": "(() => { const i = document.getElementById('cap'); if (!i) return false; i.value = '//fact: I live in Kochi'; i.dispatchEvent(new Event('input')); return document.getElementById('cap-hint').textContent.includes('(//fact)'); })()",
     "saved": "(() => { " + FREEZE + FETCH % ('{kind: "journal", said: "Added to today’s journal 14:05"}', 200) + SAVE + " return document.getElementById('cap-hint').classList.contains('ok'); })()",
+    "listed": "(() => { if (!window.__listed) { window.__listed = 1; window.fetch = (u) => Promise.resolve(new Response(JSON.stringify({hits: [{id: 'a', title: 'Array basics', excerpt: 'Two pointers walk the array', day: '2026-12-12', origin: 'you wrote'}, {id: 'b', title: 'Sorting', excerpt: 'Merge sort', day: '2026-12-01', origin: 'imported'}]}), {status: 200})); } const i = document.getElementById('cap'); if (!i) return false; if (!document.querySelector('#cap-list:not([hidden])')) { i.value = '?array'; i.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', cancelable: true})); } return !!document.querySelector('#cap-list:not([hidden]) [role=option]'); })()",
     "refused": "(() => { " + FREEZE + FETCH % ('{error: "//fact line: refused"}', 400) + REFUSE + " return document.getElementById('cap-hint').classList.contains('bad'); })()",
 }
 

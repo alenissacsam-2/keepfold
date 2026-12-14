@@ -883,3 +883,17 @@ def test_dl2_the_library_chip_and_the_reader_chip_draw_the_same_dot_and_an_unfil
     out = run(tmp_path, url, [*LIBTAB, E("ring", f"({pick})('#ltable tbody tr .lib-topic .rdot')")], init=app())  # no slot: the unfiled ring
     ring = out["by"]["ring"]
     assert ring[0] == "rdot rdot-none" and ring[2] != "0px" and ring[1] == "rgba(0, 0, 0, 0)"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_quick_capture_boxs_hit_opens_the_reader_from_the_address(tmp_path, url):
+    # G31: the desktop app loads /?t=…#read=<id>; the reader opens once the pages are in, the address goes back to a section
+    out = run(tmp_path, url + "#read=notes%2Fseries", [
+        until(RDR), E("h2", RH2 + ".textContent"), E("body", READER), E("hash", "location.hash"), ESC, U("closed", "!" + RDR),
+        {"op": "goto", "url": url + "#read=nope"}, READY, wait(400), E("none", RDR), E("hash2", "location.hash"),
+    ], init=[STUB, serve(rich_home()) + HOME_APP + BRAIN_APP])
+    v = out["by"]
+    assert v["h2"] == "Series" and v["body"] == "notes/series" and v["hash"] == "#home"
+    assert v["none"] is False and v["hash2"] == "#home"  # an id that is not there opens nothing
+    clean(out)

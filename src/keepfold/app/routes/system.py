@@ -425,3 +425,22 @@ class SystemRoutes:
     def capture_hide(self, body: dict) -> dict:
         """The capture box's Esc, a saved line, or the box losing focus."""
         return {"hidden": self.desktop is not None and self.desktop.hide_box()}
+
+    def capture_size(self, body: dict) -> dict:
+        """The capture box grows to `h` CSS px (its listed hits) or shrinks back; the top edge
+        stays. {sized}: False in the browser app or where the window cannot resize (the page's
+        own list then scrolls)."""
+        h = body.get("h")
+        if not isinstance(h, int) or isinstance(h, bool):
+            raise ValueError("h must be a whole number of pixels.")
+        return {"sized": self.desktop is not None and self.desktop.size_box(h)}
+
+    def capture_open(self, body: dict) -> dict:
+        """The box's Enter on a hit: the box hides, the app's window opens on that page."""
+        pid = body.get("id")
+        if not isinstance(pid, str) or not pid or len(pid) > 200:
+            raise ValueError("Pick a page.")
+        if self.desktop is None:
+            return {"opened": False}
+        self.desktop.hide_box()
+        return {"opened": self.desktop.open_page(pid)}

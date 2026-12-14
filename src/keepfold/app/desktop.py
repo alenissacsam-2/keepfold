@@ -96,6 +96,7 @@ GNOME_KB = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/kee
 HOTKEY_NOTE = ("The quick capture key works on GNOME. On this desktop, add a keyboard shortcut "
                "in its settings that runs: keepfold capture")
 BOX = (560, 120)  # the quick-capture box, CSS px
+BOX_MAX = 440  # its height with the `?` hits listed
 # `--smoke` (release-apps.yml): wait this long for the page to load, then keep the window up this
 # long for CI's screenshot
 SMOKE_LOAD_S, SMOKE_SHOW_S = 60, 15
@@ -906,20 +907,26 @@ class Desktop:
         self.app, self.url = app, url
         self.win = self.tray = None
         self.box = None  # the quick-capture box: a second window, made once, shown and hidden
+        self.box_h = BOX[1]  # its height now (size_box)
+        self.box_up = False  # the box is shown (a resize would show a hidden window)
         self.hotkey: Hotkey | None = None
         self.quitting, self.state = False, "normal"  # normal | minimized | maximized
         self.fresh = False  # started hidden and never shown: the first show loads start_url
         self.smoke_ok = False
 
-    def show(self) -> bool:
+    def show(self, frag: str = "") -> bool:
         """Bring the window up (Open Keepfold, a second launch); with no window, the browser.
         The page is the one for now (server.start_url: Tonight in the evening) in a new tab or
-        on the first show after a hidden start; a window already seen keeps its page."""
+        on the first show after a hidden start; a window already seen keeps its page. `frag`
+        ("#read=<id>", `open_page`): the window loads the dashboard with it instead."""
         if self.win is None:
-            server._open(server.start_url(self.app))
+            server._open(server.start_url(self.app) if not frag else self._dash_url(frag))
             return True
         _hold(True)
-        if self.fresh:
+        if frag:
+            self.fresh = False
+            self.win.load_url(self._dash_url(frag))
+        elif self.fresh:
             self.fresh = False
             self.win.load_url(server.start_url(self.app))
         if not _native(self.win, _show):
@@ -976,17 +983,49 @@ class Desktop:
                 log_exc()
         if not _native(self.box, _show_box):
             self.box.show()
+        self.box_up = True
         return True
+
+    def _dash_url(self, frag: str) -> str:
+        return f"http://{server.HOST}:{self.app.port}/?t={self.app.token}{frag}"
+
+    def open_page(self, pid: str) -> bool:
+        """The box's hit: the dashboard opens (a full load, the key in its address) on that
+        page's reader; the dashboard reads `#read=<id>` once its pages are in."""
+        from urllib.parse import quote
+        return self.show("#read=" + quote(pid, safe=""))
+
+    def size_box(self, h: int) -> bool:
+        """The box's height to `h` CSS px, between BOX's and BOX_MAX; its top edge stays
+        (pywebview's default fix point). Only while shown: SetWindowPos would show a hidden
+        window. False: no box, hidden, or a backend that cannot resize (the list scrolls then)."""
+        if self.box is None:
+            return False
+        h = max(BOX[1], min(h, BOX_MAX))
+        try:
+            if not self.box_up:
+                return False
+            if h != self.box_h:
+                self.box.resize(BOX[0], h)
+                self.box_h = h
+            return True
+        except Exception:  # noqa: BLE001  (a backend without resize: the list scrolls)
+            log_exc()
+            return False
 
     def hide_box(self) -> bool:
         """Esc, Enter's saved line or the box losing focus: hide it (its text stays); SLEEP_S
-        later, still hidden, its page sleeps as the main window's does."""
+        later, still hidden, its page sleeps as the main window's does. A grown box shrinks
+        back first (while shown), so the next show centres the one size."""
         if self.box is None:
             return False
+        if self.box_h != BOX[1]:
+            self.size_box(BOX[1])
         if _native(self.box, _hide):
             self.sleep_later(self.box)
         else:
             self.box.hide()
+        self.box_up = False
         return True
 
     def box_closing(self) -> bool:
