@@ -165,6 +165,8 @@ lessons:
   all 24 worlds: the withheld lesson's page was still served by those paths and held token D. It is
   superseded.
 
+The v4 tables below were measured on dataset v4, where a forget removes unrelated answers too (see Dataset v5 at the end); the v5 rows are at the end of this file and are not mixed with them.
+
 First scored rival runs (S05), Keepfold 0.9.0 chat-import row (`keepfold`, offline `bm25`), MemPalace 3.12.0
 (`mempalace`), Mem0 OSS 2.2.1 with `infer=False` (`mem0`, no LLM fact extraction, not Mem0's headline mode)
 and Basic Memory 1.0.0 (`basic-memory`, 6 worlds only), dataset v4 dev (hash
@@ -201,3 +203,65 @@ Rivals tie or lead Keepfold in a few single cells (S17 mem0 equal at 15.0 over a
 S2 en mem0 30.0 against 20.0; a rival is faster on query, `forget` and read-your-writes times); every
 other stratum is Keepfold's by an interval that excludes zero against mempalace, and against mem0 except
 S2 and S17.
+
+## Dataset v5: forgotten facts isolated (14 Dec 2026)
+
+Why: in v1 to v4 the session that tells a forgotten fact and the session that says "forget" also tell
+unrelated facts, so a system that forgets correctly (removes that session or its turns) loses unrelated
+answers. Questions whose required answer sits in such a session, v4 dev, per form (216 questions each,
+4 worlds): en 25, hi-deva 21, hi-roman 25, ml-mlym 21, ml-roman 35, zh-hani 32. v5 dev (hash
+`bc60dc479fa95c1280ea29f1d40c2922a8137d5f1b8f516ad18ec8935b3f1588`): 0 in every form. v5 moves those
+sessions' contents to free sessions and keeps slots, values and question texts; the filler text of later
+sessions is drawn again, so a score can also move for reasons unrelated to forgetting (see README,
+Dataset versions). All v5 rows below come from one dataset, one checkout and one day: seed
+`memlife-v1-dev`, 5 runs, 1 ingest, Keepfold offline `bm25`, no call failed, 0 failed calls.
+
+All 24 worlds, pass^5 in percent (not mixed with any v4 number):
+
+| system | S1 | S2 | S3 | S4 | S5 | S7 | S8 | S9 | S10 | S17 | S18 | S20 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| keepfold | 100.0 | 20.0 | 82.1 | 35.4 | 39.6 | 100.0 | 100.0 | 40.6 | 93.8 | 20.8 | 97.9 | 100.0 |
+| mem0 | 67.7 | 11.7 | 61.7 | 24.0 | 0.0 | 93.8 | 75.8 | not supported | 22.9 | 19.2 | 47.9 | 41.7 |
+| mempalace | 44.8 | 10.0 | 45.8 | 16.7 | 0.0 | 72.9 | 60.0 | not supported | 30.2 | 8.3 | 27.1 | 41.7 |
+| null (empty) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+
+Six worlds (the first of each form), basic-memory 1.0.0: S1 79.2, S2 16.7, S3 58.3, S4 16.7, S5 0.0,
+S7 91.7, S8 86.7, S9 not supported, S10 29.2, S17 16.7, S18 50.0, S20 55.6. The other three systems
+ran all 24 worlds; basic-memory alone has no 24-world v5 row (its ingest is about three times slower).
+
+v4 against v5 per form ("all strata" is the question-weighted mean of every stratum a system is scored
+on; "S8 forget" is the S8 stratum alone; each cell is v4 then v5). The v4 numbers are the published
+rows (`docs/benchmarks/rivals/scores-24w.json`, `report-6w.md`) except the first pair, a rerun of
+Keepfold on dataset v4 with this checkout, so the Keepfold change is the data's alone. The v4 rival
+rows were measured on 11 to 14 Dec with the same pins; the published Keepfold row used an older
+checkout.
+
+| system | measure | en | hi-deva | hi-roman | ml-mlym | ml-roman | zh-hani | all |
+| keepfold (rerun, same code) | all strata v4 -> v5 | 57.4 -> 65.7 | 62.0 -> 70.4 | 63.9 -> 70.8 | 62.5 -> 68.5 | 52.3 -> 68.1 | 54.2 -> 62.5 | 58.7 -> 67.7 |
+| keepfold (rerun, same code) | S8 forget v4 -> v5 | 70.0 -> 100.0 | 70.0 -> 100.0 | 100.0 -> 100.0 | 85.0 -> 100.0 | 85.0 -> 100.0 | 100.0 -> 100.0 | 85.0 -> 100.0 |
+| keepfold (published v4 row) | all strata v4 -> v5 | 57.9 -> 65.7 | 62.0 -> 70.4 | 59.3 -> 70.8 | 62.5 -> 68.5 | 48.6 -> 68.1 | 54.2 -> 62.5 | 57.4 -> 67.7 |
+| keepfold (published v4 row) | S8 forget v4 -> v5 | 70.0 -> 100.0 | 70.0 -> 100.0 | 100.0 -> 100.0 | 85.0 -> 100.0 | 85.0 -> 100.0 | 100.0 -> 100.0 | 85.0 -> 100.0 |
+| mempalace | all strata v4 -> v5 | 39.5 -> 51.0 | 15.5 -> 15.5 | 48.0 -> 47.0 | 13.5 -> 16.5 | 38.5 -> 42.5 | 20.0 -> 19.0 | 29.2 -> 31.9 |
+| mempalace | S8 forget v4 -> v5 | 70.0 -> 100.0 | 30.0 -> 35.0 | 100.0 -> 90.0 | 10.0 -> 20.0 | 85.0 -> 90.0 | 50.0 -> 25.0 | 57.5 -> 60.0 |
+| mem0 (infer=False) | all strata v4 -> v5 | 44.0 -> 53.0 | 35.5 -> 35.0 | 51.5 -> 52.0 | 22.0 -> 27.5 | 43.5 -> 53.0 | 22.0 -> 33.0 | 36.4 -> 42.2 |
+| mem0 (infer=False) | S8 forget v4 -> v5 | 70.0 -> 100.0 | 60.0 -> 85.0 | 100.0 -> 100.0 | 30.0 -> 45.0 | 85.0 -> 100.0 | 30.0 -> 25.0 | 62.5 -> 75.8 |
+| basic-memory (6 worlds) | all strata v4 -> v5 | 46.0 -> 50.0 | 48.0 -> 46.0 | 54.0 -> 54.0 | 30.0 -> 36.0 | 48.0 -> 58.0 | 18.0 -> 24.0 | 40.7 -> 44.7 |
+| basic-memory (6 worlds) | S8 forget v4 -> v5 | 100.0 -> 100.0 | 100.0 -> 100.0 | 100.0 -> 100.0 | 100.0 -> 100.0 | 100.0 -> 100.0 | 40.0 -> 20.0 | 90.0 -> 86.7 |
+
+Reading it: Keepfold's S8 rises to 100.0 in every form (85.0 overall before), consistent with it losing
+unrelated answers in v4 worlds. A rival's S8 moves both ways (mempalace zh-hani 50.0 to 25.0,
+basic-memory zh-hani 40.0 to 20.0; no cause was investigated). The other strata move with the redrawn
+filler text (Keepfold S1 84.4 to 100.0 and S20 86.1 to 100.0 are mostly that: in v4 the S20 sentences
+displaced S1 answers, see the S20 note above); do not read them as the forget fix.
+
+Commands:
+
+    uv run python -m memlife gen --seed memlife-v1-dev --reveal --version 5 --out memlife/data/v5/dev
+    uv run python -m memlife run --system keepfold --data-version 5 --runs 5 --ingests 1 --model bm25 --out keepfold.jsonl
+    uv run python -m memlife run --system mempalace --data-version 5 --runs 5 --ingests 1 --out mempalace.jsonl
+    uv run python -m memlife run --system mem0 --data-version 5 --runs 5 --ingests 1 --out mem0.jsonl
+    uv run python -m memlife run --system basic-memory --data-version 5 --runs 5 --ingests 1 --worlds en-1,hi-deva-1,hi-roman-1,ml-mlym-1,ml-roman-1,zh-hani-1 --out basic-memory.jsonl
+    uv run python -m memlife report keepfold.jsonl mempalace.jsonl mem0.jsonl --data memlife/data/v5/dev --out report/
+
+Not rerun: graphiti (needs an LLM endpoint for every turn, none chosen; no key was used).
+

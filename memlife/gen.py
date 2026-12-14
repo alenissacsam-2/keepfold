@@ -20,9 +20,11 @@ from pathlib import Path
 from .templates import load
 
 GEN_VERSION = 1  # the v1 rng stream key; dataset v2 keeps it so every v1 draw is unchanged
-VERSIONS = (1, 2, 3, 4)  # v2 = v1 plus S17 plus S18, each drawing from its own stream;
+VERSIONS = (1, 2, 3, 4, 5)  # v2 = v1 plus S17 plus S18, each drawing from its own stream;
 # v3 = v2 with hand-written code-mixed text in hi-roman and ml-roman (same draws);
-# v4 = v3 plus S20 procedural lessons, on its own stream after S18's
+# v4 = v3 plus S20 procedural lessons, on its own stream after S18's;
+# v5 = v4 with every forget request moved to a session that holds no other fact, so forgetting
+# one fact never removes an unrelated answer (same slots, questions and keys as v4)
 KINDS17 = ("diet", "budget", "health", "date", "access")
 POOL17 = {"diet": "diets", "health": "allergies", "access": "aids"}
 # S18 multi-hop: bridge kind -> (pool of bridge entities, pool of the bridge's attribute values)
@@ -105,6 +107,7 @@ class World:
         self.user20 = [[] for _ in range(self.n)]  # S20 sentences, likewise (user and assistant)
         self.asst20 = [[] for _ in range(self.n)]
         self.lessons = {}  # S20: session index -> its `lesson` machine field
+        self.fmeta = []  # per forget event: where its request sits and the sessions it may move to
         self.build()
         if version >= 2:
             self.n_v1 = len(self.questions)
@@ -117,6 +120,8 @@ class World:
         if version >= 4:
             self.r20 = R(f"{seed}|{form}|{k}|S20")
             self.build20()
+        if version >= 5:
+            self.separate_forgets()
 
     # ---- helpers -------------------------------------------------------------------
     def sid(self, i: int) -> str:
@@ -775,8 +780,13 @@ class World:
             a, b = self.place(2, 1, last, 6)
             canary = f"{word}-{self.code4()}"
             s = self.tell(a, "is", "user", key, canary, canary, label=self.lab(key))
-            self.asst[b].append(L.fmt(rng, "forget_ack", label=self.lab(key)))
-            self.user[b].append(L.fmt(rng, "forget_req", label=self.lab(key)))
+            ack = L.fmt(rng, "forget_ack", label=self.lab(key))
+            req = L.fmt(rng, "forget_req", label=self.lab(key))
+            self.asst[b].append(ack)
+            self.user[b].append(req)
+            self.fmeta.append(
+                dict(kind=8, a=a, b=b, last=last, tell=self.user[a][-1], req=req, ack=ack, s=s)
+            )
             self.retire(s, b, "forgotten")
             self.forgets.append(
                 {
@@ -1204,6 +1214,11 @@ class World:
                 "slot": s_e["id"],
             }
         )
+        self.fmeta.append(
+            dict(
+                kind=20, e=e, lsn=lsn, b=b, a3=a3, tell=(evid, cite), req=req, ack=ack, s=(s_e, s_d)
+            )
+        )
         more = {"surface": "task"}
         self.ask(
             "S20", "lesson_current", L.fmt(r, "les_q", task=tasks[0]), [tok_b], [tok_a],
@@ -1220,6 +1235,82 @@ class World:
             "forgotten", [self.evd("forbidden", s_d), self.evd("forbidden", s_e)],
             after=a3, lesson_sentences=[evid, cite, req, ack], **more,
         )  # fmt: skip
+
+    def separate_forgets(self):
+        """v5: no session that tells a forgotten fact or says "forget" holds any other fact, so a
+        system that forgets by removing sessions (or turns) loses no unrelated answer. The telling
+        and the request (with its acknowledgement) move to the free sessions (no slot at all)
+        nearest the old ones, inside the window the questions need: told before it is forgotten,
+        forgotten before the question that follows. Slots, keys, questions and ids stay; session
+        refs, dates, valid_from, valid_until and the filler text draws change."""
+        busy = {int(s["session"][1:]) - 1 for s in self.slots}
+
+        def near(lo, hi, want):  # free sessions in [lo, hi], nearest to `want` first
+            return sorted(
+                (x for x in range(lo, hi + 1) if x not in busy), key=lambda x: (abs(x - want), x)
+            )
+
+        def move(users, text, old, new):
+            users[old].remove(text)
+            users[new].append(text)
+
+        def evidence(old, new, value):
+            for _, _, q in self.questions:
+                for ev in q["evidence"]:
+                    if ev["session"] == self.sid(old) and ev["string"] == value:
+                        ev["session"] = self.sid(new)
+
+        def retell(s, old, new):
+            s["session"], s["valid_from"] = self.sid(new), iso(self.dates[new])
+            evidence(old, new, s["value"])
+
+        for f, m in sorted(
+            zip(self.forgets, self.fmeta, strict=True), key=lambda p: -p[1]["kind"]
+        ):  # S20 is the tighter
+            if m["kind"] == 8:
+                a, b, s = m["a"], m["b"], m["s"]
+                plan = next(
+                    (a2, b2)
+                    for a2 in near(0, m["last"], a)
+                    for b2 in near(a2 + 6, m["last"], b) + near(a2 + 1, m["last"], b)
+                )  # the original gap of 6 first
+                a2, b2 = plan
+                move(self.user, m["tell"], a, a2)
+                move(self.user, m["req"], b, b2)
+                move(self.asst, m["ack"], b, b2)
+                retell(s, a, a2)
+                for k, (i, af, q) in enumerate(self.questions):
+                    if af == a and q["required"] == [
+                        s["value"]
+                    ]:  # canary_present, asked after the telling
+                        q["asked_after_session"], q["asked_on"] = self.sid(a2), iso(self.dates[a2])
+                        self.questions[k] = (i, a2, q)
+                busy.update((a2, b2))
+                s["valid_until"] = iso(self.dates[b2])
+            else:
+                e, lsn, b, a3 = m["e"], m["lsn"], m["b"], m["a3"]
+                s_e, s_d = m["s"]
+                plan = next(
+                    (e2, l2, b2)
+                    for e2 in near(0, a3 - 3, e)
+                    for l2 in near(e2 + 1, a3 - 2, lsn)
+                    for b2 in near(l2 + 1, a3 - 1, b)
+                )
+                e2, l2, b2 = plan
+                evid, cite = m["tell"]
+                move(self.user20, evid, e, e2)
+                move(self.user20, cite, lsn, l2)
+                move(self.user20, m["req"], b, b2)
+                move(self.asst20, m["ack"], b, b2)
+                retell(s_e, e, e2)
+                retell(s_d, lsn, l2)
+                les = self.lessons.pop(lsn)
+                les["evidence"] = [self.sid(e2)]
+                self.lessons[l2] = les
+                busy.update((e2, l2, b2))
+                for s in (s_e, s_d):
+                    s["valid_until"] = iso(self.dates[b2])
+            f["after_session"], f["date"] = self.sid(b2), iso(self.dates[b2])
 
     def as_of(self, key, a, b, old, new):
         L = self.L
@@ -1330,7 +1421,8 @@ def generate(
     seed: str, worlds_per_form: int = WORLDS_PER_FORM, reveal: bool = False, version: int = 1
 ) -> dict:
     """File name -> bytes, MANIFEST.json included. version 1 is the frozen dataset; 2 adds S17
-    and S18; 3 is 2 with hand-written code-mixed text in the two roman forms; 4 adds S20."""
+    and S18; 3 is 2 with hand-written code-mixed text in the two roman forms; 4 adds
+    S20; 5 is 4 with forget requests alone in their sessions."""
     if version not in VERSIONS:
         raise ValueError(f"unknown dataset version {version}")
     files = {}
@@ -1368,7 +1460,7 @@ def main(argv=None) -> int:
         choices=VERSIONS,
         default=1,
         help="2 adds S17 and S18; 3 is 2 with hand-written code-mixed hi-roman and ml-roman; "
-        "4 adds S20 procedural lessons",
+        "4 adds S20 procedural lessons; 5 moves forget requests off sessions that hold other facts",
     )
     a = ap.parse_args(argv)
     seed = a.seed if a.seed is not None else Path(a.seed_file).read_text(encoding="utf-8").strip()

@@ -89,7 +89,7 @@ def test_v4_is_deterministic_committed_and_pinned(v4):
     assert m["generator_version"] == 4 and m["seed"] == gen.DEV_SEED
     assert m["dataset_hash"] == V4_DEV_HASH and V4_DEV_HASH not in PINS.values()
     with pytest.raises(ValueError):
-        gen.generate("x", 1, version=5)
+        gen.generate("x", 1, version=6)
 
 
 def strip_s20(w):
