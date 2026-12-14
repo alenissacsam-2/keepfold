@@ -23,7 +23,7 @@ In every new Claude Code chat:
 - **Asking first.** Anything about who you are (a preference or personality line) is saved only after your yes. In Claude Code you'll get a small "save this line about you?" dialog.
 - **Undo.** Each chat's writes are one commit in the notes folder’s git. `keepfold undo <session>` reverts it. You can turn git off (see "Notes folder history in git" in section 9); undo is then off.
 
-To connect Claude, Cursor, VS Code, Codex, Gemini CLI and the other apps, step by step, see [CONNECT.md](CONNECT.md).
+To connect Claude, Cursor, VS Code, Codex, Gemini CLI and the other apps, step by step, see [CONNECT.md](CONNECT.md). In an app that supports MCP Apps, a recall also shows a card of the pages it served; the card draws the same result the chat already got, so nothing new leaves your computer.
 
 The Claude desktop **Chat tab** gets the same tools but no automatic prime, so the chat calls `keepfold_prime` itself (paste the instructions from [CONNECT.md](CONNECT.md#the-instructions-to-paste) into Claude's settings so it does this in every chat). That call also starts the chat's log, and the chat logs each later message of yours as it goes, so every Chat-tab chat is saved as well ("Past AI chats saved automatically" below). The desktop **Code tab** runs Claude Code, so it works as above.
 

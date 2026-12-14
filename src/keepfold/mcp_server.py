@@ -1707,6 +1707,7 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
     if excluded:
         role = "reader"
     from mcp.server import mcpserver as sdk
+    from mcp.server.apps import Apps
     from mcp.types import ToolAnnotations
 
     inject_sdk_names(Keepfold)
@@ -1719,7 +1720,11 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
     elif call_lock is not None:
         core._ctx, core._lock = contextvars.copy_context(), call_lock
         core.cache = prefetch.CACHE  # R56: the brain's selections, prefetched or kept
+    apps = Apps()  # MCP Apps: the recall card, one read-only ui:// page (assets/recall_card.html)
+    apps.add_html_resource(CARD_URI, CARD_FILE.read_text(encoding="utf-8"), name="recall-card",
+                           title="What Keepfold found", description="The pages a recall served.")
     server = sdk.MCPServer("keepfold", version=_version("keepfold"),
+                           extensions=[] if excluded else [apps],
                            instructions=EXCLUDED_INSTRUCTIONS if excluded else INSTRUCTIONS)
     server.keepfold = core  # serve() closes its open session when the client goes
     # keepfold_write is listed under the "five" profile only (_shape); a call to it is routed
@@ -1765,7 +1770,8 @@ def build_server(vault: Vault, role: str = "owner", excluded: str | None = None,
         if extra:
             add_params(tool, fn, extra)
         server.add_tool(tool, name=name, description=desc, annotations=ToolAnnotations(
-            read_only_hint=name in READ_ONLY_TOOLS, open_world_hint=False))
+            read_only_hint=name in READ_ONLY_TOOLS, open_world_hint=False),
+            meta=CARD_META if name == "keepfold_recall" and not excluded else None)
     if private and not excluded:  # `keepfold mcp --private`: the CLI checked browse.private_mcp
         server.add_tool(_browse_search(vault), name="keepfold_browse_search",
                         description=BROWSE_SEARCH_DESC, annotations=ToolAnnotations(
@@ -2004,6 +2010,9 @@ async def _until_ready(core: Keepfold) -> bool:
 # the pinned core and each pack (packs.PACKS) at both sizes. Static resources, not a URI
 # template: apps put resources/list in their attach menu, while a template's size would have to
 # be typed in. Nothing else (notes, pages, search stay tools that record what they serve).
+CARD_URI = "ui://keepfold/recall.html"  # the MCP Apps card keepfold_recall is bound to
+CARD_FILE = Path(__file__).parent / "assets" / "recall_card.html"
+CARD_META = {"ui": {"resourceUri": CARD_URI}}  # no csp: the host's default, no network at all
 CORE_URI = "keepfold://core"
 PACK_PURPOSE = {"general": "any chat", "coding": "coding chats", "writing": "writing chats",
                 "interview": "job interview practice", "research": "research chats",
@@ -2100,7 +2109,7 @@ def _add_resources(server: MCPServer, core: Keepfold, private: bool = False) -> 
                 core._seen(core.sessions.client)
         out = await call_next(ctx)
         if ctx.method == "resources/list" and isinstance(out, dict):  # the wire dict
-            ok = set(_resource_uris(core))
+            ok = {*_resource_uris(core), CARD_URI}
             out["resources"] = [r for r in out.get("resources", []) if r.get("uri") in ok]
         return out
 
