@@ -230,7 +230,7 @@ export default function Reader() {
   return (
     <aside ref={el} id="reader" className={`reader${cur === 'library' ? ' rd-docked' : ''}`} aria-label={t('Reader')} style={{ top }}>
       <div className="rd-head">
-        <h2 ref={h2} tabIndex={-1} id="rd-h">{String(p ? p.title : n.title)}</h2>
+        <h2 ref={h2} tabIndex={-1} id="rd-h" lang={langOf(String(p ? p.title : n.title))}>{String(p ? p.title : n.title)}</h2>
         <Tip label={t('Close the reader (Esc)')} side="bottom">
           <button type="button" className="dbtn" aria-label={t('Close the reader (Esc)')} onClick={readerBus.close}><X size={20} strokeWidth={1.75} aria-hidden="true" /></button>
         </Tip>
