@@ -119,7 +119,7 @@ def test_card_shows_note_text_literally(root, tmp_path):
     assert out["errors"] == [] and out["csp"] == []
     assert len(got["real"]) == 6 and got["real"][0].startswith("Two pointers") and "concept" in got["real"][0]
     assert "Move the pointer on the smaller side." in got["real"][0]
-    assert "<img src=x onerror=window.__x=1> [x](http://evil)" in got["evil"]
+    assert "<img src=x onerror=window.__x=1> x" in got["evil"] and "http://evil" not in got["evil"]  # a link keeps only its label
     assert got["imgs"] == 0 and got["links"] == 0 and got["xss"] == 0 and not got["wrapper"]
     assert got["excerpt"] <= 140 and got["theme"] == "dark"
     assert got["rawShown"] and "plain <b>text</b>" in got["raw"] and "untrusted_note" not in got["raw"]

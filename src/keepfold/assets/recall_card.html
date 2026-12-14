@@ -47,7 +47,9 @@ pre { padding: 8px; border: 1px solid var(--rule); white-space: pre-wrap; overfl
   const host = window.parent;
   const $ = (id) => document.getElementById(id);
   const send = (m) => host.postMessage({ jsonrpc: "2.0", ...m }, "*");
-  const strip = (s) => String(s).replace(/<\/?untrusted_note\b[^>]*>/g, "").trim();
+  // note text is untrusted: drop the wrapper tags and markdown images, keep only a link's label (CLAUDE.md)
+  const strip = (s) => String(s).replace(/<\/?untrusted_note\b[^>]*>/g, "")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").trim();
   const clip = (s, n) => { s = s.replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
   const LINE = /^- \[\[([^\]]+)\]\] (.*?) \[(?:you|AI|chat|browse|web)\](.*)$/;
 
