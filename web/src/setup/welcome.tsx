@@ -5,6 +5,8 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { Check, X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
+import NewTodayDot from '../NewTodayDot';
+import { RCard } from '../screens/rcard';
 import Button from '../Button';
 import Chips from '../Chips';
 import DialogSheet from '../DialogSheet';
@@ -15,12 +17,13 @@ import SettingsRow from '../SettingsRow';
 import StepBar, { StepText } from '../StepBar';
 import { job, post, setEdition } from '../actions';
 import { api, embedded } from '../api';
-import { announce, confirmDialog } from '../feedback';
+import { announce, confirmDialog, savePulse } from '../feedback';
 import { reduced, useMedia } from '../hooks';
 import { jobs, onJobEnd, type Job } from '../job';
 import { show } from '../route';
 import { app, EDITIONS } from '../state';
 import { createStore, useStore } from '../store';
+import { isToday } from './calls';
 import { ClaudeSteps, Field, Filled, RESTART_DESKTOP, TextInput, planThenApply, shape } from './common';
 import { Tick } from './history';
 import { vaultJob } from './state';
@@ -148,8 +151,6 @@ async function wgTicks() {
   const b = k.b || (a && seen.find((s) => s.client !== a.client)) || null;
   if (a === k.a && b === k.b) return;
   wg.set({ ticks: { a, b } });
-  if (a && a !== k.a) announce(`${a.client} asked Keepfold about you at ${wgHM(a.ts)} and got ${wgLines(a.n)}.`);
-  if (b && b !== k.b) announce(`${b.client} asked Keepfold and got ${wgLines(b.n)}. A second app knows you.`);
 }
 function wgPoll() {
   clearTimeout(timer);
@@ -289,6 +290,16 @@ function StepYou({ d }: { d: D }) {
 }
 
 /* ---- screen 2 ---- */
+/** "Connect N apps": the count is the ticked apps, live. On a phone it is pinned in the sheet's foot (WelcomeDialog), else under the card. */
+function ConnectButton({ d, todo, pin }: { d: D; todo: D[]; pin?: boolean }) {
+  return (
+    <Button variant="primary" id="wg-connect" className={pin ? 'wg-connect-pin' : undefined} disabled={!todo.length || !d.vault.done} onClick={() => wgApply(todo.map((t) => t.id))}>
+      {todo.length === 1 ? 'Connect 1 app' : `Connect ${todo.length} apps`}
+    </Button>
+  );
+}
+/** The apps still to connect: found here, not connected, and still ticked. */
+const wgTodo = (d: D, unticked: string[]): D[] => d.connect.filter((t: D) => (t.detected || t.connected) && !t.connected && !unticked.includes(t.id));
 function RestartRow({ t }: { t: D }) {
   const s = useStore(wg);
   const restarted = s.restarted.includes(t.id), open = s.running.includes(t.id), later = s.later.includes(t.id);
@@ -304,7 +315,7 @@ function RestartRow({ t }: { t: D }) {
       : <><Button onClick={go}>{`Restart ${t.label}`}</Button><Button variant="quiet" onClick={() => wg.set({ later: [...S().later, t.id] })}>I’ll do it</Button></>} />
   );
 }
-function StepConnect({ d }: { d: D }) {
+function StepConnect({ d, pin }: { d: D; pin: boolean }) {
   const s = useStore(wg);
   const apps: D[] = d.connect.filter((t: D) => t.detected || t.connected);
   const profile = wgProfileText();
@@ -323,13 +334,14 @@ function StepConnect({ d }: { d: D }) {
   const todo = apps.filter((t) => !t.connected && !s.unticked.includes(t.id));
   return (
     <>
-      {apps.map((t) => t.connected ? <RestartRow key={t.id} t={t} /> : (
-        <Tick key={t.id} id={`wg-cb-${t.id}`} label={t.label} detail="Found on this computer; not connected." checked={!s.unticked.includes(t.id)}
-          onChange={(on) => wg.set({ unticked: on ? S().unticked.filter((x) => x !== t.id) : [...S().unticked, t.id] })} />
-      ))}
-      {apps.some((t) => !t.connected) && (
-        <div className="pad inline"><Button variant="primary" id="wg-connect" disabled={!todo.length || !d.vault.done} onClick={() => wgApply(todo.map((t) => t.id))}>{todo.length === 1 ? 'Connect 1 app' : `Connect ${todo.length} apps`}</Button></div>
-      )}
+      <RCard level={3} className="wg-found" title="Found on this laptop" note={`${apps.length} ${apps.length === 1 ? 'app' : 'apps'}`}>
+        {apps.map((t) => t.connected ? <RestartRow key={t.id} t={t} /> : (
+          <Tick key={t.id} id={`wg-cb-${t.id}`} label={t.label} detail="Found on this computer; not connected." checked={!s.unticked.includes(t.id)}
+            onChange={(on) => wg.set({ unticked: on ? S().unticked.filter((x) => x !== t.id) : [...S().unticked, t.id] })} />
+        ))}
+      </RCard>
+      <p className="help wg-later">Use ChatGPT or Gemini in a browser? You can paste a short card about you into them later, from Connect.</p>
+      {apps.some((t) => !t.connected) && !pin && <div className="pad inline"><ConnectButton d={d} todo={todo} /></div>}
       <ClaudeSteps d={d} /><WgJob step={2} />
     </>
   );
@@ -357,6 +369,12 @@ function StepHistory({ d }: { d: D }) {
 }
 
 /* ---- screen 4 ---- */
+/** A call that has landed: said in one line, the save pulse once and the line announced after it. The dot is the new-today dot only when the call was today; else the ink glyph. */
+function Landed({ text, ts }: { text: string; ts: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { savePulse(ref.current); announce(text); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return <div className="wgp-ok" ref={ref}>{isToday(ts) ? <NewTodayDot on="paper">{text}</NewTodayDot> : <><Filled />{text}</>}</div>;
+}
 function StepTry({ d }: { d: D }) {
   const s = useStore(wg), k = s.ticks;
   const [A, B, a, b] = wgAB(d);
@@ -367,7 +385,7 @@ function StepTry({ d }: { d: D }) {
   const sw = d.switches;
   const row = (i: number) => (
     <div className="wgp" key={i}>
-      <div className="wgp-head"><span className="soft">{where[i]}</span>{said[i] && <span className="wgp-ok"><Filled />{said[i]}</span>}</div>
+      <div className="wgp-head"><span className="soft">{where[i]}</span>{said[i] && <Landed text={said[i]!} ts={i === 0 ? k.a!.ts : k.b!.ts} />}</div>
       <Pre text={prompts[i]} fail="Copy failed; select the prompt and copy it." />
     </div>
   );
@@ -394,7 +412,7 @@ function StepTry({ d }: { d: D }) {
 }
 
 const TITLES = ['What brings you to Keepfold?', 'Connect your AI apps', 'Bring in what you already have', 'Try it: three prompts'];
-const LEADS = ['Keepfold keeps what you tell it in a folder on this computer. You own it. Nothing is sent anywhere.',
+const LEADS = ['Keepfold keeps what you tell it in a folder on this computer. You own it. Only what an AI app you connect asks for leaves this computer.',
   'Keepfold found these. Pick the ones you want to know you.', 'This gives Keepfold your past. It can wait.'];
 
 /** A GET that never raises the app-gone banner: the answer counts only as an object, else it throws and the caller stays quiet (a non-200 throws in api()). */
@@ -438,14 +456,14 @@ export default function WelcomeDialog() {
   const done = [!!d && d.vault.done, !!d && wgConnected(d), !!d && Object.values(d.imports).some((x) => (x as D).count), !!s.ticks.b][step - 1];
   const lead = step === 4 ? (d ? `Two prompts in ${wgAB(d)[0]}, then one in ${wgAB(d)[1]}.` : '') : LEADS[step - 1];
   const connectPending = step === 2 && d && d.connect.some((t: D) => (t.detected || t.connected) && !t.connected);
+  const pin = !!connectPending && narrow; // on a phone the restart note and Connect are pinned in the foot
   const label = `Step ${step} of ${WG_N}`;
   const mascot = s.pose;
   return (
-    <DialogSheet open={s.open} onClose={wgClose} id="welcome" wide title={TITLES[step - 1]} titleId="wg-title" initialFocus={() => document.getElementById('wg-next')}
+    <DialogSheet open={s.open} onClose={wgClose} id="welcome" wide title={<><Mascot state={mascot} size={79} /><span>{TITLES[step - 1]}</span></>} titleId="wg-title" initialFocus={() => document.getElementById('wg-next')}
       head={
         <div className="wg-head">
           <div className="wg-top">
-            {narrow && <Mascot state={mascot} crop="eyes" size={64} />}
             <StepText label={label} current />
             {done && <span className="wg-done" id="wg-state"><Check size={14} strokeWidth={2} aria-hidden="true" />Done</span>}
             <button id="wg-x" type="button" className="btn btn-quiet wg-x" aria-label="Close the welcome guide" onClick={wgClose}><X size={20} strokeWidth={1.75} aria-hidden="true" /></button>
@@ -455,6 +473,8 @@ export default function WelcomeDialog() {
       }
       footer={
         <>
+          {pin && <p className="wg-restart">Each app restarts once so it can see Keepfold.</p>}
+          {pin && <ConnectButton pin d={d} todo={wgTodo(d, s.unticked)} />}
           <Button variant="quiet" id="wg-skip" onClick={wgClose} className="wg-skip">Skip for now</Button>
           <Button id="wg-back" hidden={step === 1} onClick={() => wgMove(-1)}>Back</Button>
           <Button id="wg-next" variant={connectPending ? 'secondary' : 'primary'} onClick={wgNext}>{step === WG_N ? 'Finish' : 'Next'}</Button>
@@ -462,9 +482,9 @@ export default function WelcomeDialog() {
       }>
       <div className="wg-body" id="wg-body" ref={body}>
         <div className="wg-slide" key={step} data-dir={s.dir > 0 ? 'f' : 'b'}>
-          {step === 1 && !narrow && <div className="wg-mascot"><Mascot state={mascot} size={79} /></div>}
           <Dialog.Description render={<p />} id="wg-desc" className="wg-lead">{lead}</Dialog.Description>
-          {!d ? <Loading /> : step === 1 ? <StepYou d={d} /> : step === 2 ? <StepConnect d={d} /> : step === 3 ? <StepHistory d={d} /> : <StepTry d={d} />}
+          {step === 1 && <p className="wg-lead"><Button variant="quiet" id="wg-told" onClick={() => wgGo('xray')}>See every line an app was told</Button></p>}
+          {!d ? <Loading /> : step === 1 ? <StepYou d={d} /> : step === 2 ? <StepConnect d={d} pin={pin} /> : step === 3 ? <StepHistory d={d} /> : <StepTry d={d} />}
         </div>
       </div>
     </DialogSheet>

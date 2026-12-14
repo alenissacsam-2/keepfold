@@ -9,6 +9,7 @@ import { Row, State } from './Board';
 import Button from './Button';
 import { job } from './actions';
 import { toast } from './feedback';
+import { loadSection } from './lifecycle';
 
 export type Source = { key: string; browser: string; profile: string; skip?: boolean; visits?: number | null; first?: string; last?: string; dropped?: number; private?: number; error?: string };
 export type History = { available?: boolean; imported?: string | null; scanned?: boolean; sources: Source[] };
@@ -73,7 +74,13 @@ export default function HistoryRows({ hist, from }: { hist?: History | null; fro
   if (!hist || !hist.available) return <p className="pad soft">Not available in this version yet.</p>;
   const intro = <p className="pad soft">Keepfold can read the history your browsers already keep, on this computer only, and turn it into private day pages. The first time can take a while. If the local model is on, it writes the day summaries; when its time budget runs out, later days get simple rule-made lines.</p>;
   if (!hist.sources.length) {
-    return <>{intro}<p className="pad soft">No browser history found on this computer (looked for Comet, Chrome, Edge, Brave and Firefox).</p></>;
+    return (
+      <>
+        {intro}
+        <p className="pad soft">No browser history found on this computer (looked for Comet, Chrome, Edge, Brave and Firefox). Use one of them once, then look again.</p>
+        <div className="hrow-foot"><Button onClick={() => loadSection(from === 'setup' ? 'setup' : 'browse')}>Look again</Button></div>
+      </>
+    );
   }
   seedUntick(hist);
   return (

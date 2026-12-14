@@ -715,7 +715,7 @@ def test_the_welcome_guide_opens_by_itself_at_step_one_skip_records_once_and_set
     clean(out)
     v = out["v"]
     assert v[0] == STEP1
-    assert v[1][0] == "dialog" and v[1][1] is True and v[1][2] and v[1][3] == "wg-next" and v[1][4] == "26px" and v[1][5] == "700" and v[1][6] == "Close the welcome guide" and v[1][7] == 40
+    assert v[1][0] == "dialog" and v[1][1] is True and v[1][2] and v[1][3] == "wg-next" and v[1][4] == "34px" and v[1][5] == "800" and v[1][6] == "Close the welcome guide" and v[1][7] == 40
     assert v[2] == ["4", "Step 1 of 4", "Welcome guide progress", 1]
     assert v[3]["open"] is False and v[4] == [{"welcome_done": True}]  # recorded once, by the Skip
     assert v[5] == STEP1 and v[6]["open"] is False and v[7] == [{"welcome_done": True}]  # the corner button closes it; no second record
@@ -1011,28 +1011,28 @@ def test_gone_closes_the_guide_without_recording_and_the_shell_is_inert(tmp_path
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_mascot_is_whole_on_step_one_wide_eyes_only_on_narrow_screens_plays_wake_and_saving_and_is_hidden_from_assistive_tech(tmp_path, url, base):
+def test_the_mascot_is_whole_beside_the_title_on_every_step_plays_wake_and_saving_and_is_hidden_from_assistive_tech(tmp_path, url, base):
     p = wg_variant(base, vault=1)
     # the wake pose lasts 700 ms from the open: a read after the 500 ms wait, on a loaded runner, comes after it. The poses the mascot
     # showed are recorded as they change, so "wakes on open" is read from what happened, not from when the test looked
     seen = """(() => { window.__poses = []; const note = () => { const m = document.querySelector('#welcome .mascot'), s = m && m.dataset.state;
       if (s && window.__poses[window.__poses.length - 1] !== s) window.__poses.push(s); };
       new MutationObserver(note).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state'] }); })();"""
-    M = "(() => { const m = document.querySelector('#welcome .mascot'); return m && [m.dataset.crop, m.dataset.state, m.getAttribute('aria-hidden'), parseFloat(getComputedStyle(m).height), !!m.closest('.wg-top')]; })()"
+    M = "(() => { const m = document.querySelector('#welcome .mascot'); return m && [m.dataset.crop, m.dataset.state, m.getAttribute('aria-hidden'), parseFloat(getComputedStyle(m).height), !!m.closest('.wg-top'), !!m.closest('#wg-title')]; })()"
     out = wg_page(tmp_path, url, p, [ev(M), wait(1200), ev(M), NEXT, wait(500), ev(M), ev("window.__poses")], seen)
     clean(out)
     v = out["v"]
-    assert v[0][:3] in (["full", "wake", "true"], ["full", "idle", "true"]) and v[0][3] == 112 and v[0][4] is False  # 112 px tall, top right of the body
+    assert v[0][:3] in (["full", "wake", "true"], ["full", "idle", "true"]) and v[0][3] == 112 and v[0][4] is False and v[0][5] is True  # 112 px tall beside the title
     assert v[3][:2] == ["wake", "idle"]  # wakes on open, then rests
-    assert v[1][1] == "idle" and v[2] is None  # at rest; Next to step 2: no mascot on the wide screen
+    assert v[1][1] == "idle" and v[2][0] == "full"  # at rest; Next to step 2: the same mascot
     out = wg_page(tmp_path, url, p, [ev(M), NEXT, wait(120), ev(M), wait(1300), ev(M), NEXT, wait(400), ev(M)], cfg={"width": 375})
     clean(out)
     v = out["v"]
-    assert v[0][0] == "eyes" and v[0][2] == "true" and v[0][3] == 48 and v[0][4] is True  # the eyes crop in the top row
-    assert v[1][1] == "saving" and v[2][1] == "idle" and v[3][0] == "eyes"  # saving once when step 1 saved the picks; on every step
-    out = wg_page(tmp_path, url, p, [ev(M), wait(300), ev("getComputedStyle(document.querySelector('#welcome .mk-eye')).animationName"), ev("document.getAnimations().length"), ev("window.__poses")], seen, cfg={"reduced": True})
+    assert v[0][0] == "full" and v[0][2] == "true" and v[0][3] == 112 and v[0][4] is False  # whole on a phone too
+    assert v[1][1] == "saving" and v[2][1] == "idle" and v[3][0] == "full"  # saving once when step 1 saved the picks; on every step
+    out = wg_page(tmp_path, url, p, [ev(M), wait(300), ev("[...document.querySelectorAll('#welcome .mascot *')].every((e) => getComputedStyle(e).animationName === 'none')"), ev("document.getAnimations().length"), ev("window.__poses")], seen, cfg={"reduced": True})
     clean(out)
-    assert out["v"][0][1] in ("wake", "idle") and out["v"][1] == "none" and out["v"][2] == 0 and out["v"][3][0] == "wake"  # the poses are static
+    assert out["v"][0][1] in ("wake", "idle") and out["v"][1] is True and out["v"][2] == 0 and out["v"][3][0] == "wake"  # the poses are static
 
 
 @pytest.mark.slow

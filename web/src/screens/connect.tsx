@@ -2,19 +2,25 @@ import { Checkbox } from '@base-ui/react/checkbox';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { Check, ChevronRight, Download } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Board, State } from '../Board';
+import DateLabel from '../DateLabel';
+import NewTodayDot from '../NewTodayDot';
+import { State } from '../Board';
 import Button from '../Button';
 import Chips from '../Chips';
 import CopyButton from '../CopyButton';
+import ExtLink from '../ExtLink';
 import Pre from '../Pre';
 import SettingsRow from '../SettingsRow';
 import Torn from '../Torn';
 import { job, post } from '../actions';
-import { SavedMark, confirmDialog, toast, useSaved } from '../feedback';
+import { SavedMark, announce, confirmDialog, savePulse, toast, useSaved } from '../feedback';
 import { useMedia } from '../hooks';
 import { onJobEnd, type Job } from '../job';
 import { loadSection } from '../lifecycle';
 import { createStore, useStore } from '../store';
+import { dayMonth, heard, same, useCalls, type Call, type Seen } from '../setup/calls';
+import { planThenApply } from '../setup/common';
+import { RCard } from './rcard';
 import './connect.css';
 
 /* R6 Connect AI apps (INVENTORY R6, S-4): AI apps, What cloud AI apps see, Claude Desktop skill, Context packs, Agent profiles.
@@ -78,12 +84,12 @@ function LastApply() {
   if (!j) return null;
   const r = resultOf(j);
   return (
-    <Board title={`Last action: ${j.name}`} id="connect-last" note={failed(j) ? 'failed' : 'finished'}>
+    <RCard title={`Last action: ${j.name}`} id="connect-last" note={failed(j) ? 'failed' : 'finished'}>
       {j.error && <SettingsRow label="Failed" detail={j.error} />}
       {r.cancelled && <SettingsRow label="Cancelled" detail="Stopped before it finished; run it again any time." />}
       {r.rows && (r.rows.length ? <div className="cn-pad"><Changes rows={r.rows} /></div> : <p className="pad soft">Nothing changed.</p>)}
       {desktopChanged(j) && <SettingsRow label="Next: restart Claude Desktop" detail={RESTART_DESKTOP} />}
-    </Board>
+    </RCard>
   );
 }
 
@@ -191,14 +197,14 @@ function Apps({ d }: { d: Data }) {
     });
   };
   return (
-    <Board title="AI apps" id="connect-apps" note={<span className="num">{`${found} found, ${on} connected`}</span>}
+    <RCard title="AI apps" id="connect-apps" note={<span className="num">{`${found} found, ${on} connected`}</span>}
       action={<Button variant="primary" onClick={apply}>Apply…</Button>}>
       {rows.map((t) => (
         <App key={t.id} t={t} d={d} on={!!want[t.id]} priv={!!pv[t.id]}
           setOn={(v) => setWant((w) => ({ ...w, [t.id]: v }))} setPriv={(v) => setPv((w) => ({ ...w, [t.id]: v }))} />
       ))}
       <p className="cn-foot">{d.vault ? 'Apply shows the exact files first. Backups are named <file>.keepfold-<date>.bak, next to each file.' : 'Set up a notes folder first (Setup); each entry points at it.'}</p>
-    </Board>
+    </RCard>
   );
 }
 
@@ -213,17 +219,17 @@ function Seen({ d }: { d: Data }) {
     }
   };
   return (
-    <Board title="What cloud AI apps see" id="connect-see" action={<Button variant="primary" aria-label="Save: What cloud AI apps see" onClick={save}>Save</Button>}>
+    <RCard title="What cloud AI apps see" id="connect-see" action={<Button variant="primary" aria-label="Save: What cloud AI apps see" onClick={save}>Save</Button>}>
       <SettingsRow label="Hide ID numbers from cloud AI apps" check={{ id: 'c-ids', checked: ids, quiet: true, onChange: setIds }}
         detail="On (the default): Aadhaar, PAN, passport and card numbers are replaced with a note before Claude, ChatGPT, Gemini or any other cloud AI app gets your pages. Your notes folder and your local model keep the full numbers." />
-    </Board>
+    </RCard>
   );
 }
 
 /* ---- Claude Desktop skill ---- */
 function Skill({ d }: { d: Data }) {
   return (
-    <Board title="Claude Desktop skill" id="connect-skill">
+    <RCard title="Claude Desktop skill" id="connect-skill">
       <SettingsRow label="keepfold-skill.zip" value={d.skill_zip_found ? <code>{d.skill_zip}</code> : undefined} detail={SKILL_HOW}
         actions={d.skill_zip_found ? (
           <>
@@ -237,7 +243,7 @@ function Skill({ d }: { d: Data }) {
           </a>
         ) : undefined} />
       {(d.skill_stale ?? []).map((m, i) => <SettingsRow key={i} state={<State s="warn" />} label="A skill copy is older than this Keepfold" detail={m} />)}
-    </Board>
+    </RCard>
   );
 }
 
@@ -354,7 +360,7 @@ function Profiles({ profiles, scopes }: { profiles: Prof; scopes: string[] }) {
     <PBox id={`pf-${l.key}-${s}`} label={`${l.title}: ${scopeName(s)}`} text={text} checked={l.list.includes(s)} change={change(l.key, s)} />
   );
   return (
-    <Board title="Agent profiles" id="connect-profiles" note="what each AI app may read">
+    <RCard title="Agent profiles" id="connect-profiles" note="what each AI app may read">
       {wide ? (
         <div className="cn-tbl" role="region" aria-label="Agent profiles table" tabIndex={0}>
           <table>
@@ -384,20 +390,100 @@ function Profiles({ profiles, scopes }: { profiles: Prof; scopes: string[] }) {
       ))}
       <p className="cn-foot">core: your pinned lines. projects: your project pages. learning: also the teaching contract. Each other scope: that section of your preferences. personal: your profile, goals, journal, people and past chats.</p>
       <p className="cn-foot">Private pages never go to an AI app over MCP, under any profile.</p>
-    </Board>
+    </RCard>
+  );
+}
+
+/* ---- Borrowed this week: the circulation ledger. Per AI app on this computer its last call and the lines it was served, from the
+   X-ray's calls (setup/calls.ts); a not-connected app has its Connect in the row. Counts cover each app's last 20 calls. ---- */
+function Ledger({ d, seen }: { d: Data; seen: Seen[] | null }) {
+  const apps = d.targets.filter((t) => t.detected || t.connected);
+  const now = Date.now();
+  const rows = apps.map((t) => ({ t, s: (seen ?? []).find((x) => same(x.client, t)) }));
+  const total = rows.reduce((n, r) => n + (r.s?.weekLines ?? 0), 0);
+  const blocked = !d.vault;
+  const connect = (t: Target) => planThenApply({ [t.id]: true }, () => job('/api/connect/apply', { want: { [t.id]: true } }));
+  return (
+    <RCard title="Borrowed this week" id="connect-ledger" note={`${dayMonth(now - 6 * 86400e3)} to ${dayMonth(now)}`}>
+      {!rows.length ? (
+        <p className="pad soft">
+          No AI app was found on this computer. <ExtLink href="https://claude.ai/download" name="Get Claude Desktop, opens a website">Get Claude Desktop</ExtLink>, or paste Keepfold into an agent below.
+        </p>
+      ) : (
+        <div className="cn-lw">
+          <table className="cn-ledger" aria-label="What each AI app borrowed from Keepfold this week">
+            <thead><tr><th scope="col">App</th><th scope="col">Last borrowed</th><th scope="col" className="n">Cards</th></tr></thead>
+            <tbody>
+              {rows.map(({ t, s }) => {
+                const last = s?.calls[0];
+                return (
+                  <tr key={t.id} data-id={t.id}>
+                    <th scope="row"><span className="cn-ln">{t.label}</span><span className="cn-st">{t.stale ? 'Out of date' : t.connected ? 'Connected' : 'Not connected'}</span></th>
+                    {t.connected ? (
+                      <>
+                        <td>{!seen ? <span className="cn-sk" aria-hidden="true" /> : last ? <DateLabel ts={last.ts} words={dayMonth(last.ts)} /> : <span className="date-label">Not yet</span>}</td>
+                        <td className="n">{!seen ? <span className="cn-sk cn-sk-n" aria-hidden="true" /> : s ? s.weekLines.toLocaleString('en-US') : '0'}</td>
+                      </>
+                    ) : (
+                      <td colSpan={2} className="cn-go">
+                        <Button variant="primary" aria-label={`Connect ${t.label}`} disabled={blocked} aria-describedby={blocked ? 'cn-need' : undefined} onClick={() => connect(t)}>Connect</Button>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot><tr><th scope="row">Lent this week</th><td colSpan={2} className="n">{seen ? total.toLocaleString('en-US') : ''}</td></tr></tfoot>
+          </table>
+        </div>
+      )}
+      {blocked && rows.length > 0 && <p className="pad soft" id="cn-need">Set up a notes folder first (Setup); each entry points at it.</p>}
+      {rows.some((r) => r.t.connected) && !total && seen && <p className="pad soft">No app has borrowed a card yet. Ask a connected app anything and its first call shows here.</p>}
+    </RCard>
+  );
+}
+
+/* ---- Paste this into your agent: for an agent Keepfold cannot set up by file. Copy starts the watch; the first call from any app
+   after it is the one-line confirmation, with the save pulse. ---- */
+function PasteCard({ d, seen }: { d: Data; seen: Seen[] | null }) {
+  const [since, setSince] = useState<number | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const got: Call | undefined = since === null ? undefined : (seen ?? []).flatMap((x) => x.calls).filter((c) => new Date(c.ts).getTime() >= since).sort((a, b) => (a.ts < b.ts ? 1 : -1))[0];
+  const gotTs = got?.ts;
+  useEffect(() => {
+    if (!got) return;
+    savePulse(ref.current);
+    announce(heard(got)); // after the pulse, whose own "Saved" would otherwise be what is read
+  }, [gotTs]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!d.instructions) return null;
+  return (
+    <RCard title="Paste this into your agent" id="connect-paste">
+      <p className="pad soft">For an agent Keepfold cannot set up by file: paste this into it once, and it reads Keepfold in every chat.</p>
+      <div className="cn-paste inset" ref={ref}>
+        <pre tabIndex={0} aria-label="Instructions for your agent">{d.instructions}</pre>
+        <CopyButton label="Copy for your agent" variant="primary" text={() => d.instructions} fail={COPY_FAIL} onDone={() => setSince(Date.now())} />
+      </div>
+      <div role="status" className="cn-watch">
+        {got ? <NewTodayDot on="paper">{`${got.client} connected. ${heard(got)}`}</NewTodayDot>
+          : since !== null ? <p className="soft">Waiting for your agent’s first call. Paste it into the agent, then ask it anything.</p> : null}
+      </div>
+    </RCard>
   );
 }
 
 function Connect({ d }: { d: Data }) {
+  const seen = useCalls();
   return (
     <>
+      <Ledger d={d} seen={seen} />
       <Apps d={d} />
+      <PasteCard d={d} seen={seen} />
       <Seen d={d} />
       <Skill d={d} />
       {d.packs && (
-        <Board title="Context packs" id="connect-packs" note="for ChatGPT, Gemini and other web chats">
+        <RCard title="Context packs" id="connect-packs" note="for ChatGPT, Gemini and other web chats">
           {d.packs.map((p) => <PackRow key={p.id} p={p} />)}
-        </Board>
+        </RCard>
       )}
       {d.profiles && <Profiles profiles={d.profiles} scopes={d.scopes ?? []} />}
       <LastApply />

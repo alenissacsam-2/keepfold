@@ -1,0 +1,31 @@
+/* R7 Local model (llm.tsx): one index card per installed chat model, as a radio group. The head is the radio: a dot, the model's name and its
+   size as the call number. Under it the state line (Downloaded, In use), the pull's bar when it downloads, and the chosen card's actions.
+   Static CSS over the tokens in theme.css; the bar sweeps once a 1.6 s cycle and stands still under reduced motion. */
+.lm-hw { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 0 0 16px; font-size: var(--text-md); color: var(--color-ink-soft); }
+.lm-group { display: flex; flex-direction: column; gap: 24px; margin-bottom: 24px; }
+.lm-card { --icard-px: 24px; padding: 0 0 14px; }
+.lm-card > .icard-head { min-height: 0; margin: 0; padding: 0; }
+.lm-on { border-color: var(--color-ink); box-shadow: 0 0 0 1px var(--color-ink), var(--shadow-card); }
+.lm-head { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: 52px; padding: 8px 24px; font: inherit; text-align: left; color: inherit; background: transparent; border: 0; cursor: pointer; }
+.lm-head:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+.lm-head-off { cursor: default; }
+.lm-head .rdot { margin: 0; }
+.lm-name { flex: 1; min-width: 0; font-size: var(--text-lg); font-weight: 700; overflow-wrap: anywhere; }
+.lm-state { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px 0; }
+.lm-dl { display: inline-flex; align-items: center; gap: 8px; font-weight: 560; }
+.lm-use { font-size: var(--text-md); color: var(--color-ink-soft); }
+.lm-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 24px 0; }
+.lm-pull { padding: 14px 24px 0; }
+.lm-track { display: block; position: relative; height: 6px; overflow: hidden; background: var(--color-crease); border-radius: 3px; }
+.lm-fill { display: block; height: 100%; background: var(--color-ink); border-radius: 3px; }
+.lm-bar[data-indeterminate] .lm-fill { width: 30%; animation: lm-sweep 1.6s ease-in-out infinite; }
+@keyframes lm-sweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { .lm-bar[data-indeterminate] .lm-fill { animation: none; width: 30%; } }
+.lm-pull-t { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.lm-foot { margin: 0 0 4px; font-size: var(--text-md); color: var(--color-ink-soft); }
+.lm-runners { margin-bottom: 24px; }
+.lm-trigger { margin: 4px 0; }
+.lm-trigger[data-panel-open] .foldlist-chev { transform: rotate(90deg); }
+.lm-runners .board.rc { margin-top: 8px; margin-bottom: 0; }
+@media (forced-colors: active) { .lm-fill { forced-color-adjust: none; background: Highlight; } .lm-track { background: GrayText; forced-color-adjust: none; } .lm-on { border-width: 3px; } }
+@media (max-width: 599.98px) { .lm-head { padding-inline: 16px; } .lm-state, .lm-acts, .lm-pull { padding-inline: 16px; } }

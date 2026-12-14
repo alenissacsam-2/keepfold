@@ -109,7 +109,6 @@ table.counts { border-collapse: collapse; font-size: var(--text-sm); }
 @keyframes wg-fwd { from { opacity: 0; transform: translateX(16px); } }
 @keyframes wg-back { from { opacity: 0; transform: translateX(-16px); } }
 @media (prefers-reduced-motion: reduce) { .wg-slide { animation: none; } }
-.wg-mascot { float: right; margin: 0 24px 8px 12px; }
 .wg-lead { margin: 0 0 12px; padding: 0 24px; color: var(--color-ink-soft); }
 .wg-sec { margin-bottom: 12px; padding: 0 24px; }
 .wg-q { margin: 0 0 8px; font-weight: 500; }
@@ -126,6 +125,63 @@ table.counts { border-collapse: collapse; font-size: var(--text-sm); }
 .wgp-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 8px 24px 4px; }
 .wgp-ok { display: inline-flex; align-items: center; font-size: var(--text-xs); }
 @media (max-width: 599.98px) { .wg-head { padding: 12px 16px 0; } .wg-lead, .wg-sec, .wg-ask-in { padding-inline: 16px; } }
-/* the full mascot is 112 px tall (79 wide, the art's ratio); the eyes crop in the top row is 64 x 48 */
-.wg-mascot .mascot { width: 79px; height: 112px; max-width: none; }
-.wg-top .mascot { flex: none; width: 64px; height: 48px; max-width: none; }
+
+/* ---- R3c: the first screen's sentence, the first call and the step marks ---- */
+.setup-egress { max-width: 62ch; margin: 0 0 16px; font-size: var(--text-md); text-wrap: pretty; }
+.setup-egress .btn-quiet { display: inline; min-height: 0; padding: 0 2px; vertical-align: baseline; }
+.setup-top { margin-bottom: 24px; }
+.sb-seg { border-radius: 3px; }
+.first-call .fc-body { padding: 14px 24px 6px; }
+.first-call .fc-body p { margin: 0 0 8px; text-wrap: pretty; }
+.first-call .fc-body .btn-quiet { display: inline; min-height: 0; padding: 0 2px; }
+.first-call .fc-body .new-today { margin: 0 0 8px; font-size: var(--text-md); }
+.first-call .fc-body > .btn { margin-bottom: 8px; }
+.first-call .pre { margin: 8px 0 8px; }
+/* the number is a ring: done is ink with a check, the current step a heavier ring, the rest a light one */
+.step[data-done] .step-mark { color: var(--color-eye); background: var(--color-ink); }
+.step[data-current] .step-mark { border-width: 2.5px; }
+.step:not([data-current]):not([data-done]) .step-mark { color: var(--color-ink-soft); border-color: var(--color-edge); }
+@media (max-width: 599.98px) { .first-call .fc-body { padding-inline: 16px; } }
+
+/* ---- R7 Local model: figures, the picker's group labels, the name field, More sizes ---- */
+.num { font-variant-numeric: tabular-nums; }
+.select-group { padding: 6px 12px 2px; font-size: var(--text-xs); color: var(--color-ink-soft); }
+.field-in {
+  box-sizing: border-box; width: 24ch; max-width: 100%; min-height: 40px; padding: 0 12px; font: inherit; color: var(--color-ink);
+  background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-control);
+}
+@media (max-width: 599.98px) { .field-in { width: 100%; } }
+.foldlist-in { border-top: 1px solid var(--color-crease); }
+.more-trigger { margin: 4px 16px; }
+.more-trigger[data-panel-open] .foldlist-chev { transform: rotate(90deg); }
+.select .select-value, .select { overflow-wrap: anywhere; text-align: left; }
+
+/* a link inside a sentence flows with it: no 40 px button box */
+.srow-detail .btn-quiet { display: inline; min-height: 0; padding: 0 2px; vertical-align: baseline; }
+.srow-detail .btn-quiet svg { display: inline; vertical-align: -1px; margin-left: 4px; }
+.first-call .new-today { align-items: flex-start; }
+.setup-top .btn-quiet { padding-inline: 0; }
+.first-call .fc-body > .btn-quiet { padding-inline: 0; }
+.first-call .fc-line { display: flex; align-items: flex-start; gap: 8px; font-size: var(--text-md); }
+.first-call .fc-line .glyph { margin: 0.35em 0 0; }
+
+/* ---- R3c: the welcome guide as the mockup: the mascot beside a two-line display title, the apps as one card, the phone's foot pinned ---- */
+#welcome .dsheet-title { display: flex; align-items: center; gap: 16px; padding: 8px 24px 4px; font-size: 34px; font-weight: 800; font-stretch: var(--w-wide); line-height: 1.04; letter-spacing: -0.02em; text-wrap: balance; }
+#welcome .dsheet-title .mascot { flex: none; width: 79px; height: 112px; max-width: none; }
+#welcome .wg-found { margin: 4px 24px 16px; }
+.wg-later { margin-bottom: 16px; }
+.wg-restart { flex: 1 1 100%; margin: 0; font-size: var(--text-sm); text-align: center; color: var(--color-ink-soft); }
+.wg-connect-pin { flex: 1 1 100%; min-height: 52px; font-size: var(--text-md); }
+@media (max-width: 599.98px) {
+  #welcome .dsheet-title { padding-inline: 16px; }
+  #welcome .wg-found { margin-inline: 16px; }
+  #welcome .dsheet-foot { row-gap: 12px; }
+}
+/* the guide's quiet buttons are links: flush with the text above them; the apps' state line sits under the name, not under the box */
+#welcome .dsheet-body .btn-quiet { padding-inline: 0; }
+#welcome .wg-found .srow-detail { padding-left: 32px; }
+#welcome .wg-found .srow { padding-block: 10px; }
+.wg-ok .mono { min-width: 0; overflow-wrap: anywhere; }
+.wgp-ok .new-today { align-items: flex-start; margin: 4px 0 8px; font-size: var(--text-md); }
+.wgp-ok .nt-dot { margin-top: 0.6em; }
+@media (max-width: 599.98px) { #welcome .dsheet-title { font-size: 26px; } }

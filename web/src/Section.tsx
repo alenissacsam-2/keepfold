@@ -4,6 +4,7 @@ import Button from './Button';
 import { embedded } from './api';
 import { route } from './route';
 import { SCREENS } from './screens';
+import { SKELETONS } from './skeletons';
 import { useSection } from './lifecycle';
 import { META, type SectionId } from './sections';
 import { useStore } from './store';
@@ -81,7 +82,7 @@ export default function Section({ id }: { id: SectionId }) {
           if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) spot.current = null;
         }}
       >
-        {entry.has ? screen(entry.data) : <Loading />}
+        {entry.has ? screen(entry.data) : (SKELETONS[id] ?? <Loading />)}
       </div>
     );
   }

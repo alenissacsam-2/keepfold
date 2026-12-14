@@ -166,7 +166,7 @@ def test_the_page_has_its_boards_in_order_and_every_control_is_named(tmp_path, u
     ])
     clean(out)
     boards, selects, boxes, areas, options, unlabelled, hide = out["v"][:7]
-    assert boards == ["Privacy", "Chats kept private", "Cloud model", "Recent cloud runs", "Past history", "Receiver", "Actions"]
+    assert boards == ["Import status", "Privacy", "Chats kept private", "Cloud model", "Recent cloud runs", "Past history", "Receiver", "Actions"]
     assert [s[:2] for s in selects[:8]] == [[f"b-aud-{c}", n] for c, n in zip(CATS, ["Adult", "Health", "Money and banking", "Betting", "Dating", "Sexuality", "Drugs", "Self-harm"], strict=True)]
     assert [s[2] for s in selects[:8]] == ["Don't save"] + ["Local AI only"] * 7
     assert boxes == [["Cloud AI apps can read", "false"], ["Local AI access (LM Studio only)", "false"]]
