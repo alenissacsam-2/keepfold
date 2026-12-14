@@ -1,8 +1,9 @@
 import { useRef } from 'react';
 import { Board } from '../../Board';
+import { t, tn } from '../../i18n';
 import { BoardList, KIND_WORD } from '../home/Boards';
 import { CtxProvider, useCtx, useHome } from '../home/ctx';
-import { fmtDay, fmtMonth, isDay, loopPrompt, plural } from '../home/model';
+import { fmtDay, fmtMonth, isDay, loopPrompt } from '../home/model';
 import { DashRow } from '../home/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -11,26 +12,26 @@ import { DashRow } from '../home/ui';
 const Bits = ({ bits }: { bits: (string | false | null | undefined)[] }) => (
   <>{bits.filter(Boolean).map((b, i) => <span key={i} className="sub-bit tabular">{b}</span>)}</>
 );
-const TYPES: [string, string][] = [['commitment', 'Commitments'], ['question', 'Questions'], ['idea', 'Ideas']];
+const TYPES: [string, string][] = [['commitment', t('Commitments')], ['question', t('Questions')], ['idea', t('Ideas')]];
 const dateOf = (p: any) => p.date || p.updated;
 
 function LoopRow({ l }: { l: any }) {
   return (
     <DashRow id={l.id} title={l.title} brainId={l.id} prompt={loopPrompt(l.id)}
-      sub={<Bits bits={[l.created && 'Since ' + fmtDay(l.created), l.due && 'Due ' + fmtDay(l.due), l.summary]} />} />
+      sub={<Bits bits={[l.created && t('Since {day}', { day: fmtDay(l.created) }), l.due && t('Due {day}', { day: fmtDay(l.due) }), l.summary]} />} />
   );
 }
 
 function Loops() {
   const loops = (useCtx().home.loops || []) as any[];
-  const known = new Set(TYPES.map((t) => t[0]));
+  const known = new Set(TYPES.map((ty) => ty[0]));
   const had = useRef(false);
   if (loops.length) had.current = true;
   return (
-    <Board id="bi-loops" title="Open loops" note={plural(loops.length, 'open loop')}>
-      {!loops.length && <p className="hempty">{had.current ? 'All loops closed. Nothing open now.' : "No open loops. Say 'remind me to…' in any Claude chat."}</p>}
-      {[...TYPES, ['', 'Other'] as [string, string]].map(([t, word]) => {
-        const ls = loops.filter((l) => (t ? l.loop_type === t : !known.has(l.loop_type)));
+    <Board id="bi-loops" title={t('Open loops')} note={tn(loops.length, '{n} open loop', '{n} open loops')}>
+      {!loops.length && <p className="hempty">{had.current ? t('All loops closed. Nothing open now.') : t("No open loops. Say 'remind me to…' in any Claude chat.")}</p>}
+      {[...TYPES, ['', t('Other')] as [string, string]].map(([ty, word]) => {
+        const ls = loops.filter((l) => (ty ? l.loop_type === ty : !known.has(l.loop_type)));
         return ls.length ? (
           <div key={word}>
             <h3 className="id-grp">{word}</h3>
@@ -45,11 +46,11 @@ function Loops() {
 function Body() {
   const { home, byId, today } = useCtx();
   const follow = ((home.follow_ups || []) as any[]).map((f) => (
-    <DashRow key={f.id} id={f.id} title={f.title} brainId={f.id} prompt={loopPrompt(f.id)} sub={<Bits bits={['Revisit on ' + fmtDay(f.review_on)]} />} />
+    <DashRow key={f.id} id={f.id} title={f.title} brainId={f.id} prompt={loopPrompt(f.id)} sub={<Bits bits={[t('Revisit on {day}', { day: fmtDay(f.review_on) })]} />} />
   ));
   const back = ((home.resurface || []) as any[]).map((r) => {
     const p = byId.get(r.id), d = p && dateOf(p);
-    return <DashRow key={r.id} id={r.id} title={r.title} brainId={r.id} prompt={`/keepfold about ${r.id}`} sub={<Bits bits={[isDay(d) && 'From ' + fmtMonth(d), r.summary]} />} />;
+    return <DashRow key={r.id} id={r.id} title={r.title} brainId={r.id} prompt={`/keepfold about ${r.id}`} sub={<Bits bits={[isDay(d) && t('From {month}', { month: fmtMonth(d) }), r.summary]} />} />;
   });
   const since = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)) - 30 * 864e5).toISOString().slice(0, 10);
   const ideas = home.pages
@@ -59,14 +60,14 @@ function Body() {
     <div className="ideas">
       <div className="ideas-grid">
         <Loops />
-        <BoardList id="bi-follow" title="Decisions to revisit" rows={follow} cap={1e9} cleared="No decisions left to revisit."
-          empty="No decisions waiting for a second look. A decision with a review date shows up here when it is due." />
-        <BoardList id="bi-back" title="Back on your mind" rows={back} cap={1e9} cleared="That was the last one for today."
-          empty="Nothing coming back today. Old ideas and decisions return here when they are due another look." />
+        <BoardList id="bi-follow" title={t('Decisions to revisit')} rows={follow} cap={1e9} cleared={t('No decisions left to revisit.')}
+          empty={t('No decisions waiting for a second look. A decision with a review date shows up here when it is due.')} />
+        <BoardList id="bi-back" title={t('Back on your mind')} rows={back} cap={1e9} cleared={t('That was the last one for today.')}
+          empty={t('Nothing coming back today. Old ideas and decisions return here when they are due another look.')} />
       </div>
-      <h2 className="id-h">Recent ideas</h2>
-      <Board id="bi-recent" title="Notes from the last 30 days" note={plural(ideas.length, 'note')}>
-        {!ideas.length && <p className="hempty">No new ideas in the last 30 days. Say "note this idea" in any Claude chat.</p>}
+      <h2 className="id-h">{t('Recent ideas')}</h2>
+      <Board id="bi-recent" title={t('Notes from the last 30 days')} note={tn(ideas.length, '{n} note', '{n} notes')}>
+        {!ideas.length && <p className="hempty">{t('No new ideas in the last 30 days. Say "note this idea" in any Claude chat.')}</p>}
         {ideas.map((p) => (
           <DashRow key={p.id} id={p.id} title={p.title} brainId={p.id} prompt={`/keepfold about ${p.id}`}
             sub={<Bits bits={[fmtDay(dateOf(p)), p.summary || KIND_WORD[p.kind]]} />} />

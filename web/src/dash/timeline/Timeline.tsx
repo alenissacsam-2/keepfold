@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Board } from '../../Board';
+import { t, tn } from '../../i18n';
 import { useChartTip } from '../chartTip';
 import { KIND_WORD } from '../home/Boards';
 import { CtxProvider, useCtx, useHome } from '../home/ctx';
-import { MON, fmtMonth, isDay, plural } from '../home/model';
+import { MON, fmtMonth, isDay } from '../home/model';
 import { DashRow, PageLink, RegionChip } from '../home/ui';
 import type { Page } from '../store';
 
@@ -12,19 +13,19 @@ import type { Page } from '../store';
 const bin = (n: number) => (n >= 8 ? 3 : n >= 3 ? 2 : n >= 1 ? 1 : 0);
 const pad = (n: number) => String(n).padStart(2, '0');
 const dayWord = (day: string) => `${+day.slice(8, 10)} ${MON[+day.slice(5, 7) - 1]} ${day.slice(0, 4)}`;
-const label = (day: string, n: number) => `${dayWord(day)}, ${n ? plural(n, 'page') : 'no pages'}`;
+const label = (day: string, n: number) => t('{day}, {pages}', { day: dayWord(day), pages: n ? tn(n, '{n} page', '{n} pages') : t('no pages') });
 const dim = (key: string) => new Date(Date.UTC(+key.slice(0, 4), +key.slice(5, 7), 0)).getUTCDate();
 const SRC: [string, (p: Page) => boolean][] = [
   ['Claude', (p) => p.source === 'Claude'], ['Gemini', (p) => p.source === 'Gemini'], ['Perplexity', (p) => p.source === 'Perplexity'],
-  ['YouTube', (p) => p.source === 'YouTube' || p.source === 'NotebookLM'], ['notes', (p) => p.kind === 'note'], ['journal', (p) => p.kind === 'journal'],
+  ['YouTube', (p) => p.source === 'YouTube' || p.source === 'NotebookLM'], [t('notes'), (p) => p.kind === 'note'], [t('journal'), (p) => p.kind === 'journal'],
 ];
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 // the weekly view: five Monday-to-Sunday cards on one fixed scale (one line is LINES-capped pages for every week, so weeks compare at a glance)
-const WEEKS = 5, LINES = 12, WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WEEKS = 5, LINES = 12, WD = [t('Mon'), t('Tue'), t('Wed'), t('Thu'), t('Fri'), t('Sat'), t('Sun')];
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (day: string, n: number) => ymd(new Date(Date.parse(day + 'T00:00:00Z') + n * 864e5));
 const monday = (day: string) => addDays(day, -((new Date(day + 'T00:00:00Z').getUTCDay() + 6) % 7));
-const span = (a: string, b: string) => (a.slice(5, 7) === b.slice(5, 7) ? `${+a.slice(8, 10)} to ${dayWord(b).slice(0, -5)}` : `${dayWord(a).slice(0, -5)} to ${dayWord(b).slice(0, -5)}`);
+const span = (a: string, b: string) => t('{from} to {to}', { from: a.slice(5, 7) === b.slice(5, 7) ? String(+a.slice(8, 10)) : dayWord(a).slice(0, -5), to: dayWord(b).slice(0, -5) });
 
 function Dot({ n }: { n: number }) {
   return <span className={`dot dot-${bin(n)}`} aria-hidden="true" />;
@@ -70,7 +71,7 @@ function Body() {
     listH.current?.focus({ preventScroll: true });
   }, [picked?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!byDay.size) return <p className="dnote">No dated pages yet. Import your chats or keep a journal and they appear here.</p>;
+  if (!byDay.size) return <p className="dnote">{t('No dated pages yet. Import your chats or keep a journal and they appear here.')}</p>;
 
   const pick = (day: string) => { if (byDay.get(day)?.length) setPicked((p) => ({ day, seq: (p?.seq ?? 0) + 1 })); };
   const move = (day: string) => {
@@ -103,10 +104,10 @@ function Body() {
 
   return (
     <>
-      <p className="muted tl-lead">{`Pages by the day they were written, newest month first${months.length === 48 ? ' (the last 48 months)' : ''}. Every month uses the same scale.`}</p>
+      <p className="muted tl-lead">{months.length === 48 ? t('Pages by the day they were written, newest month first (the last 48 months). Every month uses the same scale.') : t('Pages by the day they were written, newest month first. Every month uses the same scale.')}</p>
       <section className="tl-weeks" id="b-weeks" aria-labelledby="b-weeks-h">
-        <h2 className="tl-wh" id="b-weeks-h">Last five weeks</h2>
-        <p className="muted tl-wkey tabular">{per > 1 ? `One line is ${plural(per, 'page')}, the same in every week.` : 'One line is one page, the same in every week.'}</p>
+        <h2 className="tl-wh" id="b-weeks-h">{t('Last five weeks')}</h2>
+        <p className="muted tl-wkey tabular">{per > 1 ? t('One line is {pages}, the same in every week.', { pages: tn(per, '{n} page', '{n} pages') }) : t('One line is one page, the same in every week.')}</p>
         {weeks.map((w, wi) => {
           const total = w.days.reduce((a, d) => a + d.n, 0);
           const mk = w.from.slice(0, 7), month = wi === 0 || weeks[wi - 1].from.slice(0, 7) !== mk;
@@ -114,7 +115,7 @@ function Body() {
             <Fragment key={w.from}>
               {month && <h3 className="tl-month">{`${MON[+mk.slice(5, 7) - 1]} ${mk.slice(0, 4)}`}</h3>}
             <section className="board tl-week" aria-label={span(w.from, addDays(w.from, 6))}>
-              <div className="tl-wgrid" role="group" aria-label="Pages per day">
+              <div className="tl-wgrid" role="group" aria-label={t('Pages per day')}>
                 {w.days.map((d, i) => {
                   const lines = Math.ceil(d.n / per), future = d.day > c.today;
                   const inner = (
@@ -125,26 +126,26 @@ function Body() {
                     </>
                   );
                   return d.n ? (
-                    <button key={d.day} type="button" className="tl-wcell" data-wday={d.day} data-today={d.day === c.today ? '' : undefined} aria-label={`${WD[i]} ${+d.day.slice(8, 10)}, ${label(d.day, d.n)}`} onClick={() => pick(d.day)}>{inner}</button>
+                    <button key={d.day} type="button" className="tl-wcell" data-wday={d.day} data-today={d.day === c.today ? '' : undefined} aria-label={t('{weekday} {day}, {label}', { weekday: WD[i], day: +d.day.slice(8, 10), label: label(d.day, d.n) })} onClick={() => pick(d.day)}>{inner}</button>
                   ) : (
-                    <span key={d.day} className="tl-wcell" data-today={d.day === c.today ? '' : undefined} role="img" aria-label={`${WD[i]} ${+d.day.slice(8, 10)}, ${label(d.day, 0)}`}>{inner}</span>
+                    <span key={d.day} className="tl-wcell" data-today={d.day === c.today ? '' : undefined} role="img" aria-label={t('{weekday} {day}, {label}', { weekday: WD[i], day: +d.day.slice(8, 10), label: label(d.day, 0) })}>{inner}</span>
                   );
                 })}
               </div>
-              <div className="tl-wfoot"><span className="tabular">{span(w.from, addDays(w.from, 6))}</span><span className="tabular">{plural(total, 'page')}</span></div>
+              <div className="tl-wfoot"><span className="tabular">{span(w.from, addDays(w.from, 6))}</span><span className="tabular">{tn(total, '{n} page', '{n} pages')}</span></div>
             </section>
             </Fragment>
           );
         })}
       </section>
-      <Board id="b-activity" title="Activity" note={`${plural(byDay.size, 'day')} with dated pages`}>
+      <Board id="b-activity" title={t('Activity')} note={t('{days} with dated pages', { days: tn(byDay.size, '{n} day', '{n} days') })}>
         <div className="hg-wrap">
-          <table className="hg" role="grid" aria-label="Pages per day, one row per month" ref={grid}>
+          <table className="hg" role="grid" aria-label={t('Pages per day, one row per month')} ref={grid}>
             <thead>
               <tr>
-                <th scope="col"><span className="visually-hidden">Month</span></th>
+                <th scope="col"><span className="visually-hidden">{t('Month')}</span></th>
                 {DAYS.map((d) => <th key={d} scope="col" className="hg-d tabular" style={{ '--c': d } as CSSProperties}>{d}</th>)}
-                <th scope="col" className="hg-total">Total</th>
+                <th scope="col" className="hg-total">{t('Total')}</th>
               </tr>
             </thead>
             <tbody>
@@ -176,8 +177,8 @@ function Body() {
           </table>
         </div>
         <div className="hg-key">
-          {([[0, 'None'], [1, '1 to 2'], [3, '3 to 7'], [8, '8 or more']] as const).map(([n, w]) => <span key={w} className="hg-k"><Dot n={n} />{w}</span>)}
-          <span>Pick a day to list its pages.</span>
+          {([[0, t('None')], [1, t('1 to 2')], [3, t('3 to 7')], [8, t('8 or more')]] as const).map(([n, w]) => <span key={n} className="hg-k"><Dot n={n} />{w}</span>)}
+          <span>{t('Pick a day to list its pages.')}</span>
         </div>
       </Board>
       {tip.node}
@@ -185,7 +186,7 @@ function Body() {
         <section className="board tl-day" aria-labelledby="tl-day-h">
           <div className="board-band">
             <h3 id="tl-day-h" tabIndex={-1} ref={listH}>{dayWord(picked.day)}</h3>
-            <span className="board-note">{plural(shown.length, 'page')}</span>
+            <span className="board-note">{tn(shown.length, '{n} page', '{n} pages')}</span>
           </div>
           {[...groups].map(([k, ps]) => (
             <div key={k}>
@@ -195,7 +196,7 @@ function Body() {
           ))}
         </section>
       )}
-      <Board id="b-months" title="Months">
+      <Board id="b-months" title={t('Months')}>
         <ul className="months">
           {months.map((key) => {
             const ps = days.filter((d) => d.startsWith(key)).flatMap((d) => byDay.get(d)!);
@@ -204,9 +205,9 @@ function Body() {
             return (
               <li key={key}>
                 <span className="m">{fmtMonth(key + '-01')}</span>
-                {SRC.map(([w, f]) => { const n = ps.filter(f).length; return n ? <span key={w} className="muted tabular">{`${w} ${n}`}</span> : null; })}
-                {jr && <PageLink id={jr.id} className="">Journal</PageLink>}
-                {c.byId.has('youtube-' + key) && <PageLink id={'youtube-' + key} className="">YouTube month</PageLink>}
+                {SRC.map(([w, f]) => { const n = ps.filter(f).length; return n ? <span key={w} className="muted tabular">{t('{kind} {n}', { kind: w, n: String(n) })}</span> : null; })}
+                {jr && <PageLink id={jr.id} className="">{t('Journal')}</PageLink>}
+                {c.byId.has('youtube-' + key) && <PageLink id={'youtube-' + key} className="">{t('YouTube month')}</PageLink>}
               </li>
             );
           })}

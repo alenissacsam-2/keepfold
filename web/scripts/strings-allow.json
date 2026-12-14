@@ -4,7 +4,8 @@
     "Attribute values that are not shown text: data-state (idle, ready, loading), data-rail (open, folded), aria-current (page), aria-current on a step (step), class visually-hidden, class rail-head.",
     "Sample data in the ShellStory harness: a timestamp and a shell command with markup, used to test the text rules.",
     "Chat: element ids built from a template (chat-pk-, chat-src-), aria-current true, and the brand name Keepfold as a label.",
-    "Dash brain and reader (E8a): class names (sb{}, ring, lg-shape lg-{}, brain-slot, reader{}), the state-shape id fallback off, the range step any, and the ARIA sort values ascending and descending are codes, not shown text."
+    "Dash brain and reader (E8a): class names (sb{}, ring, lg-shape lg-{}, brain-slot, reader{}), the state-shape id fallback off, the range step any, and the ARIA sort values ascending and descending are codes, not shown text.",
+    "Dash You, Ideas, Timeline, Mind Mirror (E8b): the pasted prompt /keepfold about <id> is a command, not shown text; dot dot-{} and mm-bar mm-{} are class names."
   ],
   "*": [
     "page",
@@ -183,5 +184,17 @@
   "src/screens/status.tsx": [
     "row-{}",
     "work-{}"
+  ],
+  "src/dash/you/You.tsx": [
+    "/keepfold about {}"
+  ],
+  "src/dash/ideas/Ideas.tsx": [
+    "/keepfold about {}"
+  ],
+  "src/dash/timeline/Timeline.tsx": [
+    "dot dot-{}"
+  ],
+  "src/dash/you/MindMirror.tsx": [
+    "mm-bar mm-{}"
   ]
 }
