@@ -971,10 +971,9 @@ def test_axe_finds_nothing_serious_in_the_tab_bar_and_the_open_more_sheet(tmp_pa
 
 def test_the_theme_color_metas_the_motion_durations_and_the_text_wrap_are_in_the_sources():
     web = ROOT / "web"
-    for f in ("index.html", "capture.html"):
+    for f in ("index.html", "capture.html", "dash.html"):  # R4 gave the dashboard the same ink bar
         t = (web / f).read_text(encoding="utf-8")
         assert '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#141414">' in t and '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0C0C0B">' in t
-    assert "theme-color" not in (web / "dash.html").read_text(encoding="utf-8")  # R4 owns the dashboard page
     theme = (SRC / "theme.css").read_text(encoding="utf-8")
     assert "--duration-drawer: 240ms" in theme and "--duration-sheet: 280ms" in theme and "--duration-sheet-out: 200ms" in theme
     assert "h1, h2, h3 { text-wrap: balance; }" in theme and "p { text-wrap: pretty; }" in theme
