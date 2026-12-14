@@ -45,6 +45,16 @@
   "note": "never translated"
  },
  {
+  "en": "Claude Code",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
+  "en": "Git",
+  "keep": true,
+  "note": "never translated"
+ },
+ {
   "en": "Obsidian",
   "keep": true,
   "note": "never translated"
@@ -224,7 +234,8 @@
   "hi": "रिवीज़न",
   "ml": "റിവിഷൻ",
   "keep": false,
-  "note": "spaced review: what Indian students call it"
+  "note": "spaced review: what Indian students call it; whole label only: 'code review' and the /keepfold review command read differently",
+  "whole": true
  },
  {
   "en": "Needs you",

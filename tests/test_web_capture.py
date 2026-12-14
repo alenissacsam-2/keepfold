@@ -305,8 +305,8 @@ def test_a_question_mark_line_lists_what_was_saved_and_enter_opens_one(tmp_path,
     assert by["said"][1] == "cap-hint" and by["said"][0] == "3 saved pages match. Up and Down choose, Enter opens, Esc closes."
     assert [r[0] for r in by["rows"]] == ["cap-o0", "cap-o1", "cap-o2"] and [r[1] for r in by["rows"]] == ["true", "false", "false"]
     # title, then meta (the day in words, then where it came from), then the excerpt; markup is text
-    assert by["rows"][0][2] == ["<img src=x onerror=window.__pwn=1>", "today · you wrote", "First <b>excerpt</b>"]
-    assert by["rows"][1][2][1] == "3 days ago · imported" and by["rows"][2][2][1] == "12 Dec 2020 · an AI wrote"
+    assert by["rows"][0][2] == ["<img src=x onerror=window.__pwn=1>", "today, you wrote", "First <b>excerpt</b>"]
+    assert by["rows"][1][2][1] == "3 days ago, imported" and by["rows"][2][2][1] == "12 Dec 2020, an AI wrote"
     assert by["combo"] == ["combobox", "true", "cap-list", "cap-o0"] and by["role"] == ["listbox", "Pages you saved"]
     assert by["text_only"] == [0, True, "<img src=x onerror=window.__pwn=1>"]
     assert [p[0] for p in by["sized"]] == ["/api/capture/recall", "/api/capture/size"] and by["sized"][0][1] == {"q": "zebra"}

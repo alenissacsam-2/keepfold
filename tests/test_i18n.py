@@ -149,7 +149,8 @@ def check_table(code: str, table: dict, known: set[str], gloss: list[dict]) -> l
             # a command placeholder or "https" already in the English key may stay in the value
             if any(s.count(m) > plain.count(m) for m in ("<", "](", "http")):
                 bad.append(f"6: markup {k!r}")
-            rest = re.sub(r"\d+|" + "|".join(re.escape(w) for w in keep_words) + r"|\W|\{\w+\}|\|",
+            # placeholders first: "\W" alone would strip the braces and leave the names
+            rest = re.sub(r"\{\w+\}|\d+|" + "|".join(re.escape(w) for w in keep_words) + r"|\W|\|",
                           "", plain)
             if s == plain and rest:
                 bad.append(f"7: untranslated {k!r}")
@@ -157,7 +158,7 @@ def check_table(code: str, table: dict, known: set[str], gloss: list[dict]) -> l
         for g in gloss:
             if g.get("keep") or code not in g:
                 continue
-            en = k.split("::", 1)[-1]
+            en = BRACES.sub("", k.split("::", 1)[-1])  # "{topic}" is a value, not the word
             hit = (en.lower() == g["en"].lower() if g.get("whole")
                    else re.search(rf"\b{re.escape(g['en'])}\b", en, re.I))
             if hit and g[code] not in text:
