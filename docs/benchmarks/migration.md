@@ -60,13 +60,16 @@ playbook keep their id. Private pages, hidden pages and forgotten text never rea
 
 Where a real export was made by the real library (synthetic content, own throwaway venv, no key,
 no LLM call), the fixture folder holds the script `make_real.py`, the files and a golden. All
-other adapters are tested on hand-written fixtures only.
+other adapters are tested on hand-written fixtures only (see the skips below).
 
 - `basicmem`: basic-memory 1.1.0
 - `mem0`: mem0ai 2.2.1
 - `langmem`: langmem 0.0.30 (real langgraph InMemoryStore and MemoryStoreManager)
 - `mempalace`: mempalace 3.12.0 (real `mine` on the sqlite_exact backend and the real knowledge graph)
 - `memos`: MemoryOS 2.0.33 (real `NaiveTextMemory` dump; tree and general memory not covered)
+- `redis`: Redis Agent Memory Server (`redislabs/agent-memory-server`, image digest in the fixture README, real working memory written and read back over its REST API, no client package; long-term memory not covered)
+- `memobase`: skipped. The real server (`ghcr.io/memodb-io/memobase`) refuses to start without a working LLM (`llm_api_key` required and a startup call to the model); no local OpenAI-compatible endpoint was running, and no key or stub was used. Hand-written fixtures only.
+- `zep`: skipped. Zep and Graphiti need a graph database and an LLM or a cloud key to store anything; no local endpoint was running and no key was used. Hand-written fixtures only.
 
 ## What is not verified
 
