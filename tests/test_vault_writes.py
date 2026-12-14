@@ -15,6 +15,8 @@ SHUTIL = {"move", "copy", "copy2", "copyfile", "copytree"}
 # module (relative to src/keepfold): why it writes without keepfold.vault
 ALLOWED = {
     "atomic.py": "the one temp file + os.replace helper every data write goes through",
+    "sync_resolve.py": "scratch ours/base/theirs files for git merge-file under "
+                       ".keepfold/tmp, removed after; the page itself goes through vault",
     "events.py": "the append-only event log: one O_APPEND line per event under the vault lock",
     "app/actions.py": "the Start-at-login file in the user's Startup folder, outside the vault",
     "app/desktop.py": "~/.keepfold/desktop.json, the desktop app's window state",
