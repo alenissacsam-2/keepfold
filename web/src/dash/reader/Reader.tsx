@@ -9,6 +9,7 @@ import { dapi } from '../api';
 import { brainBus } from '../brainBus';
 import { modelOf, stateWord, type Model } from '../brain/model';
 import { fmtDay, plural, regionColor, STATE_SHAPE, STATE_WORD } from '../home/model';
+import { TopicDot } from '../home/ui';
 import { setTag } from '../library/lib';
 import { useLayer } from '../layers';
 import { md, mdInline, type MdOptions } from '../md';
@@ -235,7 +236,7 @@ export default function Reader() {
       </div>
       <div className="rd-meta">
         <span>{kindWord(String(p ? p.kind : n.kind))}</span>
-        {p && lobe && <span className="chip-region"><span className={sw ? 'rdot' : 'rdot rdot-none'} aria-hidden="true" style={sw ? { background: sw } : undefined} />{lobe.title}</span>}
+        {p && lobe && <span className="chip-region"><TopicDot color={sw} />{lobe.title}</span>}
         {d && <span className="tabular">{`${fmtDay(d)} ${d.slice(0, 4)}`}</span>}
         {p?.source && <span>{String(p.source)}</span>}
       </div>
