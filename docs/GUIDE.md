@@ -138,6 +138,7 @@ Run these in any terminal. From a source checkout, prefix `uv run`.
 | Command | What it does |
 |---|---|
 | `keepfold today` | Prints today's plan |
+| `keepfold cram [test]` | A one-page cram sheet for a dated test, to print the night before ([below](#cram-sheet-before-a-test)): `--out <file>` writes it, `--json` prints JSON |
 | `keepfold app` | The Keepfold app in your browser (stops after 30 minutes idle); `--window` opens it in its own window with a tray icon, as the **Keepfold** shortcut does on Windows; `--safe` is read-only (no background work, no changes), for backing up or exporting when the app misbehaves |
 | `keepfold brief` | Your brief, teaching contract and Today |
 | `keepfold dashboard` | Opens the Keepfold app's home, starting the app if needed, and rewrites `index.md` |
@@ -157,6 +158,7 @@ Run these in any terminal. From a source checkout, prefix `uv run`.
 | `keepfold night status` / `night on` / `night off` | The night passes, which file your unsorted chats into topics and read chats, while the app is open: on or off (off until you turn them on), each pass's last run and result (filed, unsure, left) and what it waits for. Filing needs the search model: one already in memory, or, when the PC has been idle 2 minutes and is plugged in, the pass loads it itself. Coding-agent sessions (Claude Code, Codex, Gemini CLI, Copilot CLI) are never filed under a topic, only under a topic titled Projects if you have one |
 | `keepfold night run [--pass file\|extract]` | Runs one pass now in the terminal, even with the passes off, and prints what it filed. Each filing can be undone in the app, and a chat you unfile stays unfiled. `keepfold topics attach` logs its filings the same way |
 | `keepfold undo <session>` | Reverts one chat's changes |
+| `keepfold history <page>` | One page's history from the notes folder's git ([below](#page-history)): `--show <rev>` prints an old version, `--restore <rev>` puts it back, `--limit N`, `--json` |
 | `keepfold correct "<wrong>" --to "<right>"` | Lists every place one wrong claim lives and the fix for each, and sends the about-me fixes to Review with `--propose` ([below](#fix-a-wrong-fact-everywhere)) |
 | `keepfold doctor` | Health check, including which Claude apps are connected and when each last called Keepfold, and per import source the page-length quartiles and the share of pages that are mostly links or numbers only (numbers only, never page text) |
 | `keepfold doctor --report` | The details to paste into a bug report: versions and each check's state, with no paths, names or notes (the app's Status, Something not working?, Copy details prints the same) |
@@ -583,6 +585,41 @@ Once a local model runs (Ollama or LM Studio; Qwen 3.5 2B is enough), talk with 
 
 Dates are never guessed silently. A date with no year takes the year the file uses, and the line says so. An ambiguous one such as `03/04` is kept as the file wrote it: the assessment is created with no date, and you add it. Running the command again on the same file adds nothing new. Everything is read on this computer, with no network and no model; the file's text is saved as one resource page so every proposal can quote it.
 
+
+### Cram sheet before a test
+
+The night before a test, `keepfold cram` prints a one-page sheet for the nearest pending test dated today or later (`keepfold cram <test page id>` picks another one, `--out cram.md` writes a file instead of printing, `--json` prints the data). Print it from any Markdown viewer. The tests are the pages in `assessments/`; a test with no date, a past date or a result is never picked on its own.
+
+The sheet holds the test's concepts, weakest first, at most 25 (it says how many were left out, always the ones you know best). Keepfold finds them in the pages you already have: the test's `tests:` map (concepts, areas or domains), its `tested_concepts:` and `concepts:` links, and the concepts a track links when that track links the test. A test made from a syllabus has none of these until you add them; the sheet then says how. For each concept you get its level and how much you should still recall today, the first two lines of your note, the last two answers you got wrong or half right, and one question to test yourself with, always one you were already asked (a plain "explain it from memory" when none was). Everything is worked out when you run the command from your notes and answers. It adds no page, no answer and no setting, and your note text is shown as plain words, with no links, pictures or HTML.
+
+A sample, from the test notes folder Keepfold's own tests use:
+
+```
+# Cram sheet: Acme OA
+
+**2026-11-20** · 5 days to go · 2 of 2 concepts, weakest first
+
+## 1. Two pointers
+
+Level: Learning · recall 71%
+
+- Move the pointer on the smaller side.
+- Missed (wrong): When do the pointers stop? You said: When they are equal
+
+- [ ] Test yourself: When do the pointers stop?
+
+## 2. Array basics
+
+Level: Learning · recall 84%
+
+- [ ] Test yourself: What does an index point to?
+
+---
+Made by `keepfold cram` on 2026-11-15 from your notes and answers; levels worked out now, nothing was changed.
+```
+
+With no pending test, it says so and how to add one: `keepfold log assessment <id> --outcome pending --date YYYY-MM-DD --kind exam`.
+
 ---
 
 ## 7. What to try, in order
@@ -677,5 +714,17 @@ The app's **Dashboard and notes folder** page has two settings under **History**
 
 - **Keep the notes folder’s history in git** (on by default). Each chat's changes become a git commit, so `keepfold undo <session>` can revert them. Git keeps every old version of every page, so the notes folder grows over time; with a very large notes folder you may prefer to turn it off. Off: Keepfold makes no commits, `keepfold init` does not create a repo, `keepfold undo` explains that it needs this setting, and `keepfold doctor` reports git as off by your choice. If a `.git` folder is still in the notes folder, doctor still warns when it has a remote or when old commits hold private browsing pages, since those matter for privacy whether git is on or off. A history that already exists is left as it is, and turning the setting back on carries on from it. Everything else (imports, chat, the app, the AI apps) works the same without git.
 - **Include private browsing pages in git history** (off by default; only with the first setting on). Off: `browse/private/` stays out of git. On: Keepfold takes its own `browse/private/` line out of the notes folder’s `.gitignore`, and your private browsing pages are committed with everything else, so they take disk space in the history too, undo covers them, and a page you later remove or forget stays in old commits. Turning it off again puts the line back and stops tracking the folder at the next browse import (or when you save the setting in the app).
+
+### Page history
+
+`keepfold history <page>` lists the commits that changed one page (give its id: the page's file name without .md), newest first: a short revision, the day, the chat session it belongs to (when a chat made the change), the lines added and removed, and the page's path then. It follows a page that moved to another folder.
+
+- `keepfold history <page> --show <rev>` prints the page as it was at that revision.
+- `keepfold history <page> --restore <rev>` puts that version back. Keepfold writes it the way it writes any page, refreshes the derived stamps and Today, and commits it as `keepfold: restore ...`, so the restore shows up in the history and can be undone by restoring a newer revision. It refuses while the notes folder has uncommitted changes (close the open chat first) or git is in the middle of a merge or revert.
+- `--limit N` lists fewer or more than the 20 newest, and `--json` prints the same as JSON.
+
+**"History is off"** means the notes folder has no git history to read: git is turned off in your settings (see above), git is not installed, the folder has no repo yet (`keepfold init <folder>`), or the page is a private browsing page, which stays out of git unless you turn on the setting above. The command says which, and exits normally.
+
+**A forgotten page's old versions cannot be shown or restored.** A forget does not rewrite git history, so the old text is still inside the `.git` folder (`keepfold verify-forgotten` lists this as not scanned), but `history --show` and `--restore` refuse a forgotten page, and any version that holds text you forgot. `history` may still list the commits of a forgotten page; it prints no text.
 
 **One catch:** the Claude desktop **Chat tab** uses a separately uploaded copy of the skill, which predates `harvest`, `sweep` and `mock`. To get them there, download `keepfold-skill.zip` from the latest release (github.com/alenissacsam-2/keepfold/releases) and upload it again in Chat's skill settings (from a source checkout: `uv run python scripts/build_skills.py` builds it into `dist/`). Claude Code already has them after a restart. `keepfold doctor` says when the Chat skill or the Claude Code plugin's skill is older than your Keepfold, and how to update it.

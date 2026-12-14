@@ -21,6 +21,7 @@ import typer
 
 from keepfold import atomic, levels, planner, render, seams, taint, vault_format
 from keepfold import backup as backup_mod
+from keepfold import cram as cram_mod
 from keepfold import dashboard as dashboard_mod
 from keepfold import doctor as doctor_mod
 from keepfold import pocket as pocket_mod
@@ -2930,6 +2931,54 @@ def undo(session_id: str, vault: VaultOpt = None) -> None:
     typer.echo(f"reverted {commit[:10]} ({session_id})")
 
 
+@app.command()
+@_errors
+def history(page: Annotated[str, typer.Argument(
+                metavar="PAGE", help="A page's id: its file name without .md.")],
+            show: Annotated[str | None, typer.Option(
+                "--show", metavar="REV", help="Print the page as it was at this commit "
+                "(a revision from the list).")] = None,
+            restore: Annotated[str | None, typer.Option(
+                "--restore", metavar="REV", help="Put the page back as it was at this commit: "
+                "written through Keepfold, then committed like an undo.")] = None,
+            limit: Annotated[int, typer.Option(
+                min=1, max=500, help="How many commits to list, newest first.")] = 20,
+            as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+            vault: VaultOpt = None) -> None:
+    """Show a page's history from the notes folder's git: each commit that changed it, newest
+    first, with the day, the chat session it belongs to, the lines added and removed, and the
+    page's path then. --show REV prints one old version; --restore REV puts it back.
+
+    With git off it says "History is off" and why. Forgotten pages are never shown or restored."""
+    from keepfold import page_history as ph
+
+    if show and restore:
+        raise VaultError("invalid_argument", "Use --show or --restore, not both.")
+    v = _vault(vault)
+
+    def emit(data: dict, text: str) -> None:
+        typer.echo(json.dumps(data, ensure_ascii=False, indent=2) if as_json else text)
+
+    try:
+        if show:
+            text = ph.show(v, page, show)
+            emit({"on": True, "page": page, "rev": show, "text": text}, text.rstrip("\n"))
+        elif restore:
+            r = ph.restore(v, page, restore)
+            emit({"on": True, **r}, f"restored {r['page']} to {r['from']}"
+                 + (f" (committed {r['commit']})" if r["commit"] else "")
+                 if r["changed"] else f"{r['page']} already is the version at {r['from']}")
+        else:
+            h = ph.history(v, page, limit)
+            if not h["on"]:
+                raise ph.HistoryOff(h["why"])
+            rows = [f"{c['rev']}  {c['day']}  +{c['added']} -{c['removed']}  {c['path']}"
+                    + (f"  {c['session']}" if c["session"] else "") for c in h["commits"]]
+            emit(h, "\n".join(rows) or "No commit has changed this page yet.")
+    except ph.HistoryOff as e:  # not an error: there is nothing to show
+        emit({"on": False, "why": str(e)}, f"History is off: {e}")
+
+
 # ---- session, hook --------------------------------------------------------------
 
 def _closed(ids: list[str]) -> None:
@@ -4958,3 +5007,22 @@ def pocket_import(path: Annotated[Path | None, typer.Argument(
                   vault: VaultOpt = None) -> None:
     """Log the grades you filled in as review answers."""
     typer.echo(pocket_mod.summary(pocket_mod.import_(_vault(vault), path)))
+
+
+@app.command("cram")
+@_errors
+def cram_cmd(test: Annotated[str | None, typer.Argument(
+                 help="The test's page id (default: the nearest pending test from today).")] = None,
+             out: Annotated[Path | None, typer.Option(
+                 help="Write the sheet to this file instead of printing it.")] = None,
+             as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+             vault: VaultOpt = None) -> None:
+    """A one-page cram sheet for a dated test: its concepts, weakest first. Changes nothing."""
+    v = _vault(vault)
+    s = cram_mod.sheet(v, test)
+    text = cram_mod.render_json(s) if as_json else cram_mod.render_md(s)
+    if out is None:
+        typer.echo(text, nl=False)
+        return
+    cram_mod.write(v, out, text)
+    typer.echo(f"{len(s['concepts'])} concepts written to {out.name}")
