@@ -17,6 +17,7 @@ import { SavedMark, announce, confirmDialog, savePulse, toast, useSaved } from '
 import { useMedia } from '../hooks';
 import { onJobEnd, type Job } from '../job';
 import { loadSection } from '../lifecycle';
+import { t, tn, tr } from '../i18n';
 import { createStore, useStore } from '../store';
 import { dayMonth, heard, same, useCalls, type Call, type Seen } from '../setup/calls';
 import { planThenApply } from '../setup/common';
@@ -41,10 +42,10 @@ type Data = {
 };
 
 const COPY_KEY = (navigator.platform || '').startsWith('Mac') ? 'Cmd+C' : 'Ctrl+C';
-const SKILL_HOW = 'Skills cannot be installed by file. In Claude Desktop, open Settings \u2192 Capabilities. First turn on Code execution and file creation on that page, then upload this zip under Skills; /keepfold then works in Chat.';
-const RESTART_DESKTOP = 'Claude Desktop loads Keepfold only when it starts, and closing its window does not stop it: right-click the Claude icon near the clock (the tray; on a Mac, the menu bar), choose Quit, then open Claude again.';
-const COPY_FAIL = 'Copy failed; the text is in docs/CONNECT.md, and `keepfold setup` prints it.';
-const OPS: Record<string, string> = { add: 'Add', update: 'Update', remove: 'Remove', ran: 'Ran', error: 'Error', none: '' };
+const SKILL_HOW = t('Skills cannot be installed by file. In Claude Desktop, open Settings \u2192 Capabilities. First turn on Code execution and file creation on that page, then upload this zip under Skills; /keepfold then works in Chat.');
+const RESTART_DESKTOP = t('Claude Desktop loads Keepfold only when it starts, and closing its window does not stop it: right-click the Claude icon near the clock (the tray; on a Mac, the menu bar), choose Quit, then open Claude again.');
+const COPY_FAIL = t('Copy failed; the text is in docs/CONNECT.md, and `keepfold setup` prints it.');
+const OPS: Record<string, string> = { add: t('Add'), update: t('Update'), remove: t('Remove'), ran: t('Ran'), error: t('Error'), none: '', Restore: t('Restore') };
 
 const reload = () => loadSection('connect');
 
@@ -65,7 +66,7 @@ function Changes({ rows, lead }: { rows: Change[]; lead?: string }) {
   return (
     <>
       {lead && <p className="soft">{lead}</p>}
-      <ul className="cn-chg" tabIndex={0} aria-label="Files">
+      <ul className="cn-chg" tabIndex={0} aria-label={t('Files')}>
         {rows.map((r, i) => (
           <li key={i}>
             <span className="cn-op">{r.change === 'error' && <Torn />}{OPS[r.change] ?? r.change}</span>
@@ -84,89 +85,89 @@ function LastApply() {
   if (!j) return null;
   const r = resultOf(j);
   return (
-    <RCard title={`Last action: ${j.name}`} id="connect-last" note={failed(j) ? 'failed' : 'finished'}>
-      {j.error && <SettingsRow label="Failed" detail={j.error} />}
-      {r.cancelled && <SettingsRow label="Cancelled" detail="Stopped before it finished; run it again any time." />}
-      {r.rows && (r.rows.length ? <div className="cn-pad"><Changes rows={r.rows} /></div> : <p className="pad soft">Nothing changed.</p>)}
-      {desktopChanged(j) && <SettingsRow label="Next: restart Claude Desktop" detail={RESTART_DESKTOP} />}
+    <RCard title={t('Last action: {name}', { name: j.name })} id="connect-last" note={failed(j) ? t('failed') : t('finished')}>
+      {j.error && <SettingsRow label={t('Failed')} detail={j.error} />}
+      {r.cancelled && <SettingsRow label={t('Cancelled')} detail={t('Stopped before it finished; run it again any time.')} />}
+      {r.rows && (r.rows.length ? <div className="cn-pad"><Changes rows={r.rows} /></div> : <p className="pad soft">{t('Nothing changed.')}</p>)}
+      {desktopChanged(j) && <SettingsRow label={t('Next: restart Claude Desktop')} detail={RESTART_DESKTOP} />}
     </RCard>
   );
 }
 
 /* ---- AI apps ---- */
 const moveDialog = () => confirmDialog({
-  title: 'Move Keepfold to Applications', ok: 'Move',
+  title: t('Move Keepfold to Applications'), ok: t('Move'),
   body: (
     <>
-      <p className="soft">Keepfold is running from a temporary place, so it cannot connect AI apps yet. Move copies it to your Applications folder and opens it from there.</p>
-      <p className="soft">If Move does not work: quit Keepfold, drag Keepfold from its disk image or your Downloads folder to Applications in Finder, and open it from there.</p>
+      <p className="soft">{t('Keepfold is running from a temporary place, so it cannot connect AI apps yet. Move copies it to your Applications folder and opens it from there.')}</p>
+      <p className="soft">{t('If Move does not work: quit Keepfold, drag Keepfold from its disk image or your Downloads folder to Applications in Finder, and open it from there.')}</p>
     </>
   ),
-  run: async () => { if (await post('/api/app/move', {})) toast.ok('Keepfold is reopening from Applications.'); },
+  run: async () => { if (await post('/api/app/move', {})) toast.ok(t('Keepfold is reopening from Applications.')); },
 });
 
-function App({ t, d, on, priv, setOn, setPriv }: { t: Target; d: Data; on: boolean; priv: boolean; setOn: (v: boolean) => void; setPriv: (v: boolean) => void }) {
+function App({ a, d, on, priv, setOn, setPriv }: { a: Target; d: Data; on: boolean; priv: boolean; setOn: (v: boolean) => void; setPriv: (v: boolean) => void }) {
   const [open, setOpen] = useState(false);
-  const off = !t.detected && !t.connected;
+  const off = !a.detected && !a.connected;
   // the tag: Connected (filled glyph) or Out of date (half glyph); a changed state fades in once, never on the first draw
-  const tag = t.stale ? 'warn' : t.connected ? 'ok' : '';
+  const tag = a.stale ? 'warn' : a.connected ? 'ok' : '';
   const was = useRef('');
   const moved = was.current !== '' && was.current !== tag;
   useEffect(() => { was.current = tag || 'none'; });
-  const sub = off ? 'Not found on this computer.' : t.stale ? 'Its Keepfold entry is out of date (another folder or program). Apply updates it.'
-    : t.connected ? 'Keepfold is connected.' : 'Found on this computer; not connected.';
-  const paste = !!t.paste && !off;
+  const sub = off ? t('Not found on this computer.') : a.stale ? t('Its Keepfold entry is out of date (another folder or program). Apply updates it.')
+    : a.connected ? t('Keepfold is connected.') : t('Found on this computer; not connected.');
+  const paste = !!a.paste && !off;
   const undo = () => confirmDialog({
-    title: `Undo the last change to ${t.label}?`, ok: 'Restore', cancelFirst: true,
-    body: <Changes lead="Keepfold puts these files back as they were before its last change. Each file as it is now is backed up first."
-      rows={(t.undo ?? []).map((u) => ({ change: 'Restore', file: u.file, detail: `backup from ${u.when}` }))} />,
+    title: t('Undo the last change to {name}?', { name: a.label }), ok: t('Restore'), cancelFirst: true,
+    body: <Changes lead={t('Keepfold puts these files back as they were before its last change. Each file as it is now is backed up first.')}
+      rows={(a.undo ?? []).map((u) => ({ change: 'Restore', file: u.file, detail: t('backup from {when}', { when: u.when }) }))} />,
     run: async () => {
-      const r = await post<{ rows: unknown[] }>('/api/connect/undo', { id: t.id });
+      const r = await post<{ rows: unknown[] }>('/api/connect/undo', { id: a.id });
       if (r) {
-        toast.ok(`Restored ${r.rows.length === 1 ? 'a file' : r.rows.length + ' files'}.`);
+        toast.ok(r.rows.length === 1 ? t('Restored a file.') : t('Restored {n} files.', { n: String(r.rows.length) }));
         void reload();
       }
     },
   });
   return (
-    <div className="cn-t" data-off={off ? '' : undefined} data-id={t.id}>
+    <div className="cn-t" data-off={off ? '' : undefined} data-id={a.id}>
       <SettingsRow
-        label={t.label}
-        value={tag ? <span key={tag} className={'cn-tag' + (moved ? ' cn-fade' : '')}><State s={tag} word={tag === 'ok' ? 'Connected' : 'Out of date'} /></span> : undefined}
-        detail={<><span className="block">{sub + (t.error ? ` ${t.error}` : '')}</span>{paste && <span className="block">{t.paste}</span>}</>}
-        check={{ id: `cb-${t.id}`, checked: on, disabled: off, quiet: true, onChange: (v) => setOn(v) }}
-        actions={(paste || !!t.undo?.length) ? (
+        label={a.label}
+        value={tag ? <span key={tag} className={'cn-tag' + (moved ? ' cn-fade' : '')}><State s={tag} word={tag === 'ok' ? t('Connected') : t('Out of date')} /></span> : undefined}
+        detail={<><span className="block">{sub + (a.error ? ` ${a.error}` : '')}</span>{paste && <span className="block">{a.paste}</span>}</>}
+        check={{ id: `cb-${a.id}`, checked: on, disabled: off, quiet: true, onChange: (v) => setOn(v) }}
+        actions={(paste || !!a.undo?.length) ? (
           <>
-            {paste && <CopyButton label="Copy instructions" text={() => d.instructions} fail={COPY_FAIL} />}
-            {!!t.undo?.length && <Button variant="quiet" aria-label={`Undo the last change to ${t.label}`} onClick={undo}>Undo the last change</Button>}
+            {paste && <CopyButton label={t('Copy instructions')} text={() => d.instructions} fail={COPY_FAIL} />}
+            {!!a.undo?.length && <Button variant="quiet" aria-label={t('Undo the last change to {name}', { name: a.label })} onClick={undo}>{t('Undo the last change')}</Button>}
           </>
         ) : undefined}
       />
-      {t.private_offer && (
+      {a.private_offer && (
         <div className="cn-nest">
-          <SettingsRow label="Include private browsing search (this computer only)" check={{ id: `pv-${t.id}`, checked: priv, quiet: true, onChange: (v) => setPriv(v) }} />
+          <SettingsRow label={t('Include private browsing search (this computer only)')} check={{ id: `pv-${a.id}`, checked: priv, quiet: true, onChange: (v) => setPriv(v) }} />
         </div>
       )}
       <Collapsible.Root className="cn-what" open={open} onOpenChange={setOpen}>
-        <Collapsible.Trigger className="btn btn-quiet more-trigger" aria-label={`What this changes: ${t.label}`}>
+        <Collapsible.Trigger className="btn btn-quiet more-trigger" aria-label={t('What this changes: {name}', { name: a.label })}>
           <ChevronRight className="foldlist-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
-          What this changes
+          {t('What this changes')}
         </Collapsible.Trigger>
         <Collapsible.Panel>
           <div className="cn-panel">
-            {t.files.length > 0 && (
+            {a.files.length > 0 && (
               <>
-                <p className="soft">Files:</p>
-                <ul className="cn-files">{t.files.map((f) => <li key={f}><code>{f}</code></li>)}</ul>
+                <p className="soft">{t('Files:')}</p>
+                <ul className="cn-files">{a.files.map((f) => <li key={f}><code>{f}</code></li>)}</ul>
               </>
             )}
-            {t.snippet ? (
+            {a.snippet ? (
               <>
-                <p className="soft">{t.commands ? 'Commands Keepfold runs:' : 'The entry Keepfold adds:'}</p>
-                <Pre text={t.snippet} fail={COPY_FAIL} />
+                <p className="soft">{a.commands ? t('Commands Keepfold runs:') : t('The entry Keepfold adds:')}</p>
+                <Pre text={a.snippet} fail={COPY_FAIL} />
               </>
-            ) : <p className="soft">Set up a notes folder first; the entry points at it.</p>}
-            {t.note && <p className="soft">{t.note}</p>}
+            ) : <p className="soft">{t('Set up a notes folder first; the entry points at it.')}</p>}
+            {a.note && <p className="soft">{a.note}</p>}
           </div>
         </Collapsible.Panel>
       </Collapsible.Root>
@@ -189,21 +190,21 @@ function Apps({ d }: { d: Data }) {
     const p = await post<{ rows?: Change[]; move?: boolean }>('/api/connect/plan', { want: w });
     if (!p) return;
     if (p.move) { moveDialog(); return; } // a translocated Mac app connects nothing
-    if (!p.rows?.length) { toast('Nothing to change.'); return; }
+    if (!p.rows?.length) { toast(t('Nothing to change.')); return; }
     confirmDialog({
-      title: 'Apply these changes?', ok: 'Apply',
-      body: <Changes lead="Keepfold will change these files, backing each one up first:" rows={p.rows} />,
+      title: t('Apply these changes?'), ok: t('Apply'),
+      body: <Changes lead={t('Keepfold will change these files, backing each one up first:')} rows={p.rows} />,
       run: () => job('/api/connect/apply', { want: w }),
     });
   };
   return (
-    <RCard title="AI apps" id="connect-apps" note={<span className="num">{`${found} found, ${on} connected`}</span>}
-      action={<Button variant="primary" onClick={apply}>Apply…</Button>}>
+    <RCard title={t('AI apps')} id="connect-apps" note={<span className="num">{t('{found} found, {on} connected', { found, on })}</span>}
+      action={<Button variant="primary" onClick={apply}>{t('Apply…')}</Button>}>
       {rows.map((t) => (
-        <App key={t.id} t={t} d={d} on={!!want[t.id]} priv={!!pv[t.id]}
+        <App key={t.id} a={t} d={d} on={!!want[t.id]} priv={!!pv[t.id]}
           setOn={(v) => setWant((w) => ({ ...w, [t.id]: v }))} setPriv={(v) => setPv((w) => ({ ...w, [t.id]: v }))} />
       ))}
-      <p className="cn-foot">{d.vault ? 'Apply shows the exact files first. Backups are named <file>.keepfold-<date>.bak, next to each file.' : 'Set up a notes folder first (Setup); each entry points at it.'}</p>
+      <p className="cn-foot">{d.vault ? t('Apply shows the exact files first. Backups are named <file>.keepfold-<date>.bak, next to each file.') : t('Set up a notes folder first (Setup); each entry points at it.')}</p>
     </RCard>
   );
 }
@@ -214,14 +215,14 @@ function Seen({ d }: { d: Data }) {
   useEffect(() => setIds(d.hide_ids), [d.hide_ids]);
   const save = async () => {
     if (await post('/api/privacy', { hide_ids: ids })) {
-      toast.ok('Saved.');
+      toast.ok(t('Saved.'));
       void reload();
     }
   };
   return (
-    <RCard title="What cloud AI apps see" id="connect-see" action={<Button variant="primary" aria-label="Save: What cloud AI apps see" onClick={save}>Save</Button>}>
-      <SettingsRow label="Hide ID numbers from cloud AI apps" check={{ id: 'c-ids', checked: ids, quiet: true, onChange: setIds }}
-        detail="On (the default): Aadhaar, PAN, passport and card numbers are replaced with a note before Claude, ChatGPT, Gemini or any other cloud AI app gets your pages. Your notes folder and your local model keep the full numbers." />
+    <RCard title={t('What cloud AI apps see')} id="connect-see" action={<Button variant="primary" aria-label={t('Save: What cloud AI apps see')} onClick={save}>{t('Save')}</Button>}>
+      <SettingsRow label={t('Hide ID numbers from cloud AI apps')} check={{ id: 'c-ids', checked: ids, quiet: true, onChange: setIds }}
+        detail={t('On (the default): Aadhaar, PAN, passport and card numbers are replaced with a note before Claude, ChatGPT, Gemini or any other cloud AI app gets your pages. Your notes folder and your local model keep the full numbers.')} />
     </RCard>
   );
 }
@@ -229,30 +230,30 @@ function Seen({ d }: { d: Data }) {
 /* ---- Claude Desktop skill ---- */
 function Skill({ d }: { d: Data }) {
   return (
-    <RCard title="Claude Desktop skill" id="connect-skill">
+    <RCard title={t('Claude Desktop skill')} id="connect-skill">
       <SettingsRow label="keepfold-skill.zip" value={d.skill_zip_found ? <code>{d.skill_zip}</code> : undefined} detail={SKILL_HOW}
         actions={d.skill_zip_found ? (
           <>
-            <Button aria-label="Open folder: Claude Desktop skill" onClick={() => post('/api/open', { what: 'skill_zip' })}>Open folder</Button>
-            <CopyButton text={() => d.skill_zip} fail="Copy failed; select the path and copy it." />
+            <Button aria-label={t('Open folder: Claude Desktop skill')} onClick={() => post('/api/open', { what: 'skill_zip' })}>{t('Open folder')}</Button>
+            <CopyButton text={() => d.skill_zip} fail={t('Copy failed; select the path and copy it.')} />
           </>
         ) : /^https?:\/\//i.test(d.skill_url ?? '') ? (
-          <a className="btn btn-secondary" href={d.skill_url} target="_blank" rel="noopener noreferrer" aria-label="Download keepfold-skill.zip, opens a website">
-            Download keepfold-skill.zip
+          <a className="btn btn-secondary" href={d.skill_url} target="_blank" rel="noopener noreferrer" aria-label={t('Download {file}, opens a website', { file: 'keepfold-skill.zip' })}>
+            {t('Download {file}', { file: 'keepfold-skill.zip' })}
             <Download size={14} strokeWidth={1.75} aria-hidden="true" />
           </a>
         ) : undefined} />
-      {(d.skill_stale ?? []).map((m, i) => <SettingsRow key={i} state={<State s="warn" />} label="A skill copy is older than this Keepfold" detail={m} />)}
+      {(d.skill_stale ?? []).map((m, i) => <SettingsRow key={i} state={<State s="warn" />} label={t('A skill copy is older than this Keepfold')} detail={m} />)}
     </RCard>
   );
 }
 
 /* ---- Context packs: for web chats with no MCP; Copy, else the text is selected ---- */
-const PACK_NAMES: Record<string, string> = { general: 'General', coding: 'Coding', writing: 'Writing', interview: 'Interview', research: 'Research', review: 'Review' };
+const PACK_NAMES: Record<string, string> = { general: t('General'), coding: t('Coding'), writing: t('Writing'), interview: t('Interview'), research: t('Research'), review: t('Review') };
 const PACK_PREFS: Record<string, string> = {
-  interview: 'career and communication preferences, for a job interview practice chat',
-  research: 'learning, project and communication preferences, for a research collaboration chat',
-  review: 'coding and communication preferences, for a code review chat',
+  interview: t('career and communication preferences, for a job interview practice chat'),
+  research: t('learning, project and communication preferences, for a research collaboration chat'),
+  review: t('coding and communication preferences, for a code review chat'),
 };
 const n0 = (n: number) => n.toLocaleString('en-US');
 
@@ -268,35 +269,35 @@ function PackRow({ p }: { p: Pack }) {
     const f = requestAnimationFrame(() => { area.current?.focus(); area.current?.select(); });
     return () => cancelAnimationFrame(f);
   }, [pick]);
-  if (!p.sizes.some((s) => s.text)) return <SettingsRow label={name} detail="Nothing to pack yet: add lines to me/core.md or me/preferences.md." />;
+  if (!p.sizes.some((s) => s.text)) return <SettingsRow label={name} detail={t('Nothing to pack yet: add lines to me/core.md or me/preferences.md.')} />;
   const cur = p.sizes.find((s) => s.chars === chars) ?? p.sizes[0];
   const changed = cur.changed && copied !== cur.hash;
-  const sizeLabel = (s: Size) => <>{n0(s.chars)}<span className="visually-hidden"> characters</span></>;
+  const sizeLabel = (s: Size) => <>{n0(s.chars)}<span className="visually-hidden"> {t('characters')}</span></>;
   return (
     <SettingsRow
       id={`pack-${p.id}`}
       label={name}
-      value={<span className="num">{`${n0(cur.text.length)} characters`}</span>}
+      value={<span className="num">{tn(cur.text.length, '{n} character', '{n} characters')}</span>}
       detail={(
         <>
-          <span className="block">{`Your pinned core, then your ${PACK_PREFS[p.id] ?? (p.id === 'general' ? 'preferences' : name.toLowerCase() + ' preferences')}. Paste it at the start of a chat. Private pages are never in it.`}</span>
-          {changed && <span className="cn-stale"><span className="cn-dot" aria-hidden="true" />Changed since your last copy</span>}
-          <Chips kind="many" label={`${name} pack size`} options={p.sizes.map((s) => ({ value: String(s.chars), label: sizeLabel(s) }))}
+          <span className="block">{t('Your pinned core, then your {what}. Paste it at the start of a chat. Private pages are never in it.', { what: PACK_PREFS[p.id] ?? (p.id === 'general' ? t('preferences') : t('{name} preferences', { name: name.toLowerCase() })) })}</span>
+          {changed && <span className="cn-stale"><span className="cn-dot" aria-hidden="true" />{t('Changed since your last copy')}</span>}
+          <Chips kind="many" label={t('{name} pack size', { name })} options={p.sizes.map((s) => ({ value: String(s.chars), label: sizeLabel(s) }))}
             value={[String(cur.chars)]} onToggle={(v) => setChars(Number(v))} />
           <Collapsible.Root className="cn-what" open={open} onOpenChange={setOpen}>
             <Collapsible.Trigger className="btn btn-quiet more-trigger cn-text-trigger">
               <ChevronRight className="foldlist-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
-              Show the text
+              {t('Show the text')}
             </Collapsible.Trigger>
             <Collapsible.Panel>
-              <textarea ref={area} className="inset mono cn-area" readOnly rows={12} value={cur.text} aria-label={`${name} pack text`} onFocus={(e) => e.currentTarget.select()} />
+              <textarea ref={area} className="inset mono cn-area" readOnly rows={12} value={cur.text} aria-label={t('{name} pack text', { name })} onFocus={(e) => e.currentTarget.select()} />
             </Collapsible.Panel>
           </Collapsible.Root>
         </>
       )}
       actions={(
         <CopyButton text={() => cur.text}
-          fail={() => { setOpen(true); setPick((n) => n + 1); toast(`Copy is blocked here; the text is selected, press ${COPY_KEY}.`); }}
+          fail={() => { setOpen(true); setPick((n) => n + 1); toast(t('Copy is blocked here; the text is selected, press {key}.', { key: COPY_KEY })); }}
           onDone={() => { void post('/api/connect/copied', { pack: p.id, chars: cur.chars, hash: cur.hash }).then((r) => r && setCopied(cur.hash)); }} />
       )}
     />
@@ -305,7 +306,7 @@ function PackRow({ p }: { p: Pack }) {
 
 /* ---- Agent profiles: which scopes each AI app gets over MCP; saved at once, from this page only ---- */
 const clone = (p: Prof): Prof => ({ profiles: p.profiles.map((x) => ({ ...x, scopes: [...x.scopes] })), unknown: [...p.unknown] });
-const scopeName = (s: string) => (s === 'all' ? 'everything except private' : s);
+const scopeName = (s: string) => (s === 'all' ? t('everything except private') : s);
 
 function PBox({ id, label, text, checked, change }: { id: string; label: string; text?: string; checked: boolean; change: (on: boolean) => Promise<boolean> }) {
   const [saved, save] = useSaved();
@@ -353,21 +354,21 @@ function Profiles({ profiles, scopes }: { profiles: Prof; scopes: string[] }) {
   };
   type Line = { key: number | 'other'; title: string; sub: string; list: string[] };
   const lines: Line[] = [
-    ...data.profiles.map((p, i) => ({ key: i, title: `Apps whose name contains “${p.match}”`, sub: 'The first name that matches the app wins.', list: p.scopes })),
-    { key: 'other', title: 'Any other app', sub: 'Apps no name above matches.', list: data.unknown },
+    ...data.profiles.map((p, i) => ({ key: i, title: t('Apps whose name contains “{match}”', { match: p.match }), sub: t('The first name that matches the app wins.'), list: p.scopes })),
+    { key: 'other', title: t('Any other app'), sub: t('Apps no name above matches.'), list: data.unknown },
   ];
   const box = (l: Line, s: string, text?: string) => (
-    <PBox id={`pf-${l.key}-${s}`} label={`${l.title}: ${scopeName(s)}`} text={text} checked={l.list.includes(s)} change={change(l.key, s)} />
+    <PBox id={`pf-${l.key}-${s}`} label={t('{rule}: {scope}', { rule: l.title, scope: scopeName(s) })} text={text} checked={l.list.includes(s)} change={change(l.key, s)} />
   );
   return (
-    <RCard title="Agent profiles" id="connect-profiles" note="what each AI app may read">
+    <RCard title={t('Agent profiles')} id="connect-profiles" note={t('what each AI app may read')}>
       {wide ? (
-        <div className="cn-tbl" role="region" aria-label="Agent profiles table" tabIndex={0}>
+        <div className="cn-tbl" role="region" aria-label={t('Agent profiles table')} tabIndex={0}>
           <table>
-            <caption className="visually-hidden">Which scopes each AI app may read</caption>
+            <caption className="visually-hidden">{t('Which scopes each AI app may read')}</caption>
             <thead>
               <tr>
-                <th scope="col"><span className="visually-hidden">Rule</span></th>
+                <th scope="col"><span className="visually-hidden">{t('Rule')}</span></th>
                 {scopes.map((s) => <th key={s} scope="col">{scopeName(s)}</th>)}
               </tr>
             </thead>
@@ -388,8 +389,8 @@ function Profiles({ profiles, scopes }: { profiles: Prof; scopes: string[] }) {
           {scopes.map((s) => <div key={s}>{box(l, s, scopeName(s))}</div>)}
         </fieldset>
       ))}
-      <p className="cn-foot">core: your pinned lines. projects: your project pages. learning: also the teaching contract. Each other scope: that section of your preferences. personal: your profile, goals, journal, people and past chats.</p>
-      <p className="cn-foot">Private pages never go to an AI app over MCP, under any profile.</p>
+      <p className="cn-foot">{t('core: your pinned lines. projects: your project pages. learning: also the teaching contract. Each other scope: that section of your preferences. personal: your profile, goals, journal, people and past chats.')}</p>
+      <p className="cn-foot">{t('Private pages never go to an AI app over MCP, under any profile.')}</p>
     </RCard>
   );
 }
@@ -404,41 +405,41 @@ function Ledger({ d, seen }: { d: Data; seen: Seen[] | null }) {
   const blocked = !d.vault;
   const connect = (t: Target) => planThenApply({ [t.id]: true }, () => job('/api/connect/apply', { want: { [t.id]: true } }));
   return (
-    <RCard title="Borrowed this week" id="connect-ledger" note={`${dayMonth(now - 6 * 86400e3)} to ${dayMonth(now)}`}>
+    <RCard title={t('Borrowed this week')} id="connect-ledger" note={t('{from} to {to}', { from: dayMonth(now - 6 * 86400e3), to: dayMonth(now) })}>
       {!rows.length ? (
         <p className="pad soft">
-          No AI app was found on this computer. <ExtLink href="https://claude.ai/download" name="Get Claude Desktop, opens a website">Get Claude Desktop</ExtLink>, or paste Keepfold into an agent below.
+          {tr('No AI app was found on this computer. {link}, or paste Keepfold into an agent below.', { link: <ExtLink href="https://claude.ai/download" name={t('Get Claude Desktop, opens a website')}>{t('Get Claude Desktop')}</ExtLink> })}
         </p>
       ) : (
         <div className="cn-lw">
-          <table className="cn-ledger" aria-label="What each AI app borrowed from Keepfold this week">
-            <thead><tr><th scope="col">App</th><th scope="col">Last borrowed</th><th scope="col" className="n">Cards</th></tr></thead>
+          <table className="cn-ledger" aria-label={t('What each AI app borrowed from Keepfold this week')}>
+            <thead><tr><th scope="col">{t('App')}</th><th scope="col">{t('Last borrowed')}</th><th scope="col" className="n">{t('Cards')}</th></tr></thead>
             <tbody>
-              {rows.map(({ t, s }) => {
+              {rows.map(({ t: a, s }) => {
                 const last = s?.calls[0];
                 return (
-                  <tr key={t.id} data-id={t.id}>
-                    <th scope="row"><span className="cn-ln">{t.label}</span><span className="cn-st">{t.stale ? 'Out of date' : t.connected ? 'Connected' : 'Not connected'}</span></th>
-                    {t.connected ? (
+                  <tr key={a.id} data-id={a.id}>
+                    <th scope="row"><span className="cn-ln">{a.label}</span><span className="cn-st">{a.stale ? t('Out of date') : a.connected ? t('Connected') : t('Not connected')}</span></th>
+                    {a.connected ? (
                       <>
-                        <td>{!seen ? <span className="cn-sk" aria-hidden="true" /> : last ? <DateLabel ts={last.ts} words={dayMonth(last.ts)} /> : <span className="date-label">Not yet</span>}</td>
+                        <td>{!seen ? <span className="cn-sk" aria-hidden="true" /> : last ? <DateLabel ts={last.ts} words={dayMonth(last.ts)} /> : <span className="date-label">{t('Not yet')}</span>}</td>
                         <td className="n">{!seen ? <span className="cn-sk cn-sk-n" aria-hidden="true" /> : s ? s.weekLines.toLocaleString('en-US') : '0'}</td>
                       </>
                     ) : (
                       <td colSpan={2} className="cn-go">
-                        <Button variant="primary" aria-label={`Connect ${t.label}`} disabled={blocked} aria-describedby={blocked ? 'cn-need' : undefined} onClick={() => connect(t)}>Connect</Button>
+                        <Button variant="primary" aria-label={t('Connect {name}', { name: a.label })} disabled={blocked} aria-describedby={blocked ? 'cn-need' : undefined} onClick={() => connect(a)}>{t('Connect')}</Button>
                       </td>
                     )}
                   </tr>
                 );
               })}
             </tbody>
-            <tfoot><tr><th scope="row">Lent this week</th><td colSpan={2} className="n">{seen ? total.toLocaleString('en-US') : ''}</td></tr></tfoot>
+            <tfoot><tr><th scope="row">{t('Lent this week')}</th><td colSpan={2} className="n">{seen ? total.toLocaleString('en-US') : ''}</td></tr></tfoot>
           </table>
         </div>
       )}
-      {blocked && rows.length > 0 && <p className="pad soft" id="cn-need">Set up a notes folder first (Setup); each entry points at it.</p>}
-      {rows.some((r) => r.t.connected) && !total && seen && <p className="pad soft">No app has borrowed a card yet. Ask a connected app anything and its first call shows here.</p>}
+      {blocked && rows.length > 0 && <p className="pad soft" id="cn-need">{t('Set up a notes folder first (Setup); each entry points at it.')}</p>}
+      {rows.some((r) => r.t.connected) && !total && seen && <p className="pad soft">{t('No app has borrowed a card yet. Ask a connected app anything and its first call shows here.')}</p>}
     </RCard>
   );
 }
@@ -457,15 +458,15 @@ function PasteCard({ d, seen }: { d: Data; seen: Seen[] | null }) {
   }, [gotTs]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d.instructions) return null;
   return (
-    <RCard title="Paste this into your agent" id="connect-paste">
-      <p className="pad soft">For an agent Keepfold cannot set up by file: paste this into it once, and it reads Keepfold in every chat.</p>
+    <RCard title={t('Paste this into your agent')} id="connect-paste">
+      <p className="pad soft">{t('For an agent Keepfold cannot set up by file: paste this into it once, and it reads Keepfold in every chat.')}</p>
       <div className="cn-paste inset" ref={ref}>
-        <pre tabIndex={0} aria-label="Instructions for your agent">{d.instructions}</pre>
-        <CopyButton label="Copy for your agent" variant="primary" text={() => d.instructions} fail={COPY_FAIL} onDone={() => setSince(Date.now())} />
+        <pre tabIndex={0} aria-label={t('Instructions for your agent')}>{d.instructions}</pre>
+        <CopyButton label={t('Copy for your agent')} variant="primary" text={() => d.instructions} fail={COPY_FAIL} onDone={() => setSince(Date.now())} />
       </div>
       <div role="status" className="cn-watch">
-        {got ? <NewTodayDot on="paper">{`${got.client} connected. ${heard(got)}`}</NewTodayDot>
-          : since !== null ? <p className="soft">Waiting for your agent’s first call. Paste it into the agent, then ask it anything.</p> : null}
+        {got ? <NewTodayDot on="paper">{t('{client} connected. {heard}', { client: got.client, heard: heard(got) })}</NewTodayDot>
+          : since !== null ? <p className="soft">{t('Waiting for your agent’s first call. Paste it into the agent, then ask it anything.')}</p> : null}
       </div>
     </RCard>
   );
@@ -481,7 +482,7 @@ function Connect({ d }: { d: Data }) {
       <Seen d={d} />
       <Skill d={d} />
       {d.packs && (
-        <RCard title="Context packs" id="connect-packs" note="for ChatGPT, Gemini and other web chats">
+        <RCard title={t('Context packs')} id="connect-packs" note={t('for ChatGPT, Gemini and other web chats')}>
           {d.packs.map((p) => <PackRow key={p.id} p={p} />)}
         </RCard>
       )}

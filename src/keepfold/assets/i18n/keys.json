@@ -17,12 +17,48 @@
     ],
     "plural": false
   },
+  ", about {n} h left": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  ", about {n} min left": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  ", less than a minute left": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
   "A folder of PDFs, Word documents and text files.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "A name from {link}, like qwen3.5:2b. Ollama must be running. Cloud models are refused.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
     ],
     "plural": false
   },
@@ -35,6 +71,15 @@
     ],
     "plural": false
   },
+  "A skill copy is older than this Keepfold": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "A small AI on this computer for Chat.": {
     "where": [
       "app"
@@ -44,11 +89,32 @@
     ],
     "plural": false
   },
+  "AI apps": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx",
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Actions": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "Add": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/browse.tsx",
+      "src/screens/connect.tsx",
       "src/setup/common.tsx",
       "src/setup/welcome.tsx"
     ],
@@ -99,6 +165,33 @@
     ],
     "plural": false
   },
+  "Adult": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Agent profiles": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Agent profiles table": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "Also download the search model ({size}, from {source}). It lets AI apps find notes by meaning. It downloads in the background.": {
     "where": [
       "app"
@@ -135,12 +228,42 @@
     ],
     "plural": false
   },
+  "Any other app": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx",
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "App": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx",
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "Apply": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Apply shows the exact files first. Backups are named <file>.keepfold-<date>.bak, next to each file.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -149,7 +272,44 @@
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Apply…": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Apps no name above matches.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Apps whose name contains “{match}”": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "As this app": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
     ],
     "plural": false
   },
@@ -181,12 +341,39 @@
     ],
     "plural": false
   },
+  "Base URL (https only)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "Better at meaning, and at Hindi, Malayalam and many other languages.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Betting": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Borrowed this week": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -226,12 +413,31 @@
     ],
     "plural": false
   },
+  "Browsers keep about 90 days of history; days not imported by then are gone.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "Browsing": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/browse.tsx",
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Browsing imports and site descriptions run while you are away, so a larger, slower model can do them better (for example a 9B model while Chat uses a 2B one). If it does not answer, the model above is used. Two models can sit in memory at once, so with 8 GB of graphics memory or less, leave this as the same model.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
     ],
     "plural": false
   },
@@ -244,12 +450,76 @@
     ],
     "plural": false
   },
+  "Cancel": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Cancel the download of {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
   "Cancelled": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Cards": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Category": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Change “Any other app” under {where}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Changed since your last copy": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Characters": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -258,7 +528,17 @@
       "app"
     ],
     "files": [
+      "src/screens/browse.tsx",
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Chats kept private": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -317,12 +597,39 @@
     ],
     "plural": false
   },
+  "Choose a model first.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Choose a provider": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "Choose apps one by one": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Chosen": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
     ],
     "plural": false
   },
@@ -340,6 +647,7 @@
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/setup/common.tsx"
     ],
     "plural": false
@@ -349,7 +657,17 @@
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Clear": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
     ],
     "plural": false
   },
@@ -359,6 +677,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Cleared. Type another question to test again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
     ],
     "plural": false
   },
@@ -394,7 +721,17 @@
       "app"
     ],
     "files": [
+      "src/screens/browse.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Cloud model": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -407,12 +744,57 @@
     ],
     "plural": false
   },
+  "Coding": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Commands Keepfold runs:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Compare two apps": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Connect": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "Connect AI apps": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Connect an AI app": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
     ],
     "plural": false
   },
@@ -457,6 +839,7 @@
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/setup/welcome.tsx"
     ],
     "plural": false
@@ -470,11 +853,21 @@
     ],
     "plural": true
   },
+  "Connect, Agent profiles": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
   "Connected": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/setup/welcome.tsx"
     ],
     "plural": false
@@ -485,6 +878,24 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Context packs": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Copy failed; select the path and copy it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -512,7 +923,17 @@
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Copy for your agent": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -521,7 +942,26 @@
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Copy is blocked here; the text is selected, press {key}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Core lines": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
     ],
     "plural": false
   },
@@ -531,6 +971,33 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Custom (OpenAI-compatible)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Date": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Dating": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -561,12 +1028,31 @@
     ],
     "plural": false
   },
+  "Domain lists": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "Don't save": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/browse.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Don't save: dropped before anything is stored. Local AI only: kept on your private pages; only models on this computer read them. Cloud AI apps can read: treated like the rest of your browsing, so cloud AI apps read its sites, page titles and searches while the switch above is on.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -575,10 +1061,29 @@
       "app"
     ],
     "files": [
+      "src/screens/browse.tsx",
       "src/screens/setup.tsx",
       "src/setup/history.tsx",
       "src/setup/life.ts",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Download": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Download an Ollama model": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
     ],
     "plural": false
   },
@@ -605,7 +1110,53 @@
       "app"
     ],
     "files": [
+      "src/screens/browse.tsx",
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Download {file}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Download {file}, opens a website": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Download {name}?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Downloaded in {runner}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Downloading {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
     ],
     "plural": false
   },
@@ -624,6 +1175,33 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Drugs": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Dry run: nothing was sent or logged.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Dry run: {n} characters. Nothing was sent or logged.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
     ],
     "plural": false
   },
@@ -663,12 +1241,31 @@
     ],
     "plural": false
   },
+  "Enter hours from 0 to 168; 0 turns it off.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "Error": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Everything except private": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
     ],
     "plural": false
   },
@@ -677,8 +1274,18 @@
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/setup/history.tsx",
       "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Files": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -688,6 +1295,15 @@
     ],
     "files": [
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Files:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -718,12 +1334,30 @@
     ],
     "plural": false
   },
+  "First app": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
   "For Zotero, leave the path empty to use the library on this computer, or paste its data folder.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "For an agent Keepfold cannot set up by file: paste this into it once, and it reads Keepfold in every chat.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -736,11 +1370,21 @@
     ],
     "plural": false
   },
+  "Found": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
   "Found on this computer; not connected.": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/setup/welcome.tsx"
     ],
     "plural": false
@@ -763,11 +1407,21 @@
     ],
     "plural": false
   },
+  "General": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "Get Claude Desktop": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/screens/setup.tsx"
     ],
     "plural": false
@@ -777,6 +1431,7 @@
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/screens/setup.tsx"
     ],
     "plural": false
@@ -799,6 +1454,24 @@
     ],
     "plural": false
   },
+  "Get LM Studio": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Get LM Studio, opens a website": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
   "Get Ollama": {
     "where": [
       "app"
@@ -814,6 +1487,24 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Get models": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Get models in LM Studio, opens a website": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
     ],
     "plural": false
   },
@@ -898,12 +1589,57 @@
     ],
     "plural": false
   },
+  "Got it": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Got it: {client} read {n} pages": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Health": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Hidden until it reads that widely again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
   "Hide": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Hide ID numbers from cloud AI apps": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -943,12 +1679,75 @@
     ],
     "plural": false
   },
+  "If Move does not work: quit Keepfold, drag Keepfold from its disk image or your Downloads folder to Applications in Finder, and open it from there.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "Import": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Import my past history": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Import my past history and its progress shows here, from queued to searchable.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Import new history automatically": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Import new history now": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Import status": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Imported AI chats that Keepfold saved as private pages because they fall in a sensitive category set to Local AI only. Only models on this computer read them.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -966,7 +1765,17 @@
       "app"
     ],
     "files": [
+      "src/screens/llm.tsx",
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Include private browsing search (this computer only)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -1015,6 +1824,33 @@
     ],
     "plural": false
   },
+  "Installed models": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Instructions for your agent": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Interview": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "It did not finish. What was already saved is safe; try it again.": {
     "where": [
       "app"
@@ -1039,6 +1875,15 @@
     ],
     "files": [
       "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Its Keepfold entry is out of date (another folder or program). Apply updates it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -1150,12 +1995,57 @@
     ],
     "plural": false
   },
+  "Keepfold is connected.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold is reopening from Applications.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold is running from a temporary place, so it cannot connect AI apps yet. Move copies it to your Applications folder and opens it from there.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold keeps at most {max} rules. Remove one under {where}, then try again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
   "Keepfold keeps what you tell it in a folder on this computer. You own it. Only what an AI app you connect asks for leaves this computer.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold never asks for the key itself and never stores it. Set the variable yourself as below, then click Quit (top right). {reopen}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -1174,6 +2064,15 @@
     ],
     "files": [
       "src/setup/state.ts"
+    ],
+    "plural": false
+  },
+  "Keepfold puts these files back as they were before its last change. Each file as it is now is backed up first.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -1200,7 +2099,17 @@
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Kept, but only on your private pages.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -1210,6 +2119,15 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "LM Studio unloads a model after 10 idle minutes.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
     ],
     "plural": false
   },
@@ -1227,7 +2145,35 @@
       "app"
     ],
     "files": [
+      "src/screens/llm.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Last action: {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Last borrowed": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Last import": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -1240,12 +2186,30 @@
     ],
     "plural": false
   },
+  "Lent this week": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "Let Claude, Cursor and others read and add to it.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Let a cloud model sort and summarise": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -1285,12 +2249,67 @@
     ],
     "plural": false
   },
+  "Line about you": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Lines about you": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Linux: add this line to ~/.profile, then log out and in.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Load": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Loaded now": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
   "Loading…": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/browse.tsx",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Local AI access (LM Studio only)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -1299,6 +2318,7 @@
       "app"
     ],
     "files": [
+      "src/screens/browse.tsx",
       "src/setup/common.tsx"
     ],
     "plural": false
@@ -1308,7 +2328,90 @@
       "app"
     ],
     "files": [
+      "src/screens/llm.tsx",
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Local model off.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Local model on.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Matched against what Keepfold gave {client} in its last {calls}. The reply was not saved.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Memory": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Model": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx",
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Model for background work": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Model for background work (optional)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Model name": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Model settings": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
     ],
     "plural": false
   },
@@ -1321,12 +2424,112 @@
     ],
     "plural": false
   },
+  "Models run in {name}, which is not running.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Models run in {name}, which is running.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Money and banking": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "More sizes": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/llm.tsx",
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Move": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Move Keepfold to Applications": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Mute": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Muted. Keepfold will not serve it again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Name of the environment variable that holds your API key": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Never record": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "New history comes in only while Keepfold runs. Start the receiver at login to keep it going in the background.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "New visits come in on their own while Keepfold runs.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -1339,12 +2542,75 @@
     ],
     "plural": false
   },
+  "Next: restart Claude Desktop": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "No AI app found yet": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "No AI app was found on this computer. {link}, or paste Keepfold into an agent below.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "No app has borrowed a card yet. Ask a connected app anything and its first call shows here.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "No calls yet": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "No cloud runs yet.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "No imported chat was made private.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "No models installed yet. Download an Ollama model below, or set one up under Setup, Local model.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
     ],
     "plural": false
   },
@@ -1357,12 +2623,76 @@
     ],
     "plural": false
   },
+  "No rule names this app, so it gets what “Any other app” gets. Changing a chip adds a rule for “{name}”.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "No runner is chosen yet.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "No variable named yet.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "None of what Keepfold gave {client} recently matches this reply. The reply may come from the app's own memory or the model itself.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
   "Not available from this app yet.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Not available in this version yet.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx",
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Not connected": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Not found on this computer.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -1375,6 +2705,15 @@
     ],
     "plural": false
   },
+  "Not given: {scope}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
   "Not read yet: the first pass runs within 10 minutes.": {
     "where": [
       "app"
@@ -1384,11 +2723,31 @@
     ],
     "plural": false
   },
+  "Not set": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Not used: {error}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
   "Not yet": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/browse.tsx",
+      "src/screens/connect.tsx",
       "src/setup/history.tsx"
     ],
     "plural": false
@@ -1421,6 +2780,33 @@
     ],
     "plural": false
   },
+  "Nothing changed.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing imported yet": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing in your notes matched “{asked}” for {who}. Try other words, or pick another app above.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
   "Nothing new since the last import.": {
     "where": [
       "app"
@@ -1430,11 +2816,30 @@
     ],
     "plural": false
   },
+  "Nothing pinned or muted now.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing pinned or muted. Pin or mute a page or line from a call below.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
   "Nothing to change.": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/setup/common.tsx"
     ],
     "plural": false
@@ -1448,6 +2853,78 @@
     ],
     "plural": false
   },
+  "Nothing to pack yet: add lines to me/core.md or me/preferences.md.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing was served.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing would be served.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Obsidian is not installed, so it opened with this computer’s own app.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Off": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Off (the default). On: Connect AI apps offers LM Studio a private search over all your browsing, private pages included. It runs only with a model on this computer; no other app is ever given it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Off (the default). On: when Keepfold processes browsing, pages of categories set to Cloud AI apps can read (with that switch on) go to this cloud model for short descriptions. Local AI only pages never leave this computer and never fall back to the cloud. A request that looks like it holds a key or token is not sent, and each run sends at most 500 requests unless cloudllm.max_items in the config says otherwise.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Off (the default): browsing goes only to private pages that Obsidian and local models read; no cloud AI app (Claude, Gemini, ChatGPT, Cursor…) sees it. On: Keepfold also writes pages that cloud AI apps read through Keepfold: your topics and time, interest lines in your journal, and the sites you visit with their page titles, the searches that led to them and the searches made on them. That covers all your browsing except the categories below set to Local AI only (or Don't save), which never reach a cloud AI app.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "Old AI chats, notes and calendars.": {
     "where": [
       "app"
@@ -1457,12 +2934,66 @@
     ],
     "plural": false
   },
+  "On": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "On (the default): Aadhaar, PAN, passport and card numbers are replaced with a note before Claude, ChatGPT, Gemini or any other cloud AI app gets your pages. Your notes folder and your local model keep the full numbers.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "On: Keepfold may start LM Studio and load the chosen model, and the browse import asks it for short summaries of your private pages. Off: the browse import uses rules and the search model only; Chat still uses a model that is already running.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Once a browser is found on this computer, import its history and its progress shows here.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "One domain per line; a domain covers its subdomains.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "One goal, with a date if it has one": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Only record": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -1512,12 +3043,40 @@
     ],
     "plural": false
   },
+  "Open Setup": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
   "Open folder": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Open folder: Claude Desktop skill": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Open mistakes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
     ],
     "plural": false
   },
@@ -1527,6 +3086,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Open private folder in Obsidian": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -1602,6 +3170,42 @@
     ],
     "plural": false
   },
+  "Out of date": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Page": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Past history": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Paste a reply from {client} that surprised you": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
   "Paste the path first.": {
     "where": [
       "app"
@@ -1620,12 +3224,147 @@
     ],
     "plural": false
   },
+  "Paste this into your agent": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "Perplexity threads, exported as Markdown.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Pick a model above; Save choice keeps it. Load is for LM Studio models: it starts LM Studio and loads the model. Ollama loads its models by itself. Test sends one made-up sentence and shows the answer and time. {link} in LM Studio, or download an Ollama model below.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Pin": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Pinned and muted": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Pinned. Keepfold now serves it in every first call.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Privacy": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Private items stay hidden.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Private only": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Private pages": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Private pages never go to an AI app over MCP, under any profile.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Process now": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Profile": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Prompt": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Provider": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Question": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
     ],
     "plural": false
   },
@@ -1652,7 +3391,26 @@
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Ranked by keywords only: the search model is not on this computer. Download it in Setup.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Read": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
     ],
     "plural": false
   },
@@ -1665,12 +3423,66 @@
     ],
     "plural": false
   },
+  "Reads:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Recalled": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Receiver": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Recent cloud runs": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "Recommended": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Recommended. Keepfold uses it whenever it answers on this computer; set it up under Setup, Local model.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Related pages": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
     ],
     "plural": false
   },
@@ -1697,7 +3509,27 @@
       "app"
     ],
     "files": [
+      "src/screens/browse.tsx",
+      "src/screens/connect.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Requests": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Research": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -1755,12 +3587,102 @@
     ],
     "plural": false
   },
+  "Restore": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Restored a file.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Restored {n} files.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Retire": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Retire: {title}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Retired. AI apps no longer get this line.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Review": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Rule": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Run self-test": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "Run this yourself:": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Runner": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
     ],
     "plural": false
   },
@@ -1773,6 +3695,15 @@
     ],
     "plural": false
   },
+  "Runners": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
   "Runs AI models on this computer. Free.": {
     "where": [
       "app"
@@ -1782,12 +3713,115 @@
     ],
     "plural": false
   },
+  "Runs the whole import on made-up history in a temp folder; your notes folder and browsers are not touched.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Same as the model above": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Save": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx",
+      "src/screens/connect.tsx",
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Save choice": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
   "Save your work in it first.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Save: Cloud model": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Save: Model for background work": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Save: Privacy": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Save: What cloud AI apps see": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Saved.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx",
+      "src/screens/connect.tsx",
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Saved. {client} reads: {reads}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Saved: automatic import is off.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -1827,12 +3861,102 @@
     ],
     "plural": false
   },
+  "Second app": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
   "See every line an app was told": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Self-harm": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Self-test": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Sensitive categories": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Served most often": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Set": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Set by the rule for apps named “{rule}”, shared with {apps}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Set by the rule for apps named “{rule}”.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Set up a notes folder first (Setup); each entry points at it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Set up a notes folder first; the entry points at it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -1872,6 +3996,60 @@
     ],
     "plural": false
   },
+  "Sexuality": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Shared words: {words}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Show": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Show more": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Show more: Chats kept private": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Show the text": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "Show the welcome guide": {
     "where": [
       "app"
@@ -1896,6 +4074,7 @@
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/setup/common.tsx"
     ],
     "plural": false
@@ -1936,6 +4115,15 @@
     ],
     "plural": false
   },
+  "Skipped for a secret": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "Start": {
     "where": [
       "app"
@@ -1946,6 +4134,15 @@
     ],
     "plural": false
   },
+  "Start at login": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "Start: {name}": {
     "where": [
       "app"
@@ -1953,6 +4150,24 @@
     "files": [
       "src/screens/setup.tsx",
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Starting the download": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Starts by itself when a model loads.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
     ],
     "plural": false
   },
@@ -1997,6 +4212,7 @@
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/setup/history.tsx"
     ],
     "plural": false
@@ -2007,6 +4223,15 @@
     ],
     "files": [
       "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Teaching contract": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
     ],
     "plural": false
   },
@@ -2024,7 +4249,17 @@
       "app"
     ],
     "files": [
+      "src/screens/llm.tsx",
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Test recall": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
     ],
     "plural": false
   },
@@ -2046,12 +4281,30 @@
     ],
     "plural": false
   },
+  "The alternative runner, with its own model library.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
   "The button runs:": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "The entry Keepfold adds:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -2070,6 +4323,15 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "The first name that matches the app wins.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -2119,6 +4381,15 @@
     ],
     "plural": false
   },
+  "The receiver imports new browser history in the background, with no window. This adds or removes its login entry (a Run entry on Windows, a LaunchAgent on macOS, a user service on Linux), only when you click. It runs:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "The size a model can use well depends on this.": {
     "where": [
       "app"
@@ -2128,11 +4399,30 @@
     ],
     "plural": false
   },
+  "These sites are dropped before anything is stored.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "This app sends no name, so it gets what “Any other app” gets. Change that under {where}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
   "This computer": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/llm.tsx",
       "src/screens/setup.tsx"
     ],
     "plural": false
@@ -2173,6 +4463,15 @@
     ],
     "plural": false
   },
+  "This laptop": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
   "This step never gets a check mark: Keepfold cannot see your chats in Claude. When Claude answers one of these using Keepfold, you are set.": {
     "where": [
       "app"
@@ -2182,11 +4481,39 @@
     ],
     "plural": false
   },
+  "Topic": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Topic concepts": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Trace": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
   "Try again": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/browse.tsx",
       "src/screens/setup.tsx"
     ],
     "plural": false
@@ -2209,12 +4536,48 @@
     ],
     "plural": false
   },
+  "Turn off Everything first": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Turns new browser history into your private day pages.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "Two prompts in {a}, then one in {b}.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Type a model name first.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Type a question above and Keepfold shows the notes {who} would get for it, ranked, with a score and the reason for each.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
     ],
     "plural": false
   },
@@ -2236,11 +4599,93 @@
     ],
     "plural": false
   },
+  "Undo the last change": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Undo the last change to {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Undo the last change to {name}?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Unlock Private": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Unlock Private to see their titles.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Unmute": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Unmuted.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Unpin": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Unpinned.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
   "Update": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/connect.tsx",
       "src/setup/common.tsx"
     ],
     "plural": false
@@ -2269,6 +4714,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Use the local model": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
     ],
     "plural": false
   },
@@ -2317,6 +4771,15 @@
     ],
     "plural": false
   },
+  "Use {model} ({size})": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
   "Using ChatGPT or Gemini in a browser?": {
     "where": [
       "app"
@@ -2332,6 +4795,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Waiting for your agent’s first call. Paste it into the agent, then ask it anything.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -2470,6 +4942,24 @@
     ],
     "plural": false
   },
+  "What cloud AI apps see": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "What did I decide about the exam date?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
   "What do you know about how I like answers?": {
     "where": [
       "app"
@@ -2497,12 +4987,48 @@
     ],
     "plural": false
   },
+  "What each AI app borrowed from Keepfold this week": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "What the folder holds": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "What this changes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "What this changes: {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "What to look at": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
     ],
     "plural": false
   },
@@ -2515,12 +5041,57 @@
     ],
     "plural": false
   },
+  "What would {client} get for this prompt?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "What {client} reads": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "When": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "When Claude asks before a Keepfold tool call, choose Always allow, or saving stops at every prompt.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "When an AI app asks Keepfold about you, each call shows here. Connect one to see the first.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "When not empty, every other site is dropped.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -2551,6 +5122,15 @@
     ],
     "plural": false
   },
+  "Which scopes each AI app may read": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "Who may read its pages": {
     "where": [
       "app"
@@ -2578,6 +5158,24 @@
     ],
     "plural": false
   },
+  "Windows: in PowerShell run this, then open a new terminal.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "With memory": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
   "Without git, Keepfold keeps no history of your notes folder, so undo does nothing. Free.": {
     "where": [
       "app"
@@ -2587,12 +5185,39 @@
     ],
     "plural": false
   },
+  "Without memory": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Without memory, {who} answers from the model alone: nothing from your notes goes with the question. Switch to With memory to see the {notes} it would get.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
   "Working on something": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Writing": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -2659,6 +5284,15 @@
     ],
     "plural": false
   },
+  "Your browsing pages are for you only: open them in Obsidian.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "Your claude.ai chats.": {
     "where": [
       "app"
@@ -2704,12 +5338,30 @@
     ],
     "plural": false
   },
+  "Your pinned core, then your {what}. Paste it at the start of a chat. Private pages are never in it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "Your recordings, transcribed on this computer; the audio never leaves it.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "about {n} GB": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
     ],
     "plural": false
   },
@@ -2731,12 +5383,84 @@
     ],
     "plural": false
   },
+  "backup from {when}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "browsing last imported {date}": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "career and communication preferences, for a job interview practice chat": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "characters": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "chosen: {model}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "coding and communication preferences, for a code review chat": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "core: your pinned lines. projects: your project pages. learning: also the teaching contract. Each other scope: that section of your preferences. personal: your profile, goals, journal, people and past chats.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "counts only": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "cut for space": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
     ],
     "plural": false
   },
@@ -2755,6 +5479,79 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "e.g. {example}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "every": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "everything except private": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx",
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "failed": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "finished": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "for ChatGPT, Gemini and other web chats": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "found": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "hours while Keepfold runs (0 = off)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -2781,7 +5578,62 @@
       "app"
     ],
     "files": [
+      "src/screens/llm.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "last import {date}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "learning, project and communication preferences, for a research collaboration chat": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "macOS: add this line to ~/.zshrc, then open a new terminal.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "never": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "never imported": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "newest first": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
     ],
     "plural": false
   },
@@ -2794,11 +5646,30 @@
     ],
     "plural": false
   },
+  "none chosen": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "not found": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
   "not installed": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/llm.tsx",
       "src/screens/setup.tsx",
       "src/setup/common.tsx"
     ],
@@ -2813,12 +5684,114 @@
     ],
     "plural": false
   },
+  "nothing": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx",
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "off": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx",
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "on": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "on {date}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "on, port {port}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "only {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "preferences": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "processed {when}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "running": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/llm.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "served by {tool}, {when}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "served {n} time | served {n} times": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": true
+  },
+  "what each AI app may read": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -2837,6 +5810,24 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "{a} of {b} {unit}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "{a} {ua} of {b} {ub}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
     ],
     "plural": false
   },
@@ -2867,6 +5858,15 @@
     ],
     "plural": true
   },
+  "{client} connected. {heard}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
   "{client} last asked Keepfold on {day} and got {n} line. | {client} last asked Keepfold on {day} and got {n} lines.": {
     "where": [
       "app"
@@ -2875,6 +5875,51 @@
       "src/setup/calls.ts"
     ],
     "plural": true
+  },
+  "{client} read {n} pages in 15 minutes {when}. Chats rarely need that many. If you didn't ask for it, narrow what it reads below, or remove the app under Connect.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "{found} found, {on} connected": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "{from} to {to}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "{hw}: {model} suits it": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "{name} (not found now)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
   },
   "{name} (not found)": {
     "where": [
@@ -2903,12 +5948,57 @@
     ],
     "plural": false
   },
+  "{name} is not set for this app.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
   "{name} is open. It needs to restart to see Keepfold.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "{name} is set for this app.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "{name} pack size": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "{name} pack text": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "{name} preferences": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -2926,6 +6016,7 @@
       "app"
     ],
     "files": [
+      "src/screens/llm.tsx",
       "src/screens/setup.tsx"
     ],
     "plural": false
@@ -2975,6 +6066,42 @@
     ],
     "plural": true
   },
+  "{n} call | {n} calls": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": true
+  },
+  "{n} character | {n} characters": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
+    ],
+    "plural": true
+  },
+  "{n} characters": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "{n} chat kept private | {n} chats kept private": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": true
+  },
   "{n} day page is in search now. Its summary forms later, when the local model is idle. | {n} day pages are in search now. Their summaries form later, when the local model is idle.": {
     "where": [
       "app"
@@ -2993,12 +6120,75 @@
     ],
     "plural": true
   },
+  "{n} model | {n} models": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": true
+  },
+  "{n} note | {n} notes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": true
+  },
   "{n} of {total} done": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "{n} result | {n} results": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": true
+  },
+  "{n} served": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "{n} served, {cut} cut for space": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "{results} for “{asked}” as {who}, in {ms} ms": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "{rule}: {scope}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/connect.tsx"
     ],
     "plural": false
   },
@@ -3011,12 +6201,39 @@
     ],
     "plural": false
   },
+  "{shown} of {total} chats shown.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "{size}, from {source}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
   "{title} done": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "{tradeoff} {larger}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/llm.tsx"
     ],
     "plural": false
   },
@@ -3035,6 +6252,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "{word}: {title}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/xray.tsx"
     ],
     "plural": false
   }

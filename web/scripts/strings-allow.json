@@ -2,5 +2,9 @@
   "src/screens/setup.tsx": ["connect-need", "Ollama", "step-{}", "step-{}-h"],
   "src/setup/common.tsx": ["btn btn-{}"],
   "src/setup/history.tsx": ["{}-l", "{}-d", "on", "done", "step", "card-{}", "C:\\Users\\you\\Downloads\\export.zip", "C:\\Users\\you\\Documents\\Papers"],
-  "src/setup/welcome.tsx": ["wg-a-{}", "wg-connect-pin", "wg-cb-{}", "primary", "secondary", "f", "b"]
+  "src/setup/welcome.tsx": ["wg-a-{}", "wg-connect-pin", "wg-cb-{}", "primary", "secondary", "f", "b"],
+  "src/screens/browse.tsx": ["b-aud-{}", "b-auto-err", "example.com", "n", "off", "ok", "{}-help"],
+  "src/screens/connect.tsx": ["cn-need", "pack-{}", "pf-{}-{}"],
+  "src/screens/llm.tsx": ["llm-need", "lm-n-{}", "lm-s-{}", "off", "ok", "ollama.com/library", "primary", "qwen3.5:4b", "secondary"],
+  "src/screens/xray.tsx": ["cleared", "first", "s{}{}", "t{}{}", "xray-app-{}"]
 }
