@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { Home, Page } from './store';
 
 // shortcut: a linear scan over a precomputed lower-case index; ~5k pages scan in tens of ms (as
@@ -64,8 +65,8 @@ export function commandRows(home: Home): { cmd: string; desc: string }[] {
 }
 
 const KIND_WORD: Record<string, string> = {
-  concept: 'Concept', domain: 'Domain', area: 'Area', project: 'Project', resource: 'Resource', note: 'Note', decision: 'Decision',
-  journal: 'Journal', me: 'About me', mistake: 'Mistake', problem: 'Problem', assessment: 'Assessment', application: 'Application',
-  track: 'Track', session: 'Session', loop: 'Loop', person: 'Person',
+  concept: t('Concept'), domain: t('Domain'), area: t('Area'), project: t('Project'), resource: t('Resource'), note: t('Note'), decision: t('Decision'),
+  journal: t('Journal'), me: t('About me'), mistake: t('Mistake'), problem: t('Problem'), assessment: t('Assessment'), application: t('Application'),
+  track: t('Track'), session: t('Session'), loop: t('Loop'), person: t('Person'),
 };
 export const kindWord = (k: string) => KIND_WORD[k] || k;

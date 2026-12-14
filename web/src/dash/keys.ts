@@ -1,4 +1,5 @@
 import { BRAIN_KEYS } from './brain/keys';
+import { t } from '../i18n';
 import { escapeLayer, openPalette, palette } from './layers';
 import { show } from './route';
 import type { Section } from './sections';
@@ -40,9 +41,9 @@ export function installKeys(sections: () => Section[]): () => void {
  *  handler above so the two change together. `n` is how many section tabs there are (Study comes and
  *  goes). The Brain section is brain/keys.ts (D2), which keeps it true. */
 export const keymap = (n: number): { k: string; t: string }[] => [
-  { k: 'Ctrl+K', t: 'search pages, sections and commands' },
-  { k: `1 to ${n}`, t: 'switch sections' },
-  { k: 'Arrow keys', t: 'in the section tabs: move between sections' },
-  { k: 'Esc', t: 'close the reader or the search' },
+  { k: 'Ctrl+K', t: t('search pages, sections and commands') },
+  { k: t('1 to {n}', { n: String(n) }), t: t('switch sections') },
+  { k: t('Arrow keys'), t: t('in the section tabs: move between sections') },
+  { k: 'Esc', t: t('close the reader or the search') },
   ...BRAIN_KEYS,
 ];

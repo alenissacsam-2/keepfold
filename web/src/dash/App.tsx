@@ -4,6 +4,7 @@ import { Tooltip } from '@base-ui/react/tooltip';
 import { useEffect, useRef, type ComponentType } from 'react';
 import { Announcer, ToastHost, ToastProvider } from '../feedback';
 import { useMedia } from '../hooks';
+import { t } from '../i18n';
 import { useStore } from '../store';
 import Header from './Header';
 import Palette from './Palette';
@@ -44,8 +45,8 @@ function Panel({ id, current, tabs }: { id: Section; current: boolean; tabs: boo
       hidden={!current}
     >
       <div className="dhead">
-        <h1 id={`h-${id}`} tabIndex={-1}>{id === 'you' ? dash.get().home?.owner?.name || TITLES[id] : id === 'ideas' ? 'Ideas and loops' : TITLES[id]}</h1>
-        {id !== 'help' && <button type="button" className="dsearch" aria-haspopup="dialog" aria-keyshortcuts="Control+K" onClick={openPalette}><Search size={18} strokeWidth={1.75} aria-hidden="true" />Search the catalogue</button>}
+        <h1 id={`h-${id}`} tabIndex={-1}>{id === 'you' ? dash.get().home?.owner?.name || TITLES[id] : id === 'ideas' ? t('Ideas and loops') : TITLES[id]}</h1>
+        {id !== 'help' && <button type="button" className="dsearch" aria-haspopup="dialog" aria-keyshortcuts="Control+K" onClick={openPalette}><Search size={18} strokeWidth={1.75} aria-hidden="true" />{t('Search the catalogue')}</button>}
       </div>
       <Screen />
     </section>
@@ -106,7 +107,7 @@ export default function DashApp() {
             h1?.scrollIntoView({ block: 'start' });
           }}
         >
-          Skip to the section
+          {t('Skip to the section')}
         </a>
         <Tabs.Root value={cur} onValueChange={(v) => show(String(v))} orientation="vertical" className="dash col">
           <Header />

@@ -1,4 +1,5 @@
 import { toast } from '../feedback';
+import { t } from '../i18n';
 
 // Copy text to the clipboard, then say so. The fallback is a hidden textarea and execCommand (a
 // file page or a browser that refuses the clipboard API). A failure is an error toast.
@@ -31,7 +32,7 @@ export async function copyText(text: string): Promise<boolean> {
     ok = false;
   }
   if (!ok) ok = fallbackCopy(text);
-  if (ok) toast('Copied.');
-  else toast.error('Copy failed. Select the text and copy it.');
+  if (ok) toast(t('Copied.'));
+  else toast.error(t('Copy failed. Select the text and copy it.'));
   return ok;
 }

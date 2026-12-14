@@ -207,10 +207,11 @@ def test_a_grade_shows_in_today_and_puts_its_subject_first(root):
     d = hc.delta(before["v"])
     today = d["sections"]["feed"]["today"]
     quiz = [i for i in today if i["kind"] == "quiz"]
-    assert [(i["id"], i["title"], i["detail"]) for i in quiz] == [
-        ("two-pointers", "Two pointers", "1 of 1 right")]
+    assert [(i["id"], i["title"], i["detail"], i["code"]) for i in quiz] == [
+        ("two-pointers", "Two pointers", "", {"id": "quiz", "right": 1, "of": 1, "partial": 0})]
     assert quiz[0]["subject"]["id"] == "domain:dsa" and quiz[0]["ts"].endswith("Z")
-    assert set(quiz[0]) == {"ts", "day", "timed", "kind", "subject", "title", "detail", "id"}
+    assert set(quiz[0]) == {"ts", "day", "timed", "kind", "subject", "title", "detail", "id",
+                            "code"}
     assert d["sections"]["next_up"][0]["subject"]["id"] == "domain:dsa"
     assert all(len(g["items"]) <= home.NEXT_ITEMS for g in d["sections"]["next_up"])
     week = d["sections"]["feed"]["week"]
@@ -280,14 +281,14 @@ def test_auto_imported_chats_show_on_their_import_day_private_ones_unlocked(root
 
 
 def test_sharp_line_rounds_to_days_weeks_or_months_and_needs_three_concepts():
-    assert home._keep([5.0, 6.0]) == {"n": 2, "days": None, "text": "Not enough checks yet"}
-    assert home._keep([0.2, 0.5, 0.9])["text"] == "Stays sharp under a day"
-    assert home._keep([1.0, 1.2, 0.9])["text"] == "Stays sharp about 1 day"
-    assert home._keep([10.0, 12.2, 40.0]) == {"n": 3, "days": 12.2,
-                                               "text": "Stays sharp about 12 days"}
-    assert home._keep([20.0, 30.0, 400.0])["text"] == "Stays sharp about 4 weeks"
-    assert home._keep([60.0, 62.0, 90.0])["text"] == "Stays sharp about 9 weeks"
-    assert home._keep([63.0, 90.0, 120.0])["text"] == "Stays sharp about 3 months"
+    assert home._keep([5.0, 6.0]) == {"n": 2, "days": None, "unit": "few", "v": 0}
+    assert home._keep([0.2, 0.5, 0.9])["unit"] == "under_day"
+    one = home._keep([1.0, 1.2, 0.9])
+    assert (one["unit"], one["v"]) == ("days", 1)
+    assert home._keep([10.0, 12.2, 40.0]) == {"n": 3, "days": 12.2, "unit": "days", "v": 12}
+    assert [(home._keep(x)["unit"], home._keep(x)["v"]) for x in (
+        [20.0, 30.0, 400.0], [60.0, 62.0, 90.0], [63.0, 90.0, 120.0])] == [
+        ("weeks", 4), ("weeks", 9), ("months", 3)]
 
 
 HASHING = """          - id: "hashing"
@@ -313,7 +314,7 @@ def test_each_subject_gets_its_median_stability_private_left_out(root):
     from keepfold import planner
     _grade(root, "secret-diary", "correct", NOW - timedelta(days=3))
     keep = {g["subject"]["id"]: g["keep"] for g in _cache(root).get()["next_up"] if g["subject"]}
-    assert keep["domain:dsa"] == {"n": 2, "days": None, "text": "Not enough checks yet"}
+    assert keep["domain:dsa"] == {"n": 2, "days": None, "unit": "few", "v": 0}
     assert keep["domain:sys"]["n"] == 1 and keep["domain:sys"]["days"] is None
     _add_hashing(root, "correct", NOW - timedelta(days=4))
     states, _ = planner.current_states(Vault(root), local_day(NOW))
@@ -322,7 +323,7 @@ def test_each_subject_gets_its_median_stability_private_left_out(root):
     g = next(g for g in _cache(root).get()["next_up"]
              if (g["subject"] or {}).get("id") == "domain:dsa")
     assert g["keep"]["n"] == 3 and g["keep"]["days"] == round(want, 1)
-    assert g["keep"]["text"].startswith("Stays sharp ")
+    assert g["keep"]["unit"] in ("under_day", "days", "weeks", "months")
     assert "secret-diary" not in json.dumps(g)
 
 

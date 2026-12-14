@@ -1,4 +1,5 @@
 import { createStore } from '../../store';
+import { t } from '../../i18n';
 import { kindGroup } from '../brain/model';
 import { show } from '../route';
 import type { Page } from '../store';
@@ -6,8 +7,8 @@ import type { Page } from '../store';
 // The Library's in-memory state (INVENTORY R21 `LIB`), kept here so other tabs can set it: the reader's tag chips,
 // the brain inspector's "Show in Library" and a topic's. `box` is the text in the search box, `q` what the debounce let through.
 export type Sort = 'date' | 'updated' | 'title';
-export const PRESETS: [string, string][] = [['all', 'All'], ['project', 'Projects'], ['note', 'Notes'], ['decision', 'Decisions'],
-  ['reading', 'Reading'], ['chat', 'Chats'], ['youtube', 'YouTube'], ['person', 'People'], ['topic', 'Topics']];
+export const PRESETS: [string, string][] = [['all', t('All')], ['project', t('Projects')], ['note', t('Notes')], ['decision', t('Decisions')],
+  ['reading', t('Reading')], ['chat', t('Chats')], ['youtube', 'YouTube'], ['person', t('People')], ['topic', t('Topics')]];
 export const STEP = 100;
 export const lib = createStore({ box: '', q: '', preset: 'all', lobe: '', tag: '', sort: 'date' as Sort, shown: STEP });
 

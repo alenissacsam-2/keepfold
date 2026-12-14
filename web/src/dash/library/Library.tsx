@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import Button from '../../Button';
 import Mascot from '../../Mascot';
 import { useStore } from '../../store';
+import { t } from '../../i18n';
 import { brainBus } from '../brainBus';
 import { State } from '../../Board';
 import { STATES, dateOf, fmtFull, modelOf, stateOf, stateWord } from '../brain/model';
@@ -15,7 +16,7 @@ import { dash, type Page } from '../store';
 import { inPreset, lib, PRESETS, STEP, type Sort } from './lib';
 
 const SORTS: [Sort, string, string, 'ascending' | 'descending'][] = [
-  ['date', 'Date', 'Newest date first', 'descending'], ['updated', 'Updated', 'Recently updated first', 'descending'], ['title', 'Title', 'Title A to Z', 'ascending'],
+  ['date', t('Date'), t('Newest date first'), 'descending'], ['updated', t('Updated'), t('Recently updated first'), 'descending'], ['title', t('Title'), t('Title A to Z'), 'ascending'],
 ];
 const n = (v: number) => v.toLocaleString('en');
 // the index's group of a row: the first letter of the title when sorted by title, else the month of the date; the row that starts a group carries data-g
@@ -32,9 +33,9 @@ function sorted(rows: Page[], s: Sort): Page[] {
 function Topic({ id }: { id?: string | null }) {
   const { home } = useStore(dash);
   const c = home && home.clusters?.find((x) => x.id === id);
-  if (!home || !c) return <><span aria-hidden="true">—</span><span className="visually-hidden">No topic</span></>;
+  if (!home || !c) return <><span aria-hidden="true">—</span><span className="visually-hidden">{t('No topic')}</span></>;
   return (
-    <button type="button" className="chip lib-topic" aria-label={`Filter by topic: ${c.title}`} onClick={() => lib.set({ lobe: c.id, shown: STEP })}>
+    <button type="button" className="chip lib-topic" aria-label={t('Filter by topic: {topic}', { topic: c.title })} onClick={() => lib.set({ lobe: c.id, shown: STEP })}>
       <TopicDot color={regionColor(home, c.id)} />{c.title}
     </button>
   );
@@ -43,33 +44,33 @@ function Topic({ id }: { id?: string | null }) {
 function Filters({ total, shown, cut }: { total: number; shown: number; cut: boolean }) {
   const l = useStore(lib);
   const { home } = useStore(dash);
-  const t = useRef(0);
-  useEffect(() => () => clearTimeout(t.current), []);
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
   if (!home) return null;
   const lobes = (home.clusters ?? []).filter((c) => (c as { count?: number }).count);
   const lobe = home.clusters?.find((c) => c.id === l.lobe);
-  const flush = (v: string) => { clearTimeout(t.current); lib.set({ q: v.trim(), shown: STEP }); };
+  const flush = (v: string) => { clearTimeout(timer.current); lib.set({ q: v.trim(), shown: STEP }); };
   return (
     <div className="lib-filters">
       <div className="lib-search">
-        <label htmlFor="lq">Search titles, summaries and text</label>
+        <label htmlFor="lq">{t('Search titles, summaries and text')}</label>
         <input id="lq" type="search" autoComplete="off" value={l.box}
           onChange={(e) => {
             const v = e.target.value;
             lib.set({ box: v });
-            clearTimeout(t.current);
-            t.current = window.setTimeout(() => flush(v), 160);
+            clearTimeout(timer.current);
+            timer.current = window.setTimeout(() => flush(v), 160);
           }}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); flush(e.currentTarget.value); } }} />
       </div>
       <div className="lib-search">
-        <label htmlFor="llobe">Topic</label>
+        <label htmlFor="llobe">{t('Topic')}</label>
         <select id="llobe" value={l.lobe} disabled={!lobes.length} onChange={(e) => lib.set({ lobe: e.target.value, shown: STEP })}>
-          <option value="">All topics</option>
+          <option value="">{t('All topics')}</option>
           {lobes.map((c) => <option key={c.id} value={c.id}>{`${c.title} (${(c as { count?: number }).count})`}</option>)}
         </select>
       </div>
-      <ToggleGroup className="lib-presets" id="lpresets" aria-label="Show" value={[l.preset]}
+      <ToggleGroup className="lib-presets" id="lpresets" aria-label={t('Show')} value={[l.preset]}
         onValueChange={(v) => { if (v[0]) lib.set({ preset: v[0], shown: STEP }); }}>
         {PRESETS.map(([k, w]) => <Toggle key={k} value={k} className="chip" data-k={k}>{w}</Toggle>)}
       </ToggleGroup>
@@ -77,15 +78,15 @@ function Filters({ total, shown, cut }: { total: number; shown: number; cut: boo
         <div className="lib-chips">
           {l.tag && (
             <span className="lib-chip" id="ltag"><span className="chip">#{l.tag}</span>
-              <button type="button" className="linkbtn" onClick={() => lib.set({ tag: '', shown: STEP })}>Clear tag</button></span>
+              <button type="button" className="linkbtn" onClick={() => lib.set({ tag: '', shown: STEP })}>{t('Clear tag')}</button></span>
           )}
           {lobe && (
-            <span className="lib-chip" id="llobe-chip"><span className="chip">Filtered by {lobe.title}</span>
-              <button type="button" className="linkbtn" onClick={() => lib.set({ lobe: '', shown: STEP })}>Clear topic filter</button></span>
+            <span className="lib-chip" id="llobe-chip"><span className="chip">{t('Filtered by {topic}', { topic: lobe.title })}</span>
+              <button type="button" className="linkbtn" onClick={() => lib.set({ lobe: '', shown: STEP })}>{t('Clear topic filter')}</button></span>
           )}
         </div>
       )}
-      <p className="lib-count tabular" id="lcount" role="status">{`${n(shown)} of ${n(total)} pages`}{cut ? `, showing the first ${n(l.shown)}` : ''}</p>
+      <p className="lib-count tabular" id="lcount" role="status">{cut ? t('{shown} of {total} pages, showing the first {first}', { shown: n(shown), total: n(total), first: n(l.shown) }) : t('{shown} of {total} pages', { shown: n(shown), total: n(total) })}</p>
     </div>
   );
 }
@@ -101,7 +102,7 @@ function Key({ rows }: { rows: Page[] }) {
   if (!on.length) return null;
   return (
     <p className="lib-key tabular" id="lkey">
-      <span>Key</span>
+      <span>{t('Key')}</span>
       {on.map((s) => <span key={s} className="lib-key-i"><State s={STATE_SHAPE[s]} word={stateWord(s)} /> <b>{n[s]}</b></span>)}
     </p>
   );
@@ -114,7 +115,7 @@ function GroupIndex({ rows, sort }: { rows: Page[]; sort: Sort }) {
   if (keys.length < 4) return null;
   const word = (g: string) => (sort === 'title' ? g : /^\d{4}-\d\d$/.test(g) ? `${MONTHS[+g.slice(5) - 1]} ${g.slice(2, 4)}` : g);
   return (
-    <nav className="lib-index" aria-label={sort === 'title' ? 'Jump to a letter' : 'Jump to a month'}>
+    <nav className="lib-index" aria-label={sort === 'title' ? t('Jump to a letter') : t('Jump to a month')}>
       {keys.slice(0, 48).map((g) => (
         <button key={g} type="button" onClick={() => document.querySelector(`#ltable tr[data-g="${CSS.escape(g)}"]`)?.scrollIntoView({ block: 'start', behavior: 'instant' })}>{word(g)}</button>
       ))}
@@ -143,19 +144,19 @@ export default function Library() {
       {empty ? (
         <div className="lib-empty">
           <span className="hmood" aria-hidden="true"><Mascot state={all ? 'recall' : 'wake'} size={40} /></span>
-          <p>{!all ? 'No pages yet. Import your chats or notes, or save something from a Claude chat.' : l.q ? `No pages match "${l.q}". Clear the search to see more.` : 'No pages match. Clear the preset, topic or tag to see more.'}</p>
-          {l.q && <Button onClick={() => lib.set({ box: '', q: '', shown: STEP })}>Clear search</Button>}
-          {all > 0 && (l.preset !== 'all' || l.lobe || l.tag) && <Button onClick={() => lib.set({ box: '', q: '', preset: 'all', lobe: '', tag: '', shown: STEP })}>Clear all filters</Button>}
+          <p>{!all ? t('No pages yet. Import your chats or notes, or save something from a Claude chat.') : l.q ? t('No pages match "{q}". Clear the search to see more.', { q: l.q }) : t('No pages match. Clear the preset, topic or tag to see more.')}</p>
+          {l.q && <Button onClick={() => lib.set({ box: '', q: '', shown: STEP })}>{t('Clear search')}</Button>}
+          {all > 0 && (l.preset !== 'all' || l.lobe || l.tag) && <Button onClick={() => lib.set({ box: '', q: '', preset: 'all', lobe: '', tag: '', shown: STEP })}>{t('Clear all filters')}</Button>}
         </div>
       ) : (
         <>
           <GroupIndex rows={rows.slice(0, l.shown)} sort={l.sort} />
           <div className="lib-table" id="ltable">
             <table>
-              <caption className="visually-hidden">Pages</caption>
+              <caption className="visually-hidden">{t('Pages')}</caption>
               <thead>
                 <tr>
-                  {[['Date', 'date'], ['Title', 'title'], ['Kind'], ['Topic'], ['Source'], ['Updated', 'updated']].map(([w, s]) => {
+                  {[[t('Date'), 'date'], [t('Title'), 'title'], [t('Kind')], [t('Topic')], [t('Source')], [t('Updated'), 'updated']].map(([w, s]) => {
                     const sort = SORTS.find((x) => x[0] === s), on = l.sort === s;
                     return (
                       <th key={w} scope="col" aria-sort={on && sort ? sort[3] : undefined}>
@@ -186,7 +187,7 @@ export default function Library() {
               </tbody>
             </table>
           </div>
-          {cut && <div className="lib-more"><Button id="lmore" variant="secondary" onClick={() => lib.set({ shown: l.shown + STEP })}>{`Show ${STEP} more`}</Button><span className="muted tabular">{`${n(rows.length - l.shown)} more`}</span></div>}
+          {cut && <div className="lib-more"><Button id="lmore" variant="secondary" onClick={() => lib.set({ shown: l.shown + STEP })}>{t('Show {n} more', { n: String(STEP) })}</Button><span className="muted tabular">{t('{n} more', { n: n(rows.length - l.shown) })}</span></div>}
         </>
       )}
     </div>

@@ -1,5 +1,6 @@
 import { Tabs } from '@base-ui/react/tabs';
 import { useStore } from '../store';
+import { t } from '../i18n';
 import { TITLES, type Section } from './sections';
 import { dash } from './store';
 
@@ -18,7 +19,7 @@ export default function Rail({ sections }: { sections: Section[] }) {
   const n = useCounts();
   return (
     <div className="drail-col">
-      <Tabs.List className="drail" aria-label="Sections" activateOnFocus>
+      <Tabs.List className="drail" aria-label={t('Sections')} activateOnFocus>
         {sections.map((s) => (
           <Tabs.Tab key={s} value={s} id={`tab-${s}`} aria-controls={`view-${s}`} className="dtab dc-drawer">
             <span className="dc-line" data-n={n[s] || undefined}>
