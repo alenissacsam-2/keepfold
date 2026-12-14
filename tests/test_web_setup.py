@@ -578,14 +578,14 @@ def llm_step(base, **kw):
 def test_local_model_step_runners_sizes_runner_choice_and_set_up(tmp_path, url, base):
     p = llm_step(base)
     out = page(tmp_path, url, sp(p, **{"/api/setup/install": {"job": True}, "/api/setup/model": {"job": True}}), [
-        act(OPEN_ALL), wait(700),
+        act(OPEN_ALL), wait(300), until_skip("document.getAnimations().every((a) => a.playState !== 'running' || !isFinite(a.effect.getComputedTiming().endTime))"),
         ev(RO("#step-llm")), ev("[...document.querySelectorAll('#step-llm .pre pre')].map((x) => x.textContent)"),
         ev("[...document.querySelectorAll('#step-llm [role=radio]')].map((r) => [r.dataset.id, r.getAttribute('aria-checked')])"),
         ev("[document.querySelector('#step-llm .btn-primary').textContent, document.querySelector('#step-llm .btn-primary').disabled, document.querySelector('#step-llm .btn-primary').getAttribute('aria-describedby'), document.querySelector('#m-help').textContent]"),
-        click("#step-llm .more-trigger"), wait(400), ev("[...document.querySelectorAll('#m-more [role=radio]')].map((r) => r.textContent)"),
-        click("[data-id='9b']"), wait(300), ev("[document.querySelector('#step-llm .btn-primary').textContent, document.querySelector(\"[data-id='9b']\").getAttribute('aria-checked')]"),
-        click("#step-llm .more-trigger"), wait(400), ev("[document.querySelector(\"[data-id='2b']\").getAttribute('aria-checked'), !!document.querySelector('#m-more')]"),  # closing it puts the 2B back
-        click("#step-llm .srow .btn"), wait(300), ev("window.__posts"),
+        click("#step-llm .more-trigger"), until_skip("document.querySelectorAll('#m-more [role=radio]').length === 2"), ev("[...document.querySelectorAll('#m-more [role=radio]')].map((r) => r.textContent)"),
+        click("[data-id='9b']"), until_skip("document.querySelector(\"[data-id='9b']\").getAttribute('aria-checked') === 'true'"), ev("[document.querySelector('#step-llm .btn-primary').textContent, document.querySelector(\"[data-id='9b']\").getAttribute('aria-checked')]"),
+        click("#step-llm .more-trigger"), until_skip("!document.querySelector('#m-more')"), ev("[document.querySelector(\"[data-id='2b']\").getAttribute('aria-checked'), !!document.querySelector('#m-more')]"),  # closing it puts the 2B back
+        click("#step-llm .srow .btn"), until_skip("window.__posts.length > 0"), ev("window.__posts"),
     ])
     clean(out)
     v = out["v"]
@@ -601,8 +601,8 @@ def test_local_model_step_runners_sizes_runner_choice_and_set_up(tmp_path, url, 
     # a runner found: Set up is on, and posts the model and the runner
     q = llm_step(base, runner={"done": True, "ollama": {"found": True, "serving": True, "state": "running"}})
     out = page(tmp_path, url, sp(q, **{"/api/setup/model": {"job": True}}), [
-        act(OPEN_ALL), wait(700), ev("[document.querySelector('#step-llm .btn-primary').disabled, document.querySelector('#m-help').textContent, document.querySelector('[data-id=lmstudio]').hasAttribute('data-disabled'), document.querySelector('[data-id=ollama]').getAttribute('aria-checked')]"),
-        click("#step-llm .btn-primary"), wait(300), ev("window.__posts"),
+        act(OPEN_ALL), wait(300), until_skip("document.getAnimations().every((a) => a.playState !== 'running' || !isFinite(a.effect.getComputedTiming().endTime))"), ev("[document.querySelector('#step-llm .btn-primary').disabled, document.querySelector('#m-help').textContent, document.querySelector('[data-id=lmstudio]').hasAttribute('data-disabled'), document.querySelector('[data-id=ollama]').getAttribute('aria-checked')]"),
+        click("#step-llm .btn-primary"), until_skip("window.__posts.length > 0"), ev("window.__posts"),
     ])
     clean(out)
     assert out["v"][0] == [False, "Downloads it here with progress (Cancel stops it), then sends one made-up sentence and turns the local model on when it answers.", True, "true"]
