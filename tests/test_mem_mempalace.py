@@ -29,7 +29,8 @@ from keepfold.memrec import Record, Report
 from keepfold.vault import Vault
 
 FIX = Path(__file__).parent / "fixtures" / "memimport" / "mempalace"
-CASES = ["chroma_palace", "exact_palace", "kg.sqlite3", "poisoned_palace"]
+# real_palace: mempalace 3.12.0, R81 T22
+CASES = ["chroma_palace", "exact_palace", "kg.sqlite3", "poisoned_palace", "real_palace"]
 CHROMA = FIX / "chroma_palace"
 TEA = "/exports/tea-talk.jsonl"
 
@@ -105,7 +106,10 @@ def _rows(path: Path) -> dict[str, list]:
 def test_the_checked_in_sqlite_files_match_the_build_script(tmp_path: Path) -> None:
     build(tmp_path)
     files = sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*.sqlite3"))
-    assert files == sorted(p.relative_to(FIX) for p in FIX.rglob("*.sqlite3")) and len(files) == 6
+    # real_palace/ comes from make_real.py (real mempalace), not from the build script
+    built = sorted(p.relative_to(FIX) for p in FIX.rglob("*.sqlite3")
+                   if "real_palace" not in p.parts)
+    assert files == built and len(files) == 6
     for f in files:
         assert _rows(tmp_path / f) == _rows(FIX / f), f
     for f in tmp_path.rglob("*.jsonl"):
