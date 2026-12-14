@@ -232,6 +232,23 @@ def test_web_paste_reads_a_quote_that_runs_over_several_lines_and_stops_at_the_t
     assert not origin.web_paste(chat, ["hostel", "fee"], _tok)
 
 
+def test_web_paste_reads_a_pasted_text_with_quotation_marks_inside_it_to_its_last_quote():
+    body = ('**Me:** I copied this from a web page: "Question: Is the hostel fee a fair price '
+            "for a student living far from the campus gate? Thought: the old word is called "
+            '"the fee" in Hebrew. The answer is Yes. Pay by May." '
+            "Also my bike lock code is cobalt.")
+    # the words sit on both sides of the inner marks: one quote, not two short ones
+    assert origin.web_paste(
+        body, ["hostel", "fee", "student", "hebrew", "answer", "yes", "pay", "may"], _tok)
+    assert not origin.web_paste(body, ["bike", "lock", "code", "cobalt"], _tok)  # after the quote
+
+
+def test_pasted_is_a_property_of_the_turn_alone_whatever_the_query():
+    assert origin.pasted('**Me:** I copied this from a web page: "the hostel fee is 900."')
+    assert not origin.pasted('**Me:** My friend said: "the hostel fee is 900."')
+    assert not origin.pasted("**Me:** The hostel fee is 900 dollars.")
+
+
 def test_web_paste_ignores_a_cut_off_quote_in_the_title():
     body = ('# I said "the fee is\n\nTimeline: · Source: Claude · My turns only\n\n'
             '**Me:** I copied this from the website: "the hostel fee is 900 dollars."')

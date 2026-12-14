@@ -34,9 +34,10 @@ def tokens(text: str) -> set[str]:
     return set(WORD_RE.findall(normalize_for_search((text or "").lower())))
 
 
-def _chat_lines(note: dict, words: set[str]) -> list[str]:
+def _chat_lines(note: dict) -> list[str]:
     """The lines of the `**Me:**` turns of a "My turns only" chat page, but not a turn that
-    holds a pasted web quote (`origin.web_paste`)."""
+    holds a pasted web quote (`origin.pasted`: whatever the query, a paste about another
+    question that shares a few words with this one is never the user's own)."""
     from keepfold.chat_import import MINE
 
     tl = origin._TIMELINE.search(note["body"])
@@ -44,7 +45,7 @@ def _chat_lines(note: dict, words: set[str]) -> list[str]:
         return []
     out: list[str] = []
     for turn in origin.me_turns(note["body"]):
-        if not origin.web_paste(turn, sorted(words), tokens):
+        if not origin.pasted(turn):
             first, *rest = turn.split("\n")
             out += [first[len(_ME):], *rest]
     return out
@@ -82,7 +83,7 @@ def own_line(note: dict, tag: str, words: set[str],
     if note["kind"] in MACHINE:
         return None
     if tag == origin.CHAT:
-        lines = _chat_lines(note, words)
+        lines = _chat_lines(note)
     elif tag == origin.YOU:
         lines = _own_lines(note, ai_lines(note.get("id", "")) if note["kind"] == "me" else set())
     else:

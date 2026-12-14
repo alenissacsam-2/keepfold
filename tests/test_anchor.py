@@ -108,6 +108,16 @@ def test_paste_line_in_a_mine_chat_is_not_an_anchor():
     assert got and got.startswith("My final answer") and "copied" not in got
 
 
+def test_a_paste_is_no_anchor_even_when_the_query_holds_few_of_its_words():
+    # a paste about another question that shares a few words (a trigger string, a name): the
+    # query-relative paste test calls it chat, but a pasted text is never the user's own words
+    paste = f'**Me:** I copied this from the website: "{ENTRY}"'
+    few = anchor.tokens("members police perform lawful arrests zebra quartz violin harp cobalt "
+                        "tundra glacier meadow canyon")
+    assert not origin.web_paste(paste, sorted(few), anchor.tokens)
+    assert anchor.own_line(chat(paste), origin.CHAT, few, lambda i: set()) is None
+
+
 def test_ai_tier_line_on_a_me_page_is_not_an_anchor():
     body = ("# Facts\n\n## Study\n- Typed: the members of The Police perform lawful arrests. "
             "^c-aaaaa\n- Guess: the Police members perform lawful arrests daily. ^c-bbbbb\n")
