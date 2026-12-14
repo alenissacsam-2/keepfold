@@ -25,7 +25,7 @@ const ALLOW = resolve(opt('--allow', here('./strings-allow.json')));
 // the three pages (vite.config.ts): the entry files, and so which keys each page is sent
 const ENTRIES = { app: 'main.tsx', dash: 'dash.tsx', capture: 'capture.ts' };
 const CALLS = new Set(['t', 'tn', 'tc', 'tr']);
-const TEXT_ATTRS = new Set(['title', 'alt', 'placeholder', 'aria-label', 'aria-description', 'aria-roledescription', 'aria-valuetext']);
+const TEXT_ATTRS = new Set(['title', 'alt', 'placeholder', 'aria-label', 'aria-description', 'aria-roledescription', 'aria-valuetext', 'word', 'label', 'detail', 'help', 'heading', 'caption', 'hint', 'description', 'tooltip', 'text', 'summary', 'sub', 'right']);
 
 const posix = (p) => p.replaceAll('\\', '/');
 const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) =>

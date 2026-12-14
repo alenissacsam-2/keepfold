@@ -27,11 +27,11 @@ export default function WhatsNew({ entries, pending, onGotIt, gone }: {
       {entries.map((e) => (
         <div className="pad" key={e.version}>
           {entries.length > 1 && <h3 className="news-v">{t('Keepfold {version}', { version: e.version })}</h3>}
-          <ul>{e.items.map((x, i) => <li key={i}>{x}</li>)}</ul>
+          <ul data-user-content>{e.items.map((x, i) => <li key={i}>{x}</li>)}</ul>
           {e.do && e.do.length > 0 && (
             <>
               <p className="strong">{t('What to do')}</p>
-              <ol>{e.do.map((x, i) => <li key={i}>{x}</li>)}</ol>
+              <ol data-user-content>{e.do.map((x, i) => <li key={i}>{x}</li>)}</ol>
             </>
           )}
         </div>

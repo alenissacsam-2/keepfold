@@ -32,13 +32,13 @@ const upper1 = (s: unknown) => String(s ?? '').charAt(0).toUpperCase() + String(
 
 function Dest({ r }: { r: EgressRow }) {
   const auto = !r.loopback && r.switch !== 'click'; // a config switch: on or off, with a plain date
-  const state = r.loopback ? null : auto ? (r.on ? <State s="ok" word="On" /> : <State s="off" />) : <State s="warn" word="Only when you click" />;
+  const state = r.loopback ? null : auto ? (r.on ? <State s="ok" word={t('On')} /> : <State s="off" />) : <State s="warn" word={t('Only when you click')} />;
   return (
     <SettingsRow
       id={r.module ? `egress-${r.module.replace(/\W+/g, '-')}` : undefined}
       state={state ?? <span />}
-      label={r.dest}
-      detail={<>{`${upper1(r.what)}. ${upper1(r.when)}.`}{auto && <>{' '}{r.last_run ? tr('Last run: {ts}.', { ts: <DateLabel ts={r.last_run} /> }) : t('Last run: never.')}</>}</>}
+      label={<span data-user-content>{r.dest}</span>}
+      detail={<><span data-user-content>{`${upper1(r.what)}. ${upper1(r.when)}.`}</span>{auto && <>{' '}{r.last_run ? tr('Last run: {ts}.', { ts: <DateLabel ts={r.last_run} /> }) : t('Last run: never.')}</>}</>}
     />
   );
 }

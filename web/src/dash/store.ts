@@ -1,5 +1,6 @@
 import { flash } from '../eyes';
 import { toast } from '../feedback';
+import { t } from '../i18n';
 import { createStore } from '../store';
 import { ApiError, dapi } from './api';
 import { BLOB, LIVE } from './mode';
@@ -27,12 +28,21 @@ export const dash = createStore({
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const failed = (e: unknown) => dash.set({ stale: e instanceof ApiError && e.key ? 'key' : 'down' });
-export const KEY_TEXT = 'This page’s key expired. Open Keepfold from the tray or Start menu.';
+export const KEY_TEXT = t('This page’s key expired. Open Keepfold from the tray or Start menu.');
 
 let V: unknown;
 let privGen = 0; // bumped on every lock switch: an answer that raced one is dropped
 let pollTimer = 0;
 let polling = false;
+
+// The server names the routine lobes in English (dashboard.GROUP_TITLES): worded here, once, as the home comes in.
+const GROUP_WORD: Record<string, string> = {
+  Journal: t('Journal'), 'About you': t('About you'), 'Study sessions': t('Study sessions'), 'Tests and applications': t('Tests and applications'),
+  'Projects, decisions and loops': t('Projects, decisions and loops'), People: t('People'), 'YouTube and NotebookLM': t('YouTube and NotebookLM'),
+  'Unsorted chats': t('Unsorted chats'), Browsing: t('Browsing'),
+};
+const word = (c: any) => (c.kind === 'group' && GROUP_WORD[c.title] ? { ...c, title: GROUP_WORD[c.title] } : c);
+const worded = (h: Home): Home => ({ ...h, ...(h.clusters ? { clusters: h.clusters.map(word) } : {}), ...(h.brain?.lobes ? { brain: { ...h.brain, lobes: h.brain.lobes.map(word) } } : {}) });
 
 function merge(cur: Home, d: Delta): Home {
   if (d.full) {
@@ -55,7 +65,7 @@ export function applyDelta(d: Delta) {
   const cur = dash.get().home;
   if (!cur) return;
   V = d.v;
-  dash.set({ home: merge(cur, d) });
+  dash.set({ home: worded(merge(cur, d)) });
   flash('wake', 700);
 }
 
@@ -91,14 +101,14 @@ export async function boot() {
   if (!LIVE) {
     const home = JSON.parse(BLOB!.textContent || '{}') as Home;
     V = home.v;
-    dash.set({ home });
+    dash.set({ home: worded(home) });
     return; // no fetch, no polling, no timer
   }
   for (;;) {
     try {
       const home = await dapi<Home>('/api/home');
       V = home.v;
-      dash.set({ home, stale: null });
+      dash.set({ home: worded(home), stale: null });
       break;
     } catch (e) {
       failed(e);
@@ -116,7 +126,7 @@ export async function setPrivate(on: boolean) {
   try {
     const r = await dapi<{ unlocked?: boolean; message?: string }>(on ? '/api/home/unlock' : '/api/home/lock', {});
     if (on && !r.unlocked) {
-      toast.error(r.message || 'Private items stay hidden.');
+      toast.error(r.message || t('Private items stay hidden.'));
       return;
     }
     const d = await dapi<Home & { relock?: boolean }>(on ? '/api/home?private=1' : '/api/home');
@@ -124,7 +134,7 @@ export async function setPrivate(on: boolean) {
     dash.set({ priv: on && !d.relock });
     applyDelta({ ...d, full: true });
   } catch (e) {
-    toast.error(e instanceof ApiError && e.key ? KEY_TEXT : 'Keepfold is not answering.');
+    toast.error(e instanceof ApiError && e.key ? KEY_TEXT : t('Keepfold is not answering.'));
   } finally {
     dash.set({ switching: false });
   }

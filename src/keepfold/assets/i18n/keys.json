@@ -239,6 +239,15 @@
     ],
     "plural": false
   },
+  "A colour separates the topics that touch, and the names tell them apart (eight colours serve every topic, so two far apart may share one); position = similar meaning (nearby points are related, distances are approximate); volume grows slower than the page count; counts are exact in text; bright fibres = your links; faint fibres = similar meaning; warm white fibres = bridges, the closest pages of two topics.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Legend.tsx"
+    ],
+    "plural": false
+  },
   "A control in the body": {
     "where": [
       "app"
@@ -411,8 +420,18 @@
       "dash"
     ],
     "files": [
+      "src/dash/store.ts",
       "src/dash/you/You.tsx",
       "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "About-me tidy": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -1391,6 +1410,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/brain/host.ts",
       "src/dash/sections.ts"
     ],
     "plural": false
@@ -1468,6 +1488,7 @@
     "files": [
       "src/chat/Settings.tsx",
       "src/dash/brain/Outline.tsx",
+      "src/dash/store.ts",
       "src/screens/browse.tsx",
       "src/screens/setup.tsx",
       "src/sections.ts"
@@ -1736,10 +1757,20 @@
     "files": [
       "src/TabBar.tsx",
       "src/dash/home/Boards.tsx",
+      "src/palette.ts",
       "src/screens/browse.tsx",
       "src/screens/chat.tsx",
       "src/screens/setup.tsx",
       "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Chat import": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -1749,6 +1780,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Chat safety net": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -2523,6 +2563,7 @@
       "dash"
     ],
     "files": [
+      "src/CopyButton.tsx",
       "src/chat/Message.tsx",
       "src/dash/Palette.tsx"
     ],
@@ -2543,6 +2584,15 @@
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Copy failed.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/CopyButton.tsx"
     ],
     "plural": false
   },
@@ -2598,6 +2648,15 @@
     "files": [
       "src/screens/setup.tsx",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Copy failed; select the text and copy it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/Pre.tsx"
     ],
     "plural": false
   },
@@ -3897,12 +3956,30 @@
     ],
     "plural": false
   },
+  "Facts after a Chat turn": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
   "Facts computed by Keepfold": {
     "where": [
       "app"
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Facts from chats": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -4336,6 +4413,15 @@
     ],
     "files": [
       "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Forgetting": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -5604,6 +5690,7 @@
     "files": [
       "src/dash/home/Boards.tsx",
       "src/dash/search.ts",
+      "src/dash/store.ts",
       "src/dash/timeline/Timeline.tsx"
     ],
     "plural": false
@@ -5955,7 +6042,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Inspector.tsx"
+      "src/dash/brain/Inspector.tsx",
+      "src/dash/store.ts"
     ],
     "plural": false
   },
@@ -6843,6 +6931,15 @@
     ],
     "files": [
       "src/dash/home/Boards.tsx"
+    ],
+    "plural": false
+  },
+  "Live import": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -9138,6 +9235,7 @@
       "app"
     ],
     "files": [
+      "src/EgressDialog.tsx",
       "src/screens/browse.tsx"
     ],
     "plural": false
@@ -9224,6 +9322,15 @@
     ],
     "plural": false
   },
+  "One more check after a break": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
   "One more step": {
     "where": [
       "app"
@@ -9275,6 +9382,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Only when you click": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/EgressDialog.tsx"
     ],
     "plural": false
   },
@@ -9941,7 +10057,8 @@
     "files": [
       "src/dash/brain/model.ts",
       "src/dash/home/Boards.tsx",
-      "src/dash/library/lib.ts"
+      "src/dash/library/lib.ts",
+      "src/dash/store.ts"
     ],
     "plural": false
   },
@@ -10192,10 +10309,12 @@
   },
   "Private items stay hidden.": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
       "src/chat/Message.tsx",
+      "src/dash/store.ts",
       "src/screens/browse.tsx"
     ],
     "plural": false
@@ -10304,6 +10423,15 @@
       "src/dash/brain/model.ts",
       "src/dash/library/lib.ts",
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Projects, decisions and loops": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/store.ts"
     ],
     "plural": false
   },
@@ -11160,6 +11288,15 @@
     ],
     "plural": false
   },
+  "Rollup pages": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
   "Routines, projects and the rest": {
     "where": [
       "dash"
@@ -11175,6 +11312,15 @@
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Rules files": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -11211,6 +11357,15 @@
     ],
     "files": [
       "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Run keepfold app again to reopen it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/api.ts"
     ],
     "plural": false
   },
@@ -13259,6 +13414,15 @@
     ],
     "plural": false
   },
+  "Study sessions": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/store.ts"
+    ],
+    "plural": false
+  },
   "Study subjects": {
     "where": [
       "dash"
@@ -13308,6 +13472,15 @@
     ],
     "plural": false
   },
+  "Switch space": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/palette.ts"
+    ],
+    "plural": false
+  },
   "Switch to the day theme": {
     "where": [
       "app"
@@ -13323,6 +13496,15 @@
     ],
     "files": [
       "src/Rail.tsx"
+    ],
+    "plural": false
+  },
+  "Switch to {name}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/SpaceSlot.tsx"
     ],
     "plural": false
   },
@@ -13352,6 +13534,33 @@
     ],
     "files": [
       "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Taught today, not yet checked": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Taught yesterday, not yet checked": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Taught {n} days ago, not yet checked": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
     ],
     "plural": false
   },
@@ -13456,6 +13665,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Tests and applications": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/store.ts"
     ],
     "plural": false
   },
@@ -14000,6 +14218,15 @@
     ],
     "plural": false
   },
+  "This page’s key expired. Open Keepfold from the tray or Start menu.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/store.ts"
+    ],
+    "plural": false
+  },
   "This step never gets a check mark: Keepfold cannot see your chats in Claude. When Claude answers one of these using Keepfold, you are set.": {
     "where": [
       "app"
@@ -14044,6 +14271,15 @@
     ],
     "files": [
       "src/dash/home/Hero.tsx"
+    ],
+    "plural": false
+  },
+  "Tick at least one browser.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/HistoryRows.tsx"
     ],
     "plural": false
   },
@@ -14660,6 +14896,7 @@
     "files": [
       "src/dash/brain/Toolbar.tsx",
       "src/dash/brain/model.ts",
+      "src/dash/store.ts",
       "src/screens/review.tsx"
     ],
     "plural": false
@@ -14734,6 +14971,15 @@
     ],
     "files": [
       "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Update check": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -15036,6 +15282,15 @@
     ],
     "plural": false
   },
+  "Warm-up after a break": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
   "Watch": {
     "where": [
       "app"
@@ -15059,6 +15314,7 @@
       "app"
     ],
     "files": [
+      "src/screens/tonight.tsx",
       "src/setup/history.tsx"
     ],
     "plural": false
@@ -15878,6 +16134,15 @@
     ],
     "plural": false
   },
+  "YouTube and NotebookLM": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/store.ts"
+    ],
+    "plural": false
+  },
   "YouTube month": {
     "where": [
       "dash"
@@ -16417,6 +16682,15 @@
     ],
     "files": [
       "src/dash/study/Study.tsx"
+    ],
+    "plural": false
+  },
+  "confident miss on {n}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
     ],
     "plural": false
   },
@@ -18287,6 +18561,15 @@
       "src/dash/brain/host.ts"
     ],
     "plural": true
+  },
+  "{n} asked, not graded": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
   },
   "{n} backup, the last on {date}, in {folder} | {n} backups, the last on {date}, in {folder}": {
     "where": [

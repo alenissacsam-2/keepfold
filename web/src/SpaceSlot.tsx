@@ -16,7 +16,7 @@ export default function SpaceSlot({ className }: { className?: string }) {
   const st = useStore(app);
   useEffect(() => {
     const offs = st.spaces.map((s) => registerAction({
-      id: 'space-' + s.id, verb: 'Switch space', title: `Switch to ${s.name}`, keywords: 'team space', run: () => setSpace(s.id),
+      id: 'space-' + s.id, verb: 'Switch space', title: t('Switch to {name}', { name: s.name }), keywords: 'team space', run: () => setSpace(s.id),
       when: () => spacesShown(app.get()),
     }));
     return () => offs.forEach((o) => o());

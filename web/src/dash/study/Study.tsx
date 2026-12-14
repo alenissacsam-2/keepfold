@@ -10,7 +10,7 @@ import { brainBus } from '../brainBus';
 import { FirstRun } from '../home/Home';
 import { SettleRow, drafts } from '../home/Exams';
 import { CtxProvider, useCtx, useHome } from '../home/ctx';
-import { GROUPS, STATE_SHAPE, STATE_WORD, fmtDay } from '../home/model';
+import { GROUPS, STATE_SHAPE, STATE_WORD, fmtDay, whyText } from '../home/model';
 import { DashRow, Empty, PageLink, StateWord } from '../home/ui';
 import { readerBus } from '../reader/bus';
 import Weeks, { type Week } from './Weeks';
@@ -69,8 +69,8 @@ function Plan() {
           <section key={kind} className="board">
             <div className="board-band"><h3>{head}</h3></div>
             {items.map((i) => (
-              <DashRow key={i.id} id={i.id} title={i.title} left={<StateWord state={i.state} />} sub={i.why === head ? '' : i.why}
-                right={leech.has(i.id) ? <span className="kind" title={i.why}>{t('Keeps slipping')}</span> : undefined} />
+              <DashRow key={i.id} id={i.id} title={i.title} left={<StateWord state={i.state} />} sub={whyText(i.why) === head ? '' : whyText(i.why)}
+                right={leech.has(i.id) ? <span className="kind" title={whyText(i.why)}>{t('Keeps slipping')}</span> : undefined} />
             ))}
           </section>
         ) : null;
@@ -202,7 +202,7 @@ function Body() {
           return (
             <div className="brow" key={a.id}>
               <div className="brow-t">
-                <div className="brow-line"><span className="brow-ttl">{[a.company || a.id, a.kind].filter(Boolean).join(', ')}</span></div>
+                <div className="brow-line"><span className="brow-ttl" data-user-content>{[a.company || a.id, a.kind].filter(Boolean).join(', ')}</span></div>
                 <span className="brow-sub tabular">{a.date ? fmtDay(a.date) + ' ' + a.date.slice(0, 4) : t('Date not set')}</span>
               </div>
               <div className="brow-acts"><span className="state"><span aria-hidden="true">{glyph}</span>{word}</span>{a.score && <span className="brow-sub tabular">{t('Score {score}', { score: a.score })}</span>}</div>

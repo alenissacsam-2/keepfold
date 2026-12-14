@@ -141,7 +141,7 @@ function Playbooks({ d }: { d: Data }) {
     <Card title={t('Starter playbooks')} id="about-playbooks" action={<Button className="abt-save" variant={dirty ? 'primary' : 'secondary'} onClick={copy}>{t('Copy ticked playbooks')}</Button>}>
       <p className="abt-help">{t('A copy is your own page. Change it however you like.')}</p>
       {d.playbooks.map((p) => (
-        <SettingsRow key={p.id} label={<b>{p.title}</b>} detail={p.summary}
+        <SettingsRow key={p.id} label={<b data-user-content>{p.title}</b>} detail={<span data-user-content>{p.summary}</span>}
           check={{ id: 'about-pb-' + p.id, checked: ticks.has(p.id), quiet: true,
             onChange: (on) => setTicks((o) => { const n = new Set(o); if (on) n.add(p.id); else n.delete(p.id); return n; }) }} />
       ))}

@@ -22,6 +22,16 @@ export const GROUPS: Record<string, string> = {
   warmup: t('Warm-up'), refresh: t('Refresh'), new: t('Ready to learn'),
 };
 
+// The planner's reason lines (planner.py), English with numbers in them: worded here; any other line shows as the server sent it.
+const WHY: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^Ready to learn$/, () => t('Ready to learn')], [/^Warm-up after a break$/, () => t('Warm-up after a break')],
+  [/^One more check after a break$/, () => t('One more check after a break')], [/^Taught, not yet checked$/, () => t('Taught, not yet checked')],
+  [/^Taught today, not yet checked$/, () => t('Taught today, not yet checked')], [/^Taught yesterday, not yet checked$/, () => t('Taught yesterday, not yet checked')],
+  [/^Taught (\d+) days ago, not yet checked$/, (m) => t('Taught {n} days ago, not yet checked', { n: m[1] })],
+  [/^(\d+) asked, not graded$/, (m) => t('{n} asked, not graded', { n: m[1] })], [/^confident miss on (\d+)$/, (m) => t('confident miss on {n}', { n: m[1] })],
+];
+export const whyText = (why: string): string => { for (const [re, f] of WHY) { const m = re.exec(why); if (m) return f(m); } return why; };
+
 export type Ed = { personal: boolean; studies: boolean };
 export function edition(h: Home): Ed {
   const personal = ['personal', 'business'].includes(String(h.edition));
@@ -46,7 +56,7 @@ export function nextUpItems(h: Home, byId: Map<string, Page>): Item[] {
     for (const i of g.items) {
       const now = h.next_up ? first : i.kind === 'unchecked' || i.kind === 'asked';
       first = false;
-      items.push({ time: now ? t('Now') : t('Next'), id: i.id, title: i.title, why: i.why_code === 'due_review' ? t('Due for review') : i.why || GROUPS[i.kind] || '',
+      items.push({ time: now ? t('Now') : t('Next'), id: i.id, title: i.title, why: i.why_code === 'due_review' ? t('Due for review') : whyText(i.why || '') || GROUPS[i.kind] || '',
         lobe: g.subject ? g.subject.id : lobeOf(i.id), subject: g.subject, state: i.state,
         prompt: i.kind === 'refresh' || i.kind === 'review' ? '/keepfold review' : i.id ? `/keepfold learn ${i.id}` : '/keepfold learn' });
     }

@@ -140,7 +140,7 @@ export default function Palette({ sections }: { sections: Section[] }) {
                     <Command.Item key={r.value} value={r.value} className="pal-row" onSelect={() => go(r)}>
                       <span className="pal-ttl">{r.title}</span>
                       <span className="pal-right">{r.right}</span>
-                      {r.sub && <span className="pal-sub">{r.sub}</span>}
+                      {r.sub && <span className="pal-sub" data-user-content>{r.sub}</span>}
                     </Command.Item>
                   ))}
                 </Command.Group>

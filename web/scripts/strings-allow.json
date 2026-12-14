@@ -8,6 +8,7 @@
     "Dash You, Ideas, Timeline, Mind Mirror (E8b): the pasted prompt /keepfold about <id> is a command, not shown text; dot dot-{} and mm-bar mm-{} are class names.",
     "Review cards (G19 e6): class and id strings built from a template (board r3-card{}, board rc{}, u{}, p{}, pick-{}-{}) and the button variant secondary are not shown text; reason: class/id.",
     "Dash shell, Home and Library (E7): class names and ids (view-, tab-, h-, num-roll, hrow, hfoot, rdot, library, step-ttl), the tabpanel role, aria-current true, the shell commands /keepfold about and /keepfold mock (commands are never translated), the settings routes, and the mascot states recall and wake are codes, not shown text.",
+    "Brand and file names as a prop label (Q1: Ollama, LM Studio, LM Studio server, Keepfold, keepfold-skill.zip) stay as written in every language.",
     "Logo (G19): the brand name Keepfold as the mark's label stays as written in every language, and the SVG transform string translate({} {}) scale({}) is geometry, not shown text."
   ],
   "*": [
@@ -72,6 +73,7 @@
   "src/screens/setup.tsx": [
     "connect-need",
     "Ollama",
+    "LM Studio",
     "step-{}",
     "step-{}-h"
   ],
@@ -125,11 +127,15 @@
   ],
   "src/screens/connect.tsx": [
     "cn-need",
+    "keepfold-skill.zip",
     "pack-{}",
     "pf-{}-{}"
   ],
   "src/screens/llm.tsx": [
     "llm-need",
+    "Ollama",
+    "LM Studio",
+    "LM Studio server",
     "lm-n-{}",
     "lm-s-{}",
     "off",
@@ -259,6 +265,9 @@
     "library{}",
     "recall",
     "wake"
+  ],
+  "src/screens/updates.tsx": [
+    "Keepfold"
   ],
   "src/Logo.tsx": [
     "Keepfold",

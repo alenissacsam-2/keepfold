@@ -32,7 +32,7 @@ export function importTicked(h: History, from: string) {
   seedUntick(h);
   const all = h.sources.map((s) => s.key), keys = all.filter((k) => !untick.has(k));
   if (!keys.length) {
-    toast('Tick at least one browser.');
+    toast(t('Tick at least one browser.'));
     return undefined;
   }
   return job('/api/browse/import', { sources: keys, skip: all.filter((k) => untick.has(k)), from });

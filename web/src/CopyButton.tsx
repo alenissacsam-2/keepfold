@@ -6,7 +6,7 @@ import { announce, toast } from './feedback';
 
 /** Copy: the label turns to a check and "Copied" for 1.5 s (announced). A failure runs `fail` (a
     function, e.g. to show the text selected) or toasts it as an error. onDone runs after a copy that worked. */
-export default function CopyButton({ text, label = 'Copy', variant = 'secondary', fail = 'Copy failed.', onDone }: {
+export default function CopyButton({ text, label = t('Copy'), variant = 'secondary', fail = t('Copy failed.'), onDone }: {
   text: () => string | Promise<string>; label?: string; variant?: 'primary' | 'secondary' | 'quiet'; fail?: string | (() => void); onDone?: () => void;
 }) {
   const [done, setDone] = useState(false);

@@ -113,7 +113,7 @@ function Folder({ d }: { d: V }) {
   return (
     <Card title={t('Notes folder')} id="folder">
       <SettingsRow id="row-folder" label={t('Folder')}
-        detail={<><span className="block path">{d.path}</span><span className="block">{t('Your notes live here as Markdown files.')}</span></>}
+        detail={<><span className="block path" data-user-content>{d.path}</span><span className="block">{t('Your notes live here as Markdown files.')}</span></>}
         actions={<>
           <Button onClick={() => post('/api/open', { what: 'vault' }).then((r: { obsidian?: boolean } | null) => {
             if (r && r.obsidian === false) toast(t('Obsidian is not installed, so it opened with this computer’s own app.'), { long: true });
@@ -185,7 +185,7 @@ function Vault({ d }: { d: V }) {
         </Banner>
         <Card title={t('Notes folder')} id="folder">
           <SettingsRow id="row-folder" state={<State s="bad" word={t('Not found')} />} label={t('Folder')}
-            detail={<><span className="block path">{d.path}</span><span className="block">{t('Your notes live here as Markdown files.')}</span></>} />
+            detail={<><span className="block path" data-user-content>{d.path}</span><span className="block">{t('Your notes live here as Markdown files.')}</span></>} />
           {open && <Change />}
         </Card>
       </>

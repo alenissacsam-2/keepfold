@@ -65,10 +65,11 @@ export const hoverProps = (id: string | null | undefined) => id ? {
 export function PageLink({ id, children, className = 'brow-ttl' }: { id?: string | null; children: ReactNode; className?: string }) {
   const c = useCtx();
   return c.openable(id) ? (
-    <button type="button" className={`linkbtn ${className}`} onClick={(e) => readerBus.open(id!, e.currentTarget)}>{children}</button>
-  ) : <span className={className}>{children}</span>;
+    <button type="button" data-user-content className={`linkbtn ${className}`} onClick={(e) => readerBus.open(id!, e.currentTarget)}>{children}</button>
+  ) : <span data-user-content className={className}>{children}</span>;
 }
 
+// A page title as a link (data-user-content: the title is the learner's, never translated).
 // One board row: a title (opens the reader) over a muted line, a right-hand cell and the actions.
 export function DashRow({ id, title, sub, left, right, prompt, brainId, className }: {
   id?: string | null; title: ReactNode; sub?: ReactNode; left?: ReactNode; right?: ReactNode; prompt?: string | null; brainId?: string | null; className?: string;

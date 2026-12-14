@@ -75,12 +75,19 @@ const NIGHT_DID: Record<string, (n: number) => string> = {
 };
 const NIGHT_WAIT: Record<string, string> = { wait_idle: t('Waiting for the PC to be idle and plugged in.'), wait_model: t('Waiting for the search model. Setup can download it.') };
 
+// the step names (night/health.py PASSES) and their labels
+const PASS_LABEL: Record<string, string> = {
+  live_import: t('Live import'), watched_folders: t('Watched folders'), forget: t('Forgetting'), rollups: t('Rollup pages'), tidy: t('About-me tidy'),
+  safety_net: t('Chat safety net'), fact_harvest: t('Facts from chats'), chat_import: t('Chat import'), rules_refresh: t('Rules files'),
+  updates: t('Update check'), piggyback: t('Facts after a Chat turn'),
+};
+
 function passRow(p: any) {
   const [s, word, sub]: [any, string, string] = p.fails
     ? [p.state === 'ok' ? 'warn' : p.state, t('Failed'), tn(p.fails, 'Failed {n} time in a row since {when} ({error}). Keepfold tries again on its next pass.', 'Failed {n} times in a row since {when} ({error}). Keepfold tries again on its next pass.', { when: hhmm(p.first_fail), error: p.last_error })]
     : p.waiting ? ['warn', t('Waiting'), NIGHT_WAIT[p.waiting] || t('Waiting for its next chance to run.')]
       : p.last_ok != null ? ['ok', t('Done'), t('Last done {when}', { when: hhmm(p.last_ok) })] : ['off', t('Not run yet'), t('Runs on its own when Keepfold is open.')];
-  return <Row key={p.name ?? p.label} title={p.label} value={<State s={s} word={word} />} sub={sub} />;
+  return <Row key={p.name ?? p.label} title={PASS_LABEL[p.name] ?? p.label} value={<State s={s} word={word} />} sub={sub} />;
 }
 
 function Night({ d }: { d: any }) {
@@ -97,7 +104,7 @@ function Night({ d }: { d: any }) {
     };
   }, [d.night]);
   const n = d.night || { events: [] };
-  if (!c) return <Card title={n.title || t('Night shift')} note={n.day}><p className="pad"><State s="off" word={t('Loading…')} /></p></Card>;
+  if (!c) return <Card title={t('Night shift')} note={n.day}><p className="pad"><State s="off" word={t('Loading…')} /></p></Card>;
   const week = c.letter && c.letter.week;
   const live = n.events.reduce((k: number, e: any) => k + e.in_effect, 0);
   const undo = () => {
@@ -115,7 +122,7 @@ function Night({ d }: { d: any }) {
   return (
     <>
       {week && <Card title={t('This week')} note={t('Sunday')}><p className="pad">{week.text}</p></Card>}
-      <Card title={n.title || t('Night shift')} note={n.day}>
+      <Card title={t('Night shift')} note={n.day}>
         {n.events.length === 0 && <p className="rc-empty pad">{t('Nothing from last night. When the Night shift files or reads your chats, it shows here the next morning.')}</p>}
         {n.events.map((e: any) => (
           <Row key={e.id} title={(NIGHT_DID[e.kind] || ((k: number) => tn(k, 'Made {n} change', 'Made {n} changes')))(e.n)} value={e.time}
@@ -123,7 +130,7 @@ function Night({ d }: { d: any }) {
         ))}
         {n.events.length > 0 && (
           <div className="pad inline">
-            <Button aria-label={t('Undo last night ({day})', { day: n.day })} aria-disabled={!live} onClick={undo}>{n.undo || t('Undo last night')}</Button>
+            <Button aria-label={t('Undo last night ({day})', { day: n.day })} aria-disabled={!live} onClick={undo}>{t('Undo last night')}</Button>
           </div>
         )}
         {c.health && c.health.passes ? c.health.passes.map(passRow) : <p className="pad"><State s="bad" word={t('Step health is not available right now.')} /></p>}
