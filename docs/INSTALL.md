@@ -286,6 +286,10 @@ If `keepfold` shows as failed, read the MCP logs. On Windows they are in `%APPDA
 
 The vault is a normal Obsidian vault. In Obsidian choose **Open folder as vault** and pick your vault folder. Graph colours and a few saved views come ready-made. You can edit notes in Obsidian while Claude uses them.
 
+### Optional: the GPU pack
+
+On Windows or Linux with an NVIDIA graphics card and a driver of version 580 or newer, `keepfold model download --gpu` installs onnxruntime-gpu and NVIDIA's CUDA and cuDNN libraries (about 1.2 GB from pypi.org, under NVIDIA's licence) into `~/.keepfold/gpu`, apart from Keepfold's own packages, and checks that they load. It needs uv, and it downloads through uv's cache: set `UV_CACHE_DIR` first to keep that on a roomier drive. It changes nothing until a later release uses it. `keepfold model remove --gpu` deletes it.
+
 ## 10. Troubleshooting
 
 Start with:

@@ -54,6 +54,10 @@ REGISTRY: tuple[Egress, ...] = (
     Egress("ann_usearch.py", "pypi.org",
            "the usearch package, which makes search fast in a very large vault",
            "only when you run `keepfold model download --ann`", switch="click"),
+    Egress("gpu/pack.py", "pypi.org",
+           "onnxruntime-gpu and NVIDIA's CUDA and cuDNN libraries (about 1.2 GB, once, into "
+           "~/.keepfold/gpu), for embedding on an NVIDIA graphics card",
+           "only when you run `keepfold model download --gpu`", switch="click"),
     Egress("semantic.py", "huggingface.co",
            "the search model you choose (Fast about 65 MB, Best for meaning about 200 MB, "
            "once, into ~/.keepfold/models)",
