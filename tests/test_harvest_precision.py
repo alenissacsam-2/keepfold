@@ -25,7 +25,8 @@ def score(rows=ROWS, strict: bool = True) -> dict:
     fps, fns = [], []
     for r in rows:
         want = {_key(g["kind"], g["value"], strict): g for g in r["gold"]}
-        got = {_key(page, fact, strict): (page, fact) for page, fact, _ in fact_harvest.tier0([r["turn"]])}
+        out = fact_harvest.tier0([r["turn"]])
+        got = {_key(page, fact, strict): (page, fact) for page, fact, _ in out}
         for k, (page, fact) in got.items():
             hit = k in want
             for t in (tally[r["category"]], tally["ALL"]):
