@@ -13,8 +13,6 @@ string of the table: a string that is both ("Profile" the page, "Profile" the wo
 The same helpers take the screenshots (KEEPFOLD_SHOTS=<folder>: `<lang>-<section>.png`, 1280x800, hi and ml)."""
 
 import json
-import os
-from pathlib import Path
 
 import pytest
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
