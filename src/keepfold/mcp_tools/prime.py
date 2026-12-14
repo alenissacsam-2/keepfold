@@ -252,9 +252,10 @@ class PrimeTools:
             self._prime_stored = True
             return parts, xr, hits
         parts, xr, hits = self._prime_select(prompt, related_only, take=take, refresh=False)
-        # a handoff note is taken and the morning letter is served once a day (the X-ray row
-        # this call writes is what says so): a hit must not repeat either
-        if not (xr["served"].get("handoff") or xr["served"].get("letter")):
+        # a handoff note is taken, the morning letter is served once a day (the X-ray row this
+        # call writes is what says so) and a capture line is shown once: a hit must not repeat
+        if not (xr["served"].get("handoff") or xr["served"].get("letter")
+                or self._prime_capture):
             try:
                 if prefetch.marker(self) == mark:  # nothing moved while it ran: else a stale entry
                     cache.put(k, mark, (parts, xr, hits, self._prime_seen))
@@ -412,6 +413,15 @@ class PrimeTools:
         left[0] += room
         if cov:
             put("Coverage", cov, "coverage", room, COVERAGE_SAYS)
+        # CAPTURE: last, so it is the first thing left out when room is short; owner's full prime
+        self._prime_capture = False
+        if self.role == "owner" and self._allow() is None and not related_only:
+            line = prime.capture_line(self.vault, evs, self._now(), left[0],
+                                      save if take is None else take)
+            if line:
+                parts.append(line)
+                left[0] -= len(line) + 2
+                self._prime_capture = True
         xr["served"]["hub"] = [hub] if hub and hub not in self.touched else []
         return parts, xr, hits
 
