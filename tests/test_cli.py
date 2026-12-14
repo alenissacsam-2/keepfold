@@ -691,7 +691,7 @@ def test_llm_start_starts_the_configured_runner(home, monkeypatch):
         "ok": True, "state": "running", "lines": ["ran: lms server start"]})[1])
     assert "ran: lms server start" in run("llm", "start", "--runner", "lmstudio").output
     run("llm", "start")  # no config: Ollama, the recommended runner
-    (home / ".keepfold").mkdir()
+    (home / ".keepfold").mkdir(exist_ok=True)  # `llm start` has made .keepfold/gpu (the yield file)
     (home / ".keepfold/config.yaml").write_text("localllm:\n  runner: lmstudio\n",
                                               encoding="utf-8")
     run("llm", "start")

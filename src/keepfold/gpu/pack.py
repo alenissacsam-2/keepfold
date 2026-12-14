@@ -18,6 +18,11 @@ REQUIREMENTS = Path(__file__).with_name("requirements-cuda.txt")
 MARKER = ".complete"
 SEAL_TIMEOUT = 180
 
+# A one-node Identity model: a real session on it proves a provider loaded (the worker too).
+IDENTITY = (b'\x08\x08\x12\x00:7\n\x10\n\x01x\x12\x01y"\x08Identity\x12\x01gZ\x0f\n\x01x\x12\n'
+            b'\n\x08\x08\x01\x12\x04\n\x02\x08\x01b\x0f\n\x01y\x12\n\n\x08\x08\x01\x12\x04\n\x02'
+            b'\x08\x01B\x04\n\x00\x10\r')
+
 # A child that imports the pack the way the worker will: onnxruntime from the pack folder itself,
 # then `preload_dlls("")`, which loads the pack's own nvidia DLLs (the provider DLL is loaded with
 # the plain search order, so `os.add_dll_directory` never reaches its cuBLAS dependencies). A CUDA
@@ -30,13 +35,11 @@ sys.path.insert(0, pack)
 import onnxruntime as ort
 assert os.path.realpath(ort.__file__).startswith(os.path.realpath(pack)), "wrong onnxruntime"
 ort.preload_dlls(directory="")
-IDENTITY = (b'\x08\x08\x12\x00:7\n\x10\n\x01x\x12\x01y"\x08Identity\x12\x01gZ\x0f\n\x01x\x12\n'
-            b'\n\x08\x08\x01\x12\x04\n\x02\x08\x01b\x0f\n\x01y\x12\n\n\x08\x08\x01\x12\x04\n\x02'
-            b'\x08\x01B\x04\n\x00\x10\r')
+IDENTITY = (@IDENTITY@)
 got = ort.InferenceSession(IDENTITY, providers=["CUDAExecutionProvider", "CPUExecutionProvider"])
 assert got.get_providers()[0] == "CUDAExecutionProvider", "CUDA did not load (see the lines above)"
 print(ort.__version__)
-"""
+""".replace("@IDENTITY@", repr(IDENTITY))
 
 
 def ort_version() -> str:
