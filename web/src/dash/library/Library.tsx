@@ -143,8 +143,9 @@ export default function Library() {
       {empty ? (
         <div className="lib-empty">
           <span className="hmood" aria-hidden="true"><Mascot state={all ? 'recall' : 'wake'} size={40} /></span>
-          <p>{all ? 'No pages match. Clear the search, preset, topic or tag to see more.' : 'No pages yet. Import your chats or notes, or save something from a Claude chat.'}</p>
-          {all > 0 && <Button onClick={() => lib.set({ box: '', q: '', preset: 'all', lobe: '', tag: '', shown: STEP })}>Clear all filters</Button>}
+          <p>{!all ? 'No pages yet. Import your chats or notes, or save something from a Claude chat.' : l.q ? `No pages match "${l.q}". Clear the search to see more.` : 'No pages match. Clear the preset, topic or tag to see more.'}</p>
+          {l.q && <Button onClick={() => lib.set({ box: '', q: '', shown: STEP })}>Clear search</Button>}
+          {all > 0 && (l.preset !== 'all' || l.lobe || l.tag) && <Button onClick={() => lib.set({ box: '', q: '', preset: 'all', lobe: '', tag: '', shown: STEP })}>Clear all filters</Button>}
         </div>
       ) : (
         <>

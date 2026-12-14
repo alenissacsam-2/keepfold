@@ -4,7 +4,7 @@ import { STATE_SHAPE, regionColor } from '../home/model';
 import { useStore } from '../../store';
 import { kindWord } from '../search';
 import { dash } from '../store';
-import { bf, bs, showInBrain } from './host';
+import { bf, bs, setFind, showInBrain } from './host';
 import { fmtFull, kindGroup, modelOf, STATES, stateWord } from './model';
 
 // The List: the pages in a real table, the most linked first, sortable by a column (a button in its th, with
@@ -39,7 +39,8 @@ export default function List() {
       .map((x) => x.p);
   }, [m, f, sort]);
   if (!m) return null;
-  const empty = !m.home.pages.length ? 'No pages yet. Run /keepfold learn in Claude to start one.' : 'No pages match. Turn a kind or state back on, or clear the search.';
+  const q = f.q.trim();
+  const empty = !m.home.pages.length ? 'No pages yet. Run /keepfold learn in Claude to start one.' : q ? `No pages match "${q}". Clear the search, or turn a kind or state back on.` : 'No pages match. Turn a kind or state back on.';
   return (
     <div className="brain-list" id="table">
       <table>
@@ -69,7 +70,7 @@ export default function List() {
           })}
         </tbody>
       </table>
-      {!rows.length && <p className="hempty">{empty}</p>}
+      {!rows.length && <p className="hempty">{empty}{q && m.home.pages.length > 0 && <> <button type="button" className="btn btn-secondary" onClick={() => setFind('')}>Clear search</button></>}</p>}
       {rows.length > shown && (
         <p className="brain-more">
           <button type="button" className="btn btn-secondary" onClick={() => setShown((n) => n + STEP)}>Show 200 more</button>

@@ -31,6 +31,8 @@ function Rail() {
   const [note, setNote] = useState('');
   const t = useRef(0);
   useEffect(() => () => clearTimeout(t.current), []);
+  // a Clear search elsewhere (the List) empties the box here too
+  useEffect(() => { if (!f.q) { setText(''); setNote(''); } }, [f.q]);
   return (
     <aside className="brain-rail" id="rail" aria-label="Filters">
       <button type="button" className="chip" id="rail-toggle" aria-expanded={open} aria-controls="rail-body" onClick={() => setOpen(!open)}>Filters</button>
