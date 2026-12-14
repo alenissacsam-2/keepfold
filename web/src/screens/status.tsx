@@ -2,7 +2,8 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { Select } from '@base-ui/react/select';
 import { Check, ChevronDown, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Board, State } from '../Board';
+import { State } from '../Board';
+import { Card, Empty, LifeChip, type Life } from './card';
 import Button from '../Button';
 import CopyButton from '../CopyButton';
 import ExtLink from '../ExtLink';
@@ -13,11 +14,12 @@ import { api } from '../api';
 import { SavedMark, toast, useSaved } from '../feedback';
 import { LastAction } from '../lastaction';
 import { loadSection } from '../lifecycle';
-import { onJobEnd } from '../job';
+import DateLabel from '../DateLabel';
+import { jobWord, jobs, onJobEnd, type Job } from '../job';
 import { show } from '../route';
 import { daysAgo } from '../time';
 import { app, biz, EDITIONS } from '../state';
-import { useStore } from '../store';
+import { createStore, useStore } from '../store';
 import WhatsNew, { type News } from './news';
 import Updates, { type U } from './updates';
 
@@ -43,12 +45,12 @@ onJobEnd.push((j) => {
   if (j.name === 'Start at login' && !j.error) toast.ok('The receiver now starts at login.');
 });
 
-function Computer({ rows, hm }: { rows: Row[]; hm: string }) {
+function Computer({ rows, hm, at }: { rows: Row[]; hm: string; at: string }) {
   // at most one primary on the board: the first Check or Failed row's first fix
   const lead = rows.findIndex((r) => (r.state === 'warn' || r.state === 'bad') && (r.import?.length || r.login_hint || r.resume || r.fix || r.install));
   return (
-    <Board title="This computer" id="computer"
-      note={<>checked <span className="num">{hm}</span></>}
+    <Card title="This computer" id="computer"
+      note={<>Checked <DateLabel ts={at} words={hm} /></>}
       action={<Button variant="quiet" onClick={() => loadSection('status', true)}>Check again</Button>}>
       {rows.length === 0 && <p className="pad soft">Nothing to check yet. Check again in a moment.</p>}
       {rows.map((r, i) => {
@@ -82,7 +84,47 @@ function Computer({ rows, hm }: { rows: Row[]; hm: string }) {
             </>} />
         );
       })}
-    </Board>
+    </Card>
+  );
+}
+
+/* Imports, clips and chats (parity #1): one lifecycle chip and one sentence for each, from what the server already reports: the
+   job that runs now or ran last (/api/job) and the browsing-history row of this screen. The server reports no queue and no
+   per-item index state, so Queued and Searchable now are in the chip's vocabulary but not yet drawn. */
+const WORK = /import|chat|clip|moving site pages|processing browsing/i;
+const lastWork = createStore({ j: null as Job | null });
+onJobEnd.push((j) => { if (WORK.test(j.name)) lastWork.set({ j }); });
+const firstLine = (t?: string | null) => (t ?? '').split('\n')[0].trim();
+function lifeOf(j: Job): [Life, string] {
+  if (j.running) return ['forming', j.line ? firstLine(j.line) : `${j.name} is under way.`];
+  const w = jobWord(j);
+  if (w === 'done') return ['done', `${j.name} finished.`];
+  if (w === 'failed') return ['failed', firstLine(j.error) || `${j.name} did not finish. Check again, then copy the details under Something not working?`];
+  if (w === 'cancelled') return ['delayed', `${j.name} was cancelled. Nothing was changed; run it again any time.`];
+  return ['delayed', `${j.name} ${w}.`];
+}
+function Work({ rows }: { rows: Row[] }) {
+  const live = useStore(jobs).view?.j;
+  const last = useStore(lastWork).j;
+  const j = live && WORK.test(live.name) ? live : last;
+  const h = rows.find((r) => r.id === 'history');
+  const items: { key: string; life: Life; name: string; say: string; at?: string }[] = [];
+  if (j) { const [life, say] = lifeOf(j); items.push({ key: 'job', life, name: j.name, say }); }
+  if (h && (h.state === 'warn' || h.state === 'ok') && h.at) {
+    const say = String(h.detail ?? '').replace('{ago}', daysAgo(h.at));
+    items.push({ key: 'history', life: h.state === 'warn' ? 'delayed' : 'done', name: h.label, say, at: h.at });
+  }
+  return (
+    <Card title="Imports, clips and chats" id="work" note={items.length ? String(items.length) : undefined}>
+      {items.length === 0 && (
+        <Empty kind="first" action={<Button onClick={() => show('browse', true)}>Open Browsing</Button>}>
+          Nothing has come in yet. Import your past history under Browsing, and each import shows here from queued to done.
+        </Empty>
+      )}
+      {items.map((x) => (
+        <SettingsRow key={x.key} id={`work-${x.key}`} state={<LifeChip k={x.life} />} label={x.name} detail={x.say} value={x.at ? <DateLabel ts={x.at} /> : undefined} />
+      ))}
+    </Card>
   );
 }
 
@@ -94,20 +136,20 @@ function Edition() {
   if (ed === 'student' || !e) return null; // Student is today's app and shows no card
   const sub = `${e[2]} Study and placement screens are off; your notes are unchanged.` + (ed === 'business' && choice && BIZ_WORDS[choice] ? ` ${BIZ_WORDS[choice]}.` : '');
   return (
-    <Board title="Edition" id="edition">
+    <Card title="Edition" id="edition">
       <SettingsRow label={e[1]} value={ed === 'business' ? 'Business' : 'Personal'} detail={sub}
         actions={<><Button onClick={() => show('about', true)}>Change</Button>{ed === 'business' && <Button onClick={() => show('business', true)}>Business screen</Button>}</>} />
-    </Board>
+    </Card>
   );
 }
 
 function ChatImport({ on }: { on: boolean }) {
   return (
-    <Board title="Past AI chats" id="chat-import-board">
+    <Card title="Past AI chats" id="chat-import-board">
       <SettingsRow id="chat-import" label="Save new AI chats to your notes automatically"
         detail="Every 5 minutes, your Claude Code, Codex, Gemini CLI and Copilot CLI sessions and the chats you imported become chat pages: your own messages only (a coding session as a short summary of files and commits, never code), with keys and passwords removed. No AI model is used. Chats in a category you set to skip are never saved."
         check={{ checked: on, onChange: async (v) => (await post('/api/app/chat-import', { enabled: v })) !== null }} />
-    </Board>
+    </Card>
   );
 }
 
@@ -164,10 +206,10 @@ function QuickCapture() {
   }
   const note = hk?.desktop ? taken(hk) : '';
   return (
-    <Board title="Quick capture" id="quick-capture">
+    <Card title="Quick capture" id="quick-capture">
       <SettingsRow id="hotkey-field" label="Quick capture key" actions={ctl}
         detail={hk?.desktop ? <p id="hotkey-taken" className="taken" role="status">{note && <><Torn />{note}</>}</p> : undefined} />
-    </Board>
+    </Card>
   );
 }
 
@@ -186,7 +228,7 @@ function Report({ url }: { url: string }) {
     else setShown(text.current);
   };
   return (
-    <Board title="Something not working?" id="report">
+    <Card title="Something not working?" id="report">
       <SettingsRow label="Report a problem" detail="Copy details, then paste them into the form. Nothing is sent until you submit it on GitHub."
         actions={<><CopyButton label="Copy details" text={() => text.current ?? got()} fail={fail} /><ExtLink href={url}>Report on GitHub</ExtLink></>} />
       {shown != null && (
@@ -195,13 +237,13 @@ function Report({ url }: { url: string }) {
           <textarea ref={area} className="inset mono" readOnly rows={8} aria-label="Problem report details" value={shown} onFocus={(e) => e.currentTarget.select()} />
         </div>
       )}
-    </Board>
+    </Card>
   );
 }
 
 function Connects({ lines }: { lines: string[] }) {
   return (
-    <Collapsible.Root className="board foldlist" id="connects">
+    <Collapsible.Root className="board foldlist r3-card icard icard-notch" id="connects">
       <Collapsible.Trigger className="foldlist-trigger">
         <ChevronRight className="foldlist-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
         Where Keepfold connects
@@ -213,11 +255,22 @@ function Connects({ lines }: { lines: string[] }) {
   );
 }
 
+// the screen's one problem line: how many rows need you, and that the rest is working
+function Problem({ rows }: { rows: Row[] }) {
+  const n = rows.filter((r) => r.state === 'warn' || r.state === 'bad').length;
+  if (!rows.length) return null;
+  return (
+    <p className="r3-problem" id="problem">
+      {n === 0 ? 'Everything on this computer is working.' : <><b>{n === 1 ? 'One thing needs you.' : `${n} things need you.`}</b>{' '}{n === rows.length ? 'Fix it below.' : 'Everything else on this computer is working.'}</>}
+    </p>
+  );
+}
+
 function Status({ d }: { d: Data }) {
   const wn = d.whats_new ?? {};
   const [hidden, setHidden] = useState(false); // Got it or Close folded the card away
   const [manual, setManual] = useState(false); // Updates' What's new opened this version's card
-  const h = useMemo(() => { const t = new Date(); return `${pad2(t.getHours())}:${pad2(t.getMinutes())}`; }, [d]);
+  const [h, at] = useMemo(() => { const t = new Date(); return [`${pad2(t.getHours())}:${pad2(t.getMinutes())}`, t.toISOString()]; }, [d]);
   const pending = !!wn.show?.length && !hidden;
   const entries = pending ? wn.show! : manual && wn.current ? [wn.current] : null;
   const toH1 = () => { setHidden(true); setManual(false); (document.querySelector('#s-status h1') as HTMLElement | null)?.focus(); };
@@ -232,7 +285,9 @@ function Status({ d }: { d: Data }) {
             return true;
           }} />
       )}
-      <Computer rows={d.rows ?? []} hm={h} />
+      <Problem rows={d.rows ?? []} />
+      <Computer rows={d.rows ?? []} hm={h} at={at} />
+      <Work rows={d.rows ?? []} />
       <Edition />
       {!d.first_run && <ChatImport on={d.chat_import !== false} />}
       {!d.first_run && <QuickCapture />}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Board } from '../Board';
+import { Card, Empty } from './card';
 import Button from '../Button';
 import Chips from '../Chips';
 import SettingsRow from '../SettingsRow';
@@ -39,7 +39,7 @@ function Edition({ d }: { d: Data }) {
   const save = <Button className="abt-save" variant={lit(!same)} disabled={same} aria-label="Save: What you use Keepfold for"
     onClick={() => aboutDo('/api/about/edition', { edition: ed }, 'Saved. Home changes the next time you open it.')}>Save</Button>;
   return (
-    <Board title="What you use Keepfold for" id="about-edition" action={save}>
+    <Card title="What you use Keepfold for" id="about-edition" action={save}>
       <p className="abt-help">This changes Home, the screens and the tools your AI apps are offered. Your notes and history stay exactly as they are, and switching back brings everything back.</p>
       <div className="abt-chips">
         <Chips kind="one" label="What will you use Keepfold for?" value={ed} onChange={setEd}
@@ -47,7 +47,7 @@ function Edition({ d }: { d: Data }) {
       </div>
       <p className="abt-help" id="about-ed-what">{EDITIONS.find((x) => x[0] === ed)?.[2]}</p>
       <div className="abt-foot" />
-    </Board>
+    </Card>
   );
 }
 
@@ -57,7 +57,7 @@ function Picks({ d }: { d: Data }) {
   const save = <Button className="abt-save" variant={lit(!same)} disabled={same} aria-label="Save picks: What brings you here"
     onClick={() => aboutDo('/api/about/picks', { picks }, 'Saved.')}>Save picks</Button>;
   return (
-    <Board title="What brings you here" id="about-picks" action={save}>
+    <Card title="What brings you here" id="about-picks" action={save}>
       <p className="abt-help">Your picks only choose the order of Home. AI apps never see them.</p>
       <div className="abt-chips">
         <Chips kind="many" label="What brings you to Keepfold?" value={picks}
@@ -65,7 +65,7 @@ function Picks({ d }: { d: Data }) {
           options={WG_PICKS.map(([id, label]) => ({ value: id, label, id: 'about-pick-' + id }))} />
       </div>
       <div className="abt-foot" />
-    </Board>
+    </Card>
   );
 }
 
@@ -86,7 +86,9 @@ function GoalEdit({ g, max, done }: { g: Goal; max: number; done: () => void }) 
   );
 }
 
+let hadGoals = false; // a list that was filled and is empty now says so quietly
 function Goals({ d }: { d: Data }) {
+  if (d.goals.length) hadGoals = true;
   const [edit, setEdit] = useState<string | null>(null);
   const [text, setText] = useState('');
   const back = useRef<string | null>(null); // the goal whose Edit button takes focus back after Save or Cancel
@@ -99,7 +101,7 @@ function Goals({ d }: { d: Data }) {
     if (await aboutDo('/api/about/goal', { op: 'add', text }, 'Goal added.')) setText('');
   };
   return (
-    <Board title="Your goals" id="about-goals">
+    <Card title="Your goals" id="about-goals">
       {d.goals.map((g) => (edit === g.id
         ? <GoalEdit key={g.id} g={g} max={d.max_chars} done={() => { back.current = g.id; setEdit(null); }} />
         : (
@@ -111,13 +113,13 @@ function Goals({ d }: { d: Data }) {
               </>
             )} />
         )))}
-      {!d.goals.length && <p className="pad soft">No goals yet.</p>}
+      {!d.goals.length && <Empty kind={hadGoals ? 'cleared' : 'first'}>{hadGoals ? 'All goals retired. Add the next one below.' : 'No goals yet. Add your first one below.'}</Empty>}
       <SettingsRow
         label={<input id="about-goal-new" className="field-in abt-in" type="text" value={text} maxLength={d.max_chars} spellCheck placeholder="Clear the GATE exam by Feb 2027"
           aria-label="Add a goal" onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void add(); } }} />}
         actions={<Button variant={text.trim() ? 'primary' : 'secondary'} onClick={add}>Add goal</Button>} />
-    </Board>
+    </Card>
   );
 }
 
@@ -135,14 +137,14 @@ function Playbooks({ d }: { d: Data }) {
     }
   };
   return (
-    <Board title="Starter playbooks" id="about-playbooks" action={<Button className="abt-save" variant={dirty ? 'primary' : 'secondary'} onClick={copy}>Copy ticked playbooks</Button>}>
+    <Card title="Starter playbooks" id="about-playbooks" action={<Button className="abt-save" variant={dirty ? 'primary' : 'secondary'} onClick={copy}>Copy ticked playbooks</Button>}>
       <p className="abt-help">A copy is your own page. Change it however you like.</p>
       {d.playbooks.map((p) => (
         <SettingsRow key={p.id} label={<b>{p.title}</b>} detail={p.summary}
           check={{ id: 'about-pb-' + p.id, checked: ticks.has(p.id), quiet: true,
             onChange: (on) => setTicks((o) => { const n = new Set(o); if (on) n.add(p.id); else n.delete(p.id); return n; }) }} />
       ))}
-    </Board>
+    </Card>
   );
 }
 

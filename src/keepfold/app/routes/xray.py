@@ -10,8 +10,23 @@ from contextlib import contextmanager
 
 from keepfold.app.routes._common import DRY_IDLE_S
 
+RECALL_MAX = 500  # characters of a tested question
+RECALL_LIMIT = 8
+
+
+def _why(h: dict, p: dict) -> str:
+    """One plain sentence on why a hit ranked: the way it matched, then what moved its weight."""
+    how = {"similar": "Close in meaning to your question",
+           "keyword": "Shares words with your question",
+           "linked": f"Linked from {h.get('via', 'a page above')}",
+           "near": "The nearest page left, under the usual bar"}.get(h.get("match"), "Matched")
+    moved = [k for k, f in (p.get("factors") or {}).items() if abs(f - 1) > 0.005]
+    return how + (f"; weight changed by {', '.join(moved)}" if moved else "") + "."
+
 
 class XrayRoutes:
+    POST = {"/api/xray/recall": "xray_recall"}
+
     # ---- Agent X-ray (v9 item 6): what prime and context served each AI app ----
     def xray(self) -> dict:
         from keepfold import xray
@@ -120,6 +135,38 @@ class XrayRoutes:
             raise ValueError("Pick two different apps.")
         with self._dry_index() as (v, index):
             return xray.compare(v, prompt, a, b, index=index)
+
+    def xray_recall(self, body: dict) -> dict:
+        """Test recall: what keepfold_recall would rank for one question under one AI app's
+        profile (the same withhold as the dry run: private pages and what the app's rule leaves
+        out never appear), with each hit's score and why. Read-only: no eval row, no recall
+        log, no event, no vector cache write, and the question is kept nowhere."""
+        from keepfold import semantic, xray
+        from keepfold.mcp_server import Keepfold
+        client, q = self._xray_client(body), body.get("query")
+        if not isinstance(q, str) or not q.strip() or len(q) > RECALL_MAX:
+            raise ValueError(f"Type a question of at most {RECALL_MAX} characters.")
+        t0 = time.perf_counter()
+        with self._dry_index() as (v, index):
+            c = Keepfold(v, build=False)
+            c.over_mcp = True  # the client's profile applies, as over MCP
+            c.sessions.client = None if client in ("", "unknown") else client
+            index.withhold, index.catalog, c._index = c._index_withheld, c.catalog, index
+            c._ready.set()
+            c._refresh_index()
+            ex: dict = {}
+            hits, notice = semantic.search(index, q.strip(), RECALL_LIMIT, 1, quiet=c._quiet(),
+                                           explain=ex, save=False)
+            parts, _ = semantic.explained(index, ex, hits)
+            item = xray._items(v, index)[0]
+            out = []
+            for h, p in zip(hits, parts, strict=False):
+                it = item(h["id"])
+                out.append({"id": it.get("id"), "kind": h.get("kind"), "title": it["title"],
+                            "score": round(float(h["score"]), 3), "match": h.get("match"),
+                            "why": _why(h, p)})
+        return {"hits": out, "ms": round((time.perf_counter() - t0) * 1000),
+                "keyword_only": bool(notice)}
 
     def xray_ack(self, body: dict) -> dict:
         """R27b: Got it on an app's broad-read warning; like Pin and Mute, only this click sets

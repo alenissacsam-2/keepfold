@@ -355,7 +355,7 @@ def test_the_empty_states_keep_todays_sentences(tmp_path, url):
     out = page(tmp_path, url, setup(EMPTY_VIEW), [ev(BOARDS), ev("[...document.querySelectorAll('#s-xray .board p')].map((p) => p.textContent)"), ev("document.querySelector('#xray-pinned .board-note').textContent")])
     clean(out)
     assert out["v"] == [["Pinned and muted", "No calls yet"], ["Nothing pinned or muted. Pin or mute a page or line from a call below.",
-                                                           "When an AI app asks Keepfold about you, each call shows here."], "0"]
+                                                           "When an AI app asks Keepfold about you, each call shows here. Connect one to see the first."], "0"]
     empty = {"served": [], "trimmed": [], "chars": 0}
     init = setup(ONE, stub("/api/xray/dryrun", empty), stub("/api/xray/trace", {"calls": 1, "hits": []}))
     out = page(tmp_path, url, init, [
@@ -560,7 +560,7 @@ def test_the_xray_sources_have_no_html_sinks_no_second_fetch_and_no_middle_dots(
     t = (SRC / "screens" / "xray.tsx").read_text(encoding="utf-8")
     assert "api(" not in t and "post(" in t and "loadSection('xray')" in t  # the one lifecycle and the shared post
     assert "toast(" not in t.replace("toast.ok(", "").replace("toast.error(", "")  # the shell's toast only
-    assert "import { Board, Row, State } from '../Board'" in t and "<SettingsRow" not in t  # Board's own Row, not a second row component
+    assert "import { Row, State } from '../Board'" in t and "<SettingsRow" not in t  # Board's own Row, not a second row component
     assert re.search(r"^import .* from '../Board';$", t, re.M) and "Collapsible" in t and "Select" in t and "Tooltip" in t  # Base UI parts
     css = (SRC / "xray.css").read_text(encoding="utf-8")
     assert "#" not in re.sub(r"/\*.*?\*/", "", css, flags=re.S).replace('[id^="xray-"]', "")  # tokens only, no hex

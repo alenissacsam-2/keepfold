@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Board, State } from '../Board';
+import { State } from '../Board';
+import { Banner, Card } from './card';
 import Button from '../Button';
 import SettingsRow from '../SettingsRow';
 import { job, post } from '../actions';
@@ -8,6 +9,7 @@ import { savePulse, toast } from '../feedback';
 import { useReduced } from '../hooks';
 import { LastAction } from '../lastaction';
 import { onJobEnd, poll } from '../job';
+import { loadSection } from '../lifecycle';
 import { route, show } from '../route';
 import { createStore, useStore } from '../store';
 
@@ -16,7 +18,7 @@ import { createStore, useStore } from '../store';
    "Test the newest backup", Health) and the History board. Rows are SettingsRow. */
 type V = {
   path?: string | null; ok?: boolean; temp?: boolean; notes?: number; last_index?: string | null; backups?: number;
-  last_backup?: string | null; backup_folder?: string | null; restore_test?: [string, string] | null;
+  exists?: boolean; last_backup?: string | null; backup_folder?: string | null; restore_test?: [string, string] | null;
   git?: { enabled: boolean; private_browsing: boolean };
 };
 
@@ -108,7 +110,7 @@ function Folder({ d }: { d: V }) {
   const lead = () => (first ? ((first = false), 'primary' as const) : 'secondary' as const);
   const rt = d.restore_test;
   return (
-    <Board title="Notes folder" id="folder">
+    <Card title="Notes folder" id="folder">
       <SettingsRow id="row-folder" label="Folder"
         detail={<><span className="block path">{d.path}</span><span className="block">Your notes live here as Markdown files.</span></>}
         actions={<>
@@ -146,7 +148,7 @@ function Folder({ d }: { d: V }) {
         </>} />
       <SettingsRow id="row-health" label="Health" detail="Checks that Keepfold and your notes folder are working, and finds common problems."
         actions={<Button onClick={() => job('/api/vault/doctor', {})}>Check for problems</Button>} />
-    </Board>
+    </Card>
   );
 }
 
@@ -160,24 +162,40 @@ function History({ g }: { g: { enabled: boolean; private_browsing: boolean } }) 
     return true;
   };
   return (
-    <Board title="History" id="history">
+    <Card title="History" id="history">
       <SettingsRow id="g-on" label="Keep your notes folder’s history in git (lets you undo sessions; uses more disk as it grows)"
         detail="On (the default): each session is saved as a git commit you can undo. Off: no new history is kept and undo is off; history already there is left as it is."
         check={{ checked: s.enabled, onChange: (v) => save({ ...s, enabled: v }) }} />
       <SettingsRow id="g-private" label="Include private browsing pages in git history"
         detail="Off (the default): private browsing pages stay out of git. On: they are saved in the history with everything else, so undo covers them and deleting one later leaves a copy in old commits."
         check={{ checked: s.private_browsing, disabled: !s.enabled, onChange: (v) => save({ ...s, private_browsing: v }) }} />
-    </Board>
+    </Card>
   );
 }
 
 function Vault({ d }: { d: V }) {
+  const { open } = useStore(vc);
+  if (!d.ok && d.path && d.exists === false) { // a folder was chosen once and is not there now: say so, change nothing, offer the way out
+    return (
+      <>
+        <Banner id="folder-missing" title="Your notes folder is missing"
+          actions={<><Button variant="primary" onClick={() => vc.set({ open: true })}>Choose the folder</Button><Button onClick={() => loadSection('vault', true)}>Check again</Button></>}>
+          Keepfold looked in <b>{d.path}</b> and found nothing. Nothing was changed. The folder may have moved, or its drive may be unplugged.
+        </Banner>
+        <Card title="Notes folder" id="folder">
+          <SettingsRow id="row-folder" state={<State s="bad" word="Not found" />} label="Folder"
+            detail={<><span className="block path">{d.path}</span><span className="block">Your notes live here as Markdown files.</span></>} />
+          {open && <Change />}
+        </Card>
+      </>
+    );
+  }
   if (!d.ok) {
     return (
-      <Board title="Notes folder" id="folder">
+      <Card title="Notes folder" id="folder">
         <SettingsRow id="row-none" label="No notes folder yet" value={d.path || ''} detail="Set one up first."
           actions={<Button variant="primary" onClick={() => show('setup', true)}>Open Setup</Button>} />
-      </Board>
+      </Card>
     );
   }
   return (

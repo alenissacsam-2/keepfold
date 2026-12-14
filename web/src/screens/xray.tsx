@@ -1,9 +1,13 @@
 import { Collapsible } from '@base-ui/react/collapsible';
 import { Select } from '@base-ui/react/select';
+import { Tabs } from '@base-ui/react/tabs';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { Check, ChevronDown, ChevronRight } from 'lucide-react';
 import { createContext, useContext, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { Board, Row, State } from '../Board';
+import { Row, State } from '../Board';
+import { Card, Empty } from './card';
+import Chips from '../Chips';
+import { show } from '../route';
 import Button from '../Button';
 import { post } from '../actions';
 import { daysAgo } from '../ago';
@@ -12,7 +16,7 @@ import { loadSection } from '../lifecycle';
 import { createStore, useStore } from '../store';
 import '../xray.css';
 
-/* R12 What AI apps were told (INVENTORY R12, S-3): Pinned and muted, Compare two apps, then one board
+/* R12 (with R3d's Test recall tab) What AI apps were told (INVENTORY R12, S-3): Pinned and muted, Compare two apps, then one board
    per AI app (its wide-read warning, the Reads: chips, Served most often, a dry run, a trace, and each
    call as a folding row). Every word of a note or page is text; the server resolves ids to titles and
    a private page is only "a private page". Pin, Mute and Got it answer with the whole view: it replaces
@@ -54,6 +58,7 @@ const slot = <T,>(m: Map<string, T>, key: string, init: T): T => {
   return m.get(key)!;
 };
 // a Pin, Mute or Got it answers with the whole view; a newer GET (a reload) replaces it
+let hadPins = false; // a list that was filled and is empty now says so quietly
 const posted = createStore({ base: null as Data | null, view: null as Data | null });
 
 type Ctx = { d: Data; now: (x: Item) => Item; act: (path: string, body: unknown, said: string) => Promise<unknown> };
@@ -297,7 +302,7 @@ function Wide({ g }: { g: Client }) {
 
 function App({ g, k }: { g: Client; k: number }) {
   return (
-    <Board id={`xray-app-${k}`} title={g.client} note={`${g.total} call${g.total === 1 ? '' : 's'}`}>
+    <Card id={`xray-app-${k}`} title={g.client} note={`${g.total} call${g.total === 1 ? '' : 's'}`}>
       <Wide g={g} />
       <Scopes g={g} />
       {g.often.length > 0 && (
@@ -312,7 +317,7 @@ function App({ g, k }: { g: Client; k: number }) {
       <Dryrun g={g} k={k} />
       <Trace g={g} k={k} />
       {g.calls.map((c, i) => <CallRow key={`${c.ts}|${c.tool}|${i}`} c={c} client={g.client} />)}
-    </Board>
+    </Card>
   );
 }
 
@@ -379,7 +384,7 @@ function Compare({ apps }: { apps: Client[] }) {
   const ok = !!xrayCmp.prompt.trim() && a !== b;
   const r = xrayCmp.r;
   return (
-    <Board id="xray-compare" title="Compare two apps">
+    <Card id="xray-compare" title="Compare two apps">
       <div className="xfield" ref={box}>
         <label htmlFor="xray-cmp-prompt">Prompt</label>
         <input id="xray-cmp-prompt" className="xin" type="text" value={xrayCmp.prompt} maxLength={2000} spellCheck={false} autoComplete="off"
@@ -397,7 +402,80 @@ function Compare({ apps }: { apps: Client[] }) {
         </div>
       )}
       <p className="pad soft">Dry run: nothing was sent or logged.</p>
-    </Board>
+    </Card>
+  );
+}
+
+/* ---- Test recall (parity #6): a question, the notes it would find ranked with a score and the reason, in the profile of one AI app,
+   with a switch to see what the app gets without memory. POST /api/xray/recall is read-only: no eval row, no log, nothing saved. ---- */
+type RHit = { id?: string; kind?: string; title: string; score: number; why: string };
+type RRes = { hits: RHit[]; ms: number; keyword_only: boolean };
+const xrayRecall = { q: '', app: null as string | null, mode: 'with' as 'with' | 'without', r: null as (RRes & { asked: string; who: string }) | null, cleared: false };
+const xrayTab = { v: 'apps' };
+
+function Recall({ apps }: { apps: Client[] }) {
+  useStore(kept);
+  const { box, click } = useRun();
+  const st = xrayRecall;
+  const list = apps.length ? apps : [{ name: '', client: 'Any other app' } as Client]; // an app that sends no name gets what “Any other app” gets
+  if (st.app == null || !list.some((g) => g.name === st.app)) st.app = list[0].name;
+  const who = list.find((g) => g.name === st.app)!.client;
+  const go = () => post<RRes>('/api/xray/recall', { client: st.app, query: st.q }).then((r) => {
+    if (!r) return;
+    st.r = { ...r, asked: st.q.trim(), who };
+    st.cleared = false;
+    touch();
+  });
+  const r = st.r;
+  return (
+    <Card id="xray-recall" title="Test recall" note={r ? `${r.hits.length} result${r.hits.length === 1 ? '' : 's'}` : undefined}>
+      <div className="r3-recall-form" ref={box}>
+        <div>
+          <label htmlFor="xray-recall-q">Question</label>
+          <div className="xline">
+            <input id="xray-recall-q" className="xin" type="text" value={st.q} maxLength={500} spellCheck={false} autoComplete="off" placeholder="What did I decide about the exam date?"
+              onChange={(e) => { st.q = e.target.value; touch(); }} onKeyDown={enter(() => st.q.trim() && click())} />
+            <Button variant="primary" disabled={!st.q.trim()} onClick={go}>Test recall</Button>
+          </div>
+        </div>
+        <div className="r3-recall-opts">
+          <Pick id="xray-recall-app" label="As this app" value={st.app ?? ''} apps={list} onChange={(n) => { st.app = n; touch(); }} />
+          <Chips kind="one" label="Memory" value={st.mode} onChange={(v) => { st.mode = v as 'with' | 'without'; touch(); }}
+            options={[{ value: 'with', label: 'With memory' }, { value: 'without', label: 'Without memory' }]} />
+        </div>
+      </div>
+      {!r && (st.cleared
+        ? <Empty kind="cleared">Cleared. Type another question to test again.</Empty>
+        : <Empty kind="first">Type a question above and Keepfold shows the notes {who} would get for it, ranked, with a score and the reason for each.</Empty>)}
+      {r && (
+        <>
+          <div className="r3-recall-head" role="status">
+            <span>{`${r.hits.length} result${r.hits.length === 1 ? '' : 's'} for “${r.asked}” as ${r.who}, in ${r.ms} ms`}</span>
+            <Button variant="quiet" onClick={() => { st.r = null; st.cleared = true; touch(); }}>Clear</Button>
+          </div>
+          {st.mode === 'without' && (
+            <p className="r3-without">{`Without memory, ${r.who} answers from the model alone: nothing from your notes goes with the question. Switch to With memory to see the ${r.hits.length} note${r.hits.length === 1 ? '' : 's'} it would get.`}</p>
+          )}
+          {st.mode === 'with' && r.keyword_only && (
+            <Empty kind="none" action={<Button variant="quiet" onClick={() => show('setup', true)}>Open Setup</Button>}>Ranked by keywords only: the search model is not on this computer. Download it in Setup.</Empty>
+          )}
+          {st.mode === 'with' && !r.hits.length && (
+            <Empty kind="none">{`Nothing in your notes matched “${r.asked}” for ${r.who}. Try other words, or pick another app above.`}</Empty>
+          )}
+          {st.mode === 'with' && r.hits.length > 0 && (
+            <ol className="r3-hits">
+              {r.hits.map((h, i) => (
+                <li key={`${h.id ?? 'p'}${i}`}>
+                  <span className="r3-hit-t"><Title x={{ ...h, kind: h.kind ?? 'page' }} /></span>
+                  <span className="r3-hit-score">{h.score.toFixed(3)}</span>
+                  <span className="r3-hit-why">{h.why}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -421,15 +499,31 @@ function Xray({ d: got }: { d: Data }) {
     <Row key={`${which}${x.id ?? x.token}${i}`} title={<Title x={x} />} value={x.kind === 'claim' ? 'Line about you' : 'Page'} sub={x.where || undefined} actions={<Tog x={x} which={which} />} />
   ));
   const none = !d.pinned.length && !d.muted.length;
+  if (!none) hadPins = true;
   return (
     <X.Provider value={ctx}>
-      <Board id="xray-pinned" title="Pinned and muted" note={String(d.pinned.length + d.muted.length)}>
-        {none ? <p className="pad soft">Nothing pinned or muted. Pin or mute a page or line from a call below.</p> : <>{flags(d.pinned, 'pin')}{flags(d.muted, 'mute')}</>}
-      </Board>
-      {d.clients.length >= 2 && <Compare apps={d.clients} />}
-      {d.clients.length
-        ? d.clients.map((g, k) => <App key={`${g.name}|${g.client}`} g={g} k={k} />)
-        : <Board id="xray-none" title="No calls yet"><p className="pad soft">When an AI app asks Keepfold about you, each call shows here.</p></Board>}
+      <Tabs.Root value={xrayTab.v} onValueChange={(v) => { xrayTab.v = String(v); touch(); }}>
+        <Tabs.List className="r3-tabs" aria-label="What to look at">
+          <Tabs.Tab value="apps" className="r3-tab">AI apps</Tabs.Tab>
+          <Tabs.Tab value="recall" className="r3-tab">Test recall</Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="apps">
+          <Card id="xray-pinned" title="Pinned and muted" note={String(d.pinned.length + d.muted.length)}>
+            {none
+              ? <Empty kind={hadPins ? 'cleared' : 'first'}>{hadPins ? 'Nothing pinned or muted now.' : 'Nothing pinned or muted. Pin or mute a page or line from a call below.'}</Empty>
+              : <>{flags(d.pinned, 'pin')}{flags(d.muted, 'mute')}</>}
+          </Card>
+          {d.clients.length >= 2 && <Compare apps={d.clients} />}
+          {d.clients.length
+            ? d.clients.map((g, k) => <App key={`${g.name}|${g.client}`} g={g} k={k} />)
+            : (
+              <Card id="xray-none" title="No calls yet">
+                <Empty kind="first" action={<Button onClick={() => show('connect', true)}>Connect an AI app</Button>}>When an AI app asks Keepfold about you, each call shows here. Connect one to see the first.</Empty>
+              </Card>
+            )}
+        </Tabs.Panel>
+        <Tabs.Panel value="recall"><Recall apps={d.clients} /></Tabs.Panel>
+      </Tabs.Root>
     </X.Provider>
   );
 }

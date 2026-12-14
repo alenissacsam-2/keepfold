@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Board } from '../Board';
+import { Card } from './card';
 import Button from '../Button';
 import CopyButton from '../CopyButton';
 import ExtLink from '../ExtLink';
@@ -84,7 +84,7 @@ export default function Updates({ u, current, onNews }: { u: U; current: News | 
   const back = u.previous;
   const backText = 'Reinstalls the version you had before the last update. Notes the newer version changed open read-only until you restore the backup made before it.';
   return (
-    <Board title="Updates" id="updates" note={say}>
+    <Card title="Updates" id="updates" note={say}>
       <SettingsRow
         id="version-row" label="Keepfold" value={<span className="srow-big">{u.current}</span>}
         actions={<>
@@ -118,6 +118,6 @@ export default function Updates({ u, current, onNews }: { u: U; current: News | 
           })}>Uninstall Keepfold…</Button>
         </div>
       )}
-    </Board>
+    </Card>
   );
 }
