@@ -145,9 +145,10 @@ def check_table(code: str, table: dict, known: set[str], gloss: list[dict]) -> l
                 continue
             if set(BRACES.findall(s)) != names:
                 bad.append(f"4: placeholders {k!r}")
-            if "<" in s or "](" in s or "http" in s:
-                bad.append(f"6: markup {k!r}")
             plain = k.split("::", 1)[-1]
+            # a command placeholder or "https" already in the English key may stay in the value
+            if any(s.count(m) > plain.count(m) for m in ("<", "](", "http")):
+                bad.append(f"6: markup {k!r}")
             rest = re.sub(r"\d+|" + "|".join(re.escape(w) for w in keep_words) + r"|\W|\{\w+\}|\|",
                           "", plain)
             if s == plain and rest:
