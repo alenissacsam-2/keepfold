@@ -2971,6 +2971,69 @@ def forget(
         typer.echo(line)
 
 
+@app.command()
+@_errors
+def correct(
+    wrong: Annotated[str, typer.Argument(help="The wrong claim, as it reads in your pages: "
+                                         "\"Lives in Pune\".")],
+    to: Annotated[str | None, typer.Option("--to", help="What it should say: \"Lives in "
+                                           "Mumbai\". Without it every place is listed as "
+                                           "stale, with no new line.")] = None,
+    propose: Annotated[bool, typer.Option("--propose", help="Send the fixes Review can hold to "
+                                          "Review (needs --to). Without it nothing is "
+                                          "written.")] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Print the list as one JSON "
+                                          "object.")] = False,
+    limit: Annotated[int, typer.Option("--limit", min=1, help="Most places to list.")] = 50,
+    vault: VaultOpt = None,
+) -> None:
+    """Find every place one wrong claim lives (pages, about-me lines, goals, lessons, plans)
+    and the new line each could get, plus the pages that cite one of them. Read-only unless
+    --propose: that sends each about-me fix to Review, where you Approve it. Other pages are
+    listed with the new line, never changed."""
+    from keepfold import correct as correct_
+
+    if propose and not to:
+        raise typer.BadParameter("--propose needs --to.")
+    v = _vault(vault)
+    hits = correct_.find(v, wrong, to, limit)
+    ready = sum(1 for h in hits if h["review"])
+    sent = correct_.propose(v, hits) if propose else None
+    if as_json:
+        typer.echo(json.dumps({"wrong": wrong, "to": to, "hits": hits, "left_out": hits.left_out,
+                               "ready": ready, **({"proposed": sent} if propose else {})},
+                              ensure_ascii=False, indent=2))
+        return
+    if not hits:
+        typer.echo(f"Nothing found for \"{wrong}\".")
+        return
+
+    def shown(text: str) -> str:  # note text is data: no control or escape characters
+        return "".join(c if c.isprintable() else " " for c in text)
+    kinds = {k: [h for h in hits if h["kind"] == k] for k in correct_.ORDER}
+    for kind, rows in kinds.items():
+        if rows:
+            typer.echo(f"{kind} ({len(rows)})")
+        for h in rows:
+            typer.echo(f"  {h['page']}{' (private)' if h['private'] else ''}: {shown(h['line'])}")
+            typer.echo(f"    new: {shown(h['new'])}" if h["new"] else
+                       f"    stale, ask: {h['why']}")
+    by_hand = sum(1 for h in hits if h["new"] and not h["review"])
+    typer.echo("")
+    if propose:
+        typer.echo(f"{sent} proposals sent to Review (you Approve each there; no page "
+                   f"changed)." + (f" {ready - sent} were already waiting." if sent < ready
+                                   else ""))
+    else:
+        typer.echo(f"{ready} proposals ready; run with --propose to send them to Review."
+                   + ("" if to else " Add --to \"<new text>\" to get new lines."))
+    if by_hand:
+        typer.echo(f"{by_hand} more have a new line to type in by hand: Review holds about-me "
+                   "lines only.")
+    if hits.left_out:
+        typer.echo(f"{hits.left_out} left out (limit {limit}); narrow the text or raise --limit.")
+
+
 @app.command("verify-forgotten")
 @_errors
 def verify_forgotten_cmd(
