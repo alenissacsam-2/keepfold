@@ -4,6 +4,10 @@ MemOS keeps your memories as a graph of text memories, in the store you run. Sav
 
 Keepfold reads files only. It never talks to MemOS and never sees your keys.
 
+## How well this is tested
+
+We made a real export with MemoryOS 2.0.33, using made-up data, and the tests check this import against it. Tree and general memory are not covered. A newer version of MemOS may write its files differently. If an import misses something, open an issue that describes what was missed; never attach your real export. Details: [migration benchmark](../benchmarks/migration.md#tested-on-a-real-export).
+
 ## What moves over
 
 | In MemOS | In Keepfold |
@@ -84,4 +88,4 @@ Something you changed since the import stays, and the undo message counts it. A 
 - Parametric or activation memories are skipped, and fields that look like secrets or scores are dropped.
 - A folder of JSON files is read file by file, and an unreadable file is skipped and counted.
 
-These tests run on small hand-made files shaped like MemOS's export format (`tests/fixtures/memimport/memos/`), not on a real export from MemOS. If your export differs, tell us.
+These tests run on small hand-made files shaped like MemOS's export format (`tests/fixtures/memimport/memos/`), and on the real export named in "How well this is tested" above.

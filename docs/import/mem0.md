@@ -4,6 +4,10 @@ Mem0 keeps your memories in its cloud platform or in the store you run with the 
 
 Keepfold reads files only. It never talks to Mem0 and never sees your API key.
 
+## How well this is tested
+
+We made a real export with mem0ai 2.2.1, using made-up data, and the tests check this import against it. A newer version of Mem0 may write its files differently. If an import misses something, open an issue that describes what was missed; never attach your real export. Details: [migration benchmark](../benchmarks/migration.md#tested-on-a-real-export).
+
 ## What moves over
 
 | In Mem0 | In Keepfold |
@@ -73,4 +77,4 @@ A memory you undid stays out of later runs.
 - The records read from the fixtures match a checked-in golden file, and a single memory is read in any of its shapes.
 - The Mem0 fixtures import into the vault and undo cleanly.
 
-These tests run on small hand-made files shaped like Mem0's export format (`tests/fixtures/memimport/mem0/`), not on a real export from Mem0. If your export differs, tell us.
+These tests run on small hand-made files shaped like Mem0's export format (`tests/fixtures/memimport/mem0/`), and on the real export named in "How well this is tested" above.

@@ -4,6 +4,10 @@ Memobase keeps a profile, events, gists and blobs for each of your users, on a s
 
 Keepfold reads files only. It never talks to Memobase and never sees your project key.
 
+## How well this is tested
+
+This import is tested on hand-written files only. We wrote them from Memobase's docs and source code, not from a real export, because its server will not start without an AI model key. A real export may carry fields this guide does not name, so check the Review list after you import. If an import misses something, open an issue that describes what was missed; never attach your real export. Details: [migration benchmark](../benchmarks/migration.md#tested-on-a-real-export).
+
 ## What moves over
 
 | In Memobase | In Keepfold |

@@ -4,6 +4,10 @@ Redis Agent Memory keeps long-term memories and per-session working memory, eith
 
 Keepfold reads files only. It never talks to Redis or to a memory server and never sees your keys.
 
+## How well this is tested
+
+We made a real export with the Redis Agent Memory Server, using made-up data, and the tests check this import against it. Long-term memory is not covered. A newer version of Redis Agent Memory Server may write its files differently. If an import misses something, open an issue that describes what was missed; never attach your real export. Details: [migration benchmark](../benchmarks/migration.md#tested-on-a-real-export).
+
 ## What moves over
 
 | In Redis Agent Memory | In Keepfold |
@@ -78,4 +82,4 @@ Something you changed since the import stays, and the undo message counts it. A 
 - Working-memory sessions come through as chats, one per session, with their turns.
 - Bad UTF-8 and deep nesting are handled, and instruction-like text is kept as data.
 
-The working-memory tests also run on a real export from the Agent Memory Server (`tests/fixtures/memimport/redis/real_working_memory.json`, made with the real server, no key). The long-term-memory tests run on small hand-made files shaped like the export format, not on a real export, because storing a long-term memory needs an embedding key. If your export differs, tell us.
+The working-memory tests also run on a real export from the Agent Memory Server (`tests/fixtures/memimport/redis/real_working_memory.json`, made with the real server, no key). The long-term-memory tests run on small hand-made files shaped like the export format, not on a real export, because storing a long-term memory needs an embedding key.

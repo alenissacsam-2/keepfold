@@ -4,6 +4,10 @@ Letta keeps an agent's memory in blocks. You can save an agent as an Agent File 
 
 Keepfold reads files only. It never talks to Letta and never sees your API key. Your file or folder is never changed.
 
+## How well this is tested
+
+This import is tested on hand-written files only. We wrote them from Letta's docs and source code, not from a real export. A real export may carry fields this guide does not name, so check the Review list after you import. If an import misses something, open an issue that describes what was missed; never attach your real export. Details: [migration benchmark](../benchmarks/migration.md#tested-on-a-real-export).
+
 ## What moves over
 
 | In Letta | In Keepfold |
