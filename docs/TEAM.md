@@ -264,7 +264,7 @@ Limits: 25 open proposals per person and 500 per space. A proposal holds a page 
 
 ### Retention
 
-On the **Spaces and access** page an admin can set **Delete pages after (days)** for a space (1 to 3650). Every 6 hours the server removes pages not changed for that long, by the file's last change time, at most 100 pages per space per pass, and drops old open proposals. It uses the same full forget as `keepfold forget`, and writes a `retention.pass` record to the audit trail. There is no legal hold in 1.0: retention runs whatever the reason a page is kept.
+On the **Spaces and access** page an admin can set **Delete pages after (days)** for a space (1 to 3650). Every 6 hours the server removes pages not changed for that long, by the file's last change time, at most 100 pages per space per pass, and drops old open proposals. It uses the same full forget as `keepfold forget`, and writes a `retention.pass` record to the audit trail. Retention does not run for a space on [legal hold](#legal-hold).
 
 ## Bring in a team's memory from another tool
 
