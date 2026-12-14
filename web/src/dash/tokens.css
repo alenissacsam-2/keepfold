@@ -1,34 +1,5 @@
-/* The dashboard's own token values (owner's UI rules, 13 Dec): the contrast gate is APCA as well as WCAG, so a few tokens take a lighter
-   dark value here than theme.css has, until R2's theme.css carries them. The same two theme blocks as theme.css, loaded after it, same specificity;
-   the more-contrast and forced-colours blocks there use :root:root:root and still win. Also the dashboard's motion durations: ease-out only,
-   a drawer 240 ms, a sheet 280 ms in and 200 ms out. The spring curve is kept only for the brain's drag release (brain.css). */
-:root {
-  --color-rail-text-2: #bdb6a6;
-  --duration-drawer: 240ms;
-  --duration-sheet: 280ms;
-  --duration-sheet-out: 200ms;
-}
-:root[data-theme="dark"] {
-  --color-ink-2: #ddd6c9;
-  --color-ink-soft: #c8c1b4;
-  --color-rail-text-2: #b7b1a6;
-  --color-vermilion-ink: #ffa68f;
-  --glass-bg: rgb(59 55 50 / 0.86); /* a floating layer sits lighter than the cards under it */
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --color-ink-2: #ddd6c9;
-    --color-ink-soft: #c8c1b4;
-    --color-rail-text-2: #b7b1a6;
-    --color-vermilion-ink: #ffa68f;
-    --glass-bg: rgb(59 55 50 / 0.86);
-  }
-}
-/* the glass bevel's two edge colours: a specular ring, bright at the top left and the bottom right, faint on the other two edges */
-:root { --bevel-a: rgb(255 255 255 / 0.95); --bevel-b: rgb(20 20 20 / 0.12); }
-:root[data-theme="dark"] { --bevel-a: rgb(255 255 255 / 0.30); --bevel-b: rgb(255 255 255 / 0.05); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bevel-a: rgb(255 255 255 / 0.30); --bevel-b: rgb(255 255 255 / 0.05); } }
-
+/* The dashboard's own rules. Every custom property lives in theme.css (one token source; tests/test_web_tokens.py fails if a property is declared
+   in both files). Here: the one-frame theme flip, the type rules, and the forced-colours glass line. */
 /* the theme flips in one frame: no surface smears between the two (the class is on <html> for one animation frame) */
 .theme-flip, .theme-flip *, .theme-flip *::before, .theme-flip *::after { transition: none !important; }
 

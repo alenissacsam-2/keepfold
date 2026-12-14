@@ -113,6 +113,8 @@
   --glass-bg: rgb(243 239 230 / 0.84);
   --glass-edge: rgb(255 255 255 / 0.55);
   --glass-hi: inset 0 1.5px 0 rgb(255 255 255 / 0.72), inset 0 -1px 0 rgb(20 20 20 / 0.06);
+  --bevel-a: rgb(255 255 255 / 0.95); /* the glass bevel: a specular ring, bright top left and bottom right, faint on the other two edges */
+  --bevel-b: rgb(20 20 20 / 0.12);
   --glass-blur: blur(24px) saturate(1.2);
   --glass-scrim: rgb(27 25 23 / 0.26);
   --glass-scrim-blur: blur(3px);
@@ -165,6 +167,8 @@
   --glass-bg: rgb(59 55 50 / 0.86);
   --glass-edge: rgb(255 255 255 / 0.10);
   --glass-hi: inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 -1px 0 rgb(0 0 0 / 0.3);
+  --bevel-a: rgb(255 255 255 / 0.30);
+  --bevel-b: rgb(255 255 255 / 0.05);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -198,6 +202,8 @@
     --glass-bg: rgb(59 55 50 / 0.86);
     --glass-edge: rgb(255 255 255 / 0.10);
     --glass-hi: inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 -1px 0 rgb(0 0 0 / 0.3);
+    --bevel-a: rgb(255 255 255 / 0.30);
+    --bevel-b: rgb(255 255 255 / 0.05);
     color-scheme: dark;
   }
 }
