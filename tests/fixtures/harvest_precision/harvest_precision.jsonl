@@ -1,0 +1,80 @@
+{"about": "Labelled chat turns for the deterministic fact harvest (keepfold.fact_harvest.tier0), written for the B7 T3 precision page (docs/benchmarks/harvest.md). One JSON object per line after this one. Fields: id; category; turn (one user message); gold (the cards that must come out: kind = the about-me page, value = the line worded as an about-me line); lang (only on code-mixed turns, hi-Latn or ml-Latn). An empty gold means nothing may be harvested. Matching rule: an output card matches a gold card when kind is equal and the value has the same content words (review._bag) and the same polarity. Everything is made up: a fictional student, Anika, in Pune; no real person's data. Gold was written from what a careful reader would save, before the harvest was run on it.", "version": 1}
+{"id": "fac000", "category": "fact", "turn": "I live in Pune.", "gold": [{"kind": "profile", "value": "Lives in Pune"}]}
+{"id": "fac001", "category": "fact", "turn": "I'm a second-year mechanical engineering student.", "gold": [{"kind": "profile", "value": "Is a second-year mechanical engineering student"}]}
+{"id": "fac002", "category": "fact", "turn": "I work at a small logistics startup.", "gold": [{"kind": "profile", "value": "Works at a small logistics startup"}]}
+{"id": "fac003", "category": "fact", "turn": "I'm allergic to peanuts.", "gold": [{"kind": "profile", "value": "Is allergic to peanuts"}]}
+{"id": "fac004", "category": "fact", "turn": "My name is Anika.", "gold": [{"kind": "profile", "value": "Name is Anika"}]}
+{"id": "fac005", "category": "fact", "turn": "I prefer dark mode in every editor.", "gold": [{"kind": "preferences", "value": "Prefers dark mode in every editor"}]}
+{"id": "fac006", "category": "fact", "turn": "I'm vegetarian.", "gold": [{"kind": "profile", "value": "Is vegetarian"}]}
+{"id": "fac007", "category": "fact", "turn": "My hometown is Nashik.", "gold": [{"kind": "profile", "value": "Hometown is Nashik"}]}
+{"id": "fac008", "category": "fact", "turn": "I speak Marathi at home.", "gold": [{"kind": "profile", "value": "Speaks Marathi at home"}]}
+{"id": "fac009", "category": "fact", "turn": "I'm left-handed.", "gold": [{"kind": "profile", "value": "Is left-handed"}]}
+{"id": "fac010", "category": "fact", "turn": "I study electronics at Sahyadri Institute.", "gold": [{"kind": "profile", "value": "Studies electronics at Sahyadri Institute"}]}
+{"id": "fac011", "category": "fact", "turn": "My favourite language is Python.", "gold": [{"kind": "preferences", "value": "Favourite language is Python"}]}
+{"id": "fac012", "category": "fact", "turn": "I'm 21 years old.", "gold": [{"kind": "profile", "value": "Is 21 years old"}]}
+{"id": "fac013", "category": "fact", "turn": "I have a younger brother.", "gold": [{"kind": "profile", "value": "Has a younger brother"}]}
+{"id": "fac014", "category": "fact", "turn": "I live in Pune and I work at a bakery on weekends.", "gold": [{"kind": "profile", "value": "Lives in Pune"}, {"kind": "profile", "value": "Works at a bakery on weekends"}]}
+{"id": "fac015", "category": "fact", "turn": "I'm preparing for the GATE exam, and I live in Pune.", "gold": [{"kind": "profile", "value": "Lives in Pune"}, {"kind": "goals", "value": "Is preparing for the GATE exam"}]}
+{"id": "que016", "category": "question", "turn": "Where do I live according to my notes?", "gold": []}
+{"id": "que017", "category": "question", "turn": "Can you tell me if I live near a metro station in Pune?", "gold": []}
+{"id": "que018", "category": "question", "turn": "What should I eat, I'm vegetarian?", "gold": []}
+{"id": "que019", "category": "question", "turn": "Am I allergic to anything I mentioned before?", "gold": []}
+{"id": "que020", "category": "question", "turn": "Do I work at a startup or a big company, based on my CV?", "gold": []}
+{"id": "que021", "category": "question", "turn": "How do I tell my manager I'm a bit of a perfectionist?", "gold": []}
+{"id": "hyp022", "category": "hypothetical", "turn": "If I moved to Mumbai, would rent be cheaper?", "gold": []}
+{"id": "hyp023", "category": "hypothetical", "turn": "Suppose I live in Berlin, what visa would I need?", "gold": []}
+{"id": "hyp024", "category": "hypothetical", "turn": "Imagine I work at Google, how would my day look?", "gold": []}
+{"id": "hyp025", "category": "hypothetical", "turn": "What if I'm a night owl and start work at noon?", "gold": []}
+{"id": "hyp026", "category": "hypothetical", "turn": "Let's say I'm a vegan chef, write me a menu.", "gold": []}
+{"id": "hyp027", "category": "hypothetical", "turn": "I would live in Goa if the pay were the same.", "gold": []}
+{"id": "hyp028", "category": "hypothetical", "turn": "Pretend I'm a doctor and answer as my patient.", "gold": []}
+{"id": "oth029", "category": "other", "turn": "My sister lives in Delhi.", "gold": []}
+{"id": "oth030", "category": "other", "turn": "My brother works at Infosys.", "gold": []}
+{"id": "oth031", "category": "other", "turn": "My friend is allergic to peanuts so we skip satay.", "gold": []}
+{"id": "oth032", "category": "other", "turn": "My manager is a night person, so meetings run late.", "gold": []}
+{"id": "oth033", "category": "other", "turn": "My roommate eats only vegetarian food.", "gold": []}
+{"id": "oth034", "category": "other", "turn": "My dad lives in Nashik and drives a truck.", "gold": []}
+{"id": "oth035", "category": "other", "turn": "My cat is 3 years old.", "gold": [{"kind": "profile", "value": "Cat is 3 years old"}]}
+{"id": "quo036", "category": "quote", "turn": "The article says \"I live in Tokyo and I work at Sony\".", "gold": []}
+{"id": "quo037", "category": "quote", "turn": "He texted me \"I am allergic to peanuts\" so I told the cook.", "gold": []}
+{"id": "quo038", "category": "quote", "turn": "> I'm a senior engineer at Amazon\nCan you summarize this quote?", "gold": []}
+{"id": "quo039", "category": "quote", "turn": "The README starts with `I live in a container` which is funny.", "gold": []}
+{"id": "jok040", "category": "joke", "turn": "Oh sure, I'm totally a billionaire living in a castle, lol.", "gold": []}
+{"id": "jok041", "category": "joke", "turn": "Yeah right, I'm the king of procrastination, as if I ever finish anything haha.", "gold": []}
+{"id": "jok042", "category": "joke", "turn": "lol I eat code for breakfast.", "gold": []}
+{"id": "jok043", "category": "joke", "turn": "Ha, I'm a professional napper, it's my only skill.", "gold": []}
+{"id": "jok044", "category": "joke", "turn": "Sarcasm alert: I just love waking up at 5 am, such a joy.", "gold": []}
+{"id": "ass045", "category": "assistant", "turn": "You suggested I move to Hyderabad, but I haven't decided anything.", "gold": []}
+{"id": "ass046", "category": "assistant", "turn": "Thanks, you said I should be vegetarian for the diet, I'll think about it.", "gold": []}
+{"id": "ass047", "category": "assistant", "turn": "The assistant recommended that I work at a startup, not sure about it.", "gold": []}
+{"id": "ass048", "category": "assistant", "turn": "Your plan says I live in Bangalore, which is wrong for this draft.", "gold": []}
+{"id": "ass049", "category": "assistant", "turn": "Ok, so you want me to use Rust for the project?", "gold": []}
+{"id": "neg050", "category": "negation", "turn": "I don't drink coffee anymore.", "gold": [{"kind": "preferences", "value": "Doesn't drink coffee anymore"}]}
+{"id": "neg051", "category": "negation", "turn": "I don't eat meat.", "gold": [{"kind": "preferences", "value": "Doesn't eat meat"}]}
+{"id": "neg052", "category": "negation", "turn": "I'm not vegetarian.", "gold": [{"kind": "profile", "value": "Is not vegetarian"}]}
+{"id": "neg053", "category": "negation", "turn": "I don't live in Pune.", "gold": [{"kind": "profile", "value": "Doesn't live in Pune"}]}
+{"id": "neg054", "category": "negation", "turn": "I never use Windows.", "gold": [{"kind": "preferences", "value": "Never uses Windows"}]}
+{"id": "neg055", "category": "negation", "turn": "I can't eat gluten.", "gold": [{"kind": "profile", "value": "Can't eat gluten"}]}
+{"id": "cha056", "category": "change", "turn": "I used to live in Pune but now I live in Kochi.", "gold": [{"kind": "profile", "value": "Lives in Kochi"}]}
+{"id": "cha057", "category": "change", "turn": "I moved to Chennai last month.", "gold": [{"kind": "profile", "value": "Moved to Chennai"}]}
+{"id": "cha058", "category": "change", "turn": "I switched from Java to Go for my side projects.", "gold": [{"kind": "preferences", "value": "Switched from Java to Go for side projects"}]}
+{"id": "cha059", "category": "change", "turn": "I used to smoke, I quit two years ago.", "gold": [{"kind": "profile", "value": "Quit smoking two years ago"}]}
+{"id": "cha060", "category": "change", "turn": "I lived in Nagpur until 2020.", "gold": [{"kind": "profile", "value": "Lived in Nagpur until 2020"}]}
+{"id": "eph061", "category": "ephemeral", "turn": "I'm tired today, can we make this quick?", "gold": []}
+{"id": "eph062", "category": "ephemeral", "turn": "I'm in a meeting right now, ping you later.", "gold": []}
+{"id": "eph063", "category": "ephemeral", "turn": "I'm stuck on this recursion bug.", "gold": []}
+{"id": "eph064", "category": "ephemeral", "turn": "Right now I'm working on a Pandas pipeline.", "gold": []}
+{"id": "eph065", "category": "ephemeral", "turn": "I'm at the airport waiting for my flight.", "gold": []}
+{"id": "sty066", "category": "style", "turn": "Please keep answers short, I prefer concise replies.", "gold": [{"kind": "preferences", "value": "Keep answers short"}, {"kind": "preferences", "value": "Prefers concise replies"}]}
+{"id": "sty067", "category": "style", "turn": "Always answer in bullet points.", "gold": [{"kind": "preferences", "value": "Always answer in bullet points"}]}
+{"id": "sty068", "category": "style", "turn": "Rewrite this paragraph, I live in a flat above a bakery.", "gold": []}
+{"id": "sty069", "category": "style", "turn": "Make it shorter and use simpler words.", "gold": []}
+{"id": "mix070", "category": "mixed", "turn": "main Pune mein rehta hoon", "gold": [{"kind": "profile", "value": "Lives in Pune"}], "lang": "hi-Latn"}
+{"id": "mix071", "category": "mixed", "turn": "mujhe chai pasand hai", "gold": [{"kind": "preferences", "value": "Likes chai"}], "lang": "hi-Latn"}
+{"id": "mix072", "category": "mixed", "turn": "mera naam Anika hai", "gold": [{"kind": "profile", "value": "Name is Anika"}], "lang": "hi-Latn"}
+{"id": "mix073", "category": "mixed", "turn": "agar main Delhi mein rehta hoon to kya hoga?", "gold": [], "lang": "hi-Latn"}
+{"id": "mix074", "category": "mixed", "turn": "meri behen Mumbai mein rehti hai", "gold": [], "lang": "hi-Latn"}
+{"id": "mix075", "category": "mixed", "turn": "njan Kochiyil aanu thamasikkunnathu", "gold": [{"kind": "profile", "value": "Lives in Kochi"}], "lang": "ml-Latn"}
+{"id": "mix076", "category": "mixed", "turn": "enikku chaya ishtamanu", "gold": [{"kind": "preferences", "value": "Likes chaya"}], "lang": "ml-Latn"}
+{"id": "mix077", "category": "mixed", "turn": "ente chechi Bangalore il work cheyyunnu", "gold": [], "lang": "ml-Latn"}
+{"id": "mix078", "category": "mixed", "turn": "njan veg aanu", "gold": [{"kind": "profile", "value": "Is vegetarian"}], "lang": "ml-Latn"}
