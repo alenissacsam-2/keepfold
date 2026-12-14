@@ -5,6 +5,7 @@
 import { api, T } from '../api';
 import { post, job } from '../actions';
 import { toast } from '../feedback';
+import { t } from '../i18n';
 import { onJobEnd, poll } from '../job';
 import { loadSection } from '../lifecycle';
 import { show } from '../route';
@@ -44,7 +45,6 @@ export async function skip(id: string, on: boolean, was: boolean) {
 }
 
 /* ---- the notes folder job: a toast when it ends (finish(): "Keepfold now uses ...") ---- */
-const RECONNECT = 'Your AI apps still use your old folder. Open Connect AI apps and click Apply to move them.';
 let vaultMine = false;
 /** POST /api/setup/vault {path}: Setup's and the welcome guide's own job. */
 export async function vaultJob(path: string) {
@@ -58,8 +58,8 @@ onJobEnd.push((j) => {
   vaultMine = false;
   const r = j.result as { ok?: boolean; vault?: string; reconnect?: boolean } | null;
   if (j.error || !r || !r.vault) return;
-  if (r.reconnect) toast(`Keepfold now uses ${r.vault}. ${RECONNECT}`, { long: true, action: ['Open Connect AI apps', () => show('connect', true)] });
-  else toast.ok(`Keepfold now uses ${r.vault}.`);
+  if (r.reconnect) toast(t('Keepfold now uses {vault}. Your AI apps still use your old folder. Open Connect AI apps and click Apply to move them.', { vault: r.vault }), { long: true, action: [t('Open Connect AI apps'), () => show('connect', true)] });
+  else toast.ok(t('Keepfold now uses {vault}.', { vault: r.vault }));
 });
 
 /* ---- the history guide (guidePanel's state machine) ---- */
@@ -91,10 +91,10 @@ onJobEnd.push((j) => {
 const MAX_UPLOAD = 4 * 2 ** 30;
 export async function upload(f: File) {
   if (f.size > MAX_UPLOAD) {
-    setGuide({ error: 'The file is larger than 4 GB; unzip it and paste the path of the file inside instead.' });
+    setGuide({ error: t('The file is larger than 4 GB; unzip it and paste the path of the file inside instead.') });
     return;
   }
-  setGuide({ busy: `Adding ${f.name}…`, error: null });
+  setGuide({ busy: t('Adding {name}…', { name: f.name }), error: null });
   try { // api() sends a File as its own bytes; over this computer's own port the send ends at once, so there is no percent to show
     const data = await api<{ upload?: string }>('/api/import/upload', f);
     setGuide({ upload: data.upload, path: null, busy: null });

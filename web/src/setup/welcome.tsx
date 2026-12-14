@@ -19,6 +19,7 @@ import { job, post, setEdition } from '../actions';
 import { api, embedded } from '../api';
 import { announce, confirmDialog, savePulse } from '../feedback';
 import { reduced, useMedia } from '../hooks';
+import { t, tn, tr } from '../i18n';
 import { jobs, onJobEnd, type Job } from '../job';
 import { show } from '../route';
 import { app, EDITIONS } from '../state';
@@ -64,12 +65,12 @@ async function wgJob(start: () => Promise<unknown>) {
 }
 
 // PLAN 13.1, screen 1: the six picks, and each follow-up box's question and example
-const WG_PICKS: [string, string][] = [['student', 'I’m a student'], ['learning', 'Learning something new'], ['working', 'Working on something'],
-  ['research', 'Researching'], ['goals', 'I have goals to reach'], ['remember', 'I want my AI apps to remember me']];
+const WG_PICKS: [string, string][] = [['student', t('I’m a student')], ['learning', t('Learning something new')], ['working', t('Working on something')],
+  ['research', t('Researching')], ['goals', t('I have goals to reach')], ['remember', t('I want my AI apps to remember me')]];
 const WG_ASK: Record<string, [string, string | null]> = {
-  goals: ['One goal, with a date if it has one', 'Clear the GATE exam by Feb 2027'], student: ['What are you studying?', 'B.Tech biotech, 3rd year'],
-  working: ['What are you working on?', null], learning: ['What are you learning?', null], research: ['What are you researching?', null],
-  remember: ['Tell Keepfold one thing about you', 'Where you work or study, or what you are into'],
+  goals: [t('One goal, with a date if it has one'), t('Clear the GATE exam by Feb 2027')], student: [t('What are you studying?'), t('B.Tech biotech, 3rd year')],
+  working: [t('What are you working on?'), null], learning: [t('What are you learning?'), null], research: [t('What are you researching?'), null],
+  remember: [t('Tell Keepfold one thing about you'), t('Where you work or study, or what you are into')],
 };
 // at most two boxes, in the server's order (intent.FOLLOW); "remember" alone asks the one line
 function wgAsks(d: D | null, picks: string[]): string[] {
@@ -113,7 +114,7 @@ function wgEmbed() {
   wg.set({ embedded: true });
   void job('/api/setup/embed', {});
 }
-const wgConnected = (d: D) => d.connect.some((t: D) => t.connected);
+const wgConnected = (d: D) => d.connect.some((x: D) => x.connected);
 const wgApply = (ids: string[]) => {
   const want = Object.fromEntries(ids.map((id) => [id, true]));
   return planThenApply(want, () => wgJob(() => job('/api/connect/apply', { want })));
@@ -123,17 +124,16 @@ function wgProfileText(): string | null {
   return (pack && pack.sizes[0] && pack.sizes[0].text) || null;
 }
 const wgHM = (ts: string) => { const t = new Date(ts); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
-const wgLines = (n: number) => `${n} line${n === 1 ? '' : 's'}`;
 // app A: Claude Desktop when connected, else the first connected app; app B: another connected one
 function wgAB(d: D): [string, string, D, D] {
-  const on = d.connect.filter((t: D) => t.connected);
-  const a = on.find((t: D) => t.id === 'claude-desktop') || on[0], b = on.find((t: D) => t !== a);
-  return [a ? a.label : 'app A', b ? b.label : 'app B', a, b];
+  const on = d.connect.filter((x: D) => x.connected);
+  const a = on.find((x: D) => x.id === 'claude-desktop') || on[0], b = on.find((x: D) => x !== a);
+  return [a ? a.label : t('app A'), b ? b.label : t('app B'), a, b];
 }
 const WG_TRY: Record<string, string[]> = {
-  any: ['What do you know about me?', 'Remember that I prefer short answers.', 'What do you know about how I like answers?'],
-  student: ['Quiz me on one topic I am studying.', 'Remember that I prefer short answers.', 'What do you know about how I like answers?'],
-  working: ['What do you know about me?', 'Remember that I like code reviews short and direct.', 'What do you know about how I like code reviewed?'],
+  any: [t('What do you know about me?'), t('Remember that I prefer short answers.'), t('What do you know about how I like answers?')],
+  student: [t('Quiz me on one topic I am studying.'), t('Remember that I prefer short answers.'), t('What do you know about how I like answers?')],
+  working: [t('What do you know about me?'), t('Remember that I like code reviews short and direct.'), t('What do you know about how I like code reviewed?')],
 };
 
 /* ---- the ticks: per AI app, its first X-ray call since the last screen opened (`since`); app B is the next app to call after app A ---- */
@@ -176,7 +176,7 @@ async function wgLoad() {
     // screen 3: an export already in Downloads
     const step = S().step;
     if (step === 2 && wgConnected(d)) wg.set({ running: ((await api('/api/connect/running')) as D).running || [] });
-    if (d.vault.done && (step === 2 ? !d.connect.some((t: D) => t.detected || t.connected) : step === WG_N && !wgConnected(d))) wg.set({ cn: await api('/api/connect') });
+    if (d.vault.done && (step === 2 ? !d.connect.some((x: D) => x.detected || x.connected) : step === WG_N && !wgConnected(d))) wg.set({ cn: await api('/api/connect') });
     if (step === 3 && d.vault.done) wg.set({ pickup: await api('/api/import/pickup') });
   } catch { /* api() said why; the step keeps what it had */ }
 }
@@ -239,14 +239,14 @@ function WgJob({ step }: { step: number }) {
   let text = '', bad = false;
   if (j && at === step) {
     const r = (j.result || {}) as { lines?: string[] };
-    if (j.running) text = `${j.name}… ${j.line || ''}`;
-    else if (failed(j)) { bad = true; text = `${j.name}: failed.${j.error ? '' : ` ${(r.lines || [])[0] || ''}`}`.trim(); } // j.error is the toast's: said once
-    else text = `${j.name}: done.`;
+    if (j.running) text = t('{name}… {line}', { name: j.name, line: j.line || '' });
+    else if (failed(j)) { bad = true; text = (t('{name}: failed.', { name: j.name }) + (j.error ? '' : ` ${(r.lines || [])[0] || ''}`)).trim(); } // j.error is the toast's: said once
+    else text = t('{name}: done.', { name: j.name });
   }
   return <p className={'wg-job' + (bad ? ' bad' : '')} id="wg-job" role="status">{text}</p>;
 }
 const Note = ({ children }: { children: ReactNode }) => <p className="pad soft">{children}</p>;
-const Loading = () => <Note>Loading…</Note>;
+const Loading = () => <Note>{t('Loading…')}</Note>;
 
 /* ---- screen 1 ---- */
 function StepYou({ d }: { d: D }) {
@@ -257,13 +257,13 @@ function StepYou({ d }: { d: D }) {
   return (
     <>
       <div className="wg-sec">
-        <p className="wg-q" id="wg-ed-q">What will you use Keepfold for?</p>
-        <Chips kind="one" id="wg-ed" label="What will you use Keepfold for?" value={now ?? ''} onChange={(v) => wg.set({ edition: v })} options={EDITIONS.map(([id, label]) => ({ value: id, label }))} />
-        <p className="help" id="wg-ed-help">{(w ? w[2] + ' ' : '') + 'You can change this later in About you.'}</p>
+        <p className="wg-q" id="wg-ed-q">{t('What will you use Keepfold for?')}</p>
+        <Chips kind="one" id="wg-ed" label={t('What will you use Keepfold for?')} value={now ?? ''} onChange={(v) => wg.set({ edition: v })} options={EDITIONS.map(([id, label]) => ({ value: id, label }))} />
+        <p className="help" id="wg-ed-help">{w ? t('{what} You can change this later in About you.', { what: w[2] }) : t('You can change this later in About you.')}</p>
       </div>
       <div className="wg-sec">
-        <p className="help" id="wg-pick-q">(pick any)</p>
-        <Chips kind="many" id="wg-picks" label="What brings you to Keepfold?" value={s.picks} onToggle={(v) => wgPick(v)} options={WG_PICKS.map(([value, label]) => ({ value, label }))} />
+        <p className="help" id="wg-pick-q">{t('(pick any)')}</p>
+        <Chips kind="many" id="wg-picks" label={t('What brings you to Keepfold?')} value={s.picks} onToggle={(v) => wgPick(v)} options={WG_PICKS.map(([value, label]) => ({ value, label }))} />
       </div>
       {asks.map((p) => {
         const [q, eg] = WG_ASK[p];
@@ -274,16 +274,16 @@ function StepYou({ d }: { d: D }) {
           </Field></div></div>
         );
       })}
-      {asks.length > 0 && <p className="help">(more questions later, on Home)</p>}
+      {asks.length > 0 && <p className="help">{t('(more questions later, on Home)')}</p>}
       {d.vault.done ? (
-        <p className="wg-ok"><Filled />{' Your notes are in '}<span className="mono">{d.vault.path}</span></p>
+        <p className="wg-ok"><Filled />{' '}{tr('Your notes are in {path}', { path: <span className="mono">{d.vault.path}</span> })}</p>
       ) : (
-        <Field id="wg-path" label="Notes folder" help={<>{d.vault.moved && <>{`Keepfold used ${d.vault.path}, which is not there any more. Type the folder’s new location, or a new folder to start an empty notes folder.`}<br /></>}Keepfold adds its own folders and a history there, and never changes notes you already have.</>}>
-          <TextInput id="wg-path" value={s.path ?? defaultPath(d)} placeholder={d.vault.moved ? 'The folder’s new location' : undefined} onKeyDown={enter} onChange={(ev) => wg.set({ path: ev.target.value })} />
+        <Field id="wg-path" label={t('Notes folder')} help={<>{d.vault.moved && <>{t('Keepfold used {path}, which is not there any more. Type the folder’s new location, or a new folder to start an empty notes folder.', { path: d.vault.path })}<br /></>}{t('Keepfold adds its own folders and a history there, and never changes notes you already have.')}</>}>
+          <TextInput id="wg-path" value={s.path ?? defaultPath(d)} placeholder={d.vault.moved ? t('The folder’s new location') : undefined} onKeyDown={enter} onChange={(ev) => wg.set({ path: ev.target.value })} />
         </Field>
       )}
       {!e.done && <Tick id="wg-embed" checked={s.embed} onChange={(on) => wg.set({ embed: on })}
-        label={`Also download the search model (${e.size}, from ${e.source}). It lets AI apps find notes by meaning. It downloads in the background.`} />}
+        label={t('Also download the search model ({size}, from {source}). It lets AI apps find notes by meaning. It downloads in the background.', { size: e.size, source: e.source })} />}
       <WgJob step={1} />
     </>
   );
@@ -293,55 +293,55 @@ function StepYou({ d }: { d: D }) {
 /** "Connect N apps": the count is the ticked apps, live. On a phone it is pinned in the sheet's foot (WelcomeDialog), else under the card. */
 function ConnectButton({ d, todo, pin }: { d: D; todo: D[]; pin?: boolean }) {
   return (
-    <Button variant="primary" id="wg-connect" className={pin ? 'wg-connect-pin' : undefined} disabled={!todo.length || !d.vault.done} onClick={() => wgApply(todo.map((t) => t.id))}>
-      {todo.length === 1 ? 'Connect 1 app' : `Connect ${todo.length} apps`}
+    <Button variant="primary" id="wg-connect" className={pin ? 'wg-connect-pin' : undefined} disabled={!todo.length || !d.vault.done} onClick={() => wgApply(todo.map((x) => x.id))}>
+      {tn(todo.length, 'Connect {n} app', 'Connect {n} apps')}
     </Button>
   );
 }
 /** The apps still to connect: found here, not connected, and still ticked. */
-const wgTodo = (d: D, unticked: string[]): D[] => d.connect.filter((t: D) => (t.detected || t.connected) && !t.connected && !unticked.includes(t.id));
-function RestartRow({ t }: { t: D }) {
+const wgTodo = (d: D, unticked: string[]): D[] => d.connect.filter((x: D) => (x.detected || x.connected) && !x.connected && !unticked.includes(x.id));
+function RestartRow({ x }: { x: D }) {
   const s = useStore(wg);
-  const restarted = s.restarted.includes(t.id), open = s.running.includes(t.id), later = s.later.includes(t.id);
-  const line = restarted ? `${t.label} restarted.` : !open ? 'Connected.' : later ? (t.id === 'claude-desktop' ? RESTART_DESKTOP : 'Restart it after connecting it.') : `${t.label} is open. It needs to restart to see Keepfold.`;
+  const restarted = s.restarted.includes(x.id), open = s.running.includes(x.id), later = s.later.includes(x.id);
+  const line = restarted ? t('{name} restarted.', { name: x.label }) : !open ? t('Connected.') : later ? (x.id === 'claude-desktop' ? RESTART_DESKTOP : t('Restart it after connecting it.')) : t('{name} is open. It needs to restart to see Keepfold.', { name: x.label });
   const done = restarted || !open || later;
   const go = () => confirmDialog({
-    title: `Restart ${t.label}?`, ok: 'Restart',
-    body: <p className="soft">{`${t.label} closes and opens again, so it sees Keepfold. ${t.id === 'claude-desktop' ? 'Any chat or task running in it stops.' : 'Save your work in it first.'}`}</p>,
-    run: () => { wg.set({ after: () => wg.set({ restarted: [...S().restarted, t.id] }) }); return wgJob(() => job('/api/connect/restart', { id: t.id })); },
+    title: t('Restart {name}?', { name: x.label }), ok: t('Restart'),
+    body: <p className="soft">{t('{name} closes and opens again, so it sees Keepfold. {extra}', { name: x.label, extra: x.id === 'claude-desktop' ? t('Any chat or task running in it stops.') : t('Save your work in it first.') })}</p>,
+    run: () => { wg.set({ after: () => wg.set({ restarted: [...S().restarted, x.id] }) }); return wgJob(() => job('/api/connect/restart', { id: x.id })); },
   });
   return (
-    <SettingsRow label={t.label} detail={line} actions={done ? <span className="wg-conn"><Filled />Connected</span>
-      : <><Button onClick={go}>{`Restart ${t.label}`}</Button><Button variant="quiet" onClick={() => wg.set({ later: [...S().later, t.id] })}>I’ll do it</Button></>} />
+    <SettingsRow label={x.label} detail={line} actions={done ? <span className="wg-conn"><Filled />{t('Connected')}</span>
+      : <><Button onClick={go}>{t('Restart {name}', { name: x.label })}</Button><Button variant="quiet" onClick={() => wg.set({ later: [...S().later, x.id] })}>{t('I’ll do it')}</Button></>} />
   );
 }
 function StepConnect({ d, pin }: { d: D; pin: boolean }) {
   const s = useStore(wg);
-  const apps: D[] = d.connect.filter((t: D) => t.detected || t.connected);
+  const apps: D[] = d.connect.filter((x: D) => x.detected || x.connected);
   const profile = wgProfileText();
   const copy = profile ? (
-    <div className="pad"><p className="wg-q">Using ChatGPT or Gemini in a browser?</p><p className="soft">Paste this at the start of a ChatGPT chat or into its custom instructions.</p>
-      <Pre text={profile} fail="Copy failed; the same text is on Connect AI apps, under Context packs." /></div>
+    <div className="pad"><p className="wg-q">{t('Using ChatGPT or Gemini in a browser?')}</p><p className="soft">{t('Paste this at the start of a ChatGPT chat or into its custom instructions.')}</p>
+      <Pre text={profile} fail={t('Copy failed; the same text is on Connect AI apps, under Context packs.')} /></div>
   ) : null;
   if (!apps.length) {
     return (
       <>
-        <SettingsRow label="No AI app found yet" detail="Open one you use once, then Check again." actions={<Button onClick={() => void wgLoad()}>Check again</Button>} />
+        <SettingsRow label={t('No AI app found yet')} detail={t('Open one you use once, then Check again.')} actions={<Button onClick={() => void wgLoad()}>{t('Check again')}</Button>} />
         {copy}<WgJob step={2} />
       </>
     );
   }
-  const todo = apps.filter((t) => !t.connected && !s.unticked.includes(t.id));
+  const todo = apps.filter((x) => !x.connected && !s.unticked.includes(x.id));
   return (
     <>
-      <RCard level={3} className="wg-found" title="Found on this laptop" note={`${apps.length} ${apps.length === 1 ? 'app' : 'apps'}`}>
-        {apps.map((t) => t.connected ? <RestartRow key={t.id} t={t} /> : (
-          <Tick key={t.id} id={`wg-cb-${t.id}`} label={t.label} detail="Found on this computer; not connected." checked={!s.unticked.includes(t.id)}
-            onChange={(on) => wg.set({ unticked: on ? S().unticked.filter((x) => x !== t.id) : [...S().unticked, t.id] })} />
+      <RCard level={3} className="wg-found" title={t('Found on this laptop')} note={tn(apps.length, '{n} app', '{n} apps')}>
+        {apps.map((x) => x.connected ? <RestartRow key={x.id} x={x} /> : (
+          <Tick key={x.id} id={`wg-cb-${x.id}`} label={x.label} detail={t('Found on this computer; not connected.')} checked={!s.unticked.includes(x.id)}
+            onChange={(on) => wg.set({ unticked: on ? S().unticked.filter((y) => y !== x.id) : [...S().unticked, x.id] })} />
         ))}
       </RCard>
-      <p className="help wg-later">Use ChatGPT or Gemini in a browser? You can paste a short card about you into them later, from Connect.</p>
-      {apps.some((t) => !t.connected) && !pin && <div className="pad inline"><ConnectButton d={d} todo={todo} /></div>}
+      <p className="help wg-later">{t('Use ChatGPT or Gemini in a browser? You can paste a short card about you into them later, from Connect.')}</p>
+      {apps.some((x) => !x.connected) && !pin && <div className="pad inline"><ConnectButton d={d} todo={todo} /></div>}
       <ClaudeSteps d={d} /><WgJob step={2} />
     </>
   );
@@ -352,17 +352,17 @@ function StepHistory({ d }: { d: D }) {
   const { pickup } = useStore(wg);
   const f = pickup && pickup.found;
   if (f) {
-    return <><SettingsRow label={`${f.name} export in Downloads`} value={f.day} detail={f.file} actions={<Button variant="primary" aria-label={`Add ${f.file}`} onClick={() => { void wgJob(() => job('/api/import/pickup/add', { path: f.path })); saving(); }}>Add</Button>} /><WgJob step={3} /></>;
+    return <><SettingsRow label={t('{name} export in Downloads', { name: f.name })} value={f.day} detail={f.file} actions={<Button variant="primary" aria-label={t('Add {file}', { file: f.file })} onClick={() => { void wgJob(() => job('/api/import/pickup/add', { path: f.path })); saving(); }}>{t('Add')}</Button>} /><WgJob step={3} /></>;
   }
   const g = d.guides;
   return (
     <>
       <div className="pad inline">
-        <ExtLink href={g.chatgpt.link} name="Get my ChatGPT chats, opens a website">Get my ChatGPT chats</ExtLink>
-        <ExtLink href={g.claude.link} name="Get my Claude chats, opens a website">Get my Claude chats</ExtLink>
-        <ExtLink href={g.gemini.link} name="Get my Google data, opens a website">Get my Google data</ExtLink>
+        <ExtLink href={g.chatgpt.link} name={t('Get my ChatGPT chats, opens a website')}>{t('Get my ChatGPT chats')}</ExtLink>
+        <ExtLink href={g.claude.link} name={t('Get my Claude chats, opens a website')}>{t('Get my Claude chats')}</ExtLink>
+        <ExtLink href={g.gemini.link} name={t('Get my Google data, opens a website')}>{t('Get my Google data')}</ExtLink>
       </div>
-      <p className="pad help">We will watch your Downloads folder and offer it on Home when it lands. You can close this.</p>
+      <p className="pad help">{t('We will watch your Downloads folder and offer it on Home when it lands. You can close this.')}</p>
       <WgJob step={3} />
     </>
   );
@@ -378,42 +378,42 @@ function Landed({ text, ts }: { text: string; ts: string }) {
 function StepTry({ d }: { d: D }) {
   const s = useStore(wg), k = s.ticks;
   const [A, B, a, b] = wgAB(d);
-  const where = [`${A}, a new chat`, A, `${B}, a new chat`];
-  const said = [k.a && `${k.a.client} asked Keepfold about you at ${wgHM(k.a.ts)} and got ${wgLines(k.a.n)}.`, null,
-    k.b && `${k.b.client} asked Keepfold and got ${wgLines(k.b.n)}. A second app knows you.`];
+  const where = [t('{app}, a new chat', { app: A }), A, t('{app}, a new chat', { app: B })];
+  const said = [k.a && tn(k.a.n, '{client} asked Keepfold about you at {time} and got {n} line.', '{client} asked Keepfold about you at {time} and got {n} lines.', { client: k.a.client, time: wgHM(k.a.ts) }), null,
+    k.b && tn(k.b.n, '{client} asked Keepfold and got {n} line. A second app knows you.', '{client} asked Keepfold and got {n} lines. A second app knows you.', { client: k.b.client })];
   const prompts = WG_TRY[s.picks[0]] || WG_TRY.any;
   const sw = d.switches;
   const row = (i: number) => (
     <div className="wgp" key={i}>
       <div className="wgp-head"><span className="soft">{where[i]}</span>{said[i] && <Landed text={said[i]!} ts={i === 0 ? k.a!.ts : k.b!.ts} />}</div>
-      <Pre text={prompts[i]} fail="Copy failed; select the prompt and copy it." />
+      <Pre text={prompts[i]} fail={t('Copy failed; select the prompt and copy it.')} />
     </div>
   );
   const profile = wgProfileText();
   return (
     <>
-      {k.b && <p className="pad wg-ok"><Filled />{' A second app already knows you. Your notes: '}<Button variant="quiet" onClick={() => post('/api/open', { what: 'folder' })}>Open folder</Button>{' Everything else is in Setup.'}</p>}
+      {k.b && <p className="pad wg-ok"><Filled />{' '}{tr('A second app already knows you. Your notes: {open} Everything else is in Setup.', { open: <Button variant="quiet" onClick={() => post('/api/open', { what: 'folder' })}>{t('Open folder')}</Button> })}</p>}
       {row(0)}
-      {k.a && <div className="pad"><Button variant="quiet" onClick={() => wgGo('xray')}>{`Show what ${k.a.client} got`}</Button></div>}
+      {k.a && <div className="pad"><Button variant="quiet" onClick={() => wgGo('xray')}>{t('Show what {client} got', { client: k.a.client })}</Button></div>}
       {row(1)}{row(2)}
-      {a && !b && d.connect.some((t: D) => t.detected && !t.connected) && (
-        <div className="pad inline">{d.connect.filter((t: D) => t.detected && !t.connected).map((t: D) => <Button key={t.id} disabled={!d.vault.done} onClick={() => wgApply([t.id])}>{`Connect ${t.label}`}</Button>)}</div>
+      {a && !b && d.connect.some((x: D) => x.detected && !x.connected) && (
+        <div className="pad inline">{d.connect.filter((x: D) => x.detected && !x.connected).map((x: D) => <Button key={x.id} disabled={!d.vault.done} onClick={() => wgApply([x.id])}>{t('Connect {name}', { name: x.label })}</Button>)}</div>
       )}
-      {!a && profile && <div className="pad"><p className="wg-q">Using ChatGPT or Gemini in a browser?</p><p className="soft">Paste this at the start of a ChatGPT chat or into its custom instructions.</p><Pre text={profile} fail="Copy failed; the same text is on Connect AI apps, under Context packs." /></div>}
-      {!a && <p className="pad help">This is a static copy and cannot tick. Installing Claude Desktop or Cursor can.</p>}
-      <p className="pad help">Keepfold cannot see the chat’s text, only its own calls: a tick means the app called Keepfold and was served these lines.</p>
+      {!a && profile && <div className="pad"><p className="wg-q">{t('Using ChatGPT or Gemini in a browser?')}</p><p className="soft">{t('Paste this at the start of a ChatGPT chat or into its custom instructions.')}</p><Pre text={profile} fail={t('Copy failed; the same text is on Connect AI apps, under Context packs.')} /></div>}
+      {!a && <p className="pad help">{t('This is a static copy and cannot tick. Installing Claude Desktop or Cursor can.')}</p>}
+      <p className="pad help">{t('Keepfold cannot see the chat’s text, only its own calls: a tick means the app called Keepfold and was served these lines.')}</p>
       <ClaudeSteps d={d} />
       {sw && sw.autostart.supported && <Tick id="wg-autostart" checked={!!s.autostart} onChange={(on) => wg.set({ autostart: on })}
-        label={`Keep Keepfold running when you sign in${sw.autostart.label === 'Start with Windows' ? ' to Windows' : ''} (it saves chats as you go).`} />}
-      {sw && <Tick id="wg-updates" checked={!!s.updates} onChange={(on) => wg.set({ updates: on })} label="Check github.com for new Keepfold versions (it sends nothing about you)." />}
+        label={sw.autostart.label === 'Start with Windows' ? t('Keep Keepfold running when you sign in to Windows (it saves chats as you go).') : t('Keep Keepfold running when you sign in (it saves chats as you go).')} />}
+      {sw && <Tick id="wg-updates" checked={!!s.updates} onChange={(on) => wg.set({ updates: on })} label={t('Check github.com for new Keepfold versions (it sends nothing about you).')} />}
       <WgJob step={4} />
     </>
   );
 }
 
-const TITLES = ['What brings you to Keepfold?', 'Connect your AI apps', 'Bring in what you already have', 'Try it: three prompts'];
-const LEADS = ['Keepfold keeps what you tell it in a folder on this computer. You own it. Only what an AI app you connect asks for leaves this computer.',
-  'Keepfold found these. Pick the ones you want to know you.', 'This gives Keepfold your past. It can wait.'];
+const TITLES = [t('What brings you to Keepfold?'), t('Connect your AI apps'), t('Bring in what you already have'), t('Try it: three prompts')];
+const LEADS = [t('Keepfold keeps what you tell it in a folder on this computer. You own it. Only what an AI app you connect asks for leaves this computer.'),
+  t('Keepfold found these. Pick the ones you want to know you.'), t('This gives Keepfold your past. It can wait.')];
 
 /** A GET that never raises the app-gone banner: the answer counts only as an object, else it throws and the caller stays quiet (a non-200 throws in api()). */
 async function probe<R>(path: string): Promise<R> {
@@ -454,10 +454,10 @@ export default function WelcomeDialog() {
     if (s.open && (a === document.body || (a && body.current?.contains(a)) || (a as HTMLElement | null)?.id === 'wg-back')) document.getElementById('wg-next')?.focus();
   }, [step]);
   const done = [!!d && d.vault.done, !!d && wgConnected(d), !!d && Object.values(d.imports).some((x) => (x as D).count), !!s.ticks.b][step - 1];
-  const lead = step === 4 ? (d ? `Two prompts in ${wgAB(d)[0]}, then one in ${wgAB(d)[1]}.` : '') : LEADS[step - 1];
-  const connectPending = step === 2 && d && d.connect.some((t: D) => (t.detected || t.connected) && !t.connected);
+  const lead = step === 4 ? (d ? t('Two prompts in {a}, then one in {b}.', { a: wgAB(d)[0], b: wgAB(d)[1] }) : '') : LEADS[step - 1];
+  const connectPending = step === 2 && d && d.connect.some((x: D) => (x.detected || x.connected) && !x.connected);
   const pin = !!connectPending && narrow; // on a phone the restart note and Connect are pinned in the foot
-  const label = `Step ${step} of ${WG_N}`;
+  const label = t('Step {n} of {total}', { n: step, total: WG_N });
   const mascot = s.pose;
   return (
     <DialogSheet open={s.open} onClose={wgClose} id="welcome" wide title={<><Mascot state={mascot} size={79} /><span>{TITLES[step - 1]}</span></>} titleId="wg-title" initialFocus={() => document.getElementById('wg-next')}
@@ -465,25 +465,25 @@ export default function WelcomeDialog() {
         <div className="wg-head">
           <div className="wg-top">
             <StepText label={label} current />
-            {done && <span className="wg-done" id="wg-state"><Check size={14} strokeWidth={2} aria-hidden="true" />Done</span>}
-            <button id="wg-x" type="button" className="btn btn-quiet wg-x" aria-label="Close the welcome guide" onClick={wgClose}><X size={20} strokeWidth={1.75} aria-hidden="true" /></button>
+            {done && <span className="wg-done" id="wg-state"><Check size={14} strokeWidth={2} aria-hidden="true" />{t('Done')}</span>}
+            <button id="wg-x" type="button" className="btn btn-quiet wg-x" aria-label={t('Close the welcome guide')} onClick={wgClose}><X size={20} strokeWidth={1.75} aria-hidden="true" /></button>
           </div>
-          <StepBar id="wg-bar" done={step} total={WG_N} label={label} name="Welcome guide progress" text={false} />
+          <StepBar id="wg-bar" done={step} total={WG_N} label={label} name={t('Welcome guide progress')} text={false} />
         </div>
       }
       footer={
         <>
-          {pin && <p className="wg-restart">Each app restarts once so it can see Keepfold.</p>}
+          {pin && <p className="wg-restart">{t('Each app restarts once so it can see Keepfold.')}</p>}
           {pin && <ConnectButton pin d={d} todo={wgTodo(d, s.unticked)} />}
-          <Button variant="quiet" id="wg-skip" onClick={wgClose} className="wg-skip">Skip for now</Button>
-          <Button id="wg-back" hidden={step === 1} onClick={() => wgMove(-1)}>Back</Button>
-          <Button id="wg-next" variant={connectPending ? 'secondary' : 'primary'} onClick={wgNext}>{step === WG_N ? 'Finish' : 'Next'}</Button>
+          <Button variant="quiet" id="wg-skip" onClick={wgClose} className="wg-skip">{t('Skip for now')}</Button>
+          <Button id="wg-back" hidden={step === 1} onClick={() => wgMove(-1)}>{t('Back')}</Button>
+          <Button id="wg-next" variant={connectPending ? 'secondary' : 'primary'} onClick={wgNext}>{step === WG_N ? t('Finish') : t('Next')}</Button>
         </>
       }>
       <div className="wg-body" id="wg-body" ref={body}>
         <div className="wg-slide" key={step} data-dir={s.dir > 0 ? 'f' : 'b'}>
           <Dialog.Description render={<p />} id="wg-desc" className="wg-lead">{lead}</Dialog.Description>
-          {step === 1 && <p className="wg-lead"><Button variant="quiet" id="wg-told" onClick={() => wgGo('xray')}>See every line an app was told</Button></p>}
+          {step === 1 && <p className="wg-lead"><Button variant="quiet" id="wg-told" onClick={() => wgGo('xray')}>{t('See every line an app was told')}</Button></p>}
           {!d ? <Loading /> : step === 1 ? <StepYou d={d} /> : step === 2 ? <StepConnect d={d} pin={pin} /> : step === 3 ? <StepHistory d={d} /> : <StepTry d={d} />}
         </div>
       </div>

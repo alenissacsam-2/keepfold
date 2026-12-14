@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { announce } from '../feedback';
+import { fmt, t, tn } from '../i18n';
 
 export type Call = { client: string; ts: string; lines: number };
 export type Seen = { client: string; calls: Call[]; weekLines: number; weekCalls: number };
@@ -46,11 +47,10 @@ export function useCalls(on = true, ms = 4000): Seen[] | null {
 }
 
 export const hm = (ts: string) => { const t = new Date(ts); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
-export const linesText = (n: number) => `${n} line${n === 1 ? '' : 's'}`;
-export const dayMonth = (ts: string | number | Date) => new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-export const heard = (c: Call) => `${c.client} asked Keepfold at ${hm(c.ts)} and got ${linesText(c.lines)}.`;
+export const dayMonth = (ts: string | number | Date) => fmt.date(ts, { day: 'numeric', month: 'short' });
+export const heard = (c: Call) => tn(c.lines, '{client} asked Keepfold at {time} and got {n} line.', '{client} asked Keepfold at {time} and got {n} lines.', { client: c.client, time: hm(c.ts) });
 export const say = (c: Call) => announce(heard(c));
 
 export const isToday = (ts: string) => new Date(ts).toDateString() === new Date().toDateString();
 /** A call in one line: today's says the time, an older one the day. */
-export const heardWhen = (c: Call) => (isToday(c.ts) ? heard(c) : `${c.client} last asked Keepfold on ${dayMonth(c.ts)} and got ${linesText(c.lines)}.`);
+export const heardWhen = (c: Call) => (isToday(c.ts) ? heard(c) : tn(c.lines, '{client} last asked Keepfold on {day} and got {n} line.', '{client} last asked Keepfold on {day} and got {n} lines.', { client: c.client, day: dayMonth(c.ts) }));
