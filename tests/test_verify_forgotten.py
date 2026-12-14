@@ -260,7 +260,7 @@ def test_cli_clean_says_no_copy_in_these_places_and_never_forgotten_everywhere(v
 
 
 def test_cli_stdin_strips_one_trailing_newline_only(vault):
-    (vault / "p.md").write_text("ab cd\n", encoding="utf-8")
+    (vault / "p.md").write_bytes(b"ab cd")  # exact bytes: write_text is CRLF on Windows
     assert run_cli("--stdin", "--vault", str(vault), text="ab cd\r\n")[0].exit_code == 1
     assert run_cli("--stdin", "--vault", str(vault), text="ab cd\n\n")[0].exit_code == 0
 
