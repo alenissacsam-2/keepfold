@@ -4,6 +4,7 @@ vault holds, read back. A mixin of `keepfold.mcp_server.Keepfold`."""
 from __future__ import annotations
 
 import logging
+import re
 import sqlite3
 import time
 from datetime import UTC, date, datetime, timedelta
@@ -375,16 +376,34 @@ class ReadTools:
         return lambda h: self._day_of(h["id"], notes[h["id"]], paths.get(h["id"])) \
             if h["id"] in notes else ""
 
-    def _as_of(self, q, evs=None) -> str:
+    def _as_of_range(self, as_of: str) -> tuple[str, str] | None:
+        """`keepfold_recall`'s as_of (YYYY-MM-DD, or YYYY-MM for the whole month) as the (lo, hi)
+        days `_as_of` folds over, cut at today as `query.parse` cuts a past range. None: the
+        range is after today, so no line is served for it. Anything else raises invalid."""
+        import calendar
+
+        try:
+            if not isinstance(as_of, str) or not re.fullmatch(r"\d{4}-\d{2}(-\d{2})?", as_of):
+                raise ValueError
+            lo = date.fromisoformat(as_of if len(as_of) == 10 else as_of + "-01")
+        except ValueError:
+            raise invalid("as_of must be a day like 2026-07-15 or a month like 2026-07.") from None
+        hi = lo if len(as_of) == 10 else lo.replace(day=calendar.monthrange(lo.year, lo.month)[1])
+        today = date.fromisoformat(local_day(self._now()))
+        return None if lo > today else (lo.isoformat(), min(hi, today).isoformat())
+
+    def _as_of(self, q, evs=None, day: tuple[str, str] | None = None) -> str:
         """R07: for a question that names a past range ("where did I live in July 2026"), the
         claim lines about its words that held then, as plain lines (wrap them): `claims.
         valid_between` over the me/ pages this client may see (live and `## Past`) and the log,
         folded now; nothing is stored. "" when the question has no range or words of its own,
-        or no line held in the range (so a later line is never served as an earlier fact)."""
+        or no line held in the range (so a later line is never served as an earlier fact). `day`: an
+        explicit (lo, hi) that replaces the question's own range (keepfold_recall's `as_of`)."""
         from keepfold import query as query_mod
         from keepfold.textnorm import WORD_RE, normalize_for_search
 
-        if q is None or q.between is None or q.bare or self._core_only():
+        rng = day or (q.between if q else None)
+        if q is None or rng is None or q.bare or self._core_only():
             return ""
 
         def words(text: str) -> set[str]:
@@ -410,7 +429,7 @@ class ReadTools:
         today = local_day(self._now())
         found = claims.valid_between(rows, claims.written_days(evs if evs is not None
                                                                 else self.log.iter_events()),
-                                     q.lo, q.hi, today)
+                                     *rng, today)
         found = sorted(((len(want & words(claims.bare(r["text"]))), r) for r in found),
                        key=lambda x: (-x[0], x[1]["start"] or "", x[1]["page"]))
         return "\n".join(
@@ -474,7 +493,8 @@ class ReadTools:
 
     def keepfold_recall(self, query: str, limit: int = 8, hops: int = 1, check: bool = False,
                       chats: bool = False, since: str | None = None, until: str | None = None,
-                      source: str | None = None, ctx: Context | None = None) -> dict[str, Any]:
+                      source: str | None = None, as_of: str | None = None,
+                      ctx: Context | None = None) -> dict[str, Any]:
         from keepfold import semantic  # numpy and the model load on first use, not at start
 
         if check:  # G1 Honest Double: check text written as the user against their levels
@@ -482,6 +502,8 @@ class ReadTools:
             if len(query or "") > CHECK_CHARS or len(sentences) > CHECK_SENTENCES:
                 raise invalid(f"check takes at most {CHECK_SENTENCES} sentences and "
                            f"{CHECK_CHARS:,} characters; check the text in parts.")
+        explicit = not check and as_of is not None  # R07: as_of beats the question's range
+        held_day = self._as_of_range(as_of) if explicit else None
         self._refresh_index()
         # a date, an order or a service in the words filters and sorts (keepfold.query); a
         # check is the user's own text, never a search question
@@ -570,7 +592,8 @@ class ReadTools:
             out["next"] = self._next(self._absent(out["searched"], weak, (
                 f'No page has "{gap}"; these hits share only other words. ' if gap else "")
                 + "Try other words" + ("." if chats else " or chats=true.")))
-        if not check and (held := self._as_of(q, evs or None)):
+        if not check and (held := "" if explicit and held_day is None
+                          else self._as_of(q, evs or None, held_day)):
             out["as_of"] = _wrap("as_of", held)  # R07: the lines that held in the range
         if not check and (seen := self._visits(q.topic if q else query, q)):
             out["visits"] = _wrap("visits", "\n".join(seen))  # SEARCH3: no page ids

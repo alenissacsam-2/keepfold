@@ -182,6 +182,9 @@
        ],
        "type": "string"
       },
+      "as_of": {
+       "type": "string"
+      },
       "chats": {
        "default": false,
        "type": "boolean"
@@ -636,6 +639,9 @@
         "chats",
         "harvest"
        ],
+       "type": "string"
+      },
+      "as_of": {
        "type": "string"
       },
       "chats": {
@@ -1380,6 +1386,9 @@
     },
     "inputSchema": {
      "properties": {
+      "as_of": {
+       "type": "string"
+      },
       "chats": {
        "default": false,
        "type": "boolean"
@@ -2045,6 +2054,9 @@
     },
     "inputSchema": {
      "properties": {
+      "as_of": {
+       "type": "string"
+      },
       "chats": {
        "default": false,
        "type": "boolean"
@@ -2689,6 +2701,9 @@
     },
     "inputSchema": {
      "properties": {
+      "as_of": {
+       "type": "string"
+      },
       "chats": {
        "default": false,
        "type": "boolean"
