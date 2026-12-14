@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { State } from '../../Board';
 import { STATE_SHAPE, regionColor } from '../home/model';
 import { useStore } from '../../store';
+import { t } from '../../i18n';
 import { kindWord } from '../search';
 import { dash } from '../store';
 import { bf, bs, setFind, showInBrain } from './host';
@@ -10,7 +11,7 @@ import { fmtFull, kindGroup, modelOf, STATES, stateWord } from './model';
 // The List: the pages in a real table, the most linked first, sortable by a column (a button in its th, with
 // aria-sort). 200 rows, then "Show 200 more". The filters of the rail apply here too.
 type Key = 'page' | 'topic' | 'kind' | 'state' | 'links' | 'next';
-const COLS: [Key, string][] = [['page', 'Page'], ['topic', 'Topic'], ['kind', 'Kind'], ['state', 'State'], ['links', 'Links'], ['next', 'Next refresh']];
+const COLS: [Key, string][] = [['page', t('Page')], ['topic', t('Topic')], ['kind', t('Kind')], ['state', t('State')], ['links', t('Links')], ['next', t('Next refresh')]];
 const STEP = 200;
 
 export default function List() {
@@ -40,11 +41,11 @@ export default function List() {
   }, [m, f, sort]);
   if (!m) return null;
   const q = f.q.trim();
-  const empty = !m.home.pages.length ? 'No pages yet. Run /keepfold learn in Claude to start one.' : q ? `No pages match "${q}". Clear the search, or turn a kind or state back on.` : 'No pages match. Turn a kind or state back on.';
+  const empty = !m.home.pages.length ? t('No pages yet. Run /keepfold learn in Claude to start one.') : q ? t('No pages match "{q}". Clear the search, or turn a kind or state back on.', { q }) : t('No pages match. Turn a kind or state back on.');
   return (
     <div className="brain-list" id="table">
       <table>
-        <caption>Most linked</caption>
+        <caption>{t('Most linked')}</caption>
         <thead>
           <tr>
             {COLS.map(([k, word]) => (
@@ -70,11 +71,11 @@ export default function List() {
           })}
         </tbody>
       </table>
-      {!rows.length && <p className="hempty">{empty}{q && m.home.pages.length > 0 && <> <button type="button" className="btn btn-secondary" onClick={() => setFind('')}>Clear search</button></>}</p>}
+      {!rows.length && <p className="hempty">{empty}{q && m.home.pages.length > 0 && <> <button type="button" className="btn btn-secondary" onClick={() => setFind('')}>{t('Clear search')}</button></>}</p>}
       {rows.length > shown && (
         <p className="brain-more">
-          <button type="button" className="btn btn-secondary" onClick={() => setShown((n) => n + STEP)}>Show 200 more</button>
-          <span className="tabular">{(rows.length - shown).toLocaleString('en')} more</span>
+          <button type="button" className="btn btn-secondary" onClick={() => setShown((n) => n + STEP)}>{t('Show 200 more')}</button>
+          <span className="tabular">{t('{n} more', { n: rows.length - shown })}</span>
         </p>
       )}
     </div>

@@ -1,4 +1,5 @@
-import { fmtDay, plural, STATE_WORD } from '../home/model';
+import { fmtDay, STATE_WORD } from '../home/model';
+import { t, tn } from '../../i18n';
 import type { Home, Page } from '../store';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -8,8 +9,8 @@ import type { Home, Page } from '../store';
 export const STATES = ['solid', 'learning', 'needs_refresh', 'unverified', 'not_started'] as const;
 export const STATE_GLYPH: Record<string, string> = { solid: 'solid', learning: 'half', needs_refresh: 'refresh', unverified: 'ring', not_started: 'empty' };
 export const stateWord = (s: string | null | undefined) => (s ? STATE_WORD[s] ?? s : '');
-export const KGROUPS: [string, string][] = [['concept', 'Concepts'], ['note', 'Notes'], ['project', 'Projects'], ['decision', 'Decisions'],
-  ['chat', 'Chats'], ['youtube', 'YouTube'], ['person', 'People'], ['other', 'Other']];
+export const KGROUPS: [string, string][] = [['concept', t('Concepts')], ['note', t('Notes')], ['project', t('Projects')], ['decision', t('Decisions')],
+  ['chat', t('Chats')], ['youtube', 'YouTube'], ['person', t('People')], ['other', t('Other')]];
 
 export type Lobe = { id: string; title: string; kind: string; count: number; slot?: number; archive?: boolean; [k: string]: any };
 export type Brain3 = {
@@ -80,24 +81,24 @@ export const enginePages = (m: Model) => m.home.pages.map((p) => ({
 }));
 
 export const siteWords = (n: { category?: string; visits?: number; private?: boolean }): string[] =>
-  ['Website', String(n.category || 'other').replace(/-/g, ' '), plural(+(n.visits ?? 0), 'visit')].concat(n.private ? ['private'] : []);
+  [t('Website'), String(n.category || 'other').replace(/-/g, ' '), tn(+(n.visits ?? 0), '{n} visit', '{n} visits')].concat(n.private ? [t('private')] : []);
 
 /** The outline's regions. */
-export const REGIONS: [string, string][] = [['topic', 'Topics'], ['domain', 'Study subjects'], ['group', 'Routines, projects and the rest'], ['archive', 'Unsorted chats']];
+export const REGIONS: [string, string][] = [['topic', t('Topics')], ['domain', t('Study subjects')], ['group', t('Routines, projects and the rest')], ['archive', t('Unsorted chats')]];
 export const regionOf = (l: Lobe) => (l.archive ? 'archive' : l.kind === 'topic' || l.kind === 'domain' ? l.kind : 'group');
 
 /** The Unsorted chats ring: two parts that add up to it, coding kept apart. */
 export function ringWords(h: Home): string {
   const r = h.ring;
   if (!r) return '';
-  return `Unsorted chats: ${r.waiting + r.no_topic}. Waiting for you: ${r.waiting}. No topic yet: ${r.no_topic}. Coding sessions are kept apart: ${r.coding}.`;
+  return t('Unsorted chats: {total}. Waiting for you: {waiting}. No topic yet: {none}. Coding sessions are kept apart: {coding}.', { total: r.waiting + r.no_topic, waiting: r.waiting, none: r.no_topic, coding: r.coding });
 }
 
 /** The legend's lines for a mode and a stem (the old dashboard script's renderLegend). */
 export const MODE_LINES: Record<string, string> = {
-  activity: 'A halo marks a page saved or changed in the last 7 days.',
-  mastery: 'Concepts take their state; study topics are tinted from Needs refresh to Solid; other topics are grey.',
-  growth: 'Pages appear month by month, dated by the source, not by when it was saved.',
+  activity: t('A halo marks a page saved or changed in the last 7 days.'),
+  mastery: t('Concepts take their state; study topics are tinted from Needs refresh to Solid; other topics are grey.'),
+  growth: t('Pages appear month by month, dated by the source, not by when it was saved.'),
 };
 
 export function decode(b64: string, kind: 'f32' | 'u16'): Float32Array | Uint16Array {

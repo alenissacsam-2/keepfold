@@ -3,6 +3,7 @@ import { Toolbar } from '@base-ui/react/toolbar';
 import { useCallback, useId } from 'react';
 import Button from '../../Button';
 import { useStore } from '../../store';
+import { t } from '../../i18n';
 import { useLayer } from '../layers';
 import { bs, closeLook, engine, look, setStyle } from './host';
 
@@ -49,7 +50,7 @@ function Row({ f, style }: { f: any; style: Record<string, any> }) {
       <div className="look-row">
         <label className="look-label" htmlFor={id}>{f.label}</label>
         <select id={id} className="look-select" aria-describedby={help} value={at < 0 ? '' : String(at)} onChange={(e) => setStyle({ [f.key]: opts[+e.target.value][0] })}>
-          {at < 0 && <option value="" disabled>Custom</option>}
+          {at < 0 && <option value="" disabled>{t('Custom')}</option>}
           {opts.map(([, word], i) => <option key={i} value={String(i)}>{word}</option>)}
         </select>
         {f.help && <p className="look-help" id={help}>{f.help}</p>}
@@ -73,15 +74,15 @@ export default function LookButton() {
   const pid = useId();
   return (
     <Popover.Root open={open} onOpenChange={(o, d) => { if (o) look.set({ open: true, from: document.activeElement as HTMLElement }); else if (d.reason !== 'escape-key') closeLook(); }}>
-      <Toolbar.Button render={<Popover.Trigger />} className="tb-btn" aria-keyshortcuts="L" title="Change how the brain looks (L in the brain)">Look</Toolbar.Button>
+      <Toolbar.Button render={<Popover.Trigger />} className="tb-btn" aria-keyshortcuts="L" title={t('Change how the brain looks (L in the brain)')}>{t('Look')}</Toolbar.Button>
       <Popover.Portal>
         <Popover.Positioner className="look-pos" side="bottom" align="end" sideOffset={8} collisionPadding={8}>
           <Popover.Popup className="look" finalFocus={() => { const f = look.get().from; return f && f.isConnected ? f : true; }}>
-            <Popover.Title className="look-title">Look</Popover.Title>
+            <Popover.Title className="look-title">{t('Look')}</Popover.Title>
             <div className="look-row">
-              <label className="look-label" htmlFor={pid}>Presets</label>
+              <label className="look-label" htmlFor={pid}>{t('Presets')}</label>
               <select id={pid} className="look-select" value={cur < 0 ? '' : String(cur)} onChange={(e) => setStyle(full(presets[+e.target.value]))}>
-                {cur < 0 && <option value="" disabled>Custom</option>}
+                {cur < 0 && <option value="" disabled>{t('Custom')}</option>}
                 {presets.map((p, i) => <option key={p.id ?? i} value={String(i)}>{p.label}</option>)}
               </select>
             </div>
@@ -91,7 +92,7 @@ export default function LookButton() {
                 {schema.filter((f) => f.group === g).map((f) => <Row key={f.key} f={f} style={style} />)}
               </fieldset>
             ))}
-            <Button variant="quiet" onClick={() => setStyle(Object.assign({}, CB.DEFAULT_STYLE))}>Reset</Button>
+            <Button variant="quiet" onClick={() => setStyle(Object.assign({}, CB.DEFAULT_STYLE))}>{t('Reset')}</Button>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

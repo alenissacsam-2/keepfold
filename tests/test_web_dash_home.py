@@ -651,7 +651,7 @@ def test_help_renders_the_commands_table_with_a_copy_button_and_a_cell_keeps_its
 def test_the_keyboard_list_in_help_is_the_one_keymap_the_shell_keeps(tmp_path, url):
     # the four global lines here, and the Brain section (D2) in brain/keys.ts: the one list
     keys = (ROOT / "web" / "src" / "dash" / "keys.ts").read_text(encoding="utf-8") + (ROOT / "web" / "src" / "dash" / "brain" / "keys.ts").read_text(encoding="utf-8")
-    want = re.findall(r"\{ k: ('[^']*'|`[^`]*`), t: ('(?:[^'\\]|\\.)*'|\"[^\"]*\")(?:, aria: '[^']*')? \}", keys)
+    want = re.findall(r"\{ k: (?:t\()?('[^']*'|`[^`]*`)\)?, t: (?:t\()?('(?:[^'\\]|\\.)*'|\"[^\"]*\")\)?(?:, aria: '[^']*')? \}", keys)
     assert len(want) == 11
     out = run(tmp_path, url, [until(HOME), *tab_to_help(), E("keys", "[...document.querySelectorAll('.help h3 + ul li')].map((li) => [li.querySelector('kbd').textContent, li.textContent])"), E("n", "document.querySelectorAll('[role=tab]').length")], init=app())
     v = out["by"]

@@ -1,7 +1,8 @@
 import { ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useStore } from '../../store';
-import { plural, regionColor } from '../home/model';
+import { t, tn } from '../../i18n';
+import { regionColor } from '../home/model';
 import { dash } from '../store';
 import { bs, choose, chooseSite, focusLobe } from './host';
 import { modelOf, REGIONS, regionOf, topPagesOf } from './model';
@@ -26,16 +27,16 @@ export default function Outline() {
       const ls = lobes.filter((l) => regionOf(l) === r);
       if (!ls.length) continue;
       out.push({ key: `region:${r}`, level: 1, cls: 'region', label: word, aria: '', n: ls.reduce((a, l) => a + l.count, 0), kids: ls.map((l) => ({
-        key: l.id, level: 2, cls: 'lobe', label: l.title, aria: `${l.title}, ${plural(l.count, 'page')}`, n: l.count, swatch: regionColor(m.home, l.id) ?? 'var(--color-ink-soft)',
+        key: l.id, level: 2, cls: 'lobe', label: l.title, aria: `${l.title}, ${tn(l.count, '{n} page', '{n} pages')}`, n: l.count, swatch: regionColor(m.home, l.id) ?? 'var(--color-ink-soft)',
         kids: (built.current.has(l.id) ? topPagesOf(m, l.id, 20) : []).map((p) => ({ key: p.id, level: 3, cls: 'page', label: p.title, aria: '', n: 0, kids: [] })),
       })) });
     }
     const st = m.blob.stem;
     if (st && st.shown && Array.isArray(st.sites)) {
       const visits = (x: any[]) => +x[2] || 0;
-      out.push({ key: 'region:browsing', level: 1, cls: 'region', label: 'Browsing', aria: '', n: st.shown, kids:
+      out.push({ key: 'region:browsing', level: 1, cls: 'region', label: t('Browsing'), aria: '', n: st.shown, kids:
         st.sites.filter(Array.isArray).sort((a, b) => visits(b) - visits(a) || String(a[0]).localeCompare(String(b[0]))).slice(0, 20).map((x) => ({
-          key: 'site:' + x[0], level: 2, cls: 'page site', label: String(x[0]), aria: `${x[0]}, website, ${plural(visits(x), 'visit')}`, n: visits(x), kids: [] })) });
+          key: 'site:' + x[0], level: 2, cls: 'page site', label: String(x[0]), aria: `${x[0]}, ${t('website')}, ${tn(visits(x), '{n} visit', '{n} visits')}`, n: visits(x), kids: [] })) });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -102,9 +103,9 @@ export default function Outline() {
   if (!m || !m.blob) return null;
   return (
     <div className="outline-box">
-      <button type="button" className="chip" id="all-lobes" aria-pressed={!lobe} onClick={() => focusLobe(null)}>All topics</button>
-      <ul className="outline" id="outline" role="tree" aria-label="Outline" ref={ul} onKeyDown={keydown}>{tree.map(item)}</ul>
-      {!tree.length && <p className="hempty">No topics yet. Pages you save gather into topics here.</p>}
+      <button type="button" className="chip" id="all-lobes" aria-pressed={!lobe} onClick={() => focusLobe(null)}>{t('All topics')}</button>
+      <ul className="outline" id="outline" role="tree" aria-label={t('Outline')} ref={ul} onKeyDown={keydown}>{tree.map(item)}</ul>
+      {!tree.length && <p className="hempty">{t('No topics yet. Pages you save gather into topics here.')}</p>}
     </div>
   );
 }
