@@ -188,7 +188,7 @@ def test_real_files_metadata():
     assert list(load("en")) == ["@meta"] and load("en")["@meta"]["coverage"] == "partial"
     for code in ("hi", "ml"):
         t = load(code)
-        assert t["@meta"]["coverage"] == ("full" if len(t) > 1 else "partial")
+        assert t["@meta"]["coverage"] == "full" and len(t) > 1  # G19 done bar 3
     assert load("hi")["@meta"]["plural_one"] == [0, 1]
     assert load("ml")["@meta"]["plural_one"] == [1]
 

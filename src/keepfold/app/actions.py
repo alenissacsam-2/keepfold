@@ -517,8 +517,8 @@ def import_preview(job, source: str, path: Path, root: Path | None = None) -> di
         if voice_memos.load_transcriber() is None:  # asked at Check; nothing downloads unasked
             return {"ok": False, "kind": "import-preview", "need": "voice", "found": 0,
                     "lines": ["Needs the local speech model (~150 MB). Install?"],
-                    "note": "It transcribes on this computer: your recordings never leave it, "
-                            "and nothing is downloaded until you click Install."}
+                    "note": t("It transcribes on this computer: your recordings never leave it, "
+                            "and nothing is downloaded until you click Install.")}
     if kind in TIERED:
         # C2: the page asks the tier before Import, starting from the last choice or default
         v = _vault(root)

@@ -313,7 +313,6 @@ IN_SCOPE = ["desktop.py", "status.py", "wizard.py", "routes/setup.py", "actions.
 FIELDS = {"label", "value", "detail", "note", "action", "tradeoff", "title", "text"}
 WRAPS = {"t", "tn", "tc"}
 SINKS = {"item", "MenuAction", "send", "notify", "_notify_mac", "_notify_linux"}  # tray, toasts
-STRICT_MAX = 20
 
 # (module, the start of the literal) -> why it is not a UI string
 ALLOW = {
@@ -323,8 +322,6 @@ ALLOW = {
     ("wizard.py", "The best answers."): "MODELS source text; wizard.models() words it",
     ("wizard.py", " GB of"): "hardware() caches the English label; hardware_label() words it",
     ("wizard.py", "memory size unknown"): "hardware() caches the English label (as above)",
-    ("actions.py", "It transcribes on this computer"): "import preview note: outside S2 "
-                                                         "(only APP_FIX there); flip in Q1",
 }
 
 
@@ -373,9 +370,7 @@ def untranslated() -> list[tuple[str, int, str]]:
 def test_no_ui_literal_is_left_in_the_in_scope_modules():
     left = untranslated()
     report = "\n".join(f"{rel}:{line}: {s[:70]!r}" for rel, line, s in left)
-    if len(ALLOW) < STRICT_MAX:
-        assert not left, f"wrap these in t/tn/tc, or allow them with a reason:\n{report}"
-    print(f"literal check in report mode ({len(left)} left):\n{report}")
+    assert not left, f"wrap these in t/tn/tc, or allow them with a reason:\n{report}"
 
 
 def test_the_literal_check_sees_a_bare_literal(tmp_path, monkeypatch):
