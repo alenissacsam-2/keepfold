@@ -1,0 +1,169 @@
+{
+  "sessions": [
+    {
+      "messages": [
+        {
+          "role": "user",
+          "content": "I am Asha, a second-year CS student. My databases exam is on 12 March.",
+          "id": "01M9T2KSJ9PG140A1PFRRVAAMW",
+          "created_at": "2026-12-14T10:47:12.713192Z",
+          "persisted_at": null,
+          "discrete_memory_extracted": "f"
+        },
+        {
+          "role": "assistant",
+          "content": "Noted. Do you want revision reminders?",
+          "id": "01M9T2KSJ9PG140A1PFRRVAAMX",
+          "created_at": "2026-12-14T10:47:12.713320Z",
+          "persisted_at": null,
+          "discrete_memory_extracted": "f"
+        },
+        {
+          "role": "user",
+          "content": "Yes, but only in the evening; I study best after 7 pm.",
+          "id": "01M9T2KSJ9PG140A1PFRRVAAMY",
+          "created_at": "2026-12-14T10:47:12.713369Z",
+          "persisted_at": null,
+          "discrete_memory_extracted": "f"
+        }
+      ],
+      "memories": [
+        {
+          "id": "mem-asha-pref",
+          "text": "Asha studies best after 7 pm.",
+          "session_id": null,
+          "user_id": "asha",
+          "namespace": "demo",
+          "last_accessed": "2026-12-14T10:47:12.713392Z",
+          "created_at": "2026-12-14T10:47:12.713394Z",
+          "updated_at": "2026-12-14T10:47:12.713396Z",
+          "pinned": false,
+          "access_count": 0,
+          "topics": [
+            "study",
+            "preference"
+          ],
+          "entities": [
+            "Asha"
+          ],
+          "memory_hash": null,
+          "discrete_memory_extracted": "f",
+          "memory_type": "semantic",
+          "persisted_at": null,
+          "extracted_from": null,
+          "event_date": null,
+          "extraction_strategy": "discrete",
+          "extraction_strategy_config": {}
+        },
+        {
+          "id": "mem-asha-exam",
+          "text": "Asha has a databases exam on 12 March.",
+          "session_id": null,
+          "user_id": "asha",
+          "namespace": "demo",
+          "last_accessed": "2026-12-14T10:47:12.713483Z",
+          "created_at": "2026-12-14T10:47:12.713485Z",
+          "updated_at": "2026-12-14T10:47:12.713486Z",
+          "pinned": false,
+          "access_count": 0,
+          "topics": [
+            "exam"
+          ],
+          "entities": [
+            "Asha"
+          ],
+          "memory_hash": null,
+          "discrete_memory_extracted": "f",
+          "memory_type": "episodic",
+          "persisted_at": null,
+          "extracted_from": null,
+          "event_date": "2027-03-12T09:00:00Z",
+          "extraction_strategy": "discrete",
+          "extraction_strategy_config": {}
+        }
+      ],
+      "data": {
+        "course": "CS201"
+      },
+      "context": null,
+      "user_id": "asha",
+      "tokens": 0,
+      "session_id": "asha-s1",
+      "namespace": "demo",
+      "long_term_memory_strategy": {
+        "strategy": "discrete",
+        "config": {}
+      },
+      "ttl_seconds": null,
+      "last_accessed": "2026-12-14T10:47:12Z",
+      "created_at": "2026-12-14T10:47:12Z",
+      "updated_at": "2026-12-14T10:47:12Z",
+      "context_percentage_total_used": null,
+      "context_percentage_until_summarization": null
+    },
+    {
+      "messages": [
+        {
+          "role": "user",
+          "content": "Can you plan my week? The OS assignment is due on Friday.",
+          "id": "01M9T2KSQ7JDS29NGG7WTAAVWV",
+          "created_at": "2026-12-14T10:47:12.871562Z",
+          "persisted_at": null,
+          "discrete_memory_extracted": "f"
+        },
+        {
+          "role": "assistant",
+          "content": "Sure. Two evenings for the OS assignment, one for revision.",
+          "id": "01M9T2KSQ7JDS29NGG7WTAAVWW",
+          "created_at": "2026-12-14T10:47:12.871663Z",
+          "persisted_at": null,
+          "discrete_memory_extracted": "f"
+        }
+      ],
+      "memories": [
+        {
+          "id": "mem-asha-os",
+          "text": "The OS assignment is due on Friday.",
+          "session_id": null,
+          "user_id": "asha",
+          "namespace": "demo",
+          "last_accessed": "2026-12-14T10:47:12.871700Z",
+          "created_at": "2026-12-14T10:47:12.871704Z",
+          "updated_at": "2026-12-14T10:47:12.871706Z",
+          "pinned": true,
+          "access_count": 0,
+          "topics": [
+            "deadline"
+          ],
+          "entities": [
+            "Asha"
+          ],
+          "memory_hash": null,
+          "discrete_memory_extracted": "f",
+          "memory_type": "episodic",
+          "persisted_at": null,
+          "extracted_from": null,
+          "event_date": null,
+          "extraction_strategy": "discrete",
+          "extraction_strategy_config": {}
+        }
+      ],
+      "data": {},
+      "context": null,
+      "user_id": "asha",
+      "tokens": 0,
+      "session_id": "asha-s2",
+      "namespace": "demo",
+      "long_term_memory_strategy": {
+        "strategy": "discrete",
+        "config": {}
+      },
+      "ttl_seconds": null,
+      "last_accessed": "2026-12-14T10:47:12Z",
+      "created_at": "2026-12-14T10:47:12Z",
+      "updated_at": "2026-12-14T10:47:12Z",
+      "context_percentage_total_used": null,
+      "context_percentage_until_summarization": null
+    }
+  ]
+}

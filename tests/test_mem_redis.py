@@ -13,8 +13,9 @@ from keepfold import mem_redis, memrec
 from keepfold.memrec import Record, Report
 
 FIX = Path(__file__).parent / "fixtures" / "memimport" / "redis"
+# real_*: Redis Agent Memory Server (redislabs/agent-memory-server), working memory only
 CASES = ("search_page.json", "product_list.json", "working_memory.json", "sessions.json",
-         "memories.jsonl", "poisoned.json")
+         "memories.jsonl", "poisoned.json", "real_working_memory.json")
 
 
 def run(obj: Any, tmp_path: Path, name: str = "x.json") -> tuple[list[Record], Report]:

@@ -30,3 +30,10 @@ checked against a real export.
   item), `meta.json`; no `threads.json`.
 - `poisoned.json`: instructions in a fact, a summary, an entity name and attributes. They must come
   through as plain data.
+
+## Real export (layer 2): skipped, 14 Dec 2026
+
+No real-system fixture.
+Zep and Graphiti need a graph database (Neo4j, FalkorDB) plus an LLM and an embedder to store
+anything; there is no local OpenAI-compatible endpoint here and no key or cloud account may be used,
+so nothing was pulled or run. The user-node rule (label `User` or `user_node_uuid`) stays unverified.
