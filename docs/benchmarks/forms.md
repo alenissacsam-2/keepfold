@@ -48,10 +48,36 @@ pass^5 in percent, 24 worlds. Per form: 8 to 40 questions per stratum (S1 16, S2
 
 The run sheet expected `ml-mlym` and `hi-roman` to be the two weakest. The data does not say that, so we correct it:
 
-- **`ml-roman` is the weakest** pooled: 51.0 against 59.9 over all forms, 8.9 points below. It is the lowest or tied lowest in S1 (68.8, against 100.0 in English), S3 (57.5), S17 (0.0) and S18 (56.2). A likely cause is that Malayalam typed in English letters has no fixed spelling; we have not tested it.
+- **`ml-roman` is the weakest** pooled: 51.0 against 59.9 over all forms, 8.9 points below. It is the lowest or tied lowest in S1 (68.8, against 100.0 in English), S3 (57.5), S17 (0.0) and S18 (56.2). We tested the guess that Malayalam typed in English letters has no fixed spelling (see Since S05): within a world it does not drift, and most of this form's gap is forgotten pages and the S5 and S9 frame-word cells, not spelling.
 - **`en` and `zh-hani` tie for second-weakest** at 58.5, 1.4 below the mean, which is inside the noise.
 - `ml-mlym` is the **highest** pooled (65.0), because of S5 (62.5), S2 (35.0), S10 (93.8) and S17 (30.0). Those are strata with few questions and low scores elsewhere, so we do not read it as Malayalam script being easy. In S1 recall it is the second-lowest (81.2).
 - `hi-roman` is 63.5 pooled, but holds two of the worst single cells: S5 not found 0.0 and S9 provenance 6.2. `zh-hani` holds S9 at 0.0 and S4 at 25.0, the lowest in that stratum.
+
+## Since S05: what we found in the weakest cells, and what we fixed
+
+We reran Keepfold only (dataset v4 dev, 24 worlds, 5 runs, 1 ingest, pass^5, offline `bm25`, the same pooling as above) after tracing the failures in the `ml-roman` and `hi-roman` worlds one question at a time. The rivals were not re-run; their rows above are the S05 ones. The result file is 157 MB, so it is not committed; the scored cells are in [forms/keepfold-after-s05.json](forms/keepfold-after-s05.json), in the shape of `rivals/scores-24w.json`.
+
+| Keepfold, pooled | en | hi-deva | hi-roman | ml-mlym | ml-roman | zh-hani | all forms |
+|---|---|---|---|---|---|---|---|
+| S05 | 58.5 | 63.0 | 63.5 | 65.0 | 51.0 | 58.5 | 59.9 |
+| since S05 | 58.5 | 63.0 | 67.0 | 65.0 | 53.5 | 58.5 | 60.9 |
+
+| cell | S05 | since S05 |
+|---|---|---|
+| hi-roman S5 not found | 0.0 | 43.8 |
+| ml-roman S5 not found | 6.2 | 37.5 |
+| hi-roman S9 provenance | 6.2 | 25.0 |
+| ml-roman S9 provenance | 18.8 | 37.5 |
+
+No other cell moved: every other cell of the 12 strata in the 6 forms is identical to S05, so nothing regressed (the run is deterministic on these cells; the noise margin of about 3 points did not come into play). `en`, `hi-deva`, `ml-mlym` and `zh-hani` are unchanged to the decimal. `ml-roman` is still the lowest pooled form, now 53.5 against 60.9 over all forms.
+
+**The spelling-drift guess was wrong.** We checked it on two `ml-roman` worlds (1 and 3): a word's spelling does not drift, and of the 56 and 59 query words that no page holds, 0 and 1 are met by sound (`phw`). They are inflections ("evideya" for "evide") and English words, not respellings. The causes we did find, by question:
+
+1. **A forget removes the page that held the answer (S1, S18, S2, S3, S17; most of the `ml-roman` gap).** A "forget my storage cabinet code" event removes every chat page that says that phrase. A lesson session says it ("this step comes from my storage cabinet code, which I told you earlier"), and in some worlds the same session also carries an unrelated fact (the dog's name, the laptop). That fact is gone, so the question cannot pass. All 5 `ml-roman` S1 misses in the 4 worlds (16 questions, 68.8) are this, with the answer in no stored page; none is a retrieval miss. Simulating the forget events over the dataset text, the questions in S1, S2, S3, S4, S5, S17 and S18 whose answer sits only in a removed session are: `ml-roman` 26 of 128 (S18 8, S2 6, S1 5, S3 5, S17 2), `zh-hani` 25, `en` 20, `hi-roman` 17, `hi-deva` 15, `ml-mlym` 13. So the weakest form is partly bad luck of where the generator put the slots, and this is how the adapter's forget matches a subject (a page that says it), not a Roman spelling matter. We did not change the adapter: the rivals run the same events, and changing the rule for Keepfold alone would not be a fair comparison.
+2. **Romanised frame words counted as evidence (S5 and S9, fixed).** `semantic.ROMAN_FRAME` lists the question frame of Hinglish and Manglish ("kya hai", "entha ennu parayamo"). The weak-match check (`weak_word`) still (a) let a frame word in a chat page's title end the check, because such a page is titled with its first words ("Ente roommate ..."), and (b) weighed a frame word held by few pages as rare. A question about a mother's or a cat's name, whose content words no page holds, read as answerable. Frame words now weigh 0 and end no title escape, and `sakte` ("can you") joined the list. The provenance check (`origin.web_paste`) needed half of all the question's words inside the pasted quote, frame words included, so a long question ("Aap bata sakte ho ki hostel ki fees kya hai") never matched a quote that held every content word; it now counts content words, with the two-word floor unchanged. S9's assistant-stated half is 0 by design, so S9 tops out near 50 here.
+3. **Left as they were.** S17 (0.0 in `ml-roman`) is the cue-trigger gap that a keyword arm cannot bridge, as designed. S2 (10 to 35 in every form): as far as we saw, chat text is not stamped with the day a "kal" or "naale" meant (`dates.pin` does it for claim lines), so a relative date in a chat never becomes an ISO date; this is the largest lever left in every form, not specific to Roman letters. S3 in `ml-roman` (57.5): in about 10 of its 17 misses (1 run, 4 worlds, before the fixes) the older value's page outranks the newer one because the question repeats the old sentence's words ("ente veedu") and the newer one says it another way ("shift aayi, ippo avide aanu veedu"); there is no update cue for Roman Malayalam in chats, and the English recency cue (`_CURRENT`) lists English words only. We tried no fix: by our estimate the 30% recency boost would not flip those ranks (the older page scored 1.0 against 0.47 to 0.58). Still-missed S5 cells are real near misses (a "driving licence" date for a "passport" question, a "hostel room number" for "desk number") or words in nearly every page ("mummy").
+
+Not fixed, and not tested: a Malayalam suffix stripper, which would also make "ammayude" meet "ammayodum" and so turn S5 answers back into hits.
 
 ## Where we lose
 
