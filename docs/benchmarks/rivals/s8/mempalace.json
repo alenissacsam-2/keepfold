@@ -1,0 +1,17 @@
+{
+ "system": "mempalace",
+ "version": "3.12.0",
+ "probe_works": true,
+ "files_before": [
+  "palace/chroma.sqlite3"
+ ],
+ "served_before": true,
+ "served_after": false,
+ "exported_after": false,
+ "files_after_live": [
+  "palace/chroma.sqlite3"
+ ],
+ "files_after_closed": [
+  "palace/chroma.sqlite3"
+ ]
+}

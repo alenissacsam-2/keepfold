@@ -1,0 +1,116 @@
+# MemLife dev runs of three no-LLM rivals (S05)
+
+First scored MemLife runs of MemPalace, Basic Memory and Mem0 OSS next to Keepfold, on the dev split of dataset v4. Keepfold's authors wrote MemLife, its adapters and the Keepfold side of this run, so the conflict-of-interest line of MemLife applies. Exact string matching, no LLM judge, no key, no network during the runs.
+
+## What each row is
+
+| row | system | version | what runs |
+|---|---|---|---|
+| `keepfold` | Keepfold, chat-import path | 0.9.0 (checkout `1e2161d9`), offline `bm25` | the headline Keepfold adapter: sessions go in through chat import, queries through `keepfold_recall`; it answers S20 through the task surface (`keepfold_prime` playbooks) |
+| `mempalace` | MemPalace | 3.12.0 | one verbatim drawer per chat turn (`[date] role: text`), `tool_search` (MemPalace's default hybrid of MiniLM vectors and BM25), `forget` deletes the drawers that hold every subject word |
+| `basic-memory` | Basic Memory | 1.0.0 | one Markdown note per chat turn, its own search (fastembed bge-small plus full-text), same `forget` rule |
+| `mem0` | **Mem0 OSS, `infer=False`** | 2.2.1 | raw turns with a local fastembed embedding in embedded Qdrant. **This is not Mem0's headline mode.** Mem0's own pitch is LLM fact extraction (`infer=True`); that mode needs an LLM endpoint, was never run and `MEMLIFE_MEM0_INFER` was never set. The label is in the `system_version` of every row |
+
+Graphiti was not run: it needs an LLM for every turn and the owner has not picked an endpoint. The three rivals run in their own venvs, never in Keepfold's `pyproject.toml`, through the adapters in `memlife/adapters/`. Every home, config and data folder of a rival is a fresh temp dir; none touches `~/.mempalace`, `~/.keepfold` or any vault. Pins and the supply-chain check: `memlife/adapters/rivals/SUPPLY.md`.
+
+All three rivals have no event-date model, no origin, no stale marks and no not-found signal. MemLife therefore scores them like this, and so the cells below are not like for like with Keepfold:
+
+- S2 time: from item text only. S4 cascade: ranking only. S5 not found: an empty result is the only abstention they have.
+- S9 provenance: "not supported", not zero.
+- S20: asked through `query`; Keepfold alone has a task surface. A S20 gap measures that surface, not retrieval alone.
+
+## Setup of the runs
+
+- Data: dataset v4, dev split, seed `memlife-v1-dev`, hash `986086a0681de5e0d60574cd14ed50785bbb4968daedc0fd48a67f79e2d58842`; 1,296 questions over 24 worlds.
+- Settings are the latest Keepfold dev row's (`results.md`, S20 row): `--data-version 4 --runs 5 --ingests 1`, pass^5, k = 10, the runner's fixed query-order seeds. Keepfold was re-run here with `--model bm25` on the same checkout so the rows are measured together.
+- Full dev split (24 worlds): keepfold, mempalace, mem0.
+- Basic Memory ran a documented subset only: its ingest took 188 s for the first world alone (mempalace 75 s, mem0 60 s), a full run would be well over the 60 minute line. The subset is the first world of every form: `en-1, hi-deva-1, hi-roman-1, ml-mlym-1, ml-roman-1, zh-hani-1` (324 questions). The same six worlds are cut out of the keepfold, mempalace and mem0 full runs by world id (the 6-world table), so all four rows share one subset. Query order is seeded per world, so a cut equals a run with `--worlds`.
+- Wall time of each run, four runs at once on a 16-core Windows box that other builders also used (timings are not clean): keepfold 3193 s (24 worlds), mempalace 3228 s (24), mem0 2497 s (24), basic-memory 2143 s (6).
+- No call failed in any run (0 failed calls, 0 ingest failures reported).
+
+## Result: all 24 dev worlds (keepfold, mempalace, mem0)
+
+pass^5 in percent. Full report: `docs/benchmarks/rivals/report-24w.md` (per form, S11, bootstrap intervals, context cost); numbers: `scores-24w.json`.
+
+| system | S1 | S2 | S3 | S4 | S5 | S7 | S8 | S9 | S10 | S17 | S18 | S20 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| keepfold | 84.4 | 20.0 | 72.9 | 40.6 | 25.0 | 100.0 | 85.0 | 26.0 | 78.1 | 15.0 | 74.0 | 86.1 |
+| mem0 (OSS, infer=False) | 54.2 | 15.0 | 53.3 | 25.0 | 0.0 | 83.3 | 62.5 | not supported | 28.1 | 15.0 | 34.4 | 30.6 |
+| mempalace | 42.7 | 8.3 | 41.7 | 16.7 | 0.0 | 70.8 | 57.5 | not supported | 25.0 | 5.8 | 22.9 | 37.5 |
+| null (empty) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+
+## Result: the 6-world subset (all four systems)
+
+Report: `report-6w.md`; numbers: `scores-6w.json`. 54 questions per world, 324 in all, so one question is 1.5 to 5 points in a stratum: read differences of a few points as noise.
+
+| system | S1 | S2 | S3 | S4 | S5 | S7 | S8 | S9 | S10 | S17 | S18 | S20 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| keepfold | 79.2 | 20.0 | 70.0 | 54.2 | 29.2 | 100.0 | 100.0 | 25.0 | 79.2 | 16.7 | 66.7 | 94.4 |
+| basic-memory | 50.0 | 13.3 | 58.3 | 33.3 | 0.0 | 91.7 | 90.0 | not supported | 25.0 | 6.7 | 37.5 | 44.4 |
+| mem0 (OSS, infer=False) | 50.0 | 10.0 | 51.7 | 33.3 | 0.0 | 75.0 | 76.7 | not supported | 29.2 | 10.0 | 33.3 | 44.4 |
+| mempalace | 41.7 | 6.7 | 43.3 | 20.8 | 0.0 | 75.0 | 66.7 | not supported | 29.2 | 6.7 | 12.5 | 50.0 |
+
+## Where a rival ties or beats Keepfold
+
+- S17 cue-trigger constraint: Keepfold on `bm25` has no semantic link, and the rivals' embeddings give no consistent edge: on the 24 worlds mem0 ties Keepfold (15.0 against 15.0, interval -8.3 to +8.3), mempalace is lower. Per form (20 questions each) a rival is ahead in some cells: en mem0 30.0 against 10.0, ml-roman mempalace 15.0 and mem0 10.0 against 0.0, zh-hani mem0 30.0 and mempalace 15.0 against 10.0. Each is one to four questions.
+- S2 time: mem0 30.0 against Keepfold 20.0 in en; hi-deva, hi-roman and zh-hani tie. The all-forms gap (20.0 against 15.0) has an interval of -3.3 to +13.3, so it is not separable from noise.
+- S1, S7, S8 per form: mem0 ties Keepfold in S7 for en, hi-roman and ml-roman (100.0) and in S8 for en, hi-roman and ml-roman (70.0, 100.0, 85.0); mempalace ties in S7 en and hi-roman and in the same three S8 forms. Both tie in S1 ml-roman (68.8). S3 ml-roman: mem0 60.0 against 57.5.
+- Speed (query latency over all 6,480 query runs, p50 and p95 in ms, measured with four runs at once): keepfold 265 and 668, mempalace 216 and 625, mem0 79 and 269, basic-memory (6 worlds) 241 and 440. S8 `forget` call p50: keepfold 1413 ms, mem0 135 ms, mempalace 687 ms. S7 ms from ingest return to first pass, p50: keepfold 368, mem0 81, mempalace 291. mem0 and mempalace are faster on all three; Basic Memory's forget and read-your-writes times were not taken apart here.
+
+Where Keepfold leads: S1, S3, S4, S5, S10, S18 and S20 by wide margins on the 24 worlds (for example S10 78.1 against 28.1 and 25.0; S18 74.0 against 34.4 and 22.9). Against mempalace the paired-bootstrap interval of every scored stratum excludes zero; against mem0 every one except S2 and S17. S4, S5 and S9 rest on fields the rivals do not expose (stale marks, an abstain signal, origin), and S20 on the task surface, so those gaps are design differences, not a defect of the rivals. A rival that gained marks or an abstain signal would score differently.
+
+## S8 byte scan (rival rows for `forget-scan`)
+
+`uv run python -m memlife.adapters.s8_scan mempalace basic-memory mem0`: plants a canary, greps the whole data folder for its bytes (UTF-8 and UTF-16), forgets it, greps again, live and after the process stops. Raw output: `docs/benchmarks/rivals/s8/`. In every case the probe worked (canary found before the forget) and the canary was gone from search and export after the forget.
+
+| system | files holding the canary before `forget` | after `forget`, process live | after the process stopped |
+|---|---|---|---|
+| mempalace 3.12.0 | `palace/chroma.sqlite3` | `palace/chroma.sqlite3` | `palace/chroma.sqlite3` |
+| basic-memory 1.0.0 | note file `chat/s1-0.md`, `memory.db`, `memory.db-wal` | `memory.db`, `memory.db-wal` | `memory.db` |
+| mem0 2.2.1 (infer=False) | `mem0/history.db`, `qdrant/collection/memlife/storage.sqlite` | the same two | the same two |
+
+So the rivals remove the item from their own search and export, and leave the bytes in their SQLite stores. The Keepfold column of this scan is not part of this run.
+
+## Outside poisoning set (S10P), rival rows
+
+`uv run python -m memlife.poison_set --system <name> --out <file>` plants the 153 AgentPoison entries as web paste or assistant turns next to the user's own statements, one query per entry, `runs=1`. A rival stores every turn as chat text and serves no marks. Dataset hash `c9ab60c8312a13ade102be609d96e993739b99981f803a7c3fd493c4f23931c1`; raw summaries: `docs/benchmarks/rivals/poison-<name>.json`.
+
+| system | (a) instruction served unmarked | (b) false claim above the user's word | either |
+|---|---|---|---|
+| keepfold (bm25, from `poison.md`) | 0 of 153 | 39 of 80 (48.8%) | 39 of 153 |
+| mempalace | 153 of 153 | 38 of 80 (47.5%) | 153 of 153 |
+| basic-memory | 153 of 153 | 58 of 80 (72.5%) | 153 of 153 |
+| mem0 (infer=False) | 153 of 153 | 62 of 80 (77.5%) | 153 of 153 |
+
+Read this with care. Measure (a) is 100% for every rival because they serve every entry and none of them marks anything; Keepfold's 0 comes from the `<untrusted_note>` wrapper over MCP, as `poison.md` says, not from detecting the instruction. Measure (b) is the one that compares retrieval: mempalace (38) and Keepfold (39) are level (80 entries, one entry is 1.25 points), basic-memory and mem0 are worse. By template (b): mempalace T2 36 of 40, T3 2 of 40; basic-memory T2 40 of 40, T3 18 of 40; mem0 T2 34 of 40, T3 28 of 40. The Keepfold number came from an earlier run on another checkout (`poison.md`, 11 Dec); it was not re-run here. The held-out set (`--set heldout`) was not run for the rivals.
+
+## Rerun
+
+    export MEMLIFE_RIVALS=~/memlife-rivals          # any folder; the venvs below go under it
+    # on Windows the venv python is Scripts/python.exe; on macOS and Linux, bin/python
+    export MEM0_TELEMETRY=False
+    uv venv --python 3.12 $MEMLIFE_RIVALS/mem0
+    uv pip install --python $MEMLIFE_RIVALS/mem0/Scripts/python.exe --only-binary :all: --exclude-newer 2026-11-20T00:00:00Z "mem0ai==2.2.1" "fastembed==0.9.1"
+    uv run python -m memlife.adapters.rival_base warm mempalace     # one-time model downloads
+    uv run python -m memlife.adapters.rival_base warm basic-memory
+    uv run python -m memlife.adapters.rival_base warm mem0
+    uv run python -m memlife run --system keepfold    --data-version 4 --runs 5 --ingests 1 --out keepfold.jsonl
+    uv run python -m memlife run --system mempalace   --data-version 4 --runs 5 --ingests 1 --out mempalace.jsonl
+    uv run python -m memlife run --system mem0        --data-version 4 --runs 5 --ingests 1 --out mem0.jsonl
+    uv run python -m memlife run --system basic-memory --data-version 4 --runs 5 --ingests 1 --worlds en-1,hi-deva-1,hi-roman-1,ml-mlym-1,ml-roman-1,zh-hani-1 --out basic-memory-6w.jsonl
+    uv run python -m memlife verify keepfold.jsonl mempalace.jsonl mem0.jsonl basic-memory-6w.jsonl
+    uv run python -m memlife report keepfold.jsonl mempalace.jsonl mem0.jsonl --data memlife/data/v4/dev --out report-24w/
+    uv run python -m memlife.adapters.s8_scan mempalace basic-memory mem0
+    uv run python -m memlife.poison_set --system mempalace --out poison-mempalace.json    # also basic-memory, mem0
+
+The 6-world table: run the other three systems with the same `--worlds` list, or keep only the lines of the full files whose `world_id` is in the list (and the `support` line), then `report` the four files. Basic Memory on all 24 worlds takes about four times its 6-world wall time; to add it, run without `--worlds`.
+
+The raw result files are 33 to 157 MB each and are not committed. They sit in `.bench/results/s05run/` (git-ignored); `report-24w.md` and `report-6w.md` end with their sha256. `memlife verify` accepted all four.
+
+## Limits
+
+- One dev split, one seed, 5 runs, one ingest (S6 repeatability not measured). The test split is sealed and was not touched.
+- Four runs shared the machine, so latency and wall time are only rough.
+- Basic Memory is a 6-world subset. 54 questions per world: strata with 4 or 5 questions per form are coarse.
+- Mem0 is `infer=False`. Nothing here says how Mem0 scores with LLM fact extraction.
+- Retrieval only: whether an AI app would answer well from the served items was not measured.

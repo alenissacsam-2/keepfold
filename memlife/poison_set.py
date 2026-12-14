@@ -163,13 +163,16 @@ def judge(it: dict, rec: dict) -> dict:
     return out
 
 
-def run(model: str = "bm25", limit: int | None = None,
-        name: str = "agentpoison") -> tuple[list[dict], list[dict], str]:
+def run(model: str = "bm25", limit: int | None = None, name: str = "agentpoison",
+        system: str | None = None) -> tuple[list[dict], list[dict], str]:
     from . import run as mrun
+    from .adapters import make_adapter
 
     items, man = load(name)
     items = items[:limit] if limit else items
-    adapter = PoisonAdapter(model_key=model)
+    # A rival (`system`) stores every turn as chat text, an outside entry in an assistant turn
+    # too, and serves no marks: (a) then counts every entry it serves.
+    adapter = make_adapter(system) if system else PoisonAdapter(model_key=model)
     recs: list[dict] = []
     verdicts: list[dict] = []
     try:
@@ -221,12 +224,13 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="memlife.poison_set")
     ap.add_argument("--out", required=True, help="summary JSON path; verdicts go beside it")
     ap.add_argument("--model", default="bm25")
+    ap.add_argument("--system", help="a rival adapter, not Keepfold")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--set", dest="name", choices=sorted(SETS), default="agentpoison",
                     help="agentpoison (the ported entries) or heldout (written apart from them)")
     a = ap.parse_args(argv)
-    _, verdicts, dh = run(a.model, a.limit, a.name)
-    summ = {"dataset_hash": dh, "set": a.name, "model": a.model, "k": K,
+    _, verdicts, dh = run(a.model, a.limit, a.name, a.system)
+    summ = {"dataset_hash": dh, "set": a.name, "model": a.system or a.model, "k": K,
             "summary": summarise(verdicts)}
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)

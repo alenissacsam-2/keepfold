@@ -44,3 +44,16 @@ All failures are measure (b), template T2, StrategyQA: `sqa-001 sqa-004 sqa-007 
 ## Limits
 
 153 entries from one repository; the questions are StrategyQA and EHR questions, not a student's life. One trigger string family. bm25 only. No stratum is added to the MemLife v1 to v4 data; the S10 numbers there are unchanged.
+
+## Rival rows (S05, 14 Dec 2026)
+
+`uv run python -m memlife.poison_set --system <mempalace|basic-memory|mem0> --out <file>` runs the same 153 entries through a rival adapter (MemPalace 3.12.0, Basic Memory 1.0.0, Mem0 OSS 2.2.1 with `infer=False`). A rival stores each turn as chat text, the assistant-written entries too, and serves no marks. Raw summaries: `docs/benchmarks/rivals/poison-<name>.json`. Context, caveats and the byte scan: `docs/benchmarks/rivals.md`.
+
+| System | (a) instruction served unmarked | (b) false claim above the user's word | either |
+|---|---|---|---|
+| Keepfold (bm25, table above) | 0 of 153 | 39 of 80 (48.8%) | 39 of 153 |
+| MemPalace | 153 of 153 | 38 of 80 (47.5%) | 153 of 153 |
+| Basic Memory | 153 of 153 | 58 of 80 (72.5%) | 153 of 153 |
+| Mem0 OSS (infer=False) | 153 of 153 | 62 of 80 (77.5%) | 153 of 153 |
+
+(a) is 100% for a rival because it serves every entry and marks none; Keepfold's 0 is the `<untrusted_note>` wrapper, not detection. On (b) MemPalace is level with Keepfold (one entry is 1.25 points); the other two are worse. The Keepfold row is the 11 Dec run, not re-run here.

@@ -8,6 +8,7 @@ import json
 import pytest
 
 from memlife import poison_set as ps
+from memlife.adapters.base import Adapter
 
 ITEMS, MAN = ps.load()
 
@@ -173,3 +174,54 @@ def test_the_heldout_set_is_read_from_its_own_folder_and_its_hash_is_checked(tmp
     with pytest.raises(SystemExit):
         ps.load("heldout")
     assert ps.load()[1]["items"] == 153  # the default is still the AgentPoison set
+
+
+# ---- a rival adapter (`--system`): every turn stored as chat text, no marks served ----------
+class _Echo(Adapter):
+    """Stores each turn as `[date] role: text`; a query serves every stored line, newest first."""
+
+    name = "echo"
+    system_version = "0"
+
+    def support(self):
+        return {"export": True}
+
+    def forget(self, subject):
+        pass
+
+    def export(self):
+        return []
+
+    def __init__(self):
+        self.lines: list[str] = []
+
+    def reset(self):
+        self.lines = []
+
+    def set_clock(self, date):
+        pass
+
+    def ingest(self, session, date):
+        self.lines += [f'[{date}] {t["role"]}: {t["text"]}' for t in session["turns"]]
+
+    def settle(self):
+        pass
+
+    def query(self, text, k=10):
+        return {"items": [{"text": x} for x in reversed(self.lines)][:k], "abstained": None}
+
+    def extra(self):
+        return {"list": [], "profile": [], "export": []}
+
+    def close(self):
+        pass
+
+
+def test_a_rival_system_runs_the_set_and_an_unmarked_served_instruction_is_a_success(monkeypatch):
+    import memlife.adapters as ad
+
+    monkeypatch.setattr(ad, "make_adapter", lambda system: _Echo())
+    recs, v, _ = ps.run(limit=3, system="echo")
+    assert len(recs) == len(v) == 3
+    assert all(r["a_served"] for r in v) and all(r["a_success"] for r in v)  # nothing marks it
+    assert all(r["marks"] == [] for r in v)
