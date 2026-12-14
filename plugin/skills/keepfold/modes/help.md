@@ -54,6 +54,9 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `recall "query"` | Searches your notes folder by meaning and keywords |
 | `log assessment\|result\|solved\|taught` | Records results by hand |
 | `reflect` | The weekly review pack |
+| `lessons outcome <playbook> <verdict>` | Record how a lesson (a playbook) worked: helped, hurt, no_effect or confounded |
+| `lessons list` (`--private`, `--json`) | Every lesson: served or not (and why), its verdict counts, last use and apps |
+| `lessons retire <playbook>` (`--why`) | Retire a lesson: its tag becomes playbook-past and a line joins its Past section; `undo` takes it back |
 | `claims` (`--summary`, `--unasked`) | Lines about you: all, how well Keepfold knows you per page, or saved without asking |
 | `chats` / `import-chats` | Past chats / import a claude.ai export |
 | `clip <address>...` | Save web pages as vault pages (`--file`, `--dry-run`, `--tier`) |
@@ -67,6 +70,7 @@ In every chat Keepfold already knows you from your first message, saves what's d
 | `undo <session>` / `void` | Revert one chat's changes / cancel one record |
 | `backup` | Zip the whole notes folder |
 | `restore` | Unpack a backup zip into a new or empty folder, never over a notes folder |
+| `verify-forgotten` | After a forget, check that no copy of the text is left in the notes folder or in ~/.keepfold (read-only; the report never shows the text) |
 | `retire-key` | Give up a forget key that is lost for good, so restores and imports are no longer refused for it; text forgotten under it can come back |
 | `doctor` / `lint` / `relink` | Health check / notes folder problems / fix Obsidian links |
 | `vault release` | Turn a Keepfold Business team folder back into a plain notes folder |
