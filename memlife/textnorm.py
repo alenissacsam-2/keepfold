@@ -21,7 +21,8 @@ _NATIVE = str.maketrans(
 )
 _ZH = "零一二三四五六七八九"
 _ZH_RUN = re.compile("[零一二三四五六七八九十百千万两]+")
-_ZH_MUL = re.compile(r"(\d+(?:\.\d+)?)([万千])")
+# not the day of an ISO date norm() already wrote ("1月1号万" -> "????-01-01万" stays put)
+_ZH_MUL = re.compile(r"(?<!\d)(?<![\d?]{4}-\d\d-)(\d+(?:\.\d+)?)([万千])")
 
 
 def zh_to_int(s: str) -> int:

@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from memlife import gen, report, score
@@ -87,6 +87,7 @@ def test_number_keys_use_digit_boundaries():
         max_size=24,
     )
 )
+@example("1月1号万")  # a written date, then a bare 万
 def test_norm_is_idempotent(t):
     assert norm(norm(t)) == norm(t)
 
