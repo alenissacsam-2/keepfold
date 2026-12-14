@@ -14,8 +14,8 @@ vault folder and the app home (~/.keepfold). Strictly read-only and offline.
   SQLite error can quote a query).
 - Not scanned, and said so in every report: see NOT_SCANNED.
 
-The temp copy is written with `os.open` (outside the vault, deleted after); this module is on no
-write allow list (tests/test_vault_writes.py)."""
+The temp copy is the module's only write (outside the vault, deleted after); it has its line in
+tests/test_vault_writes.py's ALLOWED, like the zotero, anki and hermes importers."""
 
 from __future__ import annotations
 
@@ -235,10 +235,7 @@ class _Run:
 
 
 def _copy(src: str, dst: str) -> None:
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
-    with open(src, "rb") as r, os.fdopen(os.open(dst, flags, 0o600), "wb") as w:
-        while chunk := r.read(CHUNK):
-            w.write(chunk)
+    shutil.copyfile(src, dst)  # into a fresh mkdtemp folder (0700), never the vault
 
 
 def _q(name: str) -> str:
