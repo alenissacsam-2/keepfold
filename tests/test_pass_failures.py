@@ -376,6 +376,8 @@ THREADS = {
     ("semantic.py", "loop"): "unloads an idle model",
     ("semantic.py", "_fill"): "embeds the chunks a search found missing, as background work",
     ("app/server.py", "_warm"): "loads the search model at the app's start",
+    ("gpu/client.py", "lambda: box.append(p.stdout.readline())"):
+        "reads the GPU child's hello so the handshake can time out (R64); killed on a timeout",
 }
 
 
