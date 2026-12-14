@@ -91,6 +91,7 @@ PRODUCERS = {"chats": "Lines chats suggest", "imports": "Lines from imported cha
              "forget": "//forget cards", "night_facts": "Facts from your chats",
              "night_pages": "Decisions and projects from your chats",  # N7: the night's
              "night_filing": "Topics for your unsorted chats",  # night.cards (D8 §6.2)
+             "syllabus": "Topics and dates from your syllabus",  # G28 (night.proposals)
              "night_contra": "Lines that may disagree"}  # night.nli (R61 T3)
 # R61 D8: the Keepfold words of a flag's `by` tag, and of a side's origin (night.nli.pending)
 CONTRA_BY = {"rule:polarity": "one says no", "rule:number": "different numbers",

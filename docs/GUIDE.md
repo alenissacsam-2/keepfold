@@ -573,6 +573,16 @@ Once a local model runs (Ollama or LM Studio; Qwen 3.5 2B is enough), talk with 
 
 **Google activity.** `keepfold browse import --takeout <Takeout zip or folder>` also reads your Google Search, YouTube and Chrome activity (Takeout → My Activity, as HTML or JSON), through the same filter. `keepfold import <the .zip>` does the same. Rows on days your browsers already hold are skipped, so nothing counts twice.
 
+### Review on your phone
+
+`keepfold pocket export` writes the cards due now to `Pocket review.md` in your notes folder (`--limit` for fewer, `--out` for another place). Open it in any notes app or Obsidian mobile: each card is a question with its answer folded away. Fill in `Grade:` (again, hard, good or easy; 1 to 4 also work) and, if you like, `When:` in your own words. Back at the computer, `keepfold pocket import` logs each graded card as an ordinary answer. A blank grade is skipped, a card from another export or one Keepfold does not know is refused, and importing the same file twice logs nothing new. The time you write in `When:` is kept as your claim; Keepfold stamps the answer with the time of the import.
+
+### Import a syllabus
+
+`keepfold syllabus <file>` reads a syllabus or timetable (`.pdf`, `.docx`, `.ics`, `.md` or `.txt`) and proposes what it finds: a topic for each heading (`Week 3: Normalization`) and a dated item for each exam, midterm, quiz, test, viva, practical, or assignment or project that is due. It prints each proposal and writes none of them as a topic or an assessment. Open Keepfold's Review, find them under *From your chats*, and press Create on the ones you want (Not now drops one, and it does not come back). A topic becomes a concept under a domain named for the course. An item becomes a pending assessment.
+
+Dates are never guessed silently. A date with no year takes the year the file uses, and the line says so. An ambiguous one such as `03/04` is kept as the file wrote it: the assessment is created with no date, and you add it. Running the command again on the same file adds nothing new. Everything is read on this computer, with no network and no model; the file's text is saved as one resource page so every proposal can quote it.
+
 ---
 
 ## 7. What to try, in order

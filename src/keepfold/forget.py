@@ -90,7 +90,7 @@ MIN_TEXT, MIN_CHAT = 4, 12  # characters; a page title like "Math" is never swep
 # with the redaction every event read makes
 FOLD, KEEP = tombstone.FOLD, tombstone.KEEP
 OWN_DIRS = ("sessions", "rollups")  # pages Keepfold writes itself (chat pages: from the ledger)
-OWN_FILES = ("log.md", "Today.md", "index.md", "inbox.md")
+OWN_FILES = ("log.md", "Today.md", "Pocket review.md", "index.md", "inbox.md")
 SKIP_CACHE = ("backups", "tmp")  # .keepfold folders not swept (backups are named in `left`)
 # watch-files.json keys each watched file by its path, and a dropped key would read the file as
 # new and bring a forgotten page back (`left` says so). The old index-snapshot.json is swept like

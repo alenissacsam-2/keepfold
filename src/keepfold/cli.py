@@ -23,6 +23,7 @@ from keepfold import atomic, levels, planner, render, seams, taint, vault_format
 from keepfold import backup as backup_mod
 from keepfold import dashboard as dashboard_mod
 from keepfold import doctor as doctor_mod
+from keepfold import pocket as pocket_mod
 from keepfold import session as session_mod
 from keepfold._proc import NO_WINDOW, proxy_env
 from keepfold.catalog import Catalog, page_slug, resolve_or_inbox
@@ -1476,6 +1477,37 @@ def digest_cmd(yes: Annotated[bool, typer.Option(
     digest.record(v, confirmed, [r["id"] for r in rows])
     typer.echo(f"\nRecorded {len(confirmed)} topic touch{'es' * (len(confirmed) != 1)} "
                "(context only; a graded check is what moves a topic's level).")
+
+
+@app.command("syllabus")
+@_errors
+def syllabus_cmd(path: Annotated[Path, typer.Argument(
+        help="A syllabus or timetable: .pdf, .docx, .ics, .md or .txt.")],
+        vault: VaultOpt = None) -> None:
+    """Propose topics and dated exams, quizzes and deadlines from a syllabus. Nothing is
+    saved as a topic or an assessment until you click Create on it in the app's Review."""
+    from keepfold import render, syllabus
+    got = syllabus.propose(_vault(vault), path)
+    new_t = [(t, e) for t, e in got["topics"] if e]
+    new_i = [(i, e) for i, e in got["items"] if e]
+    if got["source"] is None:
+        typer.echo("Found no topics or dated assessments in that file.")
+        return
+    typer.echo(f"Read the syllabus for {render.term(got['course'])}: {len(new_t)} topic"
+               f"{'s' * (len(new_t) != 1)} and {len(new_i)} dated item{'s' * (len(new_i) != 1)} "
+               "proposed (nothing is saved as a topic or assessment yet).")
+    for t, _ in new_t:
+        typer.echo(f"  topic: {render.term(t.title)}")
+    for i, _ in new_i:
+        when = (f"{i.date} (the file says {i.raw!r}{', year assumed' if i.assumed else ''})"
+                if i.date else f"date unclear (the file says {i.raw!r}); you add it")
+        typer.echo(f"  {i.akind}: {render.term(i.title)} - {when}")
+    seen = len(got["topics"]) + len(got["items"]) - len(new_t) - len(new_i)
+    if seen:
+        typer.echo(f"{seen} more were proposed before (or refused as unsafe) and are not repeated.")
+    if new_t or new_i:
+        typer.echo("To answer: open Keepfold's Review, find them under From your chats, and "
+                   "press Create on each you want (Not now drops it).")
 
 
 @app.command("import")
@@ -4902,3 +4934,27 @@ def mount_plugins(target: typer.Typer) -> None:
 
 
 mount_plugins(app)
+
+
+pocket_app = typer.Typer(no_args_is_help=True, help="Review on your phone: a file of due cards.")
+app.add_typer(pocket_app, name="pocket")
+
+
+@pocket_app.command("export")
+@_errors
+def pocket_export(limit: Annotated[int, typer.Option(help="Most cards to write.")] = 20,
+                  out: Annotated[Path | None, typer.Option(
+                      help="Write here instead of the vault's Pocket review.md.")] = None,
+                  vault: VaultOpt = None) -> None:
+    """Write the cards due now to one Markdown file you can answer on a phone."""
+    path, n = pocket_mod.export(_vault(vault), out, limit)
+    typer.echo(f"{n} cards written to {path.name}")
+
+
+@pocket_app.command("import")
+@_errors
+def pocket_import(path: Annotated[Path | None, typer.Argument(
+                      help="The filled-in file (default: the vault's Pocket review.md).")] = None,
+                  vault: VaultOpt = None) -> None:
+    """Log the grades you filled in as review answers."""
+    typer.echo(pocket_mod.summary(pocket_mod.import_(_vault(vault), path)))

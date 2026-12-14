@@ -16,7 +16,14 @@ accepted, dated the chat's day; a project active; both linked to their chats), e
 stamped with the pid (so "Undo last night" never takes it, undo._approved), then a `decide`
 change; Not now a `dismiss` change. Both clicks are RR-9's shape (more_sources:
 `tool` decide|dismiss, `confirm: clicked`) on id `night` with `hash: <pid>` and the producer,
-so review.ledger and night.extract.caps count them."""
+so review.ledger and night.extract.caps count them.
+
+G28: a syllabus (keepfold.syllabus) proposes through `make_syllabus` under its own producer
+SYLLABUS_PRODUCER (its rejects never pause the night's, and its many cards never fill the
+night's caps): a `syllabus_topic` (Create adds a concept under the course's domain and a
+"Topics" area, made when missing) or a `syllabus_assessment` (Create adds a pending assessment
+with the date only when the file's date was unambiguous). The quote is checked against the saved
+syllabus page, a resource whose id starts `syllabus-`, never against a chat."""
 
 from __future__ import annotations
 
@@ -34,6 +41,8 @@ PASS = "propose"  # its ledger rows and event keys, apart from extract's: neithe
 EXT = "p0.1"  # re-offers the other's work
 PRODUCER = "night_pages"  # review.PRODUCERS
 TYPES = ("decision", "project")
+SYLLABUS = ("syllabus_topic", "syllabus_assessment")  # G28
+SYLLABUS_PRODUCER = "syllabus"  # review.PRODUCERS
 TITLE_CHARS = 120
 OPEN_DAYS = 30  # D8 §6.2: a card unanswered this long leaves the view; its key stays
 MIN_QUOTE = 8
@@ -63,17 +72,28 @@ def user_turns(note, chat) -> list[str]:
     return [] if app and f"**{app}:**" in note.body else chat.turns
 
 
-def verbatim(vault: Vault, quote: str, sources) -> bool:
+def verbatim(vault: Vault, quote: str, sources, syllabus: bool = False,
+             cache: dict | None = None) -> bool:
     """Is `quote` in a user turn of every source, each a readable chat page that is not
-    private?"""
+    private? `syllabus`: in the text of every source, each a saved syllabus page (`cache`:
+    each one's normalised text, for a caller that checks many quotes)."""
     q = _norm(quote)
-    if len(q) < MIN_QUOTE or not sources:
+    if len(q) < (3 if syllabus else MIN_QUOTE) or not sources:
         return False
     for s in sources:
         try:
             note = vault.read("resource", s)
         except VaultError:
             return False
+        if syllabus:
+            if not s.startswith("syllabus-") or is_private(note):
+                return False
+            cache = {} if cache is None else cache
+            if s not in cache:
+                cache[s] = _norm(note.body)
+            if q not in cache[s]:
+                return False
+            continue
         if is_private(note) or (chat := sn.chat_of(note)) is None:
             return False
         if not any(q in _norm(t) for t in user_turns(note, chat)):
@@ -101,6 +121,34 @@ def make(vault: Vault, type_: str, quote: str, sources, why: str, date: str | No
         "producer": PRODUCER, **({"date": date} if date else {})}, now)
 
 
+def make_syllabus(vault: Vault, type_: str, title: str, quote: str, source: str, *,
+                  course: str | None = None, item=None, now: datetime | None = None
+                  ) -> dict | None:
+    """Log one syllabus proposal (module docstring): `title` and `course` come from
+    syllabus.extract (already plain text), `item` is its `Item` for an assessment, `quote` its
+    line in the saved page `source`. The new `proposed` event, or None when it fails the checks
+    or was logged before (a rerun of the same file adds nothing; a dismissed one never
+    returns). The raw date text is always kept; `date` only when it was unambiguous."""
+    if type_ == "syllabus_assessment" and course and not title.casefold().startswith(
+            course.casefold()):
+        title = f"{course}: {title}"[:TITLE_CHARS]
+    if (type_ not in SYLLABUS or not title or claims.unsafe(title) or claims.command(title)
+            or secret_pattern(title) or not verbatim(vault, quote, [source], True)):
+        return None
+    p = pid(type_, [source], f"{title} {item.raw if item else ''}")
+    if EventLog(vault).has_key(record.event_key(PASS, [p])):
+        return None
+    extra: dict = {"course": course} if course and not item else {}
+    if item:
+        extra = {"akind": item.akind, "raw_date": item.raw, "assumed_year": item.assumed,
+                 "unclear": item.date is None, **({"date": item.date} if item.date else {})}
+    return record.propose(vault, PASS, {
+        "pid": p, "type": type_, "title": title, "before": None, "after": title,
+        "sources": [source], "why": "a dated line in your syllabus" if item
+        else "a heading in your syllabus", "quotes": [quote[:QUOTE_CHARS]], "ext": EXT,
+        "producer": SYLLABUS_PRODUCER, **extra}, now)
+
+
 def pending(vault: Vault, events, now: datetime | None = None) -> list[dict]:
     """The proposals that wait (the module docstring), newest first: their payload with `id`
     (the event's) and `day`."""
@@ -111,14 +159,16 @@ def pending(vault: Vault, events, now: datetime | None = None) -> list[dict]:
                 and e.get("id") not in voided and isinstance(
                     c := (e.get("payload") or {}).get("change"), dict)
                 and c.get("tool") in ("decide", "dismiss") and c.get("id") == "night"}
-    out = []
+    out, cache = [], {}
     for e in reversed(events):
         p = e.get("payload")
         if (e.get("kind") == "log" and e.get("source") == record.SOURCE and isinstance(p, dict)
                 and p.get("kind") == "proposed" and e.get("id") not in voided
                 and p.get("pid") not in answered and (e.get("day") or "") > fresh
-                and p.get("type") in TYPES and not _not_a_project(p["type"], p.get("title"))
-                and all(verbatim(vault, q, p.get("sources") or ()) for q in p.get("quotes") or ())):
+                and p.get("type") in (*TYPES, *SYLLABUS)
+                and not _not_a_project(p["type"], p.get("title"))
+                and all(verbatim(vault, q, p.get("sources") or (), p["type"] in SYLLABUS, cache)
+                        for q in p.get("quotes") or ())):
             out.append({**p, "id": e["id"], "day": e.get("day")})
     return out
 
@@ -129,7 +179,11 @@ def answer(core, item: dict, create: bool) -> dict:
     core.sessions.stamp = {"producer": item["producer"], "pid": item["pid"]}
     try:
         out: dict = {}
-        if create:
+        if create and item["type"] in SYLLABUS:
+            out = _create_syllabus(core, item)
+            if "error" in out:
+                return out
+        elif create:
             fields = {"status": "active", "related": item["sources"]}
             if item["type"] == "decision":
                 fields = {**fields, "status": "accepted",
@@ -137,8 +191,38 @@ def answer(core, item: dict, create: bool) -> dict:
             out = core.keepfold_add(item["type"], item["title"], fields=fields, force=True)
         tool = "decide" if create else "dismiss"
         core.sessions.note("patched", change={
-            "tool": tool, "id": "night", "kind": item["type"], "op": tool,
+            "tool": tool, "id": "night", "op": tool,
+            "kind": {"syllabus_topic": "concept", "syllabus_assessment": "assessment"}.get(
+                item["type"], item["type"]),
             "target": out.get("id"), "hash": item["pid"], "confirm": "clicked"})
     finally:
         core.sessions.stamp = {}
     return out
+
+
+def _create_syllabus(core, item: dict) -> dict:
+    """Create's page for a syllabus proposal (keepfold_add's result, or its error)."""
+    if item["type"] == "syllabus_assessment":
+        note = ("Date unclear in the syllabus (it says " + repr(item["raw_date"]) + "); add it."
+                if item.get("unclear") else f"From the syllabus page {item['sources'][0]}.")
+        return core.keepfold_add("assessment", item["title"], force=True, fields={
+            "kind": "test", "outcome": "pending", "summary": f"{item['akind']}. {note}"[:200],
+            **({"date": item["date"]} if item.get("date") else {})})
+    from keepfold.catalog import Catalog, page_slug
+    cat, course = Catalog.load(core.vault), item.get("course") or "Syllabus"
+    dom = page_slug(course)
+    if (e := cat.entries.get(dom)) is None or e.kind != "domain":
+        out = core.keepfold_add("domain", course, force=True)
+        if "error" in out:
+            return out
+        dom = out["id"]
+    area = f"{dom}.topics"
+    if area not in cat.entries:
+        out = core.keepfold_add("area", "Topics", parent=dom, force=True)
+        if "error" in out:
+            return out
+        area = out["id"]
+    try:  # a concept of that name already: no second one
+        return {"id": cat.resolve(item["title"]), "existing": True}
+    except VaultError:
+        return core.keepfold_add("concept", item["title"], parent=area, force=True)
