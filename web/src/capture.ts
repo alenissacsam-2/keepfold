@@ -102,7 +102,7 @@ function meta(h: Hit) {
   const n = Math.round((new Date().setHours(12, 0, 0, 0) - d.getTime()) / 864e5);
   const when = isNaN(d.getTime()) ? '' : n < 7 ? ago(n)
     : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
-  return [when, h.origin].filter(Boolean).join(' · ');
+  return [when, h.origin].filter(Boolean).join(', ');
 }
 // "today", "yesterday" or "N days ago" (under a week): the words, not the number, are the translation's
 function ago(n: number) {
