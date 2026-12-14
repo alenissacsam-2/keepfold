@@ -138,6 +138,21 @@ Tried and not kept:
 
 Rerun: `USERPROFILE=<dir> uv run keepfold model download` (a throwaway home, never the real one), then `uv run python scripts/bench_cold.py --home <dir> --runs 12`.
 
+## GPU embedding (14 Dec 2026)
+
+The optional GPU speed-up (see [INSTALL.md](../INSTALL.md#optional-gpu-speed-up)) runs bulk embedding on an NVIDIA card. Queries stay on the CPU, so this table covers only chunk throughput and VRAM.
+
+Box: RTX 4050 Laptop GPU, 6 GB, driver 610.62, about 1.4 GB in use before the run. Method: 512 synthetic chunks (60 to 380 words, seed 64), embedded with the same prefixes as the CPU path, GPU batch 32. Cosine is between each GPU row and the CPU row for the same chunk.
+
+| preset | CPU chunks/s | GPU chunks/s | ratio | cosine min / mean | VRAM over idle |
+|---|---|---|---|---|---|
+| Fast | 3.5 (batch 256) | 268.8 | about 77x | 0.999998 / 0.999999 | +621 MB |
+| Best (meaning) | 0.9 (batch 8) | 18.2 | about 20x | 1.0 / 1.0 | +3,445 MB |
+
+The CPU ran at 100% from four other builds during this run, so the CPU numbers are low and the ratios are high. A quiet CPU would show smaller ratios. The GPU would stop being at least 3x faster only if the CPU reached about 90 chunks/s on Fast or 6 chunks/s on Best.
+
+The real build check is not run yet: a synthetic 2,000-page vault built end to end with and without the GPU, with wall time and VRAM. Until it is, these numbers are per-chunk throughput only, not build time.
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.

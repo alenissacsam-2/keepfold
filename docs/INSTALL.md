@@ -286,9 +286,36 @@ If `keepfold` shows as failed, read the MCP logs. On Windows they are in `%APPDA
 
 The vault is a normal Obsidian vault. In Obsidian choose **Open folder as vault** and pick your vault folder. Graph colours and a few saved views come ready-made. You can edit notes in Obsidian while Claude uses them.
 
-### Optional: the GPU pack
+### Optional: GPU speed-up
 
-On Windows or Linux with an NVIDIA graphics card and a driver of version 580 or newer, `keepfold model download --gpu` installs onnxruntime-gpu and NVIDIA's CUDA and cuDNN libraries (about 1.2 GB from pypi.org, under NVIDIA's licence) into `~/.keepfold/gpu`, apart from Keepfold's own packages, and checks that they load. It needs uv, and it downloads through uv's cache: set `UV_CACHE_DIR` first to keep that on a roomier drive. It changes nothing until a later release uses it. `keepfold model remove --gpu` deletes it.
+The GPU speed-up makes bulk embedding faster. When you run `keepfold model build` or import a large set of notes, the embedding work can run on an NVIDIA graphics card in a separate worker process. Searches and questions always run on the CPU, so they are not faster.
+
+It works on NVIDIA cards only, on Windows and Linux x86-64. It does not work on a Mac or on ARM computers. The NVIDIA driver must be version 580 or newer. Keepfold does not install or update the driver.
+
+The speed-up is not installed by default. To install it:
+
+```
+keepfold model download --gpu
+```
+
+This installs onnxruntime-gpu and NVIDIA's CUDA and cuDNN libraries from pypi.org into `~/.keepfold/gpu`. The download is about 1.2 GB and is checked against pinned hashes. It takes about 1.8 GB of disk space. The libraries come under NVIDIA's licence. The command needs uv on your PATH. It downloads through uv's cache; set `UV_CACHE_DIR` first to keep that cache on a drive with more room. Keepfold's own Python packages do not change. After the download, a short check loads the libraries. The folder is only marked ready when the check passes.
+
+To remove it:
+
+```
+keepfold model remove --gpu
+```
+
+`keepfold doctor` shows a GPU row. Its state depends on what is found:
+
+- No NVIDIA card: `none found (not needed; Keepfold runs on the CPU)`.
+- An NVIDIA card, no pack installed: the card, its driver and its memory, then a line that Keepfold embeds on the CPU and that `keepfold model download --gpu` adds the speed-up. With a driver older than 580 it says the speed-up needs driver 580 or newer instead.
+- An NVIDIA card and the pack installed: the card, its driver and its memory, then `GPU pack installed`.
+- The pack installed, but the driver is older than 580, or the last GPU run fell back to the CPU: the row is a warning. It says why.
+
+If the GPU cannot be used for a run, Keepfold finishes that run on the CPU by itself. This happens when the worker fails to start or stops, or when a local language model loads and needs the GPU. The next run tries the GPU again. A local model always has priority over the speed-up.
+
+To turn the speed-up off without removing it, set `KEEPFOLD_GPU=0` in the environment.
 
 ## 10. Troubleshooting
 

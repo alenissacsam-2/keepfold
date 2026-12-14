@@ -113,7 +113,8 @@ def test_doctor_gpu_no_pack(home, monkeypatch):
     status, name, detail, _ = row(monkeypatch, one())
     assert (status, name) == ("PASS", "GPU")
     assert detail == ("RTX 4050 Laptop GPU, driver 610.62, 6 GB (6 GB free); "
-                      "Keepfold embeds on the CPU in this version")
+                      "Keepfold embeds on the CPU; `keepfold model download --gpu` adds "
+                      "the optional GPU speed-up")
 
 
 def test_doctor_no_gpu(home, monkeypatch):
@@ -153,7 +154,7 @@ def test_doctor_last_failure_without_pack_is_state(home, monkeypatch):
 def test_cpu_only_machine_doctor_is_informational_and_embedding_unaffected(home, monkeypatch):
     status, _, detail, fix = row(monkeypatch, runner(exc=FileNotFoundError()))
     assert status not in ("WARN", "FAIL") and "--gpu" not in detail + fix
-    # no wording path may name `model download --gpu` while no such command exists
+    # no CPU-only, pack-installed or old-driver path names `model download --gpu`
     pack(home)
     last(home)
     for r in (runner(exc=FileNotFoundError()), runner(exc=subprocess.TimeoutExpired("x", 3)),
@@ -162,9 +163,12 @@ def test_cpu_only_machine_doctor_is_informational_and_embedding_unaffected(home,
         assert "--gpu" not in detail + fix
     for d in ("ort-1.2/.complete", "last.json"):
         (home / ".keepfold" / "gpu" / d).unlink()
-    for r in (runner(exc=FileNotFoundError()), runner("garbage"), one(), one("579.0")):
+    for r in (runner(exc=FileNotFoundError()), runner("garbage"), one("579.0")):
         _, _, detail, fix = row(monkeypatch, r)
         assert "--gpu" not in detail + fix
+    assert "needs driver 580 or newer" in row(monkeypatch, one("579.0"))[2]
+    # a card the pack accepts, and no pack yet: the row names the one command that adds it
+    assert "`keepfold model download --gpu`" in row(monkeypatch, one())[2]
 
 
 _REAL_EXE = detect._exe
