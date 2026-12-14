@@ -1421,3 +1421,15 @@ def test_the_windows_paint_the_ground_of_the_os_theme(monkeypatch, light, want):
     assert desktop.window_ground() == want
     monkeypatch.setattr(sys, "platform", "linux")
     assert desktop.window_ground() == desktop.LIGHT_GROUND
+
+
+def test_window_ground_matches_the_page_ground():
+    """The window colour before the page paints is the page ground (--color-kraft) in each theme."""
+    import re
+    css = (Path(__file__).parent.parent / "web" / "src" / "theme.css").read_text(encoding="utf-8")
+    kraft = lambda block: re.search(r"--color-kraft:\s*(#[0-9a-fA-F]{6})", block).group(1).lower()  # noqa: E731
+    light = kraft(css)  # the first one in the file is the light theme
+    dark = kraft(css[css.index(':root[data-theme="dark"] {'):])
+    system_dark = kraft(css[css.index(':root:not([data-theme="light"]) {'):])
+    assert (desktop.LIGHT_GROUND, desktop.DARK_GROUND) == (light, dark)
+    assert system_dark == dark

@@ -63,7 +63,16 @@
 .me-view { padding: 12px 24px 16px; border-top: 1px solid var(--color-crease); }
 
 /* the Timeline: the heat grid */
-.hg-wrap { overflow-x: auto; overscroll-behavior-x: contain; padding: 0 24px 8px; border-top: 1px solid var(--color-crease); }
+/* Scroll shadow, CSS only: two sheet-coloured covers scroll with the content and hide two ink shadows fixed to the edges, so a shadow shows only on a side with more to scroll to. */
+.hg-wrap {
+  overflow-x: auto; overscroll-behavior-x: contain; padding: 0 24px 8px; border-top: 1px solid var(--color-crease);
+  --hg-shade: color-mix(in srgb, var(--color-ink) 22%, transparent);
+  background:
+    linear-gradient(to right, var(--color-sheet) 30%, transparent) left center / 32px 100% no-repeat local,
+    linear-gradient(to left, var(--color-sheet) 30%, transparent) right center / 32px 100% no-repeat local,
+    linear-gradient(to right, var(--hg-shade), transparent) left center / 12px 100% no-repeat scroll,
+    linear-gradient(to left, var(--hg-shade), transparent) right center / 12px 100% no-repeat scroll;
+}
 .hg { border-collapse: collapse; table-layout: fixed; width: max-content; min-width: 100%; }
 .hg th, .hg td { padding: 0; text-align: center; }
 .hg thead th { height: 28px; font-size: var(--text-xs); font-weight: 400; color: var(--color-ink-soft); }

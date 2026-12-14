@@ -154,6 +154,23 @@ def test_ideas_empty_boards_say_their_sentences(tmp_path, url):
     clean(out)
 
 
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_list_that_held_rows_and_empties_says_its_quiet_line_not_the_first_use_one(tmp_path, url):
+    delta = {"v": "v2", "full": False, "sections": {"loops": [], "follow_ups": [], "resurface": [], "mistakes": []}}
+    out = run(tmp_path, url, [
+        {"op": "viewport", "w": 1300, "h": 900}, *IDEAS,
+        E("flip", f"window.__stub['/api/home/version'] = {{ v: 'v2', private: false, update: null }}; window.__stub['/api/home/delta'] = {json.dumps(delta)}; 1"),
+        until("document.querySelector('#bi-loops .hempty')", 8000),
+        E("ideas", "['#bi-loops', '#bi-follow', '#bi-back'].map((b) => document.querySelector(b + ' .hempty').textContent)"),
+        *STUDY, until("document.querySelector('#view-study .hempty')", 8000),
+        E("study", "[...document.querySelectorAll('#view-study .hempty')].map((p) => p.textContent)"),
+    ], init=app())
+    assert out["by"]["ideas"] == ["All loops closed. Nothing open now.", "No decisions left to revisit.", "That was the last one for today."]
+    assert "All mistakes fixed. None open now." in out["by"]["study"]
+    clean(out)
+
+
 # ---- 2. the sprint rows, and no middle dot anywhere ----
 
 @pytest.mark.slow

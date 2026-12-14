@@ -515,3 +515,10 @@ def test_screenshots(tmp_path, url):
                           {"op": "eval", "js": scroll(target)}, wait(150), {"op": "shot", "path": str(d / f"{name}-{scheme}-{w}.png")}]
         out = run(tmp_path, url, steps, init=app(home))
         assert out["errors"] == [], (name, out["errors"])
+
+
+def test_the_heat_grid_scroll_cue_is_css_only_two_local_covers_and_two_fixed_shadows():
+    css = (ROOT / "web" / "src" / "dash" / "you.css").read_text(encoding="utf-8")
+    rule = css[css.index(".hg-wrap {"):].split("}", 1)[0]
+    assert rule.count("local,") == 2 and rule.count("scroll") >= 2 and "overscroll-behavior-x: contain" in rule
+    assert "transition" not in rule and "animation" not in rule

@@ -54,8 +54,8 @@ ICON = Path(__file__).resolve().parent.parent / "assets" / "keepfold.ico"  # scr
 # window whose icon fails to load is never made (trial build 2's blank, hung GUI smoke test)
 ICON_PNG = ICON.with_suffix(".png")
 SIZE, MIN_SIZE = (1200, 800), (640, 480)
-# the ground behind a window until the page paints: kraft (light) or the dark box (theme.css
-# --color-kraft in each theme)
+# the ground behind a window until the page paints: the page ground, --color-kraft in theme.css
+# (light, and the dark box); tests/test_desktop.py keeps the two in step
 LIGHT_GROUND, DARK_GROUND = "#ddd6c9", "#1b1917"
 # app.notify in config.yaml: on by default, but OPT_IN ones only when explicitly true
 NOTIFY = ("reviews", "exams", "jobs", "updates", "letter")

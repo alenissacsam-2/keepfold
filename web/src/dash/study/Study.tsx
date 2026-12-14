@@ -1,5 +1,5 @@
 import { Copy } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import Num from '../Num';
 import { Board, Row, State } from '../../Board';
 import Button from '../../Button';
@@ -150,9 +150,11 @@ function Coming() {
 
 function Mistakes() {
   const open = ((useCtx().home.mistakes || []) as any[]).filter((m) => m.status === 'open').slice(0, 5);
+  const had = useRef(false);
+  if (open.length) had.current = true;
   return (
     <div>
-      {!open.length && <Empty mood="sleep">No open mistakes. A wrong answer in a graded check shows up here until it is fixed.</Empty>}
+      {!open.length && <Empty mood="sleep">{had.current ? 'All mistakes fixed. None open now.' : 'No open mistakes. A wrong answer in a graded check shows up here until it is fixed.'}</Empty>}
       {open.length > 0 && (
         <section className="board">
           {open.map((m) => (

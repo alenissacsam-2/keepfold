@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Board } from '../../Board';
 import { BoardList, KIND_WORD } from '../home/Boards';
 import { CtxProvider, useCtx, useHome } from '../home/ctx';
@@ -23,9 +24,11 @@ function LoopRow({ l }: { l: any }) {
 function Loops() {
   const loops = (useCtx().home.loops || []) as any[];
   const known = new Set(TYPES.map((t) => t[0]));
+  const had = useRef(false);
+  if (loops.length) had.current = true;
   return (
     <Board id="bi-loops" title="Open loops" note={plural(loops.length, 'open loop')}>
-      {!loops.length && <p className="hempty">No open loops. Say 'remind me to…' in any Claude chat.</p>}
+      {!loops.length && <p className="hempty">{had.current ? 'All loops closed. Nothing open now.' : "No open loops. Say 'remind me to…' in any Claude chat."}</p>}
       {[...TYPES, ['', 'Other'] as [string, string]].map(([t, word]) => {
         const ls = loops.filter((l) => (t ? l.loop_type === t : !known.has(l.loop_type)));
         return ls.length ? (
@@ -56,9 +59,9 @@ function Body() {
     <div className="ideas">
       <div className="ideas-grid">
         <Loops />
-        <BoardList id="bi-follow" title="Decisions to revisit" rows={follow} cap={1e9}
+        <BoardList id="bi-follow" title="Decisions to revisit" rows={follow} cap={1e9} cleared="No decisions left to revisit."
           empty="No decisions waiting for a second look. A decision with a review date shows up here when it is due." />
-        <BoardList id="bi-back" title="Back on your mind" rows={back} cap={1e9}
+        <BoardList id="bi-back" title="Back on your mind" rows={back} cap={1e9} cleared="That was the last one for today."
           empty="Nothing coming back today. Old ideas and decisions return here when they are due another look." />
       </div>
       <h2 className="id-h">Recent ideas</h2>
