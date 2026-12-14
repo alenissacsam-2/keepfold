@@ -93,7 +93,7 @@
 .rd-concept { margin: 12px 0; padding: 8px 0; border-block: 1px solid var(--color-crease); }
 .rd-state { font-weight: 500; }
 .rd-ev li { display: flex; flex-wrap: wrap; gap: 0 12px; }
-.rd-sum { font-size: var(--text-md); }
+.rd-sum { font-size: var(--text-md); line-height: var(--leading-body); }
 .rd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .reader .chip { min-height: 32px; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
 .reader .chip.wl-missing { cursor: default; }
@@ -102,6 +102,7 @@
 .rd-props th { width: 30%; font-weight: 500; color: var(--color-ink-soft); }
 .rd-md { max-width: var(--measure); margin-top: 16px; font-size: var(--text-sm); line-height: var(--leading-body); }
 .rd-md:lang(hi), .rd-md:lang(ml), .rd-sum:lang(hi), .rd-sum:lang(ml) { line-height: var(--leading-indic); }
+.md:lang(hi) :is(h4, h5, h6), .md:lang(ml) :is(h4, h5, h6) { line-height: var(--leading-heading-indic); }
 .rd-back li, .rd-from li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 0; border-top: 1px solid var(--color-crease); }
 .rd-back .muted { font-size: var(--text-xs); }
 .reader .linkbtn { color: var(--color-ink); }
