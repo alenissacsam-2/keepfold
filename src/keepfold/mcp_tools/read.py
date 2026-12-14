@@ -165,7 +165,8 @@ class ReadTools:
         no score), at most `cap`. `fill(n)` (a worded question's date range is a hint, not a
         wall: a chat's day is when it was talked about, not when the event happened) returns
         the same search without the range; what is short of `cap` is filled from it, after the
-        rest, each hit marked `outside`."""
+        rest, each hit marked `outside`: the strong pages held on the day first, newest first
+        (`_held_first`), then the others in score order."""
         if keep is not None:
             hits = [h for h in hits if keep(h["id"])]
         if q is not None and keep is not None and (len(hits) < cap or q.bare and q.sort) \
@@ -191,9 +192,30 @@ class ReadTools:
         hits = self._watched_first(q, hits, lambda h: h["id"])[:cap]
         if fill and q is not None and not q.bare and q.between is not None and len(hits) < cap:
             have = {h["id"] for h in hits}
-            hits += [{**h, "outside": True} for h in fill(cap + len(hits))
+            more = self._held_first(q, fill(cap + len(hits)))
+            hits += [{**h, "outside": True} for h in more
                      if h["id"] not in have][:cap - len(hits)]
         return hits
+
+    def _held_first(self, q, rows: list[dict]) -> list[dict]:
+        """The fill's `rows` (best first) with the pages that held on the day the question asks
+        about first, newest first: the latest strong statement made by that day is the value it
+        had, as R07 `_as_of` folds me/ claims. Held: not a graph neighbour, scoring at least
+        HELD_SURE of the best, dated on or before the range's last day, or later but with a
+        relative day ("last Tuesday") that lands in the range. The rest follow in score order."""
+        from keepfold import reldates  # lazy, as `query` above
+        from keepfold.query import HELD_SURE
+
+        end, day, notes = q.end or q.hi, self._hit_day(), self.index._notes
+        cut = HELD_SURE * max((h.get("score") or 0 for h in rows), default=0)
+
+        def held(h: dict) -> bool:
+            d = day(h)
+            return bool(d) and h.get("match") != "linked" and (h.get("score") or 0) >= cut and (
+                d <= end or any(q.lo <= x.isoformat() <= end for f in reldates.found(
+                    notes[h["id"]]["body"]) for x in f.days))
+        first = [h for h in rows if held(h)]
+        return sorted(first, key=day, reverse=True) + [h for h in rows if h not in first]
 
     def _watched_first(self, q, rows: list, key=lambda i: i) -> list:
         """A bare watch question's (`q.watches`) pages on a video site first, each group in its
