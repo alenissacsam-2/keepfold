@@ -174,6 +174,8 @@ Anyone who works with AI apps every day.
 
 **Chat:** ask about your own notes and chats; each answer lists the pages it used.
 
+**Three honest answers:** [a 60-second demo](docs/demo-three-answers.md) of your rent now, your rent in March, and a blood group you never told it.
+
 *A real run on the demo vault with Qwen 3.5 2B and the search model. A model this small can still get a detail wrong, so check the cited pages; a bigger model (4B, 9B) does better if your computer can run it.*
 
 ![Local model: Ollama and LM Studio not found, no model chosen yet, the on switch, the background-work model and the Download board](docs/images/app-local-model.png)
