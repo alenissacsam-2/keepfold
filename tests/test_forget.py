@@ -596,10 +596,31 @@ def test_a_forget_sweeps_the_log_rows_still_queued(root, tmp_path, monkeypatch):
     logwriter.at_exit()  # waits through the retries (a flush would not)
 
     rows = recall_log.rows(v)
-    assert [(r["query"], r["ids"]) for r in rows] == [(f"{forget.MARK} trick",
-                                                       [forget.MARK, "lc-2"])]
+    assert [(r["query"], r["ids"]) for r in rows] == [(forget.MARK, [forget.MARK, "lc-2"])]
     assert "two sum" not in (root / recall_log.FILE).read_text("utf-8").lower()
     assert [(r["query"], r["ids"]) for r in recall_log.rows(ov)] == [("two sum trick", ["lc-1"])]
+
+
+def test_a_recall_row_that_found_a_forgotten_page_loses_its_query_too(root):
+    """The recall log keeps what was asked beside what was found: a row whose ids a forget
+    redacts is one that found the forgotten page, so its query goes whole (a lone name asked for
+    is in no phrase the forget sweeps); a row that found nothing of it keeps its query."""
+    from keepfold import recall_log
+
+    v = Vault(root)
+    recall_log.log_recall(v, "keepfold_recall", "Zorvathine", ["lc-1", "lc-2"])
+    recall_log.log_recall(v, "keepfold_recall", "Quillandra", ["lc-2"])
+    rid = recall_log.log_recall(v, "keepfold_recall", "Zorvathine again", ["lc-1"])
+    recall_log.log_open(v, rid, "lc-1")
+
+    forget.forget(v, "lc-1")
+
+    rows = recall_log.rows(v)
+    assert [(r.get("query"), r.get("ids")) for r in rows] == [
+        (forget.MARK, [forget.MARK, "lc-2"]), ("Quillandra", ["lc-2"]),
+        (forget.MARK, [forget.MARK]), (None, None)]
+    assert "zorvathine" not in (root / recall_log.FILE).read_text("utf-8").lower()
+    assert recall_log.eval_set(rows) == []  # a forgotten query is no eval question
 
 
 def test_lowercase_and_caseless_names_the_vault_knows_are_forgotten_from_chats(root):
