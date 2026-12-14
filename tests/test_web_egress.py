@@ -353,8 +353,9 @@ DSHEET = """(() => { const p = document.querySelector('#st-popup'), s = getCompu
 POP_D = "(() => { const p = document.querySelector('#st-popup'); return p ? new DOMMatrix(getComputedStyle(p).transform).d : null; })()"
 # the sheet has finished unfolding: no starting style, fully opaque
 SETTLED = "(() => { const p = document.querySelector('#st-popup'); return !!p && !p.hasAttribute('data-starting-style') && getComputedStyle(p).opacity === '1'; })()"
-# the first frame in which the fold has begun (scaleY below 1), or null if the sheet is gone without one
-FOLDING = "new Promise((res) => { const t = (n) => { const d = (" + POP_D + "); if (d === null || d < 1 || n > 120) res(d); else requestAnimationFrame(() => t(n + 1)); }; t(0); })"
+# Armed before Escape: when the popup gets data-ending-style, the end value of its transform transition (scaleY heading to 0), else "none".
+# Sampling frames lost the fold on a loaded runner (frames 100 ms apart, the fold 160 ms long); a mutation observer cannot miss it.
+FOLD_ARM = "window.__fold = null; new MutationObserver(() => { const p = document.querySelector('#st-popup'); if (window.__fold !== null || !p || !p.hasAttribute('data-ending-style')) return; const a = p.getAnimations().find((x) => x.transitionProperty === 'transform'); window.__fold = a ? new DOMMatrix(a.effect.getKeyframes().at(-1).transform).d : 'none'; }).observe(document.documentElement, {subtree: true, attributes: true, attributeFilter: ['data-ending-style']}); 0"
 
 
 @pytest.mark.slow
@@ -364,7 +365,7 @@ def test_the_sheet_sizes_scrolls_unfolds_from_the_top_folds_up_and_is_a_full_scr
         {"op": "viewport", "w": 1000, "h": 600},
         *SHEET, until("!!document.querySelector('#st-popup')"), ev("[getComputedStyle(document.querySelector('#st-popup')).transformOrigin.split(' ')[1], " + POP_D + ", +getComputedStyle(document.querySelector('#st-popup')).opacity]"),
         until_skip(SETTLED), ev(DSHEET),
-        key("Escape", "Escape", 27), ev(FOLDING),
+        {"op": "eval", "js": FOLD_ARM, "skip": True}, key("Escape", "Escape", 27), until_skip("window.__fold !== null", 4000), ev("window.__fold"),
         until_skip("!document.querySelector('#st-popup')", 4000), ev("!!document.querySelector('#st-popup')"),
         {"op": "viewport", "w": 400, "h": 700}, *SHEET, until_skip(SETTLED),
         ev("(() => { const r = document.querySelector('#st-popup').getBoundingClientRect(); return [r.left === 0 && r.width >= innerWidth - 20, r.height, getComputedStyle(document.querySelector('#st-popup')).borderTopLeftRadius]; })()"),
