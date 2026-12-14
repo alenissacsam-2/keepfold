@@ -173,7 +173,7 @@ def test_deep_nesting_does_not_crash():
 
 def test_many_unmatched_end_tags_are_cheap():
     t = time.perf_counter()
-    # the parse is linear (stdlib HTMLParser, ~6 us a tag); a quadratic close-walk would take minutes at this size
+    # a linear parse (stdlib HTMLParser); a quadratic close-walk would take minutes here
     clean("</b>" * 100_000 + "<div>" * 25_000 + "</i>" * 100_000 + "<li>" * 25_000, URL)
     assert time.perf_counter() - t < 5
 
