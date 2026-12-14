@@ -157,6 +157,9 @@ def test_status_warns_when_history_imports_stopped(tmp_path, url):
 # ---- What's new: Got it records, the card folds away, Updates' What's new reopens it ----
 
 NEWS_STATE = "(() => { const b = document.querySelector('#whats-new'); return b && { h2: b.querySelector('h2').textContent, lines: [...b.querySelectorAll('li')].map((l) => l.textContent), buttons: [...b.querySelectorAll('.board-band button')].map((x) => x.textContent), first: document.querySelector('.body').firstElementChild === b }; })()"
+# the fold runs 220 ms and starts after the POST answers: a slow runner reads too early or too late at a fixed time, so a frame loop notes the first non-identity transform
+FOLD_WATCH = "window.__fold = ''; (function f() { const el = document.querySelector('#whats-new'); const t = el ? getComputedStyle(el).transform : 'none'; if (t !== 'none' && t !== 'matrix(1, 0, 0, 1, 0, 0)') window.__fold = t; else requestAnimationFrame(f); })(); 0"
+
 
 
 @pytest.mark.slow
@@ -167,15 +170,15 @@ def test_whats_new_card_shows_got_it_records_and_the_link_reopens_it(tmp_path, u
     old = {"version": "0.6.3", "items": ["Chat steps."], "do": []}
     init = setup(payload(whats_new={"show": [NEWS, old], "current": NEWS}), stub("/api/whats_new/seen", {"ok": True}))
     out = page(tmp_path, url, init, [
-        ev(NEWS_STATE), click("#whats-new .btn-primary"), wait(110),
-        ev("getComputedStyle(document.querySelector('#whats-new')).transform"),  # folding along its top edge
+        ev(NEWS_STATE), ev(FOLD_WATCH) | {"skip": True}, click("#whats-new .btn-primary"),
+        until("!!window.__fold", 3000), ev("window.__fold"),  # folding along its top edge
         until("!document.querySelector('#whats-new')", 3000), ev(POSTS), until("(" + TOASTS + ").length > 0"), ev(TOASTS),
         ev("document.activeElement === document.querySelector('main h1')"),
         click("#version-row .srow-acts button:nth-child(1)"), until("!!document.querySelector('#whats-new')"), wait(100), ev(NEWS_STATE), ev("document.activeElement.id"),
         click("#whats-new .board-band button"), until("!document.querySelector('#whats-new')", 3000), ev(POSTS),
     ])
     clean(out)
-    shown, fold, _, posts, _, toasts, focus_h1, _, reopened, active, _, posts2 = out["v"]
+    shown, _, fold, _, posts, _, toasts, focus_h1, _, reopened, active, _, posts2 = out["v"]
     assert shown["first"] and shown["h2"] == "What’s new in Keepfold 0.6.4" and shown["buttons"] == ["Got it"]
     assert shown["lines"] == ["Faster <b>lists</b>.", "Dates.", "Reload it.", "Chat steps."]
     assert fold.startswith("matrix(") and fold != "matrix(1, 0, 0, 1, 0, 0)"

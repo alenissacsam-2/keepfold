@@ -785,3 +785,20 @@ def test_screenshots_of_the_browsing_states(tmp_path, url, state):
                       {"op": "shot", "path": str(SHOTS / f"browse-{state}-{scheme}-{w}.png")}]
     out = page(tmp_path, url, setup(v, chats), steps)
     clean(out)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_toast_close_button_is_never_tabbable_inside_an_aria_hidden_subtree(tmp_path, url):
+    """Base UI marks a toast's Close aria-hidden while the stack is not expanded, yet it stays tabbable: axe aria-hidden-focus, and a
+    screen reader tabs to a button it cannot hear. One toast at a time, so Close stays exposed, with a modal list open or not."""
+    init = setup(FULL, LOCKED, fnstub("/api/browse/settings", "{status: 400, json: {error: 'domain list is too long'}}"))
+    out = page(tmp_path, url, init, [
+        typ("#b-deny", "edited.example.net"), click("#b-privacy [aria-label='Save: Privacy']"),
+        wt("(" + TOASTS + ").includes('domain list is too long')"), wait(300),
+        ev("document.querySelector('.toast-x').closest('[aria-hidden=true]') === null"),
+        click("#b-aud-adult"), wt("!!document.querySelector('.select-item')"), wait(300),
+        ev("document.querySelector('.toast-x').closest('[aria-hidden=true]') === null"),
+    ])
+    clean(out)
+    assert out["v"][-2:] == [True, True], out["v"]

@@ -9,9 +9,10 @@ const { spawn } = require('child_process');
 const fs = require('fs'), path = require('path');
 const cfg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const proc = spawn(cfg.browser, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + cfg.profile,
+const launch = () => spawn(cfg.browser, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + cfg.profile,
   '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync',
   '--disable-background-networking', '--mute-audio', '--window-size=1440,900', 'about:blank'], { stdio: 'ignore' });
+let proc = launch();
 const out = { errors: [], csp: [], styles: 0, results: [] };
 // `where` is the step running and `lastCall` the CDP call sent last: a watchdog that names them tells a page that never loaded from a
 // step that never settled, and a browser that is gone from one that hangs
@@ -28,12 +29,16 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
 
 (async () => {
   let port = null;
-  for (let i = 0; i < 1200 && !port; i++) {
-    try { port = fs.readFileSync(path.join(cfg.profile, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim() || null; }
-    catch (e) { /* not written yet */ }
-    if (!port) await sleep(50);
+  // a cold browser on a loaded CI Mac sometimes never writes the file: wait 30 s, start it once more, wait 30 s again
+  for (let tries = 0; tries < 2 && !port; tries++) {
+    if (tries) { try { proc.kill(); } catch (e) { /* gone */ } await sleep(500); proc = launch(); }
+    for (let i = 0; i < 600 && !port; i++) {
+      try { port = fs.readFileSync(path.join(cfg.profile, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim() || null; }
+      catch (e) { /* not written yet */ }
+      if (!port) await sleep(50);
+    }
   }
-  if (!port) throw new Error('the browser wrote no DevToolsActivePort in 60 s');
+  if (!port) throw new Error('the browser wrote no DevToolsActivePort in 2 x 30 s');
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const ws = new WebSocket(list.find((t) => t.type === 'page').webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener('open', r));
