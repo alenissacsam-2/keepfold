@@ -3172,9 +3172,28 @@ def _download_setup() -> None:
     os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
 
+def _download_nli() -> None:
+    """`keepfold model download nli`: the edition's pinned disagreement model, hash-checked."""
+    from keepfold import nli_model, semantic
+
+    s = nli_model.spec()
+    typer.echo(f"model {s.repo} (about {s.size_mb} MB): licence {s.licence}; "
+               f"downloading if missing into {semantic.models_dir()} ...")
+    try:
+        _download_setup()
+        nli_model.download(s)
+    except Exception as e:  # noqa: BLE001  (a plain sentence, never a traceback)
+        typer.echo(_download_error(e, []), err=True)
+        raise typer.Exit(1) from None
+    typer.echo(f"disagreement model ready: {s.size_mb} MB in {semantic.models_dir()}")
+
+
 @model_app.command("download")
 @_errors
-def model_download(vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
+def model_download(what: Annotated[str | None, typer.Argument(
+        help="nli: instead, the optional model of the disagreement check (about 360 MB, "
+             "450 MB for the business edition).")] = None,
+        vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
         "--voice", help="Instead: install faster-whisper and download the local speech model "
                         "for voice memos (about 150 MB).")] = False,
         ann: Annotated[bool, typer.Option(
@@ -3186,6 +3205,12 @@ def model_download(vault: VaultOpt = None, voice: Annotated[bool, typer.Option(
     """Download the embedding model once, then build the vault's vector cache."""
     from keepfold import semantic
 
+    if what is not None:
+        if what != "nli":
+            raise VaultError("invalid_argument", f"Nothing to download called {what[:40]!r}: "
+                             "use `nli`, or no name for the search model.")
+        _download_nli()
+        return
     if voice:
         from keepfold import voice_memos
         try:
@@ -3353,6 +3378,13 @@ def model_status(vault: VaultOpt = None) -> None:
     else:
         typer.echo(f"model {used}: ready, {_dir_mb(d):.0f} MB in {d}")
     typer.echo(f"search model: {p} chosen, {semantic.active(root)} in use")
+    from keepfold import nli_model
+
+    s = nli_model.spec()
+    typer.echo(f"disagreement model {s.repo}: "
+               + ("ready" if nli_model.state(s) == "ready" else "not downloaded, rules only; "
+                  "run `keepfold model download nli`")
+               + f"; forms on: {', '.join(f for f, on in nli_model.GATE.items() if on) or 'none'}")
     if v is None:
         return
     if p != semantic.active(root):
