@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Board } from '../../Board';
 import Button from '../../Button';
 import { announceLater, toast } from '../../feedback';
+import { t } from '../../i18n';
 import { dapi } from '../api';
 import { pollNow } from '../store';
 import { DashRow } from './ui';
@@ -25,7 +26,7 @@ export function GetStarted({ ticks, onHide }: { ticks: boolean[]; onHide: () => 
     try {
       const r = await dapi('/api/home/fact', { text: fact });
       setFact('');
-      toast(r.saved && r.saved.length ? 'Saved to your profile.' : 'Your profile has that line already.');
+      toast(r.saved && r.saved.length ? t('Saved to your profile.') : t('Your profile has that line already.'));
       pollNow(); // the tick comes with the next data load
     } catch (err) { toast.error(errText(err)); }
     setBusy(false);
@@ -33,7 +34,7 @@ export function GetStarted({ ticks, onHide }: { ticks: boolean[]; onHide: () => 
   async function hide() {
     try { await dapi('/api/home/layout', { first_run_hidden: true }); } catch (e) { toast.error(errText(e)); return; }
     onHide();
-    toast('Get started is hidden. Settings still has Connect AI apps and Setup.');
+    toast(t('Get started is hidden. Settings still has Connect AI apps and Setup.'));
     toTop();
   }
   const done = ticks.filter(Boolean).length;
@@ -42,36 +43,36 @@ export function GetStarted({ ticks, onHide }: { ticks: boolean[]; onHide: () => 
     : <span className="step-mark" aria-hidden="true">{i + 1}</span>);
   const title = (i: number) => (
     <span className={ticks[i] ? 'step-ttl step-struck' : 'step-ttl'}>
-      {ticks[i] && <span className="visually-hidden">Done: </span>}
+      {ticks[i] && <span className="visually-hidden">{t('Done:')} </span>}
       {GS_STEPS[i]}
     </span>
   );
   return (
-    <Board id="b-start" title="Get started" note={`${done} of 3 done`}>
+    <Board id="b-start" title={t('Get started')} note={t('{n} of 3 done', { n: String(done) })}>
       <ol className="steps">
         <li className="step">
           {mark(0)}
           <div className="step-body">
             {title(0)}
             <form className="gs-form" onSubmit={save}>
-              <label className="qc-label" htmlFor="gs-fact">Where you work or study, or what you are into</label>
+              <label className="qc-label" htmlFor="gs-fact">{t('Where you work or study, or what you are into')}</label>
               <div className="qc-row">
                 <input id="gs-fact" type="text" maxLength={300} autoComplete="off" value={fact} onChange={(e) => setFact(e.target.value)} />
-                <Button type="submit" variant="primary">Save</Button>
+                <Button type="submit" variant="primary">{t('Save')}</Button>
               </div>
             </form>
           </div>
         </li>
         <li className="step">
           {mark(1)}
-          <div className="step-body">{title(1)}<a className="btn btn-secondary" href="/manage#connect">Connect</a></div>
+          <div className="step-body">{title(1)}<a className="btn btn-secondary" href="/manage#connect">{t('Connect')}</a></div>
         </li>
         <li className="step">
           {mark(2)}
-          <div className="step-body">{title(2)}<a className="btn btn-secondary" href="/manage#setup">Import</a></div>
+          <div className="step-body">{title(2)}<a className="btn btn-secondary" href="/manage#setup">{t('Import')}</a></div>
         </li>
       </ol>
-      <div className="hfoot"><Button variant="quiet" aria-label="Hide Get started" onClick={hide}>Hide</Button></div>
+      <div className="hfoot"><Button variant="quiet" aria-label={t('Hide Get started')} onClick={hide}>{t('Hide')}</Button></div>
     </Board>
   );
 }
@@ -80,7 +81,7 @@ export function GetStarted({ ticks, onHide }: { ticks: boolean[]; onHide: () => 
 export function useTickAnnounce(ticks: boolean[] | null) {
   const was = useRef<boolean[] | null>(null);
   useEffect(() => {
-    if (ticks && was.current) ticks.forEach((t, i) => { if (t && !was.current![i]) announceLater(`Step ${i + 1} of 3 done: ${GS_STEPS[i]}.`); });
+    if (ticks && was.current) ticks.forEach((on, i) => { if (on && !was.current![i]) announceLater(t('Step {n} of 3 done: {step}.', { n: String(i + 1), step: GS_STEPS[i] })); });
     was.current = ticks;
   }, [ticks?.join()]); // eslint-disable-line react-hooks/exhaustive-deps
 }
@@ -90,11 +91,11 @@ export function useTickAnnounce(ticks: boolean[] | null) {
 export function MorningCard({ letter }: { letter: any }) {
   const needs = (letter.lines as any[]).some((ln) => ln.k || ln.id === 'stale' || ln.id === 'pages');
   return (
-    <Board id="b-morning" title={letter.title || 'While you were away'}>
+    <Board id="b-morning" title={letter.title || t('While you were away')}>
       {(letter.lines as any[]).map((ln, i) => <DashRow key={i} title={ln.text} />)}
       <div className="hfoot hlinks">
-        {needs && <a className="linkbtn" href="/manage#review">Answer them in Needs you</a>}
-        <a className="linkbtn" href="/manage#tonight">Undo last night in Today’s wrap-up</a>
+        {needs && <a className="linkbtn" href="/manage#review">{t('Answer them in Needs you')}</a>}
+        <a className="linkbtn" href="/manage#tonight">{t('Undo last night in Today’s wrap-up')}</a>
       </div>
     </Board>
   );
@@ -105,6 +106,7 @@ export function MorningCard({ letter }: { letter: any }) {
 export function PickupCard({ p, onGone }: { p: any; onGone: () => void }) {
   const f = p.found;
   const what = f && f.source === 'google-activity' ? 'history' : 'chats'; // Search, YouTube, Chrome
+  const whatWord = what === 'history' ? t('history') : t('chats');
   const post = (path: string, body: unknown, said?: string) => async () => {
     try { await dapi(path, body); } catch (e) { toast.error(errText(e)); return; }
     onGone();
@@ -112,19 +114,19 @@ export function PickupCard({ p, onGone }: { p: any; onGone: () => void }) {
     if (said) toast(said);
   };
   return (
-    <Board id="b-pickup" title={f ? 'Found in Downloads' : 'claude.ai chats'}>
+    <Board id="b-pickup" title={f ? t('Found in Downloads') : t('claude.ai chats')}>
       <DashRow
-        title={f ? `You downloaded a ${f.name} export on ${fmtDay(f.day)}. Add its ${what} to Keepfold?` : 'Export your claude.ai chats so Keepfold keeps all of them (2 minutes)'}
-        sub={f ? (f.host ? `${f.file}, from ${f.host}` : f.file) : undefined}
+        title={f ? t('You downloaded a {name} export on {day}. Add its {what} to Keepfold?', { name: f.name, day: fmtDay(f.day), what: whatWord }) : t('Export your claude.ai chats so Keepfold keeps all of them (2 minutes)')}
+        sub={f ? (f.host ? t('{file}, from {host}', { file: f.file, host: f.host }) : f.file) : undefined}
         right={f ? (
           <>
-            <Button onClick={post('/api/import/pickup/add', { path: f.path }, `Adding the ${what}. Setup shows when it is done.`)}>{`Add ${what}`}</Button>
-            <Button onClick={post('/api/import/pickup/dismiss', { path: f.path })}>Not this one</Button>
+            <Button onClick={post('/api/import/pickup/add', { path: f.path }, t('Adding the {what}. Setup shows when it is done.', { what: whatWord }))}>{t('Add {what}', { what: whatWord })}</Button>
+            <Button onClick={post('/api/import/pickup/dismiss', { path: f.path })}>{t('Not this one')}</Button>
           </>
         ) : (
           <>
-            <a className="btn btn-secondary" href="/manage#import-claude">Show me how</a>
-            <Button onClick={post('/api/import/pickup/later', {})}>Later</Button>
+            <a className="btn btn-secondary" href="/manage#import-claude">{t('Show me how')}</a>
+            <Button onClick={post('/api/import/pickup/later', {})}>{t('Later')}</Button>
           </>
         )} />
     </Board>
@@ -150,8 +152,8 @@ export function usePickup(live: boolean): [any | null, () => void] {
       setP(has ? a : null);
     };
     void load();
-    const t = setInterval(load, 60000);
-    return () => { dead = true; clearInterval(t); };
+    const poll = setInterval(load, 60000);
+    return () => { dead = true; clearInterval(poll); };
   }, [live]);
   return [p, () => setP(null)];
 }

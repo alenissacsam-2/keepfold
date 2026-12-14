@@ -121,6 +121,24 @@
     ],
     "plural": false
   },
+  "/keepfold save is the safety net for very long chats.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
+    ],
+    "plural": false
+  },
+  "1 to {n}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/keys.ts"
+    ],
+    "plural": false
+  },
   "1 year": {
     "where": [
       "dash"
@@ -154,6 +172,16 @@
     ],
     "files": [
       "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "90-second check": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Cold.tsx",
+      "src/dash/home/NextUp.tsx"
     ],
     "plural": false
   },
@@ -247,6 +275,15 @@
     ],
     "plural": false
   },
+  "A snapshot from {day}. Open Keepfold for the live view.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Header.tsx"
+    ],
+    "plural": false
+  },
   "A task failed. Open it": {
     "where": [
       "app"
@@ -284,6 +321,16 @@
     ],
     "plural": false
   },
+  "About me": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx",
+      "src/dash/search.ts"
+    ],
+    "plural": false
+  },
   "About you": {
     "where": [
       "app"
@@ -295,10 +342,12 @@
   },
   "Actions": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
       "src/AppPalette.tsx",
+      "src/dash/home/NextUp.tsx",
       "src/screens/browse.tsx"
     ],
     "plural": false
@@ -314,13 +363,24 @@
   },
   "Add": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Exams.tsx",
       "src/screens/browse.tsx",
       "src/screens/connect.tsx",
       "src/setup/common.tsx",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Add a date": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
     ],
     "plural": false
   },
@@ -339,6 +399,60 @@
     ],
     "files": [
       "src/palette.ts"
+    ],
+    "plural": false
+  },
+  "Add a test date": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
+  "Add an exam date. Tell any Claude chat about a test and its date.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Add as {kind}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Add as {kind}: {title}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Add date": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Add date for {name}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
     ],
     "plural": false
   },
@@ -369,6 +483,15 @@
     ],
     "plural": false
   },
+  "Add your chats": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
   "Add your history": {
     "where": [
       "app"
@@ -384,6 +507,33 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Add {what}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
+    ],
+    "plural": false
+  },
+  "Added: {title} on {day}.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Adding the {what}. Setup shows when it is done.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
     ],
     "plural": false
   },
@@ -437,7 +587,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Growth.tsx"
+      "src/dash/brain/Growth.tsx",
+      "src/dash/library/lib.ts"
     ],
     "plural": false
   },
@@ -455,7 +606,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Outline.tsx"
+      "src/dash/brain/Outline.tsx",
+      "src/dash/library/Library.tsx"
     ],
     "plural": false
   },
@@ -504,6 +656,15 @@
     ],
     "plural": false
   },
+  "Answer them in Needs you": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
+    ],
+    "plural": false
+  },
   "Any chat or task running in it stops.": {
     "where": [
       "app"
@@ -530,6 +691,16 @@
     "files": [
       "src/screens/browse.tsx",
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Application": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx",
+      "src/dash/search.ts"
     ],
     "plural": false
   },
@@ -600,6 +771,52 @@
     ],
     "plural": false
   },
+  "Apr": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "April": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Hero.tsx"
+    ],
+    "plural": false
+  },
+  "Area": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx",
+      "src/dash/search.ts"
+    ],
+    "plural": false
+  },
+  "Arrow keys": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/keys.ts"
+    ],
+    "plural": false
+  },
+  "As of": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Header.tsx"
+    ],
+    "plural": false
+  },
   "As this app": {
     "where": [
       "app"
@@ -611,10 +828,21 @@
   },
   "Ask": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/QuickChat.tsx",
       "src/palette.ts"
+    ],
+    "plural": false
+  },
+  "Ask Chat": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
     ],
     "plural": false
   },
@@ -672,6 +900,24 @@
     ],
     "plural": false
   },
+  "Ask your notes": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/QuickChat.tsx"
+    ],
+    "plural": false
+  },
+  "Asked, not graded": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
   "Asks Chat 40 questions about a made-up notes folder and scores the answers. Your own notes and browsing are not used.": {
     "where": [
       "app"
@@ -687,6 +933,17 @@
     ],
     "files": [
       "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Assessment": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx",
+      "src/dash/home/model.ts",
+      "src/dash/search.ts"
     ],
     "plural": false
   },
@@ -708,6 +965,24 @@
     ],
     "plural": false
   },
+  "Aug": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "August": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Hero.tsx"
+    ],
+    "plural": false
+  },
   "B.Tech biotech, 3rd year": {
     "where": [
       "app"
@@ -724,6 +999,15 @@
     "files": [
       "src/setup/history.tsx",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Back on your mind": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
     ],
     "plural": false
   },
@@ -808,12 +1092,30 @@
     ],
     "plural": false
   },
+  "Board clear. Nothing due. Run /keepfold in Claude to start something new.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/NextUp.tsx"
+    ],
+    "plural": false
+  },
   "Borrowed this week": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Brain": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/sections.ts"
     ],
     "plural": false
   },
@@ -837,9 +1139,11 @@
   },
   "Bring in what you already have": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/model.ts",
       "src/setup/welcome.tsx"
     ],
     "plural": false
@@ -900,6 +1204,15 @@
     ],
     "files": [
       "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Built {day} {year}, {time}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Header.tsx"
     ],
     "plural": false
   },
@@ -965,6 +1278,7 @@
     ],
     "files": [
       "src/JobLine.tsx",
+      "src/dash/home/Exams.tsx",
       "src/feedback.tsx",
       "src/screens/about.tsx",
       "src/screens/llm.tsx",
@@ -1122,10 +1436,12 @@
   },
   "Chat": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
       "src/TabBar.tsx",
+      "src/dash/home/Boards.tsx",
       "src/screens/browse.tsx",
       "src/screens/chat.tsx",
       "src/screens/setup.tsx",
@@ -1139,6 +1455,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Chat session": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
     ],
     "plural": false
   },
@@ -1156,7 +1481,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/model.ts"
+      "src/dash/brain/model.ts",
+      "src/dash/library/lib.ts"
     ],
     "plural": false
   },
@@ -1369,10 +1695,21 @@
   },
   "Clear": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Home.tsx",
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Clear all filters": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
     ],
     "plural": false
   },
@@ -1381,7 +1718,17 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/List.tsx"
+      "src/dash/brain/List.tsx",
+      "src/dash/library/Library.tsx"
+    ],
+    "plural": false
+  },
+  "Clear tag": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
     ],
     "plural": false
   },
@@ -1392,6 +1739,15 @@
     "files": [
       "src/screens/about.tsx",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Clear topic filter": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
     ],
     "plural": false
   },
@@ -1414,6 +1770,7 @@
       "src/ShellStory.tsx",
       "src/chat/Message.tsx",
       "src/dash/brain/Inspector.tsx",
+      "src/dash/home/Cold.tsx",
       "src/screens/news.tsx",
       "src/setup/history.tsx"
     ],
@@ -1425,6 +1782,15 @@
     ],
     "files": [
       "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Close the 90-second check": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Cold.tsx"
     ],
     "plural": false
   },
@@ -1539,12 +1905,31 @@
     ],
     "plural": false
   },
+  "Commands": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Palette.tsx",
+      "src/dash/home/Help.tsx"
+    ],
+    "plural": false
+  },
   "Commands Keepfold runs:": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Commitment": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
     ],
     "plural": false
   },
@@ -1563,6 +1948,16 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Concept": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx",
+      "src/dash/search.ts"
     ],
     "plural": false
   },
@@ -1593,11 +1988,22 @@
     ],
     "plural": false
   },
-  "Connect": {
+  "Confident miss": {
     "where": [
-      "app"
+      "dash"
     ],
     "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Connect": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx",
       "src/screens/connect.tsx"
     ],
     "plural": false
@@ -1614,9 +2020,12 @@
   },
   "Connect an AI app": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Home.tsx",
+      "src/dash/home/model.ts",
       "src/screens/tonight.tsx",
       "src/screens/xray.tsx"
     ],
@@ -1769,12 +2178,23 @@
     ],
     "plural": true
   },
-  "Copy": {
+  "Copied.": {
     "where": [
-      "app"
+      "dash"
     ],
     "files": [
-      "src/chat/Message.tsx"
+      "src/dash/copy.ts"
+    ],
+    "plural": false
+  },
+  "Copy": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/chat/Message.tsx",
+      "src/dash/Palette.tsx"
     ],
     "plural": false
   },
@@ -1793,6 +2213,15 @@
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Copy failed. Select the text and copy it.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/copy.ts"
     ],
     "plural": false
   },
@@ -1894,6 +2323,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/home/ui.tsx",
       "src/dash/reader/Reader.tsx"
     ],
     "plural": false
@@ -1904,6 +2334,15 @@
     ],
     "files": [
       "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Copy {cmd}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
     ],
     "plural": false
   },
@@ -1979,12 +2418,23 @@
     ],
     "plural": false
   },
-  "Dark": {
+  "DSA exam": {
     "where": [
-      "app"
+      "dash"
     ],
     "files": [
-      "src/Rail.tsx"
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Dark": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/Rail.tsx",
+      "src/dash/theme.tsx"
     ],
     "plural": false
   },
@@ -2008,9 +2458,12 @@
   },
   "Date": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Exams.tsx",
+      "src/dash/library/Library.tsx",
       "src/screens/browse.tsx"
     ],
     "plural": false
@@ -2024,20 +2477,70 @@
     ],
     "plural": false
   },
+  "Deadline": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx",
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Dec": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "December": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Hero.tsx"
+    ],
+    "plural": false
+  },
+  "Decision": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx",
+      "src/dash/search.ts"
+    ],
+    "plural": false
+  },
+  "Decision to revisit": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
   "Decisions": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/brain/model.ts"
+      "src/dash/brain/model.ts",
+      "src/dash/library/lib.ts"
     ],
     "plural": false
   },
   "Delayed": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/ui.tsx",
       "src/setup/life.ts"
     ],
     "plural": false
@@ -2132,6 +2635,16 @@
     ],
     "plural": false
   },
+  "Domain": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx",
+      "src/dash/search.ts"
+    ],
+    "plural": false
+  },
   "Domain lists": {
     "where": [
       "app"
@@ -2162,15 +2675,36 @@
   },
   "Done": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Exams.tsx",
+      "src/dash/home/ui.tsx",
       "src/screens/browse.tsx",
       "src/screens/setup.tsx",
       "src/screens/tonight.tsx",
       "src/setup/history.tsx",
       "src/setup/life.ts",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Done. Your answers are saved.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Cold.tsx"
+    ],
+    "plural": false
+  },
+  "Done:": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
     ],
     "plural": false
   },
@@ -2347,12 +2881,39 @@
     ],
     "plural": false
   },
+  "Due": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Due for review": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
   "Due today": {
     "where": [
       "app"
     ],
     "files": [
       "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Durable things (facts, sources, decisions, insights, results) are saved as they come up, and each save is announced.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
     ],
     "plural": false
   },
@@ -2448,6 +3009,15 @@
     ],
     "plural": false
   },
+  "Enter opens, arrows move, Esc closes.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Palette.tsx"
+    ],
+    "plural": false
+  },
   "Enter runs, arrows move, Esc closes.": {
     "where": [
       "app"
@@ -2518,6 +3088,15 @@
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Every chat's changes can be undone: keepfold undo <session>.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
     ],
     "plural": false
   },
@@ -2612,12 +3191,39 @@
     ],
     "plural": false
   },
+  "Exam": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Exam or deadline": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
   "Exams": {
     "where": [
       "app"
     ],
     "files": [
       "src/ShellStory.tsx"
+    ],
+    "plural": false
+  },
+  "Exams and deadlines": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
     ],
     "plural": false
   },
@@ -2628,6 +3234,15 @@
     ],
     "files": [
       "src/state.ts"
+    ],
+    "plural": false
+  },
+  "Explore": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
     ],
     "plural": false
   },
@@ -2658,6 +3273,15 @@
     ],
     "plural": false
   },
+  "Export your claude.ai chats so Keepfold keeps all of them (2 minutes)": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
+    ],
+    "plural": false
+  },
   "Facts computed by Keepfold": {
     "where": [
       "app"
@@ -2674,6 +3298,8 @@
     ],
     "files": [
       "src/Board.tsx",
+      "src/dash/home/Exams.tsx",
+      "src/dash/home/ui.tsx",
       "src/lastaction.tsx",
       "src/screens/connect.tsx",
       "src/screens/tonight.tsx",
@@ -2697,6 +3323,33 @@
     ],
     "files": [
       "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "Feb": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "February": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Hero.tsx"
+    ],
+    "plural": false
+  },
+  "Feed range": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
     ],
     "plural": false
   },
@@ -2754,6 +3407,24 @@
     ],
     "plural": false
   },
+  "Filter by topic: {topic}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
+    ],
+    "plural": false
+  },
+  "Filtered by {topic}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
+    ],
+    "plural": false
+  },
   "Filters": {
     "where": [
       "dash"
@@ -2805,6 +3476,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Finish setup": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/QuickChat.tsx"
     ],
     "plural": false
   },
@@ -2868,6 +3548,24 @@
     ],
     "files": [
       "src/dash/brain/Toolbar.tsx"
+    ],
+    "plural": false
+  },
+  "Focus": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/ui.tsx"
+    ],
+    "plural": false
+  },
+  "Focus: {page}, {pages}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
     ],
     "plural": false
   },
@@ -2943,6 +3641,15 @@
     ],
     "plural": false
   },
+  "Forgot": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Cold.tsx"
+    ],
+    "plural": false
+  },
   "Forgotten.": {
     "where": [
       "app"
@@ -2954,9 +3661,11 @@
   },
   "Forming": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/ui.tsx",
       "src/setup/life.ts"
     ],
     "plural": false
@@ -2976,6 +3685,15 @@
     ],
     "files": [
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Found in Downloads": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
     ],
     "plural": false
   },
@@ -3007,12 +3725,30 @@
     ],
     "plural": false
   },
+  "Friday": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Hero.tsx"
+    ],
+    "plural": false
+  },
   "From this chat": {
     "where": [
       "dash"
     ],
     "files": [
       "src/dash/reader/Reader.tsx"
+    ],
+    "plural": false
+  },
+  "From your calendar": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
     ],
     "plural": false
   },
@@ -3199,6 +3935,24 @@
     ],
     "plural": false
   },
+  "Get started": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
+    ],
+    "plural": false
+  },
+  "Get started is hidden. Settings still has Connect AI apps and Setup.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
+    ],
+    "plural": false
+  },
   "Get your export": {
     "where": [
       "app"
@@ -3289,6 +4043,33 @@
     ],
     "plural": false
   },
+  "Good afternoon": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Header.tsx"
+    ],
+    "plural": false
+  },
+  "Good evening": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Header.tsx"
+    ],
+    "plural": false
+  },
+  "Good morning": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Header.tsx"
+    ],
+    "plural": false
+  },
   "Got it": {
     "where": [
       "app"
@@ -3336,6 +4117,15 @@
     ],
     "plural": false
   },
+  "Help": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/sections.ts"
+    ],
+    "plural": false
+  },
   "Hexagon: a project": {
     "where": [
       "dash"
@@ -3356,10 +4146,21 @@
   },
   "Hide": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Departures.tsx",
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Hide Get started": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
     ],
     "plural": false
   },
@@ -3369,6 +4170,15 @@
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Hide private items": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Header.tsx"
     ],
     "plural": false
   },
@@ -3401,10 +4211,39 @@
   },
   "Home": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/sections.ts",
       "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Home keeps this layout.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
+  "Home orders its boards by itself again.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
+  "How saving works": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
     ],
     "plural": false
   },
@@ -3437,6 +4276,33 @@
     ],
     "plural": false
   },
+  "Idea": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
+    ],
+    "plural": false
+  },
+  "Ideas": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/sections.ts"
+    ],
+    "plural": false
+  },
+  "Ideas and loops": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/App.tsx"
+    ],
+    "plural": false
+  },
   "If Move does not work: quit Keepfold, drag Keepfold from its disk image or your Downloads folder to Applications in Finder, and open it from there.": {
     "where": [
       "app"
@@ -3448,9 +4314,11 @@
   },
   "Import": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Departures.tsx",
       "src/setup/history.tsx"
     ],
     "plural": false
@@ -3502,6 +4370,15 @@
     ],
     "plural": false
   },
+  "Import your notes or chats": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
   "Imported AI chats that Keepfold saved as private pages because they fall in a sensitive category set to Local AI only. Only models on this computer read them.": {
     "where": [
       "app"
@@ -3547,6 +4424,42 @@
     ],
     "plural": false
   },
+  "In the Keepfold app: Chat. Ask about anything you've saved.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
+  "In the Keepfold app: Connect AI apps. Claude, ChatGPT, Codex or Cursor then know your preferences.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
+  "In the Keepfold app: Setup → Add your history. Or in a terminal: keepfold import <file>.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
+  "In the Keepfold app: Setup → Add your history. Your AI chats, notes and calendar become pages you can ask about.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
   "In the brain": {
     "where": [
       "dash"
@@ -3574,6 +4487,15 @@
       "src/screens/setup.tsx"
     ],
     "plural": false
+  },
+  "In {n} day | In {n} days": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": true
   },
   "Include private browsing pages in git history": {
     "where": [
@@ -3701,6 +4623,24 @@
     ],
     "plural": false
   },
+  "It did not save. Run it again.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/ui.tsx"
+    ],
+    "plural": false
+  },
+  "It is taking longer than usual.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/ui.tsx"
+    ],
+    "plural": false
+  },
   "It needs the search model first. Download it and run the import again.": {
     "where": [
       "app"
@@ -3728,12 +4668,30 @@
     ],
     "plural": false
   },
+  "Item": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/NextUp.tsx"
+    ],
+    "plural": false
+  },
   "Its Keepfold entry is out of date (another folder or program). Apply updates it.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Its page has no summary yet.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Cold.tsx"
     ],
     "plural": false
   },
@@ -3774,6 +4732,24 @@
     ],
     "plural": false
   },
+  "Jan": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "January": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Hero.tsx"
+    ],
+    "plural": false
+  },
   "Join": {
     "where": [
       "app"
@@ -3798,6 +4774,70 @@
     ],
     "files": [
       "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Journal": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx",
+      "src/dash/search.ts"
+    ],
+    "plural": false
+  },
+  "Jul": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "July": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Hero.tsx"
+    ],
+    "plural": false
+  },
+  "Jump to a letter": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
+    ],
+    "plural": false
+  },
+  "Jump to a month": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
+    ],
+    "plural": false
+  },
+  "Jun": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "June": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Hero.tsx"
     ],
     "plural": false
   },
@@ -3954,12 +4994,30 @@
     ],
     "plural": false
   },
+  "Keepfold is joining it to what you know.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/ui.tsx"
+    ],
+    "plural": false
+  },
   "Keepfold is not answering.": {
     "where": [
       "dash"
     ],
     "files": [
       "src/dash/brain/Inspector.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold is not answering. Your view is from {time}.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Header.tsx"
     ],
     "plural": false
   },
@@ -4059,6 +5117,24 @@
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold saved lines about you from your chats": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold tidied lines about you": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
     ],
     "plural": false
   },
@@ -4180,12 +5256,40 @@
     ],
     "plural": false
   },
+  "Key": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
+    ],
+    "plural": false
+  },
+  "Key {n}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Palette.tsx"
+    ],
+    "plural": false
+  },
+  "Keyboard": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
+    ],
+    "plural": false
+  },
   "Kind": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/brain/List.tsx"
+      "src/dash/brain/List.tsx",
+      "src/dash/library/Library.tsx"
     ],
     "plural": false
   },
@@ -4204,6 +5308,15 @@
     ],
     "files": [
       "src/dash/brain/Brain.tsx"
+    ],
+    "plural": false
+  },
+  "Knew it": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Cold.tsx"
     ],
     "plural": false
   },
@@ -4344,6 +5457,33 @@
     ],
     "plural": false
   },
+  "Late night": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Header.tsx"
+    ],
+    "plural": false
+  },
+  "Later": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
+    ],
+    "plural": false
+  },
+  "Learning": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
   "Learning something new": {
     "where": [
       "app"
@@ -4408,6 +5548,15 @@
     ],
     "plural": false
   },
+  "Library": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/sections.ts"
+    ],
+    "plural": false
+  },
   "Licence: Apache 2.0, with Gemma's prohibited use policy.": {
     "where": [
       "app"
@@ -4448,10 +5597,12 @@
   },
   "Light": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
-      "src/Rail.tsx"
+      "src/Rail.tsx",
+      "src/dash/theme.tsx"
     ],
     "plural": false
   },
@@ -4488,6 +5639,15 @@
     ],
     "files": [
       "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Lines about you wait for your yes before a chat relies on them.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
     ],
     "plural": false
   },
@@ -4547,6 +5707,15 @@
     ],
     "plural": false
   },
+  "Live feed": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
+    ],
+    "plural": false
+  },
   "Load": {
     "where": [
       "app"
@@ -4562,6 +5731,15 @@
     ],
     "files": [
       "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "Loading your notes (up to a minute after Keepfold starts)": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Header.tsx"
     ],
     "plural": false
   },
@@ -4597,10 +5775,12 @@
   },
   "Local model": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
       "src/chat/Message.tsx",
+      "src/dash/home/QuickChat.tsx",
       "src/screens/llm.tsx",
       "src/screens/setup.tsx",
       "src/sections.ts"
@@ -4670,6 +5850,16 @@
     ],
     "plural": false
   },
+  "Loop": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx",
+      "src/dash/search.ts"
+    ],
+    "plural": false
+  },
   "Made {n} change | Made {n} changes": {
     "where": [
       "app"
@@ -4697,6 +5887,78 @@
     ],
     "plural": false
   },
+  "Mar": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "March": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Hero.tsx"
+    ],
+    "plural": false
+  },
+  "Mark {name} as no result": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Mark {name} as not sure": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Mark {name} done": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Mark {name} failed": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Mark {name} passed": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Mark {name} taken": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
   "Marker": {
     "where": [
       "app"
@@ -4721,6 +5983,16 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "May": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Hero.tsx",
+      "src/dash/home/model.ts"
     ],
     "plural": false
   },
@@ -4757,6 +6029,16 @@
     ],
     "files": [
       "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "Mistake": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx",
+      "src/dash/search.ts"
     ],
     "plural": false
   },
@@ -4833,6 +6115,15 @@
     ],
     "plural": false
   },
+  "Monday": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Hero.tsx"
+    ],
+    "plural": false
+  },
   "Money and banking": {
     "where": [
       "app"
@@ -4844,11 +6135,13 @@
   },
   "More": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
       "src/MoreSheet.tsx",
-      "src/TabBar.tsx"
+      "src/TabBar.tsx",
+      "src/dash/TabBar.tsx"
     ],
     "plural": false
   },
@@ -4947,6 +6240,24 @@
     ],
     "plural": false
   },
+  "Needs a date or a result": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Needs refresh": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
   "Needs you": {
     "where": [
       "app"
@@ -5002,12 +6313,30 @@
     ],
     "plural": false
   },
+  "New": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
+    ],
+    "plural": false
+  },
   "New chat": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "New deadline": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
     ],
     "plural": false
   },
@@ -5030,12 +6359,30 @@
     ],
     "plural": false
   },
+  "New to Keepfold?": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
+    ],
+    "plural": false
+  },
   "New visits come in on their own while Keepfold runs.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Newest date first": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
     ],
     "plural": false
   },
@@ -5046,6 +6393,7 @@
     ],
     "files": [
       "src/dash/brain/Toolbar.tsx",
+      "src/dash/home/model.ts",
       "src/setup/welcome.tsx"
     ],
     "plural": false
@@ -5065,6 +6413,15 @@
     ],
     "files": [
       "src/dash/brain/List.tsx"
+    ],
+    "plural": false
+  },
+  "Next up": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/NextUp.tsx"
     ],
     "plural": false
   },
@@ -5122,12 +6479,30 @@
     ],
     "plural": false
   },
+  "No AI chats saved this week. Chats you import or save show up here.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
+    ],
+    "plural": false
+  },
   "No answer": {
     "where": [
       "app"
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "No answer.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/QuickChat.tsx"
     ],
     "plural": false
   },
@@ -5230,6 +6605,24 @@
     ],
     "plural": false
   },
+  "No local model is set up yet, so this chat can only count and list what Keepfold keeps: your notes, saved chats, browsing and study.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/QuickChat.tsx"
+    ],
+    "plural": false
+  },
+  "No local model is set up yet, so this chat can only count and list what Keepfold keeps: your notes, saved chats, browsing.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/QuickChat.tsx"
+    ],
+    "plural": false
+  },
   "No models installed yet. Download an Ollama model below, or set one up under Setup, Local model.": {
     "where": [
       "app"
@@ -5246,6 +6639,15 @@
     "files": [
       "src/screens/chat.tsx",
       "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "No open loops. Say 'remind me to…' in any Claude chat.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
     ],
     "plural": false
   },
@@ -5267,12 +6669,30 @@
     ],
     "plural": false
   },
+  "No pages match \"{q}\". Clear the search to see more.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
+    ],
+    "plural": false
+  },
   "No pages match \"{q}\". Clear the search, or turn a kind or state back on.": {
     "where": [
       "dash"
     ],
     "files": [
       "src/dash/brain/List.tsx"
+    ],
+    "plural": false
+  },
+  "No pages match. Clear the preset, topic or tag to see more.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
     ],
     "plural": false
   },
@@ -5285,6 +6705,15 @@
     ],
     "plural": false
   },
+  "No pages yet. Import your chats or notes, or save something from a Claude chat.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
+    ],
+    "plural": false
+  },
   "No pages yet. Run /keepfold learn in Claude to start one.": {
     "where": [
       "dash"
@@ -5294,12 +6723,30 @@
     ],
     "plural": false
   },
+  "No people to show. People pages stay private unless a page says private: false.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
+    ],
+    "plural": false
+  },
   "No question failed.": {
     "where": [
       "app"
     ],
     "files": [
       "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "No result": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
     ],
     "plural": false
   },
@@ -5354,6 +6801,25 @@
     ],
     "files": [
       "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "No time limit": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Cold.tsx"
+    ],
+    "plural": false
+  },
+  "No topic": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/ui.tsx",
+      "src/dash/library/Library.tsx"
     ],
     "plural": false
   },
@@ -5458,6 +6924,15 @@
     ],
     "plural": false
   },
+  "Not enough checks yet": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/NextUp.tsx"
+    ],
+    "plural": false
+  },
   "Not enough free space": {
     "where": [
       "app"
@@ -5521,6 +6996,15 @@
     ],
     "plural": false
   },
+  "Not saved, {took}. {error}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Cold.tsx"
+    ],
+    "plural": false
+  },
   "Not set": {
     "where": [
       "app"
@@ -5536,6 +7020,33 @@
     ],
     "files": [
       "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Not started": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Not sure": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Not this one": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
     ],
     "plural": false
   },
@@ -5559,6 +7070,16 @@
     ],
     "plural": false
   },
+  "Note": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx",
+      "src/dash/search.ts"
+    ],
+    "plural": false
+  },
   "Notes": {
     "where": [
       "app",
@@ -5566,6 +7087,7 @@
     ],
     "files": [
       "src/dash/brain/model.ts",
+      "src/dash/library/lib.ts",
       "src/screens/vault.tsx",
       "src/setup/history.tsx"
     ],
@@ -5609,12 +7131,30 @@
     ],
     "plural": false
   },
+  "Nothing coming back today. Old ideas and decisions return here when they are due another look.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
+    ],
+    "plural": false
+  },
   "Nothing due tomorrow.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing earlier this week. What you save, study and ask shows up here.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
     ],
     "plural": false
   },
@@ -5654,6 +7194,15 @@
     ],
     "plural": false
   },
+  "Nothing in your journal this week. Say 'add to my journal…' in any AI chat.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
+    ],
+    "plural": false
+  },
   "Nothing in your notes matched “{asked}” for {who}. Try other words, or pick another app above.": {
     "where": [
       "app"
@@ -5663,12 +7212,32 @@
     ],
     "plural": false
   },
-  "Nothing matches. Try fewer words.": {
+  "Nothing is due right now.": {
     "where": [
-      "app"
+      "dash"
     ],
     "files": [
-      "src/AppPalette.tsx"
+      "src/dash/home/Cold.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing leaves this computer unless you paste it into an AI app or one you connected asks Keepfold for it.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing matches. Try fewer words.": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/AppPalette.tsx",
+      "src/dash/Palette.tsx"
     ],
     "plural": false
   },
@@ -5678,6 +7247,15 @@
     ],
     "files": [
       "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Nothing next. Open loops and decisions that come due show here.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/NextUp.tsx"
     ],
     "plural": false
   },
@@ -5808,12 +7386,48 @@
     ],
     "plural": false
   },
+  "Nothing yet today. What you save, study and ask shows up here.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
+    ],
+    "plural": false
+  },
   "Nothing yet. When the Night shift files or links this chat, it shows here with Undo.": {
     "where": [
       "dash"
     ],
     "files": [
       "src/dash/reader/Reader.tsx"
+    ],
+    "plural": false
+  },
+  "Nov": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "November": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Hero.tsx"
+    ],
+    "plural": false
+  },
+  "Now": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
     ],
     "plural": false
   },
@@ -5824,6 +7438,24 @@
     "files": [
       "src/screens/browse.tsx",
       "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Oct": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "October": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Hero.tsx"
     ],
     "plural": false
   },
@@ -6035,6 +7667,7 @@
     ],
     "files": [
       "src/dash/brain/Inspector.tsx",
+      "src/dash/home/model.ts",
       "src/palette.ts",
       "src/screens/setup.tsx"
     ],
@@ -6076,6 +7709,15 @@
     ],
     "files": [
       "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Open Keepfold from the tray or Start menu.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Header.tsx"
     ],
     "plural": false
   },
@@ -6146,12 +7788,39 @@
     ],
     "plural": false
   },
+  "Open full chat": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/QuickChat.tsx"
+    ],
+    "plural": false
+  },
   "Open in Obsidian": {
     "where": [
       "dash"
     ],
     "files": [
       "src/dash/reader/Reader.tsx"
+    ],
+    "plural": false
+  },
+  "Open loop": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Open loops": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
     ],
     "plural": false
   },
@@ -6190,6 +7859,15 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Open source {n}: {title}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/QuickChat.tsx"
     ],
     "plural": false
   },
@@ -6307,7 +7985,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/model.ts"
+      "src/dash/brain/model.ts",
+      "src/dash/home/Boards.tsx"
     ],
     "plural": false
   },
@@ -6347,6 +8026,16 @@
     "files": [
       "src/dash/brain/List.tsx",
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Pages": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Palette.tsx",
+      "src/dash/library/Library.tsx"
     ],
     "plural": false
   },
@@ -6419,6 +8108,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Passed": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
     ],
     "plural": false
   },
@@ -6508,7 +8206,9 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/model.ts"
+      "src/dash/brain/model.ts",
+      "src/dash/home/Boards.tsx",
+      "src/dash/library/lib.ts"
     ],
     "plural": false
   },
@@ -6521,12 +8221,31 @@
     ],
     "plural": false
   },
+  "Person": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx",
+      "src/dash/search.ts"
+    ],
+    "plural": false
+  },
   "Personal": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Pick a date.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
     ],
     "plural": false
   },
@@ -6566,6 +8285,15 @@
     ],
     "plural": false
   },
+  "Pin layout": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
   "Pinned and muted": {
     "where": [
       "app"
@@ -6581,6 +8309,15 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Plan steps": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
     ],
     "plural": false
   },
@@ -6694,6 +8431,16 @@
     ],
     "plural": false
   },
+  "Problem": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx",
+      "src/dash/search.ts"
+    ],
+    "plural": false
+  },
   "Problem report details": {
     "where": [
       "app"
@@ -6730,12 +8477,23 @@
     ],
     "plural": false
   },
+  "Project": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx",
+      "src/dash/search.ts"
+    ],
+    "plural": false
+  },
   "Projects": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/brain/model.ts"
+      "src/dash/brain/model.ts",
+      "src/dash/library/lib.ts"
     ],
     "plural": false
   },
@@ -6768,18 +8526,22 @@
   },
   "Question": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Boards.tsx",
       "src/screens/xray.tsx"
     ],
     "plural": false
   },
   "Queued": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/ui.tsx",
       "src/setup/life.ts"
     ],
     "plural": false
@@ -6810,6 +8572,15 @@
     ],
     "files": [
       "src/palette.ts"
+    ],
+    "plural": false
+  },
+  "Quick chat": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/QuickChat.tsx"
     ],
     "plural": false
   },
@@ -6895,6 +8666,15 @@
     ],
     "plural": false
   },
+  "Reading": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/lib.ts"
+    ],
+    "plural": false
+  },
   "Reading {name}…": {
     "where": [
       "app"
@@ -6932,6 +8712,24 @@
     ],
     "plural": false
   },
+  "Ready to learn": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Recall what you know, then reveal.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Cold.tsx"
+    ],
+    "plural": false
+  },
   "Recalled": {
     "where": [
       "app"
@@ -6959,12 +8757,30 @@
     ],
     "plural": false
   },
+  "Recent AI chats": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
+    ],
+    "plural": false
+  },
   "Recent cloud runs": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Recently updated first": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
     ],
     "plural": false
   },
@@ -6988,10 +8804,12 @@
   },
   "Refresh": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
-      "src/ShellStory.tsx"
+      "src/ShellStory.tsx",
+      "src/dash/home/model.ts"
     ],
     "plural": false
   },
@@ -7152,6 +8970,16 @@
     ],
     "plural": false
   },
+  "Resource": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx",
+      "src/dash/search.ts"
+    ],
+    "plural": false
+  },
   "Restart": {
     "where": [
       "app"
@@ -7172,10 +9000,30 @@
   },
   "Restart to update": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/Header.tsx",
       "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Restart to update: Keepfold {version} is ready": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Header.tsx"
+    ],
+    "plural": false
+  },
+  "Restart to update: Keepfold {version} is ready. Status shows the command.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Header.tsx"
     ],
     "plural": false
   },
@@ -7288,6 +9136,24 @@
     ],
     "plural": false
   },
+  "Reveal": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Cold.tsx"
+    ],
+    "plural": false
+  },
+  "Reveal what you wrote about {title}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Cold.tsx"
+    ],
+    "plural": false
+  },
   "Review": {
     "where": [
       "app"
@@ -7323,6 +9189,24 @@
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Run /keepfold help in Claude for every command.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
+    ],
+    "plural": false
+  },
+  "Run /keepfold in Claude": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
     ],
     "plural": false
   },
@@ -7506,12 +9390,24 @@
     ],
     "plural": false
   },
+  "Saturday": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Hero.tsx"
+    ],
+    "plural": false
+  },
   "Save": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
       "src/ShellStory.tsx",
+      "src/dash/home/Departures.tsx",
+      "src/dash/home/Exams.tsx",
       "src/screens/about.tsx",
       "src/screens/browse.tsx",
       "src/screens/connect.tsx",
@@ -7561,6 +9457,24 @@
     ],
     "files": [
       "src/dash/brain/Brain.tsx"
+    ],
+    "plural": false
+  },
+  "Save the date for {title}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Save the deadline for {title}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
     ],
     "plural": false
   },
@@ -7655,12 +9569,30 @@
     ],
     "plural": false
   },
+  "Saved and linked.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/ui.tsx"
+    ],
+    "plural": false
+  },
   "Saved as {title}": {
     "where": [
       "app"
     ],
     "files": [
       "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
+  "Saved to your profile.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
     ],
     "plural": false
   },
@@ -7705,6 +9637,78 @@
     ],
     "plural": false
   },
+  "Saved: {answer}, {took}.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Cold.tsx"
+    ],
+    "plural": false
+  },
+  "Saved: {name} done.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Saved: {name} failed.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Saved: {name} passed.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Saved: {name} taken.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Saved: {name}, result unknown.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Saved: {title} on {day}.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "Saved: {title}, new deadline {day}.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
   "Saves": {
     "where": [
       "app"
@@ -7729,6 +9733,24 @@
     ],
     "files": [
       "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "Search": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Palette.tsx"
+    ],
+    "plural": false
+  },
+  "Search (Ctrl+K)": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Header.tsx"
     ],
     "plural": false
   },
@@ -7780,11 +9802,40 @@
     ],
     "plural": false
   },
-  "Searchable now": {
+  "Search pages, sections and commands": {
     "where": [
-      "app"
+      "dash"
     ],
     "files": [
+      "src/dash/Palette.tsx"
+    ],
+    "plural": false
+  },
+  "Search the catalogue": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/App.tsx"
+    ],
+    "plural": false
+  },
+  "Search titles, summaries and text": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
+    ],
+    "plural": false
+  },
+  "Searchable now": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/ui.tsx",
       "src/setup/life.ts"
     ],
     "plural": false
@@ -7845,11 +9896,16 @@
   },
   "Sections": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
       "src/Rail.tsx",
-      "src/TabBar.tsx"
+      "src/TabBar.tsx",
+      "src/dash/Palette.tsx",
+      "src/dash/Rail.tsx",
+      "src/dash/TabBar.tsx",
+      "src/dash/home/Help.tsx"
     ],
     "plural": false
   },
@@ -7859,6 +9915,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "See what AI apps were told": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
     ],
     "plural": false
   },
@@ -7961,6 +10026,24 @@
     ],
     "plural": false
   },
+  "Sep": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "September": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Hero.tsx"
+    ],
+    "plural": false
+  },
   "Served most often": {
     "where": [
       "app"
@@ -7979,6 +10062,16 @@
     ],
     "plural": false
   },
+  "Session": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx",
+      "src/dash/search.ts"
+    ],
+    "plural": false
+  },
   "Session {session}": {
     "where": [
       "app"
@@ -7994,6 +10087,15 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Set a new deadline for {name}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
     ],
     "plural": false
   },
@@ -8036,10 +10138,12 @@
   },
   "Set up a local model": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
-      "src/chat/Message.tsx"
+      "src/chat/Message.tsx",
+      "src/dash/home/QuickChat.tsx"
     ],
     "plural": false
   },
@@ -8106,6 +10210,15 @@
     ],
     "plural": false
   },
+  "Settings": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Header.tsx"
+    ],
+    "plural": false
+  },
   "Setup": {
     "where": [
       "app"
@@ -8131,6 +10244,15 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Shaky": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Cold.tsx"
     ],
     "plural": false
   },
@@ -8172,9 +10294,11 @@
   },
   "Show": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/library/Library.tsx",
       "src/screens/xray.tsx"
     ],
     "plural": false
@@ -8256,7 +10380,17 @@
       "dash"
     ],
     "files": [
+      "src/dash/home/ui.tsx",
       "src/dash/reader/Reader.tsx"
+    ],
+    "plural": false
+  },
+  "Show me how": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
     ],
     "plural": false
   },
@@ -8284,6 +10418,15 @@
     ],
     "files": [
       "src/dash/reader/Reader.tsx"
+    ],
+    "plural": false
+  },
+  "Show private items": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Header.tsx"
     ],
     "plural": false
   },
@@ -8316,9 +10459,11 @@
   },
   "Show the welcome guide": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Help.tsx",
       "src/screens/setup.tsx"
     ],
     "plural": false
@@ -8330,6 +10475,15 @@
     "files": [
       "src/screens/setup.tsx",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Show {n} more": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
     ],
     "plural": false
   },
@@ -8390,10 +10544,12 @@
   },
   "Skip to the section": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
-      "src/App.tsx"
+      "src/App.tsx",
+      "src/dash/App.tsx"
     ],
     "plural": false
   },
@@ -8442,6 +10598,15 @@
     ],
     "plural": false
   },
+  "Solid": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
   "Solid ring: touched in the last 7 days": {
     "where": [
       "dash"
@@ -8469,6 +10634,15 @@
     ],
     "plural": false
   },
+  "Source": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
+    ],
+    "plural": false
+  },
   "Source {n}": {
     "where": [
       "app"
@@ -8480,10 +10654,12 @@
   },
   "Sources": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
-      "src/chat/Message.tsx"
+      "src/chat/Message.tsx",
+      "src/dash/home/QuickChat.tsx"
     ],
     "plural": false
   },
@@ -8569,6 +10745,15 @@
     ],
     "plural": false
   },
+  "Start a 90-second check of what is due": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/NextUp.tsx"
+    ],
+    "plural": false
+  },
   "Start a recall": {
     "where": [
       "app"
@@ -8585,6 +10770,15 @@
     "files": [
       "src/screens/browse.tsx",
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Start here": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
     ],
     "plural": false
   },
@@ -8647,10 +10841,48 @@
   },
   "Status": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/NextUp.tsx",
       "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Stays sharp about {n} day | Stays sharp about {n} days": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/NextUp.tsx"
+    ],
+    "plural": true
+  },
+  "Stays sharp about {n} months": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/NextUp.tsx"
+    ],
+    "plural": false
+  },
+  "Stays sharp about {n} weeks": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/NextUp.tsx"
+    ],
+    "plural": false
+  },
+  "Stays sharp under a day": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/NextUp.tsx"
     ],
     "plural": false
   },
@@ -8660,6 +10892,15 @@
     ],
     "files": [
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Step {n} of 3 done: {step}.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
     ],
     "plural": false
   },
@@ -8782,12 +11023,30 @@
     ],
     "plural": false
   },
+  "Study": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/sections.ts"
+    ],
+    "plural": false
+  },
   "Study and placement screens are off; your notes are unchanged.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Study session": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
     ],
     "plural": false
   },
@@ -8813,9 +11072,11 @@
   },
   "Sunday": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Hero.tsx",
       "src/screens/tonight.tsx"
     ],
     "plural": false
@@ -8840,10 +11101,21 @@
   },
   "System": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
-      "src/Rail.tsx"
+      "src/Rail.tsx",
+      "src/dash/theme.tsx"
+    ],
+    "plural": false
+  },
+  "Taken": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
     ],
     "plural": false
   },
@@ -8853,6 +11125,24 @@
     ],
     "files": [
       "src/sections.ts"
+    ],
+    "plural": false
+  },
+  "Taught, not yet checked": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Taught, not yet tested": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
     ],
     "plural": false
   },
@@ -8876,10 +11166,21 @@
   },
   "Tell Keepfold one thing about you": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/model.ts",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Tell any Claude chat about a test and its date, or add one in assessments/.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
     ],
     "plural": false
   },
@@ -8929,6 +11230,15 @@
     "files": [
       "src/screens/updates.tsx",
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "That is everything due today.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/NextUp.tsx"
     ],
     "plural": false
   },
@@ -8999,10 +11309,12 @@
   },
   "The app is not answering.": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
-      "src/chat/state.tsx"
+      "src/chat/state.tsx",
+      "src/dash/home/QuickChat.tsx"
     ],
     "plural": false
   },
@@ -9042,6 +11354,15 @@
     ],
     "plural": false
   },
+  "The check could not load. {error}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Cold.tsx"
+    ],
+    "plural": false
+  },
   "The entry Keepfold adds:": {
     "where": [
       "app"
@@ -9066,6 +11387,15 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "The first message of a chat primes it with what Keepfold knows about the topic.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
     ],
     "plural": false
   },
@@ -9151,6 +11481,15 @@
     ],
     "plural": false
   },
+  "The names": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
+    ],
+    "plural": false
+  },
   "The notes folder is not writable. Pick another folder in Setup.": {
     "where": [
       "app"
@@ -9225,10 +11564,12 @@
   },
   "Theme": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
-      "src/Rail.tsx"
+      "src/Rail.tsx",
+      "src/dash/theme.tsx"
     ],
     "plural": false
   },
@@ -9256,6 +11597,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Thinking…": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/QuickChat.tsx"
     ],
     "plural": false
   },
@@ -9303,6 +11653,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "This dashboard": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
     ],
     "plural": false
   },
@@ -9360,6 +11719,15 @@
     ],
     "plural": false
   },
+  "This page is read-only: buttons copy a command to paste into Claude; Claude does every write.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
+    ],
+    "plural": false
+  },
   "This page lost its key.": {
     "where": [
       "app"
@@ -9389,10 +11757,21 @@
   },
   "This week": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Boards.tsx",
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Thursday": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Hero.tsx"
     ],
     "plural": false
   },
@@ -9405,6 +11784,51 @@
     ],
     "plural": false
   },
+  "Time": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/NextUp.tsx"
+    ],
+    "plural": false
+  },
+  "Time is up. Unanswered ones are not recorded.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Cold.tsx"
+    ],
+    "plural": false
+  },
+  "Timeline": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/sections.ts"
+    ],
+    "plural": false
+  },
+  "Title": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
+    ],
+    "plural": false
+  },
+  "Title A to Z": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
+    ],
+    "plural": false
+  },
   "Today": {
     "where": [
       "app",
@@ -9413,6 +11837,8 @@
     "files": [
       "src/TabBar.tsx",
       "src/dash/brain/Toolbar.tsx",
+      "src/dash/home/Boards.tsx",
+      "src/dash/home/model.ts",
       "src/screens/tonight.tsx"
     ],
     "plural": false
@@ -9451,6 +11877,8 @@
     ],
     "files": [
       "src/dash/brain/List.tsx",
+      "src/dash/home/NextUp.tsx",
+      "src/dash/library/Library.tsx",
       "src/screens/xray.tsx"
     ],
     "plural": false
@@ -9470,7 +11898,8 @@
     ],
     "files": [
       "src/dash/brain/Inspector.tsx",
-      "src/dash/brain/model.ts"
+      "src/dash/brain/model.ts",
+      "src/dash/library/lib.ts"
     ],
     "plural": false
   },
@@ -9492,6 +11921,16 @@
     ],
     "plural": false
   },
+  "Track": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx",
+      "src/dash/search.ts"
+    ],
+    "plural": false
+  },
   "Triangle: a saved chat": {
     "where": [
       "dash"
@@ -9503,10 +11942,12 @@
   },
   "Try again": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
       "src/Section.tsx",
+      "src/dash/Header.tsx",
       "src/screens/browse.tsx",
       "src/screens/setup.tsx"
     ],
@@ -9527,6 +11968,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Tuesday": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Hero.tsx"
     ],
     "plural": false
   },
@@ -9657,6 +12107,15 @@
     ],
     "files": [
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Undo last night in Today’s wrap-up": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
     ],
     "plural": false
   },
@@ -9846,6 +12305,15 @@
     ],
     "plural": false
   },
+  "Unpin layout": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
   "Unpinned.": {
     "where": [
       "app"
@@ -9892,6 +12360,15 @@
     ],
     "plural": false
   },
+  "Unverified": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
   "Up to": {
     "where": [
       "dash"
@@ -9935,6 +12412,15 @@
     ],
     "files": [
       "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Updated": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
     ],
     "plural": false
   },
@@ -10155,12 +12641,30 @@
     ],
     "plural": false
   },
+  "Waiting its turn.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/ui.tsx"
+    ],
+    "plural": false
+  },
   "Waiting to start. It begins in a moment.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Warm-up": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/model.ts"
     ],
     "plural": false
   },
@@ -10237,6 +12741,15 @@
     ],
     "plural": false
   },
+  "Wednesday": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Hero.tsx"
+    ],
+    "plural": false
+  },
   "Welcome guide progress": {
     "where": [
       "app"
@@ -10248,9 +12761,11 @@
   },
   "What": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Exams.tsx",
       "src/setup/history.tsx"
     ],
     "plural": false
@@ -10566,9 +13081,11 @@
   },
   "When": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Exams.tsx",
       "src/screens/browse.tsx"
     ],
     "plural": false
@@ -10638,9 +13155,11 @@
   },
   "Where you work or study, or what you are into": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/home/Departures.tsx",
       "src/setup/welcome.tsx"
     ],
     "plural": false
@@ -10669,6 +13188,15 @@
     ],
     "files": [
       "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "While you were away": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
     ],
     "plural": false
   },
@@ -10820,10 +13348,12 @@
   },
   "You": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
-      "src/chat/Message.tsx"
+      "src/chat/Message.tsx",
+      "src/dash/sections.ts"
     ],
     "plural": false
   },
@@ -10842,6 +13372,24 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "You can find it already; Keepfold is still linking it.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/ui.tsx"
+    ],
+    "plural": false
+  },
+  "You downloaded a {name} export on {day}. Add its {what} to Keepfold?": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
     ],
     "plural": false
   },
@@ -10917,6 +13465,15 @@
     ],
     "plural": false
   },
+  "Your brain": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
   "Your browsing pages are for you only: open them in Obsidian.": {
     "where": [
       "app"
@@ -10977,6 +13534,15 @@
     ],
     "files": [
       "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Your home card, what is due and what is waiting for you.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
     ],
     "plural": false
   },
@@ -11052,6 +13618,15 @@
     ],
     "plural": false
   },
+  "Your profile has that line already.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
+    ],
+    "plural": false
+  },
   "Your recordings, transcribed on this computer; the audio never leaves it.": {
     "where": [
       "app"
@@ -11112,6 +13687,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "answered in {n} s": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Cold.tsx"
     ],
     "plural": false
   },
@@ -11225,10 +13809,12 @@
   },
   "chats": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
-      "src/chat/Message.tsx"
+      "src/chat/Message.tsx",
+      "src/dash/home/Departures.tsx"
     ],
     "plural": false
   },
@@ -11256,6 +13842,24 @@
     ],
     "files": [
       "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "claude.ai chats": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
+    ],
+    "plural": false
+  },
+  "close the reader or the search": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/keys.ts"
     ],
     "plural": false
   },
@@ -11313,12 +13917,30 @@
     ],
     "plural": false
   },
+  "date passed, {day}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
   "days": {
     "where": [
       "app"
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "deadline": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
     ],
     "plural": false
   },
@@ -11376,6 +13998,15 @@
     ],
     "plural": true
   },
+  "due {day}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
+    ],
+    "plural": false
+  },
   "e.g. {example}": {
     "where": [
       "app"
@@ -11394,6 +14025,24 @@
     ],
     "plural": false
   },
+  "every page as a point in a 3D brain, one region per topic; also the 2D concept map and its list": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
+    ],
+    "plural": false
+  },
+  "every page as a sortable timetable, with presets, topics and tags": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
+    ],
+    "plural": false
+  },
   "everything except private": {
     "where": [
       "app"
@@ -11401,6 +14050,15 @@
     "files": [
       "src/screens/connect.tsx",
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "exam": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
     ],
     "plural": false
   },
@@ -11472,6 +14130,24 @@
     ],
     "plural": false
   },
+  "from {month}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
+    ],
+    "plural": false
+  },
+  "history": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
+    ],
+    "plural": false
+  },
   "hours while Keepfold runs (0 = off)": {
     "where": [
       "app"
@@ -11487,6 +14163,15 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "in the section tabs: move between sections": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/keys.ts"
     ],
     "plural": false
   },
@@ -11761,6 +14446,15 @@
     ],
     "plural": false
   },
+  "no date": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
   "no refresh scheduled": {
     "where": [
       "dash"
@@ -11929,6 +14623,15 @@
     ],
     "plural": false
   },
+  "open loops, decisions to revisit, ideas coming back and recent notes": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
+    ],
+    "plural": false
+  },
   "page added | pages added": {
     "where": [
       "app"
@@ -11956,6 +14659,15 @@
     ],
     "plural": false
   },
+  "pages by the day they were written, month by month": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
+    ],
+    "plural": false
+  },
   "pages under {title}": {
     "where": [
       "app"
@@ -11971,6 +14683,15 @@
     ],
     "files": [
       "src/dash/reader/model.ts"
+    ],
+    "plural": false
+  },
+  "plan past its deadline, {day}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
     ],
     "plural": false
   },
@@ -12028,6 +14749,15 @@
     ],
     "plural": true
   },
+  "result not out, taken {day}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
   "running": {
     "where": [
       "app"
@@ -12044,6 +14774,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "search pages, sections and commands": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/keys.ts"
     ],
     "plural": false
   },
@@ -12064,6 +14803,15 @@
       "src/screens/xray.tsx"
     ],
     "plural": true
+  },
+  "since {day}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
+    ],
+    "plural": false
   },
   "stopped": {
     "where": [
@@ -12155,6 +14903,15 @@
     ],
     "plural": false
   },
+  "switch sections": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/keys.ts"
+    ],
+    "plural": false
+  },
   "the bar is {bar} of {total}": {
     "where": [
       "app"
@@ -12182,14 +14939,25 @@
     ],
     "plural": false
   },
+  "this page": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
+    ],
+    "plural": false
+  },
   "today": {
     "where": [
       "app",
+      "dash",
       "capture"
     ],
     "files": [
       "src/ago.ts",
-      "src/capture.ts"
+      "src/capture.ts",
+      "src/dash/home/Exams.tsx"
     ],
     "plural": false
   },
@@ -12229,12 +14997,30 @@
     ],
     "plural": false
   },
+  "what Keepfold knows about you, lines waiting for your yes, and your me/ pages": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
+    ],
+    "plural": false
+  },
   "what each AI app may read": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "what is due today, what is coming, open loops and what changed this week": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
     ],
     "plural": false
   },
@@ -12273,6 +15059,24 @@
     ],
     "files": [
       "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
+  "your study plans, learning states, the plan, readiness for tests, mistakes and weekly answers": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
+    ],
+    "plural": false
+  },
+  "{answer}: {title}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Cold.tsx"
     ],
     "plural": false
   },
@@ -12430,6 +15234,15 @@
     ],
     "plural": false
   },
+  "{file}, from {host}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
+    ],
+    "plural": false
+  },
   "{found} found, {on} connected": {
     "where": [
       "app"
@@ -12455,6 +15268,24 @@
     ],
     "files": [
       "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "{greeting}, {name}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Header.tsx"
+    ],
+    "plural": false
+  },
+  "{greeting}. Here is everything Keepfold can do.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Help.tsx"
     ],
     "plural": false
   },
@@ -12509,6 +15340,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "{model} is set up; LM Studio loads it into memory when you ask. To turn it off: {link}.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/QuickChat.tsx"
     ],
     "plural": false
   },
@@ -12820,6 +15660,15 @@
     ],
     "plural": true
   },
+  "{n} day left | {n} days left": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
+    ],
+    "plural": true
+  },
   "{n} day page is in search now. Its summary forms later, when the local model is idle. | {n} day pages are in search now. Their summaries form later, when the local model is idle.": {
     "where": [
       "app"
@@ -12889,7 +15738,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/host.ts"
+      "src/dash/brain/host.ts",
+      "src/dash/home/Home.tsx"
     ],
     "plural": true
   },
@@ -12925,7 +15775,18 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/List.tsx"
+      "src/dash/brain/List.tsx",
+      "src/dash/library/Library.tsx"
+    ],
+    "plural": false
+  },
+  "{n} more in {where}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/NextUp.tsx",
+      "src/dash/home/ui.tsx"
     ],
     "plural": false
   },
@@ -12950,6 +15811,15 @@
     ],
     "plural": true
   },
+  "{n} of 3 done": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Departures.tsx"
+    ],
+    "plural": false
+  },
   "{n} of 5 done": {
     "where": [
       "app"
@@ -12968,12 +15838,30 @@
     ],
     "plural": false
   },
+  "{n} page found | {n} pages found": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
+    ],
+    "plural": true
+  },
   "{n} page lit | {n} pages lit": {
     "where": [
       "dash"
     ],
     "files": [
       "src/dash/brain/host.ts"
+    ],
+    "plural": true
+  },
+  "{n} page saved today | {n} pages saved today": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
     ],
     "plural": true
   },
@@ -13069,6 +15957,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/home/Home.tsx",
       "src/dash/reader/Reader.tsx"
     ],
     "plural": true
@@ -13129,6 +16018,15 @@
     ],
     "plural": false
   },
+  "{pages} pages in {topics}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
   "{pct}% solid": {
     "where": [
       "dash"
@@ -13153,6 +16051,24 @@
     ],
     "files": [
       "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "{right} of {of} right": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
+    ],
+    "plural": false
+  },
+  "{right} of {of} right, {partial} partial": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Boards.tsx"
     ],
     "plural": false
   },
@@ -13183,12 +16099,39 @@
     ],
     "plural": false
   },
+  "{shown} of {total} pages": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
+    ],
+    "plural": false
+  },
+  "{shown} of {total} pages, showing the first {first}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/library/Library.tsx"
+    ],
+    "plural": false
+  },
   "{size}, from {source}.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "{subject}: {line}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/NextUp.tsx"
     ],
     "plural": false
   },
@@ -13216,6 +16159,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "{time} left": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Cold.tsx"
     ],
     "plural": false
   },
@@ -13261,6 +16213,15 @@
     ],
     "files": [
       "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "{weekday}, {day} {month}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Hero.tsx"
     ],
     "plural": false
   },

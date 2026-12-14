@@ -3,12 +3,13 @@ import { Board } from '../../Board';
 import { createStore, useStore } from '../../store';
 import Button from '../../Button';
 import { toast } from '../../feedback';
+import { t, tn } from '../../i18n';
 import { dapi } from '../api';
 import { useLayer } from '../layers';
 import { pollNow } from '../store';
 import { useCtx } from './ctx';
 import { DashRow, Empty, Foot, More } from './ui';
-import { fmtDay, isDay, plural } from './model';
+import { fmtDay, isDay } from './model';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const errText = (e: unknown) => (e as Error).message;
@@ -17,20 +18,20 @@ const errText = (e: unknown) => (e as Error).message;
    past their deadline. The live app settles each in a click (POST /api/home/settle, through the core's
    own calls, so `keepfold undo` takes it back); the snapshot only lists. */
 const WHY: Record<string, (d: string) => string> = {
-  'no date': () => 'no date',
-  'date passed': (d) => `date passed, ${fmtDay(d)}`,
-  'result not out': (d) => `result not out, taken ${fmtDay(d)}`,
-  'plan past deadline': (d) => `plan past its deadline, ${fmtDay(d)}`,
+  'no date': () => t('no date'),
+  'date passed': (d) => t('date passed, {day}', { day: fmtDay(d) }),
+  'result not out': (d) => t('result not out, taken {day}', { day: fmtDay(d) }),
+  'plan past deadline': (d) => t('plan past its deadline, {day}', { day: fmtDay(d) }),
 };
 // [button, body, aria-label, said], per reason; a null body opens the inline date form
 type Act = [string, Record<string, string> | null, string, string?];
 const ACTS: Record<string, (n: string) => Act[]> = {
-  'no date': (n) => [['Add date', null, `Add date for ${n}`]],
-  'date passed': (n) => [['Taken', { outcome: 'taken' }, `Mark ${n} taken`, `Saved: ${n} taken.`], ['Passed', { outcome: 'pass' }, `Mark ${n} passed`, `Saved: ${n} passed.`],
-    ['Failed', { outcome: 'fail' }, `Mark ${n} failed`, `Saved: ${n} failed.`], ['Not sure', { outcome: 'unknown' }, `Mark ${n} as not sure`, `Saved: ${n}, result unknown.`]],
-  'result not out': (n) => [['Passed', { outcome: 'pass' }, `Mark ${n} passed`, `Saved: ${n} passed.`], ['Failed', { outcome: 'fail' }, `Mark ${n} failed`, `Saved: ${n} failed.`],
-    ['No result', { outcome: 'unknown' }, `Mark ${n} as no result`, `Saved: ${n}, result unknown.`]],
-  'plan past deadline': (n) => [['Done', { plan: 'done' }, `Mark ${n} done`, `Saved: ${n} done.`], ['New deadline', null, `Set a new deadline for ${n}`]],
+  'no date': (n) => [[t('Add date'), null, t('Add date for {name}', { name: n })]],
+  'date passed': (n) => [[t('Taken'), { outcome: 'taken' }, t('Mark {name} taken', { name: n }), t('Saved: {name} taken.', { name: n })], [t('Passed'), { outcome: 'pass' }, t('Mark {name} passed', { name: n }), t('Saved: {name} passed.', { name: n })],
+    [t('Failed'), { outcome: 'fail' }, t('Mark {name} failed', { name: n }), t('Saved: {name} failed.', { name: n })], [t('Not sure'), { outcome: 'unknown' }, t('Mark {name} as not sure', { name: n }), t('Saved: {name}, result unknown.', { name: n })]],
+  'result not out': (n) => [[t('Passed'), { outcome: 'pass' }, t('Mark {name} passed', { name: n }), t('Saved: {name} passed.', { name: n })], [t('Failed'), { outcome: 'fail' }, t('Mark {name} failed', { name: n }), t('Saved: {name} failed.', { name: n })],
+    [t('No result'), { outcome: 'unknown' }, t('Mark {name} as no result', { name: n }), t('Saved: {name}, result unknown.', { name: n })]],
+  'plan past deadline': (n) => [[t('Done'), { plan: 'done' }, t('Mark {name} done', { name: n }), t('Saved: {name} done.', { name: n })], [t('New deadline'), null, t('Set a new deadline for {name}', { name: n })]],
 };
 
 // The open forms and what is typed in them live here, not in the board: a board that moves to the other row when the
@@ -52,8 +53,8 @@ function SettleForm({ u, opener, done, scope }: { u: any; opener: HTMLElement | 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (!when) { toast.error('Pick a date.'); return; }
-    const said = plan ? `Saved: ${u.title}, new deadline ${fmtDay(when)}.` : `Saved: ${u.title} on ${fmtDay(when)}.`;
+    if (!when) { toast.error(t('Pick a date.')); return; }
+    const said = plan ? t('Saved: {title}, new deadline {day}.', { title: u.title, day: fmtDay(when) }) : t('Saved: {title} on {day}.', { title: u.title, day: fmtDay(when) });
     setBusy(true);
     try {
       await dapi('/api/home/settle', { id: u.id, date: when });
@@ -65,12 +66,12 @@ function SettleForm({ u, opener, done, scope }: { u: any; opener: HTMLElement | 
   return (
     <form className="date-form" noValidate onSubmit={submit}>
       <div className="df-field">
-        <label className="qc-label" htmlFor={id}>{plan ? 'New deadline' : 'Date'}</label>
+        <label className="qc-label" htmlFor={id}>{plan ? t('New deadline') : t('Date')}</label>
         <input ref={ref} id={id} type="date" value={when} min={plan ? c.today : undefined} onChange={(e) => setWhen(e.target.value)} />
       </div>
       <div className="df-acts">
-        <Button type="submit" variant="primary" aria-label={`Save the ${plan ? 'deadline' : 'date'} for ${u.title}`}>Save</Button>
-        <Button onClick={close}>Cancel</Button>
+        <Button type="submit" variant="primary" aria-label={plan ? t('Save the deadline for {title}', { title: u.title }) : t('Save the date for {title}', { title: u.title })}>{t('Save')}</Button>
+        <Button onClick={close}>{t('Cancel')}</Button>
       </div>
     </form>
   );
@@ -124,34 +125,34 @@ function AddDate() {
     setBusy(true);
     try {
       const r = await dapi('/api/home/date', { what, when, kind });
-      toast(`Added: ${r.title} on ${fmtDay(r.date)}.`);
+      toast(t('Added: {title} on {day}.', { title: r.title, day: fmtDay(r.date) }));
       pollNow();
     } catch (err) { setBusy(false); toast.error(errText(err)); return; }
     setBusy(false);
     setWhat(''); setWhen(''); setKind('exam');
     close();
   }
-  if (!open) return <Foot className="add-date"><Button variant="quiet" id="date-open" onClick={() => setOpen(true)}>Add a date</Button></Foot>;
+  if (!open) return <Foot className="add-date"><Button variant="quiet" id="date-open" onClick={() => setOpen(true)}>{t('Add a date')}</Button></Foot>;
   return (
     <form className="date-form" noValidate onSubmit={submit}>
       <div className="df-field df-what">
-        <label className="qc-label" htmlFor="date-what">What</label>
-        <input ref={field} id="date-what" type="text" required maxLength={120} placeholder="DSA exam" autoComplete="off" value={what} onChange={(e) => setWhat(e.target.value)} />
+        <label className="qc-label" htmlFor="date-what">{t('What')}</label>
+        <input ref={field} id="date-what" type="text" required maxLength={120} placeholder={t('DSA exam')} autoComplete="off" value={what} onChange={(e) => setWhat(e.target.value)} />
       </div>
       <div className="df-field">
-        <label className="qc-label" htmlFor="date-when">When</label>
+        <label className="qc-label" htmlFor="date-when">{t('When')}</label>
         <input id="date-when" type="date" required min={c.today} value={when} onChange={(e) => setWhen(e.target.value)} />
       </div>
       <div className="df-field">
-        <label className="qc-label" htmlFor="date-kind">Exam or deadline</label>
+        <label className="qc-label" htmlFor="date-kind">{t('Exam or deadline')}</label>
         <select id="date-kind" value={kind} onChange={(e) => setKind(e.target.value)}>
-          <option value="exam">Exam</option>
-          <option value="deadline">Deadline</option>
+          <option value="exam">{t('Exam')}</option>
+          <option value="deadline">{t('Deadline')}</option>
         </select>
       </div>
       <div className="df-acts">
-        <Button type="submit" variant="primary">Add</Button>
-        <Button onClick={close}>Cancel</Button>
+        <Button type="submit" variant="primary">{t('Add')}</Button>
+        <Button onClick={close}>{t('Cancel')}</Button>
       </div>
     </form>
   );
@@ -163,19 +164,19 @@ function Suggestions() {
   if (!sug.length) return null;
   return (
     <>
-      <h3 className="feed-subj">From your calendar</h3>
+      <h3 className="feed-subj">{t('From your calendar')}</h3>
       {sug.map((s, i) => {
-        const word = s.kind === 'deadline' ? 'deadline' : 'exam';
+        const word = s.kind === 'deadline' ? 'deadline' : 'exam', label = word === 'deadline' ? t('deadline') : t('exam');
         return (
           <DashRow key={s.title + s.day + i} title={s.title} sub={fmtDay(s.day)}
-            right={<Button aria-label={`Add as ${word}: ${s.title}`}
+            right={<Button aria-label={t('Add as {kind}: {title}', { kind: label, title: s.title })}
               onClick={async () => {
                 try {
                   const r = await dapi('/api/home/date', { what: s.title, when: s.day, kind: word });
-                  toast(`Added: ${r.title} on ${fmtDay(r.date)}.`);
+                  toast(t('Added: {title} on {day}.', { title: r.title, day: fmtDay(r.date) }));
                   pollNow();
                 } catch (e) { toast.error(errText(e)); }
-              }}>{`Add as ${word}`}</Button>} />
+              }}>{t('Add as {kind}', { kind: label })}</Button>} />
         );
       })}
     </>
@@ -196,18 +197,18 @@ export default function ExamsBoard() {
     const said = a.kind === 'test' ? /\b(exam|test|quiz)/i.test(nm) : nm.toLowerCase().includes(String(a.kind).toLowerCase());
     const kind = a.kind && !said ? a.kind : null;
     return <DashRow key={a.id} id={a.id} title={[nm, kind].filter(Boolean).join(', ')} sub={fmtDay(a.date)} brainId={a.id} prompt={a.kind === 'deadline' ? null : `/keepfold mock ${a.id}`}
-      right={<span className="kind">{n === 0 ? 'today' : `${plural(n, 'day')} left`}</span>} />;
+      right={<span className="kind">{n === 0 ? t('today') : tn(n, '{n} day left', '{n} days left')}</span>} />;
   });
   return (
-    <Board id="b-exams" title="Exams and deadlines">
+    <Board id="b-exams" title={t('Exams and deadlines')}>
       {U.length > 0 && (
         <>
-          <h3 className="feed-subj">Needs a date or a result</h3>
+          <h3 className="feed-subj">{t('Needs a date or a result')}</h3>
           {U.slice(0, 4).map((u) => <SettleRow key={u.id} u={u} openKey={settling} setOpen={setSettling} />)}
           {U.length > 4 && <More n={U.length - 4} where="Study" section="study" />}
         </>
       )}
-      {!rows.length && !U.length && <Empty>Add an exam date. Tell any Claude chat about a test and its date.</Empty>}
+      {!rows.length && !U.length && <Empty>{t('Add an exam date. Tell any Claude chat about a test and its date.')}</Empty>}
       {rows.slice(0, 4)}
       {rows.length > 4 && <More n={rows.length - 4} where="Study" section="study" />}
       {c.live && <Suggestions />}

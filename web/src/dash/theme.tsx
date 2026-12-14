@@ -1,6 +1,7 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import Tip from '../Tip';
+import { t } from '../i18n';
 
 // The dashboard's theme control: System, Light or Dark. Same storage key as the app ('keepfold-theme': 'day' | 'night'); System
 // removes the key, so the page follows the device again. The flip turns transitions off for one frame (tokens.css `.theme-flip`).
@@ -32,7 +33,7 @@ function apply(c: Choice) {
   requestAnimationFrame(() => requestAnimationFrame(() => html.classList.remove('theme-flip')));
 }
 
-const OPTS: [Choice, string, typeof Sun][] = [['system', 'System', Monitor], ['light', 'Light', Sun], ['dark', 'Dark', Moon]];
+const OPTS: [Choice, string, typeof Sun][] = [['system', t('System'), Monitor], ['light', t('Light'), Sun], ['dark', t('Dark'), Moon]];
 
 export default function ThemeSwitch() {
   const [c, setC] = useState(read);
@@ -42,7 +43,7 @@ export default function ThemeSwitch() {
     return () => removeEventListener('storage', f);
   }, []);
   return (
-    <div className="dtheme" role="radiogroup" aria-label="Theme">
+    <div className="dtheme" role="radiogroup" aria-label={t('Theme')}>
       {OPTS.map(([k, label, Icon]) => (
         <Tip key={k} label={label} side="bottom">
           <button

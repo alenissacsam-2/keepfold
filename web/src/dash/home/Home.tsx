@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Board } from '../../Board';
 import Button from '../../Button';
 import { toast } from '../../feedback';
+import { t, tn, tr } from '../../i18n';
 import { dapi } from '../api';
 import { useStore } from '../../store';
 import { clearLens, lens } from '../brainBus';
@@ -15,7 +16,7 @@ import ExamsBoard from './Exams';
 import NextUp from './NextUp';
 import QuickChat from './QuickChat';
 import { CtxProvider, useCtx, useHome } from './ctx';
-import { homeGroups, homeOrder, nextUpItems, pinFrom, plural, ticksOf, type Group } from './model';
+import { homeGroups, homeOrder, nextUpItems, pinFrom, ticksOf, type Group } from './model';
 import { DashRow } from './ui';
 import Hero from './Hero';
 import { NewTodayDot } from '../paper';
@@ -32,14 +33,14 @@ function useNewestFirst(on: Record<string, boolean>): string[] {
 export function FirstRun({ id = 'first-run' }: { id?: string }) {
   const studies = useCtx().studies;
   const steps: [string, string, string | null][] = studies ? [
-    ['Add a test date', 'Tell any Claude chat about a test and its date, or add one in assessments/.', null],
-    ['Run /keepfold in Claude', 'Your home card, what is due and what is waiting for you.', '/keepfold'],
-    ['Import your notes or chats', 'In the Keepfold app: Setup → Add your history. Or in a terminal: keepfold import <file>.', null]] : [
-    ['Add your chats', 'In the Keepfold app: Setup → Add your history. Your AI chats, notes and calendar become pages you can ask about.', null],
-    ['Connect an AI app', 'In the Keepfold app: Connect AI apps. Claude, ChatGPT, Codex or Cursor then know your preferences.', null],
-    ['Ask Chat', "In the Keepfold app: Chat. Ask about anything you've saved.", null]];
+    [t('Add a test date'), t('Tell any Claude chat about a test and its date, or add one in assessments/.'), null],
+    [t('Run /keepfold in Claude'), t('Your home card, what is due and what is waiting for you.'), '/keepfold'],
+    [t('Import your notes or chats'), t('In the Keepfold app: Setup → Add your history. Or in a terminal: keepfold import <file>.'), null]] : [
+    [t('Add your chats'), t('In the Keepfold app: Setup → Add your history. Your AI chats, notes and calendar become pages you can ask about.'), null],
+    [t('Connect an AI app'), t('In the Keepfold app: Connect AI apps. Claude, ChatGPT, Codex or Cursor then know your preferences.'), null],
+    [t('Ask Chat'), t("In the Keepfold app: Chat. Ask about anything you've saved."), null]];
   return (
-    <Board id={id} title="Start here">
+    <Board id={id} title={t('Start here')}>
       {steps.map(([title, sub, prompt], i) => <DashRow key={i} title={title} sub={sub} prompt={prompt} left={<span className="code">{i + 1}</span>} />)}
     </Board>
   );
@@ -53,8 +54,8 @@ function LensBar() {
   if (!id) return null;
   return (
     <p className="lens-bar" id="lens-bar">
-      <span className="lens-note">Focus: <b>{c.byId.get(id)?.title ?? id}</b>{`, ${plural(n, 'linked page')}`}</span>
-      <Button variant="quiet" onClick={() => clearLens()}>Clear</Button>
+      <span className="lens-note">{tr('Focus: {page}, {pages}', { page: <b>{c.byId.get(id)?.title ?? id}</b>, pages: tn(n, '{n} linked page', '{n} linked pages') })}</span>
+      <Button variant="quiet" onClick={() => clearLens()}>{t('Clear')}</Button>
     </p>
   );
 }
@@ -64,8 +65,8 @@ function BrainBoard() {
   const { home } = useCtx();
   const lobes = (home.clusters || []).filter((c) => ((c as { count?: number }).count ?? 0) > 0).length;
   return (
-    <Board id="b-brain" title="Your brain" note={`${home.pages.length.toLocaleString('en')} pages in ${plural(lobes, 'topic')}`}
-      action={<Button onClick={() => { show('brain'); setView('3d'); }}>Explore</Button>}>
+    <Board id="b-brain" title={t('Your brain')} note={t('{pages} pages in {topics}', { pages: home.pages.length.toLocaleString('en'), topics: tn(lobes, '{n} topic', '{n} topics') })}
+      action={<Button onClick={() => { show('brain'); setView('3d'); }}>{t('Explore')}</Button>}>
       <BrainSlot where="home" />
       <LensBar />
     </Board>
@@ -114,10 +115,10 @@ function HomeBody() {
     <div className="home" id="home">
       <Hero name={h.owner?.name ?? ''} day={String(h.day || '')} />
       <p className="home-leave" id="home-leave">
-        Nothing leaves this computer unless you paste it into an AI app or one you connected asks Keepfold for it.
-        {c.live && <> <a href="/manage#xray">See what AI apps were told</a></>}
+        {t('Nothing leaves this computer unless you paste it into an AI app or one you connected asks Keepfold for it.')}
+        {c.live && <> <a href="/manage#xray">{t('See what AI apps were told')}</a></>}
       </p>
-      {newToday > 0 && <div className="home-new"><NewTodayDot>{`${plural(newToday, 'page')} saved today`}</NewTodayDot></div>}
+      {newToday > 0 && <div className="home-new"><NewTodayDot>{tn(newToday, '{n} page saved today', '{n} pages saved today')}</NewTodayDot></div>}
       {departures.length > 0 && <div className="home-dep" id="departures">{departures}</div>}
       <div className="home-next">{firstRun ? <FirstRun /> : <NextUp items={items} coldOpen={cold} onCold={() => setCold(true)} />}</div>
       <div className="home-brain"><BrainBoard /></div>
@@ -130,9 +131,9 @@ function HomeBody() {
               const r = await dapi('/api/home/layout', { order: pin ? null : homeOrder(h, pin) });
               const next = pinFrom(r.home_layout);
               setPin(next);
-              toast(next ? 'Home keeps this layout.' : 'Home orders its boards by itself again.');
+              toast(next ? t('Home keeps this layout.') : t('Home orders its boards by itself again.'));
             } catch (e) { toast.error((e as Error).message); }
-          }}>{pin ? 'Unpin layout' : 'Pin layout'}</Button>
+          }}>{pin ? t('Unpin layout') : t('Pin layout')}</Button>
         </div>
       )}
     </div>

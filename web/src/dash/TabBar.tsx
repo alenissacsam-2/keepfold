@@ -1,6 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { Brain, Ellipsis, House, Library, UserRound, type LucideIcon } from 'lucide-react';
 import { createStore, useStore } from '../store';
+import { t } from '../i18n';
 import { show } from './route';
 import { TITLES, type Section } from './sections';
 
@@ -23,7 +24,7 @@ export default function TabBar({ sections, current }: { sections: Section[]; cur
   const inMore = !PRIMARY.includes(current);
   return (
     <>
-      <nav className="dtabbar" aria-label="Sections">
+      <nav className="dtabbar" aria-label={t('Sections')}>
         {PRIMARY.filter((s) => sections.includes(s)).map((s) => {
           const Icon = ICONS[s]!;
           return (
@@ -35,7 +36,7 @@ export default function TabBar({ sections, current }: { sections: Section[]; cur
         })}
         <button type="button" className="dtab-i" aria-haspopup="dialog" aria-expanded={open} aria-current={inMore ? 'true' : undefined} onClick={() => moreUi.set({ open: true })}>
           <Ellipsis size={22} strokeWidth={1.75} aria-hidden="true" />
-          More
+          {t('More')}
         </button>
       </nav>
       <Dialog.Root open={open} onOpenChange={(o) => !o && close()}>
@@ -43,7 +44,7 @@ export default function TabBar({ sections, current }: { sections: Section[]; cur
           <Dialog.Backdrop className="scrim dmore-scrim" />
           <Dialog.Popup id="more-sheet" className="dmore">
             <span className="dmore-grab" aria-hidden="true" />
-            <Dialog.Title render={<h2 />}>More</Dialog.Title>
+            <Dialog.Title render={<h2 />}>{t('More')}</Dialog.Title>
             <div className="dmore-list">
               {sections.map((s) => (
                 <a

@@ -61,7 +61,7 @@ def rich(**over) -> dict:
         exams=[{"id": "assess/dsa", "company": "DSA", "title": "DSA exam", "kind": "test", "date": "2026-12-14", "days_left": 2},
                {"id": "assess/google", "company": "Google", "title": "Google", "kind": "interview", "date": "2026-12-30", "days_left": 18}],
         assessments=[],
-        next_up=[{"subject": {"id": "c1", "title": "Maths"}, "keep": {"text": "stays sharp for about 9 days"},
+        next_up=[{"subject": {"id": "c1", "title": "Maths"}, "keep": {"unit": "days", "v": 9},
                   "items": [{"id": "notes/limits", "title": "Limits and continuity", "kind": "unchecked", "state": "learning", "why": "Taught, not yet checked"},
                             {"id": "notes/series", "title": "Series", "kind": "refresh", "state": "needs_refresh"}]}],
         today=[], loops=[{"id": "loops/ship", "title": "Ship the parser", "loop_type": "commitment", "created": "2026-12-01", "due": TODAY, "summary": "v1 only"}],
@@ -249,7 +249,7 @@ def test_the_live_home_shows_every_board_and_control_and_each_does_what_it_says(
                          ["Next", "SeriesRefresh", "Maths", "Needs refresh"], ["Today", "Ship the parserOpen loop", "Rust", "Open"], ["10 Dec", "SeriesDecision to revisit", "Maths", "Due"]], v["rows"]
     assert v["shapes"] == [0, 1, 1] and v["glyphs"] is False  # the kit's State: an svg shape and the word (none for a word status), no Unicode glyph
     assert v["acts"][0] == ["Copy prompt", "Show in brain"] and v["acts"][1] == ["Copy prompt", "Show in brain", "Focus"]
-    assert v["foot"] == "That is everything due today." and v["keep"] == "Maths: stays sharp for about 9 days"
+    assert v["foot"] == "That is everything due today." and v["keep"] == "Maths: Stays sharp about 9 days"
     assert v["band"] == ["90-second check", "Start a 90-second check of what is due"]
     assert v["brain"] == ["home", "The 3D brain could not start on this computer. Reload", "7 pages in 2 topics"]
     assert v["chat"] == ["Ask your notes", "text", True] and v["pin"] == "Pin layout"
@@ -651,7 +651,7 @@ def test_help_renders_the_commands_table_with_a_copy_button_and_a_cell_keeps_its
 def test_the_keyboard_list_in_help_is_the_one_keymap_the_shell_keeps(tmp_path, url):
     # the four global lines here, and the Brain section (D2) in brain/keys.ts: the one list
     keys = (ROOT / "web" / "src" / "dash" / "keys.ts").read_text(encoding="utf-8") + (ROOT / "web" / "src" / "dash" / "brain" / "keys.ts").read_text(encoding="utf-8")
-    want = re.findall(r"\{ k: (?:t\()?('[^']*'|`[^`]*`)\)?, t: (?:t\()?('(?:[^'\\]|\\.)*'|\"[^\"]*\")\)?(?:, aria: '[^']*')? \}", keys)
+    want = re.findall(r"\{ k: (?:t\()?('[^']*'|`[^`]*`)(?:, \{ n: String\(n\) \})?\)?, t: (?:t\()?('(?:[^'\\]|\\.)*'|\"[^\"]*\")\)?(?:, aria: '[^']*')? \}", keys)
     assert len(want) == 11
     out = run(tmp_path, url, [until(HOME), *tab_to_help(), E("keys", "[...document.querySelectorAll('.help h3 + ul li')].map((li) => [li.querySelector('kbd').textContent, li.textContent])"), E("n", "document.querySelectorAll('[role=tab]').length")], init=app())
     v = out["by"]

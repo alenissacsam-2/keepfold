@@ -2,6 +2,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Command } from 'cmdk';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { setRecall } from '../eyes';
+import { t } from '../i18n';
 import { useStore } from '../store';
 import { copyText } from './copy';
 import { closePalette, palette } from './layers';
@@ -24,20 +25,20 @@ function build(home: Home, q: string, sections: Section[]): Group[] {
   const secs = sections.filter((s) => !needle || TITLES[s].toLowerCase().includes(needle) || s.includes(needle));
   if (secs.length) {
     out.push({
-      heading: 'Sections',
-      rows: secs.map((s) => ({ value: 'sec:' + s, title: TITLES[s], right: `Key ${sections.indexOf(s) + 1}`, run: () => show(s) })),
+      heading: t('Sections'),
+      rows: secs.map((s) => ({ value: 'sec:' + s, title: TITLES[s], right: t('Key {n}', { n: String(sections.indexOf(s) + 1) }), run: () => show(s) })),
     });
   }
   if (!needle) return out; // an empty query shows only the sections
   const cmds = commandRows(home).filter((c) => c.cmd.toLowerCase().includes(needle) || c.desc.toLowerCase().includes(needle)).slice(0, 6);
   if (cmds.length) {
-    out.push({ heading: 'Commands', rows: cmds.map((c) => ({ value: 'cmd:' + c.cmd, title: c.cmd, sub: c.desc, right: 'Copy', run: () => void copyText(c.cmd) })) });
+    out.push({ heading: t('Commands'), rows: cmds.map((c) => ({ value: 'cmd:' + c.cmd, title: c.cmd, sub: c.desc, right: t('Copy'), run: () => void copyText(c.cmd) })) });
   }
   const lobes = new Map((home.clusters ?? []).map((c) => [c.id, c.title]));
   const hits = search(home, needle).slice(0, 40);
   if (hits.length) {
     out.push({
-      heading: 'Pages',
+      heading: t('Pages'),
       rows: hits.map((x) => {
         const p = x.h.p, lobe = p.cluster ? lobes.get(p.cluster) : undefined;
         return {
@@ -97,7 +98,7 @@ export default function Palette({ sections }: { sections: Section[] }) {
             }
           }}
         >
-          <Dialog.Title className="visually-hidden">Search</Dialog.Title>
+          <Dialog.Title className="visually-hidden">{t('Search')}</Dialog.Title>
           <Command
             shouldFilter={false}
             loop={false}
@@ -108,8 +109,8 @@ export default function Palette({ sections }: { sections: Section[] }) {
             <Command.Input
               ref={input}
               className="pal-input"
-              placeholder="Search pages, sections and commands"
-              aria-label="Search pages, sections and commands"
+              placeholder={t('Search pages, sections and commands')}
+              aria-label={t('Search pages, sections and commands')}
               value={text}
               onValueChange={(v) => {
                 setText(v);
@@ -145,9 +146,9 @@ export default function Palette({ sections }: { sections: Section[] }) {
                 </Command.Group>
               ))}
             </Command.List>
-            {trimmed && !rows.length && <p className="pal-empty" role="status">Nothing matches. Try fewer words.</p>}
+            {trimmed && !rows.length && <p className="pal-empty" role="status">{t('Nothing matches. Try fewer words.')}</p>}
           </Command>
-          <p className="pal-foot">Enter opens, arrows move, Esc closes.</p>
+          <p className="pal-foot">{t('Enter opens, arrows move, Esc closes.')}</p>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

@@ -1,9 +1,10 @@
+import { t, tn } from '../../i18n';
 import type { Home, Page } from '../store';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // What Home draws, as plain functions over the home data (the old dashboard script's lines 100-125, 1796-1848, 2462-2478).
 
-export const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MON = [t('Jan'), t('Feb'), t('Mar'), t('Apr'), t('May'), t('Jun'), t('Jul'), t('Aug'), t('Sep'), t('Oct'), t('Nov'), t('Dec')];
 export const isDay = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}/.test(s);
 export const fmtDay = (s: string | null | undefined) => (isDay(s) ? `${+s.slice(8, 10)} ${MON[+s.slice(5, 7) - 1]}` : s || '');
 export const fmtMonth = (s: string) => `${MON[+s.slice(5, 7) - 1]} ${s.slice(0, 4)}`;
@@ -14,11 +15,11 @@ export const loopPrompt = (id: string) => `Let's work on the open loop [[${id}]]
 // the kit's State shape for each study state (ink only): filled, half, empty
 export const STATE_SHAPE: Record<string, 'ok' | 'warn' | 'off'> = { solid: 'ok', learning: 'warn', needs_refresh: 'warn', unverified: 'off', not_started: 'off' };
 export const STATE_WORD: Record<string, string> = {
-  solid: 'Solid', learning: 'Learning', needs_refresh: 'Needs refresh', unverified: 'Unverified', not_started: 'Not started',
+  solid: t('Solid'), learning: t('Learning'), needs_refresh: t('Needs refresh'), unverified: t('Unverified'), not_started: t('Not started'),
 };
 export const GROUPS: Record<string, string> = {
-  unchecked: 'Taught, not yet checked', asked: 'Asked, not graded', confident_miss: 'Confident miss', track: 'Plan steps',
-  warmup: 'Warm-up', refresh: 'Refresh', new: 'Ready to learn',
+  unchecked: t('Taught, not yet checked'), asked: t('Asked, not graded'), confident_miss: t('Confident miss'), track: t('Plan steps'),
+  warmup: t('Warm-up'), refresh: t('Refresh'), new: t('Ready to learn'),
 };
 
 export type Ed = { personal: boolean; studies: boolean };
@@ -36,28 +37,28 @@ export function nextUpItems(h: Home, byId: Map<string, Page>): Item[] {
   const today = todayOf(h), items: Item[] = [], lobeOf = (id: string) => byId.get(id)?.cluster ?? null;
   for (const a of h.exams || h.assessments || []) {
     if (a.days_left == null || a.days_left < 0 || a.days_left > 2) continue;
-    items.push({ time: a.days_left === 0 ? 'Today' : `In ${plural(a.days_left, 'day')}`, id: a.id,
-      title: [a.company || a.id, a.kind].filter(Boolean).join(', '), why: a.kind === 'deadline' ? 'Deadline' : 'Assessment',
-      lobe: lobeOf(a.id), word: 'Due', prompt: `/keepfold mock ${a.id}` });
+    items.push({ time: a.days_left === 0 ? t('Today') : tn(a.days_left, 'In {n} day', 'In {n} days'), id: a.id,
+      title: [a.company || a.id, a.kind].filter(Boolean).join(', '), why: a.kind === 'deadline' ? t('Deadline') : t('Assessment'),
+      lobe: lobeOf(a.id), word: t('Due'), prompt: `/keepfold mock ${a.id}` });
   }
   let first = true;
   for (const g of h.next_up || [{ subject: null, items: h.today || [] }]) {
     for (const i of g.items) {
       const now = h.next_up ? first : i.kind === 'unchecked' || i.kind === 'asked';
       first = false;
-      items.push({ time: now ? 'Now' : 'Next', id: i.id, title: i.title, why: i.why || GROUPS[i.kind] || '',
+      items.push({ time: now ? t('Now') : t('Next'), id: i.id, title: i.title, why: i.why_code === 'due_review' ? t('Due for review') : i.why || GROUPS[i.kind] || '',
         lobe: g.subject ? g.subject.id : lobeOf(i.id), subject: g.subject, state: i.state,
         prompt: i.kind === 'refresh' || i.kind === 'review' ? '/keepfold review' : i.id ? `/keepfold learn ${i.id}` : '/keepfold learn' });
     }
   }
-  const dated = (d: string) => (d === today ? 'Today' : fmtDay(d));
+  const dated = (d: string) => (d === today ? t('Today') : fmtDay(d));
   for (const l of h.loops || []) {
     if (!isDay(l.due) || l.due > today) continue;
-    items.push({ time: dated(l.due), id: l.id, title: l.title, why: 'Open loop', lobe: lobeOf(l.id), word: 'Open', prompt: loopPrompt(l.id) });
+    items.push({ time: dated(l.due), id: l.id, title: l.title, why: t('Open loop'), lobe: lobeOf(l.id), word: t('Open'), prompt: loopPrompt(l.id) });
   }
   for (const f of h.follow_ups || []) {
     if (!isDay(f.review_on) || f.review_on > today) continue;
-    items.push({ time: dated(f.review_on), id: f.id, title: f.title, why: 'Decision to revisit', lobe: lobeOf(f.id), word: 'Due', prompt: loopPrompt(f.id) });
+    items.push({ time: dated(f.review_on), id: f.id, title: f.title, why: t('Decision to revisit'), lobe: lobeOf(f.id), word: t('Due'), prompt: loopPrompt(f.id) });
   }
   return items;
 }
@@ -94,7 +95,7 @@ export const hhmm = (ts: string) => {
 };
 
 // the Get started steps, ticked from the vault (`connected` comes from the app)
-export const GS_STEPS = ['Tell Keepfold one thing about you', 'Connect an AI app', 'Bring in what you already have'];
+export const GS_STEPS = [t('Tell Keepfold one thing about you'), t('Connect an AI app'), t('Bring in what you already have')];
 export function ticksOf(h: Home): boolean[] | null {
   const st = h.get_started;
   return st ? [!!st.fact, !!h.connected, !!st.imported] : null;

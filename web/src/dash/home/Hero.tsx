@@ -1,14 +1,15 @@
 import { useLayoutEffect, useRef } from 'react';
 import Logo from '../../Logo';
+import { t } from '../../i18n';
 import { greeting } from '../Header';
 
 // The one signature: the Home hero's mascot travels into the top bar's logo slot as the page scrolls (scroll.css, over the first 160 px).
 // The distance is measured here and written as two CSS variables (CSSOM, so the CSP is untouched); the motion itself is pure CSS.
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DAYS = [t('Sunday'), t('Monday'), t('Tuesday'), t('Wednesday'), t('Thursday'), t('Friday'), t('Saturday')];
+const MONTHS = [t('January'), t('February'), t('March'), t('April'), t('May'), t('June'), t('July'), t('August'), t('September'), t('October'), t('November'), t('December')];
 export const longDay = (day: string) => {
   const d = new Date(day + 'T00:00:00Z');
-  return isNaN(+d) ? '' : `${DAYS[d.getUTCDay()]}, ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  return isNaN(+d) ? '' : t('{weekday}, {day} {month}', { weekday: DAYS[d.getUTCDay()], day: String(d.getUTCDate()), month: MONTHS[d.getUTCMonth()] });
 };
 
 export default function Hero({ name, day }: { name: string; day: string }) {

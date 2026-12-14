@@ -525,9 +525,11 @@ def _feed(vault: Vault, data: dict, parts: dict, day: str) -> list[dict]:
     evs = live(parts["events"])
     items: list[dict] = []
 
-    def add(ts, d, kind, i, title, detail="", access="note", aud=None, timed=True):
+    def add(ts, d, kind, i, title, detail="", access="note", aud=None, timed=True, code=None):
+        # a `code` item carries data, not words: the page words it (title or detail stays empty)
         items.append({"ts": ts, "day": d, "timed": timed, "kind": kind, "subject": look.subject(i),
                       "title": plain(title, 200), "detail": plain(detail, 300), "id": i,
+                      **({"code": code} if code else {}),
                       "_aud": aud or look.audience(i), "_access": access})
 
     graded: dict[str, str] = {}  # object id -> its last grade's ts
@@ -555,8 +557,9 @@ def _feed(vault: Vault, data: dict, parts: dict, day: str) -> list[dict]:
         elif kind == "ask" and o and e.get("id") not in answered:
             add(e["ts"], d, "ask", o, look.title(o), str(e.get("question") or ""), "study")
         elif kind == "taught" and o and graded.get(o, "") < e["ts"]:
-            add(e["ts"], d, "taught", o, look.title(o),
-                str(p.get("summary") or "Taught, not yet tested"), "study")
+            summary = str(p.get("summary") or "")
+            add(e["ts"], d, "taught", o, look.title(o), summary, "study",
+                code=None if summary else {"id": "taught_untested"})
         elif kind in ("open", "close") and e.get("session"):
             sessions.setdefault(e["session"], {})[kind] = e
         elif kind == "change" and p.get("note") == "added" and isinstance(p.get("change"), dict):
@@ -581,23 +584,22 @@ def _feed(vault: Vault, data: dict, parts: dict, day: str) -> list[dict]:
         elif pk in ("chat_saved", "chat_learned") and not p.get("auto"):
             pages = [x for x in p.get("pages") or [] if isinstance(x, str)]
             i = pages[0] if pages else None
-            add(e["ts"], d, "chat", i, str(p.get("title") or "Chat"), str(p.get("source") or ""),
+            title = str(p.get("title") or "")
+            add(e["ts"], d, "chat", i, title, str(p.get("source") or ""),
                 "chat", Audience.LOCAL if any(look.audience(x) is not Audience.CLOUD
-                                              for x in pages) else Audience.CLOUD)
+                                              for x in pages) else Audience.CLOUD,
+                code=None if title else {"id": "chat_untitled"})
     for (d, o), q in quiz.items():
         n = q["correct"] + q["partial"] + q["wrong"]
-        add(q["ts"], d, "quiz", o, look.title(o),
-            f"{q['correct']} of {n} right" + (f", {q['partial']} partial" if q["partial"] else ""),
-            "study")
+        add(q["ts"], d, "quiz", o, look.title(o), "", "study",
+            code={"id": "quiz", "right": q["correct"], "of": n, "partial": q["partial"]})
     for s in sessions.values():
         e = s.get("close") or s["open"]
         mode = e.get("mode") or (s.get("open") or {}).get("mode")
-        add(e["ts"], str(e["day"]), "session", None,
-            "Study session" if mode in STUDY_MODES
-            else "Keepfold tidied lines about you" if mode == "tidy"
-            else "Keepfold saved lines about you from your chats" if mode == "harvest"
-            else "Chat session",
-            str((s.get("close") or {}).get("summary") or ""), "study", Audience.CLOUD)
+        kind = "study" if mode in STUDY_MODES else mode if mode in ("tidy", "harvest") else "chat"
+        add(e["ts"], str(e["day"]), "session", None, "",
+            str((s.get("close") or {}).get("summary") or ""), "study", Audience.CLOUD,
+            code={"id": "session", "mode": kind})
     try:
         rows = recall_log.rows(vault)
     except (OSError, UnicodeDecodeError) as e:  # usage stats: the feed goes on without them
@@ -614,9 +616,9 @@ def _feed(vault: Vault, data: dict, parts: dict, day: str) -> list[dict]:
         if d < start:
             continue
         ids = [x for x in row.get("ids") or [] if isinstance(x, str)]
-        add(row["ts"], d, "research", ids[0] if ids else None, q, f"{len(ids)} pages found",
+        add(row["ts"], d, "research", ids[0] if ids else None, q, "",
             "note", Audience.LOCAL if any(look.audience(x) is not Audience.CLOUD for x in ids)
-            else Audience.CLOUD)
+            else Audience.CLOUD, code={"id": "research", "n": len(ids)})
     for n in parts["notes"]["journal"]:
         if not start <= n.id <= day:
             continue
@@ -651,15 +653,16 @@ def _next_up(data: dict, parts: dict, day: str) -> list[dict]:
     states, hidden = parts["states"], parts["hidden"]
     steps = []
     for i in data["today"]:
-        why = "Due for review" if i["kind"] == "refresh" and i["why"].startswith("due ") \
-            else i["why"]
-        steps.append({**i, "why": why})
+        if i["kind"] == "refresh" and i["why"].startswith("due "):
+            steps.append({**i, "why": "", "why_code": "due_review"})
+        else:
+            steps.append(i)
     planned = {i["id"] for i in steps}
     for c in sorted(states):
         if c not in planned and c not in hidden and c in look.catalog.entries \
                 and look.audience(c) is Audience.CLOUD and planner.is_due(states[c], day):
             steps.append({"kind": "review", "id": c, "title": look.title(c),
-                          "state": states[c].state, "why": "Due for review"})
+                          "state": states[c].state, "why": "", "why_code": "due_review"})
     last: dict = {}  # subject id -> its latest study event (taught, asked, graded, self-report)
     for e in parts["events"]:
         p = e.get("payload") if isinstance(e.get("payload"), dict) else {}
@@ -692,20 +695,21 @@ def _next_up(data: dict, parts: dict, day: str) -> list[dict]:
 def _keep(stabilities: list[float]) -> dict:
     """A subject's stays-sharp line: the median FSRS stability of its concepts, the days until
     recall falls to 9 in 10 (R(S) = 0.9 by definition), or no number with fewer than KEEP_MIN
-    of them. `days` and `n` stay in the data; the page shows `text` only."""
+    of them. `unit` ("few", "under_day", "days", "weeks", "months") and `v` are what the page
+    words; `days` and `n` stay in the data."""
     n = len(stabilities)
     if n < KEEP_MIN:
-        return {"n": n, "days": None, "text": "Not enough checks yet"}
+        return {"n": n, "days": None, "unit": "few", "v": 0}
     d = statistics.median(stabilities)
     if d < 1:
-        text = "Stays sharp under a day"
+        unit, v = "under_day", 0
     elif d < 14:
-        text = f"Stays sharp about {round(d)} day" + ("s" if round(d) != 1 else "")
+        unit, v = "days", round(d)
     elif d < 63:
-        text = f"Stays sharp about {round(d / 7)} weeks"
+        unit, v = "weeks", round(d / 7)
     else:
-        text = f"Stays sharp about {round(d / 30)} months"
-    return {"n": n, "days": round(d, 1), "text": text}
+        unit, v = "months", round(d / 30)
+    return {"n": n, "days": round(d, 1), "unit": unit, "v": v}
 
 
 # ---- the 90-second check -------------------------------------------------------------------
