@@ -1479,6 +1479,37 @@ def digest_cmd(yes: Annotated[bool, typer.Option(
                "(context only; a graded check is what moves a topic's level).")
 
 
+@app.command("syllabus")
+@_errors
+def syllabus_cmd(path: Annotated[Path, typer.Argument(
+        help="A syllabus or timetable: .pdf, .docx, .ics, .md or .txt.")],
+        vault: VaultOpt = None) -> None:
+    """Propose topics and dated exams, quizzes and deadlines from a syllabus. Nothing is
+    saved as a topic or an assessment until you click Create on it in the app's Review."""
+    from keepfold import render, syllabus
+    got = syllabus.propose(_vault(vault), path)
+    new_t = [(t, e) for t, e in got["topics"] if e]
+    new_i = [(i, e) for i, e in got["items"] if e]
+    if got["source"] is None:
+        typer.echo("Found no topics or dated assessments in that file.")
+        return
+    typer.echo(f"Read the syllabus for {render.term(got['course'])}: {len(new_t)} topic"
+               f"{'s' * (len(new_t) != 1)} and {len(new_i)} dated item{'s' * (len(new_i) != 1)} "
+               "proposed (nothing is saved as a topic or assessment yet).")
+    for t, _ in new_t:
+        typer.echo(f"  topic: {render.term(t.title)}")
+    for i, _ in new_i:
+        when = (f"{i.date} (the file says {i.raw!r}{', year assumed' if i.assumed else ''})"
+                if i.date else f"date unclear (the file says {i.raw!r}); you add it")
+        typer.echo(f"  {i.akind}: {render.term(i.title)} - {when}")
+    seen = len(got["topics"]) + len(got["items"]) - len(new_t) - len(new_i)
+    if seen:
+        typer.echo(f"{seen} more were proposed before (or refused as unsafe) and are not repeated.")
+    if new_t or new_i:
+        typer.echo("To answer: open Keepfold's Review, find them under From your chats, and "
+                   "press Create on each you want (Not now drops it).")
+
+
 @app.command("import")
 @_errors
 def import_cmd(path: Annotated[Path | None, typer.Argument(
