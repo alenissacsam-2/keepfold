@@ -323,8 +323,10 @@ def STEP(n: str) -> dict:
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-@pytest.mark.parametrize(("ts", "dot"), [(stamp(seconds=-900), 1), ("2099-01-01T10:02:00Z", 0)], ids=["today", "later"])  # fixed ids: xdist workers collect at different seconds
+@pytest.mark.parametrize(("ts", "dot"), [("now", 1), ("2099-01-01T10:02:00Z", 0)], ids=["today", "later"])  # fixed ids: xdist workers collect at different seconds
 def test_the_guides_last_step_shows_the_call_landing_with_the_dot_only_when_it_was_today(tmp_path, url, base, ts, dot):
+    # stamped at run time, 2 min ahead so it lands after step 4 opens (`since`); a collection-time stamp fell before it once the suite ran past 15 min (CI 49281639753)
+    ts = stamp(seconds=-120) if ts == "now" else ts
     p = wg_variant(base, vault=1, connect=1)
     out = wg_page(tmp_path, url, p, [STEP("1"), NEXT, STEP("2"), NEXT, STEP("3"), NEXT, STEP("4"), until("!!document.querySelector('.wgp-ok')", 12000), ev("[document.querySelectorAll('#wg-body .wgp-ok .nt-dot').length, document.querySelectorAll('#wg-body .wgp-ok svg').length, document.querySelector('.wgp-ok').textContent]")],
                   hash_="#welcome", **{"/api/xray": xray(("X", [call(ts, 2)]))})
