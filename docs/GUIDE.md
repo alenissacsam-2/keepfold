@@ -113,6 +113,8 @@ They count as your own words. Only your messages are read, never the AI's replie
 
 **Checking a forget.** `keepfold verify-forgotten` is for a stranger who wants proof, or for you after a forget: type the text at the hidden prompt (or pipe it with `--stdin`; it is never taken from the command line, so your shell history and the process list never hold it) and it searches the notes folder and `~/.keepfold` for any copy: plain, UTF-16, JSON-escaped, in either Unicode spelling, in any case for English letters, inside zip and gz files and in the search index's words. It only reads, and it prints the length of the text, never the text. For each copy it names the file, the form, how many and the byte positions. An empty result says "No copy of this string in these places", and always lists what it cannot see: git history, backups, sync services' version history, other apps' own copies (AI chat histories, editors), the swap file and freed disk space. Exit 0 means no copy and everything was read, 1 a copy was found, 2 nothing was found but a file could not be read (in use or encrypted), 3 the text was too short (under 4 characters) or given on the command line. `--json` prints the same report as one JSON object.
 
+For a sample receipt, a sample check and the limits in one place, see [FORGET.md](FORGET.md).
+
 ---
 
 ## 3. Learning from your old chats, explained
