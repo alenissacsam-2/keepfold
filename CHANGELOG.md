@@ -25,12 +25,13 @@ Everything since 0.9.0 (released 4 December 2026).
 - Import from other memory tools: Hermes Agent, Supermemory, Mem0, Zep and Graphiti, Memobase, MemOS, Redis Agent Memory, MemPalace, Basic Memory, Cognee, Letta, LangMem and memories you paste from an AI app (`keepfold import --source ...`). Each shows a dry run first, and guesses wait for you to confirm.
 - `keepfold import-clients` reads Tally and GST return exports and keeps each client apart in its own folder.
 - Anki decks import from `.apkg` and `.colpkg` files.
+- Quick capture finds what you saved: start the line with `?`, and Enter lists up to five pages. Up and Down choose one, and Enter opens it in the Keepfold window. Private pages are never listed.
 - `keepfold lessons list`, `outcome` and `retire` show how your playbooks have worked. AI apps report whether a playbook helped, and one that hurt more than it helped stops being served.
 - Reminders for later: tell an AI app "remind me about X when Y" and it saves an open loop that comes back at the right date, topic or app.
 - A one-line notice in the first chat of the day when an AI app's chats have stopped being saved.
 - The Needs you, Today's wrap-up and What AI apps were told screens in the app. The last one shows what each AI app was told, when, and how much was cut for space.
 - Page labels tell you where a line came from: you, an AI app, an imported chat, browsing or the web.
-- `keepfold model download nli` adds an optional checker that flags two pages that seem to disagree. They are served marked "(ask)" and never changed.
+- `keepfold model download nli` adds an optional checker that flags two pages that seem to disagree. They are served marked "(ask)" and never changed. A clash that involves a private page is kept in its own file, never in the event log, and shown only in Review.
 - `keepfold model download --gpu` adds an optional NVIDIA speed-up for building the search index and large imports. `keepfold doctor` shows a GPU row.
 - Pages that rest on a premise that changed, such as a plan whose test now has a result, are served as a question, never changed or hidden.
 - `keepfold sync resolve` settles sync conflict copies that need no choice: identical copies and ones that only add lines.
