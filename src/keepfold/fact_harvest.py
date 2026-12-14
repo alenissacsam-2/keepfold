@@ -230,11 +230,12 @@ _IVE = r"i(?:'ve| have)?"  # "I moved", "I've moved", "I have moved"
 _ADV = (r"(?:(?:usually|mostly|always|often|normally|generally|really|also|still|just|"
         r"recently|finally|regularly|typically|sometimes|occasionally|mainly|primarily|"
         r"personally|actually|honestly|definitely|totally|absolutely|truly) )?")  # not in the fact
-_VERBS = r"eat|drink|smoke|drive|speak|like|love|hate|own|play|watch|wear|cook"
+_VERBS = r"eat|drink|smoke|drive|speak|like|love|hate|dislike|own|play|watch|wear|cook"
 _DIET = (r"vegetarian|vegan|pescatarian|left-handed|right-handed|colou?r ?blind|"
-         r"lactose intolerant|gluten intolerant")
+         r"lactose intolerant|gluten intolerant|ambidextrous")
 _KIN = (r"(?:dog|cat|pupp(?:y|ies)|kitten|parrot|rabbit|hamster|turtle|son|daughter|brother|"
         r"sister|kid|child|twin)s?|children")
+_REL = r"elder|younger|older|big|little|baby|eldest|youngest|half|step|identical"
 _MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*"
 _DATE = rf"\d{{1,2}}(?:st|nd|rd|th)? {_MONTH}|{_MONTH} \d{{1,2}}(?:st|nd|rd|th)?"
 _PLACE = r"(?-i:[A-Z])[\w.'-]*(?: (?-i:[A-Z])[\w.'-]*)*"  # capitalised words: a place's name
@@ -332,6 +333,7 @@ _TEMPLATES = [(re.compile(_LEAD + rf"(?P<q>{p})", re.I), page, fmt) for p, page,
      r"studying for|pursuing|doing my) (?P<x>.+)", "goals", "Is {s} {x}"),
     (rf"{_IM} no longer (?P<x>.+)", "profile", "No longer {x}"),
     (rf"{_IM} not (?P<a>an?) (?P<x>.+)", "profile", "Is not {a} {x}"),
+    (rf"{_IM} not (?P<x>(?:{_DIET}|{_TRAIT})\b.*)", "profile", "Is not {x}"),  # no article: a list
     (rf"(?:now|these days|currently|nowadays) {_IM} in (?P<x>{_PLACE})", "profile",
      "~Lives in {x}"),
     (rf"{_IM} (?P<x>{_DIET})\b", "preferences", "Is {x}"),
@@ -340,6 +342,8 @@ _TEMPLATES = [(re.compile(_LEAD + rf"(?P<q>{p})", re.I), page, fmt) for p, page,
     (rf"{_IM} from (?P<x>.+)", "profile", "From {x}"),
     (rf"i {_ADV}live in (?P<x>.+)", "profile", "Lives in {x}"),
     (rf"i {_ADV}work (?P<p>at|for|as) (?P<x>.+)", "profile", "Works {p} {x}"),
+    (rf"i lived in (?P<x>{_PLACE}) until (?P<y>(?:[a-z]+ )?\d{{4}})\b", "profile",
+     "Lived in {x} until {y}"),
     (rf"i {_ADV}study (?P<x>.+)", "profile", "Studies {x}"),
     (rf"i {_ADV}prefer (?P<x>.+)", "preferences", "Prefers {x}"),
     (rf"i {_ADV}use (?P<t>.+?) for (?P<x>.+)", "preferences", "Uses {t} for {x}"),
@@ -349,9 +353,9 @@ _TEMPLATES = [(re.compile(_LEAD + rf"(?P<q>{p})", re.I), page, fmt) for p, page,
      "preferences", "Switched from {o} to {x}"),
     (rf"{_IVE} {_ADV}switched to (?P<x>.+)", "preferences", "Switched to {x}"),
     # one name is kept ("a dog named Bruno"); "cats named Pepper and Salt" keeps none
-    (rf"i have (?P<a>an?|one|two|three|four|five) (?P<x>(?:{_KIN})(?: (?:named|called) "
-     rf"(?-i:[A-Z])\w*(?=[.!]*$)| in {_PLACE})?)(?= (?:named|called)\b|[.!]*$)", "profile",
-     "Has {a} {x}"),
+    (rf"i have (?P<a>an?|one|two|three|four|five) (?P<x>(?:(?:{_REL}) )?(?:{_KIN})(?: (?:named|"
+     rf"called) (?-i:[A-Z])\w*(?=[.!]*$)| in {_PLACE})?)(?= (?:named|called)\b|[.!]*$)",
+     "profile", "~Has {a} {x}"),
     (r"my (?P<k>name|first name|native language|first language|mother tongue|hometown|"
      r"home town|major|job title) is (?P<x>.+)", "profile", "{K} is {x}"),
     (r"my (?P<k>favou?rite \w+) is (?P<x>.+)", "preferences", "{K} is {x}"),
@@ -497,8 +501,59 @@ def _fact(m: re.Match, fmt: str) -> tuple[str, str] | None:
     if n in ("never", "no longer"):
         fill["v"] = _third(v)
     fact = fmt.format(**fill)
-    end = m.start("x") + len(g["x"]) if "x" in g else m.end("v")
+    end = (m.end("y") if "y" in g else m.start("x") + len(g["x"]) if "x" in g else m.end("v"))
     return fact[0].upper() + fact[1:], m.string[m.start("q"):end]
+
+
+# B7 T3c, one page rule. About the person (identity, body, diet, health limits, handedness,
+# languages spoken, where they live) goes to `profile`; likes, dislikes and style go to
+# `preferences`. A template's own page is the default; the first row of _ROUTE that fits the fact
+# overrides it. ("Doesn't eat meat" is a dislike and stays in preferences; "Can't eat gluten" is
+# a limit of the body and goes to profile.)
+_ROUTE = [(re.compile(rx), page) for rx, page in (
+    (rf"(?:Is|Is not) (?:{_DIET})\b", "profile"),
+    (r"(?:Can't|Cannot|Can not|Has not|Hasn't) ", "profile"),
+    (r"(?:Speaks|Doesn't speak|Does not speak) ", "profile"),
+    (r"(?:Doesn't|Does not|No longer|Never) lives? in\b", "profile"))]
+
+
+def _route(page: str, fact: str) -> str:
+    """The page `_ROUTE` gives a fact, else the template's own."""
+    return next((p for rx, p in _ROUTE if rx.match(fact)), page)
+
+
+# B7 T3c: "I used to smoke, I quit two years ago" is one statement over two clauses: "Quit smoking
+# two years ago". Matched on the whole sentence, before it is split.
+_QUIT = re.compile(
+    r"i used to (?P<v>[a-z]{2,})(?: (?P<o>[^,;.!]+?))?\s*[,;]?\s*(?:(?:but|and|then|so) )?(?:i )?"
+    r"(?:quit|stopped|gave up)(?: (?:it|that|them))?"
+    r"(?: (?P<t>(?:[\w-]+ ){1,2}ago|last (?:year|month|week|summer|winter)|in (?:[a-z]+ )?\d{4}|"
+    r"since (?:[a-z]+ )?\d{4}))?[.!]*", re.I)
+
+
+def _gerund(v: str) -> str:
+    """smoke -> smoking, run -> running, drink -> drinking."""
+    if v.endswith("e") and not v.endswith("ee"):
+        return v[:-1] + "ing"
+    short = len(v) <= 4 and re.search(r"[^aeiou][aeiou][^aeiouwxy]$", v)
+    return v + (v[-1] if short else "") + "ing"
+
+
+def _quit(sentence: str, turns: list[str]) -> list[tuple[str, str]]:
+    """The checked [("profile", "Quit smoking two years ago")] a `_QUIT` sentence states."""
+    m = _QUIT.fullmatch(sentence.strip())
+    if not m or m["v"].casefold() in ("be", "have", "do") or (
+            m["o"] and (o := _object(m["o"], 4)) is None):
+        return []
+    parts = ["Quit", _gerund(m["v"].casefold()), o if m["o"] else "", m["t"] or ""]
+    fact = " ".join(w for w in parts if w)
+    got = check({"page": "profile", "fact": fact, "quote": m[0]}, turns, loose=True)
+    return [got] if got else []
+
+
+# B7 T3c: only explicit markers of a joke or sarcasm skip a sentence; a plain statement stays.
+_JOKE = re.compile(r"\bsarcas(?:m|tic)\b|\s/s\s*[.!]*$|\bjk\b|\blol[.!]*$|^\s*(?:ha)+,|"
+                   r"\bsuch a joy\b", re.I)
 
 
 def _clean(turn: str) -> str:
@@ -606,7 +661,7 @@ _MIXED = [(re.compile(rx, re.I), page, fmt) for rx, page, fmt in (
      "Name is {x}"),
     (rf"enikk?u (?P<x>{_MX_X}) ishtam ?(?:alla|illa|allaa)", "preferences",
      "Doesn't like {x}"),
-    (rf"enikk?u (?P<x>{_MX_X}) ishtam ?{_MX_AANU}", "preferences", "Likes {x}"),
+    (rf"enikk?u (?P<x>{_MX_X}) ishtam ?(?:aa?nu|aan|annu)", "preferences", "Likes {x}"),
     (rf"(?:njan|njaan) (?P<x>{_MX_X}) (?P<v>kazhikk|kudikk)(?:illa|arilla|aarilla)",
      "preferences", "Doesn't {v} {x}"),
     (rf"(?:njan|njaan) (?P<x>{_MX_X}) (?P<v>kazhikk|kudikk)(?:um|arundu|arund)",
@@ -647,7 +702,7 @@ def _mixed(clause: str) -> list[tuple[str, str]]:
                      "")
             fill = {"x": x, "a": "a " if g.get("a") else "", "v": v, "V": _third(v).capitalize(),
                     "K": _MX_KEY.get(k, k.capitalize())}
-            if got := _vet(page, fmt.format(**fill)):
+            if got := _vet(page, re.sub(r"(?<![\w-])veg\b", "vegetarian", fmt.format(**fill))):
                 out.append(got)
             break
     return out
@@ -682,7 +737,11 @@ def tier0(turns: list[str], proposals: list | None = None) -> list[tuple[str, st
             continue
         promo = tags.promo(turn)
         for sentence in _SENTENCE.split(text):
-            if _IF.search(sentence) or _NOW.search(sentence):
+            if _IF.search(sentence) or _NOW.search(sentence) or _JOKE.search(sentence):
+                continue
+            if quit_ := _quit(sentence, turns):
+                out.extend((*q, promo) for q in quit_ if q[1].casefold() not in
+                           {f.casefold() for _, f, _ in out})
                 continue
             asked = False  # an order to the assistant came earlier in this sentence
             for clause in (c for part in _CLAUSE.split(sentence.strip())
@@ -701,7 +760,8 @@ def tier0(turns: list[str], proposals: list | None = None) -> list[tuple[str, st
                             if not (asked and len(words) <= 2
                                     and words[0] in ("Prefers", "Likes", "Loves")):
                                 found = [r] if (r := check(
-                                    {"page": page, "fact": fact, "quote": got[1]}, turns,
+                                    {"page": _route(page, fact), "fact": fact,
+                                     "quote": got[1]}, turns,
                                     loose=got[0].startswith("~"))) else []
                             break
                     if (not found and proposals is not None and len(proposals) < PER_CHAT
