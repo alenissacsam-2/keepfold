@@ -746,8 +746,8 @@ def test_route_ids_are_the_twelve_section_ids_in_the_same_order():
     # every id has a title and a lede in sections.ts
     src = (SRC / "sections.ts").read_text(encoding="utf-8")
     for s in _web_sections():
-        assert re.search(rf"\b{s}: \{{ title: '", src), s
-    assert len(re.findall(r"\n\s+\w+: \{ title: '([^']+)'", src)) == 12
+        assert re.search(rf"\b{s}: \{{ title: (?:t\()?'", src), s
+    assert len(re.findall(r"\n\s+\w+: \{ title: (?:t\()?'([^']+)'", src)) == 12
 
 
 def test_the_three_libraries_are_pinned_exactly_and_nothing_else_was_added():
