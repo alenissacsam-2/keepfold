@@ -3,7 +3,8 @@ import { Board } from '../../Board';
 import Button from '../../Button';
 import { useChartTip } from '../chartTip';
 import { DAY, floorMonth, linear, monthTicks, monthsBetween, tickStep, utcDay } from '../scale';
-import { MON, fmtDay, plural } from '../home/model';
+import { t, tn } from '../../i18n';
+import { MON, fmtDay } from '../home/model';
 import { Empty, Foot, PageLink, RegionChip } from '../home/ui';
 import { useCtx } from '../home/ctx';
 import { readerBus } from '../reader/bus';
@@ -16,12 +17,13 @@ type Chain = { kind: string; page: string; versions: Version[] };
 
 const SHOWN = 8, LANE = 36, AXIS = 24, PAD = 12, HIT = 24;
 const fullDay = (s: string) => `${fmtDay(s)} ${s.slice(0, 4)}`;
-const range = (v: Version) => `${v.open_start ? 'an unknown day' : fullDay(v.from)} to ${v.until ? fullDay(v.until) : 'now'}`;
+const range = (v: Version) => t('{from} to {until}', { from: v.open_start ? t('an unknown day') : fullDay(v.from), until: v.until ? fullDay(v.until) : t('now') });
 
 // what a bar says (its accessible name), as a sentence the eye and the ear both get
 function say(v: Version) {
-  if (v.status === 'live') return `Current${v.open_start ? '' : ' since ' + fullDay(v.from)}: ${v.text}`;
-  return `${v.status === 'retired' ? 'Retired' : 'Replaced'} on ${fullDay(v.until || v.from)}: ${v.text}`;
+  if (v.status === 'live') return v.open_start ? t('Current: {text}', { text: v.text }) : t('Current since {day}: {text}', { day: fullDay(v.from), text: v.text });
+  const day = fullDay(v.until || v.from);
+  return v.status === 'retired' ? t('Retired on {day}: {text}', { day, text: v.text }) : t('Replaced on {day}: {text}', { day, text: v.text });
 }
 
 export default function MindMirror({ chains }: { chains: Chain[] }) {
@@ -38,15 +40,15 @@ export default function MindMirror({ chains }: { chains: Chain[] }) {
     body.current?.querySelector<HTMLElement>('[data-first]')?.focus();
   }, [all]);
   if (!chains.length) {
-    return <Board id="b-mind" title="Lines and decisions you replaced"><Empty>Nothing has changed yet. When you revise a line about you or replace a decision, both versions show here.</Empty></Board>;
+    return <Board id="b-mind" title={t('Lines and decisions you replaced')}><Empty>{t('Nothing has changed yet. When you revise a line about you or replace a decision, both versions show here.')}</Empty></Board>;
   }
   // no aria-pressed: the words already flip, as on Pin and Mute (701d937d)
-  const toggle = <Button onClick={() => setList(!list)}>{list ? 'Show as a timeline' : 'Show as a list'}</Button>;
+  const toggle = <Button onClick={() => setList(!list)}>{list ? t('Show as a timeline') : t('Show as a list')}</Button>;
   return (
-    <Board id="b-mind" title="Lines and decisions you replaced" note={plural(chains.length, 'change')} action={toggle}>
+    <Board id="b-mind" title={t('Lines and decisions you replaced')} note={tn(chains.length, '{n} change', '{n} changes')} action={toggle}>
       <div ref={body}>{list ? <MmList shown={shown} /> : <MmLanes shown={shown} />}</div>
       {shown.length < chains.length && (
-        <Foot><button type="button" className="linkbtn" onClick={() => { grew.current = true; setAll(true); }}>{`Show all ${chains.length}`}</button></Foot>
+        <Foot><button type="button" className="linkbtn" onClick={() => { grew.current = true; setAll(true); }}>{t('Show all {n}', { n: String(chains.length) })}</button></Foot>
       )}
     </Board>
   );
@@ -66,7 +68,7 @@ function MmList({ shown }: { shown: Chain[] }) {
             {ch.versions.map((v) => (
               <li key={v.id + v.from}>
                 <span>{v.text}</span>
-                <span className="brow-sub">{range(v)}{v.status === 'retired' ? ', retired' : ''}</span>
+                <span className="brow-sub">{v.status === 'retired' ? t('{range}, retired', { range: range(v) }) : range(v)}</span>
               </li>
             ))}
           </ol>
@@ -102,7 +104,7 @@ function MmLanes({ shown }: { shown: Chain[] }) {
   }, [shown, hi]);
   const x0 = PAD, x1 = W - PAD;
   const ok = x1 - x0 >= 40;
-  const x = (t: number) => x0 + linear(geo.lo, hi, x1 - x0)(Math.min(Math.max(t, geo.lo), hi));
+  const x = (at: number) => x0 + linear(geo.lo, hi, x1 - x0)(Math.min(Math.max(at, geo.lo), hi));
   const ticks = ok ? monthTicks(geo.lo, hi, tickStep(x1 - x0, monthsBetween(geo.lo, floorMonth(hi)))) : [];
   const keys = shown.map((ch, li) => ch.versions.map((v, vi) => `${li}:${vi}:${v.id}`));
   const first = keys.flat()[0];
@@ -130,9 +132,9 @@ function MmLanes({ shown }: { shown: Chain[] }) {
       <div className="mm-axisrow">
         <div className="mm-lab" />
         <div className="mm-track mm-axis" ref={track} aria-hidden="true">
-          {ticks.map((t, i) => {
-            const d = new Date(t);
-            return <span key={t} className="mm-tick" style={{ left: x(t) }}>{MON[d.getUTCMonth()] + (i === 0 || d.getUTCMonth() === 0 ? ' ' + d.getUTCFullYear() : '')}</span>;
+          {ticks.map((tick, i) => {
+            const d = new Date(tick);
+            return <span key={tick} className="mm-tick" style={{ left: x(tick) }}>{MON[d.getUTCMonth()] + (i === 0 || d.getUTCMonth() === 0 ? ' ' + d.getUTCFullYear() : '')}</span>;
           })}
         </div>
       </div>
@@ -152,7 +154,7 @@ function MmLanes({ shown }: { shown: Chain[] }) {
                 const parts = (
                   <>
                     <div>{v.text}</div>
-                    <div className="k">{`from ${range(v)}${v.status === 'retired' ? ', then retired' : ''}`}</div>
+                    <div className="k">{v.status === 'retired' ? t('from {range}, then retired', { range: range(v) }) : t('from {range}', { range: range(v) })}</div>
                     <div className="k">{c.byId.get(v.page)?.title ?? v.page}</div>
                   </>
                 );

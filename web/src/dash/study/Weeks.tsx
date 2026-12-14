@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useChartTip } from '../chartTip';
-import { fmtDay, plural } from '../home/model';
+import { t, tn } from '../../i18n';
+import { fmtDay } from '../home/model';
 import { linear } from '../scale';
 
 // Answers per week: one series, vertical bars in data slot 1 on the baseline, 4 px rounded data ends, 2 px gaps,
@@ -33,14 +34,14 @@ export default function Weeks({ weeks }: { weeks: Week[] }) {
   const x = linear(0, Math.max(1, n), plotW), y = linear(0, max, plotH);
   const slot = x(1), gap = 2, step = slot >= 48 ? 1 : 2;
   const tallest = weeks.reduce((best, d, i) => (d.answers > weeks[best].answers ? i : best), 0);
-  const summary = `Graded answers per week, last 8 weeks: ${weeks.map((d) => `${fmtDay(d.start)} ${d.answers}`).join(', ')}`;
+  const summary = t('Graded answers per week, last 8 weeks: {list}', { list: weeks.map((d) => `${fmtDay(d.start)} ${d.answers}`).join(', ') });
   return (
     <div className="wk" ref={box}>
       <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={summary}>
         <line className="wk-base" x1={M.l} x2={w - M.r} y1={base} y2={base} />
         {weeks.map((d, i) => {
           const bx = M.l + x(i) + gap / 2, bw = Math.max(1, slot - gap), h = y(d.answers);
-          const parts = <>{`Week of ${fmtDay(d.start)}: ${plural(d.answers, 'answer')}`}</>;
+          const parts = <>{t('Week of {day}: {answers}', { day: fmtDay(d.start), answers: tn(d.answers, '{n} answer', '{n} answers') })}</>;
           return (
             <g key={d.start}>
               {h > 0 && <path className="wk-bar" d={barPath(bx, bw, base, h)} />}
@@ -53,9 +54,9 @@ export default function Weeks({ weeks }: { weeks: Week[] }) {
       </svg>
       {tip.node}
       <details className="wk-nums">
-        <summary>Show the numbers</summary>
+        <summary>{t('Show the numbers')}</summary>
         <table>
-          <thead><tr><th scope="col">Week</th><th scope="col">Answers</th></tr></thead>
+          <thead><tr><th scope="col">{t('Week')}</th><th scope="col">{t('Answers')}</th></tr></thead>
           <tbody>{weeks.map((d) => <tr key={d.start}><th scope="row">{fmtDay(d.start)}</th><td className="tabular">{d.answers}</td></tr>)}</tbody>
         </table>
       </details>
