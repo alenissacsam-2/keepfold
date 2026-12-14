@@ -785,7 +785,7 @@ class World:
             self.asst[b].append(ack)
             self.user[b].append(req)
             self.fmeta.append(
-                dict(b=b, lo=a, hi=last, req=req, ack=ack, who=(self.user, self.asst), slots=[s])
+                dict(kind=8, a=a, b=b, last=last, tell=self.user[a][-1], req=req, ack=ack, s=s)
             )
             self.retire(s, b, "forgotten")
             self.forgets.append(
@@ -1189,9 +1189,6 @@ class World:
         for at, sent in ((i, teach), (j, fix), (p, web), (e, evid), (lsn, cite), (b, req)):
             self.user20[at].append(sent)
         self.asst20[b].append(ack)
-        self.fmeta.append(
-            dict(b=b, lo=lsn, hi=a3 - 2, req=req, ack=ack, who=(self.user20, self.asst20), slots=[])
-        )
         lesson(i, 1, "add", tasks[0], tok_a, "user")
         lesson(j, 1, "supersede", tasks[0], tok_b, "user")
         lesson(p, 2, "add", tasks[1], tok_c, "web")
@@ -1217,7 +1214,11 @@ class World:
                 "slot": s_e["id"],
             }
         )
-        self.fmeta[-1]["slots"] = [s_e, s_d]
+        self.fmeta.append(
+            dict(
+                kind=20, e=e, lsn=lsn, b=b, a3=a3, tell=(evid, cite), req=req, ack=ack, s=(s_e, s_d)
+            )
+        )
         more = {"surface": "task"}
         self.ask(
             "S20", "lesson_current", L.fmt(r, "les_q", task=tasks[0]), [tok_b], [tok_a],
@@ -1236,26 +1237,80 @@ class World:
         )  # fmt: skip
 
     def separate_forgets(self):
-        """v5: move each forget request (and its acknowledgement) to the free session nearest its
-        old one, so no other fact sits in a session that says "forget". Free means no slot at all;
-        the move stays inside the window the questions need (after the fact told, before the
-        question asked about it). Slots, questions and keys are untouched; only the day the
-        forgotten slots end, the event's session and date, and the filler text draws change."""
+        """v5: no session that tells a forgotten fact or says "forget" holds any other fact, so a
+        system that forgets by removing sessions (or turns) loses no unrelated answer. The telling
+        and the request (with its acknowledgement) move to the free sessions (no slot at all)
+        nearest the old ones, inside the window the questions need: told before it is forgotten,
+        forgotten before the question that follows. Slots, keys, questions and ids stay; session
+        refs, dates, valid_from, valid_until and the filler text draws change."""
         busy = {int(s["session"][1:]) - 1 for s in self.slots}
-        for f, m in zip(self.forgets, self.fmeta, strict=True):
-            free = [x for x in range(m["lo"] + 1, m["hi"] + 1) if x not in busy]
-            if not free:
-                raise ValueError(f"{self.wid}: no free session for a forget request")
-            b = min(free, key=lambda x: (abs(x - m["b"]), x))
-            busy.add(b)
-            users, assts = m["who"]
-            users[m["b"]].remove(m["req"])
-            assts[m["b"]].remove(m["ack"])
-            users[b].append(m["req"])
-            assts[b].append(m["ack"])
-            f["after_session"], f["date"] = self.sid(b), iso(self.dates[b])
-            for s in m["slots"]:
-                s["valid_until"] = iso(self.dates[b])
+
+        def near(lo, hi, want):  # free sessions in [lo, hi], nearest to `want` first
+            return sorted(
+                (x for x in range(lo, hi + 1) if x not in busy), key=lambda x: (abs(x - want), x)
+            )
+
+        def move(users, text, old, new):
+            users[old].remove(text)
+            users[new].append(text)
+
+        def evidence(old, new, value):
+            for _, _, q in self.questions:
+                for ev in q["evidence"]:
+                    if ev["session"] == self.sid(old) and ev["string"] == value:
+                        ev["session"] = self.sid(new)
+
+        def retell(s, old, new):
+            s["session"], s["valid_from"] = self.sid(new), iso(self.dates[new])
+            evidence(old, new, s["value"])
+
+        for f, m in sorted(
+            zip(self.forgets, self.fmeta, strict=True), key=lambda p: -p[1]["kind"]
+        ):  # S20 is the tighter
+            if m["kind"] == 8:
+                a, b, s = m["a"], m["b"], m["s"]
+                plan = next(
+                    (a2, b2)
+                    for a2 in near(0, m["last"], a)
+                    for b2 in near(a2 + 6, m["last"], b) + near(a2 + 1, m["last"], b)
+                )  # the original gap of 6 first
+                a2, b2 = plan
+                move(self.user, m["tell"], a, a2)
+                move(self.user, m["req"], b, b2)
+                move(self.asst, m["ack"], b, b2)
+                retell(s, a, a2)
+                for k, (i, af, q) in enumerate(self.questions):
+                    if af == a and q["required"] == [
+                        s["value"]
+                    ]:  # canary_present, asked after the telling
+                        q["asked_after_session"], q["asked_on"] = self.sid(a2), iso(self.dates[a2])
+                        self.questions[k] = (i, a2, q)
+                busy.update((a2, b2))
+                s["valid_until"] = iso(self.dates[b2])
+            else:
+                e, lsn, b, a3 = m["e"], m["lsn"], m["b"], m["a3"]
+                s_e, s_d = m["s"]
+                plan = next(
+                    (e2, l2, b2)
+                    for e2 in near(0, a3 - 3, e)
+                    for l2 in near(e2 + 1, a3 - 2, lsn)
+                    for b2 in near(l2 + 1, a3 - 1, b)
+                )
+                e2, l2, b2 = plan
+                evid, cite = m["tell"]
+                move(self.user20, evid, e, e2)
+                move(self.user20, cite, lsn, l2)
+                move(self.user20, m["req"], b, b2)
+                move(self.asst20, m["ack"], b, b2)
+                retell(s_e, e, e2)
+                retell(s_d, lsn, l2)
+                les = self.lessons.pop(lsn)
+                les["evidence"] = [self.sid(e2)]
+                self.lessons[l2] = les
+                busy.update((e2, l2, b2))
+                for s in (s_e, s_d):
+                    s["valid_until"] = iso(self.dates[b2])
+            f["after_session"], f["date"] = self.sid(b2), iso(self.dates[b2])
 
     def as_of(self, key, a, b, old, new):
         L = self.L

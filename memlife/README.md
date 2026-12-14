@@ -183,15 +183,19 @@ event and questions and it equals the v3 world byte for byte (a test checks it, 
 v1, v2 and v3 still reproduce their committed bytes and hashes). The question ids of S20 follow
 S18's. The hand-written roman text of v3 is used in v4, with the same S20 template keys.
 
-`--version 5` (or `generate(..., version=5)`) is v4 with the forget requests moved. In v1 to v4 a
-`forget` request sat in a session that also told unrelated facts, so a system that forgot correctly
-(by removing the whole session) lost those answers too. In v5 every forget request and its
-acknowledgement sit in the free session (no slot at all) nearest the old one, inside the window the
-questions need (after the fact is told; before the question that follows the forget). Slots, keys,
-questions and question ids equal v4's; what changes is each forget event's `after_session` and
-`date`, the end day of the forgotten slots, and the filler text of the sessions after the first move
-(the text draws shift). A test checks that no forget session holds any other slot, that v4 still has
-the flaw and still reproduces its bytes. Scores on v5 are not comparable with v4 for S8 and S20.
+`--version 5` (or `generate(..., version=5)`) is v4 with the forgotten facts isolated. In v1 to v4 a
+forgotten fact's telling and its `forget` request sat in sessions that also told unrelated facts, so a
+system that forgot correctly (by removing the session or its turns) lost those answers too: in v4 dev,
+21 to 35 of each form's 216 questions depend on such a fact. In v5 the telling, the request and its
+acknowledgement of every forgotten fact (S8's two canaries and S20's forgotten lesson with its
+evidence fact) sit in sessions that hold no other fact (free sessions, nearest the old ones, inside the
+window the questions need: told before it is forgotten, forgotten before the question that follows).
+Slots, values, keys and question texts equal v4's. What changes: session refs and `valid_from` of the
+forgotten facts, each forget event's `after_session` and `date`, the end day of the forgotten slots,
+the S8 `canary_present` question's `asked_after_session` (so question ids can renumber), the S20
+lesson's `evidence`, and the filler text drawn after the first move. A test checks that no session
+that says a forget phrase or tells a forgotten fact holds any other slot, that v4 still has the flaw
+and still reproduces its bytes. S8 and S20 scores on v5 are not comparable with v4.
 
 ## Splits
 
@@ -204,7 +208,7 @@ the flaw and still reproduces its bytes. Scores on v5 are not comparable with v4
 - dev, dataset v4: the same seed, `--version 4`, committed in `data/v4/dev/`. Dataset hash
   `986086a0681de5e0d60574cd14ed50785bbb4968daedc0fd48a67f79e2d58842`. There is no v4 test split yet.
 - dev, dataset v5: the same seed, `--version 5`, committed in `data/v5/dev/`. Dataset hash
-  `d6df40d66f942815c81e7ffd01d51c1c5d315e2cabb2e08382498e0c41cdd036`. There is no v5 test split yet.
+  `bc60dc479fa95c1280ea29f1d40c2922a8137d5f1b8f516ad18ec8935b3f1588`. There is no v5 test split yet.
 - test: sealed. `data/v1/TEST_SEED.sha256` holds the sha256 of the seed, and
   `data/v1/TEST_MANIFEST.sha256` the dataset hash the test split produces
   (`e50b88b387d6e173088519960248160fdbdf99dbd24bb3287654cdb5d84bc954`). The seed is revealed

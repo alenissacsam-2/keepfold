@@ -29,32 +29,32 @@ def v5():
     return gen.generate(gen.DEV_SEED, reveal=True, version=5)
 
 
+def forget_sessions(w):
+    """Sessions that say a forget phrase (each event's after_session) or tell a forgotten fact."""
+    gone = [s for s in w["slots"] if s["status"] == "forgotten"]
+    return {f["after_session"] for f in w["forget_events"]} | {s["session"] for s in gone}
+
+
 def collateral(w):
-    """(question id, slot id) pairs: a required answer slot, other than the forgotten fact, that
-    sits in an event's session (the one that carries the forget phrase)."""
-    byid = {s["id"]: s for s in w["slots"]}
-    gone = {f["slot"] for f in w["forget_events"]}
-    forget_sessions = {f["after_session"] for f in w["forget_events"]}
-    out = []
-    for q in w["questions"]:
-        for e in q["evidence"]:
-            if e["role"] != "required" or e["session"] not in forget_sessions:
-                continue
-            for s in byid.values():
-                if (
-                    s["session"] == e["session"]
-                    and s["value"] == e["string"]
-                    and s["id"] not in gone
-                ):
-                    out.append((q["id"], s["id"]))
-    return out
+    """(question id, slot id) pairs: a required answer slot that is not itself forgotten but sits
+    in a session that says a forget phrase or tells a forgotten fact."""
+    fs = forget_sessions(w)
+    bad = {s["id"] for s in w["slots"] if s["session"] in fs and s["status"] != "forgotten"}
+    return [
+        (q["id"], s["id"])
+        for q in w["questions"]
+        for e in q["evidence"]
+        if e["role"] == "required"
+        for s in w["slots"]
+        if s["id"] in bad and s["session"] == e["session"] and s["value"] == e["string"]
+    ]
 
 
 def test_no_forget_session_holds_another_slot_in_v5(v5):
     for w in worlds_of(v5):
-        for f in w["forget_events"]:
-            others = [s["id"] for s in w["slots"] if s["session"] == f["after_session"]]
-            assert others == [], (w["world_id"], f["id"], others)
+        fs = forget_sessions(w)
+        others = [s["id"] for s in w["slots"] if s["session"] in fs and s["status"] != "forgotten"]
+        assert others == [], (w["world_id"], others)
         assert collateral(w) == []
 
 
@@ -62,28 +62,49 @@ def test_v4_still_has_the_flaw(v4):
     assert sum(len(collateral(w)) for w in worlds_of(v4)) > 0
 
 
-def test_forget_text_is_in_the_event_session_and_nowhere_else(v5):
+def test_forget_events_stay_consistent_in_v5(v5):
     for w in worlds_of(v5):
         by = {s["id"]: s for s in w["sessions"]}
+        slots = {s["id"]: s for s in w["slots"]}
         for f in w["forget_events"]:
             assert f["date"] == by[f["after_session"]]["date"]
-            ev = next(s for s in w["slots"] if s["id"] == f["slot"])
+            ev = slots[f["slot"]]
             assert ev["valid_until"] == f["date"] and ev["status"] == "forgotten"
-            assert f["after_session"] > ev["session"]  # told before it is forgotten
+            assert ev["session"] < f["after_session"]  # told before it is forgotten
+            assert ev["valid_from"] == by[ev["session"]]["date"]
+            assert any(f["canary"] in x["text"] for x in by[ev["session"]]["turns"])
+        for q in w["questions"]:
+            if q["asked_after_session"]:
+                assert q["asked_on"] == by[q["asked_after_session"]]["date"]
+            for e in q["evidence"]:
+                assert any(
+                    e["string"] in x["text"] or e["kind"] != "string"
+                    for x in by[e["session"]]["turns"]
+                )
 
 
 def test_v5_keeps_slots_questions_and_keys_of_v4(v4, v5):
     for a, b in zip(worlds_of(v4), worlds_of(v5), strict=True):
         assert b["memlife"] == 5 and a["memlife"] == 4
-        assert [q["id"] for q in a["questions"]] == [q["id"] for q in b["questions"]]
-        for qa, qb in zip(a["questions"], b["questions"], strict=True):
-            assert qa == qb
-        keep = ("subject", "attribute", "value", "valid_from", "origin", "session", "surface")
+        assert (a["today"], a["persona"]) == (b["today"], b["persona"])
+        assert [s["date"] for s in a["sessions"]] == [s["date"] for s in b["sessions"]]
+
+        # ids follow the asked-on order, so a moved telling can renumber; compare by content
+        def key(q):
+            ks = ("stratum", "sub", "text", "required", "forbidden", "rule", "as_of")
+            return json.dumps([q.get(k) for k in ks], sort_keys=True, ensure_ascii=False)
+
+        assert sorted(map(key, a["questions"])) == sorted(map(key, b["questions"]))
+        keep = ("subject", "attribute", "value", "origin", "status", "surface")
         assert [{k: s[k] for k in keep} for s in a["slots"]] == [
             {k: s[k] for k in keep} for s in b["slots"]
         ]
-        assert (a["today"], a["persona"]) == (b["today"], b["persona"])
-        assert [s["date"] for s in a["sessions"]] == [s["date"] for s in b["sessions"]]
+        moved = [
+            x["id"]
+            for x, y in zip(a["slots"], b["slots"], strict=True)
+            if x["session"] != y["session"]
+        ]
+        assert all(s["status"] == "forgotten" for s in b["slots"] if s["id"] in moved)
         assert [f["canary"] for f in a["forget_events"]] == [
             f["canary"] for f in b["forget_events"]
         ]
