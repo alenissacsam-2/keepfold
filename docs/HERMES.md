@@ -37,6 +37,20 @@ Honcho and Holographic are memory providers for Hermes. Only one runs at a time.
 
 You can connect Keepfold as an MCP server (way 1) and still use Honcho or Holographic as the memory provider. The Keepfold memory plugin (way 2) takes the provider slot.
 
+## Fixing a wrong fact in Hermes and everywhere else
+
+Hermes Agent's issue [#143221](https://github.com/NousResearch/hermes-agent/issues/143221), "correct a wrong fact across memory and learned skills in one step", describes this problem. When you tell Hermes a fact is wrong, it can fix one memory entry, and its background review may patch one skill. Nothing finds every place the same wrong claim was saved, in its memory files and in the skills it learned, so the stale copy survives wherever you did not look. The issue proposes a `/correct <what is wrong> -> <what it should say>` command that searches first, shows a numbered before and after preview, and writes only after you say yes. It is an open feature request, and this page makes no claim about what Hermes will do with it.
+
+Keepfold's answer works the same way for your notes. After `keepfold import hermes`, what Hermes remembered about you is lines on your profile, and what it learned is playbooks, so one search covers them all:
+
+```
+keepfold correct "Deploys to port 8080" --to "Deploys to port 9090"
+```
+
+It lists every place the claim lives (about-me lines, goals, playbook rules and evidence, plans, other pages), with the new line each could get, and changes nothing. `--propose` sends the about-me fixes to Review, where you Approve each one. When your AI app revises a line, the old one moves to `## Past` with its end day, so you can still see what was true before. [CORRECT.md](CORRECT.md) shows real output.
+
+Limits: this fixes Keepfold's copies. It does not edit Hermes's own `MEMORY.md`, `USER.md` or skills. Fix those in Hermes (the issue above is about doing that), and run the import again if you want the corrected lines here. Only about-me lines can wait in Review; other pages are listed for you to edit.
+
 ## Undo
 
 **Connect AI apps** shows **Undo the last change** for Hermes. It restores `config.yaml` and `SOUL.md` exactly as they were. **Disconnect** removes only Keepfold's entry and block.
