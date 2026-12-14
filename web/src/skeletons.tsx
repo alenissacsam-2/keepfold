@@ -1,6 +1,7 @@
 /* Skeletons shaped like the final layout (parity #10): a section's loading body is the cards it will become, each with its heading line,
    its hairline rows and its notch, the bars the width of the words that come. One slow sweep (1.6 s), still under reduced motion.
    Section.tsx draws SKELETONS[id] while the first answer is on its way, else its two plain placeholder sheets. R3c's four are here. */
+import { t } from './i18n';
 import type { ReactNode } from 'react';
 import IndexCard from './IndexCard';
 import StepBar from './StepBar';
@@ -28,7 +29,7 @@ export const SKELETONS: Partial<Record<SectionId, ReactNode>> = {
   setup: (
     <>
       <Lead />
-      <div className="setup-top" aria-hidden="true"><StepBar done={0} total={6} label="" name="Setup progress" text={false} /></div>
+      <div className="setup-top" aria-hidden="true"><StepBar done={0} total={6} label="" name={t('Setup progress')} text={false} /></div>
       <Card rows={2} />
       <Card rows={1} />
       <Card rows={1} />

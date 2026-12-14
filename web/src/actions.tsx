@@ -1,3 +1,4 @@
+import { t, tn } from './i18n';
 import { api, gone } from './api';
 import { app } from './state';
 import { confirmDialog, toast } from './feedback';
@@ -23,7 +24,7 @@ export async function post<R = any>(path: string, body?: unknown): Promise<R | n
 export async function job(path: string, body: Record<string, unknown> = {}): Promise<any> {
   const r = await post<{ disk?: string }>(path, body);
   if (r?.disk) {
-    confirmDialog({ title: 'Not enough free space', ok: 'Continue anyway', body: <p className="soft">{r.disk}</p>, run: () => job(path, { ...body, override: true }) });
+    confirmDialog({ title: t('Not enough free space'), ok: t('Continue anyway'), body: <p className="soft">{r.disk}</p>, run: () => job(path, { ...body, override: true }) });
     return null;
   }
   if (r) void poll();
@@ -53,7 +54,7 @@ let ready = false;
 const isoAgo = (s: number) => new Date(Date.now() - s * 1000).toISOString().slice(0, 19) + 'Z';
 export function undoReceipt(r: Receipt) {
   return post<{ kept?: number }>('/api/receipts/undo', { events: r.events }).then((d) => {
-    if (d) toast.ok(d.kept ? `Undone. ${d.kept} change${d.kept === 1 ? '' : 's'} made since ${d.kept === 1 ? 'was' : 'were'} kept.` : 'Undone.');
+    if (d) toast.ok(d.kept ? tn(d.kept, 'Undone. {n} change made since was kept.', 'Undone. {n} changes made since were kept.') : t('Undone.'));
     if (d && route.get().current === 'tonight') void loadSection('tonight'); // app.js: Saves redraws after an undo
   });
 }
@@ -67,10 +68,10 @@ export function receiptsTick() {
     const r = fresh.find((x) => x.toast && !x.undone);
     if (first || !r) return; // the page just opened: only what is saved from now on
     const until = Date.now() + (Number(d.undo_for) || 3600) * 1000;
-    toast(r.text, { long: true, action: ['Undo', () => (Date.now() < until ? undoReceipt(r)
-      : toast('Too late to undo here; the Saves list in Today’s wrap-up still can.'))] });
+    toast(r.text, { long: true, action: [t('Undo'), () => (Date.now() < until ? undoReceipt(r)
+      : toast(t('Too late to undo here; the Saves list in Today’s wrap-up still can.')))] });
   }, () => {});
 }
 
 /** Quit: after the confirm (Stop Keepfold?), POST /api/quit, then the gone banner. */
-export const quit = () => post('/api/quit', {}).then((r) => r && gone('The Keepfold app has stopped. You can close this tab.'));
+export const quit = () => post('/api/quit', {}).then((r) => r && gone(t('The Keepfold app has stopped. You can close this tab.')));

@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import type { ReactNode } from 'react';
 import Torn from './Torn';
 
@@ -33,7 +34,7 @@ export function Row({ title, value, sub, actions }: { title: ReactNode; value?: 
 
 // State words stay today's (app.js STATE) with a shape that carries the meaning: filled, half,
 // empty, a torn edge. Ink only: never colour alone, never vermilion.
-const WORDS = { ok: 'Ready', warn: 'Check', off: 'Off', bad: 'Failed' } as const;
+const WORDS = { ok: t('Ready'), warn: t('Check'), off: t('Off'), bad: t('Failed') } as const;
 export function State({ s, word }: { s: keyof typeof WORDS; word?: string }) {
   return (
     <span className="state">

@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Toast } from '@base-ui/react/toast';
 import { animate } from 'motion';
@@ -71,13 +72,13 @@ function release() {
 // one toast at a time (limit 1): Base UI hides a Close button that is not expanded or focused, though it stays tabbable (axe aria-hidden-focus), so keep it exposed
 function ToastList() {
   const { toasts } = Toast.useToastManager();
-  return toasts.map((t) => (
-    <Toast.Root key={t.id} toast={t} className="toast">
-      {t.type === 'error' && <span className="toast-torn" aria-hidden="true" />}
+  return toasts.map((ti) => (
+    <Toast.Root key={ti.id} toast={ti} className="toast">
+      {ti.type === 'error' && <span className="toast-torn" aria-hidden="true" />}
       <Toast.Content className="toast-body">
         <Toast.Title className="toast-msg" />
-        {t.actionProps && <Toast.Action className="btn btn-secondary" />}
-        <Toast.Close className="toast-x" aria-label="Close the message" aria-hidden={false}>
+        {ti.actionProps && <Toast.Action className="btn btn-secondary" />}
+        <Toast.Close className="toast-x" aria-label={t('Close the message')} aria-hidden={false}>
           <X size={16} strokeWidth={1.75} aria-hidden="true" />
         </Toast.Close>
       </Toast.Content>
@@ -188,7 +189,7 @@ export function SavedMark({ on }: { on: boolean }) {
   return on ? (
     <span className="saved" aria-hidden="true">
       <Check size={14} strokeWidth={1.75} aria-hidden="true" />
-      Saved
+      {t('Saved')}
     </span>
   ) : null;
 }
@@ -301,9 +302,9 @@ export function ConfirmHost({ inSheet }: { inSheet?: boolean }) {
                 {s.body}
               </AlertDialog.Description>
               <div className="dialog-actions">
-                {s.hold && <span id="hold-hint" className="hold-hint">Press and hold</span>}
+                {s.hold && <span id="hold-hint" className="hold-hint">{t('Press and hold')}</span>}
                 <AlertDialog.Close id="confirm-no" className="btn btn-secondary">
-                  Cancel
+                  {t('Cancel')}
                 </AlertDialog.Close>
                 {s.hold ? (
                   <HoldButton label={s.ok} done={() => { closeConfirm(); s.run(); }} />

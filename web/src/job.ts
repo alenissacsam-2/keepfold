@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { api, hooks } from './api';
 import { app } from './state';
 import { toast } from './feedback';
@@ -24,10 +25,18 @@ export function jobWord(j: Job): string {
 }
 export function stepText(p: Progress): string {
   const s = p.eta_s;
-  const left = s == null ? '' : s < 60 ? ', less than a minute left'
-    : s < 3600 ? `, about ${Math.round(s / 60)} min left` : `, about ${Math.round(s / 3600)} h left`;
-  return `Step ${p.step} of ${p.steps}, ${p.label}, ${p.pct}%${left}`;
+  const left = s == null ? '' : s < 60 ? t(', less than a minute left')
+    : s < 3600 ? t(', about {n} min left', { n: Math.round(s / 60) }) : t(', about {n} h left', { n: Math.round(s / 3600) });
+  return t('Step {step} of {steps}, {label}, {pct}%{left}', { step: p.step, steps: p.steps, label: p.label, pct: p.pct, left });
 }
+// the English words are the keys the logic reads (done, failed); the line shows them translated
+const WORDS: Record<string, string> = {
+  failed: t('failed'), cancelled: t('cancelled'), 'stopped: needs the search model': t('stopped: needs the search model'),
+  'stopped: needs the speech model': t('stopped: needs the speech model'), 'no answer': t('no answer'),
+  'stopped: needs its passphrase': t('stopped: needs its passphrase'), 'stopped: no backup yet': t('stopped: no backup yet'),
+  'stopped: needs setup': t('stopped: needs setup'), done: t('done'),
+};
+export const jobWordText = (w: string) => WORDS[w] ?? w;
 // a backup test that could not run (sealed, none yet) stopped; it did not fail: no error toast
 export const jobFailed = (j: Job) => {
   const r = j.result || {};
@@ -58,7 +67,7 @@ function showJob(j: Job) {
 /** Listeners for a job that ended: a section reloads or reads its result (Phase 3). */
 export const onJobEnd: ((j: Job) => void)[] = [];
 function finish(j: Job) {
-  if (jobFailed(j)) toast.error(j.error || `${j.name}: failed.`); // shown once here; the line says only "failed"
+  if (jobFailed(j)) toast.error(j.error || t('{name}: failed.', { name: j.name })); // shown once here; the line says only "failed"
   onJobEnd.forEach((f) => f(j));
   hideTimer = window.setTimeout(idle, 8000);
 }

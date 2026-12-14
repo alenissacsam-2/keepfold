@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import Mascot from './Mascot';
 import Torn from './Torn';
 import { PaletteButton } from './AppPalette';
@@ -28,11 +29,11 @@ export default function TopBar() {
         {net && (
           <span className="flag" id="flag-net">
             <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><circle cx="5" cy="5" r="4" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M5 1a4 4 0 0 1 0 8Z" fill="currentColor" /></svg>
-            Web access on
+            {t('Web access on')}
           </span>
         )}
-        {kind === 'running' && <span className="flag" id="flag-job"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><circle cx="5" cy="5" r="4" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>Working on 1 task</span>}
-        {kind === 'bad' && <a className="flag" id="flag-job" href="#jobline" onClick={(e) => { e.preventDefault(); document.getElementById('jobline')?.scrollIntoView({ block: 'end' }); }}><Torn size={12} />A task failed. Open it</a>}
+        {kind === 'running' && <span className="flag" id="flag-job"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><circle cx="5" cy="5" r="4" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>{t('Working on 1 task')}</span>}
+        {kind === 'bad' && <a className="flag" id="flag-job" href="#jobline" onClick={(e) => { e.preventDefault(); document.getElementById('jobline')?.scrollIntoView({ block: 'end' }); }}><Torn size={12} />{t('A task failed. Open it')}</a>}
       </div>
       <PaletteButton className="rail-btn topbar-btn" />
       {cur && <p className="topbar-title" aria-hidden="true">{META[cur].title}</p>}
