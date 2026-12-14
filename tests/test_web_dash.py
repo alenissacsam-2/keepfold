@@ -124,7 +124,7 @@ def test_the_root_shows_the_read_only_banner_once_like_manage(live, monkeypatch)
 
 def test_the_dash_build_is_one_self_contained_script_with_no_inline_code_and_no_fetched_url():
     html = (WEB / "dash.html").read_text(encoding="utf-8")
-    assert re.findall(r"<script\b[^>]*>", html) == ['<script type="module" crossorigin src="./dash.js?t={{T}}">']
+    assert re.findall(r"<script\b[^>]*>", html) == ['<script type="application/json" id="strings">', '<script type="module" crossorigin src="./dash.js?t={{T}}">']
     assert "<style" not in html and 'style="' not in html and "{{READONLY}}" in html and 'data-reopen="{{REOPEN}}"' in html
     js = (WEB / "dash.js").read_text(encoding="utf-8")
     assert not re.search(r"^\s*import[\s{*]", js, re.M) and "import(" not in js  # one file: the snapshot inlines it in one <script>

@@ -920,7 +920,7 @@ def test_the_dash_snapshot_names_its_script_and_style_by_hash_and_allows_nothing
     assert csp == (f"default-src 'none'; script-src {sha(js)}; style-src {sha(css)}; img-src data:; font-src data:")  # noqa: E501
     assert "unsafe" not in csp and "{{" not in html
     shell = html.replace(js, "")
-    assert shell.count("<script") == 2 and shell.count("<style") == 1 and "<link rel=\"stylesheet\"" not in shell  # noqa: E501
+    assert shell.count("<script") == 3 and shell.count("<style") == 1 and "<link rel=\"stylesheet\"" not in shell  # noqa: E501
     assert re.search(r"<script\b[^>]*\bsrc=", shell) is None
     built = (ASSETS / "web" / "dash.js").read_text(encoding="utf-8")
     assert js == built.replace("</script", "<\\/script").replace("<!--", "<\\!--")
@@ -958,6 +958,18 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
     code, whole = len(js.encode()) + len(bare.encode()), len(html.encode())
     assert code <= CODE_CAP, f"dash.js + dash.css are {code} bytes, over the {CODE_CAP} budget"
     assert whole <= SNAPSHOT_CAP, f"the snapshot is {whole} bytes, over the {SNAPSHOT_CAP} budget"
+
+
+# G19: a Hindi snapshot of an empty home (the Devanagari face inlined, about 344 KB, plus the dash
+# share of the string table: `@meta` only until the Hindi drafts land). Measured 1,525,058 bytes
+# at S1, +5%; the translation slice raises it once with the table's measured size.
+HI_SNAPSHOT_CAP = 1_602_000
+
+
+def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):
+    monkeypatch.setenv("KEEPFOLD_LANG", "hi")
+    whole = len(dashboard.render_dash_snapshot({"pages": []}).encode())
+    assert whole <= HI_SNAPSHOT_CAP, f"the Hindi snapshot is {whole} bytes, over {HI_SNAPSHOT_CAP}"
 
 
 def test_a_url_the_snapshot_cannot_inline_is_an_error_and_a_dropped_face_leaves_none(monkeypatch):

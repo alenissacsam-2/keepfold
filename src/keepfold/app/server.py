@@ -14,6 +14,7 @@ Long actions run as background jobs, one at a time, with a progress line (`Jobs`
 from __future__ import annotations
 
 import hmac
+import html
 import json
 import os
 import re
@@ -28,7 +29,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
-from keepfold import atomic, update, vault_format
+from keepfold import atomic, i18n, update, vault_format
 from keepfold.app import actions, exports, news, status, targets
 from keepfold.app.routes._common import (  # noqa: F401  (re-exported: `server.Busy` and the rest)
     CAPTURE_MAX,
@@ -50,6 +51,7 @@ from keepfold.app.routes.chat import ChatRoutes
 from keepfold.app.routes.egress import EgressRoutes
 from keepfold.app.routes.home import HomeRoutes
 from keepfold.app.routes.imports import ImportsRoutes
+from keepfold.app.routes.lang import LangRoutes
 from keepfold.app.routes.night import NightRoutes
 from keepfold.app.routes.playbooks import PlaybooksRoutes
 from keepfold.app.routes.receipts import ReceiptsRoutes
@@ -86,7 +88,7 @@ WEB = Path(__file__).resolve().parents[1] / "assets" / "web"
 _JS, _CSS = "text/javascript; charset=utf-8", "text/css; charset=utf-8"
 _HTML = "text/html; charset=utf-8"
 # path -> (its file, type); "/" is the dashboard (the live home) and "/manage" the app, both
-# filled by the same templating (`{{T}}`, `{{REOPEN}}`, `{{READONLY}}`)
+# filled by the same templating (`{{T}}`, `{{REOPEN}}`, `{{READONLY}}`, then `i18n.fill_page`)
 # shortcut: built files keep the next.* names, rename with the dashboard cut-over
 STATIC = {"/": (WEB / "dash.html", _HTML),
           "/manage": (WEB / "index.html", _HTML),
@@ -99,16 +101,24 @@ STATIC = {"/": (WEB / "dash.html", _HTML),
           # the built Anek fonts (content-hashed names); only files that exist, no path parameter
           **{"/fonts/" + p.name: (p, "font/woff2") for p in (WEB / "fonts").glob("*.woff2")},
           "/favicon.ico": (WEB.parent / "keepfold.ico", "image/x-icon")}  # browsers ask unasked
+# the templated pages and the string-table page each one takes (`i18n.page_table`)
+PAGES = {"/": "dash", "/manage": "app", "/capture": "capture"}
 PORT = 47615  # tried first: one origin across launches keeps the page's theme and brain style
 QUERY_GETS = {"/api/chat/get", "/api/chat/passage", "/api/home",  # GETs that read the query
               "/api/home/delta", "/api/home/site", "/api/status", "/api/browse/private-chats",
               "/api/chat/pages", "/api/page/from"}
 CSP = ("default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; "
        "frame-ancestors 'none'")
-EXPIRED = (b"<!doctype html><meta charset=utf-8><title>Keepfold</title><p>This link has no valid "
-           b"key. Open the link that <code>keepfold app</code> printed, or run it again.</p>")
-EXPIRED_INSTALLED = (b"<!doctype html><meta charset=utf-8><title>Keepfold</title><p>This link "
-                     b"has no valid key. Open Keepfold from the Start menu again.</p>")
+
+
+def expired(installed: bool) -> bytes:
+    """The page a link without a valid key gets, in the current language."""
+    body = (i18n.t("This link has no valid key. Open Keepfold from the Start menu again.")
+            if installed else
+            i18n.t("This link has no valid key. Open the link that {cmd} printed, or run it "
+                   "again.", cmd="<code>keepfold app</code>"))
+    return ("<!doctype html><meta charset=utf-8><title>Keepfold</title><p>" + body
+            + "</p>").encode()
 
 
 def snapshot_name() -> str:
@@ -119,10 +129,11 @@ def reopen() -> str:
     """How this user reopens the app (A12): the Start menu for an installer install."""
     m = update.mode()
     if m == "app":
-        return ("Open Keepfold from Applications or Launchpad to reopen it."
-                if sys.platform == "darwin" else "Open Keepfold from the app menu to reopen it.")
-    return ("Open Keepfold from the Start menu to reopen it." if m == "installer"
-            else "Run keepfold app again to reopen it.")
+        return i18n.t("Open Keepfold from Applications or Launchpad to reopen it."
+                      if sys.platform == "darwin"
+                      else "Open Keepfold from the app menu to reopen it.")
+    return i18n.t("Open Keepfold from the Start menu to reopen it." if m == "installer"
+                  else "Run keepfold app again to reopen it.")
 _open = webbrowser.open  # tests replace this
 
 
@@ -289,7 +300,7 @@ class Jobs:
 
 
 class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, ImportsRoutes,
-          SystemRoutes, NightRoutes, EgressRoutes, PlaybooksRoutes, ReceiptsRoutes):
+          SystemRoutes, NightRoutes, EgressRoutes, PlaybooksRoutes, ReceiptsRoutes, LangRoutes):
     def __init__(self, root: Path | None):
         self.root = Path(root).resolve() if root else None
         self.token = secrets.token_urlsafe(32)
@@ -436,7 +447,8 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
 
     def banner(self) -> bytes:
         text = self.read_only()
-        return f'<p class="readonly" role="status">{text}</p>'.encode() if text else b""
+        return (f'<p class="readonly" role="status">{html.escape(i18n.t(text), quote=False)}</p>'
+                .encode() if text else b"")
 
     def entry(self) -> dict | None:
         if self.root is None or not (self.root / ".keepfold").is_dir():
@@ -668,8 +680,8 @@ def _handler(app: App):
             given = self.headers.get("X-Keepfold-Token") or query_token or ""
             if not hmac.compare_digest(given.encode(), app.token.encode()):
                 if self.command == "GET" and urlsplit(self.path).path == "/":
-                    self._send(401, EXPIRED_INSTALLED if update.mode() == "installer"
-                               else EXPIRED, "text/html; charset=utf-8")
+                    self._send(401, expired(update.mode() == "installer"),
+                               "text/html; charset=utf-8")
                 else:
                     self._send(401, {"error": "token"})
                 return False
@@ -694,11 +706,12 @@ def _handler(app: App):
                         self._redirect("/manage" + (f"?t={key}" if key else "") + "#setup")
                         return
                 data = path.read_bytes()
-                if url.path in ("/", "/manage", "/capture"):
+                if url.path in PAGES:
                     data = data.replace(b"{{T}}", key.encode()) \
-                        .replace(b"{{REOPEN}}", reopen().encode())
-                if url.path in ("/", "/manage"):
-                    data = data.replace(b"{{READONLY}}", app.banner(), 1)
+                        .replace(b"{{REOPEN}}", html.escape(reopen()).encode())
+                    if url.path != "/capture":
+                        data = data.replace(b"{{READONLY}}", app.banner(), 1)
+                    data = i18n.fill_page(data.decode(), PAGES[url.path])[0].encode()
                 self._send(200, data, ctype)
             elif url.path == "/api/vault/snapshot":  # Export snapshot in the browser: a download
                 self._run(app.snapshot, ctype="text/html; charset=utf-8", extra={

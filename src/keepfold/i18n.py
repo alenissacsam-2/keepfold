@@ -236,3 +236,19 @@ def page_table(lang: str, where: str) -> str:
         elif key in _entries(lang):
             table[key] = _entries(lang)[key]
     return escape_data(json.dumps(table, ensure_ascii=False, separators=(",", ":")))
+
+
+_PAGE_SLOTS = re.compile(r"\{\{(LANG|DIR|SCRIPT|STRINGS)\}\}")
+
+
+def fill_page(page: str, where: str, lang: str | None = None) -> tuple[str, str]:
+    """A built page with `{{LANG}}`, `{{DIR}}`, `{{SCRIPT}}` and `{{STRINGS}}` filled for the
+    language (default `current()`), in one pass so a table value cannot be filled again. Also
+    returns the table JSON (the snapshot counts its text for fonts)."""
+    lang = lang or current()
+    lang = lang if _meta(lang) else "en"
+    meta = _meta(lang) or {}
+    table = page_table(lang, where)
+    attr = {"LANG": lang, "DIR": meta.get("dir") or "ltr", "SCRIPT": meta.get("script") or "latin"}
+    safe = {k: re.sub(r"[^A-Za-z0-9_-]", "", str(v)) for k, v in attr.items()}  # attribute-safe
+    return _PAGE_SLOTS.sub(lambda m: table if m[1] == "STRINGS" else safe[m[1]], page), table

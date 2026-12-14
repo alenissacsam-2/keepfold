@@ -160,8 +160,9 @@ def test_the_build_is_fixed_names_plus_hashed_fonts_with_no_inline_code():
     assert sorted(re.findall(r"url\(\./fonts/([^)]+)\)", css)) == fonts
     assert len(re.findall(r"url\(", css)) == 4  # no other url, no data: font
     html = (WEB / "index.html").read_text(encoding="utf-8")
-    assert re.findall(r"<script\b[^>]*>", html) == ['<script type="module" crossorigin '
-                                                    'src="./next.js?t={{T}}">']
+    assert re.findall(r"<script\b[^>]*>", html) == [
+        '<script type="application/json" id="strings">',  # G19: the language table, data not code
+        '<script type="module" crossorigin src="./next.js?t={{T}}">']
     assert "<style" not in html and 'style="' not in html
     assert 'href="./next.css?t={{T}}"' in html
     # the three tokens /manage has, for the server to fill

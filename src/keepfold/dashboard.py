@@ -28,6 +28,7 @@ from keepfold import (
     chat_pages,
     claims,
     flags,
+    i18n,
     index_ro,
     know,
     learning_eval,
@@ -1046,16 +1047,18 @@ def _render_snapshot(document: str, name: str, data: dict) -> str:
     'unsafe-inline'. `data` is the JSON block the page reads in place of calling the app (nothing is
     fetched; the CSP allows no connect)."""
     page = (WEB / document).read_text(encoding="utf-8")
+    page = page.replace("{{T}}", "").replace("{{REOPEN}}", "").replace("{{READONLY}}", "")
     # inside a <script>, `</script` (any case) and `<!--` would end or change the block; both are
     # only ever inside a string, regex or comment in the bundle, where \x3C means the same
     js = _escape_script((WEB / f"{name}.js").read_text(encoding="utf-8"))
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    css = _inline_fonts((WEB / f"{name}.css").read_text(encoding="utf-8"), text)
+    page, table = i18n.fill_page(page, "dash")  # lang, dir, data-script and the #strings block
+    css = _inline_fonts((WEB / f"{name}.css").read_text(encoding="utf-8"), text + table)
     if "</style" in css:
         raise ValueError("the built CSS holds </style: it cannot be inlined")
     csp = (f"default-src 'none'; script-src {_sha(js)}; style-src {_sha(css)}; "
            "img-src data:; font-src data:")
-    blob = text.replace("<", "\\u003c").replace("://", ":\\/\\/")
+    blob = i18n.escape_data(text)
     page = re.sub(rf'<script\b[^>]*\bsrc="\./{name}\.js[^"]*"[^>]*></script>',
                   lambda m: f'<script type="module">{js}</script>', page)
     page = re.sub(rf'<link\b[^>]*\bhref="\./{name}\.css[^"]*"[^>]*>',
@@ -1065,7 +1068,7 @@ def _render_snapshot(document: str, name: str, data: dict) -> str:
         f'<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="{csp}">', 1)
     page = page.replace("</body>", f'<script type="application/json" id="data">{blob}</script>\n'
                         "</body>", 1)
-    return page.replace("{{T}}", "").replace("{{REOPEN}}", "").replace("{{READONLY}}", "")
+    return page
 
 
 def render_dash_snapshot(data: dict) -> str:

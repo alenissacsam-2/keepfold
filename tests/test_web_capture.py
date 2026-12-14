@@ -98,7 +98,7 @@ def test_the_page_is_served_with_the_key_under_the_app_csp_and_paints_without_th
     assert 'id="cap"' in html and 'maxlength="1000"' in html and 'placeholder="A thought, a link, or //fact: …"' in html
     assert 'aria-describedby="cap-hint"' in html and 'aria-live="polite"' in html and 'class="capture"' in html
     assert f'<span id="cap-msg">{JOURNAL}</span>' in html
-    assert re.findall(r"<script\b[^>]*>", html) == [f'<script type="module" crossorigin src="./capture-next.js?t={live.token}">']
+    assert re.findall(r"<script\b[^>]*>", html) == ['<script type="application/json" id="strings">', f'<script type="module" crossorigin src="./capture-next.js?t={live.token}">']
     assert "<style" not in html and 'style="' not in html
     monkeypatch.setattr(type(live), "banner", lambda self: b'<p class="readonly">R</p>')  # /capture never gets {{READONLY}}
     assert b'class="readonly"' not in call(live, "GET", f"/capture?t={live.token}", token=False)[2]
