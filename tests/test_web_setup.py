@@ -907,10 +907,10 @@ def test_screen_four_prompts_tick_from_xray_calls_after_it_opened_and_finish_app
 def test_the_guide_waits_for_another_dialog_and_opens_when_it_closes(tmp_path, url, base):
     """test_app_js.py :1327: the guide does not open over another dialog (a confirm); it opens once that one closes."""
     p = wg_variant(base, vault=1)
-    late = "(o) => new Promise((r) => setTimeout(() => r({welcome_done: false, vault: false}), 1200))"
+    late = "(o) => new Promise((r) => { const t = setInterval(() => { if (window.__go) { clearInterval(t); r({welcome_done: false, vault: false}); } }, 50); })"  # answers once the test lets it: a fixed delay lost the race on a slow runner
     init = [*wg_init(p, SET), fnstub("/api/app/welcome", late)]
     out = run_page(tmp_path, url + "#shell-story", [READY, until("!!document.querySelector('#st-confirm')", 8000), click("#st-confirm"), until("!!document.querySelector('.dialog')"),
-                                                    wait(2200), ev("[!!document.querySelector('#welcome'), !!document.querySelector('.dialog')]"),
+                                                    ev("window.__go = true; 0"), wait(2200), ev("[!!document.querySelector('#welcome'), !!document.querySelector('.dialog')]"),
                                                     key("Escape", "Escape", 27), wait(1500), ev("[!!document.querySelector('#welcome'), !!document.querySelector('.dialog')]")], init=init, limit=150)
     clean(out)
     assert out["vals"][-2:] == [[False, True], [True, False]]
@@ -1059,7 +1059,7 @@ def test_no_animation_runs_after_the_open_the_step_slide_the_fold_or_the_close_u
 def test_the_slide_and_the_fold_run_and_finish_when_motion_is_allowed(tmp_path, url, base):
     p = wg_variant(base, vault=1)
     out = wg_page(tmp_path, url, p, [
-        NEXT, wait(60), ev("[document.querySelector('.wg-slide').dataset.dir, getComputedStyle(document.querySelector('.wg-slide')).animationName, document.getAnimations().length > 0]"), until_skip("document.getAnimations().length === 0", 5000), ev("document.getAnimations().map((a) => a.animationName || a.transitionProperty)"),
+        NEXT, wait(60), ev("[document.querySelector('.wg-slide').dataset.dir, getComputedStyle(document.querySelector('.wg-slide')).animationName, document.getAnimations().length > 0]"), until_skip("!document.getAnimations().some((a) => (a.animationName || '').startsWith('wg-'))", 5000), ev("document.getAnimations().map((a) => a.animationName || a.transitionProperty).filter((n) => n.startsWith('wg-'))"),  # the mascot beside the title idles forever (mk-i-*) by design: only the slide must finish
         BACK, wait(60), ev("document.querySelector('.wg-slide').dataset.dir"),
     ])
     clean(out)
