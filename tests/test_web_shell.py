@@ -588,9 +588,12 @@ def test_a_job_that_was_cancelled_reads_cancelled_and_is_not_an_error(tmp_path, 
     def stub(body, then=""):
         return {"op": "eval", "js": f"window.__stub['/api/job'] = {body}; {then}; 0", "skip": True}
     out = run_page(tmp_path, url + "#status", [
-        READY, FIRST_POLL, stub(_job(), look), until("document.querySelector('#jobline').dataset.state === 'running'"),
+        # a look sent while the page's first poll is in flight is dropped by design (initial polls do not queue), so each wait asks again
+        # until the line has the state (a macOS and a Windows runner lost the one look and sat idle)
+        READY, FIRST_POLL, stub(_job()),
+        until("(" + look + ", document.querySelector('#jobline').dataset.state === 'running')", 10000),
         stub(_job(running=False, cancellable=False, result={"ok": False, "cancelled": True})),
-        until("document.querySelector('#jobline').dataset.state === 'ended'", 3000), ev(JOBLINE), wait(300),
+        until("(" + look + ", document.querySelector('#jobline').dataset.state === 'ended')", 10000), ev(JOBLINE), wait(300),
         ev("[...document.querySelectorAll('[role=alert], .toast[data-type=error]')].map((e) => e.textContent).filter((t) => t)"),
     ], init=[STUB], limit=150)
     v = out["vals"]
