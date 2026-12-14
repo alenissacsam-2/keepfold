@@ -213,11 +213,14 @@
     "readOnlyHint": true,
     "title": null
    },
-   "description": "What the user knows or thinks about something: pages by meaning; imported chat pages rank lower unless chats=true. since/until, source as in keepfold_find. Top 3 carry `at` and a passage.",
+   "description": "What the user knows or thinks about something: pages by meaning; imported chat pages rank lower unless chats=true. since/until, source as in keepfold_find. as_of (YYYY-MM-DD or YYYY-MM): me/ lines that held then. Top 3 carry `at` and a passage.",
    "execution": null,
    "icons": null,
    "inputSchema": {
     "properties": {
+     "as_of": {
+      "type": "string"
+     },
      "chats": {
       "default": false,
       "type": "boolean"
