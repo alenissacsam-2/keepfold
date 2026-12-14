@@ -12,8 +12,8 @@ body.capture {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr);
   column-gap: 14px;
-  align-content: start;
-  padding: 22px 24px 12px;
+  align-content: center;
+  padding: 12px 24px;
   border: 1px solid var(--color-crease);
 }
 .cap-mascot { margin-top: 8px; }

@@ -42,7 +42,7 @@
 .msg.you { box-sizing: border-box; width: fit-content; max-width: min(80%, calc(var(--measure) * 0.8)); margin: 0 0 20px auto; padding: 8px 14px 10px; font-weight: 560; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow-wrap: anywhere; text-wrap: pretty; }
 .msg.bot { max-width: var(--measure); font-size: 1rem; line-height: 1.6; overflow-wrap: anywhere; text-wrap: pretty; }
 .who { display: flex; flex-wrap: wrap; gap: 0 12px; margin-bottom: 4px; font-size: var(--text-xs); color: var(--color-ink-soft); }
-.msg.you .who { justify-content: flex-end; }
+.msg.you .who { justify-content: flex-end; margin-bottom: 0; }
 .md p { margin: 0 0 8px; }
 .md ul, .md ol { margin: 0 0 8px; padding-left: 24px; }
 .md code { padding: 0 4px; font-family: var(--font-code); font-size: 0.92em; background: var(--color-greige-2); border-radius: 2px; }
