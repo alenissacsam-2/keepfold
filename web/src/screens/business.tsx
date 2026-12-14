@@ -6,6 +6,7 @@ import Button from '../Button';
 import SettingsRow from '../SettingsRow';
 import { job, post, setEdition } from '../actions';
 import { confirmDialog, toast } from '../feedback';
+import { t, tn, tr } from '../i18n';
 import { loadSection } from '../lifecycle';
 import { biz } from '../state';
 import '../about.css';
@@ -15,18 +16,18 @@ import '../about.css';
 // `spaces` is not reported by the app server yet (the team server keeps them); the picker draws whatever it is given
 type Space = { id: string; name: string; access: 'owner' | 'write' | 'read'; notes?: number; members?: number };
 type Data = { edition?: string; installed?: boolean; join?: boolean; choice?: string | null; root?: string; spaces?: Space[] };
-const ACCESS = { owner: [KeyRound, 'Owner'], write: [Pencil, 'Can edit'], read: [Eye, 'Can read'] } as const;
+const ACCESS = { owner: [KeyRound, t('Owner')], write: [Pencil, t('Can edit')], read: [Eye, t('Can read')] } as const;
 
 // the spaces of the team: a badge for the access you have and the counts; an empty row says what to do next
 function Spaces({ d }: { d: Data }) {
   const list = d.spaces ?? [];
-  const none = !d.installed ? 'No spaces yet. Install the business package, then set up the team server to make the first one.'
-    : d.choice === 'joined' ? 'No spaces are shared with you yet. Ask the team’s admin to add you to one.'
-      : d.choice === 'server' ? 'No spaces yet. Open the team page with the admin link the setup showed, and create the first space there.'
-        : 'No spaces yet. Set up the team server or join a team, and its spaces show here.';
+  const none = !d.installed ? t('No spaces yet. Install the business package, then set up the team server to make the first one.')
+    : d.choice === 'joined' ? t('No spaces are shared with you yet. Ask the team’s admin to add you to one.')
+      : d.choice === 'server' ? t('No spaces yet. Open the team page with the admin link the setup showed, and create the first space there.')
+        : t('No spaces yet. Set up the team server or join a team, and its spaces show here.');
   return (
     <div id="biz-spaces" className="r3-spaces-box">
-      <h3 className="r3-spaces-h" id="biz-spaces-h">Spaces</h3>
+      <h3 className="r3-spaces-h" id="biz-spaces-h">{t('Spaces')}</h3>
       {list.length === 0 ? <Empty kind="first">{none}</Empty> : (
         <ul className="r3-spaces" aria-labelledby="biz-spaces-h">
           {list.map((s) => {
@@ -34,7 +35,7 @@ function Spaces({ d }: { d: Data }) {
             return (
               <li key={s.id}>
                 <span className="sp-name">{s.name}</span>
-                <span className="sp-count">{[s.notes != null && `${s.notes.toLocaleString('en-US')} note${s.notes === 1 ? '' : 's'}`, s.members != null && `${s.members.toLocaleString('en-US')} member${s.members === 1 ? '' : 's'}`].filter(Boolean).join(', ')}</span>
+                <span className="sp-count">{[s.notes != null && tn(s.notes, '{n} note', '{n} notes'), s.members != null && tn(s.members, '{n} member', '{n} members')].filter(Boolean).join(', ')}</span>
                 <span className="sp-badge"><Icon size={14} strokeWidth={1.75} aria-hidden="true" />{word}</span>
               </li>
             );
@@ -45,7 +46,7 @@ function Spaces({ d }: { d: Data }) {
   );
 }
 const BIZ = { url: '', code: '', fingerprint: '' };
-const BIZ_WORDS: Record<string, string> = { server: 'Set up', joined: 'Joined', solo: 'Chosen' };
+const BIZ_WORDS: Record<string, string> = { server: t('Set up'), joined: t('Joined'), solo: t('Chosen') };
 
 function JoinFields() {
   const [v, set] = useState({ ...BIZ });
@@ -57,10 +58,10 @@ function JoinFields() {
     </div>
   );
   return (
-    <div className="biz-fields" role="group" aria-label="Join a team">
-      {field('url', 'biz-url', 'Team address', 'team.example.com:8443')}
-      {field('code', 'biz-code', 'Code', 'The join code from the team page')}
-      {field('fingerprint', 'biz-fingerprint', 'Fingerprint', 'Server fingerprint (from your admin’s Settings page)', 'biz-fp')}
+    <div className="biz-fields" role="group" aria-label={t('Join a team')}>
+      {field('url', 'biz-url', t('Team address'), 'team.example.com:8443')}
+      {field('code', 'biz-code', t('Code'), t('The join code from the team page'))}
+      {field('fingerprint', 'biz-fingerprint', t('Fingerprint'), t('Server fingerprint (from your admin’s Settings page)'), 'biz-fp')}
     </div>
   );
 }
@@ -74,27 +75,27 @@ function Business({ d }: { d: Data }) {
   const off = !d.installed;
   const why = off ? 'biz-need-d' : undefined;
   return (
-    <Card title="Your team" id="biz-team" note={d.choice ? BIZ_WORDS[d.choice] : 'Not set up'}>
+    <Card title={t('Your team')} id="biz-team" note={d.choice ? BIZ_WORDS[d.choice] : t('Not set up')}>
       {off && (
-        <SettingsRow id="biz-need" state={<State s="warn" word="Check" />} label="The team server is a separate package"
-          detail={<span id="biz-need-d">The business package (keepfold-business) is not on this computer. Keepfold never installs it by itself: install it yourself, then open this screen again.</span>} />
+        <SettingsRow id="biz-need" state={<State s="warn" word={t('Check')} />} label={t('The team server is a separate package')}
+          detail={<span id="biz-need-d">{t('The business package (keepfold-business) is not on this computer. Keepfold never installs it by itself: install it yourself, then open this screen again.')}</span>} />
       )}
-      <SettingsRow id="biz-server" label="Run the team server on this computer" value={mark('server')}
-        detail={`Makes the team folder ${d.root}, starts the server and shows the link for the first admin. Other people join with its address.`}
+      <SettingsRow id="biz-server" label={t('Run the team server on this computer')} value={mark('server')}
+        detail={t('Makes the team folder {root}, starts the server and shows the link for the first admin. Other people join with its address.', { root: d.root })}
         actions={(
           <Button disabled={off} aria-describedby={why} onClick={() => confirmDialog({
-            title: 'Run the team server here?', ok: 'Set up',
-            body: <p className="soft">Keepfold will make <b>{d.root}</b>, start the team server on this computer and show the link that sets up the first admin.</p>,
+            title: t('Run the team server here?'), ok: t('Set up'),
+            body: <p className="soft">{tr('Keepfold will make {root}, start the team server on this computer and show the link that sets up the first admin.', { root: <b>{d.root}</b> })}</p>,
             run: () => job('/api/business/server', {}),
-          })}>Set up the team server</Button>
+          })}>{t('Set up the team server')}</Button>
         )} />
-      <SettingsRow id="biz-join" label="Join a team" value={mark('joined')}
-        detail={off || d.join ? 'Paste the team’s address, the join code and the server fingerprint its admin gave you. Your AI apps then use the team’s memory.' : <span className="soft">Coming in this release.</span>}
-        actions={off || d.join ? <Button disabled={off} aria-describedby={why} onClick={() => job('/api/business/join', { ...BIZ })}>Join</Button> : undefined} />
+      <SettingsRow id="biz-join" label={t('Join a team')} value={mark('joined')}
+        detail={off || d.join ? t('Paste the team’s address, the join code and the server fingerprint its admin gave you. Your AI apps then use the team’s memory.') : <span className="soft">{t('Coming in this release.')}</span>}
+        actions={off || d.join ? <Button disabled={off} aria-describedby={why} onClick={() => job('/api/business/join', { ...BIZ })}>{t('Join')}</Button> : undefined} />
       {!off && d.join && <JoinFields />}
-      <SettingsRow id="biz-solo" label="Just me for now" value={mark('solo')}
-        detail="Keep Keepfold to yourself. Nothing starts and nothing is installed; come back here when your team is ready."
-        actions={<Button onClick={async () => { if (await post('/api/business/solo', {})) { toast.ok('Saved.'); void loadSection('business'); } }}>Just me for now</Button>} />
+      <SettingsRow id="biz-solo" label={t('Just me for now')} value={mark('solo')}
+        detail={t('Keep Keepfold to yourself. Nothing starts and nothing is installed; come back here when your team is ready.')}
+        actions={<Button onClick={async () => { if (await post('/api/business/solo', {})) { toast.ok(t('Saved.')); void loadSection('business'); } }}>{t('Just me for now')}</Button>} />
       <Spaces d={d} />
     </Card>
   );

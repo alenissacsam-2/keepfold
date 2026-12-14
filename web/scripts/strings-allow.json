@@ -1,5 +1,8 @@
 {
+  "src/screens/about.tsx": ["cleared", "first", "primary", "secondary"],
   "src/screens/setup.tsx": ["connect-need", "Ollama", "step-{}", "step-{}-h"],
+  "src/screens/tonight.tsx": ["pcell l{}{}", "time", "t{}", "/keepfold review"],
+  "src/screens/vault.tsx": ["C:\\Notes\\MyNotes", "ok", "warn"],
   "src/setup/common.tsx": ["btn btn-{}"],
   "src/setup/history.tsx": ["{}-l", "{}-d", "on", "done", "step", "card-{}", "C:\\Users\\you\\Downloads\\export.zip", "C:\\Users\\you\\Documents\\Papers"],
   "src/setup/welcome.tsx": ["wg-a-{}", "wg-connect-pin", "wg-cb-{}", "primary", "secondary", "f", "b"]

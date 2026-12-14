@@ -1,4 +1,13 @@
 {
+  "(about {mb} MB)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
   "(more questions later, on Home)": {
     "where": [
       "app"
@@ -14,6 +23,24 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "A 2-minute cold check tomorrow: ask any AI app {cmd}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "A copy is your own page. Change it however you like.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -51,6 +78,24 @@
     "files": [
       "src/setup/common.tsx",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Add a goal": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Add goal": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -96,6 +141,15 @@
     ],
     "files": [
       "src/setup/state.ts"
+    ],
+    "plural": false
+  },
+  "All goals retired. Add the next one below.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -162,6 +216,15 @@
     ],
     "plural": false
   },
+  "Asks GitHub for a new version a minute after the app starts and every 6 hours. Nothing is installed until you click.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
   "B.Tech biotech, 3rd year": {
     "where": [
       "app"
@@ -178,6 +241,24 @@
     "files": [
       "src/setup/history.tsx",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Back up notes folder": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Backups": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
     ],
     "plural": false
   },
@@ -244,12 +325,68 @@
     ],
     "plural": false
   },
+  "Can edit": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Can read": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Cancel": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx",
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "Cancelled": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/updates.tsx",
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Change folder": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Change folder: Notes folder": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Change folder: temporary notes folder": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
     ],
     "plural": false
   },
@@ -262,11 +399,21 @@
     ],
     "plural": false
   },
+  "Check": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
   "Check again": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/vault.tsx",
       "src/setup/history.tsx",
       "src/setup/welcome.tsx"
     ],
@@ -278,6 +425,33 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Check for problems": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Check for updates": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Check for updates automatically": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
     ],
     "plural": false
   },
@@ -308,6 +482,15 @@
     ],
     "plural": false
   },
+  "Checks that Keepfold and your notes folder are working, and finds common problems.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "Choose a file": {
     "where": [
       "app"
@@ -323,6 +506,24 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Choose the folder": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Chosen": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
     ],
     "plural": false
   },
@@ -358,6 +559,7 @@
       "app"
     ],
     "files": [
+      "src/screens/about.tsx",
       "src/setup/welcome.tsx"
     ],
     "plural": false
@@ -367,7 +569,17 @@
       "app"
     ],
     "files": [
+      "src/screens/news.tsx",
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Close Keepfold programs?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
     ],
     "plural": false
   },
@@ -377,6 +589,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Close them and update": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
     ],
     "plural": false
   },
@@ -398,6 +619,15 @@
     ],
     "plural": false
   },
+  "Code": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
   "Code projects": {
     "where": [
       "app"
@@ -407,12 +637,30 @@
     ],
     "plural": false
   },
+  "Coming in this release.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
   "Connect AI apps": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Connect an AI app": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -488,6 +736,24 @@
     ],
     "plural": false
   },
+  "Copied {n} playbook. | Copied {n} playbooks.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": true
+  },
+  "Copy failed; select the command and copy it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
   "Copy failed; select the prompt and copy it.": {
     "where": [
       "app"
@@ -522,6 +788,15 @@
     ],
     "files": [
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Copy ticked playbooks": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -576,6 +851,7 @@
     ],
     "files": [
       "src/screens/setup.tsx",
+      "src/screens/tonight.tsx",
       "src/setup/history.tsx",
       "src/setup/life.ts",
       "src/setup/welcome.tsx"
@@ -606,6 +882,15 @@
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Downloaded and checked. Keepfold closes, installs it and reopens.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
     ],
     "plural": false
   },
@@ -641,6 +926,7 @@
       "app"
     ],
     "files": [
+      "src/screens/about.tsx",
       "src/screens/setup.tsx"
     ],
     "plural": false
@@ -672,15 +958,61 @@
     ],
     "plural": false
   },
+  "Everything the Night shift did on {day} that is still in place goes back. Anything you changed since stays as you made it. Pages you approved stay.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Everything {client} saved in session {session} is reverted, including the {changes} listed here. This cannot be redone from the app.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Export snapshot": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "Failed": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/tonight.tsx",
       "src/setup/history.tsx",
       "src/setup/life.ts"
     ],
     "plural": false
+  },
+  "Failed {n} time in a row since {when} ({error}). Keepfold tries again on its next pass. | Failed {n} times in a row since {when} ({error}). Keepfold tries again on its next pass.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": true
+  },
+  "Filed {n} chat | Filed {n} chats": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": true
   },
   "Files that change": {
     "where": [
@@ -697,6 +1029,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Fingerprint": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
     ],
     "plural": false
   },
@@ -718,6 +1059,15 @@
     ],
     "plural": false
   },
+  "Folder": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "For Zotero, leave the path empty to use the library on this computer, or paste its data folder.": {
     "where": [
       "app"
@@ -733,6 +1083,15 @@
     ],
     "files": [
       "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Found a page that needs you": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -889,12 +1248,84 @@
     ],
     "plural": false
   },
+  "Go back": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Go back to Keepfold {version}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Go back to Keepfold {version}?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Go back…": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
   "Go to Connect AI apps": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Goal added.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Goal retired.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Got it": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/news.tsx"
+    ],
+    "plural": false
+  },
+  "Health": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
     ],
     "plural": false
   },
@@ -916,11 +1347,21 @@
     ],
     "plural": false
   },
+  "History": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "I have goals to reach": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/about.tsx",
       "src/setup/welcome.tsx"
     ],
     "plural": false
@@ -939,6 +1380,7 @@
       "app"
     ],
     "files": [
+      "src/screens/about.tsx",
       "src/setup/welcome.tsx"
     ],
     "plural": false
@@ -967,6 +1409,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Include private browsing pages in git history": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
     ],
     "plural": false
   },
@@ -1012,6 +1463,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Install the update yourself": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
     ],
     "plural": false
   },
@@ -1074,7 +1534,44 @@
       "app"
     ],
     "files": [
+      "src/screens/about.tsx",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Join": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Join a team": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Joined": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Just me for now": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
     ],
     "plural": false
   },
@@ -1093,6 +1590,33 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Keep Keepfold to yourself. Nothing starts and nothing is installed; come back here when your team is ready.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Keep your notes folder’s history in git (lets you undo sessions; uses more disk as it grows)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold adds its own folders and a git history there, and never changes notes you already have. Obsidian can open it too. Your current notes folder stays where it is.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
     ],
     "plural": false
   },
@@ -1150,12 +1674,48 @@
     ],
     "plural": false
   },
+  "Keepfold is closing to install the update. It reopens by itself when it is done; you can close this tab.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold is removed from every AI app it is connected to, stops starting at login, and the app itself is removed.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
   "Keepfold keeps what you tell it in a folder on this computer. You own it. Only what an AI app you connect asks for leaves this computer.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold looked in {path} and found nothing. Nothing was changed. The folder may have moved, or its drive may be unplugged.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold now uses {path}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
     ],
     "plural": false
   },
@@ -1195,12 +1755,75 @@
     ],
     "plural": false
   },
+  "Keepfold was removed. Your notes folder and your Keepfold settings are kept.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
   "Keepfold will change these files, backing each one up first:": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold will download the update{size}, close, and reopen when it's done. AI apps connected to Keepfold may need a restart.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold will download the update{size}, swap it in and reopen. The version you have now is kept, in case you need it back. AI apps connected to Keepfold may need a restart.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold will make {root}, start the team server on this computer and show the link that sets up the first admin.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold {version}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/news.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold {version} is available": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Keepfold {version} is ready": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
     ],
     "plural": false
   },
@@ -1231,11 +1854,39 @@
     ],
     "plural": false
   },
+  "Last done {when}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Last indexed {when}.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Last restore test: {result}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "Learning something new": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/about.tsx",
       "src/setup/welcome.tsx"
     ],
     "plural": false
@@ -1285,11 +1936,21 @@
     ],
     "plural": false
   },
+  "Linked {n} chat to pages | Linked {n} chats to pages": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": true
+  },
   "Loading…": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/tonight.tsx",
       "src/setup/welcome.tsx"
     ],
     "plural": false
@@ -1312,6 +1973,24 @@
     ],
     "plural": false
   },
+  "Made {n} change | Made {n} changes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": true
+  },
+  "Makes the team folder {root}, starts the server and shows the link for the first admin. Other people join with its address.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
   "Model size": {
     "where": [
       "app"
@@ -1330,12 +2009,30 @@
     ],
     "plural": false
   },
+  "Needs you stopped offering {list}; Status has Resume.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
   "Next": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Night shift": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -1348,6 +2045,42 @@
     ],
     "plural": false
   },
+  "No AI app saved anything today.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "No backup yet; they go to {folder}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "No goals yet. Add your first one below.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "No notes folder yet": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "No other AI app found": {
     "where": [
       "app"
@@ -1357,12 +2090,57 @@
     ],
     "plural": false
   },
+  "No spaces are shared with you yet. Ask the team’s admin to add you to one.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "No spaces yet. Install the business package, then set up the team server to make the first one.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "No spaces yet. Open the team page with the admin link the setup showed, and create the first space there.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "No spaces yet. Set up the team server or join a team, and its spaces show here.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
   "Not available from this app yet.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Not found": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
     ],
     "plural": false
   },
@@ -1384,6 +2162,24 @@
     ],
     "plural": false
   },
+  "Not run yet": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Not set up": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
   "Not yet": {
     "where": [
       "app"
@@ -1398,6 +2194,7 @@
       "app"
     ],
     "files": [
+      "src/screens/vault.tsx",
       "src/setup/history.tsx"
     ],
     "plural": false
@@ -1408,6 +2205,7 @@
     ],
     "files": [
       "src/screens/setup.tsx",
+      "src/screens/vault.tsx",
       "src/setup/welcome.tsx"
     ],
     "plural": false
@@ -1421,12 +2219,48 @@
     ],
     "plural": false
   },
+  "Nothing due tomorrow.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing from last night. When the Night shift files or reads your chats, it shows here the next morning.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
   "Nothing new since the last import.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/life.ts"
+    ],
+    "plural": false
+  },
+  "Nothing recorded today yet.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing saved today.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -1448,6 +2282,33 @@
     ],
     "plural": false
   },
+  "Nothing was installed; update again any time.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Obsidian is not installed, so it opened with this computer’s own app.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Off (the default): private browsing pages stay out of git. On: they are saved in the history with everything else, so undo covers them and deleting one later leaves a copy in old commits.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "Old AI chats, notes and calendars.": {
     "where": [
       "app"
@@ -1457,12 +2318,30 @@
     ],
     "plural": false
   },
+  "On (the default): each session is saved as a git commit you can undo. Off: no new history is kept and undo is off; history already there is left as it is.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "One goal, with a date if it has one": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "One page of your notes and the 3D brain that opens without Keepfold. Private items are never in it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
     ],
     "plural": false
   },
@@ -1508,7 +2387,35 @@
     ],
     "files": [
       "src/screens/setup.tsx",
+      "src/screens/vault.tsx",
       "src/setup/state.ts"
+    ],
+    "plural": false
+  },
+  "Open Connect AI apps and click Apply to move them.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Open Needs you": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Open Setup": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
     ],
     "plural": false
   },
@@ -1517,7 +2424,26 @@
       "app"
     ],
     "files": [
+      "src/screens/vault.tsx",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Open folder: Notes folder": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Open notes folder in Obsidian": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
     ],
     "plural": false
   },
@@ -1527,6 +2453,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Open the release page": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
     ],
     "plural": false
   },
@@ -1602,12 +2537,30 @@
     ],
     "plural": false
   },
+  "Owner": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
   "Paste the path first.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Paste the team’s address, the join code and the server fingerprint its admin gave you. Your AI apps then use the team’s memory.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
     ],
     "plural": false
   },
@@ -1674,6 +2627,24 @@
     ],
     "plural": false
   },
+  "Reinstalls the version you had before the last update. Notes the newer version changed open read-only until you restore the backup made before it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Release notes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
   "Remember that I like code reviews short and direct.": {
     "where": [
       "app"
@@ -1706,6 +2677,7 @@
       "app"
     ],
     "files": [
+      "src/screens/about.tsx",
       "src/setup/welcome.tsx"
     ],
     "plural": false
@@ -1725,6 +2697,15 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Restart to update": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
     ],
     "plural": false
   },
@@ -1755,6 +2736,51 @@
     ],
     "plural": false
   },
+  "Retire": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Reword this goal": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Run the team server here?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Run the team server on this computer": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Run this in a terminal to update:": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
   "Run this yourself:": {
     "where": [
       "app"
@@ -1782,12 +2808,94 @@
     ],
     "plural": false
   },
+  "Runs on its own when Keepfold is open.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Save": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Save picks": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Save picks: What brings you here": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "Save your work in it first.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Save: What you use Keepfold for": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Saved a guess about you": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Saved.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx",
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Saved. Home changes the next time you open it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Saves": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -1836,12 +2944,57 @@
     ],
     "plural": false
   },
+  "Server fingerprint (from your admin’s Settings page)": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Session {session}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Set one up first.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Set up": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
   "Set up the notes folder first.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Set up the team server": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
     ],
     "plural": false
   },
@@ -1936,6 +3089,42 @@
     ],
     "plural": false
   },
+  "Snapshot": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Snapshot saved to your downloads.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Some AI apps could not be changed; check their settings.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Spaces": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
   "Start": {
     "where": [
       "app"
@@ -1953,6 +3142,24 @@
     "files": [
       "src/screens/setup.tsx",
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Starter playbooks": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Step health is not available right now.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -2010,6 +3217,24 @@
     ],
     "plural": false
   },
+  "Sunday": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Team address": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
   "Tell Keepfold one thing about you": {
     "where": [
       "app"
@@ -2028,6 +3253,15 @@
     ],
     "plural": false
   },
+  "Test the newest backup": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "Test: {name}": {
     "where": [
       "app"
@@ -2042,7 +3276,26 @@
       "app"
     ],
     "files": [
+      "src/screens/updates.tsx",
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "The Mac and Linux files are attached about half an hour after a release. Check again soon.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "The business package (keepfold-business) is not on this computer. Keepfold never installs it by itself: install it yourself, then open this screen again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
     ],
     "plural": false
   },
@@ -2110,6 +3363,15 @@
     ],
     "plural": false
   },
+  "The join code from the team page": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
   "The mail you sent, from an .mbox file: your own words, never addresses.": {
     "where": [
       "app"
@@ -2125,6 +3387,24 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "The team server is a separate package": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "This changes Home, the screens and the tools your AI apps are offered. Your notes and history stay exactly as they are, and switching back brings everything back.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
     ],
     "plural": false
   },
@@ -2173,12 +3453,48 @@
     ],
     "plural": false
   },
+  "This notes folder is in a temporary folder": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "This step never gets a check mark: Keepfold cannot see your chats in Claude. When Claude answers one of these using Keepfold, you are set.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "This week": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Today": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Tomorrow": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -2236,12 +3552,147 @@
     ],
     "plural": false
   },
+  "Undo": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Undo everything {client} saved in session {session}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Undo last night": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Undo last night ({day})": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Undo last night?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Undo {client}’s session?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Undo: {text}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Undone or changed since": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Undone: {n} change. | Undone: {n} changes.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": true
+  },
+  "Uninstall": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Uninstall Keepfold?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Uninstall Keepfold…": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
   "Update": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Update Keepfold?": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Update now": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Updates": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
     ],
     "plural": false
   },
@@ -2263,6 +3714,15 @@
     ],
     "plural": false
   },
+  "Use another folder for your notes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "Use it anyway": {
     "where": [
       "app"
@@ -2277,7 +3737,8 @@
       "app"
     ],
     "files": [
-      "src/screens/setup.tsx"
+      "src/screens/setup.tsx",
+      "src/screens/vault.tsx"
     ],
     "plural": false
   },
@@ -2332,6 +3793,42 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Waiting": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Waiting for its next chance to run.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Waiting for the PC to be idle and plugged in.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "Waiting for the search model. Setup can download it.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -2416,12 +3913,30 @@
     ],
     "plural": false
   },
+  "What AI apps learned today": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
   "What AI apps were told": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "What an AI app saves shows here.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -2461,11 +3976,21 @@
     ],
     "plural": false
   },
+  "What brings you here": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "What brings you to Keepfold?": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/about.tsx",
       "src/setup/welcome.tsx"
     ],
     "plural": false
@@ -2506,12 +4031,49 @@
     ],
     "plural": false
   },
+  "What to do": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/news.tsx"
+    ],
+    "plural": false
+  },
   "What will you use Keepfold for?": {
     "where": [
       "app"
     ],
     "files": [
+      "src/screens/about.tsx",
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "What you use Keepfold for": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "What’s new": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "What’s new in Keepfold {version}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/news.tsx"
     ],
     "plural": false
   },
@@ -2569,6 +4131,15 @@
     ],
     "plural": false
   },
+  "Windows can empty it at any time. Use Change folder to pick your real notes folder.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "Windows: hold Shift, right-click the file and choose Copy as path. macOS: select the file in Finder and press Option-Command-C.": {
     "where": [
       "app"
@@ -2592,6 +4163,7 @@
       "app"
     ],
     "files": [
+      "src/screens/about.tsx",
       "src/setup/welcome.tsx"
     ],
     "plural": false
@@ -2620,6 +4192,33 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "You have the latest version": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Your AI apps still use your old folder": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Your AI apps still use your old folder. Open Connect AI apps and click Apply to move them.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
     ],
     "plural": false
   },
@@ -2686,12 +4285,48 @@
     ],
     "plural": false
   },
+  "Your goals": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "Your notes are in {path}": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Your notes folder and your Keepfold settings are kept.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "Your notes folder is missing": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Your notes live here as Markdown files.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
     ],
     "plural": false
   },
@@ -2704,12 +4339,30 @@
     ],
     "plural": false
   },
+  "Your picks only choose the order of Home. AI apps never see them.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
   "Your recordings, transcribed on this computer; the audio never leaves it.": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "Your team": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
     ],
     "plural": false
   },
@@ -2731,12 +4384,48 @@
     ],
     "plural": false
   },
+  "backup.folder in config.yaml points inside your notes folder; pick a folder outside it": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "browsing last imported {date}": {
     "where": [
       "app"
     ],
     "files": [
       "src/setup/history.tsx"
+    ],
+    "plural": false
+  },
+  "chat turn | chat turns": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": true
+  },
+  "checked every 6 hours, installed only when you click": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
+    ],
+    "plural": false
+  },
+  "checked only when you click": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
     ],
     "plural": false
   },
@@ -2809,9 +4498,28 @@
       "app"
     ],
     "files": [
-      "src/screens/setup.tsx"
+      "src/screens/setup.tsx",
+      "src/screens/vault.tsx"
     ],
     "plural": false
+  },
+  "page added | pages added": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": true
+  },
+  "page changed | pages changed": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": true
   },
   "running": {
     "where": [
@@ -2821,6 +4529,15 @@
       "src/setup/common.tsx"
     ],
     "plural": false
+  },
+  "thing recorded by AI apps | things recorded by AI apps": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": true
   },
   "{app}, a new chat": {
     "where": [
@@ -2876,12 +4593,57 @@
     ],
     "plural": true
   },
+  "{client}: {changes}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "{done} of {n} still in place": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "{from}–{to}: {events}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
+  "{kept} you changed since stayed as you made them.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
   "{name} (not found)": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "{name} (pid {pid})": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/updates.tsx"
     ],
     "plural": false
   },
@@ -2975,6 +4737,24 @@
     ],
     "plural": true
   },
+  "{n} backup, the last on {date}, in {folder} | {n} backups, the last on {date}, in {folder}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": true
+  },
+  "{n} change | {n} changes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": true
+  },
   "{n} day page is in search now. Its summary forms later, when the local model is idle. | {n} day pages are in search now. Their summaries form later, when the local model is idle.": {
     "where": [
       "app"
@@ -2993,6 +4773,34 @@
     ],
     "plural": true
   },
+  "{n} event | {n} events": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": true
+  },
+  "{n} member | {n} members": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx"
+    ],
+    "plural": true
+  },
+  "{n} note | {n} notes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/business.tsx",
+      "src/screens/vault.tsx"
+    ],
+    "plural": true
+  },
   "{n} of {total} done": {
     "where": [
       "app"
@@ -3002,12 +4810,30 @@
     ],
     "plural": false
   },
+  "{n} thing recorded by AI apps today | {n} things recorded by AI apps today": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": true
+  },
   "{runner}, in use": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "{time}, undone": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },

@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import Button from '../Button';
 import { Card } from './card';
 import { reduced } from '../hooks';
+import { t } from '../i18n';
 
 export type News = { version: string; items: string[]; do?: string[] };
 
@@ -19,18 +20,18 @@ export default function WhatsNew({ entries, pending, onGotIt, gone }: {
     gone();
   };
   return (
-    <Card id="whats-new" className="news" boxRef={box} headRef title={`What’s new in Keepfold ${entries[0].version}`}
+    <Card id="whats-new" className="news" boxRef={box} headRef title={t('What’s new in Keepfold {version}', { version: entries[0].version })}
       action={pending
-        ? <Button variant="primary" onClick={async () => { if (await onGotIt()) await fold(); }}>Got it</Button>
-        : <Button variant="secondary" onClick={fold}>Close</Button>}>
+        ? <Button variant="primary" onClick={async () => { if (await onGotIt()) await fold(); }}>{t('Got it')}</Button>
+        : <Button variant="secondary" onClick={fold}>{t('Close')}</Button>}>
       {entries.map((e) => (
         <div className="pad" key={e.version}>
-          {entries.length > 1 && <h3 className="news-v">{`Keepfold ${e.version}`}</h3>}
-          <ul>{e.items.map((t, i) => <li key={i}>{t}</li>)}</ul>
+          {entries.length > 1 && <h3 className="news-v">{t('Keepfold {version}', { version: e.version })}</h3>}
+          <ul>{e.items.map((x, i) => <li key={i}>{x}</li>)}</ul>
           {e.do && e.do.length > 0 && (
             <>
-              <p className="strong">What to do</p>
-              <ol>{e.do.map((t, i) => <li key={i}>{t}</li>)}</ol>
+              <p className="strong">{t('What to do')}</p>
+              <ol>{e.do.map((x, i) => <li key={i}>{x}</li>)}</ol>
             </>
           )}
         </div>

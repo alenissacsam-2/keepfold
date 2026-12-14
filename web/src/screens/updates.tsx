@@ -7,6 +7,7 @@ import SettingsRow from '../SettingsRow';
 import { job, post } from '../actions';
 import { gone } from '../api';
 import { confirmDialog, toast } from '../feedback';
+import { t } from '../i18n';
 import { onJobEnd, type Job } from '../job';
 import { createStore, useStore } from '../store';
 import type { News } from './news';
@@ -22,8 +23,8 @@ const upd = createStore({ j: null as Job | null });
 
 function closePrograms(r: R) {
   confirmDialog({
-    title: 'Close Keepfold programs?', ok: 'Close them and update',
-    body: <><p className="soft">{r.note}</p><ul>{(r.busy ?? []).map(([pid, path]) => <li key={pid}>{`${String(path).split(/[\\/]/).pop()} (pid ${pid})`}</li>)}</ul></>,
+    title: t('Close Keepfold programs?'), ok: t('Close them and update'),
+    body: <><p className="soft">{r.note}</p><ul>{(r.busy ?? []).map(([pid, path]) => <li key={pid}>{t('{name} (pid {pid})', { name: String(path).split(/[\\/]/).pop(), pid: String(pid) })}</li>)}</ul></>,
     run: () => job('/api/update/apply', { close: (r.busy ?? []).map(([pid]) => pid) }),
   });
 }
@@ -33,16 +34,16 @@ onJobEnd.push((j) => {
   if (j.section === 'update') {
     upd.set({ j });
     if (r.busy) closePrograms(r);
-    if (r.launched) gone('Keepfold is closing to install the update. It reopens by itself when it is done; you can close this tab.');
+    if (r.launched) gone(t('Keepfold is closing to install the update. It reopens by itself when it is done; you can close this tab.'));
   } else if (j.section === 'uninstall' && j.result) {
-    const apps = r.steps_failed ? ' Some AI apps could not be changed; check their settings.' : '';
-    if (r.removed) gone(`Keepfold was removed. Your notes folder and your Keepfold settings are kept.${apps}`);
+    const apps = r.steps_failed ? ' ' + t('Some AI apps could not be changed; check their settings.') : '';
+    if (r.removed) gone(t('Keepfold was removed. Your notes folder and your Keepfold settings are kept.') + apps);
     else toast.error((r.note ?? '') + apps);
   }
 });
 
 const Cmd = ({ c }: { c: string }) => (
-  <div className="cmd inset"><code>{c}</code><CopyButton text={() => c} fail="Copy failed; select the command and copy it." /></div>
+  <div className="cmd inset"><code>{c}</code><CopyButton text={() => c} fail={t('Copy failed; select the command and copy it.')} /></div>
 );
 
 export default function Updates({ u, current, onNews }: { u: U; current: News | null; onNews: () => void }) {
@@ -50,25 +51,25 @@ export default function Updates({ u, current, onNews }: { u: U; current: News | 
   const r = j?.result as R | null | undefined;
   const [auto, setAuto] = useState(u.auto !== false);
   useEffect(() => setAuto(u.auto !== false), [u.auto]);
-  const say = auto ? 'checked every 6 hours, installed only when you click' : 'checked only when you click';
-  const notes = (url?: string) => <ExtLink href={url}>Release notes</ExtLink>;
+  const say = auto ? t('checked every 6 hours, installed only when you click') : t('checked only when you click');
+  const notes = (url?: string) => <ExtLink href={url}>{t('Release notes')}</ExtLink>;
   const rows: React.ReactNode[] = [];
-  if (j?.error) rows.push(<SettingsRow key="r" label="That did not work" detail={j.error} />);
-  else if (r?.cancelled) rows.push(<SettingsRow key="r" label="Cancelled" detail="Nothing was installed; update again any time." />);
-  else if (r?.waiting) rows.push(<SettingsRow key="r" label={`Keepfold ${r.latest} is available`} detail="The Mac and Linux files are attached about half an hour after a release. Check again soon." actions={notes(r.notes_url)} />);
-  else if (r && !r.newer) rows.push(<SettingsRow key="r" label="You have the latest version" value={r.latest} />);
-  else if (r?.download_url) rows.push(<SettingsRow key="r" label="Install the update yourself" detail={r.note} actions={<ExtLink href={r.download_url}>Open the release page</ExtLink>} />);
+  if (j?.error) rows.push(<SettingsRow key="r" label={t('That did not work')} detail={j.error} />);
+  else if (r?.cancelled) rows.push(<SettingsRow key="r" label={t('Cancelled')} detail={t('Nothing was installed; update again any time.')} />);
+  else if (r?.waiting) rows.push(<SettingsRow key="r" label={t('Keepfold {version} is available', { version: r.latest })} detail={t('The Mac and Linux files are attached about half an hour after a release. Check again soon.')} actions={notes(r.notes_url)} />);
+  else if (r && !r.newer) rows.push(<SettingsRow key="r" label={t('You have the latest version')} value={r.latest} />);
+  else if (r?.download_url) rows.push(<SettingsRow key="r" label={t('Install the update yourself')} detail={r.note} actions={<ExtLink href={r.download_url}>{t('Open the release page')}</ExtLink>} />);
   else if (r) {
-    const mb = r.size ? ` (about ${Math.max(1, Math.round(r.size / 2 ** 20))} MB)` : ''; // unknown when the API was busy
+    const mb = r.size ? ' ' + t('(about {mb} MB)', { mb: String(Math.max(1, Math.round(r.size / 2 ** 20))) }) : ''; // unknown when the API was busy
     const text = r.mode === 'app'
-      ? `Keepfold will download the update${mb}, swap it in and reopen. The version you have now is kept, in case you need it back. AI apps connected to Keepfold may need a restart.`
-      : `Keepfold will download the update${mb}, close, and reopen when it's done. AI apps connected to Keepfold may need a restart.`;
+      ? t('Keepfold will download the update{size}, swap it in and reopen. The version you have now is kept, in case you need it back. AI apps connected to Keepfold may need a restart.', { size: mb })
+      : t('Keepfold will download the update{size}, close, and reopen when it\'s done. AI apps connected to Keepfold may need a restart.', { size: mb });
     rows.push(
-      <SettingsRow key="r" label={`Keepfold ${r.latest} is available`} detail={r.command ? 'Run this in a terminal to update:' : undefined}
+      <SettingsRow key="r" label={t('Keepfold {version} is available', { version: r.latest })} detail={r.command ? t('Run this in a terminal to update:') : undefined}
         actions={<>
           {notes(r.notes_url)}
           {(r.mode === 'installer' || r.mode === 'app') && (
-            <Button variant="primary" onClick={() => confirmDialog({ title: 'Update Keepfold?', ok: 'Update now', body: <p className="soft">{text}</p>, run: () => job('/api/update/apply', {}) })}>Update now</Button>
+            <Button variant="primary" onClick={() => confirmDialog({ title: t('Update Keepfold?'), ok: t('Update now'), body: <p className="soft">{text}</p>, run: () => job('/api/update/apply', {}) })}>{t('Update now')}</Button>
           )}
         </>} />,
     );
@@ -76,33 +77,33 @@ export default function Updates({ u, current, onNews }: { u: U; current: News | 
   } else if (u.ready) { // found and prepared by the app's own check
     const rd = u.ready;
     rows.push(
-      <SettingsRow key="r" label={`Keepfold ${rd.version} is ready`} detail={rd.command ? 'Run this in a terminal to update:' : 'Downloaded and checked. Keepfold closes, installs it and reopens.'}
-        actions={<>{notes(rd.notes_url)}{!rd.command && <Button variant="primary" onClick={() => job('/api/update/apply', {})}>Restart to update</Button>}</>} />,
+      <SettingsRow key="r" label={t('Keepfold {version} is ready', { version: rd.version })} detail={rd.command ? t('Run this in a terminal to update:') : t('Downloaded and checked. Keepfold closes, installs it and reopens.')}
+        actions={<>{notes(rd.notes_url)}{!rd.command && <Button variant="primary" onClick={() => job('/api/update/apply', {})}>{t('Restart to update')}</Button>}</>} />,
     );
     if (rd.command) rows.push(<Cmd key="c" c={rd.command} />);
   }
   const back = u.previous;
-  const backText = 'Reinstalls the version you had before the last update. Notes the newer version changed open read-only until you restore the backup made before it.';
+  const backText = t('Reinstalls the version you had before the last update. Notes the newer version changed open read-only until you restore the backup made before it.');
   return (
-    <Card title="Updates" id="updates" note={say}>
+    <Card title={t('Updates')} id="updates" note={say}>
       <SettingsRow
         id="version-row" label="Keepfold" value={<span className="srow-big">{u.current}</span>}
         actions={<>
-          {current && <Button variant="quiet" onClick={onNews}>What’s new</Button>}
-          <Button onClick={() => { upd.set({ j: null }); return job('/api/update/check', {}); }}>Check for updates</Button>
+          {current && <Button variant="quiet" onClick={onNews}>{t('What’s new')}</Button>}
+          <Button onClick={() => { upd.set({ j: null }); return job('/api/update/check', {}); }}>{t('Check for updates')}</Button>
         </>} />
       {rows}
       {back && (
-        <SettingsRow id="go-back" label={`Go back to Keepfold ${back}`} detail={backText}
+        <SettingsRow id="go-back" label={t('Go back to Keepfold {version}', { version: back })} detail={backText}
           actions={<Button onClick={() => confirmDialog({
-            title: `Go back to Keepfold ${back}?`, ok: 'Go back', body: <p>{backText}</p>, cancelFirst: true,
+            title: t('Go back to Keepfold {version}?', { version: back }), ok: t('Go back'), body: <p>{backText}</p>, cancelFirst: true,
             // the app quits: the returned note goes in the gone banner; an UpdateError is post()'s error toast
             run: async () => { const d = await post<{ note?: string }>('/api/update/back', {}); if (d) gone(d.note); },
-          })}>Go back…</Button>} />
+          })}>{t('Go back…')}</Button>} />
       )}
       <SettingsRow
-        id="update-check" label="Check for updates automatically"
-        detail="Asks GitHub for a new version a minute after the app starts and every 6 hours. Nothing is installed until you click."
+        id="update-check" label={t('Check for updates automatically')}
+        detail={t('Asks GitHub for a new version a minute after the app starts and every 6 hours. Nothing is installed until you click.')}
         check={{ checked: auto, onChange: async (v) => {
           const s = await post<{ enabled?: boolean }>('/api/app/update-check', { enabled: v });
           if (!s) return false;
@@ -112,10 +113,10 @@ export default function Updates({ u, current, onNews }: { u: U; current: News | 
       {u.mode === 'app' && ( // the Mac and Linux app only; Windows keeps Apps and features
         <div className="pad">
           <Button onClick={() => confirmDialog({
-            title: 'Uninstall Keepfold?', ok: 'Uninstall', hold: true,
-            body: <><p className="soft">Keepfold is removed from every AI app it is connected to, stops starting at login, and the app itself is removed.</p><p className="soft">Your notes folder and your Keepfold settings are kept.</p></>,
+            title: t('Uninstall Keepfold?'), ok: t('Uninstall'), hold: true,
+            body: <><p className="soft">{t('Keepfold is removed from every AI app it is connected to, stops starting at login, and the app itself is removed.')}</p><p className="soft">{t('Your notes folder and your Keepfold settings are kept.')}</p></>,
             run: () => job('/api/app/uninstall', {}),
-          })}>Uninstall Keepfold…</Button>
+          })}>{t('Uninstall Keepfold…')}</Button>
         </div>
       )}
     </Card>
