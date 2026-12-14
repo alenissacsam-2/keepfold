@@ -23,7 +23,7 @@ import { ClaudeSteps, Field, Filled, LARGER, NavLink, RESTART_DESKTOP, RSTATE, R
 import { heard, heardWhen, isToday, same, useCalls } from '../setup/calls';
 import { HistoryBody } from '../setup/history';
 import { reload, setOpened, skip, ui, vaultJob } from '../setup/state';
-import { openWelcome } from '../setup/welcome';
+import { openWelcome, wg } from '../setup/welcome';
 
 /* R5 Setup (INVENTORY R5, S-4): a progress bar, then one board per step in the server's order, then "Try it". The first undone
    step and any the user opened are unfolded; a step that goes done folds shut and the next one unfolds. Behaviour is app.js's
@@ -276,7 +276,7 @@ function FirstCall({ d, on }: { d: D; on: D[] }) {
   useEffect(() => {
     if (!last || !fresh) return;
     savePulse(ref.current);
-    announce(heard(last)); // after the pulse, whose own "Saved" would otherwise be what is read
+    if (!wg.get().open) announce(heard(last)); // after the pulse, whose own "Saved" would otherwise be what is read; the open welcome guide says it itself
   }, [lastTs, fresh]); // eslint-disable-line react-hooks/exhaustive-deps
   const names = on.map((a) => a.label).join(', ');
   const go = () => { setOpened('connect', true); document.getElementById('step-connect')?.scrollIntoView({ block: 'start' }); };
