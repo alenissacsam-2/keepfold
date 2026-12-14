@@ -9,8 +9,14 @@ A copy of a page is one of:
   The base is the original's last committed text (`git show HEAD:<page>`) and the merge is
   `git merge-file` on temp files in `.keepfold/tmp/`. With no base (git off in the settings, git
   missing, the page never committed) nothing can merge: only `same` applies.
-- `conflict`: both sides changed the same lines (or the merged front matter would not read).
-  Both files stay as they are; a note never holds conflict markers.
+  Automatic merges cover ADDED lines only: HEAD is this device's last save, not always the
+  two devices' common ancestor, so a side that lacks or changes a base line may be older, not
+  newer (git would read it as a deletion and drop this device's text without a word). Each
+  side's diff against the base must hold only inserted lines (`_insert_only`), and the merged
+  text must keep every line of both sides (`_keeps`); else the copy is a `conflict`.
+- `conflict`: a changed or removed line on either side, both sides changing the same lines, or
+  front matter the merge would not read. Both files stay as they are, left for the user; a note
+  never holds conflict markers.
 - `skip`: not handled, with the reason: event files (events.py reads their copies itself),
   anything outside the kind folders and me/, browse pages, text that is not UTF-8, a copy
   whose original is gone, and a copy that holds text the user forgot.
@@ -29,12 +35,14 @@ named (`sync_copies.find_visible`); `resolve` counts them as `private`.
 from __future__ import annotations
 
 import contextlib
+import difflib
 import io
 import logging
 import re
 import shutil
 import subprocess
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 from keepfold import session, sync_copies, tombstone
@@ -152,6 +160,19 @@ def _merge(vault: Vault, ours: str, base: str, theirs: str) -> str | None:
         shutil.rmtree(d, ignore_errors=True)
 
 
+def _insert_only(base: str, side: str) -> bool:
+    """Does `side` differ from `base` by inserted lines alone (no base line removed or changed)?"""
+    ops = difflib.SequenceMatcher(None, base.splitlines(keepends=True),
+                                  side.splitlines(keepends=True), autojunk=False).get_opcodes()
+    return all(op in ("equal", "insert") for op, *_ in ops)
+
+
+def _keeps(merged: str, *sides: str) -> bool:
+    """Does `merged` hold every line of each side, counted as a multiset?"""
+    got = Counter(merged.splitlines(keepends=True))
+    return all(not Counter(t.splitlines(keepends=True)) - got for t in sides)
+
+
 def _forgotten(tomb: tombstone.Tombstone, rel: str, text: str) -> bool:
     """Does the copy `text` of page `rel` hold what was forgotten: the page itself (its path or
     id), a forgotten phrase, or a forgotten claim line of a me/ page?"""
@@ -208,13 +229,19 @@ def _one(vault: Vault, tomb, copy: str, orig: str) -> tuple[str, str, str | None
     base, why = _base(vault, orig)
     if base is None:
         return "conflict", f"{why}; {CONFLICT_HINT}", None, None
-    merged = _merge(vault, _strip(o_text), _strip(base), _strip(c_text))
+    ours, theirs, root = _strip(o_text), _strip(c_text), _strip(base)
+    if not (_insert_only(root, ours) and _insert_only(root, theirs)):
+        return "conflict", ("one side lacks or changes lines this device saved, so Keepfold "
+                            f"cannot tell which is newer; {CONFLICT_HINT}"), None, None
+    merged = _merge(vault, ours, root, theirs)
     if merged is None:
         return "conflict", f"both devices changed the same lines; {CONFLICT_HINT}", None, None
+    if not _keeps(merged, ours, theirs):
+        return "conflict", f"the merge would drop a line; {CONFLICT_HINT}", None, None
     merged = _with_props(merged, _props(o_text))
     if not _fm_ok(merged):
         return "conflict", f"the merged front matter would not read; {CONFLICT_HINT}", None, None
-    return "merge", "edits on both sides do not overlap", merged, o_text
+    return "merge", "added lines on both sides do not overlap", merged, o_text
 
 
 def _plan(vault: Vault, copies=None) -> list[dict]:

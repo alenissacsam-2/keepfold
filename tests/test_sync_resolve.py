@@ -7,6 +7,7 @@ import itertools
 import json
 import shutil
 import subprocess
+from collections import Counter
 
 import pytest
 from conftest import FIXTURES, git
@@ -51,6 +52,15 @@ def copy_of(root, rel="notes/trip.md", edit=lambda t: t, suffix=SYNCTHING, commi
     dst = src.with_name(src.stem + suffix + src.suffix)
     dst.write_bytes(edit(raw.decode("utf-8")).encode("utf-8"))
     return dst
+
+
+def add(text: str, after: str, line: str) -> str:
+    """`text` with the line `line` inserted after the line `after` (both without the newline)."""
+    return text.replace(after + "\n", f"{after}\n{line}\n", 1)
+
+
+def lines_of(root, rel="notes/trip.md") -> list[str]:
+    return (root / rel).read_text("utf-8").splitlines(keepends=True)
 
 
 def edit(root, rel, old, new):
@@ -104,15 +114,16 @@ def test_the_same_text_with_other_status_lines_is_same_and_the_copy_goes(root_co
 def test_edits_to_different_sections_merge_into_the_original_in_one_commit(root_committed):
     root = root_committed
     page(root)
-    edit(root, "notes/trip.md", "- item 1\n", "- item 1, edited here\n")  # this device
-    cp = copy_of(root, edit=lambda t: t.replace("- item 6\n", "- item 6, edited there\n"))
+    edit(root, "notes/trip.md", "- item 1\n", "- item 1\n- added here\n")  # this device
+    cp = copy_of(root, edit=lambda t: add(t, "- item 6", "- added there"))
     (plan,) = sync_resolve.plan(Vault(root))
     assert plan == {"copy": "notes/" + cp.name, "original": "notes/trip.md", "action": "merge",
                     "why": plan["why"]} and plan["why"]
     n = heads(root)
     out = sync_resolve.resolve(Vault(root))
     text = (root / "notes/trip.md").read_text("utf-8")
-    assert "- item 1, edited here\n" in text and "- item 6, edited there\n" in text
+    assert "- added here\n" in text and "- added there\n" in text
+    assert Counter(text.splitlines()) >= Counter(sections().splitlines())  # every line kept
     assert not cp.exists() and no_markers(root)
     assert out["counts"]["merge"] == 1 and out["left"] == []
     assert out["applied"] == [{"copy": "notes/" + cp.name, "original": "notes/trip.md",
@@ -130,12 +141,11 @@ def test_a_merge_keeps_the_originals_status_lines(root_committed):
     edit(root, "concepts/two-pointers.md", "- Move the pointer on the smaller side.\n",
          "- Move the pointer on the smaller side.\n- Sort first.\n")
     copy_of(root, "concepts/two-pointers.md",
-            lambda t: t.replace('title: "Two pointers"', 'title: "Two pointers (technique)"')
-            .replace('keepfold_status: "learning"\n', ""))
+            lambda t: add(t, 'title: "Two pointers"', 'summary: "a technique"'))
     out = sync_resolve.resolve(Vault(root))
     text = p.read_text("utf-8")
     assert out["counts"]["merge"] == 1, out
-    assert 'title: "Two pointers (technique)"' in text and "- Sort first." in text
+    assert 'summary: "a technique"' in text and "- Sort first." in text
     assert text.count("keepfold_status:") == 1  # restamped, never lost or doubled
 
 
@@ -157,8 +167,8 @@ def test_both_devices_adding_one_front_matter_key_is_a_conflict_not_a_broken_pag
 def test_edits_to_the_same_line_are_a_conflict_and_nothing_is_touched(root_committed):
     root = root_committed
     page(root)
-    edit(root, "notes/trip.md", "- item 3\n", "- item 3, my way\n")
-    copy_of(root, edit=lambda t: t.replace("- item 3\n", "- item 3, your way\n"))
+    edit(root, "notes/trip.md", "- item 3\n", "- item 3\n- my way\n")
+    copy_of(root, edit=lambda t: add(t, "- item 3", "- your way"))
     before, n = snapshot(root), heads(root)
     (item,) = sync_resolve.plan(Vault(root))
     assert item["action"] == "conflict" and "same lines" in item["why"]
@@ -166,6 +176,58 @@ def test_edits_to_the_same_line_are_a_conflict_and_nothing_is_touched(root_commi
     assert snapshot(root) == before and no_markers(root) and heads(root) == n
     assert out["applied"] == [] and out["commit"] is None and out["counts"]["conflict"] == 1
     assert out["left"][0]["action"] == "conflict" and "keep what you want" in out["left"][0]["why"]
+
+
+def test_a_line_this_device_saved_is_never_dropped_by_a_copy_that_never_saw_it(root_committed):
+    """HEAD (ancestor + X) is not the ancestor of the copy (ancestor + Z): git would read the
+    copy as deleting X, cleanly. The page stays as it is, X in it."""
+    root = root_committed
+    page(root)
+    cp = copy_of(root, edit=lambda t: add(t, "- item 6", "- Z, from the other device"))
+    edit(root, "notes/trip.md", "- item 2\n", "- item 2\n- X, saved here\n")
+    commit(root, "X")
+    edit(root, "notes/trip.md", "- item 4\n", "- item 4\n- Y, typed here\n")
+    (item,) = sync_resolve.plan(Vault(root))
+    assert item["action"] == "conflict" and "cannot tell which is newer" in item["why"]
+    assert "keep what you want" in item["why"]
+    before = snapshot(root)
+    out = sync_resolve.resolve(Vault(root))
+    assert snapshot(root) == before and cp.exists() and out["counts"]["conflict"] == 1
+    text = (root / "notes/trip.md").read_text("utf-8")
+    assert "- X, saved here\n" in text and "- Y, typed here\n" in text and no_markers(root)
+
+
+@pytest.mark.parametrize("change", [
+    lambda t: t.replace("- item 3\n", ""),  # a deleted line
+    lambda t: t.replace("- item 3\n", "- item 3, reworded\n")])  # a line edited in place
+def test_one_side_equal_to_the_base_and_the_other_deleting_or_editing_is_a_conflict(
+        root_committed, change):
+    root = root_committed
+    page(root)
+    cp = copy_of(root, edit=change)
+    before = snapshot(root)
+    (item,) = sync_resolve.plan(Vault(root))
+    assert item["action"] == "conflict" and "cannot tell which is newer" in item["why"]
+    out = sync_resolve.resolve(Vault(root))
+    assert snapshot(root) == before and cp.exists() and out["applied"] == []
+
+
+def test_a_side_that_lacks_a_base_line_is_a_conflict_whichever_side_it_is(root_committed):
+    root = root_committed
+    page(root)
+    cp = copy_of(root, edit=lambda t: add(t, "- item 6", "- there"))
+    edit(root, "notes/trip.md", "- item 3\n", "")  # this device deleted a line and saved it
+    (item,) = sync_resolve.plan(Vault(root))
+    assert item["action"] == "conflict" and cp.exists()
+
+
+def test_the_merge_self_check_refuses_a_merge_that_drops_a_line():
+    assert sync_resolve._keeps("a\nb\nc\n", "a\nc\n", "b\n")
+    assert not sync_resolve._keeps("a\nc\n", "a\nc\n", "b\n")
+    assert not sync_resolve._keeps("a\nb\n", "a\nb\nb\n")  # a multiset: a repeated line counts
+    assert sync_resolve._insert_only("a\nb\n", "a\nx\nb\ny\n")
+    assert not sync_resolve._insert_only("a\nb\n", "a\nB\n")
+    assert not sync_resolve._insert_only("a\nb\n", "a\n")
 
 
 def test_with_git_off_only_same_applies_and_the_rest_says_why(root_committed, monkeypatch):
@@ -318,8 +380,8 @@ def test_a_copy_holding_a_forgotten_phrase_is_left_alone(root_committed):
 def test_dry_run_writes_nothing(root_committed):
     root = root_committed
     page(root)
-    edit(root, "notes/trip.md", "- item 1\n", "- item 1, mine\n")
-    copy_of(root, edit=lambda t: t.replace("- item 6\n", "- item 6, theirs\n"))
+    edit(root, "notes/trip.md", "- item 1\n", "- item 1\n- mine\n")
+    copy_of(root, edit=lambda t: add(t, "- item 6", "- theirs"))
     same = copy_of(root, suffix=".sync-conflict-20261124-101011-ABCDEF8")
     same.write_bytes((root / "notes/trip.md").read_bytes())
     before, n, status = snapshot(root), heads(root), git(root, "status", "--porcelain")
@@ -346,8 +408,8 @@ def test_an_original_edited_by_hand_during_the_apply_is_left_and_listed(root_com
                                                                          monkeypatch):
     root = root_committed
     page(root)
-    edit(root, "notes/trip.md", "- item 1\n", "- item 1, mine\n")
-    copy_of(root, edit=lambda t: t.replace("- item 6\n", "- item 6, theirs\n"))
+    edit(root, "notes/trip.md", "- item 1\n", "- item 1\n- mine\n")
+    copy_of(root, edit=lambda t: add(t, "- item 6", "- theirs"))
     real = sync_resolve._plan
 
     def late(vault, copies=None):
@@ -372,8 +434,8 @@ def test_doctor_says_how_many_copies_resolve_by_themselves(root_committed):
     assert status == "WARN" and detail.startswith("1 found: notes/" + same.name)
     assert fix.startswith(doctor.SYNC_COPY_FIX) and "`keepfold sync resolve`" in fix
     assert "settles 1 of the 1 automatically" in fix
-    edit(root, "notes/trip.md", "- item 3\n", "- item 3, mine\n")
-    copy_of(root, edit=lambda t: t.replace("- item 3\n", "- item 3, theirs\n"),
+    edit(root, "notes/trip.md", "- item 3\n", "- item 3\n- mine\n")
+    copy_of(root, edit=lambda t: add(t, "- item 3", "- theirs"),
             suffix=".sync-conflict-20261124-101011-ABCDEF8")
     assert "settles 1 of the 2 automatically" in doctor.check_sync_copies(root)[3]
     same.unlink()
@@ -385,9 +447,10 @@ def test_doctor_says_how_many_copies_resolve_by_themselves(root_committed):
 
 @settings(max_examples=25, deadline=None,
           suppress_health_check=[HealthCheck.function_scoped_fixture, HealthCheck.too_slow])
-@given(st.lists(st.sampled_from("-AB"), min_size=8, max_size=8))
-def test_non_overlapping_edits_on_two_sides_both_survive_and_leave_no_markers(tmp_path, who):
-    # a line edited on one side only, and no A line next to a B line (adjacent edits conflict)
+@given(st.lists(st.sampled_from("-ABX"), min_size=8, max_size=8))
+def test_a_merge_holds_every_line_of_both_sides_and_a_lost_line_never_merges(tmp_path, who):
+    """A: this device adds a line after item i; B: the copy does; X: the copy deletes item i.
+    No A next to a B (adjacent changes conflict in git)."""
     if any({a, b} == {"A", "B"} for a, b in zip(who, who[1:], strict=False)):
         who = ["-" if w == "B" else w for w in who]
     root = tmp_path / f"v{next(_COUNT)}"  # a fresh vault per example
@@ -395,20 +458,28 @@ def test_non_overlapping_edits_on_two_sides_both_survive_and_leave_no_markers(tm
     (root / ".gitignore").write_text(".keepfold/*\n")
     git(root, "init", "-q")
     page(root)
-    here = {i for i, w in enumerate(who) if w == "A"}
-    there = {i for i, w in enumerate(who) if w == "B"}
-    for i in here:
-        edit(root, "notes/trip.md", f"- item {i}\n", f"- item {i} by A\n")
-    cp = copy_of(root, edit=lambda t: _replace_all(t, there, "B"))
+
+    def theirs(t):
+        for i, w in enumerate(who):
+            t = (add(t, f"- item {i}", f"- added {i} by B") if w == "B" else
+                 t.replace(f"- item {i}\n", "") if w == "X" else t)
+        return t
+    cp = copy_of(root, edit=theirs)
+    for i, w in enumerate(who):
+        if w == "A":
+            edit(root, "notes/trip.md", f"- item {i}\n", f"- item {i}\n- added {i} by A\n")
+    mine, copy_lines = lines_of(root), cp.read_text("utf-8").splitlines(keepends=True)
     out = sync_resolve.resolve(Vault(root))
-    text = (root / "notes/trip.md").read_text("utf-8")
-    assert no_markers(root) and not cp.exists() and out["counts"]["conflict"] == 0, (who, out)
-    assert all(f"- item {i} by A\n" in text for i in here)
-    assert all(f"- item {i} by B\n" in text for i in there)
-    assert all(f"- item {i}\n" in text for i in set(range(8)) - here - there)
-
-
-def _replace_all(text: str, idx, side: str) -> str:
-    for i in idx:
-        text = text.replace(f"- item {i}\n", f"- item {i} by {side}\n")
-    return text
+    got = lines_of(root)
+    assert no_markers(root)
+    if out["counts"]["merge"]:  # the property: nothing of either side is lost
+        assert not Counter(mine) - Counter(got) and not Counter(copy_lines) - Counter(got), who
+        assert not cp.exists()
+    elif not out["counts"]["same"]:
+        assert got == mine and cp.exists(), (who, out)
+    if "X" in who:  # a deleted line is the copy's alone to claim: left for the user
+        assert out["counts"]["merge"] == 0
+    elif set(who) == {"-"}:
+        assert out["counts"]["same"] == 1
+    else:
+        assert out["counts"]["merge"] == 1, (who, out)

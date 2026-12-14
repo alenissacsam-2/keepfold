@@ -778,8 +778,9 @@ def check_sync_copies(root: Path) -> tuple[str, str, str, str]:
     except Exception:  # noqa: BLE001
         auto = 0
     hint = (f" `keepfold sync resolve` settles {auto} of the {len(shown)} automatically "
-            "(a copy that only differs in Keepfold's own status lines, or whose edits do not "
-            "overlap the original's) and lists the rest." if auto else "")
+            "(a copy that only differs in Keepfold's own status lines, or that only adds lines "
+            "the original lacks; a changed or removed line is left for you) and lists the rest."
+            if auto else "")
     parts = [", ".join(c for c, _ in shown[:5])] if shown else []
     if len(shown) > 5:
         parts.append(f"{len(shown) - 5} more")
