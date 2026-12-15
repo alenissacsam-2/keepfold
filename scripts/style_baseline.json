@@ -646,9 +646,6 @@
   "src/keepfold/app/brain.py": {
    "private_ids": 8
   },
-  "src/keepfold/app/bundle.py": {
-   "private_ids": 1
-  },
   "src/keepfold/app/desktop.py": {
    "cognitive": 4,
    "cyclomatic": 1,
@@ -725,6 +722,9 @@
    "long_module": 1,
    "private_ids": 3,
    "returns": 1
+  },
+  "src/keepfold/app_bundle.py": {
+   "private_ids": 1
   },
   "src/keepfold/ask.py": {
    "cognitive": 6,

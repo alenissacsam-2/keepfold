@@ -1388,7 +1388,8 @@ CAPTURE_WAIT_S = 60  # a cold start of the app: its server, then its windows
 @app.command(hidden=True)  # what GNOME's quick capture shortcut runs
 def capture() -> None:
     """Show the Keepfold app's quick capture box, starting the app first when none runs."""
-    from keepfold.app import bundle, server
+    from keepfold import app_bundle
+    from keepfold.app import server
 
     if url := server.running_url():
         if server.show_capture(url):
@@ -1399,7 +1400,7 @@ def capture() -> None:
             err=True,
         )
         raise typer.Exit(1)
-    bundle.start_app()
+    app_bundle.start_app()
     end = time.monotonic() + CAPTURE_WAIT_S
     while time.monotonic() < end:  # the box exists once the app's windows do
         time.sleep(0.5)

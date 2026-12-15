@@ -3370,12 +3370,12 @@ def test_update_apply_app_mode_refuses_a_lower_or_equal_version(app, github, mon
 def test_no_write_access_offers_download(app, github, monkeypatch, tmp_path):
     """Review Focus 3: a standard Mac user cannot change /Applications. Update now offers the
     release page instead of failing, and downloads nothing."""
-    from keepfold.app import bundle
+    from keepfold import app_bundle
 
     monkeypatch.setattr(update, "mode", lambda: "app")
     monkeypatch.setattr(sys, "platform", "darwin")
     mac_app = tmp_path / "Applications" / "Keepfold.app"
-    monkeypatch.setattr(bundle, "app_path", lambda: mac_app)
+    monkeypatch.setattr(app_bundle, "app_path", lambda: mac_app)
     monkeypatch.setattr(update, "_writable", lambda p: p != mac_app.parent)
     monkeypatch.setattr(update, "download_asset", lambda *a: pytest.fail("downloaded"))
     call(app, "POST", "/api/update/apply", {})
@@ -4370,14 +4370,13 @@ def test_a_browser_that_leaves_mid_answer_is_dropped_quietly(vault, gone):
 @pytest.fixture
 def uninstall(monkeypatch, tmp_path):
     """Fakes for every step: the shared `keepfold uninstall` steps, the Trash and pkexec."""
-    from keepfold import cli
-    from keepfold.app import bundle
+    from keepfold import app_bundle, cli
 
     calls = []
     mac_app = tmp_path / "Applications" / "Keepfold.app"
     monkeypatch.setattr(update, "mode", lambda: "app")
     monkeypatch.setattr(cli, "uninstall_steps", lambda say: calls.append("steps") or False)
-    monkeypatch.setattr(bundle, "app_path", lambda: mac_app)
+    monkeypatch.setattr(app_bundle, "app_path", lambda: mac_app)
     monkeypatch.setattr(update, "_trash", lambda p: calls.append(("trash", p)))
     monkeypatch.setattr(update, "_apt_remove", lambda: calls.append("apt") or (True, ""))
     return calls, mac_app

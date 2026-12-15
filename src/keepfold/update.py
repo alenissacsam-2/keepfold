@@ -518,9 +518,9 @@ def can_replace() -> bool:
     cannot change /Applications); Linux: the .deb's launcher, which runs the per-user copy."""
     if sys.platform != "darwin":
         return LAUNCHER.is_file()
-    from keepfold.app import bundle
+    from keepfold import app_bundle
 
-    app = bundle.app_path()
+    app = app_bundle.app_path()
     return app is not None and _writable(app.parent) and _writable(app)
 
 
@@ -546,9 +546,9 @@ def install(archive: Path, info: dict, close=()) -> dict:
 def _install_mac(archive: Path, info: dict, close: set[int]) -> dict:
     """DESIGN.md 5.1: unpack beside the app (the same volume), check the signature, wait for the
     Programs in use consent, swap the two in one step, keep the old copy for going back."""
-    from keepfold.app import bundle
+    from keepfold import app_bundle
 
-    app = bundle.app_path()
+    app = app_bundle.app_path()
     if app is None:
         raise UpdateError("Only the Mac app can update itself.")
     stage = app.parent / ".Keepfold-update"
@@ -756,9 +756,9 @@ def remove_app(say) -> dict:
     {"removed": True}, or {"removed": False, "note": what to do by hand}; the caller quits only
     when it was removed."""
     if sys.platform == "darwin":
-        from keepfold.app import bundle
+        from keepfold import app_bundle
 
-        app = bundle.app_path()
+        app = app_bundle.app_path()
         try:
             if app is None:
                 raise OSError("this is not the Keepfold app")

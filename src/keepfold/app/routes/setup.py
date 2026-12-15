@@ -12,8 +12,8 @@ import sys
 import threading
 from pathlib import Path
 
-from keepfold import ai_apps, update
-from keepfold.app import actions, bundle, status, wizard
+from keepfold import ai_apps, app_bundle, update
+from keepfold.app import actions, status, wizard
 from keepfold.app.routes._common import (
     CLOUD_FIELDS,
     _bool,
@@ -310,17 +310,17 @@ class SetupRoutes:
         return {"profiles": profiles.save(self._vault(), body)}  # body: {profiles, unknown}
 
     def connect_plan(self, body: dict) -> dict:
-        if bundle.translocated():  # the configs would name a temporary path: Move first
+        if app_bundle.translocated():  # the configs would name a temporary path: Move first
             return {"move": True}
         return {"rows": ai_apps.plan_all(self._want(body), self.entry())}
 
     def connect_apply(self, body: dict) -> dict:
-        if bundle.translocated():
+        if app_bundle.translocated():
             return {"move": True}
         want, base = self._want(body), self.entry()
 
         def run(job):
-            bundle.link_local_bin()  # the Mac app's ~/.local/bin/keepfold; elsewhere nothing
+            app_bundle.link_local_bin()  # the Mac app's ~/.local/bin/keepfold; elsewhere nothing
             return {"ok": True, "rows": ai_apps.apply_all(want, base, job.say)}
 
         return self.jobs.start("Connecting AI apps", "connect", run)
@@ -356,7 +356,7 @@ class SetupRoutes:
     def app_move(self, body: dict) -> dict:
         """Move Keepfold to Applications: copy the translocated Mac app there and quit; the copy
         opens once this app has ended."""
-        bundle.move_to_applications()
+        app_bundle.move_to_applications()
         threading.Timer(2, self.stop.set).start()  # the page reads the answer first
         return {"ok": True}
 
