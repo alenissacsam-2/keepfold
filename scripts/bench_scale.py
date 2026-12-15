@@ -903,7 +903,7 @@ def _existing(vault: Path) -> Path:
     if not root.is_dir():
         raise SystemExit(f"--vault: {root} is not a folder")
     print(f"using the existing vault {root}: no writes except the incremental edits "
-          "(each field is restored)")
+          "(each edited page is restored byte for byte)")
     return root
 
 
@@ -966,7 +966,8 @@ def bench_incremental(tmp: Path, pages: int, tmp_root: str | None,
             _kind(i), f"page-{i}")
         if not v.path_for(kind, pid).is_file():
             return False
-        undo.append((kind, pid, v.read(kind, pid).fields.get("summary")))
+        path = v.path_for(kind, pid)
+        undo.append((path, path.read_bytes()))
         v.set_field(kind, pid, "summary", f"edit {k}")
         return True
 
@@ -994,8 +995,8 @@ def bench_incremental(tmp: Path, pages: int, tmp_root: str | None,
         for j in range(5):
             step(k + j, refresh)
     finally:
-        for kind, pid, old in reversed(undo):
-            v._edit_fields(kind, pid, {"summary": old})
+        for path, old in reversed(undo):  # the exact bytes back, atomically, as the vault writes
+            v._atomic_write(path, old)
     if not refresh:
         print("incremental: not available (no page-N pages to edit in the vault)")
         return

@@ -82,7 +82,7 @@ def test_incremental_on_an_existing_vault_restores_its_fields(tmp_path):
     assert "refresh_ms_median=" in line and "in_check_refresh_ms_median=" in line
     summaries = [x for x in root.rglob("*.md") if "summary: edit" in x.read_text("utf-8")]
     assert summaries == []  # every edited field is back to its old value
-    assert set(before) == set(root.rglob("*.md"))
+    assert {p: p.read_bytes() for p in root.rglob("*.md")} == before  # byte-exact
 
 
 @pytest.mark.slow
