@@ -117,12 +117,87 @@ def test_a_name_in_no_page_ends_the_title_escape(vault, monkeypatch):
     c = Keepfold(Vault(vault))
     out = c.keepfold_recall("my Tesla car")
     assert out["hits"] and 'No page has "tesla"' in out["next"]
-    assert "searched" not in c.keepfold_recall("my tesla car")
+    assert "searched" not in c.keepfold_recall("a tesla car")
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
     out = c.keepfold_recall("my Tesla car")
     assert any(h["match"] == "similar" for h in out["hits"]) and out["searched"]
     assert out["next"].startswith("Only weak matches") and 'No page has "tesla"' in out["next"]
     assert "searched" not in c.keepfold_recall("my Engines car")
+
+
+def _padded(vault, pages, n=30):
+    """`pages` (name -> body) among `n` filler pages, so IDF tells rare words from common."""
+    for i in range(n):
+        note(vault, f"notes/pad{i}.md", f"title: Pad {i}\n", f"# Pad {i}\n\nfiller text {i}")
+    for name, body in pages.items():
+        note(vault, f"notes/{name}.md", f"title: {name.title()}\n", f"# {name.title()}\n\n{body}")
+    return Keepfold(Vault(vault))
+
+
+def test_a_possessed_head_in_no_page_is_weak_whatever_the_cover(vault):
+    """S5 P: "my mother's name" is about the mother. No page holds "mother", so the sister page,
+    which holds "name" and the possessive s (cover above WEAK_COVER), is a neighbour, not an
+    answer. "my sister's name" is answered."""
+    c = _padded(vault, {"family": "My sister's name is Asha."})
+    out = c.keepfold_recall("what is my mother's name")
+    assert out["hits"] and 'No page has "mother"' in out["next"]
+    assert "searched" not in c.keepfold_recall("what is my sister's name")
+
+
+def test_a_possessed_head_counts_at_three_letters(vault):
+    """The 4-letter gap minimum stays for other words ("buy"), but the possessed head may
+    be 3 letters: "my cat's name" with only a dog page is weak."""
+    c = _padded(vault, {"pets": "My dog's name is Rex. I buy a smoker."})
+    assert 'No page has "cat"' in c.keepfold_recall("what is my cat's name")["next"]
+    assert "searched" not in c.keepfold_recall("what is my dog's name")
+    assert "searched" not in c.keepfold_recall("how many days ago did I buy a smoker")
+    lathe = c.keepfold_recall("how many days ago did I buy a lathe")
+    assert 'No page has "buy"' not in lathe["next"]
+
+
+def test_a_possessed_head_in_a_long_question_does_not_end_the_escapes(vault):
+    """POSS_MAXW: past 5 content words the head rule stays off and today's verdict stands
+    (the cover escape: the page holds most of the weight)."""
+    c = _padded(vault, {"trip": "Yesterday morning evening garden orchard pottery studio visit."})
+    long_q = "garden orchard pottery studio visit with my cousin"
+    assert "searched" not in c.keepfold_recall(long_q)
+    short = c.keepfold_recall("my cousin orchard")
+    assert 'No page has "cousin"' in short["next"]
+
+
+def test_a_malayalam_agglutinated_question_word_is_frame(vault):
+    """എന്താണെന്ന് and പറയാമോ are question frame (as the bare എന്ത്), not missing words; a
+    possessed head in no page (പാസ്പോർട്ട്) still makes the hits weak."""
+    c = _padded(vault, {
+        "place": "സഹോദരിയുടെ സ്ഥലം കൊച്ചി ആണ്.",
+        "licence": "ലൈസൻസ് കാലാവധി തീരുന്ന തീയതി 2030 ആണ്."})
+    assert "searched" not in c.keepfold_recall("എന്റെ സഹോദരിയുടെ സ്ഥലം എന്താണെന്ന് പറയാമോ?")
+    out = c.keepfold_recall("എന്റെ പാസ്പോർട്ട് കാലാവധി തീരുന്ന തീയതി എന്താണ്?")
+    assert out["hits"] and "പാസ്പോർട്ട്" in out["next"]
+
+
+def test_a_chinese_function_bigram_and_request_frame_are_no_missing_word(vault):
+    """"我现在住在哪里" has no gap in 我现 or 在住 (function characters); the request frame
+    你能告诉我 is no evidence either. "我的猫的名字" with only a dog-name page is weak."""
+    c = _padded(vault, {"home": "我住在杭州，我的狗的名字是旺财。", "dog": "我的狗的名字是旺财。"})
+    assert "searched" not in c.keepfold_recall("我现在住在哪里？")
+    out = c.keepfold_recall("你能告诉我我的猫的名字是什么吗？")
+    assert out["hits"] and out["next"].startswith("Only weak matches")
+
+
+def test_a_hindi_possessed_head_in_no_page_is_weak(vault):
+    c = _padded(vault, {"licence": "मेरे लाइसेंस की एक्सपायरी तारीख 2030 है।"})
+    out = c.keepfold_recall("मेरे पासपोर्ट की एक्सपायरी तारीख क्या है?")
+    assert out["hits"] and "पासपोर्ट" in out["next"]
+
+
+def test_a_stopword_after_my_is_not_a_head(vault):
+    """"four" (a numeral) and "own" are not content words, so "my four road trips" has no
+    head to be missing: the road-trip pages answer it."""
+    c = _padded(vault, {"trips": "Road trips: 120 miles to Lisbon, 340 miles to Porto, total.",
+                        "trips2": "Another road trip covered distance of 90 miles."})
+    q = "what is the total distance I covered in my four road trips"
+    assert "searched" not in c.keepfold_recall(q)
 
 
 def test_a_chinese_question_can_miss_a_word(vault):
