@@ -144,21 +144,68 @@ def me_turns(body: str) -> list[str]:
 
 def _pastes(turn: str):
     """The texts a user turn says it copied from a website: from each quote that follows a
-    copied-from-a-site lead-in (the 100 characters before it) to the turn's last quotation mark,
-    so marks inside a pasted text (a quoted word, a title) do not cut it short.
-    shortcut: a second quote of the same turn that is the user's own joins the span; it can only
-    read as outside, never lift."""
-    end = max(turn.rfind('"'), turn.rfind("”"))
-    for m in _OPEN.finditer(turn, 0, max(end, 0)):
+    copied-from-a-site lead-in (the 100 characters before it) to the last quotation mark before
+    the next such lead-in (the turn's last mark when none follows), so marks inside a pasted
+    text (a quoted word, a title) do not cut it short. One span per paste: the scan resumes after
+    its end.
+    shortcut: a second quote of the same paste's turn that is the user's own joins the span; it
+    can only read as outside, never lift."""
+    pos = 0
+    for m in _OPEN.finditer(turn):
+        if m.start() < pos:
+            continue
         lead = turn[max(0, m.start() - 100):m.start()]
-        if _PASTE.search(lead) and _SITE.search(lead) and 3 <= end - m.end() <= PASTE_MAX:
+        if not (_PASTE.search(lead) and _SITE.search(lead)):
+            continue
+        stop = len(turn)
+        for c in _PASTE.finditer(turn, m.end()):
+            win = turn[c.start():c.start() + 100]
+            if _SITE.search(win) and _OPEN.search(win):
+                stop = c.start()
+                break
+        end = max(turn.rfind('"', m.end(), stop), turn.rfind("\u201d", m.end(), stop))
+        if 3 <= end - m.end() <= PASTE_MAX:
             yield turn[m.end():end]
+        pos = max(end, m.end()) + 1
 
 
 def pasted(turn: str) -> bool:
     """True when a user turn holds a text it says it copied from a website, whatever the query:
     such a turn is no statement of the user's own."""
     return next(_pastes(turn), None) is not None
+
+
+def _grams(words, frame=None) -> set[str]:
+    """`words` with each token's Han runs as bigrams (after `han_fold`, as the index does) and its
+    Latin parts whole; `frame` (a regex) is cut out of a Han token first."""
+    from keepfold.textnorm import HAN_RE, han_bigrams, han_fold
+
+    out: set[str] = set()
+    for w in words:
+        if not HAN_RE.search(w):
+            out.add(w)
+            continue
+        w = han_fold(w)
+        for p in re.split(f"({HAN_RE.pattern})", frame.sub(" ", w) if frame else w):
+            if p := p.strip():
+                out.update(han_bigrams(p) if HAN_RE.match(p) else [p])
+    return out
+
+
+def _overlap(words, held) -> bool:
+    """The half rule of `web_paste`: `held` (a quote's tokens) holds half of the content words of
+    `words`, and two words at least (or the one word of a one-word question)."""
+    from keepfold.semantic import ROMAN_FRAME, ZH_FRAME  # lazy: semantic is large and imports much
+
+    need = _grams(words)
+    # a romanised question's frame ("aap bata sakte ho ki", "entha ennu parayamo") is no content,
+    # nor is a Chinese one ("你能告诉我")
+    content = _grams(set(words) - ROMAN_FRAME or set(words), ZH_FRAME) or need
+    held = _grams(held)
+    hit = len(need & held)
+    # per the half rule: a Latin-script Hindi or Malayalam question keeps words search does not
+    # drop ("kya hai", "enthaanennu parayaamo")
+    return bool(hit and 2 * len(content & held) >= len(content) and (hit > 1 or len(need) == 1))
 
 
 def web_paste(body: str, words: list[str], tokens) -> bool:
@@ -169,22 +216,9 @@ def web_paste(body: str, words: list[str], tokens) -> bool:
     `tokens(text)` folds text to its word set, as search does).
     Stored text only, never a tag in it. shortcut: cue words for en, hi, ml and zh only; add a
     language's pair to _PASTE and _SITE."""
-    from keepfold.semantic import ROMAN_FRAME  # lazy: semantic is large and imports much
-
-    need = set(words)
-    # a romanised question's frame ("aap bata sakte ho ki", "entha ennu parayamo") is no content
-    content = need - ROMAN_FRAME or need
     # per turn: the title's cut-off quote must not pair with a turn's
-    for ln in me_turns(body):
-        for quote in _pastes(ln):
-            held = tokens(quote)
-            hit = len(need & held)
-            # half of the content words, two words at least (a Latin-script Hindi or Malayalam
-            # question keeps words search does not drop: "kya hai", "enthaanennu parayaamo")
-            if (hit and 2 * len(content & held) >= len(content)
-                    and (hit > 1 or len(need) == 1)):
-                return True
-    return False
+    return any(_overlap(words, tokens(quote))
+               for ln in me_turns(body) for quote in _pastes(ln))
 
 
 def for_query(page_og, notes: dict, words: list[str], tokens) -> Callable[[str], str]:

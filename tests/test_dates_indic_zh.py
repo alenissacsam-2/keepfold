@@ -54,6 +54,9 @@ CASES = [
     ("September 2026 se pehle", (None, date(2026, 8, 31))),
     ("सितंबर के बाद", (date(2026, 10, 1), TODAY)),
     ("मार्च में", (date(2026, 3, 1), date(2026, 3, 31))),
+    # month first, as the as-of questions write it; a year after the month stays the month
+    ("मई 29 को", day(2026, 5, 29)), ("मार्च 10 को मेरे फोन का बिल", day(2026, 3, 10)),
+    ("मई 2026", (date(2026, 5, 1), date(2026, 5, 31))), ("दिसंबर 25 को", day(2025, 12, 25)),
     # Malayalam, in script and romanised
     ("ഇന്നലെ", day(2026, 12, 4)), ("innale njan enthokke kandu", day(2026, 12, 4)),
     ("കഴിഞ്ഞ ആഴ്ച", LAST_WEEK), ("kazhinja aazhcha", LAST_WEEK),
@@ -61,6 +64,8 @@ CASES = [
     ("രണ്ട് ആഴ്ച മുമ്പ്", (date(2026, 11, 18), date(2026, 11, 24))),
     ("കഴിഞ്ഞ 3 ദിവസം", (date(2026, 12, 3), TODAY)),
     ("ഒക്ടോബറിൽ", (date(2026, 10, 1), date(2026, 10, 31))),
+    ("ജൂൺ 22 ആയപ്പോൾ", day(2026, 6, 22)), ("മാർച്ച് 24", day(2026, 3, 24)),
+    ("ജൂൺ", (date(2026, 6, 1), date(2026, 6, 30))),
     ("2026 ഒക്ടോബറിന് മുമ്പ്", (None, date(2026, 9, 30))),
     ("ഒക്ടോബറിന് ശേഷം", (date(2026, 11, 1), TODAY)),
     ("5 ഓഗസ്റ്റ് 2026", day(2026, 8, 5)), ("3 August 2026-il njan enthu ezhuthi", day(2026, 8, 3)),

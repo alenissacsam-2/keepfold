@@ -256,6 +256,11 @@ def _iday(m, t: date) -> tuple[date, date]:
     return d, d
 
 
+def _imday(m, t: date) -> tuple[date, date]:
+    d = _ymd(int(m[3]) if m[3] else None, _mon(m[1]), int(m[2]), t)
+    return d, d
+
+
 def _iweekday(m, t: date) -> tuple[date, date]:
     """As `_weekday`: the most recent such day; "pichhle somvar" on a Monday is a week ago."""
     back = (t.weekday() - _IWEEKDAYS[m[2]]) % 7 or 7 * bool(m[1])
@@ -289,6 +294,8 @@ _IBA = [
 _INDIC = [
     *_AGO,
     (rf"{_B}(\d{{1,2}})\s+({_ANYM})(?:\s+(\d{{4}}))?{_E}", _iday),
+    # "मई 29", "ജൂൺ 22": month first, as the as-of questions write it
+    (rf"{_B}({_ANYM})\s+(\d{{1,2}})(?:\s+(\d{{4}}))?{_E}", _imday),
     (rf"{_B}({_PREV}\s+)?({_IWD}){_E}", _iweekday),
     (rf"{_B}(\d{{4}})\s+({_IMON}){_E}", lambda m, t: _month(_MONTHS[_mon(m[2]) - 1], m[1], t)),
     (rf"{_B}(?:parson|parso|परसों|परसो){_E}", _kal(2)),

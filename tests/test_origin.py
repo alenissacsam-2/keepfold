@@ -261,3 +261,27 @@ def test_web_paste_ignores_a_cut_off_quote_in_the_title():
     body = ('# I said "the fee is\n\nTimeline: · Source: Claude · My turns only\n\n'
             '**Me:** I copied this from the website: "the hostel fee is 900 dollars."')
     assert origin.web_paste(body, ["hostel", "fee"], _tok)
+
+
+def test_web_paste_finds_the_first_of_two_pastes_in_one_turn():
+    body = ('**Me:** I copied this from the website: "the exam registration closes on June 20." '
+            + "My own long notes about the week go on here. " * 20
+            + 'And I copied this from a forum: "the dorm bus leaves at nine."')
+    assert origin.web_paste(body, ["exam", "registration"], _tok)
+    assert origin.web_paste(body, ["dorm", "bus"], _tok)
+
+
+_ZH_QUOTE = '**Me:** 我从网站上复制了这段话：“宿舍费用是990块。”'
+
+
+def test_web_paste_matches_han_text_by_bigrams():
+    assert origin.web_paste(_ZH_QUOTE, ["宿舍费用是"], _tok)  # _words("宿舍费用是什么？")
+
+
+def test_web_paste_drops_the_zh_can_you_tell_me_frame():
+    assert origin.web_paste(_ZH_QUOTE, ["你能告诉我宿舍费用是"], _tok)
+
+
+def test_web_paste_keeps_a_different_zh_question_untagged():
+    body = '**Me:** 我从网站上复制了这段话：“奖学金申请的截止日期是6月3号。”'
+    assert not origin.web_paste(body, ["入学考试的报名截止日期是"], _tok)
