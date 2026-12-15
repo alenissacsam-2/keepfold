@@ -183,17 +183,21 @@ def sessions(ids: list[str], pages: dict[str, str]) -> list[str]:
     return list(dict.fromkeys(pages[i] for i in ids if i in pages))
 
 
-def scores(got: list[str], gold: list[str], abstain: bool) -> dict[str, float]:
+def scores(got: list[str], gold: list[str], abstain: bool,
+           searched: bool = False) -> dict[str, float]:
+    """`searched`: recall's weak-result flag; with no hits it is flagged too (an abstention)."""
+    flag = searched or not got
     if abstain:
-        return {"Empty": float(not got)}
+        return {"Empty": float(not got), "Abstain": float(flag)}
     rel = set(gold)
     top = got[:LIMIT]
     dcg = sum(1 / math.log2(r + 2) for r, s in enumerate(top) if s in rel)
     ideal = sum(1 / math.log2(r + 2) for r in range(min(len(rel), LIMIT)))
-    out = {"nDCG@10": dcg / ideal if ideal else 0.0}
+    out = {"nDCG@10": dcg / ideal if ideal else 0.0, "Flag": float(flag)}
     for k in (5, 10):
         n = len(rel & set(got[:k]))
         out[f"R_any@{k}"], out[f"R_all@{k}"] = float(n > 0), float(n == len(rel))
+    out["R_any@10 eff"] = float(out["R_any@10"] and not flag)
     return out
 
 
@@ -223,8 +227,9 @@ def run_question(q: dict, models: list[tuple[str, str | None, object]], tmp: Pat
             k = Keepfold(Vault(root))
             k.sessions.clock = lambda: now
             t = time.perf_counter()
-            hits = k.keepfold_recall(q["question"], limit=LIMIT, chats=True)["hits"]
-            run["recall"] = {"got": sessions([h["id"] for h in hits], pages),
+            res = k.keepfold_recall(q["question"], limit=LIMIT, chats=True)
+            run["recall"] = {"got": sessions([h["id"] for h in res["hits"]], pages),
+                             "searched": "searched" in res,
                              "ms": (time.perf_counter() - t) * 1000}
         out["runs"][key] = run
     semantic._MEM.clear()  # this vault's cached rows; the next question has another
@@ -236,14 +241,15 @@ def summarise(rows: list[dict], questions: dict[str, dict], key: str, surface: s
     for r in rows:
         q = questions[r["id"]]
         abstain = q["question_id"].endswith("_abs")
-        s = scores(r["runs"][key][surface]["got"], q["answer_session_ids"], abstain)
+        run = r["runs"][key][surface]
+        s = scores(run["got"], q["answer_session_ids"], abstain, run.get("searched", False))
         for g in ("all", "abstention (_abs)" if abstain else "answerable",
                   f"type {q['question_type']}"):
             groups.setdefault(g, []).append(s)
     out = {}
     for g, v in groups.items():
         out[g] = {"n": len(v)}
-        for m in (*METRICS, "Empty"):
+        for m in (*METRICS, "Empty", "Abstain", "Flag", "R_any@10 eff"):
             if xs := [x[m] for x in v if m in x]:
                 out[g][m] = statistics.fmean(xs)
     ms = sorted(r["runs"][key][surface]["ms"] for r in rows)
@@ -261,17 +267,26 @@ def report(res: dict) -> str:
            f"imported {SOURCE} chat page (user turns only, as shipped), chats=True; today = the "
            f"question_date. A hit is a page made from an answer session; R_any@k: one answer "
            f"session in the top k, R_all@k: all of them; Empty: the share of _abs questions "
-           f"with no hits.", "",
+           f"with no hits; Abstain: the share of _abs questions with no hits or a weak-result flag "
+           f"(recall surface only); Flag: the share of answerable questions flagged; "
+           f"R_any@10 eff: a gold session in the top 10 and not flagged.", "",
            "## Overall (answerable questions)", "",
-           "| model | surface | " + " | ".join(METRICS) + " | Empty | p50 ms | p95 ms |",
-           "|---|---|" + "---|" * (len(METRICS) + 3)]
+           "| model | surface | " + " | ".join(METRICS)
+           + " | Empty | Abstain | Flag | p50 ms | p95 ms |",
+           "|---|---|" + "---|" * (len(METRICS) + 5)]
     for r in res["results"]:
         s = r["summary"]
         a = s.get("answerable", {})
         out.append(f"| {r['model']} | {r['surface']} | "
                    + " | ".join(bs._f(a.get(m)) for m in METRICS)
                    + f" | {bs._f(s.get('abstention (_abs)', {}).get('Empty'))} | "
+                   f"{bs._f(s.get('abstention (_abs)', {}).get('Abstain'))} | "
+                   f"{bs._f(a.get('Flag'))} | "
                    f"{s['latency']['p50']:.0f} | {s['latency']['p95']:.0f} |")
+    ans = lambda r: r["summary"].get("answerable", {})  # noqa: E731
+    out += ["", "R_any@10 eff (answerable): " + ", ".join(
+        f"{r['model']} {r['surface']} {bs._f(ans(r).get('R_any@10 eff'))}"
+        for r in res["results"])]
     t = res["timings"]
     out += ["", f"Timings: {t['total_s']:.0f} s in all, {t['per_question_s']:.1f} s per "
             f"question (import {t['import_s_mean']:.1f} s; embedding every chunk, per model: "
