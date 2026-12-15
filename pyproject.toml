@@ -125,6 +125,10 @@ members = ["ee/keepfold_business"]
 line-length = 100
 target-version = "py314"
 
+[tool.ruff.format]
+# Test fixtures are data the tests compare byte for byte (ruff also formats code blocks in .md).
+exclude = ["tests/fixtures/**"]
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "RET", "C4", "PIE", "FURB167", "RUF100"]
 # Only the named preview rules (FURB167) run; no other preview rule switches on.

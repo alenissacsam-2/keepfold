@@ -6,7 +6,6 @@ A few small examples for the exam practice tool, each with the language marked s
 def f(x):
     return x * 2
 
-
 print(f(3))
 ```
 
