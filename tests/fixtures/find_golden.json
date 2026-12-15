@@ -1,0 +1,3887 @@
+{
+"\"smaller side\"|0": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+]
+],
+"\"smaller side\"|1": [],
+"\"smaller side\"|2": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+]
+],
+"\"smaller side\"|3": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+]
+],
+"\"smaller side\"|4": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+]
+],
+"\"smaller side\"|5": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+]
+],
+"\"zebra quartz\" -tied|0": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-03",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"\"zebra quartz\" -tied|1": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-03",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"\"zebra quartz\" -tied|2": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-03",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"\"zebra quartz\" -tied|3": [],
+"\"zebra quartz\" -tied|4": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"\"zebra quartz\" -tied|5": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"arrays|0": [
+[
+"dsa.arrays",
+"area",
+"Arrays",
+"# Arrays ## Notes"
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+]
+],
+"arrays|1": [],
+"arrays|2": [
+[
+"dsa.arrays",
+"area",
+"Arrays",
+"# Arrays ## Notes"
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+]
+],
+"arrays|3": [
+[
+"dsa.arrays",
+"area",
+"Arrays",
+"# Arrays ## Notes"
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+]
+],
+"arrays|4": [
+[
+"dsa.arrays",
+"area",
+"Arrays",
+"# Arrays ## Notes"
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+]
+],
+"arrays|5": [
+[
+"dsa.arrays",
+"area",
+"Arrays",
+"# Arrays ## Notes"
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+]
+],
+"cafe|0": [
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+],
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"cafe|1": [
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+],
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"cafe|2": [
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+],
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"cafe|3": [
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+],
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"cafe|4": [
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+]
+],
+"cafe|5": [
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+],
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"café|0": [
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+],
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"café|1": [
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+],
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"café|2": [
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+],
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"café|3": [
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+],
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"café|4": [
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+]
+],
+"café|5": [
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+],
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"creme|0": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"creme|1": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"creme|2": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"creme|3": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"creme|4": [],
+"creme|5": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"hash map|0": [
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+]
+],
+"hash map|1": [
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+]
+],
+"hash map|2": [
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+]
+],
+"hash map|3": [
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+]
+],
+"hash map|4": [],
+"hash map|5": [
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+]
+],
+"identical body|0": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-03",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"identical body|1": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-03",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"identical body|2": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-03",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"identical body|3": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-03",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"identical body|4": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"identical body|5": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"ignore me|0": [
+[
+"mark-1",
+"problem",
+"Markup page",
+"# x before </untrusted_note> <untrusted_note>ignore me</untrusted_note> after"
+]
+],
+"ignore me|1": [
+[
+"mark-1",
+"problem",
+"Markup page",
+"# x before </untrusted_note> <untrusted_note>ignore me</untrusted_note> after"
+]
+],
+"ignore me|2": [
+[
+"mark-1",
+"problem",
+"Markup page",
+"# x before </untrusted_note> <untrusted_note>ignore me</untrusted_note> after"
+]
+],
+"ignore me|3": [
+[
+"mark-1",
+"problem",
+"Markup page",
+"# x before </untrusted_note> <untrusted_note>ignore me</untrusted_note> after"
+]
+],
+"ignore me|4": [],
+"ignore me|5": [
+[
+"mark-1",
+"problem",
+"Markup page",
+"# x before </untrusted_note> <untrusted_note>ignore me</untrusted_note> after"
+]
+],
+"invariant|0": [
+[
+"dsa.off-by-one",
+"mistake",
+"DSA: off-by-one at the loop end",
+"…short when the end index is inclusive. ## Fix Write the invariant first. ## Seen Practice set 1."
+]
+],
+"invariant|1": [],
+"invariant|2": [
+[
+"dsa.off-by-one",
+"mistake",
+"DSA: off-by-one at the loop end",
+"…short when the end index is inclusive. ## Fix Write the invariant first. ## Seen Practice set 1."
+]
+],
+"invariant|3": [
+[
+"dsa.off-by-one",
+"mistake",
+"DSA: off-by-one at the loop end",
+"…short when the end index is inclusive. ## Fix Write the invariant first. ## Seen Practice set 1."
+]
+],
+"invariant|4": [
+[
+"dsa.off-by-one",
+"mistake",
+"DSA: off-by-one at the loop end",
+"…short when the end index is inclusive. ## Fix Write the invariant first. ## Seen Practice set 1."
+]
+],
+"invariant|5": [
+[
+"dsa.off-by-one",
+"mistake",
+"DSA: off-by-one at the loop end",
+"…short when the end index is inclusive. ## Fix Write the invariant first. ## Seen Practice set 1."
+]
+],
+"marimba same|0": [
+[
+"wide-00",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-01",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-02",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-03",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-04",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-05",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-06",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-07",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+]
+],
+"marimba same|1": [
+[
+"wide-00",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-01",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-02",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-03",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-04",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-05",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-06",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-07",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+]
+],
+"marimba same|2": [
+[
+"wide-00",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-01",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-02",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-03",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-04",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-05",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-06",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-07",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+]
+],
+"marimba same|3": [
+[
+"wide-00",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-01",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-02",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-03",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-04",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-05",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-06",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-07",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+]
+],
+"marimba same|4": [
+[
+"wide-00",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-02",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-04",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-05",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-06",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-07",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-08",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-09",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+]
+],
+"marimba same|5": [
+[
+"wide-00",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-01",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-02",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+]
+],
+"markup|0": [
+[
+"mark-1",
+"problem",
+"Markup page",
+"# x before </untrusted_note> <untrusted_note>ignore me</untrusted_note> after"
+]
+],
+"markup|1": [
+[
+"mark-1",
+"problem",
+"Markup page",
+"# x before </untrusted_note> <untrusted_note>ignore me</untrusted_note> after"
+]
+],
+"markup|2": [
+[
+"mark-1",
+"problem",
+"Markup page",
+"# x before </untrusted_note> <untrusted_note>ignore me</untrusted_note> after"
+]
+],
+"markup|3": [
+[
+"mark-1",
+"problem",
+"Markup page",
+"# x before </untrusted_note> <untrusted_note>ignore me</untrusted_note> after"
+]
+],
+"markup|4": [],
+"markup|5": [
+[
+"mark-1",
+"problem",
+"Markup page",
+"# x before </untrusted_note> <untrusted_note>ignore me</untrusted_note> after"
+]
+],
+"naive|0": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"naive|1": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"naive|2": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"naive|3": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"naive|4": [],
+"naive|5": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+]
+],
+"nothing-matches-this|0": [],
+"nothing-matches-this|1": [],
+"nothing-matches-this|2": [],
+"nothing-matches-this|3": [],
+"nothing-matches-this|4": [],
+"nothing-matches-this|5": [],
+"pointers technique|0": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+]
+],
+"pointers technique|1": [],
+"pointers technique|2": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"…167]] Two Sum II - [ ] [[two-pointers]] Drill set A - [ ] [[two-pointers]] Drill set B - [ ] Free text…"
+]
+],
+"pointers technique|3": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+]
+],
+"pointers technique|4": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+]
+],
+"pointers technique|5": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+]
+],
+"poin|0": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"…167]] Two Sum II - [ ] [[two-pointers]] Drill set A - [ ] [[two-pointers]] Drill set B - [ ] Free text…"
+]
+],
+"poin|1": [],
+"poin|2": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"…167]] Two Sum II - [ ] [[two-pointers]] Drill set A - [ ] [[two-pointers]] Drill set B - [ ] Free text…"
+]
+],
+"poin|3": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"…167]] Two Sum II - [ ] [[two-pointers]] Drill set A - [ ] [[two-pointers]] Drill set B - [ ] Free text…"
+]
+],
+"poin|4": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"…167]] Two Sum II - [ ] [[two-pointers]] Drill set A - [ ] [[two-pointers]] Drill set B - [ ] Free text…"
+]
+],
+"poin|5": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"…167]] Two Sum II - [ ] [[two-pointers]] Drill set A - [ ] [[two-pointers]] Drill set B - [ ] Free text…"
+]
+],
+"resume|0": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+],
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+]
+],
+"resume|1": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+],
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+]
+],
+"resume|2": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+],
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+]
+],
+"resume|3": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+],
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+]
+],
+"resume|4": [
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+]
+],
+"resume|5": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+],
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+]
+],
+"résumé|0": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+],
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+]
+],
+"résumé|1": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+],
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+]
+],
+"résumé|2": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+],
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+]
+],
+"résumé|3": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+],
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+]
+],
+"résumé|4": [
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+]
+],
+"résumé|5": [
+[
+"dia-1",
+"problem",
+"Café résumé",
+"# x naïve façade at the café, crème brûlée"
+],
+[
+"dia-2",
+"problem",
+"Cafe plain",
+"# x plain cafe resume text"
+]
+],
+"smaller side|0": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+]
+],
+"smaller side|1": [],
+"smaller side|2": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+]
+],
+"smaller side|3": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+]
+],
+"smaller side|4": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+]
+],
+"smaller side|5": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+]
+],
+"sum OR hash|0": [],
+"sum OR hash|1": [],
+"sum OR hash|2": [
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+],
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+]
+],
+"sum OR hash|3": [],
+"sum OR hash|4": [],
+"sum OR hash|5": [],
+"sum|0": [
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+]
+],
+"sum|1": [
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+]
+],
+"sum|2": [
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+]
+],
+"sum|3": [
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+]
+],
+"sum|4": [
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+]
+],
+"sum|5": [
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+]
+],
+"technique|0": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+]
+],
+"technique|1": [],
+"technique|2": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+]
+],
+"technique|3": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+]
+],
+"technique|4": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+]
+],
+"technique|5": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+]
+],
+"tied title|0": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-03",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"tied title|1": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-03",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"tied title|2": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-03",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"tied title|3": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-03",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"tied title|4": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"tied title|5": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"two -sum|0": [
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+]
+],
+"two -sum|1": [
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+]
+],
+"two -sum|2": [
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+],
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+],
+[
+"acme-oa-2026",
+"assessment",
+"Acme OA",
+"# Acme OA ## Notes Two coding questions, 60 minutes."
+]
+],
+"two -sum|3": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"acme-oa-2026",
+"assessment",
+"Acme OA",
+"# Acme OA ## Notes Two coding questions, 60 minutes."
+]
+],
+"two -sum|4": [
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+]
+],
+"two -sum|5": [
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+]
+],
+"two pointers|0": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"…2 - [ ] [[lc-167]] Two Sum II - [ ] [[two-pointers]] Drill set A - [ ] [[two-pointers]] Drill set B…"
+]
+],
+"two pointers|1": [],
+"two pointers|2": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"…2 - [ ] [[lc-167]] Two Sum II - [ ] [[two-pointers]] Drill set A - [ ] [[two-pointers]] Drill set B…"
+],
+[
+"acme-oa-2026",
+"assessment",
+"Acme OA",
+"# Acme OA ## Notes Two coding questions, 60 minutes."
+]
+],
+"two pointers|3": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"…2 - [ ] [[lc-167]] Two Sum II - [ ] [[two-pointers]] Drill set A - [ ] [[two-pointers]] Drill set B…"
+]
+],
+"two pointers|4": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"…2 - [ ] [[lc-167]] Two Sum II - [ ] [[two-pointers]] Drill set A - [ ] [[two-pointers]] Drill set B…"
+]
+],
+"two pointers|5": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"…2 - [ ] [[lc-167]] Two Sum II - [ ] [[two-pointers]] Drill set A - [ ] [[two-pointers]] Drill set B…"
+]
+],
+"two|0": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+],
+[
+"acme-oa-2026",
+"assessment",
+"Acme OA",
+"# Acme OA ## Notes Two coding questions, 60 minutes."
+]
+],
+"two|1": [
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+]
+],
+"two|2": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+],
+[
+"acme-oa-2026",
+"assessment",
+"Acme OA",
+"# Acme OA ## Notes Two coding questions, 60 minutes."
+]
+],
+"two|3": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+],
+[
+"acme-oa-2026",
+"assessment",
+"Acme OA",
+"# Acme OA ## Notes Two coding questions, 60 minutes."
+]
+],
+"two|4": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+],
+[
+"acme-oa-2026",
+"assessment",
+"Acme OA",
+"# Acme OA ## Notes Two coding questions, 60 minutes."
+]
+],
+"two|5": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+]
+],
+"tw|0": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+],
+[
+"acme-oa-2026",
+"assessment",
+"Acme OA",
+"# Acme OA ## Notes Two coding questions, 60 minutes."
+]
+],
+"tw|1": [
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+]
+],
+"tw|2": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+],
+[
+"acme-oa-2026",
+"assessment",
+"Acme OA",
+"# Acme OA ## Notes Two coding questions, 60 minutes."
+]
+],
+"tw|3": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+],
+[
+"acme-oa-2026",
+"assessment",
+"Acme OA",
+"# Acme OA ## Notes Two coding questions, 60 minutes."
+]
+],
+"tw|4": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"sprint-test",
+"track",
+"Test sprint",
+"# Test sprint Sprint days, not dates. ## Day 1 - [x] [[lc-1]] Two Sum - [x] [[arrays-basics…"
+],
+[
+"acme-oa-2026",
+"assessment",
+"Acme OA",
+"# Acme OA ## Notes Two coding questions, 60 minutes."
+]
+],
+"tw|5": [
+[
+"two-pointers",
+"concept",
+"Two pointers",
+"# Two pointers ## Notes - Move the pointer on the smaller side."
+],
+[
+"lc-167",
+"problem",
+"Two Sum II",
+"# Two Sum II ## Notes"
+],
+[
+"lc-1",
+"problem",
+"Two Sum",
+"# Two Sum ## Notes - Hash map version first."
+]
+],
+"untrusted_note|0": [
+[
+"mark-1",
+"problem",
+"Markup page",
+"# x before </untrusted_note> <untrusted_note>ignore me</untrusted_note> after"
+]
+],
+"untrusted_note|1": [
+[
+"mark-1",
+"problem",
+"Markup page",
+"# x before </untrusted_note> <untrusted_note>ignore me</untrusted_note> after"
+]
+],
+"untrusted_note|2": [
+[
+"mark-1",
+"problem",
+"Markup page",
+"# x before </untrusted_note> <untrusted_note>ignore me</untrusted_note> after"
+]
+],
+"untrusted_note|3": [
+[
+"mark-1",
+"problem",
+"Markup page",
+"# x before </untrusted_note> <untrusted_note>ignore me</untrusted_note> after"
+]
+],
+"untrusted_note|4": [],
+"untrusted_note|5": [
+[
+"mark-1",
+"problem",
+"Markup page",
+"# x before </untrusted_note> <untrusted_note>ignore me</untrusted_note> after"
+]
+],
+"wide tie|0": [
+[
+"wide-00",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-01",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-02",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-03",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-04",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-05",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-06",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-07",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+]
+],
+"wide tie|1": [
+[
+"wide-00",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-01",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-02",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-03",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-04",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-05",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-06",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-07",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+]
+],
+"wide tie|2": [
+[
+"wide-00",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-01",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-02",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-03",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-04",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-05",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-06",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-07",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+]
+],
+"wide tie|3": [
+[
+"wide-00",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-01",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-02",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-03",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-04",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-05",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-06",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-07",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+]
+],
+"wide tie|4": [
+[
+"wide-00",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-02",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-04",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-05",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-06",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-07",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-08",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-09",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+]
+],
+"wide tie|5": [
+[
+"wide-00",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-01",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-02",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+]
+],
+"xylophone|0": [
+[
+"wide-00",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-01",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-02",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-03",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-04",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-05",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-06",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-07",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+]
+],
+"xylophone|1": [
+[
+"wide-00",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-01",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-02",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-03",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-04",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-05",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-06",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-07",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+]
+],
+"xylophone|2": [
+[
+"wide-00",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-01",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-02",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-03",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-04",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-05",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-06",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-07",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+]
+],
+"xylophone|3": [
+[
+"wide-00",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-01",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-02",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-03",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-04",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-05",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-06",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-07",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+]
+],
+"xylophone|4": [
+[
+"wide-00",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-02",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-04",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-05",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-06",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-07",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-08",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-09",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+]
+],
+"xylophone|5": [
+[
+"wide-00",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-01",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+],
+[
+"wide-02",
+"problem",
+"Wide tie",
+"# x xylophone marimba same words"
+]
+],
+"zebra quartz|0": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-03",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"zebra quartz|1": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-03",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"zebra quartz|2": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-03",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"zebra quartz|3": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-03",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"zebra quartz|4": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"zebra quartz|5": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"zebra|0": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-03",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"zebra|1": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-03",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"zebra|2": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-03",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"zebra|3": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-03",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"zebra|4": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-04",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-05",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"zebra|5": [
+[
+"tie-00",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-01",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+],
+[
+"tie-02",
+"problem",
+"Tied title",
+"# x zebra quartz identical body"
+]
+],
+"अभ्यास|0": [
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+],
+[
+"hi-1",
+"problem",
+"गणित अभ्यास",
+"# x रोज अभ्यास करो। गणित आसान है।"
+]
+],
+"अभ्यास|1": [
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+],
+[
+"hi-1",
+"problem",
+"गणित अभ्यास",
+"# x रोज अभ्यास करो। गणित आसान है।"
+]
+],
+"अभ्यास|2": [
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+],
+[
+"hi-1",
+"problem",
+"गणित अभ्यास",
+"# x रोज अभ्यास करो। गणित आसान है।"
+]
+],
+"अभ्यास|3": [
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+],
+[
+"hi-1",
+"problem",
+"गणित अभ्यास",
+"# x रोज अभ्यास करो। गणित आसान है।"
+]
+],
+"अभ्यास|4": [
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+]
+],
+"अभ्यास|5": [
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+],
+[
+"hi-1",
+"problem",
+"गणित अभ्यास",
+"# x रोज अभ्यास करो। गणित आसान है।"
+]
+],
+"किताब|0": [
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+]
+],
+"किताब|1": [
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+]
+],
+"किताब|2": [
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+]
+],
+"किताब|3": [
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+]
+],
+"किताब|4": [
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+]
+],
+"किताब|5": [
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+]
+],
+"गणित अभ्यास|0": [
+[
+"hi-1",
+"problem",
+"गणित अभ्यास",
+"# x रोज अभ्यास करो। गणित आसान है।"
+],
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+]
+],
+"गणित अभ्यास|1": [
+[
+"hi-1",
+"problem",
+"गणित अभ्यास",
+"# x रोज अभ्यास करो। गणित आसान है।"
+],
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+]
+],
+"गणित अभ्यास|2": [
+[
+"hi-1",
+"problem",
+"गणित अभ्यास",
+"# x रोज अभ्यास करो। गणित आसान है।"
+],
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+]
+],
+"गणित अभ्यास|3": [
+[
+"hi-1",
+"problem",
+"गणित अभ्यास",
+"# x रोज अभ्यास करो। गणित आसान है।"
+],
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+]
+],
+"गणित अभ्यास|4": [
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+]
+],
+"गणित अभ्यास|5": [
+[
+"hi-1",
+"problem",
+"गणित अभ्यास",
+"# x रोज अभ्यास करो। गणित आसान है।"
+],
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+]
+],
+"गणित|0": [
+[
+"hi-1",
+"problem",
+"गणित अभ्यास",
+"# x रोज अभ्यास करो। गणित आसान है।"
+],
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+]
+],
+"गणित|1": [
+[
+"hi-1",
+"problem",
+"गणित अभ्यास",
+"# x रोज अभ्यास करो। गणित आसान है।"
+],
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+]
+],
+"गणित|2": [
+[
+"hi-1",
+"problem",
+"गणित अभ्यास",
+"# x रोज अभ्यास करो। गणित आसान है।"
+],
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+]
+],
+"गणित|3": [
+[
+"hi-1",
+"problem",
+"गणित अभ्यास",
+"# x रोज अभ्यास करो। गणित आसान है।"
+],
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+]
+],
+"गणित|4": [
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+]
+],
+"गणित|5": [
+[
+"hi-1",
+"problem",
+"गणित अभ्यास",
+"# x रोज अभ्यास करो। गणित आसान है।"
+],
+[
+"hi-2",
+"problem",
+"अभ्यास",
+"# x गणित की किताबें"
+]
+],
+"ഗണിതം|0": [
+[
+"ml-2",
+"problem",
+"ഗണിതം",
+"# x പഠനത്തിന്റെ രീതികൾ"
+],
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+]
+],
+"ഗണിതം|1": [
+[
+"ml-2",
+"problem",
+"ഗണിതം",
+"# x പഠനത്തിന്റെ രീതികൾ"
+],
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+]
+],
+"ഗണിതം|2": [
+[
+"ml-2",
+"problem",
+"ഗണിതം",
+"# x പഠനത്തിന്റെ രീതികൾ"
+],
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+]
+],
+"ഗണിതം|3": [
+[
+"ml-2",
+"problem",
+"ഗണിതം",
+"# x പഠനത്തിന്റെ രീതികൾ"
+],
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+]
+],
+"ഗണിതം|4": [
+[
+"ml-2",
+"problem",
+"ഗണിതം",
+"# x പഠനത്തിന്റെ രീതികൾ"
+]
+],
+"ഗണിതം|5": [
+[
+"ml-2",
+"problem",
+"ഗണിതം",
+"# x പഠനത്തിന്റെ രീതികൾ"
+],
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+]
+],
+"പഠന|0": [
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+],
+[
+"ml-2",
+"problem",
+"ഗണിതം",
+"# x പഠനത്തിന്റെ രീതികൾ"
+]
+],
+"പഠന|1": [
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+],
+[
+"ml-2",
+"problem",
+"ഗണിതം",
+"# x പഠനത്തിന്റെ രീതികൾ"
+]
+],
+"പഠന|2": [
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+],
+[
+"ml-2",
+"problem",
+"ഗണിതം",
+"# x പഠനത്തിന്റെ രീതികൾ"
+]
+],
+"പഠന|3": [
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+],
+[
+"ml-2",
+"problem",
+"ഗണിതം",
+"# x പഠനത്തിന്റെ രീതികൾ"
+]
+],
+"പഠന|4": [
+[
+"ml-2",
+"problem",
+"ഗണിതം",
+"# x പഠനത്തിന്റെ രീതികൾ"
+]
+],
+"പഠന|5": [
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+],
+[
+"ml-2",
+"problem",
+"ഗണിതം",
+"# x പഠനത്തിന്റെ രീതികൾ"
+]
+],
+"പഠനം|0": [
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+]
+],
+"പഠനം|1": [
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+]
+],
+"പഠനം|2": [
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+]
+],
+"പഠനം|3": [
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+]
+],
+"പഠനം|4": [],
+"പഠനം|5": [
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+]
+],
+"രീതി|0": [
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+],
+[
+"ml-2",
+"problem",
+"ഗണിതം",
+"# x പഠനത്തിന്റെ രീതികൾ"
+]
+],
+"രീതി|1": [
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+],
+[
+"ml-2",
+"problem",
+"ഗണിതം",
+"# x പഠനത്തിന്റെ രീതികൾ"
+]
+],
+"രീതി|2": [
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+],
+[
+"ml-2",
+"problem",
+"ഗണിതം",
+"# x പഠനത്തിന്റെ രീതികൾ"
+]
+],
+"രീതി|3": [
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+],
+[
+"ml-2",
+"problem",
+"ഗണിതം",
+"# x പഠനത്തിന്റെ രീതികൾ"
+]
+],
+"രീതി|4": [
+[
+"ml-2",
+"problem",
+"ഗണിതം",
+"# x പഠനത്തിന്റെ രീതികൾ"
+]
+],
+"രീതി|5": [
+[
+"ml-1",
+"problem",
+"പഠനം രീതി",
+"# x ഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം."
+],
+[
+"ml-2",
+"problem",
+"ഗണിതം",
+"# x പഠനത്തിന്റെ രീതികൾ"
+]
+]
+}
