@@ -48,8 +48,8 @@ ALLOWED = {
     "gpu/pack.py": "the GPU pack's .complete mark in its own folder under ~/.keepfold, not the "
     "vault",
     "nli_model.py": "the NLI model's .complete-nli mark in ~/.keepfold/models, not the vault",
-    "semantic.py": "the meaning preset's tokenizer_config.json in ~/.keepfold/models (adds the "
-    "model_max_length fastembed needs), not the vault",
+    "semantic/model_load.py": "the meaning preset's tokenizer_config.json in "
+    "~/.keepfold/models (adds the model_max_length fastembed needs), not the vault",
     "ann_usearch.py": "the approximate-search index (.usearch) and its stamp file under "
     ".keepfold/vectors: a disposable cache rebuilt from vectors.db, written "
     "as a temp file + os.replace, never a Markdown or JSONL file",

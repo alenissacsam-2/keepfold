@@ -78,7 +78,7 @@ def egress_rows(**kw) -> list[dict]:
             "last_run": None,
         },
         {
-            "module": "semantic.py",
+            "module": "semantic/model_load.py",
             "dest": "huggingface.co",
             "what": "downloads the search model once",
             "when": "when you click Download",
