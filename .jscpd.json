@@ -1,0 +1,18 @@
+{
+  "path": ["src", "ee", "memlife", "scripts", "installer", "sdk", "integrations", "web/src"],
+  "format": ["python", "typescript", "tsx"],
+  "minLines": 5,
+  "minTokens": 50,
+  "gitignore": true,
+  "ignore": [
+    "**/tests/**",
+    "**/test/**",
+    "**/fixtures/**",
+    "**/*.json",
+    "**/data/**",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.venv/**",
+    "memlife/data/**"
+  ]
+}
