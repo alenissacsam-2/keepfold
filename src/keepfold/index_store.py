@@ -1358,10 +1358,13 @@ class IndexStore:
 
     def body(self, id: str) -> str:
         """The stored text of the open page `id` ("" when it is gone): what a LazyRow reads."""
+        # a hit takes no lock: the scan thread holds it in steps of milliseconds, and a find's
+        # origin tags would queue behind it (probed: 5-9 ms a hit). `_bodies` is replaced whole
+        # and its dict never changes; a write transaction sets `_depth` and moves `gen`.
+        gen, held = self._bodies
+        if gen == self.gen and not self._depth and id in held:
+            return held[id]
         with self.lock:
-            gen, held = self._bodies
-            if gen == self.gen and not self._depth and id in held:
-                return held[id]
             r = self.db.execute(
                 "SELECT body FROM pages WHERE id = ? AND state = 0", (id,)
             ).fetchone()

@@ -3,6 +3,7 @@ demand; below it nothing changes. Every tool answers the same either way, and th
 many pages (night jobs, harvest, coverage) stream bodies from `IndexStore.iter_bodies`."""
 
 import shutil
+import threading
 
 import pytest
 from conftest import FakeEmbed
@@ -272,3 +273,31 @@ def test_a_memoised_body_never_outlives_a_write(twins, writer):
     assert "zebra" in idx._notes["page-101"]["body"]
     assert [h["id"] for h in idx.find("zebra")] == ["page-101"]
     assert "unique101" not in store.body("page-101")
+
+
+def test_a_memoised_body_does_not_wait_for_the_store_lock(twins):
+    """The scan thread holds the store lock in steps of milliseconds; a find's origin tags read
+    memoised bodies and must not queue behind it (R71 fp50: 5-9 ms per memo hit, probed)."""
+    _, lazy = twins
+    store = lazy.index._store
+    rid = next(iter(store.rowid_ids()))
+    store.remember_bodies([rid])
+    id = next(iter(store._bodies[1]))
+    held, release, got = threading.Event(), threading.Event(), []
+
+    def hold():
+        with store.lock:
+            held.set()
+            release.wait(10)
+
+    t = threading.Thread(target=hold)
+    t.start()
+    held.wait(10)
+    try:
+        r = threading.Thread(target=lambda: got.append(store.body(id)))
+        r.start()
+        r.join(5)
+        assert got == [store._bodies[1][id]], "the memo hit waited for the lock"
+    finally:
+        release.set()
+        t.join()
