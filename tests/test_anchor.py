@@ -192,3 +192,40 @@ def test_a_session_log_is_never_an_anchor_whatever_its_tag():
     log = {"kind": "session", "title": "s", "fields": {}, "body": (
         "# Session s_01\n\n- patched notes about the police members lawful arrests perform\n")}
     assert anchor.own_line(log, origin.YOU, WORDS, lambda i: set()) is None
+
+
+STATED = "**Me:** Just so you know, my visa interview date is 25th of September."
+ASKED = "**Me:** When is my visa interview date?"
+CLAIM = "As far as I can tell, my visa interview date is October 2."
+VISA = anchor.tokens("visa interview date")
+
+
+def test_the_anchor_never_picks_the_users_question_line():
+    notes = {"stated": chat(STATED, day="2026-03-01"), "asked": chat(ASKED, day="2026-03-09")}
+    kw = setup({"ai": origin.AI, "stated": origin.CHAT, "asked": origin.CHAT}, notes)
+    kw.update(words=VISA, chunk=lambda h: CLAIM)
+    assert anchor.own_line({"id": "asked", **notes["asked"]}, origin.CHAT, VISA,
+                           lambda i: set()) is None
+    out = anchor.place([hit("ai"), hit("asked")], pool=lambda: {"stated": 1.0}, **kw)
+    assert ids(out) == ["stated", "ai", "asked"]  # the newer page only asks
+    # a statement and a question on one line: the statement is the line
+    both = chat("**Me:** My visa interview date is 25th of September. When is yours?")
+    assert anchor.own_line(both, origin.CHAT, VISA, lambda i: set()) == (
+        "My visa interview date is 25th of September.")
+
+
+def test_the_anchor_sees_a_claim_that_contradicts_the_users_value():
+    line = STATED.removeprefix("**Me:** ")
+    assert anchor.same_question(line, CLAIM, VISA)  # 25th and september are not in the claim
+    assert not anchor.same_question("My bike lock code is cobalt-3571.", CLAIM, VISA)
+    kw = setup({"ai": origin.AI, "own": origin.CHAT}, {"own": chat(STATED)})
+    kw.update(words=VISA, chunk=lambda h: CLAIM)
+    out = anchor.place([hit("ai"), hit("own")], pool=lambda: {}, **kw)
+    assert ids(out) == ["own", "ai"] and out[0]["anchor_for"] == "ai"
+
+
+def test_the_anchor_matches_han_by_bigrams():
+    line, claim = "我的签证面试日期是9月25日。", "你的签证面试日期是10月2日。"
+    words = anchor.tokens("签证面试日期是")
+    assert anchor.same_question(line, claim, words)
+    assert not anchor.same_question(line, "宿舍费用是990块。", words)

@@ -1,6 +1,6 @@
 """R05: where a served line came from, as one of five tags: `you` (the user wrote or confirmed
-it), `AI` (an AI app added or inferred it), `chat` (imported AI-chat text), `browse` (browsing
-history) and `web` (a clipped web page).
+it), `AI` (an AI app added or inferred it, or the AI's answer a chat page kept: `ai_answer`),
+`chat` (imported AI-chat text), `browse` (browsing history) and `web` (a clipped web page).
 
 The tag comes from stored provenance only: the page's kind, the change events (`ai_pages`), the
 importer's `Source:` header line (written by `sources.run`, never by a tool call's input) and a
@@ -120,6 +120,9 @@ _SITE = re.compile(r"web ?site|web ?page|\bsite\b|article|blog|forum|veb(?:sait|
                    r"|വെബ്സൈറ്റ|网站|网页")
 _OPEN = re.compile(r"[\"“]")
 PASTE_MAX = 800  # characters of a pasted text read
+# chat_import's block of the AI's answers, after the turns (a `### ` heading ends the last turn)
+AI_HEAD, AI_LINE = "### AI answers", "**AI:** "
+_AI_BLOCK = re.compile(rf"^{AI_HEAD}\r?$", re.M)
 
 
 _SPEAKER = re.compile(r"^(?:### |\*\*[^*\r\n]{1,40}:\*\*)")  # a turn ends at a heading or a speaker
@@ -221,15 +224,35 @@ def web_paste(body: str, words: list[str], tokens) -> bool:
                for ln in me_turns(body) for quote in _pastes(ln))
 
 
+def ai_lines(body: str) -> list[str]:
+    """The AI's sentences kept on a chat page: the `**AI:**` lines under its `### AI answers`
+    heading (chat_import writes it after the turns; a turn cannot hold a `### ` line, so the
+    first one is the real one)."""
+    m = _AI_BLOCK.search(body)
+    return [ln[len(AI_LINE):] for ln in body[m.end():].splitlines()
+            if ln.startswith(AI_LINE)] if m else []
+
+
+def ai_answer(body: str, words: list[str], tokens) -> bool:
+    """True when a chat page's matched words sit in one of the AI's kept sentences (`ai_lines`),
+    by the same half rule as `web_paste`. Stored text only."""
+    return any(_overlap(words, tokens(ln)) for ln in ai_lines(body))
+
+
 def for_query(page_og, notes: dict, words: list[str], tokens) -> Callable[[str], str]:
     """`page_og` for a search's `words`: a chat page whose matched words sit in a web quote the
-    user pasted (`web_paste`) is `web`, not `chat`; the answer is kept per page, so a caller
-    that asks again (the line, the row, the anchor) reads each body once."""
+    user pasted (`web_paste`) is `web`, else one whose matched words sit in a sentence of the
+    AI's answer it kept (`ai_answer`) is `AI`, not `chat`; the answer is kept per page, so a
+    caller that asks again (the line, the row, the anchor) reads each body once."""
     seen: dict[str, str] = {}
 
     def og(i: str) -> str:
         if i not in seen:
             t = page_og(i)
-            seen[i] = WEB if t == CHAT and web_paste(notes[i]["body"], words, tokens) else t
+            if t == CHAT:
+                body = notes[i]["body"]
+                t = WEB if web_paste(body, words, tokens) else AI if ai_answer(
+                    body, words, tokens) else t
+            seen[i] = t
         return seen[i]
     return og

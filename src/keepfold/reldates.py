@@ -125,6 +125,7 @@ def found(body: str) -> list[Found]:
     day; [] for a page with no such turn."""
     if "**Me:**" not in body:
         return []
+    body = body.partition("\n### AI answers")[0]  # the AI's sentences are no turn of the user's
     marks = list(_TURN.finditer(body))
     out: list[Found] = []
     for i, m in enumerate(marks):

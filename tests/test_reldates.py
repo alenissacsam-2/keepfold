@@ -197,3 +197,9 @@ def test_recall_hit_carries_the_resolved_day(root, home, monkeypatch):
     assert "next Tuesday = 2026-03-03 or 2026-03-10" in hit["dates"]
     assert "(said 2026-03-02)" in hit["dates"]
     assert path.read_bytes() == before
+
+
+def test_the_ai_answers_block_is_no_turn_of_the_users():
+    body = page(("2026-03-02", "When is the dentist?")) + (
+        "\n### AI answers\n\n**AI:** The dentist is tomorrow.\n")
+    assert reldates.found(body) == [] and reldates.tail(body) == ""

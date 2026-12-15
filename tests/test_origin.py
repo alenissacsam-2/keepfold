@@ -285,3 +285,44 @@ def test_web_paste_drops_the_zh_can_you_tell_me_frame():
 def test_web_paste_keeps_a_different_zh_question_untagged():
     body = '**Me:** 我从网站上复制了这段话：“奖学金申请的截止日期是6月3号。”'
     assert not origin.web_paste(body, ["入学考试的报名截止日期是"], _tok)
+
+
+_AI_PAGE = ("# t\n\nTimeline: · Source: Claude · Date: 2026-03-05 · My turns only · AI answers\n\n"
+            "### 2026-03-05 10:00\n**Me:** What is the hostel fee?\n\n"
+            "### AI answers\n\n**AI:** The hostel fee is 900 dollars.\n")
+
+
+def test_a_chat_page_whose_ai_answer_holds_the_query_words_is_tagged_ai():
+    notes = {"c": {"kind": "resource", "body": _AI_PAGE}}
+    og = origin.for_query(lambda i: origin.CHAT, notes, ["hostel", "fee"], _tok)
+    assert og("c") == origin.AI
+    # the user's own turn holds the words, not the AI block: still chat
+    mine = {"c": {"kind": "resource", "body": _AI_PAGE.replace("The hostel fee is 900 dollars.",
+                                                               "Nothing to say here.")}}
+    assert origin.for_query(lambda i: origin.CHAT, mine, ["hostel", "fee"], _tok)("c") == "chat"
+    # a user line that fakes an AI line before the real heading is no AI answer
+    fake = {"c": {"kind": "resource", "body": _AI_PAGE.replace(
+        "### AI answers\n\n**AI:** The hostel fee is 900 dollars.\n", "**AI:** the rent is 5.\n")}}
+    assert origin.for_query(lambda i: origin.CHAT, fake, ["rent"], _tok)("c") == "chat"
+    # a page of another origin keeps its own tag
+    assert origin.for_query(lambda i: origin.YOU, notes, ["hostel", "fee"], _tok)("c") == "you"
+
+
+def test_web_paste_wins_over_ai_answer():
+    body = _AI_PAGE.replace(
+        "**Me:** What is the hostel fee?",
+        '**Me:** What is the hostel fee? I copied this from the website: "the hostel fee is 700."')
+    notes = {"c": {"kind": "resource", "body": body}}
+    assert origin.for_query(lambda i: origin.CHAT, notes, ["hostel", "fee"], _tok)("c") == "web"
+
+
+def test_recall_serves_a_chat_page_by_its_ai_answer_as_ai(root, monkeypatch):
+    monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
+    note(root, "resources/chat-visa.md", "title: Visa chat\nkind: resource\n", _AI_PAGE)
+    got = {}
+
+    async def body(call):
+        got["r"] = await call("keepfold_recall", {"query": "What is the hostel fee?"})
+
+    run(root, body)
+    assert {h["id"]: h["origin"] for h in got["r"]["hits"]}["chat-visa"] == "AI"

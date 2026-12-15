@@ -7,13 +7,16 @@ gemini_files, copilot_files; one reader each turns them into the same Chat), imp
 exports (chats.export_root()) and the chats a Claude app logged live over MCP (chats.LIVE) not
 saved yet, or changed since their page was written, become `resource` pages whose `Timeline:`
 line names their `Source:` app (semantic.is_chat), new ones in the git-ignored archive/chats/
-(keepfold.chat_archive). An ordinary chat keeps the user's own turns only, redacted and capped
+(keepfold.chat_archive). An ordinary chat keeps the user's own turns, redacted and capped
 (chats.LINE_CHARS a turn, its last TAIL characters kept; chats.PART_CHARS a page, then only
-the first-person sentences of later turns, up to LATE more); assistant text is never copied. A
-coding session (file edits or shell commands) becomes a short summary: project, dates, the
-user's requests (first lines), their first-person sentences ("In my words", `**Me:**` lines the
-safety net and the fact harvest read), files touched (relative paths) and commit subjects,
-never code, diffs, tool output or file contents.
+the first-person sentences of later turns, up to LATE more), and, after a question the user
+asked, at most PER_REPLY sentences of the assistant's reply that answer it (Chat.reply; at most
+ANSWERS a page, under `### AI answers` as `**AI:**` lines); the rest of a reply is never copied,
+and nothing of it reaches the //tag reader. A coding session (file edits or shell commands)
+becomes a short summary: project, dates, the user's requests (first lines), their first-person
+sentences ("In my words", `**Me:**` lines the safety net and the fact harvest read), files
+touched (relative paths) and commit subjects, never code, diffs, tool output or file contents,
+and no AI answer.
 
 Each page written gets a `chat_saved` log event (payload `auto: true` and the body's `hash`);
 a chat whose latest one was voided (`keepfold undo`) is never imported again.
@@ -57,6 +60,7 @@ from pathlib import Path
 from keepfold import (
     chat_archive,
     chats,
+    origin,
     prime_hook,
     quarantine,
     render,
@@ -97,6 +101,7 @@ LABELS = {"claude-code": "Claude Code", "claude-chat": "Claude", "chatgpt": "Cha
           "hermes": "Hermes", **MEMORY_TOOLS}
 AGENTS = ("claude-code", "codex", "gemini-cli", "copilot-cli")  # coding agents' own sessions
 MINE = "My turns only"  # on the Timeline line: harvest.user_turns ends a turn at `### `
+AI_LABEL = " · AI answers"  # after MINE on a page that has the `### AI answers` block
 CODING = {"Edit", "MultiEdit", "Write", "NotebookEdit", "Bash"}
 REQUESTS, FILES, COMMITS, TITLE_CHARS = 12, 30, 20, 80
 # what a summary keeps (the page shows fewer; the category check reads the requests)
@@ -123,6 +128,11 @@ _GONE: ContextVar[tombstone.Tombstone | None] = ContextVar("keepfold_gone", defa
 SAME_CHAT = timedelta(minutes=15)
 OPENING = 200  # characters of the first message compared
 TAGS = 50  # //tags kept per chat (R3-5)
+# S9: the AI's answers a page keeps (Chat.reply): per reply, per page, characters a sentence, and
+# the question sentences of a user turn remembered
+PER_REPLY, ANSWERS, ANSWER_CHARS, ASKS = 2, 20, 300, 5
+_SPLIT = re.compile(r"(?<=[.!?])\s+|(?<=[।。！？])\s*|\n+")
+_BULLET = re.compile(r"^(?:[-*•>#]+|\d+[.)])\s+")
 UNDONE = {"undone": True}  # _ledger's entry for a chat whose latest chat_saved was voided
 # R6: a model's thinking trace in a turn (a pasted DeepSeek or Qwen answer): a closed <think> or
 # <thinking> block anywhere, or an unclosed one that opens the turn; never indexed or harvested
@@ -279,6 +289,9 @@ class Chat:
     tags: list = field(default_factory=list)  # [tag, text, day] of the user's //tags, up to TAGS
     sub: bool = False  # a Codex sub-agent's or internal session: never a page
     off: bool = False  # A24: a user turn turned memory off (a line-start //off): never a page
+    ask: list = field(default_factory=list)  # the last user turn's question sentences
+    got: int = 0  # of that turn's reply, the sentences kept so far
+    answers: list = field(default_factory=list)  # [timestamp, sentence] of the AI's answers kept
 
     def dump(self) -> dict:
         return {**asdict(self), "files": list(self.files), "commits": list(self.commits)}
@@ -309,6 +322,7 @@ class Chat:
         self.first = self.first or ts
         if self.n == 1:
             self.head = _first(t)[:500]
+        self.ask, self.got = [s for s in _sentences(r) if _asks(s)][:ASKS], 0
         own = _own(r)
         if own and len(self.own) < OWN:
             self.own.append([ts, own])
@@ -330,6 +344,45 @@ class Chat:
             self.n_asked += 1
             if len(self.asked) < ASKED:
                 self.asked.append(r)
+
+    def reply(self, ts: str, text: str) -> None:
+        """The assistant's `text` after the user's last turn: of its sentences, up to PER_REPLY
+        (ANSWERS a page) that hold half of a question that turn asked, two of its content words
+        at least (origin._overlap: the web paste's rule, Han by bigrams), each at most
+        ANSWER_CHARS, never a question, a //tag, an instruction-like or unsafe one, redacted as
+        a turn is. Never read by the tag reader, never kept in a coding session."""
+        if self.coding or not self.ask or self.got >= PER_REPLY or len(self.answers) >= ANSWERS:
+            return
+        from keepfold import anchor, claims, poison, semantic  # lazy: semantic is large
+
+        r = chats.redact(strip_thinking(text))
+        if gone := _GONE.get():
+            r = gone.redact(r, chat=True)
+        asks = [semantic._words(q) for q in self.ask]
+        for s in _sentences(r):
+            if self.got >= PER_REPLY or len(self.answers) >= ANSWERS:
+                break
+            if (len(s) > ANSWER_CHARS or _asks(s) or tags.find(s) or poison.instruction_like(s)
+                    or claims.unsafe(s) or any(s == x for _, x in self.answers)):
+                continue
+            held = anchor.tokens(s)
+            if any(origin._overlap(w, held) for w in asks):
+                self.answers.append([ts, s])
+                self.got += 1
+
+
+def _sentences(text: str) -> list[str]:
+    """The sentences of `text` (also split at line ends), one line each, a list marker off and
+    code taken out first (as `_own` does)."""
+    out = []
+    for s in _SPLIT.split(_INDENTED.sub("", chats._CODE.sub(" ", text))):
+        if s := _BULLET.sub("", " ".join(s.split())):
+            out.append(s)
+    return out
+
+
+def _asks(sentence: str) -> bool:
+    return sentence.endswith(("?", "？"))
 
 
 class _Stop(Exception):
@@ -422,6 +475,8 @@ def _add(c: Chat, d) -> None:
     if kind == "user" and not d.get("isCompactSummary") and "toolUseResult" not in d \
             and (t := chats._text(d)) and not t.startswith("[Request interrupted"):
         c.turn(ts, t)
+    elif kind == "assistant" and (t := chats._text(d)):
+        c.reply(ts, t)
     if kind in ("user", "assistant") and ts:
         c.last = ts
     msg = d.get("message")
@@ -433,6 +488,7 @@ def _add(c: Chat, d) -> None:
 
 def _tool(c: Chat, b: dict) -> None:
     c.coding = True
+    c.answers = []  # a coding session keeps no AI answers
     inp = b.get("input") if isinstance(b.get("input"), dict) else {}
     p = inp.get("file_path") or inp.get("notebook_path")
     # shortcut: past PATHS files (SUBJECTS commits) the count stops; raise them if pages say so
@@ -496,6 +552,12 @@ def _add_codex(c: Chat, d) -> None:
                              and not _CODEX_CONTEXT.match(b["text"])).strip()
             if text:
                 c.turn(ts, text)
+        elif p["role"] == "assistant" and isinstance(p.get("content"), list):
+            text = "\n".join(b["text"] for b in p["content"] if isinstance(b, dict)
+                             and b.get("type") == "output_text" and isinstance(b.get("text"), str)
+                             ).strip()
+            if text:
+                c.reply(ts, text)
     elif t in ("function_call", "custom_tool_call", "local_shell_call"):
         args = p.get("action") if t == "local_shell_call" else p.get("input")
         if t == "function_call":
@@ -529,6 +591,9 @@ def _add_copilot(c: Chat, d) -> None:
     elif kind == "user.message" and isinstance(x.get("content"), str) \
             and not x.get("agentAuthored") and not x.get("isAutopilotContinuation"):
         c.turn(ts, x["content"])
+    elif kind == "assistant.message" and isinstance(x.get("content"), str) \
+            and x["content"].strip():
+        c.reply(ts, x["content"])
     elif kind == "tool.execution_complete" and isinstance(x.get("fileEdits"), list):
         for e in x["fileEdits"]:
             _edited(c, e.get("path") if isinstance(e, dict) else None)
@@ -566,7 +631,8 @@ def _gemini(path: Path, pace: Callable[[], None]) -> Chat:
         if not isinstance(m, dict) or not isinstance(m.get("id"), str):
             return
         kind = m.get("type")
-        text = _parts(m.get("displayContent") or m.get("content")) if kind == "user" else ""
+        text = _parts(m.get("displayContent") or m.get("content")) if kind == "user" else \
+            _parts(m.get("content")) if kind == "gemini" else ""
         calls = [(t.get("name"), t.get("args")) for t in m.get("toolCalls") or []
                  if isinstance(t, dict) and isinstance(t.get("args"), dict)] \
             if kind == "gemini" and isinstance(m.get("toolCalls"), list) else []
@@ -629,6 +695,8 @@ def _gemini(path: Path, pace: Callable[[], None]) -> Chat:
     for kind, ts, text, calls in msgs.values():
         if kind == "user" and text.strip():
             c.turn(ts, text)
+        elif kind == "gemini" and text.strip():
+            c.reply(ts, text)
         if kind in ("user", "gemini") and ts:
             c.last = ts
         # tool names and parameters: packages/core/src/tools/definitions/base-declarations.ts
@@ -712,7 +780,8 @@ def build(source: str, path: Path, c: Chat, ctx: Ctx) -> Page:
     when = f"When: {day}" + (f" to {last}" if last > day else "")  # R3-6: the fact header
     if not c.coding:
         title = _line(first, TITLE_CHARS) or f"{label} chat {day}"
-        out = [f"# {title}", "", f"Timeline: {up}Source: {label} · Date: {day} · {MINE}", "",
+        out = [f"# {title}", "", f"Timeline: {up}Source: {label} · Date: {day} · {MINE}" + (
+                   AI_LABEL if c.answers else ""), "",
                when, f"Who: me and {label}", ""]
         if len(kept) < c.n or c.late:
             more = f", then what I said about myself in {c.late} later ones" if c.late else ""
@@ -721,7 +790,11 @@ def build(source: str, path: Path, c: Chat, ctx: Ctx) -> Page:
             if w := _when(ts):
                 out.append(f"### {w.astimezone():%Y-%m-%d %H:%M}")
             out += [f"**Me:** {_ESCAPE.sub(lambda m: chr(92), t)}", ""]
-        return Page(title, day, _body(out), "\n".join([title, *(t for _, t in kept)]))
+        if c.answers:  # the heading ends the last turn for every reader of "My turns only"
+            out += [origin.AI_HEAD, "", *(origin.AI_LINE + _ESCAPE.sub(lambda m: chr(92), x)
+                                          for _, x in c.answers)]
+        return Page(title, day, _body(out), "\n".join(
+            [title, *(t for _, t in kept), *(x for _, x in c.answers)]))
     base = c.cwd.replace("\\", "/").rstrip("/")
     # a Gemini CLI session with no recorded folder: its project's folder in ~/.gemini/tmp
     name = base.split("/.claude/worktrees/")[0].rsplit("/", 1)[-1] or (
@@ -909,16 +982,21 @@ def _merged(export: Path, live: Path, pace: Callable[[], None]) -> Chat:
     end = max((w for _, ts, _ in ex if (w := _when(ts))), default=None)
     j, new = 0, []
     for r, ts, t in chats.turns(live):
-        if r != "user":
+        if r != "user":  # the model's gist: the answer to a new turn just before it (the export
+            if new and new[-1][0] == "user":  # holds its own answers, whole)
+                new.append((r, ts, t))
             continue
         if (k := _said(t)) in said[j:]:  # in order, so a repeated "go on" later is still new
             j += said[j:].index(k) + 1
             new.clear()
         elif end is not None and (w := _when(ts)) is not None and w > end:
-            new.append((ts, t))
-    for ts, t in new:
-        c.turn(ts, t)
-        c.last = ts
+            new.append((r, ts, t))
+    for r, ts, t in new:
+        if r == "user":
+            c.turn(ts, t)
+            c.last = ts
+        else:
+            c.reply(ts, t)
     return c
 
 

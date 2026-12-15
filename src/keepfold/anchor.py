@@ -25,6 +25,7 @@ SNIPPET = 200  # characters of the user's line an added row carries (find shows 
 MACHINE = ("browse", "session", "rollup")
 _ME = "**Me:** "
 _BULLET = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
+_SENT = re.compile(r"(?<=[.!?])\s+|(?<=[。！？])")
 
 
 def tokens(text: str) -> set[str]:
@@ -34,10 +35,25 @@ def tokens(text: str) -> set[str]:
     return set(WORD_RE.findall(normalize_for_search((text or "").lower())))
 
 
+def _asks(sentence: str) -> bool:
+    """A question, not a statement: ends in a question mark, or (Han) holds a question word."""
+    from keepfold.semantic import ZH_QUESTION
+    from keepfold.textnorm import HAN_RE
+
+    s = sentence.rstrip(" \t\"'\u201d)")
+    return s.endswith(("?", "？")) or bool(HAN_RE.search(s) and ZH_QUESTION.search(s))
+
+
+def _statements(line: str) -> str:
+    """`line` without its question sentences: what the user asked is no statement of theirs."""
+    return " ".join(s for s in _SENT.split(line) if s.strip() and not _asks(s))
+
+
 def _chat_lines(note: dict) -> list[str]:
     """The lines of the `**Me:**` turns of a "My turns only" chat page, but not a turn that
     holds a pasted web quote (`origin.pasted`: whatever the query, a paste about another
-    question that shares a few words with this one is never the user's own)."""
+    question that shares a few words with this one is never the user's own), and without the
+    question sentences (the user's question is not their statement of the value)."""
     from keepfold.chat_import import MINE
 
     tl = origin._TIMELINE.search(note["body"])
@@ -47,7 +63,7 @@ def _chat_lines(note: dict) -> list[str]:
     for turn in origin.me_turns(note["body"]):
         if not origin.pasted(turn):
             first, *rest = turn.split("\n")
-            out += [first[len(_ME):], *rest]
+            out += [x for ln in (first[len(_ME):], *rest) if (x := _statements(ln))]
     return out
 
 
@@ -91,15 +107,30 @@ def own_line(note: dict, tag: str, words: set[str],
     return max(lines, key=lambda ln: len(tokens(ln) & words), default=None)
 
 
+def _value(token: str) -> bool:
+    """A number, an ordinal, a month or a weekday: what a claim that contradicts the user
+    changes, so it cannot count against the overlap."""
+    from keepfold import dates
+
+    t = token.lower()
+    return (any(ch.isdigit() for ch in t) or bool(re.fullmatch(dates._M, t))
+            or t in dates._WEEKDAYS or t in dates._IMONTHS or t in dates._IWEEKDAYS)
+
+
 def same_question(line: str, claim_text: str, words: set[str]) -> bool:
     """The user's `line` answers part of the query (`words`), on the slots the claim talks
-    about, and is mostly about what the claim is about. Lexical on purpose (module note)."""
+    about, and is mostly about what the claim is about: of what the line says apart from its
+    values (a claim that contradicts it gives other ones), `ANCHOR_OVERLAP` is in the claim.
+    Han is compared by bigrams (origin._grams), as the paste rule does. Lexical on purpose
+    (module note)."""
     from keepfold.semantic import QUESTION_WORDS, STOPWORDS
 
-    u, c = tokens(line) - STOPWORDS - QUESTION_WORDS, tokens(claim_text)
+    u = origin._grams(tokens(line) - STOPWORDS - QUESTION_WORDS)
+    c, words = origin._grams(tokens(claim_text)), origin._grams(words)
     shared = u & words
+    topic = {t for t in u if not _value(t)}
     return (len(shared) >= ANCHOR_MIN_SHARED and shared <= c
-            and len(u & c) / len(u) >= ANCHOR_OVERLAP)
+            and (not topic or len(topic & c) / len(topic) >= ANCHOR_OVERLAP))
 
 
 def place(hits: list[dict], words: set[str], og: Callable[[str], str], outside: Iterable[str],
