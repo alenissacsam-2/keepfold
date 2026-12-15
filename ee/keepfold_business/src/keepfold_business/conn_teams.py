@@ -44,14 +44,13 @@ live tenant) and stops at 200 teams; list the team ids for more."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from datetime import UTC, datetime, timedelta
-from html.parser import HTMLParser
 from urllib.parse import quote
 
-from keepfold_business import conn, conn_graph
+from keepfold_business import conn, conn_graph, conn_text
+from keepfold_business.conn_answer import digest_of, iso_time, json_value, load_cursor
 from keepfold_business.conn_graph import GUID_RE, Graph
 from keepfold_business.conn_sync import NotFound, SyncError
 
@@ -111,27 +110,8 @@ def _stamp(s) -> str:
     return s if isinstance(s, str) and TIME_RE.fullmatch(s) else ""
 
 
-def _time(s) -> datetime | None:
-    try:
-        t = datetime.fromisoformat(s)
-    except ValueError, TypeError:
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
-
-
 def _iso(t: datetime) -> str:
     return t.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z")
-
-
-def _json(raw: bytes):
-    try:
-        return json.loads(raw)
-    except ValueError:
-        raise SyncError("bad_answer") from None
-
-
-def _digest(*parts) -> str:
-    return hashlib.blake2b("\0".join(map(str, parts)).encode(), digest_size=16).hexdigest()
 
 
 def thread_key(team: str, chan: str, root: str) -> str | None:
@@ -143,27 +123,9 @@ def scope_of(team: str, chan: str) -> str:
     return f"chan:{team}:{chan}"
 
 
-class _Text(HTMLParser):
-    """Text of a message's HTML: tags, scripts and styles dropped; mentions keep their name."""
-
-    def __init__(self):
-        super().__init__()
-        self.bits: list[str] = []
-        self._skip = 0
-
-    def handle_starttag(self, tag, attrs):
-        if tag in ("script", "style"):
-            self._skip += 1
-        elif tag in ("p", "br", "li", "div", "h1", "h2", "h3", "tr", "blockquote"):
-            self.bits.append("\n")
-
-    def handle_endtag(self, tag):
-        if tag in ("script", "style") and self._skip:
-            self._skip -= 1
-
-    def handle_data(self, data):
-        if not self._skip:
-            self.bits.append(data)
+BLOCK_TAGS = frozenset(
+    {"p", "br", "li", "div", "h1", "h2", "h3", "tr", "blockquote"}
+)  # a line break at each
 
 
 def _plain(body) -> str:
@@ -173,13 +135,42 @@ def _plain(body) -> str:
         return ""
     if body.get("contentType") != "html":
         return body["content"].strip()
-    p = _Text()
-    try:
-        p.feed(body["content"])
-        p.close()
-    except Exception:  # noqa: BLE001  hostile markup: no text, never a crash
-        return ""
-    return re.sub(r"\n\s*\n+", "\n", re.sub(r"[ \t]+", " ", "".join(p.bits))).strip()
+    return conn_text.html_to_text(body["content"], BLOCK_TAGS)
+
+
+def _latest(m: dict) -> datetime | None:
+    """The newest modification time of a message and its embedded replies."""
+    latest = iso_time(m.get("lastModifiedDateTime"))
+    for r in m.get("replies") if isinstance(m.get("replies"), list) else []:
+        t = iso_time(r.get("lastModifiedDateTime")) if isinstance(r, dict) else None
+        latest = max(latest, t) if latest and t else latest or t
+    return latest
+
+
+def _thread_change(m: dict, lay: dict, team: str, chan: str, since: datetime) -> conn.Change | None:
+    """The change a message makes to its thread, or None when it makes none (a channel this
+    connector does not mirror, a system event, an old thread in a channel list)."""
+    ident = m.get("channelIdentity") if isinstance(m.get("channelIdentity"), dict) else {}
+    c = chan or ident.get("channelId")
+    if (chan == "" and _guid(ident.get("teamId")) != team) or (team, c) not in lay:
+        return None  # not a channel this connector mirrors (no ACL would cover it)
+    if m.get("messageType") != "message":
+        return None
+    reply = m.get("replyToId")
+    root = reply if isinstance(reply, str) else m.get("id")
+    if (
+        not isinstance(root, str)
+        or not ROOT_RE.fullmatch(root)
+        or (key := thread_key(team, c, root)) is None
+    ):
+        return None
+    gone_root = reply is None and bool(m.get("deletedDateTime"))
+    latest = _latest(m)
+    if chan and not gone_root and (latest is None or latest < since):
+        return None  # the channel list has no time filter: cut here
+    if gone_root:
+        return conn.Change(key, scope_of(team, c), deleted=True)
+    return conn.Change(key, scope_of(team, c), updated=_stamp(m.get("lastModifiedDateTime")))
 
 
 def _live(m: dict) -> bool:
@@ -188,11 +179,7 @@ def _live(m: dict) -> bool:
 
 
 def _cursor(raw) -> dict:
-    try:
-        d = json.loads(raw) if raw else {}
-    except ValueError:
-        d = {}
-    d = d if isinstance(d, dict) else {}
+    d = load_cursor(raw)
     return {
         "p": d["p"] if isinstance(d.get("p"), int) and d["p"] >= 0 else 0,
         "s": {k: v for k, v in d["s"].items() if isinstance(k, str) and isinstance(v, str)}
@@ -210,7 +197,7 @@ def _dump(st: dict) -> str:
 # ---- the connector -------------------------------------------------------------------------------
 
 
-class Teams:
+class Teams(conn_graph.GraphHooks):
     kind = "teams"
 
     def __init__(self, cfg: dict):
@@ -219,15 +206,6 @@ class Teams:
         self.teams = cfg["teams"]
         self.age = timedelta(days=cfg.get("max_age_days") or MAX_AGE_DEFAULT)
         self._lay: dict[tuple[str, str], str] | None = None  # (team, channel) -> membershipType
-
-    def hosts(self) -> tuple[str, ...]:
-        return self.g.hosts()
-
-    def auth(self, secret: bytes, http) -> dict[str, str]:
-        return self.g.auth(secret, http)
-
-    def identities(self, http) -> list[tuple[str, str, str]]:
-        return self.g.identities(http)
 
     # -- teams and channels
 
@@ -314,7 +292,7 @@ class Teams:
         else:
             rows = self._pages(http, f"{self.g.base}/teams/{team}/channels/{chan}/allMembers")
             readers = {conn.principal(self.cid, "u", o) for o in self._readers_of(http, rows)}
-        digest = _digest(kind, *sorted(readers))
+        digest = digest_of(kind, *sorted(readers))
         if digest == etag:
             raise conn.Unchanged
         return conn.Acl(scope, frozenset(readers), False, digest)
@@ -352,12 +330,12 @@ class Teams:
             return [], _dump({**st, "p": 0, "u": "", "w": ""}), False
         pos = st["p"] if st["p"] < len(streams) else 0
         sid, team, chan = streams[pos]
-        if st["u"] and _time(st["w"]) is None:
+        if st["u"] and iso_time(st["w"]) is None:
             st["u"] = ""  # a cursor that lost its sweep bound starts the stream over
         fresh = not st["u"]
         if fresh:
             now = _utcnow()
-            since = _time(st["s"].get(sid)) or now - self.age
+            since = iso_time(st["s"].get(sid)) or now - self.age
             st["w"] = _iso(now)
             st["u"] = self._first(team, chan, _iso(max(since, now - self.age)), st["w"])
         try:
@@ -370,11 +348,11 @@ class Teams:
             more = pos < len(streams)
             st["p"] = pos if more else 0
             return [], _dump(st), more
-        got = self._rows(http, team, chan, rows, _time(st["s"].get(sid)) or _utcnow() - self.age)
+        got = self._rows(http, team, chan, rows, iso_time(st["s"].get(sid)) or _utcnow() - self.age)
         if nxt:
             st["u"] = nxt
         else:
-            st["s"][sid] = _iso(_time(st["w"]) - OVERLAP)
+            st["s"][sid] = _iso(iso_time(st["w"]) - OVERLAP)
             st["u"] = st["w"] = ""
             pos += 1
         more = pos < len(streams)
@@ -392,33 +370,9 @@ class Teams:
         lay = self._layout(http)
         out: dict[str, conn.Change] = {}
         for m in rows:
-            ident = m.get("channelIdentity") if isinstance(m.get("channelIdentity"), dict) else {}
-            c = chan or ident.get("channelId")
-            if (chan == "" and _guid(ident.get("teamId")) != team) or (team, c) not in lay:
-                continue  # not a channel this connector mirrors (no ACL would cover it)
-            if m.get("messageType") != "message":
-                continue
-            reply = m.get("replyToId")
-            root = reply if isinstance(reply, str) else m.get("id")
-            if (
-                not isinstance(root, str)
-                or not ROOT_RE.fullmatch(root)
-                or (key := thread_key(team, c, root)) is None
-            ):
-                continue
-            gone_root = reply is None and bool(m.get("deletedDateTime"))
-            latest = _time(m.get("lastModifiedDateTime"))
-            for r in m.get("replies") if isinstance(m.get("replies"), list) else []:
-                t = _time(r.get("lastModifiedDateTime")) if isinstance(r, dict) else None
-                latest = max(latest, t) if latest and t else latest or t
-            if chan and not gone_root and (latest is None or latest < since):
-                continue  # the channel list has no time filter: cut here
-            if gone_root:
-                out[key] = conn.Change(key, scope_of(team, c), deleted=True)
-            elif not (key in out and out[key].deleted):
-                out[key] = conn.Change(
-                    key, scope_of(team, c), updated=_stamp(m.get("lastModifiedDateTime"))
-                )
+            ch = _thread_change(m, lay, team, chan, since)
+            if ch is not None and (ch.deleted or not (ch.key in out and out[ch.key].deleted)):
+                out[ch.key] = ch
         return [out[k] for k in sorted(out)]
 
     # -- one item
@@ -429,7 +383,7 @@ class Teams:
             return None
         team, chan, root = m[1], m[2], m[3]
         base = f"{self.g.base}/teams/{team}/channels/{chan}/messages/{root}"
-        msg = _json(self.g.get(http, base)[2])  # a 404 is the framework's "gone"
+        msg = json_value(self.g.get(http, base)[2])  # a 404 is the framework's "gone"
         if not isinstance(msg, dict) or not _live(msg) or msg.get("replyToId"):
             return None  # a deleted root, a system event or a reply is no item
         replies = [
@@ -500,7 +454,7 @@ class Teams:
             ):
                 continue
             stamps = [
-                _time(x.get("lastModifiedDateTime"))
+                iso_time(x.get("lastModifiedDateTime"))
                 for x in [r, *(r.get("replies") or [])]
                 if isinstance(x, dict)
             ]
