@@ -51,7 +51,6 @@ framework's, bound to `hosts()`."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from collections.abc import Callable
@@ -60,7 +59,8 @@ from typing import NamedTuple
 from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit
 
 from keepfold_business import conn
-from keepfold_business.conn_sync import Denied, SyncError
+from keepfold_business.conn_answer import json_value, rows_of
+from keepfold_business.conn_sync import Denied, SyncError, secret_digest
 
 API_HOST, AUTH_HOST = "api.atlassian.com", "auth.atlassian.com"
 TOKEN_URL = f"https://{AUTH_HOST}/oauth/token"
@@ -77,6 +77,7 @@ ORG_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 SECRET_RE = re.compile(r"[\x21-\x7e]{1,4096}")  # printable ASCII, no space: header- and form-safe
 PATH_RE = re.compile(r"/[A-Za-z0-9._~%@:=+/-]{1,400}")
 GROUP_RE = re.compile(r"[A-Za-z0-9._:-]{1,128}")
+ID_RE = re.compile(r"[0-9]{1,18}")  # a Confluence or Jira numeric id
 CURSOR_RE = re.compile(r"[A-Za-z0-9_.~=%-]{1,512}")  # a bare next-page cursor (the admin API)
 
 # (start parameter, limit parameter) of the two offset-paged APIs
@@ -167,6 +168,25 @@ def account_id(ext: str) -> str:
     return ext.replace(".", ":")
 
 
+def numeric_id(v) -> str | None:
+    """An Atlassian numeric id (an int or its decimal text) as text, else None."""
+    v = str(v) if isinstance(v, int) and not isinstance(v, bool) else v
+    return v if isinstance(v, str) and ID_RE.fullmatch(v) else None
+
+
+def group_ext(v) -> str | None:
+    """A group id as an ext, or None (such a group is left out: only less is granted)."""
+    return v if isinstance(v, str) and GROUP_RE.fullmatch(v) and conn.EXT_RE.fullmatch(v) else None
+
+
+def user_ext(v) -> str | None:
+    """An accountId as an ext, or None when it has none (such a user is left out)."""
+    try:
+        return account_ext(v)
+    except ValueError:
+        return None
+
+
 def seg(value) -> str:
     """One path segment from an upstream id: percent-encoded, never `.` or `..` or empty."""
     if not isinstance(value, str) or value in ("", ".", ".."):
@@ -177,18 +197,35 @@ def seg(value) -> str:
 # ---- small parsers ----------------------------------------------------------
 
 
-def _json(raw: bytes):
-    try:
-        return json.loads(raw)
-    except ValueError:
-        raise SyncError("bad_answer") from None
-
-
-def _rows(d, key: str) -> list[dict]:
-    rows = d.get(key) if isinstance(d, dict) else None
-    if not isinstance(rows, list) or not all(isinstance(x, dict) for x in rows):
-        raise SyncError("bad_answer")
-    return rows
+def _buy_token(http, cred: Cred) -> tuple[str, int]:
+    """Exchange the client credentials for a bearer token: (token, lifetime in seconds)."""
+    body = urlencode(
+        {
+            "grant_type": "client_credentials",
+            "client_id": cred.client_id,
+            "client_secret": cred.client_secret,
+        }
+    ).encode()
+    _, _, raw = http(
+        TOKEN_URL,
+        method="POST",
+        body=body,
+        auth=False,
+        headers={**ACCEPT, "Content-Type": "application/x-www-form-urlencoded"},
+    )
+    d = json_value(raw)
+    token = d.get("access_token") if isinstance(d, dict) else None
+    kind = d.get("token_type", "Bearer") if isinstance(d, dict) else None
+    life = d.get("expires_in") if isinstance(d, dict) else None
+    if (
+        not isinstance(token, str)
+        or not SECRET_RE.fullmatch(token)
+        or not (isinstance(kind, str) and kind.lower() == "bearer")
+    ):
+        raise Denied("bad_token")  # the length of a token is never assumed
+    if isinstance(life, int) and not isinstance(life, bool) and life > 0:
+        return token, life
+    return token, int(TOKEN_LIFE.total_seconds())
 
 
 def _link(d: dict):
@@ -223,39 +260,11 @@ class Atlassian:
         holds a hash of the credential, so a rotated secret buys a new token at once."""
         cred = parse_credential(secret)
         self._client, self._org_key = cred.client_id, cred.org_key
-        fp, now = hashlib.blake2b(secret, digest_size=16).digest(), _utcnow()
+        fp, now = secret_digest(secret), _utcnow()
         hit = _TOKENS.get(cred.client_id)
         if not (hit and hit[0] == fp and now < hit[2]):
             _TOKENS.pop(cred.client_id, None)
-            body = urlencode(
-                {
-                    "grant_type": "client_credentials",
-                    "client_id": cred.client_id,
-                    "client_secret": cred.client_secret,
-                }
-            ).encode()
-            _, _, raw = http(
-                TOKEN_URL,
-                method="POST",
-                body=body,
-                auth=False,
-                headers={**ACCEPT, "Content-Type": "application/x-www-form-urlencoded"},
-            )
-            d = _json(raw)
-            token = d.get("access_token") if isinstance(d, dict) else None
-            kind = d.get("token_type", "Bearer") if isinstance(d, dict) else None
-            life = d.get("expires_in") if isinstance(d, dict) else None
-            if (
-                not isinstance(token, str)
-                or not SECRET_RE.fullmatch(token)
-                or not (isinstance(kind, str) and kind.lower() == "bearer")
-            ):
-                raise Denied("bad_token")  # the length of a token is never assumed
-            secs = (
-                life
-                if isinstance(life, int) and not isinstance(life, bool) and life > 0
-                else int(TOKEN_LIFE.total_seconds())
-            )
+            token, secs = _buy_token(http, cred)
             until = now + min(timedelta(seconds=secs), TOKEN_LIFE) - TOKEN_MARGIN
             hit = (fp, token, until)
             if until > now:
@@ -277,7 +286,7 @@ class Atlassian:
             except Denied:
                 _TOKENS.pop(self._client or "", None)
                 raise
-        return _json(raw)
+        return json_value(raw)
 
     # -- calls and paging
 
@@ -314,7 +323,7 @@ class Atlassian:
                 raise SyncError("bad_link")
             seen.add(url)
             d = self._call(http, url, org=org)
-            out += _rows(d, key)
+            out += rows_of(d, key)
             if (link := _link(d)) is None:
                 return out
             url = self._follow(link, url, "" if org else self.root)
@@ -347,7 +356,7 @@ class Atlassian:
         out, start = [], 0
         for _ in range(MAX_PAGES):
             d = self.get(http, path, {**(params or {}), start_p: start, limit_p: LIST_PER})
-            rows = _rows(d, key)
+            rows = rows_of(d, key)
             out += rows
             if not rows or d.get("isLast") is True:
                 return out
