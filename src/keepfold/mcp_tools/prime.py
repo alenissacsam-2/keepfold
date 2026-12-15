@@ -430,8 +430,7 @@ class PrimeTools:
         """G4: prime.playbooks under this client's profile."""
         return prime.playbooks(self.vault, prompt, hits, notes, mute, self._scopes(), evs,
                                self.sessions.client, lesson_health.cached(self.log.view()),
-                               self.index.memo("playbook_ids", lambda: prime.playbook_ids(
-                                   self.index._notes)))
+                               list(self.index.playbook_scopes))
 
     def keepfold_as_me(self, task: str, audience: str, act: str | None = None,
                      channel: str | None = None, ctx: Context | None = None) -> dict[str, Any]:
