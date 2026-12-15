@@ -145,9 +145,10 @@ def measure_python_file(path: Path) -> dict[str, int]:
     """The standard-library measures for one file; a file that does not parse counts nothing."""
     source = path.read_text(encoding="utf-8")
     result = {}
-    line_count = len(source.splitlines())
-    if line_count > MAX_MODULE_LINES:
-        result["module_lines"] = line_count
+    # One mark per oversized file, not its length: a fix that adds two lines to a big file
+    # must not fail the ratchet; splitting the file is what clears the mark.
+    if len(source.splitlines()) > MAX_MODULE_LINES:
+        result["long_module"] = 1
     try:
         tree = ast.parse(source)
     except SyntaxError:

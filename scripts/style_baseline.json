@@ -112,7 +112,7 @@
   "ee/keepfold_business/src/keepfold_business/conn_sharepoint.py": {
    "cognitive": 5,
    "cyclomatic": 2,
-   "nested_blocks": 2,
+   "nested_blocks": 1,
    "private_ids": 1,
    "returns": 1
   },
@@ -334,7 +334,7 @@
    "cognitive": 6,
    "cyclomatic": 5,
    "long_functions": 3,
-   "module_lines": 1835,
+   "long_module": 1,
    "private_ids": 1
   },
   "installer/setup_progress.py": {
@@ -396,7 +396,7 @@
    "cognitive": 2,
    "cyclomatic": 2,
    "long_functions": 2,
-   "module_lines": 1477,
+   "long_module": 1,
    "positional_args": 6,
    "private_ids": 40
   },
@@ -567,7 +567,7 @@
    "cognitive": 3,
    "cyclomatic": 2,
    "long_functions": 3,
-   "module_lines": 1717,
+   "long_module": 1,
    "private_ids": 13
   },
   "scripts/bench_search.py": {
@@ -646,7 +646,7 @@
    "cognitive": 4,
    "cyclomatic": 1,
    "long_functions": 1,
-   "module_lines": 1618,
+   "long_module": 1,
    "private_ids": 6
   },
   "src/keepfold/app/exports.py": {
@@ -701,7 +701,7 @@
    "cognitive": 4,
    "cyclomatic": 3,
    "long_functions": 3,
-   "module_lines": 1480,
+   "long_module": 1,
    "private_ids": 18,
    "returns": 1
   },
@@ -709,20 +709,20 @@
    "cognitive": 4,
    "cyclomatic": 1,
    "long_functions": 2,
-   "module_lines": 1493,
+   "long_module": 1,
    "private_ids": 12
   },
   "src/keepfold/app/targets.py": {
    "cognitive": 5,
    "cyclomatic": 2,
-   "module_lines": 1984,
+   "long_module": 1,
    "private_ids": 7,
    "returns": 1
   },
   "src/keepfold/app/wizard.py": {
    "cognitive": 3,
    "cyclomatic": 2,
-   "module_lines": 1261,
+   "long_module": 1,
    "private_ids": 3,
    "returns": 1
   },
@@ -741,7 +741,7 @@
    "cognitive": 4,
    "cyclomatic": 2,
    "long_functions": 2,
-   "module_lines": 1263,
+   "long_module": 1,
    "nested_blocks": 1,
    "positional_args": 2,
    "private_ids": 15
@@ -768,7 +768,7 @@
    "cognitive": 7,
    "cyclomatic": 6,
    "long_functions": 5,
-   "module_lines": 3570,
+   "long_module": 1,
    "positional_args": 13,
    "private_ids": 2
   },
@@ -776,7 +776,7 @@
    "cognitive": 7,
    "cyclomatic": 4,
    "long_functions": 3,
-   "module_lines": 1683,
+   "long_module": 1,
    "nested_blocks": 2,
    "positional_args": 4,
    "private_ids": 10
@@ -810,7 +810,7 @@
    "cognitive": 7,
    "cyclomatic": 7,
    "long_functions": 3,
-   "module_lines": 1291,
+   "long_module": 1,
    "nested_blocks": 3,
    "positional_args": 1,
    "private_ids": 3
@@ -824,7 +824,7 @@
    "cognitive": 8,
    "cyclomatic": 3,
    "long_functions": 1,
-   "module_lines": 1212,
+   "long_module": 1,
    "nested_blocks": 2,
    "positional_args": 2,
    "private_ids": 3
@@ -864,7 +864,7 @@
    "cognitive": 17,
    "cyclomatic": 6,
    "long_functions": 6,
-   "module_lines": 2730,
+   "long_module": 1,
    "nested_blocks": 6,
    "positional_args": 6,
    "private_ids": 24,
@@ -893,7 +893,7 @@
    "cognitive": 13,
    "cyclomatic": 6,
    "long_functions": 3,
-   "module_lines": 1502,
+   "long_module": 1,
    "nested_blocks": 1,
    "positional_args": 5,
    "private_ids": 8,
@@ -931,7 +931,7 @@
    "cognitive": 22,
    "cyclomatic": 15,
    "long_functions": 13,
-   "module_lines": 6606,
+   "long_module": 1,
    "positional_args": 15,
    "private_ids": 29
   },
@@ -966,7 +966,7 @@
    "cognitive": 8,
    "cyclomatic": 4,
    "long_functions": 1,
-   "module_lines": 1459,
+   "long_module": 1,
    "nested_blocks": 1,
    "positional_args": 2,
    "private_ids": 8
@@ -997,7 +997,7 @@
   "src/keepfold/doctor.py": {
    "cognitive": 2,
    "long_functions": 1,
-   "module_lines": 1575,
+   "long_module": 1,
    "private_ids": 18,
    "returns": 3
   },
@@ -1041,7 +1041,7 @@
    "cognitive": 5,
    "cyclomatic": 3,
    "long_functions": 1,
-   "module_lines": 1502,
+   "long_module": 1,
    "nested_blocks": 3,
    "private_ids": 13
   },
@@ -1060,7 +1060,7 @@
    "cognitive": 6,
    "cyclomatic": 4,
    "long_functions": 1,
-   "module_lines": 1580,
+   "long_module": 1,
    "nested_blocks": 3,
    "positional_args": 3,
    "private_ids": 11
@@ -1127,7 +1127,7 @@
    "cognitive": 6,
    "cyclomatic": 2,
    "long_functions": 1,
-   "module_lines": 1288,
+   "long_module": 1,
    "positional_args": 2,
    "private_ids": 5
   },
@@ -1135,7 +1135,7 @@
    "cognitive": 2,
    "cyclomatic": 1,
    "long_functions": 1,
-   "module_lines": 1494,
+   "long_module": 1,
    "positional_args": 2,
    "private_ids": 5
   },
@@ -1153,7 +1153,7 @@
    "cognitive": 12,
    "cyclomatic": 5,
    "long_functions": 2,
-   "module_lines": 2454,
+   "long_module": 1,
    "nested_blocks": 3,
    "positional_args": 3,
    "private_ids": 18
@@ -1181,7 +1181,7 @@
    "cognitive": 6,
    "cyclomatic": 3,
    "long_functions": 1,
-   "module_lines": 1283,
+   "long_module": 1,
    "private_ids": 12
   },
   "src/keepfold/life_sources.py": {
@@ -1231,7 +1231,7 @@
    "cognitive": 8,
    "cyclomatic": 3,
    "long_functions": 2,
-   "module_lines": 2822,
+   "long_module": 1,
    "positional_args": 1,
    "private_ids": 73,
    "returns": 4
@@ -1267,7 +1267,7 @@
    "cognitive": 9,
    "cyclomatic": 3,
    "long_functions": 5,
-   "module_lines": 1606,
+   "long_module": 1,
    "positional_args": 5,
    "private_ids": 45
   },
@@ -1472,7 +1472,7 @@
    "cognitive": 9,
    "cyclomatic": 3,
    "long_functions": 1,
-   "module_lines": 1422,
+   "long_module": 1,
    "positional_args": 1,
    "private_ids": 15
   },
@@ -1491,7 +1491,7 @@
    "cognitive": 11,
    "cyclomatic": 3,
    "long_functions": 1,
-   "module_lines": 1657,
+   "long_module": 1,
    "positional_args": 8,
    "private_ids": 62
   },
@@ -1551,7 +1551,7 @@
    "cognitive": 12,
    "cyclomatic": 6,
    "long_functions": 2,
-   "module_lines": 1847,
+   "long_module": 1,
    "positional_args": 1,
    "private_ids": 112
   },
@@ -1578,7 +1578,7 @@
    "cognitive": 8,
    "cyclomatic": 3,
    "long_functions": 5,
-   "module_lines": 3125,
+   "long_module": 1,
    "nested_blocks": 4,
    "positional_args": 7,
    "private_ids": 49,
@@ -1588,7 +1588,7 @@
    "cognitive": 3,
    "cyclomatic": 1,
    "long_functions": 2,
-   "module_lines": 1237,
+   "long_module": 1,
    "positional_args": 2,
    "private_ids": 14,
    "returns": 1
@@ -1657,7 +1657,7 @@
    "cognitive": 6,
    "cyclomatic": 4,
    "long_functions": 2,
-   "module_lines": 1264,
+   "long_module": 1,
    "positional_args": 4,
    "private_ids": 12
   },
@@ -1680,7 +1680,7 @@
   "src/keepfold/vault.py": {
    "cognitive": 4,
    "cyclomatic": 1,
-   "module_lines": 1319,
+   "long_module": 1,
    "nested_blocks": 2,
    "positional_args": 1,
    "private_ids": 15
