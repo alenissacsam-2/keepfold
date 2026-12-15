@@ -109,28 +109,33 @@ for _m in _MODULES:
 assert not _OWNER.keys() & {m.__name__.rpartition(".")[2] for m in _MODULES}
 
 
-def __getattr__(name: str):
-    if name in _LIVE:
-        return getattr(_LIVE[name], name)
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
-
 class _Package(types.ModuleType):
+    """The package's module class: a write or delete of a public name goes to its owner too.
+    The names in `_LIVE` are properties that read and write the owner alone."""
+
     def __setattr__(self, name: str, value) -> None:
         owner = _OWNER.get(name)
-        if owner is not None:
+        if owner is not None and name not in _LIVE:
             setattr(owner, name, value)
-            if name in _LIVE:
-                return
         super().__setattr__(name, value)
 
     def __delattr__(self, name: str) -> None:  # mock.patch's exit deletes, then sets the old value
         owner = _OWNER.get(name)
-        if owner is not None:
+        if owner is not None and name not in _LIVE:
             delattr(owner, name)
-            if name in _LIVE:
-                return
         super().__delattr__(name)
 
 
+def _live_name(name: str, owner: types.ModuleType) -> property:
+    """A property reading `owner.name` live. It has a setter and a deleter, so pytest's
+    monkeypatch sees a data descriptor and restores the value by setting it back."""
+    return property(
+        lambda self: getattr(owner, name),
+        lambda self, value: setattr(owner, name, value),
+        lambda self: delattr(owner, name),
+    )
+
+
+for _name, _owner in _LIVE.items():
+    setattr(_Package, _name, _live_name(_name, _owner))
 sys.modules[__name__].__class__ = _Package
