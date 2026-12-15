@@ -141,3 +141,68 @@ markers = ["slow: takes over ~10 s (deselect with -m 'not slow')",
            "perf: a timing benchmark; skipped under -n, run alone with -m perf",
            "team_gate: the ee leak gate and threat tests (G1)",
            "first_run: the web tests' live app keeps its first-run state (the welcome guide opens by itself)"]
+
+[tool.importlinter]
+root_package = "keepfold"
+include_external_packages = false
+
+[[tool.importlinter.contracts]]
+name = "The core never imports an interface"
+type = "forbidden"
+source_modules = ["keepfold.*"]
+allow_indirect_imports = true
+forbidden_modules = [
+    "keepfold.cli",
+    "keepfold.app",
+    "keepfold.mcp_server",
+    "keepfold.mcp_tools",
+    "keepfold.dashboard",
+]
+ignore_imports = [
+    # the interfaces may import anything, each other included
+    "keepfold.cli -> keepfold.**",
+    "keepfold.app.** -> keepfold.**",
+    "keepfold.mcp_server -> keepfold.**",
+    "keepfold.mcp_tools -> keepfold.**",
+    "keepfold.mcp_tools.** -> keepfold.**",
+    "keepfold.dashboard -> keepfold.**",
+    # the breaks that exist today, to be moved out of the interfaces and deleted from here
+    "keepfold.agent_eval -> keepfold.app.targets",
+    "keepfold.agent_eval -> keepfold.mcp_server",
+    "keepfold.agent_text -> keepfold.mcp_server",
+    "keepfold.agent_text -> keepfold.mcp_tools.add",
+    "keepfold.brain_mcp -> keepfold.mcp_server",
+    "keepfold.brainmap -> keepfold.dashboard",
+    "keepfold.clients -> keepfold.app.bundle",
+    "keepfold.correct -> keepfold.mcp_server",
+    "keepfold.diagnostics -> keepfold.app.status",
+    "keepfold.diagnostics -> keepfold.cli",
+    "keepfold.doctor -> keepfold.app.targets",
+    "keepfold.doctor -> keepfold.cli",
+    "keepfold.fact_harvest -> keepfold.mcp_server",
+    "keepfold.forget -> keepfold.app.targets",
+    "keepfold.hermes_import -> keepfold.app.targets",
+    "keepfold.home -> keepfold.dashboard",
+    "keepfold.loop_eval -> keepfold.mcp_server",
+    "keepfold.mcp_proxy -> keepfold.mcp_server",
+    "keepfold.migrate -> keepfold.app.targets",
+    "keepfold.migrations -> keepfold.cli",
+    "keepfold.migrations -> keepfold.dashboard",
+    "keepfold.more_sources -> keepfold.app.bundle",
+    "keepfold.page_history -> keepfold.cli",
+    "keepfold.prefetch -> keepfold.mcp_server",
+    "keepfold.redteam -> keepfold.app.exports",
+    "keepfold.redteam -> keepfold.app.server",
+    "keepfold.redteam -> keepfold.cli",
+    "keepfold.redteam -> keepfold.dashboard",
+    "keepfold.redteam -> keepfold.mcp_server",
+    "keepfold.session -> keepfold.app.targets",
+    "keepfold.sync_resolve -> keepfold.cli",
+    "keepfold.tags -> keepfold.mcp_server",
+    "keepfold.taint -> keepfold.cli",
+    "keepfold.taint -> keepfold.mcp_server",
+    "keepfold.tonight -> keepfold.dashboard",
+    "keepfold.update -> keepfold.app.bundle",
+    "keepfold.voice -> keepfold.mcp_server",
+    "keepfold.xray -> keepfold.mcp_server",
+]
