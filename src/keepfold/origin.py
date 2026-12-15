@@ -105,8 +105,9 @@ def page(n: dict, id: str = "", ai: frozenset[str] | set[str] = frozenset()) -> 
     if id in ai:
         return AI
     if n["kind"] == "resource":
-        head = n["body"][:600]
-        if (t := _TIMELINE.search(n["body"])) and _CHAT_SRC.search(t[0]):
+        body = n["body"]  # one read: a lazy row costs a query per `n["body"]`
+        head = body[:600]
+        if (t := _TIMELINE.search(body)) and _CHAT_SRC.search(t[0]):
             return CHAT
         if _WEB.search(head):
             return WEB
