@@ -291,7 +291,8 @@ def _chat(*turns):
 
 
 def test_a_chat_line_with_the_date_a_later_change_dropped_is_flagged():
-    notes = _chat(("2026-04-20", ["I will travel to Maplebrook on 3 July, it will be a short trip."]),
+    notes = _chat(("2026-04-20", ["I will travel to Maplebrook on 3 July, it will be a short "
+                                  "trip."]),
                   ("2026-05-25", ["I booked a hotel for the trip, check-in is on 3rd of July."]),
                   ("2026-06-15", ["The trip to Maplebrook has been postponed, I now leave on "
                                   "July 11."]))

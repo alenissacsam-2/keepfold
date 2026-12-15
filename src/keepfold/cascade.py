@@ -443,7 +443,7 @@ def _name_keys(found: set[str]) -> frozenset:
 
 
 def _enough(ks, gs, okeys, ograms, nkeys, ngrams) -> bool:
-    """The pair shares at least SHARE of the shorter line's subject (words by sound, Han bigrams)."""
+    """The pair shares at least SHARE of the shorter line's subject (sound keys, Han bigrams)."""
     oh, nh = len(okeys) + len(ograms), len(nkeys) + len(ngrams)
     if not (ks or gs) or not oh or not nh:
         return False
@@ -496,7 +496,7 @@ def _terms(keys, grams):
 
 class _Index:
     """The lines by the terms of their subject, and (made on first use) by date month, word and
-    Han bigram: where a comparison starts, so a change line meets only the lines that could match."""
+    Han bigram: where a comparison starts, so a change line meets only lines that could match."""
 
     def __init__(self, lines: list[Line]):
         self.lines = lines
@@ -518,7 +518,7 @@ class _Index:
         return self._months.get(m, [])
 
     def saying(self, name: str) -> list[int]:
-        """The lines that may say `name` (every whole word of it, or its first two Han characters)."""
+        """The lines that may say `name` (all its words, or its first two Han characters)."""
         if _HAN.fullmatch(name):
             if self._hans is None:
                 self._hans = defaultdict(set)
@@ -600,7 +600,8 @@ def chat_pages(notes: dict) -> dict[str, list[tuple[str, str, str]]]:
                 detail = c.gone[0].shown
             elif c.names and (nm := shared(o.text, set(c.names), d.text)):
                 detail = nm
-            elif c.gone and d.dates and (_near_keys(d.keys, frozenset(c.keys)) or d.grams & c.grams):
+            elif c.gone and d.dates and (
+                    _near_keys(d.keys, frozenset(c.keys)) or d.grams & c.grams):
                 detail = c.gone[0].shown
             if detail:
                 out.setdefault(d.pid, []).append((f"[[{n.pid}]] changed it", detail, d.text))

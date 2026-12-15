@@ -1245,12 +1245,15 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
             self.vault, local_day(self._now()), self.sessions.client)
         return prime_specs.cached_held(view, ctx) | prime_specs.cached_cross_app(view, ctx)
 
-    def _cascade(self, evs: list[dict] | None = None) -> dict[str, tuple[str, str]]:
+    def _cascade(self, evs: list[dict] | None = None,
+                 query: str | None = None) -> dict[str, tuple[str, str]]:
         """cascade.pages over the index (refreshed by the caller) and the log: {page id: (why,
         detail)} of the pages resting on a changed premise. One fold per change: a K memo (R72)
         of the kinds it reads, kept while the index generation, the day, the client and the
         pages it reads stay the same. `evs`: the caller's read of the log, no longer needed
-        (the fold reads the View)."""
+        (the fold reads the View). `query`: the question being answered; with it a chat page is
+        also flagged where a line of the user's own rests on a statement a later one changed
+        (cascade.chat_pages), for a question about that line only. Without it no chat flag."""
         view = self.log.view()
         ctx = review.guard_ctx(prime.fold_ctx(
             self.vault, local_day(self._now()), self.sessions.client, self.index.gen, self._uid),
@@ -1270,7 +1273,26 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
                 self.__dict__.setdefault("_contra_memo", {}),
                 lambda j: access.scope_kind(scopes, notes.get(j, {}).get("kind", ""))).items():
             out.setdefault(i, f)
+        if query and (query := query.strip()):
+            for i, fs in self._chat_flags().items():
+                if i not in out and i in notes and (keep := [f for f in fs if cascade.meets(
+                        query, f[2]) and all(access.scope_kind(scopes, notes.get(j, {}).get(
+                            "kind", "")) for j in re.findall(r"\[\[([^\]]+)\]\]", f[0]))]):
+                    out[i] = keep[0][:2]
         return out
+
+    def _chat_flags(self) -> dict[str, list[tuple[str, str, str]]]:
+        """cascade.chat_pages over the index, once per index generation. Kept with the vault's
+        root in the key, so two vaults in one process (whatever their generations) never share
+        a result. A pure fold over the pages: it reads no event."""
+        memo, key = self.__dict__.setdefault("_chat_memo", {}), (
+            str(self.vault.root), self.index.gen)
+        if memo.get("key") != key:
+            found = cascade.chat_pages(self.index._notes)
+            memo.update(key=key, flags=found)
+            chats = sum("**Me:**" in (n.get("body") or "") for n in self.index._notes.values())
+            logging.getLogger(__name__).debug("chat flags: %d of %d chat pages", len(found), chats)
+        return memo["flags"]
 
     def _cascade_fold(self, evs: list[dict], view) -> dict[str, tuple[str, str]]:
         """cascade.pages for every client: _cascade keeps it and filters it by scope. `evs`: the
