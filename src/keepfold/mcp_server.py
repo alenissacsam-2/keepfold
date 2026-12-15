@@ -1289,9 +1289,9 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         """cascade.chat_pages over the index, once per index generation and vault
         (cascade.ChatFlags: in the read for a small vault, in a background thread for a big one,
         serving the last result meanwhile). A pure fold over the pages: it reads no event."""
-        cf = self.__dict__.get("_chat")
+        cf = self.__dict__.get("_chat_flags_memo")  # not "_chat": that is the live chat log
         if cf is None or cf.index is not self.index:
-            cf = self.__dict__["_chat"] = cascade.ChatFlags(self.index, self.vault.root)
+            cf = self.__dict__["_chat_flags_memo"] = cascade.ChatFlags(self.index, self.vault.root)
             self.index._store.add_helper(cf)  # a release of the store ends its thread
         return cf.get()
 
