@@ -23,9 +23,13 @@ chat-page fold imports keepfold.implicit and keepfold.origin inside its function
 from __future__ import annotations
 
 import functools
+import heapq
 import re
 import sys
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
+from collections.abc import Iterator
+from itertools import groupby
 from typing import NamedTuple
 
 # the version of `guess`'s rule, recorded with each guess (change.rests.rule); `pages` trusts
@@ -337,6 +341,7 @@ def line(flag: tuple[str, str] | None) -> str:
 # subject word, a name) can pair; the query gate (`meets`) is what keeps that from showing.
 
 MAX_SENTENCE = 400
+MAX_OLDER = 8  # earlier lines one change line is paired with: the latest that qualify
 SHARE = 0.5  # of the shorter line's subject that the two lines of a pair share
 _SENT = re.compile(r"(?<=[.!?。！？।])\s*|\n+")
 _CHAT_WORD = re.compile(r"[^\W_]+(?:[\u0900-\u0dff\u200c\u200d]+[^\W_]*)*")
@@ -401,6 +406,17 @@ def _facts(text: str) -> tuple:
             *_subject(text), implicit.is_update(text))
 
 
+_PLAIN = re.compile(r"[A-Z][A-Za-z]")
+
+
+def _plain(text: str) -> bool:
+    """A Latin line with no digit and no capital past its first letter holds no date and no name
+    that counts (names() needs a capital or a number there, and a Latin name needs a capital): it
+    is no old line, change, or dependent by date, so its facts are not read. It can still say a
+    name a change dropped (shared() reads the text)."""
+    return text.isascii() and not any(c.isdigit() for c in text) and not _PLAIN.search(text, 1)
+
+
 def chat_lines(notes: dict) -> list[Line]:
     """The dated sentences the user said in the chat pages of `notes` ({id: {body, ...}}), oldest
     first (a page's own order for one turn)."""
@@ -417,14 +433,38 @@ def chat_lines(notes: dict) -> list[Line]:
                 for sent in _SENT.split(turn.removeprefix("**Me:**")):
                     sent = sent.strip()
                     if sent and not sent.endswith(("?", "？")) and len(sent) <= MAX_SENTENCE:
-                        out.append(Line(pid, (m[1], m[2]), sent, *_facts(sent)))
+                        facts = ((" ".join(_CHAT_WORD.findall(sent.casefold())), (), frozenset(),
+                                  frozenset(), frozenset(), False) if _plain(sent)
+                                 else _facts(sent))
+                        out.append(Line(pid, (m[1], m[2]), sent, *facts))
     return sorted(out, key=lambda x: x.at)  # stable: a page's own order stays for one turn
 
 
-def _near_keys(a, b) -> list:
-    """`a`'s words (sound keys) that `b` says too, with endings apart (പരീക്ഷ, പരീക്ഷയ്ക്ക്)."""
+def _terms(keys, grams=()):
+    """The index terms of a subject: each word's sound keys, their consonants and the first three
+    consonants, and each Han bigram. Two words match (an equal key, equal consonants, or three
+    alike at the start of longer ones: implicit._near, so പരീക്ഷ meets പരീക്ഷയ്ക്ക്) exactly when
+    they share a term."""
     from keepfold import implicit
-    return [x for x in a if any(x & y or implicit._near(x, y) for y in b)]
+    for k in keys:
+        for x in k:
+            yield x
+            if c := implicit._consonants(x):
+                yield "c:" + c
+                if len(c) >= 3:
+                    yield "p:" + c[:3]
+    yield from grams
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def _term_set(keys: frozenset) -> frozenset:
+    return frozenset(_terms(keys))
+
+
+def _near_keys(a, b) -> list:
+    """`a`'s words (sound keys) that the set of words `b` says too, with endings apart."""
+    bt = _term_set(frozenset(b))
+    return [x for x in a if not bt.isdisjoint(_term_set(frozenset((x,))))]
 
 
 def _latin(text: str) -> bool:
@@ -463,7 +503,8 @@ def _pair(o: Line, n: Line) -> Change | None:
         return Change(o, n, gone, frozenset(), tuple(ks), gs)
     if o.dates:
         return None
-    gone, new = _real(o.text, dropped(o.text, n.text)), _real(n.text, dropped(n.text, o.text))
+    gone = _real(o.text, {x for x in o.names if not _has(n.text, x)})
+    new = _real(n.text, {x for x in n.names if not _has(o.text, x)})
     if not gone or not new:
         return None
     # value words (a dropped or a new name) leave the subject; a word both lines say stays
@@ -479,43 +520,60 @@ def _pair(o: Line, n: Line) -> Change | None:
     return Change(o, n, (), frozenset(gone), tuple(ks), gs)
 
 
-def _terms(keys, grams):
-    """The index terms of a subject: each word's sound keys, their consonants and the first three
-    consonants, and each Han bigram. Two subjects that match (equal key, equal consonants, three
-    alike at the start of longer ones) share a term, so a lookup is a superset of the matches."""
-    from keepfold import implicit
-    for k in keys:
-        for x in k:
-            yield x
-            if c := implicit._consonants(x):
-                yield "c:" + c
-                if len(c) >= 3:
-                    yield "p:" + c[:3]
-    yield from grams
-
-
 class _Index:
     """The lines by the terms of their subject, and (made on first use) by date month, word and
     Han bigram: where a comparison starts, so a change line meets only lines that could match."""
 
     def __init__(self, lines: list[Line]):
         self.lines = lines
-        self.terms: dict[str, list[int]] = defaultdict(list)
+        # all lines, the lines with a date, and the lines with a name and no date: the three
+        # kinds of old line and dependent a change can meet
+        self.pools = {"": defaultdict(list), "dated": defaultdict(list), "named": defaultdict(list)}
         for i, x in enumerate(lines):
             for t in set(_terms(x.keys, x.grams)):
-                self.terms[t].append(i)
-        self._months = self._words = self._hans = None
+                self.pools[""][t].append(i)
+                if x.dates:
+                    self.pools["dated"][t].append(i)
+                elif x.names:
+                    self.pools["named"][t].append(i)
+        self._months = self._days = self._words = self._hans = None
 
-    def sharing(self, keys, grams) -> set[int]:
-        return {i for t in set(_terms(keys, grams)) for i in self.terms.get(t, ())}
+    def sharing(self, keys, grams, among: str = "") -> set[int]:
+        """The lines (of the pool `among`) that share a term with the words and bigrams."""
+        pool = self.pools[among]
+        return {i for t in set(_terms(keys, grams)) for i in pool.get(t, ())}
 
-    def month(self, m: int) -> list[int]:
+    def older(self, n: Line, pool: str, before: int):
+        """(index, shared) of each line before index `before` of `pool` that shares a term with a
+        word or a Han bigram of `n`, latest first; shared: how many of those words and bigrams.
+        Lazy, so a caller that stops early reads only the latest lines."""
+        pool = self.pools[pool]
+
+        def unit(terms) -> Iterator[int]:  # one word or bigram: its lines, latest first
+            lists = [lst for t in terms if (lst := pool.get(t))]
+            down = (map(lst.__getitem__, range(bisect_left(lst, before) - 1, -1, -1))
+                    for lst in lists)
+            return (i for i, _ in groupby(heapq.merge(*down, reverse=True)))
+
+        units = [unit(set(_terms((k,), ()))) for k in n.keys]
+        units += [unit(set(_terms((), (g,)))) for g in n.grams]
+        for i, same in groupby(heapq.merge(*units, reverse=True)):
+            yield i, sum(1 for _ in same)
+
+    def on_day(self, g) -> list[int]:
+        """The lines (in order) with a date that may be date `g`: its month, and its day when
+        both say one (implicit._same_key then decides on the year)."""
         if self._months is None:
-            self._months = defaultdict(list)
+            self._months, self._days = defaultdict(list), defaultdict(list)
             for i, x in enumerate(self.lines):
-                for m2 in {d.key[1] for d in x.dates}:
-                    self._months[m2].append(i)
-        return self._months.get(m, [])
+                for m in {d.key[1] for d in x.dates}:
+                    self._months[m].append(i)
+                for md in {d.key[1:] for d in x.dates}:
+                    self._days[md].append(i)
+        m, day = g.key[1:]
+        if day is None:
+            return self._months.get(m, [])
+        return sorted({*self._days.get((m, day), ()), *self._days.get((m, None), ())})
 
     def saying(self, name: str) -> list[int]:
         """The lines that may say `name` (all its words, or its first two Han characters)."""
@@ -536,25 +594,30 @@ class _Index:
         return sorted(set.intersection(*found)) if found else range(len(self.lines))
 
 
-def _reverted(c: Change, lines, ix: _Index, cand) -> bool:
-    """A later line on the change's subject says the old date or name again: it was taken back."""
+def _reverted(c: Change, lines: list[Line], ix: _Index, ats: list) -> bool:
+    """A later line on the change's subject (it shares a word or a Han bigram with the change line)
+    says the old date or name again: the change was taken back."""
     from keepfold import implicit
-    for i in cand:
-        r = lines[i]
-        if r.at <= c.new.at or r.norm == c.new.norm:
-            continue
-        if not (_near_keys(r.keys, c.new.keys) or r.grams & c.new.grams):
-            continue
-        if c.gone and any(implicit._same_key(g, x) for g in c.gone for x in r.dates):
-            return True
-        if c.names and any(_has(r.text, nm) for nm in c.names):
-            return True
-    return False
+    n, start = c.new, bisect_right(ats, c.new.at)  # the lines after the change are lines[start:]
+
+    def back(r: Line) -> bool:
+        return r.norm != n.norm and bool(_near_keys(r.keys, n.keys) or r.grams & n.grams)
+
+    for g in c.gone:
+        same = ix.on_day(g)
+        for i in same[bisect_left(same, start):]:
+            if any(implicit._same_key(g, x) for x in lines[i].dates) and back(lines[i]):
+                return True
+    return any(i >= start and _has(lines[i].text, nm) and back(lines[i])
+               for nm in c.names for i in ix.saying(nm))
 
 
 def chat_changes(lines: list[Line], ix: _Index | None = None) -> list[Change]:
-    """The (old line, change line) pairs of `lines` (`chat_lines`) that stand."""
+    """The (old line, change line) pairs of `lines` (`chat_lines`) that stand. A date pair needs
+    the old line to share at least SHARE of the shorter subject's words, so a candidate is kept
+    only while the count of the change line's words (and bigrams) it shares allows that."""
     ix = ix or _Index(lines)
+    ats = [x.at for x in lines]
     first: dict[str, tuple] = {}
     for x in lines:
         first.setdefault(x.norm, x.at)  # oldest first
@@ -562,15 +625,20 @@ def chat_changes(lines: list[Line], ix: _Index | None = None) -> list[Change]:
     for n in lines:
         if not (n.cue and (n.dates or n.names) and first[n.norm] == n.at):
             continue
-        cand, seen, found = sorted(ix.sharing(n.keys, n.grams)), set(), []
-        for i in cand:
+        pool = "dated" if n.dates else "named"  # the old lines a date or a name change can meet
+        un, seen, found = len(n.keys) + len(n.grams), set(), []
+        for i, shared_with in ix.older(n, pool, bisect_left(ats, n.at)):  # latest first
             o = lines[i]
-            if o.at >= n.at or o.norm == n.norm or o.norm in seen:
+            if o.norm == n.norm or o.norm in seen:
+                continue
+            if n.dates and shared_with < SHARE * min(un, len(o.keys) + len(o.grams)):
                 continue
             seen.add(o.norm)
             if c := _pair(o, n):
                 found.append(c)
-        out += [c for c in found if not _reverted(c, lines, ix, cand)]
+                if len(found) >= MAX_OLDER:
+                    break
+        out += [c for c in found if not _reverted(c, lines, ix, ats)]
     return out
 
 
@@ -583,28 +651,44 @@ def chat_pages(notes: dict) -> dict[str, list[tuple[str, str, str]]]:
     from keepfold import implicit
     lines = chat_lines(notes)
     ix = _Index(lines)
+    ats = [x.at for x in lines]
     out: dict[str, list[tuple[str, str, str]]] = {}
+    done: set[tuple[str, str]] = set()  # (page, sentence) flagged: the first change's flag stands
+    # (words, bigrams) of a pair -> [the date lines sharing one, how far the changes have read
+    # them, the lines a change skipped as its own premise]; the changes come in time order
+    subject: dict[tuple, list] = {}
+
+    def flag(i: int, c: Change, detail: str) -> bool:
+        """Flag line `i`; False for a line that says the old or the new line again (the premise
+        itself, not something resting on it), which a later change may still flag."""
+        d = lines[i]
+        if (d.pid, d.text) in done:
+            return True
+        if d.norm in (c.old.norm, c.new.norm):
+            return False
+        done.add((d.pid, d.text))
+        out.setdefault(d.pid, []).append((f"[[{c.new.pid}]] changed it", detail, d.text))
+        return True
+
     for c in chat_changes(lines, ix):
-        o, n = c.old, c.new
-        cand = {i for g in c.gone for i in ix.month(g.key[1])}
-        for nm in c.names:
-            cand.update(ix.saying(nm))
-        if c.gone:  # rule B: any date line on the subject
-            cand.update(i for i in ix.sharing(frozenset(c.keys), c.grams) if lines[i].dates)
-        for i in sorted(cand):
-            d = lines[i]
-            if d.norm in (o.norm, n.norm) or d.at >= n.at:
-                continue  # a line that says o or n again is the premise itself
-            detail = ""
-            if c.gone and any(implicit._same_key(g, x) for g in c.gone for x in d.dates):
-                detail = c.gone[0].shown
-            elif c.names and (nm := shared(o.text, set(c.names), d.text)):
-                detail = nm
-            elif c.gone and d.dates and (
-                    _near_keys(d.keys, frozenset(c.keys)) or d.grams & c.grams):
-                detail = c.gone[0].shown
-            if detail:
-                out.setdefault(d.pid, []).append((f"[[{n.pid}]] changed it", detail, d.text))
+        before = bisect_left(ats, c.new.at)  # a dependent is said before the change
+        if c.gone:
+            detail, key = c.gone[0].shown, (frozenset(c.keys), c.grams)
+            for g in c.gone:  # rule A: the gone date again
+                same = ix.on_day(g)
+                for i in same[:bisect_left(same, before)]:
+                    if any(implicit._same_key(g, x) for x in lines[i].dates):
+                        flag(i, c, detail)
+            if key not in subject:  # rule B: any date line on the subject
+                subject[key] = [sorted(ix.sharing(*key, "dated")), 0, []]
+            idx, seen, held = subject[key]
+            cut = bisect_left(idx, before)
+            subject[key][1:] = [max(seen, cut), [i for i in held + idx[seen:cut]
+                                                 if not flag(i, c, detail)]]
+        for i in sorted({i for nm in c.names for i in ix.saying(nm) if i < before}):
+            if (lines[i].pid, lines[i].text) not in done and (  # rule A: the dropped name again
+                    nm := shared(c.old.text, set(c.names), lines[i].text)):
+                flag(i, c, nm)
     return out
 
 

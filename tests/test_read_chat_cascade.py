@@ -7,7 +7,6 @@ import pytest
 from conftest import FakeEmbed, note, run
 
 from keepfold import cascade, semantic
-from keepfold.events import EventLog
 from keepfold.mcp_server import Keepfold
 from keepfold.vault import Vault
 
@@ -93,7 +92,8 @@ def test_a_track_flag_wins_over_a_chat_flag_on_the_same_page(root, monkeypatch):
     world(root)
     k = Keepfold(Vault(root))
     k._refresh_index()
-    monkeypatch.setattr(cascade, "pages", lambda *a, **kw: {"chat-hotel": ("me/goals changed", "x")})
+    flag = {"chat-hotel": ("me/goals changed", "x")}
+    monkeypatch.setattr(cascade, "pages", lambda *a, **kw: flag)
     assert k._cascade(None, HOTEL_Q)["chat-hotel"] == ("me/goals changed", "x")
 
 

@@ -430,6 +430,7 @@ def first_person(query: str) -> bool:
     return bool(_ME.search(query))
 
 
+@functools.lru_cache(maxsize=1 << 16)  # `_near` runs it for every pair of words, chat pages too
 def _consonants(key: str) -> str:
     return re.sub("[aeiou ]", "", key)
 

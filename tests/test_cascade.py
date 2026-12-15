@@ -437,3 +437,12 @@ CORPUS = [
      "I bought a shuttle pass for the commute to Corvane Logistics.",
      "The gym fee is now 1500 rupees."],
 ]
+
+
+def test_a_plain_line_that_starts_with_the_dropped_name_is_still_a_dependent():
+    # no digit and no capital past the first letter: its facts are not read, its text is
+    notes = _chat(("2026-04-13", ["I work at Corvane Logistics."]),
+                  ("2026-06-10", ["Corvane is a long bus ride from my flat."]),
+                  ("2026-07-10", ["I now work at Quillon Foods, I switched jobs."]))
+    assert list(cascade.chat_pages(notes)) == ["chat-1"]
+    assert not cascade.chat_lines(notes)[1].keys  # control: it was a light line
