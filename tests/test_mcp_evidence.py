@@ -317,3 +317,52 @@ def test_a_romanised_can_you_is_a_frame_word(vault):
     assert "chat2" in ids(out) and 'No page has "billi"' in out["next"]
     same = c.keepfold_recall("Aap bata sakte ho ki mera roommate ka naam kya hai?")
     assert "searched" not in same
+
+
+def test_a_parent_pair_is_not_a_page_about_the_mother(vault):
+    """S5 q028: "mom and dad" (a call to the parents) holds the word "mom" without saying
+    anything about her, so "my mom's name" is about a mother no page describes. A page that
+    says something about the mom on her own still answers."""
+    c = _padded(vault, {"call": "I phoned mom and dad tonight. My brother's name is Ravi.",
+                        "bro": "My brother likes chess."})
+    out = c.keepfold_recall("what is my mom's name")
+    assert out["hits"] and 'No page has "mom"' in out["next"]
+    assert "searched" not in c.keepfold_recall("what is my brother's name")
+    c2 = _padded(vault, {"mom": "My mom's name is Rita. We call mom and dad every Sunday."})
+    assert "searched" not in c2.keepfold_recall("what is my mom's name")
+
+
+def test_a_hindi_parent_pair_is_not_a_page_about_the_mother(vault):
+    """The same in Devanagari and in Roman script: माँ-पापा and mummy-papa are the parents;
+    the sibling pair behaves alike."""
+    c = _padded(vault, {"hi": "आज दादी-दादा से बात हुई और माँ-पापा से भी। मेरे चाचा का नाम सुरेश है।",
+                        "ro": "Aaj mummy-papa se baat hui. Mere chacha ka naam Suresh hai.",
+                        "sib": "भाई बहन से मिलना हुआ। मेरी मौसी का नाम गीता है।"})
+    for q, word in (("मेरी माँ का नाम क्या है?", "माँ"), ("meri mummy ka naam kya hai?", "mummy"),
+                    ("मेरी बहन का नाम क्या है?", "बहन"), ("मेरे पिता का नाम क्या है?", "पिता")):
+        out = c.keepfold_recall(q)
+        assert out["hits"] and f'No page has "{word}"' in out["next"], q
+    assert "searched" not in c.keepfold_recall("मेरे चाचा का नाम क्या है?")
+    assert "searched" not in c.keepfold_recall("mere chacha ka naam kya hai?")
+    # a title cut by an ellipsis in the middle of the pair still is the pair
+    c3 = _padded(vault, {"cut": "# Shaam ko mummy-…\n\nShaam ko mummy-papa se baat hui."})
+    assert 'No page has "mummy"' in c3.keepfold_recall("meri mummy ka naam kya hai?")["next"]
+
+
+def test_a_hindi_mother_on_her_own_still_answers(vault):
+    c = _padded(vault, {"a": "मेरी माँ का नाम सविता है। माँ-पापा से रोज़ बात होती है.",
+                        "b": "Meri mummy ka naam Kavita hai. Mummy-papa se baat hui."})
+    assert "searched" not in c.keepfold_recall("मेरी माँ का नाम क्या है?")
+    assert "searched" not in c.keepfold_recall("meri mummy ka naam kya hai?")
+
+
+def test_a_chinese_kin_term_after_wo_is_a_possessed_head(vault):
+    """A Chinese kin term takes no 的 after 我 ("我妈妈的名字"), so `我的` alone missed it; 爸妈
+    (the parents) holds a character of 妈妈 without being the mother."""
+    c = _padded(vault, {"call": "今晚我给爸妈打了电话。我哥哥的名字是李明。",
+                        "sib": "我弟弟喜欢下棋。"})
+    for q in ("我妈妈的名字是什么？", "你能告诉我我爸爸的名字吗？", "我妹妹的名字是什么？"):
+        out = c.keepfold_recall(q)
+        assert out["hits"] and out["next"].startswith("Only weak matches"), q
+    assert "searched" not in c.keepfold_recall("我哥哥的名字是什么？")
+    assert "searched" not in c.keepfold_recall("我弟弟喜欢什么？")
