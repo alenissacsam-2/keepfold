@@ -1,4 +1,4 @@
-"""The v2 strata: S17 cue-trigger constraints and S18 multi-hop questions.
+"""The v2 strata: cue-trigger constraints and multi-hop questions.
 
 `ConstraintStrata` is a mixin of `World`. Each stratum draws from its own stream (`r17`, `r18`)
 after the v1 build, so adding it never moves a v1 draw.

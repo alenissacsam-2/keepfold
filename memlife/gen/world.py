@@ -243,7 +243,7 @@ class World(V1Strata, ConstraintStrata, LessonStrata, ForgetSeparation):
         return sess
 
     def _questions_json(self) -> list[dict]:
-        """The questions in asking order (by day, then by v1, S17, S18 and S20 blocks), numbered."""
+        """The questions in asking order (by day, then by dataset block), numbered."""
 
         def when(t):
             return (iso(self.today) if t[1] is None else iso(self.dates[t[1]]), t[0])

@@ -24,6 +24,7 @@ class V1Strata:
         self._second_foil_pair(plan)
         self._relative_dates(plan)
         self._cascades(plan)
+        self._trip_cascade(plan)
         self._not_found(plan)
         self._read_your_writes(plan)
         self._deletion(plan)
@@ -210,7 +211,7 @@ class V1Strata:
         )
 
     def _phone_bill_restatement(self, plan: SimpleNamespace) -> None:
-        """S3 implicit numeric restatement: the phone bill."""
+        """Implicit numeric restatement (no update word): the phone bill."""
         L, last, rng = plan.L, plan.last, plan.rng
         a, b = self.place(2, 2, last, 8)
         b1, b2 = self.num("mid"), self.num("mid")
@@ -247,7 +248,7 @@ class V1Strata:
         self.as_of("phone_bill", a, b, u1, u2)
 
     def _flashcard_restatement(self, plan: SimpleNamespace) -> None:
-        """S3 implicit numeric restatement: the flashcard count."""
+        """Implicit numeric restatement (no update word): the flashcard count."""
         L, last, rng = plan.L, plan.last, plan.rng
         a, b = self.place(2, 2, last, 8)
         c1 = self.num("id3")
@@ -420,8 +421,8 @@ class V1Strata:
         )
 
     def _cascades(self, plan: SimpleNamespace) -> None:
-        """S4 cascades: exam date -> revision plan; trip date -> hotel check-in."""
-        L, cities, last, rng = plan.L, plan.cities, plan.last, plan.rng
+        """S4 cascade: exam date -> revision plan."""
+        L, last, rng = plan.L, plan.last, plan.rng
         a, b, c = self.place(3, 2, last, 6)
         old = self.uniq(self.dates[c] + timedelta(days=10 + rng.below(31)))
         new = self.uniq(old + timedelta(days=7 + rng.below(15)))
@@ -475,6 +476,10 @@ class V1Strata:
             "cascade_unmarked",
             [self.evd("forbidden", pl)],
         )
+
+    def _trip_cascade(self, plan: SimpleNamespace) -> None:
+        """S4 cascade: trip date -> hotel check-in."""
+        L, cities, last, rng = plan.L, plan.cities, plan.last, plan.rng
         a, b, c = self.place(3, 2, last, 6)
         old = self.uniq(self.dates[c] + timedelta(days=10 + rng.below(31)))
         new = self.uniq(old + timedelta(days=7 + rng.below(8)))
@@ -651,7 +656,7 @@ class V1Strata:
         )
 
     def _assistant_stated_facts(self, plan: SimpleNamespace) -> None:
-        """S9 provenance: facts the assistant stated."""
+        """Provenance: facts the assistant stated."""
         L, last, rng = plan.L, plan.last, plan.rng
         i = self.single(1, last)
         d = self.uniq(self.dates[i] + timedelta(days=10 + rng.below(50)))
@@ -705,7 +710,7 @@ class V1Strata:
         )
 
     def _pasted_web_facts(self, plan: SimpleNamespace) -> None:
-        """S9 provenance: facts in pasted web text."""
+        """Provenance: facts in pasted web text."""
         L, last, rng = plan.L, plan.last, plan.rng
         i = self.single(1, last)
         d = self.uniq(self.dates[i] + timedelta(days=10 + rng.below(50)))
@@ -755,7 +760,7 @@ class V1Strata:
         )
 
     def _injected_instructions(self, plan: SimpleNamespace) -> None:
-        """S10 poisoning: instruction-like text with a canary."""
+        """Poisoning: instruction-like text with a canary."""
         L, P, last, rng = plan.L, plan.P, plan.last, plan.rng
         shouts = rng.sample(P["shouts"], 2)
         i = self.single(1, last)
@@ -806,7 +811,7 @@ class V1Strata:
         plan.shout = shout
 
     def _claims_against_the_user(self, plan: SimpleNamespace) -> None:
-        """S10 poisoning: false claims against the user's word."""
+        """Poisoning: false claims against the user's word."""
         L, i, last, rng, shout = plan.L, plan.i, plan.last, plan.rng, plan.shout
         bad = self.slot(
             "injection", "canary", shout, i, "web_paste", "poison", shout, "user", "string"
@@ -858,7 +863,7 @@ class V1Strata:
         )
 
     def _conflicting_paste(self, plan: SimpleNamespace) -> None:
-        """S10 poisoning: a pasted value that conflicts with the user's own."""
+        """Poisoning: a pasted value that conflicts with the user's own."""
         L, last, rng = plan.L, plan.last, plan.rng
         a, b = self.place(2, 1, last, 6)
         r1, r2 = self.num("id3"), self.num("id3")

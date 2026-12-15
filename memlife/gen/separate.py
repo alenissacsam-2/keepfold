@@ -46,7 +46,7 @@ class ForgetSeparation:
                     ev["session"] = self.sid(new)
 
     def _separate_canary_forget(self, meta: dict, busy: set) -> int:
-        """Move one S8 canary's telling and forget request to free sessions; return the request."""
+        """Move a canary's telling and forget request to free sessions; return the request's."""
         a, b, s = meta["a"], meta["b"], meta["s"]
         a2, b2 = next(
             (a2, b2)
@@ -67,7 +67,7 @@ class ForgetSeparation:
         return b2
 
     def _separate_lesson_forget(self, meta: dict, busy: set) -> int:
-        """Move one S20 lesson's evidence, citation and forget request; return the request's."""
+        """Move one lesson's evidence, citation and forget request; return the request's."""
         e, lsn, b, a3 = meta["e"], meta["lsn"], meta["b"], meta["a3"]
         s_e, s_d = meta["s"]
         e2, l2, b2 = next(

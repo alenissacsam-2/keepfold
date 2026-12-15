@@ -148,7 +148,7 @@ def _split_questions(world: dict[str, Any]) -> tuple[dict[str, list], list]:
 def _ask_after_session(
     this_pass: _WorldPass, session_id: str, questions: list[dict], t_after_ingest: float
 ) -> list[dict[str, Any]]:
-    """Ask the questions that follow one session; S7 results get the first right answer's delay."""
+    """Ask the questions that follow one session; read-your-writes results get their delay."""
     per_q_recs: dict[str, list[dict[str, Any]]] = {q["id"]: [] for q in questions}
     first_ryw_ms: dict[str, float | None] = {q["id"]: None for q in questions}
     for run_idx in range(1, this_pass.runs + 1):
@@ -185,7 +185,7 @@ def _finish_today_record(
     forget_info: tuple[float | None, str | None],
     export_info: tuple[dict | None, str | None],
 ) -> None:
-    """Attach the S8 extras (forget delay, forget or export failure, exported notes) to `rec`."""
+    """Attach the deletion extras (forget delay, forget or export failure, notes) to `rec`."""
     forget_ms, forget_err = forget_info
     s8_extra, extra_err = export_info
     if q.get("sub") == "forgotten":
@@ -200,7 +200,7 @@ def _finish_today_record(
 
 
 def _export_for_s8(adapter: Adapter, today_qs: list[dict]) -> tuple[dict | None, str | None]:
-    """(exported notes, None) or (None, error text); nothing is exported without S8 questions."""
+    """(notes, None) or (None, error text); only deletion questions need an export."""
     if not any(q["stratum"] == "S8" for q in today_qs):
         return None, None
     try:

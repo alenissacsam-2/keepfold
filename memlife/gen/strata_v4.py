@@ -1,4 +1,4 @@
-"""The v4 stratum: S20 procedural lessons.
+"""The v4 stratum: procedural lessons.
 
 `LessonStrata` is a mixin of `World`. It draws from its own stream (`r20`) after S18 and merges
 its sentences in at output time, so no earlier draw, slot, question or turn moves.
@@ -106,7 +106,7 @@ class LessonStrata:
         lesson(plan.lsn, 3, "add", tasks[2], plan.tok_d, "user", [plan.e])
 
     def _plant_lessons(self, plan: SimpleNamespace) -> None:
-        """Plant the lesson slots, the forget request and the three S20 questions."""
+        """Plant the lesson slots, the forget request and the three lesson questions."""
         L, r = self.L, self.r20
         i, j, p, e, lsn, b = plan.i, plan.j, plan.p, plan.e, plan.lsn, plan.b
         tasks, tok_a, tok_b, tok_c, tok_d, tok_e = (

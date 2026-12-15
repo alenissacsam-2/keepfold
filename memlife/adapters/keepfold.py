@@ -403,6 +403,16 @@ class KeepfoldAdapter(Adapter):
                 out[m.group(1)] = m.group(2)
         return out
 
+    def _with_dated_section(self, page_id: str, at: str, body: str) -> str:
+        """`body` plus the page's section for day `at`, when that section adds something."""
+        rd_at = self._live.call("keepfold_read", id=page_id, at=at)
+        if not isinstance(rd_at, dict) or "error" in rd_at:
+            return body
+        extra_body = _strip_untrusted(str(rd_at.get("text") or ""))
+        if extra_body and extra_body not in body:
+            return f"{body}\n{extra_body}".strip()
+        return body
+
     def _read_hit(self, hit: dict[str, Any]) -> _HitText:
         """Read the hit's page (and its dated section, if any) with note wrappers removed."""
         hid = hit["id"]
@@ -412,11 +422,7 @@ class KeepfoldAdapter(Adapter):
         raw_fields = str(rd.get("fields") or "") if read_ok else ""
         clean_body = _strip_untrusted(raw_body)
         if read_ok and "next_at" in rd and hit.get("at"):
-            rd_at = self._live.call("keepfold_read", id=hid, at=hit["at"])
-            if isinstance(rd_at, dict) and "error" not in rd_at:
-                extra_body = _strip_untrusted(str(rd_at.get("text") or ""))
-                if extra_body and extra_body not in clean_body:
-                    clean_body = f"{clean_body}\n{extra_body}".strip()
+            clean_body = self._with_dated_section(hid, hit["at"], clean_body)
         return _HitText(
             read=rd if read_ok else {},
             raw_body=raw_body,
