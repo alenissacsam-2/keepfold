@@ -1,4 +1,9 @@
-"""`python -m memlife <gen|run|score|report|verify> ...`: dispatch to each module's main()."""
+"""`python -m memlife <gen|run|score|report|verify> ...`: dispatch to each module's main().
+
+Called by hand and by the rerun kit (README, Docker image, CI). Each command's own `main()`
+parses its own arguments, so the old `python -m memlife.run` forms keep working next to this one.
+The command list below is the one place that names the commands.
+"""
 
 from __future__ import annotations
 

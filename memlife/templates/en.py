@@ -1,4 +1,9 @@
-"""English templates (form en). Names, places and companies are invented."""
+"""English templates (form en).
+
+Pools of names, places and companies, and the sentence templates the generator fills with the
+slot values. Everything here is invented and machine-written. Loaded by `memlife.templates.load`
+for the `en` form; the other forms mirror this file's keys and list lengths.
+"""
 
 MONTHS = [
     "January",

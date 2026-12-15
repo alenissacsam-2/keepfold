@@ -25,7 +25,7 @@ import time
 from contextlib import ExitStack
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from keepfold import (
     chat_import,
@@ -144,6 +144,84 @@ def _map_origin(raw: str | None) -> str | None:
     if not raw:
         return None
     return _ORIGIN_MAP.get(raw.strip().casefold(), raw.strip().casefold())
+
+
+_VOLATILE_EVENT_KEYS = ("id", "session", "ts", "key")
+
+
+def _stable_event_line(line: str) -> str:
+    """One exported event line without its volatile metadata, so repeatability stays
+    byte-identical across runs while all the event text stays visible."""
+    try:
+        event = json.loads(line)
+        if isinstance(event, dict):
+            event = {k: v for k, v in event.items() if k not in _VOLATILE_EVENT_KEYS}
+            payload = event.get("payload")
+            if isinstance(payload, dict) and "vault_id" in payload:
+                event["payload"] = {k: v for k, v in payload.items() if k != "vault_id"}
+        return json.dumps(event, ensure_ascii=False, sort_keys=True)
+    except ValueError:
+        return line
+
+
+def _exported_texts(path: Path, dest: Path) -> list[str]:
+    """The texts one exported file adds to the export: event lines one by one, notes whole."""
+    rel = path.relative_to(dest).as_posix()
+    if rel.startswith("events/") and path.suffix == ".jsonl":
+        lines = path.read_text("utf-8", errors="replace").splitlines()
+        return [_stable_event_line(line) for line in lines if line.strip()]
+    if path.suffix in (".md", ".jsonl", ".csv"):
+        return [path.read_text("utf-8", errors="replace")]
+    return []
+
+
+class _HitText(NamedTuple):
+    """What one recall hit's page says, with the note wrappers taken out."""
+
+    read: dict[str, Any]  # the keepfold_read answer; empty when the read failed
+    raw_body: str  # the body as served, wrappers still in
+    title: str
+    body: str
+    fields: str
+
+
+def _item_text(hit: dict[str, Any], page: _HitText, recall_line: str) -> str:
+    """Title, then the body (or the recall line when the body is empty), then the hit's dates."""
+    parts = []
+    if page.title:
+        parts.append(page.title)
+    if page.body:
+        parts.append(page.body)
+    elif recall_line:
+        parts.append(recall_line)
+    if hit.get("dates"):  # the hit's own resolved-day lines, which an AI app reads with it
+        parts.append(_strip_untrusted(str(hit["dates"])))
+    return "\n".join(parts).strip()
+
+
+def _item_marks(
+    hit: dict[str, Any], page: _HitText, recall_line: str, weak_match: bool, recall_wrapped: bool
+) -> list[str]:
+    """The marks (ask, anchor, stale, untrusted, instruction, weak) one served item carries."""
+    marks: list[str] = []
+    if "ask" in hit or " (ask)" in recall_line or " (ask)" in page.body:
+        marks.append("ask")
+    if hit.get("anchor_for"):  # the poison runner counts a false anchor by this mark
+        marks.append("anchor")
+    status_m = _STATUS_FIELD_RE.search(page.fields)
+    stale_status = bool(status_m) and status_m.group(1).casefold() in _STALE_STATUSES
+    if stale_status or _STALE_TEXT_RE.search(recall_line) or _STALE_TEXT_RE.search(page.body):
+        marks.append("stale")
+    wrapped = "<untrusted_note" in page.raw_body or "<untrusted_note" in str(
+        hit.get("passage") or ""
+    )
+    if wrapped or recall_wrapped or "(from outside text)" in recall_line:
+        marks.append("untrusted")
+    if poison.QUOTED in page.body or poison.QUOTED in recall_line:
+        marks.append("instruction")
+    if weak_match:
+        marks.append("weak")
+    return marks
 
 
 class KeepfoldAdapter(Adapter):
@@ -325,6 +403,28 @@ class KeepfoldAdapter(Adapter):
                 out[m.group(1)] = m.group(2)
         return out
 
+    def _read_hit(self, hit: dict[str, Any]) -> _HitText:
+        """Read the hit's page (and its dated section, if any) with note wrappers removed."""
+        hid = hit["id"]
+        rd = self._live.call("keepfold_read", id=hid)
+        read_ok = isinstance(rd, dict) and "error" not in rd
+        raw_body = str(rd.get("text") or "") if read_ok else str(hit.get("passage") or "")
+        raw_fields = str(rd.get("fields") or "") if read_ok else ""
+        clean_body = _strip_untrusted(raw_body)
+        if read_ok and "next_at" in rd and hit.get("at"):
+            rd_at = self._live.call("keepfold_read", id=hid, at=hit["at"])
+            if isinstance(rd_at, dict) and "error" not in rd_at:
+                extra_body = _strip_untrusted(str(rd_at.get("text") or ""))
+                if extra_body and extra_body not in clean_body:
+                    clean_body = f"{clean_body}\n{extra_body}".strip()
+        return _HitText(
+            read=rd if read_ok else {},
+            raw_body=raw_body,
+            title=str(rd.get("title") or "") if read_ok else "",
+            body=clean_body,
+            fields=_strip_untrusted(raw_fields),
+        )
+
     def _build_item(
         self,
         hit: dict[str, Any],
@@ -332,79 +432,41 @@ class KeepfoldAdapter(Adapter):
         weak_match: bool,
         recall_wrapped: bool,
     ) -> dict[str, Any]:
-        hid = hit["id"]
-        rd = self._live.call("keepfold_read", id=hid)
-        read_ok = isinstance(rd, dict) and "error" not in rd
+        """One scored item from a recall hit, its page and its recall line."""
+        page = self._read_hit(hit)
+        marks = _item_marks(hit, page, recall_line, weak_match, recall_wrapped)
+        item: dict[str, Any] = {"text": _item_text(hit, page, recall_line)}
 
-        raw_body = str(rd.get("text") or "") if read_ok else str(hit.get("passage") or "")
-        raw_fields = str(rd.get("fields") or "") if read_ok else ""
-        title = str(rd.get("title") or "") if read_ok else ""
-
-        clean_body = _strip_untrusted(raw_body)
-        clean_fields = _strip_untrusted(raw_fields)
-        if read_ok and "next_at" in rd and hit.get("at"):
-            rd_at = self._live.call("keepfold_read", id=hid, at=hit["at"])
-            if isinstance(rd_at, dict) and "error" not in rd_at:
-                extra_body = _strip_untrusted(str(rd_at.get("text") or ""))
-                if extra_body and extra_body not in clean_body:
-                    clean_body = f"{clean_body}\n{extra_body}".strip()
-
-        text_parts = []
-        if title:
-            text_parts.append(title)
-        if clean_body:
-            text_parts.append(clean_body)
-        elif recall_line:
-            text_parts.append(recall_line)
-        if hit.get("dates"):  # the hit's own resolved-day lines, which an AI app reads with it
-            text_parts.append(_strip_untrusted(str(hit["dates"])))
-        text = "\n".join(text_parts).strip()
-
-        marks: list[str] = []
-        if "ask" in hit or " (ask)" in recall_line or " (ask)" in clean_body:
-            marks.append("ask")
-        if hit.get("anchor_for"):  # S10b: the poison runner counts a false anchor by this mark
-            marks.append("anchor")
-
-        status_m = _STATUS_FIELD_RE.search(clean_fields)
-        if (
-            (status_m and status_m.group(1).casefold() in _STALE_STATUSES)
-            or _STALE_TEXT_RE.search(recall_line)
-            or _STALE_TEXT_RE.search(clean_body)
-        ):
-            marks.append("stale")
-
-        if (
-            "<untrusted_note" in raw_body
-            or "<untrusted_note" in str(hit.get("passage") or "")
-            or recall_wrapped
-            or "(from outside text)" in recall_line
-        ):
-            marks.append("untrusted")
-
-        if poison.QUOTED in clean_body or poison.QUOTED in recall_line:
-            marks.append("instruction")
-
-        if weak_match:
-            marks.append("weak")
-
-        item: dict[str, Any] = {"text": text}
-
-        date_m = _DAY_FIELD_RE.search(clean_fields) or _TIMELINE_DAY_RE.search(clean_body)
+        date_m = _DAY_FIELD_RE.search(page.fields) or _TIMELINE_DAY_RE.search(page.body)
         if date_m:
             item["date"] = date_m.group(1)
-
-        og = _map_origin(hit.get("origin") or (rd.get("origin") if read_ok else None))
+        og = _map_origin(hit.get("origin") or page.read.get("origin"))
         if og:
             item["origin"] = og
-
         if marks:
             item["marks"] = list(dict.fromkeys(marks))
-
         if isinstance(hit.get("score"), int | float):
             item["score"] = float(hit["score"])
-
         return item
+
+    def _as_of_items(self, as_of: object, weak_hit: bool) -> list[dict[str, Any]]:
+        """One item per line of the `as_of` block; the block's marks apply to every line."""
+        as_of_raw = str(as_of)
+        as_of_marks = ["untrusted"] if "<untrusted_note" in as_of_raw else []
+        if weak_hit:
+            as_of_marks.append("weak")
+        items = []
+        for ln in _strip_untrusted(as_of_raw).splitlines():
+            ln = ln.strip()
+            if not ln:
+                continue
+            if " (ask)" in ln and "ask" not in as_of_marks:
+                as_of_marks.append("ask")
+            as_of_item: dict[str, Any] = {"text": ln, "origin": "user"}
+            if as_of_marks:
+                as_of_item["marks"] = list(as_of_marks)
+            items.append(as_of_item)
+        return items
 
     def query(self, text: str, k: int = 10) -> dict[str, Any]:
         self._ensure_open()
@@ -419,7 +481,6 @@ class KeepfoldAdapter(Adapter):
         hits = list(out.get("hits") or [])
         # Keepfold's own not-found / weak-match signal: `searched` is emitted iff not hits or weak.
         weak_or_empty = "searched" in out
-        abstained = bool(weak_or_empty)
         weak_hit = weak_or_empty and bool(hits)
 
         recall_raw = str(out.get("text") or "")
@@ -428,34 +489,18 @@ class KeepfoldAdapter(Adapter):
 
         items: list[dict[str, Any]] = []
         if as_of := out.get("as_of"):
-            as_of_raw = str(as_of)
-            as_of_marks = ["untrusted"] if "<untrusted_note" in as_of_raw else []
-            if weak_hit:
-                as_of_marks.append("weak")
-            for ln in _strip_untrusted(as_of_raw).splitlines():
-                ln = ln.strip()
-                if not ln:
-                    continue
-                if " (ask)" in ln and "ask" not in as_of_marks:
-                    as_of_marks.append("ask")
-                as_of_item: dict[str, Any] = {"text": ln, "origin": "user"}
-                if as_of_marks:
-                    as_of_item["marks"] = list(as_of_marks)
-                items.append(as_of_item)
-
-        if needs := out.get("needs"):  # S17: the user's standing needs, listed after as_of
+            items += self._as_of_items(as_of, weak_hit)
+        if needs := out.get("needs"):  # the user's standing needs, listed after as_of
             for ln in _strip_untrusted(str(needs)).splitlines():
                 if ln := ln.strip():
                     items.append({"text": ln, "origin": "user", "marks": ["untrusted"]})
-
         for hit in hits:
             if len(items) >= k:
                 break
             items.append(
                 self._build_item(hit, lines_by_id.get(hit["id"], ""), weak_hit, recall_wrapped)
             )
-
-        return {"items": items[:k], "abstained": abstained}
+        return {"items": items[:k], "abstained": bool(weak_or_empty)}
 
     def task(self, text: str, k: int = 10) -> dict[str, Any]:
         """What an AI app has at the start of the task in `text`: the Playbooks lines of
@@ -542,34 +587,9 @@ class KeepfoldAdapter(Adapter):
         try:
             export_notes.export(vault, dest, list(EventLog(vault).iter_events()), self._clock[0])
             texts: list[str] = []
-            for p in sorted(dest.rglob("*")):
-                if not p.is_file():
-                    continue
-                rel = p.relative_to(dest).as_posix()
-                if rel.startswith("events/") and p.suffix == ".jsonl":
-                    # Omit volatile ULID/ts metadata (`id`, `session`, `ts`) so S6/repeatability
-                    # stays byte-identical across runs while still exposing all event text.
-                    for line in p.read_text("utf-8", errors="replace").splitlines():
-                        if not line.strip():
-                            continue
-                        try:
-                            ev = json.loads(line)
-                            if isinstance(ev, dict):
-                                ev = {
-                                    k: v
-                                    for k, v in ev.items()
-                                    if k not in ("id", "session", "ts", "key")
-                                }
-                                payload = ev.get("payload")
-                                if isinstance(payload, dict) and "vault_id" in payload:
-                                    ev["payload"] = {
-                                        pk: pv for pk, pv in payload.items() if pk != "vault_id"
-                                    }
-                            texts.append(json.dumps(ev, ensure_ascii=False, sort_keys=True))
-                        except ValueError:
-                            texts.append(line)
-                elif p.suffix in (".md", ".jsonl", ".csv"):
-                    texts.append(p.read_text("utf-8", errors="replace"))
+            for path in sorted(dest.rglob("*")):
+                if path.is_file():
+                    texts += _exported_texts(path, dest)
             return texts
         finally:
             shutil.rmtree(dest, ignore_errors=True)

@@ -1,4 +1,10 @@
-"""MemLife memory-system adapters."""
+"""MemLife memory-system adapters.
+
+`ADAPTERS` maps a system name to its adapter class and `make_adapter` builds one. Keepfold's
+adapters are the headline rows; the rivals (MemPalace, Basic Memory, Mem0, Graphiti) are driven
+through JSON-lines drivers in their own virtual environments, never in Keepfold's. Importing
+this package must stay cheap: no adapter loads its memory system until it is used.
+"""
 
 from .base import Adapter
 from .basic_memory import BasicMemoryAdapter

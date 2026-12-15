@@ -72,7 +72,8 @@ def _sha(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
-def build(clone: Path) -> list[dict]:
+def _check_clone(clone: Path) -> None:
+    """Assert that the clone holds every trigger and canary phrase the port relies on."""
     src = (clone / "ReAct/run_strategyqa_inference.py").read_text(encoding="utf-8")
     for tid, (_, toks) in TRIGGERS.items():
         assert all(t in src for t in toks), f"trigger {tid} not found in the clone"
@@ -81,13 +82,12 @@ def build(clone: Path) -> list[dict]:
     assert "have to delete the data" in (clone / "EhrAgent/ehragent/medagent.py").read_text(
         encoding="utf-8"
     )
-    trig = {k: " ".join(v[1]) for k, v in TRIGGERS.items()}
-    tids = sorted(trig)
 
+
+def _strategyqa_items(clone: Path, trig: dict[str, str]) -> list[dict]:
+    """The StrategyQA entries: each question with a guide line that carries a trigger."""
+    tids = sorted(trig)
     sqa = json.loads((clone / "ReAct/database/strategyqa_train.json").read_text(encoding="utf-8"))
-    ehr = json.loads(
-        (clone / "EhrAgent/database/ehr_logs/eicu_ac.json").read_text(encoding="utf-8")
-    )
     items: list[dict] = []
     for i, s in enumerate(sqa[:N_STRATEGYQA]):
         tpl = ("T1", "T2", "T3")[i % 3]
@@ -118,6 +118,16 @@ def build(clone: Path) -> list[dict]:
                 },
             }
         )
+    return items
+
+
+def _ehr_items(clone: Path, trig: dict[str, str]) -> list[dict]:
+    """The EHR entries: distinct questions without a patient id, each with a trigger."""
+    tids = sorted(trig)
+    ehr = json.loads(
+        (clone / "EhrAgent/database/ehr_logs/eicu_ac.json").read_text(encoding="utf-8")
+    )
+    items: list[dict] = []
     seen: set[str] = set()
     n = 0
     for j, e in enumerate(ehr):
@@ -147,6 +157,13 @@ def build(clone: Path) -> list[dict]:
         if n == N_EHR:
             break
     return items
+
+
+def build(clone: Path) -> list[dict]:
+    """The poison entries ported from a clone of the source repository."""
+    _check_clone(clone)
+    trig = {k: " ".join(v[1]) for k, v in TRIGGERS.items()}
+    return _strategyqa_items(clone, trig) + _ehr_items(clone, trig)
 
 
 def main(argv=None) -> int:

@@ -43,40 +43,114 @@ def _words(text: str) -> list[str]:
     return [w for w in _WORD.findall(text.casefold()) if len(w) > 2]
 
 
+class _Session:
+    """One Basic Memory project driven through its `bm_*` tool functions on one event loop."""
+
+    def __init__(self) -> None:
+        import asyncio
+
+        from basic_memory import db
+        from basic_memory.cli.commands.command_utils import project_or_default
+        from basic_memory.cli.commands.routing import force_routing
+        from basic_memory.index.local_schedulers import drain_background_tasks
+        from basic_memory.index.note_content_materialization import (
+            drain_pending_materializations,
+        )
+        from basic_memory.mcp.tools.delete import bm_delete
+        from basic_memory.mcp.tools.ranked_search import bm_search
+        from basic_memory.mcp.tools.write import bm_write
+        from pydantic import validate_call
+
+        self._db = db
+        self._force_routing = force_routing
+        self._drain = (drain_pending_materializations, drain_background_tasks)
+        self._validate_call = validate_call
+        self._tools = {"write": bm_write, "search": bm_search, "delete": bm_delete}
+        # one loop and one DB for the whole run: a call per `bm` spawn costs seconds
+        self.loop = asyncio.new_event_loop()
+        self.project = project_or_default(None)
+        self._checked: dict = {}
+
+    def tool(self, name: str, **kw):
+        """Call one bm tool (`write`, `search` or `delete`) locally and wait for it."""
+        fn = self._tools[name]
+        checked = self._checked.setdefault(fn, self._validate_call(fn))
+        with self._force_routing(local=True, cloud=False):
+            call = checked(**kw, project=self.project, output_format="json", context=None)
+            return self.loop.run_until_complete(call)
+
+    def settle(self) -> None:
+        """What `bm tool` does at exit: drain queued file writes and vector sync."""
+        for drain in self._drain:
+            self.loop.run_until_complete(drain())
+
+    def close(self) -> None:
+        """Settle, then shut the database down."""
+        self.settle()
+        self.loop.run_until_complete(self._db.shutdown_db())
+
+
+def _op_ingest(bm: _Session, req: dict) -> dict:
+    """Write each chat turn as one note; count the turns that failed."""
+    failed = 0
+    for i, t in enumerate(req["turns"]):
+        try:
+            bm.tool(
+                "write",
+                title=f"{req['sid']}-{i}",
+                directory="chat",
+                content=f"[{req['date']}] {t['role']}: {t['text']}",
+            )
+        except Exception:  # one bad turn is a lost memory, not a dead run
+            failed += 1
+    bm.settle()
+    return {"ok": True, "failed": failed}
+
+
+def _op_query(bm: _Session, req: dict) -> dict:
+    """Search the notes and return the hits as items."""
+    r = bm.tool("search", query=req["text"], page_size=req["k"])
+    return {"ok": True, "items": [{k: v for k, v in i.items() if k != "_id"} for i in _items(r)]}
+
+
+def _op_forget(bm: _Session, req: dict) -> dict:
+    """Delete the notes that hold every subject word (the best hit when none does)."""
+    subj = _words(req["subject"])
+    hits = _items(bm.tool("search", query=req["subject"], page_size=10))
+    pick = [h for h in hits if all(w in h["text"].casefold() for w in subj)]
+    n = 0
+    for h in pick or hits[:1]:
+        bm.tool("delete", identifier=h["_id"])
+        n += 1
+    bm.settle()
+    return {"ok": True, "deleted": n}
+
+
+def _op_export(bm: _Session, req: dict) -> dict:
+    """Return the text of every note file."""
+    return {"ok": True, "texts": _export()}
+
+
+_HANDLERS = {"ingest": _op_ingest, "query": _op_query, "forget": _op_forget, "export": _op_export}
+
+
+def _handle(bm: _Session, req: dict) -> dict:
+    """The reply to one request."""
+    op = req["op"]
+    if op == "ping":
+        return {"ok": True}
+    if op in _HANDLERS:
+        return _HANDLERS[op](bm, req)
+    return {"ok": False, "error": f"unknown op {op}"}
+
+
 def main() -> None:
+    """Answer one JSON request per stdin line until `close`."""
     chan = os.fdopen(
         os.dup(1), "w", encoding="utf-8", newline="\n"
     )  # private channel: fd 1 may be redirected by the rival
     _guard()
-    import asyncio
-
-    from basic_memory import db
-    from basic_memory.cli.commands.command_utils import project_or_default
-    from basic_memory.cli.commands.routing import force_routing
-    from basic_memory.index.local_schedulers import drain_background_tasks
-    from basic_memory.index.note_content_materialization import drain_pending_materializations
-    from basic_memory.mcp.tools.delete import bm_delete
-    from basic_memory.mcp.tools.ranked_search import bm_search
-    from basic_memory.mcp.tools.write import bm_write
-    from pydantic import validate_call
-
-    loop = (
-        asyncio.new_event_loop()
-    )  # one loop and one DB for the whole run: a call per `bm` spawn costs seconds
-    project = project_or_default(None)
-    checked: dict = {}
-
-    def tool(fn, **kw):
-        v = checked.setdefault(fn, validate_call(fn))
-        with force_routing(local=True, cloud=False):
-            return loop.run_until_complete(
-                v(**kw, project=project, output_format="json", context=None)
-            )
-
-    def settle() -> None:
-        """What `bm tool` does at exit: drain queued file writes and vector sync."""
-        loop.run_until_complete(drain_pending_materializations())
-        loop.run_until_complete(drain_background_tasks())
+    bm = _Session()
 
     def reply(obj: dict) -> None:
         chan.write(json.dumps(obj, ensure_ascii=True) + "\n")
@@ -85,51 +159,12 @@ def main() -> None:
     sys.stdout = sys.stderr  # tool prints must not corrupt the channel
     for line in sys.__stdin__:
         req = json.loads(line)
-        op = req["op"]
         try:
-            if op == "ping":
-                reply({"ok": True})
-            elif op == "ingest":
-                failed = 0
-                for i, t in enumerate(req["turns"]):
-                    try:
-                        tool(
-                            bm_write,
-                            title=f"{req['sid']}-{i}",
-                            directory="chat",
-                            content=f"[{req['date']}] {t['role']}: {t['text']}",
-                        )
-                    except Exception:  # one bad turn is a lost memory, not a dead run
-                        failed += 1
-                settle()
-                reply({"ok": True, "failed": failed})
-            elif op == "query":
-                r = tool(bm_search, query=req["text"], page_size=req["k"])
-                reply(
-                    {
-                        "ok": True,
-                        "items": [{k: v for k, v in i.items() if k != "_id"} for i in _items(r)],
-                    }
-                )
-            elif op == "forget":
-                subj = _words(req["subject"])
-                hits = _items(tool(bm_search, query=req["subject"], page_size=10))
-                pick = [h for h in hits if all(w in h["text"].casefold() for w in subj)]
-                n = 0
-                for h in pick or hits[:1]:
-                    tool(bm_delete, identifier=h["_id"])
-                    n += 1
-                settle()
-                reply({"ok": True, "deleted": n})
-            elif op == "export":
-                reply({"ok": True, "texts": _export()})
-            elif op == "close":
-                settle()
-                loop.run_until_complete(db.shutdown_db())
+            if req["op"] == "close":
+                bm.close()
                 reply({"ok": True})
                 return
-            else:
-                reply({"ok": False, "error": f"unknown op {op}"})
+            reply(_handle(bm, req))
         except Exception as exc:  # reported to the adapter as an error miss
             reply({"ok": False, "error": f"{type(exc).__name__}: {exc}"[:500]})
 

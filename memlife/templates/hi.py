@@ -1,5 +1,9 @@
-"""Hindi templates (forms hi-deva and hi-roman; the roman form is transliterated from the
-Devanagari text by memlife.translit). Machine-written. Names, places and companies are invented."""
+"""Hindi templates (forms hi-deva and hi-roman).
+
+The roman form is transliterated from the Devanagari text by `memlife.translit`. Machine-written.
+Names, places and companies are invented. The keys and list lengths mirror `en.py`, and the
+sentence templates keep the same placeholders so the generator treats every form alike.
+"""
 
 _EN_MONTHS = [
     "January",

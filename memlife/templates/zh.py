@@ -1,4 +1,9 @@
-"""Simplified Chinese templates (form zh-hani). Names, places and companies are invented."""
+"""Simplified Chinese templates (form zh-hani).
+
+Pools of names, places and companies, and the sentence templates the generator fills with the
+slot values; numbers and dates are spelled with the helpers below. Everything here is invented
+and machine-written. The keys and list lengths mirror `en.py`.
+"""
 
 MONTHS = [f"{i}月" for i in range(1, 13)]
 WEEKDAYS = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"]

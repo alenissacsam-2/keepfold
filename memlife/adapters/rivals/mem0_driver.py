@@ -71,7 +71,95 @@ def _config() -> dict:
     }
 
 
+def _ingest_inferred(mem, req: dict) -> int:
+    """The LLM decides which facts to keep; one call per session. Returns the failed count."""
+    msgs = [
+        {"role": t["role"], "content": f"[{req['date']}] {t['text']}"}
+        for t in req["turns"]
+        if t["text"].strip()
+    ]
+    try:
+        mem.add(msgs, user_id=USER, metadata={"sid": req["sid"]}, infer=True)
+    except Exception:
+        return len(msgs)
+    return 0
+
+
+def _ingest_raw(mem, req: dict) -> int:
+    """Store every turn verbatim with its embedding, no LLM. Returns the failed count."""
+    failed = 0
+    for i, t in enumerate(req["turns"]):
+        try:
+            body = f"[{req['date']}] {t['role']}: {t['text']}"
+            mem.add(
+                [{"role": t["role"], "content": body}],
+                user_id=USER,
+                metadata={"sid": f"{req['sid']}#{i}", "date": req["date"]},
+                infer=False,
+            )
+        except Exception:  # one bad turn is a lost memory, not a dead run
+            failed += 1
+    return failed
+
+
+def _op_ingest(mem, req: dict) -> dict:
+    """Store one session's turns."""
+    failed = _ingest_inferred(mem, req) if INFER else _ingest_raw(mem, req)
+    return {"ok": True, "failed": failed}
+
+
+def _search_item(hit: dict) -> dict:
+    """One search hit as an adapter item: text, the `[date]` it opens with, the score."""
+    text = hit.get("memory") or ""
+    item = {"text": text}
+    if m := _DATE.match(text):
+        item["date"] = m.group(1)
+    if isinstance(hit.get("score"), int | float):
+        item["score"] = float(hit["score"])
+    return item
+
+
+def _op_query(mem, req: dict) -> dict:
+    """Search the user's memories and return the hits as items."""
+    r = mem.search(req["text"], top_k=req["k"], filters={"user_id": USER}, threshold=0.0)
+    return {"ok": True, "items": [_search_item(h) for h in r.get("results") or []]}
+
+
+def _op_forget(mem, req: dict) -> dict:
+    """Delete the memories that hold every subject word (the best hit when none does)."""
+    subj = _words(req["subject"])
+    r = mem.search(req["subject"], top_k=10, filters={"user_id": USER}, threshold=0.0)
+    hits = r.get("results") or []
+    pick = [h for h in hits if all(w in h.get("memory", "").casefold() for w in subj)]
+    n = 0
+    for h in pick or hits[:1]:
+        mem.delete(h["id"])
+        n += 1
+    return {"ok": True, "deleted": n}
+
+
+def _op_export(mem, req: dict) -> dict:
+    """Return the text of every stored memory."""
+    r = mem.get_all(filters={"user_id": USER}, top_k=1_000_000)
+    rows = r.get("results") or []
+    return {"ok": True, "texts": [h.get("memory") or "" for h in rows]}
+
+
+_HANDLERS = {"ingest": _op_ingest, "query": _op_query, "forget": _op_forget, "export": _op_export}
+
+
+def _handle(mem, req: dict) -> dict:
+    """The reply to one request."""
+    op = req["op"]
+    if op == "ping":
+        return {"ok": True}
+    if op in _HANDLERS:
+        return _HANDLERS[op](mem, req)
+    return {"ok": False, "error": f"unknown op {op}"}
+
+
 def main() -> None:
+    """Answer one JSON request per stdin line until `close`."""
     chan = os.fdopen(
         os.dup(1), "w", encoding="utf-8", newline="\n"
     )  # private channel: fd 1 may be redirected by the rival
@@ -79,7 +167,6 @@ def main() -> None:
     from mem0 import Memory
 
     mem = Memory.from_config(_config())
-    flt = {"user_id": USER}
 
     def reply(obj: dict) -> None:
         chan.write(json.dumps(obj, ensure_ascii=True) + "\n")
@@ -88,67 +175,12 @@ def main() -> None:
     sys.stdout = sys.stderr  # library prints must not corrupt the protocol channel
     for line in sys.__stdin__:
         req = json.loads(line)
-        op = req["op"]
         try:
-            if op == "ping":
-                reply({"ok": True})
-            elif op == "ingest":
-                failed = 0
-                if INFER:  # the LLM decides which facts to keep; one call per session
-                    msgs = [
-                        {"role": t["role"], "content": f"[{req['date']}] {t['text']}"}
-                        for t in req["turns"]
-                        if t["text"].strip()
-                    ]
-                    try:
-                        mem.add(msgs, user_id=USER, metadata={"sid": req["sid"]}, infer=True)
-                    except Exception:
-                        failed += len(msgs)
-                else:
-                    for i, t in enumerate(req["turns"]):
-                        try:
-                            body = f"[{req['date']}] {t['role']}: {t['text']}"
-                            mem.add(
-                                [{"role": t["role"], "content": body}],
-                                user_id=USER,
-                                metadata={"sid": f"{req['sid']}#{i}", "date": req["date"]},
-                                infer=False,
-                            )
-                        except Exception:  # one bad turn is a lost memory, not a dead run
-                            failed += 1
-                reply({"ok": True, "failed": failed})
-            elif op == "query":
-                r = mem.search(req["text"], top_k=req["k"], filters=flt, threshold=0.0)
-                items = []
-                for h in r.get("results") or []:
-                    text = h.get("memory") or ""
-                    it = {"text": text}
-                    if m := _DATE.match(text):
-                        it["date"] = m.group(1)
-                    if isinstance(h.get("score"), int | float):
-                        it["score"] = float(h["score"])
-                    items.append(it)
-                reply({"ok": True, "items": items})
-            elif op == "forget":
-                subj = _words(req["subject"])
-                r = mem.search(req["subject"], top_k=10, filters=flt, threshold=0.0)
-                hits = r.get("results") or []
-                pick = [h for h in hits if all(w in h.get("memory", "").casefold() for w in subj)]
-                n = 0
-                for h in pick or hits[:1]:
-                    mem.delete(h["id"])
-                    n += 1
-                reply({"ok": True, "deleted": n})
-            elif op == "export":
-                r = mem.get_all(filters=flt, top_k=1_000_000)
-                rows = r.get("results") or []
-                reply({"ok": True, "texts": [h.get("memory") or "" for h in rows]})
-            elif op == "close":
+            if req["op"] == "close":
                 mem.close()
                 reply({"ok": True})
                 return
-            else:
-                reply({"ok": False, "error": f"unknown op {op}"})
+            reply(_handle(mem, req))
         except Exception as exc:  # reported to the adapter as an error miss
             reply({"ok": False, "error": f"{type(exc).__name__}: {exc}"[:500]})
 

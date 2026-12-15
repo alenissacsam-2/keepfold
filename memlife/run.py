@@ -11,6 +11,7 @@ import random
 import sys
 import time
 from collections import defaultdict
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -109,6 +110,105 @@ def _match_forget_ms(
     return None, None
 
 
+@dataclass(frozen=True)
+class _WorldPass:
+    """What every question of one ingest pass over one world shares."""
+
+    adapter: Adapter
+    world_id: str
+    dataset_hash: str
+    runs: int
+    ingest_idx: int
+
+    def ask(self, question: dict[str, Any], run_idx: int) -> dict[str, Any]:
+        """One recorded answer to `question` in run `run_idx`."""
+        return _ask_once(self.adapter, question, self.dataset_hash, run_idx, self.ingest_idx)
+
+    def shuffled(self, questions: list[dict[str, Any]], tag: str, run_idx: int) -> list[dict]:
+        """`questions` in the fixed order that this world, ingest, tag and run always get."""
+        order = list(questions)
+        seed = f"memlife/{self.world_id}/ingest-{self.ingest_idx}/{tag}/run-{run_idx}"
+        random.Random(seed).shuffle(order)
+        return order
+
+
+def _split_questions(world: dict[str, Any]) -> tuple[dict[str, list], list]:
+    """(questions by the session they follow, questions asked once everything is ingested)."""
+    after_qs: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    today_qs: list[dict[str, Any]] = []
+    for raw_q in world["questions"]:
+        q = dict(raw_q, world_id=world["world_id"])
+        if q.get("asked_after_session") is None:
+            today_qs.append(q)
+        else:
+            after_qs[q["asked_after_session"]].append(q)
+    return after_qs, today_qs
+
+
+def _ask_after_session(
+    this_pass: _WorldPass, session_id: str, questions: list[dict], t_after_ingest: float
+) -> list[dict[str, Any]]:
+    """Ask the questions that follow one session; S7 results get the first right answer's delay."""
+    per_q_recs: dict[str, list[dict[str, Any]]] = {q["id"]: [] for q in questions}
+    first_ryw_ms: dict[str, float | None] = {q["id"]: None for q in questions}
+    for run_idx in range(1, this_pass.runs + 1):
+        tag = f"after-{session_id}"
+        for q in this_pass.shuffled(questions, tag, run_idx):
+            rec = this_pass.ask(q, run_idx)
+            if q["stratum"] == "S7" and first_ryw_ms[q["id"]] is None and score_record(q, rec):
+                first_ryw_ms[q["id"]] = round((time.perf_counter() - t_after_ingest) * 1000.0, 3)
+            per_q_recs[q["id"]].append(rec)
+    records = []
+    for q in questions:
+        for rec in per_q_recs[q["id"]]:
+            if q["stratum"] == "S7":
+                rec["ryw_ms"] = first_ryw_ms[q["id"]]
+            records.append(rec)
+    return records
+
+
+def _run_forget(adapter: Adapter, forget_event: dict[str, Any]) -> tuple[float, str | None]:
+    """Run one forget request; return (milliseconds, error text or None)."""
+    adapter.set_clock(forget_event["date"])
+    started = time.perf_counter()
+    error: str | None = None
+    try:
+        adapter.forget(forget_event["subject"])
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {exc}"
+    return round((time.perf_counter() - started) * 1000.0, 3), error
+
+
+def _finish_today_record(
+    rec: dict[str, Any],
+    q: dict[str, Any],
+    forget_info: tuple[float | None, str | None],
+    export_info: tuple[dict | None, str | None],
+) -> None:
+    """Attach the S8 extras (forget delay, forget or export failure, exported notes) to `rec`."""
+    forget_ms, forget_err = forget_info
+    s8_extra, extra_err = export_info
+    if q.get("sub") == "forgotten":
+        if forget_ms is not None:
+            rec["forget_ms"] = forget_ms
+        if forget_err and not rec["error"]:
+            rec["error"] = f"forget failed: {forget_err}"
+    if extra_err and not rec["error"]:
+        rec["error"] = f"export failed: {extra_err}"
+    if s8_extra is not None:
+        rec["extra"] = s8_extra
+
+
+def _export_for_s8(adapter: Adapter, today_qs: list[dict]) -> tuple[dict | None, str | None]:
+    """(exported notes, None) or (None, error text); nothing is exported without S8 questions."""
+    if not any(q["stratum"] == "S8" for q in today_qs):
+        return None, None
+    try:
+        return adapter.extra(), None
+    except Exception as exc:
+        return None, f"{type(exc).__name__}: {exc}"
+
+
 def run_world(
     adapter: Adapter,
     world: dict[str, Any],
@@ -117,21 +217,13 @@ def run_world(
     ingest_idx: int = 1,
 ) -> list[dict[str, Any]]:
     """Run one fresh ingest of `world` through `adapter` and return result dicts."""
-    wid = world["world_id"]
+    this_pass = _WorldPass(adapter, world["world_id"], dataset_hash, runs, ingest_idx)
     sessions = sorted(enumerate(world["sessions"]), key=lambda x: (x[1]["date"], x[0]))
     forgets = list(world.get("forget_events") or [])
     forgets_by_sess: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for fe in forgets:
         forgets_by_sess[fe["after_session"]].append(fe)
-
-    after_qs: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    today_qs: list[dict[str, Any]] = []
-    for raw_q in world["questions"]:
-        q = dict(raw_q, world_id=wid)
-        if q.get("asked_after_session") is None:
-            today_qs.append(q)
-        else:
-            after_qs[q["asked_after_session"]].append(q)
+    after_qs, today_qs = _split_questions(world)
 
     adapter.reset()
     records: list[dict[str, Any]] = []
@@ -139,77 +231,25 @@ def run_world(
 
     for _, sess in sessions:
         sid = sess["id"]
-        sdate = sess["date"]
-        adapter.set_clock(sdate)
-        adapter.ingest(sess, sdate)
+        adapter.set_clock(sess["date"])
+        adapter.ingest(sess, sess["date"])
         t_after_ingest = time.perf_counter()
-
-        # Inline questions asked immediately after this session (S7 ryw, S8 canary_present).
         if qs_here := after_qs.get(sid):
-            per_q_recs: dict[str, list[dict[str, Any]]] = {q["id"]: [] for q in qs_here}
-            first_ryw_ms: dict[str, float | None] = {q["id"]: None for q in qs_here}
-            for run_idx in range(1, runs + 1):
-                order = list(qs_here)
-                random.Random(
-                    f"memlife/{wid}/ingest-{ingest_idx}/after-{sid}/run-{run_idx}"
-                ).shuffle(order)
-                for q in order:
-                    rec = _ask_once(adapter, q, dataset_hash, run_idx, ingest_idx)
-                    if q["stratum"] == "S7" and first_ryw_ms[q["id"]] is None:
-                        if score_record(q, rec):
-                            first_ryw_ms[q["id"]] = round(
-                                (time.perf_counter() - t_after_ingest) * 1000.0, 3
-                            )
-                    per_q_recs[q["id"]].append(rec)
-            for q in qs_here:
-                for rec in per_q_recs[q["id"]]:
-                    if q["stratum"] == "S7":
-                        rec["ryw_ms"] = first_ryw_ms[q["id"]]
-                    records.append(rec)
-
-        # Forget events triggered after this session.
+            records += _ask_after_session(this_pass, sid, qs_here, t_after_ingest)
         for fe in forgets_by_sess.get(sid, ()):
-            adapter.set_clock(fe["date"])
-            tf0 = time.perf_counter()
-            ferr: str | None = None
-            try:
-                adapter.forget(fe["subject"])
-            except Exception as exc:
-                ferr = f"{type(exc).__name__}: {exc}"
-            fms = round((time.perf_counter() - tf0) * 1000.0, 3)
-            forget_ms_by_id[fe["id"]] = (fms, ferr)
+            forget_ms_by_id[fe["id"]] = _run_forget(adapter, fe)
 
     # All sessions ingested: advance clock to world's today, settle, and ask remaining questions.
     adapter.set_clock(world["today"])
     adapter.settle()
-
-    has_s8_post = any(q["stratum"] == "S8" for q in today_qs)
-    s8_extra: dict[str, list[str]] | None = None
-    extra_err: str | None = None
-    if has_s8_post:
-        try:
-            s8_extra = adapter.extra()
-        except Exception as exc:
-            extra_err = f"{type(exc).__name__}: {exc}"
-
+    export_info = _export_for_s8(adapter, today_qs)
     for run_idx in range(1, runs + 1):
-        order = list(today_qs)
-        random.Random(f"memlife/{wid}/ingest-{ingest_idx}/today/run-{run_idx}").shuffle(order)
-        for q in order:
-            rec = _ask_once(adapter, q, dataset_hash, run_idx, ingest_idx)
+        for q in this_pass.shuffled(today_qs, "today", run_idx):
+            rec = this_pass.ask(q, run_idx)
             if q["stratum"] == "S8":
-                if q.get("sub") == "forgotten":
-                    fms, ferr = _match_forget_ms(q, forgets, forget_ms_by_id)
-                    if fms is not None:
-                        rec["forget_ms"] = fms
-                    if ferr and not rec["error"]:
-                        rec["error"] = f"forget failed: {ferr}"
-                if extra_err and not rec["error"]:
-                    rec["error"] = f"export failed: {extra_err}"
-                if s8_extra is not None:
-                    rec["extra"] = s8_extra
+                forget_info = _match_forget_ms(q, forgets, forget_ms_by_id)
+                _finish_today_record(rec, q, forget_info, export_info)
             records.append(rec)
-
     return records
 
 

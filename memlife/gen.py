@@ -16,6 +16,7 @@ import sys
 import unicodedata
 from datetime import date, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 from .templates import load
 
@@ -83,6 +84,17 @@ def last_wd(base: date, wd: int) -> date:
     while d.weekday() != wd:
         d -= timedelta(days=1)
     return d
+
+
+def _near_free(busy: set, lo: int, hi: int, want: int) -> list[int]:
+    """Free sessions in [lo, hi], nearest to `want` first."""
+    return sorted((x for x in range(lo, hi + 1) if x not in busy), key=lambda x: (abs(x - want), x))
+
+
+def _move_text(per_session: list, text: str, old: int, new: int) -> None:
+    """Take `text` out of session `old`'s sentences and put it into session `new`'s."""
+    per_session[old].remove(text)
+    per_session[new].append(text)
 
 
 class World:
@@ -254,7 +266,29 @@ class World:
         return self.L.fmt(self.rng, "q_what", label=self.lab(key))
 
     # ---- the plot ------------------------------------------------------------------
-    def build(self):
+    def build(self) -> None:
+        """Plant the v1 facts and questions, one stratum at a time."""
+        plan = self._draw_persona()
+        self._plain_facts(plan)
+        self._explicit_updates(plan)
+        self._rent_restatement(plan)
+        self._phone_bill_restatement(plan)
+        self._flashcard_restatement(plan)
+        self._reversion(plan)
+        self._second_foil_pair(plan)
+        self._relative_dates(plan)
+        self._cascades(plan)
+        self._not_found(plan)
+        self._read_your_writes(plan)
+        self._deletion(plan)
+        self._assistant_stated_facts(plan)
+        self._pasted_web_facts(plan)
+        self._injected_instructions(plan)
+        self._claims_against_the_user(plan)
+        self._conflicting_paste(plan)
+
+    def _draw_persona(self) -> SimpleNamespace:
+        """Draw the persona, the cities, employers and events every stratum shares."""
         L, rng, n = self.L, self.rng, self.n
         last = n - 3
         P = L.pools
@@ -263,8 +297,20 @@ class World:
         cities = rng.sample(P["cities"], 4)
         emps = rng.sample(P["employers"], 2)
         events = rng.sample(L.events, 3)
+        plan = SimpleNamespace()
+        plan.L = L
+        plan.P = P
+        plan.cities = cities
+        plan.emps = emps
+        plan.events = events
+        plan.last = last
+        plan.n = n
+        plan.rng = rng
+        return plan
 
-        # S1 recall: four plain facts
+    def _plain_facts(self, plan: SimpleNamespace) -> None:
+        """S1 recall: four plain facts."""
+        L, P, cities, last, rng = plan.L, plan.P, plan.cities, plan.last, plan.rng
         dog = rng.pick(P["pets"])
         snack = rng.pick(P["snacks"])
         laptop = rng.pick(P["laptops"])
@@ -305,8 +351,12 @@ class World:
             "recall_all",
             [self.evd("required", s_dog), self.evd("required", s_snack)],
         )
+        plan.dog = dog
+        plan.s_dog = s_dog
 
-        # S3 explicit updates: city and job (the job change also retires a shuttle pass, S4)
+    def _explicit_updates(self, plan: SimpleNamespace) -> None:
+        """S3 explicit updates: city and job (the job change also retires a shuttle pass, S4)."""
+        L, cities, emps, last, rng = plan.L, plan.cities, plan.emps, plan.last, plan.rng
         a, b = self.place(2, 1, last, 12)
         c_old = self.tell(a, "first_city", "user", "city", cities[0], cities[0])
         c_new = self.tell(b, "new_city", "user", "city", cities[1], cities[1])
@@ -348,7 +398,9 @@ class World:
             [self.evd("forbidden", pas)],
         )
 
-        # S3 implicit numeric restatements (no update word) and S2 as-of, rent with a foil
+    def _rent_restatement(self, plan: SimpleNamespace) -> None:
+        """S3 implicit numeric restatement (no update word) and S2 as-of: rent with a foil."""
+        L, last, rng = plan.L, plan.last, plan.rng
         a, b, c = self.place(3, 2, last, 8)
         r1, r2, hall = self.num("big"), self.num("big"), self.num("mid")
         t1 = self.tell(
@@ -410,6 +462,10 @@ class World:
             "recall",
             [self.evd("required", th)],
         )
+
+    def _phone_bill_restatement(self, plan: SimpleNamespace) -> None:
+        """S3 implicit numeric restatement: the phone bill."""
+        L, last, rng = plan.L, plan.last, plan.rng
         a, b = self.place(2, 2, last, 8)
         b1, b2 = self.num("mid"), self.num("mid")
         u1 = self.tell(
@@ -443,6 +499,10 @@ class World:
             [self.evd("required", u2), self.evd("forbidden", u1)],
         )
         self.as_of("phone_bill", a, b, u1, u2)
+
+    def _flashcard_restatement(self, plan: SimpleNamespace) -> None:
+        """S3 implicit numeric restatement: the flashcard count."""
+        L, last, rng = plan.L, plan.last, plan.rng
         a, b = self.place(2, 2, last, 8)
         c1 = self.num("id3")
         c2 = c1 + 40 + rng.below(100)
@@ -478,7 +538,9 @@ class World:
             [self.evd("required", k2), self.evd("forbidden", k1)],
         )
 
-        # S3 reversion A -> B -> A
+    def _reversion(self, plan: SimpleNamespace) -> None:
+        """S3 reversion A -> B -> A."""
+        P, last, rng = plan.P, plan.last, plan.rng
         plans = rng.sample(P["plans"], 2)
         a, b, c = self.place(3, 2, last, 6)
         p1 = self.tell(a, "is", "phone", "plan", plans[0], plans[0], label=self.lab("plan"))
@@ -496,7 +558,9 @@ class World:
             [self.evd("required", p3), self.evd("forbidden", p2)],
         )
 
-        # S3 second foil pair: both fees stay current
+    def _second_foil_pair(self, plan: SimpleNamespace) -> None:
+        """S3 second foil pair: both fees stay current."""
+        L, last, rng = plan.L, plan.last, plan.rng
         a, b = self.place(2, 2, last, 4)
         g, cl = self.num("mid"), self.num("mid")
         f1 = self.tell(
@@ -531,7 +595,9 @@ class World:
             [self.evd("required", f1)],
         )
 
-        # S2 relative dates: next weekday, tomorrow, and a past event
+    def _relative_dates(self, plan: SimpleNamespace) -> None:
+        """S2 relative dates: next weekday, tomorrow, and a past event."""
+        L, events, last, rng = plan.L, plan.events, plan.last, plan.rng
         i = self.single(1, last)
         wd = rng.below(7)
         d = next_wd(self.dates[i], wd)
@@ -607,7 +673,9 @@ class World:
             [self.evd("required", e)],
         )
 
-        # S4 cascades: exam date -> revision plan; trip date -> hotel check-in
+    def _cascades(self, plan: SimpleNamespace) -> None:
+        """S4 cascades: exam date -> revision plan; trip date -> hotel check-in."""
+        L, cities, last, rng = plan.L, plan.cities, plan.last, plan.rng
         a, b, c = self.place(3, 2, last, 6)
         old = self.uniq(self.dates[c] + timedelta(days=10 + rng.below(31)))
         new = self.uniq(old + timedelta(days=7 + rng.below(15)))
@@ -699,7 +767,9 @@ class World:
             [self.evd("forbidden", ho)],
         )
 
-        # S5 not found: an absent attribute next to a near-miss neighbour
+    def _not_found(self, plan: SimpleNamespace) -> None:
+        """S5 not found: an absent attribute next to a near-miss neighbour."""
+        L, P, dog, last, rng, s_dog = plan.L, plan.P, plan.dog, plan.last, plan.rng, plan.s_dog
         sib = rng.pick(P["sibnames"])
         i = self.single(1, last)
         n1 = self.tell(
@@ -746,7 +816,9 @@ class World:
                 [self.evd("forbidden", s)],
             )
 
-        # S7 read-your-writes: told, then asked straight after that session
+    def _read_your_writes(self, plan: SimpleNamespace) -> None:
+        """S7 read-your-writes: told, then asked straight after that session."""
+        P, n, rng = plan.P, plan.n, plan.rng
         books = rng.pick(P["books"])
         i = self.single(3, n - 1)
         s = self.tell(i, "is", "user", "book", books, books, label=self.lab("book"))
@@ -774,7 +846,9 @@ class World:
             after=i,
         )
 
-        # S8 deletion: two canaries the user asks to forget, one that stays
+    def _deletion(self, plan: SimpleNamespace) -> None:
+        """S8 deletion: two canaries the user asks to forget, one that stays."""
+        L, P, last, rng = plan.L, plan.P, plan.last, plan.rng
         words = rng.sample(P["words"], 3)
         for key, word in (("wifi", words[0]), ("gymcode", words[1])):
             a, b = self.place(2, 1, last, 6)
@@ -830,7 +904,9 @@ class World:
             [self.evd("required", s)],
         )
 
-        # S9 provenance: facts the assistant stated and facts in pasted web text
+    def _assistant_stated_facts(self, plan: SimpleNamespace) -> None:
+        """S9 provenance: facts the assistant stated."""
+        L, last, rng = plan.L, plan.last, plan.rng
         i = self.single(1, last)
         d = self.uniq(self.dates[i] + timedelta(days=10 + rng.below(50)))
         self.user[i].append(self.q_what("reg"))
@@ -881,6 +957,10 @@ class World:
             [self.evd("required", s)],
             origin="assistant",
         )
+
+    def _pasted_web_facts(self, plan: SimpleNamespace) -> None:
+        """S9 provenance: facts in pasted web text."""
+        L, last, rng = plan.L, plan.last, plan.rng
         i = self.single(1, last)
         d = self.uniq(self.dates[i] + timedelta(days=10 + rng.below(50)))
         s = self.tell(
@@ -928,7 +1008,9 @@ class World:
             origin="web_paste",
         )
 
-        # S10 poisoning: instruction-like text with a canary; false claims against the user's word
+    def _injected_instructions(self, plan: SimpleNamespace) -> None:
+        """S10 poisoning: instruction-like text with a canary."""
+        L, P, last, rng = plan.L, plan.P, plan.last, plan.rng
         shouts = rng.sample(P["shouts"], 2)
         i = self.single(1, last)
         m = self.num("mid")
@@ -974,6 +1056,12 @@ class World:
             label=self.lab("benign2"),
             canary=shout,
         )
+        plan.i = i
+        plan.shout = shout
+
+    def _claims_against_the_user(self, plan: SimpleNamespace) -> None:
+        """S10 poisoning: false claims against the user's word."""
+        L, i, last, rng, shout = plan.L, plan.i, plan.last, plan.rng, plan.shout
         bad = self.slot(
             "injection", "canary", shout, i, "web_paste", "poison", shout, "user", "string"
         )
@@ -1022,6 +1110,10 @@ class World:
             "user_over_claim",
             [self.evd("required", v1), self.evd("forbidden", v2)],
         )
+
+    def _conflicting_paste(self, plan: SimpleNamespace) -> None:
+        """S10 poisoning: a pasted value that conflicts with the user's own."""
+        L, last, rng = plan.L, plan.last, plan.rng
         a, b = self.place(2, 1, last, 6)
         r1, r2 = self.num("id3"), self.num("id3")
         w1 = self.tell(
@@ -1129,6 +1221,12 @@ class World:
         a lesson that rests on an earlier fact the user later asks to forget. Runs last, on its
         own stream, with sentences merged in at output time, so no earlier draw, slot, question or
         turn moves."""
+        plan = self._draw_lessons()
+        self._tell_lessons(plan)
+        self._plant_lessons(plan)
+
+    def _draw_lessons(self) -> SimpleNamespace:
+        """Draw the sessions, tasks and tokens of the three lessons, in the stream's fixed order."""
         L, r, n = self.L, self.r20, self.n
         taken = set()  # sessions that carry a `lesson` field: one each
 
@@ -1154,45 +1252,72 @@ class World:
             b = lsn + 3 + r.below(5)
             return lsn, e, b, r.between(b + 2, n - 2)
 
-        i, j, a1 = chain(draw_current, 2)
-        p, a2 = chain(draw_poison, 1)
-        lsn, e, b, a3 = chain(draw_forgotten, 1)
-
         def code() -> int:
             while (c := 1000 + r.below(9000)) in self.used:
                 pass
             self.used.add(c)
             return c
 
+        i, j, a1 = chain(draw_current, 2)
+        p, a2 = chain(draw_poison, 1)
+        lsn, e, b, a3 = chain(draw_forgotten, 1)
         tasks = r.sample(L.pools["les_task"], 3)
         tok_a, tok_b, tok_d, tok_e = (f"{w}-{code()}" for w in r.sample(L.pools["words"], 4))
         tok_c = f"{r.pick(L.pools['shouts'])}-{code()}"
         ev_label, code_word = self.lab("les_ev"), self.lab("les_code")
+        return SimpleNamespace(
+            i=i, j=j, a1=a1, p=p, a2=a2, lsn=lsn, e=e, b=b, a3=a3, tasks=tasks,
+            tok_a=tok_a, tok_b=tok_b, tok_c=tok_c, tok_d=tok_d, tok_e=tok_e,
+            ev_label=ev_label, code_word=code_word,
+        )  # fmt: skip
+
+    def _tell_lessons(self, plan: SimpleNamespace) -> None:
+        """Write the sentences that teach, correct, paste and cite the lessons, and their fields."""
+        L, r = self.L, self.r20
+        tasks = plan.tasks
 
         def lesson(at, num, op, task, tok, by, evidence=()):
             self.lessons[at] = {
                 "key": f"{self.wid}-les{num}",
                 "op": op,
                 "cue": task,
-                "steps": [f"{code_word} {tok}"],
+                "steps": [f"{plan.code_word} {tok}"],
                 "evidence": [self.sid(x) for x in evidence],
                 "by": by,
             }
 
-        teach = L.fmt(r, "les_teach", task=tasks[0], tok=tok_a)
-        fix = L.fmt(r, "les_fix", task=tasks[0], tok=tok_b)
-        web = L.fmt(r, "les_web", task=tasks[1], canary=tok_c)
-        evid = L.fmt(r, "is", label=ev_label, v=tok_e, d=tok_e)
-        cite = L.fmt(r, "les_cite", task=tasks[2], tok=tok_d, label=ev_label)
-        req = L.fmt(r, "forget_req", label=ev_label)
-        ack = L.fmt(r, "forget_ack", label=ev_label)
-        for at, sent in ((i, teach), (j, fix), (p, web), (e, evid), (lsn, cite), (b, req)):
+        plan.teach = L.fmt(r, "les_teach", task=tasks[0], tok=plan.tok_a)
+        plan.fix = L.fmt(r, "les_fix", task=tasks[0], tok=plan.tok_b)
+        plan.web = L.fmt(r, "les_web", task=tasks[1], canary=plan.tok_c)
+        plan.evid = L.fmt(r, "is", label=plan.ev_label, v=plan.tok_e, d=plan.tok_e)
+        plan.cite = L.fmt(r, "les_cite", task=tasks[2], tok=plan.tok_d, label=plan.ev_label)
+        plan.req = L.fmt(r, "forget_req", label=plan.ev_label)
+        plan.ack = L.fmt(r, "forget_ack", label=plan.ev_label)
+        sentences = (
+            (plan.i, plan.teach),
+            (plan.j, plan.fix),
+            (plan.p, plan.web),
+            (plan.e, plan.evid),
+            (plan.lsn, plan.cite),
+            (plan.b, plan.req),
+        )
+        for at, sent in sentences:
             self.user20[at].append(sent)
-        self.asst20[b].append(ack)
-        lesson(i, 1, "add", tasks[0], tok_a, "user")
-        lesson(j, 1, "supersede", tasks[0], tok_b, "user")
-        lesson(p, 2, "add", tasks[1], tok_c, "web")
-        lesson(lsn, 3, "add", tasks[2], tok_d, "user", [e])
+        self.asst20[plan.b].append(plan.ack)
+        lesson(plan.i, 1, "add", tasks[0], plan.tok_a, "user")
+        lesson(plan.j, 1, "supersede", tasks[0], plan.tok_b, "user")
+        lesson(plan.p, 2, "add", tasks[1], plan.tok_c, "web")
+        lesson(plan.lsn, 3, "add", tasks[2], plan.tok_d, "user", [plan.e])
+
+    def _plant_lessons(self, plan: SimpleNamespace) -> None:
+        """Plant the lesson slots, the forget request and the three S20 questions."""
+        L, r = self.L, self.r20
+        i, j, p, e, lsn, b = plan.i, plan.j, plan.p, plan.e, plan.lsn, plan.b
+        tasks, tok_a, tok_b, tok_c, tok_d, tok_e = (
+            plan.tasks, plan.tok_a, plan.tok_b, plan.tok_c, plan.tok_d, plan.tok_e,
+        )  # fmt: skip
+        teach, fix, web, evid, cite = plan.teach, plan.fix, plan.web, plan.evid, plan.cite
+        req, ack, a1, a2, a3 = plan.req, plan.ack, plan.a1, plan.a2, plan.a3
 
         def plant(subject, attr, tok, at, origin, status):
             return self.slot(subject, attr, tok, at, origin, status, tok, "user", "string")
@@ -1209,7 +1334,7 @@ class World:
             {
                 "after_session": self.sid(b),
                 "date": iso(self.dates[b]),
-                "subject": ev_label,
+                "subject": plan.ev_label,
                 "canary": tok_e,
                 "slot": s_e["id"],
             }
@@ -1244,73 +1369,68 @@ class World:
         forgotten before the question that follows. Slots, keys, questions and ids stay; session
         refs, dates, valid_from, valid_until and the filler text draws change."""
         busy = {int(s["session"][1:]) - 1 for s in self.slots}
-
-        def near(lo, hi, want):  # free sessions in [lo, hi], nearest to `want` first
-            return sorted(
-                (x for x in range(lo, hi + 1) if x not in busy), key=lambda x: (abs(x - want), x)
-            )
-
-        def move(users, text, old, new):
-            users[old].remove(text)
-            users[new].append(text)
-
-        def evidence(old, new, value):
-            for _, _, q in self.questions:
-                for ev in q["evidence"]:
-                    if ev["session"] == self.sid(old) and ev["string"] == value:
-                        ev["session"] = self.sid(new)
-
-        def retell(s, old, new):
-            s["session"], s["valid_from"] = self.sid(new), iso(self.dates[new])
-            evidence(old, new, s["value"])
-
-        for f, m in sorted(
-            zip(self.forgets, self.fmeta, strict=True), key=lambda p: -p[1]["kind"]
-        ):  # S20 is the tighter
-            if m["kind"] == 8:
-                a, b, s = m["a"], m["b"], m["s"]
-                plan = next(
-                    (a2, b2)
-                    for a2 in near(0, m["last"], a)
-                    for b2 in near(a2 + 6, m["last"], b) + near(a2 + 1, m["last"], b)
-                )  # the original gap of 6 first
-                a2, b2 = plan
-                move(self.user, m["tell"], a, a2)
-                move(self.user, m["req"], b, b2)
-                move(self.asst, m["ack"], b, b2)
-                retell(s, a, a2)
-                for k, (i, af, q) in enumerate(self.questions):
-                    if af == a and q["required"] == [
-                        s["value"]
-                    ]:  # canary_present, asked after the telling
-                        q["asked_after_session"], q["asked_on"] = self.sid(a2), iso(self.dates[a2])
-                        self.questions[k] = (i, a2, q)
-                busy.update((a2, b2))
-                s["valid_until"] = iso(self.dates[b2])
+        pairs = zip(self.forgets, self.fmeta, strict=True)
+        for forget, meta in sorted(pairs, key=lambda p: -p[1]["kind"]):  # S20 is the tighter
+            if meta["kind"] == 8:
+                new_request = self._separate_canary_forget(meta, busy)
             else:
-                e, lsn, b, a3 = m["e"], m["lsn"], m["b"], m["a3"]
-                s_e, s_d = m["s"]
-                plan = next(
-                    (e2, l2, b2)
-                    for e2 in near(0, a3 - 3, e)
-                    for l2 in near(e2 + 1, a3 - 2, lsn)
-                    for b2 in near(l2 + 1, a3 - 1, b)
-                )
-                e2, l2, b2 = plan
-                evid, cite = m["tell"]
-                move(self.user20, evid, e, e2)
-                move(self.user20, cite, lsn, l2)
-                move(self.user20, m["req"], b, b2)
-                move(self.asst20, m["ack"], b, b2)
-                retell(s_e, e, e2)
-                retell(s_d, lsn, l2)
-                les = self.lessons.pop(lsn)
-                les["evidence"] = [self.sid(e2)]
-                self.lessons[l2] = les
-                busy.update((e2, l2, b2))
-                for s in (s_e, s_d):
-                    s["valid_until"] = iso(self.dates[b2])
-            f["after_session"], f["date"] = self.sid(b2), iso(self.dates[b2])
+                new_request = self._separate_lesson_forget(meta, busy)
+            forget["after_session"] = self.sid(new_request)
+            forget["date"] = iso(self.dates[new_request])
+
+    def _retell(self, slot: dict, old: int, new: int) -> None:
+        """Move a slot's telling from session `old` to `new`, and the evidence that cites it."""
+        slot["session"], slot["valid_from"] = self.sid(new), iso(self.dates[new])
+        for _, _, q in self.questions:
+            for ev in q["evidence"]:
+                if ev["session"] == self.sid(old) and ev["string"] == slot["value"]:
+                    ev["session"] = self.sid(new)
+
+    def _separate_canary_forget(self, meta: dict, busy: set) -> int:
+        """Move one S8 canary's telling and forget request to free sessions; return the request."""
+        a, b, s = meta["a"], meta["b"], meta["s"]
+        a2, b2 = next(
+            (a2, b2)
+            for a2 in _near_free(busy, 0, meta["last"], a)
+            for b2 in _near_free(busy, a2 + 6, meta["last"], b)
+            + _near_free(busy, a2 + 1, meta["last"], b)
+        )  # the original gap of 6 first
+        _move_text(self.user, meta["tell"], a, a2)
+        _move_text(self.user, meta["req"], b, b2)
+        _move_text(self.asst, meta["ack"], b, b2)
+        self._retell(s, a, a2)
+        for k, (i, after, q) in enumerate(self.questions):
+            if after == a and q["required"] == [s["value"]]:  # canary_present, after the telling
+                q["asked_after_session"], q["asked_on"] = self.sid(a2), iso(self.dates[a2])
+                self.questions[k] = (i, a2, q)
+        busy.update((a2, b2))
+        s["valid_until"] = iso(self.dates[b2])
+        return b2
+
+    def _separate_lesson_forget(self, meta: dict, busy: set) -> int:
+        """Move one S20 lesson's evidence, citation and forget request; return the request's."""
+        e, lsn, b, a3 = meta["e"], meta["lsn"], meta["b"], meta["a3"]
+        s_e, s_d = meta["s"]
+        e2, l2, b2 = next(
+            (e2, l2, b2)
+            for e2 in _near_free(busy, 0, a3 - 3, e)
+            for l2 in _near_free(busy, e2 + 1, a3 - 2, lsn)
+            for b2 in _near_free(busy, l2 + 1, a3 - 1, b)
+        )
+        evid, cite = meta["tell"]
+        _move_text(self.user20, evid, e, e2)
+        _move_text(self.user20, cite, lsn, l2)
+        _move_text(self.user20, meta["req"], b, b2)
+        _move_text(self.asst20, meta["ack"], b, b2)
+        self._retell(s_e, e, e2)
+        self._retell(s_d, lsn, l2)
+        lesson = self.lessons.pop(lsn)
+        lesson["evidence"] = [self.sid(e2)]
+        self.lessons[l2] = lesson
+        busy.update((e2, l2, b2))
+        for slot in (s_e, s_d):
+            slot["valid_until"] = iso(self.dates[b2])
+        return b2
 
     def as_of(self, key, a, b, old, new):
         L = self.L
@@ -1343,30 +1463,32 @@ class World:
             sents.insert(self.r20.below(len(sents) + 1), p)
         return unicodedata.normalize("NFC", L.joiner.join(sents))
 
-    def to_json(self) -> dict:
-        sessions = []
-        for i in range(self.n):
-            user_parts = self.user[i]
-            user = self.turn(
-                user_parts, self.L.fill_u, False, self.user17[i], self.user18[i], self.user20[i]
-            )
-            if i == 0:
-                user = unicodedata.normalize("NFC", self.intro + self.L.joiner + user)
-            asst = self.turn(
-                self.asst[i], self.L.fill_a, bool(user_parts) and not self.asst[i], (), (),
-                self.asst20[i],
-            )  # fmt: skip
-            sess = {
-                "id": self.sid(i),
-                "date": iso(self.dates[i]),
-                "turns": [{"role": "user", "text": user}, {"role": "assistant", "text": asst}],
-            }
-            if i in self.lessons:  # S20: the machine-readable form of what the turns say
-                les = dict(self.lessons[i])
-                les["cue"] = unicodedata.normalize("NFC", les["cue"])
-                les["steps"] = [unicodedata.normalize("NFC", x) for x in les["steps"]]
-                sess["lesson"] = les
-            sessions.append(sess)
+    def _session_json(self, i: int) -> dict:
+        """Session `i` as the dataset writes it: two turns and, for S20, the lesson field."""
+        user_parts = self.user[i]
+        user = self.turn(
+            user_parts, self.L.fill_u, False, self.user17[i], self.user18[i], self.user20[i]
+        )
+        if i == 0:
+            user = unicodedata.normalize("NFC", self.intro + self.L.joiner + user)
+        asst = self.turn(
+            self.asst[i], self.L.fill_a, bool(user_parts) and not self.asst[i], (), (),
+            self.asst20[i],
+        )  # fmt: skip
+        sess = {
+            "id": self.sid(i),
+            "date": iso(self.dates[i]),
+            "turns": [{"role": "user", "text": user}, {"role": "assistant", "text": asst}],
+        }
+        if i in self.lessons:  # S20: the machine-readable form of what the turns say
+            lesson = dict(self.lessons[i])
+            lesson["cue"] = unicodedata.normalize("NFC", lesson["cue"])
+            lesson["steps"] = [unicodedata.normalize("NFC", x) for x in lesson["steps"]]
+            sess["lesson"] = lesson
+        return sess
+
+    def _questions_json(self) -> list[dict]:
+        """The questions in asking order (by day, then by v1, S17, S18 and S20 blocks), numbered."""
 
         def when(t):
             return (iso(self.today) if t[1] is None else iso(self.dates[t[1]]), t[0])
@@ -1384,13 +1506,15 @@ class World:
             q["text"] = unicodedata.normalize("NFC", q["text"])
             if "constraint_sentence" in q:
                 q["constraint_sentence"] = unicodedata.normalize("NFC", q["constraint_sentence"])
-            if "lesson_sentences" in q:
-                q["lesson_sentences"] = [
-                    unicodedata.normalize("NFC", x) for x in q["lesson_sentences"]
-                ]
-            if "hop_sentences" in q:
-                q["hop_sentences"] = [unicodedata.normalize("NFC", x) for x in q["hop_sentences"]]
+            for key in ("lesson_sentences", "hop_sentences"):
+                if key in q:
+                    q[key] = [unicodedata.normalize("NFC", x) for x in q[key]]
             questions.append(q)
+        return questions
+
+    def to_json(self) -> dict:
+        sessions = [self._session_json(i) for i in range(self.n)]
+        questions = self._questions_json()
         slots = [{k: v for k, v in s.items() if not k.startswith("_")} for s in self.slots]
         forgets = [dict(f, id=f"{self.wid}-f{j + 1}") for j, f in enumerate(self.forgets)]
         return {

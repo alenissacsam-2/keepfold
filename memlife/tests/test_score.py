@@ -1,3 +1,9 @@
+"""Scorer tests: the rules, the paired controls, pass^k, thresholds and the report numbers.
+
+Runs on the dev split with an oracle system (answers every question from the data) and an
+empty one; no adapter and no `keepfold` import.
+"""
+
 import ast
 import json
 import math
