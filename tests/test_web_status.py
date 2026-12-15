@@ -26,6 +26,7 @@ from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     live,
     run_page,
     until,
+    until_skip,
     url,
     wait,
 )
@@ -131,7 +132,8 @@ def test_status_warns_when_history_imports_stopped(tmp_path, url):
     init = setup(payload(rows=[ROW_STALE]), fnstub("/api/job", jobs), stub("/api/browse/import", {"job": True}), stub("/api/browse/login", {"job": True}))
     out = page(tmp_path, url, init, [
         ev(ROWINFO % "#row-history"),
-        ev("(() => { const e = document.querySelector('#row-history .srow-time'); e.focus(); return [e.tabIndex, document.activeElement === e]; })()"), wait(800),
+        ev("(() => { const e = document.querySelector('#row-history .srow-time'); e.focus(); return [e.tabIndex, document.activeElement === e]; })()"),
+        until_skip("!!document.querySelector('.tip')"),  # the tip opens after its hover/focus delay: wait for it, not a fixed 800 ms
         ev("[...document.querySelectorAll('.tip')].map((t) => t.textContent)"), ev("document.querySelector('#row-history .srow-time').getAttribute('title')"),
         click("#row-history .srow-acts button:nth-child(1)"), wait(300), click("#row-history .srow-acts button:nth-child(2)"),
         until("(" + TOASTS + ").includes('The receiver now starts at login.')", 6000),
