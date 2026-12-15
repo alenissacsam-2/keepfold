@@ -1,5 +1,5 @@
 """keepfold_prime and keepfold_as_me: what an AI app reads about the user before it answers or
-writes as them. A mixin of `keepfold.mcp_server.Keepfold`."""
+writes as them. A mixin of `keepfold.tools.keepfold.Keepfold`."""
 
 from __future__ import annotations
 

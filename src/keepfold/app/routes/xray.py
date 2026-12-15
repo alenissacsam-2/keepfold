@@ -59,7 +59,7 @@ class XrayRoutes:
         return self._xray_set("mute", body)
 
     def xray_dryrun(self, body: dict) -> dict:
-        """What keepfold_prime would serve one AI app for a prompt (mcp_server.dry_prime), shown
+        """What keepfold_prime would serve one AI app for a prompt (tools.keepfold.dry_prime), shown
         as an X-ray call: titles only. Nothing is written or logged, the prompt included."""
         from keepfold import xray
         from keepfold.tools.keepfold import dry_prime
@@ -157,7 +157,7 @@ class XrayRoutes:
         out never appear), with each hit's score and why. Read-only: no eval row, no recall
         log, no event, no vector cache write, and the question is kept nowhere."""
         from keepfold import semantic, xray
-        from keepfold.mcp_server import Keepfold
+        from keepfold.tools.keepfold import Keepfold
 
         client, q = self._xray_client(body), body.get("query")
         if not isinstance(q, str) or not q.strip() or len(q) > RECALL_MAX:

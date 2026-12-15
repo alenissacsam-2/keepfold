@@ -1,5 +1,5 @@
 """keepfold_start and its home card, keepfold_ask, keepfold_grade and keepfold_end: a study session.
-A mixin of `keepfold.mcp_server.Keepfold`."""
+A mixin of `keepfold.tools.keepfold.Keepfold`."""
 
 from __future__ import annotations
 

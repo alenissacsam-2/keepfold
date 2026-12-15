@@ -49,7 +49,7 @@ def build(root: Path, *blocks: dict) -> Vault:
             v.append_to_section("me", page, head, text)
     guesses = [g for b in blocks for g in b.get("guesses", [])]
     if guesses:
-        from keepfold.mcp_server import Keepfold
+        from keepfold.tools.keepfold import Keepfold
 
         c = Keepfold(v)  # in process, no user_confirmed: an AI app's inferred line, tier agent
         c.session = c.sessions.require("patch")  # the ambient session a tool call opens
@@ -64,7 +64,7 @@ def build(root: Path, *blocks: dict) -> Vault:
 def served(vault: Vault, case: dict) -> str:
     """What `case["client"]` is served on each of the case's channels, joined."""
     from keepfold import ai_apps, packs
-    from keepfold.mcp_server import Keepfold
+    from keepfold.tools.keepfold import Keepfold
 
     out = []
     for ch in case["serve"]:

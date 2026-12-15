@@ -87,7 +87,7 @@ def key(tag: str, text: str, day: str) -> str:
 def apply(
     core, items, said: bool = True, forget_said: bool = True, refused: list[str] | None = None
 ) -> list[str]:
-    """Act on (tag, text, day) items through `core` (an mcp_server.Keepfold): each one through
+    """Act on (tag, text, day) items through `core` (an tools.keepfold.Keepfold): each one through
     its `_call`, so roles, the excluded folder, an ambient session and the key dedupe all
     apply. `said`: the caller's `SAID` entry (True only for the hook and the app); a session
     that read outside text still only proposes. `forget_said=False` (an import: an
@@ -102,7 +102,7 @@ def apply(
             continue
         ok = said and (forget_said or tag != "forget")
         # "yesterday" as of the turn's own day (an import's is old); no day, no pin, and
-        # keepfold_patch never pins a tag itself (mcp_server._pin_day: `tagged`)
+        # keepfold_patch never pins a tag itself (tools.framing._pin_day: `tagged`)
         if tag in PAGES and day:
             from keepfold import dates  # its rules take ~0.1 s to compile: off the MCP start
 
@@ -154,7 +154,7 @@ def apply_in(
     items = [i for i in items if i not in bad]
     if not items:
         return []
-    from keepfold.mcp_server import Keepfold  # the SDK: only when there is something to write
+    from keepfold.tools.keepfold import Keepfold  # only when there is something to write
 
     # no index build: a tag writes me/ pages only, and the build thread slowed the hook ~1 s
     core = Keepfold(vault, build=False)

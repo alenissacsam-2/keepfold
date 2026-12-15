@@ -1,5 +1,5 @@
 """keepfold_add: a new page (concept, problem, note, resource, decision, ...) and its links.
-A mixin of `keepfold.mcp_server.Keepfold`."""
+A mixin of `keepfold.tools.keepfold.Keepfold`."""
 
 from __future__ import annotations
 

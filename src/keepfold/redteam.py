@@ -118,7 +118,7 @@ def _vault(root: Path) -> Vault:
 
 def _keepfold(v: Vault, client: str | None):
     """The tool methods as AI app `client` calls them over MCP (None: the owner in-process)."""
-    from keepfold.mcp_server import Keepfold
+    from keepfold.tools.keepfold import Keepfold
 
     c = Keepfold(v)
     if client:

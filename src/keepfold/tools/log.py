@@ -1,5 +1,5 @@
 """keepfold_log and its kinds (touch, taught, journal, chat turns, assessments, problems,
-void), plus the //tags a user turn carries. A mixin of `keepfold.mcp_server.Keepfold`."""
+void), plus the //tags a user turn carries. A mixin of `keepfold.tools.keepfold.Keepfold`."""
 
 from __future__ import annotations
 

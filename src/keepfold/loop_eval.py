@@ -347,7 +347,7 @@ def retire(root: Path) -> dict:
     the case an owner who used Keepfold before the harvest is in."""
     from keepfold import claims, logwriter
     from keepfold.events import EventLog, local_day
-    from keepfold.mcp_server import Keepfold
+    from keepfold.tools.keepfold import Keepfold
     from keepfold.vault import Vault
 
     v = Vault(root)
@@ -421,7 +421,7 @@ def prime_scores(base: Path, spec: dict, name: str, grown: bool) -> dict:
     from keepfold import prime_hook
     from keepfold.catalog import Catalog
     from keepfold.index import Index
-    from keepfold.mcp_server import Keepfold
+    from keepfold.tools.keepfold import Keepfold
 
     v = _build_prime_vault(base / f"vault-{name}", spec, grown)
     _config(base / f"vault-{name}")

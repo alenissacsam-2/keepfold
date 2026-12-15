@@ -1,5 +1,5 @@
 """keepfold_reflect (pack, lint, split) and `tidy`, what Keepfold settles itself: wrong merges,
-old guesses, the inbox. A mixin of `keepfold.mcp_server.Keepfold`."""
+old guesses, the inbox. A mixin of `keepfold.tools.keepfold.Keepfold`."""
 
 from __future__ import annotations
 

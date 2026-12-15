@@ -393,7 +393,7 @@ class App(
         # X-ray's dry runs and compares: one read-only Index, one request at a time (_dry_index)
         self.dry, self.dry_index, self.dry_used = threading.Lock(), None, 0.0
         self.warming: threading.Thread | None = None  # `warm_status`'s thread
-        self.core = None  # (vault root, mcp_server.Keepfold) for the Review's clicks
+        self.core = None  # (vault root, tools.keepfold.Keepfold) for the Review's clicks
         self.reviewing = threading.Lock()  # one Review click at a time
         self.get = {
             "/api/status": self.status,

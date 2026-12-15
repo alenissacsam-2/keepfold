@@ -192,18 +192,12 @@ ignore_imports = [
     # the breaks that exist today, to be moved out of the interfaces and deleted from here
     "keepfold.brain_host -> keepfold.brain_mcp",
     "keepfold.chats -> keepfold.brain_mcp",
-    "keepfold.correct -> keepfold.mcp_server",
     "keepfold.doctor -> keepfold.cli",
-    "keepfold.fact_harvest -> keepfold.mcp_server",
     "keepfold.migrations -> keepfold.cli",
     "keepfold.page_history -> keepfold.cli",
     "keepfold.prefetch -> keepfold.brain_mcp",
-    "keepfold.prefetch -> keepfold.mcp_server",
     "keepfold.sync_resolve -> keepfold.cli",
-    "keepfold.tags -> keepfold.mcp_server",
     "keepfold.taint -> keepfold.cli",
     "keepfold.taint -> keepfold.mcp_proxy",
     "keepfold.taint -> keepfold.mcp_server",
-    "keepfold.voice -> keepfold.mcp_server",
-    "keepfold.xray -> keepfold.mcp_server",
 ]

@@ -143,7 +143,7 @@ def test_a_tagged_prompt_saves_without_the_sdk(root):
     )
     line = next(x for x in r.stderr.splitlines() if x.startswith("IMPORTS "))
     got = json.loads(line.removeprefix("IMPORTS "))
-    assert "keepfold.mcp_server" in got["keepfold"] and "Keepfold saved" in r.stdout
+    assert "keepfold.tools.keepfold" in got["keepfold"] and "Keepfold saved" in r.stdout
     assert not HEAVY & set(got["third"]), got["third"]
     assert "keepfold.semantic" not in got["keepfold"]
 

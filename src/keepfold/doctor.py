@@ -1330,7 +1330,7 @@ def plugin_enabled(settings: Path | None = None) -> bool:
 
 def last_calls(root: Path) -> dict[str, float]:
     """Client name -> the time (epoch s) of its latest call, from the marks the server writes
-    (mcp_server.SEEN: one file per client, its mtime the call, rewritten at most once a
+    (tools.engine.SEEN: one file per client, its mtime the call, rewritten at most once a
     minute)."""
     out = {}
     for p in (Path(root) / ".keepfold" / "clients").glob("*.txt"):

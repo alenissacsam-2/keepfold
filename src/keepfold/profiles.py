@@ -1,6 +1,6 @@
 """Per-agent profiles (plan v9 item 8): which context scopes (keepfold.access.SCOPES) each MCP
 client may get. Owner settings in `.keepfold/profiles.json`, written only by the Keepfold app
-(`/api/profiles`), never from MCP input; mcp_server.Keepfold._scopes reads them and the gate in
+(`/api/profiles`), never from MCP input; tools.keepfold.Keepfold._scopes reads them and the gate in
 keepfold.access enforces them. A client matches the first profile whose `match` is in its name
 (letters and digits only, any case); a client no profile matches gets `unknown`. A profile's
 optional `tools` (TOOLS) picks the MCP tools that client lists, over the `mcp.tools` config.

@@ -1,5 +1,5 @@
 """keepfold_find, keepfold_recall, keepfold_read, keepfold_context and keepfold_chats: what the
-vault holds, read back. A mixin of `keepfold.mcp_server.Keepfold`."""
+vault holds, read back. A mixin of `keepfold.tools.keepfold.Keepfold`."""
 
 from __future__ import annotations
 

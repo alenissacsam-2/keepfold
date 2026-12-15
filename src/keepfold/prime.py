@@ -2,7 +2,7 @@
 teaching-contract core, built from a Vault and the event log alone. It never imports the `mcp`
 SDK, numpy or `keepfold.semantic` and never builds the Index, so the `keepfold prime-hook` process
 stays fast on a large vault; the MCP server adds the Related block on top
-(mcp_server.Keepfold.keepfold_prime). Preferences rank by meaning only with an embedder that
+(tools.keepfold.Keepfold.keepfold_prime). Preferences rank by meaning only with an embedder that
 process already loaded.
 """
 
@@ -147,7 +147,7 @@ ABBREVIATIONS = {
     "py": ("python",),
 }
 PROFILE_TEMPLATE = "Who I am"  # the me/profile.md summary `keepfold init` writes (cli.ME_PAGES)
-# a non-owner server leaves out me/ pages not shared with work (mcp_server.Keepfold._withheld)
+# a non-owner server leaves out me/ pages not shared with work (tools.keepfold.Keepfold._withheld)
 WITHHELD = "withheld: {n} me/ page(s) not shared with this server's role."
 
 # ideas-r2 #2: one line, never a gate (forced work before AI help did worse, IZA DP 18338).

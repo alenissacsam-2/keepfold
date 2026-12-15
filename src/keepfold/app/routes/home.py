@@ -280,7 +280,7 @@ class HomeRoutes:
         from keepfold import home, planner
         from keepfold.catalog import Catalog
         from keepfold.events import local_day
-        from keepfold.mcp_server import Keepfold
+        from keepfold.tools.keepfold import Keepfold
         from keepfold.vault import Vault
 
         cid, answer = body.get("id"), body.get("answer")
@@ -334,7 +334,7 @@ class HomeRoutes:
         same name on the same day (an assessment page already has it)."""
         from datetime import date
 
-        from keepfold.mcp_server import Keepfold
+        from keepfold.tools.keepfold import Keepfold
         from keepfold.vault import Vault
 
         what, when, kind = body.get("what"), body.get("when"), body.get("kind", "exam")
@@ -404,7 +404,7 @@ class HomeRoutes:
         import re
         from datetime import date
 
-        from keepfold.mcp_server import Keepfold
+        from keepfold.tools.keepfold import Keepfold
         from keepfold.vault import ID_RE, Vault, is_private
 
         acts = [k for k in ("outcome", "date", "plan") if k in body]
@@ -545,7 +545,7 @@ class HomeRoutes:
         def journal(core) -> dict:
             now = core._now()
             # typed just now, so its relative dates get today's day (L1); _log_journal pins
-            # nothing itself under app_clicks (mcp_server._pin_day), so this is the one pin
+            # nothing itself under app_clicks (tools.framing._pin_day), so this is the one pin
             line = dates.pin(clean, date.fromisoformat(local_day(now)))
             out = core._call(
                 "keepfold_log", core.keepfold_log, {"kind": "journal", "payload": {"text": line}}

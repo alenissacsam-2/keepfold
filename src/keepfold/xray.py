@@ -571,12 +571,12 @@ def _gives(vault: Vault, scopes, id: str, lines: dict[str, dict]) -> bool:
     """May an MCP client with `scopes` be served `id`, by the rules the tools use: a claim by its
     section (access.scope_section), a me/ page whole (scope_page), a vault page by its kind
     (scope_kind) and a playbook by its own scope (scope_own), as the index's withhold applies
-    them; no vault page for a core-only client (mcp_server.Keepfold._core_only, asked)."""
+    them; no vault page for a core-only client (tools.keepfold.Keepfold._core_only, asked)."""
     from types import SimpleNamespace
 
     from keepfold import access
-    from keepfold.mcp_server import Keepfold
     from keepfold.review import PLAYBOOK_TAG
+    from keepfold.tools.keepfold import Keepfold
 
     if id.startswith("^"):
         r = lines.get(id)
@@ -616,7 +616,7 @@ def _not_given(
 
 def compare(vault: Vault, prompt: str, a: str, b: str, index=None) -> dict:
     """What a new chat's keepfold_prime would serve the apps named `a` and `b` (the view's
-    `name`s) for `prompt` (mcp_server.dry_prime), each as `present` shows a call plus its
+    `name`s) for `prompt` (tools.keepfold.dry_prime), each as `present` shows a call plus its
     `withheld` scopes (`_not_given`, against a run with every scope: the other app's when its
     profile has them all, else one more run). Nothing is written or logged, the prompt
     included. `index`: the app's shared read-only Index (kept open), else one of its own."""

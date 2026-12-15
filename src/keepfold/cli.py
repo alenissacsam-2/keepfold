@@ -2898,7 +2898,7 @@ def lessons_retire(
     """Retire a playbook: its tag becomes playbook-past and a line joins its Past section. The
     page stays; tag it playbook again to revive it. `keepfold undo <session>` takes it back."""
     from keepfold import lesson_health
-    from keepfold.mcp_server import Keepfold
+    from keepfold.tools.keepfold import Keepfold
 
     core = Keepfold(_vault(vault), build=False)  # a page edit: no index
     core._ready.set()

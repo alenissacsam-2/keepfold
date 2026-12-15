@@ -261,7 +261,7 @@ def _playbooks(vault) -> list:
 
 
 def retire(core, pid: str, why: str = "") -> dict:
-    """The owner's Retire of playbook `pid`, through `core` (an mcp_server.Keepfold with
+    """The owner's Retire of playbook `pid`, through `core` (an tools.keepfold.Keepfold with
     `app_clicks`, so every write here is the owner's own): one session, so `keepfold undo` takes
     it all back. The page's tag `playbook` becomes `playbook-past` and `Retired <day>: <why, or
     the reason it was withheld>` joins its `## Past`, by keepfold_patch's own logged path. The

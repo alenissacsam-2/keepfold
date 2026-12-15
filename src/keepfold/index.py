@@ -506,7 +506,7 @@ class Index:
         self.save = save
         # (this index) -> ids this view never shows, like private ones: a non-owner server's me/
         # pages not shared with work, a profile's out-of-scope playbooks, every page for a core-only
-        # client (mcp_server.Keepfold._index_withheld). A filter at read time, not a missing row
+        # client (tools.keepfold.Keepfold._index_withheld). A filter at read time, not a missing row
         self.withhold = withhold
         self.catalog = catalog
         self.states: Mapping[str, Any] = states or {}
