@@ -100,6 +100,26 @@ def test_no_rest_off_a_background_thread_or_with_no_call(rests):
     assert rests == []
 
 
+def test_no_rest_inside_no_rest(rests):
+    with callgate.background(), callgate.running():
+        with callgate.no_rest():
+            with callgate.no_rest():
+                callgate.yield_now()
+            assert list(callgate.paced(range(30), 1)) == list(range(30))
+        assert rests == []
+        callgate.yield_now()
+    assert len(rests) == callgate.MAX_SLEEPS
+
+
+def test_a_full_sync_under_the_lock_never_rests(mk, rests):
+    v, st, cat = mk()
+    for i in range(30):
+        page(v.root, f"notes/p{i}.md", f"body {i}", id=f"p{i}", title=f"P{i}")
+    with callgate.background(), callgate.running():
+        st.sync(cat)  # a stat scan of every file, the lock held
+    assert rests == [] and st.count() == 30
+
+
 def test_paced_off_a_background_thread_is_the_iterable_itself():
     it = [1, 2, 3]
     assert callgate.paced(it) is it

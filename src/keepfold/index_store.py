@@ -1751,7 +1751,8 @@ class IndexStore:
         drops: list[str] = []
         if full:
             if outside is None:
-                seen = self._scan()
+                with callgate.no_rest():  # the lock is held: a rest would stall a tool call
+                    seen = self._scan()
                 stored = {r[0]: r for r in db.execute(
                     "SELECT rel, mtime_ns, size, confirmed FROM pages")}
                 self._bad = {r: st for r, st in self._bad.items() if r in seen}

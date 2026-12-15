@@ -58,10 +58,21 @@ def is_background() -> bool:
     return getattr(_TLS, "on", False)
 
 
+@contextlib.contextmanager
+def no_rest():
+    """No rest inside, on this thread: for code that holds a lock a call may need (a rest there
+    would make the call wait for the lock, the very stall this module removes). Nests."""
+    _TLS.hold = getattr(_TLS, "hold", 0) + 1
+    try:
+        yield
+    finally:
+        _TLS.hold -= 1
+
+
 def yield_now() -> None:
     """Rest while a call runs, at most MAX_SLEEPS sleeps. A no-op off a `background` thread, and
     with no call running. Never call it with a lock held that a call may need."""
-    if not getattr(_TLS, "on", False):
+    if not getattr(_TLS, "on", False) or getattr(_TLS, "hold", 0):
         return
     n = 0
     while _CALLS > 0 and n < MAX_SLEEPS:
