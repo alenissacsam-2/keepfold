@@ -28,7 +28,7 @@ from keepfold.textnorm import WORD_RE, han_text, normalize_for_search
 
 _D = timedelta(days=1)
 SHOWN = 3  # lines a hit shows
-_TURN = re.compile(r"^### (\d{4}-\d\d-\d\d) \d\d:\d\d[ \t]*\n(?=\*\*Me:\*\*)", re.M)
+_TURN = re.compile(r"^### (\d{4}-\d\d-\d\d) (\d\d:\d\d)[ \t]*\n(?=\*\*Me:\*\*)", re.M)
 _SENTENCE = re.compile(r"(?<=[.!?。！？।])\s*|\n+")
 _B, _E = dates._B, dates._E
 

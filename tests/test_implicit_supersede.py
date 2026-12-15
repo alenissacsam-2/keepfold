@@ -366,3 +366,21 @@ def test_recall_puts_the_own_claim_above_a_note_about_someone_else(tmp_path):
     assert ranked[0] == "profile" and "call-with-arjun" in ranked
     other = [h["id"] for h in semantic.recall(idx, "where does Arjun live now", None, 5)]
     assert other[0] == "call-with-arjun"  # a question about Arjun is not a first-person one
+
+
+def test_stop_words_are_unchanged_after_naming_the_update_words():
+    import hashlib
+
+    # the digests of the two sets before the update words moved into UPDATE_WORDS
+    assert len(implicit._STOP) == 281 and implicit.UPDATE_WORDS < implicit._STOP
+    assert hashlib.sha256(" ".join(sorted(implicit._STOP)).encode()).hexdigest()[:16] \
+        == "8ba4caedef05097c"
+    assert hashlib.sha256(implicit._HAN_STOP.pattern.encode()).hexdigest()[:16] \
+        == "74a5b108a1f2e22d"
+
+
+def test_a_superscript_digit_is_no_value_and_does_not_raise():
+    # "m²" is a digit to str.isdigit but has no decimal value: `_digits` once raised ValueError,
+    # which every user sentence of a chat page now reaches (cascade.chat_pages)
+    assert implicit.values("the room is 12 m² and ٣ days")[0]
+    assert implicit.values("x²")[0] == ()

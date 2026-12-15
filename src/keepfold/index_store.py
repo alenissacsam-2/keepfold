@@ -32,6 +32,7 @@ import sqlite3
 import sys
 import threading
 import time
+import weakref
 from collections.abc import Iterable, Mapping
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -357,6 +358,7 @@ class IndexStore:
         # the background scan (`start_scanner`): its thread and stop flag; `scan_gen` moves when
         # a scan brought in a change, so a server core knows to settle its view
         self._scanner: tuple[threading.Thread, threading.Event] | None = None
+        self._helpers: weakref.WeakSet = weakref.WeakSet()  # with a `stop()`: add_helper
         self.scan_gen = 0
         self._was_big = False  # `big`: held pages enough once (a release forgets the rows)
         self._bad: dict[str, tuple[int, int]] = {}  # rel -> stat of a file that did not parse
@@ -576,9 +578,17 @@ class IndexStore:
     def is_open(self) -> bool:
         return self._db is not None
 
+    def add_helper(self, helper) -> None:
+        """Register an object whose `stop()` ends a thread that reads this store (the chat-page
+        fold, cascade.ChatFlags). `release` calls it first, with no lock held, so the file is
+        free and the thread is not left waiting for the lock a release holds."""
+        self._helpers.add(helper)
+
     def release(self) -> None:
         """Close the connection; the next use opens it again (forget and compact need the
         file free). The dirty set stays."""
+        for helper in list(self._helpers):
+            helper.stop()
         with self.lock:
             self.stop_scanner()
             self._stop_check()

@@ -33,26 +33,52 @@ _MON = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "N
 # Latin spellings (Hindi and Malayalam romanised too); a word in Devanagari or Malayalam script is
 # stopped when its skeleton is one of these words' skeletons. Update words are here: the match
 # never needs them. Times of day belong to the value, not the subject.
-_STOP = frozenset("""
+# The update words (a line that says its value changed), kept apart so cascade's chat-page change
+# detector reads the same words: Latin spellings (en, Hindi and Malayalam romanised), the words
+# in script, the postponement verbs, and Han strings (found by substring).
+UPDATE_WORDS = frozenset(
+    "now currently moved changed switched shifted instead anymore ab abhi ajkal aajkal ippo ippol "
+    "ini".split())
+UPDATE_POSTPONE = frozenset("postponed postpone rescheduled delayed preponed".split())
+UPDATE_SCRIPT = frozenset("अब अभी आजकल स्थगित ഇപ്പോൾ ഇനി മാറ്റിവെച്ചു മാറ്റി".split())
+UPDATE_HAN = tuple("现在 目前 如今 改成 改为 改到 换成 变成 推迟 延期 提前".split())
+_STOP = UPDATE_WORDS | frozenset("""
 a an the i me my mine myself we our us you your he she it its they their this that these those
 is are was were be been being am has have had do does did will would can could should shall may
 to of in on at by for from with and or but so as if than then too also just only even very
 about around approximately roughly nearly almost per each every each all any some more most
 after before between till until upto since while during within over under up down off out
-now currently current nowadays today lately recently anymore moved changed switched shifted
-again instead still these days usually generally normally mostly typically always often
+current nowadays today lately recently
+again still these days usually generally normally mostly typically always often
 sometimes new old latest earlier later once twice time timing schedule schedules routine
 get gets got go goes going went come comes came make makes made keep keeps kept
 hai hain hoon hu hun ho tha thi the hota hoti hote raha rahi rahe ka ki ke
 ko se me mein par pe main mai mera meri mere hum humara tum aap ye woh wo aur ya bhi hi toh
-ab abhi ajkal aajkal nahi nahin na kuch jab tab jaata jaati jaate jata jati jate karta karti
+nahi nahin na kuch jab tab jaata jaati jaate jata jati jate karta karti
 karte karna kar liye lie baad pehle pahle tak shuru waqt samay roz rozana hamesha aksar
-aanu aan ippo ippol ini njan njaan ente enikku aayi aayirunnu und undu ulla ullathu
+aanu aan njan njaan ente enikku aayi aayirunnu und undu ulla ullathu
 cheyyum cheyyunnu cheyyunnathu cheyyarund shesham sheshum mumpu mumbu vare varey muthal
 aayittu pinne pinneed ellaa ellam ennum
 where what which who whom whose when why how kahan kaha kya kaun kaise kab kyun kitna kitne kitni
 evide evideya enthu aaru engane eppol entha ethra
 """.split())
+
+
+@functools.cache
+def _update_skels() -> frozenset:
+    return frozenset(translit.skeleton(w) for w in UPDATE_SCRIPT)
+
+
+def is_update(text: str) -> bool:
+    """The line says something changed: an update word (a Latin one by spelling, so "Nova" is no
+    "now"; one in script by its skeleton) or a Han update string."""
+    if any(h in text for h in UPDATE_HAN):
+        return True
+    for w in _UPDATE_WORD.findall(text.lower()):
+        if (w in UPDATE_WORDS or w in UPDATE_POSTPONE) if w.isascii() else (
+                translit.skeleton(w) in _update_skels()):
+            return True
+    return False
 _PARTS = {
     "morning": "morning mornings dawn sunrise subah savere savera raavile ravile pularche "
                "सुबह सवेरे सबेरे सवेरा രാവിലെ പുലർച്ചെ 早上 早晨 上午 凌晨",
@@ -79,6 +105,9 @@ _HAN_STOP = re.compile("|".join(sorted(
     "我们 我 你 他 她 的 了 是 在 又 还 都 到 至 从 个 约 也 就 会 要 去 做 "
     "哪里 哪儿 什么 怎么 多少 谁 吗 呢 几".split(),
     key=len, reverse=True)))
+
+# a word: letters and digits, with the Indic signs (vowel marks, virama) `\w` leaves out
+_UPDATE_WORD = re.compile(r"[^\W_]+(?:[\u0900-\u0dff\u200c\u200d]+[^\W_]*)*")
 
 # ---- values -------------------------------------------------------------------------------------
 _NUM = r"\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?"
@@ -108,7 +137,7 @@ def _digits(text: str) -> str:
     """Native digits (Devanagari, Malayalam, full-width, ...) as ASCII."""
     if text.isascii():
         return text
-    return "".join(str(unicodedata.decimal(c)) if c.isdigit() and not c.isascii() else c
+    return "".join(str(unicodedata.decimal(c)) if c.isdecimal() and not c.isascii() else c
                    for c in text)
 
 
@@ -401,6 +430,7 @@ def first_person(query: str) -> bool:
     return bool(_ME.search(query))
 
 
+@functools.lru_cache(maxsize=1 << 16)  # `_near` runs it for every pair of words, chat pages too
 def _consonants(key: str) -> str:
     return re.sub("[aeiou ]", "", key)
 

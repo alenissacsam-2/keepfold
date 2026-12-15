@@ -6,10 +6,11 @@ is written to the user's pages. A plan that still rests on a pending test stays 
 from datetime import UTC, datetime
 
 import numpy as np
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from keepfold import cascade, cli, semantic
+from keepfold import cascade, cli, implicit, semantic
 from keepfold.events import EventLog
 from keepfold.mcp_server import Keepfold
 from keepfold.vault import Vault
@@ -277,3 +278,171 @@ def test_a_name_matches_whole_words_with_their_vowel_signs():
     assert cascade._has("मुझे पुणे शहर पसंद", "पुणे शहर")
     assert not cascade._has("കൊച്ചി നഗരം", "കൊച്ചി നഗര")  # a trailing sign: another word
     assert cascade._has("ഞാൻ കൊച്ചി നഗര ജോലി", "കൊച്ചി നഗര")
+
+
+# ---- chat pages: a line of the user's own that rests on a statement a later one changed ---------
+
+def _chat(*turns):
+    """The index's notes for chat pages: each (day, sentences) is one imported "My turns only"
+    page `chat-<n>`; the sentences join into one **Me:** turn."""
+    return {f"chat-{i}": {"kind": "resource", "title": f"chat {i}", "fields": {}, "body": (
+        f"# chat {i}\n\nTimeline: [[2026-03-01]] · Source: Claude · My turns only\n\n"
+        f"### {day} 10:00\n**Me:** {' '.join(said)}\n")} for i, (day, said) in enumerate(turns)}
+
+
+def test_a_chat_line_with_the_date_a_later_change_dropped_is_flagged():
+    notes = _chat(("2026-04-20", ["I will travel to Maplebrook on 3 July, it will be a short "
+                                  "trip."]),
+                  ("2026-05-25", ["I booked a hotel for the trip, check-in is on 3rd of July."]),
+                  ("2026-06-15", ["The trip to Maplebrook has been postponed, I now leave on "
+                                  "July 11."]))
+    assert cascade.chat_pages(notes) == {
+        "chat-1": [("[[chat-2]] changed it", "3 Jul",
+                    "I booked a hotel for the trip, check-in is on 3rd of July.")]}
+
+
+def test_a_chat_line_with_the_name_a_later_change_dropped_is_flagged():
+    notes = _chat(("2026-04-13", ["I work at Corvane Logistics."]),
+                  ("2026-06-10", ["I bought a monthly shuttle pass, code SP-7869, for the commute "
+                                  "to Corvane Logistics."]),
+                  ("2026-07-10", ["I now work at Quillon Foods, I switched jobs."]))
+    got = cascade.chat_pages(notes)
+    assert list(got) == ["chat-1"]
+    assert got["chat-1"][0][:2] == ("[[chat-2]] changed it", "Corvane Logistics")
+
+
+def test_a_dated_plan_sharing_the_changed_subject_is_flagged():
+    notes = _chat(("2026-04-24", ["My semester exam is on August 12."]),
+                  ("2026-06-12", ["My plan is to finish revising everything by 5 August, which "
+                                  "leaves me a week before the exam."]),
+                  ("2026-07-02", ["My semester exam has been postponed, it is now on August 26."]))
+    got = cascade.chat_pages(notes)
+    assert got["chat-1"][0][:2] == ("[[chat-2]] changed it", "12 Aug")
+    assert "chat-2" not in got  # the change itself rests on nothing
+
+
+# (the trip said, the hotel booked, the trip postponed) as the six forms of MemLife say them
+FORMS = {
+    "en": ("I will travel to Maplebrook on 3 July, it will be a short trip.",
+           "I booked a hotel for the trip, check-in is on 3rd of July.",
+           "The trip to Maplebrook has been postponed, I now leave on July 11."),
+    "hi-deva": ("28 अगस्त को सूर्यनगर की यात्रा है, एक छोटी सी ट्रिप।",
+                "मैंने ट्रिप के लिए होटल बुक कर लिया है, चेक-इन 28 अगस्त को है।",
+                "सूर्यनगर की यात्रा आगे बढ़ गई है, अब वह ९ सितंबर को है।"),
+    "hi-roman": ("June 18 ko Neelganj ki trip hai, bas ek chhoti si outing.",
+                 "Maine trip ke liye hotel book kar liya hai, check-in June 18 ko hai.",
+                 "Neelganj ki trip postpone ho gayi hai, ab wo July 2 ko hai."),
+    "ml-mlym": ("ഇലഞ്ഞിപ്പുഴ എന്ന സ്ഥലത്തേക്ക് ൪ ഓഗസ്റ്റ് ആണ് യാത്ര, ഒരു ചെറിയ ട്രിപ്പ് ആണ്.",
+                "യാത്രയ്ക്കായി ഞാൻ ഹോട്ടൽ ബുക്ക് ചെയ്തു, ചെക്ക്-ഇൻ ഓഗസ്റ്റ് 4 ആണ്.",
+                "ഇലഞ്ഞിപ്പുഴ യാത്ര മാറ്റിവെച്ചു, ഇനി 15 ഓഗസ്റ്റ് ആണ് പോകുന്നത്."),
+    "ml-roman": ("Elanjippuzha ennaa sthalathekku June 4 aanu trip, oru cheriya trip aanu.",
+                 "Trip-inu vendi njan hotel book cheythu, check-in June 4 aanu.",
+                 "Elanjippuzha trip postpone aayi, ini 17 June aanu pokunnathu."),
+    "zh": ("我八月二十一日要去云岚县，是一次短途旅行。",
+           "我为这次旅行订了酒店，入住日期是8月21号。",
+           "去云岚县的旅行推迟了，现在9月4日出发。"),
+}
+
+
+@pytest.mark.parametrize("form", FORMS)
+def test_a_chat_change_is_found_in_every_form(form):
+    trip, hotel, moved = FORMS[form]
+    notes = _chat(("2026-04-20", [trip]), ("2026-05-25", [hotel]), ("2026-06-15", [moved]))
+    got = cascade.chat_pages(notes)
+    assert list(got) == ["chat-1"], form
+    assert got["chat-1"][0][0] == "[[chat-2]] changed it" and got["chat-1"][0][1]
+
+
+def test_a_repeated_filler_line_is_no_change():
+    weather = "These days the weather is humid, now it rains at noon."
+    notes = _chat(*((f"2026-05-0{d}", [weather]) for d in range(1, 6)),
+                  ("2026-05-09", ["I booked a hotel for the trip, check-in is on 3rd of July."]))
+    assert cascade.chat_pages(notes) == {}
+
+
+def test_a_change_said_again_flags_a_page_once_and_names_the_first_change():
+    trip, hotel, moved = FORMS["en"]
+    notes = _chat(("2026-04-20", [trip]), ("2026-05-25", [hotel]), ("2026-06-15", [moved]),
+                  ("2026-06-16", [moved]), ("2026-06-17", [moved]))
+    assert [f[0] for f in cascade.chat_pages(notes)["chat-1"]] == ["[[chat-2]] changed it"]
+
+
+def test_a_line_that_repeats_the_premise_is_not_its_dependent():
+    trip, _, moved = FORMS["en"]
+    notes = _chat(("2026-04-20", [trip]), ("2026-04-21", [trip]), ("2026-06-15", [moved]))
+    assert cascade.chat_pages(notes) == {}
+
+
+def test_a_latin_name_is_not_an_update_word():
+    notes = _chat(("2026-04-20", ["My phone plan is Basic Pro."]),
+                  ("2026-05-01", ["I pay for the Basic Pro phone plan on 3 July."]),
+                  ("2026-06-01", ["My phone plan is Nova Max."]))
+    assert cascade.chat_pages(notes) == {}
+    assert not implicit.is_update("My phone plan is Nova Max.")
+    assert implicit.is_update("My phone plan is now Max.")
+
+
+def test_a_line_said_after_the_change_is_not_flagged():
+    trip, hotel, moved = FORMS["en"]
+    notes = _chat(("2026-04-20", [trip]), ("2026-06-15", [moved]), ("2026-06-20", [hotel]))
+    assert cascade.chat_pages(notes) == {}
+
+
+def test_a_question_line_is_never_a_change_or_a_dependent():
+    trip, hotel, moved = FORMS["en"]
+    asked = "Has the trip to Maplebrook been postponed, is it now on July 11?"
+    notes = _chat(("2026-04-20", [trip]), ("2026-05-25", [hotel]), ("2026-06-15", [asked]))
+    assert cascade.chat_pages(notes) == {}
+    notes = _chat(("2026-04-20", [trip]), ("2026-05-25", ["When is the hotel check-in on "
+                                                          "3rd of July?"]), ("2026-06-15", [moved]))
+    assert cascade.chat_pages(notes) == {}
+
+
+def test_a_later_line_that_goes_back_to_the_old_date_cancels_the_change():
+    trip, hotel, moved = FORMS["en"]
+    notes = _chat(("2026-04-20", [trip]), ("2026-05-25", [hotel]), ("2026-06-15", [moved]),
+                  ("2026-06-20", ["The trip to Maplebrook is back on 3 July."]))
+    assert cascade.chat_pages(notes) == {}
+
+
+@given(st.lists(st.text(alphabet=st.characters(
+    categories=("L", "N", "Zs", "Po"), max_codepoint=0x0dff), max_size=60), max_size=6))
+def test_chat_pages_of_notes_with_no_update_word_is_empty(texts):
+    texts = [t for t in texts if not implicit.is_update(t)]
+    notes = _chat(*((f"2026-05-{i + 1:02d}", [t]) for i, t in enumerate(texts)))
+    assert cascade.chat_pages(notes) == {}
+
+
+def test_the_chat_index_finds_the_pairs_the_whole_scan_finds():
+    notes = _chat(*(
+        (f"2026-0{m}-1{i}", [line]) for m, lines in enumerate(CORPUS, 3)
+        for i, line in enumerate(lines)))
+    lines = cascade.chat_lines(notes)
+    scan = [c for n in lines if n.cue and (n.dates or n.names)
+            and min(x.at for x in lines if x.norm == n.norm) == n.at
+            for o in lines if o.at < n.at and o.norm != n.norm
+            if (c := cascade._pair(o, n))]
+    got = cascade.chat_changes(lines)
+    assert {(c.old.text, c.new.text) for c in got} == {(c.old.text, c.new.text) for c in scan}
+    assert got  # control: the corpus holds pairs
+
+
+CORPUS = [
+    ["I work at Corvane Logistics.", "My semester exam is on August 5.",
+     "I will travel to Maplebrook on 3 July.", "The rent for the flat is 12000 rupees."],
+    ["I booked a hotel for the trip, check-in is on 3 July.", "I now work at Quillon Foods.",
+     "My plan is to finish revising by 29 July, a week before the exam.",
+     "My semester exam has been postponed, it is now on August 12."],
+    ["The trip to Maplebrook has been postponed, I now leave on July 11.", "Today was humid.",
+     "I bought a shuttle pass for the commute to Corvane Logistics.",
+     "The gym fee is now 1500 rupees."],
+]
+
+
+def test_a_plain_line_that_starts_with_the_dropped_name_is_still_a_dependent():
+    # no digit and no capital past the first letter: its facts are not read, its text is
+    notes = _chat(("2026-04-13", ["I work at Corvane Logistics."]),
+                  ("2026-06-10", ["Corvane is a long bus ride from my flat."]),
+                  ("2026-07-10", ["I now work at Quillon Foods, I switched jobs."]))
+    assert list(cascade.chat_pages(notes)) == ["chat-1"]
+    assert not cascade.chat_lines(notes)[1].keys  # control: it was a light line

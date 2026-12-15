@@ -341,7 +341,8 @@ class ReadTools:
                 rows = [r for r in rows if r["id"] in found]
             hits = rows[:max(1, min(limit, 8))]
             evs = list(self.log.iter_events())
-            return {**_find_out(hits, self._cascade(evs), self._origin(evs)), "next": self._next(
+            return {**_find_out(hits, self._cascade(evs, query), self._origin(evs)),
+                    "next": self._next(
                 "Call keepfold_read on an id for details." if hits else "No loops.")}
         if kind == "problem":  # every problem in rank order, then the filter and the limit
             hits = [h for h in self.index.problems(query, 10**6, syntax=True)
@@ -368,7 +369,7 @@ class ReadTools:
             evs = list(self.log.iter_events())
             if anchoring:
                 hits = self._anchored(hits, q.topic if q else query, keep, evs)
-            found = _find_out(self._tag_ai_snippets(hits, evs), self._cascade(evs),
+            found = _find_out(self._tag_ai_snippets(hits, evs), self._cascade(evs, query),
                               self._origin(evs))
             return self._said(q, {**found, **more, "next": self._next(
                 "Call keepfold_read on an id for details.")})
@@ -547,7 +548,7 @@ class ReadTools:
             self._note_recall("keepfold_recall", query, [h["id"] for h in hits])
         evs = list(self.log.iter_events()) if hits else []  # one read for the three below
         outside = session_mod.exposed_pages(evs) if hits else set()
-        asks = self._cascade(evs) if hits and not check else {}
+        asks = self._cascade(evs, q.topic if q else query) if hits and not check else {}
         og = self._origin(evs) if hits else None
         ranked = hits  # S10b: the weak verdict reads the ranked list, not the anchors
         if hits and not check:  # a chat hit whose matched words sit in a pasted web quote is `web`
@@ -922,7 +923,7 @@ class ReadTools:
             put(f"Topic: {render.esc(topic)}", "\n".join(lines) or "No matching concepts.",
                 cap=CONTEXT_CAPS["topic"])
             evs = list(self.log.iter_events())
-            asks = self._cascade(evs)
+            asks = self._cascade(evs, topic)
             og = self._origin(evs)  # R05
             rel = [f"- [[{h['id']}]] {origin.tag(og(h['id']))}{cascade.line(asks.get(h['id']))}"
                    f" — {origin.neutral(str(h.get('summary') or h['title']))}" for h in hits]

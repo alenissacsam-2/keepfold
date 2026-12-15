@@ -19,8 +19,9 @@ from keepfold.vault import Vault
 pytestmark = pytest.mark.usefixtures("home")
 
 # the sha256 of src/keepfold/cascade.py with LF endings: graph.RULE stands for its `names`
-# (R57b moved its claims and review imports into the functions: `names` is unchanged, no bump)
-CASCADE_SHA = "6ff3f7d2dc5dc80346c8d52c74f7d7dafb01300468126df8250e5591957cc8cc"
+# (R57b moved its claims and review imports into the functions: `names` is unchanged, no bump;
+# S4 B1 added the chat-page fold below it: `names` is unchanged, no bump)
+CASCADE_SHA = "0c7432e80ed91f5cedfb6532f279e5f5390198fd76dfae895ba8c3fe7c6b8ba1"
 
 
 @pytest.fixture(autouse=True)
