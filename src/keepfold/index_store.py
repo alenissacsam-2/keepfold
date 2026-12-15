@@ -78,27 +78,66 @@ def lazy_above() -> int:
 
 
 class LazyRow(dict):
-    """A row of `IndexStore.rows()` above the lazy threshold: `kind`, `title` and `fields` are
-    held, the `body` is read from the store when asked for (`row["body"]`, `row.get("body")`),
-    never kept, so a loop over every page holds one body at a time. A page that is gone reads as
-    ""."""
+    """A row of `IndexStore.rows()` above the lazy threshold: `kind` and `title` are held; the
+    `body` is read from the store when asked for (`row["body"]`, `row.get("body")`), never kept,
+    so a loop over every page holds one body at a time; `fields` arrives as the stored JSON text
+    and is decoded on first use (R71 F5: a reopen decodes none of them). A page that is gone
+    reads as "".
 
-    __slots__ = ("_store", "_id")
+    `fields` is a key like `kind`: every read that would list or copy the keys (`{**row}`,
+    `dict(row)`, `keys`, `items`, `len`, `json.dumps`, `==`) decodes it first and then answers
+    as a plain dict. `body` is the one key such a copy leaves out, as before."""
+
+    __slots__ = ("_store", "_id", "_ftxt")
 
     def __init__(self, store: IndexStore, id: str, kind, title, fields):
-        super().__init__(kind=kind, title=title, fields=fields)
+        super().__init__(kind=kind, title=title)
         self._store, self._id = store, id
+        self._ftxt = None
+        if isinstance(fields, str):
+            self._ftxt = fields
+        else:
+            dict.__setitem__(self, "fields", fields)
+
+    def _thaw(self) -> None:
+        if (txt := self._ftxt) is not None:
+            dict.setdefault(self, "fields", json.loads(txt))  # a racing thread keeps the first
+            self._ftxt = None
 
     def __missing__(self, key):
         if key == "body":
             return self._store.body(self._id)
+        if key == "fields" and self._ftxt is not None:
+            self._thaw()
+            return dict.__getitem__(self, "fields")
         raise KeyError(key)
 
     def get(self, key, default=None):
+        if key == "fields":
+            self._thaw()
         return self["body"] if key == "body" else super().get(key, default)
 
     def __contains__(self, key) -> bool:
-        return key == "body" or super().__contains__(key)
+        return key == "body" or (key == "fields" and self._ftxt is not None) \
+            or super().__contains__(key)
+
+
+def _thawing(name: str):
+    base = getattr(dict, name)
+
+    def method(self, *a, **k):
+        self._thaw()
+        return base(self, *a, **k)
+    method.__name__ = name
+    return method
+
+
+# every other way to read or change the keys decodes `fields` first, so none sees it missing
+for _n in ("__iter__", "__len__", "__eq__", "__ne__", "__repr__", "__reversed__", "__or__",
+           "__ror__", "__ior__", "__setitem__", "__delitem__", "__reduce_ex__", "keys", "items",
+           "values", "copy", "pop", "popitem", "setdefault", "update", "clear"):
+    setattr(LazyRow, _n, _thawing(_n))
+del _n
 
 _FTS_COLS = ("id", "kind", *index_cols.FTS_COLUMNS)
 _VIEW_COLS = ("rowid", *_FTS_COLS)
@@ -1029,8 +1068,9 @@ class IndexStore:
             assert self._rows is not None
             return self._rows
 
-    def _row(self, id: str, kind: str, title, fields: dict, body: str) -> dict:
-        """One open page's row for `rows()`: with its body, or a LazyRow without it."""
+    def _row(self, id: str, kind: str, title, fields: dict | str, body: str) -> dict:
+        """One open page's row for `rows()`: with its body, or a LazyRow without it (`fields`:
+        the stored JSON text, which a LazyRow decodes on first use, or the decoded dict)."""
         if self._lazy:
             return LazyRow(self, id, kind, title, fields)
         return {"kind": kind, "title": title, "fields": fields, "body": body}
@@ -1044,7 +1084,8 @@ class IndexStore:
         for r in db.execute(f"SELECT id, state, kind, title, fields, {body_col}, rowid FROM pages"):
             rid[r[6]] = r[0]
             if r[1] == OPEN:
-                rows[r[0]] = self._row(r[0], r[2], r[3], json.loads(r[4]), r[5])
+                rows[r[0]] = self._row(r[0], r[2], r[3], r[4] if self._lazy else json.loads(r[4]),
+                                       r[5])
             else:
                 marks[r[0]] = r[1]
         self._rows, self._marks, self._memos = rows, marks, {}
@@ -1272,7 +1313,8 @@ class IndexStore:
                 if self._rid is not None:
                     self._rid[r[9]] = r[0]
                 if r[1] == OPEN:
-                    self._rows[r[0]] = self._row(r[0], r[2], r[3], json.loads(r[4]), r[5])
+                    self._rows[r[0]] = self._row(r[0], r[2], r[3],
+                                                 r[4] if self._lazy else json.loads(r[4]), r[5])
                     self._marks.pop(r[0], None)
                 else:
                     self._rows.pop(r[0], None)
