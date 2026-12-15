@@ -2,7 +2,8 @@
 bump (pinned exactly in pyproject.toml) touches only this module: the tool manager, the
 session's `client_params`, the middleware list (provisional: "the signature may change in a 2.x
 minor") and the names the tools' string annotations resolve to. The rest of the package uses
-the SDK's public API (MCPServer, add_tool, Context, ...) or these helpers."""
+the SDK's public API (MCPServer, add_tool, Context, ...) or these helpers; only the client's name
+is read in the core (`keepfold.tools.client`), as attributes, with no SDK import."""
 
 from __future__ import annotations
 
