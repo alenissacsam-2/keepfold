@@ -879,3 +879,63 @@ def test_exact_against_fts5_through_random_histories(initial, warm, ops, used):
     finally:
         e.close()
         shutil.rmtree(base, ignore_errors=True)
+
+
+# ---- a query no hot word can answer costs no snapshot or vocabulary walk ------------------------
+
+
+@pytest.fixture
+def counted(monkeypatch):
+    """How often `scores` opened a snapshot and asked the vocabulary for a word's page count."""
+    seen = {"snapshots": 0, "est_df": 0}
+    real_snap, real_est = hot.Hot._snapshot, hot.est_df
+
+    def snap(self):
+        seen["snapshots"] += 1
+        return real_snap(self)
+
+    def est(con, word, prefix):
+        seen["est_df"] += 1
+        return real_est(con, word, prefix)
+
+    monkeypatch.setattr(hot.Hot, "_snapshot", snap)
+    monkeypatch.setattr(hot, "est_df", est)
+    return seen
+
+
+def test_a_miss_on_small_words_pays_the_vocabulary_once(env, monkeypatch, counted):
+    monkeypatch.setattr(hot, "settings", lambda: (True, 20))  # unique3* and unique1*: 11 pages
+    e = env(synthetic())
+    for _ in range(5):
+        same_as_fts5(e, "unique3 unique1", False)
+    first = dict(counted)
+    for _ in range(5):
+        same_as_fts5(e, "unique3 unique1", False)
+    assert counted == first and counted["est_df"] == 2, counted
+    e.write("p001", "Changed", "unique3 unique1")  # a write is one generation: still small
+    e.sync()
+    same_as_fts5(e, "unique3 unique1", False)
+    assert counted["est_df"] == 2 and counted == first, counted
+
+
+def test_a_small_word_that_grows_past_the_threshold_is_still_queued(env, monkeypatch, counted):
+    monkeypatch.setattr(hot, "settings", lambda: (True, 20))
+    e = env(synthetic())
+    same_as_fts5(e, "unique3 unique1", False)
+    assert e.hot._want == {}
+    for i in range(10):  # 11 + 10 pages: the memo's growth bound reaches the threshold
+        e.write(f"q{i:03d}", "New", f"unique3{i} words")
+        e.sync()
+    same_as_fts5(e, "unique3 unique1", False)
+    assert "unique3*" in e.hot._want and e.hot._want["unique3*"] >= 20, e.hot._want
+
+
+def test_a_word_that_cannot_be_an_entry_asks_for_no_snapshot(env, monkeypatch, counted):
+    monkeypatch.setattr(hot, "F_MAX", 3)
+    e = env({f"w{i}": ("T", "word " * 5) for i in range(10)})
+    e.warm("word*")
+    assert "word*" in e.hot._never
+    same_as_fts5(e, "word", False)
+    n = dict(counted)
+    same_as_fts5(e, "word", False)
+    assert counted == n

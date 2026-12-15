@@ -52,6 +52,7 @@ CAP_BYTES = 300 << 20  # the entries' size on disk; the least recently used go f
 CACHE_BYTES = 256 << 20  # decoded entries kept in memory (they are views of the blobs)
 F_MAX = 65535  # a weighted count above this does not fit an entry: that word takes FTS5
 MAX_TERMS = 16
+EST_MEMO_MAX = 4096  # words whose page-count estimate `Hot._est_memo` keeps
 SETTINGS_TTL_S = 10.0
 
 
@@ -462,6 +463,9 @@ class Hot:
         # key -> (its count, gen) when a build found it below the threshold
         self._skip: dict[str, tuple[int, int]] = {}
         self._never: set[str] = set()  # words that cannot be an entry (a count over uint16)
+        # key -> (df estimate, store gen, epoch it was taken at): a word seen small stays small
+        # while its count cannot have grown to the threshold, so no snapshot or vocabulary walk
+        self._est_memo: dict[str, tuple[int, int, str]] = {}
         self._used: dict[str, float] = {}
         self._seen_gen = (-1, 0.0)
         self._vocab_for: sqlite3.Connection | None = None
@@ -474,6 +478,7 @@ class Hot:
         self._cache_bytes = 0
         self._recent.clear()
         self._stale.clear()
+        self._est_memo.clear()
 
     @staticmethod
     def _meta(con, *keys) -> dict[str, str]:
@@ -535,6 +540,25 @@ class Hot:
         return hit
 
     # ---- one query ----------------------------------------------------------------------------
+
+    def _est(self, con, key: str, word: str, prefix: bool) -> int | None:
+        """`est_df` of a word, kept with the generation it was taken at (see `_est_memo`)."""
+        est = est_df(con, word, prefix)
+        if est is not None:
+            if len(self._est_memo) >= EST_MEMO_MAX:
+                self._est_memo.clear()
+            self._est_memo[key] = (est, self.store.gen, self.store._seen[1])
+        return est
+
+    def _small(self, key: str, limit: int) -> bool:
+        """Is this word known to have too few pages for an entry, by the rule `_skip` uses: its
+        last count plus one page per write since (every write adds one page at most) is below the
+        threshold? A new epoch (a rebuild) forgets the count."""
+        gen, epoch = self.store.gen, self.store._seen[1]
+        if (sk := self._skip.get(key)) is not None and sk[0] + max(0, gen - sk[1]) < limit:
+            return True
+        m = self._est_memo.get(key)
+        return m is not None and m[2] == epoch and m[0] + max(0, gen - m[1]) < limit
 
     @contextlib.contextmanager
     def _snapshot(self):
@@ -625,6 +649,8 @@ class Hot:
             return None  # small vaults never get here past one comparison: FTS5 is fast enough
         limit = hot_df(len(rows))
         keys = [key_of(w, p) for w, p in parsed]
+        if all(k in self._never or self._small(k, limit) for k in keys):
+            return None  # FTS5 answers: nothing here can be an entry, so no snapshot to find out
         with self._snapshot() as con:
             if con is None:
                 return None
@@ -632,7 +658,7 @@ class Hot:
             if st is None or st.dl is None:  # nothing built yet: queue the big words for the thread
                 for k, (w, p) in zip(keys, parsed, strict=True):
                     if k not in self._want and k not in self._never and k not in self._skip:
-                        est = est_df(con, w, p)
+                        est = self._est(con, k, w, p)
                         if est is not None and est >= limit:
                             self._want[k] = est
                 return None
@@ -644,7 +670,7 @@ class Hot:
                 if e is not None:
                     plan.append(e)
                     continue
-                est = est_df(con, w, p)
+                est = self._est(con, k, w, p)
                 if est is None:
                     return None
                 # a word a build found small stays small while its count cannot have grown past
