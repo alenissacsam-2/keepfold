@@ -19,6 +19,8 @@ ANCHOR_OVERLAP = 0.6   # and this share of what it says is what the claim talks 
 ANCHOR_POOL = 20       # keyword candidates read
 ANCHOR_MAX = 2         # rows added to a served list per call
 ANCHOR_SAYS = origin.ANCHOR_SAYS
+# Devanagari "can you tell me" words of a question frame, the twin of semantic.ROMAN_FRAME
+DEVA_FRAME = frozenset("बता बताइए बताओ बताएं बतायें बताना सकते सकता सकती".split())
 SNIPPET = 200  # characters of the user's line an added row carries (find shows it)
 
 # pages Keepfold writes itself, whatever their origin tag says: a session log is no statement
@@ -125,14 +127,15 @@ def same_question(line: str, claim_text: str, words: set[str]) -> bool:
     values (a claim that contradicts it gives other ones), `ANCHOR_OVERLAP` is in the claim.
     Han is compared by bigrams (origin._grams), as the paste rule does. Lexical on purpose
     (module note)."""
-    from keepfold.semantic import QUESTION_WORDS, ROMAN_FRAME, STOPWORDS
+    from keepfold.semantic import QUESTION_WORDS, ROMAN_FRAME, STOPWORDS, ZH_FRAME
 
     u = origin._grams(tokens(line) - STOPWORDS - QUESTION_WORDS)
-    c, words = origin._grams(tokens(claim_text)), origin._grams(words)
+    # the question's frame ("ente", "बता सकते", "你能告诉我") is no slot: not shared, not required
+    c = origin._grams(tokens(claim_text))
+    words = origin._grams({w for w in words if w not in ROMAN_FRAME | DEVA_FRAME}, ZH_FRAME)
     shared = u & words
     topic = {t for t in u if not _value(t)}
-    # a romanised question frame ("ente", "mere", "ki") is no shared content (as in _overlap)
-    return (len(shared - ROMAN_FRAME) >= ANCHOR_MIN_SHARED and shared <= c
+    return (len(shared) >= ANCHOR_MIN_SHARED and shared <= c
             and (not topic or len(topic & c) / len(topic) >= ANCHOR_OVERLAP))
 
 

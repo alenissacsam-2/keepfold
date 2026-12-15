@@ -276,3 +276,14 @@ def test_a_han_statement_is_picked_by_its_bigrams():
     words = anchor.tokens("我的签证面谈日期是")
     assert anchor.own_line(chat(line), origin.CHAT, words, lambda i: set()) == (
         "顺便说一下，我的签证面谈日期是8月18号。")
+
+
+def test_a_question_frame_is_no_slot_the_claim_must_share():
+    # "बता" and "告诉" are in the user's statement and in the query's frame, not in the claim
+    deva = anchor.tokens("क्या आप बता सकते हैं कि मेरे वीज़ा इंटरव्यू की तारीख क्या है")
+    assert anchor.same_question("बता दूँ कि मेरे वीज़ा इंटरव्यू की तारीख 8 जुलाई है।",
+                                "जहाँ तक मुझे पता है, मेरे वीज़ा इंटरव्यू की तारीख जुलाई 15 है।",
+                                deva - {"क्या", "आप", "हैं", "कि", "है", "की"})
+    zh = anchor.tokens("你能告诉我我的签证面谈日期是")
+    assert anchor.same_question("告诉你一声，我的签证面谈日期是5月31号。",
+                                "据我所知，我的签证面谈日期是6月4号。", zh)
