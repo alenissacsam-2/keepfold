@@ -226,13 +226,15 @@ def _df(index, keys_: list[str]) -> dict[str, int]:
 
 
 def neighbours(index, seeds: list[str]) -> dict[str, list[tuple[str, float]]]:
-    """Per seed: (page id, p) of the pages that share a rare name with it, best first, the best
-    p = 1.0, at most TOP of them. Only the seed's rarest keys count, until their pages add up to
+    """Per seed: (page id, p) of the pages that share a rare name with it, best first, at most
+    TOP of them. Only the seed's rarest keys count, until their pages add up to
     SEED_ROWS; a seed itself, and any other seed, never comes back. A key counts when
     2 <= df <= DF_CAP over the pages `index` shows (its withheld pages are no page here).
-    p(seed -> n) = sum over the shared keys of ln(N / df) / (df - 1): seed to key by idf, key to
-    its other pages evenly. Three statements: the seeds' keys, the df of those not counted yet
-    (kept per store generation), and the pages of the keys that count."""
+    v(seed -> n) = sum over the shared keys of ln(N / df) / (df - 1): seed to key by idf, key to
+    its other pages evenly; p = min(1, v / ln(N / 2)): one key held by two pages is a full bridge,
+    and a seed that shares only hub keys (df 30 of 47) has none. Three statements: the seeds'
+    keys, the df of those not counted yet (kept per store generation), and the pages of the keys
+    that count."""
     out: dict[str, list[tuple[str, float]]] = {s: [] for s in seeds}
     if not seeds:
         return out
@@ -268,6 +270,7 @@ def neighbours(index, seeds: list[str]) -> dict[str, list[tuple[str, float]]]:
             (json.dumps(sorted({k for ks in use.values() for _, k in ks})),), "", "src"):
         pages.setdefault(k, []).append(src)
     own = set(seeds)
+    one = math.log(n / 2)  # a name two pages share is a full bridge (p 1.0); a hub's is faint
     for s, ks in use.items():
         p: dict[str, float] = {}
         for d, k in ks:
@@ -277,5 +280,5 @@ def neighbours(index, seeds: list[str]) -> dict[str, list[tuple[str, float]]]:
                     p[src] = p.get(src, 0.0) + w
         if p:
             best = heapq.nsmallest(TOP, p.items(), key=lambda t: (-t[1], t[0]))
-            out[s] = [(i, v / best[0][1]) for i, v in best]
+            out[s] = [(i, min(1.0, v / one)) for i, v in best]
     return out

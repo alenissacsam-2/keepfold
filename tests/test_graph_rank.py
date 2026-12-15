@@ -139,3 +139,14 @@ def test_minus_word_drops_linked_and_entity_pages(tmp_path):
     got = by_id(rec(ix))
     assert got["l"]["match"] == "linked" and got["b"]["via"] == "a (entity)"
     assert not {"l", "b"} & by_id(rec(ix, Q + " -zebra")).keys()
+
+
+def test_hub_key_seed_does_not_crowd_out_a_name_bridge(tmp_path):
+    # S18 q050: the best-matching page shared only the hub name "Claude" with a dozen pages and
+    # its bridges (p was 1.0, the seed's best) outscored the second hop of a lower-ranked seed
+    hubs = {f"h{i}": f"Chat {i} with Claude about gadgets." for i in range(12)}
+    pages = ({"a": A, "b": B, "c": "Cousin settled spring, ask Claude.",
+              "d": "My cousin settled spring days."} | hubs | FILL)
+    hits = by_id(rec(make(tmp_path, pages), limit=4))
+    assert hits["a"]["match"] == "keyword"
+    assert hits["b"]["match"] == "linked" and hits["b"]["via"] == "a (entity)"
