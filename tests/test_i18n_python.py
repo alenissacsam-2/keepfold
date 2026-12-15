@@ -395,3 +395,21 @@ def test_the_bug_report_stays_english_in_a_hindi_ui(vault, hindi, monkeypatch):
     with i18n.english():
         assert i18n.current() == "en"
     assert i18n.current() == "hi"  # the override ends with the block
+
+
+def test_the_hindi_backup_row_has_no_english_sentence_and_the_doctor_stays_english(vault, monkeypatch):
+    """The real hi table: the Backup row's value and next step are Hindi (the commands stay literal
+    code in backticks); backup.stale(), which the CLI doctor prints, is unchanged English."""
+    import re
+
+    from keepfold import backup
+    monkeypatch.setenv("KEEPFOLD_LANG", "hi")
+    for age, encrypted in ((None, False), (None, True), (15, True)):
+        monkeypatch.setattr(backup, "age_days", lambda *a, age=age, **k: age)
+        monkeypatch.setattr(backup, "encrypted", lambda encrypted=encrypted: encrypted)
+        row = status.backup_row(vault)
+        for text in (row["value"], row["detail"]):
+            assert re.search(r"[\u0900-\u097f]", text), text  # Hindi
+            assert not re.search(r"[A-Za-z]{3,}", re.sub(r"`[^`]*`", "", text)), text  # no English word outside the code
+        assert ("`keepfold backup" in row["detail"])
+        assert backup.stale(vault)[0] == ("never backed up" if age is None else "last backup 15 days ago")

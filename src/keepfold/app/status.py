@@ -562,7 +562,10 @@ def backup_row(root: Path, now: float | None = None) -> dict | None:
     age = backup.age_days(root, now)
     if age is not None and age < 14:
         return None
-    what, fix = backup.stale(root, now)
+    # the doctor keeps backup.stale()'s English; the row words the same lines through t()
+    what = t("never backed up") if age is None else t("last backup {n} days ago", n=age)
+    fix = (t("Run `keepfold backup`.") if backup.encrypted()
+           else t("Run `keepfold backup setup` first, then `keepfold backup`."))
     return {"id": "backup", "label": t("Backup"), "state": "warn", "value": what, "detail": fix,
             "action": None}
 
