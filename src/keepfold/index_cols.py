@@ -176,3 +176,7 @@ def _folds() -> str:
 
 
 FOLDS = _folds()
+# R71 B9: bump this when a change to `derive` or the folds stops indexing some text (a privacy
+# fix). A change to FOLDS alone re-derives in batches while the old tables serve (index_store);
+# a change to this stamp re-derives first, in one transaction, so the old text is never served.
+FOLDS_BLOCKING = "1"
