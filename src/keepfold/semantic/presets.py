@@ -228,10 +228,10 @@ def complete(preset: str, root: Path | None = None) -> bool:
     if p is None or not p.is_file():
         return False
     try:
-        with closing(vecstore.connect(p, create=False)) as con:
+        with closing(vecstore.connect(p, create=False)) as conn:
             return (
-                vecstore.get_meta(con, "complete") is True
-                and (vecstore.get_meta(con, "settings") or {}).get("model") == model
+                vecstore.get_meta(conn, "complete") is True
+                and (vecstore.get_meta(conn, "settings") or {}).get("model") == model
             )
     except sqlite3.Error:
         return False

@@ -123,67 +123,67 @@ def _connect(root: Path, dim: int, write: bool = True, vault=None, model: str = 
     if not write:
         if not p.is_file():
             return None
-        con = vecstore.connect(p, create=False)
-        if vecstore.get_meta(con, "settings") != _want(dim, model):
-            con.close()
+        conn = vecstore.connect(p, create=False)
+        if vecstore.get_meta(conn, "settings") != _want(dim, model):
+            conn.close()
             return None
-        return con
-    con = vecstore.connect(p, vault=vault)
+        return conn
+    conn = vecstore.connect(p, vault=vault)
     try:
-        vecstore.prepare(con, _want(dim, model))
+        vecstore.prepare(conn, _want(dim, model))
         # idempotent: a rerun upserts the same rows; the .npz was made by the fast model
-        if model == presets.MODEL and not vecstore.get_meta(con, "migrated"):
+        if model == presets.MODEL and not vecstore.get_meta(conn, "migrated"):
             vecstore.put(
-                con,
+                conn,
                 {
-                    i: (json.dumps(list(e[0])), e[1], e[2], e[3])
-                    for i, e in _npz_read(root).items()
-                    if e[3].shape[1] == dim
+                    i: (json.dumps(list(entry[0])), entry[1], entry[2], entry[3])
+                    for i, entry in _npz_read(root).items()
+                    if entry[3].shape[1] == dim
                 },
             )
-            with vecstore.tx(con):
-                vecstore.set_meta(con, "migrated", True)
+            with vecstore.tx(conn):
+                vecstore.set_meta(conn, "migrated", True)
     except BaseException:
-        con.close()
+        conn.close()
         raise
-    return con
+    return conn
 
 
-def _code_heads_once(con, index: Index) -> None:
+def _code_heads_once(conn, index: Index) -> None:
     """Once per store: delete the rows of pages with a "# line" in a fenced code block, whose
     chunk headers C13 changed (the manifest key would keep their old vectors until an edit);
     the refresh re-embeds just those. The "c13" meta flag makes it run once; the deletes bump
     the store's stamp, so every process's `_sync` drops the rows from memory too."""
-    if vecstore.get_meta(con, "c13"):
+    if vecstore.get_meta(conn, "c13"):
         return
     vecstore.delete(
-        con,
+        conn,
         [
             i
-            for i in vecstore.manifests(con)
+            for i in vecstore.manifests(conn)
             if i in index._notes
             and next(
                 chunking._heads(chunking._filled(index._notes[i]["body"].strip()), code=True), None
             )
         ],
     )
-    with vecstore.tx(con):
-        vecstore.set_meta(con, "c13", True)
+    with vecstore.tx(conn):
+        vecstore.set_meta(conn, "c13", True)
 
 
-def _sync(con, dim: int, st0, cache: dict) -> tuple[tuple, bool]:
-    return vecstore.sync(con, dim, st0, cache, lambda m: tuple(json.loads(m)))
+def _sync(conn, dim: int, store_stamp, cache: dict) -> tuple[tuple, bool]:
+    return vecstore.sync(conn, dim, store_stamp, cache, lambda m: tuple(json.loads(m)))
 
 
-def _save(con, cache: dict, changed: set, gone) -> None:
+def _save(conn, cache: dict, changed: set, gone) -> None:
     """Upsert the `changed` pages and delete the `gone` ones; a disposable cache, so a failure
     is a warning (a later call embeds what is missing)."""
     try:
-        vecstore.delete(con, [i for i in gone if i not in cache])  # a changed page: upserted
+        vecstore.delete(conn, [i for i in gone if i not in cache])  # a changed page: upserted
         # id order, not the set's (PYTHONHASHSEED): rows land in the mapped file in this order,
         # and a BLAS cosine moves a float32 bit with its row's place
         vecstore.put(
-            con,
+            conn,
             {
                 i: (json.dumps(list(cache[i][0])), *cache[i][1:])
                 for i in sorted(changed)
@@ -200,12 +200,12 @@ def _read(root: Path, model: str = presets.MODEL) -> dict:
     p = root / presets.store_rel(presets.CACHE, model)
     if not p.is_file():
         return {}
-    with closing(vecstore.connect(p, create=False)) as con:
-        dim = (vecstore.get_meta(con, "settings") or {}).get("dim")
+    with closing(vecstore.connect(p, create=False)) as conn:
+        dim = (vecstore.get_meta(conn, "settings") or {}).get("dim")
         return (
             {
                 i: (tuple(json.loads(m)), full, s, v.astype(np.float32))
-                for i, m, full, s, v in vecstore.rows(con, dim)
+                for i, m, full, s, v in vecstore.rows(conn, dim)
             }
             if dim
             else {}
@@ -219,8 +219,8 @@ def stamp(root: Path, model: str | None = None) -> tuple | None:
     if not p.is_file():
         return None
     try:
-        with closing(vecstore.connect(p, create=False)) as con:
-            return vecstore.stamp(con)
+        with closing(vecstore.connect(p, create=False)) as conn:
+            return vecstore.stamp(conn)
     except sqlite3.Error:
         return None
 
@@ -234,9 +234,9 @@ def heads(root: Path, model: str | None = None) -> tuple[list[str], np.ndarray]:
     p = root / presets.store_rel(presets.CACHE, model or presets.active_model(root))
     if not p.is_file():
         raise FileNotFoundError(p)
-    with closing(vecstore.connect(p, create=False)) as con:
-        dim = (vecstore.get_meta(con, "settings") or {}).get("dim")
-        return vecstore.heads(con, dim) if dim else ([], np.zeros((0, 0), np.float32))
+    with closing(vecstore.connect(p, create=False)) as conn:
+        dim = (vecstore.get_meta(conn, "settings") or {}).get("dim")
+        return vecstore.heads(conn, dim) if dim else ([], np.zeros((0, 0), np.float32))
 
 
 def stores(root: Path, rel: str = presets.CACHE) -> list[Path]:
@@ -262,27 +262,27 @@ def prune(vault) -> int:
     pages = _pages(Index(vault, Catalog.load(vault)))
     n = 0
     for p in have:
-        with closing(vecstore.connect(p, vault=vault)) as con:
+        with closing(vecstore.connect(p, vault=vault)) as conn:
             n += vecstore.delete(
-                con,
+                conn,
                 [
                     i
-                    for i, m in vecstore.manifests(con).items()
+                    for i, m in vecstore.manifests(conn).items()
                     if pages.get(i) != tuple(json.loads(m))
                 ],
             )
-    if any(pages.get(i) != e[0] for i, e in _npz_read(root).items()):
+    if any(pages.get(i) != entry[0] for i, entry in _npz_read(root).items()):
         vault.remove(root / presets.NPZ)
     return n
 
 
-def _stack(root: Path, model: str, dim: int, cache: dict, con) -> tuple:
+def _stack(root: Path, model: str, dim: int, cache: dict, conn) -> tuple:
     """`vecstore.stack(cache, dim)`, with the rows in the mapped float16 file (`vecmap`) when
     the store is saved and the file holds the cache's pages as they are: no float32 copy per
-    process. A dry run (nothing saved, `con` falsy), a file that does not match, or
+    process. A dry run (nothing saved, `conn` falsy), a file that does not match, or
     KEEPFOLD_VECMAP=0 (an escape hatch: a store on a network drive, a bench comparison) keeps
     the float32 stack."""
-    if con and os.environ.get("KEEPFOLD_VECMAP") != "0":
+    if conn and os.environ.get("KEEPFOLD_VECMAP") != "0":
         try:
             mx = vecmap.Matrix.open(root / presets.store_rel(presets.CACHE, model), dim)
             mx.sync()

@@ -58,9 +58,9 @@ def build(vault, preset: str | None = None, say=None) -> dict:
                 vector_cache._connect(
                     vault.root, dim, vault=vault, model=presets.model_of(embed, dim)
                 )
-            ) as con:
-                with vecstore.tx(con):
-                    vecstore.set_meta(con, "complete", True)
+            ) as conn:
+                with vecstore.tx(conn):
+                    vecstore.set_meta(conn, "complete", True)
             say(f"{p}: complete; search uses it from now on")
         say(f"{p}: the notes' other chunks")
         rows = vector_fill.vectors(idx, embed, dim, save_every=60.0)[1]
@@ -80,9 +80,9 @@ def progress(vault, preset: str) -> dict:
         p = root / presets.store_rel(rel, model)
         if not p.is_file():
             return {}
-        with closing(vecstore.connect(p, create=False)) as con:
-            ok = (vecstore.get_meta(con, "settings") or {}).get("model") == model
-            return vecstore.manifests(con) if ok else {}
+        with closing(vecstore.connect(p, create=False)) as conn:
+            ok = (vecstore.get_meta(conn, "settings") or {}).get("model") == model
+            return vecstore.manifests(conn) if ok else {}
 
     pages = vector_cache._pages(Index(vault, Catalog.load(vault)))
     have = stored(presets.CACHE)

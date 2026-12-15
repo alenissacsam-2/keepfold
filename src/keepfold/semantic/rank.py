@@ -204,7 +204,7 @@ def _rank(
     if not seams.allowed(index.vault.root, "read"):
         return []
     keep = _excluding_minus_words(index, query, keep)
-    s = _start_scoring(
+    scoring = _start_scoring(
         index,
         query,
         embed,
@@ -217,31 +217,31 @@ def _rank(
         near=near,
         keep=keep,
     )
-    scored = _score_candidates(s)
+    scored = _score_candidates(scoring)
     score = scored.score
     if explain is not None:
-        _fill_explain(explain, s, scored)
-    match_of = partial(_match_kind, s, scored.arms)
+        _fill_explain(explain, scoring, scored)
+    match_of = partial(_match_kind, scoring, scored.arms)
     kept, spare, n_linked = hit_slots._split_slots(score, limit, hops)
     hits = {i: (score[i], match_of(i), None) for i in kept}
     linked = hit_slots._graph_walk(index, kept, hits, hops, score, quiet=quiet, keep=keep)
     bridges = hit_slots._entity_bridges(index, kept, hits, hops, score, quiet=quiet, keep=keep)
     if explain is not None:
         explain["entity"] = {i: (sc, via.split(" ")[0]) for i, (sc, via) in bridges.items()}
-    if s.can_prune:
-        _backfill_pruned(s, scored, linked, bridges)
+    if scoring.can_prune:
+        _backfill_pruned(scoring, scored, linked, bridges)
     compete = hit_slots.ENTITY_SLOTS == "compete"
     if not compete:
         hit_slots._merge_reserved(linked, bridges)
-    if s.use_cos:
-        _backfill_cosines(s, scored, linked, bridges)
+    if scoring.use_cos:
+        _backfill_cosines(scoring, scored, linked, bridges)
     hit_slots._fill_linked_slots(hits, linked, score, n_linked, match_of)
     if compete:
         hit_slots._fill_bridge_slots(hits, spare, bridges, score, limit, match_of)
     hit_slots._fill_spare(hits, spare, score, limit, match_of)
     if near:
-        _add_near_misses(s, scored, hits)
-    return hit_slots._hit_rows(index, hits, s.arm.start_of)
+        _add_near_misses(scoring, scored, hits)
+    return hit_slots._hit_rows(index, hits, scoring.arm.start_of)
 
 
 # ---- setting up one query's scoring --------------------------------------------------------
@@ -413,51 +413,53 @@ def _make_final_score(
 # ---- scoring the candidate pages -----------------------------------------------------------
 
 
-def _score_candidates(s: _Scoring) -> _Scored:
+def _score_candidates(scoring: _Scoring) -> _Scored:
     """Score the candidate pages. With a cosine arm only the best `RANK_K` x `limit` pages by
     cosine (and every keyword, phonetic and own-line hit) are scored; the set doubles until the
     result is exact: no page outside it could still rank."""
-    arms = _Arms({}, s.keyword_raw, s.phonetic_raw)
+    arms = _Arms({}, scoring.keyword_raw, scoring.phonetic_raw)
     cosine_raw: dict[str, float] = {}
     unweighted: dict[str, float] = {}
     fused: dict[str, float] = {}  # stays empty on the prune path, which `explain` never takes
-    candidate_count = RANK_K * s.limit
+    candidate_count = RANK_K * scoring.limit
     while True:
         outside_max = None  # a page outside the candidate set scores at most this (None: none does)
-        if s.use_cos:
-            cosine_raw, outside_max = _candidate_cosines(s, candidate_count)
-            arms = _floored_arms(s, cosine_raw)
-        if s.can_prune:
-            unweighted, score = _pruned_scores(s, arms)
+        if scoring.use_cos:
+            cosine_raw, outside_max = _candidate_cosines(scoring, candidate_count)
+            arms = _floored_arms(scoring, cosine_raw)
+        if scoring.can_prune:
+            unweighted, score = _pruned_scores(scoring, arms)
         else:
-            fused = _fused_scores(s, arms)
+            fused = _fused_scores(scoring, arms)
             # after the floors, so a chat page that is the only match still shows
-            score = _weighted(fused, s.keep, s.weight_of)
+            score = _weighted(fused, scoring.keep, scoring.weight_of)
         top_score = max(score.values(), default=0.0)
         if outside_max is not None and top_score <= outside_max:  # `top_score` is the whole vault's
             candidate_count *= 2
             continue
-        if s.own_ids:
-            score = _boost_own(score, s.own_ids, top_score, s.keep, s.weight_of)
+        if scoring.own_ids:
+            score = _boost_own(score, scoring.own_ids, top_score, scoring.keep, scoring.weight_of)
         # exact only if `limit` candidates beat every page outside the set
-        if outside_max is not None and sum(x > outside_max for x in score.values()) < s.limit:
+        if outside_max is not None and sum(x > outside_max for x in score.values()) < scoring.limit:
             candidate_count *= 2
             continue
         return _Scored(score, unweighted, fused, cosine_raw, arms)
 
 
-def _candidate_cosines(s: _Scoring, candidate_count: int) -> tuple[dict[str, float], float | None]:
+def _candidate_cosines(
+    scoring: _Scoring, candidate_count: int
+) -> tuple[dict[str, float], float | None]:
     """(the candidate pages' cosines, the most a page outside them can score or None when no
     page is outside). Scores only the top candidates by cosine when the rest cannot reach the
     top."""
-    arm = s.arm
+    arm = scoring.arm
     n = len(arm.best_cos)
     outside_max = None
-    if s.needs_all_cosines or candidate_count >= n:
+    if scoring.needs_all_cosines or candidate_count >= n:
         rows = np.arange(n)
     else:
-        db = s.index.vault.root / presets.store_rel(
-            presets.CACHE, presets.model_of(s.embed, len(arm.query_vec))
+        db = scoring.index.vault.root / presets.store_rel(
+            presets.CACHE, presets.model_of(scoring.embed, len(arm.query_vec))
         )
         rows, kth_cos = ann.top_rows(
             arm.best_cos,
@@ -465,7 +467,9 @@ def _candidate_cosines(s: _Scoring, candidate_count: int) -> tuple[dict[str, flo
             np.fromiter(
                 (
                     arm.page_pos[i]
-                    for i in s.keyword_raw.keys() | s.phonetic_raw.keys() | s.own_ids
+                    for i in scoring.keyword_raw.keys()
+                    | scoring.phonetic_raw.keys()
+                    | scoring.own_ids
                     if i in arm.page_pos
                 ),
                 np.intp,
@@ -474,12 +478,12 @@ def _candidate_cosines(s: _Scoring, candidate_count: int) -> tuple[dict[str, flo
             arm.query_vec,
             arm.page_pos,
         )
-        if kth_cos >= s.floor:  # under it a page outside scores nothing
+        if kth_cos >= scoring.floor:  # under it a page outside scores nothing
             outside_max = max(
                 0.0,
-                s.w_cos
+                scoring.w_cos
                 * float(kth_cos)
-                * page_weights._w_max(s.quiet, s.asks_current)
+                * page_weights._w_max(scoring.quiet, scoring.asks_current)
                 * (1 + 1e-9),
             )
     cosine_raw = dict(
@@ -488,43 +492,43 @@ def _candidate_cosines(s: _Scoring, candidate_count: int) -> tuple[dict[str, flo
     return cosine_raw, outside_max
 
 
-def _floored_arms(s: _Scoring, cosine_raw: dict[str, float]) -> _Arms:
+def _floored_arms(scoring: _Scoring, cosine_raw: dict[str, float]) -> _Arms:
     """The three arms of the candidates after the floors: a cosine under the floor counts as 0,
     and a page under it is a keyword or phonetic hit only through a match of at least
     MIN_KW_COVER of the query's terms (or if its vector is not stored yet)."""
     min_cover = fusion_table.MIN_KW_COVER
-    unread, cover, phonetic_cover = s.unread, s.cover, s.phonetic_cover
+    unread, cover, phonetic_cover = scoring.unread, scoring.cover, scoring.phonetic_cover
     # under the floor a page is only a hit through a keyword match of most query terms,
     # so one shared common word ("best") is no hit, while an exact id or title still is
-    cosine_kept = {i: c for i, c in cosine_raw.items() if c >= s.floor}
+    cosine_kept = {i: c for i, c in cosine_raw.items() if c >= scoring.floor}
     keyword_kept = {
         i: v
-        for i, v in s.keyword_raw.items()
+        for i, v in scoring.keyword_raw.items()
         if i in cosine_kept or i in unread or cover.get(i, 0.0) >= min_cover
     }
     phonetic_kept = {
         i: v
-        for i, v in s.phonetic_raw.items()
+        for i, v in scoring.phonetic_raw.items()
         if i in cosine_kept or i in unread or phonetic_cover.get(i, 0.0) >= min_cover
     }
     return _Arms(cosine_kept, keyword_kept, phonetic_kept)
 
 
-def _pruned_scores(s: _Scoring, arms: _Arms) -> tuple[dict[str, float], dict[str, float]]:
+def _pruned_scores(scoring: _Scoring, arms: _Arms) -> tuple[dict[str, float], dict[str, float]]:
     """(every hit's unweighted score, the final scores) of a keyword-only query. A weight is at
     most `_w_max`, so past the k-th best score no later hit can enter: the hits are weighed best
     unweighted score first and the walk stops there."""
     cosine_kept, keyword_kept, phonetic_kept = arms
-    w_cos, w_kw, w_ph = s.w_cos, s.w_kw, s.w_ph
-    final_score, own_ids = s.final_score, s.own_ids
+    w_cos, w_kw, w_ph = scoring.w_cos, scoring.w_kw, scoring.w_ph
+    final_score, own_ids = scoring.final_score, scoring.own_ids
     unweighted = {
         i: w_cos * cosine_kept.get(i, 0.0)
         + w_kw * keyword_kept.get(i, 0.0)
         + w_ph * phonetic_kept.get(i, 0.0)
         for i in keyword_kept.keys() | phonetic_kept.keys()
     }
-    heap_size = s.limit + len(own_ids)
-    max_weight = page_weights._w_max(s.quiet, s.asks_current) * (1 + 1e-9)
+    heap_size = scoring.limit + len(own_ids)
+    max_weight = page_weights._w_max(scoring.quiet, scoring.asks_current) * (1 + 1e-9)
     top_heap: list[float] = []
     score: dict[str, float] = {}
     for i in sorted(unweighted, key=unweighted.__getitem__, reverse=True):
@@ -542,13 +546,13 @@ def _pruned_scores(s: _Scoring, arms: _Arms) -> tuple[dict[str, float], dict[str
     return unweighted, score
 
 
-def _fused_scores(s: _Scoring, arms: _Arms) -> dict[str, float]:
+def _fused_scores(scoring: _Scoring, arms: _Arms) -> dict[str, float]:
     """Each candidate's weighted sum of the arms (reciprocal rank fusion with `fuse="rrf"`, for
     evals only), before the page weights. A page with no vector yet scores as keyword search
     scores it."""
     cosine_kept, keyword_kept, phonetic_kept = arms
-    w_cos, w_kw, w_ph = s.w_cos, s.w_kw, s.w_ph
-    w_phon, unread, shown = fusion_table.W_PHON, s.unread, s.shown
+    w_cos, w_kw, w_ph = scoring.w_cos, scoring.w_kw, scoring.w_ph
+    w_phon, unread, shown = fusion_table.W_PHON, scoring.unread, scoring.shown
     score = {
         i: keyword_kept.get(i, 0.0) + w_phon * phonetic_kept.get(i, 0.0)
         if i in unread
@@ -558,7 +562,7 @@ def _fused_scores(s: _Scoring, arms: _Arms) -> dict[str, float]:
         for i in set(cosine_kept) | set(keyword_kept) | set(phonetic_kept)
         if i in shown
     }
-    if s.fuse == "rrf":
+    if scoring.fuse == "rrf":
         score = _rrf_scores(score, arms)
     return score
 
@@ -591,7 +595,7 @@ def _boost_own(
     """The user's own pages lead: each gets `top_score` more, and an own page that scored
     nothing gets `top_score` alone. A model that cannot read the page's script (bge-small,
     Devanagari) matched it by no word, but its own line still answers the question."""
-    return {i: s + top_score if i in own_ids else s for i, s in score.items()} | {
+    return {i: sc + top_score if i in own_ids else sc for i, sc in score.items()} | {
         i: top_score or 1.0
         for i in own_ids
         if i not in score and (keep is None or keep(i)) and weight_of(i)
@@ -601,33 +605,33 @@ def _boost_own(
 # ---- after the slots are chosen ------------------------------------------------------------
 
 
-def _fill_explain(explain: dict, s: _Scoring, scored: _Scored) -> None:
+def _fill_explain(explain: dict, scoring: _Scoring, scored: _Scored) -> None:
     """Hand the score parts to the caller's `explain` dict (`explained` reads it)."""
-    arm = s.arm
-    at = dict(zip(arm.ids, arm.best_start.tolist(), strict=True)) if s.use_cos else {}
+    arm = scoring.arm
+    at = dict(zip(arm.ids, arm.best_start.tolist(), strict=True)) if scoring.use_cos else {}
     explain.update(
         cos=scored.cosine_raw,
-        kw=s.keyword_raw,
-        ph=s.phonetic_raw,
-        cover=s.cover,
-        ph_cover=s.phonetic_cover,
+        kw=scoring.keyword_raw,
+        ph=scoring.phonetic_raw,
+        cover=scoring.cover,
+        ph_cover=scoring.phonetic_cover,
         at=at,
         fused=scored.fused,
         score=scored.score,
-        chats=s.chats,
-        quiet=s.quiet,
-        current=s.asks_current,
-        w=(s.w_cos, s.w_kw),
-        w_ph=s.w_ph,
-        older=s.older_ids,
-        floor=s.floor,
+        chats=scoring.chats,
+        quiet=scoring.quiet,
+        current=scoring.asks_current,
+        w=(scoring.w_cos, scoring.w_kw),
+        w_ph=scoring.w_ph,
+        older=scoring.older_ids,
+        floor=scoring.floor,
     )
 
 
-def _match_kind(s: _Scoring, arms: _Arms, page_id: str) -> str:
+def _match_kind(scoring: _Scoring, arms: _Arms, page_id: str) -> str:
     """ "keyword" when the keyword and phonetic arms outweigh the cosine for this page, else
     "similar"."""
-    w_cos, w_kw, w_ph = s.w_cos, s.w_kw, s.w_ph
+    w_cos, w_kw, w_ph = scoring.w_cos, scoring.w_kw, scoring.w_ph
     cosine_kept, keyword_kept, phonetic_kept = arms
     return (
         "keyword"
@@ -638,7 +642,7 @@ def _match_kind(s: _Scoring, arms: _Arms, page_id: str) -> str:
 
 
 def _backfill_pruned(
-    s: _Scoring,
+    scoring: _Scoring,
     scored: _Scored,
     linked: dict[str, tuple[float, str]],
     bridges: dict[str, tuple[float, str]],
@@ -646,42 +650,42 @@ def _backfill_pruned(
     """A linked page the pruned walk dropped: scored as the full pass would."""
     score, unweighted = scored.score, scored.unweighted
     for i in (linked.keys() | bridges.keys()) - score.keys():
-        if i in unweighted and (sc := s.final_score(i, unweighted[i])) > 0:
+        if i in unweighted and (sc := scoring.final_score(i, unweighted[i])) > 0:
             score[i] = sc
 
 
 def _backfill_cosines(
-    s: _Scoring,
+    scoring: _Scoring,
     scored: _Scored,
     linked: dict[str, tuple[float, str]],
     bridges: dict[str, tuple[float, str]],
 ) -> None:
     """A linked page outside the candidate set: scored as the full pass would, and its cosine
     added to the kept ones (`match` reads them later)."""
-    arm, score = s.arm, scored.score
+    arm, score = scoring.arm, scored.score
     for i in (linked.keys() | bridges.keys()) - scored.cosine_raw.keys():
         if (
             (r := arm.page_pos.get(i)) is not None
-            and (c := float(arm.best_cos[r])) >= s.floor
-            and (w := s.weight_of(i))
+            and (c := float(arm.best_cos[r])) >= scoring.floor
+            and (w := scoring.weight_of(i))
         ):
             scored.arms.cosine[i] = c
-            score[i] = s.w_cos * c * w
+            score[i] = scoring.w_cos * c * w
 
 
-def _add_near_misses(s: _Scoring, scored: _Scored, hits: dict[str, hit_slots._Hit]) -> None:
+def _add_near_misses(scoring: _Scoring, scored: _Scored, hits: dict[str, hit_slots._Hit]) -> None:
     """With `near` and `chats`, a question that has a hit fills its free slots with the best
     other pages, scored without the floors and listed after every hit (match "near"). Over
     chats the answer sits in a long dialog chunk that scores under the floor, so a list would
     otherwise stop at a hit or two; a question with no hit still gets none.
     shortcut: the candidates are each arm's 4 x limit best (a full pass that sums the arms per
     page cost ~20 ms on 5,000 pages); sum over every page if one ever belongs."""
-    limit = s.limit
-    if not (s.chats and s.use_cos and hits and len(hits) < limit):
+    limit = scoring.limit
+    if not (scoring.chats and scoring.use_cos and hits and len(hits) < limit):
         return
-    arm, index, keep = s.arm, s.index, s.keep
-    keyword_raw, phonetic_raw = s.keyword_raw, s.phonetic_raw
-    w_cos, w_kw, w_ph = s.w_cos, s.w_kw, s.w_ph
+    arm, index, keep = scoring.arm, scoring.index, scoring.keep
+    keyword_raw, phonetic_raw = scoring.keyword_raw, scoring.phonetic_raw
+    w_cos, w_kw, w_ph = scoring.w_cos, scoring.w_kw, scoring.w_ph
     k = 4 * limit + len(hits)
     pool = _top_ids(arm.best_cos, arm.ids, k) | {
         i
@@ -700,7 +704,7 @@ def _add_near_misses(s: _Scoring, scored: _Scored, hits: dict[str, hit_slots._Hi
                 + w_kw * keyword_raw.get(i, 0.0)
                 + w_ph * phonetic_raw.get(i, 0.0)
             )
-            * s.weight_of(i)
+            * scoring.weight_of(i)
         )
         > 0
     }
