@@ -758,12 +758,20 @@ class IndexStore:
             self._fold_abort()
             self._rebuild_folds()
             return
-        c.execute("DROP VIEW fts_v")
-        c.execute(f"DROP VIEW fts_v{NEW}")
-        for t in ("fts", "phon", "phw", "derived"):
-            c.execute(f"DROP TABLE {t}")
-            c.execute(f"ALTER TABLE {t}{NEW} RENAME TO {t}")
-        c.execute(_derived_sql().split(";\n")[1])  # the view again, over the renamed `derived`
+        # secure_delete off for the drops only: with it SQLite zeroes every page of the old tables
+        # through the WAL (the size of the search tables at 1M). They hold no text of a page that
+        # left the index meanwhile (each such row was deleted with secure_delete on), and the open
+        # pages' text is in `pages` anyway.
+        c.execute("PRAGMA secure_delete=OFF")
+        try:
+            c.execute("DROP VIEW fts_v")
+            c.execute(f"DROP VIEW fts_v{NEW}")
+            for t in ("fts", "phon", "phw", "derived"):
+                c.execute(f"DROP TABLE {t}")
+                c.execute(f"ALTER TABLE {t}{NEW} RENAME TO {t}")
+            c.execute(_derived_sql().split(";\n")[1])  # the view again, over the renamed table
+        finally:
+            c.execute("PRAGMA secure_delete=ON")
         self._set_meta("folds", want)
         self._set_meta("folds_blocking", index_cols.FOLDS_BLOCKING)
         c.execute("DELETE FROM meta WHERE k IN ('folds_next', 'folds_last_rowid')")

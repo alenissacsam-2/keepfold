@@ -23,6 +23,27 @@ EDITS = ('"zzedit10"', "n00010"), ('"zzedit2000"', "n02000"), ('"zznew99999"', "
 N = 2500
 
 
+@pytest.fixture(scope="module")
+def base(tmp_path_factory):
+    """A synced 2,500-page vault, built once; each test works on a copy."""
+    root = tmp_path_factory.mktemp("base") / "v"
+    with pytest.MonkeyPatch.context() as mp:  # the `home` fixture's, for a module scope
+        h = tmp_path_factory.mktemp("home")
+        for var in ("HOME", "USERPROFILE"):
+            mp.setenv(var, str(h))
+        mp.setattr(Path, "home", classmethod(lambda cls: h))
+        v = Vault(synth(root))
+        st = IndexStore(v)
+        st.sync(Catalog.load(v))
+        st.release()
+    return root
+
+
+def copy_of(base: Path, tmp_path: Path) -> Path:
+    shutil.copytree(base, tmp_path / "s")
+    return tmp_path / "s"
+
+
 @pytest.fixture
 def mk(tmp_path):
     made: list[IndexStore] = []
@@ -115,8 +136,8 @@ def fixture_root(tmp_path: Path) -> Path:
 
 
 @pytest.mark.parametrize("which", ["fixture", "synthetic"])
-def test_the_batched_result_is_the_blocking_result(stale, tmp_path, which):
-    root = fixture_root(tmp_path) if which == "fixture" else synth(tmp_path / "s")
+def test_the_batched_result_is_the_blocking_result(stale, base, tmp_path, which):
+    root = fixture_root(tmp_path) if which == "fixture" else copy_of(base, tmp_path)
     v, st, cat = stale(root)
     st.db  # noqa: B018  (the open sees the new stamp)
     assert meta(st, "folds") != NEW and meta(st, "folds_next") == NEW
@@ -131,9 +152,9 @@ def test_the_batched_result_is_the_blocking_result(stale, tmp_path, which):
     assert dump(st) == got
 
 
-def test_a_kill_after_three_batches_resumes_and_gives_the_same_result(stale, tmp_path,
+def test_a_kill_after_three_batches_resumes_and_gives_the_same_result(base, stale, tmp_path,
                                                                        monkeypatch):
-    v, st, cat = stale(synth(tmp_path / "s"))
+    v, st, cat = stale(copy_of(base, tmp_path))
     st.db  # noqa: B018
     batches(st, 3)
     assert meta(st, "folds_last_rowid") == "300"
@@ -152,8 +173,8 @@ def test_a_kill_after_three_batches_resumes_and_gives_the_same_result(stale, tmp
     st2.release()
 
 
-def test_a_page_written_mid_rebuild_is_in_the_result(stale, tmp_path):
-    root = synth(tmp_path / "s")
+def test_a_page_written_mid_rebuild_is_in_the_result(base, stale, tmp_path):
+    root = copy_of(base, tmp_path)
     v, st, cat = stale(root)
     st.db  # noqa: B018
     batches(st, 3)  # rowids 1..300 are done
@@ -174,8 +195,8 @@ def test_a_page_written_mid_rebuild_is_in_the_result(stale, tmp_path):
     assert dump(st) == got
 
 
-def test_find_answers_during_the_rebuild(stale, tmp_path):
-    v, st, cat = stale(synth(tmp_path / "s"))
+def test_find_answers_during_the_rebuild(base, stale, tmp_path):
+    v, st, cat = stale(copy_of(base, tmp_path))
     st.db  # noqa: B018
     before = {q: match(st, q) for q in ('"uniq7"', '"alpha3"*', '"cafe"*', '"数据"*')}
     assert all(before.values())
@@ -188,8 +209,8 @@ def test_find_answers_during_the_rebuild(stale, tmp_path):
     idx.close()
 
 
-def test_a_forget_mid_rebuild_leaves_the_page_in_neither_set(stale, tmp_path):
-    root = synth(tmp_path / "s")
+def test_a_forget_mid_rebuild_leaves_the_page_in_neither_set(base, stale, tmp_path):
+    root = copy_of(base, tmp_path)
     v, st, cat = stale(root)
     st.db  # noqa: B018
     batches(st, 3)
@@ -216,8 +237,8 @@ def test_a_forget_mid_rebuild_leaves_the_page_in_neither_set(stale, tmp_path):
     assert dump(st) == got
 
 
-def test_a_change_to_folds_blocking_still_blocks(stale, tmp_path, monkeypatch):
-    v, st, cat = stale(synth(tmp_path / "s"))
+def test_a_change_to_folds_blocking_still_blocks(base, stale, tmp_path, monkeypatch):
+    v, st, cat = stale(copy_of(base, tmp_path))
     monkeypatch.setattr(index_cols, "FOLDS_BLOCKING", "2")
     st.db  # noqa: B018
     assert meta(st, "folds") == NEW and meta(st, "folds_blocking") == "2"  # nothing old served
@@ -231,9 +252,9 @@ def test_a_small_store_keeps_the_one_transaction_rebuild(stale, tmp_path):
     assert meta(st, "folds") == NEW and "fts_new" not in tables(st)
 
 
-def test_release_during_a_rebuild_stops_the_thread_and_the_next_open_resumes(
+def test_release_during_a_rebuild_stops_the_thread_and_the_next_open_resumes(base, 
         stale, tmp_path, monkeypatch):
-    v, st, cat = stale(synth(tmp_path / "s"))
+    v, st, cat = stale(copy_of(base, tmp_path))
     real = IndexStore._fold_batch
 
     def slow(self):
@@ -275,3 +296,29 @@ def test_a_new_set_that_does_not_match_the_pages_is_not_swapped_in(stale, tmp_pa
     assert not st._fold_batch()  # the last batch finds no more pages and checks before it swaps
     assert meta(st, "folds") == NEW and meta(st, "folds_next") is None
     assert st.integrity() and "fts_new" not in tables(st)
+
+
+def test_a_forgotten_page_leaves_no_text_in_the_file_after_the_swap(base, stale, tmp_path):
+    """The swap drops the old tables with secure_delete off (the WAL would hold them all); a page
+    forgotten meanwhile must be gone from them already, and the setting is back on after."""
+    root = copy_of(base, tmp_path)
+    secrets = {"n00000": b"zqxjvkfirstsecret", "n02499": b"zqxjvklastsecret"}
+    for name, word in secrets.items():
+        (root / "notes" / f"{name}.md").write_bytes(b"---\ntitle: S\n---\n" + word + b" x\n")
+    v, st, cat = stale(root)
+    st.db  # noqa: B018
+    batches(st, 3)
+    rowids = {n: st.db.execute("SELECT rowid FROM pages WHERE id = ?", (n,)).fetchone()[0]
+              for n in secrets}
+    assert rowids["n00000"] <= 300 < rowids["n02499"]  # one folded already, one not yet
+    for name, word in secrets.items():
+        assert word.decode() in st.db.execute("SELECT body FROM pages WHERE id = ?",
+                                              (name,)).fetchone()[0]  # it was indexed
+        (root / "notes" / f"{name}.md").unlink()
+        st._drop_page(f"notes/{name}.md")
+    drain(st)
+    assert st.db.execute("PRAGMA secure_delete").fetchone()[0] == 1
+    st.scrub()
+    st.release()
+    for f in st.path.parent.glob("index.db*"):
+        assert not any(w in f.read_bytes() for w in secrets.values()), f.name
