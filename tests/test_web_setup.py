@@ -34,6 +34,10 @@ from keepfold import semantic
 from keepfold.app import status, wizard
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
+
+# the welcome label follows navigator.platform (welcome.tsx), so the headless browser's OS picks it
+AUTOSTART = ("Keep Keepfold running when you sign in to Windows (it saves chats as you go)." if os.name == "nt"
+             else "Keep Keepfold running when you sign in (it saves chats as you go).")
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "web" / "src"
 SHOTS = Path(os.environ.get("KEEPFOLD_SHOTS", "D:/tmp/pt/w3cset-shots"))
@@ -890,7 +894,7 @@ def test_screen_four_prompts_tick_from_xray_calls_after_it_opened_and_finish_app
     hm = v[14]
     assert v[0]["count"] == "Step 4 of 4" and v[0]["next"] == "Finish" and v[0]["done"] is False and v[1] == "Two prompts in X, then one in Cursor."
     assert v[2] == [["What do you know about me?", "X, a new chat", f"X asked Keepfold about you at {hm} and got 2 lines."], ["Remember that I like code reviews short and direct.", "X", None], ["What do you know about how I like code reviewed?", "Cursor, a new chat", None]]
-    assert v[3][0] is True and v[3][1:3] == ["true", "true"] and v[3][3][-2:] == ["Keep Keepfold running when you sign in to Windows (it saves chats as you go).", "Check github.com for new Keepfold versions (it sends nothing about you)."] and v[3][4] is True
+    assert v[3][0] is True and v[3][1:3] == ["true", "true"] and v[3][3][-2:] == [AUTOSTART, "Check github.com for new Keepfold versions (it sends nothing about you)."] and v[3][4] is True
     assert v[4] == f"X asked Keepfold about you at {hm} and got 2 lines."  # each new tick is announced
     assert v[5]["done"] is True and v[6][2][2] == "Cursor asked Keepfold and got 1 line. A second app knows you." and v[7] is True and v[8] == "4"
     assert v[9] == 0  # nothing changes before Finish
