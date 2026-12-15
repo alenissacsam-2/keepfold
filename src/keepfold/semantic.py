@@ -1814,6 +1814,9 @@ ZH_QUESTION = re.compile("为什么|為什麼|为何|為何|怎么样|怎麼樣|
 # the zh twin of ROMAN_FRAME: the "can you tell me / I want to know" frame of a Chinese question,
 # left out of the content words of origin's paste overlap (never of search ranking)
 ZH_FRAME = re.compile("你能告诉我|你可以告诉我|能告诉我|请告诉我|告诉我|我想知道|请问|你知道")
+# function words a Chinese question glues into its bigrams (我现 在住 分别): cut in weak_word only
+ZH_FUNC = re.compile("现在|分别|是不是")
+ZH_FUNC_CH = frozenset("的和是在我你了吗呢们与及")
 
 
 def _words(query: str) -> list[str]:
@@ -1948,6 +1951,34 @@ def _capitalised(query: str) -> set[str]:
             if t[0].isupper()}
 
 
+# A Malayalam question word glued to its suffix (എന്താണെന്ന്, എവിടെയാണ്) or to the request
+# ending ാമോ ("could you say"), and the list word എന്നിവ: frame, as the bare forms are. ആര (who)
+# is left out: it starts ആരോഗ്യം (health).
+ML_QUESTION = re.compile("^(?:എന്ത|എവിട|എപ്പോ|എത്ര|ഏത)|ാമോ$")
+ML_LIST = frozenset((normalize_for_search("എന്നിവ"),))
+# first-person possessives: the word after one is what the question is about (R1)
+POSS = frozenset(normalize_for_search(w) for w in "my mera meri mere ente मेरा मेरी मेरे എന്റെ".split())
+POSS_MAXW = 5  # fitted on the MemLife dev split: 95 of the 96 S5 questions have at most 5 content words
+
+
+def _frame(w: str) -> bool:
+    """A word of the question's grammar, not its topic (see ROMAN_FRAME)."""
+    if w in ROMAN_FRAME or w in ML_LIST or ML_QUESTION.search(w):
+        return True
+    return len(w) == 2 and bool(HAN_RE.fullmatch(w)) and not ZH_FUNC_CH.isdisjoint(w)
+
+
+def _poss_heads(query: str, words: list[str]) -> tuple[list[str], list[str]]:
+    """The content words (of `words`) right after a first-person possessive ("my passport":
+    passport), and the 1-2 Han characters after 我的 up to the next 的 ("我的护照到期日": 护照).
+    The next token alone is no head: "my four road trips", "my own" have none."""
+    toks = WORD_RE.findall(normalize_for_search(query.lower()))
+    latin = [t for a, t in zip(toks, toks[1:]) if a in POSS and t in words and not _frame(t)]
+    han = [h for run in HAN_RE.findall(han_fold(query)) for j in range(len(run))
+           if run.startswith("我的", j) and (h := run[j + 2:].split("的")[0][:2])]
+    return latin, han
+
+
 def weak_word(index: Index, query: str, hits: list[dict], embed=None) -> str:
     """A query word of 4+ letters (a Han bigram counts as one, `_units`) that no page has, by
     letters or sound, when none of the top 3 `hits` holds WEAK_COVER of the query's IDF weight
@@ -1958,27 +1989,49 @@ def weak_word(index: Index, query: str, hits: list[dict], embed=None) -> str:
     bench's "did I ever" questions, 12 of 17 words-only fails by the title escape, 3 Chinese
     with no missing word ever). Measured on the bench (2 Dec): it flags 3 of the 5 no-answer
     questions that get hits ("piano class fees" in Malayalam) and 3 of 135 answered ones,
-    where "any word in no page" alone flagged 48. A label only: the hits stay."""
+    where "any word in no page" alone flagged 48.
+    The possessed head (R1, S5): a short question's word right after "my" (`_poss_heads`; 3
+    letters count) that no page has is the missing word whatever the cover or the titles, since
+    "my passport expiry date" is about the passport and a page that shares only "expiry" and
+    "date" is a neighbour. A question over POSS_MAXW content words keeps today's verdict. A label
+    only: the hits stay."""
     if not hits:
         return ""
-    words = list(dict.fromkeys(w for w in _words(query) if w not in INSTRUCTION_WORDS))
+    q = han_fold(query) if HAN_RE.search(query) else query
+    qw = ZH_FUNC.sub(" ", ZH_FRAME.sub(" ", q)) if HAN_RE.search(q) else q
+    words = list(dict.fromkeys(w for w in _words(qw) if w not in INSTRUCTION_WORDS))
     words = [w for w in words if w not in CHAT_WORDS] or words
     runs = [r for w in words for r in HAN_RE.findall(han_fold(w))]
     words = list(dict.fromkeys(u for w in words for u in _units(w)))
     names = _capitalised(query)
     counting = embed is not None and cosine_counts(query, embed)
+    has: dict[str, set[str]] = {}
+
+    def held(w: str) -> set[str]:
+        if w not in has:
+            has[w] = set(_cover(index, w)) | set(_cover(index, w, phon=True))
+        return has[w]
+
+    if sum(not _frame(w) for w in words) <= POSS_MAXW:
+        latin, han = _poss_heads(query, words)
+        # a Han head is absent when no query bigram holding its first character is held
+        if (h := next((w for w in latin if len(w) >= 3 and not held(w)), "")) or (h := next(
+                (h for h in han if not any(held(u) for u in dict.fromkeys(
+                    u for w in _words(q) for u in _units(w)) if h[0] in u)), "")):
+            return h
     if counting and not names.intersection(words):
         return ""
-    has = {w: set(_cover(index, w)) | set(_cover(index, w, phon=True)) for w in words}
+    for w in words:
+        held(w)
     # a frame word no page holds is no evidence: it weighs top IDF and could be the missing word
-    words = [w for w in words if has[w] or w not in ROMAN_FRAME]
+    words = [w for w in words if has[w] or not _frame(w)]
     gaps = [w for w in words if not has[w] and len(w) * (1 + bool(HAN_RE.match(w))) >= 4]
     name = next((w for w in gaps if w in names), "")
     if not gaps or counting and not name:
         return ""
     n = len(index._notes)
     # a frame word is no evidence either way ("entha", "parayamo" are in few pages, so rare)
-    idf = {w: 0.0 if w in ROMAN_FRAME else math.log((n + 1) / (1 + len(has[w]))) for w in words}
+    idf = {w: 0.0 if _frame(w) else math.log((n + 1) / (1 + len(has[w]))) for w in words}
     total = sum(idf.values()) or 1.0
     # a Han title shares 3+ characters: 阿里 of 阿里巴巴 (Alibaba) is in 阿里云 (Aliyun)
     tris = {r[i:i + 3] for r in runs for i in range(len(r) - 2)}
@@ -1989,8 +2042,7 @@ def weak_word(index: Index, query: str, hits: list[dict], embed=None) -> str:
             return ""
         title = han_fold(title) if tris else title
         # a frame word ("ente") heads a romanised chat page's title and every question: no topic
-        if not name and (any(w in title for w in got if not HAN_RE.match(w)
-                             and w not in ROMAN_FRAME)
+        if not name and (any(w in title for w in got if not HAN_RE.match(w) and not _frame(w))
                          or any(t in title for t in tris)):
             return ""
     return name or gaps[0]
