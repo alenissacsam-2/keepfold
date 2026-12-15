@@ -3,6 +3,8 @@ user's own on it rests on a statement a later line of theirs changed (cascade.ch
 question about that line only; the Plans list, which has no question, never shows one; a track's
 flag on the same page wins; two vaults in one process never share a result."""
 
+import threading
+
 import pytest
 from conftest import FakeEmbed, note, run
 
@@ -113,9 +115,9 @@ def test_two_vaults_in_one_process_keep_their_own_chat_flags(tmp_path, root, mon
     assert ka.index.gen == kb.index.gen
     assert "chat-hotel" in ka._cascade(None, HOTEL_Q)
     assert kb._cascade(None, HOTEL_Q) == {}  # no change line in the second vault
-    memo = {"key": (str(root), 7), "flags": {"stale": []}}
-    kb.__dict__["_chat_memo"] = memo  # a memo made for another vault's key is not reused
-    assert kb._chat_flags() == {}
+    cf = ka._chat
+    cf.index, cf.root = kb.index, str(other)  # ka's finished fold, asked of the second vault
+    assert cf.get() == {}  # same generation, other vault: the key differs, so it is not reused
 
 
 def test_a_chat_fold_that_fails_never_stops_a_read(root, monkeypatch):
@@ -127,3 +129,88 @@ def test_a_chat_fold_that_fails_never_stops_a_read(root, monkeypatch):
     monkeypatch.setattr(cascade, "chat_pages", boom)
     r = call(root, "keepfold_recall", query=HOTEL_Q, chats=True)
     assert "chat-hotel" in [h["id"] for h in r["hits"]] and asks(r) == {}
+
+
+# ---- a big vault folds in the background ---------------------------------------------------------
+
+def chat_threads() -> list[threading.Thread]:
+    return [t for t in threading.enumerate() if t.name == "keepfold-chat-flags" and t.is_alive()]
+
+
+@pytest.fixture
+def gated(monkeypatch):
+    """CHAT_SYNC_MAX 1 (the three chat pages are a big vault) and a fold that waits for `go`,
+    or for its stop Event, like the real one between pages."""
+    go = threading.Event()
+    real = cascade.chat_pages
+
+    def slow(pages, stop=None):
+        while not go.is_set():
+            if stop is not None and stop.wait(0.01):
+                raise cascade.Stopped
+        return real(pages, stop)
+
+    monkeypatch.setattr(cascade, "CHAT_SYNC_MAX", 1)
+    monkeypatch.setattr(cascade, "chat_pages", slow)
+    return go
+
+
+def test_a_small_vault_folds_in_the_read_with_no_thread(root):
+    world(root)
+    k = Keepfold(Vault(root))
+    k._refresh_index()
+    assert "chat-hotel" in k._cascade(None, HOTEL_Q)  # the first read has its flag
+    assert chat_threads() == [] and k._chat._thread is None
+    assert cascade.CHAT_SYNC_MAX >= 45  # MemLife's worlds (41-45 chat pages) stay in the read
+
+
+def test_a_big_vault_serves_no_flag_until_its_fold_lands_then_the_last_one(root, gated):
+    world(root)
+    k = Keepfold(Vault(root))
+    k._refresh_index()
+    assert k._cascade(None, HOTEL_Q) == {}  # the fold runs: nothing before the first result
+    cf = k._chat
+    assert cf._thread.is_alive() and len(chat_threads()) == 1
+    assert k._cascade(None, HOTEL_Q) == {} and len(chat_threads()) == 1  # never two at once
+    gated.set()
+    cf._thread.join(30)  # bounded: no sleep loop
+    assert not cf._thread.is_alive()
+    assert "chat-hotel" in k._cascade(None, HOTEL_Q)
+    # a page changes the generation: the last result is served while the next fold runs, and
+    # only for pages still there
+    gated.clear()
+    chat(root, "chat-later", "2026-07-01", "I like tea.")
+    k._refresh_index()
+    assert "chat-hotel" in k._cascade(None, HOTEL_Q)  # stale, and fine
+    (root / "resources" / "chat-hotel.md").unlink()
+    k._refresh_index()
+    assert "chat-hotel" not in k._cascade(None, HOTEL_Q)  # filtered to what is still there
+    gated.set()
+    k._chat._thread.join(30)
+
+
+def test_a_release_of_the_store_ends_the_fold_thread(root, gated):
+    world(root)
+    k = Keepfold(Vault(root))
+    k._refresh_index()
+    k._cascade(None, HOTEL_Q)
+    assert len(chat_threads()) == 1
+    k.index._store.release()  # the fold waits on `gated`, which is never set
+    assert chat_threads() == []
+    k._cascade(None, HOTEL_Q)  # a later read starts a fold again
+    assert len(chat_threads()) == 1
+    k.index._store.release()
+    assert chat_threads() == []
+
+
+def test_a_resident_store_reads_only_resource_bodies(root, monkeypatch):
+    world(root)
+    note(root, "notes/idea.md", "title: Idea\n", "# Idea\n\n**Me:** a note, not a chat")
+    k = Keepfold(Vault(root))
+    k._refresh_index()
+    seen: list[tuple] = []
+    real = type(k.index).iter_notes
+    monkeypatch.setattr(type(k.index), "iter_notes",
+                        lambda self, kinds=None: seen.append(kinds) or real(self, kinds))
+    k._cascade(None, HOTEL_Q)
+    assert seen == [("resource",)]  # the fold asks for the resource pages' bodies only

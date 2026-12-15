@@ -1275,29 +1275,25 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
             out.setdefault(i, f)
         if query and (query := query.strip()):
             for i, fs in self._chat_flags().items():
-                if i not in out and i in notes and (keep := [f for f in fs if cascade.meets(
-                        query, f[2]) and all(access.scope_kind(scopes, notes.get(j, {}).get(
-                            "kind", "")) for j in re.findall(r"\[\[([^\]]+)\]\]", f[0]))]):
-                    out[i] = keep[0][:2]
+                if i in out or i not in notes:
+                    continue
+                for f in fs:  # a why naming a page that is gone or outside the scopes is left out
+                    whys = re.findall(r"\[\[([^\]]+)\]\]", f[0])
+                    if cascade.meets(query, f[2]) and all(j in notes and access.scope_kind(
+                            scopes, notes[j]["kind"]) for j in whys):
+                        out[i] = f[:2]
+                        break
         return out
 
     def _chat_flags(self) -> dict[str, list[tuple[str, str, str]]]:
-        """cascade.chat_pages over the index, once per index generation. Kept with the vault's
-        root in the key, so two vaults in one process (whatever their generations) never share
-        a result. A pure fold over the pages: it reads no event."""
-        memo, key = self.__dict__.setdefault("_chat_memo", {}), (
-            str(self.vault.root), self.index.gen)
-        if memo.get("key") != key:
-            log = logging.getLogger(__name__)
-            try:
-                found = cascade.chat_pages(self.index._notes)
-            except Exception:  # a flag is advice: a line the fold cannot read must not stop a read
-                log.warning("chat flags failed", exc_info=True)
-                found = {}
-            memo.update(key=key, flags=found)
-            chats = sum("**Me:**" in (n.get("body") or "") for n in self.index._notes.values())
-            log.debug("chat flags: %d of %d chat pages", len(found), chats)
-        return memo["flags"]
+        """cascade.chat_pages over the index, once per index generation and vault
+        (cascade.ChatFlags: in the read for a small vault, in a background thread for a big one,
+        serving the last result meanwhile). A pure fold over the pages: it reads no event."""
+        cf = self.__dict__.get("_chat")
+        if cf is None or cf.index is not self.index:
+            cf = self.__dict__["_chat"] = cascade.ChatFlags(self.index, self.vault.root)
+            self.index._store.add_helper(cf)  # a release of the store ends its thread
+        return cf.get()
 
     def _cascade_fold(self, evs: list[dict], view) -> dict[str, tuple[str, str]]:
         """cascade.pages for every client: _cascade keeps it and filters it by scope. `evs`: the

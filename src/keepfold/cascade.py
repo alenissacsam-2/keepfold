@@ -24,8 +24,11 @@ from __future__ import annotations
 
 import functools
 import heapq
+import logging
 import re
 import sys
+import threading
+import time
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from collections.abc import Iterator
@@ -417,13 +420,20 @@ def _plain(text: str) -> bool:
     return text.isascii() and not any(c.isdigit() for c in text) and not _PLAIN.search(text, 1)
 
 
-def chat_lines(notes: dict) -> list[Line]:
-    """The dated sentences the user said in the chat pages of `notes` ({id: {body, ...}}), oldest
-    first (a page's own order for one turn)."""
+class Stopped(Exception):
+    """A fold told to stop (its thread's stop Event is set): its result is not wanted."""
+
+
+def chat_lines(pages, stop: threading.Event | None = None) -> list[Line]:
+    """The dated sentences the user said in the chat pages of `pages` (a {id: {body, ...}} map, or
+    any iterable of (id, body): a lazy store streams them), oldest first (a page's own order for
+    one turn)."""
     from keepfold import origin, reldates
     out: list[Line] = []
-    for pid, n in notes.items():
-        body = n.get("body") or ""
+    for pid, body in ((i, n.get("body") or "") for i, n in pages.items()) \
+            if hasattr(pages, "items") else pages:
+        if stop is not None and stop.is_set():
+            raise Stopped
         if "**Me:**" not in body:
             continue
         marks = list(reldates._TURN.finditer(body))
@@ -612,7 +622,8 @@ def _reverted(c: Change, lines: list[Line], ix: _Index, ats: list) -> bool:
                for nm in c.names for i in ix.saying(nm))
 
 
-def chat_changes(lines: list[Line], ix: _Index | None = None) -> list[Change]:
+def chat_changes(lines: list[Line], ix: _Index | None = None,
+                 stop: threading.Event | None = None) -> list[Change]:
     """The (old line, change line) pairs of `lines` (`chat_lines`) that stand. A date pair needs
     the old line to share at least SHARE of the shorter subject's words, so a candidate is kept
     only while the count of the change line's words (and bigrams) it shares allows that."""
@@ -625,6 +636,8 @@ def chat_changes(lines: list[Line], ix: _Index | None = None) -> list[Change]:
     for n in lines:
         if not (n.cue and (n.dates or n.names) and first[n.norm] == n.at):
             continue
+        if stop is not None and stop.is_set():
+            raise Stopped
         pool = "dated" if n.dates else "named"  # the old lines a date or a name change can meet
         un, seen, found = len(n.keys) + len(n.grams), set(), []
         for i, shared_with in ix.older(n, pool, bisect_left(ats, n.at)):  # latest first
@@ -642,14 +655,15 @@ def chat_changes(lines: list[Line], ix: _Index | None = None) -> list[Change]:
     return out
 
 
-def chat_pages(notes: dict) -> dict[str, list[tuple[str, str, str]]]:
-    """{page id: [(why, detail, dependent sentence)]} for the chat pages of `notes` that say
+def chat_pages(notes, stop: threading.Event | None = None) -> dict[str, list[tuple[str, str, str]]]:
+    """{page id: [(why, detail, dependent sentence)]} for the chat pages of `notes` (`chat_lines`'
+    `pages`; `stop`: raises Stopped once set) that say
     something resting on a changed line (see above). `why` is "[[<the change's page>]] changed
     it" (Keepfold's words and an id); `detail` the gone date as the line said it, or the dropped
     name (note text: inside the untrusted wrap only); the sentence is for the query gate (`meets`).
     {} when no line changes."""
     from keepfold import implicit
-    lines = chat_lines(notes)
+    lines = chat_lines(notes, stop)
     ix = _Index(lines)
     ats = [x.at for x in lines]
     out: dict[str, list[tuple[str, str, str]]] = {}
@@ -670,7 +684,9 @@ def chat_pages(notes: dict) -> dict[str, list[tuple[str, str, str]]]:
         out.setdefault(d.pid, []).append((f"[[{c.new.pid}]] changed it", detail, d.text))
         return True
 
-    for c in chat_changes(lines, ix):
+    for c in chat_changes(lines, ix, stop):
+        if stop is not None and stop.is_set():
+            raise Stopped
         before = bisect_left(ats, c.new.at)  # a dependent is said before the change
         if c.gone:
             detail, key = c.gone[0].shown, (frozenset(c.keys), c.grams)
@@ -697,3 +713,87 @@ def meets(query: str, sentence: str) -> bool:
     update words, dates and numbers apart) or a Han bigram."""
     (qk, qg), (sk, sg) = _subject(query), _subject(sentence)
     return bool(qg & sg) or any(a & b for a in qk for b in sk)
+
+
+# the resource pages (the pages that can be chats: kind `resource`; no column tells a chat without
+# reading its body) up to which `ChatFlags` folds in the read itself. A fold of that many stays
+# under about 150 ms on the dev box (see tests/test_read_chat_cascade.py); MemLife's worlds hold
+# 41-45 chat pages and stay inside it, so the benchmark is deterministic.
+CHAT_SYNC_MAX = 64
+
+
+class ChatFlags:
+    """`chat_pages` of one index, kept for its generation and vault. Up to CHAT_SYNC_MAX resource
+    pages it runs in the read that needs it; above that, in ONE daemon thread, and a read serves
+    the last finished result meanwhile ({} before the first): a flag is advice, a stale one is
+    fine. The thread folds with no store lock held (the index streams bodies a batch at a time)
+    and ends on `stop` (the store's release calls it)."""
+
+    def __init__(self, index, root):
+        self.index, self.root = index, str(root)
+        self._lock = threading.Lock()  # the fields below; never held while folding
+        self._key: tuple | None = None
+        self._flags: dict = {}
+        self._thread: threading.Thread | None = None
+        self._stop = threading.Event()
+
+    def get(self) -> dict[str, list[tuple[str, str, str]]]:
+        """The flags as of the index's generation, or (a big vault, a fold running) the last."""
+        key = (self.root, self.index.gen)  # read first: a page changed meanwhile misses next time
+        with self._lock:
+            if self._key == key:
+                return self._flags
+        big = sum(1 for n in self.index._notes.values() if n["kind"] == "resource") > CHAT_SYNC_MAX
+        if not big:
+            flags = self._fold(None)
+            with self._lock:
+                self._key, self._flags = key, flags
+            return flags
+        with self._lock:
+            if self._thread is None or not self._thread.is_alive():
+                self._stop = stop = threading.Event()
+                self._thread = threading.Thread(target=self._run, args=(key, stop),
+                                                name="keepfold-chat-flags", daemon=True)
+                self._thread.start()
+            return self._flags
+
+    def _run(self, key: tuple, stop: threading.Event) -> None:
+        try:
+            flags = self._fold(stop)
+        except Stopped:
+            return
+        with self._lock:
+            if not stop.is_set():
+                self._key, self._flags = key, flags
+
+    def _fold(self, stop: threading.Event | None) -> dict:
+        """chat_pages over the index's resource pages; {} (and a warning) when it cannot read a
+        line: a flag is advice, and must never stop a read."""
+        log, chats, t = logging.getLogger(__name__), 0, time.perf_counter()
+
+        def pages():
+            nonlocal chats
+            for i, n in self.index.iter_notes(("resource",)):  # bodies of these only
+                if "**Me:**" in (body := n["body"] or ""):
+                    chats += 1
+                    yield i, body
+
+        try:
+            flags = chat_pages(pages(), stop)
+        except Stopped:
+            raise
+        except Exception:
+            log.warning("chat flags failed", exc_info=True)
+            return {}
+        log.debug("chat flags (%s): %d of %d chat pages, %.0f ms",
+                  "background" if stop is not None else "read", len(flags), chats,
+                  (time.perf_counter() - t) * 1000)
+        return flags
+
+    def stop(self) -> None:
+        """End the fold thread and wait for it (never with its lock held: it takes it to land)."""
+        with self._lock:
+            th, self._thread = self._thread, None
+            self._stop.set()
+        if th is not None and th.is_alive() and th is not threading.current_thread():
+            th.join(2)

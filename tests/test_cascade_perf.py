@@ -14,6 +14,7 @@ pytestmark = [pytest.mark.slow, pytest.mark.perf]  # a time budget: run alone wi
 PAGES = 2000
 BOUND_S = 15.0  # cold: about 7 s on a busy box; a warm fold (the sentences seen) is about 3 s
 DENSE_BOUND_S = 30.0
+RECALL_BOUND_S = 2.0  # a recall on this vault; the fold itself is held shut
 SYLLABLES = "ba be bi bo ka ke ki ko la le li lo ma me mi mo na ne ni no ra re ri ro".split()
 MONTHS = ("January February March April May June July August September October November "
           "December").split()
@@ -72,3 +73,51 @@ def test_two_thousand_chat_pages_are_folded_quickly_and_the_planted_change_is_fo
     assert took < bound, f"{took:.1f}s"
     assert out["chat-hotel"][0][:2] == ("[[chat-moved]] changed it", "30 Dec")
     assert "chat-moved" not in out
+
+
+def test_a_recall_is_not_blocked_by_the_chat_fold_of_a_big_vault(root, home, monkeypatch):
+    """Above CHAT_SYNC_MAX resource pages the fold runs in a background thread: after a change of
+    the generation a recall returns inside the recall bound while the fold is still running
+    (here: held shut), with no flag yet; once it lands, the flags are served."""
+    import threading
+
+    from conftest import FakeEmbed
+    from test_read_chat_cascade import HOTEL_Q, chat, world
+
+    from keepfold import semantic
+    from keepfold.mcp_server import Keepfold
+    from keepfold.vault import Vault
+
+    monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
+    world(root)
+    for i in range(cascade.CHAT_SYNC_MAX + 20):
+        chat(root, f"chat-filler-{i}", f"2026-02-{1 + i % 28:02d}", f"Today I studied topic {i}.")
+    go, real = threading.Event(), cascade.chat_pages
+
+    def held(pages, stop=None):
+        while not go.is_set():
+            if stop is not None and stop.wait(0.01):
+                raise cascade.Stopped
+        return real(pages, stop)
+
+    monkeypatch.setattr(cascade, "chat_pages", held)
+    k = Keepfold(Vault(root))
+
+    def recall() -> dict:
+        return k._call("keepfold_recall", k.keepfold_recall, {"query": HOTEL_Q, "chats": True})
+
+    recall()  # warm: the index, the model stand-in, the first (held) fold
+    chat(root, "chat-new", "2026-07-01", "I like tea.")  # a new page: the generation changes
+    took = time.perf_counter()
+    r = recall()
+    took = time.perf_counter() - took
+    assert took < RECALL_BOUND_S, f"{took:.2f}s"
+    assert not any("ask" in h for h in r["hits"])  # the fold is still held: no flag yet
+    assert k._chat._thread.is_alive()
+    go.set()
+    k._chat._thread.join(60)  # bounded wait, no sleep loop
+    r = recall()  # the held fold started on the old generation: this read starts the next
+    k._chat._thread.join(60)
+    flagged = {h["id"] for h in recall()["hits"] if "ask" in h}
+    assert flagged == {"chat-hotel"}
+    k.index._store.release()
