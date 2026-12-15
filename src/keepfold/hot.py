@@ -507,7 +507,8 @@ class Hot:
             if len(pr):
                 docs = dict(
                     con.execute(
-                        "SELECT id, sz FROM fts_docsize WHERE id IN (SELECT value FROM json_each(?))",
+                        "SELECT id, sz FROM fts_docsize WHERE id IN (SELECT value FROM "
+                        "json_each(?))",
                         (json.dumps(pr.tolist()),),
                     )
                 )

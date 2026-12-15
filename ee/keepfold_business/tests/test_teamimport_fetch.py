@@ -321,7 +321,8 @@ def test_a_cursor_that_does_not_move_stops_the_run(root, tmp_path, monkeypatch, 
         + b"[" * 200_000
         + b"]" * 200_000
         + b"}",  # nested past the parser's depth
-        rb'{"documents": [], "pagination": {"nextCursor": "\ud800"}}',  # a cursor quote() cannot send
+        # a cursor quote() cannot send
+        rb'{"documents": [], "pagination": {"nextCursor": "\ud800"}}',
     ],
 )
 def test_a_hostile_answer_stops_with_a_reason_not_a_traceback(

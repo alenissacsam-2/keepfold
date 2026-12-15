@@ -1195,7 +1195,8 @@ def _gstr1(d: dict, gstin: str, per: str) -> str:
     lines += (
         ["", "HSN summary:"]
         + [
-            f"- {_plain(h.get('hsn_sc'), 12)} {_plain(h.get('desc'), 60)}: qty {_num(h.get('qty'))}, "
+            f"- {_plain(h.get('hsn_sc'), 12)} {_plain(h.get('desc'), 60)}: qty "
+            f"{_num(h.get('qty'))}, "
             f"taxable {_inr(_num(h.get('txval')))}, tax {_inr(sum(_tax(h), Decimal(0)))}"
             for h in hsn[:MAX_ROWS]
         ]

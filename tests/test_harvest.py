@@ -136,7 +136,8 @@ def test_user_turns_stop_at_the_apps_own_speaker_line():
     "body",
     [
         "**Me:** no Timeline line\n\n**Gemini:** answer\n",  # no app: no speaker to stop at
-        "Timeline: · Source: Gemini · Date: 2026-03-01\n\n**Me:** a\n\n**Me:** b\n\n**Gemini:** x\n",
+        "Timeline: · Source: Gemini · Date: 2026-03-01\n\n**Me:** a\n\n**Me:** b\n\n**Gemini:** "
+        "x\n",
         "Timeline: · Source: Gemini · Date: 2026-03-01\n\n**Me:** asked, never answered\n",
         "Timeline: · Source: Gemini · Date: 2026-03-01\n\n**Gemini:** an answer, no question\n",
         "Timeline: · Source: Gemini · Date: 2026-03-01\n\n**Me:** a\n\n**Claude:** wrong app\n",

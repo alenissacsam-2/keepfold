@@ -883,7 +883,8 @@ class Store:
             with self.tx(bump=True) as con:
                 return (
                     con.execute(
-                        "UPDATE groups SET source=?, external_id=? WHERE id=? AND deleted_at IS NULL",
+                        "UPDATE groups SET source=?, external_id=? WHERE id=? AND deleted_at IS "
+                        "NULL",
                         (source or "local", external_id, gid),
                     ).rowcount
                     > 0

@@ -62,7 +62,7 @@ def test_the_list_matches_titles_under_chats_switches(app, vault):
 
 def test_picked_pages_lead_the_prompt_and_a_refused_one_is_never_read(
     app,
-    embed,
+    embed,  # noqa: F811
     llm,  # noqa: F811
     vault,
     monkeypatch,

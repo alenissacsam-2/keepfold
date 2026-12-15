@@ -244,7 +244,8 @@ class Server:
         ):
             return 400, {
                 "error": "invalid_redirect_uri",
-                "error_description": f"At most {MAX_URIS} URIs of at most {MAX_URI} characters: https, or "
+                "error_description": f"At most {MAX_URIS} URIs of at most {MAX_URI} characters: "
+                f"https, or "
                 "http on localhost for a native app.",
             }
         info = {

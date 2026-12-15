@@ -78,7 +78,8 @@ def test_the_chat_log_and_tags_never_keep_a_private_span(root):
             "keepfold_prime",
             {
                 "prompt": (
-                    f"My landlord <private>{SECRET}</private> called.\n//fact: I rent a flat in Kochi\n"
+                    f"My landlord <private>{SECRET}</private> called.\n//fact: I rent a flat in "
+                    f"Kochi\n"
                     f"<private>//fact: I owe {SECRET}</private>"
                 )
             },
@@ -152,7 +153,8 @@ def test_add_patch_and_journal_drop_private_spans_and_pin_dates(root, monday):
             {
                 "kind": "journal",
                 "payload": {
-                    "text": f"Met the recruiter yesterday; <private>{SECRET}</private> exam this Friday"
+                    "text": f"Met the recruiter yesterday; <private>{SECRET}</private> exam this "
+                    f"Friday"
                 },
             },
         )

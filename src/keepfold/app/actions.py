@@ -623,7 +623,8 @@ def import_preview(job, source: str, path: Path, root: Path | None = None) -> di
                 lines=[
                     *out["lines"],
                     (
-                        f"Download the search model first ({wizard.EMBED['size']}): it sorts each page "
+                        f"Download the search model first ({wizard.EMBED['size']}): it sorts each "
+                        f"page "
                         "into a topic, and without it every page lands under Other."
                     ),
                 ],

@@ -2276,13 +2276,13 @@ def test_screen_four_prompts_tick_from_xray_calls_after_it_opened_and_finish_app
         {"id": "y", "label": "Cursor", "detected": True, "connected": True},
     ]
     p["intent"]["picks"] = ["working"]
-    call = lambda ts, n: {
+    call = lambda ts, n: {  # noqa: E731
         "ts": ts,
         "tool": "keepfold_prime",
         "chars": 10,
         "trimmed": [],
         "served": [{"block": "profile", "items": [{"title": "a line"}] * n}],
-    }  # noqa: E731
+    }
     one = {"clients": [{"client": "X", "calls": [call(LATER, 2), call("2020-01-01T00:00:00Z", 5)]}]}
     two = {"clients": one["clients"] + [{"client": "Cursor", "calls": [call(LATER, 1)]}]}
     rows = "[...document.querySelectorAll('#wg-body .wgp')].map((r) => [r.querySelector('pre').textContent, r.querySelector('.wgp-head .soft').textContent, (r.querySelector('.wgp-ok') || {}).textContent || null])"

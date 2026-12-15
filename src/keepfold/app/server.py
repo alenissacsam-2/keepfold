@@ -569,7 +569,9 @@ class App(
     def banner(self) -> bytes:
         text = self.read_only()
         return (
-            f'<p class="readonly" role="status">{html.escape(i18n.t(text), quote=False)}</p>'.encode()
+            (
+                f'<p class="readonly" role="status">{html.escape(i18n.t(text), quote=False)}</p>'
+            ).encode()
             if text
             else b""
         )

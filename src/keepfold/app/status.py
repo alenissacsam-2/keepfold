@@ -1040,7 +1040,8 @@ def sync_rows(root: Path) -> list[dict]:
                 )
                 + (
                     t(
-                        "Your notes folder is in {svc}. Keepfold works best outside synced folders.",
+                        "Your notes folder is in {svc}. Keepfold works best outside synced "
+                        "folders.",
                         svc=svc,
                     )
                     if svc
@@ -1203,7 +1204,8 @@ def claude_code_row() -> dict | None:
             "detail": start
             + " "
             + t(
-                "Its folder ({folder}) is on the system PATH, which comes first, so Keepfold cannot "
+                "Its folder ({folder}) is on the system PATH, which comes first, so Keepfold "
+                "cannot "
                 "fix this. Remove that folder from the system PATH, or update that copy; then "
                 "restart Claude.",
                 folder=folder,

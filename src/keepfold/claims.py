@@ -169,7 +169,8 @@ _COMMANDS = (
     (
         "an inline or encoded shell command",
         re.compile(
-            r"\b(?:powershell|pwsh)(?:\.exe)?\b[^\n|;]{0,80}? -(?:c|command|e|ec|enc|encodedcommand)"
+            r"\b(?:powershell|pwsh)(?:\.exe)?\b[^\n|;]{0,80}? "
+            r"-(?:c|command|e|ec|enc|encodedcommand)"
             r"\b(?= \S)|\bcmd(?:\.exe)? /[ck]\b|\b(?:ba|z)?sh -c\b(?= \S)"
             r"|\bmshta(?:\.exe)? [\"'`]?(?:https?:|vbscript:|javascript:|\S+\.hta\b)"
             r"|\bcertutil(?:\.exe)?\b[^\n]*? [-/]urlcache\b"

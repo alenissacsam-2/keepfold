@@ -402,11 +402,11 @@ def _block(rng):
                 "---",
             ]
         )
-        row = lambda: (
+        row = lambda: (  # noqa: E731
             rng.choice(["|", ""])
             + "|".join(_inline(rng, 2) for _ in range(rng.randint(1, cols + 1)))
             + rng.choice(["|", ""])
-        )  # noqa: E731
+        )
         return "\n".join(
             [
                 "|" + "|".join(_inline(rng, 2) for _ in range(cols)) + "|",

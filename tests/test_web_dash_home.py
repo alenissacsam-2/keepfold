@@ -508,9 +508,9 @@ def test_screenshots(tmp_path, url):
             None,
         ),
     }
-    scroll = lambda t: (
+    scroll = lambda t: (  # noqa: E731
         f"(() => {{ window.scrollTo(0, 0); const e = {json.dumps(t)} && document.querySelector({json.dumps(t)}); if (e) {{ e.scrollIntoView({{ block: 'start' }}); window.scrollBy(0, -72); }} return 1; }})()"
-    )  # noqa: E731
+    )
     for name, (data, extra, pre, target) in states.items():
         steps = list(pre)
         for scheme, feats in SCHEMES.items():
@@ -2048,9 +2048,9 @@ def test_a_new_vault_gets_started_in_three_steps(tmp_path, url, width):
     """0 of 3 at first, Get started first on Home and the only first-run board; a line about you saves; a step that
     turns done is said in the live region; Hide closes it and sets first_run_hidden."""
     ticks = lambda **k: json.dumps({"v": "v2", "full": False, "sections": k})  # noqa: E731
-    flip = lambda d, v: (
+    flip = lambda d, v: (  # noqa: E731
         f"window.__stub['/api/home/version'] = {{ v: '{v}', private: false, update: null }}; window.__stub['/api/home/delta'] = {d}; 1"
-    )  # noqa: E731
+    )
     out = run(
         tmp_path,
         url,
@@ -2697,10 +2697,10 @@ def test_a_topic_chip_takes_the_colour_of_its_lobe_slot_not_its_rank_and_keeps_i
     first = [("c1", "Maths", 5), ("c2", "Rust", 2), ("c3", "Chem", 0)]
     flipped = [first[2], first[1], first[0]]
     cl = lambda order: [{"id": i, "title": t, "kind": "topic", "count": 2} for i, t, _ in order]  # noqa: E731
-    br = lambda order: {
+    br = lambda order: {  # noqa: E731
         "nodes": {"ids": []},
         "lobes": [{"id": i, "slot": sl} for i, _, sl in order],
-    }  # noqa: E731
+    }
     pages = [
         {
             "id": f"notes/n{k}",

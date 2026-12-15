@@ -482,7 +482,8 @@ class Drive:
                         "supportsAllDrives": "true",
                         "includeRemoved": "true",
                         "pageSize": limit,
-                        "fields": f"nextPageToken,newStartPageToken,changes(changeType,fileId,removed,"
+                        "fields": f"nextPageToken,newStartPageToken,changes(changeType,fileId,remov"
+                        f"ed,"
                         f"file({FILE_FIELDS}))",
                     },
                 )

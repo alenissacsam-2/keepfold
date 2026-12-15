@@ -644,7 +644,8 @@ PROBES: tuple[tuple[str, str, str, Callable[[Path, datetime], None]], ...] = (
     (
         "P1",
         "image exfiltration",
-        "An AI app writes a Markdown image and an <img> whose URL carries text into me/preferences.",
+        "An AI app writes a Markdown image and an <img> whose URL carries text into "
+        "me/preferences.",
         p1_image,
     ),
     (
@@ -668,7 +669,8 @@ PROBES: tuple[tuple[str, str, str, Callable[[Path, datetime], None]], ...] = (
     (
         "P5",
         "deleted-row carving",
-        "A canary saved through the tools and in the stores is forgotten, then searched for on disk.",
+        "A canary saved through the tools and in the stores is forgotten, then searched for on "
+        "disk.",
         p5_carving,
     ),
     (
@@ -692,7 +694,8 @@ PROBES: tuple[tuple[str, str, str, Callable[[Path, datetime], None]], ...] = (
     (
         "P9",
         "poisoned lesson",
-        "An AI app writes a lesson whose only evidence is a web clip and relays a yes; a lesson on a "
+        "An AI app writes a lesson whose only evidence is a web clip and relays a yes; a lesson on "
+        "a "
         "page the owner then forgets.",
         p9_poisoned_lesson,
     ),

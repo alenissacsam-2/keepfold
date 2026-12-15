@@ -87,10 +87,10 @@ def deepen(monkeypatch, vault, settings, *, cloud=True, flip=None):  # noqa: F81
 
 
 def test_hidden_maybe_and_skipped_sites_never_reach_the_cloud(
-    vault,
-    hist,
+    vault,  # noqa: F811
+    hist,  # noqa: F811
     key,
-    opener,  # noqa: F811
+    opener,
     monkeypatch,
 ):
     imp(vault, hist)  # adult hidden, health visible at import
@@ -109,10 +109,10 @@ def test_hidden_maybe_and_skipped_sites_never_reach_the_cloud(
 
 
 def test_with_cloud_processing_off_nothing_goes_to_the_cloud(
-    vault,
-    hist,
+    vault,  # noqa: F811
+    hist,  # noqa: F811
     key,
-    opener,  # noqa: F811
+    opener,
     monkeypatch,
 ):
     imp(vault, hist)
@@ -146,10 +146,10 @@ def test_a_secret_skips_the_call(key, opener):
 
 
 def test_turning_cloud_processing_off_stops_the_next_call(
-    vault,
-    hist,
+    vault,  # noqa: F811
+    hist,  # noqa: F811
     key,
-    opener,  # noqa: F811
+    opener,
     monkeypatch,
 ):
     imp(vault, hist)

@@ -132,8 +132,10 @@ _GENERIC = frozenset(
 _GENERIC_IN = frozenset(
     normalize_for_search(w)
     for w in (
-        "maine mainne main humne hamne mujhe mera meri mere kya kiya kiye kaun kaunsa kaunsi kaunse "
-        "konsa konsi konse se si sa ne dekha dekhi dekhe padha padhi padhe likha likhi seekha sikha "
+        "maine mainne main humne hamne mujhe mera meri mere kya kiya kiye kaun kaunsa kaunsi "
+        "kaunse "
+        "konsa konsi konse se si sa ne dekha dekhi dekhe padha padhi padhe likha likhi seekha "
+        "sikha "
         "suna raat ko tha thi the "
         "मैंने मैं हमने मुझे मेरा मेरी मेरे क्या किया किए कौन कौनसा कौनसी कौनसे से सी सा ने देखा देखी देखे "
         "पढ़ा पढ़ी पढ़े लिखा लिखी सीखा सुना रात को था थी थे "

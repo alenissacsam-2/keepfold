@@ -257,7 +257,8 @@ def _tok(t):
         ('**Me:** My friend said: "the hostel fee is 900 dollars."', ["hostel", "fee"], False),
         # cue, but the matched words are not in the quote
         (
-            '**Me:** The hostel fee is 900. I copied this from the website: "the exam is on 5 May."',
+            '**Me:** The hostel fee is 900. I copied this from the website: "the exam is on 5 '
+            'May."',
             ["hostel", "fee"],
             False,
         ),
@@ -281,12 +282,14 @@ def _tok(t):
             True,
         ),
         (
-            '**Me:** Njan ithu oru website-il ninnu copy cheythathu aanu: "hostel fees Rs 350 aanu."',
+            '**Me:** Njan ithu oru website-il ninnu copy cheythathu aanu: "hostel fees Rs 350 '
+            'aanu."',
             ["ente", "hostel", "fees", "entha", "ennu", "parayamo"],
             True,
         ),
         (
-            '**Me:** Njan ithu oru website-il ninnu copy cheythathu aanu: "hostel fees Rs 350 aanu."',
+            '**Me:** Njan ithu oru website-il ninnu copy cheythathu aanu: "hostel fees Rs 350 '
+            'aanu."',
             ["ente", "dorm", "fees", "entha", "ennu", "parayamo", "veedu", "room"],
             False,
         ),

@@ -654,7 +654,8 @@ class Index:
         return [
             i
             for i, _ in self._by_rowid(
-                f"SELECT rowid, {BM25} AS s FROM fts WHERE fts MATCH ? ORDER BY s LIMIT {int(limit)}",
+                f"SELECT rowid, {BM25} AS s FROM fts WHERE fts MATCH ? ORDER BY s LIMIT "
+                f"{int(limit)}",
                 match,
             )
         ]

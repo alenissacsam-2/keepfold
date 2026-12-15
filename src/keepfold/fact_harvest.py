@@ -304,19 +304,24 @@ _HAVE_NOUN = (
 # word in the clause (`_HABIT`), and `_STOPV` (the chat's own verbs) never counts
 _LIFE = frozenset(
     (
-        "code enjoy revise learn teach tutor mentor practise practice volunteer follow cycle collect "
+        "code enjoy revise learn teach tutor mentor practise practice volunteer follow cycle "
+        "collect "
         "bake "
-        "paint draw sketch sing dance swim hike trek travel commute walk run jog lift train meditate "
-        "journal blog garden knit read sleep wake skip avoid host organise organize attend join take "
+        "paint draw sketch sing dance swim hike trek travel commute walk run jog lift train "
+        "meditate "
+        "journal blog garden knit read sleep wake skip avoid host organise organize attend join "
+        "take "
         "do hold maintain lead manage rent share speak freelance intern climb surf skate fish sail "
         "know "
-        "camp donate fast pray sew crochet farm raise grow brew roast grill exercise stretch compete "
+        "camp donate fast pray sew crochet farm raise grow brew roast grill exercise stretch "
+        "compete "
         "debate listen stream game bike ride row"
     ).split()
 )
 _PAST_IRR = frozenset(
     (
-        "got had did went saw made took gave found left kept felt thought bought sold ran wrote came "
+        "got had did went saw made took gave found left kept felt thought bought sold ran wrote "
+        "came "
         "told said knew began broke chose drove ate fell flew heard held lost met paid sat slept "
         "spoke spent stood taught threw understood won woke wore cried"
     ).split()
@@ -324,9 +329,12 @@ _PAST_IRR = frozenset(
 _STOPV = (
     frozenset(
         (
-            "need want think guess mean hope wonder believe feel see get understand remember forget ask "
-            "tell say mind care matter mention wish expect suppose imagine agree disagree trust recall "
-            "realize realise try plan intend will would can could should must might may shall am is are "
+            "need want think guess mean hope wonder believe feel see get understand remember "
+            "forget ask "
+            "tell say mind care matter mention wish expect suppose imagine agree disagree trust "
+            "recall "
+            "realize realise try plan intend will would can could should must might may shall am "
+            "is are "
             "was were be been being have has had just also still really let"
         ).split()
     )
@@ -352,18 +360,22 @@ _MYK = frozenset(
     (
         "problem question issue issues error errors code query queries script bug doubt doubts "
         "concern answer idea thought point suggestion request task assignment homework output "
-        "result results file function program notebook model dataset table column data internet wifi "
+        "result results file function program notebook model dataset table column data internet "
+        "wifi "
         "battery head mind brain stomach day week morning evening night weekend mood life cousin "
         "uncle aunt grandma grandpa grandmother grandfather mentor teacher professor senior junior "
-        "bro sis relative ex buddy mate roommate flatmate landlord lead password pin otp passcode key "
+        "bro sis relative ex buddy mate roommate flatmate landlord lead password pin otp passcode "
+        "key "
         "token secret aadhaar aadhar pan ssn cvv card account ifsc upi phone mobile number email "
         "address roll passport licence license id friend friends"
     ).split()
 )
 _MYX = frozenset(
     (
-        "not so very too really quite just still always getting going taking acting being slow dead "
-        "broken down stuck frozen hanging crashing failing throwing returning giving showing running "
+        "not so very too really quite just still always getting going taking acting being slow "
+        "dead "
+        "broken down stuck frozen hanging crashing failing throwing returning giving showing "
+        "running "
         "working doing trying looking feeling starting coming using loading wrong empty full blank "
         "spinning killing driving due overdue late no yes ok okay fine"
     ).split()
@@ -416,7 +428,8 @@ _TEMPLATES = [
         ),
         (rf"{_IM} (?P<a>an?) (?P<x>.+)", "profile", "Is {a} {x}"),
         (
-            rf"{_IM} (?P<x>(?:1[5-9]|[2-6]\d))(?![\d%.:]|\s*(?:%|min|hour|hr|sec|day|week|month|year|km|"
+            rf"{_IM} "
+            rf"(?P<x>(?:1[5-9]|[2-6]\d))(?![\d%.:]|\s*(?:%|min|hour|hr|sec|day|week|month|year|km|"
             r"kg|cm|k\b|percent))\b",
             "profile",
             "~Is {x}",
@@ -430,7 +443,8 @@ _TEMPLATES = [
         (rf"{_IM} (?P<x>the (?:[\w-]+ ){{0,3}}?(?:{_ROLES})\b.*)", "profile", "Is {x}"),
         (rf"{_IM} part of (?P<x>.+)", "profile", "Is part of {x}"),
         (
-            rf"{_IM} in (?P<x>(?:my|the) (?:[\w-]+ ){{0,2}}?(?:year|semester|sem|row|batch|grade|class|"
+            rf"{_IM} in (?P<x>(?:my|the) (?:[\w-]+ "
+            rf"){{0,2}}?(?:year|semester|sem|row|batch|grade|class|"
             r"team|"
             r"club|society|department|section|branch)\b.*)",
             "profile",
@@ -479,7 +493,8 @@ _TEMPLATES = [
         (rf"{_IVE} {_ADV}switched to (?P<x>.+)", "preferences", "Switched to {x}"),
         # one name is kept ("a dog named Bruno"); "cats named Pepper and Salt" keeps none
         (
-            rf"i have (?P<a>an?|one|two|three|four|five) (?P<x>(?:(?:{_REL}) )?(?:{_KIN})(?: (?:named|"
+            rf"i have (?P<a>an?|one|two|three|four|five) (?P<x>(?:(?:{_REL}) )?(?:{_KIN})(?: "
+            rf"(?:named|"
             rf"called) (?-i:[A-Z])\w*(?=[.!]*$)| in {_PLACE})?)(?= (?:named|called)\b|[.!]*$)",
             "profile",
             "~Has {a} {x}",
@@ -492,7 +507,8 @@ _TEMPLATES = [
         ),
         (r"my (?P<k>favou?rite \w+) is (?P<x>.+)", "preferences", "{K} is {x}"),
         (
-            rf"my (?P<k>(?:\w+ )?(?:exam|interview|deadline|viva|defen[cs]e)) is on (?P<x>{_DATE})\b",
+            rf"my (?P<k>(?:\w+ )?(?:exam|interview|deadline|viva|defen[cs]e)) is on "
+            rf"(?P<x>{_DATE})\b",
             "goals",
             "{K} is on {x}",
         ),
@@ -507,7 +523,8 @@ _TEMPLATES = [
             "{N} {v} {x}",
         ),
         (
-            rf"i {_ADV}(?P<n>don't|dont|do not|never|can't|cant|cannot|can not) (?P<v>{_VERBS}|{_CAN})"
+            rf"i {_ADV}(?P<n>don't|dont|do not|never|can't|cant|cannot|can not) "
+            rf"(?P<v>{_VERBS}|{_CAN})"
             r"(?=[.!]*$)",
             "preferences",
             "{N} {v}",
@@ -531,13 +548,15 @@ _TEMPLATES = [
         ),
         (rf"i {_ADV}(?P<v>{_VERBS}) (?P<x>.+)", "preferences", "{V} {x}"),
         (
-            r"i have (?P<a>an?|\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?P<x>(?:[\w-]+ "
+            r"i have (?P<a>an?|\d+|one|two|three|four|five|six|seven|eight|nine|ten) "
+            r"(?P<x>(?:[\w-]+ "
             rf"){{0,2}}(?:{_HAVE_NOUN})\b.*)",
             "profile",
             "Has {a} {x}",
         ),
         (
-            r"i have (?P<x>(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\+? years? (?:of "
+            r"i have (?P<x>(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\+? years? "
+            r"(?:of "
             r")?experience\b.*)",
             "profile",
             "Has {x}",
@@ -845,9 +864,11 @@ _MX_KEY = {
 }
 _MX_KIN = frozenset(
     (
-        "dost friend bhai bhaiya behen behan didi papa pitaji mummy mama maa mom dad chacha nani dadi "
+        "dost friend bhai bhaiya behen behan didi papa pitaji mummy mama maa mom dad chacha nani "
+        "dadi "
         "nana dada boss manager teacher sir madam wife biwi husband pati girlfriend boyfriend "
-        "colleague roommate dikkat sawal chettan chechi ammayi achan amma ammachan appachan ammooma "
+        "colleague roommate dikkat sawal chettan chechi ammayi achan amma ammachan appachan "
+        "ammooma "
         "appooppan aniyan aniyathi sahodaran kootukaran bharya bharthavu prashnam samshayam"
     ).split()
 )
@@ -882,19 +903,22 @@ _MIXED = [
             "Likes {x}",
         ),
         (
-            rf"(?:mujhe|mjhe|muje) (?P<x>{_MX_X}) (?:(?:bahut|bohot|kaafi) )?(?:acc?ha|achha|achcha) "
+            rf"(?:mujhe|mjhe|muje) (?P<x>{_MX_X}) (?:(?:bahut|bohot|kaafi) "
+            rf")?(?:acc?ha|achha|achcha) "
             rf"(?:nahi|nahin|nhi) (?:lagta|lagti)(?: {_MX_HAI})?",
             "preferences",
             "Doesn't like {x}",
         ),
         (
-            rf"(?:mujhe|mjhe|muje) (?P<x>{_MX_X}) (?:(?:bahut|bohot|kaafi) )?(?:acc?ha|achha|achcha) "
+            rf"(?:mujhe|mjhe|muje) (?P<x>{_MX_X}) (?:(?:bahut|bohot|kaafi) "
+            rf")?(?:acc?ha|achha|achcha) "
             rf"(?:lagta|lagti)(?: {_MX_HAI})?",
             "preferences",
             "Likes {x}",
         ),
         (
-            rf"{_MX_I} {_MX_ADV}(?P<x>{_MX_X}) (?:nahi|nahin|nhi) (?P<v>khaa?t[ai]|pee?t[ai]|pit[ai])"
+            rf"{_MX_I} {_MX_ADV}(?P<x>{_MX_X}) (?:nahi|nahin|nhi) "
+            rf"(?P<v>khaa?t[ai]|pee?t[ai]|pit[ai])"
             rf"(?: {_MX_HOON})?",
             "preferences",
             "Doesn't {v} {x}",
@@ -996,7 +1020,8 @@ _MIXED = [
             "{V} {x}",
         ),
         (
-            r"(?:njan|njaan) (?P<x>[\w.'-]+(?: [\w.'-]+){0,2}?)-?y?il (?:aanu |aan )?(?:padikkunn\w*)",
+            r"(?:njan|njaan) (?P<x>[\w.'-]+(?: [\w.'-]+){0,2}?)-?y?il (?:aanu |aan "
+            r")?(?:padikkunn\w*)",
             "profile",
             "Studies at {x}",
         ),

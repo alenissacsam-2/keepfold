@@ -845,7 +845,8 @@ def test_exact_against_fts5_through_random_histories(initial, warm, ops, used):
                 gone = {
                     r
                     for (r,) in e.store.db.execute(
-                        "SELECT DISTINCT pid FROM hot_chg h WHERE NOT EXISTS (SELECT 1 FROM pages p "
+                        "SELECT DISTINCT pid FROM hot_chg h WHERE NOT EXISTS (SELECT 1 FROM pages "
+                        "p "
                         "WHERE p.rowid = h.pid AND p.state = 0)"
                     )
                 }

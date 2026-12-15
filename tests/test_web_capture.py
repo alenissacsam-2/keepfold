@@ -206,9 +206,9 @@ def test_the_hint_names_what_enter_does_and_the_theme_is_the_apps(tmp_path, url,
 @pytest.mark.xdist_group("browser")
 def test_the_theme_follows_the_storage_event_and_the_legacy_key_is_read(tmp_path, url):
     t = "document.documentElement.dataset.theme || null"
-    set_ = lambda k, v: ev(
+    set_ = lambda k, v: ev(  # noqa: E731
         f"(localStorage.setItem('{k}', '{v}'), window.dispatchEvent(new StorageEvent('storage', {{key: '{k}'}})), {t})"
-    )  # noqa: E731
+    )
     out = go(
         tmp_path,
         url,

@@ -318,7 +318,8 @@ class ReadTools:
             return {
                 **_find_out([]),
                 "next": self._next(
-                    "No page matched to centre a timeline on; pass a page id from a keepfold_find or "
+                    "No page matched to centre a timeline on; pass a page id from a keepfold_find "
+                    "or "
                     "keepfold_recall hit as query."
                 ),
             }
@@ -531,7 +532,8 @@ class ReadTools:
                         "Loosen the where filter."
                         if listing
                         else "Try other words or "
-                        "keepfold_recall (by meaning); if the user says it is new, keepfold_add it.",
+                        "keepfold_recall (by meaning); if the user says it is new, keepfold_add "
+                        "it.",
                     )
                 ),
             },

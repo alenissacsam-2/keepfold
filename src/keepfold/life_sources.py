@@ -937,7 +937,8 @@ def spotify_source(path: Path) -> sources.Source:
                     date.fromtimestamp(mtime).isoformat(),
                     "\n".join(
                         [
-                            f"My liked songs on Spotify: {n} song{_s(n)}, as the export lists them.",
+                            f"My liked songs on Spotify: {n} song{_s(n)}, as the export lists "
+                            f"them.",
                             "",
                             *(f"- {t} — {a}" for t, a in liked),
                         ]

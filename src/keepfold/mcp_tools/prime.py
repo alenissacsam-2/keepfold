@@ -202,7 +202,8 @@ class PrimeTools:
                         else "Nothing to touch. "
                     )
                     + "Record everything durable at once, unasked; about them: their own words -> "
-                    "keepfold_patch with user_confirmed=true, your inference without it (saved as a "
+                    "keepfold_patch with user_confirmed=true, your inference without it (saved as "
+                    "a "
                     "guess); ask only when it clashes with a line they gave."
                     + offer
                     + (

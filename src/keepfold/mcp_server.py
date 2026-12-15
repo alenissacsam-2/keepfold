@@ -715,7 +715,8 @@ def _wrap_fields(id: str, fields: dict) -> str:
         _wrap(
             id,
             "\n".join(
-                f"{k}: {v if isinstance(v, str) else json.dumps(v, default=str, ensure_ascii=False)}"
+                f"{k}: "
+                f"{v if isinstance(v, str) else json.dumps(v, default=str, ensure_ascii=False)}"
                 for k, v in fields.items()
             ),
         )

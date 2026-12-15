@@ -179,9 +179,9 @@ def two(root, tmp_path):
 @pytest.mark.parametrize("warm_embedder", [False, True])
 def test_warm_equals_cold_with_the_always_block(
     two,
-    up,
-    calls,
-    monkeypatch,  # noqa: F811
+    up,  # noqa: F811
+    calls,  # noqa: F811
+    monkeypatch,
     capsys,
     warm_embedder,
 ):

@@ -83,7 +83,8 @@ _SKIP = (
     STOPWORDS
     | query._GENERIC
     | frozenset(
-        "watch watching watches watched seen saw viewed video videos movie movies film films series "
+        "watch watching watches watched seen saw viewed video videos movie movies film films "
+        "series "
         "show shows episode episodes short shorts clip clips youtube yt jiohotstar hotstar netflix "
         "that this those about page pages site sites visit visited website".split()
     )

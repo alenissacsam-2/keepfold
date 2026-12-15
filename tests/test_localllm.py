@@ -255,7 +255,8 @@ def test_qwen_gets_no_think_and_its_reasoning_is_ignored(serve):
                 {
                     "message": {
                         "reasoning_content": '{"label":"cooking","confidence":1}',
-                        "content": 'Sure.\n```json\n{"label": "programming", "confidence": 0.8}\n```'
+                        "content": 'Sure.\n```json\n{"label": "programming", "confidence": '
+                        "0.8}\n```"
                         ' {"label":"sports","confidence":1}',
                     }
                 }

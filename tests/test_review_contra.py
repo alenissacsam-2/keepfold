@@ -61,10 +61,10 @@ def test_the_flag_sits_in_today_right_after_the_conflicts():
 )
 def test_each_click_writes_exactly_the_change_and_the_flag_leaves(
     root,
-    app,
+    app,  # noqa: F811
     answer,
     tool,
-    op,  # noqa: F811
+    op,
     vote,
 ):
     flag_world(root)

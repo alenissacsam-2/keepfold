@@ -342,9 +342,9 @@ def test_a_guess_from_an_inferred_line_never_hides_the_owners_line(root, monkeyp
 )
 def test_an_old_guess_is_checked_again_before_it_holds(
     root,
-    app,
+    app,  # noqa: F811
     monkeypatch,
-    warm,  # noqa: F811
+    warm,
     new,
     kept,
 ):

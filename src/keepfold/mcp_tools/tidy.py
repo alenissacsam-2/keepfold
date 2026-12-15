@@ -126,7 +126,8 @@ class TidyTools:
             else REFLECT_NEXT
             + (
                 " On a yes to more: for each spot_check row, show question, answer and verdict and "
-                "ask keep or flip; record it with keepfold_log(kind='spot_check', payload={event_id, "
+                "ask keep or flip; record it with keepfold_log(kind='spot_check', "
+                "payload={event_id, "
                 "verdict}) (a flip regrades it)."
                 if out["spot_check"]
                 else ""

@@ -54,10 +54,14 @@ HAN_GRAM = 3  # Han characters a shared name holds at least
 # Devanagari and Roman, Malayalam)
 _STOP = frozenset(
     (
-        "a an and are as at be been but by can did do does for from had has have he her his i if in "
-        "is it its me my of on or our she so than that the their them then there they this to was we "
-        "were what when which who will with you your not no now also very just into over about more "
-        "hai hain tha thi the ho hoon hu ka ke ki ko se mein me par pe ya aur ab mera mere meri nahi "
+        "a an and are as at be been but by can did do does for from had has have he her his i if "
+        "in "
+        "is it its me my of on or our she so than that the their them then there they this to was "
+        "we "
+        "were what when which who will with you your not no now also very just into over about "
+        "more "
+        "hai hain tha thi the ho hoon hu ka ke ki ko se mein me par pe ya aur ab mera mere meri "
+        "nahi "
         "को के का की में से पर और या है हैं था थी थे हो हूँ हूं मैं मेरा मेरी मेरे यह वह ये वो भी तो ही कि जो "
         "नहीं अब एक इस उस कर करना करता रहता "
         "ഞാൻ എന്റെ ഒരു ആണ് ആയി ഉണ്ട് ഇല്ല അത് ഇത് ഈ ആ ഉം എന്ന പോലെ ഇപ്പോൾ ആകണം"

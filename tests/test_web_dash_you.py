@@ -1125,9 +1125,9 @@ SCHEMES = {
 def test_screenshots(tmp_path, url):
     d = Path(os.environ["KEEPFOLD_SHOTS"])
     d.mkdir(parents=True, exist_ok=True)
-    scroll = lambda t: (
+    scroll = lambda t: (  # noqa: E731
         f"(() => {{ window.scrollTo(0, 0); const e = {json.dumps(t)} && document.querySelector({json.dumps(t)}); if (e) {{ e.scrollIntoView({{ block: 'start' }}); window.scrollBy(0, -72); }} return 1; }})()"
-    )  # noqa: E731
+    )
     no_guess = data(you={**YOU, "unconfirmed": []})
     states = {  # name: (home, steps to reach it, what to scroll to)
         "you": (data(), YOU_TAB, None),

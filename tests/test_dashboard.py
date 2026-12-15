@@ -1347,11 +1347,12 @@ def _fonts_in(css: str) -> list[str]:
 def test_the_dash_snapshot_names_its_script_and_style_by_hash_and_allows_nothing_inline():
     html = dashboard.render_dash_snapshot({"pages": [], "note": "</script><b>x</b> http://x"})
     csp, js, css = _dash_parts(html)
-    sha = lambda t: (
+    sha = lambda t: (  # noqa: E731
         "'sha256-" + base64.b64encode(hashlib.sha256(t.encode()).digest()).decode() + "'"
-    )  # noqa: E731, E501
+    )
     assert csp == (
-        f"default-src 'none'; script-src {sha(js)}; style-src {sha(css)}; img-src data:; font-src data:"
+        f"default-src 'none'; script-src {sha(js)}; style-src {sha(css)}; img-src data:; font-src "
+        f"data:"
     )  # noqa: E501
     assert "unsafe" not in csp and "{{" not in html
     shell = html.replace(js, "")

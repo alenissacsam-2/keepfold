@@ -314,10 +314,10 @@ def _openapi(tools: dict[str, dict]) -> dict:
         }
         for n, s in tools.items()
     }
-    q = lambda n, d: {
+    q = lambda n, d: {  # noqa: E731
         "name": n,
         "in": "query",
-        "required": False,  # noqa: E731
+        "required": False,
         "schema": {"type": "string"},
         "description": d,
     }

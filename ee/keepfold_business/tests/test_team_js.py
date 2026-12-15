@@ -328,11 +328,11 @@ def test_no_business_js_has_an_html_sink():
 
 
 def test_member_pages(tmp_path):
-    item = lambda qid, title: {
+    item = lambda qid, title: {  # noqa: E731
         "id": qid,
         "space": "hr",
         "tool": "keepfold_add",
-        "who": "Bob / claude-ai",  # noqa: E731
+        "who": "Bob / claude-ai",
         "ts": "",
         "looks_like": [],
         "args": {"kind": "note", "title": title, "fields": {"summary": "s"}},
@@ -419,11 +419,11 @@ def test_member_pages(tmp_path):
 
 
 def test_admin_pages(tmp_path):
-    user = lambda i, name, email, status: {
+    user = lambda i, name, email, status: {  # noqa: E731
         "id": i,
         "name": name,
         "email": email,
-        "role": "member",  # noqa: E731
+        "role": "member",
         "status": status,
         "created_at": "2026-12-01",
         "tokens": 0,

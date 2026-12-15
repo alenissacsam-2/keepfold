@@ -640,9 +640,8 @@ def test_t9_side_channels(world, team_root):
         z_space = exports.space(world.root, a.view, "hr", world.ids["a"])
         z_me = exports.personal(world.root, a.view, world.ids["a"], "gate")
     names = lambda p: zipfile.ZipFile(p).namelist()  # noqa: E731
-    text = lambda p: "".join(
-        zipfile.ZipFile(p).read(n).decode("utf-8", "replace")  # noqa: E731
-        for n in names(p)
+    text = lambda p: "".join(  # noqa: E731
+        zipfile.ZipFile(p).read(n).decode("utf-8", "replace") for n in names(p)
     )
     assert leaks(text(z_space)) == sorted(
         {CANARIES[k] for k in ("hr_title", "hr_body", "hr_field", "hr_event")}

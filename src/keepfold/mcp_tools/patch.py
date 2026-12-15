@@ -365,7 +365,8 @@ class PatchTools:
                         "queued": True,
                         "summary": "proposed for me teaching-contract; waiting for your Approve in "
                         "the Keepfold app",
-                        "next": "Tell the user the rule is waiting for their Approve in the Keepfold "
+                        "next": "Tell the user the rule is waiting for their Approve in the "
+                        "Keepfold "
                         "app (Needs you); it does not apply until then, and repeating the "
                         "patch does not apply it." + hint,
                     },
@@ -377,7 +378,8 @@ class PatchTools:
                     "queued": True,
                     **({"supersedes": [s["claim"] for s in sup]} if sup else {}),
                     "summary": f"proposed for {kind} {nid}; awaits the user's OK",
-                    "next": "Saved as unconfirmed; it waits for the user's Approve in the Keepfold app "
+                    "next": "Saved as unconfirmed; it waits for the user's Approve in the Keepfold "
+                    "app "
                     "(Needs you). Say so in one line; don't stop to ask." + hint,
                 },
             )

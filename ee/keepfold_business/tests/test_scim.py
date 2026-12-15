@@ -831,10 +831,10 @@ def test_the_admin_routes_issue_list_and_revoke(s):
         "Content-Type": "application/json",
     }
     ck = {"kf_session": web["cookie"]}
-    post = lambda p, **j: s.client.post(
+    post = lambda p, **j: s.client.post(  # noqa: E731
         f"/api/team/admin/scim/{p}",
         headers=h,
-        cookies=ck,  # noqa: E731
+        cookies=ck,
         json=j,
     )
     new = post("tokens/new", label="okta")

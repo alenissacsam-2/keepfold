@@ -1827,8 +1827,8 @@ def test_cli_import_dry_run_writes_nothing(vault, machine):
 
 def test_a_dry_run_with_a_search_model_writes_nothing(vault, browsers):
     """The topic hubs embed their members' heads; a dry run must not save those vectors."""
-    stamp = lambda: {
-        p: (b, (vault / p).stat().st_mtime_ns)  # noqa: E731
+    stamp = lambda: {  # noqa: E731
+        p: (b, (vault / p).stat().st_mtime_ns)
         for p, b in files(vault).items()
         if not p.startswith(".keepfold/index.db")
     }

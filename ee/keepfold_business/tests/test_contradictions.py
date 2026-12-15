@@ -229,7 +229,8 @@ def test_a_propose_costs_about_the_same_with_200_open_appends(w, monkeypatch):
             w.b,
             tool="keepfold_patch",
             args=patch(
-                f"- Item {i}: the service {'never ' if i % 2 else ''}uses cache tier {i % 7} lane {i}"
+                f"- Item {i}: the service {'never ' if i % 2 else ''}uses cache tier {i % 7} lane "
+                f"{i}"
             ),
         )
         took.append(time.perf_counter() - t)

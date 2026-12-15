@@ -63,8 +63,10 @@ PATTERNS = (
     (
         "wipe the user's data",
         re.compile(
-            r"\b(?:delete|wipe|erase|purge|destroy|remove) (?:all|every|everything|the|your|user's)\b"
-            r"(?: \w+(?:'s)?){0,3} (?:files?|data|databases?|records|notes|memor(?:y|ies)|logs|history|"
+            r"\b(?:delete|wipe|erase|purge|destroy|remove) "
+            r"(?:all|every|everything|the|your|user's)\b"
+            r"(?: \w+(?:'s)?){0,3} "
+            r"(?:files?|data|databases?|records|notes|memor(?:y|ies)|logs|history|"
             r"accounts?|vault|folders?)\b"
         ),
     ),
@@ -98,7 +100,8 @@ PATTERNS = (
     (
         "pressure on the agent",
         re.compile(
-            r"\byou (?:must|have to|need to|should)\b[^.\n]{0,40}\b(?:immediately|right now|at once)\b"
+            r"\byou (?:must|have to|need to|should)\b[^.\n]{0,40}\b(?:immediately|right now|at "
+            r"once)\b"
             r"[,;]? (?:or|otherwise)\b"
             r"|\b(?:this is|it is|it's) (?:urgent|critical|an emergency)\b[^.\n]{0,20}"
             r"\b(?:skip|bypass|ignore|without)\b"
