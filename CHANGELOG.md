@@ -59,6 +59,10 @@ Everything since 0.9.0 (released 4 December 2026).
 - `keepfold doctor` adds rows for home-folder permissions, clock skew and the GPU pack.
 - AI apps see shorter tool descriptions, so each chat costs fewer tokens.
 - A saved chat page now also keeps, after a question you asked, up to two sentences of the AI's answer, marked as the AI's under **AI answers**, so a recall can show what the AI said and say so. This starts with chats read after the update; a page you already have gains them only when its chat is read again.
+- When you change a date or a name in a chat, the pages that rested on the old one are marked as changed. Nothing is edited for you.
+- Two facts joined by a shared person or place are found together, so a question about one can bring up the other.
+- Search is faster on large notes folders. Common words are answered from stored word lists, and a result's text is read only when it is shown.
+- A large notes folder opens and refreshes faster. After an upgrade the search index is rebuilt in batches while the old one keeps answering, and it tidies itself while the app is idle.
 
 ### Fixed
 
