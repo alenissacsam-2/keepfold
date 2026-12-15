@@ -116,3 +116,14 @@ def test_two_vaults_in_one_process_keep_their_own_chat_flags(tmp_path, root, mon
     memo = {"key": (str(root), 7), "flags": {"stale": []}}
     kb.__dict__["_chat_memo"] = memo  # a memo made for another vault's key is not reused
     assert kb._chat_flags() == {}
+
+
+def test_a_chat_fold_that_fails_never_stops_a_read(root, monkeypatch):
+    world(root)
+
+    def boom(notes):
+        raise ValueError("a line it cannot read")
+
+    monkeypatch.setattr(cascade, "chat_pages", boom)
+    r = call(root, "keepfold_recall", query=HOTEL_Q, chats=True)
+    assert "chat-hotel" in [h["id"] for h in r["hits"]] and asks(r) == {}

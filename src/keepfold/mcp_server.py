@@ -1288,10 +1288,15 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         memo, key = self.__dict__.setdefault("_chat_memo", {}), (
             str(self.vault.root), self.index.gen)
         if memo.get("key") != key:
-            found = cascade.chat_pages(self.index._notes)
+            log = logging.getLogger(__name__)
+            try:
+                found = cascade.chat_pages(self.index._notes)
+            except Exception:  # a flag is advice: a line the fold cannot read must not stop a read
+                log.warning("chat flags failed", exc_info=True)
+                found = {}
             memo.update(key=key, flags=found)
             chats = sum("**Me:**" in (n.get("body") or "") for n in self.index._notes.values())
-            logging.getLogger(__name__).debug("chat flags: %d of %d chat pages", len(found), chats)
+            log.debug("chat flags: %d of %d chat pages", len(found), chats)
         return memo["flags"]
 
     def _cascade_fold(self, evs: list[dict], view) -> dict[str, tuple[str, str]]:
