@@ -17,7 +17,7 @@ from urllib.error import HTTPError, URLError
 import pytest
 
 from keepfold import update
-from keepfold.cli import REPO
+from keepfold.update import REPO
 
 API = f"{update.API}/repos/{REPO}/releases/latest"
 DL = f"https://github.com/{REPO}/releases/download/v0.2.0/"
