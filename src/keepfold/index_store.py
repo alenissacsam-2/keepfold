@@ -117,7 +117,8 @@ CREATE VIEW fts_v{s}(rowid, id, kind, title, aliases, headings, body, hnames, hb
 """
 
 
-TABLES = f"""
+def _tables() -> str:
+    return f"""
 CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE pages(
   rowid INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, rel TEXT NOT NULL UNIQUE,
@@ -139,6 +140,9 @@ CREATE INDEX edges_dst ON edges(dst);
 CREATE TABLE gone(id TEXT NOT NULL, gen INTEGER NOT NULL);
 CREATE INDEX gone_gen ON gone(gen);
 """
+
+
+TABLES = _tables()
 # R60 G1: the name keys of the graph (keepfold.graph). Apart from TABLES: a file made before it
 # gets it at open (`_add_graph`), with no FORMAT bump, so no user's index is built again
 GRAPH_TABLES = """
@@ -195,6 +199,25 @@ def _now_ns() -> int:
 
 def _hash(data: bytes) -> bytes:
     return hashlib.blake2b(data, digest_size=16).digest()
+
+
+SHAPED = ("derived", "fts", "phon", "phw", "fts_v")  # what the queries read column by column
+
+
+def _shape(db: sqlite3.Connection) -> dict[str, list[str]]:
+    return {t: [r[1] for r in db.execute(f"PRAGMA table_info({t})")] for t in SHAPED}
+
+
+def _code_shape() -> dict[str, list[str]]:
+    """The column names this code's schema gives `SHAPED` (a scratch database in memory)."""
+    db = sqlite3.connect(":memory:")
+    try:
+        for text in (_tables(), _fts_tables()):
+            for s in (x for x in text.split(";\n") if x.strip()):
+                db.execute(s)
+        return _shape(db)
+    finally:
+        db.close()
 
 
 def _corrupt(e: sqlite3.Error) -> bool:
@@ -593,9 +616,11 @@ class IndexStore:
             return
         if self._fold_on:  # the batched rebuild runs (`sync` calls this at every start)
             return
-        # a store without the stamp was made when "1" was the only value
+        # a store without the stamp was made when "1" was the only value; the old tables serve
+        # while the batches run, so their columns must be the ones this code's queries select
+        # (a tokenizer change alone may be batched: each table is consistent with itself)
         if (self._meta("folds_blocking") or "1") != index_cols.FOLDS_BLOCKING or not have \
-                or self.count() <= lazy_above():
+                or _shape(self.db) != _code_shape() or self.count() <= lazy_above():
             self.rebuild("folds")
         else:
             self._fold_begin(want)
@@ -662,7 +687,12 @@ class IndexStore:
 
     def _rebuild_folds(self) -> None:
         """Every search table again from the stored raw text, in the caller's transaction (the
-        tables are recreated, so a tokenizer change lands too)."""
+        tables, `derived` and its view are recreated, so a change of a tokenizer or a column
+        lands too)."""
+        self.db.execute("DROP VIEW IF EXISTS fts_v")
+        self.db.execute("DROP TABLE IF EXISTS derived")
+        for s in (x for x in _derived_sql().split(";\n") if x.strip()):
+            self.db.execute(s)
         for s in DROP_FTS.split("; "):
             self.db.execute(s.rstrip(";"))
         for s in (x for x in FTS_TABLES.split(";\n") if x.strip()):
