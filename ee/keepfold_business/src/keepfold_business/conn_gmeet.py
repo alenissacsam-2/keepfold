@@ -62,7 +62,6 @@ this module never logs and never formats a URL, a token, an address or an answer
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from collections.abc import Callable
@@ -70,8 +69,9 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import quote, urlencode
 
 from keepfold_business import conn, conn_gdrive, conn_google
+from keepfold_business.conn_answer import digest_of, json_object, load_cursor
 from keepfold_business.conn_google import Google
-from keepfold_business.conn_sync import Denied, NotFound, SyncError, Transient
+from keepfold_business.conn_sync import Denied, NotFound, SyncError, Transient, http_now
 
 MEET_API = "https://meet.googleapis.com/v2"
 DRIVE_API = "https://www.googleapis.com/drive/v3"
@@ -99,12 +99,6 @@ TOKEN_RE = re.compile(r"[\x21-\x7e]{1,512}")
 _FINAL: dict[tuple[str, str, bool], dict[str, dict]] = {}
 # (cid, Doc id) of Docs found trashed, moved or not owned any more; memory only
 _DEAD: set[tuple[str, str]] = set()
-
-
-def _now(http) -> datetime:
-    """The job's clock when the connector runs under it (a fake clock drives the tests)."""
-    run = getattr(http, "run", None)
-    return run.clock() if run is not None and hasattr(run, "clock") else datetime.now(UTC)
 
 
 # ---- config ------------------------------------------------------------------------------------
@@ -143,16 +137,6 @@ def make(cfg: dict) -> Meet:
 # ---- small parsers -------------------------------------------------------------------------------
 
 
-def _obj(raw: bytes) -> dict:
-    try:
-        d = json.loads(raw)
-    except ValueError:
-        raise SyncError("bad_answer") from None
-    if not isinstance(d, dict):
-        raise SyncError("bad_answer")
-    return d
-
-
 def _str(v) -> str:
     return v if isinstance(v, str) else ""
 
@@ -183,43 +167,48 @@ def _fid(key) -> str | None:
     return m[1] if m else None
 
 
+def _pending_ok(val) -> bool:
+    """Is this a saved pending record: `[end stamp, [Doc ids already handed out]]`?"""
+    return bool(
+        isinstance(val, list)
+        and len(val) == 2
+        and isinstance(val[0], str)
+        and _stamp(val[0]) == val[0]
+        and isinstance(val[1], list)
+        and all(isinstance(i, str) and DOC_RE.fullmatch(i) for i in val[1])
+    )
+
+
+def _organizer_place(v: dict) -> dict:
+    """One organizer's saved place, with whatever of it is odd dropped."""
+    e, n, p, t = v.get("e"), v.get("n"), v.get("p"), v.get("d")
+    ok = (
+        isinstance(e, str)
+        and (e == "" or _stamp(e) == e)
+        and isinstance(n, str)
+        and (n == "" or REC_RE.fullmatch(n))
+    )
+    pend = {
+        name: val
+        for name, val in (p if isinstance(p, dict) else {}).items()
+        if REC_RE.fullmatch(name) and _pending_ok(val)
+    }
+    return {
+        "e": e if ok else "",
+        "n": n if ok else "",
+        "p": dict(list(pend.items())[:MAX_PENDING]),
+        **({"d": t} if isinstance(t, str) and TOKEN_RE.fullmatch(t) else {}),
+    }
+
+
 def _cursor(raw) -> dict:
     """`{"p": position, "o": {user id: {"e", "n", "p", "d"}}}`: anything odd is dropped, which
     only restarts that organizer (a damaged keyset restarts the records, never loses one)."""
-    try:
-        d = json.loads(raw) if raw else {}
-    except ValueError:
-        d = {}
-    d = d if isinstance(d, dict) else {}
+    d = load_cursor(raw)
     out: dict = {}
     for k, v in (d["o"] if isinstance(d.get("o"), dict) else {}).items():
-        if not (isinstance(k, str) and conn.EXT_RE.fullmatch(k) and isinstance(v, dict)):
-            continue
-        e, n, p, t = v.get("e"), v.get("n"), v.get("p"), v.get("d")
-        ok = (
-            isinstance(e, str)
-            and (e == "" or _stamp(e) == e)
-            and isinstance(n, str)
-            and (n == "" or REC_RE.fullmatch(n))
-        )
-        pend = {}
-        for name, val in (p if isinstance(p, dict) else {}).items():
-            if (
-                REC_RE.fullmatch(name)
-                and isinstance(val, list)
-                and len(val) == 2
-                and isinstance(val[0], str)
-                and _stamp(val[0]) == val[0]
-                and isinstance(val[1], list)
-                and all(isinstance(i, str) and DOC_RE.fullmatch(i) for i in val[1])
-            ):
-                pend[name] = val
-        out[k] = {
-            "e": e if ok else "",
-            "n": n if ok else "",
-            "p": dict(list(pend.items())[:MAX_PENDING]),
-            **({"d": t} if isinstance(t, str) and TOKEN_RE.fullmatch(t) else {}),
-        }
+        if isinstance(k, str) and conn.EXT_RE.fullmatch(k) and isinstance(v, dict):
+            out[k] = _organizer_place(v)
     pos = d.get("p")
     return {"p": pos if isinstance(pos, int) and not isinstance(pos, bool) else 0, "o": out}
 
@@ -227,7 +216,7 @@ def _cursor(raw) -> dict:
 # ---- the connector ---------------------------------------------------------------------------
 
 
-class Meet:
+class Meet(conn_google.GoogleGroupHooks):
     kind = "gmeet"
 
     def __init__(self, cfg: dict):
@@ -242,20 +231,6 @@ class Meet:
 
     def hosts(self) -> tuple[str, ...]:
         return HOSTS
-
-    # -- the helper's hooks
-
-    def auth(self, secret: bytes, http) -> dict[str, str]:
-        return self.g.auth(secret, http)
-
-    def limited(self, status: int, body: bytes) -> bool:
-        return conn_google.limited(status, body)
-
-    def members(self, http) -> list[tuple[str, str]]:
-        return self.g.members(http)
-
-    def identities(self, http) -> list[tuple[str, str, str]]:
-        return self.g.identities(http)
 
     # -- calls (each as the organizer, with the one scope that call needs)
 
@@ -273,7 +248,7 @@ class Meet:
         out: list[dict] = []
         token = None
         for _ in range(MAX_PAGES):
-            d = _obj(fetch({**q, **({"pageToken": token} if token else {})}))
+            d = json_object(fetch({**q, **({"pageToken": token} if token else {})}))
             rows = d.get(key, [])
             if not isinstance(rows, list) or not all(isinstance(x, dict) for x in rows):
                 raise SyncError("bad_answer")
@@ -296,7 +271,7 @@ class Meet:
         """The organizer's records that ended within the horizon, by (end, name)."""
         oid, email = org
         if oid not in self._rec_memo:
-            since = _stamp((_now(http) - self.horizon).isoformat())
+            since = _stamp((http_now(http) - self.horizon).isoformat())
             rows: dict[str, dict] = {}
             for d in self._all(
                 lambda q: self._meet(http, email, "conferenceRecords", q),
@@ -320,7 +295,7 @@ class Meet:
         """The Doc as the organizer sees it, or None unless it is a Google Doc, not trashed, with
         exactly one owner, the organizer. A Doc the organizer cannot read is not theirs."""
         try:
-            d = _obj(
+            d = json_object(
                 self._drive(
                     http,
                     email,
@@ -352,7 +327,7 @@ class Meet:
             "link": link if link.startswith("https://") else "",
         }
 
-    def _artifacts(self, http, email: str, record: str, path: str, key: str, kind: str):
+    def _artifacts(self, http, email: str, record: str, *, path: str, key: str, kind: str):
         """`(ready Doc ids, any artifact seen, any still open)` of one artifact list."""
         try:
             rows = self._all(
@@ -376,7 +351,7 @@ class Meet:
         if not space:
             return ""
         try:
-            code = _obj(self._meet(http, email, space)).get("meetingCode")
+            code = json_object(self._meet(http, email, space)).get("meetingCode")
         except NotFound, Denied:
             return ""
         return code if isinstance(code, str) and CODE_RE.fullmatch(code) else ""
@@ -390,16 +365,18 @@ class Meet:
         if (oid, row["name"]) in self._res_memo:
             return self._res_memo[oid, row["name"]]
         found, seen, opened = self._artifacts(
-            http, email, row["name"], "transcripts", "transcripts", "transcript"
+            http, email, row["name"], path="transcripts", key="transcripts", kind="transcript"
         )
         if self.notes:
-            more = self._artifacts(http, email, row["name"], "smartNotes", "smartNotes", "notes")
+            more = self._artifacts(
+                http, email, row["name"], path="smartNotes", key="smartNotes", kind="notes"
+            )
             found, seen, opened = found + more[0], seen or more[1], opened or more[2]
         docs = []
         for doc, kind in found:
             if (meta := self._verify(http, email, doc)) is not None:
                 docs.append({"id": doc, "kind": kind, "name": meta["name"], "link": meta["link"]})
-        age = _now(http) - _when(row["end"])
+        age = http_now(http) - _when(row["end"])
         final = age > timedelta(days=PENDING_DAYS) or (not opened and (seen or age > GRACE))
         code = self._code(http, email, row["space"]) if docs else ""
         entry = {
@@ -485,7 +462,7 @@ class Meet:
         ):
             if (who := conn_gdrive.Drive._reader(self, snap, p)) is not None:  # noqa: SLF001
                 readers.add(who)
-        digest = hashlib.blake2b("\0".join(sorted(readers)).encode(), digest_size=16).hexdigest()
+        digest = digest_of(*sorted(readers))
         if digest == etag:
             raise conn.Unchanged
         return conn.Acl(scope, frozenset(readers), False, digest)
@@ -514,13 +491,7 @@ class Meet:
     def _step(self, http, org: tuple[str, str], ost: dict, limit: int):
         out: list[conn.Change] = []
         if "d" not in ost:  # the token comes BEFORE the listing, so a change in between is replayed
-            ost["d"] = _tok(
-                _obj(
-                    self._drive(
-                        http, org[1], "changes/startPageToken", {"supportsAllDrives": "true"}
-                    )
-                ).get("startPageToken")
-            )
+            ost["d"] = self._start_token(http, org[1])
         if not self._records_step(http, org, ost, limit, out):
             return list({c.key: c for c in out}.values()), False
         done = self._drive_step(http, org, ost, max(limit - len(out), 1), out)
@@ -530,9 +501,25 @@ class Meet:
     def _change(doc: str, deleted: bool = False, updated: str = "") -> conn.Change:
         return conn.Change(f"doc:{doc}", f"doc:{doc}", deleted=deleted, updated=updated)
 
+    def _start_token(self, http, email: str) -> str:
+        """The Drive changes token for "now" (the next call lists what changes after it)."""
+        answer = self._drive(http, email, "changes/startPageToken", {"supportsAllDrives": "true"})
+        return _tok(json_object(answer).get("startPageToken"))
+
     def _records_step(self, http, org, ost: dict, limit: int, out: list) -> bool:
         """Pending records again, then the records after the keyset, in (end, name) order, while a
         page holds them. False: more are left, the cursor stays on the last one handed out."""
+        if not self._pending_step(http, org, ost, out, limit):
+            return False
+        if not self._new_records_step(http, org, ost, out, limit):
+            return False
+        pend = ost["p"]
+        for name in sorted(pend, key=lambda n: (pend[n][0], n))[: max(len(pend) - MAX_PENDING, 0)]:
+            del pend[name]  # shortcut: the oldest pending record is let go past 200
+        return True
+
+    def _pending_step(self, http, org, ost: dict, out: list, limit: int) -> bool:
+        """Pending records again: the Docs that became ready since. False: the page is full."""
         by = {r["name"]: r for r in self._recs(http, org)}
         pend = ost["p"]
         for name in sorted(pend, key=lambda n: (pend[n][0], n)):
@@ -549,7 +536,12 @@ class Meet:
                 del pend[name]
             else:
                 pend[name] = [pend[name][0], [*pend[name][1], *(d["id"] for d in new)]]
-        for row in by.values():
+        return True
+
+    def _new_records_step(self, http, org, ost: dict, out: list, limit: int) -> bool:
+        """The records after the keyset, in (end, name) order. False: the page is full."""
+        pend = ost["p"]
+        for row in self._recs(http, org):
             if (row["end"], row["name"]) <= (ost["e"], ost["n"]):
                 continue
             ent = self._resolve(http, org, row)
@@ -559,8 +551,6 @@ class Meet:
             ost["e"], ost["n"] = row["end"], row["name"]
             if not ent["final"]:
                 pend[row["name"]] = [row["end"], [d["id"] for d in ent["docs"]]]
-        for name in sorted(pend, key=lambda n: (pend[n][0], n))[: max(len(pend) - MAX_PENDING, 0)]:
-            del pend[name]  # shortcut: the oldest pending record is let go past 200
         return True
 
     def _drive_step(self, http, org, ost: dict, limit: int, out: list) -> bool:
@@ -568,7 +558,7 @@ class Meet:
         email = org[1]
         mirrored = {d["id"] for d in self._org_docs(http, org)}
         try:
-            d = _obj(
+            d = json_object(
                 self._drive(
                     http,
                     email,
@@ -586,17 +576,20 @@ class Meet:
         except Denied as e:
             if e.reason != "rejected":
                 raise
-            ost["d"] = _tok(
-                _obj(
-                    self._drive(
-                        http, email, "changes/startPageToken", {"supportsAllDrives": "true"}
-                    )
-                ).get("startPageToken")
-            )  # a refused token: start over
+            ost["d"] = self._start_token(http, email)  # a refused token: start over
             return True
         rows = d.get("changes", [])
         if not isinstance(rows, list):
             raise SyncError("bad_answer")
+        self._mirrored_changes(rows, mirrored, out)
+        if d.get("nextPageToken"):
+            ost["d"] = _tok(d["nextPageToken"])
+            return False
+        ost["d"] = _tok(d.get("newStartPageToken"))
+        return True
+
+    def _mirrored_changes(self, rows: list, mirrored: set[str], out: list) -> None:
+        """Add a change for each row of the Drive changes page that is a mirrored Doc."""
         for c in rows:
             fid = c.get("fileId") if isinstance(c, dict) else None
             if not (isinstance(fid, str) and fid in mirrored):
@@ -608,11 +601,6 @@ class Meet:
             else:
                 _DEAD.discard((self.cid, fid))
                 out.append(self._change(fid, updated=_stamp(f.get("modifiedTime"))))
-        if d.get("nextPageToken"):
-            ost["d"] = _tok(d["nextPageToken"])
-            return False
-        ost["d"] = _tok(d.get("newStartPageToken"))
-        return True
 
     # -- one item
 
