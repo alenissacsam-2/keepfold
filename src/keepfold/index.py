@@ -812,6 +812,18 @@ class Index:
         self._fresh()
         return self._stream(kinds)
 
+    def folded(self, name: str, kind: str, parse) -> dict[str, Any]:
+        """id -> `parse(title, body)` for this view's pages of `kind` where it is not None, a fold
+        over the bodies of that kind. Kept per page in the store (`IndexStore.folded`): a page
+        added, changed or forgotten costs one parse, not a walk over every body. A copy of the
+        page tables (`semantic.fill_later`'s) or a closed view walks its own pages instead."""
+        if self._ok() and "_notes" not in self._over:
+            self._fresh()
+            return {i: v for i, v in self._store.folded(name, kind, parse).items()
+                    if i in self._view}
+        return {i: v for i, n in self.iter_notes((kind,))
+                if (v := parse(n["title"], n["body"])) is not None}
+
     def _stream(self, kinds):
         rows = self._view
         for id, body in self._store.iter_bodies(kinds):

@@ -16,6 +16,7 @@ one a plan (RR-19).
 from __future__ import annotations
 
 import re
+import time as clock
 from datetime import UTC, date, datetime, time, timedelta
 
 from keepfold import flags, levels
@@ -461,9 +462,29 @@ def exam_concepts(vault, catalog, today: str) -> set[str]:
             for c in _weights(catalog, a["tests"])}
 
 
-def current_states(vault, today: str, catalog=None, events=None,
+_KEPT: dict = {}  # vault root -> ((today, gen), made at, the answer): `current_states(keep=)`
+
+
+def current_states(vault, today: str, catalog=None, events=None, keep=None,
                    ) -> tuple[dict[str, ConceptState], dict]:
-    """The one "current states" path: levels.replay with exam-aware retention as of `today`."""
+    """The one "current states" path: levels.replay with exam-aware retention as of `today`.
+
+    `keep` = (gen, ttl_s), for the server's every-call refresh (R71 B8: the fold's own stat
+    walks over the event files and the copy of every state cost 35 ms of every call at 20k
+    pages): while `gen` (the caller's cue that something this process wrote moved: its vault
+    writes and appended events) and `today` are the same and `ttl_s` has not passed, the last
+    answer is returned as it is. An edit made outside this process shows after `ttl_s`, as an
+    outside edit of a page does (RESCAN_S). The kept answer is shared: read it, never change it.
+    With `events` nothing is kept (the caller's events are the input)."""
+    if keep is not None and events is None:
+        gen, ttl = keep
+        want, hit = (today, gen), _KEPT.get(vault.root)
+        if hit is not None and hit[0] == want and clock.monotonic() - hit[1] < ttl:
+            return hit[2]
+        made = clock.monotonic()  # before the fold: a write during it shows next time
+        out = current_states(vault, today, catalog)
+        _KEPT[vault.root] = (want, made, out)
+        return out
     catalog = Catalog.load(vault) if catalog is None else catalog
     return levels.replay(vault, today=today, events=events,
                          high_retention=exam_concepts(vault, catalog, today))

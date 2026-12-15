@@ -60,7 +60,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import NamedTuple
 
-from keepfold import ann, graph, quarantine, seams, translit, vecmap, vecstore
+from keepfold import ann, callgate, graph, quarantine, seams, translit, vecmap, vecstore
 from keepfold._lazynp import lazy_np
 from keepfold.events import local_day
 from keepfold.index import (
@@ -1060,17 +1060,31 @@ def older_versions(index: Index) -> frozenset[str]:
     """RR-18: imported pages a newer import of the same file replaced: the same `Source:`
     label, `From:` origin and title on the header line (sources.HEADER) and an older Date
     (`x-2` is newer than `x` on the same day). A read-time fold, kept while no page changes
-    (`Index.memo`); nothing is stored."""
+    (`Index.memo`) and, across changes, per page (R71 B8: `Index.folded` parses a page that was
+    added or changed, not every resource body); nothing is stored."""
     return index.memo("older_versions", lambda: _older_versions(index))
 
 
-def _older_versions(index: Index) -> frozenset[str]:
+def _import_header(title: str, body: str):
+    """((source label, origin, title), date) of a resource whose header line names its origin."""
     from keepfold.sources import HEADER  # lazy: sources pulls in the import machinery
+    if (m := HEADER.search(body[:2000])) and m.group(3):
+        return (m.group(1), m.group(3), title), m.group(2)
+
+
+def _older_versions(index: Index) -> frozenset[str]:
+    groups: dict[tuple, list] = {}
+    for id, (key, day) in index.folded("older_versions", "resource", _import_header).items():
+        groups.setdefault(key, []).append((day, len(id), id))
+    return frozenset(i for g in groups.values() for *_, i in sorted(g)[:-1])
+
+
+def _older_versions_walk(index: Index) -> frozenset[str]:
+    """`_older_versions` by the plain walk over every resource body: what the tests compare to."""
     groups: dict[tuple, list] = {}
     for id, n in index.iter_notes(("resource",)):
-        if (m := HEADER.search(n["body"][:2000])) and m.group(3):
-            groups.setdefault((m.group(1), m.group(3), n["title"]), []).append(
-                (m.group(2), len(id), id))
+        if (h := _import_header(n["title"], n["body"])) is not None:
+            groups.setdefault(h[0], []).append((h[1], len(id), id))
     return frozenset(i for g in groups.values() for *_, i in sorted(g)[:-1])
 
 
@@ -1262,7 +1276,7 @@ def _pages(index: Index) -> dict[str, tuple]:
     must not change it)."""
     return index.memo("pages", lambda: {
         id: (index._rel(p), *index._stats[p])  # not relative_to: most of a warm query
-        for p, id in index._ids.items() if id in index._notes})
+        for p, id in callgate.paced(index._ids.items()) if id in index._notes})
 
 
 # The cache: page id -> (manifest (path, mtime_ns, size), full (every chunk built), chunk
@@ -1554,18 +1568,20 @@ def _newest(index: Index, pages: dict, i: str) -> tuple[str, int]:
 def _vectors(index: Index, embed, dim: int, pages: dict, st, cache: dict, stack, con, budget,
              save_every, progress, heads, only, save: bool, newest: bool, key, out=None):
     save = save and con is not None
-    gone = [i for i, e in cache.items() if pages.get(i) != e[0]]  # went, changed or private now
-    for i in gone:
+    gone = [i for i, e in callgate.paced(cache.items()) if pages.get(i) != e[0]]  # went, changed
+    for i in gone:  # or private now
         del cache[i]
     dirty, changed = bool(gone), set()
-    todo = [i for i in pages if i not in cache and (only is None or i in only)]
-    if newest:
-        todo.sort(key=lambda i: _newest(index, pages, i), reverse=True)
+    todo = [i for i in callgate.paced(pages) if i not in cache and (only is None or i in only)]
+    if newest:  # the keys first, a rest for a running tool call every few pages (R71 B8)
+        order = {i: _newest(index, pages, i) for i in callgate.paced(todo, 4)}
+        todo.sort(key=order.__getitem__, reverse=True)
     t0 = last = time.monotonic()
     step = BATCH if heads is None else TAIL_BATCH
     for s in range(0, len(todo), step):
         if heads is not None and time.monotonic() - t0 >= heads:
             break
+        callgate.yield_now()  # the fill thread only: rests while a tool call runs
         batch = todo[s:s + step]
         vecs = _embed(embed, [_text(index._notes[i]) for i in batch])  # outside a transaction
         for i, v in zip(batch, vecs, strict=True):
@@ -1576,7 +1592,7 @@ def _vectors(index: Index, embed, dim: int, pages: dict, st, cache: dict, stack,
             _save(con, cache, changed, gone)  # one short transaction: a stop resumes from here
             changed, gone = set(), []
             last = time.monotonic()
-    pending = [i for i in pages if i in cache and not cache[i][1]]
+    pending = [i for i in callgate.paced(pages) if i in cache and not cache[i][1]]
     work = {}
     if progress:  # counted up front only for the CLI build
         lazy, total = index.lazy_bodies, -sum(len(cache[i][2]) for i in pending)
@@ -1587,7 +1603,7 @@ def _vectors(index: Index, embed, dim: int, pages: dict, st, cache: dict, stack,
                 work[i] = chunks
     t0 = last = time.monotonic()
     done, step = 0, (BATCH if budget is None else TAIL_BATCH)
-    for i in pending:
+    for i in callgate.paced(pending, 8):
         meta, _, have, vecs = cache[i]
         built = set(have.tolist())
         rest = [c for c in work.pop(i, None) or _chunks(index._notes[i]) if c[0] not in built]
@@ -1595,6 +1611,7 @@ def _vectors(index: Index, embed, dim: int, pages: dict, st, cache: dict, stack,
             cache[i], dirty = (meta, True, have, vecs), True
             changed.add(i)
         while rest and (budget is None or time.monotonic() - t0 < budget):
+            callgate.yield_now()
             part, rest = rest[:step], rest[step:]
             have = np.concatenate([have, np.array([s for s, _ in part], np.int32)])
             vecs = np.concatenate([vecs, _embed(embed, [t for _, t in part])])
@@ -1719,7 +1736,7 @@ def fill_later(index: Index, embed, dim: int) -> threading.Thread | None:
 
 def _fill(index: Index, embed, dim: int) -> None:
     try:
-        with background():
+        with background(), callgate.background():  # R71 B8: rests while a tool call runs
             vectors(index, embed, dim, save_every=FILL_SAVE_S, newest=True, keep=False)
     except Exception as e:  # noqa: BLE001  (the next search starts it again; the type only)
         log.warning("background embedding stopped: %s", type(e).__name__)

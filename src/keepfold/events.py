@@ -208,6 +208,12 @@ _LAST_ID: int = 0
 _ID_LOCK = threading.Lock()
 
 
+def appended() -> int:
+    """A number that moves with every event this process appends (any log): a cheap cue that
+    a kept fold of the log is out of date (`planner.current_states(keep=...)`)."""
+    return _LAST_ID
+
+
 def _stat_key(st: os.stat_result) -> tuple[int, int, int]:
     return st.st_ino, st.st_mtime_ns, st.st_size
 

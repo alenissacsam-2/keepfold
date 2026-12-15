@@ -35,7 +35,7 @@ import time
 from collections import OrderedDict
 from typing import Any, NamedTuple
 
-from keepfold import index_cols
+from keepfold import callgate, index_cols
 from keepfold._lazynp import lazy_np
 
 np: Any = lazy_np(globals())
@@ -716,6 +716,7 @@ class Hot:
                 if stop is not None and stop.is_set():
                     return "skip"
                 time.sleep(0.001)  # the GIL goes to a tool call between chunks
+                callgate.yield_now()  # and stays with it while one runs (R71 B8)
             r = np.concatenate(rows) if rows else np.zeros(0, np.int64)
             s = np.concatenate(scores) if scores else np.zeros(0)
             o = np.argsort(r, kind="stable")
@@ -748,7 +749,7 @@ class Hot:
         d = np.zeros(top + 1, np.uint32)
         cur = con.execute("SELECT id, sz FROM fts_docsize ORDER BY id")
         while chunk := cur.fetchmany(20000):
-            for rid, sz in chunk:
+            for rid, sz in callgate.paced(chunk, 500):  # R71 B8: rests for a running call
                 d[rid] = varint_sums(sz)
             if stop is not None and stop.is_set():
                 return None
