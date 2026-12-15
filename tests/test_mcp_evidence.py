@@ -151,7 +151,8 @@ def test_a_possessed_head_counts_at_three_letters(vault):
     assert 'No page has "cat"' in c.keepfold_recall("what is my cat's name")["next"]
     assert "searched" not in c.keepfold_recall("what is my dog's name")
     assert "searched" not in c.keepfold_recall("how many days ago did I buy a smoker")
-    assert 'No page has "buy"' not in c.keepfold_recall("how many days ago did I buy a lathe")["next"]
+    lathe = c.keepfold_recall("how many days ago did I buy a lathe")
+    assert 'No page has "buy"' not in lathe["next"]
 
 
 def test_a_possessed_head_in_a_long_question_does_not_end_the_escapes(vault):
@@ -193,7 +194,7 @@ def test_a_hindi_possessed_head_in_no_page_is_weak(vault):
 def test_a_stopword_after_my_is_not_a_head(vault):
     """"four" (a numeral) and "own" are not content words, so "my four road trips" has no
     head to be missing: the road-trip pages answer it."""
-    c = _padded(vault, {"trips": "Road trips: 120 miles to Lisbon, 340 miles to Porto, distance total.",
+    c = _padded(vault, {"trips": "Road trips: 120 miles to Lisbon, 340 miles to Porto, total.",
                         "trips2": "Another road trip covered distance of 90 miles."})
     q = "what is the total distance I covered in my four road trips"
     assert "searched" not in c.keepfold_recall(q)

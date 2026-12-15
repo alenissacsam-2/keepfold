@@ -1957,8 +1957,9 @@ def _capitalised(query: str) -> set[str]:
 ML_QUESTION = re.compile("^(?:എന്ത|എവിട|എപ്പോ|എത്ര|ഏത)|ാമോ$")
 ML_LIST = frozenset((normalize_for_search("എന്നിവ"),))
 # first-person possessives: the word after one is what the question is about (R1)
-POSS = frozenset(normalize_for_search(w) for w in "my mera meri mere ente मेरा मेरी मेरे എന്റെ".split())
-POSS_MAXW = 5  # fitted on the MemLife dev split: 95 of the 96 S5 questions have at most 5 content words
+POSS = frozenset(normalize_for_search(w)
+                  for w in "my mera meri mere ente मेरा मेरी मेरे എന്റെ".split())
+POSS_MAXW = 5  # fitted on MemLife dev: 95 of the 96 S5 questions have at most 5 content words
 
 
 def _frame(w: str) -> bool:
@@ -1973,7 +1974,8 @@ def _poss_heads(query: str, words: list[str]) -> tuple[list[str], list[str]]:
     passport), and the 1-2 Han characters after 我的 up to the next 的 ("我的护照到期日": 护照).
     The next token alone is no head: "my four road trips", "my own" have none."""
     toks = WORD_RE.findall(normalize_for_search(query.lower()))
-    latin = [t for a, t in zip(toks, toks[1:]) if a in POSS and t in words and not _frame(t)]
+    latin = [t for a, t in zip(toks, toks[1:], strict=False)
+             if a in POSS and t in words and not _frame(t)]
     han = [h for run in HAN_RE.findall(han_fold(query)) for j in range(len(run))
            if run.startswith("我的", j) and (h := run[j + 2:].split("的")[0][:2])]
     return latin, han
