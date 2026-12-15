@@ -53,6 +53,8 @@ DB_FILE = "index.db"
 RACY_NS = 2_000_000_000  # git's racily-clean rule: a stat this close to the scan may hide an edit
 BATCH = 500  # pages a bulk sync commits at once (each page still lands whole)
 PARALLEL_MIN = 500  # pages to (re)parse before a sync uses worker processes (tests lower it)
+FLUSH = 1000  # pages whose search rows a full build writes with one `executemany` each
+BUILD_CACHE = -262144  # `PRAGMA cache_size` (KiB, 256 MB) during a full build
 GONE_KEEP = 10_000  # tombstones kept for other processes
 MMAP_BYTES = 1 << 30  # reads of the file map it (no copy per page): a broad match reads thousands
 OPEN, PRIVATE, HIDDEN = 0, 1, 2  # pages.state: text kept, own `private: true`, hidden by a parent
@@ -455,6 +457,9 @@ class IndexStore:
         # page writes in `hot_chg` and `recent` (read when it begins, under the write lock)
         self.hot = hot.Hot(self)
         self._hot_armed = False
+        self._building = False  # a full build is under way (R71 B5)
+        self._bulk: dict[str, list] | None = None  # sql -> rows queued by the open `_write`
+        self._bulk_n = 0
         self._dirs = [(d, k) for k in Vault.KIND_DIRS for d in Vault.dirs(k)]
 
     # ---- the connection -------------------------------------------------------------
@@ -1007,27 +1012,41 @@ class IndexStore:
 
     def _index_row(self, sfx: str, rowid: int, id: str, kind: str, body: str, d: Derived) -> None:
         """An open page's `derived`, `fts`, `phon` and `phw` rows in the tables under `sfx`."""
-        c = self.db
         same = (d.raw[0], d.raw[1], d.raw[2], body, d.raw[3])
         dc = d.cols
         row = [None if a == b else a for a, b in zip((dc[0], dc[1], dc[2], dc[3], dc[6]),
                                                      same, strict=True)]
         row += [dc[4] or None, dc[5] or None]
         if any(x is not None for x in row):
-            c.execute(f"INSERT INTO derived{sfx} VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (rowid, *row))
+            self._ex(f"INSERT INTO derived{sfx} VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (rowid, *row))
         # what the view will serve for this row: `_unindex` deletes it back by those values
-        c.execute(f"INSERT INTO fts{sfx}({', '.join(_VIEW_COLS)}) VALUES "
-                  f"({', '.join('?' * len(_VIEW_COLS))})",
-                  (rowid, id, kind, *dc[:4], dc[4] or None, dc[5] or None, dc[6]))
+        self._ex(f"INSERT INTO fts{sfx}({', '.join(_VIEW_COLS)}) VALUES "
+                 f"({', '.join('?' * len(_VIEW_COLS))})",
+                 (rowid, id, kind, *dc[:4], dc[4] or None, dc[5] or None, dc[6]))
         if sfx == "" and self._hot_armed:  # the same row, for the hot postings' overlay
-            c.execute("INSERT INTO recent(rowid, title, aliases, headings, body, hnames, hbody, "
-                      "summary) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                      (rowid, *dc[:4], dc[4] or None, dc[5] or None, dc[6]))
-        c.execute(f"INSERT INTO phon{sfx}(rowid, id, names, body, latin) VALUES (?, ?, ?, ?, ?)",
-                  (rowid, id, *d.phon))
+            self._ex("INSERT INTO recent(rowid, title, aliases, headings, body, hnames, hbody, "
+                     "summary) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                     (rowid, *dc[:4], dc[4] or None, dc[5] or None, dc[6]))
+        self._ex(f"INSERT INTO phon{sfx}(rowid, id, names, body, latin) VALUES (?, ?, ?, ?, ?)",
+                 (rowid, id, *d.phon))
         if d.words:
-            c.execute(f"INSERT INTO phw{sfx}(rowid, id, words) VALUES (?, ?, ?)",
-                      (rowid, id, d.words))
+            self._ex(f"INSERT INTO phw{sfx}(rowid, id, words) VALUES (?, ?, ?)",
+                     (rowid, id, d.words))
+
+    def _ex(self, sql: str, args: tuple) -> None:
+        """One row write: queued while a full build's `_write` is open, else done now."""
+        if self._bulk is None:
+            self.db.execute(sql, args)
+        else:
+            self._bulk.setdefault(sql, []).append(args)
+
+    def _flush(self) -> None:
+        """The queued rows, one `executemany` per statement, in the order they were queued."""
+        if self._bulk:
+            for sql, rows in self._bulk.items():
+                self.db.executemany(sql, rows)
+            self._bulk.clear()
+        self._bulk_n = 0
 
     def _put_page(self, rel: str, kind: str, mtime_ns: int, size: int, note: Note, state: int,
                   confirmed: int = 1, hash: bytes | None = None, derived: Derived | None = None,
@@ -1045,6 +1064,7 @@ class IndexStore:
             if len(rows) > (old is not None):
                 raise _Clash(note.id)  # another file holds this id
             if old is not None:
+                self._flush()  # `_unindex` and the deletes below read the tables as they are
                 self._lost_text |= old[2] == OPEN and state != OPEN
                 self._rewrote = True
                 if reindex:
@@ -1085,7 +1105,7 @@ class IndexStore:
             if old is not None:
                 self._del_derived(rowid)
             if self._hot_armed:
-                c.execute("INSERT INTO hot_chg VALUES (?, ?)", (rowid, gen))
+                self._ex("INSERT INTO hot_chg VALUES (?, ?)", (rowid, gen))
             self._pend_files[rel] = (note.id, mtime_ns, size)
             self._pend_rid[rowid] = note.id
             if d is None:
@@ -1094,10 +1114,10 @@ class IndexStore:
             self._index_row("", rowid, note.id, kind, note.body, d)
             if self._folding(rowid):
                 self._index_row(NEW, rowid, note.id, kind, note.body, d)
-            c.execute("INSERT OR REPLACE INTO nodes VALUES (?, ?, ?)", (note.id, kind, d.raw[0]))
+            self._ex("INSERT OR REPLACE INTO nodes VALUES (?, ?, ?)", (note.id, kind, d.raw[0]))
             if d.edges:
-                c.executemany("INSERT INTO edges VALUES (?, ?, ?)",
-                              [(note.id, t, key) for t, key in d.edges])
+                for e in d.edges:
+                    self._ex("INSERT INTO edges VALUES (?, ?, ?)", (note.id, *e))
             self._pending[note.id] = (OPEN, self._row(note.id, kind, d.raw[0], fields, note.body))
             return rowid
 
@@ -1105,6 +1125,7 @@ class IndexStore:
         """Remove the page held at `rel` from every table, with FTS5 secure-delete (forget
         calls this, F2); a tombstone tells other processes. Returns its id, or None."""
         with self._tx():
+            self._flush()
             old = self.db.execute("SELECT rowid, id, state FROM pages WHERE rel = ?",
                                   (rel,)).fetchone()
             if old is None:
@@ -1730,30 +1751,41 @@ class IndexStore:
 
             warm([t[2] for t in todo
                   if snap is None or f"{t[2].parent.name}/{t[2].name}" not in snap])
-        gone_hiding = False
-        if drops:
-            with self._tx():
-                for rel in drops:
-                    row = db.execute("SELECT kind FROM pages WHERE rel = ?", (rel,)).fetchone()
-                    gone_hiding |= row is not None and row[0] in HIDING_KINDS
-                    if (i := self._drop_page(rel)) is not None:
-                        changed.add(i)
-        # The pages that decide what is hidden go first, so no hidden page is ever written with
-        # its text (it would linger in the WAL): flagged domains, areas and concepts, mistakes.
-        first = [t for t in todo if t[1] in HIDING_KINDS]
-        preps = self._prepare_items(first, start, snap, errors)
-        # no other kind is ever hidden (planner.hidden names domains, areas, concepts, mistakes)
-        hidden = self._hidden_with(catalog, preps, {t[0] for t in first} | set(drops)) \
-            if first else set()
-        self._write(preps, hidden, changed)
-        rest = [t for t in todo if t[1] not in HIDING_KINDS]
-        if snap is None and len(rest) >= PARALLEL_MIN:
-            rest = self._build_parallel(rest, start, errors, hidden, changed)
-        for i in range(0, len(rest), BATCH):
-            self._write(self._prepare_items(rest[i:i + BATCH], start, snap, errors), hidden,
-                        changed)
-        if full or first or gone_hiding:
-            changed |= self._settle_hidden(catalog)
+        big = full and len(todo) > 32  # a full build, not a refresh: a big page cache, batched rows
+        prev = db.execute("PRAGMA cache_size").fetchone()[0]
+        if big:
+            db.execute(f"PRAGMA cache_size={BUILD_CACHE}")
+            self._building = True
+        try:
+            gone_hiding = False
+            if drops:
+                with self._tx():
+                    for rel in drops:
+                        row = db.execute("SELECT kind FROM pages WHERE rel = ?", (rel,)).fetchone()
+                        gone_hiding |= row is not None and row[0] in HIDING_KINDS
+                        if (i := self._drop_page(rel)) is not None:
+                            changed.add(i)
+            # The pages that decide what is hidden go first, so no hidden page is ever written with
+            # its text (it would linger in the WAL): flagged domains, areas and concepts, mistakes.
+            first = [t for t in todo if t[1] in HIDING_KINDS]
+            preps = self._prepare_items(first, start, snap, errors)
+            # no other kind is ever hidden (planner.hidden names domains, areas, concepts, mistakes)
+            hidden = self._hidden_with(catalog, preps, {t[0] for t in first} | set(drops)) \
+                if first else set()
+            self._write(preps, hidden, changed)
+            rest = [t for t in todo if t[1] not in HIDING_KINDS]
+            if snap is None and len(rest) >= PARALLEL_MIN:
+                rest = self._build_parallel(rest, start, errors, hidden, changed)
+            for i in range(0, len(rest), BATCH):
+                self._write(self._prepare_items(rest[i:i + BATCH], start, snap, errors), hidden,
+                            changed)
+            if full or first or gone_hiding:
+                changed |= self._settle_hidden(catalog)
+        finally:
+            if big:
+                self._building = False
+                with contextlib.suppress(sqlite3.Error):
+                    db.execute(f"PRAGMA cache_size={prev}")
         if full and self._meta("complete") != "1":
             with self._tx():
                 self._set_meta("complete", "1")
@@ -1902,22 +1934,34 @@ class IndexStore:
         if not preps:
             return
         with self._tx():
-            for prep, item in preps:
-                rel = item[0]
-                if prep is None:  # a page that stopped parsing leaves the index, as today
-                    if (id := self._drop_page(rel)) is not None:
-                        changed.add(id)
-                    continue
-                try:
-                    self._put_page(rel, prep.kind, prep.mtime_ns, prep.size, prep.note,
-                                   self._state_of(prep, hidden), prep.confirmed, prep.hash,
-                                   prep.derived)
-                except _Clash:
-                    log.warning("two files share an id; the second is not indexed")
-                    self._bad[rel] = (prep.mtime_ns, prep.size)
-                    continue
-                self._bad.pop(rel, None)
-                changed.add(prep.note.id)
+            self._bulk = {} if self._building else None  # R71 B5: the build's rows go in batches
+            self._bulk_n = 0
+            try:
+                self._write_all(preps, hidden, changed)
+                self._flush()
+            finally:
+                self._bulk = None
+
+    def _write_all(self, preps, hidden: set[str], changed: set[str]) -> None:
+        for prep, item in preps:
+            rel = item[0]
+            if prep is None:  # a page that stopped parsing leaves the index, as today
+                if (id := self._drop_page(rel)) is not None:
+                    changed.add(id)
+                continue
+            try:
+                self._put_page(rel, prep.kind, prep.mtime_ns, prep.size, prep.note,
+                               self._state_of(prep, hidden), prep.confirmed, prep.hash,
+                               prep.derived)
+            except _Clash:
+                log.warning("two files share an id; the second is not indexed")
+                self._bad[rel] = (prep.mtime_ns, prep.size)
+                continue
+            self._bad.pop(rel, None)
+            changed.add(prep.note.id)
+            self._bulk_n += 1
+            if self._bulk_n >= FLUSH:
+                self._flush()
 
     def _load_snapshot(self) -> dict | None:
         """`.keepfold/index-snapshot.json`'s files (schema 1) for the one-time import; None
