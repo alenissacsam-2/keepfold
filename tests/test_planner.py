@@ -32,7 +32,8 @@ def v(tmp_path, monkeypatch):
     # Days follow UTC in tests so the expected dates do not depend on the machine's zone.
     utc_day = lambda ts, tz=None: _local_day(ts, UTC)  # noqa: E731
     monkeypatch.setattr(events, "local_day", utc_day)
-    monkeypatch.setattr(planner, "local_day", utc_day)
+    monkeypatch.setattr("keepfold.planner.daily.local_day", utc_day)
+    monkeypatch.setattr("keepfold.planner.practice.local_day", utc_day)
     root = tmp_path / "vault"
     shutil.copytree(FIXTURES / "vault_mini", root)
     return Vault(root)
