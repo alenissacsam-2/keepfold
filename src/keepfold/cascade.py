@@ -12,13 +12,21 @@ Premises and what rests on them:
   dropped (`names`), and the plans a loaded model guessed when the line changed (`guess`,
   recorded with RULE as review.collision's guesses are).
 
-Light: never imports keepfold.semantic, so prime.served_claims (the prime hook) may call it.
+- chat pages (`chat_pages`, read when the question is known): a line the user said that holds a
+  date or a name a later line of theirs dropped ("I now leave on July 11" after "I will travel on
+  3 July") rests on it, so the page it is on is flagged "[[<the change's page>]] changed it".
+
+Light: never imports keepfold.semantic, so prime.served_claims (the prime hook) may call it. The
+chat-page fold imports keepfold.implicit and keepfold.origin inside its functions only.
 """
 
 from __future__ import annotations
 
+import functools
 import re
 import sys
+from collections import defaultdict
+from typing import NamedTuple
 
 # the version of `guess`'s rule, recorded with each guess (change.rests.rule); `pages` trusts
 # only guesses of this version
@@ -314,3 +322,293 @@ def line(flag: tuple[str, str] | None) -> str:
     if not flag:
         return ""
     return f" (ask) {flag[0]}" + (f": {flag[1]}" if flag[1] else "")
+
+
+# ---- chat pages: what the user's own lines say changed ------------------------------------------
+# The chat import writes "My turns only" pages of kind `resource`, with no claim rows or links, so
+# nothing above reads them. A pure fold over those pages' dated sentences (a question or a line
+# over MAX_SENTENCE characters is none): a *change* is a line, said for the first time, with an
+# update word (implicit.is_update) and a date or a name; it changes an earlier line of the same
+# subject that gave another date (a *gone* one) or, with no dates, another name; a *dependent* is
+# a line said before the change that says the gone date or the dropped name, or (a date pair) any
+# date and a subject word of the pair. A change a later line on its subject takes back (the old
+# value said again) is none. Nothing is stored; the sentence facts are kept by text.
+# shortcut: words match by sound (implicit._key), so two different words that sound alike (a
+# subject word, a name) can pair; the query gate (`meets`) is what keeps that from showing.
+
+MAX_SENTENCE = 400
+SHARE = 0.5  # of the shorter line's subject that the two lines of a pair share
+_SENT = re.compile(r"(?<=[.!?。！？।])\s*|\n+")
+_CHAT_WORD = re.compile(r"[^\W_]+(?:[\u0900-\u0dff\u200c\u200d]+[^\W_]*)*")
+
+
+class Line(NamedTuple):
+    """One sentence of a chat page: `at` (day, time) of its turn, `norm` its words casefolded."""
+    pid: str
+    at: tuple[str, str]
+    text: str
+    norm: str
+    dates: tuple
+    names: frozenset
+    keys: frozenset
+    grams: frozenset
+    cue: bool
+
+
+class Change(NamedTuple):
+    """`new` changes `old`: `gone` the dates `old` gave that `new` does not (date pair) or
+    `names` the names (name pair); `keys`, `grams` the subject they share."""
+    old: Line
+    new: Line
+    gone: tuple
+    names: frozenset
+    keys: tuple
+    grams: frozenset
+
+
+@functools.cache
+def _stop_skels() -> frozenset:
+    """Skeletons of the function words and update words: never a subject word."""
+    from keepfold import implicit, translit
+    return frozenset(translit.skeleton(w) for w in (
+        *_STOP, *implicit.UPDATE_WORDS, *implicit.UPDATE_POSTPONE, *implicit.UPDATE_SCRIPT))
+
+
+def _grams(rest: str) -> frozenset:
+    """The Han bigrams of a line's text (its values cut out) less the function strings."""
+    from keepfold import implicit
+    from keepfold.textnorm import HAN_RE, han_bigrams, han_fold
+    out: set[str] = set()
+    for run in HAN_RE.findall(implicit._HAN_STOP.sub(" ", rest)):
+        run = han_fold(run)
+        out.update(han_bigrams(run) if len(run) > 1 else ())
+    return frozenset(out)
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def _subject(text: str) -> tuple[frozenset, frozenset]:
+    """(sound keys of the subject words, Han bigrams): what two lines share to be on one subject."""
+    from keepfold import implicit
+    keys = frozenset(k for k in implicit.subject(text)[0] if not k & _stop_skels())
+    return keys, _grams(implicit.values(text)[1])
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def _facts(text: str) -> tuple:
+    from keepfold import implicit
+    return (" ".join(_CHAT_WORD.findall(text.casefold())),
+            tuple(v for v in implicit.values(text)[0] if v.kind == "date"), frozenset(names(text)),
+            *_subject(text), implicit.is_update(text))
+
+
+def chat_lines(notes: dict) -> list[Line]:
+    """The dated sentences the user said in the chat pages of `notes` ({id: {body, ...}}), oldest
+    first (a page's own order for one turn)."""
+    from keepfold import origin, reldates
+    out: list[Line] = []
+    for pid, n in notes.items():
+        body = n.get("body") or ""
+        if "**Me:**" not in body:
+            continue
+        marks = list(reldates._TURN.finditer(body))
+        for i, m in enumerate(marks):
+            end = marks[i + 1].start() if i + 1 < len(marks) else len(body)
+            for turn in origin.me_turns(body[m.end():end]):
+                for sent in _SENT.split(turn.removeprefix("**Me:**")):
+                    sent = sent.strip()
+                    if sent and not sent.endswith(("?", "？")) and len(sent) <= MAX_SENTENCE:
+                        out.append(Line(pid, (m[1], m[2]), sent, *_facts(sent)))
+    return sorted(out, key=lambda x: x.at)  # stable: a page's own order stays for one turn
+
+
+def _near_keys(a, b) -> list:
+    """`a`'s words (sound keys) that `b` says too, with endings apart (പരീക്ഷ, പരീക്ഷയ്ക്ക്)."""
+    from keepfold import implicit
+    return [x for x in a if any(x & y or implicit._near(x, y) for y in b)]
+
+
+def _latin(text: str) -> bool:
+    letters = [c for c in text if c.isalpha()]
+    return bool(letters) and sum(c.isascii() for c in letters) * 2 > len(letters)
+
+
+def _real(text: str, found: set[str]) -> set[str]:
+    """In a Latin-script line a name has a capital (a lowercase pair there is a word pair)."""
+    return {n for n in found if n != n.casefold()} if _latin(text) else set(found)
+
+
+def _name_keys(found: set[str]) -> frozenset:
+    from keepfold import implicit
+    return frozenset(k for n in found for w in n.split() if (k := implicit._key(w)))
+
+
+def _enough(ks, gs, okeys, ograms, nkeys, ngrams) -> bool:
+    """The pair shares at least SHARE of the shorter line's subject (words by sound, Han bigrams)."""
+    oh, nh = len(okeys) + len(ograms), len(nkeys) + len(ngrams)
+    if not (ks or gs) or not oh or not nh:
+        return False
+    return (min(len(ks), len(_near_keys(nkeys, okeys))) + len(gs)) / min(oh, nh) >= SHARE
+
+
+def _pair(o: Line, n: Line) -> Change | None:
+    """`n` changes `o` (the date branch when `n` holds dates, else the name branch), or None."""
+    from keepfold import implicit
+    if n.dates:
+        gone = tuple(d for d in o.dates if not any(implicit._same_key(d, x) for x in n.dates))
+        if not gone:
+            return None
+        ks, gs = _near_keys(o.keys, n.keys), o.grams & n.grams
+        if not _enough(ks, gs, o.keys, o.grams, n.keys, n.grams):
+            return None
+        return Change(o, n, gone, frozenset(), tuple(ks), gs)
+    if o.dates:
+        return None
+    gone, new = _real(o.text, dropped(o.text, n.text)), _real(n.text, dropped(n.text, o.text))
+    if not gone or not new:
+        return None
+    # value words (a dropped or a new name) leave the subject; a word both lines say stays
+    gk = {k for k in _name_keys(gone) if not any(k & y for y in n.keys)}
+    nk = {k for k in _name_keys(new) if not any(k & y for y in o.keys)}
+    okeys = frozenset(k for k in o.keys if not any(k & y for y in gk))
+    nkeys = frozenset(k for k in n.keys if not any(k & y for y in nk))
+    ks = _near_keys(okeys, nkeys)
+    drop = {g for nm in gone | new for g in _grams(nm)} - (o.grams & n.grams)
+    gs = (o.grams & n.grams) - drop
+    if not _enough(ks, gs, okeys, o.grams - drop, nkeys, n.grams - drop):
+        return None
+    return Change(o, n, (), frozenset(gone), tuple(ks), gs)
+
+
+def _terms(keys, grams):
+    """The index terms of a subject: each word's sound keys, their consonants and the first three
+    consonants, and each Han bigram. Two subjects that match (equal key, equal consonants, three
+    alike at the start of longer ones) share a term, so a lookup is a superset of the matches."""
+    from keepfold import implicit
+    for k in keys:
+        for x in k:
+            yield x
+            if c := implicit._consonants(x):
+                yield "c:" + c
+                if len(c) >= 3:
+                    yield "p:" + c[:3]
+    yield from grams
+
+
+class _Index:
+    """The lines by the terms of their subject, and (made on first use) by date month, word and
+    Han bigram: where a comparison starts, so a change line meets only the lines that could match."""
+
+    def __init__(self, lines: list[Line]):
+        self.lines = lines
+        self.terms: dict[str, list[int]] = defaultdict(list)
+        for i, x in enumerate(lines):
+            for t in set(_terms(x.keys, x.grams)):
+                self.terms[t].append(i)
+        self._months = self._words = self._hans = None
+
+    def sharing(self, keys, grams) -> set[int]:
+        return {i for t in set(_terms(keys, grams)) for i in self.terms.get(t, ())}
+
+    def month(self, m: int) -> list[int]:
+        if self._months is None:
+            self._months = defaultdict(list)
+            for i, x in enumerate(self.lines):
+                for m2 in {d.key[1] for d in x.dates}:
+                    self._months[m2].append(i)
+        return self._months.get(m, [])
+
+    def saying(self, name: str) -> list[int]:
+        """The lines that may say `name` (every whole word of it, or its first two Han characters)."""
+        if _HAN.fullmatch(name):
+            if self._hans is None:
+                self._hans = defaultdict(set)
+                for i, x in enumerate(self.lines):
+                    for h in _HAN.findall(x.text):
+                        for k in range(len(h) - 1):
+                            self._hans[h[k:k + 2]].add(i)
+            return sorted(self._hans.get(name[:2], ()))
+        if self._words is None:
+            self._words = defaultdict(set)
+            for i, x in enumerate(self.lines):
+                for m in _TOKEN.finditer(x.text):
+                    self._words[m.group().casefold()].add(i)
+        found = [self._words.get(m.group().casefold(), set()) for m in _TOKEN.finditer(name)]
+        return sorted(set.intersection(*found)) if found else range(len(self.lines))
+
+
+def _reverted(c: Change, lines, ix: _Index, cand) -> bool:
+    """A later line on the change's subject says the old date or name again: it was taken back."""
+    from keepfold import implicit
+    for i in cand:
+        r = lines[i]
+        if r.at <= c.new.at or r.norm == c.new.norm:
+            continue
+        if not (_near_keys(r.keys, c.new.keys) or r.grams & c.new.grams):
+            continue
+        if c.gone and any(implicit._same_key(g, x) for g in c.gone for x in r.dates):
+            return True
+        if c.names and any(_has(r.text, nm) for nm in c.names):
+            return True
+    return False
+
+
+def chat_changes(lines: list[Line], ix: _Index | None = None) -> list[Change]:
+    """The (old line, change line) pairs of `lines` (`chat_lines`) that stand."""
+    ix = ix or _Index(lines)
+    first: dict[str, tuple] = {}
+    for x in lines:
+        first.setdefault(x.norm, x.at)  # oldest first
+    out: list[Change] = []
+    for n in lines:
+        if not (n.cue and (n.dates or n.names) and first[n.norm] == n.at):
+            continue
+        cand, seen, found = sorted(ix.sharing(n.keys, n.grams)), set(), []
+        for i in cand:
+            o = lines[i]
+            if o.at >= n.at or o.norm == n.norm or o.norm in seen:
+                continue
+            seen.add(o.norm)
+            if c := _pair(o, n):
+                found.append(c)
+        out += [c for c in found if not _reverted(c, lines, ix, cand)]
+    return out
+
+
+def chat_pages(notes: dict) -> dict[str, list[tuple[str, str, str]]]:
+    """{page id: [(why, detail, dependent sentence)]} for the chat pages of `notes` that say
+    something resting on a changed line (see above). `why` is "[[<the change's page>]] changed
+    it" (Keepfold's words and an id); `detail` the gone date as the line said it, or the dropped
+    name (note text: inside the untrusted wrap only); the sentence is for the query gate (`meets`).
+    {} when no line changes."""
+    from keepfold import implicit
+    lines = chat_lines(notes)
+    ix = _Index(lines)
+    out: dict[str, list[tuple[str, str, str]]] = {}
+    for c in chat_changes(lines, ix):
+        o, n = c.old, c.new
+        cand = {i for g in c.gone for i in ix.month(g.key[1])}
+        for nm in c.names:
+            cand.update(ix.saying(nm))
+        if c.gone:  # rule B: any date line on the subject
+            cand.update(i for i in ix.sharing(frozenset(c.keys), c.grams) if lines[i].dates)
+        for i in sorted(cand):
+            d = lines[i]
+            if d.norm in (o.norm, n.norm) or d.at >= n.at:
+                continue  # a line that says o or n again is the premise itself
+            detail = ""
+            if c.gone and any(implicit._same_key(g, x) for g in c.gone for x in d.dates):
+                detail = c.gone[0].shown
+            elif c.names and (nm := shared(o.text, set(c.names), d.text)):
+                detail = nm
+            elif c.gone and d.dates and (_near_keys(d.keys, frozenset(c.keys)) or d.grams & c.grams):
+                detail = c.gone[0].shown
+            if detail:
+                out.setdefault(d.pid, []).append((f"[[{n.pid}]] changed it", detail, d.text))
+    return out
+
+
+def meets(query: str, sentence: str) -> bool:
+    """The question is about the sentence: they share a subject word by sound (the function and
+    update words, dates and numbers apart) or a Han bigram."""
+    (qk, qg), (sk, sg) = _subject(query), _subject(sentence)
+    return bool(qg & sg) or any(a & b for a in qk for b in sk)
