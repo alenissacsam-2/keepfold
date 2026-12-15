@@ -836,9 +836,9 @@ def test_screen_two_with_no_app_found_checks_again_and_offers_the_profile_to_pas
     p["connect"] = []
     cn = {"packs": [{"id": "general", "sizes": [{"chars": 1500, "text": "About me: a student.", "hash": "a" * 16, "changed": False}]}]}
     out = wg_page(tmp_path, url, p, [
-        NEXT, wait(500), ev("[document.querySelector('#wg-title').textContent, document.querySelector('#wg-body').textContent, [...document.querySelectorAll('#wg-body .btn')].map((b) => b.textContent)]"),
-        ev("window.__urls.filter((u) => u === 'GET /api/setup').length"), act("__btn('#wg-body', 'Check again').click(); 0"), wait(500), ev("window.__urls.filter((u) => u === 'GET /api/setup').length"),
-        act("document.querySelector('#wg-body .pre .btn').click(); 0"), wait(300), ev("window.__copied"),
+        NEXT, uw("document.querySelector('#wg-body').textContent.includes('Paste this at the start of a ChatGPT chat')"), ev("[document.querySelector('#wg-title').textContent, document.querySelector('#wg-body').textContent, [...document.querySelectorAll('#wg-body .btn')].map((b) => b.textContent)]"),
+        ev("window.__n0 = window.__urls.filter((u) => u === 'GET /api/setup').length"), act("__btn('#wg-body', 'Check again').click(); 0"), uw("window.__urls.filter((u) => u === 'GET /api/setup').length > window.__n0"), ev("window.__urls.filter((u) => u === 'GET /api/setup').length"),
+        act("document.querySelector('#wg-body .pre .btn').click(); 0"), uw("(window.__copied || []).length > 0"), ev("window.__copied"),
     ], **{"/api/connect": cn})
     clean(out)
     v = out["v"]
@@ -879,11 +879,11 @@ def test_screen_four_prompts_tick_from_xray_calls_after_it_opened_and_finish_app
     two = {"clients": one["clients"] + [{"client": "Cursor", "calls": [call(LATER, 1)]}]}
     rows = "[...document.querySelectorAll('#wg-body .wgp')].map((r) => [r.querySelector('pre').textContent, r.querySelector('.wgp-head .soft').textContent, (r.querySelector('.wgp-ok') || {}).textContent || null])"
     out = wg_page(tmp_path, url, p, [
-        act(f"window.__stub['/api/xray'] = {json.dumps(one)}; 0"), NEXT, wait(300), NEXT, wait(300), NEXT, wait(1200),
+        act(f"window.__stub['/api/xray'] = {json.dumps(one)}; 0"), NEXT, wait(300), NEXT, wait(300), NEXT, uw("document.querySelectorAll('#wg-body .wgp').length === 3 && !!document.querySelector('#wg-body .wgp-ok')"),
         ev(ST), ev("document.querySelector('#wg-desc').textContent"), ev(rows),
         ev("[!!__btn('#wg-body', 'Show what X got'), document.querySelector('#wg-autostart [role=checkbox]').getAttribute('aria-checked'), document.querySelector('#wg-updates [role=checkbox]').getAttribute('aria-checked'), [...document.querySelectorAll('#wg-body .srow-label')].map((l) => l.textContent), document.querySelector('#wg-body').textContent.includes('Keepfold cannot see the chat’s text, only its own calls')]"),
         ev("document.querySelector('#announce-sheet').textContent"),
-        act(f"window.__stub['/api/xray'] = {json.dumps(two)}; 0"), wait(3500), ev(ST), ev(rows), ev("document.querySelector('#wg-body').textContent.includes('A second app already knows you.')"),
+        act(f"window.__stub['/api/xray'] = {json.dumps(two)}; 0"), uw("document.querySelector('#wg-body').textContent.includes('A second app already knows you.')", 10000), ev(ST), ev(rows), ev("document.querySelector('#wg-body').textContent.includes('A second app already knows you.')"),
         ev("document.querySelector('#wg-bar').getAttribute('aria-valuenow')"),
         click("#wg-updates [role=checkbox]"), wait(200), ev("window.__posts.filter((p) => p[0] === '/api/app/autostart' || p[0] === '/api/app/update-check').length"),
         NEXT, wait(900), ev(ST), ev(posted("/api/app/autostart")), ev(posted("/api/app/update-check")), ev(posted("/api/app/welcome")),

@@ -637,8 +637,8 @@ def test_go_back_row_dialog_post_and_the_returned_note_in_the_gone_banner(tmp_pa
     out = page(tmp_path, url, init, [
         ev("[document.querySelector('#go-back .srow-label').textContent, document.querySelector('#go-back .srow-detail').textContent, document.querySelector('#go-back button').textContent, document.querySelector('#go-back button').className]"),
         click(GO_BACK), until("!!document.querySelector('.dialog')"), wait(300), ev(dlg),
-        key("Escape", "Escape", 27), wait(400), ev("[!!document.querySelector('.dialog'), window.__posts.length, document.activeElement === document.querySelector('#go-back button')]"),
-        click(GO_BACK), until("!!document.querySelector('.dialog')"), wait(300), click("#confirm-ok"), until("!!document.querySelector('#gone')"), wait(600),
+        key("Escape", "Escape", 27), until_skip("!document.querySelector('.dialog') && document.activeElement === document.querySelector('#go-back button')"), ev("[!!document.querySelector('.dialog'), window.__posts.length, document.activeElement === document.querySelector('#go-back button')]"),
+        click(GO_BACK), until("!!document.querySelector('.dialog')"), wait(300), click("#confirm-ok"), until("!!document.querySelector('#gone')"), until_skip("!document.querySelector('.dialog')"),
         ev("[document.querySelector('#gone').textContent, window.__posts, document.querySelector('.page').hasAttribute('inert'), !!document.querySelector('.dialog')]"),
     ])
     clean(out)

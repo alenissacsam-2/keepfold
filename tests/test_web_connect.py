@@ -24,6 +24,7 @@ from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     live,
     run_page,
     until,
+    until_skip,
     url,
     wait,
 )
@@ -233,12 +234,12 @@ def test_undo_opens_on_cancel_lists_the_files_to_restore_sends_only_the_id_and_s
     out = cpage(tmp_path, url, connect_payload(), [
         click(UNDO_BTN), until("!!document.querySelector('.dialog')"), wait(300),
         ev("[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body .soft').textContent, document.activeElement.id, [...document.querySelectorAll('.dialog-body .cn-chg li')].map((l) => [...l.children].map((c) => c.textContent)), [...document.querySelectorAll('.dialog-actions .btn')].map((b) => [b.textContent, b.className.includes('hold')]), !!document.querySelector('.hold-hint')]"),
-        key("Escape", "Escape", 27), wait(500), ev("[window.__posts.length, document.activeElement.getAttribute('aria-label')]"),
+        key("Escape", "Escape", 27), until_skip("!document.querySelector('.dialog') && document.activeElement.getAttribute('aria-label') === 'Undo the last change to Claude Code'"), ev("[window.__posts.length, document.activeElement.getAttribute('aria-label')]"),
         click(UNDO_BTN), until("!!document.querySelector('.dialog')"), wait(300), click("#confirm-no"), wait(500), ev("window.__posts.length"),
-        click(UNDO_BTN), until("!!document.querySelector('.dialog')"), wait(300), click("#confirm-ok"), wait(600),
+        click(UNDO_BTN), until("!!document.querySelector('.dialog')"), wait(300), click("#confirm-ok"), until_skip(f"window.__posts.length === 1 && {GETS} === 2 && {TOASTS}.length === 1"),
         ev(POSTS), ev(TOASTS), ev(GETS),
         {"op": "eval", "js": "window.__stub['/api/connect/undo'] = {ok: true, rows: [{change: 'update', file: 'x'}]}; 0", "skip": True},
-        click(UNDO_BTN), until("!!document.querySelector('.dialog')"), wait(300), click("#confirm-ok"), wait(600), ev(TOASTS),
+        click(UNDO_BTN), until("!!document.querySelector('.dialog')"), wait(300), click("#confirm-ok"), until_skip("[...document.querySelectorAll('.toast:not([data-ending-style])')].some((t) => t.querySelector('.toast-msg').textContent === 'Restored a file.')"), ev(TOASTS),
     ])
     clean(out)
     v = out["v"]
