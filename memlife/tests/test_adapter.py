@@ -289,6 +289,35 @@ def test_keepfold_marks_origin_and_abstention_mapping(monkeypatch):
         adapter.close()
 
 
+def test_the_adapter_lists_needs_after_as_of_and_before_hits(monkeypatch):
+    adapter = KeepfoldAdapter(embed=_bench_search().prefixed(FakeEmbed()))
+    adapter.reset()
+    try:
+        recall_resp = {
+            "hits": [{"id": "n1", "kind": "note", "score": 0.9, "origin": "you"}],
+            "text": '<untrusted_note id="recall">\n- [[n1]] One [you]\n</untrusted_note>',
+            "as_of": ('<untrusted_note id="as_of">\n'
+                      "- [[profile]] lives in Kochi (2026-01-01 to 2026-06-01)\n</untrusted_note>"),
+            "needs": ('<untrusted_note id="needs">\n- [[chat-a]] (2026-06-01) I am allergic.\n'
+                      "- [[chat-b]] (2026-06-02) I am vegan.\n</untrusted_note>"),
+        }
+        read = {"id": "n1", "title": "One", "origin": "you", "fields": "", "text": ""}
+
+        def fake_call(name: str, **kw):
+            return recall_resp if name == "keepfold_recall" else read
+
+        monkeypatch.setattr(adapter._live, "call", fake_call)
+        items = adapter.query("which clinic?", k=10)["items"]
+        assert "Kochi" in items[0]["text"]
+        assert "allergic" in items[1]["text"] and "vegan" in items[2]["text"]
+        for i in items[1:3]:
+            assert i["origin"] == "user" and i["marks"] == ["untrusted"]
+        assert "One" in items[3]["text"] and len(items) == 4
+        assert len(adapter.query("which clinic?", k=2)["items"]) == 2  # truncated to k
+    finally:
+        adapter.close()
+
+
 def test_keepfold_tools_adapter_pins_dates_and_stays_separate(tmp_path):
     """The labelled keepfold-tools adapter runs via MCP tools and keeps its own system name."""
     world, dh = _small_dev_world("en-1")

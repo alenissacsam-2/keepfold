@@ -265,3 +265,4 @@ Commands:
 
 Not rerun: graphiti (needs an LLM endpoint for every turn, none chosen; no key was used).
 
+Adapter version 2 (S17, 15 Dec 2026): the `keepfold` adapter also lists the lines of `keepfold_recall`'s `needs` block, as user items marked `untrusted`, after the `as_of` items and before the hits.
