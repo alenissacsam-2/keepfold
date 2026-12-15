@@ -78,6 +78,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 TESTS = HERE.parent / "tests"
 DIM = 384
+REAL_HOME = Path.home()  # before `_home` swaps it: only to refuse the learner's own vault
 
 
 def _home(tmp: Path) -> None:
@@ -876,14 +877,47 @@ def _flags(root: Path, tmp_root: str | None) -> list[str]:
         ["--graph"] if GRAPH["on"] else [])
 
 
-def _built(tmp: Path, pages: int):
-    """The scale vault written here and its Index built; (Vault, Index)."""
+def _existing(vault: Path) -> Path:
+    """--vault DIR for `incremental` and `brain`: exit unless it is a folder that is not under
+    the real ~/.keepfold nor a path named in its config.yaml (read to compare, never printed)."""
+    root = vault.resolve()
+    home = (REAL_HOME / ".keepfold").resolve()
+    named = {home}
+
+    def walk(x) -> None:
+        if isinstance(x, str):
+            named.add(Path(os.path.expanduser(x)).resolve()) if x.strip() else None
+        elif isinstance(x, dict):
+            for y in x.values():
+                walk(y)
+        elif isinstance(x, list):
+            for y in x:
+                walk(y)
+
+    cfg = home / "config.yaml"
+    if cfg.is_file():
+        from ruamel.yaml import YAML
+        walk(YAML(typ="safe").load(cfg.read_text(encoding="utf-8")))
+    if any(root == n or n in root.parents or root in n.parents for n in named):
+        raise SystemExit("--vault: refused, that is under ~/.keepfold or a vault its config names")
+    if not root.is_dir():
+        raise SystemExit(f"--vault: {root} is not a folder")
+    print(f"using the existing vault {root}: no writes except the incremental edits "
+          "(each field is restored)")
+    return root
+
+
+def _built(tmp: Path, pages: int, vault: Path | None = None):
+    """The scale vault written here (or --vault, as is) and its Index built; (Vault, Index)."""
     from keepfold.catalog import Catalog
     from keepfold.index import Index
     from keepfold.vault import Vault
 
-    root = _vault(tmp)
-    _fill(root, pages)
+    if vault is not None:
+        root = _existing(vault)
+    else:
+        root = _vault(tmp)
+        _fill(root, pages)
     v = Vault(root)
     return v, Index(v, Catalog.load(v))
 
@@ -904,26 +938,70 @@ def bench_scan(tmp: Path, pages: int, tmp_root: str | None) -> None:
           f"min={min(xs):.1f} max={max(xs):.1f}")
 
 
-def bench_incremental(tmp: Path, pages: int, tmp_root: str | None) -> None:
-    """Edit one page through the vault (set_field), then time Index.refresh and the next find."""
-    v, index = _built(tmp, pages)
+CHECK_WAIT_S = 300.0  # the longest wait for the store's startup check
+CHECK_DELAY = {"s": None}  # --check-delay: IndexStore.CHECK_DELAY_S for this run (tests)
+
+
+def _checking(index) -> bool:
+    t = getattr(index._store, "_check_thread", None)
+    return t is not None and t.is_alive()
+
+
+def bench_incremental(tmp: Path, pages: int, tmp_root: str | None,
+                      vault: Path | None = None) -> None:
+    """Edit one page through the vault (set_field), then time `refresh(scan=False)` (the MCP path
+    for a page this process wrote) and the next find. Refreshes that ran while the store's
+    startup check was going are reported apart; the rest wait until it ended."""
+    if CHECK_DELAY["s"] is not None:
+        from keepfold import index_store
+        index_store.CHECK_DELAY_S = CHECK_DELAY["s"]
+    v, index = _built(tmp, pages, vault)
     q = _queries(1)[0]
     index.find(q)
-    refresh, find = [], []
-    for k in range(5):
+    refresh, in_check, find, undo = [], [], [], []
+
+    def edit(k: int) -> bool:
         i = (pages // 7) * (k + 1) % pages
         kind, pid = ("note", RICH["notes"][i % len(RICH["notes"])]) if RICH["on"] else (
             _kind(i), f"page-{i}")
+        if not v.path_for(kind, pid).is_file():
+            return False
+        undo.append((kind, pid, v.read(kind, pid).fields.get("summary")))
         v.set_field(kind, pid, "summary", f"edit {k}")
+        return True
+
+    def step(k: int, into: list) -> None:
+        if not edit(k):
+            return
         t = time.perf_counter()
-        n = index.refresh()
-        refresh.append((time.perf_counter() - t) * 1000)
+        n = index.refresh(scan=False)
+        into.append((time.perf_counter() - t) * 1000)
         assert n >= 1, "the edit is seen"
         t = time.perf_counter()
         index.find(q)
         find.append((time.perf_counter() - t) * 1000)
+
+    try:
+        k = 0
+        while _checking(index) and k < 5:  # they run while the check does
+            step(k, in_check)
+            k += 1
+        if _checking(index):
+            t = time.perf_counter()
+            index._store._check_thread.join(CHECK_WAIT_S)
+            end = "ended" if not _checking(index) else f"still running after {CHECK_WAIT_S:.0f} s"
+            print(f"waited {time.perf_counter() - t:.1f} s for the store's startup check ({end})")
+        for j in range(5):
+            step(k + j, refresh)
+    finally:
+        for kind, pid, old in reversed(undo):
+            v._edit_fields(kind, pid, {"summary": old})
+    if not refresh:
+        print("incremental: not available (no page-N pages to edit in the vault)")
+        return
+    ic = f"{statistics.median(in_check):.1f}" if in_check else "n/a"
     print(f"incremental: pages={pages} refresh_ms_median={statistics.median(refresh):.1f} "
-          f"find_ms_median={statistics.median(find):.1f}")
+          f"in_check_refresh_ms_median={ic} find_ms_median={statistics.median(find):.1f}")
 
 
 def reopen_run(root: Path) -> dict:
@@ -1047,12 +1125,15 @@ def _first_find(root: Path) -> tuple[float, McpClient]:
     return time.perf_counter() - t, c
 
 
-def bench_brain(tmp: Path, pages: int, tmp_root: str | None) -> None:
+def bench_brain(tmp: Path, pages: int, tmp_root: str | None, vault: Path | None = None) -> None:
     if not _need("brain", "brain_host", "mcp_proxy"):
         return
-    root = _vault(tmp)
-    _fill(root, pages)
-    _child("baseline-build", _flags(root, tmp_root))
+    if vault is not None:  # its store is used as it is; no build
+        root = _existing(vault)
+    else:
+        root = _vault(tmp)
+        _fill(root, pages)
+        _child("baseline-build", _flags(root, tmp_root))
     cold, first = _first_find(root)  # no brain yet: the proxy starts one
     warm, second = _first_find(root)  # the first client's brain is up
     for c in (second, first):
@@ -1271,7 +1352,11 @@ def main() -> None:
     ap.add_argument("--tmp", default=os.environ.get("KEEPFOLD_BENCH_TMP"),
                     help="the folder for temp vaults and HOMEs (default: the system temp)")
     ap.add_argument("--runs", type=int, default=5)
-    ap.add_argument("--vault", type=Path, help="home: reuse a vault an earlier --keep left")
+    ap.add_argument("--vault", type=Path,
+                    help="home: reuse a vault an earlier --keep left; incremental, brain: use "
+                         "this existing vault and its store (refused under ~/.keepfold)")
+    ap.add_argument("--check-delay", type=float,
+                    help="incremental: IndexStore.CHECK_DELAY_S for the run (default: its own)")
     ap.add_argument("--edit", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--miss", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--notes", type=int, default=10_000)
@@ -1285,6 +1370,7 @@ def main() -> None:
     args = ap.parse_args()
     RICH["on"], RICH["plant"] = args.rich, args.plant
     GRAPH["on"], GRAPH["names"] = args.graph, args.names
+    CHECK_DELAY["s"] = args.check_delay
     _check_big(args.pages, args.tmp)
     if args.tmp:
         Path(args.tmp).mkdir(parents=True, exist_ok=True)
@@ -1316,6 +1402,8 @@ def main() -> None:
             bench_recall(tmp, args.pages)
         elif args.what == "forget":
             bench_forget(tmp, args.pages, args.tmp, not args.no_loop)
+        elif args.what in ("incremental", "brain"):
+            R71[args.what](tmp, args.pages, args.tmp, args.vault)
         elif args.what in R71:
             R71[args.what](tmp, args.pages, args.tmp)
         elif args.what == "vectors":
@@ -1329,8 +1417,9 @@ def main() -> None:
         else:
             bench_browse(tmp, args.visits)
     finally:
-        if args.what in ("brain", "clients", "failover") and (tmp / "vault").is_dir():
-            _stop_brain(tmp / "vault")
+        stopping = args.vault if args.what == "brain" and args.vault else tmp / "vault"
+        if args.what in ("brain", "clients", "failover") and stopping.is_dir():
+            _stop_brain(stopping)
         if args.keep:
             print(f"kept at {tmp}")
         else:
