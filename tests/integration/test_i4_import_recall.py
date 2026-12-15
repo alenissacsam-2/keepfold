@@ -17,10 +17,12 @@ from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 
-SECRETS = {"claude": "ghp_claudeTESTtokenAAAAAAAAAAAA",
-           "chatgpt": "sk-chatgpttesttesttesttest99",
-           "gemini": "api_key=abcdefghijklmnop",
-           "perplexity": "AKIAABCDEFGHIJKLMNOP"}
+SECRETS = {
+    "claude": "ghp_claudeTESTtokenAAAAAAAAAAAA",
+    "chatgpt": "sk-chatgpttesttesttesttest99",
+    "gemini": "api_key=abcdefghijklmnop",
+    "perplexity": "AKIAABCDEFGHIJKLMNOP",
+}
 LABEL = {"claude": "Claude", "chatgpt": "ChatGPT", "gemini": "Gemini", "perplexity": "Perplexity"}
 
 
@@ -29,21 +31,51 @@ def _exports(tmp) -> dict:
     thread holding a secret, both synthetic."""
     tmp.mkdir(parents=True, exist_ok=True)
     claude = tmp / "conversations.json"
-    claude.write_text(json.dumps([{
-        "uuid": "c1aude00-1111-2222-3333-444455556666", "updated_at": "2026-10-03T10:00:00Z",
-        "chat_messages": [
-            {"sender": "human", "created_at": "2026-10-03T09:00:00Z",
-             "content": [{"type": "text", "text": f"car motor help, token {SECRETS['claude']}"}]},
-            {"sender": "assistant", "created_at": "2026-10-03T09:01:00Z",
-             "content": [{"type": "text", "text": "Check the vehicle battery."}]},
-            {"sender": "human", "created_at": "2026-10-03T09:02:00Z", "text": "and the motor?"},
-        ]}]), encoding="utf-8")
+    claude.write_text(
+        json.dumps(
+            [
+                {
+                    "uuid": "c1aude00-1111-2222-3333-444455556666",
+                    "updated_at": "2026-10-03T10:00:00Z",
+                    "chat_messages": [
+                        {
+                            "sender": "human",
+                            "created_at": "2026-10-03T09:00:00Z",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": f"car motor help, token {SECRETS['claude']}",
+                                }
+                            ],
+                        },
+                        {
+                            "sender": "assistant",
+                            "created_at": "2026-10-03T09:01:00Z",
+                            "content": [{"type": "text", "text": "Check the vehicle battery."}],
+                        },
+                        {
+                            "sender": "human",
+                            "created_at": "2026-10-03T09:02:00Z",
+                            "text": "and the motor?",
+                        },
+                    ],
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
     pplx = tmp / "thread.md"
-    pplx.write_text((EXPORTS / "perplexity_thread.md").read_text(encoding="utf-8")
-                    + f"\n# My key is {SECRETS['perplexity']} ok?\n\nNever share it.\n",
-                    encoding="utf-8")
-    return {"claude": claude, "chatgpt": EXPORTS / "chatgpt_conversations.json",
-            "gemini": EXPORTS / "gemini_MyActivity.json", "perplexity": pplx}
+    pplx.write_text(
+        (EXPORTS / "perplexity_thread.md").read_text(encoding="utf-8")
+        + f"\n# My key is {SECRETS['perplexity']} ok?\n\nNever share it.\n",
+        encoding="utf-8",
+    )
+    return {
+        "claude": claude,
+        "chatgpt": EXPORTS / "chatgpt_conversations.json",
+        "gemini": EXPORTS / "gemini_MyActivity.json",
+        "perplexity": pplx,
+    }
 
 
 def _files(source: str) -> list:
@@ -53,8 +85,9 @@ def _files(source: str) -> list:
 def _chat_page(root, source: str, path) -> str:
     """The imported chat page for one transcript, built from its (already redacted) turns."""
     cid = f"chat-{source}-{path.stem[:8]}"
-    body = f"# Chat {cid}\n\nTimeline: [[2026-10-01]] · Source: {LABEL[source]} · " \
-           "Date: 2026-10-03\n\n"
+    body = (
+        f"# Chat {cid}\n\nTimeline: [[2026-10-01]] · Source: {LABEL[source]} · Date: 2026-10-03\n\n"
+    )
     for role, _, text in chats.turns(path):
         body += f"**{'Me' if role == 'user' else LABEL[source]}:** {text}\n\n"
     note(root, f"resources/{cid}.md", f'title: "Chat {cid}"\n', body + "car motor vehicle\n")
@@ -78,8 +111,10 @@ def test_secrets_never_reach_transcripts_index_or_recall(root, imported):
             assert secret not in p.read_text(encoding="utf-8"), source
         assert "[redacted]" in "".join(p.read_text(encoding="utf-8") for p in _files(source))
     idx = Index(Vault(root), Catalog.load(Vault(root)))
-    rows = json.dumps([list(r) for r in idx.db.execute("SELECT * FROM fts")]
-                      + [n["body"] for n in idx._notes.values()])
+    rows = json.dumps(
+        [list(r) for r in idx.db.execute("SELECT * FROM fts")]
+        + [n["body"] for n in idx._notes.values()]
+    )
     assert all(cid in rows for ids in imported.values() for cid in ids)
     assert not any(s in rows for s in SECRETS.values())
 
@@ -97,8 +132,12 @@ def test_secrets_never_reach_transcripts_index_or_recall(root, imported):
     assert any("chat-" in json.dumps(r) for r in got[:3]), got[:3]
     text = json.dumps(got)
     assert not any(s in text for s in SECRETS.values()), text
-    assert {c["source"] for c in got[3]["chats"]} == {"claude-chat", "chatgpt", "gemini",
-                                                      "perplexity"}
+    assert {c["source"] for c in got[3]["chats"]} == {
+        "claude-chat",
+        "chatgpt",
+        "gemini",
+        "perplexity",
+    }
 
 
 def test_reimport_dedupes_on_source_and_id(imported, tmp_path):
@@ -110,8 +149,7 @@ def test_reimport_dedupes_on_source_and_id(imported, tmp_path):
 
 
 def test_imported_chat_ranks_below_the_users_own_page(root, imported):
-    note(root, "notes/car-motor.md", 'title: "Car motor"\n',
-         "# Car motor\n\ncar motor vehicle\n")
+    note(root, "notes/car-motor.md", 'title: "Car motor"\n', "# Car motor\n\ncar motor vehicle\n")
     idx = Index(Vault(root), Catalog.load(Vault(root)))
     hits = [h["id"] for h in semantic.search(idx, "car motor", 20)[0]]
     chat_ids = [c for ids in imported.values() for c in ids]

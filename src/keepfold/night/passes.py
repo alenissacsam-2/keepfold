@@ -17,6 +17,7 @@ _passes: dict = {}  # name -> fn(app, until)
 def register(name: str, fn, label: str) -> None:
     """`name`: a ledger token (night.ledger.TOKEN); `label`: its Status row's name."""
     from keepfold.night.ledger import TOKEN
+
     if not TOKEN.fullmatch(name) or name in health.PASSES:
         raise ValueError(f"pass name {name!r} is taken or not a token")
     _passes[name] = fn
@@ -27,8 +28,14 @@ def run_new(app) -> None:
     """The registered passes, once each; a failure is recorded and logged by type name and the
     next pass still runs."""
     from keepfold import flags
-    if not _passes or not flags.night() or app.root is None \
-            or not (app.root / ".keepfold").is_dir() or app.read_only():
+
+    if (
+        not _passes
+        or not flags.night()
+        or app.root is None
+        or not (app.root / ".keepfold").is_dir()
+        or app.read_only()
+    ):
         return
     for name, fn in list(_passes.items()):
         if app.stop.is_set() or app.jobs.running():
@@ -41,6 +48,7 @@ def run_new(app) -> None:
 
 def _extract(app, until):
     from keepfold.night import extract  # heavy imports: only when a tick runs
+
     return extract.tick(app, until)
 
 
@@ -49,6 +57,7 @@ register("extract", _extract, "Read chats")  # D8 §10's row name
 
 def _lint(app, until):
     from keepfold.night import lint
+
     return lint.run(app, until)
 
 
@@ -57,6 +66,7 @@ register("lint", _lint, "Tidy check")  # R16
 
 def _file(app, until):
     from keepfold.night import file  # heavy imports: only when a tick runs
+
     return file.run(app, until)
 
 
@@ -65,6 +75,7 @@ register("file", _file, "File into topics")  # N5; D8 §10's row name
 
 def _edges(app, until):
     from keepfold import edge_history
+
     return edge_history.run(app, until)
 
 
@@ -73,6 +84,7 @@ register("edges", _edges, "Link history")  # R60 G4: the typed edges' history as
 
 def _brain(app, until):
     from keepfold import brainmap  # heavy imports: only when a tick runs
+
     return brainmap.refresh(app.root, until)
 
 
@@ -81,6 +93,7 @@ register("brain", _brain, "Brain map")  # R58 T6: the brain's nearest-page table
 
 def _ann(app, until):
     from keepfold import ann_usearch
+
     return ann_usearch.night(app, until)
 
 
@@ -90,6 +103,7 @@ register("ann", _ann, "Fast search index")  # R58 T4u: rebuild a stale usearch i
 def _nli(app, until):
     from keepfold import nli_model
     from keepfold.night import nli  # heavy imports: only when a tick runs
+
     model = nli_model.lazy()  # None unless `keepfold model download nli` finished
     try:
         return nli.run(app, until, model=model)

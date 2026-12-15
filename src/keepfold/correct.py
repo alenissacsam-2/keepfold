@@ -25,6 +25,7 @@ _SPLIT = re.compile(r"[.;!?,:]\s|\s(?:but|and|while|although)\s", re.I)
 
 class Found(list):
     """The hits, capped; `left_out` counts those the cap cut."""
+
     left_out = 0
 
 
@@ -36,16 +37,18 @@ def _clause(line: str, m: re.Match) -> str:
         if s.end() <= m.start():
             start = s.end()
         elif s.start() >= m.end():
-            return line[start:s.start()]
+            return line[start : s.start()]
     return line[start:]
 
 
 def _same_claim(text: str, wrong: str) -> bool:
     """`text` says it in the same polarity and tense as `wrong`: "Doesn't live in Pune" and
     "Used to live in Pune" are other claims."""
-    return (review.negated(text) == review.negated(wrong)
-            and review.ended(text) == review.ended(wrong)
-            and not review._past(text) - review._past(wrong))
+    return (
+        review.negated(text) == review.negated(wrong)
+        and review.ended(text) == review.ended(wrong)
+        and not review._past(text) - review._past(wrong)
+    )
 
 
 def _kind(note, section: str) -> str:
@@ -71,7 +74,7 @@ def find(vault, wrong: str, right: str | None, limit: int = MAX) -> Found:
     wrong = " ".join(wrong.split())
     wbag, wwords = review._bag(wrong), review._words(wrong)
     if not wbag:
-        raise invalid("Give the wrong claim as a few words, like \"Lives in Pune\".")
+        raise invalid('Give the wrong claim as a few words, like "Lives in Pune".')
     right = " ".join(right.split()) if right else None
     if right and right.casefold() == wrong.casefold():
         raise invalid("--to is the same as the wrong text.")
@@ -93,8 +96,9 @@ def find(vault, wrong: str, right: str | None, limit: int = MAX) -> Found:
             if not line:
                 continue
             if section.casefold() == "evidence" and (ids := lesson_health.refs(line)):
-                cites.append({"page": page, "private": private, "line": line, "line_no": no,
-                              "ids": ids})
+                cites.append(
+                    {"page": page, "private": private, "line": line, "line_no": no, "ids": ids}
+                )
             if note.kind == "me" and section.casefold() in claims.RESERVED:
                 continue
             how, new, clause = None, None, line
@@ -103,28 +107,57 @@ def find(vault, wrong: str, right: str | None, limit: int = MAX) -> Found:
                 new = rx.sub(lambda _: right, line) if right else None
             else:
                 lw, bag = review._words(line), review._bag(line)
-                if any(lw[i:i + n] == wwords for i in range(len(lw) - n + 1)) or (
-                        wbag <= bag and len(wbag) / len(bag) >= review.JACCARD):
+                if any(lw[i : i + n] == wwords for i in range(len(lw) - n + 1)) or (
+                    wbag <= bag and len(wbag) / len(bag) >= review.JACCARD
+                ):
                     how = "words"
             if how is None or not _same_claim(clause, wrong):
                 continue
-            why = ("has this line, word for word" if new else
-                   "says it in other words; fix it by hand" if how == "words" else
-                   "has this claim; with no --to it is stale, ask")
-            hits.append({"page": page, "kind": _kind(note, section), "section": section or None,
-                         "line_no": no, "line": line, "new": new, "how": how, "why": why,
-                         "private": private,
-                         "review": bool(new) and note.kind == "me" and note.id in review.PAGES
-                         and bool(section) and ": " not in section})
+            why = (
+                "has this line, word for word"
+                if new
+                else "says it in other words; fix it by hand"
+                if how == "words"
+                else "has this claim; with no --to it is stale, ask"
+            )
+            hits.append(
+                {
+                    "page": page,
+                    "kind": _kind(note, section),
+                    "section": section or None,
+                    "line_no": no,
+                    "line": line,
+                    "new": new,
+                    "how": how,
+                    "why": why,
+                    "private": private,
+                    "review": bool(new)
+                    and note.kind == "me"
+                    and note.id in review.PAGES
+                    and bool(section)
+                    and ": " not in section,
+                }
+            )
     where = {h["page"].rsplit("/", 1)[-1] for h in hits}
     done = {h["page"] for h in hits}
     for c in cites:
         if c["page"] not in done and where & set(c["ids"]):
             done.add(c["page"])  # one hit per page
-            hits.append({"page": c["page"], "kind": "depends", "section": "Evidence",
-                         "line_no": c["line_no"], "line": c["line"], "new": None, "how": "link",
-                         "why": f"cites [[{sorted(where & set(c['ids']))[0]}]], which holds the "
-                                "claim: stale, ask", "private": c["private"], "review": False})
+            hits.append(
+                {
+                    "page": c["page"],
+                    "kind": "depends",
+                    "section": "Evidence",
+                    "line_no": c["line_no"],
+                    "line": c["line"],
+                    "new": None,
+                    "how": "link",
+                    "why": f"cites [[{sorted(where & set(c['ids']))[0]}]], which holds the "
+                    "claim: stale, ask",
+                    "private": c["private"],
+                    "review": False,
+                }
+            )
     hits.sort(key=lambda h: (ORDER.index(h["kind"]), h["page"], h["line_no"]))
     out = Found(hits[:limit])
     out.left_out = len(hits) - len(out)
@@ -139,15 +172,20 @@ def propose(vault, hits) -> int:
     from keepfold import tombstone
 
     now = datetime.now(UTC)
-    waiting = {(p["page"], claims.norm(p["section"]), claims.norm(p["text"]))
-               for p in review.pending(vault, local_day(now))}
+    waiting = {
+        (p["page"], claims.norm(p["section"]), claims.norm(p["text"]))
+        for p in review.pending(vault, local_day(now))
+    }
     tomb, todo = tombstone.read(vault), []
     for h in hits:
         if not h.get("review"):
             continue
         page, text = h["page"].removeprefix("me/"), claims.bare(h["new"]).removeprefix("- ").strip()
-        if text and (page, claims.norm(h["section"]), claims.norm(text)) not in waiting and not (
-                tomb and tomb.redact(text) != text):
+        if (
+            text
+            and (page, claims.norm(h["section"]), claims.norm(text)) not in waiting
+            and not (tomb and tomb.redact(text) != text)
+        ):
             todo.append((page, h["section"], text))
             waiting.add((page, claims.norm(h["section"]), claims.norm(text)))
     if not todo:
@@ -162,13 +200,22 @@ def propose(vault, hits) -> int:
     try:
         for page, section, text in todo:
             try:
-                core._propose(f"- {section}: {text} (proposed {local_day(core._now())}, "
-                              f"me/{page})", page=page)
+                core._propose(
+                    f"- {section}: {text} (proposed {local_day(core._now())}, me/{page})", page=page
+                )
             except VaultError:  # a secret or an instruction-like line: refused, not sent
                 continue
-            core.sessions.note("patched", change={
-                "tool": "propose", "id": page, "kind": "me", "op": "append_to_section",
-                "target": section, "hash": review.text_hash(text)})
+            core.sessions.note(
+                "patched",
+                change={
+                    "tool": "propose",
+                    "id": page,
+                    "kind": "me",
+                    "op": "append_to_section",
+                    "target": section,
+                    "hash": review.text_hash(text),
+                },
+            )
             sent += 1
     finally:
         if core.sessions.current is not None:

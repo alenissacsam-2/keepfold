@@ -53,16 +53,18 @@ LOCAL_ONLY = "Files are answered on this computer only."
 NO_MATCH = "No passage in the file matches these words."
 ORIGIN = "imported from an attached file"  # its From line: never the person's own words
 SCAN = "This PDF has no text layer (it is a scan). Keepfold can't read scans yet."  # not Windows
-NO_OCR = ("This PDF is a scan, and Windows has no text-recognition language installed, so "
-          "Keepfold can't read it.")
-WHY = {"encrypted": "This file is password-protected. Remove the password, then attach it "
-                    "again.",
-       "parse timed out": "Reading this file took too long, so Keepfold stopped. Try a smaller "
-                          "file.",
-       "unreadable": "Keepfold could not read this file; it may be damaged. Open it, save a copy, "
-                     "and attach that.",
-       "not UTF-8 text": "This file is not UTF-8 text. Save it as UTF-8, then attach it again.",
-       "empty": "This file has no text to read."}
+NO_OCR = (
+    "This PDF is a scan, and Windows has no text-recognition language installed, so "
+    "Keepfold can't read it."
+)
+WHY = {
+    "encrypted": "This file is password-protected. Remove the password, then attach it again.",
+    "parse timed out": "Reading this file took too long, so Keepfold stopped. Try a smaller file.",
+    "unreadable": "Keepfold could not read this file; it may be damaged. Open it, save a copy, "
+    "and attach that.",
+    "not UTF-8 text": "This file is not UTF-8 text. Save it as UTF-8, then attach it again.",
+    "empty": "This file has no text to read.",
+}
 _WORD = WORD_RE  # marks kept: \w+ split Hindi and Malayalam words at their vowel signs
 
 
@@ -86,8 +88,15 @@ class File:
     told: bool = False  # LOCAL_ONLY was said for it
 
     def info(self) -> dict:
-        return {"id": self.id, "name": self.name, "unit": self.unit, "count": self.count,
-                "cut": self.cut, "saved": self.saved, "scan": self.scan}
+        return {
+            "id": self.id,
+            "name": self.name,
+            "unit": self.unit,
+            "count": self.count,
+            "cut": self.cut,
+            "saved": self.saved,
+            "scan": self.scan,
+        }
 
 
 def _paras(text: str):
@@ -131,14 +140,17 @@ def read(path: Path, name: str) -> File:
     """Parse the uploaded file at `path` (the person's name for it: `name`); ValueError says
     what went wrong, in one sentence for the page."""
     from keepfold import more_sources, semantic
+
     name = safe_name(name)
     suffix = PurePosixPath(name).suffix.lower()
     if suffix not in SUFFIXES:
         raise ValueError("Attach a .pdf, .docx, .txt or .md file.")
     st = path.stat()
     if st.st_size > LIMIT[suffix]:
-        raise ValueError(f"This file is over {LIMIT[suffix] // 2**20} MB, the most Keepfold reads "
-                         f"from one {suffix} file.")
+        raise ValueError(
+            f"This file is over {LIMIT[suffix] // 2**20} MB, the most Keepfold reads "
+            f"from one {suffix} file."
+        )
     raw = path.read_bytes()
     data, parsed, total, ocr = b"", None, 0, 0
     if suffix in (".pdf", ".docx"):
@@ -157,8 +169,13 @@ def read(path: Path, name: str) -> File:
         if not "".join(pages).strip():
             # C2: ocr None is a PDF with no text and no OCR in the child (as before C2); a number
             # means Windows OCR ran and read nothing
-            raise ValueError(SCAN if suffix == ".pdf" and sys.platform != "win32" else
-                             NO_OCR if suffix == ".pdf" and ocr is None else WHY["empty"])
+            raise ValueError(
+                SCAN
+                if suffix == ".pdf" and sys.platform != "win32"
+                else NO_OCR
+                if suffix == ".pdf" and ocr is None
+                else WHY["empty"]
+            )
     else:
         try:
             text = raw.decode("utf-8-sig") if b"\0" not in raw else None
@@ -179,8 +196,18 @@ def read(path: Path, name: str) -> File:
         cut = chunks[-1][0]
     elif suffix == ".pdf" and len(pages) < total:  # the child stopped at PAGES_CHARS
         cut = len(pages)
-    f = File(name, "page" if suffix == ".pdf" else "part", total, chunks, cut, st.st_size,
-             st.st_mtime, data, parsed, scan=bool(ocr))
+    f = File(
+        name,
+        "page" if suffix == ".pdf" else "part",
+        total,
+        chunks,
+        cut,
+        st.st_size,
+        st.st_mtime,
+        data,
+        parsed,
+        scan=bool(ocr),
+    )
     if (embed := semantic.load_embedder()) is not None:
         f.vecs = semantic.embed_all(embed, [t for _, t in chunks])
     return f
@@ -211,8 +238,11 @@ class Store:
         with self.lock:
             self._expire()
             ids = ids if isinstance(ids, list) else []
-            out = [self.files[i] for i in dict.fromkeys(x for x in ids if isinstance(x, str))
-                   if i in self.files]
+            out = [
+                self.files[i]
+                for i in dict.fromkeys(x for x in ids if isinstance(x, str))
+                if i in self.files
+            ]
             for f in out:
                 f.used = self.clock()
         return out
@@ -232,6 +262,7 @@ class Store:
 
 
 # ---- ranking ---------------------------------------------------------------------------------
+
 
 def _terms(text: str) -> list[str]:
     return [w for w in _WORD.findall(text.lower()) if w not in STOPWORDS]
@@ -259,9 +290,13 @@ def rank(files: list[File], question: str) -> list[tuple[float, bool, File, int,
     the search model's cosine (`matches` from semantic.min_cos() up), else BM25 (`matches` when
     any word is shared)."""
     from keepfold import semantic
+
     embed = semantic.load_embedder()
-    q = semantic._embed(embed, [semantic.QUERY_PREFIX + question.strip()])[0] \
-        if embed is not None else None
+    q = (
+        semantic._embed(embed, [semantic.QUERY_PREFIX + question.strip()])[0]
+        if embed is not None
+        else None
+    )
     terms = _terms(question)
     out = []
     for f in files:
@@ -272,8 +307,7 @@ def rank(files: list[File], question: str) -> list[tuple[float, bool, File, int,
             scores = [(float(s), bool(s >= floor)) for s in f.vecs @ q]
         else:
             scores = [(s, s > 0) for s in _bm25(f, terms)]
-        out += [(s, ok, f, n, t) for (s, ok), (n, t) in zip(scores, f.chunks, strict=True)
-                if s > 0]
+        out += [(s, ok, f, n, t) for (s, ok), (n, t) in zip(scores, f.chunks, strict=True) if s > 0]
     return sorted(out, key=lambda x: -x[0])
 
 
@@ -283,18 +317,28 @@ def label(f: File, n: int) -> str:
 
 def passage(f: File, n: int, text: str) -> dict:
     """A chunk in `ask._passages`' shape, for `ask.prompt` and the sources (kind "file")."""
-    return {"path": "", "title": label(f, n), "text": text, "kind": "file", "day": "",
-            "origin": ORIGIN, "at": 0, "len": len(text)}
+    return {
+        "path": "",
+        "title": label(f, n),
+        "text": text,
+        "kind": "file",
+        "day": "",
+        "origin": ORIGIN,
+        "at": 0,
+        "len": len(text),
+    }
 
 
 def cloud_set(config: dict | None = None) -> bool:
     """Whether Chat's model setting names a cloud model (localllm refuses it)."""
     from keepfold import localllm
+
     cfg = (taint.config() if config is None else config).get("localllm")
     return isinstance(cfg, dict) and localllm._cloud(str(cfg.get("model") or ""))
 
 
 # ---- Save to your brain ----------------------------------------------------------------------
+
 
 def save(vault: Vault, f: File) -> dict:
     """Import `f` as the documents import does (one page, its tier: the last choice or the
@@ -302,12 +346,16 @@ def save(vault: Vault, f: File) -> dict:
     imported before (the import's own dedupe). The caller commits. ValueError when nothing was
     saved, saying why."""
     from keepfold import more_sources, sources
-    src = more_sources.doc_source(f.name, f.size, f.mtime, lambda *a, **k: f.data,
-                                  lambda kind, data: f.parsed)
+
+    src = more_sources.doc_source(
+        f.name, f.size, f.mtime, lambda *a, **k: f.data, lambda kind, data: f.parsed
+    )
     t = sources.pick_tier(vault, src)[0]
     if t is sources.Audience.SKIP:
-        raise ValueError("Documents are set to Don't save, so nothing was saved. Change that on "
-                         "the Documents card under Add your history.")
+        raise ValueError(
+            "Documents are set to Don't save, so nothing was saved. Change that on "
+            "the Documents card under Add your history."
+        )
     items = list(src.items())
     src.items = lambda: iter(items)
     r = sources.run(vault, src, t)
@@ -315,10 +363,15 @@ def save(vault: Vault, f: File) -> dict:
     for it in items:
         if not isinstance(it, str) and (p := known.get(sources._sha(it.key or it.text))):
             note = vault.read_path(p)
-            out = {"title": str(note.fields.get("title") or p.stem),
-                   "path": p.relative_to(vault.root).as_posix()}
+            out = {
+                "title": str(note.fields.get("title") or p.stem),
+                "path": p.relative_to(vault.root).as_posix(),
+            }
             f.saved = out
             return out
-    why = [*(k for k, v in r["reasons"].items() if v), *r["unreadable"],
-           *(x for x in items if isinstance(x, str))]
+    why = [
+        *(k for k, v in r["reasons"].items() if v),
+        *r["unreadable"],
+        *(x for x in items if isinstance(x, str)),
+    ]
     raise ValueError("Keepfold did not save this file" + (f" ({why[0]})." if why else "."))

@@ -50,8 +50,9 @@ def dest(tmp_path, name="bk") -> Path:
 
 
 def files(d: Path) -> dict[str, bytes]:
-    return {p.relative_to(d).as_posix(): p.read_bytes() for p in sorted(d.rglob("*"))
-            if p.is_file()}
+    return {
+        p.relative_to(d).as_posix(): p.read_bytes() for p in sorted(d.rglob("*")) if p.is_file()
+    }
 
 
 def no_plaintext(*folders: Path) -> None:
@@ -64,8 +65,12 @@ def no_plaintext(*folders: Path) -> None:
 
 def ring_of(w, bk_dir: Path) -> bk.Keyring:
     s = rootbackup.sealing(w.root, True)
-    return rootbackup.open_ring(w.root, s, rootbackup.keys_dir(w.root) / rootbackup.KEYRING_FILE,
-                                bk_dir.parent / "keyring.age")
+    return rootbackup.open_ring(
+        w.root,
+        s,
+        rootbackup.keys_dir(w.root) / rootbackup.KEYRING_FILE,
+        bk_dir.parent / "keyring.age",
+    )
 
 
 def other_device(monkeypatch, home: Path) -> None:
@@ -97,14 +102,21 @@ class FakeKms:
 
 # ---- the layout ------------------------------------------------------------------------------
 
+
 def test_a_sealed_backup_holds_only_ciphertext_in_the_d6_layout(w, tmp_path):
     d = dest(tmp_path)
     n = rootbackup.backup_root(w.root, d, **OFF)  # sealed by default, on any disk
     assert n["sealed"] == 5 and n["vaults"] == 4 and n["skipped_personal"] == []
     m = json.loads((d / rootbackup.MANIFEST).read_text("utf-8"))
     assert m["format"] == 2 and sorted(m["files"]) == sorted(
-        ["root.zip.age", "spaces/hr.zip.age", "spaces/ops.zip.age",
-         f"users/{w.mia}.zip.age", f"users/{w.gus}.zip.age"])
+        [
+            "root.zip.age",
+            "spaces/hr.zip.age",
+            "spaces/ops.zip.age",
+            f"users/{w.mia}.zip.age",
+            f"users/{w.gus}.zip.age",
+        ]
+    )
     assert rootbackup.verify_backup(d)["format"] == 2
     no_plaintext(d, d.parent)
     assert (d.parent / "keyring.age").is_file() and (d.parent / bk.IDENTITY_FILE).is_file()
@@ -166,10 +178,17 @@ def test_the_chain_is_verified_before_any_key_is_minted(w, tmp_path):
 
 # ---- restore ---------------------------------------------------------------------------------
 
+
 def tree(root: Path) -> dict[str, bytes]:
     skip = ("server/audit/", "server/keys/", "server/tmp/", "server/exports/", "server/team.db")
-    return {k: v for k, v in files(root).items() if not k.startswith(skip) and ".keepfold/" not in k
-            or k.endswith(".md") or k.endswith(".jsonl")}
+    return {
+        k: v
+        for k, v in files(root).items()
+        if not k.startswith(skip)
+        and ".keepfold/" not in k
+        or k.endswith(".md")
+        or k.endswith(".jsonl")
+    }
 
 
 def test_a_sealed_backup_restores_with_this_servers_key(w, tmp_path):
@@ -189,8 +208,9 @@ def test_a_sealed_backup_restores_with_this_servers_key(w, tmp_path):
     assert audit.verify(out)["ok"]
 
 
-def test_a_new_computer_restores_with_the_passphrase_or_the_recovery_key_only(w, tmp_path,
-                                                                              monkeypatch):
+def test_a_new_computer_restores_with_the_passphrase_or_the_recovery_key_only(
+    w, tmp_path, monkeypatch
+):
     d = dest(tmp_path)
     rootbackup.backup_root(w.root, d, **OFF)
     other_device(monkeypatch, tmp_path / "home2")
@@ -242,7 +262,8 @@ def test_a_tampered_file_or_manifest_is_refused_before_anything_is_written(w, tm
         rootbackup.restore_root(d, tmp_path / "b2", **ENC)
     assert e.value.code == "sealed_damaged"
     assert not (tmp_path / "b2").exists() and not [
-        p for p in tmp_path.iterdir() if ".partial-" in p.name]
+        p for p in tmp_path.iterdir() if ".partial-" in p.name
+    ]
     f.write_bytes(bytes(raw)[:-5])  # truncated
     m["files"]["spaces/hr.zip.age"] = [f.stat().st_size, rootbackup._sha(f)]
     (d / rootbackup.MANIFEST).write_text(json.dumps(m), "utf-8")
@@ -251,8 +272,9 @@ def test_a_tampered_file_or_manifest_is_refused_before_anything_is_written(w, tm
     assert e.value.code == "sealed_damaged"
 
 
-@pytest.mark.parametrize("name", ["../x.zip.age", "spaces/../../x.zip.age", "other.zip.age",
-                                  "spaces/a b.zip.age"])
+@pytest.mark.parametrize(
+    "name", ["../x.zip.age", "spaces/../../x.zip.age", "other.zip.age", "spaces/a b.zip.age"]
+)
 def test_a_manifest_naming_other_files_is_refused(w, tmp_path, name):
     d = dest(tmp_path)
     rootbackup.backup_root(w.root, d, **OFF)
@@ -273,6 +295,7 @@ def test_dry_run_opens_everything_and_writes_nothing(w, tmp_path):
 
 
 # ---- subject keys and shredded personal spaces -----------------------------------------------
+
 
 def test_a_shredded_personal_space_is_listed_and_skipped_and_the_rest_restores(w, tmp_path):
     d = dest(tmp_path)
@@ -330,8 +353,10 @@ def test_the_escrow_keyring_is_in_the_parent_and_opens_with_the_recovery_key_onl
 
 # ---- the key service -------------------------------------------------------------------------
 
+
 def test_the_keyring_is_also_sealed_to_the_key_service_and_a_restore_can_use_it(
-        w, tmp_path, monkeypatch):
+    w, tmp_path, monkeypatch
+):
     kms = FakeKms()
     monkeypatch.setattr(rootbackup, "_wrapper", lambda root, team: kms)
     d = dest(tmp_path)
@@ -344,15 +369,20 @@ def test_the_keyring_is_also_sealed_to_the_key_service_and_a_restore_can_use_it(
     kms.down = True
     with pytest.raises(rootbackup.BackupError) as e:
         rootbackup.restore_root(d, tmp_path / "back2", ledger_from=w.root, **ENC)
-    assert e.value.code == "sealed_kms" and "fake" in str(e.value) and "kms_unreachable" in str(
-        e.value) and "fake-key-1" in str(e.value)
+    assert (
+        e.value.code == "sealed_kms"
+        and "fake" in str(e.value)
+        and "kms_unreachable" in str(e.value)
+        and "fake-key-1" in str(e.value)
+    )
     # the passphrase path survives a dead service
     n = rootbackup.restore_root(d, tmp_path / "back3", passphrase=PW, **ENC)
     assert n["vaults"] == 4
 
 
 def test_a_dead_key_service_stops_the_backup_with_its_reason_and_leaves_nothing(
-        w, tmp_path, monkeypatch):
+    w, tmp_path, monkeypatch
+):
     kms = FakeKms()
     kms.down = True
     monkeypatch.setattr(rootbackup, "_wrapper", lambda root, team: kms)
@@ -364,10 +394,12 @@ def test_a_dead_key_service_stops_the_backup_with_its_reason_and_leaves_nothing(
 
 # ---- no plaintext leftover, whatever fails ---------------------------------------------------
 
+
 @pytest.mark.parametrize("fail_on", [1, 2, 4])
 @pytest.mark.parametrize("exc", [RuntimeError("boom"), KeyboardInterrupt()])
-def test_a_failed_backup_leaves_no_file_no_plaintext_and_no_live_key(w, tmp_path, monkeypatch,
-                                                                     fail_on, exc):
+def test_a_failed_backup_leaves_no_file_no_plaintext_and_no_live_key(
+    w, tmp_path, monkeypatch, fail_on, exc
+):
     real, calls = rootbackup._zip_tree, {"n": 0}
 
     def flaky(*a, **k):
@@ -375,6 +407,7 @@ def test_a_failed_backup_leaves_no_file_no_plaintext_and_no_live_key(w, tmp_path
         if calls["n"] == fail_on:
             raise exc
         return real(*a, **k)
+
     monkeypatch.setattr(rootbackup, "_zip_tree", flaky)
     d = dest(tmp_path)
     with pytest.raises(type(exc)):
@@ -397,6 +430,7 @@ def test_a_failed_rename_leaves_nothing_and_shreds_the_keys(w, tmp_path, monkeyp
         if str(a).endswith(".partial-") or ".partial-" in str(a):
             raise OSError("no")
         return real(a, b)
+
     monkeypatch.setattr(rootbackup.os, "replace", boom)
     with pytest.raises(OSError):
         rootbackup.backup_root(w.root, dest(tmp_path), **OFF)
@@ -409,8 +443,11 @@ def test_a_failed_rename_leaves_nothing_and_shreds_the_keys(w, tmp_path, monkeyp
 def test_a_failed_restore_leaves_no_partial_root_and_no_plaintext(w, tmp_path, monkeypatch):
     d = dest(tmp_path)
     rootbackup.backup_root(w.root, d, **OFF)
-    monkeypatch.setattr(rootbackup, "_ledger", lambda *a, **k: (_ for _ in ()).throw(
-        rootbackup.BackupError("ledger")))
+    monkeypatch.setattr(
+        rootbackup,
+        "_ledger",
+        lambda *a, **k: (_ for _ in ()).throw(rootbackup.BackupError("ledger")),
+    )
     with pytest.raises(rootbackup.BackupError):
         rootbackup.restore_root(d, tmp_path / "back", **ENC)
     assert not (tmp_path / "back").exists()
@@ -419,8 +456,10 @@ def test_a_failed_restore_leaves_no_partial_root_and_no_plaintext(w, tmp_path, m
 
 # ---- secrets never leak ----------------------------------------------------------------------
 
-def test_no_passphrase_key_or_token_in_any_error_log_or_audit_record(w, tmp_path, monkeypatch,
-                                                                    caplog):
+
+def test_no_passphrase_key_or_token_in_any_error_log_or_audit_record(
+    w, tmp_path, monkeypatch, caplog
+):
     caplog.set_level(logging.DEBUG)
     kms = FakeKms()
     monkeypatch.setattr(rootbackup, "_wrapper", lambda root, team: kms)
@@ -429,8 +468,11 @@ def test_no_passphrase_key_or_token_in_any_error_log_or_audit_record(w, tmp_path
     d = dest(tmp_path)
     rootbackup.backup_root(w.root, d, **OFF)
     other_device(monkeypatch, tmp_path / "home2")
-    for kw in ({}, {"passphrase": "wrong passphrase here"},
-               {"recovery_key": "AGE-SECRET-KEY-1" + "Q" * 59}):
+    for kw in (
+        {},
+        {"passphrase": "wrong passphrase here"},
+        {"recovery_key": "AGE-SECRET-KEY-1" + "Q" * 59},
+    ):
         try:
             rootbackup.restore_root(d, tmp_path / "x", **kw, **ENC)
         except Exception as e:  # noqa: BLE001
@@ -445,8 +487,11 @@ def test_no_passphrase_key_or_token_in_any_error_log_or_audit_record(w, tmp_path
     except Exception as e:  # noqa: BLE001
         seen.append(str(e))
     audit.flush(w.root)
-    blob = "\n".join(seen + [r.getMessage() for r in caplog.records]
-                     + [json.dumps(r) for r in audit.rows(w.root, {}, 0, 500)])
+    blob = "\n".join(
+        seen
+        + [r.getMessage() for r in caplog.records]
+        + [json.dumps(r) for r in audit.rows(w.root, {}, 0, 500)]
+    )
     assert seen
     for s in [*secrets_, "wrong passphrase here", "QQQQQQQQQQ"]:
         assert s not in blob
@@ -458,7 +503,8 @@ def test_no_passphrase_key_or_token_in_any_error_log_or_audit_record(w, tmp_path
 def test_team_yaml_and_the_audit_hold_the_public_key_only(w):
     team = cfgmod.load(w.root)
     assert team.extra["backup_recovery"] == w.public and w.recovery not in (
-        w.root / "team.yaml").read_text("utf-8")
+        w.root / "team.yaml"
+    ).read_text("utf-8")
     # the private half is in the credential store only
     assert credstore.get(rootbackup.TEAM_CRED).decode() == w.recovery
 
@@ -471,6 +517,7 @@ def test_a_second_setup_is_refused_and_a_short_passphrase_too(w):
 
 # ---- the command line ------------------------------------------------------------------------
 
+
 def test_cli_backup_seal_and_plain_and_restore_with_a_stdin_passphrase(w, tmp_path, monkeypatch):
     r = CliRunner()
     d = str(dest(tmp_path))
@@ -482,12 +529,25 @@ def test_cli_backup_seal_and_plain_and_restore_with_a_stdin_passphrase(w, tmp_pa
     other_device(monkeypatch, tmp_path / "home2")
     no = r.invoke(app, ["restore", d, str(tmp_path / "back"), "--accept-unencrypted-disk"])
     assert no.exit_code == 1 and "sealed_" in no.output and PW not in no.output
-    yes = r.invoke(app, ["restore", d, str(tmp_path / "back"), "--passphrase-stdin",
-                         "--accept-unencrypted-disk"], input=PW + "\n")
+    yes = r.invoke(
+        app,
+        ["restore", d, str(tmp_path / "back"), "--passphrase-stdin", "--accept-unencrypted-disk"],
+        input=PW + "\n",
+    )
     assert yes.exit_code == 0, yes.output
     assert (tmp_path / "back" / "users" / w.mia).is_dir()
-    dry = r.invoke(app, ["restore", d, str(tmp_path / "b2"), "--passphrase-stdin", "--dry-run",
-                         "--accept-unencrypted-disk"], input=PW + "\n")
+    dry = r.invoke(
+        app,
+        [
+            "restore",
+            d,
+            str(tmp_path / "b2"),
+            "--passphrase-stdin",
+            "--dry-run",
+            "--accept-unencrypted-disk",
+        ],
+        input=PW + "\n",
+    )
     assert dry.exit_code == 0 and "verifies" in dry.output and not (tmp_path / "b2").exists()
 
 
@@ -498,6 +558,7 @@ def test_cli_backup_seal_without_a_key_says_why(tmp_path):
 
 
 # ---- the existing plain path is unchanged ----------------------------------------------------
+
 
 def test_a_plain_backup_and_restore_work_as_before_when_there_is_no_key(tmp_path):
     w = World(tmp_path / "w")
@@ -533,19 +594,23 @@ from keepfold.vault import VaultError as VaultErrorLike  # noqa: E402
 
 # ---- backup-setup / backup-shred wiring (R37 T6b) --------------------------------------------
 
+
 def _setup_runner(monkeypatch):
     from keepfold import credstore, seal
+
     monkeypatch.setattr(seal, "SCRYPT_LOG2N", 10)
     credstore.use(None)
 
 
 def test_backup_setup_prints_the_recovery_key_once_and_a_second_run_refuses(
-        team_root, monkeypatch, caplog):
+    team_root, monkeypatch, caplog
+):
     import logging
 
     from keepfold_business import root as rootmod
     from keepfold_business.cli import app
     from typer.testing import CliRunner
+
     _setup_runner(monkeypatch)
     rootmod.set_setting(team_root, "team_id", "t-test")
     caplog.set_level(logging.DEBUG)
@@ -568,6 +633,7 @@ def test_backup_setup_asks_twice_and_refuses_a_mismatch(team_root, monkeypatch):
     from keepfold_business import root as rootmod
     from keepfold_business.cli import app
     from typer.testing import CliRunner
+
     _setup_runner(monkeypatch)
     rootmod.set_setting(team_root, "team_id", "t-test")
     answers = iter(["correct horse battery staple", "something else entirely"])
@@ -577,9 +643,11 @@ def test_backup_setup_asks_twice_and_refuses_a_mismatch(team_root, monkeypatch):
 
 
 def test_hyphenated_passthroughs_resolve_and_backup_shred_says_not_built_until_it_lands(
-        monkeypatch):
+    monkeypatch,
+):
     from keepfold_business import cli
     from typer.testing import CliRunner
+
     r = CliRunner().invoke(cli.app, ["backup-setup", "--help"])
     assert r.exit_code == 0 and "passphrase-stdin" in r.output
     monkeypatch.setattr(cli, "_later", lambda module, func: None)

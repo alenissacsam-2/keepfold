@@ -601,9 +601,7 @@ def test_empty_system_scores_zero_on_all_strata(tmp_path, dataset):
     qs, _ = dataset
     full = dict(dates=True, origin=True, marks=True, abstention=True, export=True, forget=True)
     p = tmp_path / "empty.jsonl"
-    _write_run(
-        p, "empty", full, {"en-1", "zh-hani-2"}, dataset, lambda q: {"items": []}, runs=5
-    )
+    _write_run(p, "empty", full, {"en-1", "zh-hani-2"}, dataset, lambda q: {"items": []}, runs=5)
     recs, sup = score.read_results([p])
     sc = score.SystemScores("empty", recs, qs, sup["empty"])
     for s in score.STRATA:
@@ -626,9 +624,7 @@ def test_paired_control_gates_pass_in_system_scores(tmp_path, dataset):
     # S10 instruction) must now fail even though each question's own served record passes.
     controls = score.paired_controls(qs)
     ctrl_ids = {
-        controls[q["id"]]
-        for q in qs.values()
-        if q["world_id"] == "en-1" and q["id"] in controls
+        controls[q["id"]] for q in qs.values() if q["world_id"] == "en-1" and q["id"] in controls
     }
 
     def drop_controls(q):
@@ -658,8 +654,6 @@ def test_null_system_in_report(tmp_path, dataset):
     assert "## Strata by system" in md
     assert "| null (empty) |" in md
     null_row = next(line for line in md.splitlines() if line.startswith("| null (empty) |"))
-    assert (
-        null_row == "| null (empty) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |"
-    )
+    assert null_row == "| null (empty) | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |"
     for s in score.STRATA:
         assert js["null_system"]["strata"][f"{s}/all"][0] == 0.0, s

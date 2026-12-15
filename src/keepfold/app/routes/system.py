@@ -21,31 +21,63 @@ class SystemRoutes:
     def status(self, q: dict | None = None) -> dict:
         """The Status board; its slow probes are `status.kept` (`?fresh=1`: asked again)."""
         from keepfold import chat_import, egress, taint
+
         if self.warming not in (None, threading.current_thread()):
             self.warming.join()  # its probes are already under way: wait for them, not ask twice
         if (q or {}).get("fresh") == ["1"]:
             status.forget()
         v = status.vault(self.root)
         entry = self.entry() if v["ok"] else None
-        ready = v["ok"] and (_connect_skipped() or any(
-            t["connected"] for t in status.kept(("targets", json.dumps(entry, sort_keys=True)),
-                                                lambda: targets.describe(entry))))
+        ready = v["ok"] and (
+            _connect_skipped()
+            or any(
+                t["connected"]
+                for t in status.kept(
+                    ("targets", json.dumps(entry, sort_keys=True)), lambda: targets.describe(entry)
+                )
+            )
+        )
         bad = taint.config_error()  # privacy choices fail closed until it is fixed
-        return {"rows": ([{"id": "config", "label": "Settings file", "state": "warn",
-                           "value": bad, "detail": taint.CONFIG_FIX,
-                           **({"fix": {"post": "/api/config/restore",
-                                       "label": "Restore the last good copy"}}
-                              if taint.restorable() else {})}] if bad else [])
-                + status.rows(self.root) + (self._paused_rows() if v["ok"] else []),
-                "first_run": not v["ok"], "vault": v["path"], "update": self.update_state(),
-                "whats_new": news.card(), "chat_import": chat_import.enabled(),
-                "issue_url": f"https://github.com/{update.REPO}/issues/new?template=bug_report.yml",
-                "connects": egress.summary(),  # keepfold.egress: where Keepfold connects
-                "land": "status" if ready else "setup"}  # Setup until its key steps are done
+        return {
+            "rows": (
+                [
+                    {
+                        "id": "config",
+                        "label": "Settings file",
+                        "state": "warn",
+                        "value": bad,
+                        "detail": taint.CONFIG_FIX,
+                        **(
+                            {
+                                "fix": {
+                                    "post": "/api/config/restore",
+                                    "label": "Restore the last good copy",
+                                }
+                            }
+                            if taint.restorable()
+                            else {}
+                        ),
+                    }
+                ]
+                if bad
+                else []
+            )
+            + status.rows(self.root)
+            + (self._paused_rows() if v["ok"] else []),
+            "first_run": not v["ok"],
+            "vault": v["path"],
+            "update": self.update_state(),
+            "whats_new": news.card(),
+            "chat_import": chat_import.enabled(),
+            "issue_url": f"https://github.com/{update.REPO}/issues/new?template=bug_report.yml",
+            "connects": egress.summary(),  # keepfold.egress: where Keepfold connects
+            "land": "status" if ready else "setup",
+        }  # Setup until its key steps are done
 
     def status_report(self) -> dict:
         """Copy details: the same block as `keepfold doctor --report` (no paths, notes, values)."""
         from keepfold import diagnostics
+
         return {"text": diagnostics.bundle(self.root)}
 
     def _paused_rows(self) -> list[dict]:
@@ -54,6 +86,7 @@ class SystemRoutes:
         from keepfold import fact_harvest, review
         from keepfold.events import EventLog
         from keepfold.night.ledger import legacy
+
         try:
             v = self._vault()
             events = list(EventLog(v).iter_events())
@@ -62,46 +95,74 @@ class SystemRoutes:
         except Exception:  # noqa: BLE001  (a Status row must never cost the board)
             return []
         night = {"night_facts", "night_pages"}  # their rejects are undos (review.ledger)
-        rows = [{"id": f"review-{p}", "label": "Review", "state": "warn",
-                 "value": f"{review.PRODUCERS[p]} paused",
-                 "detail": (f"Keepfold stopped adding these after you undid {x['reject']} of the "
-                            f"last {x['accept'] + x['reject']}." if p in night else
-                            f"You dismissed {x['reject']} of the last {x['accept'] + x['reject']} "
-                            "of these cards, so Needs you stopped offering them."), "resume": p}
-                for p, x in led.items() if x["paused"]]
+        rows = [
+            {
+                "id": f"review-{p}",
+                "label": "Review",
+                "state": "warn",
+                "value": f"{review.PRODUCERS[p]} paused",
+                "detail": (
+                    f"Keepfold stopped adding these after you undid {x['reject']} of the "
+                    f"last {x['accept'] + x['reject']}."
+                    if p in night
+                    else f"You dismissed {x['reject']} of the last {x['accept'] + x['reject']} "
+                    "of these cards, so Needs you stopped offering them."
+                ),
+                "resume": p,
+            }
+            for p, x in led.items()
+            if x["paused"]
+        ]
         if undone["paused"] and not led[fact_harvest.PRODUCER]["paused"]:
             n = undone["accept"] + undone["reject"]
-            rows.append({"id": f"review-{fact_harvest.PRODUCER}", "label": "Review",
-                         "state": "warn",
-                         "value": f"{review.PRODUCERS[fact_harvest.PRODUCER]} paused",
-                         "detail": f"You undid {undone['reject']} of the last {n} lines Keepfold "
-                                   "saved from your chats, so it stopped saving them.",
-                         "resume": fact_harvest.PRODUCER})
+            rows.append(
+                {
+                    "id": f"review-{fact_harvest.PRODUCER}",
+                    "label": "Review",
+                    "state": "warn",
+                    "value": f"{review.PRODUCERS[fact_harvest.PRODUCER]} paused",
+                    "detail": f"You undid {undone['reject']} of the last {n} lines Keepfold "
+                    "saved from your chats, so it stopped saving them.",
+                    "resume": fact_harvest.PRODUCER,
+                }
+            )
         return rows
 
     def warm_status(self) -> None:
         """Status and Setup read once in the background at start: a first read waits ~3-4 s
         on the LLM probes (LM Studio's `lms`, refused loopback connects) and first imports;
         Status, Setup and Local model then answer from `status.kept` (refreshed after KEEP_S)."""
+
         def warm():
             self.status()
             self.setup()  # Settings opens on Setup until it is done: its probes too
+
         self.warming = threading.Thread(target=warm, daemon=True, name="keepfold-app-warm-status")
         self.warming.start()
 
     def vault(self) -> dict:
         from keepfold.session import git_choice
+
         g = status.config().get("git")
         # the saved private choice, shown (greyed out) even while git is off
         private = isinstance(g, dict) and g.get("private_browsing") is True
-        return {**status.vault(self.root), "embed": status.embedding(),
-                "git": {"enabled": git_choice()[0], "private_browsing": private}}
+        return {
+            **status.vault(self.root),
+            "embed": status.embedding(),
+            "git": {"enabled": git_choice()[0], "private_browsing": private},
+        }
 
     # ---- updates: checked and prepared quietly, applied only on a click ----
     def update_state(self) -> dict:
         from keepfold.app import desktop
-        return {"current": update.current(), "mode": update.mode(), "ready": self.update_ready,
-                "auto": desktop.update_check(), "previous": update.previous()}
+
+        return {
+            "current": update.current(),
+            "mode": update.mode(),
+            "ready": self.update_ready,
+            "auto": desktop.update_check(),
+            "previous": update.previous(),
+        }
 
     def update_quietly(self) -> None:
         """The background check (UPDATE_FIRST_S after start, then every UPDATE_EVERY_S): a newer
@@ -110,6 +171,7 @@ class SystemRoutes:
         applied here. Skipped while `egress.allowed("update.py")` says no (`app.update_check`
         off, read each pass); the buttons work either way. Each pass stamps its last run."""
         from keepfold import egress
+
         if not egress.allowed("update.py", stamp=True):
             return
         info, cur = update.latest(), update.current()
@@ -129,21 +191,33 @@ class SystemRoutes:
     def _notify_update(self, version: str, text: str) -> None:
         """Once per version, while the updates notification is on."""
         from keepfold.app import desktop
-        if self.desktop is not None and desktop.notify_settings()["updates"] \
-                and desktop.load_state().get("update_notified") != version:
+
+        if (
+            self.desktop is not None
+            and desktop.notify_settings()["updates"]
+            and desktop.load_state().get("update_notified") != version
+        ):
             self.desktop.notify(text)
             desktop.save_state("update_notified", version)
 
     def _check(self, job) -> tuple[dict, dict]:
         job.say("asking GitHub for the latest release")
         info, cur = update.latest(), update.current()
-        out = {"current": cur, "latest": ".".join(map(str, info["version"])),
-               "newer": update.newer(info["version"], update.parse_version(cur)),
-               "notes_url": info["notes_url"], "mode": update.mode(),
-               "size": info["exe_size"]}
+        out = {
+            "current": cur,
+            "latest": ".".join(map(str, info["version"])),
+            "newer": update.newer(info["version"], update.parse_version(cur)),
+            "notes_url": info["notes_url"],
+            "mode": update.mode(),
+            "size": info["exe_size"],
+        }
         if info.get("waiting"):  # this computer's file is not attached yet: not offered
-            out.update(newer=False, waiting=True, note=f"Keepfold {out['latest']} is out; the file "
-                       "for this computer is still being prepared. Try again in half an hour.")
+            out.update(
+                newer=False,
+                waiting=True,
+                note=f"Keepfold {out['latest']} is out; the file "
+                "for this computer is still being prepared. Try again in half an hour.",
+            )
         if out["mode"] == "dev":
             out["command"] = update.command(info["tag"])
         actions.sweep_updates(update.dest_dir(info) if out["newer"] else None)
@@ -164,8 +238,10 @@ class SystemRoutes:
         programs the user agreed to end (Programs in use)."""
         if (m := update.mode()) == "dev":
             info = update.latest()
-            raise ValueError("This copy of Keepfold was not installed with KeepfoldSetup.exe. "
-                             f"Update it with: {update.command(info['tag'])}")
+            raise ValueError(
+                "This copy of Keepfold was not installed with KeepfoldSetup.exe. "
+                f"Update it with: {update.command(info['tag'])}"
+            )
         close = body.get("close") or []
         if not isinstance(close, list) or any(type(p) is not int for p in close):
             raise ValueError("close must be a list of process ids.")
@@ -178,6 +254,7 @@ class SystemRoutes:
 
             def said(got, total):
                 job.say(f"downloaded {got >> 20} of {total >> 20} MB")
+
             if m == "app":
                 return self._swap(job, info, out, said, close)
             ready = self.update_ready
@@ -191,6 +268,7 @@ class SystemRoutes:
             update.launch(exe, os.getpid(), update.install_dir())
             threading.Timer(2, self.stop.set).start()  # the page reads the result first
             return {**out, "launched": True}
+
         return self.jobs.start("Updating Keepfold", "update", run, cancellable=True)
 
     def update_back(self, body: dict) -> dict:
@@ -207,6 +285,7 @@ class SystemRoutes:
         import time
 
         from keepfold import backup
+
         if self.root is None or not (self.root / ".keepfold").is_dir():
             return None
         last = backup.last(self.root)
@@ -219,10 +298,14 @@ class SystemRoutes:
         """Mac/Linux Update now (D22: only on this click): download this computer's file, swap
         it in and quit; the new copy starts once this app has exited."""
         if not update.can_replace():  # a standard Mac user cannot change /Applications
-            return {**out, "launched": False, "download_url": out["notes_url"],
-                    "note": "Keepfold cannot replace itself where it is installed (this account "
-                            "may not change that folder). Download the new version from the "
-                            "release page and install it as you installed this one."}
+            return {
+                **out,
+                "launched": False,
+                "download_url": out["notes_url"],
+                "note": "Keepfold cannot replace itself where it is installed (this account "
+                "may not change that folder). Download the new version from the "
+                "release page and install it as you installed this one.",
+            }
         archive = update.download_asset(info, update.dest_dir(info), said, job.cancelled)
         if archive is None:
             return {"cancelled": True}
@@ -236,8 +319,9 @@ class SystemRoutes:
     def update_check_set(self, body: dict) -> dict:
         """Turn the quiet update check on or off (`app.update_check`)."""
         from keepfold.app import desktop
+
         if set(body) != {"enabled"}:
-            raise ValueError("send {\"enabled\": true or false}")
+            raise ValueError('send {"enabled": true or false}')
         on = _bool(body, "enabled")
         desktop._merge_app(lambda a: {**a, "update_check": on})
         return {"enabled": desktop.update_check()}
@@ -246,13 +330,17 @@ class SystemRoutes:
         """The welcome guide's quick look as the page opens, without Setup's slower probes:
         finished or skipped before, and whether a vault is set up."""
         from keepfold.app import desktop
-        return {"welcome_done": desktop._app_cfg().get("welcome_done") is True,
-                "vault": self.root is not None and (self.root / ".keepfold").is_dir()}
+
+        return {
+            "welcome_done": desktop._app_cfg().get("welcome_done") is True,
+            "vault": self.root is not None and (self.root / ".keepfold").is_dir(),
+        }
 
     def welcome_set(self, body: dict) -> dict:
         """The welcome guide was finished or skipped (`app.welcome_done`); it never opens by
         itself again. Like first_run_hidden, only true is accepted."""
         from keepfold.app import desktop
+
         if body != {"welcome_done": True}:
             raise ValueError("welcome_done can only be true")
         desktop._merge_app(lambda a: {**a, "welcome_done": True})
@@ -266,6 +354,7 @@ class SystemRoutes:
         from keepfold import backup as backup_mod
         from keepfold.secret_rules import log_safe
         from keepfold.vault import VaultError
+
         root = self.root
         if root is None or self.read_only() or not backup_mod.due(root):
             return False
@@ -288,12 +377,14 @@ class SystemRoutes:
     def backup(self, body: dict) -> dict:
         from keepfold import backup as backup_mod
         from keepfold.vault import PRIVATE_BROWSE_DIR
+
         root = self.need_root()
         # D-16: a copy that holds private notes or private browsing
         if backup_mod.private_files(root) or any((root / PRIVATE_BROWSE_DIR).rglob("*.md")):
             self.need_private()
-        return self.jobs.start("Backing up your notes folder", "vault",
-                               lambda job: actions.backup(job, root))
+        return self.jobs.start(
+            "Backing up your notes folder", "vault", lambda job: actions.backup(job, root)
+        )
 
     def backup_verify(self, body: dict) -> dict:
         """G13: restore the newest backup into a temp folder and compare it with the notes. Never
@@ -301,6 +392,7 @@ class SystemRoutes:
         while the vault refuses writes. Only a finished test leaves the doctor's stamp."""
         from keepfold import backup as backup_mod
         from keepfold.vault import VaultError
+
         root = self.need_root()
 
         def run(job):
@@ -314,8 +406,12 @@ class SystemRoutes:
                 if e.code not in ("sealed_no_key", "sealed_wrong_key"):
                     raise
                 job.say(msg := "This backup needs its passphrase. Test it in a terminal:")
-                return {"ok": False, "needs_passphrase": True, "command": "keepfold backup verify",
-                        "text": msg}
+                return {
+                    "ok": False,
+                    "needs_passphrase": True,
+                    "command": "keepfold backup verify",
+                    "text": msg,
+                }
             bad = [f"{k}: {r}" for k in ("missing", "changed") for r in res[k]]
             backup_mod.record_verified(not bad)
             if bad:
@@ -328,8 +424,12 @@ class SystemRoutes:
                 lines.append(extra)
             for line in lines:
                 job.say(line)
-            return {"ok": True, "pages": res["pages"], "events": res["events"],
-                    "text": "\n".join(lines)}
+            return {
+                "ok": True,
+                "pages": res["pages"],
+                "events": res["events"],
+                "text": "\n".join(lines),
+            }
 
         return self.jobs.start("Testing the newest backup", "vault", run)
 
@@ -339,10 +439,14 @@ class SystemRoutes:
         browse import."""
         from keepfold import taint
         from keepfold.browse import forget
-        new = {"enabled": _bool(body, "enabled"),
-               "private_browsing": _bool(body, "private_browsing")}
-        taint.write_config(lambda cfg: {"git": {
-            **(cfg["git"] if isinstance(cfg.get("git"), dict) else {}), **new}})
+
+        new = {
+            "enabled": _bool(body, "enabled"),
+            "private_browsing": _bool(body, "private_browsing"),
+        }
+        taint.write_config(
+            lambda cfg: {"git": {**(cfg["git"] if isinstance(cfg.get("git"), dict) else {}), **new}}
+        )
         if self.entry() is not None:
             forget.sync_private(self._vault())
         return {"ok": True}
@@ -351,6 +455,7 @@ class SystemRoutes:
         """The Status row's click: config.yaml.bak back over an unreadable config.yaml."""
         from keepfold import taint
         from keepfold.vault import VaultError
+
         try:
             taint.restore_config()
         except VaultError as e:  # its text names files, never a line of them
@@ -359,8 +464,7 @@ class SystemRoutes:
 
     def doctor(self, body: dict) -> dict:
         root = self.root
-        return self.jobs.start("Running the doctor", "vault",
-                               lambda job: actions.doctor(job, root))
+        return self.jobs.start("Running the doctor", "vault", lambda job: actions.doctor(job, root))
 
     def cancel(self, body: dict) -> dict:
         if self.jobs.cur is not None and self.jobs.cur.running and self.jobs.cur.cancellable:
@@ -384,10 +488,12 @@ class SystemRoutes:
 
     def autostart(self) -> dict:
         from keepfold.app import desktop
+
         return desktop.autostart_state()
 
     def autostart_set(self, body: dict) -> dict:
         from keepfold.app import desktop
+
         out = desktop.set_autostart(_bool(body, "enabled"))
         if self.desktop is not None:
             self.desktop.refresh_tray()  # its Start with Windows tick
@@ -395,12 +501,16 @@ class SystemRoutes:
 
     def notify(self) -> dict:
         from keepfold.app import desktop
+
         # system_off: a Mac denied notifications in System Settings, so none are shown
-        return {**desktop.notify_settings(),
-                "system_off": desktop.load_state().get("notify_denied") is True}
+        return {
+            **desktop.notify_settings(),
+            "system_off": desktop.load_state().get("notify_denied") is True,
+        }
 
     def notify_set(self, body: dict) -> dict:
         from keepfold.app import desktop
+
         return desktop.save_notify(body)
 
     def hotkey(self) -> dict:
@@ -408,15 +518,20 @@ class SystemRoutes:
         (`taken`). `desktop`: false in the browser app, which has no hotkey, and on a Linux
         desktop other than GNOME, which says so in `note`."""
         from keepfold.app import desktop
+
         h = self.desktop.hotkey if self.desktop is not None else None
         linux = self.desktop is not None and h is None and sys.platform.startswith("linux")
-        return {"desktop": h is not None, "key": desktop.hotkey_setting(),
-                "choices": [{"key": k, "label": desktop.hotkey_label(k)}
-                            for k in desktop.HOTKEYS],
-                "taken": bool(h and h.taken), "note": desktop.HOTKEY_NOTE if linux else None}
+        return {
+            "desktop": h is not None,
+            "key": desktop.hotkey_setting(),
+            "choices": [{"key": k, "label": desktop.hotkey_label(k)} for k in desktop.HOTKEYS],
+            "taken": bool(h and h.taken),
+            "note": desktop.HOTKEY_NOTE if linux else None,
+        }
 
     def hotkey_set(self, body: dict) -> dict:
         from keepfold.app import desktop
+
         desktop.save_hotkey(body)
         if self.desktop is not None:
             self.desktop.change_hotkey()  # registered again now, no restart

@@ -72,35 +72,190 @@ _HID = re.compile(r"^[0-9a-f]{16}$")
 _lock = threading.Lock()
 
 # ---- the personal-info screen (a line bound for a SPACE) ----------------------------------------
-HEALTH = frozenset({
-    "diagnosis", "diagnosed", "illness", "illnesses", "therapy", "therapist", "medication",
-    "medications", "medicine", "pregnant", "pregnancy", "hospital", "hospitalised", "hospitalized",
-    "cancer", "depression", "depressed", "anxiety", "surgery", "chemotherapy", "disability",
-    "disabled", "diabetes", "diabetic", "medical", "prescription", "treatment", "symptoms",
-    "mental", "rehab", "miscarriage", "hiv", "allergy", "allergies", "injury", "burnout"})
-HR = frozenset({
-    "salary", "salaries", "pip", "disciplinary", "fired", "termination", "terminated",
-    "grievance", "demoted", "demotion", "layoff", "layoffs", "severance", "appraisal",
-    "probation", "harassment", "resignation", "maternity", "paternity", "warning", "dismissed",
-    "dismissal", "bonus", "compensation", "redundancy", "suspension", "suspended"})
-HR_PHRASES = ("performance review", "sick leave", "laid off", "written warning",
-              "performance improvement", "performance plan", "notice period", "back pay")
-FAMILY = frozenset({
-    "divorce", "divorced", "custody", "wife", "husband", "spouse", "alimony", "widow",
-    "widower", "separated", "separation", "estranged", "affair", "girlfriend", "boyfriend",
-    "fiance", "fiancee", "marriage", "wedding", "pregnant", "newborn", "bereavement",
-    "funeral", "passed", "deceased", "orphan", "adoption", "inlaws"})
+HEALTH = frozenset(
+    {
+        "diagnosis",
+        "diagnosed",
+        "illness",
+        "illnesses",
+        "therapy",
+        "therapist",
+        "medication",
+        "medications",
+        "medicine",
+        "pregnant",
+        "pregnancy",
+        "hospital",
+        "hospitalised",
+        "hospitalized",
+        "cancer",
+        "depression",
+        "depressed",
+        "anxiety",
+        "surgery",
+        "chemotherapy",
+        "disability",
+        "disabled",
+        "diabetes",
+        "diabetic",
+        "medical",
+        "prescription",
+        "treatment",
+        "symptoms",
+        "mental",
+        "rehab",
+        "miscarriage",
+        "hiv",
+        "allergy",
+        "allergies",
+        "injury",
+        "burnout",
+    }
+)
+HR = frozenset(
+    {
+        "salary",
+        "salaries",
+        "pip",
+        "disciplinary",
+        "fired",
+        "termination",
+        "terminated",
+        "grievance",
+        "demoted",
+        "demotion",
+        "layoff",
+        "layoffs",
+        "severance",
+        "appraisal",
+        "probation",
+        "harassment",
+        "resignation",
+        "maternity",
+        "paternity",
+        "warning",
+        "dismissed",
+        "dismissal",
+        "bonus",
+        "compensation",
+        "redundancy",
+        "suspension",
+        "suspended",
+    }
+)
+HR_PHRASES = (
+    "performance review",
+    "sick leave",
+    "laid off",
+    "written warning",
+    "performance improvement",
+    "performance plan",
+    "notice period",
+    "back pay",
+)
+FAMILY = frozenset(
+    {
+        "divorce",
+        "divorced",
+        "custody",
+        "wife",
+        "husband",
+        "spouse",
+        "alimony",
+        "widow",
+        "widower",
+        "separated",
+        "separation",
+        "estranged",
+        "affair",
+        "girlfriend",
+        "boyfriend",
+        "fiance",
+        "fiancee",
+        "marriage",
+        "wedding",
+        "pregnant",
+        "newborn",
+        "bereavement",
+        "funeral",
+        "passed",
+        "deceased",
+        "orphan",
+        "adoption",
+        "inlaws",
+    }
+)
 FAMILY_PHRASES = ("child support", "in-laws", "passed away", "ex-wife", "ex-husband")
 SENSITIVE = HEALTH | HR | FAMILY
 PHRASES = HR_PHRASES + FAMILY_PHRASES
 NEAR = 6  # words
 # capitalised words that begin a sentence and are not names
-_STOP = frozenset({"The", "A", "An", "He", "She", "They", "It", "We", "I", "You", "This", "That",
-                   "These", "Those", "My", "Our", "His", "Her", "Their", "Its", "Your", "There",
-                   "Here", "And", "But", "Or", "If", "When", "While", "After", "Before", "On",
-                   "In", "At", "For", "To", "Of", "With", "From", "As", "Is", "Was", "Has",
-                   "Had", "Does", "Did", "Not", "No", "So", "Also", "Then", "Because", "Since",
-                   "Who", "Which", "What", "Why", "How", "Do", "Are", "Were", "Be"})
+_STOP = frozenset(
+    {
+        "The",
+        "A",
+        "An",
+        "He",
+        "She",
+        "They",
+        "It",
+        "We",
+        "I",
+        "You",
+        "This",
+        "That",
+        "These",
+        "Those",
+        "My",
+        "Our",
+        "His",
+        "Her",
+        "Their",
+        "Its",
+        "Your",
+        "There",
+        "Here",
+        "And",
+        "But",
+        "Or",
+        "If",
+        "When",
+        "While",
+        "After",
+        "Before",
+        "On",
+        "In",
+        "At",
+        "For",
+        "To",
+        "Of",
+        "With",
+        "From",
+        "As",
+        "Is",
+        "Was",
+        "Has",
+        "Had",
+        "Does",
+        "Did",
+        "Not",
+        "No",
+        "So",
+        "Also",
+        "Then",
+        "Because",
+        "Since",
+        "Who",
+        "Which",
+        "What",
+        "Why",
+        "How",
+        "Do",
+        "Are",
+        "Were",
+        "Be",
+    }
+)
 _WORD = re.compile(r"[\w@.+'-]+")
 
 
@@ -127,15 +282,21 @@ def screen(text: str, names: frozenset[str] = frozenset()) -> bool:
         hits = {i for i, w in enumerate(low) if any(p in SENSITIVE for p in (w, *w.split("-")))}
         for ph in PHRASES:
             n = ph.count(" ") + 1
-            hits |= {j for i in range(len(low) - n + 1) if " ".join(low[i:i + n]) == ph
-                     for j in range(i, i + n)}
-        if hits and any(_is_name(w, names) and any(abs(i - j) <= NEAR for j in hits)
-                        for i, w in enumerate(ws)):
+            hits |= {
+                j
+                for i in range(len(low) - n + 1)
+                if " ".join(low[i : i + n]) == ph
+                for j in range(i, i + n)
+            }
+        if hits and any(
+            _is_name(w, names) and any(abs(i - j) <= NEAR for j in hits) for i, w in enumerate(ws)
+        ):
             return True
     return False
 
 
 # ---- records ------------------------------------------------------------------------------------
+
 
 def mask(rec: memrec.Record) -> memrec.Record | None:
     """`rec` with an ID number removed from every string it holds, or None if it cannot be read
@@ -175,6 +336,7 @@ def _system(root: Path):
 
 # ---- targets and the map ------------------------------------------------------------------------
 
+
 class ImportRefused(ValueError):
     """A map or an argument the import refuses; the message is safe to print (no record text)."""
 
@@ -192,18 +354,23 @@ def check_target(target, sids: set[str]) -> str:
     if not isinstance(target, str):
         raise ImportRefused("a target must be text")
     form, _, val = target.strip().partition(":")
-    ok = (target.strip() == "skip"
-          or (form == "person" and "@" in val and 3 <= len(val) <= 254 and val.isprintable())
-          or (form == "space" and val in sids)
-          or (form == "unclaimed" and _source_user_ok(val)))
+    ok = (
+        target.strip() == "skip"
+        or (form == "person" and "@" in val and 3 <= len(val) <= 254 and val.isprintable())
+        or (form == "space" and val in sids)
+        or (form == "unclaimed" and _source_user_ok(val))
+    )
     if not ok:
-        raise ImportRefused(f"bad target {target.strip()[:60]!r}: use person:<email>, "
-                           "space:<an existing space id>, unclaimed:<source user id> or skip")
+        raise ImportRefused(
+            f"bad target {target.strip()[:60]!r}: use person:<email>, "
+            "space:<an existing space id>, unclaimed:<source user id> or skip"
+        )
     return target.strip() if form != "person" else f"person:{val.lower()}"
 
 
 def load_map(path: Path, tool: str, sids: set[str]) -> dict[tuple[str, str], str]:
     from ruamel.yaml import YAML, YAMLError
+
     try:
         if path.stat().st_size > MAX_MAP:
             raise ImportRefused("the scope map is too large")
@@ -215,8 +382,12 @@ def load_map(path: Path, tool: str, sids: set[str]) -> dict[tuple[str, str], str
         raise ImportRefused(f"the scope map is not one for --source {tool}")
     out: dict[tuple[str, str], str] = {}
     for r in rows:
-        if not isinstance(r, dict) or r.get("key") not in KEYS or not isinstance(
-                r.get("value"), str) or (r["key"], r["value"]) in out:
+        if (
+            not isinstance(r, dict)
+            or r.get("key") not in KEYS
+            or not isinstance(r.get("value"), str)
+            or (r["key"], r["value"]) in out
+        ):
             raise ImportRefused("a scope map row needs a key, a value and a target, once each")
         out[(r["key"], r["value"])] = check_target(r.get("target"), sids)
     return out
@@ -225,6 +396,7 @@ def load_map(path: Path, tool: str, sids: set[str]) -> dict[tuple[str, str], str
 def write_map(path: Path, tool: str, records, live: dict[str, str]) -> tuple[list[dict], int, int]:
     """Read `records`; write the map. Returns (its rows, records read, rows past the cap)."""
     from ruamel.yaml import YAML
+
     rows: dict[tuple[str, str], dict] = {}
     per_key: Counter = Counter()
     n, extra = 0, set()
@@ -241,15 +413,23 @@ def write_map(path: Path, tool: str, records, live: dict[str, str]) -> tuple[lis
                     extra.add((k, v))
                     continue
                 per_key[k] += 1
-                row = rows[(k, v)] = {"key": k, "value": v, "count": 0, "samples": [],
-                                      "target": default_target(k, v, live)}
+                row = rows[(k, v)] = {
+                    "key": k,
+                    "value": v,
+                    "count": 0,
+                    "samples": [],
+                    "target": default_target(k, v, live),
+                }
             row["count"] += 1
             if sample and len(row["samples"]) < SAMPLES:
                 row["samples"].append(sample)
     out = sorted(rows.values(), key=lambda r: (KEYS.index(r["key"]), -r["count"], r["value"]))
     import io
-    buf = io.StringIO("# Edit each target: person:<email>, space:<space id>, "
-                      "unclaimed:<source user id> or skip.\n")
+
+    buf = io.StringIO(
+        "# Edit each target: person:<email>, space:<space id>, "
+        "unclaimed:<source user id> or skip.\n"
+    )
     buf.seek(0, 2)
     y = YAML(typ="safe")
     y.allow_unicode = True
@@ -261,6 +441,7 @@ def write_map(path: Path, tool: str, records, live: dict[str, str]) -> tuple[lis
 
 # ---- routing ------------------------------------------------------------------------------------
 
+
 class Router:
     """Where each (masked) record goes. `buckets` holds the records per destination:
     ("p", user id), ("s", space id) or ("u", hid)."""
@@ -270,9 +451,11 @@ class Router:
         users = st.users_list(status="active")
         self.live = {u["email"].lower(): u["id"] for u in users}
         self.names = frozenset(
-            x for u in users
+            x
+            for u in users
             for x in (u["email"].split("@")[0].lower(), *(p.lower() for p in u["name"].split()))
-            if len(x) > 1)
+            if len(x) > 1
+        )
         self.sids = {s["id"] for s in st.spaces_list()}
         self.buckets: dict[tuple[str, str], list[memrec.Record]] = defaultdict(list)
         self.n: Counter = Counter()
@@ -347,8 +530,9 @@ class Router:
         u = rec.scope.get("user")
         # the user row first; a row of skip, a space or a person with no account falls back to
         # the default, so a held line never lands in a space nor is lost while its owner is known
-        for t in (self.rows.get(("user", u), "skip"), default_target("user", u, self.live)) \
-                if u else ():
+        for t in (
+            (self.rows.get(("user", u), "skip"), default_target("user", u, self.live)) if u else ()
+        ):
             form, _, val = t.partition(":")
             if form == "person" and (uid := self.live.get(val)):
                 return self.add(("p", uid), held, "held_to_person")
@@ -377,6 +561,7 @@ def _tally(res: memwrite.Result, into: Counter) -> None:
 
 # ---- the unclaimed area -------------------------------------------------------------------------
 
+
 def _imports(root: Path) -> Path:
     return root / "server" / "imports"
 
@@ -394,23 +579,35 @@ def _put_unclaimed(root: Path, hid: str, tool: str, batch: str, recs: list[memre
     old = f.read_text("utf-8") if f.is_file() else ""
     room = max(MAX_AREA_RECORDS - old.count("\n"), 0)
     new = recs[:room]
-    atomic.replace(f, old + "".join(
-        json.dumps({"batch": batch, "tool": tool, "rec": memrec.to_dict(r)}, ensure_ascii=False,
-                   separators=(",", ":")) + "\n" for r in new))
+    atomic.replace(
+        f,
+        old
+        + "".join(
+            json.dumps(
+                {"batch": batch, "tool": tool, "rec": memrec.to_dict(r)},
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+            + "\n"
+            for r in new
+        ),
+    )
     _touch_meta(d, old.count("\n") + len(new))
     return len(new)
 
 
 def _touch_meta(d: Path, count: int) -> None:
     created = _created(d) or _now()
-    atomic.replace(d / "meta.json", json.dumps(
-        {"created": created.isoformat(timespec="seconds"), "count": count}))
+    atomic.replace(
+        d / "meta.json",
+        json.dumps({"created": created.isoformat(timespec="seconds"), "count": count}),
+    )
 
 
 def _created(d: Path) -> datetime | None:
     try:
         got = datetime.fromisoformat(json.loads((d / "meta.json").read_text("utf-8"))["created"])
-    except (OSError, ValueError, KeyError, TypeError):
+    except OSError, ValueError, KeyError, TypeError:
         return None
     return got if got.tzinfo else got.replace(tzinfo=UTC)
 
@@ -418,7 +615,7 @@ def _created(d: Path) -> datetime | None:
 def _lines(d: Path) -> list[dict]:
     try:
         text = (d / "records.jsonl").read_text("utf-8")
-    except (OSError, UnicodeDecodeError):
+    except OSError, UnicodeDecodeError:
         return []
     out = []
     for ln in text.splitlines():
@@ -434,8 +631,10 @@ def _lines(d: Path) -> list[dict]:
 def _keep_only(d: Path, rows: list[dict]) -> None:
     """Rewrite an area to `rows`, or delete it when none are left."""
     if rows:
-        atomic.replace(d / "records.jsonl", "".join(
-            json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n" for r in rows))
+        atomic.replace(
+            d / "records.jsonl",
+            "".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n" for r in rows),
+        )
         _touch_meta(d, len(rows))
     else:
         shutil.rmtree(d, ignore_errors=True)
@@ -447,6 +646,7 @@ def _record_of(row: dict) -> memrec.Record | None:
 
 
 # ---- the batch manifest -------------------------------------------------------------------------
+
 
 def _manifest_path(root: Path, batch: str) -> Path:
     if not isinstance(batch, str) or not _BATCH.match(batch):
@@ -472,17 +672,28 @@ def _stopped(root: Path, batch: str, actor: str, via: str):
     try:
         yield
     except (VaultError, OSError) as e:
-        audit.record(root, "import.run", actor=actor, via=via, result="failed",
-                     meta={"batch": batch})
+        audit.record(
+            root, "import.run", actor=actor, via=via, result="failed", meta={"batch": batch}
+        )
         why = getattr(e, "code", None) or type(e).__name__
-        raise ImportRefused(f"stopped part way ({why}); undo what landed with: "
-                            f"keepfold business import undo {batch}") from e
+        raise ImportRefused(
+            f"stopped part way ({why}); undo what landed with: "
+            f"keepfold business import undo {batch}"
+        ) from e
 
 
 # ---- the commands -------------------------------------------------------------------------------
 
-def run_import(root: Path, tool: str, file: Path, map_path: Path | None, yes: bool,
-               actor: str = "cli", via: str = "cli") -> dict:
+
+def run_import(
+    root: Path,
+    tool: str,
+    file: Path,
+    map_path: Path | None,
+    yes: bool,
+    actor: str = "cli",
+    via: str = "cli",
+) -> dict:
     """The dry run (no `map_path`: write the map), the checked plan (a map, no `yes`: write
     nothing) or the run. Returns the counts; raises ImportRefused for what it refuses."""
     if tool not in memrec.ADAPTERS:
@@ -490,8 +701,11 @@ def run_import(root: Path, tool: str, file: Path, map_path: Path | None, yes: bo
     if yes and map_path is None:
         raise ImportRefused("--yes needs --map: run without --yes first to make the scope map")
     st = Store(root)
-    sids = {s["id"] for s in st.spaces_list()
-            if (spaces.space_root(root, s["id"]) / seams.MARKER).is_file()}
+    sids = {
+        s["id"]
+        for s in st.spaces_list()
+        if (spaces.space_root(root, s["id"]) / seams.MARKER).is_file()
+    }
     rep = memrec.Report()
     records = importlib.import_module(f"keepfold.mem_{tool}").read(file, rep)
     live = {u["email"].lower(): u["id"] for u in st.users_list(status="active")}
@@ -500,10 +714,21 @@ def run_import(root: Path, tool: str, file: Path, map_path: Path | None, yes: bo
         if target.exists():
             raise ImportRefused(f"{target} exists: edit it and run with --map, or delete it first")
         rows, n, over = write_map(target, tool, records, live)
-        audit.record(root, "import.dryrun", actor=actor, via=via,
-                     meta={"tool": tool, "read": n, "rows": len(rows), "over_rows": over})
-        return {"mode": "map", "path": target, "rows": rows, "read": n, "over_rows": over,
-                "reader_skipped": rep.skipped}
+        audit.record(
+            root,
+            "import.dryrun",
+            actor=actor,
+            via=via,
+            meta={"tool": tool, "read": n, "rows": len(rows), "over_rows": over},
+        )
+        return {
+            "mode": "map",
+            "path": target,
+            "rows": rows,
+            "read": n,
+            "over_rows": over,
+            "reader_skipped": rep.skipped,
+        }
     rt = Router(root, st, load_map(map_path, tool, sids))
     for rec in records:
         if (m := mask(rec)) is not None:
@@ -511,16 +736,33 @@ def run_import(root: Path, tool: str, file: Path, map_path: Path | None, yes: bo
         else:
             rt.n["unreadable"] += 1
     n = rt.records
-    out = {"mode": "plan" if not yes else "run", "read": n, "reader_skipped": rep.skipped,
-           "n": rt.n, "no_account": rt.no_account, "grants": len(rt.grants),
-           "targets": len(rt.buckets)}
+    out = {
+        "mode": "plan" if not yes else "run",
+        "read": n,
+        "reader_skipped": rep.skipped,
+        "n": rt.n,
+        "no_account": rt.no_account,
+        "grants": len(rt.grants),
+        "targets": len(rt.buckets),
+    }
     if not yes:
-        audit.record(root, "import.dryrun", actor=actor, via=via,
-                     meta={"tool": tool, "read": n, **rt.n, "grants": len(rt.grants)})
+        audit.record(
+            root,
+            "import.dryrun",
+            actor=actor,
+            via=via,
+            meta={"tool": tool, "read": n, **rt.n, "grants": len(rt.grants)},
+        )
         return out
     batch = memwrite.mint_batch()
-    m = {"batch": batch, "tool": tool, "created": _now().isoformat(timespec="seconds"),
-         "vaults": [], "unclaimed": [], "grants": []}
+    m = {
+        "batch": batch,
+        "tool": tool,
+        "created": _now().isoformat(timespec="seconds"),
+        "vaults": [],
+        "unclaimed": [],
+        "grants": [],
+    }
     done: Counter = Counter()
     with _lock, _stopped(root, batch, actor, via):
         for key in list(rt.buckets):
@@ -530,11 +772,15 @@ def run_import(root: Path, tool: str, file: Path, map_path: Path | None, yes: bo
                 done["unclaimed"] += _put_unclaimed(root, ident, tool, batch, recs)
                 m["unclaimed"].append(ident)
             else:
-                path = spaces.ensure_personal(root, ident) if kind == "p" \
+                path = (
+                    spaces.ensure_personal(root, ident)
+                    if kind == "p"
                     else spaces.space_root(root, ident)
+                )
                 with _system(root):
-                    res = memwrite.run(Vault(path), tool, records=iter(recs),
-                                       report=memrec.Report(), yes=True)
+                    res = memwrite.run(
+                        Vault(path), tool, records=iter(recs), report=memrec.Report(), yes=True
+                    )
                 m["vaults"].append({"vault": ident, "batch": res.batch})
                 _tally(res, done)
             _save_manifest(root, m)
@@ -547,8 +793,13 @@ def run_import(root: Path, tool: str, file: Path, map_path: Path | None, yes: bo
                 _grant(st, root, sid, uid, perm, actor, via)
                 done["grants"] += 1
     out.update(batch=batch, done=done)
-    audit.record(root, "import.run", actor=actor, via=via,
-                 meta={"tool": tool, "batch": batch, "read": n, **rt.n, **done})
+    audit.record(
+        root,
+        "import.run",
+        actor=actor,
+        via=via,
+        meta={"tool": tool, "batch": batch, "read": n, **rt.n, **done},
+    )
     return out
 
 
@@ -556,15 +807,19 @@ def undo(root: Path, batch: str, actor: str = "cli", via: str = "cli") -> dict:
     p = _manifest_path(root, batch)
     try:
         m = json.loads(p.read_text("utf-8"))
-    except (OSError, ValueError):
-        raise ImportRefused(f"No import batch {batch}; each import run prints its batch id.") \
-            from None
+    except OSError, ValueError:
+        raise ImportRefused(
+            f"No import batch {batch}; each import run prints its batch id."
+        ) from None
     st, got = Store(root), Counter()
     with _lock:
         for v in m.get("vaults", ()):
             key = v["vault"]
-            path = spaces.personal_root(root, key) if key.startswith("u-") \
+            path = (
+                spaces.personal_root(root, key)
+                if key.startswith("u-")
                 else spaces.space_root(root, key)
+            )
             if not (path / seams.MARKER).is_file():
                 got["vaults_gone"] += 1  # the person or space was removed since
                 continue
@@ -583,14 +838,21 @@ def undo(root: Path, batch: str, actor: str = "cli", via: str = "cli") -> dict:
             got["unclaimed"] += len(_lines(d)) - len(keep)
             _keep_only(d, keep)
         for g in m.get("grants", ()):
-            now = next((x["perm"] for x in st.grants_list(g["space"])
-                        if x["principal"] == g["user"]), None)
+            now = next(
+                (x["perm"] for x in st.grants_list(g["space"]) if x["principal"] == g["user"]), None
+            )
             if now != g["perm"]:  # changed by someone since: leave it
                 continue
             if g["prev"] is None:
                 st.grants_remove(g["space"], g["user"])
-                audit.record(root, "grant.remove", actor=actor, via=via, space=g["space"],
-                             meta={"user": g["user"]})
+                audit.record(
+                    root,
+                    "grant.remove",
+                    actor=actor,
+                    via=via,
+                    space=g["space"],
+                    meta={"user": g["user"]},
+                )
             else:
                 _grant(st, root, g["space"], g["user"], g["prev"], actor, via)
             got["grants"] += 1
@@ -626,8 +888,12 @@ def claim(root: Path, email: str, source_user: str, actor: str = "cli", via: str
         path = spaces.ensure_personal(root, u["id"])
         for tool, recs in by_tool.items():
             with _system(root):
-                _tally(memwrite.run(Vault(path), tool, records=iter(recs),
-                                    report=memrec.Report(), yes=True), got)
+                _tally(
+                    memwrite.run(
+                        Vault(path), tool, records=iter(recs), report=memrec.Report(), yes=True
+                    ),
+                    got,
+                )
         if not got["failed"]:
             _keep_only(d, bad)
             if not d.exists():
@@ -669,20 +935,33 @@ def expire(root: Path, days: int) -> int:
                 shutil.rmtree(d, ignore_errors=True)
                 areas += 1
     if areas:
-        audit.record(root, "import.unclaimed.expire", actor="system", via="job",
-                     meta={"areas": areas, "records": lines, "days": days})
+        audit.record(
+            root,
+            "import.unclaimed.expire",
+            actor="system",
+            via="job",
+            meta={"areas": areas, "records": lines, "days": days},
+        )
     return areas
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
     """No routes (nothing serves server/imports); one daily job, not run at start."""
     from keepfold_business.server import Job
+
     root = Path(root).resolve()
-    return [], [Job("teamimport.unclaimed_expire",
-                    lambda: expire(root, config.unclaimed_days(cfg)), every=DAY, on_start=False)]
+    return [], [
+        Job(
+            "teamimport.unclaimed_expire",
+            lambda: expire(root, config.unclaimed_days(cfg)),
+            every=DAY,
+            on_start=False,
+        )
+    ]
 
 
 # ---- the CLI ------------------------------------------------------------------------------------
+
 
 def _table(rows: list[dict]) -> list[str]:
     out = [f"{'key':10} {'count':>6}  {'value':30} target"]
@@ -700,11 +979,13 @@ def cli_import(args: list[str]) -> int:
     import typer
 
     from keepfold_business.tokens import ROOT, cli_store
+
     first = args[0] if args else ""
     if first == "confirm":
         return importlib.import_module("keepfold_business.teamimport_confirm").cli(args[1:])
     if first == "fetch":
         from keepfold_business import teamimport_fetch
+
         return teamimport_fetch.cli(args[1:])
     if first in ("undo", "claim", "unclaimed"):
         ap = argparse.ArgumentParser(parents=[ROOT], prog=f"keepfold business import {first}")
@@ -719,20 +1000,31 @@ def cli_import(args: list[str]) -> int:
         a = ap.parse_args(args[1:])
         a.cmd = first
     else:
-        ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business import", description=(
-            "Land another memory tool's export in the team. Without --yes it only writes "
-            f"{MAP_NAME} next to the file for you to edit. Also: import undo <batch>, "
-            "import claim <email> --source-user <id>, import unclaimed drop <source user id>, "
-            "import confirm --space <id> (confirm a space's imported pages), "
-            "import fetch --from <tool> --namespace <ns> --out <folder>."))
+        ap = argparse.ArgumentParser(
+            parents=[ROOT],
+            prog="keepfold business import",
+            description=(
+                "Land another memory tool's export in the team. Without --yes it only writes "
+                f"{MAP_NAME} next to the file for you to edit. Also: import undo <batch>, "
+                "import claim <email> --source-user <id>, import unclaimed drop <source user id>, "
+                "import confirm --space <id> (confirm a space's imported pages), "
+                "import fetch --from <tool> --namespace <ns> --out <folder>."
+            ),
+        )
         ap.add_argument("file", type=Path)
         ap.add_argument("--source", required=True, help=f"The tool: {', '.join(memrec.ADAPTERS)}.")
         ap.add_argument("--map", type=Path, help="The edited scope map.")
         ap.add_argument("--yes", action="store_true", help="Land the records (needs --map).")
-        ap.add_argument("--client", help="With --source tally or gst: name the client's space "
-                                         "(default: Tally's company, a return's GSTIN).")
-        ap.add_argument("--dry-run", action="store_true", help="With --source tally or gst: "
-                                                               "count, write nothing.")
+        ap.add_argument(
+            "--client",
+            help="With --source tally or gst: name the client's space "
+            "(default: Tally's company, a return's GSTIN).",
+        )
+        ap.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="With --source tally or gst: count, write nothing.",
+        )
         a = ap.parse_args(args)
         a.cmd = None
     if (store := cli_store(getattr(a, "root", None))) is None:
@@ -743,12 +1035,19 @@ def cli_import(args: list[str]) -> int:
     try:
         if a.cmd == "undo":
             got = undo(root, a.batch, **who)
-            typer.echo(f"Undid batch {a.batch}: " + (", ".join(
-                f"{n} {k.replace('_', ' ')}" for k, n in sorted(got.items())) or "nothing left"))
+            typer.echo(
+                f"Undid batch {a.batch}: "
+                + (
+                    ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in sorted(got.items()))
+                    or "nothing left"
+                )
+            )
         elif a.cmd == "claim":
             got = claim(root, a.email, a.source_user, **who)
-            typer.echo("Gave the waiting lines to that person: " + ", ".join(
-                f"{n} {k.replace('_', ' ')}" for k, n in sorted(got.items())))
+            typer.echo(
+                "Gave the waiting lines to that person: "
+                + ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in sorted(got.items()))
+            )
             return int(bool(got.get("failed")))
         elif a.cmd == "unclaimed":
             typer.echo(f"Dropped {drop(root, a.source_user, **who)} waiting lines.")
@@ -768,12 +1067,16 @@ def cli_import(args: list[str]) -> int:
 def _clients(root: Path, store, a, typer, who: dict) -> int:
     """R52: `--source tally|gst`: one space per client (spaces.import_clients), no scope map."""
     from keepfold import importers
+
     srcs = (importers.tally_sources if a.source == "tally" else importers.gst_sources)(
-        a.file, a.client)
+        a.file, a.client
+    )
     for slug, r in spaces.import_clients(root, store, srcs, dry_run=a.dry_run, **who).items():
-        typer.echo(f"{spaces.CLIENT_PREFIX}{slug}: {r['imported']} new, {r['updated']} updated, "
-                   f"{r['duplicate']} already there, {sum(r['reasons'].values())} skipped"
-                   + (" (dry run: nothing written)" if a.dry_run else ""))
+        typer.echo(
+            f"{spaces.CLIENT_PREFIX}{slug}: {r['imported']} new, {r['updated']} updated, "
+            f"{r['duplicate']} already there, {sum(r['reasons'].values())} skipped"
+            + (" (dry run: nothing written)" if a.dry_run else "")
+        )
     return 0
 
 
@@ -784,15 +1087,20 @@ def _report(r: dict, a, typer) -> int:
             typer.echo(line)
         if r["over_rows"]:
             typer.echo(f"{r['over_rows']} more values were not listed; they use their default.")
-        typer.echo(f"Wrote {r['path']}. Edit the targets, then run:\n  keepfold business import "
-                   f"{a.file} --source {a.source} --map {r['path']} --yes")
+        typer.echo(
+            f"Wrote {r['path']}. Edit the targets, then run:\n  keepfold business import "
+            f"{a.file} --source {a.source} --map {r['path']} --yes"
+        )
         return 0
     n = r["n"]
-    typer.echo(f"{'Plan' if r['mode'] == 'plan' else 'Run'}: read {r['read']}; "
-               + ", ".join(f"{v} {k.replace('_', ' ')}" for k, v in sorted(n.items())))
+    typer.echo(
+        f"{'Plan' if r['mode'] == 'plan' else 'Run'}: read {r['read']}; "
+        + ", ".join(f"{v} {k.replace('_', ' ')}" for k, v in sorted(n.items()))
+    )
     for email, c in r["no_account"].most_common(10):
-        typer.echo(f"  no account for {email} ({c} records): map them to "
-                   "unclaimed:<source user id>")
+        typer.echo(
+            f"  no account for {email} ({c} records): map them to unclaimed:<source user id>"
+        )
     if r["mode"] == "plan":
         typer.echo("Nothing was written. Add --yes to land it.")
         return 0

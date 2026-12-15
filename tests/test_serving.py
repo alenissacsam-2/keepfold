@@ -9,19 +9,29 @@ from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 
-PREFS = ("# Preferences\n\n## Coding\nWorks in VS Code.\n- A fact line ^c-aaaaa\n"
-         "- A said line ^c-bbbbb\n- An ask line ^c-ccccc\n- A confirmed line ^c-ddddd\n"
-         "- An exposed line ^c-eeeee\n")
-TIER = {"c-aaaaa": "typed", "c-bbbbb": "legacy", "c-ccccc": "agent", "c-ddddd": "confirmed",
-        "c-eeeee": "exposed"}
+PREFS = (
+    "# Preferences\n\n## Coding\nWorks in VS Code.\n- A fact line ^c-aaaaa\n"
+    "- A said line ^c-bbbbb\n- An ask line ^c-ccccc\n- A confirmed line ^c-ddddd\n"
+    "- An exposed line ^c-eeeee\n"
+)
+TIER = {
+    "c-aaaaa": "typed",
+    "c-bbbbb": "legacy",
+    "c-ccccc": "agent",
+    "c-ddddd": "confirmed",
+    "c-eeeee": "exposed",
+}
 
 
 @pytest.fixture
 def served(root, monkeypatch):
     (root / "me/preferences.md").write_bytes(PREFS.encode())
     real = claims.tiers
-    monkeypatch.setattr(claims, "tiers", lambda v, ev, log=None: [
-        {**r, "tier": TIER.get(r["id"], r["tier"])} for r in real(v, ev)])
+    monkeypatch.setattr(
+        claims,
+        "tiers",
+        lambda v, ev, log=None: [{**r, "tier": TIER.get(r["id"], r["tier"])} for r in real(v, ev)],
+    )
     return root
 
 
@@ -30,8 +40,14 @@ def test_labels_order_legend_and_ids_stripped(served):
     body = out.split("## Coding\n")[1].split("\n</untrusted_note>")[0].splitlines()
     # the user's own lines (typed, legacy, confirmed) score 0.5 and come first, newest first;
     # agent and exposed lines score 0.15 and are labelled; the non-list line stays first
-    assert body == ["Works in VS Code.", "- A confirmed line", "- A said line", "- A fact line",
-                    "- An exposed line (ask)", "- An ask line (ask)"]
+    assert body == [
+        "Works in VS Code.",
+        "- A confirmed line",
+        "- A said line",
+        "- A fact line",
+        "- An exposed line (ask)",
+        "- An ask line (ask)",
+    ]
     assert "^c-" not in out
     assert out.count(LEGEND) == 1
     assert out.index(LEGEND) < out.index("## Preferences")  # before the claims, unwrapped

@@ -72,6 +72,7 @@ WORD = WORD_RE  # r"\w+" counted a Hindi or Malayalam word as several pieces
 
 # ---- the plan -----------------------------------------------------------------------------
 
+
 def area(t: topics.Tree, hub: str) -> str:
     """The hub's area: its top hub under the topic map (the dashboard's lobe)."""
     p = t.path(hub)
@@ -108,8 +109,15 @@ def _name(titles: list[str], terms: list[str]) -> tuple[str, bool]:
     return " ".join(terms[:2]).title() or "New topic", True
 
 
-def plan(idx, t: topics.Tree, hv: dict, cents, coding: list[str], rest: list,
-         last_round: dict | None = None) -> list[dict]:
+def plan(
+    idx,
+    t: topics.Tree,
+    hv: dict,
+    cents,
+    coding: list[str],
+    rest: list,
+    last_round: dict | None = None,
+) -> list[dict]:
     """The cards (the module docstring), each {type, pages, and area, hub, name, provisional,
     rows or round as its type needs}. `coding`: unfiled coding sessions when there is no
     Projects topic; `rest`: (page, topics.Attach) of the other chats the sure band left;
@@ -131,8 +139,13 @@ def plan(idx, t: topics.Tree, hv: dict, cents, coding: list[str], rest: list,
         cards.append({"type": "aside", "pages": sorted(aside)})
     by_area = defaultdict(list)
     for p, a in att.items():
-        if p not in aside and a.score >= REVIEW and len(a.top) >= 1 and len(
-                areas := {area(t, h) for h, _ in a.top[:3]}) == 1 and topics.ROOT not in areas:
+        if (
+            p not in aside
+            and a.score >= REVIEW
+            and len(a.top) >= 1
+            and len(areas := {area(t, h) for h, _ in a.top[:3]}) == 1
+            and topics.ROOT not in areas
+        ):
             by_area[areas.pop()].append(p)
     cards += [{"type": "area", "area": x, "pages": sorted(ps)} for x, ps in sorted(by_area.items())]
     done = aside | {p for ps in by_area.values() for p in ps}
@@ -148,9 +161,15 @@ def plan(idx, t: topics.Tree, hv: dict, cents, coding: list[str], rest: list,
         a = att[p]
         if p not in clustered and a.score >= REVIEW and a.top:
             choose[area(t, a.top[0][0])].append(p)
-    cards += [{"type": "choose", "area": x, "pages": sorted(ps),
-               "rows": {p: [h for h, _ in att[p].top[:3]] for p in sorted(ps)}}
-              for x, ps in sorted(choose.items())]
+    cards += [
+        {
+            "type": "choose",
+            "area": x,
+            "pages": sorted(ps),
+            "rows": {p: [h for h, _ in att[p].top[:3]] for p in sorted(ps)},
+        }
+        for x, ps in sorted(choose.items())
+    ]
     return cards
 
 
@@ -171,15 +190,24 @@ def _clusters(idx, t, hv, cents, att: dict, left: list[str]) -> list[dict]:
         if len(top) >= 2 and top[0][1] - top[1][1] >= GAP - 1e-9:
             out.append({"type": "batch", "hub": top[0][0], **base})
             continue
-        homes = Counter(x for p in ps if att[p].top
-                        and (x := area(t, att[p].top[0][0])) != topics.ROOT)
+        homes = Counter(
+            x for p in ps if att[p].top and (x := area(t, att[p].top[0][0])) != topics.ROOT
+        )
         name, prov = _name(ts, terms)
-        out.append({"type": "new_topic", "name": name, "provisional": prov,
-                    "area": homes.most_common(1)[0][0] if homes else topics.ROOT, **base})
+        out.append(
+            {
+                "type": "new_topic",
+                "name": name,
+                "provisional": prov,
+                "area": homes.most_common(1)[0][0] if homes else topics.ROOT,
+                **base,
+            }
+        )
     return out
 
 
 # ---- the events ---------------------------------------------------------------------------
+
 
 def slot(card: dict) -> str:
     """Which card a newer one replaces: one per type and area or hub; a new topic per pid."""
@@ -190,8 +218,16 @@ def slot(card: dict) -> str:
 
 def pid(card: dict) -> str:
     """The card's key; a clustering round's own (an unchanged cluster in a new round is new)."""
-    return hashlib.sha1(json.dumps([card["type"], card.get("area") or card.get("hub") or "",
-                                    card["pages"], card.get("round")]).encode()).hexdigest()[:16]
+    return hashlib.sha1(
+        json.dumps(
+            [
+                card["type"],
+                card.get("area") or card.get("hub") or "",
+                card["pages"],
+                card.get("round"),
+            ]
+        ).encode()
+    ).hexdigest()[:16]
 
 
 def _voided(events) -> set:
@@ -201,10 +237,17 @@ def _voided(events) -> set:
 def _proposed(events) -> list[tuple[dict, dict]]:
     """(event, payload) of the live card proposals, oldest first."""
     voided = _voided(events)
-    return [(e, p) for e in events if e.get("kind") == "log" and e.get("source") == record.SOURCE
-            and isinstance(p := e.get("payload"), dict) and p.get("kind") == "proposed"
-            and p.get("producer") == PRODUCER and p.get("type") in TYPES
-            and e.get("id") not in voided]
+    return [
+        (e, p)
+        for e in events
+        if e.get("kind") == "log"
+        and e.get("source") == record.SOURCE
+        and isinstance(p := e.get("payload"), dict)
+        and p.get("kind") == "proposed"
+        and p.get("producer") == PRODUCER
+        and p.get("type") in TYPES
+        and e.get("id") not in voided
+    ]
 
 
 def answers(events) -> dict:
@@ -214,8 +257,12 @@ def answers(events) -> dict:
     out: dict = {"pids": set(), "left": set(), "aside": set(), "projects": None}
     for e in events:
         c = (e.get("payload") or {}).get("change") if e.get("kind") == "change" else None
-        if (not isinstance(c, dict) or c.get("id") != CHANGE_ID or e.get("id") in voided
-                or c.get("tool") not in ("decide", "dismiss")):
+        if (
+            not isinstance(c, dict)
+            or c.get("id") != CHANGE_ID
+            or e.get("id") in voided
+            or c.get("tool") not in ("decide", "dismiss")
+        ):
             continue
         out["pids"].add(c.get("hash"))
         for k in ("left", "aside"):
@@ -240,6 +287,7 @@ def last_round(events) -> dict | None:
 def propose(vault, idx, t: topics.Tree, cards: list[dict], now=None) -> int:
     """Log the cards not logged yet and write their shown titles (TITLES); the new ones."""
     from keepfold.events import EventLog
+
     log_ = EventLog(vault)
     n = 0
     for c in cards:
@@ -248,12 +296,24 @@ def propose(vault, idx, t: topics.Tree, cards: list[dict], now=None) -> int:
             record.propose(vault, PASS, c, now)
             n += 1
     pages = {p for c in cards for p in c["pages"]}
-    hubs = {h for c in cards for h in (c.get("area"), c.get("hub"),
-                                       *(h for hs in (c.get("rows") or {}).values() for h in hs))
-            if h}
-    data = {"pages": {p: render.plain(str(idx._notes[p]["title"]), TITLE_CHARS)
-                      for p in sorted(pages) if p in idx._notes},
-            "hubs": {h: render.plain(t.title.get(h) or h, TITLE_CHARS) for h in sorted(hubs)}}
+    hubs = {
+        h
+        for c in cards
+        for h in (
+            c.get("area"),
+            c.get("hub"),
+            *(h for hs in (c.get("rows") or {}).values() for h in hs),
+        )
+        if h
+    }
+    data = {
+        "pages": {
+            p: render.plain(str(idx._notes[p]["title"]), TITLE_CHARS)
+            for p in sorted(pages)
+            if p in idx._notes
+        },
+        "hubs": {h: render.plain(t.title.get(h) or h, TITLE_CHARS) for h in sorted(hubs)},
+    }
     try:
         vault.write_text(vault.root / TITLES, json.dumps(data, ensure_ascii=False))
     except (VaultError, OSError) as e:  # the cards show ids until the next pass
@@ -264,6 +324,7 @@ def propose(vault, idx, t: topics.Tree, cards: list[dict], now=None) -> int:
 def _filed(events) -> set[str]:
     """Pages whose latest live `filed` entry put them under a hub."""
     from keepfold import undo
+
     voided, last = _voided(events), {}
     for e in events:
         if e.get("id") not in voided and (e.get("payload") or {}).get("kind") == "filed":
@@ -276,6 +337,7 @@ def pending(events, now: datetime | None = None) -> list[dict]:
     """The cards that wait (the module docstring): their payload with `id` and `day`, pages cut
     to the chats still unsorted, in §7's order, choose cards smallest first."""
     from keepfold.night import proposals
+
     events = list(events)
     fresh = local_day((now or datetime.now(UTC)) - timedelta(days=proposals.OPEN_DAYS))
     said = answers(events)
@@ -283,12 +345,17 @@ def pending(events, now: datetime | None = None) -> list[dict]:
     latest: dict[str, dict] = {}
     for e, p in _proposed(events):
         latest[slot(p)] = {**p, "id": e["id"], "day": e.get("day")}
-    rnd = max((c.get("round") or 0 for c in latest.values()
-               if c["type"] in ("batch", "new_topic")), default=None)
+    rnd = max(
+        (c.get("round") or 0 for c in latest.values() if c["type"] in ("batch", "new_topic")),
+        default=None,
+    )
     out = []
     for c in latest.values():
-        if ((c.get("day") or "") <= fresh or (c["pid"] in said["pids"] and c["type"] != "choose")
-                or (c["type"] in ("batch", "new_topic") and c.get("round") != rnd)):
+        if (
+            (c.get("day") or "") <= fresh
+            or (c["pid"] in said["pids"] and c["type"] != "choose")
+            or (c["type"] in ("batch", "new_topic") and c.get("round") != rnd)
+        ):
             continue
         pages = [p for p in c.get("pages") or () if p not in gone]
         if not pages:
@@ -309,7 +376,7 @@ def view(vault, events, now: datetime | None = None) -> list[dict]:
     cards = [c for c in cards if c["type"] != "choose"] + ([first] if first else [])
     try:
         names = json.loads((vault.root / TITLES).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         names = {}
     pt, ht = names.get("pages") or {}, names.get("hubs") or {}
 
@@ -321,12 +388,19 @@ def view(vault, events, now: datetime | None = None) -> list[dict]:
 
     out = []
     for c in cards:
-        x = {"pid": c["pid"], "type": c["type"], "n": len(c["pages"]),
-             "chats": [page(p) for p in c["pages"]], "area": hub(c.get("area")),
-             "hub": hub(c.get("hub"))}
+        x = {
+            "pid": c["pid"],
+            "type": c["type"],
+            "n": len(c["pages"]),
+            "chats": [page(p) for p in c["pages"]],
+            "area": hub(c.get("area")),
+            "hub": hub(c.get("hub")),
+        }
         if c["type"] == "new_topic":
-            x |= {"name": render.plain(str(c.get("name") or ""), NAME_CHARS),
-                  "provisional": bool(c.get("provisional"))}
+            x |= {
+                "name": render.plain(str(c.get("name") or ""), NAME_CHARS),
+                "provisional": bool(c.get("provisional")),
+            }
         if c["type"] == "choose":
             x["rows"] = [{**page(p), "hubs": [hub(h) for h in c["rows"][p]]} for p in c["pages"]]
         out.append(x)
@@ -335,16 +409,24 @@ def view(vault, events, now: datetime | None = None) -> list[dict]:
 
 # ---- the owner's click --------------------------------------------------------------------
 
+
 def _hub(vault, title: str, parent: str, provisional: bool) -> str:
     """A new topic hub under `parent`: its id."""
     base = page_slug(title)[:70].rstrip("-.")
     cid, n = base, 2
-    while any((vault.root / d / f"{cid}.md").exists()
-              for k in vault.KIND_DIRS for d in vault.dirs(k)):
+    while any(
+        (vault.root / d / f"{cid}.md").exists() for k in vault.KIND_DIRS for d in vault.dirs(k)
+    ):
         cid = f"{base[:66].rstrip('-.')}-{n}"
         n += 1
-    fields = {"title": title, "kind": "note", "note_type": "structure", "tags": ["topic"],
-              "related": [f"[[{parent}]]"], "summary": "A topic you approved for your chats."}
+    fields = {
+        "title": title,
+        "kind": "note",
+        "note_type": "structure",
+        "tags": ["topic"],
+        "related": [f"[[{parent}]]"],
+        "summary": "A topic you approved for your chats.",
+    }
     if provisional:
         fields["names"] = "provisional"
     vault.create_note("note", cid, fields, f"# {title}\n\nA topic you approved for your chats.\n")
@@ -376,13 +458,13 @@ def check_name(name) -> str:
     return s
 
 
-def answer(core, card: dict, yes: bool, name: str | None = None,
-           picks: dict | None = None) -> dict:
+def answer(core, card: dict, yes: bool, name: str | None = None, picks: dict | None = None) -> dict:
     """The owner's click on `card` (one of `pending`'s) through `core`, an mcp_server.Keepfold
     with app_clicks set and a session open: Yes files, creates or sets aside; No leaves the
     chats alone. A choose card's `picks` ({page: hub or "none"}) file the picked chats and
     leave the "none" ones. Counts {filed, aside, left} and the new hub's id."""
     from keepfold.night import file as night_file
+
     vault, kind = core.vault, card["type"]
     sid = core.sessions.current.id
     core.sessions.stamp = {"producer": PRODUCER, "pid": card["pid"]}
@@ -400,24 +482,54 @@ def answer(core, card: dict, yes: bool, name: str | None = None,
             aside = list(card["pages"])
         else:
             if kind in ("projects", "new_topic"):
-                title = check_name(name) if name else (
-                    "Projects" if kind == "projects" else card.get("name") or "New topic")
+                title = (
+                    check_name(name)
+                    if name
+                    else ("Projects" if kind == "projects" else card.get("name") or "New topic")
+                )
                 parent = topics.ROOT if kind == "projects" else card.get("area") or topics.ROOT
-                hub = _hub(vault, title, parent, kind == "new_topic" and not name
-                           and bool(card.get("provisional")))
-                core.sessions.note("added", change={
-                    "tool": "add", "kind": "note", "id": hub, "op": "create",
-                    "note_type": "structure", "confirm": "clicked"})
+                hub = _hub(
+                    vault,
+                    title,
+                    parent,
+                    kind == "new_topic" and not name and bool(card.get("provisional")),
+                )
+                core.sessions.note(
+                    "added",
+                    change={
+                        "tool": "add",
+                        "kind": "note",
+                        "id": hub,
+                        "op": "create",
+                        "note_type": "structure",
+                        "confirm": "clicked",
+                    },
+                )
             else:
                 hub = card.get("area") if kind == "area" else card.get("hub")
             place = [(p, [hub]) for p in card["pages"]]
         ok = set(_unsorted(vault, [p for p, _ in place]))
-        n = record.file(vault, night_file.PASS, [x for x in place if x[0] in ok],
-                        how="proposal", by={"source": "self", "session": sid})
-        core.sessions.note("patched", change={
-            "tool": "decide" if yes else "dismiss", "id": CHANGE_ID, "kind": CHANGE_ID,
-            "op": kind, "hash": card["pid"], "target": hub, "left": sorted(set(left)),
-            "aside": sorted(set(aside)), "confirm": "clicked"})
+        n = record.file(
+            vault,
+            night_file.PASS,
+            [x for x in place if x[0] in ok],
+            how="proposal",
+            by={"source": "self", "session": sid},
+        )
+        core.sessions.note(
+            "patched",
+            change={
+                "tool": "decide" if yes else "dismiss",
+                "id": CHANGE_ID,
+                "kind": CHANGE_ID,
+                "op": kind,
+                "hash": card["pid"],
+                "target": hub,
+                "left": sorted(set(left)),
+                "aside": sorted(set(aside)),
+                "confirm": "clicked",
+            },
+        )
     finally:
         core.sessions.stamp = {}
     return {"filed": n["done"], "aside": len(aside), "left": len(set(left)), "hub": hub}

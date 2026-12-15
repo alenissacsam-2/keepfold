@@ -48,11 +48,18 @@ class Vendor:
 
 # One entry per vendor; a second (Mem0) is one more row. Only read-only list routes belong here.
 VENDORS: dict[str, Vendor] = {
-    "supermemory": Vendor("api.supermemory.ai", (
-        Route("memories", "/ns/{ns}/list/memories", {}),
-        Route("documents", "/ns/{ns}/list/documents?limit=100", {"include": {"content": True}},
-              paged=True),
-    )),
+    "supermemory": Vendor(
+        "api.supermemory.ai",
+        (
+            Route("memories", "/ns/{ns}/list/memories", {}),
+            Route(
+                "documents",
+                "/ns/{ns}/list/documents?limit=100",
+                {"include": {"content": True}},
+                paged=True,
+            ),
+        ),
+    ),
 }
 
 
@@ -73,9 +80,15 @@ def _page(vendor: Vendor, route: Route, ns: str, cursor: str | None, key: str):
     if body is not None:
         headers["Content-Type"] = "application/json"
     try:
-        status, _, raw = egress.fetch_raw(url, hosts=(vendor.host,), method=route.method,
-                                          headers=headers, body=body, max_bytes=MAX_PAGE,
-                                          zero_egress=False)
+        status, _, raw = egress.fetch_raw(
+            url,
+            hosts=(vendor.host,),
+            method=route.method,
+            headers=headers,
+            body=body,
+            max_bytes=MAX_PAGE,
+            zero_egress=False,
+        )
     except egress.EgressError as e:  # a reason word by contract; anything odder is a type name
         raise FetchError(str(e) if _WORD.match(str(e)) else "egress_error") from None
     except Exception as e:  # noqa: BLE001  (a message could carry the key)
@@ -86,10 +99,13 @@ def _page(vendor: Vendor, route: Route, ns: str, cursor: str | None, key: str):
         got = json.loads(raw)
         items = got[route.name]
         nxt = (got.get("pagination") or {}).get("nextCursor") if route.paged else None
-    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+    except ValueError, KeyError, TypeError, AttributeError, RecursionError:
         raise FetchError("bad_answer") from None
-    if not isinstance(items, list) or not all(isinstance(i, dict) for i in items) \
-            or not (nxt is None or isinstance(nxt, str)):
+    if (
+        not isinstance(items, list)
+        or not all(isinstance(i, dict) for i in items)
+        or not (nxt is None or isinstance(nxt, str))
+    ):
         raise FetchError("bad_answer")
     try:  # a lone surrogate would stop quote() on the next page, on every rerun
         (nxt or "").encode("utf-8")
@@ -102,7 +118,7 @@ def _jsonl(items: list[dict]) -> str:
     """ASCII lines (a lone surrogate in a text is escaped, never written raw)."""
     try:
         return "".join(json.dumps(i, separators=(",", ":")) + "\n" for i in items)
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         raise FetchError("bad_answer") from None
 
 
@@ -120,7 +136,7 @@ def _keys(p: Path) -> set[str]:
     for line in atomic.read_text(p).splitlines():
         try:
             i = json.loads(line)
-        except (ValueError, RecursionError):
+        except ValueError, RecursionError:
             continue
         if isinstance(i, dict):
             out.add(_key(i))
@@ -137,12 +153,15 @@ def _state(cur: Path, ns: str, out: Path, vendor: Vendor) -> tuple[str, str | No
     try:
         s = json.loads(cur.read_text("utf-8"))
         route, cursor, was = s["route"], s["cursor"], s["namespace"]
-    except (OSError, ValueError, KeyError, TypeError):
+    except OSError, ValueError, KeyError, TypeError:
         raise FetchError("bad_cursor_file") from None
     if was != ns:
         raise FetchError("other_namespace")
-    if not isinstance(route, str) or route not in {r.name for r in vendor.routes} \
-            or not (cursor is None or isinstance(cursor, str)):
+    if (
+        not isinstance(route, str)
+        or route not in {r.name for r in vendor.routes}
+        or not (cursor is None or isinstance(cursor, str))
+    ):
         raise FetchError("bad_cursor_file")
     return route, cursor
 
@@ -164,7 +183,7 @@ def fetch(root: Path, source: str, ns: str, out: Path, ask_key, *, allow_host: s
     def save(r: str, c: str | None) -> None:
         atomic.replace(cur, json.dumps({"route": r, "cursor": c, "namespace": ns}))
 
-    for r in vendor.routes[[x.name for x in vendor.routes].index(route):]:
+    for r in vendor.routes[[x.name for x in vendor.routes].index(route) :]:
         path = out / f"{r.name}.jsonl"
         if r.name != route:
             cursor = None
@@ -200,15 +219,24 @@ def cli(args: list[str]) -> int:
     import typer
 
     from keepfold_business.tokens import ROOT, cli_store
-    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business import fetch",
-                                 description="Save a memory tool's export into a folder with the "
-                                 "admin's API key (typed at a prompt, never kept).")
-    ap.add_argument("--from", dest="source", required=True, choices=tuple(VENDORS),
-                    help="The tool.")
+
+    ap = argparse.ArgumentParser(
+        parents=[ROOT],
+        prog="keepfold business import fetch",
+        description="Save a memory tool's export into a folder with the "
+        "admin's API key (typed at a prompt, never kept).",
+    )
+    ap.add_argument(
+        "--from", dest="source", required=True, choices=tuple(VENDORS), help="The tool."
+    )
     ap.add_argument("--namespace", required=True, help="The tool's namespace to save.")
     ap.add_argument("--out", type=Path, required=True, help="The folder to fill.")
-    ap.add_argument("--allow-host", default="", help="Needed while zero_egress is on: the "
-                    "tool's host, spelled exactly (the call goes to the public internet).")
+    ap.add_argument(
+        "--allow-host",
+        default="",
+        help="Needed while zero_egress is on: the "
+        "tool's host, spelled exactly (the call goes to the public internet).",
+    )
     a = ap.parse_args(args)
     if (store := cli_store(getattr(a, "root", None))) is None:
         return 2
@@ -222,26 +250,40 @@ def cli(args: list[str]) -> int:
         why = type(e).__name__
     else:
         items = sum(v for k, v in counts.items() if k != "pages")
-        typer.echo(f"Saved {items} items to {out}. Next: keepfold business import {out} "
-                   f"--source {a.source}")
+        typer.echo(
+            f"Saved {items} items to {out}. Next: keepfold business import {out} "
+            f"--source {a.source}"
+        )
         try:
             audit.record(root, "import.fetch", meta=counts, **who)
             d = root / "server" / "imports"
             d.mkdir(parents=True, exist_ok=True)
-            atomic.replace(d / LAST, json.dumps({"tool": a.source, "host": vendor.host,
-                                                 "date": datetime.now(UTC).date().isoformat(),
-                                                 "items": items}))
+            atomic.replace(
+                d / LAST,
+                json.dumps(
+                    {
+                        "tool": a.source,
+                        "host": vendor.host,
+                        "date": datetime.now(UTC).date().isoformat(),
+                        "items": items,
+                    }
+                ),
+            )
         except (OSError, ValueError) as e:  # AuditError is a ValueError
-            typer.echo(f"The export is saved, but its audit record failed: {type(e).__name__}.",
-                       err=True)
+            typer.echo(
+                f"The export is saved, but its audit record failed: {type(e).__name__}.", err=True
+            )
             return 1
         return 0
     try:
         audit.record(root, "import.fetch", result="failed", meta=_counts(vendor, out), **who)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         why += "; its audit record failed too"
-    resume = (" Run it again to carry on from where it stopped."
-              if out.with_name(out.name + ".cursor.json").exists() else "")
+    resume = (
+        " Run it again to carry on from where it stopped."
+        if out.with_name(out.name + ".cursor.json").exists()
+        else ""
+    )
     typer.echo(f"Not fetched: {why}.{resume}", err=True)
     return 1
 
@@ -249,7 +291,7 @@ def cli(args: list[str]) -> int:
 def _ask_key() -> str:
     try:
         key = getpass.getpass("API key (not shown, not kept): ").strip()
-    except (EOFError, KeyboardInterrupt):
+    except EOFError, KeyboardInterrupt:
         key = ""
     if not key or not key.isascii() or not key.isprintable() or " " in key:
         raise FetchError("no_valid_key")  # also keeps a newline out of the header

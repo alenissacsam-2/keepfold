@@ -34,16 +34,26 @@ pytestmark = pytest.mark.usefixtures("home")
 SECRET = "INJECTED-SECRET-91"
 STEPS = tuple(health.PASSES)  # the steps the app wraps today
 # each step's callee, patched with a stub: (object, attribute)
-CALLEES = {"live_import": (server.App, "auto_import"),
-           "watched_folders": (server.App, "watch_auto"), "forget": (server.App, "forget_due"),
-           "rollups": (rollups, "run"),
-           "tidy": (server.App, "tidy_about_me"), "safety_net": (server.App, "safety_net_auto"),
-           "fact_harvest": (fact_harvest, "auto"), "chat_import": (server.App, "chat_import_auto"),
-           "rules_refresh": (targets, "refresh_rules"), "updates": (server.App, "update_quietly"),
-           "piggyback": (fact_harvest, "after_chat"), "extract": (extract, "tick"),
-           "file": (night_file, "run"), "lint": (night_lint, "run"),
-           "edges": (edge_history, "run"), "brain": (brainmap, "refresh"),
-           "ann": (ann_usearch, "night"), "nli": (night_nli, "run")}
+CALLEES = {
+    "live_import": (server.App, "auto_import"),
+    "watched_folders": (server.App, "watch_auto"),
+    "forget": (server.App, "forget_due"),
+    "rollups": (rollups, "run"),
+    "tidy": (server.App, "tidy_about_me"),
+    "safety_net": (server.App, "safety_net_auto"),
+    "fact_harvest": (fact_harvest, "auto"),
+    "chat_import": (server.App, "chat_import_auto"),
+    "rules_refresh": (targets, "refresh_rules"),
+    "updates": (server.App, "update_quietly"),
+    "piggyback": (fact_harvest, "after_chat"),
+    "extract": (extract, "tick"),
+    "file": (night_file, "run"),
+    "lint": (night_lint, "run"),
+    "edges": (edge_history, "run"),
+    "brain": (brainmap, "refresh"),
+    "ann": (ann_usearch, "night"),
+    "nli": (night_nli, "run"),
+}
 REGISTERED = dict(passes._passes)  # the night passes src/ registers (run with app.night on)
 
 
@@ -62,14 +72,21 @@ def failing(monkeypatch):
     the returned set. The loops tick every 20 ms."""
     names: set = set()
     for name, (obj, attr) in CALLEES.items():
+
         def stub(*a, _n=name, **k):
             if _n in names:
                 raise RuntimeError(SECRET)
+
         monkeypatch.setattr(obj, attr, stub)
-    for obj, attr in ((browse_serve, "AUTO_FIRST_S"), (browse_serve, "AUTO_EVERY_S"),
-                      (chat_import, "FIRST_S"), (chat_import, "EVERY_S"),
-                      (server, "UPDATE_FIRST_S"), (server, "UPDATE_EVERY_S"),
-                      (fact_harvest, "PIGGY_WAIT_S")):
+    for obj, attr in (
+        (browse_serve, "AUTO_FIRST_S"),
+        (browse_serve, "AUTO_EVERY_S"),
+        (chat_import, "FIRST_S"),
+        (chat_import, "EVERY_S"),
+        (server, "UPDATE_FIRST_S"),
+        (server, "UPDATE_EVERY_S"),
+        (fact_harvest, "PIGGY_WAIT_S"),
+    ):
         monkeypatch.setattr(obj, attr, 0.02)
     monkeypatch.setattr(server, "PIGGYBACK", True)
     monkeypatch.setattr(passes, "_passes", dict(REGISTERED))
@@ -90,14 +107,14 @@ def _until(cond, what):
 
 def _tick(app, name):
     if name == "piggyback":  # after a Chat turn, not on a timer
-        _until(lambda: (t := app.piggyback()) is not None and (t.join(10) or True),
-               "no piggyback")
+        _until(lambda: (t := app.piggyback()) is not None and (t.join(10) or True), "no piggyback")
 
 
 @pytest.mark.gate("G21")
 @pytest.mark.parametrize("name", STEPS)
 def test_a_failing_step_shows_its_type_on_status_after_one_tick_and_clears(
-        name, vault, home, failing, capfd):  # noqa: F811
+    name, vault, home, failing, capfd
+):  # noqa: F811
     log = home / ".keepfold" / "logs" / "app.log"
     log.parent.mkdir(parents=True, exist_ok=True)
 
@@ -107,8 +124,7 @@ def test_a_failing_step_shows_its_type_on_status_after_one_tick_and_clears(
 
     failing.add(name)
     srv, app, _ = server.start(vault, idle=False, echo=echo)
-    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05},
-                     daemon=True).start()
+    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
     try:
         _tick(app, name)
         _until(lambda: _pass(vault, name)["fails"] >= 1, f"{name} never failed")
@@ -153,10 +169,17 @@ def test_the_row_turns_warn_at_3_in_a_row_and_bad_after_a_day(vault):  # noqa: F
     app = _app(vault)
     assert status.pass_rows(vault) == []
     _fail(app, 1)
-    assert status.pass_rows(vault) == [{
-        "id": "pass-chat_import", "label": "Chat import", "state": "ok",
-        "value": "failed (RuntimeError)", "detail": "Keepfold tries again on its next pass.",
-        "action": None, "word": "Retrying"}]
+    assert status.pass_rows(vault) == [
+        {
+            "id": "pass-chat_import",
+            "label": "Chat import",
+            "state": "ok",
+            "value": "failed (RuntimeError)",
+            "detail": "Keepfold tries again on its next pass.",
+            "action": None,
+            "word": "Retrying",
+        }
+    ]
     _fail(app, 1)
     assert status.pass_rows(vault)[0]["state"] == "ok"
     _fail(app, 1)
@@ -176,8 +199,7 @@ def test_one_failure_reads_retrying_on_status_and_in_copy_details(app):  # noqa:
     _fail(app, 1, "live_import")
     _, st, raw, _ = call(app, "GET", "/api/status")
     (row,) = [r for r in st["rows"] if r["id"].startswith("pass-")]
-    assert (row["word"], row["state"], row["value"]) == ("Retrying", "ok",
-                                                         "failed (RuntimeError)")
+    assert (row["word"], row["state"], row["value"]) == ("Retrying", "ok", "failed (RuntimeError)")
     report = call(app, "GET", "/api/status/report")[1]["text"]
     assert "- Live import: Retrying" in report.splitlines()
     assert SECRET.encode() not in raw and SECRET not in report
@@ -185,6 +207,7 @@ def test_one_failure_reads_retrying_on_status_and_in_copy_details(app):  # noqa:
 
 def test_being_offline_is_not_a_failing_update_check(vault):  # noqa: F811
     from keepfold import update
+
     app = _app(vault)
 
     def offline():
@@ -246,23 +269,35 @@ def test_a_read_only_vault_keeps_health_in_memory_only(vault):  # noqa: F811
 
 def test_view_reads_no_ledger_into_being(vault):  # noqa: F811
     """GET /api/night and Status write nothing: no ledger file is created by a read."""
-    assert _pass(vault, "updates") == {"name": "updates", "label": "Update check",
-                                       "last_ok": None, "fails": 0, "first_fail": None,
-                                       "last_error": None, "waiting": None, "counts": None,
-                                       "last_run": None, "state": "ok"}
+    assert _pass(vault, "updates") == {
+        "name": "updates",
+        "label": "Update check",
+        "last_ok": None,
+        "fails": 0,
+        "first_fail": None,
+        "last_error": None,
+        "waiting": None,
+        "counts": None,
+        "last_run": None,
+        "state": "ok",
+    }
     assert not (vault / ledger.PATH).exists()
 
 
 def test_a_waiting_tick_is_not_ok_and_keeps_the_last_result(vault):  # noqa: F811
     """CHAT-SORTING-3DEC §8.3: the file pass's waiting tick used to read as a healthy run."""
     from collections import Counter
+
     app = _app(vault)
     health.step("file", lambda: Counter(done=2, unsure=7, left=7), app)
     ok = _pass(vault, "file")["last_ok"]
     health.step("file", lambda: Counter(waiting=1, wait_model=1), app)
     p = _pass(vault, "file")
-    assert (p["waiting"], p["counts"], p["last_ok"]) == ("wait_model", {"done": 2, "unsure": 7,
-                                                                        "left": 7}, ok)
+    assert (p["waiting"], p["counts"], p["last_ok"]) == (
+        "wait_model",
+        {"done": 2, "unsure": 7, "left": 7},
+        ok,
+    )
     assert p["last_run"] >= ok and p["state"] == "ok" and p["fails"] == 0
     health._mem.clear()  # a new process reads it back from the ledger
     p = _pass(vault, "file")
@@ -284,13 +319,14 @@ def _hook_app(root):
     return app, lines
 
 
-def test_run_new_runs_registered_passes_only_with_night_on_writable_and_no_job(
-        vault, monkeypatch):  # noqa: F811
+def test_run_new_runs_registered_passes_only_with_night_on_writable_and_no_job(vault, monkeypatch):  # noqa: F811
     from keepfold import flags
+
     app, lines = _hook_app(vault)
     ran = []
-    passes.register("night_a", lambda a, until: ran.append(("a", until > time.monotonic())),
-                    "Night A")
+    passes.register(
+        "night_a", lambda a, until: ran.append(("a", until > time.monotonic())), "Night A"
+    )
     passes.register("night_b", lambda a, until: _boom(), "Night B")
     passes.register("night_c", lambda a, until: ran.append(("c", True)), "Night C")
     with pytest.raises(ValueError):
@@ -317,6 +353,7 @@ def test_run_new_runs_registered_passes_only_with_night_on_writable_and_no_job(
 
 def test_with_no_registered_pass_run_new_reads_no_config(vault, monkeypatch):  # noqa: F811
     from keepfold import flags
+
     app, lines = _hook_app(vault)
     monkeypatch.setattr(flags, "night", lambda: pytest.fail("read app.night"))
     passes.run_new(app)
@@ -380,8 +417,10 @@ THREADS = {
     ("semantic.py", "loop"): "unloads an idle model",
     ("semantic.py", "_fill"): "embeds the chunks a search found missing, as background work",
     ("app/server.py", "_warm"): "loads the search model at the app's start",
-    ("gpu/client.py", "lambda: box.append(p.stdout.readline())"):
-        "reads the GPU child's hello so the handshake can time out (R64); killed on a timeout",
+    (
+        "gpu/client.py",
+        "lambda: box.append(p.stdout.readline())",
+    ): "reads the GPU child's hello so the handshake can time out (R64); killed on a timeout",
 }
 
 
@@ -390,10 +429,10 @@ def test_every_thread_src_starts_is_on_the_allow_list():
     found = set()
     for f in SRC.rglob("*.py"):
         for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
-            if isinstance(n, ast.Call) and (getattr(n.func, "attr", None) == "Thread"
-                                            or getattr(n.func, "id", None) == "Thread"):
-                target = next((ast.unparse(k.value) for k in n.keywords if k.arg == "target"),
-                              None)
+            if isinstance(n, ast.Call) and (
+                getattr(n.func, "attr", None) == "Thread" or getattr(n.func, "id", None) == "Thread"
+            ):
+                target = next((ast.unparse(k.value) for k in n.keywords if k.arg == "target"), None)
                 found.add((f.relative_to(SRC).as_posix(), target))
     assert found - THREADS.keys() == set(), "a new thread: add it with its reason"
     assert THREADS.keys() - found == set(), "a thread is gone: drop it from the list"
@@ -402,6 +441,7 @@ def test_every_thread_src_starts_is_on_the_allow_list():
 
 def test_a_background_failure_logs_type_and_file_line_never_the_message():
     from keepfold.secret_rules import log_where
+
     try:
         raise RuntimeError(SECRET)
     except RuntimeError as e:

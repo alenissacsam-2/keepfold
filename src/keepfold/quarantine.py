@@ -39,8 +39,10 @@ def torn(e: BaseException) -> bool:
     if isinstance(e, Damaged):
         return True
     code = (getattr(e, "sqlite_errorcode", None) or 0) & 0xFF
-    return isinstance(e, sqlite3.DatabaseError) and code in (sqlite3.SQLITE_CORRUPT,
-                                                             sqlite3.SQLITE_NOTADB)
+    return isinstance(e, sqlite3.DatabaseError) and code in (
+        sqlite3.SQLITE_CORRUPT,
+        sqlite3.SQLITE_NOTADB,
+    )
 
 
 def check(con: sqlite3.Connection, path: Path, table: str, cols: list[str]) -> None:
@@ -81,14 +83,14 @@ def move_aside(path: Path, vault=None) -> Path:
                 if Path(f"{path}{s}").is_file():
                     v.move(Path(f"{path}{s}"), Path(f"{dst}{s}"))
                     done.append(s)
-    except (OSError, VaultError):
+    except OSError, VaultError:
         for s in SUFFIXES:
             try:
                 if s in done:
                     v.move(Path(f"{dst}{s}"), Path(f"{path}{s}"))
                 elif Path(f"{path}{s}").is_file():  # a copy made before the source stuck
                     v.remove(Path(f"{dst}{s}"))
-            except (OSError, VaultError):
+            except OSError, VaultError:
                 log.warning("%s: could not put %s back", path.name, Path(f"{dst}{s}").name)
         raise
     _CHECKED.discard(str(path))
@@ -107,17 +109,30 @@ def heal(path: Path, e: BaseException, what: str, vault=None) -> bool:
         dst = move_aside(path, vault)
     except (OSError, VaultError) as err:
         _STUCK.add(str(path))
-        log.warning("%s is damaged (%s) and could not be moved aside: %s; Keepfold tries again "
-                    "when it next starts", path.name, e, err)
+        log.warning(
+            "%s is damaged (%s) and could not be moved aside: %s; Keepfold tries again "
+            "when it next starts",
+            path.name,
+            e,
+            err,
+        )
         return False
-    log.warning("%s was damaged (%s): moved aside as %s and started again; %s. Delete the "
-                "copy once things work again (`keepfold doctor` names it).", path.name, e,
-                dst.name, what)
+    log.warning(
+        "%s was damaged (%s): moved aside as %s and started again; %s. Delete the "
+        "copy once things work again (`keepfold doctor` names it).",
+        path.name,
+        e,
+        dst.name,
+        what,
+    )
     return True
 
 
 def found(root: Path) -> list[Path]:
     """Every moved-aside store under the vault at `root`, its sidecars included, sorted."""
-    return sorted(p for d in DIRS for p in (Path(root) / d).glob("*.damaged-*")
-                  if p.is_file() and STORE.fullmatch(p.name.removesuffix("-wal")
-                                                     .removesuffix("-shm")))
+    return sorted(
+        p
+        for d in DIRS
+        for p in (Path(root) / d).glob("*.damaged-*")
+        if p.is_file() and STORE.fullmatch(p.name.removesuffix("-wal").removesuffix("-shm"))
+    )

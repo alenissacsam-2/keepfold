@@ -49,11 +49,15 @@ def approve(w, qid, **kw):
 
 
 def decided(w):
-    return [e["payload"] for e in read_events(w)
-            if (e.get("payload") or {}).get("kind") == queue.DECISION]
+    return [
+        e["payload"]
+        for e in read_events(w)
+        if (e.get("payload") or {}).get("kind") == queue.DECISION
+    ]
 
 
 # ---- #2: the check is near-linear in the open lines -------------------------------------------
+
 
 def brute(mine, rows, key):
     """What the queue did before the index: every line of mine against every line of theirs."""
@@ -78,6 +82,7 @@ def test_the_indexed_check_finds_what_the_pairwise_check_finds(w):
     def rec(i):
         text = "\n".join(line() for _ in range(rnd.randint(1, 6)))
         return {"id": f"r{i}", "tool": "keepfold_patch", "args": patch(text)}
+
     rows = [rec(i) for i in range(40)]
     clashing = 0
     for i in range(30):
@@ -130,8 +135,10 @@ def test_each_propose_costs_the_same_with_200_open_rivals(page, monkeypatch):
     monkeypatch.setattr(queue, "_key", lambda ln: calls.append(1) or real_key(ln))
     monkeypatch.setattr(queue.review, "opposed", lambda a, b: calls.append(1) or real_opposed(a, b))
     for i in range(200):
-        text = lines(rnd, 8, words) + f"\n- Item {i}: the service {'never ' if i % 2 else ''}"\
+        text = (
+            lines(rnd, 8, words) + f"\n- Item {i}: the service {'never ' if i % 2 else ''}"
             f"uses cache tier {i % 7}"
+        )
         before = len(calls)
         t = time.perf_counter()
         got = page.propose(page.b, tool="keepfold_patch", args=patch(text))
@@ -152,11 +159,12 @@ def test_each_propose_costs_the_same_with_200_open_rivals(page, monkeypatch):
 
 # ---- #3: an approved add's "clashes with the page" flag shows ---------------------------------
 
+
 def two_adds(w):
-    a = w.propose(w.b, args={"kind": "note", "title": "Storage choice",
-                             "fields": {"summary": BASE}})["id"]
-    b = w.propose(w.c, args={"kind": "note", "title": "DB pick",
-                             "fields": {"summary": NO}})["id"]
+    a = w.propose(
+        w.b, args={"kind": "note", "title": "Storage choice", "fields": {"summary": BASE}}
+    )["id"]
+    b = w.propose(w.c, args={"kind": "note", "title": "DB pick", "fields": {"summary": NO}})["id"]
     return a, b
 
 
@@ -186,6 +194,7 @@ def test_the_flag_survives_a_refresh(w):
 
 # ---- #4: two proposes landing together keep both conflict refs --------------------------------
 
+
 def check_refs_after_two_proposes(page, r, a, c):
     assert {x["with"] for x in stored(page, r)["conflicts"]} == {a, c}  # not just the later write
     queue.reject(page.root, page.view(page.a), "ops", a)
@@ -201,9 +210,9 @@ def test_a_propose_that_lands_in_the_gap_does_not_lose_the_other_ones_ref(page, 
     def like_while_a_rival_lands(*args, **kw):  # the review's seam: between the two proposes' steps
         if not landed:
             landed["c"] = None  # the rival's own propose calls this too
-            landed["c"] = page.propose(page.c, tool="keepfold_patch",
-                                       args=patch(f"- {NO}."))["id"]
+            landed["c"] = page.propose(page.c, tool="keepfold_patch", args=patch(f"- {NO}."))["id"]
         return real(*args, **kw)
+
     monkeypatch.setattr(queue, "_like", like_while_a_rival_lands)
     a = page.propose(page.c, tool="keepfold_patch", args=patch(f"- {NO}"))["id"]
     monkeypatch.undo()
@@ -212,17 +221,22 @@ def test_a_propose_that_lands_in_the_gap_does_not_lose_the_other_ones_ref(page, 
 
 def test_a_propose_started_while_another_writes_waits_for_it(page, monkeypatch):
     import threading
+
     r = page.propose(page.b, tool="keepfold_patch", args=patch(f"- {BASE}"))["id"]
     real, seen, late = queue._event, {}, {}
 
     def event_with_a_rival_starting(vault, kind, *args, **kw):
         if kind == "queued" and not seen:  # inside the first propose's locked step
-            seen["t"] = threading.Thread(target=lambda: late.update(c=page.propose(
-                page.c, tool="keepfold_patch", args=patch(f"- {NO}."))["id"]))
+            seen["t"] = threading.Thread(
+                target=lambda: late.update(
+                    c=page.propose(page.c, tool="keepfold_patch", args=patch(f"- {NO}."))["id"]
+                )
+            )
             seen["t"].start()
             time.sleep(0.5)
             seen["alive"] = seen["t"].is_alive()  # it must be waiting, not writing r beside us
         return real(vault, kind, *args, **kw)
+
     monkeypatch.setattr(queue, "_event", event_with_a_rival_starting)
     a = page.propose(page.c, tool="keepfold_patch", args=patch(f"- {NO}"))["id"]
     seen["t"].join(30)
@@ -232,6 +246,7 @@ def test_a_propose_started_while_another_writes_waits_for_it(page, monkeypatch):
 
 
 # ---- #9: the decision follows the edited call -------------------------------------------------
+
 
 def test_an_edit_that_removes_the_clash_logs_no_decision(page):
     a = page.propose(page.b, tool="keepfold_patch", args=patch(f"- {NO}"))["id"]
@@ -250,10 +265,17 @@ def test_an_edit_that_adds_a_clash_logs_a_decision(page):
 
 
 def test_an_edited_add_is_judged_against_the_other_open_proposals_too(w):
-    rival = w.propose(w.b, args={"kind": "note", "title": "Storage choice",
-                                 "fields": {"summary": BASE}})["id"]
-    a = w.propose(w.c, args={"kind": "note", "title": "Weekly standup",
-                             "fields": {"summary": "We meet on Mondays"}})["id"]
+    rival = w.propose(
+        w.b, args={"kind": "note", "title": "Storage choice", "fields": {"summary": BASE}}
+    )["id"]
+    a = w.propose(
+        w.c,
+        args={
+            "kind": "note",
+            "title": "Weekly standup",
+            "fields": {"summary": "We meet on Mondays"},
+        },
+    )["id"]
     assert pend(w)[a]["conflicts"] == []
     out = approve(w, a, edits={"fields": {"summary": NO}})
     assert out.get("ok"), out
@@ -263,10 +285,17 @@ def test_an_edited_add_is_judged_against_the_other_open_proposals_too(w):
 
 def test_changing_what_pending_and_mine_return_leaves_the_queue_unchanged(w):
     # the parsed records are cached; what a caller gets must be its own copy, nested values too
-    a = w.propose(w.b, args={"kind": "note", "title": "Storage choice",
-                             "fields": {"tags": ["x"], "meta": {"k": ["v"]}}})["id"]
-    b = w.propose(w.c, args={"kind": "note", "title": "Storage choice two",
-                             "fields": {"summary": BASE}})["id"]
+    a = w.propose(
+        w.b,
+        args={
+            "kind": "note",
+            "title": "Storage choice",
+            "fields": {"tags": ["x"], "meta": {"k": ["v"]}},
+        },
+    )["id"]
+    b = w.propose(
+        w.c, args={"kind": "note", "title": "Storage choice two", "fields": {"summary": BASE}}
+    )["id"]
     want = json.loads(json.dumps(pend(w)))  # a snapshot that shares nothing with a cache
     got = pend(w)
     got[a]["args"]["fields"]["tags"].append("poison")

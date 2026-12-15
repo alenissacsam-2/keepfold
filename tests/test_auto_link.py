@@ -27,15 +27,30 @@ def test_taught_unknown_name_is_created_under_the_session_area_and_reused(root, 
     outs = []
 
     async def body(call):
-        await call("keepfold_grade", {"concept": "two-pointers", "question": "q",
-                                    "learner_answer": "a", "verdict": "correct"})
+        await call(
+            "keepfold_grade",
+            {
+                "concept": "two-pointers",
+                "question": "q",
+                "learner_answer": "a",
+                "verdict": "correct",
+            },
+        )
         for _ in range(2):
-            outs.append(await call("keepfold_log", {"kind": "taught", "payload": {
-                "concept": "Sliding window", "summary": "a window that slides"}}))
+            outs.append(
+                await call(
+                    "keepfold_log",
+                    {
+                        "kind": "taught",
+                        "payload": {"concept": "Sliding window", "summary": "a window that slides"},
+                    },
+                )
+            )
 
     run(root, body)
     assert outs[0]["display_line"].startswith(
-        "Created Sliding window under Data structures and algorithms › Arrays.")
+        "Created Sliding window under Data structures and algorithms › Arrays."
+    )
     assert outs[0]["id"] == "sliding-window" and "id" not in outs[1]
     assert outs[1]["display_line"] == "Taught, not yet checked: Sliding window"
     e = Catalog.load(Vault(root)).entries["sliding-window"]
@@ -48,8 +63,10 @@ def test_taught_unknown_name_is_created_under_the_session_area_and_reused(root, 
 
 def test_no_session_area_and_no_embedder_goes_to_from_chats(root):
     async def body(call):
-        await call("keepfold_log", {"kind": "self_report", "payload": {
-            "concept": "OOP", "verdict": "partial"}})
+        await call(
+            "keepfold_log",
+            {"kind": "self_report", "payload": {"concept": "OOP", "verdict": "partial"}},
+        )
 
     run(root, body)
     assert Catalog.load(Vault(root)).entries["oop"].parent == "from-chats.unsorted"
@@ -87,9 +104,19 @@ def test_junk_secret_and_hidden_names_create_nothing(root):
 
 def test_felt_weak_name_becomes_a_concept(root):
     async def body(call):
-        await call("keepfold_log", {"kind": "assessment_result", "payload": {
-            "company": "Initech", "assessment_kind": "oa", "date": "2026-11-26",
-            "outcome": "pending", "felt_weak": ["grid DP", "Two pointers"]}})
+        await call(
+            "keepfold_log",
+            {
+                "kind": "assessment_result",
+                "payload": {
+                    "company": "Initech",
+                    "assessment_kind": "oa",
+                    "date": "2026-11-26",
+                    "outcome": "pending",
+                    "felt_weak": ["grid DP", "Two pointers"],
+                },
+            },
+        )
 
     run(root, body)
     [a] = [e for e in events(root) if e.get("payload", {}).get("kind") == "assessment_result"]
@@ -99,42 +126,81 @@ def test_felt_weak_name_becomes_a_concept(root):
 
 def test_assessment_concepts_are_tested_and_an_application_links_it(root):
     async def body(call):
-        out = await call("keepfold_add", {"kind": "assessment", "title": "Hyland OA", "fields": {
-            "company": "Hyland", "kind": "oa", "date": "2026-12-01", "outcome": "pending",
-            "concepts": ["Two pointers", "Docker volumes", "help"],
-            "tests": {"Array basics": 2}}})
+        out = await call(
+            "keepfold_add",
+            {
+                "kind": "assessment",
+                "title": "Hyland OA",
+                "fields": {
+                    "company": "Hyland",
+                    "kind": "oa",
+                    "date": "2026-12-01",
+                    "outcome": "pending",
+                    "concepts": ["Two pointers", "Docker volumes", "help"],
+                    "tests": {"Array basics": 2},
+                },
+            },
+        )
         assert out["id"] == "hyland-oa"
-        out = await call("keepfold_add", {"kind": "application", "title": "Hyland SDE",
-                                        "fields": {"company": "Hyland", "role": "SDE"}})
+        out = await call(
+            "keepfold_add",
+            {
+                "kind": "application",
+                "title": "Hyland SDE",
+                "fields": {"company": "Hyland", "role": "SDE"},
+            },
+        )
         assert out["id"] == "hyland-sde"
 
     run(root, body)
     v = Vault(root)
     tests = v.read("assessment", "hyland-oa").fields["tests"]
-    assert dict(tests) == {"concept:arrays-basics": 2, "concept:two-pointers": 1,
-                           "concept:docker-volumes": 1}
+    assert dict(tests) == {
+        "concept:arrays-basics": 2,
+        "concept:two-pointers": 1,
+        "concept:docker-volumes": 1,
+    }
     [a] = [a for a in planner.assessments(v) if a["id"] == "hyland-oa"]
     assert set(planner._weights(Catalog.load(v), a["tests"])) == {
-        "arrays-basics", "two-pointers", "docker-volumes"}
+        "arrays-basics",
+        "two-pointers",
+        "docker-volumes",
+    }
     assert list(v.read("application", "hyland-sde").fields["assessments"]) == ["[[hyland-oa]]"]
     assert "help" in (root / "inbox.md").read_text(encoding="utf-8")
 
 
 def test_problem_status_creates_an_unknown_problem_with_its_concepts(root):
     async def body(call):
-        await call("keepfold_log", {"kind": "problem_status", "payload": {
-            "problem": "Trapping Rain Water", "status": "attempted",
-            "concepts": ["Two pointers", "Monotonic stack"]}})
-        await call("keepfold_log", {"kind": "problem_status", "payload": {
-            "problem": "Trapping Rain Water", "status": "solved"}})
-        await call("keepfold_log", {"kind": "problem_status", "payload": {
-            "problem": "lc-167", "status": "attempted"}})
+        await call(
+            "keepfold_log",
+            {
+                "kind": "problem_status",
+                "payload": {
+                    "problem": "Trapping Rain Water",
+                    "status": "attempted",
+                    "concepts": ["Two pointers", "Monotonic stack"],
+                },
+            },
+        )
+        await call(
+            "keepfold_log",
+            {
+                "kind": "problem_status",
+                "payload": {"problem": "Trapping Rain Water", "status": "solved"},
+            },
+        )
+        await call(
+            "keepfold_log",
+            {"kind": "problem_status", "payload": {"problem": "lc-167", "status": "attempted"}},
+        )
 
     run(root, body)
     f = Vault(root).read("problem", "trapping-rain-water").fields
     assert list(f["concepts"]) == ["[[two-pointers]]", "[[monotonic-stack]]"]
     assert f["status"] == "solved"
-    objs = [e["object"] for e in events(root) if e.get("payload", {}).get("kind") ==
-            "problem_status"]
+    objs = [
+        e["object"] for e in events(root) if e.get("payload", {}).get("kind") == "problem_status"
+    ]
     assert objs == ["problem:trapping-rain-water"] * 2 + ["problem:lc-167"]
     assert not (root / "problems" / "trapping-rain-water-2.md").exists()

@@ -43,6 +43,7 @@ def snapshot(root):
 
 # ---- vault resolution, init, doctor ---------------------------------------------
 
+
 def test_no_vault_is_a_clear_error():
     r = run("brief", ok=False)
     assert r.exit_code == 1 and "--vault" in r.output and "KEEPFOLD_VAULT" in r.output
@@ -80,8 +81,19 @@ def test_init_keeps_crash_leftover_temp_files_out_of_git(vault, tmp_path):
     assert lines.count(".*.tmp") == 1 and lines[:2] == [".keepfold/*", "!.keepfold/config.yaml"]
     if shutil.which("git") and (vault / ".git").is_dir():
         (vault / "concepts" / ".two-pointers.md.x1y2.tmp").write_text("leftover")
-        assert subprocess.run(["git", "-C", str(vault), "check-ignore", "-q",
-                               "concepts/.two-pointers.md.x1y2.tmp"]).returncode == 0
+        assert (
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(vault),
+                    "check-ignore",
+                    "-q",
+                    "concepts/.two-pointers.md.x1y2.tmp",
+                ]
+            ).returncode
+            == 0
+        )
 
 
 def test_init_moves_the_default_vault_only_when_unset_or_asked(vault, home, tmp_path):
@@ -103,15 +115,25 @@ def test_init_writes_obsidian_config_and_upgrades_old_default_groups(vault):
 
     graph = vault / ".obsidian/graph.json"
     graph.parent.mkdir()
-    graph.write_text(json.dumps({"scale": 2, "colorGroups": [  # only old Keepfold defaults
-        {"query": "path:areas", "color": {"a": 1, "rgb": 1}},
-        {"query": "[keepfold_status:solid]", "color": {"a": 1, "rgb": 0x1D9E75}}]}))
+    graph.write_text(
+        json.dumps(
+            {
+                "scale": 2,
+                "colorGroups": [  # only old Keepfold defaults
+                    {"query": "path:areas", "color": {"a": 1, "rgb": 1}},
+                    {"query": "[keepfold_status:solid]", "color": {"a": 1, "rgb": 0x1D9E75}},
+                ],
+            }
+        )
+    )
     run("init", vault)
     data = json.loads(graph.read_text())
     assert data["scale"] == 2  # other graph settings are kept
     assert [g["query"] for g in data["colorGroups"]] == [q for q, _ in COLOR_GROUPS]
-    assert data["colorGroups"][0] == {"query": "file:my-topic-map",
-                                      "color": {"a": 1, "rgb": 0xFFFFFF}}
+    assert data["colorGroups"][0] == {
+        "query": "file:my-topic-map",
+        "color": {"a": 1, "rgb": 0xFFFFFF},
+    }
     assert data["colorGroups"][1]["query"] == "tag:#topic"
     assert "keepfold_next <= today()" in (vault / "views/Due.base").read_text()
     assert (vault / "views/Weak.base").is_file()
@@ -128,13 +150,20 @@ def test_init_graph_scheme_on_empty_file_and_custom_groups_left_alone(vault, tmp
     graph.parent.mkdir()
     graph.write_text("{}")
     run("init", vault)
-    assert [g["query"] for g in json.loads(graph.read_text())["colorGroups"]] == \
-        [q for q, _ in COLOR_GROUPS]
+    assert [g["query"] for g in json.loads(graph.read_text())["colorGroups"]] == [
+        q for q, _ in COLOR_GROUPS
+    ]
     other = tmp_path / "other"
     (other / ".obsidian").mkdir(parents=True)
-    custom = json.dumps({"scale": 3, "colorGroups": [
-        {"query": "path:areas", "color": {"a": 1, "rgb": 1}},
-        {"query": "tag:#mine", "color": {"a": 1, "rgb": 2}}]})
+    custom = json.dumps(
+        {
+            "scale": 3,
+            "colorGroups": [
+                {"query": "path:areas", "color": {"a": 1, "rgb": 1}},
+                {"query": "tag:#mine", "color": {"a": 1, "rgb": 2}},
+            ],
+        }
+    )
     (other / ".obsidian/graph.json").write_text(custom)
     out = run("init", other).output
     assert "skipped  .obsidian/graph.json colorGroups (custom colour groups)" in out
@@ -157,9 +186,11 @@ def test_doctor_pass_and_fail(vault, monkeypatch):
     monkeypatch.delenv("OneDriveConsumer", raising=False)
     monkeypatch.delenv("OneDriveCommercial", raising=False)
     real = shutil.which
-    monkeypatch.setattr(shutil, "which", lambda c, *a, **k: "keepfold" if c == "keepfold"
-                        else real(c, *a, **k))
+    monkeypatch.setattr(
+        shutil, "which", lambda c, *a, **k: "keepfold" if c == "keepfold" else real(c, *a, **k)
+    )
     from keepfold.app import targets
+
     monkeypatch.setattr(targets, "_which", lambda c: None)  # never the real `claude`
     r = run("doctor", "--vault", vault, ok=False)  # no git yet
     assert r.exit_code == 1 and "FAIL  Vault git" in r.output
@@ -184,19 +215,20 @@ def test_doctor_warns_on_duplicate_keepfold_servers(home):
     desktop = home / "claude_desktop_config.json"
     entry = {"command": r"C:\tools\keepfold.exe", "args": ["mcp", "--vault", "v"]}
     desktop.write_text(json.dumps({"mcpServers": {"keepfold": entry}}), encoding="utf-8")
-    settings.write_text(json.dumps({"enabledPlugins": {"keepfold@keepfold": False}}),
-                        encoding="utf-8")
+    settings.write_text(
+        json.dumps({"enabledPlugins": {"keepfold@keepfold": False}}), encoding="utf-8"
+    )
     assert doctor.check_duplicate_servers(settings, [desktop])[0] == "PASS"
-    settings.write_text(json.dumps({"enabledPlugins": {"keepfold@keepfold": True}}),
-                        encoding="utf-8")
+    settings.write_text(
+        json.dumps({"enabledPlugins": {"keepfold@keepfold": True}}), encoding="utf-8"
+    )
     status, _, detail, fix = doctor.check_duplicate_servers(settings, [desktop])
     assert status == "WARN" and "Code tab" in detail and "duplicated" in detail
     assert "Chat needs the desktop entry" in fix and "CLI needs the plugin" in fix
     uv = {"command": "uv", "args": ["run", "keepfold", "mcp"]}  # `uv run keepfold mcp` counts too
     desktop.write_text(json.dumps({"mcpServers": {"x": uv}}), encoding="utf-8")
     assert doctor.check_duplicate_servers(settings, [desktop])[0] == "WARN"
-    desktop.write_text(json.dumps({"mcpServers": {"x": {"command": "node"}}}),
-                       encoding="utf-8")
+    desktop.write_text(json.dumps({"mcpServers": {"x": {"command": "node"}}}), encoding="utf-8")
     assert doctor.check_duplicate_servers(settings, [desktop])[0] == "PASS"
 
 
@@ -227,7 +259,8 @@ def test_doctor_warns_when_no_ai_app_is_connected(home):
     assert status == "WARN" and "keepfold app" in fix
     (home / ".cursor").mkdir()
     (home / ".cursor" / "mcp.json").write_text(
-        '{"mcpServers": {"keepfold": {"command": "keepfold", "args": ["mcp"]}}}', encoding="utf-8")
+        '{"mcpServers": {"keepfold": {"command": "keepfold", "args": ["mcp"]}}}', encoding="utf-8"
+    )
     assert doctor.check_ai_apps()[:3] == ("PASS", "AI app connected", "Cursor")
 
 
@@ -264,8 +297,7 @@ def test_init_sets_a_vault_git_identity_so_commits_work(vault, monkeypatch):
     session commit lands; doctor WARNs on a repo without one."""
     from keepfold import session
 
-    for var in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME", "GIT_AUTHOR_EMAIL",
-                "GIT_COMMITTER_EMAIL"):
+    for var in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     bare = vault.parent / "bare"
@@ -273,39 +305,52 @@ def test_init_sets_a_vault_git_identity_so_commits_work(vault, monkeypatch):
     assert doctor.check_git_identity(bare)[0] == "WARN"
     assert "git identity Keepfold <keepfold@localhost>" in run("init", vault).output
     git = ["git", "-C", str(vault)]
-    assert subprocess.run([*git, "config", "--local", "user.email"], capture_output=True,
-                          text=True).stdout.strip() == "keepfold@localhost"
+    assert (
+        subprocess.run(
+            [*git, "config", "--local", "user.email"], capture_output=True, text=True
+        ).stdout.strip()
+        == "keepfold@localhost"
+    )
     assert doctor.check_git_identity(vault)[0] == "PASS"
     assert session._commit(Vault(vault), "keepfold: test") is not None
-    assert subprocess.run([*git, "log", "-1", "--format=%an <%ae>"], capture_output=True,
-                          text=True).stdout.strip() == "Keepfold <keepfold@localhost>"
+    assert (
+        subprocess.run(
+            [*git, "log", "-1", "--format=%an <%ae>"], capture_output=True, text=True
+        ).stdout.strip()
+        == "Keepfold <keepfold@localhost>"
+    )
     assert "git identity" not in run("init", vault).output  # set once
 
 
 def test_init_commits_its_own_starter_files_once(vault, monkeypatch):
     """R3-8: one `keepfold: init` commit of what init wrote (me/ pages, views, .gitignore...)
     under the repo-local identity; the user's own notes stay uncommitted; a rerun adds none."""
-    for var in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME", "GIT_AUTHOR_EMAIL",
-                "GIT_COMMITTER_EMAIL"):
+    for var in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     out = run("init", vault).output
     assert "created  git commit keepfold: init" in out
     assert out.rstrip().endswith("Next: run `keepfold app`")
     git = ["git", "-C", str(vault)]
-    log = subprocess.run([*git, "log", "--format=%s|%an"], capture_output=True,
-                         text=True).stdout.splitlines()
+    log = subprocess.run(
+        [*git, "log", "--format=%s|%an"], capture_output=True, text=True
+    ).stdout.splitlines()
     assert log == ["keepfold: init|Keepfold"]
     files = subprocess.run([*git, "ls-files"], capture_output=True, text=True).stdout.split()
     assert {".gitignore", ".gitattributes", ".keepfold/config.yaml"} <= set(files)
     assert any(f.startswith("views/") for f in files)
     assert "me/profile.md" not in files and not any(f.startswith("concepts/") for f in files)
     run("init", vault)
-    assert subprocess.run([*git, "rev-list", "--count", "HEAD"], capture_output=True,
-                          text=True).stdout.strip() == "1"
+    assert (
+        subprocess.run(
+            [*git, "rev-list", "--count", "HEAD"], capture_output=True, text=True
+        ).stdout.strip()
+        == "1"
+    )
 
 
 # ---- brief ------------------------------------------------------------------------
+
 
 def test_brief_prints_contract_verbatim_and_today(vault):
     contract = "# Teaching contract\n\n1. Ask before telling.\n2. One step at a time.\n"
@@ -346,9 +391,13 @@ def test_today_says_done_only_after_work_today(vault, monkeypatch):
     out = run("today", "--vault", vault).output  # never graded: first steps, not "done"
     assert out.splitlines()[1:3] == ["Nothing planned yet.", cli.FIRST_STEPS]
     assert "Done for today" not in out
-    EventLog(Vault(vault)).append(session="cli", kind="grade", source="external",
-                                  now=datetime.now(UTC), fields={
-                                      "object": "concept:two-pointers", "verdict": "correct"})
+    EventLog(Vault(vault)).append(
+        session="cli",
+        kind="grade",
+        source="external",
+        now=datetime.now(UTC),
+        fields={"object": "concept:two-pointers", "verdict": "correct"},
+    )
     out = run("today", "--vault", vault).output
     assert out.splitlines()[1:3] == ["Nothing planned yet.", "Done for today ✓"]
 
@@ -364,9 +413,19 @@ def test_today_line_skips_an_id_the_title_already_says():
 def test_cli_prints_note_text_without_control_characters(vault, monkeypatch):
     from keepfold import planner
 
-    monkeypatch.setattr(planner, "today", lambda *a, **k: [{
-        "state": None, "why": "Sprint plan", "id": None, "kind": "track",
-        "title": "evil\x1b]8;;http://x\x07link\x1b[2J ‮esrever"}])
+    monkeypatch.setattr(
+        planner,
+        "today",
+        lambda *a, **k: [
+            {
+                "state": None,
+                "why": "Sprint plan",
+                "id": None,
+                "kind": "track",
+                "title": "evil\x1b]8;;http://x\x07link\x1b[2J ‮esrever",
+            }
+        ],
+    )
     out = run("today", "--vault", vault).output
     assert "\x1b" not in out and "\x07" not in out and "‮" not in out
     assert "- Plan step: evil]8;;http://xlink[2J esrever [Sprint plan]" in out
@@ -381,21 +440,42 @@ def test_every_visible_option_has_help():
                 if not c.hidden:
                     yield from walk(c, [*path, n])
         else:
-            yield from (f"{' '.join(path)} {p.opts[0]}" for p in cmd.params
-                        if p.param_type_name == "option" and not p.help and not p.hidden)
+            yield from (
+                f"{' '.join(path)} {p.opts[0]}"
+                for p in cmd.params
+                if p.param_type_name == "option" and not p.help and not p.hidden
+            )
 
     assert list(walk(typer.main.get_command(app), [])) == []
 
 
 # ---- log --------------------------------------------------------------------------
 
+
 def test_log_result(vault):
-    run("log", "result", "2 pointers", "partial", "--hints", 1, "--confidence", 3,
-        "--problem", "lc-1", "--vault", vault)
+    run(
+        "log",
+        "result",
+        "2 pointers",
+        "partial",
+        "--hints",
+        1,
+        "--confidence",
+        3,
+        "--problem",
+        "lc-1",
+        "--vault",
+        vault,
+    )
     (ev,) = events(vault)
     assert ev["kind"] == "grade" and ev["session"] == "cli" and ev["source"] == "external"
     assert (ev["object"], ev["verdict"], ev["hints"], ev["confidence"], ev["problem"]) == (
-        "concept:two-pointers", "partial", 1, 3, "problem:lc-1")
+        "concept:two-pointers",
+        "partial",
+        1,
+        3,
+        "problem:lc-1",
+    )
     r = run("log", "result", "two-pointers", "great", "--vault", vault, ok=False)
     assert r.exit_code == 1 and "pass, partial or fail" in r.output
 
@@ -405,7 +485,11 @@ def test_log_solved_and_taught(vault):
     run("log", "taught", "Array basics", "--vault", vault)
     solved, taught = events(vault)
     assert solved["kind"] == "log" and solved["payload"] == {
-        "kind": "problem_status", "problem": "lc-167", "status": "solved", "hints": 2}
+        "kind": "problem_status",
+        "problem": "lc-167",
+        "status": "solved",
+        "hints": 2,
+    }
     note = Vault(vault).read("problem", "lc-167").fields  # audit F4: the note says so too
     assert (note["status"], note["solved_on"]) == ("solved", solved["day"])
     assert taught["kind"] == "taught" and taught["object"] == "concept:arrays-basics"
@@ -413,19 +497,46 @@ def test_log_solved_and_taught(vault):
 
 
 def test_log_assessment_existing_and_new(vault):
-    run("log", "assessment", "acme-oa-2026", "--outcome", "fail", "--score", "1/2",
-        "--weak", "two-pointers, dsa", "--vault", vault)
+    run(
+        "log",
+        "assessment",
+        "acme-oa-2026",
+        "--outcome",
+        "fail",
+        "--score",
+        "1/2",
+        "--weak",
+        "two-pointers, dsa",
+        "--vault",
+        vault,
+    )
     note = Vault(vault).read("assessment", "acme-oa-2026")
     assert (note.fields["outcome"], note.fields["score"]) == ("fail", "1/2")
     (ev,) = events(vault)
     assert ev["object"] == "assessment:acme-oa-2026"
     assert ev["payload"]["kind"] == "assessment_result"
     assert ev["payload"]["felt_weak"] == ["two-pointers", "dsa"]
-    run("log", "assessment", "beta-mock", "--company", "Beta", "--kind", "mock", "--date",
-        "2026-11-10", "--outcome", "pass", "--vault", vault)
+    run(
+        "log",
+        "assessment",
+        "beta-mock",
+        "--company",
+        "Beta",
+        "--kind",
+        "mock",
+        "--date",
+        "2026-11-10",
+        "--outcome",
+        "pass",
+        "--vault",
+        vault,
+    )
     new = Vault(vault).read("assessment", "beta-mock")
     assert (new.fields["company"], new.fields["outcome"], new.fields["date"]) == (
-        "Beta", "pass", "2026-11-10")
+        "Beta",
+        "pass",
+        "2026-11-10",
+    )
     assert events(vault)[1]["payload"]["assessment_kind"] == "mock"
 
 
@@ -440,21 +551,28 @@ def test_unknown_concept_goes_to_inbox(vault):
 
 # ---- concept ----------------------------------------------------------------------
 
+
 def test_concept_add_alias_merge(vault):
     run("concept", "add", "Sliding window", "--parent", "dsa.arrays", "--vault", vault)
     assert (vault / "concepts/sliding-window.md").is_file()
-    r = run("concept", "add", "Sliding windows", "--parent", "dsa.arrays", "--vault", vault,
-            ok=False)
+    r = run(
+        "concept", "add", "Sliding windows", "--parent", "dsa.arrays", "--vault", vault, ok=False
+    )
     assert r.exit_code == 1 and "--force" in r.output
     run("concept", "alias", "sliding-window", "window technique", "--vault", vault)
     run("concept", "merge", "window technique", "two-pointers", "--vault", vault)
     (ev,) = events(vault)
     assert (ev["kind"], ev["session"], ev["object"], ev["ref"]) == (
-        "remap", "cli", "concept:two-pointers", "concept:sliding-window")
+        "remap",
+        "cli",
+        "concept:two-pointers",
+        "concept:sliding-window",
+    )
     assert "sliding-window" not in (vault / "catalog.yaml").read_text(encoding="utf-8")
 
 
 # ---- replay, backup, undo ---------------------------------------------------------
+
 
 def test_replay_dry_run_then_write(vault):
     run("log", "result", "two-pointers", "pass", "--vault", vault)
@@ -493,11 +611,21 @@ def test_replay_dry_run_names_the_gap_check(vault):
     from datetime import UTC, datetime, timedelta
 
     from keepfold.events import local_day
+
     log, now = EventLog(Vault(vault)), datetime.now(UTC)
     for when in (now - timedelta(days=1), now):  # the old Solid rule, but no 7-day gap
-        log.append(session="cli", kind="grade", source="tutor", now=when,
-                   fields={"object": "concept:two-pointers", "verdict": "correct",
-                           "confidence": 4, "item_type": "application"})
+        log.append(
+            session="cli",
+            kind="grade",
+            source="tutor",
+            now=when,
+            fields={
+                "object": "concept:two-pointers",
+                "verdict": "correct",
+                "confidence": 4,
+                "item_type": "application",
+            },
+        )
     before = snapshot(vault)
     out = run("replay", "--dry-run", "--vault", vault).output
     first = local_day(now - timedelta(days=1))  # solid_after = first pass day + 7
@@ -516,13 +644,16 @@ def test_backup_creates_zip(vault, tmp_path):
     assert not any(n.startswith(".keepfold/backups") for n in names)
     r = run("backup", "--to", tmp_path / "out", "--vault", vault)
     assert "same drive" in r.output  # tmp_path shares the vault's drive
-    assert not any(n.startswith(".keepfold/backups") for n in
-                   zipfile.ZipFile(Path(r.output.split(" (")[0])).namelist())
+    assert not any(
+        n.startswith(".keepfold/backups")
+        for n in zipfile.ZipFile(Path(r.output.split(" (")[0])).namelist()
+    )
 
 
 def _git_out(root, *args):
-    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
-                          check=True).stdout
+    return subprocess.run(
+        ["git", "-C", str(root), *args], capture_output=True, text=True, check=True
+    ).stdout
 
 
 def _repo(vault):
@@ -536,17 +667,26 @@ def _repo(vault):
 def _clean(vault):
     assert _git_out(vault, "status", "--porcelain") == ""
     assert not (vault / ".git/REVERT_HEAD").exists()
-    assert not any("<<<<<<<" in p.read_text(encoding="utf-8", errors="replace")
-                   for p in vault.rglob("*") if p.is_file() and ".git" not in p.parts)
+    assert not any(
+        "<<<<<<<" in p.read_text(encoding="utf-8", errors="replace")
+        for p in vault.rglob("*")
+        if p.is_file() and ".git" not in p.parts
+    )
 
 
 def _session(vault, when, verdict):
     from keepfold.session import SessionManager
+
     mgr = SessionManager(Vault(vault), clock=lambda: when)
     s = mgr.start()
-    mgr.log.append(session=s.id, kind="grade", source="tutor", mode="learn", now=when,
-                   fields={"object": "concept:two-pointers", "verdict": verdict, "hints": 0,
-                           "confidence": 3})
+    mgr.log.append(
+        session=s.id,
+        kind="grade",
+        source="tutor",
+        mode="learn",
+        now=when,
+        fields={"object": "concept:two-pointers", "verdict": verdict, "hints": 0, "confidence": 3},
+    )
     mgr.note("graded", "two-pointers")
     assert mgr.close()["commit"]
     return s.id
@@ -564,13 +704,13 @@ def test_undo_reverts_a_session_commit(vault):
     assert _git_out(vault, "log", "-1", "--format=%s").strip() == f"keepfold: undo {sid}"
     _clean(vault)
     assert "already undone" in run("undo", sid, "--vault", vault).output
-    assert "nothing to undo" in run("undo", "s_01JD0000000000000000000001", "--vault",
-                                    vault).output
+    assert "nothing to undo" in run("undo", "s_01JD0000000000000000000001", "--vault", vault).output
     assert run("undo", "--all", "--vault", vault, ok=False).exit_code != 0
 
 
 def test_undo_older_session_keeps_later_text(vault):
     from datetime import UTC, datetime
+
     _repo(vault)
     first = _session(vault, datetime(2026, 11, 10, 12, tzinfo=UTC), "correct")
     second = _session(vault, datetime(2026, 11, 11, 12, tzinfo=UTC), "correct")
@@ -589,6 +729,7 @@ def test_undo_failure_leaves_head_untouched(vault, monkeypatch):
     from datetime import UTC, datetime
 
     from keepfold import render
+
     _repo(vault)
     first = _session(vault, datetime(2026, 11, 10, 12, tzinfo=UTC), "correct")
     _session(vault, datetime(2026, 11, 11, 12, tzinfo=UTC), "wrong")
@@ -612,7 +753,8 @@ def test_doctor_lists_id_clashes(vault):
 
 def test_concept_add_adopts_hand_note(vault):
     (vault / "concepts/prefix-sums.md").write_bytes(
-        b"---\ntitle: Prefix sums\nparent: \"[[dsa.arrays]]\"\n---\n# Prefix sums\n")
+        b'---\ntitle: Prefix sums\nparent: "[[dsa.arrays]]"\n---\n# Prefix sums\n'
+    )
     r = run("concept", "add", "Prefix sums", "--vault", vault)
     assert "adopted concept prefix-sums" in r.output
 
@@ -632,18 +774,19 @@ def test_help_keeps_brackets_and_names_no_internal_docs():
         assert "<bool>" not in out, path  # FX4: a flag takes no value
     setup = runner.invoke(app, ["setup", "--help"], terminal_width=200).output
     assert "--dry-run" in setup and "<bool>" not in setup and "<path>" in setup
-    assert 'Add the [[links]] Obsidian' in run("relink", "--help").output
-    assert 'edges as "[[id]]"' in runner.invoke(app, ["relink", "--help"],
-                                                 terminal_width=200).output
-    assert "[saved] marks" in runner.invoke(app, ["chats", "--help"],
-                                            terminal_width=200).output
+    assert "Add the [[links]] Obsidian" in run("relink", "--help").output
+    assert (
+        'edges as "[[id]]"' in runner.invoke(app, ["relink", "--help"], terminal_width=200).output
+    )
+    assert "[saved] marks" in runner.invoke(app, ["chats", "--help"], terminal_width=200).output
 
 
 def test_claims_marks_sample_lines(vault):
-    (vault / "me/profile.md").write_text("---\nsample: true\n---\n# Who I am\n\n## Background\n"
-                                         "- Sam is a first-year student.\n", encoding="utf-8")
-    (vault / "me/goals.md").write_text("# My goals\n\n## Now\n- Pass the OA.\n",
-                                       encoding="utf-8")
+    (vault / "me/profile.md").write_text(
+        "---\nsample: true\n---\n# Who I am\n\n## Background\n- Sam is a first-year student.\n",
+        encoding="utf-8",
+    )
+    (vault / "me/goals.md").write_text("# My goals\n\n## Now\n- Pass the OA.\n", encoding="utf-8")
     lines = run("claims", "--vault", vault).output.splitlines()
     assert any(ln.endswith("Sam is a first-year student.  (sample)") for ln in lines)
     assert any(ln.endswith("Pass the OA.") for ln in lines)
@@ -656,8 +799,7 @@ def test_help_lists_no_stray_why_command():  # §15.2 N1
 
 def test_chats_lists_past_chats(vault, chats_dir):
     lines = run("chats", "--vault", vault).stdout.splitlines()
-    assert [ln.split()[1] for ln in lines] == ["D--proj-beta/cccc-3333",
-                                                "D--proj-alpha/aaaa-1111"]
+    assert [ln.split()[1] for ln in lines] == ["D--proj-beta/cccc-3333", "D--proj-alpha/aaaa-1111"]
     assert lines[0].startswith("2026-11-12T08:01") and lines[0].endswith("Plan my DP revision")
     assert len(run("chats", "--since", "2026-11-11", "--vault", vault).stdout.splitlines()) == 1
 
@@ -688,17 +830,25 @@ def test_llm_start_starts_the_configured_runner(home, monkeypatch):
     from keepfold.app import wizard
 
     seen = []
-    monkeypatch.setattr(wizard, "start", lambda r: (seen.append(r), {
-        "ok": True, "state": "running", "lines": ["ran: lms server start"]})[1])
+    monkeypatch.setattr(
+        wizard,
+        "start",
+        lambda r: (
+            seen.append(r),
+            {"ok": True, "state": "running", "lines": ["ran: lms server start"]},
+        )[1],
+    )
     assert "ran: lms server start" in run("llm", "start", "--runner", "lmstudio").output
     run("llm", "start")  # no config: Ollama, the recommended runner
     (home / ".keepfold").mkdir(exist_ok=True)  # `llm start` has made .keepfold/gpu (the yield file)
-    (home / ".keepfold/config.yaml").write_text("localllm:\n  runner: lmstudio\n",
-                                              encoding="utf-8")
+    (home / ".keepfold/config.yaml").write_text("localllm:\n  runner: lmstudio\n", encoding="utf-8")
     run("llm", "start")
     assert seen == ["lmstudio", "ollama", "lmstudio"]
-    monkeypatch.setattr(wizard, "start", lambda r: (_ for _ in ()).throw(
-        ValueError("Ollama is not installed yet (step 3).")))
+    monkeypatch.setattr(
+        wizard,
+        "start",
+        lambda r: (_ for _ in ()).throw(ValueError("Ollama is not installed yet (step 3).")),
+    )
     r = run("llm", "start", ok=False)
     assert r.exit_code == 1 and "not installed" in r.output
 
@@ -710,8 +860,9 @@ def test_old_names_are_hidden_aliases():
     root = typer.main.get_command(app)
     assert root.commands["saved"].hidden and root.commands["know"].hidden
     assert root.commands["eval"].commands["harvest"].hidden
-    mcp = next(p for p in root.commands["export"].commands["context"].params
-               if "--mcp-config" in p.opts)
+    mcp = next(
+        p for p in root.commands["export"].commands["context"].params if "--mcp-config" in p.opts
+    )
     assert mcp.hidden
     top = run("--help").output
     # a command name sits right after the border; a wrapped help line starts with spaces
@@ -726,10 +877,20 @@ def test_old_names_are_hidden_aliases():
 
 def test_ask_prints_the_answer_sources_and_model(vault, monkeypatch):
     from keepfold import ask, localllm
+
     seen = []
-    monkeypatch.setattr(ask, "ask", lambda v, q, private: seen.append(private) or {
-        "answer": "Use two pointers [1].", "model": "ollama gemma3:2b at 127.0.0.1:11434",
-        "sources": [{"n": 1, "path": "concepts/two-pointers.md", "title": "Two pointers"}]})
+    monkeypatch.setattr(
+        ask,
+        "ask",
+        lambda v, q, private: (
+            seen.append(private)
+            or {
+                "answer": "Use two pointers [1].",
+                "model": "ollama gemma3:2b at 127.0.0.1:11434",
+                "sources": [{"n": 1, "path": "concepts/two-pointers.md", "title": "Two pointers"}],
+            }
+        ),
+    )
     out = run("ask", "how do I pair numbers?", "--vault", vault).output
     assert out.index("Use two pointers [1].") < out.index("[1] concepts/two-pointers.md")
     assert "ollama gemma3:2b" in out
@@ -737,18 +898,24 @@ def test_ask_prints_the_answer_sources_and_model(vault, monkeypatch):
     r = run("ask", "x", "--private", "--vault", vault, ok=False)
     assert r.exit_code == 1 and "only in a real terminal" in r.output and seen == [False]
     from keepfold import cli as cli_mod
+
     monkeypatch.setattr(cli_mod, "_tty", lambda: True)
     from keepfold.app import hello
+
     monkeypatch.setattr(hello, "verify", lambda *a: (True, None))  # D-16: the Hello pass
     run("ask", "x", "--private", "--vault", vault)
     assert seen == [False, True]  # private notes and browsing only with --private, at a TTY
-    monkeypatch.setattr(ask, "ask", lambda v, q, private: {"error": "no_local_model",
-                                                  "message": "Start Ollama (recommended)."})
+    monkeypatch.setattr(
+        ask,
+        "ask",
+        lambda v, q, private: {"error": "no_local_model", "message": "Start Ollama (recommended)."},
+    )
     r = run("ask", "x", "--vault", vault, ok=False)
     assert r.exit_code == 1 and "Start Ollama" in r.output
 
     def cloud(v, q, private):
         raise ValueError(localllm._CLOUD)
+
     monkeypatch.setattr(ask, "ask", cloud)
     r = run("ask", "x", "--vault", vault, ok=False)
     assert r.exit_code == 1 and "localllm" in r.output and "Traceback" not in r.output
@@ -757,6 +924,7 @@ def test_ask_prints_the_answer_sources_and_model(vault, monkeypatch):
 def test_browse_import_takeout_says_how_many_rows_were_skipped(vault, monkeypatch):
     from keepfold import cli, localllm, semantic
     from keepfold.browse import build
+
     monkeypatch.setattr(cli, "_browse_sources", lambda *a: [])
     monkeypatch.setattr(semantic, "load_embedder", lambda *a, **k: None)
     monkeypatch.setattr(localllm, "enabled", lambda: False)
@@ -768,14 +936,23 @@ def test_browse_import_takeout_says_how_many_rows_were_skipped(vault, monkeypatc
 
 def test_tier_on_a_chat_export_names_every_source_that_takes_one(vault):
     from keepfold.app import actions
-    r = run("import", FIXTURES / "exports" / "perplexity_thread.md", "--tier", "private",
-            "--vault", vault, ok=False)
+
+    r = run(
+        "import",
+        FIXTURES / "exports" / "perplexity_thread.md",
+        "--tier",
+        "private",
+        "--vault",
+        vault,
+        ok=False,
+    )
     assert r.exit_code == 1 and "--tier applies to notes, calendars" in r.output
     for kind in actions.TIERED:
         assert kind in r.output, kind
 
 
 # ---- uninstall ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def uninstall_fakes(home, monkeypatch):
@@ -832,6 +1009,7 @@ def test_uninstall_without_yes_asks_and_no_does_nothing(home, uninstall_fakes):
 def test_uninstall_on_windows_turns_off_the_apps_run_value(home, uninstall_fakes, monkeypatch):
     from keepfold import update
     from keepfold.app import desktop
+
     calls, _ = uninstall_fakes
     monkeypatch.setattr(desktop, "autostart_file", lambda: None)
     monkeypatch.setattr("sys.platform", "win32")
@@ -845,6 +1023,7 @@ def test_uninstall_mac_app_unregisters_its_login_item(home, uninstall_fakes, mon
     """The Mac app's Start at login is SMAppService, not a file: set_autostart(False) ends it
     (and removes an old LaunchAgent)."""
     from keepfold import update
+
     calls, _ = uninstall_fakes
     monkeypatch.setattr("sys.platform", "darwin")
     monkeypatch.setattr(update, "mode", lambda: "app")
@@ -857,6 +1036,7 @@ def test_icloud_documents_warns(monkeypatch, tmp_path_factory):
     """Port T17: on a Mac with iCloud Desktop & Documents on, a vault in ~/Documents or
     ~/Desktop is synced though its path never says iCloud."""
     import sys
+
     home = tmp_path_factory.mktemp("h")  # tmp_path would hold this test's name, "icloud"
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
     vault = home / "Documents" / "v"
@@ -866,7 +1046,8 @@ def test_icloud_documents_warns(monkeypatch, tmp_path_factory):
     monkeypatch.setattr(sys, "platform", "darwin")
     assert doctor.check_onedrive(vault)[0] == "PASS"
     (home / "Library" / "Mobile Documents" / "com~apple~CloudDocs" / "Documents").mkdir(
-        parents=True)
+        parents=True
+    )
     status, _, detail, _ = doctor.check_onedrive(vault)
     assert status == "WARN" and "iCloud (Desktop & Documents)" in detail
     assert doctor.check_onedrive(home / "Desktop" / "v")[0] == "WARN"
@@ -880,6 +1061,7 @@ def test_app_hint_mac_app_mode(monkeypatch):
     import sys
 
     from keepfold import update
+
     monkeypatch.setattr(update, "mode", lambda: "app")
     monkeypatch.setattr(sys, "platform", "darwin")
     assert doctor.app_hint() == "open Keepfold from Applications or Launchpad"
@@ -890,5 +1072,6 @@ def test_app_hint_mac_app_mode(monkeypatch):
     monkeypatch.setattr(update, "mode", lambda: "installer")
     monkeypatch.setattr(sys, "platform", "win32")
     assert doctor.app_hint() == "open Keepfold from the Start menu"
-    assert doctor.check_ai_apps()[3] == ("Open Keepfold from the Start menu and tick an app "
-                                         "under Connect AI apps.")
+    assert doctor.check_ai_apps()[3] == (
+        "Open Keepfold from the Start menu and tick an app under Connect AI apps."
+    )

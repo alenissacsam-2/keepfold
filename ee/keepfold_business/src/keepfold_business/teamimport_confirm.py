@@ -59,8 +59,9 @@ def _gate(root: Path, sid: str, view) -> Path:
 
 
 def _text(note) -> str:
-    return " ".join(ln.strip() for ln in note.body.splitlines()
-                    if ln.strip() and not _HEAD.match(ln.strip()))
+    return " ".join(
+        ln.strip() for ln in note.body.splitlines() if ln.strip() and not _HEAD.match(ln.strip())
+    )
 
 
 def _printable(s: str) -> str:
@@ -72,7 +73,7 @@ def _batches(root: Path, sid: str, batch: str) -> set[str]:
     any other id is a writer batch as it is."""
     try:
         m = json.loads(teamimport._manifest_path(root, batch).read_text("utf-8"))
-    except (teamimport.ImportRefused, OSError, ValueError):
+    except teamimport.ImportRefused, OSError, ValueError:
         return {batch}
     vs = m.get("vaults") if isinstance(m, dict) else None
     if not (isinstance(vs, list) and all(isinstance(v, dict) for v in vs)):
@@ -93,8 +94,11 @@ def _plan(root: Path, sid: str, view, batch: str | None, tag: str | None) -> dic
         via_batch: dict[str, str | None] = {}
         for e in live(events):
             c = (e.get("payload") or {}).get("change") if e.get("kind") == "change" else None
-            if isinstance(c, dict) and c.get("tool") in origin.AI_TOOLS and isinstance(
-                    c.get("id"), str):
+            if (
+                isinstance(c, dict)
+                and c.get("tool") in origin.AI_TOOLS
+                and isinstance(c.get("id"), str)
+            ):
                 via_batch[c["id"]] = c.get("batch")
         notes = {n.id: n for n in vault.iter_notes()}
     want = _batches(root, sid, batch) if batch else None
@@ -103,18 +107,23 @@ def _plan(root: Path, sid: str, view, batch: str | None, tag: str | None) -> dic
     for pid in sorted(ai & notes.keys()):
         n = notes[pid]
         if (want is not None and via_batch.get(pid) not in want) or (
-                tag is not None and tag not in (n.fields.get("tags") or ())):
+            tag is not None and tag not in (n.fields.get("tags") or ())
+        ):
             continue
         if n.kind in ("me", "person") or teamimport.screen(
-                "\n".join((n.body, str(n.fields.get("title") or ""))), names):
+            "\n".join((n.body, str(n.fields.get("title") or ""))), names
+        ):
             out["skipped"] += 1
         elif is_private(n) or str(n.fields.get("status")) == "held":
             out["held"] += 1
         else:
             picked.append(n)
     ids = {n.id for n in picked}
-    texts = {i: _text(n) for i, n in notes.items() if n.kind not in ("me", "person")
-             and not is_private(n)}
+    texts = {
+        i: _text(n)
+        for i, n in notes.items()
+        if n.kind not in ("me", "person") and not is_private(n)
+    }
     pairs, seen = set(), 0
     for i in sorted(ids):
         if seen >= MAX_PAIRS:
@@ -125,22 +134,36 @@ def _plan(root: Path, sid: str, view, batch: str | None, tag: str | None) -> dic
                 break
             if j != i and review.opposed(texts[i], t):
                 pairs.add(frozenset((i, j)))
-    return {"pages": len(picked), "held": out["held"], "skipped": out["skipped"],
-            "contradictions": len(pairs), "ids": [n.id for n in picked],
-            "kinds": {n.id: n.kind for n in picked},
-            "samples": [_printable(" ".join(_text(n).split()[:SAMPLE_WORDS]))
-                        for n in picked[:SAMPLES]]}
+    return {
+        "pages": len(picked),
+        "held": out["held"],
+        "skipped": out["skipped"],
+        "contradictions": len(pairs),
+        "ids": [n.id for n in picked],
+        "kinds": {n.id: n.kind for n in picked},
+        "samples": [
+            _printable(" ".join(_text(n).split()[:SAMPLE_WORDS])) for n in picked[:SAMPLES]
+        ],
+    }
 
 
-def preview(root: Path, sid: str, view, *, batch: str | None = None,
-            tag: str | None = None) -> dict:
+def preview(
+    root: Path, sid: str, view, *, batch: str | None = None, tag: str | None = None
+) -> dict:
     """What a confirm would do, writing nothing: {pages, held, skipped, contradictions, samples}."""
     p = _plan(Path(root), sid, view, batch, tag)
     return {k: p[k] for k in ("pages", "held", "skipped", "contradictions", "samples")}
 
 
-def confirm(root: Path, sid: str, view, *, batch: str | None = None, tag: str | None = None,
-            via: str = "cli") -> dict:
+def confirm(
+    root: Path,
+    sid: str,
+    view,
+    *,
+    batch: str | None = None,
+    tag: str | None = None,
+    via: str = "cli",
+) -> dict:
     """One `confirm` change event per page. Returns the counts and the confirm id (None when
     nothing was left to confirm)."""
     root = Path(root)
@@ -156,28 +179,58 @@ def confirm(root: Path, sid: str, view, *, batch: str | None = None, tag: str | 
             with teamimport._system(root):
                 log = EventLog(Vault(spaces.space_root(root, sid)))
                 for pid in p["ids"]:
-                    log.append(session="cli", kind="change", source="self",
-                               key=f"confirm:{cid}:{pid}", fields={"payload": {
-                                   "note": "confirmed", "change": {
-                                       "tool": "confirm", "id": pid, "kind": p["kinds"][pid],
-                                       "op": "confirm", "target": None, "batch": cid,
-                                       "producer": "business:import.confirm"}}})
+                    log.append(
+                        session="cli",
+                        kind="change",
+                        source="self",
+                        key=f"confirm:{cid}:{pid}",
+                        fields={
+                            "payload": {
+                                "note": "confirmed",
+                                "change": {
+                                    "tool": "confirm",
+                                    "id": pid,
+                                    "kind": p["kinds"][pid],
+                                    "op": "confirm",
+                                    "target": None,
+                                    "batch": cid,
+                                    "producer": "business:import.confirm",
+                                },
+                            }
+                        },
+                    )
                     done += 1
         except (VaultError, OSError, ValueError) as e:
             try:  # best effort: the undo hint below matters more than this record
-                audit.record(root, "import.confirm", actor=view.user_id, via=via, space=sid,
-                             result="failed", meta={"confirmed": done})
-            except (OSError, ValueError):
+                audit.record(
+                    root,
+                    "import.confirm",
+                    actor=view.user_id,
+                    via=via,
+                    space=sid,
+                    result="failed",
+                    meta={"confirmed": done},
+                )
+            except OSError, ValueError:
                 pass
-            raise ConfirmRefused(f"stopped part way ({getattr(e, 'code', None) or type(e).__name__}"
-                                 f"); {done} pages confirmed; {hint}") from e
+            raise ConfirmRefused(
+                f"stopped part way ({getattr(e, 'code', None) or type(e).__name__}"
+                f"); {done} pages confirmed; {hint}"
+            ) from e
     out.update(confirm=cid, confirmed=done)
     try:
-        audit.record(root, "import.confirm", actor=view.user_id, via=via, space=sid,
-                     meta={k: out[k] for k in ("confirmed", "held", "skipped", "contradictions")})
+        audit.record(
+            root,
+            "import.confirm",
+            actor=view.user_id,
+            via=via,
+            space=sid,
+            meta={k: out[k] for k in ("confirmed", "held", "skipped", "contradictions")},
+        )
     except (OSError, ValueError) as e:
-        raise ConfirmRefused(f"{done} pages confirmed but the audit record failed "
-                             f"({type(e).__name__}); {hint}") from e
+        raise ConfirmRefused(
+            f"{done} pages confirmed but the audit record failed ({type(e).__name__}); {hint}"
+        ) from e
     return out
 
 
@@ -189,17 +242,29 @@ def undo(root: Path, sid: str, view, cid: str, via: str = "cli") -> dict:
     path = _gate(root, sid, view)
     with _lock, teamimport._system(root):
         log = EventLog(Vault(path))
-        ids = [e["id"] for e in live(log.iter_events())
-               if e.get("kind") == "change" and isinstance((c := (e.get("payload") or {}).get(
-                   "change")), dict) and c.get("tool") == "confirm" and c.get("batch") == cid]
+        ids = [
+            e["id"]
+            for e in live(log.iter_events())
+            if e.get("kind") == "change"
+            and isinstance((c := (e.get("payload") or {}).get("change")), dict)
+            and c.get("tool") == "confirm"
+            and c.get("batch") == cid
+        ]
         done = 0
         try:
             for i in ids:
                 void_event(log, session="cli", event_id=i, reason="confirm undo", source="self")
                 done += 1
-        except (VaultError, OSError, ValueError):
-            audit.record(root, "import.confirm.undo", actor=view.user_id, via=via, space=sid,
-                         result="failed", meta={"undone": done})
+        except VaultError, OSError, ValueError:
+            audit.record(
+                root,
+                "import.confirm.undo",
+                actor=view.user_id,
+                via=via,
+                space=sid,
+                result="failed",
+                meta={"undone": done},
+            )
             raise
     out = {"undone": len(ids)}
     audit.record(root, "import.confirm.undo", actor=view.user_id, via=via, space=sid, meta=out)
@@ -208,12 +273,14 @@ def undo(root: Path, sid: str, view, cid: str, via: str = "cli") -> dict:
 
 # ---- the CLI ------------------------------------------------------------------------------------
 
+
 def cli(args: list[str]) -> int:
     """`import confirm --space <id> [--batch B] [--filter TAG] [--yes]`, `import confirm undo
     <confirm id> [--space <id>]`. Run by the team operator on the server machine."""
     import typer
 
     from keepfold_business.tokens import ROOT, cli_store
+
     prog = "keepfold business import confirm"
     if args[:1] == ["undo"]:
         ap = argparse.ArgumentParser(parents=[ROOT], prog=f"{prog} undo")
@@ -221,10 +288,15 @@ def cli(args: list[str]) -> int:
         ap.add_argument("--space", help="The space (default: every space you steward).")
         a = ap.parse_args(args[1:])
     else:
-        ap = argparse.ArgumentParser(parents=[ROOT], prog=prog, description=(
-            "Confirm a shared space's imported pages in bulk, so they stop being marked as "
-            "AI-written. Without --yes it only previews. Held pages, pages about a person, me/ "
-            "and person pages are never confirmed. Undo: import confirm undo <confirm id>."))
+        ap = argparse.ArgumentParser(
+            parents=[ROOT],
+            prog=prog,
+            description=(
+                "Confirm a shared space's imported pages in bulk, so they stop being marked as "
+                "AI-written. Without --yes it only previews. Held pages, pages about a person, me/ "
+                "and person pages are never confirmed. Undo: import confirm undo <confirm id>."
+            ),
+        )
         ap.add_argument("--space", required=True, help="The shared space id.")
         ap.add_argument("--batch", help="Only the pages of this import batch.")
         ap.add_argument("--filter", dest="tag", help="Only the pages with this tag.")
@@ -237,21 +309,32 @@ def cli(args: list[str]) -> int:
     who = {"via": op.principal.via}
     try:
         if "confirm_id" in vars(a):
-            sids = [a.space] if a.space else [s["id"] for s in store.spaces_list()
-                                              if exports.steward_of(root, op.view, s["id"])]
+            sids = (
+                [a.space]
+                if a.space
+                else [
+                    s["id"]
+                    for s in store.spaces_list()
+                    if exports.steward_of(root, op.view, s["id"])
+                ]
+            )
             if not sids:
                 raise ConfirmRefused("only a steward of that space may confirm its pages")
             got = Counter()
             for sid in sids:
                 got.update(undo(root, sid, op.view, a.confirm_id, **who))
-            typer.echo(f"Undid confirm {a.confirm_id}: " + (
-                f"{got['undone']} pages marked as AI again" if got["undone"] else "nothing left")
-                + ".")
+            typer.echo(
+                f"Undid confirm {a.confirm_id}: "
+                + (f"{got['undone']} pages marked as AI again" if got["undone"] else "nothing left")
+                + "."
+            )
         elif not a.yes:
             p = preview(root, a.space, op.view, batch=a.batch, tag=a.tag)
-            typer.echo(f"Would confirm {p['pages']} pages; {p['held']} held pages and "
-                       f"{p['skipped']} about a person, me/ or person pages left out; "
-                       f"{p['contradictions']} contradictions with live pages.")
+            typer.echo(
+                f"Would confirm {p['pages']} pages; {p['held']} held pages and "
+                f"{p['skipped']} about a person, me/ or person pages left out; "
+                f"{p['contradictions']} contradictions with live pages."
+            )
             for s in p["samples"]:
                 typer.echo(f"  {s}")
             typer.echo("Nothing was written. Add --yes to confirm.")
@@ -260,8 +343,10 @@ def cli(args: list[str]) -> int:
             if r["confirm"] is None:
                 typer.echo("Nothing to confirm.")
             else:
-                typer.echo(f"Confirm {r['confirm']}: {r['confirmed']} pages confirmed; undo it "
-                           f"with `keepfold business import confirm undo {r['confirm']}`.")
+                typer.echo(
+                    f"Confirm {r['confirm']}: {r['confirmed']} pages confirmed; undo it "
+                    f"with `keepfold business import confirm undo {r['confirm']}`."
+                )
     except ConfirmRefused as e:
         typer.echo(f"Not confirmed: {e}.", err=True)
         return 1

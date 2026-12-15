@@ -20,10 +20,24 @@ NEW_EXE = "C:\\Users\\José Smith\\AppData\\Local\\Programs\\Keepfold\\bin\\keep
 VAULT = "D:\\Notes\\Mi Cortex vault é"
 OLD = {"command": OLD_EXE, "args": ["mcp", "--vault", VAULT]}
 NEW_BASE = {"command": NEW_EXE, "args": ["mcp", "--vault", VAULT]}
-OLD_BLOCK = ("<!-- cortex:start (added by the Cortex app; it removes this block) -->\n"
-             "## Cortex\nCall `cortex_prime` first.\n<!-- cortex:end -->\n")
-JSON_IDS = ["claude-desktop", "claude-code", "gemini-cli", "antigravity", "cursor", "vscode",
-            "windsurf", "lmstudio", "zed", "cline", "copilot-cli", "junie"]
+OLD_BLOCK = (
+    "<!-- cortex:start (added by the Cortex app; it removes this block) -->\n"
+    "## Cortex\nCall `cortex_prime` first.\n<!-- cortex:end -->\n"
+)
+JSON_IDS = [
+    "claude-desktop",
+    "claude-code",
+    "gemini-cli",
+    "antigravity",
+    "cursor",
+    "vscode",
+    "windsurf",
+    "lmstudio",
+    "zed",
+    "cline",
+    "copilot-cli",
+    "junie",
+]
 
 
 @pytest.fixture
@@ -50,9 +64,13 @@ def _t(tid):
 
 def _path(tid) -> Path:
     if tid == "claude-desktop":
-        d = (Path.home() / "Library" / "Application Support" / "Claude" if sys.platform == "darwin"
-             else Path.home() / "APPDATA" / "Claude" if sys.platform == "win32"
-             else Path.home() / ".config" / "Claude")
+        d = (
+            Path.home() / "Library" / "Application Support" / "Claude"
+            if sys.platform == "darwin"
+            else Path.home() / "APPDATA" / "Claude"
+            if sys.platform == "win32"
+            else Path.home() / ".config" / "Claude"
+        )
         d.mkdir(parents=True)
     return _t(tid).paths()[0]
 
@@ -92,8 +110,10 @@ def test_old_json_entry_moves_with_a_backup_and_once(home, tid):
     label = targets.by_id()[tid].label
     (row,) = _rows(label)
     assert row["action"] == "moved" and row["file"] == str(p)
-    assert Path(row["backup"]) in _baks(p) and json.loads(Path(row["backup"]).read_text(
-        encoding="utf-8"))[t.key]["cortex"] == old
+    assert (
+        Path(row["backup"]) in _baks(p)
+        and json.loads(Path(row["backup"]).read_text(encoding="utf-8"))[t.key]["cortex"] == old
+    )
     data = json.loads(p.read_text(encoding="utf-8"))
     want = t.entry({"command": NEW_EXE, "args": old["args"]})
     if tid == "cline":
@@ -112,8 +132,7 @@ def test_antigravity_old_folder_too(home):
     rows = _rows("Antigravity")
     assert [r["action"] for r in rows] == ["moved", "moved"]
     for p in t.all_paths():
-        assert json.loads(p.read_text(encoding="utf-8"))["mcpServers"] == {
-            "keepfold": NEW_BASE}
+        assert json.loads(p.read_text(encoding="utf-8"))["mcpServers"] == {"keepfold": NEW_BASE}
 
 
 @pytest.mark.parametrize("tid", ["claude-desktop", "cursor", "vscode", "copilot-cli"])
@@ -126,13 +145,16 @@ def test_old_and_new_json_entries_become_one(home, tid):
     assert json.loads(p.read_text(encoding="utf-8"))[t.key] == {"keepfold": mine}
 
 
-@pytest.mark.parametrize("entry", [
-    {"command": "uv", "args": ["run", "cortex", "mcp"]},
-    {"command": "C:\\tools\\other-server.exe", "args": ["mcp"]},
-    {**OLD, "env": {"CORTEX_VAULT": VAULT}},
-    {"command": OLD_EXE, "args": ["mcp", "--vault", VAULT, "--debug"]},
-    "cortex",
-])
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {"command": "uv", "args": ["run", "cortex", "mcp"]},
+        {"command": "C:\\tools\\other-server.exe", "args": ["mcp"]},
+        {**OLD, "env": {"CORTEX_VAULT": VAULT}},
+        {"command": OLD_EXE, "args": ["mcp", "--vault", VAULT, "--debug"]},
+        "cortex",
+    ],
+)
 @pytest.mark.parametrize("tid", ["claude-desktop", "windsurf", "vscode"])
 def test_hand_written_json_entry_is_left(home, tid, entry):
     t, p = _t(tid), _path(tid)
@@ -169,10 +191,12 @@ def test_dry_run_writes_nothing(home):
 
 # ---- Codex: TOML, hooks.json, AGENTS.md -----------------------------------------------------
 
-CODEX_OLD = ('# my codex config\nmodel = "o4"\n\n[mcp_servers.cortex]\n'
-             f'command = {json.dumps(OLD_EXE, ensure_ascii=False)}\n'
-             f'args = {json.dumps(OLD["args"], ensure_ascii=False)}\n\n'
-             '[mcp_servers.other]\ncommand = "x"\n')
+CODEX_OLD = (
+    '# my codex config\nmodel = "o4"\n\n[mcp_servers.cortex]\n'
+    f"command = {json.dumps(OLD_EXE, ensure_ascii=False)}\n"
+    f"args = {json.dumps(OLD['args'], ensure_ascii=False)}\n\n"
+    '[mcp_servers.other]\ncommand = "x"\n'
+)
 
 
 def test_codex_toml_moves(home):
@@ -184,8 +208,10 @@ def test_codex_toml_moves(home):
     text = t.path().read_text(encoding="utf-8")
     assert text.startswith('# my codex config\nmodel = "o4"\n')
     data = tomllib.loads(text)
-    assert data["model"] == "o4" and data["mcp_servers"] == {"other": {"command": "x"},
-                                                            "keepfold": NEW_BASE}
+    assert data["model"] == "o4" and data["mcp_servers"] == {
+        "other": {"command": "x"},
+        "keepfold": NEW_BASE,
+    }
     _all_nothing()
 
 
@@ -196,13 +222,18 @@ def test_codex_toml_old_and_new_become_one(home):
     (row,) = _rows("Codex CLI")
     assert row["action"] == "moved"
     assert tomllib.loads(t.path().read_text(encoding="utf-8"))["mcp_servers"] == {
-        "other": {"command": "x"}, "keepfold": mine}
+        "other": {"command": "x"},
+        "keepfold": mine,
+    }
 
 
-@pytest.mark.parametrize("text", [
-    '[mcp_servers.cortex]\ncommand = "uvx"\nargs = ["cortex", "mcp"]\n',  # hand-written: left
-    '[mcp_servers.cortex\ncommand = "cortex"\n',  # malformed: error
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        '[mcp_servers.cortex]\ncommand = "uvx"\nargs = ["cortex", "mcp"]\n',  # hand-written: left
+        '[mcp_servers.cortex\ncommand = "cortex"\n',  # malformed: error
+    ],
+)
 def test_codex_toml_hand_written_or_malformed_is_untouched(home, text):
     t = targets.by_id()["codex"]
     raw = _put(t.path(), text)
@@ -230,8 +261,12 @@ def test_old_hooks_move_and_no_hook_runs_cortex(home, tid):
     t = targets.by_id()[tid]
     mine = {"hooks": [{"type": "command", "command": "echo hi"}]}
     old = _old_hooks(t, tid == "gemini-cli")
-    assert all(not targets._OURS.search(h["command"])  # connect alone does not see them
-               for lst in old.values() for g in lst for h in g["hooks"])
+    assert all(
+        not targets._OURS.search(h["command"])  # connect alone does not see them
+        for lst in old.values()
+        for g in lst
+        for h in g["hooks"]
+    )
     hooks = {ev: [mine, *lst] if ev == "SessionStart" else lst for ev, lst in old.items()}
     _put(t.hook_path(), {"hooks": hooks, "theme": "x"})
     rows = [r for r in _rows(t.label) if r["file"] == str(t.hook_path())]
@@ -308,7 +343,8 @@ def test_gemini_md_block(home):
     (row,) = [r for r in _rows("Gemini CLI") if r["file"] == str(t.md())]
     assert row["action"] == "moved"
     assert t.md().read_text(encoding="utf-8") == (
-        f"My notes.\n\n{targets.START}\n{t.BLOCK}{targets.END}\n")
+        f"My notes.\n\n{targets.START}\n{t.BLOCK}{targets.END}\n"
+    )
     _all_nothing()
 
 
@@ -321,8 +357,8 @@ def test_rules_file_named_after_cortex_moves(home, tid):
     assert row["action"] == "moved" and Path(row["backup"]).is_file()
     assert not old_path.exists()
     assert t.rule_path().read_text(encoding="utf-8") == (
-        f"{t.RULE_HEAD}\n{targets.START}\n{targets.rule_block(NEW_BASE, t.CLIENT)}"
-        f"{targets.END}\n")
+        f"{t.RULE_HEAD}\n{targets.START}\n{targets.rule_block(NEW_BASE, t.CLIENT)}{targets.END}\n"
+    )
     _all_nothing()
 
 
@@ -333,7 +369,8 @@ def test_rules_file_named_after_cortex_keeps_the_owners_text(home):
     (row,) = [r for r in _rows("Cursor") if r["file"] == str(old_path)]
     assert row["action"] == "moved" and "your own text" in row["note"]
     assert old_path.read_text(encoding="utf-8") == (
-        head + "Always answer in Spanish, José.\n\nBye.\n")
+        head + "Always answer in Spanish, José.\n\nBye.\n"
+    )
     assert targets.START in t.rule_path().read_text(encoding="utf-8")
     _all_nothing()
 
@@ -368,19 +405,26 @@ def test_plugin_moves_through_claude(home, monkeypatch):
             del data["enabledPlugins"][args[3]]
         p.write_text(json.dumps(data), encoding="utf-8")
         return True, "ok"
-    monkeypatch.setattr(targets, "_which", lambda c: {"claude": "C:\\bin\\claude.exe",
-                                                      "git": "C:\\git\\git.exe"}.get(c))
+
+    monkeypatch.setattr(
+        targets,
+        "_which",
+        lambda c: {"claude": "C:\\bin\\claude.exe", "git": "C:\\git\\git.exe"}.get(c),
+    )
     monkeypatch.setattr(targets, "_run", run)
     monkeypatch.setattr(targets.ClaudeCode, "_source", lambda self: "owner/keepfold")
     assert [r["action"] for r in _rows("Claude Code", dry_run=True)] == ["moved"] and ran == []
     (row,) = _rows("Claude Code")
     assert row["action"] == "moved" and Path(row["backup"]).is_file()
-    assert ran == [["plugin", "marketplace", "add", "owner/keepfold"],
-                   ["plugin", "install", "keepfold@keepfold"],
-                   ["plugin", "uninstall", "cortex@cortex"],
-                   ["plugin", "marketplace", "remove", "cortex"]]
+    assert ran == [
+        ["plugin", "marketplace", "add", "owner/keepfold"],
+        ["plugin", "install", "keepfold@keepfold"],
+        ["plugin", "uninstall", "cortex@cortex"],
+        ["plugin", "marketplace", "remove", "cortex"],
+    ]
     assert json.loads(p.read_text(encoding="utf-8"))["enabledPlugins"] == {
-        "keepfold@keepfold": True}
+        "keepfold@keepfold": True
+    }
     _all_nothing()
     assert len(ran) == 4
 

@@ -53,8 +53,9 @@ def _fail(msg: str) -> VaultError:
 
 def _check(name: str) -> str:
     if not _NAME.fullmatch(name):
-        raise VaultError("invalid_argument", "A secret's name is letters, digits, dots, dashes "
-                         "and underscores.")
+        raise VaultError(
+            "invalid_argument", "A secret's name is letters, digits, dots, dashes and underscores."
+        )
     return name
 
 
@@ -65,9 +66,10 @@ def _b64(data: bytes) -> bytes:
 def _unb64(text: bytes, where: str) -> bytes:
     try:
         return base64.b64decode(text.strip(), validate=True)
-    except (binascii.Error, ValueError):
-        raise _fail(f"The secret held by {where} is damaged; Keepfold leaves it as it is.") \
-            from None
+    except binascii.Error, ValueError:
+        raise _fail(
+            f"The secret held by {where} is damaged; Keepfold leaves it as it is."
+        ) from None
 
 
 def _clean(text: str, secret: bytes) -> str:
@@ -82,8 +84,14 @@ def _clean(text: str, secret: bytes) -> str:
 def _run(argv: list[str], stdin: bytes | None = None) -> tuple[int, bytes, str]:
     """(exit code, stdout, stderr) of `argv`; `stdin` goes to its standard input."""
     try:
-        p = subprocess.run(argv, input=stdin if stdin is not None else b"", capture_output=True,
-                           timeout=TOOL_TIMEOUT_S, creationflags=NO_WINDOW, check=False)
+        p = subprocess.run(
+            argv,
+            input=stdin if stdin is not None else b"",
+            capture_output=True,
+            timeout=TOOL_TIMEOUT_S,
+            creationflags=NO_WINDOW,
+            check=False,
+        )
     except (OSError, subprocess.SubprocessError) as e:
         raise _fail(f"{Path(argv[0]).name} did not run ({type(e).__name__}).") from None
     return p.returncode, p.stdout, p.stderr.decode("utf-8", "replace")
@@ -93,6 +101,7 @@ Runner = Callable[[list[str], bytes | None], tuple[int, bytes, str]]
 
 
 # ---- the file ---------------------------------------------------------------------------------
+
 
 def file_path(name: str) -> Path:
     return Path.home() / ".keepfold" / "keys" / FILES.get(_check(name), f"{name}.key")
@@ -125,6 +134,7 @@ def seal(raw: bytes) -> bytes:
 
 class FileStore:
     """A secret's raw bytes in `file_path(name)`; `reason` says why this store is the one."""
+
     label = "file"
 
     def __init__(self, reason: str = ""):
@@ -138,8 +148,9 @@ class FileStore:
         except FileNotFoundError:
             return None
         except OSError as e:
-            raise _fail(f"The secret {name} in {p} cannot be read ({e}); Keepfold leaves it "
-                        "as it is.") from None
+            raise _fail(
+                f"The secret {name} in {p} cannot be read ({e}); Keepfold leaves it as it is."
+            ) from None
 
     def put(self, name: str, data: bytes) -> None:
         p = file_path(name)
@@ -175,6 +186,7 @@ class FileStore:
 
 # ---- Windows ----------------------------------------------------------------------------------
 
+
 class WindowsCredentialManager:
     label = "Windows Credential Manager"
     reason = ""
@@ -191,22 +203,32 @@ class WindowsCredentialManager:
         from ctypes import wintypes
 
         class Cred(ctypes.Structure):
-            _fields_ = [("Flags", wintypes.DWORD), ("Type", wintypes.DWORD),
-                        ("TargetName", wintypes.LPWSTR), ("Comment", wintypes.LPWSTR),
-                        ("LastWritten", wintypes.FILETIME),
-                        ("CredentialBlobSize", wintypes.DWORD),
-                        ("CredentialBlob", ctypes.POINTER(ctypes.c_ubyte)),
-                        ("Persist", wintypes.DWORD), ("AttributeCount", wintypes.DWORD),
-                        ("Attributes", ctypes.c_void_p), ("TargetAlias", wintypes.LPWSTR),
-                        ("UserName", wintypes.LPWSTR)]
+            _fields_ = [
+                ("Flags", wintypes.DWORD),
+                ("Type", wintypes.DWORD),
+                ("TargetName", wintypes.LPWSTR),
+                ("Comment", wintypes.LPWSTR),
+                ("LastWritten", wintypes.FILETIME),
+                ("CredentialBlobSize", wintypes.DWORD),
+                ("CredentialBlob", ctypes.POINTER(ctypes.c_ubyte)),
+                ("Persist", wintypes.DWORD),
+                ("AttributeCount", wintypes.DWORD),
+                ("Attributes", ctypes.c_void_p),
+                ("TargetAlias", wintypes.LPWSTR),
+                ("UserName", wintypes.LPWSTR),
+            ]
 
         self.Cred = Cred
         if self._api is None:
             a = ctypes.WinDLL("advapi32", use_last_error=True)
             pc = ctypes.POINTER(Cred)
             a.CredWriteW.argtypes, a.CredWriteW.restype = [pc, wintypes.DWORD], wintypes.BOOL
-            a.CredReadW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
-                                    ctypes.POINTER(pc)]
+            a.CredReadW.argtypes = [
+                wintypes.LPCWSTR,
+                wintypes.DWORD,
+                wintypes.DWORD,
+                ctypes.POINTER(pc),
+            ]
             a.CredReadW.restype = wintypes.BOOL
             a.CredDeleteW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD]
             a.CredDeleteW.restype = wintypes.BOOL
@@ -223,23 +245,29 @@ class WindowsCredentialManager:
         ct = self._load()
         blob = _b64(data)
         if len(blob) > WIN_MAX_BLOB:
-            raise _fail(f"The secret {name} is too big for Windows Credential Manager "
-                        f"({len(blob)} bytes stored, the most is {WIN_MAX_BLOB}); Keepfold "
-                        "did not save it.")
+            raise _fail(
+                f"The secret {name} is too big for Windows Credential Manager "
+                f"({len(blob)} bytes stored, the most is {WIN_MAX_BLOB}); Keepfold "
+                "did not save it."
+            )
         buf = (ct.c_ubyte * len(blob)).from_buffer_copy(blob)
-        cred = self.Cred(Type=self.CRED_TYPE_GENERIC, TargetName=self._target(name),
-                         CredentialBlobSize=len(blob),
-                         CredentialBlob=ct.cast(buf, ct.POINTER(ct.c_ubyte)),
-                         Persist=self.CRED_PERSIST_LOCAL_MACHINE, UserName=name)
+        cred = self.Cred(
+            Type=self.CRED_TYPE_GENERIC,
+            TargetName=self._target(name),
+            CredentialBlobSize=len(blob),
+            CredentialBlob=ct.cast(buf, ct.POINTER(ct.c_ubyte)),
+            Persist=self.CRED_PERSIST_LOCAL_MACHINE,
+            UserName=name,
+        )
         if not self._api.CredWriteW(ct.pointer(cred), 0):
-            raise _fail(f"Windows Credential Manager refused the secret {name} "
-                        f"(error {self._err()}).")
+            raise _fail(
+                f"Windows Credential Manager refused the secret {name} (error {self._err()})."
+            )
 
     def get(self, name: str) -> bytes | None:
         ct = self._load()
         out = ct.POINTER(self.Cred)()
-        if not self._api.CredReadW(self._target(name), self.CRED_TYPE_GENERIC, 0,
-                                   ct.pointer(out)):
+        if not self._api.CredReadW(self._target(name), self.CRED_TYPE_GENERIC, 0, ct.pointer(out)):
             if (e := self._err()) == self.ERROR_NOT_FOUND:
                 return None
             raise _fail(f"Windows Credential Manager cannot read the secret {name} (error {e}).")
@@ -261,6 +289,7 @@ class WindowsCredentialManager:
 
 # ---- macOS ------------------------------------------------------------------------------------
 
+
 class MacKeychain:
     label = "macOS Keychain"
     reason = ""
@@ -279,27 +308,33 @@ class MacKeychain:
             raise _fail(f"The macOS Keychain refused the secret {name}: {_clean(err, data)}")
 
     def get(self, name: str) -> bytes | None:
-        rc, out, err = self._run([self._tool, "find-generic-password", "-s", SERVICE, "-a",
-                                  _check(name), "-w"], None)
+        rc, out, err = self._run(
+            [self._tool, "find-generic-password", "-s", SERVICE, "-a", _check(name), "-w"], None
+        )
         if rc == self.NOT_FOUND:
             return None
         if rc:
-            raise _fail(f"The macOS Keychain cannot read the secret {name} (exit {rc}): "
-                        f"{_clean(err, b'')}")
+            raise _fail(
+                f"The macOS Keychain cannot read the secret {name} (exit {rc}): {_clean(err, b'')}"
+            )
         return _unb64(out, f"the macOS Keychain ({name})")
 
     def delete(self, name: str) -> bool:
-        rc, _, err = self._run([self._tool, "delete-generic-password", "-s", SERVICE, "-a",
-                                _check(name)], None)
+        rc, _, err = self._run(
+            [self._tool, "delete-generic-password", "-s", SERVICE, "-a", _check(name)], None
+        )
         if rc == self.NOT_FOUND:
             return False
         if rc:
-            raise _fail(f"The macOS Keychain cannot delete the secret {name} (exit {rc}): "
-                        f"{_clean(err, b'')}")
+            raise _fail(
+                f"The macOS Keychain cannot delete the secret {name} (exit {rc}): "
+                f"{_clean(err, b'')}"
+            )
         return True
 
 
 # ---- Linux ------------------------------------------------------------------------------------
+
 
 class SecretService:
     label = "Secret Service"
@@ -313,8 +348,9 @@ class SecretService:
 
     def put(self, name: str, data: bytes) -> None:
         # `store` reads the secret from stdin, so it is never in argv
-        rc, _, err = self._run([self._tool, "store", f"--label=Keepfold {name}",
-                                *self._attrs(name)], _b64(data))
+        rc, _, err = self._run(
+            [self._tool, "store", f"--label=Keepfold {name}", *self._attrs(name)], _b64(data)
+        )
         if rc:
             raise _fail(f"The Secret Service refused the secret {name}: {_clean(err, data)}")
 
@@ -331,12 +367,12 @@ class SecretService:
             return False
         rc, _, err = self._run([self._tool, "clear", *self._attrs(name)], None)
         if rc:
-            raise _fail(f"The Secret Service cannot delete the secret {name}: "
-                        f"{_clean(err, b'')}")
+            raise _fail(f"The Secret Service cannot delete the secret {name}: {_clean(err, b'')}")
         return True
 
 
 # ---- the choice -------------------------------------------------------------------------------
+
 
 def _bus_up() -> bool:
     if os.environ.get("DBUS_SESSION_BUS_ADDRESS"):

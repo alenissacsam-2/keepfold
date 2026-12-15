@@ -42,9 +42,21 @@ def test_other_hash_seed_same_bytes(tmp_path):
         out = tmp_path / hs
         env = dict(os.environ, PYTHONHASHSEED=hs)
         subprocess.run(
-            [sys.executable, "-m", "memlife.gen", "--seed", gen.DEV_SEED, "--out", str(out),
-             "--reveal"],
-            cwd=ROOT, env=env, check=True, capture_output=True)
+            [
+                sys.executable,
+                "-m",
+                "memlife.gen",
+                "--seed",
+                gen.DEV_SEED,
+                "--out",
+                str(out),
+                "--reveal",
+            ],
+            cwd=ROOT,
+            env=env,
+            check=True,
+            capture_output=True,
+        )
         outs.append({p.name: p.read_bytes() for p in out.iterdir()})
     assert outs[0] == outs[1]
     assert not any(b"\r" in b for b in outs[0].values())
@@ -179,8 +191,13 @@ def test_forms_and_scripts(worlds):
 def test_native_numerals_appear(worlds):
     pat = {"hi-deva": "[०-९]", "ml-mlym": "[൦-൯]", "zh-hani": "[零一二三四五六七八九十百千万]"}
     for form, p in pat.items():
-        text = " ".join(t["text"] for w in worlds if w["form"] == form
-                        for s in w["sessions"] for t in s["turns"])
+        text = " ".join(
+            t["text"]
+            for w in worlds
+            if w["form"] == form
+            for s in w["sessions"]
+            for t in s["turns"]
+        )
         assert re.search(p, text), form
     for w in worlds:
         if w["form"] in ("hi-roman", "ml-roman", "en"):

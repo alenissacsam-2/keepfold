@@ -18,8 +18,14 @@ from keepfold import mem_mem0, memrec
 from keepfold.memrec import Record, Report
 
 FIX = Path(__file__).parent / "fixtures" / "memimport" / "mem0"
-CASES = ("platform_page.json", "oss_list.json", "oss.jsonl", "with_history.json",
-         "real_oss_list.json", "real_with_history.json")  # real_*: mem0ai 2.2.1, R81 T22
+CASES = (
+    "platform_page.json",
+    "oss_list.json",
+    "oss.jsonl",
+    "with_history.json",
+    "real_oss_list.json",
+    "real_with_history.json",
+)  # real_*: mem0ai 2.2.1, R81 T22
 
 
 def run(obj: Any, tmp_path: Path, name: str = "x.json") -> tuple[list[Record], Report]:
@@ -45,8 +51,9 @@ def test_golden(case: str) -> None:
     recs, _ = fixture(case)
     golden = FIX / (case.rsplit(".", 1)[0] + ".records.jsonl")
     if os.environ.get("KEEPFOLD_WRITE_GOLDEN") == "1":
-        golden.write_text("".join(memrec.dumps(r) + "\n" for r in recs), encoding="utf-8",
-                          newline="\n")
+        golden.write_text(
+            "".join(memrec.dumps(r) + "\n" for r in recs), encoding="utf-8", newline="\n"
+        )
         return
     want = [json.loads(ln) for ln in golden.read_text(encoding="utf-8").splitlines()]
     assert [memrec.to_dict(r) for r in recs] == want
@@ -55,15 +62,27 @@ def test_golden(case: str) -> None:
 def test_history_change_time_is_updated_at(tmp_path: Path) -> None:
     # bug found by real mem0ai 2.2.1: UPDATE rows keep the memory's created_at;
     # updated_at is the change time
-    recs, _ = run({"results": [{"id": "m", "memory": "new",
-                                "created_at": "2026-01-01T00:00:00Z"}],
-                   "history": [{"memory_id": "m", "old_memory": "old", "new_memory": "new",
-                                "event": "UPDATE", "created_at": "2026-01-01T00:00:00Z",
-                                "updated_at": "2026-02-02T00:00:00Z"}]}, tmp_path)
+    recs, _ = run(
+        {
+            "results": [{"id": "m", "memory": "new", "created_at": "2026-01-01T00:00:00Z"}],
+            "history": [
+                {
+                    "memory_id": "m",
+                    "old_memory": "old",
+                    "new_memory": "new",
+                    "event": "UPDATE",
+                    "created_at": "2026-01-01T00:00:00Z",
+                    "updated_at": "2026-02-02T00:00:00Z",
+                }
+            ],
+        },
+        tmp_path,
+    )
     assert recs[0].valid_to == "2026-02-02T00:00:00Z"
 
 
 # ---- inputs ----
+
 
 def test_platform_page_and_report() -> None:
     recs, rep = fixture("platform_page.json")
@@ -111,14 +130,29 @@ def test_oversize_file_reads_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
 # ---- field mapping ----
 
+
 def test_text_scope_tags_hint(tmp_path: Path) -> None:
-    rec = one({"id": "m1", "memory": "t", "user_id": "u", "agent_id": "a", "run_id": "r",
-               "org_id": "o", "project_id": "p", "app_id": "app", "categories": ["food", "x"]},
-              tmp_path)
+    rec = one(
+        {
+            "id": "m1",
+            "memory": "t",
+            "user_id": "u",
+            "agent_id": "a",
+            "run_id": "r",
+            "org_id": "o",
+            "project_id": "p",
+            "app_id": "app",
+            "categories": ["food", "x"],
+        },
+        tmp_path,
+    )
     assert (rec.kind, rec.text, rec.source_id, rec.source_tool) == ("claim", "t", "m1", "mem0")
     assert rec.scope == {"user": "u", "agent": "a", "session": "r", "org": "o", "project": "p"}
-    assert (rec.category, rec.tags, rec.kind_hint) == ("food", ("food", "x", "app:app"),
-                                                       "preference")
+    assert (rec.category, rec.tags, rec.kind_hint) == (
+        "food",
+        ("food", "x", "app:app"),
+        "preference",
+    )
     assert rec.origin == "ai" and rec.source_version == ""
 
 
@@ -128,24 +162,43 @@ def test_data_fallback_and_no_text(tmp_path: Path) -> None:
     assert recs == [] and rep.skips == [(1, "no text")]
 
 
-@pytest.mark.parametrize(("cat", "hint"), [
-    ("personal_details", "profile"), ("health", "profile"), ("music", "preference"),
-    ("technology", "other"), ("Custom", "other")])
+@pytest.mark.parametrize(
+    ("cat", "hint"),
+    [
+        ("personal_details", "profile"),
+        ("health", "profile"),
+        ("music", "preference"),
+        ("technology", "other"),
+        ("Custom", "other"),
+    ],
+)
 def test_kind_hint(cat: str, hint: str, tmp_path: Path) -> None:
-    assert one({"id": "a", "memory": "t", "user_id": "u", "categories": [cat]},
-               tmp_path).kind_hint == hint
+    assert (
+        one({"id": "a", "memory": "t", "user_id": "u", "categories": [cat]}, tmp_path).kind_hint
+        == hint
+    )
     assert one({"id": "a", "memory": "t"}, tmp_path).kind_hint == "other"
 
 
 def test_health_is_private(tmp_path: Path) -> None:
-    assert one({"id": "a", "memory": "t", "categories": ["food", "health"]},
-               tmp_path).tier_hint == "private"
+    assert (
+        one({"id": "a", "memory": "t", "categories": ["food", "health"]}, tmp_path).tier_hint
+        == "private"
+    )
     assert one({"id": "a", "memory": "t", "categories": ["food"]}, tmp_path).tier_hint == "normal"
 
 
 def test_procedural(tmp_path: Path) -> None:
-    a = one({"id": "a", "memory": "t", "user_id": "u", "memory_type": "procedural_memory",
-             "categories": ["food"]}, tmp_path)
+    a = one(
+        {
+            "id": "a",
+            "memory": "t",
+            "user_id": "u",
+            "memory_type": "procedural_memory",
+            "categories": ["food"],
+        },
+        tmp_path,
+    )
     b = one({"id": "b", "memory": "t", "agent_id": "bot"}, tmp_path)
     c = one({"id": "c", "memory": "t", "agent_id": "bot", "user_id": "u"}, tmp_path)
     assert (a.kind, a.kind_hint, b.kind, b.kind_hint) == ("playbook", "procedure") * 2
@@ -153,15 +206,30 @@ def test_procedural(tmp_path: Path) -> None:
 
 
 def test_times(tmp_path: Path) -> None:
-    rec = one({"id": "a", "memory": "t", "created_at": "2026-01-02T03:04:05+05:30",
-               "updated_at": "2026-02-01", "expiration_date": "2027-03-04"}, tmp_path)
+    rec = one(
+        {
+            "id": "a",
+            "memory": "t",
+            "created_at": "2026-01-02T03:04:05+05:30",
+            "updated_at": "2026-02-01",
+            "expiration_date": "2027-03-04",
+        },
+        tmp_path,
+    )
     assert (rec.source_time, rec.time_source, rec.expires) == (
-        "2026-01-01T21:34:05Z", "created", "2027-03-04")
+        "2026-01-01T21:34:05Z",
+        "created",
+        "2027-03-04",
+    )
     assert rec.valid_from is None and rec.extra == {"updated_at": "2026-02-01"}
-    w = one({"id": "a", "memory": "t", "created_at": "2026-01-02", "timestamp": 1_700_000_000},
-            tmp_path)
+    w = one(
+        {"id": "a", "memory": "t", "created_at": "2026-01-02", "timestamp": 1_700_000_000}, tmp_path
+    )
     assert (w.valid_from, w.source_time, w.time_source) == (
-        "2023-11-14T22:13:20Z", "2026-01-02", "world")
+        "2023-11-14T22:13:20Z",
+        "2026-01-02",
+        "world",
+    )
     n = one({"id": "a", "memory": "t", "created_at": "garbage"}, tmp_path)
     assert (n.source_time, n.time_source) == (None, "none")
 
@@ -182,19 +250,29 @@ def test_supersession(tmp_path: Path) -> None:
     recs, _ = fixture("platform_page.json")
     old, new = recs[1], recs[2]
     assert (old.status, old.valid_to, old.links) == (
-        "past", "2026-02-10T09:00:00Z", (memrec.Link("p3", "replaced_by"),))
+        "past",
+        "2026-02-10T09:00:00Z",
+        (memrec.Link("p3", "replaced_by"),),
+    )
     assert new.supersedes == "p2" and new.status == "live"
     # replacing memory not in the file: valid_to falls back to updated_at
-    lone = one({"id": "a", "memory": "t", "replaced_by": "zz", "updated_at": "2026-05-05"},
-               tmp_path)
+    lone = one(
+        {"id": "a", "memory": "t", "replaced_by": "zz", "updated_at": "2026-05-05"}, tmp_path
+    )
     assert (lone.status, lone.valid_to) == ("past", "2026-05-05")
     merged = one({"id": "a", "memory": "t", "lifecycle_state": "merged"}, tmp_path)
     assert merged.status == "past" and merged.links == ()
 
 
 def test_supersedes_takes_first_in_source_order(tmp_path: Path) -> None:
-    recs, _ = run([{"id": "n", "memory": "new"}, {"id": "o1", "memory": "a", "replaced_by": "n"},
-                   {"id": "o2", "memory": "b", "replaced_by": "n"}], tmp_path)
+    recs, _ = run(
+        [
+            {"id": "n", "memory": "new"},
+            {"id": "o1", "memory": "a", "replaced_by": "n"},
+            {"id": "o2", "memory": "b", "replaced_by": "n"},
+        ],
+        tmp_path,
+    )
     assert recs[0].supersedes == "o1"
 
 
@@ -235,10 +313,27 @@ def test_is_deleted(tmp_path: Path) -> None:
 
 
 def test_metadata_and_dropped_keys(tmp_path: Path) -> None:
-    rec = one({"id": "a", "memory": "t", "hash": "h", "text_lemmatized": "t",
-               "structured_attributes": {"year": 2026}, "score": 0.5, "relations": [],
-               "metadata": {"k": "v", "n": 2, "obj": {"x": 1}, "lst": [1], "hash": "h",
-                            "embedding": [1], "token": "secret"}}, tmp_path)
+    rec = one(
+        {
+            "id": "a",
+            "memory": "t",
+            "hash": "h",
+            "text_lemmatized": "t",
+            "structured_attributes": {"year": 2026},
+            "score": 0.5,
+            "relations": [],
+            "metadata": {
+                "k": "v",
+                "n": 2,
+                "obj": {"x": 1},
+                "lst": [1],
+                "hash": "h",
+                "embedding": [1],
+                "token": "secret",
+            },
+        },
+        tmp_path,
+    )
     assert rec.extra == {"meta.k": "v", "meta.n": "2"}
     (_, rep) = run([{"id": "a", "memory": "t", "score": 1, "metadata": {"token": "s"}}], tmp_path)
     assert rep.forbidden == {"score": 1, "token": 1}
@@ -251,14 +346,25 @@ def test_no_stamped_fields(tmp_path: Path) -> None:
 
 # ---- manifest ----
 
+
 def test_manifest() -> None:
     m = mem_mem0.manifest(FIX / "platform_page.json")
-    assert m == memrec.Manifest(
-        source_tool="mem0", tool_version="platform", exported_at="2026-12-01T09:30:00Z",
-        adapter_version="1", counts={"claim": 5, "playbook": 0, "history_rows": 0}).to_dict()
+    assert (
+        m
+        == memrec.Manifest(
+            source_tool="mem0",
+            tool_version="platform",
+            exported_at="2026-12-01T09:30:00Z",
+            adapter_version="1",
+            counts={"claim": 5, "playbook": 0, "history_rows": 0},
+        ).to_dict()
+    )
     o = mem_mem0.manifest(FIX / "oss_list.json")
     assert (o["tool_version"], o["exported_at"], o["counts"]) == (
-        "oss", None, {"claim": 2, "playbook": 2, "history_rows": 0})
+        "oss",
+        None,
+        {"claim": 2, "playbook": 2, "history_rows": 0},
+    )
     assert mem_mem0.manifest(FIX / "with_history.json")["counts"]["history_rows"] == 2
     assert mem_mem0.manifest(FIX / "oss.jsonl")["tool_version"] == "oss"
 
@@ -269,6 +375,7 @@ def test_missing_file_raises_oserror(tmp_path: Path) -> None:
 
 
 # ---- registry, threads ----
+
 
 def test_registered() -> None:
     assert "mem0" in memrec.ADAPTERS
@@ -288,14 +395,44 @@ def test_reader_starts_nothing() -> None:
 
 SEEDS = [json.loads((FIX / c).read_text(encoding="utf-8")) for c in CASES[:2] + CASES[3:]]
 JUNK = st.one_of(
-    st.none(), st.booleans(), st.integers(), st.floats(allow_nan=False),
-    st.text(max_size=30), st.sampled_from(["\ud800", "a\x00b", "x" * 5000, "‮", "é"]),
+    st.none(),
+    st.booleans(),
+    st.integers(),
+    st.floats(allow_nan=False),
+    st.text(max_size=30),
+    st.sampled_from(["\ud800", "a\x00b", "x" * 5000, "‮", "é"]),
     st.lists(st.integers() | st.text(max_size=5), max_size=3),
-    st.dictionaries(st.text(max_size=5), st.integers() | st.text(max_size=5), max_size=3))
-FIELDS = ("id", "memory", "data", "user_id", "agent_id", "run_id", "actor_id", "role", "app_id",
-          "categories", "created_at", "updated_at", "expiration_date", "timestamp", "replaced_by",
-          "lifecycle_state", "synthesized", "memory_type", "is_deleted", "metadata", "history",
-          "results", "score", "embedding", "old_memory", "event", "memory_id")
+    st.dictionaries(st.text(max_size=5), st.integers() | st.text(max_size=5), max_size=3),
+)
+FIELDS = (
+    "id",
+    "memory",
+    "data",
+    "user_id",
+    "agent_id",
+    "run_id",
+    "actor_id",
+    "role",
+    "app_id",
+    "categories",
+    "created_at",
+    "updated_at",
+    "expiration_date",
+    "timestamp",
+    "replaced_by",
+    "lifecycle_state",
+    "synthesized",
+    "memory_type",
+    "is_deleted",
+    "metadata",
+    "history",
+    "results",
+    "score",
+    "embedding",
+    "old_memory",
+    "event",
+    "memory_id",
+)
 
 
 def mutate(obj: Any, draw: st.DrawFn, depth: int = 0) -> Any:

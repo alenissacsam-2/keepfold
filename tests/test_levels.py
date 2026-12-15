@@ -35,8 +35,7 @@ def at(day: int, minute: int = 0) -> datetime:
 
 
 def add(log, day, kind="grade", source="tutor", minute=0, **fields):
-    return log.append(session="cli", kind=kind, source=source, now=at(day, minute),
-                      fields=fields)
+    return log.append(session="cli", kind=kind, source=source, now=at(day, minute), fields=fields)
 
 
 def grades(log, concept, day, verdicts, **extra):
@@ -46,9 +45,13 @@ def grades(log, concept, day, verdicts, **extra):
 
 def taught(log, concept, day, minute=0, second=30):
     """A `taught` between two graded items (minute n and n+1): it ends the cold block."""
-    log.append(session="cli", kind="taught", source="tutor",
-               now=at(day, minute) + timedelta(seconds=second),
-               fields={"object": f"concept:{concept}"})
+    log.append(
+        session="cli",
+        kind="taught",
+        source="tutor",
+        now=at(day, minute) + timedelta(seconds=second),
+        fields={"object": f"concept:{concept}"},
+    )
 
 
 def states(log, today):
@@ -57,6 +60,7 @@ def states(log, today):
 
 # ---- golden scenarios (tests/fixtures/events/<name>.jsonl + <name>.expected.json) ----------
 
+
 @pytest.mark.parametrize("name", SCENARIOS)
 def test_golden_scenario(log, name):
     appended = []
@@ -64,16 +68,25 @@ def test_golden_scenario(log, name):
         if not line.strip():
             continue
         spec = json.loads(line)
-        fields = {k: appended[int(v[1:])]["id"] if isinstance(v, str) and v.startswith("@")
-                  else v for k, v in spec["fields"].items()}
-        appended.append(log.append(session="cli", kind=spec["kind"],
-                                   source=spec.get("source", "tutor"), fields=fields,
-                                   mode=spec.get("mode"),
-                                   now=datetime.fromisoformat(spec["at"])))
+        fields = {
+            k: appended[int(v[1:])]["id"] if isinstance(v, str) and v.startswith("@") else v
+            for k, v in spec["fields"].items()
+        }
+        appended.append(
+            log.append(
+                session="cli",
+                kind=spec["kind"],
+                source=spec.get("source", "tutor"),
+                fields=fields,
+                mode=spec.get("mode"),
+                now=datetime.fromisoformat(spec["at"]),
+            )
+        )
     expected = json.loads((FIXTURES / "events" / f"{name}.expected.json").read_text("utf-8"))
     for cp in expected["checkpoints"]:
-        concepts, mistakes = fold(appended[:cp["after"]], cp["today"],
-                                  expected.get("problem_concepts"))
+        concepts, mistakes = fold(
+            appended[: cp["after"]], cp["today"], expected.get("problem_concepts")
+        )
         for kind, got in (("concepts", concepts), ("mistakes", mistakes)):
             for id, want in cp.get(kind, {}).items():
                 assert id in got, (cp["after"], id)
@@ -89,19 +102,32 @@ def test_a_regrade_folds_on_the_original_grades_day(log):
     from keepfold.levels import calibration
 
     grades(log, "two-pointers", 1, ["correct"])
-    g = add(log, 2, object="concept:two-pointers", verdict="wrong", hints=0,
-            item_type="recall")
+    g = add(log, 2, object="concept:two-pointers", verdict="wrong", hints=0, item_type="recall")
     add(log, 9, kind="void", ref=g["id"], payload={"reason": "spot-check flip"})
-    add(log, 9, kind="log", source="self", minute=1, object="concept:two-pointers",
-        item_type="recall", payload={"kind": "self_report", "concept": "two-pointers",
-                                     "verdict": "correct", "hints": 0, "regrade_of": g["id"]})
+    add(
+        log,
+        9,
+        kind="log",
+        source="self",
+        minute=1,
+        object="concept:two-pointers",
+        item_type="recall",
+        payload={
+            "kind": "self_report",
+            "concept": "two-pointers",
+            "verdict": "correct",
+            "hints": 0,
+            "regrade_of": g["id"],
+        },
+    )
     flipped = list(log.iter_events())
     right = [e for e in flipped if e["kind"] == "grade" and e["id"] != g["id"]]
     right.append({**g, "verdict": "correct"})
     got, want = fold(flipped, "2026-11-09")[0], fold(right, "2026-11-09")[0]
     fields = ("pass_days", "last_pass_day", "stability", "next_due", "state")
     assert {f: getattr(got["two-pointers"], f) for f in fields} == {
-        f: getattr(want["two-pointers"], f) for f in fields}
+        f: getattr(want["two-pointers"], f) for f in fields
+    }
     assert got["two-pointers"].last_pass_day == "2026-11-02"
     assert calibration(flipped) == calibration(right)
     t9 = datetime(2026, 11, 9, 18, tzinfo=UTC)
@@ -109,6 +135,7 @@ def test_a_regrade_folds_on_the_original_grades_day(log):
 
 
 # ---- ladder ----------------------------------------------------------------------------------
+
 
 def test_not_started_and_unverified(log):
     add(log, 1, kind="ask", object="concept:arrays-basics", question="What is an array?")
@@ -127,9 +154,13 @@ def test_four_of_five_is_a_pass_day_three_of_five_is_not(log):
     grades(log, "two-pointers", 3, ["correct"] * 3 + ["wrong"] * 2)
     concepts, _ = states(log, "2026-11-03")
     assert (concepts["arrays-basics"].pass_days, concepts["arrays-basics"].last_pass_day) == (
-        3, "2026-11-03")
+        3,
+        "2026-11-03",
+    )
     assert (concepts["two-pointers"].pass_days, concepts["two-pointers"].last_pass_day) == (
-        2, "2026-11-02")
+        2,
+        "2026-11-02",
+    )
 
 
 def test_hinted_correct_counts_half(log):
@@ -144,8 +175,15 @@ def test_confidence_four_wrong_is_not_a_pass_day(log):
     grades(log, "arrays-basics", 1, ["correct"])
     grades(log, "arrays-basics", 2, ["correct"])
     grades(log, "arrays-basics", 3, ["correct"] * 4)
-    add(log, 3, minute=9, object="concept:arrays-basics", verdict="wrong", confidence=4,
-        mistakes=["dsa.off-by-one"])
+    add(
+        log,
+        3,
+        minute=9,
+        object="concept:arrays-basics",
+        verdict="wrong",
+        confidence=4,
+        mistakes=["dsa.off-by-one"],
+    )
     concepts, mistakes = states(log, "2026-11-03")
     st = concepts["arrays-basics"]
     assert (st.pass_days, st.state, st.last_pass_day) == (2, "learning", "2026-11-02")
@@ -156,6 +194,7 @@ def test_confidence_four_wrong_is_not_a_pass_day(log):
 
 
 # ---- engine v2 states (§15a.21) ------------------------------------------------------------
+
 
 def test_solid_needs_a_depth_pass(log):
     # Good on 11-01 and 11-08 gives stability ≥ 10, two pass days and the 7-day gap.
@@ -207,6 +246,7 @@ def test_needs_refresh_only_when_solid_was_met(log):
 
 # ---- FSRS scheduling (§15a.16, §15a.21) ----------------------------------------------------
 
+
 def test_item_rating():
     from fsrs import Rating
 
@@ -219,8 +259,11 @@ def test_item_rating():
     assert r("partial") == r("correct", hints=2) == Rating.Hard
     assert r("correct", confidence=4) == Rating.Easy  # U1
     assert r("correct", confidence=3, item_type="transfer") == Rating.Easy
-    assert r("correct", confidence=3) == r("correct", confidence=3,
-                                           item_type="application") == Rating.Good
+    assert (
+        r("correct", confidence=3)
+        == r("correct", confidence=3, item_type="application")
+        == Rating.Good
+    )
     assert r("correct", hints=1, confidence=4, item_type="transfer") == Rating.Good
     assert r("correct", confidence=2, item_type="transfer") == Rating.Good
 
@@ -246,10 +289,15 @@ def test_remediation_hard_on_new_card_not_on_mature_lapse(log):
 
 
 def test_also_credit_is_a_hard_review_without_pass_day(log):
-    add(log, 1, object="concept:two-pointers", verdict="correct",
-        also=["concept:arrays-basics"])
-    add(log, 1, minute=1, object="concept:two-pointers", verdict="wrong",
-        also=["concept:wrong-only"])
+    add(log, 1, object="concept:two-pointers", verdict="correct", also=["concept:arrays-basics"])
+    add(
+        log,
+        1,
+        minute=1,
+        object="concept:two-pointers",
+        verdict="wrong",
+        also=["concept:wrong-only"],
+    )
     grades(log, "hard", 1, ["partial"])
     concepts, _ = states(log, "2026-11-01")
     st = concepts["arrays-basics"]
@@ -272,6 +320,7 @@ def test_problem_secondary_concepts_get_also_credit(log):
 
 def test_jitter_is_deterministic_and_within_five_percent():
     from keepfold.levels import JITTER, _jitter
+
     assert all(_jitter("c", n, i) == 0 for n in range(20) for i in range(3))
     shifts = [(i, _jitter(f"c{n}", n, i)) for n in range(50) for i in range(3, 200, 7)]
     assert shifts == [(i, _jitter(f"c{n}", n, i)) for n in range(50) for i in range(3, 200, 7)]
@@ -282,21 +331,26 @@ def test_jitter_is_deterministic_and_within_five_percent():
 def test_jitter_shifts_due_but_not_retrievability(log):
     # The ladder fixture's arrays-basics: FSRS due 11-05 + 38 d, jittered to 37 d.
     for day, hints in ((1, 0), (1, 1), (2, 0), (5, 1)):
-        add(log, day, minute=hints, object="concept:arrays-basics", verdict="correct",
-            hints=hints)
+        add(log, day, minute=hints, object="concept:arrays-basics", verdict="correct", hints=hints)
     evs = list(log.iter_events())
     a, b = fold(evs, "2026-11-06")[0], fold(evs, "2026-11-06")[0]
     assert a == b and (a["arrays-basics"].interval_days, a["arrays-basics"].next_due) == (
-        37, "2026-12-12")
+        37,
+        "2026-12-12",
+    )
     r = a["arrays-basics"].retrievability
-    assert r == round(predicted_p(evs, "arrays-basics", datetime(2026, 11, 6, 12).astimezone(
-        UTC)), 3)
+    assert r == round(
+        predicted_p(evs, "arrays-basics", datetime(2026, 11, 6, 12).astimezone(UTC)), 3
+    )
 
 
 def test_rating_orders_due_dates(log):
-    last = {"again": {"verdict": "wrong"}, "hard": {"verdict": "partial"},
-            "good": {"verdict": "correct", "hints": 1},
-            "easy": {"verdict": "correct", "hints": 0, "confidence": 4}}
+    last = {
+        "again": {"verdict": "wrong"},
+        "hard": {"verdict": "partial"},
+        "good": {"verdict": "correct", "hints": 1},
+        "easy": {"verdict": "correct", "hints": 0, "confidence": 4},
+    }
     for c, fields in last.items():
         grades(log, c, 1, ["correct"])
         grades(log, c, 2, ["correct"])
@@ -314,8 +368,13 @@ def test_day_is_rated_by_its_first_cold_item(log):
     grades(log, "slip", 20, ["correct", "wrong"])  # 1/2 cold, a lapse after a 12-day gap
     grades(log, "cold-miss", 20, ["wrong", "correct"])
     taught(log, "cold-miss", 20)  # the fix follows teaching: the cold block is the miss
-    log.append(session="cli", kind="taught", source="tutor", now=at(20) - timedelta(hours=1),
-               fields={"object": "concept:taught"})  # taught first: no cold item, worst rating
+    log.append(
+        session="cli",
+        kind="taught",
+        source="tutor",
+        now=at(20) - timedelta(hours=1),
+        fields={"object": "concept:taught"},
+    )  # taught first: no cold item, worst rating
     grades(log, "taught", 20, ["correct", "wrong", "correct", "correct", "correct"])
     for c, v in (("right", "correct"), ("hard", "partial"), ("wrong", "wrong")):
         grades(log, c, 20, [v])
@@ -356,12 +415,23 @@ def test_a_miss_after_a_long_gap_never_lengthens_the_interval(log):
     # wrong and a fixed answer: a lapse across a gap is Again, confident (4) or not (2).
     for conf, c in ((4, "confident"), (2, "unsure")):
         for n, v in enumerate(["correct"] * 4 + ["wrong"]):
-            log.append(session="import", kind="grade", source="imported",
-                       now=datetime(2026, 10, 1, 12, tzinfo=UTC),
-                       fields={"object": f"concept:{c}", "verdict": v, "question": f"q{n}"})
+            log.append(
+                session="import",
+                kind="grade",
+                source="imported",
+                now=datetime(2026, 10, 1, 12, tzinfo=UTC),
+                fields={"object": f"concept:{c}", "verdict": v, "question": f"q{n}"},
+            )
         for minute, v in ((0, "wrong"), (2, "correct")):
-            ask = add(log, 14, kind="ask", minute=minute, object=f"concept:{c}", question="q",
-                      item_type="application")
+            ask = add(
+                log,
+                14,
+                kind="ask",
+                minute=minute,
+                object=f"concept:{c}",
+                question="q",
+                item_type="application",
+            )
             add(log, 14, minute=minute + 1, ref=ask["id"], verdict=v, hints=0, confidence=conf)
     concepts, _ = states(log, "2026-11-14")
     for c in ("confident", "unsure"):
@@ -383,6 +453,7 @@ def test_confident_miss_clears_only_on_a_later_day(log):
 
 def test_solid_waits_for_a_gap_pass(log):
     from keepfold.levels import gap_note
+
     for day in (1, 2):
         grades(log, "c", day, ["correct"], item_type="application", confidence=4)
     st = states(log, "2026-11-02")[0]["c"]
@@ -411,8 +482,17 @@ def test_gap_pass_needs_seven_days_from_the_first_pass_and_three_days_off(log):
 
 def _raw(day, c, rows):
     """Grade events built by hand so ids (the order within one ts) are under test control."""
-    return [{"id": f"{c}-{n}", "ts": f"2026-11-{day:02}T12:00:00Z", "day": f"2026-11-{day:02}",
-             "kind": "grade", "object": f"concept:{c}", **row} for n, row in enumerate(rows)]
+    return [
+        {
+            "id": f"{c}-{n}",
+            "ts": f"2026-11-{day:02}T12:00:00Z",
+            "day": f"2026-11-{day:02}",
+            "kind": "grade",
+            "object": f"concept:{c}",
+            **row,
+        }
+        for n, row in enumerate(rows)
+    ]
 
 
 def test_same_timestamp_batch_is_rated_by_pass_share():
@@ -433,10 +513,19 @@ def test_same_timestamp_batch_is_rated_by_pass_share():
         evs += _raw(1, c, rows) + _raw(1, f"{c}-ref", [ref])
     # a Good batch stands even when later items (after teaching) spoil the pass day
     evs += _raw(1, "later", [ok, ok, ok, ok, bad]) + _raw(1, "later-ref", [ok])
-    evs.append({"id": "later-t", "ts": "2026-11-01T12:15:00Z", "day": "2026-11-01",
-                "kind": "taught", "object": "concept:later"})
-    evs += [{**e, "id": f"later-x{n}", "ts": "2026-11-01T12:30:00Z"}
-            for n, e in enumerate(_raw(1, "later", [bad, bad]))]
+    evs.append(
+        {
+            "id": "later-t",
+            "ts": "2026-11-01T12:15:00Z",
+            "day": "2026-11-01",
+            "kind": "taught",
+            "object": "concept:later",
+        }
+    )
+    evs += [
+        {**e, "id": f"later-x{n}", "ts": "2026-11-01T12:30:00Z"}
+        for n, e in enumerate(_raw(1, "later", [bad, bad]))
+    ]
     s = {c: st.stability for c, st in fold(evs, "2026-11-01")[0].items()}
     for c in [*batches, "later"]:
         assert s[c] == s[f"{c}-ref"], c
@@ -445,15 +534,27 @@ def test_same_timestamp_batch_is_rated_by_pass_share():
 
 def test_resolving_a_solved_problem_is_recall(log):
     from keepfold.levels import _items
+
     add(log, 1, object="concept:two-pointers", problem="problem:p1", verdict="wrong")
-    add(log, 1, minute=1, object="concept:two-pointers", problem="problem:p1",
-        verdict="correct")  # same day: still the first solve
-    add(log, 2, kind="log", object="problem:p1",
-        payload={"kind": "problem_status", "problem": "p1", "status": "solved"})
-    add(log, 3, object="concept:two-pointers", problem="problem:p1", verdict="correct",
-        item_type="application")  # an explicit item_type wins
-    add(log, 3, minute=1, object="concept:two-pointers", problem="problem:p2",
-        verdict="correct")
+    add(
+        log, 1, minute=1, object="concept:two-pointers", problem="problem:p1", verdict="correct"
+    )  # same day: still the first solve
+    add(
+        log,
+        2,
+        kind="log",
+        object="problem:p1",
+        payload={"kind": "problem_status", "problem": "p1", "status": "solved"},
+    )
+    add(
+        log,
+        3,
+        object="concept:two-pointers",
+        problem="problem:p1",
+        verdict="correct",
+        item_type="application",
+    )  # an explicit item_type wins
+    add(log, 3, minute=1, object="concept:two-pointers", problem="problem:p2", verdict="correct")
     got = [it.item_type for it in _items(log.iter_events(), {})]
     assert got == ["application", "application", "recall", "application", "application"]
 
@@ -479,10 +580,17 @@ def test_retrievability(log):
 
 # ---- unchecked, asks -----------------------------------------------------------------------
 
+
 def test_unchecked_after_taught(log):
     grades(log, "arrays-basics", 1, ["correct"])
-    add(log, 2, kind="log", source="self", object="concept:arrays-basics",
-        payload={"kind": "taught", "concept": "arrays-basics", "summary": "indexing"})
+    add(
+        log,
+        2,
+        kind="log",
+        source="self",
+        object="concept:arrays-basics",
+        payload={"kind": "taught", "concept": "arrays-basics", "summary": "indexing"},
+    )
     assert states(log, "2026-11-02")[0]["arrays-basics"].unchecked is True
     grades(log, "arrays-basics", 3, ["correct"])
     assert states(log, "2026-11-03")[0]["arrays-basics"].unchecked is False
@@ -491,8 +599,14 @@ def test_unchecked_after_taught(log):
 
 
 def test_asked_not_graded(log):
-    a1 = add(log, 1, kind="ask", object="concept:two-pointers", question="q1",
-             targets_mistakes=["dsa.off-by-one"])
+    a1 = add(
+        log,
+        1,
+        kind="ask",
+        object="concept:two-pointers",
+        question="q1",
+        targets_mistakes=["dsa.off-by-one"],
+    )
     add(log, 1, kind="ask", minute=1, object="concept:two-pointers", question="q2")
     add(log, 1, minute=2, ref=a1["id"], verdict="correct")  # graded by item id only
     st = states(log, "2026-11-01")[0]["two-pointers"]
@@ -501,20 +615,27 @@ def test_asked_not_graded(log):
 
 # ---- determinism, replay, FSRS shadow ------------------------------------------------------
 
+
 def test_replay_is_deterministic_and_reads_problem_primaries(log):
     add(log, 1, object="problem:lc-1", verdict="correct")
-    add(log, 2, kind="log", source="self", object="problem:lc-1",
-        payload={"kind": "problem_status", "problem": "lc-1", "status": "solved"})
+    add(
+        log,
+        2,
+        kind="log",
+        source="self",
+        object="problem:lc-1",
+        payload={"kind": "problem_status", "problem": "lc-1", "status": "solved"},
+    )
     evs = list(log.iter_events())
     assert fold(evs, "2026-11-02") == fold(list(reversed(evs)), "2026-11-02")
-    assert fold(evs, "2026-11-09", None, {"two-pointers"}) == fold(evs, "2026-11-09", None,
-                                                                    {"two-pointers"})
+    assert fold(evs, "2026-11-09", None, {"two-pointers"}) == fold(
+        evs, "2026-11-09", None, {"two-pointers"}
+    )
     concepts, mistakes = replay(log.vault, "2026-11-02")
     assert (concepts, mistakes) == replay(log.vault, "2026-11-02")
     assert concepts["two-pointers"].pass_days == 2
     # lc-1's second concept gets `also` credit: graded, but no attempt and no pass day
-    assert (concepts["arrays-basics"].state, concepts["arrays-basics"].attempts) == (
-        "learning", 0)
+    assert (concepts["arrays-basics"].state, concepts["arrays-basics"].attempts) == ("learning", 0)
 
 
 def test_predicted_p(log):
@@ -537,27 +658,47 @@ def test_predicted_p_uses_worst_rating_of_the_day(log):
 
 def test_items_item_type_inherited_and_derived(log):
     from keepfold.levels import _items
-    ask = add(log, 1, kind="ask", object="concept:two-pointers", question="q",
-              item_type="transfer")
+
+    ask = add(log, 1, kind="ask", object="concept:two-pointers", question="q", item_type="transfer")
     add(log, 1, minute=1, object="concept:two-pointers", ref=ask["id"], verdict="correct")
-    add(log, 1, minute=2, object="concept:two-pointers", problem="problem:p1",
-        verdict="correct")
+    add(log, 1, minute=2, object="concept:two-pointers", problem="problem:p1", verdict="correct")
     add(log, 1, minute=3, object="concept:two-pointers", verdict="correct")
-    add(log, 1, minute=4, kind="log", object="problem:p1",
-        payload={"kind": "problem_status", "problem": "p1", "status": "solved"})
+    add(
+        log,
+        1,
+        minute=4,
+        kind="log",
+        object="problem:p1",
+        payload={"kind": "problem_status", "problem": "p1", "status": "solved"},
+    )
     got = [(it.ev["kind"], it.item_type) for it in _items(log.iter_events(), {})]
-    assert got == [("ask", "transfer"), ("grade", "transfer"), ("grade", "application"),
-                   ("grade", None), ("log", "application")]
+    assert got == [
+        ("ask", "transfer"),
+        ("grade", "transfer"),
+        ("grade", "application"),
+        ("grade", None),
+        ("log", "application"),
+    ]
 
 
 # ---- one review per local day at a fixed time (board L1, L6), solved after a grade (L2) ----
 
+
 def test_an_earlier_hour_the_next_day_is_still_a_day_later():
     def stability(hours):
-        evs = [{"id": f"e{d}", "ts": f"2026-10-0{d}T{h:02}:00:00Z", "day": f"2026-10-0{d}",
-                "kind": "grade", "object": "concept:c", "verdict": "correct"}
-               for d, h in zip((1, 2, 3), hours, strict=True)]
+        evs = [
+            {
+                "id": f"e{d}",
+                "ts": f"2026-10-0{d}T{h:02}:00:00Z",
+                "day": f"2026-10-0{d}",
+                "kind": "grade",
+                "object": "concept:c",
+                "verdict": "correct",
+            }
+            for d, h in zip((1, 2, 3), hours, strict=True)
+        ]
         return fold(evs, "2026-10-03")[0]["c"].stability
+
     assert stability((10, 9, 8)) == stability((10, 11, 11))
 
 
@@ -570,21 +711,34 @@ def test_predicted_p_ignores_todays_items(log):
 
 def test_solved_after_a_graded_code_phase_is_plain_evidence(log):
     add(log, 1, object="problem:p1", verdict="partial", item_type="application")
-    add(log, 1, minute=1, kind="log", object="problem:p1",
-        payload={"kind": "problem_status", "problem": "p1", "status": "solved"})
+    add(
+        log,
+        1,
+        minute=1,
+        kind="log",
+        object="problem:p1",
+        payload={"kind": "problem_status", "problem": "p1", "status": "solved"},
+    )
     st = fold(log.iter_events(), "2026-11-01", {"p1": "two-pointers"})[0]["two-pointers"]
     assert (st.depth_pass, st.attempts) == (False, 1)
     # with no grade that day, solved is still a correct item (SPEC §15a.5)
-    add(log, 2, kind="log", object="problem:p1",
-        payload={"kind": "problem_status", "problem": "p1", "status": "solved"})
+    add(
+        log,
+        2,
+        kind="log",
+        object="problem:p1",
+        payload={"kind": "problem_status", "problem": "p1", "status": "solved"},
+    )
     st = fold(log.iter_events(), "2026-11-02", {"p1": "two-pointers"})[0]["two-pointers"]
     assert st.attempts == 2
 
 
 # ---- leeches (lapses) and answer time (L1) -------------------------------------------------
 
+
 def test_lapses_count_misses_after_learning_only(log):
     from keepfold.levels import LEECH_LAPSES, is_leech
+
     for day in (1, 2):  # misses while still learning are not lapses
         grades(log, "arrays-basics", day, ["wrong"])
     grades(log, "arrays-basics", 3, ["correct"])
@@ -614,15 +768,27 @@ def test_answer_time_never_changes_the_fold():
     def run(gap):
         evs = []
         for day, verdict in ((1, "correct"), (2, "wrong"), (4, "correct"), (9, "correct")):
-            g = {"id": f"g{day}", "ts": f"2026-11-{day:02}T12:20:00Z", "day": f"2026-11-{day:02}",
-                 "kind": "grade", "verdict": verdict}
+            g = {
+                "id": f"g{day}",
+                "ts": f"2026-11-{day:02}T12:20:00Z",
+                "day": f"2026-11-{day:02}",
+                "kind": "grade",
+                "verdict": verdict,
+            }
             if gap is None:
                 evs.append({**g, "object": "concept:c"})
                 continue
             t = datetime(2026, 11, day, 12, 20, tzinfo=UTC) - timedelta(seconds=gap)
-            evs += [{"id": f"a{day}", "ts": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                     "day": f"2026-11-{day:02}", "kind": "ask", "object": "concept:c"},
-                    {**g, "ref": f"a{day}"}]
+            evs += [
+                {
+                    "id": f"a{day}",
+                    "ts": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "day": f"2026-11-{day:02}",
+                    "kind": "ask",
+                    "object": "concept:c",
+                },
+                {**g, "ref": f"a{day}"},
+            ]
         return {c: asdict(s) for c, s in fold(evs, "2026-11-10")[0].items()}
 
     assert run(3) == run(14 * 60) == run(None)
@@ -631,16 +797,20 @@ def test_answer_time_never_changes_the_fold():
 
 # ---- a future event kind or field is not evidence (D7 1.5) ----------------------------------
 
+
 def _snapshot(root, today):
     """What the fold, `keepfold replay`, Review, claim tiers and prime say about a vault."""
     v = Vault(root)
     evs = list(EventLog(v).iter_events())
-    out = {"fold": json.dumps({k: asdict(s) for k, s in replay(v, today)[0].items()},
-                              sort_keys=True, default=str),
-           "replay": CliRunner().invoke(app, ["replay", "--vault", str(root)]).output,
-           "notes": {p.name: p.read_bytes() for p in sorted((root / "concepts").glob("*.md"))},
-           "review": json.dumps(review.view(v, evs, today), sort_keys=True, default=str),
-           "tiers": [(r["text"], r["tier"]) for r in claims.tiers(v, evs)]}
+    out = {
+        "fold": json.dumps(
+            {k: asdict(s) for k, s in replay(v, today)[0].items()}, sort_keys=True, default=str
+        ),
+        "replay": CliRunner().invoke(app, ["replay", "--vault", str(root)]).output,
+        "notes": {p.name: p.read_bytes() for p in sorted((root / "concepts").glob("*.md"))},
+        "review": json.dumps(review.view(v, evs, today), sort_keys=True, default=str),
+        "tiers": [(r["text"], r["tier"]) for r in claims.tiers(v, evs)],
+    }
     semantic._embedder = FakeEmbed()  # prime recalls through an embedder; tests never fetch one
     try:
         out["prime"] = Keepfold(v).keepfold_prime("two pointers practice")["context"]
@@ -653,11 +823,18 @@ def _snapshot(root, today):
 def test_unknown_kinds_and_fields(root):
     canary, today = "zqcanary9x", "2026-11-20"
     profile = root / "me" / "profile.md"
-    profile.write_text(profile.read_text(encoding="utf-8")
-                       + f"- Old habit\n- My lucky word is {canary} ^c-aaaaa\n", encoding="utf-8")
+    profile.write_text(
+        profile.read_text(encoding="utf-8")
+        + f"- Old habit\n- My lucky word is {canary} ^c-aaaaa\n",
+        encoding="utf-8",
+    )
     log = EventLog(Vault(root))
-    for day, obj, verdicts in ((10, "two-pointers", "ccw"), (12, "arrays-basics", "cc"),
-                               (14, "two-pointers", "cc"), (15, "two-pointers", "c")):
+    for day, obj, verdicts in (
+        (10, "two-pointers", "ccw"),
+        (12, "arrays-basics", "cc"),
+        (14, "two-pointers", "cc"),
+        (15, "two-pointers", "c"),
+    ):
         for n, v in enumerate(verdicts):
             fields = {"object": f"concept:{obj}", "verdict": "wrong" if v == "w" else "correct"}
             if day == 15:
@@ -668,12 +845,25 @@ def test_unknown_kinds_and_fields(root):
     # the same vault plus lines no 1.0 writer made: other kinds, other fields
     other = root.parent / "future"
     shutil.copytree(root, other)
-    future = [{"id": f"01FUTURE{n}", "ts": f"2026-11-1{n}T12:30:00Z", "day": f"2026-11-1{n}",
-               "session": "cli", "source": "tutor", "kind": "future_kind", "schema": 1,
-               "object": "concept:two-pointers", "verdict": "correct", "problem": "problem:lc-1",
-               "payload": {"kind": "taught", "change": {"kind": "me", "id": "me/profile",
-                                                       "claim": "c-aaaaa", "note": "patched"}},
-               } for n in range(4, 8)]
+    future = [
+        {
+            "id": f"01FUTURE{n}",
+            "ts": f"2026-11-1{n}T12:30:00Z",
+            "day": f"2026-11-1{n}",
+            "session": "cli",
+            "source": "tutor",
+            "kind": "future_kind",
+            "schema": 1,
+            "object": "concept:two-pointers",
+            "verdict": "correct",
+            "problem": "problem:lc-1",
+            "payload": {
+                "kind": "taught",
+                "change": {"kind": "me", "id": "me/profile", "claim": "c-aaaaa", "note": "patched"},
+            },
+        }
+        for n in range(4, 8)
+    ]
     extra = {"x_future": {"label": f"My lucky word is {canary}", "n": 3}, "y_future": [1, 2]}
     for p in sorted((other / "events").glob("*/*/*.jsonl")):
         rows = [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines()]
@@ -687,8 +877,11 @@ def test_unknown_kinds_and_fields(root):
     after = list(EventLog(Vault(other)).iter_events())
     assert canary not in json.dumps(after)
     assert [e["id"] for e in after if e["kind"] == "future_kind"] == [e["id"] for e in future]
-    assert all(e["y_future"] == [1, 2] and e["x_future"] == {"label": MARK, "n": 3}
-               for e in after if e["kind"] != "redact")  # the forget ledger has no client fields
+    assert all(
+        e["y_future"] == [1, 2] and e["x_future"] == {"label": MARK, "n": 3}
+        for e in after
+        if e["kind"] != "redact"
+    )  # the forget ledger has no client fields
 
     # the writer stays strict
     with pytest.raises(Exception, match="kind must be one of"):

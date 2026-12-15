@@ -1,5 +1,6 @@
 """An editable install updated under a running server: every tool refuses with
 restart_needed and records nothing (old in-memory modules + new lazy imports crash)."""
+
 import time
 
 import pytest
@@ -17,8 +18,12 @@ def test_changed_code_refuses_writes_and_end(root, monkeypatch):
         before = events(root)
         monkeypatch.setattr(mcp_server, "CODE_MTIME", 0.0)  # as if loaded before an update
         monkeypatch.setattr(mcp_server, "_scan", [float("-inf"), 0.0])
-        for name, args in (("keepfold_log", JOURNAL), ("keepfold_end", {}),
-                           ("keepfold_context", {}), ("keepfold_start", {})):
+        for name, args in (
+            ("keepfold_log", JOURNAL),
+            ("keepfold_end", {}),
+            ("keepfold_context", {}),
+            ("keepfold_start", {}),
+        ):
             out = await call(name, args)
             assert out["error"] == "restart_needed", name
             assert "restart Claude" in out["message"] and "nothing was recorded" in out["next"]

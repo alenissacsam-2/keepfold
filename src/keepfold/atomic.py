@@ -14,13 +14,22 @@ REPLACE_TRIES = 8  # PermissionError (Windows: another program holds the file) i
 
 def locked_text(path: Path) -> str:
     """What to tell a person when `path` stays locked after every retry."""
-    return (f"Keepfold could not save {path.name} because another program has it open. On Windows "
-            "that is usually an antivirus scan, OneDrive or another sync tool, or another Keepfold "
-            "window. Your earlier copy is untouched. Close those or wait a minute, then try again.")
+    return (
+        f"Keepfold could not save {path.name} because another program has it open. On Windows "
+        "that is usually an antivirus scan, OneDrive or another sync tool, or another Keepfold "
+        "window. Your earlier copy is untouched. Close those or wait a minute, then try again."
+    )
 
 
-def replace(path: Path, data: str | bytes, *, fsync: bool = True, encoding: str = "utf-8",
-            newline: str | None = "", guard: Callable[[], bool] | None = None) -> bool:
+def replace(
+    path: Path,
+    data: str | bytes,
+    *,
+    fsync: bool = True,
+    encoding: str = "utf-8",
+    newline: str | None = "",
+    guard: Callable[[], bool] | None = None,
+) -> bool:
     """Write `data` to a temp file beside `path` (`.<name>.*.tmp`), flush, fsync (unless
     `fsync=False`: for hot paths that never synced), then os.replace it over `path`, retrying
     a PermissionError (sleeps 0.05 s doubling; the last one is raised). The temp is removed on
@@ -29,8 +38,11 @@ def replace(path: Path, data: str | bytes, *, fsync: bool = True, encoding: str 
     False to leave `path` alone: the function then returns False (else True)."""
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:
-        with (os.fdopen(fd, "wb") if isinstance(data, bytes)
-              else os.fdopen(fd, "w", encoding=encoding, newline=newline)) as f:
+        with (
+            os.fdopen(fd, "wb")
+            if isinstance(data, bytes)
+            else os.fdopen(fd, "w", encoding=encoding, newline=newline)
+        ) as f:
             f.write(data)
             f.flush()
             if fsync:

@@ -70,8 +70,13 @@ OBJECTS = ("deals", "tickets", "notes", "calls", "meetings")
 PARENTS = ("deals", "tickets")
 ACTIVITIES = ("notes", "calls", "meetings")
 DEFAULT_OBJECTS = ("deals", "tickets", "notes")
-SINGULAR = {"deals": "deal", "tickets": "ticket", "notes": "note", "calls": "call",
-            "meetings": "meeting"}
+SINGULAR = {
+    "deals": "deal",
+    "tickets": "ticket",
+    "notes": "note",
+    "calls": "call",
+    "meetings": "meeting",
+}
 PLURAL = {v: k for k, v in SINGULAR.items()}
 PIPE = {"deals": "pipeline", "tickets": "hs_pipeline"}  # the property that names the pipeline
 PROPS = {  # the fixed text properties; a sensitive one is dropped (see `_schema`)
@@ -101,6 +106,7 @@ _mono = time.monotonic  # tests replace it: the search rate counter reads this c
 
 # ---- config --------------------------------------------------------------------------------------
 
+
 def _uid(v) -> str | None:
     """A HubSpot numeric id as a string, else None."""
     if isinstance(v, bool):
@@ -122,34 +128,51 @@ def check(rest: dict) -> dict:
     if set(rest) - OWN:
         raise ValueError("unknown setting")
     if rest.get("view_rules_confirmed") is not True:
-        raise ValueError("view_rules_confirmed must be true: it states that the listed pipelines "
-                         "have no access restriction and the mirrored fields no field permission")
+        raise ValueError(
+            "view_rules_confirmed must be true: it states that the listed pipelines "
+            "have no access restriction and the mirrored fields no field permission"
+        )
     objs = rest.get("objects", list(DEFAULT_OBJECTS))
-    if (not isinstance(objs, list) or not objs or len(set(map(str, objs))) != len(objs)
-            or any(not isinstance(o, str) or o not in OBJECTS for o in objs)):
+    if (
+        not isinstance(objs, list)
+        or not objs
+        or len(set(map(str, objs))) != len(objs)
+        or any(not isinstance(o, str) or o not in OBJECTS for o in objs)
+    ):
         raise ValueError("objects is a list of deals, tickets, notes, calls and meetings")
     objs = [o for o in OBJECTS if o in objs]
     parents = [o for o in PARENTS if o in objs]
     if not parents:
-        raise ValueError("objects needs deals or tickets: notes, calls and meetings are mirrored "
-                         "only on their records")
+        raise ValueError(
+            "objects needs deals or tickets: notes, calls and meetings are mirrored "
+            "only on their records"
+        )
     raw = rest.get("pipelines")
     if not isinstance(raw, dict) or set(raw) != set(parents):
-        raise ValueError("pipelines is an object of pipeline ids for each of deals and tickets "
-                         "that objects lists")
+        raise ValueError(
+            "pipelines is an object of pipeline ids for each of deals and tickets "
+            "that objects lists"
+        )
     pipes: dict[str, list[str]] = {}
     for o in parents:
         ids = raw[o]
-        if not isinstance(ids, list) or not 1 <= len(ids) <= 50 or not all(
-                isinstance(p, str) and PIPE_RE.fullmatch(p) for p in ids):
+        if (
+            not isinstance(ids, list)
+            or not 1 <= len(ids) <= 50
+            or not all(isinstance(p, str) and PIPE_RE.fullmatch(p) for p in ids)
+        ):
             raise ValueError("a pipelines entry is a list of 1 to 50 pipeline ids")
         pipes[o] = sorted(set(ids))
     if not isinstance(rest.get("team_view", False), bool):
         raise ValueError("team_view must be true or false")
-    return {"objects": objs, "pipelines": pipes, "view_rules_confirmed": True,
-            "team_view": rest.get("team_view", False),
-            "all_viewers": _ids(rest.get("all_viewers", []), "all_viewers"),
-            "deny_users": _ids(rest.get("deny_users", []), "deny_users")}
+    return {
+        "objects": objs,
+        "pipelines": pipes,
+        "view_rules_confirmed": True,
+        "team_view": rest.get("team_view", False),
+        "all_viewers": _ids(rest.get("all_viewers", []), "all_viewers"),
+        "deny_users": _ids(rest.get("deny_users", []), "deny_users"),
+    }
 
 
 def make(cfg: dict) -> HubSpot:
@@ -157,6 +180,7 @@ def make(cfg: dict) -> HubSpot:
 
 
 # ---- small parsers -------------------------------------------------------------------------------
+
 
 def _json(raw: bytes) -> dict:
     try:
@@ -200,8 +224,11 @@ def _rec(obj: str, row) -> dict | None:
     if not isinstance(row, dict) or (i := _uid(row.get("id"))) is None:
         return None
     props = row.get("properties")
-    props = {k: v for k, v in props.items() if isinstance(k, str) and isinstance(v, str)} \
-        if isinstance(props, dict) else {}
+    props = (
+        {k: v for k, v in props.items() if isinstance(k, str) and isinstance(v, str)}
+        if isinstance(props, dict)
+        else {}
+    )
     parents: list[tuple[str, str]] = []
     assoc = row.get("associations")
     for pobj in PARENTS:
@@ -210,9 +237,15 @@ def _rec(obj: str, row) -> dict | None:
         for x in res if isinstance(res, list) else ():
             if isinstance(x, dict) and (pid := _uid(x.get("id"))) is not None:
                 parents.append((pobj, pid))  # only the first page of associations: narrower
-    return {"obj": obj, "id": i, "owner": _uid(props.get("hubspot_owner_id")) or "",
-            "pipe": props.get(PIPE.get(obj, ""), ""), "mod": props.get("hs_lastmodifieddate", ""),
-            "props": props, "parents": tuple(dict.fromkeys(parents))}
+    return {
+        "obj": obj,
+        "id": i,
+        "owner": _uid(props.get("hubspot_owner_id")) or "",
+        "pipe": props.get(PIPE.get(obj, ""), ""),
+        "mod": props.get("hs_lastmodifieddate", ""),
+        "props": props,
+        "parents": tuple(dict.fromkeys(parents)),
+    }
 
 
 def _cursor(raw, objects: tuple[str, ...]) -> dict:
@@ -228,18 +261,27 @@ def _cursor(raw, objects: tuple[str, ...]) -> dict:
     def num(v, hi=None):
         ok = isinstance(v, int) and not isinstance(v, bool) and v >= 0 and (hi is None or v <= hi)
         return v if ok else None
+
     w = d.get("w") if isinstance(d.get("w"), dict) else {}
     i, s = num(d.get("i")), num(d.get("s"))
     b = d.get("b") if isinstance(d.get("b"), list) else []
-    out = {"w": {k: v for k, v in w.items() if k in objects and num(v) is not None},
-           "i": i if i is not None and i < len(objects) else 0, "s": s}
+    out = {
+        "w": {k: v for k, v in w.items() if k in objects and num(v) is not None},
+        "i": i if i is not None and i < len(objects) else 0,
+        "s": s,
+    }
     if s is None:
         return {**out, "a": 0, "m": 0, "b": []}
-    return {**out, "a": num(d.get("a"), SEARCH_CAP) or 0, "m": num(d.get("m")) or 0,
-            "b": [x for x in b if isinstance(x, str) and ID_RE.fullmatch(x)][:MAX_BOUNDARY]}
+    return {
+        **out,
+        "a": num(d.get("a"), SEARCH_CAP) or 0,
+        "m": num(d.get("m")) or 0,
+        "b": [x for x in b if isinstance(x, str) and ID_RE.fullmatch(x)][:MAX_BOUNDARY],
+    }
 
 
 # ---- the connector -------------------------------------------------------------------------------
+
 
 class HubSpot:
     kind = "hubspot"
@@ -318,8 +360,9 @@ class HubSpot:
                     mails.append((i, r["email"]))
             if (self.deny | self.all_viewers) - ids:
                 raise SyncError("config_user")
-            wide = frozenset(conn.principal(self.cid, "u", i)
-                             for i in (admins | self.all_viewers) - self.deny)
+            wide = frozenset(
+                conn.principal(self.cid, "u", i) for i in (admins | self.all_viewers) - self.deny
+            )
             self._users_memo = (frozenset(ids), wide, mails)
         return self._users_memo
 
@@ -331,8 +374,11 @@ class HubSpot:
                 oid, uid = _uid(r.get("id")), _uid(r.get("userId"))
                 if oid is None or uid is None or r.get("archived") is True:
                     continue
-                primary = {t for x in r.get("teams") or () if isinstance(x, dict)
-                           and x.get("primary") is True and (t := _uid(x.get("id")))}
+                primary = {
+                    t
+                    for x in r.get("teams") or ()
+                    if isinstance(x, dict) and x.get("primary") is True and (t := _uid(x.get("id")))
+                }
                 out[oid] = (uid, next(iter(primary)) if len(primary) == 1 else "")
             self._owners_memo = out
         return self._owners_memo
@@ -347,8 +393,11 @@ class HubSpot:
             for r in rows:
                 if isinstance(r, dict) and (t := _uid(r.get("id"))) is not None:
                     ids = r.get("userIds")
-                    out[t] = frozenset(u for x in ids if (u := _uid(x))) if isinstance(
-                        ids, list) else frozenset()
+                    out[t] = (
+                        frozenset(u for x in ids if (u := _uid(x)))
+                        if isinstance(ids, list)
+                        else frozenset()
+                    )
             self._teams_memo = out
         return self._teams_memo
 
@@ -356,8 +405,12 @@ class HubSpot:
         if not self.team_view:
             return []
         known = self._users(http)[0]
-        return sorted((t, u) for t, us in self._teams(http).items() for u in us
-                      if u in known and u not in self.deny)
+        return sorted(
+            (t, u)
+            for t, us in self._teams(http).items()
+            for u in us
+            if u in known and u not in self.deny
+        )
 
     def identities(self, http) -> list[tuple[str, str, str]]:
         return [(i, "email", m) for i, m in self._users(http)[2]]
@@ -371,17 +424,23 @@ class HubSpot:
             rows = self._get(http, f"/crm/v3/properties/{obj}").get("results")
             if not isinstance(rows, list):
                 raise SyncError("bad_answer")
-            defs = {r["name"]: r for r in rows if isinstance(r, dict)
-                    and isinstance(r.get("name"), str)}
+            defs = {
+                r["name"]: r for r in rows if isinstance(r, dict) and isinstance(r.get("name"), str)
+            }
             if obj in PIPE:
                 opts = defs.get(PIPE[obj], {}).get("options")
-                have = {o.get("value") for o in opts if isinstance(o, dict)} if isinstance(
-                    opts, list) else set()
+                have = (
+                    {o.get("value") for o in opts if isinstance(o, dict)}
+                    if isinstance(opts, list)
+                    else set()
+                )
                 if not self.pipelines[obj] <= have:
                     raise SyncError("unknown_pipeline")
-            self._keep[obj] = tuple(p for p in PROPS[obj]
-                                    if defs.get(p, {}).get("dataSensitivity") in (None,
-                                                                                  "non_sensitive"))
+            self._keep[obj] = tuple(
+                p
+                for p in PROPS[obj]
+                if defs.get(p, {}).get("dataSensitivity") in (None, "non_sensitive")
+            )
         return self._keep[obj]
 
     # -- records: the listing, one fetch, and whether a record is mirrored
@@ -430,8 +489,9 @@ class HubSpot:
             return False
         if r["obj"] in PARENTS:
             return r["pipe"] in self.pipelines[r["obj"]]
-        return any(p[0] in PARENTS and self._mirrored(http, self._light(http, p))
-                   for p in r["parents"])
+        return any(
+            p[0] in PARENTS and self._mirrored(http, self._light(http, p)) for p in r["parents"]
+        )
 
     # -- scopes and who may read
 
@@ -444,8 +504,11 @@ class HubSpot:
 
     def scopes(self, http) -> list[tuple[str, bool]]:
         self._listing(http)
-        return sorted((f"{SINGULAR[o]}:{i}", False) for (o, i), r in self._recs.items()
-                      if self._mirrored(http, r))
+        return sorted(
+            (f"{SINGULAR[o]}:{i}", False)
+            for (o, i), r in self._recs.items()
+            if self._mirrored(http, r)
+        )
 
     def keys(self, http, scope: str) -> list[str]:
         obj, i = self._split(scope)
@@ -472,8 +535,11 @@ class HubSpot:
         if not self._mirrored(http, r):
             raise NotFound  # gone, or out of the listed pipelines
         assert r is not None
-        homes = [r] if obj in PARENTS else [p for x in r["parents"]
-                                            if self._mirrored(http, p := self._light(http, x))]
+        homes = (
+            [r]
+            if obj in PARENTS
+            else [p for x in r["parents"] if self._mirrored(http, p := self._light(http, x))]
+        )
         readers = frozenset().union(*(self._readers(http, h) for h in homes))  # type: ignore[arg-type]
         digest = hashlib.blake2b("\0".join(sorted(readers)).encode(), digest_size=16).hexdigest()
         if digest == etag:
@@ -499,17 +565,28 @@ class HubSpot:
         n = min(200, limit if obj in PARENTS else max(1, limit // 4))  # an activity costs reads
         flt = [{"propertyName": "hs_lastmodifieddate", "operator": "GTE", "value": str(s)}]
         if obj in PIPE:
-            flt.append({"propertyName": PIPE[obj], "operator": "IN",
-                        "values": sorted(self.pipelines[obj])})
+            flt.append(
+                {"propertyName": PIPE[obj], "operator": "IN", "values": sorted(self.pipelines[obj])}
+            )
         self._throttle()
-        d = _json(http(f"{BASE}/crm/v3/objects/{obj}/search", method="POST",
-                       headers={"Content-Type": "application/json"},
-                       body=json.dumps({
-                           "filterGroups": [{"filters": flt}],
-                           "sorts": [{"propertyName": "hs_lastmodifieddate",
-                                      "direction": "ASCENDING"}],
-                           "properties": [*_struct(obj), *keep], "limit": n,
-                           "after": str(st["a"])}).encode())[2])
+        d = _json(
+            http(
+                f"{BASE}/crm/v3/objects/{obj}/search",
+                method="POST",
+                headers={"Content-Type": "application/json"},
+                body=json.dumps(
+                    {
+                        "filterGroups": [{"filters": flt}],
+                        "sorts": [
+                            {"propertyName": "hs_lastmodifieddate", "direction": "ASCENDING"}
+                        ],
+                        "properties": [*_struct(obj), *keep],
+                        "limit": n,
+                        "after": str(st["a"]),
+                    }
+                ).encode(),
+            )[2]
+        )
         res = d.get("results")
         if not isinstance(res, list):
             raise SyncError("bad_answer")
@@ -567,20 +644,26 @@ class HubSpot:
         p = r["props"]
         if obj == "deals":
             title = p.get("dealname", "")
-            head = [f"Stage: {p['dealstage']}" if p.get("dealstage") else "",
-                    f"Close date: {p['closedate']}" if p.get("closedate") else ""]
+            head = [
+                f"Stage: {p['dealstage']}" if p.get("dealstage") else "",
+                f"Close date: {p['closedate']}" if p.get("closedate") else "",
+            ]
             body, origin = p.get("description", ""), "member"
         elif obj == "tickets":
             title, body, origin = p.get("subject", ""), p.get("content", ""), "external"
             head = [f"Stage: {p['hs_pipeline_stage']}" if p.get("hs_pipeline_stage") else ""]
         else:
             body = _plain(p.get(f"hs_{SINGULAR[obj]}_body", ""))
-            title = p.get(f"hs_{SINGULAR[obj]}_title") or body.partition("\n")[0][:80] \
+            title = (
+                p.get(f"hs_{SINGULAR[obj]}_title")
+                or body.partition("\n")[0][:80]
                 or SINGULAR[obj].capitalize()
+            )
             head, origin = [], "member"
         text = "\n".join([*(x for x in head if x), "", body]).strip()
         return conn.ItemText(key, key, SINGULAR[obj], title, text, "", "", origin, r["mod"])
 
 
-conn.register("hubspot", check, make, defaults={"reconcile_every_minutes": 60},
-              email_verified=False)
+conn.register(
+    "hubspot", check, make, defaults={"reconcile_every_minutes": 60}, email_verified=False
+)

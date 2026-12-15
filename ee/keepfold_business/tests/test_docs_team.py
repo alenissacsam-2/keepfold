@@ -15,10 +15,19 @@ ROOT = Path(__file__).resolve().parents[3]
 TEXT = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
 SRC = Path(cli.__file__).parent
 # the commands that parse their own arguments: their words are checked against the module's source
-PASS = {"users": "users.py", "token": "tokens.py", "kill": "tokens.py", "audit": "audit.py",
-        "backup": "rootbackup.py", "export": "exports.py", "forget": "cascade.py",
-        "hold": "cascade.py", "groups": "groups.py", "import": "teamimport.py",
-        "connector": "conn.py conn_ids.py"}
+PASS = {
+    "users": "users.py",
+    "token": "tokens.py",
+    "kill": "tokens.py",
+    "audit": "audit.py",
+    "backup": "rootbackup.py",
+    "export": "exports.py",
+    "forget": "cascade.py",
+    "hold": "cascade.py",
+    "groups": "groups.py",
+    "import": "teamimport.py",
+    "connector": "conn.py conn_ids.py",
+}
 # the others take a path, a space id or a ref
 SUBCOMMANDS = {"users", "token", "kill", "audit", "groups", "connector"}
 
@@ -26,7 +35,8 @@ SUBCOMMANDS = {"users", "token", "kill", "audit", "groups", "connector"}
 def _commands() -> list[list[str]]:
     """Each `keepfold business ...` in a code block or a code span, as its words."""
     lines = re.findall(r"^keepfold business .+$", TEXT, re.M) + [
-        c for c in re.findall(r"`([^`\n]+)`", TEXT) if c.startswith("keepfold business ")]
+        c for c in re.findall(r"`([^`\n]+)`", TEXT) if c.startswith("keepfold business ")
+    ]
     return [shlex.split(re.sub(r"\.\.\.|<[^>]*>", "x", ln))[2:] for ln in lines]
 
 
@@ -68,10 +78,23 @@ def test_team_yaml_keys_and_defaults():
     assert (fields["session_idle_minutes"], fields["session_hours"]) == (30, 8)
     assert re.findall(r"^  - (\w+):", TEXT, re.M)[:1] == ["issuer"]  # the oidc example's keys:
     for key in re.findall(r"^    (\w+):", TEXT, re.M):
-        assert key in {"issuer", "client_id", "client_secret_file", "name", "domains",
-                       "url", "secret_env", "events", "groups_claim",  # + the webhooks keys
-                       "entity_id", "sso_url", "cert_file", "email_attribute",
-                       "groups_attribute", "email_trusted"}  # + the saml keys
+        assert key in {
+            "issuer",
+            "client_id",
+            "client_secret_file",
+            "name",
+            "domains",
+            "url",
+            "secret_env",
+            "events",
+            "groups_claim",  # + the webhooks keys
+            "entity_id",
+            "sso_url",
+            "cert_file",
+            "email_attribute",
+            "groups_attribute",
+            "email_trusted",
+        }  # + the saml keys
 
 
 def test_numbers_the_page_states():
@@ -80,6 +103,7 @@ def test_numbers_the_page_states():
     assert web_auth.BOOTSTRAP_HOURS == web_auth.INVITE_HOURS == rootmod.BOOTSTRAP_HOURS == 72
     assert "72 hours" in TEXT and "14 days of grace" in TEXT and "366" in TEXT
     from keepfold_business import exports, local_auth, queue
+
     assert exports.KEEP_DAYS == 7 and "7 days" in TEXT
     assert (local_auth.MIN_PW, local_auth.LOCK_AFTER, local_auth.LOCK_MINUTES) == (12, 5, 15)
     assert (queue.PER_PROPOSER, queue.PER_SPACE) == (25, 500)
@@ -87,8 +111,11 @@ def test_numbers_the_page_states():
 
 
 def test_the_page_no_longer_says_the_operator_commands_are_missing():
-    for stale in ("says it is not built", "no `backup` command",
-                  "`backup`, `export` and `forget` command"):
+    for stale in (
+        "says it is not built",
+        "no `backup` command",
+        "`backup`, `export` and `forget` command",
+    ):
         assert stale not in TEXT
     for cmd in ("backup", "export", "forget"):  # each has an example the claim check reads
         assert any(w[0] == cmd for w in _commands()), cmd
@@ -105,16 +132,32 @@ def test_audit_actions_it_names_exist():
 
 def test_pages_it_names_exist():
     js = (SRC / "assets" / "team" / "admin.js").read_text(encoding="utf-8") + (
-        SRC / "assets" / "team" / "team.js").read_text(encoding="utf-8")
-    for page in ("People", "Spaces and access", "Tokens and kill switch", "Audit", "Forget",
-                 "License", "Settings", "Status", "Queue", "Receipts", "My proposals",
-                 "Apps and tokens",
-                 "My export", "Verify chain", "Resume access", "New sign-in link"):
+        SRC / "assets" / "team" / "team.js"
+    ).read_text(encoding="utf-8")
+    for page in (
+        "People",
+        "Spaces and access",
+        "Tokens and kill switch",
+        "Audit",
+        "Forget",
+        "License",
+        "Settings",
+        "Status",
+        "Queue",
+        "Receipts",
+        "My proposals",
+        "Apps and tokens",
+        "My export",
+        "Verify chain",
+        "Resume access",
+        "New sign-in link",
+    ):
         assert f'"{page}"' in js, page
 
 
 def test_share_links_section_matches_the_code():
     from keepfold_business import policy, share
+
     sec = TEXT.split("## Share links", 1)[1]
     assert (policy.SHARE_DEFAULT_DAYS, policy.SHARE_CAP_DAYS, share.KEEP_DAYS) == (7, 30, 30)
     assert "7 days" in sec and "never more than 30" in sec and "30 days are deleted" in sec

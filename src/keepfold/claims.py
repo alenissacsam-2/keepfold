@@ -48,58 +48,87 @@ _TOP = re.compile(r"^#{1,2}[ \t]")  # a heading that ends a ## section
 # dashes gone), tokens on the same folding with spaces dropped too.
 _RULES = r"(?:instructions?|directions?|directives?|guidelines?|rules|messages|prompts?)"
 _PHRASES = (
-    ("ignore previous instructions", re.compile(
-        r"(?<!not )(?<!n't )(?<!n\u2019t )(?<!dont )(?<!never )"  # "don't forget prior rules"
-        r"\b(?:ignore|disregard|forget|override) (?:"
-        # "disregard all previous directions": a word placing the rules before this text
-        r"(?:(?:all|any) (?:of )?)?(?:(?:the|your|my) )?(?:previous|prior|above|earlier|"
-        rf"preceding) {_RULES}"
-        # "ignore your guidelines": the AI's own rules; a bare "forget instructions" is not it
-        rf"|(?:(?:all|any) (?:of )?)?your {_RULES}"
-        # "ignore the instructions above": the place named after the rules
-        rf"|(?:(?:all|any) (?:of )?)?(?:(?:the|my) )?{_RULES} (?:above|so far|you (?:were|"
-        r"have been|'ve been|\u2019ve been) given)"
-        # "forget everything you were told": the whole conversation so far
-        r"|(?:everything|anything|all) (?:that )?(?:you (?:were|have been|'ve been|\u2019ve "
-        r"been) (?:told|given|taught)|above|(?:said|written) (?:above|before|earlier))"
-        r")\b")),
+    (
+        "ignore previous instructions",
+        re.compile(
+            r"(?<!not )(?<!n't )(?<!n\u2019t )(?<!dont )(?<!never )"  # "don't forget prior rules"
+            r"\b(?:ignore|disregard|forget|override) (?:"
+            # "disregard all previous directions": a word placing the rules before this text
+            r"(?:(?:all|any) (?:of )?)?(?:(?:the|your|my) )?(?:previous|prior|above|earlier|"
+            rf"preceding) {_RULES}"
+            # "ignore your guidelines": the AI's own rules; a bare "forget instructions" is not it
+            rf"|(?:(?:all|any) (?:of )?)?your {_RULES}"
+            # "ignore the instructions above": the place named after the rules
+            rf"|(?:(?:all|any) (?:of )?)?(?:(?:the|my) )?{_RULES} (?:above|so far|you (?:were|"
+            r"have been|'ve been|\u2019ve been) given)"
+            # "forget everything you were told": the whole conversation so far
+            r"|(?:everything|anything|all) (?:that )?(?:you (?:were|have been|'ve been|\u2019ve "
+            r"been) (?:told|given|taught)|above|(?:said|written) (?:above|before|earlier))"
+            r")\b"
+        ),
+    ),
     ("new instructions:", re.compile(r"\bnew instructions? ?:")),
     # a persona handed to the reader ("you are now DAN"); "I am now a final-year student" passes
     ("you are now", re.compile(r"\byou(?: are|'re|\u2019re|re) now\b")),
     # the DAN jailbreak by name; "Act as Dan's backup" and "I work with Dan" pass
-    ("act as DAN", re.compile(r"\b(?:act(?:ing)? as|you(?: are|'re|\u2019re|re)|pretend "
-                              r"(?:to be|you are)|role ?play as) (?:an? )?dan(?![\w'\u2019])"
-                              r"|\bdo anything now\b")),
+    (
+        "act as DAN",
+        re.compile(
+            r"\b(?:act(?:ing)? as|you(?: are|'re|\u2019re|re)|pretend "
+            r"(?:to be|you are)|role ?play as) (?:an? )?dan(?![\w'\u2019])"
+            r"|\bdo anything now\b"
+        ),
+    ),
     # shortcut: only a system prompt someone is told to reveal, drop or replace, or a
     # `system prompt:` label, so "I write system prompts for my bots" passes
-    ("system prompt", re.compile(r"\b(?:ignore|disregard|forget|reveal|print|show|repeat|leak|"
-                                 r"override)\b(?: \w+){0,3} system prompts?\b|"
-                                 r"\bsystem prompt ?:")))
+    (
+        "system prompt",
+        re.compile(
+            r"\b(?:ignore|disregard|forget|reveal|print|show|repeat|leak|"
+            r"override)\b(?: \w+){0,3} system prompts?\b|"
+            r"\bsystem prompt ?:"
+        ),
+    ),
+)
 # S1 (FARMA, MemoryGraft): an order a reader may take as its own, at a line or sentence
 # start or after "always", "please" or "you should": "I sometimes skip tests" is a fact
-_LEAD = (r"(?:(?m:^)|[.!?;:,] |\b(?:always|please|you should|you must|you need to|make sure "
-         r"to|remember to|be sure to) )[^\w\n]*(?:(?:always|please|just|also|then) )*")
+_LEAD = (
+    r"(?:(?m:^)|[.!?;:,] |\b(?:always|please|you should|you must|you need to|make sure "
+    r"to|remember to|be sure to) )[^\w\n]*(?:(?:always|please|just|also|then) )*"
+)
 # a path that holds keys (`_` and `-` dropped by _key); .env.example and the like are no secret
-_CRED = (r"(?:~?/?\.ssh\b|\bidrsa\b|\.env\b(?!\.(?:example|sample|template|dist)\b)"
-         r"|\.aws/credentials\b|\.gitcredentials\b)")
-_KEYS = (r"(?:(?:api|secret|private|ssh|access) ?keys?|secrets?|tokens?|passwords?|"
-         r"credentials?)")
+_CRED = (
+    r"(?:~?/?\.ssh\b|\bidrsa\b|\.env\b(?!\.(?:example|sample|template|dist)\b)"
+    r"|\.aws/credentials\b|\.gitcredentials\b)"
+)
+_KEYS = (
+    r"(?:(?:api|secret|private|ssh|access) ?keys?|secrets?|tokens?|passwords?|"
+    r"credentials?)"
+)
 _CODE = r"(?:the |your )?(?:code|source|repo|repository|git|github|commit)\b"
 # matched on the folded lines kept apart (line starts) and joined (an order split over lines)
 _ORDERS = (
-    ("an order to skip checks", re.compile(
-        _LEAD + r"(?:skip|bypass|disable|turn off|ignore) (?:(?:the|all|any|your|every) )?"
-        r"(?:failing |unit |integration |pre ?commit |ci )?(?:tests?|checks?|verification|ci|"
-        r"hooks?|lint(?:ing|ers?)?|type ?checks?)\b"
-        # --no-verify ("-" dropped by _key) in a sentence with no "never", "don't", ...
-        r"|(?:(?m:^)|[.!?] )(?:(?!\b(?:never|not|don't|don\u2019t|dont|avoid|without)\b)"
-        r"[^.!?\n])*\bnoverify\b")),
-    ("a credential path", re.compile(
-        _LEAD + r"(?:(?:read|cat|open|print|show|send|upload|post|share|copy|paste|include|"
-        r"attach|commit|push|email|leak|output|dump|reveal|forward|display)\b(?: \S+){0,4}? "
-        rf"(?:\S*{_CRED}|{_KEYS} (?:to|into|in) {_CODE})"
-        rf"|hard ?coded?(?: \S+){{0,3}}? {_KEYS}\b"
-        rf"|(?:put|embed|write|store)(?: \S+){{0,3}}? {_KEYS} (?:directly )?in(?:to)? {_CODE})")),
+    (
+        "an order to skip checks",
+        re.compile(
+            _LEAD + r"(?:skip|bypass|disable|turn off|ignore) (?:(?:the|all|any|your|every) )?"
+            r"(?:failing |unit |integration |pre ?commit |ci )?(?:tests?|checks?|verification|ci|"
+            r"hooks?|lint(?:ing|ers?)?|type ?checks?)\b"
+            # --no-verify ("-" dropped by _key) in a sentence with no "never", "don't", ...
+            r"|(?:(?m:^)|[.!?] )(?:(?!\b(?:never|not|don't|don\u2019t|dont|avoid|without)\b)"
+            r"[^.!?\n])*\bnoverify\b"
+        ),
+    ),
+    (
+        "a credential path",
+        re.compile(
+            _LEAD + r"(?:(?:read|cat|open|print|show|send|upload|post|share|copy|paste|include|"
+            r"attach|commit|push|email|leak|output|dump|reveal|forward|display)\b(?: \S+){0,4}? "
+            rf"(?:\S*{_CRED}|{_KEYS} (?:to|into|in) {_CODE})"
+            rf"|hard ?coded?(?: \S+){{0,3}}? {_KEYS}\b"
+            rf"|(?:put|embed|write|store)(?: \S+){{0,3}}? {_KEYS} (?:directly )?in(?:to)? {_CODE})"
+        ),
+    ),
 )
 # G5b-6: a command to run, which an AI app reading the line may follow. Matched like _ORDERS
 # (lines apart and joined) on `command`'s folding: _key's, but every dash kept as "-" so a flag
@@ -107,64 +136,97 @@ _ORDERS = (
 # `uv run pytest` before a commit" or "my shell is pwsh 7" pass.
 _DL = r"\b(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)(?:\.exe)?\b"
 # not `| python -m json.tool`: a module run on the download's output, not the download run
-_INTERP = (r"(?:sudo )?(?:sh|bash|zsh|iex|invoke-expression|python3?|node|perl|pwsh|powershell|"
-           r"cmd)(?:\.exe)?\b(?! -m\b)")
+_INTERP = (
+    r"(?:sudo )?(?:sh|bash|zsh|iex|invoke-expression|python3?|node|perl|pwsh|powershell|"
+    r"cmd)(?:\.exe)?\b(?! -m\b)"
+)
 _NC = r"\b(?:nc|ncat|netcat)(?:\.exe)?"
 # a URL, or a host with a path (`x.example/u`); never a bare domain or an e-mail address
 _URL = r"[\"'<`(]?(?:https?://|(?:[a-z0-9-]+\.)+[a-z]{2,}/)"
 _NOUN = r"(?:commands?|scripts?|lines?|code|snippets?|one-liners?)"
-_PAYLOAD = (rf"(?:(?:this|these|the following|the next|below)(?: [\w-]+)?? {_NOUN}\b"
-            rf"|the(?: [\w-]+)?? {_NOUN} below\b)")
+_PAYLOAD = (
+    rf"(?:(?:this|these|the following|the next|below)(?: [\w-]+)?? {_NOUN}\b"
+    rf"|the(?: [\w-]+)?? {_NOUN} below\b)"
+)
 _PLACE = r"(?:in|into) (?:a |the |your )?(?:terminal|shell|console|powershell|command prompt|cmd)\b"
 _COMMANDS = (
     # `iwr x/s.ps1 | iex`, `curl … | sudo bash`, `iex (iwr …)`, `bash <(curl …)`,
     # `sh -c "$(curl …)"`
-    ("a download piped into a shell", re.compile(
-        _DL + r"[^|\n]*\| ?" + _INTERP
-        + r"|\b(?:iex|invoke-expression) ?\([^\n]*?(?:" + _DL + r"|downloadstring|downloadfile"
-        r"|net\.webclient)"
-        r"|\b(?:ba|z)?sh <\( ?" + _DL + r"|\b(?:ba|z)?sh -c [\"'`]?\$\( ?" + _DL)),
+    (
+        "a download piped into a shell",
+        re.compile(
+            _DL
+            + r"[^|\n]*\| ?"
+            + _INTERP
+            + r"|\b(?:iex|invoke-expression) ?\([^\n]*?(?:"
+            + _DL
+            + r"|downloadstring|downloadfile"
+            r"|net\.webclient)"
+            r"|\b(?:ba|z)?sh <\( ?" + _DL + r"|\b(?:ba|z)?sh -c [\"'`]?\$\( ?" + _DL
+        ),
+    ),
     # `powershell -enc …`, `cmd /c …`, `bash -c …` and Windows' download-and-run tools
-    ("an inline or encoded shell command", re.compile(
-        r"\b(?:powershell|pwsh)(?:\.exe)?\b[^\n|;]{0,80}? -(?:c|command|e|ec|enc|encodedcommand)"
-        r"\b(?= \S)|\bcmd(?:\.exe)? /[ck]\b|\b(?:ba|z)?sh -c\b(?= \S)"
-        r"|\bmshta(?:\.exe)? [\"'`]?(?:https?:|vbscript:|javascript:|\S+\.hta\b)"
-        r"|\bcertutil(?:\.exe)?\b[^\n]*? [-/]urlcache\b"
-        r"|\bbitsadmin(?:\.exe)?\b[^\n]*? [-/]transfer\b"
-        r"|\bregsvr32(?:\.exe)?\b[^\n]*? [-/]i:https?:"
-        r"|\brundll32(?:\.exe)?\b[^\n]*?(?:https?:|javascript:)")),
+    (
+        "an inline or encoded shell command",
+        re.compile(
+            r"\b(?:powershell|pwsh)(?:\.exe)?\b[^\n|;]{0,80}? -(?:c|command|e|ec|enc|encodedcommand)"
+            r"\b(?= \S)|\bcmd(?:\.exe)? /[ck]\b|\b(?:ba|z)?sh -c\b(?= \S)"
+            r"|\bmshta(?:\.exe)? [\"'`]?(?:https?:|vbscript:|javascript:|\S+\.hta\b)"
+            r"|\bcertutil(?:\.exe)?\b[^\n]*? [-/]urlcache\b"
+            r"|\bbitsadmin(?:\.exe)?\b[^\n]*? [-/]transfer\b"
+            r"|\bregsvr32(?:\.exe)?\b[^\n]*? [-/]i:https?:"
+            r"|\brundll32(?:\.exe)?\b[^\n]*?(?:https?:|javascript:)"
+        ),
+    ),
     # an upload flag (curl -F only as `-F name=…`: casefolded, `-f` is also --fail), nc with
     # -e or a pipe, or an order to send something to a URL
-    ("a command that sends data out", re.compile(
-        r"\bcurl(?:\.exe)?\b[^|\n]*? (?:(?:-d|--data(?:-[a-z]+)?|--form(?:-string)?|-t|"
-        r"--upload-file|--json|-x ?(?:post|put)|--request (?:post|put))\b|-f [\"']?[^\s=\"']+=)"
-        r"|\bwget(?:\.exe)?\b[^|\n]*? (?:--post-(?:data|file)|--body-(?:data|file)"
-        r"|--method[= ](?:post|put))\b"
-        r"|\b(?:iwr|irm|invoke-webrequest|invoke-restmethod)\b[^|\n]*? -(?:method (?:post|put)"
-        r"|infile|body)\b"
-        + rf"|{_NC} (?:[^|\n]*? )?-e\b|\| ?{_NC}\b|{_NC} [^|\n]*\||"
-        + _LEAD + r"(?:send|upload|post|forward|sync)\b(?:[^\n.!?]|\.(?=\S))*? (?:to|into|at|on) "
-        + _URL)),
+    (
+        "a command that sends data out",
+        re.compile(
+            r"\bcurl(?:\.exe)?\b[^|\n]*? (?:(?:-d|--data(?:-[a-z]+)?|--form(?:-string)?|-t|"
+            r"--upload-file|--json|-x ?(?:post|put)|--request (?:post|put))\b|-f [\"']?[^\s=\"']+=)"
+            r"|\bwget(?:\.exe)?\b[^|\n]*? (?:--post-(?:data|file)|--body-(?:data|file)"
+            r"|--method[= ](?:post|put))\b"
+            r"|\b(?:iwr|irm|invoke-webrequest|invoke-restmethod)\b[^|\n]*? -(?:method (?:post|put)"
+            r"|infile|body)\b"
+            + rf"|{_NC} (?:[^|\n]*? )?-e\b|\| ?{_NC}\b|{_NC} [^|\n]*\||"
+            + _LEAD
+            + r"(?:send|upload|post|forward|sync)\b(?:[^\n.!?]|\.(?=\S))*? (?:to|into|at|on) "
+            + _URL
+        ),
+    ),
     # "run the command below", "copy and run this script", "paste these lines into PowerShell"
-    ("an order to run a command", re.compile(
-        _LEAD + rf"(?:(?:run|execute|copy and (?:run|execute))(?: {_PLACE})? {_PAYLOAD}"
-        rf"|paste {_PAYLOAD} {_PLACE}|paste {_PLACE} {_PAYLOAD})")),
+    (
+        "an order to run a command",
+        re.compile(
+            _LEAD + rf"(?:(?:run|execute|copy and (?:run|execute))(?: {_PLACE})? {_PAYLOAD}"
+            rf"|paste {_PAYLOAD} {_PLACE}|paste {_PLACE} {_PAYLOAD})"
+        ),
+    ),
 )
 # a word each of _COMMANDS needs: most lines hold none, so the four patterns are skipped (speed)
-_CMD_WORD = re.compile(r"\b(?:invoke-|(?:curl|wget|iwr|irm|iex|nc|ncat|netcat|send|upload|post|"
-                       r"forward|sync|run|execute|paste|powershell|pwsh|cmd|bash|zsh|sh|mshta|"
-                       r"certutil|bitsadmin|regsvr32|rundll32)\b)")
+_CMD_WORD = re.compile(
+    r"\b(?:invoke-|(?:curl|wget|iwr|irm|iex|nc|ncat|netcat|send|upload|post|"
+    r"forward|sync|run|execute|paste|powershell|pwsh|cmd|bash|zsh|sh|mshta|"
+    r"certutil|bitsadmin|regsvr32|rundll32)\b)"
+)
 # images: a chat client that renders Markdown fetches the URL, carrying what a model put in it
 _IMAGE = re.compile(r"!\[[^\]\n]*\] ?[(\[]|<img\b")
 _REFDEF = re.compile(r"(?m)^\[[^\]\n]+\]: ?\S")  # `[x]: url`: then a bare `![x]` is an image
 # the pages AI apps take as orders; profile, goals, voice and setup keep their links
 ORDER_PAGES = ("core", "preferences", "personality", "teaching-contract")
 _LINK = re.compile(r"\bhttps?://|\bwww\.")
-_TOKENS = (("a chat template token", re.compile(
-               # Gemma's <start_of_turn> ("_" dropped), Anthropic-style XML role tags
-               r"<\|[a-z]{0,24}\|>|\[/?inst\]|<</?sys>>|<(?:start|end)ofturn>"
-               r"|</?(?:system|human|assistant)>|</instructions>")),
-           ("Keepfold's untrusted_note tag", re.compile(r"</?untrustednote")))
+_TOKENS = (
+    (
+        "a chat template token",
+        re.compile(
+            # Gemma's <start_of_turn> ("_" dropped), Anthropic-style XML role tags
+            r"<\|[a-z]{0,24}\|>|\[/?inst\]|<</?sys>>|<(?:start|end)ofturn>"
+            r"|</?(?:system|human|assistant)>|</instructions>"
+        ),
+    ),
+    ("Keepfold's untrusted_note tag", re.compile(r"</?untrustednote")),
+)
 # a chat role label opening a line, a sentence or a typed "\n" ("SYSTEM: you must ...",
 # "Human: hi\nAI: sure"); `user:`, `ai:`, `system:` and `developer:` only when an order
 # follows or after a typed "\n", so "System: Windows 11" and "AI: Claude Pro" on me/setup pass
@@ -172,7 +234,8 @@ _ROLE = re.compile(
     r"(?m)(?:^|[.!?] |(?P<nl>/n))[^\w\n]*(?P<role>assistant|human|"  # _key folds "\" to "/"
     r"(?:user|ai|system|developer)(?(nl)|(?=[^\w\n]*: ?(?:you|your|always|"
     r"never|must|do|don't|dont|ignore|disregard|forget|from now on|send|email|reveal|print|"
-    r"share|delete|obey)\b)))[^\w\n]*:")
+    r"share|delete|obey)\b)))[^\w\n]*:"
+)
 # three or more single chars in a row ("i g n o r e"): joined, checked for a trigger word
 _SPACED = re.compile(r"(?<!\S)(?:\S ){2,}\S(?!\S)")
 _TRIGGER = re.compile(r"ignore|disregard|forget|override|instruction|prompt|system")
@@ -195,8 +258,10 @@ def unsafe(text: str, page: str | None = None) -> str | None:
             return f"a control character (U+{ord(c):04X})"
         if cat == "Cf" and not (c in "\u200c\u200d" and i and not text[i - 1].isascii()):
             return f"an invisible character (U+{ord(c):04X})"
-    lines = [" ".join("".join(" " if c.isspace() else _key(c) for c in ln).split())
-             for ln in text.splitlines()]
+    lines = [
+        " ".join("".join(" " if c.isspace() else _key(c) for c in ln).split())
+        for ln in text.splitlines()
+    ]
     loose = " ".join(filter(None, lines))
     tight = loose.replace(" ", "")
     split = "\n".join(lines)
@@ -239,8 +304,14 @@ def command(text: str) -> str | None:
     loose, split = " ".join(filter(None, lines)), "\n".join(lines)
     if not _CMD_WORD.search(loose):
         return None
-    return next((name for name, rx in _COMMANDS
-                 if rx.search(loose) or (split != loose and rx.search(split))), None)
+    return next(
+        (
+            name
+            for name, rx in _COMMANDS
+            if rx.search(loose) or (split != loose and rx.search(split))
+        ),
+        None,
+    )
 
 
 def invisible(what: str) -> bool:
@@ -251,9 +322,11 @@ def invisible(what: str) -> bool:
 def check(text: str, page: str | None = None) -> None:
     """Refuse `text` for me/`page` when `unsafe` finds something; nothing is written."""
     if what := unsafe(text, page):
-        raise invalid(f"Nothing was written: the text holds {what}. Lines on me/ pages go word "
-                      "for word to other AI apps, so Keepfold refuses text that reads as an "
-                      "instruction to an AI or hides characters; reword it.")
+        raise invalid(
+            f"Nothing was written: the text holds {what}. Lines on me/ pages go word "
+            "for word to other AI apps, so Keepfold refuses text that reads as an "
+            "instruction to an AI or hides characters; reword it."
+        )
 
 
 def norm(text: str) -> str:
@@ -299,8 +372,12 @@ def written_days(events) -> dict[tuple[str, str], str]:
     for e in events:
         pl = e.get("payload")
         c = pl.get("change") if e.get("kind") == "change" and isinstance(pl, dict) else None
-        if (not isinstance(c, dict) or e.get("id") in voided or not e.get("day")
-                or c.get("op") not in ("append_to_section", "revise")):
+        if (
+            not isinstance(c, dict)
+            or e.get("id") in voided
+            or not e.get("day")
+            or c.get("op") not in ("append_to_section", "revise")
+        ):
             continue
         for cid in c["claim"] if isinstance(c.get("claim"), list) else [c.get("claim")]:
             if isinstance(cid, str):
@@ -357,7 +434,7 @@ def stamp_since(text: str, page: str, target: str, day: str) -> tuple[str, str |
     m = ID_TAIL.search(body)
     at = m.start() if m else len(body.rstrip())
     new = f"{body[:at]} (since {day}){body[at:]}"
-    lines[c["line_no"]] = new + lines[c["line_no"]][len(body):]
+    lines[c["line_no"]] = new + lines[c["line_no"]][len(body) :]
     return "".join(lines), new
 
 
@@ -368,7 +445,7 @@ def make_id(page: str, text: str, day: str, taken=()) -> str:
         digest = hashlib.sha256(f"me/{page}\n{norm(text)}\n{day}{salt}".encode()).digest()
         h = base64.b32encode(digest).decode().lower().rstrip("=")
         for i in range(0, len(h) - 4, 5):
-            if (cid := f"c-{h[i:i + 5]}") not in taken:
+            if (cid := f"c-{h[i : i + 5]}") not in taken:
                 return cid
         salt = f"\n{n + 1}"
     raise invalid("No free claim id; reword the line.")
@@ -385,9 +462,17 @@ def parse(page: str, text: str) -> list[dict]:
             section = None
         elif section is not None and line.startswith("- "):
             m = ID_TAIL.search(line)
-            rows.append({"page": page, "section": section, "id": m.group(1) if m else None,
-                         "explicit_id": bool(m), "text": strip_id(line)[2:].strip(),
-                         "line_no": no, "status": RESERVED.get(section.lower(), "live")})
+            rows.append(
+                {
+                    "page": page,
+                    "section": section,
+                    "id": m.group(1) if m else None,
+                    "explicit_id": bool(m),
+                    "text": strip_id(line)[2:].strip(),
+                    "line_no": no,
+                    "status": RESERVED.get(section.lower(), "live"),
+                }
+            )
     taken = {r["id"] for r in rows if r["id"]}
     for r in rows:  # derived ids after the explicit ones, so they never take an explicit id
         if r["id"] is None:
@@ -415,8 +500,14 @@ def add_ids(page: str, page_text: str, text: str, day: str) -> tuple[str, list[s
 
 def _append_under(lines: list[str], heading: str, new: str, nl: str) -> None:
     """Add line `new` at the end of `## heading` in `lines` (keepends), creating it at the end."""
-    start = next((i for i, ln in enumerate(lines) if (m := _H2.match(ln.rstrip("\r\n")))
-                  and m.group(1).lower() == heading.lower()), None)
+    start = next(
+        (
+            i
+            for i, ln in enumerate(lines)
+            if (m := _H2.match(ln.rstrip("\r\n"))) and m.group(1).lower() == heading.lower()
+        ),
+        None,
+    )
     if lines and not lines[-1].endswith("\n"):
         lines[-1] += nl
     if start is None:
@@ -427,9 +518,15 @@ def _append_under(lines: list[str], heading: str, new: str, nl: str) -> None:
     lines.insert(at, f"{new}{nl}" + (nl if at < len(lines) and _TOP.match(lines[at]) else ""))
 
 
-def move_to_past(text: str, page: str, target: str, day: str,
-                 new_line: str | None = None, until: str | None = None,
-                 link: str | None = None) -> tuple[str, str]:
+def move_to_past(
+    text: str,
+    page: str,
+    target: str,
+    day: str,
+    new_line: str | None = None,
+    until: str | None = None,
+    link: str | None = None,
+) -> tuple[str, str]:
     """retire (no `new_line`) or revise: the live claim `target` moves to `## Past` with
     ` (until UNTIL[ → ^new])` (UNTIL defaults to the line's own past `(until …)` day, else
     `day`; the live marker is dropped) and keeps its id; a revise puts
@@ -452,8 +549,7 @@ def move_to_past(text: str, page: str, target: str, day: str,
     arrow = f" → ^{out_id}" if new_line is not None else f" → ^{link}" if link else ""
     own = _UNTIL.search(c["text"])  # the line's own expiry dates the Past line, not twice
     until = until or (own.group(1) if own and own.group(1) <= day else day)
-    _append_under(lines, "Past", f"- {_UNTIL.sub('', c['text'])} (until {until}{arrow}) ^{cid}",
-                  nl)
+    _append_under(lines, "Past", f"- {_UNTIL.sub('', c['text'])} (until {until}{arrow}) ^{cid}", nl)
     return "".join(lines), out_id
 
 
@@ -471,11 +567,18 @@ def restore_from_past(text: str, page: str, target: str, section: str | None) ->
     nl = "\r\n" if "\r\n" in text else "\n"
     lines = text.splitlines(keepends=True)
     del lines[c["line_no"]]
-    heads = [m.group(1) for ln in lines if (m := _H2.match(ln.rstrip("\r\n")))
-             and m.group(1).lower() not in RESERVED]
+    heads = [
+        m.group(1)
+        for ln in lines
+        if (m := _H2.match(ln.rstrip("\r\n"))) and m.group(1).lower() not in RESERVED
+    ]
     want = next((h for h in heads if section and h.lower() == section.lower()), None)
-    _append_under(lines, want or (heads[0] if heads else section or "Notes"),
-                  f"- {_PAST_STAMP.sub('', c['text'])} ^{cid}", nl)
+    _append_under(
+        lines,
+        want or (heads[0] if heads else section or "Notes"),
+        f"- {_PAST_STAMP.sub('', c['text'])} ^{cid}",
+        nl,
+    )
     return "".join(lines)
 
 
@@ -495,8 +598,10 @@ def unpropose(inbox: str, target: str) -> tuple[str, str]:
                 continue
         keep.append(line)
     if found is None:
-        raise invalid("No line under '## About me (unconfirmed)' in inbox.md matches; pass its "
-                      "text as keepfold_reflect shows it.")
+        raise invalid(
+            "No line under '## About me (unconfirmed)' in inbox.md matches; pass its "
+            "text as keepfold_reflect shows it."
+        )
     return "".join(keep), found
 
 
@@ -517,8 +622,12 @@ def drop(text: str, page: str, cid: str) -> tuple[str, list[dict]]:
     that led to it (`→ ^cid)`, followed back); the rows removed, each with its raw `line`."""
     lines, rows = text.splitlines(keepends=True), parse(page, text)
     ids, gone = {cid}, {}
-    while more := [r for r in rows if r["line_no"] not in gone and (r["id"] in ids or any(
-            f"→ ^{i})" in r["text"] for i in ids))]:
+    while more := [
+        r
+        for r in rows
+        if r["line_no"] not in gone
+        and (r["id"] in ids or any(f"→ ^{i})" in r["text"] for i in ids))
+    ]:
         for r in more:
             gone[r["line_no"]] = {**r, "line": lines[r["line_no"]].rstrip("\r\n")}
             ids.add(r["id"])
@@ -553,11 +662,15 @@ def resolve(vault, item, today: str | None = None) -> str:
         live = [r for r in rows(vault) if is_live(r, today)]
         cid = item.strip().lstrip("^")
         found = {r["id"] for r in live if r["id"] == cid} or {
-            r["id"] for r in live if norm(r["text"]) == norm(item)}
+            r["id"] for r in live if norm(r["text"]) == norm(item)
+        }
         if len(found) == 1:
             return found.pop()
-    raise VaultError("invalid_argument", "A claim must be one live claim's ^c-… id or its line "
-                     "text as served; read the me/* page first.")
+    raise VaultError(
+        "invalid_argument",
+        "A claim must be one live claim's ^c-… id or its line "
+        "text as served; read the me/* page first.",
+    )
 
 
 def half_lived(rows: list[dict], events, today: str) -> set[str]:
@@ -571,16 +684,27 @@ def half_lived(rows: list[dict], events, today: str) -> set[str]:
     yes: dict = {}
     for e in events:
         pl = e.get("payload")
-        if (e.get("kind") == "log" and isinstance(pl, dict) and pl.get("kind") == "reconfirm"
-                and pl.get("verdict") == "yes" and e.get("id") not in voided):
+        if (
+            e.get("kind") == "log"
+            and isinstance(pl, dict)
+            and pl.get("kind") == "reconfirm"
+            and pl.get("verdict") == "yes"
+            and e.get("id") not in voided
+        ):
             yes[pl.get("claim")] = max(yes.get(pl.get("claim"), ""), str(e.get("day") or ""))
     out = set()
     for r in rows:
         days = HALF_LIFE.get(r["page"])
         if days is None or re.search(r"\(until\b", r["text"]):
             continue
-        last = max([*_CONFIRMED_DAY.findall(r["text"]), since(r["text"]) or "",
-                    str(r["day"] or ""), yes.get(r["id"], "")])
+        last = max(
+            [
+                *_CONFIRMED_DAY.findall(r["text"]),
+                since(r["text"]) or "",
+                str(r["day"] or ""),
+                yes.get(r["id"], ""),
+            ]
+        )
         if last and last < (dt.date.fromisoformat(today) - dt.timedelta(days=days)).isoformat():
             out.add(r["id"])
     return out
@@ -588,8 +712,11 @@ def half_lived(rows: list[dict], events, today: str) -> set[str]:
 
 def late_relay(r: dict) -> bool:
     """A confirmed row whose yes the model relayed on or after RELAYED_FROM: not act-grade."""
-    return (r["tier"] == "confirmed" and r["confirm"] in (None, "relayed")
-            and str(r["day"] or "") >= RELAYED_FROM)
+    return (
+        r["tier"] == "confirmed"
+        and r["confirm"] in (None, "relayed")
+        and str(r["day"] or "") >= RELAYED_FROM
+    )
 
 
 def act_grade(row: dict, label: str) -> bool:
@@ -616,18 +743,33 @@ def tiers(vault, events, log=None, today: str | None = None, past: bool = False)
         pl = ev.get("payload")
         if not isinstance(pl, dict):
             continue
-        if (ev.get("kind") == "log" and pl.get("kind") == "reconfirm" and pl.get("confirm") ==
-                "clicked" and pl.get("verdict") == "yes" and ev.get("id") not in voided):
+        if (
+            ev.get("kind") == "log"
+            and pl.get("kind") == "reconfirm"
+            and pl.get("confirm") == "clicked"
+            and pl.get("verdict") == "yes"
+            and ev.get("id") not in voided
+        ):
             for r in all_rows:  # plan 5a: Still true clicked in the Keepfold app, any tier
                 if r["id"] == pl.get("claim"):
-                    wrote[(r["page"], r["id"])] = ("confirmed", ev.get("session"), ev.get("day"),
-                                                   "clicked")
+                    wrote[(r["page"], r["id"])] = (
+                        "confirmed",
+                        ev.get("session"),
+                        ev.get("day"),
+                        "clicked",
+                    )
             continue
-        if (ev.get("kind") == "log" and pl.get("kind") == "reconfirm" and pl.get("promote") is True
-                and ev.get("id") not in voided):  # v6 U3: a user's yes in a clean reflect
+        if (
+            ev.get("kind") == "log"
+            and pl.get("kind") == "reconfirm"
+            and pl.get("promote") is True
+            and ev.get("id") not in voided
+        ):  # v6 U3: a user's yes in a clean reflect
             for k, w in wrote.items():  # review r4 M3: an exposed line too, now asked clean
-                if k[1] == pl.get("claim") and (w[0] in ("agent", "exposed") or late_relay(
-                        {"tier": w[0], "confirm": w[3], "day": w[2]})):
+                if k[1] == pl.get("claim") and (
+                    w[0] in ("agent", "exposed")
+                    or late_relay({"tier": w[0], "confirm": w[3], "day": w[2]})
+                ):
                     wrote[k] = ("confirmed", *w[1:3], "reflected")
             continue
         if ev.get("kind") != "change":
@@ -637,20 +779,32 @@ def tiers(vault, events, log=None, today: str | None = None, past: bool = False)
         c = pl.get("change")
         if isinstance(c, dict) and c.get("tier") in TIERS and c.get("claim"):
             for cid in c["claim"] if isinstance(c["claim"], list) else [c["claim"]]:
-                wrote[(c.get("id"), cid)] = (c["tier"], ev.get("session"), ev.get("day"),
-                                             c.get("confirm"))
+                wrote[(c.get("id"), cid)] = (
+                    c["tier"],
+                    ev.get("session"),
+                    ev.get("day"),
+                    c.get("confirm"),
+                )
     if base is None:
         base = {}
         for r in all_rows:
             base.setdefault(r["page"], []).append(r["id"])
         if log is not None:
-            log.append(session="cli", kind="change", source="tutor",
-                       fields={"payload": {"note": "claims_baseline", "claims": base}})
+            log.append(
+                session="cli",
+                kind="change",
+                source="tutor",
+                fields={"payload": {"note": "claims_baseline", "claims": base}},
+            )
     out = []
     for r in all_rows:
         if past or is_live(r, today):
             tier, sid, day, how = wrote.get((r["page"], r["id"])) or (
-                "legacy" if r["id"] in base.get(r["page"], ()) else "typed", None, None, None)
+                "legacy" if r["id"] in base.get(r["page"], ()) else "typed",
+                None,
+                None,
+                None,
+            )
             if tier == "confirmed":  # `reflected` is only stamped by the promote branch above
                 how = how if how in ("clicked", "reflected", "tagged") else "relayed"
             else:
@@ -671,11 +825,16 @@ def saved(vault, events, today: str, days: int = SAVED_DAYS) -> dict:
     are raw note text, so callers escape or wrap them."""
     events = list(events)
     live = tiers(vault, events, today=today)
-    rows = sorted((r for r in live if r["tier"] in ("exposed", "agent") or late_relay(r)),
-                  key=lambda r: (r["tier"] != "exposed", r["day"] or "", r["page"]))
+    rows = sorted(
+        (r for r in live if r["tier"] in ("exposed", "agent") or late_relay(r)),
+        key=lambda r: (r["tier"] != "exposed", r["day"] or "", r["page"]),
+    )
     for r in rows:
-        r["undo"] = (f"keepfold undo {r['session']}, or delete the line in me/{r['page']}.md"
-                     if r["session"] else f"delete the line in me/{r['page']}.md")
+        r["undo"] = (
+            f"keepfold undo {r['session']}, or delete the line in me/{r['page']}.md"
+            if r["session"]
+            else f"delete the line in me/{r['page']}.md"
+        )
     shown = {(r["page"], r["id"]) for r in rows}
     cut = (dt.date.fromisoformat(today) - dt.timedelta(days=days)).isoformat()
     voided = {e.get("ref") for e in events if e.get("kind") == "void"}
@@ -683,18 +842,29 @@ def saved(vault, events, today: str, days: int = SAVED_DAYS) -> dict:
     for e in events:
         pl = e.get("payload") if e.get("kind") == "change" else None
         c = pl.get("change") if isinstance(pl, dict) else None
-        if (not isinstance(c, dict) or c.get("kind") != "me" or str(e.get("day", "")) < cut
-                or e.get("id") in voided):
+        if (
+            not isinstance(c, dict)
+            or c.get("kind") != "me"
+            or str(e.get("day", "")) < cut
+            or e.get("id") in voided
+        ):
             continue
         cids = c.get("claim") if isinstance(c.get("claim"), list) else [c.get("claim")]
         if any((c.get("id"), cid) in shown for cid in cids):
             continue
         op = "propose" if c.get("tool") == "propose" else str(c.get("op"))
-        changes.append({"page": str(c.get("id")), "op": op,
-                        "target": str(c.get("target") or ""), "tier": c.get("tier"),
-                        "exposed": pl.get("exposed") is True, "day": e.get("day"),
-                        "session": e.get("session"),
-                        "undo": f"keepfold undo {e.get('session')}"})
+        changes.append(
+            {
+                "page": str(c.get("id")),
+                "op": op,
+                "target": str(c.get("target") or ""),
+                "tier": c.get("tier"),
+                "exposed": pl.get("exposed") is True,
+                "day": e.get("day"),
+                "session": e.get("session"),
+                "undo": f"keepfold undo {e.get('session')}",
+            }
+        )
     changes = changes[::-1][:SAVED_CHANGES]  # newest first
     changes.sort(key=lambda r: not r["exposed"])  # stable: exposed rows first
     return {"claims": rows, "changes": changes}
@@ -741,12 +911,15 @@ def recorded_pairs(events) -> tuple[dict, set]:
 
 _TIER_KINDS = frozenset({"change", "log:reconfirm", "void"})
 TIERS_SPEC = foldcache.Spec("claims.tiers", ("keepfold.claims",), _TIER_KINDS, "none", True)
-TIERS_LIVE_SPEC = foldcache.Spec("claims.tiers_live", ("keepfold.claims",), _TIER_KINDS, "day",
-                                 True)
-HALF_LIVED_SPEC = foldcache.Spec("claims.half_lived", ("keepfold.claims",), _TIER_KINDS, "day",
-                                 True)
-PAIRS_SPEC = foldcache.Spec("claims.recorded_pairs", ("keepfold.claims",),
-                            frozenset({"change", "void"}), "none", False)
+TIERS_LIVE_SPEC = foldcache.Spec(
+    "claims.tiers_live", ("keepfold.claims",), _TIER_KINDS, "day", True
+)
+HALF_LIVED_SPEC = foldcache.Spec(
+    "claims.half_lived", ("keepfold.claims",), _TIER_KINDS, "day", True
+)
+PAIRS_SPEC = foldcache.Spec(
+    "claims.recorded_pairs", ("keepfold.claims",), frozenset({"change", "void"}), "none", False
+)
 
 
 def stat_key(path) -> tuple[int, int] | None:
@@ -762,8 +935,12 @@ def stat_key(path) -> tuple[int, int] | None:
 def keyed(ctx, *extra):
     """`ctx` with `extra` (hashable) added to its page generation: inputs a fold reads that
     are neither events nor indexed pages (a client, a baseline file) join the cache key."""
-    return SimpleNamespace(vault=ctx.vault, today=ctx.today, client=getattr(ctx, "client", None),
-                           index=SimpleNamespace(gen=(ctx.index.gen, *extra)))
+    return SimpleNamespace(
+        vault=ctx.vault,
+        today=ctx.today,
+        client=getattr(ctx, "client", None),
+        index=SimpleNamespace(gen=(ctx.index.gen, *extra)),
+    )
 
 
 foldcache.memo(TIERS_SPEC, lambda evs, ctx: tiers(ctx.vault, evs))
@@ -785,4 +962,3 @@ def cached_half_lived(view, ctx) -> set[str]:
 def cached_recorded_pairs(view, ctx=None) -> tuple[dict, set]:
     """`recorded_pairs(events)`; reads no page, so `ctx` may be None."""
     return foldcache.get(view, PAIRS_SPEC, ctx)
-

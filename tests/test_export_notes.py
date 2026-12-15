@@ -50,31 +50,76 @@ def _setup(root):
     _page(root, "me/preferences.md", PREFS)
     _page(root, "notes/diary.md", f"---\nprivate: true\n---\n# Diary\n{CANARY} page\n")
     _page(root, "notes/diary-DESKTOPA.md", f"# Diary\n{CANARY} conflict copy\n")
-    _page(root, "notes/open.md", "---\ntitle: Open note\n---\nSee [[two-pointers]], "
-          "[[arrays-basics|basics]], [[diary]] and [[no-such-page]].\n")
+    _page(
+        root,
+        "notes/open.md",
+        "---\ntitle: Open note\n---\nSee [[two-pointers]], "
+        "[[arrays-basics|basics]], [[diary]] and [[no-such-page]].\n",
+    )
     with (root / "catalog.yaml").open("a", encoding="utf-8") as f:
         f.write(SECRET_AREA)
-    _page(root, "areas/dsa.secret.md", '---\nid: "dsa.secret"\ntitle: "Secret area"\n'
-          'domain: "dsa"\nprivate: true\n---\n# Secret area\n')
-    _page(root, "concepts/hidden-topic.md", '---\nid: "hidden-topic"\ntitle: "Hidden topic"\n'
-          f'parent: "[[dsa.secret]]"\ndomain: "dsa"\n---\n# Hidden topic\n{CANARY} subject\n')
+    _page(
+        root,
+        "areas/dsa.secret.md",
+        '---\nid: "dsa.secret"\ntitle: "Secret area"\n'
+        'domain: "dsa"\nprivate: true\n---\n# Secret area\n',
+    )
+    _page(
+        root,
+        "concepts/hidden-topic.md",
+        '---\nid: "hidden-topic"\ntitle: "Hidden topic"\n'
+        f'parent: "[[dsa.secret]]"\ndomain: "dsa"\n---\n# Hidden topic\n{CANARY} subject\n',
+    )
     _page(root, "browse/private/site.md", f"# Site\n{CANARY} private browsing\n")
-    _page(root, "archive/chats/chat-one.md", f"---\ntitle: A chat\nprivate: true\n---\n"
-          f"{CANARY} chat\n")
+    _page(
+        root,
+        "archive/chats/chat-one.md",
+        f"---\ntitle: A chat\nprivate: true\n---\n{CANARY} chat\n",
+    )
     _page(root, "people/alice.md", f"---\ntitle: Alice\n---\n{CANARY} person\n")
     _page(root, "people/alice.jpg", CANARY)
     _page(root, "notes/broken.md", "---\ntitle: [unclosed\n---\nbody\n")
     log = EventLog(Vault(root))
-    log.append(session="cli", kind="change", source="tutor",
-               fields={"payload": {"note": "claims_baseline", "claims": {}}})
+    log.append(
+        session="cli",
+        kind="change",
+        source="tutor",
+        fields={"payload": {"note": "claims_baseline", "claims": {}}},
+    )
     for cid, tier in (("aaaaa", "confirmed"), ("bbbbb", "agent"), ("ccccc", "exposed")):
-        log.append(session="cli", kind="change", source="tutor", fields={"payload": {
-            "change": {"tool": "keepfold_patch", "id": "preferences", "claim": f"c-{cid}",
-                       "tier": tier}}})
-    log.append(session="cli", kind="log", source="tutor", fields={
-        "object": "concept:hidden-topic", "payload": {"kind": "taught", "text": f"{CANARY} event"}})
-    log.append(session="cli", kind="log", source="tutor", fields={
-        "object": "concept:two-pointers", "payload": {"kind": "taught", "text": "public event"}})
+        log.append(
+            session="cli",
+            kind="change",
+            source="tutor",
+            fields={
+                "payload": {
+                    "change": {
+                        "tool": "keepfold_patch",
+                        "id": "preferences",
+                        "claim": f"c-{cid}",
+                        "tier": tier,
+                    }
+                }
+            },
+        )
+    log.append(
+        session="cli",
+        kind="log",
+        source="tutor",
+        fields={
+            "object": "concept:hidden-topic",
+            "payload": {"kind": "taught", "text": f"{CANARY} event"},
+        },
+    )
+    log.append(
+        session="cli",
+        kind="log",
+        source="tutor",
+        fields={
+            "object": "concept:two-pointers",
+            "payload": {"kind": "taught", "text": "public event"},
+        },
+    )
 
 
 def _export(root, dest, **kw):
@@ -91,13 +136,27 @@ def test_canary_never_reaches_dest(root, tmp_path):
     dest = tmp_path / "out"
     got = _export(root, dest)
     assert CANARY.encode() not in _all_bytes(dest)
-    for gone in ("notes/diary.md", "concepts/hidden-topic.md", "areas/dsa.secret.md",
-                 "browse/private/site.md", "archive/chats/chat-one.md", "people/alice.md",
-                 "people/alice.jpg", "notes/diary-DESKTOPA.md", "concepts/secret-diary.md",
-                 "notes/broken.md"):
+    for gone in (
+        "notes/diary.md",
+        "concepts/hidden-topic.md",
+        "areas/dsa.secret.md",
+        "browse/private/site.md",
+        "archive/chats/chat-one.md",
+        "people/alice.md",
+        "people/alice.jpg",
+        "notes/diary-DESKTOPA.md",
+        "concepts/secret-diary.md",
+        "notes/broken.md",
+    ):
         assert not (dest / gone).exists(), gone
-    for kept in ("notes/open.md", "concepts/two-pointers.md", "me/profile.md",
-                 "levels.csv", "claims.jsonl", "README.txt"):
+    for kept in (
+        "notes/open.md",
+        "concepts/two-pointers.md",
+        "me/profile.md",
+        "levels.csv",
+        "claims.jsonl",
+        "README.txt",
+    ):
         assert (dest / kept).is_file(), kept
     assert not (dest / ".keepfold").exists() and not (dest / ".git").exists()
     assert got["copies"] == 1 and got["unreadable"] == 1 and got["events_left_out"] >= 1
@@ -118,10 +177,15 @@ def test_guesses_get_ask_and_own_lines_do_not(root, tmp_path):
     assert "- Typed by hand ^c-ddddd" in prefs
     assert prefs.count("(ask)") == 2 == got["asks"]
     assert (root / "me/preferences.md").read_text("utf-8") == PREFS  # the vault is untouched
-    rows = {r["id"]: r for r in map(json.loads, (dest / "claims.jsonl").read_text(
-        "utf-8").splitlines())}
+    rows = {
+        r["id"]: r for r in map(json.loads, (dest / "claims.jsonl").read_text("utf-8").splitlines())
+    }
     assert {k: rows[k]["status"] for k in ("c-aaaaa", "c-bbbbb", "c-ccccc", "c-ddddd")} == {
-        "c-aaaaa": "confirmed", "c-bbbbb": "guess", "c-ccccc": "guess", "c-ddddd": "yours"}
+        "c-aaaaa": "confirmed",
+        "c-bbbbb": "guess",
+        "c-ccccc": "guess",
+        "c-ddddd": "yours",
+    }
     assert rows["c-aaaaa"]["text"] == "Short answers please"
     assert set(rows["c-aaaaa"]) == {"page", "id", "text", "status", "since", "until"}
 
@@ -181,8 +245,13 @@ def test_include_private_keeps_them(root, tmp_path):
     _setup(root)
     dest = tmp_path / "out"
     got = _export(root, dest, include_private=True)
-    for kept in ("notes/diary.md", "concepts/hidden-topic.md", "browse/private/site.md",
-                 "people/alice.md", "archive/chats/chat-one.md"):
+    for kept in (
+        "notes/diary.md",
+        "concepts/hidden-topic.md",
+        "browse/private/site.md",
+        "people/alice.md",
+        "archive/chats/chat-one.md",
+    ):
         assert (dest / kept).is_file(), kept
     assert got["private"] == 0 and got["events_left_out"] == 0
     assert not (dest / "notes/diary-DESKTOPA.md").exists()
@@ -223,6 +292,7 @@ def test_unreadable_page_is_counted(root, tmp_path, monkeypatch):
         if self.name == "two-pointers.md" and "out" not in self.parts:
             raise OSError(362, "The cloud file provider is not running")
         return real(self)
+
     monkeypatch.setattr(Path, "read_bytes", flaky)
     got = _export(root, tmp_path / "out")
     assert got["unreadable"] >= 1
@@ -231,10 +301,12 @@ def test_unreadable_page_is_counted(root, tmp_path, monkeypatch):
 
 
 def test_ai_answers_never_join_a_user_turn():
-    body = ("# t\n\nTimeline: · Source: Claude · Date: 2026-03-05 · My turns only · AI answers\n\n"
-            "### 2026-03-05 10:00\n**Me:** When is my visa interview?\nit is soon\n\n"
-            "### 2026-03-05 10:05\n**Me:** And my exam?\n\n"
-            "### AI answers\n\n**AI:** Your visa interview is on 2 October.\n")
+    body = (
+        "# t\n\nTimeline: · Source: Claude · Date: 2026-03-05 · My turns only · AI answers\n\n"
+        "### 2026-03-05 10:00\n**Me:** When is my visa interview?\nit is soon\n\n"
+        "### 2026-03-05 10:05\n**Me:** And my exam?\n\n"
+        "### AI answers\n\n**AI:** Your visa interview is on 2 October.\n"
+    )
     turns = export_notes._chat_turns(body)
     assert [t.role for t in turns] == ["user", "user"]
     assert [t.text for t in turns] == ["When is my visa interview?\nit is soon", "And my exam?"]

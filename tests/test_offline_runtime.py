@@ -24,7 +24,7 @@ from keepfold.vault import Vault
 pytestmark = [pytest.mark.usefixtures("home"), pytest.mark.gate("G23")]
 LAUNCH = Path(__file__).parent / "e2e" / "_launch.py"
 
-GUARD = '''
+GUARD = """
 import os, runpy, socket, sys
 
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
@@ -70,7 +70,7 @@ socket.create_connection, socket.getaddrinfo = create_connection, getaddrinfo
 launch = sys.argv[1]
 sys.argv = [launch, *sys.argv[2:]]
 runpy.run_path(launch, run_name="__main__")
-'''
+"""
 
 
 @pytest.fixture
@@ -88,11 +88,15 @@ def test_the_child_guard_refuses_an_outside_address(tmp_path):
     """Without this a broken wrapper would let the MCP check below pass vacuously."""
     log = tmp_path / "blocked.txt"
     (tmp_path / "guard.py").write_text(GUARD)
-    (tmp_path / "probe.py").write_text("import socket\n"
-                                       "socket.create_connection(('example.invalid', 80))\n")
-    r = subprocess.run([sys.executable, "-I", str(tmp_path / "guard.py"),
-                        str(tmp_path / "probe.py")], capture_output=True, text=True,
-                       env={**os.environ, "KEEPFOLD_G23_BLOCKED": str(log)})
+    (tmp_path / "probe.py").write_text(
+        "import socket\nsocket.create_connection(('example.invalid', 80))\n"
+    )
+    r = subprocess.run(
+        [sys.executable, "-I", str(tmp_path / "guard.py"), str(tmp_path / "probe.py")],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "KEEPFOLD_G23_BLOCKED": str(log)},
+    )
     assert r.returncode != 0 and "G23: outbound connection" in r.stderr
     assert log.read_text().split() == ["example.invalid"]
 
@@ -111,12 +115,18 @@ def test_the_app_answers_status_over_loopback(vault, offline):  # noqa: F811
 def test_keepfold_mcp_over_stdio_starts_and_lists_tools(vault, tmp_path):
     (tmp_path / "guard.py").write_text(GUARD)
     log = tmp_path / "blocked.txt"
-    env = {k: v for k, v in os.environ.items()
-           if not k.upper().startswith("CLAUDE") and k.upper() != "PYTHONPATH"}
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.upper().startswith("CLAUDE") and k.upper() != "PYTHONPATH"
+    }
     env["KEEPFOLD_G23_BLOCKED"] = str(log)
     params = StdioServerParameters(
-        command=sys.executable, env=env, cwd=str(tmp_path),
-        args=["-I", str(tmp_path / "guard.py"), str(LAUNCH), "mcp", "--vault", str(vault.root)])
+        command=sys.executable,
+        env=env,
+        cwd=str(tmp_path),
+        args=["-I", str(tmp_path / "guard.py"), str(LAUNCH), "mcp", "--vault", str(vault.root)],
+    )
 
     async def main():
         with anyio.fail_after(90):
@@ -131,8 +141,16 @@ def test_keepfold_mcp_over_stdio_starts_and_lists_tools(vault, tmp_path):
 def test_a_chat_answer_needs_no_model_and_no_network(vault, offline, monkeypatch):  # noqa: F811
     monkeypatch.setattr(semantic, "load_embedder", lambda *a, **k: None)  # no search model
     events: list = []
-    chat.reply(vault, None, "What did I do yesterday?", None, events.append, threading.Event(),
-               chat.get_settings(), today=TODAY)  # runner None: no local model either
+    chat.reply(
+        vault,
+        None,
+        "What did I do yesterday?",
+        None,
+        events.append,
+        threading.Event(),
+        chat.get_settings(),
+        today=TODAY,
+    )  # runner None: no local model either
     assert not [e for e in events if e["t"] == "err"], events
     assert [e["model"] for e in events if e["t"] in ("start", "done")] == ["Keepfold", "Keepfold"]
     assert "".join(e["s"] for e in events if e["t"] == "tok")

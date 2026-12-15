@@ -23,20 +23,41 @@ TL = "Timeline: [[2026-05-01]] · Source: Gemini · Date: 2026-05-05\n\n"
 @pytest.fixture
 def world(root):
     day = (datetime.now(UTC) - timedelta(days=3)).date().isoformat()
-    note(root, "notes/cars.md", "title: Cars\nsummary: car basics\n",
-         BODY.format(t="Cars", tl="", z=""))
+    note(
+        root,
+        "notes/cars.md",
+        "title: Cars\nsummary: car basics\n",
+        BODY.format(t="Cars", tl="", z=""),
+    )
     note(root, "notes/motor.md", "title: Motor\n", BODY.format(t="Motor", tl="", z=" motor"))
-    note(root, "notes/car-playbook.md", 'title: Car playbook\nsummary: how to talk cars\n'
-         'tags: ["playbook"]\n', BODY.format(t="Car playbook", tl="", z=" steps"))
-    note(root, "notes/other-playbook.md", 'title: Other\ntags: playbook\n',
-         BODY.format(t="Other", tl="", z=""))
-    note(root, "resources/gem-cars.md", "title: Gem cars\n",
-         BODY.format(t="Gem", tl=TL, z=" blimp"))
+    note(
+        root,
+        "notes/car-playbook.md",
+        'title: Car playbook\nsummary: how to talk cars\ntags: ["playbook"]\n',
+        BODY.format(t="Car playbook", tl="", z=" steps"),
+    )
+    note(
+        root,
+        "notes/other-playbook.md",
+        "title: Other\ntags: playbook\n",
+        BODY.format(t="Other", tl="", z=""),
+    )
+    note(
+        root, "resources/gem-cars.md", "title: Gem cars\n", BODY.format(t="Gem", tl=TL, z=" blimp")
+    )
     note(root, "resources/book.md", "title: Book\n", BODY.format(t="Book", tl="", z=""))
-    note(root, "decisions/old.md", "title: Car plan\nstatus: superseded\n",
-         BODY.format(t="Car plan", tl="", z=" old"))
-    note(root, "decisions/new.md", "title: Car plan\nstatus: accepted\ndate: 2026-12-01\n",
-         BODY.format(t="Car plan", tl="", z=" new"))
+    note(
+        root,
+        "decisions/old.md",
+        "title: Car plan\nstatus: superseded\n",
+        BODY.format(t="Car plan", tl="", z=" old"),
+    )
+    note(
+        root,
+        "decisions/new.md",
+        "title: Car plan\nstatus: accepted\ndate: 2026-12-01\n",
+        BODY.format(t="Car plan", tl="", z=" new"),
+    )
     note(root, f"journal/{day}.md", f"title: Journal {day}\n", BODY.format(t="J", tl="", z=" car"))
     return root
 
@@ -47,9 +68,11 @@ def _index(root) -> Index:
 
 
 def _recalls(ix, quiet=None):
-    return {(q, chats): semantic.recall(ix, q, FakeEmbed(), limit=8, chats=chats, quiet=quiet)
-            for q in ("automobile car motor", "what is the car plan now", "vehicle")
-            for chats in (False, True)}
+    return {
+        (q, chats): semantic.recall(ix, q, FakeEmbed(), limit=8, chats=chats, quiet=quiet)
+        for q in ("automobile car motor", "what is the car plan now", "vehicle")
+        for chats in (False, True)
+    }
 
 
 @pytest.mark.parametrize("quiet", [None, {"book": 0.5, "gem-cars": 0.0}])
@@ -66,8 +89,12 @@ def test_plain_pages_rank_as_the_full_pass_ranks_them(world, monkeypatch, quiet)
 
 
 def _scan(ix):  # the walk of every page the pool replaced
-    return sorted(i for i, n in ix._notes.items() if n["kind"] == "note" and "playbook" in (
-        t if isinstance(t := n["fields"].get("tags"), list) else [t]))
+    return sorted(
+        i
+        for i, n in ix._notes.items()
+        if n["kind"] == "note"
+        and "playbook" in (t if isinstance(t := n["fields"].get("tags"), list) else [t])
+    )
 
 
 def test_the_pool_follows_a_playbook_added_changed_and_forgotten(world):
@@ -93,8 +120,9 @@ def test_the_playbook_pool_gives_the_scan_of_every_page(world):
     args = (Vault(world), "how do I talk about cars", [], ix._notes, set(), None, [])
     full = prime.playbooks(*args)
     assert full and prime.playbooks(*args, pool=pool) == full
-    assert prime.playbooks(*args[:4], {"car-playbook"}, *args[5:], pool=pool) == \
-        prime.playbooks(*args[:4], {"car-playbook"}, *args[5:])
+    assert prime.playbooks(*args[:4], {"car-playbook"}, *args[5:], pool=pool) == prime.playbooks(
+        *args[:4], {"car-playbook"}, *args[5:]
+    )
 
 
 def test_a_prime_is_the_same_with_the_fast_paths_off(world, monkeypatch):

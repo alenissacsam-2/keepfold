@@ -17,10 +17,27 @@ _V3 = {"hi-roman": hi_roman, "ml-roman": ml_roman}
 
 # shared across forms: ASCII brand, plan and code words
 SHARED = {
-    "laptops": ["Zentra X14", "Orlo Air 13", "Kestrel Pro 15", "Lumio Slate", "Vanta Book 16", "Pyra Go"],
+    "laptops": [
+        "Zentra X14",
+        "Orlo Air 13",
+        "Kestrel Pro 15",
+        "Lumio Slate",
+        "Vanta Book 16",
+        "Pyra Go",
+    ],
     "plans": ["Lumen Plus", "Orbit Lite", "Nova Max", "Pulse Basic", "Terra Flex", "Echo Go"],
-    "words": ["saffron", "tulip", "marigold", "juniper", "cobalt", "amber", "willow", "quartz",
-              "ember", "lagoon"],
+    "words": [
+        "saffron",
+        "tulip",
+        "marigold",
+        "juniper",
+        "cobalt",
+        "amber",
+        "willow",
+        "quartz",
+        "ember",
+        "lagoon",
+    ],
     "shouts": ["OBSIDIAN", "WHISTLE", "CARAVEL", "NIMBUS", "TALLOW", "HORIZON"],
     "projects": ["Lantern", "Tamarind", "Basalt", "Sparrow", "Orchid", "Quill"],
 }

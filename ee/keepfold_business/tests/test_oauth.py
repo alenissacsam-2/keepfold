@@ -44,7 +44,7 @@ def team_cfg():
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    monkeypatch.setattr(local_auth, "SCRYPT_N", 2 ** 10)
+    monkeypatch.setattr(local_auth, "SCRYPT_N", 2**10)
     monkeypatch.setattr(web_auth, "limiter", local_auth.Limiter())
     monkeypatch.setattr(oauth, "fetches", local_auth.Limiter(limit=1000))
     monkeypatch.setattr(oauth, "registers", local_auth.Limiter(limit=1000))
@@ -61,6 +61,7 @@ def docs(monkeypatch):
         if url not in d:
             raise egress.EgressError("URLError")
         return dict(d[url])
+
     monkeypatch.setattr(egress, "fetch", fetch)
     return d
 
@@ -69,8 +70,10 @@ def docs(monkeypatch):
 def team(team_root, team_cfg, https_app):
     st = Store(team_root)
     ids = {"a": user(st, "ann"), "b": user(st, "bob")}
-    keys = {w: local_auth.enroll(st, ids[w], f"{n}@firm.test", PW)["totp_secret"]
-            for w, n in (("a", "ann"), ("b", "bob"))}
+    keys = {
+        w: local_auth.enroll(st, ids[w], f"{n}@firm.test", PW)["totp_secret"]
+        for w, n in (("a", "ann"), ("b", "bob"))
+    }
     hr = spaces.create(team_root, st, "hr", "HR", by=ids["a"])
     space(st, "hr", {ids["a"]: "write"})
     plant(hr, "hr-plan", f"Plan {HR_WORD}", f"The {HR_WORD} plan body", "hr summary")
@@ -79,6 +82,7 @@ def team(team_root, team_cfg, https_app):
 
     class T:
         pass
+
     t = T()
     t.root, t.st, t.ids, t.keys, t.signins = team_root, st, ids, keys, {}
     routes, jobs = server.collect(team_root, team_cfg)
@@ -91,17 +95,24 @@ def team(team_root, team_cfg, https_app):
 def default_app(root):
     """The app with team.yaml's defaults: zero egress on, registration off."""
     cfg = TeamConfig(hosts=("team.test",))
-    with TestClient(server.build_app(root, cfg, *server.collect(root, cfg)),
-                    base_url=ORIGIN) as c:
+    with TestClient(server.build_app(root, cfg, *server.collect(root, cfg)), base_url=ORIGIN) as c:
         yield c
 
 
 def authorize(t, client_id=DOC, verifier=None, redirect=CB, **extra):
-    q = {"response_type": "code", "client_id": client_id, "redirect_uri": redirect,
-         "code_challenge": oauth.s256(verifier or secrets.token_urlsafe(48)),
-         "code_challenge_method": "S256", "state": "st-1", "resource": f"{ORIGIN}/mcp", **extra}
-    return t.client.get("/authorize", params={k: v for k, v in q.items() if v is not None},
-                        follow_redirects=False)
+    q = {
+        "response_type": "code",
+        "client_id": client_id,
+        "redirect_uri": redirect,
+        "code_challenge": oauth.s256(verifier or secrets.token_urlsafe(48)),
+        "code_challenge_method": "S256",
+        "state": "st-1",
+        "resource": f"{ORIGIN}/mcp",
+        **extra,
+    }
+    return t.client.get(
+        "/authorize", params={k: v for k, v in q.items() if v is not None}, follow_redirects=False
+    )
 
 
 def sign_in(t, who, nxt=None):
@@ -110,10 +121,16 @@ def sign_in(t, who, nxt=None):
     t.client.cookies.clear()
     n = t.signins[who] = t.signins.get(who, -1) + 1
     name = {"a": "ann", "b": "bob"}[who]
-    return t.client.post("/auth/login", json={
-        "email": f"{name}@firm.test", "password": PW, "next": nxt,
-        "code": local_auth.totp(t.keys[who], time.time() + 30 * (-1, 0, 1)[n])},
-        headers={"Origin": ORIGIN})
+    return t.client.post(
+        "/auth/login",
+        json={
+            "email": f"{name}@firm.test",
+            "password": PW,
+            "next": nxt,
+            "code": local_auth.totp(t.keys[who], time.time() + 30 * (-1, 0, 1)[n]),
+        },
+        headers={"Origin": ORIGIN},
+    )
 
 
 def rid_of(location: str) -> str:
@@ -124,19 +141,29 @@ def consent(t, rid, allow=True):
     """The consent view's two calls: what is asking, then Allow (or Deny) with the CSRF token."""
     p = t.client.get("/oauth/pending", params={"id": rid})
     assert p.status_code == 200, p.text
-    return p.json(), t.client.post("/oauth/approve", json={"id": rid, "allow": allow}, headers={
-        "Origin": ORIGIN, "X-Keepfold-CSRF": p.json()["csrf"]})
+    return p.json(), t.client.post(
+        "/oauth/approve",
+        json={"id": rid, "allow": allow},
+        headers={"Origin": ORIGIN, "X-Keepfold-CSRF": p.json()["csrf"]},
+    )
 
 
 def token(t, code, verifier, client_id=DOC, redirect=CB, **extra):
-    data = {"grant_type": "authorization_code", "code": code, "redirect_uri": redirect,
-            "client_id": client_id, "code_verifier": verifier, **extra}
+    data = {
+        "grant_type": "authorization_code",
+        "code": code,
+        "redirect_uri": redirect,
+        "client_id": client_id,
+        "code_verifier": verifier,
+        **extra,
+    }
     return t.client.post("/token", data={k: v for k, v in data.items() if v is not None})
 
 
 def refresh(t, raw, client_id=DOC):
-    return t.client.post("/token", data={"grant_type": "refresh_token", "refresh_token": raw,
-                                         "client_id": client_id})
+    return t.client.post(
+        "/token", data={"grant_type": "refresh_token", "refresh_token": raw, "client_id": client_id}
+    )
 
 
 def browser_sign_in(t, who="a", client_id=DOC, **extra):
@@ -167,6 +194,7 @@ def actions(root) -> list[str]:
 
 # ---- the whole flow ------------------------------------------------------------------------------
 
+
 def test_an_app_signs_in_by_browser_and_calls_a_tool(team, docs):
     t = team
     # 1. /mcp with nothing names its protected resource metadata (RFC 9728)
@@ -186,8 +214,9 @@ def test_an_app_signs_in_by_browser_and_calls_a_tool(team, docs):
     verifier = secrets.token_urlsafe(48)
     r = authorize(t, DOC, verifier)
     assert r.status_code == 302 and r.headers["location"].startswith("/oauth/consent?id=")
-    assert docs["seen"] == [(DOC, {"zero_egress": False, "public_only": True,
-                                   "max_bytes": oauth.DOC_MAX})]
+    assert docs["seen"] == [
+        (DOC, {"zero_egress": False, "public_only": True, "max_bytes": oauth.DOC_MAX})
+    ]
     loc = r.headers["location"]
     page = t.client.get(loc)
     assert page.status_code == 200 and 'id="consent"' in page.text
@@ -233,6 +262,7 @@ def test_only_hashes_are_stored(team):
 
 # ---- refusals ------------------------------------------------------------------------------------
 
+
 def test_a_wrong_redirect_uri_is_refused(team):
     r = authorize(team, redirect="http://127.0.0.1:9/evil")
     assert r.status_code == 400 and r.json()["error"] == "invalid_request"
@@ -251,8 +281,11 @@ def test_a_missing_or_wrong_pkce_verifier_is_refused(team):
     r = token(team, q["code"][0], secrets.token_urlsafe(48))
     assert r.status_code == 400 and r.json()["error"] == "invalid_grant"
     assert token(team, q["code"][0], verifier).status_code == 200  # the right one still works
-    for extra in ({"code_challenge": None}, {"code_challenge_method": None},
-                  {"code_challenge_method": "plain"}):
+    for extra in (
+        {"code_challenge": None},
+        {"code_challenge_method": None},
+        {"code_challenge_method": "plain"},
+    ):
         r = authorize(team, **extra)  # a 400 page: the browser is not sent back to the app
         assert r.status_code == 400 and r.json()["error"] == "invalid_request", extra
         assert "location" not in r.headers
@@ -277,8 +310,11 @@ def test_a_consent_request_works_once_and_deny_tells_the_app(team):
     assert q == {"error": ["access_denied"], "state": ["st-1"], "iss": [ORIGIN]}
     assert team.client.get("/oauth/pending", params={"id": rid_of(loc)}).status_code == 404
     csrf = sign_in(team, "a").json()["csrf"]
-    r = team.client.post("/oauth/approve", json={"id": rid_of(loc), "allow": True},
-                         headers={"Origin": ORIGIN, "X-Keepfold-CSRF": csrf})
+    r = team.client.post(
+        "/oauth/approve",
+        json={"id": rid_of(loc), "allow": True},
+        headers={"Origin": ORIGIN, "X-Keepfold-CSRF": csrf},
+    )
     assert r.status_code == 404 and team.st.tokens_list() == []
     assert "oauth.deny" in actions(team.root)
 
@@ -286,8 +322,9 @@ def test_a_consent_request_works_once_and_deny_tells_the_app(team):
 def test_approve_needs_the_csrf_token(team):
     loc = authorize(team).headers["location"]
     sign_in(team, "a", loc)
-    r = team.client.post("/oauth/approve", json={"id": rid_of(loc), "allow": True},
-                         headers={"Origin": ORIGIN})
+    r = team.client.post(
+        "/oauth/approve", json={"id": rid_of(loc), "allow": True}, headers={"Origin": ORIGIN}
+    )
     assert r.status_code == 403
 
 
@@ -297,8 +334,11 @@ def test_a_client_metadata_document_must_name_itself_and_the_redirect(team, docs
     assert authorize(team, other).status_code == 400
     docs[other] = {"client_id": other, "redirect_uris": ["javascript:alert(1)"]}
     assert authorize(team, other, redirect="javascript:alert(1)").status_code == 400
-    docs[other] = {"client_id": other, "redirect_uris": [CB],
-                   "token_endpoint_auth_method": "private_key_jwt"}
+    docs[other] = {
+        "client_id": other,
+        "redirect_uris": [CB],
+        "token_endpoint_auth_method": "private_key_jwt",
+    }
     assert authorize(team, other).status_code == 400
     assert authorize(team, "https://app.example/missing.json").status_code == 400
     for bad in ("http://app.example/c.json", "https://app.example/", "https://app.example"):
@@ -316,6 +356,7 @@ def test_document_fetches_are_limited_per_address(team, docs, monkeypatch):
 
 def test_at_most_four_documents_are_fetched_at_once(team, monkeypatch):
     import threading
+
     lock, now_in, peak = threading.Lock(), [0], [0]
 
     def slow(url, **kw):
@@ -326,10 +367,12 @@ def test_at_most_four_documents_are_fetched_at_once(team, monkeypatch):
         with lock:
             now_in[0] -= 1
         return {"client_id": DOC, "redirect_uris": [CB]}
+
     monkeypatch.setattr(egress, "fetch", slow)
     got: list[int] = []
-    threads = [threading.Thread(target=lambda: got.append(authorize(team).status_code))
-               for _ in range(10)]
+    threads = [
+        threading.Thread(target=lambda: got.append(authorize(team).status_code)) for _ in range(10)
+    ]
     for th in threads:
         th.start()
     for th in threads:
@@ -341,8 +384,12 @@ def test_a_loopback_redirect_matches_on_any_port_only(team, docs):
     port = "http://127.0.0.1:50000/callback"  # the doc names :33418; a native app gets a free port
     verifier, q = browser_sign_in(team, redirect=port)
     assert token(team, q["code"][0], verifier, redirect=port).status_code == 200
-    for bad in ("http://127.0.0.1:50000/other", "http://localhost:50000/callback",
-                "https://127.0.0.1:50000/callback", "http://127.0.0.1:50000/callback?x=1"):
+    for bad in (
+        "http://127.0.0.1:50000/other",
+        "http://localhost:50000/callback",
+        "https://127.0.0.1:50000/callback",
+        "http://127.0.0.1:50000/callback?x=1",
+    ):
         assert authorize(team, redirect=bad).status_code == 400, bad
 
 
@@ -364,8 +411,10 @@ def test_the_consent_view_shows_a_clean_name_and_a_punycode_host(team, docs):
 
 def test_registration_limits_uris_and_calls(team, monkeypatch):
     def reg(uris):
-        return team.client.post("/register", json={"redirect_uris": uris,
-                                                   "application_type": "native"})
+        return team.client.post(
+            "/register", json={"redirect_uris": uris, "application_type": "native"}
+        )
+
     assert reg([f"https://a.example/{i}" for i in range(oauth.MAX_URIS + 1)]).status_code == 400
     assert reg(["https://a.example/" + "x" * oauth.MAX_URI]).status_code == 400
     monkeypatch.setattr(oauth, "registers", local_auth.Limiter(limit=1))
@@ -384,8 +433,10 @@ def test_the_verifier_cache_starts_over_when_full(team):
 def test_a_sign_in_ends_after_token_ttl_days_however_often_it_refreshes(team):
     tok = app_tokens(team)
     with team.st.tx() as con:
-        con.execute("UPDATE oauth_codes SET data=json_set(data, '$.since', "
-                    "'2000-01-01T00:00:00+00:00') WHERE kind='refresh'")
+        con.execute(
+            "UPDATE oauth_codes SET data=json_set(data, '$.since', "
+            "'2000-01-01T00:00:00+00:00') WHERE kind='refresh'"
+        )
     r = refresh(team, tok["refresh_token"])
     assert r.status_code == 400 and "too old" in r.json()["error_description"]
 
@@ -396,8 +447,10 @@ def test_approve_grant_and_failures_are_audited_with_the_address(team):
         assert token(team, q["code"][0], secrets.token_urlsafe(48)).status_code == 400
     assert token(team, q["code"][0], verifier).status_code == 200
     audit.flush(team.root)
-    by = {a: audit.rows(team.root, {"action": a}) for a in ("oauth.approve", "oauth.fail",
-                                                            "oauth.grant")}
+    by = {
+        a: audit.rows(team.root, {"action": a})
+        for a in ("oauth.approve", "oauth.fail", "oauth.grant")
+    }
     assert [len(by[a]) for a in by] == [1, 1, 1]
     assert by["oauth.fail"][0]["meta"]["why"] == "pkce"
     assert all(rows[0]["meta"]["ip"] == "testclient" for rows in by.values())
@@ -405,12 +458,22 @@ def test_approve_grant_and_failures_are_audited_with_the_address(team):
 
 def test_dynamic_registration_needs_application_type_and_safe_redirects(team):
     def reg(uri, app="native"):
-        return team.client.post("/register", json={
-            "redirect_uris": [uri], "client_name": "Old App", **({"application_type": app}
-                                                                 if app else {})})
+        return team.client.post(
+            "/register",
+            json={
+                "redirect_uris": [uri],
+                "client_name": "Old App",
+                **({"application_type": app} if app else {}),
+            },
+        )
+
     assert reg(CB, None).json()["error"] == "invalid_client_metadata"
-    for bad in ("javascript:alert(1)", "data:text/html,x", "http://evil.example/cb",
-                "https://ok.example/cb#frag"):
+    for bad in (
+        "javascript:alert(1)",
+        "data:text/html,x",
+        "http://evil.example/cb",
+        "https://ok.example/cb#frag",
+    ):
         assert reg(bad).status_code == 400, bad
     assert reg("http://127.0.0.1:5000/cb", "web").status_code == 400  # web: https only
     assert reg("cursor://anysphere.cursor-retrieval/oauth/callback").status_code == 400
@@ -425,12 +488,19 @@ def test_dynamic_registration_needs_application_type_and_safe_redirects(team):
 
 def test_the_defaults_fetch_nothing_and_register_nothing(team_root, docs):
     with default_app(team_root) as c:
-        assert c.post("/register", json={"redirect_uris": [CB],
-                                         "application_type": "native"}).status_code == 404
+        assert (
+            c.post(
+                "/register", json={"redirect_uris": [CB], "application_type": "native"}
+            ).status_code
+            == 404
+        )
         asm = c.get("/.well-known/oauth-authorization-server").json()
         assert "registration_endpoint" not in asm
-        r = c.get("/authorize", params={"client_id": DOC, "redirect_uri": CB,
-                                        "response_type": "code"}, follow_redirects=False)
+        r = c.get(
+            "/authorize",
+            params={"client_id": DOC, "redirect_uri": CB, "response_type": "code"},
+            follow_redirects=False,
+        )
         assert r.status_code == 400 and "zero_egress" in r.json()["error_description"]
     assert docs["seen"] == []  # zero egress: the document is never fetched
 
@@ -438,6 +508,7 @@ def test_the_defaults_fetch_nothing_and_register_nothing(team_root, docs):
 @pytest.mark.parametrize("key", ["oauth_dcr", "zero_egress"])
 def test_security_switches_must_be_real_booleans(key):
     from keepfold_business import config as cfgmod
+
     assert getattr(cfgmod.from_dict({key: True}), key) is True
     assert getattr(cfgmod.from_dict({key: False}), key) is False
     for bad in ("fasle", "false", 1, None):
@@ -454,8 +525,14 @@ def test_a_token_is_bound_to_its_resource(team):
     assert mcp(team, tok["access_token"])[0] == 401
     # and an app's token is no good at the prompt-hook relay, which is not /mcp
     tok = app_tokens(team)
-    r = team.client.post(mcp_mount.HOOK_PATH, content="{}", headers={
-        "Authorization": f"Bearer {tok['access_token']}", "Content-Type": "application/json"})
+    r = team.client.post(
+        mcp_mount.HOOK_PATH,
+        content="{}",
+        headers={
+            "Authorization": f"Bearer {tok['access_token']}",
+            "Content-Type": "application/json",
+        },
+    )
     assert r.status_code == 401
     # a /token request naming another resource than the code's
     verifier, q = browser_sign_in(team)
@@ -464,10 +541,18 @@ def test_a_token_is_bound_to_its_resource(team):
 
 
 def test_cors_only_where_a_browser_app_needs_it(team):
-    pre = {"Origin": "https://inspector.example", "Access-Control-Request-Method": "POST",
-           "Access-Control-Request-Headers": "content-type"}
-    for path in ("/token", "/revoke", "/register", "/.well-known/oauth-authorization-server",
-                 "/.well-known/oauth-protected-resource/mcp"):
+    pre = {
+        "Origin": "https://inspector.example",
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "content-type",
+    }
+    for path in (
+        "/token",
+        "/revoke",
+        "/register",
+        "/.well-known/oauth-authorization-server",
+        "/.well-known/oauth-protected-resource/mcp",
+    ):
         r = team.client.options(path, headers=pre)
         assert r.status_code == 200, path
         assert r.headers["access-control-allow-origin"] == "*", path
@@ -477,24 +562,40 @@ def test_cors_only_where_a_browser_app_needs_it(team):
     # the session-bound and navigation routes carry no CORS header, preflight or not
     loc = authorize(team).headers["location"]
     sign_in(team, "a", loc)
-    p = team.client.get("/oauth/pending", params={"id": rid_of(loc)},
-                        headers={"Origin": "https://inspector.example"})
-    r = team.client.post("/oauth/approve", json={"id": rid_of(loc), "allow": True}, headers={
-        "Origin": ORIGIN, "X-Keepfold-CSRF": p.json()["csrf"]})
+    p = team.client.get(
+        "/oauth/pending",
+        params={"id": rid_of(loc)},
+        headers={"Origin": "https://inspector.example"},
+    )
+    r = team.client.post(
+        "/oauth/approve",
+        json={"id": rid_of(loc), "allow": True},
+        headers={"Origin": ORIGIN, "X-Keepfold-CSRF": p.json()["csrf"]},
+    )
     assert r.status_code == 200
-    for got in (p, r, authorize(team), team.client.options("/oauth/approve", headers=pre),
-                team.client.post("/mcp", content="{}", headers={"Origin": "https://x.example"}),
-                team.client.get("/login", headers={"Origin": "https://x.example"})):
+    for got in (
+        p,
+        r,
+        authorize(team),
+        team.client.options("/oauth/approve", headers=pre),
+        team.client.post("/mcp", content="{}", headers={"Origin": "https://x.example"}),
+        team.client.get("/login", headers={"Origin": "https://x.example"}),
+    ):
         assert "access-control-allow-origin" not in got.headers
 
 
 def test_next_after_sign_in_is_only_a_consent_view(team):
-    for who, bad in (("a", "https://evil.example/"), ("a", "//evil.example"),
-                     ("b", "/oauth/consent?id=x"), ("b", "/team/x")):
+    for who, bad in (
+        ("a", "https://evil.example/"),
+        ("a", "//evil.example"),
+        ("b", "/oauth/consent?id=x"),
+        ("b", "/team/x"),
+    ):
         assert sign_in(team, who, bad).json()["next"] == web_auth.HOME
 
 
 # ---- refresh, revoke, kill switch ----------------------------------------------------------------
+
 
 def test_refresh_rotates_both_tokens_on_one_row(team):
     tok = app_tokens(team)
@@ -543,14 +644,24 @@ def test_revoke_from_the_cli_or_the_app_ends_it(team):
     assert mcp(team, tok["access_token"])[0] == 401
     assert refresh(team, tok["refresh_token"]).status_code == 400
     tok = app_tokens(team)  # RFC 7009 /revoke from the app itself
-    assert team.client.post("/revoke", data={"token": tok["access_token"],
-                                             "client_id": "someone-else"}).status_code == 200
+    assert (
+        team.client.post(
+            "/revoke", data={"token": tok["access_token"], "client_id": "someone-else"}
+        ).status_code
+        == 200
+    )
     assert mcp(team, tok["access_token"])[0] == 200  # another client cannot revoke it
-    assert team.client.post("/revoke", data={"token": tok["refresh_token"],
-                                             "client_id": DOC}).status_code == 200
+    assert (
+        team.client.post(
+            "/revoke", data={"token": tok["refresh_token"], "client_id": DOC}
+        ).status_code
+        == 200
+    )
     assert mcp(team, tok["access_token"])[0] == 401
     assert sorted(r["via"] for r in audit.rows(team.root, {"action": "token.revoke"})) == [
-        "cli", "oauth"]
+        "cli",
+        "oauth",
+    ]
 
 
 def test_the_kill_switch_refuses_the_token_and_its_refresh(team):
@@ -595,13 +706,16 @@ def test_an_old_team_db_gets_the_resource_column(tmp_path):
     import sqlite3
 
     from keepfold_business import store as storemod
+
     root = tmp_path / "old"
     (root / "server").mkdir(parents=True)
     with sqlite3.connect(db_path(root)) as con:
-        con.execute("CREATE TABLE tokens (id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, "
-                    "user_id TEXT NOT NULL, label TEXT NOT NULL, created_at TEXT NOT NULL, "
-                    "created_by TEXT NOT NULL, expires_at TEXT NOT NULL, last_used_at TEXT, "
-                    "revoked_at TEXT, revoked_by TEXT)")
+        con.execute(
+            "CREATE TABLE tokens (id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, "
+            "user_id TEXT NOT NULL, label TEXT NOT NULL, created_at TEXT NOT NULL, "
+            "created_by TEXT NOT NULL, expires_at TEXT NOT NULL, last_used_at TEXT, "
+            "revoked_at TEXT, revoked_by TEXT)"
+        )
     storemod._READY.discard(db_path(root))
     Store(root).tokens_list()
     with sqlite3.connect(db_path(root)) as con:

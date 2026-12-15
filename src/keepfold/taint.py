@@ -28,7 +28,8 @@ MARKER = ".keepfold/taint"
 # matcher skips the same names (tests/test_taint.py checks they agree); this is the backstop.
 EXCLUDED = re.compile(
     r"^mcp__(keepfold|plugin_keepfold_keepfold|ccd_[^_]*|visualize|scheduled-tasks|"
-    r"savvy-progress)__")
+    r"savvy-progress)__"
+)
 # R7: Keepfold's own tools as Gemini CLI names them (`mcp_<server>_<tool>`); its AfterTool hook's
 # matcher skips them too. Codex CLI names MCP tools as Claude Code does (EXCLUDED covers it).
 GEMINI_OWN = re.compile(r"^mcp_keepfold_")
@@ -53,12 +54,14 @@ def pinned(data: dict):
         _PINNED.reset(token)
 
 
-CONFIG_FIX = ("Fix that line (the file is YAML: `key: value` lines), or delete the file to start "
-              "from the defaults. Deleting forgets every setting in it: the vault folder, the "
-              "excluded folders, the browsing choices and the chat import switch; then set "
-              "Keepfold up again (the app's Setup, or `keepfold setup`), pick the same vault "
-              "folder and add your exclusions back. Until then every folder counts as excluded "
-              "and the chat and browsing imports are off.")
+CONFIG_FIX = (
+    "Fix that line (the file is YAML: `key: value` lines), or delete the file to start "
+    "from the defaults. Deleting forgets every setting in it: the vault folder, the "
+    "excluded folders, the browsing choices and the chat import switch; then set "
+    "Keepfold up again (the app's Setup, or `keepfold setup`), pick the same vault "
+    "folder and add your exclusions back. Until then every folder counts as excluded "
+    "and the chat and browsing imports are off."
+)
 
 
 def _unreadable(path: Path, e: Exception) -> str:
@@ -73,6 +76,7 @@ def _read_text(path: Path) -> str:
     """The file's text. A PermissionError (Windows, while write_config's os.replace holds the
     file) is retried twice before it counts as unreadable."""
     import time
+
     for wait in (0.05, 0.2):
         try:
             return path.read_text(encoding="utf-8")
@@ -86,6 +90,7 @@ def _read() -> tuple[dict, str | None]:
     is missing. `pinned`'s dict within that block."""
     if (p := _PINNED.get()) is not None:
         import copy
+
         return copy.deepcopy(p), None
     return _load(_config_path())
 
@@ -93,6 +98,7 @@ def _read() -> tuple[dict, str | None]:
 def _load(path: Path) -> tuple[dict, str | None]:
     """`_read`'s answer for the file at `path` (the config, or its .bak)."""
     from ruamel.yaml import YAML, YAMLError  # keepfold.vault loads it anyway
+
     try:
         data = YAML(typ="safe").load(_read_text(path)) or {}
     except FileNotFoundError:
@@ -147,8 +153,12 @@ def check_config(what: str) -> None:
     user excluded."""
     if err := config_error():
         from keepfold.vault import VaultError
-        raise VaultError("invalid_argument", f"{err}, so {what} is off until it is fixed; the "
-                         "app's Status page and `keepfold doctor` say how.")
+
+        raise VaultError(
+            "invalid_argument",
+            f"{err}, so {what} is off until it is fixed; the "
+            "app's Status page and `keepfold doctor` say how.",
+        )
 
 
 CONFIG_VERSION = 1  # the `version:` this Keepfold writes; a higher one is a newer Keepfold's
@@ -177,8 +187,11 @@ def _config_lock():
             except OSError:
                 pass  # gone, or never creatable (R2-5): wait out the deadline, never spin
             if time.monotonic() >= deadline:
-                why = ("is held by another Keepfold process" if lock.exists()
-                       else f"cannot be created ({e.strerror or e})")
+                why = (
+                    "is held by another Keepfold process"
+                    if lock.exists()
+                    else f"cannot be created ({e.strerror or e})"
+                )
                 raise VaultError("vault_locked", f"{lock} {why}; try again in a moment.") from None
             time.sleep(0.05)
     try:
@@ -218,20 +231,28 @@ def write_config(data: dict | Callable[[dict], dict]) -> Path:
         except FileNotFoundError:
             text, old = "", {}
         except (OSError, ValueError, YAMLError) as e:
-            raise VaultError("invalid_argument", f"{_unreadable(path, e)}; fix it (UTF-8 YAML "
-                             "with key: value lines) or delete it, then try again.") from e
+            raise VaultError(
+                "invalid_argument",
+                f"{_unreadable(path, e)}; fix it (UTF-8 YAML "
+                "with key: value lines) or delete it, then try again.",
+            ) from e
         if not isinstance(old, dict):
-            raise VaultError("invalid_argument", f"{path} is not a key: value mapping; fix it "
-                             "or delete it, then try again.")
+            raise VaultError(
+                "invalid_argument",
+                f"{path} is not a key: value mapping; fix it or delete it, then try again.",
+            )
         # a copy: a function that edits a sub-dict in place must not make `new == old`
         new = {**old, **(data(copy.deepcopy(old)) if callable(data) else data)}
         if new == old:
             return path
         v = new.get("version")
         if isinstance(v, int) and not isinstance(v, bool) and v > CONFIG_VERSION:
-            raise VaultError("invalid_argument", f"{path} says version {v}, newer than this "
-                             f"Keepfold understands ({CONFIG_VERSION}); update Keepfold. The "
-                             "file was left as it is.")
+            raise VaultError(
+                "invalid_argument",
+                f"{path} says version {v}, newer than this "
+                f"Keepfold understands ({CONFIG_VERSION}); update Keepfold. The "
+                "file was left as it is.",
+            )
         if text.strip():  # it parsed: keep it as the last good copy before it is replaced
             try:
                 atomic.replace(_backup_path(), text, newline=None)
@@ -246,8 +267,12 @@ def write_config(data: dict | Callable[[dict], dict]) -> Path:
 def restorable() -> bool:
     """True while the config cannot be read and config.yaml.bak can: a restore is on offer."""
     bak = _backup_path()
-    return (_PINNED.get() is None and config_error() is not None and bak.is_file()
-            and _load(bak)[1] is None)
+    return (
+        _PINNED.get() is None
+        and config_error() is not None
+        and bak.is_file()
+        and _load(bak)[1] is None
+    )
 
 
 def restore_config() -> Path:
@@ -261,15 +286,19 @@ def restore_config() -> Path:
     path, bak = _config_path(), _backup_path()
     with _config_lock():
         if config_error() is None:
-            raise VaultError("invalid_argument", f"{path} can be read, so there is nothing to "
-                             "restore.")
+            raise VaultError(
+                "invalid_argument", f"{path} can be read, so there is nothing to restore."
+            )
         try:
             text = bak.read_text(encoding="utf-8")
         except OSError:
             text = ""
         if not text.strip() or _load(bak)[1] is not None:
-            raise VaultError("invalid_argument", f"There is no readable last good copy "
-                             f"({bak.name}) to restore; fix {path.name} by hand, or delete it.")
+            raise VaultError(
+                "invalid_argument",
+                f"There is no readable last good copy "
+                f"({bak.name}) to restore; fix {path.name} by hand, or delete it.",
+            )
         atomic.replace(path, text, newline=None)
     return path
 
@@ -310,21 +339,30 @@ def _known_keys() -> frozenset[str]:
     for f in files:
         try:
             tree = ast.parse(f.read_text(encoding="utf-8"))
-        except (OSError, SyntaxError, ValueError):
+        except OSError, SyntaxError, ValueError:
             continue
         for n in ast.walk(tree):
-            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and \
-                    n.func.attr == "get" and n.args and configish(n.func.value):
+            if (
+                isinstance(n, ast.Call)
+                and isinstance(n.func, ast.Attribute)
+                and n.func.attr == "get"
+                and n.args
+                and configish(n.func.value)
+            ):
                 keys.add(lit(n.args[0]) or "")
             elif isinstance(n, ast.Subscript) and configish(n.value):
                 keys.add(lit(n.slice) or "")
-            elif isinstance(n, ast.Call) and (getattr(n.func, "attr", None) or getattr(
-                    n.func, "id", None)) in ("write_config", "_write_config"):
+            elif isinstance(n, ast.Call) and (
+                getattr(n.func, "attr", None) or getattr(n.func, "id", None)
+            ) in ("write_config", "_write_config"):
                 keys.update(k.arg for k in n.keywords if k.arg)
                 if n.args and isinstance(n.args[0], ast.Dict):
                     keys.update(lit(k) or "" for k in n.args[0].keys)
-                elif n.args and isinstance(n.args[0], ast.Lambda) and isinstance(
-                        n.args[0].body, ast.Dict):
+                elif (
+                    n.args
+                    and isinstance(n.args[0], ast.Lambda)
+                    and isinstance(n.args[0].body, ast.Dict)
+                ):
                     keys.update(lit(k) or "" for k in n.args[0].body.keys)
     # rerank: the reranker's switch, removed in 0.9.0; an old config keeps it, ignored, not a typo
     return frozenset(keys - {""}) | {"version", "rerank"}
@@ -333,6 +371,7 @@ def _known_keys() -> frozenset[str]:
 def _same_dir(a, b) -> bool:
     def norm(p):
         return os.path.normcase(str(Path(p).expanduser().resolve()))
+
     return norm(a) == norm(b)
 
 
@@ -388,14 +427,18 @@ NETWORK = re.compile(
     r"git\s+(push|pull|fetch|clone|ls-remote|submodule)|"
     r"(pip3?|npm|pnpm|yarn|bun|gem|cargo|go|conda|mamba)\s+(install|add|i|get|update|upgrade)|"
     r"uv\s+(add|sync|lock|tool\s+install)|urllib|httpx|requests\.(get|post|head)|Net\.WebClient|"
-    r"HttpClient)(?![\w-])|(https?|ftp)://", re.I)
+    r"HttpClient)(?![\w-])|(https?|ftp)://",
+    re.I,
+)
 
 
 def _inside(path: str, dirs: tuple) -> bool:
     """`path` (relative to the first of `dirs`) lies in one of `dirs`, by whole components and
     case-insensitively on Windows; symlinks resolved."""
+
     def norm(p) -> Path:
         return Path(os.path.normcase(str(Path(p).expanduser().resolve())))
+
     p = norm(Path(dirs[0]) / path)  # an absolute `path` ignores the base
     return any(d and (p == (n := norm(d)) or n in p.parents) for d in dirs)
 
@@ -407,8 +450,11 @@ def _exposes(tool: str, hook: dict) -> bool:
     args = hook.get("tool_input") if isinstance(hook.get("tool_input"), dict) else {}
     if tool == "Read":
         path, cwd = args.get("file_path"), hook.get("cwd")
-        return not (isinstance(path, str) and path.strip() and _inside(
-            path, session_dirs(cwd if isinstance(cwd, str) and cwd else None)))
+        return not (
+            isinstance(path, str)
+            and path.strip()
+            and _inside(path, session_dirs(cwd if isinstance(cwd, str) and cwd else None))
+        )
     if tool in ("Bash", "PowerShell"):
         cmd = args.get("command")
         return not isinstance(cmd, str) or NETWORK.search(cmd) is not None
@@ -421,8 +467,14 @@ def _exposing(raw: str) -> tuple[str, dict] | None:
     JSON."""
     hook = json.loads(raw)
     tool = hook.get("tool_name") if isinstance(hook, dict) else None
-    if not isinstance(tool, str) or not tool or EXCLUDED.match(tool) or GEMINI_OWN.match(
-            tool) or not _exposes(tool, hook) or _marked(hook.get("session_id")):
+    if (
+        not isinstance(tool, str)
+        or not tool
+        or EXCLUDED.match(tool)
+        or GEMINI_OWN.match(tool)
+        or not _exposes(tool, hook)
+        or _marked(hook.get("session_id"))
+    ):
         return None
     return tool, hook
 
@@ -430,8 +482,7 @@ def _exposing(raw: str) -> tuple[str, dict] | None:
 REFRESH_S = 300  # an exposed session rewrites its marker at most this often (SEC8 round 2)
 # config.yaml's top-level `vault:` value, block (`vault: X:/V`) or flow (`{exclude: [], vault:
 # X:/V}`, which write_config's dump gives a config of scalars and lists), plain or quoted
-VAULT_LINE = re.compile(r"(?:^|[{,]\s*)vault:[ \t]*(['\"]?)([^'\"\n,{}]+?)\1[ \t]*(?:[,}]|$)",
-                        re.M)
+VAULT_LINE = re.compile(r"(?:^|[{,]\s*)vault:[ \t]*(['\"]?)([^'\"\n,{}]+?)\1[ \t]*(?:[,}]|$)", re.M)
 
 
 def _marked(sid) -> bool:
@@ -445,16 +496,18 @@ def _marked(sid) -> bool:
         return False
     try:
         m = VAULT_LINE.search(_config_path().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         m = None
     root = m[2] if m else os.environ.get("KEEPFOLD_VAULT")
     if not root:
         return False
     p = Path(root) / MARKER
     try:
-        return (time.time() - p.stat().st_mtime < REFRESH_S
-                and json.loads(p.read_text(encoding="utf-8")).get("session_id") == sid[:200])
-    except (OSError, ValueError, AttributeError):  # missing, half-written or not a dict
+        return (
+            time.time() - p.stat().st_mtime < REFRESH_S
+            and json.loads(p.read_text(encoding="utf-8")).get("session_id") == sid[:200]
+        )
+    except OSError, ValueError, AttributeError:  # missing, half-written or not a dict
         return False
 
 
@@ -469,13 +522,23 @@ def run(raw: str) -> bool:
         if root is None or not root.is_dir():
             return False
         from keepfold.vault import Vault
+
         sid = hook.get("session_id")
-        Vault(root).write_text(root / MARKER, json.dumps(
-            {"ts": time.time(), "tool_name": tool[:200],
-             "session_id": sid[:200] if isinstance(sid, str) else None}) + "\n")
+        Vault(root).write_text(
+            root / MARKER,
+            json.dumps(
+                {
+                    "ts": time.time(),
+                    "tool_name": tool[:200],
+                    "session_id": sid[:200] if isinstance(sid, str) else None,
+                }
+            )
+            + "\n",
+        )
         return True
     except Exception as e:  # noqa: BLE001  (garbage stdin, a busy lock, a secret-scan refusal)
         from keepfold import crashlog  # G04
+
         crashlog.record("taint", e)
         return False
 
@@ -511,6 +574,7 @@ def main() -> None:
             return  # waits for the next call that does more
     cap_blas()
     from keepfold import migrate  # first: ~/.cortex moves before anything reads the home
+
     if (code := migrate.at_start(sys.argv)) is not None:
         raise SystemExit(code)
     # R7: `--client codex|gemini` (keepfold.app.targets writes it into those apps' hooks)
@@ -526,26 +590,36 @@ def main() -> None:
                     read_stdin()  # no business package: nothing to prime from, and no split
             except Exception as e:  # noqa: BLE001  (a hook never fails the chat)
                 from keepfold import crashlog  # G04
+
                 crashlog.record("prime_hook", e)
             return
         from keepfold import brain_client
+
         raw, pending = read_stdin(), None
         start = time.monotonic()
         out = brain_client.prime(raw, client or "claude-code")  # D12 B2: the running app first
         cold = out is None  # no app to ask, or it refused before acting: the cold path
         if cold:
             from keepfold import logwriter, prime_hook
+
             logwriter.EXIT_S = 1.0  # its X-ray rows wait at most this at exit, after the answer
-            out, pending = prime_hook.answer(raw, *([client] if client else []), budget=max(
-                prime_hook.BUDGET - (time.monotonic() - start), 0.5))
+            out, pending = prime_hook.answer(
+                raw,
+                *([client] if client else []),
+                budget=max(prime_hook.BUDGET - (time.monotonic() - start), 0.5),
+            )
         if out:
             sys.stdout.write(out)
         if cold:
             sys.stdout.flush()  # the answer first: the ring row never delays it
             late = pending is not None and pending.is_alive()
-            prime_hook.ring_add(prime_hook.root_for(), {
-                "c": "cold-late" if late else "cold",
-                "ms": round((time.monotonic() - start) * 1000)})
+            prime_hook.ring_add(
+                prime_hook.root_for(),
+                {
+                    "c": "cold-late" if late else "cold",
+                    "ms": round((time.monotonic() - start) * 1000),
+                },
+            )
         if pending is not None and pending.is_alive():
             sys.stdout.flush()  # a prime still running past its budget must not hold the exit
             logwriter.at_exit()  # os._exit skips atexit: the late X-ray row first
@@ -554,6 +628,7 @@ def main() -> None:
     if sys.argv[1:2] == ["mcp"] and (opts := _mcp_options(sys.argv[2:])) is not None:
         utf8_stdio()  # as the CLI's callback does
         from keepfold import mcp_proxy  # R71 G: the proxy imports neither the SDK
+
         if mcp_proxy.wanted(opts.get("private", False)):  # nor keepfold.vault; falls to mcp_server
             try:
                 if code := mcp_proxy.main(**opts):
@@ -562,6 +637,7 @@ def main() -> None:
                 raise SystemExit(130) from None
             except Exception as e:  # the in-process fallback's VaultError, as below
                 from keepfold.vault import VaultError
+
                 if not isinstance(e, VaultError):
                     raise
                 print(f"error ({e.code}): {e}", file=sys.stderr)
@@ -569,6 +645,7 @@ def main() -> None:
             return
         from keepfold import mcp_server
         from keepfold.vault import VaultError
+
         try:
             mcp_server.main(**opts)
         except VaultError as e:  # as cli._errors prints it
@@ -578,6 +655,7 @@ def main() -> None:
             raise SystemExit(130) from None
         return
     from keepfold.cli import app
+
     app()
 
 
@@ -594,6 +672,7 @@ def to_team(args: list[str]) -> int | None:
     installed. In-process, not a child: Windows has no exec, so a child would sit behind this
     process's stdio for the app's whole session and pay the start-up a second time."""
     from keepfold import seams
+
     sub = dict(seams.plugins("keepfold.cli")).get("business")
     if sub is None:
         return None
@@ -608,7 +687,7 @@ def utf8_stdio() -> None:
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(encoding="utf-8")  # state glyphs on a cp1252 console
-        except (AttributeError, ValueError):
+        except AttributeError, ValueError:
             pass
 
 
@@ -623,11 +702,19 @@ def _mcp_options(args: list[str]) -> dict | None:
     for a in rest:
         if a == "--private" and "private" not in got:
             got["private"] = True
-        elif a in ("--vault", "--role") and a[2:] not in got and (v := next(rest, "")) and \
-                v[0] != "-" and not set(v) & set("~$%*?["):
+        elif (
+            a in ("--vault", "--role")
+            and a[2:] not in got
+            and (v := next(rest, ""))
+            and v[0] != "-"
+            and not set(v) & set("~$%*?[")
+        ):
             got[a[2:]] = v
         else:
             return None
     vault = got.get("vault") or os.environ.get("KEEPFOLD_VAULT")  # typer: an empty one is unset
-    return {"vault": Path(vault) if vault else None, "role": got.get("role", "owner"),
-            "private": got.get("private", False)}
+    return {
+        "vault": Path(vault) if vault else None,
+        "role": got.get("role", "owner"),
+        "private": got.get("private", False),
+    }

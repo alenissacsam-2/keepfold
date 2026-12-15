@@ -12,21 +12,40 @@ from keepfold import semantic
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "bench_longmemeval.py"
 pytestmark = pytest.mark.usefixtures("home")
 
-OTHER = [{"role": "user", "content": "Give me a pasta recipe for my kitchen."},
-         {"role": "assistant", "content": "Boil the pasta, then add the sauce."}]
-QS = [{"question_id": "q1", "question_type": "single-session-user",
-       "question": "Which vehicle did I buy?", "question_date": "2023/05/30 (Tue) 23:40",
-       "answer": "a red car", "answer_session_ids": ["answer_q1_1"],
-       "haystack_session_ids": ["sharegpt_x_0", "answer_q1_1"],
-       "haystack_dates": ["2023/05/01 (Mon) 10:00", "2023/05/20 (Sat) 02:21"],
-       "haystack_sessions": [OTHER, [
-           {"role": "user", "content": "I just bought a red car, my first vehicle!"},
-           {"role": "assistant", "content": "Congratulations on the new automobile."}]]},
-      {"question_id": "q2_abs", "question_type": "single-session-user",
-       "question": "Quantum embroidery?", "question_date": "2023/06/02 (Fri) 08:00",
-       "answer": "unanswerable", "answer_session_ids": ["answer_q2_abs"],
-       "haystack_session_ids": ["sharegpt_x_0"],
-       "haystack_dates": ["2023/05/01 (Mon) 10:00"], "haystack_sessions": [OTHER]}]
+OTHER = [
+    {"role": "user", "content": "Give me a pasta recipe for my kitchen."},
+    {"role": "assistant", "content": "Boil the pasta, then add the sauce."},
+]
+QS = [
+    {
+        "question_id": "q1",
+        "question_type": "single-session-user",
+        "question": "Which vehicle did I buy?",
+        "question_date": "2023/05/30 (Tue) 23:40",
+        "answer": "a red car",
+        "answer_session_ids": ["answer_q1_1"],
+        "haystack_session_ids": ["sharegpt_x_0", "answer_q1_1"],
+        "haystack_dates": ["2023/05/01 (Mon) 10:00", "2023/05/20 (Sat) 02:21"],
+        "haystack_sessions": [
+            OTHER,
+            [
+                {"role": "user", "content": "I just bought a red car, my first vehicle!"},
+                {"role": "assistant", "content": "Congratulations on the new automobile."},
+            ],
+        ],
+    },
+    {
+        "question_id": "q2_abs",
+        "question_type": "single-session-user",
+        "question": "Quantum embroidery?",
+        "question_date": "2023/06/02 (Fri) 08:00",
+        "answer": "unanswerable",
+        "answer_session_ids": ["answer_q2_abs"],
+        "haystack_session_ids": ["sharegpt_x_0"],
+        "haystack_dates": ["2023/05/01 (Mon) 10:00"],
+        "haystack_sessions": [OTHER],
+    },
+]
 
 
 def _bench():
@@ -40,10 +59,20 @@ def test_a_session_on_a_sensitive_topic_is_still_indexed(tmp_path):
     """Under the default settings the import writes a health or sexuality session private and
     out of the index; the bench pins every category cloud."""
     b = _bench()
-    q = {**QS[0], "haystack_sessions": [OTHER, [
-        {"role": "user", "content": "I just bought a red car, my first vehicle. The vet wrote down "
-         "her symptoms. Porn and nsfw sites were blocked."},
-        {"role": "assistant", "content": "Congratulations on the new automobile."}]]}
+    q = {
+        **QS[0],
+        "haystack_sessions": [
+            OTHER,
+            [
+                {
+                    "role": "user",
+                    "content": "I just bought a red car, my first vehicle. The vet wrote down "
+                    "her symptoms. Porn and nsfw sites were blocked.",
+                },
+                {"role": "assistant", "content": "Congratulations on the new automobile."},
+            ],
+        ],
+    }
     row = b.run_question(q, [("bm25", None, None)], tmp_path / "q")
     page = next((tmp_path / "q" / "vault").rglob("chat-2023-05-19-*.md")).read_text("utf-8")
     assert "symptoms" in page and "nsfw" in page and "private: true" not in page
@@ -71,12 +100,24 @@ def test_two_questions_end_to_end(tmp_path):
     s = b.summarise(rows, by_id, "fake", "recall")
     assert s["answerable"]["R_all@5"] == s["answerable"]["nDCG@10"] == 1.0
     assert s["abstention (_abs)"] == {"n": 1, "Empty": 1.0, "Abstain": 1.0} and s["all"]["n"] == 2
-    res = {"when": "now", "n": 2, "sampled": False, "seed": 0, "types": [], "commit": "abc",
-           "platform": "test", "counts": {"saved": 3},
-           "cache": {"fake": {"hits": 1, "misses": 1, "hit_rate": 0.5}},
-           "timings": {"total_s": 1, "per_question_s": 0.5, "import_s_mean": 0.1,
-                       "index_s_mean": {"bm25": 0.0, "fake": 0.1}},
-           "results": [{"model": "fake", "surface": "recall", "summary": s}]}
+    res = {
+        "when": "now",
+        "n": 2,
+        "sampled": False,
+        "seed": 0,
+        "types": [],
+        "commit": "abc",
+        "platform": "test",
+        "counts": {"saved": 3},
+        "cache": {"fake": {"hits": 1, "misses": 1, "hit_rate": 0.5}},
+        "timings": {
+            "total_s": 1,
+            "per_question_s": 0.5,
+            "import_s_mean": 0.1,
+            "index_s_mean": {"bm25": 0.0, "fake": 0.1},
+        },
+        "results": [{"model": "fake", "surface": "recall", "summary": s}],
+    }
     md = b.report(res)
     assert b.NOTE in md and "| fake | recall | 1.000 |" in md
 
@@ -92,8 +133,10 @@ def test_scores_and_the_stratified_sample():
     assert got == b.sample(qs, 6, 1, None)  # fixed by the seed
     assert sorted(q["question_type"] for q in got) == ["a", "a", "b", "b", "c", "c"]
     assert [q["question_type"] for q in b.sample(qs, 0, 1, ["b"])] == ["b"] * 5
-    mixed = [{"question_id": "x1", "question_type": "a"}, {"question_id": "x2_abs",
-                                                           "question_type": "a"}]
+    mixed = [
+        {"question_id": "x1", "question_type": "a"},
+        {"question_id": "x2_abs", "question_type": "a"},
+    ]
     assert [q["question_id"] for q in b.sample(mixed, 0, 1, None, "only")] == ["x2_abs"]
     assert [q["question_id"] for q in b.sample(mixed, 0, 1, None, "none")] == ["x1"]
     assert len(b.sample(mixed, 0, 1, None)) == 2

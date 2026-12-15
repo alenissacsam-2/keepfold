@@ -32,8 +32,9 @@ def test_replace_fsyncs_and_retries(tmp_path, monkeypatch):
 def test_failed_write_leaves_the_old_file_and_no_temp(tmp_path, monkeypatch):
     path = tmp_path / "f.txt"
     path.write_text("old", encoding="utf-8")
-    monkeypatch.setattr(atomic.os, "replace", lambda s, d: (_ for _ in ()).throw(
-        PermissionError(13, "in use")))
+    monkeypatch.setattr(
+        atomic.os, "replace", lambda s, d: (_ for _ in ()).throw(PermissionError(13, "in use"))
+    )
     monkeypatch.setattr(atomic.time, "sleep", lambda s: None)
     with pytest.raises(PermissionError):
         atomic.replace(path, "new")
@@ -78,8 +79,9 @@ def test_read_text_retries_a_sharing_violation(tmp_path, monkeypatch):
 
 def test_locked_file_error_names_the_file_and_the_usual_holders(tmp_path, monkeypatch):
     path = tmp_path / "notes.md"
-    monkeypatch.setattr(atomic.os, "replace", lambda s, d: (_ for _ in ()).throw(
-        PermissionError(13, "in use")))
+    monkeypatch.setattr(
+        atomic.os, "replace", lambda s, d: (_ for _ in ()).throw(PermissionError(13, "in use"))
+    )
     monkeypatch.setattr(atomic.time, "sleep", lambda s: None)
     with pytest.raises(PermissionError) as e:  # still the type callers catch
         atomic.replace(path, "new")

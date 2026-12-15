@@ -10,13 +10,18 @@ from keepfold.webfetch import Page, WebFetchError
 
 pytestmark = pytest.mark.usefixtures("home")
 
-BODY = " ".join(f"<p>Paragraph {i} explains how spaced retrieval beats rereading, with the "
-                f"example number {i * 7} and a note about sleep.</p>" for i in range(1, 9))
+BODY = " ".join(
+    f"<p>Paragraph {i} explains how spaced retrieval beats rereading, with the "
+    f"example number {i * 7} and a note about sleep.</p>"
+    for i in range(1, 9)
+)
 
 
 def page(title):
-    return (f"<html><head><title>{title}</title></head><body><article><h1>{title}</h1>"
-            f"{BODY}</article></body></html>")
+    return (
+        f"<html><head><title>{title}</title></head><body><article><h1>{title}</h1>"
+        f"{BODY}</article></body></html>"
+    )
 
 
 @pytest.fixture
@@ -66,8 +71,11 @@ def test_dry_run_writes_nothing(root_plain, net):
 
 def test_file_takes_lines_comments_and_blanks(root_plain, net, tmp_path):
     f = tmp_path / "urls.txt"
-    f.write_text("# reading list\n\nhttps://a.example/one\n  https://a.example/two  \n"
-                 "# https://a.example/three\n", encoding="utf-8")
+    f.write_text(
+        "# reading list\n\nhttps://a.example/one\n  https://a.example/two  \n"
+        "# https://a.example/three\n",
+        encoding="utf-8",
+    )
     r = clip(root_plain, "--file", str(f), "https://a.example/four")
     assert r.exit_code == 0, r.output
     assert net == ["https://a.example/four", "https://a.example/one", "https://a.example/two"]
@@ -76,20 +84,24 @@ def test_file_takes_lines_comments_and_blanks(root_plain, net, tmp_path):
 
 def test_file_takes_the_url_column_of_a_zotero_or_pocket_csv(root_plain, net, tmp_path):
     z = tmp_path / "zotero.csv"
-    z.write_text('"Key","Item Type","Title","Url"\n"K1","webpage","A, B","https://a.example/one"\n'
-                 '"K2","book","No link",""\n"K3","webpage","C","https://a.example/two"\n',
-                 encoding="utf-8-sig")
+    z.write_text(
+        '"Key","Item Type","Title","Url"\n"K1","webpage","A, B","https://a.example/one"\n'
+        '"K2","book","No link",""\n"K3","webpage","C","https://a.example/two"\n',
+        encoding="utf-8-sig",
+    )
     p = tmp_path / "pocket.csv"
-    p.write_text("title,url,time_added,tags,status\nX,https://a.example/three,1,,unread\n",
-                 encoding="utf-8")
+    p.write_text(
+        "title,url,time_added,tags,status\nX,https://a.example/three,1,,unread\n", encoding="utf-8"
+    )
     assert cli._clip_urls(z) == ["https://a.example/one", "https://a.example/two"]
     assert cli._clip_urls(p) == ["https://a.example/three"]
     r = clip(root_plain, "--file", str(z))
     assert r.exit_code == 0 and "imported 2" in r.output
 
 
-@pytest.mark.parametrize("args", [(), ("--tier", "loud", "https://a.example/one"),
-                                  ("--file", "missing.txt")])
+@pytest.mark.parametrize(
+    "args", [(), ("--tier", "loud", "https://a.example/one"), ("--file", "missing.txt")]
+)
 def test_usage_errors_exit_1_and_fetch_nothing(root_plain, net, args):
     r = clip(root_plain, *args)
     assert r.exit_code == 1 and net == []
@@ -104,6 +116,7 @@ def test_a_file_over_1_mb_is_refused(root_plain, net, tmp_path):
 
 def test_tier_private_makes_the_page_private_and_never_less(root_plain, net):
     from keepfold.vault import is_private
+
     v = Vault(root_plain)
     r = clip(root_plain, "https://a.example/one", "--tier", "private")
     assert r.exit_code == 0 and "private 1" in r.output

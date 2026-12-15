@@ -34,7 +34,7 @@ def _files_with(root, home, *needles):
             if p.is_file() and ".git" not in p.relative_to(base).parts:
                 try:
                     data = p.read_bytes().lower()
-                except (FileNotFoundError, PermissionError):  # gone, or being replaced
+                except FileNotFoundError, PermissionError:  # gone, or being replaced
                     continue
                 if any(n.lower().encode() in data for n in needles):
                     out.append(p.relative_to(base.parent).as_posix())
@@ -48,18 +48,38 @@ def _ledger_text(root) -> str:
 
 def _export(tmp_path):
     convs = [
-        {"uuid": "aaaaaaaa-1111", "name": "Therapy", "updated_at": "2026-10-01T10:00:00Z",
-         "chat_messages": [
-             {"sender": "human", "text": f"My therapist is Dr {ALONE} and she moved to Pune",
-              "created_at": "2026-10-01T09:00:00Z"},
-             {"sender": "assistant", "text": "Noted.", "created_at": "2026-10-01T09:01:00Z"}]},
-        {"uuid": "bbbbbbbb-2222", "name": "Bike", "updated_at": "2026-10-02T10:00:00Z",
-         "chat_messages": [
-             {"sender": "human", "text": f"I commute to work every day on my {PHRASE} bike",
-              "created_at": "2026-10-02T09:00:00Z"},
-             {"sender": "assistant", "text": "Nice.", "created_at": "2026-10-02T09:01:00Z"},
-             {"sender": "human", "text": "I also study graph theory late at night",
-              "created_at": "2026-10-02T09:02:00Z"}]}]
+        {
+            "uuid": "aaaaaaaa-1111",
+            "name": "Therapy",
+            "updated_at": "2026-10-01T10:00:00Z",
+            "chat_messages": [
+                {
+                    "sender": "human",
+                    "text": f"My therapist is Dr {ALONE} and she moved to Pune",
+                    "created_at": "2026-10-01T09:00:00Z",
+                },
+                {"sender": "assistant", "text": "Noted.", "created_at": "2026-10-01T09:01:00Z"},
+            ],
+        },
+        {
+            "uuid": "bbbbbbbb-2222",
+            "name": "Bike",
+            "updated_at": "2026-10-02T10:00:00Z",
+            "chat_messages": [
+                {
+                    "sender": "human",
+                    "text": f"I commute to work every day on my {PHRASE} bike",
+                    "created_at": "2026-10-02T09:00:00Z",
+                },
+                {"sender": "assistant", "text": "Nice.", "created_at": "2026-10-02T09:01:00Z"},
+                {
+                    "sender": "human",
+                    "text": "I also study graph theory late at night",
+                    "created_at": "2026-10-02T09:02:00Z",
+                },
+            ],
+        },
+    ]
     z = tmp_path / "export.zip"
     with zipfile.ZipFile(z, "w") as f:
         f.writestr("data/conversations.json", json.dumps(convs))
@@ -72,12 +92,16 @@ def _import(v, z):
 
 
 def _chat_pages(v):
-    return {e["payload"]["chat_id"]: e["payload"]["pages"][0] for e in EventLog(v).iter_events()
-            if (e.get("payload") or {}).get("kind") == "chat_saved"}
+    return {
+        e["payload"]["chat_id"]: e["payload"]["pages"][0]
+        for e in EventLog(v).iter_events()
+        if (e.get("payload") or {}).get("kind") == "chat_saved"
+    }
 
 
 def test_a_forgotten_page_and_phrase_stay_gone_when_the_export_is_imported_again(
-        root, home, tmp_path, monkeypatch):
+    root, home, tmp_path, monkeypatch
+):
     monkeypatch.setenv("KEEPFOLD_CHAT_EXPORT_DIR", str(home / ".keepfold" / "claude-chat"))
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
     v, z = Vault(root), _export(tmp_path)
@@ -121,8 +145,10 @@ def test_a_phrase_is_cut_in_other_case_and_punctuation_and_only_where_it_may_be(
     v = Vault(root)
     tombstone.add(v, tombstone.phrases({PHRASE, "Dr Farah Siddiqui"}, {PHRASE}))
     t = tombstone.load(v)
-    assert t.redact("I ride a royal  enfield, hunter-350 daily", chat=True) == \
-        "I ride a [forgotten] daily"
+    assert (
+        t.redact("I ride a royal  enfield, hunter-350 daily", chat=True)
+        == "I ride a [forgotten] daily"
+    )
     assert t.redact("Hunter boots for 350 days", chat=True) == "Hunter boots for 350 days"
     # a phrase only `own` sweeps (too short or common for chats) is left in a chat
     assert t.redact("saw Dr Farah Siddiqui", chat=True) == "saw Dr Farah Siddiqui"
@@ -136,13 +162,16 @@ def test_a_phrase_is_cut_in_other_case_and_punctuation_and_only_where_it_may_be(
 
 
 def test_a_forgotten_note_stays_forgotten_and_its_phrase_is_cut_from_other_notes(
-        root, home, tmp_path):
+    root, home, tmp_path
+):
     notes = tmp_path / "Notes"
     notes.mkdir()
     (notes / "Therapy plan.md").write_text(
-        "# Therapy plan\n\nSessions with Dr Farah Siddiqui every second Tuesday.\n", "utf-8")
+        "# Therapy plan\n\nSessions with Dr Farah Siddiqui every second Tuesday.\n", "utf-8"
+    )
     (notes / "Garden.md").write_text(
-        "# Garden\n\nTomatoes need sun. Ask Farah Siddiqui about her herb garden.\n", "utf-8")
+        "# Garden\n\nTomatoes need sun. Ask Farah Siddiqui about her herb garden.\n", "utf-8"
+    )
     v = Vault(root)
     assert importers.import_notes(v, notes)["new"] == 2
     (plan,) = [p for p in (root / "resources").glob("*.md") if "Therapy" in p.read_text("utf-8")]
@@ -162,10 +191,13 @@ def test_a_forgotten_note_stays_forgotten_and_its_phrase_is_cut_from_other_notes
 
 def test_a_forgotten_calendar_month_does_not_come_back(root):
     ics = root.parent / "cal.ics"
-    ics.write_text("BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20261104T090000Z\n"
-                   "SUMMARY:Dentist appointment at Smile Clinic\nEND:VEVENT\n"
-                   "BEGIN:VEVENT\nDTSTART:20261105T090000Z\nSUMMARY:Pay the electricity bill now"
-                   "\nEND:VEVENT\nEND:VCALENDAR\n", "utf-8")
+    ics.write_text(
+        "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20261104T090000Z\n"
+        "SUMMARY:Dentist appointment at Smile Clinic\nEND:VEVENT\n"
+        "BEGIN:VEVENT\nDTSTART:20261105T090000Z\nSUMMARY:Pay the electricity bill now"
+        "\nEND:VEVENT\nEND:VCALENDAR\n",
+        "utf-8",
+    )
     v = Vault(root)
     assert importers.import_calendar(v, ics)["new"] == 2
     (month,) = (root / "resources").glob("calendar-*.md")
@@ -179,13 +211,21 @@ def test_a_forgotten_calendar_month_does_not_come_back(root):
 def test_a_forgotten_site_is_not_imported_again(root, home, tmp_path):
     local = tmp_path / "local"
     hist = local / "Google" / "Chrome" / "User Data" / "Default" / "History"
-    rows = [(m(0), "https://lichess.org/study/abc", "Chess openings for beginners", 300),
-            (m(20), "https://www.chess.com/lessons/1", "Chess tactics lesson", 300)]
+    rows = [
+        (m(0), "https://lichess.org/study/abc", "Chess openings for beginners", 300),
+        (m(20), "https://www.chess.com/lessons/1", "Chess tactics lesson", 300),
+    ]
     chromium(hist, rows)
 
     def run():
-        return build.run(Vault(root), bsources.discover(local, tmp_path / "roaming"), OWNER,
-                         tz=UTC, now=m(0, 2), embed=FakeEmbed())
+        return build.run(
+            Vault(root),
+            bsources.discover(local, tmp_path / "roaming"),
+            OWNER,
+            tz=UTC,
+            now=m(0, 2),
+            embed=FakeEmbed(),
+        )
 
     run()
     assert _files_with(root, home, "lichess")
@@ -205,13 +245,21 @@ def test_a_forgotten_site_is_not_imported_again(root, home, tmp_path):
 def test_a_forgotten_category_site_is_not_imported_again(root, home, tmp_path):
     local = tmp_path / "local"
     hist = local / "Google" / "Chrome" / "User Data" / "Default" / "History"
-    rows = [(m(0), "https://www.pornhub.com/view_video.php?viewkey=zz", "ADULTMARK clip", 600),
-            (m(20), "https://www.chess.com/lessons/1", "Chess tactics lesson", 300)]
+    rows = [
+        (m(0), "https://www.pornhub.com/view_video.php?viewkey=zz", "ADULTMARK clip", 600),
+        (m(20), "https://www.chess.com/lessons/1", "Chess tactics lesson", 300),
+    ]
     chromium(hist, rows)
 
     def run():
-        return build.run(Vault(root), bsources.discover(local, tmp_path / "roaming"), OWNER,
-                         tz=UTC, now=m(0, 2), embed=FakeEmbed())
+        return build.run(
+            Vault(root),
+            bsources.discover(local, tmp_path / "roaming"),
+            OWNER,
+            tz=UTC,
+            now=m(0, 2),
+            embed=FakeEmbed(),
+        )
 
     run()
     assert _files_with(root, home, "pornhub")
@@ -221,8 +269,13 @@ def test_a_forgotten_category_site_is_not_imported_again(root, home, tmp_path):
     assert _files_with(root, home, "pornhub", "ADULTMARK") == []
 
     hist.unlink()
-    chromium(hist, [*rows, (m(40, 1), "https://www.pornhub.com/view_video.php?viewkey=yy",
-                            "ADULTMARK again", 600)])
+    chromium(
+        hist,
+        [
+            *rows,
+            (m(40, 1), "https://www.pornhub.com/view_video.php?viewkey=yy", "ADULTMARK again", 600),
+        ],
+    )
     run()
     assert _files_with(root, home, "pornhub", "ADULTMARK") == []
     assert _files_with(root, home, "chess.com")
@@ -233,16 +286,20 @@ def test_the_fact_harvest_saves_no_line_with_a_forgotten_phrase(root):
 
     v = Vault(root)
     tombstone.add(v, tombstone.phrases({"Moved to Pune"}, {"Moved to Pune"}))
-    counts, _ = fact_harvest._save(v, [("c1", "profile", "Moved to Pune", False),
-                                       ("c1", "profile", "Likes chess endgames", False)])
+    counts, _ = fact_harvest._save(
+        v,
+        [
+            ("c1", "profile", "Moved to Pune", False),
+            ("c1", "profile", "Likes chess endgames", False),
+        ],
+    )
     assert counts["forgotten"] == 1 and counts["saved"] == 1, counts
     texts = " ".join(r["text"] for r in claims.rows(Vault(root)))
     assert "chess endgames" in texts and "Pune" not in texts
     assert _files_with(root, root.parent / "home", "Pune") == []
 
 
-def test_keepfold_chats_read_cuts_forgotten_phrases_and_refuses_a_forgotten_chat(
-        root, chats_dir):
+def test_keepfold_chats_read_cuts_forgotten_phrases_and_refuses_a_forgotten_chat(root, chats_dir):
     from conftest import run
 
     alpha = "D--proj-alpha/aaaa-1111"
@@ -271,9 +328,16 @@ def test_the_digest_leaves_out_forgotten_chats_and_phrases(root, home, tmp_path,
     chats.import_export(_export(tmp_path))
     v = Vault(root)
     assert {c["id"] for c in digest.new_chats(set())} == {
-        "claude-ai/aaaaaaaa-1111", "claude-ai/bbbbbbbb-2222"}
-    tombstone.add(v, [tombstone.chat_entry("claude-chat", "claude-ai/aaaaaaaa-1111"),
-                      *tombstone.phrases({PHRASE}, {PHRASE})])
+        "claude-ai/aaaaaaaa-1111",
+        "claude-ai/bbbbbbbb-2222",
+    }
+    tombstone.add(
+        v,
+        [
+            tombstone.chat_entry("claude-chat", "claude-ai/aaaaaaaa-1111"),
+            *tombstone.phrases({PHRASE}, {PHRASE}),
+        ],
+    )
     (row,) = digest.new_chats(set(), tomb=tombstone.load(v))
     assert row["id"] == "claude-ai/bbbbbbbb-2222"
     assert "enfield" not in json.dumps(row).lower() and "[forgotten]" in row["query"]

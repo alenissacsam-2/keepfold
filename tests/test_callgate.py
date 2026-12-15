@@ -35,6 +35,7 @@ def _gate_is_clear():
 
 # ---- the counter -----------------------------------------------------------------------------
 
+
 def test_nested_calls_hold_the_gate_until_the_last_one_leaves():
     with callgate.running():
         with callgate.running():
@@ -50,6 +51,7 @@ def test_two_threads_calling_at_once_count_both():
         with callgate.running():
             entered.set()
             go.wait(10)
+
     ta = threading.Thread(target=call, args=(a_in, a_go))
     tb = threading.Thread(target=call, args=(b_in, b_go))
     ta.start(), tb.start()
@@ -77,18 +79,21 @@ def test_the_core_holds_the_gate_for_the_length_of_a_call(tmp_path):
     def fn(**kw):
         seen.append(callgate.busy())
         return {"ok": True}
+
     core._call("keepfold_find", fn, {"query": "x"})
     assert seen == [True] and not callgate.busy()
 
     def boom(**kw):
         seen.append(callgate.busy())
         raise RuntimeError("tool bug")
+
     with pytest.raises(RuntimeError):
         core._call("keepfold_find", boom, {"query": "x"})
     assert seen == [True, True] and not callgate.busy()
 
 
 # ---- resting, bounded ------------------------------------------------------------------------
+
 
 def test_no_rest_off_a_background_thread_or_with_no_call(rests):
     with callgate.running():
@@ -144,6 +149,7 @@ def test_the_loop_goes_on_at_once_when_the_call_ends_midway(monkeypatch):
     def end_the_call(_s):
         left.append(1)
         gate.__exit__(None, None, None)
+
     gate = callgate.running()
     gate.__enter__()
     monkeypatch.setattr(callgate, "sleep", end_the_call)
@@ -153,6 +159,7 @@ def test_the_loop_goes_on_at_once_when_the_call_ends_midway(monkeypatch):
 
 
 # ---- the loops: same results with and without a call -----------------------------------------
+
 
 def test_scan_loop_runs_on_a_marked_thread(mk, monkeypatch):
     v, st, cat = mk()
@@ -164,6 +171,7 @@ def test_scan_loop_runs_on_a_marked_thread(mk, monkeypatch):
         seen.append(callgate.is_background())
         stop.set()
         return 0
+
     monkeypatch.setattr(index_store.IndexStore, "scan_outside", scan)
     st._scan_loop(stop, 0.0)
     assert seen == [True] and not callgate.is_background()  # marked inside, clear after
@@ -206,8 +214,13 @@ def graph_rows(st):
 def graph_filled(mk, held: bool):
     v, st, cat = mk()
     for i in range(12):
-        page(v.root, f"notes/g{i}.md", f"We met Fenwick Bay and Taldrick {i % 3} Hall.",
-             id=f"g{i}", title=f"G{i}")
+        page(
+            v.root,
+            f"notes/g{i}.md",
+            f"We met Fenwick Bay and Taldrick {i % 3} Hall.",
+            id=f"g{i}",
+            title=f"G{i}",
+        )
     st.sync(cat)
     graph.BATCH, was = 4, graph.BATCH
     try:
@@ -261,7 +274,8 @@ def embedded(tmp_path, held: bool):
 
 
 def test_the_embedding_fill_gives_the_same_vectors_with_a_call_running(
-        tmp_path, rests, monkeypatch):
+    tmp_path, rests, monkeypatch
+):
     monkeypatch.setattr(semantic, "BATCH", 2)
     monkeypatch.setattr(semantic, "FILL_SAVE_S", 0.0)
     plain = embedded(tmp_path, held=False)

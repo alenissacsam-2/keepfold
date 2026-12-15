@@ -30,13 +30,20 @@ SCAN_S = 60  # Home polls every 3 s: the folder is looked at once a minute at mo
 DAYS = 30
 MAX_ZIPS = 20
 KEEP_SEEN = 50
-NAMES = {"claude": "claude.ai", "chatgpt": "ChatGPT", "gemini": "Google",
-         "google-activity": "Google"}
+NAMES = {
+    "claude": "claude.ai",
+    "chatgpt": "ChatGPT",
+    "gemini": "Google",
+    "google-activity": "Google",
+}
 # T11: the sites (or their subdomains) each service's export downloads from. Not
 # googleusercontent.com or googleapis.com: anyone can host a file there.
-HOSTS = {"claude": ("claude.ai", "anthropic.com"),
-         "chatgpt": ("chatgpt.com", "openai.com", "oaiusercontent.com"),
-         "gemini": ("google.com",), "google-activity": ("google.com",)}
+HOSTS = {
+    "claude": ("claude.ai", "anthropic.com"),
+    "chatgpt": ("chatgpt.com", "openai.com", "oaiusercontent.com"),
+    "gemini": ("google.com",),
+    "google-activity": ("google.com",),
+}
 
 _lock = threading.Lock()
 _cache: dict = {"at": None, "offer": None}
@@ -54,7 +61,7 @@ def downloads() -> Path:
     if sys.platform == "win32":
         try:
             return Path(_known_downloads())
-        except (OSError, AttributeError, ValueError):
+        except OSError, AttributeError, ValueError:
             pass
     elif sys.platform != "darwin" and (xdg := _xdg_downloads()) is not None:
         return xdg
@@ -84,8 +91,13 @@ def _known_downloads() -> str:
     from ctypes import wintypes
 
     class GUID(ctypes.Structure):
-        _fields_ = [("a", wintypes.DWORD), ("b", wintypes.WORD), ("c", wintypes.WORD),
-                    ("d", ctypes.c_ubyte * 8)]
+        _fields_ = [
+            ("a", wintypes.DWORD),
+            ("b", wintypes.WORD),
+            ("c", wintypes.WORD),
+            ("d", ctypes.c_ubyte * 8),
+        ]
+
     u = uuid.UUID("374DE290-123F-4565-9164-39C4925E467B")
     g = GUID(u.fields[0], u.fields[1], u.fields[2], (ctypes.c_ubyte * 8)(*u.bytes[8:]))
     out = ctypes.c_wchar_p()
@@ -101,6 +113,7 @@ def kind_of(names: list[str]) -> str | None:
     """The guided-import source of an export, from its member names alone. A name-only twin
     of `importers.detect`, which reads file heads (never done before the owner's click)."""
     from keepfold.browse import takeout
+
     low = [n.replace("\\", "/").lower() for n in names]
     base = {n.rsplit("/", 1)[-1] for n in low}
     if "conversations.json" in base:
@@ -152,19 +165,21 @@ def _kind(p: Path, mtime: float, size: int) -> str | None:
         try:
             with zipfile.ZipFile(p) as z:
                 _kinds[k] = kind_of(z.namelist())
-        except (OSError, zipfile.BadZipFile, ValueError):
+        except OSError, zipfile.BadZipFile, ValueError:
             _kinds[k] = None
     return _kinds[k]
 
 
 def _state() -> dict:
     from keepfold.app import desktop
+
     s = desktop.load_state().get(KEY)
     return s if isinstance(s, dict) else {}
 
 
 def _save(fn) -> None:
     from keepfold.app import desktop
+
     with _lock:
         s = fn(_state())
         seen = s.get("seen") or {}
@@ -181,6 +196,7 @@ def _imported_after(source: str, mtime: float) -> bool:
     """A chat source's folder changed after the zip landed: it was imported (the Import page
     too, which records no path)."""
     from keepfold import chats
+
     if source not in chats.EXPORT_DIRS:
         return False
     d = chats.export_root() / chats.EXPORT_DIRS[source][0]
@@ -194,12 +210,18 @@ def candidates(now: float | None = None) -> list[dict]:
     """The new exports in Downloads, newest first: {path, source, mtime, size}."""
     now = time.time() if now is None else now
     try:
-        zips = [(p, p.stat()) for p in downloads().iterdir()
-                if p.suffix.lower() == ".zip" and p.is_file()]
+        zips = [
+            (p, p.stat())
+            for p in downloads().iterdir()
+            if p.suffix.lower() == ".zip" and p.is_file()
+        ]
     except OSError:
         return []
-    zips = sorted(((p, st) for p, st in zips if now - st.st_mtime <= DAYS * 86400),
-                  key=lambda x: x[1].st_mtime, reverse=True)[:MAX_ZIPS]
+    zips = sorted(
+        ((p, st) for p, st in zips if now - st.st_mtime <= DAYS * 86400),
+        key=lambda x: x[1].st_mtime,
+        reverse=True,
+    )[:MAX_ZIPS]
     seen = _state().get("seen") or {}
     out = []
     for p, st in zips:
@@ -210,24 +232,36 @@ def candidates(now: float | None = None) -> list[dict]:
         if not source or _imported_after(source, st.st_mtime):
             continue
         if trusted(source, hosts := where_from(p)):
-            out.append({"path": str(p), "source": source, "mtime": st.st_mtime,
-                        "size": st.st_size, "host": hosts[0] if hosts else None})
+            out.append(
+                {
+                    "path": str(p),
+                    "source": source,
+                    "mtime": st.st_mtime,
+                    "size": st.st_size,
+                    "host": hosts[0] if hosts else None,
+                }
+            )
         elif (k := (str(p), st.st_mtime, st.st_size)) not in _skipped:
             _skipped.add(k)  # HOSTS is unverified against real exports: the owner sees a miss
-            log.warning("export pickup: %s came from %s, not %s; not offered (Settings, Add "
-                        "your history still imports it)", p.name, hosts[0],
-                        " or ".join(HOSTS[source]))
+            log.warning(
+                "export pickup: %s came from %s, not %s; not offered (Settings, Add "
+                "your history still imports it)",
+                p.name,
+                hosts[0],
+                " or ".join(HOSTS[source]),
+            )
     return out
 
 
 def _claude_recent(now: float) -> bool:
     """A claude.ai export was imported in the last DAYS days (its folder, or an Add here)."""
     from keepfold import chats
+
     s = _state()
     try:
         if now - datetime.fromisoformat(s.get("claude", "")).timestamp() <= DAYS * 86400:
             return True
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         pass
     d = chats.export_root() / chats.EXPORT_DIRS["claude"][0]
     try:
@@ -240,14 +274,15 @@ def _remind(now: float) -> bool:
     """The claude.ai reminder: Claude Desktop is connected, no claude.ai export came in the
     last DAYS days, and Later was not clicked in that time."""
     from keepfold.app import targets
+
     try:
         if datetime.fromisoformat(_state().get("later", "")).timestamp() > now:
             return False
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         pass
     try:
         on = targets.ClaudeDesktop().connected()
-    except (OSError, ValueError):
+    except OSError, ValueError:
         on = False
     return on and not _claude_recent(now)
 
@@ -256,6 +291,7 @@ def offer() -> dict:
     """Home's card: {"found": the newest new export or None, "remind": bool}; the found card
     wins. Nothing while the chat import setting is off. Cached for SCAN_S."""
     from keepfold import chat_import
+
     if not chat_import.enabled():
         return {"found": None, "remind": False}
     t = time.monotonic()
@@ -264,11 +300,18 @@ def offer() -> dict:
     now = time.time()
     c = candidates(now)
     found = c[0] if c else None
-    out = {"found": found and {
-        "path": found["path"], "file": Path(found["path"]).name, "source": found["source"],
-        "name": NAMES[found["source"]], "host": found["host"],
-        "day": datetime.fromtimestamp(found["mtime"]).date().isoformat()},
-        "remind": not found and _remind(now)}
+    out = {
+        "found": found
+        and {
+            "path": found["path"],
+            "file": Path(found["path"]).name,
+            "source": found["source"],
+            "name": NAMES[found["source"]],
+            "host": found["host"],
+            "day": datetime.fromtimestamp(found["mtime"]).date().isoformat(),
+        },
+        "remind": not found and _remind(now),
+    }
     _cache.update(at=t, offer=out)
     return out
 
@@ -276,12 +319,12 @@ def offer() -> dict:
 def pick(path) -> dict:
     """The offered export at `path` (only a current candidate: never any path a page names)."""
     from keepfold import chat_import
+
     forget()
     for c in candidates() if chat_import.enabled() else []:
         if c["path"] == path:
             return c
-    raise ValueError("That file is no longer offered. Import it from Settings, Add your "
-                     "history.")
+    raise ValueError("That file is no longer offered. Import it from Settings, Add your history.")
 
 
 def mark(c: dict, was: str) -> None:
@@ -291,8 +334,12 @@ def mark(c: dict, was: str) -> None:
     def fn(s):
         seen = {k: v for k, v in (s.get("seen") or {}).items() if k != c["path"]}
         seen[c["path"]] = [c["mtime"], c["size"], was]
-        return {**s, "seen": seen,
-                **({"claude": stamp} if was == "added" and c["source"] == "claude" else {})}
+        return {
+            **s,
+            "seen": seen,
+            **({"claude": stamp} if was == "added" and c["source"] == "claude" else {}),
+        }
+
     _save(fn)
 
 

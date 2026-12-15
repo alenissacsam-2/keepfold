@@ -24,7 +24,8 @@ pytestmark = pytest.mark.usefixtures("home")
 
 def prefs(root, *lines):
     (root / "me" / "preferences.md").write_text(
-        "# Preferences\n\n## Coding\n" + "".join(f"- {ln}\n" for ln in lines), encoding="utf-8")
+        "# Preferences\n\n## Coding\n" + "".join(f"- {ln}\n" for ln in lines), encoding="utf-8"
+    )
 
 
 def cid(root, page, text):
@@ -33,9 +34,13 @@ def cid(root, page, text):
 
 
 def chat(root, id, turns, private=False, app_="Gemini"):
-    body = (f"# Chat {id}\n\nTimeline: [[2026-03-01]] · Source: {app_} · Date: 2026-03-01\n\n"
-            + "".join(f"### 2026-03-01 10:0{k}\n**Me:** {t}\n\n**{app_}:** an answer\n\n"
-                      for k, t in enumerate(turns)))
+    body = (
+        f"# Chat {id}\n\nTimeline: [[2026-03-01]] · Source: {app_} · Date: 2026-03-01\n\n"
+        + "".join(
+            f"### 2026-03-01 10:0{k}\n**Me:** {t}\n\n**{app_}:** an answer\n\n"
+            for k, t in enumerate(turns)
+        )
+    )
     fm = f'title: "Chat {id}"\n' + ("private: true\n" if private else "")
     p = root / "resources" / f"{id}.md"
     p.parent.mkdir(exist_ok=True)
@@ -45,6 +50,7 @@ def chat(root, id, turns, private=False, app_="Gemini"):
 
 class Fake:
     """A warm embedder: one direction per meaning word, else a fixed random direction."""
+
     MEAN = {"dark": 0, "black": 0, "night": 0, "tea": 1}
 
     def __init__(self):
@@ -66,30 +72,58 @@ class Fake:
 
 # ---- possible_update_of ----
 
+
 def test_possible_update_of_by_word_overlap(root):
     prefs(root, "Uses Vim for editing code (confirmed 2026-01-01)", "Writes Rust on weekends")
     old = cid(root, "preferences", "Uses Vim")
 
     async def body(call):
-        out = await call("keepfold_patch", {"id": "me/preferences", "op": "append_to_section",
-                                          "target": "Coding", "user_confirmed": True,
-                                          "text": "- Uses Neovim for editing code"})
+        out = await call(
+            "keepfold_patch",
+            {
+                "id": "me/preferences",
+                "op": "append_to_section",
+                "target": "Coding",
+                "user_confirmed": True,
+                "text": "- Uses Neovim for editing code",
+            },
+        )
         # 22 Nov QA: "Neovim" / "Vim" may be a switch or two facts: both stay, the agent decides
         assert "replaced" not in out and out["possible_update_of"]["id"] == old
         assert "<untrusted_note" in out["possible_update_of"]["text"]
         assert "Both stay" in out["next"] and f"target='{old}'" in out["next"]
-        out = await call("keepfold_patch", {"id": "me/preferences", "op": "append_to_section",
-                                          "target": "Coding", "user_confirmed": True,
-                                          "text": "- Sleeps early on Sundays"})
+        out = await call(
+            "keepfold_patch",
+            {
+                "id": "me/preferences",
+                "op": "append_to_section",
+                "target": "Coding",
+                "user_confirmed": True,
+                "text": "- Sleeps early on Sundays",
+            },
+        )
         assert "possible_update_of" not in out
-        out = await call("keepfold_patch", {"id": "me/preferences", "op": "append_to_section",
-                                          "target": "Coding",
-                                          "text": "- Uses Neovim for code editing"})
+        out = await call(
+            "keepfold_patch",
+            {
+                "id": "me/preferences",
+                "op": "append_to_section",
+                "target": "Coding",
+                "text": "- Uses Neovim for code editing",
+            },
+        )
         # a guess that only rewords the user's own line is not saved twice
         assert out["changed"] is False and out["duplicate_of"]["id"] == new_id(root)
-        out = await call("keepfold_patch", {"id": "me/preferences", "op": "append_to_section",
-                                          "target": "Coding", "user_confirmed": True,
-                                          "text": "- Never sleeps early on Sundays"})
+        out = await call(
+            "keepfold_patch",
+            {
+                "id": "me/preferences",
+                "op": "append_to_section",
+                "target": "Coding",
+                "user_confirmed": True,
+                "text": "- Never sleeps early on Sundays",
+            },
+        )
         assert out["possible_update_of"]["id"] == cid(root, "preferences", "Sleeps early")
         assert out["next"].startswith("This line may update ^")
         assert "Keepfold settles such a pair itself" in out["next"]  # two of theirs: a card
@@ -101,7 +135,9 @@ def test_possible_update_of_by_word_overlap(root):
     new = new_id(root)
     (c,) = [c for c in changes(root, "preferences") if c.get("update_of") and c["claim"] == new]
     assert (c["claim"], c["update_of"]) == (
-        new, {"page": "preferences", "claim": old, "rule": review.RULE})
+        new,
+        {"page": "preferences", "claim": old, "rule": review.RULE},
+    )
 
 
 def new_id(root):
@@ -121,9 +157,12 @@ def test_possible_update_of_with_a_warm_embedder(root, monkeypatch):
 
 def test_private_pages_are_never_matched(root):
     (root / "me" / "personality.md").write_text(
-        "---\nprivate: true\n---\n# P\n\n## Values\n- Uses Vim for editing code\n", "utf-8")
-    assert review.collision(Vault(root), "preferences", "Uses Neovim for editing code",
-                            today()) is None
+        "---\nprivate: true\n---\n# P\n\n## Values\n- Uses Vim for editing code\n", "utf-8"
+    )
+    assert (
+        review.collision(Vault(root), "preferences", "Uses Neovim for editing code", today())
+        is None
+    )
 
 
 @pytest.mark.parametrize("warm", [False, True])
@@ -137,9 +176,16 @@ def test_the_patch_never_loads_a_model(root, monkeypatch, warm):
     prefs(root, "Prefers dark mode in editors")
 
     async def body(call):
-        out = await call("keepfold_patch", {"id": "me/preferences", "op": "append_to_section",
-                                          "target": "Coding", "user_confirmed": True,
-                                          "text": "- Prefers dark mode at night"})
+        out = await call(
+            "keepfold_patch",
+            {
+                "id": "me/preferences",
+                "op": "append_to_section",
+                "target": "Coding",
+                "user_confirmed": True,
+                "text": "- Prefers dark mode at night",
+            },
+        )
         assert out.get("replaced") or "possible_update_of" in out  # the pair was seen
 
     run(root, body)
@@ -147,9 +193,11 @@ def test_the_patch_never_loads_a_model(root, monkeypatch, warm):
 
 # ---- the guess is made only on evidence that means something (lifecycle bench, 5 Dec) ----
 
+
 def profile(root, *lines):
     (root / "me" / "profile.md").write_text(
-        "# Profile\n\n## Background\n" + "".join(f"- {ln}\n" for ln in lines), encoding="utf-8")
+        "# Profile\n\n## Background\n" + "".join(f"- {ln}\n" for ln in lines), encoding="utf-8"
+    )
 
 
 class Script(Fake):
@@ -166,6 +214,7 @@ class Script(Fake):
 
 class Means(Fake):
     """A warm embedder whose lines sharing one of these words point the same way."""
+
     MEAN = {"work": 2, "study": 3, "live": 4, "finly": 2}
 
 
@@ -189,14 +238,21 @@ class Angle(Fake):
         return out
 
 
-@pytest.mark.parametrize("lines, new", [
-    (["我住在上海浦东，张江高科附近"], "我的血型是A型"),
-    (["我住在上海浦东，张江高科附近", "我的血型是A型"], "我对花生过敏，吃了会起疹子"),
-    (["मैं लक्ष्मी नगर, दिल्ली में किराये के कमरे में रहता हूँ", "Mera blood group B positive hai"],
-     "मुझे डायबिटीज़ है, रोज़ सुबह दवा लेता हूँ"),
-    (["ഞാൻ തൃശ്ശൂരിൽ പൂങ്കുന്നത്ത് അമ്മയുടെ വീട്ടിൽ താമസിക്കുന്നു", "Ente blood group A negative aanu"],
-     "എനിക്ക് ആസ്ത്മ ഉണ്ട്, ഇൻഹേലർ എപ്പോഴും കൂടെ വേണം"),
-])
+@pytest.mark.parametrize(
+    "lines, new",
+    [
+        (["我住在上海浦东，张江高科附近"], "我的血型是A型"),
+        (["我住在上海浦东，张江高科附近", "我的血型是A型"], "我对花生过敏，吃了会起疹子"),
+        (
+            ["मैं लक्ष्मी नगर, दिल्ली में किराये के कमरे में रहता हूँ", "Mera blood group B positive hai"],
+            "मुझे डायबिटीज़ है, रोज़ सुबह दवा लेता हूँ",
+        ),
+        (
+            ["ഞാൻ തൃശ്ശൂരിൽ പൂങ്കുന്നത്ത് അമ്മയുടെ വീട്ടിൽ താമസിക്കുന്നു", "Ente blood group A negative aanu"],
+            "എനിക്ക് ആസ്ത്മ ഉണ്ട്, ഇൻഹേലർ എപ്പോഴും കൂടെ വേണം",
+        ),
+    ],
+)
 def test_the_fast_model_pairs_no_lines_in_a_script_it_cannot_read(root, monkeypatch, lines, new):
     """Bench w4: the blood type line was taken as an update of the address, the allergy of the
     blood type, and the profile showed the allergy alone. bge-small reads English only, so such
@@ -206,10 +262,13 @@ def test_the_fast_model_pairs_no_lines_in_a_script_it_cannot_read(root, monkeypa
     assert review.collision(Vault(root), "profile", new, today()) is None
 
 
-@pytest.mark.parametrize("page, new", [
-    ("goals", "Get promoted to staff engineer at Finly by 2027"),  # bench w5: hid the job line
-    ("preferences", "I usually work 10 am to 7 pm"),  # a preference never updates a fact
-])
+@pytest.mark.parametrize(
+    "page, new",
+    [
+        ("goals", "Get promoted to staff engineer at Finly by 2027"),  # bench w5: hid the job line
+        ("preferences", "I usually work 10 am to 7 pm"),  # a preference never updates a fact
+    ],
+)
 def test_meaning_alone_never_pairs_lines_of_two_pages(root, monkeypatch, page, new):
     """Only words pair lines across pages (a line pinned to Core and its preferences copy:
     test_review_reinforce)."""
@@ -217,8 +276,9 @@ def test_meaning_alone_never_pairs_lines_of_two_pages(root, monkeypatch, page, n
     monkeypatch.setattr(semantic, "_embedder", Means())
     v = Vault(root)
     assert review.collision(v, page, new, today()) is None
-    hit = review.collision(v, "profile", "I now work at Paystream as a senior backend engineer",
-                           today())  # the real update, on its own page, is still found
+    hit = review.collision(
+        v, "profile", "I now work at Paystream as a senior backend engineer", today()
+    )  # the real update, on its own page, is still found
     assert hit and hit["text"] == "I work at Finly as a backend engineer"
 
 
@@ -228,16 +288,21 @@ def test_a_guess_must_stand_out_from_the_pages_other_lines(root, monkeypatch):
     hit = review.collision(Vault(root), "preferences", "I study in the mornings now", today())
     assert hit and hit["text"] == "I study late at night, after 11 pm"
     prefs(root, "I study late at night, after 11 pm", "I study DSA on weekends")
-    assert review.collision(Vault(root), "preferences", "I study in the mornings now",
-                            today()) is None  # two lines as close: no telling which it updates
+    assert (
+        review.collision(Vault(root), "preferences", "I study in the mornings now", today()) is None
+    )  # two lines as close: no telling which it updates
 
 
-@pytest.mark.parametrize("model, cos, hit", [
-    (None, 0.78, True), (None, 0.70, False),  # Fast (bge-small): 0.72
-    ("onnx-community/embeddinggemma-2-ONNX", 0.78, False),  # Best scores unrelated lines higher
-    ("onnx-community/embeddinggemma-2-ONNX", 0.86, True),
-    ("some/unmeasured-model", 0.99, False),  # a scale nobody measured: words only
-])
+@pytest.mark.parametrize(
+    "model, cos, hit",
+    [
+        (None, 0.78, True),
+        (None, 0.70, False),  # Fast (bge-small): 0.72
+        ("onnx-community/embeddinggemma-2-ONNX", 0.78, False),  # Best scores unrelated lines higher
+        ("onnx-community/embeddinggemma-2-ONNX", 0.86, True),
+        ("some/unmeasured-model", 0.99, False),  # a scale nobody measured: words only
+    ],
+)
 def test_each_model_guesses_on_its_own_scale(root, monkeypatch, model, cos, hit):
     prefs(root, "I usually work 10 am to 7 pm")
     monkeypatch.setattr(semantic, "_embedder", Angle(model, cos))
@@ -254,9 +319,16 @@ def test_a_guess_from_an_inferred_line_never_hides_the_owners_line(root, monkeyp
     monkeypatch.setattr(semantic, "_embedder", Means())
 
     async def body(call):
-        out = await call("keepfold_patch", {"id": "me/profile", "op": "append_to_section",
-                                          "target": "Background", "text": "- I live in Pune",
-                                          "user_confirmed": confirmed})
+        out = await call(
+            "keepfold_patch",
+            {
+                "id": "me/profile",
+                "op": "append_to_section",
+                "target": "Background",
+                "text": "- I live in Pune",
+                "user_confirmed": confirmed,
+            },
+        )
         assert out["possible_update_of"]["id"] == old
 
     run(root, body)
@@ -265,18 +337,37 @@ def test_a_guess_from_an_inferred_line_never_hides_the_owners_line(root, monkeyp
 
 
 @pytest.mark.parametrize("warm", [False, True])
-@pytest.mark.parametrize("new, kept", [("My blood group is O positive", True),
-                                       ("I live in Pune now", False)])
-def test_an_old_guess_is_checked_again_before_it_holds(root, app, monkeypatch, warm,  # noqa: F811
-                                                       new, kept):
+@pytest.mark.parametrize(
+    "new, kept", [("My blood group is O positive", True), ("I live in Pune now", False)]
+)
+def test_an_old_guess_is_checked_again_before_it_holds(
+    root,
+    app,
+    monkeypatch,
+    warm,  # noqa: F811
+    new,
+    kept,
+):
     """A guess recorded before 5 Dec (the blood type as an update of the address) no longer
     hides the address; its Review card stays. A real update still holds while the model that
     found it is in memory; with none, only words would, so the older line is served."""
     profile(root, "I live in Kochi, in a PG near Edappally", new)
     old = cid(root, "profile", "I live in Kochi")
-    EventLog(Vault(root)).append(session="cli", kind="change", source="tutor", fields={
-        "payload": {"change": {"tool": "patch", "id": "profile", "claim": cid(
-            root, "profile", new), "update_of": {"page": "profile", "claim": old}}}})
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="change",
+        source="tutor",
+        fields={
+            "payload": {
+                "change": {
+                    "tool": "patch",
+                    "id": "profile",
+                    "claim": cid(root, "profile", new),
+                    "update_of": {"page": "profile", "claim": old},
+                }
+            }
+        },
+    )
     if warm:
         monkeypatch.setattr(semantic, "_embedder", Means())
     v = Vault(root)
@@ -295,9 +386,16 @@ def test_a_guess_by_meaning_holds_with_no_model_loaded(root, monkeypatch, confir
     monkeypatch.setattr(semantic, "_embedder", Means())
 
     async def body(call):
-        out = await call("keepfold_patch", {
-            "id": "me/profile", "op": "append_to_section", "target": "Background",
-            "text": "- I live in Pune now", "user_confirmed": confirmed})
+        out = await call(
+            "keepfold_patch",
+            {
+                "id": "me/profile",
+                "op": "append_to_section",
+                "target": "Background",
+                "text": "- I live in Pune now",
+                "user_confirmed": confirmed,
+            },
+        )
         assert out["possible_update_of"]["id"] == old
 
     run(root, body)
@@ -307,23 +405,33 @@ def test_a_guess_by_meaning_holds_with_no_model_loaded(root, monkeypatch, confir
     monkeypatch.setattr(semantic, "_embedder", None)  # no model in memory now
     v = Vault(root)
     events_ = list(EventLog(v).iter_events())
-    assert not review.still_guessed(("profile", old), ("profile", new), review.live_rows(
-        v, events_, today()))  # words alone would not make it
+    assert not review.still_guessed(
+        ("profile", old), ("profile", new), review.live_rows(v, events_, today())
+    )  # words alone would not make it
     assert (f"^{old}" in prime.held(v, events_, today())) is confirmed
 
 
 # ---- conflicts ----
 
+
 def test_conflict_pairs_and_the_three_buttons(root, app):  # noqa: F811
-    prefs(root, "Never use tabs for indentation", "Always use tabs for indentation",
-          "Avoid long meetings in the morning", "Prefer long meetings in the morning",
-          "Don't send me summaries by email", "Send me summaries by email",
-          "Drinks tea", "Doesn't drink coffee")
+    prefs(
+        root,
+        "Never use tabs for indentation",
+        "Always use tabs for indentation",
+        "Avoid long meetings in the morning",
+        "Prefer long meetings in the morning",
+        "Don't send me summaries by email",
+        "Send me summaries by email",
+        "Drinks tea",
+        "Doesn't drink coffee",
+    )
     pairs = app.review()["conflicts"]
     assert [(p["left"]["text"], p["right"]["text"], p["why"]) for p in pairs] == [
         ("Never use tabs for indentation", "Always use tabs for indentation", "opposite"),
         ("Avoid long meetings in the morning", "Prefer long meetings in the morning", "opposite"),
-        ("Don't send me summaries by email", "Send me summaries by email", "opposite")]
+        ("Don't send me summaries by email", "Send me summaries by email", "opposite"),
+    ]
     with pytest.raises(ValueError):
         app.review_conflict({"key": pairs[0]["key"], "keep": "neither"})
     with pytest.raises(server.NotFound):
@@ -353,9 +461,16 @@ def test_a_recorded_update_pair_is_settled_never_shown(root, app):  # noqa: F811
     old = cid(root, "preferences", "Uses Vim")
 
     async def body(call):
-        await call("keepfold_patch", {"id": "me/preferences", "op": "append_to_section",
-                                    "target": "Coding", "user_confirmed": True,
-                                    "text": "- Uses Vim for editing code at work"})
+        await call(
+            "keepfold_patch",
+            {
+                "id": "me/preferences",
+                "op": "append_to_section",
+                "target": "Coding",
+                "user_confirmed": True,
+                "text": "- Uses Vim for editing code at work",
+            },
+        )
 
     run(root, body)
     assert [c["why"] for c in app.review()["conflicts"]] == ["maybe_update"]
@@ -365,6 +480,7 @@ def test_a_recorded_update_pair_is_settled_never_shown(root, app):  # noqa: F811
 
 
 # ---- repeated corrections ----
+
 
 def corrections_vault(root):
     chat(root, "c-one", ["don't use bullet points", "explain monads", "don't you think so?"])
@@ -377,7 +493,10 @@ def test_a_correction_seen_in_two_chats_is_offered(root, app):  # noqa: F811
     corrections_vault(root)
     (rule,) = app.review()["rules"]  # French: one non-private chat only; the question: none
     assert (rule["text"], rule["chats"], rule["page"]) == (
-        "don't use bullet points", 2, "preferences")
+        "don't use bullet points",
+        2,
+        "preferences",
+    )
     cache = json.loads((root / corrections.CACHE).read_text("utf-8"))["chats"]
     assert cache["c-four"]["lines"] == [] and "French" not in json.dumps(cache["c-four"])
     view = app.review_rule_approve({"key": rule["key"]})
@@ -396,8 +515,10 @@ def test_a_core_rule_or_a_soft_wording_needs_three_chats(root, app):  # noqa: F8
     assert app.review()["rules"] == []
     chat(root, "s-three", ["Never answer in French!", "way too long, keep it short"])
     got = {r["text"]: (r["chats"], r["page"]) for r in app.review()["rules"]}
-    assert got == {"Never answer in French": (3, "core"),
-                   "Too long. Keep it short": (3, "preferences")}
+    assert got == {
+        "Never answer in French": (3, "core"),
+        "Too long. Keep it short": (3, "preferences"),
+    }
     key = next(r["key"] for r in app.review()["rules"] if r["page"] == "core")
     app.review_rule_approve({"key": key})
     assert "- Never answer in French (confirmed" in (root / "me" / "core.md").read_text("utf-8")
@@ -412,7 +533,10 @@ def test_dismiss_is_remembered_by_hash(root, app):  # noqa: F811
     assert app.review_rule_dismiss({"key": rule["key"]})["rules"] == []
     *_, c = changes(root, "corrections")
     assert (c["tool"], c["hash"], c["confirm"]) == (
-        "dismiss", review.text_hash("don't use bullet points"), "clicked")
+        "dismiss",
+        review.text_hash("don't use bullet points"),
+        "clicked",
+    )
     assert "bullet" not in json.dumps(events(root))
     chat(root, "c-five", ["Stop using bullet points"])  # seen again: still dismissed
     assert app.review()["rules"] == []
@@ -432,28 +556,54 @@ def test_the_scan_reads_only_changed_chats(root, monkeypatch):
     assert read == []
     chat(root, "c-three", ["Never answer in French", "Always cite sources please"])
     (root / "resources" / "c-two.md").unlink()
-    assert corrections.scan(v)["c-three"] == ["Never answer in French",
-                                               "Always cite sources please"]
+    assert corrections.scan(v)["c-three"] == [
+        "Never answer in French",
+        "Always cite sources please",
+    ]
     assert len(read) == 1
     assert "c-two" not in json.loads((root / corrections.CACHE).read_text("utf-8"))["chats"]
 
 
 def test_is_correction():
-    for t in ("don't use emojis", "Stop apologising", "No, I said Python 3.12", "always cite",
-              "Never answer in French", "please use metric units", "Please don't do that",
-              "I told you: short answers", "I prefer metric units", "From now on, cite sources",
-              "That's too long", "not what I meant", "Actually, use Rust"):
+    for t in (
+        "don't use emojis",
+        "Stop apologising",
+        "No, I said Python 3.12",
+        "always cite",
+        "Never answer in French",
+        "please use metric units",
+        "Please don't do that",
+        "I told you: short answers",
+        "I prefer metric units",
+        "From now on, cite sources",
+        "That's too long",
+        "not what I meant",
+        "Actually, use Rust",
+    ):
         assert corrections.is_correction(t), t
-    for t in ("don't you think so?", "use the function above", "how do I stop a thread",
-              "x" * 201, "Why don't you try", "", "actually is that right?", "actuallyx",
-              "the list is too long",
-              "never mind, let's do graphs", "Never mind that", "no, never mind"):  # audit M8
+    for t in (
+        "don't you think so?",
+        "use the function above",
+        "how do I stop a thread",
+        "x" * 201,
+        "Why don't you try",
+        "",
+        "actually is that right?",
+        "actuallyx",
+        "the list is too long",
+        "never mind, let's do graphs",
+        "Never mind that",
+        "no, never mind",
+    ):  # audit M8
         assert not corrections.is_correction(t), t
 
 
 def test_the_api_escapes_conflicts_and_rules(root, app):  # noqa: F811
-    prefs(root, "Never write <b>bold</b> [docs](http://evil.test/x)",
-          "Always write <b>bold</b> [docs](http://evil.test/x)")
+    prefs(
+        root,
+        "Never write <b>bold</b> [docs](http://evil.test/x)",
+        "Always write <b>bold</b> [docs](http://evil.test/x)",
+    )
     chat(root, "e-one", ["Never use <script>x</script> emojis ![i](http://img.test/a.png)"])
     chat(root, "e-two", ["never use <script>x</script> emojis ![i](http://img.test/a.png)"])
     chat(root, "e-three", ["Never use <script>x</script> emojis ![i](http://img.test/a.png)"])
@@ -465,8 +615,7 @@ def test_the_api_escapes_conflicts_and_rules(root, app):  # noqa: F811
             assert bad not in raw
         assert js["conflicts"][0]["left"]["text"] == "Never write bold docs"
         assert call(a, "POST", "/api/review/conflict", {"key": "x", "keep": "both"})[0] == 404
-        code, js, _, _ = call(a, "POST", "/api/review/rule/dismiss",
-                              {"key": js["rules"][0]["key"]})
+        code, js, _, _ = call(a, "POST", "/api/review/rule/dismiss", {"key": js["rules"][0]["key"]})
         assert code == 200 and js["rules"] == []
     finally:
         srv.shutdown()

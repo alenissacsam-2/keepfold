@@ -17,9 +17,11 @@ TYPES = ("aadhaar", "pan", "passport", "card")
 _L = r"(?<![0-9A-Za-z+])(?<![0-9][ -])(?<![0-9A-Fa-f]{4}-)"
 _R = r"(?![0-9A-Za-z])(?![ -][0-9])"  # and ends before none of those
 _AADHAAR = re.compile(_L + r"[2-9][0-9]{3}(?:[0-9]{8}|([ -])[0-9]{4}\1[0-9]{4})" + _R)
-_CARD = re.compile(_L + r"(?:[0-9]{13,19}"
-                   r"|[0-9]{4}([ -])[0-9]{4}(?:\1[0-9]{4}){1,2}(?:\1[0-9]{1,3})?"
-                   r"|[0-9]{4}([ -])[0-9]{6}\2[0-9]{4,5})" + _R)
+_CARD = re.compile(
+    _L + r"(?:[0-9]{13,19}"
+    r"|[0-9]{4}([ -])[0-9]{4}(?:\1[0-9]{4}){1,2}(?:\1[0-9]{1,3})?"
+    r"|[0-9]{4}([ -])[0-9]{6}\2[0-9]{4,5})" + _R
+)
 _PAN = re.compile(r"(?<![0-9A-Za-z])[A-Z]{3}[ABCFGHJLPT][A-Z][0-9]{4}[A-Z](?![0-9A-Za-z])")
 _PASSPORT = re.compile(r"(?<![0-9A-Za-z])[A-PR-WYa-pr-wy][1-9][0-9]{5}[1-9](?![0-9A-Za-z])")
 # Malayalam's chillu ർ is typed as one letter or as ര + virama (+ ZWJ, removed before the check)
@@ -27,10 +29,28 @@ PASSPORT_WORDS = ("passport", "पासपोर्ट", "പാസ്പോർ
 PASSPORT_NEAR = 40
 
 # Verhoeff: the multiplication and permutation tables (UIDAI's Aadhaar check digit)
-_D = ("0123456789", "1234067895", "2340178956", "3401289567", "4012395678", "5987604321",
-      "6598710432", "7659821043", "8765932104", "9876543210")
-_P = ("0123456789", "1576283094", "5803796142", "8916043527", "9453126870", "4286573901",
-      "2793806415", "7046913258")
+_D = (
+    "0123456789",
+    "1234067895",
+    "2340178956",
+    "3401289567",
+    "4012395678",
+    "5987604321",
+    "6598710432",
+    "7659821043",
+    "8765932104",
+    "9876543210",
+)
+_P = (
+    "0123456789",
+    "1576283094",
+    "5803796142",
+    "8916043527",
+    "9453126870",
+    "4286573901",
+    "2793806415",
+    "7046913258",
+)
 
 
 def verhoeff(digits: str) -> bool:
@@ -60,31 +80,56 @@ def _note(kind: str, shown: str, default: str, label: str | None, found: list | 
 
 def _aadhaar(m: re.Match, label=None, found=None) -> str:
     d = re.sub(r"[^0-9]", "", m.group(0))
-    return _note("aadhaar", "Aadhaar number", f"[Aadhaar ending {d[-4:]}, hidden from cloud apps]",
-                 label, found) if verhoeff(d) else m.group(0)
+    return (
+        _note(
+            "aadhaar",
+            "Aadhaar number",
+            f"[Aadhaar ending {d[-4:]}, hidden from cloud apps]",
+            label,
+            found,
+        )
+        if verhoeff(d)
+        else m.group(0)
+    )
 
 
 # A card needs a real issuer prefix: a Luhn-valid UTC time stamp (19xx/20xx...) is never hidden.
 # Visa 4; MC 51-55, 2221-2720; Amex/Diners/JCB 30, 34-38; Discover/RuPay/UnionPay/Maestro 50, 56-69;
 # RuPay 81, 82
-_ISSUER = re.compile(r"4|5[0-6]|3[0145678]|6|8[12]"
-                     r"|2(?:22[1-9]|2[3-9][0-9]|[3-6][0-9]{2}|7[01][0-9]|720)")
+_ISSUER = re.compile(
+    r"4|5[0-6]|3[0145678]|6|8[12]"
+    r"|2(?:22[1-9]|2[3-9][0-9]|[3-6][0-9]{2}|7[01][0-9]|720)"
+)
 
 
 def _card(m: re.Match, label=None, found=None) -> str:
     d = re.sub(r"[^0-9]", "", m.group(0))
-    return (_note("card", "card number", f"[card ending {d[-4:]}, hidden from cloud apps]",
-                  label, found)
-            if 13 <= len(d) <= 19 and _ISSUER.match(d) and luhn(d) else m.group(0))
+    return (
+        _note(
+            "card", "card number", f"[card ending {d[-4:]}, hidden from cloud apps]", label, found
+        )
+        if 13 <= len(d) <= 19 and _ISSUER.match(d) and luhn(d)
+        else m.group(0)
+    )
 
 
 def _passport(text: str, label=None, found=None):
     def sub(m: re.Match) -> str:
-        near = text[max(0, m.start() - PASSPORT_NEAR):m.start()].casefold()
+        near = text[max(0, m.start() - PASSPORT_NEAR) : m.start()].casefold()
         near = near.replace("‌", "").replace("‍", "")
         hit = any(w in near for w in PASSPORT_WORDS)
-        return _note("passport", "passport number", "[passport number hidden from cloud apps]",
-                     label, found) if hit else m.group(0)
+        return (
+            _note(
+                "passport",
+                "passport number",
+                "[passport number hidden from cloud apps]",
+                label,
+                found,
+            )
+            if hit
+            else m.group(0)
+        )
+
     return sub
 
 
@@ -99,17 +144,20 @@ def mask(text: str, types=TYPES, label: str | None = None, found: list | None = 
     if "card" in types:
         text = _CARD.sub(lambda m: _card(m, label, found), text)
     if "pan" in types:
-        text = _PAN.sub(lambda m: _note("pan", "PAN", "[PAN hidden from cloud apps]", label, found),
-                        text)
+        text = _PAN.sub(
+            lambda m: _note("pan", "PAN", "[PAN hidden from cloud apps]", label, found), text
+        )
     if "passport" in types:
         text = _PASSPORT.sub(_passport(text, label, found), text)
     return text
 
 
-def mask_obj(obj, types=TYPES, label: str | None = None, found: list | None = None,
-             keys: bool = False):
+def mask_obj(
+    obj, types=TYPES, label: str | None = None, found: list | None = None, keys: bool = False
+):
     """A copy of `obj` (dicts, lists, tuples, strings inside) with every string masked; dict
     keys unchanged unless `keys`; the input is never mutated. `label` and `found`: see `mask`."""
+
     def go(o):
         if isinstance(o, str):
             return mask(o, types, label, found)
@@ -120,6 +168,7 @@ def mask_obj(obj, types=TYPES, label: str | None = None, found: list | None = No
         if isinstance(o, tuple):
             return tuple(go(v) for v in o)
         return o
+
     return go(obj)
 
 
@@ -129,6 +178,7 @@ def active(config: dict | None = None) -> tuple[str, ...]:
     (taint.config), so masking stays on."""
     if config is None:
         from keepfold.taint import config as read
+
         config = read()
     p = config.get("privacy") if isinstance(config, dict) else None
     p = p if isinstance(p, dict) else {}

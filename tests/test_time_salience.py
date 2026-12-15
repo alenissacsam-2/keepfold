@@ -20,6 +20,7 @@ from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 
+
 def _now() -> dt.datetime:  # at call time: a suite that runs past the day boundary stays right
     return dt.datetime.now(dt.UTC)
 
@@ -27,17 +28,33 @@ def _now() -> dt.datetime:  # at call time: a suite that runs past the day bound
 def _ring(root, *calls):
     """X-ray rows as prime records them, one per (day, [claim ids served])."""
     (root / ".keepfold").mkdir(exist_ok=True)
-    (root / xray.RING).write_text("".join(json.dumps({
-        "ts": f"{d}T12:00:00Z", "tool": "keepfold_prime", "client": "cursor",
-        "served": {"preferences": [xray.claim(i) for i in ids]}, "trimmed": {}, "chars": 1})
-        + "\n" for d, ids in calls), encoding="utf-8")
+    (root / xray.RING).write_text(
+        "".join(
+            json.dumps(
+                {
+                    "ts": f"{d}T12:00:00Z",
+                    "tool": "keepfold_prime",
+                    "client": "cursor",
+                    "served": {"preferences": [xray.claim(i) for i in ids]},
+                    "trimmed": {},
+                    "chars": 1,
+                }
+            )
+            + "\n"
+            for d, ids in calls
+        ),
+        encoding="utf-8",
+    )
 
 
 # ---- R13a: since ----
 
+
 def test_a_since_stamp_keeps_the_id_and_goes_once():
-    text = "# Preferences\n\n## Coding\n- Uses Helix\n- Uses tabs (until 2027-01-01)\n" \
-           "- Reads papers ^c-aaaaa\n"
+    text = (
+        "# Preferences\n\n## Coding\n- Uses Helix\n- Uses tabs (until 2027-01-01)\n"
+        "- Reads papers ^c-aaaaa\n"
+    )
     a, b, c = claims.parse("preferences", text)
     new, line = claims.stamp_since(text, "preferences", a["id"], "2026-11-20")
     assert line == "- Uses Helix (since 2026-11-20)"
@@ -65,12 +82,17 @@ def test_a_line_that_replaces_another_says_since_and_no_served_text_does(root):
     (root / ".keepfold").mkdir(exist_ok=True)
     page(root, "preferences", ["Uses Vim for editing code", "Drinks green tea"])
     old = cid(root, "preferences", "Uses Vim")
-    p = {"id": "me/preferences", "op": "append_to_section", "target": "Coding",
-         "user_confirmed": True}
+    p = {
+        "id": "me/preferences",
+        "op": "append_to_section",
+        "target": "Coding",
+        "user_confirmed": True,
+    }
 
     async def body(call):
-        await call("keepfold_patch", {**p, "text": "- Writes code in Helix",
-                                    "supersedes": [f"^{old}"]})
+        await call(
+            "keepfold_patch", {**p, "text": "- Writes code in Helix", "supersedes": [f"^{old}"]}
+        )
         await call("keepfold_patch", {**p, "text": "- Reads papers at night"})
         ctx = (await call("keepfold_context"))["context"]
         assert "Writes code in Helix" in ctx and "(since" not in ctx
@@ -87,7 +109,8 @@ def test_a_line_that_replaces_another_says_since_and_no_served_text_does(root):
 def test_core_rules_files_and_the_hook_drop_the_stamp(root):
     (root / ".keepfold").mkdir(exist_ok=True)
     (root / "me" / "core.md").write_text(
-        "# Core\n\n## Core\n- Keep answers short. (since 2026-11-01)\n", encoding="utf-8")
+        "# Core\n\n## Core\n- Keep answers short. (since 2026-11-01)\n", encoding="utf-8"
+    )
     page(root, "preferences", ["Uses Helix for code (since 2026-11-02)"])
     v, xr = Vault(root), {}
     parts, _ = prime.core(v, "code answers", [], _now(), xr=xr)
@@ -95,8 +118,10 @@ def test_core_rules_files_and_the_hook_drop_the_stamp(root):
     assert "Keep answers short." in text and "Uses Helix for code" in text
     assert "(since" not in text
     assert xr["served"]["core"] == [xray.claim(cid(root, "core", "Keep answers short."))]
-    assert (xray.claim(cid(root, "preferences", "Uses Helix")), "- [Coding] Uses Helix for code") \
-        in delta.claim_lines(v, parts)  # the hook still knows the line
+    assert (
+        xray.claim(cid(root, "preferences", "Uses Helix")),
+        "- [Coding] Uses Helix for code",
+    ) in delta.claim_lines(v, parts)  # the hook still knows the line
 
 
 @pytest.mark.parametrize("tier", [None, "agent"])
@@ -106,10 +131,22 @@ def test_the_tidy_stamps_a_newer_line_it_keeps_and_r5a_owns_it(root, tier):
     commit(root)
     assert review.record_baseline(Vault(root))
     k = {t: r["id"] for t, r in live(root, "setup").items()}
-    EventLog(Vault(root)).append(session="cli", kind="change", source="tutor", fields={
-        "payload": {"change": {"tool": "patch", "id": "setup", "claim": k["Writes code in Helix"],
-                               "supersedes": [{"page": "setup", "claim": k["Edits code in Vim"]}],
-                               **({"tier": tier} if tier else {})}}})
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="change",
+        source="tutor",
+        fields={
+            "payload": {
+                "change": {
+                    "tool": "patch",
+                    "id": "setup",
+                    "claim": k["Writes code in Helix"],
+                    "supersedes": [{"page": "setup", "claim": k["Edits code in Vim"]}],
+                    **({"tier": tier} if tier else {}),
+                }
+            }
+        },
+    )
     assert tidy(root)["retired"] == 1
     (c,) = [c for c in changes(root, "setup") if c.get("auto")]
     if tier:  # the owner's older line kept over a guess replaced nothing newer: no since
@@ -132,12 +169,20 @@ def test_a_near_copy_kept_gets_no_since(root):
 @pytest.mark.parametrize("keep", ["left", "right"])
 def test_keep_on_an_update_card_stamps_only_the_newer_line(root, app, keep):  # noqa: F811
     (root / "me" / "preferences.md").write_text(
-        "# Preferences\n\n## Coding\n- Uses Vim for editing code\n", encoding="utf-8")
+        "# Preferences\n\n## Coding\n- Uses Vim for editing code\n", encoding="utf-8"
+    )
 
     async def body(call):
-        await call("keepfold_patch", {"id": "me/preferences", "op": "append_to_section",
-                                    "target": "Coding", "user_confirmed": True,
-                                    "text": "- Uses Vim for editing code at work"})
+        await call(
+            "keepfold_patch",
+            {
+                "id": "me/preferences",
+                "op": "append_to_section",
+                "target": "Coding",
+                "user_confirmed": True,
+                "text": "- Uses Vim for editing code at work",
+            },
+        )
 
     run(root, body)
     (c,) = app.review()["conflicts"]
@@ -148,6 +193,7 @@ def test_keep_on_an_update_card_stamps_only_the_newer_line(root, app, keep):  # 
 
 
 # ---- G5b-4: use ----
+
 
 def test_prime_orders_a_section_by_use_before_today(root):
     (root / ".keepfold").mkdir(exist_ok=True)
@@ -162,52 +208,88 @@ def test_prime_orders_a_section_by_use_before_today(root):
 
     assert order() == ["Uses dark mode", "Uses tabs", "Uses Vim"]  # unused: newest first
     vim, tabs, dark = k["Uses Vim"], k["Uses tabs"], k["Uses dark mode"]
-    _ring(root, (ago(2), [vim]), (ago(2), [vim]), (ago(1), [vim, tabs]), (ago(1), [vim]),
-          *[(today(), [dark])] * 10)
+    _ring(
+        root,
+        (ago(2), [vim]),
+        (ago(2), [vim]),
+        (ago(1), [vim, tabs]),
+        (ago(1), [vim]),
+        *[(today(), [dark])] * 10,
+    )
     assert order() == ["Uses Vim", "Uses tabs", "Uses dark mode"]  # today's calls wait
     assert order() == order()
     used = review.use(v, events(root), today())
     assert used == {vim: {"n": 4, "last": ago(1)}, tabs: {"n": 1, "last": ago(1)}}
     assert review.use(v, events(root))[dark] == {"n": 10, "last": today()}
-    EventLog(v).append(session="cli", kind="log", source="tutor", now=_now() - dt.timedelta(days=1),
-                       fields={"payload": {"kind": "reconfirm", "claim": dark, "verdict": "yes"}})
+    EventLog(v).append(
+        session="cli",
+        kind="log",
+        source="tutor",
+        now=_now() - dt.timedelta(days=1),
+        fields={"payload": {"kind": "reconfirm", "claim": dark, "verdict": "yes"}},
+    )
     assert review.use(v, events(root), today())[dark] == {"n": 1, "last": ago(1)}
 
 
 # ---- G5b-2: old guesses ----
 
+
 def _guess(root, name, text, days, tier="agent"):
     """`text` on me/<name> as an AI app's guess (`tier`) written `days` days ago; its id."""
     i = cid(root, name, text)
     EventLog(Vault(root)).append(
-        session="cli", kind="change", source="tutor", now=_now() - dt.timedelta(days=days),
-        fields={"payload": {"change": {"tool": "patch", "id": name, "kind": "me",
-                                       "op": "append_to_section", "tier": tier, "claim": i}}})
+        session="cli",
+        kind="change",
+        source="tutor",
+        now=_now() - dt.timedelta(days=days),
+        fields={
+            "payload": {
+                "change": {
+                    "tool": "patch",
+                    "id": name,
+                    "kind": "me",
+                    "op": "append_to_section",
+                    "tier": tier,
+                    "claim": i,
+                }
+            }
+        },
+    )
     return i
 
 
 def test_an_old_guess_no_app_used_retires_once_a_day_undoably(root):
     from keepfold.cli import app as cli
+
     (root / ".keepfold").mkdir(exist_ok=True)
-    page(root, "preferences", ["Uses Vim", "Likes jazz", "Drinks green tea", "Reads papers",
-                               "Runs at dawn"])
-    (root / "me" / "core.md").write_text("# Core\n\n## Core\n- Keep answers short.\n",
-                                         encoding="utf-8")
+    page(
+        root,
+        "preferences",
+        ["Uses Vim", "Likes jazz", "Drinks green tea", "Reads papers", "Runs at dawn"],
+    )
+    (root / "me" / "core.md").write_text(
+        "# Core\n\n## Core\n- Keep answers short.\n", encoding="utf-8"
+    )
     commit(root)
     vim = _guess(root, "preferences", "Uses Vim", 31)
     jazz = _guess(root, "preferences", "Likes jazz", 40)
     _guess(root, "preferences", "Drinks green tea", 29)
     _guess(root, "preferences", "Reads papers", 40, "confirmed")
-    xray.set_flag(Vault(root), "pin", xray.claim(_guess(root, "preferences", "Runs at dawn",
-                                                        40)), True)
+    xray.set_flag(
+        Vault(root), "pin", xray.claim(_guess(root, "preferences", "Runs at dawn", 40)), True
+    )
     _guess(root, "core", "Keep answers short.", 40)
     assert tidy(root) == {"moved": 0, "retired": 0}  # no X-ray call yet: nothing to judge by
     _ring(root, (ago(20), []), (ago(3), [jazz]))
     assert tidy(root) == {"moved": 0, "retired": 0}  # older than the ring: may have been served
     _ring(root, (ago(45), []), (ago(3), [jazz]))
     assert tidy(root) == {"moved": 0, "retired": 0, "guesses": 1}
-    assert set(live(root, "preferences")) == {"Likes jazz", "Drinks green tea", "Reads papers",
-                                              "Runs at dawn"}
+    assert set(live(root, "preferences")) == {
+        "Likes jazz",
+        "Drinks green tea",
+        "Reads papers",
+        "Runs at dawn",
+    }
     assert "Uses Vim" in past(root, "preferences") and "Keep answers short." in live(root, "core")
     (c,) = [c for c in changes(root, "preferences") if c.get("auto")]
     assert (c["op"], c["claim"], c["why"], "kept" in c) == ("retire", vim, "unused", False)
@@ -219,17 +301,21 @@ def test_an_old_guess_no_app_used_retires_once_a_day_undoably(root):
     assert r.exit_code == 0, r.output
     assert "Uses Vim" in live(root, "preferences")
     state = root / ".keepfold" / "tidy.json"
-    state.write_text(json.dumps({**json.loads(state.read_text("utf-8")), "guesses": ago(1)}),
-                     encoding="utf-8")  # as on the next day
+    state.write_text(
+        json.dumps({**json.loads(state.read_text("utf-8")), "guesses": ago(1)}), encoding="utf-8"
+    )  # as on the next day
     assert tidy(root) == {"moved": 0, "retired": 0}  # an undone retire is never redone
 
 
 # ---- G5b-4: said ----
 
+
 def test_review_cards_say_how_often_chats_said_a_line(root, app):  # noqa: F811
     (root / "me" / "preferences.md").write_text(
         "# Preferences\n\n## Coding\n- Uses tabs for indentation\n"
-        "- Never uses tabs for indentation\n", encoding="utf-8")
+        "- Never uses tabs for indentation\n",
+        encoding="utf-8",
+    )
     tabs = cid(root, "preferences", "Uses tabs")
     back(root, tabs, 3)
     (c,) = app.review()["conflicts"]

@@ -35,14 +35,14 @@ def test_a_space_with_no_folder_is_skipped_not_a_failure(w):
 def test_a_steward_edited_line_is_credited_once(w):
     v, va = view(w, "c"), view(w, "a")
     with _as(w, "c", v):
-        q = queue.propose(w.root, v, "ops", "keepfold_add",
-                          {"kind": "note", "title": "Plan one"}, "app")["id"]
+        q = queue.propose(
+            w.root, v, "ops", "keepfold_add", {"kind": "note", "title": "Plan one"}, "app"
+        )["id"]
     with _as(w, "a", va):
         assert queue.approve(w.root, va, "ops", q, edits={"title": "Plan one by ann"})["ok"]
     with seams.acting_as(access.SYSTEM):
         events = list(EventLog(Vault(spaces.space_root(w.root, "ops"))).iter_events())
-    done = [e["payload"] for e in events
-            if (e.get("payload") or {}).get("kind") == "queue_done"]
+    done = [e["payload"] for e in events if (e.get("payload") or {}).get("kind") == "queue_done"]
     lines, steward = set(done[0]["lines"]), set(done[0]["steward_lines"])
     assert steward and steward <= lines  # the edit added a line, and it is among the final lines
     with seams.acting_as(access.SYSTEM):

@@ -16,6 +16,7 @@ ONE_TERM_CAP pages state it: a common word held in passing by many pages would p
 shortcut: the cap is a count, not a measure of specificity; replace it with the term's document
 frequency if real vaults show filler first or missed supersedes. Paraphrase ("I moved to X" for
 "where do I live") shares no term and falls back to search order."""
+
 from __future__ import annotations
 
 import os
@@ -35,7 +36,8 @@ FRAME = frozenset(
     "tell say give "
     "बता बताओ बताइए बताइये बताएं बताएँ बताना सकते सकती सकता सकें दूँ दूं दो दीजिए कृपया "
     "എന്താണെന്ന് എന്താണെന്നു പറയാമോ പറയൂ പറഞ്ഞുതരാമോ പറഞ്ഞു തരാമോ ഒന്ന് "
-    "എവിടെയാണ് എപ്പോഴാണ് എത്രയാണ് ഏതാണ് ആരാണ് ".split())
+    "എവിടെയാണ് എപ്പോഴാണ് എത്രയാണ് ഏതാണ് ആരാണ് ".split()
+)
 # a question about how things stand now, in any script (by skeleton); Han is matched in the text
 NOW = frozenset("now currently current nowadays ab abhi ajkal aajkal ippo ippol ipol".split())
 _NOW_HAN = ("现在", "目前", "如今")
@@ -91,7 +93,8 @@ def asks_now(text: str) -> bool:
 
     return any(
         any(h in w for h in _NOW_HAN) or (w if w.isascii() else translit.skeleton(w)) in NOW
-        for w in WORD_RE.findall(normalize_for_search((text or "").lower())))
+        for w in WORD_RE.findall(normalize_for_search((text or "").lower()))
+    )
 
 
 def _units(sentence: str) -> set[str]:
@@ -120,7 +123,8 @@ def _holds(units: set[str], term: str) -> bool:
     if any(u.startswith(term) for u in units):
         return True
     return not term.isascii() and any(
-        len(u) >= 4 and len(os.path.commonprefix([u, term])) >= 4 for u in units)
+        len(u) >= 4 and len(os.path.commonprefix([u, term])) >= 4 for u in units
+    )
 
 
 def states(lines: list[str], want: set[str], update: bool = False) -> str | None:
@@ -164,8 +168,14 @@ def own_lines(note: dict, tag: str) -> list[str]:
     return []
 
 
-def latest_first(hits: list[dict], topic: str, text: str, og: Callable[[str], str],
-                 notes: dict, more: Callable[[set[str]], list[dict]] | None = None) -> list[dict]:
+def latest_first(
+    hits: list[dict],
+    topic: str,
+    text: str,
+    og: Callable[[str], str],
+    notes: dict,
+    more: Callable[[set[str]], list[dict]] | None = None,
+) -> list[dict]:
     """`hits` with the pages that state the attribute `topic` asks (`text`: the question as
     typed, for its "now") refilled newest first in the slots they hold. `og(id)`: origin tag;
     `notes`: the index notes. The same list when fewer than two days state it.
@@ -192,19 +202,22 @@ def latest_first(hits: list[dict], topic: str, text: str, og: Callable[[str], st
             group.append((k, day, h))
     ask_now = is_current(text) or asks_now(text)
     now = ask_now or len(want) >= 2
-    cand = group + (_pulled(more(want), want, og, notes, len(hits))
-                    if ask_now and more and group else [])
+    cand = group + (
+        _pulled(more(want), want, og, notes, len(hits)) if ask_now and more and group else []
+    )
     if len({d for _, d, _ in cand}) < 2 or (not now and len(group) > ONE_TERM_CAP):
         return hits
     out = list(hits)
-    for (k, _, _), (_, _, h) in zip(group, sorted(cand, key=lambda g: (g[1], -g[0]),
-                                                  reverse=True), strict=False):
+    for (k, _, _), (_, _, h) in zip(
+        group, sorted(cand, key=lambda g: (g[1], -g[0]), reverse=True), strict=False
+    ):
         out[k] = h if h in hits else {**h, "score": hits[k]["score"]}
     return out
 
 
-def _pulled(found: list[dict], want: set[str], og: Callable[[str], str], notes: dict,
-            first: int) -> list[tuple[int, str, dict]]:
+def _pulled(
+    found: list[dict], want: set[str], og: Callable[[str], str], notes: dict, first: int
+) -> list[tuple[int, str, dict]]:
     """The first PULL of `found` (newest first) whose own sentence states `want` and says it
     changed, as (slot beyond the hits, day, hit)."""
     from keepfold.topics import page_date
@@ -216,8 +229,9 @@ def _pulled(found: list[dict], want: set[str], og: Callable[[str], str], notes: 
             continue
         body = n["body"]
         day = page_date(i, n["fields"], body)
-        if day and states(own_lines({"id": i, "kind": n["kind"], "body": body}, og(i)), want,
-                          update=True):
+        if day and states(
+            own_lines({"id": i, "kind": n["kind"], "body": body}, og(i)), want, update=True
+        ):
             out.append((first + len(out), day, h))
             if len(out) == PULL:
                 break

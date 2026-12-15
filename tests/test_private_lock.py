@@ -19,14 +19,17 @@ SECRET = "notes/secret-garage.md"
 @pytest.fixture
 def prompts(monkeypatch):
     """hello.verify replaced: `answers` is what it says next; `asked` counts the prompts."""
+
     class P:
         asked = 0
         answer = (True, None)
+
     p = P()
 
     def verify(*a, **k):
         p.asked += 1
         return p.answer
+
     monkeypatch.setattr(hello, "verify", verify)
     return p
 
@@ -34,8 +37,12 @@ def prompts(monkeypatch):
 @pytest.fixture
 def vault_app(root, monkeypatch):
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
-    note(root, SECRET, "title: Secret garage\nprivate: true\n",
-         "# Secret garage\n\nCar motor zanzibarquux stash.")
+    note(
+        root,
+        SECRET,
+        "title: Secret garage\nprivate: true\n",
+        "# Secret garage\n\nCar motor zanzibarquux stash.",
+    )
     note(root, "notes/engines.md", "title: Engines\n", "# Engines\n\nAutomobile car motor basics.")
     (root / ".keepfold").mkdir(exist_ok=True)
     return server.App(root)
@@ -90,6 +97,7 @@ def test_a_backup_with_private_notes_needs_the_unlock(vault_app, prompts, monkey
 def test_a_backup_without_private_notes_never_asks(root, prompts, monkeypatch):
     (root / ".keepfold").mkdir(exist_ok=True)
     from keepfold import backup
+
     monkeypatch.setattr(backup, "private_files", lambda r: set())
     app = server.App(root)
     started = []
@@ -105,8 +113,13 @@ def test_a_backup_without_private_notes_never_asks(root, prompts, monkeypatch):
 
 def test_ask_private_needs_the_unlock(vault_app, prompts, monkeypatch):
     seen = []
-    monkeypatch.setattr(ask, "ask", lambda v, q, private: seen.append(private) or {
-        "answer": "Yes.", "model": "m", "sources": []})
+    monkeypatch.setattr(
+        ask,
+        "ask",
+        lambda v, q, private: (
+            seen.append(private) or {"answer": "Yes.", "model": "m", "sources": []}
+        ),
+    )
     monkeypatch.setattr(cli_mod, "_tty", lambda: True)
     args = ["ask", "x", "--private", "--vault", str(vault_app.root)]
     prompts.answer = (False, "Cancelled; private items stay hidden.")
@@ -115,20 +128,33 @@ def test_ask_private_needs_the_unlock(vault_app, prompts, monkeypatch):
     prompts.answer = (True, None)
     assert CliRunner().invoke(cli_mod.app, args).exit_code == 0 and seen == [True]
     prompts.asked = 0
-    assert CliRunner().invoke(cli_mod.app, ["ask", "x", "--vault", str(vault_app.root)]
-                              ).exit_code == 0 and prompts.asked == 0  # public: no prompt
+    assert (
+        CliRunner().invoke(cli_mod.app, ["ask", "x", "--vault", str(vault_app.root)]).exit_code == 0
+        and prompts.asked == 0
+    )  # public: no prompt
 
 
 def _reply(app, runner, emit):
     import threading
     from datetime import date
-    chat.reply(app._vault(), None, "car motor", runner, emit, threading.Event(),
-               settings=app.reply_settings(emit), today=date(2026, 11, 18))
+
+    chat.reply(
+        app._vault(),
+        None,
+        "car motor",
+        runner,
+        emit,
+        threading.Event(),
+        settings=app.reply_settings(emit),
+        today=date(2026, 11, 18),
+    )
 
 
 def test_a_reply_in_a_locked_session_asks_once_and_a_refusal_hides_private_pages(
-        vault_app, prompts):
+    vault_app, prompts
+):
     from test_chat import Stream
+
     app, events = vault_app, []
     assert chat.get_settings()["sources"]["private"] is True  # saved from an earlier session
     s = Stream("ollama", ["It is in [1]."])
@@ -151,6 +177,7 @@ def test_a_reply_in_a_locked_session_asks_once_and_a_refusal_hides_private_pages
 
 def test_a_reply_in_a_vault_with_nothing_private_never_asks(root, prompts, monkeypatch):
     from test_chat import Stream
+
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
     (root / "concepts" / "secret-diary.md").unlink()  # vault_mini's one private page
     note(root, "notes/engines.md", "title: Engines\n", "# Engines\n\nAutomobile car motor basics.")

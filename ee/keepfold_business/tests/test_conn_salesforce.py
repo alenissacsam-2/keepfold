@@ -64,8 +64,11 @@ PS_A, PS_B, PS_C, PS_D = (i("0PS", n) for n in (1, 2, 3, 4))
 
 # every scope the fixtures mirror (the private note, the account note and the account-only
 # ContentNote are not mirrored: no verified mirrored parent, or private)
-SCOPES = {f"opp:{x}" for x in (OPP1, OPP2, OPP3)} | {f"case:{x}" for x in (CASE1, CASE2)} | {
-    f"note:{NOTE1}", f"note:{NOTE_CASE}", f"cnote:{CN1}", f"cnote:{CN2}", f"email:{EMAIL1}"}
+SCOPES = (
+    {f"opp:{x}" for x in (OPP1, OPP2, OPP3)}
+    | {f"case:{x}" for x in (CASE1, CASE2)}
+    | {f"note:{NOTE1}", f"note:{NOTE_CASE}", f"cnote:{CN1}", f"cnote:{CN2}", f"email:{EMAIL1}"}
+)
 
 
 def fx(name: str):
@@ -77,8 +80,9 @@ def rows(name: str) -> list[dict]:
 
 
 def der(k) -> bytes:
-    return k.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
-                           serialization.NoEncryption())
+    return k.private_bytes(
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
 
 
 KEY = rsa.generate_private_key(65537, 2048)
@@ -92,10 +96,11 @@ def u(user: str) -> str:
 # ---- the fake org -------------------------------------------------------------------------------
 
 _LIT = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d{4}|[+-]\d\d:\d\d)")
-_SOQL = re.compile(
-    r"SELECT (.+?) FROM (\w+)(?: WHERE (.+?))?(?: ORDER BY (.+?))?(?: LIMIT (\d+))?")
-_TOK = re.compile(r"\s*(?:('[^']*')|(\d{4}-\d\d-\d\dT[\d:.]+Z)|(>=|<=|!=|=|>|<|\(|\)|,)"
-                  r"|([A-Za-z_][\w.]*))")
+_SOQL = re.compile(r"SELECT (.+?) FROM (\w+)(?: WHERE (.+?))?(?: ORDER BY (.+?))?(?: LIMIT (\d+))?")
+_TOK = re.compile(
+    r"\s*(?:('[^']*')|(\d{4}-\d\d-\d\dT[\d:.]+Z)|(>=|<=|!=|=|>|<|\(|\)|,)"
+    r"|([A-Za-z_][\w.]*))"
+)
 
 
 def canon(s):
@@ -159,17 +164,31 @@ class FakeSF:
 
     def __init__(self, clock):
         self.clock = clock
-        self.t = {n: rows(n) for n in (
-            "users", "opps", "cases", "case_comments", "notes", "content_notes", "email_messages",
-            "content_document_links", "field_permissions", "object_permissions",
-            "permset_assignments")}
+        self.t = {
+            n: rows(n)
+            for n in (
+                "users",
+                "opps",
+                "cases",
+                "case_comments",
+                "notes",
+                "content_notes",
+                "email_messages",
+                "content_document_links",
+                "field_permissions",
+                "object_permissions",
+                "permset_assignments",
+            )
+        }
         self.access = {(r["UserId"], r["RecordId"]): r["HasReadAccess"] for r in rows("access")}
         self.rules = fx("restriction_rules_none")
         self.limits = fx("limits_ok")
         self.deleted: dict[str, list[tuple[str, str]]] = {}  # sobject -> [(id, deletedDate)]
-        self.html = {CN1: (FIX / "content_note_board.html").read_bytes(),
-                     CN2: b"<p>gammanoteword: the Gamma deal. sfcorpus</p>",
-                     CN3: b"<p>accountonlynoteword sfcorpus</p>"}
+        self.html = {
+            CN1: (FIX / "content_note_board.html").read_bytes(),
+            CN2: b"<p>gammanoteword: the Gamma deal. sfcorpus</p>",
+            CN3: b"<p>accountonlynoteword sfcorpus</p>",
+        }
         self.force: dict[str, object] = {}
         self.mapped = {ALICE, BOB}
         self.batch = 2000
@@ -192,13 +211,26 @@ class FakeSF:
         return [p for _, _, _, p, _ in self.calls if p.startswith(prefix)]
 
     def queries(self, frm: str) -> list[str]:
-        return [q for q in [*(q for _, _, _, p, q in self.calls if p.endswith("/query")),
-                            *self.sub] if f" FROM {frm}" in q]
+        return [
+            q
+            for q in [*(q for _, _, _, p, q in self.calls if p.endswith("/query")), *self.sub]
+            if f" FROM {frm}" in q
+        ]
 
     # -- the wire
 
-    def __call__(self, url, *, hosts, method="GET", headers=None, body=None, max_bytes=0,
-                 zero_egress=True, private=None):
+    def __call__(
+        self,
+        url,
+        *,
+        hosts,
+        method="GET",
+        headers=None,
+        body=None,
+        max_bytes=0,
+        zero_egress=True,
+        private=None,
+    ):
         u_ = urlsplit(url)
         assert u_.scheme == "https" and u_.hostname in (LOGIN, HOST) and u_.hostname in hosts, url
         q = dict(parse_qsl(u_.query, keep_blank_values=True))
@@ -226,8 +258,13 @@ class FakeSF:
         assert method == "POST" and hdr["content-type"] == "application/x-www-form-urlencoded"
         form = dict(parse_qsl(body.decode()))
         assert form["grant_type"] == "urn:ietf:params:oauth:grant-type:jwt-bearer"
-        claims = jwt.decode(form["assertion"], PUB, algorithms=["RS256"],
-                            audience=f"https://{LOGIN}", options={"verify_exp": False})
+        claims = jwt.decode(
+            form["assertion"],
+            PUB,
+            algorithms=["RS256"],
+            audience=f"https://{LOGIN}",
+            options={"verify_exp": False},
+        )
         assert claims["iss"] == CFG["client_id"] and claims["sub"] == CFG["username"]
         assert 0 < claims["exp"] - self.clock().timestamp() <= 180  # Salesforce's 3 minute bound
         out = fx("token_wrong_instance" if self.wrong_instance else "token")
@@ -253,8 +290,11 @@ class FakeSF:
         if m := re.fullmatch(r"/sobjects/(\w+)/deleted/", d):
             assert q["start"] < q["end"]
             ids = [{"id": x, "deletedDate": when} for x, when in self.deleted.get(m[1], [])]
-            return 200, {"deletedRecords": ids, "earliestDateAvailable": "2026-11-01T00:00:00.000Z",
-                         "latestDateCovered": q["end"]}
+            return 200, {
+                "deletedRecords": ids,
+                "earliestDateAvailable": "2026-11-01T00:00:00.000Z",
+                "latestDateCovered": q["end"],
+            }
         if m := re.fullmatch(r"/sobjects/ContentNote/(\w+)/Content", d):
             return (200, self.html[m[1]]) if m[1] in self.html else (404, [])
         raise AssertionError(path)
@@ -270,8 +310,13 @@ class FakeSF:
             self.sub.append(q)
             user = re.search(r"UserId = '(\w+)'", q)[1]
             if user in self.fail_composite_for:
-                out.append({"body": [{"errorCode": "UNKNOWN_EXCEPTION", "message": "x"}],
-                            "httpStatusCode": 500, "referenceId": s["referenceId"]})
+                out.append(
+                    {
+                        "body": [{"errorCode": "UNKNOWN_EXCEPTION", "message": "x"}],
+                        "httpStatusCode": 500,
+                        "referenceId": s["referenceId"],
+                    }
+                )
                 continue
             status, body = self._query(q)
             out.append({"body": body, "httpStatusCode": status, "referenceId": s["referenceId"]})
@@ -283,13 +328,23 @@ class FakeSF:
             if user not in self.mapped:
                 self.probes.append(user)
                 raise PermissionError
-            return [{"UserId": a, "RecordId": r, "HasReadAccess": v}
-                    for (a, r), v in self.access.items()]
-        table = {"User": "users", "Opportunity": "opps", "Case": "cases", "CaseComment":
-                 "case_comments", "Note": "notes", "ContentNote": "content_notes",
-                 "EmailMessage": "email_messages", "ContentDocumentLink": "content_document_links",
-                 "FieldPermissions": "field_permissions", "ObjectPermissions": "object_permissions",
-                 "PermissionSetAssignment": "permset_assignments"}[name]
+            return [
+                {"UserId": a, "RecordId": r, "HasReadAccess": v}
+                for (a, r), v in self.access.items()
+            ]
+        table = {
+            "User": "users",
+            "Opportunity": "opps",
+            "Case": "cases",
+            "CaseComment": "case_comments",
+            "Note": "notes",
+            "ContentNote": "content_notes",
+            "EmailMessage": "email_messages",
+            "ContentDocumentLink": "content_document_links",
+            "FieldPermissions": "field_permissions",
+            "ObjectPermissions": "object_permissions",
+            "PermissionSetAssignment": "permset_assignments",
+        }[name]
         return copy.deepcopy(self.t[table])
 
     def _query(self, q: str):
@@ -304,16 +359,25 @@ class FakeSF:
             data = [r for r in data if where(cond)(r)]
         for part in reversed((order or "").split(", ") if order else []):
             f, _, direction = part.partition(" ")
-            data.sort(key=lambda r, f=f: (Row(r)[f] is None, Row(r)[f] or ""),
-                      reverse=direction == "DESC")
+            data.sort(
+                key=lambda r, f=f: (Row(r)[f] is None, Row(r)[f] or ""), reverse=direction == "DESC"
+            )
         if limit:
-            data = data[:int(limit)]
-        picked = [{"attributes": {"type": name}, **{c: r.get(c) if "." not in c else r.get(
-            c.split(".")[0]) for c in cols.split(", ")}} for r in data]
+            data = data[: int(limit)]
+        picked = [
+            {
+                "attributes": {"type": name},
+                **{
+                    c: r.get(c) if "." not in c else r.get(c.split(".")[0])
+                    for c in cols.split(", ")
+                },
+            }
+            for r in data
+        ]
         return 200, self._page(picked, 0)
 
     def _page(self, picked, off):
-        part = picked[off:off + self.batch]
+        part = picked[off : off + self.batch]
         out = {"totalSize": len(picked), "done": off + self.batch >= len(picked), "records": part}
         if not out["done"]:
             loc = f"01gFixture{len(self.pages):06d}-{off + self.batch}"
@@ -330,6 +394,7 @@ class FakeSF:
 
 # ---- harness ------------------------------------------------------------------------------------
 
+
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):
     conn_sync._WAKE.clear()
@@ -338,9 +403,11 @@ def _clean(monkeypatch):
 
     def sleep(*a):  # a connector or the job never sleeps (the vault index may, elsewhere)
         import sys
+
         if sys._getframe(1).f_globals["__name__"].startswith("keepfold_business.conn"):
             raise AssertionError("sleep")
         real(*a)
+
     monkeypatch.setattr(time, "sleep", sleep)
     creds = conn_kit.use_fake_creds()
     yield creds
@@ -359,8 +426,9 @@ class Unit:
         self.fake = fake or FakeSF(conn_kit.Clock(T0))
         self.clock = self.fake.clock
         self.over, self.mapped = {"emails": True, **over}, frozenset(mapped)
-        run = conn_sync._Run(None, CID, None, conn.settings({}), self.clock, lambda: 0.0, 20.0,
-                             set())
+        run = conn_sync._Run(
+            None, CID, None, conn.settings({}), self.clock, lambda: 0.0, 20.0, set()
+        )
         self.http = conn_sync._Http(run, make().hosts(), self.fake, True, lambda url: True)
         run.http = self.http
         self.fresh()
@@ -399,30 +467,70 @@ def keys(changes, deleted=False):
 
 # ---- config and registration --------------------------------------------------------------------
 
+
 def test_config_is_cleaned_and_the_kind_defaults_are_the_plan_s():
-    got = conn.check_config("salesforce", {**CFG, "host": "Acme.My.Salesforce.com",
-                                           "objects": ["case", "opportunity", "case"]})
-    assert got == {"host": HOST, "login_host": LOGIN, "client_id": CFG["client_id"],
-                   "username": CFG["username"], "objects": ["case", "opportunity"], "notes": True,
-                   "emails": False, "max_records": 5000, "acl_every_minutes": 30,
-                   "reconcile_every_minutes": 60}
+    got = conn.check_config(
+        "salesforce",
+        {**CFG, "host": "Acme.My.Salesforce.com", "objects": ["case", "opportunity", "case"]},
+    )
+    assert got == {
+        "host": HOST,
+        "login_host": LOGIN,
+        "client_id": CFG["client_id"],
+        "username": CFG["username"],
+        "objects": ["case", "opportunity"],
+        "notes": True,
+        "emails": False,
+        "max_records": 5000,
+        "acl_every_minutes": 30,
+        "reconcile_every_minutes": 60,
+    }
     k = conn.find_kind("salesforce")
     assert "conn_salesforce" in conn.KIND_MODULES and k is not None and not k.email_verified
     assert dict(k.defaults) == {"acl_every_minutes": 30, "reconcile_every_minutes": 60}
     assert conn.settings(got).stale_after == timedelta(minutes=60)  # the stale bound stays 60
-    assert conn.check_config("salesforce", {**CFG, "login_host": "test.salesforce.com",
-                                            "host": "acme--sbx.sandbox.my.salesforce.com",
-                                            "emails": True, "max_records": 7})["emails"] is True
+    assert (
+        conn.check_config(
+            "salesforce",
+            {
+                **CFG,
+                "login_host": "test.salesforce.com",
+                "host": "acme--sbx.sandbox.my.salesforce.com",
+                "emails": True,
+                "max_records": 7,
+            },
+        )["emails"]
+        is True
+    )
 
 
-@pytest.mark.parametrize("over", [
-    {"host": "acme.salesforce.com"}, {"host": "evil.example"}, {"host": ".my.salesforce.com"},
-    {"host": "acme.my.salesforce.com.evil.example"}, {"host": "acme.my.salesforce.com:443"},
-    {"host": 5}, {"login_host": "evil.example"}, {"login_host": "login.salesforce.com.evil.test"},
-    {"client_id": "short"}, {"client_id": "bad id with spaces"}, {"username": "no-at-sign"},
-    {"username": "a'b@x.example"}, {"objects": []}, {"objects": ["account"]}, {"objects": "case"},
-    {"notes": "yes"}, {"emails": 1}, {"max_records": 0}, {"max_records": 50_001},
-    {"max_records": True}, {"typo": 1}, {"acl_every_minutes": 60}])
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"host": "acme.salesforce.com"},
+        {"host": "evil.example"},
+        {"host": ".my.salesforce.com"},
+        {"host": "acme.my.salesforce.com.evil.example"},
+        {"host": "acme.my.salesforce.com:443"},
+        {"host": 5},
+        {"login_host": "evil.example"},
+        {"login_host": "login.salesforce.com.evil.test"},
+        {"client_id": "short"},
+        {"client_id": "bad id with spaces"},
+        {"username": "no-at-sign"},
+        {"username": "a'b@x.example"},
+        {"objects": []},
+        {"objects": ["account"]},
+        {"objects": "case"},
+        {"notes": "yes"},
+        {"emails": 1},
+        {"max_records": 0},
+        {"max_records": 50_001},
+        {"max_records": True},
+        {"typo": 1},
+        {"acl_every_minutes": 60},
+    ],
+)
 def test_config_refuses_every_bad_value(over):
     with pytest.raises(ValueError):
         conn.check_config("salesforce", {**CFG, **over})
@@ -441,9 +549,11 @@ def test_the_kind_names_its_two_hosts_and_nothing_else():
 
 # ---- auth ---------------------------------------------------------------------------------------
 
+
 def test_the_token_comes_from_a_signed_assertion_and_only_from_the_login_host(un):
     assert [(h, m, p) for _, h, m, p, _ in un.fake.calls] == [
-        (LOGIN, "POST", "/services/oauth2/token")]
+        (LOGIN, "POST", "/services/oauth2/token")
+    ]
     assert un.http.auth["Authorization"].startswith("Bearer 00DFixtureSalesforceToken")
 
 
@@ -465,6 +575,7 @@ def test_an_unusable_key_and_a_token_that_is_not_ascii_are_refused_by_reason_wor
 
 
 # ---- scopes: which records are mirrored ---------------------------------------------------------
+
 
 def test_the_scopes_are_the_mirrorable_records_and_never_public(un):
     got = un.c.scopes(un.http)
@@ -499,10 +610,15 @@ def test_query_more_is_followed_and_a_failing_page_gives_no_listing():
 
 def test_a_next_records_url_that_is_not_a_query_locator_is_refused(un):
     un.fake.batch = 2
-    page = un.fake._query("SELECT Id, SystemModstamp FROM Opportunity ORDER BY SystemModstamp "
-                          "DESC, Id DESC LIMIT 5000")[1]
-    for bad in ("https://evil.example/services/data/v62.0/query/01gAAAAAAAAAAAA-2",
-                "/services/data/v62.0/sobjects/Account", "//evil.example/query/01gAAAAAAAAAAAA"):
+    page = un.fake._query(
+        "SELECT Id, SystemModstamp FROM Opportunity ORDER BY SystemModstamp "
+        "DESC, Id DESC LIMIT 5000"
+    )[1]
+    for bad in (
+        "https://evil.example/services/data/v62.0/query/01gAAAAAAAAAAAA-2",
+        "/services/data/v62.0/sobjects/Account",
+        "//evil.example/query/01gAAAAAAAAAAAA",
+    ):
         page["nextRecordsUrl"] = bad
         un.fake.force["FROM Opportunity"] = (200, json.dumps(page).encode())
         with pytest.raises(SyncError):
@@ -518,6 +634,7 @@ def test_keys_lists_the_scope_s_own_key_and_a_vanished_scope_is_not_found(un):
 
 # ---- the ACL: UserRecordAccess for mapped users, narrowed by FLS --------------------------------
 
+
 def principals(*users):
     return frozenset(u(x) for x in users)
 
@@ -530,8 +647,9 @@ def test_a_mapped_user_with_read_access_reads_the_record_and_one_without_does_no
 
 
 def asked_users(un) -> set[str]:
-    return {m for q in un.fake.queries("UserRecordAccess")
-            for m in re.findall(r"UserId = '(\w+)'", q)}
+    return {
+        m for q in un.fake.queries("UserRecordAccess") for m in re.findall(r"UserId = '(\w+)'", q)
+    }
 
 
 def test_t41_no_userrecordaccess_question_is_ever_sent_for_an_unmapped_user(un):
@@ -556,8 +674,9 @@ def test_t41_a_connector_that_was_never_given_the_hints_grants_nobody_and_asks_n
 
 
 def test_t42_a_user_who_reads_the_record_but_not_its_description_sees_nothing_of_it(un):
-    un.fake.t["permset_assignments"] = [a for a in un.fake.t["permset_assignments"]
-                                        if a["PermissionSetId"] != PS_C]  # Bob loses Description
+    un.fake.t["permset_assignments"] = [
+        a for a in un.fake.t["permset_assignments"] if a["PermissionSetId"] != PS_C
+    ]  # Bob loses Description
     assert un.acl(f"opp:{OPP1}") == principals(ALICE)  # Bob has HasReadAccess, but no FLS
     assert un.acl(f"case:{CASE1}") == principals(BOB)  # Case fields are all readable by Bob
 
@@ -570,8 +689,11 @@ def test_t42_field_access_granted_only_through_a_permission_set_group_grants_not
 
 
 def test_t42_object_read_is_needed_as_well_as_the_fields(un):
-    un.fake.t["object_permissions"] = [p for p in un.fake.t["object_permissions"]
-                                       if (p["ParentId"], p["SobjectType"]) != (PS_A, "Case")]
+    un.fake.t["object_permissions"] = [
+        p
+        for p in un.fake.t["object_permissions"]
+        if (p["ParentId"], p["SobjectType"]) != (PS_A, "Case")
+    ]
     assert un.acl(f"case:{CASE2}") == principals(BOB)  # Alice lost Case read
 
 
@@ -620,8 +742,9 @@ def test_one_pass_asks_in_one_composite_for_every_due_record_for_every_mapped_us
 def test_records_beyond_one_chunk_take_one_query_per_user_per_200_records():
     un = Unit()
     many = [i("006", 1000 + n) for n in range(450)]
-    un.fake.t["opps"] += [{"Id": x, "Name": "n", "SystemModstamp": "2026-11-01T00:00:00.000+0000"}
-                          for x in many]
+    un.fake.t["opps"] += [
+        {"Id": x, "Name": "n", "SystemModstamp": "2026-11-01T00:00:00.000+0000"} for x in many
+    ]
     for x in many:
         un.fake.access[ALICE, x] = un.fake.access[BOB, x] = True
     un.c.due = tuple(sorted(s for s, _ in un.c.scopes(un.http)))
@@ -646,6 +769,7 @@ def test_t45_a_partial_composite_answer_writes_no_acl_for_its_records_and_is_not
 
 
 # ---- restriction rules, quota -------------------------------------------------------------------
+
 
 def test_t44_a_restriction_rule_on_case_stops_every_case_kind_and_only_those():
     un = Unit()
@@ -684,6 +808,7 @@ def test_a_request_limit_answer_pauses_for_an_hour_not_a_minute(un):
 
 # ---- changes, text, identities ------------------------------------------------------------------
 
+
 def test_the_first_sweep_lists_every_mirrored_record_with_its_text_and_then_nothing(un):
     got, cursor = un.sweep()
     assert keys(got) == SCOPES - {f"cnote:{CN2}"} | {f"cnote:{CN2}"}  # every one, once
@@ -703,10 +828,16 @@ def test_a_change_to_one_record_is_the_only_change_the_next_sweep_returns(un):
 
 def test_a_comment_added_to_a_case_refreshes_the_case_item(un):
     _, cursor = un.sweep()
-    un.fake.t["case_comments"].append({
-        "Id": i("00a", 9), "ParentId": CASE2, "CommentBody": "latecommentword", "IsPublished": True,
-        "CreatedDate": "2026-12-10T12:05:00.000+0000",
-        "SystemModstamp": "2026-12-10T12:05:00.000+0000"})
+    un.fake.t["case_comments"].append(
+        {
+            "Id": i("00a", 9),
+            "ParentId": CASE2,
+            "CommentBody": "latecommentword",
+            "IsPublished": True,
+            "CreatedDate": "2026-12-10T12:05:00.000+0000",
+            "SystemModstamp": "2026-12-10T12:05:00.000+0000",
+        }
+    )
     un.clock.advance(minutes=6)
     other = Unit(un.fake)
     got, _ = other.sweep(cursor)
@@ -717,8 +848,10 @@ def test_a_comment_added_to_a_case_refreshes_the_case_item(un):
 def test_a_record_deleted_in_the_org_is_a_deletion_change_at_once(un):
     _, cursor = un.sweep()
     un.clock.advance(minutes=6)
-    un.fake.deleted = {"Opportunity": [(OPP3, "2026-12-10T12:04:00.000Z")],
-                       "Note": [(NOTE1, "2026-12-10T12:04:00.000Z")]}
+    un.fake.deleted = {
+        "Opportunity": [(OPP3, "2026-12-10T12:04:00.000Z")],
+        "Note": [(NOTE1, "2026-12-10T12:04:00.000Z")],
+    }
     got, _ = Unit(un.fake).sweep(cursor)
     assert keys(got, deleted=True) == {f"opp:{OPP3}", f"note:{NOTE1}"}
 
@@ -774,6 +907,7 @@ def test_a_soql_cursor_in_the_store_that_is_not_a_literal_is_never_sent(un):
 
 # ---- end to end through the sync job ------------------------------------------------------------
 
+
 class World:
     """`conn_sync.sync_all` with the fake org as `fetch`, a fake clock and a fake credential. The
     team has Alice and Bob: Alice's federation id maps her; Bob is mapped by an admin."""
@@ -783,16 +917,24 @@ class World:
         self.fake = FakeSF(self.clock)
         self.team = store or Store(root)
         mk = {x["email"]: x["id"] for x in self.team.users_list()}
-        self.uid = {n: mk.get(f"{n}@firm.test") or self.team.users_add(
-            f"{n}@firm.test", n, "member") for n in ("a", "b")}
-        self.team.connectors_add(CID, "salesforce", conn.check_config(
-            "salesforce", {**CFG, "emails": True, **(cfg or {})}), ["*"], "t")
+        self.uid = {
+            n: mk.get(f"{n}@firm.test") or self.team.users_add(f"{n}@firm.test", n, "member")
+            for n in ("a", "b")
+        }
+        self.team.connectors_add(
+            CID,
+            "salesforce",
+            conn.check_config("salesforce", {**CFG, "emails": True, **(cfg or {})}),
+            ["*"],
+            "t",
+        )
         self.team.conn_ids_set(CID, BOB, self.uid["b"], "admin", "t")
         credstore.put(conn.cred_name(CID), SECRET)
 
     def sync(self):
-        return conn_sync.sync_all(self.root, clock=self.clock, rng=lambda: 1.0,
-                                  fetch=self.fake).get(CID)
+        return conn_sync.sync_all(
+            self.root, clock=self.clock, rng=lambda: 1.0, fetch=self.fake
+        ).get(CID)
 
     def settle(self):
         """The first turn maps Alice (the identities pass runs after the ACL pass), so she reads
@@ -817,10 +959,15 @@ class World:
     def visible(self, who):
         s = self.reader()
         try:
-            mine = conn_ids.caller_principals(self.team, CID, self.uid[who]) if who in self.uid \
+            mine = (
+                conn_ids.caller_principals(self.team, CID, self.uid[who])
+                if who in self.uid
                 else {"*"}
-            return {s.key_of(h["iid"]) for h in s.search(mine, "sfcorpus",
-                                                         stale_after=timedelta(hours=1), limit=200)}
+            )
+            return {
+                s.key_of(h["iid"])
+                for h in s.search(mine, "sfcorpus", stale_after=timedelta(hours=1), limit=200)
+            }
         finally:
             s.close()
 
@@ -840,15 +987,18 @@ def test_the_first_sync_shows_each_person_what_salesforce_shows_them_and_nothing
     assert world.stored() == SCOPES
     assert world.visible("a") == set()  # not mapped when this ACL pass ran: nothing until the next
     assert world.visible("b") == k("opp", OPP1) | k("case", CASE1, CASE2) | k(
-        "note", NOTE1, NOTE_CASE) | k("cnote", CN1) | k("email", EMAIL1)
+        "note", NOTE1, NOTE_CASE
+    ) | k("cnote", CN1) | k("email", EMAIL1)
     world.advance(minutes=31)
     assert world.sync()["error"] == "none"
     # Alice: opp1, opp2, case2, the opp1 note, the Board ContentNote. Bob: opp1, both cases, the
     # opp1 note, the case note, the Board ContentNote and the case email.
     assert world.visible("a") == k("opp", OPP1, OPP2) | k("case", CASE2) | k("note", NOTE1) | k(
-        "cnote", CN1)
+        "cnote", CN1
+    )
     assert world.visible("b") == k("opp", OPP1) | k("case", CASE1, CASE2) | k(
-        "note", NOTE1, NOTE_CASE) | k("cnote", CN1) | k("email", EMAIL1)
+        "note", NOTE1, NOTE_CASE
+    ) | k("cnote", CN1) | k("email", EMAIL1)
     assert world.visible("nobody") == set()  # no public scope exists in this kind
     s = world.reader()
     readers = {r[0] for r in s._q("SELECT principal FROM readers")}
@@ -1010,9 +1160,14 @@ def test_no_secret_token_or_upstream_text_reaches_a_file_a_log_or_the_audit_chai
     world.fake.force.clear()
     world.advance(minutes=31)
     world.sync()
-    blobs = b"".join(p.read_bytes() for p in Path(world.root).rglob("*")
-                     if p.is_file() and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
-                     and "-wal" not in p.name and "-shm" not in p.name)
+    blobs = b"".join(
+        p.read_bytes()
+        for p in Path(world.root).rglob("*")
+        if p.is_file()
+        and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
+        and "-wal" not in p.name
+        and "-shm" not in p.name
+    )
     logs = caplog.text + repr(r) + repr(r2) + repr(r3)
     for tok in world.fake.issued:
         assert tok not in logs and tok.encode() not in blobs
@@ -1022,6 +1177,7 @@ def test_no_secret_token_or_upstream_text_reaches_a_file_a_log_or_the_audit_chai
 
 
 # ---- the member surfaces: find and read, as paired askers ---------------------------------------
+
 
 @pytest.fixture
 def gate(team_root, team_cfg, https_app, monkeypatch):
@@ -1050,8 +1206,11 @@ def ref_of(world, key) -> str:
 def test_a_record_is_found_and_read_by_those_salesforce_lets_read_it_and_nobody_else(gate):
     w, world = gate
     assert {h["title"] for h in run(w, "a", federate.find, "betaoppword")} == {"Beta expansion"}
-    assert run(w, "b", federate.find, "betaoppword") == [] == run(w, "admin", federate.find,
-                                                                  "betaoppword")
+    assert (
+        run(w, "b", federate.find, "betaoppword")
+        == []
+        == run(w, "admin", federate.find, "betaoppword")
+    )
     ref = ref_of(world, f"opp:{OPP2}")
     out = run(w, "a", federate.read, ref)
     assert out["space"] == "conn-sf" and "betaoppword" in out["text"] and out["origin"] == "member"

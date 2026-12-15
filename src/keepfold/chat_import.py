@@ -91,14 +91,35 @@ BUSY = "A chat import is already running."
 # R81: the memory tools `keepfold import --source <name>` reads (memrec.ADAPTERS and the planned
 # ones), so no adapter ever edits this file. They are not chat apps: topics.CHATS leaves them out.
 MEMORY_TOOLS = {
-    "supermemory": "Supermemory", "mem0": "Mem0", "zep": "Zep", "paste": "Pasted memory",
-    "mempalace": "MemPalace", "cogx": "CogX", "letta": "Letta", "basicmem": "Basic Memory",
-    "langmem": "LangMem", "memobase": "Memobase", "memos": "MemOS", "redis": "Redis",
-    "agentcore": "AgentCore", "vertex": "Vertex Memory Bank", "foundry": "Azure Foundry"}
-LABELS = {"claude-code": "Claude Code", "claude-chat": "Claude", "chatgpt": "ChatGPT",
-          "gemini": "Gemini", "perplexity": "Perplexity", chats.LIVE: "Claude",
-          "codex": "Codex", "gemini-cli": "Gemini CLI", "copilot-cli": "Copilot CLI",
-          "hermes": "Hermes", **MEMORY_TOOLS}
+    "supermemory": "Supermemory",
+    "mem0": "Mem0",
+    "zep": "Zep",
+    "paste": "Pasted memory",
+    "mempalace": "MemPalace",
+    "cogx": "CogX",
+    "letta": "Letta",
+    "basicmem": "Basic Memory",
+    "langmem": "LangMem",
+    "memobase": "Memobase",
+    "memos": "MemOS",
+    "redis": "Redis",
+    "agentcore": "AgentCore",
+    "vertex": "Vertex Memory Bank",
+    "foundry": "Azure Foundry",
+}
+LABELS = {
+    "claude-code": "Claude Code",
+    "claude-chat": "Claude",
+    "chatgpt": "ChatGPT",
+    "gemini": "Gemini",
+    "perplexity": "Perplexity",
+    chats.LIVE: "Claude",
+    "codex": "Codex",
+    "gemini-cli": "Gemini CLI",
+    "copilot-cli": "Copilot CLI",
+    "hermes": "Hermes",
+    **MEMORY_TOOLS,
+}
 AGENTS = ("claude-code", "codex", "gemini-cli", "copilot-cli")  # coding agents' own sessions
 MINE = "My turns only"  # on the Timeline line: harvest.user_turns ends a turn at `### `
 AI_LABEL = " · AI answers"  # after MINE on a page that has the `### AI answers` block
@@ -113,8 +134,10 @@ FEW = 5  # more chats than this: the progress line shows a percent and the time 
 TRANSIENT = ("vault_locked", "busy")  # retried next pass; other failures wait for a change
 _ESCAPE = re.compile(r"^(?=#|Timeline: |Topics: |\*\*Me:\*\*)", re.M)  # no fake page lines
 _COMMIT = re.compile(r"\bgit\b[^\n;&|]*?\bcommit\b")
-_MSG = re.compile(r"""\s(?:-[a-zA-Z]*m|--message)(?:=|\s+)"""
-                  r"""(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|([^\s;&|]+))""")
+_MSG = re.compile(
+    r"""\s(?:-[a-zA-Z]*m|--message)(?:=|\s+)"""
+    r"""(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|([^\s;&|]+))"""
+)
 _ABS = re.compile(r"^(?:/|~|[A-Za-z]:/)")
 _ME = re.compile(r"^\*\*Me:\*\*(.*)$", re.M)
 _SOURCE = re.compile(r"Source: ([^·\r\n]+?)\s*(?:·|$)")
@@ -137,8 +160,9 @@ _BULLET = re.compile(r"^(?:[-*•>#]+|\d+[.)])\s+")
 UNDONE = {"undone": True}  # _ledger's entry for a chat whose latest chat_saved was voided
 # R6: a model's thinking trace in a turn (a pasted DeepSeek or Qwen answer): a closed <think> or
 # <thinking> block anywhere, or an unclosed one that opens the turn; never indexed or harvested
-_THINK = re.compile(r"<(think|thinking)>.*?</\1\s*>|\A\s*<(?:think|thinking)>(?!.*</think).*",
-                    re.S | re.I)
+_THINK = re.compile(
+    r"<(think|thinking)>.*?</\1\s*>|\A\s*<(?:think|thinking)>(?!.*</think).*", re.S | re.I
+)
 # D2 L4: what a page keeps beyond the caps. A long turn keeps its last TAIL characters (where
 # "Also, I'm vegetarian" sits); past PART_CHARS a turn's first-person sentences still go on the
 # page, up to LATE more characters; a coding page shows OWN turns' first-person sentences (In my
@@ -162,7 +186,7 @@ def _own(text: str) -> str:
         if len(s) >= 8 and _I.search(s) and not code and s not in out:
             out.append(s)
     own = " ".join(out)
-    return own if len(own) <= OWN_CHARS else own[:OWN_CHARS - 1] + "…"
+    return own if len(own) <= OWN_CHARS else own[: OWN_CHARS - 1] + "…"
 
 
 def strip_thinking(text: str) -> str:
@@ -179,6 +203,7 @@ def enabled() -> bool:
 
 
 # ---- which transcripts ------------------------------------------------------------------------
+
 
 def _transcripts():
     """(source, path) of every Claude Code transcript (Cowork's run Claude Code too), Codex,
@@ -212,7 +237,8 @@ class State:
             self._open(p)
         except sqlite3.DatabaseError as e:  # a damaged cache starts over; a locked one waits
             if not quarantine.torn(e) or not quarantine.heal(
-                    p, e, "every chat is read again from its start", vault):
+                p, e, "every chat is read again from its start", vault
+            ):
                 raise
             self._open(p)
 
@@ -221,8 +247,10 @@ class State:
         try:
             self.db.execute("PRAGMA journal_mode=WAL")
             self.db.execute("PRAGMA synchronous=NORMAL")
-            self.db.execute("CREATE TABLE IF NOT EXISTS files (key TEXT PRIMARY KEY, "
-                            "mtime_ns INTEGER, size INTEGER, data TEXT)")
+            self.db.execute(
+                "CREATE TABLE IF NOT EXISTS files (key TEXT PRIMARY KEY, "
+                "mtime_ns INTEGER, size INTEGER, data TEXT)"
+            )
             quarantine.check(self.db, p, "files", ["key", "mtime_ns", "size", "data"])
         except BaseException:
             self.db.close()
@@ -238,14 +266,16 @@ class State:
         row = self.db.execute("SELECT data FROM files WHERE key = ?", (key,)).fetchone()
         try:
             d = json.loads(row[0]) if row else {}
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return {}
         return d if isinstance(d, dict) else {}
 
     def put(self, key: str, sig: tuple, record: dict) -> None:
         with self.db:
-            self.db.execute("INSERT OR REPLACE INTO files VALUES (?, ?, ?, ?)",
-                            (key, sig[0], sig[1], json.dumps(record, separators=(",", ":"))))
+            self.db.execute(
+                "INSERT OR REPLACE INTO files VALUES (?, ?, ?, ?)",
+                (key, sig[0], sig[1], json.dumps(record, separators=(",", ":"))),
+            )
 
 
 def pending(vault: Vault, now: float | None = None, sigs: dict | None = None) -> list:
@@ -270,9 +300,11 @@ def pending(vault: Vault, now: float | None = None, sigs: dict | None = None) ->
 
 # ---- reading a transcript ---------------------------------------------------------------------
 
+
 @dataclass
 class Chat:
     """The bounded running summary of one transcript, kept in STATE between passes."""
+
     n: int = 0  # user turns
     head: str = ""  # the first turn's first line: the title
     kept: list = field(default_factory=list)  # [timestamp, text] of the turns the page shows
@@ -307,7 +339,7 @@ class Chat:
         r = chats.redact(strip_thinking(text))
         if gone := _GONE.get():
             r = gone.redact(r, chat=True)
-        t = r[:chats.LINE_CHARS + 1]  # redact, then cut
+        t = r[: chats.LINE_CHARS + 1]  # redact, then cut
         w = _when(ts)
         # R3-5: the owner's own words; `one` acts on them. Only a tag that starts a line: one
         # mid-line in an old chat is usually quoted or pasted text
@@ -330,10 +362,13 @@ class Chat:
         size = sum(len(x) for _, x in self.kept)
         if not self.full:
             # a long turn: its start and its last TAIL characters
-            t2 = r if len(r) <= chats.LINE_CHARS else \
-                r[:chats.LINE_CHARS - TAIL - 3] + " … " + r[-TAIL:]
+            t2 = (
+                r
+                if len(r) <= chats.LINE_CHARS
+                else r[: chats.LINE_CHARS - TAIL - 3] + " … " + r[-TAIL:]
+            )
             t2 = chats.redact(t2)
-            t2 = t2 if len(t2) <= chats.LINE_CHARS else t2[:chats.LINE_CHARS - 1] + "…"
+            t2 = t2 if len(t2) <= chats.LINE_CHARS else t2[: chats.LINE_CHARS - 1] + "…"
             if self.kept and size + len(t2) > chats.PART_CHARS:
                 self.full = True
             else:
@@ -363,8 +398,14 @@ class Chat:
         for s in _sentences(r):
             if self.got >= PER_REPLY or len(self.answers) >= ANSWERS:
                 break
-            if (len(s) > ANSWER_CHARS or _asks(s) or tags.find(s) or poison.instruction_like(s)
-                    or claims.unsafe(s) or any(s == x for _, x in self.answers)):
+            if (
+                len(s) > ANSWER_CHARS
+                or _asks(s)
+                or tags.find(s)
+                or poison.instruction_like(s)
+                or claims.unsafe(s)
+                or any(s == x for _, x in self.answers)
+            ):
                 continue
             held = anchor.tokens(s)
             if any(origin._overlap(w, held) for w in asks):
@@ -429,8 +470,12 @@ def _lines(f):
             yield b"", off
 
 
-def read(path: Path, prev: dict | None = None, pace: Callable[[], None] = lambda: None,
-         source: str = "claude-code") -> tuple[Chat, dict]:
+def read(
+    path: Path,
+    prev: dict | None = None,
+    pace: Callable[[], None] = lambda: None,
+    source: str = "claude-code",
+) -> tuple[Chat, dict]:
     """Stream a transcript from where `prev` (its STATE record) stopped, on top of prev's
     summary; from the start when there is none, or the file shrank or its first line changed.
     Keeps the user's turns (sidechain, meta and compaction-summary lines dropped) and, from
@@ -446,11 +491,15 @@ def read(path: Path, prev: dict | None = None, pace: Callable[[], None] = lambda
         head = hashlib.sha1(f.readline(HEAD)).hexdigest()[:16]
         off = prev.get("offset")
         c = None
-        if prev.get("head") == head and isinstance(off, int) \
-                and 0 < off <= os.fstat(f.fileno()).st_size and isinstance(prev.get("chat"), dict):
+        if (
+            prev.get("head") == head
+            and isinstance(off, int)
+            and 0 < off <= os.fstat(f.fileno()).st_size
+            and isinstance(prev.get("chat"), dict)
+        ):
             try:
                 c = Chat.load(prev["chat"])
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 c = None
         if c is None:
             c, off = Chat(), 0
@@ -473,8 +522,13 @@ def _add(c: Chat, d) -> None:
     if not c.cwd and isinstance(d.get("cwd"), str):
         c.cwd = d["cwd"][:1000]
     # a tool's result comes back as a user line (`toolUseResult`): never the user's words
-    if kind == "user" and not d.get("isCompactSummary") and "toolUseResult" not in d \
-            and (t := chats._text(d)) and not t.startswith("[Request interrupted"):
+    if (
+        kind == "user"
+        and not d.get("isCompactSummary")
+        and "toolUseResult" not in d
+        and (t := chats._text(d))
+        and not t.startswith("[Request interrupted")
+    ):
         c.turn(ts, t)
     elif kind == "assistant" and (t := chats._text(d)):
         c.reply(ts, t)
@@ -521,8 +575,9 @@ def _ran(c: Chat, cmd) -> None:
 # Codex puts its own context in user-role messages: a whole message in one tag
 # (<environment_context>, <user_instructions>, <turn_aborted>...) or AGENTS.md's text (openai/codex
 # codex-rs/core/src/context/contextual_user_message.rs)
-_CODEX_CONTEXT = re.compile(r"\A\s*(?:<([\w-]+)\b[^>]*>.*</\1>\s*\Z|# AGENTS\.md instructions\b)",
-                            re.S)
+_CODEX_CONTEXT = re.compile(
+    r"\A\s*(?:<([\w-]+)\b[^>]*>.*</\1>\s*\Z|# AGENTS\.md instructions\b)", re.S
+)
 _PATCH_FILE = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$", re.M)
 
 
@@ -548,15 +603,24 @@ def _add_codex(c: Chat, d) -> None:
         if ts:
             c.last = ts
         if p["role"] == "user" and isinstance(p.get("content"), list):
-            text = "\n".join(b["text"] for b in p["content"] if isinstance(b, dict)
-                             and b.get("type") == "input_text" and isinstance(b.get("text"), str)
-                             and not _CODEX_CONTEXT.match(b["text"])).strip()
+            text = "\n".join(
+                b["text"]
+                for b in p["content"]
+                if isinstance(b, dict)
+                and b.get("type") == "input_text"
+                and isinstance(b.get("text"), str)
+                and not _CODEX_CONTEXT.match(b["text"])
+            ).strip()
             if text:
                 c.turn(ts, text)
         elif p["role"] == "assistant" and isinstance(p.get("content"), list):
-            text = "\n".join(b["text"] for b in p["content"] if isinstance(b, dict)
-                             and b.get("type") == "output_text" and isinstance(b.get("text"), str)
-                             ).strip()
+            text = "\n".join(
+                b["text"]
+                for b in p["content"]
+                if isinstance(b, dict)
+                and b.get("type") == "output_text"
+                and isinstance(b.get("text"), str)
+            ).strip()
             if text:
                 c.reply(ts, text)
     elif t in ("function_call", "custom_tool_call", "local_shell_call"):
@@ -564,10 +628,11 @@ def _add_codex(c: Chat, d) -> None:
         if t == "function_call":
             try:
                 args = json.loads(p.get("arguments") or "")
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 args = None
-        patch = args if isinstance(args, str) else \
-            args.get("input") if isinstance(args, dict) else None
+        patch = (
+            args if isinstance(args, str) else args.get("input") if isinstance(args, dict) else None
+        )
         if isinstance(patch, str) and "*** Begin Patch" in patch:
             for f in _PATCH_FILE.findall(patch):
                 _edited(c, f.strip())
@@ -581,27 +646,38 @@ def _add_copilot(c: Chat, d) -> None:
     session-events.ts, https://github.com/microsoft/copilot-sdk): the cwd from session.start
     and session.resume, the user's messages, the files tools edited and the shell commands.
     A sub-agent's event, a replayed checkpoint and a message an agent wrote are skipped."""
-    if not isinstance(d, dict) or d.get("agentId") or d.get("checkpoint") \
-            or not isinstance(x := d.get("data"), dict):
+    if (
+        not isinstance(d, dict)
+        or d.get("agentId")
+        or d.get("checkpoint")
+        or not isinstance(x := d.get("data"), dict)
+    ):
         return
     kind, ts = d.get("type"), str(d.get("timestamp") or "")
     if kind in ("session.start", "session.resume"):
         ctx = x.get("context")
         if not c.cwd and isinstance(ctx, dict) and isinstance(ctx.get("cwd"), str):
             c.cwd = ctx["cwd"][:1000]
-    elif kind == "user.message" and isinstance(x.get("content"), str) \
-            and not x.get("agentAuthored") and not x.get("isAutopilotContinuation"):
+    elif (
+        kind == "user.message"
+        and isinstance(x.get("content"), str)
+        and not x.get("agentAuthored")
+        and not x.get("isAutopilotContinuation")
+    ):
         c.turn(ts, x["content"])
-    elif kind == "assistant.message" and isinstance(x.get("content"), str) \
-            and x["content"].strip():
+    elif kind == "assistant.message" and isinstance(x.get("content"), str) and x["content"].strip():
         c.reply(ts, x["content"])
     elif kind == "tool.execution_complete" and isinstance(x.get("fileEdits"), list):
         for e in x["fileEdits"]:
             _edited(c, e.get("path") if isinstance(e, dict) else None)
     elif kind == "tool.execution_start" and isinstance(info := x.get("shellToolInfo"), dict):
         args = x.get("arguments")
-        _ran(c, args.get("command") if isinstance(args, dict) and isinstance(
-            args.get("command"), str) else info.get("displayCommand"))
+        _ran(
+            c,
+            args.get("command")
+            if isinstance(args, dict) and isinstance(args.get("command"), str)
+            else info.get("displayCommand"),
+        )
     if kind in ("user.message", "assistant.message") and ts:
         c.last = ts
 
@@ -632,11 +708,22 @@ def _gemini(path: Path, pace: Callable[[], None]) -> Chat:
         if not isinstance(m, dict) or not isinstance(m.get("id"), str):
             return
         kind = m.get("type")
-        text = _parts(m.get("displayContent") or m.get("content")) if kind == "user" else \
-            _parts(m.get("content")) if kind == "gemini" else ""
-        calls = [(t.get("name"), t.get("args")) for t in m.get("toolCalls") or []
-                 if isinstance(t, dict) and isinstance(t.get("args"), dict)] \
-            if kind == "gemini" and isinstance(m.get("toolCalls"), list) else []
+        text = (
+            _parts(m.get("displayContent") or m.get("content"))
+            if kind == "user"
+            else _parts(m.get("content"))
+            if kind == "gemini"
+            else ""
+        )
+        calls = (
+            [
+                (t.get("name"), t.get("args"))
+                for t in m.get("toolCalls") or []
+                if isinstance(t, dict) and isinstance(t.get("args"), dict)
+            ]
+            if kind == "gemini" and isinstance(m.get("toolCalls"), list)
+            else []
+        )
         msgs[m["id"]] = [kind, str(m.get("timestamp") or ""), text, calls]
 
     def record(r) -> None:
@@ -691,7 +778,7 @@ def _gemini(path: Path, pace: Callable[[], None]) -> Chat:
         return c
     try:  # the project folder Gemini CLI records beside its chats (config/projectRegistry.ts)
         c.cwd = (path.parent.parent / ".project_root").read_text(encoding="utf-8").strip()[:1000]
-    except (OSError, UnicodeError):
+    except OSError, UnicodeError:
         pass
     for kind, ts, text, calls in msgs.values():
         if kind == "user" and text.strip():
@@ -715,8 +802,7 @@ def commits(cmd: str) -> list[str]:
     for m in _COMMIT.finditer(cmd):
         if not (g := _MSG.search(cmd, m.end())):
             continue
-        text = g[1].replace('\\"', '"') if g[1] is not None else g[2] if g[2] is not None \
-            else g[3]
+        text = g[1].replace('\\"', '"') if g[1] is not None else g[2] if g[2] is not None else g[3]
         if text.lstrip().startswith("$(cat"):
             text = text.split("\n", 1)[1] if "\n" in text else ""
         if first := next((ln.strip() for ln in text.splitlines() if ln.strip()), ""):
@@ -725,6 +811,7 @@ def commits(cmd: str) -> list[str]:
 
 
 # ---- the page ---------------------------------------------------------------------------------
+
 
 @dataclass
 class Page:
@@ -744,8 +831,7 @@ def _when(ts: str) -> datetime | None:
 
 
 def _first(text: str) -> str:
-    return next((s for s in (ln.strip().lstrip("#>*-` \t") for ln in text.splitlines()) if s),
-                "")
+    return next((s for s in (ln.strip().lstrip("#>*-` \t") for ln in text.splitlines()) if s), "")
 
 
 def _line(text: str, n: int = 120) -> str:
@@ -765,7 +851,7 @@ def _rel(p: str, base: str) -> str | None:
     """`p` relative to the session's folder; None for a path outside it."""
     p = p.replace("\\", "/")
     if base and p.casefold().startswith(base.casefold() + "/"):
-        p = p[len(base) + 1:]
+        p = p[len(base) + 1 :]
     return None if _ABS.match(p) or p.startswith("..") else p
 
 
@@ -781,9 +867,16 @@ def build(source: str, path: Path, c: Chat, ctx: Ctx) -> Page:
     when = f"When: {day}" + (f" to {last}" if last > day else "")  # R3-6: the fact header
     if not c.coding:
         title = _line(first, TITLE_CHARS) or f"{label} chat {day}"
-        out = [f"# {title}", "", f"Timeline: {up}Source: {label} · Date: {day} · {MINE}" + (
-                   AI_LABEL if c.answers else ""), "",
-               when, f"Who: me and {label}", ""]
+        out = [
+            f"# {title}",
+            "",
+            f"Timeline: {up}Source: {label} · Date: {day} · {MINE}"
+            + (AI_LABEL if c.answers else ""),
+            "",
+            when,
+            f"Who: me and {label}",
+            "",
+        ]
         if len(kept) < c.n or c.late:
             more = f", then what I said about myself in {c.late} later ones" if c.late else ""
             out += [f"The first {len(kept) - c.late} of my {c.n} turns{more}.", ""]
@@ -792,14 +885,23 @@ def build(source: str, path: Path, c: Chat, ctx: Ctx) -> Page:
                 out.append(f"### {w.astimezone():%Y-%m-%d %H:%M}")
             out += [f"**Me:** {_ESCAPE.sub(lambda m: chr(92), t)}", ""]
         if c.answers:  # the heading ends the last turn for every reader of "My turns only"
-            out += [origin.AI_HEAD, "", *(origin.AI_LINE + _ESCAPE.sub(lambda m: chr(92), x)
-                                          for _, x in c.answers)]
-        return Page(title, day, _body(out), "\n".join(
-            [title, *(t for _, t in kept), *(x for _, x in c.answers)]))
+            out += [
+                origin.AI_HEAD,
+                "",
+                *(origin.AI_LINE + _ESCAPE.sub(lambda m: chr(92), x) for _, x in c.answers),
+            ]
+        return Page(
+            title,
+            day,
+            _body(out),
+            "\n".join([title, *(t for _, t in kept), *(x for _, x in c.answers)]),
+        )
     base = c.cwd.replace("\\", "/").rstrip("/")
     # a Gemini CLI session with no recorded folder: its project's folder in ~/.gemini/tmp
-    name = base.split("/.claude/worktrees/")[0].rsplit("/", 1)[-1] or (
-        path.parent.parent if source == "gemini-cli" else path.parent).name
+    name = (
+        base.split("/.claude/worktrees/")[0].rsplit("/", 1)[-1]
+        or (path.parent.parent if source == "gemini-cli" else path.parent).name
+    )
     title = _line(f"{name}: {first}" if first else f"Coding in {name}", TITLE_CHARS)
     asked = c.asked
     files = [f"`{r.replace('`', '')}`" for r in (_rel(p, base) for p in c.files) if r]
@@ -807,11 +909,21 @@ def build(source: str, path: Path, c: Chat, ctx: Ctx) -> Page:
     pid = ctx.project(name)
     named = f"[[{pid}|{topics.alias(name)}]]" if pid else _line(name)
     span = f"on {day}" if last <= day else f"from {day} to {last}"
-    out = [f"# {title}", "", f"Timeline: {up}Source: {label} · Date: {day}", "",
-           when, f"Who: me and {label}", f"Where: {named}", "",
-           f"Coding session in {named} {span}: {c.n_asked} request{'s' * (c.n_asked != 1)}, "
-           f"{_n(files, 'file')} changed, {_n(done, 'commit')}.", "", "## What I asked",
-           *_list(asked, REQUESTS, c.n_asked)]
+    out = [
+        f"# {title}",
+        "",
+        f"Timeline: {up}Source: {label} · Date: {day}",
+        "",
+        when,
+        f"Who: me and {label}",
+        f"Where: {named}",
+        "",
+        f"Coding session in {named} {span}: {c.n_asked} request{'s' * (c.n_asked != 1)}, "
+        f"{_n(files, 'file')} changed, {_n(done, 'commit')}.",
+        "",
+        "## What I asked",
+        *_list(asked, REQUESTS, c.n_asked),
+    ]
     if c.own:  # D2 L4: what I said about myself, for the safety net and the fact harvest
         out += ["", "## In my words"]
         for _, t in c.own:
@@ -820,8 +932,13 @@ def build(source: str, path: Path, c: Chat, ctx: Ctx) -> Page:
         out += ["", "## Files touched", *_list(files, FILES)]
     if done:
         out += ["", "## Commits", *_list(done, COMMITS)]
-    return Page(title, day, _body(out), "\n".join([title, *asked, *done, *(t for _, t in c.own)]),
-                [f"[[{pid}]]"] if pid else [])
+    return Page(
+        title,
+        day,
+        _body(out),
+        "\n".join([title, *asked, *done, *(t for _, t in c.own)]),
+        [f"[[{pid}]]"] if pid else [],
+    )
 
 
 def _body(lines: list[str]) -> str:
@@ -847,6 +964,7 @@ def _hash(body: str) -> str:
 
 
 # ---- one pass ---------------------------------------------------------------------------------
+
 
 class Ctx:
     """What one pass looks up at most once: settings, the project pages and (for exports) the
@@ -894,8 +1012,11 @@ class Ctx:
         if self._off_pages is None:
             self._off_pages = set()
             # marked_off("") only loads the marks
-            ledger = _ledger(EventLog(self.vault).iter_events()) if (
-                self.marked_off("") or self._off) else {}
+            ledger = (
+                _ledger(EventLog(self.vault).iter_events())
+                if (self.marked_off("") or self._off)
+                else {}
+            )
             for (_, cid), p in ledger.items():
                 if isinstance(cid, str) and self.marked_off(cid.rpartition("/")[2]):
                     self._off_pages.update(i for i in p.get("pages") or () if isinstance(i, str))
@@ -929,7 +1050,8 @@ class Ctx:
                 if src and me and (k := _match(me[1])):
                     d = _DATE.search(tl[0])
                     self._pages.setdefault((src[1].casefold(), k), []).append(
-                        (d[1] if d else "", p.stem))
+                        (d[1] if d else "", p.stem)
+                    )
         k = _match(c.head)
         for d, pid in self._pages.get((LABELS[source].casefold(), k), []) if k else []:
             try:
@@ -955,6 +1077,7 @@ class Ctx:
         def near(p: Path) -> list:
             s, k, t = self._heads[p]
             return [q for s2, t2, q in self._openings[k] if s2 != s and abs(t2 - t) <= SAME_CHAT]
+
         m = near(path) if path in self._heads else []
         return m[0] if len(m) == 1 and near(m[0]) == [path] else None
 
@@ -1047,23 +1170,43 @@ def made_private(vault: Vault, events, settings: privacy.Settings | None = None)
             cat, aud = ctx.judge(n.body)
             if aud != "local" or cat is None:
                 continue
-        out[pid] = {"id": pid, "title": render.plain(str(n.fields.get("title") or pid)),
-                    "app": LABELS.get(p.get("source"), str(p.get("source") or "")),
-                    "date": str(n.fields.get("date") or ""), "category": cat}
+        out[pid] = {
+            "id": pid,
+            "title": render.plain(str(n.fields.get("title") or pid)),
+            "app": LABELS.get(p.get("source"), str(p.get("source") or "")),
+            "date": str(n.fields.get("date") or ""),
+            "category": cat,
+        }
     return sorted(out.values(), key=lambda r: (r["date"], r["id"]), reverse=True)
 
 
-def _event(evlog: EventLog, ledger: dict, source: str, cid: str, title: str, pid: str,
-           h: str, category: str | None = None) -> None:
+def _event(
+    evlog: EventLog,
+    ledger: dict,
+    source: str,
+    cid: str,
+    title: str,
+    pid: str,
+    h: str,
+    category: str | None = None,
+) -> None:
     """The chat_saved ledger line. The key makes a retry after a crash a no-op; `ledger` is
     kept current for this pass. `category`: the sensitive category that made the page
     private (`made_private` lists it)."""
     key = "chat-import:" + hashlib.sha1(f"{source}:{cid}".encode()).hexdigest()[:16] + f":{h}"
-    payload = {"kind": "chat_saved", "source": source, "chat_id": cid, "title": title,
-               "pages": [pid], "auto": True, "hash": h, **({"category": category} if category
-                                                            else {})}
-    evlog.append(session="import", kind="log", source="imported", key=key,
-                 fields={"payload": payload})
+    payload = {
+        "kind": "chat_saved",
+        "source": source,
+        "chat_id": cid,
+        "title": title,
+        "pages": [pid],
+        "auto": True,
+        "hash": h,
+        **({"category": category} if category else {}),
+    }
+    evlog.append(
+        session="import", kind="log", source="imported", key=key, fields={"payload": payload}
+    )
     ledger[(source, cid)] = payload
 
 
@@ -1075,6 +1218,7 @@ def _rewrite(vault: Vault, path: Path, page: Page, was: str, private: bool) -> N
     """Replace the page body, keeping its `Topics:` line and frontmatter (the title follows the
     heading unless the owner renamed it); `private` sets `private: true` (never unset).
     _Edited when the body is no longer the one hashed `was`."""
+
     def change(text: str) -> str:
         parts = _split(text)
         if parts is None:
@@ -1095,11 +1239,20 @@ def _rewrite(vault: Vault, path: Path, page: Page, was: str, private: bool) -> N
             fm = _dump_fm(data, nl)
         new = topics._topics_line(page.body, m[0] if m else None, "\n")
         return head + fm + close + new.replace("\n", nl)
+
     vault.update_text(path, change, cap=False)
 
 
-def one(vault: Vault, evlog: EventLog, ctx: Ctx, ledger: dict, source: str, path: Path,
-        prev: dict | None = None, pace: Callable[[], None] = lambda: None) -> tuple[str, dict]:
+def one(
+    vault: Vault,
+    evlog: EventLog,
+    ctx: Ctx,
+    ledger: dict,
+    source: str,
+    path: Path,
+    prev: dict | None = None,
+    pace: Callable[[], None] = lambda: None,
+) -> tuple[str, dict]:
     """Write or update one transcript's page from its STATE record `prev`; returns what
     happened (a count's name) and the new record. R17: a chat the owner forgot is skipped, first
     of all, and its turns lose each forgotten phrase (`_GONE`)."""
@@ -1113,8 +1266,16 @@ def one(vault: Vault, evlog: EventLog, ctx: Ctx, ledger: dict, source: str, path
         _GONE.reset(token)
 
 
-def _one(vault: Vault, evlog: EventLog, ctx: Ctx, ledger: dict, source: str, path: Path,
-         prev: dict | None, pace: Callable[[], None]) -> tuple[str, dict]:
+def _one(
+    vault: Vault,
+    evlog: EventLog,
+    ctx: Ctx,
+    ledger: dict,
+    source: str,
+    path: Path,
+    prev: dict | None,
+    pace: Callable[[], None],
+) -> tuple[str, dict]:
     cid = chats._cid(path)
     had = ledger.get((source, cid))
     if had is UNDONE:  # the owner undid its import: never brought back
@@ -1143,8 +1304,16 @@ def _one(vault: Vault, evlog: EventLog, ctx: Ctx, ledger: dict, source: str, pat
     return _land(vault, evlog, ctx, ledger, source, path, c, rec, keys, had)
 
 
-def one_chat(vault: Vault, evlog: EventLog, ctx: Ctx, ledger: dict, source: str, path: Path,
-             turns: list[tuple[str, str]], dry_run: bool = False) -> str:
+def one_chat(
+    vault: Vault,
+    evlog: EventLog,
+    ctx: Ctx,
+    ledger: dict,
+    source: str,
+    path: Path,
+    turns: list[tuple[str, str]],
+    dry_run: bool = False,
+) -> str:
     """The chat page for a session that is not a transcript file (`keepfold import hermes`):
     `turns` are the owner's (ISO timestamp, text) in order, `path` a stand-in whose parent name
     and stem make the chat id. The same ledger, tombstone, category and edit rules as `one`;
@@ -1167,15 +1336,36 @@ def one_chat(vault: Vault, evlog: EventLog, ctx: Ctx, ledger: dict, source: str,
             return "empty"
         if c.off or ctx.marked_off(path.stem):
             return "off_chat"
-        return _land(vault, evlog, ctx, ledger, source, path, c, {},
-                     [(source, chats._cid(path))], had, dry_run)[0]
+        return _land(
+            vault,
+            evlog,
+            ctx,
+            ledger,
+            source,
+            path,
+            c,
+            {},
+            [(source, chats._cid(path))],
+            had,
+            dry_run,
+        )[0]
     finally:
         _GONE.reset(token)
 
 
-def _land(vault: Vault, evlog: EventLog, ctx: Ctx, ledger: dict, source: str, path: Path,
-          c: Chat, rec: dict, keys: list, had: dict | None,
-          dry_run: bool = False) -> tuple[str, dict]:
+def _land(
+    vault: Vault,
+    evlog: EventLog,
+    ctx: Ctx,
+    ledger: dict,
+    source: str,
+    path: Path,
+    c: Chat,
+    rec: dict,
+    keys: list,
+    had: dict | None,
+    dry_run: bool = False,
+) -> tuple[str, dict]:
     """`_one`'s second half: the built page written, updated or left as it is."""
     cid = chats._cid(path)
     page = build(source, path, c, ctx)
@@ -1186,11 +1376,19 @@ def _land(vault: Vault, evlog: EventLog, ctx: Ctx, ledger: dict, source: str, pa
     # propose; a private (local-only) chat's stay in its private page, off the shared me/* pages
     if c.tags and audience != "local" and not dry_run:
         try:
-            tags.apply_in(vault, [tuple(t) for t in c.tags], evlog, forget_said=False,
-                          said=tags.SAID["import"])
+            tags.apply_in(
+                vault,
+                [tuple(t) for t in c.tags],
+                evlog,
+                forget_said=False,
+                said=tags.SAID["import"],
+            )
         except (OSError, ValueError, VaultError) as e:  # the page is still written
-            log.warning("chat import: the //tags of %s not saved (%s)", cid,
-                        getattr(e, "code", type(e).__name__))
+            log.warning(
+                "chat import: the //tags of %s not saved (%s)",
+                cid,
+                getattr(e, "code", type(e).__name__),
+            )
     pid = _pid(had)
     if pid is None and source not in AGENTS and (old := ctx.duplicate(source, c, page.day)):
         # kept in STATE only, not the event log: thousands of these would each cost an append
@@ -1202,17 +1400,25 @@ def _land(vault: Vault, evlog: EventLog, ctx: Ctx, ledger: dict, source: str, pa
         for s, i in keys if not dry_run else ():
             e = ledger.get((s, i))
             if e is None or e.get("hash") != h or _pid(e) != pid:
-                _event(evlog, ledger, s, i, page.title, pid, h,
-                       cat if audience == "local" else None)
+                _event(
+                    evlog, ledger, s, i, page.title, pid, h, cat if audience == "local" else None
+                )
+
     if not md.is_file():
         if had is not None:
             return "deleted_by_you", rec  # never brought back
-        fields = {"title": page.title, "kind": "resource", "resource_type": "other",
-                  "status": "reference", "covers": [], "related": page.related,
-                  "date": page.day, **({"private": True} if audience == "local" else {})}
+        fields = {
+            "title": page.title,
+            "kind": "resource",
+            "resource_type": "other",
+            "status": "reference",
+            "covers": [],
+            "related": page.related,
+            "date": page.day,
+            **({"private": True} if audience == "local" else {}),
+        }
         if not dry_run:
-            vault.create_note("resource", pid, fields, page.body, folder=ctx.folder,
-                              cap=False)
+            vault.create_note("resource", pid, fields, page.body, folder=ctx.folder, cap=False)
         mark()
         return "saved", rec
     now = _hash(vault.read("resource", pid).body)
@@ -1230,9 +1436,14 @@ def _land(vault: Vault, evlog: EventLog, ctx: Ctx, ledger: dict, source: str, pa
     return "updated", rec
 
 
-def run(vault: Vault, *, progress: Callable | None = None,
-        cancelled: Callable[[], bool] | None = None,
-        settings: privacy.Settings | None = None, now: float | None = None) -> dict:
+def run(
+    vault: Vault,
+    *,
+    progress: Callable | None = None,
+    cancelled: Callable[[], bool] | None = None,
+    settings: privacy.Settings | None = None,
+    now: float | None = None,
+) -> dict:
     """One pass over pending() under LOCK (VaultError("busy") while another runs), newest
     first, STATE saved after each transcript. Returns counts: saved, updated, unchanged, failed
     and each kind of skip; `stopped` when cancelled. `progress(done, total, seconds)` follows
@@ -1259,8 +1470,11 @@ def run(vault: Vault, *, progress: Callable | None = None,
                 counts["stopped"] = 1
                 break
             except (OSError, ValueError, VaultError) as e:
-                log.warning("chat import: %s not imported (%s)", chats._cid(path),
-                            getattr(e, "code", type(e).__name__))
+                log.warning(
+                    "chat import: %s not imported (%s)",
+                    chats._cid(path),
+                    getattr(e, "code", type(e).__name__),
+                )
                 what, rec = "failed", {}  # read from the start once it changes
                 if isinstance(e, OSError) or getattr(e, "code", None) in TRANSIENT:
                     sig = None  # tried again next pass
@@ -1270,8 +1484,11 @@ def run(vault: Vault, *, progress: Callable | None = None,
             if progress is not None:
                 progress(k, len(todo), time.monotonic() - t0)
         if n := counts["saved"] + counts["updated"]:
-            vault.append_log(local_day(datetime.now(UTC)), "chat",
-                             f"{n} chat{'s' * (n != 1)} saved automatically")
+            vault.append_log(
+                local_day(datetime.now(UTC)),
+                "chat",
+                f"{n} chat{'s' * (n != 1)} saved automatically",
+            )
         return dict(counts)
 
 

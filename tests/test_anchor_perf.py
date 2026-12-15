@@ -33,25 +33,41 @@ def _plant(root) -> None:
         (root / "notes").mkdir(exist_ok=True)
         (root / "notes" / f"ai-{k}.md").write_text(
             f"---\ntitle: AI note {k}\n---\n# AI note {k}\n\nThe zebramark{k} deadline is on "
-            f"{k % 28 + 1} June. The quartzgate{k} form is due then.\n", encoding="utf-8")
-        log.append(session="cli", kind="change", source="tutor", fields={"payload": {
-            "change": {"id": f"ai-{k}", "kind": "note", "tool": "add", "op": "create"}}})
+            f"{k % 28 + 1} June. The quartzgate{k} form is due then.\n",
+            encoding="utf-8",
+        )
+        log.append(
+            session="cli",
+            kind="change",
+            source="tutor",
+            fields={
+                "payload": {
+                    "change": {"id": f"ai-{k}", "kind": "note", "tool": "add", "op": "create"}
+                }
+            },
+        )
     for k in range(CHATS):
         j = k % AI_SHARE
         (root / "resources" / f"chat-own-{k}.md").write_text(
             f"---\ntitle: chat {k}\nkind: resource\n---\n# chat {k}\n\n"
             f"Timeline: [[2026-03-01]] · Source: Claude · Date: 2026-03-0{k % 9 + 1} · "
             f"My turns only\n\n**Me:** My zebramark{j} deadline is on {j % 28 + 2} July and "
-            f"the quartzgate{j} form is done.\n", encoding="utf-8")
+            f"the quartzgate{j} form is done.\n",
+            encoding="utf-8",
+        )
 
 
 def _questions() -> list[tuple[str, bool]]:
     half = QUESTIONS // 2
-    out = [(f"When is the zebramark{k} deadline and the quartzgate{k} form?", True)
-           for k in range(half)]
+    out = [
+        (f"When is the zebramark{k} deadline and the quartzgate{k} form?", True)
+        for k in range(half)
+    ]
     # numbers past the AI notes' (ai-0..ai-99, days 1-28), so no outside page shares a word
-    return out + [(f"What does page {k} say about oldword n{k}?", False)
-                  for k in range(AI_SHARE, AI_SHARE + half)]
+    return out + [
+        (f"What does page {k} say about oldword n{k}?", False)
+        for k in range(AI_SHARE, AI_SHARE + half)
+    ]
 
 
 def _ms(fn) -> float:
@@ -76,6 +92,7 @@ def test_anchor_costs_little_at_10k_pages(tmp_path, monkeypatch, capsys):
         took.append((time.perf_counter() - t) * 1000)
         anchored.append(any(h.get("anchor_for") for h in out))
         return out
+
     monkeypatch.setattr(anchor, "serve", timed)
     for text, _ in _questions()[:2]:  # warm the index, the caches and the memos
         k.keepfold_recall(text)
@@ -94,9 +111,11 @@ def test_anchor_costs_little_at_10k_pages(tmp_path, monkeypatch, capsys):
         rows = sorted(statistics.median(cost[t]) for t, o in _questions() if o is outside)
         got[name] = (statistics.median(rows), rows[int(0.95 * (len(rows) - 1))])
     with capsys.disabled():
-        print("\nanchor cost per recall at 10k pages (ms): " + "; ".join(
-            f"{n}: median {m:.2f}, p95 {p:.2f}" for n, (m, p) in got.items())
-            + f"; anchored {sum(placed[t] for t, o in _questions() if o)}/{QUESTIONS // 2}")
+        print(
+            "\nanchor cost per recall at 10k pages (ms): "
+            + "; ".join(f"{n}: median {m:.2f}, p95 {p:.2f}" for n, (m, p) in got.items())
+            + f"; anchored {sum(placed[t] for t, o in _questions() if o)}/{QUESTIONS // 2}"
+        )
     # the timing means something only if the outside questions really took the pool path
     assert all(placed[t] for t, o in _questions() if o)
     assert not any(placed[t] for t, o in _questions() if not o)

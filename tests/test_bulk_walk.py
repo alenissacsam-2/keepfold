@@ -26,30 +26,56 @@ from keepfold.vault import Vault
 pytestmark = pytest.mark.usefixtures("home")
 
 KINDS = {"note": "notes", "resource": "resources", "loop": "loops", "concept": "concepts"}
-VARIANTS = ("fresh", "edited", "private", "unconfirmed", "timeofday", "new", "removed",
-            "same_size_edit")
+VARIANTS = (
+    "fresh",
+    "edited",
+    "private",
+    "unconfirmed",
+    "timeofday",
+    "new",
+    "removed",
+    "same_size_edit",
+)
 _N = itertools.count()
 
 
 def per_page_lookup(root: Path, con):
     """The lookup before T8d: one point query a page, the stat checked against its row."""
+
     def look(path: Path, kind: str, stat):
-        r = con.execute("SELECT mtime_ns, size, kind, id, state, confirmed, fields, body FROM "
-                        "pages WHERE rel = ?", (path.relative_to(root).as_posix(),)).fetchone()
-        if (r is None or (r[0], r[1]) != tuple(stat) or r[2] != kind or r[3] != path.stem
-                or r[4] != 0 or r[5] != 1 or vault_mod._TIMESTAMP_RE.search(r[6])):
+        r = con.execute(
+            "SELECT mtime_ns, size, kind, id, state, confirmed, fields, body FROM "
+            "pages WHERE rel = ?",
+            (path.relative_to(root).as_posix(),),
+        ).fetchone()
+        if (
+            r is None
+            or (r[0], r[1]) != tuple(stat)
+            or r[2] != kind
+            or r[3] != path.stem
+            or r[4] != 0
+            or r[5] != 1
+            or vault_mod._TIMESTAMP_RE.search(r[6])
+        ):
             return None
         fields = json.loads(r[6])
-        return vault_mod.Note(path, kind, path.stem, fields, r[7] or "") \
-            if isinstance(fields, dict) else None
+        return (
+            vault_mod.Note(path, kind, path.stem, fields, r[7] or "")
+            if isinstance(fields, dict)
+            else None
+        )
+
     return look
 
 
 def text(i: int, kind: str, variant: str, rev: int = 0) -> str:
     extra = {"private": "private: true\n", "timeofday": "due: 2026-12-21 09:30:00\n"}.get(
-        variant, "due: 2026-12-21\n")
-    return (f'---\nid: p{i}\ntitle: "Page {i}"\nkind: {kind}\nsummary: "rev {rev}"\n{extra}'
-            f"tags: [a, b]\n---\n# Page {i}\n\nSee [[p{i + 1}]]. rev {rev}\n")
+        variant, "due: 2026-12-21\n"
+    )
+    return (
+        f'---\nid: p{i}\ntitle: "Page {i}"\nkind: {kind}\nsummary: "rev {rev}"\n{extra}'
+        f"tags: [a, b]\n---\n# Page {i}\n\nSee [[p{i + 1}]]. rev {rev}\n"
+    )
 
 
 def put(p: Path, body: str, age: int = 3600) -> None:
@@ -60,17 +86,22 @@ def put(p: Path, body: str, age: int = 3600) -> None:
 
 
 def rows(it):
-    return [(n.id, n.kind, n.path, n.body, json.dumps(plain(n.fields), sort_keys=True,
-                                                      default=repr)) for n in it]
+    return [
+        (n.id, n.kind, n.path, n.body, json.dumps(plain(n.fields), sort_keys=True, default=repr))
+        for n in it
+    ]
 
 
 def raw(it):  # the values as they come: the stored JSON of two store walks is the same
-    return [(n.id, n.kind, n.path, n.body, json.dumps(n.fields, sort_keys=True, default=repr))
-            for n in it]
+    return [
+        (n.id, n.kind, n.path, n.body, json.dumps(n.fields, sort_keys=True, default=repr))
+        for n in it
+    ]
 
 
-pages = st.lists(st.tuples(st.sampled_from(sorted(KINDS)), st.sampled_from(VARIANTS)),
-                 min_size=1, max_size=14)
+pages = st.lists(
+    st.tuples(st.sampled_from(sorted(KINDS)), st.sampled_from(VARIANTS)), min_size=1, max_size=14
+)
 
 
 @settings(max_examples=20, deadline=None, suppress_health_check=list(HealthCheck))
@@ -97,8 +128,11 @@ def test_bulk_walk_is_the_per_page_walk_and_the_file_walk(tmp_path_factory, spec
             put(p, text(i, kind, variant, 1), age=7200)  # another size and mtime
         elif variant == "same_size_edit":
             old = p.stat()
-            p.write_text(p.read_text(encoding="utf-8").replace("rev 0", "rev 9"),
-                         encoding="utf-8", newline="\n")
+            p.write_text(
+                p.read_text(encoding="utf-8").replace("rev 0", "rev 9"),
+                encoding="utf-8",
+                newline="\n",
+            )
             os.utime(p, ns=(old.st_atime_ns, old.st_mtime_ns + 1000))  # the size is kept
         elif variant == "new":
             put(p, text(i, kind, variant))
@@ -127,8 +161,7 @@ def test_bulk_walk_is_the_per_page_walk_and_the_file_walk(tmp_path_factory, spec
         vault_mod._PARSED.clear()
         for r in index_ro.pages(root):
             if r.kind in Vault.KIND_DIRS and r.kind != "browse":
-                vault_mod._PARSED[root.resolve() / r.rel] = ((r.mtime_ns, r.size), r.fields,
-                                                             r.body)
+                vault_mod._PARSED[root.resolve() / r.rel] = ((r.mtime_ns, r.size), r.fields, r.body)
         seeded = rows(Vault(root).iter_notes(kind, readonly=True))
         vault_mod._PARSED.clear()
         assert seeded == files
@@ -138,10 +171,12 @@ def test_bulk_walk_is_the_per_page_walk_and_the_file_walk(tmp_path_factory, spec
 
 def test_lint_and_worth_a_look_take_the_notes_of_one_walk(root_plain):
     from keepfold import lint
+
     v = Vault(root_plain)
     for i in range(8):
         put(root_plain / "notes" / f"q{i}.md", text(i, "note", "fresh"))
     notes = list(vault_mod.read_notes(v))
     assert lint.lint_report(v, notes=notes) == lint.lint_report(v)
     assert lint.worth_a_look(v, "2026-12-11", events=[], notes=notes) == lint.worth_a_look(
-        v, "2026-12-11", events=[])
+        v, "2026-12-11", events=[]
+    )

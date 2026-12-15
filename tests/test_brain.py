@@ -47,14 +47,18 @@ def closed(s: socket.socket) -> bool:
     """The server closed with nothing more to say (Windows may reset instead of a FIN)."""
     try:
         return s.recv(4096) == b""
-    except (ConnectionResetError, ConnectionAbortedError):
+    except ConnectionResetError, ConnectionAbortedError:
         return True
 
 
 def answer(s: socket.socket, hello: dict, key: str = KEY) -> tuple[str, dict]:
     n_c = secrets.token_hex(32)
-    s.sendall(json.dumps({"v": 1, "n": n_c,
-                          "mac": brain.mac(key.encode(), "c", hello["n"], n_c)}).encode() + b"\n")
+    s.sendall(
+        json.dumps(
+            {"v": 1, "n": n_c, "mac": brain.mac(key.encode(), "c", hello["n"], n_c)}
+        ).encode()
+        + b"\n"
+    )
     return n_c, json.loads(readline(s))
 
 
@@ -90,13 +94,18 @@ def test_a_reflected_server_mac_is_refused(b):
     s, hello = connect(b)
     with s:
         n_c = secrets.token_hex(32)
-        s.sendall(json.dumps({"v": 1, "n": n_c, "mac": brain.mac(
-            KEY.encode(), "s", n_c, hello["n"])}).encode() + b"\n")
+        s.sendall(
+            json.dumps(
+                {"v": 1, "n": n_c, "mac": brain.mac(KEY.encode(), "s", n_c, hello["n"])}
+            ).encode()
+            + b"\n"
+        )
         assert json.loads(readline(s)) == {"ok": False, "why": "auth"}
 
 
-@pytest.mark.parametrize("first", [b"GET / HTTP/1.1\r\n", b"POST /api HTTP/1.1\r\n",
-                                   b"[1,2]\n", b"\xff\xfe\n"])
+@pytest.mark.parametrize(
+    "first", [b"GET / HTTP/1.1\r\n", b"POST /api HTTP/1.1\r\n", b"[1,2]\n", b"\xff\xfe\n"]
+)
 def test_a_bad_first_line_gets_a_silent_close(b, first):
     s, _ = connect(b)
     with s:

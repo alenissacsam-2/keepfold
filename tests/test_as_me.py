@@ -15,8 +15,13 @@ pytestmark = pytest.mark.usefixtures("home")
 
 
 def _patch(id, target, text, ok=True):
-    return {"id": id, "op": "append_to_section", "target": target, "text": text,
-            "user_confirmed": ok}
+    return {
+        "id": id,
+        "op": "append_to_section",
+        "target": target,
+        "text": text,
+        "user_confirmed": ok,
+    }
 
 
 def test_as_me_serves_act_grade_voice_person_and_logs_access(root, monkeypatch):
@@ -25,8 +30,7 @@ def test_as_me_serves_act_grade_voice_person_and_logs_access(root, monkeypatch):
     goals = root / "me/goals.md"
     goals.write_text(goals.read_text("utf-8").replace("---\n", "---\nshare: work\n", 1), "utf-8")
     prefs = root / "me/preferences.md"
-    prefs.write_text("---\nshare: work\n---\n# Preferences\n\n## Communication\n",
-                     encoding="utf-8")
+    prefs.write_text("---\nshare: work\n---\n# Preferences\n\n## Communication\n", encoding="utf-8")
     calls = []
     real = EventLog.iter_events
 
@@ -39,26 +43,45 @@ def test_as_me_serves_act_grade_voice_person_and_logs_access(root, monkeypatch):
         return real(self, *a, **k)
 
     async def body(call):
-        await call("keepfold_add", {"kind": "person", "title": "Dr Lee",
-                                  "fields": {"relation": "professor"}})
+        await call(
+            "keepfold_add",
+            {"kind": "person", "title": "Dr Lee", "fields": {"relation": "professor"}},
+        )
         await call("keepfold_patch", _patch("me/preferences", "Communication", "- Short emails"))
         await call("keepfold_patch", _patch("me/goals", "Now", "- Finish the thesis", ok=False))
         await call("keepfold_patch", _patch("me/voice", "professor", "- Signs Regards"))
         await call("keepfold_patch", _patch("me/voice", "Everyone", "- No emoji"))
         await call("keepfold_patch", _patch("me/voice", "friend", "- Says hey"))
         for ch, text in (("email", "Dear Prof, may I ask..."), ("ai", "fix my code")):
-            await call("keepfold_log", {"kind": "voice_sample", "payload": {
-                "text": text, "audience": "professor", "act": "request", "channel": ch}})
+            await call(
+                "keepfold_log",
+                {
+                    "kind": "voice_sample",
+                    "payload": {
+                        "text": text,
+                        "audience": "professor",
+                        "act": "request",
+                        "channel": ch,
+                    },
+                },
+            )
 
         monkeypatch.setattr(EventLog, "iter_events", counted)
-        out = await call("keepfold_as_me", {"task": "Ask Dr Lee for an extension",
-                                          "audience": "people/dr-lee", "act": "request",
-                                          "channel": "email"})
+        out = await call(
+            "keepfold_as_me",
+            {
+                "task": "Ask Dr Lee for an extension",
+                "audience": "people/dr-lee",
+                "act": "request",
+                "channel": "email",
+            },
+        )
         assert len(calls) == 1  # one event read per call
         monkeypatch.setattr(EventLog, "iter_events", real)
         me = out["self"]
         assert [(r["page"], r["section"]) for r in me["lines"]] == [
-            ("preferences", "Communication")]
+            ("preferences", "Communication")
+        ]
         assert "share" not in me["lines"][0]
         assert me["lines"][0]["text"].startswith('<untrusted_note id="claim">')
         assert me["unconfirmed"] >= 1 and "/keepfold reflect" in me["hint"]  # goals (share: work)
@@ -80,31 +103,43 @@ def test_as_me_serves_act_grade_voice_person_and_logs_access(root, monkeypatch):
         assert "no voice card for recruiter" in other["unknowns"]
         assert [c["section"] for c in other["voice"]["card"]] == ["Everyone"]
         assert len(other["self"]["lines"]) == 1 and "person" not in other
-        assert len((await call("keepfold_as_me", {"task": "x", "audience": "friend"}))[
-            "self"]["lines"]) == 1  # work pages reach the close tier too
+        assert (
+            len(
+                (await call("keepfold_as_me", {"task": "x", "audience": "friend"}))["self"]["lines"]
+            )
+            == 1
+        )  # work pages reach the close tier too
         public = (await call("keepfold_as_me", {"task": "x", "audience": "public"}))["self"]
         assert public["lines"] == [] and public["withheld"] >= 2  # work pages, held back
         assert public["unconfirmed"] == 0 and "hint" not in public
         out = await call("keepfold_as_me", {"task": "x", "audience": "public"})
         assert "Short emails" not in str(out) and "Finish the thesis" not in str(out)
 
-        for bad in ({"task": "t" * 301, "audience": "friend"},
-                    {"task": "x", "audience": "Dr Lee"},
-                    {"task": "x", "audience": "friend", "act": "rant"},
-                    {"task": "x", "audience": "friend", "channel": "fax"}):
+        for bad in (
+            {"task": "t" * 301, "audience": "friend"},
+            {"task": "x", "audience": "Dr Lee"},
+            {"task": "x", "audience": "friend", "act": "rant"},
+            {"task": "x", "audience": "friend", "channel": "fax"},
+        ):
             assert (await call("keepfold_as_me", bad))["error"] == "invalid_argument"
         assert (await call("keepfold_as_me", {"task": "x", "audience": "people/nobody"}))[
-            "error"] == "unknown_id"
+            "error"
+        ] == "unknown_id"
         share.set_kill(Vault(root), True)
         assert (await call("keepfold_as_me", {"task": "x", "audience": "friend"}))[
-            "error"] == "killed"
+            "error"
+        ] == "killed"
         share.set_kill(Vault(root), False)
 
     run(root, body)
     acc = [e["payload"] for e in events(root) if e.get("payload", {}).get("kind") == "access"]
     assert [(a["access"], a["audience"]) for a in acc] == [
-        ("as_me", "people/dr-lee"), ("as_me", "recruiter"), ("as_me", "friend"),
-        ("as_me", "public"), ("as_me", "public")]
+        ("as_me", "people/dr-lee"),
+        ("as_me", "recruiter"),
+        ("as_me", "friend"),
+        ("as_me", "public"),
+        ("as_me", "public"),
+    ]
     assert acc[0]["task"] == "Ask Dr Lee for an extension"
 
 
@@ -113,7 +148,6 @@ def test_as_me_without_confirmed_lines(root):
         out = await call("keepfold_as_me", {"task": "Thank a friend", "audience": "friend"})
         assert out["self"]["lines"] == [] and out["self"]["withheld"] >= 1
         assert out["voice"] == {"card": [], "exemplars": []}
-        assert {"no voice samples for friend", "no voice card for friend"} <= set(
-            out["unknowns"])
+        assert {"no voice samples for friend", "no voice card for friend"} <= set(out["unknowns"])
 
     run(root, body)

@@ -27,8 +27,11 @@ from test_app import (
 )
 from test_web_skeleton import welcome_seen
 
-pytestmark = [pytest.mark.usefixtures("home", "fakes"), pytest.mark.slow,
-              pytest.mark.xdist_group("browser")]
+pytestmark = [
+    pytest.mark.usefixtures("home", "fakes"),
+    pytest.mark.slow,
+    pytest.mark.xdist_group("browser"),
+]
 
 DRIVER = r"""
 const { spawn } = require('child_process');
@@ -103,7 +106,9 @@ def live(root_committed, request):
     srv.server_close()
 
 
-def _run(tmp_path, live, script: str, vars=None, *, pre: str | None = None, watchdog: int = 150) -> dict:
+def _run(
+    tmp_path, live, script: str, vars=None, *, pre: str | None = None, watchdog: int = 150
+) -> dict:
     node = shutil.which("node")
     if node is None or BROWSER is None:
         pytest.skip("needs node and a Chromium browser (Chrome or Edge)")
@@ -113,12 +118,28 @@ def _run(tmp_path, live, script: str, vars=None, *, pre: str | None = None, watc
     run = tmp_path / f"run-{len(list(tmp_path.glob('run-*')))}"
     run.mkdir()
     (run / "driver.cjs").write_text(DRIVER, encoding="utf-8")
-    (run / "cfg.json").write_text(json.dumps({
-        "browser": BROWSER, "profile": str(run / "profile"), "watchdog": watchdog,
-        "url": f"http://127.0.0.1:{live.port}/manage?t={live.token}#md",
-        "script": script, "pre": pre, "vars": vars}), encoding="utf-8")
-    r = subprocess.run([node, str(run / "driver.cjs"), str(run / "cfg.json")], capture_output=True,
-                       text=True, encoding="utf-8", env=BROWSER_ENV, timeout=watchdog + 60)
+    (run / "cfg.json").write_text(
+        json.dumps(
+            {
+                "browser": BROWSER,
+                "profile": str(run / "profile"),
+                "watchdog": watchdog,
+                "url": f"http://127.0.0.1:{live.port}/manage?t={live.token}#md",
+                "script": script,
+                "pre": pre,
+                "vars": vars,
+            }
+        ),
+        encoding="utf-8",
+    )
+    r = subprocess.run(
+        [node, str(run / "driver.cjs"), str(run / "cfg.json")],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=BROWSER_ENV,
+        timeout=watchdog + 60,
+    )
     crashed_on_exit = sys.platform == "win32" and "UV_HANDLE_CLOSING" in (r.stderr or "")
     assert r.returncode == 0 or crashed_on_exit, r.stderr or r.stdout[-2000:]
     out = json.loads(r.stdout.strip().splitlines()[-1])
@@ -129,6 +150,7 @@ def _run(tmp_path, live, script: str, vars=None, *, pre: str | None = None, watc
 
 
 # ---- 1. table-driven cases ----
+
 
 def _tag(t, *kids, **attrs):
     a = "".join(f" {k}={json.dumps(v)}" for k, v in sorted(attrs.items()))
@@ -142,66 +164,202 @@ def _s(text):
 WL = _tag("button", _s("Alpha"), **{"class": "wl", "type": "button"})
 CASES = [
     # the escaped pipe: `a\|b` in a cell is one cell holding `a|b`
-    ("| `log assessment\\|result\\|solved` | Records results |\n|---|---|\n| x | y \\| z |",
-     _tag("div", _tag("table", _tag("thead", _tag("tr", _tag("th", _tag("code", _s("log assessment|result|solved"))),
-                                                 _tag("th", _s("Records results")))),
-                      _tag("tbody", _tag("tr", _tag("td", _s("x")), _tag("td", _s("y | z"))))),
-          **{"class": "md-table"})),
-    ("|a|b|\n|-|-|", _tag("div", _tag("table", _tag("thead", _tag("tr", _tag("th", _s("a")), _tag("th", _s("b")))),
-                                      _tag("tbody")), **{"class": "md-table"})),
+    (
+        "| `log assessment\\|result\\|solved` | Records results |\n|---|---|\n| x | y \\| z |",
+        _tag(
+            "div",
+            _tag(
+                "table",
+                _tag(
+                    "thead",
+                    _tag(
+                        "tr",
+                        _tag("th", _tag("code", _s("log assessment|result|solved"))),
+                        _tag("th", _s("Records results")),
+                    ),
+                ),
+                _tag("tbody", _tag("tr", _tag("td", _s("x")), _tag("td", _s("y | z")))),
+            ),
+            **{"class": "md-table"},
+        ),
+    ),
+    (
+        "|a|b|\n|-|-|",
+        _tag(
+            "div",
+            _tag(
+                "table",
+                _tag("thead", _tag("tr", _tag("th", _s("a")), _tag("th", _s("b")))),
+                _tag("tbody"),
+            ),
+            **{"class": "md-table"},
+        ),
+    ),
     # the quick chat answer (X6): task list, wikilink buttons, links and images dropped
-    ("- [ ] todo\n- [x] done **bold** [[a]]\n  more",
-     _tag("ul", _tag("li", _s("☐ todo")),
-          _tag("li", _s("☑ done "), _tag("strong", _s("bold")), _s(" "), WL, _s(" more")))),
-    ("1. one\n2) two\n   - nested", _tag("ol", _tag("li", _s("one")), _tag("li", _s("two"))) +
-     _tag("ul", _tag("li", _s("nested"), style="margin-left: 16px;"))),
-    ("See [the docs](https://evil.example/x) and ![pic](http://evil.example/p.png) now",
-     _tag("p", _s("See the docs and  now"))),
-    ("[[a|the alpha]] [[b-c]] [[nope]] [[nope|shown]] [[a#sec]]",
-     _tag("p", _tag("button", _s("the alpha"), **{"class": "wl", "type": "button"}), _s(" "),
-          _tag("button", _s("B C"), **{"class": "wl", "type": "button"}), _s(" "),
-          _tag("span", _s("nope"), **{"class": "wl-missing"}), _s(" "),
-          _tag("span", _s("shown"), **{"class": "wl-missing"}), _s(" "), WL)),
-    ("# One\n###### Six\n####### seven",
-     _tag("h4", _s("One"), **{"class": "md-h1"}) + _tag("h6", _s("Six"), **{"class": "md-h6"})
-     + _tag("p", _s("####### seven"))),
-    ("a\n\n---\n* * *\nb\n```py\n<b>x</b>\n```", _tag("p", _s("a")) + "<hr></hr><hr></hr>" + _tag("p", _s("b"))
-     + _tag("pre", _tag("code", _s("<b>x</b>")))),
-    ("> quote\n> more\n\ntext `a<b>` _it_ __st__ *em*",
-     _tag("blockquote", _tag("p", _s("quote more"))) + _tag("p", _s("text "), _tag("code", _s("a<b>")), _s(" "),
-                                                            _tag("em", _s("it")), _s(" "), _tag("strong", _s("st")),
-                                                            _s(" "), _tag("em", _s("em")))),
-    ("<script>alert(1)</script> &amp; <img src=x onerror=alert(1)>",
-     _tag("p", _s("<script>alert(1)</script> &amp; <img src=x onerror=alert(1)>"))),
+    (
+        "- [ ] todo\n- [x] done **bold** [[a]]\n  more",
+        _tag(
+            "ul",
+            _tag("li", _s("☐ todo")),
+            _tag("li", _s("☑ done "), _tag("strong", _s("bold")), _s(" "), WL, _s(" more")),
+        ),
+    ),
+    (
+        "1. one\n2) two\n   - nested",
+        _tag("ol", _tag("li", _s("one")), _tag("li", _s("two")))
+        + _tag("ul", _tag("li", _s("nested"), style="margin-left: 16px;")),
+    ),
+    (
+        "See [the docs](https://evil.example/x) and ![pic](http://evil.example/p.png) now",
+        _tag("p", _s("See the docs and  now")),
+    ),
+    (
+        "[[a|the alpha]] [[b-c]] [[nope]] [[nope|shown]] [[a#sec]]",
+        _tag(
+            "p",
+            _tag("button", _s("the alpha"), **{"class": "wl", "type": "button"}),
+            _s(" "),
+            _tag("button", _s("B C"), **{"class": "wl", "type": "button"}),
+            _s(" "),
+            _tag("span", _s("nope"), **{"class": "wl-missing"}),
+            _s(" "),
+            _tag("span", _s("shown"), **{"class": "wl-missing"}),
+            _s(" "),
+            WL,
+        ),
+    ),
+    (
+        "# One\n###### Six\n####### seven",
+        _tag("h4", _s("One"), **{"class": "md-h1"})
+        + _tag("h6", _s("Six"), **{"class": "md-h6"})
+        + _tag("p", _s("####### seven")),
+    ),
+    (
+        "a\n\n---\n* * *\nb\n```py\n<b>x</b>\n```",
+        _tag("p", _s("a"))
+        + "<hr></hr><hr></hr>"
+        + _tag("p", _s("b"))
+        + _tag("pre", _tag("code", _s("<b>x</b>"))),
+    ),
+    (
+        "> quote\n> more\n\ntext `a<b>` _it_ __st__ *em*",
+        _tag("blockquote", _tag("p", _s("quote more")))
+        + _tag(
+            "p",
+            _s("text "),
+            _tag("code", _s("a<b>")),
+            _s(" "),
+            _tag("em", _s("it")),
+            _s(" "),
+            _tag("strong", _s("st")),
+            _s(" "),
+            _tag("em", _s("em")),
+        ),
+    ),
+    (
+        "<script>alert(1)</script> &amp; <img src=x onerror=alert(1)>",
+        _tag("p", _s("<script>alert(1)</script> &amp; <img src=x onerror=alert(1)>")),
+    ),
 ]
 
 
 def test_the_cases_render_as_the_old_md_did(tmp_path, live):
-    got = _run(tmp_path, live, "window.__vars.map((c) => window.__mdStory.render(c))", [c for c, _ in CASES])
+    got = _run(
+        tmp_path,
+        live,
+        "window.__vars.map((c) => window.__mdStory.render(c))",
+        [c for c, _ in CASES],
+    )
     for (src, want), have in zip(CASES, got, strict=True):
         assert have == want, (src, have)
 
 
 def test_a_resolved_wikilink_is_a_button_that_opens_the_page(tmp_path, live):
-    got = _run(tmp_path, live, "window.__vars.map((c) => window.__mdStory.click(c))",
-               ["[[a]]", "[[b-c|alias]]", "[[nope]]", "[[ x y ]]", "no link"])
+    got = _run(
+        tmp_path,
+        live,
+        "window.__vars.map((c) => window.__mdStory.click(c))",
+        ["[[a]]", "[[b-c|alias]]", "[[nope]]", "[[ x y ]]", "no link"],
+    )
     assert got == [["a"], ["b-c"], [], ["x y"], []]
 
 
 # ---- 2. the grammar the speed test builds a note from ----
 
-INLINES = ["word", "two words", "snake_case_name", "2*3*4", "**bold**", "__bold__", "*em*", "_em_", "`code`",
-           "``a`b``", "`", "``", "*", "**", "_", "__", "[", "]", "(", ")", "[[a]]", "[[b-c|alias]]", "[[nope]]",
-           "[[nope|shown]]", "[[a#sec|x]]", "[[a|]]", "[[x y]]", "[[ a ]]", "[[]]", "[[a", "[l](u)", "[](u)", "[l]()",
-           "![a](b)", "![](b)", "![a](b", "<script>x</script>", "<img src=x onerror=y>", "&amp;", "&lt;b&gt;",
-           "&#60;", "\\|", "\\*", "**un*bal", "*a **b** c*", "**a *b* c**", "_a_b_", "__a__b", "x__y__z", "#",
-           "javascript:alert(1)", "[x](javascript:alert(1))", "[a](b)(c)", "[[a]]]", "`[[a]]`", "**[[a]]**",
-           "é", "അ", "हिन्दी", "\t", "<", ">", "&"]
+INLINES = [
+    "word",
+    "two words",
+    "snake_case_name",
+    "2*3*4",
+    "**bold**",
+    "__bold__",
+    "*em*",
+    "_em_",
+    "`code`",
+    "``a`b``",
+    "`",
+    "``",
+    "*",
+    "**",
+    "_",
+    "__",
+    "[",
+    "]",
+    "(",
+    ")",
+    "[[a]]",
+    "[[b-c|alias]]",
+    "[[nope]]",
+    "[[nope|shown]]",
+    "[[a#sec|x]]",
+    "[[a|]]",
+    "[[x y]]",
+    "[[ a ]]",
+    "[[]]",
+    "[[a",
+    "[l](u)",
+    "[](u)",
+    "[l]()",
+    "![a](b)",
+    "![](b)",
+    "![a](b",
+    "<script>x</script>",
+    "<img src=x onerror=y>",
+    "&amp;",
+    "&lt;b&gt;",
+    "&#60;",
+    "\\|",
+    "\\*",
+    "**un*bal",
+    "*a **b** c*",
+    "**a *b* c**",
+    "_a_b_",
+    "__a__b",
+    "x__y__z",
+    "#",
+    "javascript:alert(1)",
+    "[x](javascript:alert(1))",
+    "[a](b)(c)",
+    "[[a]]]",
+    "`[[a]]`",
+    "**[[a]]**",
+    "é",
+    "അ",
+    "हिन्दी",
+    "\t",
+    "<",
+    ">",
+    "&",
+]
 
 
 def _inline(rng, n=None):
     parts = [rng.choice(INLINES) for _ in range(n or rng.randint(1, 6))]
-    return "".join(p + rng.choice([" ", " ", "", "  "]) for p in parts).rstrip() if rng.random() < .9 else " ".join(parts)
+    return (
+        "".join(p + rng.choice([" ", " ", "", "  "]) for p in parts).rstrip()
+        if rng.random() < 0.9
+        else " ".join(parts)
+    )
 
 
 def _block(rng):
@@ -209,56 +367,144 @@ def _block(rng):
     if k == 0:
         return "\n".join(_inline(rng) for _ in range(rng.randint(1, 3)))
     if k == 1:
-        return "#" * rng.randint(1, 7) + rng.choice([" ", " ", "  ", ""]) + _inline(rng) + rng.choice(["", " ##", "#", " #"])
+        return (
+            "#" * rng.randint(1, 7)
+            + rng.choice([" ", " ", "  ", ""])
+            + _inline(rng)
+            + rng.choice(["", " ##", "#", " #"])
+        )
     if k == 2:
-        return rng.choice(["---", "* * *", "___", "- - -", "-- -", "**", "***", "  ***  ", "----------", "_ _"])
+        return rng.choice(
+            ["---", "* * *", "___", "- - -", "-- -", "**", "***", "  ***  ", "----------", "_ _"]
+        )
     if k == 3:
         fence = rng.choice(["```", "~~~", "````", "```py", "  ```"])
         body = [_inline(rng) for _ in range(rng.randint(0, 3))]
-        return "\n".join([fence, *body, *([] if rng.random() < .15 else [fence.strip()[:3]])])
+        return "\n".join([fence, *body, *([] if rng.random() < 0.15 else [fence.strip()[:3]])])
     if k in (4, 5):
         d = rng.choice([1, 1, 2, 3, 5, 12, 19, 20, 21, 25])
         marks = rng.choice([">" * d, "> " * d, ">" * d + " "])
-        return "\n".join(marks + _inline(rng) for _ in range(rng.randint(1, 3))) + rng.choice(["", "\nlazy"])
+        return "\n".join(marks + _inline(rng) for _ in range(rng.randint(1, 3))) + rng.choice(
+            ["", "\nlazy"]
+        )
     if k in (6, 7):
         cols = rng.randint(1, 4)
-        sep = rng.choice(["|" + "---|" * cols, "---|" * cols, "| :-: |" + " --- |" * (cols - 1), "|-|", "| - |",
-                          "|:--|--:|", "|  |", "| a |", "---"])
-        row = lambda: rng.choice(["|", ""]) + "|".join(_inline(rng, 2) for _ in range(rng.randint(1, cols + 1))) + rng.choice(["|", ""])  # noqa: E731
-        return "\n".join(["|" + "|".join(_inline(rng, 2) for _ in range(cols)) + "|", sep,
-                          *[row() for _ in range(rng.randint(0, 3))]])
+        sep = rng.choice(
+            [
+                "|" + "---|" * cols,
+                "---|" * cols,
+                "| :-: |" + " --- |" * (cols - 1),
+                "|-|",
+                "| - |",
+                "|:--|--:|",
+                "|  |",
+                "| a |",
+                "---",
+            ]
+        )
+        row = lambda: (
+            rng.choice(["|", ""])
+            + "|".join(_inline(rng, 2) for _ in range(rng.randint(1, cols + 1)))
+            + rng.choice(["|", ""])
+        )  # noqa: E731
+        return "\n".join(
+            [
+                "|" + "|".join(_inline(rng, 2) for _ in range(cols)) + "|",
+                sep,
+                *[row() for _ in range(rng.randint(0, 3))],
+            ]
+        )
     if k in (8, 9, 10):
         out = []
         for _ in range(rng.randint(1, 5)):
             bullet = rng.choice(["-", "*", "+", "1.", "2)", "10."])
             task = rng.choice(["", "", "[ ] ", "[x] ", "[X] ", "[y] ", "[ ]"])
-            out.append(rng.choice(["", "", " ", "  ", "    ", "\t", "      ", "   "]) + bullet + " " + task + _inline(rng))
-            if rng.random() < .25:
+            out.append(
+                rng.choice(["", "", " ", "  ", "    ", "\t", "      ", "   "])
+                + bullet
+                + " "
+                + task
+                + _inline(rng)
+            )
+            if rng.random() < 0.25:
                 out.append(rng.choice(["  ", "    ", "\t"]) + _inline(rng))
         return "\n".join(out)
     if k == 11:
         return rng.choice(["", " ", "\n", "  \n  "])
     if k == 12:
         return _inline(rng, 1)
-    return rng.choice(["*", "-", "- ", "1.", "# ", ">", "> ", "|", "| |", "```", "~~~", "[[", "---|---"])
+    return rng.choice(
+        ["*", "-", "- ", "1.", "# ", ">", "> ", "|", "| |", "```", "~~~", "[[", "---|---"]
+    )
 
 
 # ---- 3. hostile input ----
 
-ALLOWED_TAGS = {"p", "h4", "h5", "h6", "pre", "code", "hr", "blockquote", "table", "thead", "tbody", "tr",
-                "th", "td", "ul", "ol", "li", "strong", "em", "div", "span", "button"}
+ALLOWED_TAGS = {
+    "p",
+    "h4",
+    "h5",
+    "h6",
+    "pre",
+    "code",
+    "hr",
+    "blockquote",
+    "table",
+    "thead",
+    "tbody",
+    "tr",
+    "th",
+    "td",
+    "ul",
+    "ol",
+    "li",
+    "strong",
+    "em",
+    "div",
+    "span",
+    "button",
+}
 HOSTILE = [
-    "<script>alert(1)</script>", "<img src=x onerror=alert(1)>", "<a href=\"javascript:alert(1)\">x</a>",
-    "[x](javascript:alert(1))", "[x](data:text/html;base64,PHNjcmlwdD4=)", "![x](y)", "![x](javascript:alert(1))",
-    "![](data:image/svg+xml,<svg onload=alert(1)>)", "[[a|<img src=x onerror=alert(1)>]]",
-    "<iframe src=//evil.example></iframe>", "<svg onload=alert(1)><script>x</script></svg>",
-    "| <b onclick=x>h</b> |\n|---|\n| <a href=javascript:x>c</a> |", "- <img src=x onerror=y>\n  [l](javascript:x)",
-    "# <script>x</script> [l](u) ![i](u)", "```\n<script>x</script>\n```", "`<img src=x onerror=y>`",
-    "> " * 25 + "deep", ">" * 25 + "deep", "\n".join(">" * d + " x" for d in range(1, 30)),
-    "a" * 10_000, "`" * 10_000, "`a" * 5_000, "*" * 10_000, "_" * 10_000, "[" * 10_000, "[[" * 5_000,
-    "![" * 5_000, "**a " * 2_500, "[a](" * 3_000, "- " * 5_000, "> " * 5_000, "|" * 10_000,
-    "|a" * 5_000 + "\n" + "|-" * 5_000, "# " + "#" * 10_000, "```\n" + "x" * 10_000, "1. " * 3_000,
-    "[[a]]" * 2_000, "&amp;&lt;&#60;" * 1_000, "\n" * 10_000, "\r" * 5_000,
+    "<script>alert(1)</script>",
+    "<img src=x onerror=alert(1)>",
+    '<a href="javascript:alert(1)">x</a>',
+    "[x](javascript:alert(1))",
+    "[x](data:text/html;base64,PHNjcmlwdD4=)",
+    "![x](y)",
+    "![x](javascript:alert(1))",
+    "![](data:image/svg+xml,<svg onload=alert(1)>)",
+    "[[a|<img src=x onerror=alert(1)>]]",
+    "<iframe src=//evil.example></iframe>",
+    "<svg onload=alert(1)><script>x</script></svg>",
+    "| <b onclick=x>h</b> |\n|---|\n| <a href=javascript:x>c</a> |",
+    "- <img src=x onerror=y>\n  [l](javascript:x)",
+    "# <script>x</script> [l](u) ![i](u)",
+    "```\n<script>x</script>\n```",
+    "`<img src=x onerror=y>`",
+    "> " * 25 + "deep",
+    ">" * 25 + "deep",
+    "\n".join(">" * d + " x" for d in range(1, 30)),
+    "a" * 10_000,
+    "`" * 10_000,
+    "`a" * 5_000,
+    "*" * 10_000,
+    "_" * 10_000,
+    "[" * 10_000,
+    "[[" * 5_000,
+    "![" * 5_000,
+    "**a " * 2_500,
+    "[a](" * 3_000,
+    "- " * 5_000,
+    "> " * 5_000,
+    "|" * 10_000,
+    "|a" * 5_000 + "\n" + "|-" * 5_000,
+    "# " + "#" * 10_000,
+    "```\n" + "x" * 10_000,
+    "1. " * 3_000,
+    "[[a]]" * 2_000,
+    "&amp;&lt;&#60;" * 1_000,
+    "\n" * 10_000,
+    "\r" * 5_000,
 ]
 AUDIT = r"""
 window.__vars.map((src) => {
@@ -272,27 +518,43 @@ def test_hostile_input_makes_only_the_allowed_elements(tmp_path, live):
     got = _run(tmp_path, live, AUDIT, HOSTILE)
     for src, r in zip(HOSTILE, got, strict=True):
         assert set(r["tags"]) <= ALLOWED_TAGS, (src[:80], r["tags"])
-        assert set(r["attrs"]) <= {"class", "type", "style"}, (src[:80], r["attrs"])  # no on*, href, src
-        assert not any(a.startswith("on") or a in ("href", "src", "srcset", "action", "formaction", "xlink:href")
-                       for a in r["attrs"])
-        assert not {"script", "img", "a", "iframe", "svg", "style", "h1", "h2", "h3"} & set(r["tags"])
+        assert set(r["attrs"]) <= {"class", "type", "style"}, (
+            src[:80],
+            r["attrs"],
+        )  # no on*, href, src
+        assert not any(
+            a.startswith("on")
+            or a in ("href", "src", "srcset", "action", "formaction", "xlink:href")
+            for a in r["attrs"]
+        )
+        assert not {"script", "img", "a", "iframe", "svg", "style", "h1", "h2", "h3"} & set(
+            r["tags"]
+        )
         assert r["ms"] < 1500, (src[:40], r["ms"])  # a regex blow-up
     deep = got[HOSTILE.index(">" * 25 + "deep")]
     assert deep["q"] == 21  # depth 0 to 20 are quotes; the 22nd level on is a text paragraph
 
 
 def test_hostile_text_stays_text(tmp_path, live):
-    srcs = ["<script>alert(1)</script>", "<img src=x onerror=alert(1)>", "[x](javascript:alert(1))", "![x](y)",
-            "[[a|<b>hi</b>]]"]
+    srcs = [
+        "<script>alert(1)</script>",
+        "<img src=x onerror=alert(1)>",
+        "[x](javascript:alert(1))",
+        "![x](y)",
+        "[[a|<b>hi</b>]]",
+    ]
     got = _run(tmp_path, live, "window.__vars.map((c) => window.__mdStory.render(c))", srcs)
     assert got[0] == _tag("p", _s("<script>alert(1)</script>"))
     assert got[1] == _tag("p", _s("<img src=x onerror=alert(1)>"))
-    assert got[2] == _tag("p", _s("x)"))  # the label stays, the address goes; old bug ported: `[^)]*` ends at the first `)`, so one stray `)` shows
+    assert (
+        got[2] == _tag("p", _s("x)"))
+    )  # the label stays, the address goes; old bug ported: `[^)]*` ends at the first `)`, so one stray `)` shows
     assert got[3] == _tag("p")  # an image gives nothing
     assert got[4] == _tag("p", _tag("button", _s("<b>hi</b>"), **{"class": "wl", "type": "button"}))
 
 
 # ---- 4. speed ----
+
 
 def _big_note(size=200_000) -> str:
     rng = random.Random(1)
@@ -308,9 +570,14 @@ def test_a_200_kb_note_renders_in_under_200_ms(tmp_path, live):
     note = _big_note()
     assert len(note) == 200_000
     t = time.time()
-    got = _run(tmp_path, live, "(() => { const S = window.__mdStory; S.time('warm up **x**');"
-                               " const r = [S.time(window.__vars.note), S.time(window.__vars.note)];"
-                               " return r; })()", {"note": note})
+    got = _run(
+        tmp_path,
+        live,
+        "(() => { const S = window.__mdStory; S.time('warm up **x**');"
+        " const r = [S.time(window.__vars.note), S.time(window.__vars.note)];"
+        " return r; })()",
+        {"note": note},
+    )
     print(f"md speed: {got} (run took {time.time() - t:.1f} s)")
     assert min(r["elements"] for r in got) > 1000  # it really made a page
     assert min(r["ms"] for r in got) < 200, got

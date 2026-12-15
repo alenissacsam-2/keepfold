@@ -48,8 +48,10 @@ NO_SPEECH, MIN_LOGPROB = 0.6, -1.0
 MIN_WORDS, LOOP = 3, 3
 PROMPT_TERMS = 40
 TITLE_WORDS = 6
-NEEDS = (f"Voice memos need the local speech model ({SIZE}). Install it with the Voice memos "
-         "card in the app, or run `keepfold model download --voice`.")
+NEEDS = (
+    f"Voice memos need the local speech model ({SIZE}). Install it with the Voice memos "
+    "card in the app, or run `keepfold model download --voice`."
+)
 SKIPS = ("not audio", "no speech", "over 2 hours", "unreadable")
 _DAY = re.compile(r"(?<!\d)(20\d\d)[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?!\d)")
 _WORD = re.compile(r"[\W_]+")
@@ -70,15 +72,21 @@ def load_transcriber():
                 from faster_whisper import WhisperModel
 
                 from keepfold import semantic
-                _model = WhisperModel(MODEL, device="cpu", compute_type="int8",
-                                      download_root=str(semantic.models_dir()),
-                                      local_files_only=True)
+
+                _model = WhisperModel(
+                    MODEL,
+                    device="cpu",
+                    compute_type="int8",
+                    download_root=str(semantic.models_dir()),
+                    local_files_only=True,
+                )
             except Exception:  # noqa: BLE001 - not installed, or the model is not downloaded
                 return None
         model = _model
 
     def transcribe(path: Path, prompt: str):
         import av
+
         with av.open(str(path)) as f:
             seconds = (f.duration or 0) / av.time_base
         if seconds > MAX_SECONDS:
@@ -93,13 +101,16 @@ def install(say=print) -> None:
     """`keepfold model download --voice`: faster-whisper into this Python (uv pip, `PIN`, held to
     the installer's constraints when there are some), then the model into ~/.keepfold/models."""
     from keepfold import semantic, update
+
     importlib.invalidate_caches()
     if importlib.util.find_spec("faster_whisper") is None:
         d = update.install_dir()
         uv = str(d / "uv.exe") if d and (d / "uv.exe").is_file() else shutil.which("uv")
         if not uv:
-            raise RuntimeError("uv is not on PATH, so faster-whisper cannot be installed. "
-                               f"Install uv, or run: uv pip install {PIN}")
+            raise RuntimeError(
+                "uv is not on PATH, so faster-whisper cannot be installed. "
+                f"Install uv, or run: uv pip install {PIN}"
+            )
         cmd = [uv, "pip", "install", "--python", sys.executable, PIN]
         env = dict(os.environ)
         cwd = None
@@ -113,6 +124,7 @@ def install(say=print) -> None:
         subprocess.run(cmd, check=True, env=env, cwd=cwd, creationflags=NO_WINDOW)
         importlib.invalidate_caches()
     from faster_whisper import download_model
+
     say(f"speech model {MODEL}: downloading if missing into {semantic.models_dir()} ...")
     download_model(MODEL, cache_dir=str(semantic.models_dir()))
 
@@ -132,6 +144,7 @@ def spelling(v: Vault) -> str:
     """Whisper's prompt: up to PROMPT_TERMS concept titles and people names, so it spells the
     owner's terms; never a note's text."""
     from keepfold.catalog import Catalog
+
     try:
         terms = [e.title for e in Catalog.load(v).entries.values() if e.kind == "concept"]
     except VaultError:
@@ -154,11 +167,12 @@ def unloop(words: list) -> list:
     while i < len(words):
         for n in range(3, 13):
             k = 1
-            while norm[i + k * n:i + (k + 1) * n] == norm[i:i + n] and i + (k + 1) * n \
-                    <= len(words):
+            while norm[i + k * n : i + (k + 1) * n] == norm[i : i + n] and i + (k + 1) * n <= len(
+                words
+            ):
                 k += 1
             if k > LOOP:
-                out += words[i:i + n]
+                out += words[i : i + n]
                 i += k * n
                 break
         else:
@@ -207,8 +221,11 @@ def _sha(p: Path) -> str:
 
 
 def _audio(root: Path, errors: list) -> list[Path]:
-    return [p for p in importers._walk(root, _hidden, errors)
-            if p.is_file() and not p.name.startswith(".")]
+    return [
+        p
+        for p in importers._walk(root, _hidden, errors)
+        if p.is_file() and not p.name.startswith(".")
+    ]
 
 
 def count(v: Vault, path: Path) -> tuple[int, int]:
@@ -248,7 +265,7 @@ def voice_source(path: Path, job=None) -> sources.Source:
                 continue
             try:
                 key, day = f"voice {_sha(p)}", recorded(p)
-            except (OSError, ValueError, OverflowError):
+            except OSError, ValueError, OverflowError:
                 yield "unreadable"
                 continue
             if sources._sha(key) in known:  # unchanged since its import: not transcribed again
@@ -274,7 +291,14 @@ def voice_source(path: Path, job=None) -> sources.Source:
                 title = " ".join(speech.split()[:TITLE_WORDS]).rstrip(".,!?;:")
                 yield sources.Item(f"{day} {title}", day, text, str(p), key=key, summary=first)
 
-    src = sources.Source("voice-memos", LABEL, "folder", items,
-                         default_tier=sources.Audience.LOCAL, prefix="voice", by_origin=True,
-                         skips=SKIPS)
+    src = sources.Source(
+        "voice-memos",
+        LABEL,
+        "folder",
+        items,
+        default_tier=sources.Audience.LOCAL,
+        prefix="voice",
+        by_origin=True,
+        skips=SKIPS,
+    )
     return src

@@ -16,10 +16,14 @@ from keepfold.vault import PRIVATE_BROWSE_DIR
 
 # Syncthing: <name>.sync-conflict-<YYYYMMDD>-<HHMMSS>-<device id: 7 of A-Z, 0-9>.<ext>
 _SYNCTHING = re.compile(
-    r"(?P<stem>.+?)\.sync-conflict-\d{8}-\d{6}-[A-Z0-9]{7}(?P<ext>\.[^.]*)?", re.I)
+    r"(?P<stem>.+?)\.sync-conflict-\d{8}-\d{6}-[A-Z0-9]{7}(?P<ext>\.[^.]*)?", re.I
+)
 # Dropbox: <name> (conflicted copy <YYYY-MM-DD>).<ext>, <name> (<Device>'s conflicted copy ...)
-_DROPBOX = re.compile(r"(?P<stem>.+?) \((?:[^()]*['’]s )?conflicted copy(?: \d{4}-\d\d-\d\d)?"
-                      r"(?: \(\d+\))?\)(?P<ext>\.[^.]*)?", re.I)
+_DROPBOX = re.compile(
+    r"(?P<stem>.+?) \((?:[^()]*['’]s )?conflicted copy(?: \d{4}-\d\d-\d\d)?"
+    r"(?: \(\d+\))?\)(?P<ext>\.[^.]*)?",
+    re.I,
+)
 # OneDrive: <name>-<COMPUTERNAME>.<ext>, maybe -<n> after it. The computer name (15 at most)
 # holds an upper-case letter, as Windows shows it; page ids are all lower case, so a page's
 # own hyphens never read as one.
@@ -36,7 +40,7 @@ def original(name: str, siblings: Container[str] = ()) -> str | None:
     stem, ext = os.path.splitext(name)
     i = stem.find("-")
     while i > 0:
-        if _PC.fullmatch(stem[i + 1:]) and stem[:i] + ext in siblings:
+        if _PC.fullmatch(stem[i + 1 :]) and stem[:i] + ext in siblings:
             return stem[:i] + ext
         i = stem.find("-", i + 1)
     return None
@@ -50,8 +54,11 @@ def find(root: Path) -> list[tuple[str, str]]:
     private = os.path.normcase(os.path.join(root, *PRIVATE_BROWSE_DIR.split("/")))
     out = []
     for d, dirs, files in os.walk(root):
-        dirs[:] = [n for n in dirs if not n.startswith(".")
-                   and os.path.normcase(os.path.join(d, n)) != private]
+        dirs[:] = [
+            n
+            for n in dirs
+            if not n.startswith(".") and os.path.normcase(os.path.join(d, n)) != private
+        ]
         names = set(files)
         rel = Path(d).relative_to(root).as_posix()
         pre = "" if rel == "." else rel + "/"
@@ -60,16 +67,27 @@ def find(root: Path) -> list[tuple[str, str]]:
 
 
 # casefolded path text -> the sync service (doctor, init, the wizard and forget all read it)
-MARKS = {"onedrive": "OneDrive", "dropbox": "Dropbox", "google drive": "Google Drive",
-         "googledrive": "Google Drive", "my drive": "Google Drive", "icloud": "iCloud",
-         "clouddocs": "iCloud", "pcloud": "pCloud", "nextcloud": "Nextcloud",
-         "syncthing": "Syncthing"}
+MARKS = {
+    "onedrive": "OneDrive",
+    "dropbox": "Dropbox",
+    "google drive": "Google Drive",
+    "googledrive": "Google Drive",
+    "my drive": "Google Drive",
+    "icloud": "iCloud",
+    "clouddocs": "iCloud",
+    "pcloud": "pCloud",
+    "nextcloud": "Nextcloud",
+    "syncthing": "Syncthing",
+}
 # short names that only count as a whole folder name ("box" is in "sandbox", "mega" in "omega")
 FOLDER_MARKS = {"box": "Box", "box sync": "Box", "mega": "MEGA", "megasync": "MEGA"}
 # a sync root's own marker in an ancestor folder: Syncthing's .stfolder; Dropbox's .dropbox file
 # and .dropbox.cache folder (a home folder's .dropbox is Dropbox's settings folder, not a root)
-ANCESTOR_MARKS = ((".stfolder", "Syncthing", None), (".dropbox.cache", "Dropbox", None),
-                  (".dropbox", "Dropbox", "file"))
+ANCESTOR_MARKS = (
+    (".stfolder", "Syncthing", None),
+    (".dropbox.cache", "Dropbox", None),
+    (".dropbox", "Dropbox", "file"),
+)
 # Windows cloud files (OneDrive Files On-Demand and other cfapi providers): pinned, unpinned,
 # recall on open, recall on data access; any on the vault folder means it is in a sync root
 SYNC_ATTRS = 0x80000 | 0x100000 | 0x40000 | 0x400000
@@ -81,8 +99,11 @@ def attributes(p) -> int:
     """Windows file attributes of a path or os.DirEntry, never following a reparse point (a
     placeholder is one; its stat never downloads it); 0 elsewhere or when it cannot be read."""
     try:
-        st = (p.stat(follow_symlinks=False) if isinstance(p, os.DirEntry)
-              else os.stat(p, follow_symlinks=False))
+        st = (
+            p.stat(follow_symlinks=False)
+            if isinstance(p, os.DirEntry)
+            else os.stat(p, follow_symlinks=False)
+        )
     except OSError:
         return 0
     return getattr(st, "st_file_attributes", 0)
@@ -102,8 +123,9 @@ def sync_service(root: Path) -> str | None:
     text = str(root).casefold()
     if svc := next((s for m, s in MARKS.items() if m in text), None):
         return svc
-    if svc := next((FOLDER_MARKS[n.casefold()] for n in root.parts
-                    if n.casefold() in FOLDER_MARKS), None):
+    if svc := next(
+        (FOLDER_MARKS[n.casefold()] for n in root.parts if n.casefold() in FOLDER_MARKS), None
+    ):
         return svc
     for var in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial"):
         base = os.environ.get(var)
@@ -119,8 +141,13 @@ def sync_service(root: Path) -> str | None:
         return CLOUD
     if found := find(root):
         name = found[0][0].rpartition("/")[2]
-        return ("Syncthing" if _SYNCTHING.fullmatch(name) else
-                "Dropbox" if _DROPBOX.fullmatch(name) else "OneDrive")
+        return (
+            "Syncthing"
+            if _SYNCTHING.fullmatch(name)
+            else "Dropbox"
+            if _DROPBOX.fullmatch(name)
+            else "OneDrive"
+        )
     return None
 
 
@@ -128,8 +155,9 @@ def _in_icloud_documents(root: Path) -> bool:
     """macOS syncs ~/Documents and ~/Desktop to iCloud when Desktop & Documents is on (iCloud
     Drive then has a Documents folder), though the vault's path never says iCloud."""
     home = Path.home()
-    return ((home / "Library" / "Mobile Documents" / "com~apple~CloudDocs" / "Documents").is_dir()
-            and any(root.is_relative_to((home / d).resolve()) for d in ("Documents", "Desktop")))
+    return (
+        home / "Library" / "Mobile Documents" / "com~apple~CloudDocs" / "Documents"
+    ).is_dir() and any(root.is_relative_to((home / d).resolve()) for d in ("Documents", "Desktop"))
 
 
 def _files(root: Path):
@@ -186,7 +214,7 @@ def unreadable(root: Path) -> int:
                 with open(e.path, "rb") as f:
                     f.read().decode("utf-8")
                 hit = (sig, True)
-            except (OSError, UnicodeDecodeError):
+            except OSError, UnicodeDecodeError:
                 hit = (sig, False)
         new[e.path] = hit
         n += not hit[1]
@@ -211,11 +239,15 @@ def find_visible(vault) -> tuple[list[tuple[str, str]], int]:
     def private(rel: str) -> bool:
         p = vault.root / rel
         try:
-            return p.suffix == ".md" and p.is_file() and _hidden(
-                vault.root, p, p.read_bytes().decode("utf-8", errors="replace"))
+            return (
+                p.suffix == ".md"
+                and p.is_file()
+                and _hidden(vault.root, p, p.read_bytes().decode("utf-8", errors="replace"))
+            )
         except OSError:
             return True
 
-    shown = [(c, o) for c, o in found
-             if Path(o).stem not in hide and not private(c) and not private(o)]
+    shown = [
+        (c, o) for c, o in found if Path(o).stem not in hide and not private(c) and not private(o)
+    ]
     return shown, len(found) - len(shown)

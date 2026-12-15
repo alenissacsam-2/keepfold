@@ -27,9 +27,13 @@ def fake(monkeypatch):
 
 
 def chat(root, name, day, *said):
-    note(root, f"resources/{name}.md", f"title: {name}\nkind: resource\n",
-         f"# {name}\n\nTimeline: [[2026-03-01]] · Source: Claude · Date: {day} · My turns only"
-         f"\n\n### {day} 10:00\n**Me:** {' '.join(said)}")
+    note(
+        root,
+        f"resources/{name}.md",
+        f"title: {name}\nkind: resource\n",
+        f"# {name}\n\nTimeline: [[2026-03-01]] · Source: Claude · Date: {day} · My turns only"
+        f"\n\n### {day} 10:00\n**Me:** {' '.join(said)}",
+    )
 
 
 def world(root):
@@ -133,6 +137,7 @@ def test_a_chat_fold_that_fails_never_stops_a_read(root, monkeypatch):
 
 # ---- a big vault folds in the background ---------------------------------------------------------
 
+
 def chat_threads() -> list[threading.Thread]:
     return [t for t in threading.enumerate() if t.name == "keepfold-chat-flags" and t.is_alive()]
 
@@ -210,7 +215,10 @@ def test_a_resident_store_reads_only_resource_bodies(root, monkeypatch):
     k._refresh_index()
     seen: list[tuple] = []
     real = type(k.index).iter_notes
-    monkeypatch.setattr(type(k.index), "iter_notes",
-                        lambda self, kinds=None: seen.append(kinds) or real(self, kinds))
+    monkeypatch.setattr(
+        type(k.index),
+        "iter_notes",
+        lambda self, kinds=None: seen.append(kinds) or real(self, kinds),
+    )
     k._cascade(None, HOTEL_Q)
     assert seen == [("resource",)]  # the fold asks for the resource pages' bodies only

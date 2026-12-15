@@ -17,8 +17,12 @@ pytestmark = pytest.mark.usefixtures("home")
 def test_a_private_raw_source_is_refused_under_another_path_to_the_same_file(root):
     """macOS's APFS is case-insensitive while Path == is not, so raw/DIARY.md reached
     raw/diary.md's text. A hard link is that case on every OS: another path, the same file."""
-    note(root, "resources/diary-src.md", 'title: "Diary"\nprivate: true\n'
-         'source: "raw/diary.md"\n', "# Diary")
+    note(
+        root,
+        "resources/diary-src.md",
+        'title: "Diary"\nprivate: true\nsource: "raw/diary.md"\n',
+        "# Diary",
+    )
     (root / "raw").mkdir(exist_ok=True)
     (root / "raw/diary.md").write_text("my diary", encoding="utf-8")
     os.link(root / "raw/diary.md", root / "raw/other-name.md")
@@ -43,7 +47,8 @@ def test_auto_retire_keeps_keys_another_writer_added_meanwhile(root, monkeypatch
 
     def other_writer_then_note(*a, **k):  # the app's sweep writes between the read and write
         (root / TIDY_FILE).write_text(
-            json.dumps({"done": ["old/key", "sweep/key"], "repaired": 1}), "utf-8")
+            json.dumps({"done": ["old/key", "sweep/key"], "repaired": 1}), "utf-8"
+        )
         return note_(*a, **k)
 
     monkeypatch.setattr(c.sessions, "note", other_writer_then_note)

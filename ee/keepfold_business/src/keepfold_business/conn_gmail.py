@@ -100,11 +100,14 @@ def check(rest: dict) -> dict:
     if set(rest) - OWN:
         raise ValueError("unknown setting")
     out = conn_google.check_account(
-        {k: v for k, v in rest.items() if k in conn_google.ACCOUNT_KEYS})
+        {k: v for k, v in rest.items() if k in conn_google.ACCOUNT_KEYS}
+    )
     boxes = rest.get("mailboxes")
-    if (not isinstance(boxes, list) or not 1 <= len(boxes) <= 50
-            or not all(isinstance(b, str) and conn_google.EMAIL_RE.fullmatch(b.lower())
-                       for b in boxes)):
+    if (
+        not isinstance(boxes, list)
+        or not 1 <= len(boxes) <= 50
+        or not all(isinstance(b, str) and conn_google.EMAIL_RE.fullmatch(b.lower()) for b in boxes)
+    ):
         raise ValueError("mailboxes is a list of 1 to 50 email addresses")
     out["mailboxes"] = sorted({b.lower() for b in boxes})
     out["max_threads"] = conn._int("max_threads", rest.get("max_threads", 2000), 1, 20_000)
@@ -116,6 +119,7 @@ def make(cfg: dict) -> Gmail:
 
 
 # ---- small parsers -------------------------------------------------------------------------------
+
 
 def _obj(raw: bytes) -> dict:
     try:
@@ -157,16 +161,23 @@ def _cursor(raw, boxes) -> dict:
         if isinstance(h, str) and HID_RE.fullmatch(h):
             out[k] = {"h": h, "t": t}
         elif isinstance(i, str) and HID_RE.fullmatch(i):
-            out[k] = {"i": i, "t": t, "n": n if isinstance(n, int) and not isinstance(n, bool)
-                      and n >= 0 else 0}
-    return {"p": d["p"] if isinstance(d.get("p"), int) and not isinstance(d["p"], bool) else 0,
-            "m": out}
+            out[k] = {
+                "i": i,
+                "t": t,
+                "n": n if isinstance(n, int) and not isinstance(n, bool) and n >= 0 else 0,
+            }
+    return {
+        "p": d["p"] if isinstance(d.get("p"), int) and not isinstance(d["p"], bool) else 0,
+        "m": out,
+    }
 
 
 class _Html(HTMLParser):
     """An HTML-only part reduced to its text: no script or style, a line break at a block."""
-    BLOCK = frozenset({"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6",
-                       "blockquote", "table"})
+
+    BLOCK = frozenset(
+        {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "table"}
+    )
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -192,7 +203,7 @@ class _Html(HTMLParser):
 
 def _html_text(s: str) -> str:
     p = _Html()
-    p.feed(s[:MSG_CAP * 2])
+    p.feed(s[: MSG_CAP * 2])
     p.close()
     text = re.sub(r"[ \t\r\f\v]+", " ", "".join(p.out))
     return re.sub(r"\n\s*\n+", "\n\n", text).strip()
@@ -201,8 +212,12 @@ def _html_text(s: str) -> str:
 def _header(part: dict, name: str) -> str:
     rows = part.get("headers")
     for h in rows if isinstance(rows, list) else ():
-        if isinstance(h, dict) and isinstance(h.get("name"), str) \
-                and h["name"].lower() == name and isinstance(h.get("value"), str):
+        if (
+            isinstance(h, dict)
+            and isinstance(h.get("name"), str)
+            and h["name"].lower() == name
+            and isinstance(h.get("value"), str)
+        ):
             return h["value"]
     return ""
 
@@ -215,7 +230,7 @@ def _decode(part: dict) -> str | None:
         return None
     try:
         raw = base64.urlsafe_b64decode(data + "=" * (-len(data) % 4))
-    except (binascii.Error, ValueError):
+    except binascii.Error, ValueError:
         return None
     m = CHARSET_RE.search(_header(part, "content-type"))
     try:
@@ -239,8 +254,11 @@ def _texts(part, budget: list[int], depth: int = 0) -> list[str]:
     if isinstance(kids, list):
         got = [_texts(k, budget, depth + 1) for k in kids]
         if mime == "multipart/alternative":
-            plain = [g for k, g in zip(kids, got, strict=False)
-                     if isinstance(k, dict) and k.get("mimeType") == "text/plain" and g]
+            plain = [
+                g
+                for k, g in zip(kids, got, strict=False)
+                if isinstance(k, dict) and k.get("mimeType") == "text/plain" and g
+            ]
             if plain:
                 return [t for g in plain for t in g]
             return [t for g in got for t in g[:1]][:1] if any(got) else []
@@ -258,11 +276,12 @@ def _texts(part, budget: list[int], depth: int = 0) -> list[str]:
 def _when(ms) -> str:
     try:
         return datetime.fromtimestamp(int(ms) / 1000, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    except (ValueError, TypeError, OverflowError, OSError):
+    except ValueError, TypeError, OverflowError, OSError:
         return ""
 
 
 # ---- the connector ---------------------------------------------------------------------------
+
 
 class Gmail:
     kind = "gmail"
@@ -301,8 +320,13 @@ class Gmail:
     def _threads(self, http, email: str, token: str, size: int) -> tuple[list[str], str]:
         """One page of `threads.list`, newest first, no spam or trash, none with a draft or a
         chat: its thread ids and the next page token ("" at the end)."""
-        q = {"maxResults": size, "includeSpamTrash": "false", "q": "-in:drafts -in:chats",
-             "fields": "nextPageToken,threads(id)", **({"pageToken": token} if token else {})}
+        q = {
+            "maxResults": size,
+            "includeSpamTrash": "false",
+            "q": "-in:drafts -in:chats",
+            "fields": "nextPageToken,threads(id)",
+            **({"pageToken": token} if token else {}),
+        }
         d = _obj(self._get(http, email, "threads", q))
         rows = d.get("threads", [])
         if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
@@ -333,7 +357,7 @@ class Gmail:
             ids, token = self._threads(http, email, token, LIST_PAGE)
             out += [f"thread:{dirid}:{t}" for t in ids]
             if not token or len(out) >= self.max_threads:
-                return out[:self.max_threads]
+                return out[: self.max_threads]
         raise SyncError("too_many_pages")
 
     # -- who may read
@@ -344,8 +368,11 @@ class Gmail:
         readers = {conn.principal(self.cid, "u", dirid)}
         rows = self._delegates(http, email)
         for r in rows:
-            if (isinstance(r, dict) and r.get("verificationStatus") == "accepted"
-                    and (uid := snap.user_id(r.get("delegateEmail")))):
+            if (
+                isinstance(r, dict)
+                and r.get("verificationStatus") == "accepted"
+                and (uid := snap.user_id(r.get("delegateEmail")))
+            ):
                 readers.add(conn.principal(self.cid, "u", uid))
         digest = hashlib.blake2b("\0".join(sorted(readers)).encode(), digest_size=16).hexdigest()
         if digest == etag:
@@ -410,11 +437,17 @@ class Gmail:
         return out, True
 
     def _tail(self, http, dirid: str, email: str, ms: dict, limit: int):
-        q = [("startHistoryId", ms["h"]), ("maxResults", limit),
-             *(("historyTypes", t) for t in HISTORY_TYPES),
-             ("fields", "nextPageToken,historyId,history(messages(threadId),"
-                        "messagesAdded(message(threadId)),messagesDeleted(message(threadId)),"
-                        "labelsAdded(message(threadId)),labelsRemoved(message(threadId)))")]
+        q = [
+            ("startHistoryId", ms["h"]),
+            ("maxResults", limit),
+            *(("historyTypes", t) for t in HISTORY_TYPES),
+            (
+                "fields",
+                "nextPageToken,historyId,history(messages(threadId),"
+                "messagesAdded(message(threadId)),messagesDeleted(message(threadId)),"
+                "labelsAdded(message(threadId)),labelsRemoved(message(threadId)))",
+            ),
+        ]
         if ms["t"]:
             q.append(("pageToken", ms["t"]))
         try:
@@ -447,8 +480,7 @@ class Gmail:
                 raise SyncError("bad_answer")
             msgs = list(r.get("messages") or [])
             for k in ("messagesAdded", "messagesDeleted", "labelsAdded", "labelsRemoved"):
-                msgs += [e.get("message") if isinstance(e, dict) else None
-                         for e in r.get(k) or []]
+                msgs += [e.get("message") if isinstance(e, dict) else None for e in r.get(k) or []]
             out.update(_tid(m.get("threadId") if isinstance(m, dict) else None) for m in msgs)
         return sorted(out)
 
@@ -466,8 +498,11 @@ class Gmail:
         parts, when, budget = [], "", [MAX_PARTS]
         for msg in msgs:
             labels = msg.get("labelIds", []) if isinstance(msg, dict) else None
-            if not isinstance(labels, list) or not all(isinstance(x, str) for x in labels) \
-                    or EXCLUDED & set(labels):
+            if (
+                not isinstance(labels, list)
+                or not all(isinstance(x, str) for x in labels)
+                or EXCLUDED & set(labels)
+            ):
                 return None  # a message that cannot be read, or is spam, trash, a draft or a chat
             pl = msg.get("payload")
             texts = _texts(pl, budget) if isinstance(pl, dict) else []
@@ -476,9 +511,17 @@ class Gmail:
             when = max(when, _when(msg.get("internalDate")))
         first = msgs[0].get("payload")
         title = (_header(first, "subject") if isinstance(first, dict) else "") or "(no subject)"
-        return conn.ItemText(key, f"mbox:{m[1]}", "thread", title,
-                             "\n\n".join(parts)[:BODY_CAP],
-                             f"https://mail.google.com/mail/u/0/#all/{m[2]}", "", "external", when)
+        return conn.ItemText(
+            key,
+            f"mbox:{m[1]}",
+            "thread",
+            title,
+            "\n\n".join(parts)[:BODY_CAP],
+            f"https://mail.google.com/mail/u/0/#all/{m[2]}",
+            "",
+            "external",
+            when,
+        )
 
 
 conn.register("gmail", check, make)

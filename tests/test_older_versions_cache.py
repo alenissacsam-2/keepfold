@@ -121,8 +121,11 @@ def test_a_store_that_is_rebuilt_reads_everything_again(idx):
     st = idx._store
     imported(root, "c-3", "2026-03-01")
     with st.lock:  # the generation goes back, as in a file rebuilt elsewhere
-        st._folds["older_versions"] = (st.gen + 50, "another-epoch",
-                                       {"ghost": (("x", "y", "z"), "1")})
+        st._folds["older_versions"] = (
+            st.gen + 50,
+            "another-epoch",
+            {"ghost": (("x", "y", "z"), "1")},
+        )
     idx.refresh()
     assert same(idx) == {"c-1", "c-2"}
 
@@ -130,6 +133,7 @@ def test_a_store_that_is_rebuilt_reads_everything_again(idx):
 def test_a_copy_of_the_page_tables_walks_its_own_pages(idx):
     """`semantic.fill_later` gives its thread a copy with page tables of its own."""
     import copy
+
     snap = copy.copy(idx)
     snap._notes = {i: n for i, n in idx._notes.items() if i != "c-2"}
     snap._memo = {}

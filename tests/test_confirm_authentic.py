@@ -19,8 +19,12 @@ from keepfold.vault import Vault
 pytestmark = pytest.mark.usefixtures("home")
 
 PREFS = "# Preferences\n\n## Communication\n- Plain words please ^c-plain\n"
-PATCH = {"id": "me/preferences", "op": "append_to_section", "target": "Communication",
-         "user_confirmed": True}
+PATCH = {
+    "id": "me/preferences",
+    "op": "append_to_section",
+    "target": "Communication",
+    "user_confirmed": True,
+}
 PROMPT = "I always prefer short answers without any fluff, please remember that"
 
 
@@ -38,6 +42,7 @@ def serve(root, body, client="claude-ai"):
 
     async def main():
         async with Client(server, client_info=Implementation(name=client, version="1")) as c:
+
             async def call(name, args=None):
                 r = await c.call_tool(name, args or {})
                 assert not r.is_error, r.content
@@ -75,8 +80,10 @@ def test_an_exposed_chat_saves_the_line_unconfirmed(vault):
 def test_a_line_the_users_turn_says_stays_confirmed(vault):
     async def body(call):
         p = await call("keepfold_prime", {"prompt": "hello"})
-        await call("keepfold_log", {"kind": "chat_turn", "payload": {
-            "chat": p["chat"], "user": PROMPT, "gist": "Hi."}})
+        await call(
+            "keepfold_log",
+            {"kind": "chat_turn", "payload": {"chat": p["chat"], "user": PROMPT, "gist": "Hi."}},
+        )
         return await call("keepfold_patch", {**PATCH, "text": "Prefers short answers, no fluff"})
 
     out = serve(vault, body)
@@ -87,11 +94,19 @@ def test_a_line_the_users_turn_says_stays_confirmed(vault):
 def test_a_downgraded_revise_keeps_the_line_it_replaces(vault):
     """Audit 21 Nov M4: a relayed revise lost its pair to the old line. 22 Nov: the pair is
     settled at once, and a guess never replaces the user's own line: it is not saved."""
+
     async def body(call):
         await call("keepfold_prime", {"prompt": PROMPT})
-        return await call("keepfold_patch", {"id": "me/preferences", "op": "revise",
-                                           "target": "c-plain", "text": "Wants jargon everywhere",
-                                           "user_confirmed": True})
+        return await call(
+            "keepfold_patch",
+            {
+                "id": "me/preferences",
+                "op": "revise",
+                "target": "c-plain",
+                "text": "Wants jargon everywhere",
+                "user_confirmed": True,
+            },
+        )
 
     out = serve(vault, body)
     assert out["changed"] is False and out["clashes_with"]["id"] == "c-plain", out
@@ -102,13 +117,22 @@ def test_a_downgraded_revise_keeps_the_line_it_replaces(vault):
 def test_a_downgraded_goals_revise_says_it_is_saved_not_waiting(vault):
     """Audit 21 Nov M5: a goals line takes a relayed revise at once (served marked ask), but
     the reply told the model it waits for Approve in the app."""
-    (vault / "me" / "goals.md").write_text("# Goals\n\n## Now\n- Pass the OA ^c-goals\n",
-                                           encoding="utf-8")
+    (vault / "me" / "goals.md").write_text(
+        "# Goals\n\n## Now\n- Pass the OA ^c-goals\n", encoding="utf-8"
+    )
 
     async def body(call):
         await call("keepfold_prime", {"prompt": PROMPT})
-        return await call("keepfold_patch", {"id": "me/goals", "op": "revise", "target": "c-goals",
-                                           "text": "Pass the Hyland OA", "user_confirmed": True})
+        return await call(
+            "keepfold_patch",
+            {
+                "id": "me/goals",
+                "op": "revise",
+                "target": "c-goals",
+                "text": "Pass the Hyland OA",
+                "user_confirmed": True,
+            },
+        )
 
     out = serve(vault, body)
     assert out["changed"] is True and "waits" not in out["next"] and "(ask)" in out["next"]
@@ -120,9 +144,16 @@ def test_a_line_no_turn_says_is_downgraded(vault):
     async def body(call):
         await call("keepfold_prime", {"prompt": PROMPT})
         a = await call("keepfold_patch", {**PATCH, "text": "Loves long essays about tarot"})
-        b = await call("keepfold_patch", {"id": "me/preferences", "op": "revise",
-                                        "target": "c-plain", "text": "Wants jargon everywhere",
-                                        "user_confirmed": True})
+        b = await call(
+            "keepfold_patch",
+            {
+                "id": "me/preferences",
+                "op": "revise",
+                "target": "c-plain",
+                "text": "Wants jargon everywhere",
+                "user_confirmed": True,
+            },
+        )
         return a, b
 
     a, b = serve(vault, body)
@@ -150,12 +181,14 @@ def test_the_app_click_is_never_downgraded(vault):
     cid = "01JAAAAAAAAAAAAAAAAAAAAAAA"
     live = chats.export_root() / chats.LIVE
     live.mkdir(parents=True)
-    (live / f"{cid}.jsonl").write_text(json.dumps(
-        {"type": "user", "message": {"content": "hello there"}}) + "\n", encoding="utf-8")
+    (live / f"{cid}.jsonl").write_text(
+        json.dumps({"type": "user", "message": {"content": "hello there"}}) + "\n", encoding="utf-8"
+    )
     core._chat = (cid, time.monotonic())  # a logged turn that does not say the line
     core._call("keepfold_read", core.keepfold_read, {"id": "raw/src.md"})
-    out = core._call("keepfold_patch", core.keepfold_patch,
-                     {**PATCH, "text": "Loves long essays about tarot"})
+    out = core._call(
+        "keepfold_patch", core.keepfold_patch, {**PATCH, "text": "Loves long essays about tarot"}
+    )
     assert core.sessions.current.exposed  # outside text read, and still written confirmed
     assert out["changed"] is True, out
     assert "Loves long essays about tarot (confirmed " in page(vault)
@@ -163,23 +196,33 @@ def test_the_app_click_is_never_downgraded(vault):
 
 # ---- the atlas's Keepfold report, 2 Dec: a reflect the model started promotes nothing ----
 
+
 def _yes(cid):
     return {"kind": "reconfirm", "payload": {"claim": cid, "verdict": "yes"}}
 
 
 def _promotes(root) -> list:
     from keepfold.events import EventLog
-    return [e["payload"].get("promote") for e in EventLog(Vault(root)).iter_events()
-            if e["kind"] == "log" and e["payload"].get("kind") == "reconfirm"]
+
+    return [
+        e["payload"].get("promote")
+        for e in EventLog(Vault(root)).iter_events()
+        if e["kind"] == "log" and e["payload"].get("kind") == "reconfirm"
+    ]
 
 
-GUESS = {"id": "me/preferences", "op": "append_to_section", "target": "Communication",
-         "text": "Likes tables"}
+GUESS = {
+    "id": "me/preferences",
+    "op": "append_to_section",
+    "target": "Communication",
+    "text": "Likes tables",
+}
 
 
 def test_a_reflect_the_model_started_promotes_nothing(vault, tmp_path):
     """keepfold_start(mode="reflect") is the model's own argument: its yes promotes a guess
     only once the prompt hook saw the user ask for a reflect (prime_hook.ASKED)."""
+
     async def guess(call):
         await call("keepfold_prime", {"prompt": PROMPT})
         return (await call("keepfold_patch", GUESS))["claim"]
@@ -193,8 +236,13 @@ def test_a_reflect_the_model_started_promotes_nothing(vault, tmp_path):
     out = serve(vault, reflect, client="claude-code")  # the model's own idea: no hook stamp
     assert "(ask)" in json.dumps(out) and "Still true in the Keepfold app" in json.dumps(out)
     assert not (vault / prime_hook.ASKED).exists()
-    raw = json.dumps({"session_id": "s-ask", "hook_event_name": "UserPromptSubmit",
-                      "prompt": "/keepfold reflect"})
+    raw = json.dumps(
+        {
+            "session_id": "s-ask",
+            "hook_event_name": "UserPromptSubmit",
+            "prompt": "/keepfold reflect",
+        }
+    )
     prime_hook.answer(raw, dirs=(str(tmp_path), None), vault_env=str(vault))
     assert (vault / prime_hook.ASKED).is_file()  # the user asked: the hook stamped it
     serve(vault, reflect, client="claude-code")
@@ -213,13 +261,26 @@ def test_a_logged_turn_asking_for_the_reflect_lets_its_yes_promote(vault):
     assert _promotes(vault) == [None, True]
 
 
-@pytest.mark.parametrize("text, asks", [
-    ("/keepfold reflect", True), ("reflect", True), ("Let's do my weekly review", True),
-    ("can we review my week?", True), ("a reflection session please", True),
-    ("let's reflect", True), ("Lets do a reflection", True), ("reflect mode", True),
-    ("Update the docs to reflect the new flag", False), ("review this PR", False),
-    ("I reflect on my day in my journal", False),
-    ("<command-name>/keepfold</command-name>\n<command-message>keepfold</command-message>\n"
-     "<command-args>reflect</command-args>", True)])
+@pytest.mark.parametrize(
+    "text, asks",
+    [
+        ("/keepfold reflect", True),
+        ("reflect", True),
+        ("Let's do my weekly review", True),
+        ("can we review my week?", True),
+        ("a reflection session please", True),
+        ("let's reflect", True),
+        ("Lets do a reflection", True),
+        ("reflect mode", True),
+        ("Update the docs to reflect the new flag", False),
+        ("review this PR", False),
+        ("I reflect on my day in my journal", False),
+        (
+            "<command-name>/keepfold</command-name>\n<command-message>keepfold</command-message>\n"
+            "<command-args>reflect</command-args>",
+            True,
+        ),
+    ],
+)
 def test_what_counts_as_asking_for_a_reflect(text, asks):
     assert prime_hook.asks_reflect(text) is asks

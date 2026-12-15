@@ -72,8 +72,10 @@ _HID = re.compile(
 )
 _CSSC = re.compile(r"/\*.*?\*/", re.S)
 _COLOUR = re.compile(r"#[0-9a-f]{3,8}\b|(?:rgb|hsl)a?\([^)]*\)|\b(?:white|black)\b", re.I)
-_WHITE = re.compile(r"white|#f{3}|#f{6}|#f{4}|#f{8}|rgba?\(255,255,255(?:,1(?:\.0+)?)?\)|"
-                    r"hsla?\(\d+,\d+%,100%(?:,1(?:\.0+)?)?\)")
+_WHITE = re.compile(
+    r"white|#f{3}|#f{6}|#f{4}|#f{8}|rgba?\(255,255,255(?:,1(?:\.0+)?)?\)|"
+    r"hsla?\(\d+,\d+%,100%(?:,1(?:\.0+)?)?\)"
+)
 
 
 def _ink(v: str) -> str:
@@ -91,14 +93,16 @@ def _camouflaged(style: str, bg: str | None) -> tuple[bool, str | None]:
     for d in _CSSC.sub("", style).split(";"):
         k, _, v = d.partition(":")
         css[k.strip().lower()] = v.strip().lower()
-    b = (css.get("background-color") or css.get("background")
-         or css.get("background-image"))  # white text on an inline hero image is kept
+    b = (
+        css.get("background-color") or css.get("background") or css.get("background-image")
+    )  # white text on an inline hero image is kept
     if b and (m := _COLOUR.search(b)):
         bg = _ink(m[0])
     elif b and not re.search(r"transparent|none|inherit|initial", b):
         bg = "image"  # an image or gradient: unknown, so the text is kept
     c = css.get("color")
     return bool(c and (m := _COLOUR.search(c)) and _ink(m[0]) == (bg or "w")), bg
+
 
 _INVIS = re.compile("[​‎‏‪-‮⁠-⁤⁦-⁩﻿؜᠎\U000e0000-\U000e007f\x00-\x08\x0e-\x1f\x7f]")
 _ZW = re.compile("[‌‍]+")

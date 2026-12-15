@@ -33,9 +33,16 @@ class KeepfoldLink:
     """`connect` (tests): a zero-argument factory returning an async context manager that
     yields an object with `async call_tool(name, arguments)`; the default starts the child."""
 
-    def __init__(self, command: str, args: list[str], *, cwd: str | None = None,
-                 client_version: str = "0", connect: Callable[[], Any] | None = None,
-                 thread_factory: Callable[..., threading.Thread] | None = None) -> None:
+    def __init__(
+        self,
+        command: str,
+        args: list[str],
+        *,
+        cwd: str | None = None,
+        client_version: str = "0",
+        connect: Callable[[], Any] | None = None,
+        thread_factory: Callable[..., threading.Thread] | None = None,
+    ) -> None:
         self._command, self._args, self._cwd = command, args, cwd
         self._version = client_version
         self._connect = connect or self._mcp_connect
@@ -66,6 +73,7 @@ class KeepfoldLink:
     def start(self) -> None:
         """Returns at once; the thread imports the SDK (about a second) before its loop runs,
         because a blocking import inside the loop would hold up every timeout."""
+
         def run() -> None:
             if self._connect == self._mcp_connect:
                 import mcp  # noqa: F401
@@ -99,9 +107,10 @@ class KeepfoldLink:
         params = StdioServerParameters(command=self._command, args=self._args, cwd=self._cwd)
         # the child's stderr goes nowhere: Hermes owns the terminal
         with open(os.devnull, "w", encoding="utf-8") as errlog:
-            async with Client(stdio_client(params, errlog=errlog),
-                              client_info=Implementation(name=CLIENT_NAME,
-                                                         version=self._version)) as client:
+            async with Client(
+                stdio_client(params, errlog=errlog),
+                client_info=Implementation(name=CLIENT_NAME, version=self._version),
+            ) as client:
                 yield client
 
     async def _supervise(self) -> None:
@@ -141,15 +150,19 @@ class KeepfoldLink:
 
     def _went_down(self, exc: BaseException) -> None:
         if not self._logged_down and not self._stopping:
-            log.warning("Keepfold memory is off for now (%s); Hermes goes on without it and the "
-                        "link tries again.", type(exc).__name__)
+            log.warning(
+                "Keepfold memory is off for now (%s); Hermes goes on without it and the "
+                "link tries again.",
+                type(exc).__name__,
+            )
             self._logged_down = True
         log.debug("Keepfold link down", exc_info=exc)
 
     # ---- one call --------------------------------------------------------------------
 
-    async def _do(self, name: str, arguments: dict[str, Any], timeout: float,
-                  write: bool) -> dict[str, Any] | None:
+    async def _do(
+        self, name: str, arguments: dict[str, Any], timeout: float, write: bool
+    ) -> dict[str, Any] | None:
         if self._state in ("backoff", "stopped", "new"):
             return None  # no memory this turn, and no waiting for a restart
         running = False
@@ -179,8 +192,9 @@ class KeepfoldLink:
         data = getattr(result, "structured_content", None)
         return data if isinstance(data, dict) and "error" not in data else None
 
-    def call(self, name: str, arguments: dict[str, Any], *,
-             timeout: float) -> dict[str, Any] | None:
+    def call(
+        self, name: str, arguments: dict[str, Any], *, timeout: float
+    ) -> dict[str, Any] | None:
         """Run one tool and wait at most `timeout` seconds. None: no answer. Never raises."""
         began = time.monotonic()
         if self._state in ("stopped", "new") or not self._booted.wait(timeout):
@@ -211,7 +225,8 @@ class KeepfoldLink:
                 return False
             try:
                 fut = asyncio.run_coroutine_threadsafe(
-                    self._do(name, arguments, timeout, True), loop)
+                    self._do(name, arguments, timeout, True), loop
+                )
             except RuntimeError:
                 return False
             self._pending.add(fut)
@@ -230,6 +245,7 @@ class KeepfoldLink:
         self._stopping = True
         loop = self._loop
         if loop is not None and not loop.is_closed():
+
             def wake() -> None:
                 self._wake.set()
                 self._stop.set()

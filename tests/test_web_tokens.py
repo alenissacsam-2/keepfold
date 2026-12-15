@@ -44,14 +44,15 @@ def _blocks(css: str) -> list[tuple[tuple[str, ...], str, dict[str, str]]]:
 
 
 def _find(selector: str, *at: str) -> dict[str, str]:
-    hits = [d for a, s, d in _blocks(THEME.read_text(encoding="utf-8"))
-            if s == selector and a == at]
+    hits = [
+        d for a, s, d in _blocks(THEME.read_text(encoding="utf-8")) if s == selector and a == at
+    ]
     assert len(hits) == 1, (selector, at, len(hits))
     return hits[0]
 
 
 def _colors(d: dict[str, str]) -> dict[str, str]:
-    return {k[len("--color-"):]: v for k, v in d.items() if k.startswith("--color-")}
+    return {k[len("--color-") :]: v for k, v in d.items() if k.startswith("--color-")}
 
 
 LIGHT = _colors(_find("@theme static"))
@@ -62,7 +63,7 @@ DATA = [f"data-{i}" for i in range(1, 9)]
 
 def _lum(hex_: str) -> float:
     assert re.fullmatch(r"#[0-9a-f]{6}", hex_), hex_
-    r, g, b = (int(hex_[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    r, g, b = (int(hex_[i : i + 2], 16) / 255 for i in (1, 3, 5))
     lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in (r, g, b)]
     return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
 
@@ -74,41 +75,57 @@ def ratio(a: str, b: str) -> float:
 
 def apca(text: str, bg: str) -> float:
     """APCA-W3 0.0.98G-4g Lc: positive for dark text on a light ground, negative for light on dark."""
+
     def y(h: str) -> float:
-        v = sum(c * (int(h[i:i + 2], 16) / 255) ** 2.4 for c, i in zip((.2126729, .7151522, .0721750), (1, 3, 5), strict=True))
-        return v if v >= .022 else v + (.022 - v) ** 1.414
+        v = sum(
+            c * (int(h[i : i + 2], 16) / 255) ** 2.4
+            for c, i in zip((0.2126729, 0.7151522, 0.0721750), (1, 3, 5), strict=True)
+        )
+        return v if v >= 0.022 else v + (0.022 - v) ** 1.414
+
     yt, yb = y(text), y(bg)
-    if abs(yb - yt) < .0005:
+    if abs(yb - yt) < 0.0005:
         return 0.0
     if yb > yt:
-        s = (yb ** .56 - yt ** .57) * 1.14
-        return 0.0 if s < .1 else (s - .027) * 100
-    s = (yb ** .65 - yt ** .62) * 1.14
-    return 0.0 if s > -.1 else (s + .027) * 100
+        s = (yb**0.56 - yt**0.57) * 1.14
+        return 0.0 if s < 0.1 else (s - 0.027) * 100
+    s = (yb**0.65 - yt**0.62) * 1.14
+    return 0.0 if s > -0.1 else (s + 0.027) * 100
 
 
 def test_apca_known_values():  # the published reference values
-    assert apca("#000000", "#ffffff") == pytest.approx(106.04, abs=.05)
-    assert apca("#ffffff", "#000000") == pytest.approx(-107.88, abs=.05)
-    assert apca("#888888", "#ffffff") == pytest.approx(63.06, abs=.05)
+    assert apca("#000000", "#ffffff") == pytest.approx(106.04, abs=0.05)
+    assert apca("#ffffff", "#000000") == pytest.approx(-107.88, abs=0.05)
+    assert apca("#888888", "#ffffff") == pytest.approx(63.06, abs=0.05)
 
 
 # (theme, token, on, the minimum, the ratio DIRECTION.md states or None): 4.5 text, 3 non-text
 TEXT, MARK = 4.5, 3.0
 PAIRS = [
-    ("light", "ink", "kraft", TEXT, 12.75), ("light", "ink", "sheet", TEXT, 16.5),
+    ("light", "ink", "kraft", TEXT, 12.75),
+    ("light", "ink", "sheet", TEXT, 16.5),
     ("light", "eye", "ink", TEXT, 16.5),
-    ("light", "ink-soft", "sheet", TEXT, 6.21), ("light", "ink-soft", "kraft", TEXT, 4.8),
-    ("light", "edge", "sheet", MARK, 4.78), ("light", "edge", "kraft", MARK, 3.70),
-    ("light", "vermilion", "sheet", MARK, 3.60), ("light", "vermilion", "ink", MARK, 4.58),
-    ("light", "vermilion-ink", "sheet", TEXT, 5.51), ("light", "vermilion-ink", "slip", TEXT, 5.36),
+    ("light", "ink-soft", "sheet", TEXT, 6.21),
+    ("light", "ink-soft", "kraft", TEXT, 4.8),
+    ("light", "edge", "sheet", MARK, 4.78),
+    ("light", "edge", "kraft", MARK, 3.70),
+    ("light", "vermilion", "sheet", MARK, 3.60),
+    ("light", "vermilion", "ink", MARK, 4.58),
+    ("light", "vermilion-ink", "sheet", TEXT, 5.51),
+    ("light", "vermilion-ink", "slip", TEXT, 5.36),
     ("light", "rail-text", "rail", TEXT, 16.5),
-    ("dark", "ink", "kraft", TEXT, 14.89), ("dark", "ink", "sheet", TEXT, 12.62),
-    ("dark", "ink-soft", "kraft", TEXT, 9.80), ("dark", "ink-soft", "sheet", TEXT, 8.31),
-    ("dark", "edge", "kraft", MARK, 4.69), ("dark", "edge", "sheet", MARK, 3.97),
-    ("dark", "vermilion", "kraft", TEXT, 5.38), ("dark", "vermilion", "sheet", TEXT, 4.56),
-    ("dark", "vermilion-ink", "kraft", TEXT, 9.27), ("dark", "vermilion-ink", "sheet", TEXT, 7.86),
-    ("dark", "eye", "ink", TEXT, 15.65), ("dark", "rail-text", "rail", TEXT, 16.62),
+    ("dark", "ink", "kraft", TEXT, 14.89),
+    ("dark", "ink", "sheet", TEXT, 12.62),
+    ("dark", "ink-soft", "kraft", TEXT, 9.80),
+    ("dark", "ink-soft", "sheet", TEXT, 8.31),
+    ("dark", "edge", "kraft", MARK, 4.69),
+    ("dark", "edge", "sheet", MARK, 3.97),
+    ("dark", "vermilion", "kraft", TEXT, 5.38),
+    ("dark", "vermilion", "sheet", TEXT, 4.56),
+    ("dark", "vermilion-ink", "kraft", TEXT, 9.27),
+    ("dark", "vermilion-ink", "sheet", TEXT, 7.86),
+    ("dark", "eye", "ink", TEXT, 15.65),
+    ("dark", "rail-text", "rail", TEXT, 16.62),
 ]
 # the soft-text tokens (dashboard tokens.css used to override them): stated None, the gates alone
 PAIRS += [(t, "ink-2", on, TEXT, None) for t in ("light", "dark") for on in ("kraft", "sheet")]
@@ -125,7 +142,9 @@ def test_every_palette_pair_meets_its_minimum(theme, token, on, minimum, stated)
     got = ratio(colors[token], colors[on])
     assert got >= minimum, f"{theme} {token} on {on}: {got:.2f} < {minimum}"
     if stated is not None:  # the doc's number: a changed hex shows here, not only a failed floor
-        assert abs(got - stated) < 0.01, f"{theme} {token} on {on}: {got:.2f}, DIRECTION says {stated}"
+        assert abs(got - stated) < 0.01, (
+            f"{theme} {token} on {on}: {got:.2f}, DIRECTION says {stated}"
+        )
 
 
 # vermilion is only ever a mark (the new-today dot, the mascot flap; no CSS sets it as a text colour). Dark WCAG keeps the 4.5 above;
@@ -144,7 +163,13 @@ def test_every_palette_pair_meets_apca(theme, token, on, minimum, stated):
 
 def test_no_custom_property_is_declared_in_both_theme_css_and_dash_tokens_css():
     def decls(path):
-        return {(a, s, k) for a, s, d in _blocks(path.read_text(encoding="utf-8")) for k in d if k.startswith("--")}
+        return {
+            (a, s, k)
+            for a, s, d in _blocks(path.read_text(encoding="utf-8"))
+            for k in d
+            if k.startswith("--")
+        }
+
     both = decls(THEME) & decls(SRC / "dash" / "tokens.css")
     assert not both, sorted(both)
 
@@ -165,8 +190,10 @@ def test_crease_is_a_fold_line_so_it_is_not_text_contrast_and_never_a_text_colou
         if p.suffix not in {".tsx", ".ts", ".css"}:
             continue
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
-            if re.search(r"(?<![\w-])(?:[\w:]*:)?text-crease\b|(?<![\w-])color\s*:\s*var\(--color-crease\)",
-                         line):
+            if re.search(
+                r"(?<![\w-])(?:[\w:]*:)?text-crease\b|(?<![\w-])color\s*:\s*var\(--color-crease\)",
+                line,
+            ):
                 bad.append(f"{p.name}:{n}: {line.strip()}")
     assert not bad, bad
 
@@ -181,17 +208,32 @@ def test_the_two_dark_blocks_hold_identical_values():
 def test_more_contrast_raises_soft_text_and_borders_in_both_themes():
     d = _find(":root:root:root", "@media (prefers-contrast: more)")
     # var() keeps it theme-proof: soft text is the theme's ink, the border is ink, a crease is the border
-    assert d == {"--color-ink-2": "var(--color-ink)", "--color-ink-soft": "var(--color-ink)",
-                 "--color-edge": "var(--color-ink)", "--color-crease": "var(--color-edge)"}
+    assert d == {
+        "--color-ink-2": "var(--color-ink)",
+        "--color-ink-soft": "var(--color-ink)",
+        "--color-edge": "var(--color-ink)",
+        "--color-crease": "var(--color-edge)",
+    }
     for theme in (LIGHT, DARK):
-        assert ratio(theme["ink"], theme["sheet"]) >= TEXT and ratio(theme["ink"], theme["kraft"]) >= TEXT
+        assert (
+            ratio(theme["ink"], theme["sheet"]) >= TEXT
+            and ratio(theme["ink"], theme["kraft"]) >= TEXT
+        )
 
 
 def test_forced_colors_maps_every_themed_token_to_a_system_colour():
     d = _find(":root:root:root", "@media (forced-colors: active)")
-    system = {"Canvas", "CanvasText", "ButtonFace", "ButtonText", "Highlight", "HighlightText",
-              "LinkText", "GrayText"}
-    tokens = {k[len("--color-"):] for k in d if k.startswith("--color-")}
+    system = {
+        "Canvas",
+        "CanvasText",
+        "ButtonFace",
+        "ButtonText",
+        "Highlight",
+        "HighlightText",
+        "LinkText",
+        "GrayText",
+    }
+    tokens = {k[len("--color-") :] for k in d if k.startswith("--color-")}
     # the data set and the stage stay: they only support names and positions drawn on the brain
     assert tokens == set(LIGHT) - set(DATA) - {"stage"}
     assert set(d.values()) <= system and d["--focus-ring"] == "Highlight"
@@ -205,27 +247,42 @@ def test_reduced_motion_block_is_kept():
     assert d["animation-duration"] == "var(--duration-reduced) !important"
     # transitions are off, not shortened: a duration on every element made instant changes transition
     assert d["transition-property"] == "none !important" and "transition-duration" not in d
-    assert d["animation-iteration-count"] == "1 !important"  # an endless loop at 120 ms would flicker
+    assert (
+        d["animation-iteration-count"] == "1 !important"
+    )  # an endless loop at 120 ms would flicker
     assert _find("@theme static")["--duration-reduced"] == "120ms"
 
 
 def test_the_font_faces_are_the_four_files_by_unicode_range_and_font_display_swap():  # Mona Sans (two Latin subsets) and the two Indic Anek files
     faces = [d for a, s, d in _blocks(THEME.read_text(encoding="utf-8")) if s == "@font-face"]
-    got = {(d["font-family"].strip('"'), re.search(r"files/([\w-]+)\.woff2", d["src"])[1]): d
-           for d in faces}
-    assert set(got) == {("Mona Sans", "mona-sans-latin-standard-normal"),
-                        ("Mona Sans", "mona-sans-latin-ext-standard-normal"),
-                        ("Anek Devanagari", "anek-devanagari-devanagari-wght-normal"),
-                        ("Anek Malayalam", "anek-malayalam-malayalam-wght-normal")}
+    got = {
+        (d["font-family"].strip('"'), re.search(r"files/([\w-]+)\.woff2", d["src"])[1]): d
+        for d in faces
+    }
+    assert set(got) == {
+        ("Mona Sans", "mona-sans-latin-standard-normal"),
+        ("Mona Sans", "mona-sans-latin-ext-standard-normal"),
+        ("Anek Devanagari", "anek-devanagari-devanagari-wght-normal"),
+        ("Anek Malayalam", "anek-malayalam-malayalam-wght-normal"),
+    }
     for (family, name), d in got.items():
         assert d["font-display"] == "swap" and d["unicode-range"].startswith("U+")
         assert ("font-stretch" in d) == (family == "Mona Sans")  # the width axis is Mona Sans only
         # the unicode-range is the package's own, when the package is installed
-        pkg = (ROOT / "web" / "node_modules" / "@fontsource-variable" / ("mona-sans" if family == "Mona Sans" else "-".join(name.split("-")[:2]))
-               / ("standard.css" if family == "Mona Sans" else "wght.css"))
+        pkg = (
+            ROOT
+            / "web"
+            / "node_modules"
+            / "@fontsource-variable"
+            / ("mona-sans" if family == "Mona Sans" else "-".join(name.split("-")[:2]))
+            / ("standard.css" if family == "Mona Sans" else "wght.css")
+        )
         if pkg.is_file():
-            m = re.search(r"/\* " + re.escape(name) + r" \*/.*?unicode-range: ([^;]*);",
-                          pkg.read_text(encoding="utf-8"), re.S)
+            m = re.search(
+                r"/\* " + re.escape(name) + r" \*/.*?unicode-range: ([^;]*);",
+                pkg.read_text(encoding="utf-8"),
+                re.S,
+            )
             assert m and m[1] == d["unicode-range"], name
     sans = _find("@theme static")["--font-sans"]
     assert sans == '"Mona Sans", "Anek Devanagari", "Anek Malayalam", system-ui, sans-serif'
@@ -244,8 +301,13 @@ def test_indic_typography_is_keyed_on_the_page_script_and_english_rules_are_unto
     blocks = [(re.sub(r"\s+", " ", s), d) for _, s, d in _blocks(theme)]
     assert ('[data-script="indic"] body', {"line-height": "var(--leading-indic)"}) in blocks
     indic = [(s, d) for s, d in blocks if s.startswith('html[data-script="indic"]')]
-    assert any("line-height" in d and "h1" in s and "--leading-heading-indic" in d["line-height"] for s, d in indic)
-    assert any(d.get("white-space") == "normal" and d.get("overflow-wrap") == "anywhere" for s, d in indic)
+    assert any(
+        "line-height" in d and "h1" in s and "--leading-heading-indic" in d["line-height"]
+        for s, d in indic
+    )
+    assert any(
+        d.get("white-space") == "normal" and d.get("overflow-wrap") == "anywhere" for s, d in indic
+    )
     reset = " ".join(s for s, d in indic if d.get("letter-spacing") == "normal")
     for f in SRC.rglob("*.css"):
         for _, sel, d in _blocks(f.read_text(encoding="utf-8")):

@@ -23,12 +23,37 @@ from keepfold import semantic
 
 GOLD = Path(__file__).resolve().parent / "fixtures" / "federate_parity"
 WRITE = bool(os.environ.get("KEEPFOLD_WRITE_PARITY"))
-FINDS = ["headcount", "merger plan", "zebra", "quartz idea", "nothingmatches", '"headcount plan"',
-         "headcount -cut", "hrcanaryword", "api team", "budget"]
-RECALLS = ["headcount", "merger plan", "zebra plan", "idea quartz", "hrcanaryword", "vehicle",
-           "nothingmatches"]
-READS = ["idea-one", "misc", "@hr/hr-merger-plan", "@eng/eng-api", "@hr/hr-child", "@hr/nope",
-         "@eng/hr-merger-plan", "no-such"]
+FINDS = [
+    "headcount",
+    "merger plan",
+    "zebra",
+    "quartz idea",
+    "nothingmatches",
+    '"headcount plan"',
+    "headcount -cut",
+    "hrcanaryword",
+    "api team",
+    "budget",
+]
+RECALLS = [
+    "headcount",
+    "merger plan",
+    "zebra plan",
+    "idea quartz",
+    "hrcanaryword",
+    "vehicle",
+    "nothingmatches",
+]
+READS = [
+    "idea-one",
+    "misc",
+    "@hr/hr-merger-plan",
+    "@eng/eng-api",
+    "@hr/hr-child",
+    "@hr/nope",
+    "@eng/hr-merger-plan",
+    "no-such",
+]
 
 
 def _round(x):
@@ -43,6 +68,7 @@ def _round(x):
 
 def _try(fn, *a, **k):
     from keepfold.vault import VaultError
+
     try:
         return fn(*a, **k)
     except VaultError as e:
@@ -56,8 +82,11 @@ def _world(w, monkeypatch):
     plant(w.hr, "hub-note", "Hub note", "hublinkword points to [[hr-budget]]", "x")
     plant(w.hr, "hr-child", "Child", "child body", "kid")
     page = w.hr / "notes" / "hr-child.md"
-    page.write_text(page.read_text("utf-8").replace(
-        'kind: "note"', 'kind: "note"\nparent: "hr-budget"'), "utf-8", newline="\n")
+    page.write_text(
+        page.read_text("utf-8").replace('kind: "note"', 'kind: "note"\nparent: "hr-budget"'),
+        "utf-8",
+        newline="\n",
+    )
     plant(w.hr, "long", "Long", "\n".join(f"line {i} " + "word " * 12 for i in range(60)), "l")
     plant(w.hr, "cars", "Cars", "automobile garage", "about cars")
     plant(w.eng, "cooking", "Cooking", "pasta in the kitchen", "b")
@@ -68,8 +97,9 @@ def _record(w, who: str) -> dict:
     out = {}
     with acting(w, who) as v:
         for q in FINDS:
-            out[f"find {q}"] = [(h["id"], h.get("kind"), h["space"], h["text"])
-                                for h in federate.find(v, w.ix, q)]
+            out[f"find {q}"] = [
+                (h["id"], h.get("kind"), h["space"], h["text"]) for h in federate.find(v, w.ix, q)
+            ]
             out[f"find-shared {q}"] = [h["id"] for h in federate.find(v, w.ix, q, personal=False)]
         out["find limit 3"] = [h["id"] for h in federate.find(v, w.ix, "headcount", limit=3)]
         out["find kind note"] = [h["id"] for h in federate.find(v, w.ix, "headcount", "note")]
@@ -79,8 +109,9 @@ def _record(w, who: str) -> dict:
         for ref in READS:
             out[f"read {ref}"] = _round(_try(federate.read, v, w.ix, ref))
         out["read long"] = _round(_try(federate.read, v, w.ix, "@hr/long", window=300))
-        out["read section"] = _round(_try(federate.read, v, w.ix, "@hr/hr-merger-plan",
-                                          sections=["Notes"]))
+        out["read section"] = _round(
+            _try(federate.read, v, w.ix, "@hr/hr-merger-plan", sections=["Notes"])
+        )
         for q in ("headcount", "hublinkword", "vehicle", "zzzznothing"):
             out[f"prime {q}"] = federate.prime_block(v, w.ix, q)
             out[f"context {q}"] = federate.context_block(v, w.ix, q, 700)

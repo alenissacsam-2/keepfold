@@ -78,8 +78,10 @@ def _outcome(w):
     r = w.sync()
     s = w.store()
     try:
-        rows = {k: s._q("SELECT * FROM scopes WHERE ext=?", (k,)) for k in
-                ("repo:1", "repo:2", "repo:pub")}
+        rows = {
+            k: s._q("SELECT * FROM scopes WHERE ext=?", (k,))
+            for k in ("repo:1", "repo:2", "repo:pub")
+        }
     finally:
         s.close()
     return ({k: v for k, v in r.items()}, rows, w.keys(U1), w.keys(U2), w.stored())
@@ -91,8 +93,11 @@ def test_a_kind_that_ignores_the_hints_behaves_exactly_as_before(team_root, tmp_
     w1 = _world(team_root, Log)
     _map(w1)
     got = _outcome(w1)
-    assert got[2:] == ({"issue:1:1", "issue:9:1"}, {"issue:1:1", "issue:2:1", "issue:9:1"},
-                       {"issue:1:1", "issue:2:1", "issue:9:1"})
+    assert got[2:] == (
+        {"issue:1:1", "issue:9:1"},
+        {"issue:1:1", "issue:2:1", "issue:9:1"},
+        {"issue:1:1", "issue:2:1", "issue:9:1"},
+    )
     root2 = tmp_path / "team2"
     for d in ("server", "users", "spaces"):
         (root2 / d).mkdir(parents=True)

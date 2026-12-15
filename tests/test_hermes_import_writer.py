@@ -51,8 +51,11 @@ def test_undo_removes_exactly_what_the_import_added(root_plain, hh):  # noqa: F8
     before, n = dict(tiers(root_plain)), len(events(root_plain))
     r = _go(root_plain, hh)
     assert set(tiers(root_plain)) - set(before) == {
-        "Likes short answers", "Lives in Pune and studies computer science",
-        "The laptop runs Windows 11", "Uses uv for every Python project"}
+        "Likes short answers",
+        "Lives in Pune and studies computer science",
+        "The laptop runs Windows 11",
+        "Uses uv for every Python project",
+    }
     assert len(_pages(root_plain, "resource")) == 1 and len(_pages(root_plain, "note")) == 1
     assert f"Undid import batch {r['batch']}: 6 items" in _undo(root_plain, r["batch"])
     assert tiers(root_plain) == before and HAND in tiers(root_plain)
@@ -93,8 +96,9 @@ def test_a_playbook_you_edited_is_kept_by_undo(root_plain, hh):  # noqa: F811
 
 
 def test_the_cli_prints_the_batch_and_undo_works_from_it(root_plain, hh):  # noqa: F811
-    out = runner.invoke(app, ["import", "hermes", "--home", str(hh), "--vault",
-                              str(root_plain)]).output
+    out = runner.invoke(
+        app, ["import", "hermes", "--home", str(hh), "--vault", str(root_plain)]
+    ).output
     line = next(x for x in out.splitlines() if x.startswith("Batch "))
     batch = line.split()[1].rstrip(":")
     assert f"keepfold import undo {batch}" in line and tiers(root_plain)
@@ -102,8 +106,7 @@ def test_the_cli_prints_the_batch_and_undo_works_from_it(root_plain, hh):  # noq
     assert _pages(root_plain, "note") == [] and _pages(root_plain, "resource") == []
 
 
-def test_an_unreadable_database_refuses_the_run_before_anything_is_written(
-        root_plain, hh):  # noqa: F811
+def test_an_unreadable_database_refuses_the_run_before_anything_is_written(root_plain, hh):  # noqa: F811
     (hh / "state.db").write_bytes(b"not a database at all, just text" * 10)
     with pytest.raises(VaultError):
         _go(root_plain, hh)
@@ -111,15 +114,17 @@ def test_an_unreadable_database_refuses_the_run_before_anything_is_written(
     assert not (root_plain / ".keepfold" / "imports").exists()
 
 
-def test_a_chat_you_edited_is_left_alone_and_writes_no_row_an_undo_could_hold_out(root_plain,
-                                                                                   hh):  # noqa: F811
+def test_a_chat_you_edited_is_left_alone_and_writes_no_row_an_undo_could_hold_out(root_plain, hh):  # noqa: F811
     _go(root_plain, hh)
     (pid,) = _pages(root_plain, "resource")
     md = Vault(root_plain).path_for("resource", pid)
     md.write_text(md.read_text(encoding="utf-8") + "My own note.\n", encoding="utf-8")
     with closing(sqlite3.connect(hh / "state.db")) as con:
-        con.execute("INSERT INTO messages (session_id, role, content, timestamp) VALUES "
-                    "('s1', 'user', 'And what about the networks exam', ?)", (T0 + 600,))
+        con.execute(
+            "INSERT INTO messages (session_id, role, content, timestamp) VALUES "
+            "('s1', 'user', 'And what about the networks exam', ?)",
+            (T0 + 600,),
+        )
         con.commit()
     r = _go(root_plain, hh)
     assert r["imported"] == r["updated"] == 0

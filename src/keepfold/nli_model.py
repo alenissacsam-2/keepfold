@@ -33,8 +33,10 @@ FORMS = ("en", "hi-deva", "hi-roman", "ml-mlym", "ml-roman", "zh")
 # a form is on only when the model arm met the bar on it; R61 G (14 Dec 2026): none did, A or B
 GATE: dict[str, bool] = dict.fromkeys(FORMS, False)
 
-MISMATCH = ("The downloaded disagreement model did not match the expected file. Run `keepfold "
-            "model download nli` again; if it fails twice, report it.")
+MISMATCH = (
+    "The downloaded disagreement model did not match the expected file. Run `keepfold "
+    "model download nli` again; if it fails twice, report it."
+)
 
 
 class Spec(NamedTuple):
@@ -49,29 +51,39 @@ class Spec(NamedTuple):
 
 
 A = Spec(
-    "A", "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7",
+    "A",
+    "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7",
     "b5113eb38ab63efdd7f280f8c144ea8b13f978ce",
-    {"onnx/model_quantized.onnx":
-         "18307c3bcb5d896a624c077af061b259d341829f3d13c8b3d49a044e28d4fe6a",
-     "tokenizer.json": "e23095eb61ba944c7be3a5d3e8ec19e37ce7ced0daa03550bde03e83c21b3f8a",
-     "spm.model": "13c8d666d62a7bc4ac8f040aab68e942c861f93303156cc28f5c7e885d86d6e3",
-     "config.json": "bc7b85f164a17c1b007d87fb99d3676f4a4d2e6511d2288dd3f5334dc0f34e6b",
-     "special_tokens_map.json":
-         "311de3f4eed9d76a43bf0d71f10e62e086ca65ccce9f15d5da0d2098bf519ecc",
-     "tokenizer_config.json": "25e9f84c6b43da7bff43a0aee8eeee2c8a39d246823d8464b9275ef704eab42f"},
-    "onnx/model_quantized.onnx", "tokenizer.json", "MIT", 359)
+    {
+        "onnx/model_quantized.onnx": "18307c3bcb5d896a624c077af061b259d341829f3d13c8b3d49a044e28d4fe6a",
+        "tokenizer.json": "e23095eb61ba944c7be3a5d3e8ec19e37ce7ced0daa03550bde03e83c21b3f8a",
+        "spm.model": "13c8d666d62a7bc4ac8f040aab68e942c861f93303156cc28f5c7e885d86d6e3",
+        "config.json": "bc7b85f164a17c1b007d87fb99d3676f4a4d2e6511d2288dd3f5334dc0f34e6b",
+        "special_tokens_map.json": "311de3f4eed9d76a43bf0d71f10e62e086ca65ccce9f15d5da0d2098bf519ecc",
+        "tokenizer_config.json": "25e9f84c6b43da7bff43a0aee8eeee2c8a39d246823d8464b9275ef704eab42f",
+    },
+    "onnx/model_quantized.onnx",
+    "tokenizer.json",
+    "MIT",
+    359,
+)
 B = Spec(
-    "B", "MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli",
+    "B",
+    "MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli",
     "0a71e92a985b6e1ad1828cf67ce9c459639c1dca",
-    {"onnx/model.onnx": "79f8cda2b1230585a95ea0514a6f1bd21c5c986ba0529bb3261213a3e195fa6e",
-     "onnx/tokenizer.json": "b2116c05e7305eea30394284760789681c5b3440dd4cd9a8c77539da68f9e8a6",
-     "sentencepiece.bpe.model":
-         "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865",
-     "config.json": "79862295be1538a947e0f56d495ef8d658c3eaebcfb42c7ad96229d195ca745d",
-     "special_tokens_map.json":
-         "06e405a36dfe4b9604f484f6a1e619af1a7f7d09e34a8555eb0b77b66318067f",
-     "tokenizer_config.json": "86139ce1f39e814bcdb99a6fe30c0c4983911508aad07417e616d994fb74eb25"},
-    "onnx/model.onnx", "onnx/tokenizer.json", "MIT", 450)
+    {
+        "onnx/model.onnx": "79f8cda2b1230585a95ea0514a6f1bd21c5c986ba0529bb3261213a3e195fa6e",
+        "onnx/tokenizer.json": "b2116c05e7305eea30394284760789681c5b3440dd4cd9a8c77539da68f9e8a6",
+        "sentencepiece.bpe.model": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865",
+        "config.json": "79862295be1538a947e0f56d495ef8d658c3eaebcfb42c7ad96229d195ca745d",
+        "special_tokens_map.json": "06e405a36dfe4b9604f484f6a1e619af1a7f7d09e34a8555eb0b77b66318067f",
+        "tokenizer_config.json": "86139ce1f39e814bcdb99a6fe30c0c4983911508aad07417e616d994fb74eb25",
+    },
+    "onnx/model.onnx",
+    "onnx/tokenizer.json",
+    "MIT",
+    450,
+)
 
 
 def spec(edition: str | None = None) -> Spec:
@@ -92,12 +104,12 @@ def _marker(s: Spec) -> dict:
 
 
 def state(s: Spec, deep: bool = False) -> str:
-    """"ready", "missing" (no marker, a marker of other pins, or a file gone) or, with `deep`
+    """ "ready", "missing" (no marker, a marker of other pins, or a file gone) or, with `deep`
     (every file hashed), "mismatch"."""
     try:
         if json.loads((_folder(s) / MARKER).read_text(encoding="utf-8")) != _marker(s):
             return "missing"
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return "missing"
     files = {rel: _snap(s) / rel for rel in s.sha256}
     if not all(f.is_file() for f in files.values()):
@@ -148,6 +160,7 @@ def form_of(text: str) -> str:
 
 # ---- scoring ------------------------------------------------------------------------------
 
+
 class _Onnx:
     """The pinned files as `backend(pairs) -> P(contradiction)` per (premise, hypothesis)."""
 
@@ -163,8 +176,8 @@ class _Onnx:
         self.tok.enable_truncation(MAX_LEN)
         self.tok.enable_padding(pad_id=self.tok.token_to_id(pad), pad_token=pad)
         self.sess = ort.InferenceSession(
-            str(d / s.model), semantic.session_options(THREADS),
-            providers=["CPUExecutionProvider"])  # never the GPU: it belongs to the local model
+            str(d / s.model), semantic.session_options(THREADS), providers=["CPUExecutionProvider"]
+        )  # never the GPU: it belongs to the local model
         self.want = {i.name for i in self.sess.get_inputs()}
         labels = json.loads((d / "config.json").read_text(encoding="utf-8"))["id2label"]
         self.contra = int(next(k for k, v in labels.items() if v == "contradiction"))
@@ -174,11 +187,15 @@ class _Onnx:
 
         out: list[float] = []
         for i in range(0, len(pairs), BATCH):
-            enc = self.tok.encode_batch(pairs[i:i + BATCH])
-            feeds = {"input_ids": [e.ids for e in enc], "attention_mask":
-                     [e.attention_mask for e in enc], "token_type_ids": [e.type_ids for e in enc]}
-            logits = self.sess.run(None, {k: np.array(v, dtype=np.int64)
-                                          for k, v in feeds.items() if k in self.want})[0]
+            enc = self.tok.encode_batch(pairs[i : i + BATCH])
+            feeds = {
+                "input_ids": [e.ids for e in enc],
+                "attention_mask": [e.attention_mask for e in enc],
+                "token_type_ids": [e.type_ids for e in enc],
+            }
+            logits = self.sess.run(
+                None, {k: np.array(v, dtype=np.int64) for k, v in feeds.items() if k in self.want}
+            )[0]
             e = np.exp(logits - logits.max(axis=1, keepdims=True))
             out += (e[:, self.contra] / e.sum(axis=1)).tolist()
         return out
@@ -189,8 +206,13 @@ class Model:
     `backend`: tests pass a fake; else the session loads (and is hash-checked) on the first
     gated pair. `gate`: a form -> bool table, GATE when None (read at each call)."""
 
-    def __init__(self, s: Spec, gate: dict[str, bool] | None = None, threshold: float = THRESHOLD,
-                 backend: Callable[[list[tuple[str, str]]], list[float]] | None = None) -> None:
+    def __init__(
+        self,
+        s: Spec,
+        gate: dict[str, bool] | None = None,
+        threshold: float = THRESHOLD,
+        backend: Callable[[list[tuple[str, str]]], list[float]] | None = None,
+    ) -> None:
         self.spec, self.revision, self.threshold = s, s.revision, threshold
         self._gate, self._fake = gate, backend
         self._backend = backend
@@ -204,8 +226,9 @@ class Model:
 
     def __call__(self, pairs: list[tuple[str, str]]) -> list[bool]:
         gate = GATE if self._gate is None else self._gate
-        keep = [i for i, (a, b) in enumerate(pairs)
-                if gate.get(form_of(a)) and gate.get(form_of(b))]
+        keep = [
+            i for i, (a, b) in enumerate(pairs) if gate.get(form_of(a)) and gate.get(form_of(b))
+        ]
         out = [False] * len(pairs)
         if keep:
             for i, p in zip(keep, self.score([pairs[i] for i in keep]), strict=True):

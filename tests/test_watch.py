@@ -34,12 +34,14 @@ def _resources(v: Vault, prefix: str) -> list[str]:
 
 def _hide(p: Path) -> None:
     import ctypes
+
     assert ctypes.windll.kernel32.SetFileAttributesW(str(p), 0x2)
 
 
 def _link(target: Path, link: Path) -> None:
     if sys.platform == "win32":
         import _winapi
+
         _winapi.CreateJunction(str(target), str(link))  # needs no admin rights, unlike a symlink
     else:
         os.symlink(target, link)
@@ -47,8 +49,16 @@ def _link(target: Path, link: Path) -> None:
 
 def test_the_walk_never_leaves_the_folder_nor_reads_hidden_or_the_vault(tmp_path):
     d, out = tmp_path / "Papers", tmp_path / "Outside"
-    for rel in ("a.md", "sub/b.pdf", "sub/c.png", ".hidden/d.md", "node_modules/e.md",
-                "attr/f.md", "MyVault/g.md", ".h.md"):
+    for rel in (
+        "a.md",
+        "sub/b.pdf",
+        "sub/c.png",
+        ".hidden/d.md",
+        "node_modules/e.md",
+        "attr/f.md",
+        "MyVault/g.md",
+        ".h.md",
+    ):
         (d / rel).parent.mkdir(parents=True, exist_ok=True)
         (d / rel).write_bytes(b"# x\n\ntext\n")
     _notes(out, 1)
@@ -65,13 +75,19 @@ def test_the_walk_never_leaves_the_folder_nor_reads_hidden_or_the_vault(tmp_path
     assert sig == [(d / "sub/b.pdf").stat().st_mtime_ns, 10] and entry[0] == "sub/b.pdf"
     assert entry[3]() == b"# x\n\ntext\n"
     assert sorted(watch.walk(d, watch._norm(tmp_path / "v"), watch.SUFFIXES["notes"])[0]) == [
-        "MyVault/g.md", "a.md"]
+        "MyVault/g.md",
+        "a.md",
+    ]
 
 
 def test_add_refuses_the_vault_and_what_is_not_a_folder(root_plain, tmp_path):
     v = Vault(root_plain)
-    for bad, why in ((root_plain, "your vault"), (root_plain / "me", "your vault"),
-                     ("Papers", "full path"), (tmp_path / "none", "is not a folder")):
+    for bad, why in (
+        (root_plain, "your vault"),
+        (root_plain / "me", "your vault"),
+        ("Papers", "full path"),
+        (tmp_path / "none", "is not a folder"),
+    ):
         with pytest.raises(VaultError, match=why):
             watch.add(v, bad)
     with pytest.raises(VaultError, match="source must be"):
@@ -106,8 +122,14 @@ def test_a_pass_reads_new_and_changed_files_only(root_plain, tmp_path, monkeypat
     real = sources.run
     monkeypatch.setattr(sources, "run", lambda *a, **k: runs.append(a[1]) or real(*a, **k))
     r = watch.run(v)
-    assert r == [{"path": str(d.resolve()), "read": 3, "left": 0,
-                  "line": "Documents: read 3, imported 3, private 0, duplicate 0, skipped 0"}]
+    assert r == [
+        {
+            "path": str(d.resolve()),
+            "read": 3,
+            "left": 0,
+            "line": "Documents: read 3, imported 3, private 0, duplicate 0, skipped 0",
+        }
+    ]
     assert _resources(v, "docs") == ["docs-note0", "docs-note1", "docs-note2"]
     last = watch.watched(v)[0]["last"]
     assert last["line"] == r[0]["line"] and last["at"][:4].isdigit()
@@ -129,6 +151,7 @@ def test_a_pass_reads_new_and_changed_files_only(root_plain, tmp_path, monkeypat
 
 def test_an_edited_watched_document_rewrites_its_one_page(root_plain, tmp_path):
     from test_more_sources import _docx
+
     v, d = Vault(root_plain), tmp_path / "Docs"
     d.mkdir()
     (d / "plan.docx").write_bytes(_docx(["Week one: linear algebra"], "Spring Plan"))
@@ -156,23 +179,25 @@ def test_the_same_name_in_two_watched_folders_is_two_pages(root_plain, tmp_path)
         (d / "notes.md").write_bytes(f"# Notes\n\n{text}\n".encode())
         watch.add(v, d, "docs", "normal")
     assert [r["read"] for r in watch.run(v)] == [1, 1]
-    pages = {n: (v.root / "resources" / f"{n}.md").read_text("utf-8")
-             for n in _resources(v, "docs")}
+    pages = {
+        n: (v.root / "resources" / f"{n}.md").read_text("utf-8") for n in _resources(v, "docs")
+    }
     assert len(pages) == 2 and sum("first folder" in t for t in pages.values()) == 1
     (a / "notes.md").write_bytes(b"# Notes\n\nThe first folder, edited.\n")
     os.utime(a / "notes.md", ns=(1, 2_000_000_000_000_000_000))
     r = watch.run(v)
     assert "imported 0, updated 1" in r[0]["line"] and r[1]["read"] == 0
-    after = {n: (v.root / "resources" / f"{n}.md").read_text("utf-8")
-             for n in _resources(v, "docs")}
+    after = {
+        n: (v.root / "resources" / f"{n}.md").read_text("utf-8") for n in _resources(v, "docs")
+    }
     assert sorted(after) == sorted(pages)
     assert [n for n in pages if pages[n] != after[n]] == [
-        n for n in pages if "first folder" in pages[n]]
+        n for n in pages if "first folder" in pages[n]
+    ]
     assert any("The first folder, edited." in t for t in after.values())
 
 
-def test_at_most_per_pass_files_are_read_and_the_rest_next_time(root_plain, tmp_path,
-                                                                monkeypatch):
+def test_at_most_per_pass_files_are_read_and_the_rest_next_time(root_plain, tmp_path, monkeypatch):
     v, d = Vault(root_plain), _notes(tmp_path / "Notes", 5)
     watch.add(v, d, "notes", "normal")
     monkeypatch.setattr(watch, "PER_PASS", 2)
@@ -205,8 +230,13 @@ def test_a_folder_that_is_gone_is_reported_and_kept(root_plain, tmp_path, monkey
     watch.add(v, other, "docs", "skip")
     shutil.rmtree(d)
     r = watch.run(v)
-    assert r[0] == {"path": str(d.resolve()), "read": 0, "left": 0, "missing": True,
-                    "line": watch.GONE}
+    assert r[0] == {
+        "path": str(d.resolve()),
+        "read": 0,
+        "left": 0,
+        "missing": True,
+        "line": watch.GONE,
+    }
     assert r[1] == {"path": str(other.resolve()), "read": 0, "left": 0}  # skip reads nothing
     rows = watch.listing(v)["rows"]
     assert [x["missing"] for x in rows] == [True, False] and rows[0]["last"]["line"] == watch.GONE
@@ -218,6 +248,7 @@ def test_a_folder_that_is_gone_is_reported_and_kept(root_plain, tmp_path, monkey
 
 def test_watched_git_projects_are_read_again_after_a_commit(root_plain, tmp_path):
     from test_more_sources import _git
+
     v, projects = Vault(root_plain), tmp_path / "projects"
     repo = _repo(projects, "planner")
     watch.add(v, projects, "repos", "normal")
@@ -233,8 +264,9 @@ def test_cli_watch_add_list_remove(root_plain, tmp_path):
     d = _notes(tmp_path / "Papers", 1)
     out = runner.invoke(cli, ["watch", "list", "--vault", str(root_plain)]).output
     assert "No folder is watched" in out
-    out = runner.invoke(cli, ["watch", "add", str(d), "--tier", "private", "--vault",
-                              str(root_plain)]).output
+    out = runner.invoke(
+        cli, ["watch", "add", str(d), "--tier", "private", "--vault", str(root_plain)]
+    ).output
     assert f"Watching {d.resolve()} as docs, tier private" in out
     out = runner.invoke(cli, ["watch", "list", "--vault", str(root_plain)]).output
     assert f"{d.resolve()}  docs  private" in out and "not read yet" in out
@@ -261,14 +293,22 @@ def server_app(root_committed, home):
 def test_app_adds_lists_and_removes_a_watched_folder(server_app, tmp_path):
     d = _notes(tmp_path / "Papers", 1)
     assert call(server_app, "GET", "/api/setup")[1]["watched"]["rows"] == []
-    st, js, _, _ = call(server_app, "POST", "/api/import/watch/add",
-                        {"path": str(d), "source": "docs", "tier": "local"})
+    st, js, _, _ = call(
+        server_app,
+        "POST",
+        "/api/import/watch/add",
+        {"path": str(d), "source": "docs", "tier": "local"},
+    )
     assert st == 200 and js["watched"]["rows"] == [
-        {"path": str(d.resolve()), "source": "docs", "tier": "local", "missing": False}]
+        {"path": str(d.resolve()), "source": "docs", "tier": "local", "missing": False}
+    ]
     assert call(server_app, "GET", "/api/setup")[1]["watched"]["tiers"]["docs"] == "local"
-    for bad in ({"path": str(d), "source": "photos"}, {"path": "", "source": "docs"},
-                {"path": str(d), "source": "docs", "tier": "everyone"},
-                {"path": str(server_app.root), "source": "docs"}):
+    for bad in (
+        {"path": str(d), "source": "photos"},
+        {"path": "", "source": "docs"},
+        {"path": str(d), "source": "docs", "tier": "everyone"},
+        {"path": str(server_app.root), "source": "docs"},
+    ):
         assert call(server_app, "POST", "/api/import/watch/add", bad)[0] == 400
     assert server_app.watch_auto()[0]["read"] == 1  # the periodic pass's call
     st, js, _, _ = call(server_app, "POST", "/api/import/watch/remove", {"path": str(d)})
@@ -301,10 +341,17 @@ def _cal(d: Path, name: str, *events: tuple[str, str, str]) -> Path:
     """An .ics of (uid, YYYYMMDD, summary) all-day events, its mtime moved on each write."""
     d.mkdir(parents=True, exist_ok=True)
     f = d / name
-    f.write_bytes(("BEGIN:VCALENDAR\n" + "".join(
-        f"BEGIN:VEVENT\nUID:{u}\nDTSTART;VALUE=DATE:{day}\nSUMMARY:{s}\n"
-        "ATTENDEE:mailto:friend@example.com\nDESCRIPTION:secret agenda\nEND:VEVENT\n"
-        for u, day, s in events) + "END:VCALENDAR\n").encode())
+    f.write_bytes(
+        (
+            "BEGIN:VCALENDAR\n"
+            + "".join(
+                f"BEGIN:VEVENT\nUID:{u}\nDTSTART;VALUE=DATE:{day}\nSUMMARY:{s}\n"
+                "ATTENDEE:mailto:friend@example.com\nDESCRIPTION:secret agenda\nEND:VEVENT\n"
+                for u, day, s in events
+            )
+            + "END:VCALENDAR\n"
+        ).encode()
+    )
     t = getattr(_cal, "t", 1_900_000_000_000_000_000) + 1_000_000_000
     _cal.t = t
     os.utime(f, ns=(t, t))
@@ -312,7 +359,8 @@ def _cal(d: Path, name: str, *events: tuple[str, str, str]) -> Path:
 
 
 def test_a_watched_calendar_adds_new_events_and_never_rereads_an_unchanged_file(
-        root_plain, tmp_path, monkeypatch):
+    root_plain, tmp_path, monkeypatch
+):
     v, d = Vault(root_plain), tmp_path / "Calendars"
     _cal(d, "uni.ics", ("a", "20261210", "DSA exam"))
     _cal(d, "notes.txt", ("x", "20261210", "not a calendar"))
@@ -353,6 +401,7 @@ def test_a_moved_calendar_event_keeps_its_old_line(root_plain, tmp_path):
 def test_cli_watches_a_calendar(root_plain, tmp_path):
     d = tmp_path / "Cal"
     _cal(d, "uni.ics", ("a", "20261210", "DSA exam"))
-    out = runner.invoke(cli, ["watch", "add", str(d), "--source", "calendar", "--vault",
-                              str(root_plain)]).output
+    out = runner.invoke(
+        cli, ["watch", "add", str(d), "--source", "calendar", "--vault", str(root_plain)]
+    ).output
     assert f"Watching {d.resolve()} as calendar" in out

@@ -101,16 +101,22 @@ _ME = """WITH me(p) AS (SELECT value FROM json_each(:mine)
 """
 _VISIBLE = "s.state = 'ok' AND s.verified_at >= :fresh AND s.acl IN (SELECT acl FROM ok)"
 _COLS = "i.iid, i.kind, i.title, i.origin, i.updated, i.url, substr(i.body, 1, :pv) AS preview"
-_SEARCH = (_ME + f"SELECT {_COLS} FROM fts JOIN items i ON i.rowid = fts.rowid "
-           f"JOIN scopes s ON s.sid = i.scope WHERE fts MATCH :q AND {_VISIBLE} "
-           "AND (:since IS NULL OR i.updated >= :since) "
-           "AND (:until IS NULL OR i.updated <= :until) "
-           "ORDER BY bm25(fts, 10, 1), i.iid LIMIT :n")
-_READ = (_ME + "SELECT i.iid, i.kind, i.title, i.body, i.url, i.author, i.origin, i.updated, "
-         f"i.cut FROM items i JOIN scopes s ON s.sid = i.scope WHERE i.iid = :iid AND {_VISIBLE}")
+_SEARCH = (
+    _ME + f"SELECT {_COLS} FROM fts JOIN items i ON i.rowid = fts.rowid "
+    f"JOIN scopes s ON s.sid = i.scope WHERE fts MATCH :q AND {_VISIBLE} "
+    "AND (:since IS NULL OR i.updated >= :since) "
+    "AND (:until IS NULL OR i.updated <= :until) "
+    "ORDER BY bm25(fts, 10, 1), i.iid LIMIT :n"
+)
+_READ = (
+    _ME + "SELECT i.iid, i.kind, i.title, i.body, i.url, i.author, i.origin, i.updated, "
+    f"i.cut FROM items i JOIN scopes s ON s.sid = i.scope WHERE i.iid = :iid AND {_VISIBLE}"
+)
 _SIDS = _ME + f"SELECT s.sid FROM scopes s WHERE {_VISIBLE}"
-_HITS = (_ME + f"SELECT {_COLS} FROM items i JOIN scopes s ON s.sid = i.scope "
-         f"WHERE i.iid IN (SELECT value FROM json_each(:ids)) AND {_VISIBLE}")
+_HITS = (
+    _ME + f"SELECT {_COLS} FROM items i JOIN scopes s ON s.sid = i.scope "
+    f"WHERE i.iid IN (SELECT value FROM json_each(:ids)) AND {_VISIBLE}"
+)
 
 
 class StoreError(Exception):
@@ -130,7 +136,7 @@ def _norm_time(s, fallback: str) -> str:
     """An upstream time as `stamp` format, or `fallback` when it is not a time."""
     try:
         t = datetime.fromisoformat(s.strip())
-    except (ValueError, AttributeError):
+    except ValueError, AttributeError:
         return fallback
     return stamp(t if t.tzinfo else t.replace(tzinfo=UTC))
 
@@ -142,7 +148,8 @@ def ext_hash(ext: str) -> bytes:
 def _corrupt(e: sqlite3.Error) -> bool:
     return isinstance(e, sqlite3.DatabaseError) and (
         any(s in str(e).lower() for s in ("malformed", "not a database", "disk image"))
-        or ((getattr(e, "sqlite_errorcode", None) or 0) & 0xFF) in (11, 26))
+        or ((getattr(e, "sqlite_errorcode", None) or 0) & 0xFF) in (11, 26)
+    )
 
 
 def _unlink(p: Path) -> None:
@@ -184,8 +191,9 @@ def match_query(q, any_word: bool = False) -> str:
 class ConnStore:
     """One connector's store. Build with `writer` (the sync job) or `reader` (a request)."""
 
-    def __init__(self, root, cid: str, kind: str, clock: Callable[[], datetime] = _now,
-                 write: bool = False):
+    def __init__(
+        self, root, cid: str, kind: str, clock: Callable[[], datetime] = _now, write: bool = False
+    ):
         self.root, self.cid, self.kind, self.clock = Path(root), cid, kind, clock
         self.dir = folder(root, cid)
         self.path, self.vpath = self.dir / DB_FILE, self.dir / VEC_FILE
@@ -203,8 +211,7 @@ class ConnStore:
     # ---- open, close, quarantine -------------------------------------------------------------
 
     @classmethod
-    def writer(cls, root, cid: str, kind: str,
-               clock: Callable[[], datetime] = _now) -> ConnStore:
+    def writer(cls, root, cid: str, kind: str, clock: Callable[[], datetime] = _now) -> ConnStore:
         """The one writer. A damaged store, one of another format or connector, or one failing
         `quick_check` is set aside and made again empty (`rebuilt`): the next sync refills it."""
         s = cls(root, cid, kind, clock, write=True)
@@ -220,8 +227,9 @@ class ConnStore:
         return s
 
     @classmethod
-    def reader(cls, root, cid: str, kind: str = "",
-               clock: Callable[[], datetime] = _now) -> ConnStore | None:
+    def reader(
+        cls, root, cid: str, kind: str = "", clock: Callable[[], datetime] = _now
+    ) -> ConnStore | None:
         """A read-only connection, or None (no store yet, a damaged one, another format or
         connector): the caller has no hits from this connector. Never creates anything."""
         d = Path(root).resolve() / "connectors" / cid
@@ -229,8 +237,13 @@ class ConnStore:
             return None
         s = cls(root, cid, kind, clock)
         try:
-            db = sqlite3.connect(f"{(d / DB_FILE).as_uri()}?mode=ro", uri=True,
-                                 check_same_thread=False, isolation_level=None, timeout=5.0)
+            db = sqlite3.connect(
+                f"{(d / DB_FILE).as_uri()}?mode=ro",
+                uri=True,
+                check_same_thread=False,
+                isolation_level=None,
+                timeout=5.0,
+            )
             s._db = db
             db.execute("PRAGMA busy_timeout=5000")
             db.execute("PRAGMA query_only=ON")
@@ -243,8 +256,9 @@ class ConnStore:
         return s
 
     def _open_writer(self) -> None:
-        db = self._db = sqlite3.connect(str(self.path), check_same_thread=False,
-                                        isolation_level=None, timeout=5.0)
+        db = self._db = sqlite3.connect(
+            str(self.path), check_same_thread=False, isolation_level=None, timeout=5.0
+        )
         db.execute("PRAGMA busy_timeout=5000")
         db.execute("PRAGMA journal_mode=WAL")
         db.execute("PRAGMA synchronous=NORMAL")
@@ -274,8 +288,12 @@ class ConnStore:
         with self.batch():
             for stmt in (x for x in (_TABLES + _FTS).split(";\n") if x.strip()):
                 db.execute(stmt)
-            for k, v in (("format", FORMAT), ("cid", self.cid), ("kind", self.kind),
-                         ("tokenizer", index_cols.FTS_TOKENIZE)):
+            for k, v in (
+                ("format", FORMAT),
+                ("cid", self.cid),
+                ("kind", self.kind),
+                ("tokenizer", index_cols.FTS_TOKENIZE),
+            ):
                 self._meta(k, v)
 
     def _meta(self, k: str, v: str) -> None:
@@ -374,11 +392,18 @@ class ConnStore:
             r = self._q("SELECT sid FROM scopes WHERE ext = ?", (ext,))
             if r:
                 return r[0][0]
-            return self._db.execute("INSERT INTO scopes(ext, state) VALUES (?, 'unknown')",
-                                    (ext,)).lastrowid
+            return self._db.execute(
+                "INSERT INTO scopes(ext, state) VALUES (?, 'unknown')", (ext,)
+            ).lastrowid
 
-    def set_acl(self, scope: str, readers: Iterable[str], public: bool,
-                etag: str | None = None, at: datetime | None = None) -> None:
+    def set_acl(
+        self,
+        scope: str,
+        readers: Iterable[str],
+        public: bool,
+        etag: str | None = None,
+        at: datetime | None = None,
+    ) -> None:
         """Replace the scope's whole ACL and stamp `verified_at` (one transaction). Every reader
         is checked first and a bad one raises ValueError with nothing written: `*` only when
         `public`, else only this connector's own principals (rule 6)."""
@@ -395,10 +420,14 @@ class ConnStore:
                 acl = r[0][0]
             else:
                 acl = self._db.execute("INSERT INTO acls(hash) VALUES (?)", (h,)).lastrowid
-                self._db.executemany("INSERT INTO readers VALUES (?, ?)",
-                                     [(p, acl) for p in sorted(rs)])
-            self._db.execute("UPDATE scopes SET acl = ?, state = 'ok', verified_at = ?, fails = 0, "
-                             "err = NULL WHERE sid = ?", (acl, now, sid))
+                self._db.executemany(
+                    "INSERT INTO readers VALUES (?, ?)", [(p, acl) for p in sorted(rs)]
+                )
+            self._db.execute(
+                "UPDATE scopes SET acl = ?, state = 'ok', verified_at = ?, fails = 0, "
+                "err = NULL WHERE sid = ?",
+                (acl, now, sid),
+            )
             if old is not None and old != acl:
                 self._gc_acl(old)
             if etag is not None:
@@ -417,10 +446,14 @@ class ConnStore:
         """An unchanged ACL (a 304) is confirmed: `verified_at` moves. Only for a scope that holds
         a whole ACL; an unknown or gone one stays hidden."""
         with self.batch():
-            return self._db.execute(
-                "UPDATE scopes SET verified_at = ?, fails = 0, err = NULL "
-                "WHERE ext = ? AND state = 'ok' AND acl IS NOT NULL",
-                (stamp(at or self.clock()), scope)).rowcount > 0
+            return (
+                self._db.execute(
+                    "UPDATE scopes SET verified_at = ?, fails = 0, err = NULL "
+                    "WHERE ext = ? AND state = 'ok' AND acl IS NOT NULL",
+                    (stamp(at or self.clock()), scope),
+                ).rowcount
+                > 0
+            )
 
     def fail_scope(self, scope: str, reason: str) -> bool:
         """An ACL pass failed (rule 4): the last good ACL stays, `verified_at` does not move, so
@@ -428,8 +461,12 @@ class ConnStore:
         if not REASON_RE.fullmatch(reason or ""):
             reason = "error"
         with self.batch():
-            return self._db.execute("UPDATE scopes SET fails = fails + 1, err = ? WHERE ext = ?",
-                                    (reason, scope)).rowcount > 0
+            return (
+                self._db.execute(
+                    "UPDATE scopes SET fails = fails + 1, err = ? WHERE ext = ?", (reason, scope)
+                ).rowcount
+                > 0
+            )
 
     def gone_scope(self, scope: str) -> int:
         """The scope is gone upstream (a 404, or missing from a complete listing): hidden at once,
@@ -439,10 +476,14 @@ class ConnStore:
             if not r:
                 return 0
             sid, old = r[0]
-            n = self._drop(self._q("SELECT rowid, iid, ext, title, body FROM items WHERE scope = ?",
-                                   (sid,)), True)
-            self._db.execute("UPDATE scopes SET state = 'gone', acl = NULL, verified_at = NULL "
-                             "WHERE sid = ?", (sid,))
+            n = self._drop(
+                self._q("SELECT rowid, iid, ext, title, body FROM items WHERE scope = ?", (sid,)),
+                True,
+            )
+            self._db.execute(
+                "UPDATE scopes SET state = 'gone', acl = NULL, verified_at = NULL WHERE sid = ?",
+                (sid,),
+            )
             self._db.execute("DELETE FROM cursors WHERE name = ?", (f"etag:{scope}",))
             if old is not None:
                 self._gc_acl(old)
@@ -459,31 +500,39 @@ class ConnStore:
                 self.ensure_scope(e)
             back = sorted(e for e in now & set(have) if have[e] == "gone")
             for e in back:
-                self._db.execute("UPDATE scopes SET state = 'unknown', fails = 0, err = NULL "
-                                 "WHERE ext = ?", (e,))
+                self._db.execute(
+                    "UPDATE scopes SET state = 'unknown', fails = 0, err = NULL WHERE ext = ?", (e,)
+                )
             gone = [e for e, st in have.items() if e not in now and st != "gone"]
             for e in gone:
                 self.gone_scope(e)
             return len(now - set(have)) + len(back), len(gone)
 
     def scopes(self) -> list[dict]:
-        return [dict(zip(("ext", "state", "verified_at", "fails", "err"), r, strict=True))
-                for r in self._q("SELECT ext, state, verified_at, fails, err FROM scopes "
-                                 "ORDER BY ext")]
+        return [
+            dict(zip(("ext", "state", "verified_at", "fails", "err"), r, strict=True))
+            for r in self._q("SELECT ext, state, verified_at, fails, err FROM scopes ORDER BY ext")
+        ]
 
     def scopes_due(self, older_than: timedelta) -> list[str]:
         """Scopes to verify, oldest first: never verified, or verified before `now - older_than`."""
         cut = stamp(self.clock() - older_than)
-        return [r[0] for r in self._q(
-            "SELECT ext FROM scopes WHERE state <> 'gone' AND (verified_at IS NULL "
-            "OR verified_at < ?) ORDER BY verified_at IS NOT NULL, verified_at, ext", (cut,))]
+        return [
+            r[0]
+            for r in self._q(
+                "SELECT ext FROM scopes WHERE state <> 'gone' AND (verified_at IS NULL "
+                "OR verified_at < ?) ORDER BY verified_at IS NOT NULL, verified_at, ext",
+                (cut,),
+            )
+        ]
 
     def counts(self, stale_after: timedelta) -> dict[str, int]:
         """Numbers for doctor and the sync record: scopes ok, stale, unknown, gone; items."""
         fresh = stamp(self.clock() - stale_after)
         c = {"ok": 0, "stale": 0, "unknown": 0, "gone": 0}
         for st, fresh_ok, n in self._q(
-                "SELECT state, verified_at >= ?, count(*) FROM scopes GROUP BY 1, 2", (fresh,)):
+            "SELECT state, verified_at >= ?, count(*) FROM scopes GROUP BY 1, 2", (fresh,)
+        ):
             c["stale" if st == "ok" and not fresh_ok else st] += n
         c["items"] = self._q("SELECT count(*) FROM items")[0][0]
         return c
@@ -522,15 +571,19 @@ class ConnStore:
         origin = it.origin if it.origin in ORIGINS else "external"
         at = stamp(self.clock())
         updated = _norm_time(it.updated, at)
-        h = hashlib.blake2b("\0".join((scope, it.kind, title, body, url or "", author or "",
-                                       origin)).encode(), digest_size=16).digest()
+        h = hashlib.blake2b(
+            "\0".join((scope, it.kind, title, body, url or "", author or "", origin)).encode(),
+            digest_size=16,
+        ).digest()
         with self.batch():
             sid = self.ensure_scope(scope)
             self._db.execute("DELETE FROM gone WHERE ext_hash = ?", (ext_hash(key),))
             r = self._q("SELECT rowid, iid, hash, title, body FROM items WHERE ext = ?", (key,))
             if r and r[0][2] == h:
-                self._db.execute("UPDATE items SET seen = ?, fetched_at = ?, updated = ? "
-                                 "WHERE rowid = ?", (run, at, updated, r[0][0]))
+                self._db.execute(
+                    "UPDATE items SET seen = ?, fetched_at = ?, updated = ? WHERE rowid = ?",
+                    (run, at, updated, r[0][0]),
+                )
                 return r[0][1], "same"
             if r:
                 rowid, iid, _, ot, ob = r[0]
@@ -539,23 +592,57 @@ class ConnStore:
                     "UPDATE items SET scope = ?, kind = ?, title = ?, body = ?, url = ?, "
                     "author = ?, origin = ?, updated = ?, fetched_at = ?, size = ?, hash = ?, "
                     "cut = ?, seen = ? WHERE rowid = ?",
-                    (sid, it.kind, title, body, url, author, origin, updated, at,
-                     len(body.encode()), h, cut, run, rowid))
+                    (
+                        sid,
+                        it.kind,
+                        title,
+                        body,
+                        url,
+                        author,
+                        origin,
+                        updated,
+                        at,
+                        len(body.encode()),
+                        h,
+                        cut,
+                        run,
+                        rowid,
+                    ),
+                )
             else:
                 iid = conn.new_iid()
                 rowid = self._db.execute(
                     "INSERT INTO items(iid, ext, scope, kind, title, body, url, author, origin, "
                     "updated, fetched_at, size, hash, cut, seen) VALUES "
                     "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (iid, key, sid, it.kind, title, body, url, author, origin, updated, at,
-                     len(body.encode()), h, cut, run)).lastrowid
-            self._db.execute("INSERT INTO fts(rowid, title, body) VALUES (?, ?, ?)",
-                             (rowid, title, body))
+                    (
+                        iid,
+                        key,
+                        sid,
+                        it.kind,
+                        title,
+                        body,
+                        url,
+                        author,
+                        origin,
+                        updated,
+                        at,
+                        len(body.encode()),
+                        h,
+                        cut,
+                        run,
+                    ),
+                ).lastrowid
+            self._db.execute(
+                "INSERT INTO fts(rowid, title, body) VALUES (?, ?, ?)", (rowid, title, body)
+            )
             return iid, "changed" if r else "new"
 
     def _fts_delete(self, rowid: int, title: str, body: str) -> None:
-        self._db.execute("INSERT INTO fts(fts, rowid, title, body) VALUES ('delete', ?, ?, ?)",
-                         (rowid, title, body))
+        self._db.execute(
+            "INSERT INTO fts(fts, rowid, title, body) VALUES ('delete', ?, ?, ?)",
+            (rowid, title, body),
+        )
 
     def _drop(self, rows: list, record: bool) -> int:
         at = stamp(self.clock())
@@ -570,23 +657,37 @@ class ConnStore:
     def delete_item(self, key: str) -> bool:
         """An upstream deletion: the item, its FTS row and its vector go (secure delete)."""
         with self.batch():
-            return self._drop(self._q("SELECT rowid, iid, ext, title, body FROM items "
-                                      "WHERE ext = ?", (key,)), True) > 0
+            return (
+                self._drop(
+                    self._q("SELECT rowid, iid, ext, title, body FROM items WHERE ext = ?", (key,)),
+                    True,
+                )
+                > 0
+            )
 
     def delete_unseen(self, scope: str, run: int) -> int:
         """After a COMPLETE reconcile of `scope` (every key listed and stored under `run`): the
         items of the scope not seen under `run` are deleted. Never call it after a partial one."""
         with self.batch():
-            return self._drop(self._q(
-                "SELECT i.rowid, i.iid, i.ext, i.title, i.body FROM items i JOIN scopes s "
-                "ON s.sid = i.scope WHERE s.ext = ? AND i.seen <> ?", (scope, run)), True)
+            return self._drop(
+                self._q(
+                    "SELECT i.rowid, i.iid, i.ext, i.title, i.body FROM items i JOIN scopes s "
+                    "ON s.sid = i.scope WHERE s.ext = ? AND i.seen <> ?",
+                    (scope, run),
+                ),
+                True,
+            )
 
     def delete_aged(self, cutoff: datetime) -> int:
         """Retention (`max_age_days`): items whose upstream `updated` is before `cutoff`."""
         with self.batch():
-            return self._drop(self._q(
-                "SELECT rowid, iid, ext, title, body FROM items WHERE updated < ?",
-                (stamp(cutoff),)), True)
+            return self._drop(
+                self._q(
+                    "SELECT rowid, iid, ext, title, body FROM items WHERE updated < ?",
+                    (stamp(cutoff),),
+                ),
+                True,
+            )
 
     def forget(self, iid: str) -> str | None:
         """Forget one item (admin): row, FTS row and vector go, nothing is recorded in `gone`.
@@ -600,8 +701,12 @@ class ConnStore:
 
     def was_gone(self, key: str) -> bool:
         """Was `key` deleted upstream within the last 30 days (a late change must not revive it)?"""
-        return bool(self._q("SELECT 1 FROM gone WHERE ext_hash = ? AND at >= ?",
-                            (ext_hash(key), stamp(self.clock() - timedelta(days=GONE_DAYS)))))
+        return bool(
+            self._q(
+                "SELECT 1 FROM gone WHERE ext_hash = ? AND at >= ?",
+                (ext_hash(key), stamp(self.clock() - timedelta(days=GONE_DAYS))),
+            )
+        )
 
     def prune(self) -> int:
         """Forget the `gone` rows older than 30 days (returns how many), and the finished runs
@@ -609,8 +714,11 @@ class ConnStore:
         again would look seen."""
         cut = stamp(self.clock() - timedelta(days=GONE_DAYS))
         with self.batch():
-            self._db.execute("DELETE FROM runs WHERE finished IS NOT NULL AND started < ? "
-                             "AND run < (SELECT max(run) FROM runs)", (cut,))
+            self._db.execute(
+                "DELETE FROM runs WHERE finished IS NOT NULL AND started < ? "
+                "AND run < (SELECT max(run) FROM runs)",
+                (cut,),
+            )
             return self._db.execute("DELETE FROM gone WHERE at < ?", (cut,)).rowcount
 
     def key_of(self, iid: str) -> str | None:
@@ -619,8 +727,13 @@ class ConnStore:
 
     def keys_in(self, scope: str) -> set[str]:
         """The keys of the items stored under `scope` (reconcile's side of a whole listing)."""
-        return {x[0] for x in self._q("SELECT i.ext FROM items i JOIN scopes s ON s.sid = i.scope "
-                                      "WHERE s.ext = ?", (scope,))}
+        return {
+            x[0]
+            for x in self._q(
+                "SELECT i.ext FROM items i JOIN scopes s ON s.sid = i.scope WHERE s.ext = ?",
+                (scope,),
+            )
+        }
 
     def item_count(self) -> int:
         return self._q("SELECT count(*) FROM items")[0][0]
@@ -641,8 +754,9 @@ class ConnStore:
         if not REASON_RE.fullmatch(kind or ""):
             raise ValueError("run kind")
         with self.batch():
-            return self._db.execute("INSERT INTO runs(kind, started) VALUES (?, ?)",
-                                    (kind, stamp(self.clock()))).lastrowid
+            return self._db.execute(
+                "INSERT INTO runs(kind, started) VALUES (?, ?)", (kind, stamp(self.clock()))
+            ).lastrowid
 
     def end_run(self, run: int, ok: bool, counts: dict[str, int | float] | None = None) -> None:
         """`counts`: a JSON object of numbers only (never text)."""
@@ -650,21 +764,27 @@ class ConnStore:
         if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in c.values()):
             raise ValueError("counts")
         with self.batch():
-            self._db.execute("UPDATE runs SET finished = ?, ok = ?, counts = ? WHERE run = ?",
-                             (stamp(self.clock()), int(ok), json.dumps(c), run))
+            self._db.execute(
+                "UPDATE runs SET finished = ?, ok = ?, counts = ? WHERE run = ?",
+                (stamp(self.clock()), int(ok), json.dumps(c), run),
+            )
 
     def unfinished_runs(self) -> list[tuple[int, str]]:
         """Runs that never ended (a crash): the next start redoes that pass from its cursor."""
-        return [(r, k) for r, k in self._q("SELECT run, kind FROM runs WHERE finished IS NULL "
-                                           "ORDER BY run")]
+        return [
+            (r, k)
+            for r, k in self._q("SELECT run, kind FROM runs WHERE finished IS NULL ORDER BY run")
+        ]
 
     # ---- reading (one statement, the principal join inside) ------------------------------------
 
     def _params(self, mine: Iterable[str], stale_after: timedelta) -> dict:
-        own = {p for p in mine if p == "*" or ((m := conn.PRINCIPAL_RE.fullmatch(str(p)))
-                                              and m[1] == self.cid)}
-        return {"mine": json.dumps(sorted(own | {"*"})),
-                "fresh": stamp(self.clock() - stale_after)}
+        own = {
+            p
+            for p in mine
+            if p == "*" or ((m := conn.PRINCIPAL_RE.fullmatch(str(p))) and m[1] == self.cid)
+        }
+        return {"mine": json.dumps(sorted(own | {"*"})), "fresh": stamp(self.clock() - stale_after)}
 
     def _read_rows(self, sql: str, args: dict) -> list:
         """Run one reading statement; any database error is a damaged store that answers nothing."""
@@ -683,12 +803,27 @@ class ConnStore:
                 return []
 
     def _hit(self, r: dict) -> dict:
-        return {"id": conn.make_ref(self.cid, r["iid"]), "iid": r["iid"], "kind": r["kind"],
-                "title": r["title"], "origin": r["origin"], "updated": r["updated"],
-                "url": r["url"], "preview": " ".join((r["preview"] or "").split())}
+        return {
+            "id": conn.make_ref(self.cid, r["iid"]),
+            "iid": r["iid"],
+            "kind": r["kind"],
+            "title": r["title"],
+            "origin": r["origin"],
+            "updated": r["updated"],
+            "url": r["url"],
+            "preview": " ".join((r["preview"] or "").split()),
+        }
 
-    def search(self, mine: Iterable[str], q: str, *, stale_after: timedelta, limit: int = 10,
-               since: str | None = None, until: str | None = None) -> list[dict]:
+    def search(
+        self,
+        mine: Iterable[str],
+        q: str,
+        *,
+        stale_after: timedelta,
+        limit: int = 10,
+        since: str | None = None,
+        until: str | None = None,
+    ) -> list[dict]:
         """Ranked hits the caller may see, best first (BM25, then iid). No score is returned
         (T-13). `mine`: the caller's principals for this connector (`conn_ids`); `*` is always
         added. `since` and `until`: `stamp`-format bounds on `updated`."""
@@ -696,15 +831,21 @@ class ConnStore:
         if not match or limit < 1:
             return []
         n = min(int(limit), 200)
-        par = {**self._params(mine, stale_after), "n": n, "pv": PREVIEW,
-               "since": since, "until": until}
+        par = {
+            **self._params(mine, stale_after),
+            "n": n,
+            "pv": PREVIEW,
+            "since": since,
+            "until": until,
+        }
         rows = self._read_rows(_SEARCH, {**par, "q": match})
         loose = match_query(q, any_word=True)
         if len(rows) < n and loose and loose != match:
             # same statement (ACL, state, stale filters inside), looser MATCH: AND hits stay first
             seen = {r["iid"] for r in rows}
-            rows += [r for r in self._read_rows(_SEARCH, {**par, "q": loose})
-                     if r["iid"] not in seen][:n - len(rows)]
+            rows += [
+                r for r in self._read_rows(_SEARCH, {**par, "q": loose}) if r["iid"] not in seen
+            ][: n - len(rows)]
         return [self._hit(r) for r in rows]
 
     def read(self, mine: Iterable[str], iid: str, *, stale_after: timedelta) -> dict | None:
@@ -715,9 +856,18 @@ class ConnStore:
         if not rows:
             return None
         r = rows[0]
-        return {"id": conn.make_ref(self.cid, iid), "iid": iid, "kind": r["kind"],
-                "title": r["title"], "text": r["body"], "url": r["url"], "author": r["author"],
-                "origin": r["origin"], "updated": r["updated"], "cut": bool(r["cut"])}
+        return {
+            "id": conn.make_ref(self.cid, iid),
+            "iid": iid,
+            "kind": r["kind"],
+            "title": r["title"],
+            "text": r["body"],
+            "url": r["url"],
+            "author": r["author"],
+            "origin": r["origin"],
+            "updated": r["updated"],
+            "cut": bool(r["cut"]),
+        }
 
     # ---- vectors (vecstore as it is, in the connector's own vectors.db) -------------------------
 
@@ -726,8 +876,9 @@ class ConnStore:
         the item's content hash, so an edited item is embedded again."""
         have = vecstore.manifests(self._vecs()) if self.vpath.exists() else {}
         out = []
-        for iid, h, title, body in self._db.execute("SELECT iid, hash, title, body FROM items "
-                                                    "ORDER BY rowid"):
+        for iid, h, title, body in self._db.execute(
+            "SELECT iid, hash, title, body FROM items ORDER BY rowid"
+        ):
             if have.get(iid) != h.hex():
                 out.append((iid, h.hex(), f"{title}\n{body}"))
                 if len(out) >= limit:
@@ -738,9 +889,13 @@ class ConnStore:
         """Save {iid: (manifest, full, starts, vectors)}. An id that is gone, or whose item changed
         since (manifest is not its hash), is skipped. How many were saved."""
         with self._lock:
-            now = {i: h.hex() for i, h in self._q("SELECT iid, hash FROM items WHERE iid IN "
-                                                  "(SELECT value FROM json_each(?))",
-                                                  (json.dumps(sorted(items)),))}
+            now = {
+                i: h.hex()
+                for i, h in self._q(
+                    "SELECT iid, hash FROM items WHERE iid IN (SELECT value FROM json_each(?))",
+                    (json.dumps(sorted(items)),),
+                )
+            }
             ok = {i: v for i, v in items.items() if now.get(i) == v[0]}
             con = self._vecs()
             vecstore.prepare(con, {"dim": int(dim)})
@@ -759,14 +914,24 @@ class ConnStore:
             ids, page, _, mat = vecstore.stack(self._vcache, dim)
             # a vector made from an item's older text is not scored: edited-out words stay out
             man = vecstore.manifests(con)
-            sids = {i: s for i, s, h in self._q("SELECT iid, scope, hash FROM items")
-                    if man.get(i) == h.hex()}
+            sids = {
+                i: s
+                for i, s, h in self._q("SELECT iid, scope, hash FROM items")
+                if man.get(i) == h.hex()
+            }
             self._vmat = (ids, page, np.array([sids.get(i, -1) for i in ids], np.int64), mat)
             self._vkey = key
         return self._vmat
 
-    def recall(self, mine: Iterable[str], qvec, *, stale_after: timedelta,
-               limit: int = 10, floor: float | None = None) -> list[dict]:
+    def recall(
+        self,
+        mine: Iterable[str],
+        qvec,
+        *,
+        stale_after: timedelta,
+        limit: int = 10,
+        floor: float | None = None,
+    ) -> list[dict]:
         """Nearest items by vector, among those the caller may see. The allowed scope ids come
         from the principal join and the vector rows are masked by them BEFORE scoring, so a
         forbidden near neighbour cannot push an allowed hit out of the top `limit`; the hits are
@@ -790,12 +955,14 @@ class ConnStore:
                 rows = np.isin(sid_of_page[page], np.asarray(allowed, np.int64))
                 best = np.full(len(ids), -np.inf, np.float32)
                 np.maximum.at(best, page[rows], (mat[rows] @ (q / n)).astype(np.float32))
-        except (sqlite3.DatabaseError, ValueError):
+        except sqlite3.DatabaseError, ValueError:
             self.damaged = True
             return []
         low = -np.inf if floor is None else float(floor)
-        order = sorted((i for i in range(len(ids)) if best[i] > -np.inf and best[i] >= low),
-                       key=lambda i: (-float(best[i]), ids[i]))[:min(int(limit), 200)]
+        order = sorted(
+            (i for i in range(len(ids)) if best[i] > -np.inf and best[i] >= low),
+            key=lambda i: (-float(best[i]), ids[i]),
+        )[: min(int(limit), 200)]
         wanted = [ids[i] for i in order]
         rows = self._read_rows(_HITS, {**p, "pv": PREVIEW, "ids": json.dumps(wanted)})
         got = {r["iid"]: r for r in rows}

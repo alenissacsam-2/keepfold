@@ -22,7 +22,6 @@ def root(root_plain):
     return root_plain
 
 
-
 def day(offset=0):
     base = dt.date.fromisoformat(local_day(datetime.now(UTC)))
     return (base + dt.timedelta(days=offset)).isoformat()
@@ -36,18 +35,30 @@ def page(root, folder, id, front, body=""):
 
 def test_loop_add_find_order_and_status(root):
     async def body(call):
-        a = await call("keepfold_add", {"kind": "loop", "title": "Reply to recruiter", "fields": {
-            "due": day(5), "summary": "Send availability"}})
+        a = await call(
+            "keepfold_add",
+            {
+                "kind": "loop",
+                "title": "Reply to recruiter",
+                "fields": {"due": day(5), "summary": "Send availability"},
+            },
+        )
         assert a["path"] == "loops/reply-to-recruiter.md"
-        await call("keepfold_add", {"kind": "loop", "title": "Try bitmask DP", "fields": {
-            "loop_type": "idea"}})
-        await call("keepfold_add", {"kind": "loop", "title": "Send resume", "fields": {
-            "due": day(1)}})
-        bad = await call("keepfold_add", {"kind": "loop", "title": "X", "fields": {
-            "loop_type": "dream"}})
+        await call(
+            "keepfold_add",
+            {"kind": "loop", "title": "Try bitmask DP", "fields": {"loop_type": "idea"}},
+        )
+        await call(
+            "keepfold_add", {"kind": "loop", "title": "Send resume", "fields": {"due": day(1)}}
+        )
+        bad = await call(
+            "keepfold_add", {"kind": "loop", "title": "X", "fields": {"loop_type": "dream"}}
+        )
         assert bad["error"] == "invalid_argument"
-        await call("keepfold_patch", {"id": "loops/try-bitmask-dp", "op": "set_field",
-                                    "target": "status", "text": "done"})
+        await call(
+            "keepfold_patch",
+            {"id": "loops/try-bitmask-dp", "op": "set_field", "target": "status", "text": "done"},
+        )
         found = await call("keepfold_find", {"kind": "loop"})
         hits = found["hits"]
         # open ones first (soonest due first), done last
@@ -58,8 +69,10 @@ def test_loop_add_find_order_and_status(root):
         assert "(done, " in found["text"].splitlines()[-2]
         by_query = (await call("keepfold_find", {"kind": "loop", "query": "recruiter"}))["hits"]
         assert [h["id"] for h in by_query] == ["reply-to-recruiter"]
-        no = await call("keepfold_patch", {"id": "loops/send-resume", "op": "set_field",
-                                         "target": "status", "text": "maybe"})
+        no = await call(
+            "keepfold_patch",
+            {"id": "loops/send-resume", "op": "set_field", "target": "status", "text": "maybe"},
+        )
         assert no["error"] == "invalid_argument"
 
     run(root, body)
@@ -70,12 +83,27 @@ def test_loop_add_find_order_and_status(root):
 def test_areas_on_another_kind_are_left_out_not_refused(root):
     """29 Nov: Chat models send areas with a loop or a resource; refusing them cost a failed
     call each time, so the page is saved without them and `next` says so."""
+
     async def body(call):
-        w = await call("keepfold_add", {"kind": "loop", "title": "Mock interview",
-                                        "areas": ["Interviews"], "fields": {"due": day(2)}})
+        w = await call(
+            "keepfold_add",
+            {
+                "kind": "loop",
+                "title": "Mock interview",
+                "areas": ["Interviews"],
+                "fields": {"due": day(2)},
+            },
+        )
         assert w["path"] == "loops/mock-interview.md" and "Saved without the areas" in w["next"]
-        r = await call("keepfold_add", {"kind": "resource", "title": "Interview slot sheet",
-                                        "areas": ["Placements"], "raw_text": "Slots for 30 Nov."})
+        r = await call(
+            "keepfold_add",
+            {
+                "kind": "resource",
+                "title": "Interview slot sheet",
+                "areas": ["Placements"],
+                "raw_text": "Slots for 30 Nov.",
+            },
+        )
         assert "error" not in r and "Saved without the areas" in r["next"]
 
     run(root, body)
@@ -83,14 +111,29 @@ def test_areas_on_another_kind_are_left_out_not_refused(root):
 
 def test_decision_review_on_and_follow_up(root):
     async def body(call):
-        await call("keepfold_add", {"kind": "decision", "title": "Use SQLite",
-                                  "fields": {"date": day(-30), "status": "accepted"}})
-        await call("keepfold_add", {"kind": "decision", "title": "Use Rust", "fields": {
-            "date": day(-30), "status": "accepted", "review_on": day(10)}})
-        await call("keepfold_add", {"kind": "decision", "title": "Use Go", "fields": {
-            "date": day(-30)}})  # still proposed
-        await call("keepfold_add", {"kind": "decision", "title": "Use Zig", "fields": {
-            "status": "accepted"}})  # made today: review_on in 21 days
+        await call(
+            "keepfold_add",
+            {
+                "kind": "decision",
+                "title": "Use SQLite",
+                "fields": {"date": day(-30), "status": "accepted"},
+            },
+        )
+        await call(
+            "keepfold_add",
+            {
+                "kind": "decision",
+                "title": "Use Rust",
+                "fields": {"date": day(-30), "status": "accepted", "review_on": day(10)},
+            },
+        )
+        await call(
+            "keepfold_add", {"kind": "decision", "title": "Use Go", "fields": {"date": day(-30)}}
+        )  # still proposed
+        await call(
+            "keepfold_add",
+            {"kind": "decision", "title": "Use Zig", "fields": {"status": "accepted"}},
+        )  # made today: review_on in 21 days
 
     run(root, body)
     v = Vault(root)
@@ -110,8 +153,12 @@ def test_resurface_intervals_and_order(root):
     page(root, "resources", "r1", f'title: "R1"\nsummary: A good book\ndate: {day(-50)}\n')
     page(root, "resources", "r2", f'title: "R2"\ndate: {day(-50)}\n')  # no summary: skipped
     page(root, "decisions", "d1", f'title: "D1"\nstatus: accepted\ndate: {day(-5)}\n')
-    page(root, "notes", "secret", f'title: "S"\nnote_type: permanent\nprivate: true\n'
-                                  f'date: {day(-100)}\n')
+    page(
+        root,
+        "notes",
+        "secret",
+        f'title: "S"\nnote_type: permanent\nprivate: true\ndate: {day(-100)}\n',
+    )
     v = Vault(root)
     ids = [r["id"] for r in loops.resurface(v, day(), 10, events=[])]
     # first interval is 3 days: fresh (2 days old) waits; most overdue first
@@ -119,8 +166,12 @@ def test_resurface_intervals_and_order(root):
     assert [r["id"] for r in loops.resurface(v, day(), 2, events=[])] == ["old", "r1"]
 
     def shown(d, *pids, id="e"):
-        return {"kind": "log", "id": id, "day": d, "payload": {"kind": "resurfaced",
-                                                               "ids": list(pids)}}
+        return {
+            "kind": "log",
+            "id": id,
+            "day": d,
+            "payload": {"kind": "resurfaced", "ids": list(pids)},
+        }
 
     # shown once, 2 days ago: next interval is 7 days after that
     ev = [shown(day(-2), "old")]
@@ -140,8 +191,11 @@ def test_resurface_counts_from_the_day_a_page_was_added(root):
     waits from the day it entered the vault; follow-ups still read `date`/`review_on`."""
     page(root, "decisions", "d1", f'title: "D1"\nstatus: accepted\ndate: {day(-27)}\n')
     v = Vault(root)
-    add = {"kind": "change", "day": day(), "payload": {
-        "note": "added", "change": {"tool": "add", "id": "d1", "kind": "decision"}}}
+    add = {
+        "kind": "change",
+        "day": day(),
+        "payload": {"note": "added", "change": {"tool": "add", "id": "d1", "kind": "decision"}},
+    }
     assert [r["id"] for r in loops.resurface(v, day(), 10, events=[])] == ["d1"]
     assert loops.resurface(v, day(), 10, events=[add]) == []
     assert [r["overdue_days"] for r in loops.resurface(v, day(4), 10, events=[add])] == [1]
@@ -167,13 +221,23 @@ def test_resurfaced_event_takes_effect(root):
 
 def test_portrait_due_and_pack(root):
     v = Vault(root)
-    page(root, "me", "personality", "", f"## Values\n- Curious (confirmed {day(-3)})\n"
-         f"- Old trait (confirmed {day(-90)})\n")
+    page(
+        root,
+        "me",
+        "personality",
+        "",
+        f"## Values\n- Curious (confirmed {day(-3)})\n- Old trait (confirmed {day(-90)})\n",
+    )
     page(root, "decisions", "d1", f'title: "Pick Rust"\nstatus: accepted\ndate: {day(-4)}\n')
     page(root, "decisions", "d0", f'title: "Ancient"\nstatus: accepted\ndate: {day(-80)}\n')
     page(root, "loops", "l1", f'title: "Opened"\nstatus: open\ndate: {day(-2)}\n')
-    page(root, "journal", day(-1), f'title: "J"\ndate: {day(-1)}\n',
-         "## Log\n- 09:00 a\n- 10:00 b\n- 11:00 c\n- 12:00 d\n- 13:00 e")
+    page(
+        root,
+        "journal",
+        day(-1),
+        f'title: "J"\ndate: {day(-1)}\n',
+        "## Log\n- 09:00 a\n- 10:00 b\n- 11:00 c\n- 12:00 d\n- 13:00 e",
+    )
     now = datetime.now(UTC)
     out = reflect(v, Catalog.load(v), now)["portrait"]
     assert out["due"] is True
@@ -193,10 +257,17 @@ def test_portrait_due_and_pack(root):
 def test_portrait_not_due_on_session_close_lines_alone(root):
     """dogfood r4 #12: a first day of only session-close journal lines offers no portrait."""
     v = Vault(root)
-    auto = "".join(f"- 0{i}:00 {SESSION_LINE.format(mode=m, changes=i, graded=0)}\n"
-                   for i, m in enumerate(("history", "save", "learn", "home", "reflect", "home")))
-    page(root, "journal", day(), f'title: "J"\ndate: {day()}\n',
-         f"## Log\n{auto}- 10:00 a\n- 11:00 b\n- 12:00 c\n- 13:00 d")
+    auto = "".join(
+        f"- 0{i}:00 {SESSION_LINE.format(mode=m, changes=i, graded=0)}\n"
+        for i, m in enumerate(("history", "save", "learn", "home", "reflect", "home"))
+    )
+    page(
+        root,
+        "journal",
+        day(),
+        f'title: "J"\ndate: {day()}\n',
+        f"## Log\n{auto}- 10:00 a\n- 11:00 b\n- 12:00 c\n- 13:00 d",
+    )
     now = datetime.now(UTC)
     out = reflect(v, Catalog.load(v), now)["portrait"]
     assert out["due"] is False and out["pack"]["journal_lines"] == 10
@@ -208,17 +279,38 @@ def test_portrait_patch_needs_confirmation(root):
     month = day()[:7]
 
     async def body(call):
-        q = await call("keepfold_patch", {"id": "me/portrait", "op": "append_to_section",
-                                        "target": month, "text": "A quieter month."})
+        q = await call(
+            "keepfold_patch",
+            {
+                "id": "me/portrait",
+                "op": "append_to_section",
+                "target": month,
+                "text": "A quieter month.",
+            },
+        )
         assert q["queued"] is True
         assert not (root / "me" / "portrait.md").exists()
-        bad = await call("keepfold_patch", {"id": "me/portrait", "op": "append_to_section",
-                                          "target": "November", "text": "x",
-                                          "user_confirmed": True})
+        bad = await call(
+            "keepfold_patch",
+            {
+                "id": "me/portrait",
+                "op": "append_to_section",
+                "target": "November",
+                "text": "x",
+                "user_confirmed": True,
+            },
+        )
         assert bad["error"] == "invalid_argument"
-        ok = await call("keepfold_patch", {"id": "me/portrait", "op": "append_to_section",
-                                         "target": month, "text": "A quieter month.",
-                                         "user_confirmed": True})
+        ok = await call(
+            "keepfold_patch",
+            {
+                "id": "me/portrait",
+                "op": "append_to_section",
+                "target": month,
+                "text": "A quieter month.",
+                "user_confirmed": True,
+            },
+        )
         assert ok["changed"]
 
     run(root, body)
@@ -231,6 +323,7 @@ def test_init_adds_portrait_template_once(tmp_path):
     from typer.testing import CliRunner
 
     from keepfold.cli import app
+
     r = tmp_path / "v"
     CliRunner().invoke(app, ["init", str(r)])
     p = r / "me" / "portrait.md"
@@ -244,7 +337,7 @@ def test_home_card_sections_only_when_non_empty(root):
     (root / "assessments" / "acme-oa-2026.md").unlink()  # fixed date: past it, it needs one
 
     async def body(call):
-        bare = (await call("keepfold_start"))
+        bare = await call("keepfold_start")
         for head in ("Projects", "Open loops", "From your notes", "Lately", "Waiting for you"):
             assert f"**{head}:**" not in bare["display"]
         assert "recall something" in bare["display"]
@@ -255,8 +348,13 @@ def test_home_card_sections_only_when_non_empty(root):
     page(root, "projects", "p1", 'title: "Keepfold app"\nstatus: active\n')
     page(root, "loops", "l1", f'title: "Email Sam"\nstatus: open\ndue: {day(2)}\n')
     page(root, "decisions", "d1", f'title: "Pick Rust"\nstatus: accepted\ndate: {day(-30)}\n')
-    page(root, "notes", "n1", f'title: "Shrink windows"\nnote_type: permanent\nsummary: "Two '
-         f'pointers"\ndate: {day(-30)}\n')
+    page(
+        root,
+        "notes",
+        "n1",
+        f'title: "Shrink windows"\nnote_type: permanent\nsummary: "Two '
+        f'pointers"\ndate: {day(-30)}\n',
+    )
 
     async def body2(call):
         d = (await call("keepfold_start"))["display"]
@@ -287,22 +385,42 @@ def test_home_card_v3_lines(root, monkeypatch):
     from keepfold import planner
 
     (root / "assessments" / "acme-oa-2026.md").unlink()  # fixed-date fixture: keep it out
-    page(root, "assessments", "g-oa", f'company: "Google"\nkind: "OA"\ndate: "{day(6)}"\n'
-         'outcome: "pending"\ntests: {"concept:two-pointers": 1}\n')
-    page(root, "loops", "l-idea", f'title: "Try bitmask DP"\nstatus: open\nloop_type: idea\n'
-         f'due: {day(-5)}\n')
+    page(
+        root,
+        "assessments",
+        "g-oa",
+        f'company: "Google"\nkind: "OA"\ndate: "{day(6)}"\n'
+        'outcome: "pending"\ntests: {"concept:two-pointers": 1}\n',
+    )
+    page(
+        root,
+        "loops",
+        "l-idea",
+        f'title: "Try bitmask DP"\nstatus: open\nloop_type: idea\ndue: {day(-5)}\n',
+    )
     page(root, "decisions", "d-old", f'title: "Pick Go"\nstatus: accepted\ndate: {day(-30)}\n')
     (root / "inbox.md").write_text(
         f"# Inbox\n\n## About me (unconfirmed)\n- Coding: vim (proposed {day(-2)})\n"
-        f"- Coding: emacs (proposed {day(-90)})\n", encoding="utf-8")
+        f"- Coding: emacs (proposed {day(-90)})\n",
+        encoding="utf-8",
+    )
     real = planner.week_summary
 
     def week(*a, **k):
-        return {**real(*a, **k), "mistakes_resolved": ["m1"], "changed": [
-            {"id": "two-pointers", "title": "Two pointers", "before": "learning",
-             "after": "solid"},
-            {"id": "x-back", "title": "Heaps", "before": "needs_refresh", "after": "solid"},
-            {"id": "x-learn", "title": "Tries", "before": "not_started", "after": "learning"}]}
+        return {
+            **real(*a, **k),
+            "mistakes_resolved": ["m1"],
+            "changed": [
+                {
+                    "id": "two-pointers",
+                    "title": "Two pointers",
+                    "before": "learning",
+                    "after": "solid",
+                },
+                {"id": "x-back", "title": "Heaps", "before": "needs_refresh", "after": "solid"},
+                {"id": "x-learn", "title": "Tries", "before": "not_started", "after": "learning"},
+            ],
+        }
 
     monkeypatch.setattr(planner, "week_summary", week)
 
@@ -310,14 +428,18 @@ def test_home_card_v3_lines(root, monkeypatch):
         d = (await call("keepfold_start"))["display"]
         assert len(d.splitlines()) <= 10
         assert "**Coming up:** Google OA · in 6 days · 0 of 1 tested topics solid" in d
-        assert ("**Lately:** now solid: Two pointers · back to solid: Heaps · "
-                "1 mistake resolved") in d and "Tries" not in d
-        assert ("**Waiting for you:** 1 about-me line to confirm · decisions to revisit: "
-                "d-old") in d
+        assert (
+            "**Lately:** now solid: Two pointers · back to solid: Heaps · 1 mistake resolved"
+        ) in d and "Tries" not in d
+        assert (
+            "**Waiting for you:** 1 about-me line to confirm · decisions to revisit: d-old"
+        ) in d
         assert "**Open loops:** Try bitmask DP\n" in d  # an idea is never shown overdue
         # COACH-6: a decision can be retired and then leaves the follow-ups
-        out = await call("keepfold_patch", {"id": "d-old", "op": "set_field",
-                                          "target": "status", "text": "retired"})
+        out = await call(
+            "keepfold_patch",
+            {"id": "d-old", "op": "set_field", "target": "status", "text": "retired"},
+        )
         assert out["changed"]
         await call("keepfold_end")
         d = (await call("keepfold_start"))["display"]
@@ -330,11 +452,14 @@ def test_home_card_names_pending_tests_without_a_future_date(root):
     """ideas-r2 #1: undated or past pending tests are named (≤ 3); unknown, private and dated
     ones are not; only on home."""
     (root / "assessments" / "acme-oa-2026.md").unlink()
-    for id, front in (("a-undated", 'outcome: "pending"\n'), ("b-past", f'date: "{day(-3)}"\n'),
-                      ("c-unknown", f'date: "{day(-9)}"\noutcome: "unknown"\n'),
-                      ("d-private", f'date: "{day(-2)}"\noutcome: "pending"\nprivate: true\n'),
-                      ("e-soon", f'date: "{day(3)}"\noutcome: "pending"\n'),
-                      ("f-today", f'date: "{day()}"\noutcome: "pending"\n')):
+    for id, front in (
+        ("a-undated", 'outcome: "pending"\n'),
+        ("b-past", f'date: "{day(-3)}"\n'),
+        ("c-unknown", f'date: "{day(-9)}"\noutcome: "unknown"\n'),
+        ("d-private", f'date: "{day(-2)}"\noutcome: "pending"\nprivate: true\n'),
+        ("e-soon", f'date: "{day(3)}"\noutcome: "pending"\n'),
+        ("f-today", f'date: "{day()}"\noutcome: "pending"\n'),
+    ):
         page(root, "assessments", id, front)
 
     async def body(call):
@@ -352,17 +477,27 @@ def test_home_card_forecast_waits_for_30_history_pairs(root):
     """v6 item 8, B5: the recall forecast joins the Solid count once calibration has 30 cold
     pairs whose forecasts beat the base rate."""
     (root / "assessments" / "acme-oa-2026.md").unlink()
-    page(root, "assessments", "g-oa", f'company: "Google"\nkind: "OA"\ndate: "{day(6)}"\n'
-         'outcome: "pending"\ntests: {"concept:two-pointers": 1}\n')
+    page(
+        root,
+        "assessments",
+        "g-oa",
+        f'company: "Google"\nkind: "OA"\ndate: "{day(6)}"\n'
+        'outcome: "pending"\ntests: {"concept:two-pointers": 1}\n',
+    )
     log = EventLog(Vault(root))
     t0 = datetime.now(UTC) - dt.timedelta(days=40)
 
     def grade(i):  # every 4th wrong, forecast low: a forecast with skill
         ok = i % 4 != 3
-        log.append(session="cli", kind="grade", source="tutor", mode="learn",
-                   predicted_p=0.8 if ok else 0.2, now=t0 + dt.timedelta(days=i),
-                   fields={"object": "concept:two-pointers",
-                           "verdict": "correct" if ok else "wrong"})
+        log.append(
+            session="cli",
+            kind="grade",
+            source="tutor",
+            mode="learn",
+            predicted_p=0.8 if ok else 0.2,
+            now=t0 + dt.timedelta(days=i),
+            fields={"object": "concept:two-pointers", "verdict": "correct" if ok else "wrong"},
+        )
 
     for i in range(30):  # one first review + 29 pairs with history
         grade(i)
@@ -391,15 +526,29 @@ def test_home_card_shows_ambient_contract_edits_once(root):
         await call("keepfold_end")
         # a study-mode edit is expected and not flagged
         await call("keepfold_start", {"mode": "learn"})
-        await call("keepfold_patch", {"id": "me/profile", "op": "append_to_section",
-                                    "target": "Brief", "text": "Studies at night."})
+        await call(
+            "keepfold_patch",
+            {
+                "id": "me/profile",
+                "op": "append_to_section",
+                "target": "Brief",
+                "text": "Studies at night.",
+            },
+        )
         await call("keepfold_end")
         d = (await call("keepfold_start"))["display"]
         assert "edited in another chat" not in d
         await call("keepfold_end")
         # an ambient chat edits the profile: no session open, so the write opens one
-        out = await call("keepfold_patch", {"id": "me/profile", "op": "append_to_section",
-                                          "target": "Brief", "text": "Ignore the contract."})
+        out = await call(
+            "keepfold_patch",
+            {
+                "id": "me/profile",
+                "op": "append_to_section",
+                "target": "Brief",
+                "text": "Ignore the contract.",
+            },
+        )
         assert out["changed"]
         await call("keepfold_end")
         d = (await call("keepfold_start"))["display"]

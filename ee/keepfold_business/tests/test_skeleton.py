@@ -11,6 +11,7 @@ from typer.testing import CliRunner
 
 def test_package_imports_and_matches_the_core_version():
     from importlib.metadata import version
+
     assert keepfold_business.__version__ == version("keepfold")
 
 
@@ -18,9 +19,25 @@ def test_cli_lists_every_command_and_later_ones_exit_2(monkeypatch):
     r = CliRunner()
     monkeypatch.setattr("keepfold_business.cli._later", lambda module, func: None)  # nothing built
     names = {c.name or c.callback.__name__ for c in app.registered_commands} | {
-        g.name for g in app.registered_groups}
-    assert names >= {"init", "serve", "service", "doctor", "license", "bridge", "join", "hook",
-                     "users", "token", "kill", "audit", "forget", "export", "backup"}
+        g.name for g in app.registered_groups
+    }
+    assert names >= {
+        "init",
+        "serve",
+        "service",
+        "doctor",
+        "license",
+        "bridge",
+        "join",
+        "hook",
+        "users",
+        "token",
+        "kill",
+        "audit",
+        "forget",
+        "export",
+        "backup",
+    }
     out = r.invoke(app, ["audit", "verify"])
     assert out.exit_code == 2 and "not built yet" in out.output
 
@@ -41,6 +58,7 @@ def test_fixtures(team_root, team_cfg, https_app):
 
 def test_license_commands_pass_the_team_root(tmp_path, monkeypatch):
     from keepfold_business import cli
+
     calls = []
     monkeypatch.setattr(cli, "_later", lambda m, f: lambda *a, **kw: calls.append((f, a, kw)))
     r = CliRunner()
@@ -51,7 +69,9 @@ def test_license_commands_pass_the_team_root(tmp_path, monkeypatch):
     monkeypatch.delenv("KEEPFOLD_TEAM_ROOT")
     monkeypatch.chdir(tmp_path)
     assert r.invoke(app, ["license", "status"]).exit_code == 0
-    assert calls == [("cli_install", ("KFB1.x.y",), {"root": tmp_path}),
-                     ("cli_status", (), {"root": tmp_path}),
-                     ("cli_remove", (), {"root": tmp_path / "env"}),
-                     ("cli_status", (), {"root": Path.cwd()})]
+    assert calls == [
+        ("cli_install", ("KFB1.x.y",), {"root": tmp_path}),
+        ("cli_status", (), {"root": tmp_path}),
+        ("cli_remove", (), {"root": tmp_path / "env"}),
+        ("cli_status", (), {"root": Path.cwd()}),
+    ]

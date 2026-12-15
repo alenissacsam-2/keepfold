@@ -48,10 +48,18 @@ class Upstream:
         if self.calls in self.fail_at:
             raise UpstreamError(f"call {self.calls}")
 
-    def put(self, key: str, scope: str, title: str = "t", body: str = "b",
-            origin: str = "member", updated: str = "2026-12-01T00:00:00Z") -> conn.ItemText:
-        self.items[key] = it = conn.ItemText(key, scope, "issue", title, body, f"https://x/{key}",
-                                             "someone", origin, updated)
+    def put(
+        self,
+        key: str,
+        scope: str,
+        title: str = "t",
+        body: str = "b",
+        origin: str = "member",
+        updated: str = "2026-12-01T00:00:00Z",
+    ) -> conn.ItemText:
+        self.items[key] = it = conn.ItemText(
+            key, scope, "issue", title, body, f"https://x/{key}", "someone", origin, updated
+        )
         return it
 
 
@@ -96,16 +104,20 @@ class FakeConnector:
 
 def register_fake_kind(up: Upstream | None = None) -> None:
     """Kind `fake`: its own config key is `host`, checked like any connector host."""
+
     def check(rest: dict) -> dict:
         if set(rest) - {"host"}:
             raise ValueError("unknown setting")
         return {"host": conn.check_host(rest["host"])} if "host" in rest else {}
-    conn.register("fake", check, lambda cfg: FakeConnector(up or Upstream(), cfg.get(
-        "host", "api.fake.test")))
+
+    conn.register(
+        "fake", check, lambda cfg: FakeConnector(up or Upstream(), cfg.get("host", "api.fake.test"))
+    )
 
 
 class FakeCreds:
     """A credstore backend: the same four calls and two labels, in a dict."""
+
     label, reason = "fake", ""
 
     def __init__(self):
@@ -128,6 +140,7 @@ def use_fake_creds() -> FakeCreds:
 
 
 # ---- a scripted transport for egress.fetch_raw ---------------------------------------------------
+
 
 class Opener:
     """`egress._OPENER`. `script` is a list of (status, headers, body) answers, used in order (the

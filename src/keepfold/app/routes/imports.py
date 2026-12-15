@@ -23,10 +23,11 @@ class ImportsRoutes:
         from keepfold import browse_serve
         from keepfold.browse import load_settings, store
         from keepfold.vault import Vault
+
         if not self.entry() or self.jobs.running():
             return None
         if not status.embedding()["downloaded"]:  # every page would land under Other: wait
-            return None                            # for the search model
+            return None  # for the search model
         root = self.root
         v = Vault(root)
         if not browse_serve.auto_import_due(v, live=True):
@@ -37,20 +38,23 @@ class ImportsRoutes:
         if not store.migrated(v):
             if store._site_page_files(v):
                 try:
-                    return self.jobs.start("Moving site pages into Keepfold", "browse",
-                                           lambda job: actions.browse_migrate(job, root),
-                                           quiet_errors=True)
+                    return self.jobs.start(
+                        "Moving site pages into Keepfold",
+                        "browse",
+                        lambda job: actions.browse_migrate(job, root),
+                        quiet_errors=True,
+                    )
                 except Busy:
                     return None
             store.migrate(v, settings=load_settings())  # no page to move: only marks it done
-        return {"live": status.safe(browse_serve.run_import(v, srcs=srcs,
-                                                            say=lambda s: None))}
+        return {"live": status.safe(browse_serve.run_import(v, srcs=srcs, say=lambda s: None))}
 
     def chat_import_auto(self) -> dict | None:
         """Start a chat import job (chat_import.run) when the setting is on, a vault is set up,
         no job runs and a transcript is new or changed (stats only); None when it did not."""
         from keepfold import chat_import, taint
         from keepfold.vault import Vault
+
         if self.entry() and (err := taint.config_error()):  # fail closed: it may turn it off
             self.echo(f"keepfold app: chat import skipped: {err}")
             return None
@@ -60,9 +64,13 @@ class ImportsRoutes:
         if not chat_import.pending(Vault(root)):
             return None
         try:
-            return self.jobs.start("Chat import", "status",
-                                   lambda job: actions.chat_import(job, root),
-                                   cancellable=True, quiet_errors=True)
+            return self.jobs.start(
+                "Chat import",
+                "status",
+                lambda job: actions.chat_import(job, root),
+                cancellable=True,
+                quiet_errors=True,
+            )
         except Busy:  # a job started meanwhile: the next pass tries again
             return None
 
@@ -72,6 +80,7 @@ class ImportsRoutes:
         Its counts, or None when it did not run."""
         from keepfold import chat_import, safety_net
         from keepfold.vault import Vault
+
         if not chat_import.enabled() or not self.entry() or self.jobs.running():
             return None
         v = Vault(self.root)
@@ -87,6 +96,7 @@ class ImportsRoutes:
         """Turn the automatic chat import on or off (`app.chat_import`)."""
         from keepfold import chat_import
         from keepfold.app import desktop
+
         on = _bool(body, "enabled")
         desktop._merge_app(lambda a: {**a, "chat_import": on})
         return {"enabled": chat_import.enabled()}
@@ -111,14 +121,18 @@ class ImportsRoutes:
                 raise ValueError("Add the file, or paste its full path.")
             p = Path(raw.strip().strip("\"'")).expanduser()
             if not p.is_absolute():
-                raise ValueError("Paste the full path, such as "
-                                 "C:\\Users\\you\\Downloads\\export.zip.")
+                raise ValueError(
+                    "Paste the full path, such as C:\\Users\\you\\Downloads\\export.zip."
+                )
             p = p.resolve()
             if not p.exists():  # a folder is fine: Perplexity .md files, an unzipped Takeout
                 raise ValueError(f"Nothing is at {p}.")
         # notes, calendars and Google activity go into the vault; chats go beside it
-        root = self.need_root() if source in actions.TIERED or (
-            source == "google-activity" and not keep) else self.root
+        root = (
+            self.need_root()
+            if source in actions.TIERED or (source == "google-activity" and not keep)
+            else self.root
+        )
 
         def run(job):
             out = None
@@ -128,9 +142,14 @@ class ImportsRoutes:
             finally:  # kept after a preview, or to retry once the search model is in
                 if out is None or not (keep or out.get("need")):
                     self._drop(uid)
-        return self.jobs.start(title, "setup", run,
-                               cancellable=source in ("google-activity", "voice-memos"),
-                               quiet_errors=source == "google-activity")
+
+        return self.jobs.start(
+            title,
+            "setup",
+            run,
+            cancellable=source in ("google-activity", "voice-memos"),
+            quiet_errors=source == "google-activity",
+        )
 
     def import_preview(self, body: dict) -> dict:
         return self._import(body, "Checking the file", actions.import_preview, keep=True)
@@ -139,8 +158,11 @@ class ImportsRoutes:
         # C2: the tier the page's choice sent; only the notes and calendar cards send one
         if body.get("tier") not in (None, "skip", "local", "cloud"):  # before the job: the
             raise ValueError("tier must be one of skip, local, cloud")  # upload is kept
-        fn = actions.import_run if body.get("tier") is None else \
-            partial(actions.import_run, tier=body["tier"])
+        fn = (
+            actions.import_run
+            if body.get("tier") is None
+            else partial(actions.import_run, tier=body["tier"])
+        )
         return self._import(body, "Importing", fn, keep=False)
 
     # B2-b: an export in Downloads, offered on Home (keepfold.app.exports)
@@ -150,8 +172,9 @@ class ImportsRoutes:
     def pickup_add(self, body: dict) -> dict:
         """Add chats: the Import page's import of the offered zip, without its preview."""
         c = exports.pick(body.get("path"))
-        out = self._import({"source": c["source"], "path": c["path"]}, "Importing",
-                           actions.import_run, keep=False)
+        out = self._import(
+            {"source": c["source"], "path": c["path"]}, "Importing", actions.import_run, keep=False
+        )
         exports.mark(c, "added")
         return out
 
@@ -166,6 +189,7 @@ class ImportsRoutes:
     # R18: watched folders (keepfold.watch), re-imported by the periodic pass (`watch_auto`)
     def _watched(self) -> dict | None:
         from keepfold import watch
+
         if self.root is None or not (self.root / ".keepfold").is_dir():
             return None
         return watch.listing(self._vault())
@@ -173,6 +197,7 @@ class ImportsRoutes:
     def watch_add(self, body: dict) -> dict:
         from keepfold import watch
         from keepfold.vault import VaultError
+
         path, source, tier = body.get("path"), body.get("source"), body.get("tier")
         if source not in watch.SOURCES:
             raise ValueError(f"source must be one of {', '.join(watch.SOURCES)}")
@@ -188,6 +213,7 @@ class ImportsRoutes:
 
     def watch_remove(self, body: dict) -> dict:
         from keepfold import watch
+
         if not isinstance(body.get("path"), str) or not watch.remove(self._vault(), body["path"]):
             raise ValueError("That folder is not watched.")
         return {"ok": True, "watched": self._watched()}
@@ -198,6 +224,7 @@ class ImportsRoutes:
         when it did not run."""
         from keepfold import watch
         from keepfold.vault import Vault
+
         if not self.entry() or self.jobs.running():
             return None
         v = Vault(self.root)
@@ -212,6 +239,7 @@ class ImportsRoutes:
         up and no job runs; committed. The receipts, or None when it did not run."""
         from keepfold import forget, session
         from keepfold.vault import Vault
+
         if not self.entry() or self.jobs.running():
             return None
         v = Vault(self.root)

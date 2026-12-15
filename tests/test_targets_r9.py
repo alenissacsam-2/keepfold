@@ -19,10 +19,20 @@ def _paths(home):
     assert str(vs).startswith(str(home))
     return {
         "zed": (targets._zed_dir() / "settings.json", "context_servers", ENTRY),
-        "cline": (vs / "globalStorage" / "saoudrizwan.claude-dev" / "settings"
-                  / "cline_mcp_settings.json", "mcpServers", ENTRY),
-        "copilot-cli": (home / ".copilot" / "mcp-config.json", "mcpServers",
-                        {"type": "local", "tools": ["*"], **ENTRY}),
+        "cline": (
+            vs
+            / "globalStorage"
+            / "saoudrizwan.claude-dev"
+            / "settings"
+            / "cline_mcp_settings.json",
+            "mcpServers",
+            ENTRY,
+        ),
+        "copilot-cli": (
+            home / ".copilot" / "mcp-config.json",
+            "mcpServers",
+            {"type": "local", "tools": ["*"], **ENTRY},
+        ),
         "junie": (home / ".junie" / "mcp" / "mcp.json", "mcpServers", ENTRY),
     }
 
@@ -34,13 +44,18 @@ def test_detect_add_keep_remove(home, tid):
     assert not t.detect() and not t.connected()
     assert t.snippet(ENTRY) == json.dumps({key: {"keepfold": want}}, indent=2)
     # the app's folder (not the file) decides detection; a missing file is then created
-    folder = {"cline": path.parents[1], "copilot-cli": path.parent, "junie": path.parents[1],
-              "zed": path.parent}[tid]
+    folder = {
+        "cline": path.parents[1],
+        "copilot-cli": path.parent,
+        "junie": path.parents[1],
+        "zed": path.parent,
+    }[tid]
     folder.mkdir(parents=True)
     assert t.detect() and not path.exists()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"theme": "dark", key: {"other": {"command": "x"}}}),
-                    encoding="utf-8")
+    path.write_text(
+        json.dumps({"theme": "dark", key: {"other": {"command": "x"}}}), encoding="utf-8"
+    )
     original = path.read_bytes()
     assert [r["change"] for r in t.plan(True, ENTRY)] == ["add"]
     assert path.read_bytes() == original  # a plan writes nothing
@@ -67,8 +82,9 @@ def test_a_missing_file_is_created_for_a_detected_app(home, tid):
 
 
 def test_an_app_that_is_not_installed_is_skipped(home):
-    assert targets.plan_all({t: True for t in ("zed", "cline", "copilot-cli", "junie")},
-                            ENTRY) == []
+    assert (
+        targets.plan_all({t: True for t in ("zed", "cline", "copilot-cli", "junie")}, ENTRY) == []
+    )
 
 
 COMMENTED = '// Zed settings\n{\n  "theme": "One Dark", // mine\n  "context_servers": {},\n}\n'
@@ -110,7 +126,8 @@ def test_error_row_through_the_connect_plan(home):
     path.write_text(COMMENTED, encoding="utf-8")
     rows = targets.plan_all({"zed": True}, ENTRY)
     assert [(r["id"], r["change"], r["detail"]) for r in rows] == [
-        ("zed", "error", targets.ZED_NOTE)]
+        ("zed", "error", targets.ZED_NOTE)
+    ]
 
 
 def test_zed_paths_per_os(home, monkeypatch):
@@ -130,8 +147,7 @@ def test_cline_path_per_os(home, monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
     assert t.paths() == [home / "APPDATA" / "Code" / "User" / Path(*tail)]
     monkeypatch.setattr(sys, "platform", "darwin")
-    assert t.paths() == [home / "Library" / "Application Support" / "Code" / "User"
-                         / Path(*tail)]
+    assert t.paths() == [home / "Library" / "Application Support" / "Code" / "User" / Path(*tail)]
     monkeypatch.setattr(sys, "platform", "linux")
     assert t.paths() == [home / ".config" / "Code" / "User" / Path(*tail)]
 

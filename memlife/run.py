@@ -1,6 +1,6 @@
 """MemLife benchmark runner (S02).
 
-    uv run python -m memlife.run --system keepfold --split dev [--worlds ...] [--runs 5] --out FILE
+uv run python -m memlife.run --system keepfold --split dev [--worlds ...] [--runs 5] --out FILE
 """
 
 from __future__ import annotations
@@ -150,7 +150,9 @@ def run_world(
             first_ryw_ms: dict[str, float | None] = {q["id"]: None for q in qs_here}
             for run_idx in range(1, runs + 1):
                 order = list(qs_here)
-                random.Random(f"memlife/{wid}/ingest-{ingest_idx}/after-{sid}/run-{run_idx}").shuffle(order)
+                random.Random(
+                    f"memlife/{wid}/ingest-{ingest_idx}/after-{sid}/run-{run_idx}"
+                ).shuffle(order)
                 for q in order:
                     rec = _ask_once(adapter, q, dataset_hash, run_idx, ingest_idx)
                     if q["stratum"] == "S7" and first_ryw_ms[q["id"]] is None:
@@ -241,7 +243,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--system", required=True, choices=sorted(ADAPTERS))
     ap.add_argument("--split", default="dev", choices=("dev",))
     ap.add_argument(
-        "--data-version", type=int, choices=(1, 2, 3, 4, 5), default=1,
+        "--data-version",
+        type=int,
+        choices=(1, 2, 3, 4, 5),
+        default=1,
         help="2 adds S17 and S18; 3 is 2 with hand-written code-mixed hi-roman and ml-roman; "
         "4 adds S20 procedural lessons; 5 moves forget requests off sessions that hold other facts",
     )

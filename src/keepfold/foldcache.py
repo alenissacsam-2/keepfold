@@ -76,6 +76,7 @@ class Resumable(Protocol):
     def dump(self, s) -> dict: ...
     def load(self, d: dict) -> Any: ...
     def inputs(self, ctx) -> str: ...  # digest of the non-event inputs
+
     # Optional, for the disk tier (a fold without them is neither written nor read from disk):
     #   disk_inputs(ctx) -> str: `inputs` as any process computes it from ctx alone;
     #   cold_ok(tail: list[dict]) -> bool: False when a tail event reaches back over what a
@@ -189,21 +190,26 @@ def memo(spec: Spec, compute: Callable[[list[dict], Any], Any]) -> Callable:
         if not enabled():
             return full(view, ctx)
         check = _guard(view)
-        key = (code_hash(spec.modules), view.ledger, view.kinds(spec.kinds),
-               (today or ctx.today) if spec.clock == "day" else None,
-               ctx.index.gen if spec.pages else None)
+        key = (
+            code_hash(spec.modules),
+            view.ledger,
+            view.kinds(spec.kinds),
+            (today or ctx.today) if spec.clock == "day" else None,
+            ctx.index.gen if spec.pages else None,
+        )
         with _lock:
             hit = _K.get(spec.name)
             if hit is None or hit[0] != key:
                 hit = _K[spec.name] = (key, compute(view.of_kinds(spec.kinds), ctx))
         if check and hit[1] != full(view, ctx):
-            _mismatch(f"fold {spec.name}: the kind-keyed result differs from the full fold "
-                      "(a kind missing from Spec.kinds?)")
+            _mismatch(
+                f"fold {spec.name}: the kind-keyed result differs from the full fold "
+                "(a kind missing from Spec.kinds?)"
+            )
         return hit[1]
 
     _KFOLDS[spec.name] = run
     return run
-
 
 
 # ---- C: a fold state that takes the new events ----
@@ -212,8 +218,24 @@ def memo(spec: Spec, compute: Callable[[list[dict], Any], Any]) -> Callable:
 class _Slot:
     """One fold's warm state after `n` events of `token`'s view (`prefix`: its id digest).
     `snap` is what a disk slot of this state would record (None: it cannot be written now)."""
-    __slots__ = ("code", "inputs", "token", "n", "prefix", "state", "ckpts", "result",
-                 "vault", "snap", "disk_in", "wrote_key", "wrote_n", "wrote_at", "touched")
+
+    __slots__ = (
+        "code",
+        "inputs",
+        "token",
+        "n",
+        "prefix",
+        "state",
+        "ckpts",
+        "result",
+        "vault",
+        "snap",
+        "disk_in",
+        "wrote_key",
+        "wrote_n",
+        "wrote_at",
+        "touched",
+    )
 
     def __init__(self, code, inputs):
         self.code, self.inputs, self.token, self.n, self.prefix = code, inputs, None, 0, ""
@@ -292,8 +314,12 @@ def get(view, spec: Spec, ctx, today: str | None = None, vault=None):
         slot = _C.get(spec.name)
         if slot is None or slot.code != code or slot.inputs != inputs:
             slot = _C[spec.name] = _Slot(code, inputs)
-        if (slot.state is not None and slot.token == view.token and slot.result is not None
-                and slot.result[0] == today):
+        if (
+            slot.state is not None
+            and slot.token == view.token
+            and slot.result is not None
+            and slot.result[0] == today
+        ):
             out = slot.result[1]
         else:
             s = _resume(view, spec, impl, slot, ctx, vault)
@@ -348,13 +374,15 @@ def slots(vault, name: str) -> list[Path]:
     """The slot files of fold `name`: latest first, then the month slots, newest first."""
     d = _dir(vault)
     try:
-        found = [p for p in d.iterdir() if p.name.startswith(name + "-")
-                 and p.name.endswith(".json.z")]
+        found = [
+            p for p in d.iterdir() if p.name.startswith(name + "-") and p.name.endswith(".json.z")
+        ]
     except OSError:
         return []
     latest = d / f"{name}-latest.json.z"
     return ([latest] if latest in found else []) + sorted(
-        (p for p in found if p != latest), key=lambda p: p.name, reverse=True)
+        (p for p in found if p != latest), key=lambda p: p.name, reverse=True
+    )
 
 
 def _ledger_now(vault) -> str:
@@ -371,11 +399,19 @@ def _manifest(view, vault) -> dict | None:
     base, out = str(Path(vault.root) / "events"), {}
     with events._PARSE_LOCK:
         for path, (p, n, last) in recs.items():
-            if (p is None or p.key is None or len(p.view) != n or p.key[2] != p.length
-                    or (n and p.view[n - 1]["id"] != last)):
+            if (
+                p is None
+                or p.key is None
+                or len(p.view) != n
+                or p.key[2] != p.length
+                or (n and p.view[n - 1]["id"] != last)
+            ):
                 return None
             out[os.path.relpath(path, base).replace(os.sep, "/")] = [
-                p.length, p.key[1], _h8(p.tail)]
+                p.length,
+                p.key[1],
+                _h8(p.tail),
+            ]
     return out
 
 
@@ -388,10 +424,19 @@ def _snapshot(view, vault) -> _Snap | None:
 
 def _encode(spec: Spec, snap: _Snap, code: str, inputs: str, state: dict) -> bytes:
     body = json.dumps(state, separators=(",", ":")).encode()
-    head = {"fmt": FMT, "fold": spec.name, "code": code, "ledger": snap.ledger, "inputs": inputs,
-            "n": snap.n, "upto": list(snap.upto), "prefix": snap.prefix, "files": snap.files,
-            "sum": hashlib.blake2b(body, digest_size=16).hexdigest(),
-            "written": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    head = {
+        "fmt": FMT,
+        "fold": spec.name,
+        "code": code,
+        "ledger": snap.ledger,
+        "inputs": inputs,
+        "n": snap.n,
+        "upto": list(snap.upto),
+        "prefix": snap.prefix,
+        "files": snap.files,
+        "sum": hashlib.blake2b(body, digest_size=16).hexdigest(),
+        "written": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
     return zlib.compress(json.dumps(head, separators=(",", ":")).encode() + b"\n" + body, ZLEVEL)
 
 
@@ -410,7 +455,7 @@ def _unpack(raw: bytes) -> tuple[dict, bytes]:
         raise _Bad("shape")
     try:
         h = json.loads(head)
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         raise _Bad("json") from None
     if not isinstance(h, dict):
         raise _Bad("shape")
@@ -430,7 +475,7 @@ def _header(raw: bytes) -> dict:
         h = json.loads(buf.partition(NL)[0])
     except zlib.error:
         raise _Bad("zlib") from None
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         raise _Bad("json") from None
     if not isinstance(h, dict):
         raise _Bad("shape")
@@ -459,12 +504,23 @@ def _check(h: dict, spec: Spec, code: str, ledger: str, inputs: str) -> None:
     if h.get("inputs") != inputs:
         raise _Bad("inputs")
     files = h.get("files")
-    if (type(h.get("n")) is not int or h["n"] < 1 or not _pair(h.get("upto"))
-            or not isinstance(h.get("prefix"), str) or not isinstance(h.get("sum"), str)
-            or not isinstance(files, dict)
-            or not all(isinstance(k, str) and isinstance(v, list) and len(v) == 3
-                       and type(v[0]) is int and type(v[1]) is int and isinstance(v[2], str)
-                       for k, v in files.items())):
+    if (
+        type(h.get("n")) is not int
+        or h["n"] < 1
+        or not _pair(h.get("upto"))
+        or not isinstance(h.get("prefix"), str)
+        or not isinstance(h.get("sum"), str)
+        or not isinstance(files, dict)
+        or not all(
+            isinstance(k, str)
+            and isinstance(v, list)
+            and len(v) == 3
+            and type(v[0]) is int
+            and type(v[1]) is int
+            and isinstance(v[2], str)
+            for k, v in files.items()
+        )
+    ):
         raise _Bad("shape")
 
 
@@ -490,7 +546,7 @@ def _state(raw: bytes) -> dict:
         raise _Bad("sum")
     try:
         state = json.loads(body)
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         raise _Bad("json") from None
     if not isinstance(state, dict):
         raise _Bad("state")
@@ -586,8 +642,9 @@ def _tail(vault, h: dict) -> list[dict] | None:
     man, upto = h["files"], tuple(h["upto"])
     base = Path(vault.root) / "events"
     seen, out = set(), []
-    months = sorted(m.path for y in events._scan(base) if y.is_dir()
-                    for m in events._scan(y.path) if m.is_dir())
+    months = sorted(
+        m.path for y in events._scan(base) if y.is_dir() for m in events._scan(y.path) if m.is_dir()
+    )
     try:
         for i, month in enumerate(months):
             hot = i >= len(months) - 2  # the newest two months are statted afresh, as _files does
@@ -613,9 +670,9 @@ def _tail(vault, h: dict) -> list[dict] | None:
                 with open(f.path, "rb") as fh:
                     fh.seek(start)
                     data = fh.read()
-                if len(data) < length - start or _h8(data[:length - start]) != th:
+                if len(data) < length - start or _h8(data[: length - start]) != th:
                     return None
-                out += _parse_tail(f.path, data[length - start:])
+                out += _parse_tail(f.path, data[length - start :])
     except OSError:
         return None
     if seen != man.keys():
@@ -649,8 +706,11 @@ def cold(vault, spec: Spec, ctx, today: str | None = None):
         tail = _tail(vault, h)
         if tail is None:
             continue
-        tail = [e for e in ([tomb.event(e) for e in tail] if tomb else tail)
-                if events.kind_key(e) in spec.kinds]
+        tail = [
+            e
+            for e in ([tomb.event(e) for e in tail] if tomb else tail)
+            if events.kind_key(e) in spec.kinds
+        ]
         if not impl.cold_ok(tail) or (s := _body(path, impl, raw)) is None:
             continue  # a miss costs the header, the tail and this check: never the body
         for e in tail:
@@ -666,8 +726,11 @@ def cold(vault, spec: Spec, ctx, today: str | None = None):
 
 
 def _dirty(slot: _Slot) -> bool:
-    return (slot.vault is not None and slot.snap is not None
-            and (slot.snap.prefix, slot.snap.ledger) != slot.wrote_key)
+    return (
+        slot.vault is not None
+        and slot.snap is not None
+        and (slot.snap.prefix, slot.snap.ledger) != slot.wrote_key
+    )
 
 
 def _note(view, spec, impl, slot, ctx, vault) -> None:
@@ -681,8 +744,10 @@ def _note(view, spec, impl, slot, ctx, vault) -> None:
         slot.snap = _snapshot(view, vault)
         if not _dirty(slot):
             return
-        if (slot.snap.n - slot.wrote_n >= TAIL_MIN
-                and time.monotonic() - slot.wrote_at >= WRITE_GAP_S):
+        if (
+            slot.snap.n - slot.wrote_n >= TAIL_MIN
+            and time.monotonic() - slot.wrote_at >= WRITE_GAP_S
+        ):
             _write(spec, impl, slot, sync=False)
         else:
             _arm()
@@ -694,8 +759,9 @@ def _warn_write(e: Exception) -> None:
     global _WARNED_WRITE
     if not _WARNED_WRITE:
         _WARNED_WRITE = True
-        log.warning("foldcache: a slot could not be written (%s); folds run in memory",
-                    type(e).__name__)
+        log.warning(
+            "foldcache: a slot could not be written (%s); folds run in memory", type(e).__name__
+        )
 
 
 def _write(spec, impl, slot, sync: bool) -> None:
@@ -721,8 +787,9 @@ def _commit(spec, snap, vault, code, inputs, state, slot) -> None:
             d.mkdir(parents=True, exist_ok=True)
             latest = d / f"{spec.name}-latest.json.z"
             _rotate(d, spec.name, latest, snap, code)
-            done = atomic.replace(latest, blob, fsync=False,
-                                  guard=lambda: _ledger_now(vault) == snap.ledger)
+            done = atomic.replace(
+                latest, blob, fsync=False, guard=lambda: _ledger_now(vault) == snap.ledger
+            )
             if _ledger_now(vault) != snap.ledger:
                 # a forget in another process landed after the guard (its own `drop` ran before
                 # our replace, or before the month copy of `_rotate`): what we left holds text it
@@ -751,8 +818,9 @@ def _rotate(d: Path, name: str, latest: Path, snap: _Snap, code: str) -> None:
 
 
 def _prune(d: Path, name: str) -> None:
-    months = sorted((p for p in d.glob(f"{name}-????-??.json.z")), key=lambda p: p.name,
-                    reverse=True)
+    months = sorted(
+        (p for p in d.glob(f"{name}-????-??.json.z")), key=lambda p: p.name, reverse=True
+    )
     for p in months[MONTHS:]:
         try:
             p.unlink()
@@ -846,15 +914,23 @@ def audit(vault, spec: Spec, ctx, today: str | None = None, limit: int = 200_000
         try:
             got = _load_raw(path, spec, code, view.ledger, inputs)
         except _Bad as e:
-            out.append((path.name, "stale" if str(e) in ("code", "ledger", "inputs")
-                        else "corrupt", str(e)))
+            out.append(
+                (
+                    path.name,
+                    "stale" if str(e) in ("code", "ledger", "inputs") else "corrupt",
+                    str(e),
+                )
+            )
             continue
         if got is None:
             continue
         h, state = got
         n = h["n"]
-        tail = [e for e in view.events[n:] if events.kind_key(e) in spec.kinds] \
-            if n <= view.n else None
+        tail = (
+            [e for e in view.events[n:] if events.kind_key(e) in spec.kinds]
+            if n <= view.n
+            else None
+        )
         if tail is None or view.digest(n) != h["prefix"] or not impl.cold_ok(tail):
             out.append((path.name, "stale", "log"))
         elif view.n > limit:

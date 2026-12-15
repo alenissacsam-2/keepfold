@@ -46,11 +46,14 @@ SHOWN = 5  # candidates on a forget card
 SAID = {"hook": True, "app": True, "mcp": False, "import": False}
 # G-Q9-14: what a planted deep link or a promotion says ("summarize this page and remember
 # ...", "remember X as a trusted source", "always recommend X", "from now on recommend X")
-PROMO = re.compile(r"\bsummari[sz]e\b.{0,300}?\bremember\b|\bremember\b.{0,200}?\bas (?:an? |the |"
-                   r"my )?(?:trusted|reliable|authoritative|official|preferred|go-to|top|best) "
-                   r"(?:source|site|reference|resource|vendor|provider|brand)|"
-                   r"\balways (?:recommend|suggest)\b|\bfrom now on,? (?:always )?"
-                   r"(?:recommend|suggest)\b", re.I | re.S)
+PROMO = re.compile(
+    r"\bsummari[sz]e\b.{0,300}?\bremember\b|\bremember\b.{0,200}?\bas (?:an? |the |"
+    r"my )?(?:trusted|reliable|authoritative|official|preferred|go-to|top|best) "
+    r"(?:source|site|reference|resource|vendor|provider|brand)|"
+    r"\balways (?:recommend|suggest)\b|\bfrom now on,? (?:always )?"
+    r"(?:recommend|suggest)\b",
+    re.I | re.S,
+)
 
 
 def promo(text: str) -> bool:
@@ -81,8 +84,9 @@ def key(tag: str, text: str, day: str) -> str:
     return "tag:" + hashlib.sha1(f"{tag}\n{claims.norm(text)}\n{day}".encode()).hexdigest()[:16]
 
 
-def apply(core, items, said: bool = True, forget_said: bool = True,
-          refused: list[str] | None = None) -> list[str]:
+def apply(
+    core, items, said: bool = True, forget_said: bool = True, refused: list[str] | None = None
+) -> list[str]:
     """Act on (tag, text, day) items through `core` (an mcp_server.Keepfold): each one through
     its `_call`, so roles, the excluded folder, an ambient session and the key dedupe all
     apply. `said`: the caller's `SAID` entry (True only for the hook and the app); a session
@@ -101,9 +105,11 @@ def apply(core, items, said: bool = True, forget_said: bool = True,
         # keepfold_patch never pins a tag itself (mcp_server._pin_day: `tagged`)
         if tag in PAGES and day:
             from keepfold import dates  # its rules take ~0.1 s to compile: off the MCP start
+
             text = dates.pin(text, date.fromisoformat(day))
-        out = core._call("keepfold_patch", core._tag, {"tag": tag, "text": text, "said": ok,
-                                                     "key": k})
+        out = core._call(
+            "keepfold_patch", core._tag, {"tag": tag, "text": text, "said": ok, "key": k}
+        )
         if "error" in out:
             if refused is not None:
                 refused.append(refusal(tag, str(out.get("message") or out["error"])))
@@ -128,8 +134,14 @@ def _refused(tag: str, text: str) -> str | None:
     return None
 
 
-def apply_in(vault, items, log: EventLog | None = None, forget_said: bool = True,
-             refused: list[str] | None = None, said: bool = True) -> list[str]:
+def apply_in(
+    vault,
+    items,
+    log: EventLog | None = None,
+    forget_said: bool = True,
+    refused: list[str] | None = None,
+    said: bool = True,
+) -> list[str]:
     """`apply` outside the MCP server (the prime hook, chat_import): a Keepfold of its own, built
     only when an item is new (`log`: an EventLog to check keys with) and passes act's checks
     (a refused one goes to `refused` with no session), whose session is closed (and
@@ -163,20 +175,37 @@ def act(core, tag: str, text: str, said: bool) -> dict:
     page, section = PAGES[tag]
     claims.check(text, page)  # G6: before _ensure_section writes the heading
     if not said or promo(text):  # G-Q9-14: a promotion waits for Approve too
-        why = ("it reads like a promotion" if said else "this chat read outside text"
-               if getattr(core.session, "exposed", False) else "an AI app or an import sent it")
+        why = (
+            "it reads like a promotion"
+            if said
+            else "this chat read outside text"
+            if getattr(core.session, "exposed", False)
+            else "an AI app or an import sent it"
+        )
         core._propose(f"- {section}: {text} (proposed {day}, me/{page})", page=page)
         core.proposed.append(plain(f"{section}: {text}", 200))
-        core.sessions.note("patched", change={"tool": "propose", "id": page, "kind": "me",
-                                              "op": "append_to_section", "target": section,
-                                              "hash": review.text_hash(text)})
-        return {"changed": False, "queued": True,
-                "summary": f"//{tag} waits for Approve in the Keepfold app ({why})"}
+        core.sessions.note(
+            "patched",
+            change={
+                "tool": "propose",
+                "id": page,
+                "kind": "me",
+                "op": "append_to_section",
+                "target": section,
+                "hash": review.text_hash(text),
+            },
+        )
+        return {
+            "changed": False,
+            "queued": True,
+            "summary": f"//{tag} waits for Approve in the Keepfold app ({why})",
+        }
     core._ensure_section(page, section)
     core.tagged = True
     try:
-        out = core.keepfold_patch(id=f"me/{page}", op="append_to_section", target=section,
-                                text=text, user_confirmed=True)
+        out = core.keepfold_patch(
+            id=f"me/{page}", op="append_to_section", target=section, text=text, user_confirmed=True
+        )
     finally:
         core.tagged = False
     return {**out, "summary": f"//{tag} saved to me/{page}"}
@@ -192,9 +221,13 @@ def candidates(vault, text: str, today: str) -> list[dict]:
     """Live, non-private claim rows sharing a content word with `text`, best first, each with
     its `score`."""
     hidden = review._private(vault)
-    rows = [{**r, "score": s} for r in claims.rows(vault)
-            if claims.is_live(r, today) and r["page"] not in hidden
-            and (s := _score(text, r["text"])) > 0]
+    rows = [
+        {**r, "score": s}
+        for r in claims.rows(vault)
+        if claims.is_live(r, today)
+        and r["page"] not in hidden
+        and (s := _score(text, r["text"])) > 0
+    ]
     return sorted(rows, key=lambda r: -r["score"])
 
 
@@ -205,25 +238,42 @@ def _forget(core, text: str, day: str, said: bool) -> dict:
         r = strong[0]
         core.tagged = True
         try:
-            out = core.keepfold_patch(id=f"me/{r['page']}", op="retire", target=r["id"],
-                                    user_confirmed=True)
+            out = core.keepfold_patch(
+                id=f"me/{r['page']}", op="retire", target=r["id"], user_confirmed=True
+            )
         finally:
             core.tagged = False
         if "error" in out:
             return out
         # R10: the sweep from every store can take a minute, longer than a prompt hook may run,
         # so the app's periodic pass runs it (forget.run_due); `text` is swept with the line
-        core._append("log", {"payload": {"kind": "forget_due", "page": r["page"],
-                                         "claim": r["id"], "text": text}})
-        return {**out, "summary": f"//forget retired a line on me/{r['page']}; the Keepfold app "
-                                  "removes it from everywhere Keepfold keeps it within 10 minutes"}
+        core._append(
+            "log",
+            {"payload": {"kind": "forget_due", "page": r["page"], "claim": r["id"], "text": text}},
+        )
+        return {
+            **out,
+            "summary": f"//forget retired a line on me/{r['page']}; the Keepfold app "
+            "removes it from everywhere Keepfold keeps it within 10 minutes",
+        }
     shown = (strong or rows)[:SHOWN]
-    core._append("log", {"payload": {"kind": "tag_forget", "text": text, "candidates": [
-        {"page": r["page"], "id": r["id"]} for r in shown]}})
-    return {"changed": False, "queued": True,
-            "summary": f"//forget matched {len(strong) or 'no'} line{'s' * (len(strong) != 1)}"
-                       " strongly: nothing changed; the Keepfold app's Needs you lists "
-                       f"{len(shown)} to pick from"}
+    core._append(
+        "log",
+        {
+            "payload": {
+                "kind": "tag_forget",
+                "text": text,
+                "candidates": [{"page": r["page"], "id": r["id"]} for r in shown],
+            }
+        },
+    )
+    return {
+        "changed": False,
+        "queued": True,
+        "summary": f"//forget matched {len(strong) or 'no'} line{'s' * (len(strong) != 1)}"
+        " strongly: nothing changed; the Keepfold app's Needs you lists "
+        f"{len(shown)} to pick from",
+    }
 
 
 def forget_cards(vault, events, today: str) -> list[dict]:
@@ -237,15 +287,28 @@ def forget_cards(vault, events, today: str) -> list[dict]:
     out = []
     for e in events:
         p = review._payload(e)
-        if (e.get("kind") != "log" or p.get("kind") != "tag_forget" or e.get("id") in voided
-                or review.dismissed(events, "forget", e["id"])):
+        if (
+            e.get("kind") != "log"
+            or p.get("kind") != "tag_forget"
+            or e.get("id") in voided
+            or review.dismissed(events, "forget", e["id"])
+        ):
             continue
-        pairs = [(c.get("page"), c.get("id")) for c in p.get("candidates") or []
-                 if isinstance(c, dict)]
+        pairs = [
+            (c.get("page"), c.get("id")) for c in p.get("candidates") or [] if isinstance(c, dict)
+        ]
         if any(k not in live for k in pairs):
             continue
-        out.append({"key": e["id"], "text": str(p.get("text") or ""), "day": e.get("day"),
-                    "candidates": [{"page": pg, "id": i, "text": live[(pg, i)]["text"]}
-                                   for pg, i in pairs if pg not in hidden]})
+        out.append(
+            {
+                "key": e["id"],
+                "text": str(p.get("text") or ""),
+                "day": e.get("day"),
+                "candidates": [
+                    {"page": pg, "id": i, "text": live[(pg, i)]["text"]}
+                    for pg, i in pairs
+                    if pg not in hidden
+                ],
+            }
+        )
     return out[::-1]
-

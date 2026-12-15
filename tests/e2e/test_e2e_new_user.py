@@ -22,22 +22,34 @@ from keepfold.vault import Vault
 
 pytestmark = pytest.mark.slow
 
-SECRETS = ("sk-chatgpttesttesttesttest99", "SECRETMARKER", "ADULTMARKER", "pornhub.com",
-           "viewkey")
+SECRETS = ("sk-chatgpttesttesttesttest99", "SECRETMARKER", "ADULTMARKER", "pornhub.com", "viewkey")
 QUESTION = "what is a minimum spanning tree?"
 
 
 def _history(now: datetime) -> list[tuple]:
     t = (now - timedelta(days=2)).replace(hour=9, minute=0, second=0, microsecond=0)
     return [
-        (t, "https://en.wikipedia.org/wiki/Minimum_spanning_tree",
-         "Minimum spanning tree - Wikipedia"),
-        (t + timedelta(minutes=5), "https://www.google.com/search?q=kruskal+algorithm",
-         "kruskal algorithm - Google Search", "kruskal algorithm"),
-        (t + timedelta(minutes=10), "https://www.pornhub.com/view_video.php?viewkey=e2e",
-         "ADULTMARKER video"),
-        (t + timedelta(minutes=15), "https://example.com/cb?token=SECRETMARKER",
-         "Callback SECRETMARKER"),
+        (
+            t,
+            "https://en.wikipedia.org/wiki/Minimum_spanning_tree",
+            "Minimum spanning tree - Wikipedia",
+        ),
+        (
+            t + timedelta(minutes=5),
+            "https://www.google.com/search?q=kruskal+algorithm",
+            "kruskal algorithm - Google Search",
+            "kruskal algorithm",
+        ),
+        (
+            t + timedelta(minutes=10),
+            "https://www.pornhub.com/view_video.php?viewkey=e2e",
+            "ADULTMARKER video",
+        ),
+        (
+            t + timedelta(minutes=15),
+            "https://example.com/cb?token=SECRETMARKER",
+            "Callback SECRETMARKER",
+        ),
         (t + timedelta(minutes=20), "https://example.org/graphs/prim", "Prim algorithm notes"),
     ]
 
@@ -46,8 +58,14 @@ class Api:
     def __init__(self, port: int, token: str):
         self.port, self.token = port, token
 
-    def call(self, method: str, path: str, body=None, raw: bytes | None = None,
-             headers: dict | None = None) -> tuple[int, dict]:
+    def call(
+        self,
+        method: str,
+        path: str,
+        body=None,
+        raw: bytes | None = None,
+        headers: dict | None = None,
+    ) -> tuple[int, dict]:
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
         h = {"X-Keepfold-Token": self.token, **(headers or {})}
         data = raw
@@ -77,8 +95,10 @@ def _wait_for_url(log, proc: subprocess.Popen, timeout: float = 60) -> tuple[int
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         # T1: from 20:00 to 04:00 the start link is /manage?t=…#tonight
-        if m := re.search(r"http://127\.0\.0\.1:(\d+)/(?:manage)?\?t=([\w-]+)",
-                          log.read_text(encoding="utf-8", errors="replace")):
+        if m := re.search(
+            r"http://127\.0\.0\.1:(\d+)/(?:manage)?\?t=([\w-]+)",
+            log.read_text(encoding="utf-8", errors="replace"),
+        ):
             return int(m.group(1)), m.group(2)
         assert proc.poll() is None, log.read_text(encoding="utf-8", errors="replace")
         time.sleep(0.2)
@@ -96,15 +116,21 @@ def _set_config(home, **keys) -> None:
 
 async def _mcp(env, vault) -> dict:
     """list_tools, then keepfold_find, keepfold_recall and keepfold_read over stdio."""
-    params = StdioServerParameters(command=CLI[0], args=[*CLI[1:], "mcp", "--vault", str(vault)],
-                                   env=env, cwd=str(vault.parent))
+    params = StdioServerParameters(
+        command=CLI[0],
+        args=[*CLI[1:], "mcp", "--vault", str(vault)],
+        env=env,
+        cwd=str(vault.parent),
+    )
     out = {}
     async with Client(params) as client:
         out["tools"] = {t.name for t in (await client.list_tools()).tools}
-        for name, args in (("keepfold_find", {"query": "spanning tree"}),
-                           ("keepfold_find", {"query": "video callback token key"}),
-                           ("keepfold_recall", {"query": "minimum spanning tree"}),
-                           ("keepfold_recall", {"query": "adult video callback token Dijkstra"})):
+        for name, args in (
+            ("keepfold_find", {"query": "spanning tree"}),
+            ("keepfold_find", {"query": "video callback token key"}),
+            ("keepfold_recall", {"query": "minimum spanning tree"}),
+            ("keepfold_recall", {"query": "adult video callback token Dijkstra"}),
+        ):
             r = await client.call_tool(name, args)
             assert not r.is_error, r.content
             out.setdefault(name, []).append(r)
@@ -140,8 +166,9 @@ def test_e1_new_user(tmp_path, env, run_cli, fake_ollama):
     _set_config(home, localllm={"url": fake_ollama.url})
     log = tmp_path / "app.log"
     with log.open("w", encoding="utf-8") as f:
-        app = subprocess.Popen([*CLI, "app", "--no-open"], env=env, cwd=tmp_path, stdout=f,
-                               stderr=subprocess.STDOUT)
+        app = subprocess.Popen(
+            [*CLI, "app", "--no-open"], env=env, cwd=tmp_path, stdout=f, stderr=subprocess.STDOUT
+        )
     try:
         port, token = _wait_for_url(log, app)
         api = Api(port, token)
@@ -160,12 +187,15 @@ def test_e1_new_user(tmp_path, env, run_cli, fake_ollama):
         assert setup["test"] == {"done": True, "model": "qwen3.5:2b", "runner": "ollama"}
 
         data = chatgpt_zip(tmp_path / "exports").read_bytes()
-        code, up = api.call("POST", "/api/import/upload", raw=data, headers={
-            "Content-Type": "application/octet-stream", "X-Keepfold-Name": "export.zip"})
+        code, up = api.call(
+            "POST",
+            "/api/import/upload",
+            raw=data,
+            headers={"Content-Type": "application/octet-stream", "X-Keepfold-Name": "export.zip"},
+        )
         assert code == 200 and up["size"] == len(data), up
         assert len(list((home / ".keepfold" / "tmp").glob("upload-*"))) == 1
-        job = api.job("POST", "/api/import/preview", {"source": "chatgpt",
-                                                      "upload": up["upload"]})
+        job = api.job("POST", "/api/import/preview", {"source": "chatgpt", "upload": up["upload"]})
         assert job["error"] is None and job["result"]["kind"] == "import-preview", job
         found = job["result"]["found"]
         assert found >= 1 and job["result"]["already"] == 0
@@ -188,7 +218,8 @@ def test_e1_new_user(tmp_path, env, run_cli, fake_ollama):
         (vault / "notes" / "minimum-spanning-tree.md").write_text(  # as written in Obsidian
             "# Minimum spanning tree\n\nA minimum spanning tree joins every vertex of a "
             "weighted graph at the least total edge weight; Kruskal and Prim build one.\n",
-            encoding="utf-8")
+            encoding="utf-8",
+        )
         r = run_cli("ask", QUESTION)
         assert r.returncode == 0, r.stdout + r.stderr
         assert re.search(r"^\[1\] \S+\.md$", r.stdout, re.M), r.stdout

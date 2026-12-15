@@ -69,7 +69,8 @@ def _kid(e):
 
 def _write(vault, recs):
     (vault.root / ".keepfold" / "devices.json").write_text(
-        json.dumps({"v": 1, "records": recs}), encoding="utf-8")
+        json.dumps({"v": 1, "records": recs}), encoding="utf-8"
+    )
 
 
 def _records(vault):
@@ -90,6 +91,7 @@ def _resign(key, rec):
 
 
 # ---- enrolment ---------------------------------------------------------------------------------
+
 
 def test_the_first_device_signs_its_own_entry(tmp_path, vault):
     a = Device(tmp_path / "homeA")
@@ -149,13 +151,16 @@ def test_an_entry_that_is_not_one_is_refused(tmp_path, vault):
 
 def test_the_list_is_written_through_the_vault(tmp_path, vault):
     a = Device(tmp_path / "homeA")
-    with a.on(), mock.patch.object(Vault, "write_text", autospec=True,
-                                   side_effect=Vault.write_text) as w:
+    with (
+        a.on(),
+        mock.patch.object(Vault, "write_text", autospec=True, side_effect=Vault.write_text) as w,
+    ):
         dk.enrol(vault, "Laptop")
     w.assert_called_once()
 
 
 # ---- bundles -----------------------------------------------------------------------------------
+
 
 def test_a_bundle_for_two_devices_opens_on_each(pair, vault):
     a, b, ea, eb = pair
@@ -208,7 +213,8 @@ def test_a_revocation_is_a_new_record_and_the_last_device_stays(pair, vault):
 
 
 def test_a_forged_unknown_or_revoked_signer_or_wrong_kind_is_refused_before_decryption(
-        pair, vault, tmp_path):
+    pair, vault, tmp_path
+):
     a, b, ea, eb = pair
     c = Device(tmp_path / "homeC")  # never enrolled
     with c.on():
@@ -248,6 +254,7 @@ def test_a_forged_unknown_or_revoked_signer_or_wrong_kind_is_refused_before_decr
 
 # ---- the list refuses what does not verify -----------------------------------------------------
 
+
 def _refused(vault):
     with pytest.raises(VaultError) as e:
         dk.devices(vault)
@@ -259,9 +266,14 @@ def _refused(vault):
 
 def test_a_tampered_entry_refuses_the_whole_list(pair, vault):
     recs = _records(vault)
-    for i, field, value in [(1, "name", "Evil"), (0, "name", "Evil"), (1, "added_by", "0" * 16),
-                            (1, "revoked_at", "2030-01-01T00:00:00Z"),
-                            (1, "seal_pub", "1" * 64), (1, "sig", "0" * 128)]:
+    for i, field, value in [
+        (1, "name", "Evil"),
+        (0, "name", "Evil"),
+        (1, "added_by", "0" * 16),
+        (1, "revoked_at", "2030-01-01T00:00:00Z"),
+        (1, "seal_pub", "1" * 64),
+        (1, "sig", "0" * 128),
+    ]:
         bad = [dict(r) for r in recs]
         bad[i][field] = value
         _write(vault, bad)
@@ -310,13 +322,21 @@ def test_a_device_added_twice_or_a_revoke_that_changes_a_field_refuses_the_list(
     _write(vault, [*recs, dup])
     _refused(vault)
     with a.on():
-        rev = _resign(a.sign_key(), {**recs[1], "added_by": _kid(ea), "name": "Renamed",
-                                     "revoked_at": "2030-01-01T00:00:00Z"})
+        rev = _resign(
+            a.sign_key(),
+            {
+                **recs[1],
+                "added_by": _kid(ea),
+                "name": "Renamed",
+                "revoked_at": "2030-01-01T00:00:00Z",
+            },
+        )
     _write(vault, [*recs, rev])
     _refused(vault)
 
 
 # ---- the keys bundle ---------------------------------------------------------------------------
+
 
 def test_a_keys_bundle_imports_the_redaction_keys(pair, vault):
     a, b, ea, eb = pair
@@ -357,9 +377,11 @@ def test_the_pairing_code_is_symmetric_and_six_digits(a, b):
     assert len(code) == 6 and code.isdigit()
 
 
-JSON = st.recursive(st.none() | st.booleans() | st.integers(-10**9, 10**9) | st.text(),
-                    lambda c: st.lists(c, max_size=3) | st.dictionaries(st.text(), c, max_size=3),
-                    max_leaves=10)
+JSON = st.recursive(
+    st.none() | st.booleans() | st.integers(-(10**9), 10**9) | st.text(),
+    lambda c: st.lists(c, max_size=3) | st.dictionaries(st.text(), c, max_size=3),
+    max_leaves=10,
+)
 
 
 @settings(suppress_health_check=[HealthCheck.too_slow], deadline=None)
@@ -376,6 +398,7 @@ def test_the_canonical_form_is_sorted_compact_utf8():
 
 # ---- no private bytes anywhere -----------------------------------------------------------------
 
+
 def test_no_private_key_in_the_list_an_error_or_a_log(pair, vault, tmp_path, caplog):
     a, b, ea, eb = pair
     caplog.set_level(logging.DEBUG)
@@ -386,10 +409,12 @@ def test_no_private_key_in_the_list_an_error_or_a_log(pair, vault, tmp_path, cap
         blob, sig = dk.seal_for_devices(vault, b"payload-plaintext", "pages")
         kblob, ksig = dk.send_keys(vault)
         texts += [blob, kblob]
-        for call in (lambda: dk.open_from_device(vault, blob, sig, "0" * 16, "pages"),
-                     lambda: dk.open_from_device(vault, blob, sig, _kid(ea), "keys"),
-                     lambda: dk.approve(vault, eb, "000000"),
-                     lambda: dk.revoke(vault, "f" * 16)):
+        for call in (
+            lambda: dk.open_from_device(vault, blob, sig, "0" * 16, "pages"),
+            lambda: dk.open_from_device(vault, blob, sig, _kid(ea), "keys"),
+            lambda: dk.approve(vault, eb, "000000"),
+            lambda: dk.revoke(vault, "f" * 16),
+        ):
             with pytest.raises(VaultError) as e:
                 call()
             texts.append(str(e.value).encode())

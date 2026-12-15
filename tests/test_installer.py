@@ -35,11 +35,26 @@ BIN = r"C:\Users\x\AppData\Local\Programs\Keepfold\bin"
 def _no_real_system(monkeypatch):
     """Nothing here may touch this computer's registry, PATH, shortcuts, scheduled tasks or
     processes; a test that needs one of them fakes it (the `calls` fixture records them)."""
+
     def refuse(*a, **k):
         pytest.fail("a test touched the real system")
-    for name in ("set_user_path", "register", "unregister", "make_shortcuts", "drop_login",
-                 "terminate", "remove_later", "start_app", "run_get", "run_set", "run_delete",
-                 "old_task", "drop_task", "_capture"):
+
+    for name in (
+        "set_user_path",
+        "register",
+        "unregister",
+        "make_shortcuts",
+        "drop_login",
+        "terminate",
+        "remove_later",
+        "start_app",
+        "run_get",
+        "run_set",
+        "run_delete",
+        "old_task",
+        "drop_task",
+        "_capture",
+    ):
         monkeypatch.setattr(setup_app, name, refuse)
     # never the real Apps & Features entries (this PC may hold a real Cortex install)
     monkeypatch.setattr(setup_app, "_location", lambda key: None)
@@ -63,14 +78,17 @@ def test_drop_path_keeps_the_rest():
 def test_uv_env_keeps_everything_in_the_folder(tmp_path):
     env = setup_app.uv_env(tmp_path, {"PATH": "p", "UV_CACHE_DIR": "elsewhere"})
     assert env["PATH"] == "p"
-    for var, sub in (("UV_TOOL_DIR", "tools"), ("UV_TOOL_BIN_DIR", "bin"),
-                     ("UV_PYTHON_INSTALL_DIR", "python"), ("UV_CACHE_DIR", "cache")):
+    for var, sub in (
+        ("UV_TOOL_DIR", "tools"),
+        ("UV_TOOL_BIN_DIR", "bin"),
+        ("UV_PYTHON_INSTALL_DIR", "python"),
+        ("UV_CACHE_DIR", "cache"),
+    ):
         assert env[var] == str(tmp_path / sub)
     assert env["UV_PYTHON_PREFERENCE"] == "only-managed"
 
 
-def test_uv_env_fills_the_proxy_from_windows_settings_but_never_overrides(tmp_path,
-                                                                          monkeypatch):
+def test_uv_env_fills_the_proxy_from_windows_settings_but_never_overrides(tmp_path, monkeypatch):
     """uv reads only HTTP(S)_PROXY; a school or work proxy set in Windows settings is copied
     there (getproxies reads the registry), and a proxy already in the environment wins."""
     system = {"http": "http://proxy.school:8080", "https": "http://proxy.school:8080"}
@@ -84,18 +102,23 @@ def test_uv_env_fills_the_proxy_from_windows_settings_but_never_overrides(tmp_pa
     assert not any(k.endswith("_PROXY") for k in setup_app.uv_env(tmp_path, {"PATH": "p"}))
 
 
-def test_a_failed_uv_run_names_its_error_before_the_internet_advice(tmp_path, payload, calls,
-                                                                     monkeypatch):
+def test_a_failed_uv_run_names_its_error_before_the_internet_advice(
+    tmp_path, payload, calls, monkeypatch
+):
     """The last `error:` line uv printed leads, so a local problem (a path, a full disk) does
     not read as a network one; the advice still follows."""
-    child = ("print('Resolved 3 packages'); print('error: File not found: `C:\\\\John`'); "
-             "raise SystemExit(2)")
-    monkeypatch.setattr(setup_app, "run", lambda args, env, say, cwd=None: REAL_RUN(
-        [sys.executable, "-c", child], env, say, cwd))
+    child = (
+        "print('Resolved 3 packages'); print('error: File not found: `C:\\\\John`'); "
+        "raise SystemExit(2)"
+    )
+    monkeypatch.setattr(
+        setup_app,
+        "run",
+        lambda args, env, say, cwd=None: REAL_RUN([sys.executable, "-c", child], env, say, cwd),
+    )
     d = tmp_path / "Keepfold"
     with pytest.raises(setup_app.SetupError) as e:
-        setup_app.install(d, setup_app.parse_args(["--dir", str(d)]), lambda s: None,
-                          src=payload)
+        setup_app.install(d, setup_app.parse_args(["--dir", str(d)]), lambda s: None, src=payload)
     msg = str(e.value)
     assert msg.startswith("error: File not found: `C:\\John` ")
     assert "stopped with exit code 2." in msg and "internet connection" in msg
@@ -116,6 +139,7 @@ def test_build_bundles_only_an_x64_uv(tmp_path):
         f = tmp_path / f"uv-{machine.hex()}.exe"
         f.write_bytes(bytes(b))
         return f
+
     assert build.is_x64(pe(b"\x64\x86"))
     assert not build.is_x64(pe(b"\x64\xaa"))  # ARM64 (0xAA64)
     assert not build.is_x64(pe(b"\x4c\x01"))  # x86 (0x014C)
@@ -128,8 +152,17 @@ def test_parse_args(tmp_path, monkeypatch):
     a = setup_app.parse_args([])
     assert a.dir == (tmp_path / "Programs" / "Keepfold").resolve()
     assert not (a.quiet or a.uninstall or a.no_path or a.no_shortcuts or a.no_registry)
-    a = setup_app.parse_args(["--quiet", "--uninstall", "--dir", str(tmp_path / "c"),
-                              "--no-path", "--no-shortcuts", "--no-registry"])
+    a = setup_app.parse_args(
+        [
+            "--quiet",
+            "--uninstall",
+            "--dir",
+            str(tmp_path / "c"),
+            "--no-path",
+            "--no-shortcuts",
+            "--no-registry",
+        ]
+    )
     assert a.quiet and a.uninstall and a.no_path and a.no_shortcuts and a.no_registry
     assert a.dir == (tmp_path / "c").resolve()
 
@@ -155,12 +188,16 @@ def payload(tmp_path):
 @pytest.fixture
 def calls(monkeypatch):
     seen = []
-    monkeypatch.setattr(setup_app, "run",
-                        lambda args, env, say, cwd=None: seen.append(("run", args, env, cwd)))
+    monkeypatch.setattr(
+        setup_app, "run", lambda args, env, say, cwd=None: seen.append(("run", args, env, cwd))
+    )
     monkeypatch.setattr(setup_app, "get_user_path", lambda: r"C:\a")
     monkeypatch.setattr(setup_app, "set_user_path", lambda v: seen.append(("path", v)))
-    monkeypatch.setattr(setup_app, "make_shortcuts",
-                        lambda d, say, existing_only=False: seen.append(("lnk", existing_only)))
+    monkeypatch.setattr(
+        setup_app,
+        "make_shortcuts",
+        lambda d, say, existing_only=False: seen.append(("lnk", existing_only)),
+    )
     monkeypatch.setattr(app_exe, "make", lambda d, version, say: seen.append(("exe", version)))
     monkeypatch.setattr(setup_app, "register", lambda d, v: seen.append(("reg", v)))
     monkeypatch.setattr(setup_app, "unregister", lambda: seen.append(("unreg",)))
@@ -178,22 +215,35 @@ def test_install_runs_uv_inside_the_folder(tmp_path, payload, calls):
     opts = setup_app.parse_args(["--dir", str(d)])
     setup_app.install(d, opts, lambda s: None, src=payload)
     (_, args, env, cwd), *rest = calls
-    assert [str(a) for a in args] == [str(d / "uv.exe"), "tool", "install", "--force",
-                                      "--reinstall-package", "keepfold", "--python",
-                                      "cpython-3.14-windows-x86_64-none",
-                                      str(d / "keepfold-0.2.0-py3-none-any.whl")]
+    assert [str(a) for a in args] == [
+        str(d / "uv.exe"),
+        "tool",
+        "install",
+        "--force",
+        "--reinstall-package",
+        "keepfold",
+        "--python",
+        "cpython-3.14-windows-x86_64-none",
+        str(d / "keepfold-0.2.0-py3-none-any.whl"),
+    ]
     assert cwd == d
     assert env["UV_TOOL_BIN_DIR"] == str(d / "bin")
-    assert rest == [("exe", "0.2.0"), ("path", rf"C:\a;{d / 'bin'}"), ("lnk", False),
-                    ("reg", "0.2.0")]
+    assert rest == [
+        ("exe", "0.2.0"),
+        ("path", rf"C:\a;{d / 'bin'}"),
+        ("lnk", False),
+        ("reg", "0.2.0"),
+    ]
     assert sorted(p.name for p in d.iterdir()) == [
-        "keepfold-0.2.0-py3-none-any.whl", "keepfold-install.txt", "uv.exe"]
+        "keepfold-0.2.0-py3-none-any.whl",
+        "keepfold-install.txt",
+        "uv.exe",
+    ]
 
 
 def test_install_flags_skip_path_shortcuts_registry(tmp_path, payload, calls):
     d = tmp_path / "Keepfold"
-    opts = setup_app.parse_args(["--dir", str(d), "--no-path", "--no-shortcuts",
-                                 "--no-registry"])
+    opts = setup_app.parse_args(["--dir", str(d), "--no-path", "--no-shortcuts", "--no-registry"])
     setup_app.install(d, opts, lambda s: None, src=payload)
     assert [c[0] for c in calls] == ["run", "exe"]
 
@@ -220,8 +270,9 @@ def test_uninstall_keeps_user_data(tmp_path, calls):
     (d / "bin" / "keepfold.exe").write_bytes(b"x")
     (d / setup_app.MARKER).write_text("x")
     said = []
-    later = setup_app.uninstall(d, setup_app.parse_args(["--uninstall", "--dir", str(d)]),
-                                said.append)
+    later = setup_app.uninstall(
+        d, setup_app.parse_args(["--uninstall", "--dir", str(d)]), said.append
+    )
     assert not d.exists() and later is False
     assert (home / ".keepfold" / "config.yaml").read_text() == "vault: v\n"
     assert (vault / "notes" / "a.md").read_text() == "mine"
@@ -233,8 +284,13 @@ def test_uninstall_keeps_user_data(tmp_path, calls):
 def _install_tree(d: Path) -> None:
     for sub in ("bin", "tools/keepfold/Lib", "python/cpython-3.14", "cache"):
         (d / sub).mkdir(parents=True)
-    for name in ("uv.exe", "constraints.txt", "KeepfoldSetup.exe",
-                 "keepfold-0.2.0-py3-none-any.whl", setup_app.MARKER):
+    for name in (
+        "uv.exe",
+        "constraints.txt",
+        "KeepfoldSetup.exe",
+        "keepfold-0.2.0-py3-none-any.whl",
+        setup_app.MARKER,
+    ):
         (d / name).write_bytes(b"x")
 
 
@@ -265,6 +321,7 @@ def test_uninstall_deletes_files_first_and_says_how_to_retry(tmp_path, calls, mo
         if Path(p).name == "tools":
             raise PermissionError(13, "in use", str(p / "x.dll"))
         real(p, **k)
+
     monkeypatch.setattr(setup_app.shutil, "rmtree", locked)
     opts = setup_app.parse_args(["--uninstall", "--keep-ai-apps", "--dir", str(d)])
     with pytest.raises(setup_app.SetupError, match=r"x\.dll.*uninstall again from Installed apps"):
@@ -289,6 +346,7 @@ def test_a_failed_disconnect_is_only_a_warning(tmp_path, calls, monkeypatch):
 
     def fail(args, env, say, cwd=None):
         raise setup_app.SetupError("keepfold.exe stopped with exit code 1.")
+
     monkeypatch.setattr(setup_app, "run", fail)
     said = []
     setup_app.uninstall(d, setup_app.parse_args(["--uninstall", "--dir", str(d)]), said.append)
@@ -326,14 +384,16 @@ def test_check_dir(tmp_path):
         setup_app.check_dir(d)
 
 
-def test_install_pins_dependencies_and_survives_a_shortcut_failure(tmp_path, payload, calls,
-                                                                   monkeypatch):
+def test_install_pins_dependencies_and_survives_a_shortcut_failure(
+    tmp_path, payload, calls, monkeypatch
+):
     """A9: constraints.txt from uv.lock goes to `uv tool install -c`; A18: no shortcut is a
     warning, and Apps & Features still gets its entry."""
     (payload / "constraints.txt").write_text("numpy==2.0.0\n")
 
     def blocked(d, say, existing_only=False):
         raise OSError("a managed PC blocks the shortcut object")
+
     monkeypatch.setattr(setup_app, "make_shortcuts", blocked)
     d = tmp_path / "Keepfold"
     said = []
@@ -350,8 +410,7 @@ def test_install_pins_dependencies_and_survives_a_shortcut_failure(tmp_path, pay
     assert env["UV_NATIVE_TLS"] == "1" and env["UV_COMPILE_BYTECODE"] == "1"
 
 
-def test_install_drops_old_pythons_and_retries_a_locked_one(tmp_path, payload, calls,
-                                                            monkeypatch):
+def test_install_drops_old_pythons_and_retries_a_locked_one(tmp_path, payload, calls, monkeypatch):
     """P1: after uv moved Keepfold to 3.14, 0.7's cpython-3.12 goes; a locked file keeps it
     (one warning line, the install still succeeds) and the next update removes it."""
     d = tmp_path / "Keepfold"
@@ -369,6 +428,7 @@ def test_install_drops_old_pythons_and_retries_a_locked_one(tmp_path, payload, c
     links = []
     if sys.platform == "win32":  # uv's minor-version link: a junction, removed, never followed
         import _winapi
+
         _winapi.CreateJunction(str(old), str(py / "cpython-3.12-windows-x86_64-none"))
         _winapi.CreateJunction(str(keep[0]), str(py / "cpython-3.14-windows-x86_64-none"))
         links = [py / "cpython-3.12-windows-x86_64-none"]
@@ -379,14 +439,17 @@ def test_install_drops_old_pythons_and_retries_a_locked_one(tmp_path, payload, c
         if Path(p) == old:
             raise PermissionError(32, "in use by another process", str(p))
         return real(p, **k)
+
     monkeypatch.setattr(setup_app.shutil, "rmtree", locked)
     said = []
     setup_app.install(d, opts, said.append, src=payload)
     assert said[-1] == "Keepfold is installed." and (old / "python.exe").is_file()
     lines = [s for s in said if "old Python" in s]
     assert lines[:-1] == [f"removed the old Python {p.name}" for p in links]
-    assert lines[-1].startswith(f"warning: the old Python {old.name} is in use, so it stays "
-                                "until the next update ([Errno 32] in use by another process")
+    assert lines[-1].startswith(
+        f"warning: the old Python {old.name} is in use, so it stays "
+        "until the next update ([Errno 32] in use by another process"
+    )
     monkeypatch.setattr(setup_app.shutil, "rmtree", real)
     said.clear()
     setup_app.install(d, opts, said.append, src=payload)  # the next update retries
@@ -424,21 +487,24 @@ def test_parse_args_update_and_wait_pid(tmp_path, monkeypatch):
 
 def test_in_use_lists_only_programs_inside_the_folder(tmp_path):
     d = tmp_path / "Keepfold"
-    procs = [(101, str(d / "bin" / "keepfold.exe")),
-             (102, str(d / "TOOLS" / "keepfold" / "Scripts" / "python.exe").upper()),
-             (103, str(tmp_path / "Keepfold2" / "bin" / "keepfold.exe")),  # a sibling, not inside
-             (104, str(tmp_path / "Keepfold.exe")),
-             (105, r"C:\Windows\explorer.exe"),
-             (os.getpid(), str(d / "KeepfoldSetup.exe")),  # this setup and its one-file parent
-             (os.getppid(), str(d / "KeepfoldSetup.exe"))]
+    procs = [
+        (101, str(d / "bin" / "keepfold.exe")),
+        (102, str(d / "TOOLS" / "keepfold" / "Scripts" / "python.exe").upper()),
+        (103, str(tmp_path / "Keepfold2" / "bin" / "keepfold.exe")),  # a sibling, not inside
+        (104, str(tmp_path / "Keepfold.exe")),
+        (105, r"C:\Windows\explorer.exe"),
+        (os.getpid(), str(d / "KeepfoldSetup.exe")),  # this setup and its one-file parent
+        (os.getppid(), str(d / "KeepfoldSetup.exe")),
+    ]
     got = setup_app.in_use(d, procs)
     assert [pid for pid, _ in got] == ([101, 102] if os.name == "nt" else [101])
     assert setup_app.in_use(d, []) == []
     assert setup_app.in_use_text(got[:1]).startswith("Keepfold is in use by 1 program (")
 
 
-def test_install_refuses_while_keepfold_runs_and_kills_nothing(tmp_path, payload, calls,
-                                                             monkeypatch):
+def test_install_refuses_while_keepfold_runs_and_kills_nothing(
+    tmp_path, payload, calls, monkeypatch
+):
     d = tmp_path / "Keepfold"
     d.mkdir()
     (d / setup_app.MARKER).write_text("x")
@@ -462,8 +528,9 @@ def test_update_needs_an_install_and_keeps_shortcuts_and_path(tmp_path, payload,
     setup_app.install(d, opts, said.append, src=payload)
     # the shortcuts still there are rewritten for Keepfold.exe (older ones ran keepfold-app.exe)
     assert [c[0] for c in calls] == ["run", "exe", "lnk", "reg"] and calls[2] == ("lnk", True)
-    assert said[-1] == ("Keepfold is updated. AI apps connected to Keepfold reconnect when you "
-                        "restart them.")
+    assert said[-1] == (
+        "Keepfold is updated. AI apps connected to Keepfold reconnect when you restart them."
+    )
 
 
 def test_quiet_update_waits_for_the_app_then_reopens_it(tmp_path, monkeypatch):
@@ -485,8 +552,9 @@ def test_the_wheel_ships_the_receiver_and_no_extension(tmp_path):
     uv = shutil.which("uv")
     if uv is None:
         pytest.skip("uv is not on PATH")
-    subprocess.run([uv, "build", "--wheel", "-o", str(tmp_path)], cwd=ROOT, check=True,
-                   capture_output=True)
+    subprocess.run(
+        [uv, "build", "--wheel", "-o", str(tmp_path)], cwd=ROOT, check=True, capture_output=True
+    )
     z = zipfile.ZipFile(next(tmp_path.glob("keepfold-*.whl")))
     names = set(z.namelist())
     assert not [n for n in names if "/extension/" in n]
@@ -514,8 +582,10 @@ def test_launcher_logs_without_a_console(monkeypatch):
     log = sys.stdout
     log.close()
     assert seen == {"root": Path("V"), "hidden": True}
-    assert re.match(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d Keepfold app:",
-                    (Path.home() / ".keepfold" / "logs" / "app.log").read_text())
+    assert re.match(
+        r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d Keepfold app:",
+        (Path.home() / ".keepfold" / "logs" / "app.log").read_text(),
+    )
     assert os.environ["PATH"].startswith(str(Path("C:/inst/bin").resolve()) + os.pathsep)
 
 
@@ -556,8 +626,9 @@ def test_launcher_hands_over_to_keepfold_exe(tmp_path, monkeypatch):
     monkeypatch.setattr(launch.subprocess, "Popen", lambda args, **kw: started.append(args))
     monkeypatch.setattr(desktop, "run", lambda *a, **k: pytest.fail("ran in the wrong process"))
     launch.main()
-    assert started == [[str(venv / "app" / "Keepfold.exe"), "-m", "keepfold.app.launch",
-                        "--hidden"]]
+    assert started == [
+        [str(venv / "app" / "Keepfold.exe"), "-m", "keepfold.app.launch", "--hidden"]
+    ]
 
 
 # ---- Keepfold.exe (installer/app_exe.py) -------------------------------------------------------
@@ -581,8 +652,12 @@ def test_version_resource_names_keepfold():
     assert app_exe.struct.unpack_from("<HHH", v) == (len(v), 52, 0)  # VS_FIXEDFILEINFO
     assert app_exe.struct.unpack_from("<4I", v, 40) == (0xFEEF04BD, 0x00010000, 2, 13 << 16)
     text = v.decode("utf-16-le", errors="replace")
-    for key, value in (("FileDescription", "Keepfold"), ("ProductName", "Keepfold"),
-                       ("FileVersion", "0.2.13"), ("OriginalFilename", "Keepfold.exe")):
+    for key, value in (
+        ("FileDescription", "Keepfold"),
+        ("ProductName", "Keepfold"),
+        ("FileVersion", "0.2.13"),
+        ("OriginalFilename", "Keepfold.exe"),
+    ):
         assert f"{key}\0" in text and f"{value}\0" in text
 
 
@@ -608,12 +683,19 @@ def test_make_copies_and_stamps_a_keepfold_exe_that_runs_in_the_venv(tmp_path):
     assert (v / "Scripts" / "keepfold.exe").read_bytes() == b"uv's console script"
     assert (exe.parent / f"python{sys.version_info[0]}{sys.version_info[1]}.dll").is_file()
     assert app_exe.read_resource(exe, app_exe.RT_VERSION, 1) == app_exe.version_resource("0.2.13")
-    assert app_exe.read_resource(exe, app_exe.RT_GROUP_ICON, 1) == \
-        app_exe.icon_resources(ICO.read_bytes())[1]
+    assert (
+        app_exe.read_resource(exe, app_exe.RT_GROUP_ICON, 1)
+        == app_exe.icon_resources(ICO.read_bytes())[1]
+    )
     assert b"longPathAware" in app_exe.read_resource(exe, app_exe.RT_MANIFEST, 1)
     assert app_exe.read_resource(exe, app_exe.RT_ICON, 8) is None  # pythonw's other icons gone
-    out = subprocess.run([str(exe), "-c", "import sys; print(sys.prefix)"], capture_output=True,
-                         text=True, timeout=60, stdin=subprocess.DEVNULL)
+    out = subprocess.run(
+        [str(exe), "-c", "import sys; print(sys.prefix)"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        stdin=subprocess.DEVNULL,
+    )
     assert Path(out.stdout.strip()) == v  # the venv, from ..\pyvenv.cfg
 
 
@@ -632,15 +714,26 @@ def test_shortcut_carries_the_app_id_and_icon(tmp_path):
     lnk, target = tmp_path / "Keepfold.lnk", tmp_path / "Keepfold.exe"
     target.write_bytes(b"MZ")
     app_exe.shortcut(lnk, target, "-m keepfold.app.launch", target)
-    ps = ("$l = (New-Object -ComObject WScript.Shell).CreateShortcut($env:L); "
-          "$l.TargetPath; $l.Arguments; $l.IconLocation; "
-          "(New-Object -ComObject Shell.Application).NameSpace($env:D).ParseName('Keepfold.lnk')"
-          ".ExtendedProperty('System.AppUserModel.ID')")
-    out = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
-                         capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL,
-                         env={**os.environ, "L": str(lnk), "D": str(tmp_path)})
-    assert out.stdout.splitlines() == [str(target), "-m keepfold.app.launch", f"{target},0",
-                                       app_exe.APP_ID]
+    ps = (
+        "$l = (New-Object -ComObject WScript.Shell).CreateShortcut($env:L); "
+        "$l.TargetPath; $l.Arguments; $l.IconLocation; "
+        "(New-Object -ComObject Shell.Application).NameSpace($env:D).ParseName('Keepfold.lnk')"
+        ".ExtendedProperty('System.AppUserModel.ID')"
+    )
+    out = subprocess.run(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        stdin=subprocess.DEVNULL,
+        env={**os.environ, "L": str(lnk), "D": str(tmp_path)},
+    )
+    assert out.stdout.splitlines() == [
+        str(target),
+        "-m keepfold.app.launch",
+        f"{target},0",
+        app_exe.APP_ID,
+    ]
     assert app_exe.shortcut_target(lnk) == str(target)  # how an update finds its Keepfold.lnk
     with pytest.raises(OSError):
         app_exe.shortcut_target(tmp_path / "missing.lnk")
@@ -652,8 +745,7 @@ def _fake_links(monkeypatch, tmp_path):
     menu.parent.mkdir()
     desk.parent.mkdir()
     monkeypatch.setattr(setup_app, "shortcut_paths", lambda: [menu, desk])
-    monkeypatch.setattr(app_exe, "shortcut",
-                        lambda lnk, exe, args, icon: lnk.write_text(str(exe)))
+    monkeypatch.setattr(app_exe, "shortcut", lambda lnk, exe, args, icon: lnk.write_text(str(exe)))
     monkeypatch.setattr(app_exe, "shortcut_target", lambda lnk: lnk.read_text())
     return menu, desk
 
@@ -688,8 +780,7 @@ def test_an_update_adds_no_shortcut_the_user_deleted(tmp_path, monkeypatch):
 
 def test_uninstall_removes_both_shortcut_names(tmp_path, calls, monkeypatch):
     menu, desk = _fake_links(monkeypatch, tmp_path)
-    for lnk in (menu, desk, menu.with_name(setup_app.OLD_LNK),
-                desk.with_name(setup_app.OLD_LNK)):
+    for lnk in (menu, desk, menu.with_name(setup_app.OLD_LNK), desk.with_name(setup_app.OLD_LNK)):
         lnk.write_text("x")
     d = tmp_path / "Keepfold"
     _install_tree(d)
@@ -711,8 +802,14 @@ def test_apps_and_features_shows_keepfold_under_the_same_key(tmp_path, monkeypat
     def create(root, path):
         seen["key"] = (root, path)
         return Key()
-    fake = SimpleNamespace(HKEY_CURRENT_USER="HKCU", REG_SZ=1, REG_DWORD=4, CreateKey=create,
-                           SetValueEx=lambda k, name, _, kind, value: seen.update({name: value}))
+
+    fake = SimpleNamespace(
+        HKEY_CURRENT_USER="HKCU",
+        REG_SZ=1,
+        REG_DWORD=4,
+        CreateKey=create,
+        SetValueEx=lambda k, name, _, kind, value: seen.update({name: value}),
+    )
     monkeypatch.setitem(sys.modules, "winreg", fake)  # never the real registry
     REAL_REGISTER(tmp_path, "0.6.2")
     assert seen["key"] == ("HKCU", r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Keepfold")
@@ -726,8 +823,9 @@ def test_make_shortcuts_on_update_rewrites_only_those_still_there(tmp_path, monk
     menu.write_bytes(b"old")
     monkeypatch.setattr(setup_app, "shortcut_paths", lambda: [menu, desk])
     made = []
-    monkeypatch.setattr(app_exe, "shortcut", lambda lnk, exe, args, icon: made.append(
-        (lnk, exe, args, icon)))
+    monkeypatch.setattr(
+        app_exe, "shortcut", lambda lnk, exe, args, icon: made.append((lnk, exe, args, icon))
+    )
     d = tmp_path / "Keepfold"
     REAL_MAKE_SHORTCUTS(d, lambda s: None, existing_only=True)
     exe = app_exe.path(d)
@@ -748,21 +846,31 @@ def upgrade(calls, monkeypatch):
     (exit code, stdout) (`answer`); `calls` records register, unregister, migrate and task."""
     w = SimpleNamespace(keys={}, run={}, task=None, answer=(0, '{"message": "Moved."}\n'))
     monkeypatch.setattr(setup_app, "_location", lambda key: w.keys.get(key))
-    monkeypatch.setattr(setup_app, "register", lambda d, v: (
-        calls.append(("reg", v)), w.keys.__setitem__(setup_app.UNINSTALL_KEY, d)))
-    monkeypatch.setattr(setup_app, "unregister", lambda key=setup_app.UNINSTALL_KEY: (
-        calls.append(("unreg", key)), w.keys.pop(key, None)))
+    monkeypatch.setattr(
+        setup_app,
+        "register",
+        lambda d, v: (calls.append(("reg", v)), w.keys.__setitem__(setup_app.UNINSTALL_KEY, d)),
+    )
+    monkeypatch.setattr(
+        setup_app,
+        "unregister",
+        lambda key=setup_app.UNINSTALL_KEY: (calls.append(("unreg", key)), w.keys.pop(key, None)),
+    )
     monkeypatch.setattr(setup_app, "test_copy", lambda: False)
     monkeypatch.setattr(setup_app, "run_get", lambda name: w.run.get(name))
     monkeypatch.setattr(setup_app, "run_set", lambda name, value: w.run.__setitem__(name, value))
     monkeypatch.setattr(setup_app, "run_delete", lambda name: w.run.pop(name, None))
     monkeypatch.setattr(setup_app, "old_task", lambda: w.task)
-    monkeypatch.setattr(setup_app, "drop_task", lambda name: (
-        calls.append(("task", name)), setattr(w, "task", None)))
+    monkeypatch.setattr(
+        setup_app,
+        "drop_task",
+        lambda name: (calls.append(("task", name)), setattr(w, "task", None)),
+    )
 
     def capture(args, timeout):
         calls.append(("migrate", [str(a) for a in args]))
         return w.answer
+
     monkeypatch.setattr(setup_app, "_capture", capture)
     return w
 
@@ -771,9 +879,17 @@ def _cortex_install(d: Path) -> Path:
     """What CortexSetup.exe 0.6.1 left in `d`."""
     for sub in ("bin", "tools/cortex-learner/app", "python/cpython-3.12", "cache"):
         (d / sub).mkdir(parents=True, exist_ok=True)
-    for name in ("uv.exe", "constraints.txt", "CortexSetup.exe", setup_app.OLD_MARKER,
-                 "cortex_learner-0.6.1-py3-none-any.whl", "bin/cortex.exe", "bin/cortex-app.exe",
-                 "bin/cortex-receiver.exe", "tools/cortex-learner/app/Cortex.exe"):
+    for name in (
+        "uv.exe",
+        "constraints.txt",
+        "CortexSetup.exe",
+        setup_app.OLD_MARKER,
+        "cortex_learner-0.6.1-py3-none-any.whl",
+        "bin/cortex.exe",
+        "bin/cortex-app.exe",
+        "bin/cortex-receiver.exe",
+        "tools/cortex-learner/app/Cortex.exe",
+    ):
         (d / name).write_bytes(b"x")
     return d
 
@@ -794,9 +910,13 @@ def test_upgrade_from_the_default_folder(tmp_path, payload, calls, upgrade, monk
     upgrade.keys[OLD_KEY] = old
     vault = r"C:\Users\José Smith\Cortex"
     old_app = old / "tools" / "cortex-learner" / "app" / "Cortex.exe"
-    upgrade.run.update({"Cortex": f'"{old_app}" -m cortex.app.launch --hidden',
-                        "Cortex browse receiver": f'"{old / "bin" / "cortex-receiver.exe"}" '
-                                                  f'--vault "{vault}"', "OneDrive": "o"})
+    upgrade.run.update(
+        {
+            "Cortex": f'"{old_app}" -m cortex.app.launch --hidden',
+            "Cortex browse receiver": f'"{old / "bin" / "cortex-receiver.exe"}" --vault "{vault}"',
+            "OneDrive": "o",
+        }
+    )
     monkeypatch.setattr(setup_app, "get_user_path", lambda: f"C:\\a;{old / 'bin'}")
     menu, desk = _fake_links(monkeypatch, tmp_path)
     menu.with_name(setup_app.OLD_LNK).write_text(str(old_app))
@@ -808,14 +928,15 @@ def test_upgrade_from_the_default_folder(tmp_path, payload, calls, upgrade, monk
     assert setup_app.install(d, opts, said.append, src=payload) == (0, "Moved.")
     assert not old.exists() and (d / setup_app.MARKER).is_file()
     assert upgrade.run == {
-        "OneDrive": "o", "Keepfold": f'"{app_exe.path(d)}" -m keepfold.app.launch --hidden',
-        "Keepfold browse receiver": f'"{d / "bin" / "keepfold-receiver.exe"}" --vault "{vault}"'}
+        "OneDrive": "o",
+        "Keepfold": f'"{app_exe.path(d)}" -m keepfold.app.launch --hidden',
+        "Keepfold browse receiver": f'"{d / "bin" / "keepfold-receiver.exe"}" --vault "{vault}"',
+    }
     assert upgrade.keys == {setup_app.UNINSTALL_KEY: d}  # the old entry is gone
     assert not menu.with_name(setup_app.OLD_LNK).exists()
     assert desk.with_name(setup_app.OLD_LNK).exists()
     # migrate only after the new install, and the old install goes only after it answered
-    assert [c[0] for c in calls] == ["run", "exe", "path", "lnk", "reg", "migrate", "path",
-                                     "unreg"]
+    assert [c[0] for c in calls] == ["run", "exe", "path", "lnk", "reg", "migrate", "path", "unreg"]
     assert calls[5][1] == [str(d / "bin" / "keepfold.exe"), "migrate", "--json"]
     assert calls[6] == ("path", "C:\\a") and calls[7] == ("unreg", OLD_KEY)
     assert said[-1] == "Keepfold is installed."
@@ -832,8 +953,15 @@ def test_upgrade_in_a_custom_folder_keeps_the_folder(tmp_path, payload, calls, u
     assert d == old.resolve()
     assert setup_app.install(d, opts, lambda s: None, src=payload) == (0, "Moved.")
     assert sorted(p.name for p in d.iterdir()) == [
-        "bin", "constraints.txt", "keepfold-0.2.0-py3-none-any.whl", "keepfold-install.txt",
-        "notes.txt", "python", "tools", "uv.exe"]
+        "bin",
+        "constraints.txt",
+        "keepfold-0.2.0-py3-none-any.whl",
+        "keepfold-install.txt",
+        "notes.txt",
+        "python",
+        "tools",
+        "uv.exe",
+    ]
     assert list((d / "bin").iterdir()) == list((d / "tools").iterdir()) == []
     assert (d / "notes.txt").read_text() == "mine"
     assert upgrade.keys == {setup_app.UNINSTALL_KEY: d}
@@ -841,8 +969,9 @@ def test_upgrade_in_a_custom_folder_keeps_the_folder(tmp_path, payload, calls, u
     assert [c[0] for c in calls] == ["run", "exe", "path", "lnk", "reg", "migrate", "unreg"]
 
 
-def test_upgrade_asks_before_closing_a_running_cortex(tmp_path, payload, calls, upgrade,
-                                                       monkeypatch):
+def test_upgrade_asks_before_closing_a_running_cortex(
+    tmp_path, payload, calls, upgrade, monkeypatch
+):
     old = _cortex_install(_old_default(tmp_path, monkeypatch)).resolve()
     upgrade.keys[OLD_KEY] = old
     busy = [(7, str(old / "tools" / "cortex-learner" / "app" / "Cortex.exe"))]
@@ -853,10 +982,17 @@ def test_upgrade_asks_before_closing_a_running_cortex(tmp_path, payload, calls, 
         setup_app.install(d, setup_app.parse_args([]), lambda s: None, src=payload)
     assert calls == [] and (old / setup_app.OLD_MARKER).is_file() and not d.exists()
     # the window names the old programs as it names Keepfold's
-    progs = [(1, str(old / "bin" / "cortex.exe")), *busy, (3, str(old / "bin" / "cortex-app.exe")),
-             (4, str(old / "bin" / "cortex-receiver.exe"))]
-    assert sp.group_in_use(progs, {}) == ["Claude's Keepfold connection (1)",
-                                          "The Keepfold window (2)", "The browsing receiver (1)"]
+    progs = [
+        (1, str(old / "bin" / "cortex.exe")),
+        *busy,
+        (3, str(old / "bin" / "cortex-app.exe")),
+        (4, str(old / "bin" / "cortex-receiver.exe")),
+    ]
+    assert sp.group_in_use(progs, {}) == [
+        "Claude's Keepfold connection (1)",
+        "The Keepfold window (2)",
+        "The browsing receiver (1)",
+    ]
 
 
 def test_upgrade_without_start_with_windows_creates_none(tmp_path, payload, calls, upgrade):
@@ -883,8 +1019,10 @@ def test_upgrade_carries_the_old_scheduled_task_over(tmp_path, payload, calls, u
 def test_receiver_command_keeps_the_vault():
     d = Path(r"C:\K")
     recv = r'"C:\K\bin\keepfold-receiver.exe"'
-    assert setup_app.receiver_command(d, r'"C:\C\bin\cortex.exe" browse serve --vault "V"') == \
-        recv + ' --vault "V"'
+    assert (
+        setup_app.receiver_command(d, r'"C:\C\bin\cortex.exe" browse serve --vault "V"')
+        == recv + ' --vault "V"'
+    )
     assert setup_app.receiver_command(d, "") == recv
 
 
@@ -898,6 +1036,7 @@ def test_a_crash_midway_then_a_rerun_finishes(tmp_path, payload, calls, upgrade,
 
     def power_cut(*a, **k):
         raise RuntimeError("power cut")
+
     monkeypatch.setattr(setup_app, "drop_old_files", power_cut)
     d = setup_app.parse_args([]).dir
     with pytest.raises(RuntimeError):
@@ -912,6 +1051,7 @@ def test_a_crash_midway_then_a_rerun_finishes(tmp_path, payload, calls, upgrade,
         if Path(p) == old.resolve() / "tools":
             raise PermissionError(13, "in use", str(Path(p) / "x.dll"))
         real_rmtree(p, **k)
+
     monkeypatch.setattr(setup_app.shutil, "rmtree", locked)
     opts = setup_app.parse_args([])
     assert opts.dir == d  # the rerun finds Keepfold where the first run put it
@@ -926,11 +1066,15 @@ def test_a_crash_midway_then_a_rerun_finishes(tmp_path, payload, calls, upgrade,
     assert not old.exists() and upgrade.keys == {setup_app.UNINSTALL_KEY: d}
 
 
-@pytest.mark.parametrize("code, out, moved", [
-    (0, 'copying\n{"ok": true, "message": "Moved your data."}\n', (0, "Moved your data.")),
-    (2, '{"message": "Close Cortex first."}', (2, "Close Cortex first.")),
-    (1, '{"message": "The vault is read-only."}', (1, "The vault is read-only.")),
-    (1, "Traceback (most recent call last):\nImportError: no yaml\n", None)])
+@pytest.mark.parametrize(
+    "code, out, moved",
+    [
+        (0, 'copying\n{"ok": true, "message": "Moved your data."}\n', (0, "Moved your data.")),
+        (2, '{"message": "Close Cortex first."}', (2, "Close Cortex first.")),
+        (1, '{"message": "The vault is read-only."}', (1, "The vault is read-only.")),
+        (1, "Traceback (most recent call last):\nImportError: no yaml\n", None),
+    ],
+)
 def test_migrate_exit_codes(tmp_path, payload, calls, upgrade, code, out, moved):
     """0 moved, 2 blocked by an old Cortex (Retry), 1 failed (keepfold doctor): the install is
     done either way. No answer at all: the new install may not run, so the old one stays."""
@@ -955,8 +1099,11 @@ def test_moved_text_and_the_quiet_setup_say_what_to_do(tmp_path, monkeypatch):
     text = setup_app.moved_text(1, "The vault is read-only.")
     assert text.startswith("Keepfold is installed, but") and "keepfold doctor" in text
     monkeypatch.setattr(setup_app, "LOG", tmp_path / "setup.log")
-    for moved, words in (((2, "Close Cortex first."), "Close Cortex first."),
-                         ((1, "x"), "keepfold doctor"), (None, "")):
+    for moved, words in (
+        ((2, "Close Cortex first."), "Close Cortex first."),
+        ((1, "x"), "keepfold doctor"),
+        (None, ""),
+    ):
         monkeypatch.setattr(setup_app, "install", lambda d, o, say, m=moved: m)
         assert setup_app.main(["--quiet", "--dir", str(tmp_path / "K")]) == 0  # installed
         assert words in (tmp_path / "setup.log").read_text(encoding="utf-8")
@@ -964,8 +1111,9 @@ def test_moved_text_and_the_quiet_setup_say_what_to_do(tmp_path, monkeypatch):
     assert "cortex-setup.log" not in (ROOT / "installer" / "setup_app.py").read_text("utf-8")
 
 
-def test_an_old_folder_is_removed_only_with_its_marker(tmp_path, payload, calls, upgrade,
-                                                         monkeypatch):
+def test_an_old_folder_is_removed_only_with_its_marker(
+    tmp_path, payload, calls, upgrade, monkeypatch
+):
     old = _old_default(tmp_path, monkeypatch)
     (old / "bin").mkdir(parents=True)
     (old / "bin" / "cortex.exe").write_bytes(b"x")
@@ -982,8 +1130,9 @@ def test_an_old_folder_is_removed_only_with_its_marker(tmp_path, payload, calls,
     assert any("still holds files Cortex did not make" in s for s in said)
 
 
-def test_a_test_copy_leaves_run_values_and_tasks_alone(tmp_path, payload, calls, upgrade,
-                                                       monkeypatch):
+def test_a_test_copy_leaves_run_values_and_tasks_alone(
+    tmp_path, payload, calls, upgrade, monkeypatch
+):
     """FX5: with the home folder moved to a temp folder, the Run values and Task Scheduler
     are never changed, and the real user's Cortex install (its Apps & Features entry) is
     neither closed nor removed: a test copy does not see it."""
@@ -1064,21 +1213,28 @@ def test_progress_follows_a_first_install_to_the_end():
 def test_progress_of_an_update_and_a_late_line():
     s = sp.start("update", "0.6.0")
     assert (s.step, s.fraction, s.status) == ("wait", 0.0, "Waiting for Keepfold to close…")
-    lines = ["waiting for process 9 (the Keepfold app) to exit",
-             "closing 2 programs that use Keepfold: x (process 1); y (process 2)",
-             FIRST_INSTALL[0], "Resolved 80 packages in 3.57s",
-             "Prepared 1 package in 324ms", "Uninstalled 1 package in 118ms",
-             "Installed 1 package in 487ms", "Bytecode compiled 3490 files in 1.90s",
-             "Installed 3 executables: keepfold, keepfold-app, keepfold-receiver",
-             r"app: C:\X\Keepfold.exe", "Keepfold is updated. AI apps connected to Keepfold "
-             "reconnect when you restart them.", "opened the Keepfold app"]
+    lines = [
+        "waiting for process 9 (the Keepfold app) to exit",
+        "closing 2 programs that use Keepfold: x (process 1); y (process 2)",
+        FIRST_INSTALL[0],
+        "Resolved 80 packages in 3.57s",
+        "Prepared 1 package in 324ms",
+        "Uninstalled 1 package in 118ms",
+        "Installed 1 package in 487ms",
+        "Bytecode compiled 3490 files in 1.90s",
+        "Installed 3 executables: keepfold, keepfold-app, keepfold-receiver",
+        r"app: C:\X\Keepfold.exe",
+        "Keepfold is updated. AI apps connected to Keepfold reconnect when you restart them.",
+        "opened the Keepfold app",
+    ]
     seen = _run(s, lines)
     assert [x.fraction for x in seen] == sorted(x.fraction for x in seen)
     assert [x.step for x in seen[1:4]] == ["wait", "close", "install"]
     assert seen[-2].status == "Keepfold is updated to 0.6.0. Opening it…"
     assert (seen[-1].step, seen[-1].fraction) == ("open", 1.0)
-    assert seen[-1].status == ("Keepfold is updated to 0.6.0. Restart Claude and your other AI "
-                               "apps so they reconnect.")
+    assert seen[-1].status == (
+        "Keepfold is updated to 0.6.0. Restart Claude and your other AI apps so they reconnect."
+    )
     # a step never goes back: a late "waiting" line during the install changes nothing
     assert sp.progress(seen[5], "waiting for process 9 (the Keepfold app) to exit") == seen[5]
     # an install has no "close" row: closing programs there keeps its step, and says so
@@ -1088,36 +1244,50 @@ def test_progress_of_an_update_and_a_late_line():
 
 def test_step_lists_and_elapsed():
     assert sp.steps("update", "0.6.0") == [
-        ("wait", "Waiting for Keepfold to close"), ("close", "Closing programs that use Keepfold"),
-        ("install", "Installing Keepfold 0.6.0"), ("finish", "Finishing up"),
-        ("open", "Opening Keepfold")]
+        ("wait", "Waiting for Keepfold to close"),
+        ("close", "Closing programs that use Keepfold"),
+        ("install", "Installing Keepfold 0.6.0"),
+        ("finish", "Finishing up"),
+        ("open", "Opening Keepfold"),
+    ]
     assert sp.steps("install", "0.6.0") == [
         ("folder", "Choose a folder"),
         ("install", "Installing Keepfold 0.6.0 (downloads Python and packages the first time)"),
-        ("finish", "Finishing up"), ("done", "Done")]
+        ("finish", "Finishing up"),
+        ("done", "Done"),
+    ]
     assert sp.steps("install")[1][1].startswith("Installing Keepfold (downloads")  # no wheel
     for mode in ("install", "update"):  # every row has its share of the bar, in order
         assert [k for k, _ in sp.steps(mode)] == list(sp.SPANS[mode])
-    assert [sp.elapsed(t) for t in (0, 8.9, 60, 80)] == ["0 s", "8 s", "1 min 0 s",
-                                                          "1 min 20 s"]
+    assert [sp.elapsed(t) for t in (0, 8.9, 60, 80)] == ["0 s", "8 s", "1 min 0 s", "1 min 20 s"]
 
 
 def test_in_use_is_grouped_in_plain_words():
     d = r"C:\Users\x\AppData\Local\Programs\Keepfold"
-    busy = [(11, d + r"\bin\keepfold.exe"),
-            (12, d + r"\tools\keepfold\Scripts\python.exe"),  # keepfold.exe's child
-            (13, d + r"\python\cpython-3.14\python.exe"),  # and its grandchild
-            (21, d + r"\tools\keepfold\app\Keepfold.exe"),
-            (31, d + r"\bin\keepfold-receiver.exe"),
-            (41, d + r"\uv.exe")]
+    busy = [
+        (11, d + r"\bin\keepfold.exe"),
+        (12, d + r"\tools\keepfold\Scripts\python.exe"),  # keepfold.exe's child
+        (13, d + r"\python\cpython-3.14\python.exe"),  # and its grandchild
+        (21, d + r"\tools\keepfold\app\Keepfold.exe"),
+        (31, d + r"\bin\keepfold-receiver.exe"),
+        (41, d + r"\uv.exe"),
+    ]
     parents = {11: 5, 12: 11, 13: 12, 21: 6, 31: 7, 41: 8}
     assert sp.group_in_use(busy, parents) == [
-        "Claude's Keepfold connection (1)", "The Keepfold window (1)", "The browsing receiver (1)",
-        "Other Keepfold programs (1)"]
-    two = [(11, d + r"\bin\keepfold.exe"), (12, d + r"\BIN\KEEPFOLD.EXE"),
-           (13, d + r"\bin\keepfold-app.exe")]
-    assert sp.group_in_use(two, {}) == ["Claude's Keepfold connection (2)",
-                                        "The Keepfold window (1)"]
+        "Claude's Keepfold connection (1)",
+        "The Keepfold window (1)",
+        "The browsing receiver (1)",
+        "Other Keepfold programs (1)",
+    ]
+    two = [
+        (11, d + r"\bin\keepfold.exe"),
+        (12, d + r"\BIN\KEEPFOLD.EXE"),
+        (13, d + r"\bin\keepfold-app.exe"),
+    ]
+    assert sp.group_in_use(two, {}) == [
+        "Claude's Keepfold connection (2)",
+        "The Keepfold window (1)",
+    ]
     assert sp.group_in_use([], {}) == []
     loop = [(1, d + r"\bin\keepfold.exe"), (2, d + r"\tools\python.exe")]
     assert sp.group_in_use(loop, {1: 2, 2: 1}) == ["Other Keepfold programs (2)"]  # pid reuse
@@ -1142,6 +1312,7 @@ def test_the_install_window_asks_and_fails_inside_itself():
     """No system message box in the install and update window: the in-use question and
     errors are panels in it (uninstall keeps Windows' own questions)."""
     import inspect
+
     src = inspect.getsource(setup_app.window)
     assert "messagebox" not in src and "ask_close" not in src
     assert "group_in_use" in src and "Copy log" in src
@@ -1186,8 +1357,9 @@ def test_enter_runs_the_focused_button_else_the_lit_one():
     setup_app.press_enter(None, None)  # no lit button: nothing happens
 
 
-def test_uninstall_remove_app_data_keeps_backups_and_vault_unless_asked(tmp_path, calls,
-                                                                       monkeypatch):
+def test_uninstall_remove_app_data_keeps_backups_and_vault_unless_asked(
+    tmp_path, calls, monkeypatch
+):
     """G24: --remove-app-data deletes ~/.keepfold's folders, not backups/ or the vault."""
     h = tmp_path / "home"
     k = h / ".keepfold"
@@ -1198,8 +1370,9 @@ def test_uninstall_remove_app_data_keeps_backups_and_vault_unless_asked(tmp_path
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: h))
     d = tmp_path / "Keepfold"
     _install_tree(d)
-    opts = setup_app.parse_args(["--uninstall", "--keep-ai-apps", "--remove-app-data",
-                                 "--dir", str(d)])
+    opts = setup_app.parse_args(
+        ["--uninstall", "--keep-ai-apps", "--remove-app-data", "--dir", str(d)]
+    )
     setup_app.uninstall(d, opts, lambda s: None)
     assert sorted(p.name for p in k.iterdir()) == ["backups", "config.yaml", "vault"]
 
@@ -1228,6 +1401,7 @@ def brainy(tmp_path, calls, monkeypatch):
     def kill(pids, *dirs):
         st.ended.append((pids, dirs))
         st.busy = st.busy if st.survive else [p for p in st.busy if p[0] not in pids]
+
     monkeypatch.setattr(setup_app, "terminate", kill)
     st.opts = setup_app.parse_args(["--uninstall", "--keep-ai-apps", "--dir", str(d)])
     return st
@@ -1256,8 +1430,9 @@ def test_the_spawner_of_a_brain_is_not_a_brain(brainy):
     assert brainy.ended == []
 
 
-@pytest.mark.parametrize("text", ["not json", "[1]", '{"pid": "x"}', '{"v": 3}', '{"pid": null}',
-                                  ""])
+@pytest.mark.parametrize(
+    "text", ["not json", "[1]", '{"pid": "x"}', '{"v": 3}', '{"pid": null}', ""]
+)
 def test_a_discovery_file_that_is_not_a_brain_is_ignored(brainy, text):
     _brain_file(0, text=text)
     _brain_file(77, "other.json")  # a pid that is not busy
@@ -1292,12 +1467,15 @@ def test_a_real_brain_process_is_ended_and_a_stranger_is_not(tmp_path, monkeypat
     """The real `terminate`, on copies of ping.exe standing in for a brain (its pid is in a
     discovery file) and a stranger: a stranger beside the brain stops everything."""
     import time
+
     d = tmp_path / "Keepfold"
     (d / "bin").mkdir(parents=True)
     ping = d / "bin" / "ping.exe"
     shutil.copy(Path(os.environ["SystemRoot"]) / "System32" / "PING.EXE", ping)
-    brain, other = (subprocess.Popen([str(ping), "-n", "120", "127.0.0.1"],
-                                     stdout=subprocess.DEVNULL) for _ in range(2))
+    brain, other = (
+        subprocess.Popen([str(ping), "-n", "120", "127.0.0.1"], stdout=subprocess.DEVNULL)
+        for _ in range(2)
+    )
     monkeypatch.setattr(setup_app, "terminate", REAL_TERMINATE)
     try:
         time.sleep(0.5)
@@ -1326,13 +1504,14 @@ def test_the_window_palette_is_the_dark_tokens_and_its_text_reads():
     assert c["lit"] == c["ink"] and c["lit"].upper() != "#E2492B"
 
     def lum(h):
-        v = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        v = [int(h[i : i + 2], 16) / 255 for i in (1, 3, 5)]
         v = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
         return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
 
     def ratio(a, b):
         hi, lo = sorted((lum(a), lum(b)), reverse=True)
         return (hi + 0.05) / (lo + 0.05)
+
     for fg in ("ink", "ink2", "ink3", "ok", "refresh"):
         assert ratio(c[fg], c["panel"]) >= 4.5 and ratio(c[fg], c["ground"]) >= 4.5, fg
     assert ratio(c["lit"], setup_app.PAPER_INK) >= 4.5  # the primary button's text

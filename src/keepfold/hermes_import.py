@@ -54,8 +54,10 @@ KNOWN_SCHEMA = 35  # persistence/sqlite/_schema_ddl.py SCHEMA_VERSION; migration
 NOT_CHATS = frozenset({"cron", "subagent", "kanban", "batch", "curator", "tool", "oneshot"})
 FILES = {"USER.md": "who you are", "MEMORY.md": "Hermes's own notes"}
 SKILL_CHARS = 20_000
-NEED = {"sessions": {"id", "source", "started_at"},
-        "messages": {"session_id", "role", "content", "timestamp"}}
+NEED = {
+    "sessions": {"id", "source", "started_at"},
+    "messages": {"session_id", "role", "content", "timestamp"},
+}
 SKIPS = ("cron, subagent or kanban run", "hidden in Hermes", "no turns of yours")
 _FRONT = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
 _HEADING = re.compile(r"^#{1,6} ", re.M)
@@ -65,8 +67,11 @@ def find(home: Path | str | None = None) -> Path:
     """The Hermes home: `home`, else where Hermes keeps it on this computer."""
     d = Path(home).expanduser() if home else hermes_home()
     if not d.is_dir():
-        raise VaultError("invalid_argument", f"Found no Hermes folder at {d}; give it with "
-                         "--home (the folder that holds memories, skills and state.db).")
+        raise VaultError(
+            "invalid_argument",
+            f"Found no Hermes folder at {d}; give it with "
+            "--home (the folder that holds memories, skills and state.db).",
+        )
     return d
 
 
@@ -79,7 +84,7 @@ def split_entries(raw: str) -> list[str]:
 def _read(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8-sig")
-    except (OSError, UnicodeDecodeError):
+    except OSError, UnicodeDecodeError:
         return ""
 
 
@@ -107,7 +112,7 @@ def _front(text: str) -> tuple[dict, str]:
         k, sep, v = ln.partition(":")
         if sep and k.strip() in ("name", "description") and not ln.startswith((" ", "\t")):
             out[k.strip()] = v.strip().strip("\"'")
-    return out, text[m.end():]
+    return out, text[m.end() :]
 
 
 def skills(home: Path) -> list[dict]:
@@ -128,6 +133,7 @@ def skills(home: Path) -> list[dict]:
 
 # ---- sessions ---------------------------------------------------------------------------------
 
+
 def _copy(home: Path, tmp: Path) -> Path:
     """state.db and its WAL (which may hold turns not in the file yet), copied: Hermes holds
     the live one open."""
@@ -136,8 +142,9 @@ def _copy(home: Path, tmp: Path) -> Path:
             try:
                 shutil.copyfile(home / name, tmp / name)
             except OSError:
-                raise VaultError("busy", "Hermes holds its database; close Hermes and try "
-                                 "again.") from None
+                raise VaultError(
+                    "busy", "Hermes holds its database; close Hermes and try again."
+                ) from None
     return tmp / DB
 
 
@@ -150,13 +157,19 @@ def _check(con: sqlite3.Connection) -> set[str]:
         row, cols = None, {}
     version = row[0] if row and isinstance(row[0], int) else None
     if version is None or any(not NEED[t] <= cols.get(t, set()) for t in NEED):
-        raise VaultError("invalid_argument", f"{DB} is not a Hermes database this Keepfold can "
-                         "read. Update Keepfold, or tell us which Hermes version you run.")
+        raise VaultError(
+            "invalid_argument",
+            f"{DB} is not a Hermes database this Keepfold can "
+            "read. Update Keepfold, or tell us which Hermes version you run.",
+        )
     if version > KNOWN_SCHEMA:
-        raise VaultError("invalid_argument", f"Your Hermes keeps its sessions in a newer format "
-                         f"(schema {version}) than this Keepfold reads (up to {KNOWN_SCHEMA}). "
-                         "Update Keepfold, then run this again. Nothing was imported from "
-                         "your sessions.")
+        raise VaultError(
+            "invalid_argument",
+            f"Your Hermes keeps its sessions in a newer format "
+            f"(schema {version}) than this Keepfold reads (up to {KNOWN_SCHEMA}). "
+            "Update Keepfold, then run this again. Nothing was imported from "
+            "your sessions.",
+        )
     return cols["sessions"]
 
 
@@ -183,13 +196,16 @@ def sessions(home: Path) -> tuple[list[tuple[str, list[tuple[str, str]]]], Count
                 con.execute("PRAGMA query_only = ON")
                 cols = _check(con)
                 want = [c for c in ("created_source", "model_config", "hidden") if c in cols]
-                rows = con.execute(f"SELECT id, source, {', '.join(want) or 'NULL'} FROM "
-                                   "sessions ORDER BY started_at, id").fetchall()
+                rows = con.execute(
+                    f"SELECT id, source, {', '.join(want) or 'NULL'} FROM "
+                    "sessions ORDER BY started_at, id"
+                ).fetchall()
                 keep = []
                 for sid, source, *rest in rows:
                     extra = dict(zip(want, rest, strict=False))
                     if {source, extra.get("created_source")} & NOT_CHATS or _delegated(
-                            extra.get("model_config")):
+                        extra.get("model_config")
+                    ):
                         skipped[SKIPS[0]] += 1
                     elif extra.get("hidden"):
                         skipped[SKIPS[1]] += 1
@@ -200,11 +216,16 @@ def sessions(home: Path) -> tuple[list[tuple[str, list[tuple[str, str]]]], Count
                 squash = " AND _compressed_summary = 0" if "_compressed_summary" in mcols else ""
                 turns: dict[str, list] = {}
                 for sid, ts, text in con.execute(
-                        "SELECT session_id, timestamp, content FROM messages WHERE role = 'user'"
-                        f"{live}{squash} ORDER BY timestamp, id"):
+                    "SELECT session_id, timestamp, content FROM messages WHERE role = 'user'"
+                    f"{live}{squash} ORDER BY timestamp, id"
+                ):
                     # seconds, as Hermes writes them; a broken stamp skips the turn, not the run
-                    if (isinstance(text, str) and text.strip() and isinstance(ts, int | float)
-                            and 0 < ts < 4e9):
+                    if (
+                        isinstance(text, str)
+                        and text.strip()
+                        and isinstance(ts, int | float)
+                        and 0 < ts < 4e9
+                    ):
                         turns.setdefault(sid, []).append((_iso(ts), text))
         except sqlite3.Error as e:
             raise VaultError("invalid_argument", f"Cannot read {DB}: {e}") from None
@@ -213,9 +234,8 @@ def sessions(home: Path) -> tuple[list[tuple[str, list[tuple[str, str]]]], Count
     return [(sid, turns[sid]) for sid in keep if sid in turns], skipped
 
 
-
-
 # ---- the records and the writer ---------------------------------------------------------------
+
 
 def _pid(name: str) -> str:
     return page_slug(f"hermes-{name}")[:81].rstrip("-.")
@@ -224,18 +244,32 @@ def _pid(name: str) -> str:
 def _records(home: Path, found: list) -> Iterator[memrec.Record]:
     """Memory entries as claims, skills as playbooks, sessions as chats (the owner's turns)."""
     for name, entry in facts(home):
-        yield memrec.Record(kind="claim", source_tool="hermes", origin="ai", text=entry,
-                            source_id=f"memories/{name}/{sources._sha(entry)[:12]}")
+        yield memrec.Record(
+            kind="claim",
+            source_tool="hermes",
+            origin="ai",
+            text=entry,
+            source_id=f"memories/{name}/{sources._sha(entry)[:12]}",
+        )
     for it in skills(home):
         title = " ".join(re.sub(r"[-_]+", " ", it["name"]).split()).capitalize() or "Hermes skill"
         yield memrec.Record(
-            kind="playbook", source_tool="hermes", origin="ai", title=title,
-            source_id=f"skills/{it['name']}", text=_HEADING.sub("### ", it["body"][:SKILL_CHARS]),
-            extra={"pid": _pid(it["name"]), "summary": it["summary"][:300]})
+            kind="playbook",
+            source_tool="hermes",
+            origin="ai",
+            title=title,
+            source_id=f"skills/{it['name']}",
+            text=_HEADING.sub("### ", it["body"][:SKILL_CHARS]),
+            extra={"pid": _pid(it["name"]), "summary": it["summary"][:300]},
+        )
     for sid, turns in found:
-        yield memrec.Record(kind="chat", source_tool="hermes", source_id=sid,
-                            source_time=turns[0][0],
-                            turns=tuple(memrec.Turn("user", t, ts) for ts, t in turns))
+        yield memrec.Record(
+            kind="chat",
+            source_tool="hermes",
+            source_id=sid,
+            source_time=turns[0][0],
+            turns=tuple(memrec.Turn("user", t, ts) for ts, t in turns),
+        )
 
 
 class _Writer(memwrite.Writer):
@@ -248,8 +282,10 @@ class _Writer(memwrite.Writer):
         # the raw text, not `text` (masked): a secret in a skill leaves the skill out
         body = f"# {rec.title}\n\n## Steps\n{rec.text}\n\n## Pitfalls\n\n## Done when\n"
         whole = f"{summary}\n{body}"
-        if not pid or memwrite._forgotten(self.tomb, rec.title, whole,
-                                          f"{self.tool}://{sid}") != whole:
+        if (
+            not pid
+            or memwrite._forgotten(self.tomb, rec.title, whole, f"{self.tool}://{sid}") != whole
+        ):
             return self.skip(rec, sid, sha, sources.FORGOTTEN)
         ik, path = self.ik(sid, sha), self.vault.path_for("note", pid)
         if path.is_file():  # never adopt a page that has no event of this tool: undo would take it
@@ -261,9 +297,13 @@ class _Writer(memwrite.Writer):
                 self.res.duplicate += 1
             return
         if not self.dry:  # a secret in the text: create_note refuses, the item counts as failed
-            self.vault.create_note("note", pid, {"title": rec.title, "kind": "note",
-                                                 "tags": [PLAYBOOK_TAG], "summary": summary}, body,
-                                                 cap=False)
+            self.vault.create_note(
+                "note",
+                pid,
+                {"title": rec.title, "kind": "note", "tags": [PLAYBOOK_TAG], "summary": summary},
+                body,
+                cap=False,
+            )
             self.done(rec, sid, sha, [self.log_add("note", pid, ik)["id"]])
             self.ledger.flush()
         self.res.landed += 1
@@ -276,10 +316,14 @@ class _Writer(memwrite.Writer):
             self.ctx = chat_import.Ctx(self.vault, self.settings)
             self.chat_ledger = chat_import._ledger(self.evlog.iter_events())
         with self.vault.job_lock(chat_import.LOCK, 0, chat_import.BUSY):
-            what = chat_import.one_chat(self.vault, self.evlog, self.ctx, self.chat_ledger,
-                                        self.tool, path, turns, self.dry)
-            ev = self._chat_event(path) if not self.dry and what in (
-                "saved", "updated", "unchanged") else []
+            what = chat_import.one_chat(
+                self.vault, self.evlog, self.ctx, self.chat_ledger, self.tool, path, turns, self.dry
+            )
+            ev = (
+                self._chat_event(path)
+                if not self.dry and what in ("saved", "updated", "unchanged")
+                else []
+            )
         if what in ("saved", "updated"):
             self.res.landed += 1
             self.res.updated += changed or what == "updated"
@@ -289,17 +333,26 @@ class _Writer(memwrite.Writer):
             self.res.duplicate += 1
             return  # no ledger row: this batch landed nothing, so its undo must not hold it out
         else:
-            why = {"forgotten": sources.FORGOTTEN, "undone": memwrite.UNDONE, "empty": SKIPS[2],
-                   "off_chat": "you turned it off (//off)",
-                   "skipped_category": "its topic is set to skip"}.get(what, what.replace("_", " "))
+            why = {
+                "forgotten": sources.FORGOTTEN,
+                "undone": memwrite.UNDONE,
+                "empty": SKIPS[2],
+                "off_chat": "you turned it off (//off)",
+                "skipped_category": "its topic is set to skip",
+            }.get(what, what.replace("_", " "))
             return self.skip(rec, sid, sha, why, store=what != "undone")
         if not self.dry:
             self.done(rec, sid, sha, ev)
             self.ledger.flush()
 
 
-def run(vault: Vault, home: Path | str | None = None, dry_run: bool = False,
-        settings=None, now: datetime | None = None) -> dict:
+def run(
+    vault: Vault,
+    home: Path | str | None = None,
+    dry_run: bool = False,
+    settings=None,
+    now: datetime | None = None,
+) -> dict:
     """Import memory, skills and sessions through the memory writer; the report
     `importers.report_line` prints, plus `playbooks` (new ones waiting for review) and `batch`
     (the id `keepfold import undo` takes). A database this Keepfold cannot read refuses the whole
@@ -320,9 +373,16 @@ def run(vault: Vault, home: Path | str | None = None, dry_run: bool = False,
     reasons = Counter(skipped)
     reasons.update(res.skipped)
     reasons.update(why for _, why in res.failed)
-    r = {"read": res.read + sum(skipped.values()), "imported": res.landed - res.updated,
-         "private": 0, "duplicate": res.duplicate + res.already, "updated": res.updated,
-         "reasons": dict(reasons), "unreadable": {}, "batch": res.batch}
+    r = {
+        "read": res.read + sum(skipped.values()),
+        "imported": res.landed - res.updated,
+        "private": 0,
+        "duplicate": res.duplicate + res.already,
+        "updated": res.updated,
+        "reasons": dict(reasons),
+        "unreadable": {},
+        "batch": res.batch,
+    }
     if playbooks:
         r["playbooks"] = playbooks
     return r
@@ -332,8 +392,10 @@ def report(r: dict, dry_run: bool = False) -> list[str]:
     """The lines to print: the report line, a note when playbooks wait, and the batch to undo."""
     out = [importers.report_line(LABEL, r) + (" (dry run: nothing written)" if dry_run else "")]
     if n := r.get("playbooks"):
-        out.append(f"{n} playbook{'s' * (n != 1)} from Hermes {'would wait' if dry_run else 'wait'}"
-                   " in Review until you confirm them.")
+        out.append(
+            f"{n} playbook{'s' * (n != 1)} from Hermes {'would wait' if dry_run else 'wait'}"
+            " in Review until you confirm them."
+        )
     if not dry_run and r["imported"] + r["updated"]:
         out.append(f"Batch {r['batch']}: undo it with `keepfold import undo {r['batch']}`.")
     return out

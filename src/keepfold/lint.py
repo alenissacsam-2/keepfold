@@ -24,10 +24,25 @@ from keepfold.vault import Vault, VaultError, _section, is_private, read_notes
 
 MAX_FINDINGS = 30
 # Order before the cut: broken links first, unlinked mentions (the noisiest) last.
-SEVERITY = ("id_clash", "sync_conflict", "missing_link", "expired_claim",
-            "contradiction", "merged_related", "orphan", "no_summary", "weak_summary",
-            "links_no_reason", "resource_no_covers", "too_specific", "stale_lesson",
-            "stale_project", "long_note", "old_fleeting", "unlinked_mention")
+SEVERITY = (
+    "id_clash",
+    "sync_conflict",
+    "missing_link",
+    "expired_claim",
+    "contradiction",
+    "merged_related",
+    "orphan",
+    "no_summary",
+    "weak_summary",
+    "links_no_reason",
+    "resource_no_covers",
+    "too_specific",
+    "stale_lesson",
+    "stale_project",
+    "long_note",
+    "old_fleeting",
+    "unlinked_mention",
+)
 KIND_CAP = {"unlinked_mention": 10, "weak_summary": 10, "too_specific": 10, "stale_lesson": 10}
 STALE_LESSON_DAYS = 90  # R82 L4: a playbook unused this long, whose cue or evidence page moved on
 # RR-26: a summary is what search and prime show; one that only restates the title, or is a
@@ -106,6 +121,7 @@ def stale_lesson(n, by_id: dict[str, list], used: dict, now: dt.datetime) -> str
     never used), or its Evidence links a page that no longer exists. A private page's name is
     never given. `by_id`: every page by id."""
     from keepfold import lesson_health, lessons
+
     sec = lessons.sections(n.body)
     own = dt.date.fromtimestamp(n.path.stat().st_mtime)
     last = used.get(n.id)
@@ -119,9 +135,12 @@ def stale_lesson(n, by_id: dict[str, list], used: dict, now: dt.datetime) -> str
                 if missing:
                     return f"its Evidence links [[{plain(ref, 60)}]], which no longer exists"
             elif not any(is_private(p) for p in hit) and any(
-                    dt.date.fromtimestamp(p.path.stat().st_mtime) > since for p in hit):
-                return (f"[[{plain(ref, 60)}]], which its {part} links, changed after the "
-                        f"playbook was last used ({since.isoformat()})")
+                dt.date.fromtimestamp(p.path.stat().st_mtime) > since for p in hit
+            ):
+                return (
+                    f"[[{plain(ref, 60)}]], which its {part} links, changed after the "
+                    f"playbook was last used ({since.isoformat()})"
+                )
     return ""
 
 
@@ -130,14 +149,18 @@ def _out_edges(fields: Mapping, body: str) -> tuple[set[str], set[str]]:
     fm = {t for k in EDGE_KEYS if k in fields for t in _edge_targets(fields[k])}
     # [[people/x]] (the people hub's form) is the person note x
     # TOKEN_RE skips fenced blocks and inline code, as Obsidian does
-    raw = (_tgt(m["t"]) for m in TOKEN_RE.finditer(body if "[[" in body else "")
-           if m["t"] is not None)  # no `[[`: no link token to scan for
+    raw = (
+        _tgt(m["t"]) for m in TOKEN_RE.finditer(body if "[[" in body else "") if m["t"] is not None
+    )  # no `[[`: no link token to scan for
     return fm, {t.removeprefix(PREFIX) for t in raw if t}
 
 
-def lint_report(vault: Vault, now: dt.datetime | None = None,
-                withheld: set[str] = frozenset(), notes: list | None = None
-                ) -> tuple[list[dict], dict]:
+def lint_report(
+    vault: Vault,
+    now: dt.datetime | None = None,
+    withheld: set[str] = frozenset(),
+    notes: list | None = None,
+) -> tuple[list[dict], dict]:
     """(findings sorted by SEVERITY, capped per KIND_CAP and at MAX_FINDINGS;
     {kind: total found} before any cut). `withheld`: bare ids of me/ pages whose claim text
     the caller may not see (mcp_server.Keepfold._withheld). `notes`: `list(read_notes(vault))`
@@ -171,8 +194,12 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
     from keepfold.prime import PLAYBOOK_TAG  # prime -> ... -> lint: circular at top level
 
     for copy, orig in sync_copies.find_visible(vault)[0]:  # never a private page's
-        add("sync_conflict", plain(copy), f"a sync conflict copy of {plain(orig)}: open both, "
-            "keep what you want in the original, delete the copy")
+        add(
+            "sync_conflict",
+            plain(copy),
+            f"a sync conflict copy of {plain(orig)}: open both, "
+            "keep what you want in the original, delete the copy",
+        )
 
     edges, inbound = {}, Counter()
     for n in notes:
@@ -185,24 +212,36 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
     mention = _mention_re(notes, merged)
     scan = _mention_scanner(mention) if mention else None
     from keepfold import lesson_health
+
     used = lesson_health.health(EventLog(vault).iter_events())  # R82 L4: last use of a playbook
-    people = [t for n in notes if n.kind == "person" and not is_private(n)
-              and len(t := str(n.fields.get("title") or "").strip()) >= 3]
+    people = [
+        t
+        for n in notes
+        if n.kind == "person"
+        and not is_private(n)
+        and len(t := str(n.fields.get("title") or "").strip()) >= 3
+    ]
     for n in notes:
         if is_private(n):
             continue
         fm, body = edges[(n.kind, n.id)]
         for t in sorted(fm | body):
             if t not in kinds_of and not t.startswith("raw/"):
-                add("missing_link", n.id, lambda t=t: f"links to [[{plain(t, 60)}]], which does "
-                    "not exist")
+                add(
+                    "missing_link",
+                    n.id,
+                    lambda t=t: f"links to [[{plain(t, 60)}]], which does not exist",
+                )
         linked = (fm | body) & kinds_of.keys()  # not `- {n.id}` over the keys: a copy of all
         linked.discard(n.id)
         if not linked and not inbound[n.id] and n.kind not in NOT_ORPHANS:
             add("orphan", n.id, "no links in or out")
         imported = n.kind == "resource" and bool(_IMPORTED_RE.search(n.body[:600]))
-        if n.kind == "resource" and not imported \
-                and not _edge_targets(n.fields.get("covers") or []):
+        if (
+            n.kind == "resource"
+            and not imported
+            and not _edge_targets(n.fields.get("covers") or [])
+        ):
             add("resource_no_covers", n.id, "covers lists no concept")
         tags = n.fields.get("tags")
         if n.kind == "note" and PLAYBOOK_TAG in (tags if isinstance(tags, list) else [tags]):
@@ -235,33 +274,62 @@ def lint_report(vault: Vault, now: dt.datetime | None = None,
             for low, (a, b) in sorted(scan(text).items()):
                 cid = mention[1].get(low)  # None if case folding differs from lower()
                 if cid and cid != n.id and cid not in fm and cid not in body:
-                    add("unlinked_mention", n.id, lambda t=text[a:b], cid=cid: (
-                        f"mentions '{plain(t, 60)}' without [[{cid}]]"))
+                    add(
+                        "unlinked_mention",
+                        n.id,
+                        lambda t=text[a:b], cid=cid: f"mentions '{plain(t, 60)}' without [[{cid}]]",
+                    )
 
     from keepfold import claims  # claims -> reflect -> lint: a top-level import is circular
 
     today = (now - DAY_ROLLOVER).date().isoformat()  # `now` is naive local time
     for r in claims.rows(vault):  # agenda 4: served no more, but never moved automatically
-        if r["status"] == "live" and (until := claims.expired(r["text"], today)) \
-                and r["page"] not in withheld and r["page"] not in private_ids:
-            add("expired_claim", f"me/{r['page']}", f"'{plain(r['text'], 60)}' is past its "
-                f"(until {until}); retire it: keepfold_patch(op='retire', target='^{r['id']}')")
+        if (
+            r["status"] == "live"
+            and (until := claims.expired(r["text"], today))
+            and r["page"] not in withheld
+            and r["page"] not in private_ids
+        ):
+            add(
+                "expired_claim",
+                f"me/{r['page']}",
+                f"'{plain(r['text'], 60)}' is past its "
+                f"(until {until}); retire it: keepfold_patch(op='retire', target='^{r['id']}')",
+            )
     live = {(r["page"], r["id"]) for r in claims.rows(vault) if r["status"] == "live"}
     for old, new, why, _ in claims.recorded_pairs(EventLog(vault).iter_events())[0].values():
         # only what events already recorded (an update_of or supersedes pair): no model call
-        if old in live and new in live and new[0] not in withheld and old[0] not in withheld \
-                and new[0] not in private_ids and old[0] not in private_ids:
-            add("contradiction", f"me/{new[0]}", f"a recorded {why} pair: two live lines on "
-                f"me/{old[0]} and me/{new[0]} may disagree; keep one or keep both")
+        if (
+            old in live
+            and new in live
+            and new[0] not in withheld
+            and old[0] not in withheld
+            and new[0] not in private_ids
+            and old[0] not in private_ids
+        ):
+            add(
+                "contradiction",
+                f"me/{new[0]}",
+                f"a recorded {why} pair: two live lines on "
+                f"me/{old[0]} and me/{new[0]} may disagree; keep one or keep both",
+            )
     from keepfold.night import nli
+
     for f in nli.pending(vault, today):  # R61 D9: the night's waiting flags, ids only (no text)
         ids = [f["a"]["page"], f["b"]["page"]]
         if not set(ids) & (withheld | private_ids):
-            add("contradiction", ids[0], f"[[{ids[0]}]] and [[{ids[1]}]] may disagree "
-                "(the night's check); open both and answer in Review")
+            add(
+                "contradiction",
+                ids[0],
+                f"[[{ids[0]}]] and [[{ids[1]}]] may disagree "
+                "(the night's check); open both and answer in Review",
+            )
     for text, since in old_fleeting(vault, now):
-        add("old_fleeting", f"inbox:{page_slug(text)}", f"fleeting since {since}; "
-            "process it into a note or drop it")
+        add(
+            "old_fleeting",
+            f"inbox:{page_slug(text)}",
+            f"fleeting since {since}; process it into a note or drop it",
+        )
     rank = {k: i for i, k in enumerate(SEVERITY)}
     out.sort(key=lambda f: rank.get(f["kind"], len(SEVERITY)))  # stable: vault order within
     return out[:MAX_FINDINGS], dict(totals)
@@ -304,16 +372,23 @@ def findability(vault: Vault, embed=None) -> list[dict]:
         probe = " ".join(chunks[1][1].split("\n", 1)[-1].split()[:PROBE_WORDS])  # no header
         hits = semantic.recall(idx, probe, embed, FINDABLE_TOP, hops=0, chats=True)
         if id not in [h["id"] for h in hits[:FINDABLE_TOP]]:
-            out.append({"kind": "not_findable", "id": id, "detail": f"'{plain(probe, 60)}' "
-                        f"from its second chunk does not find it in the top {FINDABLE_TOP}"})
+            out.append(
+                {
+                    "kind": "not_findable",
+                    "id": id,
+                    "detail": f"'{plain(probe, 60)}' "
+                    f"from its second chunk does not find it in the top {FINDABLE_TOP}",
+                }
+            )
     return out
 
 
 def not_shown(findings: list[dict], totals: Mapping[str, int]) -> str:
     """'140 more unlinked_mention, 2 more orphan' for what the cut hid; '' when nothing."""
     shown = Counter(f["kind"] for f in findings)
-    return ", ".join(f"{totals[k] - shown[k]} more {k}" for k in SEVERITY
-                     if totals.get(k, 0) > shown[k])
+    return ", ".join(
+        f"{totals[k] - shown[k]} more {k}" for k in SEVERITY if totals.get(k, 0) > shown[k]
+    )
 
 
 def _links_section(body: str) -> list[str]:
@@ -321,7 +396,7 @@ def _links_section(body: str) -> list[str]:
     lines = body.splitlines()
     for i, ln in enumerate(lines):
         if ln.strip().lower() == "## links":
-            rest = lines[i + 1:]
+            rest = lines[i + 1 :]
             end = next((j for j, x in enumerate(rest) if x.startswith("#")), len(rest))
             return [x.strip() for x in rest[:end] if x.strip()]
     return []
@@ -333,8 +408,12 @@ def _mention_re(notes, merged: set[str]):
     titles = {}
     for n in notes:
         title = " ".join(str(n.fields.get("title") or "").split())
-        if (n.kind == "concept" and len(title.split()) >= 2 and not is_private(n)
-                and n.id not in merged):
+        if (
+            n.kind == "concept"
+            and len(title.split()) >= 2
+            and not is_private(n)
+            and n.id not in merged
+        ):
             titles.setdefault(title.lower(), n.id)
     if not titles:
         return None
@@ -354,6 +433,7 @@ def _mention_scanner(mention):
 
     def slow(text):
         return {m[0].lower(): m.span() for m in rx.finditer(text)}
+
     try:
         from re._casefix import _EXTRA_CASES as partners
     except ImportError:  # not CPython's re: the partners are unknown
@@ -370,6 +450,7 @@ def _mention_scanner(mention):
         if len(low) != len(text) or (bad_rx and bad_rx.search(low)):
             return slow(text)
         return {m[0]: m.span() for m in fast.finditer(low)}
+
     return scan
 
 
@@ -387,12 +468,13 @@ def _trie_alt(words) -> str:
     def emit(node: dict) -> str:
         out = ""
         while len(node) == 1 and "" not in node:  # a run of single letters: no group
-            (ch, node), = node.items()
+            ((ch, node),) = node.items()
             out += re.escape(ch)
         kids = [re.escape(ch) + emit(sub) for ch, sub in sorted(node.items()) if ch]
         if "" in node:  # a word ends here and longer ones go on: try them first (greedy ?)
             return out + "(?:" + "|".join(kids) + ")?" if kids else out
         return out + (kids[0] if len(kids) == 1 else "(?:" + "|".join(kids) + ")")
+
     return emit(trie)
 
 
@@ -402,12 +484,16 @@ def old_fleeting(vault: Vault, now: dt.datetime) -> list[tuple[str, str]]:
     if not inbox.is_file():
         return []
     ms = (_FLEETING_RE.match(ln) for ln in inbox.read_bytes().decode("utf-8").splitlines())
-    return [(m[1], m[2]) for m in ms
-            if m and (now.date() - dt.date.fromisoformat(m[2])).days > FLEETING_DAYS]
+    return [
+        (m[1], m[2])
+        for m in ms
+        if m and (now.date() - dt.date.fromisoformat(m[2])).days > FLEETING_DAYS
+    ]
 
 
-def worth_a_look(vault: Vault, today: str, events=None, limit: int = 10, notes=None
-                 ) -> list[tuple[str, float]]:
+def worth_a_look(
+    vault: Vault, today: str, events=None, limit: int = 10, notes=None
+) -> list[tuple[str, float]]:
     """(page id, decay.forgotten) of the pages FSRS does not schedule, most worth a look again
     first. Only an ordering for review prompts (decay.py); private pages are left out. A page's
     last touch is the newer of its newest touch or change event and its file's mtime day.

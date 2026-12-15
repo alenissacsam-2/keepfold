@@ -14,7 +14,8 @@ from fsrs import Card, Rating
 from keepfold import levels
 
 _spec = importlib.util.spec_from_file_location(
-    "bench_fsrs", Path(__file__).resolve().parents[1] / "scripts" / "bench_fsrs.py")
+    "bench_fsrs", Path(__file__).resolve().parents[1] / "scripts" / "bench_fsrs.py"
+)
 bf = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(bf)
 
@@ -58,7 +59,11 @@ def test_prepare_drops_same_day_and_labels():
     assert len(history) == CARDS and len(scored) == 3 * CARDS
     # first review is history (delta_t 0), the same-day review (elapsed 0) is gone
     assert [(r[1], r[2], r[3], r[4]) for r in history[0]] == [
-        (3, 0, 1, 0), (3, 1, 2, 0), (3, 2, 3, 0), (1, 3, 4, 0)]
+        (3, 0, 1, 0),
+        (3, 1, 2, 0),
+        (3, 2, 3, 0),
+        (1, 3, 4, 0),
+    ]
     assert [history[c][j][0] for c, j in scored] == sorted(history[c][j][0] for c, j in scored)
 
 
@@ -108,10 +113,17 @@ def test_run_user_end_to_end():
 def test_rating_map_is_the_identity():
     """The script feeds public ratings 1..4 straight in; Keepfold's own day rating of one cold
     item per verdict gives the same four ratings."""
+
     def day(verdict, hints=0, confidence=None):
-        item = levels._Item(ev={"day": "2026-01-02"}, concept="c", verdict=verdict,
-                            hints=hints, confidence=confidence)
+        item = levels._Item(
+            ev={"day": "2026-01-02"},
+            concept="c",
+            verdict=verdict,
+            hints=hints,
+            confidence=confidence,
+        )
         return levels._day_rating([item], Card(card_id=1))
+
     assert day("wrong") == Rating.Again
     assert day("partial") == Rating.Hard
     assert day("correct") == Rating.Good
@@ -125,8 +137,10 @@ def test_parquet_loader(tmp_path):
     for uid in (1, 2):
         d = tmp_path / "revlogs" / f"user_id={uid}"
         d.mkdir(parents=True)
-        pq.write_table(pa.table({"card_id": ids, "rating": ratings, "elapsed_days": elapsed}),
-                       d / "data.parquet")
+        pq.write_table(
+            pa.table({"card_id": ids, "rating": ratings, "elapsed_days": elapsed}),
+            d / "data.parquet",
+        )
     assert bf.users(tmp_path, 5, 13) == [1, 2]
     uid, res = bf._load((str(tmp_path), 1))
     assert uid == 1 and res["size"] == 75

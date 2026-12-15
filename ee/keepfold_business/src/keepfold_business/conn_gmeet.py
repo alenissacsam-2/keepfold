@@ -119,11 +119,14 @@ def check(rest: dict) -> dict:
     if set(rest) - OWN:
         raise ValueError("unknown setting")
     out = conn_google.check_account(
-        {k: v for k, v in rest.items() if k in conn_google.ACCOUNT_KEYS})
+        {k: v for k, v in rest.items() if k in conn_google.ACCOUNT_KEYS}
+    )
     orgs = rest.get("organizers")
-    if (not isinstance(orgs, list) or not 1 <= len(orgs) <= 500
-            or not all(isinstance(o, str) and conn_google.EMAIL_RE.fullmatch(o.lower())
-                       for o in orgs)):
+    if (
+        not isinstance(orgs, list)
+        or not 1 <= len(orgs) <= 500
+        or not all(isinstance(o, str) and conn_google.EMAIL_RE.fullmatch(o.lower()) for o in orgs)
+    ):
         raise ValueError("organizers is a list of 1 to 500 email addresses")
     out["organizers"] = sorted({o.lower() for o in orgs})
     notes = rest.get("notes", False)
@@ -138,6 +141,7 @@ def make(cfg: dict) -> Meet:
 
 
 # ---- small parsers -------------------------------------------------------------------------------
+
 
 def _obj(raw: bytes) -> dict:
     try:
@@ -163,10 +167,11 @@ def _stamp(s) -> str:
     """A fixed-width UTC stamp, so strings compare as times; "" for anything that is not one."""
     try:
         t = datetime.fromisoformat(s)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return ""
-    return (t if t.tzinfo else t.replace(tzinfo=UTC)).astimezone(UTC).strftime(
-        "%Y-%m-%dT%H:%M:%S.%fZ")
+    return (
+        (t if t.tzinfo else t.replace(tzinfo=UTC)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    )
 
 
 def _when(stamp: str) -> datetime:
@@ -191,22 +196,36 @@ def _cursor(raw) -> dict:
         if not (isinstance(k, str) and conn.EXT_RE.fullmatch(k) and isinstance(v, dict)):
             continue
         e, n, p, t = v.get("e"), v.get("n"), v.get("p"), v.get("d")
-        ok = isinstance(e, str) and (e == "" or _stamp(e) == e) and isinstance(n, str) and (
-            n == "" or REC_RE.fullmatch(n))
+        ok = (
+            isinstance(e, str)
+            and (e == "" or _stamp(e) == e)
+            and isinstance(n, str)
+            and (n == "" or REC_RE.fullmatch(n))
+        )
         pend = {}
         for name, val in (p if isinstance(p, dict) else {}).items():
-            if (REC_RE.fullmatch(name) and isinstance(val, list) and len(val) == 2
-                    and isinstance(val[0], str) and _stamp(val[0]) == val[0]
-                    and isinstance(val[1], list)
-                    and all(isinstance(i, str) and DOC_RE.fullmatch(i) for i in val[1])):
+            if (
+                REC_RE.fullmatch(name)
+                and isinstance(val, list)
+                and len(val) == 2
+                and isinstance(val[0], str)
+                and _stamp(val[0]) == val[0]
+                and isinstance(val[1], list)
+                and all(isinstance(i, str) and DOC_RE.fullmatch(i) for i in val[1])
+            ):
                 pend[name] = val
-        out[k] = {"e": e if ok else "", "n": n if ok else "", "p": dict(list(pend.items())[
-            :MAX_PENDING]), **({"d": t} if isinstance(t, str) and TOKEN_RE.fullmatch(t) else {})}
+        out[k] = {
+            "e": e if ok else "",
+            "n": n if ok else "",
+            "p": dict(list(pend.items())[:MAX_PENDING]),
+            **({"d": t} if isinstance(t, str) and TOKEN_RE.fullmatch(t) else {}),
+        }
     pos = d.get("p")
     return {"p": pos if isinstance(pos, int) and not isinstance(pos, bool) else 0, "o": out}
 
 
 # ---- the connector ---------------------------------------------------------------------------
+
 
 class Meet:
     kind = "gmeet"
@@ -279,14 +298,21 @@ class Meet:
         if oid not in self._rec_memo:
             since = _stamp((_now(http) - self.horizon).isoformat())
             rows: dict[str, dict] = {}
-            for d in self._all(lambda q: self._meet(http, email, "conferenceRecords", q),
-                               "conferenceRecords", {"filter": f'end_time>="{since}"',
-                                                     "pageSize": LIST_PAGE}):
+            for d in self._all(
+                lambda q: self._meet(http, email, "conferenceRecords", q),
+                "conferenceRecords",
+                {"filter": f'end_time>="{since}"', "pageSize": LIST_PAGE},
+            ):
                 name, end, space = d.get("name"), _stamp(d.get("endTime")), d.get("space")
                 if isinstance(name, str) and REC_RE.fullmatch(name) and end:
-                    rows[name] = {"name": name, "end": end, "start": _stamp(d.get("startTime")),
-                                  "space": space if isinstance(space, str)
-                                  and SPACE_RE.fullmatch(space) else ""}
+                    rows[name] = {
+                        "name": name,
+                        "end": end,
+                        "start": _stamp(d.get("startTime")),
+                        "space": space
+                        if isinstance(space, str) and SPACE_RE.fullmatch(space)
+                        else "",
+                    }
             self._rec_memo[oid] = sorted(rows.values(), key=lambda r: (r["end"], r["name"]))
         return self._rec_memo[oid]
 
@@ -294,26 +320,46 @@ class Meet:
         """The Doc as the organizer sees it, or None unless it is a Google Doc, not trashed, with
         exactly one owner, the organizer. A Doc the organizer cannot read is not theirs."""
         try:
-            d = _obj(self._drive(http, email, f"files/{quote(doc, safe='')}", {
-                "supportsAllDrives": "true",
-                "fields": "id,name,mimeType,trashed,modifiedTime,webViewLink,"
-                          "owners(emailAddress)"}))
-        except (NotFound, Denied):
+            d = _obj(
+                self._drive(
+                    http,
+                    email,
+                    f"files/{quote(doc, safe='')}",
+                    {
+                        "supportsAllDrives": "true",
+                        "fields": "id,name,mimeType,trashed,modifiedTime,webViewLink,"
+                        "owners(emailAddress)",
+                    },
+                )
+            )
+        except NotFound, Denied:
             return None
         owners = d.get("owners")
-        if not (d.get("id") == doc and d.get("mimeType") == GOOGLE_DOC and d.get("trashed") is False
-                and isinstance(owners, list) and len(owners) == 1 and isinstance(owners[0], dict)
-                and _str(owners[0].get("emailAddress")).lower() == email):
+        if not (
+            d.get("id") == doc
+            and d.get("mimeType") == GOOGLE_DOC
+            and d.get("trashed") is False
+            and isinstance(owners, list)
+            and len(owners) == 1
+            and isinstance(owners[0], dict)
+            and _str(owners[0].get("emailAddress")).lower() == email
+        ):
             return None
         link = _str(d.get("webViewLink"))
-        return {"name": _str(d.get("name")), "modified": _stamp(d.get("modifiedTime")),
-                "link": link if link.startswith("https://") else ""}
+        return {
+            "name": _str(d.get("name")),
+            "modified": _stamp(d.get("modifiedTime")),
+            "link": link if link.startswith("https://") else "",
+        }
 
     def _artifacts(self, http, email: str, record: str, path: str, key: str, kind: str):
         """`(ready Doc ids, any artifact seen, any still open)` of one artifact list."""
         try:
-            rows = self._all(lambda q: self._meet(http, email, f"{record}/{path}", q), key,
-                             {"pageSize": LIST_PAGE})
+            rows = self._all(
+                lambda q: self._meet(http, email, f"{record}/{path}", q),
+                key,
+                {"pageSize": LIST_PAGE},
+            )
         except NotFound:  # a record gone, or a notes API that is not there: nothing to mirror
             return [], False, False
         docs, opened = [], False
@@ -331,7 +377,7 @@ class Meet:
             return ""
         try:
             code = _obj(self._meet(http, email, space)).get("meetingCode")
-        except (NotFound, Denied):
+        except NotFound, Denied:
             return ""
         return code if isinstance(code, str) and CODE_RE.fullmatch(code) else ""
 
@@ -343,8 +389,9 @@ class Meet:
             return done
         if (oid, row["name"]) in self._res_memo:
             return self._res_memo[oid, row["name"]]
-        found, seen, opened = self._artifacts(http, email, row["name"], "transcripts",
-                                              "transcripts", "transcript")
+        found, seen, opened = self._artifacts(
+            http, email, row["name"], "transcripts", "transcripts", "transcript"
+        )
         if self.notes:
             more = self._artifacts(http, email, row["name"], "smartNotes", "smartNotes", "notes")
             found, seen, opened = found + more[0], seen or more[1], opened or more[2]
@@ -355,8 +402,13 @@ class Meet:
         age = _now(http) - _when(row["end"])
         final = age > timedelta(days=PENDING_DAYS) or (not opened and (seen or age > GRACE))
         code = self._code(http, email, row["space"]) if docs else ""
-        entry = {"final": final, "start": row["start"], "end": row["end"], "code": code,
-                 "docs": docs}
+        entry = {
+            "final": final,
+            "start": row["start"],
+            "end": row["end"],
+            "code": code,
+            "docs": docs,
+        }
         if final:
             _FINAL.setdefault((self.cid, oid, self.notes), {})[row["name"]] = entry
         self._res_memo[oid, row["name"]] = entry
@@ -371,8 +423,17 @@ class Meet:
             try:
                 for row in self._recs(http, org):
                     e = self._resolve(http, org, row)
-                    out += [{**d, "oid": oid, "email": email, "start": e["start"], "end": e["end"],
-                             "code": e["code"]} for d in e["docs"]]
+                    out += [
+                        {
+                            **d,
+                            "oid": oid,
+                            "email": email,
+                            "start": e["start"],
+                            "end": e["end"],
+                            "code": e["code"],
+                        }
+                        for d in e["docs"]
+                    ]
             except Denied:
                 out = []
             self._org_memo[oid] = out
@@ -410,12 +471,18 @@ class Meet:
         snap = self.g.snapshot(http)
         readers: set[str] = set()
         for p in self._all(
-                lambda q: self._drive(http, info["email"], f"files/{quote(fid, safe='')}/"
-                                      "permissions", q), "permissions", {
-                    "supportsAllDrives": "true", "includePermissionsForView": "published",
-                    "pageSize": PERM_PAGE,
-                    "fields": "nextPageToken,permissions(id,type,emailAddress,domain,"
-                              "allowFileDiscovery,deleted,view,role)"}):
+            lambda q: self._drive(
+                http, info["email"], f"files/{quote(fid, safe='')}/permissions", q
+            ),
+            "permissions",
+            {
+                "supportsAllDrives": "true",
+                "includePermissionsForView": "published",
+                "pageSize": PERM_PAGE,
+                "fields": "nextPageToken,permissions(id,type,emailAddress,domain,"
+                "allowFileDiscovery,deleted,view,role)",
+            },
+        ):
             if (who := conn_gdrive.Drive._reader(self, snap, p)) is not None:  # noqa: SLF001
                 readers.add(who)
         digest = hashlib.blake2b("\0".join(sorted(readers)).encode(), digest_size=16).hexdigest()
@@ -447,8 +514,13 @@ class Meet:
     def _step(self, http, org: tuple[str, str], ost: dict, limit: int):
         out: list[conn.Change] = []
         if "d" not in ost:  # the token comes BEFORE the listing, so a change in between is replayed
-            ost["d"] = _tok(_obj(self._drive(http, org[1], "changes/startPageToken", {
-                "supportsAllDrives": "true"})).get("startPageToken"))
+            ost["d"] = _tok(
+                _obj(
+                    self._drive(
+                        http, org[1], "changes/startPageToken", {"supportsAllDrives": "true"}
+                    )
+                ).get("startPageToken")
+            )
         if not self._records_step(http, org, ost, limit, out):
             return list({c.key: c for c in out}.values()), False
         done = self._drive_step(http, org, ost, max(limit - len(out), 1), out)
@@ -487,7 +559,7 @@ class Meet:
             ost["e"], ost["n"] = row["end"], row["name"]
             if not ent["final"]:
                 pend[row["name"]] = [row["end"], [d["id"] for d in ent["docs"]]]
-        for name in sorted(pend, key=lambda n: (pend[n][0], n))[:max(len(pend) - MAX_PENDING, 0)]:
+        for name in sorted(pend, key=lambda n: (pend[n][0], n))[: max(len(pend) - MAX_PENDING, 0)]:
             del pend[name]  # shortcut: the oldest pending record is let go past 200
         return True
 
@@ -496,16 +568,31 @@ class Meet:
         email = org[1]
         mirrored = {d["id"] for d in self._org_docs(http, org)}
         try:
-            d = _obj(self._drive(http, email, "changes", {
-                "pageToken": ost["d"], "includeRemoved": "true", "supportsAllDrives": "true",
-                "pageSize": min(limit, 100),
-                "fields": "nextPageToken,newStartPageToken,changes(fileId,removed,"
-                          "file(id,trashed,modifiedTime))"}))
+            d = _obj(
+                self._drive(
+                    http,
+                    email,
+                    "changes",
+                    {
+                        "pageToken": ost["d"],
+                        "includeRemoved": "true",
+                        "supportsAllDrives": "true",
+                        "pageSize": min(limit, 100),
+                        "fields": "nextPageToken,newStartPageToken,changes(fileId,removed,"
+                        "file(id,trashed,modifiedTime))",
+                    },
+                )
+            )
         except Denied as e:
             if e.reason != "rejected":
                 raise
-            ost["d"] = _tok(_obj(self._drive(http, email, "changes/startPageToken", {
-                "supportsAllDrives": "true"})).get("startPageToken"))  # a refused token: start over
+            ost["d"] = _tok(
+                _obj(
+                    self._drive(
+                        http, email, "changes/startPageToken", {"supportsAllDrives": "true"}
+                    )
+                ).get("startPageToken")
+            )  # a refused token: start over
             return True
         rows = d.get("changes", [])
         if not isinstance(rows, list):
@@ -538,10 +625,10 @@ class Meet:
         if meta is None:
             return None
         url = f"{DRIVE_API}/files/{quote(fid, safe='')}/export?" + urlencode(
-            {"mimeType": "text/plain"})
+            {"mimeType": "text/plain"}
+        )
         try:
-            raw = self.g.request(http, url, scopes=conn_google.DRIVE_READ,
-                                 subject=info["email"])[2]
+            raw = self.g.request(http, url, scopes=conn_google.DRIVE_READ, subject=info["email"])[2]
         except Denied:  # the Doc reads (`_verify`), so only its export is refused (too big)
             return None
         except Transient as e:
@@ -551,8 +638,17 @@ class Meet:
         head = [f"Meeting code: {info['code']}"] if info["code"] else []
         head += [f"Started: {info['start']}", f"Ended: {info['end']}", ""]
         body = "\n".join(head) + raw.decode("utf-8", "replace").lstrip("﻿")
-        return conn.ItemText(key, key, info["kind"], meta["name"] or fid, body, meta["link"], "",
-                             "external", meta["modified"])
+        return conn.ItemText(
+            key,
+            key,
+            info["kind"],
+            meta["name"] or fid,
+            body,
+            meta["link"],
+            "",
+            "external",
+            meta["modified"],
+        )
 
 
 conn.register("gmeet", check, make)

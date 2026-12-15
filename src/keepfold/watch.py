@@ -33,8 +33,11 @@ from keepfold.vault import Vault, VaultError
 
 WATCHED, FILES = ".keepfold/watched.json", ".keepfold/watch-files.json"
 SOURCES = ("docs", "notes", "repos", "calendar", "zotero")
-SUFFIXES = {"docs": more_sources.DOC_SUFFIXES + importers.NOTE_SUFFIXES,
-            "notes": importers.NOTE_SUFFIXES, "calendar": (".ics",)}
+SUFFIXES = {
+    "docs": more_sources.DOC_SUFFIXES + importers.NOTE_SUFFIXES,
+    "notes": importers.NOTE_SUFFIXES,
+    "calendar": (".ics",),
+}
 PER_PASS = 200  # new or changed files (repos, Zotero items) read per folder per pass
 MAX_LISTED = 100_000  # files of its kinds listed per folder per pass
 # hidden, system, offline, and the cloud placeholders that download when read (recall on open
@@ -46,15 +49,20 @@ GONE = "Not found; kept, and checked again on the next pass."
 def _json(vault: Vault, rel: str, empty):
     try:
         d = json.loads((vault.root / rel).read_text("utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return empty
     return d if isinstance(d, type(empty)) else empty
 
 
 def watched(vault: Vault) -> list[dict]:
-    return [w for w in _json(vault, WATCHED, []) if isinstance(w, dict)
-            and isinstance(w.get("path"), str) and w.get("source") in SOURCES
-            and w.get("tier") in {a.value for a in sources.Audience}]
+    return [
+        w
+        for w in _json(vault, WATCHED, [])
+        if isinstance(w, dict)
+        and isinstance(w.get("path"), str)
+        and w.get("source") in SOURCES
+        and w.get("tier") in {a.value for a in sources.Audience}
+    ]
 
 
 def _write(vault: Vault, rel: str, data) -> None:
@@ -75,20 +83,25 @@ def _folder(vault: Vault, path, source: str) -> Path:
     """The folder a watch reads: absolute, resolved, there, and not the vault or inside it."""
     if source == "zotero":
         from keepfold import zotero
+
         folder = zotero.find(path).resolve()
     else:
         p = Path(str(path or "").strip().strip("\"'")).expanduser()
         if not p.is_absolute():
-            raise VaultError("invalid_argument", "Give the folder's full path, such as "
-                             "C:\\Users\\you\\Documents\\Papers.")
+            raise VaultError(
+                "invalid_argument",
+                "Give the folder's full path, such as C:\\Users\\you\\Documents\\Papers.",
+            )
         folder = p.resolve()
         if source == "calendar" and folder.suffix.lower() == ".ics" and folder.is_file():
             folder = folder.parent  # one exported calendar: its folder's .ics files are read
         if not folder.is_dir():
             raise VaultError("invalid_argument", f"{folder} is not a folder.")
     if _under(folder, _norm(vault.root.resolve())):
-        raise VaultError("invalid_argument", "That is your vault, or a folder inside it: Keepfold "
-                         "has it already.")
+        raise VaultError(
+            "invalid_argument",
+            "That is your vault, or a folder inside it: Keepfold has it already.",
+        )
     return folder
 
 
@@ -96,21 +109,29 @@ def _source(source: str, folder: Path, todo: list) -> sources.Source:
     """The import of `todo` (walked entries) from `folder`, as `keepfold import` would make it."""
     if source == "zotero":
         from keepfold import zotero
+
         return zotero.source(folder, todo)
     if source == "docs":  # keyed by the watched folder and its path in it (`updates`): a
         src = more_sources.docs_source(folder, files=todo)  # changed document rewrites its page
         at = f"docs {_norm(folder)} "
-        return replace(src, items=lambda: (
-            # a document's origin is its full path, a .md/.txt note's its name in the folder
-            replace(it, key=at + Path(folder, it.origin).relative_to(folder).as_posix())
-            if isinstance(it, sources.Item) else it for it in src.items()))
-    return {"notes": partial(importers.notes_source, files=todo),
-            "repos": partial(more_sources.repos_source, repos=todo),
-            "calendar": partial(importers.calendar_source, files=todo)}[source](folder)
+        return replace(
+            src,
+            items=lambda: (
+                # a document's origin is its full path, a .md/.txt note's its name in the folder
+                replace(it, key=at + Path(folder, it.origin).relative_to(folder).as_posix())
+                if isinstance(it, sources.Item)
+                else it
+                for it in src.items()
+            ),
+        )
+    return {
+        "notes": partial(importers.notes_source, files=todo),
+        "repos": partial(more_sources.repos_source, repos=todo),
+        "calendar": partial(importers.calendar_source, files=todo),
+    }[source](folder)
 
 
-def add(vault: Vault, path, source: str = "docs", tier: str | None = None,
-        said=None) -> dict:
+def add(vault: Vault, path, source: str = "docs", tier: str | None = None, said=None) -> dict:
     """Watch `path` (for Zotero, None finds the library) as `source` at `tier` (a CLI word or
     an Audience value; None: the source's last choice, else its default). A given tier is
     remembered for the source and a stricter one reaches its earlier pages (sources.pick_tier;
@@ -123,8 +144,9 @@ def add(vault: Vault, path, source: str = "docs", tier: str | None = None,
         except ValueError as e:
             raise VaultError("invalid_argument", str(e)) from None
     folder = _folder(vault, path, source)
-    t, _ = sources.pick_tier(vault, _source(source, folder, []), tier, save=tier is not None,
-                             said=said)
+    t, _ = sources.pick_tier(
+        vault, _source(source, folder, []), tier, save=tier is not None, said=said
+    )
     entry = {"path": str(folder), "source": source, "tier": t.value}
     with vault.lock():
         rows = watched(vault)
@@ -160,6 +182,7 @@ def _there(w: dict) -> bool:
     p = Path(w["path"])
     if w["source"] == "zotero":
         from keepfold import zotero
+
         return (p / zotero.DB).is_file()
     return p.is_dir()
 
@@ -168,8 +191,10 @@ def listing(vault: Vault) -> dict:
     """The app's rows: each watch with `missing`, and `tiers` (source -> its last tier choice,
     else the default) for the add form."""
     last = sources.remembered(vault)
-    return {"rows": [{**w, "missing": not _there(w)} for w in watched(vault)],
-            "tiers": {s: last.get(s, sources.Audience.CLOUD).value for s in SOURCES}}
+    return {
+        "rows": [{**w, "missing": not _there(w)} for w in watched(vault)],
+        "tiers": {s: last.get(s, sources.Audience.CLOUD).value for s in SOURCES},
+    }
 
 
 def _skip(name: str, st) -> bool:
@@ -203,8 +228,13 @@ def walk(folder: Path, vault_root: str, suffixes: tuple[str, ...]) -> tuple[dict
                         return out, False
                     rel = e.path[cut:].replace(os.sep, "/")
                     # its own byte budget: a pass reads up to PER_PASS whole files
-                    read = partial(importers._read, rel, st.st_size, partial(open, e.path, "rb"),
-                                   [importers.MAX_TOTAL])
+                    read = partial(
+                        importers._read,
+                        rel,
+                        st.st_size,
+                        partial(open, e.path, "rb"),
+                        [importers.MAX_TOTAL],
+                    )
                     out[rel] = ([st.st_mtime_ns, st.st_size], (rel, st.st_size, st.st_mtime, read))
             except OSError:
                 whole = False
@@ -217,11 +247,12 @@ def _repos(folder: Path, vault_root: str) -> tuple[dict, bool]:
     out = {}
     for repo in more_sources.find_repos(folder):
         rel = repo.relative_to(folder)
-        steps = [folder.joinpath(*rel.parts[:i + 1]) for i in range(len(rel.parts))]
+        steps = [folder.joinpath(*rel.parts[: i + 1]) for i in range(len(rel.parts))]
         try:
             if _under(repo, vault_root) or any(
-                    os.path.islink(p) or os.path.isjunction(p) or _skip(p.name, p.lstat())
-                    for p in steps):
+                os.path.islink(p) or os.path.isjunction(p) or _skip(p.name, p.lstat())
+                for p in steps
+            ):
                 continue
         except OSError:
             continue
@@ -248,6 +279,7 @@ def _pass(vault: Vault, w: dict, old: dict) -> dict:
     vroot = _norm(vault.root.resolve())
     if source == "zotero":
         from keepfold import zotero
+
         quick = zotero.stat(folder)
         if quick is not None and old.get("") == quick:
             return out  # the database is as last time: nothing is copied
@@ -264,10 +296,12 @@ def _pass(vault: Vault, w: dict, old: dict) -> dict:
         src = _source(source, folder, [entries[k][1] for k in batch])
         r = sources.run(vault, src, sources.Audience(w["tier"]))
         r.pop("gone", None)  # a pass reads the changed files only: the others are not gone
-        out.update(read=len(batch), left=len(todo) - len(batch),
-                   line=importers.report_line(src.label, r)
-                   + (f"; {len(todo) - len(batch):,} more on the next pass" if todo[PER_PASS:]
-                      else ""))
+        out.update(
+            read=len(batch),
+            left=len(todo) - len(batch),
+            line=importers.report_line(src.label, r)
+            + (f"; {len(todo) - len(batch):,} more on the next pass" if todo[PER_PASS:] else ""),
+        )
     files.update({k: entries[k][0] for k in batch})
     if quick is not None and not todo[PER_PASS:]:  # all read: the next pass checks the stat
         files[""] = quick

@@ -11,6 +11,7 @@ match; at most `max_items` calls (default 500) per run. `audit` appends one coun
 run to `<vault>/.keepfold/cloud-log.jsonl`. Who may reach this runner is decided only by
 `browse_serve.runner_for`; localllm keeps its loopback-only guarantee.
 """
+
 from __future__ import annotations
 
 import ipaddress
@@ -46,11 +47,14 @@ _ENV_NAME = re.compile(r"[A-Z][A-Z0-9_]{1,63}")
 def check_env_name(name) -> str:
     """Return `name` when it can name an API key variable (capitals, ending in _KEY, _TOKEN or
     _API_KEY); raise ValueError otherwise."""
-    if not (isinstance(name, str) and _ENV_NAME.fullmatch(name)
-            and name.endswith(("_KEY", "_TOKEN"))):
-        raise ValueError("api_key_env is the NAME of the variable that holds your key: capitals, "
-                         "ending in _KEY, _TOKEN or _API_KEY, such as OPENAI_API_KEY. Never "
-                         "paste the key itself here.")
+    if not (
+        isinstance(name, str) and _ENV_NAME.fullmatch(name) and name.endswith(("_KEY", "_TOKEN"))
+    ):
+        raise ValueError(
+            "api_key_env is the NAME of the variable that holds your key: capitals, "
+            "ending in _KEY, _TOKEN or _API_KEY, such as OPENAI_API_KEY. Never "
+            "paste the key itself here."
+        )
     return name
 
 
@@ -89,8 +93,10 @@ def _public(url: str) -> None:
         except OSError:
             return
     if any(egress.denied(a, public_only=True) for a in addrs):
-        raise ValueError(_REFUSED + "; this host is on a private or local address (set "
-                         "cloudllm: {local_server: true} if that is on purpose)")
+        raise ValueError(
+            _REFUSED + "; this host is on a private or local address (set "
+            "cloudllm: {local_server: true} if that is on purpose)"
+        )
 
 
 @dataclass
@@ -122,11 +128,15 @@ class CloudRunner(localllm.Runner):
             raise ValueError(_REFUSED)
         if not self.local_server:
             _public(_check(url))
-        req = urllib.request.Request(_check(url), data=json.dumps(body).encode(), headers={
-            "Content-Type": "application/json", "Authorization": f"Bearer {self.key}"})
+        req = urllib.request.Request(
+            _check(url),
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.key}"},
+        )
         # the one host the person configured; link-local stays refused even for a local server
-        req.policy = egress.Policy(public_only=not self.local_server,
-                                   hosts=(urlsplit(self.base).hostname or "",))
+        req.policy = egress.Policy(
+            public_only=not self.local_server, hosts=(urlsplit(self.base).hostname or "",)
+        )
         with _OPENER.open(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8", "replace"))
 
@@ -138,13 +148,17 @@ def find(config: dict | None = None) -> CloudRunner | None:
     auto = config is None
     if config is None:
         from keepfold.taint import config as load_config
+
         config = load_config()
     c = config.get("cloudllm") if isinstance(config, dict) else None
     if not isinstance(c, dict) or taint.local_model_only():  # local model only: no cloud model
         return None
     provider = str(c.get("provider") or "custom").strip().lower()
-    base, model, env = c.get("base_url") or PRESETS.get(provider), c.get("model"), \
-        c.get("api_key_env")
+    base, model, env = (
+        c.get("base_url") or PRESETS.get(provider),
+        c.get("model"),
+        c.get("api_key_env"),
+    )
     try:
         key = os.environ.get(check_env_name(env), "").strip()
     except ValueError:
@@ -160,16 +174,29 @@ def find(config: dict | None = None) -> CloudRunner | None:
     n = n if isinstance(n, int) and not isinstance(n, bool) and n > 0 else MAX_ITEMS
     if auto and not egress.allowed("cloudllm.py", stamp=True):  # the run it starts is its last run
         return None
-    return CloudRunner("openai", base.rstrip("/"), model.strip(), provider=provider, key=key,
-                       max_items=n, local_server=c.get("local_server") is True)
+    return CloudRunner(
+        "openai",
+        base.rstrip("/"),
+        model.strip(),
+        provider=provider,
+        key=key,
+        max_items=n,
+        local_server=c.get("local_server") is True,
+    )
 
 
 def audit(vault: Vault, runner: CloudRunner) -> None:
     """One counts-only line for this run: time, provider, model, requests, characters sent."""
-    line = json.dumps({"ts": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                       "provider": runner.provider, "model": runner.model,
-                       "items": runner.items, "chars": runner.chars,
-                       "skipped": runner.skipped})
+    line = json.dumps(
+        {
+            "ts": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "provider": runner.provider,
+            "model": runner.model,
+            "items": runner.items,
+            "chars": runner.chars,
+            "skipped": runner.skipped,
+        }
+    )
     path = vault.root / LOG
     with vault.lock():
         old = path.read_text(encoding="utf-8") if path.is_file() else ""

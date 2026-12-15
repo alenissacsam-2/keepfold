@@ -25,8 +25,10 @@ ADAPTER_VERSION = "1"
 _LINE_END = re.compile(r"\r\n|\r|\n")
 _BULLET = re.compile(r"(?:[-*•+]|[0-9]+[.)]) ")
 _D = r"([0-9]{4}-[0-9]{2}-[0-9]{2})"
-_DATE_FORMS = tuple(re.compile(p) for p in (
-    rf"\[{_D}\]", rf"\({_D}\)", rf"{_D}:", rf"{_D}\s+[-–—](?=\s|$)", rf"{_D}(?=\s|$)"))
+_DATE_FORMS = tuple(
+    re.compile(p)
+    for p in (rf"\[{_D}\]", rf"\({_D}\)", rf"{_D}:", rf"{_D}\s+[-–—](?=\s|$)", rf"{_D}(?=\s|$)")
+)
 
 
 def _tool(tool: object) -> str:
@@ -38,7 +40,7 @@ def _split_date(s: str) -> tuple[str | None, str]:
     for form in _DATE_FORMS:
         if m := form.match(s):
             try:
-                return date.fromisoformat(m.group(1)).isoformat(), s[m.end():].strip()
+                return date.fromisoformat(m.group(1)).isoformat(), s[m.end() :].strip()
             except ValueError:
                 return None, s
     return None, s
@@ -63,7 +65,7 @@ def _items(lines: list[str], tool: str, rep: memrec.Report) -> Iterator[tuple[in
             yield n, "fence"
             continue
         bullet = _BULLET.match(s)
-        when, text = _split_date(s[bullet.end():] if bullet else s)
+        when, text = _split_date(s[bullet.end() :] if bullet else s)
         if not (in_fence or bullet or when):
             yield n, "not an entry"
             continue
@@ -76,15 +78,22 @@ def _items(lines: list[str], tool: str, rep: memrec.Report) -> Iterator[tuple[in
             yield n, "duplicate"
             continue
         seen.add(sid)
-        item: dict[str, Any] = {"kind": "claim", "source_tool": tool, "source_id": sid,
-                                "text": text, "origin": "ai", "note": f"pasted from {tool}"}
+        item: dict[str, Any] = {
+            "kind": "claim",
+            "source_tool": tool,
+            "source_id": sid,
+            "text": text,
+            "origin": "ai",
+            "note": f"pasted from {tool}",
+        }
         if when:
             item["source_time"], item["time_source"] = when, "created"
         yield n, item
 
 
-def read(path: str | Path, report: memrec.Report | None = None, *,
-         tool: str = "paste") -> Iterator[memrec.Record]:
+def read(
+    path: str | Path, report: memrec.Report | None = None, *, tool: str = "paste"
+) -> Iterator[memrec.Record]:
     """Records from a pasted memory list. Never raises on content; a missing file raises OSError."""
     rep = report if report is not None else memrec.Report()
     p = Path(path)
@@ -102,5 +111,7 @@ def manifest(path: str | Path, *, tool: str = "paste") -> dict[str, Any]:
     recs = list(read(path, tool=tool))
     dated = sum(1 for r in recs if r.source_time)
     return memrec.Manifest(
-        source_tool=_tool(tool), adapter_version=ADAPTER_VERSION,
-        counts={"claim": len(recs), "dated": dated, "undated": len(recs) - dated}).to_dict()
+        source_tool=_tool(tool),
+        adapter_version=ADAPTER_VERSION,
+        counts={"claim": len(recs), "dated": dated, "undated": len(recs) - dated},
+    ).to_dict()

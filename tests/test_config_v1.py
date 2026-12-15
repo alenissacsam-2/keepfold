@@ -72,7 +72,9 @@ def test_restore_only_when_broken(app, home):  # noqa: F811
     p.write_text(BROKEN, encoding="utf-8")
     row = call(app, "GET", "/api/status")[1]["rows"][0]
     assert row["id"] == "config" and row["fix"] == {
-        "post": restore, "label": "Restore the last good copy"}
+        "post": restore,
+        "label": "Restore the last good copy",
+    }
     assert p.read_text(encoding="utf-8") == BROKEN  # nothing restores itself
     code, js, raw, _ = call(app, "POST", restore, {})
     assert code == 200 and js["ok"] and SECRET.encode() not in raw
@@ -94,8 +96,17 @@ def test_unknown_key_warns(home):
     p = cfg(home)
     p.write_text("vault: V\nexclude: [x]\nlocalllm: {model: m}\nversion: 1\n", encoding="utf-8")
     assert doctor.check_exclude()[0] == "PASS"
-    assert {"vault", "exclude", "app", "browse", "git", "localllm", "chat", "cloudllm",
-            "version"} <= taint._known_keys()  # read from the code
+    assert {
+        "vault",
+        "exclude",
+        "app",
+        "browse",
+        "git",
+        "localllm",
+        "chat",
+        "cloudllm",
+        "version",
+    } <= taint._known_keys()  # read from the code
     p.write_text("vault: V\nexlcude: [x]\n", encoding="utf-8")
     state, label, value, fix = doctor.check_exclude()
     assert (state, label) == ("WARN", "Excluded folders") and "exlcude" in value
@@ -114,9 +125,13 @@ def test_broken_config_with_a_secret_never_logged(app, home, caplog, capsys):  #
             with pytest.raises(VaultError) as e:
                 f()
             seen.append(str(e.value))
-        seen += [str(taint.config_error()), json.dumps(doctor.check_exclude()),
-                 str(taint.excluded(home)), json.dumps(call(app, "GET", "/api/status")[1]),
-                 call(app, "POST", "/api/config/restore", {})[2].decode()]
+        seen += [
+            str(taint.config_error()),
+            json.dumps(doctor.check_exclude()),
+            str(taint.excluded(home)),
+            json.dumps(call(app, "GET", "/api/status")[1]),
+            call(app, "POST", "/api/config/restore", {})[2].decode(),
+        ]
         assert taint.unknown_keys() == []
     out = capsys.readouterr()
     assert "line 3" in seen[0] and "ScannerError" in seen[0]  # the place, never the text

@@ -108,5 +108,9 @@ course: कोर्स കോഴ്സ്
 """
 
 # normalised script spelling -> its English word
-LOAN = {normalize_for_search(s): en for line in _LIST.strip().splitlines()
-        for en, spellings in [line.split(": ")] for s in spellings.split()}
+LOAN = {
+    normalize_for_search(s): en
+    for line in _LIST.strip().splitlines()
+    for en, spellings in [line.split(": ")]
+    for s in spellings.split()
+}

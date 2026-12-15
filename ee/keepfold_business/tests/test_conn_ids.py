@@ -51,13 +51,18 @@ def records(root, action="connector.map"):
 
 # ---- the caller's principals ---------------------------------------------------------------------
 
+
 def test_principals_are_star_user_ids_and_the_email_domain(st):
     a = st.users["a"]
     assert conn_ids.caller_principals(st, "eng", a) == {"*"}  # nobody mapped: public only
     st.conn_ids_set("eng", "42", a, "admin", "t")
     st.conn_ids_set("eng", "43", a, "email", "t")
     assert conn_ids.caller_principals(st, "eng", a) == {
-        "*", "c:eng:u:42", "c:eng:u:43", "c:eng:d:firm.test"}
+        "*",
+        "c:eng:u:42",
+        "c:eng:u:43",
+        "c:eng:d:firm.test",
+    }
     assert conn_ids.caller_principals(st, "eng", st.users["b"]) == {"*"}
 
 
@@ -103,12 +108,14 @@ def test_google_sign_in_maps_without_a_row(st):
 
 # ---- sources and order ---------------------------------------------------------------------------
 
+
 def test_an_admin_mapping_survives_an_email_one_and_an_idp_one(st):
     a, b = st.users["a"], st.users["b"]
     conn_ids.admin_map(st.root, st, "cli", "cli", "eng", a, ext="42")
     gen = st.gen()
-    n = conn_ids.apply_identities(st.root, st, "eng", [("42", "email", "b@firm.test"),
-                                                       ("42", "idp", "b@firm.test")])
+    n = conn_ids.apply_identities(
+        st.root, st, "eng", [("42", "email", "b@firm.test"), ("42", "idp", "b@firm.test")]
+    )
     assert maps(st) == {"42": (a, "admin")} and st.gen() == gen and n["added"] == 0
     conn_ids.admin_map(st.root, st, "cli", "cli", "eng", b, ext="42")  # admin may change admin
     assert maps(st) == {"42": (b, "admin")}
@@ -126,8 +133,9 @@ def test_idp_beats_email_and_email_never_replaces_idp(st):
 
 def test_idp_and_email_in_one_pass_use_the_stronger_source(st):
     b = st.users["b"]
-    conn_ids.apply_identities(st.root, st, "eng", [("5", "email", "a@firm.test"),
-                                                   ("5", "idp", "b@firm.test")])
+    conn_ids.apply_identities(
+        st.root, st, "eng", [("5", "email", "a@firm.test"), ("5", "idp", "b@firm.test")]
+    )
     assert maps(st) == {"5": (b, "idp")}
 
 
@@ -136,21 +144,32 @@ def test_a_repeat_pass_changes_nothing_and_bumps_nothing(st):
     conn_ids.apply_identities(st.root, st, "eng", entries)
     gen, n_audit = st.gen(), len(records(st.root))
     assert conn_ids.apply_identities(st.root, st, "eng", entries) == {
-        "added": 0, "changed": 0, "ambiguous": 0}
+        "added": 0,
+        "changed": 0,
+        "ambiguous": 0,
+    }
     assert st.gen() == gen and len(records(st.root)) == n_audit
 
 
 def test_one_user_may_hold_several_upstream_ids(st):
     a = st.users["a"]
-    conn_ids.apply_identities(st.root, st, "eng", [("1", "email", "a@firm.test"),
-                                                   ("2", "email", "a@firm.test")])
+    conn_ids.apply_identities(
+        st.root, st, "eng", [("1", "email", "a@firm.test"), ("2", "email", "a@firm.test")]
+    )
     assert maps(st) == {"1": (a, "email"), "2": (a, "email")}
 
 
 def test_missing_maps_to_nobody(st):
-    conn_ids.apply_identities(st.root, st, "eng", [("1", "email", "stranger@elsewhere.test"),
-                                                   ("2", "email", "not-an-email"),
-                                                   ("3", "bogus", "a@firm.test")])
+    conn_ids.apply_identities(
+        st.root,
+        st,
+        "eng",
+        [
+            ("1", "email", "stranger@elsewhere.test"),
+            ("2", "email", "not-an-email"),
+            ("3", "bogus", "a@firm.test"),
+        ],
+    )
     assert maps(st) == {}
 
 
@@ -161,23 +180,35 @@ def test_only_an_active_user_matches_by_email(st):
 
 
 def test_bad_entries_are_skipped_not_fatal(st):
-    n = conn_ids.apply_identities(st.root, st, "eng", [
-        ("bad ext", "email", "a@firm.test"), (5, "email", "a@firm.test"),
-        ("6", "email", "a@firm.test" + "x" * 400), ("7", "email", None),
-        ("8", "email", "b@firm.test")])
+    n = conn_ids.apply_identities(
+        st.root,
+        st,
+        "eng",
+        [
+            ("bad ext", "email", "a@firm.test"),
+            (5, "email", "a@firm.test"),
+            ("6", "email", "a@firm.test" + "x" * 400),
+            ("7", "email", None),
+            ("8", "email", "b@firm.test"),
+        ],
+    )
     assert maps(st) == {"8": (st.users["b"], "email")} and n["added"] == 1
 
 
 def test_an_unknown_connector_changes_nothing(st):
-    assert conn_ids.apply_identities(st.root, st, "nope", [("1", "email", "a@firm.test")])[
-        "added"] == 0
+    assert (
+        conn_ids.apply_identities(st.root, st, "nope", [("1", "email", "a@firm.test")])["added"]
+        == 0
+    )
 
 
 # ---- ambiguity -----------------------------------------------------------------------------------
 
+
 def test_two_users_claiming_one_id_write_nothing_and_are_audited(st):
-    conn_ids.apply_identities(st.root, st, "eng", [("9", "idp", "a@firm.test"),
-                                                   ("9", "idp", "b@firm.test")])
+    conn_ids.apply_identities(
+        st.root, st, "eng", [("9", "idp", "a@firm.test"), ("9", "idp", "b@firm.test")]
+    )
     assert maps(st) == {}
     (r,) = records(st.root)
     assert r["meta"] == {"connector": "eng", "change": "ambiguous", "how": "idp", "ext": "9"}
@@ -186,20 +217,25 @@ def test_two_users_claiming_one_id_write_nothing_and_are_audited(st):
 def test_ambiguity_leaves_an_existing_mapping_alone(st):
     a = st.users["a"]
     conn_ids.admin_map(st.root, st, "cli", "cli", "eng", a, ext="9")
-    conn_ids.apply_identities(st.root, st, "eng", [("9", "idp", "b@firm.test"),
-                                                   ("9", "idp", "c@firm.test")])
+    conn_ids.apply_identities(
+        st.root, st, "eng", [("9", "idp", "b@firm.test"), ("9", "idp", "c@firm.test")]
+    )
     assert maps(st) == {"9": (a, "admin")}
 
 
 def test_the_stronger_tier_decides_ambiguity(st):
     b = st.users["b"]
-    conn_ids.apply_identities(st.root, st, "eng", [("9", "idp", "b@firm.test"),
-                                                   ("9", "email", "a@firm.test"),
-                                                   ("9", "email", "c@firm.test")])
+    conn_ids.apply_identities(
+        st.root,
+        st,
+        "eng",
+        [("9", "idp", "b@firm.test"), ("9", "email", "a@firm.test"), ("9", "email", "c@firm.test")],
+    )
     assert maps(st) == {"9": (b, "idp")}
 
 
 # ---- login: an admin maps by login, resolved to the id at the next sync -------------
+
 
 def test_an_admin_login_becomes_the_numeric_id_and_survives_a_rename(st):
     a = st.users["a"]
@@ -208,8 +244,9 @@ def test_an_admin_login_becomes_the_numeric_id_and_survives_a_rename(st):
     n = conn_ids.apply_identities(st.root, st, "eng", [("42", "login", "Alice")])
     assert maps(st) == {"42": (a, "admin")} and n["changed"] == 1
     # the login is renamed, then re-used by a stranger: the mapping follows the immutable id
-    conn_ids.apply_identities(st.root, st, "eng", [("42", "login", "alice2"),
-                                                   ("99", "login", "alice")])
+    conn_ids.apply_identities(
+        st.root, st, "eng", [("42", "login", "alice2"), ("99", "login", "alice")]
+    )
     assert maps(st) == {"42": (a, "admin")}
     assert conn_ids.caller_principals(st, "eng", a) >= {"c:eng:u:42"}
     assert "c:eng:u:99" not in conn_ids.caller_principals(st, "eng", a)
@@ -217,8 +254,9 @@ def test_an_admin_login_becomes_the_numeric_id_and_survives_a_rename(st):
 
 def test_a_login_two_ids_claim_stays_pending(st):
     conn_ids.admin_map(st.root, st, "cli", "cli", "eng", st.users["a"], login="alice")
-    conn_ids.apply_identities(st.root, st, "eng", [("1", "login", "alice"),
-                                                   ("2", "login", "alice")])
+    conn_ids.apply_identities(
+        st.root, st, "eng", [("1", "login", "alice"), ("2", "login", "alice")]
+    )
     assert list(maps(st)) == ["login:alice"]
 
 
@@ -231,6 +269,7 @@ def test_a_login_that_meets_another_admin_choice_is_dropped_and_audited(st):
 
 
 # ---- policy_gen and audit ------------------------------------------------------------------------
+
 
 def test_every_change_bumps_policy_gen_and_audits_ids_only(st):
     a = st.users["a"]
@@ -256,8 +295,18 @@ def test_admin_map_twice_is_a_no_op(st):
     assert st.gen() == g and len(records(st.root)) == k
 
 
-@pytest.mark.parametrize("kw", [{}, {"ext": "1", "login": "x"}, {"ext": "a:b"}, {"ext": ""},
-                                {"login": "has space"}, {"login": ""}, {"ext": 5}])
+@pytest.mark.parametrize(
+    "kw",
+    [
+        {},
+        {"ext": "1", "login": "x"},
+        {"ext": "a:b"},
+        {"ext": ""},
+        {"login": "has space"},
+        {"login": ""},
+        {"ext": 5},
+    ],
+)
 def test_admin_map_refuses_bad_keys(st, kw):
     with pytest.raises(ValueError):
         conn_ids.admin_map(st.root, st, "cli", "cli", "eng", st.users["a"], **kw)
@@ -281,6 +330,7 @@ def test_removing_a_user_drops_their_mappings(st):
 
 # ---- the admin route -----------------------------------------------------------------------------
 
+
 def test_the_route_refuses_the_anonymous_and_a_member(w):
     for method, path in (("GET", "?id=eng"), ("POST", ""), ("POST", "/remove")):
         assert call(w, None, method, A + path).status_code == 401
@@ -289,15 +339,28 @@ def test_the_route_refuses_the_anonymous_and_a_member(w):
 
 def test_a_post_needs_csrf_and_a_same_origin_like_the_other_admin_routes(w):
     import json
+
     s = w.web["admin"]
     for path in ("", "/remove"):
-        for headers in ({"Origin": "https://team.test", "Content-Type": "application/json"},
-                        {"Origin": "https://team.test", "Content-Type": "application/json",
-                         "X-Keepfold-CSRF": "wrong"},
-                        {"Origin": "https://evil.test", "Content-Type": "application/json",
-                         "X-Keepfold-CSRF": s["csrf"]}):
-            r = w.client.post(A + path, headers=headers, cookies={"kf_session": s["cookie"]},
-                              content=json.dumps({"id": "eng", "ext": "1", "user": w.ids["a"]}))
+        for headers in (
+            {"Origin": "https://team.test", "Content-Type": "application/json"},
+            {
+                "Origin": "https://team.test",
+                "Content-Type": "application/json",
+                "X-Keepfold-CSRF": "wrong",
+            },
+            {
+                "Origin": "https://evil.test",
+                "Content-Type": "application/json",
+                "X-Keepfold-CSRF": s["csrf"],
+            },
+        ):
+            r = w.client.post(
+                A + path,
+                headers=headers,
+                cookies={"kf_session": s["cookie"]},
+                content=json.dumps({"id": "eng", "ext": "1", "user": w.ids["a"]}),
+            )
             assert r.status_code == 403
     assert Store(w.root).conn_ids_list() == []
 
@@ -305,21 +368,33 @@ def test_a_post_needs_csrf_and_a_same_origin_like_the_other_admin_routes(w):
 def test_the_route_maps_lists_and_unmaps(w):
     r = call(w, "admin", "POST", A, {"id": "eng", "ext": "42", "user": w.ids["a"]})
     assert r.status_code == 200
-    assert call(w, "admin", "POST", A, {"id": "eng", "login": "Bob", "user": "b@firm.test"}
-                ).status_code == 200
+    assert (
+        call(
+            w, "admin", "POST", A, {"id": "eng", "login": "Bob", "user": "b@firm.test"}
+        ).status_code
+        == 200
+    )
     rows = call(w, "admin", "GET", A + "?id=eng").json()["mappings"]
     assert {(m["ext"], m["user_id"], m["how"], m["pending"]) for m in rows} == {
-        ("42", w.ids["a"], "admin", False), ("login:bob", w.ids["b"], "admin", True)}
+        ("42", w.ids["a"], "admin", False),
+        ("login:bob", w.ids["b"], "admin", True),
+    }
     assert call(w, "admin", "POST", A + "/remove", {"id": "eng", "ext": "42"}).status_code == 200
     assert call(w, "admin", "POST", A + "/remove", {"id": "eng", "ext": "42"}).status_code == 404
     assert [m["ext"] for m in call(w, "admin", "GET", A + "?id=eng").json()["mappings"]] == [
-        "login:bob"]
+        "login:bob"
+    ]
 
 
-@pytest.mark.parametrize("body", [{"id": "eng", "user": "ghost@x.test", "ext": "1"},
-                                  {"id": "eng", "user": "a@firm.test"},
-                                  {"id": "eng", "user": "a@firm.test", "ext": "a b"},
-                                  {"id": "nope", "user": "a@firm.test", "ext": "1"}])
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"id": "eng", "user": "ghost@x.test", "ext": "1"},
+        {"id": "eng", "user": "a@firm.test"},
+        {"id": "eng", "user": "a@firm.test", "ext": "a b"},
+        {"id": "nope", "user": "a@firm.test", "ext": "1"},
+    ],
+)
 def test_the_route_refuses_bad_input(w, body):
     assert call(w, "admin", "POST", A, body).status_code in (400, 404)
     assert Store(w.root).conn_ids_list() == []
@@ -333,6 +408,7 @@ def test_the_route_is_mounted_by_team_parts():
 
 
 # ---- the command line ----------------------------------------------------------------------------
+
 
 def run(root, *args) -> int:
     return conn.cli_connector(["map", "--root", str(root), *args])

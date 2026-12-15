@@ -21,8 +21,10 @@ from pathlib import Path
 # (the look-aheads read at most 80 characters, so a long run of keywords stays linear)
 # A value that is exactly a ULID (Keepfold's ids) or a UUID (Claude Code's) is an id, not a key.
 _END = r"(?![\w+/=%~-]|\.\w)"
-_ID = (r"(?![0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}" + _END + r"|[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-"
-       r"[0-9A-Fa-f]{12}" + _END + ")")
+_ID = (
+    r"(?![0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}" + _END + r"|[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-"
+    r"[0-9A-Fa-f]{12}" + _END + ")"
+)
 _VAL = _ID + r"(?=[\w+/=.%~-]{0,80}[A-Za-z])(?=[\w+/=.%~-]{0,80}\d)[\w+/=.%~-]{N,}"
 
 
@@ -47,16 +49,19 @@ SECRET_RES = [
     re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s/:@]+:[^\s/@]+@"),  # credentials in a URL
     re.compile(r"\bpassword\s*[:=]\s*\S{6,}", re.IGNORECASE),
     # a 64-hex value soon after a private-key word (pasted wallet keys); bare tx hashes pass
-    re.compile(r"priv(?:ate)?[_ -]?key[^\n]{0,40}?(?<![0-9a-f])(?:0x)?[0-9a-f]{64}(?![0-9a-f])",
-               re.IGNORECASE),
+    re.compile(
+        r"priv(?:ate)?[_ -]?key[^\n]{0,40}?(?<![0-9a-f])(?:0x)?[0-9a-f]{64}(?![0-9a-f])",
+        re.IGNORECASE,
+    ),
     # --- adapted from gitleaks (see the top) ---
     re.compile(r"\bAccountKey\s*=\s*[A-Za-z0-9+/]{86}==", re.IGNORECASE),  # Azure storage
     # Discord bot token: id.timestamp.hmac
     re.compile(r"\b[MNO][A-Za-z\d_-]{23,25}\.[A-Za-z\d_-]{6}\.[A-Za-z\d_-]{27,38}\b"),
     re.compile(r"\b\d{8,10}:AA[A-Za-z0-9_-]{33}\b"),  # Telegram bot token
     re.compile(r"\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}"),  # SendGrid
-    re.compile(r"\bAuthorization\s*[:=]\s*[\"']?Bearer\s+(?=[\w.~+/=-]*\d)[\w.~+/=-]{20,}",
-               re.IGNORECASE),
+    re.compile(
+        r"\bAuthorization\s*[:=]\s*[\"']?Bearer\s+(?=[\w.~+/=-]*\d)[\w.~+/=-]{20,}", re.IGNORECASE
+    ),
     # secret= / token= where the name ENDS in it (client_secret, access_token, session_token);
     # tokenizer, max_tokens and secret_santa are other words
     re.compile(r"\b[A-Za-z_]{0,20}(?:secret|token)\b[\"']?" + _qv(16), re.IGNORECASE),
@@ -64,8 +69,10 @@ SECRET_RES = [
     re.compile(r"\b(?:sessionid|connect\.sid|(?i:phpsessid|jsessionid))" + _qv(20)),
     re.compile(r"[A-Za-z0-9]{1,30}_session\b" + _qv(20), re.IGNORECASE),  # _myapp_session=
     # .env lines: UPPER_CASE names ending in KEY / TOKEN / SECRET / PASSWORD, or PASSWORD alone
-    re.compile(r"^[ \t]*(?:export[ \t]+)?[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD)"
-               + _qv(12), re.MULTILINE),
+    re.compile(
+        r"^[ \t]*(?:export[ \t]+)?[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD)" + _qv(12),
+        re.MULTILINE,
+    ),
     re.compile(r"\bkft_[A-Za-z0-9_-]{43}"),  # a Keepfold Business team token (TEAM-SERVER §6.2)
 ]
 
@@ -81,7 +88,7 @@ def _tilde(text: str) -> str:
     """Home-folder paths (either slash, or JSON-doubled backslashes) shown as ~."""
     try:
         home = str(Path.home())
-    except (RuntimeError, KeyError, OSError):
+    except RuntimeError, KeyError, OSError:
         return text
     for h in {home, home.replace("\\", "/"), home.replace("\\", "\\\\")}:
         if len(h) > 3:

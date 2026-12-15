@@ -35,15 +35,25 @@ def ollama(root, home, monkeypatch):
     monkeypatch.setattr(cloudllm.CloudRunner, "__init__", no_cloud)
     monkeypatch.setenv("TEST_CLOUD_KEY", "sk-test-not-a-real-key-000000")
     pad = " ".join(f"car{i:03d}" for i in range(60))  # about 420 characters before FAR
-    note(root, "browse/private/browse-private-2026-11-10.md", "private: true\n",
-         f"# Browsing 2026-11-10 (private)\n\ncar motor vehicle {pad} {FAR} motor\n")
-    note(root, "browse/private/browse-private-2026-11-11.md", "private: true\n",
-         f"# Day\n\n- car motor: {INJECT}\n")
+    note(
+        root,
+        "browse/private/browse-private-2026-11-10.md",
+        "private: true\n",
+        f"# Browsing 2026-11-10 (private)\n\ncar motor vehicle {pad} {FAR} motor\n",
+    )
+    note(
+        root,
+        "browse/private/browse-private-2026-11-11.md",
+        "private: true\n",
+        f"# Day\n\n- car motor: {INJECT}\n",
+    )
     note(root, "notes/engines.md", "title: Engines\n", "# Engines\n\nAutomobile car motor.\n")
     with fake_ollama() as f:
-        cli._write_config(localllm={"url": f.url}, browse={"cloud_processing": True},
-                          cloudllm={"provider": "openai", "model": "gpt-x",
-                                    "api_key_env": "TEST_CLOUD_KEY"})
+        cli._write_config(
+            localllm={"url": f.url},
+            browse={"cloud_processing": True},
+            cloudllm={"provider": "openai", "model": "gpt-x", "api_key_env": "TEST_CLOUD_KEY"},
+        )
         yield f
 
 
@@ -73,8 +83,11 @@ def test_prompt_holds_only_wrapped_passages_and_the_question(root, ollama):
     # nothing else, unwrapped, but today's date, yesterday's and the time zone (the model must
     # not guess them)
     day = r"\w+, \d+ \w+ \d{4} \(\d{4}-\d\d-\d\d\)"
-    assert re.fullmatch(rf"Today is {day}\. Yesterday was {day}\. Time zone: [^\n]+\.\n"
-                        rf"Question: {re.escape(QUESTION)}", BLOCK.sub("", user).strip())
+    assert re.fullmatch(
+        rf"Today is {day}\. Yesterday was {day}\. Time zone: [^\n]+\.\n"
+        rf"Question: {re.escape(QUESTION)}",
+        BLOCK.sub("", user).strip(),
+    )
     # the injected line is put as REMOVED in the prompt (D20 M1), inside its page's own note
     inj = [t for _, t in blocks if ask.REMOVED in t]
     assert len(inj) == 1 and "</untrusted_note>" not in inj[0]
@@ -93,6 +106,7 @@ def test_cli_ask_uses_the_configured_local_model(root, ollama, monkeypatch):
     assert "answered by ollama qwen3.5:2b" in r.output
     assert FAR not in _asked(ollama)  # private pages only with the private flag
     from keepfold.app import hello
+
     monkeypatch.setattr(hello, "verify", lambda *a, **k: (True, None))  # D-16: the Hello pass
     flag = "--" + "private"
     r = CliRunner().invoke(cli.app, ["ask", QUESTION, flag, "--vault", str(root)])

@@ -25,25 +25,62 @@ pytestmark = pytest.mark.usefixtures("home")
 def vault(root, home):
     (home / ".keepfold").mkdir()
     (home / ".keepfold" / "config.yaml").write_text(
-        "browse:\n  private_domains: [secret.example]\n", encoding="utf-8")
-    note(root, "notes/helm.md", "title: Helm charts\ndate: 2026-11-17\n",
-         "# Helm charts\n\nDeploying to kubernetes with helm.")
-    note(root, "notes/diary.md", "title: Night diary\nprivate: true\ndate: 2026-11-18\n",
-         "# Night diary\n\nA private dream.")
-    note(root, "resources/chat-kube.md", "title: Kubernetes chat\nkind: resource\n",
-         "# Kubernetes chat\n\nTimeline: [[2026-11-03]] · Source: Gemini · Date: 2026-11-03\n\n"
-         "We talked about kubernetes operators.")
-    note(root, "journal/2026-11-16.md", "title: Journal 2026-11-16\nkind: journal\n"
-         "date: 2026-11-16\n", "## Log\n- 09:30 Read about kubernetes operators\n- 12:00 Lunch\n")
+        "browse:\n  private_domains: [secret.example]\n", encoding="utf-8"
+    )
+    note(
+        root,
+        "notes/helm.md",
+        "title: Helm charts\ndate: 2026-11-17\n",
+        "# Helm charts\n\nDeploying to kubernetes with helm.",
+    )
+    note(
+        root,
+        "notes/diary.md",
+        "title: Night diary\nprivate: true\ndate: 2026-11-18\n",
+        "# Night diary\n\nA private dream.",
+    )
+    note(
+        root,
+        "resources/chat-kube.md",
+        "title: Kubernetes chat\nkind: resource\n",
+        "# Kubernetes chat\n\nTimeline: [[2026-11-03]] · Source: Gemini · Date: 2026-11-03\n\n"
+        "We talked about kubernetes operators.",
+    )
+    note(
+        root,
+        "journal/2026-11-16.md",
+        "title: Journal 2026-11-16\nkind: journal\ndate: 2026-11-16\n",
+        "## Log\n- 09:30 Read about kubernetes operators\n- 12:00 Lunch\n",
+    )
     v = Vault(root)
     with store.connect(v) as con:
-        _visit(con, "2026-11-16", "https://github.com/k8s", "kubernetes - GitHub",
-               "github.com", "github.com", n=2)
+        _visit(
+            con,
+            "2026-11-16",
+            "https://github.com/k8s",
+            "kubernetes - GitHub",
+            "github.com",
+            "github.com",
+            n=2,
+        )
         _visit(con, "2026-11-17", "https://github.com/x", "Other repo", "github.com", "github.com")
-        _visit(con, "2026-11-17", "https://secret.example/k", "Secret notes",
-               "secret.example", "secret.example")
-        _visit(con, "2026-11-18", "https://clinic.example/k", "Clinic",
-               "clinic.example", "clinic.example", category="health")
+        _visit(
+            con,
+            "2026-11-17",
+            "https://secret.example/k",
+            "Secret notes",
+            "secret.example",
+            "secret.example",
+        )
+        _visit(
+            con,
+            "2026-11-18",
+            "https://clinic.example/k",
+            "Clinic",
+            "clinic.example",
+            "clinic.example",
+            category="health",
+        )
     con.close()
     _study_events(v)
     return v
@@ -57,8 +94,10 @@ def test_week_month_and_year_pages(vault):
     out = rollups.run(vault)
     assert out["written"] > 0 and out["removed"] == 0
     week = _read(vault, "rollup-2026-w47")
-    assert week.startswith('---\ntitle: "Week 47 of 2026 (16 Nov to 22 Nov 2026)"\nkind: rollup\n'
-                           "period: week\ndate: 2026-11-16\nend: 2026-11-22\n---\n")
+    assert week.startswith(
+        '---\ntitle: "Week 47 of 2026 (16 Nov to 22 Nov 2026)"\nkind: rollup\n'
+        "period: week\ndate: 2026-11-16\nend: 2026-11-22\n---\n"
+    )
     assert "Up: [[rollup-2026-11]]" in week
     assert "- 2026-11-17 [[helm]] Helm charts" in week
     assert "- 2026-11-16 09:30 Read about kubernetes operators" in week
@@ -81,12 +120,26 @@ def test_a_week_page_has_fixed_sections_and_fits(vault):  # R3-6
     assert heads == [s for s, _ in rollups.WEEK_SECTIONS]
     assert "## Projects and decisions\n- none\n" in week  # empty, never padded
     # a busy week: every list cut until the page fits, the cut said
-    its = [("2026-11-16", "notes", f"n{i}", "A rather long note title number " + str(i), 1,
-            "project" if i % 3 else "note", False) for i in range(40)]
-    its += [("2026-11-17", "journal", f"09:{i:02d} A journal line about the day {i}", "", 1,
-             "", False) for i in range(30)]
-    its += [("2026-11-18", "calendar", f"2026-11-18 10:{i:02d} · Meeting {i}", "", 1, "",
-             False) for i in range(20)]
+    its = [
+        (
+            "2026-11-16",
+            "notes",
+            f"n{i}",
+            "A rather long note title number " + str(i),
+            1,
+            "project" if i % 3 else "note",
+            False,
+        )
+        for i in range(40)
+    ]
+    its += [
+        ("2026-11-17", "journal", f"09:{i:02d} A journal line about the day {i}", "", 1, "", False)
+        for i in range(30)
+    ]
+    its += [
+        ("2026-11-18", "calendar", f"2026-11-18 10:{i:02d} · Meeting {i}", "", 1, "", False)
+        for i in range(20)
+    ]
     its += [("2026-11-18", "people", "asha", "Asha Rao", 1, "", False)]
     page = rollups.render_week("rollup-2026-w47", "2026-11-16", "2026-11-22", its, False)
     assert 1200 <= len(page) <= rollups.WEEK_MAX
@@ -96,27 +149,38 @@ def test_a_week_page_has_fixed_sections_and_fits(vault):  # R3-6
 def test_people_and_calendar_on_the_week(vault, root):  # R3-6
     note(root, "people/asha.md", "title: Asha Rao\nkind: person\nprivate: false\n", "# Asha Rao\n")
     note(root, "people/ravi.md", "title: Ravi Iyer\nkind: person\n", "# Ravi Iyer\n")  # private
-    note(root, "notes/sync.md", "title: Sync\ndate: 2026-11-19\n",
-         "# Sync\n\nMet Asha Rao and Ravi Iyer.")
-    note(root, "resources/calendar-2026-11.md",
-         "title: Calendar 2026-11\nkind: resource\ndate: 2026-11-01\n",
-         "# Calendar 2026-11\n\nSource: Calendar · Date: 2026-11-01\n\n## Events\n"
-         "- 2026-11-20 10:00 · Exam · Hall 2\n- 2026-11-03 09:00 · Lab\n")
+    note(
+        root,
+        "notes/sync.md",
+        "title: Sync\ndate: 2026-11-19\n",
+        "# Sync\n\nMet Asha Rao and Ravi Iyer.",
+    )
+    note(
+        root,
+        "resources/calendar-2026-11.md",
+        "title: Calendar 2026-11\nkind: resource\ndate: 2026-11-01\n",
+        "# Calendar 2026-11\n\nSource: Calendar · Date: 2026-11-01\n\n## Events\n"
+        "- 2026-11-20 10:00 · Exam · Hall 2\n- 2026-11-03 09:00 · Lab\n",
+    )
     chat._INDEX.pop(vault.root, None)
     rollups.run(vault)
     week = _read(vault, "rollup-2026-w47")
     assert "- [[asha]] Asha Rao" in week and "- 2026-11-20 10:00 · Exam · Hall 2" in week
     assert "Lab" not in week and "[[calendar-2026-11]]" not in week  # its events, not the page
-    assert "ravi" not in "".join(p.read_text(encoding="utf-8")  # a private person: on no page
-                                 for p in (vault.root / "rollups").glob("*.md"))
+    assert "ravi" not in "".join(
+        p.read_text(encoding="utf-8")  # a private person: on no page
+        for p in (vault.root / "rollups").glob("*.md")
+    )
     assert "Lab" in _read(vault, "rollup-2026-w45")
 
 
 def test_private_material_only_in_the_private_variant(vault):
     rollups.run(vault)
-    public = "".join(p.read_text(encoding="utf-8")
-                     for p in (vault.root / "rollups").glob("*.md")
-                     if not p.stem.endswith("-private"))
+    public = "".join(
+        p.read_text(encoding="utf-8")
+        for p in (vault.root / "rollups").glob("*.md")
+        if not p.stem.endswith("-private")
+    )
     for leak in ("diary", "Night", "secret", "clinic", "secret-diary", "Secret"):
         assert leak not in public
     private = _read(vault, "rollup-2026-w47-private")
@@ -136,10 +200,17 @@ def test_study_also_on_a_private_subject_is_private(vault):
 
     from keepfold.events import EventLog
 
-    EventLog(vault).append(session="cli", kind="grade", source="tutor",
-                           now=datetime(2026, 11, 12, 12).astimezone(),
-                           fields={"object": "concept:arrays-basics", "verdict": "correct",
-                                   "also": ["concept:secret-diary"]})
+    EventLog(vault).append(
+        session="cli",
+        kind="grade",
+        source="tutor",
+        now=datetime(2026, 11, 12, 12).astimezone(),
+        fields={
+            "object": "concept:arrays-basics",
+            "verdict": "correct",
+            "also": ["concept:secret-diary"],
+        },
+    )
     rollups.run(vault)
     assert "arrays-basics" not in _read(vault, "rollup-2026-w46")
     assert "arrays-basics" in _read(vault, "rollup-2026-w46-private")
@@ -171,8 +242,9 @@ def test_stale_pages_removed_and_since(vault):
 
 def test_rollups_are_not_counted_as_notes(vault):
     rollups.run(vault)
-    pages = chat._pages_in(vault, "2026-01-01", "2026-12-31",
-                           {"notes": True, "chats": True, "private": True})
+    pages = chat._pages_in(
+        vault, "2026-01-01", "2026-12-31", {"notes": True, "chats": True, "private": True}
+    )
     assert not [p for p in pages if p[2].startswith("rollup-")]
 
 
@@ -211,8 +283,10 @@ def test_speed_on_5k_pages(root, home):
     t = time.perf_counter()
     one = rollups.run(v)  # the index refreshed, not rebuilt
     changed = time.perf_counter() - t
-    print(f"5k pages: {first['written']} pages in {took:.2f} s, unchanged pass {again:.3f} s, "
-          f"one note changed {changed:.2f} s ({one['written']} written)")
+    print(
+        f"5k pages: {first['written']} pages in {took:.2f} s, unchanged pass {again:.3f} s, "
+        f"one note changed {changed:.2f} s ({one['written']} written)"
+    )
     assert one["written"] <= 6 and took < 60 and again < 1 and changed < 10
 
 

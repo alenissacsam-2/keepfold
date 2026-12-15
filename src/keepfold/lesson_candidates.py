@@ -20,6 +20,7 @@ text and numbers. `evidence` holds ids of events `events.live` still returns and
 redacted. `verdict_hint` is "confounded" unless the fix is clean (one miss, one named mistake at
 most, then a correct answer); the other verdict words are never hinted here (prefer confounded).
 """
+
 from __future__ import annotations
 
 import json
@@ -33,10 +34,12 @@ from keepfold.tombstone import MARK
 CAP = 5
 DAYS = 30
 EVIDENCE_MAX = 6
-NEXT = ("Propose each candidate as a playbook with keepfold_add (kind note, tag playbook; "
-        "sections Cue, Steps, Pitfalls, Done when, Evidence citing the evidence ids, Confidence), "
-        "unconfirmed. Say the owner approves it in Review; nothing here confirms or serves a "
-        "lesson. Skip any candidate whose cue does not read as one repeatable situation.")
+NEXT = (
+    "Propose each candidate as a playbook with keepfold_add (kind note, tag playbook; "
+    "sections Cue, Steps, Pitfalls, Done when, Evidence citing the evidence ids, Confidence), "
+    "unconfirmed. Say the owner approves it in Review; nothing here confirms or serves a "
+    "lesson. Skip any candidate whose cue does not read as one repeatable situation."
+)
 NONE_NEXT = "No lesson candidates in this session."
 _MISS = ("wrong", "partial")
 _AI_TIERS = ("agent", "exposed")
@@ -87,17 +90,30 @@ def corrections(session: list[dict], live_all: list[dict], label: Label) -> list
                 old_tier[(c.get("id"), cid)] = c["tier"]
     for e in reversed(session):
         pl = e.get("payload") if isinstance(e.get("payload"), dict) else {}
-        if e.get("kind") == "log" and pl.get("kind") == "spot_check" \
-                and pl.get("was") and pl.get("verdict") != pl.get("was"):
-            regrade = next((r for r in session if (r.get("payload") or {}).get("regrade_of")
-                            == pl.get("event")), None)
+        if (
+            e.get("kind") == "log"
+            and pl.get("kind") == "spot_check"
+            and pl.get("was")
+            and pl.get("verdict") != pl.get("was")
+        ):
+            regrade = next(
+                (
+                    r
+                    for r in session
+                    if (r.get("payload") or {}).get("regrade_of") == pl.get("event")
+                ),
+                None,
+            )
             key = _concept(regrade) if regrade else None
             ids = [e["id"], regrade["id"]] if regrade else []
             why = "The owner corrected a model-graded verdict in this session."
         elif e.get("kind") == "change" and isinstance(pl.get("change"), dict):
             c = pl["change"]
-            pairs = [u for u in [c.get("update_of"), *(c.get("supersedes") or [])]
-                     if isinstance(u, dict) and isinstance(u.get("claim"), str)]
+            pairs = [
+                u
+                for u in [c.get("update_of"), *(c.get("supersedes") or [])]
+                if isinstance(u, dict) and isinstance(u.get("claim"), str)
+            ]
             ai = any(old_tier.get((u.get("page"), u["claim"])) in _AI_TIERS for u in pairs)
             if c.get("tool") != "patch" or c.get("tier") != "confirmed" or not ai:
                 continue
@@ -111,8 +127,14 @@ def corrections(session: list[dict], live_all: list[dict], label: Label) -> list
     return out
 
 
-def repeats(session: list[dict], live_all: list[dict], sid: str, today: str, open_ids: set[str],
-            label: Label) -> list[dict]:
+def repeats(
+    session: list[dict],
+    live_all: list[dict],
+    sid: str,
+    today: str,
+    open_ids: set[str],
+    label: Label,
+) -> list[dict]:
     since = (date.fromisoformat(today) - timedelta(days=DAYS)).isoformat()
     last: dict[str, str] = {}  # concept key -> its latest verdict anywhere
     for _, c, v in _graded(live_all):
@@ -135,9 +157,14 @@ def repeats(session: list[dict], live_all: list[dict], sid: str, today: str, ope
         ids = [*now[-2:], *before[-2:]]
         by_id = {x["id"]: x for x in live_all}
         if cue and all(_usable(by_id[i]) for i in ids):
-            out.append({"cue": cue, "why": f"Missed {len(now) + len(before)} times in "
-                        f"{DAYS} days and still open.", "evidence": ids,
-                        "verdict_hint": CONFOUNDED})
+            out.append(
+                {
+                    "cue": cue,
+                    "why": f"Missed {len(now) + len(before)} times in {DAYS} days and still open.",
+                    "evidence": ids,
+                    "verdict_hint": CONFOUNDED,
+                }
+            )
     return out
 
 
@@ -147,30 +174,47 @@ def fixes(session: list[dict], label: Label) -> list[dict]:
     for i, (miss, c, v) in enumerate(g):
         if v not in _MISS:
             continue
-        fix = next((e for e, c2, v2 in g[i + 1:] if c2 == c and v2 == "correct"), None)
+        fix = next((e for e, c2, v2 in g[i + 1 :] if c2 == c and v2 == "correct"), None)
         cue = _cue(label, c) if fix else None
         if not cue or not (_usable(miss) and _usable(fix)):
             continue
         misses = [1 for _, c2, v2 in g if c2 == c and v2 in _MISS]
         clean = len(misses) == 1 and len(miss.get("mistakes") or []) <= 1
-        out.append({"cue": cue, "why": "A miss was followed by a correct answer in this session.",
-                    "evidence": [miss["id"], fix["id"]],
-                    "verdict_hint": HELPED if clean else CONFOUNDED})
+        out.append(
+            {
+                "cue": cue,
+                "why": "A miss was followed by a correct answer in this session.",
+                "evidence": [miss["id"], fix["id"]],
+                "verdict_hint": HELPED if clean else CONFOUNDED,
+            }
+        )
     return out
 
 
-def candidates(session_events: list[dict], all_events: list[dict], sid: str, today: str,
-               open_ids: set[str], label: Label) -> list[dict]:
+def candidates(
+    session_events: list[dict],
+    all_events: list[dict],
+    sid: str,
+    today: str,
+    open_ids: set[str],
+    label: Label,
+) -> list[dict]:
     """At most CAP `{cue, why, evidence, verdict_hint}`. `session_events`: the session's own events
     (`EventLog.iter_events(session=sid)`); `all_events`: the whole log, for voids and the 30 days.
     `label(key)`: (title, tags) of `concept:<id>`, `mistake:<id>` or `me:<page>`, None for one that
     is private, hidden or unknown."""
     voided = {e.get("ref") for e in all_events if e.get("kind") == "void"}
     live_all = live(all_events)
-    mine = [e for e in session_events if e.get("kind") != "void" and e.get("id") not in voided
-            and e.get("session") == sid]
-    found = [*corrections(mine, live_all, label),
-             *repeats(mine, live_all, sid, today, open_ids, label), *fixes(mine, label)]
+    mine = [
+        e
+        for e in session_events
+        if e.get("kind") != "void" and e.get("id") not in voided and e.get("session") == sid
+    ]
+    found = [
+        *corrections(mine, live_all, label),
+        *repeats(mine, live_all, sid, today, open_ids, label),
+        *fixes(mine, label),
+    ]
     seen, out = set(), []
     for c in found:  # one candidate per cue and source reason, the first (newest) wins
         if (c["cue"], c["why"]) not in seen:

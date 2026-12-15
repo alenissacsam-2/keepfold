@@ -21,8 +21,10 @@ _NUM = re.compile(r"^-?\d+(?:\.\d+)?$")
 
 
 def _bad(why: str) -> Exception:
-    return invalid(f"where: {why}; clauses are field, operator, value with no spaces "
-                   f"(operators {' '.join(OPS)}; quote a value with spaces), {EXAMPLE}.")
+    return invalid(
+        f"where: {why}; clauses are field, operator, value with no spaces "
+        f"(operators {' '.join(OPS)}; quote a value with spaces), {EXAMPLE}."
+    )
 
 
 def parse(text) -> list[tuple[str, str, str]]:
@@ -37,8 +39,11 @@ def parse(text) -> list[tuple[str, str, str]]:
         tok = text[pos:].split(None, 1)[0]
         m = _CLAUSE.match(text, pos)
         if not m:
-            raise _bad(f"'{tok}' has no operator" if not re.search(r"[=!<>~]", tok)
-                       else f"'{tok}' has an unknown operator or no field")
+            raise _bad(
+                f"'{tok}' has no operator"
+                if not re.search(r"[=!<>~]", tok)
+                else f"'{tok}' has an unknown operator or no field"
+            )
         field, op, value = m.groups()
         end = m.end()
         if value.startswith('"'):
@@ -46,8 +51,11 @@ def parse(text) -> list[tuple[str, str, str]]:
         elif value[:1] in ("=", "!", "<", ">", "~"):  # ==, =>, <>, =~ and the like
             raise _bad(f"'{tok}' has an unknown operator")
         if end < n and not text[end].isspace():
-            raise _bad(f"'{tok}' has an unbalanced quote" if '"' in text[pos:end + 1]
-                       else f"'{tok}' has an unknown operator")
+            raise _bad(
+                f"'{tok}' has an unbalanced quote"
+                if '"' in text[pos : end + 1]
+                else f"'{tok}' has an unknown operator"
+            )
         if not value.strip():
             raise _bad(f"'{tok}' has no value")
         out.append((field.casefold(), op, value))
@@ -89,7 +97,8 @@ def _one(op: str, field, value: str) -> bool:
         return _value(value)[0] in _norm(field)
     if op in ("=", "!="):  # two days or two numbers compare as such: 4 = 4.0
         same = _norm(field) == _value(value)[0] or (
-            (pair := _order(field, value)) is not None and pair[0] == pair[1])
+            (pair := _order(field, value)) is not None and pair[0] == pair[1]
+        )
         return same == (op == "=")
     pair = _order(field, value)
     if pair is None:

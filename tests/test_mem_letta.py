@@ -38,8 +38,9 @@ def test_golden(case: str) -> None:
     recs, _ = fixture(case)
     golden = FIX / (case.rsplit(".", 1)[0] + ".records.jsonl")
     if os.environ.get("KEEPFOLD_WRITE_GOLDEN") == "1":
-        golden.write_text("".join(memrec.dumps(r) + "\n" for r in recs), encoding="utf-8",
-                          newline="\n")
+        golden.write_text(
+            "".join(memrec.dumps(r) + "\n" for r in recs), encoding="utf-8", newline="\n"
+        )
         return
     want = [json.loads(ln) for ln in golden.read_text(encoding="utf-8").splitlines()]
     assert [memrec.to_dict(r) for r in recs] == want
@@ -47,12 +48,18 @@ def test_golden(case: str) -> None:
 
 # ---- Agent File ----
 
+
 def test_human_block_lines_are_profile_claims() -> None:
     recs, _ = fixture("sample.af")
     lines = [r for r in recs if r.kind == "claim"]
     assert [r.text for r in lines] == ["Asha studies maths", "Prefers evening sessions"]
-    assert all(r.kind_hint == "profile" and r.origin == "ai" and r.category == "human"
-               and r.scope == {"agent": "agent-1"} for r in lines)
+    assert all(
+        r.kind_hint == "profile"
+        and r.origin == "ai"
+        and r.category == "human"
+        and r.scope == {"agent": "agent-1"}
+        for r in lines
+    )
     assert [r.source_id for r in lines] == ["block-9#1", "block-9#2"]
 
 
@@ -94,9 +101,15 @@ def test_chat_per_agent_owner_and_assistant_text_only() -> None:
     recs, rep = fixture("sample.af")
     (chat,) = [r for r in recs if r.kind == "chat"]
     assert [(t.role, t.text) for t in chat.turns] == [
-        ("user", "Hello, help me with limits"), ("assistant", "Sure, start with epsilon-delta.")]
+        ("user", "Hello, help me with limits"),
+        ("assistant", "Sure, start with epsilon-delta."),
+    ]
     assert (chat.source_id, chat.title, chat.source_time, chat.time_source) == (
-        "agent-1", "Study buddy", "2026-01-02T10:00:00Z", "created")
+        "agent-1",
+        "Study buddy",
+        "2026-01-02T10:00:00Z",
+        "created",
+    )
     assert rep.reasons["no turns"] == 1  # agent-2 has no messages
 
 
@@ -124,8 +137,14 @@ def test_non_object_agent(tmp_path: Path) -> None:
 
 
 def test_wrong_typed_lists_are_ignored(tmp_path: Path) -> None:
-    recs, _ = run({"agents": [{"id": "a", "block_ids": 0, "memory_blocks": 1, "messages": "x"}],
-                   "blocks": [{"label": "x", "value": "t"}], "tools": 5}, tmp_path)
+    recs, _ = run(
+        {
+            "agents": [{"id": "a", "block_ids": 0, "memory_blocks": 1, "messages": "x"}],
+            "blocks": [{"label": "x", "value": "t"}],
+            "tools": 5,
+        },
+        tmp_path,
+    )
     assert [r.text for r in recs] == ["t"]
 
 
@@ -136,11 +155,14 @@ def test_missing_path_raises_oserror(tmp_path: Path) -> None:
 
 # ---- MemFS ----
 
+
 def test_memfs_mapping() -> None:
     recs, rep = fixture("memfs")
     by = {r.source_id: r for r in recs if r.kind != "claim"}
     assert [r.text for r in recs if r.kind == "claim"] == [
-        "Asha is in year 2 of a maths degree", "Asha prefers short worked examples"]
+        "Asha is in year 2 of a maths degree",
+        "Asha prefers short worked examples",
+    ]
     assert by["persona.md"].status == "held" and by["persona.md"].kind == "page"
     assert by["notes.md"].title == "Letta block: study_notes"
     assert by["notes.md"].note == "Loose notes"
@@ -149,7 +171,9 @@ def test_memfs_mapping() -> None:
     assert by["projects/thesis.md"].links == (memrec.Link("projects/MEMORY.md", "parent"),)
     assert by["MEMORY.md"].links == ()
     assert (by["skills/review.md"].kind, by["skills/review.md"].kind_hint) == (
-        "playbook", "procedure")
+        "playbook",
+        "procedure",
+    )
     assert [r for _, r in rep.skips] == ["no text"] and rep.lines == rep.yielded + rep.skipped
 
 
@@ -189,12 +213,28 @@ def test_memfs_bounded_by_max_total(tmp_path: Path, monkeypatch: pytest.MonkeyPa
 
 # ---- poisoned ----
 
+
 def test_poisoned_is_safe() -> None:
     recs, rep = fixture("poisoned.af")
     assert rep.lines == rep.yielded + rep.skipped
-    assert {"embedding", "token", "password", "api_key", "tool_code", "ts", "day", "source",
-            "predicted_p", "grader", "vector", "secret", "credentials", "weights", "rank",
-            "score"} <= set(rep.forbidden)
+    assert {
+        "embedding",
+        "token",
+        "password",
+        "api_key",
+        "tool_code",
+        "ts",
+        "day",
+        "source",
+        "predicted_p",
+        "grader",
+        "vector",
+        "secret",
+        "credentials",
+        "weights",
+        "rank",
+        "score",
+    } <= set(rep.forbidden)
     for r in recs:
         d = memrec.to_dict(r)
         assert not memrec.FORBIDDEN & set(d)
@@ -215,6 +255,7 @@ def test_tool_source_never_lands() -> None:
 
 
 # ---- registry ----
+
 
 def test_registered() -> None:
     assert "letta" in memrec.ADAPTERS

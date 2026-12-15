@@ -24,9 +24,16 @@ from keepfold._proc import NO_WINDOW
 
 pytestmark = pytest.mark.usefixtures("home")
 
-INIT = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-    "protocolVersion": "2025-06-18", "capabilities": {},
-    "clientInfo": {"name": "claude-failover", "version": "0"}}}
+INIT = {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {},
+        "clientInfo": {"name": "claude-failover", "version": "0"},
+    },
+}
 INITIALIZED = {"jsonrpc": "2.0", "method": "notifications/initialized"}
 
 
@@ -37,11 +44,16 @@ def brain_env(monkeypatch):
 
 
 def call(i, name="keepfold_find", **args):
-    return {"jsonrpc": "2.0", "id": i, "method": "tools/call",
-            "params": {"name": name, "arguments": args}}
+    return {
+        "jsonrpc": "2.0",
+        "id": i,
+        "method": "tools/call",
+        "params": {"name": name, "arguments": args},
+    }
 
 
 # -- the harness: a client on pipes, the relay on a thread -----------------------------------
+
 
 class Harness:
     """The client's end of mcp_proxy.relay: `send` writes its stdin, `recv` reads its stdout."""
@@ -96,6 +108,7 @@ class Harness:
 
 # -- a scripted server on a socket pair ------------------------------------------------------
 
+
 class Scripted:
     """A server the test plays: answers initialize, tools/list and tools/call itself (a tool named
     `slow` waits for `release`), records every message it is sent in `seen`, and can ask the
@@ -125,7 +138,7 @@ class Scripted:
                     self.reply(i, {"tools": [{"name": n} for n in self.tools]})
                 elif method == "tools/call":  # on its own thread: a slow call blocks no other
                     threading.Thread(target=self._call, args=(m,), daemon=True).start()
-        except (OSError, ValueError):
+        except OSError, ValueError:
             pass
         self.die()  # the client's EOF: a server ends its side too
 
@@ -134,8 +147,9 @@ class Scripted:
         if name == "slow":
             self.release.wait(60)
         try:
-            self.reply(m["id"], {"structuredContent": {"tool": name, "args": m["params"]
-                                                       ["arguments"]}})
+            self.reply(
+                m["id"], {"structuredContent": {"tool": name, "args": m["params"]["arguments"]}}
+            )
         except OSError:  # the server died while it worked
             pass
 
@@ -180,6 +194,7 @@ def servers(*brains):
         asked.append(no_brain)
         b = next(it, None)
         return None if b is None else (b.conn, False)
+
     reopen.asked = asked
     return reopen
 
@@ -190,6 +205,7 @@ def error_for(msg, i):
 
 
 # -- the relay's own logic -----------------------------------------------------------------
+
 
 def test_kill_midcall_errors_then_recovers():
     """Two calls are in flight (one slow) when the brain dies: each id gets exactly one error,
@@ -209,8 +225,11 @@ def test_kill_midcall_errors_then_recovers():
     got = h.recv()
     assert got["id"] == 7 and got["result"]["structuredContent"]["tool"] == "keepfold_find"
     h.quiet()  # no third error, no leaked answer to the replayed initialize
-    assert [m.get("method") for m in two.seen] == ["initialize", "notifications/initialized",
-                                                   "tools/call"]
+    assert [m.get("method") for m in two.seen] == [
+        "initialize",
+        "notifications/initialized",
+        "tools/call",
+    ]
     assert two.seen[0] == INIT  # the client's own initialize, replayed as it sent it
     assert h.close() == 0
 
@@ -419,6 +438,7 @@ def test_no_server_to_be_had_ends_the_session():
 
 # -- real brains on threads ----------------------------------------------------------------
 
+
 class Brains:
     """Brains on threads, as `brain_client._spawn` would start them as processes; `spawn` is
     what the proxy's spawn becomes. Ends every one at exit."""
@@ -427,8 +447,9 @@ class Brains:
         self.root, self.kw, self.threads, self.codes = root, kw, [], []
 
     def spawn(self, vault=None):
-        t = threading.Thread(target=lambda: self.codes.append(
-            brain_host.run(self.root, **self.kw)), daemon=True)
+        t = threading.Thread(
+            target=lambda: self.codes.append(brain_host.run(self.root, **self.kw)), daemon=True
+        )
         t.start()
         self.threads.append(t)
 
@@ -500,6 +521,7 @@ def test_newer_proxy_replaces_an_older_brain(root, brains, monkeypatch):
     def spawn(vault=None):  # the fresh brain is the newer code too
         monkeypatch.setattr(brain_mcp, "version", lambda name: "99.0.0")
         real_spawn()
+
     monkeypatch.setattr(brain_client, "_spawn", spawn)
     got = mcp_proxy.connect(root, "owner")
     assert got is not None and got[1]["app"] == "99.0.0"
@@ -525,6 +547,7 @@ def test_older_proxy_falls_back_inproc(root, brains, monkeypatch):
     def spawn(vault=None):
         monkeypatch.setattr(brain_mcp, "version", lambda name: "9.9.9")  # the next brain: newer
         brains.spawn()
+
     monkeypatch.setattr(brain_client, "_spawn", spawn)
     kids, real_child = [], mcp_proxy._child
     monkeypatch.setattr(mcp_proxy, "_child", lambda v, r: kids.append(1) or real_child(v, r))
@@ -543,11 +566,16 @@ def test_older_proxy_falls_back_inproc(root, brains, monkeypatch):
 
 # -- a real brain process, killed -----------------------------------------------------------
 
+
 def _kill_tree(pid):
     if os.name == "nt":
         try:  # a cleanup must never hang a worker: taskkill can stall under load
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True,
-                           creationflags=NO_WINDOW, timeout=30)
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(pid)],
+                capture_output=True,
+                creationflags=NO_WINDOW,
+                timeout=30,
+            )
         except subprocess.TimeoutExpired:
             pass
     else:
@@ -558,7 +586,7 @@ def _stop_brain(root):
     files = proto.paths(proto.vault_key(root))
     try:
         pid = json.loads(files.json.read_text(encoding="utf-8"))["pid"]
-    except (OSError, ValueError, KeyError):
+    except OSError, ValueError, KeyError:
         return
     if (c := brain_client.connect(root)) is not None:
         with c:
@@ -611,10 +639,16 @@ def test_a_child_that_never_answers_ends_the_replay_at_its_cap(monkeypatch):
     one, kids = Scripted(), []
 
     def reopen(no_brain):
-        kids.append(subprocess.Popen(  # reads its stdin and says nothing
-            [sys.executable, "-c", "import sys; sys.stdin.buffer.read()"], stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE, creationflags=NO_WINDOW))
+        kids.append(
+            subprocess.Popen(  # reads its stdin and says nothing
+                [sys.executable, "-c", "import sys; sys.stdin.buffer.read()"],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                creationflags=NO_WINDOW,
+            )
+        )
         return mcp_proxy._Child(kids[-1]), True
+
     h = Harness(one.conn, reopen)
     h.handshake()
     t = time.monotonic()
@@ -632,13 +666,15 @@ def test_a_child_that_never_answers_ends_the_replay_at_its_cap(monkeypatch):
 def test_main_wires_the_failover(root, brain_env, monkeypatch):
     """main() hands relay a reopen that asks reopen_for with the proxy's own arguments."""
     seen = []
-    monkeypatch.setattr(mcp_proxy, "connect", lambda *a: (types.SimpleNamespace(
-        close=lambda: None), {"app": "x"}))
+    monkeypatch.setattr(
+        mcp_proxy, "connect", lambda *a: (types.SimpleNamespace(close=lambda: None), {"app": "x"})
+    )
     monkeypatch.setattr(mcp_proxy, "reopen_for", lambda *a: seen.append(a) or None)
 
     def fake_relay(conn, stdin, stdout, reopen=None):
         reopen(True)
         return 0
+
     monkeypatch.setattr(mcp_proxy, "relay", fake_relay)
     monkeypatch.setattr(sys, "stdin", type("S", (), {"buffer": None}))
     monkeypatch.setattr(sys, "stdout", type("S", (), {"buffer": None, "flush": lambda s: None}))

@@ -30,8 +30,10 @@ from keepfold import credstore
 FIX = Path(__file__).parent / "fixtures" / "github"
 CID, ORG, INST = "gh", "acme", 77
 CFG = {"org": ORG, "app_id": 12345, "installation_id": INST}
-U = {n: conn.principal(CID, "u", str(i))
-     for n, i in (("alice", 101), ("bob", 102), ("carol", 103), ("dave", 104), ("zed", 999))}
+U = {
+    n: conn.principal(CID, "u", str(i))
+    for n, i in (("alice", 101), ("bob", 102), ("carol", 103), ("dave", 104), ("zed", 999))
+}
 T0 = "2026-12-08T12:00:00Z"
 SHA1, SHA2 = "a" * 40, "d" * 40
 
@@ -42,9 +44,11 @@ def fx(name: str):
 
 def pem(bits: int = 2048) -> bytes:
     k = rsa.generate_private_key(65537, bits)
-    return k.private_bytes(serialization.Encoding.PEM,
-                           serialization.PrivateFormat.TraditionalOpenSSL,
-                           serialization.NoEncryption())
+    return k.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.TraditionalOpenSSL,
+        serialization.NoEncryption(),
+    )
 
 
 KEY = pem()
@@ -70,31 +74,51 @@ class FakeGH:
             "/repos/acme/priv/commits/main": fx("commit_1002"),
             f"/repos/acme/priv/git/trees/{SHA1}": fx("tree_1002"),
             "/repos/acme/priv/contents/README.md": fx("contents_readme"),
-            "/repos/acme/priv/contents/docs/guide.md": fx("contents_readme") | {
-                "path": "docs/guide.md", "size": 900},
+            "/repos/acme/priv/contents/docs/guide.md": fx("contents_readme")
+            | {"path": "docs/guide.md", "size": 900},
             "/repos/acme/pub/issues": [self.issue(9001, 1, "Public roadmap", "OWNER")],
             "/repos/acme/internal/issues": [
-                self.issue(9002, 1, "Internal handbook note", "MEMBER")],
+                self.issue(9002, 1, "Internal handbook note", "MEMBER")
+            ],
         }
         self.status: dict[str, int] = {}
         self.fail_page: dict[str, int] = {}  # path -> a page number that answers 502
         self.token: dict = fx("access_token")
         self.headers: dict[str, dict] = {}
         self.calls: list[tuple[str, str, dict, dict]] = []  # method, path, query, headers
-        self.graphql = {"membersWithRole": fx("graphql_emails"),
-                        "samlIdentityProvider": fx("graphql_saml")}
+        self.graphql = {
+            "membersWithRole": fx("graphql_emails"),
+            "samlIdentityProvider": fx("graphql_saml"),
+        }
 
     @staticmethod
     def issue(i, n, title, assoc, updated="2026-12-01T10:00:00Z"):
-        return {"id": i, "number": n, "title": title, "body": f"body of {title}",
-                "user": {"login": "someone"}, "author_association": assoc,
-                "html_url": f"https://github.com/acme/x/issues/{n}", "updated_at": updated}
+        return {
+            "id": i,
+            "number": n,
+            "title": title,
+            "body": f"body of {title}",
+            "user": {"login": "someone"},
+            "author_association": assoc,
+            "html_url": f"https://github.com/acme/x/issues/{n}",
+            "updated_at": updated,
+        }
 
     def paths(self, method="GET", prefix=""):
         return [p for m, p, _, _ in self.calls if m == method and p.startswith(prefix)]
 
-    def __call__(self, url, *, hosts, method="GET", headers=None, body=None, max_bytes=0,
-                 zero_egress=True, private=None):
+    def __call__(
+        self,
+        url,
+        *,
+        hosts,
+        method="GET",
+        headers=None,
+        body=None,
+        max_bytes=0,
+        zero_egress=True,
+        private=None,
+    ):
         u = urlsplit(url)
         assert u.scheme == "https" and u.hostname in hosts, url
         q, hdr = dict(parse_qsl(u.query)), {k.lower(): v for k, v in (headers or {}).items()}
@@ -123,12 +147,17 @@ class FakeGH:
     def _out(self, path, status, obj, q, hdr, page=True):
         extra = self.headers.get(path, {})
         if page and isinstance(obj, (list, dict)):
-            holder, k = (obj, "repositories") if isinstance(obj, dict) and "repositories" in obj \
-                else (obj, "files") if isinstance(obj, dict) and "files" in obj else (None, None)
+            holder, k = (
+                (obj, "repositories")
+                if isinstance(obj, dict) and "repositories" in obj
+                else (obj, "files")
+                if isinstance(obj, dict) and "files" in obj
+                else (None, None)
+            )
             rows = holder[k] if holder else obj
             if isinstance(rows, list) and "per_page" in q:
                 n, p = int(q["per_page"]), int(q.get("page", 1))
-                chunk, more = rows[(p - 1) * n: p * n], len(rows) > p * n
+                chunk, more = rows[(p - 1) * n : p * n], len(rows) > p * n
                 obj = {**holder, k: chunk} if holder else chunk
                 if more:
                     nxt = f"https://api.github.com{path}?page={p + 1}"
@@ -147,8 +176,13 @@ class Direct:
         self.fake, self.auth = fake, auth or {}
 
     def __call__(self, url, *, method="GET", headers=None, body=None):
-        s, h, raw = self.fake(url, hosts=("api.github.com",), method=method,
-                              headers={**(headers or {}), **self.auth}, body=body)
+        s, h, raw = self.fake(
+            url,
+            hosts=("api.github.com",),
+            method=method,
+            headers={**(headers or {}), **self.auth},
+            body=body,
+        )
         if s in (404, 410):
             raise NotFound
         if s in (401, 403):
@@ -195,26 +229,56 @@ def round_(c: GitHub, http, cursor=None, calls=60):
 
 # ---- config ------------------------------------------------------------------------------------
 
+
 def test_config_defaults_and_cleaning():
     got = conn.check_config("github", {**CFG, "host": "github.com", "in_prime": True})
-    assert got == {"org": ORG, "app_id": "12345", "installation_id": INST,
-                   "max_files_per_repo": 500, "max_file_kb": 256, "in_prime": True}
+    assert got == {
+        "org": ORG,
+        "app_id": "12345",
+        "installation_id": INST,
+        "max_files_per_repo": 500,
+        "max_file_kb": 256,
+        "in_prime": True,
+    }
     assert conn.check_config("github", {**CFG, "host": "Ghe.Corp.Test"})["host"] == "ghe.corp.test"
     assert conn.check_config("github", {**CFG, "app_id": "Iv1.abc123"})["app_id"] == "Iv1.abc123"
 
 
-@pytest.mark.parametrize("bad", [
-    {"org": ""}, {"org": "-x"}, {"org": "a b"}, {"org": 5}, {"org": "a" * 40},
-    {"app_id": ""}, {"app_id": "a b"}, {"app_id": True}, {"app_id": None},
-    {"installation_id": 0}, {"installation_id": -1}, {"installation_id": True},
-    {"installation_id": "7"}, {"installation_id": 1.5},
-    {"connector_id": CID},
-    {"host": "https://ghe.test"}, {"host": "ghe.test/api"}, {"host": "169.254.169.254"},
-    {"host": "localhost"}, {"host": 7},
-    {"max_files_per_repo": -1}, {"max_files_per_repo": True}, {"max_files_per_repo": 5001},
-    {"max_file_kb": 0}, {"max_file_kb": 257}, {"max_file_kb": "big"},
-    {"cid": "gh"}, {"token": "x"}, {"private_key": "x"}, {"orgg": "x"},
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"org": ""},
+        {"org": "-x"},
+        {"org": "a b"},
+        {"org": 5},
+        {"org": "a" * 40},
+        {"app_id": ""},
+        {"app_id": "a b"},
+        {"app_id": True},
+        {"app_id": None},
+        {"installation_id": 0},
+        {"installation_id": -1},
+        {"installation_id": True},
+        {"installation_id": "7"},
+        {"installation_id": 1.5},
+        {"connector_id": CID},
+        {"host": "https://ghe.test"},
+        {"host": "ghe.test/api"},
+        {"host": "169.254.169.254"},
+        {"host": "localhost"},
+        {"host": 7},
+        {"max_files_per_repo": -1},
+        {"max_files_per_repo": True},
+        {"max_files_per_repo": 5001},
+        {"max_file_kb": 0},
+        {"max_file_kb": 257},
+        {"max_file_kb": "big"},
+        {"cid": "gh"},
+        {"token": "x"},
+        {"private_key": "x"},
+        {"orgg": "x"},
+    ],
+)
 def test_config_refuses_every_bad_value(bad):
     with pytest.raises(ValueError):
         conn.check_config("github", {**CFG, **bad})
@@ -236,10 +300,12 @@ def test_the_kind_is_registered_and_hosts_follow_the_config():
 
 # ---- the App key and the installation token ------------------------------------------------------
 
+
 def test_the_key_loads_from_pem_pkcs8_and_der_and_der_is_small():
     k = serialization.load_pem_private_key(KEY, None)
-    pkcs8 = k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                            serialization.NoEncryption())
+    pkcs8 = k.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
     der = conn_github.credential_der(KEY)
     assert conn_github.credential_der(pkcs8) == der == conn_github.credential_der(der)
     assert len(der) < 1400 and len(base64.b64encode(der)) < 1900  # R45 D3: well under 2560
@@ -248,9 +314,10 @@ def test_the_key_loads_from_pem_pkcs8_and_der_and_der_is_small():
 
 
 # the PEM header is split so tests/test_no_private_keys.py does not flag this file
-@pytest.mark.parametrize("secret", [b"", b"not a key",
-                                    b"-----BEGIN RSA " + b"PRIVATE KEY-----\nzz\n",
-                                    b"\x30\x03\x02\x01\x00"])
+@pytest.mark.parametrize(
+    "secret",
+    [b"", b"not a key", b"-----BEGIN RSA " + b"PRIVATE KEY-----\nzz\n", b"\x30\x03\x02\x01\x00"],
+)
 def test_a_bad_key_is_one_reason_word(secret):
     with pytest.raises(Denied) as e:
         conn_github._load_key(secret)
@@ -259,9 +326,11 @@ def test_a_bad_key_is_one_reason_word(secret):
 
 def test_a_small_or_non_rsa_key_is_refused():
     small = rsa.generate_private_key(65537, 1024).private_bytes(
-        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
     ec_key = ec.generate_private_key(ec.SECP256R1()).private_bytes(
-        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
     for secret in (small, ec_key):
         with pytest.raises(Denied):
             conn_github._load_key(secret)
@@ -276,8 +345,9 @@ def test_the_jwt_is_rs256_short_and_signed_by_the_app_key(monkeypatch):
     assert hdr["x-github-api-version"] == "2022-11-28" and hdr["accept"].endswith("+json")
     signed = hdr["authorization"].removeprefix("Bearer ")
     assert jwt.get_unverified_header(signed)["alg"] == "RS256"
-    claims = jwt.decode(signed, PUB, algorithms=["RS256"], options={"verify_exp": False,
-                                                                    "verify_iat": False})
+    claims = jwt.decode(
+        signed, PUB, algorithms=["RS256"], options={"verify_exp": False, "verify_iat": False}
+    )
     now = int(clock().timestamp())
     assert claims["iss"] == "12345" and claims["iat"] < now and claims["exp"] - claims["iat"] <= 600
     assert h["Authorization"] == "Bearer ghs_FixtureInstallationToken0001"
@@ -329,7 +399,8 @@ def test_a_rotated_key_buys_a_new_token_and_a_refusal_drops_it(monkeypatch):
 
 @pytest.mark.parametrize("bad", [{}, {"token": ""}, {"token": 5}, {"token": "géh"}])
 def test_a_token_answer_without_a_token_is_refused_and_the_message_holds_no_secret(
-        monkeypatch, bad):
+    monkeypatch, bad
+):
     fake = FakeGH()
     fake.token = bad
     monkeypatch.setattr(conn_github, "_utcnow", conn_kit.Clock(T0))
@@ -347,6 +418,7 @@ def test_a_long_token_is_fine(monkeypatch):
 
 
 # ---- scopes --------------------------------------------------------------------------------------
+
 
 def test_scopes_are_the_orgs_repos_by_numeric_id_with_the_public_flag(gh):
     c, fake, http = gh
@@ -367,12 +439,24 @@ def test_an_odd_visibility_fails_closed_to_private(gh):
 
 def test_repositories_are_paged_and_every_page_is_asked_with_an_etag(gh):
     c, fake, http = gh
-    many = [{"id": 2000 + i, "full_name": f"acme/r{i}", "private": False, "visibility": "public",
-             "default_branch": "main", "owner": {"login": "acme"}} for i in range(230)]
+    many = [
+        {
+            "id": 2000 + i,
+            "full_name": f"acme/r{i}",
+            "private": False,
+            "visibility": "public",
+            "default_branch": "main",
+            "owner": {"login": "acme"},
+        }
+        for i in range(230)
+    ]
     fake.data["/installation/repositories"] = {"total_count": 230, "repositories": many}
     assert len(make().scopes(http)) == 230
     assert [q["page"] for _, p, q, _ in fake.calls if p == "/installation/repositories"] == [
-        "1", "2", "3"]
+        "1",
+        "2",
+        "3",
+    ]
     fake.calls.clear()
     assert len(make().scopes(http)) == 230  # a new object, the same module cache
     inm = [h.get("if-none-match") for _, p, _, h in fake.calls]
@@ -380,6 +464,7 @@ def test_repositories_are_paged_and_every_page_is_asked_with_an_etag(gh):
 
 
 # ---- the ACL -------------------------------------------------------------------------------------
+
 
 def test_a_private_acl_is_the_collaborators_who_may_pull_and_nobody_else(gh):
     c, _, http = gh
@@ -423,7 +508,8 @@ def test_an_acl_listing_longer_than_a_page_is_read_whole(gh):
     assert len(a.readers) == 230
     pages = [q["page"] for _, p, q, _ in fake.calls if p.endswith("/priv/collaborators")]
     assert pages == ["1", "2", "3"] and all(
-        q["affiliation"] == "all" for _, p, q, _ in fake.calls if p.endswith("/priv/collaborators"))
+        q["affiliation"] == "all" for _, p, q, _ in fake.calls if p.endswith("/priv/collaborators")
+    )
 
 
 def test_a_second_acl_pass_sends_if_none_match_and_reuses_the_page(gh):
@@ -438,10 +524,12 @@ def test_a_second_acl_pass_sends_if_none_match_and_reuses_the_page(gh):
 def test_a_full_page_is_followed_by_a_probe_even_when_it_answers_304(gh):
     c, fake, http = gh
     fake.data["/repos/acme/priv/collaborators"] = [
-        {"login": f"u{i}", "id": 5000 + i, "permissions": {"pull": True}} for i in range(100)]
+        {"login": f"u{i}", "id": 5000 + i, "permissions": {"pull": True}} for i in range(100)
+    ]
     c.acl(http, "repo:1002", None)
     fake.data["/repos/acme/priv/collaborators"].append(  # appended after a full page: page 2 only
-        {"login": "late", "id": 6000, "permissions": {"pull": True}})
+        {"login": "late", "id": 6000, "permissions": {"pull": True}}
+    )
     fake.calls.clear()
     a = make().acl(http, "repo:1002", None)
     assert len(a.readers) == 101 and conn.principal(CID, "u", "6000") in a.readers
@@ -451,7 +539,8 @@ def test_a_full_page_is_followed_by_a_probe_even_when_it_answers_304(gh):
 def test_a_failure_on_page_two_returns_no_acl(gh):
     c, fake, http = gh
     fake.data["/repos/acme/priv/collaborators"] = [
-        {"login": f"u{i}", "id": 5000 + i, "permissions": {"pull": True}} for i in range(150)]
+        {"login": f"u{i}", "id": 5000 + i, "permissions": {"pull": True}} for i in range(150)
+    ]
     fake.fail_page["/repos/acme/priv/collaborators"] = 2
     with pytest.raises(Transient):
         c.acl(http, "repo:1002", None)  # nothing comes back: the store keeps its last good ACL
@@ -473,12 +562,20 @@ def test_acl_errors_are_typed_for_the_framework(gh):
 
 # ---- changes -------------------------------------------------------------------------------------
 
+
 def test_a_first_round_yields_issues_pulls_comments_and_files_with_origins(gh):
     c, fake, http = gh
     got, cursor, n = round_(c, http)
     by = {x.key: x for x in got}
-    assert {"issue:1002:1", "pull:1002:2", "issue:1002:3", "comment:1002:5001",
-            "comment:1002:5002", "issue:1001:1", "issue:1003:1"} <= set(by)
+    assert {
+        "issue:1002:1",
+        "pull:1002:2",
+        "issue:1002:3",
+        "comment:1002:5001",
+        "comment:1002:5002",
+        "issue:1001:1",
+        "issue:1003:1",
+    } <= set(by)
     assert all(x.scope == f"repo:{x.key.split(':')[1]}" for x in got)
     assert by["issue:1002:1"].updated == "2026-12-01T10:00:00Z"
     assert n == 9 and json.loads(cursor)["p"] == 0  # 3 repos x 3 streams, then the round restarts
@@ -521,8 +618,9 @@ def test_since_moves_to_the_newest_update_and_an_empty_page_is_a_304(gh):
     fake.data["/repos/acme/internal/issues"] = []
     round_(make(), http, cursor)  # since now set: every request carries it
     issue_q = [q for _, p, q, _ in fake.calls if p.endswith("/issues")]
-    assert issue_q and all(q["since"] for q in issue_q) and {q["sort"] for q in issue_q} == {
-        "updated"}
+    assert (
+        issue_q and all(q["since"] for q in issue_q) and {q["sort"] for q in issue_q} == {"updated"}
+    )
     fake.calls.clear()
     round_(make(), http, cursor)
     again = [h.get("if-none-match") for _, p, q, h in fake.calls if p.endswith("/issues")]
@@ -536,15 +634,17 @@ def test_a_page_with_items_is_never_skipped_by_a_304(gh):
     fake.calls.clear()
     got, _, _ = round_(make(), http)  # the same since (none), the same items
     assert any(x.key == "issue:1002:1" for x in got)
-    assert not any(h.get("if-none-match") for _, p, q, h in fake.calls
-                   if p.endswith("/priv/issues"))
+    assert not any(
+        h.get("if-none-match") for _, p, q, h in fake.calls if p.endswith("/priv/issues")
+    )
 
 
 def test_a_stream_pages_by_page_number_and_since_moves_only_at_the_end(gh):
     c, fake, http = gh
     fake.data["/repos/acme/priv/issues"] = [
         fake.issue(8000 + i, i + 1, f"t{i}", "MEMBER", f"2026-12-01T10:{i % 60:02d}:00Z")
-        for i in range(120)]
+        for i in range(120)
+    ]
     cursor = json.dumps({"p": 3, "r": {}})
     seen, pages = [], 0
     while True:
@@ -590,6 +690,7 @@ def test_a_repo_that_left_the_installation_leaves_the_cursor(gh):
 
 # ---- Markdown files ------------------------------------------------------------------------------
 
+
 def stream(c, http, rid_pos, calls=1, cursor=None):
     """Run `changes` from the files stream of repo position `rid_pos` (0 pub, 1 priv, 2 int.)."""
     cursor = cursor or json.dumps({"p": rid_pos * 3 + 2, "r": {}})
@@ -628,12 +729,19 @@ def test_a_push_is_found_by_compare_with_adds_changes_removals_and_renames(gh):
     repos = fake.data["/installation/repositories"]["repositories"]
     repos[1]["pushed_at"] = "2026-12-05T09:00:00Z"
     fake.data["/repos/acme/priv/commits/main"] = {
-        "sha": SHA2, "commit": {"committer": {"date": "2026-12-05T09:00:00Z"}}}
+        "sha": SHA2,
+        "commit": {"committer": {"date": "2026-12-05T09:00:00Z"}},
+    }
     fake.data["/repos/acme/priv/compare"] = fx("compare_1002")
     got, cursor = stream(make(), http, 1, cursor=json.dumps({"p": 5, "r": json.loads(cursor)["r"]}))
     ops = {(conn_github._path_of(x.key.split(":")[2]), x.deleted) for x in got}
-    assert ops == {("docs/guide.md", False), ("docs/new.md", False), ("old/gone.md", True),
-                   ("docs/moved.md", False), ("docs/old.md", True)}
+    assert ops == {
+        ("docs/guide.md", False),
+        ("docs/new.md", False),
+        ("old/gone.md", True),
+        ("docs/moved.md", False),
+        ("docs/old.md", True),
+    }
     comp = [q for _, p, q, _ in fake.calls if "/compare/" in p]
     assert comp and any(f"{SHA1}...{SHA2}" in p for _, p, _, _ in fake.calls)
     assert json.loads(cursor)["r"]["1002"]["s"] == SHA2
@@ -650,17 +758,22 @@ def test_a_lost_base_or_a_huge_diff_falls_back_to_the_tree(gh):
     got, _ = stream(make(), http, 1, cursor=json.dumps({"p": 5, "r": st}))
     assert len(got) == 2 and not any(x.deleted for x in got)
     del fake.status[f"/repos/acme/priv/compare/{SHA1}...{SHA2}"]
-    fake.data["/repos/acme/priv/compare"] = {"files": [
-        {"filename": f"d/{i}.md", "status": "added"} for i in range(300)]}
+    fake.data["/repos/acme/priv/compare"] = {
+        "files": [{"filename": f"d/{i}.md", "status": "added"} for i in range(300)]
+    }
     got, _ = stream(make(), http, 1, cursor=json.dumps({"p": 5, "r": st}))
     assert len(got) == 2  # 300 files: GitHub's cap, so the diff is not trusted
 
 
 def test_a_long_todo_list_is_chunked_and_a_push_in_between_restarts_it(gh):
     c, fake, http = gh
-    fake.data[f"/repos/acme/priv/git/trees/{SHA1}"] = {"truncated": False, "tree": [
-        {"path": f"docs/p{i:03}.md", "mode": "100644", "type": "blob", "size": 10}
-        for i in range(120)]}
+    fake.data[f"/repos/acme/priv/git/trees/{SHA1}"] = {
+        "truncated": False,
+        "tree": [
+            {"path": f"docs/p{i:03}.md", "mode": "100644", "type": "blob", "size": 10}
+            for i in range(120)
+        ],
+    }
     cursor = json.dumps({"p": 5, "r": {}})
     got1, cursor = stream(c, http, 1, cursor=cursor)
     assert len(got1) == 50 and json.loads(cursor)["r"]["1002"]["fo"] == 50
@@ -694,6 +807,7 @@ def test_file_keys_round_trip_and_odd_paths_are_skipped():
 
 # ---- one item ------------------------------------------------------------------------------------
 
+
 def test_text_fetches_an_item_the_page_did_not_carry(gh):
     c, fake, http = gh
     it = c.text(http, "issue:1002:3")
@@ -718,8 +832,10 @@ def test_text_of_a_file_decodes_it_and_takes_the_heading_as_title(gh):
     assert make().text(http, file_key(1002, "README.md")) is None
 
 
-@pytest.mark.parametrize("key", ["", "x", "issue:9999:1", "issue:1002:x", "file:1002:!!!",
-                                 "repo:1002", "issue:1002:1;drop"])
+@pytest.mark.parametrize(
+    "key",
+    ["", "x", "issue:9999:1", "issue:1002:x", "file:1002:!!!", "repo:1002", "issue:1002:1;drop"],
+)
 def test_text_of_a_bad_key_or_a_lost_repo_is_none(gh, key):
     c, _, http = gh
     assert c.text(http, key) is None
@@ -734,12 +850,21 @@ def test_text_of_a_deleted_item_is_gone_for_the_framework(gh):
 
 # ---- the reconcile listing -----------------------------------------------------------------
 
+
 def test_keys_lists_issues_pulls_comments_and_files_of_one_scope(gh):
     c, fake, http = gh
     got = c.keys(http, "repo:1002")
-    assert got == sorted({"issue:1002:1", "pull:1002:2", "issue:1002:3", "comment:1002:5001",
-                          "comment:1002:5002", file_key(1002, "README.md"),
-                          file_key(1002, "docs/guide.md")})
+    assert got == sorted(
+        {
+            "issue:1002:1",
+            "pull:1002:2",
+            "issue:1002:3",
+            "comment:1002:5001",
+            "comment:1002:5002",
+            file_key(1002, "README.md"),
+            file_key(1002, "docs/guide.md"),
+        }
+    )
     assert c.keys(http, "repo:1001") == ["issue:1001:1"]  # empty repo: no files, no error
     with pytest.raises(NotFound):
         c.keys(http, "repo:77")
@@ -759,6 +884,7 @@ def test_a_listing_that_cannot_finish_raises(gh):
 
 # ---- identities ----------------------------------------------------------------------------------
 
+
 def test_identities_are_logins_verified_emails_and_saml_ids(gh):
     c, fake, http = gh
     got = c.identities(http)
@@ -774,7 +900,8 @@ def test_identities_are_logins_verified_emails_and_saml_ids(gh):
 def test_a_graphql_source_that_errors_or_is_refused_grants_less_never_more(gh):
     c, fake, http = gh
     fake.graphql["samlIdentityProvider"] = {
-        "data": {"organization": {"samlIdentityProvider": None}}}
+        "data": {"organization": {"samlIdentityProvider": None}}
+    }
     fake.graphql["membersWithRole"] = {"errors": [{"type": "FORBIDDEN"}], "data": None}
     got = c.identities(http)
     assert {how for _, how, _ in got} == {"login"}
@@ -791,20 +918,23 @@ def test_a_failing_member_list_is_an_error_not_a_silent_empty(gh):
 
 # ---- end to end through the sync job -------------------------------------------------------
 
+
 class World:
     """`conn_sync.sync_all` with the fake GitHub as `fetch`, a fake clock and a fake credential."""
 
     def __init__(self, root, **cfg):
         self.root, self.fake, self.clock = root, FakeGH(), conn_kit.Clock(T0)
         self.team = Store(root)
-        self.team.connectors_add(CID, "github", conn.check_config("github", {**CFG, **cfg}), ["*"],
-                                 "t")
+        self.team.connectors_add(
+            CID, "github", conn.check_config("github", {**CFG, **cfg}), ["*"], "t"
+        )
         credstore.put(conn.cred_name(CID), KEY)
         self._mp = None
 
     def sync(self):
-        return conn_sync.sync_all(self.root, clock=self.clock, rng=lambda: 1.0,
-                                  fetch=self.fake).get(CID)
+        return conn_sync.sync_all(
+            self.root, clock=self.clock, rng=lambda: 1.0, fetch=self.fake
+        ).get(CID)
 
     WORDS = ("body", "Question", "Comment", "Rotate", "retry", "Ignore", "Handbook", "deploy")
 
@@ -814,8 +944,11 @@ class World:
         s = ConnStore.reader(self.root, CID, "github", self.clock)
         try:
             mine = {"*", *([U[who]] if who in U else [])}
-            return {s.key_of(h["iid"]) for w in self.WORDS
-                    for h in s.search(mine, w, stale_after=timedelta(hours=1), limit=200)}
+            return {
+                s.key_of(h["iid"])
+                for w in self.WORDS
+                for h in s.search(mine, w, stale_after=timedelta(hours=1), limit=200)
+            }
         finally:
             s.close()
 
@@ -836,8 +969,13 @@ def test_the_first_sync_shows_each_person_only_what_github_lets_them_read(world)
         world.clock.advance(minutes=6)
     assert r["error"] == "none"
     alice, bob = world.visible("alice"), world.visible("bob")
-    assert {"issue:1002:1", "pull:1002:2", "comment:1002:5002", "issue:1001:1",
-            "issue:1003:1"} <= alice
+    assert {
+        "issue:1002:1",
+        "pull:1002:2",
+        "comment:1002:5002",
+        "issue:1001:1",
+        "issue:1003:1",
+    } <= alice
     assert alice == bob
     dave = world.visible("dave")
     assert dave == {"issue:1001:1", "issue:1003:1"}  # org member: internal, not the private repo
@@ -874,11 +1012,18 @@ def test_no_secret_reaches_the_team_db_the_audit_chain_or_the_store(world):
     for _ in range(3):
         world.sync()
         world.clock.advance(minutes=6)
-    blobs = b"".join(p.read_bytes() for p in Path(world.root).rglob("*")
-                     if p.is_file() and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
-                     and "-wal" not in p.name)
-    for needle in (b"ghs_FixtureInstallationToken0001", b"BEGIN RSA PRIVATE KEY",
-                   base64.b64encode(conn_github.credential_der(KEY))[:40]):
+    blobs = b"".join(
+        p.read_bytes()
+        for p in Path(world.root).rglob("*")
+        if p.is_file()
+        and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
+        and "-wal" not in p.name
+    )
+    for needle in (
+        b"ghs_FixtureInstallationToken0001",
+        b"BEGIN RSA PRIVATE KEY",
+        base64.b64encode(conn_github.credential_der(KEY))[:40],
+    ):
         assert needle not in blobs
     assert audit.verify(world.root)["ok"] if hasattr(audit, "verify") else True
 

@@ -1,5 +1,6 @@
 """`keepfold uninstall --remove-app-data`: sizes, confirms, the backups second confirm, the vault
 never removed, locked files reported. Everything in a tmp home; the uninstall steps are faked."""
+
 import pytest
 from typer.testing import CliRunner
 

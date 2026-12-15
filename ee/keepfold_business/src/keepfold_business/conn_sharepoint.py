@@ -68,11 +68,21 @@ OFFICE_EXT = (".docx", ".xlsx", ".pptx")
 PAGE_EXT = ".aspx"
 # a permission without one of these roles grants nothing (`sp.limited access` is a way through a
 # folder, not a right to read)
-READ_ROLES = {"read", "write", "owner", "sp.read", "sp.contribute", "sp.edit", "sp.design",
-              "sp.full control"}
+READ_ROLES = {
+    "read",
+    "write",
+    "owner",
+    "sp.read",
+    "sp.contribute",
+    "sp.edit",
+    "sp.design",
+    "sp.full control",
+}
 OWN = conn_graph.KEYS | {"sites"}
-ITEM_FIELDS = ("id,name,size,webUrl,lastModifiedDateTime,lastModifiedBy,file,folder,deleted,"
-               "sharepointIds,@microsoft.graph.downloadUrl")
+ITEM_FIELDS = (
+    "id,name,size,webUrl,lastModifiedDateTime,lastModifiedBy,file,folder,deleted,"
+    "sharepointIds,@microsoft.graph.downloadUrl"
+)
 
 _EMPTY: set[str] = set()  # connectors whose last complete listing had no file at all
 # (cid, scope) -> (the permission list's HTTP etag or None, its claims, the group ids its readers
@@ -81,6 +91,7 @@ _PERMS: dict[tuple[str, str], tuple[str | None, frozenset, frozenset]] = {}
 
 
 # ---- config --------------------------------------------------------------------------------------
+
 
 def check(rest: dict) -> dict:
     """The helper's keys (tenant, client id, thumbprint, hosts) and `sites`, a list of
@@ -108,6 +119,7 @@ def make(cfg: dict) -> SharePoint:
 
 # ---- keys, small parsers -------------------------------------------------------------------------
 
+
 def item_key(drive: str, item: str) -> str | None:
     """`item:<drive id with ! as .>:<item id>`, or None for an id this module does not mirror."""
     if not DRIVE_RE.fullmatch(drive or "") or not ITEM_RE.fullmatch(item or ""):
@@ -131,7 +143,7 @@ def _guid(v) -> str | None:
 
 def _ext(name) -> str:
     n = name.lower() if isinstance(name, str) else ""
-    return n[n.rfind("."):] if "." in n else ""
+    return n[n.rfind(".") :] if "." in n else ""
 
 
 def _mirrored(name) -> bool:
@@ -220,17 +232,23 @@ def _cursor(raw) -> dict:
     except ValueError:
         d = {}
     d = d if isinstance(d, dict) else {}
-    return {"t": {k: v for k, v in (d.get("t") or {}).items()
-                  if isinstance(k, str) and isinstance(v, str)} if isinstance(d.get("t"), dict)
-            else {},
-            "d": [x for x in d.get("d") or [] if isinstance(x, str)]
-            if isinstance(d.get("d"), list) else [],
-            "c": d["c"] if isinstance(d.get("c"), str) else "",
-            "u": d["u"] if isinstance(d.get("u"), str) else "",
-            "o": d["o"] if isinstance(d.get("o"), int) and d["o"] >= 0 else 0}
+    return {
+        "t": {
+            k: v for k, v in (d.get("t") or {}).items() if isinstance(k, str) and isinstance(v, str)
+        }
+        if isinstance(d.get("t"), dict)
+        else {},
+        "d": [x for x in d.get("d") or [] if isinstance(x, str)]
+        if isinstance(d.get("d"), list)
+        else [],
+        "c": d["c"] if isinstance(d.get("c"), str) else "",
+        "u": d["u"] if isinstance(d.get("u"), str) else "",
+        "o": d["o"] if isinstance(d.get("o"), int) and d["o"] >= 0 else 0,
+    }
 
 
 # ---- the connector -------------------------------------------------------------------------------
+
 
 class SharePoint:
     kind = "sharepoint"
@@ -262,18 +280,25 @@ class SharePoint:
             for entry in self.sites:
                 host, _, path = entry.partition(":")
                 try:
-                    site = _obj(self.g.get(http, f"{self.g.base}/sites/{host}:{path}"
-                                                 "?$select=id")[2])
+                    site = _obj(
+                        self.g.get(http, f"{self.g.base}/sites/{host}:{path}?$select=id")[2]
+                    )
                 except NotFound:
                     continue
                 sid = site.get("id")
                 if not isinstance(sid, str) or not SITE_ID_RE.fullmatch(sid):
                     raise SyncError("bad_answer")
-                for dr in self.g.pages(http, f"{self.g.base}/sites/{sid}/drives"
-                                             "?$select=id,name,driveType", gone_ok=True):
+                for dr in self.g.pages(
+                    http,
+                    f"{self.g.base}/sites/{sid}/drives?$select=id,name,driveType",
+                    gone_ok=True,
+                ):
                     did = dr.get("id")
-                    if (dr.get("driveType") == "documentLibrary" and isinstance(did, str)
-                            and DRIVE_RE.fullmatch(did)):
+                    if (
+                        dr.get("driveType") == "documentLibrary"
+                        and isinstance(did, str)
+                        and DRIVE_RE.fullmatch(did)
+                    ):
                         lay[did] = (sid, f"https://{host}{path}")
             self._lay = lay
         return self._lay
@@ -332,7 +357,8 @@ class SharePoint:
             return set()
         roles = p.get("roles")
         if not isinstance(roles, list) or not READ_ROLES & {
-                r.lower() for r in roles if isinstance(r, str)}:
+            r.lower() for r in roles if isinstance(r, str)
+        }:
             return set()
         link = p.get("link")
         if link is not None and not (isinstance(link, dict) and link.get("scope") == "users"):
@@ -347,8 +373,11 @@ class SharePoint:
                 if isinstance(f, dict) and (i := _guid(f.get("id"))):
                     out.add((tag, i))  # an id that is no GUID ("Everyone" claims) is skipped
             sg = s.get("siteGroup")
-            if isinstance(sg, dict) and isinstance(sg.get("id"), str) \
-                    and GROUP_ID_RE.fullmatch(sg["id"]):
+            if (
+                isinstance(sg, dict)
+                and isinstance(sg.get("id"), str)
+                and GROUP_ID_RE.fullmatch(sg["id"])
+            ):
                 out.add(("sg", sg["id"]))
         return out
 
@@ -370,8 +399,11 @@ class SharePoint:
                 if url in seen or len(seen) >= MAX_REST_PAGES:
                     raise SyncError("too_many_pages")
                 seen.add(url)
-                d = _obj(self.g.sp_get(http, url, headers={
-                    "Accept": "application/json;odata=nometadata"})[2])
+                d = _obj(
+                    self.g.sp_get(
+                        http, url, headers={"Accept": "application/json;odata=nometadata"}
+                    )[2]
+                )
                 for row in _rows(d):
                     login = row.get("LoginName")
                     if not isinstance(login, str):
@@ -382,7 +414,9 @@ class SharePoint:
                         if oid := snap.oid_of(claim[2]):
                             users.add(oid)
                     elif len(claim) == 3 and (claim[0], claim[1]) in (
-                            ("c:0t.c", "tenant"), ("c:0o.c", "federateddirectoryclaimprovider")):
+                        ("c:0t.c", "tenant"),
+                        ("c:0o.c", "federateddirectoryclaimprovider"),
+                    ):
                         if gid2 := _guid(claim[2]):  # a `_o` (owners) suffix is no GUID: nobody
                             groups.add(gid2)
                 nxt = d.get("odata.nextLink") or d.get("@odata.nextLink")
@@ -407,9 +441,15 @@ class SharePoint:
         if users:  # only an enabled Member of the tenant can be a reader: a guest never maps
             snap = self.g.directory(http)
             users = {u for u in users if (x := snap.users.get(u)) and x.member and x.enabled}
-        return (frozenset({*(conn.principal(self.cid, "u", u) for u in users),
-                           *(conn.principal(self.cid, "g", g) for g in groups)}),
-                frozenset(groups))
+        return (
+            frozenset(
+                {
+                    *(conn.principal(self.cid, "u", u) for u in users),
+                    *(conn.principal(self.cid, "g", g) for g in groups),
+                }
+            ),
+            frozenset(groups),
+        )
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
         parsed = _parse(scope)
@@ -419,8 +459,10 @@ class SharePoint:
         ck = (self.cid, scope)
         hit = _PERMS.get(ck)
         status, h, raw = self.g.get(
-            http, f"{self.g.base}/drives/{_enc(drive)}/items/{item}/permissions",
-            headers={"If-None-Match": hit[0]} if hit and hit[0] else {})
+            http,
+            f"{self.g.base}/drives/{_enc(drive)}/items/{item}/permissions",
+            headers={"If-None-Match": hit[0]} if hit and hit[0] else {},
+        )
         if status == 304:
             if not hit:
                 raise SyncError("bad_answer")
@@ -485,7 +527,7 @@ class SharePoint:
                 st["t"].pop(cur, None)
                 st["u"], st["o"] = self._delta_start(cur), 0
             return [], json.dumps(st, separators=(",", ":"), sort_keys=True), True
-        chunk = items[st["o"]:st["o"] + limit]
+        chunk = items[st["o"] : st["o"] + limit]
         out = []
         for it in chunk:
             if ch := self._change(cur, it):
@@ -516,8 +558,11 @@ class SharePoint:
     # -- one item
 
     def _item(self, http, drive: str, iid: str) -> dict:
-        return _obj(self.g.get(http, f"{self.g.base}/drives/{_enc(drive)}/items/{iid}"
-                                     f"?$select={ITEM_FIELDS}")[2])
+        return _obj(
+            self.g.get(
+                http, f"{self.g.base}/drives/{_enc(drive)}/items/{iid}?$select={ITEM_FIELDS}"
+            )[2]
+        )
 
     def text(self, http, key: str) -> conn.ItemText | None:
         parsed = _parse(key)
@@ -529,8 +574,14 @@ class SharePoint:
             return None
         it = self._item(http, drive, iid)  # a 404 is the framework's "gone"
         name, size = it.get("name"), it.get("size")
-        if ("deleted" in it or not isinstance(it.get("file"), dict) or not _mirrored(name)
-                or not isinstance(size, int) or isinstance(size, bool) or size > MAX_FILE):
+        if (
+            "deleted" in it
+            or not isinstance(it.get("file"), dict)
+            or not _mirrored(name)
+            or not isinstance(size, int)
+            or isinstance(size, bool)
+            or size > MAX_FILE
+        ):
             return None
         title, kind = name, "file"
         if _ext(name) == PAGE_EXT:
@@ -552,16 +603,30 @@ class SharePoint:
                 if e.reason == "download_host":  # a host that is not ours: skipped, never fetched
                     return None
                 raise
-            body = (conn_text.office(name, data) if _ext(name) in OFFICE_EXT
-                    else data.decode("utf-8", "replace"))
+            body = (
+                conn_text.office(name, data)
+                if _ext(name) in OFFICE_EXT
+                else data.decode("utf-8", "replace")
+            )
             if body is None:  # refused by a cap, a DTD or a bad zip
                 return None
-        by = (it.get("lastModifiedBy") or {}).get("user") if isinstance(
-            it.get("lastModifiedBy"), dict) else None
+        by = (
+            (it.get("lastModifiedBy") or {}).get("user")
+            if isinstance(it.get("lastModifiedBy"), dict)
+            else None
+        )
         by = by if isinstance(by, dict) else {}
-        return conn.ItemText(key, key, kind, title, body, it.get("webUrl"),
-                             by.get("displayName"), self._origin(http, by),
-                             _stamp(it.get("lastModifiedDateTime")))
+        return conn.ItemText(
+            key,
+            key,
+            kind,
+            title,
+            body,
+            it.get("webUrl"),
+            by.get("displayName"),
+            self._origin(http, by),
+            _stamp(it.get("lastModifiedDateTime")),
+        )
 
     def _origin(self, http, by: dict) -> str:
         """`member` only for an enabled Member of the tenant; anyone else (a guest, an app, an
@@ -571,8 +636,13 @@ class SharePoint:
 
     def _site_page(self, http, site: str, pid: str, name: str) -> tuple[str | None, str]:
         try:
-            d = _obj(self.g.get(http, f"{self.g.base}/sites/{site}/pages/{pid}/"
-                                      "microsoft.graph.sitePage?$expand=canvasLayout")[2])
+            d = _obj(
+                self.g.get(
+                    http,
+                    f"{self.g.base}/sites/{site}/pages/{pid}/"
+                    "microsoft.graph.sitePage?$expand=canvasLayout",
+                )[2]
+            )
         except NotFound:  # an .aspx file that is no site page
             return None, name
         parts: list[str] = []

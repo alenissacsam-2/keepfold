@@ -15,7 +15,6 @@ pytestmark = pytest.mark.usefixtures("home")
 EV = "01JABCDEFGHJKMNPQRSTVWXYZ0"  # a 26-character event id
 
 
-
 @pytest.fixture(autouse=True)
 def _embed(monkeypatch):
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
@@ -24,8 +23,12 @@ def _embed(monkeypatch):
 def pages(root):
     note(root, "notes/proof.md", "title: Proof\nkind: note\n", "# Proof\n\nA fact.")
     note(root, "notes/secret.md", "title: Secret\nkind: note\nprivate: true\n", "# Secret\n\nx")
-    note(root, "resources/clip.md", "title: Clip\nkind: resource\n",
-         "# Clip\n\nSource: Web · https://example.org\n\ntext")
+    note(
+        root,
+        "resources/clip.md",
+        "title: Clip\nkind: resource\n",
+        "# Clip\n\nSource: Web · https://example.org\n\ntext",
+    )
 
 
 def body(cue="", ev=""):
@@ -38,16 +41,22 @@ def problems(root, text, evs=()):
 
 # ---- the template and the parts ------------------------------------------------------------
 
+
 def test_the_playbook_template_has_the_lesson_sections(root):
     async def go(call):
-        out = await call("keepfold_add", {"kind": "note", "title": "Commit style",
-                                         "fields": {"tags": ["playbook"]}})
+        out = await call(
+            "keepfold_add",
+            {"kind": "note", "title": "Commit style", "fields": {"tags": ["playbook"]}},
+        )
         nxt = out["next"]
         assert "Cue" in nxt and "Evidence" in nxt and "confirm" in nxt
+
     run(root, go)
     text = (root / "notes/commit-style.md").read_text(encoding="utf-8")
-    assert text.endswith("# Commit style\n\n## Cue\n\n## Steps\n\n## Pitfalls\n\n## Done when"
-                         "\n\n## Evidence\n\n## Confidence\n")
+    assert text.endswith(
+        "# Commit style\n\n## Cue\n\n## Steps\n\n## Pitfalls\n\n## Done when"
+        "\n\n## Evidence\n\n## Confidence\n"
+    )
 
 
 def test_sections_maps_each_heading_to_its_text():
@@ -57,6 +66,7 @@ def test_sections_maps_each_heading_to_its_text():
 
 
 # ---- shape_problems ------------------------------------------------------------------------
+
 
 def test_empty_cue_and_evidence_are_each_a_problem(root):
     pages(root)
@@ -99,13 +109,23 @@ def test_evidence_resting_only_on_web_text_is_a_problem(root):
 
 # ---- the confirm gate ----------------------------------------------------------------------
 
+
 def add_book(root, extra=None):
     async def go(call):
-        await call("keepfold_add", {"kind": "note", "title": "Commit style",
-                                    "fields": {"tags": ["playbook"], "summary": "plain subject"}})
-        for head, text in (extra or []):
-            await call("keepfold_patch", {"id": "commit-style", "op": "append_to_section",
-                                          "target": head, "text": text})
+        await call(
+            "keepfold_add",
+            {
+                "kind": "note",
+                "title": "Commit style",
+                "fields": {"tags": ["playbook"], "summary": "plain subject"},
+            },
+        )
+        for head, text in extra or []:
+            await call(
+                "keepfold_patch",
+                {"id": "commit-style", "op": "append_to_section", "target": head, "text": text},
+            )
+
     run(root, go)
 
 
@@ -113,9 +133,20 @@ def confirm(root, **args):
     out = {}
 
     async def go(call):
-        out.update(await call("keepfold_patch", {"id": "commit-style", "user_confirmed": True,
-                                                 "op": "set_field", "target": "summary",
-                                                 "text": "plain subject, user-facing", **args}))
+        out.update(
+            await call(
+                "keepfold_patch",
+                {
+                    "id": "commit-style",
+                    "user_confirmed": True,
+                    "op": "set_field",
+                    "target": "summary",
+                    "text": "plain subject, user-facing",
+                    **args,
+                },
+            )
+        )
+
     run(root, go)
     return out
 
@@ -125,13 +156,16 @@ def snap(root):
     return (root / "notes/commit-style.md").read_bytes(), n
 
 
-@pytest.mark.parametrize("fill,word", [
-    ([], "Cue"),
-    ([("Cue", "When asked for a commit message.")], "Evidence"),
-    ([("Cue", "When asked."), ("Evidence", "[[no-such-page]]")], "resolve"),
-    ([("Cue", "When asked."), ("Evidence", "[[secret]]")], "resolve"),
-    ([("Cue", "When asked."), ("Evidence", "[[clip]]")], "web"),
-])
+@pytest.mark.parametrize(
+    "fill,word",
+    [
+        ([], "Cue"),
+        ([("Cue", "When asked for a commit message.")], "Evidence"),
+        ([("Cue", "When asked."), ("Evidence", "[[no-such-page]]")], "resolve"),
+        ([("Cue", "When asked."), ("Evidence", "[[secret]]")], "resolve"),
+        ([("Cue", "When asked."), ("Evidence", "[[clip]]")], "web"),
+    ],
+)
 def test_confirming_an_agent_playbook_is_refused_and_writes_nothing(root, fill, word):
     pages(root)
     add_book(root, fill)
@@ -152,8 +186,15 @@ def test_the_confirming_patch_may_fill_the_last_section(root):
     pages(root)
     add_book(root, [("Cue", "When asked for a commit message.")])
     before = snap(root)
-    assert confirm(root, op="append_to_section", target="Evidence", text="[[proof]]",
-                   )["changed"] is True
+    assert (
+        confirm(
+            root,
+            op="append_to_section",
+            target="Evidence",
+            text="[[proof]]",
+        )["changed"]
+        is True
+    )
     assert snap(root) != before
     assert "[[proof]]" in (root / "notes/commit-style.md").read_text(encoding="utf-8")
 
@@ -163,37 +204,81 @@ def test_an_unconfirmed_patch_is_never_gated(root):
     add_book(root)
 
     async def go(call):  # filling the sections is how you get past the gate
-        out = await call("keepfold_patch", {"id": "commit-style", "op": "append_to_section",
-                                            "target": "Cue", "text": "When asked."})
+        out = await call(
+            "keepfold_patch",
+            {
+                "id": "commit-style",
+                "op": "append_to_section",
+                "target": "Cue",
+                "text": "When asked.",
+            },
+        )
         assert out["changed"] is True
+
     run(root, go)
 
 
 def test_an_owner_written_playbook_confirms_free_form(root):
-    note(root, "notes/mine.md", "title: Mine\nkind: note\ntags: [playbook]\nsummary: s\n",
-         "# Mine\n\n## Steps\n- one")
+    note(
+        root,
+        "notes/mine.md",
+        "title: Mine\nkind: note\ntags: [playbook]\nsummary: s\n",
+        "# Mine\n\n## Steps\n- one",
+    )
 
     async def go(call):
-        out = await call("keepfold_patch", {"id": "mine", "op": "set_field", "target": "summary",
-                                            "text": "t", "user_confirmed": True})
+        out = await call(
+            "keepfold_patch",
+            {
+                "id": "mine",
+                "op": "set_field",
+                "target": "summary",
+                "text": "t",
+                "user_confirmed": True,
+            },
+        )
         assert out["changed"] is True
+
     run(root, go)
 
 
 def test_a_non_playbook_note_is_not_gated(root):
     async def go(call):
         await call("keepfold_add", {"kind": "note", "title": "Plain"})
-        out = await call("keepfold_patch", {"id": "plain", "op": "set_field", "target": "summary",
-                                            "text": "t", "user_confirmed": True})
+        out = await call(
+            "keepfold_patch",
+            {
+                "id": "plain",
+                "op": "set_field",
+                "target": "summary",
+                "text": "t",
+                "user_confirmed": True,
+            },
+        )
         assert out["changed"] is True
+
     run(root, go)
 
 
 def test_a_playbook_confirmed_before_the_gate_is_still_served(root):
     add_book(root, [("Steps", "- Lead with the result.")])
-    EventLog(Vault(root)).append(session="cli", kind="change", source="tutor", fields={
-        "payload": {"change": {"tool": "patch", "id": "commit-style", "kind": "note",
-                               "op": "set_field", "target": "summary", "tier": "confirmed"}}})
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="change",
+        source="tutor",
+        fields={
+            "payload": {
+                "change": {
+                    "tool": "patch",
+                    "id": "commit-style",
+                    "kind": "note",
+                    "op": "set_field",
+                    "target": "summary",
+                    "tier": "confirmed",
+                }
+            }
+        },
+    )
     c = Keepfold(Vault(root))
     ctx = c.keepfold_prime("Write the commit style for this change")["context"]
     assert "[[commit-style]]" in ctx
@@ -201,6 +286,7 @@ def test_a_playbook_confirmed_before_the_gate_is_still_served(root):
 
 def test_starter_playbooks_are_unaffected(root):
     from keepfold.app import server
+
     (root / ".keepfold").mkdir(exist_ok=True)
     app = server.App(root)
     try:
@@ -209,8 +295,16 @@ def test_starter_playbooks_are_unaffected(root):
         app.stop.set()
 
     async def go(call):
-        out = await call("keepfold_patch", {"id": "weekly-review", "op": "set_field",
-                                            "target": "summary", "text": "t",
-                                            "user_confirmed": True})
+        out = await call(
+            "keepfold_patch",
+            {
+                "id": "weekly-review",
+                "op": "set_field",
+                "target": "summary",
+                "text": "t",
+                "user_confirmed": True,
+            },
+        )
         assert out["changed"] is True
+
     run(root, go)

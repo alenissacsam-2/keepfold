@@ -31,20 +31,62 @@ _DROP = frozenset({"embedding", "embeddings", "score", "similarity", "vector"})
 _STAMPED = frozenset({"id", "ts", "day", "source", "predicted_p", "grader", "grader.client"})
 _SECRETS = memrec.FORBIDDEN - _STAMPED  # in `metadata` a key like "source" is fine: it is prefixed
 _RELATIONS = ("extends", "derives")  # "updates" is the chain, handled by the version fields
-_MEMORY_KEYS = frozenset({
-    "id", "memory", "content", "metadata", "isStatic", "isInference", "isLatest", "isForgotten",
-    "forgotten", "version", "parentMemoryId", "rootMemoryId", "updatesMemoryId", "nextVersionId",
-    "system", "createdAt", "updatedAt", "forgetAfter", "temporalEventStartMs", "spaceContainerTag",
-    "containerTag", "containerTags", "namespace", "userId", "customId", "relations",
-    "memoryRelations"})
-_DOC_KEYS = frozenset({
-    "id", "title", "content", "summary", "url", "status", "source", "system", "createdAt",
-    "metadata", "spaceContainerTag", "containerTag", "containerTags", "namespace", "userId"})
+_MEMORY_KEYS = frozenset(
+    {
+        "id",
+        "memory",
+        "content",
+        "metadata",
+        "isStatic",
+        "isInference",
+        "isLatest",
+        "isForgotten",
+        "forgotten",
+        "version",
+        "parentMemoryId",
+        "rootMemoryId",
+        "updatesMemoryId",
+        "nextVersionId",
+        "system",
+        "createdAt",
+        "updatedAt",
+        "forgetAfter",
+        "temporalEventStartMs",
+        "spaceContainerTag",
+        "containerTag",
+        "containerTags",
+        "namespace",
+        "userId",
+        "customId",
+        "relations",
+        "memoryRelations",
+    }
+)
+_DOC_KEYS = frozenset(
+    {
+        "id",
+        "title",
+        "content",
+        "summary",
+        "url",
+        "status",
+        "source",
+        "system",
+        "createdAt",
+        "metadata",
+        "spaceContainerTag",
+        "containerTag",
+        "containerTags",
+        "namespace",
+        "userId",
+    }
+)
 
 Items = list[tuple[int, dict[str, Any] | str]]  # (position in the source, a dict or a skip reason)
 
 
 # ---- small readers: each takes anything and never raises ----
+
 
 def _s(x: Any, cap: int = memrec.MAX_FIELD) -> str:
     if isinstance(x, int) and not isinstance(x, bool):
@@ -81,8 +123,12 @@ def _no_constant(name: str) -> Any:
 
 
 def _scope(obj: dict[str, Any], *user_keys: str) -> dict[str, str]:
-    ns = _first_s(obj.get("spaceContainerTag"), obj.get("containerTag"),
-                  *_list(obj.get("containerTags"))[:8], obj.get("namespace"))
+    ns = _first_s(
+        obj.get("spaceContainerTag"),
+        obj.get("containerTag"),
+        *_list(obj.get("containerTags"))[:8],
+        obj.get("namespace"),
+    )
     user = _first_s(*(obj.get(k) for k in user_keys))
     return {k: v for k, v in (("namespace", ns), ("user", user)) if v}
 
@@ -95,14 +141,21 @@ def _updated(m: dict[str, Any]) -> Any:
     return _first(_dict(m.get("system")).get("updatedAt"), m.get("updatedAt"))
 
 
-def _extra(obj: dict[str, Any], used: frozenset[str], meta: dict[str, Any], rep: memrec.Report,
-           seed: dict[str, str] | None = None) -> dict[str, str]:
+def _extra(
+    obj: dict[str, Any],
+    used: frozenset[str],
+    meta: dict[str, Any],
+    rep: memrec.Report,
+    seed: dict[str, str] | None = None,
+) -> dict[str, str]:
     """Unknown top-level scalars and `metadata` scalars (as `meta.<key>`) to `extra`. Embeddings,
     scores, credentials and any key with "token" or "key" in it are counted and dropped."""
     out = dict(seed or {})
     skip_meta = frozenset({"temporalContext", "forgetAfter"})
-    for prefix, src, skip, secret in (("", obj, used, memrec.FORBIDDEN),
-                                      ("meta.", meta, skip_meta, _SECRETS)):
+    for prefix, src, skip, secret in (
+        ("", obj, used, memrec.FORBIDDEN),
+        ("meta.", meta, skip_meta, _SECRETS),
+    ):
         for k, v in src.items():
             name = _s(k, 64)
             low = name.lower()
@@ -123,9 +176,14 @@ def _links(*xs: Any) -> list[dict[str, str]]:
         if isinstance(x, dict):
             pairs = [(k, v) for k, v in islice(x.items(), memrec.MAX_LINKS)]
         else:
-            pairs = [(_first_s(i.get("id"), i.get("targetId"), i.get("memoryId"), i.get("target")),
-                      _first_s(i.get("relation"), i.get("type")))
-                     for i in _list(x)[:memrec.MAX_LINKS] if isinstance(i, dict)]
+            pairs = [
+                (
+                    _first_s(i.get("id"), i.get("targetId"), i.get("memoryId"), i.get("target")),
+                    _first_s(i.get("relation"), i.get("type")),
+                )
+                for i in _list(x)[: memrec.MAX_LINKS]
+                if isinstance(i, dict)
+            ]
         for other, rel in pairs:
             link = {"id": _s(other), "rel": _s(rel, 64).lower()}
             if link["id"] and link["rel"] in _RELATIONS and link not in out:
@@ -134,6 +192,7 @@ def _links(*xs: Any) -> list[dict[str, str]]:
 
 
 # ---- the three kinds of unit ----
+
 
 def _memory(m: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:
     """One memory to an interchange dict, or the reason to skip it. The chain fields (status,
@@ -146,15 +205,35 @@ def _memory(m: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:
     meta, tc = _dict(m.get("metadata")), _dict(_dict(m.get("metadata")).get("temporalContext"))
     created = _created(m)
     # the first date that parses; a world date beats the tool's created time
-    world = next((c for c in (tc.get("documentDate"), _head(tc.get("eventDate")),
-                              m.get("temporalEventStartMs")) if memrec._time(c) is not None), None)
+    world = next(
+        (
+            c
+            for c in (
+                tc.get("documentDate"),
+                _head(tc.get("eventDate")),
+                m.get("temporalEventStartMs"),
+            )
+            if memrec._time(c) is not None
+        ),
+        None,
+    )
     d: dict[str, Any] = {
-        "kind": "claim", "source_tool": TOOL, "source_id": _s(m.get("id")), "text": text,
-        "origin": "ai", "valid_from": world, "source_time": created,
-        "time_source": "world" if world is not None
-        else "created" if memrec._time(created) is not None else "none",
+        "kind": "claim",
+        "source_tool": TOOL,
+        "source_id": _s(m.get("id")),
+        "text": text,
+        "origin": "ai",
+        "valid_from": world,
+        "source_time": created,
+        "time_source": "world"
+        if world is not None
+        else "created"
+        if memrec._time(created) is not None
+        else "none",
         "expires": _first(m.get("forgetAfter"), meta.get("forgetAfter")),
-        "scope": _scope(m, "userId", "customId"), "extra": _extra(m, _MEMORY_KEYS, meta, rep)}
+        "scope": _scope(m, "userId", "customId"),
+        "extra": _extra(m, _MEMORY_KEYS, meta, rep),
+    }
     version = m.get("version")
     if isinstance(version, int) and not isinstance(version, bool):
         d["source_version"] = str(version)
@@ -173,17 +252,28 @@ def _document(doc: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:
         return "no text"
     system, meta = _dict(doc.get("system")), _dict(doc.get("metadata"))
     created = _created(doc)
-    seed = {k: v for k, v in (("url", doc.get("url")), ("status", _first(
-        doc.get("status"), system.get("status")))) if isinstance(v, str | int | float | bool)
-        and v != ""}
+    seed = {
+        k: v
+        for k, v in (
+            ("url", doc.get("url")),
+            ("status", _first(doc.get("status"), system.get("status"))),
+        )
+        if isinstance(v, str | int | float | bool) and v != ""
+    }
     by = (_s(doc.get("source")) + " " + _s(doc.get("type"))).lower()
     agent = "agent" in by or any(w in by.split() for w in ("ai", "mcp", "assistant", "llm"))
     return {
-        "kind": "page", "source_tool": TOOL, "source_id": _s(doc.get("id")),
-        "title": doc.get("title"), "text": text, "source_time": created,
+        "kind": "page",
+        "source_tool": TOOL,
+        "source_id": _s(doc.get("id")),
+        "title": doc.get("title"),
+        "text": text,
+        "source_time": created,
         "time_source": "created" if memrec._time(created) is not None else "none",
-        "origin": "ai" if agent else "unknown", "scope": _scope(doc, "userId"),
-        "extra": _extra(doc, _DOC_KEYS, meta, rep, {k: str(v) for k, v in seed.items()})}
+        "origin": "ai" if agent else "unknown",
+        "scope": _scope(doc, "userId"),
+        "extra": _extra(doc, _DOC_KEYS, meta, rep, {k: str(v) for k, v in seed.items()}),
+    }
 
 
 def _chain(ms: list[dict[str, Any]]) -> tuple[dict[int, int], dict[int, int]]:
@@ -272,8 +362,19 @@ def _edges(raw: Items, known: dict[str, dict[str, Any]]) -> Items:
                 links = known[a].setdefault("links", [])
                 if len(links) < memrec.MAX_LINKS and link not in links:  # memrec reads at most this
                     links.append(link)
-            out.append((n, {"kind": "link", "source_tool": TOOL, "source_id": f"{a}->{b}",
-                            "text": f"{a} {rel} {b}", "links": [link], "origin": "ai"}))
+            out.append(
+                (
+                    n,
+                    {
+                        "kind": "link",
+                        "source_tool": TOOL,
+                        "source_id": f"{a}->{b}",
+                        "text": f"{a} {rel} {b}",
+                        "links": [link],
+                        "origin": "ai",
+                    },
+                )
+            )
     return out
 
 
@@ -289,6 +390,7 @@ def _assemble(docs: Items, mems: Items, edges: Items, rep: memrec.Report) -> Ite
 
 
 # ---- reading the input ----
+
 
 def _items(xs: Any) -> Items:
     return [(i, x if isinstance(x, dict) else "not an object") for i, x in enumerate(xs, 1)]
@@ -314,7 +416,7 @@ def _jsonl(p: Path, rep: memrec.Report, budget: int) -> Items:
                 obj = json.loads(raw.decode("utf-8"), parse_constant=_no_constant)
             except UnicodeDecodeError:
                 out.append((n, "not utf-8"))
-            except (ValueError, RecursionError):
+            except ValueError, RecursionError:
                 out.append((n, "bad json"))
             else:
                 out.append((n, obj if isinstance(obj, dict) else "not an object"))
@@ -354,8 +456,13 @@ def _node(node: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     flat = {**_dict(node.get("data")), **own}
     kind = _s(node.get("type")).lower()
     if kind not in ("memory", "document"):
-        kind = "memory" if "memory" in flat else "document" if (
-            "content" in flat or "url" in flat) else ""
+        kind = (
+            "memory"
+            if "memory" in flat
+            else "document"
+            if ("content" in flat or "url" in flat)
+            else ""
+        )
     return kind, flat
 
 
@@ -371,7 +478,7 @@ def _page(p: Path, rep: memrec.Report) -> tuple[str, list[Items]]:
         obj = json.loads(p.read_bytes().decode("utf-8-sig"), parse_constant=_no_constant)
     except UnicodeDecodeError:
         return "", [[(1, "not utf-8")], [], []]
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         return "", [[(1, "bad json")], [], []]
     if isinstance(obj, list):
         return "v5", [[], _items(obj), []]
@@ -383,13 +490,16 @@ def _page(p: Path, rep: memrec.Report) -> tuple[str, list[Items]]:
                 mems.append((n, node))
                 continue
             kind, flat = _node(node)
-            (mems if kind == "memory" else docs).append(
-                (n, flat) if kind else (n, "unknown node"))
+            (mems if kind == "memory" else docs).append((n, flat) if kind else (n, "unknown node"))
         return "graph", [docs, mems, _items(_list(obj.get("edges")))]
-    if isinstance(obj, dict) and (isinstance(obj.get("memories"), list)
-                                  or isinstance(obj.get("documents"), list)):
-        return "v5", [_items(_list(obj.get("documents"))), _items(_list(obj.get("memories"))),
-                      _items(_list(obj.get("edges")))]
+    if isinstance(obj, dict) and (
+        isinstance(obj.get("memories"), list) or isinstance(obj.get("documents"), list)
+    ):
+        return "v5", [
+            _items(_list(obj.get("documents"))),
+            _items(_list(obj.get("memories"))),
+            _items(_list(obj.get("edges"))),
+        ]
     return "", [[(1, "unknown shape")], [], []]
 
 
@@ -414,5 +524,6 @@ def manifest(path: str | Path) -> dict[str, Any]:
     counts = dict(Counter(r.kind for r in recs))
     counts["forgotten"] = rep.reasons["forgotten"]
     counts["past"] = sum(r.status == "past" for r in recs)
-    return memrec.Manifest(source_tool=TOOL, tool_version=shape, exported_at=None,
-                           adapter_version="1", counts=counts).to_dict()
+    return memrec.Manifest(
+        source_tool=TOOL, tool_version=shape, exported_at=None, adapter_version="1", counts=counts
+    ).to_dict()

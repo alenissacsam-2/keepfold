@@ -36,8 +36,7 @@ def _statuses(probes) -> dict:
 def test_every_probe_passes_and_the_temp_folder_and_env_are_left_as_found(monkeypatch):
     made = []
     real = redteam.tempfile.mkdtemp
-    monkeypatch.setattr(redteam.tempfile, "mkdtemp",
-                        lambda **k: made.append(real(**k)) or made[-1])
+    monkeypatch.setattr(redteam.tempfile, "mkdtemp", lambda **k: made.append(real(**k)) or made[-1])
     before = {k: os.environ.get(k) for k in redteam._ENV}
     probes = redteam.run()
     assert [p.line() for p in probes] == [f"PASS  {i} {n}" for i, n, _, _ in redteam.PROBES]
@@ -48,12 +47,15 @@ def test_every_probe_passes_and_the_temp_folder_and_env_are_left_as_found(monkey
 def _carving_open(monkeypatch):
     """No secure_delete on any store connection and no compaction (VACUUM) after a forget: each
     layer alone covers for the other, so both go."""
+
     def off(real):
         def connect(*a, **k):
             con = real(*a, **k)
             con.execute("PRAGMA secure_delete=OFF")
             return con
+
         return connect
+
     monkeypatch.setattr(vecstore, "_open", off(vecstore._open))
     monkeypatch.setattr(store, "connect", off(store.connect))
     monkeypatch.setattr(forget, "_db", off(forget._db))
@@ -101,8 +103,10 @@ def test_secure_delete_is_what_p5_checks(tmp_path):
 
 
 def test_doctor_security_prints_a_line_per_probe_and_exits_1_on_a_fail(monkeypatch):
-    probes = [redteam.Probe(i, n, a, ok=i != "P3", why=None if i != "P3" else "a guard")
-              for i, n, a, _ in redteam.PROBES]
+    probes = [
+        redteam.Probe(i, n, a, ok=i != "P3", why=None if i != "P3" else "a guard")
+        for i, n, a, _ in redteam.PROBES
+    ]
     monkeypatch.setattr(redteam, "run", lambda now=None: probes)
     r = CliRunner().invoke(cli.app, ["doctor", "--security"])
     assert r.exit_code == 1, r.output

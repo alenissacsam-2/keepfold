@@ -16,7 +16,7 @@ PW = "correct horse battery"
 
 @pytest.fixture(autouse=True)
 def fast_scrypt(monkeypatch):
-    monkeypatch.setattr(local_auth, "SCRYPT_N", 2 ** 10)
+    monkeypatch.setattr(local_auth, "SCRYPT_N", 2**10)
 
 
 @pytest.fixture
@@ -34,8 +34,12 @@ def actions(root) -> list[str]:
 
 def test_rfc6238_vectors():
     secret = base64.b32encode(b"12345678901234567890").decode()
-    for t, want in ((59, "94287082"), (1111111109, "07081804"), (1234567890, "89005924"),
-                    (2000000000, "69279037")):
+    for t, want in (
+        (59, "94287082"),
+        (1111111109, "07081804"),
+        (1234567890, "89005924"),
+        (2000000000, "69279037"),
+    ):
         assert local_auth.totp(secret, t, digits=8) == want
     assert local_auth.totp(secret, 59) == "287082"
 
@@ -72,9 +76,13 @@ def test_sign_in_needs_password_and_a_fresh_code(ann, team_root):
     with pytest.raises(local_auth.SignInFailed):  # the same code again: replay
         local_auth.sign_in(st, "ann@firm.test", PW, code, now=now + 1)
     nxt = local_auth.totp(secret, now + 30)
-    for email, pw, c in (("ann@firm.test", PW + "!", nxt), ("ann@firm.test", PW, "000000"),
-                         ("nobody@firm.test", PW, nxt), ("ann@firm.test", PW, "12345"),
-                         (None, None, None)):
+    for email, pw, c in (
+        ("ann@firm.test", PW + "!", nxt),
+        ("ann@firm.test", PW, "000000"),
+        ("nobody@firm.test", PW, nxt),
+        ("ann@firm.test", PW, "12345"),
+        (None, None, None),
+    ):
         with pytest.raises(local_auth.SignInFailed) as e:
             local_auth.sign_in(st, email, pw, c, now=now + 30)
         assert str(e.value) == "sign-in failed"  # every refusal reads the same
@@ -91,11 +99,12 @@ def test_lockout_then_unlock(ann, team_root):
             local_auth.sign_in(st, "ann@firm.test", "wrong password!", "000000", now=now + i)
     assert "auth.lockout" in actions(team_root)
     with pytest.raises(local_auth.SignInFailed):  # locked: even the right password and code
-        local_auth.sign_in(st, "ann@firm.test", PW, local_auth.totp(secret, now + 60),
-                           now=now + 60)
+        local_auth.sign_in(st, "ann@firm.test", PW, local_auth.totp(secret, now + 60), now=now + 60)
     later = now + local_auth.LOCK_MINUTES * 60 + 31
-    assert local_auth.sign_in(st, "ann@firm.test", PW, local_auth.totp(secret, later),
-                              now=later) == uid
+    assert (
+        local_auth.sign_in(st, "ann@firm.test", PW, local_auth.totp(secret, later), now=later)
+        == uid
+    )
     assert st.creds_get(uid)["failures"] == 0
 
 
@@ -108,15 +117,15 @@ def test_invited_becomes_active_and_disabled_is_refused(team_root):
     assert st.users_get(inv)["status"] == "active"
     st.users_set(inv, status="disabled")
     with pytest.raises(local_auth.SignInFailed):
-        local_auth.sign_in(st, "ivy@firm.test", PW, local_auth.totp(secret, now + 30),
-                           now=now + 30)
+        local_auth.sign_in(st, "ivy@firm.test", PW, local_auth.totp(secret, now + 30), now=now + 30)
 
 
 def test_a_sealed_secret_does_not_open_for_another_user(ann):
     st, uid, _ = ann
     other = kit.user(st, "bob")
-    st.creds_set(other, pw=st.creds_get(uid)["pw"], totp_secret=st.creds_get(uid)["totp_secret"],
-                 totp_on=1)  # a copied row: the user id is bound into the seal
+    st.creds_set(
+        other, pw=st.creds_get(uid)["pw"], totp_secret=st.creds_get(uid)["totp_secret"], totp_on=1
+    )  # a copied row: the user id is bound into the seal
     now = time.time()
     with pytest.raises(local_auth.SignInFailed):
         local_auth.sign_in(st, "bob@firm.test", PW, "123456", now=now)

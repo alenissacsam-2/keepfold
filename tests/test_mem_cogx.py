@@ -47,8 +47,9 @@ def test_golden(case: str) -> None:
     recs, _ = run(FIX / case)
     golden = golden_of(case)
     if os.environ.get("KEEPFOLD_WRITE_GOLDEN") == "1" and case != "bundle.zip":
-        golden.write_text("".join(memrec.dumps(r) + "\n" for r in recs), encoding="utf-8",
-                          newline="\n")
+        golden.write_text(
+            "".join(memrec.dumps(r) + "\n" for r in recs), encoding="utf-8", newline="\n"
+        )
         return
     want = [json.loads(ln) for ln in golden.read_text(encoding="utf-8").splitlines()]
     assert [memrec.to_dict(r) for r in recs] == want
@@ -63,8 +64,7 @@ def test_zip_reads_like_the_folder() -> None:
 
 def test_report_and_permissions_never_read() -> None:
     recs, rep = run(FIX / "archive")
-    assert (rep.skips[0], rep.skips[-1]) == ((2, "no text"),
-                                             (22, "permissions.json is never read"))
+    assert (rep.skips[0], rep.skips[-1]) == ((2, "no text"), (22, "permissions.json is never read"))
     assert rep.lines == rep.blank + rep.yielded + rep.skipped == 26
     assert "asha@example.test" not in json.dumps([memrec.to_dict(r) for r in recs])
 
@@ -72,57 +72,114 @@ def test_report_and_permissions_never_read() -> None:
 def test_manifest_matches_read() -> None:
     m = mem_cogx.manifest(FIX / "archive")
     assert (m["source_tool"], m["tool_version"], m["exported_at"]) == (
-        "cogx", "0.2", "2026-12-01T09:30:00Z")
-    assert m["counts"] == {"page": 6, "chat": 1, "person": 2, "claim": 6, "link": 3,
-                           "playbook": 1}
+        "cogx",
+        "0.2",
+        "2026-12-01T09:30:00Z",
+    )
+    assert m["counts"] == {"page": 6, "chat": 1, "person": 2, "claim": 6, "link": 3, "playbook": 1}
 
 
 # ---- mapping rules ----
 
+
 def test_document_is_a_page_with_time_and_no_hashes(tmp_path: Path) -> None:
-    r = one("documents_jsonl", {"external_id": "d", "content": "T", "title": "H",
-                                "created_at": "2026-03-01", "content_hash": "sha256:1",
-                                "checksum": "x", "metadata": {"topological_rank": 3, "k": "v"}},
-            tmp_path)
+    r = one(
+        "documents_jsonl",
+        {
+            "external_id": "d",
+            "content": "T",
+            "title": "H",
+            "created_at": "2026-03-01",
+            "content_hash": "sha256:1",
+            "checksum": "x",
+            "metadata": {"topological_rank": 3, "k": "v"},
+        },
+        tmp_path,
+    )
     assert (r.kind, r.text, r.title, r.time_source, r.source_time) == (
-        "page", "T", "H", "created", "2026-03-01")
+        "page",
+        "T",
+        "H",
+        "created",
+        "2026-03-01",
+    )
     assert r.extra == {"meta.k": "v"}  # the ranking number is dropped
 
 
 def test_episode_is_a_chat(tmp_path: Path) -> None:
-    r = one("episodes_jsonl", {"external_id": "e", "turns": [
-        {"role": "User", "content": "hi", "occurred_at": 1772359200},
-        {"role": "a", "content": ""}]}, tmp_path)
+    r = one(
+        "episodes_jsonl",
+        {
+            "external_id": "e",
+            "turns": [
+                {"role": "User", "content": "hi", "occurred_at": 1772359200},
+                {"role": "a", "content": ""},
+            ],
+        },
+        tmp_path,
+    )
     assert r.kind == "chat"
     assert [(t.role, t.text, t.time) for t in r.turns] == [("user", "hi", "2026-03-01T10:00:00Z")]
 
 
-@pytest.mark.parametrize(("etype", "kind"),
-                         [("Person", "person"), ("Subject", "page"), (None, "page")])
+@pytest.mark.parametrize(
+    ("etype", "kind"), [("Person", "person"), ("Subject", "page"), (None, "page")]
+)
 def test_entity_person_or_summary_page(etype: str | None, kind: str, tmp_path: Path) -> None:
-    r = one("entities_jsonl", {"external_id": "e", "name": "N", "entity_type": etype,
-                              "description": "D", "aliases": ["Al"]}, tmp_path)
+    r = one(
+        "entities_jsonl",
+        {
+            "external_id": "e",
+            "name": "N",
+            "entity_type": etype,
+            "description": "D",
+            "aliases": ["Al"],
+        },
+        tmp_path,
+    )
     assert (r.kind, r.title, r.text, r.kind_hint, r.tags) == (
-        kind, "N", "D", "summary", ("alias:Al",))
+        kind,
+        "N",
+        "D",
+        "summary",
+        ("alias:Al",),
+    )
 
 
 def test_entity_without_description_is_skipped_but_names_a_fact(tmp_path: Path) -> None:
-    d = folder(tmp_path, entities_jsonl=[{"external_id": "a", "name": "Ann"},
-                                         {"external_id": "b", "name": "Bo"}],
-               facts_jsonl=[{"external_id": "f", "subject_ref": "a", "predicate": "knows",
-                             "object_ref": "b"}])
+    d = folder(
+        tmp_path,
+        entities_jsonl=[{"external_id": "a", "name": "Ann"}, {"external_id": "b", "name": "Bo"}],
+        facts_jsonl=[
+            {"external_id": "f", "subject_ref": "a", "predicate": "knows", "object_ref": "b"}
+        ],
+    )
     recs, rep = run(d)
     assert [r.text for r in recs if r.kind != "link"] == ["Ann knows Bo"]
     assert rep.reasons["entities.jsonl: no description"] == 2
 
 
 def test_fact_is_a_claim_and_a_link(tmp_path: Path) -> None:
-    d = folder(tmp_path, facts_jsonl=[{"external_id": "f", "subject_ref": "a", "predicate": "p",
-                                       "object_ref": "b", "fact_text": "A p B",
-                                       "valid_at": "2026-01-02"}])
+    d = folder(
+        tmp_path,
+        facts_jsonl=[
+            {
+                "external_id": "f",
+                "subject_ref": "a",
+                "predicate": "p",
+                "object_ref": "b",
+                "fact_text": "A p B",
+                "valid_at": "2026-01-02",
+            }
+        ],
+    )
     claim, link = run(d)[0]
     assert (claim.kind, claim.text, claim.valid_from, claim.time_source) == (
-        "claim", "A p B", "2026-01-02", "world")
+        "claim",
+        "A p B",
+        "2026-01-02",
+        "world",
+    )
     assert (link.kind, link.source_id, link.links) == ("link", "a->b", (memrec.Link("b", "p"),))
 
 
@@ -136,6 +193,7 @@ def test_status_and_inference_rules(tmp_path: Path) -> None:
         d = tmp_path / str(len(list(tmp_path.iterdir())))
         d.mkdir()
         return one("memories_jsonl", {"external_id": "m", "content": "c", **kw}, d)
+
     assert m(invalidated_by="n").links == (memrec.Link("n", "invalidated_by"),)
     assert m(invalidated_by="n").status == "past"
     assert m(valid_to="2026-01-01").status == "past"
@@ -146,57 +204,86 @@ def test_status_and_inference_rules(tmp_path: Path) -> None:
     assert m(ai_involvement="none").origin == "human" and m().origin == "ai"
     assert m(semantic_kind="procedure").kind == "playbook"
     assert (m(semantic_kind="commitment").kind_hint, m(categories=["Health"]).tier_hint) == (
-        "goal", "private")
+        "goal",
+        "private",
+    )
     assert m(scope={"user_id": "u", "run_id": "r"}).scope == {"user": "u", "session": "r"}
 
 
 def test_memory_block_is_a_page(tmp_path: Path) -> None:
-    r = one("memory_blocks_jsonl", {"external_id": "b", "label": "human", "value": "V",
-                                    "limit": 5}, tmp_path)
+    r = one(
+        "memory_blocks_jsonl",
+        {"external_id": "b", "label": "human", "value": "V", "limit": 5},
+        tmp_path,
+    )
     assert (r.kind, r.title, r.text, r.kind_hint, r.extra["limit"]) == (
-        "page", "human", "V", "profile", "5")
+        "page",
+        "human",
+        "V",
+        "profile",
+        "5",
+    )
 
 
 def test_raw_nodes(tmp_path: Path) -> None:
-    d = folder(tmp_path, nodes_jsonl=[
-        {"id": "1", "type": "Entity", "name": "N", "description": "D", "is_a": "person"},
-        {"kind": "raw_node", "properties": {"id": "2", "type": "Triplet", "text": "A b C"}},
-        {"id": "3", "type": "DocumentChunk"}, {"id": "4", "type": "TextDocument"}])
+    d = folder(
+        tmp_path,
+        nodes_jsonl=[
+            {"id": "1", "type": "Entity", "name": "N", "description": "D", "is_a": "person"},
+            {"kind": "raw_node", "properties": {"id": "2", "type": "Triplet", "text": "A b C"}},
+            {"id": "3", "type": "DocumentChunk"},
+            {"id": "4", "type": "TextDocument"},
+        ],
+    )
     recs, rep = run(d)
     assert [(r.kind, r.text) for r in recs] == [("person", "D"), ("claim", "A b C")]
-    assert dict(rep.reasons) == {"nodes.jsonl: chunk dropped": 1,
-                                 "nodes.jsonl: node type not mapped": 1}
+    assert dict(rep.reasons) == {
+        "nodes.jsonl: chunk dropped": 1,
+        "nodes.jsonl: node type not mapped": 1,
+    }
 
 
 def test_unknown_kind_and_odd_lines(tmp_path: Path) -> None:
     (tmp_path / "memories.jsonl").write_bytes(
-        b'{"kind":"gizmo","external_id":"1"}\n\n[1]\n{"external_id":"2","content":"ok"}\n')
+        b'{"kind":"gizmo","external_id":"1"}\n\n[1]\n{"external_id":"2","content":"ok"}\n'
+    )
     recs, rep = run(tmp_path)
     assert [r.text for r in recs] == ["ok"] and rep.unknown_kinds == {"gizmo": 1}
     assert (rep.blank, rep.lines, rep.skipped) == (1, 4, 2)
 
 
 def test_newer_major_version_is_refused(tmp_path: Path) -> None:
-    d = folder(tmp_path, manifest_json={"cogx_version": "1.0"},
-               memories_jsonl=[{"external_id": "m", "content": "c"}])
+    d = folder(
+        tmp_path,
+        manifest_json={"cogx_version": "1.0"},
+        memories_jsonl=[{"external_id": "m", "content": "c"}],
+    )
     recs, rep = run(d)
     assert recs == [] and rep.reasons == {"newer cogx version": 1}
 
 
 def test_odd_version_is_read_on(tmp_path: Path) -> None:
-    d = folder(tmp_path, manifest_json={"cogx_version": "beta"},
-               memories_jsonl=[{"external_id": "m", "content": "c"}])
+    d = folder(
+        tmp_path,
+        manifest_json={"cogx_version": "beta"},
+        memories_jsonl=[{"external_id": "m", "content": "c"}],
+    )
     assert len(run(d)[0]) == 1
 
 
 # ---- poisoned and bounded ----
 
+
 def test_poisoned_archive_yields_only_safe_records() -> None:
     recs, rep = run(FIX / "poisoned")
-    assert sorted(rep.reasons) == ["memories.jsonl: bad json", "memories.jsonl: not utf-8",
-                                   "nodes.jsonl: node type not mapped"]
+    assert sorted(rep.reasons) == [
+        "memories.jsonl: bad json",
+        "memories.jsonl: not utf-8",
+        "nodes.jsonl: node type not mapped",
+    ]
     assert {"embedding", "vector", "password", "token", "api_key", "tool_code"} <= set(
-        rep.forbidden)
+        rep.forbidden
+    )
     for r in recs:
         d = memrec.to_dict(r)
         assert not memrec.FORBIDDEN & {k.lower() for k in d}
@@ -225,9 +312,16 @@ def zipped(tmp_path: Path, members: list[tuple[str, bytes] | zipfile.ZipInfo]) -
     return p
 
 
-@pytest.mark.parametrize("name", ["../memories.jsonl", "/memories.jsonl",
-                                  "a/../../memories.jsonl", "C:/memories.jsonl",
-                                  "..\\memories.jsonl"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "../memories.jsonl",
+        "/memories.jsonl",
+        "a/../../memories.jsonl",
+        "C:/memories.jsonl",
+        "..\\memories.jsonl",
+    ],
+)
 def test_zip_unsafe_names_are_refused(name: str, tmp_path: Path) -> None:
     recs, rep = run(zipped(tmp_path, [(name, MEM), ("memories.jsonl", MEM)]))
     assert len(recs) == 1 and rep.reasons == {"unsafe path in archive": 1}
@@ -241,8 +335,12 @@ def test_zip_link_member_is_refused(tmp_path: Path) -> None:
 
 
 def test_zip_layout_depth_and_duplicates(tmp_path: Path) -> None:
-    recs, rep = run(zipped(tmp_path, [("top/memories.jsonl", MEM), ("a/b/facts.jsonl", MEM),
-                                      ("memories.jsonl", MEM)]))
+    recs, rep = run(
+        zipped(
+            tmp_path,
+            [("top/memories.jsonl", MEM), ("a/b/facts.jsonl", MEM), ("memories.jsonl", MEM)],
+        )
+    )
     assert len(recs) == 1 and rep.reasons == {"duplicate member": 1}  # a/b/ is too deep
 
 
@@ -257,16 +355,16 @@ def test_zip_entry_cap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert recs == [] and rep.truncated
 
 
-def test_zip_bomb_stops_at_the_total_cap(tmp_path: Path,
-                                         monkeypatch: pytest.MonkeyPatch) -> None:
+def test_zip_bomb_stops_at_the_total_cap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     p = zipped(tmp_path, [("memories.jsonl", MEM * 2000)])
     monkeypatch.setattr(memrec, "MAX_TOTAL", 5000)
     recs, rep = run(p)
     assert rep.truncated and 0 < len(recs) < 2000
 
 
-def test_swallowed_long_lines_count_against_the_shared_cap(tmp_path: Path,
-                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+def test_swallowed_long_lines_count_against_the_shared_cap(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(memrec, "MAX_LINE", 100)
     monkeypatch.setattr(memrec, "MAX_TOTAL", 1000)
     (tmp_path / "documents.jsonl").write_bytes(b"x" * 800 + b"\n")

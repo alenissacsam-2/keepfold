@@ -44,8 +44,11 @@ class Env:
         self.app, self.blocked, self.spawned = app, blocked, spawned
 
     def attempts(self) -> list:
-        net = [a for a in self.spawned
-               if NET_COMMANDS.intersection(a) or NET_VERBS.intersection(a) or "pip" in a]
+        net = [
+            a
+            for a in self.spawned
+            if NET_COMMANDS.intersection(a) or NET_VERBS.intersection(a) or "pip" in a
+        ]
         return [h for h, _ in self.blocked] + [" ".join(a) for a in net]
 
     def clear(self) -> None:
@@ -60,15 +63,23 @@ def env(root, offline, monkeypatch):  # noqa: F811
     spawned: list = []
 
     def popen(args, *a, **k):  # recorded, never started
-        spawned.append([Path(str(x)).name if i == 0 else str(x) for i, x in enumerate(
-            [args] if isinstance(args, str) else args)])
+        spawned.append(
+            [
+                Path(str(x)).name if i == 0 else str(x)
+                for i, x in enumerate([args] if isinstance(args, str) else args)
+            ]
+        )
         raise FileNotFoundError("G19 test: no process starts")
+
     monkeypatch.setattr(subprocess, "Popen", popen)
     # no system proxy: a proxy on 127.0.0.1 would carry a request past the loopback-only guard
     monkeypatch.setattr(urllib.request, "getproxies", dict)
     monkeypatch.setattr(urllib.request, "_opener", None)
-    monkeypatch.setattr(update, "_opener", urllib.request.build_opener(
-        update._NoRedirect, urllib.request.ProxyHandler({})).open)
+    monkeypatch.setattr(
+        update,
+        "_opener",
+        urllib.request.build_opener(update._NoRedirect, urllib.request.ProxyHandler({})).open,
+    )
     monkeypatch.setenv("TEST_CLOUD_KEY", "test-key-123")
     monkeypatch.setattr(update, "current", lambda: "0.1.0")
     app = server.App(root)
@@ -79,11 +90,22 @@ def env(root, offline, monkeypatch):  # noqa: F811
 def tick_passes(e: Env, n: int = 2) -> None:
     """The app's background passes (server.start's loops and warm-up), n times, no click."""
     from keepfold import fact_harvest
+
     a = e.app
     for _ in range(n):
-        for fn in (a.update_quietly, a.auto_import, a.watch_auto, a.forget_due, a.tidy_about_me,
-                   a.safety_net_auto, a.chat_import_auto, lambda: fact_harvest.auto(a),
-                   lambda: targets.refresh_rules(a.entry()), a.status, a.setup):
+        for fn in (
+            a.update_quietly,
+            a.auto_import,
+            a.watch_auto,
+            a.forget_due,
+            a.tidy_about_me,
+            a.safety_net_auto,
+            a.chat_import_auto,
+            lambda: fact_harvest.auto(a),
+            lambda: targets.refresh_rules(a.entry()),
+            a.status,
+            a.setup,
+        ):
             with contextlib.suppress(Exception):  # as the loops do: the next pass tries again
                 fn()
             for _ in range(600):  # a pass may start a job
@@ -94,6 +116,7 @@ def tick_passes(e: Env, n: int = 2) -> None:
 
 
 # ---- automatic entries: a config switch ------------------------------------------------------
+
 
 def update_off(e):
     _config("app:\n  update_check: false\n")
@@ -138,6 +161,7 @@ def web_on(e):
 
 # ---- click-only entries: no click, nothing; the click, its attempt -----------------------------
 
+
 def no_click(e):
     _config(LOCAL_ONLY)
     tick_passes(e)
@@ -150,8 +174,11 @@ def click_wizard(e, monkeypatch):
 
 def click_voice(e, monkeypatch):
     real = importlib.util.find_spec
-    monkeypatch.setattr(importlib.util, "find_spec",
-                        lambda name, *a: None if name == "faster_whisper" else real(name, *a))
+    monkeypatch.setattr(
+        importlib.util,
+        "find_spec",
+        lambda name, *a: None if name == "faster_whisper" else real(name, *a),
+    )
     monkeypatch.setattr(shutil, "which", lambda cmd, *a, **k: cmd)
     monkeypatch.setattr(update, "install_dir", lambda: None)
     with pytest.raises(OSError):  # its Download button: uv pip install faster-whisper
@@ -160,6 +187,7 @@ def click_voice(e, monkeypatch):
 
 def click_ann(e, monkeypatch):
     from keepfold import ann_usearch
+
     monkeypatch.setattr(ann_usearch, "available", lambda: False)
     monkeypatch.setattr(shutil, "which", lambda cmd, *a, **k: cmd)
     monkeypatch.setattr(update, "install_dir", lambda: None)
@@ -169,6 +197,7 @@ def click_ann(e, monkeypatch):
 
 def click_gpu(e, monkeypatch):
     from keepfold.gpu import pack
+
     monkeypatch.setattr(pack, "refusal", lambda run=None: None)
     monkeypatch.setattr(pack, "_uv", lambda: ("uv", None))
     with pytest.raises(OSError):  # `keepfold model download --gpu`: uv pip install the wheels
@@ -183,6 +212,7 @@ def click_semantic(e, monkeypatch):
 
 def click_cli(e, monkeypatch):
     from keepfold import cli
+
     monkeypatch.setattr(shutil, "which", lambda cmd, *a, **k: cmd)
     monkeypatch.setattr(cli.session_mod, "git_exe", lambda: "git")
     with contextlib.suppress(OSError):  # `keepfold setup`: yes to the Claude Code plugin
@@ -209,12 +239,18 @@ SWITCHES = {
     "cli.py": (no_click, click_cli),
     "app/targets.py": (no_click, click_targets),
 }
-WANT = {"update.py": "api.github.com", "cloudllm.py": "api.openai.com",
-        "webfetch.py": "example.com",
-        "app/wizard.py": "registry.ollama.ai", "voice_memos.py": "pip install",
-        "ann_usearch.py": "pip install", "gpu/pack.py": "pip install",
-        "semantic.py": "huggingface.co",
-        "cli.py": "marketplace add", "app/targets.py": "marketplace add"}
+WANT = {
+    "update.py": "api.github.com",
+    "cloudllm.py": "api.openai.com",
+    "webfetch.py": "example.com",
+    "app/wizard.py": "registry.ollama.ai",
+    "voice_memos.py": "pip install",
+    "ann_usearch.py": "pip install",
+    "gpu/pack.py": "pip install",
+    "semantic.py": "huggingface.co",
+    "cli.py": "marketplace add",
+    "app/targets.py": "marketplace add",
+}
 
 
 @pytest.mark.gate("G19")
@@ -226,8 +262,9 @@ def test_every_outside_entry_has_a_switch_and_a_case():
         if e.loopback:
             assert e.switch is None, e.module
         else:
-            assert e.switch == "click" or (e.switch.count(".") == 1 and all(
-                e.switch.split("."))), e.module
+            assert e.switch == "click" or (e.switch.count(".") == 1 and all(e.switch.split("."))), (
+                e.module
+            )
 
 
 @pytest.mark.gate("G19")
@@ -283,6 +320,7 @@ def test_last_run_is_kept_per_machine_atomically_never_in_the_vault(env, root):
 
 # ---- the panel ------------------------------------------------------------------------------
 
+
 @pytest.mark.gate("G19")
 def test_every_entry_has_a_panel_row_and_the_apps_are_counted(env, root, monkeypatch):
     app = server.App(root)
@@ -293,9 +331,15 @@ def test_every_entry_has_a_panel_row_and_the_apps_are_counted(env, root, monkeyp
     assert by["app/wizard.py"]["on"] is False and by["localllm.py"]["on"] is None
     assert all(r["last_run"] is None for r in view["rows"]) and view["apps"] == 0
     status.forget()
-    monkeypatch.setattr(targets, "describe", lambda entry: [
-        {"id": "a", "connected": True}, {"id": "b", "connected": False},
-        {"id": "c", "connected": True}])
+    monkeypatch.setattr(
+        targets,
+        "describe",
+        lambda entry: [
+            {"id": "a", "connected": True},
+            {"id": "b", "connected": False},
+            {"id": "c", "connected": True},
+        ],
+    )
     _config(LOCAL_ONLY)
     egress._stamp("cloudllm.py")
     view = app.get["/api/egress"]()
@@ -311,13 +355,16 @@ def test_every_entry_has_a_panel_row_and_the_apps_are_counted(env, root, monkeyp
 def test_the_real_app_answers_get_api_egress(env, root):
     import http.client
     import threading
+
     srv, app = server.make_server(root, 0)  # an OS-chosen port, never the owner's
-    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05},
-                     daemon=True).start()
+    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
     try:
         c = http.client.HTTPConnection("127.0.0.1", app.port, timeout=30)
-        c.request("GET", "/api/egress", headers={"Host": f"127.0.0.1:{app.port}",
-                                                 "X-Keepfold-Token": app.token})
+        c.request(
+            "GET",
+            "/api/egress",
+            headers={"Host": f"127.0.0.1:{app.port}", "X-Keepfold-Token": app.token},
+        )
         r = c.getresponse()
         body = json.loads(r.read())
         c.close()
@@ -332,15 +379,23 @@ def test_the_real_app_answers_get_api_egress(env, root):
 
 # ---- D-20 / D22: the Windows quiet check only tells ------------------------------------------
 
+
 def _release(version=(9, 0, 0)):
     tag = "v" + ".".join(map(str, version))
-    return {"tag": tag, "version": version, "exe_url": "u", "sha_url": "s",
-            "notes_url": f"https://github.com/o/r/releases/tag/{tag}", "exe_size": 32 * 2**20}
+    return {
+        "tag": tag,
+        "version": version,
+        "exe_url": "u",
+        "sha_url": "s",
+        "notes_url": f"https://github.com/o/r/releases/tag/{tag}",
+        "exe_size": 32 * 2**20,
+    }
 
 
 @pytest.mark.gate("G19")
 def test_the_windows_quiet_check_tells_and_update_now_downloads(env, monkeypatch):
     from types import SimpleNamespace
+
     monkeypatch.setattr(update, "mode", lambda: "installer")
     monkeypatch.setattr(update, "latest", _release)
     monkeypatch.setattr(update, "download", lambda *a: pytest.fail("downloaded unasked"))
@@ -356,6 +411,7 @@ def test_the_windows_quiet_check_tells_and_update_now_downloads(env, monkeypatch
     def download(info, dest, on_progress, cancel):
         got.append(dest)
         return dest / update.EXE
+
     monkeypatch.setattr(update, "download", download)
     monkeypatch.setattr(update, "launch", lambda *a: launched.append(a))
     monkeypatch.setattr(update, "install_dir", lambda: None)
@@ -372,6 +428,7 @@ def test_the_windows_quiet_check_tells_and_update_now_downloads(env, monkeypatch
 
 def test_the_mac_and_linux_quiet_check_is_unchanged(env, monkeypatch):
     from types import SimpleNamespace
+
     monkeypatch.setattr(update, "mode", lambda: "app")
     monkeypatch.setattr(update, "latest", _release)
     monkeypatch.setattr(update, "download", lambda *a: pytest.fail("downloaded unasked"))
@@ -385,6 +442,10 @@ def test_the_cloud_gate_leaves_an_explicit_config_alone(env):
     """`find(config)` (Settings, tests) is not the automatic path: only `find()` is gated."""
     _config(CLOUD + "browse:\n  cloud_processing: false\n")
     assert cloudllm.find() is None
-    assert cloudllm.find({"cloudllm": {"provider": "openai", "model": "gpt-x",
-                                       "api_key_env": "TEST_CLOUD_KEY"}}) is not None
+    assert (
+        cloudllm.find(
+            {"cloudllm": {"provider": "openai", "model": "gpt-x", "api_key_env": "TEST_CLOUD_KEY"}}
+        )
+        is not None
+    )
     assert "cloudllm.py" not in egress.last_runs()

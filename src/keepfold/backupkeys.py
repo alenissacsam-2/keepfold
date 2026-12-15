@@ -96,7 +96,7 @@ _ZERO12 = bytes(12)
 _MSG = {
     "sealed_shredded": "This backup's key was shredded on {date}, so it can no longer be opened.",
     "sealed_needs_keyring": "This backup can be opened only with its key file, keyring.age, from "
-                            "the backup folder. Put that file beside it and try again.",
+    "the backup folder. Put that file beside it and try again.",
     "sealed_kms": "This backup needs Keepfold Business to reach its key service.",
 }
 
@@ -116,6 +116,7 @@ def _wrap_key(key: bytes, salt: bytes, info: bytes) -> ChaCha20Poly1305:
 
 
 # ---- passphrase ------------------------------------------------------------------------------
+
 
 def _nfc(p: str) -> str:
     if not isinstance(p, str):
@@ -164,15 +165,17 @@ def prompt_passphrase(confirm: bool, stdin: bool = False) -> str:
 
 # ---- the recovery identity -------------------------------------------------------------------
 
+
 def _stored() -> X25519Identity | None:
     raw = credstore.get(CRED_NAME)
     if raw is None:
         return None
     try:
         return X25519Identity.parse(raw.decode("ascii"))
-    except (VaultError, UnicodeDecodeError):
-        raise VaultError("credstore_error", "The stored recovery key is damaged; Keepfold leaves "
-                         "it as it is.") from None
+    except VaultError, UnicodeDecodeError:
+        raise VaultError(
+            "credstore_error", "The stored recovery key is damaged; Keepfold leaves it as it is."
+        ) from None
 
 
 def _sealed_copy(passphrase: str, secret: str) -> bytes:
@@ -192,8 +195,11 @@ def setup(passphrase: str, *, folder: Path) -> tuple[str, str]:
     if credstore.get(CRED_NAME) is not None:
         raise VaultError("backup_key_exists", "A recovery key already exists on this device.")
     if (folder / IDENTITY_FILE).exists():  # a new device: overwriting it could orphan the keyring
-        raise VaultError("backup_key_exists", "That backup folder already holds a recovery key "
-                         "file. Restore with it instead of making a new one.")
+        raise VaultError(
+            "backup_key_exists",
+            "That backup folder already holds a recovery key "
+            "file. Restore with it instead of making a new one.",
+        )
     ident = X25519Identity.generate()
     secret, public = ident.secret_string(), str(ident.recipient())
     folder.mkdir(parents=True, exist_ok=True)
@@ -207,12 +213,13 @@ def _open_identity_file(passphrase: str, folder: Path) -> X25519Identity:
     try:
         blob = (folder / IDENTITY_FILE).read_bytes()
     except OSError:
-        raise VaultError("sealed_no_key", "No recovery-identity.age was found in that "
-                         "folder.") from None
+        raise VaultError(
+            "sealed_no_key", "No recovery-identity.age was found in that folder."
+        ) from None
     secret = open_bytes(blob, [ScryptIdentity(_nfc(passphrase))])  # sealed_wrong_key when wrong
     try:
         return X25519Identity.parse(secret.decode("ascii"))
-    except (VaultError, UnicodeDecodeError):
+    except VaultError, UnicodeDecodeError:
         raise damaged() from None
 
 
@@ -240,6 +247,7 @@ def change_passphrase(old: str, new: str, *, folder: Path) -> None:
 
 # ---- the keepfold-identity stanza ------------------------------------------------------------
 
+
 class IdentityRecipient:
     """PORTABLE's second stanza: the file key wrapped to the recovery public key, carrying the
     passphrase-sealed private key (`sealed`, the bytes of `recovery-identity.age`)."""
@@ -257,6 +265,7 @@ class IdentityRecipient:
 class PassphraseIdentity:
     """Opens a `keepfold-identity` stanza with the passphrase (one scrypt run per file). A wrong
     passphrase gives None, so the final error is `sealed_wrong_key`."""
+
     stanza_type = IDENTITY
 
     def __init__(self, passphrase: str):
@@ -285,6 +294,7 @@ class PassphraseIdentity:
 
 class _FileIdentity:
     """X25519 stanzas, through `recovery-identity.age` and the passphrase (opened on first use)."""
+
     stanza_type = "X25519"
 
     def __init__(self, passphrase: str, folder: Path):
@@ -299,8 +309,9 @@ class _FileIdentity:
         return self._ident.unwrap(st) if self._ident else None
 
 
-def identities(passphrase: str | None = None, recovery_key: str | None = None, *,
-               folder: Path | None = None) -> list[Identity]:
+def identities(
+    passphrase: str | None = None, recovery_key: str | None = None, *, folder: Path | None = None
+) -> list[Identity]:
     """The identities to try, in order: the key in credstore (no prompt), the written recovery
     key, then the passphrase, through `recovery-identity.age` in `folder` (when given) and through
     any `keepfold-identity` stanza. It never prompts; the CLI does. A malformed `recovery_key`
@@ -317,8 +328,12 @@ def identities(passphrase: str | None = None, recovery_key: str | None = None, *
     return out
 
 
-def rekey_header(path: str | os.PathLike, identities: Sequence[Identity], recovery: X25519Recipient,
-                 sealed: bytes) -> None:
+def rekey_header(
+    path: str | os.PathLike,
+    identities: Sequence[Identity],
+    recovery: X25519Recipient,
+    sealed: bytes,
+) -> None:
     """Rewrite only the header of a PORTABLE file so the passphrase behind `sealed` (the new
     `recovery-identity.age` bytes) opens it. The file key is opened with `identities`; the
     `keepfold-identity` stanza is replaced, every other stanza is kept, and the nonce and payload
@@ -365,6 +380,7 @@ def _replace(tmp: str | os.PathLike, path: Path) -> None:
 
 # ---- keyring stanzas -------------------------------------------------------------------------
 
+
 class KeyringRecipient:
     """`keepfold-keyring <kid>`. `key` wraps exactly one file key (see the module doc)."""
 
@@ -375,7 +391,8 @@ class KeyringRecipient:
 
     def wrap(self, file_key: bytes) -> Stanza:
         body = _wrap_key(self._key, bytes.fromhex(self._kid), b"keepfold-keyring").encrypt(
-            _ZERO12, file_key, None)
+            _ZERO12, file_key, None
+        )
         return Stanza((KEYRING, self._kid), body)
 
 
@@ -433,17 +450,23 @@ def keyring_identities(ring: Keyring) -> list[Identity]:
 
 # ---- modes -----------------------------------------------------------------------------------
 
+
 class Mode(enum.Flag):
     """A file is PORTABLE or SHREDDABLE, never both."""
+
     PORTABLE = 1
     SHREDDABLE = 2
 
 
-def recipients_for(mode: Mode, *, recovery: X25519Recipient | None = None,
-                   sealed_identity: bytes | None = None,
-                   keyring_key: tuple[str, bytes] | None = None,
-                   subject_key: tuple[str, bytes] | None = None,
-                   extra: Iterable[Recipient] = ()) -> list[Recipient]:
+def recipients_for(
+    mode: Mode,
+    *,
+    recovery: X25519Recipient | None = None,
+    sealed_identity: bytes | None = None,
+    keyring_key: tuple[str, bytes] | None = None,
+    subject_key: tuple[str, bytes] | None = None,
+    extra: Iterable[Recipient] = (),
+) -> list[Recipient]:
     """The recipients for one sealed file. PORTABLE: `recovery` plus a `keepfold-identity` stanza
     (from `sealed_identity`), plus `extra` (a KMS stanza in ee). SHREDDABLE: exactly one of
     `keyring_key=(kid, key)` or `subject_key=(kid, key)` and nothing else. Any mix, a missing
@@ -452,8 +475,9 @@ def recipients_for(mode: Mode, *, recovery: X25519Recipient | None = None,
     extra = list(extra)
     if mode == Mode.PORTABLE:
         if recovery is None or sealed_identity is None or keyring_key or subject_key:
-            raise invalid("A portable file needs the recovery key and its sealed copy, and no "
-                          "shreddable key.")
+            raise invalid(
+                "A portable file needs the recovery key and its sealed copy, and no shreddable key."
+            )
         return [recovery, IdentityRecipient(recovery, sealed_identity), *extra]
     if mode == Mode.SHREDDABLE:
         if recovery is not None or sealed_identity is not None or extra:
@@ -468,6 +492,7 @@ def recipients_for(mode: Mode, *, recovery: X25519Recipient | None = None,
 
 # ---- the keyring -----------------------------------------------------------------------------
 
+
 def default_live() -> Path:
     return Path.home() / ".keepfold" / "keys" / KEYRING_FILE
 
@@ -481,14 +506,26 @@ class Keyring:
     not safe for two processes at once (the caller holds the vault lock); a copy of the keyring file
     made before a shred still holds the shredded key, and nothing here can reach it."""
 
-    def __init__(self, live: Path, escrow: Path | None, recipients: Sequence[Recipient],
-                 state: dict, source: str):
+    def __init__(
+        self,
+        live: Path,
+        escrow: Path | None,
+        recipients: Sequence[Recipient],
+        state: dict,
+        source: str,
+    ):
         self._live, self._escrow, self._rcp = Path(live), escrow, list(recipients)
         self._s, self.source = state, source
 
     @classmethod
-    def load(cls, live: Path | None = None, escrow: Path | None = None, *,
-             identities: Sequence[Identity], recipients: Sequence[Recipient]) -> Keyring:
+    def load(
+        cls,
+        live: Path | None = None,
+        escrow: Path | None = None,
+        *,
+        identities: Sequence[Identity],
+        recipients: Sequence[Recipient],
+    ) -> Keyring:
         """The copy with the higher `gen` (live on a tie); `source` is "live", "escrow" or "new"
         (neither file exists: an empty keyring, gen 0). A copy that cannot be opened is skipped
         when the other can; if every existing copy fails, the first error is raised."""
@@ -498,8 +535,9 @@ class Keyring:
             if p is None or not Path(p).exists():
                 continue
             try:
-                found.append((_parse_state(open_bytes(Path(p).read_bytes(), list(identities))),
-                              name))
+                found.append(
+                    (_parse_state(open_bytes(Path(p).read_bytes(), list(identities))), name)
+                )
             except VaultError as e:
                 first = first or e
         if not found:
@@ -529,8 +567,9 @@ class Keyring:
 
     def _missing(self, kid: str) -> VaultError:
         if kid in self._s["shredded"]:
-            return VaultError("sealed_shredded", _MSG["sealed_shredded"].format(
-                date=self._s["shredded"][kid]))
+            return VaultError(
+                "sealed_shredded", _MSG["sealed_shredded"].format(date=self._s["shredded"][kid])
+            )
         return VaultError("sealed_needs_keyring", _MSG["sealed_needs_keyring"])
 
     def get(self, kid: str) -> bytes:
@@ -550,13 +589,17 @@ class Keyring:
             raise invalid("That key id is already used.")
         key = secrets.token_bytes(32)
         state = self._copy()
-        state["keys"][kid] = {"key": key, "covers": sorted(map(str, covers)),
-                              "made": date.today().isoformat()}
+        state["keys"][kid] = {
+            "key": key,
+            "covers": sorted(map(str, covers)),
+            "made": date.today().isoformat(),
+        }
         self._commit(state)
         return kid, key
 
-    def shred(self, kids: Iterable[str], hold_check: Callable[[list[str]], bool],
-              refusal: str) -> list[str]:
+    def shred(
+        self, kids: Iterable[str], hold_check: Callable[[list[str]], bool], refusal: str
+    ) -> list[str]:
         """Remove `kids` and record them in `shredded` with today's date; rewrite both copies.
         `hold_check(covers) -> bool` runs for every held kid first; any True raises
         VaultError("held", refusal) and changes nothing. A kid already gone is skipped. Returns
@@ -575,8 +618,11 @@ class Keyring:
         return todo
 
     def _copy(self) -> dict:
-        return {"gen": self._s["gen"], "shredded": dict(self._s["shredded"]),
-                "keys": {k: dict(v) for k, v in self._s["keys"].items()}}
+        return {
+            "gen": self._s["gen"],
+            "shredded": dict(self._s["shredded"]),
+            "keys": {k: dict(v) for k, v in self._s["keys"].items()},
+        }
 
     def _commit(self, state: dict) -> None:
         state["gen"] += 1
@@ -593,10 +639,13 @@ class Keyring:
 
 
 def _dump_state(s: dict) -> bytes:
-    keys = {k: {"key": base64.b64encode(v["key"]).decode(), "covers": v["covers"],
-                "made": v["made"]} for k, v in s["keys"].items()}
-    return json.dumps({"gen": s["gen"], "keys": keys, "shredded": s["shredded"]},
-                      sort_keys=True).encode()
+    keys = {
+        k: {"key": base64.b64encode(v["key"]).decode(), "covers": v["covers"], "made": v["made"]}
+        for k, v in s["keys"].items()
+    }
+    return json.dumps(
+        {"gen": s["gen"], "keys": keys, "shredded": s["shredded"]}, sort_keys=True
+    ).encode()
 
 
 def _parse_state(raw: bytes) -> dict:
@@ -607,22 +656,27 @@ def _parse_state(raw: bytes) -> dict:
             key = base64.b64decode(v["key"], validate=True)
             if len(key) != 32 or not isinstance(v["covers"], list):
                 raise ValueError
-            keys[_kid_ok(k)] = {"key": key, "covers": [str(c) for c in v["covers"]],
-                                "made": str(v["made"])}
+            keys[_kid_ok(k)] = {
+                "key": key,
+                "covers": [str(c) for c in v["covers"]],
+                "made": str(v["made"]),
+            }
         shredded = {_kid_ok(k): str(v) for k, v in d["shredded"].items()}
         if not isinstance(d["gen"], int) or d["gen"] < 0 or set(keys) & set(shredded):
             raise ValueError
-    except (ValueError, KeyError, TypeError, AttributeError, binascii.Error, VaultError):
+    except ValueError, KeyError, TypeError, AttributeError, binascii.Error, VaultError:
         raise damaged() from None
     return {"gen": d["gen"], "keys": keys, "shredded": shredded}
 
 
 # ---- KMS adapters (D4) -----------------------------------------------------------------------
 
+
 class KeyWrapper(Protocol):
     """A key service adapter. Business ships them under the entry-point group `keepfold.kms`;
     core only defines the shape. `ref` is not secret; `context` binds the wrap where the service
     supports it."""
+
     provider: str  # "aws" | "azure" | "gcp" | "vault" | "fake"
 
     def ref(self) -> str: ...

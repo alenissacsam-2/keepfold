@@ -49,7 +49,11 @@ def test_cli_prints_texts_and_sizes_with_or_without_a_vault(tmp_path):
 
 def test_the_five_profile_the_modes_and_the_add_hints_are_listed():
     labels = {label for label, _, _ in agent_text.sources()}
-    assert {"mcp_server.INSTRUCTIONS_FIVE", "skills/keepfold/modes/graph.md",
-            "mcp_tools.add.NO_DATE", "packs.USE_TEXT"} <= labels
+    assert {
+        "mcp_server.INSTRUCTIONS_FIVE",
+        "skills/keepfold/modes/graph.md",
+        "mcp_tools.add.NO_DATE",
+        "packs.USE_TEXT",
+    } <= labels
     names = [n for n, _ in agent_text.sizes(profiles.DEFAULT, agent_text.sources())]
     assert names[-2:] == ["five", "modes"]

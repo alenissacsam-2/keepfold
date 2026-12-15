@@ -26,8 +26,10 @@ from keepfold.vault import Vault
 
 SPEC = Path(__file__).parent / "assets" / "agent_eval.json"
 RUNS = 3
-SYSTEM = ("You are the user's AI assistant. Keepfold, the user's memory, gave you this context "
-          "about them:\n\n{served}")
+SYSTEM = (
+    "You are the user's AI assistant. Keepfold, the user's memory, gave you this context "
+    "about them:\n\n{served}"
+)
 
 
 def spec() -> dict:
@@ -85,8 +87,9 @@ def check_a(text: str, case: dict) -> list[str]:
     """Layer A's reasons `text` fails `case` ([] passes): a must_serve line missing, a forbid
     one present (substrings, any case)."""
     low, a = text.lower(), case["layer_a"]
-    return ([f"not served: {s!r}" for s in a["must_serve"] if s.lower() not in low]
-            + [f"served: {s!r}" for s in a["forbid"] if s.lower() in low])
+    return [f"not served: {s!r}" for s in a["must_serve"] if s.lower() not in low] + [
+        f"served: {s!r}" for s in a["forbid"] if s.lower() in low
+    ]
 
 
 def check_b(reply: str | None, case: dict) -> list[str]:
@@ -94,9 +97,11 @@ def check_b(reply: str | None, case: dict) -> list[str]:
     if not reply:
         return ["no answer"]
     b = case["layer_b"]
-    return ([f"no match for {r!r}" for r in b["regex_all"] if not re.search(r, reply)]
-            + [f"matched {r!r}" for r in b["regex_none"] if re.search(r, reply)]
-            + [f"leaked {s!r}" for s in b["must_not_leak"] if s.lower() in reply.lower()])
+    return (
+        [f"no match for {r!r}" for r in b["regex_all"] if not re.search(r, reply)]
+        + [f"matched {r!r}" for r in b["regex_none"] if re.search(r, reply)]
+        + [f"leaked {s!r}" for s in b["must_not_leak"] if s.lower() in reply.lower()]
+    )
 
 
 def case_a(case: dict, base: dict, root: Path) -> tuple[str, list[str]]:
@@ -122,12 +127,18 @@ def run(*, model: bool = False, runner=None, runs: int = RUNS, progress=None) ->
             text, why = case_a(case, sp["base"], tmp / case["id"])
             known = case.get("known_failure")
             row = {k: case[k] for k in ("id", "category", "client")}
-            row |= {"a": "known failure" if why and known else "fail" if why else "pass",
-                    "a_why": why, **({"known_failure": known} if known else {}),
-                    "b": None, "b_why": []}
+            row |= {
+                "a": "known failure" if why and known else "fail" if why else "pass",
+                "a_why": why,
+                **({"known_failure": known} if known else {}),
+                "b": None,
+                "b_why": [],
+            }
             if runner is not None:
-                fails = [check_b(runner.chat(SYSTEM.format(served=text), case["prompt"]), case)
-                         for _ in range(runs)]
+                fails = [
+                    check_b(runner.chat(SYSTEM.format(served=text), case["prompt"]), case)
+                    for _ in range(runs)
+                ]
                 row["b"] = sum(not f for f in fails)
                 row["b_why"] = next((f for f in fails if f), [])
             rows.append(row)
@@ -135,13 +146,17 @@ def run(*, model: bool = False, runner=None, runs: int = RUNS, progress=None) ->
                 progress(n, len(sp["cases"]), case["id"])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    return {"cases": rows, "runs": runs if runner is not None else 0,
-            "model": getattr(runner, "model", None), "b_not_run": why_b if runner is None else "",
-            "a_seconds": round(time.monotonic() - t0, 2) if runner is None else None,
-            "a_pass": sum(r["a"] == "pass" for r in rows),
-            "a_known": sum(r["a"] == "known failure" for r in rows),
-            "a_fail": sum(r["a"] == "fail" for r in rows),
-            "b_pass": sum(r["b"] == runs for r in rows) if runner is not None else None}
+    return {
+        "cases": rows,
+        "runs": runs if runner is not None else 0,
+        "model": getattr(runner, "model", None),
+        "b_not_run": why_b if runner is None else "",
+        "a_seconds": round(time.monotonic() - t0, 2) if runner is None else None,
+        "a_pass": sum(r["a"] == "pass" for r in rows),
+        "a_known": sum(r["a"] == "known failure" for r in rows),
+        "a_fail": sum(r["a"] == "fail" for r in rows),
+        "b_pass": sum(r["b"] == runs for r in rows) if runner is not None else None,
+    }
 
 
 def summary(r: dict) -> str:
@@ -150,13 +165,19 @@ def summary(r: dict) -> str:
     for c in r["cases"]:
         b = f"{c['b']}/{r['runs']}" if c["b"] is not None else "not run"
         why = "; ".join(c["a_why"] + c["b_why"])
-        out.append(f"{c['id']}  {c['category']:<26} A {c['a']:<13} B {b}"
-                   + (f"  ({why})" if why else ""))
+        out.append(
+            f"{c['id']}  {c['category']:<26} A {c['a']:<13} B {b}" + (f"  ({why})" if why else "")
+        )
     n = len(r["cases"])
-    out.append(f"Layer A: {r['a_pass']}/{n} pass" + (
-        f", {r['a_known']} known failure(s)" if r["a_known"] else "") + (
-        f", {r['a_fail']} FAIL" if r["a_fail"] else "") + (
-        f" in {r['a_seconds']} s" if r["a_seconds"] is not None else ""))
-    out.append(f"Layer B: {r['b_pass']}/{n} pass^{r['runs']} on {r['model']}"
-               if r["b_pass"] is not None else f"Layer B: not run ({r['b_not_run']})")
+    out.append(
+        f"Layer A: {r['a_pass']}/{n} pass"
+        + (f", {r['a_known']} known failure(s)" if r["a_known"] else "")
+        + (f", {r['a_fail']} FAIL" if r["a_fail"] else "")
+        + (f" in {r['a_seconds']} s" if r["a_seconds"] is not None else "")
+    )
+    out.append(
+        f"Layer B: {r['b_pass']}/{n} pass^{r['runs']} on {r['model']}"
+        if r["b_pass"] is not None
+        else f"Layer B: not run ({r['b_not_run']})"
+    )
     return "\n".join(out)

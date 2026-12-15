@@ -47,8 +47,10 @@ def test_federated_find_p95_under_40_ms(team_root):
     ix = spaces.Indexes(team_root)
     # what people search for: two words from the long tail (gated), and two of the common words,
     # which match most pages (printed only)
-    sets = {"specific": [" ".join(rng.choices(WORDS[200:], k=2)) for _ in range(CALLS)],
-            "common": [" ".join(rng.choices(WORDS[20:], ZIPF[20:], k=2)) for _ in range(CALLS)]}
+    sets = {
+        "specific": [" ".join(rng.choices(WORDS[200:], k=2)) for _ in range(CALLS)],
+        "common": [" ".join(rng.choices(WORDS[20:], ZIPF[20:], k=2)) for _ in range(CALLS)],
+    }
     p = kit.principal(ann)
     full = policy.view_for(team_root, p)
     one = dataclasses.replace(full, read=frozenset({"sp0"}))
@@ -71,8 +73,10 @@ def test_federated_find_p95_under_40_ms(team_root):
                         federate.find(view, ix, q, personal=False)
                         out.append((time.perf_counter() - t) * 1000)
         s95, f95 = p95(single), p95(fed)
-        print(f"\nfind p95, {name} words: 1 space {s95:.1f} ms (median "
-              f"{statistics.median(single):.1f}), {SPACES} spaces {f95:.1f} ms (median "
-              f"{statistics.median(fed):.1f}), ratio {f95 / s95:.2f}")
+        print(
+            f"\nfind p95, {name} words: 1 space {s95:.1f} ms (median "
+            f"{statistics.median(single):.1f}), {SPACES} spaces {f95:.1f} ms (median "
+            f"{statistics.median(fed):.1f}), ratio {f95 / s95:.2f}"
+        )
         gated = f95 if gated is None else gated
     assert gated <= P95_MS, f"federated find p95 {gated:.1f} ms over the {P95_MS} ms gate"

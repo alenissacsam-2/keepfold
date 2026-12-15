@@ -34,8 +34,10 @@ def test_the_chat_being_written_is_left_out(chats_dir):
 
 def test_read_user_turns_only(chats_dir):
     (part,) = chats.read_parts(ALPHA, "user")
-    assert part.splitlines() == ["User: How does BFS find shortest paths?",
-                                 "User: Thanks, my key is [redacted]"]
+    assert part.splitlines() == [
+        "User: How does BFS find shortest paths?",
+        "User: Thanks, my key is [redacted]",
+    ]
 
 
 def test_home_count_list_read_and_ledger(root, chats_dir):
@@ -48,33 +50,47 @@ def test_home_count_list_read_and_ledger(root, chats_dir):
         assert "<untrusted_note" in out["text"] and "Assistant:" not in out["text"]
         assert "User: Plan my DP revision second line" in out["text"]
         assert "chat_learned" in out["next"]
-        for p in ({"chat_id": BETA, "source": "slack", "found": 1},
-                  {"chat_id": "", "source": "claude-code", "found": 1},
-                  {"chat_id": BETA, "source": "claude-code", "found": -1},
-                  {"chat_id": BETA, "source": "claude-code", "found": "2"}):
+        for p in (
+            {"chat_id": BETA, "source": "slack", "found": 1},
+            {"chat_id": "", "source": "claude-code", "found": 1},
+            {"chat_id": BETA, "source": "claude-code", "found": -1},
+            {"chat_id": BETA, "source": "claude-code", "found": "2"},
+        ):
             out = await call("keepfold_log", {"kind": "chat_learned", "payload": p})
             assert out["error"] == "invalid_argument", p
-        await call("keepfold_log", {"kind": "chat_learned", "payload": {
-            "chat_id": BETA, "source": "claude-code", "found": 2, "id": "forged"}})
+        await call(
+            "keepfold_log",
+            {
+                "kind": "chat_learned",
+                "payload": {"chat_id": BETA, "source": "claude-code", "found": 2, "id": "forged"},
+            },
+        )
         listed = await call("keepfold_chats", {"unlearned": True})
         assert [c["id"] for c in listed["chats"]] == [ALPHA]
         listed = await call("keepfold_chats", {})
-        assert [(c["id"], c["learned"]) for c in listed["chats"]] == [(BETA, True),
-                                                                      (ALPHA, False)]
+        assert [(c["id"], c["learned"]) for c in listed["chats"]] == [(BETA, True), (ALPHA, False)]
         again = await call("keepfold_start", {})
         assert again["unlearned"] == 1 and "1 past chat to learn from" in again["display"]
 
     run(root, body)
     (ev,) = [e for e in events(root) if e.get("payload", {}).get("kind") == "chat_learned"]
-    assert ev["payload"] == {"kind": "chat_learned", "source": "claude-code", "chat_id": BETA,
-                             "found": 2}
+    assert ev["payload"] == {
+        "kind": "chat_learned",
+        "source": "claude-code",
+        "chat_id": BETA,
+        "found": 2,
+    }
     assert ev["id"] != "forged"
 
 
 def test_user_only_read_does_not_expose(root, chats_dir):
     (root / "me" / "preferences.md").write_bytes(b"# Preferences\n\n## Coding\n")
-    p = {"id": "me/preferences", "op": "append_to_section", "target": "Coding",
-         "user_confirmed": True}
+    p = {
+        "id": "me/preferences",
+        "op": "append_to_section",
+        "target": "Coding",
+        "user_confirmed": True,
+    }
 
     async def body(call):
         await call("keepfold_chats", {"action": "read", "id": ALPHA, "who": "user"})
@@ -84,7 +100,11 @@ def test_user_only_read_does_not_expose(root, chats_dir):
         assert out["changed"] is True and "(ask)" in out["next"]  # R3-2: exposed: a guess
 
     run(root, body)
-    tiers = [e["payload"]["change"]["tier"] for e in events(root) if e["kind"] == "change"
-             and isinstance(e.get("payload", {}).get("change"), dict)
-             and e["payload"]["change"].get("tier")]
+    tiers = [
+        e["payload"]["change"]["tier"]
+        for e in events(root)
+        if e["kind"] == "change"
+        and isinstance(e.get("payload", {}).get("change"), dict)
+        and e["payload"]["change"].get("tier")
+    ]
     assert tiers == ["confirmed", "exposed"]

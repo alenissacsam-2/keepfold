@@ -1,4 +1,5 @@
 """R64 T1: GPU detection and doctor's GPU row. A fake runner only: no GPU, no download."""
+
 from __future__ import annotations
 
 import json
@@ -25,6 +26,7 @@ def runner(out="", code=0, exc=None):
         if exc:
             raise exc
         return SimpleNamespace(returncode=code, stdout=out, stderr="")
+
     return run
 
 
@@ -56,14 +58,17 @@ def test_two_gpus_first_wins():
     assert s["name"] == NAME and s["vram_mb"] == 6141
 
 
-@pytest.mark.parametrize("r", [
-    runner(exc=subprocess.TimeoutExpired("nvidia-smi", 3)),
-    runner(exc=FileNotFoundError()),
-    runner("garbage"),
-    runner("a, b, c, d"),
-    runner(""),
-    runner("x", code=9),
-])
+@pytest.mark.parametrize(
+    "r",
+    [
+        runner(exc=subprocess.TimeoutExpired("nvidia-smi", 3)),
+        runner(exc=FileNotFoundError()),
+        runner("garbage"),
+        runner("a, b, c, d"),
+        runner(""),
+        runner("x", code=9),
+    ],
+)
 def test_no_gpu_never_raises(r):
     s = detect.state(r)
     assert s["name"] is None and s["usable"] is False and s["why"] == "no NVIDIA GPU found"
@@ -88,10 +93,12 @@ def test_pack_needs_marker(home):
 
 
 def test_import_starts_no_process():
-    code = ("import subprocess\n"
-            "def boom(*a, **k): raise SystemExit('process started')\n"
-            "subprocess.run = subprocess.Popen = boom\n"
-            "import keepfold.gpu.detect")
+    code = (
+        "import subprocess\n"
+        "def boom(*a, **k): raise SystemExit('process started')\n"
+        "subprocess.run = subprocess.Popen = boom\n"
+        "import keepfold.gpu.detect"
+    )
     assert subprocess.run([sys.executable, "-c", code]).returncode == 0
 
 
@@ -112,9 +119,11 @@ def home(tmp_path, monkeypatch):
 def test_doctor_gpu_no_pack(home, monkeypatch):
     status, name, detail, _ = row(monkeypatch, one())
     assert (status, name) == ("PASS", "GPU")
-    assert detail == ("RTX 4050 Laptop GPU, driver 610.62, 6 GB (6 GB free); "
-                      "Keepfold embeds on the CPU; `keepfold model download --gpu` adds "
-                      "the optional GPU speed-up")
+    assert detail == (
+        "RTX 4050 Laptop GPU, driver 610.62, 6 GB (6 GB free); "
+        "Keepfold embeds on the CPU; `keepfold model download --gpu` adds "
+        "the optional GPU speed-up"
+    )
 
 
 def test_doctor_no_gpu(home, monkeypatch):
@@ -157,8 +166,14 @@ def test_cpu_only_machine_doctor_is_informational_and_embedding_unaffected(home,
     # no CPU-only, pack-installed or old-driver path names `model download --gpu`
     pack(home)
     last(home)
-    for r in (runner(exc=FileNotFoundError()), runner(exc=subprocess.TimeoutExpired("x", 3)),
-              runner("garbage"), runner(code=1), one(), one("579.0")):
+    for r in (
+        runner(exc=FileNotFoundError()),
+        runner(exc=subprocess.TimeoutExpired("x", 3)),
+        runner("garbage"),
+        runner(code=1),
+        one(),
+        one("579.0"),
+    ):
         _, _, detail, fix = row(monkeypatch, r)
         assert "--gpu" not in detail + fix
     for d in ("ort-1.2/.complete", "last.json"):

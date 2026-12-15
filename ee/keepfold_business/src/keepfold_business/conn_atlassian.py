@@ -83,10 +83,14 @@ CURSOR_RE = re.compile(r"[A-Za-z0-9_.~=%-]{1,512}")  # a bare next-page cursor (
 CONF, JIRA = ("start", "limit"), ("startAt", "maxResults")
 
 # product -> (groups path, rows key, id key, paging); members path, rows key, paging
-GROUPS = {"confluence": ("/wiki/rest/api/group", "results", "id", CONF),
-          "jira": ("/rest/api/3/group/bulk", "values", "groupId", JIRA)}
-MEMBERS = {"confluence": ("/wiki/rest/api/group/{}/membersByGroupId", "results", CONF),
-           "jira": ("/rest/api/3/group/member", "values", JIRA)}
+GROUPS = {
+    "confluence": ("/wiki/rest/api/group", "results", "id", CONF),
+    "jira": ("/rest/api/3/group/bulk", "values", "groupId", JIRA),
+}
+MEMBERS = {
+    "confluence": ("/wiki/rest/api/group/{}/membersByGroupId", "results", CONF),
+    "jira": ("/rest/api/3/group/member", "values", JIRA),
+}
 
 # the access token, in memory only: client id -> (hash of the whole credential, token, valid until)
 _TOKENS: dict[str, tuple[bytes, str, datetime]] = {}
@@ -97,6 +101,7 @@ def _utcnow() -> datetime:
 
 
 # ---- config ----------------------------------------------------------
+
 
 def check_site(rest: dict) -> dict:
     """The shared config keys: `cloud_id` (the site's UUID, required), `org_id` (for identities,
@@ -136,13 +141,15 @@ def parse_credential(secret: bytes) -> Cred:
         raise Denied("bad_credential")
     org = d.get("org_api_key")
     parts = (d.get("client_id"), d.get("client_secret"), org)
-    if not all(isinstance(p, str) and SECRET_RE.fullmatch(p) for p in parts[:2]) \
-            or not (org is None or (isinstance(org, str) and SECRET_RE.fullmatch(org))):
+    if not all(isinstance(p, str) and SECRET_RE.fullmatch(p) for p in parts[:2]) or not (
+        org is None or (isinstance(org, str) and SECRET_RE.fullmatch(org))
+    ):
         raise Denied("bad_credential")
     return Cred(parts[0], parts[1], org)
 
 
 # ---- the accountId ext ----------------------------------------------------------
+
 
 def account_ext(account_id) -> str:
     """The ext of a principal for an accountId: each colon becomes a dot. `ValueError` for an id
@@ -169,6 +176,7 @@ def seg(value) -> str:
 
 # ---- small parsers ----------------------------------------------------------
 
+
 def _json(raw: bytes):
     try:
         return json.loads(raw)
@@ -191,6 +199,7 @@ def _link(d: dict):
 
 
 # ---- the helper ----------------------------------------------------------
+
 
 class Atlassian:
     product = ""  # "confluence" or "jira": the kind sets it
@@ -218,19 +227,35 @@ class Atlassian:
         hit = _TOKENS.get(cred.client_id)
         if not (hit and hit[0] == fp and now < hit[2]):
             _TOKENS.pop(cred.client_id, None)
-            body = urlencode({"grant_type": "client_credentials", "client_id": cred.client_id,
-                              "client_secret": cred.client_secret}).encode()
-            _, _, raw = http(TOKEN_URL, method="POST", body=body, auth=False, headers={
-                **ACCEPT, "Content-Type": "application/x-www-form-urlencoded"})
+            body = urlencode(
+                {
+                    "grant_type": "client_credentials",
+                    "client_id": cred.client_id,
+                    "client_secret": cred.client_secret,
+                }
+            ).encode()
+            _, _, raw = http(
+                TOKEN_URL,
+                method="POST",
+                body=body,
+                auth=False,
+                headers={**ACCEPT, "Content-Type": "application/x-www-form-urlencoded"},
+            )
             d = _json(raw)
             token = d.get("access_token") if isinstance(d, dict) else None
             kind = d.get("token_type", "Bearer") if isinstance(d, dict) else None
             life = d.get("expires_in") if isinstance(d, dict) else None
-            if not isinstance(token, str) or not SECRET_RE.fullmatch(token) \
-                    or not (isinstance(kind, str) and kind.lower() == "bearer"):
+            if (
+                not isinstance(token, str)
+                or not SECRET_RE.fullmatch(token)
+                or not (isinstance(kind, str) and kind.lower() == "bearer")
+            ):
                 raise Denied("bad_token")  # the length of a token is never assumed
-            secs = life if isinstance(life, int) and not isinstance(life, bool) and life > 0 \
+            secs = (
+                life
+                if isinstance(life, int) and not isinstance(life, bool) and life > 0
                 else int(TOKEN_LIFE.total_seconds())
+            )
             until = now + min(timedelta(seconds=secs), TOKEN_LIFE) - TOKEN_MARGIN
             hit = (fp, token, until)
             if until > now:
@@ -243,8 +268,9 @@ class Atlassian:
         if org:
             if not self._org_key:
                 raise Denied("no_org_key")
-            _, _, raw = http(url, auth=False,
-                             headers={**ACCEPT, "Authorization": f"Bearer {self._org_key}"})
+            _, _, raw = http(
+                url, auth=False, headers={**ACCEPT, "Authorization": f"Bearer {self._org_key}"}
+            )
         else:
             try:
                 _, _, raw = http(url, headers=ACCEPT)
@@ -257,8 +283,12 @@ class Atlassian:
 
     def _url(self, path: str, params: dict | None, org: bool) -> str:
         full = path if org else self.root + path
-        if (not path.startswith("/") or not PATH_RE.fullmatch(full) or "//" in full
-                or ".." in full.split("/")):
+        if (
+            not path.startswith("/")
+            or not PATH_RE.fullmatch(full)
+            or "//" in full
+            or ".." in full.split("/")
+        ):
             raise SyncError("bad_path")
         return f"https://{API_HOST}{full}" + (f"?{urlencode(params)}" if params else "")
 
@@ -266,8 +296,15 @@ class Atlassian:
         """One product call, parsed JSON. `path` starts with `/`; ids in it go through `seg`."""
         return self._call(http, self._url(path, params, False))
 
-    def cursor_all(self, http, path: str, params: dict | None = None, key: str = "results", *,
-                   org: bool = False) -> list[dict]:
+    def cursor_all(
+        self,
+        http,
+        path: str,
+        params: dict | None = None,
+        key: str = "results",
+        *,
+        org: bool = False,
+    ) -> list[dict]:
         """Every row of a cursor-paged list (Confluence v2, the admin API), or the call raises. The
         next link may point only at the same endpoint on `api.atlassian.com`: a page of an upstream
         cannot send the token anywhere else. `org=True` is the admin API (the org key)."""
@@ -301,8 +338,9 @@ class Atlassian:
             raise SyncError("bad_link")
         return f"https://{API_HOST}{path}?{p.query}"
 
-    def offset_all(self, http, path: str, params: dict | None, key: str,
-                   style: tuple[str, str]) -> list[dict]:
+    def offset_all(
+        self, http, path: str, params: dict | None, key: str, style: tuple[str, str]
+    ) -> list[dict]:
         """Every row of an offset-paged list, or the call raises. It ends at `isLast` (Jira), at an
         empty page, or (Confluence v1) at a page shorter than the limit the server reports."""
         start_p, limit_p = style
@@ -326,9 +364,13 @@ class Atlassian:
         """Every group id of the site, sorted; an id that cannot be an ext is left out (no reader
         is made from it)."""
         path, key, idk, style = GROUPS[self.product]
-        ids = {g[idk] for g in self.offset_all(http, path, None, key, style)
-               if isinstance(g.get(idk), str) and GROUP_RE.fullmatch(g[idk])
-               and conn.EXT_RE.fullmatch(g[idk])}
+        ids = {
+            g[idk]
+            for g in self.offset_all(http, path, None, key, style)
+            if isinstance(g.get(idk), str)
+            and GROUP_RE.fullmatch(g[idk])
+            and conn.EXT_RE.fullmatch(g[idk])
+        }
         return sorted(ids)
 
     def group_users(self, http, group_id: str) -> list[str]:
@@ -338,9 +380,9 @@ class Atlassian:
         if self.product == "confluence":
             rows = self.offset_all(http, path.format(seg(group_id)), None, key, style)
         else:
-            rows = self.offset_all(http, path, {"groupId": group_id,
-                                                 "includeInactiveUsers": "false"},
-                                   key, style)
+            rows = self.offset_all(
+                http, path, {"groupId": group_id, "includeInactiveUsers": "false"}, key, style
+            )
         out = set()
         for u in rows:
             if u.get("active") is False or u.get("accountType") == "customer":
@@ -364,11 +406,16 @@ class Atlassian:
         if not (self._org_key and self.org):
             return []
         out = []
-        for u in self.cursor_all(http, f"/admin/v1/orgs/{seg(self.org)}/users", None, "data",
-                                 org=True):
+        for u in self.cursor_all(
+            http, f"/admin/v1/orgs/{seg(self.org)}/users", None, "data", org=True
+        ):
             email = u.get("email")
-            if (u.get("account_type") != "atlassian" or u.get("account_status") != "active"
-                    or not isinstance(email, str) or "@" not in email):
+            if (
+                u.get("account_type") != "atlassian"
+                or u.get("account_status") != "active"
+                or not isinstance(email, str)
+                or "@" not in email
+            ):
                 continue
             try:
                 out.append((account_ext(u.get("account_id")), "email", email))

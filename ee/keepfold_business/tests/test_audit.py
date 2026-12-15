@@ -54,6 +54,7 @@ def log(team_root):
 
 # ---- the chain -----------------------------
 
+
 def test_chain_verifies_and_links(team_root):
     for i in range(5):
         rec(team_root, "token.create", meta={"n": i})
@@ -116,6 +117,7 @@ def test_rewriting_a_record_and_its_hash_is_caught_by_the_next_line(log):
         del r["hash"]
         r["hash"] = hashlib.sha256(audit._canon(r).encode()).hexdigest()
         ls[9] = audit._canon(r) + "\n"
+
     _edit(log, forge)
     bad = audit.verify(log)
     assert not bad["ok"] and bad["error"]["line"] == 11  # line 11 holds record 10: prev is stale
@@ -130,6 +132,7 @@ def test_a_deleted_line_is_caught(log):
 def test_swapped_lines_are_caught(log):
     def swap(ls):
         ls[4], ls[5] = ls[5], ls[4]
+
     _edit(log, swap)
     bad = audit.verify(log)
     assert not bad["ok"] and bad["error"]["line"] == 5
@@ -165,12 +168,14 @@ def test_cli_verify_names_the_line(log, capsys):
 def test_cli_mounted_in_business_app(log):
     from keepfold_business.cli import app
     from typer.testing import CliRunner
+
     out = CliRunner().invoke(app, ["audit", "verify", str(log)])
     assert out.exit_code == 0 and "OK: 20 records" in out.output
     assert CliRunner().invoke(app, ["audit", "bogus"]).exit_code == 2
 
 
 # ---- retention -----------------------------
+
 
 def three_months(root, monkeypatch):
     for m in (10, 11, 12):
@@ -209,8 +214,13 @@ def test_a_forged_trim_is_caught(team_root, monkeypatch):
     # an attacker removes the oldest segments and writes a trimmed.json by hand
     old = seg_files(team_root)
     rows = [json.loads(x) for x in old[1].read_text("utf-8").splitlines()]
-    entry = {"segment": "2026-10.jsonl", "first_seq": 0, "records": 4, "last_seq": 3,
-             "last_hash": json.loads(old[0].read_text("utf-8").splitlines()[-1])["hash"]}
+    entry = {
+        "segment": "2026-10.jsonl",
+        "first_seq": 0,
+        "records": 4,
+        "last_seq": 3,
+        "last_hash": json.loads(old[0].read_text("utf-8").splitlines()[-1])["hash"],
+    }
     assert rows[0]["prev"] == entry["last_hash"]
     old[0].unlink()
     (team_root / "server" / "audit" / "trimmed.json").write_text(json.dumps({"trims": [entry]}))
@@ -236,6 +246,7 @@ def test_tampering_after_a_trim_is_still_caught(team_root, monkeypatch):
 
 # ---- writers -----------------------------
 
+
 def test_concurrent_thread_writers_keep_the_chain(team_root):
     def work(n):
         for i in range(12):
@@ -256,11 +267,14 @@ def test_concurrent_thread_writers_keep_the_chain(team_root):
 
 
 def test_concurrent_processes_keep_the_chain(team_root):
-    code = ("import sys; from pathlib import Path; from keepfold_business import audit\n"
-            "for i in range(15): audit.record(Path(sys.argv[1]), 'kill.on', actor='u-'+sys.argv[2],"
-            " via='cli', meta={'i': i})\n")
-    procs = [subprocess.Popen([sys.executable, "-c", code, str(team_root), str(n)])
-             for n in range(3)]
+    code = (
+        "import sys; from pathlib import Path; from keepfold_business import audit\n"
+        "for i in range(15): audit.record(Path(sys.argv[1]), 'kill.on', actor='u-'+sys.argv[2],"
+        " via='cli', meta={'i': i})\n"
+    )
+    procs = [
+        subprocess.Popen([sys.executable, "-c", code, str(team_root), str(n)]) for n in range(3)
+    ]
     for _ in range(15):  # and this process writes at the same time
         rec(team_root, "kill.off", actor="u-main", via="cli")
     assert [p.wait(60) for p in procs] == [0, 0, 0]
@@ -270,6 +284,7 @@ def test_concurrent_processes_keep_the_chain(team_root):
 
 # ---- durability: group commit for reads, fsync for security -----------------------------
 
+
 @pytest.fixture
 def fsyncs(monkeypatch):
     seen = []
@@ -278,9 +293,22 @@ def fsyncs(monkeypatch):
     return seen
 
 
-@pytest.mark.parametrize("action", ["auth.signin", "auth.fail", "auth.lockout", "token.create",
-                                    "token.revoke", "kill.on", "grant.add", "forget.page",
-                                    "license.state", "export.space", "server.start"])
+@pytest.mark.parametrize(
+    "action",
+    [
+        "auth.signin",
+        "auth.fail",
+        "auth.lockout",
+        "token.create",
+        "token.revoke",
+        "kill.on",
+        "grant.add",
+        "forget.page",
+        "license.state",
+        "export.space",
+        "server.start",
+    ],
+)
 def test_security_actions_are_on_disk_before_record_returns(team_root, fsyncs, action):
     rec(team_root, action)
     assert len(lines(team_root)) == 1  # in the file already, no flush needed
@@ -312,7 +340,8 @@ def test_a_batch_older_than_200ms_is_flushed_by_the_next_read(team_root, monkeyp
 def test_the_flush_job_writes_buffered_reads(https_app, team_root, team_cfg):
     routes, jobs = audit.team_parts(team_root, team_cfg)
     assert routes == [] and [(j.name, j.every, j.on_start) for j in jobs] == [
-        ("audit.flush", audit.BATCH_SECONDS, False)]
+        ("audit.flush", audit.BATCH_SECONDS, False)
+    ]
     https_app(routes, jobs)
     rec(team_root, "mcp.read", ids=["a"])
     for _ in range(40):
@@ -324,12 +353,37 @@ def test_the_flush_job_writes_buffered_reads(https_app, team_root, team_cfg):
 
 # ---- the closed list and what may be in a record -----------------------------
 
-REQUIRED = {"audit.repair", "server.start", "server.stop", "license.state", "auth.signin",
-            "auth.fail", "auth.lockout", "token.create", "token.revoke", "kill.on", "kill.off",
-            "user.create", "user.role", "user.disable", "space.create", "grant.add",
-            "grant.remove", "mcp.read", "mcp.write", "queue.propose", "queue.approve",
-            "queue.reject", "forget.page", "retention.pass", "export.space", "export.personal",
-            "audit.export", "license.install", "license.check"}
+REQUIRED = {
+    "audit.repair",
+    "server.start",
+    "server.stop",
+    "license.state",
+    "auth.signin",
+    "auth.fail",
+    "auth.lockout",
+    "token.create",
+    "token.revoke",
+    "kill.on",
+    "kill.off",
+    "user.create",
+    "user.role",
+    "user.disable",
+    "space.create",
+    "grant.add",
+    "grant.remove",
+    "mcp.read",
+    "mcp.write",
+    "queue.propose",
+    "queue.approve",
+    "queue.reject",
+    "forget.page",
+    "retention.pass",
+    "export.space",
+    "export.personal",
+    "audit.export",
+    "license.install",
+    "license.check",
+}
 
 
 def test_closed_action_list(team_root):
@@ -339,8 +393,13 @@ def test_closed_action_list(team_root):
     with pytest.raises(ValueError):
         rec(team_root, "anything.at.all")
     assert lines(team_root) == []
-    for bad in ({"actor": "has space"}, {"actor": ""}, {"via": "x" * 99}, {"result": "o\nk"},
-                {"space": "../users"}):
+    for bad in (
+        {"actor": "has space"},
+        {"actor": ""},
+        {"via": "x" * 99},
+        {"result": "o\nk"},
+        {"space": "../users"},
+    ):
         with pytest.raises(ValueError):
             rec(team_root, **bad)
 
@@ -353,15 +412,32 @@ def test_server_start_carries_unencrypted_disk(team_root):
 
 def test_page_ids_are_hashed_and_no_note_text_lands_on_disk(team_root):
     rec(team_root, "mcp.read", space="hr", ids=[PAGE_ID], meta={"hits": 3})
-    rec(team_root, "mcp.write", space="hr", ids=[PAGE_ID],
-        meta={"title": NOTE_TEXT, "body": "x" * 500, "nested": {"t": NOTE_TEXT},
-              "tags": [NOTE_TEXT]})
+    rec(
+        team_root,
+        "mcp.write",
+        space="hr",
+        ids=[PAGE_ID],
+        meta={
+            "title": NOTE_TEXT,
+            "body": "x" * 500,
+            "nested": {"t": NOTE_TEXT},
+            "tags": [NOTE_TEXT],
+        },
+    )
     rec(team_root, "queue.propose", space="hr", ids=[PAGE_ID, "me/core"])
     audit.flush(team_root)
-    blob = b"".join(p.read_bytes() for p in (team_root / "server" / "audit").iterdir()
-                    if p.name != "key").decode("utf-8", "replace")
-    for secret in (PAGE_ID, "acquisition-target", "zebra", "Zebra", NOTE_TEXT, "40 million",
-                   "me/core"):
+    blob = b"".join(
+        p.read_bytes() for p in (team_root / "server" / "audit").iterdir() if p.name != "key"
+    ).decode("utf-8", "replace")
+    for secret in (
+        PAGE_ID,
+        "acquisition-target",
+        "zebra",
+        "Zebra",
+        NOTE_TEXT,
+        "40 million",
+        "me/core",
+    ):
         assert secret not in blob
     ids = audit.rows(team_root, {}, 0, 10)[0]["ids"]
     assert all(len(i) == 16 and set(i) <= set("0123456789abcdef") for i in ids)
@@ -394,6 +470,7 @@ def test_audit_rows_find_a_page_by_its_hid_only(team_root):
 
 
 # ---- reading and exporting -----------------------------
+
 
 def test_rows_filters_order_and_paging(log):
     allr = audit.rows(log, None, 0, 100)
@@ -431,6 +508,7 @@ def test_cli_list_and_export(log, tmp_path, capsys):
 
 
 # ---- a crash-torn last line repairs itself -----------------------------------------------------
+
 
 def _tear(root, tail: bytes):
     """Leave `tail` after the last complete line."""

@@ -22,11 +22,33 @@ def w(team_root, team_cfg, https_app):
     return sign_in_both(build_world(team_root, team_cfg, https_app))
 
 
-GETS = ["users", "spaces", "tokens", "audit", "audit/verify", "exports", "license", "settings",
-        "status"]
-POSTS = ["users", "users/role", "users/status", "users/remove", "users/link", "spaces",
-         "spaces/retention",
-         "grants", "grants/remove", "tokens/revoke", "kill", "audit/export", "forget", "license"]
+GETS = [
+    "users",
+    "spaces",
+    "tokens",
+    "audit",
+    "audit/verify",
+    "exports",
+    "license",
+    "settings",
+    "status",
+]
+POSTS = [
+    "users",
+    "users/role",
+    "users/status",
+    "users/remove",
+    "users/link",
+    "spaces",
+    "spaces/retention",
+    "grants",
+    "grants/remove",
+    "tokens/revoke",
+    "kill",
+    "audit/export",
+    "forget",
+    "license",
+]
 
 
 @pytest.mark.parametrize("path", GETS)
@@ -44,12 +66,15 @@ def test_a_post_route_refuses_the_anonymous_and_a_member(w, path):
 
 # ---- people --------------------------------------------------------------------------------------
 
+
 def test_people_add_change_disable_and_remove(w):
     st = Store(w.root)
     users = call(w, "admin", "GET", A + "users").json()
     assert {u["email"] for u in users["users"]} == {"a@firm.test", "b@firm.test", "root@firm.test"}
     assert next(u for u in users["users"] if u["id"] == w.ids["a"])["tokens"] == 1
-    added = call(w, "admin", "POST", A + "users", {"email": "c@firm.test", "name": "Cy", "role": "viewer"})
+    added = call(
+        w, "admin", "POST", A + "users", {"email": "c@firm.test", "name": "Cy", "role": "viewer"}
+    )
     assert added.status_code == 200
     cid = added.json()["id"]
     # no sign-in provider: invited (no seat yet) with a one-time link, the code in the fragment
@@ -57,21 +82,35 @@ def test_people_add_change_disable_and_remove(w):
     assert added.json()["link"].startswith("/auth/invite#") and len(added.json()["link"]) > 35
     call(w, "admin", "POST", A + "users/status", {"id": cid, "status": "active"})
     assert call(w, "admin", "POST", A + "users", {"email": "c@firm.test"}).status_code == 400
-    assert call(w, "admin", "POST", A + "users", {"email": f"x@{ECHO}.test", "role": ECHO}).status_code == 400
-    assert call(w, "admin", "POST", A + "users/role", {"id": cid, "role": "member"}).status_code == 200
+    assert (
+        call(w, "admin", "POST", A + "users", {"email": f"x@{ECHO}.test", "role": ECHO}).status_code
+        == 400
+    )
+    assert (
+        call(w, "admin", "POST", A + "users/role", {"id": cid, "role": "member"}).status_code == 200
+    )
     assert st.users_get(cid)["role"] == "member"
     # you cannot change your own access
-    for path, body in (("users/role", {"id": w.ids["admin"], "role": "member"}),
-                       ("users/status", {"id": w.ids["admin"], "status": "disabled"}),
-                       ("users/remove", {"id": w.ids["admin"], "email": "root@firm.test"})):
+    for path, body in (
+        ("users/role", {"id": w.ids["admin"], "role": "member"}),
+        ("users/status", {"id": w.ids["admin"], "status": "disabled"}),
+        ("users/remove", {"id": w.ids["admin"], "email": "root@firm.test"}),
+    ):
         r = call(w, "admin", "POST", A + path, body)
         assert r.status_code == 400 and r.json()["error"] == "yourself"
     # remove: not while active, only with their email typed, then the account is gone
     body = {"id": cid, "email": "c@firm.test"}
     assert call(w, "admin", "POST", A + "users/remove", body).status_code == 400
-    assert call(w, "admin", "POST", A + "users/status", {"id": cid, "status": "disabled"}).status_code == 200
+    assert (
+        call(w, "admin", "POST", A + "users/status", {"id": cid, "status": "disabled"}).status_code
+        == 200
+    )
     wrong = call(w, "admin", "POST", A + "users/remove", {"id": cid, "email": ECHO})
-    assert wrong.status_code == 400 and wrong.json()["error"] == "email_mismatch" and ECHO not in wrong.text
+    assert (
+        wrong.status_code == 400
+        and wrong.json()["error"] == "email_mismatch"
+        and ECHO not in wrong.text
+    )
     assert call(w, "admin", "POST", A + "users/remove", body).status_code == 200
     assert st.users_get(cid)["status"] == "deleted"
     assert cid not in {u["id"] for u in call(w, "admin", "GET", A + "users").json()["users"]}
@@ -120,10 +159,12 @@ def test_who_cannot_get_a_new_link(w, monkeypatch):
 
 def test_with_a_sign_in_provider_there_is_no_link_except_a_local_reset(w):
     import dataclasses
+
     st = Store(w.root)
     app = w.client.app
-    app.state.cfg = dataclasses.replace(app.state.cfg, oidc=(
-        {"issuer": "https://idp.test", "client_id": "kf", "name": "Firm"},))
+    app.state.cfg = dataclasses.replace(
+        app.state.cfg, oidc=({"issuer": "https://idp.test", "client_id": "kf", "name": "Firm"},)
+    )
     added = call(w, "admin", "POST", A + "users", {"email": "c@firm.test"})
     assert added.status_code == 200 and "link" not in added.json()
     cid = added.json()["id"]
@@ -145,6 +186,7 @@ def test_disabling_a_person_ends_their_session(w):
 
 # ---- spaces, grants, retention -------------------------------------------------------------------
 
+
 def test_spaces_grants_and_retention(w):
     st = Store(w.root)
     listed = call(w, "admin", "GET", A + "spaces").json()
@@ -160,17 +202,39 @@ def test_spaces_grants_and_retention(w):
     assert call(w, "b", "GET", "/api/team/spaces").json()["spaces"][0]["id"] == "ops"
     assert call(w, "admin", "POST", A + "grants", {**grant, "perm": ECHO}).status_code == 400
     assert call(w, "admin", "POST", A + "grants", {**grant, "space": "nope"}).status_code == 404
-    assert call(w, "admin", "POST", A + "grants", {**grant, "user": "u-" + "0" * 26}).status_code == 404
-    assert call(w, "admin", "POST", A + "grants/remove", {"space": "ops", "user": w.ids["b"]}).status_code == 200
+    assert (
+        call(w, "admin", "POST", A + "grants", {**grant, "user": "u-" + "0" * 26}).status_code
+        == 404
+    )
+    assert (
+        call(
+            w, "admin", "POST", A + "grants/remove", {"space": "ops", "user": w.ids["b"]}
+        ).status_code
+        == 200
+    )
     assert call(w, "b", "GET", "/api/team/spaces").json() == {"spaces": []}
-    assert call(w, "admin", "POST", A + "grants/remove", {"space": "ops", "user": w.ids["b"]}).status_code == 404
+    assert (
+        call(
+            w, "admin", "POST", A + "grants/remove", {"space": "ops", "user": w.ids["b"]}
+        ).status_code
+        == 404
+    )
     for days, code in ((30, 200), (None, 200), (0, 400), ("x", 400), (99999, 400)):
-        assert call(w, "admin", "POST", A + "spaces/retention", {"id": "ops", "days": days}).status_code == code
+        assert (
+            call(
+                w, "admin", "POST", A + "spaces/retention", {"id": "ops", "days": days}
+            ).status_code
+            == code
+        )
     assert st.spaces_get("ops")["retention_days"] is None
-    assert call(w, "admin", "POST", A + "spaces/retention", {"id": "nope", "days": 3}).status_code == 404
+    assert (
+        call(w, "admin", "POST", A + "spaces/retention", {"id": "nope", "days": 3}).status_code
+        == 404
+    )
 
 
 # ---- tokens and the kill switch --------------------------------------------------------------------
+
 
 def test_all_tokens_and_revoking_one(w):
     st = Store(w.root)
@@ -178,7 +242,9 @@ def test_all_tokens_and_revoking_one(w):
     assert got["killed"] is False
     assert {t["who"] for t in got["tokens"]} == {"Alice", "Bob", "Root"}
     assert all("hash" not in t and not t["id"].startswith("kft_") for t in got["tokens"])
-    assert call(w, "admin", "POST", A + "tokens/revoke", {"id": w.token_ids["b"]}).status_code == 200
+    assert (
+        call(w, "admin", "POST", A + "tokens/revoke", {"id": w.token_ids["b"]}).status_code == 200
+    )
     with pytest.raises(policy.Denied):
         tokens.verify(st, w.tokens["b"])
     assert call(w, "admin", "POST", A + "tokens/revoke", {"id": ECHO}).status_code == 404
@@ -210,6 +276,7 @@ def test_the_kill_switch_ends_mcp_and_every_web_session_and_resumes(w):
 
 
 # ---- audit -------------------------------------------------------------------------------------------
+
 
 def test_the_audit_shows_hashed_ids_filters_verifies_and_exports(w):
     call(w, "a", "GET", f"/api/team/read?ref={HR_REF}")  # a web.read record with a hashed id
@@ -243,6 +310,7 @@ def test_a_broken_chain_is_named_by_its_record(w):
 
 # ---- exports and forget -----------------------------------------------------------------------------
 
+
 def test_exports_list_and_forget_across_spaces(w):
     assert call(w, "admin", "GET", A + "exports").json() == {"exports": []}
     assert call(w, "admin", "POST", "/api/team/export", {"space": "hr"}).status_code == 200
@@ -253,13 +321,19 @@ def test_exports_list_and_forget_across_spaces(w):
         assert call(w, "admin", "POST", A + "forget", body).status_code == 400
     missing = call(w, "admin", "POST", A + "forget", {"ref": f"@hr/{ECHO}", "reason": "other"})
     assert missing.status_code == 404 and ECHO not in missing.text
-    for reason in ("request from legal", "", None):  # free text, empty, missing: refused, nothing gone
+    for reason in (
+        "request from legal",
+        "",
+        None,
+    ):  # free text, empty, missing: refused, nothing gone
         bad = call(w, "admin", "POST", A + "forget", {"ref": HR_REF, "reason": reason})
         assert bad.status_code == 400 and bad.json()["error"] == "bad_reason"
     audit.flush(w.root)
     assert not [r for r in audit.rows(w.root, {}, 0, 50) if r["action"] == "forget.page"]
     r = call(w, "admin", "POST", A + "forget", {"ref": HR_REF, "reason": "legal"})
-    assert r.status_code == 200 and r.json()["vaults"] == ["hr"] and sum(r.json()["removed"].values())
+    assert (
+        r.status_code == 200 and r.json()["vaults"] == ["hr"] and sum(r.json()["removed"].values())
+    )
     assert not leaks(r.text)
     audit.flush(w.root)
     meta = [x["meta"] for x in audit.rows(w.root, {}, 0, 50) if x["action"] == "forget.page"]
@@ -268,6 +342,7 @@ def test_exports_list_and_forget_across_spaces(w):
 
 
 # ---- license and settings ---------------------------------------------------------------------------
+
 
 def test_license_state_and_install(w, monkeypatch):
     s = call(w, "admin", "GET", A + "license").json()
@@ -279,8 +354,19 @@ def test_license_state_and_install(w, monkeypatch):
     assert bad.status_code == 400 and bad.json()["error"] == "bad_key" and ECHO not in bad.text
     team = license.setting(w.root, "team_id") or ""
     license.set_setting(w.root, "team_id", team := team or "t-web")
-    key = license.sign({"v": 1, "kid": "k-test", "firm": "Acme Ltd", "team": team, "seats": 25,
-                        "issued": "2026-12-01", "expires": "2099-12-31", "plan": "business"}, priv)
+    key = license.sign(
+        {
+            "v": 1,
+            "kid": "k-test",
+            "firm": "Acme Ltd",
+            "team": team,
+            "seats": 25,
+            "issued": "2026-12-01",
+            "expires": "2099-12-31",
+            "plan": "business",
+        },
+        priv,
+    )
     ok = call(w, "admin", "POST", A + "license", {"key": key})
     assert ok.status_code == 200 and ok.json()["mode"] == "licensed" and ok.json()["seats"] == 25
     me = call(w, "a", "GET", "/api/team/me").json()["license"]
@@ -296,6 +382,7 @@ def test_settings_are_read_only_facts(w, monkeypatch):
 
 
 # ---- nothing here is a page ---------------------------------------------------------------------------
+
 
 def test_no_admin_answer_holds_a_canary(w, monkeypatch):
     monkeypatch.setattr(fde, "status", lambda p: fde.Status("unknown", "", ""))

@@ -31,6 +31,7 @@ GOLDEN = ROOT / "docs" / "benchmarks" / "ranks"
 
 # ---- helpers ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def mk(tmp_path):
     """make(root=None) -> (vault, store, catalog): a store of its own (not the registry's)."""
@@ -70,9 +71,12 @@ def complete(st: IndexStore) -> int:
 
 
 def match(db, q: str, kind: str | None = None, limit: int = 50):
-    return db.execute(f"SELECT id, kind, title, {SNIP}, {BM25} FROM fts WHERE fts MATCH ?"
-                      + (" AND kind = ?" if kind else "") + f" ORDER BY {BM25}, id LIMIT ?",
-                      (q, *([kind] if kind else []), limit)).fetchall()
+    return db.execute(
+        f"SELECT id, kind, title, {SNIP}, {BM25} FROM fts WHERE fts MATCH ?"
+        + (" AND kind = ?" if kind else "")
+        + f" ORDER BY {BM25}, id LIMIT ?",
+        (q, *([kind] if kind else []), limit),
+    ).fetchall()
 
 
 def same_rows(a, b):
@@ -93,8 +97,10 @@ def queries(idx: Index) -> list[str]:
 
 def bench_vault(tmp_path) -> Path:
     import importlib.util
-    spec = importlib.util.spec_from_file_location("bench_search", ROOT / "scripts"
-                                                  / "bench_search.py")
+
+    spec = importlib.util.spec_from_file_location(
+        "bench_search", ROOT / "scripts" / "bench_search.py"
+    )
     b = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(b)
     idx = b.make_vault(tmp_path / "bench", b.load("docs.jsonl"))
@@ -114,13 +120,16 @@ def aged(root: Path) -> None:
 
 # ---- the spike: external content over a LEFT JOIN view -----------------------------------
 
+
 def test_fts5_over_a_view_with_secure_delete_and_contentless_delete():
     db = sqlite3.connect(":memory:", isolation_level=None)
     for s in (x for x in (index_store.TABLES + index_store.FTS_TABLES).split(";\n") if x.strip()):
         db.execute(s)
-    db.execute("INSERT INTO pages(rowid, id, rel, kind, mtime_ns, size, confirmed, state, title,"
-               " aliases, headings, summary, body, flags, gen) VALUES (1, 'a', 'notes/a.md',"
-               " 'note', 1, 1, 1, 0, 'Hello', '', '', '', 'the quick brown fox jumps', 0, 1)")
+    db.execute(
+        "INSERT INTO pages(rowid, id, rel, kind, mtime_ns, size, confirmed, state, title,"
+        " aliases, headings, summary, body, flags, gen) VALUES (1, 'a', 'notes/a.md',"
+        " 'note', 1, 1, 1, 0, 'Hello', '', '', '', 'the quick brown fox jumps', 0, 1)"
+    )
     cols = ", ".join(index_store._VIEW_COLS)
     db.execute(f"INSERT INTO fts({cols}) SELECT {cols} FROM fts_v WHERE rowid = 1")
     db.execute("INSERT INTO phon(rowid, id, names, body, latin) VALUES (1, 'a', 'x', 'y', 'z')")
@@ -137,6 +146,7 @@ def test_fts5_over_a_view_with_secure_delete_and_contentless_delete():
 
 
 # ---- bm25 identity -----------------------------------------------------------------------
+
 
 def _zip_vault(tmp_path, name: str) -> Path:
     out = tmp_path / name
@@ -169,15 +179,18 @@ def test_bm25_identical_to_memory_index(src, tmp_path, mk):
     st.sync(cat)
     assert st.integrity() and st.mode == "disk"
     # the same pages with the same text
-    assert {i: (n["kind"], n["title"], n["fields"], n["body"]) for i, n in st.rows().items()} \
-        == {i: (n["kind"], n["title"], n["fields"], n["body"]) for i, n in idx._notes.items()}
+    assert {i: (n["kind"], n["title"], n["fields"], n["body"]) for i, n in st.rows().items()} == {
+        i: (n["kind"], n["title"], n["fields"], n["body"]) for i, n in idx._notes.items()
+    }
     assert set(st.markers()) == idx._private
     assert st.playbook_scopes() == idx.playbook_scopes
     # the same graph
-    assert set(st.db.execute("SELECT id, kind, title FROM nodes")) \
-        == set(idx.db.execute("SELECT id, kind, title FROM nodes"))
-    assert set(st.db.execute("SELECT src, dst, type FROM edges")) \
-        == set(idx.db.execute("SELECT src, dst, type FROM edges"))
+    assert set(st.db.execute("SELECT id, kind, title FROM nodes")) == set(
+        idx.db.execute("SELECT id, kind, title FROM nodes")
+    )
+    assert set(st.db.execute("SELECT src, dst, type FROM edges")) == set(
+        idx.db.execute("SELECT src, dst, type FROM edges")
+    )
     qs = queries(idx)
     assert qs
     for q in qs:
@@ -189,14 +202,19 @@ def test_bm25_identical_to_memory_index(src, tmp_path, mk):
             continue
         pq = f"{{names body}} : ({q})"
         a = sorted(idx.phon_match(pq), key=lambda r: (r[1], r[0]))  # phon holds no ids: a view
-        b = st.db.execute(f"SELECT p.id, {PHON_BM25} FROM phon JOIN pages p ON p.rowid = "
-                          f"phon.rowid WHERE phon MATCH ? ORDER BY {PHON_BM25}, p.id",
-                          (pq,)).fetchall()
+        b = st.db.execute(
+            f"SELECT p.id, {PHON_BM25} FROM phon JOIN pages p ON p.rowid = "
+            f"phon.rowid WHERE phon MATCH ? ORDER BY {PHON_BM25}, p.id",
+            (pq,),
+        ).fetchall()
         assert [r[0] for r in a] == [r[0] for r in b]
         assert [r[1] for r in a] == pytest.approx([r[1] for r in b], rel=1e-9)
         w = idx.phw(q)
-        wb = st.db.execute(f"SELECT p.id, {PHW_BM25} FROM phw JOIN pages p ON p.rowid = "
-                           "phw.rowid WHERE phw MATCH ?", (q,)).fetchall()
+        wb = st.db.execute(
+            f"SELECT p.id, {PHW_BM25} FROM phw JOIN pages p ON p.rowid = "
+            "phw.rowid WHERE phw MATCH ?",
+            (q,),
+        ).fetchall()
         assert sorted(w) == sorted(wb) or [r[0] for r in sorted(w)] == [r[0] for r in sorted(wb)]
 
 
@@ -209,11 +227,17 @@ def test_the_golden_rank_questions_rank_the_same(tmp_path, mk):
     idx = Index(v, Catalog.load(v), save=False)
     _, st, cat = mk(root)
     st.sync(cat)
-    qs = [json.loads(x)["question"] for x in (GOLDEN / "bm25.jsonl").read_text("utf-8")
-          .splitlines() if x.strip()]
-    text = {q["id"]: q["q"] for f in ("questions", "heldout", "negatives-5dec")
-            for line in (FIXTURES / "bench" / f"{f}.jsonl").read_text("utf-8").splitlines()
-            if line.strip() and (q := json.loads(line))}
+    qs = [
+        json.loads(x)["question"]
+        for x in (GOLDEN / "bm25.jsonl").read_text("utf-8").splitlines()
+        if x.strip()
+    ]
+    text = {
+        q["id"]: q["q"]
+        for f in ("questions", "heldout", "negatives-5dec")
+        for line in (FIXTURES / "bench" / f"{f}.jsonl").read_text("utf-8").splitlines()
+        if line.strip() and (q := json.loads(line))
+    }
     assert len(qs) >= 100
     for qid in qs:
         for any_word in (False, True):
@@ -222,6 +246,7 @@ def test_the_golden_rank_questions_rank_the_same(tmp_path, mk):
 
 
 # ---- hidden pages ------------------------------------------------------------------------
+
 
 def test_private_parents_hide_their_children_like_the_index(tmp_path, mk):
     root = tmp_path / "m"
@@ -258,8 +283,13 @@ def test_markers_hold_no_text(tmp_path, mk):
     root = tmp_path / "m"
     shutil.copytree(FIXTURES / "vault_mini", root)
     page(root, "notes/own.md", "zebrafinchsecret lives here", private=True, title="Quokkatitle")
-    page(root, "concepts/two-pointers.md", "hiddenchildsecret body",
-         title="Narwhaltitle", summary="gnuSummarySecret")
+    page(
+        root,
+        "concepts/two-pointers.md",
+        "hiddenchildsecret body",
+        title="Narwhaltitle",
+        summary="gnuSummarySecret",
+    )
     area = root / "areas" / "dsa.arrays.md"
     area.write_bytes(area.read_bytes().replace(b"---\n", b"---\nprivate: true\n", 1))
     aged(root)
@@ -270,8 +300,13 @@ def test_markers_hold_no_text(tmp_path, mk):
         st.db.execute("PRAGMA wal_checkpoint(PASSIVE)")
     blobs = b"".join(p.read_bytes() for p in (root / ".keepfold").glob("index.db*")).lower()
     assert blobs
-    for needle in ("zebrafinchsecret", "Quokkatitle", "hiddenchildsecret", "Narwhaltitle",
-                   "gnuSummarySecret"):  # lowered: FTS5 keeps its tokens in lower case
+    for needle in (
+        "zebrafinchsecret",
+        "Quokkatitle",
+        "hiddenchildsecret",
+        "Narwhaltitle",
+        "gnuSummarySecret",
+    ):  # lowered: FTS5 keeps its tokens in lower case
         assert needle.lower().encode() not in blobs, needle
     # a page that turns private afterwards: its old text goes from the file, not only the index
     page(root, "notes/later.md", "pangolinsecret words")
@@ -287,6 +322,7 @@ def test_markers_hold_no_text(tmp_path, mk):
 
 
 # ---- incremental writes ------------------------------------------------------------------
+
 
 def test_sync_follows_adds_edits_and_deletes(tmp_path, mk):
     v, st, cat = mk()
@@ -332,8 +368,7 @@ def test_poll_takes_in_another_connections_commits(mk):
         page(v.root, "notes/a.md", "uno", title="A")
         other.sync(Catalog.load(v))
         assert st.poll() == {"a", "b"}
-        assert st.rows()["b"]["body"].startswith("two") and st.rows()["a"]["body"] \
-            .startswith("uno")
+        assert st.rows()["b"]["body"].startswith("two") and st.rows()["a"]["body"].startswith("uno")
         (v.root / "notes" / "b.md").unlink()
         other.sync(Catalog.load(v))
         assert st.poll() == {"b"} and "b" not in st.rows()
@@ -343,6 +378,7 @@ def test_poll_takes_in_another_connections_commits(mk):
 
 
 # ---- racy stat ---------------------------------------------------------------------------
+
 
 def test_racy_stat_rehash(mk):
     v, st, cat = mk()
@@ -376,21 +412,53 @@ def test_racy_row_with_the_same_hash_is_confirmed_later(mk, monkeypatch):
 
 # ---- integrity under random operations ----------------------------------------------------
 
-VOCAB = ["alpha", "bravo", "charlie", "delta", "echo", "fox", "golf", "hotel", "café", "naïve",
-         "भारत", "नमस्ते", "മലയാളം", "தமிழ்", "数据库", "關係型", "كتاب", "résumé", "kernel",
-         "index", "page", "graph", "ledger", "orchid"]
+VOCAB = [
+    "alpha",
+    "bravo",
+    "charlie",
+    "delta",
+    "echo",
+    "fox",
+    "golf",
+    "hotel",
+    "café",
+    "naïve",
+    "भारत",
+    "नमस्ते",
+    "മലയാളം",
+    "தமிழ்",
+    "数据库",
+    "關係型",
+    "كتاب",
+    "résumé",
+    "kernel",
+    "index",
+    "page",
+    "graph",
+    "ledger",
+    "orchid",
+]
 
 
 def _note(i: int, seed: int) -> Note:
     r = random.Random(seed)
     words = lambda n: " ".join(r.choice(VOCAB) for _ in range(n))  # noqa: E731
-    f = {"title": words(2) if r.random() < .8 else None, "aliases": [words(1), words(2)],
-         "summary": words(3) if r.random() < .5 else None, "tags": ["x"]}
-    if r.random() < .3:
+    f = {
+        "title": words(2) if r.random() < 0.8 else None,
+        "aliases": [words(1), words(2)],
+        "summary": words(3) if r.random() < 0.5 else None,
+        "tags": ["x"],
+    }
+    if r.random() < 0.3:
         f["related"] = [f"[[p{r.randrange(40)}]]"]
     f = {k: v for k, v in f.items() if v}
-    return Note(Path(f"notes/p{i}.md"), "note", f"p{i}", f,
-                f"# {words(2)}\n\n{words(r.randrange(3, 40))} [[p{r.randrange(40)}]]\n")
+    return Note(
+        Path(f"notes/p{i}.md"),
+        "note",
+        f"p{i}",
+        f,
+        f"# {words(2)}\n\n{words(r.randrange(3, 40))} [[p{r.randrange(40)}]]\n",
+    )
 
 
 def _ops(store: IndexStore, ops) -> dict[int, tuple[int, int]]:
@@ -409,8 +477,15 @@ def _ops(store: IndexStore, ops) -> dict[int, tuple[int, int]]:
 
 def _gen_ops(n: int, seed: int):
     r = random.Random(seed)
-    return [(r.choice(("put", "put", "put", "drop")), r.randrange(40), r.choice((0, 0, 0, 1, 2)),
-             r.randrange(10**6)) for _ in range(n)]
+    return [
+        (
+            r.choice(("put", "put", "put", "drop")),
+            r.randrange(40),
+            r.choice((0, 0, 0, 1, 2)),
+            r.randrange(10**6),
+        )
+        for _ in range(n)
+    ]
 
 
 def _same_search(a: IndexStore, b: IndexStore):
@@ -420,10 +495,16 @@ def _same_search(a: IndexStore, b: IndexStore):
         if "hnames" in q:  # Han terms search fts's own columns
             continue
         pq = f"{{names body latin}} : ({q})"
-        ra = a.db.execute("SELECT p.id FROM phon JOIN pages p ON p.rowid = phon.rowid WHERE "
-                          "phon MATCH ? ORDER BY p.id", (pq,)).fetchall()
-        rb = b.db.execute("SELECT p.id FROM phon JOIN pages p ON p.rowid = phon.rowid WHERE "
-                          "phon MATCH ? ORDER BY p.id", (pq,)).fetchall()
+        ra = a.db.execute(
+            "SELECT p.id FROM phon JOIN pages p ON p.rowid = phon.rowid WHERE "
+            "phon MATCH ? ORDER BY p.id",
+            (pq,),
+        ).fetchall()
+        rb = b.db.execute(
+            "SELECT p.id FROM phon JOIN pages p ON p.rowid = phon.rowid WHERE "
+            "phon MATCH ? ORDER BY p.id",
+            (pq,),
+        ).fetchall()
         assert ra == rb
 
 
@@ -443,8 +524,9 @@ def test_integrity_after_10000_random_operations(mk):
     assert st.integrity()
     _, fresh, _ = mk()  # the same live pages put once: the search tables must agree
     _ops(fresh, [("put", i, state, seed) for i, (state, seed) in sorted(live.items())])
-    assert {r[0] for r in st.db.execute("SELECT id FROM pages")} \
-        == {r[0] for r in fresh.db.execute("SELECT id FROM pages")}
+    assert {r[0] for r in st.db.execute("SELECT id FROM pages")} == {
+        r[0] for r in fresh.db.execute("SELECT id FROM pages")
+    }
     _same_search(st, fresh)
     st.rebuild("folds")  # rebuilt from the stored raw text: still the same
     assert st.integrity()
@@ -455,8 +537,12 @@ def test_external_content_integrity_property():
     hypothesis = pytest.importorskip("hypothesis")
     st_ = pytest.importorskip("hypothesis.strategies")
 
-    op = st_.tuples(st_.sampled_from(("put", "put", "put", "drop")), st_.integers(0, 12),
-                    st_.sampled_from((0, 0, 1, 2)), st_.integers(0, 10**4))
+    op = st_.tuples(
+        st_.sampled_from(("put", "put", "put", "drop")),
+        st_.integers(0, 12),
+        st_.sampled_from((0, 0, 1, 2)),
+        st_.integers(0, 10**4),
+    )
 
     @hypothesis.settings(max_examples=40, deadline=None, derandomize=True)
     @hypothesis.given(st_.lists(op, max_size=60))
@@ -469,8 +555,9 @@ def test_external_content_integrity_property():
                 assert st.integrity()
                 n = rowcount(st, "SELECT count(*) FROM pages WHERE state = 0")
                 assert n == sum(s == 0 for s, _ in live.values())
-                assert {r[0] for r in st.db.execute("SELECT id FROM fts_v")} \
-                    == {f"p{i}" for i, (s, _) in live.items() if s == 0}
+                assert {r[0] for r in st.db.execute("SELECT id FROM fts_v")} == {
+                    f"p{i}" for i, (s, _) in live.items() if s == 0
+                }
             finally:
                 st.release()
 
@@ -479,13 +566,18 @@ def test_external_content_integrity_property():
 
 # ---- two processes -----------------------------------------------------------------------
 
+
 def _writer(root: str, tag: str, n: int) -> None:
     v = Vault(Path(root))
     st = IndexStore(v)
     cat = Catalog.load(v)
     for i in range(n):
-        p = page(Path(root), f"notes/{tag}-{i}.md", f"{tag} text number {i} zzz{tag}{i}",
-                 title=f"{tag} {i}")
+        p = page(
+            Path(root),
+            f"notes/{tag}-{i}.md",
+            f"{tag} text number {i} zzz{tag}{i}",
+            title=f"{tag} {i}",
+        )
         st.sync(cat, [p])
     st.release()
 
@@ -510,6 +602,7 @@ def test_two_process_writers(tmp_path, mk):
 
 # ---- the snapshot import -----------------------------------------------------------------
 
+
 def test_import_from_snapshot_no_parse(tmp_path, mk, monkeypatch):
     root = bench_vault(tmp_path)
     aged(root)
@@ -523,12 +616,14 @@ def test_import_from_snapshot_no_parse(tmp_path, mk, monkeypatch):
 
     def no(*a, **k):
         raise boom
+
     monkeypatch.setattr(Vault, "_parse", no)
     monkeypatch.setattr(vault_mod, "_load_fm", no)
     _, st, cat = mk(root)
     assert st.sync(cat) == set(want) | set(st.markers())  # every page is new to the store
-    assert {i: (n["kind"], n["title"], n["fields"], n["body"]) for i, n in st.rows().items()} \
-        == want
+    assert {
+        i: (n["kind"], n["title"], n["fields"], n["body"]) for i, n in st.rows().items()
+    } == want
     assert st.integrity() and complete(st) == 1
     assert not snap.exists()  # deleted once the import is complete
     for q in queries(idx)[:60]:
@@ -551,6 +646,7 @@ def test_import_skips_pages_whose_stat_moved_and_parses_only_those(tmp_path, mk)
 
 # ---- crash safety ------------------------------------------------------------------------
 
+
 def test_a_cut_off_build_resumes(tmp_path, mk, monkeypatch):
     root = tmp_path / "v"
     for i in range(40):
@@ -565,6 +661,7 @@ def test_a_cut_off_build_resumes(tmp_path, mk, monkeypatch):
         if len(n) == 25:
             raise KeyboardInterrupt  # the process dies mid-build
         return real(note, entry)
+
     monkeypatch.setattr(index_cols, "derive", cut)
     with pytest.raises(KeyboardInterrupt):
         st.sync(cat)
@@ -608,6 +705,7 @@ def test_a_failed_background_check_quarantines_at_the_next_sync(mk, monkeypatch)
 
 
 # ---- F4: no checkpoint on the write path, a check that never holds a writer --------------
+
 
 def wal_size(st: IndexStore) -> int:
     w = st.path.with_name(st.path.name + "-wal")
@@ -722,8 +820,9 @@ def test_the_check_waits_a_minute_and_runs_once_a_day(mk, monkeypatch):
     st.sync(cat)
     st.release()
     calls: list[int] = []
-    monkeypatch.setattr(IndexStore, "_run_check",
-                        lambda self, con: calls.append(1) or False)  # False: no damage
+    monkeypatch.setattr(
+        IndexStore, "_run_check", lambda self, con: calls.append(1) or False
+    )  # False: no damage
     st.db  # noqa: B018  (the default delay: 60 s)
     time.sleep(0.3)
     assert not calls
@@ -789,8 +888,9 @@ def test_a_check_that_finds_the_lock_held_stamps_once_it_is_free(mk, monkeypatch
         st2.release()
 
 
-def test_a_rewrite_leaves_its_frames_in_the_wal_and_a_crash_loses_nothing(mk, monkeypatch,
-                                                                           tmp_path):
+def test_a_rewrite_leaves_its_frames_in_the_wal_and_a_crash_loses_nothing(
+    mk, monkeypatch, tmp_path
+):
     v, st, cat = rewritten(mk, monkeypatch)
     assert wal_size(st) > 0  # sync did not checkpoint
     crash = tmp_path / "crash"  # what a killed process leaves: the db and its WAL, no -shm
@@ -901,14 +1001,15 @@ def test_a_changed_folds_hash_rebuilds_without_reading_a_page(tmp_path, mk, monk
 
     def no(*a, **k):
         raise AssertionError("a page file was read")
+
     monkeypatch.setattr(Vault, "_parse", no)
     monkeypatch.setattr(vault_mod, "_load_fm", no)
     orig = Path.read_bytes
-    monkeypatch.setattr(Path, "read_bytes",
-                        lambda self: no() if self.suffix == ".md" else orig(self))
+    monkeypatch.setattr(
+        Path, "read_bytes", lambda self: no() if self.suffix == ".md" else orig(self)
+    )
     st.db  # noqa: B018  (the open sees the new stamp)
-    assert len(calls) == 12 and rowcount(st, "SELECT v FROM meta WHERE k = 'folds'") \
-        == "a-new-fold"
+    assert len(calls) == 12 and rowcount(st, "SELECT v FROM meta WHERE k = 'folds'") == "a-new-fold"
     assert st.integrity() and {q: match(st.db, q) for q in before} == before
     st.release()
     st.db  # noqa: B018
@@ -946,8 +1047,10 @@ def test_a_new_sqlite_version_rebuilds_the_fts_index(mk, monkeypatch):
     st.db.execute("UPDATE meta SET v = '3.0.0' WHERE k = 'sqlite'")
     st.release()
     st.db  # noqa: B018
-    assert rowcount(st, "SELECT v FROM meta WHERE k = 'sqlite'") == __import__("sqlite3") \
-        .sqlite_version
+    assert (
+        rowcount(st, "SELECT v FROM meta WHERE k = 'sqlite'")
+        == __import__("sqlite3").sqlite_version
+    )
     assert [r[0] for r in match(st.db, '"needle"*')] == ["a"] and st.integrity()
 
 
@@ -963,6 +1066,7 @@ def test_a_format_change_quarantines_and_rebuilds(mk):
 
 
 # ---- where the file may live ---------------------------------------------------------------
+
 
 def test_memory_mode_on_old_sqlite(tmp_path, monkeypatch):
     monkeypatch.setattr(index_store.sqlite3, "sqlite_version", "3.42.0")
@@ -996,9 +1100,11 @@ def test_memory_mode_by_env_and_on_a_network_folder(tmp_path, monkeypatch):
 
 
 def test_network_file_systems_are_told_from_local_ones():
-    proc = ("/dev/sda1 / ext4 rw 0 0\nserver:/export /mnt/nas nfs4 rw 0 0\n"
-            "//h/share /mnt/win cifs rw 0 0\n/dev/sdb1 /mnt/usb fuseblk rw 0 0\n"
-            "x /home/u/cloud fuse.rclone rw 0 0\n")
+    proc = (
+        "/dev/sda1 / ext4 rw 0 0\nserver:/export /mnt/nas nfs4 rw 0 0\n"
+        "//h/share /mnt/win cifs rw 0 0\n/dev/sdb1 /mnt/usb fuseblk rw 0 0\n"
+        "x /home/u/cloud fuse.rclone rw 0 0\n"
+    )
     assert index_store.remote_fs(proc, "/home/u/vault") is None
     assert index_store.remote_fs(proc, "/mnt/nas/vault") == "nfs4"
     assert index_store.remote_fs(proc, "/mnt/win") == "cifs"
@@ -1031,8 +1137,13 @@ def _synthetic_vault(root: Path, n: int) -> None:
     files, old = {}, time.time_ns() - 3600 * 10**9
     for i in range(n):
         # mostly English words, one in ten from the multilingual VOCAB (Han, Indic, Arabic)
-        body = "\n".join(" ".join(r.choice(VOCAB) if r.random() < .1 else f"word{r.randrange(3000)}"
-                                  for _ in range(14)) for _ in range(r.randrange(2, 9)))
+        body = "\n".join(
+            " ".join(
+                r.choice(VOCAB) if r.random() < 0.1 else f"word{r.randrange(3000)}"
+                for _ in range(14)
+            )
+            for _ in range(r.randrange(2, 9))
+        )
         body = f"# Heading {i}\n\n{body}\n[[n{r.randrange(n)}]]\n"
         fields = {"title": f"Page {i} {r.choice(VOCAB)}", "summary": f"summary {i}"}
         p = root / "notes" / f"n{i}.md"
@@ -1043,8 +1154,9 @@ def _synthetic_vault(root: Path, n: int) -> None:
         os.utime(p, ns=(old, old))
         files[f"notes/n{i}.md"] = [old, len(data), "note", f"n{i}", fields, body]
     (root / ".keepfold").mkdir(exist_ok=True)
-    (root / SNAPSHOT).write_bytes(json.dumps({"schema": 1, "files": files},
-                                             ensure_ascii=False).encode())
+    (root / SNAPSHOT).write_bytes(
+        json.dumps({"schema": 1, "files": files}, ensure_ascii=False).encode()
+    )
 
 
 @pytest.mark.perf
@@ -1074,6 +1186,8 @@ def test_store_bench_gates(tmp_path, capsys):
     one = statistics.median(times)
     st.release()
     with capsys.disabled():
-        print(f"\nstore bench N={N}: import {imp:.1f} s, reopen {reopen:.2f} s, "
-              f"one-page sync median {one * 1000:.1f} ms (max {max(times) * 1000:.1f})")
+        print(
+            f"\nstore bench N={N}: import {imp:.1f} s, reopen {reopen:.2f} s, "
+            f"one-page sync median {one * 1000:.1f} ms (max {max(times) * 1000:.1f})"
+        )
     assert imp < 60 * N / 50_000 + 2 and reopen < 3 and one < 0.05

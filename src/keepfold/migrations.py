@@ -53,6 +53,7 @@ class NotDone(Exception):
 
 # ---- 0001: the .gitignore lines `keepfold init` writes --------------------------------------
 
+
 def _ignore_lines() -> tuple[bool, list[str]]:
     """(browse/private kept in git, the lines every vault's .gitignore needs)."""
     from keepfold.cli import (
@@ -63,9 +64,15 @@ def _ignore_lines() -> tuple[bool, list[str]]:
         WORKSPACE_IGNORE,
     )
     from keepfold.session import git_choice
+
     kept = git_choice()[1]
-    return kept, [FORMAT_KEEP, WORKSPACE_IGNORE, *(() if kept else (PRIVATE_BROWSE_IGNORE,)),
-                  CHAT_ARCHIVE_IGNORE, TMP_IGNORE]
+    return kept, [
+        FORMAT_KEEP,
+        WORKSPACE_IGNORE,
+        *(() if kept else (PRIVATE_BROWSE_IGNORE,)),
+        CHAT_ARCHIVE_IGNORE,
+        TMP_IGNORE,
+    ]
 
 
 def _gitignore_done(v: Vault) -> bool:
@@ -76,6 +83,7 @@ def _gitignore_done(v: Vault) -> bool:
 
 def _gitignore(v: Vault, say: Say) -> None:
     from keepfold.cli import GITIGNORE
+
     kept, lines = _ignore_lines()
 
     def add(text: str) -> str:
@@ -91,21 +99,30 @@ def _gitignore(v: Vault, say: Say) -> None:
         v.write_text(p, add(GITIGNORE))
     if kept:  # the owner keeps private browsing in git: init's choice, kept
         from keepfold.browse.forget import drop_private_ignore
+
         drop_private_ignore(v)
 
 
 # ---- 0002: a crash's leftover temp files ----------------------------------------------------
 
+
 def _no_stale_tmp(v: Vault) -> bool:
     """No `.<name>.*.tmp` older than an hour where Vault.sweep_tmp looks."""
     cut = time.time() - STALE_TMP_S
-    for folder in [v.root, v.root / ".keepfold",
-                   *(v.root / d for k in v.KIND_DIRS for d in v.dirs(k))]:
+    for folder in [
+        v.root,
+        v.root / ".keepfold",
+        *(v.root / d for k in v.KIND_DIRS for d in v.dirs(k)),
+    ]:
         try:
             with os.scandir(folder) as it:
-                if any(e.name.startswith(".") and e.name.endswith(".tmp")
-                       and e.is_file(follow_symlinks=False) and e.stat().st_mtime < cut
-                       for e in it):
+                if any(
+                    e.name.startswith(".")
+                    and e.name.endswith(".tmp")
+                    and e.is_file(follow_symlinks=False)
+                    and e.stat().st_mtime < cut
+                    for e in it
+                ):
                     return False
         except OSError:  # no such folder
             continue
@@ -114,33 +131,40 @@ def _no_stale_tmp(v: Vault) -> bool:
 
 # ---- 0003, 0005: the one-offs the app ran at start ------------------------------------------
 
+
 def _legacy_done(v: Vault) -> bool:
     if not (v.root / ".keepfold" / "browse").is_dir():
         return True  # no browsing ever: skip loading the store's numpy
     from keepfold.browse import legacy
+
     return not legacy.pending(v)
 
 
 def _legacy(v: Vault, say: Say) -> None:
     from keepfold.browse import legacy
+
     legacy.migrate(v)
 
 
 def _dashboard(v: Vault, say: Say) -> None:
     from keepfold import dashboard
+
     dashboard.retire_old(v)
 
 
 # ---- 0006: the guard's baseline, taken once here instead of lazily --------------------------
 
+
 def _logged_baseline(v: Vault) -> dict | None:
     from keepfold import review
     from keepfold.events import EventLog
+
     return review.logged_baseline(EventLog(v).iter_events("cli"))
 
 
 def _baselines_done(v: Vault) -> bool:
     from keepfold import review
+
     return (v.root / review.GUARD_FILE).is_file() and _logged_baseline(v) is not None
 
 
@@ -150,16 +174,23 @@ def _baselines(v: Vault, say: Say) -> None:
     on when the file is gone (D7 §2.7)."""
     from keepfold import review
     from keepfold.events import EventLog
+
     review.record_baseline(v)
     if _logged_baseline(v) is None and (lines := review._baseline(v)) is not None:
-        EventLog(v).append(session="cli", kind="change", source="tutor", fields={
-            "payload": {"note": "guard_baseline", "lines": lines}})
+        EventLog(v).append(
+            session="cli",
+            kind="change",
+            source="tutor",
+            fields={"payload": {"note": "guard_baseline", "lines": lines}},
+        )
 
 
 # ---- 0007: git syncs its objects and refs ---------------------------------------------------
 
+
 def _fsync_done(v: Vault) -> bool:
     from keepfold import session
+
     if not session.git_choice()[0] or not (v.root / ".git").is_dir() or not session.git_exe():
         return True  # git off, no repo or no git: nothing to set
     return bool(session._git(v.root, "config", "core.fsync").stdout.strip())  # any value: theirs
@@ -167,20 +198,29 @@ def _fsync_done(v: Vault) -> bool:
 
 def _fsync(v: Vault, say: Say) -> None:
     from keepfold import session
+
     session._git(v.root, "config", "core.fsync", "committed")
 
 
 # 0004 (the cache folder) is cut; its id stays unused
 STEPS: tuple[Step, ...] = (
     Step("0001-gitignore", "Adding Keepfold's lines to .gitignore", _gitignore_done, _gitignore),
-    Step("0002-sweep-tmp", "Removing temp files a crash left", _no_stale_tmp,
-         lambda v, say: v.sweep_tmp(STALE_TMP_S)),
-    Step("0003-browse-legacy", "Reading old browsing files into the store", _legacy_done,
-         _legacy),
-    Step("0005-retire-dashboard", "Moving the old dashboard to .keepfold/backups",
-         lambda v: not (v.root / DASHBOARD).is_file(), _dashboard),
-    Step(BASELINE_STEP, "Recording the guarded lines on your me/ pages", _baselines_done,
-         _baselines),
+    Step(
+        "0002-sweep-tmp",
+        "Removing temp files a crash left",
+        _no_stale_tmp,
+        lambda v, say: v.sweep_tmp(STALE_TMP_S),
+    ),
+    Step("0003-browse-legacy", "Reading old browsing files into the store", _legacy_done, _legacy),
+    Step(
+        "0005-retire-dashboard",
+        "Moving the old dashboard to .keepfold/backups",
+        lambda v: not (v.root / DASHBOARD).is_file(),
+        _dashboard,
+    ),
+    Step(
+        BASELINE_STEP, "Recording the guarded lines on your me/ pages", _baselines_done, _baselines
+    ),
     Step("0007-git-fsync", "Making git sync its files to disk", _fsync_done, _fsync),
 )
 
@@ -208,29 +248,39 @@ def _backup(vault: Vault, st: vault_format.State) -> str:
     """The zip made before this upgrade: the one a stopped run made (its marker names it and it
     is still there), else a new one. backup.backup stamps an unstamped vault first."""
     from keepfold import backup
+
     m = st.stamp.get("migrating")
     name = m.get("backup") if isinstance(m, dict) else None
-    if (isinstance(name, str) and Path(name).name == name
-            and (backup.folder(vault.root) / name).is_file()):
+    if (
+        isinstance(name, str)
+        and Path(name).name == name
+        and (backup.folder(vault.root) / name).is_file()
+    ):
         return name
     return backup.backup(vault.root, reason="migrate").name
 
 
-def _stopped(vault: Vault, stamp: dict, zip_name: str | None, step: str, e: BaseException,
-             say: Say) -> None:
-    stamp["migrating"] = {"backup": zip_name, "failed": {
-        "step": step, "error": type(e).__name__, "at": _now()}}  # never str(e) (D1 4.2)
+def _stopped(
+    vault: Vault, stamp: dict, zip_name: str | None, step: str, e: BaseException, say: Say
+) -> None:
+    stamp["migrating"] = {
+        "backup": zip_name,
+        "failed": {"step": step, "error": type(e).__name__, "at": _now()},
+    }  # never str(e) (D1 4.2)
     vault_format.save(vault, stamp)
     log.warning("vault format upgrade stopped at %s: %s", step, type(e).__name__)
-    say(f"The upgrade stopped at {step} ({type(e).__name__}). Nothing was lost"
+    say(
+        f"The upgrade stopped at {step} ({type(e).__name__}). Nothing was lost"
         + (f"; a backup was made first ({zip_name})." if zip_name else ".")
-        + " Keepfold tries again the next time it opens these notes.")
+        + " Keepfold tries again the next time it opens these notes."
+    )
 
 
 def _run(vault: Vault, zip_name: str | None, failed: BaseException | None, say: Say) -> None:
     """ensure's work under the lock: the marker, each step journaled, the event, the stamp."""
     from keepfold import session
     from keepfold.events import EventLog
+
     mark = vault.writes
     if not (vault.root / vault_format.STAMP).exists():
         vault_format.write_stamp(vault)  # the backup failed before it stamped
@@ -243,8 +293,13 @@ def _run(vault: Vault, zip_name: str | None, failed: BaseException | None, say: 
     if failed is not None:
         return _stopped(vault, stamp, None, "backup", failed, say)
     pid = os.getpid()
-    stamp["migrating"] = {"pid": pid, "host": socket.gethostname(), "born": _born(pid),
-                          "started": _now(), "backup": zip_name}
+    stamp["migrating"] = {
+        "pid": pid,
+        "host": socket.gethostname(),
+        "born": _born(pid),
+        "started": _now(),
+        "backup": zip_name,
+    }
     vault_format.save(vault, stamp)
     _crash(0)
     by = vault_format._version()
@@ -263,18 +318,35 @@ def _run(vault: Vault, zip_name: str | None, failed: BaseException | None, say: 
         vault_format.save(vault, stamp)  # the journal: a killed run resumes after this step
         _crash(k)
     events = EventLog(vault)
-    last = next((e["payload"] for e in reversed(list(events.iter_events("cli")))
-                 if e.get("kind") == "change" and isinstance(e.get("payload"), dict)
-                 and e["payload"].get("note") == "format"), None)
+    last = next(
+        (
+            e["payload"]
+            for e in reversed(list(events.iter_events("cli")))
+            if e.get("kind") == "change"
+            and isinstance(e.get("payload"), dict)
+            and e["payload"].get("note") == "format"
+        ),
+        None,
+    )
     if last is None or last.get("applied") != stamp["applied"]:  # not twice after a crash
-        events.append(session="cli", kind="change", source="tutor", fields={"payload": {
-            "note": "format", "format": vault_format.CODE_FORMAT,
-            "vault_id": stamp.get("vault_id"), "applied": stamp["applied"], "by": by}})
+        events.append(
+            session="cli",
+            kind="change",
+            source="tutor",
+            fields={
+                "payload": {
+                    "note": "format",
+                    "format": vault_format.CODE_FORMAT,
+                    "vault_id": stamp.get("vault_id"),
+                    "applied": stamp["applied"],
+                    "by": by,
+                }
+            },
+        )
     stamp.pop("migrating", None)
     stamp["last_migrated_by"], stamp["last_migrated_at"] = by, _now()
     vault_format.save(vault, stamp)  # last: the vault is `current` from here
-    session._commit(vault, f"keepfold: format {vault_format.CODE_FORMAT}",
-                    vault.wrote_since(mark))
+    session._commit(vault, f"keepfold: format {vault_format.CODE_FORMAT}", vault.wrote_since(mark))
     say("The upgrade is done.")
 
 
@@ -284,10 +356,13 @@ def ensure(vault: Vault, *, say: Say = log.info, wait: float = 5.0) -> vault_for
     lock (past `wait` seconds) returns `upgrading`. Never raises for a step's failure."""
     st = vault_format.state(vault.root)
     if st.status in ("too_new", "unreadable", "upgrading", "safe") or (
-            st.status == "current" and not st.pending and "migrating" not in st.stamp):
+        st.status == "current" and not st.pending and "migrating" not in st.stamp
+    ):
         return st
-    say(f"Upgrading the notes in {vault.root} to vault format {vault_format.CODE_FORMAT}, once "
-        "after an update; a backup comes first.")
+    say(
+        f"Upgrading the notes in {vault.root} to vault format {vault_format.CODE_FORMAT}, once "
+        "after an update; a backup comes first."
+    )
     zip_name, failed = None, None
     try:  # before the lock: backup.backup takes the lock with a Vault of its own
         zip_name = _backup(vault, st)
@@ -298,8 +373,9 @@ def ensure(vault: Vault, *, say: Say = log.info, wait: float = 5.0) -> vault_for
             _run(vault, zip_name, failed, say)
     except VaultError as e:
         if e.code in ("vault_locked", "vault_upgrading"):
-            return vault_format.State("upgrading", st.vault_format, vault_format.UPGRADING,
-                                      st.stamp, st.pending)
+            return vault_format.State(
+                "upgrading", st.vault_format, vault_format.UPGRADING, st.stamp, st.pending
+            )
         log.warning("vault format upgrade stopped: %s (%s)", type(e).__name__, e.code)
     except Exception as e:  # noqa: BLE001  (a stamp write that failed; the next open retries)
         log.warning("vault format upgrade stopped: %s", type(e).__name__)

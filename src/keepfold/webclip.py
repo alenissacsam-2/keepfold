@@ -26,6 +26,7 @@ tombstone checks; its key is its address, as for a page, so a changed PDF update
 A parse timeout, an encrypted PDF or one with no text is a skip. Its text goes through
 `webclean.plain` (no invisible character, tag, link or image), as inert as a cleaned page.
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -53,8 +54,12 @@ _parser = more_sources._Parser  # tests replace it
 
 def _drops(name: str) -> bool:
     k = name.lower()
-    return (k in _TRACKING or k in _SECRET or k.startswith(("utm_", "x-amz-"))
-            or any(p in k for p in lists.SECRET_PARTS))
+    return (
+        k in _TRACKING
+        or k in _SECRET
+        or k.startswith(("utm_", "x-amz-"))
+        or any(p in k for p in lists.SECRET_PARTS)
+    )
 
 
 def canonical(url: str) -> str:
@@ -75,8 +80,9 @@ def canonical(url: str) -> str:
             host = host[4:]
     if port and port != _DEFAULT_PORT[u.scheme]:
         host += f":{port}"
-    query = urlencode(sorted((k, v) for k, v in parse_qsl(u.query, keep_blank_values=True)
-                             if not _drops(k)))
+    query = urlencode(
+        sorted((k, v) for k, v in parse_qsl(u.query, keep_blank_values=True) if not _drops(k))
+    )
     path = quote(u.path.rstrip("/"), safe=webfetch.PATH_SAFE)  # a page's own claim may hold `<`
     return f"{u.scheme}://{host}{path}" + (f"?{query}" if query else "")
 
@@ -119,8 +125,11 @@ def _pdf_item(page, parse):
     address, else the host. The caller sets the key (the address)."""
     data = page.data
     name = _UNTITLED + ".pdf"
-    got = next(more_sources._doc_items(Path(name), [(name, len(data), time.time(),
-                                                              lambda: data)], (), parse))
+    got = next(
+        more_sources._doc_items(
+            Path(name), [(name, len(data), time.time(), lambda: data)], (), parse
+        )
+    )
     if isinstance(got, str):
         return got
     u = urlsplit(page.url)
@@ -185,18 +194,34 @@ def source(urls, stats: dict | None = None) -> sources.Source:
             title = (c.title if c else got.title) or host
             private = _private(typed, page.url, title)
             if c is None:
-                yield dataclasses.replace(got, title=title, text=text, origin=origin,
-                                          private=private, key=f"web {origin}")
+                yield dataclasses.replace(
+                    got, title=title, text=text, origin=origin, private=private, key=f"web {origin}"
+                )
                 continue
-            yield sources.Item(title, _day(c.published), text, origin, private=private,
-                               key=f"web {origin}", summary=c.description)
+            yield sources.Item(
+                title,
+                _day(c.published),
+                text,
+                origin,
+                private=private,
+                key=f"web {origin}",
+                summary=c.description,
+            )
 
     def made(vault, it, nid, hidden, r):  # a page written or rewritten, never in a dry run
         stats.setdefault("ids", []).append(nid)
 
-    src = sources.Source("web", LABEL, "file", items, prefix="web",
-                         skips=(NO_TEXT, TOO_BIG, *PDF_SKIPS),
-                         updates=True, keeps_edits=True, made=made)
+    src = sources.Source(
+        "web",
+        LABEL,
+        "file",
+        items,
+        prefix="web",
+        skips=(NO_TEXT, TOO_BIG, *PDF_SKIPS),
+        updates=True,
+        keeps_edits=True,
+        made=made,
+    )
     return src
 
 
@@ -218,4 +243,5 @@ def clip(vault: Vault, urls, *, tier: str | None = None, dry_run: bool = False) 
 def report_line(r: dict) -> str:
     n = r.get("http", 0)
     return importers.report_line(LABEL, r) + (
-        f". {n:,} page{'s' * (n != 1)} came over plain http, without encryption." if n else "")
+        f". {n:,} page{'s' * (n != 1)} came over plain http, without encryption." if n else ""
+    )

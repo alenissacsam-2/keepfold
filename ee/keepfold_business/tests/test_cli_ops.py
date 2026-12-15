@@ -37,14 +37,16 @@ ENC = dict(runner=fde(True), system="Windows")
 def plant(vault: Path, pid=PID, text=C):
     (vault / "notes").mkdir(parents=True, exist_ok=True)
     (vault / "notes" / f"{pid}.md").write_text(
-        f'---\nid: "{pid}"\ntitle: "Plan {text}"\nkind: "note"\n---\n# Plan {text}\n', "utf-8")
+        f'---\nid: "{pid}"\ntitle: "Plan {text}"\nkind: "note"\n---\n# Plan {text}\n', "utf-8"
+    )
     event(vault, f"saved {text}")
 
 
 def event(vault: Path, text: str):
     with seams.acting_as(access.SYSTEM):
-        EventLog(Vault(vault)).append(session="cli", kind="log", source="self",
-                                      fields={"payload": {"text": text}})
+        EventLog(Vault(vault)).append(
+            session="cli", kind="log", source="self", fields={"payload": {"text": text}}
+        )
 
 
 class World:
@@ -78,9 +80,14 @@ def w(tmp_path):
 
 # ---- backup ----------------------------------------------------------------------------------
 
+
 def vault_lines(vault: Path) -> list[str]:
-    return [ln for p in sorted(vault.rglob("*.jsonl")) for ln in p.read_text("utf-8").splitlines()
-            if ln.strip()]
+    return [
+        ln
+        for p in sorted(vault.rglob("*.jsonl"))
+        for ln in p.read_text("utf-8").splitlines()
+        if ln.strip()
+    ]
 
 
 def test_a_backup_taken_while_the_server_writes_is_whole(w, tmp_path):
@@ -94,11 +101,16 @@ def test_a_backup_taken_while_the_server_writes_is_whole(w, tmp_path):
             with seams.acting_as(access.SYSTEM):
                 log = EventLog(Vault(w.vault("hr")))
                 while not stop.is_set():
-                    log.append(session="cli", kind="log", source="self",
-                               fields={"payload": {"text": f"line {made['n']}"}})
+                    log.append(
+                        session="cli",
+                        kind="log",
+                        source="self",
+                        fields={"payload": {"text": f"line {made['n']}"}},
+                    )
                     w.st.users_add(f"w{made['n']}@firm.test", "W", "member", "invited")
-                    audit.record(w.root, "token.create", actor="writer", via="web",
-                                 meta={"n": made["n"]})
+                    audit.record(
+                        w.root, "token.create", actor="writer", via="web", meta={"n": made["n"]}
+                    )
                     made["n"] += 1
                     time.sleep(0.002)
         except Exception as e:  # noqa: BLE001
@@ -129,7 +141,8 @@ def test_a_backup_taken_while_the_server_writes_is_whole(w, tmp_path):
         assert (dest / "spaces" / "hr" / "notes" / p.name).read_bytes() == p.read_bytes()
     assert (dest / "team.yaml").read_bytes() == (w.root / "team.yaml").read_bytes()
     assert (dest / "server" / "audit" / "key").read_bytes() == (
-        w.root / "server" / "audit" / "key").read_bytes()
+        w.root / "server" / "audit" / "key"
+    ).read_bytes()
     assert not [p for p in dest.rglob("*") if p.name.endswith(("-wal", "-shm", ".tmp"))]
     assert not [p for p in tmp_path.iterdir() if ".partial-" in p.name]
     # the server starts on the copy
@@ -191,8 +204,16 @@ def test_the_backup_command(w, tmp_path, monkeypatch):
     assert w.run("backup", str(w.root / "inside")).exit_code == 1
     assert w.run("backup", str(dest)).exit_code == 1  # now it is not empty
     monkeypatch.setattr(rootmod, "disk_problem", lambda *a, **k: None)
-    assert CliRunner().invoke(app, ["backup", str(tmp_path / "nope")], env={
-        "KEEPFOLD_TEAM_ROOT": str(tmp_path / "not-a-root")}).exit_code == 2
+    assert (
+        CliRunner()
+        .invoke(
+            app,
+            ["backup", str(tmp_path / "nope")],
+            env={"KEEPFOLD_TEAM_ROOT": str(tmp_path / "not-a-root")},
+        )
+        .exit_code
+        == 2
+    )
 
 
 def test_the_closed_audit_list_has_backup_create():
@@ -200,6 +221,7 @@ def test_the_closed_audit_list_has_backup_create():
 
 
 # ---- export ----------------------------------------------------------------------------------
+
 
 def names(zp: Path) -> str:
     with zipfile.ZipFile(zp) as z:
@@ -224,7 +246,11 @@ def test_export_a_space_and_copy_it_out(w, tmp_path):
     assert w.run("export", "hr", "--out", str(out)).exit_code == 1  # never over a file
     rec = w.rows("export.space")[0]
     assert (rec["actor"], rec["via"], rec["space"], rec["meta"]) == (
-        "cli", "cli", "hr", {"admin": True})
+        "cli",
+        "cli",
+        "hr",
+        {"admin": True},
+    )
     assert w.run("export", "nope").exit_code == 1
     assert w.run("export", "../users").exit_code == 1
 
@@ -250,6 +276,7 @@ def test_export_works_in_every_license_state(w, monkeypatch):
 
 
 # ---- forget ----------------------------------------------------------------------------------
+
 
 def test_forget_with_yes_removes_the_page_everywhere_and_prints_the_receipt(w):
     for key in ("hr", "ops", w.gus):

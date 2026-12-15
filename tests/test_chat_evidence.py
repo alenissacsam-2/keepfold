@@ -24,27 +24,32 @@ OFF = {k: False for k in ALL_ON}
 
 # ---- certainty -------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("kw, want", [
-    ({"stopped": True, "data": True}, None),
-    ({"stopped": True, "cited": 2, "read": 3}, None),
-    ({"empty": True}, "none"),  # NO_ANSWER: nothing found
-    ({"data": True, "empty": True}, "none"),  # an empty data or facts answer, a switch off
-    ({"data": True}, "exact"),  # counted by code with a result
-    ({"data": True, "unquoted": True}, "exact"),  # the count stands; the model only worded it
-    ({"cited": 1, "read": 1, "quoted": True}, "exact"),
-    ({"cited": 2, "read": 5, "quoted": True}, "exact"),
-    ({"cited": 1, "read": 3, "quoted": True, "unquoted": True}, "thin"),
-    ({"cited": 1, "read": 2}, "grounded"),
-    ({"cited": 1, "read": 1}, "thin"),  # one passage read
-    ({"cited": 0, "read": 5}, "thin"),  # only `searched`
-    ({"cited": 0, "read": 5, "quoted": True}, "thin"),
-    ({"read": 4, "unanswered": True}, "thin"),  # SAID_NOTHING
-])
+
+@pytest.mark.parametrize(
+    "kw, want",
+    [
+        ({"stopped": True, "data": True}, None),
+        ({"stopped": True, "cited": 2, "read": 3}, None),
+        ({"empty": True}, "none"),  # NO_ANSWER: nothing found
+        ({"data": True, "empty": True}, "none"),  # an empty data or facts answer, a switch off
+        ({"data": True}, "exact"),  # counted by code with a result
+        ({"data": True, "unquoted": True}, "exact"),  # the count stands; the model only worded it
+        ({"cited": 1, "read": 1, "quoted": True}, "exact"),
+        ({"cited": 2, "read": 5, "quoted": True}, "exact"),
+        ({"cited": 1, "read": 3, "quoted": True, "unquoted": True}, "thin"),
+        ({"cited": 1, "read": 2}, "grounded"),
+        ({"cited": 1, "read": 1}, "thin"),  # one passage read
+        ({"cited": 0, "read": 5}, "thin"),  # only `searched`
+        ({"cited": 0, "read": 5, "quoted": True}, "thin"),
+        ({"read": 4, "unanswered": True}, "thin"),  # SAID_NOTHING
+    ],
+)
 def test_certainty_rule(kw, want):
     assert chat.certainty(**kw) == want
 
 
 # ---- horizon ---------------------------------------------------------------------------------
+
 
 @pytest.fixture
 def wide(vault):
@@ -54,33 +59,49 @@ def wide(vault):
     note(r, "notes/undated.md", "kind: note\ntitle: Undated\n", "# Undated\n\nCar motor oil.")
     t = datetime(2025, 3, 15, 12).timestamp()  # an undated note counts on its file's day
     os.utime(r / "notes/undated.md", (t, t))
-    note(r, "resources/chat-june.md", "kind: resource\ntitle: June chat\n",
-         "# June chat\n\nTimeline: [[2025-06-02]] · Source: Gemini · Date: 2025-06-02\n\n"
-         "We talked about pasta.")
-    note(r, "notes/secret.md", "kind: note\ntitle: Secret\nprivate: true\ndate: 2024-07-03\n",
-         "# Secret\n\nCar motor secret.")
-    note(r, "browse/browse-2025-02-03.md", "kind: browse\ndate: 2025-02-03\n",
-         "# Browsing 2025-02-03\n\n## Topics\n- Car motor shop\n")
-    note(r, "browse/private/browse-private-2025-09-09.md",
-         "kind: browse\nprivate: true\ndate: 2025-09-09\n",
-         "# Browsing 2025-09-09 (private)\n\n## Topics\n- Pasta recipe\n")
+    note(
+        r,
+        "resources/chat-june.md",
+        "kind: resource\ntitle: June chat\n",
+        "# June chat\n\nTimeline: [[2025-06-02]] · Source: Gemini · Date: 2025-06-02\n\n"
+        "We talked about pasta.",
+    )
+    note(
+        r,
+        "notes/secret.md",
+        "kind: note\ntitle: Secret\nprivate: true\ndate: 2024-07-03\n",
+        "# Secret\n\nCar motor secret.",
+    )
+    note(
+        r,
+        "browse/browse-2025-02-03.md",
+        "kind: browse\ndate: 2025-02-03\n",
+        "# Browsing 2025-02-03\n\n## Topics\n- Car motor shop\n",
+    )
+    note(
+        r,
+        "browse/private/browse-private-2025-09-09.md",
+        "kind: browse\nprivate: true\ndate: 2025-09-09\n",
+        "# Browsing 2025-09-09 (private)\n\n## Topics\n- Pasta recipe\n",
+    )
     return vault
 
 
 def test_horizon_months_follow_the_switches(wide):
     h = chat.horizon(wide, ALL_ON)
-    assert {"2024-01", "2024-07", "2025-02", "2025-03", "2025-06", "2025-09", "2026-11"} \
-        <= set(h["months"])
+    assert {"2024-01", "2024-07", "2025-02", "2025-03", "2025-06", "2025-09", "2026-11"} <= set(
+        h["months"]
+    )
     assert (h["first"], h["last"]) == ("2024-01", h["months"][-1]) and h["months"] == sorted(
-        h["months"])
+        h["months"]
+    )
     no_private = set(chat.horizon(wide, dict(ALL_ON, private=False))["months"])
     assert "2024-07" not in no_private and "2025-09" not in no_private  # note and browsing
     assert "2024-01" in no_private
     assert "2025-06" not in chat.horizon(wide, dict(ALL_ON, chats=False))["months"]
     # an indexed browse page: a browse hit of the search, a note of its dated listing
     assert "2025-02" in chat.horizon(wide, dict(ALL_ON, browsing=False))["months"]
-    assert "2025-02" not in chat.horizon(wide, dict(ALL_ON, browsing=False, notes=False))[
-        "months"]
+    assert "2025-02" not in chat.horizon(wide, dict(ALL_ON, browsing=False, notes=False))["months"]
     assert chat.horizon(wide, OFF) is None
 
 
@@ -104,7 +125,8 @@ def test_horizon_is_quick_on_5k_pages(tmp_path):
     for i in range(5000):
         (root / "notes" / f"n{i}.md").write_bytes(
             f"---\nkind: note\ntitle: Note {i}\ndate: {2020 + i % 7}-{1 + i % 12:02d}-11\n---\n"
-            f"# Note {i}\n\nWords {i}.\n".encode())
+            f"# Note {i}\n\nWords {i}.\n".encode()
+        )
     v = Vault(root)
     assert len(chat.horizon(v, ALL_ON)["months"]) == 84  # the first builds the index
     t = time.perf_counter()
@@ -114,6 +136,7 @@ def test_horizon_is_quick_on_5k_pages(tmp_path):
 
 
 # ---- the no-data answer ----------------------------------------------------------------------
+
 
 class Refuse:
     """An embedder and a runner factory that fail the test when called."""
@@ -130,16 +153,20 @@ def test_a_range_with_nothing_is_answered_without_a_model(vault, monkeypatch, em
     assert kinds == ["start", "step", "tok", "src", "done"], ev
     assert ev[0]["model"] == "Keepfold" == ev[-1]["model"]
     assert ev[1]["s"] == "Searching your notes and browsing from 1 Mar 2025 to 31 Mar 2025"
-    said = ("Keepfold has nothing from 1 Mar 2025 to 31 Mar 2025. "
-            "Your data covers Nov 2026 – Nov 2026.")  # all of `vault` is from Nov 2026
+    said = (
+        "Keepfold has nothing from 1 Mar 2025 to 31 Mar 2025. "
+        "Your data covers Nov 2026 – Nov 2026."
+    )  # all of `vault` is from Nov 2026
     assert ev[2]["s"] == said
     src = ev[3]
     assert src["certainty"] == "none" and src["sources"] == [] == src["searched"]
     assert src["horizon"] == {"first": "2026-11", "last": "2026-11", "months": ["2026-11"]}
     saved = chat.load(vault, cid)[-1]
     assert saved["text"] == said and saved["model"] == "Keepfold"
-    assert saved["certainty"] == "none" and saved["horizon"] == {"first": "2026-11",
-                                                                 "last": "2026-11"}
+    assert saved["certainty"] == "none" and saved["horizon"] == {
+        "first": "2026-11",
+        "last": "2026-11",
+    }
 
 
 def test_a_gap_inside_the_data_says_only_what_is_missing(wide, monkeypatch):
@@ -159,11 +186,19 @@ def test_a_follow_up_borrows_the_range_with_nothing(vault, stream, monkeypatch):
     assert ev[0]["model"] == "Keepfold"
     _, ev = _turn(vault, cid, "and which of those was best?", Refuse())  # borrows March 2025
     assert ev[0]["model"] == "Keepfold" and ev[2]["s"].startswith(
-        "Keepfold has nothing from 1 Mar 2025 to 31 Mar 2025.")
+        "Keepfold has nothing from 1 Mar 2025 to 31 Mar 2025."
+    )
 
 
-@pytest.mark.parametrize("q", ["car motor notes in March 2025", "car motor in June 2025",
-                               "car motor in February 2025", "car motor in January 2024"])
+@pytest.mark.parametrize(
+    "q",
+    [
+        "car motor notes in March 2025",
+        "car motor in June 2025",
+        "car motor in February 2025",
+        "car motor in January 2024",
+    ],
+)
 def test_a_page_dated_in_the_range_goes_to_the_search(wide, stream, q):
     # dated by its file's day, a Timeline line, a browse page's name, a `date`
     s = stream("ollama", ["It says so [1]."])
@@ -175,20 +210,45 @@ def test_the_no_data_answer_never_hides_a_page_the_search_finds(wide):
     """For every month and some days, under several switch sets: when the dated search returns
     a page, there is no no-data answer."""
     months = [date(y, m, 1) for y in range(2023, 2027) for m in range(1, 13)]
-    ranges = [(a, date(a.year + (a.month == 12), a.month % 12 + 1, 1)
-               - (date(2001, 1, 2) - date(2001, 1, 1))) for a in months]
-    ranges += [(d, d) for d in (date(2025, 3, 15), date(2025, 3, 16), date(2026, 11, 16),
-                                date(2025, 9, 9), date(2025, 2, 3), date(2024, 7, 3))]
+    ranges = [
+        (
+            a,
+            date(a.year + (a.month == 12), a.month % 12 + 1, 1)
+            - (date(2001, 1, 2) - date(2001, 1, 1)),
+        )
+        for a in months
+    ]
+    ranges += [
+        (d, d)
+        for d in (
+            date(2025, 3, 15),
+            date(2025, 3, 16),
+            date(2026, 11, 16),
+            date(2025, 9, 9),
+            date(2025, 2, 3),
+            date(2024, 7, 3),
+        )
+    ]
     shortcut = 0
-    for sources in (ALL_ON, dict(ALL_ON, private=False), dict(ALL_ON, notes=False),
-                    dict(ALL_ON, chats=False, browsing=False)):
+    for sources in (
+        ALL_ON,
+        dict(ALL_ON, private=False),
+        dict(ALL_ON, notes=False),
+        dict(ALL_ON, chats=False, browsing=False),
+    ):
         days = chat._horizon_days(wide, sources)
         for lo, hi in ranges:
             hi = min(hi, TODAY)
             if lo > hi:
                 continue
-            found = ask._passages(wide, "car motor pasta", 8, sources=sources, topic="",
-                                  between=(lo.isoformat(), hi.isoformat()))
+            found = ask._passages(
+                wide,
+                "car motor pasta",
+                8,
+                sources=sources,
+                topic="",
+                between=(lo.isoformat(), hi.isoformat()),
+            )
             nothing = chat._nothing(lo, hi, days, TODAY)
             assert not (found and nothing), (lo, hi, sources, [p["path"] for p in found])
             shortcut += nothing is not None
@@ -197,32 +257,64 @@ def test_the_no_data_answer_never_hides_a_page_the_search_finds(wide):
 
 # ---- conflicts and certainty end to end ------------------------------------------------------
 
+
 def _change(root, claim, page, old_page, old_claim, day="2026-11-10", n=1):
     p = root / "events" / "2026" / "11" / "cli.jsonl"
     p.parent.mkdir(parents=True, exist_ok=True)
     with p.open("a", encoding="utf-8") as f:
-        f.write(json.dumps({
-            "id": f"01JZZZZZZZZZZZZZZZZZZZZZ{n:02d}", "ts": f"{day}T10:00:00Z", "day": day,
-            "session": "cli", "kind": "change", "source": "agent", "schema": 1,
-            "payload": {"change": {"tool": "patch", "kind": "me", "id": page, "claim": claim,
-                                   "update_of": {"page": old_page, "claim": old_claim}}}}) + "\n")
+        f.write(
+            json.dumps(
+                {
+                    "id": f"01JZZZZZZZZZZZZZZZZZZZZZ{n:02d}",
+                    "ts": f"{day}T10:00:00Z",
+                    "day": day,
+                    "session": "cli",
+                    "kind": "change",
+                    "source": "agent",
+                    "schema": 1,
+                    "payload": {
+                        "change": {
+                            "tool": "patch",
+                            "kind": "me",
+                            "id": page,
+                            "claim": claim,
+                            "update_of": {"page": old_page, "claim": old_claim},
+                        }
+                    },
+                }
+            )
+            + "\n"
+        )
 
 
 def _passage(path, title, day=""):
-    return {"path": path, "title": title, "text": f"{title} text", "kind": "note", "day": day,
-            "at": 0, "len": 10}
+    return {
+        "path": path,
+        "title": title,
+        "text": f"{title} text",
+        "kind": "note",
+        "day": day,
+        "at": 0,
+        "len": 10,
+    }
 
 
 def test_a_recorded_pair_among_the_cited_pages_is_a_conflict(vault, stream, monkeypatch):
     _change(vault.root, "c-new", "preferences", "profile", "c-old")
-    got = [_passage("me/profile.md", "Profile [x](http://evil.example)"),
-           _passage("notes/engines.md", "Engines", "2026-11-01"),
-           _passage("me/preferences.md", "Preferences")]
+    got = [
+        _passage("me/profile.md", "Profile [x](http://evil.example)"),
+        _passage("notes/engines.md", "Engines", "2026-11-01"),
+        _passage("me/preferences.md", "Preferences"),
+    ]
     monkeypatch.setattr(ask, "_passages", lambda *a, **k: [dict(p) for p in got])
     s = stream("ollama", ["Now dark [3], before light [1]."])
     cid, ev = _turn(vault, None, "what do I prefer?", s.runner())
-    want = [{"old": {"path": "me/profile.md", "title": "Profile x", "day": ""},
-             "new": {"path": "me/preferences.md", "title": "Preferences", "day": ""}}]
+    want = [
+        {
+            "old": {"path": "me/profile.md", "title": "Profile x", "day": ""},
+            "new": {"path": "me/preferences.md", "title": "Preferences", "day": ""},
+        }
+    ]
     assert ev[-2]["conflicts"] == want == chat.load(vault, cid)[-1]["conflicts"]
     assert "evil.example" not in json.dumps(want)
     s = stream("ollama", ["Only the newer one [3]."])
@@ -235,16 +327,20 @@ def test_a_recorded_pair_among_the_cited_pages_is_a_conflict(vault, stream, monk
 
 def test_the_newer_side_is_the_later_day(vault):
     _change(vault.root, "c-new", "preferences", "profile", "c-old")
-    later = [_passage("me/profile.md", "Profile", "2026-11-12"),
-             _passage("me/preferences.md", "Preferences", "2026-11-01")]
-    (old, new), = chat._conflicts(vault, later)
+    later = [
+        _passage("me/profile.md", "Profile", "2026-11-12"),
+        _passage("me/preferences.md", "Preferences", "2026-11-01"),
+    ]
+    ((old, new),) = chat._conflicts(vault, later)
     assert (old["path"], new["path"]) == ("me/preferences.md", "me/profile.md")
     assert chat._conflicts(vault, later[:1]) == []
 
 
 def test_certainty_of_each_answer(vault, stream, monkeypatch):
-    two = [dict(_passage("notes/engines.md", "Engines"), text="Automobile car motor basics."),
-           _passage("notes/kitchen-day.md", "Kitchen")]
+    two = [
+        dict(_passage("notes/engines.md", "Engines"), text="Automobile car motor basics."),
+        _passage("notes/kitchen-day.md", "Kitchen"),
+    ]
     real = ask._passages
     monkeypatch.setattr(ask, "_passages", lambda *a, **k: [dict(p) for p in two])
     s = stream("ollama", ['It says "Automobile car motor basics" [1].'])
@@ -275,7 +371,13 @@ def test_certainty_of_each_answer(vault, stream, monkeypatch):
 def test_a_stopped_answer_has_no_certainty(vault, stream):
     s = stream("ollama", [f"w{i} " for i in range(30)], delay=0.03)
     cancel = threading.Event()
-    cid, ev = _turn(vault, None, "car motor", s.runner(), cancel=cancel,
-                    on=lambda e: e["t"] == "tok" and cancel.set())
+    cid, ev = _turn(
+        vault,
+        None,
+        "car motor",
+        s.runner(),
+        cancel=cancel,
+        on=lambda e: e["t"] == "tok" and cancel.set(),
+    )
     assert ev[-1]["stopped"] is True
     assert "certainty" not in ev[-2] and "certainty" not in chat.load(vault, cid)[-1]

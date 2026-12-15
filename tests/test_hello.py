@@ -10,10 +10,22 @@ from keepfold.app import hello
 
 VERIFY = hello.verify  # the real function; conftest replaces the module's for other tests
 LEAF = "winrt.windows.security.credentials.ui"
-A = types.SimpleNamespace(AVAILABLE=0, DEVICE_NOT_PRESENT=1, NOT_CONFIGURED_FOR_USER=2,
-                          DISABLED_BY_POLICY=3, DEVICE_BUSY=4)
-R = types.SimpleNamespace(VERIFIED=0, DEVICE_NOT_PRESENT=1, NOT_CONFIGURED_FOR_USER=2,
-                          DISABLED_BY_POLICY=3, DEVICE_BUSY=4, RETRIES_EXHAUSTED=5, CANCELED=6)
+A = types.SimpleNamespace(
+    AVAILABLE=0,
+    DEVICE_NOT_PRESENT=1,
+    NOT_CONFIGURED_FOR_USER=2,
+    DISABLED_BY_POLICY=3,
+    DEVICE_BUSY=4,
+)
+R = types.SimpleNamespace(
+    VERIFIED=0,
+    DEVICE_NOT_PRESENT=1,
+    NOT_CONFIGURED_FOR_USER=2,
+    DISABLED_BY_POLICY=3,
+    DEVICE_BUSY=4,
+    RETRIES_EXHAUSTED=5,
+    CANCELED=6,
+)
 
 
 @pytest.fixture
@@ -30,6 +42,7 @@ def winrt(monkeypatch):
         async def request_verification_async(message):
             state.asked.append(message)
             return state.result
+
     mod = types.ModuleType(LEAF)
     mod.UserConsentVerifier = Verifier
     mod.UserConsentVerifierAvailability, mod.UserConsentVerificationResult = A, R
@@ -63,6 +76,7 @@ def la(monkeypatch):
     """A fake LocalAuthentication on 'macOS' whose reply comes from another thread, as the real
     one does; set .ok and .code (an LAError code or None); .asked lists (policy, reason)."""
     import threading
+
     state = types.SimpleNamespace(ok=True, code=None, asked=[])
 
     class Err:
@@ -87,6 +101,7 @@ def la(monkeypatch):
 
         def invalidate(self):
             pass
+
     mod = types.SimpleNamespace(LAContext=Ctx, LAPolicyDeviceOwnerAuthentication=2)
     monkeypatch.setattr(hello, "_la", lambda: mod)
     monkeypatch.setattr(sys, "platform", "darwin")
@@ -109,9 +124,13 @@ def test_mac_cancel(la):
 def test_mac_missing_tool(la, monkeypatch):
     def no_pyobjc():
         raise ImportError("No module named 'LocalAuthentication'")
+
     monkeypatch.setattr(hello, "_la", no_pyobjc)
-    assert VERIFY() == (False, "This copy of Keepfold has no Touch ID support; use the Keepfold "
-                               "app from the release page.")
+    assert VERIFY() == (
+        False,
+        "This copy of Keepfold has no Touch ID support; use the Keepfold "
+        "app from the release page.",
+    )
 
 
 @pytest.fixture
@@ -122,6 +141,7 @@ def pkcheck(monkeypatch):
     def run(args):
         state.args.append(args)
         return state.code
+
     monkeypatch.setattr(hello, "_pkcheck", run)
     monkeypatch.setattr(sys, "platform", "linux")
     return state
@@ -129,9 +149,11 @@ def pkcheck(monkeypatch):
 
 def test_linux_verified(pkcheck):
     import os
+
     assert VERIFY() == (True, None)
-    assert pkcheck.args == [["--action-id", hello.ACTION, "--process", str(os.getpid()),
-                             "--allow-user-interaction"]]
+    assert pkcheck.args == [
+        ["--action-id", hello.ACTION, "--process", str(os.getpid()), "--allow-user-interaction"]
+    ]
     assert hello.ACTION == "io.github.alenissacsam2.keepfold.unlock"
 
 
@@ -151,11 +173,19 @@ def test_linux_missing_tool(pkcheck):
 def test_policy_file_is_auth_self():
     import xml.etree.ElementTree as ET
     from pathlib import Path
-    path = (Path(__file__).parent.parent / "packaging" / "linux"
-            / "io.github.alenissacsam2.keepfold.policy")
+
+    path = (
+        Path(__file__).parent.parent
+        / "packaging"
+        / "linux"
+        / "io.github.alenissacsam2.keepfold.policy"
+    )
     actions = ET.parse(path).getroot().findall("action")
     assert [a.get("id") for a in actions] == [hello.ACTION]
     action = actions[0]
     assert action.findtext("message") == hello.MESSAGE
     assert {d.tag: d.text for d in action.find("defaults")} == {
-        "allow_any": "no", "allow_inactive": "no", "allow_active": "auth_self"}
+        "allow_any": "no",
+        "allow_inactive": "no",
+        "allow_active": "auth_self",
+    }

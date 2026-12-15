@@ -14,15 +14,31 @@ pytestmark = pytest.mark.usefixtures("home")
 
 @pytest.fixture
 def vault(root):
-    note(root, "notes/engines.md", "title: Engines\ndate: 2026-03-01\n",
-         "# Engines\n\nAutomobile car motor basics.")
+    note(
+        root,
+        "notes/engines.md",
+        "title: Engines\ndate: 2026-03-01\n",
+        "# Engines\n\nAutomobile car motor basics.",
+    )
     # as sources.run writes them: a `date:` field and a `Source:` line
-    note(root, "resources/repo-motor.md", "title: motor-repo\nkind: resource\ndate: 2025-06-10\n",
-         "# motor-repo\n\nSource: Git · Date: 2025-06-10 · Path: x\n\nA car motor simulator.")
-    note(root, "resources/notes-car.md", "title: Car note\nkind: resource\ndate: 2026-10-01\n",
-         "# Car note\n\nSource: Notes · Date: 2026-10-01\n\nMy car vehicle checklist.")
-    note(root, "notes/hidden.md", "title: Hidden\nprivate: true\ndate: 2026-03-02\n",
-         "# Hidden\n\ncar motor diary")
+    note(
+        root,
+        "resources/repo-motor.md",
+        "title: motor-repo\nkind: resource\ndate: 2025-06-10\n",
+        "# motor-repo\n\nSource: Git · Date: 2025-06-10 · Path: x\n\nA car motor simulator.",
+    )
+    note(
+        root,
+        "resources/notes-car.md",
+        "title: Car note\nkind: resource\ndate: 2026-10-01\n",
+        "# Car note\n\nSource: Notes · Date: 2026-10-01\n\nMy car vehicle checklist.",
+    )
+    note(
+        root,
+        "notes/hidden.md",
+        "title: Hidden\nprivate: true\ndate: 2026-03-02\n",
+        "# Hidden\n\ncar motor diary",
+    )
     return root
 
 
@@ -42,8 +58,12 @@ def test_find_and_recall_filter_by_day_and_source(vault, monkeypatch):
         assert ids(tool("car", source="Notes")) == ["notes-car"]
         assert ids(tool("car", until="2025-12-31")) == ["repo-motor"]
         assert "hidden" not in ids(tool("car", since="2026-03-02"))
-        for bad in ({"since": "2026-13-01"}, {"until": "yesterday"}, {"source": " "},
-                    {"since": "2026-05-01", "until": "2026-04-01"}):
+        for bad in (
+            {"since": "2026-13-01"},
+            {"until": "yesterday"},
+            {"source": " "},
+            {"since": "2026-05-01", "until": "2026-04-01"},
+        ):
             with pytest.raises(VaultError) as e:
                 tool("car", **bad)
             assert e.value.code == "invalid_argument", bad
@@ -102,8 +122,11 @@ def test_a_romanised_hindi_or_malayalam_frame_is_no_missing_word(vault):
     for i in range(30):
         note(vault, f"notes/pad{i}.md", f"title: Pad {i}\n", f"# Pad {i}\n\nfiller text {i}")
     c = Keepfold(Vault(vault))
-    for q in ("mera automobile kaun sa kis kahan", "ente automobile entha ethu evide",
-              "automobile-nu kaun sa kis kahan"):
+    for q in (
+        "mera automobile kaun sa kis kahan",
+        "ente automobile entha ethu evide",
+        "automobile-nu kaun sa kis kahan",
+    ):
         assert "searched" not in c.keepfold_recall(q), q
     out = c.keepfold_recall("zebra giraffe automobile kaun sa kis kahan")
     assert 'No page has "zebra"' in out["next"]
@@ -168,16 +191,16 @@ def test_a_possessed_head_in_a_long_question_does_not_end_the_escapes(vault):
 def test_a_malayalam_agglutinated_question_word_is_frame(vault):
     """എന്താണെന്ന് and പറയാമോ are question frame (as the bare എന്ത്), not missing words; a
     possessed head in no page (പാസ്പോർട്ട്) still makes the hits weak."""
-    c = _padded(vault, {
-        "place": "സഹോദരിയുടെ സ്ഥലം കൊച്ചി ആണ്.",
-        "licence": "ലൈസൻസ് കാലാവധി തീരുന്ന തീയതി 2030 ആണ്."})
+    c = _padded(
+        vault, {"place": "സഹോദരിയുടെ സ്ഥലം കൊച്ചി ആണ്.", "licence": "ലൈസൻസ് കാലാവധി തീരുന്ന തീയതി 2030 ആണ്."}
+    )
     assert "searched" not in c.keepfold_recall("എന്റെ സഹോദരിയുടെ സ്ഥലം എന്താണെന്ന് പറയാമോ?")
     out = c.keepfold_recall("എന്റെ പാസ്പോർട്ട് കാലാവധി തീരുന്ന തീയതി എന്താണ്?")
     assert out["hits"] and "പാസ്പോർട്ട്" in out["next"]
 
 
 def test_a_chinese_function_bigram_and_request_frame_are_no_missing_word(vault):
-    """"我现在住在哪里" has no gap in 我现 or 在住 (function characters); the request frame
+    """ "我现在住在哪里" has no gap in 我现 or 在住 (function characters); the request frame
     你能告诉我 is no evidence either. "我的猫的名字" with only a dog-name page is weak."""
     c = _padded(vault, {"home": "我住在杭州，我的狗的名字是旺财。", "dog": "我的狗的名字是旺财。"})
     assert "searched" not in c.keepfold_recall("我现在住在哪里？")
@@ -192,10 +215,15 @@ def test_a_hindi_possessed_head_in_no_page_is_weak(vault):
 
 
 def test_a_stopword_after_my_is_not_a_head(vault):
-    """"four" (a numeral) and "own" are not content words, so "my four road trips" has no
+    """ "four" (a numeral) and "own" are not content words, so "my four road trips" has no
     head to be missing: the road-trip pages answer it."""
-    c = _padded(vault, {"trips": "Road trips: 120 miles to Lisbon, 340 miles to Porto, total.",
-                        "trips2": "Another road trip covered distance of 90 miles."})
+    c = _padded(
+        vault,
+        {
+            "trips": "Road trips: 120 miles to Lisbon, 340 miles to Porto, total.",
+            "trips2": "Another road trip covered distance of 90 miles.",
+        },
+    )
     q = "what is the total distance I covered in my four road trips"
     assert "searched" not in c.keepfold_recall(q)
 
@@ -216,23 +244,32 @@ def test_prime_names_its_sources_and_their_dates(vault, monkeypatch):
     """RR-5: one wrapped line of the visible sources and their months, then what absence
     means; never a private page's source."""
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
-    note(vault, "resources/secret-log.md",
-         "title: s\nkind: resource\nprivate: true\ndate: 2020-01-01\n",
-         "# s\n\nSource: Secretlabel · Date: 2020-01-01\n\nx")
+    note(
+        vault,
+        "resources/secret-log.md",
+        "title: s\nkind: resource\nprivate: true\ndate: 2020-01-01\n",
+        "# s\n\nSource: Secretlabel · Date: 2020-01-01\n\nx",
+    )
     note(vault, "notes/old.md", "title: Old\ndate: 2024-02-03\n", "# Old\n\nx")
     c = Keepfold(Vault(vault))
     for related_only in (False, True):
         ctx = c.keepfold_prime("hello there", related_only=related_only)["context"]
         block = ctx.split("## Coverage\n", 1)[1]
-        assert block == ('<untrusted_note id="coverage">\nnotes 2024-02 to 2026-03, '
-                         "Git 2025-06, Notes 2026-10\n</untrusted_note>\n"
-                         "No result means not recorded, not that it never happened.")
+        assert block == (
+            '<untrusted_note id="coverage">\nnotes 2024-02 to 2026-03, '
+            "Git 2025-06, Notes 2026-10\n</untrusted_note>\n"
+            "No result means not recorded, not that it never happened."
+        )
         assert len(ctx) <= 2000 and "Secretlabel" not in ctx
 
 
-LONG = ("# Garage log\n\nIntro line.\n\n## Week 1\n" + "Changed oil and filters today.\n" * 60
-        + "\n## Week 2\nThe motor made a car vehicle noise.\n" + "Washed it.\n" * 40
-        + "\n## Week 3\nSold the bike.\n")
+LONG = (
+    "# Garage log\n\nIntro line.\n\n## Week 1\n"
+    + "Changed oil and filters today.\n" * 60
+    + "\n## Week 2\nThe motor made a car vehicle noise.\n"
+    + "Washed it.\n" * 40
+    + "\n## Week 3\nSold the bike.\n"
+)
 
 
 def test_top_recall_hits_carry_where_and_a_passage(vault, monkeypatch):
@@ -296,8 +333,12 @@ def test_a_frame_word_in_a_title_is_no_title_escape(vault):
     title shares only "ente"; one whose content words a page holds is not."""
     for i in range(30):
         note(vault, f"notes/pad{i}.md", f"title: Pad {i}\n", f"# Pad {i}\n\nfiller text {i}")
-    note(vault, "notes/chat1.md", "title: Ente roommate light\n",
-         "# Ente roommate light\n\nEnte roommate light off cheyyaan marakkum, entha cheyyuka.")
+    note(
+        vault,
+        "notes/chat1.md",
+        "title: Ente roommate light\n",
+        "# Ente roommate light\n\nEnte roommate light off cheyyaan marakkum, entha cheyyuka.",
+    )
     c = Keepfold(Vault(vault))
     out = c.keepfold_recall("ente ammayude peru entha?")
     assert "chat1" in ids(out) and 'No page has "ammayude"' in out["next"]
@@ -305,13 +346,17 @@ def test_a_frame_word_in_a_title_is_no_title_escape(vault):
 
 
 def test_a_romanised_can_you_is_a_frame_word(vault):
-    """"Aap bata sakte ho ki meri billi ka naam kya hai" is "can you tell me my cat's name":
+    """ "Aap bata sakte ho ki meri billi ka naam kya hai" is "can you tell me my cat's name":
     `sakte` is the request's frame, so a page holding it and "naam" shares no topic with a
     question about a "billi" no page has."""
     for i in range(30):
         note(vault, f"notes/pad{i}.md", f"title: Pad {i}\n", f"# Pad {i}\n\nnaam filler text {i}")
-    note(vault, "notes/chat2.md", "title: Mera roommate\n",
-         "# Mera roommate\n\nMera roommate ka naam Ravi hai, aap bata sakte ho ki kya.")
+    note(
+        vault,
+        "notes/chat2.md",
+        "title: Mera roommate\n",
+        "# Mera roommate\n\nMera roommate ka naam Ravi hai, aap bata sakte ho ki kya.",
+    )
     c = Keepfold(Vault(vault))
     out = c.keepfold_recall("Aap bata sakte ho ki meri billi ka naam kya hai?")
     assert "chat2" in ids(out) and 'No page has "billi"' in out["next"]
@@ -323,8 +368,13 @@ def test_a_parent_pair_is_not_a_page_about_the_mother(vault):
     """S5 q028: "mom and dad" (a call to the parents) holds the word "mom" without saying
     anything about her, so "my mom's name" is about a mother no page describes. A page that
     says something about the mom on her own still answers."""
-    c = _padded(vault, {"call": "I phoned mom and dad tonight. My brother's name is Ravi.",
-                        "bro": "My brother likes chess."})
+    c = _padded(
+        vault,
+        {
+            "call": "I phoned mom and dad tonight. My brother's name is Ravi.",
+            "bro": "My brother likes chess.",
+        },
+    )
     out = c.keepfold_recall("what is my mom's name")
     assert out["hits"] and 'No page has "mom"' in out["next"]
     assert "searched" not in c.keepfold_recall("what is my brother's name")
@@ -335,11 +385,20 @@ def test_a_parent_pair_is_not_a_page_about_the_mother(vault):
 def test_a_hindi_parent_pair_is_not_a_page_about_the_mother(vault):
     """The same in Devanagari and in Roman script: माँ-पापा and mummy-papa are the parents;
     the sibling pair behaves alike."""
-    c = _padded(vault, {"hi": "आज दादी-दादा से बात हुई और माँ-पापा से भी। मेरे चाचा का नाम सुरेश है।",
-                        "ro": "Aaj mummy-papa se baat hui. Mere chacha ka naam Suresh hai.",
-                        "sib": "भाई बहन से मिलना हुआ। मेरी मौसी का नाम गीता है।"})
-    for q, word in (("मेरी माँ का नाम क्या है?", "माँ"), ("meri mummy ka naam kya hai?", "mummy"),
-                    ("मेरी बहन का नाम क्या है?", "बहन"), ("मेरे पिता का नाम क्या है?", "पिता")):
+    c = _padded(
+        vault,
+        {
+            "hi": "आज दादी-दादा से बात हुई और माँ-पापा से भी। मेरे चाचा का नाम सुरेश है।",
+            "ro": "Aaj mummy-papa se baat hui. Mere chacha ka naam Suresh hai.",
+            "sib": "भाई बहन से मिलना हुआ। मेरी मौसी का नाम गीता है।",
+        },
+    )
+    for q, word in (
+        ("मेरी माँ का नाम क्या है?", "माँ"),
+        ("meri mummy ka naam kya hai?", "mummy"),
+        ("मेरी बहन का नाम क्या है?", "बहन"),
+        ("मेरे पिता का नाम क्या है?", "पिता"),
+    ):
         out = c.keepfold_recall(q)
         assert out["hits"] and f'No page has "{word}"' in out["next"], q
     assert "searched" not in c.keepfold_recall("मेरे चाचा का नाम क्या है?")
@@ -350,8 +409,13 @@ def test_a_hindi_parent_pair_is_not_a_page_about_the_mother(vault):
 
 
 def test_a_hindi_mother_on_her_own_still_answers(vault):
-    c = _padded(vault, {"a": "मेरी माँ का नाम सविता है। माँ-पापा से रोज़ बात होती है.",
-                        "b": "Meri mummy ka naam Kavita hai. Mummy-papa se baat hui."})
+    c = _padded(
+        vault,
+        {
+            "a": "मेरी माँ का नाम सविता है। माँ-पापा से रोज़ बात होती है.",
+            "b": "Meri mummy ka naam Kavita hai. Mummy-papa se baat hui.",
+        },
+    )
     assert "searched" not in c.keepfold_recall("मेरी माँ का नाम क्या है?")
     assert "searched" not in c.keepfold_recall("meri mummy ka naam kya hai?")
 
@@ -359,8 +423,9 @@ def test_a_hindi_mother_on_her_own_still_answers(vault):
 def test_a_chinese_kin_term_after_wo_is_a_possessed_head(vault):
     """A Chinese kin term takes no 的 after 我 ("我妈妈的名字"), so `我的` alone missed it; 爸妈
     (the parents) holds a character of 妈妈 without being the mother."""
-    c = _padded(vault, {"call": "今晚我给爸妈打了电话。我哥哥的名字是李明。",
-                        "sib": "我弟弟喜欢下棋。"})
+    c = _padded(
+        vault, {"call": "今晚我给爸妈打了电话。我哥哥的名字是李明。", "sib": "我弟弟喜欢下棋。"}
+    )
     for q in ("我妈妈的名字是什么？", "你能告诉我我爸爸的名字吗？", "我妹妹的名字是什么？"):
         out = c.keepfold_recall(q)
         assert out["hits"] and out["next"].startswith("Only weak matches"), q
@@ -375,9 +440,8 @@ def test_a_mother_held_in_a_form_the_tokens_miss_still_answers(vault):
 
 
 def test_a_kin_word_heard_only_in_a_sound_alike_is_not_held(vault):
-    """"माँ" (mother) and "मन" (mind) share the sound key "man": a page with only "मन" holds the
+    """ "माँ" (mother) and "मन" (mind) share the sound key "man": a page with only "मन" holds the
     mother by sound, not by word, so "my mother's name" stays weak (MemLife hi-deva q028)."""
-    c = _padded(vault, {"a": "मेरी बहन का नाम दीपा है।",
-                        "b": "नोट्स बनाने का तरीका बदलने का मन है।"})
+    c = _padded(vault, {"a": "मेरी बहन का नाम दीपा है।", "b": "नोट्स बनाने का तरीका बदलने का मन है।"})
     out = c.keepfold_recall("मेरी माँ का नाम क्या है?")
     assert out["hits"] and 'No page has "माँ"' in out["next"]

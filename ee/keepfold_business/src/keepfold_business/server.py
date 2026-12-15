@@ -34,7 +34,7 @@ log = logging.getLogger("keepfold_business.server")
 access = logging.getLogger("keepfold_business.access")
 PAGES_PATH = "/api/v1/pages/"  # rest.py: GET {PAGES_PATH}{page id}
 
-CSP = ("default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+CSP = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 HEADERS = {
     "content-security-policy": CSP,
     "strict-transport-security": "max-age=31536000; includeSubDomains",
@@ -50,6 +50,7 @@ PINNED = {k.encode() for k in HEADERS} - {b"cache-control", b"referrer-policy"}
 class Job:
     """A background task: `fn()` (sync, run in a worker thread, or async) every `every` seconds;
     `every=None` runs it once at start. An error is logged by type only and the job carries on."""
+
     name: str
     fn: Callable[[], object] | Callable[[], Awaitable[object]]
     every: float | None = None
@@ -61,9 +62,12 @@ def pinned_config(root: Path, cfg: TeamConfig) -> dict:
     pass off, a `vault:` key naming the team root so `cli._init` never moves the service
     account's `~/.keepfold` pointer. ID masking for serving has no switch: it stays on
     (intake masking of shared-space writes follows team.yaml `privacy`, see `queue._hide`)."""
-    return {"vault": str(root), "git": {"enabled": bool(cfg.git), "private_browsing": False},
-            "app": {"night": False, "warm_hook": False, "update_check": False},
-            "browse": {"cloud_processing": False}}
+    return {
+        "vault": str(root),
+        "git": {"enabled": bool(cfg.git), "private_browsing": False},
+        "app": {"night": False, "warm_hook": False, "update_check": False},
+        "browse": {"cloud_processing": False},
+    }
 
 
 class _TooBig(Exception):
@@ -97,8 +101,15 @@ class _Guard:
                 # cache-control or referrer-policy; the other guard headers always win.
                 h = [(k, v) for k, v in msg.get("headers", []) if k.lower() not in PINNED]
                 have = {k.lower() for k, _ in h}
-                msg = {**msg, "headers": h + [(k.encode(), v.encode()) for k, v in HEADERS.items()
-                                              if k.encode() not in have]}
+                msg = {
+                    **msg,
+                    "headers": h
+                    + [
+                        (k.encode(), v.encode())
+                        for k, v in HEADERS.items()
+                        if k.encode() not in have
+                    ],
+                }
             await send(msg)
 
         declared = next((v for k, v in scope["headers"] if k == b"content-length"), b"0")
@@ -127,8 +138,14 @@ class _Guard:
             path = scope["path"]
             if path.startswith(PAGES_PATH):  # the segment is a page id: never in a log
                 path = PAGES_PATH + "*"
-            access.info("%s %s %s %s %dms", scope["method"], path, status, uid,
-                        (time.monotonic() - t0) * 1000)
+            access.info(
+                "%s %s %s %s %dms",
+                scope["method"],
+                path,
+                status,
+                uid,
+                (time.monotonic() - t0) * 1000,
+            )
 
 
 def _flatten(routers: Iterable) -> list[BaseRoute]:
@@ -156,8 +173,9 @@ async def _run_job(job: Job, pin: dict) -> None:
         await once()
 
 
-def build_app(root: Path, cfg: TeamConfig, routers: Iterable = (),
-              jobs: Iterable[Job] = ()) -> Starlette:
+def build_app(
+    root: Path, cfg: TeamConfig, routers: Iterable = (), jobs: Iterable[Job] = ()
+) -> Starlette:
     root, jobs = Path(root), list(jobs)
     pin = pinned_config(root, cfg)
 
@@ -186,9 +204,25 @@ def build_app(root: Path, cfg: TeamConfig, routers: Iterable = (),
 
 # ---- serve ---------------------------------------------------------------------------------------
 
-PARTS = ("web_auth", "mcp_mount", "rest", "oauth", "web_member", "web_admin", "web_home", "license",
-         "audit", "cascade", "spaces", "webhooks", "onboarding", "share", "conn", "scim",
-         "teamimport")
+PARTS = (
+    "web_auth",
+    "mcp_mount",
+    "rest",
+    "oauth",
+    "web_member",
+    "web_admin",
+    "web_home",
+    "license",
+    "audit",
+    "cascade",
+    "spaces",
+    "webhooks",
+    "onboarding",
+    "share",
+    "conn",
+    "scim",
+    "teamimport",
+)
 
 
 def collect(root: Path, cfg: TeamConfig) -> tuple[list, list[Job]]:
@@ -196,6 +230,7 @@ def collect(root: Path, cfg: TeamConfig) -> tuple[list, list[Job]]:
     `team_parts(root, cfg) -> (routes, jobs)` (either may be empty); one that is not there yet, or
     has no such function, is skipped, so the server runs with whatever is built."""
     import importlib
+
     routes: list = []
     jobs: list[Job] = []
     for name in PARTS:
@@ -220,6 +255,7 @@ def issuer_is_private(url: str) -> bool:
     from urllib.parse import urlsplit
 
     from keepfold.egress import is_private
+
     host = urlsplit(url).hostname
     if not host:
         return False
@@ -246,21 +282,30 @@ def _log_to_file(root: Path) -> None:
         lg.addHandler(h)
 
 
-def uvicorn_config(app, cfg: TeamConfig, material, *, host: str | None = None,
-                   port: int | None = None):
+def uvicorn_config(
+    app, cfg: TeamConfig, material, *, host: str | None = None, port: int | None = None
+):
     """uvicorn's settings: TLS 1.3 only, its own access log off (ours is the middleware's)."""
     import uvicorn
 
     from keepfold_business import tls
+
     return uvicorn.Config(
-        app, host=host or cfg.bind, port=cfg.port if port is None else port,
-        ssl_certfile=str(material.cert), ssl_keyfile=str(material.key),
-        ssl_context_factory=tls.ssl_context_factory, log_config=None, access_log=False,
-        server_header=False)
+        app,
+        host=host or cfg.bind,
+        port=cfg.port if port is None else port,
+        ssl_certfile=str(material.cert),
+        ssl_keyfile=str(material.key),
+        ssl_context_factory=tls.ssl_context_factory,
+        log_config=None,
+        access_log=False,
+        server_header=False,
+    )
 
 
-def serve(root: Path, *, accept_unencrypted_disk: bool = False, runner=None, system=None,
-          run: bool = True) -> int:
+def serve(
+    root: Path, *, accept_unencrypted_disk: bool = False, runner=None, system=None, run: bool = True
+) -> int:
     """Run the team server on `root` until stopped. Returns 2 when the team root or its settings
     are unusable, 3 when a check refuses to start (an unencrypted disk without the flag; a cloud
     model or an outside OIDC issuer under zero egress). `runner`/`system` fake the disk probe;
@@ -285,12 +330,19 @@ def serve(root: Path, *, accept_unencrypted_disk: bool = False, runner=None, sys
     _log_to_file(root)
     problems = rootmod.disks(root, cfg, runner or fde.run, system)
     if problems and not accept_unencrypted_disk:
-        typer.echo("Refusing to start:\n  " + "\n  ".join(problems)
-                   + "\nFix that, or pass --accept-unencrypted-disk (audited).", err=True)
+        typer.echo(
+            "Refusing to start:\n  "
+            + "\n  ".join(problems)
+            + "\nFix that, or pass --accept-unencrypted-disk (audited).",
+            err=True,
+        )
         return 3
     if problems:
-        typer.echo("WARNING: running on an UNENCRYPTED disk (--accept-unencrypted-disk). "
-                   "Anyone with the disk or a backup can read every space.", err=True)
+        typer.echo(
+            "WARNING: running on an UNENCRYPTED disk (--accept-unencrypted-disk). "
+            "Anyone with the disk or a backup can read every space.",
+            err=True,
+        )
         log.warning("server started with an unencrypted disk accepted")
     try:  # after the disk check: a private key is never made on a disk that is refused
         material = tls.ensure(root, cfg)
@@ -300,14 +352,18 @@ def serve(root: Path, *, accept_unencrypted_disk: bool = False, runner=None, sys
     guard = None
     if cfg.zero_egress:
         if cfg.cloud_model:
-            typer.echo("Refusing to start: zero_egress is on and team.yaml names a cloud model.",
-                       err=True)
+            typer.echo(
+                "Refusing to start: zero_egress is on and team.yaml names a cloud model.", err=True
+            )
             return 3
         for p in cfg.oidc:
             issuer = p.get("issuer", "") if isinstance(p, dict) else ""
             if not issuer_is_private(issuer):
-                typer.echo("Refusing to start: zero_egress is on and an OIDC issuer is outside "
-                           "the private network.", err=True)
+                typer.echo(
+                    "Refusing to start: zero_egress is on and an OIDC issuer is outside "
+                    "the private network.",
+                    err=True,
+                )
                 return 3
         guard = egress.guard()
     try:

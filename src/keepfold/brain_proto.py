@@ -66,6 +66,7 @@ class LazyLog:
 
     def warning(self, msg: str, *args) -> None:
         import logging
+
         logging.getLogger(self.name).warning(msg, *args)
 
 
@@ -93,6 +94,7 @@ def dist_version(name: str) -> str:
         except OSError:
             continue
     from importlib.metadata import version
+
     _VERSIONS[name] = version(name)
     return _VERSIONS[name]
 
@@ -133,8 +135,17 @@ def parse(raw: bytes) -> dict | None:
 
 # -- the server half (anyio) ----------------------------------------------------------------
 
-async def accept(stream, buf, key: bytes, *, v: int, challenge_s: float,
-                 on_auth: Callable[[], None], extra: dict | None = None) -> bool:
+
+async def accept(
+    stream,
+    buf,
+    key: bytes,
+    *,
+    v: int,
+    challenge_s: float,
+    on_auth: Callable[[], None],
+    extra: dict | None = None,
+) -> bool:
     """The server's steps 1-3 on `stream` (`buf` reads it). True once the client has proved the
     key and its ok is sent; `on_auth` runs just before that ok, so a caller can stop counting
     the socket as pre-auth. Everything else returns False with the refusal sent (or a silent
@@ -151,8 +162,12 @@ async def accept(stream, buf, key: bytes, *, v: int, challenge_s: float,
     if hello is None:
         return False
     n_c, got = hello.get("n"), hello.get("mac")
-    if not (isinstance(n_c, str) and HEX64.fullmatch(n_c) and isinstance(got, str)
-            and hmac.compare_digest(got.encode(), mac(key, "c", n_s, n_c).encode())):
+    if not (
+        isinstance(n_c, str)
+        and HEX64.fullmatch(n_c)
+        and isinstance(got, str)
+        and hmac.compare_digest(got.encode(), mac(key, "c", n_s, n_c).encode())
+    ):
         await stream.send(line({"ok": False, "why": "auth"}))
         return False
     if hello.get("v") != v:
@@ -174,6 +189,7 @@ async def read_op(buf, op_s: float) -> dict | None:
 
 # -- the client half (sync, stdlib) ---------------------------------------------------------
 
+
 def client_handshake(s, f, key: bytes, v: int) -> dict | None:
     """The client's steps 2-3 over socket `s` and its binary file `f`: the server's ok frame
     once its mac proves it holds `key`, else None (a stranger on a stale port, another key, a
@@ -185,7 +201,10 @@ def client_handshake(s, f, key: bytes, v: int) -> dict | None:
     n_c = secrets.token_hex(32)
     s.sendall(line({"v": v, "n": n_c, "mac": mac(key, "c", n_s, n_c)}))
     ok = json.loads(f.readline(HELLO_MAX))
-    if ok.get("ok") is True and isinstance(ok.get("mac"), str) and hmac.compare_digest(
-            ok["mac"].encode(), mac(key, "s", n_c, n_s).encode()):
+    if (
+        ok.get("ok") is True
+        and isinstance(ok.get("mac"), str)
+        and hmac.compare_digest(ok["mac"].encode(), mac(key, "s", n_c, n_s).encode())
+    ):
         return ok
     return None

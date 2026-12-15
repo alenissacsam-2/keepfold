@@ -52,7 +52,7 @@ def resolve(name: str):
 def literal(text: str):
     try:
         return ast.literal_eval(text)
-    except (ValueError, SyntaxError):
+    except ValueError, SyntaxError:
         return text
 
 
@@ -60,15 +60,18 @@ def relabel(path: Path, tag: str) -> int:
     rows = [json.loads(line) for line in path.read_text("utf-8").splitlines() if line.strip()]
     for r in rows:
         r["system"] = f"keepfold-{tag}"
-    path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
-                    encoding="utf-8", newline="\n")
+    path.write_text(
+        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
+        encoding="utf-8",
+        newline="\n",
+    )
     return len(rows)
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     cut = argv.index("--") if "--" in argv else len(argv)
-    mine, rest = argv[:cut], argv[cut + 1:]
+    mine, rest = argv[:cut], argv[cut + 1 :]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--tag", required=True, help="system label becomes keepfold-<tag>")
     ap.add_argument("--set", action="append", default=[], metavar="NAME=VALUE")

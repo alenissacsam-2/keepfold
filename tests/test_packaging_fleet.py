@@ -1,4 +1,5 @@
 """The fleet install files (MSI, Jamf, apt) parse and keep their invariants. Offline."""
+
 import plistlib
 import re
 import xml.etree.ElementTree as ET
@@ -29,8 +30,14 @@ def test_scripts_exist_with_shebang_or_are_cmd():
     for rel in ("macos/build_pkg.sh", "linux/apt/build_repo.sh"):
         text = (PKG / rel).read_text(encoding="utf-8")
         assert text.startswith("#!/"), rel
-    for rel in ("windows/install.cmd", "windows/uninstall.cmd", "windows/build_msi.ps1",
-                "windows/INTUNE.md", "macos/JAMF.md", "linux/apt/README.md"):
+    for rel in (
+        "windows/install.cmd",
+        "windows/uninstall.cmd",
+        "windows/build_msi.ps1",
+        "windows/INTUNE.md",
+        "macos/JAMF.md",
+        "linux/apt/README.md",
+    ):
         assert (PKG / rel).is_file(), rel
 
 

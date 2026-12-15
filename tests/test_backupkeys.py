@@ -32,7 +32,8 @@ PW = "correct horse battery staple"
 NEW_PW = "a different long passphrase!"
 CANARY = "canary-passphrase-ZQ7-do-not-leak"
 MESSAGES = {
-    "A passphrase cannot be empty.", "A passphrase must be valid text.",
+    "A passphrase cannot be empty.",
+    "A passphrase must be valid text.",
     "A passphrase needs at least 14 characters.",
     "A passphrase needs at least 6 different characters.",
     "A passphrase can be at most 1024 bytes.",
@@ -69,11 +70,16 @@ def code(fn, *a, **k) -> VaultError:
 
 def portable(made, data=DATA):
     pub, _, sealed = made
-    return seal_bytes(data, bk.recipients_for(Mode.PORTABLE, recovery=X25519Recipient.parse(pub),
-                                              sealed_identity=sealed))
+    return seal_bytes(
+        data,
+        bk.recipients_for(
+            Mode.PORTABLE, recovery=X25519Recipient.parse(pub), sealed_identity=sealed
+        ),
+    )
 
 
 # ---- passphrase ------------------------------------------------------------------------------
+
 
 def test_rules():
     assert code(bk.validate_passphrase, "abcdefghijklm").code == "invalid_argument"  # 13 chars
@@ -141,8 +147,12 @@ def test_canary_never_leaks(folder, caplog):
     grab(bk.change_passphrase, CANARY + "x", NEW_PW, folder=folder)
     grab(bk.change_passphrase, CANARY, CANARY[:8], folder=folder)
     sealed = (folder / bk.IDENTITY_FILE).read_bytes()
-    blob = seal_bytes(DATA, bk.recipients_for(Mode.PORTABLE, recovery=X25519Recipient.parse(pub),
-                                              sealed_identity=sealed))
+    blob = seal_bytes(
+        DATA,
+        bk.recipients_for(
+            Mode.PORTABLE, recovery=X25519Recipient.parse(pub), sealed_identity=sealed
+        ),
+    )
     grab(open_bytes, blob, bk.identities(passphrase=CANARY + "x"))
     credstore.delete(bk.CRED_NAME)
     grab(open_bytes, blob, bk.identities(passphrase=CANARY + "x", folder=folder))
@@ -155,14 +165,17 @@ def test_canary_never_leaks(folder, caplog):
 
 # ---- setup, check, identities ------------------------------------------------------------------
 
+
 def test_setup(folder):
     pub, secret = bk.setup(PW, folder=folder)
     assert pub.startswith("age1") and secret.startswith("AGE-SECRET-KEY-1")
     assert credstore.is_file() and credstore.get(bk.CRED_NAME) == secret.encode()
     assert taint.config()["backup"]["recovery"] == pub
     # a standard scrypt age file: seal.py's own scrypt identity and the passphrase open it
-    assert open_bytes((folder / bk.IDENTITY_FILE).read_bytes(), [ScryptIdentity(PW)]) == \
-        secret.encode()
+    assert (
+        open_bytes((folder / bk.IDENTITY_FILE).read_bytes(), [ScryptIdentity(PW)])
+        == secret.encode()
+    )
     assert str(X25519Identity.parse(secret).recipient()) == pub
     e = code(bk.setup, NEW_PW, folder=folder)  # never replaces a recovery key
     assert e.code == "backup_key_exists"
@@ -200,8 +213,10 @@ def test_portable_opens_with_key_or_passphrase(made, folder):
     assert open_bytes(blob, bk.identities(passphrase=PW)) == DATA  # keepfold-identity stanza only
     assert open_bytes(blob, bk.identities(passphrase=PW, folder=folder)) == DATA  # the file route
     assert code(open_bytes, blob, bk.identities(passphrase=NEW_PW)).code == "sealed_wrong_key"
-    assert code(open_bytes, blob, bk.identities(passphrase=NEW_PW, folder=folder)).code == \
-        "sealed_wrong_key"
+    assert (
+        code(open_bytes, blob, bk.identities(passphrase=NEW_PW, folder=folder)).code
+        == "sealed_wrong_key"
+    )
     assert code(open_bytes, blob, []).code == "sealed_no_key"
 
 
@@ -239,8 +254,9 @@ def test_change_passphrase_and_rekey(made, folder):
     assert code(open_bytes, before, bk.identities(passphrase=NEW_PW)).code == "sealed_wrong_key"
 
     new_sealed = (folder / bk.IDENTITY_FILE).read_bytes()
-    bk.rekey_header(tmp_file, bk.identities(recovery_key=secret), X25519Recipient.parse(pub),
-                    new_sealed)
+    bk.rekey_header(
+        tmp_file, bk.identities(recovery_key=secret), X25519Recipient.parse(pub), new_sealed
+    )
     after = tmp_file.read_bytes()
     assert open_bytes(after, bk.identities(passphrase=NEW_PW)) == payload
     assert code(open_bytes, after, bk.identities(passphrase=PW)).code == "sealed_wrong_key"
@@ -258,16 +274,22 @@ def test_rekey_refusals(made, folder):
     e = code(bk.rekey_header, p, [], X25519Recipient.parse(pub), sealed)
     assert e.code == "sealed_no_key"
     plain = folder / "k.age"  # shreddable file has no passphrase stanza
-    ring = Keyring.load(folder / "r.age", None, identities=[X25519Identity.parse(secret)],
-                        recipients=[X25519Recipient.parse(pub)])
+    ring = Keyring.load(
+        folder / "r.age",
+        None,
+        identities=[X25519Identity.parse(secret)],
+        recipients=[X25519Recipient.parse(pub)],
+    )
     kid, key = ring.add(["s1"])
     plain.write_bytes(seal_bytes(DATA, bk.recipients_for(Mode.SHREDDABLE, keyring_key=(kid, key))))
-    e = code(bk.rekey_header, plain, bk.keyring_identities(ring), X25519Recipient.parse(pub),
-             sealed)
+    e = code(
+        bk.rekey_header, plain, bk.keyring_identities(ring), X25519Recipient.parse(pub), sealed
+    )
     assert e.code == "invalid_argument"
 
 
 # ---- modes -----------------------------------------------------------------------------------
+
 
 def test_mixed_modes_refused_before_any_byte(made, tmp_path):
     pub, _, sealed = made
@@ -282,8 +304,12 @@ def test_mixed_modes_refused_before_any_byte(made, tmp_path):
         dict(mode=Mode.PORTABLE, recovery=rec, sealed_identity=sealed, keyring_key=key),
         dict(mode=Mode.PORTABLE, recovery=rec, sealed_identity=sealed, subject_key=key),
         dict(mode=Mode.PORTABLE),
-        dict(mode=Mode.PORTABLE | Mode.SHREDDABLE, recovery=rec, sealed_identity=sealed,
-             keyring_key=key),
+        dict(
+            mode=Mode.PORTABLE | Mode.SHREDDABLE,
+            recovery=rec,
+            sealed_identity=sealed,
+            keyring_key=key,
+        ),
         dict(mode=Mode(0)),
     ]
     out = tmp_path / "f.zip.age"
@@ -298,17 +324,24 @@ def test_recipients_validate_keys():
     assert code(bk.KeyringRecipient, "XYZ", os.urandom(32)).code == "invalid_argument"
     assert code(bk.KeyringRecipient, bk.new_kid(), b"short").code == "invalid_argument"
     assert code(bk.SubjectRecipient, bk.new_kid(), b"short").code == "invalid_argument"
-    assert code(bk.IdentityRecipient, X25519Identity.generate().recipient(), b"junk").code == \
-        "invalid_argument"
+    assert (
+        code(bk.IdentityRecipient, X25519Identity.generate().recipient(), b"junk").code
+        == "invalid_argument"
+    )
 
 
 # ---- keyring ---------------------------------------------------------------------------------
 
+
 @pytest.fixture
 def ring_parts(tmp_path):
     ident = X25519Identity.generate()
-    return dict(live=tmp_path / "keys" / "live.age", escrow=tmp_path / "bak" / "keyring.age",
-                identities=[ident], recipients=[ident.recipient()])
+    return dict(
+        live=tmp_path / "keys" / "live.age",
+        escrow=tmp_path / "bak" / "keyring.age",
+        identities=[ident],
+        recipients=[ident.recipient()],
+    )
 
 
 def load(parts, **over):
@@ -347,14 +380,18 @@ def test_shred_both_copies_and_open_errors(ring_parts):
     assert open_bytes(f_gone, ids) == DATA
     assert r.shred([gone, "0" * 16], lambda c: False, "x") == [gone]
     for p in ("live", "escrow"):
-        r2 = load(ring_parts, live=ring_parts["live"] if p == "live" else tmp_missing(ring_parts),
-                  escrow=ring_parts["escrow"] if p == "escrow" else None)
+        r2 = load(
+            ring_parts,
+            live=ring_parts["live"] if p == "live" else tmp_missing(ring_parts),
+            escrow=ring_parts["escrow"] if p == "escrow" else None,
+        )
         assert r2.kids() == [keep] and r2.shredded == {gone: date.today().isoformat()}
     e = code(open_bytes, f_gone, ids)
     assert e.code == "sealed_shredded" and date.today().isoformat() in str(e)
     assert open_bytes(f_keep, ids) == DATA
-    other = bk.keyring_identities(load(ring_parts, live=ring_parts["live"].with_name("n.age"),
-                                       escrow=None))
+    other = bk.keyring_identities(
+        load(ring_parts, live=ring_parts["live"].with_name("n.age"), escrow=None)
+    )
     e = code(open_bytes, f_keep, other)
     assert e.code == "sealed_needs_keyring"
 
@@ -415,16 +452,17 @@ def test_crash_between_copies(ring_parts):
 def test_failed_live_write_keeps_old_state(ring_parts):
     r = load(ring_parts)
     r.add(["a"])
-    with mock.patch.object(Keyring, "_write", staticmethod(mock.Mock(side_effect=OSError))), \
-            pytest.raises(OSError):
+    with (
+        mock.patch.object(Keyring, "_write", staticmethod(mock.Mock(side_effect=OSError))),
+        pytest.raises(OSError),
+    ):
         r.add(["b"])
     assert len(r.kids()) == 1 and r.gen == 1  # the key the caller never got is not recorded
 
 
 def test_wrong_identity_cannot_load(ring_parts):
     load(ring_parts).add(["a"])
-    assert code(load, ring_parts, identities=[X25519Identity.generate()]).code == \
-        "sealed_wrong_key"
+    assert code(load, ring_parts, identities=[X25519Identity.generate()]).code == "sealed_wrong_key"
 
 
 def test_subject_key(ring_parts):
@@ -444,6 +482,7 @@ def test_subject_key(ring_parts):
 
 
 # ---- KMS -------------------------------------------------------------------------------------
+
 
 class FakeKms:
     provider = "fake"
@@ -488,8 +527,12 @@ def test_kms_fake_adapter_round_trip(made):
     with mock.patch.object(bk, "entry_points", return_value=[ep]):
         assert isinstance(bk.kms("fake"), FakeKms)
         pub, secret, sealed = made
-        rcp = bk.recipients_for(Mode.PORTABLE, recovery=X25519Recipient.parse(pub),
-                                sealed_identity=sealed, extra=[KmsRecipient(FakeKms())])
+        rcp = bk.recipients_for(
+            Mode.PORTABLE,
+            recovery=X25519Recipient.parse(pub),
+            sealed_identity=sealed,
+            extra=[KmsRecipient(FakeKms())],
+        )
         blob = seal_bytes(DATA, rcp)
         assert open_bytes(blob, [KmsIdentity()]) == DATA  # the KMS alone
         assert open_bytes(blob, [X25519Identity.parse(secret)]) == DATA  # or the recovery key
@@ -498,6 +541,7 @@ def test_kms_fake_adapter_round_trip(made):
 
 
 # ---- properties ------------------------------------------------------------------------------
+
 
 @given(st.text(max_size=1500))
 def test_prop_validate_is_nfc_stable_and_rule_exact(p):
@@ -512,8 +556,11 @@ def test_prop_validate_is_nfc_stable_and_rule_exact(p):
 
 
 @settings(max_examples=40, deadline=None)
-@given(st.binary(min_size=16, max_size=16), st.binary(min_size=32, max_size=32),
-       st.sampled_from([bk.KeyringRecipient, bk.SubjectRecipient]))
+@given(
+    st.binary(min_size=16, max_size=16),
+    st.binary(min_size=32, max_size=32),
+    st.sampled_from([bk.KeyringRecipient, bk.SubjectRecipient]),
+)
 def test_prop_stanza_round_trip(fk, key, cls):
     kid = bk.new_kid()
     ring = mock.Mock()
@@ -532,8 +579,9 @@ def test_prop_keyring_model(ops):
     ident = X25519Identity.generate()
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMP")) as d:
         d = Path(d)
-        parts = dict(live=d / "l.age", escrow=d / "e.age", identities=[ident],
-                     recipients=[ident.recipient()])
+        parts = dict(
+            live=d / "l.age", escrow=d / "e.age", identities=[ident], recipients=[ident.recipient()]
+        )
         r = Keyring.load(**parts)
         live: dict[str, bytes] = {}
         gone: set[str] = set()

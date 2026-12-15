@@ -54,8 +54,11 @@ def rebuild(vault: Vault, vectors: bool = False) -> dict:
     _unlink(root / SNAPSHOT)  # a rebuild comes from the pages, never from an older cache
     store.rebuild("full")  # the file deleted, an empty one made
     if store.count(open_only=False):  # on Windows another process holding the file keeps it
-        raise VaultError("vault_locked", "Another program holds the search index open. Close "
-                         "Keepfold's other windows and your AI apps, then run this again.")
+        raise VaultError(
+            "vault_locked",
+            "Another program holds the search index open. Close "
+            "Keepfold's other windows and your AI apps, then run this again.",
+        )
     store.catalog = cat = Catalog.load(vault)
     store.sync(cat)
     out = {"pages": store.count(), "graph": graph.fill(store)}  # the name keys, filled whole
@@ -72,8 +75,11 @@ def _rebuild_vectors(vault: Vault) -> int:
     d = vault.root / VECTOR_DIR
     for p in semantic.stores(vault.root):
         with closing(vecstore.connect(p, create=False)) as con:
-            row = con.execute("SELECT dim FROM mat").fetchone() if con.execute(
-                "SELECT 1 FROM sqlite_master WHERE name = 'mat'").fetchone() else None
+            row = (
+                con.execute("SELECT dim FROM mat").fetchone()
+                if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'mat'").fetchone()
+                else None
+            )
         for f in [*d.glob(f"{p.stem}-*{vecmap.SUFFIX}"), *d.glob(f"{p.stem}-*.f16")]:
             vecmap._unlink(f)  # one a program maps stays (doctor lists it); sync copes
         if row:

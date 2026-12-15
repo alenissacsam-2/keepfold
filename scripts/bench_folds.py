@@ -46,8 +46,14 @@ def build(root: Path, total: int) -> None:
     shutil.copytree(TESTS / "fixtures" / "vault_mini", root)
     rnd = random.Random(7)
     start = datetime(2024, 12, 2, tzinfo=UTC)
-    mix = ([("log", "touch")] * 47 + [("ask", None)] * 12 + [("grade", None)] * 12
-           + [("log", "chat_saved")] * 10 + [("log", "change")] * 15 + [("taught", None)] * 4)
+    mix = (
+        [("log", "touch")] * 47
+        + [("ask", None)] * 12
+        + [("grade", None)] * 12
+        + [("log", "chat_saved")] * 10
+        + [("log", "change")] * 15
+        + [("taught", None)] * 4
+    )
     sessions = [f"s_01J{i:023d}" for i in range(20)]
     files: dict[tuple[str, str], list[bytes]] = {}
     asks: list[str] = []
@@ -55,16 +61,26 @@ def build(root: Path, total: int) -> None:
         t = start + timedelta(seconds=i * (730 * 86400) // total)
         kind, pk = rnd.choice(mix)
         eid = f"01JD{i:022d}"
-        e = {"id": eid, "key": eid, "ts": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
-             "day": t.date().isoformat(), "session": sessions[i % 20], "kind": kind,
-             "source": "self", "schema": 1}
+        e = {
+            "id": eid,
+            "key": eid,
+            "ts": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "day": t.date().isoformat(),
+            "session": sessions[i % 20],
+            "kind": kind,
+            "source": "self",
+            "schema": 1,
+        }
         obj = f"concept:c{rnd.randrange(300)}"
         if kind == "ask":
             e |= {"object": obj, "question": f"question {i} about {obj}?", "item_type": "recall"}
             asks.append(eid)
         elif kind == "grade":
-            e |= {"verdict": rnd.choice(["correct", "correct", "partial", "wrong"]),
-                  "confidence": rnd.randrange(1, 5), "hints": rnd.randrange(3)}
+            e |= {
+                "verdict": rnd.choice(["correct", "correct", "partial", "wrong"]),
+                "confidence": rnd.randrange(1, 5),
+                "hints": rnd.randrange(3),
+            }
             if asks and rnd.random() < 0.6:
                 e["ref"] = asks[-1 - rnd.randrange(min(len(asks), 50))]
             else:
@@ -74,7 +90,8 @@ def build(root: Path, total: int) -> None:
         else:
             e["payload"] = {"kind": pk, "text": "x" * 60}
         files.setdefault((f"{t:%Y/%m}", e["session"]), []).append(
-            (json.dumps(e, separators=(",", ":")) + "\n").encode())
+            (json.dumps(e, separators=(",", ":")) + "\n").encode()
+        )
     for (month, session), lines in files.items():
         p = root / "events" / month / f"{session}.jsonl"
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -91,9 +108,13 @@ def child(root: Path) -> None:
     out = levels._folded(Vault(root), TODAY)
     dt = time.perf_counter() - t0
     from keepfold import events
+
     built = bool(events._BUILDS)
-    print(json.dumps({"cold_s": dt, "concepts": len(out[0]), "view_built": built,
-                      "warm": bool(foldcache._C)}))
+    print(
+        json.dumps(
+            {"cold_s": dt, "concepts": len(out[0]), "view_built": built, "warm": bool(foldcache._C)}
+        )
+    )
     del EventLog
 
 
@@ -129,26 +150,45 @@ def main() -> None:
         print(f"view parsed in {time.perf_counter() - t:.1f} s ({view.n:,} events)")
         foldcache.persist(True)
         t = time.perf_counter()
-        folded = foldcache.get(view, levels.SPEC, levels._Ctx(view, levels.problem_concepts(vault),
-                                                              frozenset()), TODAY, vault)
-        print(f"full fold (with its checkpoints) in {time.perf_counter() - t:.1f} s, "
-              f"{len(folded[0])} concepts")
+        folded = foldcache.get(
+            view,
+            levels.SPEC,
+            levels._Ctx(view, levels.problem_concepts(vault), frozenset()),
+            TODAY,
+            vault,
+        )
+        print(
+            f"full fold (with its checkpoints) in {time.perf_counter() - t:.1f} s, "
+            f"{len(folded[0])} concepts"
+        )
         t = time.perf_counter()
         wrote = foldcache.flush()
         write_s = time.perf_counter() - t
         slot = foldcache.slots(vault, "levels")[0]
         raw = len(foldcache.zlib.decompress(slot.read_bytes()))
-        print(f"slot write ({wrote} slot): {write_s:.2f} s; file "
-              f"{slot.stat().st_size / 1e6:.2f} MB (decompressed {raw / 1e6:.1f} MB)")
-        EventLog(vault).append(session="cli", kind="log", source="self",
-                               fields={"payload": {"kind": "touch"}},
-                               now=datetime(2026, 12, 8, 9, tzinfo=UTC))
+        print(
+            f"slot write ({wrote} slot): {write_s:.2f} s; file "
+            f"{slot.stat().st_size / 1e6:.2f} MB (decompressed {raw / 1e6:.1f} MB)"
+        )
+        EventLog(vault).append(
+            session="cli",
+            kind="log",
+            source="self",
+            fields={"payload": {"kind": "touch"}},
+            now=datetime(2026, 12, 8, 9, tzinfo=UTC),
+        )
         foldcache.persist(False)
-        out = subprocess.run([sys.executable, __file__, "--child", str(root), "--tmp", str(tmp)],
-                             capture_output=True, text=True, check=True).stdout.strip()
+        out = subprocess.run(
+            [sys.executable, __file__, "--child", str(root), "--tmp", str(tmp)],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
         got = json.loads(out.splitlines()[-1])
-        print(f"levels cold from disk + 1-event tail: {got['cold_s']:.2f} s "
-              f"(view built: {got['view_built']}, concepts {got['concepts']})")
+        print(
+            f"levels cold from disk + 1-event tail: {got['cold_s']:.2f} s "
+            f"(view built: {got['view_built']}, concepts {got['concepts']})"
+        )
         ok = got["cold_s"] < 1 and write_s < 1 and not got["view_built"]
         print("GATES:", "pass (cold < 1 s, write < 1 s)" if ok else "FAIL")
     finally:

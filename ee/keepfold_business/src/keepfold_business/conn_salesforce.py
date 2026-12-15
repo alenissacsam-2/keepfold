@@ -72,22 +72,37 @@ USER_RE = re.compile(r"[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,200}")
 LIT_RE = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z")  # a SOQL dateTime literal
 NEXT_RE = re.compile(r"/services/data/v\d+\.\d/(tooling/)?query/[A-Za-z0-9\-]{10,64}")
 
-SOBJ = {"opp": "Opportunity", "case": "Case", "note": "Note", "cnote": "ContentNote",
-        "email": "EmailMessage"}
-FIELDS = {"opp": ("StageName", "CloseDate", "NextStep", "Description"),  # the fields with FLS
-          "case": ("Subject", "Status", "Description")}
-COLS = {"opp": "Id, Name, StageName, CloseDate, NextStep, Description, SystemModstamp",
-        "case": "Id, CaseNumber, Subject, Status, Description, SystemModstamp",
-        "cc": "Id, ParentId, SystemModstamp",
-        "note": "Id, ParentId, Title, Body, IsPrivate, SystemModstamp",
-        "cnote": "Id, Title, SystemModstamp",
-        "email": "Id, ParentId, Subject, TextBody, FromName, MessageDate, SystemModstamp"}
+SOBJ = {
+    "opp": "Opportunity",
+    "case": "Case",
+    "note": "Note",
+    "cnote": "ContentNote",
+    "email": "EmailMessage",
+}
+FIELDS = {
+    "opp": ("StageName", "CloseDate", "NextStep", "Description"),  # the fields with FLS
+    "case": ("Subject", "Status", "Description"),
+}
+COLS = {
+    "opp": "Id, Name, StageName, CloseDate, NextStep, Description, SystemModstamp",
+    "case": "Id, CaseNumber, Subject, Status, Description, SystemModstamp",
+    "cc": "Id, ParentId, SystemModstamp",
+    "note": "Id, ParentId, Title, Body, IsPrivate, SystemModstamp",
+    "cnote": "Id, Title, SystemModstamp",
+    "email": "Id, ParentId, Subject, TextBody, FromName, MessageDate, SystemModstamp",
+}
 TABLE = {**SOBJ, "cc": "CaseComment"}
 STREAMS = ("opp", "case", "cc", "note", "cnote", "email", "del")
 DELETABLE = ("opp", "case", "note", "cnote", "email")
 # a restriction rule on one of these entities stops this kind (a comment hangs on its Case)
-BLOCKS = {"Opportunity": "opp", "Case": "case", "CaseComment": "case", "Note": "note",
-          "ContentNote": "cnote", "EmailMessage": "email"}
+BLOCKS = {
+    "Opportunity": "opp",
+    "Case": "case",
+    "CaseComment": "case",
+    "Note": "note",
+    "ContentNote": "cnote",
+    "EmailMessage": "email",
+}
 
 
 def _utcnow() -> datetime:
@@ -121,11 +136,20 @@ def check(rest: dict) -> dict:
     if not isinstance(user, str) or not USER_RE.fullmatch(user):
         raise ValueError("username must be the integration user's username")
     objs = rest.get("objects", ["opportunity", "case"])
-    if (not isinstance(objs, list) or not objs or not all(isinstance(o, str) for o in objs)
-            or not set(objs) <= {"opportunity", "case"}):
+    if (
+        not isinstance(objs, list)
+        or not objs
+        or not all(isinstance(o, str) for o in objs)
+        or not set(objs) <= {"opportunity", "case"}
+    ):
         raise ValueError("objects is a list of opportunity and case")
-    out = {"host": host, "login_host": login, "client_id": client, "username": user,
-           "objects": sorted(set(objs))}
+    out = {
+        "host": host,
+        "login_host": login,
+        "client_id": client,
+        "username": user,
+        "objects": sorted(set(objs)),
+    }
     for key, default in (("notes", True), ("emails", False)):
         v = rest.get(key, default)
         if not isinstance(v, bool):
@@ -141,13 +165,17 @@ def make(cfg: dict) -> Salesforce:
 
 # ---- the integration user's key ------------------------------------------------------------------
 
+
 def _load_key(secret: bytes) -> rsa.RSAPrivateKey:
     """The connected app's RSA key from PEM or DER. A reason word on any failure, never key text."""
     try:
-        load = (serialization.load_pem_private_key if secret.lstrip().startswith(b"-----")
-                else serialization.load_der_private_key)
+        load = (
+            serialization.load_pem_private_key
+            if secret.lstrip().startswith(b"-----")
+            else serialization.load_der_private_key
+        )
         key = load(secret, password=None)
-    except (ValueError, TypeError, UnsupportedAlgorithm):
+    except ValueError, TypeError, UnsupportedAlgorithm:
         raise Denied("bad_credential") from None
     if not isinstance(key, rsa.RSAPrivateKey) or key.key_size < 2048:
         raise Denied("bad_credential")
@@ -155,6 +183,7 @@ def _load_key(secret: bytes) -> rsa.RSAPrivateKey:
 
 
 # ---- small parsers -------------------------------------------------------------------------------
+
 
 def _json(raw: bytes):
     try:
@@ -166,7 +195,7 @@ def _json(raw: bytes):
 def _ts(s) -> datetime | None:
     try:
         t = datetime.fromisoformat(s)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return None
     return t.astimezone(UTC) if t.tzinfo else None
 
@@ -195,7 +224,7 @@ def _quoted(ids) -> str:
 
 def _chunks(seq, n):
     seq = list(seq)
-    return [seq[i:i + n] for i in range(0, len(seq), n)]
+    return [seq[i : i + n] for i in range(0, len(seq), n)]
 
 
 def _html(raw: bytes) -> str:
@@ -220,11 +249,14 @@ def _cursor(raw) -> dict:
         d = {}
     d = d if isinstance(d, dict) else {}
     s = d.get("s") if isinstance(d.get("s"), dict) else {}
-    return {"p": d["p"] if isinstance(d.get("p"), int) else 0,
-            "s": {k: v for k, v in s.items() if k in STREAMS and isinstance(v, dict)}}
+    return {
+        "p": d["p"] if isinstance(d.get("p"), int) else 0,
+        "s": {k: v for k, v in s.items() if k in STREAMS and isinstance(v, dict)},
+    }
 
 
 # ---- the connector -------------------------------------------------------------------------------
+
 
 class Salesforce:
     kind = "salesforce"
@@ -233,8 +265,10 @@ class Salesforce:
         self.cid = cfg["cid"]
         self.host, self.login_host = cfg["host"], cfg.get("login_host", LOGIN_HOSTS[0])
         self.client_id, self.username = cfg["client_id"], cfg["username"]
-        self.objs = {"opp" if o == "opportunity" else "case"
-                     for o in cfg.get("objects", ["opportunity", "case"])}
+        self.objs = {
+            "opp" if o == "opportunity" else "case"
+            for o in cfg.get("objects", ["opportunity", "case"])
+        }
         self.notes, self.emails = cfg.get("notes", True), cfg.get("emails", False)
         self.max_records = cfg.get("max_records", 5000)
         self.base = f"https://{self.host}/services/data/{API}"
@@ -260,12 +294,22 @@ class Salesforce:
         """A token for this turn (never kept). The answer's `instance_url` must be this config's
         `host`: a token for another org is refused before any request is made with it."""
         iat = int(_now(http).timestamp())
-        signed = jwt.encode({"iss": self.client_id, "sub": self.username,
-                             "aud": f"https://{self.login_host}", "exp": iat + JWT_LIFE},
-                            _load_key(secret), algorithm="RS256")
-        _, _, raw = http(f"https://{self.login_host}/services/oauth2/token", method="POST",
-                         headers={"Content-Type": "application/x-www-form-urlencoded"},
-                         body=urlencode({"grant_type": GRANT, "assertion": signed}).encode())
+        signed = jwt.encode(
+            {
+                "iss": self.client_id,
+                "sub": self.username,
+                "aud": f"https://{self.login_host}",
+                "exp": iat + JWT_LIFE,
+            },
+            _load_key(secret),
+            algorithm="RS256",
+        )
+        _, _, raw = http(
+            f"https://{self.login_host}/services/oauth2/token",
+            method="POST",
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            body=urlencode({"grant_type": GRANT, "assertion": signed}).encode(),
+        )
         d = _json(raw)
         d = d if isinstance(d, dict) else {}
         token, inst = d.get("access_token"), d.get("instance_url")
@@ -285,8 +329,9 @@ class Salesforce:
         except ValueError:
             return False
         rows = rows if isinstance(rows, list) else [rows]
-        return any(isinstance(r, dict) and r.get("errorCode") == "REQUEST_LIMIT_EXCEEDED"
-                   for r in rows)
+        return any(
+            isinstance(r, dict) and r.get("errorCode") == "REQUEST_LIMIT_EXCEEDED" for r in rows
+        )
 
     def _call(self, http, url: str, **kw):
         try:
@@ -323,27 +368,34 @@ class Salesforce:
         _, _, raw = self._call(http, f"{self.base}/limits")
         d = _json(raw)
         daily = d.get("DailyApiRequests") if isinstance(d, dict) else None
-        mx, left = (daily.get("Max"), daily.get("Remaining")) if isinstance(daily, dict) \
-            else (None, None)
+        mx, left = (
+            (daily.get("Max"), daily.get("Remaining")) if isinstance(daily, dict) else (None, None)
+        )
         if not all(isinstance(x, int) and not isinstance(x, bool) and x >= 0 for x in (mx, left)):
             raise SyncError("bad_answer")
         if mx and left < mx * QUOTA_FLOOR:
             raise RateLimited(_now(http) + QUOTA_PAUSE)
         try:
             rules = self._soql(
-                http, "SELECT Id, TargetEntity, EnforcementType FROM RestrictionRule", tooling=True)
-        except (Denied, NotFound):
+                http, "SELECT Id, TargetEntity, EnforcementType FROM RestrictionRule", tooling=True
+            )
+        except Denied, NotFound:
             raise Denied("rules_unreadable") from None
-        self.objs -= {BLOCKS[r.get("TargetEntity")] for r in rules
-                      if r.get("TargetEntity") in BLOCKS}
+        self.objs -= {
+            BLOCKS[r.get("TargetEntity")] for r in rules if r.get("TargetEntity") in BLOCKS
+        }
         self._checked = True
 
     def _on(self, stream: str) -> bool:
-        return {"opp": "opp" in self.objs, "case": "case" in self.objs, "cc": "case" in self.objs,
-                "note": self.notes and bool(self.objs),
-                "cnote": self.notes and bool(self.objs),
-                "email": self.emails and "case" in self.objs,
-                "del": bool(self.objs)}[stream]
+        return {
+            "opp": "opp" in self.objs,
+            "case": "case" in self.objs,
+            "cc": "case" in self.objs,
+            "note": self.notes and bool(self.objs),
+            "cnote": self.notes and bool(self.objs),
+            "email": self.emails and "case" in self.objs,
+            "del": bool(self.objs),
+        }[stream]
 
     # -- the mirrored set
 
@@ -362,22 +414,29 @@ class Salesforce:
                     by_id[i] = f"{kind}:{i}"
         if self._on("note"):
             types = _quoted(sorted(SOBJ[k] for k in self.objs))
-            rows = self._soql(http, "SELECT Id, ParentId, SystemModstamp FROM Note WHERE "
-                                    f"IsPrivate = false AND Parent.Type IN ({types}) {newest}")
+            rows = self._soql(
+                http,
+                "SELECT Id, ParentId, SystemModstamp FROM Note WHERE "
+                f"IsPrivate = false AND Parent.Type IN ({types}) {newest}",
+            )
             self._activity(idx, by_id, "note", rows, lambda r: [r.get("ParentId")])
             rows = self._soql(http, f"SELECT Id, SystemModstamp FROM ContentNote {newest}")
             links: dict[str, list] = {}
             for chunk in _chunks((i for r in rows if (i := _id(r.get("Id")))), URA_CHUNK):
-                for r in self._soql(http, "SELECT ContentDocumentId, LinkedEntityId FROM "
-                                          "ContentDocumentLink WHERE ContentDocumentId IN "
-                                          f"({_quoted(chunk)})"):
+                for r in self._soql(
+                    http,
+                    "SELECT ContentDocumentId, LinkedEntityId FROM "
+                    "ContentDocumentLink WHERE ContentDocumentId IN "
+                    f"({_quoted(chunk)})",
+                ):
                     links.setdefault(_text(r.get("ContentDocumentId")), []).append(
-                        r.get("LinkedEntityId"))
-            self._activity(idx, by_id, "cnote", rows,
-                           lambda r: links.get(_text(r.get("Id")), []))
+                        r.get("LinkedEntityId")
+                    )
+            self._activity(idx, by_id, "cnote", rows, lambda r: links.get(_text(r.get("Id")), []))
         if self._on("email"):
             rows = self._soql(
-                http, f"SELECT Id, ParentId, SystemModstamp FROM EmailMessage {newest}")
+                http, f"SELECT Id, ParentId, SystemModstamp FROM EmailMessage {newest}"
+            )
             self._activity(idx, by_id, "email", rows, lambda r: [r.get("ParentId")], only="case")
         self._idx = idx
         return idx
@@ -386,8 +445,15 @@ class Salesforce:
     def _activity(idx, by_id, kind, rows, parents, only: str | None = None) -> None:
         for r in rows:
             i, t = _id(r.get("Id")), _ts(r.get("SystemModstamp"))
-            ps = sorted({by_id[p] for p in parents(r) if isinstance(p, str) and p in by_id
-                         and (only is None or by_id[p].startswith(only + ":"))})
+            ps = sorted(
+                {
+                    by_id[p]
+                    for p in parents(r)
+                    if isinstance(p, str)
+                    and p in by_id
+                    and (only is None or by_id[p].startswith(only + ":"))
+                }
+            )
             if i and t and ps:  # no verified mirrored parent: not mirrored at all (Y5)
                 idx[f"{kind}:{i}"] = Rec(kind, i, t, tuple(ps))
 
@@ -405,8 +471,11 @@ class Salesforce:
         """Active Standard users by id: a portal, community, guest or integration user is never a
         reader, and a mapped user who turns inactive drops out at the next ACL pass."""
         if self._active_users is None:
-            rows = self._soql(http, "SELECT Id, Username, Email, FederationIdentifier FROM User "
-                                    "WHERE IsActive = true AND UserType = 'Standard'")
+            rows = self._soql(
+                http,
+                "SELECT Id, Username, Email, FederationIdentifier FROM User "
+                "WHERE IsActive = true AND UserType = 'Standard'",
+            )
             self._active_users = {i: r for r in rows if (i := _id(r.get("Id")))}
         return self._active_users
 
@@ -419,9 +488,12 @@ class Salesforce:
         if self._asg is None:
             self._asg = {u: set() for u in users}
             for chunk in _chunks(users, 100):
-                for r in self._soql(http, "SELECT AssigneeId, PermissionSetId, "
-                                          "PermissionSetGroupId FROM PermissionSetAssignment "
-                                          f"WHERE AssigneeId IN ({_quoted(chunk)})"):
+                for r in self._soql(
+                    http,
+                    "SELECT AssigneeId, PermissionSetId, "
+                    "PermissionSetGroupId FROM PermissionSetAssignment "
+                    f"WHERE AssigneeId IN ({_quoted(chunk)})",
+                ):
                     u, ps = r.get("AssigneeId"), _id(r.get("PermissionSetId"))
                     if u in self._asg and ps and r.get("PermissionSetGroupId") is None:
                         self._asg[u].add(ps)
@@ -432,18 +504,30 @@ class Salesforce:
         if kind not in self._fls_memo:
             sobj, users = SOBJ[kind], self._mapped_users(http)
             asg = self._assignments(http, users)
-            obj_ps = {r.get("ParentId") for r in self._soql(
-                http, "SELECT ParentId FROM ObjectPermissions WHERE "
-                      f"SobjectType = '{sobj}' AND PermissionsRead = true")}
+            obj_ps = {
+                r.get("ParentId")
+                for r in self._soql(
+                    http,
+                    "SELECT ParentId FROM ObjectPermissions WHERE "
+                    f"SobjectType = '{sobj}' AND PermissionsRead = true",
+                )
+            }
             fields = [f"{sobj}.{f}" for f in FIELDS[kind]]
             field_ps: dict[str, set] = {f: set() for f in fields}
-            for r in self._soql(http, "SELECT ParentId, Field FROM FieldPermissions WHERE "
-                                      f"SobjectType = '{sobj}' AND PermissionsRead = true AND "
-                                      f"Field IN ({_quoted(fields)})"):
+            for r in self._soql(
+                http,
+                "SELECT ParentId, Field FROM FieldPermissions WHERE "
+                f"SobjectType = '{sobj}' AND PermissionsRead = true AND "
+                f"Field IN ({_quoted(fields)})",
+            ):
                 if r.get("Field") in field_ps:
                     field_ps[r["Field"]].add(r.get("ParentId"))
-            self._fls_memo[kind] = {u for u in users if asg.get(u, set()) & obj_ps
-                                    and all(asg.get(u, set()) & field_ps[f] for f in fields)}
+            self._fls_memo[kind] = {
+                u
+                for u in users
+                if asg.get(u, set()) & obj_ps
+                and all(asg.get(u, set()) & field_ps[f] for f in fields)
+            }
         return self._fls_memo[kind]
 
     def _fill(self, http, ids: list[str], users: list[str]) -> None:
@@ -457,22 +541,41 @@ class Salesforce:
         if self._bad & set(need):  # this chunk failed earlier this turn: no second try
             raise SyncError("partial_composite")
         due = [k.partition(":")[2] for k in self.due if k.startswith(("opp:", "case:"))]
-        extra = [i for i in due if i not in need and i not in self._bad
-                 and any((u, i) not in self._ura for u in users)]
-        chunks = _chunks(need + extra[:max(0, URA_CHUNK - len(need))], URA_CHUNK)
+        extra = [
+            i
+            for i in due
+            if i not in need and i not in self._bad and any((u, i) not in self._ura for u in users)
+        ]
+        chunks = _chunks(need + extra[: max(0, URA_CHUNK - len(need))], URA_CHUNK)
         subs = []
         for n, chunk in enumerate(chunks):
             for u in users:
-                q = ("SELECT RecordId, HasReadAccess FROM UserRecordAccess WHERE UserId = "
-                     f"'{u}' AND RecordId IN ({_quoted(chunk)})")
-                subs.append((n, u, {"method": "GET", "referenceId": f"q{len(subs)}",
-                                    "url": f"/services/data/{API}/query?q=" + quote(q, safe="")}))
+                q = (
+                    "SELECT RecordId, HasReadAccess FROM UserRecordAccess WHERE UserId = "
+                    f"'{u}' AND RecordId IN ({_quoted(chunk)})"
+                )
+                subs.append(
+                    (
+                        n,
+                        u,
+                        {
+                            "method": "GET",
+                            "referenceId": f"q{len(subs)}",
+                            "url": f"/services/data/{API}/query?q=" + quote(q, safe=""),
+                        },
+                    )
+                )
         got: dict[tuple[str, str], bool] = {}
         failed: set[int] = set()
         for batch in _chunks(subs, COMPOSITE_QUERIES):
             body = json.dumps({"allOrNone": False, "compositeRequest": [s for _, _, s in batch]})
-            _, _, raw = self._call(http, f"{self.base}/composite", method="POST",
-                                   headers={"Content-Type": "application/json"}, body=body.encode())
+            _, _, raw = self._call(
+                http,
+                f"{self.base}/composite",
+                method="POST",
+                headers={"Content-Type": "application/json"},
+                body=body.encode(),
+            )
             d = _json(raw)
             rs = d.get("compositeResponse") if isinstance(d, dict) else None
             if not isinstance(rs, list) or len(rs) != len(batch):
@@ -486,8 +589,11 @@ class Salesforce:
                     failed.add(n)
                     continue
                 for x in answer["records"]:
-                    if isinstance(x, dict) and (rid := _id(x.get("RecordId"))) \
-                            and x.get("HasReadAccess") is True:
+                    if (
+                        isinstance(x, dict)
+                        and (rid := _id(x.get("RecordId")))
+                        and x.get("HasReadAccess") is True
+                    ):
                         got[u, rid] = True
         for n, chunk in enumerate(chunks):
             if n in failed:
@@ -517,8 +623,9 @@ class Salesforce:
         digest = _digest(*sorted(readers))
         if digest == etag:
             raise conn.Unchanged
-        return conn.Acl(scope, frozenset(conn.principal(self.cid, "u", u) for u in readers),
-                        False, digest)
+        return conn.Acl(
+            scope, frozenset(conn.principal(self.cid, "u", u) for u in readers), False, digest
+        )
 
     # -- changes
 
@@ -552,9 +659,12 @@ class Salesforce:
             else:
                 return [], 1
         t, i = ss["t"], ss["i"]
-        rows = self._soql(http, f"SELECT {COLS[name]} FROM {TABLE[name]} WHERE (SystemModstamp > "
-                                f"{t} OR (SystemModstamp = {t} AND Id > '{i}')) "
-                                f"ORDER BY SystemModstamp, Id LIMIT {n}")
+        rows = self._soql(
+            http,
+            f"SELECT {COLS[name]} FROM {TABLE[name]} WHERE (SystemModstamp > "
+            f"{t} OR (SystemModstamp = {t} AND Id > '{i}')) "
+            f"ORDER BY SystemModstamp, Id LIMIT {n}",
+        )
         out: dict[str, conn.Change] = {}
         comments = self._comments(http, rows) if name == "case" else {}
         for r in rows:
@@ -576,9 +686,12 @@ class Salesforce:
         ids = [i for r in cases if (i := _id(r.get("Id")))]
         out: dict[str, list[dict]] = {}
         if ids:
-            for r in self._soql(http, "SELECT Id, ParentId, CommentBody, CreatedDate FROM "
-                                      f"CaseComment WHERE ParentId IN ({_quoted(ids)}) "
-                                      "ORDER BY CreatedDate ASC, Id ASC"):
+            for r in self._soql(
+                http,
+                "SELECT Id, ParentId, CommentBody, CreatedDate FROM "
+                f"CaseComment WHERE ParentId IN ({_quoted(ids)}) "
+                "ORDER BY CreatedDate ASC, Id ASC",
+            ):
                 out.setdefault(_text(r.get("ParentId")), []).append(r)
         return {k: v[-COMMENTS_MAX:] for k, v in out.items()}
 
@@ -588,8 +701,11 @@ class Salesforce:
         author, origin = "", "member"
         if kind == "opp":
             title = _text(r.get("Name"))
-            body = _lines(("Stage", r.get("StageName")), ("Close date", r.get("CloseDate")),
-                          ("Next step", r.get("NextStep"))) + _desc(r)
+            body = _lines(
+                ("Stage", r.get("StageName")),
+                ("Close date", r.get("CloseDate")),
+                ("Next step", r.get("NextStep")),
+            ) + _desc(r)
         elif kind == "case":
             title, origin = _text(r.get("Subject")), "external"
             body = _lines(("Case", r.get("CaseNumber")), ("Status", r.get("Status"))) + _desc(r)
@@ -600,8 +716,17 @@ class Salesforce:
         else:  # an email: its sender is outside the team
             title, origin, author = _text(r.get("Subject")), "external", _text(r.get("FromName"))
             body = _text(r.get("TextBody"))
-        return conn.ItemText(f"{kind}:{rid}", f"{kind}:{rid}", kind, title or "(no title)", body,
-                             url, author, origin, mod)
+        return conn.ItemText(
+            f"{kind}:{rid}",
+            f"{kind}:{rid}",
+            kind,
+            title or "(no title)",
+            body,
+            url,
+            author,
+            origin,
+            mod,
+        )
 
     def _deleted(self, http, name: str, ss: dict, n: int, idx: dict[str, Rec]):
         """Deletions since the last window, from `getDeleted`. The window is fixed while its list is
@@ -622,8 +747,11 @@ class Salesforce:
         for kind in DELETABLE:
             if not self._on(kind):
                 continue
-            _, _, raw = self._call(http, f"{self.base}/sobjects/{SOBJ[kind]}/deleted/?start="
-                                         f"{quote(win[0])}&end={quote(win[1])}")
+            _, _, raw = self._call(
+                http,
+                f"{self.base}/sobjects/{SOBJ[kind]}/deleted/?start="
+                f"{quote(win[0])}&end={quote(win[1])}",
+            )
             d = _json(raw)
             rows = d.get("deletedRecords") if isinstance(d, dict) else None
             if not isinstance(rows, list):
@@ -631,7 +759,7 @@ class Salesforce:
             keys += [f"{kind}:{i}" for r in rows if isinstance(r, dict) and (i := _id(r.get("id")))]
         keys = sorted(set(keys))
         off = ss.get("o") if isinstance(ss.get("o"), int) else 0
-        out = [conn.Change(k, "", deleted=True) for k in keys[off:off + n]]
+        out = [conn.Change(k, "", deleted=True) for k in keys[off : off + n]]
         if off + n < len(keys):
             ss["o"] = off + n
             return out, 0
@@ -657,9 +785,17 @@ class Salesforce:
             if rows[0].get("Id") != rid:
                 raise SyncError("bad_answer")
             _, _, raw = self._call(http, f"{self.base}/sobjects/ContentNote/{rid}/Content")
-            return conn.ItemText(key, key, "cnote", _text(rows[0].get("Title")) or "(no title)",
-                                 _html(raw), f"https://{self.host}/{rid}", "", "member",
-                                 (_ts(rows[0].get("SystemModstamp")) or _utcnow()).isoformat())
+            return conn.ItemText(
+                key,
+                key,
+                "cnote",
+                _text(rows[0].get("Title")) or "(no title)",
+                _html(raw),
+                f"https://{self.host}/{rid}",
+                "",
+                "member",
+                (_ts(rows[0].get("SystemModstamp")) or _utcnow()).isoformat(),
+            )
         rows = self._soql(http, f"SELECT {COLS[kind]} FROM {SOBJ[kind]} WHERE Id = '{rid}'")
         if not rows or (kind == "note" and rows[0].get("IsPrivate") is not False):
             return None  # gone upstream, or a private note: never stored
@@ -673,8 +809,11 @@ class Salesforce:
     def identities(self, http) -> list[tuple[str, str, str]]:
         out: list[tuple[str, str, str]] = []
         for i, r in sorted(self._active(http).items()):
-            for how, field in (("login", "Username"), ("email", "Email"),
-                               ("idp", "FederationIdentifier")):
+            for how, field in (
+                ("login", "Username"),
+                ("email", "Email"),
+                ("idp", "FederationIdentifier"),
+            ):
                 if isinstance(v := r.get(field), str) and v.strip():
                     out.append((i, how, v))
         return out
@@ -689,6 +828,10 @@ def _desc(r: dict) -> str:
     return f"\n\n{d}" if isinstance(d, str) and d.strip() else ""
 
 
-conn.register("salesforce", check, make,
-              defaults={"acl_every_minutes": 30, "reconcile_every_minutes": 60},
-              email_verified=False)
+conn.register(
+    "salesforce",
+    check,
+    make,
+    defaults={"acl_every_minutes": 30, "reconcile_every_minutes": 60},
+    email_verified=False,
+)

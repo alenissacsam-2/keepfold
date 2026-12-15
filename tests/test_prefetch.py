@@ -45,6 +45,7 @@ def computes(monkeypatch, zebra):
     def counted(self, prompt, *a, **k):
         seen.append(prompt)
         return real(self, prompt, *a, **k)
+
     monkeypatch.setattr(PrimeTools, "_prime_select", counted)
     return seen
 
@@ -71,6 +72,7 @@ def zebra(root):
 
 # -- hit equals miss --------------------------------------------------------------------------
 
+
 @pytest.mark.parametrize("related_only", [True, False])
 def test_a_hit_is_what_a_miss_gives_byte_for_byte(zebra, cache, computes, related_only):
     plain = json.dumps(prime(core(zebra), related_only=related_only), sort_keys=True)
@@ -93,25 +95,30 @@ def test_the_arguments_are_in_the_key(zebra, cache, computes):
 
 # -- validity ---------------------------------------------------------------------------------
 
+
 def _file(root):
     note(root, "notes/giraffe.md", "title: Giraffe\nsummary: zebra giraffe herd\n", "zebra herd")
 
 
 def _other_vault(root):
     v = Vault(root)
-    v.write_text(v.root / "notes" / "giraffe.md",
-                 "---\ntitle: Giraffe\nsummary: zebra giraffe herd\n---\nzebra herd\n")
+    v.write_text(
+        v.root / "notes" / "giraffe.md",
+        "---\ntitle: Giraffe\nsummary: zebra giraffe herd\n---\nzebra herd\n",
+    )
 
 
 def _event(root):
     other = core(root)
-    other._call("keepfold_log", other.keepfold_log,
-                {"kind": "touch", "payload": {"ids": ["zebra"]}})
+    other._call(
+        "keepfold_log", other.keepfold_log, {"kind": "touch", "payload": {"ids": ["zebra"]}}
+    )
 
 
 def _edit_me(root):
     (root / "me" / "profile.md").write_text(
-        (root / "me" / "profile.md").read_text("utf-8") + "\n- zebra keeper\n", encoding="utf-8")
+        (root / "me" / "profile.md").read_text("utf-8") + "\n- zebra keeper\n", encoding="utf-8"
+    )
 
 
 def _setting(root):
@@ -163,10 +170,12 @@ def test_a_page_write_changes_the_write_token(zebra):
 def test_a_write_by_another_process_is_a_miss(zebra, cache, computes):
     c = core(zebra, cache)
     prime(c)
-    code = ("import sys\nfrom pathlib import Path\nfrom keepfold.vault import Vault\n"
-            "v = Vault(Path(sys.argv[1]))\n"
-            "v.write_text(v.root / 'notes' / 'giraffe.md', '---\\ntitle: Giraffe\\n"
-            "summary: zebra giraffe herd\\n---\\nzebra herd\\n')\n")
+    code = (
+        "import sys\nfrom pathlib import Path\nfrom keepfold.vault import Vault\n"
+        "v = Vault(Path(sys.argv[1]))\n"
+        "v.write_text(v.root / 'notes' / 'giraffe.md', '---\\ntitle: Giraffe\\n"
+        "summary: zebra giraffe herd\\n---\\nzebra herd\\n')\n"
+    )
     subprocess.run([sys.executable, "-c", code, str(zebra)], check=True, timeout=120)
     out = prime(c)
     assert len(computes) == 2 and "giraffe" in json.dumps(out)
@@ -203,6 +212,7 @@ def test_a_value_is_a_copy(cache):
 
 # -- forget -----------------------------------------------------------------------------------
 
+
 def test_a_forgotten_page_never_comes_back_from_the_cache(zebra, cache, computes):
     c = core(zebra, cache)
     assert "zebra" in json.dumps(prime(c))
@@ -222,19 +232,27 @@ def test_a_forget_clears_before_it_writes(zebra, cache, monkeypatch):
 
 # -- callers do not share ---------------------------------------------------------------------
 
+
 def test_the_key_holds_every_input_of_the_caller(zebra, monkeypatch):
     def key(**kw):
         c = core(zebra)
         for k, v in kw.items():
             setattr(c, k, v)
         return prefetch.key(c, "keepfold_prime", (PROMPT, True))
+
     base = key()
-    others = [key(role="reader"), key(excluded="work"), key(private=True), key(app_clicks=True),
-              key(home_reads=False), key(over_mcp=False), key(touched={"zebra"}),
-              prefetch.key(core(zebra, client="codex-mcp-client"), "keepfold_prime",
-                           (PROMPT, True)),
-              prefetch.key(core(zebra), "keepfold_prime", (PROMPT, False)),
-              prefetch.key(core(zebra), "keepfold_recall", (PROMPT, True))]
+    others = [
+        key(role="reader"),
+        key(excluded="work"),
+        key(private=True),
+        key(app_clicks=True),
+        key(home_reads=False),
+        key(over_mcp=False),
+        key(touched={"zebra"}),
+        prefetch.key(core(zebra, client="codex-mcp-client"), "keepfold_prime", (PROMPT, True)),
+        prefetch.key(core(zebra), "keepfold_prime", (PROMPT, False)),
+        prefetch.key(core(zebra), "keepfold_recall", (PROMPT, True)),
+    ]
     monkeypatch.setenv("KEEPFOLD_X_TEST", "1")
     others.append(key())
     assert base not in others and len(set(others)) == len(others)
@@ -245,8 +263,9 @@ def test_a_connection_env_is_in_the_key(zebra):
 
     c = core(zebra)
     base = prefetch.key(c, "keepfold_prime", ())
-    token = brain_mcp.CONTEXT.set(brain_mcp.Preamble(
-        "d", "p", {"KEEPFOLD_CHATS_DIR": "x"}, "owner", None, 1, "v", "c"))
+    token = brain_mcp.CONTEXT.set(
+        brain_mcp.Preamble("d", "p", {"KEEPFOLD_CHATS_DIR": "x"}, "owner", None, 1, "v", "c")
+    )
     try:
         assert prefetch.key(c, "keepfold_prime", ()) != base
     finally:
@@ -263,6 +282,7 @@ def test_another_client_or_role_never_gets_an_entry(zebra, cache, computes):
 
 # -- side effects of a hit --------------------------------------------------------------------
 
+
 def test_a_hit_writes_the_xray_row_a_miss_writes(zebra, cache):
     c = core(zebra, cache)
     prime(c)
@@ -275,8 +295,12 @@ def test_a_hit_writes_the_xray_row_a_miss_writes(zebra, cache):
 
 
 def test_a_hit_exposes_the_session_as_a_miss_does(root, cache):
-    note(root, "resources/web.md", "title: Zebra web page\nsummary: zebra herd migration\n"
-         "source: https://example.com/zebra\n", "zebra herd migration")
+    note(
+        root,
+        "resources/web.md",
+        "title: Zebra web page\nsummary: zebra herd migration\nsource: https://example.com/zebra\n",
+        "zebra herd migration",
+    )
     prime(core(root))  # makes the vector store
     first = core(root, cache)
     prime(first)
@@ -310,8 +334,9 @@ def test_a_hit_logs_its_chat_as_a_miss_does(zebra, cache, computes):
 
 def test_a_handoff_note_is_served_once_never_from_the_cache(zebra, cache):
     other = core(zebra, None, client="chatgpt")
-    other._call("keepfold_add", other.keepfold_add,
-                {"kind": "handoff", "title": "Remember the quokka"})
+    other._call(
+        "keepfold_add", other.keepfold_add, {"kind": "handoff", "title": "Remember the quokka"}
+    )
     c = core(zebra, cache)
     first = prime(c)
     assert "quokka" in first["context"] and len(cache) == 0  # not stored
@@ -324,8 +349,9 @@ def test_the_morning_letter_is_served_once_never_from_the_cache(zebra, cache, mo
     from keepfold import prime as prime_mod
 
     letter = [True]  # until a prime has served it
-    monkeypatch.setattr(prime_mod, "letter_lines",
-                        lambda *a: ["- the night read your week"] if letter[0] else [])
+    monkeypatch.setattr(
+        prime_mod, "letter_lines", lambda *a: ["- the night read your week"] if letter[0] else []
+    )
     c = core(zebra, cache)
     first = prime(c, related_only=False)
     assert "the night read your week" in first["context"] and len(cache) == 0  # not stored
@@ -344,25 +370,44 @@ def test_a_session_touch_changes_the_key(zebra, cache, computes):
 
 # -- the prefetch -----------------------------------------------------------------------------
 
+
 def hook_answer(text):
-    return {"ok": True, "out": json.dumps({"hookSpecificOutput": {
-        "hookEventName": "UserPromptSubmit", "additionalContext": text}})}
+    return {
+        "ok": True,
+        "out": json.dumps(
+            {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}}
+        ),
+    }
 
 
 def hook_req(prompt=PROMPT, client="claude-code"):
-    return {"op": "prime", "client": client, "raw": json.dumps({
-        "hook_event_name": "UserPromptSubmit", "session_id": "s1", "prompt": prompt})}
+    return {
+        "op": "prime",
+        "client": client,
+        "raw": json.dumps(
+            {"hook_event_name": "UserPromptSubmit", "session_id": "s1", "prompt": prompt}
+        ),
+    }
 
 
 def test_the_plan_is_the_call_the_hook_tells_the_ai_to_make():
     from keepfold import prime_hook as ph
 
     assert prefetch.plan(hook_req(), hook_answer(f"{ph.HEAD}\n\nctx\n\n{ph.NEXT}")) == (
-        "claude-code", PROMPT, True)
+        "claude-code",
+        PROMPT,
+        True,
+    )
     assert prefetch.plan(hook_req(), hook_answer(f"{ph.HEAD}\n\nctx\n\n{ph.NEXT_FIVE}")) == (
-        "claude-code", PROMPT, True)
+        "claude-code",
+        PROMPT,
+        True,
+    )
     assert prefetch.plan(hook_req(client="codex"), hook_answer(ph.NUDGE)) == (
-        "codex-mcp-client", PROMPT, False)
+        "codex-mcp-client",
+        PROMPT,
+        False,
+    )
     assert prefetch.plan(hook_req(), hook_answer("later prompt lines")) is None  # nothing asked
     assert prefetch.plan(hook_req("//off now"), hook_answer(ph.NEXT)) is None
     assert prefetch.plan(hook_req(), {"ok": True, "out": ""}) is None
@@ -393,8 +438,9 @@ def test_a_prefetch_does_not_take_a_handoff_note(zebra, monkeypatch):
     monkeypatch.setattr(prefetch, "CACHE", mine)
     monkeypatch.setattr(prefetch, "SETTLE_S", 0)
     other = core(zebra, None, client="chatgpt")
-    other._call("keepfold_add", other.keepfold_add,
-                {"kind": "handoff", "title": "Remember the quokka"})
+    other._call(
+        "keepfold_add", other.keepfold_add, {"kind": "handoff", "title": "Remember the quokka"}
+    )
     assert prefetch._BUSY.acquire(blocking=False)
     prefetch._run(zebra, "claude-code", PROMPT, True)
     assert len(mine) == 0
@@ -415,9 +461,11 @@ def test_the_prefetch_starts_after_the_answer_is_sent(tmp_path, monkeypatch):
     monkeypatch.setattr(prefetch, "schedule", lambda *a: events.append("prefetch"))
 
     handler = brain_host.prime_op(
-        lambda: tmp_path, deque(),
+        lambda: tmp_path,
+        deque(),
         run=lambda: lambda r, q: (answer, {"c": "warm", "ms": 1}),
-        keeper=lambda: lambda r, row: events.append("row"))
+        keeper=lambda: lambda r, row: events.append("row"),
+    )
     anyio.run(handler, FakeConn(events), {"op": "prime"})
     assert events[:2] == ["sent", "prefetch"]
 
@@ -427,14 +475,17 @@ def test_a_prefetch_that_fails_breaks_nothing(tmp_path, monkeypatch):
 
     def boom(*a, **k):
         raise RuntimeError("no")
+
     monkeypatch.setattr(prefetch, "plan", boom)
     monkeypatch.setattr(prefetch, "_warn", lambda e: events.append(type(e).__name__))
     from keepfold import mcp_server  # noqa: F401
 
     handler = brain_host.prime_op(
-        lambda: tmp_path, deque(),
+        lambda: tmp_path,
+        deque(),
         run=lambda: lambda r, q: (hook_answer("x"), {"c": "warm", "ms": 1}),
-        keeper=lambda: lambda r, row: events.append("row"))
+        keeper=lambda: lambda r, row: events.append("row"),
+    )
     anyio.run(handler, FakeConn(events), {"op": "prime"})
     assert events == ["sent", "RuntimeError", "row"]  # the answer and its row, as without it
 
@@ -479,6 +530,7 @@ def test_a_cache_that_fails_is_a_miss(zebra, computes):
 
         def put(self, *a):
             raise OSError("no")
+
     plain = json.dumps(prime(core(zebra)), sort_keys=True)
     got = json.dumps(prime(core(zebra, Broken())), sort_keys=True)
     assert got == plain

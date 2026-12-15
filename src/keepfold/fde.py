@@ -35,9 +35,15 @@ class Status(NamedTuple):
 def run(args: list[str], timeout: float = 20) -> tuple[int, str]:
     """(exit code, stdout); (127, "") when the command is missing, hangs or cannot start."""
     try:
-        p = subprocess.run(args, capture_output=True, text=True, timeout=timeout,
-                           creationflags=NO_WINDOW, check=False)
-    except (OSError, subprocess.SubprocessError):
+        p = subprocess.run(
+            args,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            creationflags=NO_WINDOW,
+            check=False,
+        )
+    except OSError, subprocess.SubprocessError:
         return 127, ""
     return p.returncode, p.stdout or ""
 
@@ -59,14 +65,16 @@ def status(path: Path, *, runner: Runner = run, system: str | None = None) -> St
         return Status("unknown", "", f"no probe for {sysname}")
     try:
         return probe(_existing(path), runner)
-    except (OSError, ValueError, KeyError, plistlib.InvalidFileException):
+    except OSError, ValueError, KeyError, plistlib.InvalidFileException:
         return Status("unknown", "", "the OS gave an answer that could not be read")
 
 
 # ---- Windows: the Shell BitLocker property needs no admin rights; manage-bde names the method ----
 
-_PS_PROP = ("(New-Object -ComObject Shell.Application).NameSpace('{drive}').Self"
-            ".ExtendedProperty('System.Volume.BitLockerProtection')")
+_PS_PROP = (
+    "(New-Object -ComObject Shell.Application).NameSpace('{drive}').Self"
+    ".ExtendedProperty('System.Volume.BitLockerProtection')"
+)
 _METHOD = re.compile(r"Encryption Method:\s*(.+)")
 
 
@@ -74,8 +82,15 @@ def _windows(path: Path, runner: Runner) -> Status:
     drive = os.path.splitdrive(str(path))[0]
     if len(drive) != 2 or drive[1] != ":":  # a network share has no BitLocker of its own
         return Status("unknown", "", f"{path} is not on a local drive")
-    rc, out = runner(["powershell", "-NoProfile", "-NonInteractive", "-Command",
-                      _PS_PROP.format(drive=drive + "\\")])
+    rc, out = runner(
+        [
+            "powershell",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            _PS_PROP.format(drive=drive + "\\"),
+        ]
+    )
     value = out.strip()
     if rc != 0 or value not in {"0", "1", "2", "3", "4", "5", "6"}:
         return Status("unknown", "", f"drive {drive}: BitLocker state could not be read")
@@ -144,7 +159,7 @@ def how_to(system: str | None = None) -> str:
     """One sentence on turning encryption on, for the OS."""
     return {
         "Windows": "Turn on BitLocker for that drive (Settings > Privacy & security > Device "
-                   "encryption, or Control Panel > BitLocker Drive Encryption).",
+        "encryption, or Control Panel > BitLocker Drive Encryption).",
         "Darwin": "Turn on FileVault (System Settings > Privacy & Security > FileVault).",
         "Linux": "Put the volume on LUKS (cryptsetup), or enable native ZFS encryption.",
     }.get(system or platform.system(), "Encrypt the volume with your operating system's tool.")

@@ -44,9 +44,13 @@ def vault(tmp_path):
 
 
 def _grade(v: Vault, obj: str, verdict: str, days_ago: int) -> dict:
-    return EventLog(v).append(session="cli", kind="grade", source="external",
-                              now=datetime.now(UTC) - timedelta(days=days_ago),
-                              fields={"object": obj, "verdict": verdict, "item_type": "recall"})
+    return EventLog(v).append(
+        session="cli",
+        kind="grade",
+        source="external",
+        now=datetime.now(UTC) - timedelta(days=days_ago),
+        fields={"object": obj, "verdict": verdict, "item_type": "recall"},
+    )
 
 
 def _touch_later(path: Path) -> None:
@@ -78,8 +82,9 @@ def test_the_cached_fold_follows_every_change_it_reads(vault):
     # an event file edited outside Keepfold: the wrong becomes a partial
     # the file holding the wrong: on the 2nd to 9th of a month the two grades sit in two months'
     # files, and the first file found holds only the correct
-    path = next(p for p in (root / "events").glob("*/*/cli.jsonl")
-                if b'"verdict":"wrong"' in p.read_bytes())
+    path = next(
+        p for p in (root / "events").glob("*/*/cli.jsonl") if b'"verdict":"wrong"' in p.read_bytes()
+    )
     text = path.read_bytes()
     path.write_bytes(text.replace(b'"verdict":"wrong"', b'"verdict":"partial"'))
     _touch_later(path)
@@ -186,8 +191,15 @@ def test_outside_edits_and_deletes_reach_the_index(vault):
     assert idx.find("otherword") == [] and "outside" not in idx._notes
 
 
-FINDS = [("two pointers", None), ("", "due"), ("", "weak"), ("", "ready"), ("sum", "problem"),
-         ("freshword", None), ("newerword", None)]
+FINDS = [
+    ("two pointers", None),
+    ("", "due"),
+    ("", "weak"),
+    ("", "ready"),
+    ("sum", "problem"),
+    ("freshword", None),
+    ("newerword", None),
+]
 
 
 def _answers(cx) -> list:

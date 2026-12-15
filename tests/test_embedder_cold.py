@@ -1,4 +1,5 @@
 """R57: the embedder's cold start. No model, no network: a stub stands in for the session."""
+
 import json
 import subprocess
 import sys
@@ -11,8 +12,10 @@ from keepfold import semantic
 
 
 def test_importing_semantic_loads_no_model_stack():
-    code = ("import sys, keepfold.semantic\n"
-            "print(sorted({'onnxruntime', 'fastembed', 'tokenizers'} & set(sys.modules)))")
+    code = (
+        "import sys, keepfold.semantic\n"
+        "print(sorted({'onnxruntime', 'fastembed', 'tokenizers'} & set(sys.modules)))"
+    )
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert r.stdout.strip() == "[]", r.stderr
 
@@ -65,6 +68,7 @@ def test_text_embedding_routes(pinned_dir, monkeypatch):
     class Fast:
         def __init__(self, *a, **k):
             made.append(("fastembed", k["local_files_only"]))
+
     monkeypatch.setitem(sys.modules, "fastembed", type(sys)("fastembed"))
     sys.modules["fastembed"].TextEmbedding = Fast
     semantic._text_embedding(threads=2)
@@ -81,6 +85,7 @@ def test_an_unpinned_download_falls_back_to_fastembed(tmp_path, monkeypatch):
     class Fast:
         def __init__(self, *a, **k):
             got.append(1)
+
     monkeypatch.setitem(sys.modules, "fastembed", type(sys)("fastembed"))
     sys.modules["fastembed"].TextEmbedding = Fast
     semantic._text_embedding()
@@ -89,14 +94,16 @@ def test_an_unpinned_download_falls_back_to_fastembed(tmp_path, monkeypatch):
 
 class _Session:
     """Echoes a last hidden state whose CLS row is the first token id, so pooling shows."""
+
     seen: list = []
 
     def __init__(self, path, providers=None, sess_options=None):
         _Session.seen.append((path, providers, sess_options))
 
     def get_inputs(self):
-        return [type("I", (), {"name": n}) for n in ("input_ids", "attention_mask",
-                                                     "token_type_ids")]
+        return [
+            type("I", (), {"name": n}) for n in ("input_ids", "attention_mask", "token_type_ids")
+        ]
 
     def run(self, names, feed):
         ids = feed["input_ids"].astype(np.float32)
@@ -112,9 +119,11 @@ def light(tmp_path, monkeypatch):
     tok.pre_tokenizer = pre_tokenizers.Whitespace()
     tok.save(str(tmp_path / "tokenizer.json"))
     (tmp_path / "tokenizer_config.json").write_text(
-        json.dumps({"model_max_length": 3, "pad_token": "[PAD]"}), "utf-8")
+        json.dumps({"model_max_length": 3, "pad_token": "[PAD]"}), "utf-8"
+    )
     (tmp_path / "special_tokens_map.json").write_text(
-        json.dumps({"pad_token": "[PAD]", "unk_token": "[UNK]"}), "utf-8")
+        json.dumps({"pad_token": "[PAD]", "unk_token": "[UNK]"}), "utf-8"
+    )
     import onnxruntime as ort
 
     monkeypatch.setattr(ort, "InferenceSession", _Session)
@@ -144,6 +153,7 @@ def test_a_light_failure_falls_back_to_fastembed(pinned_dir, monkeypatch):
     class Fast:
         def __init__(self, *a, **k):
             pass
+
     monkeypatch.setitem(sys.modules, "fastembed", type(sys)("fastembed"))
     sys.modules["fastembed"].TextEmbedding = Fast
     assert isinstance(semantic._text_embedding(), Fast)
@@ -158,6 +168,7 @@ def test_default_providers_are_the_cpu_list_and_fastembed_gets_no_kwarg(monkeypa
     class Fast:
         def __init__(self, *a, **k):
             got.append(k)
+
     monkeypatch.setitem(sys.modules, "fastembed", type(sys)("fastembed"))
     sys.modules["fastembed"].TextEmbedding = Fast
     semantic._text_embedding()

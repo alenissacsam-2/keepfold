@@ -8,6 +8,7 @@ home folder is read or written. Real `mempalace mine` on the `sqlite_exact` back
 model, no network, no key) and the real `KnowledgeGraph` class. Synthetic data only (Asha).
 Writes <out dir>/real_palace/{sqlite_exact.sqlite3,knowledge_graph.sqlite3}.
 """
+
 import os
 import sqlite3
 import subprocess
@@ -17,23 +18,40 @@ work, out = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 home, cfg, palace, src = (os.path.join(work, d) for d in ("home", "cfg", "palace", "src"))
 for d in (home, cfg, src):
     os.makedirs(d, exist_ok=True)
-env = dict(os.environ, HOME=home, USERPROFILE=home, MEMPALACE_CONFIG_DIR=cfg,
-           MEMPALACE_PALACE_PATH=palace)
+env = dict(
+    os.environ, HOME=home, USERPROFILE=home, MEMPALACE_CONFIG_DIR=cfg, MEMPALACE_PALACE_PATH=palace
+)
 os.environ.update(env)
 open(os.path.join(src, "study_notes.md"), "w", encoding="utf-8").write(
     "# Study notes\n\nAsha prefers evening study sessions after dinner. She is preparing for the "
-    "GATE exam\nand finds worked examples on Laplace transforms the quickest way to learn.\n")
+    "GATE exam\nand finds worked examples on Laplace transforms the quickest way to learn.\n"
+)
 open(os.path.join(src, "mock_chat.txt"), "w", encoding="utf-8").write(
     "> What should I study this week?\nStart with signals and systems, then do two worked "
     "Laplace transform problems.\n\n> I stalled on the inverse transform.\nTry partial "
-    "fractions first, then match each term to the table.\n")
+    "fractions first, then match each term to the table.\n"
+)
 # `init` needs no run here: a mempalace.yaml next to the files is all `mine` reads.
 open(os.path.join(src, "mempalace.yaml"), "w", encoding="utf-8").write(
-    "wing: asha\nrooms:\n- name: general\n  description: All project files\n")
-subprocess.run([sys.executable, "-m", "mempalace", "--palace", palace, "--backend",
-                "sqlite_exact", "mine", src],
-               env=env, stdin=subprocess.DEVNULL, check=True,
-               timeout=300)
+    "wing: asha\nrooms:\n- name: general\n  description: All project files\n"
+)
+subprocess.run(
+    [
+        sys.executable,
+        "-m",
+        "mempalace",
+        "--palace",
+        palace,
+        "--backend",
+        "sqlite_exact",
+        "mine",
+        src,
+    ],
+    env=env,
+    stdin=subprocess.DEVNULL,
+    check=True,
+    timeout=300,
+)
 
 from mempalace.knowledge_graph import KnowledgeGraph  # noqa: E402
 

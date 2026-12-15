@@ -24,8 +24,9 @@ def fit():
     return mod
 
 
-def make_rows(n_abs=30, n_ans=470, seed=0, mode="bm25", noise=("top_cover", "top_score"),
-              overlap=0):
+def make_rows(
+    n_abs=30, n_ans=470, seed=0, mode="bm25", noise=("top_cover", "top_score"), overlap=0
+):
     """`ce_max` separates: `_abs` rows sit at -10 and below, answerable ones at 0 and above
     (`overlap` of them are pushed down into the `_abs` range); the other features are noise."""
     rng = np.random.default_rng(seed)
@@ -35,12 +36,23 @@ def make_rows(n_abs=30, n_ans=470, seed=0, mode="bm25", noise=("top_cover", "top
         ce = -10 - rng.random() if is_abs else rng.random() * 5
         if not is_abs and i < n_abs + overlap:
             ce = -10.5 - rng.random()
-        rows.append({
-            "id": f"{'a' if is_abs else 'n'}{i:04d}", "dataset": "lme", "kind": "q",
-            "mode": mode, "abs": is_abs, "has_hits": True, "weak0": bool(rng.random() < 0.2),
-            "weak_now": False, "gold_rank": None if is_abs or rng.random() < 0.1 else 1,
-            "ce_max": ce, "ce_drop": None, "d_emb": None,
-            **{f: float(rng.random()) for f in noise}})
+        rows.append(
+            {
+                "id": f"{'a' if is_abs else 'n'}{i:04d}",
+                "dataset": "lme",
+                "kind": "q",
+                "mode": mode,
+                "abs": is_abs,
+                "has_hits": True,
+                "weak0": bool(rng.random() < 0.2),
+                "weak_now": False,
+                "gold_rank": None if is_abs or rng.random() < 0.1 else 1,
+                "ce_max": ce,
+                "ce_drop": None,
+                "d_emb": None,
+                **{f: float(rng.random()) for f in noise},
+            }
+        )
     return rows
 
 
@@ -60,9 +72,22 @@ def from_scores(abs_ce, ans_ce, mode="bm25"):
     """Rows whose only feature is `ce_max` (the gate scores -ce_max, so a LOW ce_max is absent)."""
     rows = []
     for i, ce in enumerate([*abs_ce, *ans_ce]):
-        rows.append({"id": f"r{i:04d}", "dataset": "lme", "kind": "q", "mode": mode,
-                     "abs": i < len(abs_ce), "has_hits": True, "weak0": False, "weak_now": False,
-                     "gold_rank": 1, "ce_max": ce, "ce_drop": None, "d_emb": None})
+        rows.append(
+            {
+                "id": f"r{i:04d}",
+                "dataset": "lme",
+                "kind": "q",
+                "mode": mode,
+                "abs": i < len(abs_ce),
+                "has_hits": True,
+                "weak0": False,
+                "weak_now": False,
+                "gold_rank": 1,
+                "ce_max": ce,
+                "ce_drop": None,
+                "d_emb": None,
+            }
+        )
     return rows
 
 
@@ -155,7 +180,8 @@ def test_a_fixed_seed_gives_fixed_intervals(fit):
     assert m[1] <= m[0] <= m[2] and 0.0 <= m[1] and m[2] <= 1.0
     other = fit.draws(20, 120, 300, seed=1)
     assert not np.array_equal(other[0], a["d"][0]) and np.array_equal(
-        fit.draws(20, 120, 300)[0], a["d"][0])
+        fit.draws(20, 120, 300)[0], a["d"][0]
+    )
 
 
 def test_the_logistic_finds_the_informative_features(fit):
@@ -173,9 +199,18 @@ def test_a_tier_without_the_embedder_is_left_out(fit):
 
 def test_probes_are_scored_by_text(fit):
     rows = make_rows(n_abs=10, n_ans=100)
-    pr = [{**rows[0], "id": f"x#p{i}", "kind": "probe", "abs": None, "q": f"probe {i % 4}",
-           "probe_kind": "off" if i % 4 < 2 else "pers", "ce_max": -11.0 if i % 3 else 3.0}
-          for i in range(24)]
+    pr = [
+        {
+            **rows[0],
+            "id": f"x#p{i}",
+            "kind": "probe",
+            "abs": None,
+            "q": f"probe {i % 4}",
+            "probe_kind": "off" if i % 4 < 2 else "pers",
+            "ce_max": -11.0 if i % 3 else 3.0,
+        }
+        for i in range(24)
+    ]
     P = fit.Data(pr)
     D = fit.dev(rows, "bm25")
     rule = fit.fit_rule(D, np.arange(len(D)), ("ce_max",), "threshold")
@@ -188,8 +223,12 @@ def test_a_frozen_gate_scores_other_rows_the_same_way(fit, tmp_path):
     D = fit.dev(make_rows(n_abs=20, n_ans=100), "bm25")
     rule = fit.fit_rule(D, np.arange(len(D)), ("ce_max",), "threshold")
     path = tmp_path / "t.json"
-    path.write_text(json.dumps({"bm25": {"0+1+2": {"threshold": rule, "logistic": None,
-                                                   "choice": "threshold"}}}), encoding="utf-8")
+    path.write_text(
+        json.dumps(
+            {"bm25": {"0+1+2": {"threshold": rule, "logistic": None, "choice": "threshold"}}}
+        ),
+        encoding="utf-8",
+    )
     back = json.loads(path.read_text("utf-8"))["bm25"]["0+1+2"]["threshold"]
     other = make_rows(n_abs=15, n_ans=60, seed=5)
     for r in other:
@@ -201,8 +240,14 @@ def test_a_frozen_gate_scores_other_rows_the_same_way(fit, tmp_path):
 
 def test_the_report_has_the_lists_and_the_caveat(fit):
     rows = make_rows(n_abs=10, n_ans=100)
-    study = {"bm25": {sc: fit.run_mode(fit.dev(rows, "bm25"), None, seeds=1, boot=100,
-                                       count_empty=sc == "total") for sc in fit.SCOPES}}
+    study = {
+        "bm25": {
+            sc: fit.run_mode(
+                fit.dev(rows, "bm25"), None, seeds=1, boot=100, count_empty=sc == "total"
+            )
+            for sc in fit.SCOPES
+        }
+    }
     md = fit.report(study)
     assert "30 `_abs` questions" in md and "previous" in md and "monday" in md
     assert "| 0+1+2+3 | local 2B model | not run" in md and "pending" in md

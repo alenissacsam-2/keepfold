@@ -63,12 +63,23 @@ DECISIONS = "Decisions in my commits"  # the repo page's section of decision-lik
 _DECIDES = re.compile(
     r"\b(decided|decide|decision|chose|choose|switch(?:ed)? to|migrated? to|adopt(?:ed)?|"
     r"deprecated?|replaced? .{1,60}? with|instead of|in favou?r of|default to|moved? to|ADR)\b",
-    re.I)
+    re.I,
+)
 _NOT_DECISION = re.compile(
-    r"^\W*(?:merge|bump|release|wip|fixup|typo|lint|format|revert)(?:s|ed|ing|ting)?\b", re.I)
+    r"^\W*(?:merge|bump|release|wip|fixup|typo|lint|format|revert)(?:s|ed|ing|ting)?\b", re.I
+)
 _HIT = re.compile(r"^- (\d{4}-\d\d-\d\d) ([0-9a-f]{12}) \(([^)]+)\): (.+)$")
-DOC_SKIPS = ("not a document", "encrypted", "scanned or no text", "over 200 MB", "unreadable",
-             "over 5 MB", "not UTF-8 text", "a shortcut, not the file", "parse timed out")
+DOC_SKIPS = (
+    "not a document",
+    "encrypted",
+    "scanned or no text",
+    "over 200 MB",
+    "unreadable",
+    "over 5 MB",
+    "not UTF-8 text",
+    "a shortcut, not the file",
+    "parse timed out",
+)
 # RR-37: folders never walked (any hidden folder too), and shortcut files that only point at a
 # document somewhere else (a cloud doc, a link) and hold none of its text
 SKIP_DIRS = frozenset({"node_modules", ".git", ".venv", "__pycache__"})
@@ -84,12 +95,27 @@ _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _DC = "{http://purl.org/dc/elements/1.1/}"
 _OLE = b"\xd0\xcf\x11\xe0"  # a password-protected .docx is an OLE container, not a zip
 # manifest file name -> stack; only names are looked at, never their contents
-STACKS = {"pyproject.toml": "Python", "setup.py": "Python", "requirements.txt": "Python",
-          "package.json": "JavaScript", "tsconfig.json": "TypeScript", "deno.json": "Deno",
-          "Cargo.toml": "Rust", "go.mod": "Go", "pom.xml": "Java", "build.gradle": "Java",
-          "build.gradle.kts": "Kotlin", "Gemfile": "Ruby", "composer.json": "PHP",
-          "CMakeLists.txt": "C/C++", "pubspec.yaml": "Dart", "Package.swift": "Swift",
-          "mix.exs": "Elixir", "stack.yaml": "Haskell", "build.sbt": "Scala"}
+STACKS = {
+    "pyproject.toml": "Python",
+    "setup.py": "Python",
+    "requirements.txt": "Python",
+    "package.json": "JavaScript",
+    "tsconfig.json": "TypeScript",
+    "deno.json": "Deno",
+    "Cargo.toml": "Rust",
+    "go.mod": "Go",
+    "pom.xml": "Java",
+    "build.gradle": "Java",
+    "build.gradle.kts": "Kotlin",
+    "Gemfile": "Ruby",
+    "composer.json": "PHP",
+    "CMakeLists.txt": "C/C++",
+    "pubspec.yaml": "Dart",
+    "Package.swift": "Swift",
+    "mix.exs": "Elixir",
+    "stack.yaml": "Haskell",
+    "build.sbt": "Scala",
+}
 STACK_SUFFIXES = {".csproj": "C#", ".sln": ".NET", ".fsproj": "F#"}
 _MONTHS = {m.lower(): i for i, m in enumerate(calendar.month_name) if m}
 # Kindle's "Added on Monday, 3 March 2025 10:00:00" or "Added on Monday, March 3, 2025 …"
@@ -111,6 +137,7 @@ def _origin(path: Path, name: str) -> str:
 
 
 # ---- docs ----
+
 
 def _pdf(data: bytes) -> tuple[str, str, list[str], int, int | None] | str:
     """`_pdf_pages` read up to DOC_FULL_CHARS: the documents import's PDF parse."""
@@ -147,6 +174,7 @@ def _ocr_engine():
     if sys.platform == "win32":
         try:
             from winrt.windows.media.ocr import OcrEngine
+
             engine = OcrEngine.try_create_from_user_profile_languages()
         except Exception:  # noqa: BLE001 - an import or WinRT failure: no OCR, as before C2
             return None
@@ -175,17 +203,20 @@ def _run_ocr(args: list[str], data: bytes) -> str | None:
     """An OCR program's stdout with `data` on stdin, or None when it is missing, fails or runs
     past 60 s. Tests replace this: they never run a real tesseract."""
     try:
-        got = subprocess.run(args, input=data, capture_output=True, timeout=60,
-                             creationflags=NO_WINDOW)
-    except (OSError, subprocess.SubprocessError):
+        got = subprocess.run(
+            args, input=data, capture_output=True, timeout=60, creationflags=NO_WINDOW
+        )
+    except OSError, subprocess.SubprocessError:
         return None
     return got.stdout.decode("utf-8", "replace") if got.returncode == 0 else None
 
 
 def ocr_line(kind: str) -> str:
     """The mark on a page read by the `kind` engine (an `_ocr_engine` kind)."""
-    return {"vision": "Read with macOS text recognition: check names and numbers.",
-            "tesseract": "Read with Tesseract OCR: check names and numbers."}.get(kind, OCR_LINE)
+    return {
+        "vision": "Read with macOS text recognition: check names and numbers.",
+        "tesseract": "Read with Tesseract OCR: check names and numbers.",
+    }.get(kind, OCR_LINE)
 
 
 def _ocr(engine, page) -> str:
@@ -193,6 +224,7 @@ def _ocr(engine, page) -> str:
     when the page fails, so that one page is skipped, not the file. `engine` is
     `_ocr_engine`'s (kind, what it needs); Windows is the kind otherwise."""
     import asyncio
+
     try:
         images = [im.image for im in page.images]
         if engine[0] == "vision":
@@ -225,6 +257,7 @@ def _vision_text(images) -> str:
     itself. Checked on a Mac (P3), not in the tests."""
     import Vision
     from Foundation import NSData
+
     lines = []
     for im in images:
         data = _png(im)
@@ -232,7 +265,8 @@ def _vision_text(images) -> str:
         req.setRecognitionLevel_(Vision.VNRequestTextRecognitionLevelAccurate)
         req.setAutomaticallyDetectsLanguage_(True)
         handler = Vision.VNImageRequestHandler.alloc().initWithData_options_(
-            NSData.dataWithBytes_length_(data, len(data)), None)
+            NSData.dataWithBytes_length_(data, len(data)), None
+        )
         ok, err = handler.performRequests_error_([req], None)
         if not ok:
             raise OSError(str(err))
@@ -246,6 +280,7 @@ async def _recognize(engine, images) -> str:
     from winrt.windows.graphics.imaging import BitmapDecoder
     from winrt.windows.media.ocr import OcrEngine
     from winrt.windows.storage.streams import Buffer, InMemoryRandomAccessStream
+
     most, lines = OcrEngine.max_image_dimension, []
     for im in images:
         im = im.convert("RGB")  # a fresh copy in a mode BMP holds (CMYK, 1-bit, palette...)
@@ -275,6 +310,7 @@ def _pdf_pages(data: bytes, limit: int) -> tuple[str, str, list[str], int, int |
     OCR_BUDGET seconds; at either the reading stops there, so `pages` is shorter than the page
     count (askfile says where it stopped)."""
     from pypdf import PdfReader
+
     start = time.monotonic()
     try:
         rd = PdfReader(io.BytesIO(data))
@@ -327,13 +363,15 @@ def _docx(data: bytes) -> tuple[str, str, str] | str:
         if info.file_size > importers.MAX_ENTRY:
             return "over 200 MB"
         doc = ElementTree.fromstring(z.read(info))
-        paras = (" ".join("".join(t.text or "" for t in p.iter(_W + "t")).split())
-                 for p in doc.iter(_W + "p"))
+        paras = (
+            " ".join("".join(t.text or "" for t in p.iter(_W + "t")).split())
+            for p in doc.iter(_W + "p")
+        )
         title = ""
         if "docProps/core.xml" in z.namelist():
             t = ElementTree.fromstring(z.read("docProps/core.xml")).find(_DC + "title")
             title = (t.text or "").strip() if t is not None else ""
-    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError, OSError):
+    except zipfile.BadZipFile, KeyError, ElementTree.ParseError, OSError:
         return "unreadable"
     return title, "", "\n".join(p for p in paras if p)
 
@@ -349,9 +387,16 @@ def _parse_child() -> None:
     while head := inp.readline():
         kind, n = head.split()
         data = inp.read(int(n))
-        out.write(json.dumps(_pdf(data) if kind == b"pdf" else
-                             _pdf_pages(data, PAGES_CHARS) if kind == b"pdfpages" else
-                             _docx(data)) + "\n")
+        out.write(
+            json.dumps(
+                _pdf(data)
+                if kind == b"pdf"
+                else _pdf_pages(data, PAGES_CHARS)
+                if kind == b"pdfpages"
+                else _docx(data)
+            )
+            + "\n"
+        )
         out.flush()
 
 
@@ -360,6 +405,7 @@ def _child_argv() -> list[str]:
     own CLI (next to `sys.executable` in the onedir folder) with the hidden `_parse-child`."""
     if getattr(sys, "frozen", False):
         from keepfold.app.bundle import CLI
+
         name = CLI if sys.platform == "darwin" else "keepfold"
         return [str(Path(sys.executable).with_name(name)), "_parse-child"]
     return [sys.executable, "-c", "from keepfold.more_sources import _parse_child; _parse_child()"]
@@ -376,12 +422,17 @@ class _Parser:
 
     def __call__(self, kind: str, data: bytes) -> tuple[str, str, str] | str:
         if self.proc is None:
-            self.proc = subprocess.Popen(_child_argv(), stdin=subprocess.PIPE,
-                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                         creationflags=NO_WINDOW)
+            self.proc = subprocess.Popen(
+                _child_argv(),
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                creationflags=NO_WINDOW,
+            )
             self.lines = queue.Queue()
-            threading.Thread(target=self._pump, args=(self.proc.stdout, self.lines),
-                             daemon=True).start()
+            threading.Thread(
+                target=self._pump, args=(self.proc.stdout, self.lines), daemon=True
+            ).start()
         try:
             self.proc.stdin.write(f"{kind} {len(data)}\n".encode() + data)
             self.proc.stdin.flush()
@@ -402,7 +453,7 @@ class _Parser:
         try:
             for line in stream:
                 lines.put(line)
-        except (OSError, ValueError):  # closed by `close` after a kill
+        except OSError, ValueError:  # closed by `close` after a kill
             pass
         lines.put(None)  # end of output: the child exited
 
@@ -428,13 +479,14 @@ def skip_folder(rel: str, rules: tuple[str, ...] = ()) -> bool:
         return True
     for rule in rules:
         seg = [_fold(p) for p in rule.replace("\\", "/").split("/") if p]
-        if seg and any(parts[i:i + len(seg)] == seg for i in range(len(parts))):
+        if seg and any(parts[i : i + len(seg)] == seg for i in range(len(parts))):
             return True
     return False
 
 
-def docs_source(path: Path, skip: tuple[str, ...] = (), files: list | None = None
-                ) -> sources.Source:
+def docs_source(
+    path: Path, skip: tuple[str, ...] = (), files: list | None = None
+) -> sources.Source:
     """One page per document in the folder (or the one file); see the module docstring. The
     walk leaves out `skip_folder`'s folders (`skip`: more folder rules) and shortcut files.
     `files`: `importers._files` entries already walked (a watched folder's changed ones)."""
@@ -455,8 +507,16 @@ def docs_source(path: Path, skip: tuple[str, ...] = (), files: list | None = Non
 def _docs(items) -> sources.Source:
     """R17: `updates` (keyed by the text the import kept before), so a page imported clipped
     gets its full text, unless the owner edited it (`keeps_edits`)."""
-    return sources.Source("docs", "Documents", "folder", items, skips=DOC_SKIPS, updates=True,
-                          keeps_edits=True, not_summary=NOT_SUMMARY)
+    return sources.Source(
+        "docs",
+        "Documents",
+        "folder",
+        items,
+        skips=DOC_SKIPS,
+        updates=True,
+        keeps_edits=True,
+        not_summary=NOT_SUMMARY,
+    )
 
 
 def doc_source(name: str, size: int, mtime: float, read, parse) -> sources.Source:
@@ -503,11 +563,17 @@ def _doc_items(path: Path, files: list, skip: tuple[str, ...], parse: _Parser):
         # last: the first body line is the page's summary; the engine is asked only after OCR ran
         mark = "\n\n" + ocr_line((_ocr_engine() or ("windows",))[0]) if ocr else ""
         # the key is the text the import kept before R17, so its page is found and refilled
-        yield sources.Item(title or PurePosixPath(name).stem, made or _day(mtime), text + mark,
-                           _origin(path, name), key=_clip(flat, DOC_CHARS) + mark)
+        yield sources.Item(
+            title or PurePosixPath(name).stem,
+            made or _day(mtime),
+            text + mark,
+            _origin(path, name),
+            key=_clip(flat, DOC_CHARS) + mark,
+        )
 
 
 # ---- repos ----
+
 
 def _is_repo(d: Path) -> bool:
     return (d / ".git").exists()
@@ -534,21 +600,32 @@ def find_repos(folder: Path) -> list[Path]:
 def holds_repos(path: Path) -> bool:
     """For `importers.detect`: a folder (not an Obsidian vault) with repos one or two down."""
     path = Path(path)
-    return path.is_dir() and not (path / ".obsidian").exists() and not _is_repo(path) \
+    return (
+        path.is_dir()
+        and not (path / ".obsidian").exists()
+        and not _is_repo(path)
         and bool(find_repos(path))
+    )
 
 
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess:
     from keepfold.session import no_hooks  # a scanned repo's own hooks and fsmonitor never run
-    return subprocess.run(["git", "-C", str(repo), *no_hooks(), "-c", "log.showSignature=false",
-                           *args],
-                          capture_output=True, text=True, encoding="utf-8", errors="replace",
-                          timeout=60, creationflags=NO_WINDOW)
+
+    return subprocess.run(
+        ["git", "-C", str(repo), *no_hooks(), "-c", "log.showSignature=false", *args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+        creationflags=NO_WINDOW,
+    )
 
 
 def _stack(names: list[str]) -> list[str]:
-    got = [STACKS[n] for n in names if n in STACKS] + \
-        [s for n in names for x, s in STACK_SUFFIXES.items() if n.endswith(x)]
+    got = [STACKS[n] for n in names if n in STACKS] + [
+        s for n in names for x, s in STACK_SUFFIXES.items() if n.endswith(x)
+    ]
     return list(dict.fromkeys(got))
 
 
@@ -556,8 +633,9 @@ def _readme(repo: Path, names: list[str]) -> str:
     for n in sorted(names):
         if n.lower().startswith("readme") and (repo / n).is_file():
             with (repo / n).open("rb") as f:
-                return _clip(f.read(4 * README_CHARS).decode("utf-8-sig", "replace").strip(),
-                             README_CHARS)
+                return _clip(
+                    f.read(4 * README_CHARS).decode("utf-8-sig", "replace").strip(), README_CHARS
+                )
     return ""
 
 
@@ -580,27 +658,42 @@ def repo_item(repo: Path) -> sources.Item | str:
         email = (_git(repo, "config", "user.email").stdout or "").strip()
         if not email:
             return "no git user.email"
-        log = _git(repo, "log", "--fixed-strings", f"--author={email}", "--date=short",
-                   "--format=%ad%x09%H%x09%s")
-    except (OSError, subprocess.SubprocessError):
+        log = _git(
+            repo,
+            "log",
+            "--fixed-strings",
+            f"--author={email}",
+            "--date=short",
+            "--format=%ad%x09%H%x09%s",
+        )
+    except OSError, subprocess.SubprocessError:
         return "git could not read it"
     if log.stdout is None:  # captured output is a str; anything else is a broken git run
         return "git could not read it"
-    rows = [r for ln in log.stdout.splitlines() if len(r := ln.split("\t", 2)) == 3] \
-        if log.returncode == 0 else []
+    rows = (
+        [r for ln in log.stdout.splitlines() if len(r := ln.split("\t", 2)) == 3]
+        if log.returncode == 0
+        else []
+    )
     if not rows:
         return "no commits by you"
     names = sorted(os.listdir(repo), key=str.upper)  # NTFS's order; ext4 lists in hash order
     stack, readme = _stack(names), _readme(repo, names)
     first, last = rows[-1][0], rows[0][0]
     n = len(rows)
-    head = (f"Git repository {repo.name}" + (f" ({', '.join(stack)})" if stack else "")
-            + f": {n:,} commit{'s' * (n != 1)} by me, from {first} to {last}.")
+    head = (
+        f"Git repository {repo.name}"
+        + (f" ({', '.join(stack)})" if stack else "")
+        + f": {n:,} commit{'s' * (n != 1)} by me, from {first} to {last}."
+    )
     hits = [f"- {d} {h[:12]} ({w}): {s}" for d, h, s in rows[:MINED] if (w := decision_word(s))]
-    text = head + (f"\n\n## README\n{readme}" if readme else "") + \
-        f"\n\n## My last {min(n, SUBJECTS)} commits\n" + \
-        "\n".join(f"- {d} {s}" for d, _, s in rows[:SUBJECTS]) + \
-        (f"\n\n## {DECISIONS}\n" + "\n".join(hits) if hits else "")
+    text = (
+        head
+        + (f"\n\n## README\n{readme}" if readme else "")
+        + f"\n\n## My last {min(n, SUBJECTS)} commits\n"
+        + "\n".join(f"- {d} {s}" for d, _, s in rows[:SUBJECTS])
+        + (f"\n\n## {DECISIONS}\n" + "\n".join(hits) if hits else "")
+    )
     return sources.Item(repo.name, last, text, str(repo), key=f"repo {repo.resolve()}")
 
 
@@ -612,12 +705,18 @@ def decision_proposals(vault, events) -> list[dict]:
     on id `decisions` and holding the key. `private` follows the repo page (an unreadable page
     counts as private), and Approve makes a private page's decision private too."""
     from keepfold import review
+
     events = list(events)
     voided = review._voided(events)
-    done = {c.get("hash") for e in events if e.get("kind") == "change"
-            and e.get("id") not in voided and isinstance(c := review._payload(e).get("change"),
-                                                          dict)
-            and c.get("tool") in ("dismiss", "decide") and c.get("id") == "decisions"}
+    done = {
+        c.get("hash")
+        for e in events
+        if e.get("kind") == "change"
+        and e.get("id") not in voided
+        and isinstance(c := review._payload(e).get("change"), dict)
+        and c.get("tool") in ("dismiss", "decide")
+        and c.get("id") == "decisions"
+    }
     out = []
     for p in sorted((vault.root / "resources").glob("repo-*.md")):
         try:
@@ -631,9 +730,18 @@ def decision_proposals(vault, events) -> list[dict]:
         for m in map(_HIT.match, section.splitlines()):
             key = review.text_hash(f"{p.stem} {m.group(2)}") if m else None
             if m and key not in done:
-                out.append({"key": key, "page": p.stem, "project": project, "date": m.group(1),
-                            "hash": m.group(2), "word": m.group(3), "subject": m.group(4),
-                            "private": private})
+                out.append(
+                    {
+                        "key": key,
+                        "page": p.stem,
+                        "project": project,
+                        "date": m.group(1),
+                        "hash": m.group(2),
+                        "word": m.group(3),
+                        "subject": m.group(4),
+                        "private": private,
+                    }
+                )
     out.sort(key=lambda x: (x["date"], x["project"], x["hash"]), reverse=True)
     return out[:SHOWN_DECISIONS]
 
@@ -645,18 +753,27 @@ def repos_source(path: Path, repos: list[Path] | None = None) -> sources.Source:
     if not path.is_dir():
         raise VaultError("invalid_argument", f"{path.name} is not a folder of git projects.")
     if repos is None and not (repos := find_repos(path)):
-        raise VaultError("invalid_argument", f"Found no git repository in {path.name} or one "
-                         "or two folders below it.")
-    return sources.Source("repos", "Git", "folder", lambda: map(repo_item, repos),
-                          prefix="repo", drops_code=True, updates=True,
-                          skips=("no git user.email", "no commits by you",
-                                 "git could not read it"))
+        raise VaultError(
+            "invalid_argument",
+            f"Found no git repository in {path.name} or one or two folders below it.",
+        )
+    return sources.Source(
+        "repos",
+        "Git",
+        "folder",
+        lambda: map(repo_item, repos),
+        prefix="repo",
+        drops_code=True,
+        updates=True,
+        skips=("no git user.email", "no commits by you", "git could not read it"),
+    )
 
 
 # ---- highlights ----
 
+
 def highlight_format(name: str, read) -> str | None:
-    """"kindle", "readwise", "pocket" or None, from a .txt or .csv file's first bytes."""
+    """ "kindle", "readwise", "pocket" or None, from a .txt or .csv file's first bytes."""
     low = name.lower()
     if not low.endswith((".txt", ".csv")):
         return None
@@ -664,8 +781,13 @@ def highlight_format(name: str, read) -> str | None:
     if low.endswith(".txt"):
         return "kindle" if "\n==========" in head else None
     cols = {c.strip().lower() for c in next(csv.reader([head.split("\n", 1)[0]]), [])}
-    return "readwise" if {"highlight", "book title"} <= cols else \
-        "pocket" if {"title", "url", "time_added"} <= cols else None
+    return (
+        "readwise"
+        if {"highlight", "book title"} <= cols
+        else "pocket"
+        if {"title", "url", "time_added"} <= cols
+        else None
+    )
 
 
 def _kindle_day(meta: str) -> str:
@@ -675,7 +797,7 @@ def _kindle_day(meta: str) -> str:
     day, month = (m.group(1), m.group(2)) if m.group(1) else (m.group(4), m.group(3))
     try:
         return datetime(int(m.group(5)), _MONTHS[month.lower()], int(day)).date().isoformat()
-    except (KeyError, ValueError):
+    except KeyError, ValueError:
         return ""
 
 
@@ -690,8 +812,13 @@ def _kindle(text: str):
             continue
         m = re.match(r"(.*?)\s*\(([^()]*)\)$", lines[0])
         title, author = (m.group(1), m.group(2)) if m and m.group(1) else (lines[0], "")
-        yield (title, author, _kindle_day(lines[1]), " ".join(" ".join(lines[2:]).split()),
-               "note" in lines[1].lower().split("|")[0])
+        yield (
+            title,
+            author,
+            _kindle_day(lines[1]),
+            " ".join(" ".join(lines[2:]).split()),
+            "note" in lines[1].lower().split("|")[0],
+        )
 
 
 def _readwise(text: str):
@@ -702,10 +829,13 @@ def _readwise(text: str):
             continue
         day = (row.get("Highlighted at") or "")[:10]
         note = " ".join((row.get("Note") or "").split())
-        yield ((row.get("Book Title") or "").strip() or "(untitled)",
-               (row.get("Book Author") or "").strip(),
-               day if re.fullmatch(r"\d{4}-\d\d-\d\d", day) else "",
-               quote + (f" (my note: {note})" if note else ""), False)
+        yield (
+            (row.get("Book Title") or "").strip() or "(untitled)",
+            (row.get("Book Author") or "").strip(),
+            day if re.fullmatch(r"\d{4}-\d\d-\d\d", day) else "",
+            quote + (f" (my note: {note})" if note else ""),
+            False,
+        )
 
 
 def _book_items(app: str, origin: str, mtime: float, rows) -> list:
@@ -725,16 +855,27 @@ def _book_items(app: str, origin: str, mtime: float, rows) -> list:
             span = f", {days[0]} to {days[-1]}" if days else ""
             name = f"{title} ({month or 'undated'})" if len(groups) > 1 else title
             by = f" by {author}" if author else ""
-            head = (f"My {app} highlights from \"{title}\"{by}" + (f" in {month}" if month else "")
-                    + f" ({len(g)} highlight{'s' * (len(g) != 1)}{span}).")
-            body = "\n".join(f"- {d + ': ' if d else ''}" + (f"My note: {q}" if note else f'"{q}"')
-                             for d, q, note in g)
-            out.append(sources.Item(name, days[-1] if days else _day(mtime),
-                                    f"{head}\n\n{body}", origin,
-                                    # the first part keeps the whole book's key: a book that
-                                    # grows past MANY rewrites its page, never leaves it stale
-                                    key=f"highlights {app} {title} {author} {month * bool(i)}",
-                                    who=author))
+            head = (
+                f'My {app} highlights from "{title}"{by}'
+                + (f" in {month}" if month else "")
+                + f" ({len(g)} highlight{'s' * (len(g) != 1)}{span})."
+            )
+            body = "\n".join(
+                f"- {d + ': ' if d else ''}" + (f"My note: {q}" if note else f'"{q}"')
+                for d, q, note in g
+            )
+            out.append(
+                sources.Item(
+                    name,
+                    days[-1] if days else _day(mtime),
+                    f"{head}\n\n{body}",
+                    origin,
+                    # the first part keeps the whole book's key: a book that
+                    # grows past MANY rewrites its page, never leaves it stale
+                    key=f"highlights {app} {title} {author} {month * bool(i)}",
+                    who=author,
+                )
+            )
     return out
 
 
@@ -742,13 +883,16 @@ def _pocket(text: str):
     for row in csv.DictReader(io.StringIO(text)):
         try:
             day = _day(int(row.get("time_added") or ""))
-        except (ValueError, OverflowError, OSError):
+        except ValueError, OverflowError, OSError:
             yield "no readable date"
             continue
         title = " ".join((row.get("title") or "").split()) or row.get("url") or "(untitled)"
         tags = (row.get("tags") or "").replace("|", ", ")
-        yield sources.Item(title, day, f"{day} saved \"{title}\" ({row.get('url', '')})"
-                           + (f", tagged {tags}" if tags else ""))
+        yield sources.Item(
+            title,
+            day,
+            f'{day} saved "{title}" ({row.get("url", "")})' + (f", tagged {tags}" if tags else ""),
+        )
 
 
 def highlights_source(path: Path) -> sources.Source:
@@ -757,11 +901,17 @@ def highlights_source(path: Path) -> sources.Source:
     path = Path(path)
     found = [(f, k) for f in importers._files(path) if (k := highlight_format(f[0], f[3]))]
     if not found:
-        raise VaultError("invalid_argument", f"Found no Kindle clippings, Readwise or Pocket "
-                         f"export in {path.name}.")
+        raise VaultError(
+            "invalid_argument",
+            f"Found no Kindle clippings, Readwise or Pocket export in {path.name}.",
+        )
     pocket = all(k == "pocket" for _, k in found)
-    skips = ("bookmark or empty", "no readable date", "over 200 MB",
-             "a Pocket list (import it on its own)")
+    skips = (
+        "bookmark or empty",
+        "no readable date",
+        "over 200 MB",
+        "a Pocket list (import it on its own)",
+    )
 
     def items():
         for (name, _size, mtime, read), kind in found:
@@ -776,29 +926,44 @@ def highlights_source(path: Path) -> sources.Source:
             if kind == "pocket":
                 yield from _pocket(text)
                 continue
-            app, rows = ("Kindle", _kindle(text)) if kind == "kindle" else \
-                ("Readwise", _readwise(text))
+            app, rows = (
+                ("Kindle", _kindle(text)) if kind == "kindle" else ("Readwise", _readwise(text))
+            )
             yield from _book_items(app, _origin(path, name), mtime, rows)
 
     if pocket:
-        return sources.Source("highlights", "Pocket", "file", items, page="month",
-                              prefix="pocket", noun="saved articles", skips=skips)
-    return sources.Source("highlights", "Highlights", "file", items, updates=True,
-                          skips=skips)
+        return sources.Source(
+            "highlights",
+            "Pocket",
+            "file",
+            items,
+            page="month",
+            prefix="pocket",
+            noun="saved articles",
+            skips=skips,
+        )
+    return sources.Source("highlights", "Highlights", "file", items, updates=True, skips=skips)
 
 
 def zotero_source(path: Path | None) -> sources.Source:
     """R18: a Zotero library (keepfold.zotero); with no path, the one on this computer."""
     from keepfold import zotero  # it imports this module
+
     return zotero.source(path)
 
 
 def anki_source(path: Path) -> sources.Source:
     """R22: Anki decks (keepfold.anki); the caller runs `anki.link` after the import."""
     from keepfold import anki  # loaded only for an Anki import
+
     return anki.source(path)
 
 
-SOURCE_OF = {"docs": docs_source, "repos": repos_source, "highlights": highlights_source,
-             **life_sources.SOURCE_OF, "zotero": zotero_source,  # Sources B, then R18
-             "anki": anki_source}
+SOURCE_OF = {
+    "docs": docs_source,
+    "repos": repos_source,
+    "highlights": highlights_source,
+    **life_sources.SOURCE_OF,
+    "zotero": zotero_source,  # Sources B, then R18
+    "anki": anki_source,
+}

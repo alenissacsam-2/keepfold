@@ -28,8 +28,9 @@ def test_service_named(vault, monkeypatch):
     monkeypatch.setattr(sync_copies, "offline", lambda root: None)
     r = _rows(vault)["sync"]
     assert (r["label"], r["state"], r["value"]) == ("Sync", "warn", "OneDrive")
-    assert r["detail"] == ("Your notes folder is in OneDrive. Keepfold works best outside "
-                           "synced folders.")
+    assert r["detail"] == (
+        "Your notes folder is in OneDrive. Keepfold works best outside synced folders."
+    )
 
 
 def test_placeholders_give_the_keep_on_device_step(vault, monkeypatch):
@@ -83,6 +84,7 @@ def test_second_probe_opens_nothing_and_a_change_is_reread(tmp_path, monkeypatch
 @pytest.mark.perf  # timing: a busy CI runner can make the second probe slower; behaviour is above
 def test_perf_note_two_probes_on_3000_files(tmp_path, capsys):
     import time
+
     for i in range(3000):
         (tmp_path / f"p{i}.md").write_text("x" * 200, encoding="utf-8")
     t = time.perf_counter()

@@ -30,8 +30,9 @@ def cfg(home, text: str) -> None:
 
 
 def payload(prompt="How does a car motor work?", sid=SID, **kw) -> str:
-    return json.dumps({"session_id": sid, "hook_event_name": "UserPromptSubmit",
-                       "prompt": prompt, **kw})
+    return json.dumps(
+        {"session_id": sid, "hook_event_name": "UserPromptSubmit", "prompt": prompt, **kw}
+    )
 
 
 @pytest.fixture
@@ -42,13 +43,15 @@ def up(home, monkeypatch):
     monkeypatch.setattr(brain_client, "BUDGET_MS", brain.BUDGET_MAX_MS)
     monkeypatch.setattr(brain_client, "SLACK_S", 30.0)
     cfg(home, "app: {warm_hook: true}\n")
-    (home / ".keepfold" / "app.json").write_text(json.dumps(
-        {"port": 1, "token": TOKEN, "pid": os.getpid()}), encoding="utf-8")
+    (home / ".keepfold" / "app.json").write_text(
+        json.dumps({"port": 1, "token": TOKEN, "pid": os.getpid()}), encoding="utf-8"
+    )
     made = []
 
     def start(root):
         made.append(brain.Brain(TOKEN, root=lambda: root))
         return made[-1]
+
     yield start
     for b in made:
         b.close()
@@ -62,6 +65,7 @@ def calls(monkeypatch):
     def spy(*a, **k):
         seen.append(k.get("mark_first", True))
         return real(*a, **k)
+
     monkeypatch.setattr(prime_hook, "answer", spy)
     return seen
 
@@ -97,9 +101,14 @@ def two(root, tmp_path):
     return root, shutil.copytree(root, tmp_path / "warm")
 
 
-@pytest.mark.parametrize("prompt", ["How does a car motor work?",
-                                    "Explain heaps\n//pref: Replies in British English",
-                                    "//off\nplan my week"])
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "How does a car motor work?",
+        "Explain heaps\n//pref: Replies in British English",
+        "//off\nplan my week",
+    ],
+)
 def test_warm_equals_cold(two, up, calls, monkeypatch, capsys, prompt):
     cold_root, warm_root = two
     cold = hook(monkeypatch, capsys, payload(prompt), cold_root)  # no brain.json yet
@@ -130,10 +139,12 @@ def test_a_pref_is_saved_once(two, up, monkeypatch, capsys):
 
     def count(r):
         return (r / "me" / "preferences.md").read_text(encoding="utf-8").count("British English")
+
     assert count(warm_root) == count(cold_root) == 1
 
 
 # -- the cold path: only when the app did nothing with the prompt ------------------------------
+
 
 def dead_pid() -> int:
     p = subprocess.Popen([sys.executable, "-c", "pass"])
@@ -150,15 +161,19 @@ def closed_port() -> int:
     return port
 
 
-@pytest.mark.parametrize("case", ["no brain.json", "hook false", "dead pid", "refused",
-                                  "no key"])
+@pytest.mark.parametrize("case", ["no brain.json", "hook false", "dead pid", "refused", "no key"])
 def test_each_fallback_runs_cold(root, home, up, calls, monkeypatch, capsys, case):
     f = brain.brain_file()
     if case != "no brain.json":
         live = up(root)
         found = json.loads(f.read_text(encoding="utf-8"))
-        found.update({"hook false": {"hook": False}, "dead pid": {"pid": dead_pid()},
-                      "refused": {"port": closed_port()}}.get(case, {}))
+        found.update(
+            {
+                "hook false": {"hook": False},
+                "dead pid": {"pid": dead_pid()},
+                "refused": {"port": closed_port()},
+            }.get(case, {})
+        )
         f.write_text(json.dumps(found), encoding="utf-8")
         if case == "no key":
             (home / ".keepfold" / "app.json").unlink()
@@ -212,6 +227,7 @@ def test_a_prompt_too_big_for_one_op_line_goes_cold(root, up):
 
 # -- after the op was sent: nothing, never a second (cold) run --------------------------------
 
+
 def test_a_timeout_prints_nothing_and_exits_0(root, up, calls, monkeypatch, capsys):
     monkeypatch.setattr(brain_client, "BUDGET_MS", 100)
     monkeypatch.setattr(brain_client, "SLACK_S", 0.1)
@@ -219,6 +235,7 @@ def test_a_timeout_prints_nothing_and_exits_0(root, up, calls, monkeypatch, caps
     def slow(r, req):
         time.sleep(0.8)
         return {"ok": True, "out": "too late", "ms": 800, "late": False}, {"c": "lost", "ms": 800}
+
     monkeypatch.setattr(brain, "prime", slow)
     b = up(root)
     start = time.monotonic()
@@ -230,6 +247,7 @@ def test_a_timeout_prints_nothing_and_exits_0(root, up, calls, monkeypatch, caps
 def test_a_drop_after_the_op_prints_nothing(root, up, calls, monkeypatch, capsys):
     def broken(r, req):
         raise RuntimeError("boom")
+
     monkeypatch.setattr(brain, "prime", broken)
     up(root)
     assert hook(monkeypatch, capsys, payload(), root) == "" and calls == []
@@ -260,11 +278,13 @@ def test_a_late_warm_prime_leaves_the_chat_unmarked(root, up, monkeypatch, capsy
 
 # -- prime_hook.run's new parameters ----------------------------------------------------------
 
+
 def test_mark_first_and_marking_on_success(root, monkeypatch):
     monkeypatch.setenv("KEEPFOLD_VAULT", str(root))
 
     def boom(*a):
         raise RuntimeError("broken")
+
     core = prime.core
     monkeypatch.setattr(prime, "core", boom)
     out, late = prime_hook.answer(payload(sid="warm-fail"), mark_first=False)
@@ -285,28 +305,39 @@ def test_dirs_and_vault_env_stand_in_for_the_process(root, home, tmp_path, monke
     for dirs in ((str(shut), None), (str(tmp_path), str(shut / "sub"))):
         assert prime_hook.answer(raw, dirs=dirs, vault_env=str(root)) == ("", None)
     assert prime_hook.answer(raw, dirs=(str(tmp_path), None), vault_env="")[0] == ""  # no vault
-    assert prime_hook.HEAD in prime_hook.answer(raw, dirs=(str(tmp_path), None),
-                                                vault_env=str(root))[0]
+    assert (
+        prime_hook.HEAD
+        in prime_hook.answer(raw, dirs=(str(tmp_path), None), vault_env=str(root))[0]
+    )
     assert prime_hook.root_for("") is None and prime_hook.root_for(str(root)) == root
     cfg(home, f"vault: '{root.as_posix()}'\n")
     assert taint._same_dir(prime_hook.root_for(str(tmp_path)), root)  # env names another
 
 
 def test_brain_client_imports_no_ruamel(home):
-    code = ("import json, sys\n"
-            "from keepfold import brain_client\n"
-            "out = brain_client.prime('{}')\n"
-            "print(json.dumps({'out': out, 'mods': sorted(m for m in sys.modules if m.split('.')"
-            "[0] in ('ruamel', 'yaml', 'keepfold'))}))\n")
-    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
-                       timeout=60, env={**os.environ, "HOME": str(home),
-                                        "USERPROFILE": str(home)})
+    code = (
+        "import json, sys\n"
+        "from keepfold import brain_client\n"
+        "out = brain_client.prime('{}')\n"
+        "print(json.dumps({'out': out, 'mods': sorted(m for m in sys.modules if m.split('.')"
+        "[0] in ('ruamel', 'yaml', 'keepfold'))}))\n"
+    )
+    r = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env={**os.environ, "HOME": str(home), "USERPROFILE": str(home)},
+    )
     got = json.loads(r.stdout)
-    assert got == {"out": None, "mods": ["keepfold", "keepfold.brain_client",
-                                                  "keepfold.brain_proto", "keepfold.pids"]}
+    assert got == {
+        "out": None,
+        "mods": ["keepfold", "keepfold.brain_client", "keepfold.brain_proto", "keepfold.pids"],
+    }
 
 
 # -- on by default; the cold row; the Status row ----------------------------------------------
+
 
 def test_the_warm_hook_is_on_by_default(root, home):
     assert flags.warm_hook() is True
@@ -337,20 +368,30 @@ def test_a_cold_row_skips_a_busy_lock_and_keeps_20(root):
 
 
 def put(root, classes, ms=100):
-    (root / prime_hook.RING).write_text(json.dumps([{"c": c, "ms": ms} for c in classes]),
-                                        encoding="utf-8")
+    (root / prime_hook.RING).write_text(
+        json.dumps([{"c": c, "ms": ms} for c in classes]), encoding="utf-8"
+    )
 
 
 def test_the_status_row(root, home, up):
     assert status.prompt_row(root) is None  # nothing has run
     (root / ".keepfold").mkdir(exist_ok=True)
     ms = list(range(100, 1100, 100))  # 8 of 10 on time: still ok; p95 is the slowest of 10
-    rows = [{"c": "warm", "ms": m} for m in ms[:7]] + [{"c": "cold", "ms": 800}] + [
-        {"c": "lost", "ms": m} for m in ms[8:]] + [{"c": "vault", "ms": 0}]
+    rows = (
+        [{"c": "warm", "ms": m} for m in ms[:7]]
+        + [{"c": "cold", "ms": 800}]
+        + [{"c": "lost", "ms": m} for m in ms[8:]]
+        + [{"c": "vault", "ms": 0}]
+    )
     (root / prime_hook.RING).write_text(json.dumps(rows), encoding="utf-8")
     assert status.prompt_row(root) == {
-        "id": "prompt", "label": "Prompt context", "state": "ok", "action": None,
-        "value": "8 of the last 10 on time (p95 1.00 s)", "detail": None}
+        "id": "prompt",
+        "label": "Prompt context",
+        "state": "ok",
+        "action": None,
+        "value": "8 of the last 10 on time (p95 1.00 s)",
+        "detail": None,
+    }
     put(root, ["warm", "cold", "late", "cold-late", "lost", "vault"])
     got = status.prompt_row(root)
     assert got["state"] == "warn" and got["value"] == "2 of the last 5 on time (p95 0.10 s)"

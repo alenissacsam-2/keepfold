@@ -9,26 +9,36 @@ from keepfold.vault import ID_RE
 
 
 class NightRoutes:
-    GET = {"/api/night": "night", "/api/page/from": "page_from",
-           "/api/night/letter": "night_letter"}
+    GET = {
+        "/api/night": "night",
+        "/api/page/from": "page_from",
+        "/api/night/letter": "night_letter",
+    }
     POST = {"/api/night/undo": "night_undo"}
 
     def night(self) -> dict:
         from keepfold.night import health
+
         return health.view(self.root)
 
     def night_letter(self) -> dict:
         """D8 §7: the morning letter, folded now (night.letter): counts and public hub titles."""
         from keepfold.night import letter
+
         return letter.build(self._vault())
 
     def night_undo(self, body: dict) -> dict:
         """{} undoes last night; {"event": id} one event; {"event": id, "page": id} one item
         of a filing or a linking. Counts undone and kept (changed since) items."""
         from keepfold import undo
+
         ev, page = body.get("event"), body.get("page")
-        if ev is not None and not isinstance(ev, str) or page is not None and (
-                not isinstance(page, str) or not ID_RE.fullmatch(page) or ev is None):
+        if (
+            ev is not None
+            and not isinstance(ev, str)
+            or page is not None
+            and (not isinstance(page, str) or not ID_RE.fullmatch(page) or ev is None)
+        ):
             raise ValueError("event and page must be ids")
         v = self._vault()
         n = undo.undo_night(v) if ev is None else undo.undo_event(v, ev, page)
@@ -36,6 +46,7 @@ class NightRoutes:
 
     def page_from(self, query: dict | None = None) -> dict:
         from keepfold import undo
+
         pid = ((query or {}).get("id") or [None])[0]
         if pid is None or not ID_RE.fullmatch(pid):
             return {"id": None, "rows": []}

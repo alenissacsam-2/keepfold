@@ -3,7 +3,6 @@ then lines 2+ chats proposed; at most 5 a day, answered cards counted), a single
 leaving the view after 14 days (inbox.md keeps it), Approve all on repeated corrections only,
 and the page's keys (J/K focus, Y, N, S; never while typing)."""
 
-
 import pytest
 from conftest import run
 from test_review import RULE, ago, app, today  # noqa: F401  (app is a fixture)
@@ -23,8 +22,10 @@ def propose(root, text, times=1):
         core.write_bytes(b"# Core\n\n## Core\n")
 
     async def body(call):
-        await call("keepfold_patch", {"id": "me/core", "op": "append_to_section",
-                                    "target": "Core", "text": f"- {text}"})
+        await call(
+            "keepfold_patch",
+            {"id": "me/core", "op": "append_to_section", "target": "Core", "text": f"- {text}"},
+        )
 
     for _ in range(times):
         run(root, body)
@@ -45,8 +46,10 @@ def test_todays_five_order_sightings_and_the_daily_cap(root, app):  # noqa: F811
     assert by["Reads on trains"]["single"] and not by["Likes short answers"]["single"]
     assert [(t["type"], t["key"]) for t in view["today"]] == [
         ("pending", by["Quiz me before you explain"]["key"]),
-        ("conflict", view["conflicts"][0]["key"]), ("rule", view["rules"][0]["key"]),
-        ("pending", by["Likes short answers"]["key"])]  # never the single inference
+        ("conflict", view["conflicts"][0]["key"]),
+        ("rule", view["rules"][0]["key"]),
+        ("pending", by["Likes short answers"]["key"]),
+    ]  # never the single inference
     assert view["today_left"] == 5 and view["count"] == 4  # D4: the badge is Today's 5
     view = app.review_approve({"key": by["Quiz me before you explain"]["key"]})
     assert view["today_left"] == 4 and len(view["today"]) == 3
@@ -71,8 +74,9 @@ def test_a_single_inference_leaves_the_view_after_14_days(root, app):  # noqa: F
 
     run(root, rule)
     inbox = root / "inbox.md"
-    inbox.write_text(inbox.read_text("utf-8").replace(today(), ago(review.SINGLE_DAYS + 1)),
-                     encoding="utf-8")
+    inbox.write_text(
+        inbox.read_text("utf-8").replace(today(), ago(review.SINGLE_DAYS + 1)), encoding="utf-8"
+    )
     texts = [p["text"] for p in app.review()["pending"]]
     assert "Reads on trains" not in texts  # out of the view ...
     assert "Reads on trains" in inbox.read_text("utf-8")  # ... not out of the inbox
@@ -93,5 +97,4 @@ def test_approve_all_only_on_repeated_corrections(root, app):  # noqa: F811
     view = app.review_rule_approve_all({"keys": [x["key"] for x in rules]})
     assert view["rules"] == []
     # RR-25: a standing rule goes to me/core, any other correction to me/preferences
-    assert all(x["text"] in (root / "me" / f"{x['page']}.md").read_text("utf-8")
-               for x in rules)
+    assert all(x["text"] in (root / "me" / f"{x['page']}.md").read_text("utf-8") for x in rules)

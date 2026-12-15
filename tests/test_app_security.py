@@ -30,8 +30,7 @@ def fakes(monkeypatch):
 def app(root_committed):
     (root_committed / ".keepfold").mkdir(exist_ok=True)
     srv, a = server.make_server(root_committed)
-    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05},
-                     daemon=True).start()
+    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
     a.vault_root = root_committed
     yield a
     srv.shutdown()
@@ -53,14 +52,26 @@ def raw(app, method, path, headers, body=b"") -> int:
 
 
 def tree(root: Path) -> dict[str, bytes]:
-    return {p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(root.rglob("*"))
-            if p.is_file() and ".git" not in p.parts}
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in sorted(root.rglob("*"))
+        if p.is_file() and ".git" not in p.parts
+    }
 
 
 def test_host_must_match_exactly(app):
     p, key = app.port, {"X-Keepfold-Token": app.token}
-    for host in (f"127.0.0.1:{p}.evil", f"127.0.0.1:{p}.", f"LOCALHOST:{p}", f"[::1]:{p}",
-                 f"127.0.0.1.evil:{p}", f"127.0.0.1:{p},x", "127.0.0.1", f"localhost:{p + 1}", ""):
+    for host in (
+        f"127.0.0.1:{p}.evil",
+        f"127.0.0.1:{p}.",
+        f"LOCALHOST:{p}",
+        f"[::1]:{p}",
+        f"127.0.0.1.evil:{p}",
+        f"127.0.0.1:{p},x",
+        "127.0.0.1",
+        f"localhost:{p + 1}",
+        "",
+    ):
         assert raw(app, "GET", "/api/status", {**key, "Host": host}) == 403, repr(host)
     assert raw(app, "GET", "/api/status", key) == 403  # no Host line at all
     assert raw(app, "GET", "/api/status", {**key, "Host": f"127.0.0.1:{p}"}) == 200
@@ -95,20 +106,39 @@ def test_post_without_origin_and_cross_site_fetch_metadata_is_refused(app):
     # a browser that says "cross-site" is refused even with JSON and the key
     for site in ("cross-site", "Cross-Site"):
         assert raw(app, "POST", path, {**host, **key, "Sec-Fetch-Site": site}, body) == 403
-    assert raw(app, "POST", "/api/quit", {**host, **key, "Sec-Fetch-Site": "cross-site",
-                                          "Origin": f"http://127.0.0.1:{app.port}"}, body) == 403
+    assert (
+        raw(
+            app,
+            "POST",
+            "/api/quit",
+            {
+                **host,
+                **key,
+                "Sec-Fetch-Site": "cross-site",
+                "Origin": f"http://127.0.0.1:{app.port}",
+            },
+            body,
+        )
+        == 403
+    )
     assert not app.stop.is_set()
     # the desktop window and older browsers keep working
-    for extra in ({}, {"Sec-Fetch-Site": "same-origin"}, {"Sec-Fetch-Site": "none"},
-                  {"Origin": f"http://127.0.0.1:{app.port}", "Sec-Fetch-Site": "same-origin"}):
+    for extra in (
+        {},
+        {"Sec-Fetch-Site": "same-origin"},
+        {"Sec-Fetch-Site": "none"},
+        {"Origin": f"http://127.0.0.1:{app.port}", "Sec-Fetch-Site": "same-origin"},
+    ):
         assert raw(app, "POST", path, {**host, **key, **extra}, body) == 200, extra
 
 
 # Every `innerHTML`-style sink a page script may not call. An allow-list entry names a file that
 # holds one, and why that is safe.
-SINKS = re.compile(r"\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\s*\.\s*write(?:ln)?"
-                   r"|new\s+Function|setTimeout\s*\(\s*['\"`]|createContextualFragment"
-                   r"|srcdoc)\b|(?<![\w./-])eval\s*\(|\.html\s*\(")
+SINKS = re.compile(
+    r"\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\s*\.\s*write(?:ln)?"
+    r"|new\s+Function|setTimeout\s*\(\s*['\"`]|createContextualFragment"
+    r"|srcdoc)\b|(?<![\w./-])eval\s*\(|\.html\s*\("
+)
 # no script holds a sink any more: the old page's vendored d3 (whose `selection.html()` sets
 # innerHTML) went with the old dashboard. An entry here needs a file and the reason it is safe.
 ALLOWED_SINKS: dict[str, str] = {}
@@ -131,7 +161,10 @@ def test_no_html_sinks_in_any_page_script():
     hits = {}
     for p in scripts:
         found = sorted({m.group(0) for m in SINKS.finditer(p.read_text("utf-8"))})
-        if p.name in ("next.js", "dash.js"):  # React DOM's own `innerHTML`; the source is scanned instead  # noqa: E501
+        if p.name in (
+            "next.js",
+            "dash.js",
+        ):  # React DOM's own `innerHTML`; the source is scanned instead  # noqa: E501
             found = [f for f in found if f != "innerHTML"]
         if found and p.name not in ALLOWED_SINKS:
             hits[p.relative_to(ASSETS).as_posix()] = found

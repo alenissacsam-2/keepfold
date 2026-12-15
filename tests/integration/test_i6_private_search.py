@@ -22,23 +22,36 @@ def server(vault, local, home, monkeypatch):  # noqa: F811
     monkeypatch.setattr(semantic, "_embedder", Embed())
     imp(vault, local, PLAN)
     (home / ".keepfold").mkdir(exist_ok=True)
-    (home / ".keepfold" / "config.yaml").write_text("browse:\n  private_mcp: true\n",
-                                                  encoding="utf-8")
+    (home / ".keepfold" / "config.yaml").write_text(
+        "browse:\n  private_mcp: true\n", encoding="utf-8"
+    )
     return mcp_server.build_server(Vault(vault), private=True)
 
 
 def search(server, name: str) -> dict:
     async def main():
         async with Client(server, client_info=Implementation(name=name, version="1")) as c:
-            r = await c.call_tool("keepfold_browse_search",
-                                  {"query": "pasta recipe cooking", "k": 20})
+            r = await c.call_tool(
+                "keepfold_browse_search", {"query": "pasta recipe cooking", "k": 20}
+            )
             return r.structured_content
 
     return anyio.run(main)
 
 
-@pytest.mark.parametrize("name", ["claude-ai", "Claude Desktop", "gemini-cli", "ChatGPT",
-                                  "cursor", "vscode", "Visual Studio Code", "code"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "claude-ai",
+        "Claude Desktop",
+        "gemini-cli",
+        "ChatGPT",
+        "cursor",
+        "vscode",
+        "Visual Studio Code",
+        "code",
+    ],
+)
 def test_cloud_clients_are_refused(server, name):
     out = search(server, name)
     assert out["error"] == "refused", out

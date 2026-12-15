@@ -55,14 +55,18 @@ def w(team_root):
 
 def read_events(w):
     from keepfold_business import access
+
     with seams.acting_as(access.SYSTEM):
         return list(EventLog(w.vault()).iter_events())
 
 
 def tree_text(path):
     # -shm is SQLite's shared-memory index: Windows locks it while a connection is open
-    return "\n".join(p.read_bytes().decode("utf-8", "replace") for p in sorted(path.rglob("*"))
-                     if p.is_file() and not p.name.endswith("-shm"))
+    return "\n".join(
+        p.read_bytes().decode("utf-8", "replace")
+        for p in sorted(path.rglob("*"))
+        if p.is_file() and not p.name.endswith("-shm")
+    )
 
 
 def refused(fn) -> bool:
@@ -74,6 +78,7 @@ def refused(fn) -> bool:
 
 
 # ---- propose, pending, mine ------------------------------------------------------------------
+
 
 def test_a_proposal_waits_in_the_space_and_only_its_steward_and_author_see_it(w):
     got = w.propose()
@@ -93,8 +98,9 @@ def test_a_proposal_waits_in_the_space_and_only_its_steward_and_author_see_it(w)
 
 def test_the_queued_event_holds_no_text_and_nothing_is_indexed(w):
     w.propose()
-    queued = [e for e in read_events(w) if e["kind"] == "log"
-              and e["payload"].get("kind") == "queued"]
+    queued = [
+        e for e in read_events(w) if e["kind"] == "log" and e["payload"].get("kind") == "queued"
+    ]
     assert len(queued) == 1 and "zebraquartz" not in json.dumps(queued)
     assert queued[0]["grader"]["client"] == f"{w.b}/gate"  # the server's stamp
     assert not receipts.writes(queued[0])  # bookkeeping, on no receipt
@@ -113,17 +119,23 @@ def test_propose_refuses_without_write_and_gives_one_answer_for_a_missing_space(
     assert queue.mine(w.root, w.view(w.b)) == []
 
 
-@pytest.mark.parametrize("tool,args,code", [
-    ("keepfold_log", dict(ADD), "invalid_argument"),
-    ("keepfold_add", {**ADD, "kind": "concept"}, "invalid_argument"),
-    ("keepfold_add", {**ADD, "parent": "x"}, "invalid_argument"),
-    ("keepfold_add", {**ADD, "title": "x" * 201}, "invalid_argument"),
-    ("keepfold_add", {**ADD, "title": "key sk-" + "a1" * 20}, "secret_detected"),
-    ("keepfold_add", {**ADD, "fields": {"summary": "ghp_" + "a" * 30}}, "secret_detected"),
-    ("keepfold_add", {**ADD, "raw_text": "y" * 25_000}, "invalid_argument"),
-    ("keepfold_patch", {"id": "x", "op": "revise", "target": "t", "text": "x"},
-     "invalid_argument"),
-])
+@pytest.mark.parametrize(
+    "tool,args,code",
+    [
+        ("keepfold_log", dict(ADD), "invalid_argument"),
+        ("keepfold_add", {**ADD, "kind": "concept"}, "invalid_argument"),
+        ("keepfold_add", {**ADD, "parent": "x"}, "invalid_argument"),
+        ("keepfold_add", {**ADD, "title": "x" * 201}, "invalid_argument"),
+        ("keepfold_add", {**ADD, "title": "key sk-" + "a1" * 20}, "secret_detected"),
+        ("keepfold_add", {**ADD, "fields": {"summary": "ghp_" + "a" * 30}}, "secret_detected"),
+        ("keepfold_add", {**ADD, "raw_text": "y" * 25_000}, "invalid_argument"),
+        (
+            "keepfold_patch",
+            {"id": "x", "op": "revise", "target": "t", "text": "x"},
+            "invalid_argument",
+        ),
+    ],
+)
 def test_propose_refuses_what_a_shared_space_does_not_take(w, tool, args, code):
     out = w.propose(tool=tool, args=args)
     assert out["error"] == code
@@ -140,6 +152,7 @@ def test_a_proposer_has_a_cap(w, monkeypatch):
 
 def test_a_new_title_that_looks_like_a_page_says_which(w):
     from keepfold_business import access
+
     with seams.acting_as(access.SYSTEM):
         w.vault().create_note("note", "merger-plan", {"title": "Merger plan"}, "# Merger plan\n")
     got = w.propose(args={**ADD, "title": "Merger plan"})
@@ -147,6 +160,7 @@ def test_a_new_title_that_looks_like_a_page_says_which(w):
 
 
 # ---- approve ---------------------------------------------------------------------------------
+
 
 def test_an_approved_write_is_attributed_to_the_proposer_and_undoes(w):
     qid = w.propose()["id"]
@@ -158,12 +172,16 @@ def test_an_approved_write_is_attributed_to_the_proposer_and_undoes(w):
     assert not (w.ops / ".keepfold" / "queue" / f"{qid}.json").exists()
     assert queue.pending(w.root, v, "ops") == [] and queue.mine(w.root, w.view(w.b)) == []
     from keepfold_business import access
+
     with seams.acting_as(access.SYSTEM):
         rc = receipts.fold(w.vault(), datetime.now(UTC) - timedelta(hours=1))
     assert [r["client"] for r in rc] == [f"{w.b}/gate"]  # not the steward, not "Keepfold app"
     assert rc[0]["pages"] == [f"notes/{out['result']['id']}.md"] and not rc[0]["undone"]
-    done = [e["payload"] for e in read_events(w) if e["kind"] == "log"
-            and e["payload"].get("kind") == "queue_done"]
+    done = [
+        e["payload"]
+        for e in read_events(w)
+        if e["kind"] == "log" and e["payload"].get("kind") == "queue_done"
+    ]
     assert done[0]["ref"] == qid and done[0]["result"] == "approved" and done[0]["by"] == w.a
     assert "zebraquartz" not in json.dumps(done)
     undone = queue.undo_approval(w.root, v, "ops", qid)
@@ -210,6 +228,7 @@ def test_a_call_the_core_refuses_stays_queued_and_can_be_fixed(w):
 
 def test_a_queued_patch_runs_on_the_page_when_approved(w):
     from keepfold_business import access
+
     with seams.acting_as(access.SYSTEM):
         w.vault().create_note("note", "plan", {"title": "Plan"}, "# Plan\n\n## Notes\n")
     args = {"id": "plan", "op": "append_to_section", "target": "Notes", "text": "added line"}
@@ -231,19 +250,31 @@ def test_the_queue_closes_when_the_license_has_expired(w, monkeypatch):
 
 # ---- reject ----------------------------------------------------------------------------------
 
+
 def test_a_rejected_proposal_is_gone_not_hidden(w):
-    qid = w.propose(args={**ADD, "title": "Rejectable quartzkiwi text",
-                          "fields": {"summary": "quartzkiwi again"}})["id"]
+    qid = w.propose(
+        args={
+            **ADD,
+            "title": "Rejectable quartzkiwi text",
+            "fields": {"summary": "quartzkiwi again"},
+        }
+    )["id"]
     assert "quartzkiwi" in tree_text(w.ops)
-    assert queue.reject(w.root, w.view(w.a), "ops", qid) == {"ok": True, "id": qid,
-                                                             "status": "rejected"}
+    assert queue.reject(w.root, w.view(w.a), "ops", qid) == {
+        "ok": True,
+        "id": qid,
+        "status": "rejected",
+    }
     assert "quartzkiwi" not in tree_text(w.ops)  # not in the space folder at all
     assert "quartzkiwi" not in tree_text(w.root / "server")
     assert queue.pending(w.root, w.view(w.a), "ops") == []
     assert queue.reject(w.root, w.view(w.a), "ops", qid) == queue.NOT_FOUND
     assert queue.approve(w.root, w.view(w.a), "ops", qid) == queue.NOT_FOUND
-    assert [e["payload"]["result"] for e in read_events(w) if e["kind"] == "log"
-            and e["payload"].get("kind") == "queue_done"] == ["rejected"]
+    assert [
+        e["payload"]["result"]
+        for e in read_events(w)
+        if e["kind"] == "log" and e["payload"].get("kind") == "queue_done"
+    ] == ["rejected"]
 
 
 def test_each_step_writes_one_audit_record_without_text(w):
@@ -252,8 +283,12 @@ def test_each_step_writes_one_audit_record_without_text(w):
     queue.reject(w.root, w.view(w.a), "ops", q2)
     audit.flush(w.root)
     rows = audit.rows(w.root, {}, 0, 100)
-    assert sorted(r["action"] for r in rows) == ["queue.approve", "queue.propose",
-                                                 "queue.propose", "queue.reject"]
+    assert sorted(r["action"] for r in rows) == [
+        "queue.approve",
+        "queue.propose",
+        "queue.propose",
+        "queue.reject",
+    ]
     assert "zebraquartz" not in json.dumps(rows) and audit.verify(w.root)["ok"]
 
 
@@ -262,6 +297,12 @@ def test_a_queued_patch_ignores_the_sdk_filled_dialog_answer(w):
     # caller argument, so a steward's own patch of a shared page still queues
     class Answer:
         action = "accept"
-    args = {"id": "plan", "op": "append_to_section", "target": "Notes", "text": "x",
-            "click": Answer()}
+
+    args = {
+        "id": "plan",
+        "op": "append_to_section",
+        "target": "Notes",
+        "text": "x",
+        "click": Answer(),
+    }
     assert "id" in w.propose(tool="keepfold_patch", args=args)

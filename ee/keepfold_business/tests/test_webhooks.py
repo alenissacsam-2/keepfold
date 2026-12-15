@@ -42,6 +42,7 @@ def sent(monkeypatch):
     def fake(url, *, body=None, headers=None, **kw):
         calls.append({"url": url, "body": body, "headers": headers, "kw": kw})
         return {}
+
     monkeypatch.setattr(egress, "fetch", fake)
     return calls
 
@@ -66,8 +67,13 @@ def test_signed_event_delivered_and_verifies(team_root, sent):
     last = json.loads(audit._last_line(audit._segments(team_root)[-1]))
     assert ev["type"] == "token.create" and ev["seq"] == last["seq"] == ev["record"]["seq"]
     assert ev["hash"] == last["hash"] and ev["id"] == c["headers"]["X-Keepfold-Event-Id"]
-    assert webhooks.counts(team_root) == {"pending": 0, "dead": 0, "delivered": 1,
-                                          "blocked": 0, "failed": 0}
+    assert webhooks.counts(team_root) == {
+        "pending": 0,
+        "dead": 0,
+        "delivered": 1,
+        "blocked": 0,
+        "failed": 0,
+    }
 
 
 def test_event_filter(team_root, sent):
@@ -84,8 +90,10 @@ def test_bad_or_stale_signature_rejected():
     body, now = b'{"a":1}', 1_700_000_000
 
     def hdr(secret=SECRET, ts=now, b=body):
-        return {"x-keepfold-timestamp": str(ts),
-                "X-Keepfold-Signature": webhooks.sign(secret, ts, b)}
+        return {
+            "x-keepfold-timestamp": str(ts),
+            "X-Keepfold-Signature": webhooks.sign(secret, ts, b),
+        }
 
     assert webhooks.verify(SECRET, hdr(), body, now=now + 10)
     assert not webhooks.verify(SECRET, hdr("other"), body, now=now)
@@ -93,16 +101,22 @@ def test_bad_or_stale_signature_rejected():
     assert not webhooks.verify(SECRET, hdr(), body, now=now + 301)
     assert not webhooks.verify(SECRET, hdr(), body, tolerance_s=5, now=now + 6)
     assert not webhooks.verify(SECRET, {}, body, now=now)
-    assert not webhooks.verify(SECRET, {"X-Keepfold-Timestamp": "x", "X-Keepfold-Signature": "v1="},
-                               body)
+    assert not webhooks.verify(
+        SECRET, {"X-Keepfold-Timestamp": "x", "X-Keepfold-Signature": "v1="}, body
+    )
 
 
 def test_config_validation():
     ok = {"name": "a", "url": URL, "secret_env": "X_Y"}
     webhooks.validate([ok])
-    for bad in ({**ok, "url": "http://siem.test/h"}, {**ok, "url": "https://u:p@siem.test/h"},
-                {**ok, "secret_env": "not a name"}, {**ok, "secret": "plain"},
-                {**ok, "name": "A B"}, {**ok, "events": "all"}):
+    for bad in (
+        {**ok, "url": "http://siem.test/h"},
+        {**ok, "url": "https://u:p@siem.test/h"},
+        {**ok, "secret_env": "not a name"},
+        {**ok, "secret": "plain"},
+        {**ok, "name": "A B"},
+        {**ok, "events": "all"},
+    ):
         with pytest.raises(ConfigError):
             webhooks.validate([bad])
     with pytest.raises(ConfigError):
@@ -131,6 +145,7 @@ def test_outbox_survives_restart_and_retries(team_root, monkeypatch):
 
     def down(*a, **k):
         raise egress.EgressError("URLError")
+
     monkeypatch.setattr(egress, "fetch", down)
     assert webhooks.pump(team_root, cfg, now=1000.0) == 0
     assert webhooks.counts(team_root)["pending"] == 1
@@ -177,8 +192,12 @@ def test_daily_head_hash_event(team_root, sent, monkeypatch):
     monkeypatch.setattr(webhooks, "_head", _HEAD)
     day = [datetime(2026, 12, 7, 9, 0, tzinfo=UTC)]
     monkeypatch.setattr(audit, "_now", lambda: day[0])
-    hook = {"name": "siem", "url": URL, "secret_env": "KF_TEST_HOOK",
-            "events": [webhooks.HEAD_EVENT]}
+    hook = {
+        "name": "siem",
+        "url": URL,
+        "secret_env": "KF_TEST_HOOK",
+        "events": [webhooks.HEAD_EVENT],
+    }
     cfg = TeamConfig(webhooks=(hook,), zero_egress=False)
     start(team_root, cfg)
     rec(team_root)
@@ -199,8 +218,13 @@ def test_daily_head_hash_event(team_root, sent, monkeypatch):
 def test_no_page_text_in_payload(team_root, sent):
     cfg = cfg_of()
     start(team_root, cfg)
-    rec(team_root, "mcp.write", space="hr", ids=[PAGE_ID],
-        meta={"title": NOTE_TEXT, "n": 3, "kind": "concept"})
+    rec(
+        team_root,
+        "mcp.write",
+        space="hr",
+        ids=[PAGE_ID],
+        meta={"title": NOTE_TEXT, "n": 3, "kind": "concept"},
+    )
     assert webhooks.pump(team_root, cfg) == 1
     raw = sent[0]["body"].decode()
     assert PAGE_ID not in raw and "Zebra" not in raw and NOTE_TEXT not in raw
@@ -211,8 +235,15 @@ def test_no_page_text_in_payload(team_root, sent):
 
 
 def test_down_endpoint_with_long_queue_does_not_starve_a_healthy_one(team_root, monkeypatch):
-    hooks = tuple({"name": n, "url": f"https://{n}.example.test/h", "secret_env": "KF_TEST_HOOK",
-                   "events": ev} for n, ev in (("a-down", ["token."]), ("b-up", ["auth."])))
+    hooks = tuple(
+        {
+            "name": n,
+            "url": f"https://{n}.example.test/h",
+            "secret_env": "KF_TEST_HOOK",
+            "events": ev,
+        }
+        for n, ev in (("a-down", ["token."]), ("b-up", ["auth."]))
+    )
     cfg = TeamConfig(webhooks=hooks, zero_egress=False)
     start(team_root, cfg)
     for _ in range(webhooks.PASS_MAX + 5):
@@ -226,6 +257,7 @@ def test_down_endpoint_with_long_queue_does_not_starve_a_healthy_one(team_root, 
             raise egress.EgressError("URLError")
         got.append(url)
         return {}
+
     monkeypatch.setattr(egress, "fetch", fake)
     assert webhooks.pump(team_root, cfg, now=1000.0) == 3
     assert got == ["https://b-up.example.test/h"] * 3

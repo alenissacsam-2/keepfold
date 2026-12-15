@@ -18,13 +18,23 @@ from keepfold.app import actions, server, targets
 
 pytestmark = pytest.mark.usefixtures("home")
 # what the synthetic exports hold that the API must never echo: titles, URLs, a secret, text
-LEAKS = ("Graph revision", "Explain Dijkstra", "sk-chatgpttesttesttesttest99", "Dijkstra in 10",
-         "youtube.com", "wikipedia.org", "Shortest path", "dijkstra algorithm", "Graph Channel")
+LEAKS = (
+    "Graph revision",
+    "Explain Dijkstra",
+    "sk-chatgpttesttesttesttest99",
+    "Dijkstra in 10",
+    "youtube.com",
+    "wikipedia.org",
+    "Shortest path",
+    "dijkstra algorithm",
+    "Graph Channel",
+)
 
 
 @pytest.fixture(autouse=True)
 def fakes(monkeypatch):
     """No real runner, `claude` CLI, opener or process."""
+
     def no_runner(*a, **k):
         raise OSError("no runner in tests")
 
@@ -48,8 +58,7 @@ def vault(root_committed):
 @pytest.fixture
 def app(vault):
     srv, a = server.make_server(vault)
-    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05},
-                     daemon=True).start()
+    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
     yield a
     srv.shutdown()
     srv.server_close()
@@ -68,8 +77,9 @@ class Client:
         data = raw
         if body is not None:
             data, h["Content-Type"] = json.dumps(body).encode(), "application/json"
-        req = urllib.request.Request(f"http://127.0.0.1:{self.app.port}{path}", data=data,
-                                     headers=h, method=method)
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.app.port}{path}", data=data, headers=h, method=method
+        )
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
                 code, text = r.status, r.read()
@@ -79,8 +89,12 @@ class Client:
         return code, json.loads(text) if text.startswith(b"{") else None
 
     def upload(self, data: bytes, name: str):
-        return self.call("POST", "/api/import/upload", raw=data, headers={
-            "Content-Type": "application/octet-stream", "X-Keepfold-Name": name})
+        return self.call(
+            "POST",
+            "/api/import/upload",
+            raw=data,
+            headers={"Content-Type": "application/octet-stream", "X-Keepfold-Name": name},
+        )
 
     def wait(self, timeout=30) -> dict:
         ev = threading.Event()
@@ -97,8 +111,11 @@ def _uploads(home: Path) -> list[Path]:
 
 
 def _tree(*dirs: Path) -> dict:
-    return {str(p): (p.read_bytes() if p.is_file() else None)
-            for d in dirs for p in sorted(d.rglob("*"))}
+    return {
+        str(p): (p.read_bytes() if p.is_file() else None)
+        for d in dirs
+        for p in sorted(d.rglob("*"))
+    }
 
 
 def test_auth_and_get_changes_nothing(app, vault, home):
@@ -112,20 +129,32 @@ def test_auth_and_get_changes_nothing(app, vault, home):
     before = _tree(vault, home)
     for path in app.get:  # a site's details or a passage with none named: not found
         assert c.call("GET", path)[0] == (
-            404 if path in ("/api/home/site", "/api/chat/passage") else 200), path
+            404 if path in ("/api/home/site", "/api/chat/passage") else 200
+        ), path
     for path in set(app.post) - set(app.get):  # a GET on a change route is refused, not run
         assert c.call("GET", path)[0] == 405, path
     after = _tree(vault, home)
     # /api/home lays the brain out once and keeps it there, and stores the blob it drew and
     # its build's memo for the next start: view caches, as the dashboard's
-    for name in ("brain-layout.json", "brain-blob.json", "brain-memo.json", "index.db",
-                 "index.db-wal", "index.db-shm"):  # and the search index, a cache (R71)
+    for name in (
+        "brain-layout.json",
+        "brain-blob.json",
+        "brain-memo.json",
+        "index.db",
+        "index.db-wal",
+        "index.db-shm",
+    ):  # and the search index, a cache (R71)
         after.pop(str(vault / ".keepfold" / name), None)
     # Copy details runs the doctor, whose child processes (powershell, whoami, git) let Windows
     # make its own empty profile folders; a file there would still count as a change
-    for k in [k for k, v in after.items() if v is None and k not in before
-              and Path(k).is_relative_to(home)
-              and Path(k).relative_to(home).parts[0] in ("AppData", "LOCALAPPDATA")]:
+    for k in [
+        k
+        for k, v in after.items()
+        if v is None
+        and k not in before
+        and Path(k).is_relative_to(home)
+        and Path(k).relative_to(home).parts[0] in ("AppData", "LOCALAPPDATA")
+    ]:
         after.pop(k)
     assert after == before
 
@@ -137,8 +166,10 @@ def test_upload_preview_run_lifecycle(app, home, tmp_path):
     assert code == 200 and up["size"] == len(data)
     assert [p.name for p in _uploads(home)] == [f"upload-{up['upload']}-export.zip"]
 
-    assert c.call("POST", "/api/import/preview", {"source": "chatgpt",
-                                                   "upload": up["upload"]})[0] == 200
+    assert (
+        c.call("POST", "/api/import/preview", {"source": "chatgpt", "upload": up["upload"]})[0]
+        == 200
+    )
     job = c.wait()
     r = job["result"]
     assert job["error"] is None and r["kind"] == "import-preview" and r["found"] >= 1
@@ -151,16 +182,19 @@ def test_upload_preview_run_lifecycle(app, home, tmp_path):
     assert job["error"] is None and job["result"]["counts"]["conversations"] == r["found"]
     pages = list(out.glob("*.jsonl"))
     assert len(pages) == r["found"]
-    assert all("sk-chatgpttesttesttesttest99" not in p.read_text(encoding="utf-8")
-               for p in pages)
+    assert all("sk-chatgpttesttesttesttest99" not in p.read_text(encoding="utf-8") for p in pages)
     assert not _uploads(home) and up["upload"] not in app.uploads
     # the upload is gone, so a second run is refused, not re-imported
-    assert c.call("POST", "/api/import/run", {"source": "chatgpt",
-                                               "upload": up["upload"]})[0] == 400
+    assert (
+        c.call("POST", "/api/import/run", {"source": "chatgpt", "upload": up["upload"]})[0] == 400
+    )
 
     # a Google activity preview: counts only, nothing of the activity itself
-    c.call("POST", "/api/import/preview", {"source": "google-activity",
-                                            "path": str(EXPORTS / "takeout_MyActivity.json")})
+    c.call(
+        "POST",
+        "/api/import/preview",
+        {"source": "google-activity", "path": str(EXPORTS / "takeout_MyActivity.json")},
+    )
     job = c.wait()
     assert job["error"] is None and job["result"]["found"] >= 1, job
     c.call("GET", "/api/setup")
@@ -184,14 +218,18 @@ def test_second_job_refused_and_cancel_leaves_no_upload(app, home, monkeypatch):
     monkeypatch.setattr(actions, "import_run", slow_run)
     _, up = c.upload(b"[]", "MyActivity.json")
     assert len(_uploads(home)) == 1
-    assert c.call("POST", "/api/import/run", {"source": "google-activity",
-                                               "upload": up["upload"]})[0] == 200
+    assert (
+        c.call("POST", "/api/import/run", {"source": "google-activity", "upload": up["upload"]})[0]
+        == 200
+    )
     assert started.wait(10)
     code, busy = c.call("POST", "/api/vault/doctor", {})
     assert code == 409 and "still running" in busy["error"]
     _, other = c.upload(b"[]", "conversations.json")
-    assert c.call("POST", "/api/import/preview", {"source": "chatgpt",
-                                                   "upload": other["upload"]})[0] == 409
+    assert (
+        c.call("POST", "/api/import/preview", {"source": "chatgpt", "upload": other["upload"]})[0]
+        == 409
+    )
     assert c.call("POST", "/api/job/cancel", {})[0] == 200
     job = c.wait()
     assert job["result"]["cancelled"] is True and job["cancellable"] is True
@@ -201,6 +239,7 @@ def test_second_job_refused_and_cancel_leaves_no_upload(app, home, monkeypatch):
 
 def test_quit_deletes_uploads_never_imported(vault, home, monkeypatch):
     from test_app import daytime
+
     daytime(monkeypatch)  # by night the link ends in #tonight
     lines, done = [], threading.Event()
 

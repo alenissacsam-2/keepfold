@@ -34,8 +34,17 @@ def w(team_root):
     assert set(got) == {ARORA, BHATIA}
     st.grants_add(SA, ann, "read", admin)
     st.grants_add(SB, bob, "read", admin)
-    return type("W", (), {"root": team_root, "st": st, "admin": admin, "u": {"ann": ann, "bob": bob,
-                          "cy": cy}, "ix": spaces.Indexes(team_root)})
+    return type(
+        "W",
+        (),
+        {
+            "root": team_root,
+            "st": st,
+            "admin": admin,
+            "u": {"ann": ann, "bob": bob, "cy": cy},
+            "ix": spaces.Indexes(team_root),
+        },
+    )
 
 
 @contextmanager
@@ -49,8 +58,10 @@ def seen(w, who, word) -> str:
     """Everything `who` can get for `word` through find, recall and read, as one string."""
     out = []
     with acting(w, who) as v:
-        out += [json.dumps(federate.find(v, w.ix, word)),
-                json.dumps(federate.recall(v, w.ix, word))]
+        out += [
+            json.dumps(federate.find(v, w.ix, word)),
+            json.dumps(federate.recall(v, w.ix, word)),
+        ]
         for sid in (SA, SB):
             for page in (A_PAGE, B_PAGE):
                 try:
@@ -62,8 +73,10 @@ def seen(w, who, word) -> str:
 
 def test_each_client_has_its_own_space_with_only_its_pages(w):
     for sid, own, other in ((SA, A_WORD, B_WORD), (SB, B_WORD, A_WORD)):
-        text = "\n".join(p.read_text("utf-8") for p in (spaces.space_root(w.root, sid)
-                                                         / "resources").glob("*.md"))
+        text = "\n".join(
+            p.read_text("utf-8")
+            for p in (spaces.space_root(w.root, sid) / "resources").glob("*.md")
+        )
         assert own in text and other not in text
     for uid in w.u.values():  # nothing in anyone's personal space
         assert not spaces.personal_root(w.root, uid).exists()
@@ -89,11 +102,14 @@ def _find(w, who, word):
 def test_gst_returns_land_in_their_own_client_space_too(w, tmp_path):
     for n in ("gstr1_042026.json", "gstr3b_042026.json"):  # the Arora GSTIN's two returns
         (tmp_path / n).write_bytes((FIX / "gst" / n).read_bytes())
-    got = spaces.import_clients(w.root, w.st, importers.gst_sources(
-        tmp_path, client="Arora Traders Pvt Ltd"), w.admin)
+    got = spaces.import_clients(
+        w.root, w.st, importers.gst_sources(tmp_path, client="Arora Traders Pvt Ltd"), w.admin
+    )
     assert set(got) == {ARORA} and got[ARORA]["imported"] == 2  # joins the Tally client's space
-    assert any("GSTR-3B" in p.read_text("utf-8") for p in (
-        spaces.space_root(w.root, SA) / "resources").glob("gst-*.md"))
+    assert any(
+        "GSTR-3B" in p.read_text("utf-8")
+        for p in (spaces.space_root(w.root, SA) / "resources").glob("gst-*.md")
+    )
     assert not list((spaces.space_root(w.root, SB) / "resources").glob("gst-*.md"))
 
 
@@ -101,8 +117,9 @@ def test_reimport_is_idempotent_and_dry_run_writes_nothing(w):
     before = sorted(p.name for p in (spaces.space_root(w.root, SA) / "resources").glob("*.md"))
     again = spaces.import_clients(w.root, w.st, importers.tally_sources(FIX / "tally"), w.admin)
     assert again[ARORA]["imported"] == 0 and again[BHATIA]["imported"] == 0
-    assert sorted(p.name for p in (spaces.space_root(w.root, SA) / "resources").glob("*.md")) \
-        == before
+    assert (
+        sorted(p.name for p in (spaces.space_root(w.root, SA) / "resources").glob("*.md")) == before
+    )
     new = importers.gst_sources(FIX / "gst")  # clients that have no space yet
     dry = spaces.import_clients(w.root, w.st, new, w.admin, dry_run=True)
     assert dry[NEW]["imported"] == 2
@@ -112,8 +129,11 @@ def test_reimport_is_idempotent_and_dry_run_writes_nothing(w):
 
 def test_import_is_audited_with_counts_and_no_client_text(w):
     audit.flush(w.root)
-    text = "".join(p.read_text("utf-8") for p in (w.root / "server").rglob("*")
-                   if p.is_file() and p.suffix in (".jsonl", ".log", ".json"))
+    text = "".join(
+        p.read_text("utf-8")
+        for p in (w.root / "server").rglob("*")
+        if p.is_file() and p.suffix in (".jsonl", ".log", ".json")
+    )
     assert '"import.run"' in text and SA in text
     assert A_WORD not in text and B_WORD not in text and "29BBBCS5678B1Z4" not in text
 
@@ -126,6 +146,7 @@ def test_a_deleted_or_vaultless_client_space_is_refused(w):
 
 def test_cli_imports_a_client_per_company(team_root, capsys):
     from keepfold_business import teamimport
+
     rootmod.set_setting(team_root, "team_id", "t-test")
     kit.user(kit.store(team_root), "root", "admin")
     args = [str(FIX / "tally"), "--source", "tally", "--root", str(team_root)]

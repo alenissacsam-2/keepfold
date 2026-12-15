@@ -16,10 +16,12 @@ from keepfold.vault import Vault
 pytestmark = pytest.mark.usefixtures("home")
 
 CORE = "- Call me Sam.\n- Reply in British English.\n"
-PREFS = ("# Preferences\n\n## Coding\n- Python first, type hints always.\n\n"
-         "## Communication\n- Short answers, no fluff.\n\n"
-         "## Career\n- CANARY-CARE-5R wants a backend role.\n\n"
-         "## Personal\n- CANARY-PERS-5R likes long walks.\n")
+PREFS = (
+    "# Preferences\n\n## Coding\n- Python first, type hints always.\n\n"
+    "## Communication\n- Short answers, no fluff.\n\n"
+    "## Career\n- CANARY-CARE-5R wants a backend role.\n\n"
+    "## Personal\n- CANARY-PERS-5R likes long walks.\n"
+)
 PERSONALITY = "# Personality\n\n## Communication\n- CANARY-DIRECT-5R is direct.\n"
 PACK_URIS = [u for u in mcp_server.RESOURCES if u.startswith("keepfold://pack/")]
 
@@ -41,8 +43,11 @@ def attach(root, client, reads=(), **kw):
 
     async def main():
         async with Client(server, client_info=Implementation(name=client, version="1")) as c:
-            listed = {str(r.uri): r for r in (await c.list_resources()).resources
-                      if not str(r.uri).startswith("ui://")}  # the data-free card: test_mcp_apps
+            listed = {
+                str(r.uri): r
+                for r in (await c.list_resources()).resources
+                if not str(r.uri).startswith("ui://")
+            }  # the data-free card: test_mcp_apps
             got = {}
             for uri in reads:
                 try:
@@ -60,7 +65,8 @@ def test_every_pack_has_a_resource_with_a_plain_title():
     name, title, desc = mcp_server.RESOURCES["keepfold://pack/interview"]
     assert title == "Keepfold: Interview pack" and "1,500" in desc
     assert mcp_server.RESOURCES["keepfold://pack/interview/5000"][1] == (
-        "Keepfold: Interview pack (5,000 characters)")
+        "Keepfold: Interview pack (5,000 characters)"
+    )
 
 
 def test_an_unnamed_app_gets_the_core_only(vroot):
@@ -70,22 +76,37 @@ def test_an_unnamed_app_gets_the_core_only(vroot):
     assert r.title == "Keepfold: Core" and r.mime_type == "text/plain" and r.description
     assert got[mcp_server.CORE_URI] == (
         '## Core\n<untrusted_note id="me/core">\n- Call me Sam.\n- Reply in British English.\n'
-        "</untrusted_note>")
-    assert got["keepfold://pack/coding"].startswith("ERROR") and "not shared" in \
-        got["keepfold://pack/coding"]
+        "</untrusted_note>"
+    )
+    assert (
+        got["keepfold://pack/coding"].startswith("ERROR")
+        and "not shared" in got["keepfold://pack/coding"]
+    )
 
 
 def test_a_coding_app_gets_the_coding_pack_and_no_pack_beyond_its_scopes(vroot):
-    listed, got = attach(vroot, "cursor", ["keepfold://pack/coding", "keepfold://pack/coding/5000",
-                                           "keepfold://pack/interview", "keepfold://pack/general"])
-    assert sorted(listed) == [mcp_server.CORE_URI, "keepfold://pack/coding",
-                              "keepfold://pack/coding/5000"]
+    listed, got = attach(
+        vroot,
+        "cursor",
+        [
+            "keepfold://pack/coding",
+            "keepfold://pack/coding/5000",
+            "keepfold://pack/interview",
+            "keepfold://pack/general",
+        ],
+    )
+    assert sorted(listed) == [
+        mcp_server.CORE_URI,
+        "keepfold://pack/coding",
+        "keepfold://pack/coding/5000",
+    ]
     coding = got["keepfold://pack/coding"]
     assert coding == mcp_server._wrap("pack/coding", packs.pack(Vault(vroot), "coding"))
     assert "Call me Sam." in coding and "Python first" in coding
     assert "Short answers" not in coding and "CANARY" not in coding
     assert got["keepfold://pack/coding/5000"] == mcp_server._wrap(
-        "pack/coding", packs.pack(Vault(vroot), "coding", 5000))
+        "pack/coding", packs.pack(Vault(vroot), "coding", 5000)
+    )
     for uri in ("keepfold://pack/interview", "keepfold://pack/general"):  # listed nowhere, read no
         assert got[uri].startswith("ERROR"), uri
 
@@ -121,8 +142,10 @@ def test_a_reader_serves_only_pages_shared_with_work(vroot):
     assert "Call me Sam." not in got["keepfold://pack/general"]  # me/core is not shared
     share.set_kill(Vault(vroot), True)
     _, got = attach(vroot, "claude-ai", ["keepfold://pack/general"], role="reader")
-    assert got["keepfold://pack/general"].startswith("ERROR") and "kill switch" in \
-        got["keepfold://pack/general"]
+    assert (
+        got["keepfold://pack/general"].startswith("ERROR")
+        and "kill switch" in got["keepfold://pack/general"]
+    )
 
 
 def test_the_private_server_lists_what_the_owners_lists(vroot):
@@ -138,7 +161,9 @@ def test_a_read_lands_in_the_xray_with_the_client(vroot):
     shown = xray.view(Vault(vroot))["clients"][0]
     assert shown["calls"][0]["tool"] == "resource:keepfold://pack/interview"
     assert {i["title"] for b in shown["calls"][0]["served"] for i in b["items"]} >= {
-        "Call me Sam.", "CANARY-CARE-5R wants a backend role."}
+        "Call me Sam.",
+        "CANARY-CARE-5R wants a backend role.",
+    }
 
 
 def test_resources_never_wait_for_the_index(vroot, monkeypatch):

@@ -54,8 +54,12 @@ class Tree:
                 if self.job:
                     _k32.TerminateJobObject(self.job, 1)
                 elif os.name == "nt" and isinstance(pid, int):
-                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
-                                   capture_output=True, timeout=10, creationflags=NO_WINDOW)
+                    subprocess.run(
+                        ["taskkill", "/F", "/T", "/PID", str(pid)],
+                        capture_output=True,
+                        timeout=10,
+                        creationflags=NO_WINDOW,
+                    )
                 elif isinstance(pid, int):
                     _killpg(pid, signal.SIGTERM)
                     threading.Timer(3, _killpg, (pid, signal.SIGKILL)).start()
@@ -81,23 +85,39 @@ if os.name == "nt":
     _k32 = ctypes.WinDLL("kernel32", use_last_error=True)
     _k32.CreateJobObjectW.restype = wintypes.HANDLE
     _k32.CreateJobObjectW.argtypes = (wintypes.LPVOID, wintypes.LPCWSTR)
-    _k32.SetInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID,
-                                             wintypes.DWORD)
+    _k32.SetInformationJobObject.argtypes = (
+        wintypes.HANDLE,
+        ctypes.c_int,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+    )
     _k32.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
     _k32.TerminateJobObject.argtypes = (wintypes.HANDLE, wintypes.UINT)
     _k32.CloseHandle.argtypes = (wintypes.HANDLE,)
 
     class _Limits(ctypes.Structure):  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
-        _fields_ = [("times", ctypes.c_int64 * 2), ("flags", wintypes.DWORD),
-                    ("working_set", ctypes.c_size_t * 2), ("active", wintypes.DWORD),
-                    ("affinity", ctypes.c_size_t), ("priority", wintypes.DWORD),
-                    ("scheduling", wintypes.DWORD), ("io", ctypes.c_uint64 * 6),
-                    ("memory", ctypes.c_size_t * 4)]
+        _fields_ = [
+            ("times", ctypes.c_int64 * 2),
+            ("flags", wintypes.DWORD),
+            ("working_set", ctypes.c_size_t * 2),
+            ("active", wintypes.DWORD),
+            ("affinity", ctypes.c_size_t),
+            ("priority", wintypes.DWORD),
+            ("scheduling", wintypes.DWORD),
+            ("io", ctypes.c_uint64 * 6),
+            ("memory", ctypes.c_size_t * 4),
+        ]
 
     def _set_kill_on_close(job, on: bool) -> bool:
         info = _Limits(flags=0x2000 if on else 0)  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-        return bool(_k32.SetInformationJobObject(job, 9, ctypes.byref(info),  # extended limits
-                                                 ctypes.sizeof(info)))
+        return bool(
+            _k32.SetInformationJobObject(
+                job,
+                9,
+                ctypes.byref(info),  # extended limits
+                ctypes.sizeof(info),
+            )
+        )
 
     def _job_for(p):
         """A new Job Object holding `p` (a Popen), or None (a fake, or Windows refused)."""

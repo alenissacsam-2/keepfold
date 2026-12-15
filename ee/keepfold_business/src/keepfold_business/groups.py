@@ -33,6 +33,7 @@ def principals(store: Store, user_id: str) -> frozenset[str]:
 
 # ---- sync at sign-in -----------------------------------------------------------------------------
 
+
 def _values(claims: dict, claim: str) -> tuple[list[str] | None, str]:
     """(the group values, "") or (None, why the claim is not used). IdP input is untrusted."""
     names = claims.get("_claim_names")  # Entra: the list was too long for the token
@@ -50,25 +51,29 @@ def _values(claims: dict, claim: str) -> tuple[list[str] | None, str]:
     return v, ""
 
 
-def sync(root, store: Store, issuer: str, claim: str, user_id: str, claims: dict,
-         via: str = "web") -> None:
+def sync(
+    root, store: Store, issuer: str, claim: str, user_id: str, claims: dict, via: str = "web"
+) -> None:
     """Set the user's memberships in the groups mapped to `issuer` from the id_token's `claim`;
     one `group.sync` record (counts, or `skipped` and a reason). Never raises: a failed sync
     leaves memberships as they were and must not stop a sign-in."""
     try:
         values, why = _values(claims, claim)
         if values is None:
-            audit.record(root, "group.sync", actor=user_id, via=via,
-                         meta={"skipped": True, "reason": why})
+            audit.record(
+                root, "group.sync", actor=user_id, via=via, meta={"skipped": True, "reason": why}
+            )
             return
         added, removed = store.groups_sync(user_id, issuer, values)
-        audit.record(root, "group.sync", actor=user_id, via=via,
-                     meta={"added": added, "removed": removed})
+        audit.record(
+            root, "group.sync", actor=user_id, via=via, meta={"added": added, "removed": removed}
+        )
     except Exception:  # noqa: BLE001  (fail closed: memberships stay, the sign-in goes on)
         log.warning("group sync failed", exc_info=True)
 
 
 # ---- command line --------------------------------------------------------------------------------
+
 
 def _find(store: Store, ref: str) -> dict | None:
     g = store.groups_get(ref) if GROUP_RE.match(ref) else store.groups_by_name(ref)
@@ -78,23 +83,29 @@ def _find(store: Store, ref: str) -> dict | None:
 
 
 def cli_groups(args: list[str]) -> int:
-    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business groups",
-                                 description="Groups: a grant may name one.")
+    ap = argparse.ArgumentParser(
+        parents=[ROOT], prog="keepfold business groups", description="Groups: a grant may name one."
+    )
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list", help="List groups with their member counts.", parents=[ROOT])
     p = sub.add_parser("add", help="Make a local group.", parents=[ROOT])
     p.add_argument("name")
-    p = sub.add_parser("rm", help="Delete a group, with its grants and memberships.",
-                       parents=[ROOT])
+    p = sub.add_parser(
+        "rm", help="Delete a group, with its grants and memberships.", parents=[ROOT]
+    )
     p.add_argument("group", help="The group's id (g-...) or name.")
-    p = sub.add_parser("members", help="List a group's members, or add or remove one.",
-                       parents=[ROOT])
+    p = sub.add_parser(
+        "members", help="List a group's members, or add or remove one.", parents=[ROOT]
+    )
     p.add_argument("group", help="The group's id (g-...) or name.")
     p.add_argument("--add", metavar="USER", help="Add this user (id u-... or email).")
     p.add_argument("--remove", metavar="USER", help="Remove this user (id u-... or email).")
-    p = sub.add_parser("map", help="Map a group to a group value of a sign-in provider, so "
-                       "sign-in sets its members; without --issuer, make it local again.",
-                       parents=[ROOT])
+    p = sub.add_parser(
+        "map",
+        help="Map a group to a group value of a sign-in provider, so "
+        "sign-in sets its members; without --issuer, make it local again.",
+        parents=[ROOT],
+    )
     p.add_argument("group", help="The group's id (g-...) or name.")
     p.add_argument("--issuer", help="The provider's issuer, exactly as in team.yaml.")
     p.add_argument("--external-id", help="The group value the provider sends.")
@@ -117,9 +128,17 @@ def cli_groups(args: list[str]) -> int:
             return 1
         if a.cmd == "rm":
             gone = store.groups_delete(g["id"])
-            audit.record(root, "group.delete", actor="cli", via="cli", meta={
-                "group": g["id"], "grants": gone[0] if gone else 0,
-                "members": gone[1] if gone else 0})
+            audit.record(
+                root,
+                "group.delete",
+                actor="cli",
+                via="cli",
+                meta={
+                    "group": g["id"],
+                    "grants": gone[0] if gone else 0,
+                    "members": gone[1] if gone else 0,
+                },
+            )
             print(f"Deleted {g['id']}.")
         elif a.cmd == "members":
             if not (a.add or a.remove):
@@ -135,15 +154,25 @@ def cli_groups(args: list[str]) -> int:
                     print(f"No user {who!r}.")
                     return 1
                 if store.groups_member(g["id"], u["id"], "cli", add):
-                    audit.record(root, "group.member.add" if add else "group.member.remove",
-                                 actor="cli", via="cli", meta={"group": g["id"], "user": u["id"]})
+                    audit.record(
+                        root,
+                        "group.member.add" if add else "group.member.remove",
+                        actor="cli",
+                        via="cli",
+                        meta={"group": g["id"], "user": u["id"]},
+                    )
         else:  # map
             if bool(a.issuer) != bool(a.external_id):
                 print("Give --issuer and --external-id together, or neither.")
                 return 1
             store.groups_map(g["id"], a.issuer or None, a.external_id or None)
-            audit.record(root, "group.map", actor="cli", via="cli", meta={
-                "group": g["id"], "mapped": bool(a.issuer)})
+            audit.record(
+                root,
+                "group.map",
+                actor="cli",
+                via="cli",
+                meta={"group": g["id"], "mapped": bool(a.issuer)},
+            )
     except ValueError as e:
         print(f"Not done: {e}.")
         return 1

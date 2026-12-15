@@ -14,8 +14,11 @@ from keepfold.night import passes
 from keepfold.vault import Vault
 
 REAL = os.environ.get("KEEPFOLD_REAL_VAULT")
-pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("home"),
-              pytest.mark.skipif(not REAL, reason="KEEPFOLD_REAL_VAULT is not set")]
+pytestmark = [
+    pytest.mark.slow,
+    pytest.mark.usefixtures("home"),
+    pytest.mark.skipif(not REAL, reason="KEEPFOLD_REAL_VAULT is not set"),
+]
 
 
 def test_the_night_runs_on_a_copy_of_the_real_vault(tmp_path, monkeypatch):
@@ -25,8 +28,9 @@ def test_the_night_runs_on_a_copy_of_the_real_vault(tmp_path, monkeypatch):
     monkeypatch.setattr(flags, "night", lambda: True)
     monkeypatch.setattr(server.App, "read_only", lambda self: "")
     monkeypatch.setattr(semantic, "loaded_embedder", lambda: None)  # no model is loaded here
-    monkeypatch.setattr(localllm, "_request",
-                        lambda *a, **k: pytest.fail("the night called the local model"))
+    monkeypatch.setattr(
+        localllm, "_request", lambda *a, **k: pytest.fail("the night called the local model")
+    )
     app = server.App(work)
     lines = []
     app.echo = lines.append

@@ -1,6 +1,7 @@
 """G27 pocket review file: the due cards as one Markdown file to answer on a phone, then the
 answers back in as ordinary grade events. A `When:` line is the learner's claim, kept raw in the
 payload as `claimed_at`; the event's ts is stamped at import."""
+
 from __future__ import annotations
 
 import re
@@ -17,9 +18,12 @@ from .vault import Vault, VaultError
 FILE = "Pocket review.md"
 LIMIT = 20
 # grade word -> grade event fields; levels folds them (wrong = Again, partial = Hard, ...)
-GRADES = {"again": {"verdict": "wrong"}, "hard": {"verdict": "partial"},
-          "good": {"verdict": "correct", "hints": 0},
-          "easy": {"verdict": "correct", "hints": 0, "confidence": 4}}
+GRADES = {
+    "again": {"verdict": "wrong"},
+    "hard": {"verdict": "partial"},
+    "good": {"verdict": "correct", "hints": 0},
+    "easy": {"verdict": "correct", "hints": 0, "confidence": 4},
+}
 GRADES.update({str(i): GRADES[w] for i, w in enumerate(GRADES, 1)})
 _HEAD = re.compile(r"^Pocket export: (\S+)", re.M)
 _CARD = re.compile(r"<!-- card: (\S+) export: (\S+) -->")
@@ -34,28 +38,50 @@ def _write(v: Vault, path: Path, text: str) -> None:
     atomic.replace(path, text, newline="\n")  # an --out file the owner names, outside the vault
 
 
-def export(v: Vault, out: Path | None = None, limit: int = LIMIT,
-           now: datetime | None = None) -> tuple[Path, int]:
+def export(
+    v: Vault, out: Path | None = None, limit: int = LIMIT, now: datetime | None = None
+) -> tuple[Path, int]:
     now = now or datetime.now(UTC)
     catalog, day = Catalog.load(v), local_day(now)
     states, _ = planner.current_states(v, day, catalog)
     hide = planner.hidden(v, catalog)
-    due = sorted((st.next_due or "", c) for c, st in states.items()
-                 if c in catalog.entries and c not in hide and planner.is_due(st, day))[:limit]
+    due = sorted(
+        (st.next_due or "", c)
+        for c, st in states.items()
+        if c in catalog.entries and c not in hide and planner.is_due(st, day)
+    )[:limit]
     questions, keys = planner.last_questions(v), {}
     for e in EventLog(v).iter_events():
         if isinstance(e.get("answer_key"), str) and str(e.get("object", "")).startswith("concept:"):
             keys[e["object"][8:]] = e["answer_key"]
     eid = str(ULID())
-    lines = [f"Pocket export: {eid} · {now.strftime('%Y-%m-%d %H:%M')}Z", "",
-             "Grade each card: again, hard, good or easy. Then run `keepfold pocket import`.", ""]
+    lines = [
+        f"Pocket export: {eid} · {now.strftime('%Y-%m-%d %H:%M')}Z",
+        "",
+        "Grade each card: again, hard, good or easy. Then run `keepfold pocket import`.",
+        "",
+    ]
     for _, c in due:
         title = render.esc(catalog.entries[c].title)
-        q = (render.esc(questions[c], 300) if c in questions
-             else f"What do you remember about {title}?")
+        q = (
+            render.esc(questions[c], 300)
+            if c in questions
+            else f"What do you remember about {title}?"
+        )
         a = render.esc(keys[c], 300) if c in keys else f"Check your note on {title}."
-        lines += [f"## {q}", "", "<details><summary>Answer</summary>", "", a, "", "</details>",
-                  f"<!-- card: {c} export: {eid} -->", "Grade: ", "When: ", ""]
+        lines += [
+            f"## {q}",
+            "",
+            "<details><summary>Answer</summary>",
+            "",
+            a,
+            "",
+            "</details>",
+            f"<!-- card: {c} export: {eid} -->",
+            "Grade: ",
+            "When: ",
+            "",
+        ]
     path = out or v.root / FILE
     _write(v, path, "\n".join(lines))
     return path, len(due)
@@ -76,9 +102,12 @@ def import_(v: Vault, path: Path | None = None, now: datetime | None = None) -> 
     marks = list(_CARD.finditer(text))
     for m, nxt in zip(marks, [*marks[1:], None], strict=False):  # no cards: None pairs with nothing
         card, exp = m.groups()
-        block = text[m.end(): nxt.start() if nxt else len(text)]
-        grade = re.search(_FIELD.format("Grade"), block, re.M).group(1).strip().lower() \
-            if re.search(_FIELD.format("Grade"), block, re.M) else ""
+        block = text[m.end() : nxt.start() if nxt else len(text)]
+        grade = (
+            re.search(_FIELD.format("Grade"), block, re.M).group(1).strip().lower()
+            if re.search(_FIELD.format("Grade"), block, re.M)
+            else ""
+        )
         when = re.search(_FIELD.format("When"), block, re.M)
         if exp != eid:
             n["wrong_export"] += 1
@@ -94,8 +123,14 @@ def import_(v: Vault, path: Path | None = None, now: datetime | None = None) -> 
             payload = {"pocket_export": eid, "card": card}
             if when and when.group(1).strip():
                 payload["claimed_at"] = when.group(1).strip()[:200]
-            log.append(session="cli", kind="grade", source="external", key=key, now=now,
-                       fields={"object": f"concept:{card}", **GRADES[grade], "payload": payload})
+            log.append(
+                session="cli",
+                kind="grade",
+                source="external",
+                key=key,
+                now=now,
+                fields={"object": f"concept:{card}", **GRADES[grade], "payload": payload},
+            )
             n["graded"] += 1
     if n["graded"] and "\nImported:" not in text:
         stamp = (now or datetime.now(UTC)).strftime("%Y-%m-%d %H:%M")
@@ -104,10 +139,21 @@ def import_(v: Vault, path: Path | None = None, now: datetime | None = None) -> 
 
 
 def summary(n: dict) -> str:
-    refused = [f"{n[k]} {w}" for k, w in (("unknown", "unknown card"), ("wrong_export",
-               "from another export"), ("bad_grade", "bad grade")) if n[k]]
+    refused = [
+        f"{n[k]} {w}"
+        for k, w in (
+            ("unknown", "unknown card"),
+            ("wrong_export", "from another export"),
+            ("bad_grade", "bad grade"),
+        )
+        if n[k]
+    ]
     s = f"{n['graded']} graded, {n['blank']} blank"
     if n["already"]:
         s += f", {n['already']} already imported"
-    return s + (f", {sum(n[k] for k in ('unknown', 'wrong_export', 'bad_grade'))} refused "
-                f"({', '.join(refused)})" if refused else "")
+    return s + (
+        f", {sum(n[k] for k in ('unknown', 'wrong_export', 'bad_grade'))} refused "
+        f"({', '.join(refused)})"
+        if refused
+        else ""
+    )

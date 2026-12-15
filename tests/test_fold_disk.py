@@ -114,8 +114,10 @@ def day(i):
 
 
 def base(lab, n=8):
-    lab.append([grade_ev(i, day(i), object=f"concept:c{i % 3}") for i in range(1, n + 1)]
-               + [ask(40, "2026-01-09T08:00:00Z", "concept:c1", problem="problem:p0")])
+    lab.append(
+        [grade_ev(i, day(i), object=f"concept:c{i % 3}") for i in range(1, n + 1)]
+        + [ask(40, "2026-01-09T08:00:00Z", "concept:c1", problem="problem:p0")]
+    )
 
 
 def plant(lab, mutate=None, body=None):
@@ -130,14 +132,29 @@ def plant(lab, mutate=None, body=None):
 
 # ---- a slot and a tail ---------------------------------------------------------------------
 
+
 def test_a_slot_and_a_tail_equal_the_full_fold_without_building_the_view(lab):
     base(lab)
     write_slot(lab)
     assert slot_files(lab) == ["levels-latest.json.z"]
-    lab.append([grade_ev(60, "2026-01-12T09:00:00Z", object="concept:c0"),
-                ev(61, "2026-01-12T09:00:01Z", "log", payload={"kind": "touch", "ids": ["c"]})])
-    lab.append([ev(62, "2026-01-13T09:00:00Z", "grade", session="s_01J00000000000000000000009",
-                   verdict="wrong", object="concept:c2")])  # a new session file
+    lab.append(
+        [
+            grade_ev(60, "2026-01-12T09:00:00Z", object="concept:c0"),
+            ev(61, "2026-01-12T09:00:01Z", "log", payload={"kind": "touch", "ids": ["c"]}),
+        ]
+    )
+    lab.append(
+        [
+            ev(
+                62,
+                "2026-01-13T09:00:00Z",
+                "grade",
+                session="s_01J00000000000000000000009",
+                verdict="wrong",
+                object="concept:c2",
+            )
+        ]
+    )  # a new session file
     with patch.object(levels._Levels, "start", side_effect=AssertionError("refolded")):
         check(lab, True)
 
@@ -181,6 +198,7 @@ def test_the_view_path_refolds_when_the_id_chain_does_not_match(lab):
 
 # ---- every invalidation row ----------------------------------------------------------------
 
+
 def test_a_ledger_change_drops_the_slot(lab):
     base(lab)
     write_slot(lab)
@@ -200,8 +218,10 @@ def test_a_conflict_copy_is_not_read_as_a_tail(lab):
     base(lab)
     write_slot(lab)
     copy = lab.vault.root / "events" / "2026" / "01" / "cli.sync-conflict-20260105.jsonl"
-    copy.write_text(json.dumps(grade_ev(71, "2026-01-20T09:00:00Z", object="concept:c0"))
-                    + "\n", encoding="utf-8")
+    copy.write_text(
+        json.dumps(grade_ev(71, "2026-01-20T09:00:00Z", object="concept:c0")) + "\n",
+        encoding="utf-8",
+    )
     check(lab, False)
 
 
@@ -248,8 +268,13 @@ def test_a_torn_temp_file_is_not_a_slot_and_a_torn_slot_is_dropped(lab):
 
 def test_corrupt_files_are_deleted_and_refolded(lab, caplog):
     base(lab)
-    for junk in (b"not zlib at all", zlib.compress(b"no newline here"),
-                 zlib.compress(b"{not json\n{}"), zlib.compress(b"[1,2]\n{}"), b""):
+    for junk in (
+        b"not zlib at all",
+        zlib.compress(b"no newline here"),
+        zlib.compress(b"{not json\n{}"),
+        zlib.compress(b"[1,2]\n{}"),
+        b"",
+    ):
         write_slot(lab)
         p = foldcache.slots(lab.vault, "levels")[0]
         p.write_bytes(junk)
@@ -269,11 +294,20 @@ def test_a_wrong_sum_is_dropped(lab):
     assert slot_files(lab) == []
 
 
-@pytest.mark.parametrize("mutate", [
-    lambda h: h.update(fmt=2), lambda h: h.update(fold="other"), lambda h: h.update(files=[]),
-    lambda h: h.update(files={"a": [1, 2]}), lambda h: h.update(upto=["x"]),
-    lambda h: h.update(n="3"), lambda h: h.update(n=True), lambda h: h.pop("prefix"),
-    lambda h: h.update(sum=5)])
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda h: h.update(fmt=2),
+        lambda h: h.update(fold="other"),
+        lambda h: h.update(files=[]),
+        lambda h: h.update(files={"a": [1, 2]}),
+        lambda h: h.update(upto=["x"]),
+        lambda h: h.update(n="3"),
+        lambda h: h.update(n=True),
+        lambda h: h.pop("prefix"),
+        lambda h: h.update(sum=5),
+    ],
+)
 def test_a_forged_header_is_dropped(lab, mutate):
     base(lab)
     write_slot(lab)
@@ -286,8 +320,11 @@ def test_a_state_that_does_not_load_is_dropped(lab):
     base(lab)
     write_slot(lab)
     body = b'{"pcs": 1}'
-    plant(lab, lambda h: h.update(sum=foldcache.hashlib.blake2b(body, digest_size=16).hexdigest()),
-          body)
+    plant(
+        lab,
+        lambda h: h.update(sum=foldcache.hashlib.blake2b(body, digest_size=16).hexdigest()),
+        body,
+    )
     check(lab, False)
     assert slot_files(lab) == []
 
@@ -324,8 +361,17 @@ def test_an_inputs_change_drops_the_slot(lab):
 def test_a_void_or_an_ask_after_its_grade_in_the_tail_is_not_resumed(lab):
     base(lab)
     write_slot(lab)
-    lab.append([ev(80, "2026-01-14T09:00:00Z", "void", ref=events_id(lab, 2),
-                   payload={"reason": "mistake"})])
+    lab.append(
+        [
+            ev(
+                80,
+                "2026-01-14T09:00:00Z",
+                "void",
+                ref=events_id(lab, 2),
+                payload={"reason": "mistake"},
+            )
+        ]
+    )
     check(lab, False)
     write_slot(lab)
     lab.append([ev(81, "2026-01-15T09:00:00Z", "remap", ref="concept:c0", object="concept:c1")])
@@ -345,9 +391,21 @@ def events_id(lab, n):
 def test_a_regrade_in_the_tail_is_not_resumed(lab):
     base(lab)
     write_slot(lab)
-    lab.append([ev(84, "2026-01-14T09:00:00Z", "log", object="concept:c0",
-                   payload={"kind": "self_report", "verdict": "correct",
-                            "regrade_of": events_id(lab, 1)})])
+    lab.append(
+        [
+            ev(
+                84,
+                "2026-01-14T09:00:00Z",
+                "log",
+                object="concept:c0",
+                payload={
+                    "kind": "self_report",
+                    "verdict": "correct",
+                    "regrade_of": events_id(lab, 1),
+                },
+            )
+        ]
+    )
     check(lab, False)
 
 
@@ -357,8 +415,10 @@ def test_a_read_only_folder_never_fails_a_call(lab, caplog):
     foldcache.persist(True)
     reset()
     view = lab.view()
-    with patch.object(atomic, "replace", side_effect=PermissionError("read-only")), \
-            caplog.at_level(logging.WARNING, logger="keepfold.foldcache"):
+    with (
+        patch.object(atomic, "replace", side_effect=PermissionError("read-only")),
+        caplog.at_level(logging.WARNING, logger="keepfold.foldcache"),
+    ):
         same(foldcache.get(view, SPEC, ctx(lab, view), TODAY, lab.vault), expected)
         foldcache.flush()
         foldcache.flush()
@@ -384,12 +444,15 @@ def racing_forget(lab):
     def replace(path, data, **kw):
         g = kw.get("guard")
         if g is not None:
+
             def guard():
                 ok = g()
                 lab.forget()
                 return ok
+
             kw["guard"] = guard
         return real(path, data, **kw)
+
     return patch.object(atomic, "replace", replace)
 
 
@@ -407,8 +470,9 @@ def test_a_forget_after_the_guard_passed_leaves_no_slot(lab):
 def test_a_forget_after_the_guard_takes_the_month_copy_too(lab):
     lab.append([grade_ev(i, f"2025-11-{i:02d}T09:00:00Z", object="concept:c0") for i in (1, 2, 3)])
     write_slot(lab)
-    lab.append([grade_ev(10 + i, f"2025-12-{i:02d}T09:00:00Z", object="concept:c1")
-                for i in (1, 2, 3)])
+    lab.append(
+        [grade_ev(10 + i, f"2025-12-{i:02d}T09:00:00Z", object="concept:c1") for i in (1, 2, 3)]
+    )
     foldcache.persist(True)
     view = lab.view()
     foldcache.get(view, SPEC, ctx(lab, view), TODAY, lab.vault)
@@ -427,6 +491,7 @@ def test_drop_removes_every_file_of_the_folder_temp_files_too(lab):
 
 
 # ---- a miss costs the header, never the body ------------------------------------------------
+
 
 def no_body():
     return patch.object(foldcache, "_unpack", side_effect=AssertionError("inflated the body"))
@@ -461,8 +526,17 @@ def test_a_refused_tail_or_a_moved_file_reads_only_the_header(lab):
     with no_body():
         assert cold(lab) is None
     f.write_bytes(keep)
-    lab.append([ev(80, "2026-01-14T09:00:00Z", "void", ref=events_id(lab, 2),
-                   payload={"reason": "mistake"})])
+    lab.append(
+        [
+            ev(
+                80,
+                "2026-01-14T09:00:00Z",
+                "void",
+                ref=events_id(lab, 2),
+                payload={"reason": "mistake"},
+            )
+        ]
+    )
     with no_body():
         assert cold(lab) is None  # cold_ok refuses a void
         reset()
@@ -486,6 +560,7 @@ _REAL_OBJ = zlib.decompressobj
 
 class _Counting:
     """A zlib.decompressobj that adds up the bytes it has produced."""
+
     total = 0
 
     def __init__(self):
@@ -511,8 +586,11 @@ def test_the_header_is_read_without_inflating_the_body():
 
 
 def test_a_header_that_never_ends_or_is_not_json_is_refused():
-    with patch.object(foldcache, "HEAD_CHUNK", 1000), patch.object(foldcache, "HEAD_MAX", 5000), \
-            pytest.raises(foldcache._Bad, match="shape"):
+    with (
+        patch.object(foldcache, "HEAD_CHUNK", 1000),
+        patch.object(foldcache, "HEAD_MAX", 5000),
+        pytest.raises(foldcache._Bad, match="shape"),
+    ):
         foldcache._header(zlib.compress(b"x" * 100_000))  # no newline within the cap
     with pytest.raises(foldcache._Bad, match="shape"):
         foldcache._header(zlib.compress(b"no newline"))
@@ -526,11 +604,17 @@ def test_a_header_that_never_ends_or_is_not_json_is_refused():
 
 # ---- cold_ok and the facts read the same kinds ---------------------------------------------
 
-BACK = {"void": {"kind": "void", "id": "a", "ref": "b"},
-        "remap": {"kind": "remap", "id": "a", "ref": "x", "object": "y"},
-        "log:self_report": {"kind": "log", "id": "a",
-                            "payload": {"kind": "self_report", "regrade_of": "b"}},
-        "grade": {"kind": "grade", "id": "a"}, "ask": {"kind": "ask", "id": "a"}}
+BACK = {
+    "void": {"kind": "void", "id": "a", "ref": "b"},
+    "remap": {"kind": "remap", "id": "a", "ref": "x", "object": "y"},
+    "log:self_report": {
+        "kind": "log",
+        "id": "a",
+        "payload": {"kind": "self_report", "regrade_of": "b"},
+    },
+    "grade": {"kind": "grade", "id": "a"},
+    "ask": {"kind": "ask", "id": "a"},
+}
 
 
 def test_cold_ok_refuses_exactly_the_kinds_the_facts_read_back():
@@ -547,11 +631,13 @@ def test_cold_ok_refuses_exactly_the_kinds_the_facts_read_back():
 
 # ---- the write policy ----------------------------------------------------------------------
 
+
 def test_a_write_is_due_after_a_tail_and_at_most_once_a_minute(lab):
     base(lab)
     foldcache.persist(True)
     wrote = []
     real = foldcache._commit
+
     def counted(*a):
         wrote.append(1)
         return real(*a)
@@ -595,8 +681,9 @@ def test_a_small_tail_waits_for_idle_or_close(lab):
 def test_a_later_month_keeps_the_old_latest_as_its_month_slot(lab):
     lab.append([grade_ev(i, f"2025-11-{i:02d}T09:00:00Z", object="concept:c0") for i in (1, 2, 3)])
     write_slot(lab)
-    lab.append([grade_ev(10 + i, f"2025-12-{i:02d}T09:00:00Z", object="concept:c1")
-                for i in (1, 2, 3)])
+    lab.append(
+        [grade_ev(10 + i, f"2025-12-{i:02d}T09:00:00Z", object="concept:c1") for i in (1, 2, 3)]
+    )
     write_slot(lab)
     assert slot_files(lab) == ["levels-latest.json.z", "levels-2025-11.json.z"]
     # a late event in December: `latest` is out, the November slot takes the rest as its tail
@@ -612,13 +699,24 @@ def test_a_later_month_keeps_the_old_latest_as_its_month_slot(lab):
 
 # ---- the in-memory checkpoints are bounded -------------------------------------------------
 
+
 def test_a_refold_dumps_a_few_states_not_one_per_chunk(lab):
-    lab.append([grade_ev(i, f"2026-01-{1 + i // 200:02d}T09:{i // 60 % 60:02d}:{i % 60:02d}Z",
-                         object=f"concept:c{i % 5}") for i in range(1, 801)])
+    lab.append(
+        [
+            grade_ev(
+                i,
+                f"2026-01-{1 + i // 200:02d}T09:{i // 60 % 60:02d}:{i % 60:02d}Z",
+                object=f"concept:c{i % 5}",
+            )
+            for i in range(1, 801)
+        ]
+    )
     dumps = []
     real = levels._Levels.dump
-    with patch.object(foldcache, "CKPT_EVERY", 10), \
-            patch.object(levels._Levels, "dump", lambda self, s: dumps.append(1) or real(self, s)):
+    with (
+        patch.object(foldcache, "CKPT_EVERY", 10),
+        patch.object(levels._Levels, "dump", lambda self, s: dumps.append(1) or real(self, s)),
+    ):
         view = lab.view()
         foldcache.get(view, SPEC, ctx(lab, view), TODAY)
     assert len(dumps) <= 30  # a fixed spacing of 10 would dump 80
@@ -627,11 +725,17 @@ def test_a_refold_dumps_a_few_states_not_one_per_chunk(lab):
 
 # ---- the property: a slot and any tail equal the full fold ---------------------------------
 
+
 @settings(**{**PROPS, "max_examples": 50})
-@given(histories(min_size=2, max_size=40), st.integers(1, 40), st.integers(0, 3),
-       st.one_of(st.none(), st.integers(0, 1)))
+@given(
+    histories(min_size=2, max_size=40),
+    st.integers(1, 40),
+    st.integers(0, 3),
+    st.one_of(st.none(), st.integers(0, 1)),
+)
 def test_a_slot_at_any_position_plus_any_tail_equals_the_full_fold(
-        home, hist, cut, batches, forget):
+    home, hist, cut, batches, forget
+):
     cut = min(cut, len(hist))
     with tempfile.TemporaryDirectory() as root:
         shutil.copytree(FIXTURES / "vault_mini", Path(root) / "v")
@@ -643,7 +747,7 @@ def test_a_slot_at_any_position_plus_any_tail_equals_the_full_fold(
         rest = hist[cut:]
         step = max(1, len(rest) // (batches + 1))
         for i in range(0, len(rest), step):
-            lab.append(rest[i:i + step])
+            lab.append(rest[i : i + step])
             if forget is not None and i == 0:
                 lab.forget()
             expected = want(lab)

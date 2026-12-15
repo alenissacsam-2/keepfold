@@ -46,12 +46,14 @@ _MIGRATING: dict[str, int] = {}
 # G08: `keepfold app --safe` sets this for the process: every vault lock refuses (read_only)
 SAFE = False
 SAFE_TEXT = "Safe mode: Keepfold is not changing your notes. Restart without --safe to edit."
-UPGRADING = ("Keepfold is upgrading these notes after an update, once; it usually takes under "
-             "a minute.")
+UPGRADING = (
+    "Keepfold is upgrading these notes after an update, once; it usually takes under a minute."
+)
 
 
 def _version() -> str:
     from importlib.metadata import version
+
     return version("keepfold")
 
 
@@ -67,7 +69,7 @@ def _parse(path: Path) -> dict | None:
     """The stamp as a dict with an int `format` >= 1; None when it will not parse as one."""
     try:
         data = json.loads(path.read_bytes().decode("utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
     f = data.get("format") if isinstance(data, dict) else None
     return data if isinstance(f, int) and not isinstance(f, bool) and f >= 1 else None
@@ -75,39 +77,57 @@ def _parse(path: Path) -> dict | None:
 
 def _step_ids() -> tuple[str, ...]:
     from keepfold.migrations import STEPS  # here: migrations imports vault, which imports this
+
     return tuple(s.id for s in STEPS)
 
 
 def applied_ids(stamp: dict) -> list[str]:
     """The step ids in a stamp's `applied` ({id, by, at} entries; a bare id string reads too)."""
     got = stamp.get("applied")
-    ids = [a.get("id") if isinstance(a, dict) else a for a in got] if isinstance(got, list) \
-        else []
+    ids = [a.get("id") if isinstance(a, dict) else a for a in got] if isinstance(got, list) else []
     return [i for i in ids if isinstance(i, str)]
 
 
 def _read_state(path: Path, key: tuple | None) -> State:
     if key is None:
-        return State("needs_upgrade", None, "This vault has no format stamp yet; Keepfold adds "
-                     "one the next time the app or `keepfold init` opens it.",
-                     pending=_step_ids())
+        return State(
+            "needs_upgrade",
+            None,
+            "This vault has no format stamp yet; Keepfold adds "
+            "one the next time the app or `keepfold init` opens it.",
+            pending=_step_ids(),
+        )
     for attempt in range(READ_TRIES):
         if (data := _parse(path)) is not None:
             break
         if attempt < READ_TRIES - 1:
             time.sleep(READ_GAP_S)
     else:
-        return State("unreadable", None, f"The vault's format file ({STAMP}) cannot be read, "
-                     "so Keepfold will not change these notes.")
+        return State(
+            "unreadable",
+            None,
+            f"The vault's format file ({STAMP}) cannot be read, "
+            "so Keepfold will not change these notes.",
+        )
     n = data["format"]
     if n > CODE_FORMAT:
-        return State("too_new", n, f"These notes were changed by a newer Keepfold (vault format "
-                     f"{n}). This Keepfold ({_version()}) can read them but will not change them.",
-                     data)
+        return State(
+            "too_new",
+            n,
+            f"These notes were changed by a newer Keepfold (vault format "
+            f"{n}). This Keepfold ({_version()}) can read them but will not change them.",
+            data,
+        )
     done = set(applied_ids(data))
     pending = tuple(i for i in _step_ids() if i not in done)
-    return State("current", n, f"Vault format {n}" + (
-        f"; upgrade steps to run: {', '.join(pending)}." if pending else "."), data, pending)
+    return State(
+        "current",
+        n,
+        f"Vault format {n}"
+        + (f"; upgrade steps to run: {', '.join(pending)}." if pending else "."),
+        data,
+        pending,
+    )
 
 
 def _norm(root) -> str:
@@ -127,9 +147,11 @@ def _upgrading(root, m) -> bool:
     if not (Path(root) / ".keepfold" / "lock").exists():
         return False
     from keepfold import pids
+
     if not pids.alive(pid):
         return False
     from keepfold.vault import _BORN_TOL_S, _pid_started  # here: vault imports this module
+
     born = m.get("born")
     started = _pid_started(pid) if isinstance(born, int | float) and born else None
     return started is None or abs(started - born) <= _BORN_TOL_S  # else a reused pid
@@ -170,9 +192,13 @@ def check_writable(root) -> None:
     if st.status in ("current", "needs_upgrade"):
         return
     from keepfold.vault import VaultError  # here: vault imports this module
-    raise VaultError({"too_new": "vault_too_new", "upgrading": "vault_upgrading",
-                      "safe": "read_only"}.get(
-        st.status, "format_unreadable"), st.detail)
+
+    raise VaultError(
+        {"too_new": "vault_too_new", "upgrading": "vault_upgrading", "safe": "read_only"}.get(
+            st.status, "format_unreadable"
+        ),
+        st.detail,
+    )
 
 
 @contextmanager
@@ -191,6 +217,7 @@ def migrating(vault):
 def save(vault, stamp: dict) -> None:
     """Write the stamp (atomic, tracked for the vault's commit); the caller holds the lock."""
     from keepfold import atomic
+
     path = vault.root / STAMP
     atomic.replace(path, json.dumps(stamp, indent=2) + "\n")
     vault._track(path)
@@ -202,8 +229,13 @@ def declared_dirs(root) -> list[str]:
     dirs = state(root).stamp.get("dirs")
     if not isinstance(dirs, dict):
         return []
-    return [d for ds in dirs.values() if isinstance(ds, list) for d in ds
-            if isinstance(d, str) and DIR_RE.fullmatch(d) and ".." not in d.split("/")]
+    return [
+        d
+        for ds in dirs.values()
+        if isinstance(ds, list)
+        for d in ds
+        if isinstance(d, str) and DIR_RE.fullmatch(d) and ".." not in d.split("/")
+    ]
 
 
 def write_stamp(vault, *, created: bool = False) -> bool:
@@ -221,22 +253,43 @@ def write_stamp(vault, *, created: bool = False) -> bool:
         if path.exists():
             return False
         log = EventLog(vault)
-        old = next((e["payload"] for e in reversed(list(log.iter_events("cli")))
-                    if e.get("kind") == "change" and isinstance(e.get("payload"), dict)
-                    and e["payload"].get("note") == "format"), None)
+        old = next(
+            (
+                e["payload"]
+                for e in reversed(list(log.iter_events("cli")))
+                if e.get("kind") == "change"
+                and isinstance(e.get("payload"), dict)
+                and e["payload"].get("note") == "format"
+            ),
+            None,
+        )
         now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         by = _version()
-        stamp = {"format": CODE_FORMAT,
-                 "vault_id": (old or {}).get("vault_id") or str(ULID()),
-                 "created_by": by if created else "pre-1.0",
-                 "created_at": now if created else None,
-                 "last_migrated_by": None, "last_migrated_at": None,
-                 "applied": list(old.get("applied") or []) if old else [],
-                 "dirs": {"resource": ["archive/chats"]},
-                 "restored_from": None}
+        stamp = {
+            "format": CODE_FORMAT,
+            "vault_id": (old or {}).get("vault_id") or str(ULID()),
+            "created_by": by if created else "pre-1.0",
+            "created_at": now if created else None,
+            "last_migrated_by": None,
+            "last_migrated_at": None,
+            "applied": list(old.get("applied") or []) if old else [],
+            "dirs": {"resource": ["archive/chats"]},
+            "restored_from": None,
+        }
         if old is None:
-            log.append(session="cli", kind="change", source="tutor", fields={"payload": {
-                "note": "format", "format": CODE_FORMAT, "vault_id": stamp["vault_id"],
-                "applied": stamp["applied"], "by": by}})
+            log.append(
+                session="cli",
+                kind="change",
+                source="tutor",
+                fields={
+                    "payload": {
+                        "note": "format",
+                        "format": CODE_FORMAT,
+                        "vault_id": stamp["vault_id"],
+                        "applied": stamp["applied"],
+                        "by": by,
+                    }
+                },
+            )
         save(vault, stamp)
     return True

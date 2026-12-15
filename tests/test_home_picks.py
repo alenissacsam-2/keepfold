@@ -31,11 +31,15 @@ def _goals(root):
 
 
 def test_recent_signals_count_only_the_last_30_days():
-    rows = [_row("p-old", "project", day="2025-01-01"), _row("p", "project"),
-            _row("c", "concept", day="2025-01-01")]
+    rows = [
+        _row("p-old", "project", day="2025-01-01"),
+        _row("p", "project"),
+        _row("c", "concept", day="2025-01-01"),
+    ]
     recent: dict = {}
-    s = dashboard.signals(rows, [{"kind": "grade", "day": "2026-11-12"}], "2026-11-13", True,
-                          recent)
+    s = dashboard.signals(
+        rows, [{"kind": "grade", "day": "2026-11-12"}], "2026-11-13", True, recent
+    )
     assert recent == {"study": 1, "build": 1, "research": 0}
     assert s == {"study": 3, "build": 3, "research": 0}
     assert dashboard.signals(rows, [], "2026-11-13", False, recent)["study"] == 0
@@ -44,7 +48,9 @@ def test_recent_signals_count_only_the_last_30_days():
 
 def test_group_order_follows_the_picks_and_goals_name_none():
     assert intent.group_order(["goals", "working", "student", "learning", "remember"]) == [
-        "build", "study"]
+        "build",
+        "study",
+    ]
     assert intent.group_order([]) == [] == intent.group_order(["goals", "remember"])
 
 
@@ -78,10 +84,16 @@ def test_about_you_changes_the_picks_only_in_intent_json(fresh):
     assert app.about()["picks"] == []
     assert app.about_picks({"picks": ["working", "goals"]}) == {"picks": ["working", "goals"]}
     assert json.loads((fresh / intent.FILE).read_text(encoding="utf-8")) == {
-        "picks": ["working", "goals"]}
+        "picks": ["working", "goals"]
+    }
     assert app.about()["picks"] == ["working", "goals"]
-    for bad in ({}, {"picks": ["fun"]}, {"picks": ["goals", "goals"]}, {"picks": "goals"},
-                {"picks": [], "x": 1}):
+    for bad in (
+        {},
+        {"picks": ["fun"]},
+        {"picks": ["goals", "goals"]},
+        {"picks": "goals"},
+        {"picks": [], "x": 1},
+    ):
         with pytest.raises(ValueError):
             app.about_picks(bad)
 
@@ -98,9 +110,13 @@ def test_goal_edits_use_keepfold_patch_and_stay_confirmed(fresh):
     out = app.about_goal({"op": "retire", "id": out["goals"][0]["id"]})
     assert out["goals"] == []
     assert "Clear GATE by Jan 2027" in _goals(fresh).split("## Past", 1)[1]
-    for bad in ({"op": "add", "text": ""}, {"op": "add", "text": "x" * 301},
-                {"op": "revise", "id": "c-nope", "text": "x"}, {"op": "retire", "id": "c-nope"},
-                {"op": "drop"}):
+    for bad in (
+        {"op": "add", "text": ""},
+        {"op": "add", "text": "x" * 301},
+        {"op": "revise", "id": "c-nope", "text": "x"},
+        {"op": "retire", "id": "c-nope"},
+        {"op": "drop"},
+    ):
         with pytest.raises(ValueError):
             app.about_goal(bad)
 
@@ -131,8 +147,9 @@ def test_the_gallery_is_ticked_by_the_picks_and_copies_as_the_users_page(tmp_pat
         text = Vault(root).path_for("note", out["id"]).read_text(encoding="utf-8")
         assert "playbook" in text
         assert call(app, "POST", "/api/about/picks", {"picks": ["fun"]})[0] == 400
-        assert call(app, "POST", "/api/about/goal", {"op": "add", "text": "A goal"},
-                    token=False)[0] in (401, 403)
+        assert call(app, "POST", "/api/about/goal", {"op": "add", "text": "A goal"}, token=False)[
+            0
+        ] in (401, 403)
     finally:
         srv.shutdown()
         srv.server_close()
@@ -144,8 +161,11 @@ def test_no_pick_string_reaches_prime_context_or_the_xray(fresh):
 
     def served():
         k = Keepfold(Vault(fresh))
-        return (k.keepfold_prime("what do you know about me?")["context"],
-                k.keepfold_context(scope="all")["context"])
+        return (
+            k.keepfold_prime("what do you know about me?")["context"],
+            k.keepfold_context(scope="all")["context"],
+        )
+
     app.about_picks({"picks": ["student", "research", "remember"]})
     with_picks = served()
     (fresh / intent.FILE).unlink()

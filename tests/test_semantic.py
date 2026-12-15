@@ -24,14 +24,30 @@ FIXTURE = Path(__file__).parent / "fixtures" / "vault_mini"
 def root(tmp_path):
     r = tmp_path / "vault"
     shutil.copytree(FIXTURE, r)
-    note(r, "notes/engines.md", "title: Engines\nsummary: how a motor works\n",
-         "# Engines\n\nAutomobile car motor basics.")
-    note(r, "notes/pasta.md", "title: Pasta\n",
-         "# Pasta\n\nA recipe from the kitchen, cooking slowly. The vehicle was late.")
-    note(r, "notes/gearbox.md", 'title: Gearbox\nrelated: ["[[engines]]"]\n',
-         "# Gearbox\n\nGears and teeth.")
-    note(r, "notes/hidden.md", "title: Hidden\nprivate: true\nrelated: [\"[[engines]]\"]\n",
-         "# Hidden\n\nautomobile vehicle car diary")
+    note(
+        r,
+        "notes/engines.md",
+        "title: Engines\nsummary: how a motor works\n",
+        "# Engines\n\nAutomobile car motor basics.",
+    )
+    note(
+        r,
+        "notes/pasta.md",
+        "title: Pasta\n",
+        "# Pasta\n\nA recipe from the kitchen, cooking slowly. The vehicle was late.",
+    )
+    note(
+        r,
+        "notes/gearbox.md",
+        'title: Gearbox\nrelated: ["[[engines]]"]\n',
+        "# Gearbox\n\nGears and teeth.",
+    )
+    note(
+        r,
+        "notes/hidden.md",
+        'title: Hidden\nprivate: true\nrelated: ["[[engines]]"]\n',
+        "# Hidden\n\nautomobile vehicle car diary",
+    )
     return r
 
 
@@ -70,8 +86,9 @@ def test_private_pages_are_never_embedded(idx):
 
 def test_embed_all_sorts_by_length_but_returns_input_order():
     texts = ["car motor engine vehicle", "pasta", "", "kitchen cooking recipe pasta", "car"]
-    assert np.array_equal(semantic.embed_all(FakeEmbed(), texts, batch=2),
-                          semantic._embed(FakeEmbed(), texts))
+    assert np.array_equal(
+        semantic.embed_all(FakeEmbed(), texts, batch=2), semantic._embed(FakeEmbed(), texts)
+    )
     assert semantic.embed_all(FakeEmbed(), []).shape[0] == 0
 
 
@@ -162,18 +179,31 @@ def _bump(p):
 def test_private_domain_hides_its_concepts_and_raw_over_mcp(root, monkeypatch):
     """SEC-2: privacy inherits from the domain over MCP too, as it does in the views."""
     with open(root / "catalog.yaml", "a", encoding="utf-8") as f:
-        f.write('  - id: "hobby"\n    title: "Hobby"\n    aliases: []\n    areas:\n'
-                '      - id: "hobby.cars"\n        title: "Cars"\n        concepts:\n'
-                '          - id: "gear-ratios"\n            title: "Gear ratios"\n'
-                '            aliases: []\n            requires: []\n')
-    dom = note(root, "domains/hobby.md", 'id: "hobby"\ntitle: "Hobby"\nkind: "domain"\n',
-               "# Hobby")
-    note(root, "areas/hobby.cars.md", 'id: "hobby.cars"\ntitle: "Cars"\ndomain: "hobby"\n'
-         'parent: "[[hobby]]"\n', "# Cars")
-    note(root, "concepts/gear-ratios.md", 'id: "gear-ratios"\ntitle: "Gear ratios"\n'
-         'domain: "hobby"\nparent: "[[hobby.cars]]"\n', "# Gear ratios\n\nautomobile car")
-    note(root, "resources/diary-src.md", 'title: "Diary"\nprivate: true\n'
-         'source: "raw/diary.md"\n', "# Diary")
+        f.write(
+            '  - id: "hobby"\n    title: "Hobby"\n    aliases: []\n    areas:\n'
+            '      - id: "hobby.cars"\n        title: "Cars"\n        concepts:\n'
+            '          - id: "gear-ratios"\n            title: "Gear ratios"\n'
+            "            aliases: []\n            requires: []\n"
+        )
+    dom = note(root, "domains/hobby.md", 'id: "hobby"\ntitle: "Hobby"\nkind: "domain"\n', "# Hobby")
+    note(
+        root,
+        "areas/hobby.cars.md",
+        'id: "hobby.cars"\ntitle: "Cars"\ndomain: "hobby"\nparent: "[[hobby]]"\n',
+        "# Cars",
+    )
+    note(
+        root,
+        "concepts/gear-ratios.md",
+        'id: "gear-ratios"\ntitle: "Gear ratios"\ndomain: "hobby"\nparent: "[[hobby.cars]]"\n',
+        "# Gear ratios\n\nautomobile car",
+    )
+    note(
+        root,
+        "resources/diary-src.md",
+        'title: "Diary"\nprivate: true\nsource: "raw/diary.md"\n',
+        "# Diary",
+    )
     (root / "raw").mkdir(exist_ok=True)
     (root / "raw/diary.md").write_text("my diary", encoding="utf-8")
     (root / "raw/open.md").write_text("open text", encoding="utf-8")
@@ -286,8 +316,12 @@ def test_question_words_do_not_hold_the_cover(root):
 def test_hindi_and_malayalam_function_words_do_not_hold_the_cover(root, monkeypatch):
     # a multilingual model: its cosine counts for Devanagari, so the cover rule applies
     monkeypatch.setattr(semantic, "_model_name", lambda: "onnx-community/embeddinggemma-2-ONNX")
-    note(root, "notes/passport.md", "title: पासपोर्ट\n",
-         "# पासपोर्ट\n\nपासपोर्ट के लिए कागज़। फ़ीस ऑनलाइन भरनी है।")
+    note(
+        root,
+        "notes/passport.md",
+        "title: पासपोर्ट\n",
+        "# पासपोर्ट\n\nपासपोर्ट के लिए कागज़। फ़ीस ऑनलाइन भरनी है।",
+    )
     v = Vault(root)
     idx = Index(v, Catalog.load(v))
     # "riding lessons' fee": "की" (of) and "फ़ीस" held 2 of 4 terms, the cover, so the passport
@@ -303,8 +337,11 @@ DEEP = "The vehicle broke down, so the car motor got fixed."
 
 def chat_body(n=40, deep_at=30):
     """A chat page: a kitchen head, short timestamped turns, one vehicle turn deep down."""
-    turns = [f"### 2026-05-05 00:{k:02d}\n**Me:** turn {k}\n\n**Claude:** "
-             + (DEEP if k == deep_at else "filler words. " * 8) for k in range(n)]
+    turns = [
+        f"### 2026-05-05 00:{k:02d}\n**Me:** turn {k}\n\n**Claude:** "
+        + (DEEP if k == deep_at else "filler words. " * 8)
+        for k in range(n)
+    ]
     return "# Trip\n\nA kitchen recipe for pasta.\n\n" + "\n\n".join(turns)
 
 
@@ -323,9 +360,9 @@ def test_chunks_are_headed_overlapping_windows_cut_at_turns():
     assert ch[1][0] == semantic.BODY_CHARS - semantic.CHUNK_OVERLAP
     for (s, t), (s2, _) in zip(ch[1:], ch[2:], strict=False):
         head, piece = t.split("\n", 1)
-        assert head.startswith("Trip › ### ") and body[s:s + len(piece)] == piece
+        assert head.startswith("Trip › ### ") and body[s : s + len(piece)] == piece
         assert len(piece) <= semantic.CHUNK_CHARS
-        assert body[s + len(piece):].startswith("\n### ")  # cut before a whole turn
+        assert body[s + len(piece) :].startswith("\n### ")  # cut before a whole turn
         assert s2 == s + len(piece) - semantic.CHUNK_OVERLAP  # overlap
     s, t = ch[-1]
     assert body[s:] == t.split("\n", 1)[1]  # the last one runs to the end
@@ -340,8 +377,10 @@ def test_chunks_are_headed_overlapping_windows_cut_at_turns():
 
 def test_a_chunk_header_skips_comment_lines_in_code_blocks():
     """Audit 21 Nov C13: `# comment` inside a fenced block is not a heading."""
-    body = ("## Setup\n\nInstall it.\n\n```bash\n# install deps\npip-tool sync\n```\n\n"
-            + "More words here. " * 200)
+    body = (
+        "## Setup\n\nInstall it.\n\n```bash\n# install deps\npip-tool sync\n```\n\n"
+        + "More words here. " * 200
+    )
     n = {"title": "Guide", "kind": "note", "fields": {}, "body": body}
     head = semantic._chunks(n)[1][1].split("\n", 1)[0]
     assert head.startswith("Guide › ## Setup") and "install deps" not in head
@@ -350,8 +389,12 @@ def test_a_chunk_header_skips_comment_lines_in_code_blocks():
 def test_c13_pages_with_code_comment_lines_are_embedded_again_once(root):
     """C13's chunk headers changed only for pages with a "# line" in a code block: the first
     load after it drops just their rows (a meta flag makes it once); a dry run changes nothing."""
-    note(root, "notes/guide.md", "title: Guide\n",
-         "# Guide\n\n```bash\n# install deps\nmotor tool\n```\n")
+    note(
+        root,
+        "notes/guide.md",
+        "title: Guide\n",
+        "# Guide\n\n```bash\n# install deps\nmotor tool\n```\n",
+    )
     v = Vault(root)
     idx = Index(v, Catalog.load(v))
     semantic.vectors(idx, FakeEmbed(), 4)
@@ -359,8 +402,10 @@ def test_c13_pages_with_code_comment_lines_are_embedded_again_once(root):
 
     def store():
         with closing(vecstore.connect(db, create=False)) as con:
-            return (vecstore.get_meta(con, "c13"),
-                    {i: (m, s.tobytes(), x.tobytes()) for i, m, _, s, x in vecstore.rows(con, 4)})
+            return (
+                vecstore.get_meta(con, "c13"),
+                {i: (m, s.tobytes(), x.tobytes()) for i, m, _, s, x in vecstore.rows(con, 4)},
+            )
 
     flag, before = store()
     assert flag is True and "guide" in before and "engines" in before
@@ -376,7 +421,8 @@ def test_c13_pages_with_code_comment_lines_are_embedded_again_once(root):
     assert flag is True and fake.texts and all(t.startswith("Guide") for t in fake.texts)
     assert after.keys() == before.keys()
     assert {i: e for i, e in after.items() if i != "guide"} == {
-        i: e for i, e in before.items() if i != "guide"}  # the rest untouched
+        i: e for i, e in before.items() if i != "guide"
+    }  # the rest untouched
     semantic._MEM.clear()
     again = FakeEmbed()
     semantic.vectors(idx, again, 4)
@@ -395,7 +441,7 @@ def test_a_window_without_turns_or_paragraphs_cuts_at_a_line_sentence_or_space()
     body = semantic._filled(words)
     for s, t in semantic._chunks(n)[1:]:
         piece = t.split("\n", 1)[1]
-        assert body[s:s + len(piece)] == piece
+        assert body[s : s + len(piece)] == piece
         assert s + len(piece) == len(body) or body[s + len(piece)] == " "  # ends on a space
 
 
@@ -511,8 +557,12 @@ TIMELINE = "Timeline: [[2026-05-01]] · Source: Gemini · Date: 2026-05-05\n\n"
 @pytest.fixture
 def chats(root):
     note(root, "notes/cars.md", "title: Cars\n", CARS.format(t="Cars", tl="", z=""))
-    note(root, "resources/gem-cars.md", "title: Gem cars\n",
-         CARS.format(t="Gem cars", tl=TIMELINE, z=" blimp"))
+    note(
+        root,
+        "resources/gem-cars.md",
+        "title: Gem cars\n",
+        CARS.format(t="Gem cars", tl=TIMELINE, z=" blimp"),
+    )
     note(root, "resources/book.md", "title: Book\n", CARS.format(t="Book", tl="", z=""))
     v = Vault(root)
     return Index(v, Catalog.load(v))
@@ -523,8 +573,10 @@ def test_imported_chat_pages_rank_below_the_users_own_pages(chats):
     assert semantic.is_chat(n["gem-cars"])
     assert not semantic.is_chat(n["book"]) and not semantic.is_chat(n["cars"])
     sc = {h["id"]: h["score"] for h in semantic.recall(chats, "vehicle", FakeEmbed(), hops=0)}
-    full = {h["id"]: h["score"]
-            for h in semantic.recall(chats, "vehicle", FakeEmbed(), hops=0, chats=True)}
+    full = {
+        h["id"]: h["score"]
+        for h in semantic.recall(chats, "vehicle", FakeEmbed(), hops=0, chats=True)
+    }
     assert sc["cars"] > sc["gem-cars"]
     assert sc["gem-cars"] == pytest.approx(full["gem-cars"] * semantic.fusion().chat, abs=1e-3)
     assert full["cars"] == sc["cars"]
@@ -557,8 +609,21 @@ def test_recall_cli_explain_writes_no_recall_log(root, monkeypatch):
     from keepfold.cli import app
 
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
-    out = CliRunner().invoke(app, ["recall", "vehicle", "--limit", "1", "--hops", "0",
-                                   "--explain", "--show-misses", "--vault", str(root)])
+    out = CliRunner().invoke(
+        app,
+        [
+            "recall",
+            "vehicle",
+            "--limit",
+            "1",
+            "--hops",
+            "0",
+            "--explain",
+            "--show-misses",
+            "--vault",
+            str(root),
+        ],
+    )
     assert out.exit_code == 0, out.output
     assert "cos 1.000  kw 0.000" in out.output and "chunk@0" in out.output
     assert "missed:" in out.output and "pasta: below limit" in out.output
@@ -573,26 +638,44 @@ def test_recall_cli_ranks_the_topic_within_the_parsed_range(root, monkeypatch):
 
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
     for month in ("06", "07"):
-        note(root, f"notes/car-{month}.md", f"title: Car {month}\ndate: 2025-{month}-10\n",
-             f"# Car {month}\n\nAutomobile car motor.")
-    out = CliRunner().invoke(app, ["recall", "car motor in June 2025", "--hops", "0",
-                                   "--explain", "--vault", str(root)])
+        note(
+            root,
+            f"notes/car-{month}.md",
+            f"title: Car {month}\ndate: 2025-{month}-10\n",
+            f"# Car {month}\n\nAutomobile car motor.",
+        )
+    out = CliRunner().invoke(
+        app, ["recall", "car motor in June 2025", "--hops", "0", "--explain", "--vault", str(root)]
+    )
     assert out.exit_code == 0, out.output
     assert 'ranked: the topic "car motor", kept to the range and services' in out.output
     assert "car-06" in out.output and "car-07" not in out.output
     assert "engines" not in out.output  # undated: outside any range
-    out = CliRunner().invoke(app, ["recall", "vehicle", "--hops", "0", "--explain",
-                                   "--vault", str(root)])
+    out = CliRunner().invoke(
+        app, ["recall", "vehicle", "--hops", "0", "--explain", "--vault", str(root)]
+    )
     assert 'ranked: the topic "vehicle" (as keepfold_recall)' in out.output
 
 
 def test_a_page_whose_status_no_longer_holds_ranks_below_the_current_one(root):
-    note(root, "decisions/a-old.md", "title: Car plan\nstatus: superseded\n", CARS.format(
-        t="Car plan", tl="", z=""))
-    note(root, "decisions/b-new.md", "title: Car plan\nstatus: accepted\n", CARS.format(
-        t="Car plan", tl="", z=""))
-    note(root, "projects/c-done.md", "title: Car plan\nstatus: shipped\n", CARS.format(
-        t="Car plan", tl="", z=""))
+    note(
+        root,
+        "decisions/a-old.md",
+        "title: Car plan\nstatus: superseded\n",
+        CARS.format(t="Car plan", tl="", z=""),
+    )
+    note(
+        root,
+        "decisions/b-new.md",
+        "title: Car plan\nstatus: accepted\n",
+        CARS.format(t="Car plan", tl="", z=""),
+    )
+    note(
+        root,
+        "projects/c-done.md",
+        "title: Car plan\nstatus: shipped\n",
+        CARS.format(t="Car plan", tl="", z=""),
+    )
     v = Vault(root)
     idx = Index(v, Catalog.load(v))
     sc = {h["id"]: h["score"] for h in semantic.recall(idx, "vehicle", FakeEmbed(), hops=0)}
@@ -604,12 +687,20 @@ def test_a_page_whose_status_no_longer_holds_ranks_below_the_current_one(root):
 def test_a_recent_journal_or_chat_page_edges_out_an_old_one(root, monkeypatch):
     monkeypatch.setattr(semantic, "_today", lambda: "2026-11-20")
     for day in ("2025-01-10", "2026-11-10"):
-        note(root, f"journal/{day}.md", f"title: Journal {day}\n", CARS.format(
-            t=f"Journal {day}", tl="", z=""))
+        note(
+            root,
+            f"journal/{day}.md",
+            f"title: Journal {day}\n",
+            CARS.format(t=f"Journal {day}", tl="", z=""),
+        )
     for name, day in (("gem-a", "2025-01-10"), ("gem-b", "2026-11-10")):
         tl = TIMELINE.replace("2026-05-05", day)
-        note(root, f"resources/{name}.md", "title: Gem cars\n", CARS.format(
-            t="Gem cars", tl=tl, z=""))
+        note(
+            root,
+            f"resources/{name}.md",
+            "title: Gem cars\n",
+            CARS.format(t="Gem cars", tl=tl, z=""),
+        )
     v = Vault(root)
     idx = Index(v, Catalog.load(v))
     got = ids(semantic.recall(idx, "vehicle", FakeEmbed(), hops=0, limit=20))
@@ -629,8 +720,12 @@ def test_a_recent_journal_or_chat_page_edges_out_an_old_one(root, monkeypatch):
 def test_a_current_query_ranks_the_newer_of_two_like_pages_first(root, monkeypatch):
     monkeypatch.setattr(semantic, "_today", lambda: "2026-11-20")
     for name, day in (("a-old", "2025-01-10"), ("b-new", "2026-11-10")):
-        note(root, f"decisions/{name}.md", f"title: Car plan\nstatus: accepted\ndate: {day}\n",
-             CARS.format(t="Car plan", tl="", z=""))
+        note(
+            root,
+            f"decisions/{name}.md",
+            f"title: Car plan\nstatus: accepted\ndate: {day}\n",
+            CARS.format(t="Car plan", tl="", z=""),
+        )
     v = Vault(root)
     idx = Index(v, Catalog.load(v))
 
@@ -645,8 +740,10 @@ def test_a_current_query_ranks_the_newer_of_two_like_pages_first(root, monkeypat
 
 def _long_page():
     filler = "Some words about the plan and the week. " * 30
-    body = (f"# Week\n\n{filler}\n\n## 10 Nov\n\n### Notes\n\n{filler}\n\n"
-            f"### Decisions\n\n{filler}\n\n{filler}\n\n## 11 Nov\n\n{filler}\n")
+    body = (
+        f"# Week\n\n{filler}\n\n## 10 Nov\n\n### Notes\n\n{filler}\n\n"
+        f"### Decisions\n\n{filler}\n\n{filler}\n\n## 11 Nov\n\n{filler}\n"
+    )
     return {"title": "Week", "kind": "journal", "fields": {"date": "2026-11-10"}, "body": body}
 
 
@@ -657,7 +754,7 @@ def test_a_deep_chunk_is_headed_by_title_heading_path_day_and_kind():
     assert len(ch) > 2 and ch[0] == (0, semantic._text(n))
     for s, t in ch[1:]:
         head, piece = t.split("\n", 1)
-        assert body[s:s + len(piece)] == piece  # the offset still points into the real body
+        assert body[s : s + len(piece)] == piece  # the offset still points into the real body
         above = [ln for ln in body[:s].splitlines() if ln.startswith("#")]
         assert head.endswith(" · 2026-11-10 · journal") and above[-1] in head
     assert ch[1][1].split("\n", 1)[0] == "Week › ## 10 Nov › ### Notes · 2026-11-10 · journal"
@@ -678,10 +775,18 @@ def test_a_deep_passage_cites_its_span_in_the_body_not_the_header():
 
 def test_explain_shows_the_weight_factors(root, monkeypatch):
     monkeypatch.setattr(semantic, "_today", lambda: "2026-05-05")
-    note(root, "resources/gem-cars.md", "title: Gem cars\n",
-         CARS.format(t="Gem cars", tl=TIMELINE, z=""))
-    note(root, "decisions/old-cars.md", "title: Old cars\nstatus: retired\n",
-         CARS.format(t="Old cars", tl="", z=""))
+    note(
+        root,
+        "resources/gem-cars.md",
+        "title: Gem cars\n",
+        CARS.format(t="Gem cars", tl=TIMELINE, z=""),
+    )
+    note(
+        root,
+        "decisions/old-cars.md",
+        "title: Old cars\nstatus: retired\n",
+        CARS.format(t="Old cars", tl="", z=""),
+    )
     v = Vault(root)
     idx = Index(v, Catalog.load(v))
     ex = {}
@@ -768,13 +873,25 @@ def test_a_chats_search_with_a_hit_fills_its_list_with_near_pages(idx):
     assert ids(hits) == ["engines", "pasta"]  # pasta: cosine ~0.2, no "motor": under the floors
     assert [h["match"] for h in hits] == ["similar", "near"]
     assert hits[1]["score"] < hits[0]["score"]
-    assert ids(semantic.recall(idx, "motor", FakeEmbed(), limit=3, hops=0, near=True)) \
-        == ["engines"]  # not a chats search
-    assert ids(semantic.recall(idx, "motor", FakeEmbed(), limit=3, hops=0, chats=True)) \
-        == ["engines"]  # not keepfold_recall's ranked list
+    assert ids(semantic.recall(idx, "motor", FakeEmbed(), limit=3, hops=0, near=True)) == [
+        "engines"
+    ]  # not a chats search
+    assert ids(semantic.recall(idx, "motor", FakeEmbed(), limit=3, hops=0, chats=True)) == [
+        "engines"
+    ]  # not keepfold_recall's ranked list
     assert semantic.recall(idx, "quantum", FakeEmbed(), hops=0, chats=True, near=True) == []
-    assert ids(semantic.recall(idx, "motor", FakeEmbed(), limit=3, hops=0, chats=True,
-                               near=True, keep=lambda i: i != "pasta")) == ["engines"]
+    assert ids(
+        semantic.recall(
+            idx,
+            "motor",
+            FakeEmbed(),
+            limit=3,
+            hops=0,
+            chats=True,
+            near=True,
+            keep=lambda i: i != "pasta",
+        )
+    ) == ["engines"]
 
 
 def test_an_english_model_ranks_a_question_in_another_script_by_its_words(idx, monkeypatch):
@@ -793,8 +910,9 @@ def test_a_hindi_or_malayalam_query_finds_its_passage_line():
     """Atlas batch 3, chunk 00: re's \\w+ split खोजने into ख, जन (vowel signs are not \\w), and
     the length floor dropped every piece, so the passage fell back to the page start."""
     for first, line, query in (
-            ("पहली पंक्ति कुछ और है। ", "दूसरी पंक्ति में खोजने वाला शब्द है", "खोजने"),
-            ("ആദ്യ വരി വേറെ ഒന്നാണ്. ", "രണ്ടാം വരിയിൽ സിനിമ എന്ന വാക്ക്", "സിനിമ")):
+        ("पहली पंक्ति कुछ और है। ", "दूसरी पंक्ति में खोजने वाला शब्द है", "खोजने"),
+        ("ആദ്യ വരി വേറെ ഒന്നാണ്. ", "രണ്ടാം വരിയിൽ സിനിമ എന്ന വാക്ക്", "സിനിമ"),
+    ):
         body = first * 60 + "\n\n" + line + "\n"  # the line lies past the passage window
         at, text = semantic.passage({"body": body, "title": "t"}, 0, query)
         assert (at, text) == (body.index(line), line), query
@@ -811,8 +929,10 @@ def test_chinese_question_words_leave_the_query_terms():
 
 # ---- R64 T4: the GPU sidecar behind the capped copy ------------------------------------------
 
+
 class _GpuEmbedder:
     """Stands in for keepfold.gpu.client.Embedder: rows of 7s, counts closes."""
+
     made: list = []
 
     def __init__(self, client, cpu_load):
@@ -846,14 +966,16 @@ def gpu(monkeypatch):
     import keepfold.gpu
 
     opened = []
-    fake = types.SimpleNamespace(open=lambda preset, cmd=None: opened.append(preset) or object(),
-                                 Embedder=_GpuEmbedder)
+    fake = types.SimpleNamespace(
+        open=lambda preset, cmd=None: opened.append(preset) or object(), Embedder=_GpuEmbedder
+    )
     monkeypatch.setitem(sys.modules, "keepfold.gpu.client", fake)
     monkeypatch.setattr(keepfold.gpu, "client", fake, raising=False)
     monkeypatch.setattr(_GpuEmbedder, "made", [])
     monkeypatch.setattr(_Cpu, "loads", [])
-    monkeypatch.setattr(semantic, "_text_embedding",
-                        lambda download=False, threads=None: _Cpu(threads))
+    monkeypatch.setattr(
+        semantic, "_text_embedding", lambda download=False, threads=None: _Cpu(threads)
+    )
     semantic.models_dir().mkdir(parents=True)
     fake.opened = opened
     return fake
@@ -898,6 +1020,7 @@ def test_open_returning_none_leaves_todays_cpu_capped_copy(gpu, monkeypatch):
 def test_a_failing_open_is_a_silent_cpu_run(gpu, monkeypatch):
     def boom(preset, cmd=None):
         raise OSError("note text must not matter")
+
     monkeypatch.setattr(gpu, "open", boom)
     embed = REAL_LOAD()
     with semantic.background():

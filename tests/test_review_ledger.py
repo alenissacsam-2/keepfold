@@ -3,7 +3,6 @@ answers from change events; one whose rejects exceed its accepts over 20+ decide
 paused (its cards are not offered), Status names it with a Resume, and Resume (a change
 event, the only thing stored) brings the cards back and starts the count again."""
 
-
 import pytest
 from conftest import events
 from test_review import app, changes, wait_line  # noqa: F401  (app is a fixture)
@@ -20,8 +19,12 @@ pytestmark = pytest.mark.usefixtures("home")
 
 def ev(change, session=None, id_=None):
     """A change event as SessionManager.note writes it, one click per session."""
-    return {"kind": "change", "id": id_ or f"e{ULID()}", "session": session or f"s_{ULID()}",
-            "payload": {"note": "patched", "change": change}}
+    return {
+        "kind": "change",
+        "id": id_ or f"e{ULID()}",
+        "session": session or f"s_{ULID()}",
+        "payload": {"note": "patched", "change": change},
+    }
 
 
 def click(producer, tool="keepfold_patch", **c):
@@ -41,25 +44,36 @@ def test_the_ledger_counts_clicks_and_pauses_after_20():
     assert review.ledger(tie)["chats"]["paused"] is False  # 10 to 10: not more rejects
     # one verdict per click: a click's several changes share its session
     s = f"s_{ULID()}"
-    assert review.ledger([ev({"tool": "dismiss", "producer": "chats", "confirm": "clicked"}, s),
-                          ev({"tool": "dismiss", "producer": "chats", "confirm": "clicked"}, s)]
-                         )["chats"]["reject"] == 1
+    assert (
+        review.ledger(
+            [
+                ev({"tool": "dismiss", "producer": "chats", "confirm": "clicked"}, s),
+                ev({"tool": "dismiss", "producer": "chats", "confirm": "clicked"}, s),
+            ]
+        )["chats"]["reject"]
+        == 1
+    )
     # a void cancels a click; an unclicked change never counts
     x = click("corrections", tool="dismiss")
     void = {"kind": "void", "id": "v1", "session": "cli", "ref": x["id"]}
-    assert review.ledger([x, void, ev({"tool": "dismiss", "producer": "corrections"})]
-                         )["corrections"]["reject"] == 0
+    assert (
+        review.ledger([x, void, ev({"tool": "dismiss", "producer": "corrections"})])["corrections"][
+            "reject"
+        ]
+        == 0
+    )
     # Resume starts the count again
-    resumed = no + yes + [ev({"tool": "resume", "producer": "corrections",
-                              "confirm": "clicked"})]
+    resumed = no + yes + [ev({"tool": "resume", "producer": "corrections", "confirm": "clicked"})]
     assert review.ledger(resumed)["corrections"] == {"accept": 0, "reject": 0, "paused": False}
 
 
 def test_legacy_clicks_before_the_stamp():
-    old = [ev({"tool": "decide", "op": "reject", "confirm": "clicked"}),
-           ev({"tool": "decide", "op": "accept", "confirm": "clicked"}),
-           ev({"tool": "dismiss", "id": "forget", "confirm": "clicked"}),
-           ev({"tool": "dismiss", "id": "me/preferences", "confirm": "clicked"})]  # unknown
+    old = [
+        ev({"tool": "decide", "op": "reject", "confirm": "clicked"}),
+        ev({"tool": "decide", "op": "accept", "confirm": "clicked"}),
+        ev({"tool": "dismiss", "id": "forget", "confirm": "clicked"}),
+        ev({"tool": "dismiss", "id": "me/preferences", "confirm": "clicked"}),
+    ]  # unknown
     led = review.ledger(old)
     assert (led["decisions"]["accept"], led["decisions"]["reject"]) == (1, 1)
     assert led["forget"]["reject"] == 1
@@ -70,9 +84,22 @@ def seed(root, producer, n):
     """`n` clicked dismissals of `producer`'s cards, each its own session."""
     log = EventLog(Vault(root))
     for _ in range(n):
-        log.append(session=f"s_{ULID()}", kind="change", source="tutor", fields={"payload": {
-            "note": "patched", "change": {"tool": "dismiss", "id": "me/core", "producer": producer,
-                                          "confirm": "clicked"}}})
+        log.append(
+            session=f"s_{ULID()}",
+            kind="change",
+            source="tutor",
+            fields={
+                "payload": {
+                    "note": "patched",
+                    "change": {
+                        "tool": "dismiss",
+                        "id": "me/core",
+                        "producer": producer,
+                        "confirm": "clicked",
+                    },
+                }
+            },
+        )
 
 
 def test_a_paused_producer_leaves_review_and_status_offers_resume(root, app):  # noqa: F811
@@ -89,10 +116,19 @@ def test_a_paused_producer_leaves_review_and_status_offers_resume(root, app):  #
     view = app.review_resume({"producer": "corrections"})
     assert view["rules"] != [] and view["paused"] == []
     assert not [r for r in app.status()["rows"] if r.get("resume")]
-    (c,) = [e["payload"]["change"] for e in events(root) if e["kind"] == "change"
-            and e["payload"]["change"].get("tool") == "resume"]
-    assert c == {"tool": "resume", "id": "review", "kind": "review", "op": "resume",
-                 "producer": "corrections", "confirm": "clicked"}
+    (c,) = [
+        e["payload"]["change"]
+        for e in events(root)
+        if e["kind"] == "change" and e["payload"]["change"].get("tool") == "resume"
+    ]
+    assert c == {
+        "tool": "resume",
+        "id": "review",
+        "kind": "review",
+        "op": "resume",
+        "producer": "corrections",
+        "confirm": "clicked",
+    }
 
 
 def test_clicks_stamp_their_producer(root, app):  # noqa: F811

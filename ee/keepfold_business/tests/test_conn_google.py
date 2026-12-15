@@ -25,8 +25,11 @@ from keepfold_business.conn_sync import Denied, RateLimited, SyncError
 
 FIX = Path(__file__).parent / "fixtures" / "google"
 CID = "gd"
-ACCOUNT = {"client_email": "keepfold@proj-1.iam.gserviceaccount.com", "key_id": "0123456789abcdef",
-           "admin": "Reader@acme.example"}
+ACCOUNT = {
+    "client_email": "keepfold@proj-1.iam.gserviceaccount.com",
+    "key_id": "0123456789abcdef",
+    "admin": "Reader@acme.example",
+}
 T0 = "2026-12-10T12:00:00Z"
 ADMIN = "reader@acme.example"
 KIND_HEADER = {"Authorization": "Bearer KIND-DEFAULT-HEADER"}
@@ -41,8 +44,9 @@ def new_key():
 
 
 def der(k) -> bytes:
-    return k.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
-                           serialization.NoEncryption())
+    return k.private_bytes(
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
 
 
 KEY = new_key()
@@ -68,8 +72,18 @@ class FakeGoogle:
     def paths(self, method="GET", prefix=""):
         return [p for m, p, _, _ in self.calls if m == method and p.startswith(prefix)]
 
-    def __call__(self, url, *, hosts, method="GET", headers=None, body=None, max_bytes=0,
-                 zero_egress=True, private=None):
+    def __call__(
+        self,
+        url,
+        *,
+        hosts,
+        method="GET",
+        headers=None,
+        body=None,
+        max_bytes=0,
+        zero_egress=True,
+        private=None,
+    ):
         u = urlsplit(url)
         assert u.scheme == "https" and u.hostname in hosts, url
         q, hdr = dict(parse_qsl(u.query)), {k.lower(): v for k, v in (headers or {}).items()}
@@ -107,8 +121,13 @@ class FakeGoogle:
             return st, {}, b'{"error": "invalid_grant", "error_description": "Bad Request"}'
         assert form["grant_type"] == conn_google.GRANT
         signed = form["assertion"]
-        claims = jwt.decode(signed, PUB, algorithms=["RS256"], audience=conn_google.TOKEN_URL,
-                            options={"verify_exp": False, "verify_iat": False})
+        claims = jwt.decode(
+            signed,
+            PUB,
+            algorithms=["RS256"],
+            audience=conn_google.TOKEN_URL,
+            options={"verify_exp": False, "verify_iat": False},
+        )
         self.assertions.append((jwt.get_unverified_header(signed), claims, form))
         out = dict(fx("token"))
         out["access_token"] += f"{len(self.assertions):03d}"
@@ -123,7 +142,7 @@ class FakeGoogle:
         if len(pages) == 1 and self.page and isinstance(pages[0].get(key), list):
             rows = pages[0][key]
             off = int(q.get("pageToken", 0))
-            out = {key: rows[off:off + self.page]}
+            out = {key: rows[off : off + self.page]}
             if off + self.page < len(rows):
                 out["nextPageToken"] = str(off + self.page)
             return 200, {}, json.dumps(out).encode()
@@ -137,8 +156,9 @@ class World:
     def __init__(self, monkeypatch, fake: FakeGoogle | None = None, cfg=None, secret=SECRET):
         self.fake, self.clock = fake or FakeGoogle(), conn_kit.Clock(T0)
         monkeypatch.setattr(conn_google, "_utcnow", self.clock)
-        run = conn_sync._Run(None, CID, None, conn.settings({}), self.clock, lambda: 0.0, 20.0,
-                             set())
+        run = conn_sync._Run(
+            None, CID, None, conn.settings({}), self.clock, lambda: 0.0, 20.0, set()
+        )
         self.http = conn_sync._Http(run, conn_google.HOSTS, self.fake, True, lambda url: True)
         self.http.auth, self.http.limited = dict(KIND_HEADER), conn_google.limited
         run.http = self.http
@@ -166,18 +186,34 @@ def w(monkeypatch):
 
 # ---- config and key ----------------------------------------------------------------------------
 
+
 def test_account_config_is_cleaned_and_defaults():
     assert conn_google.check_account(ACCOUNT) == {
-        "client_email": ACCOUNT["client_email"], "key_id": "0123456789abcdef",
-        "admin": ADMIN, "customer": "my_customer"}
+        "client_email": ACCOUNT["client_email"],
+        "key_id": "0123456789abcdef",
+        "admin": ADMIN,
+        "customer": "my_customer",
+    }
     assert conn_google.check_account({**ACCOUNT, "customer": "C03abc12"})["customer"] == "C03abc12"
 
 
-@pytest.mark.parametrize("over", [
-    {"client_email": "x@gmail.com"}, {"client_email": 5}, {"client_email": "no-at"},
-    {"admin": ""}, {"admin": "a b@acme.example"}, {"admin": None}, {"key_id": "short"},
-    {"key_id": "bad key id!!"}, {"key_id": 5}, {"customer": "other"}, {"customer": "C"},
-    {"customer": 7}])
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"client_email": "x@gmail.com"},
+        {"client_email": 5},
+        {"client_email": "no-at"},
+        {"admin": ""},
+        {"admin": "a b@acme.example"},
+        {"admin": None},
+        {"key_id": "short"},
+        {"key_id": "bad key id!!"},
+        {"key_id": 5},
+        {"customer": "other"},
+        {"customer": "C"},
+        {"customer": 7},
+    ],
+)
 def test_account_config_refuses_every_bad_value(over):
     with pytest.raises(ValueError):
         conn_google.check_account({**ACCOUNT, **over})
@@ -190,14 +226,16 @@ def test_account_config_needs_the_required_keys(missing):
 
 
 def test_the_key_loads_from_pem_and_der_and_der_is_small():
-    pem = KEY.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                            serialization.NoEncryption())
+    pem = KEY.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
     assert conn_google.credential_der(pem) == SECRET and len(SECRET) < 2560
     assert conn_google._load_key(SECRET).public_key().public_numbers() == PUB.public_numbers()
 
 
-@pytest.mark.parametrize("secret", [b"", b"not a key", b"-----BEGIN " b"PRIVATE KEY-----\nzz\n",
-                                    b"\x30\x03\x02\x01\x00"])
+@pytest.mark.parametrize(
+    "secret", [b"", b"not a key", b"-----BEGIN PRIVATE KEY-----\nzz\n", b"\x30\x03\x02\x01\x00"]
+)
 def test_a_bad_key_is_one_reason_word(secret):
     with pytest.raises(Denied) as e:
         conn_google._load_key(secret)
@@ -226,6 +264,7 @@ def test_auth_returns_no_header_so_the_kind_never_sends_the_key_as_a_bearer(w):
 
 
 # ---- the token grant ---------------------------------------------------------------------------
+
 
 def test_the_grant_posts_a_signed_jwt_with_the_documented_claims(w):
     scopes = (conn_google.DRIVE_READ, conn_google.DIR_USERS)
@@ -314,11 +353,22 @@ def test_a_refusal_drops_only_that_subjects_token(w):
     assert list(conn_google._TOKENS) == [(ACCOUNT["client_email"], ADMIN, b)]
 
 
-@pytest.mark.parametrize("bad", [
-    {}, {"access_token": ""}, {"access_token": 5}, {"access_token": "géh"},
-    {"access_token": "ok", "token_type": "MAC"}, {"access_token": "ok", "expires_in": 0},
-    {"access_token": "ok", "expires_in": "3600"}, {"access_token": "ok", "expires_in": True},
-    {"access_token": "ok"}, [], "text"])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {},
+        {"access_token": ""},
+        {"access_token": 5},
+        {"access_token": "géh"},
+        {"access_token": "ok", "token_type": "MAC"},
+        {"access_token": "ok", "expires_in": 0},
+        {"access_token": "ok", "expires_in": "3600"},
+        {"access_token": "ok", "expires_in": True},
+        {"access_token": "ok"},
+        [],
+        "text",
+    ],
+)
 def test_a_bad_token_answer_is_refused_and_not_cached(w, bad):
     w.fake.body["/token"] = json.dumps(bad).encode()
     with pytest.raises(Denied) as e:
@@ -344,10 +394,17 @@ def test_the_token_endpoint_refusing_the_grant_is_denied_with_no_text(w):
         w.g.token(w.http, ADMIN, conn_google.DRIVE_READ)
 
 
-@pytest.mark.parametrize("scope", ["https://www.googleapis.com/auth/drive",
-                                   "https://www.googleapis.com/auth/gmail.modify",
-                                   "https://www.googleapis.com/auth/admin.directory.user",
-                                   "https://mail.google.com/", "", "x"])
+@pytest.mark.parametrize(
+    "scope",
+    [
+        "https://www.googleapis.com/auth/drive",
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/admin.directory.user",
+        "https://mail.google.com/",
+        "",
+        "x",
+    ],
+)
 def test_only_allow_listed_scopes_are_ever_requested(w, scope):
     with pytest.raises(Denied) as e:
         w.g.token(w.http, ADMIN, (conn_google.DRIVE_READ, scope))
@@ -370,10 +427,15 @@ def test_a_bad_subject_is_refused_before_any_request(w, subject):
 
 # ---- the Directory snapshot --------------------------------------------------------------------
 
+
 def test_the_snapshot_holds_active_users_groups_and_verified_domains(w):
     s = w.g.snapshot(w.http)
-    assert dict(s.users) == {"1001": "alice@acme.example", "1002": "bob@acme.example",
-                             "1005": "erin@pending.example", "1006": "frank@acme.example"}
+    assert dict(s.users) == {
+        "1001": "alice@acme.example",
+        "1002": "bob@acme.example",
+        "1005": "erin@pending.example",
+        "1006": "frank@acme.example",
+    }
     assert s.user_id("BOB@acme.example") == "1002" and s.user_id("carol@acme.example") is None
     assert s.user_id("dave@acme.example") is None and s.user_id(None) is None
     assert s.group_id("Eng@acme.example") == "g-eng" and s.group_id("nobody@acme.example") is None
@@ -425,14 +487,21 @@ def test_a_snapshot_is_per_connector(w, monkeypatch):
 
 
 def test_one_email_on_two_ids_maps_to_nobody_and_odd_flags_grant_nothing(w):
-    w.fake.users = [{"users": [
-        {"id": "1", "primaryEmail": "twin@acme.example"},
-        {"id": "2", "primaryEmail": "TWIN@acme.example"},
-        {"id": "3", "primaryEmail": "ok@acme.example"},
-        {"id": "4", "primaryEmail": "odd@acme.example", "suspended": "false"},
-        {"id": "5", "primaryEmail": "odd2@acme.example", "archived": None},
-        {"id": "a:b", "primaryEmail": "colon@acme.example"}, {"id": "6", "primaryEmail": 7},
-        {"id": 8, "primaryEmail": "int@acme.example"}, {"id": "9"}]}]
+    w.fake.users = [
+        {
+            "users": [
+                {"id": "1", "primaryEmail": "twin@acme.example"},
+                {"id": "2", "primaryEmail": "TWIN@acme.example"},
+                {"id": "3", "primaryEmail": "ok@acme.example"},
+                {"id": "4", "primaryEmail": "odd@acme.example", "suspended": "false"},
+                {"id": "5", "primaryEmail": "odd2@acme.example", "archived": None},
+                {"id": "a:b", "primaryEmail": "colon@acme.example"},
+                {"id": "6", "primaryEmail": 7},
+                {"id": 8, "primaryEmail": "int@acme.example"},
+                {"id": "9"},
+            ]
+        }
+    ]
     assert dict(w.g.snapshot(w.http).users) == {"3": "ok@acme.example"}
 
 
@@ -453,16 +522,27 @@ def test_a_list_that_never_ends_is_too_many_pages(w):
 
 def test_identities_are_verified_domain_emails_of_active_users_only(w):
     got = w.g.identities(w.http)
-    assert got == [("1001", "email", "alice@acme.example"), ("1002", "email", "bob@acme.example"),
-                   ("1006", "email", "frank@acme.example")]
+    assert got == [
+        ("1001", "email", "alice@acme.example"),
+        ("1002", "email", "bob@acme.example"),
+        ("1006", "email", "frank@acme.example"),
+    ]
     # suspended carol, archived dave, and erin (unverified domain) have none
     assert all(how == "email" and conn.EXT_RE.fullmatch(ext) for ext, how, _ in got)
 
 
 # ---- nested groups -----------------------------------------------------------------------------
 
-EXPECT = {("g-eng", "1001"), ("g-eng", "1002"), ("g-plat", "1001"), ("g-plat", "1002"),
-          ("g-all", "1001"), ("g-all", "1002"), ("g-loopa", "1006"), ("g-loopb", "1006")}
+EXPECT = {
+    ("g-eng", "1001"),
+    ("g-eng", "1002"),
+    ("g-plat", "1001"),
+    ("g-plat", "1002"),
+    ("g-all", "1001"),
+    ("g-all", "1002"),
+    ("g-loopa", "1006"),
+    ("g-loopb", "1006"),
+}
 
 
 def test_nested_groups_flatten_to_users_and_cycles_end(w):
@@ -482,11 +562,14 @@ def test_members_pages_are_followed_and_the_result_is_the_same(monkeypatch):
 
 def test_members_flatten_is_pure_and_stable_on_a_dense_cycle():
     ids = [f"g{i}" for i in range(30)]
-    direct = {g: [("GROUP", ids[(i + 1) % 30]), ("GROUP", ids[(i + 7) % 30]), ("USER", f"u{i}")]
-              for i, g in enumerate(ids)}
+    direct = {
+        g: [("GROUP", ids[(i + 1) % 30]), ("GROUP", ids[(i + 7) % 30]), ("USER", f"u{i}")]
+        for i, g in enumerate(ids)
+    }
     got = conn_google.flatten(direct, {f"u{i}" for i in range(30)})
-    assert len(got) == 30 * 30 and got == conn_google.flatten(dict(reversed(direct.items())),
-                                                              [f"u{i}" for i in range(30)])
+    assert len(got) == 30 * 30 and got == conn_google.flatten(
+        dict(reversed(direct.items())), [f"u{i}" for i in range(30)]
+    )
     assert conn_google.flatten({"g": [("GROUP", "g")]}, ["u"]) == []
     odd = {"g": [("GROUP", "unknown"), ("USER", None), ("X", "u")]}
     assert conn_google.flatten(odd, ["u"]) == []
@@ -515,32 +598,46 @@ def test_members_after_a_membership_change_follow_the_next_snapshot(w):
 
 # ---- X2: rate limits against real refusals -----------------------------------------------------
 
+
 @pytest.mark.parametrize("name", ["error_rate_limit", "error_rate_limit_details"])
 @pytest.mark.parametrize("status", [403, 400])
 def test_a_rate_limit_body_is_limited(name, status):
     assert conn_google.limited(status, (FIX / f"{name}.json").read_bytes()) is True
 
 
-@pytest.mark.parametrize("reason", ["rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded",
-                                    "dailyLimitExceeded"])
+@pytest.mark.parametrize(
+    "reason", ["rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded", "dailyLimitExceeded"]
+)
 def test_every_documented_rate_reason_is_limited(reason):
     body = json.dumps({"error": {"errors": [{"reason": "x"}, {"reason": reason}], "code": 403}})
     assert conn_google.limited(403, body.encode())
 
 
-@pytest.mark.parametrize("status, body", [
-    (403, (FIX / "error_permission.json").read_bytes()),
-    (403, b'{"error": {"errors": [{"reason": "forbidden"}], "code": 403}}'),
-    (403, b'{"error": {"errors": [{"reason": "domainPolicy"}]}}'),
-    (403, b'{"error": {"message": "rateLimitExceeded userRateLimitExceeded"}}'),
-    (403, b'{"error": {"errors": [{"reason": "insufficientFilePermissions",'
-          b'"message": "\\"reason\\": \\"rateLimitExceeded\\""}]}}'),
-    (403, b'{"error": "rateLimitExceeded"}'), (403, b'{"error": {"errors": "rateLimitExceeded"}}'),
-    (403, b'{"error": {"errors": ["rateLimitExceeded"]}}'), (403, b"[]"), (403, b"null"),
-    (403, b""), (403, b"not json rateLimitExceeded"),
-    (403, b'{"error": {"errors": [{"reason": "rate'),
-    (403, b"\xff\xfe"), (200, (FIX / "error_rate_limit.json").read_bytes()),
-    (404, (FIX / "error_rate_limit.json").read_bytes())])
+@pytest.mark.parametrize(
+    "status, body",
+    [
+        (403, (FIX / "error_permission.json").read_bytes()),
+        (403, b'{"error": {"errors": [{"reason": "forbidden"}], "code": 403}}'),
+        (403, b'{"error": {"errors": [{"reason": "domainPolicy"}]}}'),
+        (403, b'{"error": {"message": "rateLimitExceeded userRateLimitExceeded"}}'),
+        (
+            403,
+            b'{"error": {"errors": [{"reason": "insufficientFilePermissions",'
+            b'"message": "\\"reason\\": \\"rateLimitExceeded\\""}]}}',
+        ),
+        (403, b'{"error": "rateLimitExceeded"}'),
+        (403, b'{"error": {"errors": "rateLimitExceeded"}}'),
+        (403, b'{"error": {"errors": ["rateLimitExceeded"]}}'),
+        (403, b"[]"),
+        (403, b"null"),
+        (403, b""),
+        (403, b"not json rateLimitExceeded"),
+        (403, b'{"error": {"errors": [{"reason": "rate'),
+        (403, b"\xff\xfe"),
+        (200, (FIX / "error_rate_limit.json").read_bytes()),
+        (404, (FIX / "error_rate_limit.json").read_bytes()),
+    ],
+)
 def test_a_real_403_or_an_odd_body_is_not_limited(status, body):
     assert conn_google.limited(status, body) is False
 
@@ -569,10 +666,15 @@ def test_a_429_is_rate_limited_by_the_framework(w):
 
 # ---- no key, assertion or token in an error or a log -------------------------------------------
 
+
 def test_no_key_assertion_or_token_is_in_any_error_or_log(w, caplog):
     caplog.set_level(logging.DEBUG)
-    secrets = {base64.b64encode(SECRET).decode()[:60],
-               base64.urlsafe_b64encode(SECRET).decode()[:60], "ya29.", "BEGIN PRIVATE KEY"}
+    secrets = {
+        base64.b64encode(SECRET).decode()[:60],
+        base64.urlsafe_b64encode(SECRET).decode()[:60],
+        "ya29.",
+        "BEGIN PRIVATE KEY",
+    }
     errors: list[BaseException] = []
 
     def attempt(fn):
@@ -591,7 +693,7 @@ def test_no_key_assertion_or_token_is_in_any_error_or_log(w, caplog):
     w.fake.body["/token"] = json.dumps(leak).encode()
     attempt(lambda: w.g.token(w.http, ADMIN, conn_google.DRIVE_READ))
     w.fake.body.pop("/token")
-    attempt(lambda: Google(w.cfg).auth(b"-----BEGIN " b"PRIVATE KEY-----\nSECRETLEAK\n", w.http))
+    attempt(lambda: Google(w.cfg).auth(b"-----BEGIN PRIVATE KEY-----\nSECRETLEAK\n", w.http))
     attempt(lambda: w.g.token(w.http, "SECRETLEAK", conn_google.DRIVE_READ))
     attempt(lambda: w.g.token(w.http, ADMIN, "SECRETLEAK"))
     w.fake.status["/admin/directory/v1/users"] = 403
@@ -608,8 +710,14 @@ def test_no_key_assertion_or_token_is_in_any_error_or_log(w, caplog):
 
 def test_the_module_has_no_logging_and_no_network_library():
     src = (Path(conn_google.__file__)).read_text(encoding="utf-8")
-    for banned in ("import logging", "urllib.request", "import requests", "import httpx",
-                   "import socket", "print("):
+    for banned in (
+        "import logging",
+        "urllib.request",
+        "import requests",
+        "import httpx",
+        "import socket",
+        "print(",
+    ):
         assert banned not in src
 
 

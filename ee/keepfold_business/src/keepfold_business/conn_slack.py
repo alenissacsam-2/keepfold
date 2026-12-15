@@ -99,13 +99,23 @@ TS_RE = re.compile(r"(\d{9,11})\.(\d{6})")
 SUBTYPES = {None, "bot_message", "file_share", "me_message"}
 
 # Slack error words (HTTP 200, ok false) by what they mean to us; any other word is `upstream_error`
-_GONE = {"channel_not_found", "not_in_channel", "is_archived", "thread_not_found",
-         "message_not_found"}
+_GONE = {
+    "channel_not_found",
+    "not_in_channel",
+    "is_archived",
+    "thread_not_found",
+    "message_not_found",
+}
 _AUTH = {"invalid_auth", "not_authed", "account_inactive", "token_revoked", "token_expired"}
 _DENIED = {"no_permission", "access_denied", "team_access_not_granted", "org_login_required"}
 _BUSY = {"ratelimited", "rate_limited"}
-_SERVER = {"internal_error", "fatal_error", "service_unavailable", "request_timeout",
-           "fetch_members_failed"}
+_SERVER = {
+    "internal_error",
+    "fatal_error",
+    "service_unavailable",
+    "request_timeout",
+    "fetch_members_failed",
+}
 PACED = ("conversations.history", "conversations.replies")
 
 # all in memory only, keyed by connector id: a restart loses them and the work is redone
@@ -170,11 +180,14 @@ def check(rest: dict) -> dict:
     ws = rest.get("workspace")
     if not isinstance(ws, str) or not WS_RE.fullmatch(ws):
         raise ValueError("workspace must be the Slack subdomain (acme for acme.slack.com)")
-    return {"workspace": ws,
-            "history_per_minute": conn._int("history_per_minute",
-                                            rest.get("history_per_minute", 1), 1, 50),
-            "page_size": conn._int("page_size", rest.get("page_size", 15), 1, 200),
-            "thread_days": conn._int("thread_days", rest.get("thread_days", 1), 0, 30)}
+    return {
+        "workspace": ws,
+        "history_per_minute": conn._int(
+            "history_per_minute", rest.get("history_per_minute", 1), 1, 50
+        ),
+        "page_size": conn._int("page_size", rest.get("page_size", 15), 1, 200),
+        "thread_days": conn._int("thread_days", rest.get("thread_days", 1), 0, 30),
+    }
 
 
 def make(cfg: dict) -> Slack:
@@ -182,6 +195,7 @@ def make(cfg: dict) -> Slack:
 
 
 # ---- small parsers -------------------------------------------------------------------------------
+
 
 def _json(raw: bytes):
     try:
@@ -202,8 +216,11 @@ def _digest(ids) -> str:
 
 def _plain(m: dict) -> bool:
     """A message a person wrote in this workspace (an app or a webhook is not)."""
-    return (isinstance(m.get("user"), str) and not m.get("bot_id")
-            and m.get("subtype") in (None, "thread_broadcast", "file_share", "me_message"))
+    return (
+        isinstance(m.get("user"), str)
+        and not m.get("bot_id")
+        and m.get("subtype") in (None, "thread_broadcast", "file_share", "me_message")
+    )
 
 
 def _root(m) -> dict | None:
@@ -218,9 +235,14 @@ def _root(m) -> dict | None:
     n = m.get("reply_count")
     n = n if isinstance(n, int) and not isinstance(n, bool) and n > 0 else 0
     ed = m.get("edited")
-    return {"ts": m["ts"], "us": us, "n": n, "m": m,
-            "latest": (_us(m.get("latest_reply")) or 0) if n else 0,
-            "edited": (_us(ed.get("ts")) or 0) if isinstance(ed, dict) else 0}
+    return {
+        "ts": m["ts"],
+        "us": us,
+        "n": n,
+        "m": m,
+        "latest": (_us(m.get("latest_reply")) or 0) if n else 0,
+        "edited": (_us(ed.get("ts")) or 0) if isinstance(ed, dict) else 0,
+    }
 
 
 def _who(m: dict) -> str:
@@ -235,16 +257,18 @@ def _cursor_in(raw) -> dict:
         d = {}
     d = d if isinstance(d, dict) else {}
     cs = {}
-    for k, v in (d["c"].items() if isinstance(d.get("c"), dict) else ()):
+    for k, v in d["c"].items() if isinstance(d.get("c"), dict) else ():
         if isinstance(k, str) and CHAN_RE.fullmatch(k) and isinstance(v, dict):
-            cs[k] = {x: v[x] for x in ("d", "t", "f", "k", "x")
-                     if type(v.get(x)) is int and v[x] >= 0}
+            cs[k] = {
+                x: v[x] for x in ("d", "t", "f", "k", "x") if type(v.get(x)) is int and v[x] >= 0
+            }
             if isinstance(v.get("h"), str) and len(v["h"]) <= 500:
                 cs[k]["h"] = v["h"]
     return {"p": d["p"] if isinstance(d.get("p"), int) else 0, "c": cs}
 
 
 # ---- the connector -------------------------------------------------------------------------
+
 
 class Slack:
     kind = "slack"
@@ -255,8 +279,10 @@ class Slack:
         self.page = cfg.get("page_size", 15)
         self.window = cfg.get("thread_days", 1) * 86_400 * 1_000_000
         self.max_age = cfg.get("max_age_days")
-        self.reconcile = cfg.get("reconcile_every_minutes",
-                                 conn.COMMON["reconcile_every_minutes"][0]) * 60_000_000
+        self.reconcile = (
+            cfg.get("reconcile_every_minutes", conn.COMMON["reconcile_every_minutes"][0])
+            * 60_000_000
+        )
         self._chans: dict[str, dict] | None = None
         self._texts: dict[str, conn.ItemText] = {}  # items a changes page already carried
         self._used = 0  # upstream calls this connector made in this turn
@@ -329,15 +355,29 @@ class Slack:
         message or group direct message is skipped even if Slack sent it."""
         if self._chans is None:
             out = {}
-            for c in self._all(http, "conversations.list", "channels",
-                               types="public_channel,private_channel", exclude_archived="true"):
-                if (not isinstance(c, dict) or not isinstance(c.get("id"), str)
-                        or not CHAN_RE.fullmatch(c["id"]) or c.get("is_im") or c.get("is_mpim")
-                        or c.get("is_archived") or c.get("is_member") is not True):
+            for c in self._all(
+                http,
+                "conversations.list",
+                "channels",
+                types="public_channel,private_channel",
+                exclude_archived="true",
+            ):
+                if (
+                    not isinstance(c, dict)
+                    or not isinstance(c.get("id"), str)
+                    or not CHAN_RE.fullmatch(c["id"])
+                    or c.get("is_im")
+                    or c.get("is_mpim")
+                    or c.get("is_archived")
+                    or c.get("is_member") is not True
+                ):
                     continue
-                out[c["id"]] = {"name": conn.clean(c.get("name"), 80).strip(),
-                                "shared": bool(c.get("is_shared") or c.get("is_ext_shared")
-                                               or c.get("is_org_shared"))}
+                out[c["id"]] = {
+                    "name": conn.clean(c.get("name"), 80).strip(),
+                    "shared": bool(
+                        c.get("is_shared") or c.get("is_ext_shared") or c.get("is_org_shared")
+                    ),
+                }
             self._chans = out
         return self._chans
 
@@ -354,13 +394,17 @@ class Slack:
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
         chan = self._chan(http, scope)
-        ids = {u for u in self._all(http, "conversations.members", "members", channel=chan)
-               if isinstance(u, str) and USER_RE.fullmatch(u)}  # a malformed id only narrows
+        ids = {
+            u
+            for u in self._all(http, "conversations.members", "members", channel=chan)
+            if isinstance(u, str) and USER_RE.fullmatch(u)
+        }  # a malformed id only narrows
         digest = _digest(ids)
         if digest == etag:
             raise conn.Unchanged
-        return conn.Acl(scope, frozenset(conn.principal(self.cid, "u", u) for u in ids), False,
-                        digest)
+        return conn.Acl(
+            scope, frozenset(conn.principal(self.cid, "u", u) for u in ids), False, digest
+        )
 
     # -- history
 
@@ -387,8 +431,14 @@ class Slack:
         msgs, cur = (part[1], part[2]) if part and now - part[0] < KEEP_TTL else ([], "")
         try:
             for _ in range(MAX_THREAD_PAGES):
-                d = self._api(http, "conversations.replies", channel=chan, ts=ts,
-                              limit=self.page, **({"cursor": cur} if cur else {}))
+                d = self._api(
+                    http,
+                    "conversations.replies",
+                    channel=chan,
+                    ts=ts,
+                    limit=self.page,
+                    **({"cursor": cur} if cur else {}),
+                )
                 rows = d.get("messages")
                 if not isinstance(rows, list):
                     raise SyncError("bad_answer")
@@ -397,7 +447,7 @@ class Slack:
                 cur = _next(d)
                 if not cur or sum(len(str(m.get("text", ""))) for m in msgs) > BODY_CAP:
                     break
-        except (RateLimited, Stop):
+        except RateLimited, Stop:
             _keep(_PART, key, (now, msgs, cur), 100)
             raise
         return msgs
@@ -430,14 +480,27 @@ class Slack:
         first = str(root["m"].get("text") or "").strip().splitlines()
         title = f"#{info.get('name') or chan}: {(first[0] if first else '(no text)')[:100]}"
         body = "\n".join(f"{_who(m)}: {m.get('text') or ''}" for m in msgs)
-        newest = max([root["us"], root["latest"], root["edited"],
-                      *(u for m in msgs if (u := _us(m.get("ts"))))])
-        origin = "member" if not info.get("shared") and all(_plain(m) for m in msgs) \
-            else "external"
+        newest = max(
+            [
+                root["us"],
+                root["latest"],
+                root["edited"],
+                *(u for m in msgs if (u := _us(m.get("ts")))),
+            ]
+        )
+        origin = "member" if not info.get("shared") and all(_plain(m) for m in msgs) else "external"
         link = f"https://{self.ws}.slack.com/archives/{chan}/p{root['ts'].replace('.', '')}"
-        return conn.ItemText(f"{chan}:{root['ts']}", f"chan:{chan}",
-                             "thread" if len(msgs) > 1 else "message", title, body, link,
-                             _who(root["m"]), origin, _stamp(newest))
+        return conn.ItemText(
+            f"{chan}:{root['ts']}",
+            f"chan:{chan}",
+            "thread" if len(msgs) > 1 else "message",
+            title,
+            body,
+            link,
+            _who(root["m"]),
+            origin,
+            _stamp(newest),
+        )
 
     # -- changes
 
@@ -486,7 +549,7 @@ class Slack:
                 msgs = self._fetch(http, chan, ts)
             except NotFound:  # deleted since: nothing to mirror
                 msgs = None
-            except (RateLimited, Stop):
+            except RateLimited, Stop:
                 if not out:
                     raise
                 return True
@@ -515,7 +578,7 @@ class Slack:
         except NotFound:  # the bot left or the channel was archived since the listing
             cs.clear()
             return out, True
-        except (RateLimited, Stop):
+        except RateLimited, Stop:
             if out:
                 return out, False
             raise
@@ -536,7 +599,7 @@ class Slack:
                     out.append(conn.Change(it.key, it.scope, updated=it.updated))
         except NotFound:  # the thread went between the page and now: nothing to mirror
             i += 1
-        except (RateLimited, Stop):
+        except RateLimited, Stop:
             if not out and i == k0:
                 raise
         cs["k"] = i
@@ -584,8 +647,16 @@ class Slack:
             # than it is outside the window of the next sweep (a restart knows neither, so it
             # looks back one reconcile interval and takes now as the sweep start)
             ref = (_LISTED.get(key) or _micro(now) - self.reconcile) - SKEW
-            part = {"keys": set(), "ph": 0, "h": "", "t": 0, "s": 0, "at": now, "ref": ref,
-                    "bound": (_SWEPT.get(key) or _micro(now)) - self.window}
+            part = {
+                "keys": set(),
+                "ph": 0,
+                "h": "",
+                "t": 0,
+                "s": 0,
+                "at": now,
+                "ref": ref,
+                "bound": (_SWEPT.get(key) or _micro(now)) - self.window,
+            }
         elif part["ph"] == 2:  # finished before: one more top-up, from the last phase's start
             part |= {"ph": 1, "h": ""}
         _keep(_LIST, key, part, 50)
@@ -606,7 +677,7 @@ class Slack:
                     if part["ph"] == 0:
                         _keep(_LISTED, key, part["s"])
                     part["ph"], part["t"] = part["ph"] + 1, part["s"]
-        except (RateLimited, Stop):
+        except RateLimited, Stop:
             raise
         except Exception:
             _LIST.pop(key, None)
@@ -633,7 +704,7 @@ class Slack:
         confirmed. A source Slack refuses to this bot (no `users:read.email`) grants less."""
         try:
             users = self._all(http, "users.list", "members")
-        except (Denied, NotFound):
+        except Denied, NotFound:
             return []
         out = []
         for u in users:
@@ -641,10 +712,16 @@ class Slack:
                 continue
             prof = u.get("profile")
             mail = prof.get("email") if isinstance(prof, dict) else None
-            if (isinstance(u.get("id"), str) and USER_RE.fullmatch(u["id"])
-                    and isinstance(mail, str) and "@" in mail and not u.get("deleted")
-                    and not u.get("is_bot") and not u.get("is_app_user")
-                    and u.get("is_email_confirmed") is True):
+            if (
+                isinstance(u.get("id"), str)
+                and USER_RE.fullmatch(u["id"])
+                and isinstance(mail, str)
+                and "@" in mail
+                and not u.get("deleted")
+                and not u.get("is_bot")
+                and not u.get("is_app_user")
+                and u.get("is_email_confirmed") is True
+            ):
                 out.append((u["id"], "email", mail))
         return out
 

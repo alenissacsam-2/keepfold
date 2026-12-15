@@ -38,16 +38,24 @@ NEXT_TEXT = [
 
 def _attempt(m: re.Match) -> str:
     concept = f"'{m[1]}'" if m[1] else "<its concept>"
-    return ("keepfold_log(kind='self_report', payload={'concept': " + concept
-            + ", 'verdict': <correct|partial|wrong>})")
+    return (
+        "keepfold_log(kind='self_report', payload={'concept': "
+        + concept
+        + ", 'verdict': <correct|partial|wrong>})"
+    )
 
 
 # tool results with no study session open, when "five" lists no study tool: an answer is
 # recorded as INSTRUCTIONS_FIVE says, with keepfold_log kind='self_report'
 STUDY_TEXT = [
     # prime.ATTEMPT's grading of a named problem's approach
-    (re.compile(r"\bkeepfold_grade\(item_type='application', problem='[^']*'"
-                r"(?:, concept='([^']*)')?\)"), _attempt),
+    (
+        re.compile(
+            r"\bkeepfold_grade\(item_type='application', problem='[^']*'"
+            r"(?:, concept='([^']*)')?\)"
+        ),
+        _attempt,
+    ),
     (re.compile(r"\(keepfold_ask\)"), "(record the answer with keepfold_log kind='self_report')"),
     (re.compile(r"\bkeepfold_ask, then keepfold_grade\b"), "keepfold_log kind='self_report'"),
     (re.compile(r"\bkeepfold_(ask|grade)\b"), "keepfold_log kind='self_report'"),
@@ -75,8 +83,9 @@ def prose(text: str, study: bool = False) -> str:
     """Keepfold's own lines in `text` for a "five" client, each <untrusted_note> block (note
     text) left as it is. `study`: a study session is open, so the study tools are listed."""
     rules = FIVE_TEXT + NEXT_TEXT + ([] if study else STUDY_TEXT)
-    return "".join(p if p.startswith("<untrusted_note") else five_text(p, rules)
-                   for p in UNTRUSTED.split(text))
+    return "".join(
+        p if p.startswith("<untrusted_note") else five_text(p, rules) for p in UNTRUSTED.split(text)
+    )
 
 
 def needs(text: str, study: bool = False) -> bool:

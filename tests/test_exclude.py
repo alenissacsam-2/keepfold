@@ -33,7 +33,8 @@ def cli(*args):
 def test_excluded_matches_whole_components(work, home):
     (home / ".keepfold").mkdir()
     (home / ".keepfold" / "config.yaml").write_text(
-        f"vault: V\nexclude:\n  - '{work}'\n", encoding="utf-8")
+        f"vault: V\nexclude:\n  - '{work}'\n", encoding="utf-8"
+    )
     assert taint.excluded(work) == str(work.resolve())
     assert taint.excluded(work / "src") == str(work.resolve())
     assert taint.excluded(work.parent / "client-repo") is None  # not a string prefix
@@ -93,8 +94,11 @@ def test_prime_hook_prints_nothing_in_an_excluded_folder(vault, work, monkeypatc
 
 def test_mcp_in_an_excluded_folder_is_marked_excluded(root, work, monkeypatch):
     seen = {}
-    monkeypatch.setattr(mcp_server, "serve", lambda v, role, excluded, **k: seen.update(
-        role=role, excluded=excluded))
+    monkeypatch.setattr(
+        mcp_server,
+        "serve",
+        lambda v, role, excluded, **k: seen.update(role=role, excluded=excluded),
+    )
     monkeypatch.chdir(work / "src")
     cli("mcp", "--vault", str(root))
     assert seen == {"role": "owner", "excluded": None}
@@ -121,8 +125,9 @@ def test_an_unreadable_config_excludes_every_folder(vault, work, home, monkeypat
     assert prime_hook.run(payload()) == ""
     assert not (vault / prime_hook.STATE).exists()
     seen = {}
-    monkeypatch.setattr(mcp_server, "serve", lambda v, role, excluded, **k: seen.update(
-        excluded=excluded))
+    monkeypatch.setattr(
+        mcp_server, "serve", lambda v, role, excluded, **k: seen.update(excluded=excluded)
+    )
     monkeypatch.chdir(work.parent / "client-repo")
     cli("mcp", "--vault", str(vault))
     assert err in seen["excluded"]
@@ -155,11 +160,16 @@ def test_excluded_server_refuses_every_tool_and_says_why(root, monkeypatch):
     assert server.instructions == mcp_server.EXCLUDED_INSTRUCTIONS
     assert "keepfold_prime" not in server.instructions
     for name, args in (
-            ("keepfold_prime", {"prompt": "pointers"}), ("keepfold_recall", {"query": "pointers"}),
-            ("keepfold_find", {"query": "pointers"}), ("keepfold_chats", {}),
-            ("keepfold_read", {"id": "two-pointers"}),
-            ("keepfold_patch", {"id": "me/profile", "op": "append_to_section",
-                              "target": "Background", "text": "- x"})):
+        ("keepfold_prime", {"prompt": "pointers"}),
+        ("keepfold_recall", {"query": "pointers"}),
+        ("keepfold_find", {"query": "pointers"}),
+        ("keepfold_chats", {}),
+        ("keepfold_read", {"id": "two-pointers"}),
+        (
+            "keepfold_patch",
+            {"id": "me/profile", "op": "append_to_section", "target": "Background", "text": "- x"},
+        ),
+    ):
         out = core._call(name, getattr(core, name), args)
         assert out["error"] == "role_refused" and "D:\\Work\\client" in out["message"], name
         assert "keepfold exclude remove" in out["next"]

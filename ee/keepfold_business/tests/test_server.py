@@ -144,6 +144,7 @@ def test_firms_own_pem_files(team_root, tmp_path):
 def live(team_root):
     """The real server on 127.0.0.1 (an ephemeral port) with the generated certificate."""
     import uvicorn
+
     cfg = TeamConfig(hosts=("localhost", "127.0.0.1"))
     m = tls.ensure(team_root, cfg)
     app = server.build_app(team_root, cfg, [Route("/p", lambda r: PlainTextResponse("ok"))], [])
@@ -219,8 +220,12 @@ def test_serve_refuses_an_unencrypted_disk_without_the_flag(made, capsys):
 def test_serve_starts_encrypted_and_with_the_flag_shows_a_banner(made, capsys):
     assert server.serve(made, runner=_fde(True), system="Windows", run=False) == 0
     assert "UNENCRYPTED" not in capsys.readouterr().err
-    assert server.serve(made, runner=_fde(False), system="Windows", run=False,
-                        accept_unencrypted_disk=True) == 0
+    assert (
+        server.serve(
+            made, runner=_fde(False), system="Windows", run=False, accept_unencrypted_disk=True
+        )
+        == 0
+    )
     assert "UNENCRYPTED" in capsys.readouterr().err
 
 
@@ -241,8 +246,9 @@ def test_serve_audits_the_accepted_flag(made, monkeypatch):
         def run(self): ...
 
     monkeypatch.setattr("uvicorn.Server", Fake)
-    assert server.serve(made, runner=_fde(False), system="Windows",
-                        accept_unencrypted_disk=True) == 0
+    assert (
+        server.serve(made, runner=_fde(False), system="Windows", accept_unencrypted_disk=True) == 0
+    )
     assert calls == [("server.start", {"unencrypted_disk": True}), ("server.stop", {})]
 
 
@@ -250,8 +256,11 @@ def test_zero_egress_refuses_a_cloud_model_and_an_outside_issuer(made):
     cfg = config.load(made)
 
     def put(**kw):
-        d = {k: (list(v) if isinstance(v, tuple) else v) for k, v in vars(cfg).items()
-             if k != "extra"}
+        d = {
+            k: (list(v) if isinstance(v, tuple) else v)
+            for k, v in vars(cfg).items()
+            if k != "extra"
+        }
         config.save(made, config.from_dict({**d, **kw}))
 
     ok = dict(runner=_fde(True), system="Windows", run=False)
@@ -294,8 +303,11 @@ def test_init_makes_the_root_and_a_single_use_link(tmp_path, capsys):
     started = rootmod.setting(root, "eval_started")
     assert rootmod.init_root(root) == 0  # again: same team and evaluation, a fresh link
     m2 = re.search(r"#(\S+)", capsys.readouterr().out)
-    assert rootmod.setting(root, "team_id") == team and rootmod.setting(
-        root, "eval_started") == started and m2[1] != m[1]
+    assert (
+        rootmod.setting(root, "team_id") == team
+        and rootmod.setting(root, "eval_started") == started
+        and m2[1] != m[1]
+    )
     assert rootmod.setting(root, "bootstrap_hash") == hashlib.sha256(m2[1].encode()).hexdigest()
 
 

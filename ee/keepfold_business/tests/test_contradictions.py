@@ -25,8 +25,9 @@ def patch(text):
 def w(team_root):
     world = World(team_root)
     with seams.acting_as(access.SYSTEM):
-        world.vault().create_note("note", PAGE, {"title": "Merger plan"},
-                                  f"# Merger plan\n\n## Notes\n- {BASE}\n")
+        world.vault().create_note(
+            "note", PAGE, {"title": "Merger plan"}, f"# Merger plan\n\n## Notes\n- {BASE}\n"
+        )
     return world
 
 
@@ -43,8 +44,11 @@ def stored(w, qid):
     return json.loads((w.ops / ".keepfold" / "queue" / f"{qid}.json").read_text("utf-8"))
 
 
-def two_opposed(w, first="Team lead says: we are moving off the default stack for storage",
-                second="Team lead says: we are not moving off the default stack for storage"):
+def two_opposed(
+    w,
+    first="Team lead says: we are moving off the default stack for storage",
+    second="Team lead says: we are not moving off the default stack for storage",
+):
     a = w.propose(w.b, tool="keepfold_patch", args=patch(first))["id"]
     b = w.propose(w.c, tool="keepfold_patch", args=patch(second))["id"]
     return a, b
@@ -76,8 +80,11 @@ def test_proposals_on_other_pages_or_other_ops_do_not_clash(w):
         w.vault().create_note("note", "other", {"title": "Other"}, "# Other\n\n## Notes\n- x\n")
     a = w.propose(w.b, tool="keepfold_patch", args=patch(f"- {NO} "))["id"]
     b = w.propose(w.c, tool="keepfold_patch", args={**patch(f"- {BASE}"), "id": "other"})["id"]
-    tick = w.propose(w.c, tool="keepfold_patch",
-                     args={"id": PAGE, "op": "set_field", "target": "summary", "text": NO})["id"]
+    tick = w.propose(
+        w.c,
+        tool="keepfold_patch",
+        args={"id": PAGE, "op": "set_field", "target": "summary", "text": NO},
+    )["id"]
     assert [c["with"] for c in rows(w)[a]["conflicts"]] == ["page"]  # not b, not the field
     assert rows(w)[b]["conflicts"] == [] and rows(w)[tick]["conflicts"] == []
 
@@ -115,8 +122,11 @@ def test_an_approval_without_a_conflict_records_no_decision(w):
 
 
 def test_a_rejected_loser_is_only_its_queue_id_in_the_record(w):
-    a, b = two_opposed(w, second="Zebracanary says we are not moving off the stack for storage",
-                       first="Zebracanary says we are moving off the stack for storage")
+    a, b = two_opposed(
+        w,
+        second="Zebracanary says we are not moving off the stack for storage",
+        first="Zebracanary says we are moving off the stack for storage",
+    )
     out = queue.reject(w.root, w.view(w.a), "ops", b, reason="Superseded by the lead's call")
     assert out["ok"]
     (d,) = decisions(w)
@@ -210,12 +220,18 @@ def test_closing_keeps_the_refs_level_without_a_full_pass(w):
 
 def test_a_propose_costs_about_the_same_with_200_open_appends(w, monkeypatch):
     import time
+
     monkeypatch.setattr(queue, "PER_PROPOSER", 10_000)
     took = []
     for i in range(200):
         t = time.perf_counter()
-        got = w.propose(w.b, tool="keepfold_patch", args=patch(
-            f"- Item {i}: the service {'never ' if i % 2 else ''}uses cache tier {i % 7} lane {i}"))
+        got = w.propose(
+            w.b,
+            tool="keepfold_patch",
+            args=patch(
+                f"- Item {i}: the service {'never ' if i % 2 else ''}uses cache tier {i % 7} lane {i}"
+            ),
+        )
         took.append(time.perf_counter() - t)
         assert got.get("id"), got
     first, last = sorted(took[:10])[5], sorted(took[-10:])[5]  # medians: a busy PC spikes

@@ -12,8 +12,11 @@ from keepfold_business.tokens import ROOT, audit, cli_store, cli_user
 
 
 def cli_users(args: list[str]) -> int:
-    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business users",
-                                 description="Add, list, disable and enable users; set roles.")
+    ap = argparse.ArgumentParser(
+        parents=[ROOT],
+        prog="keepfold business users",
+        description="Add, list, disable and enable users; set roles.",
+    )
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("add", help="Add an active user (takes a seat).", parents=[ROOT])
     p.add_argument("email")
@@ -23,10 +26,13 @@ def cli_users(args: list[str]) -> int:
     p = sub.add_parser("role", help="Set a user's role.", parents=[ROOT])
     p.add_argument("user", help="The user's id (u-...) or email.")
     p.add_argument("role", choices=ROLES)
-    p = sub.add_parser("link", help="Print a one-time sign-in link (72 hours) for the team "
-                       "web pages: a person's first sign-in, or a reset when they lost their "
-                       "phone or password (yours too, when you are the only admin).",
-                       parents=[ROOT])
+    p = sub.add_parser(
+        "link",
+        help="Print a one-time sign-in link (72 hours) for the team "
+        "web pages: a person's first sign-in, or a reset when they lost their "
+        "phone or password (yours too, when you are the only admin).",
+        parents=[ROOT],
+    )
     p.add_argument("user", help="The user's id (u-...) or email.")
     for cmd in ("disable", "enable"):
         sub.add_parser(cmd, help=f"{cmd.title()} a user.", parents=[ROOT]).add_argument("user")
@@ -41,8 +47,10 @@ def cli_users(args: list[str]) -> int:
         if a.cmd == "add":
             uid = store.users_add(a.email, a.name, a.role)
             audit(store.root, "user.create", "cli", "cli", user=uid, role=a.role)
-            print(f"Added {uid} ({a.email.strip().lower()}, {a.role}). For the team web pages: "
-                  f"keepfold business users link {a.email.strip().lower()}")
+            print(
+                f"Added {uid} ({a.email.strip().lower()}, {a.role}). For the team web pages: "
+                f"keepfold business users link {a.email.strip().lower()}"
+            )
             return 0
         if (u := cli_user(store, a.user)) is None:
             return 1
@@ -52,12 +60,22 @@ def cli_users(args: list[str]) -> int:
             store.users_set(u["id"], role=a.role)
             audit(store.root, "user.role", "cli", "cli", user=u["id"], role=a.role)
         else:
-            store.users_set(u["id"], status="active" if a.cmd == "enable" else "disabled",
-                            disabled_by="admin" if a.cmd == "disable" else None)
+            store.users_set(
+                u["id"],
+                status="active" if a.cmd == "enable" else "disabled",
+                disabled_by="admin" if a.cmd == "disable" else None,
+            )
             audit(store.root, f"user.{a.cmd}", "cli", "cli", user=u["id"])
     except (ValueError, Denied) as e:
-        print(f"Not done: {e}" + (" (the license's seats are all taken)"
-                                  if getattr(e, "code", "") == "license" else "") + ".")
+        print(
+            f"Not done: {e}"
+            + (
+                " (the license's seats are all taken)"
+                if getattr(e, "code", "") == "license"
+                else ""
+            )
+            + "."
+        )
         return 1
     print(f"Done: {u['email']} {a.cmd} {getattr(a, 'role', '')}".rstrip() + ".")
     return 0
@@ -72,10 +90,13 @@ def _link(store, u: dict) -> int:
     from keepfold_business import config as cfgmod  # lazy: the web stack loads only here
     from keepfold_business import web_auth
     from keepfold_business.root import base_url
+
     reset = u["status"] == "active"
     code = web_auth.invite_code(store, u["id"], by="cli", reset=reset, via="cli")
-    print(f"Sign-in link for {u['email']} (works once, for 72 hours"
-          + ("; their password and authenticator are off until they use it" if reset else "")
-          + "; their AI app tokens keep working):")
+    print(
+        f"Sign-in link for {u['email']} (works once, for 72 hours"
+        + ("; their password and authenticator are off until they use it" if reset else "")
+        + "; their AI app tokens keep working):"
+    )
     print(f"  {base_url(cfgmod.load(store.root))}/auth/invite#{code}")
     return 0

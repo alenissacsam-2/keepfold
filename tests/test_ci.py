@@ -18,8 +18,13 @@ VERSION_COMMENT = re.compile(r"^#\s*v\d+(\.\d+)*")
 
 
 def test_ci_pins_actions_by_sha():
-    assert {p.name for p in WORKFLOWS} >= {"ci.yml", "installer.yml", "publish.yml",
-                                           "release-apps.yml", "slow.yml"}
+    assert {p.name for p in WORKFLOWS} >= {
+        "ci.yml",
+        "installer.yml",
+        "publish.yml",
+        "release-apps.yml",
+        "slow.yml",
+    }
     seen = 0
     for path in WORKFLOWS:
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -28,7 +33,8 @@ def test_ci_pins_actions_by_sha():
                 where = f"{path.name}:{n}"
                 assert PINNED.match(m.group(1)), f"{where}: {m.group(1)} is not pinned by SHA"
                 assert m.group(2) and VERSION_COMMENT.match(m.group(2)), (
-                    f"{where}: the SHA needs a '# vX.Y.Z' comment")
+                    f"{where}: the SHA needs a '# vX.Y.Z' comment"
+                )
     assert seen >= 10
 
 
@@ -66,20 +72,25 @@ def test_pytest_commands_keep_loadgroup():  # real-browser tests share an xdist 
 
 
 def test_installer_job_triggers_and_steps():
-    doc = YAML(typ="safe").load((ROOT / ".github" / "workflows" / "installer.yml")
-                                .read_text(encoding="utf-8"))
+    doc = YAML(typ="safe").load(
+        (ROOT / ".github" / "workflows" / "installer.yml").read_text(encoding="utf-8")
+    )
     on = doc.get("on", doc.get(True))  # YAML 1.1 reads a bare `on` as True
     assert on["push"]["branches"] == ["main"] and "workflow_dispatch" in on
     assert "installer/**" in on["pull_request"]["paths"]
     runs = [s["run"] for s in doc["jobs"]["installer"]["steps"] if "run" in s]
-    assert runs == ["uv sync --locked", "uv run python installer/build.py",
-                    "uv run python scripts/smoke_install.py"]
+    assert runs == [
+        "uv sync --locked",
+        "uv run python installer/build.py",
+        "uv run python scripts/smoke_install.py",
+    ]
 
 
 @pytest.fixture
 def smoke_install():
-    spec = importlib.util.spec_from_file_location("smoke_install",
-                                                  ROOT / "scripts" / "smoke_install.py")
+    spec = importlib.util.spec_from_file_location(
+        "smoke_install", ROOT / "scripts" / "smoke_install.py"
+    )
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -88,6 +99,7 @@ def smoke_install():
 def no_process(monkeypatch):
     def boom(*a, **k):
         raise AssertionError(f"smoke_install started a process: {a!r}")
+
     monkeypatch.setattr(subprocess, "run", boom)
     monkeypatch.setattr(subprocess, "Popen", boom)
 
@@ -101,9 +113,15 @@ def test_smoke_install_refuses_without_ci(smoke_install, monkeypatch, capsys):
 
 def test_smoke_install_script_exits_nonzero_without_ci():
     import os
+
     env = {k: v for k, v in os.environ.items() if k != "CI"}
-    p = subprocess.run([sys.executable, str(ROOT / "scripts" / "smoke_install.py")], env=env,
-                       capture_output=True, text=True, timeout=60)
+    p = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "smoke_install.py")],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
     assert p.returncode == 2 and "refusing to run" in p.stderr
 
 
@@ -118,7 +136,12 @@ def test_smoke_install_arguments(smoke_install):
     exe, d = Path("dist/KeepfoldSetup.exe"), Path(r"C:\ci\Keepfold Tést")
     assert smoke_install.setup_cmd(exe, d) == [str(exe), "--quiet", "--dir", str(d)]
     assert smoke_install.setup_cmd(exe, d, uninstall=True) == [
-        str(exe), "--uninstall", "--quiet", "--dir", str(d)]
+        str(exe),
+        "--uninstall",
+        "--quiet",
+        "--dir",
+        str(d),
+    ]
     assert smoke_install.INSTALL_DIR.name == "Keepfold Tést"  # spaces and a non-ASCII letter
 
 

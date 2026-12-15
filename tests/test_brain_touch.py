@@ -100,8 +100,17 @@ def test_touch_physics_leans_drags_and_returns_to_rest(tmp_path, demo_page, redu
     out = engine_run(tmp_path, demo_page, PROBE, reduced=reduced)
     assert out["errors"] == []
     p = out["probe"]
-    for k in ("hover", "unhover", "selected", "grab", "dragged", "up", "released", "escRest",
-              "end"):
+    for k in (
+        "hover",
+        "unhover",
+        "selected",
+        "grab",
+        "dragged",
+        "up",
+        "released",
+        "escRest",
+        "end",
+    ):
         assert p[k]["stray"] == 0, (k, p[k])  # no page off rest outside the active set
     if reduced:
         assert p["hover"] == REST and p["selected"] == REST  # no lean

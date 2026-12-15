@@ -24,10 +24,22 @@ from test_app_policy import X, setp, sign_in_as
 from keepfold import profiles
 
 PREFIX_API = "/api/v1"
-GUARD = ("content-security-policy", "strict-transport-security", "x-content-type-options",
-         "x-frame-options", "referrer-policy", "cache-control")
-ROUTES = (("GET", "/me"), ("GET", "/find?q=merger"), ("GET", f"/pages/{HR_REF}"),
-          ("GET", "/openapi.json"), ("POST", "/tools/keepfold_find"), ("GET", "/nope"))
+GUARD = (
+    "content-security-policy",
+    "strict-transport-security",
+    "x-content-type-options",
+    "x-frame-options",
+    "referrer-policy",
+    "cache-control",
+)
+ROUTES = (
+    ("GET", "/me"),
+    ("GET", "/find?q=merger"),
+    ("GET", f"/pages/{HR_REF}"),
+    ("GET", "/openapi.json"),
+    ("POST", "/tools/keepfold_find"),
+    ("GET", "/nope"),
+)
 
 
 @pytest.fixture
@@ -37,9 +49,11 @@ def w(team_root, team_cfg, https_app):
 
 def api(w, who, method, path, *, token=None, client="claude-ai", headers=None, **kw):
     """`method /api/v1<path>` as `who` (a bearer token), as the named client program."""
-    h = {"Authorization": f"Bearer {token or w.tokens[who]}", **({"X-Keepfold-Client": client}
-                                                                  if client else {}),
-         **(headers or {})}
+    h = {
+        "Authorization": f"Bearer {token or w.tokens[who]}",
+        **({"X-Keepfold-Client": client} if client else {}),
+        **(headers or {}),
+    }
     if "json" in kw:
         h["Content-Type"] = "application/json"
     return w.client.request(method, PREFIX_API + path, headers=h, **kw)
@@ -60,6 +74,7 @@ def mcp_result(w, who, name, **args) -> dict:
 
 
 # ---- the routes ----------------------------------------------------------------------------------
+
 
 def test_me_lists_the_callers_own_view_only(w):
     a, b = api(w, "a", "GET", "/me").json(), api(w, "b", "GET", "/me").json()
@@ -86,8 +101,16 @@ def test_find_takes_every_filter_and_a_bad_limit_is_400(w):
     q = CANARIES["hr_title"]
     r = api(w, "a", "GET", f"/find?q={q}&space=hr&since=2020-01-01&until=2099-01-01&source=self")
     assert r.status_code == 200
-    assert r.json()["result"] == mcp_result(w, "a", "keepfold_find", query=q, space="hr",
-                                            since="2020-01-01", until="2099-01-01", source="self")
+    assert r.json()["result"] == mcp_result(
+        w,
+        "a",
+        "keepfold_find",
+        query=q,
+        space="hr",
+        since="2020-01-01",
+        until="2099-01-01",
+        source="self",
+    )
     r = api(w, "a", "GET", "/find?q=merger&where=")  # the tool's own text for a bad filter
     assert r.status_code == 400 and r.json()["error"]["message"].startswith("where:")
     r = api(w, "a", "GET", "/find?q=x&limit=ten")
@@ -96,11 +119,16 @@ def test_find_takes_every_filter_and_a_bad_limit_is_400(w):
     assert r.status_code == 200 and r.json()["result"]["hits"][0]["id"] == HR_REF
 
 
-@pytest.mark.parametrize("name", ["keepfold_find", "keepfold_recall", "keepfold_context",
-                                  "keepfold_prime"])
+@pytest.mark.parametrize(
+    "name", ["keepfold_find", "keepfold_recall", "keepfold_context", "keepfold_prime"]
+)
 def test_a_tool_call_returns_what_mcp_returns(w, name):
-    arg = {"keepfold_find": "query", "keepfold_recall": "query", "keepfold_context": "topic",
-           "keepfold_prime": "prompt"}[name]
+    arg = {
+        "keepfold_find": "query",
+        "keepfold_recall": "query",
+        "keepfold_context": "topic",
+        "keepfold_prime": "prompt",
+    }[name]
     args = {arg: "merger plan headcount"}
     r = tool(w, "a", name, **args)
     assert r.status_code == 200
@@ -116,8 +144,9 @@ def test_a_shared_write_queues_a_proposal_as_mcp_does(w):
     no = tool(w, "b", "keepfold_add", **args)  # b cannot write hr: as over MCP
     assert no.status_code == 403 and no.json()["error"]["code"] == "not_allowed"
     assert no.json() == tool(w, "b", "keepfold_add", **{**args, "space": "nospace"}).json()
-    patch = tool(w, "a", "keepfold_patch", id=HR_REF, op="append_to_section", target="Notes",
-                 text="x")
+    patch = tool(
+        w, "a", "keepfold_patch", id=HR_REF, op="append_to_section", target="Notes", text="x"
+    )
     assert patch.json()["result"]["status"] == "queued"
 
 
@@ -127,6 +156,7 @@ def test_a_personal_write_works_and_reads_back(w):
 
 
 # ---- the client name -----------------------------------------------------------------------------
+
 
 def test_the_client_header_picks_the_app_profile_and_a_bad_one_is_ignored(w):
     q = CANARIES["a_personal"]
@@ -140,11 +170,13 @@ def tool_with(w, who, client, q) -> str:
     h = {"Authorization": f"Bearer {w.tokens[who]}", "Content-Type": "application/json"}
     if client is not None:
         h["X-Keepfold-Client"] = client
-    return w.client.post(f"{PREFIX_API}/tools/keepfold_find", headers=h,
-                         content=json.dumps({"query": q})).text
+    return w.client.post(
+        f"{PREFIX_API}/tools/keepfold_find", headers=h, content=json.dumps({"query": q})
+    ).text
 
 
 # ---- who -----------------------------------------------------------------------------------------
+
 
 def www(r) -> str:
     return r.headers["www-authenticate"]
@@ -152,10 +184,15 @@ def www(r) -> str:
 
 @pytest.mark.parametrize("method, path", ROUTES)
 def test_no_token_or_a_bad_one_is_401_with_www_authenticate(w, method, path):
-    for headers in ({}, {"Authorization": "Bearer kft_" + "x" * 43}, {"Authorization": "Basic abc"},
-                    {"Authorization": "Bearer"}):
-        r = w.client.request(method, PREFIX_API + path, headers=headers,
-                             **({"json": {}} if method == "POST" else {}))
+    for headers in (
+        {},
+        {"Authorization": "Bearer kft_" + "x" * 43},
+        {"Authorization": "Basic abc"},
+        {"Authorization": "Bearer"},
+    ):
+        r = w.client.request(
+            method, PREFIX_API + path, headers=headers, **({"json": {}} if method == "POST" else {})
+        )
         assert r.status_code == 401, (headers, r.status_code)
         assert www(r).startswith('Bearer realm="keepfold"')
         assert set(r.json()["error"]) == {"code", "message"}
@@ -178,6 +215,7 @@ def test_a_revoked_token_and_the_kill_switch_are_401_at_once(w):
 
 def test_a_disabled_user_is_401_after_the_token_cache(w):
     import time
+
     assert api(w, "b", "GET", "/me").status_code == 200
     w.store.users_set(w.ids["b"], status="disabled")
     time.sleep(tokens.Verifier.TTL + 0.1)
@@ -187,9 +225,13 @@ def test_a_disabled_user_is_401_after_the_token_cache(w):
 def test_a_cookie_without_a_bearer_is_401_and_a_session_cookie_is_never_read(w):
     s = w.web["a"]
     for method, path in ROUTES:
-        r = w.client.request(method, PREFIX_API + path, cookies={"kf_session": s["cookie"]},
-                             headers={"X-Keepfold-CSRF": s["csrf"], "Origin": "https://team.test"},
-                             **({"json": {}} if method == "POST" else {}))
+        r = w.client.request(
+            method,
+            PREFIX_API + path,
+            cookies={"kf_session": s["cookie"]},
+            headers={"X-Keepfold-CSRF": s["csrf"], "Origin": "https://team.test"},
+            **({"json": {}} if method == "POST" else {}),
+        )
         assert r.status_code == 401, (method, path)
 
 
@@ -197,11 +239,16 @@ def test_an_oauth_token_bound_to_mcp_is_401_here_and_a_team_token_works(w):
     """An AI app's OAuth token (a row with a resource) works at /mcp only, as at the prime hook."""
     assert api(w, "a", "GET", "/me").status_code == 200  # no resource: a CLI or web-made token
     with w.store.tx() as con:
-        con.execute("UPDATE tokens SET resource = ? WHERE id = ?",
-                    ("https://team.test/mcp", w.token_ids["a"]))
-        con.execute("UPDATE tokens SET resource = ? WHERE id = ?",
-                    ("https://team.test/elsewhere", w.token_ids["b"]))
+        con.execute(
+            "UPDATE tokens SET resource = ? WHERE id = ?",
+            ("https://team.test/mcp", w.token_ids["a"]),
+        )
+        con.execute(
+            "UPDATE tokens SET resource = ? WHERE id = ?",
+            ("https://team.test/elsewhere", w.token_ids["b"]),
+        )
     import time
+
     time.sleep(tokens.Verifier.TTL + 0.1)
     for who in ("a", "b"):
         for method, path in ROUTES:
@@ -212,17 +259,23 @@ def test_an_oauth_token_bound_to_mcp_is_401_here_and_a_team_token_works(w):
 
 def test_a_403_is_in_the_error_shape_too(w):
     r = rest.Rest._shaped(rest.JSONResponse({"error": "forbidden"}, 403))
-    assert r.status_code == 403 and json.loads(r.body) == {"error": {
-        "code": "forbidden", "message": "This token may not use the team server."}}
-    r = rest.Rest._shaped(rest.JSONResponse({"error": "unauthorized"}, 401,
-                                            headers={"WWW-Authenticate": 'Bearer realm="k"'}))
+    assert r.status_code == 403 and json.loads(r.body) == {
+        "error": {"code": "forbidden", "message": "This token may not use the team server."}
+    }
+    r = rest.Rest._shaped(
+        rest.JSONResponse(
+            {"error": "unauthorized"}, 401, headers={"WWW-Authenticate": 'Bearer realm="k"'}
+        )
+    )
     assert r.status_code == 401 and r.headers["www-authenticate"] == 'Bearer realm="k"'
     assert json.loads(r.body)["error"]["code"] == "unauthorized"
 
 
 def test_a_rest_server_is_its_own_and_a_revoke_closes_it(w):
-    reg, rest_reg = (next(r.endpoint for r in w.client.app.routes if getattr(r, "path", "") == p
-                          ).registry for p in ("/mcp", f"{PREFIX_API}/tools/{{name}}"))
+    reg, rest_reg = (
+        next(r.endpoint for r in w.client.app.routes if getattr(r, "path", "") == p).registry
+        for p in ("/mcp", f"{PREFIX_API}/tools/{{name}}")
+    )
     assert tool(w, "a", "keepfold_find", query="x").status_code == 200
     assert tool(w, "b", "keepfold_find", query="x").status_code == 200
     assert len(reg) == 0  # REST keeps its own registry: no MCP session was made
@@ -232,6 +285,7 @@ def test_a_rest_server_is_its_own_and_a_revoke_closes_it(w):
 
 
 # ---- no oracle -----------------------------------------------------------------------------------
+
 
 def test_a_forbidden_page_is_the_same_404_as_a_missing_one(w):
     missing = api(w, "b", "GET", "/pages/@hr/no-such-page-zzz")
@@ -274,6 +328,7 @@ def test_a_disabled_app_is_refused_as_over_mcp_and_left_out_of_openapi(w):
 
 # ---- errors --------------------------------------------------------------------------------------
 
+
 def test_bad_arguments_are_400_with_the_tools_own_text(w):
     r = tool(w, "a", "keepfold_find", query="x", nope=1)
     assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_argument"
@@ -283,8 +338,14 @@ def test_bad_arguments_are_400_with_the_tools_own_text(w):
     assert wrong.status_code == 400 and wrong.json()["error"]["code"] == "invalid_argument"
     assert "a list" not in wrong.text  # no echo of the caller's value
     for body in ("not json", "[1]", '"s"', "null"):
-        r = api(w, "a", "POST", "/tools/keepfold_find", content=body,
-                headers={"Content-Type": "application/json"})
+        r = api(
+            w,
+            "a",
+            "POST",
+            "/tools/keepfold_find",
+            content=body,
+            headers={"Content-Type": "application/json"},
+        )
         assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_argument", body
     assert api(w, "a", "POST", "/tools/keepfold_find", content="").status_code == 200  # empty: {}
 
@@ -304,8 +365,14 @@ def test_a_deeply_nested_body_is_401_with_no_token_and_400_with_one(w):
     path = PREFIX_API + "/tools/keepfold_find"
     r = w.client.post(path, content=deep, headers={"Content-Type": "application/json"})
     assert r.status_code == 401 and isinstance(r.json()["error"], dict)
-    r = api(w, "a", "POST", "/tools/keepfold_find", content=deep,
-            headers={"Content-Type": "application/json"})
+    r = api(
+        w,
+        "a",
+        "POST",
+        "/tools/keepfold_find",
+        content=deep,
+        headers={"Content-Type": "application/json"},
+    )
     assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_argument"
 
 
@@ -318,10 +385,10 @@ def test_a_non_ascii_digit_limit_is_400_and_401_first(w):
 
 def test_eighty_client_names_leave_at_most_64_seen_files(w):
     from keepfold import mcp_server
+
     mcp_server._SEEN_AT.clear()
     for i in range(80):
-        r = api(w, "a", "POST", "/tools/keepfold_find", client=f"zz name {i}",
-                json={"query": "x"})
+        r = api(w, "a", "POST", "/tools/keepfold_find", client=f"zz name {i}", json={"query": "x"})
         assert r.status_code == 200
     seen = [f for d in w.root.rglob(mcp_server.SEEN) if d.is_dir() for f in d.iterdir()]
     assert 0 < len(seen) <= mcp_server.SEEN_NAMES
@@ -333,16 +400,23 @@ def test_the_access_log_masks_a_page_id_in_the_path(w, caplog):
     api(w, "a", "GET", f"/pages/{A_PAGE}")
     api(w, "a", "GET", f"/pages/{HR_REF}")
     api(w, "a", "GET", "/me")
-    text = "\n".join(r.getMessage() for r in caplog.records
-                     if r.name == "keepfold_business.access")  # not the test client's own log
+    text = "\n".join(
+        r.getMessage() for r in caplog.records if r.name == "keepfold_business.access"
+    )  # not the test client's own log
     assert "/api/v1/pages/" in text and "/api/v1/me" in text
     assert A_PAGE not in text and HR_PAGE not in text
 
 
 def test_too_large_is_json_for_rest_and_plain_for_mcp(w):
     big = "x" * (w.cfg.max_body_bytes + 10)
-    r = api(w, "a", "POST", "/tools/keepfold_find", content=big,
-            headers={"Content-Type": "application/json"})
+    r = api(
+        w,
+        "a",
+        "POST",
+        "/tools/keepfold_find",
+        content=big,
+        headers={"Content-Type": "application/json"},
+    )
     assert r.status_code == 413
     assert r.json() == {"error": {"code": "too_large", "message": "Request too large."}}
     assert all(h in r.headers for h in GUARD)
@@ -351,7 +425,8 @@ def test_too_large_is_json_for_rest_and_plain_for_mcp(w):
 
 
 def test_the_rate_limit_trips_per_token_and_only_for_valid_tokens(
-        monkeypatch, team_root, team_cfg, https_app):
+    monkeypatch, team_root, team_cfg, https_app
+):
     monkeypatch.setattr(rest, "RATE_PER_MIN", 3)
     w = build_world(team_root, team_cfg, https_app)
     assert [api(w, "a", "GET", "/me").status_code for _ in range(3)] == [200] * 3
@@ -366,25 +441,32 @@ def test_the_rate_limit_trips_per_token_and_only_for_valid_tokens(
 
 # ---- headers -------------------------------------------------------------------------------------
 
+
 def test_the_guard_headers_are_on_every_answer_and_there_are_no_cors_headers(w):
     seen = 0
     for who in ("a", None):
         for method, path in ROUTES:
             kw = {"json": {}} if method == "POST" else {}
-            r = (api(w, who, method, path, **kw) if who else
-                 w.client.request(method, PREFIX_API + path, **kw))
+            r = (
+                api(w, who, method, path, **kw)
+                if who
+                else w.client.request(method, PREFIX_API + path, **kw)
+            )
             seen += 1
             for h in GUARD:
                 assert h in r.headers, (method, path, h)
             assert not [k for k in r.headers if k.lower().startswith("access-control-")], path
-    pre = w.client.options(f"{PREFIX_API}/me", headers={
-        "Origin": "https://evil.test", "Access-Control-Request-Method": "GET"})
+    pre = w.client.options(
+        f"{PREFIX_API}/me",
+        headers={"Origin": "https://evil.test", "Access-Control-Request-Method": "GET"},
+    )
     assert not [k for k in pre.headers if k.lower().startswith("access-control-")]
     assert pre.status_code in (401, 404, 405)
     assert seen == 2 * len(ROUTES)
 
 
 # ---- audit ---------------------------------------------------------------------------------------
+
 
 def test_audit_records_say_via_rest_and_hold_no_token_or_text(w):
     api(w, "a", "GET", f"/pages/{HR_REF}")
@@ -395,8 +477,11 @@ def test_audit_records_say_via_rest_and_hold_no_token_or_text(w):
     audit.flush(w.root)
     rows = audit.rows(w.root, {"via": "rest"}, 0, 500)
     assert {(r["action"], r["meta"].get("tool")) for r in rows} >= {
-        ("mcp.read", "keepfold_read"), ("mcp.read", "keepfold_find"),
-        ("mcp.write", "keepfold_add"), ("auth.fail", None)}
+        ("mcp.read", "keepfold_read"),
+        ("mcp.read", "keepfold_find"),
+        ("mcp.write", "keepfold_add"),
+        ("auth.fail", None),
+    }
     assert {r["actor"] for r in rows if r["action"] != "auth.fail"} == {w.ids["a"], w.ids["b"]}
     assert all(r["via"] == "rest" for r in rows)
     refused = [r for r in rows if r["actor"] == w.ids["b"]]
@@ -407,20 +492,24 @@ def test_audit_records_say_via_rest_and_hold_no_token_or_text(w):
     assert leaks(blob) == [] and "Audited" not in blob
     for raw in w.tokens.values():
         assert raw not in tree_text(w.root / "server" / "logs") + tree_text(
-            w.root / "server" / "audit")
+            w.root / "server" / "audit"
+        )
 
 
 def test_hooks_audit_is_the_one_implementation(w):
     """RestHooks shares TeamHooks._audit and differs by one class attribute."""
     from keepfold_business import hooks
+
     assert "_audit" not in vars(rest.RestHooks) and rest.RestHooks.VIA == "rest"
     assert hooks.TeamHooks.VIA == "mcp"
 
 
 # ---- openapi -------------------------------------------------------------------------------------
 
+
 def test_openapi_is_a_valid_3_1_document_built_from_the_tool_schemas(w):
     from jsonschema import Draft202012Validator
+
     doc = api(w, "a", "GET", "/openapi.json").json()
     assert doc["openapi"] == "3.1.0" and doc["info"]["title"] and doc["info"]["version"]
     assert doc["components"]["securitySchemes"]["bearer"] == {"type": "http", "scheme": "bearer"}
@@ -453,11 +542,13 @@ def test_openapi_is_a_valid_3_1_document_built_from_the_tool_schemas(w):
             assert {"200", "400", "401", "403", "404", "429"} <= set(op["responses"]), path
             if method == "post":
                 Draft202012Validator.check_schema(
-                    op["requestBody"]["content"]["application/json"]["schema"])
+                    op["requestBody"]["content"]["application/json"]["schema"]
+                )
     Draft202012Validator.check_schema(doc["components"]["schemas"]["Error"])
     # one tool's schema is the live one: required and optional arguments carry over
     find = paths[f"{PREFIX_API}/tools/keepfold_find"]["post"]["requestBody"]["content"][
-        "application/json"]["schema"]
+        "application/json"
+    ]["schema"]
     assert "query" in find["properties"] and "space" in find["properties"]
     assert HR_PAGE not in json_text(doc) and leaks(json_text(doc)) == []
 
@@ -476,14 +567,20 @@ def test_openapi_needs_a_token_and_the_same_document_is_served_again(w):
 # ---- /mcp without a session ----------------------------------------------------------------------
 
 MODERN = "2026-07-28"
-META = {"io.modelcontextprotocol/protocolVersion": MODERN,
-        "io.modelcontextprotocol/clientInfo": {"name": "claude-ai", "version": "1"},
-        "io.modelcontextprotocol/clientCapabilities": {}}
+META = {
+    "io.modelcontextprotocol/protocolVersion": MODERN,
+    "io.modelcontextprotocol/clientInfo": {"name": "claude-ai", "version": "1"},
+    "io.modelcontextprotocol/clientCapabilities": {},
+}
 
 
 def rpc_post(w, who, msg, **headers):
-    h = {"Authorization": f"Bearer {w.tokens[who]}", "Content-Type": "application/json",
-         "Accept": "application/json, text/event-stream", **headers}
+    h = {
+        "Authorization": f"Bearer {w.tokens[who]}",
+        "Content-Type": "application/json",
+        "Accept": "application/json, text/event-stream",
+        **headers,
+    }
     return w.client.post("/mcp", headers=h, content=json.dumps({"jsonrpc": "2.0", **msg}))
 
 
@@ -501,18 +598,31 @@ def test_mcp_answers_without_a_session_id_as_the_installed_sdk_negotiates(w):
     listed = modern(w, "a", "tools/list")
     assert listed.status_code == 200 and "mcp-session-id" not in listed.headers
     assert "keepfold_find" in [t["name"] for t in listed.json()["result"]["tools"]]
-    found = modern(w, "a", "tools/call", name="keepfold_find",
-                   arguments={"query": CANARIES["hr_title"]})
+    found = modern(
+        w, "a", "tools/call", name="keepfold_find", arguments={"query": CANARIES["hr_title"]}
+    )
     assert found.status_code == 200 and "mcp-session-id" not in found.headers
     assert f"@hr/{HR_PAGE}" in found.text
-    other = modern(w, "b", "tools/call", name="keepfold_find",
-                   arguments={"query": CANARIES["hr_title"]})
+    other = modern(
+        w, "b", "tools/call", name="keepfold_find", arguments={"query": CANARIES["hr_title"]}
+    )
     assert other.status_code == 200 and leaks(other.text) == []  # still b's own gate
     assert modern(w, "a", "server/discover").status_code == 200
     legacy = {"MCP-Protocol-Version": "2025-06-18"}
-    init = rpc_post(w, "a", {"id": 1, "method": "initialize", "params": {
-        "protocolVersion": "2025-06-18", "capabilities": {},
-        "clientInfo": {"name": "claude-ai", "version": "1"}}}, **legacy)
+    init = rpc_post(
+        w,
+        "a",
+        {
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": {"name": "claude-ai", "version": "1"},
+            },
+        },
+        **legacy,
+    )
     assert init.status_code == 200 and init.headers["mcp-session-id"]
     bare = rpc_post(w, "a", {"id": 2, "method": "tools/list", "params": {}}, **legacy)
     assert bare.status_code == 400 and "Missing session ID" in bare.text
@@ -522,10 +632,12 @@ def test_mcp_answers_without_a_session_id_as_the_installed_sdk_negotiates(w):
 
 # ---- the docs ------------------------------------------------------------------------------------
 
+
 def test_the_team_md_rest_section_matches_the_code(w):
     from pathlib import Path
 
     from keepfold_business import config
+
     text = (Path(__file__).resolve().parents[3] / "docs" / "TEAM.md").read_text("utf-8")
     sec = text.split("## REST API", 1)[1].split("\n## ", 1)[0]
     assert rest.RATE_PER_MIN == 120 and "more than 120 calls a minute" in sec

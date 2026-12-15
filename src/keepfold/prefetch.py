@@ -47,8 +47,12 @@ class Cache:
     """A small LRU with a TTL. An entry is served only with the `marker` it was stored under.
     Values are copied in and out, so a caller cannot change what the next one gets."""
 
-    def __init__(self, max_entries: int = MAX_ENTRIES, ttl: float = TTL_S,
-                 clock: Callable[[], float] = time.monotonic):
+    def __init__(
+        self,
+        max_entries: int = MAX_ENTRIES,
+        ttl: float = TTL_S,
+        clock: Callable[[], float] = time.monotonic,
+    ):
         self.max, self.ttl, self.clock = max_entries, ttl, clock
         self._d: OrderedDict[tuple, tuple[tuple, float, object]] = OrderedDict()
         self._lock = threading.Lock()
@@ -109,10 +113,23 @@ def key(core, name: str, args: tuple) -> tuple:
     pre = brain_mcp.CONTEXT.get()
     env = tuple(sorted(pre.env.items())) if pre is not None else ()
     flags = tuple(sorted((k, v) for k, v in os.environ.items() if k.startswith("KEEPFOLD_")))
-    return (name, str(core.vault.root), core.role, core.excluded, core.private,
-            core.sessions.client, core.over_mcp, core.app_clicks, core.home_reads, env, flags,
-            seams.business_mode(core.vault.root), local_day(core._now()),
-            tuple(sorted(core.touched)), args)
+    return (
+        name,
+        str(core.vault.root),
+        core.role,
+        core.excluded,
+        core.private,
+        core.sessions.client,
+        core.over_mcp,
+        core.app_clicks,
+        core.home_reads,
+        env,
+        flags,
+        seams.business_mode(core.vault.root),
+        local_day(core._now()),
+        tuple(sorted(core.touched)),
+        args,
+    )
 
 
 def _stat(path: Path) -> tuple:
@@ -139,8 +156,14 @@ def _vectors(root: Path) -> tuple:
     opens a store or reads the config, as `semantic.stamp` does."""
     try:
         with os.scandir(root / ".keepfold") as it:
-            return tuple(sorted((e.name, st.st_mtime_ns, st.st_size) for e in it
-                                if e.name.startswith("vectors") for st in (e.stat(),)))
+            return tuple(
+                sorted(
+                    (e.name, st.st_mtime_ns, st.st_size)
+                    for e in it
+                    if e.name.startswith("vectors")
+                    for st in (e.stat(),)
+                )
+            )
     except OSError:
         return ()
 
@@ -170,11 +193,22 @@ def marker(core) -> tuple:
     idx, v = core.index, core.vault
     idx.gen  # noqa: B018  (polls the store for other processes' commits)
     s, view = idx._store, core.log.view()
-    return (id(s), s.gen, _written(v.root), view.token, view.digest(), prime.stats(v),
-            _stat(v.root / profiles.PATH), _stat(v.root / catalog.CATALOG),
-            _stat(v.root / prime.HANDOFF_DIR), _stat(v.root / store.PATH),
-            _stat(v.root / f"{store.PATH}-wal"),
-            _stat(taint._config_path()), _stat(semantic.models_dir()), _vectors(v.root))
+    return (
+        id(s),
+        s.gen,
+        _written(v.root),
+        view.token,
+        view.digest(),
+        prime.stats(v),
+        _stat(v.root / profiles.PATH),
+        _stat(v.root / catalog.CATALOG),
+        _stat(v.root / prime.HANDOFF_DIR),
+        _stat(v.root / store.PATH),
+        _stat(v.root / f"{store.PATH}-wal"),
+        _stat(taint._config_path()),
+        _stat(semantic.models_dir()),
+        _vectors(v.root),
+    )
 
 
 # -- the prefetch -----------------------------------------------------------------------------
@@ -190,8 +224,12 @@ def plan(req: dict, got: dict) -> tuple[str, str, bool] | None:
     folder, a later prompt, //off, a prompt the app wrote)."""
     from keepfold import prime_hook, tags
 
-    if not (isinstance(got, dict) and got.get("ok") is True and isinstance(got.get("out"), str)
-            and got["out"]):
+    if not (
+        isinstance(got, dict)
+        and got.get("ok") is True
+        and isinstance(got.get("out"), str)
+        and got["out"]
+    ):
         return None
     ctx = json.loads(got["out"])["hookSpecificOutput"]["additionalContext"]
     prompt = json.loads(req["raw"]).get("prompt")
@@ -216,8 +254,9 @@ def schedule(root: Path, req: dict, got: dict) -> None:
         if picked is None or not _BUSY.acquire(blocking=False):
             return
         try:
-            threading.Thread(target=_run, args=(Path(root), *picked), daemon=True,
-                             name="keepfold-prefetch").start()
+            threading.Thread(
+                target=_run, args=(Path(root), *picked), daemon=True, name="keepfold-prefetch"
+            ).start()
         except BaseException:
             _BUSY.release()
             raise
@@ -227,6 +266,7 @@ def schedule(root: Path, req: dict, got: dict) -> None:
 
 def _warn(e: BaseException) -> None:
     import logging
+
     logging.getLogger("keepfold.brain").warning("prefetch skipped (%s)", type(e).__name__)
 
 

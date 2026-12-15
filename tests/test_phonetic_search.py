@@ -16,8 +16,16 @@ from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 FIXTURE = Path(__file__).parent / "fixtures" / "vault_mini"
-ENGLISH = ["two pointers", "array basics", "two sum", "off-by-one loop", "vehicle",
-           "pasta recipe", "sorted array", "data structures"]
+ENGLISH = [
+    "two pointers",
+    "array basics",
+    "two sum",
+    "off-by-one loop",
+    "vehicle",
+    "pasta recipe",
+    "sorted array",
+    "data structures",
+]
 
 
 def english(r):
@@ -35,10 +43,18 @@ def root(tmp_path):
 
 @pytest.fixture
 def mixed(root):
-    note(root, "notes/itihas.md", 'title: "भारत का इतिहास"\n',
-         "# भारत का इतिहास\n\nभारत का इतिहास बहुत पुराना है।")
-    note(root, "notes/biriyani.md", 'title: "ബിരിയാണി"\n',
-         "# ബിരിയാണി\n\nകോഴിക്കോട് ബിരിയാണി, എന്റെ കുറിപ്പുകൾ.")
+    note(
+        root,
+        "notes/itihas.md",
+        'title: "भारत का इतिहास"\n',
+        "# भारत का इतिहास\n\nभारत का इतिहास बहुत पुराना है।",
+    )
+    note(
+        root,
+        "notes/biriyani.md",
+        'title: "ബിരിയാണി"\n',
+        "# ബിരിയാണി\n\nകോഴിക്കോട് ബിരിയാണി, എന്റെ കുറിപ്പുകൾ.",
+    )
     note(root, "notes/bharat-trip.md", "title: Bharat trip\n", "# Bharat trip\n\nA long train.")
     return root
 
@@ -53,10 +69,15 @@ def ids(hits):
 
 
 @pytest.mark.parametrize("embed", [None, FakeEmbed])
-@pytest.mark.parametrize("query, want", [("bharat ka itihas", "itihas"),
-                                         ("biriyani", "biriyani"),
-                                         ("kozhikode biriyani", "biriyani"),
-                                         ("ente kurippukal", "biriyani")])
+@pytest.mark.parametrize(
+    "query, want",
+    [
+        ("bharat ka itihas", "itihas"),
+        ("biriyani", "biriyani"),
+        ("kozhikode biriyani", "biriyani"),
+        ("ente kurippukal", "biriyani"),
+    ],
+)
 def test_romanised_query_finds_the_script_page(mixed, query, want, embed):
     hits = semantic.recall(index(mixed), query, embed and embed(), hops=0)
     # keyword only, "Bharat trip"'s exact title word (x1) outranks the sound-alike (x0.6);
@@ -81,13 +102,16 @@ def variants(root):
     """SEARCH5's known misses (an English loanword in script, Arabic alef forms) and pages
     that must not match them."""
     for name, title, body in (
-            ("video-hi", "वीडियो", "शाम को एक वीडियो देखा।"),
-            ("video-ml", "അമ്മയെ പഠിപ്പിച്ചു", "അമ്മയ്ക്ക് വീഡിയോ കോൾ."),
-            ("lecture", "Lecture notes", "Watched the video at double speed."),
-            ("ahmad", "أحمد", "إسلام آباد"), ("ahmad-plain", "صديقي", "احمد من اسلام اباد."),
-            ("biryani", "Biryani", "Chicken biryani in the pressure cooker."),
-            ("card", "Card", "A birthday card."), ("cart", "Shopping", "The cart is full."),
-            ("that", "Notes", "That data on that date.")):
+        ("video-hi", "वीडियो", "शाम को एक वीडियो देखा।"),
+        ("video-ml", "അമ്മയെ പഠിപ്പിച്ചു", "അമ്മയ്ക്ക് വീഡിയോ കോൾ."),
+        ("lecture", "Lecture notes", "Watched the video at double speed."),
+        ("ahmad", "أحمد", "إسلام آباد"),
+        ("ahmad-plain", "صديقي", "احمد من اسلام اباد."),
+        ("biryani", "Biryani", "Chicken biryani in the pressure cooker."),
+        ("card", "Card", "A birthday card."),
+        ("cart", "Shopping", "The cart is full."),
+        ("that", "Notes", "That data on that date."),
+    ):
         note(root, f"notes/{name}.md", f'title: "{title}"\n', f"# {title}\n\n{body}")
     return root
 
@@ -97,22 +121,35 @@ def hit_ids(root, query, embed=None):
 
 
 @pytest.mark.parametrize("embed", [None, FakeEmbed])
-@pytest.mark.parametrize("says, query", [("biryani", "biriyani"), ("biriyani", "biryani"),
-                                         ("biryani", "biriyaani"), ("tayyari", "taiyari")])
+@pytest.mark.parametrize(
+    "says, query",
+    [
+        ("biryani", "biriyani"),
+        ("biriyani", "biryani"),
+        ("biryani", "biriyaani"),
+        ("tayyari", "taiyari"),
+    ],
+)
 def test_a_romanised_spelling_finds_the_other(root, says, query, embed):
     """Case 1 both ways: the page says one spelling, the question another (no page has it)."""
     note(root, "notes/dinner.md", 'title: "Dinner"\n', f"# Dinner\n\nKozhikode {says}, again.")
     assert "dinner" in hit_ids(root, query, embed and embed())
 
 
-@pytest.mark.parametrize("query, want", [
-    ("video", {"lecture", "video-hi", "video-ml"}),  # an English loanword in script
-    ("वीडियो", {"lecture", "video-hi", "video-ml"}),  # and back, from either script
-    ("വീഡിയോ", {"lecture", "video-hi", "video-ml"}),
-    ("احمد", {"ahmad", "ahmad-plain"}), ("أحمد", {"ahmad", "ahmad-plain"}),  # alef forms
-    ("اسلام", {"ahmad", "ahmad-plain"}), ("إسلام", {"ahmad", "ahmad-plain"}),
-    ("اباد", {"ahmad", "ahmad-plain"}), ("آباد", {"ahmad", "ahmad-plain"}),
-])
+@pytest.mark.parametrize(
+    "query, want",
+    [
+        ("video", {"lecture", "video-hi", "video-ml"}),  # an English loanword in script
+        ("वीडियो", {"lecture", "video-hi", "video-ml"}),  # and back, from either script
+        ("വീഡിയോ", {"lecture", "video-hi", "video-ml"}),
+        ("احمد", {"ahmad", "ahmad-plain"}),
+        ("أحمد", {"ahmad", "ahmad-plain"}),  # alef forms
+        ("اسلام", {"ahmad", "ahmad-plain"}),
+        ("إسلام", {"ahmad", "ahmad-plain"}),
+        ("اباد", {"ahmad", "ahmad-plain"}),
+        ("آباد", {"ahmad", "ahmad-plain"}),
+    ],
+)
 def test_loanword_and_alef_variants_meet(variants, query, want):
     assert hit_ids(variants, query) == want
 
@@ -125,7 +162,7 @@ def test_variants_match_by_sound_never_as_keywords(variants):
 
 
 def test_a_page_meets_each_skeleton_once(variants):
-    """"Biryani" in a page's title (phon) and its body (phw) counts once, so a script question
+    """ "Biryani" in a page's title (phon) and its body (phw) counts once, so a script question
     ranks it as before SEARCH5; a page with the word in its body alone is found by phw."""
     note(variants, "notes/dinner.md", 'title: "Dinner"\n', "# Dinner\n\nKozhikode biryani.")
     idx = index(variants)
@@ -137,22 +174,26 @@ def test_a_page_meets_each_skeleton_once(variants):
     assert ph["dinner"] / ph["biryani"] == pytest.approx(phw["dinner"] / phon["biryani"])
 
 
-@pytest.mark.parametrize("query, not_wanted", [
-    # a word some page has never meets its sound-alikes ("cart"), so English stays as it was.
-    # shortcut: so with both "biryani" and "biriyani" in a vault, each finds only its own
-    # spelling by words (the other by meaning); matching per page would, at the cost of
-    # English sound-alikes (card and cart, sleep and slip)
-    ("card", "cart"),
-    ("dat", "that"),  # a skeleton under VARIANT_MIN letters ("tat") never meets Latin words
-    ("biriya", "biryani"),  # a skeleton matches Latin words whole, never as a prefix ("biri")
-    ("इन", "biryani"),  # a short word in script does not fan out over English ("in")
-])
+@pytest.mark.parametrize(
+    "query, not_wanted",
+    [
+        # a word some page has never meets its sound-alikes ("cart"), so English stays as it was.
+        # shortcut: so with both "biryani" and "biriyani" in a vault, each finds only its own
+        # spelling by words (the other by meaning); matching per page would, at the cost of
+        # English sound-alikes (card and cart, sleep and slip)
+        ("card", "cart"),
+        ("dat", "that"),  # a skeleton under VARIANT_MIN letters ("tat") never meets Latin words
+        ("biriya", "biryani"),  # a skeleton matches Latin words whole, never as a prefix ("biri")
+        ("इन", "biryani"),  # a short word in script does not fan out over English ("in")
+    ],
+)
 def test_variants_keep_precision(variants, query, not_wanted):
     assert not_wanted not in hit_ids(variants, query)
 
 
 def test_a_refresh_replaces_the_page_words(variants):
     import os
+
     idx = index(variants)
     assert "biryani" in semantic._phonetic(idx, "biriyani")
     p = variants / "notes" / "biryani.md"
@@ -176,8 +217,12 @@ def test_without_the_arm_the_romanised_query_finds_nothing(mixed, monkeypatch):
 def test_english_rankings_are_unchanged(root, mixed, monkeypatch, embed):
     idx = index(root)
     got = {q: semantic.recall(idx, q, embed and embed()) for q in ENGLISH}
-    assert idx.db.execute("SELECT count(*) FROM phon WHERE phon MATCH '{names body} : "
-                          "barat OR biriani'").fetchone()[0] == 2  # the arm has script pages
+    assert (
+        idx.db.execute(
+            "SELECT count(*) FROM phon WHERE phon MATCH '{names body} : barat OR biriani'"
+        ).fetchone()[0]
+        == 2
+    )  # the arm has script pages
     monkeypatch.setattr(semantic, "_phonetic", lambda index, query: {})
     assert got == {q: semantic.recall(idx, q, embed and embed()) for q in ENGLISH}
 
@@ -187,13 +232,16 @@ def test_english_only_vault_has_no_script_skeletons(tmp_path):
     shutil.copytree(FIXTURE, r)
     english(r)
     idx = index(r)
-    assert idx.db.execute("SELECT count(*) FROM phon WHERE names != '' OR body != ''"
-                          ).fetchone()[0] == 0
+    assert (
+        idx.db.execute("SELECT count(*) FROM phon WHERE names != '' OR body != ''").fetchone()[0]
+        == 0
+    )
     assert semantic._phonetic(idx, "two pointers") == {}
 
 
 def test_a_refresh_replaces_the_page_skeleton(mixed):
     import os
+
     idx = index(mixed)
     p = mixed / "notes" / "itihas.md"
     p.write_text('---\ntitle: "दिल्ली"\n---\nदिल्ली की सर्दी\n', encoding="utf-8")
@@ -209,19 +257,24 @@ def test_a_refresh_replaces_the_page_skeleton(mixed):
 def test_recall_explain_traces_the_reading_and_the_phonetic_arm(mixed, monkeypatch):
     from keepfold import recall_log
 
-    run = CliRunner().invoke(app, ["recall", "bharat ka itihas", "--hops", "0", "--explain",
-                                   "--vault", str(mixed)])
+    run = CliRunner().invoke(
+        app, ["recall", "bharat ka itihas", "--hops", "0", "--explain", "--vault", str(mixed)]
+    )
     assert run.exit_code == 0, run.output
     out = run.output
-    assert 'read as: topic "bharat ka itihas"; range none; order none; services none; ' \
-           "intent search" in out
+    assert (
+        'read as: topic "bharat ka itihas"; range none; order none; services none; '
+        "intent search" in out
+    )
     assert "arms: cosine x0 (no model), BM25 x1, phonetic BM25 x0.6\n" in out
-    line = out.splitlines()[out.splitlines().index(next(
-        s for s in out.splitlines() if "itihas — " in s)) + 1]
+    line = out.splitlines()[
+        out.splitlines().index(next(s for s in out.splitlines() if "itihas — " in s)) + 1
+    ]
     assert "cos -  kw 0.000  ph 1.000  fused 0.600" in line
     assert recall_log.rows(Vault(mixed)) == []
-    run = CliRunner().invoke(app, ["recall", "what did I watch on youtube last week",
-                                   "--explain", "--vault", str(mixed)])
+    run = CliRunner().invoke(
+        app, ["recall", "what did I watch on youtube last week", "--explain", "--vault", str(mixed)]
+    )
     assert run.exit_code == 0, run.output
     assert "services YouTube; intent list" in run.output and "Searched: YouTube, " in run.output
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
@@ -229,31 +282,47 @@ def test_recall_explain_traces_the_reading_and_the_phonetic_arm(mixed, monkeypat
     assert "cosine x0.7, BM25 x0.3, phonetic BM25 x0.18\n" in run.output
     # SEARCH4b: bge-small is English-only, so a question in script ranks by its words alone
     run = CliRunner().invoke(app, ["recall", "भारत", "--explain", "--vault", str(mixed)])
-    assert "cosine x0 (an English model; the question is not in Latin script), BM25 x1, " \
-           "phonetic BM25 x0.6\n" in run.output
+    assert (
+        "cosine x0 (an English model; the question is not in Latin script), BM25 x1, "
+        "phonetic BM25 x0.6\n" in run.output
+    )
 
 
 @pytest.fixture
 def loans(root):
     for name, title, body in (
-            ("radio-hi", "रेडियो", "सुबह रेडियो सुना।"), ("radio-ml", "റേഡിയോ", "റേഡിയോ കേട്ടു."),
-            ("bus-hi", "बस", "कल बस छूट गई।"), ("phone-hi", "फ़ोन", "नया फोन लिया।"),
-            ("phone-ml", "ഫോൺ", "പുതിയ ഫോൺ വാങ്ങി."), ("cam-ml", "ക്യാമറ", "ക്യാമറ ടെസ്റ്റ്."),
-            ("other", "रेडार", "रेडार का काम।"), ("series-ml", "കായൽ കഥ സീരീസ്", "ഒന്നാം ഭാഗം."),
-            ("algo-ml", "അൽഗോരിതം", "ഗ്രാഫ് പാഠം.")):
+        ("radio-hi", "रेडियो", "सुबह रेडियो सुना।"),
+        ("radio-ml", "റേഡിയോ", "റേഡിയോ കേട്ടു."),
+        ("bus-hi", "बस", "कल बस छूट गई।"),
+        ("phone-hi", "फ़ोन", "नया फोन लिया।"),
+        ("phone-ml", "ഫോൺ", "പുതിയ ഫോൺ വാങ്ങി."),
+        ("cam-ml", "ക്യാമറ", "ക്യാമറ ടെസ്റ്റ്."),
+        ("other", "रेडार", "रेडार का काम।"),
+        ("series-ml", "കായൽ കഥ സീരീസ്", "ഒന്നാം ഭാഗം."),
+        ("algo-ml", "അൽഗോരിതം", "ഗ്രാഫ് പാഠം."),
+    ):
         note(root, f"notes/{name}.md", f'title: "{title}"\n', f"# {title}\n\n{body}")
     return root
 
 
-@pytest.mark.parametrize("query, want", [
-    ("radio", {"radio-hi", "radio-ml"}), ("रेडियो", {"radio-hi", "radio-ml"}),
-    ("റേഡിയോ", {"radio-hi", "radio-ml"}), ("phone", {"phone-hi", "phone-ml"}),
-    ("फोन", {"phone-hi", "phone-ml"}), ("bus", {"bus-hi"}), ("camera", {"cam-ml"}),
-    ("bas", {"bus-hi"}),  # the romanised Hindi word still finds it
-    ("series", {"series-ml"}), ("सीरीज़", {"series-ml"}),
-    # and the fixture's English "dsa" page, which says "algorithm": a script question finds it
-    ("algorithm", {"algo-ml", "dsa"}), ("एल्गोरिदम", {"algo-ml", "dsa"}),
-])
+@pytest.mark.parametrize(
+    "query, want",
+    [
+        ("radio", {"radio-hi", "radio-ml"}),
+        ("रेडियो", {"radio-hi", "radio-ml"}),
+        ("റേഡിയോ", {"radio-hi", "radio-ml"}),
+        ("phone", {"phone-hi", "phone-ml"}),
+        ("फोन", {"phone-hi", "phone-ml"}),
+        ("bus", {"bus-hi"}),
+        ("camera", {"cam-ml"}),
+        ("bas", {"bus-hi"}),  # the romanised Hindi word still finds it
+        ("series", {"series-ml"}),
+        ("सीरीज़", {"series-ml"}),
+        # and the fixture's English "dsa" page, which says "algorithm": a script question finds it
+        ("algorithm", {"algo-ml", "dsa"}),
+        ("एल्गोरिदम", {"algo-ml", "dsa"}),
+    ],
+)
 def test_listed_loanwords_meet_in_both_scripts(loans, query, want):
     assert hit_ids(loans, query) == want
 

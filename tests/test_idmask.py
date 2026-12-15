@@ -14,15 +14,28 @@ from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 
-D = [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 3, 4, 0, 6, 7, 8, 9, 5],
-     [2, 3, 4, 0, 1, 7, 8, 9, 5, 6], [3, 4, 0, 1, 2, 8, 9, 5, 6, 7],
-     [4, 0, 1, 2, 3, 9, 5, 6, 7, 8], [5, 9, 8, 7, 6, 0, 4, 3, 2, 1],
-     [6, 5, 9, 8, 7, 1, 0, 4, 3, 2], [7, 6, 5, 9, 8, 2, 1, 0, 4, 3],
-     [8, 7, 6, 5, 9, 3, 2, 1, 0, 4], [9, 8, 7, 6, 5, 4, 3, 2, 1, 0]]
-P = [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 5, 7, 6, 2, 8, 3, 0, 9, 4],
-     [5, 8, 0, 3, 7, 9, 6, 1, 4, 2], [8, 9, 1, 6, 0, 4, 3, 5, 2, 7],
-     [9, 4, 5, 3, 1, 2, 7, 6, 8, 0], [4, 2, 8, 6, 5, 7, 3, 9, 0, 1],
-     [2, 7, 9, 3, 8, 0, 6, 4, 1, 5], [7, 0, 4, 6, 9, 1, 3, 2, 5, 8]]
+D = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+    [1, 2, 3, 4, 0, 6, 7, 8, 9, 5],
+    [2, 3, 4, 0, 1, 7, 8, 9, 5, 6],
+    [3, 4, 0, 1, 2, 8, 9, 5, 6, 7],
+    [4, 0, 1, 2, 3, 9, 5, 6, 7, 8],
+    [5, 9, 8, 7, 6, 0, 4, 3, 2, 1],
+    [6, 5, 9, 8, 7, 1, 0, 4, 3, 2],
+    [7, 6, 5, 9, 8, 2, 1, 0, 4, 3],
+    [8, 7, 6, 5, 9, 3, 2, 1, 0, 4],
+    [9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
+]
+P = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+    [1, 5, 7, 6, 2, 8, 3, 0, 9, 4],
+    [5, 8, 0, 3, 7, 9, 6, 1, 4, 2],
+    [8, 9, 1, 6, 0, 4, 3, 5, 2, 7],
+    [9, 4, 5, 3, 1, 2, 7, 6, 8, 0],
+    [4, 2, 8, 6, 5, 7, 3, 9, 0, 1],
+    [2, 7, 9, 3, 8, 0, 6, 4, 1, 5],
+    [7, 0, 4, 6, 9, 1, 3, 2, 5, 8],
+]
 INV = [0, 4, 3, 2, 1, 5, 6, 7, 8, 9]
 
 
@@ -42,7 +55,7 @@ PASSPORT = "[passport number hidden from cloud apps]"
 
 
 def spaced(n: str, sep: str = " ") -> str:
-    return sep.join(n[i:i + 4] for i in range(0, len(n), 4))
+    return sep.join(n[i : i + 4] for i in range(0, len(n), 4))
 
 
 def test_generator_matches_the_module():
@@ -60,12 +73,19 @@ def test_aadhaar_in_hindi_and_malayalam():
     assert idmask.mask(f"എന്റെ ആധാർ നമ്പർ {AADHAAR} ആണ്") == f"എന്റെ ആധാർ നമ്പർ {NOTE} ആണ്"
 
 
-@pytest.mark.parametrize("text", [
-    BAD, spaced(BAD),  # fails Verhoeff
-    with_check("13456789012"), with_check("03456789012"),  # first digit 0 or 1
-    "9" + AADHAAR, AADHAAR + "7", "1234 " + spaced(AADHAAR),  # inside a longer run
-    spaced(AADHAAR) + " 5678",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        BAD,
+        spaced(BAD),  # fails Verhoeff
+        with_check("13456789012"),
+        with_check("03456789012"),  # first digit 0 or 1
+        "9" + AADHAAR,
+        AADHAAR + "7",
+        "1234 " + spaced(AADHAAR),  # inside a longer run
+        spaced(AADHAAR) + " 5678",
+    ],
+)
 def test_aadhaar_left_alone(text):
     # a longer run is no Aadhaar (13 to 19 digits may still be a card, by Luhn)
     assert "Aadhaar" not in idmask.mask(f"x {text} y", ("aadhaar",))
@@ -84,33 +104,55 @@ def test_passport_needs_the_word_before_it():
     assert idmask.mask("PASSPORT K1234567") == f"PASSPORT {PASSPORT}"
     assert idmask.mask("मेरा पासपोर्ट नंबर K1234567 है") == f"मेरा पासपोर्ट नंबर {PASSPORT} है"
     assert idmask.mask("എന്റെ പാസ്പോർട്ട് നമ്പർ K1234567") == f"എന്റെ പാസ്പോർട്ട് നമ്പർ {PASSPORT}"
-    for text in ("Order K1234567 shipped",
-                 "passport" + " filler words" * 4 + " K1234567",  # over 40 characters away
-                 "passport Q1234567", "passport K0234567", "passport K1234560"):
+    for text in (
+        "Order K1234567 shipped",
+        "passport" + " filler words" * 4 + " K1234567",  # over 40 characters away
+        "passport Q1234567",
+        "passport K0234567",
+        "passport K1234560",
+    ):
         assert idmask.mask(text) == text
 
 
-@pytest.mark.parametrize("card,end", [("4111 1111 1111 1111", "1111"),
-                                      ("5500 0000 0000 0004", "0004"),
-                                      ("4111111111111111", "1111"),
-                                      ("5500-0000-0000-0004", "0004"),
-                                      ("3782 822463 10005", "0005")])
+@pytest.mark.parametrize(
+    "card,end",
+    [
+        ("4111 1111 1111 1111", "1111"),
+        ("5500 0000 0000 0004", "0004"),
+        ("4111111111111111", "1111"),
+        ("5500-0000-0000-0004", "0004"),
+        ("3782 822463 10005", "0005"),
+    ],
+)
 def test_cards(card, end):
-    assert idmask.mask(f"card {card} expires") == \
-        f"card [card ending {end}, hidden from cloud apps] expires"
+    assert (
+        idmask.mask(f"card {card} expires")
+        == f"card [card ending {end}, hidden from cloud apps] expires"
+    )
 
 
-@pytest.mark.parametrize("text", [
-    "4111 1111 1111 1112",  # fails Luhn
-    "41111111111111111111111",  # longer than 19 digits
-    "call +91 98765 43210", "9876543210", "+919876543210", "+91-98765-43210",
-    "2026-12-03", "03/12/2026", "2026-12-03T10:00:00Z", "in 2024 and 2025",
-    "₹1,20,000", "Rs. 45000.50", "$12,345,678.90",
-    "01J" + AADHAAR + "ABCDEFGHJKM",  # a ULID
-    "01JE5ZK3X0Y8RQ2T7M4N6P9B1C",
-    "123e4567-e89b-12d3-a456-" + AADHAAR,  # a UUID whose last group is 12 digits
-    "550e8400-e29b-41d4-a716-446655440000",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "4111 1111 1111 1112",  # fails Luhn
+        "41111111111111111111111",  # longer than 19 digits
+        "call +91 98765 43210",
+        "9876543210",
+        "+919876543210",
+        "+91-98765-43210",
+        "2026-12-03",
+        "03/12/2026",
+        "2026-12-03T10:00:00Z",
+        "in 2024 and 2025",
+        "₹1,20,000",
+        "Rs. 45000.50",
+        "$12,345,678.90",
+        "01J" + AADHAAR + "ABCDEFGHJKM",  # a ULID
+        "01JE5ZK3X0Y8RQ2T7M4N6P9B1C",
+        "123e4567-e89b-12d3-a456-" + AADHAAR,  # a UUID whose last group is 12 digits
+        "550e8400-e29b-41d4-a716-446655440000",
+    ],
+)
 def test_left_untouched(text):
     assert idmask.mask(text) == text
 
@@ -138,15 +180,15 @@ def test_active_reads_the_switch():
     assert idmask.active({}) == idmask.TYPES
     assert idmask.active({"privacy": "bad"}) == idmask.TYPES
     assert idmask.active({"privacy": {"hide_ids": False}}) == ()
-    assert idmask.active({"privacy": {"hide_id_types": ["PAN", "card", "nope"]}}) == \
-        ("pan", "card")
+    assert idmask.active({"privacy": {"hide_id_types": ["PAN", "card", "nope"]}}) == ("pan", "card")
     assert idmask.active() == idmask.TYPES  # the temp home has no config: on by default
 
 
 def page(root):
     p = root / "concepts/two-pointers.md"
-    p.write_text(p.read_text(encoding="utf-8") + f"\nMy Aadhaar is {spaced(AADHAAR)}.\n",
-                 encoding="utf-8")
+    p.write_text(
+        p.read_text(encoding="utf-8") + f"\nMy Aadhaar is {spaced(AADHAAR)}.\n", encoding="utf-8"
+    )
 
 
 def read_text(out) -> str:
@@ -198,13 +240,20 @@ def prefs(root):
     (root / "me/preferences.md").write_text(
         "# Preferences\n\n## Learning\n"
         f"- DBMS: tables first, then SQL; my Aadhaar {spaced(AADHAAR)} is on the form.\n",
-        encoding="utf-8")
+        encoding="utf-8",
+    )
 
 
 def hook(root, monkeypatch, sid):
     monkeypatch.setenv("KEEPFOLD_VAULT", str(root))
-    raw = json.dumps({"session_id": sid, "cwd": str(root.parent), "prompt":
-                      "Revise DBMS normalisation", "hook_event_name": "UserPromptSubmit"})
+    raw = json.dumps(
+        {
+            "session_id": sid,
+            "cwd": str(root.parent),
+            "prompt": "Revise DBMS normalisation",
+            "hook_event_name": "UserPromptSubmit",
+        }
+    )
     return json.loads(prime_hook.run(raw))["hookSpecificOutput"]["additionalContext"]
 
 

@@ -84,14 +84,17 @@ def busy(vault: Vault, wait: float | None = None):
 
 def held(fn):
     """Run `fn(vault, ...)` under the browse-wide lock."""
+
     @functools.wraps(fn)
     def wrapper(vault: Vault, *a, **kw):
         with busy(vault):
             return fn(vault, *a, **kw)
+
     return wrapper
 
 
 # ---- sites and ids ------------------------------------------------------------------------
+
 
 def site_of(host: str, path: str = "/") -> str:
     """The website a host belongs to: its registrable domain ("en.m.wikipedia.org" ->
@@ -102,7 +105,7 @@ def site_of(host: str, path: str = "/") -> str:
         return h
     for p in ("www.", "m.", "mobile."):
         if h.startswith(p) and h.count(".") > 1:
-            h = h[len(p):]
+            h = h[len(p) :]
     if h == "medium.com":
         seg = path.strip("/").split("/")[0].lower()
         return f"medium.com/{seg}" if re.fullmatch(r"@[a-z0-9._-]{1,60}", seg) else h
@@ -112,8 +115,7 @@ def site_of(host: str, path: str = "/") -> str:
     if h in lists.SITE_HOSTS or h in lists.WEBMAIL_HOSTS:
         return h
     labels = h.split(".")
-    n = 3 if len(labels) > 2 and len(labels[-1]) == 2 and labels[-2] in lists.SECOND_LEVEL \
-        else 2
+    n = 3 if len(labels) > 2 and len(labels[-1]) == 2 and labels[-2] in lists.SECOND_LEVEL else 2
     return ".".join(labels[-n:])
 
 
@@ -167,10 +169,11 @@ def _split(key: str) -> tuple[str, str, bool]:
 
 # ---- state --------------------------------------------------------------------------------
 
+
 def _load(vault: Vault, rel: str) -> dict:
     try:
         d = json.loads((vault.root / rel).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return {}
     return d if isinstance(d, dict) else {}
 
@@ -182,8 +185,9 @@ def _save(vault: Vault, rel: str, data: dict) -> None:
         vault.write_text(p, text)
 
 
-def load_days(vault: Vault, only_days: set[str] | None = None,
-              only_sites: set[str] | None = None) -> tuple[dict, str | None]:
+def load_days(
+    vault: Vault, only_days: set[str] | None = None, only_sites: set[str] | None = None
+) -> tuple[dict, str | None]:
     """The per-day counts {day: {key: counts}}: all of them, those of the days `only_days` or
     of the sites `only_sites`, from the browsing store ({} without one); and None (a torn
     site-days.json is set aside by `legacy.migrate` now, never here)."""
@@ -235,18 +239,26 @@ def _key_site(key: str) -> str:
 def _lean(a: dict) -> dict:
     """What `lean_days` keeps of a key's counts: its visits, visits per browser ("w") and its
     page URLs' hosts ("h", in place of the page map "p": all `_sides` reads of it)."""
-    return {**{f: a[f] for f in ("n", "w") if f in a},
-            **({"h": sorted({url_host(u) for u in _urls(a["p"])})} if a.get("p") else {})}
+    return {
+        **{f: a[f] for f in ("n", "w") if f in a},
+        **({"h": sorted({url_host(u) for u in _urls(a["p"])})} if a.get("p") else {}),
+    }
 
 
 def _rows(days: dict) -> list:
     """The store rows (day, key, site, lean, counts) of `days`; a malformed day or entry is
     left out (`record` drops it too)."""
+
     def dump(x):
         return json.dumps(x, ensure_ascii=False, separators=(",", ":"))
-    return [(d, k, _key_site(k), dump(_lean(a)), dump(a))
-            for d, keys in days.items() if isinstance(keys, dict)
-            for k, a in keys.items() if isinstance(k, str) and isinstance(a, dict)]
+
+    return [
+        (d, k, _key_site(k), dump(_lean(a)), dump(a))
+        for d, keys in days.items()
+        if isinstance(keys, dict)
+        for k, a in keys.items()
+        if isinstance(k, str) and isinstance(a, dict)
+    ]
 
 
 def _put_days(vault: Vault, days: dict, checkpoint: bool = False) -> None:
@@ -334,14 +346,26 @@ def load_verdicts(vault: Vault) -> dict[str, str]:
 
 def load_cache(vault: Vault) -> dict:
     c = _load(vault, CACHE)
-    return {"llm": c.get("llm") if isinstance(c.get("llm"), dict) else {},
-            "hashes": c.get("hashes") if isinstance(c.get("hashes"), dict) else {}}
+    return {
+        "llm": c.get("llm") if isinstance(c.get("llm"), dict) else {},
+        "hashes": c.get("hashes") if isinstance(c.get("hashes"), dict) else {},
+    }
 
 
 # ---- recording ----------------------------------------------------------------------------
 
-def record(vault: Vault, items: list, where: dict, settings: Settings, tz, start: str,
-           held: set[str] | None, days: dict | None = None, save: bool = True) -> dict:
+
+def record(
+    vault: Vault,
+    items: list,
+    where: dict,
+    settings: Settings,
+    tz,
+    start: str,
+    held: set[str] | None,
+    days: dict | None = None,
+    save: bool = True,
+) -> dict:
     """Replace the counts of every day from `start` on that a source still holds (`held`;
     None: every day) with those of `items`; a day no source holds (forgotten by the browser,
     or from Takeout only) keeps its counts, and save (`save_days`; with `save` False the
@@ -379,8 +403,11 @@ def record(vault: Vault, items: list, where: dict, settings: Settings, tz, start
             a["s"] += round(it.secs)
             p = a.setdefault("p", {}).setdefault(k.url, ["", 0, 0])
             p[0], p[1], p[2] = k.title or p[0], p[1] + 1, p[2] + round(it.secs)
-            if last and _split(last[2])[0] != site and \
-                    0 <= (it.start - last[0]).total_seconds() <= LED_S:
+            if (
+                last
+                and _split(last[2])[0] != site
+                and 0 <= (it.start - last[0]).total_seconds() <= LED_S
+            ):
                 r = a.setdefault("r", {}).setdefault(last[2], {})
                 r[last[1]] = r.get(last[1], 0) + 1
                 last = None  # one search leads to one site
@@ -388,8 +415,7 @@ def record(vault: Vault, items: list, where: dict, settings: Settings, tz, start
         if w and w[0] == "hub":
             t = a.setdefault("t", {})
             t[w[1]] = t.get(w[1], 0) + 1
-        if end is None or (it.start - end).total_seconds() >= SESSION_GAP or \
-                not sessions[it.day]:
+        if end is None or (it.start - end).total_seconds() >= SESSION_GAP or not sessions[it.day]:
             sessions[it.day].append([])
         sessions[it.day][-1].append(key)
         end = it.start if end is None or it.start > end else end
@@ -417,6 +443,7 @@ def save_days(vault: Vault, days: dict, settings: Settings) -> None:
 
 
 # ---- the pages ----------------------------------------------------------------------------
+
 
 @dataclass
 class Page:
@@ -468,9 +495,12 @@ def _sides(settings: Settings, llm: dict, days: dict):
 
     def host_side(host: str) -> bool | None:
         if host not in hosts:
-            hosts[host] = None if privacy.in_domains(host, settings.deny) or (
-                settings.allow and not privacy.in_domains(host, settings.allow)) \
+            hosts[host] = (
+                None
+                if privacy.in_domains(host, settings.deny)
+                or (settings.allow and not privacy.in_domains(host, settings.allow))
                 else privacy.in_domains(host, settings.private)
+            )
         return hosts[host]
 
     def where(key: str) -> bool | None:
@@ -478,11 +508,17 @@ def _sides(settings: Settings, llm: dict, days: dict):
         h = host_side(host_of(site))
         # a Don't-save category drops the counts whether the key carries it or only the site's
         # category says so (the local model may file a site under adult after it was stored)
-        if h is None or "skip" in (privacy.audience(cat or None, settings),
-                                   privacy.audience(scat(site), settings)):
+        if h is None or "skip" in (
+            privacy.audience(cat or None, settings),
+            privacy.audience(scat(site), settings),
+        ):
             return None
-        return (pd or h or privacy.audience(cat or None, settings) == "local"
-                or privacy.audience(scat(site), settings) != "cloud")
+        return (
+            pd
+            or h
+            or privacy.audience(cat or None, settings) == "local"
+            or privacy.audience(scat(site), settings) != "cloud"
+        )
 
     def side(day: str, key: str) -> bool | None:
         if key not in keys:
@@ -511,8 +547,7 @@ def _deep(settings: Settings, key: str) -> bool:
     site's host or a subdomain of it (`record`), so it can only decide differently from the
     site when a listed domain is a strict subdomain of the site; else they are left unread."""
     host = host_of(_split(key)[0])
-    return any(d.endswith("." + host) for d in (*settings.deny, *settings.allow,
-                                                *settings.private))
+    return any(d.endswith("." + host) for d in (*settings.deny, *settings.allow, *settings.private))
 
 
 def _shown(settings: Settings, verdicts: dict[str, str]):
@@ -525,16 +560,23 @@ def _shown(settings: Settings, verdicts: dict[str, str]):
         if (text, search) not in seen:
             cat = privacy.category("", "/", text)[0]
             v = verdicts.get(privacy.text_key(text))
-            seen[(text, search)] = ((cat is None or privacy.audience(cat, settings) == "cloud")
-                                    and v not in lists.CATEGORIES
-                                    and (not search or v == "ordinary"))
+            seen[(text, search)] = (
+                (cat is None or privacy.audience(cat, settings) == "cloud")
+                and v not in lists.CATEGORIES
+                and (not search or v == "ordinary")
+            )
         return seen[(text, search)]
+
     return shown
 
 
-def pages(vault: Vault, settings: Settings, days: dict | None = None,
-          llm: dict | None = None, verdicts: dict | None = None
-          ) -> dict[tuple[str, bool], Page]:
+def pages(
+    vault: Vault,
+    settings: Settings,
+    days: dict | None = None,
+    llm: dict | None = None,
+    verdicts: dict | None = None,
+) -> dict[tuple[str, bool], Page]:
     """Every site page as the settings of now decide it: {(site, hidden): Page}. A visible
     page holds only the titles and search terms `_shown` allows."""
     days = load_days(vault)[0] if days is None else days
@@ -599,6 +641,7 @@ def pages(vault: Vault, settings: Settings, days: dict | None = None,
 
 def _fm(fields: dict, body: str) -> str:
     """Frontmatter for flat str/int/bool fields (ruamel took 5 ms a page), then the body."""
+
     def val(v):
         if isinstance(v, bool):
             return "true" if v else "false"
@@ -634,35 +677,58 @@ def _page_text(p: Page, ids: dict[str, Page], llm: dict, tz) -> tuple[str, str]:
     """(relative path, text) of one site page."""
     entry = (llm.get(p.site) or {}).get("h" if p.hidden else "v")
     up = HIDDEN_INDEX_ID if p.hidden else INDEX_ID
-    fields = {"id": p.id, "title": p.site, "kind": "browse", "host": p.site,
-              "category": p.category, "visits": p.visits, "first_seen": _day(p.first, tz),
-              "last_seen": _day(p.last, tz)}
+    fields = {
+        "id": p.id,
+        "title": p.site,
+        "kind": "browse",
+        "host": p.site,
+        "category": p.category,
+        "visits": p.visits,
+        "first_seen": _day(p.first, tz),
+        "last_seen": _day(p.last, tz),
+    }
     if p.hidden:
         fields["private"] = True
     out = [f"# {p.site}", "", f"Up: [[{up}]]", ""]
     if desc := _valid_desc(entry, p):
         out += [esc(desc, 200), ""]
-    out += [f"Category: {p.category} · {p.visits} visit{'s' if p.visits != 1 else ''} · "
-            f"{_dur(p.secs)} · first seen {fields['first_seen']} · last seen "
-            f"{fields['last_seen']}"]
+    out += [
+        f"Category: {p.category} · {p.visits} visit{'s' if p.visits != 1 else ''} · "
+        f"{_dur(p.secs)} · first seen {fields['first_seen']} · last seen "
+        f"{fields['last_seen']}"
+    ]
     hubs = Counter(p.hubs)
     for hub in (entry or {}).get("topics") or []:
         hubs.setdefault(hub, 0)
     if hubs:
-        out += ["", "## Topics", *[f"- [[{h}]]" + (f" · {n} visits" if n else "")
-                                   for h, n in sorted(hubs.items(), key=lambda x: (-x[1], x[0]))]]
+        out += [
+            "",
+            "## Topics",
+            *[
+                f"- [[{h}]]" + (f" · {n} visits" if n else "")
+                for h, n in sorted(hubs.items(), key=lambda x: (-x[1], x[0]))
+            ],
+        ]
     rows = sorted(p.pages.items(), key=lambda x: (-x[1][1], -x[1][2], x[0]))
     if rows:
         out += ["", "## Top pages"]
         for url, (t, n, s) in rows[:TOP_PAGES]:
-            out.append(f"- {esc(t) or esc(urlsplit(url).path, 80) or '/'} · {n} visit"
-                       f"{'s' if n != 1 else ''} · {_dur(s)}")
+            out.append(
+                f"- {esc(t) or esc(urlsplit(url).path, 80) or '/'} · {n} visit"
+                f"{'s' if n != 1 else ''} · {_dur(s)}"
+            )
         if len(rows) > TOP_PAGES:
             out.append(f"- and {len(rows) - TOP_PAGES} more")
     for head, c in (("## Searches that led here", p.led), ("## Searches on this site", p.here)):
         if c:
-            out += ["", head, *[f"- {esc(t)} · {n}" for t, n in
-                                sorted(c.items(), key=lambda x: (-x[1], x[0]))[:TOP_SEARCHES]]]
+            out += [
+                "",
+                head,
+                *[
+                    f"- {esc(t)} · {n}"
+                    for t, n in sorted(c.items(), key=lambda x: (-x[1], x[0]))[:TOP_SEARCHES]
+                ],
+            ]
     rel: list[str] = []
     for s in (entry or {}).get("related") or []:  # the LLM's first, then visited together
         for pid in (page_id(s, False), page_id(s, True)):
@@ -680,8 +746,7 @@ def _page_text(p: Page, ids: dict[str, Page], llm: dict, tz) -> tuple[str, str]:
 
 def _index_text(shown: list[Page], hidden_index: bool) -> str:
     pid = HIDDEN_INDEX_ID if hidden_index else INDEX_ID
-    fields = {"id": pid, "title": "Sites (private)" if hidden_index else "Sites",
-              "kind": "browse"}
+    fields = {"id": pid, "title": "Sites (private)" if hidden_index else "Sites", "kind": "browse"}
     if hidden_index:
         fields["private"] = True
     up = HIDDEN_PROFILE_ID if hidden_index else PROFILE_ID
@@ -691,9 +756,15 @@ def _index_text(shown: list[Page], hidden_index: bool) -> str:
         by[p.category].append(p)
     for cat in sorted(by, key=lambda c: (-sum(p.visits for p in by[c]), c)):
         ps = sorted(by[cat], key=lambda p: (-p.visits, p.site))
-        out += ["", f"## {cat}", *[f"- [[{p.id}]] · {p.visits} visits · {_dur(p.secs)}"
-                                   + (" · hidden" if p.hidden and hidden_index else "")
-                                   for p in ps[:PER_CATEGORY]]]
+        out += [
+            "",
+            f"## {cat}",
+            *[
+                f"- [[{p.id}]] · {p.visits} visits · {_dur(p.secs)}"
+                + (" · hidden" if p.hidden and hidden_index else "")
+                for p in ps[:PER_CATEGORY]
+            ],
+        ]
         if len(ps) > PER_CATEGORY:
             out.append(f"- and {len(ps) - PER_CATEGORY} more")
     return _fm(fields, "\n".join(out) + "\n")
@@ -702,19 +773,43 @@ def _index_text(shown: list[Page], hidden_index: bool) -> str:
 def _csv(shown: list[Page], tz, hidden_col: bool) -> str:
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
-    w.writerow(["site", "category", "visits", "minutes", "first_seen", "last_seen", "page",
-                *(["hidden"] if hidden_col else [])])
+    w.writerow(
+        [
+            "site",
+            "category",
+            "visits",
+            "minutes",
+            "first_seen",
+            "last_seen",
+            "page",
+            *(["hidden"] if hidden_col else []),
+        ]
+    )
     for p in sorted(shown, key=lambda p: (-p.visits, p.site, p.hidden)):
-        w.writerow([p.site, p.category, p.visits, round(p.secs / 60), _day(p.first, tz),
-                    _day(p.last, tz), p.id, *([int(p.hidden)] if hidden_col else [])])
+        w.writerow(
+            [
+                p.site,
+                p.category,
+                p.visits,
+                round(p.secs / 60),
+                _day(p.first, tz),
+                _day(p.last, tz),
+                p.id,
+                *([int(p.hidden)] if hidden_col else []),
+            ]
+        )
     return buf.getvalue()
 
 
-def _profile_text(shown: list[Page], hidden_profile: bool, settings: Settings,
-                  linked: bool = True) -> str:
+def _profile_text(
+    shown: list[Page], hidden_profile: bool, settings: Settings, linked: bool = True
+) -> str:
     pid = HIDDEN_PROFILE_ID if hidden_profile else PROFILE_ID
-    fields = {"id": pid, "title": "Browsing profile" + (" (private)" if hidden_profile else ""),
-              "kind": "browse"}
+    fields = {
+        "id": pid,
+        "title": "Browsing profile" + (" (private)" if hidden_profile else ""),
+        "kind": "browse",
+    }
     if hidden_profile:
         fields["private"] = True
     hours, weekdays, months, msecs, hubs = Counter(), Counter(), Counter(), Counter(), Counter()
@@ -731,26 +826,57 @@ def _profile_text(shown: list[Page], hidden_profile: bool, settings: Settings,
         c = cats[p.category]
         c[0], c[1], c[2] = c[0] + p.visits, c[1] + p.secs, c[2] + 1
     total = sum(p.visits for p in shown)
-    out = [f"# {fields['title']}", "",
-           *([f"Up: [[{HIDDEN_INDEX_ID if hidden_profile else INDEX_ID}]]", ""] if linked
-             else []), f"{total} visits to {len(shown)} sites."]
-    out += ["", "## When I browse", "", "### By hour",
-            *[f"- {h:02d}:00 · {hours[h]} visits" for h in range(24) if hours[h]],
-            "", "### By weekday", *[f"- {WEEKDAYS[d]} · {weekdays[d]} visits"
-                                    for d in range(7) if weekdays[d]]]
-    out += ["", "## Top categories", *[
-        f"- {c} · {v} visits · {_dur(s)} · {n} site{'s' if n != 1 else ''}"
-        for c, (v, s, n) in sorted(cats.items(), key=lambda x: (-x[1][0], x[0]))]]
-    out += ["", "## Top sites", *[f"- {f'[[{p.id}]]' if linked else p.site} · {p.category} · "
-                                  f"{p.visits} visits · "
-                                  f"{_dur(p.secs)}" for p in
-                                  sorted(shown, key=lambda p: (-p.visits, p.site))[:TOP_SITES]]]
+    out = [
+        f"# {fields['title']}",
+        "",
+        *([f"Up: [[{HIDDEN_INDEX_ID if hidden_profile else INDEX_ID}]]", ""] if linked else []),
+        f"{total} visits to {len(shown)} sites.",
+    ]
+    out += [
+        "",
+        "## When I browse",
+        "",
+        "### By hour",
+        *[f"- {h:02d}:00 · {hours[h]} visits" for h in range(24) if hours[h]],
+        "",
+        "### By weekday",
+        *[f"- {WEEKDAYS[d]} · {weekdays[d]} visits" for d in range(7) if weekdays[d]],
+    ]
+    out += [
+        "",
+        "## Top categories",
+        *[
+            f"- {c} · {v} visits · {_dur(s)} · {n} site{'s' if n != 1 else ''}"
+            for c, (v, s, n) in sorted(cats.items(), key=lambda x: (-x[1][0], x[0]))
+        ],
+    ]
+    out += [
+        "",
+        "## Top sites",
+        *[
+            f"- {f'[[{p.id}]]' if linked else p.site} · {p.category} · "
+            f"{p.visits} visits · "
+            f"{_dur(p.secs)}"
+            for p in sorted(shown, key=lambda p: (-p.visits, p.site))[:TOP_SITES]
+        ],
+    ]
     if hubs:
-        out += ["", "## Interests", *[f"- [[{h}]] · {n} visits"
-                                      for h, n in sorted(hubs.items(),
-                                                         key=lambda x: (-x[1], x[0]))[:20]]]
-    out += ["", "## Months", *[f"- {mo} · {months[mo]} visits · {_dur(msecs[mo])} · "
-                               f"{len(msites[mo])} sites" for mo in sorted(months, reverse=True)]]
+        out += [
+            "",
+            "## Interests",
+            *[
+                f"- [[{h}]] · {n} visits"
+                for h, n in sorted(hubs.items(), key=lambda x: (-x[1], x[0]))[:20]
+            ],
+        ]
+    out += [
+        "",
+        "## Months",
+        *[
+            f"- {mo} · {months[mo]} visits · {_dur(msecs[mo])} · {len(msites[mo])} sites"
+            for mo in sorted(months, reverse=True)
+        ],
+    ]
     if hidden_profile:
         hide = [c for c in lists.CATEGORIES if c in settings.hidden_from_claude]
         rows = []
@@ -764,14 +890,30 @@ def _profile_text(shown: list[Page], hidden_profile: bool, settings: Settings,
                             terms[t] += n
             if not ps and not terms:
                 continue
-            rows += ["", f"### {c}", f"{sum(p.visits for p in ps)} visits · "
-                     f"{_dur(sum(p.secs for p in ps))} · {len(ps)} sites", "", "Top sites:",
-                     *([f"- [[{p.id}]] · {p.visits} visits · {_dur(p.secs)}" for p in
-                        sorted(ps, key=lambda p: (-p.visits, p.site))[:TOP_SITES]] or ["- none"]),
-                     "", "Top searches:",
-                     *([f"- {esc(t)} · {n}" for t, n in
-                        sorted(terms.items(), key=lambda x: (-x[1], x[0]))[:TOP_SITES]]
-                       or ["- none"])]
+            rows += [
+                "",
+                f"### {c}",
+                f"{sum(p.visits for p in ps)} visits · "
+                f"{_dur(sum(p.secs for p in ps))} · {len(ps)} sites",
+                "",
+                "Top sites:",
+                *(
+                    [
+                        f"- [[{p.id}]] · {p.visits} visits · {_dur(p.secs)}"
+                        for p in sorted(ps, key=lambda p: (-p.visits, p.site))[:TOP_SITES]
+                    ]
+                    or ["- none"]
+                ),
+                "",
+                "Top searches:",
+                *(
+                    [
+                        f"- {esc(t)} · {n}"
+                        for t, n in sorted(terms.items(), key=lambda x: (-x[1], x[0]))[:TOP_SITES]
+                    ]
+                    or ["- none"]
+                ),
+            ]
         if rows:
             out += ["", "## Hidden categories", *rows]
     return _fm(fields, "\n".join(out) + "\n")
@@ -798,17 +940,32 @@ def _ours(path) -> bool:
 def on_disk(vault: Vault) -> list:
     """Every file this module makes that is on disk now."""
     out = [p for d in (SITES_DIR, HIDDEN_SITES_DIR) for p in (vault.root / d).rglob("*.md")]
-    return out + [p for rel in (CSV_PATH, HIDDEN_CSV, f"{DIR}/{PROFILE_ID}.md",
-                                f"{HIDDEN}/{HIDDEN_PROFILE_ID}.md")
-                  if (p := vault.root / rel).is_file()]
+    return out + [
+        p
+        for rel in (
+            CSV_PATH,
+            HIDDEN_CSV,
+            f"{DIR}/{PROFILE_ID}.md",
+            f"{HIDDEN}/{HIDDEN_PROFILE_ID}.md",
+        )
+        if (p := vault.root / rel).is_file()
+    ]
 
 
 WRITE_CHUNK = 200  # about 1 s of pages per lock hold
 PROGRESS_S = 5.0  # a longer write says how far it got (counts only)
 
 
-def write(vault: Vault, settings: Settings, tz=None, *, say=None, days: dict | None = None,
-          bad: str | None = None, only: set[str] | None = None) -> dict:
+def write(
+    vault: Vault,
+    settings: Settings,
+    tz=None,
+    *,
+    say=None,
+    days: dict | None = None,
+    bad: str | None = None,
+    only: set[str] | None = None,
+) -> dict:
     """Write every site page, the indexes, CSVs and profiles that changed, and remove the ones
     no longer made (a site that moved category or side), never a file this module did not
     make. `bad`: the name an unreadable site-days.json was set aside as this run
@@ -863,7 +1020,7 @@ def write(vault: Vault, settings: Settings, tz=None, *, say=None, days: dict | N
     # so every other writer timed out); each file is still written atomically
     for i in range(0, len(items), WRITE_CHUNK):
         with vault.lock():
-            for rel, text in items[i:i + WRITE_CHUNK]:
+            for rel, text in items[i : i + WRITE_CHUNK]:
                 h = hashlib.sha256(text.encode("utf-8")).hexdigest()[:20]
                 path = vault.root / rel
                 if old.get(rel) == h and path.is_file():
@@ -881,8 +1038,10 @@ def write(vault: Vault, settings: Settings, tz=None, *, say=None, days: dict | N
                 new[rel] = h
                 c["written"] += 1
         if time.monotonic() - last >= PROGRESS_S:
-            say(f"sites: {min(i + WRITE_CHUNK, len(items))} of {len(items)} files checked, "
-                f"{c['written']} written")
+            say(
+                f"sites: {min(i + WRITE_CHUNK, len(items))} of {len(items)} files checked, "
+                f"{c['written']} written"
+            )
             last = time.monotonic()
     with vault.lock():
         # reconcile with the disk, not the hashes: a page this run did not make (a site now
@@ -896,21 +1055,35 @@ def write(vault: Vault, settings: Settings, tz=None, *, say=None, days: dict | N
             else:
                 c["not_ours"] += 1
     _save(vault, CACHE, {"llm": cache["llm"], "hashes": new})
-    r = {"sites_visible": len(vis), "sites_hidden": len(every) - len(vis),
-         "sites_written": c["written"], "sites_same": c["same"], "sites_removed": c["removed"],
-         "sites_failed": c["failed"], "sites_not_ours": c["not_ours"],
-         "sites_days_bad": int(bool(bad))}
+    r = {
+        "sites_visible": len(vis),
+        "sites_hidden": len(every) - len(vis),
+        "sites_written": c["written"],
+        "sites_same": c["same"],
+        "sites_removed": c["removed"],
+        "sites_failed": c["failed"],
+        "sites_not_ours": c["not_ours"],
+        "sites_days_bad": int(bool(bad)),
+    }
     if bad:
-        say(f"sites: the site counts file was unreadable and is set aside as {bad}; no site "
-            "page was removed this run")
-    say(f"sites: {r['sites_visible']} visible, {r['sites_hidden']} hidden; written "
+        say(
+            f"sites: the site counts file was unreadable and is set aside as {bad}; no site "
+            "page was removed this run"
+        )
+    say(
+        f"sites: {r['sites_visible']} visible, {r['sites_hidden']} hidden; written "
         f"{r['sites_written']}, unchanged {r['sites_same']}, removed {r['sites_removed']}"
-        + (f"; {r['sites_not_ours']} files not made by Keepfold left alone"
-           if r["sites_not_ours"] else ""))
+        + (
+            f"; {r['sites_not_ours']} files not made by Keepfold left alone"
+            if r["sites_not_ours"]
+            else ""
+        )
+    )
     return r
 
 
 # ---- the local LLM's pass -----------------------------------------------------------------
+
 
 def _hubs(vault: Vault) -> dict[str, str]:
     """{hub title (lowercased): hub id} of the owner's topic hubs."""
@@ -935,8 +1108,9 @@ def _clean(text) -> str | None:
 
 
 @held
-def deepen(vault: Vault, runner, budget, settings: Settings, *, tz=None, say=None,
-           pick=None, fresh=None) -> dict:
+def deepen(
+    vault: Vault, runner, budget, settings: Settings, *, tz=None, say=None, pick=None, fresh=None
+) -> dict:
     """For each site page, most visits first, until `budget` runs out: ask the local LLM once
     for a category (kept only for a site the table and the sensitive rules do not place), a
     one-line description, related sites (from the candidates it was shown) and topic hubs.
@@ -965,10 +1139,17 @@ def deepen(vault: Vault, runner, budget, settings: Settings, *, tz=None, say=Non
         if q.id not in now[2]:
             now[2][q.id] = all(now[1](d, k) is False for d, k in q.src)
         return now[2][q.id]
+
     order = sorted(allp.values(), key=lambda p: (-p.visits, p.site, p.hidden))
-    todo = [p for p in order if p.titles(1) and (
-        _valid_desc(e := (llm.get(p.site) or {}).get("h" if p.hidden else "v"), p) is None
-        or e.get("pv") != DESC_PROMPT)]
+    todo = [
+        p
+        for p in order
+        if p.titles(1)
+        and (
+            _valid_desc(e := (llm.get(p.site) or {}).get("h" if p.hidden else "v"), p) is None
+            or e.get("pv") != DESC_PROMPT
+        )
+    ]
     say(f"deepen: {len(order)} site pages, {len(todo)} to describe")
     c: Counter = Counter()
     for n, p in enumerate(todo):
@@ -984,13 +1165,12 @@ def deepen(vault: Vault, runner, budget, settings: Settings, *, tz=None, say=Non
         cloud = r is not runner
         titles = p.titles(LLM_TITLES)
         pool = [q for q in order if q.site != p.site and (p.hidden or not q.hidden)]
-        near = sorted(pool, key=lambda q: (-p.co.get(q.id, 0), q.category != p.category,
-                                           -q.visits, q.site))
-        cands = list(dict.fromkeys(q.site for q in near if not cloud or shown(q))
-                     )[:LLM_CANDIDATES]
+        near = sorted(
+            pool, key=lambda q: (-p.co.get(q.id, 0), q.category != p.category, -q.visits, q.site)
+        )
+        cands = list(dict.fromkeys(q.site for q in near if not cloud or shown(q)))[:LLM_CANDIDATES]
         # S6: the cloud hears only the hubs this site is linked to, never the owner's list
-        topics = sorted(names[h] for h in p.hubs if h in names) if cloud \
-            else sorted(hubs)[:60]
+        topics = sorted(names[h] for h in p.hubs if h in names) if cloud else sorted(hubs)[:60]
         got = r.site(p.site, titles, list(LABELS), cands, topics, budget=budget)
         entry = llm.setdefault(p.site, {})
         if not isinstance(got, dict):
@@ -1011,24 +1191,41 @@ def deepen(vault: Vault, runner, budget, settings: Settings, *, tz=None, say=Non
             "desc": _clean(got.get("description")) or "",
             "fed": [_h(t) for t in titles],
             "pv": DESC_PROMPT,
-            "related": list(dict.fromkeys(by[x.strip().lower()] for x in rel
-                                          if isinstance(x, str) and x.strip().lower() in by)
-                            )[:3],
-            "topics": list(dict.fromkeys(hubs[x.strip().lower()] for x in tops
-                                         if isinstance(x, str) and x.strip().lower() in hubs))[:3]}
+            "related": list(
+                dict.fromkeys(
+                    by[x.strip().lower()]
+                    for x in rel
+                    if isinstance(x, str) and x.strip().lower() in by
+                )
+            )[:3],
+            "topics": list(
+                dict.fromkeys(
+                    hubs[x.strip().lower()]
+                    for x in tops
+                    if isinstance(x, str) and x.strip().lower() in hubs
+                )
+            )[:3],
+        }
         c["described"] += 1
         if c["asked"] % SAVE_EVERY == 0:
             _save(vault, CACHE, {"llm": llm, "hashes": cache["hashes"]})
             say(f"deepen: {c['asked']} of {len(todo)} asked, {c['described']} described")
     _save(vault, CACHE, {"llm": llm, "hashes": cache["hashes"]})
-    say(f"deepen: {c['described']} described, {c['failed']} unanswered, "
-        f"{c.get('left', 0)} left for next time")
+    say(
+        f"deepen: {c['described']} described, {c['failed']} unanswered, "
+        f"{c.get('left', 0)} left for next time"
+    )
     s = fresh() if fresh else settings
     # a site the model filed under a Don't-save category after it was stored leaves every
     # store now (the private day pages too), not at the next settings change; any such entry
     # counts, so a pass stopped after saving the category is caught by the next one
-    skip = frozenset(cat for site, e in llm.items() if isinstance(e, dict) and e.get("category")
-                     and privacy.audience(cat := site_category(site, llm), s) == "skip")
+    skip = frozenset(
+        cat
+        for site, e in llm.items()
+        if isinstance(e, dict)
+        and e.get("category")
+        and privacy.audience(cat := site_category(site, llm), s) == "skip"
+    )
     gone: Counter = Counter()
     if skip:
         from keepfold.browse import forget  # forget imports this module
@@ -1042,9 +1239,15 @@ def deepen(vault: Vault, runner, budget, settings: Settings, *, tz=None, say=Non
 
         build.write_index(vault, visible=s.visible_to_claude)
         gone.update(forget.prune_vectors(vault))
-    return {"asked": c["asked"], "described": c["described"], "failed": c["failed"],
-            "left": c.get("left", 0), "no_runner": c["no_runner"], **r,
-            **{f"purged_{k}": n for k, n in gone.items()}}
+    return {
+        "asked": c["asked"],
+        "described": c["described"],
+        "failed": c["failed"],
+        "left": c.get("left", 0),
+        "no_runner": c["no_runner"],
+        **r,
+        **{f"purged_{k}": n for k, n in gone.items()},
+    }
 
 
 def update_vectors(vault: Vault, say=None, background: bool = False) -> dict | None:
@@ -1065,17 +1268,24 @@ def update_vectors(vault: Vault, say=None, background: bool = False) -> dict | N
         else:
             out = vectors.update(vault, progress=say, budget=VECTOR_BUDGET_S, gate=titles.idle)
     except Exception as e:
-        say("private browse search not updated: "
-            + (str(e) if isinstance(e, VaultError) else type(e).__name__))
+        say(
+            "private browse search not updated: "
+            + (str(e) if isinstance(e, VaultError) else type(e).__name__)
+        )
         return None
     try:  # the visit items (keepfold.browse.items): the same run, budget and idle gate
         from keepfold.browse import items, titles
 
-        got = items.update_vectors(vault, say, *((VECTOR_BUDGET_S, titles.idle)
-                                                 if background else ()))
-        say(f"visit search: {got['embedded']} of {got['items']} items embedded"
-            + (f", {got['left']} left for the next run" if got.get("left") else ""))
+        got = items.update_vectors(
+            vault, say, *((VECTOR_BUDGET_S, titles.idle) if background else ())
+        )
+        say(
+            f"visit search: {got['embedded']} of {got['items']} items embedded"
+            + (f", {got['left']} left for the next run" if got.get("left") else "")
+        )
     except Exception as e:
-        say("visit search not updated: "
-            + (str(e) if isinstance(e, VaultError) else type(e).__name__))
+        say(
+            "visit search not updated: "
+            + (str(e) if isinstance(e, VaultError) else type(e).__name__)
+        )
     return out

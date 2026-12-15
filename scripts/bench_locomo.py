@@ -61,8 +61,7 @@ from keepfold.vault import Vault  # noqa: E402
 URL = "https://raw.githubusercontent.com/snap-research/locomo/main/data/locomo10.json"
 DIR = lme.ROOT / ".bench" / "locomo"  # git-ignored, as the other bench data
 LIMIT = 10
-CATEGORIES = {1: "multi-hop", 2: "temporal", 3: "open-domain", 4: "single-hop",
-              5: "adversarial"}
+CATEGORIES = {1: "multi-hop", 2: "temporal", 3: "open-domain", 4: "single-hop", 5: "adversarial"}
 HEADLINE = "categories 1-4"
 METRICS = ("R@5", "R@10", "R_all@5", "R_all@10")
 NOTE = "retrieval only (session-level evidence recall), no reader or judge"
@@ -83,29 +82,35 @@ def sessions_of(conv: dict) -> list[tuple[int, datetime, list[dict]]]:
 
 def said(turn: dict) -> str:
     text = f"{turn['speaker']}: {turn.get('text', '')}"
-    return text + (f" (shares a photo: {turn['blip_caption']})" if turn.get("blip_caption")
-                   else "")
+    return text + (f" (shares a photo: {turn['blip_caption']})" if turn.get("blip_caption") else "")
 
 
 def haystack(conv: dict) -> dict:
     """The conversation as bench_longmemeval.py's question shape, a session a chat."""
     sid, ss = conv["sample_id"], sessions_of(conv)
-    return {"haystack_session_ids": [f"{sid}_s{n}" for n, _, _ in ss],
-            # lme.when reads the first 10 and the last 5 characters
-            "haystack_dates": [f"{t:%Y/%m/%d} (-) {t:%H:%M}" for _, t, _ in ss],
-            "haystack_sessions": [[{"role": "user", "content": said(x)} for x in turns]
-                                  for _, _, turns in ss]}
+    return {
+        "haystack_session_ids": [f"{sid}_s{n}" for n, _, _ in ss],
+        # lme.when reads the first 10 and the last 5 characters
+        "haystack_dates": [f"{t:%Y/%m/%d} (-) {t:%H:%M}" for _, t, _ in ss],
+        "haystack_sessions": [
+            [{"role": "user", "content": said(x)} for x in turns] for _, _, turns in ss
+        ],
+    }
 
 
 def gold(conv: dict, qa: dict, known: set[str]) -> list[str]:
     """The question's evidence sessions that exist (a few evidence strings are malformed)."""
-    found = (f"{conv['sample_id']}_s{m[1]}" for e in qa.get("evidence") or []
-             for m in _EVIDENCE.finditer(e))
+    found = (
+        f"{conv['sample_id']}_s{m[1]}"
+        for e in qa.get("evidence") or []
+        for m in _EVIDENCE.finditer(e)
+    )
     return [s for s in dict.fromkeys(found) if s in known]
 
 
-def run_conversation(conv: dict, models: list[tuple[str, str | None, object]], tmp: Path,
-                     limit: int = 0) -> dict:
+def run_conversation(
+    conv: dict, models: list[tuple[str, str | None, object]], tmp: Path, limit: int = 0
+) -> dict:
     """One conversation in a vault of its own, every question through every model and surface:
     {id, sessions, pages, import_s, counts, index_s: {model: s}, questions: [{id, cat, gold,
     runs: {model: {surface: {got, ms}}}}]}."""
@@ -120,11 +125,24 @@ def run_conversation(conv: dict, models: list[tuple[str, str | None, object]], t
         root, pages, counts = lme.make_vault(tmp, hay)
     known = set(hay["haystack_session_ids"])
     qas = conv["qa"][:limit] if limit else conv["qa"]
-    rows = [{"id": f"{conv['sample_id']}#{i}", "cat": qa.get("category"),
-             "gold": gold(conv, qa, known), "runs": {}} for i, qa in enumerate(qas)]
-    out = {"id": conv["sample_id"], "sessions": len(known), "pages": len(pages),
-           "import_s": time.perf_counter() - t, "counts": counts, "index_s": {},
-           "questions": rows}
+    rows = [
+        {
+            "id": f"{conv['sample_id']}#{i}",
+            "cat": qa.get("category"),
+            "gold": gold(conv, qa, known),
+            "runs": {},
+        }
+        for i, qa in enumerate(qas)
+    ]
+    out = {
+        "id": conv["sample_id"],
+        "sessions": len(known),
+        "pages": len(pages),
+        "import_s": time.perf_counter() - t,
+        "counts": counts,
+        "index_s": {},
+        "questions": rows,
+    }
     now = max(s[1] for s in sessions_of(conv)).replace(hour=12, minute=0) + timedelta(days=1)
     day = local_day(now.astimezone())
     for key, name, embed in models:
@@ -140,14 +158,19 @@ def run_conversation(conv: dict, models: list[tuple[str, str | None, object]], t
                 q = str(qa["question"])
                 t = time.perf_counter()
                 hits = semantic.recall(idx, q, embed, LIMIT, chats=True, near=True)
-                search = {"got": lme.sessions([h["id"] for h in hits], pages),
-                          "ms": (time.perf_counter() - t) * 1000}
+                search = {
+                    "got": lme.sessions([h["id"] for h in hits], pages),
+                    "ms": (time.perf_counter() - t) * 1000,
+                }
                 t = time.perf_counter()
                 hits = k.keepfold_recall(q, limit=LIMIT, chats=True)["hits"]
                 row["runs"][key] = {
                     "search": search,
-                    "recall": {"got": lme.sessions([h["id"] for h in hits], pages),
-                               "ms": (time.perf_counter() - t) * 1000}}
+                    "recall": {
+                        "got": lme.sessions([h["id"] for h in hits], pages),
+                        "ms": (time.perf_counter() - t) * 1000,
+                    },
+                }
     semantic._MEM.clear()  # this vault's cached rows; the next conversation has another
     return out
 
@@ -176,44 +199,69 @@ def summarise(convs: list[dict], key: str, surface: str) -> dict:
             name = f"{r['cat']} {CATEGORIES.get(r['cat'], '?')}"
             for g in ("all", name, *([HEADLINE] if r["cat"] in (1, 2, 3, 4) else [])):
                 groups.setdefault(g, []).append(s)
-    out: dict = {g: {"n": len(v), **{m: statistics.fmean(x[m] for x in v) for m in METRICS}}
-                 for g, v in groups.items()}
+    out: dict = {
+        g: {"n": len(v), **{m: statistics.fmean(x[m] for x in v) for m in METRICS}}
+        for g, v in groups.items()
+    }
     ms.sort()
     out["no_evidence"] = skipped
-    out["latency"] = {"p50": statistics.median(ms) if ms else 0.0,
-                      "p95": ms[min(len(ms) - 1, math.ceil(0.95 * len(ms)) - 1)] if ms else 0.0}
+    out["latency"] = {
+        "p50": statistics.median(ms) if ms else 0.0,
+        "p95": ms[min(len(ms) - 1, math.ceil(0.95 * len(ms)) - 1)] if ms else 0.0,
+    }
     return out
 
 
 def report(res: dict) -> str:
-    out = [f"# LoCoMo retrieval, {res['when']}", "", f"{NOTE}.", "",
-           f"{res['conversations']} conversations, {res['questions']} questions; commit "
-           f"{res['commit']}; {res['platform']}, CPU only. Each session is an imported chat "
-           f"page (both speakers' turns, as the user's, name-prefixed), chats=True; today = the "
-           f"day after the last session. R@k: the share of a question's evidence sessions in "
-           f"the sessions of the top k pages; R_all@k: all of them.", "",
-           f"## Overall ({HEADLINE}, the set competitors headline)", "",
-           "| model | surface | n | " + " | ".join(METRICS) + " | p50 ms | p95 ms |",
-           "|---|---|---|" + "---|" * (len(METRICS) + 2)]
+    out = [
+        f"# LoCoMo retrieval, {res['when']}",
+        "",
+        f"{NOTE}.",
+        "",
+        f"{res['conversations']} conversations, {res['questions']} questions; commit "
+        f"{res['commit']}; {res['platform']}, CPU only. Each session is an imported chat "
+        f"page (both speakers' turns, as the user's, name-prefixed), chats=True; today = the "
+        f"day after the last session. R@k: the share of a question's evidence sessions in "
+        f"the sessions of the top k pages; R_all@k: all of them.",
+        "",
+        f"## Overall ({HEADLINE}, the set competitors headline)",
+        "",
+        "| model | surface | n | " + " | ".join(METRICS) + " | p50 ms | p95 ms |",
+        "|---|---|---|" + "---|" * (len(METRICS) + 2),
+    ]
     for r in res["results"]:
         s = r["summary"]
         h = s.get(HEADLINE, {})
-        out.append(f"| {r['model']} | {r['surface']} | {h.get('n', 0)} | "
-                   + " | ".join(bs._f(h.get(m)) for m in METRICS)
-                   + f" | {s['latency']['p50']:.0f} | {s['latency']['p95']:.0f} |")
+        out.append(
+            f"| {r['model']} | {r['surface']} | {h.get('n', 0)} | "
+            + " | ".join(bs._f(h.get(m)) for m in METRICS)
+            + f" | {s['latency']['p50']:.0f} | {s['latency']['p95']:.0f} |"
+        )
     t = res["timings"]
-    out += ["", f"Timings: {t['total_s']:.0f} s in all (import {t['import_s']:.0f} s; "
-            "embedding every chunk: " + (", ".join(f"{k} {v:.0f} s"
-                                                   for k, v in t["index_s"].items()) or "none")
-            + f"). Questions with no usable evidence, left out: "
-            f"{res['results'][0]['summary']['no_evidence'] if res['results'] else 0}.", ""]
+    out += [
+        "",
+        f"Timings: {t['total_s']:.0f} s in all (import {t['import_s']:.0f} s; "
+        "embedding every chunk: "
+        + (", ".join(f"{k} {v:.0f} s" for k, v in t["index_s"].items()) or "none")
+        + f"). Questions with no usable evidence, left out: "
+        f"{res['results'][0]['summary']['no_evidence'] if res['results'] else 0}.",
+        "",
+    ]
     for r in res["results"]:
         s = r["summary"]
-        out += [f"## {r['model']}, {r['surface']}: per category", "",
-                "| slice | n | " + " | ".join(METRICS) + " |", "|---|---|" + "---|" * len(METRICS)]
-        out += [f"| {g} | {s[g]['n']} | " + " | ".join(bs._f(s[g][m]) for m in METRICS) + " |"
-                for g in sorted((g for g in s if g not in ("latency", "no_evidence")),
-                                key=lambda g: (g[0].isdigit(), g))]
+        out += [
+            f"## {r['model']}, {r['surface']}: per category",
+            "",
+            "| slice | n | " + " | ".join(METRICS) + " |",
+            "|---|---|" + "---|" * len(METRICS),
+        ]
+        out += [
+            f"| {g} | {s[g]['n']} | " + " | ".join(bs._f(s[g][m]) for m in METRICS) + " |"
+            for g in sorted(
+                (g for g in s if g not in ("latency", "no_evidence")),
+                key=lambda g: (g[0].isdigit(), g),
+            )
+        ]
         out.append("")
     return "\n".join(out)
 
@@ -228,8 +276,11 @@ def models_present(keys: list[str]) -> list[tuple[str, str | None, object]]:
         elif any(bs._cache(name).glob("**/snapshots/*/*.onnx")):
             out.append((key, name, lme.Cached(bs.embedder(key))))
         else:
-            print(f"{key}: {name} is not in {bs._cache(name)}; skipped (never downloaded here; "
-                  "`keepfold model download` fetches it)", file=sys.stderr)
+            print(
+                f"{key}: {name} is not in {bs._cache(name)}; skipped (never downloaded here; "
+                "`keepfold model download` fetches it)",
+                file=sys.stderr,
+            )
     return out
 
 
@@ -254,29 +305,55 @@ def main() -> None:
         # never the real home: no ~/.keepfold read or written; never a model download
         home = Path(tmp) / "home"
         home.mkdir()
-        os.environ.update(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home),
-                          LOCALAPPDATA=str(home), HF_HUB_DISABLE_TELEMETRY="1",
-                          HF_HUB_OFFLINE="1", HF_HOME=str(bs.BENCH / "hf"))
+        os.environ.update(
+            HOME=str(home),
+            USERPROFILE=str(home),
+            APPDATA=str(home),
+            LOCALAPPDATA=str(home),
+            HF_HUB_DISABLE_TELEMETRY="1",
+            HF_HUB_OFFLINE="1",
+            HF_HOME=str(bs.BENCH / "hf"),
+        )
         os.environ.pop("KEEPFOLD_VAULT", None)
         models = models_present(a.models.split(","))
         t0 = time.perf_counter()
         for n, conv in enumerate(convs, 1):
             t = time.perf_counter()
             rows.append(run_conversation(conv, models, Path(tmp) / str(n), a.limit))
-            print(f"{n}/{len(convs)} {conv['sample_id']}: {len(rows[-1]['questions'])} "
-                  f"questions, {time.perf_counter() - t:.1f} s", file=sys.stderr, flush=True)
-    res = {"when": f"{datetime.now():%Y-%m-%d %H:%M}", "note": NOTE, "commit": lme.commit(),
-           "platform": platform.platform(), "data": str(data),
-           "models": [k for k, _, _ in models], "conversations": len(rows),
-           "questions": sum(len(c["questions"]) for c in rows),
-           "timings": {"total_s": time.perf_counter() - t0,
-                       "import_s": sum(c["import_s"] for c in rows),
-                       "index_s": {k: sum(c["index_s"][k] for c in rows)
-                                   for k, _, e in models if e is not None}},
-           "results": [{"model": k, "name": n or "FTS5 BM25 only", "surface": s,
-                        "summary": summarise(rows, k, s)}
-                       for k, n, _ in models for s in lme.SURFACES],
-           "rows": rows}
+            print(
+                f"{n}/{len(convs)} {conv['sample_id']}: {len(rows[-1]['questions'])} "
+                f"questions, {time.perf_counter() - t:.1f} s",
+                file=sys.stderr,
+                flush=True,
+            )
+    res = {
+        "when": f"{datetime.now():%Y-%m-%d %H:%M}",
+        "note": NOTE,
+        "commit": lme.commit(),
+        "platform": platform.platform(),
+        "data": str(data),
+        "models": [k for k, _, _ in models],
+        "conversations": len(rows),
+        "questions": sum(len(c["questions"]) for c in rows),
+        "timings": {
+            "total_s": time.perf_counter() - t0,
+            "import_s": sum(c["import_s"] for c in rows),
+            "index_s": {
+                k: sum(c["index_s"][k] for c in rows) for k, _, e in models if e is not None
+            },
+        },
+        "results": [
+            {
+                "model": k,
+                "name": n or "FTS5 BM25 only",
+                "surface": s,
+                "summary": summarise(rows, k, s),
+            }
+            for k, n, _ in models
+            for s in lme.SURFACES
+        ],
+        "rows": rows,
+    }
     out = a.dir / "results"
     out.mkdir(parents=True, exist_ok=True)
     raw = out / f"locomo-{datetime.now():%Y%m%d-%H%M%S}.json"

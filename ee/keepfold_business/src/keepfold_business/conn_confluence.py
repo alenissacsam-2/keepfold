@@ -109,8 +109,12 @@ PAGES = "/wiki/api/v2/pages"
 KEY_RE = re.compile(r"page:([0-9]{1,18})")
 ID_RE = re.compile(r"[0-9]{1,18}")
 STATE = ("OPEN", "EDIT_RESTRICTED", "VIEW_RESTRICTED")
-RESTRICT = {"page": "pages", "folder": "folders", "whiteboard": "whiteboards",
-            "database": "databases"}  # ancestor types that have a restriction-state call
+RESTRICT = {
+    "page": "pages",
+    "folder": "folders",
+    "whiteboard": "whiteboards",
+    "database": "databases",
+}  # ancestor types that have a restriction-state call
 MODES = ("PRE_ROLES", "ROLES")  # ROLES_TRANSITION and anything else: no guess
 STATUSES = ("current", "trashed", "archived")  # the order of the changes phases
 OWN = {"cloud_id", "org_id", "site", "max_pages"}
@@ -120,6 +124,7 @@ _CACHE: dict[tuple, tuple[datetime, object]] = {}
 
 
 # ---- config ----------------------------------------------------------------------------------
+
 
 def check(rest: dict) -> dict:
     if set(rest) - OWN:
@@ -134,6 +139,7 @@ def make(cfg: dict) -> Confluence:
 
 
 # ---- small parsers -----------------------------------------------------------------------------
+
 
 def _id(v) -> str | None:
     v = str(v) if isinstance(v, int) and not isinstance(v, bool) else v
@@ -150,7 +156,7 @@ def _rows(d, key: str) -> list[dict]:
 def _t(s) -> datetime | None:
     try:
         t = datetime.fromisoformat(s)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return None
     return t if t.tzinfo else t.replace(tzinfo=UTC)
 
@@ -201,8 +207,11 @@ def _next_cursor(d) -> str | None:
     nxt = links.get("next")
     if nxt is None:
         return None
-    cur = dict(parse_qsl(urlsplit(nxt).query)).get("cursor") if isinstance(nxt, str) \
-        and len(nxt) <= 4000 else None
+    cur = (
+        dict(parse_qsl(urlsplit(nxt).query)).get("cursor")
+        if isinstance(nxt, str) and len(nxt) <= 4000
+        else None
+    )
     if not cur or len(cur) > 2000:
         raise SyncError("bad_link")
     return cur
@@ -210,8 +219,26 @@ def _next_cursor(d) -> str | None:
 
 class _Text(HTMLParser):
     """Storage XHTML to text. A macro (`ac:structured-macro`) is dropped with everything in it."""
-    BLOCK = {"p", "br", "div", "li", "tr", "ul", "ol", "table", "blockquote", "pre", "h1", "h2",
-             "h3", "h4", "h5", "h6", "hr"}
+
+    BLOCK = {
+        "p",
+        "br",
+        "div",
+        "li",
+        "tr",
+        "ul",
+        "ol",
+        "table",
+        "blockquote",
+        "pre",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "hr",
+    }
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -256,12 +283,17 @@ def _cursor(raw) -> dict:
         return d[k] if isinstance(d.get(k), str) and len(d[k]) <= 2100 else ""
 
     def n(k, hi):
-        return d[k] if isinstance(d.get(k), int) and not isinstance(d.get(k), bool) \
-            and 0 <= d[k] <= hi else 0
+        return (
+            d[k]
+            if isinstance(d.get(k), int) and not isinstance(d.get(k), bool) and 0 <= d[k] <= hi
+            else 0
+        )
+
     return {"s": s("s"), "m": s("m"), "nx": s("nx"), "n": n("n", 10**9), "ph": n("ph", 2)}
 
 
 # ---- the connector -----------------------------------------------------------------------------
+
 
 class _Restr:
     """The view restriction of one node: who may read it (users as exts, groups as exts)."""
@@ -305,8 +337,16 @@ class Confluence(Atlassian):
             rows: dict[str, dict] = {}
             cur, seen = None, set()
             for _ in range(MAX_PAGES):
-                d = self.get(http, PAGES, {"status": "current", "sort": "-modified-date",
-                                           "limit": V2_PER, **({"cursor": cur} if cur else {})})
+                d = self.get(
+                    http,
+                    PAGES,
+                    {
+                        "status": "current",
+                        "sort": "-modified-date",
+                        "limit": V2_PER,
+                        **({"cursor": cur} if cur else {}),
+                    },
+                )
                 for r in _rows(d, "results"):
                     if (pid := _id(r.get("id"))) is not None and r.get("status") == "current":
                         rows[pid] = r
@@ -318,7 +358,7 @@ class Confluence(Atlassian):
                 seen.add(cur)
             else:
                 raise SyncError("too_many_pages")
-            self._rows = dict(list(rows.items())[:self.max_pages])
+            self._rows = dict(list(rows.items())[: self.max_pages])
         return self._rows
 
     def scopes(self, http) -> list[tuple[str, bool]]:
@@ -342,15 +382,20 @@ class Confluence(Atlassian):
                 return "PRE_ROLES"
             m = d.get("mode") if isinstance(d, dict) else None
             return m if isinstance(m, str) else ""
+
         return _cached(self._key("mode"), _now(http), ask)
 
     def _read_roles(self, http) -> frozenset[str]:
         def ask():
             roles = self._sub_all(http, "/wiki/api/v2/space-roles", {"limit": V2_PER})
             return frozenset(
-                r["id"] for r in roles if isinstance(r.get("id"), str)
-                and "read/space" in (r["spacePermissions"]
-                                     if isinstance(r.get("spacePermissions"), list) else ()))
+                r["id"]
+                for r in roles
+                if isinstance(r.get("id"), str)
+                and "read/space"
+                in (r["spacePermissions"] if isinstance(r.get("spacePermissions"), list) else ())
+            )
+
         return _cached(self._key("roles"), _now(http), ask)
 
     def _space(self, http, space: str) -> tuple[frozenset[str], frozenset[str]]:
@@ -361,20 +406,30 @@ class Confluence(Atlassian):
         mode = self._mode(http)
         grants: list[tuple] = []  # (principal type word, id)
         if mode == "PRE_ROLES":
-            for r in self._sub_all(http, f"/wiki/api/v2/spaces/{space}/permissions",
-                                   {"limit": V2_PER}):
+            for r in self._sub_all(
+                http, f"/wiki/api/v2/spaces/{space}/permissions", {"limit": V2_PER}
+            ):
                 p, op = r.get("principal"), r.get("operation")
-                if isinstance(p, dict) and isinstance(op, dict) and op.get("key") == "read" \
-                        and op.get("targetType") == "space":
+                if (
+                    isinstance(p, dict)
+                    and isinstance(op, dict)
+                    and op.get("key") == "read"
+                    and op.get("targetType") == "space"
+                ):
                     grants.append((p.get("type"), p.get("id")))
         elif mode == "ROLES":
             read = self._read_roles(http)
-            for r in self._sub_all(http, f"/wiki/api/v2/spaces/{space}/role-assignments",
-                                   {"limit": V2_PER}):
+            for r in self._sub_all(
+                http, f"/wiki/api/v2/spaces/{space}/role-assignments", {"limit": V2_PER}
+            ):
                 p = r.get("principal")
                 if isinstance(p, dict) and r.get("roleId") in read:
-                    grants.append(({"USER": "user", "GROUP": "group"}.get(p.get("principalType")),
-                                   p.get("principalId")))
+                    grants.append(
+                        (
+                            {"USER": "user", "GROUP": "group"}.get(p.get("principalType")),
+                            p.get("principalId"),
+                        )
+                    )
         else:
             raise SyncError("roles_mode")
         users = {u for t, i in grants if t == "user" and (u := _uext(i))}
@@ -384,8 +439,9 @@ class Confluence(Atlassian):
     def _node(self, http, typ, nid: str, fresh: bool) -> _Restr | None:
         """None: no view restriction. Else who may read the node (empty: nobody)."""
         if not fresh:
-            return _cached(self._key("node", typ, nid), _now(http),
-                           lambda: self._node_now(http, typ, nid))
+            return _cached(
+                self._key("node", typ, nid), _now(http), lambda: self._node_now(http, typ, nid)
+            )
         return self._node_now(http, typ, nid)
 
     def _node_now(self, http, typ, nid: str) -> _Restr | None:
@@ -403,14 +459,19 @@ class Confluence(Atlassian):
         groups: set[str] = set()
         start = 0
         for _ in range(MAX_PAGES):
-            d = self._sub(http, f"/wiki/rest/api/content/{nid}/restriction/byOperation/read",
-                          {"start": start, "limit": LIST_PER})
+            d = self._sub(
+                http,
+                f"/wiki/rest/api/content/{nid}/restriction/byOperation/read",
+                {"start": start, "limit": LIST_PER},
+            )
             r = d.get("restrictions") if isinstance(d, dict) else None
             if not isinstance(r, dict):
                 raise SyncError("bad_answer")
             full, step = False, 0
-            for part_key, into, pick in (("user", users, self._restricted_user),
-                                         ("group", groups, lambda g: _gext(g.get("id")))):
+            for part_key, into, pick in (
+                ("user", users, self._restricted_user),
+                ("group", groups, lambda g: _gext(g.get("id"))),
+            ):
                 part = r.get(part_key)
                 if not isinstance(part, dict):
                     raise SyncError("bad_answer")
@@ -434,6 +495,7 @@ class Confluence(Atlassian):
                 return frozenset(self.group_users(http, gid))
             except NotFound:  # a group deleted upstream has no members
                 return frozenset()
+
         return _cached(self._key("group", gid), _now(http), ask)
 
     def _expand(self, http, users, groups) -> frozenset[str]:
@@ -521,7 +583,8 @@ class Confluence(Atlassian):
             top = d.get("_links") if isinstance(d.get("_links"), dict) else {}
             for r in _rows(d, "results"):
                 if st["n"] >= self.max_pages or (
-                        cut and (mod := _t(_updated(r))) is not None and mod < cut):
+                    cut and (mod := _t(_updated(r))) is not None and mod < cut
+                ):
                     end = True
                     break
                 st["n"] += 1
@@ -559,8 +622,17 @@ class Confluence(Atlassian):
         stored = body.get("storage") if isinstance(body, dict) else None
         xhtml = stored.get("value") if isinstance(stored, dict) else ""
         links = {"base": base, **(d["_links"] if isinstance(d.get("_links"), dict) else {})}
-        return conn.ItemText(f"page:{pid}", f"page:{pid}", "page", d.get("title"),
-                             storage_text(xhtml), self._link_url(links), "", "member", _updated(d))
+        return conn.ItemText(
+            f"page:{pid}",
+            f"page:{pid}",
+            "page",
+            d.get("title"),
+            storage_text(xhtml),
+            self._link_url(links),
+            "",
+            "member",
+            _updated(d),
+        )
 
     def _link_url(self, links: dict) -> str:
         web, base = links.get("webui"), links.get("base")
@@ -569,8 +641,13 @@ class Confluence(Atlassian):
         if self.site:
             return f"https://{self.site}/wiki{web}"
         host = urlsplit(base).hostname if isinstance(base, str) else None
-        if isinstance(base, str) and base.startswith("https://") and host \
-                and host.endswith(".atlassian.net") and urlsplit(base).path in ("", "/wiki"):
+        if (
+            isinstance(base, str)
+            and base.startswith("https://")
+            and host
+            and host.endswith(".atlassian.net")
+            and urlsplit(base).path in ("", "/wiki")
+        ):
             return f"https://{host}/wiki{web}"
         return ""
 

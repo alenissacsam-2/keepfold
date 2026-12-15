@@ -73,13 +73,18 @@ def when(s: str) -> datetime:
     return datetime.strptime(s[:10] + s[-5:], "%Y/%m/%d%H:%M")
 
 
-def sample(questions: list[dict], limit: int, seed: int, types: list[str] | None,
-           abstention: str = "all") -> list[dict]:
+def sample(
+    questions: list[dict], limit: int, seed: int, types: list[str] | None, abstention: str = "all"
+) -> list[dict]:
     """The questions of `types` (all when None) and `abstention` ("all", "only" the 30 `_abs`
     no-answer questions, "none" of them); with `limit`, a fixed stratified sample: each type
     shuffled with `seed`, then taken in turn, type by type, so types count about equally."""
-    qs = [q for q in questions if (not types or q["question_type"] in types)
-          and (abstention == "all" or q["question_id"].endswith("_abs") == (abstention == "only"))]
+    qs = [
+        q
+        for q in questions
+        if (not types or q["question_type"] in types)
+        and (abstention == "all" or q["question_id"].endswith("_abs") == (abstention == "only"))
+    ]
     if not limit or limit >= len(qs):
         return qs
     rng = random.Random(seed)
@@ -150,24 +155,36 @@ def make_vault(tmp: Path, q: dict) -> tuple[Path, dict[str, str], dict]:
     root.mkdir(parents=True)
     home.mkdir()
     convs, cids = [], {}
-    for sid, day, turns in zip(q["haystack_session_ids"], q["haystack_dates"],
-                               q["haystack_sessions"], strict=True):
+    for sid, day, turns in zip(
+        q["haystack_session_ids"], q["haystack_dates"], q["haystack_sessions"], strict=True
+    ):
         cid = "lme-" + _CID.sub("-", sid)
         if cids.setdefault(cid, sid) != sid:
             raise SystemExit(f"{sid}: its chat id clashes with {cids[cid]}")
         t = when(day).astimezone()
-        convs.append((cid, t.timestamp(), [(x["role"], t.isoformat(), x["content"])
-                                           for x in turns]))
+        convs.append(
+            (cid, t.timestamp(), [(x["role"], t.isoformat(), x["content"]) for x in turns])
+        )
     # the user's own folders never: the import reads only this question's export
     # every category cloud and none skipped: under the default settings a session the import
     # judges sensitive (health, sexuality) is written private and an adult one is not stored,
     # so neither enters the index; the data is public
-    with taint.pinned({"browse": {"cloud_categories": list(lists.CATEGORIES),
-                                  "skip_categories": []}}), \
-         env(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home), LOCALAPPDATA=str(home),
-             CODEX_HOME=str(home), GEMINI_CLI_HOME=str(home), COPILOT_HOME=str(home),
-             KEEPFOLD_CHATS_DIR=str(home / "projects"),
-             KEEPFOLD_CHAT_EXPORT_DIR=str(tmp / "exports")):
+    with (
+        taint.pinned(
+            {"browse": {"cloud_categories": list(lists.CATEGORIES), "skip_categories": []}}
+        ),
+        env(
+            HOME=str(home),
+            USERPROFILE=str(home),
+            APPDATA=str(home),
+            LOCALAPPDATA=str(home),
+            CODEX_HOME=str(home),
+            GEMINI_CLI_HOME=str(home),
+            COPILOT_HOME=str(home),
+            KEEPFOLD_CHATS_DIR=str(home / "projects"),
+            KEEPFOLD_CHAT_EXPORT_DIR=str(tmp / "exports"),
+        ),
+    ):
         chats._save(SOURCE, convs)
         v = Vault(root)
         counts = chat_import.run(v)
@@ -183,8 +200,9 @@ def sessions(ids: list[str], pages: dict[str, str]) -> list[str]:
     return list(dict.fromkeys(pages[i] for i in ids if i in pages))
 
 
-def scores(got: list[str], gold: list[str], abstain: bool,
-           searched: bool = False) -> dict[str, float]:
+def scores(
+    got: list[str], gold: list[str], abstain: bool, searched: bool = False
+) -> dict[str, float]:
     """`searched`: recall's weak-result flag; with no hits it is flagged too (an abstention)."""
     flag = searched or not got
     if abstain:
@@ -208,8 +226,14 @@ def run_question(q: dict, models: list[tuple[str, str | None, object]], tmp: Pat
 
     t = time.perf_counter()
     root, pages, counts = make_vault(tmp, q)
-    out = {"id": q["question_id"], "type": q["question_type"], "pages": len(pages),
-           "import_s": time.perf_counter() - t, "counts": counts, "runs": {}}
+    out = {
+        "id": q["question_id"],
+        "type": q["question_type"],
+        "pages": len(pages),
+        "import_s": time.perf_counter() - t,
+        "counts": counts,
+        "runs": {},
+    }
     now = when(q["question_date"])
     day = local_day(now.astimezone())  # the product's day: it rolls over at 04:00
     for key, name, embed in models:
@@ -222,15 +246,19 @@ def run_question(q: dict, models: list[tuple[str, str | None, object]], tmp: Pat
             run["index_s"] = time.perf_counter() - t
             t = time.perf_counter()
             hits = semantic.recall(idx, q["question"], embed, LIMIT, chats=True, near=True)
-            run["search"] = {"got": sessions([h["id"] for h in hits], pages),
-                             "ms": (time.perf_counter() - t) * 1000}
+            run["search"] = {
+                "got": sessions([h["id"] for h in hits], pages),
+                "ms": (time.perf_counter() - t) * 1000,
+            }
             k = Keepfold(Vault(root))
             k.sessions.clock = lambda: now
             t = time.perf_counter()
             res = k.keepfold_recall(q["question"], limit=LIMIT, chats=True)
-            run["recall"] = {"got": sessions([h["id"] for h in res["hits"]], pages),
-                             "searched": "searched" in res,
-                             "ms": (time.perf_counter() - t) * 1000}
+            run["recall"] = {
+                "got": sessions([h["id"] for h in res["hits"]], pages),
+                "searched": "searched" in res,
+                "ms": (time.perf_counter() - t) * 1000,
+            }
         out["runs"][key] = run
     semantic._MEM.clear()  # this vault's cached rows; the next question has another
     return out
@@ -243,8 +271,11 @@ def summarise(rows: list[dict], questions: dict[str, dict], key: str, surface: s
         abstain = q["question_id"].endswith("_abs")
         run = r["runs"][key][surface]
         s = scores(run["got"], q["answer_session_ids"], abstain, run.get("searched", False))
-        for g in ("all", "abstention (_abs)" if abstain else "answerable",
-                  f"type {q['question_type']}"):
+        for g in (
+            "all",
+            "abstention (_abs)" if abstain else "answerable",
+            f"type {q['question_type']}",
+        ):
             groups.setdefault(g, []).append(s)
     out = {}
     for g, v in groups.items():
@@ -253,66 +284,104 @@ def summarise(rows: list[dict], questions: dict[str, dict], key: str, surface: s
             if xs := [x[m] for x in v if m in x]:
                 out[g][m] = statistics.fmean(xs)
     ms = sorted(r["runs"][key][surface]["ms"] for r in rows)
-    out["latency"] = {"p50": statistics.median(ms),
-                      "p95": ms[min(len(ms) - 1, math.ceil(0.95 * len(ms)) - 1)]}
+    out["latency"] = {
+        "p50": statistics.median(ms),
+        "p95": ms[min(len(ms) - 1, math.ceil(0.95 * len(ms)) - 1)],
+    }
     return out
 
 
 def report(res: dict) -> str:
     which = f"sample, seed {res['seed']}" if res["sampled"] else "all"
-    out = [f"# LongMemEval-S retrieval, {res['when']}", "", f"{NOTE}.", "",
-           f"{res['n']} questions ({which}"
-           f"{', types ' + ','.join(res['types']) if res['types'] else ''}); commit "
-           f"{res['commit']}; {res['platform']}, CPU only. Each haystack session is an "
-           f"imported {SOURCE} chat page (user turns only, as shipped), chats=True; today = the "
-           f"question_date. A hit is a page made from an answer session; R_any@k: one answer "
-           f"session in the top k, R_all@k: all of them; Empty: the share of _abs questions "
-           f"with no hits; Abstain: the share of _abs questions with no hits or a weak-result flag "
-           f"(recall surface only); Flag: the share of answerable questions flagged; "
-           f"R_any@10 eff: a gold session in the top 10 and not flagged.", "",
-           "## Overall (answerable questions)", "",
-           "| model | surface | " + " | ".join(METRICS)
-           + " | Empty | Abstain | Flag | p50 ms | p95 ms |",
-           "|---|---|" + "---|" * (len(METRICS) + 5)]
+    out = [
+        f"# LongMemEval-S retrieval, {res['when']}",
+        "",
+        f"{NOTE}.",
+        "",
+        f"{res['n']} questions ({which}"
+        f"{', types ' + ','.join(res['types']) if res['types'] else ''}); commit "
+        f"{res['commit']}; {res['platform']}, CPU only. Each haystack session is an "
+        f"imported {SOURCE} chat page (user turns only, as shipped), chats=True; today = the "
+        f"question_date. A hit is a page made from an answer session; R_any@k: one answer "
+        f"session in the top k, R_all@k: all of them; Empty: the share of _abs questions "
+        f"with no hits; Abstain: the share of _abs questions with no hits or a weak-result flag "
+        f"(recall surface only); Flag: the share of answerable questions flagged; "
+        f"R_any@10 eff: a gold session in the top 10 and not flagged.",
+        "",
+        "## Overall (answerable questions)",
+        "",
+        "| model | surface | "
+        + " | ".join(METRICS)
+        + " | Empty | Abstain | Flag | p50 ms | p95 ms |",
+        "|---|---|" + "---|" * (len(METRICS) + 5),
+    ]
     for r in res["results"]:
         s = r["summary"]
         a = s.get("answerable", {})
-        out.append(f"| {r['model']} | {r['surface']} | "
-                   + " | ".join(bs._f(a.get(m)) for m in METRICS)
-                   + f" | {bs._f(s.get('abstention (_abs)', {}).get('Empty'))} | "
-                   f"{bs._f(s.get('abstention (_abs)', {}).get('Abstain'))} | "
-                   f"{bs._f(a.get('Flag'))} | "
-                   f"{s['latency']['p50']:.0f} | {s['latency']['p95']:.0f} |")
+        out.append(
+            f"| {r['model']} | {r['surface']} | "
+            + " | ".join(bs._f(a.get(m)) for m in METRICS)
+            + f" | {bs._f(s.get('abstention (_abs)', {}).get('Empty'))} | "
+            f"{bs._f(s.get('abstention (_abs)', {}).get('Abstain'))} | "
+            f"{bs._f(a.get('Flag'))} | "
+            f"{s['latency']['p50']:.0f} | {s['latency']['p95']:.0f} |"
+        )
     ans = lambda r: r["summary"].get("answerable", {})  # noqa: E731
-    out += ["", "R_any@10 eff (answerable): " + ", ".join(
-        f"{r['model']} {r['surface']} {bs._f(ans(r).get('R_any@10 eff'))}"
-        for r in res["results"])]
+    out += [
+        "",
+        "R_any@10 eff (answerable): "
+        + ", ".join(
+            f"{r['model']} {r['surface']} {bs._f(ans(r).get('R_any@10 eff'))}"
+            for r in res["results"]
+        ),
+    ]
     t = res["timings"]
-    out += ["", f"Timings: {t['total_s']:.0f} s in all, {t['per_question_s']:.1f} s per "
-            f"question (import {t['import_s_mean']:.1f} s; embedding every chunk, per model: "
-            + ", ".join(f"{k} {v:.1f} s" for k, v in t["index_s_mean"].items())
-            + "). Embedding cache (passages): "
-            + (", ".join(f"{k} {c['hit_rate']:.0%} hits of {c['hits'] + c['misses']}"
-                         for k, c in res["cache"].items()) or "none") + ".", "",
-            "Import counts: " + ", ".join(f"{k} {v}" for k, v in sorted(res["counts"].items()))
-            + ".", ""]
+    out += [
+        "",
+        f"Timings: {t['total_s']:.0f} s in all, {t['per_question_s']:.1f} s per "
+        f"question (import {t['import_s_mean']:.1f} s; embedding every chunk, per model: "
+        + ", ".join(f"{k} {v:.1f} s" for k, v in t["index_s_mean"].items())
+        + "). Embedding cache (passages): "
+        + (
+            ", ".join(
+                f"{k} {c['hit_rate']:.0%} hits of {c['hits'] + c['misses']}"
+                for k, c in res["cache"].items()
+            )
+            or "none"
+        )
+        + ".",
+        "",
+        "Import counts: " + ", ".join(f"{k} {v}" for k, v in sorted(res["counts"].items())) + ".",
+        "",
+    ]
     for r in res["results"]:
         s = r["summary"]
-        out += [f"## {r['model']}, {r['surface']}: per slice", "",
-                "| slice | n | " + " | ".join(METRICS) + " | Empty |",
-                "|---|---|" + "---|" * (len(METRICS) + 1)]
-        out += [f"| {g} | {s[g]['n']} | " + " | ".join(bs._f(s[g].get(m))
-                                                       for m in (*METRICS, "Empty")) + " |"
-                for g in sorted((g for g in s if g != "latency"), key=lambda g: (g != "all", g))]
+        out += [
+            f"## {r['model']}, {r['surface']}: per slice",
+            "",
+            "| slice | n | " + " | ".join(METRICS) + " | Empty |",
+            "|---|---|" + "---|" * (len(METRICS) + 1),
+        ]
+        out += [
+            f"| {g} | {s[g]['n']} | "
+            + " | ".join(bs._f(s[g].get(m)) for m in (*METRICS, "Empty"))
+            + " |"
+            for g in sorted((g for g in s if g != "latency"), key=lambda g: (g != "all", g))
+        ]
         out.append("")
     return "\n".join(out)
 
 
 def commit() -> str:
     try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True,
-                              capture_output=True, check=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
+        return subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+            check=True,
+        ).stdout.strip()
+    except OSError, subprocess.CalledProcessError:
         return "unknown"
 
 
@@ -323,8 +392,12 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0, help="a stratified sample of N (0: all)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--types", default="", help="question types, comma separated (all)")
-    ap.add_argument("--abs", choices=("all", "only", "none"), default="all",
-                    help="the 30 no-answer `_abs` questions: with the rest, only them, or none")
+    ap.add_argument(
+        "--abs",
+        choices=("all", "only", "none"),
+        default="all",
+        help="the 30 no-answer `_abs` questions: with the rest, only them, or none",
+    )
     a = ap.parse_args()
     types = [t for t in a.types.split(",") if t]
     with a.data.open(encoding="utf-8") as f:
@@ -336,9 +409,14 @@ def main() -> None:
         # never the real home: no ~/.keepfold read or written, no Hugging Face token
         home = Path(tmp) / "home"
         home.mkdir()
-        os.environ.update(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home),
-                          LOCALAPPDATA=str(home), HF_HUB_DISABLE_TELEMETRY="1",
-                          HF_HOME=str(bs.BENCH / "hf"))
+        os.environ.update(
+            HOME=str(home),
+            USERPROFILE=str(home),
+            APPDATA=str(home),
+            LOCALAPPDATA=str(home),
+            HF_HUB_DISABLE_TELEMETRY="1",
+            HF_HOME=str(bs.BENCH / "hf"),
+        )
         os.environ.pop("KEEPFOLD_VAULT", None)
         models = []
         for key in a.models.split(","):
@@ -348,30 +426,55 @@ def main() -> None:
         for n, q in enumerate(qs, 1):
             t = time.perf_counter()
             rows.append(run_question(q, models, Path(tmp) / str(n)))
-            print(f"{n}/{len(qs)} {q['question_id']} {time.perf_counter() - t:.1f} s",
-                  file=sys.stderr, flush=True)
+            print(
+                f"{n}/{len(qs)} {q['question_id']} {time.perf_counter() - t:.1f} s",
+                file=sys.stderr,
+                flush=True,
+            )
     total = time.perf_counter() - t0
     by_id = {q["question_id"]: q for q in qs}
     counts: dict[str, int] = {}
     for r in rows:
         for k, v in r["counts"].items():
             counts[k] = counts.get(k, 0) + v
-    res = {"when": f"{datetime.now():%Y-%m-%d %H:%M}", "note": NOTE, "commit": commit(),
-           "platform": platform.platform(), "data": a.data.name, "models": a.models.split(","),
-           "n": len(qs), "sampled": bool(a.limit), "seed": a.seed, "types": types,
-           "ids": [q["question_id"] for q in qs], "counts": counts,
-           "cache": {k: {"hits": e.hits, "misses": e.misses,
-                         "hit_rate": e.hits / max(1, e.hits + e.misses)}
-                     for k, _, e in models if e is not None},
-           "timings": {"total_s": total, "per_question_s": total / max(1, len(qs)),
-                       "import_s_mean": statistics.fmean(r["import_s"] for r in rows),
-                       "index_s_mean": {k: statistics.fmean(r["runs"][k]["index_s"]
-                                                            for r in rows)
-                                        for k, _, _ in models}},
-           "results": [{"model": k, "name": n or "FTS5 BM25 only", "surface": s,
-                        "summary": summarise(rows, by_id, k, s)}
-                       for k, n, _ in models for s in SURFACES],
-           "rows": rows}
+    res = {
+        "when": f"{datetime.now():%Y-%m-%d %H:%M}",
+        "note": NOTE,
+        "commit": commit(),
+        "platform": platform.platform(),
+        "data": a.data.name,
+        "models": a.models.split(","),
+        "n": len(qs),
+        "sampled": bool(a.limit),
+        "seed": a.seed,
+        "types": types,
+        "ids": [q["question_id"] for q in qs],
+        "counts": counts,
+        "cache": {
+            k: {"hits": e.hits, "misses": e.misses, "hit_rate": e.hits / max(1, e.hits + e.misses)}
+            for k, _, e in models
+            if e is not None
+        },
+        "timings": {
+            "total_s": total,
+            "per_question_s": total / max(1, len(qs)),
+            "import_s_mean": statistics.fmean(r["import_s"] for r in rows),
+            "index_s_mean": {
+                k: statistics.fmean(r["runs"][k]["index_s"] for r in rows) for k, _, _ in models
+            },
+        },
+        "results": [
+            {
+                "model": k,
+                "name": n or "FTS5 BM25 only",
+                "surface": s,
+                "summary": summarise(rows, by_id, k, s),
+            }
+            for k, n, _ in models
+            for s in SURFACES
+        ],
+        "rows": rows,
+    }
     RESULTS.mkdir(parents=True, exist_ok=True)
     raw = RESULTS / f"longmemeval-{datetime.now():%Y%m%d-%H%M%S}.json"
     raw.write_text(json.dumps(res), encoding="utf-8")

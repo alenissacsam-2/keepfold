@@ -32,11 +32,16 @@ from keepfold import memrec
 
 TOOL = "zep"
 _FILES = ("episodes", "threads", "nodes", "edges")  # the fixed read order
-_ALIASES = {"nodes": ("nodes", "entities"), "edges": ("edges", "facts"),
-            "episodes": ("episodes",), "threads": ("threads",)}
+_ALIASES = {
+    "nodes": ("nodes", "entities"),
+    "edges": ("edges", "facts"),
+    "episodes": ("episodes",),
+    "threads": ("threads",),
+}
 _META = ("user_id", "graph_id", "user_node_uuid")
-_DROP = frozenset({"embedding", "name_embedding", "fact_embedding", "score", "similarity",
-                   "vector"})
+_DROP = frozenset(
+    {"embedding", "name_embedding", "fact_embedding", "score", "similarity", "vector"}
+)
 MAX_TEXT = 200_000  # one page; memrec caps no text, the writer's PAGE_CHARS is the same
 _ROLES = {"user": "user", "human": "user", "assistant": "assistant", "ai": "assistant"}
 
@@ -44,6 +49,7 @@ Items = list[tuple[int, dict[str, Any] | str]]  # (position in its list, a dict 
 
 
 # ---- small readers: each takes anything and never raises ----
+
 
 def _s(x: Any, cap: int = memrec.MAX_FIELD) -> str:
     if isinstance(x, int) and not isinstance(x, bool):
@@ -74,7 +80,7 @@ def _text(x: Any) -> str:
     if isinstance(x, dict | list):
         try:
             return json.dumps(x, ensure_ascii=False)
-        except (ValueError, TypeError, RecursionError):
+        except ValueError, TypeError, RecursionError:
             return ""
     return ""
 
@@ -111,7 +117,9 @@ def _times(o: dict[str, Any]) -> dict[str, Any]:
 
 
 def _labels(node: dict[str, Any]) -> list[str]:
-    return [s for x in _list(node.get("labels"))[:memrec.MAX_TAGS * 4] if (s := _s(x, 128).lower())]
+    return [
+        s for x in _list(node.get("labels"))[: memrec.MAX_TAGS * 4] if (s := _s(x, 128).lower())
+    ]
 
 
 def _sid(prefix: str, uuid: str) -> str:
@@ -120,18 +128,34 @@ def _sid(prefix: str, uuid: str) -> str:
 
 # ---- the units ----
 
+
 def _claim(e: dict[str, Any], meta: dict[str, str]) -> dict[str, Any]:
     """A fact edge whose source is the user."""
     d: dict[str, Any] = {
-        "kind": "claim", "source_tool": TOOL, "source_id": _s(e.get("uuid")), "text": e["fact"],
-        "origin": "ai", "scope": _scope(meta, e), **_times(e),
-        "extra": {k: s for k, v in (("created_at", e.get("created_at")),
-                                    ("expired_at", e.get("expired_at")),
-                                    ("relation", e.get("name"))) if (s := _s(v))}}
+        "kind": "claim",
+        "source_tool": TOOL,
+        "source_id": _s(e.get("uuid")),
+        "text": e["fact"],
+        "origin": "ai",
+        "scope": _scope(meta, e),
+        **_times(e),
+        "extra": {
+            k: s
+            for k, v in (
+                ("created_at", e.get("created_at")),
+                ("expired_at", e.get("expired_at")),
+                ("relation", e.get("name")),
+            )
+            if (s := _s(v))
+        },
+    }
     if (inv := _when(e.get("invalid_at"))) is not None:
         d["status"], d["valid_to"] = "past", inv
-    if links := [{"id": "zep-" + u, "rel": "from"}
-                 for x in _list(e.get("episodes"))[:memrec.MAX_LINKS] if (u := _s(x))]:
+    if links := [
+        {"id": "zep-" + u, "rel": "from"}
+        for x in _list(e.get("episodes"))[: memrec.MAX_LINKS]
+        if (u := _s(x))
+    ]:
         d["links"] = links
     return d
 
@@ -155,34 +179,54 @@ def _attrs(node: dict[str, Any], rep: memrec.Report) -> dict[str, str]:
             continue
         if low in _DROP or low in memrec.FORBIDDEN or "token" in low or "key" in low:
             rep.forbidden[low] += 1
-        elif (isinstance(v, str | int | float | bool) and len(str(v)) <= memrec.MAX_EXTRA_VALUE
-              and len(out) < memrec.MAX_EXTRA):
+        elif (
+            isinstance(v, str | int | float | bool)
+            and len(str(v)) <= memrec.MAX_EXTRA_VALUE
+            and len(out) < memrec.MAX_EXTRA
+        ):
             out["attr." + name] = str(v)
     return out
 
 
-def _entity(node: dict[str, Any], lines: list[str], meta: dict[str, str],
-            rep: memrec.Report) -> dict[str, Any] | str:
+def _entity(
+    node: dict[str, Any], lines: list[str], meta: dict[str, str], rep: memrec.Report
+) -> dict[str, Any] | str:
     summary = node.get("summary")
     summary = summary if isinstance(summary, str) and summary.strip() else ""
     if not summary and not lines:
         return "no summary or facts"
     return {
-        "kind": "page", "source_tool": TOOL, "source_id": _sid("zep-", _s(node.get("uuid"))),
-        "title": _s(node.get("name")), "text": "\n".join([*([summary] if summary else []),
-                                                         *lines])[:MAX_TEXT],
-        "kind_hint": "summary", "origin": "ai", "tags": [t for t in _labels(node) if t != "entity"],
-        "scope": _scope(meta, node), "extra": _attrs(node, rep)}
+        "kind": "page",
+        "source_tool": TOOL,
+        "source_id": _sid("zep-", _s(node.get("uuid"))),
+        "title": _s(node.get("name")),
+        "text": "\n".join([*([summary] if summary else []), *lines])[:MAX_TEXT],
+        "kind_hint": "summary",
+        "origin": "ai",
+        "tags": [t for t in _labels(node) if t != "entity"],
+        "scope": _scope(meta, node),
+        "extra": _attrs(node, rep),
+    }
 
 
 def _episode(e: dict[str, Any], meta: dict[str, str]) -> dict[str, Any]:
     """A text or json episode: a page, its content kept raw."""
     return {
-        "kind": "page", "source_tool": TOOL, "source_id": _sid("zep-", _s(e.get("uuid"))),
-        "title": _s(e.get("name")) or "Zep episode", "text": _text(e.get("content")),
-        "kind_hint": "episode", "origin": "unknown", "scope": _scope(meta, e), **_times(e),
-        "extra": {k: s for k, v in (("source_description", e.get("source_description")),)
-                  if (s := _s(v, memrec.MAX_EXTRA_VALUE))}}
+        "kind": "page",
+        "source_tool": TOOL,
+        "source_id": _sid("zep-", _s(e.get("uuid"))),
+        "title": _s(e.get("name")) or "Zep episode",
+        "text": _text(e.get("content")),
+        "kind_hint": "episode",
+        "origin": "unknown",
+        "scope": _scope(meta, e),
+        **_times(e),
+        "extra": {
+            k: s
+            for k, v in (("source_description", e.get("source_description")),)
+            if (s := _s(v, memrec.MAX_EXTRA_VALUE))
+        },
+    }
 
 
 def _thread(t: dict[str, Any], meta: dict[str, str]) -> dict[str, Any] | str:
@@ -191,20 +235,28 @@ def _thread(t: dict[str, Any], meta: dict[str, str]) -> dict[str, Any] | str:
     for m in _list(t.get("messages")):
         if isinstance(m, dict) and isinstance(m.get("content"), str) and m["content"].strip():
             # Zep's `role` may be a speaker name ("Asha"); take whichever field is a known role
-            role = next((r for x in (m.get("role_type"), m.get("role"))
-                         if (r := _s(x).lower()) in _ROLES), "")
+            role = next(
+                (r for x in (m.get("role_type"), m.get("role")) if (r := _s(x).lower()) in _ROLES),
+                "",
+            )
             turn = {"role": _ROLES.get(role, "other"), "text": m["content"]}
             if m.get("created_at") is not None:
                 turn["time"] = m["created_at"]
             turns.append(turn)
     if not turns:
         return "empty thread"
-    return {"kind": "chat", "source_tool": TOOL, "source_id": _sid("zep-thread-", tid),
-            "title": f"Zep thread {tid}" if tid else "Zep thread", "turns": turns,
-            "scope": _scope(meta, {})}
+    return {
+        "kind": "chat",
+        "source_tool": TOOL,
+        "source_id": _sid("zep-thread-", tid),
+        "title": f"Zep thread {tid}" if tid else "Zep thread",
+        "turns": turns,
+        "scope": _scope(meta, {}),
+    }
 
 
 # ---- the four lists ----
+
 
 def _episodes(raw: Items, threads: bool, meta: dict[str, str]) -> Items:
     """Text and json episodes are pages. Message episodes are one held page per group (never
@@ -235,12 +287,21 @@ def _episodes(raw: Items, threads: bool, meta: dict[str, str]) -> Items:
             group.append((at is None, at or "", len(group), line))
     for gid, group in lines.items():
         slot, n = first[gid]
-        out[slot] = (n, {
-            "kind": "page", "source_tool": TOOL,
-            "source_id": "zep-messages-" + (gid or "ungrouped"),
-            "title": f"Zep messages {gid}".strip(), "kind_hint": "episode", "status": "held",
-            "inference": True, "origin": "ai", "scope": _scope(meta, {"group_id": gid}),
-            "text": "\n".join(x[3] for x in sorted(group))[:MAX_TEXT]})
+        out[slot] = (
+            n,
+            {
+                "kind": "page",
+                "source_tool": TOOL,
+                "source_id": "zep-messages-" + (gid or "ungrouped"),
+                "title": f"Zep messages {gid}".strip(),
+                "kind_hint": "episode",
+                "status": "held",
+                "inference": True,
+                "origin": "ai",
+                "scope": _scope(meta, {"group_id": gid}),
+                "text": "\n".join(x[3] for x in sorted(group))[:MAX_TEXT],
+            },
+        )
     return out
 
 
@@ -254,8 +315,9 @@ def _supersede(groups: dict[tuple[str, str, str], list[int]], out: Items) -> Non
     for members in groups.values():
         if len(members) < 2:
             continue
-        ends = sorted((k, i) for i in members
-                      if (k := _key(_dict(out[i][1]).get("valid_to"))) is not None)
+        ends = sorted(
+            (k, i) for i in members if (k := _key(_dict(out[i][1]).get("valid_to"))) is not None
+        )
         keys = [k for k, _ in ends]
         for i in members:
             d = _dict(out[i][1])
@@ -267,8 +329,12 @@ def _supersede(groups: dict[tuple[str, str, str], list[int]], out: Items) -> Non
                 d["supersedes"] = old
 
 
-def _edges(raw: Items, index: dict[str, tuple[dict[str, Any], str]], meta: dict[str, str],
-           folded: dict[str, list[str]]) -> Items:
+def _edges(
+    raw: Items,
+    index: dict[str, tuple[dict[str, Any], str]],
+    meta: dict[str, str],
+    folded: dict[str, list[str]],
+) -> Items:
     """Fact edges from the user are claims; those from another entity fill `folded` (its page
     lines) and are skipped here as "in page"."""
     out: Items = []
@@ -286,8 +352,9 @@ def _edges(raw: Items, index: dict[str, tuple[dict[str, Any], str]], meta: dict[
         elif index[src][1] == "community":
             out.append((n, "community edge"))
         elif index[src][1] == "user":
-            groups.setdefault((src, _s(e.get("target_node_uuid")), _s(e.get("name"))),
-                              []).append(len(out))
+            groups.setdefault((src, _s(e.get("target_node_uuid")), _s(e.get("name"))), []).append(
+                len(out)
+            )
             out.append((n, _claim(e, meta)))
         else:
             if size[src] < MAX_TEXT:
@@ -299,8 +366,13 @@ def _edges(raw: Items, index: dict[str, tuple[dict[str, Any], str]], meta: dict[
     return out
 
 
-def _nodes(raw: Items, index: dict[str, tuple[dict[str, Any], str]], meta: dict[str, str],
-           folded: dict[str, list[str]], rep: memrec.Report) -> Items:
+def _nodes(
+    raw: Items,
+    index: dict[str, tuple[dict[str, Any], str]],
+    meta: dict[str, str],
+    folded: dict[str, list[str]],
+    rep: memrec.Report,
+) -> Items:
     out: Items = []
     for n, node in raw:
         if isinstance(node, str):
@@ -311,8 +383,16 @@ def _nodes(raw: Items, index: dict[str, tuple[dict[str, Any], str]], meta: dict[
             out.append((n, "duplicate node"))
             continue
         role = index[uuid][1] if uuid else _role(node, meta)
-        out.append((n, "user entity" if role == "user" else "community" if role == "community"
-                    else _entity(node, folded.get(uuid, []), meta, rep)))
+        out.append(
+            (
+                n,
+                "user entity"
+                if role == "user"
+                else "community"
+                if role == "community"
+                else _entity(node, folded.get(uuid, []), meta, rep),
+            )
+        )
     return out
 
 
@@ -332,12 +412,16 @@ def _assemble(meta: dict[str, str], lists: dict[str, Items], rep: memrec.Report)
             index[u] = (node, _role(node, meta))
     folded: dict[str, list[str]] = {}
     edges = _edges(lists.get("edges", []), index, meta, folded)  # fills `folded` for the nodes
-    return (_episodes(lists.get("episodes", []), bool(lists.get("threads")), meta)
-            + _threads(lists.get("threads", []), meta)
-            + _nodes(nodes, index, meta, folded, rep) + edges)
+    return (
+        _episodes(lists.get("episodes", []), bool(lists.get("threads")), meta)
+        + _threads(lists.get("threads", []), meta)
+        + _nodes(nodes, index, meta, folded, rep)
+        + edges
+    )
 
 
 # ---- reading the input ----
+
 
 def _items(xs: list[Any]) -> Items:
     return [(i, x if isinstance(x, dict) else "not an object") for i, x in enumerate(xs, 1)]
@@ -366,7 +450,7 @@ def _parse(p: Path) -> tuple[Any, str]:
         return json.loads(p.read_bytes().decode("utf-8-sig"), parse_constant=_no_constant), ""
     except UnicodeDecodeError:
         return None, "not utf-8"
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         return None, "bad json"
 
 
@@ -410,8 +494,9 @@ def _folder(p: Path, rep: memrec.Report) -> tuple[dict[str, str], dict[str, Item
             continue
         obj, bad = _parse(f)
         got = None if bad else _lists({name: obj} if isinstance(obj, list) else obj)
-        lists[name] = [(1, bad or "unknown shape")] if bad or not got or name not in got \
-            else got[name]
+        lists[name] = (
+            [(1, bad or "unknown shape")] if bad or not got or name not in got else got[name]
+        )
     return meta, lists
 
 
@@ -439,5 +524,6 @@ def manifest(path: str | Path) -> dict[str, Any]:
     counts["past"] = sum(r.status == "past" for r in recs)
     counts["structural"] = rep.reasons["structural edge"]
     counts["community"] = rep.reasons["community"]
-    return memrec.Manifest(source_tool=TOOL, tool_version=version, exported_at=None,
-                           adapter_version="1", counts=counts).to_dict()
+    return memrec.Manifest(
+        source_tool=TOOL, tool_version=version, exported_at=None, adapter_version="1", counts=counts
+    ).to_dict()

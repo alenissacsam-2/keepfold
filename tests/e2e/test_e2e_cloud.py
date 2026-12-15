@@ -31,14 +31,26 @@ pytestmark = pytest.mark.usefixtures("home")
 KEY_ENV, KEY = "E4_CLOUD_KEY", "e4-cloud-key-123"
 SECRET = "api_key=ZQSECRETabcdefghijklmnop"
 # a "maybe": a soft health word on an unknown site; private all the same
-MAYBE = (D0 + timedelta(minutes=50), "https://blog.example.net/zqmaybepage",
-         "ZQMAYBE therapy notes")
-VISIBLE = [(D0 + timedelta(minutes=60 + k), url, title) for k, (url, title) in enumerate((
-    ("https://en.wikipedia.org/wiki/Pasta", "Pasta - Wikipedia"),
-    ("https://www.bbc.co.uk/food/pasta", "Pasta recipes - BBC Food")))]
+MAYBE = (
+    D0 + timedelta(minutes=50),
+    "https://blog.example.net/zqmaybepage",
+    "ZQMAYBE therapy notes",
+)
+VISIBLE = [
+    (D0 + timedelta(minutes=60 + k), url, title)
+    for k, (url, title) in enumerate(
+        (
+            ("https://en.wikipedia.org/wiki/Pasta", "Pasta - Wikipedia"),
+            ("https://www.bbc.co.uk/food/pasta", "Pasta recipes - BBC Food"),
+        )
+    )
+]
 NOT_CLOUD = (*DROPPED, *sum(MARKERS.values(), ()), "zqmaybe")
-BROWSE = {"visible_to_claude": True, "hidden_from_claude": ["health", "money"],
-          "skip_categories": ["adult"]}
+BROWSE = {
+    "visible_to_claude": True,
+    "hidden_from_claude": ["health", "money"],
+    "skip_categories": ["adult"],
+}
 
 
 class Opener:
@@ -51,9 +63,26 @@ class Opener:
         self.reqs.append(req)
         if self.after:
             self.after(len(self.reqs))
-        return io.BytesIO(json.dumps({"choices": [{"message": {"content": json.dumps(
-            {"category": "other", "description": "A site.", "related": [],
-             "topics": []})}}]}).encode())
+        return io.BytesIO(
+            json.dumps(
+                {
+                    "choices": [
+                        {
+                            "message": {
+                                "content": json.dumps(
+                                    {
+                                        "category": "other",
+                                        "description": "A site.",
+                                        "related": [],
+                                        "topics": [],
+                                    }
+                                )
+                            }
+                        }
+                    ]
+                }
+            ).encode()
+        )
 
     def sent(self) -> str:
         return "\n".join(r.data.decode("utf-8") for r in self.reqs)
@@ -64,9 +93,16 @@ class World:
         self.root, self.home, self.ollama, self.opener = root, home, ollama, opener
 
     def config(self, *, cloud: bool, local: bool, **cloudllm_extra) -> None:
-        data = {"vault": str(self.root), "browse": {**BROWSE, "cloud_processing": cloud},
-                "cloudllm": {"provider": "openai", "model": "m", "api_key_env": KEY_ENV,
-                             **cloudllm_extra}}
+        data = {
+            "vault": str(self.root),
+            "browse": {**BROWSE, "cloud_processing": cloud},
+            "cloudllm": {
+                "provider": "openai",
+                "model": "m",
+                "api_key_env": KEY_ENV,
+                **cloudllm_extra,
+            },
+        }
         if local:
             data["localllm"] = {"enabled": True, "url": self.ollama.url}
         p = self.home / ".keepfold" / "config.yaml"
@@ -88,8 +124,11 @@ class World:
 
     def audit(self) -> list[dict]:
         p = self.root / cloudllm.LOG
-        return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines()] \
-            if p.is_file() else []
+        return (
+            [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines()]
+            if p.is_file()
+            else []
+        )
 
 
 @pytest.fixture
@@ -170,8 +209,9 @@ def test_e4_cloud_opt_in(world, monkeypatch):
     opener.reqs.clear()
     w.config(cloud=True, local=False, provider="custom", base_url="http://cloud.example.com/v1")
     assert "no local model" in w.cli("browse", "deepen") and not opener.reqs
-    no_redirect = next(h for h in w.real_opener.handlers
-                       if isinstance(h, urllib.request.HTTPRedirectHandler))
+    no_redirect = next(
+        h for h in w.real_opener.handlers if isinstance(h, urllib.request.HTTPRedirectHandler)
+    )
     req = urllib.request.Request("https://api.openai.com/v1/chat/completions")
     with pytest.raises(urllib.error.HTTPError):
         no_redirect.redirect_request(req, None, 302, "Found", {}, "https://evil.example/x")

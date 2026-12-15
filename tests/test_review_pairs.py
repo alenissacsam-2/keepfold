@@ -16,8 +16,13 @@ from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 
-NEW = {"id": "me/preferences", "op": "append_to_section", "target": "Coding",
-       "user_confirmed": True, "text": "- Writes code in Helix"}
+NEW = {
+    "id": "me/preferences",
+    "op": "append_to_section",
+    "target": "Coding",
+    "user_confirmed": True,
+    "text": "- Writes code in Helix",
+}
 
 
 def test_supersedes_retires_the_old_line_at_once(root, app):  # noqa: F811
@@ -46,13 +51,22 @@ def test_supersedes_ids_are_checked(root):
 
     async def body(call):
         for args, said in (
-                ({**NEW, "supersedes": ["c-zzzzz"]}, "'c-zzzzz' is not a live claim id"),
-                ({**NEW, "supersedes": [old, "c-aaaaa", "c-bbbbb", "c-ccccc"]}, "1 to 3"),
-                ({**NEW, "supersedes": []}, "1 to 3"),
-                ({**NEW, "id": "me/teaching-contract", "supersedes": [old]}, "only when"),
-                ({**NEW, "text": "- one\n- two", "supersedes": [old]}, "only when"),
-                ({"id": "me/preferences", "op": "set_field", "target": "title", "text": "x",
-                  "supersedes": [old]}, "only when")):
+            ({**NEW, "supersedes": ["c-zzzzz"]}, "'c-zzzzz' is not a live claim id"),
+            ({**NEW, "supersedes": [old, "c-aaaaa", "c-bbbbb", "c-ccccc"]}, "1 to 3"),
+            ({**NEW, "supersedes": []}, "1 to 3"),
+            ({**NEW, "id": "me/teaching-contract", "supersedes": [old]}, "only when"),
+            ({**NEW, "text": "- one\n- two", "supersedes": [old]}, "only when"),
+            (
+                {
+                    "id": "me/preferences",
+                    "op": "set_field",
+                    "target": "title",
+                    "text": "x",
+                    "supersedes": [old],
+                },
+                "only when",
+            ),
+        ):
             out = await call("keepfold_patch", args)
             assert out["error"] == "invalid_argument" and said in out["message"], out
 
@@ -77,11 +91,13 @@ def test_a_guess_never_supersedes_the_users_own_line(root, app):  # noqa: F811
 
 # ---- R3-3: while a pair waits, only the newer line is served ----
 
+
 def light(root, prompt="editing code"):
     """prime.core's blocks (keepfold_prime's light part and the prime hook's context)."""
     v = Vault(root)
-    return "\n".join(prime.core(v, prompt, list(EventLog(v).iter_events()),
-                                dt.datetime.now(dt.UTC))[0])
+    return "\n".join(
+        prime.core(v, prompt, list(EventLog(v).iter_events()), dt.datetime.now(dt.UTC))[0]
+    )
 
 
 def context(root):
@@ -111,7 +127,9 @@ def test_a_guessed_update_pair_and_a_profile_line_are_settled_too(root):
     prefs(root, "Uses Vim for editing code")
     (root / "me" / "profile.md").write_text(
         '---\nid: "profile"\nsummary: "Who I am"\n---\n# Profile\n\n## Background\n'
-        "- Lives in Pune\n- Studies computer science\n", encoding="utf-8")
+        "- Lives in Pune\n- Studies computer science\n",
+        encoding="utf-8",
+    )
     home = cid(root, "profile", "Lives in Pune")
     vim = cid(root, "preferences", "Uses Vim")
 
@@ -120,13 +138,24 @@ def test_a_guessed_update_pair_and_a_profile_line_are_settled_too(root):
         # facts: both stay on the page (retiring the older would narrow its scope)
         out = await call("keepfold_patch", {**NEW, "text": "- Uses Vim for editing code at work"})
         assert vim and not out.get("replaced")
-        await call("keepfold_patch", {"id": "me/profile", "op": "append_to_section",
-                                    "target": "Background", "text": "- Lives in Mumbai",
-                                    "user_confirmed": True, "supersedes": [home]})
+        await call(
+            "keepfold_patch",
+            {
+                "id": "me/profile",
+                "op": "append_to_section",
+                "target": "Background",
+                "text": "- Lives in Mumbai",
+                "user_confirmed": True,
+                "supersedes": [home],
+            },
+        )
 
     run(root, body)
-    assert vim in {r["id"] for r in claims.rows(Vault(root))
-                   if r["page"] == "preferences" and r["status"] == "live"}
+    assert vim in {
+        r["id"]
+        for r in claims.rows(Vault(root))
+        if r["page"] == "preferences" and r["status"] == "live"
+    }
     for text in (light(root), context(root)):
         assert "Uses Vim for editing code at work" in text  # (prime.held mutes the older line)
         assert "Lives in Mumbai" in text and "Pune" not in text

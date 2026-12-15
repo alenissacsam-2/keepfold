@@ -1,6 +1,7 @@
 """Remove Keepfold's own data (`~/.keepfold` folders) for `keepfold uninstall --remove-app-data`
 and the Windows uninstaller. Stdlib only: installer/setup_app.py loads this file too.
 Never touches the learner's vault: a folder that is, holds or sits inside it is skipped."""
+
 from __future__ import annotations
 
 import os
@@ -18,8 +19,11 @@ def size(p: Path) -> int:
         with os.scandir(p) as it:
             for e in it:
                 try:
-                    n += size(Path(e.path)) if e.is_dir(follow_symlinks=False) \
+                    n += (
+                        size(Path(e.path))
+                        if e.is_dir(follow_symlinks=False)
                         else e.stat(follow_symlinks=False).st_size
+                    )
                 except OSError:
                     pass
     except OSError:

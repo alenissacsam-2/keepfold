@@ -15,16 +15,20 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def _forbidden(path: str) -> bool:
     p = path.replace("\\", "/")
-    return (p.startswith(("mydata/", "docs/design/")) or "learnervault" in p.lower()
-            or p == "tests/.private_patterns")
+    return (
+        p.startswith(("mydata/", "docs/design/"))
+        or "learnervault" in p.lower()
+        or p == "tests/.private_patterns"
+    )
 
 
 def test_no_private_path_is_tracked():
     git = shutil.which("git")
     if not git:
         pytest.skip("git is not installed")
-    out = subprocess.run([git, "-C", str(ROOT), "ls-files", "-z"], capture_output=True,
-                         creationflags=NO_WINDOW)
+    out = subprocess.run(
+        [git, "-C", str(ROOT), "ls-files", "-z"], capture_output=True, creationflags=NO_WINDOW
+    )
     if out.returncode:
         pytest.skip("not a git checkout")
     tracked = out.stdout.decode("utf-8", "replace").split("\0")
@@ -33,7 +37,18 @@ def test_no_private_path_is_tracked():
 
 
 def test_the_rule_catches_each_kind():
-    assert all(map(_forbidden, ["mydata/x.json", "docs/design/a.md", "D/LearnerVault/n.md",
-                                "x/learnervault.zip", "tests/.private_patterns"]))
-    assert not any(map(_forbidden, ["docs/GUIDE.md", "tests/fixtures/vault_mini/a.md",
-                                    "src/mydata.py"]))
+    assert all(
+        map(
+            _forbidden,
+            [
+                "mydata/x.json",
+                "docs/design/a.md",
+                "D/LearnerVault/n.md",
+                "x/learnervault.zip",
+                "tests/.private_patterns",
+            ],
+        )
+    )
+    assert not any(
+        map(_forbidden, ["docs/GUIDE.md", "tests/fixtures/vault_mini/a.md", "src/mydata.py"])
+    )

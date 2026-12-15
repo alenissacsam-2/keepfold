@@ -23,10 +23,15 @@ posix_only = pytest.mark.skipif(WIN, reason="POSIX modes")
 
 def icacls(path) -> list[str]:
     """The ACEs `icacls` prints for `path` (account names are localized; flags are not)."""
-    out = subprocess.run([doctor._system32("icacls.exe"), str(path)], capture_output=True,
-                         text=True, errors="replace", check=True).stdout
+    out = subprocess.run(
+        [doctor._system32("icacls.exe"), str(path)],
+        capture_output=True,
+        text=True,
+        errors="replace",
+        check=True,
+    ).stdout
     lines = out.split("\n\n")[0].splitlines()
-    return [lines[0][len(str(path)):].strip(), *(ln.strip() for ln in lines[1:])]
+    return [lines[0][len(str(path)) :].strip(), *(ln.strip() for ln in lines[1:])]
 
 
 def owner_only(path) -> bool:
@@ -95,14 +100,18 @@ def test_synced_vault_is_left_as_it_is(tmp_path, monkeypatch):
 
 
 @win_only
-@pytest.mark.parametrize(("volume", "sid", "why"), [
-    (lambda p, home: ("\\\\server\\share\\", 4, "NTFS"), "me", "network drive"),
-    (lambda p, home: ("E:\\" if p != home else "C:\\", 3, "NTFS"), "me", "another drive"),
-    (lambda p, home: (os.path.splitdrive(str(p))[0] + "\\", 3, "exFAT"), "me", "exFAT"),
-    (None, None, "does not own it"),  # whoami gave no account: no SID to grant
-])
+@pytest.mark.parametrize(
+    ("volume", "sid", "why"),
+    [
+        (lambda p, home: ("\\\\server\\share\\", 4, "NTFS"), "me", "network drive"),
+        (lambda p, home: ("E:\\" if p != home else "C:\\", 3, "NTFS"), "me", "another drive"),
+        (lambda p, home: (os.path.splitdrive(str(p))[0] + "\\", 3, "exFAT"), "me", "exFAT"),
+        (None, None, "does not own it"),  # whoami gave no account: no SID to grant
+    ],
+)
 def test_skip_rules_never_lock_the_owner_out(tmp_path, monkeypatch, volume, sid, why):
     from pathlib import Path
+
     if volume:
         monkeypatch.setattr(doctor, "_volume", lambda p: volume(p, Path.home()))
     if sid is None:
@@ -112,6 +121,7 @@ def test_skip_rules_never_lock_the_owner_out(tmp_path, monkeypatch, volume, sid,
     def run(args, *a, **k):
         assert "icacls" not in str(args[0]), "icacls ran"
         return real_run(args, *a, **k)
+
     monkeypatch.setattr(subprocess, "run", run)
     root = tmp_path / "v"
     root.mkdir()
@@ -159,6 +169,7 @@ def test_installer_locks_a_new_install_folder_only(tmp_path, monkeypatch):
     """KeepfoldSetup.exe's twin; LOCALAPPDATA is the test home's (conftest)."""
     import importlib.util
     from pathlib import Path
+
     root = Path(__file__).resolve().parent.parent
     monkeypatch.syspath_prepend(str(root / "installer"))
     spec = importlib.util.spec_from_file_location("setup_app", root / "installer" / "setup_app.py")
@@ -175,6 +186,7 @@ def test_installer_locks_a_new_install_folder_only(tmp_path, monkeypatch):
 
 
 # ---- vault git runs no hooks -----------------------------------------------------------------
+
 
 def _plant(repo, marker):
     """A pre-commit hook and an fsmonitor that each leave a line in `marker` when they run."""
@@ -207,8 +219,9 @@ def test_vault_git_runs_no_hooks(tmp_path):
     assert not marker.exists()
     assert session._git(root, "rev-list", "--count", "HEAD").stdout.strip() == "3"
     # the planted ones would run without the options: the test plants real hooks
-    subprocess.run(["git", "-C", str(root), "commit", "-q", "--allow-empty", "-m", "d"],
-                   capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(root), "commit", "-q", "--allow-empty", "-m", "d"], capture_output=True
+    )
     assert marker.exists()
 
 

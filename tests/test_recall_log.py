@@ -46,11 +46,14 @@ def test_recall_and_context_are_logged_and_reads_link_to_them(root, monkeypatch)
 
 
 def test_eval_set_and_metrics(idx):  # noqa: F811
-    rows = [{"rid": "a", "query": "vehicle", "ids": ["engines"]},
-            {"rid": "b", "query": "nothing opened", "ids": ["pasta"]},
-            {"rid": "c", "query": "opened elsewhere", "ids": ["pasta"]},
-            {"opened": "a", "id": "engines"}, {"opened": "a", "id": "gearbox"},
-            {"opened": "c", "id": "engines"}]
+    rows = [
+        {"rid": "a", "query": "vehicle", "ids": ["engines"]},
+        {"rid": "b", "query": "nothing opened", "ids": ["pasta"]},
+        {"rid": "c", "query": "opened elsewhere", "ids": ["pasta"]},
+        {"opened": "a", "id": "engines"},
+        {"opened": "a", "id": "gearbox"},
+        {"opened": "c", "id": "engines"},
+    ]
     assert recall_log.eval_set(rows) == [("vehicle", {"engines", "gearbox"})]
     m = recall_log.evaluate(idx, [("vehicle", {"pasta"})], FakeEmbed(), k=3)
     assert m["current"] == (1.0, pytest.approx(1 / 3))
@@ -88,8 +91,16 @@ def test_an_old_rerank_config_and_eval_history_still_work(idx, root, home):  # n
         assert doctor.check_exclude()[0] == "PASS" and taint.unknown_keys() == []
     taint.write_config({"vault": "y"})
     assert taint.config() == {"vault": "y", "rerank": False}  # the user's key stays
-    old = {"date": "2026-11-30", "git_sha": "old", "index": "i", "metric": "recall@8",
-           "variant": "rrf+rerank", "value": 0.9, "n": 12, "baseline_value": 0.9}
+    old = {
+        "date": "2026-11-30",
+        "git_sha": "old",
+        "index": "i",
+        "metric": "recall@8",
+        "variant": "rrf+rerank",
+        "value": 0.9,
+        "n": 12,
+        "baseline_value": 0.9,
+    }
     (root / eval_history.FILE).parent.mkdir(exist_ok=True)
     (root / eval_history.FILE).write_text(json.dumps(old) + "\n", "utf-8")
     run = [{**old, "git_sha": "new", "variant": "current"}]

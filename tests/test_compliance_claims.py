@@ -78,12 +78,30 @@ def test_open_rows_claim_no_code(status):
 
 def test_duties_the_brief_names_have_a_row():
     text = " ".join(" ".join(r[:2]) for r in law_rows())
-    for word in ("Notice", "Consent", "grievance", "nominate", "Breach", "children",
-                 "Significant Data Fiduciary", "outside India", "Right to correction",
-                 "Right to erasure", "Right of access", "portability", "Right to object",
-                 "Data protection by design", "Processor contract", "Records of processing",
-                 "Security of processing", "impact assessment", "Transfers to third countries",
-                 "Storage limitation", "Lawful basis", "Breach notice to the authority"):
+    for word in (
+        "Notice",
+        "Consent",
+        "grievance",
+        "nominate",
+        "Breach",
+        "children",
+        "Significant Data Fiduciary",
+        "outside India",
+        "Right to correction",
+        "Right to erasure",
+        "Right of access",
+        "portability",
+        "Right to object",
+        "Data protection by design",
+        "Processor contract",
+        "Records of processing",
+        "Security of processing",
+        "impact assessment",
+        "Transfers to third countries",
+        "Storage limitation",
+        "Lawful basis",
+        "Breach notice to the authority",
+    ):
         assert word.lower() in text.lower(), word
 
 

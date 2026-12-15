@@ -31,11 +31,13 @@ def it(kind, id=None, **extra):
 
 def recalled(c, days_ago, **kw):
     """A state whose FSRS recall at NOW/LATER falls with `days_ago` (stability 1 day)."""
-    return ConceptState(c, "learning", stability=1.0,
-                        last_review=LATER - timedelta(days=days_ago), **kw)
+    return ConceptState(
+        c, "learning", stability=1.0, last_review=LATER - timedelta(days=days_ago), **kw
+    )
 
 
 # ---- time budget -----------------------------------------------------------------
+
 
 def test_fit_keeps_order_and_drops_the_tail():
     items = [it("refresh", "a"), it("unchecked", "b"), it("track", "c"), it("warmup", "d")]
@@ -70,6 +72,7 @@ def test_check_minutes_presets():
 
 # ---- mock paper ------------------------------------------------------------------
 
+
 def test_paper_follows_the_next_test_and_never_shows_private(v):
     cat = Catalog.load(v)
     # Acme weighs two-pointers 1.0 (domain 0.6 + concept 0.4), arrays-basics 0.6, and the
@@ -81,15 +84,18 @@ def test_paper_follows_the_next_test_and_never_shows_private(v):
     assert second["anchor"] is None and second["minutes"] == 5  # lc-1 is used once
     assert "Acme test in 4 days (weight 1)" in first["why"] and "not yet checked" in first["why"]
     assert {i["kind"] for i in paper} == {"paper"}
-    assert [i["id"] for i in planner.mock_paper(v, cat, {}, now=NOW, minutes=15)] \
-        == ["two-pointers"]
+    assert [i["id"] for i in planner.mock_paper(v, cat, {}, now=NOW, minutes=15)] == [
+        "two-pointers"
+    ]
 
 
 def test_paper_without_a_test_falls_back_to_weakest_with_mistakes_first(v):
     cat = Catalog.load(v)
-    states = {"two-pointers": recalled("two-pointers", 0),  # fresh: recall ~1
-              "arrays-basics": recalled("arrays-basics", 30),  # long ago: recall low
-              "secret-diary": recalled("secret-diary", 60)}
+    states = {
+        "two-pointers": recalled("two-pointers", 0),  # fresh: recall ~1
+        "arrays-basics": recalled("arrays-basics", 30),  # long ago: recall low
+        "secret-diary": recalled("secret-diary", 60),
+    }
     ids = [i["id"] for i in planner.mock_paper(v, cat, states, now=LATER)]
     assert ids == ["arrays-basics", "two-pointers"]
     states["two-pointers"] = recalled("two-pointers", 0, open_mistakes=["dsa.off-by-one"])
@@ -101,11 +107,15 @@ def test_paper_without_a_test_falls_back_to_weakest_with_mistakes_first(v):
 
 def test_paper_skips_a_private_test(v):
     p = v.root / "assessments" / "acme-oa-2026.md"
-    p.write_text(p.read_text(encoding="utf-8").replace('outcome: "pending"\n',
-                                                      'outcome: "pending"\nprivate: true\n'),
-                 encoding="utf-8")
-    paper = planner.mock_paper(v, Catalog.load(v), {"arrays-basics": recalled("arrays-basics", 9)},
-                               now=NOW)
+    p.write_text(
+        p.read_text(encoding="utf-8").replace(
+            'outcome: "pending"\n', 'outcome: "pending"\nprivate: true\n'
+        ),
+        encoding="utf-8",
+    )
+    paper = planner.mock_paper(
+        v, Catalog.load(v), {"arrays-basics": recalled("arrays-basics", 9)}, now=NOW
+    )
     assert [i["id"] for i in paper] == ["arrays-basics"] and "Acme" not in paper[0]["why"]
 
 
@@ -122,21 +132,32 @@ def test_paper_interleaves_domains(v):
 
 # ---- over MCP and the CLI --------------------------------------------------------
 
+
 def test_start_minutes_over_mcp(root):
     async def body(call):
         full = await call("keepfold_start", {"mode": "learn"})
         cut = await call("keepfold_start", {"mode": "learn", "minutes": 1})
         assert "**Time:**" not in full["display"]
-        assert cut["today"] == full["today"][:len(cut["today"])] and len(cut["today"]) <= 1
+        assert cut["today"] == full["today"][: len(cut["today"])] and len(cut["today"]) <= 1
         assert "(estimate)" in cut["display"]
-        for args in ({"mode": "learn", "minutes": 0}, {"mode": "home", "minutes": 30},
-                     {"mode": "mock", "minutes": 30},  # an interview, not a paper
-                     {"mode": "mock", "topic": "paper", "minutes": 20}):
+        for args in (
+            {"mode": "learn", "minutes": 0},
+            {"mode": "home", "minutes": 30},
+            {"mode": "mock", "minutes": 30},  # an interview, not a paper
+            {"mode": "mock", "topic": "paper", "minutes": 20},
+        ):
             bad = await call("keepfold_start", args)
             assert bad["error"] == "invalid_argument", args
-        await call("keepfold_grade", {"concept": "two pointers", "question": "q",
-                                    "learner_answer": "a", "verdict": "partial",
-                                    "item_type": "recall"})
+        await call(
+            "keepfold_grade",
+            {
+                "concept": "two pointers",
+                "question": "q",
+                "learner_answer": "a",
+                "verdict": "partial",
+                "item_type": "recall",
+            },
+        )
         out = await call("keepfold_start", {"mode": "mock", "topic": "paper", "minutes": 15})
         ids = [i["id"] for i in out["paper"]]
         # real clock: the Acme test (to 20 Nov) or, after it, the graded concept

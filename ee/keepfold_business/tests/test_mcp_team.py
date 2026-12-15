@@ -23,8 +23,14 @@ class App(Mcp):
     an app no profile names only the pinned core."""
 
     def init(self):
-        out = self.post("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
-                                       "clientInfo": {"name": "claude-ai", "version": "1"}})
+        out = self.post(
+            "initialize",
+            {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": {"name": "claude-ai", "version": "1"},
+            },
+        )
         self.post("notifications/initialized", notify=True)
         return out
 
@@ -45,8 +51,13 @@ def team(team_root, team_cfg, https_app):
     space(st, "hr", {ids["a"]: "write"})
     plant(hr, "hr-plan", f"Plan {HR_WORD}", f"The {HR_WORD} plan body", "hr summary")
     for who, word in (("a", A_WORD), ("b", B_WORD)):
-        plant(spaces.ensure_personal(team_root, ids[who]), f"{who}-note", f"Note {word}",
-              f"My {word} note", "mine")
+        plant(
+            spaces.ensure_personal(team_root, ids[who]),
+            f"{who}-note",
+            f"Note {word}",
+            f"My {word} note",
+            "mine",
+        )
     raw, tids = {}, {}
     for who in ids:
         tids[who], raw[who] = token(st, ids[who], f"lap-{who}")
@@ -56,9 +67,17 @@ def team(team_root, team_cfg, https_app):
 
     class T:
         pass
+
     t = T()
-    t.root, t.st, t.ids, t.raw, t.tids, t.client, t.reg = (team_root, st, ids, raw, tids, client,
-                                                           reg)
+    t.root, t.st, t.ids, t.raw, t.tids, t.client, t.reg = (
+        team_root,
+        st,
+        ids,
+        raw,
+        tids,
+        client,
+        reg,
+    )
     t.mcp = {w: App(client, raw[w], instance=f"i-{w}") for w in ids}
     return t
 
@@ -75,25 +94,41 @@ def rpc(out) -> dict:
 def result(out) -> dict:
     msg = rpc(out)
     assert out.status == 200 and "result" in msg, out.body[:500]
-    return msg["result"].get("structuredContent") or json.loads(
-        msg["result"]["content"][0]["text"])
+    return msg["result"].get("structuredContent") or json.loads(msg["result"]["content"][0]["text"])
 
 
 def hook(t, who, prompt, raw=None):
-    body = json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": f"s-{who}",
-                       "prompt": prompt, "cwd": str(t.root)})
-    return t.client.post(mcp_mount.HOOK_PATH, content=body, headers={
-        "Authorization": f"Bearer {raw or t.raw[who]}", "Content-Type": "application/json"})
+    body = json.dumps(
+        {
+            "hook_event_name": "UserPromptSubmit",
+            "session_id": f"s-{who}",
+            "prompt": prompt,
+            "cwd": str(t.root),
+        }
+    )
+    return t.client.post(
+        mcp_mount.HOOK_PATH,
+        content=body,
+        headers={
+            "Authorization": f"Bearer {raw or t.raw[who]}",
+            "Content-Type": "application/json",
+        },
+    )
 
 
 # ---- who -----------------------------------------------------------------------------------------
 
+
 def test_no_token_or_a_bad_one_gets_401_with_www_authenticate(team):
-    for headers in ({}, {"Authorization": "Bearer kft_" + "x" * 43},
-                    {"Authorization": "Basic abc"}):
+    for headers in (
+        {},
+        {"Authorization": "Bearer kft_" + "x" * 43},
+        {"Authorization": "Basic abc"},
+    ):
         for path in ("/mcp", mcp_mount.HOOK_PATH):
-            r = team.client.post(path, content="{}", headers={
-                "Content-Type": "application/json", **headers})
+            r = team.client.post(
+                path, content="{}", headers={"Content-Type": "application/json", **headers}
+            )
             assert r.status_code == 401, (path, headers)
             assert r.headers["www-authenticate"].startswith('Bearer realm="keepfold"')
     assert len(team.reg) == 0  # nothing was built for a refused request
@@ -102,21 +137,35 @@ def test_no_token_or_a_bad_one_gets_401_with_www_authenticate(team):
 
 
 def test_a_bad_instance_id_is_refused(team):
-    r = team.client.post("/mcp", content="{}", headers={
-        "Authorization": f"Bearer {team.raw['a']}", "X-Keepfold-Instance": "../x"})
+    r = team.client.post(
+        "/mcp",
+        content="{}",
+        headers={"Authorization": f"Bearer {team.raw['a']}", "X-Keepfold-Instance": "../x"},
+    )
     assert r.status_code == 400
 
 
 # ---- every tool, two users at once ---------------------------------------------------------------
+
 
 def plausible(schema: dict) -> dict:
     out = {}
     for name in schema.get("required", []):
         spec = schema.get("properties", {}).get(name, {})
         t = spec.get("type")
-        out[name] = (spec["enum"][0] if "enum" in spec else [] if t == "array" else
-                     False if t == "boolean" else 1 if t == "integer" else
-                     {} if t == "object" else "merger plan")
+        out[name] = (
+            spec["enum"][0]
+            if "enum" in spec
+            else []
+            if t == "array"
+            else False
+            if t == "boolean"
+            else 1
+            if t == "integer"
+            else {}
+            if t == "object"
+            else "merger plan"
+        )
     return out
 
 
@@ -156,8 +205,9 @@ def test_each_user_finds_their_own_and_only_a_the_shared_space(team):
     assert any(h["id"] == "@hr/hr-plan" for h in rec["hits"])
     assert HR_WORD not in json.dumps(result(b.call("keepfold_recall", query=f"{HR_WORD} plan")))
     assert "@hr/hr-plan" in result(a.call("keepfold_context", topic=HR_WORD))["context"]
-    assert "@hr/hr-plan" in result(a.call("keepfold_prime", prompt=f"the {HR_WORD} plan"))[
-        "context"]
+    assert (
+        "@hr/hr-plan" in result(a.call("keepfold_prime", prompt=f"the {HR_WORD} plan"))["context"]
+    )
     assert HR_WORD not in json.dumps(result(b.call("keepfold_prime", prompt=f"{HR_WORD} plan")))
 
 
@@ -174,10 +224,12 @@ def test_shared_read_and_one_answer_for_forbidden_and_missing(team):
 def test_replies_never_quote_the_caller_s_input(team):
     b = team.mcp["b"]
     word = "plumquartzecho"
-    for tool, args in (("keepfold_context", {"topic": word}),
-                       ("keepfold_recall", {"query": word}),
-                       ("keepfold_find", {"query": word}),
-                       ("keepfold_read", {"id": word})):
+    for tool, args in (
+        ("keepfold_context", {"topic": word}),
+        ("keepfold_recall", {"query": word}),
+        ("keepfold_find", {"query": word}),
+        ("keepfold_read", {"id": word}),
+    ):
         assert word not in b.call(tool, **args).blob.lower(), tool
 
 
@@ -186,10 +238,10 @@ def test_shared_writes_go_to_the_queue_and_refusals_are_alike(team):
     no_hr = result(b.call("keepfold_add", kind="note", title="Plan", space="hr"))
     assert no_hr == result(b.call("keepfold_add", kind="note", title="Plan", space="nospace"))
     assert no_hr["error"] == "not_allowed"
-    p1 = result(b.call("keepfold_patch", id="@hr/hr-plan", op="set_field", target="summary",
-                       text="x"))
-    p2 = result(b.call("keepfold_patch", id="@hr/none", op="set_field", target="summary",
-                       text="x"))
+    p1 = result(
+        b.call("keepfold_patch", id="@hr/hr-plan", op="set_field", target="summary", text="x")
+    )
+    p2 = result(b.call("keepfold_patch", id="@hr/none", op="set_field", target="summary", text="x"))
     assert p1["error"] == p2["error"] == "unknown_id"
     assert p1 == p2
     # a may write hr: the call goes to the steward queue (B8), never straight into the space
@@ -206,6 +258,7 @@ def test_the_space_parameter_names_the_writable_spaces_at_each_tools_list(team):
         tools = rpc(team.mcp[w].post("tools/list"))["result"]["tools"]
         add = next(t for t in tools if t["name"] == "keepfold_add")
         return add["inputSchema"]["properties"]["space"]["description"]
+
     for m in team.mcp.values():
         m.init()
     assert desc("a").endswith("Writable spaces: hr.") and desc("b").endswith("spaces: none.")
@@ -219,6 +272,7 @@ def test_instructions_say_team_server(team):
 
 
 # ---- sessions belong to one token ----------------------------------------------------------------
+
 
 def test_a_session_id_only_exists_inside_its_own_token_s_server(team):
     a = team.mcp["a"]
@@ -235,12 +289,12 @@ def test_at_most_8_servers_per_token_and_idle_ones_close(team):
     assert len(team.reg) == mcp_mount.MAX_PER_TOKEN
     first = App(team.client, team.raw["a"], instance="n0")  # the oldest was closed
     assert first.post("tools/list", session="dead").status == 404
-    assert team.reg.sweep(now=time.monotonic() + mcp_mount.IDLE_S + 1) == \
-        mcp_mount.MAX_PER_TOKEN
+    assert team.reg.sweep(now=time.monotonic() + mcp_mount.IDLE_S + 1) == mcp_mount.MAX_PER_TOKEN
     assert len(team.reg) == 0
 
 
 # ---- G2: revoke and the kill switch --------------------------------------------------------------
+
 
 def test_revoke_ends_the_token_s_servers_at_once(team):
     a, b = team.mcp["a"], team.mcp["b"]
@@ -253,8 +307,7 @@ def test_revoke_ends_the_token_s_servers_at_once(team):
     assert r.status == 401 and time.monotonic() - t0 < 1.0
     # a new token for b cannot reach the old session either
     tid, raw = token(team.st, team.ids["b"], "again")
-    assert App(team.client, raw, instance="i-b", session=b.session).post(
-        "tools/list").status == 404
+    assert App(team.client, raw, instance="i-b", session=b.session).post("tools/list").status == 404
     assert a.call("keepfold_find", query="x").status == 200
 
 
@@ -270,9 +323,11 @@ def test_a_disabled_user_is_refused_inside_an_open_session(team):
 def test_the_kill_switch_from_another_process_is_refused_within_1s(team):
     a = team.mcp["a"]
     assert a.call("keepfold_find", query="x").status == 200
-    code = ("import sys; from pathlib import Path; from keepfold_business import tokens\n"
-            "from keepfold_business.store import Store\n"
-            "tokens.kill(Store(Path(sys.argv[1])), True, 'cli')\n")
+    code = (
+        "import sys; from pathlib import Path; from keepfold_business import tokens\n"
+        "from keepfold_business.store import Store\n"
+        "tokens.kill(Store(Path(sys.argv[1])), True, 'cli')\n"
+    )
     subprocess.run([sys.executable, "-c", code, str(team.root)], check=True, timeout=60)
     # Another process leaves no local bump, so the token cache (TTL 1 s, filled by the call above)
     # may still pass the app for a moment: 200, or 404 once the sweep job has ended its server and
@@ -296,6 +351,7 @@ def test_a_removed_grant_applies_on_the_next_call(team):
 
 # ---- the prime hook relay ------------------------------------------------------------------------
 
+
 def test_the_hook_relay_adds_only_readable_spaces(team):
     ra = hook(team, "a", f"what about the {HR_WORD} plan")
     assert ra.status_code == 200
@@ -304,11 +360,18 @@ def test_the_hook_relay_adds_only_readable_spaces(team):
     rb = hook(team, "b", f"what about the {HR_WORD} plan")
     assert rb.status_code == 200 and "@hr/" not in rb.text
     assert hook(team, "b", "hi", raw="kft_" + "y" * 43).status_code == 401
-    assert team.client.post(mcp_mount.HOOK_PATH + "?client=nope", content="{}", headers={
-        "Authorization": f"Bearer {team.raw['a']}"}).status_code == 400
+    assert (
+        team.client.post(
+            mcp_mount.HOOK_PATH + "?client=nope",
+            content="{}",
+            headers={"Authorization": f"Bearer {team.raw['a']}"},
+        ).status_code
+        == 400
+    )
 
 
 # ---- audit ---------------------------------------------------------------------------------------
+
 
 def test_each_call_writes_one_record_without_text(team):
     a = team.mcp["a"]

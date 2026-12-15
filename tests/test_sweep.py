@@ -24,8 +24,15 @@ def v(tmp_path):
 
 
 def grade(n, concept, source="tutor", day="2026-11-14"):
-    return {"id": f"e{n:03}", "ts": f"{day}T12:00:{n % 60:02}Z", "day": day, "kind": "grade",
-            "object": f"concept:{concept}", "verdict": "correct", "source": source}
+    return {
+        "id": f"e{n:03}",
+        "ts": f"{day}T12:00:{n % 60:02}Z",
+        "day": day,
+        "kind": "grade",
+        "object": f"concept:{concept}",
+        "verdict": "correct",
+        "source": source,
+    }
 
 
 def concepts(v, domain, n):
@@ -33,10 +40,12 @@ def concepts(v, domain, n):
     if domain not in c.entries:
         c.add("domain", domain)
         c.add("area", "Basics", parent=domain)
-    area = next(e.id for e in Catalog.load(v).entries.values()
-                if e.kind == "area" and e.domain == domain)
-    return [Catalog.load(v).add("concept", f"{domain} {i}", parent=area, force=True)
-            for i in range(n)]
+    area = next(
+        e.id for e in Catalog.load(v).entries.values() if e.kind == "area" and e.domain == domain
+    )
+    return [
+        Catalog.load(v).add("concept", f"{domain} {i}", parent=area, force=True) for i in range(n)
+    ]
 
 
 def sweep(v, events, states=None):
@@ -46,14 +55,19 @@ def sweep(v, events, states=None):
 
 def test_imported_only_first_then_most_overdue_capped(v):
     a = concepts(v, "algebra", 3)
-    evs = [grade(1, a[0], "imported"),
-           grade(2, a[1], day=planner.UNKNOWN_DATE),  # the placeholder day counts as imported
-           grade(3, a[2], "imported"), grade(4, a[2]),  # a live check too: not imported-only
-           grade(5, "arrays-basics", "imported")]
+    evs = [
+        grade(1, a[0], "imported"),
+        grade(2, a[1], day=planner.UNKNOWN_DATE),  # the placeholder day counts as imported
+        grade(3, a[2], "imported"),
+        grade(4, a[2]),  # a live check too: not imported-only
+        grade(5, "arrays-basics", "imported"),
+    ]
     late = concepts(v, "logic", 12)
     evs += [grade(10 + i, c) for i, c in enumerate(late)]
-    states = {c: ConceptState(c, "needs_refresh", next_due=f"2026-11-{i + 1:02}")
-              for i, c in enumerate(reversed(late))}
+    states = {
+        c: ConceptState(c, "needs_refresh", next_due=f"2026-11-{i + 1:02}")
+        for i, c in enumerate(reversed(late))
+    }
     states[a[2]] = ConceptState(a[2], "learning", next_due="2026-12-01")  # graded, not due
     items = sweep(v, evs, states)
     assert len(items) == planner.SWEEP_CAP and {i["kind"] for i in items} == {"sweep"}
@@ -65,8 +79,11 @@ def test_imported_only_first_then_most_overdue_capped(v):
 
 
 def test_placement_weight_orders_and_private_is_never_picked(v):
-    evs = [grade(1, "arrays-basics", "imported"), grade(2, "two-pointers", "imported"),
-           grade(3, "secret-diary", "imported")]
+    evs = [
+        grade(1, "arrays-basics", "imported"),
+        grade(2, "two-pointers", "imported"),
+        grade(3, "secret-diary", "imported"),
+    ]
     ids = [i["id"] for i in sweep(v, evs)]
     # the fixture's Acme OA weighs two-pointers 1.0 (domain 0.6 + concept 0.4), arrays 0.6
     assert ids == ["two-pointers", "arrays-basics"]
@@ -84,13 +101,21 @@ def test_domains_interleave_where_possible(v):
 def test_sweep_over_mcp_and_the_confidence_nudge(root):
     nudge = "how sure (1-4)"
     EventLog(Vault(root)).append(  # as the removed importer stamped an undated row
-        session="import", kind="grade", source="imported",
+        session="import",
+        kind="grade",
+        source="imported",
         now=datetime(2026, 10, 1, 12).astimezone(),
-        fields={"object": "concept:arrays-basics", "question": "imported", "verdict": "correct"})
+        fields={"object": "concept:arrays-basics", "question": "imported", "verdict": "correct"},
+    )
 
     async def body(call):
-        sure = await call("keepfold_grade", {"concept": "two pointers", "items": [
-            {"question": "q", "answer": "a", "correct": True, "confidence": 3}]})
+        sure = await call(
+            "keepfold_grade",
+            {
+                "concept": "two pointers",
+                "items": [{"question": "q", "answer": "a", "correct": True, "confidence": 3}],
+            },
+        )
         out = await call("keepfold_start", {"mode": "sweep"})
         assert out["mode"] == "sweep" and "Sweep" in out["display"]
         assert [i["id"] for i in out["today"]][:1] == ["arrays-basics"]

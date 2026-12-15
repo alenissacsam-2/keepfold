@@ -36,14 +36,17 @@ def test_shared_write_queues_and_ref_read(team):
     assert e.value.status == 404
 
 
-@pytest.mark.parametrize("status,code,run", [
-    (400, "invalid_argument", lambda c: c.find("x", where="")),
-    (400, "invalid_argument", lambda c: c.call("keepfold_find", nope=1)),
-    (403, "not_allowed", lambda c: c.add("note", "x", space="hr")),  # `b` may not write hr
-    (404, "not_found", lambda c: c.read("no-such-page")),
-    (404, "not_found", lambda c: c.call("no_such_tool")),
-    (413, None, lambda c: c.add("resource", "big", raw_text="x" * 1_000_010)),  # may read as 0
-])
+@pytest.mark.parametrize(
+    "status,code,run",
+    [
+        (400, "invalid_argument", lambda c: c.find("x", where="")),
+        (400, "invalid_argument", lambda c: c.call("keepfold_find", nope=1)),
+        (403, "not_allowed", lambda c: c.add("note", "x", space="hr")),  # `b` may not write hr
+        (404, "not_found", lambda c: c.read("no-such-page")),
+        (404, "not_found", lambda c: c.call("no_such_tool")),
+        (413, None, lambda c: c.add("resource", "big", raw_text="x" * 1_000_010)),  # may read as 0
+    ],
+)
 def test_error_mapping(team, status, code, run):
     with pytest.raises(KeepfoldError) as e:
         run(client(team, "b"))
@@ -80,16 +83,20 @@ def test_no_connection_at_all(team):
     assert e.value.status == 0 and team.tokens["a"] not in str(e.value)
 
 
-@pytest.mark.parametrize("url", ["http://team.example.com", "http://10.0.0.5:8443", "ftp://x",
-                                 "team.example.com", "https://"])
+@pytest.mark.parametrize(
+    "url",
+    ["http://team.example.com", "http://10.0.0.5:8443", "ftp://x", "team.example.com", "https://"],
+)
 def test_non_https_base_url_is_refused(url):
     with pytest.raises(ValueError) as e:
         Client(url, "kft_secret")
     assert "kft_secret" not in str(e.value)
 
 
-@pytest.mark.parametrize("url", ["http://localhost:8443", "http://127.0.0.1", "http://[::1]:9",
-                                 "https://team.example.com"])
+@pytest.mark.parametrize(
+    "url",
+    ["http://localhost:8443", "http://127.0.0.1", "http://[::1]:9", "https://team.example.com"],
+)
 def test_https_or_loopback_is_accepted(url):
     Client(url, "kft_secret")
 
@@ -117,6 +124,7 @@ def test_token_never_in_repr_str_or_pickle(team):
 def test_a_redirect_is_not_followed():
     import http.server
     import threading
+
     seen = []
 
     class H(http.server.BaseHTTPRequestHandler):

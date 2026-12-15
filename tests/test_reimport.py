@@ -55,7 +55,8 @@ def test_a_hand_edited_page_keeps_its_text_and_gets_a_review_card(root_plain, tm
     app = server.App(root_plain)
     cards = app.review()["imports"]
     assert [(c["page"], c["new"], c["title"], c["private"]) for c in cards] == [
-        ("notes-plan", "notes-plan-2", "Plan", False)]
+        ("notes-plan", "notes-plan-2", "Plan", False)
+    ]
     assert app.review()["more"] >= 1
     (d / "Plan.md").write_text("Third plan.\n", encoding="utf-8")  # the -2 page is untouched
     assert importers.import_notes(v, d)["updated"] == 1
@@ -85,8 +86,10 @@ def test_a_page_imported_before_body_shas_is_not_overwritten(root_plain, tmp_pat
     v, d = Vault(root_plain), _notes(tmp_path / "n", Plan="First plan.\n")
     importers.import_notes(v, d)
     p = root_plain / "resources/notes-plan.md"
-    v.update_text(p, lambda t: sources.HEADER.sub(
-        lambda m: m.group(0).replace(f" · body: {m.group(4)}", ""), t))
+    v.update_text(
+        p,
+        lambda t: sources.HEADER.sub(lambda m: m.group(0).replace(f" · body: {m.group(4)}", ""), t),
+    )
     assert sources.untouched(p.read_text("utf-8")) is None
     (d / "Plan.md").write_text("Second plan.\n", encoding="utf-8")
     assert importers.import_notes(v, d)["new"] == 1  # unknown: a new page, as before RR-18
@@ -95,13 +98,15 @@ def test_a_page_imported_before_body_shas_is_not_overwritten(root_plain, tmp_pat
 
 def test_a_page_starts_with_its_fact_header(root_plain, tmp_path):  # R3-6
     v = Vault(root_plain)
-    d = _notes(tmp_path / "n", Plan="---\nsummary: The Q3 launch plan\n---\nFirst plan.\n",
-               Bare="No frontmatter.\n")
+    d = _notes(
+        tmp_path / "n",
+        Plan="---\nsummary: The Q3 launch plan\n---\nFirst plan.\n",
+        Bare="No frontmatter.\n",
+    )
     importers.import_notes(v, d)
     page = _page(root_plain, "notes-plan")
     head = page.split("· sha: ", 1)[1].split("\n", 1)[1]  # the body under the header line
-    assert head.startswith("\nWhen: 20") and "\nSummary: The Q3 launch plan\n\nFirst plan." \
-        in head
+    assert head.startswith("\nWhen: 20") and "\nSummary: The Q3 launch plan\n\nFirst plan." in head
     assert sources.HEADER.search(page) and sources.untouched(page) is True
     assert "Who:" not in page and "Summary:" not in _page(root_plain, "notes-bare")  # unknown
 
@@ -113,10 +118,14 @@ def test_a_page_from_before_fact_headers_is_rewritten_in_place(root_plain, tmp_p
 
     def old(t):  # the page as an import before R3-6 wrote it: no facts, body sha of the body
         t = "".join(ln for ln in t.splitlines(keepends=True) if not ln.startswith("When: "))
-        t = t.replace("sha: " + t.split("· sha: ")[1][:16] + "\n\n\n", "sha: "
-                      + t.split("· sha: ")[1][:16] + "\n\n")
-        return sources.HEADER.sub(lambda m: m.group(0).replace(
-            m.group(4), sources._sha("First plan.")), t)
+        t = t.replace(
+            "sha: " + t.split("· sha: ")[1][:16] + "\n\n\n",
+            "sha: " + t.split("· sha: ")[1][:16] + "\n\n",
+        )
+        return sources.HEADER.sub(
+            lambda m: m.group(0).replace(m.group(4), sources._sha("First plan.")), t
+        )
+
     v.update_text(p, old)
     assert "When:" not in p.read_text("utf-8") and sources.untouched(p.read_text("utf-8"))
     assert importers.import_notes(v, d)["updated"] == 0  # an unchanged file: a no-op
@@ -155,19 +164,26 @@ def test_an_unreadable_subfolder_is_a_walk_error(tmp_path, monkeypatch):
 
 def test_older_versions_rank_lower_in_recall(root_plain, tmp_path):
     v = Vault(root_plain)
-    for nid, day in (("notes-plan", "2026-01-02"), ("notes-plan-2", "2026-03-04"),
-                     ("notes-other", "2026-01-02")):
+    for nid, day in (
+        ("notes-plan", "2026-01-02"),
+        ("notes-plan-2", "2026-03-04"),
+        ("notes-other", "2026-01-02"),
+    ):
         title = "Other" if nid == "notes-other" else "Plan"
         origin = "Other.md" if nid == "notes-other" else "Plan.md"
-        v.create_note("resource", nid, {"title": title, "kind": "resource"},
-                      f"# {title}\n\nSource: Notes · Date: {day} · From: {origin} · "
-                      f"sha: {'0' * 16}\n\nGraph search notes.\n")
+        v.create_note(
+            "resource",
+            nid,
+            {"title": title, "kind": "resource"},
+            f"# {title}\n\nSource: Notes · Date: {day} · From: {origin} · "
+            f"sha: {'0' * 16}\n\nGraph search notes.\n",
+        )
     idx = Index(v, Catalog.load(v))
     older = semantic.older_versions(idx)
     assert older == {"notes-plan"}
     f = semantic._factors(idx, "notes-plan", False, None, older=older)
     assert f == {"older_version": semantic.STALE_WEIGHT}
     hits = semantic.recall(idx, "graph search notes", None)
-    assert [h["id"] for h in hits].index("notes-plan-2") < \
-        [h["id"] for h in hits].index("notes-plan")
-
+    assert [h["id"] for h in hits].index("notes-plan-2") < [h["id"] for h in hits].index(
+        "notes-plan"
+    )

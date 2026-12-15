@@ -25,8 +25,14 @@ from keepfold.vault import Vault
 
 FIXTURES = Path(__file__).parent / "fixtures"
 BASE = datetime(2026, 11, 13, 6, 0, tzinfo=UTC)
-KINDS = [("log", "touch"), ("log", "chat_saved"), ("log", None), ("grade", None), ("ask", None),
-         ("void", None)]
+KINDS = [
+    ("log", "touch"),
+    ("log", "chat_saved"),
+    ("log", None),
+    ("grade", None),
+    ("ask", None),
+    ("void", None),
+]
 
 
 @pytest.fixture
@@ -42,8 +48,17 @@ def ts(sec):
 
 def row(n, sec, kind="log", pk="touch", session="cli", **more):
     eid = f"01JD{n:022d}"
-    e = {"id": eid, "key": eid, "ts": ts(sec), "day": ts(sec)[:10], "session": session,
-         "kind": kind, "source": "self", "schema": 1, **more}
+    e = {
+        "id": eid,
+        "key": eid,
+        "ts": ts(sec),
+        "day": ts(sec)[:10],
+        "session": session,
+        "kind": kind,
+        "source": "self",
+        "schema": 1,
+        **more,
+    }
     if pk is not None:
         e["payload"] = {"kind": pk}
     return e
@@ -70,8 +85,9 @@ def reference(ev):
 def chain(ids):
     h = bytes(16)
     for i in ids:
-        h = hashlib.blake2b(h + hashlib.blake2b(i.encode(), digest_size=16).digest(),
-                            digest_size=16).digest()
+        h = hashlib.blake2b(
+            h + hashlib.blake2b(i.encode(), digest_size=16).digest(), digest_size=16
+        ).digest()
     return h.hex()
 
 
@@ -101,6 +117,7 @@ def check_view(ev, view):
 
 # ---- iter_events is unchanged ---------------------------------------------------------------
 
+
 @pytest.mark.parametrize("zname", ["v0.6.1", "v0.7.0"])
 def test_iter_events_is_what_the_old_merge_gave_on_the_fixture_vaults(tmp_path, zname):
     zipfile.ZipFile(FIXTURES / "vaults" / f"{zname}.zip").extractall(tmp_path / "v")
@@ -126,6 +143,7 @@ def test_a_session_read_is_not_the_view(ev):
 
 # ---- append-only growth keeps gen -------------------------------------------------------------
 
+
 def test_a_tail_append_keeps_gen_and_the_old_view(ev):
     put(ev, [row(i, i) for i in range(1, 6)])
     v1 = ev.view()
@@ -141,12 +159,18 @@ def test_a_tail_append_keeps_gen_and_the_old_view(ev):
 
 
 def test_the_appends_of_the_event_log_itself_keep_gen(ev):
-    ev.append(session="cli", kind="log", source="self", fields={"payload": {"kind": "touch"}},
-              now=BASE)
+    ev.append(
+        session="cli", kind="log", source="self", fields={"payload": {"kind": "touch"}}, now=BASE
+    )
     v1 = ev.view()
     for i in range(5):
-        ev.append(session="cli", kind="grade", source="self", now=BASE + timedelta(minutes=i + 1),
-                  fields={"object": "concept:edit-distance", "verdict": "correct"})
+        ev.append(
+            session="cli",
+            kind="grade",
+            source="self",
+            now=BASE + timedelta(minutes=i + 1),
+            fields={"object": "concept:edit-distance", "verdict": "correct"},
+        )
         v2 = ev.view()
         assert v2.gen == v1.gen and v2.stable(v1.token) == v1.n
     check_view(ev, v2)
@@ -184,6 +208,7 @@ def test_pos_is_the_first_index_past_a_key(ev):
 
 
 # ---- changes that are not appends -----------------------------------------------------------
+
 
 def test_a_late_older_event_bumps_gen_and_names_where(ev):
     put(ev, [row(i, i * 10) for i in range(1, 6)])
@@ -260,8 +285,11 @@ def test_a_shrunk_file_is_a_change_at_the_first_missing_event(ev):
     check_view(ev, v2)
     os.remove(path)  # the file gone altogether
     v3 = ev.view()
-    assert v3.n == 0 and v3.stable(v2.token) == 0 and ev.changed_from(v2.token) == (
-        ts(10), row(1, 0)["id"])
+    assert (
+        v3.n == 0
+        and v3.stable(v2.token) == 0
+        and ev.changed_from(v2.token) == (ts(10), row(1, 0)["id"])
+    )
 
 
 def test_a_rewritten_file_of_the_same_size_is_a_change(ev):
@@ -336,8 +364,12 @@ def test_the_change_history_is_bounded(ev):
 
 # ---- properties -------------------------------------------------------------------------------
 
-op = st.tuples(st.sampled_from(["tail", "late", "copy"]), st.integers(0, len(KINDS) - 1),
-               st.integers(1, 40), st.integers(0, 3))
+op = st.tuples(
+    st.sampled_from(["tail", "late", "copy"]),
+    st.integers(0, len(KINDS) - 1),
+    st.integers(1, 40),
+    st.integers(0, 3),
+)
 
 
 @settings(max_examples=60, deadline=None, suppress_health_check=list(HealthCheck))
@@ -359,8 +391,14 @@ def test_digests_kinds_and_stable_hold_after_random_appends_and_inserts(ops, pro
             put(ev, batch, name="cli (copy)" if what == "copy" else "cli")
             view = ev.view()
             check_view(ev, view)
-            seen.append((view.token, ids(view), view.kinds(["grade", "log:touch"]),
-                         view.of_kinds(["grade", "log:touch"])))
+            seen.append(
+                (
+                    view.token,
+                    ids(view),
+                    view.kinds(["grade", "log:touch"]),
+                    view.of_kinds(["grade", "log:touch"]),
+                )
+            )
             for tok, old, kd, sub in seen:
                 k = lcp(old, ids(view))
                 assert view.stable(tok) == k
@@ -368,9 +406,10 @@ def test_digests_kinds_and_stable_hold_after_random_appends_and_inserts(ops, pro
                 if k < len(old):
                     assert view.changed_from(tok) == (view.events[k]["ts"], view.events[k]["id"])
                 assert (view.kinds(["grade", "log:touch"]) == kd) == (
-                    view.of_kinds(["grade", "log:touch"]) == sub)
+                    view.of_kinds(["grade", "log:touch"]) == sub
+                )
             for p in probes:
-                assert view.digest(p % (view.n + 1)) == chain(ids(view)[:p % (view.n + 1)])
+                assert view.digest(p % (view.n + 1)) == chain(ids(view)[: p % (view.n + 1)])
 
 
 def counts(evs):
@@ -410,6 +449,7 @@ def test_an_incremental_fold_matches_the_full_fold(batches):
 
 # ---- bench ------------------------------------------------------------------------------------
 
+
 @pytest.mark.slow
 @pytest.mark.perf
 def test_view_and_iter_events_after_an_append_at_50k(tmp_path):
@@ -418,19 +458,35 @@ def test_view_and_iter_events_after_an_append_at_50k(tmp_path):
     rnd = random.Random(7)
     root = tmp_path / "v"
     start, total = datetime(2024, 12, 2, tzinfo=UTC), 50_000
-    mix = ([("log", "touch")] * 47 + [("ask", None)] * 12 + [("grade", None)] * 12
-           + [("log", "chat_saved")] * 10 + [("log", "change")] * 15 + [("log", "taught")] * 4)
+    mix = (
+        [("log", "touch")] * 47
+        + [("ask", None)] * 12
+        + [("grade", None)] * 12
+        + [("log", "chat_saved")] * 10
+        + [("log", "change")] * 15
+        + [("log", "taught")] * 4
+    )
     files: dict[str, list[bytes]] = {}
     for i in range(total):
         t = start + timedelta(seconds=i * (730 * 86400) // total)
         kind, pk = rnd.choice(mix)
-        e = {"id": f"01JD{i:022d}", "key": f"01JD{i:022d}", "ts": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
-             "day": t.date().isoformat(), "session": "cli", "kind": kind, "source": "self",
-             "schema": 1, "object": f"concept:c{rnd.randrange(300)}", "verdict": "correct"}
+        e = {
+            "id": f"01JD{i:022d}",
+            "key": f"01JD{i:022d}",
+            "ts": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "day": t.date().isoformat(),
+            "session": "cli",
+            "kind": kind,
+            "source": "self",
+            "schema": 1,
+            "object": f"concept:c{rnd.randrange(300)}",
+            "verdict": "correct",
+        }
         if pk:
             e["payload"] = {"kind": pk, "text": "x" * 60}
         files.setdefault(f"{t:%Y}/{t:%m}", []).append(
-            (json.dumps(e, separators=(",", ":")) + "\n").encode())
+            (json.dumps(e, separators=(",", ":")) + "\n").encode()
+        )
     for month, lines in files.items():
         p = root / "events" / month / "cli.jsonl"
         p.parent.mkdir(parents=True)
@@ -442,21 +498,33 @@ def test_view_and_iter_events_after_an_append_at_50k(tmp_path):
     assert v0.n == total
     views, iters = [], []
     for i in range(15):
-        ev.append(session="cli", kind="log", source="self", fields={"payload": {"kind": "touch"}},
-                  now=datetime(2026, 12, 8, 9, tzinfo=UTC) + timedelta(seconds=2 * i))
+        ev.append(
+            session="cli",
+            kind="log",
+            source="self",
+            fields={"payload": {"kind": "touch"}},
+            now=datetime(2026, 12, 8, 9, tzinfo=UTC) + timedelta(seconds=2 * i),
+        )
         t0 = time.perf_counter()
         v = ev.view()
         views.append(time.perf_counter() - t0)
         assert v.n == total + 1 + 2 * i and v.gen == v0.gen
-        ev.append(session="cli", kind="log", source="self", fields={"payload": {"kind": "touch"}},
-                  now=datetime(2026, 12, 8, 9, tzinfo=UTC) + timedelta(seconds=2 * i + 1))
+        ev.append(
+            session="cli",
+            kind="log",
+            source="self",
+            fields={"payload": {"kind": "touch"}},
+            now=datetime(2026, 12, 8, 9, tzinfo=UTC) + timedelta(seconds=2 * i + 1),
+        )
         t0 = time.perf_counter()
         n = len(list(ev.iter_events()))
         iters.append(time.perf_counter() - t0)
         assert n == total + 2 + 2 * i
-    print(f"cold view {cold * 1000:.0f} ms; view after an append: median "
-          f"{statistics.median(views) * 1000:.1f} ms, max {max(views) * 1000:.1f} ms; "
-          f"iter_events after an append: median {statistics.median(iters) * 1000:.0f} ms, "
-          f"max {max(iters) * 1000:.0f} ms")
+    print(
+        f"cold view {cold * 1000:.0f} ms; view after an append: median "
+        f"{statistics.median(views) * 1000:.1f} ms, max {max(views) * 1000:.1f} ms; "
+        f"iter_events after an append: median {statistics.median(iters) * 1000:.0f} ms, "
+        f"max {max(iters) * 1000:.0f} ms"
+    )
     assert statistics.median(views) < 0.020
     assert statistics.median(iters) < 0.283

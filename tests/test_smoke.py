@@ -12,8 +12,18 @@ from keepfold.mcp_server import build_server
 from keepfold.vault import Vault
 
 MODULES = [
-    "vault", "catalog", "events", "levels", "planner", "session", "index",
-    "render", "doctor", "backup", "cli", "mcp_server",
+    "vault",
+    "catalog",
+    "events",
+    "levels",
+    "planner",
+    "session",
+    "index",
+    "render",
+    "doctor",
+    "backup",
+    "cli",
+    "mcp_server",
 ]
 
 
@@ -44,6 +54,7 @@ def test_study_path_end_to_end(root):
 
     async def main():
         async with Client(server) as client:
+
             async def call(name, args=None):
                 r = await client.call_tool(name, args or {})
                 assert not r.is_error, r.content
@@ -59,14 +70,32 @@ def test_study_path_end_to_end(root):
             await call("keepfold_end")
             learn = await call("keepfold_start", {"mode": "learn", "model": "test-model"})
             assert learn["mode"] == "learn" and learn["today"] and learn["display"]
-            ask = await call("keepfold_ask", {"concept": "two-pointers", "item_type": "recall",
-                                            "question": "Which option?", "answer_key": "B"})
-            graded = await call("keepfold_grade", {"item_id": ask["item_id"],
-                                                 "learner_answer": "B", "verdict": "correct"})
+            ask = await call(
+                "keepfold_ask",
+                {
+                    "concept": "two-pointers",
+                    "item_type": "recall",
+                    "question": "Which option?",
+                    "answer_key": "B",
+                },
+            )
+            graded = await call(
+                "keepfold_grade",
+                {"item_id": ask["item_id"], "learner_answer": "B", "verdict": "correct"},
+            )
             assert graded["state_after"] and graded["display_line"]
-            logged = await call("keepfold_log", {"kind": "assessment_result", "payload": {
-                "company": "Globex", "assessment_kind": "oa", "date": "2026-11-25",
-                "outcome": "pending"}})
+            logged = await call(
+                "keepfold_log",
+                {
+                    "kind": "assessment_result",
+                    "payload": {
+                        "company": "Globex",
+                        "assessment_kind": "oa",
+                        "date": "2026-11-25",
+                        "outcome": "pending",
+                    },
+                },
+            )
             assert logged["recorded"] == 1
             end = await call("keepfold_end", {"summary": "Smoke test session."})
             assert end["display"] and end["counts"]["graded"] == 1 and end["commit"]

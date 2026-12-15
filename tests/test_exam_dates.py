@@ -32,15 +32,21 @@ def app(root_committed, home):
 
 
 def _calendar(root, nid: str, lines: list[str], **fields) -> None:
-    _note(root, "resources", nid, {"title": nid, "kind": "resource", "resource_type": "other",
-                                   **fields}, "## Events\n" + "".join(f"{x}\n" for x in lines))
+    _note(
+        root,
+        "resources",
+        nid,
+        {"title": nid, "kind": "resource", "resource_type": "other", **fields},
+        "## Events\n" + "".join(f"{x}\n" for x in lines),
+    )
 
 
 def test_add_a_date_writes_an_assessment_page_the_planner_sees(app):
     v = Vault(app.root)
     before = {e["id"] for e in EventLog(v).iter_events()}
-    code, out, _, _ = call(app, "POST", "/api/home/date",
-                           {"what": "  DSA exam ", "when": _day(19), "kind": "exam"})
+    code, out, _, _ = call(
+        app, "POST", "/api/home/date", {"what": "  DSA exam ", "when": _day(19), "kind": "exam"}
+    )
     assert code == 200 and out["title"] == "DSA exam" and out["date"] == _day(19)
     page = v.read("assessment", out["id"])
     assert page.fields["title"] == "DSA exam" and page.fields["kind"] == "test"
@@ -54,23 +60,32 @@ def test_add_a_date_writes_an_assessment_page_the_planner_sees(app):
     # keepfold_add's own change in a session of the app's, closed: `keepfold undo` takes it back
     assert [e["kind"] for e in new] == ["open", "change", "close"]
     assert new[0]["payload"]["client"] == "keepfold-app"
-    assert new[1]["payload"]["change"] == {"tool": "add", "id": out["id"], "kind": "assessment",
-                                           "op": "create", "target": None}
+    assert new[1]["payload"]["change"] == {
+        "tool": "add",
+        "id": out["id"],
+        "kind": "assessment",
+        "op": "create",
+        "target": None,
+    }
     # a deadline, and the same name on another day is a page of its own
-    code, out2, _, _ = call(app, "POST", "/api/home/date",
-                            {"what": "DSA exam", "when": _day(40), "kind": "deadline"})
+    code, out2, _, _ = call(
+        app, "POST", "/api/home/date", {"what": "DSA exam", "when": _day(40), "kind": "deadline"}
+    )
     assert code == 200 and out2["id"] != out["id"]
     assert v.read("assessment", out2["id"]).fields["kind"] == "deadline"
 
 
-@pytest.mark.parametrize(("body", "said"), [
-    ({"what": "DSA exam", "when": _day(-1)}, "passed"),
-    ({"what": "   ", "when": _day(3)}, "name"),
-    ({"what": "x" * 121, "when": _day(3)}, "120"),
-    ({"what": "DSA exam", "when": "2026-02-30"}, "Pick a date"),
-    ({"what": "DSA exam", "when": None}, "Pick a date"),
-    ({"what": "DSA exam", "when": _day(3), "kind": "quiz"}, "exam or deadline"),
-])
+@pytest.mark.parametrize(
+    ("body", "said"),
+    [
+        ({"what": "DSA exam", "when": _day(-1)}, "passed"),
+        ({"what": "   ", "when": _day(3)}, "name"),
+        ({"what": "x" * 121, "when": _day(3)}, "120"),
+        ({"what": "DSA exam", "when": "2026-02-30"}, "Pick a date"),
+        ({"what": "DSA exam", "when": None}, "Pick a date"),
+        ({"what": "DSA exam", "when": _day(3), "kind": "quiz"}, "exam or deadline"),
+    ],
+)
 def test_add_a_date_refuses_and_writes_nothing(app, body, said):
     v = Vault(app.root)
     had = sorted(p.name for p in v.note_paths("assessment"))
@@ -95,22 +110,40 @@ def test_the_name_is_plain_text_on_the_board(app):
 
 def test_suggestions_are_exam_like_calendar_events_not_yet_added(app):
     root, v = app.root, Vault(app.root)
-    _calendar(root, "calendar-2099-01", [
-        f"- {_day(3)} 09:00 · DSA Exam · Room 4", f"- {_day(3)} 10:00 · Lunch with Sam",
-        f"- {_day(5)} all day · OS assignment deadline", f"- {_day(-2)} all day · Old test",
-        f"- {_day(61)} all day · Far exam", f"- {_day(7)} 18:00 (Asia/Kolkata) · Mock OA",
-        f"- {_day(9)} all day · Maths quiz"])
-    _calendar(root, "calendar-private-2099-01", [f"- {_day(1)} all day · Therapy test"],
-              private=True)
+    _calendar(
+        root,
+        "calendar-2099-01",
+        [
+            f"- {_day(3)} 09:00 · DSA Exam · Room 4",
+            f"- {_day(3)} 10:00 · Lunch with Sam",
+            f"- {_day(5)} all day · OS assignment deadline",
+            f"- {_day(-2)} all day · Old test",
+            f"- {_day(61)} all day · Far exam",
+            f"- {_day(7)} 18:00 (Asia/Kolkata) · Mock OA",
+            f"- {_day(9)} all day · Maths quiz",
+        ],
+    )
+    _calendar(
+        root, "calendar-private-2099-01", [f"- {_day(1)} all day · Therapy test"], private=True
+    )
     got = HomeCache(v).get()["exam_suggestions"]
     assert got == [
         {"day": _day(3), "title": "DSA Exam", "page": "calendar-2099-01", "kind": "exam"},
-        {"day": _day(5), "title": "OS assignment deadline", "page": "calendar-2099-01",
-         "kind": "deadline"},
-        {"day": _day(7), "title": "Mock OA", "page": "calendar-2099-01", "kind": "exam"}]
+        {
+            "day": _day(5),
+            "title": "OS assignment deadline",
+            "page": "calendar-2099-01",
+            "kind": "deadline",
+        },
+        {"day": _day(7), "title": "Mock OA", "page": "calendar-2099-01", "kind": "exam"},
+    ]
     assert "Therapy" not in str(got)  # a private calendar page is never read
-    assert call(app, "POST", "/api/home/date",
-                {"what": "DSA Exam", "when": _day(3), "kind": "exam"})[0] == 200
+    assert (
+        call(app, "POST", "/api/home/date", {"what": "DSA Exam", "when": _day(3), "kind": "exam"})[
+            0
+        ]
+        == 200
+    )
     titles = [r["title"] for r in HomeCache(v).get()["exam_suggestions"]]
     assert titles == ["OS assignment deadline", "Mock OA", "Maths quiz"]  # the added one went
 

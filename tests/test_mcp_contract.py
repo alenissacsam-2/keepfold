@@ -42,14 +42,18 @@ def dump(obj) -> str:
 
 def error_codes() -> list[str]:
     """The codes docs/tools.md's "Every error" convention lists."""
-    line = next(ln for ln in DOCS.read_text(encoding="utf-8").splitlines()
-                if ln.startswith("- **Every error**"))
+    line = next(
+        ln
+        for ln in DOCS.read_text(encoding="utf-8").splitlines()
+        if ln.startswith("- **Every error**")
+    )
     return sorted({c for c in re.findall(r"`([a-z_]+)`", line) if not c.startswith("keepfold_")})
 
 
 def snapshot(root) -> dict:
     """The contract as the servers serve it now, over the SDK's in-memory client (tools/list
     passes the profile middleware)."""
+
     async def tools(server, five=False, study=False):
         cfg = Path.home() / ".keepfold" / "config.yaml"
         if five:
@@ -68,8 +72,10 @@ def snapshot(root) -> dict:
         out = {}
         for t in listed:
             wire = t.model_dump(mode="json", by_alias=True, exclude_none=True)
-            out[t.name] = {"inputSchema": wire["inputSchema"],
-                           "annotations": wire.get("annotations", {})}
+            out[t.name] = {
+                "inputSchema": wire["inputSchema"],
+                "annotations": wire.get("annotations", {}),
+            }
         return out
 
     async def main():
@@ -77,17 +83,22 @@ def snapshot(root) -> dict:
         prompts = {}
         for p in await owner.list_prompts():
             args = p.arguments or []
-            prompts[p.name] = {"properties": {a.name: {} for a in args},
-                               "required": [a.name for a in args if a.required]}
-        return {"servers": {"owner": await tools(owner),
-                            "reader": await tools(build_server(Vault(root), "reader")),
-                            "private": await tools(build_server(Vault(root), private=True)),
-                            "five": await tools(build_server(Vault(root)), five=True),
-                            "five_study": await tools(build_server(Vault(root)), five=True,
-                                                      study=True)},
-                "resources": sorted(str(r.uri) for r in await owner.list_resources()),
-                "prompts": prompts,
-                "errors": error_codes()}
+            prompts[p.name] = {
+                "properties": {a.name: {} for a in args},
+                "required": [a.name for a in args if a.required],
+            }
+        return {
+            "servers": {
+                "owner": await tools(owner),
+                "reader": await tools(build_server(Vault(root), "reader")),
+                "private": await tools(build_server(Vault(root), private=True)),
+                "five": await tools(build_server(Vault(root)), five=True),
+                "five_study": await tools(build_server(Vault(root)), five=True, study=True),
+            },
+            "resources": sorted(str(r.uri) for r in await owner.list_resources()),
+            "prompts": prompts,
+            "errors": error_codes(),
+        }
 
     return anyio.run(main)
 
@@ -103,8 +114,11 @@ def schema_breaks(old, new, at: str) -> list[str]:
             continue
         if k in ("properties", "$defs"):
             for p, s in was.items():
-                out += (schema_breaks(s, now[p], f"{at}.{p}") if p in (now or {})
-                        else [f"{at}.{p}: removed"])
+                out += (
+                    schema_breaks(s, now[p], f"{at}.{p}")
+                    if p in (now or {})
+                    else [f"{at}.{p}: removed"]
+                )
         elif k == "enum":
             if lost := [e for e in was if e not in (now or [])]:
                 out.append(f"{at}: enum values dropped: {lost}")
@@ -140,8 +154,11 @@ def contract_breaks(old: dict, new: dict) -> list[str]:
                 out.append(f"{srv}:{name}: annotations changed")
     out += [f"resource {u} removed" for u in old["resources"] if u not in new["resources"]]
     for name, args in old["prompts"].items():
-        out += (schema_breaks(args, new["prompts"][name], f"prompt {name}")
-                if name in new["prompts"] else [f"prompt {name} removed"])
+        out += (
+            schema_breaks(args, new["prompts"][name], f"prompt {name}")
+            if name in new["prompts"]
+            else [f"prompt {name} removed"]
+        )
     out += [f"error code {c} removed" for c in old["errors"] if c not in new["errors"]]
     return out
 
@@ -159,13 +176,19 @@ def test_mcp_contract(root):
     old = json.loads(MCP_SNAP.read_text(encoding="utf-8"))
     assert contract_breaks(old, cur) == []
     assert f"contract-sha: {sha(MCP_SNAP)}" in DOCS.read_text(encoding="utf-8"), (
-        "tests/fixtures/contract/mcp-1.json changed: update docs/tools.md's contract-sha line")
+        "tests/fixtures/contract/mcp-1.json changed: update docs/tools.md's contract-sha line"
+    )
 
 
-BASE = {"type": "object", "required": ["q"], "properties": {
-    "q": {"type": "string"},
-    "n": {"type": "integer", "default": 5},
-    "m": {"type": "string", "enum": ["a", "b"]}}}
+BASE = {
+    "type": "object",
+    "required": ["q"],
+    "properties": {
+        "q": {"type": "string"},
+        "n": {"type": "integer", "default": 5},
+        "m": {"type": "string", "enum": ["a", "b"]},
+    },
+}
 
 
 def changed(**edits) -> dict:
@@ -181,33 +204,42 @@ def changed(**edits) -> dict:
     return out
 
 
-@pytest.mark.parametrize("new, why", [
-    (changed(n=None), "n: removed"),
-    (changed(q=None, query={"type": "string"}, required=["query"]), "q: removed"),  # a rename
-    (changed(n={"type": "string", "default": 5}), "type 'integer' became 'string'"),
-    (changed(required=["q", "n"]), "now required: ['n']"),
-    (changed(m={"type": "string", "enum": ["a"]}), "enum values dropped: ['b']"),
-    (changed(n={"type": "integer", "default": 6}), "default 5 became 6"),
-    (changed(n={"type": "integer"}), "default 5 dropped"),
-])
+@pytest.mark.parametrize(
+    "new, why",
+    [
+        (changed(n=None), "n: removed"),
+        (changed(q=None, query={"type": "string"}, required=["query"]), "q: removed"),  # a rename
+        (changed(n={"type": "string", "default": 5}), "type 'integer' became 'string'"),
+        (changed(required=["q", "n"]), "now required: ['n']"),
+        (changed(m={"type": "string", "enum": ["a"]}), "enum values dropped: ['b']"),
+        (changed(n={"type": "integer", "default": 6}), "default 5 became 6"),
+        (changed(n={"type": "integer"}), "default 5 dropped"),
+    ],
+)
 def test_checker_fails_a_break(new, why):
     assert any(why in b for b in schema_breaks(BASE, new, "t")), schema_breaks(BASE, new, "t")
 
 
-@pytest.mark.parametrize("new", [
-    changed(extra={"type": "boolean"}),  # a new optional property
-    changed(m={"type": "string", "enum": ["a", "b", "c"]}),  # a new enum value
-    changed(required=[]),  # relaxed
-    {**BASE, "description": "Reworded."},  # soft
-])
+@pytest.mark.parametrize(
+    "new",
+    [
+        changed(extra={"type": "boolean"}),  # a new optional property
+        changed(m={"type": "string", "enum": ["a", "b", "c"]}),  # a new enum value
+        changed(required=[]),  # relaxed
+        {**BASE, "description": "Reworded."},  # soft
+    ],
+)
 def test_checker_allows_growth(new):
     assert schema_breaks(BASE, new, "t") == []
 
 
 def test_checker_fails_a_removed_tool_resource_prompt_or_code():
-    old = {"servers": {"owner": {"keepfold_x": {"inputSchema": BASE, "annotations": {}}}},
-           "resources": ["keepfold://core"], "prompts": {"keepfold": {"properties": {}}},
-           "errors": ["invalid_argument"]}
+    old = {
+        "servers": {"owner": {"keepfold_x": {"inputSchema": BASE, "annotations": {}}}},
+        "resources": ["keepfold://core"],
+        "prompts": {"keepfold": {"properties": {}}},
+        "errors": ["invalid_argument"],
+    }
     gone = {"servers": {"owner": {}}, "resources": [], "prompts": {}, "errors": []}
     assert len(contract_breaks(old, gone)) == 4
     assert contract_breaks(old, old) == []
@@ -233,12 +265,26 @@ CALLS = [
     ("keepfold_as_me", {"task": "Cover letter", "audience": "recruiter"}),
     ("keepfold_reflect", {"action": "lint"}),
     ("keepfold_start", {"mode": "learn", "model": "test-model"}),
-    ("keepfold_ask", {"concept": "two-pointers", "item_type": "recall",
-                      "question": "Which option?", "answer_key": "B"}),
+    (
+        "keepfold_ask",
+        {
+            "concept": "two-pointers",
+            "item_type": "recall",
+            "question": "Which option?",
+            "answer_key": "B",
+        },
+    ),
     ("keepfold_grade", {"item_id": None, "learner_answer": "B", "verdict": "correct"}),
     ("keepfold_log", {"kind": "taught", "payload": {"concept": "two-pointers"}}),
-    ("keepfold_patch", {"id": "me/profile", "op": "append_to_section", "target": "Brief",
-                        "text": "- Likes Python."}),
+    (
+        "keepfold_patch",
+        {
+            "id": "me/profile",
+            "op": "append_to_section",
+            "target": "Brief",
+            "text": "- Likes Python.",
+        },
+    ),
     ("keepfold_add", {"kind": "problem", "title": "Container With Most Water"}),
     ("keepfold_end", {"summary": "Done."}),
 ]
@@ -246,6 +292,7 @@ CALLS = [
 
 def call_all(root, calls, private=False):
     """Each (tool, args) over the SDK's in-memory client; the structured results in order."""
+
     async def main():
         out = []
         async with Client(build_server(Vault(root), private=private)) as c:
@@ -276,12 +323,25 @@ def test_mcp_result_keys(root):
 
 def test_unknown_argument_refused(root):
     before = len(events(root))
-    typo, extra, write, private = call_all(root, [
-        ("keepfold_recall", {"qurey": "two pointers"}),  # SDK alone: a pydantic "Field required"
-        ("keepfold_read", {"id": "two-pointers", "bogus": 1}),  # SDK alone: silently dropped
-        ("keepfold_log", {"kind": "taught", "payload": {"concept": "two-pointers"}, "concpet": 1}),
-        ("keepfold_browse_search", {"query": "x", "kk": 2}),  # not wrapped by build_server's tool()
-    ], private=True)
+    typo, extra, write, private = call_all(
+        root,
+        [
+            (
+                "keepfold_recall",
+                {"qurey": "two pointers"},
+            ),  # SDK alone: a pydantic "Field required"
+            ("keepfold_read", {"id": "two-pointers", "bogus": 1}),  # SDK alone: silently dropped
+            (
+                "keepfold_log",
+                {"kind": "taught", "payload": {"concept": "two-pointers"}, "concpet": 1},
+            ),
+            (
+                "keepfold_browse_search",
+                {"query": "x", "kk": 2},
+            ),  # not wrapped by build_server's tool()
+        ],
+        private=True,
+    )
     # the caller's names are echoed bounded: 5 at most, 40 printable characters each
     flood = {"query": "x", "k" * 5000: 1, "a\x00\n\x1bb": 2, **{f"u{i}": i for i in range(6)}}
     (big,) = call_all(root, [("keepfold_recall", flood)])

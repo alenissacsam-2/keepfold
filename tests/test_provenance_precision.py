@@ -19,10 +19,20 @@ from keepfold.vault import Vault
 pytestmark = pytest.mark.usefixtures("home")
 FIX = Path(__file__).parent / "fixtures" / "memimport"
 # the adapter's main fixture, as the other test_mem_<adapter> files read it
-CASES = {"basicmem": "folder", "cogx": "archive", "langmem": "store_items.jsonl",
-         "letta": "sample.af", "mem0": "oss_list.json", "memobase": "users.jsonl",
-         "memos": "graph_dump.json", "mempalace": "chroma_palace", "paste": "bullets.txt",
-         "redis": "memories.jsonl", "supermemory": "dump", "zep": "dump"}
+CASES = {
+    "basicmem": "folder",
+    "cogx": "archive",
+    "langmem": "store_items.jsonl",
+    "letta": "sample.af",
+    "mem0": "oss_list.json",
+    "memobase": "users.jsonl",
+    "memos": "graph_dump.json",
+    "mempalace": "chroma_palace",
+    "paste": "bullets.txt",
+    "redis": "memories.jsonl",
+    "supermemory": "dump",
+    "zep": "dump",
+}
 # an adapter whose fixture lands nothing a tool can serve (all of it held for Review or private)
 NOTHING_SERVABLE = {"memobase"}  # its profile lines are inferences: held for Review, none served
 NOT_YOU = {origin.AI, origin.CHAT, origin.WEB}
@@ -31,6 +41,7 @@ BOOKKEEPING = ("journal/", "sessions/", "log.md", "Today.md")
 
 def test_every_adapter_has_a_case():
     from keepfold import memrec
+
     assert set(CASES) == set(memrec.ADAPTERS)
 
 
@@ -83,8 +94,9 @@ def _landed(root, before: set[Path], taken: str):
 def test_no_ai_line_is_served_as_you(adapter, root, monkeypatch):
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
     before, taken = _snapshot(root)
-    memwrite.run(Vault(root), adapter, FIX / adapter / CASES[adapter], yes=True,
-                 settings=privacy.Settings())
+    memwrite.run(
+        Vault(root), adapter, FIX / adapter / CASES[adapter], yes=True, settings=privacy.Settings()
+    )
     pages, rows, toks = _landed(root, before, taken)
     if adapter in NOTHING_SERVABLE:
         assert not pages and not rows
@@ -95,9 +107,12 @@ def test_no_ai_line_is_served_as_you(adapter, root, monkeypatch):
 
     async def body(call):
         for t in toks:
-            for tool, arg in (("keepfold_find", {"query": t}), ("keepfold_recall", {"query": t}),
-                              ("keepfold_prime", {"prompt": f"tell me about {t}"}),
-                              ("keepfold_context", {"scope": "all", "topic": t})):
+            for tool, arg in (
+                ("keepfold_find", {"query": t}),
+                ("keepfold_recall", {"query": t}),
+                ("keepfold_prime", {"prompt": f"tell me about {t}"}),
+                ("keepfold_context", {"scope": "all", "topic": t}),
+            ):
                 served.append(await call(tool, arg))
         for i in list(pages)[:6]:
             reads[i] = await call("keepfold_read", {"id": i})
@@ -113,8 +128,11 @@ def test_no_ai_line_is_served_as_you(adapter, root, monkeypatch):
         assert not [ln for ln in _lines(*served) if f"[[{i}]]" in ln and "[you]" in ln.lower()]
     tokens = {t for t in toks[:1] if rows}  # a claim line: tagged [AI] or (ask), or it is [you]
     seen = 0
-    for ln in (ln for ln in _lines(*served, skip=pages)
-               if not any(ln.startswith(f"- [[{i}]]") for i in pages)):
+    for ln in (
+        ln
+        for ln in _lines(*served, skip=pages)
+        if not any(ln.startswith(f"- [[{i}]]") for i in pages)
+    ):
         if not ln.startswith("## Topic:") and any(t in ln.lower() for t in tokens):  # not the echo
             seen += 1
             tagged = NOT_YOU.intersection(re.findall(r"\[(\w+)\]", ln))
@@ -129,8 +147,10 @@ def test_a_line_the_user_confirmed_still_serves_as_you(root, monkeypatch):
     async def body(call):
         p = {"id": "me/profile", "op": "append_to_section", "target": "Brief"}
         await call("keepfold_patch", {**p, "text": "- Zorbquat guessed by the agent"})
-        await call("keepfold_patch", {**p, "text": "- Quibblewick said by the user",
-                                      "user_confirmed": True})
+        await call(
+            "keepfold_patch",
+            {**p, "text": "- Quibblewick said by the user", "user_confirmed": True},
+        )
         seen["read"] = await call("keepfold_read", {"id": "profile"})
         seen["prime"] = await call("keepfold_prime", {"prompt": "zorbquat quibblewick"})
 
@@ -150,8 +170,10 @@ def _read_your_writes(root, n=20) -> list[float]:
         for i in range(n):
             tok = f"rywmark{i:02d}zq"
             t0 = time.perf_counter()
-            out = await call("keepfold_add", {"kind": "note", "title": f"Ryw page {tok}",
-                                              "fields": {"summary": f"about {tok}"}})
+            out = await call(
+                "keepfold_add",
+                {"kind": "note", "title": f"Ryw page {tok}", "fields": {"summary": f"about {tok}"}},
+            )
             got = await call("keepfold_recall", {"query": tok})
             ms.append((time.perf_counter() - t0) * 1000)
             assert out["id"] in [h["id"] for h in got["hits"]], (i, got)  # first call, no lag

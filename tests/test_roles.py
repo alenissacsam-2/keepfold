@@ -13,7 +13,6 @@ from keepfold.vault import Vault, VaultError
 pytestmark = pytest.mark.usefixtures("home")
 
 
-
 def test_reader_reads_but_never_writes(root):
     people.add(Vault(root), "Asha", {"relation": "friend"})
 
@@ -23,19 +22,40 @@ def test_reader_reads_but_never_writes(root):
         assert "items" in await call("keepfold_find", {"kind": "resurface"})
         assert "findings" in await call("keepfold_reflect", {"action": "lint"})
         for name, args in (
-                ("keepfold_chats", {}), ("keepfold_read", {"id": "people/asha"}),
-                ("keepfold_reflect", {"action": "split", "hub": "x", "hash": "y",
-                                    "children": []}),
-                ("keepfold_grade", {"items": [{"question": "q", "answer": "a",
-                                             "correct": True}], "concept": "two-pointers"}),
-                ("keepfold_patch", {"id": "me/profile", "op": "append_to_section",
-                                  "target": "Background", "text": "- x"}),
-                ("keepfold_add", {"kind": "note", "title": "x"}),
-                ("keepfold_log", {"kind": "journal", "payload": {"text": "x"}}),
-                ("keepfold_grade", {"learner_answer": "x", "concept": "two-pointers",
-                                  "question": "q", "verdict": "correct"}),
-                ("keepfold_start", {}), ("keepfold_end", {}),
-                ("keepfold_log", {"kind": "void", "payload": {"event_id": "x", "reason": "y"}})):
+            ("keepfold_chats", {}),
+            ("keepfold_read", {"id": "people/asha"}),
+            ("keepfold_reflect", {"action": "split", "hub": "x", "hash": "y", "children": []}),
+            (
+                "keepfold_grade",
+                {
+                    "items": [{"question": "q", "answer": "a", "correct": True}],
+                    "concept": "two-pointers",
+                },
+            ),
+            (
+                "keepfold_patch",
+                {
+                    "id": "me/profile",
+                    "op": "append_to_section",
+                    "target": "Background",
+                    "text": "- x",
+                },
+            ),
+            ("keepfold_add", {"kind": "note", "title": "x"}),
+            ("keepfold_log", {"kind": "journal", "payload": {"text": "x"}}),
+            (
+                "keepfold_grade",
+                {
+                    "learner_answer": "x",
+                    "concept": "two-pointers",
+                    "question": "q",
+                    "verdict": "correct",
+                },
+            ),
+            ("keepfold_start", {}),
+            ("keepfold_end", {}),
+            ("keepfold_log", {"kind": "void", "payload": {"event_id": "x", "reason": "y"}}),
+        ):
             out = await call(name, args)
             assert out["error"] == "role_refused" and "reader" in out["next"], name
 
@@ -63,8 +83,9 @@ def test_kill_switch(root):
 
     async def study(call):
         assert "hits" in await call("keepfold_find", {"query": "pointers"})
-        assert "error" not in await call("keepfold_log", {"kind": "resurfaced",
-                                                        "payload": {"ids": ["two-pointers"]}})
+        assert "error" not in await call(
+            "keepfold_log", {"kind": "resurfaced", "payload": {"ids": ["two-pointers"]}}
+        )
 
     async def off(call):
         out = await call("keepfold_find", {"query": "pointers"})
@@ -81,8 +102,9 @@ def test_access_log(root):
     core = Keepfold(v)
     out = core._call("keepfold_log", core.keepfold_log, {"kind": "access", "payload": {}})
     assert out["error"] == "invalid_argument"
-    core._access("as_me", task="Email <b>Dr Rao</b> about [the](http://x.y) deadline",
-                 audience="professor")
+    core._access(
+        "as_me", task="Email <b>Dr Rao</b> about [the](http://x.y) deadline", audience="professor"
+    )
 
     rows = share.access_rows(events(root))
     assert [(r["access"], r["audience"]) for r in rows] == [("as_me", "professor")]
@@ -101,14 +123,19 @@ SECRETS = ("Zorblat", "Quuxify", "glimmerfrost")  # in pages not shared with wor
 
 def share_vault(root):
     me = root / "me"
-    (me / "profile.md").write_text('---\nid: "profile"\ntitle: "Profile"\n'
-                                   'summary: "Zorblat learner"\n---\n# Profile\n')
+    (me / "profile.md").write_text(
+        '---\nid: "profile"\ntitle: "Profile"\nsummary: "Zorblat learner"\n---\n# Profile\n'
+    )
     (me / "teaching-contract.md").write_text("# Teaching contract\n\n- Quuxify every answer.\n")
-    (me / "personality.md").write_text('---\nid: "personality"\ntitle: "Personality"\n'
-                                       "share: close\n---\n"
-                                       "## How I think\n- Thinks in glimmerfrost pictures.\n")
-    (me / "preferences.md").write_text('---\nid: "preferences"\ntitle: "Preferences"\n'
-                                       "share: work\n---\n## Coding\n- Wants plonkwise code.\n")
+    (me / "personality.md").write_text(
+        '---\nid: "personality"\ntitle: "Personality"\n'
+        "share: close\n---\n"
+        "## How I think\n- Thinks in glimmerfrost pictures.\n"
+    )
+    (me / "preferences.md").write_text(
+        '---\nid: "preferences"\ntitle: "Preferences"\n'
+        "share: work\n---\n## Coding\n- Wants plonkwise code.\n"
+    )
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "share tiers")
 
@@ -118,7 +145,7 @@ def test_non_owner_serves_only_me_pages_shared_with_work(root, role):
     share_vault(root)
 
     async def body(call):
-        prime = (await call("keepfold_prime", {"prompt": "plonkwise glimmerfrost Zorblat"}))
+        prime = await call("keepfold_prime", {"prompt": "plonkwise glimmerfrost Zorblat"})
         ctx = (await call("keepfold_context", {}))["context"]
         for text in (prime["context"], ctx):
             assert "plonkwise" in text and not any(s in text for s in SECRETS), text
@@ -141,15 +168,21 @@ def test_non_owner_serves_only_me_pages_shared_with_work(root, role):
 @pytest.mark.parametrize("role", ["reader"])
 def test_non_owner_lint_hides_expired_claims_of_withheld_pages(root, role):
     share_vault(root)
-    (root / "me/personality.md").write_text('---\nid: "personality"\nshare: close\n---\n'
-                                            "## How I think\n- Old glimmerfrost (until "
-                                            "2020-01-01)\n")
-    (root / "me/preferences.md").write_text('---\nid: "preferences"\nshare: work\n---\n'
-                                            "## Coding\n- Old plonkwise (until 2020-01-01)\n")
+    (root / "me/personality.md").write_text(
+        '---\nid: "personality"\nshare: close\n---\n'
+        "## How I think\n- Old glimmerfrost (until "
+        "2020-01-01)\n"
+    )
+    (root / "me/preferences.md").write_text(
+        '---\nid: "preferences"\nshare: work\n---\n## Coding\n- Old plonkwise (until 2020-01-01)\n'
+    )
 
     async def body(call):
-        found = [f for f in (await call("keepfold_reflect", {"action": "lint"}))["findings"]
-                 if f["kind"] == "expired_claim"]
+        found = [
+            f
+            for f in (await call("keepfold_reflect", {"action": "lint"}))["findings"]
+            if f["kind"] == "expired_claim"
+        ]
         assert [f["id"] for f in found] == ["me/preferences"], found
 
     run(root, body, role)
@@ -186,7 +219,8 @@ def test_non_owner_start_up_writes_nothing(root, role):
     # a concept added in Obsidian: an owner start-up adopts it into catalog.yaml
     (root / "concepts/new-thing.md").write_text(
         '---\nid: "new-thing"\ntitle: "New thing"\nparent: "[[dsa.arrays]]"\ndomain: "dsa"\n'
-        "---\n# New thing\n")
+        "---\n# New thing\n"
+    )
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "obsidian edit")
     head = git(root, "rev-parse", "HEAD")
@@ -198,5 +232,4 @@ def test_non_owner_start_up_writes_nothing(root, role):
     assert git(root, "status", "--porcelain") == "" and git(root, "rev-parse", "HEAD") == head
     vault_format.write_stamp(Vault(root))  # control: the owner's start-up work does write
     _start_work(Vault(root))
-    assert "catalog.yaml" in (git(root, "status", "--porcelain")
-                              + git(root, "log", "-1", "--stat"))
+    assert "catalog.yaml" in (git(root, "status", "--porcelain") + git(root, "log", "-1", "--stat"))

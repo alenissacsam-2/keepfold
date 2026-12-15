@@ -43,12 +43,17 @@ def info(name):
 
 # -- the existing suite, over both transports -----------------------------------------------
 
+
 def suite_tests():
     """The test_mcp_server tests that take only `root` (and monkeypatch): the transport
     parametrization runs each as it is, with conftest.run pointed at the transport."""
-    return [(n, f) for n, f in inspect.getmembers(test_mcp_server, inspect.isfunction)
-            if n.startswith("test_") and f.__module__ == test_mcp_server.__name__
-            and set(inspect.signature(f).parameters) <= {"root", "monkeypatch"}]
+    return [
+        (n, f)
+        for n, f in inspect.getmembers(test_mcp_server, inspect.isfunction)
+        if n.startswith("test_")
+        and f.__module__ == test_mcp_server.__name__
+        and set(inspect.signature(f).parameters) <= {"root", "monkeypatch"}
+    ]
 
 
 @pytest.mark.parametrize("transport", ["inproc", "brain"])
@@ -72,6 +77,7 @@ def test_mcp_suite(transport, tmp_path, monkeypatch):
 
 
 # -- behaviour that must match over both transports -----------------------------------------
+
 
 async def _views(target, name, **kw):
     """What a client named `name` sees: its tools/list and a read of a me/ page."""
@@ -107,15 +113,29 @@ def test_private_flag_stays_inproc(root, brain_env, monkeypatch):
     assert mcp_proxy.main(root, "owner", True, hard=False) == 0
     assert called == [(root, "owner", True)] and not (proto.home() / "brains").exists()
     run = subprocess.run(
-        [sys.executable, "-c", "from keepfold.taint import main\nmain()\n", "mcp", "--vault",
-         str(root), "--private"], capture_output=True, text=True, timeout=120,
-        stdin=subprocess.DEVNULL, env=dict(os.environ), creationflags=NO_WINDOW)
+        [
+            sys.executable,
+            "-c",
+            "from keepfold.taint import main\nmain()\n",
+            "mcp",
+            "--vault",
+            str(root),
+            "--private",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        stdin=subprocess.DEVNULL,
+        env=dict(os.environ),
+        creationflags=NO_WINDOW,
+    )
     assert run.returncode == 1 and "--private is off" in run.stderr
     assert not (proto.home() / "brains").exists()
 
 
-@pytest.mark.parametrize("why", ["no_brain", "private", "role", "no_vault", "team", "spawn",
-                                 "version"])
+@pytest.mark.parametrize(
+    "why", ["no_brain", "private", "role", "no_vault", "team", "spawn", "version"]
+)
 def test_every_fallback_runs_in_process(root, brain_env, monkeypatch, home, why):
     """Each case of section 1.6 answers None (the caller serves in-process) and reads no stdin;
     no case leaves a brain behind it."""
@@ -144,12 +164,16 @@ def test_every_fallback_runs_in_process(root, brain_env, monkeypatch, home, why)
     assert not list((proto.home() / "brains").glob("*.json"))  # none started (spawn: failed)
 
 
-@pytest.mark.parametrize("env,private,on", [
-    ({}, False, True),  # the default (R71 K1)
-    ({"KEEPFOLD_BRAIN": "1"}, False, True),  # still accepted
-    ({"KEEPFOLD_NO_BRAIN": "1"}, False, False),
-    ({"KEEPFOLD_BRAIN": "0"}, False, False),
-    ({}, True, False)])
+@pytest.mark.parametrize(
+    "env,private,on",
+    [
+        ({}, False, True),  # the default (R71 K1)
+        ({"KEEPFOLD_BRAIN": "1"}, False, True),  # still accepted
+        ({"KEEPFOLD_NO_BRAIN": "1"}, False, False),
+        ({"KEEPFOLD_BRAIN": "0"}, False, False),
+        ({}, True, False),
+    ],
+)
 def test_brain_is_on_by_default(monkeypatch, env, private, on):
     for k in ("KEEPFOLD_BRAIN", "KEEPFOLD_NO_BRAIN"):
         monkeypatch.delenv(k, raising=False)
@@ -164,8 +188,7 @@ def test_default_brain_down_serves_in_process(root, monkeypatch):
     for k in ("KEEPFOLD_BRAIN", "KEEPFOLD_NO_BRAIN"):
         monkeypatch.delenv(k, raising=False)
     tried = []
-    monkeypatch.setattr(brain_client, "connect",
-                        lambda *a, **k: tried.append(k) or None)
+    monkeypatch.setattr(brain_client, "connect", lambda *a, **k: tried.append(k) or None)
     t0 = time.monotonic()
     assert mcp_proxy.connect(root, "owner", False) is None and tried
     assert time.monotonic() - t0 < brain_client.SPAWN_WAIT_S
@@ -192,12 +215,23 @@ def test_preamble_env_allowlist(root, brain_env, monkeypatch):
         pre = brain_mcp.CONTEXT.get()
         seen.append((dict(pre.env), str(chats.root()), os.environ.get("KEEPFOLD_CHATS_DIR")))
         return real(self, *a, **kw)
+
     monkeypatch.setattr(mcp_server.Keepfold, "keepfold_find", find)
-    with brain_up(root), Wire(root, env={"KEEPFOLD_CHATS_DIR": "/b/chats", "KEEPFOLD_SECRET": "x",
-                                         "PATH": "/evil", "OPENAI_API_KEY": 5}) as w:
+    with (
+        brain_up(root),
+        Wire(
+            root,
+            env={
+                "KEEPFOLD_CHATS_DIR": "/b/chats",
+                "KEEPFOLD_SECRET": "x",
+                "PATH": "/evil",
+                "OPENAI_API_KEY": 5,
+            },
+        ) as w,
+    ):
         w.handshake()
         w.call("keepfold_find", {"query": "q"})
-    (env, chats_root, process_env), = seen
+    ((env, chats_root, process_env),) = seen
     assert env == {"KEEPFOLD_CHATS_DIR": "/b/chats"}  # the junk is gone, the allowed one kept
     assert chats_root == os.path.normpath("/b/chats") and process_env == "/a/chats"
 
@@ -226,16 +260,29 @@ class Wire:
 
     def handshake(self, name="claude-wire"):
         self.conn.s.settimeout(60)
-        self.send({"id": 1, "method": "initialize", "params": {
-            "protocolVersion": "2025-06-18", "capabilities": {},
-            "clientInfo": {"name": name, "version": "0"}}})
+        self.send(
+            {
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": {"name": name, "version": "0"},
+                },
+            }
+        )
         assert self.recv()["id"] == 1
         self.send({"method": "notifications/initialized"})
 
     def call(self, tool, args):
         self.n += 1
-        self.send({"id": 100 + self.n, "method": "tools/call",
-                   "params": {"name": tool, "arguments": args}})
+        self.send(
+            {
+                "id": 100 + self.n,
+                "method": "tools/call",
+                "params": {"name": tool, "arguments": args},
+            }
+        )
         got = self.recv()
         assert got["id"] == 100 + self.n, got
         return got["result"]["structuredContent"]
@@ -243,8 +290,13 @@ class Wire:
 
 def test_malformed_preamble_is_refused(root, brain_env):
     with brain_up(root):
-        for bad in ({"role": "admin"}, {"cwd": 5}, {"env": []}, {"client_pid": "x"},
-                    {"version": "v" * 100}):
+        for bad in (
+            {"role": "admin"},
+            {"cwd": 5},
+            {"env": []},
+            {"client_pid": "x"},
+            {"version": "v" * 100},
+        ):
             with Wire(root, **bad) as w:
                 assert w.ok == {"ok": False, "why": "preamble"}, bad
 
@@ -252,9 +304,16 @@ def test_malformed_preamble_is_refused(root, brain_env):
 def test_preamble_never_stamps_event_fields(root, brain_env):
     """Extra frame keys that look like server-stamped event fields change nothing: the
     event's source and grader come from the core and the MCP client's name."""
-    forged = {"source": "forged", "ts": "1999-01-01T00:00:00Z", "day": "1999-01-01", "id": "x",
-              "predicted_p": 0.99, "grader": {"client": "forged"}, "client": "forged",
-              "excluded": None}
+    forged = {
+        "source": "forged",
+        "ts": "1999-01-01T00:00:00Z",
+        "day": "1999-01-01",
+        "id": "x",
+        "predicted_p": 0.99,
+        "grader": {"client": "forged"},
+        "client": "forged",
+        "excluded": None,
+    }
     with brain_up(root), Wire(root, **forged) as w:
         w.handshake("honest-client")
         w.call("keepfold_log", {"kind": "taught", "payload": {"concept": "two-pointers"}})
@@ -263,15 +322,17 @@ def test_preamble_never_stamps_event_fields(root, brain_env):
     assert "honest-client" in text
 
 
-def test_excluded_comes_from_the_brains_config_not_the_wire(root, brain_env, monkeypatch, home,
-                                                            tmp_path):
+def test_excluded_comes_from_the_brains_config_not_the_wire(
+    root, brain_env, monkeypatch, home, tmp_path
+):
     """The brain works `excluded` out from the preamble's cwd and its own config: a frame that
     claims an excluded folder is clear gets no help, and an excluded one refuses every tool."""
     bad = tmp_path / "secret"
     bad.mkdir()
     (home / ".keepfold").mkdir(exist_ok=True)
     (home / ".keepfold" / "config.yaml").write_text(
-        f"exclude:\n  - {bad.as_posix()}\n", encoding="utf-8")
+        f"exclude:\n  - {bad.as_posix()}\n", encoding="utf-8"
+    )
     with brain_up(root):
         with Wire(root, cwd=str(bad), excluded=None) as w:
             assert w.ok["excluded"] == str(bad.resolve())
@@ -292,16 +353,24 @@ def test_two_clients_isolated_sessions(root, brain_env, monkeypatch, tmp_path):
     def find(self, *a, **kw):
         seen.append((self.sessions.client, str(chats.root())))
         return real(self, *a, **kw)
+
     monkeypatch.setattr(mcp_server.Keepfold, "keepfold_find", find)
 
     async def main():
-        async with Client(BrainTransport(root, env={"KEEPFOLD_CHATS_DIR": "/one"}),
-                          client_info=info("claude-one")) as a, \
-                Client(BrainTransport(root, env={"KEEPFOLD_CHATS_DIR": "/two"}),
-                       client_info=info("claude-two")) as b:
+        async with (
+            Client(
+                BrainTransport(root, env={"KEEPFOLD_CHATS_DIR": "/one"}),
+                client_info=info("claude-one"),
+            ) as a,
+            Client(
+                BrainTransport(root, env={"KEEPFOLD_CHATS_DIR": "/two"}),
+                client_info=info("claude-two"),
+            ) as b,
+        ):
             sa = (await a.call_tool("keepfold_start", {"mode": "learn"})).structured_content
-            assert (await b.call_tool("keepfold_end", {})).structured_content["error"] \
-                == "no_session"  # b has none: a's is not visible to it
+            assert (await b.call_tool("keepfold_end", {})).structured_content[
+                "error"
+            ] == "no_session"  # b has none: a's is not visible to it
             sb = (await b.call_tool("keepfold_start", {"mode": "learn"})).structured_content
             assert sa["session"] != sb["session"]
             await a.call_tool("keepfold_find", {"query": "pointers"})
@@ -313,14 +382,17 @@ def test_two_clients_isolated_sessions(root, brain_env, monkeypatch, tmp_path):
 
     with brain_up(root):
         anyio.run(main)
-    assert sorted(seen) == [("claude-one", os.path.normpath("/one")),
-                            ("claude-two", os.path.normpath("/two"))]
+    assert sorted(seen) == [
+        ("claude-one", os.path.normpath("/one")),
+        ("claude-two", os.path.normpath("/two")),
+    ]
     closes = [e for e in events(root) if e["kind"] == "close"]
     assert len({e["session"] for e in closes}) == 2
 
 
 def test_disconnect_closes_the_clients_session(root, brain_env):
     """As serve() does on stdin EOF: the client goes, its open session closes."""
+
     async def main():
         async with Client(BrainTransport(root), client_info=info("claude-gone")) as c:
             await c.call_tool("keepfold_start", {"mode": "learn"})
@@ -337,8 +409,13 @@ def test_disconnect_closes_the_clients_session(root, brain_env):
 
 # -- elicitation and tools/list_changed, as in-process ---------------------------------------
 
-PREF = {"id": "me/preferences", "op": "append_to_section", "target": "Coding",
-        "text": "- Tabs over spaces", "user_confirmed": True}
+PREF = {
+    "id": "me/preferences",
+    "op": "append_to_section",
+    "target": "Coding",
+    "text": "- Tabs over spaces",
+    "user_confirmed": True,
+}
 
 
 @pytest.mark.parametrize("mode", ["legacy", "auto"])
@@ -353,16 +430,23 @@ def test_elicitation_through_brain(root, brain_env, mode):
         return ElicitResult(action="accept", content={"yes": True})
 
     async def main():
-        async with Client(BrainTransport(root), mode=mode, elicitation_callback=dialog,
-                          client_info=info("claude-elicit")) as c:
+        async with Client(
+            BrainTransport(root),
+            mode=mode,
+            elicitation_callback=dialog,
+            client_info=info("claude-elicit"),
+        ) as c:
             r = await c.call_tool("keepfold_patch", PREF)
             return r.structured_content
 
     with brain_up(root):
         out = anyio.run(main)
     assert out["changed"] is True and asked and "Tabs over spaces" in asked[0]
-    (change,) = [e["payload"]["change"] for e in events(root) if e["kind"] == "change"
-                 and e["payload"].get("change", {}).get("id") == "preferences"]
+    (change,) = [
+        e["payload"]["change"]
+        for e in events(root)
+        if e["kind"] == "change" and e["payload"].get("change", {}).get("id") == "preferences"
+    ]
     assert (change["tier"], change["confirm"]) == ("confirmed", "clicked")
 
 
@@ -377,10 +461,15 @@ def test_list_changed_through_brain(root, brain_env, home):
             notes.append(msg.method)
 
     async def main():
-        async with Client(BrainTransport(root), mode="legacy", message_handler=handler,
-                          client_info=info("claude-test")) as c:
-            return c.session.server_capabilities.tools.list_changed, \
-                await test_tools5._study(c, notes)
+        async with Client(
+            BrainTransport(root),
+            mode="legacy",
+            message_handler=handler,
+            client_info=info("claude-test"),
+        ) as c:
+            return c.session.server_capabilities.tools.list_changed, await test_tools5._study(
+                c, notes
+            )
 
     with brain_up(root):
         changed, (before, started, during, asked, after_ask, after) = anyio.run(main)
@@ -390,6 +479,7 @@ def test_list_changed_through_brain(root, brain_env, home):
 
 
 # -- the wire ----------------------------------------------------------------------------------
+
 
 def test_a_line_over_the_cap_closes_the_connection(root, brain_env, monkeypatch):
     monkeypatch.setattr(brain_mcp, "LINE_MAX", 4096)
@@ -405,6 +495,7 @@ def test_a_line_over_the_cap_closes_the_connection(root, brain_env, monkeypatch)
 
 # -- real processes -----------------------------------------------------------------------------
 
+
 def _send(p, msg):
     p.stdin.write((json.dumps({"jsonrpc": "2.0", **msg}) + "\n").encode())
     p.stdin.flush()
@@ -415,7 +506,7 @@ def _stop_brain(vault):
     files = proto.paths(proto.vault_key(vault))
     try:
         pid = json.loads(files.json.read_text(encoding="utf-8"))["pid"]
-    except (OSError, ValueError, KeyError):
+    except OSError, ValueError, KeyError:
         return
     if (c := brain_client.connect(vault)) is not None:
         with c:
@@ -433,17 +524,38 @@ def test_console_script_spawns_the_brain_and_serves(tmp_path, brain_env):
     vault = tmp_path / "vault"
     shutil.copytree(FIXTURES / "vault_mini", vault)
     boot = "from keepfold.taint import main\nmain()\n"
-    p = subprocess.Popen([sys.executable, "-c", boot, "mcp", "--vault", str(vault)],
-                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                         cwd=tmp_path, env=dict(os.environ), creationflags=NO_WINDOW)
+    p = subprocess.Popen(
+        [sys.executable, "-c", boot, "mcp", "--vault", str(vault)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        cwd=tmp_path,
+        env=dict(os.environ),
+        creationflags=NO_WINDOW,
+    )
     try:
-        _send(p, {"id": 1, "method": "initialize", "params": {
-            "protocolVersion": "2025-06-18", "capabilities": {},
-            "clientInfo": {"name": "claude-proxy-test", "version": "0"}}})
+        _send(
+            p,
+            {
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": {"name": "claude-proxy-test", "version": "0"},
+                },
+            },
+        )
         assert json.loads(p.stdout.readline())["id"] == 1
         _send(p, {"method": "notifications/initialized"})
-        _send(p, {"id": 2, "method": "tools/call",
-                  "params": {"name": "keepfold_find", "arguments": {"query": "pointers"}}})
+        _send(
+            p,
+            {
+                "id": 2,
+                "method": "tools/call",
+                "params": {"name": "keepfold_find", "arguments": {"query": "pointers"}},
+            },
+        )
         got = json.loads(p.stdout.readline())
         assert got["id"] == 2 and got["result"]["structuredContent"]["hits"]
         files = proto.paths(proto.vault_key(vault))

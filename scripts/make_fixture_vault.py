@@ -31,7 +31,7 @@ HOME_VARS = ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME"
 
 
 # The old version's MCP tools, in-process; {pkg} is cortex or keepfold (also the tool prefix).
-DRIVER = '''
+DRIVER = """
 import logging
 import sys
 from pathlib import Path
@@ -76,13 +76,20 @@ async def main():
 
 
 anyio.run(main)
-'''
+"""
 
 
 def sh(cmd: list, cwd: Path | None = None, env: dict | None = None) -> str:
     print("$", " ".join(map(str, cmd)), flush=True)
-    r = subprocess.run(list(map(str, cmd)), cwd=cwd, env=env, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace")
+    r = subprocess.run(
+        list(map(str, cmd)),
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
     out = r.stdout + r.stderr
     print(out.rstrip())
     if r.returncode:
@@ -97,12 +104,21 @@ def inside(p: str | Path, tmp: Path) -> bool:
 def old_env(tmp: Path) -> dict:
     """The environment for every old-version command: every home-like folder inside `tmp`."""
     h = tmp / "home"
-    env = {k: v for k, v in os.environ.items()
-           if not k.startswith(("CORTEX_", "KEEPFOLD_", "CLAUDE_", "VIRTUAL_ENV"))}
-    env |= {"HOME": str(h), "USERPROFILE": str(h), "APPDATA": str(h / "AppData" / "Roaming"),
-            "LOCALAPPDATA": str(h / "AppData" / "Local"), "XDG_CONFIG_HOME": str(h / ".config"),
-            "XDG_DATA_HOME": str(h / ".local" / "share"), "PYTHONUTF8": "1",
-            "GIT_CONFIG_NOSYSTEM": "1"}
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith(("CORTEX_", "KEEPFOLD_", "CLAUDE_", "VIRTUAL_ENV"))
+    }
+    env |= {
+        "HOME": str(h),
+        "USERPROFILE": str(h),
+        "APPDATA": str(h / "AppData" / "Roaming"),
+        "LOCALAPPDATA": str(h / "AppData" / "Local"),
+        "XDG_CONFIG_HOME": str(h / ".config"),
+        "XDG_DATA_HOME": str(h / ".local" / "share"),
+        "PYTHONUTF8": "1",
+        "GIT_CONFIG_NOSYSTEM": "1",
+    }
     for k in HOME_VARS:
         Path(env[k]).mkdir(parents=True, exist_ok=True)
         assert inside(env[k], tmp), k
@@ -121,17 +137,36 @@ def build(tag: str, tmp: Path) -> Path:
         py, cli = bindir / "python", bindir / pkg
         env = old_env(tmp)
         # refuse unless the old code itself resolves its home inside the temp folder
-        got = sh([py, "-I", "-X", "utf8", "-c", "from pathlib import Path; import os; "
-                  "print(Path.home()); print(os.path.expanduser('~'))"], env=env).splitlines()
+        got = sh(
+            [
+                py,
+                "-I",
+                "-X",
+                "utf8",
+                "-c",
+                "from pathlib import Path; import os; "
+                "print(Path.home()); print(os.path.expanduser('~'))",
+            ],
+            env=env,
+        ).splitlines()
         if not got or not all(inside(g, tmp) for g in got):
             raise SystemExit(f"refused: the old code's home {got} is outside {tmp}")
         vault = tmp / "vault"
         sh([cli, "init", vault], cwd=tmp, env=env)
         parent: list = []
-        for title, kind in (("Fixture data structures", "domain"), ("Linear", "area"),
-                            ("Fixture stacks", "concept")):  # "added <kind> <id>"
-            parent = ["--parent", sh([cli, "concept", "add", title, "--kind", kind, *parent,
-                                      "--vault", vault], cwd=tmp, env=env).split()[-1]]
+        for title, kind in (
+            ("Fixture data structures", "domain"),
+            ("Linear", "area"),
+            ("Fixture stacks", "concept"),
+        ):  # "added <kind> <id>"
+            parent = [
+                "--parent",
+                sh(
+                    [cli, "concept", "add", title, "--kind", kind, *parent, "--vault", vault],
+                    cwd=tmp,
+                    env=env,
+                ).split()[-1],
+            ]
         concept = parent[1]
         driver = tmp / "driver.py"
         driver.write_text(DRIVER.format(pkg=pkg), encoding="utf-8")

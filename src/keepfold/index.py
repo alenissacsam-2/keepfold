@@ -58,8 +58,22 @@ log = logging.getLogger(__name__)
 np: Any = lazy_np(globals())
 
 GLYPHS = GLYPH  # mcp_server imports this name
-NOTE_KINDS = ("concept", "area", "domain", "mistake", "problem", "assessment", "application",
-              "resource", "note", "project", "decision", "journal", "loop", "track")
+NOTE_KINDS = (
+    "concept",
+    "area",
+    "domain",
+    "mistake",
+    "problem",
+    "assessment",
+    "application",
+    "resource",
+    "note",
+    "project",
+    "decision",
+    "journal",
+    "loop",
+    "track",
+)
 STATE_KINDS = ("due", "weak", "ready")
 SNAPSHOT = ".keepfold/index-snapshot.json"  # parsed notes keyed by (mtime_ns, size); JSON only
 SNAPSHOT_SCHEMA = 1
@@ -89,15 +103,25 @@ PHON_SCRIPT = "{names body}"
 SNIP_MARK = "\x01"  # opens a matched word in a body snippet; none: the match was not in the body
 SNIP = f"snippet(fts, 5, '{SNIP_MARK}', '\x02', '…', 16)"
 
+
 def _snap_note(e, path, kind: str, stat) -> Note | None:
     """The note as snapshot entry `e` holds it while its (mtime_ns, size) still equal `stat`;
     else None. A private entry has no fields or body: it only marks the id private."""
-    if not (isinstance(e, list) and len(e) in (5, 6) and e[:2] == list(stat)
-            and e[2] == kind and e[3] == path.stem and isinstance(e[4], dict)):
+    if not (
+        isinstance(e, list)
+        and len(e) in (5, 6)
+        and e[:2] == list(stat)
+        and e[2] == kind
+        and e[3] == path.stem
+        and isinstance(e[4], dict)
+    ):
         return None
     if len(e) == 5:
-        return Note(path, kind, path.stem, {"private": True}, "") \
-            if e[4].get("private") is True else None
+        return (
+            Note(path, kind, path.stem, {"private": True}, "")
+            if e[4].get("private") is True
+            else None
+        )
     return Note(path, kind, path.stem, e[4], e[5]) if isinstance(e[5], str) else None
 
 
@@ -117,8 +141,11 @@ def snapshot_lookup(vault: Vault, kinds):
         return None
     if not sum(p not in vault_mod._PARSED for k in kinds for p in vault.note_paths(k)):
         return None
-    rows = {r.rel: r for r in index_ro.pages(vault.root, kinds, markers=True)
-            if not (r.marker and r.kind == "mistake")}
+    rows = {
+        r.rel: r
+        for r in index_ro.pages(vault.root, kinds, markers=True)
+        if not (r.marker and r.kind == "mistake")
+    }
     if not rows:
         return None
 
@@ -133,7 +160,8 @@ def snapshot_lookup(vault: Vault, kinds):
 
 STOPWORDS = frozenset(
     "a an and are as at be but by can do does for from how i in is it its me my of on or so "
-    "that the this to was what when where which who why will with you your".split())
+    "that the this to was what when where which who why will with you your".split()
+)
 
 
 _W = WORD_RE.pattern
@@ -179,8 +207,11 @@ def fts_query(text: str, any_word: bool = False, syntax: bool = False) -> str:
     positive term left, or one FTS5 refuses, falls back to the literal form."""
     text = normalize_for_search(text or "")
     words = _once(WORD_RE.findall(text))
-    literal = " OR ".join(_word(t, True) for t in words if t.lower() not in STOPWORDS) \
-        if any_word else " ".join(_word(t, False) for t in words)
+    literal = (
+        " OR ".join(_word(t, True) for t in words if t.lower() not in STOPWORDS)
+        if any_word
+        else " ".join(_word(t, False) for t in words)
+    )
     if not syntax or not any(c in text for c in '"-'):
         return literal
     pos, neg = [], []
@@ -228,18 +259,54 @@ def _fts_ok(match: str) -> bool:
 # format/zero-width chars, controls, spaces, dashes and underscores dropped, homoglyphs folded)
 # is matched after every `<`-like char, so `</ untrusted-n<U+200B><Cyrillic o>te` is a tag too.
 # Code points, not literals, so no look-alike hides in this source.
-_LT = "".join(map(chr, (0x3C, 0xAB, 0x2C2, 0x1438, 0x2039, 0x2329, 0x226E, 0x276E, 0x27E8,
-                        0x3008, 0xFE3F, 0xFE64, 0xFF1C)))  # every char keyed "<" (tested)
+_LT = "".join(
+    map(
+        chr,
+        (
+            0x3C,
+            0xAB,
+            0x2C2,
+            0x1438,
+            0x2039,
+            0x2329,
+            0x226E,
+            0x276E,
+            0x27E8,
+            0x3008,
+            0xFE3F,
+            0xFE64,
+            0xFF1C,
+        ),
+    )
+)  # every char keyed "<" (tested)
 _LT_RE = re.compile(f"[{re.escape(_LT)}]")
-_FOLD = str.maketrans({c: k for k, cs in {  # Cyrillic, Greek, Armenian, small caps, digits
-    "<": tuple(map(ord, _LT)), "/": (0x5C, 0x2044, 0x2215, 0x2571, 0x29F8),
-    "a": (0x430,), "c": (0x441,), "d": (0x501, 0x1D05), "e": (0x435, 0x3B5, 0x1D07),
-    "i": (0x456, 0x3B9), "k": (0x43A, 0x3BA), "m": (0x43C,),
-    "n": (0x43F, 0x3B7, 0x3BD, 0x578, 0x274), "o": (0x43E, 0x3BF, 0x585, 0x1D0F, 0x30),
-    "p": (0x440, 0x3C1), "r": (0x433, 0x280), "s": (0x455, 0xA731, 0x35),
-    "t": (0x442, 0x3C4, 0x1D1B, 0x37), "u": (0x3C5, 0x3BC, 0x57D, 0x1D1C),
-    "x": (0x445, 0x3C7), "y": (0x443,),
-    "_": (0x2581,)}.items() for c in cs})  # DeepSeek's tokens (U+FF5C is "|" by NFKD)
+_FOLD = str.maketrans(
+    {
+        c: k
+        for k, cs in {  # Cyrillic, Greek, Armenian, small caps, digits
+            "<": tuple(map(ord, _LT)),
+            "/": (0x5C, 0x2044, 0x2215, 0x2571, 0x29F8),
+            "a": (0x430,),
+            "c": (0x441,),
+            "d": (0x501, 0x1D05),
+            "e": (0x435, 0x3B5, 0x1D07),
+            "i": (0x456, 0x3B9),
+            "k": (0x43A, 0x3BA),
+            "m": (0x43C,),
+            "n": (0x43F, 0x3B7, 0x3BD, 0x578, 0x274),
+            "o": (0x43E, 0x3BF, 0x585, 0x1D0F, 0x30),
+            "p": (0x440, 0x3C1),
+            "r": (0x433, 0x280),
+            "s": (0x455, 0xA731, 0x35),
+            "t": (0x442, 0x3C4, 0x1D1B, 0x37),
+            "u": (0x3C5, 0x3BC, 0x57D, 0x1D1C),
+            "x": (0x445, 0x3C7),
+            "y": (0x443,),
+            "_": (0x2581,),
+        }.items()
+        for c in cs
+    }
+)  # DeepSeek's tokens (U+FF5C is "|" by NFKD)
 _SKIP_CATS = {"Cc", "Cf", "Mn", "Me", "Pc", "Pd", "Zl", "Zp", "Zs"}
 _BLANKS = set(map(chr, (0x115F, 0x1160, 0x2800, 0x3164, 0xFFA0)))  # letters that render blank
 _TAGS = ("untrustednote", "/untrustednote")
@@ -247,8 +314,11 @@ _TAGS = ("untrustednote", "/untrustednote")
 
 @functools.lru_cache(maxsize=4096)
 def _key(ch: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFKD", ch).casefold().translate(_FOLD)
-                   if c not in _BLANKS and unicodedata.category(c) not in _SKIP_CATS)
+    return "".join(
+        c
+        for c in unicodedata.normalize("NFKD", ch).casefold().translate(_FOLD)
+        if c not in _BLANKS and unicodedata.category(c) not in _SKIP_CATS
+    )
 
 
 def _tag_follows(text: str, j: int) -> bool:
@@ -271,7 +341,7 @@ def _neutralise(text: str) -> str:
     out, last = [], 0
     for m in _LT_RE.finditer(text):
         if _tag_follows(text, m.end()):
-            out += [text[last:m.start()], "&lt;"]
+            out += [text[last : m.start()], "&lt;"]
             last = m.end()
     return "".join(out) + text[last:]
 
@@ -302,25 +372,34 @@ def _offset(body: str, at) -> int:
         if m and m.group(2).casefold() == want:
             return pos
         pos += len(line)
-    raise VaultError("invalid_argument", f"Heading '{str(at)[:80]}' is not in the note; pass "
-                     "an existing heading or an offset.")
+    raise VaultError(
+        "invalid_argument",
+        f"Heading '{str(at)[:80]}' is not in the note; pass an existing heading or an offset.",
+    )
 
 
 def _rest(body: str, cut: int) -> str:
     """RR-12: the end of a read cut at `cut`: how much is left and the rest's headings."""
     heads = [ln.strip() for ln in body[cut:].splitlines() if HEADING_RE.match(ln)]
     more = len(body.rstrip()) - cut
-    return (f"\n[truncated: {more:,} more characters"
-            + ("; the rest's headings:]\n" + "\n".join(heads[:OUTLINE])
-               + (f"\n(+{len(heads) - OUTLINE} more headings)" if len(heads) > OUTLINE else "")
-               if heads else "]"))
+    return f"\n[truncated: {more:,} more characters" + (
+        "; the rest's headings:]\n"
+        + "\n".join(heads[:OUTLINE])
+        + (f"\n(+{len(heads) - OUTLINE} more headings)" if len(heads) > OUTLINE else "")
+        if heads
+        else "]"
+    )
 
 
 def _shown(snippet: str, summary, query: str) -> str:
     """A raw `SNIP` as a hit shows it. A snippet with no marked word is a body cut with no match:
     when the summary holds a query word (the page was found by it), show the summary instead."""
-    if snippet and SNIP_MARK not in snippet and summary and any(
-            w.casefold() in str(summary).casefold() for w in re.findall(r"\w+", query)):
+    if (
+        snippet
+        and SNIP_MARK not in snippet
+        and summary
+        and any(w.casefold() in str(summary).casefold() for w in re.findall(r"\w+", query))
+    ):
         snippet = str(summary)
     return snippet.replace(SNIP_MARK, "").replace("\x02", "")
 
@@ -330,8 +409,12 @@ def _one_line(text: str, n: int = SNIPPET) -> str:
     if len(s) <= n:
         return s
     k = n - 1  # never inside a letter: dropping a vowel sign or a virama's partner shows another
-    while k and (unicodedata.category(s[k])[0] == "M" or unicodedata.combining(s[k - 1]) == 9
-                 or "‌" <= s[k] <= "‍" or "‌" <= s[k - 1] <= "‍"):
+    while k and (
+        unicodedata.category(s[k])[0] == "M"
+        or unicodedata.combining(s[k - 1]) == 9
+        or "‌" <= s[k] <= "‍"
+        or "‌" <= s[k - 1] <= "‍"
+    ):
         k -= 1
     return s[:k] + "…"
 
@@ -410,8 +493,15 @@ class Index:
     filter on every read, the states and the day. `save=False`: a view that never writes: it
     has a store of its own, in memory."""
 
-    def __init__(self, vault: Vault, catalog, states: Mapping[str, Any] | None = None,
-                 withhold=None, save: bool = True, scan: bool = True):
+    def __init__(
+        self,
+        vault: Vault,
+        catalog,
+        states: Mapping[str, Any] | None = None,
+        withhold=None,
+        save: bool = True,
+        scan: bool = True,
+    ):
         self.vault = vault
         self.save = save
         # (this index) -> ids this view never shows, like private ones: a non-owner server's me/
@@ -501,16 +591,20 @@ class Index:
         if not self._withheld:
             return ""
         db = self._store.db
-        have = db.execute("SELECT 1 FROM temp.sqlite_master WHERE name = ?",
-                          (self._wname,)).fetchone()
+        have = db.execute(
+            "SELECT 1 FROM temp.sqlite_master WHERE name = ?", (self._wname,)
+        ).fetchone()
         if self._wbuilt != self._wver or not have:
-            db.execute(f"CREATE TEMP TABLE IF NOT EXISTS {self._wname}"
-                       "(id TEXT PRIMARY KEY) WITHOUT ROWID")
+            db.execute(
+                f"CREATE TEMP TABLE IF NOT EXISTS {self._wname}(id TEXT PRIMARY KEY) WITHOUT ROWID"
+            )
             db.execute(f"DELETE FROM temp.{self._wname}")
             # one JSON array, not a row per id: a core-only client withholds every page (50k
             # ids: executemany took 0.2-0.4 s, json_each about a tenth of that)
-            db.execute(f"INSERT OR IGNORE INTO temp.{self._wname} SELECT value FROM json_each(?)",
-                       (json.dumps(sorted(self._withheld)),))  # sorted: appends
+            db.execute(
+                f"INSERT OR IGNORE INTO temp.{self._wname} SELECT value FROM json_each(?)",
+                (json.dumps(sorted(self._withheld)),),
+            )  # sorted: appends
             self._wbuilt = self._wver
         return f" AND {col} NOT IN (SELECT id FROM temp.{self._wname})"
 
@@ -518,23 +612,38 @@ class Index:
         """The rows of `sql`, with `{nw}` where the filter on column `col` goes (this view's
         withheld ids; `{nw1}`: on `col1`)."""
         with self._store.lock:
-            return self._store.db.execute(sql.format(
-                nw=self._not_withheld(col) if col else "",
-                nw1=self._not_withheld(col1) if col1 else ""), args).fetchall()
+            return self._store.db.execute(
+                sql.format(
+                    nw=self._not_withheld(col) if col else "",
+                    nw1=self._not_withheld(col1) if col1 else "",
+                ),
+                args,
+            ).fetchall()
 
     def page_sigs(self) -> dict[str, str]:
         """id -> "mtime_ns:size" of every live page (the night ledger's sig), withheld ones too."""
-        return {i: f"{mt}:{sz}" for i, mt, sz in self._q(
-            "SELECT id, mtime_ns, size FROM pages WHERE state = 0")}
+        return {
+            i: f"{mt}:{sz}"
+            for i, mt, sz in self._q("SELECT id, mtime_ns, size FROM pages WHERE state = 0")
+        }
 
     def page_fingerprint(self) -> tuple:
         """(count, newest mtime_ns, summed sizes, summed mtime_ns >> 20, a hash of the ids) of the
         live pages: two statements, for a "nothing changed" compare (a sum of full mtimes would
         overflow; the ids catch a rename, which keeps the size and the mtime)."""
-        row = tuple(self._q("SELECT count(*), max(mtime_ns), sum(size), sum(mtime_ns >> 20) "
-                            "FROM pages WHERE state = 0")[0])
-        ids = self._q("SELECT group_concat(id, char(10)) FROM (SELECT id FROM pages "
-                      "WHERE state = 0 ORDER BY id)")[0][0] or ""
+        row = tuple(
+            self._q(
+                "SELECT count(*), max(mtime_ns), sum(size), sum(mtime_ns >> 20) "
+                "FROM pages WHERE state = 0"
+            )[0]
+        )
+        ids = (
+            self._q(
+                "SELECT group_concat(id, char(10)) FROM (SELECT id FROM pages "
+                "WHERE state = 0 ORDER BY id)"
+            )[0][0]
+            or ""
+        )
         return (*row, hashlib.sha1(ids.encode()).hexdigest()[:16])
 
     def fts_top(self, match: str, limit: int) -> list[str]:
@@ -542,9 +651,13 @@ class Index:
         the weighted BM25 that `semantic` ranks with, ties in no set order."""
         if limit > 0 and (win := self._hot_win(match, int(limit), after=True)) is not None:
             return [i for _, i in win]
-        return [i for i, _ in self._by_rowid(
-            f"SELECT rowid, {BM25} AS s FROM fts WHERE fts MATCH ? ORDER BY s LIMIT {int(limit)}",
-            match)]
+        return [
+            i
+            for i, _ in self._by_rowid(
+                f"SELECT rowid, {BM25} AS s FROM fts WHERE fts MATCH ? ORDER BY s LIMIT {int(limit)}",
+                match,
+            )
+        ]
 
     # ---- the hot postings (keepfold.hot): exact BM25 from stored postings, else FTS5 ------------
 
@@ -602,8 +715,9 @@ class Index:
                 return [(r, i) for _, i, r in ranked[:limit]]
             take *= 4
 
-    def _win(self, where: str, args: tuple, limit: int, score: str = "bm25(fts)"
-             ) -> list[tuple[int, str]]:
+    def _win(
+        self, where: str, args: tuple, limit: int, score: str = "bm25(fts)"
+    ) -> list[tuple[int, str]]:
         """(rowid, id) of the best `limit` pages for `where`, by `score`, then id. The SQL ranks
         rowids only: it reads no page text (a broad query matches thousands of pages), and `, id`
         would make SQLite read every match's id from the content view (50k pages: twice the
@@ -628,16 +742,26 @@ class Index:
         with self._store.lock:
             fetched = self._store.db.execute(
                 f"SELECT rowid, {score} FROM fts WHERE {where} ORDER BY {score} LIMIT ?",
-                (*args, TIE_WIDE)).fetchall()
+                (*args, TIE_WIDE),
+            ).fetchall()
             ids, held = self._ids_of(fetched), self._withheld
-            ranked = sorted(((s, ids.get(r), r) for r, s in fetched if ids.get(r) not in held),
-                            key=lambda x: x[:2]) if all(r in ids for r, _ in fetched) else []
+            ranked = (
+                sorted(
+                    ((s, ids.get(r), r) for r, s in fetched if ids.get(r) not in held),
+                    key=lambda x: x[:2],
+                )
+                if all(r in ids for r, _ in fetched)
+                else []
+            )
             win = ranked[:limit]
             # complete: every match was read, or the winners score below the last one read
             if len(win) == limit and (len(fetched) < TIE_WIDE or win[-1][0] < fetched[-1][1]):
                 return [(r, i) for _, i, r in win]
-            rows = self._q(f"SELECT rowid, {score} FROM fts WHERE {where}{{nw}} "
-                           f"ORDER BY {score}, id LIMIT ?", (*args, limit), "fts.id")
+            rows = self._q(
+                f"SELECT rowid, {score} FROM fts WHERE {where}{{nw}} ORDER BY {score}, id LIMIT ?",
+                (*args, limit),
+                "fts.id",
+            )
             ids = self._ids_of(rows)
             return [(r, ids[r]) for r, _ in rows if r in ids]
 
@@ -652,8 +776,8 @@ class Index:
         marks = ",".join("?" * len(rowids))
         with self._store.lock:
             rows = self._store.db.execute(
-                f"SELECT {', '.join(_VIEW_COLS)} FROM fts_v WHERE rowid IN ({marks})",
-                tuple(rowids)).fetchall()
+                f"SELECT {', '.join(_VIEW_COLS)} FROM fts_v WHERE rowid IN ({marks})", tuple(rowids)
+            ).fetchall()
         base = {r[0]: (r[1], r[2], r[3], "") for r in rows}
         if not snippets or not rows:
             return base
@@ -661,16 +785,20 @@ class Index:
         with self._mem_lock:
             if self._mem is None:
                 self._mem = sqlite3.connect(":memory:", check_same_thread=False)
-                cols = ", ".join(c + (" UNINDEXED" if c in ("id", "kind") else "")
-                                 for c in _FTS_COLS)
-                self._mem.execute(f"CREATE VIRTUAL TABLE fts USING fts5({cols}, "
-                                  f'tokenize="{FTS_TOKENIZE}")')
+                cols = ", ".join(
+                    c + (" UNINDEXED" if c in ("id", "kind") else "") for c in _FTS_COLS
+                )
+                self._mem.execute(
+                    f'CREATE VIRTUAL TABLE fts USING fts5({cols}, tokenize="{FTS_TOKENIZE}")'
+                )
             db = self._mem
             db.execute("DELETE FROM fts")
-            db.executemany(f"INSERT INTO fts({', '.join(_VIEW_COLS)}) VALUES "
-                           f"({', '.join('?' * len(_VIEW_COLS))})", rows)
-            for r, snip in db.execute(f"SELECT rowid, {SNIP} FROM fts WHERE fts MATCH ?",
-                                      (match,)):
+            db.executemany(
+                f"INSERT INTO fts({', '.join(_VIEW_COLS)}) VALUES "
+                f"({', '.join('?' * len(_VIEW_COLS))})",
+                rows,
+            )
+            for r, snip in db.execute(f"SELECT rowid, {SNIP} FROM fts WHERE fts MATCH ?", (match,)):
                 out[r] = (*base[r][:3], snip)
         return out
 
@@ -750,8 +878,9 @@ class Index:
         mistake, which `planner.hidden` hides)."""
         files = {}
         for rel, mt, sz, kind, id, state, fields, body, flags in self._q(
-                "SELECT rel, mtime_ns, size, kind, id, state, fields, body, flags FROM pages "
-                "WHERE state <> 2"):
+            "SELECT rel, mtime_ns, size, kind, id, state, fields, body, flags FROM pages "
+            "WHERE state <> 2"
+        ):
             key = f"{rel.rpartition('/')[0].rpartition('/')[2]}/{rel.rpartition('/')[2]}"
             if state == 0 and id not in self._withheld:
                 files[key] = [mt, sz, kind, id, json.loads(fields), body]
@@ -767,8 +896,7 @@ class Index:
         if not self.save or not self.snapshot_path.is_file():
             return self.save
         self._fresh()
-        return self._store.gen != (self._opened_gen if self._saved_gen is None
-                                   else self._saved_gen)
+        return self._store.gen != (self._opened_gen if self._saved_gen is None else self._saved_gen)
 
     def save_snapshot(self) -> None:
         """Compatibility, until F2 moves the snapshot's readers to the store: write the legacy
@@ -780,8 +908,9 @@ class Index:
             self._fresh()
             gen = self._store.gen
             with self.vault.lock():  # the lock creates .keepfold/
-                self.vault.write_text(self.snapshot_path,
-                                      json.dumps(self._snapshot_data(), ensure_ascii=False))
+                self.vault.write_text(
+                    self.snapshot_path, json.dumps(self._snapshot_data(), ensure_ascii=False)
+                )
             self._saved_gen = gen
         except (VaultError, OSError) as e:
             log.warning("index snapshot not saved: %s", e)
@@ -807,8 +936,9 @@ class Index:
         bodies stream from the store (`IndexStore.iter_bodies`) one batch at a time and the row is
         a copy that holds its body, so the pass never holds more than a batch of text."""
         if not self.lazy_bodies:
-            return iter([kv for kv in self._notes.items()
-                         if kinds is None or kv[1]["kind"] in kinds])
+            return iter(
+                [kv for kv in self._notes.items() if kinds is None or kv[1]["kind"] in kinds]
+            )
         self._fresh()
         return self._stream(kinds)
 
@@ -819,10 +949,14 @@ class Index:
         page tables (`semantic.fill_later`'s) or a closed view walks its own pages instead."""
         if self._ok() and "_notes" not in self._over:
             self._fresh()
-            return {i: v for i, v in self._store.folded(name, kind, parse).items()
-                    if i in self._view}
-        return {i: v for i, n in self.iter_notes((kind,))
-                if (v := parse(n["title"], n["body"])) is not None}
+            return {
+                i: v for i, v in self._store.folded(name, kind, parse).items() if i in self._view
+            }
+        return {
+            i: v
+            for i, n in self.iter_notes((kind,))
+            if (v := parse(n["title"], n["body"])) is not None
+        }
 
     def _stream(self, kinds):
         rows = self._view
@@ -841,23 +975,35 @@ class Index:
         this view withholds (none at all for `id` if it is one)."""
         self._fresh()
         out = "SELECT dst, type FROM edges WHERE src = ?1" + (
-            "{nw1}" if id not in self._withheld else " AND 0")
-        return self._q(out + " UNION SELECT src, type FROM edges WHERE dst = ?1{nw}", (id,),
-                       "src", "dst")
+            "{nw1}" if id not in self._withheld else " AND 0"
+        )
+        return self._q(
+            out + " UNION SELECT src, type FROM edges WHERE dst = ?1{nw}", (id,), "src", "dst"
+        )
 
     def _others(self, id: str) -> list[str]:
         """Ids one hop from `id` by any edge, in id order (`edges_of` without the types)."""
         out = "SELECT dst FROM edges WHERE src = ?1" + (
-            "{nw1}" if id not in self._withheld else " AND 0")
-        return [r[0] for r in self._q(
-            out + " UNION SELECT src FROM edges WHERE dst = ?1{nw}", (id,), "src", "dst")]
+            "{nw1}" if id not in self._withheld else " AND 0"
+        )
+        return [
+            r[0]
+            for r in self._q(
+                out + " UNION SELECT src FROM edges WHERE dst = ?1{nw}", (id,), "src", "dst"
+            )
+        ]
 
     def edges_into_kinds(self, kinds: tuple[str, ...]) -> list[tuple[str, str]]:
         """(src, dst) of the edges into a page of one of `kinds`, between pages this view shows."""
         self._fresh()
         marks = ",".join("?" * len(kinds))
-        return self._q("SELECT e.src, e.dst FROM edges e JOIN nodes n ON n.id = e.dst "
-                       f"WHERE n.kind IN ({marks}){{nw}}{{nw1}}", tuple(kinds), "e.src", "e.dst")
+        return self._q(
+            "SELECT e.src, e.dst FROM edges e JOIN nodes n ON n.id = e.dst "
+            f"WHERE n.kind IN ({marks}){{nw}}{{nw1}}",
+            tuple(kinds),
+            "e.src",
+            "e.dst",
+        )
 
     def edge_pairs(self) -> list[tuple[str, str]]:
         """(src, dst) of every edge between pages this view does not withhold (a page it
@@ -868,32 +1014,48 @@ class Index:
     def typed_edges(self) -> list[tuple[str, str, str]]:
         """(src, dst, type) of every typed (non-`mentions`) edge to a page that is there and
         open (`nodes` holds open pages only; an edge's src is always open). R60 G4's night."""
-        return self._q("SELECT e.src, e.dst, e.type FROM edges e JOIN nodes n ON n.id = e.dst "
-                       "WHERE e.type <> 'mentions'")
+        return self._q(
+            "SELECT e.src, e.dst, e.type FROM edges e JOIN nodes n ON n.id = e.dst "
+            "WHERE e.type <> 'mentions'"
+        )
 
     def _edge_dsts(self, id: str, type: str) -> list[str]:
         if id in self._withheld:
             return []
-        return [r[0] for r in self._q("SELECT dst FROM edges WHERE src = ? AND type = ?",
-                                      (id, type))]
+        return [
+            r[0] for r in self._q("SELECT dst FROM edges WHERE src = ? AND type = ?", (id, type))
+        ]
 
     def _edge_srcs(self, id: str, type: str, kind: str) -> list[str]:
-        return [r[0] for r in self._q(
-            "SELECT e.src FROM edges e JOIN nodes n ON n.id = e.src "
-            "WHERE e.dst = ? AND e.type = ? AND n.kind = ?{nw} ORDER BY e.src", (id, type, kind),
-            "e.src")]  # sorted: insertion order follows the OS's directory order (Linux: unsorted)
+        return [
+            r[0]
+            for r in self._q(
+                "SELECT e.src FROM edges e JOIN nodes n ON n.id = e.src "
+                "WHERE e.dst = ? AND e.type = ? AND n.kind = ?{nw} ORDER BY e.src",
+                (id, type, kind),
+                "e.src",
+            )
+        ]  # sorted: insertion order follows the OS's directory order (Linux: unsorted)
 
     def phon_match(self, match: str) -> list[tuple[str, float]]:
         """(id, PHON_BM25) of the `phon` rows matching `match`, pages this view shows only."""
         self._fresh()
-        return self._q(f"SELECT p.id, {PHON_BM25} FROM phon CROSS JOIN pages p "
-                       "ON p.rowid = phon.rowid WHERE phon MATCH ?{nw}", (match,), "p.id")
+        return self._q(
+            f"SELECT p.id, {PHON_BM25} FROM phon CROSS JOIN pages p "
+            "ON p.rowid = phon.rowid WHERE phon MATCH ?{nw}",
+            (match,),
+            "p.id",
+        )
 
     def phw(self, match: str) -> list[tuple[str, float]]:
         """(id, PHW_BM25) of the `phw` rows matching `match`, pages this view shows only."""
         self._fresh()
-        return self._q(f"SELECT p.id, {PHW_BM25} FROM phw CROSS JOIN pages p "
-                       "ON p.rowid = phw.rowid WHERE phw MATCH ?{nw}", (match,), "p.id")
+        return self._q(
+            f"SELECT p.id, {PHW_BM25} FROM phw CROSS JOIN pages p "
+            "ON p.rowid = phw.rowid WHERE phw MATCH ?{nw}",
+            (match,),
+            "p.id",
+        )
 
     def phw_match(self, match: str) -> list[str]:
         return [i for i, _ in self.phw(match)]
@@ -904,8 +1066,7 @@ class Index:
 
     def fts_any(self, match: str) -> bool:
         self._fresh()
-        return bool(self._q("SELECT 1 FROM fts WHERE fts MATCH ?{nw} LIMIT 1", (match,),
-                            "fts.id"))
+        return bool(self._q("SELECT 1 FROM fts WHERE fts MATCH ?{nw} LIMIT 1", (match,), "fts.id"))
 
     def fts_scores(self, match: str) -> list[tuple[str, float]]:
         """(id, BM25) of the pages this view shows that `match` finds."""
@@ -914,8 +1075,11 @@ class Index:
             rows, sc = got
             rl = rows.tolist()
             ids, held = self._rowid_ids(rl), self._withheld
-            return [(i, s) for r, s in zip(rl, sc.tolist(), strict=True)
-                    if (i := ids.get(r)) is not None and i not in held]
+            return [
+                (i, s)
+                for r, s in zip(rl, sc.tolist(), strict=True)
+                if (i := ids.get(r)) is not None and i not in held
+            ]
         return self._by_rowid(f"SELECT rowid, {BM25} FROM fts WHERE fts MATCH ?", match)
 
     def _by_rowid(self, sql: str, match: str) -> list[tuple[str, Any]]:
@@ -940,8 +1104,9 @@ class Index:
     def fts_best(self, match: str, limit: int) -> list[str]:
         """The best `limit` ids for `match`, by rank then id."""
         self._fresh()
-        return [i for _, i in self._win("fts MATCH ?", (match,), limit, "rank")
-                ] if limit > 0 else []
+        return (
+            [i for _, i in self._win("fts MATCH ?", (match,), limit, "rank")] if limit > 0 else []
+        )
 
     def vocab(self, terms) -> tuple[int, dict[str, int]]:
         """(the pages this view shows, {term: how many of them hold it}) for the index terms in
@@ -952,18 +1117,26 @@ class Index:
         with self._store.lock:
             db = self._store.db
             n = db.execute("SELECT count(*) FROM fts_docsize").fetchone()[0]
-            db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS temp.vocab USING fts5vocab(main, fts, "
-                       "row)")
-            df = dict(db.execute("SELECT term, doc FROM temp.vocab WHERE term IN (SELECT value "
-                                 "FROM json_each(?))", (json.dumps(terms),)))
+            db.execute(
+                "CREATE VIRTUAL TABLE IF NOT EXISTS temp.vocab USING fts5vocab(main, fts, row)"
+            )
+            df = dict(
+                db.execute(
+                    "SELECT term, doc FROM temp.vocab WHERE term IN (SELECT value "
+                    "FROM json_each(?))",
+                    (json.dumps(terms),),
+                )
+            )
             if self._withheld:
                 self._not_withheld("")  # builds the temp table
                 held = f"IN (SELECT id FROM temp.{self._wname})"
-                n -= db.execute(f"SELECT count(*) FROM pages WHERE state = 0 AND id {held}"
-                                ).fetchone()[0]
+                n -= db.execute(
+                    f"SELECT count(*) FROM pages WHERE state = 0 AND id {held}"
+                ).fetchone()[0]
                 for t in df:
-                    df[t] -= db.execute(f"SELECT count(*) FROM fts WHERE fts MATCH ? "
-                                        f"AND fts.id {held}", (f'"{t}"',)).fetchone()[0]
+                    df[t] -= db.execute(
+                        f"SELECT count(*) FROM fts WHERE fts MATCH ? AND fts.id {held}", (f'"{t}"',)
+                    ).fetchone()[0]
         return n, df
 
     # ---- states -----------------------------------------------------------
@@ -975,35 +1148,57 @@ class Index:
         state = self._state(id) if kind == "concept" else None
         summary = self._notes[id]["fields"].get("summary")
         snippet = _shown(snippet, summary, query)
-        return {"id": id, "kind": kind, "title": title,
-                **({"summary": _one_line(str(summary))} if summary else {}),
-                "state": state, "glyph": GLYPH.get(state, ""), "snippet": _one_line(snippet)}
+        return {
+            "id": id,
+            "kind": kind,
+            "title": title,
+            **({"summary": _one_line(str(summary))} if summary else {}),
+            "state": state,
+            "glyph": GLYPH.get(state, ""),
+            "snippet": _one_line(snippet),
+        }
 
     def _state_ids(self, kind: str) -> list[str]:
-        concepts = [r[0] for r in self._q(
-            "SELECT id FROM nodes WHERE kind = 'concept'{nw} ORDER BY id", (), "id")]
+        concepts = [
+            r[0]
+            for r in self._q(
+                "SELECT id FROM nodes WHERE kind = 'concept'{nw} ORDER BY id", (), "id"
+            )
+        ]
         from keepfold import planner  # lazy: planner imports catalog, which imports this module
+
         if kind == "due":
             from keepfold.events import local_day
+
             day = self.day or local_day(dt.datetime.now(dt.UTC))
             due = [c for c in concepts if planner.is_due(self.states.get(c), day)]
             nd = {c: getattr(self.states.get(c), "next_due", None) for c in due}
             return sorted(due, key=lambda c: (nd[c] is None, str(nd[c] or "")))
         if kind == "weak":
-            return [c for c in concepts if self._state(c) == "learning"
-                    or getattr(self.states.get(c), "open_mistakes", None)]
+            return [
+                c
+                for c in concepts
+                if self._state(c) == "learning"
+                or getattr(self.states.get(c), "open_mistakes", None)
+            ]
 
         def requires(c):
             return SimpleNamespace(requires=self._edge_dsts(c, "requires"))
 
-        return [c for c in concepts
-                if planner.is_ready(self._state(c), requires(c), self.states)]
+        return [c for c in concepts if planner.is_ready(self._state(c), requires(c), self.states)]
 
     # ---- find -------------------------------------------------------------
 
-    def find(self, query: str = "", kind: str | None = None, limit: int = MAX_HITS,
-             any_word: bool = False, keep=None,
-             syntax: bool = False, snippets: bool = True) -> list[dict]:
+    def find(
+        self,
+        query: str = "",
+        kind: str | None = None,
+        limit: int = MAX_HITS,
+        any_word: bool = False,
+        keep=None,
+        syntax: bool = False,
+        snippets: bool = True,
+    ) -> list[dict]:
         """FTS hits, or a state list; `keep(id)` (a date or source filter) is applied before
         the limit. `snippets=False` leaves each FTS hit's snippet empty (the SQL then cuts none,
         which is most of its cost over many matches): `snippets_for` fills the winners in. A
@@ -1011,27 +1206,36 @@ class Index:
         if not seams.allowed(self.vault.root, "read"):  # at each use: an Index may be shared
             return []
         if kind is not None and kind not in NOTE_KINDS + STATE_KINDS:
-            raise VaultError("invalid_argument", f"kind must be one of "
-                             f"{', '.join(NOTE_KINDS + STATE_KINDS)}.")
+            raise VaultError(
+                "invalid_argument", f"kind must be one of {', '.join(NOTE_KINDS + STATE_KINDS)}."
+            )
         try:
             limit = max(1, min(MAX_HITS, int(limit)))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             limit = MAX_HITS
         self._fresh()
         match = fts_query(query, any_word, syntax)
         if kind in STATE_KINDS:
             ids = self._state_ids(kind)
             if match:
-                ranked = {r[0]: r[1] for r in self._q(
-                    f"SELECT id, {SNIP} FROM fts WHERE fts MATCH ? "
-                    "AND kind = 'concept'{nw}", (match,), "fts.id")}
+                ranked = {
+                    r[0]: r[1]
+                    for r in self._q(
+                        f"SELECT id, {SNIP} FROM fts WHERE fts MATCH ? AND kind = 'concept'{{nw}}",
+                        (match,),
+                        "fts.id",
+                    )
+                }
                 ids = [i for i in ids if i in ranked]
             ids = [i for i in ids if keep is None or keep(i)]
             hits = []
             for i in ids[:limit]:
                 n = self._notes[i]
-                hits.append(self._hit(i, n["kind"], n["title"],
-                                      ranked[i] if match else _preview(n["body"]), query))
+                hits.append(
+                    self._hit(
+                        i, n["kind"], n["title"], ranked[i] if match else _preview(n["body"]), query
+                    )
+                )
             return hits
         if not match:
             return []
@@ -1043,16 +1247,20 @@ class Index:
                 win = self._win(where, args, limit, BM25)
         else:  # every match, by score then id (the ids from the rowid map, not the SQL)
             with self._store.lock:
-                rows = self._q(f"SELECT rowid, {BM25} FROM fts WHERE {where}{{nw}} "
-                               f"ORDER BY {BM25}", args, "fts.id")
+                rows = self._q(
+                    f"SELECT rowid, {BM25} FROM fts WHERE {where}{{nw}} ORDER BY {BM25}",
+                    args,
+                    "fts.id",
+                )
                 ids = self._ids_of(rows)
             ranked = sorted((s, ids[r], r) for r, s in rows if r in ids)
             win = list(itertools.islice(((r, i) for _, i, r in ranked if keep(i)), limit))
         cut = self._cut([r for r, _ in win], match, snippets)
         return [self._hit(*cut[r], query) for r, _ in win if r in cut]
 
-    def snippets_for(self, ids: list[str], query: str, any_word: bool = False,
-                     syntax: bool = False) -> dict[str, str]:
+    def snippets_for(
+        self, ids: list[str], query: str, any_word: bool = False, syntax: bool = False
+    ) -> dict[str, str]:
         """{id: the snippet `find` shows} for these hits of the same query (they came from
         `find(..., snippets=False)`): one SQL cut per id, by row, not per match. An id that is
         gone, withheld or no longer a match is left out."""
@@ -1062,8 +1270,9 @@ class Index:
         # no `_fresh`: the ids come from a find that just ran. By rowid, because a join on
         # `p.id` makes SQLite cut a snippet from every match; `rowid IN` seeks each row.
         marks = ",".join("?" * len(ids))
-        rowid = dict(self._q(f"SELECT rowid, id FROM pages WHERE id IN ({marks}){{nw}}", tuple(ids),
-                             "id"))
+        rowid = dict(
+            self._q(f"SELECT rowid, id FROM pages WHERE id IN ({marks}){{nw}}", tuple(ids), "id")
+        )
         if not rowid:
             return {}
         out = {}
@@ -1073,8 +1282,7 @@ class Index:
                 out[id] = _one_line(_shown(snip, n["fields"].get("summary"), query))
         return out
 
-    def problems(self, query: str = "", limit: int = MAX_HITS, syntax: bool = False
-                 ) -> list[dict]:
+    def problems(self, query: str = "", limit: int = MAX_HITS, syntax: bool = False) -> list[dict]:
         """Problems, todo first, then attempted, then solved. A query keeps the problems whose
         own text matches or that link a concept (`concepts:`) whose title or id matches."""
         if not seams.allowed(self.vault.root, "read"):
@@ -1082,19 +1290,40 @@ class Index:
         self._fresh()
         ids = [i for i, n in self._notes.items() if n["kind"] == "problem"]
         if match := fts_query(query, syntax=syntax):
-            hit = {r[0] for r in self._q(
-                "SELECT id FROM fts WHERE fts MATCH ? AND kind = 'problem'{nw}", (match,),
-                "fts.id")}
-            hit |= {r[0] for r in self._q(  # concepts by title, not body
-                "SELECT id FROM fts WHERE fts MATCH ? AND kind = 'concept'{nw}",
-                (f"{{title aliases}} : ({match})",), "fts.id")}
+            hit = {
+                r[0]
+                for r in self._q(
+                    "SELECT id FROM fts WHERE fts MATCH ? AND kind = 'problem'{nw}",
+                    (match,),
+                    "fts.id",
+                )
+            }
+            hit |= {
+                r[0]
+                for r in self._q(  # concepts by title, not body
+                    "SELECT id FROM fts WHERE fts MATCH ? AND kind = 'concept'{nw}",
+                    (f"{{title aliases}} : ({match})",),
+                    "fts.id",
+                )
+            }
             words = [w.lower() for w in re.findall(r"\w+", query)]
-            ids = [i for i in ids if i in hit or any(
-                t in hit or all(w in t for w in words) for t in self._edge_dsts(i, "concepts"))]
+            ids = [
+                i
+                for i in ids
+                if i in hit
+                or any(
+                    t in hit or all(w in t for w in words) for t in self._edge_dsts(i, "concepts")
+                )
+            ]
         rank = {"todo": 0, "attempted": 1, "solved": 2}
         ids.sort(key=lambda i: (rank.get(self._notes[i]["fields"].get("status"), 1), i))
-        return [{**self._hit(i, "problem", self._notes[i]["title"], ""),
-                 "status": self._notes[i]["fields"].get("status")} for i in ids[:limit]]
+        return [
+            {
+                **self._hit(i, "problem", self._notes[i]["title"], ""),
+                "status": self._notes[i]["fields"].get("status"),
+            }
+            for i in ids[:limit]
+        ]
 
     def title_matches(self, title: str, kind: str | None, limit: int = 3) -> list[str]:
         """Ids of `kind` (None: any kind) whose title or aliases hold every word of `title`
@@ -1104,9 +1333,15 @@ class Index:
         if not match or not seams.allowed(self.vault.root, "read"):
             return []
         self._fresh()
-        return [i for _, i in self._win(
-            "fts MATCH ?" + (" AND kind = ?" if kind else ""),
-            (f"{{title aliases}} : ({match})", *([kind] if kind else [])), limit, BM25)]
+        return [
+            i
+            for _, i in self._win(
+                "fts MATCH ?" + (" AND kind = ?" if kind else ""),
+                (f"{{title aliases}} : ({match})", *([kind] if kind else [])),
+                limit,
+                BM25,
+            )
+        ]
 
     def related(self, query: str, limit: int = 5) -> list[dict]:
         """FTS hits on `query`, then one graph hop around the top three; any kind, no private."""
@@ -1132,8 +1367,11 @@ class Index:
                 return r
         except VaultError:
             pass
-        raise VaultError("unknown_id", f"No note '{id}'; check the id with find.",
-                         [s for s in self.catalog.suggest(id, kinds) if s in self._notes])
+        raise VaultError(
+            "unknown_id",
+            f"No note '{id}'; check the id with find.",
+            [s for s in self.catalog.suggest(id, kinds) if s in self._notes],
+        )
 
     def _visible(self, ids: list[str]) -> list[str]:
         private = self._private
@@ -1145,8 +1383,11 @@ class Index:
             return []
         self._fresh()
         mistakes = self._visible(self._edge_dsts(id, "mistakes"))
-        return mistakes + [m for m in self._visible(self._edge_srcs(id, "concepts", "mistake"))
-                           if m not in mistakes]
+        return mistakes + [
+            m
+            for m in self._visible(self._edge_srcs(id, "concepts", "mistake"))
+            if m not in mistakes
+        ]
 
     def _parent(self, id: str) -> str | None:
         """The page's frontmatter `parent`, else its catalog entry's."""
@@ -1156,8 +1397,14 @@ class Index:
         entry = getattr(self.catalog, "entries", {}).get(id)
         return entry.parent if entry else None
 
-    def read(self, id: str, sections: list[str] | None = None, at: int | str | None = None,
-             window: int | None = None, drop=None) -> dict:
+    def read(
+        self,
+        id: str,
+        sections: list[str] | None = None,
+        at: int | str | None = None,
+        window: int | None = None,
+        drop=None,
+    ) -> dict:
         """A note within READ_CAP_CHARS. `at` (an offset in the body, or a heading) and
         `window` (characters) read a part of it (RR-12). A read cut short ends with the rest's
         headings and gives `next_at`, the offset to read on from (not for `sections`). `drop`
@@ -1185,22 +1432,28 @@ class Index:
             if window is not None:
                 try:
                     size = max(WINDOW_MIN, min(READ_CAP_CHARS, int(window)))
-                except (TypeError, ValueError):
-                    raise VaultError("invalid_argument", "window must be a number of "
-                                     "characters.") from None
+                except TypeError, ValueError:
+                    raise VaultError(
+                        "invalid_argument", "window must be a number of characters."
+                    ) from None
                 if lo + size < end:  # end at a line end when one is in the window's second half
                     nl = body.rfind("\n", lo + size // 2, lo + size)
                     hi = nl + 1 if nl > 0 else lo + size  # the newline too: next_at starts a line
             text = body[lo:hi]
         # shown first, so the cap never cuts it; a later window of the page goes without
-        head = f"Summary: {n['fields']['summary']}\n\n" if n["fields"].get("summary") \
-            and at is None else ""
+        head = (
+            f"Summary: {n['fields']['summary']}\n\n"
+            if n["fields"].get("summary") and at is None
+            else ""
+        )
         parent = self._parent(id)
         mistakes = self.linked_mistakes(id)
         st = self.states.get(id)
         next_due = getattr(st, "next_due", None)
         result = {
-            "id": id, "kind": n["kind"], "title": n["title"],
+            "id": id,
+            "kind": n["kind"],
+            "title": n["title"],
             "state": self._state(id) if n["kind"] == "concept" else None,
             "fields": {k: v for k, v in n["fields"].items() if not k.startswith("keepfold_")},
             "text": "",
@@ -1214,6 +1467,7 @@ class Index:
             "open_mistakes": [str(m) for m in getattr(st, "open_mistakes", None) or []],
             "next_refresh": _plain(next_due) if next_due is not None else None,
         }
+
         def show(shown: str, cut: bool) -> int:
             """Set the text and `next_at`; returns the JSON size over the cap."""
             nxt = None if lo is None or not (cut or lo + len(shown) < end) else lo + len(shown)
@@ -1229,9 +1483,12 @@ class Index:
             # JSON escapes make the size non-linear in the cut, so trim until it fits, at a
             # line end when one is in the kept half (the next read starts on a whole line);
             # halved while far over, since escapes make `over` count more than the text holds
-            text = text[: len(text) // 2 if over > len(text) // 2
-                        else max(0, len(text) - over - len(TRUNCATED))]
+            text = text[
+                : len(text) // 2
+                if over > len(text) // 2
+                else max(0, len(text) - over - len(TRUNCATED))
+            ]
             nl = text.rfind("\n")
-            text = text[:nl + 1] if nl > len(text) // 2 else text
+            text = text[: nl + 1] if nl > len(text) // 2 else text
             over = show(text, True)
         return result

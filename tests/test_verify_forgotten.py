@@ -72,11 +72,11 @@ def test_each_plant_is_found_in_its_form(vault, canary):
     (vault / "u16.txt").write_bytes(canary.encode("utf-16-le"))
     (vault / "u16be.txt").write_bytes(canary.encode("utf-16-be"))
     (vault / "events" / "2026" / "12" / "e.jsonl").write_text(
-        json.dumps({"q": f'say "{canary}" \\ ok'}) + "\n", encoding="utf-8")
+        json.dumps({"q": f'say "{canary}" \\ ok'}) + "\n", encoding="utf-8"
+    )
     with zipfile.ZipFile(vault / ".keepfold" / "browse" / "b.zip", "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("page/one.md", f"inside {canary}")
-    (vault / ".keepfold" / "old.jsonl.gz").write_bytes(
-        gzip.compress(f"zipped {canary}".encode()))
+    (vault / ".keepfold" / "old.jsonl.gz").write_bytes(gzip.compress(f"zipped {canary}".encode()))
     (vault / ".git").mkdir()
     (vault / ".git" / "obj").write_text(canary, encoding="utf-8")  # git history is out of scope
 
@@ -114,9 +114,11 @@ def test_ascii_case_and_unicode_normal_forms(vault):
     (vault / "caps.md").write_text("FARAH SIDDIQUI\n", encoding="utf-8")
     (vault / "nfd.md").write_text(unicodedata.normalize("NFD", "Zoë Müller"), encoding="utf-8")
     assert [h["path"] for h in verify_forgotten.verify(vault, LATIN, _app_home())["found"]] == [
-        "caps.md"]
-    got = verify_forgotten.verify(vault, unicodedata.normalize("NFC", "Zoë Müller"),
-                                  _app_home())["found"]
+        "caps.md"
+    ]
+    got = verify_forgotten.verify(vault, unicodedata.normalize("NFC", "Zoë Müller"), _app_home())[
+        "found"
+    ]
     assert [(h["path"], h["form"]) for h in got] == [("nfd.md", "utf-8 NFD")]
 
 
@@ -156,8 +158,12 @@ def test_the_scan_changes_nothing_and_makes_no_sidecar(vault):
     (vault / "notes" / "p.md").write_text(LATIN, encoding="utf-8")
 
     def tree():
-        return sorted((p.relative_to(vault).as_posix(), p.stat().st_size, p.stat().st_mtime_ns)
-                      for p in vault.rglob("*") if p.is_file())
+        return sorted(
+            (p.relative_to(vault).as_posix(), p.stat().st_size, p.stat().st_mtime_ns)
+            for p in vault.rglob("*")
+            if p.is_file()
+        )
+
     before = tree()
     verify_forgotten.verify(vault, LATIN, _app_home())
     assert tree() == before
@@ -168,8 +174,11 @@ def test_no_file_is_opened_for_writing(vault, monkeypatch):
     (vault / "p.md").write_text(LATIN, encoding="utf-8")
     modes = []
     real = builtins.open
-    monkeypatch.setattr(builtins, "open", lambda f, mode="r", *a, **k: (
-        modes.append(mode), real(f, mode, *a, **k))[1])
+    monkeypatch.setattr(
+        builtins,
+        "open",
+        lambda f, mode="r", *a, **k: (modes.append(mode), real(f, mode, *a, **k))[1],
+    )
     verify_forgotten.verify(vault, LATIN, _app_home())
     assert modes and set(modes) == {"rb"}
 
@@ -204,12 +213,15 @@ def test_a_locked_file_and_an_encrypted_one_are_listed_not_skipped(vault, monkey
         if Path(str(f)).name == "locked.db":
             raise PermissionError(13, "in use")
         return real(f, mode, *a, **k)
+
     monkeypatch.setattr(builtins, "open", fake)
 
     rep = verify_forgotten.verify(vault, LATIN, _app_home())
 
     assert {(u["path"], u["reason"]) for u in rep["unreadable"]} == {
-        ("locked.db", "in use"), ("sealed.zip.age", "encrypted")}
+        ("locked.db", "in use"),
+        ("sealed.zip.age", "encrypted"),
+    }
     assert rep["exit"] == 2
 
 
@@ -240,6 +252,7 @@ def test_a_file_name_that_holds_the_string_is_found_and_masked(vault):
 
 
 # ---- the CLI ----------------------------------------------------------------------------------
+
 
 def test_cli_reads_the_hidden_prompt_and_exits_1_on_a_copy(vault):
     (vault / "notes" / "p.md").write_text(LATIN, encoding="utf-8")
@@ -294,6 +307,7 @@ def test_no_stream_ever_holds_the_string(vault, canary):
 def test_an_unexpected_crash_does_not_print_the_string(vault, monkeypatch):
     def boom(*a, **k):
         raise RuntimeError(f"bad {LATIN}")
+
     monkeypatch.setattr(verify_forgotten, "verify", boom)
     r, out = run_cli("--stdin", "--vault", str(vault), text=LATIN + "\n")
     assert r.exit_code == 2 and LATIN not in out and "RuntimeError" in out
@@ -326,6 +340,7 @@ def test_cli_a_permission_error_gives_exit_2_and_is_listed(vault, monkeypatch):
         if Path(str(f)).name == "locked.db":
             raise PermissionError(13, "in use")
         return real(f, mode, *a, **k)
+
     monkeypatch.setattr(builtins, "open", fake)
     r, out = run_cli("--stdin", "--vault", str(vault), text=LATIN + "\n")
     assert r.exit_code == 2, out
@@ -334,6 +349,7 @@ def test_cli_a_permission_error_gives_exit_2_and_is_listed(vault, monkeypatch):
 
 
 # ---- against the real forget ------------------------------------------------------------------
+
 
 def test_the_scan_matches_what_forget_says_it_left(root, home):
     v = Vault(root)

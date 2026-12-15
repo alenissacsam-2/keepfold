@@ -32,8 +32,11 @@ from keepfold.vault import VaultError
 
 PART_CHARS, LINE_CHARS, FIRST_LINE_CHARS, MAX_LIMIT = 12_000, 1_500, 120, 50
 LIVE_SECONDS = 120  # the newest transcript touched this recently is the chat being written
-_WRAPPER = re.compile(r"<(system-reminder|task-notification|command-[\w-]+|local-command-[\w-]+)"
-                      r"\b[^>]*>.*?</\1>", re.S)
+_WRAPPER = re.compile(
+    r"<(system-reminder|task-notification|command-[\w-]+|local-command-[\w-]+)"
+    r"\b[^>]*>.*?</\1>",
+    re.S,
+)
 
 
 def root() -> Path:
@@ -43,22 +46,27 @@ def root() -> Path:
 
 def export_root() -> Path:
     """Where imported chat-export conversations live (outside the vault and the repo)."""
-    return Path(getenv("KEEPFOLD_CHAT_EXPORT_DIR")
-                or Path.home() / ".keepfold" / "claude-chat")
+    return Path(getenv("KEEPFOLD_CHAT_EXPORT_DIR") or Path.home() / ".keepfold" / "claude-chat")
 
 
 EXPORT_PROJECT = "claude-ai"
 # import source -> (its folder under export_root(), the source list_chats reports)
-EXPORT_DIRS = {"claude": (EXPORT_PROJECT, "claude-chat"), "chatgpt": ("chatgpt", "chatgpt"),
-               "gemini": ("gemini", "gemini"), "perplexity": ("perplexity", "perplexity")}
+EXPORT_DIRS = {
+    "claude": (EXPORT_PROJECT, "claude-chat"),
+    "chatgpt": ("chatgpt", "chatgpt"),
+    "gemini": ("gemini", "gemini"),
+    "perplexity": ("perplexity", "perplexity"),
+}
 LIVE = "claude-live"  # chats a Claude app logs over MCP (keepfold_prime, keepfold_log chat_turn)
 LIVE_ID = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}")  # a live chat's id: a ULID the server made
 SOURCES = ("claude-code", *(s for _, s in EXPORT_DIRS.values()), LIVE)
 _UUID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
-EXPECTED = ("Expected a claude.ai or ChatGPT export (the .zip, or its conversations.json), a "
-            "Google Takeout of Gemini Apps activity (My Activity/Gemini Apps/MyActivity.json or "
-            ".html), a Perplexity data export (conversations-*.json), or "
-            "Perplexity threads exported as Markdown (.md files, a folder or a zip of them).")
+EXPECTED = (
+    "Expected a claude.ai or ChatGPT export (the .zip, or its conversations.json), a "
+    "Google Takeout of Gemini Apps activity (My Activity/Gemini Apps/MyActivity.json or "
+    ".html), a Perplexity data export (conversations-*.json), or "
+    "Perplexity threads exported as Markdown (.md files, a folder or a zip of them)."
+)
 
 # How to get each export, for the app's guided import and docs/GUIDE.md ("google-activity"
 # feeds keepfold.browse.takeout, not import-chats).
@@ -66,59 +74,70 @@ GUIDES = {
     "claude": {
         "name": "Claude (claude.ai)",
         "link": "https://support.claude.com/en/articles/9450526-how-can-i-export-my-claude-ai-data",
-        "steps": ["On claude.ai (web or desktop app, not the phone app) open Settings > Privacy.",
-                  "Click Export data.",
-                  "Open the email from Anthropic and download the .zip (the link works for "
-                  "24 hours)."],
+        "steps": [
+            "On claude.ai (web or desktop app, not the phone app) open Settings > Privacy.",
+            "Click Export data.",
+            "Open the email from Anthropic and download the .zip (the link works for 24 hours).",
+        ],
         "wait": "a few minutes",
-        "pick": "the downloaded .zip, as it is"},
+        "pick": "the downloaded .zip, as it is",
+    },
     "chatgpt": {
         "name": "ChatGPT",
         "link": "https://chatgpt.com/#settings/DataControls",
-        "steps": ["On chatgpt.com click your profile picture > Settings > Data controls.",
-                  "Next to Export data click Export, then Confirm export.",
-                  "Open the email from OpenAI and download the .zip (the link works for "
-                  "24 hours)."],
+        "steps": [
+            "On chatgpt.com click your profile picture > Settings > Data controls.",
+            "Next to Export data click Export, then Confirm export.",
+            "Open the email from OpenAI and download the .zip (the link works for 24 hours).",
+        ],
         "wait": "minutes to a few hours (OpenAI says up to 7 days)",
-        "pick": "the downloaded .zip, as it is (it holds conversations.json)"},
+        "pick": "the downloaded .zip, as it is (it holds conversations.json)",
+    },
     "gemini": {
         "name": "Gemini",
         "link": "https://takeout.google.com",
-        "steps": ["Open takeout.google.com and click Deselect all.",
-                  "Tick My Activity, click All activity data included, click Deselect all, "
-                  "tick Gemini Apps, then OK.",
-                  "Leave Activity records as HTML (the default) or set them to JSON under "
-                  "Multiple formats; Keepfold reads both.",
-                  "Click Next step, keep 'Send download link via email' and .zip, then "
-                  "Create export.",
-                  "Download the .zip from Google's email (the link works for 7 days)."],
+        "steps": [
+            "Open takeout.google.com and click Deselect all.",
+            "Tick My Activity, click All activity data included, click Deselect all, "
+            "tick Gemini Apps, then OK.",
+            "Leave Activity records as HTML (the default) or set them to JSON under "
+            "Multiple formats; Keepfold reads both.",
+            "Click Next step, keep 'Send download link via email' and .zip, then Create export.",
+            "Download the .zip from Google's email (the link works for 7 days).",
+        ],
         "wait": "usually the same day; up to a few days",
-        "pick": "the Takeout .zip, as it is"},
+        "pick": "the Takeout .zip, as it is",
+    },
     "perplexity": {
         "name": "Perplexity",
         "link": "https://www.perplexity.ai/account/details",
-        "steps": ["On perplexity.ai open Settings > Account (perplexity.ai/account/details).",
-                  "Click Export my data. If Settings > Account has no such button, ask "
-                  "Perplexity's privacy contact (named in its privacy policy) for your data.",
-                  "Download the .zip from Perplexity's email soon: the link expires.",
-                  "For a few threads only: open each one, choose Export > Markdown from its "
-                  "menu, and save the .md files in one folder."],
+        "steps": [
+            "On perplexity.ai open Settings > Account (perplexity.ai/account/details).",
+            "Click Export my data. If Settings > Account has no such button, ask "
+            "Perplexity's privacy contact (named in its privacy policy) for your data.",
+            "Download the .zip from Perplexity's email soon: the link expires.",
+            "For a few threads only: open each one, choose Export > Markdown from its "
+            "menu, and save the .md files in one folder.",
+        ],
         "wait": "minutes to a day for the account export; instant for one thread",
         "pick": "the export .zip as it is (it holds conversations-*.json), or the .md files "
-                "or their folder"},
+        "or their folder",
+    },
     "google-activity": {
         "name": "Google activity (Search, YouTube, Chrome)",
         "link": "https://takeout.google.com",
-        "steps": ["Open takeout.google.com and click Deselect all.",
-                  "Tick My Activity, click All activity data included, click Deselect all, "
-                  "tick Search, YouTube and Chrome, then OK.",
-                  "Leave Activity records as HTML (the default) or set them to JSON under "
-                  "Multiple formats; Keepfold reads both.",
-                  "Click Next step, keep 'Send download link via email' and .zip, then "
-                  "Create export.",
-                  "Download the .zip from Google's email (the link works for 7 days)."],
+        "steps": [
+            "Open takeout.google.com and click Deselect all.",
+            "Tick My Activity, click All activity data included, click Deselect all, "
+            "tick Search, YouTube and Chrome, then OK.",
+            "Leave Activity records as HTML (the default) or set them to JSON under "
+            "Multiple formats; Keepfold reads both.",
+            "Click Next step, keep 'Send download link via email' and .zip, then Create export.",
+            "Download the .zip from Google's email (the link works for 7 days).",
+        ],
         "wait": "usually the same day; up to a few days",
-        "pick": "the Takeout .zip, as it is; it lands private, under the browse rules"},
+        "pick": "the Takeout .zip, as it is; it lands private, under the browse rules",
+    },
 }
 
 
@@ -126,21 +145,34 @@ class Got(tuple):
     """import_export's result; `skipped` counts Takeout HTML rows whose date was unreadable.
     The import report (importers.report_line): `files` read, conversations `read`,
     `duplicate` (one id twice in the export: the latest kept) and `empty` (no text or id)."""
+
     skipped = files = read = duplicate = empty = forgotten = 0
 
     def report(self) -> dict:
         n = self[1] if len(self) == 2 else self[1] + self[2]
-        return {"read": self.read, "imported": n, "private": 0, "duplicate": self.duplicate,
-                "reasons": {"no text or no id": self.empty, "unreadable date": self.skipped,
-                            "you forgot it (tombstone)": self.forgotten}, "files": self.files}
+        return {
+            "read": self.read,
+            "imported": n,
+            "private": 0,
+            "duplicate": self.duplicate,
+            "reasons": {
+                "no text or no id": self.empty,
+                "unreadable date": self.skipped,
+                "you forgot it (tombstone)": self.forgotten,
+            },
+            "files": self.files,
+        }
 
 
 def _stamp(t) -> float:
     """A conversation's update time as a number, for picking the latest copy (0 if unreadable)."""
     try:
-        return float(t) if isinstance(t, int | float) else \
-            datetime.fromisoformat(str(t).replace("Z", "+00:00")).timestamp()
-    except (ValueError, OverflowError, TypeError):
+        return (
+            float(t)
+            if isinstance(t, int | float)
+            else datetime.fromisoformat(str(t).replace("Z", "+00:00")).timestamp()
+        )
+    except ValueError, OverflowError, TypeError:
         return 0.0
 
 
@@ -159,8 +191,7 @@ def _latest(convs, got: Got) -> list:
     return list(best.values())
 
 
-def import_export(src: Path, source: str | None = None, dry_run: bool = False,
-                  vault=None) -> tuple:
+def import_export(src: Path, source: str | None = None, dry_run: bool = False, vault=None) -> tuple:
     """Convert a chat export (claude.ai, ChatGPT, Gemini Takeout or Perplexity Markdown; the
     .zip, a folder or one file) into one redacted transcript per conversation under
     export_root()/<source folder>/; re-importing overwrites (dedupe on source and id).
@@ -173,6 +204,7 @@ def import_export(src: Path, source: str | None = None, dry_run: bool = False,
         raise VaultError("invalid_argument", f"--source must be one of {', '.join(EXPORT_DIRS)}.")
     from keepfold.browse import takeout
     from keepfold.importers import _files, json_value  # importers imports this module
+
     files = _files(src)
     if src.suffix.lower() == ".zip" or src.is_dir():
         files = [f for f in files if _wanted(f[0])]
@@ -184,8 +216,11 @@ def import_export(src: Path, source: str | None = None, dry_run: bool = False,
     skipped, parts, got = 0, [], Got()
     try:
         if pplx:
-            mds = [(n, read().decode("utf-8"), mtime) for n, _, mtime, read in files
-                   if n.lower().endswith(".md")]
+            mds = [
+                (n, read().decode("utf-8"), mtime)
+                for n, _, mtime, read in files
+                if n.lower().endswith(".md")
+            ]
         # C6: every JSON (or Takeout HTML) file of the export, not only the first one
         for name, _, _, read in [] if pplx else js:
             html_file = name.lower().endswith((".html", ".htm"))  # Takeout's HTML Gemini rows
@@ -210,16 +245,26 @@ def import_export(src: Path, source: str | None = None, dry_run: bool = False,
     data = chain(head, rows)
     source = source or _detect(head)
     if source is None:
-        raise VaultError("invalid_argument", f"Cannot tell which service {name} comes from "
-                         f"(is it empty?); add --source {'|'.join(EXPORT_DIRS)}. {EXPECTED}")
+        raise VaultError(
+            "invalid_argument",
+            f"Cannot tell which service {name} comes from "
+            f"(is it empty?); add --source {'|'.join(EXPORT_DIRS)}. {EXPECTED}",
+        )
     if source == "gemini":
         data = list(data)  # _gemini keeps each of its rows anyway
     if source == "gemini" and data and not any(map(_is_gemini, data)):
-        raise VaultError("invalid_argument", f"{name} holds no Gemini Apps activity (Search, "
-                         "YouTube or Chrome rows are browsing, not chats); import it as "
-                         "google-activity instead.")
-    convs = {"claude": _claude, "chatgpt": _chatgpt, "gemini": _gemini,
-             "perplexity": _perplexity_json}[source](data)
+        raise VaultError(
+            "invalid_argument",
+            f"{name} holds no Gemini Apps activity (Search, "
+            "YouTube or Chrome rows are browsing, not chats); import it as "
+            "google-activity instead.",
+        )
+    convs = {
+        "claude": _claude,
+        "chatgpt": _chatgpt,
+        "gemini": _gemini,
+        "perplexity": _perplexity_json,
+    }[source](data)
     out = Got(_save(source, _latest(convs, got), dry_run, got, vault))
     out.__dict__.update(got.__dict__, skipped=skipped)
     return out
@@ -237,16 +282,22 @@ def _wanted(name: str) -> bool:
     """Chat files in a zip or folder; a top-level MyActivity.json counts, as in
     `importers.detect`, which checks it is Gemini's."""
     from keepfold.browse import takeout
+
     n = name.replace("\\", "/").lower()
     base = n.rsplit("/", 1)[-1]
-    return (base.startswith("conversations") and base.endswith(".json")) or base.endswith(".md") \
+    return (
+        (base.startswith("conversations") and base.endswith(".json"))
+        or base.endswith(".md")
         or (bool(takeout.activity_file(n)) and ("gemini" in n or "/" not in n))
+    )
 
 
 def _is_gemini(e) -> bool:
     """A Gemini row in any language: "Gemini Apps", "Apps de Gemini", "Gemini-Apps"..."""
-    return isinstance(e, dict) and ("Gemini" in str(e.get("header", "")) or any(
-        "Gemini" in str(p) for p in e.get("products") or ()))
+    return isinstance(e, dict) and (
+        "Gemini" in str(e.get("header", ""))
+        or any("Gemini" in str(p) for p in e.get("products") or ())
+    )
 
 
 def _detect(data: list) -> str | None:
@@ -263,8 +314,9 @@ def _detect(data: list) -> str | None:
 
 
 def _iso(t) -> str:
-    return datetime.fromtimestamp(t, UTC).isoformat() if isinstance(t, int | float) \
-        else str(t or "")
+    return (
+        datetime.fromtimestamp(t, UTC).isoformat() if isinstance(t, int | float) else str(t or "")
+    )
 
 
 def _claude(data):
@@ -274,12 +326,17 @@ def _claude(data):
         turns = []
         for m in c.get("chat_messages") or []:
             role = {"human": "user", "assistant": "assistant"}.get(m.get("sender"))
-            blocks = [b.get("text") for b in m.get("content") or []
-                      if isinstance(b, dict) and b.get("type") == "text"
-                      and isinstance(b.get("text"), str)]
+            blocks = [
+                b.get("text")
+                for b in m.get("content") or []
+                if isinstance(b, dict)
+                and b.get("type") == "text"
+                and isinstance(b.get("text"), str)
+            ]
             if role:
-                turns.append((role, str(m.get("created_at") or ""),
-                              "\n".join(blocks) or m.get("text") or ""))
+                turns.append(
+                    (role, str(m.get("created_at") or ""), "\n".join(blocks) or m.get("text") or "")
+                )
         yield c.get("uuid"), c.get("updated_at"), turns
 
 
@@ -297,10 +354,16 @@ def _chatgpt(data):
             m = node.get("message") or {}
             role = (m.get("author") or {}).get("role")
             if role in ("user", "assistant") and not (m.get("metadata") or {}).get(
-                    "is_visually_hidden_from_conversation"):
+                "is_visually_hidden_from_conversation"
+            ):
                 parts = (m.get("content") or {}).get("parts") or []
-                turns.append((role, _iso(m.get("create_time")),
-                              "\n".join(p for p in parts if isinstance(p, str))))
+                turns.append(
+                    (
+                        role,
+                        _iso(m.get("create_time")),
+                        "\n".join(p for p in parts if isinstance(p, str)),
+                    )
+                )
             nid = node.get("parent")
         yield c.get("conversation_id") or c.get("id"), c.get("update_time"), turns[::-1]
 
@@ -349,9 +412,11 @@ def _gemini(data):
 
 
 def _gemini_turns(e, m) -> list:
-    answer = " ".join(html.unescape(_TAG.sub(" ", h["html"]))
-                      for h in e.get("safeHtmlItem") or []
-                      if isinstance(h, dict) and isinstance(h.get("html"), str))
+    answer = " ".join(
+        html.unescape(_TAG.sub(" ", h["html"]))
+        for h in e.get("safeHtmlItem") or []
+        if isinstance(h, dict) and isinstance(h.get("html"), str)
+    )
     return [("user", e["time"], m.group(1)), ("assistant", e["time"], answer)]
 
 
@@ -381,8 +446,9 @@ def _perplexity(files):
 
 def _uncite(text: str) -> str:
     """`text` without citation markers like [1], except inside inline code and code fences."""
-    return "".join(part if i % 2 else _NUM_CITE.sub("", part)
-                   for i, part in enumerate(_CODE.split(text)))
+    return "".join(
+        part if i % 2 else _NUM_CITE.sub("", part) for i, part in enumerate(_CODE.split(text))
+    )
 
 
 def _perplexity_json(data):
@@ -397,8 +463,10 @@ def _perplexity_json(data):
             if isinstance(e, dict):
                 ts = str(e.get("created_at") or "")
                 a = e.get("answer")
-                turns += [("user", ts, e.get("query")),
-                          ("assistant", ts, _uncite(a) if isinstance(a, str) else a)]
+                turns += [
+                    ("user", ts, e.get("query")),
+                    ("assistant", ts, _uncite(a) if isinstance(a, str) else a),
+                ]
         yield c.get("context_uuid"), c.get("updated_at"), turns
 
 
@@ -412,8 +480,7 @@ def _pplx_key(turns) -> str | None:
     return "\0".join([a, *qs]) if qs and qs[0] else None
 
 
-def _save(source: str, convs, dry_run: bool = False, got: Got | None = None,
-          vault=None) -> tuple:
+def _save(source: str, convs, dry_run: bool = False, got: Got | None = None, vault=None) -> tuple:
     folder, label = EXPORT_DIRS[source]
     tomb = tombstone.load(vault) if vault else tombstone.Tombstone()
     out = export_root() / folder
@@ -431,12 +498,19 @@ def _save(source: str, convs, dry_run: bool = False, got: Got | None = None,
             if got is not None:
                 got.forgotten += 1
             continue
-        lines = [json.dumps({"type": r, "message": {"content": tomb.redact(redact(t), chat=True)},
-                             "timestamp": ts})
-                 for r, ts, t in turns if isinstance(t, str) and t.strip()]
+        lines = [
+            json.dumps(
+                {
+                    "type": r,
+                    "message": {"content": tomb.redact(redact(t), chat=True)},
+                    "timestamp": ts,
+                }
+            )
+            for r, ts, t in turns
+            if isinstance(t, str) and t.strip()
+        ]
         if known and isinstance(cid, str):
-            key = _pplx_key((r, redact(t)) for r, _, t in turns
-                            if isinstance(t, str) and t.strip())
+            key = _pplx_key((r, redact(t)) for r, _, t in turns if isinstance(t, str) and t.strip())
             had = known.get(key)
             if had and (len(had) == 16) != (len(cid) == 16):  # Markdown ids are 16-hex hashes
                 cid = had
@@ -453,10 +527,13 @@ def _save(source: str, convs, dry_run: bool = False, got: Got | None = None,
             continue
         atomic.replace(p, "\n".join(lines) + "\n", fsync=False, newline=None)  # one per chat: hot
         try:  # list order follows file times, so give each file its conversation's time
-            t = updated if isinstance(updated, int | float) else \
-                datetime.fromisoformat(str(updated).replace("Z", "+00:00")).timestamp()
+            t = (
+                updated
+                if isinstance(updated, int | float)
+                else datetime.fromisoformat(str(updated).replace("Z", "+00:00")).timestamp()
+            )
             os.utime(p, (t, t))
-        except (ValueError, OverflowError, OSError):
+        except ValueError, OverflowError, OSError:
             pass
         n += 1
     return (source, n, old) if dry_run else (source, n)
@@ -474,7 +551,7 @@ def drop_private(text: str) -> str:
     for m in _PRIVATE_TAG.finditer(text):
         if not m[1]:
             if not depth:
-                out.append(text[pos:m.start()])
+                out.append(text[pos : m.start()])
             depth += 1
         elif depth:
             depth -= 1
@@ -510,16 +587,19 @@ def _turns(path: Path):
 def _text(d) -> str:
     """The cleaned text of one transcript line's user or assistant turn; '' for anything else
     (a sidechain or meta line, a tool call or result, thinking, an image)."""
-    if (not isinstance(d, dict) or d.get("type") not in ("user", "assistant")
-            or d.get("isSidechain") or d.get("isMeta")
-            or not isinstance(d.get("message"), dict)):
+    if (
+        not isinstance(d, dict)
+        or d.get("type") not in ("user", "assistant")
+        or d.get("isSidechain")
+        or d.get("isMeta")
+        or not isinstance(d.get("message"), dict)
+    ):
         return ""
     content = d["message"].get("content")
     if isinstance(content, str):
         blocks = [content]
     elif isinstance(content, list):  # tool_use, tool_result, thinking, image: dropped
-        blocks = [b.get("text") for b in content
-                  if isinstance(b, dict) and b.get("type") == "text"]
+        blocks = [b.get("text") for b in content if isinstance(b, dict) and b.get("type") == "text"]
     else:
         return ""
     return "\n".join(_WRAPPER.sub("", b) for b in blocks if isinstance(b, str)).strip()
@@ -530,8 +610,11 @@ def path_for(chat_id: str) -> Path:
     for base in (root().resolve(), export_root().resolve()):
         p = (base / f"{chat_id}.jsonl").resolve()
         if str(chat_id).count("/") != 1 or p.parent.parent != base:
-            raise VaultError("invalid_id", "A chat id looks like <project-dir>/<session-id>, "
-                             "as keepfold_chats list returns it.")
+            raise VaultError(
+                "invalid_id",
+                "A chat id looks like <project-dir>/<session-id>, "
+                "as keepfold_chats list returns it.",
+            )
         if p.is_file():
             return p
     raise VaultError("unknown_id", f"No chat '{chat_id}'; use an id from keepfold_chats list.")
@@ -540,8 +623,9 @@ def path_for(chat_id: str) -> Path:
 def source_of(p: Path) -> str:
     if p.parent.parent.resolve() != export_root().resolve():
         return "claude-code"
-    return next((s for d, s in [*EXPORT_DIRS.values(), (LIVE, LIVE)] if d == p.parent.name),
-                "claude-chat")
+    return next(
+        (s for d, s in [*EXPORT_DIRS.values(), (LIVE, LIVE)] if d == p.parent.name), "claude-chat"
+    )
 
 
 def log_live(cid: str, turns: list[tuple[str, str]], now: datetime) -> None:
@@ -549,9 +633,12 @@ def log_live(cid: str, turns: list[tuple[str, str]], now: datetime) -> None:
     stamped `now`; chat_import makes the page."""
     out = export_root() / LIVE
     out.mkdir(parents=True, exist_ok=True)
-    lines = "".join(json.dumps({"type": r, "message": {"content": redact(t)},
-                                "timestamp": now.isoformat()}) + "\n"
-                    for r, t in turns if t.strip())
+    lines = "".join(
+        json.dumps({"type": r, "message": {"content": redact(t)}, "timestamp": now.isoformat()})
+        + "\n"
+        for r, t in turns
+        if t.strip()
+    )
     with (out / f"{cid}.jsonl").open("a", encoding="utf-8") as f:
         f.write(lines)  # one write: a reader sees whole lines (chat_import waits for quiet)
 
@@ -612,9 +699,16 @@ def _files() -> list[Path]:
     code = sorted(root().glob("*/*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
     if code and time.time() - code[0].stat().st_mtime < LIVE_SECONDS:
         code = code[1:]
-    return sorted(code + [p for d in [*(d for d, _ in EXPORT_DIRS.values()), LIVE]
-                          for p in export_root().glob(f"{d}/*.jsonl")],
-                  key=lambda p: p.stat().st_mtime, reverse=True)
+    return sorted(
+        code
+        + [
+            p
+            for d in [*(d for d, _ in EXPORT_DIRS.values()), LIVE]
+            for p in export_root().glob(f"{d}/*.jsonl")
+        ],
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
 
 
 def _cid(p: Path) -> str:
@@ -624,20 +718,28 @@ def _cid(p: Path) -> str:
 def unlearned_count(learned: set[str]) -> int:
     """Listable chats (2+ user turns) not in `learned`; each file is read only up to its
     second user turn."""
-    return sum(1 for p in _files() if _cid(p) not in learned and len(list(islice(
-        (t for t in _turns(p) if t[0] == "user"), 2))) == 2)
+    return sum(
+        1
+        for p in _files()
+        if _cid(p) not in learned
+        and len(list(islice((t for t in _turns(p) if t[0] == "user"), 2))) == 2
+    )
 
 
-def list_chats(saved: set[str], since: str | None = None, limit: int = 20,
-               learned: set[str] = frozenset(), unlearned: bool = False) -> list[dict]:
+def list_chats(
+    saved: set[str],
+    since: str | None = None,
+    limit: int = 20,
+    learned: set[str] = frozenset(),
+    unlearned: bool = False,
+) -> list[dict]:
     if not 1 <= limit <= MAX_LIMIT:
         raise VaultError("invalid_argument", f"limit must be from 1 to {MAX_LIMIT}.")
     if since is not None:
         try:
             date.fromisoformat(since)
         except ValueError:
-            raise VaultError("invalid_argument", "since must be a date like 2026-11-13.") \
-                from None
+            raise VaultError("invalid_argument", "since must be a date like 2026-11-13.") from None
     out = []
     # shortcut: files are parsed newest-mtime first and parsing stops at `limit`; a file
     # touched after its last turn can shift the order slightly
@@ -654,11 +756,19 @@ def list_chats(saved: set[str], since: str | None = None, limit: int = 20,
         updated = ts[-1][1]
         if since and updated[:10] < since:
             continue
-        out.append({"id": cid, "source": source_of(p), "project": p.parent.name,
-                    "started": ts[0][1],
-                    "updated": updated, "turns": len(ts),
-                    "first_user_line": redact(users[0].strip().splitlines()[0])
-                    [:FIRST_LINE_CHARS], "saved": cid in saved, "learned": cid in learned})
+        out.append(
+            {
+                "id": cid,
+                "source": source_of(p),
+                "project": p.parent.name,
+                "started": ts[0][1],
+                "updated": updated,
+                "turns": len(ts),
+                "first_user_line": redact(users[0].strip().splitlines()[0])[:FIRST_LINE_CHARS],
+                "saved": cid in saved,
+                "learned": cid in learned,
+            }
+        )
     return sorted(out, key=lambda c: c["updated"], reverse=True)
 
 
@@ -671,7 +781,7 @@ def read_parts(chat_id: str, who: str = "all") -> list[str]:
             continue
         line = f"{role.capitalize()}: {' '.join(redact(text).split())}"
         if len(line) > LINE_CHARS:
-            line = line[:LINE_CHARS - 1] + "…"
+            line = line[: LINE_CHARS - 1] + "…"
         if cur and len(cur) + 1 + len(line) > PART_CHARS:
             parts.append(cur)
             cur = ""

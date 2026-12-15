@@ -24,8 +24,11 @@ def gen():
 
 
 def hashes(root: Path) -> dict[str, str]:
-    return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted(root.rglob("*")) if p.is_file()}
+    return {
+        p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in sorted(root.rglob("*"))
+        if p.is_file()
+    }
 
 
 @pytest.fixture(scope="module")
@@ -53,7 +56,8 @@ def test_output_holds_nothing_of_the_owners_config(gen, tmp_path):
     home = Path.home()  # conftest points HOME at a temp folder
     (home / ".keepfold").mkdir(parents=True, exist_ok=True)
     (home / ".keepfold" / "config.yaml").write_text(
-        f"vault: {home / marker}\nname: {marker}\n", encoding="utf-8")
+        f"vault: {home / marker}\nname: {marker}\n", encoding="utf-8"
+    )
     root = tmp_path / "v"
     gen.generate(root, N, seed=1)
     for p in root.rglob("*"):
@@ -69,6 +73,7 @@ def test_the_mix_holds(built):
 
     def files(d):
         return len(list((root / d).glob("*.md")))
+
     tol = 0.02 * N
     assert abs(files("notes") - 0.60 * N) <= tol
     assert abs(files("resources") + files("archive/chats") - 0.28 * N) <= tol
@@ -113,8 +118,13 @@ def test_it_refuses_a_folder_that_holds_a_vault(gen, tmp_path):
 
 def test_page_text_is_what_create_note_writes(gen, tmp_path):
     v = Vault(tmp_path / "v")
-    fields = {"title": "Abc def", "kind": "note", "date": "2025-01-02",
-              "related": ["[[x-1]]", "[[y-2]]"], "aliases": []}
+    fields = {
+        "title": "Abc def",
+        "kind": "note",
+        "date": "2025-01-02",
+        "related": ["[[x-1]]", "[[y-2]]"],
+        "aliases": [],
+    }
     path = v.create_note("note", "abc-1", fields, "# Abc def\n\nbody words\n")
     assert path.read_text("utf-8") == gen.page_text("abc-1", fields, "# Abc def\n\nbody words")
 

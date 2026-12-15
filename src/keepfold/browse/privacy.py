@@ -36,6 +36,7 @@ class Settings:
     sensitive: private|skip; deny/allow/private: domain lists (a domain covers subdomains);
     visible_to_claude: write the public pages, journal lines and touches (code default False:
     only private pages, so nothing from browsing reaches Claude)."""
+
     adult: str = "skip"
     sensitive: str = "private"
     deny: tuple[str, ...] = ()
@@ -53,15 +54,22 @@ class Settings:
 
     def __post_init__(self):
         if self.skip_categories is None:
-            object.__setattr__(self, "skip_categories", tuple(
-                c for c in lists.CATEGORIES
-                if (self.adult if c == "adult" else self.sensitive) == "skip"))
+            object.__setattr__(
+                self,
+                "skip_categories",
+                tuple(
+                    c
+                    for c in lists.CATEGORIES
+                    if (self.adult if c == "adult" else self.sensitive) == "skip"
+                ),
+            )
 
 
 def load_settings(config: dict | None = None) -> Settings:
     """Settings from a config dict (default: ~/.keepfold/config.yaml); bad values fall back."""
     if config is None:
         from keepfold.taint import config as read
+
         config = read()
     b = config.get("browse") if isinstance(config, dict) else None
     b = b if isinstance(b, dict) else {}
@@ -75,34 +83,53 @@ def load_settings(config: dict | None = None) -> Settings:
     def cats(key, default):
         v = b.get(key)
         v = [v] if isinstance(v, str) else v if isinstance(v, list) else None
-        return default if v is None else tuple(c for c in lists.CATEGORIES if c in {
-            str(x).strip().lower() for x in v})
+        return (
+            default
+            if v is None
+            else tuple(c for c in lists.CATEGORIES if c in {str(x).strip().lower() for x in v})
+        )
 
     # C9: the cloud allowlist is stored, so a category added later is local; a config from
     # before it (hidden_from_claude) counts every category it could not know of as hidden
     cloud = cats("cloud_categories", None)
     legacy = cats("hidden_from_claude", None)
-    hidden = (tuple(c for c in lists.CATEGORIES if c not in cloud) if cloud is not None
-              else lists.CATEGORIES if legacy is None
-              else tuple(c for c in lists.CATEGORIES
-                         if c in legacy or c not in lists.CATEGORIES_V1))
-    return Settings(adult=b.get("adult") if b.get("adult") in ADULT else "skip",
-                    hidden_from_claude=hidden,
-                    skip_categories=cats("skip_categories", None),
-                    private_mcp=b.get("private_mcp") is True,
-                    cloud_processing=b.get("cloud_processing") is True,
-                    sensitive=b.get("sensitive") if b.get("sensitive") in SENSITIVE
-                    else "private",
-                    deny=domains("deny_domains"), allow=domains("allow_domains"),
-                    private=domains("private_domains"),
-                    visible_to_claude=b.get("visible_to_claude") is True,
-                    skip_profiles=tuple(sorted({x for x in b["skip_profiles"]
-                                                if isinstance(x, str)}))
-                    if isinstance(b.get("skip_profiles"), list) else (),
-                    browsers=tuple(sorted({str(x).strip().lower() for x in (
-                        [b["browsers"]] if isinstance(b.get("browsers"), str)
-                        else b.get("browsers") if isinstance(b.get("browsers"), list) else [])
-                        if str(x).strip()})))
+    hidden = (
+        tuple(c for c in lists.CATEGORIES if c not in cloud)
+        if cloud is not None
+        else lists.CATEGORIES
+        if legacy is None
+        else tuple(c for c in lists.CATEGORIES if c in legacy or c not in lists.CATEGORIES_V1)
+    )
+    return Settings(
+        adult=b.get("adult") if b.get("adult") in ADULT else "skip",
+        hidden_from_claude=hidden,
+        skip_categories=cats("skip_categories", None),
+        private_mcp=b.get("private_mcp") is True,
+        cloud_processing=b.get("cloud_processing") is True,
+        sensitive=b.get("sensitive") if b.get("sensitive") in SENSITIVE else "private",
+        deny=domains("deny_domains"),
+        allow=domains("allow_domains"),
+        private=domains("private_domains"),
+        visible_to_claude=b.get("visible_to_claude") is True,
+        skip_profiles=tuple(sorted({x for x in b["skip_profiles"] if isinstance(x, str)}))
+        if isinstance(b.get("skip_profiles"), list)
+        else (),
+        browsers=tuple(
+            sorted(
+                {
+                    str(x).strip().lower()
+                    for x in (
+                        [b["browsers"]]
+                        if isinstance(b.get("browsers"), str)
+                        else b.get("browsers")
+                        if isinstance(b.get("browsers"), list)
+                        else []
+                    )
+                    if str(x).strip()
+                }
+            )
+        ),
+    )
 
 
 @dataclass(frozen=True)
@@ -110,6 +137,7 @@ class Kept:
     """A record that passed the filter. `url` is scrubbed; `title` is still untrusted text
     (escape it when rendering); `category` is one of lists.CATEGORIES or None;
     `maybe` marks a category from a soft word only; it is private all the same."""
+
     url: str
     title: str
     host: str
@@ -195,9 +223,13 @@ def drop_reason(url: str) -> str | None:
     words, heads = _all_words(parts), _heads(parts)  # heads also join "sign_in" -> signin
     if in_domains(host, lists.AUTH_HOSTS) or (words | heads) & lists.AUTH_WORDS:
         return "sign-in"
-    if (in_domains(host, lists.PAY_HOSTS) or in_domains(host, lists.BANK_HOSTS)
-            or heads & lists.PAY_WORDS or words & lists.BANK_WORDS
-            or any(lists.BANK_LABEL in label for label in host.split("."))):
+    if (
+        in_domains(host, lists.PAY_HOSTS)
+        or in_domains(host, lists.BANK_HOSTS)
+        or heads & lists.PAY_WORDS
+        or words & lists.BANK_WORDS
+        or any(lists.BANK_LABEL in label for label in host.split("."))
+    ):
         return "payment"
     if _secret_query(u.query) or _secret_query(u.fragment):
         return "secret"
@@ -253,8 +285,9 @@ def scrub(url: str) -> tuple[str, str | None, str | None, str | None]:
 
 def _tokens(s: str) -> list[str]:
     """Words of any script: letters, digits and combining marks (Devanagari vowel signs)."""
-    return "".join(c if c.isalnum() or unicodedata.category(c)[0] == "M" else " "
-                   for c in s).split()
+    return "".join(
+        c if c.isalnum() or unicodedata.category(c)[0] == "M" else " " for c in s
+    ).split()
 
 
 def _leet(t: str) -> str:
@@ -281,8 +314,7 @@ def _norm(*texts: str) -> tuple[set[str], str]:
     s = unicodedata.normalize("NFKC", " ".join(t for t in texts if t)).casefold()
     s = re.sub(r"\bstd\s*::", " ", s.translate(lists.CONFUSABLES))  # C++, not health
     raw = _tokens(s)
-    mapped = [_leet(t) for t in _tokens(re.sub(r"[@$]", lambda m: "a" if m[0] == "@" else "s",
-                                               s))]
+    mapped = [_leet(t) for t in _tokens(re.sub(r"[@$]", lambda m: "a" if m[0] == "@" else "s", s))]
     words = set(raw) | set(mapped) | set(_joined(raw)) | set(_HYPHENED.findall(s))
     return words, " " + " ".join(mapped) + " "
 
@@ -291,8 +323,9 @@ def _words(*texts: str) -> set[str]:
     return _norm(*texts)[0]
 
 
-def category(host: str, path: str, title: str, term: str | None = None, channel: str = ""
-             ) -> tuple[str | None, bool]:
+def category(
+    host: str, path: str, title: str, term: str | None = None, channel: str = ""
+) -> tuple[str | None, bool]:
     """§2.4: (category or None, maybe). A built-in domain, an adult TLD, a host label starting
     with an adult brand ("xvideos2.com"), a STRONG word or a word starting with a STRONG_STEMS
     stem is sure; any other listed word, phrase or stem in the title, search term, channel or
@@ -306,10 +339,12 @@ def category(host: str, path: str, title: str, term: str | None = None, channel:
         pass
     labels = host.split(".")
     if labels[-1] in lists.ADULT_TLDS or any(
-            label.startswith(lists.ADULT_BRANDS) for label in labels):
+        label.startswith(lists.ADULT_BRANDS) for label in labels
+    ):
         return "adult", False
-    words, text = _norm(title, term or "", channel, host.replace(".", " "),
-                        unquote(path).replace("/", " "))
+    words, text = _norm(
+        title, term or "", channel, host.replace(".", " "), unquote(path).replace("/", " ")
+    )
     if words & lists.STRONG or any(w.startswith(lists.STRONG_STEMS) for w in words):
         return "adult", False
     for c in lists.CATEGORIES:
@@ -350,16 +385,16 @@ def judge(url: str, title: str, *, settings: Settings, channel: str = "") -> Kep
         return None
     u = urlsplit(clean)
     host = u.hostname or ""
-    if in_domains(host, settings.deny) or (settings.allow
-                                           and not in_domains(host, settings.allow)):
+    if in_domains(host, settings.deny) or (settings.allow and not in_domains(host, settings.allow)):
         return None
     if in_domains(host, lists.WEBMAIL_HOSTS):  # the site name only, never the subject
         return Kept(f"https://{host}/", host, host, private=in_domains(host, settings.private))
     if vid:
         title = re.sub(r"\s+-\s+YouTube$", "", title)
     cat, maybe = category(host, u.path, title, term, channel)
-    return Kept(clean, title, host, cat, in_domains(host, settings.private), term, engine,
-                vid, maybe)
+    return Kept(
+        clean, title, host, cat, in_domains(host, settings.private), term, engine, vid, maybe
+    )
 
 
 def audience(category: str | None, settings: Settings) -> str:
@@ -384,8 +419,7 @@ def apply(k: Kept | None, *, settings: Settings) -> Kept | None:
     return replace(k, private=True) if k.category in settings.hidden_from_claude else k
 
 
-def filter_record(url: str, title: str, *, settings: Settings, channel: str = ""
-                  ) -> Kept | None:
+def filter_record(url: str, title: str, *, settings: Settings, channel: str = "") -> Kept | None:
     """The whole §2 filter for one record (a "maybe" category counts as the category): the
     scrubbed record, or None when it must not be stored at all."""
     return apply(judge(url, title, settings=settings, channel=channel), settings=settings)

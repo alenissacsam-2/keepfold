@@ -63,15 +63,25 @@ _NAME_RE = re.compile(r"\*\*Name:\*\*\s*(\S+)")
 # an import's header (doctor._IMPORT_HEAD): `Source: <label> · Date:`, maybe on a Timeline line
 _IMPORTED = re.compile(r"^(?:Timeline: [^\n]*?)?Source: ([^·\n]+?) · Date: ", re.M)
 UNFILED = "unfiled"
-GROUP_TITLES = {"journal": "Journal", "you": "About you", "sessions": "Study sessions",
-                "placements": "Tests and applications",
-                "projects": "Projects, decisions and loops", "people": "People",
-                "media": "YouTube and NotebookLM", "chats": "Unsorted chats",
-                "browsing": "Browsing"}
-GROUPS = {"journal": "journal", "me": "you", "session": "sessions",  # page kind -> group lobe
-          "browse": "browsing",  # private browse pages are never read
-          "rollup": "journal",  # generated week, month and year pages: time, like the journal
-          **dict.fromkeys(("assessment", "application", "track"), "placements")}
+GROUP_TITLES = {
+    "journal": "Journal",
+    "you": "About you",
+    "sessions": "Study sessions",
+    "placements": "Tests and applications",
+    "projects": "Projects, decisions and loops",
+    "people": "People",
+    "media": "YouTube and NotebookLM",
+    "chats": "Unsorted chats",
+    "browsing": "Browsing",
+}
+GROUPS = {
+    "journal": "journal",
+    "me": "you",
+    "session": "sessions",  # page kind -> group lobe
+    "browse": "browsing",  # private browse pages are never read
+    "rollup": "journal",  # generated week, month and year pages: time, like the journal
+    **dict.fromkeys(("assessment", "application", "track"), "placements"),
+}
 NO_HUB = {"project": "projects", "decision": "projects", "loop": "projects", "person": "people"}
 MEDIA = {"youtube", "notebooklm"}
 CHATS = topics.CHATS  # page_source, lowercased: the night file pass's own (CHAT-SORTING §8.5)
@@ -92,24 +102,37 @@ def _is_ambient(kind: str, nid: str) -> bool:
 def _title(note) -> str:
     if note.kind == "me" and not note.fields.get("title"):  # me/teaching-contract -> words
         return note.id.replace("-", " ").capitalize()
-    if note.kind == "session" and not note.fields.get("title") and (
-            m := _SESSION_ID.fullmatch(note.id)):  # a receipt has no title: say what it was
+    if (
+        note.kind == "session"
+        and not note.fields.get("title")
+        and (m := _SESSION_ID.fullmatch(note.id))
+    ):  # a receipt has no title: say what it was
         t = _STARTED.search(note.body)
         when = t[1] if t else m[1]
-        return (f"Chat with an AI app, {when}" if m[2] == "ambient"
-                else f"Keepfold tidied lines about you, {when}" if m[2] == "tidy"
-                else f"Keepfold saved lines about you from your chats, {when}"
-                if m[2] == "harvest"
-                else f"Study session ({m[2]}), {when}")
+        return (
+            f"Chat with an AI app, {when}"
+            if m[2] == "ambient"
+            else f"Keepfold tidied lines about you, {when}"
+            if m[2] == "tidy"
+            else f"Keepfold saved lines about you from your chats, {when}"
+            if m[2] == "harvest"
+            else f"Study session ({m[2]}), {when}"
+        )
     return plain(note.fields.get("title") or note.id) or note.id
 
 
 def _plans(vault, catalog, hidden, pc) -> list[dict]:
     """Each non-private plan without dates (v8): its title, next undone steps and counts."""
-    return [{"id": p["id"], "title": plain(p["title"]) or p["id"],
-             "next": [plain(s["title"], 200) for s in p["steps"][:planner.STEPS_SHOWN]],
-             "done": p["done"], "left": len(p["steps"])}
-            for p in planner.plans(vault, catalog, hidden, pc)]
+    return [
+        {
+            "id": p["id"],
+            "title": plain(p["title"]) or p["id"],
+            "next": [plain(s["title"], 200) for s in p["steps"][: planner.STEPS_SHOWN]],
+            "done": p["done"],
+            "left": len(p["steps"]),
+        }
+        for p in planner.plans(vault, catalog, hidden, pc)
+    ]
 
 
 STUDY_KINDS = ("concept", "track", "assessment")
@@ -125,8 +148,10 @@ def exam_suggestions(notes: dict, today: date, shut: set) -> list[dict]:
     name (case-folded), soonest first: {day, title, kind (exam or deadline), page}. A fold over
     the pages, never stored; a page in `shut` (private, or under a private subject) is never
     read, and an added one goes because its assessment page now exists."""
-    have = {(str(n.fields.get("date") or "")[:10], str(n.fields.get("title") or "").casefold())
-            for n in notes["assessment"]}
+    have = {
+        (str(n.fields.get("date") or "")[:10], str(n.fields.get("title") or "").casefold())
+        for n in notes["assessment"]
+    }
     lo, hi, out = today.isoformat(), (today + timedelta(days=SUGGEST_DAYS)).isoformat(), {}
     for n in notes["resource"]:
         if not n.id.startswith("calendar-") or n.id in shut or is_private(n):
@@ -137,8 +162,12 @@ def exam_suggestions(notes: dict, today: date, shut: set) -> list[dict]:
             title = plain(m[2].split(" · ")[0], 120)
             key = (m[1], title.casefold())
             if title and _EXAM_WORD.search(title) and key not in have and key not in out:
-                out[key] = {"day": m[1], "title": title, "page": n.id,
-                            "kind": "deadline" if _DEADLINE_WORD.search(title) else "exam"}
+                out[key] = {
+                    "day": m[1],
+                    "title": title,
+                    "page": n.id,
+                    "kind": "deadline" if _DEADLINE_WORD.search(title) else "exam",
+                }
     return sorted(out.values(), key=lambda r: (r["day"], r["title"]))[:SUGGESTED]
 
 
@@ -163,13 +192,25 @@ BUILD_KINDS = ("project", "decision", "loop")  # the "Projects, decisions and lo
 STUDY_EVENTS = ("taught", "ask", "grade")
 CODING_LABELS = ("Claude Code", "Git")  # `Source:` labels of coding apps' chats and repo pages
 # MCP client names of coding apps, normalised (profiles.norm), as profiles.DEFAULT matches them
-CODING_CLIENTS = ("claudecode", "cursor", "codex", "visualstudiocode", "copilot", "geminicli",
-                  "windsurf", "antigravity", "cline", "opencode", "jetbrains")
+CODING_CLIENTS = (
+    "claudecode",
+    "cursor",
+    "codex",
+    "visualstudiocode",
+    "copilot",
+    "geminicli",
+    "windsurf",
+    "antigravity",
+    "cline",
+    "opencode",
+    "jetbrains",
+)
 # a resource saved by hand (no label: a link, a paper) or from Zotero, documents, highlights or
 # notes; not calendar, mail, photos, chats and the like
-RESEARCH_LABELS = ("", "Zotero", "Documents", "Highlights", "Pocket", "Obsidian", "Notion",
-                   "Notes")
+RESEARCH_LABELS = ("", "Zotero", "Documents", "Highlights", "Pocket", "Obsidian", "Notion", "Notes")
 NEW_PAGES = 10  # Get started: a vault with fewer pages of its own is new
+
+
 # a body -> its import `Source:` label: a build reuses an unchanged page's row and body (the same
 # string), so `signals` scans each body once (the scan cost ~8 ms on 5k pages every build)
 class _ByBody(dict):
@@ -189,10 +230,13 @@ class _ByBody(dict):
 
 # a page's Home group by its kind, and by its `Source:` label (coding wins over research)
 _KIND_GROUP = {**dict.fromkeys(STUDY_KINDS, "study"), **dict.fromkeys(BUILD_KINDS, "build")}
-_LABEL_GROUP = {**dict.fromkeys(RESEARCH_LABELS, "research"),
-                **dict.fromkeys(CODING_LABELS, "build")}
-_LABELS = _ByBody(lambda body: (
-    "Source: " in body and (m := _IMPORTED.search(body)) and m[1]) or "")
+_LABEL_GROUP = {
+    **dict.fromkeys(RESEARCH_LABELS, "research"),
+    **dict.fromkeys(CODING_LABELS, "build"),
+}
+_LABELS = _ByBody(
+    lambda body: ("Source: " in body and (m := _IMPORTED.search(body)) and m[1]) or ""
+)
 _BODY_GROUP = _ByBody(lambda body: _LABEL_GROUP.get(_LABELS[body]))  # a resource's, by its body
 
 
@@ -200,8 +244,9 @@ def _label(p: dict) -> str:
     return _LABELS[p["body"]]
 
 
-def signals(pages: list[dict], events: list[dict], day: str, study: bool,
-            recent: dict | None = None) -> dict:
+def signals(
+    pages: list[dict], events: list[dict], day: str, study: bool, recent: dict | None = None
+) -> dict:
     """How much of the vault serves study, build and research: pages and events, those of the
     last RECENT_DAYS days counted twice. Study: concept, track and assessment pages and taught,
     ask, grade and self-report events, 0 for someone who does not study (`studies`). Build:
@@ -233,8 +278,11 @@ def signals(pages: list[dict], events: list[dict], day: str, study: bool,
         if (p["date"] or p["updated"]) > cut:
             new[g] += 1
     if notes and res:  # the research resources the notes link, found without a set of all of them
-        found = set().union(*[p["links"] for p in notes]).intersection(
-            map(operator.itemgetter("id"), res))
+        found = (
+            set()
+            .union(*[p["links"] for p in notes])
+            .intersection(map(operator.itemgetter("id"), res))
+        )
         for p in notes:
             if not found.isdisjoint(p["links"]):
                 out["research"] += 1
@@ -251,9 +299,15 @@ def signals(pages: list[dict], events: list[dict], day: str, study: bool,
         if k in ("log", "open") and isinstance(pl := e.get("payload"), dict):
             if k == "log" and pl.get("kind") == "self_report":
                 g = "study"
-            elif k == "open" and isinstance(c := pl.get("client"), str) and (
-                    coding[c] if c in coding else coding.setdefault(
-                        c, any(x in profiles.norm(c) for x in CODING_CLIENTS))):
+            elif (
+                k == "open"
+                and isinstance(c := pl.get("client"), str)
+                and (
+                    coding[c]
+                    if c in coding
+                    else coding.setdefault(c, any(x in profiles.norm(c) for x in CODING_CLIENTS))
+                )
+            ):
                 g = "build"
             else:
                 continue
@@ -279,7 +333,8 @@ def get_started(pages: list[dict], known: dict) -> dict | None:
     own = 0
     for p in pages:  # stops at NEW_PAGES: a big vault costs nothing here
         if p["kind"] not in ("me", "rollup") and not (
-                p["kind"] == "session" and _is_ambient(p["kind"], p["id"])):
+            p["kind"] == "session" and _is_ambient(p["kind"], p["id"])
+        ):
             own += 1
             if own >= NEW_PAGES:
                 return None
@@ -326,8 +381,14 @@ def open_ids(vault: Vault, now: datetime) -> set[str]:
     return set(_open_notes([n for ns in notes.values() for n in ns], hidden))
 
 
-def build_data(vault: Vault, *, now: datetime, relayout: bool = False,
-               auto_relayout: bool = True, memo: dict | None = None) -> dict:
+def build_data(
+    vault: Vault,
+    *,
+    now: datetime,
+    relayout: bool = False,
+    auto_relayout: bool = True,
+    memo: dict | None = None,
+) -> dict:
     """The dashboard blob; private notes never enter it. The events are resolved once for every
     pass over them (levels.sharing).
     `relayout` lays the brain out from scratch (brainmap); `auto_relayout=False` never does it
@@ -335,12 +396,14 @@ def build_data(vault: Vault, *, now: datetime, relayout: bool = False,
     and the brain while their notes are the same objects, and receives the build's pieces
     under "parts" for the home's own sections."""
     with levels.sharing():
-        return _build_data(vault, now=now, relayout=relayout, auto_relayout=auto_relayout,
-                           memo=memo)
+        return _build_data(
+            vault, now=now, relayout=relayout, auto_relayout=auto_relayout, memo=memo
+        )
 
 
-def _build_data(vault: Vault, *, now: datetime, relayout: bool, auto_relayout: bool,
-                memo: dict | None) -> dict:
+def _build_data(
+    vault: Vault, *, now: datetime, relayout: bool, auto_relayout: bool, memo: dict | None
+) -> dict:
     """The body of `build_data`."""
     catalog = Catalog.load(vault)
     day = local_day(now)
@@ -355,8 +418,9 @@ def _build_data(vault: Vault, *, now: datetime, relayout: bool, auto_relayout: b
         memo["events"], memo["gen"] = events, memo.get("gen", 0) + 1
     gen = memo["gen"] if memo is not None else None
     exam = planner.exam_concepts(vault, catalog, day)
-    states, mstates = _once(memo, "fold", (gen, day, pc, exam),
-                            lambda: levels.fold(events, day, pc, exam))
+    states, mstates = _once(
+        memo, "fold", (gen, day, pc, exam), lambda: levels.fold(events, day, pc, exam)
+    )
     private, hidden = _closed(vault, catalog, notes, mstates)
     entries = [e for e in catalog.entries.values() if e.id not in hidden]
     concepts = [e for e in entries if e.kind == "concept"]
@@ -367,18 +431,31 @@ def _build_data(vault: Vault, *, now: datetime, relayout: bool, auto_relayout: b
         return states[c].state if c in states else "not_started"
 
     tally = Counter(state(e.id) for e in concepts)
-    counts = {s: tally[s] for s in ("solid", "learning", "needs_refresh", "unverified",
-                                    "not_started")}
+    counts = {
+        s: tally[s] for s in ("solid", "learning", "needs_refresh", "unverified", "not_started")
+    }
 
-    items = [i for i in planner.today(vault, catalog, states, now=now, events=events)
-             if i["id"] not in hidden]
-    today = [{"kind": i["kind"], "id": i["id"], "title": plain(i["title"]),
-              "state": i["state"], "why": plain(i["why"])} for i in items]
+    items = [
+        i
+        for i in planner.today(vault, catalog, states, now=now, events=events)
+        if i["id"] not in hidden
+    ]
+    today = [
+        {
+            "kind": i["kind"],
+            "id": i["id"],
+            "title": plain(i["title"]),
+            "state": i["state"],
+            "why": plain(i["why"]),
+        }
+        for i in items
+    ]
 
     scores = {n.id: n.fields.get("score") for n in notes["assessment"]}
     titles = {n.id: plain(str(n.fields.get("title") or "")) for n in notes["assessment"]}
-    pairs, calibrated = _once(memo, "calibrated", (gen, pc),
-                              lambda: learning_eval.calibrated(events, pc))
+    pairs, calibrated = _once(
+        memo, "calibrated", (gen, pc), lambda: learning_eval.calibrated(events, pc)
+    )
 
     def assessment(a):
         d = planner._day(a["date"]) if a["date"] else None
@@ -386,63 +463,131 @@ def _build_data(vault: Vault, *, now: datetime, relayout: bool, auto_relayout: b
         doms = {catalog.entries[c].domain for c in tested}
         score = scores.get(a["id"])
         share = planner.readiness(vault, catalog, states, a)
-        return {"id": a["id"], "company": plain(a["company"] or "") or None,
-                "title": titles.get(a["id"]) or None,
-                "kind": plain(a["kind"] or "") or None, "date": d.isoformat() if d else None,
-                "days_left": (d - today_d).days if d else None,
-                "outcome": a["outcome"] or "pending",
-                "score": plain(str(score)) if score is not None else None,
-                "readiness": {"solid": sum(state(c) == "solid" for c in tested),
-                              "total": len(tested),
-                              # `weighted` names the weighted share; `share` stays for
-                              # old readers
-                              "share": share, "weighted": share,
-                              # a forecast beside the Solid share, only for a day still ahead
-                              # and once calibrated, as on the home card; until then, why not
-                              "forecast": planner.recall_on_day(vault, catalog, states, a, now)
-                              if d and d >= today_d and calibrated else None,
-                              "calibrating": None if calibrated or not d or d < today_d
-                              else {"n": pairs, "need": learning_eval.MIN_PAIRS}},
-                "domains": sorted(catalog.entries[x].title for x in doms if x in catalog.entries)}
+        return {
+            "id": a["id"],
+            "company": plain(a["company"] or "") or None,
+            "title": titles.get(a["id"]) or None,
+            "kind": plain(a["kind"] or "") or None,
+            "date": d.isoformat() if d else None,
+            "days_left": (d - today_d).days if d else None,
+            "outcome": a["outcome"] or "pending",
+            "score": plain(str(score)) if score is not None else None,
+            "readiness": {
+                "solid": sum(state(c) == "solid" for c in tested),
+                "total": len(tested),
+                # `weighted` names the weighted share; `share` stays for
+                # old readers
+                "share": share,
+                "weighted": share,
+                # a forecast beside the Solid share, only for a day still ahead
+                # and once calibrated, as on the home card; until then, why not
+                "forecast": planner.recall_on_day(vault, catalog, states, a, now)
+                if d and d >= today_d and calibrated
+                else None,
+                "calibrating": None
+                if calibrated or not d or d < today_d
+                else {"n": pairs, "need": learning_eval.MIN_PAIRS},
+            },
+            "domains": sorted(catalog.entries[x].title for x in doms if x in catalog.entries),
+        }
 
     raw = [a for a in planner.assessments(vault) if a["id"] not in private]
     rows = [assessment(a) for a in raw]
     # only tests with a day still ahead; undated and past ones are `unsettled`, asked about
-    coming = [a for a in rows if a["outcome"] == "pending"
-              and a["days_left"] is not None and a["days_left"] >= 0]
-    unsettled = [{**r, "title": plain(r["title"]) or r["id"]}
-                 for r in planner.unsettled(raw, today_d, planner.overdue_plans(vault, today_d))
-                 if r["id"] not in private]
+    coming = [
+        a
+        for a in rows
+        if a["outcome"] == "pending" and a["days_left"] is not None and a["days_left"] >= 0
+    ]
+    unsettled = [
+        {**r, "title": plain(r["title"]) or r["id"]}
+        for r in planner.unsettled(raw, today_d, planner.overdue_plans(vault, today_d))
+        if r["id"] not in private
+    ]
     # a plan's real deadline sits beside the exams (plan steps themselves have no dates)
-    coming += [{"id": d["id"], "company": plain(d["title"]) or d["id"], "kind": "deadline",
-                "date": d["date"], "days_left": d["days"], "outcome": "pending", "score": None,
-                "readiness": {"solid": 0, "total": 0, "share": None, "weighted": None,
-                              "forecast": None, "calibrating": None}, "domains": []}
-               for d in planner.deadlines(vault, today_d)]
+    coming += [
+        {
+            "id": d["id"],
+            "company": plain(d["title"]) or d["id"],
+            "kind": "deadline",
+            "date": d["date"],
+            "days_left": d["days"],
+            "outcome": "pending",
+            "score": None,
+            "readiness": {
+                "solid": 0,
+                "total": 0,
+                "share": None,
+                "weighted": None,
+                "forecast": None,
+                "calibrating": None,
+            },
+            "domains": [],
+        }
+        for d in planner.deadlines(vault, today_d)
+    ]
     coming.sort(key=lambda a: a["days_left"])
 
     mtitle = {n.id: _title(n) for n in notes["mistake"]}
-    mistakes = sorted(({"id": m.id, "title": mtitle.get(m.id, m.id), "count": m.count,
-                        "last_day": m.last_day, "status": m.status}
-                       for m in mstates.values() if m.id not in private),
-                      key=lambda m: (m["status"] != "open", -_ord(m["last_day"]), m["id"]))
+    mistakes = sorted(
+        (
+            {
+                "id": m.id,
+                "title": mtitle.get(m.id, m.id),
+                "count": m.count,
+                "last_day": m.last_day,
+                "status": m.status,
+            }
+            for m in mstates.values()
+            if m.id not in private
+        ),
+        key=lambda m: (m["status"] != "open", -_ord(m["last_day"]), m["id"]),
+    )
 
     # graph
-    nodes = [{"id": YOU, "kind": "you", "title": "You", "state": None, "domain": None,
-              "area": None, "degree": 0, "open_mistakes": 0, "next_due": None}]
+    nodes = [
+        {
+            "id": YOU,
+            "kind": "you",
+            "title": "You",
+            "state": None,
+            "domain": None,
+            "area": None,
+            "degree": 0,
+            "open_mistakes": 0,
+            "next_due": None,
+        }
+    ]
     links = []
     for e in entries:
         st = states.get(e.id)
-        nodes.append({"id": e.id, "kind": e.kind, "title": plain(e.title) or e.id,
-                      "state": state(e.id) if e.kind == "concept" else None,
-                      "domain": e.domain, "area": e.parent if e.kind == "concept" else
-                      e.id if e.kind == "area" else None, "degree": 0,
-                      "open_mistakes": len([m for m in st.open_mistakes if m not in private])
-                      if st else 0, "next_due": st.next_due if st else None})
-        links.append({"s": YOU if e.kind == "domain" else e.parent, "t": e.id,
-                      "type": "you" if e.kind == "domain" else "hier"})
-        links += [{"s": e.id, "t": r, "type": "requires"} for r in e.requires
-                  if r in visible and r != e.id]
+        nodes.append(
+            {
+                "id": e.id,
+                "kind": e.kind,
+                "title": plain(e.title) or e.id,
+                "state": state(e.id) if e.kind == "concept" else None,
+                "domain": e.domain,
+                "area": e.parent if e.kind == "concept" else e.id if e.kind == "area" else None,
+                "degree": 0,
+                "open_mistakes": len([m for m in st.open_mistakes if m not in private])
+                if st
+                else 0,
+                "next_due": st.next_due if st else None,
+            }
+        )
+        links.append(
+            {
+                "s": YOU if e.kind == "domain" else e.parent,
+                "t": e.id,
+                "type": "you" if e.kind == "domain" else "hier",
+            }
+        )
+        links += [
+            {"s": e.id, "t": r, "type": "requires"}
+            for r in e.requires
+            if r in visible and r != e.id
+        ]
         # extra areas are thin non-tree links; the parent edge above stays the tree
         links += [{"s": a, "t": e.id, "type": "area"} for a in e.areas if a in shown]
     degree = Counter([lk["s"] for lk in links] + [lk["t"] for lk in links])
@@ -462,26 +607,44 @@ def _build_data(vault: Vault, *, now: datetime, relayout: bool, auto_relayout: b
                 if it.concept in visible and ev.get("ref") in asks:
                     try:  # a hand-edited stamp skips this gap, never the dashboard
                         took.setdefault(it.concept, []).append(
-                            (datetime.fromisoformat(ev["ts"])
-                             - datetime.fromisoformat(asks[ev["ref"]]["ts"])).total_seconds())
-                    except (KeyError, TypeError, ValueError):
+                            (
+                                datetime.fromisoformat(ev["ts"])
+                                - datetime.fromisoformat(asks[ev["ref"]]["ts"])
+                            ).total_seconds()
+                        )
+                    except KeyError, TypeError, ValueError:
                         pass
             if it.concept in visible and it.verdict is not None:
                 payload = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
-                kind = (ev.get("item_type") or asks.get(ev.get("ref"), {}).get("item_type")
-                        or ITEM_TYPE.get(payload.get("kind")))
-                trail.setdefault(it.concept, []).append({
-                    "day": ev.get("day"), "verdict": it.verdict,
-                    "item_type": plain(kind) if kind else None,
-                    "source": plain(ev.get("source") or "") or None})
-        return trail, answers, {c: n for c, xs in took.items()
-                                if (n := _answer_secs(xs)) is not None}
+                kind = (
+                    ev.get("item_type")
+                    or asks.get(ev.get("ref"), {}).get("item_type")
+                    or ITEM_TYPE.get(payload.get("kind"))
+                )
+                trail.setdefault(it.concept, []).append(
+                    {
+                        "day": ev.get("day"),
+                        "verdict": it.verdict,
+                        "item_type": plain(kind) if kind else None,
+                        "source": plain(ev.get("source") or "") or None,
+                    }
+                )
+        return (
+            trail,
+            answers,
+            {c: n for c, xs in took.items() if (n := _answer_secs(xs)) is not None},
+        )
 
     trail, answers, answer_secs = _once(memo, "evidence", (gen, pc, hidden, visible), evidence)
     study = studies(vault, events, notes)
-    leeches = sorted(({"id": e.id, "title": plain(e.title) or e.id, "lapses": states[e.id].lapses}
-                      for e in concepts if study and levels.is_leech(states.get(e.id))),
-                     key=lambda r: (-r["lapses"], r["id"]))
+    leeches = sorted(
+        (
+            {"id": e.id, "title": plain(e.title) or e.id, "lapses": states[e.id].lapses}
+            for e in concepts
+            if study and levels.is_leech(states.get(e.id))
+        ),
+        key=lambda r: (-r["lapses"], r["id"]),
+    )
     leech_ids = {r["id"] for r in leeches}
     required_by: dict[str, list[str]] = {}
     for lk in links:
@@ -491,19 +654,24 @@ def _build_data(vault: Vault, *, now: datetime, relayout: bool, auto_relayout: b
     for p in notes["problem"]:
         if p.id in private:
             continue
-        row = {"id": p.id, "title": _title(p), "status": plain(p.fields.get("status") or "")
-               or None}
+        row = {
+            "id": p.id,
+            "title": _title(p),
+            "status": plain(p.fields.get("status") or "") or None,
+        }
         for c in dict.fromkeys(pc.get(p.id, [])):
             if c in visible:
                 problems.setdefault(c, []).append(row)
     details = {}
     for e in concepts:
         st = states.get(e.id)
-        d = {"evidence": trail.get(e.id, [])[-EVIDENCE_SHOWN:][::-1],
-             "requires": [r for r in e.requires if r in visible and r != e.id],
-             "required_by": required_by.get(e.id, []),
-             "problems": problems.get(e.id, []),
-             "mistakes": [m for m in st.open_mistakes if m not in private] if st else []}
+        d = {
+            "evidence": trail.get(e.id, [])[-EVIDENCE_SHOWN:][::-1],
+            "requires": [r for r in e.requires if r in visible and r != e.id],
+            "required_by": required_by.get(e.id, []),
+            "problems": problems.get(e.id, []),
+            "mistakes": [m for m in st.open_mistakes if m not in private] if st else [],
+        }
         if e.id in leech_ids:
             d["leech"] = planner.leech_why(st)
         if e.id in answer_secs:
@@ -517,30 +685,48 @@ def _build_data(vault: Vault, *, now: datetime, relayout: bool, auto_relayout: b
     for i in range(WEEKS - 1, -1, -1):
         start = monday - timedelta(weeks=i)
         week = {(start + timedelta(days=j)).isoformat() for j in range(7)}
-        weeks.append({"start": start.isoformat(),
-                      "answers": sum(n for d, n in answers.items() if d in week)})
+        weeks.append(
+            {"start": start.isoformat(), "answers": sum(n for d, n in answers.items() if d in week)}
+        )
     cut = (today_d - timedelta(days=MISTAKE_DAYS)).isoformat()
     before = _once(memo, "before", (gen, cut, pc), lambda: levels.mistakes_as_of(events, cut, pc))
 
     def moved(status):
-        return sum(1 for m in mstates.values() if m.id not in private and m.status == status
-                   and getattr(before.get(m.id), "status", None) != status)
+        return sum(
+            1
+            for m in mstates.values()
+            if m.id not in private
+            and m.status == status
+            and getattr(before.get(m.id), "status", None) != status
+        )
 
     from keepfold.night import cards  # chats a Review card set aside leave the ring
-    pages, clusters = _pages(vault, notes, hidden, catalog, pc, memo,
-                             frozenset(cards.answers(events)["aside"]))
+
+    pages, clusters = _pages(
+        vault, notes, hidden, catalog, pc, memo, frozenset(cards.answers(events)["aside"])
+    )
     ring = _ring(pages, clusters, cards.pending(events, now))
     if memo is not None:
-        memo["parts"] = {"notes": notes, "events": events, "states": states, "hidden": hidden,
-                         "private": private, "catalog": catalog, "items": items}
+        memo["parts"] = {
+            "notes": notes,
+            "events": events,
+            "states": states,
+            "hidden": hidden,
+            "private": private,
+            "catalog": catalog,
+            "items": items,
+        }
     parsed = _Parsed(vault.root, notes)  # loops and know read notes through this: parsed once
     created = _created(memo)
     loop_notes = {n.id: n for n in notes["loop"]}
     # it reads only the events, the me notes and the claim pages' text (even one that won't parse)
-    claimed = [p.read_bytes() if p.is_file() else None
-               for p in (vault.root / "me" / f"{c}.md" for c in claims.PAGES)]
-    known = _once(memo, "know", (gen, day, notes["me"], claimed),
-                  lambda: know.report(parsed, events, day))
+    claimed = [
+        p.read_bytes() if p.is_file() else None
+        for p in (vault.root / "me" / f"{c}.md" for c in claims.PAGES)
+    ]
+    known = _once(
+        memo, "know", (gen, day, notes["me"], claimed), lambda: know.report(parsed, events, day)
+    )
     profile = next((n for n in notes["me"] if n.id == "profile" and not is_private(n)), None)
     m = _NAME_RE.search(profile.body) if profile else None
     name = plain(m.group(1).strip(string.punctuation)) if m else ""
@@ -569,11 +755,16 @@ def _build_data(vault: Vault, *, now: datetime, relayout: bool, auto_relayout: b
         # tests that need a date or a result and plans past their deadline (planner.unsettled)
         "unsettled": unsettled,
         # W1: the placement pipeline, those missing a next stage first, and where test marks went
-        "applications": [{**r, "title": plain(r["title"]) or r["id"],
-                          "why": plain(r["why"]) if r["why"] else None,
-                          "eligibility": r["eligibility"] and {
-                              **r["eligibility"], "why": plain(r["eligibility"]["why"], 200)}}
-                         for r in planner.applications(vault, day)],
+        "applications": [
+            {
+                **r,
+                "title": plain(r["title"]) or r["id"],
+                "why": plain(r["why"]) if r["why"] else None,
+                "eligibility": r["eligibility"]
+                and {**r["eligibility"], "why": plain(r["eligibility"]["why"], 200)},
+            }
+            for r in planner.applications(vault, day)
+        ],
         "oa_errors": planner.oa_errors(events),
         # R31: calendar events that look like exams, offered on Home's board to add as one
         "exam_suggestions": exam_suggestions(notes, today_d, private | hidden),
@@ -582,30 +773,48 @@ def _build_data(vault: Vault, *, now: datetime, relayout: bool, auto_relayout: b
         "vault_name": vault.root.name,
         "pages": pages,
         "details": details,
-        "history": {"weeks": weeks, "assessments": rows,
-                    "mistakes": {"opened": moved("open"), "resolved": moved("resolved")}},
+        "history": {
+            "weeks": weeks,
+            "assessments": rows,
+            "mistakes": {"opened": moved("open"), "resolved": moved("resolved")},
+        },
         # how often each stated confidence (1-4) was right; display-only
-        "confidence": _once(memo, "mirror", (gen, pc, hidden),
-                            lambda: learning_eval.confidence_mirror(events, pc, hidden)),
+        "confidence": _once(
+            memo,
+            "mirror",
+            (gen, pc, hidden),
+            lambda: learning_eval.confidence_mirror(events, pc, hidden),
+        ),
         "owner": {"name": name} if name else None,
         "clusters": clusters,
         "ring": ring,
-        "brain": brainmap.build(vault, pages, clusters, relayout=relayout,
-                                auto_relayout=auto_relayout,
-                                memo=None if memo is None else memo.setdefault("brain", {})),
+        "brain": brainmap.build(
+            vault,
+            pages,
+            clusters,
+            relayout=relayout,
+            auto_relayout=auto_relayout,
+            memo=None if memo is None else memo.setdefault("brain", {}),
+        ),
         "counts_by_kind": dict(Counter(p["kind"] for p in pages)),
         # pages the owner worked on today, for the brain's Today (the feed adds the events)
         "today_ids": _today_ids(pages, notes["note"], day),
-        "loops": [_plained(r, "title", "summary", "loop_type")
-                  | {"created": created(loop_notes[r["id"]]).isoformat()}
-                  for r in loops.loops(parsed)],
+        "loops": [
+            _plained(r, "title", "summary", "loop_type")
+            | {"created": created(loop_notes[r["id"]]).isoformat()}
+            for r in loops.loops(parsed)
+        ],
         "follow_ups": [_plained(r, "title") for r in loops.follow_ups(parsed, day)],
-        "resurface": [_plained(r, "title", "summary")
-                      for r in loops.resurface(parsed, day, limit=5, events=events,
-                                               created_of=created)],
-        "you": {"know": known, "unconfirmed": reflect.unconfirmed(vault, day)[0],
-                # R27a Mind Mirror: replaced lines and decisions, a fold (nothing stored)
-                "changes": changes(notes, events, private | hidden, day)},
+        "resurface": [
+            _plained(r, "title", "summary")
+            for r in loops.resurface(parsed, day, limit=5, events=events, created_of=created)
+        ],
+        "you": {
+            "know": known,
+            "unconfirmed": reflect.unconfirmed(vault, day)[0],
+            # R27a Mind Mirror: replaced lines and decisions, a fold (nothing stored)
+            "changes": changes(notes, events, private | hidden, day),
+        },
         "help": _help(),
     }
 
@@ -677,17 +886,38 @@ def changes(notes: dict, events: list, shut: set, today: str) -> list[dict]:
         for n, k in enumerate(keys):
             r, (until, to) = rows[k], link.get(k, (None, None))
             start = claims.since(r["text"]) or wrote.get(k) or prev
-            status = ("live" if r["status"] == "live" else "past" if n < len(keys) - 1
-                      or to in closed else "retired")
-            versions.append({"id": k[1], "page": k[0], "text": plain(claims.bare(r["text"]), 300),
-                             "from": start or first.get(k[0]) or until or today,
-                             "open_start": start is None, "status": status})
-            versions[-1]["until"] = prev = None if status == "live" else max(
-                until or versions[-1]["from"], versions[-1]["from"])
+            status = (
+                "live"
+                if r["status"] == "live"
+                else "past"
+                if n < len(keys) - 1 or to in closed
+                else "retired"
+            )
+            versions.append(
+                {
+                    "id": k[1],
+                    "page": k[0],
+                    "text": plain(claims.bare(r["text"]), 300),
+                    "from": start or first.get(k[0]) or until or today,
+                    "open_start": start is None,
+                    "status": status,
+                }
+            )
+            versions[-1]["until"] = prev = (
+                None
+                if status == "live"
+                else max(until or versions[-1]["from"], versions[-1]["from"])
+            )
         out.append({"kind": "line", "page": keys[-1][0], "versions": versions})
     out += _decision_changes(notes, shut)
-    out.sort(key=lambda c: (max(v["until"] or v["from"] for v in c["versions"]), c["page"],
-                            c["versions"][0]["id"]), reverse=True)
+    out.sort(
+        key=lambda c: (
+            max(v["until"] or v["from"] for v in c["versions"]),
+            c["page"],
+            c["versions"][0]["id"],
+        ),
+        reverse=True,
+    )
     return out
 
 
@@ -705,10 +935,17 @@ def _decision_changes(notes: dict, shut: set) -> list[dict]:
         for n, i in enumerate(ids):
             known = day[i] or None
             start = max(known or _file_day(decs[i]), versions[-1]["from"] if versions else "")
-            versions.append({"id": i, "page": i, "text": _title(decs[i]), "from": start,
-                             "open_start": known is None, "until": None,
-                             "status": "past" if n < len(ids) - 1
-                             else "retired" if i in gone else "live"})
+            versions.append(
+                {
+                    "id": i,
+                    "page": i,
+                    "text": _title(decs[i]),
+                    "from": start,
+                    "open_start": known is None,
+                    "until": None,
+                    "status": "past" if n < len(ids) - 1 else "retired" if i in gone else "live",
+                }
+            )
         for a, b in zip(versions, versions[1:], strict=False):
             a["until"] = b["from"]
         if versions[-1]["status"] == "retired":
@@ -749,6 +986,7 @@ def _created(memo: dict | None):
         hit = old.get(n.path)
         new[n.path] = hit = hit if hit is not None and hit[0] is n else (n, loops.created(n))
         return hit[1]
+
     return created
 
 
@@ -779,16 +1017,30 @@ def _help() -> dict:
     cmds = _read_help("help.md", "skills", "keepfold", "modes", "help.md")
     text = _read_help("GUIDE.md", "docs", "GUIDE.md") or ""
     # match the heading by name, so renumbering the guide's sections can't lose the glossary
-    head = next((ln[3:].strip() for ln in text.splitlines()
-                 if ln.startswith("## ") and ln.rstrip().endswith(GLOSSARY)), None)
-    rows = [ln for ln in loops.section_text(text, head).splitlines()
-            if ln.startswith("|")] if head else []
-    return {"commands_md": cmds,
-            "glossary_md": "\n".join(rows) or None}
+    head = next(
+        (
+            ln[3:].strip()
+            for ln in text.splitlines()
+            if ln.startswith("## ") and ln.rstrip().endswith(GLOSSARY)
+        ),
+        None,
+    )
+    rows = (
+        [ln for ln in loops.section_text(text, head).splitlines() if ln.startswith("|")]
+        if head
+        else []
+    )
+    return {"commands_md": cmds, "glossary_md": "\n".join(rows) or None}
 
 
-def _lobes(keep: dict, catalog: Catalog, hidden: set, pc: dict, facts: dict | None = None,
-           aside=frozenset()) -> tuple[dict[str, str], list[dict]]:
+def _lobes(
+    keep: dict,
+    catalog: Catalog,
+    hidden: set,
+    pc: dict,
+    facts: dict | None = None,
+    aside=frozenset(),
+) -> tuple[dict[str, str], list[dict]]:
     """Page id -> its brain lobe id, and the lobes [{id, title, kind, count}], biggest first.
     A lobe is a top hub (no parent, or a child of the topic map; never the map itself) under its
     hub id, a catalog domain as `domain:<id>`, a GROUPS lobe, or `unfiled`. A hub sits in its
@@ -828,8 +1080,9 @@ def _lobes(keep: dict, catalog: Catalog, hidden: set, pc: dict, facts: dict | No
             lobe[i] = gid[GROUPS[k]]
         else:
             hubs = (h for h in dict.fromkeys(facts[i][1]) if h in t.parent)  # page_hubs
-            lobe[i] = next((x for x in map(top, hubs) if x != topics.ROOT), None) \
-                or gid.get(facts[i][2])
+            lobe[i] = next((x for x in map(top, hubs) if x != topics.ROOT), None) or gid.get(
+                facts[i][2]
+            )
         if lobe[i] in (None, topics.ROOT) or (lobe[i] == gid["chats"] and i in aside):
             lobe[i] = UNFILED  # a chat the owner set aside leaves the Unsorted chats ring
 
@@ -841,8 +1094,12 @@ def _lobes(keep: dict, catalog: Catalog, hidden: set, pc: dict, facts: dict | No
         if c in titles and c not in t.parent:
             return {"id": c, "title": titles[c], "kind": "group", "count": k}
         if c.startswith("domain:"):
-            return {"id": c, "title": plain(catalog.entries[c[7:]].title) or c[7:],
-                    "kind": "domain", "count": k}
+            return {
+                "id": c,
+                "title": plain(catalog.entries[c[7:]].title) or c[7:],
+                "kind": "domain",
+                "count": k,
+            }
         return {"id": c, "title": idx[c]["title"], "kind": "topic", "count": k}
 
     count = Counter(lobe.values())
@@ -853,13 +1110,21 @@ def _ring(pages: list[dict], clusters: list[dict], pending: list[dict]) -> dict:
     """The Unsorted chats ring's count in two parts that add up to it: `waiting` (a pending
     filing card lists the chat) and `no_topic` (the rest). `coding` is apart, not in the ring:
     coding sessions in the Projects group (see `_facts`)."""
-    ids = {c["id"] for c in clusters
-           if c["kind"] == "group" and c["title"] == GROUP_TITLES["chats"]}
+    ids = {
+        c["id"] for c in clusters if c["kind"] == "group" and c["title"] == GROUP_TITLES["chats"]
+    }
     ring = {p["id"] for p in pages if p["cluster"] in ids}
     wait = {i for c in pending for i in c["pages"]} & ring
-    return {"waiting": len(wait), "no_topic": len(ring) - len(wait),
-            "coding": sum(1 for p in pages if p["cluster"] in ("projects", "projects-group")
-                          and (p["source"] or "").lower() in topics.CODING)}
+    return {
+        "waiting": len(wait),
+        "no_topic": len(ring) - len(wait),
+        "coding": sum(
+            1
+            for p in pages
+            if p["cluster"] in ("projects", "projects-group")
+            and (p["source"] or "").lower() in topics.CODING
+        ),
+    }
 
 
 def _facts(n) -> tuple[str, list[str], str | None]:
@@ -874,8 +1139,15 @@ def _facts(n) -> tuple[str, list[str], str | None]:
         tags = tags if isinstance(tags, list) else str(tags or "").replace(",", " ").split()
         # a coding-agent session is project work: the Projects group until a Projects hub
         # files it (night.file), never the "Unsorted chats" ring it would sit in for ever
-        group = "media" if src in MEDIA or MEDIA & {str(x).lstrip("#").lower() for x in tags} \
-            else "projects" if src in topics.CODING else "chats" if src in CHATS else None
+        group = (
+            "media"
+            if src in MEDIA or MEDIA & {str(x).lstrip("#").lower() for x in tags}
+            else "projects"
+            if src in topics.CODING
+            else "chats"
+            if src in CHATS
+            else None
+        )
     return _title(n), _edge_targets(f.get("related") or []), group
 
 
@@ -885,16 +1157,29 @@ def _prop(v):
     return str(v)[:300]
 
 
-def _pages(vault: Vault, notes: dict, hidden: set, catalog: Catalog, pc: dict,
-           memo: dict | None = None, aside=frozenset()) -> tuple[list[dict], list[dict]]:
+def _pages(
+    vault: Vault,
+    notes: dict,
+    hidden: set,
+    catalog: Catalog,
+    pc: dict,
+    memo: dict | None = None,
+    aside=frozenset(),
+) -> tuple[list[dict], list[dict]]:
     """Every non-private note for the reader view (`raw/` is not a kind), and
     the brain lobes (`_lobes`; `aside` as there). With `memo`, the same note objects, catalog
     and `aside` give the same result, and a note object seen before keeps its row (the app's
     home reuses unchanged notes; a changed file is a new object)."""
     flat = [n for ns in notes.values() for n in ns]
     hit = memo.get("pages") if memo is not None else None
-    if (hit and hit[1] == catalog.entries and hit[2] == hidden and hit[4] == aside
-            and len(hit[0]) == len(flat) and all(map(operator.is_, hit[0], flat, strict=True))):
+    if (
+        hit
+        and hit[1] == catalog.entries
+        and hit[2] == hidden
+        and hit[4] == aside
+        and len(hit[0]) == len(flat)
+        and all(map(operator.is_, hit[0], flat, strict=True))
+    ):
         return hit[3]
     keep = _open_notes(flat, hidden)
     old = memo.get("rows", {}) if memo is not None else {}
@@ -906,8 +1191,11 @@ def _pages(vault: Vault, notes: dict, hidden: set, catalog: Catalog, pc: dict,
     rows, pages = {}, []
     for i, (n, base, raw, facts, last) in got.items():
         links = [x for x in raw if x in keep and x != i]
-        row = last if last and last["links"] == links and last["cluster"] == lobe[i] else \
-            {**base, "links": links, "cluster": lobe[i]}
+        row = (
+            last
+            if last and last["links"] == links and last["cluster"] == lobe[i]
+            else {**base, "links": links, "cluster": lobe[i]}
+        )
         rows[n.path] = (n, base, raw, facts, row)
         pages.append(row)
     if memo is not None:
@@ -948,28 +1236,38 @@ def _row(vault: Vault, n, listed: dict) -> tuple[dict, list[str], tuple]:
         body = body.encode()[:BODY_MAX].decode(errors="ignore") + TRUNCATED
     text = " ".join(str(v) for v in f.values()) + n.body
     facts = _facts(n)
-    return {
-        "id": n.id, "kind": n.kind, "title": facts[0],
-        "summary": plain(f.get("summary") or "", 300) or None,
-        "tags": [str(t).lstrip("#") for t in tags if str(t).strip("#")][:SHOWN_PROPS],
-        "props": {str(k): _prop(v) for k, v in f.items()
-                  if k not in TOOL_PROPS | {"id", "title", "summary", "private"}},
-        "body": body,
-        "links": None,
-        "path": _rel(n.path, vault.root),
-        # the 04:00 Keepfold day, so a page saved at 1 a.m. counts as that night's Today
-        "updated": local_day(datetime.fromtimestamp(_mtime(n.path, listed)).astimezone()),
-        "date": topics.page_date(n.id, f, n.body) or None,
-        "source": plain(topics.page_source(n.body)) or None,
-        "cluster": None}, list(dict.fromkeys(link_targets(text))), facts
+    return (
+        {
+            "id": n.id,
+            "kind": n.kind,
+            "title": facts[0],
+            "summary": plain(f.get("summary") or "", 300) or None,
+            "tags": [str(t).lstrip("#") for t in tags if str(t).strip("#")][:SHOWN_PROPS],
+            "props": {
+                str(k): _prop(v)
+                for k, v in f.items()
+                if k not in TOOL_PROPS | {"id", "title", "summary", "private"}
+            },
+            "body": body,
+            "links": None,
+            "path": _rel(n.path, vault.root),
+            # the 04:00 Keepfold day, so a page saved at 1 a.m. counts as that night's Today
+            "updated": local_day(datetime.fromtimestamp(_mtime(n.path, listed)).astimezone()),
+            "date": topics.page_date(n.id, f, n.body) or None,
+            "source": plain(topics.page_source(n.body)) or None,
+            "cluster": None,
+        },
+        list(dict.fromkeys(link_targets(text))),
+        facts,
+    )
 
 
 def _rel(path: Path, root: Path) -> str:
     """path.relative_to(root).as_posix(), by string slicing when `path` starts with `root`
     as spelled (relative_to took a fifth of a page row's time)."""
     s, r = str(path), str(root)
-    if s.startswith(r) and s[len(r):len(r) + 1] == os.sep:
-        return s[len(r) + 1:].replace(os.sep, "/")
+    if s.startswith(r) and s[len(r) : len(r) + 1] == os.sep:
+        return s[len(r) + 1 :].replace(os.sep, "/")
     return path.relative_to(root).as_posix()
 
 
@@ -980,10 +1278,14 @@ def _today_ids(pages: list[dict], notes: list, day: str) -> list[str]:
     the file; any other page by the Keepfold day it was last saved."""
     hubs = {n.id for n in notes if topics.is_hub({"kind": n.kind, "fields": n.fields})}
     # an AI chat's session receipt neither: the pages it changed are in Today already
-    return [p["id"] for p in pages
-            if p["kind"] != "rollup" and p["id"] not in hubs
-            and not _is_ambient(p["kind"], p["id"])
-            and (p["date"] if _imported(p) else p["updated"]) == day]
+    return [
+        p["id"]
+        for p in pages
+        if p["kind"] != "rollup"
+        and p["id"] not in hubs
+        and not _is_ambient(p["kind"], p["id"])
+        and (p["date"] if _imported(p) else p["updated"]) == day
+    ]
 
 
 def _imported(p: dict) -> bool:
@@ -1004,8 +1306,10 @@ _CSS_URL = re.compile(r"url\(([^)]*)\)")
 _FACE = re.compile(r"@font-face\{[^}]*\}")
 # the Indic Anek files ship in a snapshot only when its text holds a character of the script
 # (U+0900-097F Devanagari, U+0D00-0D7F Malayalam); the Latin files always do
-_SCRIPT_FONTS = {"anek-devanagari": re.compile("[\u0900-\u097f]"),
-                 "anek-malayalam": re.compile("[\u0d00-\u0d7f]")}
+_SCRIPT_FONTS = {
+    "anek-devanagari": re.compile("[\u0900-\u097f]"),
+    "anek-malayalam": re.compile("[\u0d00-\u0d7f]"),
+}
 
 
 def _inline_fonts(css: str, text: str = "") -> str:
@@ -1013,6 +1317,7 @@ def _inline_fonts(css: str, text: str = "") -> str:
     to fetch from; its CSP has font-src data:). A script's `@font-face` whose file is not inlined
     (`_SCRIPT_FONTS`, tested on `text`, the JSON blob before escaping) is removed, never left
     pointing at a URL. Any other url() is an error, never a fallback."""
+
     def data(ref: str) -> str:
         f = WEB / ref[2:] if ref.startswith("./fonts/") and ".." not in ref else None
         if f is None or f.suffix != ".woff2" or not f.is_file():
@@ -1028,7 +1333,7 @@ def _inline_fonts(css: str, text: str = "") -> str:
         return _CSS_URL.sub(lambda u: data(u.group(1)), block)
 
     css = _FACE.sub(face, css)
-    if (left := re.search(r"url\((?!data:)([^)]*)\)", css)):
+    if left := re.search(r"url\((?!data:)([^)]*)\)", css):
         raise ValueError(f"the built CSS has a url the snapshot cannot inline: {left.group(1)}")
     return css
 
@@ -1056,18 +1361,27 @@ def _render_snapshot(document: str, name: str, data: dict) -> str:
     css = _inline_fonts((WEB / f"{name}.css").read_text(encoding="utf-8"), text + table)
     if "</style" in css:
         raise ValueError("the built CSS holds </style: it cannot be inlined")
-    csp = (f"default-src 'none'; script-src {_sha(js)}; style-src {_sha(css)}; "
-           "img-src data:; font-src data:")
+    csp = (
+        f"default-src 'none'; script-src {_sha(js)}; style-src {_sha(css)}; "
+        "img-src data:; font-src data:"
+    )
     blob = i18n.escape_data(text)
-    page = re.sub(rf'<script\b[^>]*\bsrc="\./{name}\.js[^"]*"[^>]*></script>',
-                  lambda m: f'<script type="module">{js}</script>', page)
-    page = re.sub(rf'<link\b[^>]*\bhref="\./{name}\.css[^"]*"[^>]*>',
-                  lambda m: f"<style>{css}</style>", page)
+    page = re.sub(
+        rf'<script\b[^>]*\bsrc="\./{name}\.js[^"]*"[^>]*></script>',
+        lambda m: f'<script type="module">{js}</script>',
+        page,
+    )
+    page = re.sub(
+        rf'<link\b[^>]*\bhref="\./{name}\.css[^"]*"[^>]*>', lambda m: f"<style>{css}</style>", page
+    )
     page = page.replace(
         '<meta charset="utf-8">',
-        f'<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="{csp}">', 1)
-    page = page.replace("</body>", f'<script type="application/json" id="data">{blob}</script>\n'
-                        "</body>", 1)
+        f'<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="{csp}">',
+        1,
+    )
+    page = page.replace(
+        "</body>", f'<script type="application/json" id="data">{blob}</script>\n</body>', 1
+    )
     return page
 
 
@@ -1114,6 +1428,7 @@ def snapshot(vault: Vault, *, now: datetime, cache=None) -> str:
     pinned layout, edition and picks baked in) in the dashboard's build, CSP default-src 'none'.
     `cache`: the app's HomeCache, so the export does not build the home again."""
     from keepfold import home
+
     return render_dash_snapshot(home.blob(vault, cache, stem=False, now=now))
 
 
@@ -1124,8 +1439,10 @@ def retire_old(vault: Vault) -> Path | None:
     if not old.is_file():
         return None
     day = datetime.fromtimestamp(old.stat().st_mtime).strftime("%Y-%m-%d")
-    new = vault.write_text(vault.root / ".keepfold" / "backups" / f"dashboard-{day}.html",
-                           old.read_bytes().decode("utf-8", "replace"))
+    new = vault.write_text(
+        vault.root / ".keepfold" / "backups" / f"dashboard-{day}.html",
+        old.read_bytes().decode("utf-8", "replace"),
+    )
     vault.remove(old)
     return new
 

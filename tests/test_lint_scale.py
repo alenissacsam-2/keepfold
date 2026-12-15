@@ -40,9 +40,15 @@ def _vault(tmp_path) -> Vault:
     root = tmp_path / "v"
     _gen().generate(root, 150, seed=3)
     concept = next(n.id for n in read_notes(Vault(root), "concept"))
-    _page(root, "notes", "pb1", 'title: "PB"\ntags: ["playbook"]\n',
-          f"## Cue\nSee [[{concept}]] or mail a@b.co about src/x/run.py\n\n## Steps\ndo it\n\n"
-          "## Evidence\n[[ghost-evidence]]\n", OLD)
+    _page(
+        root,
+        "notes",
+        "pb1",
+        'title: "PB"\ntags: ["playbook"]\n',
+        f"## Cue\nSee [[{concept}]] or mail a@b.co about src/x/run.py\n\n## Steps\ndo it\n\n"
+        "## Evidence\n[[ghost-evidence]]\n",
+        OLD,
+    )
     _page(root, "notes", "perm1", 'title: "Perm"\nnote_type: "permanent"\n', "word " * 400)
     _page(root, "notes", "weak1", 'title: "Weak sum"\nsummary: "Weak sum"\n', "x")
     _page(root, "projects", "proj1", 'title: "P"\nstatus: "active"\n', "", OLD)
@@ -52,11 +58,17 @@ def _vault(tmp_path) -> Vault:
     _page(root, "resources", "res1", 'title: "R"\ncovers: []\n', "zorp quux")
     _page(root, "notes", "broken", 'title: "B"\n', "See [[ghost-page]] and [[people/nobody]].")
     _page(root, "concepts", "zq", 'title: "Zorp  Quux"\n', "A concept.")
-    _page(root, "notes", "talk", 'title: "T"\n',
-          "Zorp quux and ZORP QUUX, not zorp quuxes; `zorp quux` in code is skipped.")
+    _page(
+        root,
+        "notes",
+        "talk",
+        'title: "T"\n',
+        "Zorp quux and ZORP QUUX, not zorp quuxes; `zorp quux` in code is skipped.",
+    )
     _page(root, "notes", "lonely", 'title: "L"\nnote_type: "fleeting"\n')
-    (root / "inbox.md").write_text("# Inbox\n\n- [ ] Old thought (fleeting, 2026-11-01)\n",
-                                   encoding="utf-8")
+    (root / "inbox.md").write_text(
+        "# Inbox\n\n- [ ] Old thought (fleeting, 2026-11-01)\n", encoding="utf-8"
+    )
     return Vault(root)
 
 
@@ -74,8 +86,16 @@ def test_lint_report_unchanged(tmp_path, monkeypatch):
         GOLDEN.write_text(json.dumps(got, indent=1) + "\n", encoding="utf-8")
     assert got == json.loads(GOLDEN.read_text(encoding="utf-8"))
     # the golden must exercise the rules this speed-up touches
-    assert {"unlinked_mention", "orphan", "missing_link", "id_clash", "too_specific",
-            "stale_lesson", "stale_project", "old_fleeting"} <= set(got["all"][1])
+    assert {
+        "unlinked_mention",
+        "orphan",
+        "missing_link",
+        "id_clash",
+        "too_specific",
+        "stale_lesson",
+        "stale_project",
+        "old_fleeting",
+    } <= set(got["all"][1])
 
 
 def test_trie_alternation_matches_the_flat_one():

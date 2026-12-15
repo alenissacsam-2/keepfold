@@ -41,25 +41,39 @@ def started(monkeypatch):
 
 def _running(seen: list) -> list:
     """What it started that is still going: a live thread, a child that has not exited."""
-    return [x for x in seen if (x.is_alive() if isinstance(x, threading.Thread)
-                                else x.poll() is None)]
+    return [
+        x for x in seen if (x.is_alive() if isinstance(x, threading.Thread) else x.poll() is None)
+    ]
 
 
 def _records():
     turns = (memrec.Turn("user", "Help me plan my study week", "2026-03-01T10:00:00Z"),)
-    return [memrec.Record(kind="claim", source_tool="mem0", source_id="a", text="Asha likes tea"),
-            memrec.Record(kind="claim", source_tool="mem0", source_id="b",
-                          text="Asha worked at Acme", status="past"),
-            memrec.Record(kind="claim", source_tool="mem0", source_id="c",
-                          text="Asha may like jazz", status="held"),
-            memrec.Record(kind="page", source_tool="mem0", source_id="d", text="Doc", title="D"),
-            memrec.Record(kind="chat", source_tool="mem0", source_id="e", turns=turns)]
+    return [
+        memrec.Record(kind="claim", source_tool="mem0", source_id="a", text="Asha likes tea"),
+        memrec.Record(
+            kind="claim",
+            source_tool="mem0",
+            source_id="b",
+            text="Asha worked at Acme",
+            status="past",
+        ),
+        memrec.Record(
+            kind="claim",
+            source_tool="mem0",
+            source_id="c",
+            text="Asha may like jazz",
+            status="held",
+        ),
+        memrec.Record(kind="page", source_tool="mem0", source_id="d", text="Doc", title="D"),
+        memrec.Record(kind="chat", source_tool="mem0", source_id="e", turns=turns),
+    ]
 
 
 def test_the_import_path_leaves_no_thread_process_or_lock_behind(root_plain, started):
     before = threading.active_count()
-    r = memwrite.run(Vault(root_plain), "mem0", yes=True, records=iter(_records()),
-                     settings=privacy.Settings())
+    r = memwrite.run(
+        Vault(root_plain), "mem0", yes=True, records=iter(_records()), settings=privacy.Settings()
+    )
     assert r.landed == 5
     memwrite.undo_batch(Vault(root_plain), r.batch)
     # the session's git commit ran and ended inside the call; nothing of ours is left going
@@ -74,14 +88,32 @@ def test_the_import_path_leaves_no_thread_process_or_lock_behind(root_plain, sta
 
 def test_the_cli_import_and_undo_leave_nothing_running(root_plain, started):
     before = threading.active_count()
-    out = runner.invoke(app, ["import", str(FIX / "mem0" / "oss_list.json"), "--source", "mem0",
-                              "--yes", "--vault", str(root_plain)])
+    out = runner.invoke(
+        app,
+        [
+            "import",
+            str(FIX / "mem0" / "oss_list.json"),
+            "--source",
+            "mem0",
+            "--yes",
+            "--vault",
+            str(root_plain),
+        ],
+    )
     assert out.exit_code == 0, out.output
     assert _running(started) == [] and threading.active_count() <= before
 
 
 def test_the_module_itself_starts_no_thread_process_or_hook():
     src = Path(memwrite.__file__).read_text("utf-8")
-    for word in ("threading", "subprocess", "multiprocessing", "Popen", "asyncio", "os.system",
-                 "atexit", "signal."):
+    for word in (
+        "threading",
+        "subprocess",
+        "multiprocessing",
+        "Popen",
+        "asyncio",
+        "os.system",
+        "atexit",
+        "signal.",
+    ):
         assert word not in src, word

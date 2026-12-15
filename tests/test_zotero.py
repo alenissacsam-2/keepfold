@@ -71,13 +71,15 @@ def _set(con, iid: int, **fields) -> None:
     for name, value in fields.items():
         con.execute("INSERT OR IGNORE INTO itemDataValues (value) VALUES (?)", (value,))
         vid = con.execute("SELECT valueID FROM itemDataValues WHERE value = ?", (value,))
-        con.execute("INSERT OR REPLACE INTO itemData VALUES (?, ?, ?)",
-                    (iid, ids[name], vid.fetchone()[0]))
+        con.execute(
+            "INSERT OR REPLACE INTO itemData VALUES (?, ?, ?)", (iid, ids[name], vid.fetchone()[0])
+        )
 
 
 def _item(con, iid: int, kind: int, key: str, lib: int = 1, **fields) -> None:
-    con.execute("INSERT INTO items VALUES (?, ?, '2024-05-06 12:00:00', ?, ?)",
-                (iid, kind, lib, key))
+    con.execute(
+        "INSERT INTO items VALUES (?, ?, '2024-05-06 12:00:00', ?, ?)", (iid, kind, lib, key)
+    )
     _set(con, iid, **fields)
 
 
@@ -87,36 +89,60 @@ def _library(d: Path) -> Path:
     note, and a group library's paper."""
     (d / "storage" / "PDFK0001").mkdir(parents=True)
     (d / "storage" / "PDFK0001" / "attn.pdf").write_bytes(
-        _pdf("Scaled dot product attention explained"))
+        _pdf("Scaled dot product attention explained")
+    )
     with _db(d) as con:
         con.executescript(SCHEMA)
-        _item(con, 1, 1, "ABCD2345", title="Attention Is All You Need", date="2017-06-12",
-              publicationTitle="Neural Information Processing Systems", DOI="10.1234/attn",
-              url="https://example.org/attn", abstractNote=ABSTRACT, extra="IGNORED_EXTRA")
-        con.executemany("INSERT INTO creators VALUES (?, ?, ?, ?)",
-                        [(1, "Ashish", "Vaswani", 0), (2, None, "Google Brain", 1)])
-        con.executemany("INSERT INTO itemCreators (itemID, creatorID, orderIndex) VALUES "
-                        "(1, ?, ?)", [(2, 1), (1, 0)])
+        _item(
+            con,
+            1,
+            1,
+            "ABCD2345",
+            title="Attention Is All You Need",
+            date="2017-06-12",
+            publicationTitle="Neural Information Processing Systems",
+            DOI="10.1234/attn",
+            url="https://example.org/attn",
+            abstractNote=ABSTRACT,
+            extra="IGNORED_EXTRA",
+        )
+        con.executemany(
+            "INSERT INTO creators VALUES (?, ?, ?, ?)",
+            [(1, "Ashish", "Vaswani", 0), (2, None, "Google Brain", 1)],
+        )
+        con.executemany(
+            "INSERT INTO itemCreators (itemID, creatorID, orderIndex) VALUES (1, ?, ?)",
+            [(2, 1), (1, 0)],
+        )
         con.executemany("INSERT INTO tags VALUES (?, ?)", [(1, "transformers"), (2, "to read")])
         con.executemany("INSERT INTO itemTags (itemID, tagID) VALUES (1, ?)", [(1,), (2,)])
         _item(con, 2, 2, "NOTE0002")
-        con.execute("INSERT INTO itemNotes VALUES (2, 1, '<p>Read this <b>twice</b>: the key "
-                    "idea is self-attention.</p>', 'Read this twice')")
+        con.execute(
+            "INSERT INTO itemNotes VALUES (2, 1, '<p>Read this <b>twice</b>: the key "
+            "idea is self-attention.</p>', 'Read this twice')"
+        )
         _item(con, 3, 3, "PDFK0001", title="Full Text PDF")
-        con.execute("INSERT INTO itemAttachments VALUES (3, 1, 1, 'application/pdf', "
-                    "'storage:attn.pdf')")
+        con.execute(
+            "INSERT INTO itemAttachments VALUES (3, 1, 1, 'application/pdf', 'storage:attn.pdf')"
+        )
         _item(con, 4, 4, "ANNO0001")
         _item(con, 5, 4, "ANNO0002")
-        con.executemany("INSERT INTO itemAnnotations VALUES (?, 3, ?, ?, ?, ?, ?)",
-                        [(4, 1, "multi-head\n attention", "the core trick", "3", "00002"),
-                         (5, 2, None, "compare with RNNs", "5", "00004")])
+        con.executemany(
+            "INSERT INTO itemAnnotations VALUES (?, 3, ?, ?, ?, ?, ?)",
+            [
+                (4, 1, "multi-head\n attention", "the core trick", "3", "00002"),
+                (5, 2, None, "compare with RNNs", "5", "00004"),
+            ],
+        )
         _item(con, 6, 1, "TRSH0001", title="TRASHED_PAPER")
         _item(con, 7, 1, "GRUP0001", lib=2, title="GROUP_PAPER")
         _item(con, 8, 5, "CASE0001", caseName="Roe Example Case", date="1973")
         _item(con, 9, 2, "NOTE0009")
-        con.execute("INSERT INTO itemNotes VALUES (9, NULL, '<div><p>Standalone thought about "
-                    "graph search</p><p>BFS before DFS.</p></div>', 'Standalone thought about "
-                    "graph search')")
+        con.execute(
+            "INSERT INTO itemNotes VALUES (9, NULL, '<div><p>Standalone thought about "
+            "graph search</p><p>BFS before DFS.</p></div>', 'Standalone thought about "
+            "graph search')"
+        )
         _item(con, 10, 2, "NOTE0010")
         con.execute("INSERT INTO itemNotes VALUES (10, 1, '<p>OLD_TRASHED_NOTE</p>', 'x')")
         con.executemany("INSERT INTO deletedItems VALUES (?)", [(6,), (10,)])
@@ -136,18 +162,25 @@ def test_pages_hold_the_item_its_notes_highlights_and_pdf(root_plain, tmp_path):
     before = sorted(os.listdir(d))
     r = sources.run(v, zotero.source(d), C)
     assert r["imported"] == 3 and r["read"] == 3
-    assert _pages(v) == ["zotero-attention-is-all-you-need", "zotero-roe-example-case",
-                         "zotero-standalone-thought-about-graph-search"]
+    assert _pages(v) == [
+        "zotero-attention-is-all-you-need",
+        "zotero-roe-example-case",
+        "zotero-standalone-thought-about-graph-search",
+    ]
     page = _page(v, "zotero-attention-is-all-you-need")
     assert 'title: "Attention Is All You Need"' in page and 'date: "2024-05-06"' in page
     assert "From: zotero://select/library/items/ABCD2345" in page
-    assert ("Journal article in Neural Information Processing Systems (2017) by Ashish Vaswani, "
-            "Google Brain.") in page
+    assert (
+        "Journal article in Neural Information Processing Systems (2017) by Ashish Vaswani, "
+        "Google Brain."
+    ) in page
     assert "DOI: 10.1234/attn" in page and "Tags: to read, transformers" in page
     assert f"## Abstract\n{ABSTRACT}" in page
     assert "## My notes\nRead this twice: the key idea is self-attention." in page
-    assert ('## My highlights\n- p. 3: "multi-head attention" (my note: the core trick)\n'
-            "- p. 5: My note: compare with RNNs") in page
+    assert (
+        '## My highlights\n- p. 3: "multi-head attention" (my note: the core trick)\n'
+        "- p. 5: My note: compare with RNNs"
+    ) in page
     assert "## File: attn.pdf" in page and "Scaled dot product attention explained" in page
     every = "".join(_page(v, n) for n in _pages(v))
     for gone in ("TRASHED_PAPER", "GROUP_PAPER", "OLD_TRASHED_NOTE", "IGNORED_EXTRA"):
@@ -212,9 +245,15 @@ def test_stored_file_names_never_leave_the_storage_folder(tmp_path):
     (tmp_path / "storage" / "K" / "a.pdf").write_bytes(b"%PDF")
     (tmp_path / "outside.pdf").write_bytes(b"%PDF")
     assert zotero._file(tmp_path, 1, "storage:a.pdf", "K")[0] == str(
-        tmp_path / "storage" / "K" / "a.pdf")
-    for bad in ("storage:../../outside.pdf", "storage:..", "storage:", "storage:.a.pdf",
-                "storage:sub\\a.pdf"):
+        tmp_path / "storage" / "K" / "a.pdf"
+    )
+    for bad in (
+        "storage:../../outside.pdf",
+        "storage:..",
+        "storage:",
+        "storage:.a.pdf",
+        "storage:sub\\a.pdf",
+    ):
         assert zotero._file(tmp_path, 1, bad, "K") is None
     assert zotero._file(tmp_path, 2, str(tmp_path / "outside.pdf"), "K") is not None
     assert zotero._file(tmp_path, 2, "attachments:outside.pdf", "K") is None  # base-relative
@@ -228,11 +267,15 @@ def _profile(home: Path, data: Path | None, use: bool = True) -> None:
     prof.mkdir(parents=True)
     (zotero._profiles() / "profiles.ini").write_text(
         "[General]\nStartWithLastProfile=1\n\n[Profile0]\nName=default\nIsRelative=1\n"
-        "Path=Profiles/abc123.default\nDefault=1\n", encoding="utf-8")
+        "Path=Profiles/abc123.default\nDefault=1\n",
+        encoding="utf-8",
+    )
     prefs = '// Mozilla User Preferences\nuser_pref("extensions.zotero.lastViewedFolder", "L1");\n'
     if data is not None:
-        prefs += (f'user_pref("extensions.zotero.dataDir", {json.dumps(str(data))});\n'
-                  f'user_pref("extensions.zotero.useDataDir", {"true" if use else "false"});\n')
+        prefs += (
+            f'user_pref("extensions.zotero.dataDir", {json.dumps(str(data))});\n'
+            f'user_pref("extensions.zotero.useDataDir", {"true" if use else "false"});\n'
+        )
     (prof / "prefs.js").write_text(prefs, encoding="utf-8")
 
 
@@ -254,8 +297,9 @@ def test_the_library_is_found_where_zotero_documents_it(home, tmp_path):
 
 def test_cli_import_finds_the_library_by_itself(root_plain, home):
     _library(home / "Zotero")
-    out = runner.invoke(app, ["import", "--source", "zotero", "--vault", str(root_plain),
-                              "--tier", "private"]).output
+    out = runner.invoke(
+        app, ["import", "--source", "zotero", "--vault", str(root_plain), "--tier", "private"]
+    ).output
     assert "Zotero: tier private" in out and "Zotero: read 3, imported 3, private 3" in out
     out = runner.invoke(app, ["import", "--vault", str(root_plain)]).output
     assert "Give the file or folder to import" in out

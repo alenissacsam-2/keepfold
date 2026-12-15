@@ -66,12 +66,18 @@ def lab(tmp_path, home):
 
 # ---- the oracle: levels.py before R72 ------------------------------------------------------
 
-def old_items(events: Iterable[dict], problem_concepts: dict[str, str | list[str]] | None,
-           ) -> Iterator[_Item]:
+
+def old_items(
+    events: Iterable[dict],
+    problem_concepts: dict[str, str | list[str]] | None,
+) -> Iterator[_Item]:
     """Apply void, regrade and remap, resolve each event's concept, and pull out its verdict."""
     evs = placed(events)
-    remap = {e["ref"]: e["object"] for e in evs
-             if e.get("kind") == "remap" and e.get("ref") and e.get("object")}
+    remap = {
+        e["ref"]: e["object"]
+        for e in evs
+        if e.get("kind") == "remap" and e.get("ref") and e.get("object")
+    }
     asks = {e["id"]: e for e in evs if e.get("kind") == "ask"}
     problems = problem_concepts or {}
     touched: set[tuple[str | None, str | None]] = set()  # (concept, day) taught or graded
@@ -88,8 +94,7 @@ def old_items(events: Iterable[dict], problem_concepts: dict[str, str | list[str
 
     def concept_of(obj: str | None) -> str | None:
         obj = follow(obj)
-        return obj.split(":", 1)[1] if isinstance(obj, str) and obj.startswith(
-            "concept:") else None
+        return obj.split(":", 1)[1] if isinstance(obj, str) and obj.startswith("concept:") else None
 
     def linked(pid: str | None) -> list[str]:  # a problem's concepts, primary first
         cs = problems.get(pid.split(":", 1)[1]) if pid else None
@@ -101,11 +106,18 @@ def old_items(events: Iterable[dict], problem_concepts: dict[str, str | list[str
             continue
         if kind == "grade" and ev.get("ref") in asks:  # grade of a registered ask item
             ask = asks[ev["ref"]]
-            ev = {**{k: ask[k] for k in ("object", "problem", "also", "targets_mistakes",
-                                         "item_type") if k in ask}, **ev}
+            ev = {
+                **{
+                    k: ask[k]
+                    for k in ("object", "problem", "also", "targets_mistakes", "item_type")
+                    if k in ask
+                },
+                **ev,
+            }
             if ask.get("targets_mistakes"):  # a grade may name its own too: take the union
-                ev["targets_mistakes"] = list(dict.fromkeys(
-                    [*ask["targets_mistakes"], *(ev.get("targets_mistakes") or [])]))
+                ev["targets_mistakes"] = list(
+                    dict.fromkeys([*ask["targets_mistakes"], *(ev.get("targets_mistakes") or [])])
+                )
         payload = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
         pkind = payload.get("kind") if kind == "log" else None
         if pkind is not None and pkind not in EVIDENCE_LOG_KINDS:
@@ -114,18 +126,27 @@ def old_items(events: Iterable[dict], problem_concepts: dict[str, str | list[str
         def get(name, ev=ev, payload=payload):
             return ev.get(name, payload.get(name))
 
-        obj = (ev.get("object") or _prefixed(payload.get("concept"), "concept")
-               or ev.get("problem") or _prefixed(payload.get("problem"), "problem"))
+        obj = (
+            ev.get("object")
+            or _prefixed(payload.get("concept"), "concept")
+            or ev.get("problem")
+            or _prefixed(payload.get("problem"), "problem")
+        )
         obj = follow(obj)
         on_problem = isinstance(obj, str) and obj.startswith("problem:")
         pid = obj if on_problem else _prefixed(get("problem"), "problem")
-        concept = concept_of(_prefixed((linked(pid) or [None])[0], "concept") if on_problem
-                             else obj)
+        concept = concept_of(
+            _prefixed((linked(pid) or [None])[0], "concept") if on_problem else obj
+        )
         raw = get("also") if isinstance(get("also"), list) else []
         also = [concept_of(_prefixed(a, "concept")) for a in [*raw, *linked(pid)[1:]]]
 
-        item = _Item(ev, concept, taught=kind == "taught" or pkind == "taught",
-                     also=[a for a in dict.fromkeys(also) if a and a != concept])
+        item = _Item(
+            ev,
+            concept,
+            taught=kind == "taught" or pkind == "taught",
+            also=[a for a in dict.fromkeys(also) if a and a != concept],
+        )
         day = ev.get("day")
         if kind == "grade" or pkind == "self_report":
             item.verdict = get("verdict")
@@ -143,8 +164,9 @@ def old_items(events: Iterable[dict], problem_concepts: dict[str, str | list[str
         if item.item_type is None and (get("problem") or pkind == "problem_status"):
             # solving a problem applies the concept; re-solving one already solved correctly
             # on an earlier day recalls a remembered solution (LEARN-7)
-            item.item_type = ("recall" if day and pid in solved and solved[pid] < day
-                              else "application")
+            item.item_type = (
+                "recall" if day and pid in solved and solved[pid] < day else "application"
+            )
         if kind != "ask":
             item.warm = (concept, day) in touched
             item.primed = (concept, day) in primed
@@ -160,10 +182,12 @@ def old_items(events: Iterable[dict], problem_concepts: dict[str, str | list[str
         yield item
 
 
-def old_fold(events: Iterable[dict], today: str,
-         problem_concepts: dict[str, str | list[str]] | None = None,
-         high_retention: set[str] | None = None,
-         ) -> tuple[dict[str, ConceptState], dict[str, MistakeState]]:
+def old_fold(
+    events: Iterable[dict],
+    today: str,
+    problem_concepts: dict[str, str | list[str]] | None = None,
+    high_retention: set[str] | None = None,
+) -> tuple[dict[str, ConceptState], dict[str, MistakeState]]:
     """Replay events into concept and mistake states as of local day `today`.
 
     `problem_concepts` maps a problem id to its concepts (primary first) or just its primary.
@@ -221,8 +245,10 @@ def old_fold(events: Iterable[dict], today: str,
                 if ms is None or ms.status != "open":
                     continue
                 ms.exposures.append(day)
-                if (len(ms.exposures) >= RESOLVE_EXPOSURES
-                        and len(set(ms.exposures)) >= RESOLVE_DAYS):
+                if (
+                    len(ms.exposures) >= RESOLVE_EXPOSURES
+                    and len(set(ms.exposures)) >= RESOLVE_DAYS
+                ):
                     ms.status = "resolved"
 
     for it in asks:
@@ -243,13 +269,18 @@ def old_fold(events: Iterable[dict], today: str,
             # a gap pass: ≥ 7 days after the first pass day and ≥ 3 days off before it (§15a.25)
             gap = first_pass is not None and (
                 (d - date.fromisoformat(first_pass)).days >= SOLID_GAP_DAYS
-                and (d - date.fromisoformat(last_graded)).days >= SOLID_REST_DAYS)
+                and (d - date.fromisoformat(last_graded)).days >= SOLID_REST_DAYS
+            )
             last_graded = day
             for i in items:  # a correct on a later day clears a confident miss (§15a.20)
                 if i.verdict == "wrong" and i.confidence == 4:
                     st.confident_miss = day
-                elif (i.verdict == "correct" and i.hints <= 1 and st.confident_miss
-                      and day > st.confident_miss):
+                elif (
+                    i.verdict == "correct"
+                    and i.hints <= 1
+                    and st.confident_miss
+                    and day > st.confident_miss
+                ):
                     st.confident_miss = None
                 if i.verdict == "correct" and i.hints <= 1 and i.item_type in DEPTH:
                     st.depth_pass = True
@@ -260,8 +291,9 @@ def old_fold(events: Iterable[dict], today: str,
         if st.confident_miss and (today_d - date.fromisoformat(st.confident_miss)).days >= 7:
             st.confident_miss = None
         if c in days:
-            scheduler, card, st.lapses = _schedule(days[c],
-                                                   HIGH_RETENTION if c in high else RETENTION)
+            scheduler, card, st.lapses = _schedule(
+                days[c], HIGH_RETENTION if c in high else RETENTION
+            )
             last = date.fromisoformat(max(days[c]))
             interval = (card.due.date() - last).days  # due is _review_at(last) + interval
             st.interval_days = interval + _jitter(c, len(days[c]), interval)
@@ -270,27 +302,35 @@ def old_fold(events: Iterable[dict], today: str,
             st.retrievability = round(_retrievability(scheduler, card, noon), 3)  # unjittered
             st.last_review = card.last_review
         st.unchecked = c in last_taught and last_taught[c] > last_verdict.get(c, -1)
-        st.open_mistakes = sorted(m for m, ms in mistakes.items()
-                                  if ms.status == "open" and c in ms.concepts)
+        st.open_mistakes = sorted(
+            m for m, ms in mistakes.items() if ms.status == "open" and c in ms.concepts
+        )
         if c not in evidence:
             st.state = "not_started"
         elif c not in days:
             st.state = "unverified"
-        elif (st.stability >= SOLID_STABILITY and st.pass_days >= SOLID_PASS_DAYS
-              and last_graded is not None and st.last_pass_day == last_graded
-              and st.depth_pass):
+        elif (
+            st.stability >= SOLID_STABILITY
+            and st.pass_days >= SOLID_PASS_DAYS
+            and last_graded is not None
+            and st.last_pass_day == last_graded
+            and st.depth_pass
+        ):
             if st.gap_pass:  # Solid is shown after a real gap, not only predicted (LEARN-1)
-                st.state = ("solid" if today_d <= date.fromisoformat(st.next_due)
-                            else "needs_refresh")
+                st.state = (
+                    "solid" if today_d <= date.fromisoformat(st.next_due) else "needs_refresh"
+                )
             else:  # the label waits for the check, and the check is due on solid_after
                 st.state = "learning"
                 st.solid_after = max(
                     date.fromisoformat(first_pass) + timedelta(days=SOLID_GAP_DAYS),
-                    date.fromisoformat(last_graded) + timedelta(days=SOLID_REST_DAYS)).isoformat()
+                    date.fromisoformat(last_graded) + timedelta(days=SOLID_REST_DAYS),
+                ).isoformat()
                 if st.solid_after < st.next_due:  # one place, so every due view agrees
                     st.next_due = st.solid_after
-                    st.interval_days = (date.fromisoformat(st.next_due)
-                                        - date.fromisoformat(max(days[c]))).days
+                    st.interval_days = (
+                        date.fromisoformat(st.next_due) - date.fromisoformat(max(days[c]))
+                    ).days
         else:
             st.state = "learning"
     return concepts, mistakes
@@ -315,8 +355,12 @@ def pcs_of(view_events=None):
 
 
 def token(today, high):
-    return today if not high else f"{today}|" + hashlib.blake2b(
-        "\n".join(sorted(high)).encode(), digest_size=8).hexdigest()
+    return (
+        today
+        if not high
+        else f"{today}|"
+        + hashlib.blake2b("\n".join(sorted(high)).encode(), digest_size=8).hexdigest()
+    )
 
 
 def resumed(view, today, pcs, high=frozenset()):
@@ -344,18 +388,27 @@ def _clean():
 
 # ---- fold == the old implementation, on every fixture scenario ----------------------------
 
+
 def build_scenario(log, name):
     appended = []
     for line in (FIXTURES / "events" / f"{name}.jsonl").read_text("utf-8").splitlines():
         if not line.strip():
             continue
         spec = json.loads(line)
-        fields = {k: appended[int(v[1:])]["id"] if isinstance(v, str) and v.startswith("@")
-                  else v for k, v in spec["fields"].items()}
-        appended.append(log.append(session="cli", kind=spec["kind"],
-                                   source=spec.get("source", "tutor"), fields=fields,
-                                   mode=spec.get("mode"),
-                                   now=datetime.fromisoformat(spec["at"])))
+        fields = {
+            k: appended[int(v[1:])]["id"] if isinstance(v, str) and v.startswith("@") else v
+            for k, v in spec["fields"].items()
+        }
+        appended.append(
+            log.append(
+                session="cli",
+                kind=spec["kind"],
+                source=spec.get("source", "tutor"),
+                fields=fields,
+                mode=spec.get("mode"),
+                now=datetime.fromisoformat(spec["at"]),
+            )
+        )
     expected = json.loads((FIXTURES / "events" / f"{name}.expected.json").read_text("utf-8"))
     return appended, expected
 
@@ -377,8 +430,9 @@ def test_fold_equals_the_old_fold_on_every_fixture_prefix(log, name):
         for today in todays:
             assert levels.fold(appended[:k], today, pcs) == old_fold(appended[:k], today, pcs)
             high = {"two-pointers"}
-            assert (levels.fold(appended[:k], today, pcs, high)
-                    == old_fold(appended[:k], today, pcs, high))
+            assert levels.fold(appended[:k], today, pcs, high) == old_fold(
+                appended[:k], today, pcs, high
+            )
 
 
 @pytest.mark.parametrize("name", SCENARIOS)
@@ -400,10 +454,15 @@ def test_resume_equals_full_on_every_fixture_at_five_positions(log, lab, name):
 
 # ---- resume == full over generated histories ----------------------------------------------
 
+
 @settings(**{**PROPS, "max_examples": 120})
-@given(histories(min_size=1, max_size=45), st.lists(st.integers(0, 45), max_size=6),
-       st.one_of(st.none(), st.integers(0, 4)), st.integers(1, 6),
-       st.sets(st.sampled_from(["c0", "c1", "c2", "c3", "c4"]), max_size=3))
+@given(
+    histories(min_size=1, max_size=45),
+    st.lists(st.integers(0, 45), max_size=6),
+    st.one_of(st.none(), st.integers(0, 4)),
+    st.integers(1, 6),
+    st.sets(st.sampled_from(["c0", "c1", "c2", "c3", "c4"]), max_size=3),
+)
 def test_resume_equals_full_fold_at_random_positions(home, hist, cuts, ledger_at, every, high):
     """Voids, regrades, remap chains and cycles, problem links (`also` credit), exams that move
     retention, day changes with the confident-miss expiry, late events and a forget, with a
@@ -414,9 +473,11 @@ def test_resume_equals_full_fold_at_random_positions(home, hist, cuts, ledger_at
         for today in DAYS:
             assert_equal_to_old(view, list(want.events), pcs, frozenset(high), today)
 
-    with patch.object(foldcache, "CKPT_EVERY", every), \
-            patch.dict("os.environ", {"KEEPFOLD_DEBUG": "1"}), \
-            patch.object(foldcache, "CHECK_EVERY", 1):
+    with (
+        patch.object(foldcache, "CKPT_EVERY", every),
+        patch.dict("os.environ", {"KEEPFOLD_DEBUG": "1"}),
+        patch.object(foldcache, "CHECK_EVERY", 1),
+    ):
         drive(hist, cuts, ledger_at, check)
 
 
@@ -456,10 +517,20 @@ def test_a_state_dumped_and_loaded_feeds_on_like_the_original(home, hist, cut):
 
 # ---- the shapes the generator may miss, by hand -------------------------------------------
 
+
 def ev(n, ts, kind, session="cli", **extra):
     eid = f"{'0' * 23}{n:03d}"
-    return {"id": eid, "key": eid, "ts": ts, "day": ts[:10], "session": session, "kind": kind,
-            "source": "tutor", "schema": 1, **extra}
+    return {
+        "id": eid,
+        "key": eid,
+        "ts": ts,
+        "day": ts[:10],
+        "session": session,
+        "kind": kind,
+        "source": "tutor",
+        "schema": 1,
+        **extra,
+    }
 
 
 def ask(n, ts, obj, q=None, **extra):
@@ -479,8 +550,14 @@ def run(lab, hist, today="2026-02-01", pcs=None, high=frozenset()):
 
 def test_a_void_of_a_folded_grade_at_the_tail_refolds_to_the_same_answer(lab):
     g = grade_ev(1, "2026-01-01T09:00:00Z", object="concept:c0", verdict="wrong", confidence=4)
-    run(lab, [ask(0, "2026-01-01T08:00:00Z", "concept:c0"), g,
-              grade_ev(2, "2026-01-02T09:00:00Z", object="concept:c0")])
+    run(
+        lab,
+        [
+            ask(0, "2026-01-01T08:00:00Z", "concept:c0"),
+            g,
+            grade_ev(2, "2026-01-02T09:00:00Z", object="concept:c0"),
+        ],
+    )
     run(lab, [ev(3, "2026-01-03T09:00:00Z", "void", ref=g["id"], payload={"reason": "mistake"})])
     run(lab, [grade_ev(4, "2026-01-04T09:00:00Z", object="concept:c0")], today="2026-01-20")
 
@@ -490,15 +567,27 @@ def test_a_regrade_of_a_voided_grade_lands_on_the_grades_day(lab):
     other = grade_ev(2, "2026-01-02T09:00:00Z", object="concept:c0", verdict="correct")
     run(lab, [g, other])
     void = ev(3, "2026-01-03T09:00:00Z", "void", ref=g["id"], payload={"reason": "flip"})
-    regrade = ev(4, "2026-01-03T09:00:01Z", "log", object="concept:c0", payload={
-        "kind": "self_report", "concept": "c0", "verdict": "correct", "regrade_of": g["id"]})
+    regrade = ev(
+        4,
+        "2026-01-03T09:00:01Z",
+        "log",
+        object="concept:c0",
+        payload={
+            "kind": "self_report",
+            "concept": "c0",
+            "verdict": "correct",
+            "regrade_of": g["id"],
+        },
+    )
     run(lab, [void, regrade])
     run(lab, [grade_ev(5, "2026-01-04T09:00:00Z", object="concept:c0", verdict="partial")])
 
 
 def test_remap_chains_and_cycles_apply_to_what_came_before(lab):
-    hist = [grade_ev(1, "2026-01-01T09:00:00Z", object="concept:a"),
-            grade_ev(2, "2026-01-02T09:00:00Z", object="concept:b", verdict="wrong")]
+    hist = [
+        grade_ev(1, "2026-01-01T09:00:00Z", object="concept:a"),
+        grade_ev(2, "2026-01-02T09:00:00Z", object="concept:b", verdict="wrong"),
+    ]
     run(lab, hist)
     run(lab, [ev(3, "2026-01-03T09:00:00Z", "remap", ref="concept:a", object="concept:b")])
     run(lab, [ev(4, "2026-01-03T10:00:00Z", "remap", ref="concept:b", object="concept:c")])
@@ -508,8 +597,14 @@ def test_remap_chains_and_cycles_apply_to_what_came_before(lab):
 
 def test_a_grade_before_the_ask_it_names_is_still_merged(lab):
     """A device clock behind: the grade sorts before its ask. Only the full fold places it."""
-    a = ask(5, "2026-01-01T10:00:00Z", "concept:c0", problem="problem:p0", also=["concept:c1"],
-            item_type="transfer")
+    a = ask(
+        5,
+        "2026-01-01T10:00:00Z",
+        "concept:c0",
+        problem="problem:p0",
+        also=["concept:c1"],
+        item_type="transfer",
+    )
     g = grade_ev(2, "2026-01-01T09:00:00Z", ref=a["id"], confidence=4)
     run(lab, [g, ask(1, "2026-01-01T08:00:00Z", "concept:c2")], pcs=pcs_of())  # same pcs: a tail
     run(lab, [a], pcs=pcs_of())
@@ -517,11 +612,18 @@ def test_a_grade_before_the_ask_it_names_is_still_merged(lab):
 
 
 def test_exams_and_problem_links_and_the_confident_miss_expiry(lab):
-    h = [grade_ev(1, "2026-01-01T09:00:00Z", object="concept:c0", verdict="wrong", confidence=4),
-         grade_ev(2, "2026-01-01T09:05:00Z", object="problem:p0", item_type="application"),
-         ev(3, "2026-01-02T09:00:00Z", "log", object="problem:p1",
-            payload={"kind": "problem_status", "problem": "p1", "status": "solved"}),
-         ev(4, "2026-01-02T09:00:30Z", "taught", object="concept:c3")]
+    h = [
+        grade_ev(1, "2026-01-01T09:00:00Z", object="concept:c0", verdict="wrong", confidence=4),
+        grade_ev(2, "2026-01-01T09:05:00Z", object="problem:p0", item_type="application"),
+        ev(
+            3,
+            "2026-01-02T09:00:00Z",
+            "log",
+            object="problem:p1",
+            payload={"kind": "problem_status", "problem": "p1", "status": "solved"},
+        ),
+        ev(4, "2026-01-02T09:00:30Z", "taught", object="concept:c3"),
+    ]
     view = run(lab, h, today="2026-01-02", pcs=pcs_of())
     for today in ("2026-01-05", "2026-01-09", "2026-02-01"):
         for high in (frozenset(), frozenset({"c0", "c2"})):
@@ -529,22 +631,34 @@ def test_exams_and_problem_links_and_the_confident_miss_expiry(lab):
 
 
 def test_a_log_of_any_kind_with_an_object_lands_on_its_concept(lab):
-    run(lab, [ev(1, "2026-01-01T09:00:00Z", "log", object="concept:z",
-                 payload={"kind": "some_future_kind", "question": "why?"})])
+    run(
+        lab,
+        [
+            ev(
+                1,
+                "2026-01-01T09:00:00Z",
+                "log",
+                object="concept:z",
+                payload={"kind": "some_future_kind", "question": "why?"},
+            )
+        ],
+    )
 
 
 # ---- planner.last_questions and the replay path -------------------------------------------
 
+
 def test_planner_last_questions_and_current_states_match_the_old_ones(lab):
-    h = [ask(1, "2026-01-01T09:00:00Z", "concept:c0", "first?"),
-         grade_ev(2, "2026-01-01T09:01:00Z", object="concept:c0", question="graded as asked?"),
-         ask(3, "2026-01-02T09:00:00Z", "concept:c1", "  "), ask(4, "2026-01-02T09:00:01Z",
-                                                                 "concept:c1", "second?"),
-         ev(5, "2026-01-03T09:00:00Z", "log", payload={"kind": "touch", "ids": ["c0"]})]
+    h = [
+        ask(1, "2026-01-01T09:00:00Z", "concept:c0", "first?"),
+        grade_ev(2, "2026-01-01T09:01:00Z", object="concept:c0", question="graded as asked?"),
+        ask(3, "2026-01-02T09:00:00Z", "concept:c1", "  "),
+        ask(4, "2026-01-02T09:00:01Z", "concept:c1", "second?"),
+        ev(5, "2026-01-03T09:00:00Z", "log", payload={"kind": "touch", "ids": ["c0"]}),
+    ]
     lab.append(h)
     want = old_last_questions(list(lab.fresh().events), levels.problem_concepts(lab.vault))
-    assert planner.last_questions(lab.vault) == want == {"c0": "graded as asked?",
-                                                         "c1": "second?"}
+    assert planner.last_questions(lab.vault) == want == {"c0": "graded as asked?", "c1": "second?"}
     assert list(planner.last_questions(lab.vault)) == list(want)
     assert planner.last_questions(lab.vault, list(lab.fresh().events)) == want
     pcs = levels.problem_concepts(lab.vault)
@@ -556,6 +670,7 @@ def test_planner_last_questions_and_current_states_match_the_old_ones(lab):
 
 
 # ---- what a resume does not redo ----------------------------------------------------------
+
 
 @pytest.fixture
 def counted(monkeypatch):
@@ -571,8 +686,9 @@ def counted(monkeypatch):
 
 
 def test_a_new_day_or_an_unrelated_append_reruns_no_schedule(lab, counted):
-    lab.append([grade_ev(i, f"2026-01-0{i}T09:00:00Z", object=f"concept:c{i % 3}")
-                for i in range(1, 8)])
+    lab.append(
+        [grade_ev(i, f"2026-01-0{i}T09:00:00Z", object=f"concept:c{i % 3}") for i in range(1, 8)]
+    )
     foldcache.clear()
     view = lab.view()
     resumed(view, "2026-01-10", {})
@@ -589,8 +705,9 @@ def test_a_new_day_or_an_unrelated_append_reruns_no_schedule(lab, counted):
 
 
 def test_an_exam_date_reruns_only_the_concepts_it_moves(lab, counted):
-    lab.append([grade_ev(i, f"2026-01-0{i}T09:00:00Z", object=f"concept:c{i % 3}")
-                for i in range(1, 8)])
+    lab.append(
+        [grade_ev(i, f"2026-01-0{i}T09:00:00Z", object=f"concept:c{i % 3}") for i in range(1, 8)]
+    )
     view = lab.view()
     resumed(view, "2026-01-10", {})
     n = len(counted)
@@ -604,17 +721,23 @@ def test_a_tail_is_fed_without_a_refold_and_a_touch_is_not_fed_at_all(lab):
     lab.append([grade_ev(i, f"2026-01-0{i}T09:00:00Z", object="concept:c0") for i in range(1, 6)])
     starts = []
     real = levels._Levels.start
-    with patch.object(levels._Levels, "start", lambda self, ctx: starts.append(1) or
-                      real(self, ctx)):
+    with patch.object(
+        levels._Levels, "start", lambda self, ctx: starts.append(1) or real(self, ctx)
+    ):
         resumed(lab.view(), "2026-01-10", {})
-        lab.append([grade_ev(9, "2026-01-08T09:00:00Z", object="concept:c0"),
-                    ev(10, "2026-01-08T09:00:01Z", "log", payload={"kind": "touch", "ids": ["c"]})])
+        lab.append(
+            [
+                grade_ev(9, "2026-01-08T09:00:00Z", object="concept:c0"),
+                ev(10, "2026-01-08T09:00:01Z", "log", payload={"kind": "touch", "ids": ["c"]}),
+            ]
+        )
         view = lab.view()
         assert resumed(view, "2026-01-10", {})[0] == old_fold(list(view.events), "2026-01-10")[0]
         assert len(starts) == 1
 
 
 # ---- bench gate (not run by the quick suites) ---------------------------------------------
+
 
 @pytest.mark.slow
 @pytest.mark.perf
@@ -625,16 +748,30 @@ def test_levels_after_a_touch_and_a_full_refold_at_50k(tmp_path):
     root = tmp_path / "v"
     shutil.copytree(FIXTURES / "vault_mini", root)
     start, total = datetime(2024, 12, 2, tzinfo=UTC), 50_000
-    mix = ([("log", "touch")] * 47 + [("ask", None)] * 12 + [("grade", None)] * 12
-           + [("log", "chat_saved")] * 10 + [("log", "change")] * 15 + [("log", "taught")] * 4)
+    mix = (
+        [("log", "touch")] * 47
+        + [("ask", None)] * 12
+        + [("grade", None)] * 12
+        + [("log", "chat_saved")] * 10
+        + [("log", "change")] * 15
+        + [("log", "taught")] * 4
+    )
     files: dict[str, list[bytes]] = {}
     for i in range(total):
         t = start + timedelta(seconds=i * (730 * 86400) // total)
         kind, pk = rnd.choice(mix)
-        e = {"id": f"01JD{i:022d}", "key": f"01JD{i:022d}", "ts": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
-             "day": t.date().isoformat(), "session": "cli", "kind": kind, "source": "self",
-             "schema": 1, "object": f"concept:c{rnd.randrange(300)}",
-             "verdict": rnd.choice(["correct", "correct", "partial", "wrong"])}
+        e = {
+            "id": f"01JD{i:022d}",
+            "key": f"01JD{i:022d}",
+            "ts": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "day": t.date().isoformat(),
+            "session": "cli",
+            "kind": kind,
+            "source": "self",
+            "schema": 1,
+            "object": f"concept:c{rnd.randrange(300)}",
+            "verdict": rnd.choice(["correct", "correct", "partial", "wrong"]),
+        }
         if kind == "ask":
             e["question"] = f"question {i}?"
         if pk:
@@ -642,7 +779,8 @@ def test_levels_after_a_touch_and_a_full_refold_at_50k(tmp_path):
             if pk != "taught":
                 e.pop("object")
         files.setdefault(f"{t:%Y}/{t:%m}", []).append(
-            (json.dumps(e, separators=(",", ":")) + "\n").encode())
+            (json.dumps(e, separators=(",", ":")) + "\n").encode()
+        )
     for month, lines in files.items():
         p = root / "events" / month / "cli.jsonl"
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -655,18 +793,26 @@ def test_levels_after_a_touch_and_a_full_refold_at_50k(tmp_path):
     full = perf_counter() - t0
     times = []
     for i in range(15):
-        log.append(session="cli", kind="log", source="self", fields={"payload": {"kind": "touch"}},
-                   now=datetime(2026, 12, 8, 9, tzinfo=UTC) + timedelta(seconds=i))
+        log.append(
+            session="cli",
+            kind="log",
+            source="self",
+            fields={"payload": {"kind": "touch"}},
+            now=datetime(2026, 12, 8, 9, tzinfo=UTC) + timedelta(seconds=i),
+        )
         t0 = perf_counter()
         planner.current_states(vault, today)
         times.append(perf_counter() - t0)
-    print(f"full refold {full * 1000:.0f} ms; current_states after a touch: median "
-          f"{statistics.median(times) * 1000:.1f} ms, max {max(times) * 1000:.1f} ms")
+    print(
+        f"full refold {full * 1000:.0f} ms; current_states after a touch: median "
+        f"{statistics.median(times) * 1000:.1f} ms, max {max(times) * 1000:.1f} ms"
+    )
     assert statistics.median(times) < 0.030
     assert full < 2.155 * 1.10
 
 
 # ---- review fixes -------------------------------------------------------------------------
+
 
 def test_a_grade_before_its_ask_costs_no_refold_on_a_later_touch(lab):
     """A clock behind puts a grade before the ask it names. The fold places it like `fold`
@@ -676,11 +822,20 @@ def test_a_grade_before_its_ask_costs_no_refold_on_a_later_touch(lab):
     run(lab, [g, a], pcs=pcs_of())
     starts = []
     real = levels._Levels.start
-    with patch.object(levels._Levels, "start",
-                      lambda self, ctx: starts.append(1) or real(self, ctx)):
+    with patch.object(
+        levels._Levels, "start", lambda self, ctx: starts.append(1) or real(self, ctx)
+    ):
         for i in range(3):
-            lab.append([ev(20 + i, f"2026-01-02T09:00:0{i}Z", "log",
-                           payload={"kind": "touch", "ids": ["c"]})])
+            lab.append(
+                [
+                    ev(
+                        20 + i,
+                        f"2026-01-02T09:00:0{i}Z",
+                        "log",
+                        payload={"kind": "touch", "ids": ["c"]},
+                    )
+                ]
+            )
             view = lab.view()
             assert_equal_to_old(view, list(view.events), pcs_of(), frozenset(), "2026-01-10")
         assert starts == []

@@ -12,20 +12,25 @@ class LangRoutes:
     def language_get(self) -> dict:
         from keepfold import i18n
         from keepfold.app import desktop
+
         shown = i18n.languages()
         chosen = desktop._app_cfg().get("language")
-        return {"language": i18n.current(),
-                "chosen": isinstance(chosen, str) and chosen in {m["code"] for m in shown},
-                "detected": i18n.detect(),
-                "languages": [{k: m.get(k) for k in ("code", "name", "english", "status")}
-                              for m in shown]}
+        return {
+            "language": i18n.current(),
+            "chosen": isinstance(chosen, str) and chosen in {m["code"] for m in shown},
+            "detected": i18n.detect(),
+            "languages": [
+                {k: m.get(k) for k in ("code", "name", "english", "status")} for m in shown
+            ],
+        }
 
     def language_set(self, body: dict) -> dict:
         """`{"language": code}` picks a language; `{"language": null}` goes back to the OS's."""
         from keepfold import i18n
         from keepfold.app import desktop
+
         if set(body) != {"language"}:
-            raise ValueError("send {\"language\": a language code, or null}")
+            raise ValueError('send {"language": a language code, or null}')
         code = body["language"]
         if code is None:
             desktop._merge_app(lambda a: {k: v for k, v in a.items() if k != "language"})

@@ -42,9 +42,20 @@ class World:
     def view(self, uid: str) -> policy.View:
         return policy.view_for(self.root, kit.principal(uid))
 
-    def plant(self, text: str, *, kind: str = "resource", tags=(), batch: str = "B1",
-              private: bool = False, status: str = "reference", tool: str = "add",
-              pid: str | None = None, sid: str = "eng", body: str | None = None) -> str:
+    def plant(
+        self,
+        text: str,
+        *,
+        kind: str = "resource",
+        tags=(),
+        batch: str = "B1",
+        private: bool = False,
+        status: str = "reference",
+        tool: str = "add",
+        pid: str | None = None,
+        sid: str = "eng",
+        body: str | None = None,
+    ) -> str:
         """A page as the import lands it: the note, and the `add` change event that makes it AI."""
         self.n += 1
         pid = pid or f"pg-{self.n}"
@@ -53,12 +64,28 @@ class World:
         if private:
             fields["private"] = True
         with teamimport._system(self.root):
-            v.create_note(kind, pid, fields,
-                          body or f"# {text[:40]}\n\nSource: mem0 · Date: x\n\n{text}\n")
-            EventLog(v).append(session="import", kind="change", source="imported", fields={
-                "payload": {"note": "added", "change": {
-                    "tool": tool, "id": pid, "kind": kind, "op": "create", "target": None,
-                    "producer": "import:mem0", "batch": batch}}})
+            v.create_note(
+                kind, pid, fields, body or f"# {text[:40]}\n\nSource: mem0 · Date: x\n\n{text}\n"
+            )
+            EventLog(v).append(
+                session="import",
+                kind="change",
+                source="imported",
+                fields={
+                    "payload": {
+                        "note": "added",
+                        "change": {
+                            "tool": tool,
+                            "id": pid,
+                            "kind": kind,
+                            "op": "create",
+                            "target": None,
+                            "producer": "import:mem0",
+                            "batch": batch,
+                        },
+                    }
+                },
+            )
         return pid
 
     def events(self, sid: str = "eng") -> list[dict]:
@@ -69,16 +96,22 @@ class World:
         return origin.ai_pages(self.events())
 
     def tree(self) -> dict[str, bytes]:
-        return {p.relative_to(self.root).as_posix(): p.read_bytes()
-                for p in sorted(self.root.rglob("*"))
-                if p.is_file() and "server/audit" not in p.as_posix()
-                and not p.name.startswith("team.db")}
+        return {
+            p.relative_to(self.root).as_posix(): p.read_bytes()
+            for p in sorted(self.root.rglob("*"))
+            if p.is_file()
+            and "server/audit" not in p.as_posix()
+            and not p.name.startswith("team.db")
+        }
 
     def audit_text(self) -> str:
         audit.flush(self.root)
         base = self.root / "server" / "audit"
-        return "\n".join(p.read_bytes().decode("utf-8", "replace")
-                         for p in sorted(base.rglob("*")) if p.is_file())
+        return "\n".join(
+            p.read_bytes().decode("utf-8", "replace")
+            for p in sorted(base.rglob("*"))
+            if p.is_file()
+        )
 
 
 @pytest.fixture
@@ -95,6 +128,7 @@ def confirm(w, who=None, sid="eng", **kw):
 
 
 # ---- preview ----------------------------------------------------------------------------------
+
 
 def test_preview_counts_match_the_confirm_and_write_nothing(w):
     for i in range(7):
@@ -120,6 +154,7 @@ def test_a_confirm_after_a_preview_confirms_the_pages_it_counted(w):
 
 
 # ---- who may ----------------------------------------------------------------------------------
+
 
 @pytest.mark.parametrize("who", ["bob", "vic", "cat", "root"])
 def test_only_a_steward_of_that_space_may(w, who):
@@ -154,6 +189,7 @@ def test_the_cli_operator_is_a_steward_only_through_a_star_grant(w, monkeypatch)
 
 
 # ---- confirm and undo -------------------------------------------------------------------------
+
 
 def test_confirm_clears_the_ai_mark_undo_brings_it_back_and_a_second_undo_is_a_noop(w):
     ids = {w.plant(f"Fact {i}") for i in range(3)}
@@ -202,6 +238,7 @@ def test_batch_accepts_the_team_batch_id_an_import_printed(w, monkeypatch):
     shutil.copy(FIXTURE, w.tmp / "m.jsonl")
     teamimport.run_import(w.root, "mem0", w.tmp / "m.jsonl", None, False)
     from ruamel.yaml import YAML
+
     y, mp = YAML(typ="safe"), w.tmp / teamimport.MAP_NAME
     data = y.load(mp.read_text("utf-8"))
     for r in data["rows"]:
@@ -229,6 +266,7 @@ def test_filter_confirms_only_pages_with_that_tag(w):
 
 # ---- never confirmed --------------------------------------------------------------------------
 
+
 def test_held_person_me_and_about_a_person_are_never_confirmed(w):
     ok = w.plant("The build uses Gradle")
     held = [w.plant("A private guess", private=True), w.plant("Held by status", status="held")]
@@ -240,13 +278,18 @@ def test_held_person_me_and_about_a_person_are_never_confirmed(w):
     assert (p["pages"], p["held"], p["skipped"]) == (1, 2, 2)
     confirm(w)
     assert w.ai() == {*held, person, about}
-    assert not any(e["payload"]["change"]["id"] == me for e in w.events()
-                   if e["payload"].get("change", {}).get("tool") == "confirm")
+    assert not any(
+        e["payload"]["change"]["id"] == me
+        for e in w.events()
+        if e["payload"].get("change", {}).get("tool") == "confirm"
+    )
 
 
 def test_a_person_named_only_in_a_heading_is_still_never_confirmed(w):
-    hid = w.plant("General team notes", body="# Priya Nair is on sick leave after her surgery"
-                  "\n\nGeneral team notes.\n")
+    hid = w.plant(
+        "General team notes",
+        body="# Priya Nair is on sick leave after her surgery\n\nGeneral team notes.\n",
+    )
     ok = w.plant("The build uses Gradle")
     assert (preview(w)["pages"], preview(w)["skipped"]) == (1, 1)
     confirm(w)
@@ -261,7 +304,8 @@ def test_a_broken_manifest_is_refused_and_a_null_batch_matches_nothing(w):
     with pytest.raises(TC.ConfirmRefused):
         preview(w, batch="0" * 26)
     (batches / f"{'1' * 26}.json").write_text(
-        json.dumps({"vaults": [{"vault": "eng", "batch": None}]}), "utf-8")
+        json.dumps({"vaults": [{"vault": "eng", "batch": None}]}), "utf-8"
+    )
     assert preview(w, batch="1" * 26)["pages"] == 0
 
 
@@ -314,6 +358,7 @@ def test_a_deleted_space_a_personal_vault_and_an_unclaimed_area_are_refused(w):
 
 # ---- contradictions ---------------------------------------------------------------------------
 
+
 def test_an_opposed_pair_counts_one(w):
     w.plant("Always uses tabs")
     w.plant("Never uses tabs", tool="confirm")  # live and already confirmed
@@ -324,6 +369,7 @@ def test_an_opposed_pair_counts_one(w):
 
 
 # ---- the audit --------------------------------------------------------------------------------
+
 
 def test_the_audit_holds_counts_only(w):
     pid = w.plant("Secret roadmap codename Bluebird")

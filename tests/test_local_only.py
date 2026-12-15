@@ -29,8 +29,13 @@ def vroot(tmp_path):
     r = tmp_path / "vault"
     (r / ".keepfold").mkdir(parents=True)
     note(r, "me/core.md", "id: core\n", "# Core\n\n## Core\n- Call me Sam.\n")
-    note(r, "projects/quokka.md", "id: quokka\ntitle: Quokka app\nstatus: active\n"
-         "summary: CANARY-PROJ-4Q a quokka tracker.\n", "# Quokka app\n\nquokka tracker")
+    note(
+        r,
+        "projects/quokka.md",
+        "id: quokka\ntitle: Quokka app\nstatus: active\n"
+        "summary: CANARY-PROJ-4Q a quokka tracker.\n",
+        "# Quokka app\n\nquokka tracker",
+    )
     return r
 
 
@@ -40,9 +45,11 @@ def _sweep_as(root, client):
     async def main():
         async with Client(server, client_info=Implementation(name=client, version="1")) as c:
             out = []
-            for name, args in (("keepfold_find", {"query": "quokka"}),
-                               ("keepfold_prime", {"prompt": "tell me about quokka"}),
-                               ("keepfold_read", {"id": "quokka"})):
+            for name, args in (
+                ("keepfold_find", {"query": "quokka"}),
+                ("keepfold_prime", {"prompt": "tell me about quokka"}),
+                ("keepfold_read", {"id": "quokka"}),
+            ):
                 r = await c.call_tool(name, args)
                 out.append(r.structured_content or str(r.content))
             return json.dumps(out)
@@ -64,8 +71,15 @@ def test_a_cloud_client_gets_no_pages_and_a_local_one_still_does(home, vroot):
     assert "CANARY-PROJ-4Q" in local and "Call me Sam" in local
 
 
-@pytest.mark.parametrize("text", ["privacy:\n  local_model_only: yes please\n", "privacy: on\n",
-                                  "privacy:\n  local_model_only: false\n", "[broken"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "privacy:\n  local_model_only: yes please\n",
+        "privacy: on\n",
+        "privacy:\n  local_model_only: false\n",
+        "[broken",
+    ],
+)
 def test_only_the_literal_true_turns_it_on(home, text):
     _config(home, text)
     assert taint.local_model_only() is False

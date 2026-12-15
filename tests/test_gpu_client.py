@@ -1,5 +1,6 @@
 """R64 T3: the GPU embedding child and its client. CPU fakes only: the child is a Python process
 running `worker.serve` with a numpy fake embedder. No GPU, no pack, no model, no download."""
+
 from __future__ import annotations
 
 import io
@@ -68,9 +69,19 @@ class FakeCpu:
 def _gpu(monkeypatch, tmp_path):
     """A usable machine: sealed pack, enough VRAM, preset fast allowed, no LLM, no yield file."""
     monkeypatch.delenv("KEEPFOLD_GPU", raising=False)
-    monkeypatch.setattr(detect, "state", lambda *a, **k: {
-        "name": "Fake GPU", "driver": "610.62", "vram_mb": 6000, "free_mb": 5000,
-        "pack": tmp_path / "ort-x", "usable": True, "why": ""})
+    monkeypatch.setattr(
+        detect,
+        "state",
+        lambda *a, **k: {
+            "name": "Fake GPU",
+            "driver": "610.62",
+            "vram_mb": 6000,
+            "free_mb": 5000,
+            "pack": tmp_path / "ort-x",
+            "usable": True,
+            "why": "",
+        },
+    )
     monkeypatch.setitem(semantic.PRESETS["fast"], "gpu", True)
     monkeypatch.setitem(semantic.PRESETS["fast"], "gpu_mb", 800)
     monkeypatch.setattr(client, "_llm_loaded", lambda: False)
@@ -89,11 +100,13 @@ def lock_free() -> bool:
     if fd is None:
         return False
     import os
+
     os.close(fd)
     return True
 
 
 # ---- the worker's frames ---------------------------------------------------------------------
+
 
 def test_serve_writes_hello_then_one_frame_per_line_and_ends_at_eof():
     seen = []
@@ -115,8 +128,13 @@ def test_serve_writes_hello_then_one_frame_per_line_and_ends_at_eof():
 
 def test_serve_lowers_priority_only_after_the_hello():
     out, seen = io.BytesIO(), []
-    worker.serve(io.BytesIO(b""), out, lambda *a, **k: None, {"ok": True},
-                 then=lambda: seen.append(out.getvalue()))
+    worker.serve(
+        io.BytesIO(b""),
+        out,
+        lambda *a, **k: None,
+        {"ok": True},
+        then=lambda: seen.append(out.getvalue()),
+    )
     assert seen == [b'{"ok": true}\n']  # a busy box starved a below-normal load past the handshake
 
 
@@ -127,8 +145,9 @@ def test_start_refuses_an_onnxruntime_that_is_not_the_packs(tmp_path, monkeypatc
 
 
 def test_main_reports_a_failed_start_as_a_type_name_only(monkeypatch):
-    monkeypatch.setattr(worker, "start", lambda *a: (_ for _ in ()).throw(
-        RuntimeError(f"cannot read {SECRET}")))
+    monkeypatch.setattr(
+        worker, "start", lambda *a: (_ for _ in ()).throw(RuntimeError(f"cannot read {SECRET}"))
+    )
     out = io.BytesIO()
     monkeypatch.setattr(sys, "stdout", type("S", (), {"buffer": out})())
     worker.main(["fast", "pack", "800"])
@@ -137,9 +156,11 @@ def test_main_reports_a_failed_start_as_a_type_name_only(monkeypatch):
 
 # ---- open: the D7 checks ---------------------------------------------------------------------
 
+
 def test_open_applies_every_check_and_starts_nothing(monkeypatch):
     def no_start(*a, **k):
         raise AssertionError("the child was started")
+
     monkeypatch.setattr(client.subprocess, "Popen", no_start)
     ok = dict(detect.state())
 
@@ -172,6 +193,7 @@ def test_open_is_none_while_another_process_holds_the_machine_lock():
         assert client.open("fast", cmd=child()) is None
     finally:
         import os
+
         os.close(fd)
     c = client.open("fast", cmd=child())
     assert c is not None
@@ -179,6 +201,7 @@ def test_open_is_none_while_another_process_holds_the_machine_lock():
 
 
 # ---- the round trip and the fallbacks --------------------------------------------------------
+
 
 def test_rows_round_trip_in_order_as_float32_and_close_frees_everything():
     c = client.open("fast", cmd=child())
@@ -212,6 +235,7 @@ def test_a_silent_child_times_out_and_is_killed(monkeypatch):
 def test_an_unstartable_command_is_none(monkeypatch):
     def refuse(*a, **k):
         raise FileNotFoundError(SECRET)
+
     monkeypatch.setattr(client.subprocess, "Popen", refuse)
     assert client.open("fast") is None
     assert last()["why"] == "FileNotFoundError" and lock_free()
@@ -297,18 +321,28 @@ def test_a_cpu_load_that_fails_is_an_error_not_silence():
 
 # ---- the yield calls in front of an LLM start ------------------------------------------------
 
+
 def test_llm_start_touches_the_yield_file_first(monkeypatch):
     from keepfold.app import wizard
 
     seen = []
-    monkeypatch.setattr(wizard, "start", lambda r: (
-        seen.append((detect.gpu_dir() / "yield").is_file()),
-        {"ok": True, "state": "running", "lines": []})[1])
+    monkeypatch.setattr(
+        wizard,
+        "start",
+        lambda r: (
+            seen.append((detect.gpu_dir() / "yield").is_file()),
+            {"ok": True, "state": "running", "lines": []},
+        )[1],
+    )
     assert CliRunner().invoke(cli.app, ["llm", "start", "--runner", "ollama"]).exit_code == 0
     assert seen == [True]
 
 
 def test_the_worker_module_is_runnable_as_a_script(tmp_path):
-    got = subprocess.run([sys.executable, "-m", "keepfold.gpu.worker", "fast", str(tmp_path),
-                          "800"], input=b"", capture_output=True, timeout=120)
+    got = subprocess.run(
+        [sys.executable, "-m", "keepfold.gpu.worker", "fast", str(tmp_path), "800"],
+        input=b"",
+        capture_output=True,
+        timeout=120,
+    )
     assert json.loads(got.stdout)["ok"] is False  # no pack: the hello says so, with a type name

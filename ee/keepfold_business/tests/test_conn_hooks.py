@@ -77,6 +77,7 @@ def g(team_root):
 
 # ---- X1: the group closure ----
 
+
 def test_group_grant_works_through_members(g):
     r = g.sync()
     assert r["error"] == "none"
@@ -141,11 +142,21 @@ def test_a_connector_that_cannot_run_still_empties_its_closure(g):
     assert closure(g) == set()
 
 
-@pytest.mark.parametrize("bad", [
-    [("eng", "1"), ("eng", None)], [("eng", "1"), ("eng", 2)], [("eng", "1"), ("e:ng", "2")],
-    [("eng", "1"), ("eng", "a b")], [("eng", "1"), ("eng", "2", "3")], [("eng", "1"), "ab"],
-    [("eng", "1"), ("", "2")], [("eng", "1"), ("eng", "x" * 129)], 5, None,
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        [("eng", "1"), ("eng", None)],
+        [("eng", "1"), ("eng", 2)],
+        [("eng", "1"), ("e:ng", "2")],
+        [("eng", "1"), ("eng", "a b")],
+        [("eng", "1"), ("eng", "2", "3")],
+        [("eng", "1"), "ab"],
+        [("eng", "1"), ("", "2")],
+        [("eng", "1"), ("eng", "x" * 129)],
+        5,
+        None,
+    ],
+)
 def test_a_malformed_answer_never_widens_or_changes_the_closure(g, bad):
     g.sync()
     g.up.members_hook = lambda: bad
@@ -160,6 +171,7 @@ def test_an_answer_that_fails_midway_writes_nothing(g):
     def half():
         yield ("eng", "2")
         raise conn_sync.Transient("network")
+
     g.up.members_hook = half
     g.advance(minutes=11)
     assert g.sync()["error"] == "network"
@@ -221,8 +233,10 @@ def test_a_closure_too_big_for_one_turn_fails_whole_and_backs_off(team_root):
             for _ in range(3):  # the third request is over the budget of 2
                 self._hit(http, "members")
             return [("eng", "1")]
-    conn.KINDS["fake"] = conn.Kind(conn.KINDS["fake"].check,
-                                   lambda c: Big(w.up, c.get("host", "api.fake.test")))
+
+    conn.KINDS["fake"] = conn.Kind(
+        conn.KINDS["fake"].check, lambda c: Big(w.up, c.get("host", "api.fake.test"))
+    )
     w.up.scope("repo:1", [G])
     w.up.add("issue:1:1", "repo:1")
     assert w.sync()["error"] == "budget" and closure(w) == set()
@@ -239,13 +253,23 @@ _EXAMPLES = itertools.count()
 
 
 @settings(max_examples=25, deadline=None, suppress_health_check=list(HealthCheck))
-@given(st.lists(st.tuples(
-    st.sampled_from(["ok", "ok", "fail", "bad"]),
-    st.sets(st.tuples(st.sampled_from(["eng", "ops"]), st.sampled_from(["1", "2", "3"])),
-            max_size=4),
-    st.integers(min_value=11, max_value=45)), min_size=1, max_size=7))
+@given(
+    st.lists(
+        st.tuples(
+            st.sampled_from(["ok", "ok", "fail", "bad"]),
+            st.sets(
+                st.tuples(st.sampled_from(["eng", "ops"]), st.sampled_from(["1", "2", "3"])),
+                max_size=4,
+            ),
+            st.integers(min_value=11, max_value=45),
+        ),
+        min_size=1,
+        max_size=7,
+    )
+)
 def test_property_the_closure_is_the_last_whole_answer_and_never_outlives_stale_after(
-        tmp_path, steps):
+    tmp_path, steps
+):
     root = tmp_path / f"e{next(_EXAMPLES)}"
     for sub in ("server", "users", "spaces"):
         (root / sub).mkdir(parents=True)
@@ -257,6 +281,7 @@ def test_property_the_closure_is_the_last_whole_answer_and_never_outlives_stale_
 
     def pr(pairs):
         return {(conn.principal(CID, "g", a), conn.principal(CID, "u", b)) for a, b in pairs}
+
     for how, pairs, wait in steps:
         w.advance(minutes=wait)
         now += wait
@@ -277,14 +302,16 @@ def test_property_the_closure_is_the_last_whole_answer_and_never_outlives_stale_
 
 # ---- X2: limits said in the body ----
 
+
 def http_for(monkeypatch, *script, limited=None):
     """A real `_Http` over the real `fetch_raw` and a scripted opener; returns (http, opener)."""
     op = conn_kit.Opener(*script)
     monkeypatch.setattr(net, "_OPENER", op)
     clock = conn_kit.Clock()
     run = conn_sync._Run(None, CID, None, conn.settings({}), clock, time.monotonic, 20.0, set())
-    http = conn_sync._Http(run, ("api.fake.test", "dl.fake.test"), net.fetch_raw, True,
-                           lambda url: True)
+    http = conn_sync._Http(
+        run, ("api.fake.test", "dl.fake.test"), net.fetch_raw, True, lambda url: True
+    )
     http.auth, http.limited = {"Authorization": "Bearer TOK"}, limited
     run.http = http
     return http, op, clock
@@ -306,8 +333,9 @@ def test_a_limit_in_the_body_is_rate_limited_with_the_default_pause(monkeypatch,
 
 
 def test_the_body_limit_honours_retry_after_when_there_is_one(monkeypatch):
-    http, _, clock = http_for(monkeypatch, (400, {"retry-after": "120"}, GOOGLE_BODY),
-                              limited=google_limited)
+    http, _, clock = http_for(
+        monkeypatch, (400, {"retry-after": "120"}, GOOGLE_BODY), limited=google_limited
+    )
     with pytest.raises(conn_sync.RateLimited) as e:
         http("https://api.fake.test/x")
     assert e.value.until == clock() + timedelta(seconds=120)
@@ -315,8 +343,9 @@ def test_the_body_limit_honours_retry_after_when_there_is_one(monkeypatch):
 
 @pytest.mark.parametrize("status, exc", [(403, conn_sync.Denied), (400, conn_sync.Denied)])
 def test_a_plain_403_or_400_is_still_denied_with_a_hook_that_says_no(monkeypatch, status, exc):
-    http, _, _ = http_for(monkeypatch, (status, {}, b'{"error":"forbidden"}'),
-                          limited=google_limited)
+    http, _, _ = http_for(
+        monkeypatch, (status, {}, b'{"error":"forbidden"}'), limited=google_limited
+    )
     with pytest.raises(exc):
         http("https://api.fake.test/x")
 
@@ -329,9 +358,15 @@ def test_a_kind_without_the_hook_types_the_same_body_as_denied(monkeypatch):
 
 def test_the_hook_sees_at_most_4_kb_and_only_for_200_400_403(monkeypatch):
     seen = []
-    http, _, _ = http_for(monkeypatch, (403, {}, b"x" * 10_000), (200, {}, b"y" * 9000),
-                          (500, {}, b"z"), (404, {}, b"z"), (304, {}, b""),
-                          limited=lambda s, b: seen.append((s, len(b))) or False)
+    http, _, _ = http_for(
+        monkeypatch,
+        (403, {}, b"x" * 10_000),
+        (200, {}, b"y" * 9000),
+        (500, {}, b"z"),
+        (404, {}, b"z"),
+        (304, {}, b""),
+        limited=lambda s, b: seen.append((s, len(b))) or False,
+    )
     with pytest.raises(conn_sync.Denied):
         http("https://api.fake.test/x")
     http("https://api.fake.test/x")
@@ -380,6 +415,7 @@ def test_a_limited_body_is_never_logged(team_root, caplog):
 
 # ---- X3: a request without the kind's auth ----
 
+
 def test_auth_false_sends_no_authorization_and_the_default_does(monkeypatch):
     http, op, _ = http_for(monkeypatch, (200, {}, b"ok"))
     http("https://dl.fake.test/f?sig=ABC", auth=False, headers={"X-Mine": "1"})
@@ -397,6 +433,7 @@ def test_a_pre_authenticated_url_is_in_no_error_log_or_file(team_root, monkeypat
         def text(self, http, key):
             http(f"https://api.fake.test/dl?sig={sig}", auth=False)
             return super().text(http, key)
+
     w = World(team_root, cls=Dl)
     w.up.scope("repo:1", [U1])
     w.up.add("issue:1:1", "repo:1")
@@ -413,17 +450,21 @@ def test_a_pre_authenticated_url_is_in_no_error_log_or_file(team_root, monkeypat
 
 # ---- X6: kind defaults for the common keys ----
 
+
 @pytest.fixture
 def kinds(monkeypatch):
     monkeypatch.setattr(conn, "KINDS", dict(conn.KINDS))
 
 
 def test_a_kind_default_applies_is_stored_and_an_explicit_value_wins(kinds):
-    conn.register("hourly", lambda rest: {}, lambda cfg: None,
-                  defaults={"reconcile_every_minutes": 60})
+    conn.register(
+        "hourly", lambda rest: {}, lambda cfg: None, defaults={"reconcile_every_minutes": 60}
+    )
     assert conn.check_config("hourly", {})["reconcile_every_minutes"] == 60
-    assert conn.check_config("hourly", {"reconcile_every_minutes": 120})[
-        "reconcile_every_minutes"] == 120
+    assert (
+        conn.check_config("hourly", {"reconcile_every_minutes": 120})["reconcile_every_minutes"]
+        == 120
+    )
     assert conn.settings(conn.check_config("hourly", {})).reconcile_every == timedelta(minutes=60)
     assert conn.KINDS["hourly"].defaults == {"reconcile_every_minutes": 60}
     assert conn.check_config("hourly", {"stale_after_minutes": 15, "acl_every_minutes": 14})
@@ -431,12 +472,20 @@ def test_a_kind_default_applies_is_stored_and_an_explicit_value_wins(kinds):
         conn.check_config("hourly", {"reconcile_every_minutes": 59})
 
 
-@pytest.mark.parametrize("bad", [
-    {"reconcile_every_minutes": 59}, {"reconcile_every_minutes": True},
-    {"reconcile_every_minutes": "60"}, {"stale_after_minutes": 14}, {"max_requests": 601},
-    {"max_requests": 0}, {"colour": 3}, {"in_prime": True},
-    {"stale_after_minutes": 15, "acl_every_minutes": 15},  # acl must stay under stale_after
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"reconcile_every_minutes": 59},
+        {"reconcile_every_minutes": True},
+        {"reconcile_every_minutes": "60"},
+        {"stale_after_minutes": 14},
+        {"max_requests": 601},
+        {"max_requests": 0},
+        {"colour": 3},
+        {"in_prime": True},
+        {"stale_after_minutes": 15, "acl_every_minutes": 15},  # acl must stay under stale_after
+    ],
+)
 def test_a_bad_default_fails_at_register_not_at_runtime(kinds, bad):
     with pytest.raises(ValueError):
         conn.register("hourly", lambda rest: {}, lambda cfg: None, defaults=bad)
@@ -455,8 +504,9 @@ def test_the_hourly_reconcile_default_removes_a_silent_deletion(team_root, hourl
     w = World(team_root, cls=Web)
     if hourly:
         k = conn.KINDS["fake"]
-        conn.KINDS["fake"] = conn.Kind(k.check, k.make, MappingProxyType(
-            {"reconcile_every_minutes": 60}))
+        conn.KINDS["fake"] = conn.Kind(
+            k.check, k.make, MappingProxyType({"reconcile_every_minutes": 60})
+        )
         w.team.connectors_set(CID, config=conn.check_config("fake", {}))
     w.up.scope("repo:1", [U1])
     w.up.add("issue:1:1", "repo:1")
@@ -470,6 +520,7 @@ def test_the_hourly_reconcile_default_removes_a_silent_deletion(team_root, hourl
 
 
 # ---- the ACL pass resumes across turns ----
+
 
 def test_an_acl_pass_over_more_scopes_than_one_turn_finishes_over_several_turns(team_root):
     w = World(team_root, cfg={"max_requests": 5}, cls=Web)

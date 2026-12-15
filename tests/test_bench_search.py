@@ -35,8 +35,9 @@ def test_the_fixture_is_whole():
 
 def test_the_harness_runs_ten_questions_end_to_end(tmp_path):
     b = _bench()
-    qs = b.load("questions.jsonl")[:9] + [q for q in b.load("questions.jsonl")
-                                          if q["id"] == "q-adv-04"]  # quantum embroidery
+    qs = b.load("questions.jsonl")[:9] + [
+        q for q in b.load("questions.jsonl") if q["id"] == "q-adv-04"
+    ]  # quantum embroidery
     idx = b.make_vault(tmp_path / "vault", b.load("docs.jsonl"))
     assert len(idx._notes) == 343
     assert semantic.is_chat(idx._notes["c-en-001"]) and idx._notes["v-hs-001"]["kind"] == "browse"
@@ -53,9 +54,23 @@ def test_the_harness_runs_ten_questions_end_to_end(tmp_path):
     assert s["all"]["n"] == 10 and 0 < s["all"]["nDCG@10"] <= 1
     assert {"lang en", "script en-latin", "type title", "latency"} <= set(s)
     assert got["q-adv-04"] == [] and s["type adversarial"] == {"n": 1, "Empty": 1.0}
-    md = b.report([{"model": "fake", "name": "fake", "dim": 4, "index_s": 0.1, "disk_mb": 0,
-                    "ram_mb": 1, "base_mb": 1, "per_1k_s": 0.3, "chunks": 0,
-                    "runs": [{"mode": "weighted@0.62", "summary": s}]}], 10)
+    md = b.report(
+        [
+            {
+                "model": "fake",
+                "name": "fake",
+                "dim": 4,
+                "index_s": 0.1,
+                "disk_mb": 0,
+                "ram_mb": 1,
+                "base_mb": 1,
+                "per_1k_s": 0.3,
+                "chunks": 0,
+                "runs": [{"mode": "weighted@0.62", "summary": s}],
+            }
+        ],
+        10,
+    )
     assert "| fake | weighted@0.62 |" in md and "| type title | 1 |" in md
     assert "| type adversarial | 1 | - | - | - | - | 1.000 |" in md
 
@@ -72,7 +87,12 @@ def test_the_heldout_split_is_whole_and_apart():
     assert sum(not q["rel"] for q in held) >= 2  # a few zero-hit questions
     assert all(2 in q["rel"].values() for q in held if q["rel"])
     assert {(q["lang"], q["script"]) for q in held} >= {
-        ("en", "latin"), ("hi", "deva"), ("hi", "roman"), ("ml", "mlym"), ("ml", "roman")}
+        ("en", "latin"),
+        ("hi", "deva"),
+        ("hi", "roman"),
+        ("ml", "mlym"),
+        ("ml", "roman"),
+    }
     assert {q["type"] for q in held} >= {"topic", "adversarial", *b.PATH_TYPES}
     # its provenance is stated: read once, for 0.9.0's word list (2 Dec 2026)
     assert "not used to choose a setting until 0.9.0" in (FIXTURE / "README.md").read_text("utf-8")
@@ -82,20 +102,39 @@ def test_the_heldout_split_is_whole_and_apart():
 
 def test_the_no_answer_set_is_whole_and_apart():
     b = _bench()
-    negs, others = b.load("negatives-5dec.jsonl"), b.load("questions.jsonl") + b.load(
-        "heldout.jsonl")
+    negs, others = (
+        b.load("negatives-5dec.jsonl"),
+        b.load("questions.jsonl") + b.load("heldout.jsonl"),
+    )
     assert len({q["id"] for q in negs}) == len(negs) == 32
     assert all(q["id"].startswith(b.NEG) and q["rel"] == {} for q in negs)
-    assert {lang: sum(q["lang"] == lang for q in negs) for lang in ("en", "hi", "ml", "zh")} \
-        == {"en": 8, "hi": 8, "ml": 8, "zh": 8}
+    assert {lang: sum(q["lang"] == lang for q in negs) for lang in ("en", "hi", "ml", "zh")} == {
+        "en": 8,
+        "hi": 8,
+        "ml": 8,
+        "zh": 8,
+    }
     assert not {q["q"].lower() for q in negs} & {q["q"].lower() for q in others}
     s = b.summarise([{"id": q["id"], "got": [], "ms": 1.0} for q in negs], negs)
     assert s["all"] == {"n": 32, "Empty": 1.0}  # scored only in Empty, in no fit half
     assert not any(g.startswith(("fit", "held out")) for g in s)
-    md = b.report([{"model": "fake", "name": "fake", "dim": 4, "index_s": 0.1, "disk_mb": 0,
-                    "ram_mb": 1, "base_mb": 1, "per_1k_s": 0.3, "chunks": 0,
-                    "runs": [{"mode": "weighted", "summary": s,
-                              "negatives": {"summary": s}}]}], 32)
+    md = b.report(
+        [
+            {
+                "model": "fake",
+                "name": "fake",
+                "dim": 4,
+                "index_s": 0.1,
+                "disk_mb": 0,
+                "ram_mb": 1,
+                "base_mb": 1,
+                "per_1k_s": 0.3,
+                "chunks": 0,
+                "runs": [{"mode": "weighted", "summary": s, "negatives": {"summary": s}}],
+            }
+        ],
+        32,
+    )
     assert "## No-answer set (32 questions): Empty per slice, weighted" in md
     assert "| lang zh | 8 | 1.000 |" in md
 
@@ -116,8 +155,7 @@ def test_the_end_to_end_paths_run(tmp_path, monkeypatch):
     assert semantic.FUSION == before and semantic.load_embedder is lookup  # restored
     assert set(got) == set(b.PATHS)
     for rows in got.values():
-        assert [r["id"] for r in rows] == [q["id"] for q in qs] and all(r["ms"] >= 0
-                                                                        for r in rows)
+        assert [r["id"] for r in rows] == [q["id"] for q in qs] and all(r["ms"] >= 0 for r in rows)
     ids = {p: {r["id"]: r["got"] for r in rows} for p, rows in got.items()}
     assert "n-en-011" in ids["recall"]["q-en-04"][:2] and "n-en-058" in ids["recall"]["h-08"]
     assert all(len(g) <= 3 for g in ids["prime"].values())  # Related's slice
@@ -137,12 +175,27 @@ def test_the_end_to_end_paths_run(tmp_path, monkeypatch):
     # no embedder: keyword search for the MCP paths, and no Chat (it needs the search model)
     assert set(b.run_paths(tmp_path / "vault", qs[:1], None)) == {"recall", "prime"}
     s = {p: b.summarise(rows, qs) for p, rows in got.items()}
-    run = {"mode": "weighted", "summary": search,
-           "heldout": {"summary": s["recall"]}}
-    md = b.report([{"model": "fake", "name": "fake", "dim": 4, "index_s": 0.1, "disk_mb": 0,
-                    "ram_mb": 1, "base_mb": 1, "per_1k_s": 0.3, "chunks": 0, "runs": [run],
-                    "paths": [{"path": p, "summary": x, "heldout": x, "watch": 1}
-                              for p, x in s.items()]}], len(qs))
+    run = {"mode": "weighted", "summary": search, "heldout": {"summary": s["recall"]}}
+    md = b.report(
+        [
+            {
+                "model": "fake",
+                "name": "fake",
+                "dim": 4,
+                "index_s": 0.1,
+                "disk_mb": 0,
+                "ram_mb": 1,
+                "base_mb": 1,
+                "per_1k_s": 0.3,
+                "chunks": 0,
+                "runs": [run],
+                "paths": [
+                    {"path": p, "summary": x, "heldout": x, "watch": 1} for p, x in s.items()
+                ],
+            }
+        ],
+        len(qs),
+    )
     assert "| slice | n | fake search | fake recall | fake prime | fake chat |" in md
     assert "## End to end: Gold per slice" in md and "(fake: 1)" in md
     assert "## Held-out split (5 questions): nDCG@10 per slice, weighted" in md
@@ -177,7 +230,8 @@ def test_bench_dump_stable(tmp_path):
     rows = [json.loads(x) for x in outs[0].decode().splitlines()]
     assert len(rows) == 12 and {r["model"] for r in rows} == {"fake", "bm25"}
     assert all(len(r["ids"]) == len(r["scores"]) <= 50 for r in rows) and any(
-        len(r["ids"]) > 10 for r in rows)  # deeper than recall's limit of 10
+        len(r["ids"]) > 10 for r in rows
+    )  # deeper than recall's limit of 10
 
 
 def test_bench_dump_pins_blas_and_is_byte_stable_across_processes(tmp_path):
@@ -192,14 +246,24 @@ def test_bench_dump_pins_blas_and_is_byte_stable_across_processes(tmp_path):
         base.pop(v, None)
     base |= {"HOME": str(tmp_path), "USERPROFILE": str(tmp_path)}
     args = [sys.executable, str(SCRIPT), "--modes", "weighted", "--questions", "6"]
-    bare = subprocess.run([*args, "--one", "fake", "--dump", str(tmp_path / "x.jsonl")],
-                          env=base, capture_output=True, text=True, timeout=300)
+    bare = subprocess.run(
+        [*args, "--one", "fake", "--dump", str(tmp_path / "x.jsonl")],
+        env=base,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
     assert bare.returncode and "OPENBLAS_NUM_THREADS" in bare.stderr
     outs = []
     for n in (1, 2):
         p = tmp_path / f"d{n}.jsonl"
-        r = subprocess.run([*args, "--models", "fake", "--dump", str(p)], env=base,
-                           capture_output=True, text=True, timeout=300)
+        r = subprocess.run(
+            [*args, "--models", "fake", "--dump", str(p)],
+            env=base,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
         assert r.returncode == 0, r.stderr
         outs.append(p.read_bytes())
     assert outs[0] == outs[1] and outs[0]

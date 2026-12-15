@@ -65,6 +65,7 @@ ASKED = "What do I know about pasta recipe cooking and two pointers?"
 
 class AllowAll:
     """The positive control's filter: every caller may read and write every vault."""
+
     api = seams.API
 
     def allows(self, root, mode, caller):
@@ -80,31 +81,62 @@ def _fresh_filter():
 
 def cli(*args) -> str:
     r = CliRunner().invoke(app, [str(a) for a in args])
-    return r.output + (r.stderr if r.stderr_bytes is not None else "") + (
-        "" if r.exception is None or isinstance(r.exception, SystemExit) else repr(r.exception))
+    return (
+        r.output
+        + (r.stderr if r.stderr_bytes is not None else "")
+        + ("" if r.exception is None or isinstance(r.exception, SystemExit) else repr(r.exception))
+    )
 
 
 def plant(root) -> None:
-    note(root, "notes/kfcanary-plan.md", 'title: "KFCANARY-TITLE pasta plan"\nkind: note\n'
-         'summary: "KFCANARY-FIELD"\n',
-         "# Pasta plan\n\nKFCANARY-BODY pasta recipe cooking with two pointers.\n")
+    note(
+        root,
+        "notes/kfcanary-plan.md",
+        'title: "KFCANARY-TITLE pasta plan"\nkind: note\nsummary: "KFCANARY-FIELD"\n',
+        "# Pasta plan\n\nKFCANARY-BODY pasta recipe cooking with two pointers.\n",
+    )
     # pages the prime hook finds in the index snapshot (delta._books, prime_hook._related)
-    note(root, "notes/kfcanary-book.md", 'title: "KFCANARY-BOOK pasta playbook"\nkind: note\n'
-         'tags: ["playbook"]\n', "# Playbook\n\n- KFCANARY-RULE cook pasta recipe first.\n")
-    note(root, "projects/kfcanary-proj.md", 'title: "KFCANARY-PROJ pasta"\nkind: project\n'
-         'status: "active"\n', "# Pasta project\n\nKFCANARY-PROJBODY pasta recipe cooking.\n")
+    note(
+        root,
+        "notes/kfcanary-book.md",
+        'title: "KFCANARY-BOOK pasta playbook"\nkind: note\ntags: ["playbook"]\n',
+        "# Playbook\n\n- KFCANARY-RULE cook pasta recipe first.\n",
+    )
+    note(
+        root,
+        "projects/kfcanary-proj.md",
+        'title: "KFCANARY-PROJ pasta"\nkind: project\nstatus: "active"\n',
+        "# Pasta project\n\nKFCANARY-PROJBODY pasta recipe cooking.\n",
+    )
     p = root / "concepts" / "two-pointers.md"
-    p.write_text(p.read_text(encoding="utf-8") + "\nKFCANARY-CONC pointer pasta\n",
-                 encoding="utf-8")
+    p.write_text(
+        p.read_text(encoding="utf-8") + "\nKFCANARY-CONC pointer pasta\n", encoding="utf-8"
+    )
     p = root / "me" / "profile.md"
-    p.write_text(p.read_text(encoding="utf-8") + "- KFCANARY-ME likes pasta recipe cooking\n",
-                 encoding="utf-8")
+    p.write_text(
+        p.read_text(encoding="utf-8") + "- KFCANARY-ME likes pasta recipe cooking\n",
+        encoding="utf-8",
+    )
     log = EventLog(Vault(root))
-    log.append(session="cli", kind="grade", source="external", now=NOW - timedelta(days=1),
-               fields={"object": "concept:two-pointers", "verdict": "wrong",
-                       "item_type": "recall", "question": "KFCANARY-EVENT which pointer moves?"})
-    log.append(session="cli", kind="log", source="self", now=NOW - timedelta(hours=2),
-               fields={"payload": {"kind": "journal", "text": "KFCANARY-LOG cooked pasta"}})
+    log.append(
+        session="cli",
+        kind="grade",
+        source="external",
+        now=NOW - timedelta(days=1),
+        fields={
+            "object": "concept:two-pointers",
+            "verdict": "wrong",
+            "item_type": "recall",
+            "question": "KFCANARY-EVENT which pointer moves?",
+        },
+    )
+    log.append(
+        session="cli",
+        kind="log",
+        source="self",
+        now=NOW - timedelta(hours=2),
+        fields={"payload": {"kind": "journal", "text": "KFCANARY-LOG cooked pasta"}},
+    )
 
 
 def warm(root) -> None:
@@ -123,13 +155,22 @@ def warm(root) -> None:
             await c.call_tool("keepfold_prime", {"prompt": "KFCANARY-PROMPT pasta recipe"})
             await c.call_tool("keepfold_recall", {"query": "KFCANARY-QUERY pasta recipe"})
             await c.call_tool("keepfold_find", {"query": "pasta"})
-            await c.call_tool("keepfold_log", {"kind": "journal",
-                                               "payload": {"text": "KFCANARY-JOURNAL pasta"}})
+            await c.call_tool(
+                "keepfold_log", {"kind": "journal", "payload": {"text": "KFCANARY-JOURNAL pasta"}}
+            )
+
     anyio.run(session)
     s = Stream("ollama", ["KFCANARY-ANSWER: from your notes [1]."])
     try:
-        chat.reply(v, None, "KFCANARY-QUESTION what is my pasta plan?", s.runner(),
-                   lambda e: None, threading.Event(), dict(chat.get_settings()))
+        chat.reply(
+            v,
+            None,
+            "KFCANARY-QUESTION what is my pasta plan?",
+            s.runner(),
+            lambda e: None,
+            threading.Event(),
+            dict(chat.get_settings()),
+        )
     finally:
         s.close()
     logwriter.flush()
@@ -142,8 +183,9 @@ def marked(root, home, monkeypatch):
     and the prime hook find it), the fake embedder; no business filter installed."""
     plant(root)
     (home / ".keepfold").mkdir(exist_ok=True)
-    (home / ".keepfold" / "config.yaml").write_text(f"vault: {json.dumps(str(root))}\n",
-                                                  encoding="utf-8")
+    (home / ".keepfold" / "config.yaml").write_text(
+        f"vault: {json.dumps(str(root))}\n", encoding="utf-8"
+    )
     monkeypatch.setenv("KEEPFOLD_VAULT", str(root))
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
     register(monkeypatch)
@@ -153,14 +195,20 @@ def marked(root, home, monkeypatch):
 
 
 def leaks(out: dict[str, str]) -> list[tuple[str, str]]:
-    return sorted((k, v[max(0, i - 80):i + 60]) for k, v in out.items()
-                  if (i := v.lower().find(CANARY)) >= 0)
+    return sorted(
+        (k, v[max(0, i - 80) : i + 60])
+        for k, v in out.items()
+        if (i := v.lower().find(CANARY)) >= 0
+    )
 
 
 def files(root) -> dict[str, bytes]:
     """Every page, event and generated view: what a marked vault must keep as it was."""
-    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*")
-            if p.is_file() and ".git" not in p.parts and p.parts[-2:] != (".keepfold", "lock")}
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in root.rglob("*")
+        if p.is_file() and ".git" not in p.parts and p.parts[-2:] != (".keepfold", "lock")
+    }
 
 
 # ---- the surfaces --------------------------------------------------------------------------
@@ -184,7 +232,8 @@ async def _mcp(root, out: dict[str, str]) -> set[str]:
             called.add(name)
             r = await c.call_tool(name, args or {})
             text = json.dumps(r.structured_content, ensure_ascii=False) + "".join(
-                getattr(x, "text", "") for x in r.content)
+                getattr(x, "text", "") for x in r.content
+            )
             for v in (args or {}).values():  # an echoed argument (the id asked) is no leak
                 if isinstance(v, str) and v:
                     text = text.replace(v, "")
@@ -199,22 +248,53 @@ async def _mcp(root, out: dict[str, str]) -> set[str]:
             await call("keepfold_recall", {"query": q})
         await call("keepfold_find", {"kind": "due"})
         await call("keepfold_recall", {"query": "I like pasta recipe cooking.", "check": True})
-        for i in ("kfcanary-plan", "two-pointers", "profile", "me/profile",
-                  "notes/kfcanary-plan.md", "index.md", "Today.md", "BRIEF.md"):
+        for i in (
+            "kfcanary-plan",
+            "two-pointers",
+            "profile",
+            "me/profile",
+            "notes/kfcanary-plan.md",
+            "index.md",
+            "Today.md",
+            "BRIEF.md",
+        ):
             await call("keepfold_read", {"id": i})
         await call("keepfold_chats", {})
         await call("keepfold_reflect", {"action": "pack"})
         await call("keepfold_reflect", {"action": "lint"})
-        await call("keepfold_as_me", {"task": "Ask for an extension.", "audience": "professor",
-                                      "act": "request", "channel": "email"})
+        await call(
+            "keepfold_as_me",
+            {
+                "task": "Ask for an extension.",
+                "audience": "professor",
+                "act": "request",
+                "channel": "email",
+            },
+        )
         await call("keepfold_start", {"mode": "learn", "model": "test-model"})
-        await call("keepfold_ask", {"concept": "two-pointers", "item_type": "recall",
-                                    "question": "Which pointer moves?", "answer_key": "B"})
-        await call("keepfold_grade", {"concept": "two-pointers", "question": "Explain",
-                                      "learner_answer": "x", "verdict": "wrong"})
+        await call(
+            "keepfold_ask",
+            {
+                "concept": "two-pointers",
+                "item_type": "recall",
+                "question": "Which pointer moves?",
+                "answer_key": "B",
+            },
+        )
+        await call(
+            "keepfold_grade",
+            {
+                "concept": "two-pointers",
+                "question": "Explain",
+                "learner_answer": "x",
+                "verdict": "wrong",
+            },
+        )
         await call("keepfold_log", {"kind": "journal", "payload": {"text": "Studied."}})
-        await call("keepfold_patch", {"id": "kfcanary-plan", "op": "set_field", "field": "summary",
-                                      "value": "new"})
+        await call(
+            "keepfold_patch",
+            {"id": "kfcanary-plan", "op": "set_field", "field": "summary", "value": "new"},
+        )
         await call("keepfold_add", {"kind": "note", "title": "Pasta plan"})
         await call("keepfold_end", {"summary": "Pointers."})
         return {t.name for t in listed} - called
@@ -228,10 +308,13 @@ def mcp_outputs(root) -> dict[str, str]:
 
 
 def hook_output(root) -> dict[str, str]:
-    raw = json.dumps({"session_id": "g0-chat", "hook_event_name": "UserPromptSubmit",
-                      "prompt": ASKED})
-    return {"prime hook": prime_hook.run(raw),
-            "prime hook answer": prime_hook.answer(raw, vault_env=str(root))[0]}
+    raw = json.dumps(
+        {"session_id": "g0-chat", "hook_event_name": "UserPromptSubmit", "prompt": ASKED}
+    )
+    return {
+        "prime hook": prime_hook.run(raw),
+        "prime hook answer": prime_hook.answer(raw, vault_env=str(root))[0],
+    }
 
 
 def cli_outputs(root, tmp_path, monkeypatch) -> dict[str, str]:
@@ -273,8 +356,16 @@ def function_outputs(root, tmp_path) -> dict[str, str]:
     s = Stream("ollama", ["From your notes [1]."])
     try:
         emitted: list = []
-        out["chat.reply"] = attempt(chat.reply, v, None, ASKED, s.runner(), emitted.append,
-                                    threading.Event(), dict(chat.get_settings()))
+        out["chat.reply"] = attempt(
+            chat.reply,
+            v,
+            None,
+            ASKED,
+            s.runner(),
+            emitted.append,
+            threading.Event(),
+            dict(chat.get_settings()),
+        )
         out["chat.reply emitted"] = json.dumps(emitted, default=str, ensure_ascii=False)
         out["chat.reply: the model's input"] = json.dumps(s.bodies, ensure_ascii=False)
     finally:
@@ -316,8 +407,9 @@ def app_outputs(root) -> dict[str, str]:
             got = attempt(fn)
         except Exception as e:  # noqa: BLE001
             got = f"{type(e).__name__}: {e}"
-        out[f"app GET {path}"] = got if isinstance(got, str) else json.dumps(
-            got, default=str, ensure_ascii=False)
+        out[f"app GET {path}"] = (
+            got if isinstance(got, str) else json.dumps(got, default=str, ensure_ascii=False)
+        )
     out["app backup"] = attempt(a.backup, {})
     out["app home private"] = attempt(a.home, {"private": ["1"]})
     for i in chats_saved(root):
@@ -336,8 +428,12 @@ def chats_saved(root) -> list[str]:
 def test_a_marked_vault_with_no_filter_serves_nothing(marked, tmp_path, monkeypatch):
     before = files(marked)
     held = {k for k, b in before.items() if CANARY.encode() in b.lower()}
-    assert {".keepfold/index-snapshot.json", ".keepfold/recall-log.jsonl", "index.md",
-            ".keepfold/xray.jsonl"} <= held, held  # the used vault's caches hold canaries
+    assert {
+        ".keepfold/index-snapshot.json",
+        ".keepfold/recall-log.jsonl",
+        "index.md",
+        ".keepfold/xray.jsonl",
+    } <= held, held  # the used vault's caches hold canaries
     assert any(k.startswith(chat.DIR) for k in held), held
     out = {}
     out.update(mcp_outputs(marked))
@@ -362,10 +458,12 @@ def test_an_allow_all_filter_serves_the_canaries(marked, tmp_path, monkeypatch):
 
     async def main():
         async with Client(mcp_server.build_server(Vault(marked))) as c:
-            for name, args in (("keepfold_find", {"query": "pasta recipe cooking"}),
-                               ("keepfold_recall", {"query": "pasta recipe cooking"}),
-                               ("keepfold_read", {"id": "kfcanary-plan"}),
-                               ("keepfold_prime", {"prompt": ASKED})):
+            for name, args in (
+                ("keepfold_find", {"query": "pasta recipe cooking"}),
+                ("keepfold_recall", {"query": "pasta recipe cooking"}),
+                ("keepfold_read", {"id": "kfcanary-plan"}),
+                ("keepfold_prime", {"prompt": ASKED}),
+            ):
                 r = await c.call_tool(name, args)
                 out[name] = json.dumps(r.structured_content, ensure_ascii=False)
 
@@ -376,11 +474,23 @@ def test_an_allow_all_filter_serves_the_canaries(marked, tmp_path, monkeypatch):
     zp = backup.backup(marked, tmp_path / "bak")
     with zipfile.ZipFile(zp) as z:
         out["backup"] = z.read("notes/kfcanary-plan.md").decode("utf-8")
-    for name, fn in (("chat.list", chat.list), ("delta._books", delta._books),
-                     ("xray.rows", xray.rows), ("recall_log.rows", recall_log.rows)):
+    for name, fn in (
+        ("chat.list", chat.list),
+        ("delta._books", delta._books),
+        ("xray.rows", xray.rows),
+        ("recall_log.rows", recall_log.rows),
+    ):
         out[name] = json.dumps(fn(v), default=str)
-    for k in ("keepfold_find", "keepfold_recall", "keepfold_read", "keepfold_prime",
-              "chat.list", "delta._books", "xray.rows", "recall_log.rows"):
+    for k in (
+        "keepfold_find",
+        "keepfold_recall",
+        "keepfold_read",
+        "keepfold_prime",
+        "chat.list",
+        "delta._books",
+        "xray.rows",
+        "recall_log.rows",
+    ):
         assert CANARY in out[k].lower(), (k, out[k])
     assert "kfcanary-event" in out["events"].lower()
     assert "kfcanary-body" in out["backup"].lower()
@@ -391,6 +501,7 @@ def test_a_cached_home_is_not_served_once_marked(root, monkeypatch):
     changes none of the files it scans, so a vault marked while the app runs must still serve
     none of the pages, feed or brain it holds."""
     from keepfold.home import HomeCache
+
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
     plant(root)
     cache = HomeCache(Vault(root))

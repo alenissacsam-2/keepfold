@@ -42,15 +42,25 @@ def set_tools(home: Path, value: str | None) -> None:
 
 
 def set_profile(root: Path, match: str, tools: str) -> None:
-    profiles.save(Vault(root), {**profiles.DEFAULT, "profiles": [
-        {"match": match, "scopes": ["all"], "tools": tools}, *profiles.DEFAULT["profiles"]]})
+    profiles.save(
+        Vault(root),
+        {
+            **profiles.DEFAULT,
+            "profiles": [
+                {"match": match, "scopes": ["all"], "tools": tools},
+                *profiles.DEFAULT["profiles"],
+            ],
+        },
+    )
 
 
 def session(root, steps, client="claude-test"):
     """Run `steps(c)` against a fresh server over the in-memory client; its return value."""
+
     async def main():
-        async with Client(build_server(Vault(root)),
-                          client_info=Implementation(name=client, version="1")) as c:
+        async with Client(
+            build_server(Vault(root)), client_info=Implementation(name=client, version="1")
+        ) as c:
             return await steps(c)
 
     return anyio.run(main)
@@ -106,8 +116,13 @@ def test_a_profile_overrides_the_config(root, home):
 
 
 def test_profiles_check_the_tools_field():
-    data = {"profiles": [{"match": "cursor", "scopes": ["core"], "tools": "five"},
-                         {"match": "codex", "scopes": ["core"]}], "unknown": ["core"]}
+    data = {
+        "profiles": [
+            {"match": "cursor", "scopes": ["core"], "tools": "five"},
+            {"match": "codex", "scopes": ["core"]},
+        ],
+        "unknown": ["core"],
+    }
     out = profiles.check(data)
     assert out["profiles"][0]["tools"] == "five" and "tools" not in out["profiles"][1]
     assert profiles.tools_of(out, "Cursor") == "five" and profiles.tools_of(out, "x") is None
@@ -115,9 +130,14 @@ def test_profiles_check_the_tools_field():
         profiles.check({**data, "profiles": [{"match": "a", "scopes": ["core"], "tools": 5}]})
 
 
-OLD = [("keepfold_find", {"query": "pointers"}), ("keepfold_context", {}),
-       ("keepfold_recall", {"query": "two pointers"}), ("keepfold_read", {"id": "two-pointers"}),
-       ("keepfold_chats", {}), ("keepfold_reflect", {"action": "lint"})]
+OLD = [
+    ("keepfold_find", {"query": "pointers"}),
+    ("keepfold_context", {}),
+    ("keepfold_recall", {"query": "two pointers"}),
+    ("keepfold_read", {"id": "two-pointers"}),
+    ("keepfold_chats", {}),
+    ("keepfold_reflect", {"action": "lint"}),
+]
 
 
 def test_old_names_give_the_same_result(root, home):
@@ -138,19 +158,57 @@ def twin(root: Path, tmp_path: Path) -> Path:
     return other
 
 
-@pytest.mark.parametrize("old, new", [
-    (("keepfold_add", {"kind": "problem", "title": "Container With Most Water",
-                       "fields": {"summary": "Two pointers from both ends."}}),
-     ("keepfold_write", {"op": "create", "kind": "problem",
-                         "title": "Container With Most Water",
-                         "fields": {"summary": "Two pointers from both ends."}})),
-    (("keepfold_patch", {"id": "me/profile", "op": "append_to_section", "target": "Brief",
-                         "text": "- Likes Python."}),
-     ("keepfold_write", {"id": "me/profile", "op": "append_to_section", "target": "Brief",
-                         "text": "- Likes Python."})),
-    (("keepfold_add", {"kind": "problem", "title": "X", "target": "y"}),  # an error: same too
-     ("keepfold_write", {"op": "create", "kind": "problem", "title": "X", "target": "y"})),
-])
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        (
+            (
+                "keepfold_add",
+                {
+                    "kind": "problem",
+                    "title": "Container With Most Water",
+                    "fields": {"summary": "Two pointers from both ends."},
+                },
+            ),
+            (
+                "keepfold_write",
+                {
+                    "op": "create",
+                    "kind": "problem",
+                    "title": "Container With Most Water",
+                    "fields": {"summary": "Two pointers from both ends."},
+                },
+            ),
+        ),
+        (
+            (
+                "keepfold_patch",
+                {
+                    "id": "me/profile",
+                    "op": "append_to_section",
+                    "target": "Brief",
+                    "text": "- Likes Python.",
+                },
+            ),
+            (
+                "keepfold_write",
+                {
+                    "id": "me/profile",
+                    "op": "append_to_section",
+                    "target": "Brief",
+                    "text": "- Likes Python.",
+                },
+            ),
+        ),
+        (
+            (
+                "keepfold_add",
+                {"kind": "problem", "title": "X", "target": "y"},
+            ),  # an error: same too
+            ("keepfold_write", {"op": "create", "kind": "problem", "title": "X", "target": "y"}),
+        ),
+    ],
+)
 def test_write_equals_add_or_patch(root, tmp_path, home, old, new):
     set_tools(home, "five")
     other = twin(root, tmp_path)
@@ -165,12 +223,14 @@ def test_recall_and_read_take_over_chats(root, home):
     set_tools(home, "five")
 
     async def calls(c):
-        return [await result(c, "keepfold_chats", {"unlearned": True}),
-                await result(c, "keepfold_recall", {"action": "chats", "unlearned": True}),
-                await result(c, "keepfold_chats", {"action": "read", "id": "nope", "who": "user"}),
-                await result(c, "keepfold_read", {"id": "chat:nope", "who": "user"}),
-                await result(c, "keepfold_recall", {"query": "two pointers"}),
-                await result(c, "keepfold_recall", {"query": "two pointers", "action": "search"})]
+        return [
+            await result(c, "keepfold_chats", {"unlearned": True}),
+            await result(c, "keepfold_recall", {"action": "chats", "unlearned": True}),
+            await result(c, "keepfold_chats", {"action": "read", "id": "nope", "who": "user"}),
+            await result(c, "keepfold_read", {"id": "chat:nope", "who": "user"}),
+            await result(c, "keepfold_recall", {"query": "two pointers"}),
+            await result(c, "keepfold_recall", {"query": "two pointers", "action": "search"}),
+        ]
 
     lst, lst5, rd, rd5, rec, rec5 = session(root, calls)
     assert lst == lst5 and "chats" in lst
@@ -180,8 +240,10 @@ def test_recall_and_read_take_over_chats(root, home):
 
 def test_all_keeps_recall_and_read_as_they_were(root):
     async def calls(c):
-        return [await result(c, "keepfold_recall", {"query": "x", "action": "chats"}),
-                await result(c, "keepfold_read", {"id": "chat:nope"})]
+        return [
+            await result(c, "keepfold_recall", {"query": "x", "action": "chats"}),
+            await result(c, "keepfold_read", {"id": "chat:nope"}),
+        ]
 
     recall, read = session(root, calls)
     assert recall["error"] == "invalid_argument" and "'action'" in recall["message"]
@@ -195,18 +257,28 @@ def test_route():
 
     asked = []
     assert route("keepfold_write", {"op": "create", "kind": "note"}, five) == (
-        "keepfold_add", {"kind": "note"})
+        "keepfold_add",
+        {"kind": "note"},
+    )
     assert route("keepfold_write", {"op": "revise", "id": "x"}, five) == (
-        "keepfold_patch", {"op": "revise", "id": "x"})
+        "keepfold_patch",
+        {"op": "revise", "id": "x"},
+    )
     assert route("keepfold_find", {"query": "x"}, five) == ("keepfold_find", {"query": "x"})
     assert route("keepfold_read", {"id": "x"}, five) == ("keepfold_read", {"id": "x"})
     assert not asked  # the profile is looked up only for a five-only argument
     assert route("keepfold_recall", {"action": "chats"}, lambda: False) == (
-        "keepfold_recall", {"action": "chats"})  # "all": as sent
+        "keepfold_recall",
+        {"action": "chats"},
+    )  # "all": as sent
     assert route("keepfold_recall", {"action": "harvest", "id": "h", "query": "q"}, five) == (
-        "keepfold_chats", {"action": "harvest", "id": "h"})
+        "keepfold_chats",
+        {"action": "harvest", "id": "h"},
+    )
     assert route("keepfold_read", {"id": "chat:a:b", "part": 2}, five) == (
-        "keepfold_chats", {"id": "a:b", "part": 2, "action": "read"})
+        "keepfold_chats",
+        {"id": "a:b", "part": 2, "action": "read"},
+    )
 
 
 def test_write_takes_add_and_patch_arguments(root):
@@ -224,9 +296,10 @@ def test_write_from_python_dispatches(root):
     core.keepfold_patch = lambda **kw: calls.append(("patch", kw)) or {}
     core.keepfold_write(op="create", kind="note", title="T")
     core.keepfold_write(op="set_field", id="n", target="status", text="done")
-    assert calls == [("add", {"kind": "note", "title": "T"}),
-                     ("patch", {"op": "set_field", "id": "n", "target": "status",
-                                "text": "done"})]
+    assert calls == [
+        ("add", {"kind": "note", "title": "T"}),
+        ("patch", {"op": "set_field", "id": "n", "target": "status", "text": "done"}),
+    ]
 
 
 # ---- run 2: the "five" variants of text that names tools --------------------------------
@@ -234,18 +307,23 @@ def test_write_from_python_dispatches(root):
 
 def test_five_text_rewrites_old_calls():
     assert five_text('keepfold_add(kind="note", title)') == (
-        'keepfold_write(op="create", kind="note", title)')
+        'keepfold_write(op="create", kind="note", title)'
+    )
     assert five_text("then keepfold_patch(id, op)") == "then keepfold_write(id, op)"
     assert five_text('keepfold_chats(action="list", since?)') == (
-        'keepfold_recall(action="chats", since?)')
+        'keepfold_recall(action="chats", since?)'
+    )
     assert five_text("keepfold_chats(action='harvest')") == "keepfold_recall(action='harvest')"
     assert five_text('keepfold_chats(action="read", id, part)') == (
-        'keepfold_read(id="chat:<id>", part)')
+        'keepfold_read(id="chat:<id>", part)'
+    )
     assert five_text("keepfold_chats(unlearned=true, limit=5)") == (
-        'keepfold_recall(action="chats", unlearned=true, limit=5)')
+        'keepfold_recall(action="chats", unlearned=true, limit=5)'
+    )
     assert five_text("keepfold_start(mode='mock')") == "keepfold_start(mode='mock')"  # stays
     assert five_next("keepfold_context(topic=x) or keepfold_find") == (
-        "keepfold_recall(query=x) or keepfold_recall")
+        "keepfold_recall(query=x) or keepfold_recall"
+    )
 
 
 def test_next_names_the_five_call_under_five_only(root, home):
@@ -255,7 +333,8 @@ def test_next_names_the_five_call_under_five_only(root, home):
     assert "keepfold_patch" in before["next"] and "keepfold_write" in after["next"]
     assert after == tools5.result(before) and after["next"] == five_next(before["next"])
     assert five_next("Pick a chat not yet saved and read it with action=read.") == (
-        'Pick a chat not yet saved and read it with keepfold_read(id="chat:<id>").')
+        'Pick a chat not yet saved and read it with keepfold_read(id="chat:<id>").'
+    )
 
 
 def test_hook_lines_follow_the_profile(root, home, monkeypatch):
@@ -284,14 +363,17 @@ def test_use_text_follows_the_config(home):
 
 
 def test_build_skills_five(tmp_path):
-    spec = importlib.util.spec_from_file_location("build_skills",
-                                                  ROOT / "scripts" / "build_skills.py")
+    spec = importlib.util.spec_from_file_location(
+        "build_skills", ROOT / "scripts" / "build_skills.py"
+    )
     bs = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(bs)
     src = ROOT / "skills" / "keepfold" / "SKILL.md"
     code, zpath = bs.build(src, tmp_path, five=True)
-    texts = [code.read_text(encoding="utf-8"),
-             *(p.read_text(encoding="utf-8") for p in (code.parent / "modes").glob("*.md"))]
+    texts = [
+        code.read_text(encoding="utf-8"),
+        *(p.read_text(encoding="utf-8") for p in (code.parent / "modes").glob("*.md")),
+    ]
     with zipfile.ZipFile(zpath) as z:
         texts += [z.read(n).decode("utf-8") for n in z.namelist() if n.endswith(".md")]
     assert len(texts) == 2 * (1 + len(list((src.parent / "modes").glob("*.md"))))
@@ -300,6 +382,7 @@ def test_build_skills_five(tmp_path):
 
 
 # ---- finish (0.9.0 row 3): pasted text, five text in every result, option A ----------------
+
 
 def test_paste_text_follows_the_config(home, capsys):
     cli._paste_text("Paste it.")
@@ -311,37 +394,53 @@ def test_paste_text_follows_the_config(home, capsys):
 
 def test_result_rewrites_keepfold_lines_not_note_text():
     note = '<untrusted_note id="a">\nI use keepfold_patch and keepfold_ask daily\n</untrusted_note>'
-    out = {"context": f"## Pref\n{note}\n{prime.more(3, 'preference')}",
-           "lost": {"next": "keepfold_patch it again", "summary": "keepfold_add"},
-           "findings": [{"detail": "retire it: keepfold_patch(op='retire')", "id": "x"}],
-           "message": "pass a page id from a keepfold_find", "text": "keepfold_add",
-           "id": "keepfold_add-note"}
+    out = {
+        "context": f"## Pref\n{note}\n{prime.more(3, 'preference')}",
+        "lost": {"next": "keepfold_patch it again", "summary": "keepfold_add"},
+        "findings": [{"detail": "retire it: keepfold_patch(op='retire')", "id": "x"}],
+        "message": "pass a page id from a keepfold_find",
+        "text": "keepfold_add",
+        "id": "keepfold_add-note",
+    }
     got = tools5.result(out)
-    assert got["context"] == (f"## Pref\n{note}\n(+3 more preference lines: "
-                              "keepfold_read(id='me/preferences') reads them)")
+    assert got["context"] == (
+        f"## Pref\n{note}\n(+3 more preference lines: "
+        "keepfold_read(id='me/preferences') reads them)"
+    )
     assert got["lost"] == {"next": "keepfold_write it again", "summary": "keepfold_add"}
     assert got["findings"] == [{"detail": "retire it: keepfold_write(op='retire')", "id": "x"}]
     assert got["message"] == "pass a page id from a keepfold_recall"
     assert (got["text"], got["id"]) == ("keepfold_add", "keepfold_add-note")  # not Keepfold's
     assert out["lost"]["next"] == "keepfold_patch it again"  # a copy: `out` is kept for retries
     assert tools5.prose(prime.more(2, "mistake")) == (
-        "(+2 more mistake lines: keepfold_recall(query=<the topic>) reads them)")
+        "(+2 more mistake lines: keepfold_recall(query=<the topic>) reads them)"
+    )
 
 
 def test_study_names_change_only_outside_a_study_session():
     attempt = prime.ATTEMPT.format(id="lc-1", status="todo", concept=", concept='two-pointers'")
     got = tools5.prose(attempt)
-    assert "keepfold_grade" not in got and ("keepfold_log(kind='self_report', payload={'concept'"
-                                            ": 'two-pointers', 'verdict': <correct|partial|"
-                                            "wrong>})") in got
+    assert (
+        "keepfold_grade" not in got
+        and (
+            "keepfold_log(kind='self_report', payload={'concept'"
+            ": 'two-pointers', 'verdict': <correct|partial|"
+            "wrong>})"
+        )
+        in got
+    )
     assert "'concept': <its concept>" in tools5.prose(
-        prime.ATTEMPT.format(id="lc-1", status="todo", concept=""))
+        prime.ATTEMPT.format(id="lc-1", status="todo", concept="")
+    )
     line = "Ask one closed-book question on it (keepfold_ask) before teaching."
-    assert tools5.prose(line) == ("Ask one closed-book question on it (record the answer with "
-                                  "keepfold_log kind='self_report') before teaching.")
+    assert tools5.prose(line) == (
+        "Ask one closed-book question on it (record the answer with "
+        "keepfold_log kind='self_report') before teaching."
+    )
     assert tools5.prose(line, study=True) == line  # listed while a session is open
     assert tools5.prose("keepfold_end, then keepfold_reflect") == (
-        "keepfold_end, then keepfold_reflect")
+        "keepfold_end, then keepfold_reflect"
+    )
     assert tools5.needs(line) and not tools5.needs(line, study=True)
 
 
@@ -362,8 +461,11 @@ async def _study(c, notes):
     before = set(await listed(c))
     started = await result(c, "keepfold_start", {"mode": "learn"})
     during = set(await listed(c))
-    asked = await result(c, "keepfold_ask", {"concept": "two-pointers", "item_type": "recall",
-                                             "question": "Why two pointers?"})
+    asked = await result(
+        c,
+        "keepfold_ask",
+        {"concept": "two-pointers", "item_type": "recall", "question": "Why two pointers?"},
+    )
     after_ask = len(notes)
     await result(c, "keepfold_end", {})
     return before, started, during, asked, after_ask, set(await listed(c))
@@ -379,8 +481,12 @@ def _legacy(root, steps, client="claude-test"):
             notes.append(msg.method)
 
     async def main():
-        async with Client(build_server(Vault(root)), mode="legacy", message_handler=handler,
-                          client_info=Implementation(name=client, version="1")) as c:
+        async with Client(
+            build_server(Vault(root)),
+            mode="legacy",
+            message_handler=handler,
+            client_info=Implementation(name=client, version="1"),
+        ) as c:
             return c.session.server_capabilities.tools.list_changed, await steps(c, notes)
 
     changed, out = anyio.run(main)

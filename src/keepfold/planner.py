@@ -31,16 +31,36 @@ SHORT_EXAM_DAYS = 2  # short mode pulls concepts an exam this close tests to the
 WINDOW = 14  # days: the exam clock and the fail / felt-weak boost
 WARMUP_GAP, WARMUP_MAX, NEW_MAX = 2, 5, 2
 STEPS_SHOWN = 3  # next undone steps per plan, in the learner's order; then a "more" item
-NO_PLAN_MODES = ("home", "log", "about", "week", "capture", "reflect", "project", "save", "history",
-                 "mock")
+NO_PLAN_MODES = (
+    "home",
+    "log",
+    "about",
+    "week",
+    "capture",
+    "reflect",
+    "project",
+    "save",
+    "history",
+    "mock",
+)
 SWEEP_CAP = 10
 # minutes per plan item: ESTIMATES, not measurements (council item 7 guessed recall ~1,
 # application ~5, problem ~15). warmup is one recall question; asked and refresh are a recall
 # question plus grading; unchecked and confident_miss are an application check that may re-teach
 # a gap; track items are mostly problems; new means teaching a concept, then checking it.
 # `problem` and `question` are mock-paper items with and without a problem anchor.
-MINUTES = {"warmup": 1, "sweep": 1, "asked": 2, "refresh": 2, "unchecked": 5,
-           "confident_miss": 5, "question": 5, "track": 15, "new": 15, "problem": 15}
+MINUTES = {
+    "warmup": 1,
+    "sweep": 1,
+    "asked": 2,
+    "refresh": 2,
+    "unchecked": 5,
+    "confident_miss": 5,
+    "question": 5,
+    "track": 15,
+    "new": 15,
+    "problem": 15,
+}
 MINUTES_MAX = 240  # the longest session a `minutes` input may ask for
 PAPER_MINUTES, PAPER_PRESETS = 45, (15, 30, 45)  # the owner has not picked the default yet
 UNKNOWN_DATE = "2026-10-01"  # the removed importer's placeholder day for undated rows
@@ -51,8 +71,12 @@ def _studied(ev: dict) -> bool:
     """Learning evidence, not an always-on ledger line (touch, need, access, journal...)."""
     p = ev.get("payload")
     return ev.get("kind") in STUDY_KINDS or (
-        ev.get("kind") == "log" and isinstance(p, dict)
-        and p.get("kind") in levels.EVIDENCE_LOG_KINDS)
+        ev.get("kind") == "log"
+        and isinstance(p, dict)
+        and p.get("kind") in levels.EVIDENCE_LOG_KINDS
+    )
+
+
 _LINK_RE = re.compile(r"^\[\[([^\]|#^]+)(?:[|#^][^\]]*)?\]\]\s*")  # cut as index._target
 
 
@@ -66,8 +90,12 @@ def _subject(catalog, id: str | None, pcs: dict | None = None) -> str | None:
     return (e.domain or e.id) if e else id
 
 
-def plans(vault, catalog, private: set[str] | None = None, pcs: dict | None = None,
-          ) -> list[dict]:
+def plans(
+    vault,
+    catalog,
+    private: set[str] | None = None,
+    pcs: dict | None = None,
+) -> list[dict]:
     """The non-private plans (track notes): {id, title, subject, steps[{id, title}], done,
     links}, in vault order.
 
@@ -98,20 +126,30 @@ def plans(vault, catalog, private: set[str] | None = None, pcs: dict | None = No
             if (id or text) in seen or id in solved or id in private:
                 continue  # SPEC §5: never propose a solved problem
             seen.add(id or text)
-            steps.append({"id": id, "title": (text[m.end():].strip() if m else text) or id})
+            steps.append({"id": id, "title": (text[m.end() :].strip() if m else text) or id})
         links = link_targets(track.body)
         subject, name = None, track.fields.get("subject")
         if isinstance(name, str) and name.strip():
             try:
-                subject = _subject(catalog, catalog.resolve(
-                    name.strip().rpartition(":")[2], ("domain", "area", "concept")))
+                subject = _subject(
+                    catalog,
+                    catalog.resolve(name.strip().rpartition(":")[2], ("domain", "area", "concept")),
+                )
             except VaultError:
                 pass
         if subject is None:
             subs = [s for t in links if (s := _subject(catalog, t, pcs)) in catalog.entries]
             subject = max(dict.fromkeys(subs), key=subs.count) if subs else track.id
-        out.append({"id": track.id, "title": str(track.fields.get("title") or track.id),
-                    "subject": subject, "steps": steps, "done": done, "links": links})
+        out.append(
+            {
+                "id": track.id,
+                "title": str(track.fields.get("title") or track.id),
+                "subject": subject,
+                "steps": steps,
+                "done": done,
+                "links": links,
+            }
+        )
     return out
 
 
@@ -137,9 +175,15 @@ def deadlines(vault, day: date | str) -> list[dict]:
     for track in vault.iter_notes("track"):
         d = _deadline(track)
         if d and d >= day and not is_private(track) and not ended(track):
-            out.append({"kind": "deadline", "id": track.id,
-                        "title": str(track.fields.get("title") or track.id),
-                        "date": d.isoformat(), "days": (d - day).days})
+            out.append(
+                {
+                    "kind": "deadline",
+                    "id": track.id,
+                    "title": str(track.fields.get("title") or track.id),
+                    "date": d.isoformat(),
+                    "days": (d - day).days,
+                }
+            )
     return sorted(out, key=lambda x: (x["date"], x["id"]))
 
 
@@ -151,13 +195,19 @@ def overdue_plans(vault, day: date | str) -> list[dict]:
     for track in vault.iter_notes("track"):
         d = _deadline(track)
         if d and d < day and not is_private(track) and not ended(track):
-            out.append({"id": track.id, "title": str(track.fields.get("title") or track.id),
-                        "kind": "track", "date": d.isoformat(), "why": "plan past deadline"})
+            out.append(
+                {
+                    "id": track.id,
+                    "title": str(track.fields.get("title") or track.id),
+                    "kind": "track",
+                    "date": d.isoformat(),
+                    "why": "plan past deadline",
+                }
+            )
     return sorted(out, key=lambda x: (x["date"], x["id"]))
 
 
-def unsettled(assessments: list[dict], today: date | str, overdue: list[dict] = ()
-              ) -> list[dict]:
+def unsettled(assessments: list[dict], today: date | str, overdue: list[dict] = ()) -> list[dict]:
     """Tests the exam clock cannot place, so someone has to ask: non-private assessments
     (rows of assessments()) pending with no date (`why` "no date") or a past one ("date
     passed"), or `taken` on a day more than TAKEN_ASK_DAYS ago ("result not out") or with no
@@ -172,11 +222,21 @@ def unsettled(assessments: list[dict], today: date | str, overdue: list[dict] = 
         if outcome == "pending" or outcome == "taken" and d is None:  # no date, no result clock
             why = "no date" if d is None else "date passed" if d < today else None
         else:
-            why = ("result not out" if outcome == "taken" and d
-                   and (today - d).days > TAKEN_ASK_DAYS else None)
+            why = (
+                "result not out"
+                if outcome == "taken" and d and (today - d).days > TAKEN_ASK_DAYS
+                else None
+            )
         if why:
-            out.append({"id": a["id"], "title": a.get("title") or label(a),
-                        "kind": "assessment", "date": d.isoformat() if d else None, "why": why})
+            out.append(
+                {
+                    "id": a["id"],
+                    "title": a.get("title") or label(a),
+                    "kind": "assessment",
+                    "date": d.isoformat() if d else None,
+                    "why": why,
+                }
+            )
     return out + list(overdue)
 
 
@@ -199,11 +259,18 @@ STAGE_WORDS = {None: "not applied", "oa": "OA", "joining_letter": "joining lette
 CLOSED_STAGES = ("rejected", "withdrawn", "joining_letter")
 RULE_FIELDS = ("min_cgpa", "branches", "max_backlogs")  # an application's eligibility rules
 # an assessment_result's `error_type`: where most marks went
-ERROR_TYPES = {"approach": "wrong approach", "time": "ran out of time",
-               "edge_case": "missed an edge case", "careless": "careless slip"}
+ERROR_TYPES = {
+    "approach": "wrong approach",
+    "time": "ran out of time",
+    "edge_case": "missed an edge case",
+    "careless": "careless slip",
+}
 _CGPA_RE = re.compile(r"\b(?:c?gpa|cpi)\b(.{0,40})", re.I)
-_BACKLOGS_RE = re.compile(r"\b(no|zero|\d{1,2})\s+(?:\w+\s+)?backlogs?\b|\bbacklogs?\b\W{0,3}"
-                          r"(?:(?:is|are)\s+)?(none|nil|no|zero|\d{1,2})\b", re.I)
+_BACKLOGS_RE = re.compile(
+    r"\b(no|zero|\d{1,2})\s+(?:\w+\s+)?backlogs?\b|\bbacklogs?\b\W{0,3}"
+    r"(?:(?:is|are)\s+)?(none|nil|no|zero|\d{1,2})\b",
+    re.I,
+)
 _BRANCH_RE = re.compile(r"\bbranch\b\s*(?::|=|\bis\b)\s*([^.;,()\n]{1,60})", re.I)
 
 
@@ -212,7 +279,7 @@ def _number(v) -> float | None:
         return None
     try:
         x = float(v)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     return x if x == x and abs(x) != float("inf") else None
 
@@ -240,8 +307,13 @@ def check_rules(fields: dict) -> dict:
         out["max_backlogs"] = int(x)
     if fields.get("branches") is not None:
         v, names = fields["branches"], _branches(fields["branches"])
-        if (not names or len(names) > 20 or any(len(b) > 60 for b in names)
-                or isinstance(v, list) and len(names) != len(v)):
+        if (
+            not names
+            or len(names) > 20
+            or any(len(b) > 60 for b in names)
+            or isinstance(v, list)
+            and len(names) != len(v)
+        ):
             raise invalid("branches must be a list of branch names, such as CSE and IT.")
         out["branches"] = names
     return out
@@ -259,8 +331,7 @@ def student(vault, today: str | None = None) -> dict:
             continue
         text = claims.bare(r["text"])
         if m := _CGPA_RE.search(text):  # a decimal first: "CGPA after sem 6 is 8.1"
-            n = re.search(r"\d{1,2}\.\d{1,2}", m.group(1)) or re.search(r"\b\d{1,2}\b",
-                                                                         m.group(1))
+            n = re.search(r"\d{1,2}\.\d{1,2}", m.group(1)) or re.search(r"\b\d{1,2}\b", m.group(1))
             out["cgpa"] = float(n.group()) if n else out["cgpa"]
         if m := _BACKLOGS_RE.search(text):
             n = (m.group(1) or m.group(2)).lower()
@@ -274,8 +345,10 @@ def _same_branch(a: str, b: str) -> bool:
     """Two branch names for one branch: one inside the other in whole words (CSE in B.Tech
     CSE), or a word of one the initials of the other (CSE and Computer Science and
     Engineering)."""
+
     def initials(w):
         return "".join(v[0] for v in w if v not in ("and", "of")) if len(w) > 1 else None
+
     x, y = re.findall(r"[a-z0-9]+", a.casefold()), re.findall(r"[a-z0-9]+", b.casefold())
     if not x or not y:
         return False
@@ -308,11 +381,13 @@ def eligibility(rules: dict, me: dict) -> dict | None:
     if fails:
         return {"verdict": "not eligible", "why": "; ".join(fails)}
     if missing:
-        names = ", ".join(missing[:-1]) + " and " + missing[-1] if len(missing) > 1 \
-            else missing[0]
+        names = ", ".join(missing[:-1]) + " and " + missing[-1] if len(missing) > 1 else missing[0]
         return {"verdict": "unknown", "why": f"your profile does not give your {names}"}
-    return {"verdict": "eligible", "why": ""} if floor is not None or branches \
-        or cap is not None else None
+    return (
+        {"verdict": "eligible", "why": ""}
+        if floor is not None or branches or cap is not None
+        else None
+    )
 
 
 def applications(vault, today: date | str | None = None) -> list[dict]:
@@ -325,8 +400,11 @@ def applications(vault, today: date | str | None = None) -> list[dict]:
     it. Titles and `why` are raw untrusted text; the caller escapes them."""
     from keepfold.index import _edge_targets  # index imports planner
 
-    apps = [n for n in vault.iter_notes("application")
-            if not is_private(n) and n.fields.get("status") not in CLOSED_STAGES]
+    apps = [
+        n
+        for n in vault.iter_notes("application")
+        if not is_private(n) and n.fields.get("status") not in CLOSED_STAGES
+    ]
     if not apps:
         return []
     me = student(vault, None if today is None else str(today)[:10])
@@ -337,9 +415,14 @@ def applications(vault, today: date | str | None = None) -> list[dict]:
         stage = f.get("status") if f.get("status") in STAGES else None
         rank = STAGES.index(stage) + 1 if stage else 0
         links = set(_edge_targets(f.get("assessments") or []))
-        mine = sorted((a for i, a in tests.items() if i in links
-                       or n.id in _edge_targets(a.fields.get("application") or [])),
-                      key=lambda a: (str(a.fields.get("date") or ""), a.id))
+        mine = sorted(
+            (
+                a
+                for i, a in tests.items()
+                if i in links or n.id in _edge_targets(a.fields.get("application") or [])
+            ),
+            key=lambda a: (str(a.fields.get("date") or ""), a.id),
+        )
         rounds = sum(str(a.fields.get("kind") or "").lower() == "interview" for a in mine)
         why = None
         if stage == "offer":
@@ -355,11 +438,25 @@ def applications(vault, today: date | str | None = None) -> list[dict]:
         word = STAGE_WORDS.get(stage, stage)
         if stage == "interview" and rounds:
             word = f"{rounds} round{'s' * (rounds != 1)}"
-        out.append({"id": n.id, "title": str(f.get("title") or n.id), "stage": stage,
-                    "stage_word": word, "rounds": rounds, "eligibility": eligibility(f, me),
-                    "why": why})
-    return sorted(out, key=lambda r: (r["why"] is None, -(STAGES.index(r["stage"]) + 1
-                                                          if r["stage"] else 0), r["id"]))
+        out.append(
+            {
+                "id": n.id,
+                "title": str(f.get("title") or n.id),
+                "stage": stage,
+                "stage_word": word,
+                "rounds": rounds,
+                "eligibility": eligibility(f, me),
+                "why": why,
+            }
+        )
+    return sorted(
+        out,
+        key=lambda r: (
+            r["why"] is None,
+            -(STAGES.index(r["stage"]) + 1 if r["stage"] else 0),
+            r["id"],
+        ),
+    )
 
 
 def oa_errors(events) -> list[dict]:
@@ -368,15 +465,23 @@ def oa_errors(events) -> list[dict]:
     n: dict[str, int] = {}
     for e in live(events):
         p = e.get("payload")
-        if isinstance(p, dict) and p.get("kind") == "assessment_result" \
-                and isinstance(t := p.get("error_type"), str) and t in ERROR_TYPES:
+        if (
+            isinstance(p, dict)
+            and p.get("kind") == "assessment_result"
+            and isinstance(t := p.get("error_type"), str)
+            and t in ERROR_TYPES
+        ):
             n[t] = n.get(t, 0) + 1
-    return [{"type": t, "label": w, "n": n[t]}
-            for t, w in sorted(ERROR_TYPES.items(), key=lambda kv: -n.get(kv[0], 0)) if t in n]
+    return [
+        {"type": t, "label": w, "n": n[t]}
+        for t, w in sorted(ERROR_TYPES.items(), key=lambda kv: -n.get(kv[0], 0))
+        if t in n
+    ]
 
 
-def last_active(vault, catalog, events: list[dict], pcs: dict | None = None,
-                tracks: list[dict] | None = None) -> dict[str, dict]:
+def last_active(
+    vault, catalog, events: list[dict], pcs: dict | None = None, tracks: list[dict] | None = None
+) -> dict[str, dict]:
     """subject -> {ts, day} of the latest study on it: a grade, ask, taught or evidence log on
     one of its concepts or problems, or a touch naming it, one of its pages or its plan. A
     pure fold over events and notes; `tracks` is plans() when the caller already has it."""
@@ -426,11 +531,20 @@ def _concepts(catalog, key) -> list[str]:
     if e.kind == "concept":
         return [id]
     if e.kind == "area":  # polyhierarchy: extra `areas` count as well as the parent
-        return [c.id for c in catalog.entries.values() if c.kind == "concept"
-                and (c.parent == id or id in c.areas)]
-    return [c.id for c in catalog.entries.values() if c.kind == "concept"
-            and (c.domain == id or any(catalog.entries[a].domain == id for a in c.areas
-                                       if a in catalog.entries))]
+        return [
+            c.id
+            for c in catalog.entries.values()
+            if c.kind == "concept" and (c.parent == id or id in c.areas)
+        ]
+    return [
+        c.id
+        for c in catalog.entries.values()
+        if c.kind == "concept"
+        and (
+            c.domain == id
+            or any(catalog.entries[a].domain == id for a in c.areas if a in catalog.entries)
+        )
+    ]
 
 
 def _weights(catalog, tests) -> dict[str, float]:
@@ -439,7 +553,7 @@ def _weights(catalog, tests) -> dict[str, float]:
     for key, w in (tests if isinstance(tests, dict) else {}).items():
         try:
             w = float(w)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             continue
         for c in _concepts(catalog, key):
             out[c] = out.get(c, 0.0) + w
@@ -458,15 +572,24 @@ def _upcoming(vault, today: date) -> list[dict]:
 
 def exam_concepts(vault, catalog, today: str) -> set[str]:
     """Concepts tested by a pending assessment within 14 days: replay's `high_retention`."""
-    return {c for a in _upcoming(vault, date.fromisoformat(today)) if a["days"] <= WINDOW
-            for c in _weights(catalog, a["tests"])}
+    return {
+        c
+        for a in _upcoming(vault, date.fromisoformat(today))
+        if a["days"] <= WINDOW
+        for c in _weights(catalog, a["tests"])
+    }
 
 
 _KEPT: dict = {}  # vault root -> ((today, gen), made at, the answer): `current_states(keep=)`
 
 
-def current_states(vault, today: str, catalog=None, events=None, keep=None,
-                   ) -> tuple[dict[str, ConceptState], dict]:
+def current_states(
+    vault,
+    today: str,
+    catalog=None,
+    events=None,
+    keep=None,
+) -> tuple[dict[str, ConceptState], dict]:
     """The one "current states" path: levels.replay with exam-aware retention as of `today`.
 
     `keep` = (gen, ttl_s), for the server's every-call refresh (R71 B8: the fold's own stat
@@ -486,8 +609,9 @@ def current_states(vault, today: str, catalog=None, events=None, keep=None,
         _KEPT[vault.root] = (want, made, out)
         return out
     catalog = Catalog.load(vault) if catalog is None else catalog
-    return levels.replay(vault, today=today, events=events,
-                         high_retention=exam_concepts(vault, catalog, today))
+    return levels.replay(
+        vault, today=today, events=events, high_retention=exam_concepts(vault, catalog, today)
+    )
 
 
 def _weak_boost(vault, catalog, events: list[dict], today: date) -> dict[str, float]:
@@ -498,12 +622,14 @@ def _weak_boost(vault, catalog, events: list[dict], today: date) -> dict[str, fl
     for e in live(events):
         p = e.get("payload")
         d = _day(e.get("day"))
-        if (not isinstance(p, dict)
-                or p.get("kind") != "assessment_result" or d is None
-                or not 0 <= (today - d).days < WINDOW):
+        if (
+            not isinstance(p, dict)
+            or p.get("kind") != "assessment_result"
+            or d is None
+            or not 0 <= (today - d).days < WINDOW
+        ):
             continue
-        w = _weights(catalog, tests.get(p.get("assessment"))) if p.get("outcome") == "fail" \
-            else {}
+        w = _weights(catalog, tests.get(p.get("assessment"))) if p.get("outcome") == "fail" else {}
         for name in p.get("felt_weak") or []:
             for c in _concepts(catalog, name):
                 w[c] = max(w.get(c, 0.0), 1.0)
@@ -521,12 +647,14 @@ def fresh_unchecked(states, day: date | str) -> list[str]:
     def fresh(st):
         t = getattr(st, "last_taught_day", None)
         return getattr(st, "unchecked", False) and (
-            t is None or (day - date.fromisoformat(t)).days <= UNCHECKED_DAYS)
+            t is None or (day - date.fromisoformat(t)).days <= UNCHECKED_DAYS
+        )
 
     ids = sorted(c for c, st in states.items() if fresh(st))
     # stable sort: equal days keep id order
-    return sorted(ids, key=lambda c: getattr(states[c], "last_taught_day", None) or "",
-                  reverse=True)
+    return sorted(
+        ids, key=lambda c: getattr(states[c], "last_taught_day", None) or "", reverse=True
+    )
 
 
 def last_questions(vault, events: list[dict] | None = None) -> dict[str, str]:
@@ -542,8 +670,9 @@ def last_questions(vault, events: list[dict] | None = None) -> dict[str, str]:
     return out
 
 
-def next_question(vault, catalog, states, day: str, events: list[dict] | None = None
-                  ) -> dict | None:
+def next_question(
+    vault, catalog, states, day: str, events: list[dict] | None = None
+) -> dict | None:
     """The Student layer's one next retrieval question: a confident miss first, else the most
     overdue concept, that has a past question (last_questions) and is not hidden. {id, title,
     why, question (raw untrusted text; the caller wraps or escapes it)}. None outside the
@@ -551,22 +680,38 @@ def next_question(vault, catalog, states, day: str, events: list[dict] | None = 
     if flags.edition() != "student":
         return None
     asked = last_questions(vault, events)
-    rows = [(not st.confident_miss, str(st.next_due or "")[:10], c) for c, st in states.items()
-            if c in asked and c in catalog.entries and (st.confident_miss or is_due(st, day))]
+    rows = [
+        (not st.confident_miss, str(st.next_due or "")[:10], c)
+        for c, st in states.items()
+        if c in asked and c in catalog.entries and (st.confident_miss or is_due(st, day))
+    ]
     if rows:  # `hidden` walks the vault: only when a question is a candidate
         hide = hidden(vault, catalog)
         rows = [r for r in rows if r[2] not in hide]
     if not rows:
         return None
     plain, due, c = min(rows)
-    return {"id": c, "title": catalog.entries[c].title, "question": asked[c],
-            "why": f"confident miss on {states[c].confident_miss}" if not plain
-            else "overdue" + (f" since {due}" if due else "")}
+    return {
+        "id": c,
+        "title": catalog.entries[c].title,
+        "question": asked[c],
+        "why": f"confident miss on {states[c].confident_miss}"
+        if not plain
+        else "overdue" + (f" since {due}" if due else ""),
+    }
 
 
-def today(vault, catalog, states, *, now: datetime, mode: str = "learn",
-          topic: str | None = None, events: list[dict] | None = None,
-          cap: int = CAP) -> list[dict]:
+def today(
+    vault,
+    catalog,
+    states,
+    *,
+    now: datetime,
+    mode: str = "learn",
+    topic: str | None = None,
+    events: list[dict] | None = None,
+    cap: int = CAP,
+) -> list[dict]:
     """Today's plan: items {kind, id, title, state, why}; `state` is None for non-concepts.
 
     kind is unchecked | asked | confident_miss | track | warmup | refresh | new, in that order.
@@ -586,8 +731,14 @@ def today(vault, catalog, states, *, now: datetime, mode: str = "learn",
         if title is None:
             e = catalog.entries.get(id)
             title = e.title if e else id
-        return {"kind": kind, "id": id, "title": title, "state": state_of(id), "why": why,
-                "subject": _subject(catalog, id)}
+        return {
+            "kind": kind,
+            "id": id,
+            "title": title,
+            "state": state_of(id),
+            "why": why,
+            "subject": _subject(catalog, id),
+        }
 
     private = hidden(vault, catalog)  # no lane may show a private subject
     visible = sorted((c, st) for c, st in states.items() if c not in private)
@@ -596,17 +747,26 @@ def today(vault, catalog, states, *, now: datetime, mode: str = "learn",
         return (day - date.fromisoformat(st.last_taught_day)).days if st.last_taught_day else None
 
     def taught_why(n):
-        when = None if n is None else "today" if n == 0 else "yesterday" if n == 1 \
-            else f"{n} days ago"
+        when = (
+            None if n is None else "today" if n == 0 else "yesterday" if n == 1 else f"{n} days ago"
+        )
         return f"Taught {when}, not yet checked" if when else "Taught, not yet checked"
 
-    out = [item("unchecked", c, taught_why(taught_age(states[c])))
-           for c in fresh_unchecked(dict(visible), day)]
-    out += [item("asked", c, f"{st.asked_not_graded} asked, not graded")
-            for c, st in visible if st.asked_not_graded]
+    out = [
+        item("unchecked", c, taught_why(taught_age(states[c])))
+        for c in fresh_unchecked(dict(visible), day)
+    ]
+    out += [
+        item("asked", c, f"{st.asked_not_graded} asked, not graded")
+        for c, st in visible
+        if st.asked_not_graded
+    ]
     seen = {i["id"] for i in out}
-    out += [item("confident_miss", c, f"confident miss on {st.confident_miss}")  # uncapped
-            for c, st in visible if getattr(st, "confident_miss", None) and c not in seen]
+    out += [
+        item("confident_miss", c, f"confident miss on {st.confident_miss}")  # uncapped
+        for c, st in visible
+        if getattr(st, "confident_miss", None) and c not in seen
+    ]
     pcs = levels.problem_concepts(vault)
     tracks = plans(vault, catalog, private, pcs)
     active = last_active(vault, catalog, events, pcs, tracks)
@@ -615,11 +775,18 @@ def today(vault, catalog, states, *, now: datetime, mode: str = "learn",
     if mode != "review":
         for p in tracks:
             on_track.update(p["links"])
-            lane = [{**item("track", s["id"], p["title"], s["title"]), "subject": p["subject"]}
-                    for s in p["steps"][:STEPS_SHOWN]]
+            lane = [
+                {**item("track", s["id"], p["title"], s["title"]), "subject": p["subject"]}
+                for s in p["steps"][:STEPS_SHOWN]
+            ]
             if len(p["steps"]) > STEPS_SHOWN:  # ideas-r2 #6: no count
-                lane.append({**item("track", None, p["title"], f"More steps are in {p['title']}"),
-                             "subject": p["subject"], "more": p["id"]})
+                lane.append(
+                    {
+                        **item("track", None, p["title"], f"More steps are in {p['title']}"),
+                        "subject": p["subject"],
+                        "more": p["id"],
+                    }
+                )
             steps += lane
 
     taken = {i["id"] for i in out + steps} | private
@@ -629,10 +796,15 @@ def today(vault, catalog, states, *, now: datetime, mode: str = "learn",
         studied = [e["day"] for e in events if _studied(e) and e.get("day")]
         last = _day(max(studied)) if studied else None
         if last and (day - last).days >= WARMUP_GAP:
-            recent = sorted((st for st in states.values() if st.last_seen and st.id not in taken),
-                            key=lambda st: (st.last_seen, st.id), reverse=True)
-            warm = [item("warmup", st.id, "Warm-up after a break")
-                    for st in recent[:min(WARMUP_MAX, cap)]]
+            recent = sorted(
+                (st for st in states.values() if st.last_seen and st.id not in taken),
+                key=lambda st: (st.last_seen, st.id),
+                reverse=True,
+            )
+            warm = [
+                item("warmup", st.id, "Warm-up after a break")
+                for st in recent[: min(WARMUP_MAX, cap)]
+            ]
             taken |= {i["id"] for i in warm}
 
     upcoming = _upcoming(vault, day)
@@ -664,14 +836,18 @@ def today(vault, catalog, states, *, now: datetime, mode: str = "learn",
     # only graded concepts; Not started / Unverified exam concepts enter through `new`
     pulled = {c for c in clock if state_of(c) in ("learning", "needs_refresh")}
     topic_ids = set(_concepts(catalog, topic)) if topic else set()
-    ranked = sorted((c for c in due | pulled if c not in taken),
-                    key=lambda c: (c not in topic_ids, -risk(c), c))
+    ranked = sorted(
+        (c for c in due | pulled if c not in taken), key=lambda c: (c not in topic_ids, -risk(c), c)
+    )
 
     ready = []
     if mode != "review":
         tested = {c for a in upcoming for c in _weights(catalog, a["tests"])}
-        ready = [e.id for e in catalog.entries.values() if e.kind == "concept"
-                 and e.id not in taken and is_ready(state_of(e.id), e, states)]
+        ready = [
+            e.id
+            for e in catalog.entries.values()
+            if e.kind == "concept" and e.id not in taken and is_ready(state_of(e.id), e, states)
+        ]
         ready.sort(key=lambda c: (c not in topic_ids, c not in on_track, c not in tested))
     room = max(cap - len(warm), 0)
     k = min(NEW_MAX, len(ready), room)  # keep 1-2 slots for new topics inside the cap
@@ -684,9 +860,12 @@ def today(vault, catalog, states, *, now: datetime, mode: str = "learn",
         nd = getattr(states.get(c), "next_due", None)
         return f"due {nd}" if nd else "Needs refresh"
 
-    shown_ids = ranked[:room - k]
-    lead = _weak_ancestor(catalog, states, shown_ids, due, taken, day.isoformat()) \
-        if room - k >= 2 else None
+    shown_ids = ranked[: room - k]
+    lead = (
+        _weak_ancestor(catalog, states, shown_ids, due, taken, day.isoformat())
+        if room - k >= 2
+        else None
+    )
     if lead:  # RR-19: the ancestor leads, inside the cap; the concept that lapsed stays
         a, c = lead
         rest = [x for x in shown_ids if x != a]
@@ -703,16 +882,18 @@ def today(vault, catalog, states, *, now: datetime, mode: str = "learn",
             for c in pcs.get(n.id, []):
                 models[c] = min(models.get(c, key), key)
 
-    refresh = [{**item("refresh", c, refresh_why(c)), **({"model": models[c][1]} if c in models
-                                                          else {})}
-               for c in shown_ids]
+    refresh = [
+        {**item("refresh", c, refresh_why(c)), **({"model": models[c][1]} if c in models else {})}
+        for c in shown_ids
+    ]
     shown = {i["id"] for i in refresh}
     new = [item("new", c, "Ready to learn") for c in ready if c not in shown][:k]
     first = []
     if lead:
         first, refresh = refresh[:1], refresh[1:]
-        first[0]["why"] = f"{first[0]['title']} first: {catalog.entries[lead[1]].title} " \
-                          "builds on it"
+        first[0]["why"] = (
+            f"{first[0]['title']} first: {catalog.entries[lead[1]].title} builds on it"
+        )
     # refreshes and plan steps by subject: a named topic's subject first, then the most
     # recently studied (a paused subject just sinks); ties, and each subject's refreshes, keep
     # the risk order; a refresh in a subject with no plan is a group of its own
@@ -729,11 +910,15 @@ def today(vault, catalog, states, *, now: datetime, mode: str = "learn",
         return out
     # tired evening: confident misses, then concepts an exam within SHORT_EXAM_DAYS tests, then
     # the normal order; one item per concept
-    soon = {c for a in upcoming if a["days"] <= SHORT_EXAM_DAYS
-            for c in _weights(catalog, a["tests"])}
+    soon = {
+        c for a in upcoming if a["days"] <= SHORT_EXAM_DAYS for c in _weights(catalog, a["tests"])
+    }
     picked, ids = [], set()
-    for n in ([n for n, i in enumerate(out) if i["kind"] == "confident_miss"]
-              + [n for n, i in enumerate(out) if i["id"] in soon] + list(range(len(out)))):
+    for n in (
+        [n for n, i in enumerate(out) if i["kind"] == "confident_miss"]
+        + [n for n, i in enumerate(out) if i["id"] in soon]
+        + list(range(len(out)))
+    ):
         key = out[n]["id"] if out[n]["id"] is not None else n  # free-text plan steps: by slot
         if key not in ids and not out[n].get("more"):  # 5 items to do, not a pointer
             ids.add(key)
@@ -742,12 +927,20 @@ def today(vault, catalog, states, *, now: datetime, mode: str = "learn",
 
 
 def leech_why(st) -> str:
-    return (f"A topic you keep forgetting: forgotten {st.lapses} times after you learned it. "
-            "Simplify or split its note.")
+    return (
+        f"A topic you keep forgetting: forgotten {st.lapses} times after you learned it. "
+        "Simplify or split its note."
+    )
 
 
-def sweep(vault, catalog, states, *, now: datetime, events: list[dict] | None = None,
-          ) -> list[dict]:
+def sweep(
+    vault,
+    catalog,
+    states,
+    *,
+    now: datetime,
+    events: list[dict] | None = None,
+) -> list[dict]:
     """A cold re-check of up to SWEEP_CAP concepts (ideas-r2 #3), as plan items.
 
     First the concepts whose only grade evidence is imported: every graded item (grade,
@@ -764,7 +957,8 @@ def sweep(vault, catalog, states, *, now: datetime, events: list[dict] | None = 
     for it in levels._items(events, levels.problem_concepts(vault)):
         if it.verdict is not None and it.concept in concepts:
             real[it.concept] = real.get(it.concept, False) or (
-                it.ev.get("source") != "imported" and it.ev.get("day") != UNKNOWN_DATE)
+                it.ev.get("source") != "imported" and it.ev.get("day") != UNKNOWN_DATE
+            )
     weight: dict[str, float] = {}
     for a in assessments(vault):
         for c, w in _weights(catalog, a["tests"]).items():
@@ -774,17 +968,32 @@ def sweep(vault, catalog, states, *, now: datetime, events: list[dict] | None = 
         x = getattr(states.get(c), "retrievability", None)
         return 0.0 if x is None else x
 
-    imported = sorted((c for c, has in real.items() if not has),
-                      key=lambda c: (-weight.get(c, 0.0), r(c), c))
-    overdue = sorted((c for c in concepts if real.get(c) and is_due(states.get(c), day)),
-                     key=lambda c: (-weight.get(c, 0.0), str(states[c].next_due or ""), c))
+    imported = sorted(
+        (c for c, has in real.items() if not has), key=lambda c: (-weight.get(c, 0.0), r(c), c)
+    )
+    overdue = sorted(
+        (c for c in concepts if real.get(c) and is_due(states.get(c), day)),
+        key=lambda c: (-weight.get(c, 0.0), str(states[c].next_due or ""), c),
+    )
     out = []
     for c in _interleave(catalog, (imported + overdue)[:SWEEP_CAP]):
         st = states.get(c)
-        why = ("Only imported evidence" if c in imported
-               else f"due {st.next_due}" if st.next_due else "Needs refresh")
-        out.append({"kind": "sweep", "id": c, "title": catalog.entries[c].title,
-                    "state": st.state if st else "not_started", "why": why})
+        why = (
+            "Only imported evidence"
+            if c in imported
+            else f"due {st.next_due}"
+            if st.next_due
+            else "Needs refresh"
+        )
+        out.append(
+            {
+                "kind": "sweep",
+                "id": c,
+                "title": catalog.entries[c].title,
+                "state": st.state if st else "not_started",
+                "why": why,
+            }
+        )
     return out
 
 
@@ -810,8 +1019,7 @@ def check_minutes(minutes, presets: tuple[int, ...] | None = None) -> int | None
     of `presets` when given)."""
     if minutes is None:
         return None
-    if isinstance(minutes, bool) or not isinstance(minutes, int) \
-            or not 1 <= minutes <= MINUTES_MAX:
+    if isinstance(minutes, bool) or not isinstance(minutes, int) or not 1 <= minutes <= MINUTES_MAX:
         raise invalid(f"minutes must be a whole number from 1 to {MINUTES_MAX}.")
     if presets and minutes not in presets:
         raise invalid(f"minutes must be one of {', '.join(map(str, presets))}.")
@@ -820,8 +1028,14 @@ def check_minutes(minutes, presets: tuple[int, ...] | None = None) -> int | None
 
 def estimate(items: list[dict]) -> int:
     """Estimated minutes for plan items (MINUTES; a 'more' pointer is no task: 0)."""
-    return sum(i["minutes"] if "minutes" in i else 0 if i.get("more")
-               else MINUTES.get(i["kind"], MINUTES["question"]) for i in items)
+    return sum(
+        i["minutes"]
+        if "minutes" in i
+        else 0
+        if i.get("more")
+        else MINUTES.get(i["kind"], MINUTES["question"])
+        for i in items
+    )
 
 
 def fit(items: list[dict], minutes: int) -> list[dict]:
@@ -840,8 +1054,9 @@ def budget_note(items: list[dict], minutes: int) -> str:
     return f"about {estimate(items)} of {minutes} min (estimate)"
 
 
-def mock_paper(vault, catalog, states, *, now: datetime,
-               minutes: int = PAPER_MINUTES) -> list[dict]:
+def mock_paper(
+    vault, catalog, states, *, now: datetime, minutes: int = PAPER_MINUTES
+) -> list[dict]:
     """A practice paper's questions for the active assistant to write, as items {kind: paper,
     id, title, state, why, anchor, minutes}, fitted to `minutes`, domains interleaved.
 
@@ -857,14 +1072,18 @@ def mock_paper(vault, catalog, states, *, now: datetime,
     private = hidden(vault, catalog)
     target, weight = None, {}
     for a in _upcoming(vault, day):
-        weight = {c: w for c, w in _weights(catalog, a["tests"]).items()
-                  if c not in private and w > 0}
+        weight = {
+            c: w for c, w in _weights(catalog, a["tests"]).items() if c not in private and w > 0
+        }
         if not a["private"] and weight:
             target = a
             break
     if target is None:
-        weight = {c: 1.0 for c, e in catalog.entries.items()
-                  if e.kind == "concept" and c in states and c not in private}
+        weight = {
+            c: 1.0
+            for c, e in catalog.entries.items()
+            if e.kind == "concept" and c in states and c not in private
+        }
 
     def recall(c):
         return levels.recall_at(states.get(c), now)
@@ -872,8 +1091,7 @@ def mock_paper(vault, catalog, states, *, now: datetime,
     def open_m(c):
         return bool(getattr(states.get(c), "open_mistakes", None))
 
-    ranked = sorted(weight, key=lambda c: (-weight[c] * (1 - recall(c) + open_m(c)),
-                                           recall(c), c))
+    ranked = sorted(weight, key=lambda c: (-weight[c] * (1 - recall(c) + open_m(c)), recall(c), c))
     problems: dict[str, list[tuple[bool, str]]] = {}
     pcs = levels.problem_concepts(vault)
     for n in read_notes(vault, "problem"):
@@ -894,19 +1112,27 @@ def mock_paper(vault, catalog, states, *, now: datetime,
         prob = next((p for _, p in sorted(problems.get(c, [])) if p not in used), None)
         used.add(prob)
         st = states.get(c)
-        why = ([f"{exam} (weight {weight[c]:g})"] if target else []) \
-            + (["open mistake"] if open_m(c) else []) \
+        why = (
+            ([f"{exam} (weight {weight[c]:g})"] if target else [])
+            + (["open mistake"] if open_m(c) else [])
             + [f"recall {recall(c):.0%}" if getattr(st, "last_review", None) else "not yet checked"]
-        items.append({"kind": "paper", "id": c, "title": catalog.entries[c].title,
-                      "state": st.state if st else "not_started", "why": " · ".join(why),
-                      "anchor": prob or resources.get(c),
-                      "minutes": MINUTES["problem" if prob else "question"]})
+        )
+        items.append(
+            {
+                "kind": "paper",
+                "id": c,
+                "title": catalog.entries[c].title,
+                "state": st.state if st else "not_started",
+                "why": " · ".join(why),
+                "anchor": prob or resources.get(c),
+                "minutes": MINUTES["problem" if prob else "question"],
+            }
+        )
     kept = {i["id"]: i for i in fit(items, minutes)}
     return [kept[c] for c in _interleave(catalog, list(kept))]
 
 
-def hidden(vault, catalog, private: set[str] | None = None, mistakes=None, snap=None
-           ) -> set[str]:
+def hidden(vault, catalog, private: set[str] | None = None, mistakes=None, snap=None) -> set[str]:
     """Ids generated views must not show: private domains, areas and concepts, and every
     catalog entry under a private domain or area (as the dashboard hides them). `private`, the
     flagged domain/area/concept ids, saves the vault walk when the caller already has them.
@@ -929,29 +1155,36 @@ def _hidden(vault, catalog, private=None, mistakes=None, snap=None) -> set[str]:
     # home's and dashboard's served vaults take no `snap`
     walk = (lambda k: vault.iter_notes(k, snap)) if snap else (lambda k: read_notes(vault, k))
     if private is None:
-        private = {n.id for k in ("domain", "area", "concept") for n in walk(k)
-                   if is_private(n)}
-    out = private | {e.id for e in catalog.entries.values() if e.parent in private
-                     or e.domain in private or any(a in private for a in e.areas)}
+        private = {n.id for k in ("domain", "area", "concept") for n in walk(k) if is_private(n)}
+    out = private | {
+        e.id
+        for e in catalog.entries.values()
+        if e.parent in private or e.domain in private or any(a in private for a in e.areas)
+    }
     if mistakes is None:
         mistakes = walk("mistake")
-    return out | {n.id for n in mistakes if access.audience_of_study(
-        _edge_targets(n.fields.get("concepts") or []), out, note_private=is_private(n))
-        is access.Audience.LOCAL}
+    return out | {
+        n.id
+        for n in mistakes
+        if access.audience_of_study(
+            _edge_targets(n.fields.get("concepts") or []), out, note_private=is_private(n)
+        )
+        is access.Audience.LOCAL
+    }
 
 
 def hidden_mistakes(mistakes: dict, hide: set[str]) -> set[str]:
     """The folded mistakes (levels.fold) a view must not name: hidden ones (`hidden`) and any
     graded under a hidden concept, even with no note linking it (OQ-22)."""
-    return {m.id for m in mistakes.values()
-            if m.id in hide or any(c in hide for c in m.concepts)}
+    return {m.id for m in mistakes.values() if m.id in hide or any(c in hide for c in m.concepts)}
 
 
 def is_due(st, day: str) -> bool:
     """Due on local day `day`: Needs refresh, or a next_due on or before it. Shared by the
     planner and keepfold_find(due)."""
-    return st is not None and (st.state == "needs_refresh"
-                               or bool(st.next_due and str(st.next_due)[:10] <= day))
+    return st is not None and (
+        st.state == "needs_refresh" or bool(st.next_due and str(st.next_due)[:10] <= day)
+    )
 
 
 def is_ready(state: str | None, concept, states: dict) -> bool:
@@ -962,11 +1195,13 @@ def is_ready(state: str | None, concept, states: dict) -> bool:
     return state in ("not_started", "unverified", "learning") and all(
         getattr(states.get(r), "state", None) == "solid"
         or getattr(states.get(r), "pass_days", 0) >= levels.SOLID_PASS_DAYS
-        for r in concept.requires)
+        for r in concept.requires
+    )
 
 
-def _weak_ancestor(catalog, states, ids: list[str], due: set[str], taken: set[str], day: str
-                   ) -> tuple[str, str] | None:
+def _weak_ancestor(
+    catalog, states, ids: list[str], due: set[str], taken: set[str], day: str
+) -> tuple[str, str] | None:
     """RR-19: (ancestor, concept) for the first due concept in `ids` with a `requires` ancestor
     (nearest first) that is due, Needs refresh or Learning, and not already listed or private
     (`taken`): a lapse often sits in what the concept builds on. One per plan."""
@@ -1000,8 +1235,11 @@ def readiness_parts(vault, catalog, states, assessment) -> dict:
     label each honestly. Hidden concepts count in none of them."""
     _, w, total = _tested(vault, catalog, assessment)
     solid = [c for c in w if getattr(states.get(c), "state", None) == "solid"]
-    return {"solid": len(solid), "total": len(w),
-            "weighted": sum(w[c] for c in solid) / total if total else None}
+    return {
+        "solid": len(solid),
+        "total": len(w),
+        "weighted": sum(w[c] for c in solid) / total if total else None,
+    }
 
 
 def recall_on_day(vault, catalog, states, assessment, now: datetime) -> float | None:
@@ -1012,8 +1250,10 @@ def recall_on_day(vault, catalog, states, assessment, now: datetime) -> float | 
     d = _day(a["date"]) if a.get("date") else None
     if not total or d is None:
         return None
-    when = max(datetime.combine(d, time(12)).astimezone(UTC),  # naive -> system zone, as fold
-               now.replace(tzinfo=UTC) if now.tzinfo is None else now)
+    when = max(
+        datetime.combine(d, time(12)).astimezone(UTC),  # naive -> system zone, as fold
+        now.replace(tzinfo=UTC) if now.tzinfo is None else now,
+    )
     # shortcut: a never-reviewed concept counts as 0, not predicted_p's 0.5 prior: there is no
     # memory to forecast, and first reviews passed only 27% (eval/learning-baseline.md); this
     # undercounts what a student knows from before Keepfold; revisit at >= 30 first-review pairs
@@ -1023,11 +1263,15 @@ def recall_on_day(vault, catalog, states, assessment, now: datetime) -> float | 
 def _tested(vault, catalog, assessment) -> tuple[dict, dict[str, float], float]:
     """(assessment dict, positive weights of its known, non-hidden concepts, their sum);
     `assessment` is an id or dict."""
-    a = assessment if isinstance(assessment, dict) else next(
-        (x for x in assessments(vault) if x["id"] == assessment), {})
+    a = (
+        assessment
+        if isinstance(assessment, dict)
+        else next((x for x in assessments(vault) if x["id"] == assessment), {})
+    )
     hide = hidden(vault, catalog)
-    w = {c: x for c, x in _weights(catalog, a.get("tests")).items()
-         if x > 0 and c not in hide}  # <=0 breaks 0..1
+    w = {
+        c: x for c, x in _weights(catalog, a.get("tests")).items() if x > 0 and c not in hide
+    }  # <=0 breaks 0..1
     return a, w, sum(w.values())
 
 
@@ -1039,13 +1283,19 @@ def week_summary(vault, catalog, *, now: datetime) -> dict:
     events = list(EventLog(vault).iter_events())
     week = [e for e in events if start.isoformat() <= str(e.get("day", "")) <= to.isoformat()]
     # live grades, and a spot-check flip's regrade as one grade on its original day (B8)
-    verdicts = [e.get("verdict") if e.get("kind") == "grade" else e["payload"].get("verdict")
-                for e in levels.placed(events)
-                if start.isoformat() <= str(e.get("day", "")) <= to.isoformat()
-                and (e.get("kind") == "grade" or isinstance(e.get("payload"), dict)
-                     and "regrade_of" in e["payload"])]
-    before, m_before = current_states(vault, cut, catalog,
-                                      [e for e in events if str(e.get("day", "")) <= cut])
+    verdicts = [
+        e.get("verdict") if e.get("kind") == "grade" else e["payload"].get("verdict")
+        for e in levels.placed(events)
+        if start.isoformat() <= str(e.get("day", "")) <= to.isoformat()
+        and (
+            e.get("kind") == "grade"
+            or isinstance(e.get("payload"), dict)
+            and "regrade_of" in e["payload"]
+        )
+    ]
+    before, m_before = current_states(
+        vault, cut, catalog, [e for e in events if str(e.get("day", "")) <= cut]
+    )
     after, m_after = current_states(vault, to.isoformat(), catalog, events)
 
     def st(states, c):
@@ -1056,30 +1306,61 @@ def week_summary(vault, catalog, *, now: datetime) -> dict:
 
     hide = hidden(vault, catalog)  # the week summary reaches MCP: no private subject in it
     hide |= hidden_mistakes(m_after, hide) | hidden_mistakes(m_before, hide)
-    changed = [{"id": c, "title": getattr(catalog.entries.get(c), "title", c),
-                "before": st(before, c), "after": st(after, c)}
-               for c in sorted(set(before) | set(after))
-               if st(before, c) != st(after, c) and c not in hide]
+    changed = [
+        {
+            "id": c,
+            "title": getattr(catalog.entries.get(c), "title", c),
+            "before": st(before, c),
+            "after": st(after, c),
+        }
+        for c in sorted(set(before) | set(after))
+        if st(before, c) != st(after, c) and c not in hide
+    ]
     return {
-        "from": start.isoformat(), "to": to.isoformat(),
-        "sessions": len({e["session"] for e in week if e.get("kind") in KINDS - {"open"}
-                         and str(e.get("session")).startswith("s_")}),
+        "from": start.isoformat(),
+        "to": to.isoformat(),
+        "sessions": len(
+            {
+                e["session"]
+                for e in week
+                if e.get("kind") in KINDS - {"open"} and str(e.get("session")).startswith("s_")
+            }
+        ),
         "grades": len(verdicts),
         "correct": verdicts.count("correct"),
         "changed": changed,
-        "mistakes_opened": sorted(m for m in m_after if status(m_after, m) == "open"
-                                  and status(m_before, m) != "open" and m not in hide),
-        "mistakes_resolved": sorted(m for m in m_after if status(m_after, m) == "resolved"
-                                    and status(m_before, m) != "resolved" and m not in hide),
-        "upcoming": [{k: a[k] for k in ("id", "company", "kind", "date", "days")}
-                     | {"readiness": readiness(vault, catalog, after, a),
-                        "recall_on_day": recall_on_day(vault, catalog, after, a, now)}
-                     for a in _upcoming(vault, to) if a["days"] <= WINDOW],
+        "mistakes_opened": sorted(
+            m
+            for m in m_after
+            if status(m_after, m) == "open" and status(m_before, m) != "open" and m not in hide
+        ),
+        "mistakes_resolved": sorted(
+            m
+            for m in m_after
+            if status(m_after, m) == "resolved"
+            and status(m_before, m) != "resolved"
+            and m not in hide
+        ),
+        "upcoming": [
+            {k: a[k] for k in ("id", "company", "kind", "date", "days")}
+            | {
+                "readiness": readiness(vault, catalog, after, a),
+                "recall_on_day": recall_on_day(vault, catalog, after, a, now),
+            }
+            for a in _upcoming(vault, to)
+            if a["days"] <= WINDOW
+        ],
     }
 
 
-def next_up(vault, catalog, states, *, now: datetime, events: list[dict] | None = None,
-            ) -> list[dict]:
+def next_up(
+    vault,
+    catalog,
+    states,
+    *,
+    now: datetime,
+    events: list[dict] | None = None,
+) -> list[dict]:
     """What to do next, by subject: the home page's "Next up".
 
     today()'s learn plan (private subjects already left out) grouped by subject, the most
@@ -1101,11 +1382,23 @@ def next_up(vault, catalog, states, *, now: datetime, events: list[dict] | None 
     for i in items:
         groups.setdefault(i["subject"], []).append(i)
     order = _by_recency([s for s in groups if s is not None], last) + (
-        [None] if None in groups else [])
-    return [{"subject": s,
-             "title": (catalog.entries[s].title if s in catalog.entries
-                       else names.get(s, s) if s else "Other"),
-             "last_day": last.get(s, {}).get("day"), "items": groups[s]} for s in order]
+        [None] if None in groups else []
+    )
+    return [
+        {
+            "subject": s,
+            "title": (
+                catalog.entries[s].title
+                if s in catalog.entries
+                else names.get(s, s)
+                if s
+                else "Other"
+            ),
+            "last_day": last.get(s, {}).get("day"),
+            "items": groups[s],
+        }
+        for s in order
+    ]
 
 
 def assessments(vault) -> list[dict]:
@@ -1115,8 +1408,15 @@ def assessments(vault) -> list[dict]:
     for note in vault.iter_notes("assessment"):
         f = note.fields
         tests = f.get("tests")
-        out.append({"id": note.id, **{k: str(f[k]) if f.get(k) is not None else None
-                                      for k in ("company", "kind", "date", "outcome", "title")},
-                    "tests": dict(tests) if isinstance(tests, dict) else {},
-                    "private": is_private(note)})
+        out.append(
+            {
+                "id": note.id,
+                **{
+                    k: str(f[k]) if f.get(k) is not None else None
+                    for k in ("company", "kind", "date", "outcome", "title")
+                },
+                "tests": dict(tests) if isinstance(tests, dict) else {},
+                "private": is_private(note),
+            }
+        )
     return sorted(out, key=lambda a: (a["date"] is None, a["date"] or "", a["id"]))

@@ -33,9 +33,17 @@ def unzip(tag: str, dest: Path) -> Path:
 def future_vault(tmp_path) -> Path:
     """A current (v0.7.0 layout) vault whose .keepfold/format.json says format 99."""
     root = unzip("v0.7.0", tmp_path / "vault")
-    (root / vault_format.STAMP).write_text(json.dumps(
-        {"format": 99, "vault_id": "01FUTURE0000000000000000000", "created_by": "99.0.0",
-         "dirs": {"resource": ["archive/chats"]}}), encoding="utf-8")
+    (root / vault_format.STAMP).write_text(
+        json.dumps(
+            {
+                "format": 99,
+                "vault_id": "01FUTURE0000000000000000000",
+                "created_by": "99.0.0",
+                "dirs": {"resource": ["archive/chats"]},
+            }
+        ),
+        encoding="utf-8",
+    )
     return root
 
 

@@ -59,7 +59,7 @@ class Conn:
             self.s.settimeout(timeout)
             self.s.sendall(proto.line(op))
             got = json.loads(self.f.readline(ANSWER_MAX))
-        except (OSError, ValueError):
+        except OSError, ValueError:
             return None
         return got if isinstance(got, dict) else None
 
@@ -81,13 +81,13 @@ def _open(port: int, key: bytes, v: int) -> Conn | None:
     """Connect and pass the mutual challenge; None for a refused port, a stranger, another key."""
     try:
         s = socket.create_connection((HOST, port), timeout=CONNECT_S)
-    except (OSError, OverflowError):
+    except OSError, OverflowError:
         return None
     f = s.makefile("rb")
     try:
         s.settimeout(HELLO_S)
         ok = proto.client_handshake(s, f, key, v)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    except OSError, ValueError, KeyError, TypeError, AttributeError:
         ok = None
     if ok is None:
         Conn(s, f, {}).close()
@@ -102,7 +102,7 @@ def _brain(files: proto.BrainPaths) -> tuple[int, bytes] | None:
         if found.get("v") != proto.V or not pids.alive(int(found["pid"])):
             return None
         return int(found["port"]), files.key.read_bytes()
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    except OSError, ValueError, KeyError, TypeError, AttributeError:
         return None
 
 
@@ -135,8 +135,12 @@ def _spawn(vault: Path) -> None:
     import subprocess
 
     cmd = [sys.executable, "-m", "keepfold", "brain", "--vault", str(vault)]
-    quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL,
-             "stderr": subprocess.DEVNULL, "close_fds": True}
+    quiet = {
+        "stdin": subprocess.DEVNULL,
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.DEVNULL,
+        "close_fds": True,
+    }
     if os.name != "nt":
         subprocess.Popen(cmd, start_new_session=True, **quiet)
         return
@@ -176,18 +180,16 @@ def _candidates() -> list[tuple[int, bytes, int]]:
     out = []
     try:
         for js in sorted((_home() / "brains").glob("*.json")):
-            if got := _brain(proto.BrainPaths(js.with_suffix(".lock"), js.with_suffix(".key"),
-                                              js)):
+            if got := _brain(proto.BrainPaths(js.with_suffix(".lock"), js.with_suffix(".key"), js)):
                 out.append((*got, proto.V))
     except OSError:
         pass
     try:
         found = json.loads((_home() / "brain.json").read_text(encoding="utf-8"))
         key = json.loads((_home() / "app.json").read_text(encoding="utf-8"))["token"].encode()
-        if found.get("hook") is True and V in found.get("v", ()) and pids.alive(
-                int(found["pid"])):
+        if found.get("hook") is True and V in found.get("v", ()) and pids.alive(int(found["pid"])):
             out.append((int(found["port"]), key, V))
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    except OSError, ValueError, KeyError, TypeError, AttributeError:
         pass
     return out
 
@@ -200,7 +202,7 @@ def _ask(c: Conn, op: bytes) -> str | None | object:
             c.s.settimeout(BUDGET_MS / 1000 + SLACK_S)
             c.s.sendall(op)
             got = json.loads(c.f.readline(ANSWER_MAX))
-        except (OSError, ValueError):
+        except OSError, ValueError:
             return ""
     if isinstance(got, dict) and got.get("ok") is True and isinstance(got.get("out"), str):
         return got["out"]
@@ -218,9 +220,17 @@ def prime(raw: str, client: str = "claude-code") -> str | None:
     except OSError:  # the folder was removed under the AI app
         cwd = None
     vault_env = os.environ.get("KEEPFOLD_VAULT")
-    op = proto.line({"op": "prime", "client": client, "raw": raw, "cwd": cwd,
-                     "project": os.environ.get("CLAUDE_PROJECT_DIR"), "vault_env": vault_env,
-                     "budget_ms": BUDGET_MS})
+    op = proto.line(
+        {
+            "op": "prime",
+            "client": client,
+            "raw": raw,
+            "cwd": cwd,
+            "project": os.environ.get("CLAUDE_PROJECT_DIR"),
+            "vault_env": vault_env,
+            "budget_ms": BUDGET_MS,
+        }
+    )
     if len(op) > OP_MAX:
         return _cold()
     # shortcut: the hook never starts a brain (R71 Q6): it cannot name the configured vault

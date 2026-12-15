@@ -21,9 +21,12 @@ SECRET = "zanzibarquux"
 
 
 def _chat(root, id, words, private=False):
-    note(root, f"resources/{id}.md",
-         f'title: "{id}"\nkind: "resource"\n' + ("private: true\n" if private else ""),
-         f"# {id}\n\nTimeline: · Source: Claude · Date: 2026-11-10\n\n**Me:** {words}\n")
+    note(
+        root,
+        f"resources/{id}.md",
+        f'title: "{id}"\nkind: "resource"\n' + ("private: true\n" if private else ""),
+        f"# {id}\n\nTimeline: · Source: Claude · Date: 2026-11-10\n\n**Me:** {words}\n",
+    )
 
 
 @pytest.fixture
@@ -33,10 +36,13 @@ def chats(root_committed):
     r = root_committed
     _chat(r, "chat-cars", "automobile engines and car motor")
     _chat(r, "chat-diary", f"my {SECRET} diary", private=True)
-    note(r, "resources/chat-ledger.md", 'title: "Ledger"\nkind: "resource"\n',
-         "# Ledger\n\nNo timeline line any more.\n")
-    chat_import._event(EventLog(Vault(r)), {}, "claude-code", "p/x", "Ledger", "chat-ledger",
-                       "h")
+    note(
+        r,
+        "resources/chat-ledger.md",
+        'title: "Ledger"\nkind: "resource"\n',
+        "# Ledger\n\nNo timeline line any more.\n",
+    )
+    chat_import._event(EventLog(Vault(r)), {}, "claude-code", "p/x", "Ledger", "chat-ledger", "h")
     note(r, "resources/book.md", 'title: "Book"\nkind: "resource"\n', "# Book\n\nA book.\n")
     note(r, "notes/trip.md", 'title: "Trip"\nkind: "note"\n', "# Trip\n\nSee [[chat-cars]].\n")
     git(r, "add", "-A")
@@ -82,6 +88,7 @@ def test_there_and_back_with_git_and_links(chats):
     assert chat_archive.folder() is None and chat_archive.auto(v) is None  # stays off
 
     from keepfold.cli import app
+
     out = CliRunner().invoke(app, ["chats", "archive", "--vault", str(chats)])
     assert out.exit_code == 0, out.output
     assert "Moved 3 chat pages from resources/ to archive/chats/." in out.output
@@ -95,8 +102,7 @@ def test_a_page_already_in_the_other_folder_is_kept(chats):
     assert r["kept"] == ["chat-cars"] and (chats / "resources/chat-cars.md").is_file()
 
 
-def test_find_and_recall_hit_an_archived_chat_and_a_private_one_stays_hidden(chats,
-                                                                             monkeypatch):
+def test_find_and_recall_hit_an_archived_chat_and_a_private_one_stays_hidden(chats, monkeypatch):
     chat_archive.move(Vault(chats))
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
     c = Keepfold(Vault(chats))
@@ -115,15 +121,15 @@ def test_find_and_recall_hit_an_archived_chat_and_a_private_one_stays_hidden(cha
     run(chats, body)
     assert got[2]["error"] == "unknown_id"
     for out in got[:2]:
-        assert "chat-diary" not in json.dumps(out) and SECRET not in json.dumps(out[
-            "hits"]), out
+        assert "chat-diary" not in json.dumps(out) and SECRET not in json.dumps(out["hits"]), out
 
 
 def test_the_commit_never_adds_an_archive_file(chats):
     (chats / ".gitignore").write_bytes(b".keepfold/*\n")  # even with the line missing
     v = Vault(chats)
-    v.create_note("resource", "chat-new", {"title": "New", "kind": "resource"}, "# New",
-                  folder=CHAT_ARCHIVE)
+    v.create_note(
+        "resource", "chat-new", {"title": "New", "kind": "resource"}, "# New", folder=CHAT_ARCHIVE
+    )
     v.create_note("note", "plain", {"title": "Plain", "kind": "note"}, "# Plain")
     assert session._commit(v, "keepfold: test", v.wrote_since(0))
     tracked = git(chats, "ls-files").splitlines()
@@ -132,6 +138,7 @@ def test_the_commit_never_adds_an_archive_file(chats):
 
 def test_init_and_doctor_for_the_gitignore_line(tmp_path, root_committed):
     from keepfold.cli import _init
+
     _init(tmp_path / "new")
     assert "archive/chats/" in (tmp_path / "new/.gitignore").read_text("utf-8").splitlines()
 

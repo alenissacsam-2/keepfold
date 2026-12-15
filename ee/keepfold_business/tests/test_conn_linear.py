@@ -44,8 +44,10 @@ CID = "ln"
 T0 = "2026-12-08T12:00:00Z"
 CLIENT, SECRET = "client-FIXTURE", "secret-FIXTURE-0001"
 CRED = json.dumps({"client_id": CLIENT, "client_secret": SECRET}).encode()
-UID = {n: f"a0000000-0000-4000-8000-00000000000{i}" for i, n in enumerate(
-    ("alice", "bob", "zed", "carl", "gone", "nomail", "guest7"), 1)}
+UID = {
+    n: f"a0000000-0000-4000-8000-00000000000{i}"
+    for i, n in enumerate(("alice", "bob", "zed", "carl", "gone", "nomail", "guest7"), 1)
+}
 ENG, SEC, OPS, OLD = (f"7e000000-0000-4000-8000-00000000000{i}" for i in (1, 2, 3, 4))
 ISS = {i: f"1550e000-0000-4000-8000-00000000000{i}" for i in range(1, 6)}
 K = {i: f"issue:{v}" for i, v in ISS.items()}  # 1 release, 2 lunch, 3 budget (SEC), 4 deploy (OPS)
@@ -82,11 +84,22 @@ class FakeLinear:
     def revoke(self) -> None:
         self.valid.clear()
 
-    def __call__(self, url, *, hosts, method="GET", headers=None, body=None, max_bytes=0,
-                 zero_egress=True, private=None):
+    def __call__(
+        self,
+        url,
+        *,
+        hosts,
+        method="GET",
+        headers=None,
+        body=None,
+        max_bytes=0,
+        zero_egress=True,
+        private=None,
+    ):
         u = urlsplit(url)
-        assert u.scheme == "https" and u.hostname == "api.linear.app" and hosts == (
-            "api.linear.app",), url
+        assert (
+            u.scheme == "https" and u.hostname == "api.linear.app" and hosts == ("api.linear.app",)
+        ), url
         assert method == "POST" and body is not None, url
         h = {k.lower(): v for k, v in (headers or {}).items()}
         if u.path == "/oauth/token":
@@ -96,7 +109,7 @@ class FakeLinear:
         op = re.match(r"query (\w+)", req["query"])[1]
         self.calls.append((self.clock(), op, h))
         assert h["content-type"] == "application/json"
-        if h.get("authorization", "")[len("Bearer "):] not in self.valid:
+        if h.get("authorization", "")[len("Bearer ") :] not in self.valid:
             return 401, {}, b'{"errors":[{"extensions":{"code":"AUTHENTICATION_ERROR"}}]}'
         if op in self.status:
             return self.status[op][0], {}, self.status[op][1]
@@ -106,8 +119,12 @@ class FakeLinear:
 
     def token(self, h, form):
         assert h["content-type"] == "application/x-www-form-urlencoded" and "authorization" not in h
-        assert form == {"grant_type": "client_credentials", "scope": "read", "client_id": CLIENT,
-                        "client_secret": SECRET}, form.keys()
+        assert form == {
+            "grant_type": "client_credentials",
+            "scope": "read",
+            "client_id": CLIENT,
+            "client_secret": SECRET,
+        }, form.keys()
         self.calls.append((self.clock(), "token", h))
         if "token" in self.status:
             return self.status["token"][0], {}, self.status["token"][1]
@@ -124,8 +141,10 @@ class FakeLinear:
         off = int(v.get("after") or 0)
         n = min(v.get("first", first), first)
         more = len(rows) > off + n
-        return {"pageInfo": {"hasNextPage": more, "endCursor": str(off + n) if more else None},
-                "nodes": rows[off:off + n]}
+        return {
+            "pageInfo": {"hasNextPage": more, "endCursor": str(off + n) if more else None},
+            "nodes": rows[off : off + n],
+        }
 
     def answer(self, op, req):
         v, q = req["variables"], req["query"]
@@ -137,16 +156,23 @@ class FakeLinear:
             rows = self.members.get(v["id"])
             return {"data": {"team": None if rows is None else {"members": self.page(rows, v)}}}
         if op == "Issue":
-            it = next((i for i in self.issues if i["id"] == v["id"]
-                       and i["id"] not in self.hard_deleted), None)
+            it = next(
+                (i for i in self.issues if i["id"] == v["id"] and i["id"] not in self.hard_deleted),
+                None,
+            )
             if it is None:
-                return {"errors": [{"message": "Entity not found: Issue - Could not find "
-                                               "referenced Issue."}], "data": None}
+                return {
+                    "errors": [
+                        {"message": "Entity not found: Issue - Could not find referenced Issue."}
+                    ],
+                    "data": None,
+                }
             return {"data": {"issue": it}}
         live = [i for i in self.issues if i["id"] not in self.hard_deleted]
         if op == "Keys":
-            rows = [{"id": i["id"]} for i in live
-                    if i["team"]["id"] == v["id"] and not i["archivedAt"]]
+            rows = [
+                {"id": i["id"]} for i in live if i["team"]["id"] == v["id"] and not i["archivedAt"]
+            ]
             return {"data": {"issues": self.page(rows, v)}}
         assert op == "Issues" and "includeArchived:true" in q and "orderBy:updatedAt" in q
         rows = sorted(live, key=lambda i: i["updatedAt"], reverse=True)  # Linear: newest first
@@ -164,9 +190,13 @@ class Direct:
         self.fake, self.auth, self.run = fake, auth or {}, SimpleNamespace(clock=fake.clock)
 
     def __call__(self, url, *, method="GET", headers=None, body=None, auth=True):
-        s, h, raw = self.fake(url, hosts=("api.linear.app",), method=method,
-                              headers={**(headers or {}), **(self.auth if auth else {})},
-                              body=body)
+        s, h, raw = self.fake(
+            url,
+            hosts=("api.linear.app",),
+            method=method,
+            headers={**(headers or {}), **(self.auth if auth else {})},
+            body=body,
+        )
         if s == 429 or conn_linear.limited(s, raw):
             raise RateLimited(self.fake.clock() + timedelta(seconds=60))
         if s in (404, 410):
@@ -186,9 +216,11 @@ def _clean(monkeypatch):
 
     def sleep(*a):  # a connector or the job never sleeps
         import sys
+
         if sys._getframe(1).f_globals["__name__"].startswith("keepfold_business.conn"):
             raise AssertionError("sleep")
         real(*a)
+
     monkeypatch.setattr(time, "sleep", sleep)
     creds = conn_kit.use_fake_creds()
     yield creds
@@ -220,12 +252,19 @@ def round_(c, http, cursor=None, limit=50, calls=40):
 
 # ---- config and registration ---------------------------------------------------------------------
 
+
 def test_config_has_no_own_keys_and_reconciles_hourly_by_default():
     assert conn.check_config("linear", {}) == {"reconcile_every_minutes": 60}
     assert conn.check_config("linear", {"reconcile_every_minutes": 120, "in_prime": True}) == {
-        "reconcile_every_minutes": 120, "in_prime": True}
-    for bad in ({"host": "api.linear.app"}, {"typo": 1}, {"reconcile_every_minutes": 59},
-                {"reconcile_every_minutes": 0}):
+        "reconcile_every_minutes": 120,
+        "in_prime": True,
+    }
+    for bad in (
+        {"host": "api.linear.app"},
+        {"typo": 1},
+        {"reconcile_every_minutes": 59},
+        {"reconcile_every_minutes": 0},
+    ):
         with pytest.raises(ValueError):
             conn.check_config("linear", bad)
 
@@ -241,10 +280,21 @@ def test_the_kind_is_registered_unverified_and_names_one_host(ln):
 
 # ---- credential and token ------------------------------------------------------------------------
 
-@pytest.mark.parametrize("bad", [
-    b"lin_api_PERSONALKEY0123456789", b"", b"{}", b"[]", b'{"client_id": "x"}',
-    b'{"client_id": "x", "client_secret": 5}', b'{"client_id": "", "client_secret": "y"}',
-    b'{"client_id": "x", "client_secret": "y", "api_key": "z"}', b"\xff\xfe"])
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        b"lin_api_PERSONALKEY0123456789",
+        b"",
+        b"{}",
+        b"[]",
+        b'{"client_id": "x"}',
+        b'{"client_id": "x", "client_secret": 5}',
+        b'{"client_id": "", "client_secret": "y"}',
+        b'{"client_id": "x", "client_secret": "y", "api_key": "z"}',
+        b"\xff\xfe",
+    ],
+)
 def test_a_personal_key_or_anything_but_the_app_json_is_refused_before_any_request(bad):
     fake = FakeLinear(conn_kit.Clock(T0))
     with pytest.raises(Denied) as e:
@@ -279,8 +329,16 @@ def test_a_short_expires_in_wins_and_a_refusal_drops_the_token(ln):
     assert make().auth(CRED, Direct(fake))["Authorization"].endswith("_4")
 
 
-@pytest.mark.parametrize("answer", [b"{}", b'{"access_token": ""}', b'{"access_token": "a b"}',
-                                    b'{"access_token": 5}', b"not json"])
+@pytest.mark.parametrize(
+    "answer",
+    [
+        b"{}",
+        b'{"access_token": ""}',
+        b'{"access_token": "a b"}',
+        b'{"access_token": 5}',
+        b"not json",
+    ],
+)
 def test_a_bad_token_answer_is_a_reason_word(answer):
     fake = FakeLinear(conn_kit.Clock(T0))
     fake.status["token"] = (200, answer)
@@ -290,6 +348,7 @@ def test_a_bad_token_answer_is_a_reason_word(answer):
 
 
 # ---- scopes and who may read ---------------------------------------------------------------------
+
 
 def test_scopes_are_the_live_teams_and_never_public(ln):
     c, _, http = ln
@@ -360,8 +419,11 @@ def test_a_members_answer_that_cannot_be_read_whole_raises_never_a_part(ln):
 def test_a_graphql_errors_answer_never_writes_a_partial_acl(ln):
     c, fake, http = ln
     fake.errors["Teams"] = [{"message": "partial", "extensions": {"code": "INTERNAL"}}]
-    for fn in (lambda x: x.scopes(http), lambda x: x.acl(http, f"team:{SEC}", None),
-               lambda x: x.members(http)):
+    for fn in (
+        lambda x: x.scopes(http),
+        lambda x: x.acl(http, f"team:{SEC}", None),
+        lambda x: x.members(http),
+    ):
         with pytest.raises(SyncError) as e:
             fn(make())
         assert e.value.reason == "graphql_error"
@@ -369,12 +431,17 @@ def test_a_graphql_errors_answer_never_writes_a_partial_acl(ln):
 
 # ---- changes -------------------------------------------------------------------------------------
 
+
 def test_changes_carry_issue_text_with_comments_and_archived_is_a_delete(ln):
     c, _, http = ln
     got, cursor, _ = round_(c, http)
     assert {x.key: (x.scope, x.deleted) for x in got} == {
-        K[1]: (f"team:{ENG}", False), K[2]: (f"team:{ENG}", False), K[3]: (f"team:{SEC}", False),
-        K[4]: (f"team:{OPS}", False), K[5]: (f"team:{ENG}", True)}
+        K[1]: (f"team:{ENG}", False),
+        K[2]: (f"team:{ENG}", False),
+        K[3]: (f"team:{SEC}", False),
+        K[4]: (f"team:{OPS}", False),
+        K[5]: (f"team:{ENG}", True),
+    }
     assert all(conn.KEY_RE.fullmatch(x.key) for x in got)
     one = c.text(http, K[1])
     assert one.scope == f"team:{ENG}" and one.title == "Release plan for the quarter"
@@ -393,15 +460,21 @@ def test_the_watermark_moves_only_when_a_round_ends_and_gte_keeps_the_newest(ln)
     fake.issues[0]["updatedAt"] = "2026-12-06T09:00:00.000Z"
     got3, cursor3, _ = round_(make(), http, cursor2)
     assert {x.key for x in got3} == {K[1], K[5]} and json.loads(cursor3) == {
-        "s": "2026-12-06T09:00:00.000Z"}
+        "s": "2026-12-06T09:00:00.000Z"
+    }
 
 
 def test_a_long_round_pages_and_a_cut_round_restarts_from_the_same_watermark(ln):
     c, fake, http = ln
     base = fake.issues[0]
-    fake.issues = [dict(base, id=f"1550e000-0000-4000-8000-{i:012}",
-                        updatedAt=f"2026-12-01T10:{i // 60:02}:{i % 60:02}.000Z")
-                   for i in range(1, 61)]
+    fake.issues = [
+        dict(
+            base,
+            id=f"1550e000-0000-4000-8000-{i:012}",
+            updatedAt=f"2026-12-01T10:{i // 60:02}:{i % 60:02}.000Z",
+        )
+        for i in range(1, 61)
+    ]
     c1 = make()
     got, cursor, more = c1.changes(http, None, 50)
     assert len(got) == 25 and more  # a page is 25 issues: each carries up to 50 comments
@@ -446,9 +519,13 @@ def test_keys_lists_live_issues_of_one_team_and_a_failed_listing_raises(ln):
 
 def test_identities_are_emails_of_active_non_guest_people(ln):
     c, _, http = ln
-    assert sorted(c.identities(http)) == sorted([
-        (UID["alice"], "email", "alice@acme.test"), (UID["bob"], "email", "bob@acme.test"),
-        (UID["carl"], "email", "carl@other.test")])
+    assert sorted(c.identities(http)) == sorted(
+        [
+            (UID["alice"], "email", "alice@acme.test"),
+            (UID["bob"], "email", "bob@acme.test"),
+            (UID["carl"], "email", "carl@other.test"),
+        ]
+    )
 
 
 def test_the_rate_limit_word_in_a_body_is_a_limit_and_issue_text_is_not():
@@ -462,6 +539,7 @@ def test_the_rate_limit_word_in_a_body_is_a_limit_and_issue_text_is_not():
 
 # ---- end to end through the sync job -------------------------------------------------------------
 
+
 class World:
     """`conn_sync.sync_all` with the fake Linear as `fetch`, a fake clock and a fake credential."""
 
@@ -473,8 +551,9 @@ class World:
         credstore.put(conn.cred_name(CID), CRED)
 
     def sync(self, **kw):
-        return conn_sync.sync_all(self.root, clock=self.clock, rng=lambda: 1.0, fetch=self.fake,
-                                  **kw).get(CID)
+        return conn_sync.sync_all(
+            self.root, clock=self.clock, rng=lambda: 1.0, fetch=self.fake, **kw
+        ).get(CID)
 
     def reader(self):
         return ConnStore.reader(self.root, CID, "linear", self.clock)
@@ -483,8 +562,11 @@ class World:
         s = self.reader()
         try:
             mine = {U[who]} if who in U else set()
-            return {s.key_of(h["iid"]) for w in WORDS
-                    for h in s.search(mine, w, stale_after=timedelta(hours=1), limit=200)}
+            return {
+                s.key_of(h["iid"])
+                for w in WORDS
+                for h in s.search(mine, w, stale_after=timedelta(hours=1), limit=200)
+            }
         finally:
             s.close()
 
@@ -533,8 +615,7 @@ def test_a_member_removed_upstream_loses_read_at_the_next_closure_refresh(world)
     world.clock.advance(minutes=11)
     world.settle(2)
     assert K[3] not in world.visible("alice") and K[1] in world.visible("alice")
-    world.fake.members[ENG] = [m for m in world.fake.members[ENG]
-                               if m["id"] != UID["zed"]]
+    world.fake.members[ENG] = [m for m in world.fake.members[ENG] if m["id"] != UID["zed"]]
     world.clock.advance(minutes=11)
     world.settle(2)
     assert world.visible("zed") == set()
@@ -628,7 +709,8 @@ def test_the_token_is_fetched_once_for_many_turns(world):
 
 
 def test_no_secret_no_token_and_no_linear_text_reaches_a_file_a_log_or_the_audit_chain(
-        world, caplog):
+    world, caplog
+):
     caplog.set_level(logging.DEBUG)
     leak = f"upstream said {SECRET} lin_oauth_FIXTURE_1 {K[3]}"
     world.fake.errors["TeamMembers"] = [{"message": leak}]
@@ -638,9 +720,14 @@ def test_no_secret_no_token_and_no_linear_text_reaches_a_file_a_log_or_the_audit
     world.fake.errors["Teams"] = [{"message": leak}]
     world.clock.advance(minutes=11)
     r2 = world.sync()
-    blobs = b"".join(p.read_bytes() for p in Path(world.root).rglob("*")
-                     if p.is_file() and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
-                     and "-wal" not in p.name and "-shm" not in p.name)
+    blobs = b"".join(
+        p.read_bytes()
+        for p in Path(world.root).rglob("*")
+        if p.is_file()
+        and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
+        and "-wal" not in p.name
+        and "-shm" not in p.name
+    )
     logs = caplog.text + repr(r) + repr(r2)
     assert SECRET.encode() not in blobs and CLIENT.encode() not in blobs
     assert b"lin_oauth_FIXTURE" not in blobs and b"upstream said" not in blobs
@@ -649,6 +736,7 @@ def test_no_secret_no_token_and_no_linear_text_reaches_a_file_a_log_or_the_audit
 
 
 # ---- identity: L4, an unverified email needs a team domain ---------------------------------------
+
 
 def test_an_email_outside_the_team_domains_grants_nobody(team_root):
     w = World(team_root)
@@ -682,6 +770,7 @@ def test_a_guest_or_an_inactive_user_never_maps_even_in_a_team_domain(team_root)
 
 # ---- the member surfaces: find and read, as paired askers ----------------------------------------
 
+
 @pytest.fixture
 def gate(team_root, team_cfg, https_app, monkeypatch):
     monkeypatch.setattr(web_auth, "limiter", local_auth.Limiter(limit=10_000))
@@ -710,8 +799,10 @@ def ref_of(world, key) -> str:
 
 def test_a_private_team_issue_is_found_and_read_by_its_members_only(gate):
     w, world = gate
-    titles = {who: {h["title"] for h in run(w, who, federate.find, "budget")}
-              for who in ("a", "b", "admin")}
+    titles = {
+        who: {h["title"] for h in run(w, who, federate.find, "budget")}
+        for who in ("a", "b", "admin")
+    }
     assert titles["a"] == {"Budget cuts for next year"}
     assert titles["b"] == set() == titles["admin"]
     secret = ref_of(world, K[3])
@@ -735,7 +826,8 @@ def test_a_restricted_team_issue_is_bobs_and_not_alices_and_a_public_one_is_both
     assert run(w, "a", federate.find, "deploy") == []
     for who in ("a", "b"):
         assert {h["title"] for h in run(w, who, federate.find, "release")} == {
-            "Release plan for the quarter"}
+            "Release plan for the quarter"
+        }
     assert run(w, "admin", federate.find, "release") == []  # a Keepfold admin: mapped to nobody
 
 

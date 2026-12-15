@@ -37,8 +37,12 @@ def rows(path: Path):
 
 
 def test_pages_exist():
-    assert {p.name for p in PAGES} >= {"README.md", "ai-caiq.md", "controls.md",
-                                         "shared-responsibility.md"}
+    assert {p.name for p in PAGES} >= {
+        "README.md",
+        "ai-caiq.md",
+        "controls.md",
+        "shared-responsibility.md",
+    }
 
 
 @pytest.mark.parametrize("page", PAGES, ids=lambda p: p.name)

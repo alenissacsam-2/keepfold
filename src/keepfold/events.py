@@ -41,27 +41,69 @@ from keepfold.vault import (
 log = logging.getLogger(__name__)
 
 SOURCES = {"tutor", "self", "external", "imported", "run", "safety_net", "night"}
-KINDS = {"ask", "grade", "log", "taught", "void", "remap", "resume", "close", "open",
-         "change", "redact"}  # redact: the forget ledger (keepfold.tombstone), never a client's
-MODES = {"home", "learn", "short", "review", "log", "about", "week", "ambient", "capture",
-         "reflect",
-         "project", "save", "history", "sweep", "mock",
-         "tidy",  # tidy: the app's sweep of about-me lines (Keepfold.tidy), never a study mode
-         "harvest"}  # harvest: facts from imported chats saved as guesses (fact_harvest)
-STUDY_MODES = frozenset({"home", "learn", "short", "review", "log", "reflect",
-                         "sweep"})  # not ambient
+KINDS = {
+    "ask",
+    "grade",
+    "log",
+    "taught",
+    "void",
+    "remap",
+    "resume",
+    "close",
+    "open",
+    "change",
+    "redact",
+}  # redact: the forget ledger (keepfold.tombstone), never a client's
+MODES = {
+    "home",
+    "learn",
+    "short",
+    "review",
+    "log",
+    "about",
+    "week",
+    "ambient",
+    "capture",
+    "reflect",
+    "project",
+    "save",
+    "history",
+    "sweep",
+    "mock",
+    "tidy",  # tidy: the app's sweep of about-me lines (Keepfold.tidy), never a study mode
+    "harvest",
+}  # harvest: facts from imported chats saved as guesses (fact_harvest)
+STUDY_MODES = frozenset(
+    {"home", "learn", "short", "review", "log", "reflect", "sweep"}
+)  # not ambient
 
 _ID = ID_RE.pattern[1:-1]
 OBJECT_RE = re.compile(
-    rf"^(concept|problem|assessment|application|mistake|inbox|area|domain):{_ID}$")
+    rf"^(concept|problem|assessment|application|mistake|inbox|area|domain):{_ID}$"
+)
 SESSION_RE = re.compile(r"^(s_[0-9A-HJKMNP-TV-Z]{26}|cli|import|redact)$")
 
-SERVER_FIELDS = {"id", "key", "ts", "day", "session", "kind", "mode", "source",
-                 "predicted_p", "grader", "schema"}
+SERVER_FIELDS = {
+    "id",
+    "key",
+    "ts",
+    "day",
+    "session",
+    "kind",
+    "mode",
+    "source",
+    "predicted_p",
+    "grader",
+    "schema",
+}
 TEXT_LIMIT = 2000
-TEXT_LIMITS = {"question": TEXT_LIMIT, "answer_key": TEXT_LIMIT, "learner_answer": TEXT_LIMIT,
-               "ref": 300,
-               "summary": 600}
+TEXT_LIMITS = {
+    "question": TEXT_LIMIT,
+    "answer_key": TEXT_LIMIT,
+    "learner_answer": TEXT_LIMIT,
+    "ref": 300,
+    "summary": 600,
+}
 FIELD_ENUMS = {
     "item_type": {"recall", "application", "transfer"},
     "verdict": {"correct", "partial", "wrong"},
@@ -69,8 +111,13 @@ FIELD_ENUMS = {
 }
 INT_RANGES = {"confidence": (1, 4), "hints": (0, 3)}
 ID_LISTS = {"mistakes", "targets_mistakes"}
-CLIENT_FIELDS = (set(TEXT_LIMITS) | set(FIELD_ENUMS) | set(INT_RANGES) | ID_LISTS
-                 | {"object", "problem", "also", "payload"})
+CLIENT_FIELDS = (
+    set(TEXT_LIMITS)
+    | set(FIELD_ENUMS)
+    | set(INT_RANGES)
+    | ID_LISTS
+    | {"object", "problem", "also", "payload"}
+)
 DAY_ROLLOVER = timedelta(hours=4)
 
 
@@ -125,8 +172,11 @@ def _check_text(name: str, value, limit: int) -> None:
 def _what(event: dict) -> tuple:
     """What an event records, for telling a retry from a different call with the same key."""
     payload = event.get("payload")
-    return (event.get("kind"), event.get("object"),
-            payload.get("kind") if isinstance(payload, dict) else None)
+    return (
+        event.get("kind"),
+        event.get("object"),
+        payload.get("kind") if isinstance(payload, dict) else None,
+    )
 
 
 def _check_fields(fields: dict) -> None:
@@ -136,8 +186,9 @@ def _check_fields(fields: dict) -> None:
         if name in SERVER_FIELDS:
             raise invalid(f"'{name}' is filled by the server; leave it out.")
         if name not in CLIENT_FIELDS:
-            raise invalid(f"Unknown event field '{name}'; allowed: "
-                          f"{', '.join(sorted(CLIENT_FIELDS))}.")
+            raise invalid(
+                f"Unknown event field '{name}'; allowed: {', '.join(sorted(CLIENT_FIELDS))}."
+            )
         if name in TEXT_LIMITS:
             _check_text(name, value, TEXT_LIMITS[name])
         elif name in FIELD_ENUMS:
@@ -152,20 +203,21 @@ def _check_fields(fields: dict) -> None:
                 raise invalid(f"{name} must look like concept:<id>, problem:<id> or inbox:<slug>.")
         elif name == "also":
             if not isinstance(value, list) or not all(
-                    isinstance(v, str) and OBJECT_RE.fullmatch(v) for v in value):
-                raise invalid("also must be a list like [\"concept:<id>\"].")
+                isinstance(v, str) and OBJECT_RE.fullmatch(v) for v in value
+            ):
+                raise invalid('also must be a list like ["concept:<id>"].')
         elif name in ID_LISTS:
             if not isinstance(value, list) or not all(
-                    isinstance(v, str) and ID_RE.fullmatch(v) for v in value):
+                isinstance(v, str) and ID_RE.fullmatch(v) for v in value
+            ):
                 raise invalid(f"{name} must be a list of mistake ids.")
         elif name == "payload":
             if not isinstance(value, dict):
                 raise invalid("payload must be an object.")
             try:  # NaN or Infinity would write a line that is not JSON
                 json.dumps(value, allow_nan=False)
-            except (ValueError, TypeError):
-                raise invalid("payload values must be plain JSON (no NaN or Infinity).") \
-                    from None
+            except ValueError, TypeError:
+                raise invalid("payload values must be plain JSON (no NaN or Infinity).") from None
             for s in _strings(value):
                 _check_text("A payload value", s, TEXT_LIMIT)
 
@@ -178,6 +230,7 @@ class _Parsed:
     bytes [0, length) (`lines` lines), whose last _TAIL bytes are `tail`; `view` adds a valid
     unterminated last line, if any. `key` is the (st_ino, mtime_ns, size) it was read at;
     `listed`, what the folder listing last showed for it when `key` was checked."""
+
     __slots__ = ("key", "events", "length", "lines", "tail", "view", "listed")
 
     def __init__(self):
@@ -238,8 +291,11 @@ def _parse_lines(path: Path, data: bytes, first: int = 0, quiet: bool = False) -
             continue
         try:
             ev = json.loads(line.decode("utf-8"))
-            if not (isinstance(ev, dict) and isinstance(ev.get("ts"), str)
-                    and isinstance(ev.get("id"), str)):
+            if not (
+                isinstance(ev, dict)
+                and isinstance(ev.get("ts"), str)
+                and isinstance(ev.get("id"), str)
+            ):
                 raise ValueError("not an event object")
         except ValueError as e:  # JSON and Unicode errors subclass ValueError
             if not quiet:
@@ -271,7 +327,7 @@ def _extend(path: Path, key, p: _Parsed, data: bytes, skip: int) -> _Parsed:
         p.events.extend(_parse_lines(path, done, p.lines))
         p.lines += done.count(b"\n")
         p.length += end - skip
-        p.tail = data[max(0, end - _TAIL):end]
+        p.tail = data[max(0, end - _TAIL) : end]
     rest = data[end:]
     pending = _parse_lines(path, rest, p.lines, quiet=True) if rest.strip() else []
     p.view = p.events + pending if pending else p.events
@@ -292,12 +348,19 @@ STABLE_S = 600
 def _ledger(files) -> tombstone.Tombstone:
     """The tombstone of the ledger events in `files` (the redact*.jsonl ones), under this
     device's keys."""
-    t = tombstone.of(ev for path, _, view in files
-                     if os.path.basename(path).startswith(tombstone.SESSION) for ev in view)
+    t = tombstone.of(
+        ev
+        for path, _, view in files
+        if os.path.basename(path).startswith(tombstone.SESSION)
+        for ev in view
+    )
     if t.missing and t.missing not in _LOCKED:
         _LOCKED.add(t.missing)
-        log.warning("this device lacks the redaction key %s, so events another device brought "
-                    "in are served unchecked", ", ".join(sorted(t.missing)))
+        log.warning(
+            "this device lacks the redaction key %s, so events another device brought "
+            "in are served unchecked",
+            ", ".join(sorted(t.missing)),
+        )
     return t
 
 
@@ -345,8 +408,10 @@ def _merged(files: list[tuple[str, tuple, list[dict]]], session: str | None = No
     ids the session files lack (the other device's appends) and, when `session` is given, only
     that session's events. An id held with other content keeps the session file's (a copy's,
     between copies, the first by path), with one warning per copy."""
-    own = [SESSION_RE.fullmatch(os.path.splitext(os.path.basename(path))[0]) is not None
-           for path, _, _ in files]
+    own = [
+        SESSION_RE.fullmatch(os.path.splitext(os.path.basename(path))[0]) is not None
+        for path, _, _ in files
+    ]
     if all(own):  # no copies: nothing to merge
         return [ev for _, _, view in files for ev in view]
     seen: dict[str, dict] = {}
@@ -361,8 +426,11 @@ def _merged(files: list[tuple[str, tuple, list[dict]]], session: str | None = No
                 out.append(ev)
             elif first != ev and not mine and path not in _WARNED:
                 _WARNED.add(path)
-                log.warning("%s (a sync conflict copy) holds events that differ from another "
-                            "file's with the same id; the session file's are kept", path)
+                log.warning(
+                    "%s (a sync conflict copy) holds events that differ from another "
+                    "file's with the same id; the session file's are kept",
+                    path,
+                )
     return out
 
 
@@ -406,6 +474,7 @@ class Token:
     """A View as a fold saw it: what `View.stable` and `changed_from` compare a later view with.
     `uid` names the chain of views of one events folder in one process; a token from another
     process, or from before this process rebuilt from scratch, is stable for 0 events."""
+
     uid: int
     gen: int
     n: int
@@ -419,8 +488,20 @@ class View:
     `gen` stays while the log only grows at its end and bumps on any other change (a late older
     event, a conflict copy, a rewritten or shrunk file, a ledger change). The chained digest
     covers the ids in order, so `digest(k)` equals a fresh recompute over `events[:k]`."""
-    __slots__ = ("gen", "n", "events", "ledger", "_uid", "_hist", "_marks", "_head", "_pos",
-                 "_sum", "_files")
+
+    __slots__ = (
+        "gen",
+        "n",
+        "events",
+        "ledger",
+        "_uid",
+        "_hist",
+        "_marks",
+        "_head",
+        "_pos",
+        "_sum",
+        "_files",
+    )
 
     def __init__(self, events, gen, ledger, uid, hist, marks, head, pos, sums, files):
         self.events, self.n, self.gen, self.ledger = events, len(events), gen, ledger
@@ -441,7 +522,7 @@ class View:
             return self._head.hex()
         j = k // _STEP
         h = self._marks[j]
-        for ev in self.events[j * _STEP:k]:
+        for ev in self.events[j * _STEP : k]:
             h = _blake(h + _blake(ev["id"].encode()))
         return h.hex()
 
@@ -452,8 +533,9 @@ class View:
     def kinds(self, keys: Iterable[str]) -> str:
         """One digest of the events under those kind keys: changes when one of them is added,
         removed or reordered, not when only another kind's events are."""
-        return _blake("\n".join(f"{k}={self._sum.get(k, 0):032x}"
-                                for k in sorted(set(keys))).encode()).hex()
+        return _blake(
+            "\n".join(f"{k}={self._sum.get(k, 0):032x}" for k in sorted(set(keys))).encode()
+        ).hex()
 
     def of_kinds(self, keys: Iterable[str]) -> list[dict]:
         """The events under those kind keys, in view order (what a filter of `events` gives)."""
@@ -513,8 +595,9 @@ def _ledger_hex(tomb: tombstone.Tombstone) -> str:
     if not tomb:
         return ""
     if (h := getattr(tomb, "_view_hex", None)) is None:
-        h = tomb._view_hex = _blake("\n".join([*sorted(tomb.entries),
-                                               *sorted(tomb.ident[1])]).encode()).hex()
+        h = tomb._view_hex = _blake(
+            "\n".join([*sorted(tomb.entries), *sorted(tomb.ident[1])]).encode()
+        ).hex()
     return h
 
 
@@ -542,7 +625,7 @@ def _grow(prev: View, files, tomb: tombstone.Tombstone):
         elif rec[0] is not p or n < rec[1] or (rec[1] and view[rec[1] - 1]["id"] != rec[2]):
             return None
         else:
-            tail += view[rec[1]:n]
+            tail += view[rec[1] : n]
         recs[path] = (p, n, view[n - 1]["id"] if n else "")
     if not prev._files.keys() <= recs.keys():
         return None
@@ -567,8 +650,11 @@ class EventLog:
         # shortcut: shallow copies of each event guard top-level edits only; nested dicts are
         # shared and no caller mutates them. Deep-copy here if one ever must.
         if session is not None:  # its few files: merged and sorted afresh
-            tomb = (tombstone.Tombstone() if session == tombstone.SESSION
-                    else _ledger(self._files(tombstone.SESSION)))
+            tomb = (
+                tombstone.Tombstone()
+                if session == tombstone.SESSION
+                else _ledger(self._files(tombstone.SESSION))
+            )
             out = [tomb.event(ev) for ev in _merged(self._files(session), session)]
             out.sort(key=lambda e: (e["ts"], e["id"]))
             return iter(out)
@@ -588,11 +674,15 @@ class EventLog:
             if prev is not None and got[0] == sig:
                 return prev
             ledger = _ledger_hex(tomb)
-            own = all(SESSION_RE.fullmatch(os.path.splitext(os.path.basename(p))[0])
-                      for p, _, _ in files)
+            own = all(
+                SESSION_RE.fullmatch(os.path.splitext(os.path.basename(p))[0]) for p, _, _ in files
+            )
             # a view built with a conflict copy has no per-file records (_files None): rebuild
-            grown = (_grow(prev, files, tomb) if prev is not None and own
-                     and prev._files is not None and ledger == prev.ledger else None)
+            grown = (
+                _grow(prev, files, tomb)
+                if prev is not None and own and prev._files is not None and ledger == prev.ledger
+                else None
+            )
             if grown is not None:
                 tail, recs = grown
                 tail.sort(key=_ev_key)
@@ -614,8 +704,14 @@ class EventLog:
                 files = [(path, key, v[:]) for path, key, v in files]  # fixed lengths, as above
                 evs = _merged(_unforgotten(self.vault.root, files, tomb) if tomb else files)
                 evs.sort(key=_ev_key)
-                recs = {path: (_PARSED.get(path), len(v), v[-1]["id"] if v else "")
-                        for path, _, v in files} if own else None
+                recs = (
+                    {
+                        path: (_PARSED.get(path), len(v), v[-1]["id"] if v else "")
+                        for path, _, v in files
+                    }
+                    if own
+                    else None
+                )
                 marks, pos, sums, head, start = [], {}, {}, _H0, 0
                 if prev is None:
                     gen, uid, hist = 1, next(_UIDS), ()
@@ -625,11 +721,18 @@ class EventLog:
                     lp = _common(prev.events, evs) if same else 0
                     if same and lp == len(prev.events):  # only appended: carry the index on
                         gen, hist, start = prev.gen, prev._hist, lp
-                        marks, pos, sums, head = (list(prev._marks), dict(prev._pos),
-                                                  dict(prev._sum), prev._head)
+                        marks, pos, sums, head = (
+                            list(prev._marks),
+                            dict(prev._pos),
+                            dict(prev._sum),
+                            prev._head,
+                        )
                     else:
-                        low = ("", "") if not same else min(
-                            _ev_key(x[lp]) for x in (prev.events, evs) if lp < len(x))
+                        low = (
+                            ("", "")
+                            if not same
+                            else min(_ev_key(x[lp]) for x in (prev.events, evs) if lp < len(x))
+                        )
                         gen, hist = prev.gen + 1, (*prev._hist, (prev.gen + 1, lp, low))[-_HIST:]
                 head = _index(evs, start, marks, head, pos, sums)
                 view = View(evs, gen, ledger, uid, hist, marks, head, pos, sums, recs)
@@ -672,8 +775,9 @@ class EventLog:
         due = now - _CHECKED.get(where, -RESTAT_S) >= RESTAT_S
         if due and session is None:  # a session's call checks only its own files
             _CHECKED[where] = now
-        months = sorted(m.path for y in _scan(where) if y.is_dir()
-                        for m in _scan(y.path) if m.is_dir())
+        months = sorted(
+            m.path for y in _scan(where) if y.is_dir() for m in _scan(y.path) if m.is_dir()
+        )
         for i, month in enumerate(months):
             # appends land in the newest month (or the one before, near a month's end); older
             # files change by a whole-file replace (undo, a sync tool), which a listing shows
@@ -720,8 +824,9 @@ class EventLog:
 
     def _add_key(self, ev: dict) -> None:
         k, keys = ev.get("key"), self._keys
-        if isinstance(k, str) and (k not in keys or (ev["ts"], ev["id"]) < (
-                keys[k]["ts"], keys[k]["id"])):
+        if isinstance(k, str) and (
+            k not in keys or (ev["ts"], ev["id"]) < (keys[k]["ts"], keys[k]["id"])
+        ):
             keys[k] = ev
 
     def has_key(self, key) -> bool:
@@ -740,10 +845,19 @@ class EventLog:
             _LAST_ID = int(new)
         return str(new)
 
-    def append(self, *, session: str, kind: str, source: str, fields: dict,
-               mode: str | None = None, key: str | None = None,
-               predicted_p: float | None = None, grader: dict | None = None,
-               now: datetime | None = None) -> dict:
+    def append(
+        self,
+        *,
+        session: str,
+        kind: str,
+        source: str,
+        fields: dict,
+        mode: str | None = None,
+        key: str | None = None,
+        predicted_p: float | None = None,
+        grader: dict | None = None,
+        now: datetime | None = None,
+    ) -> dict:
         seams.check(self.vault.root, "write")  # before the key map, which returns old events
         if not isinstance(session, str) or not SESSION_RE.fullmatch(session):
             raise invalid("session must be s_<ULID>, cli or import.")
@@ -757,8 +871,11 @@ class EventLog:
             raise invalid(f"mode must be one of {', '.join(sorted(MODES))}.")
         if key is not None:
             _check_text("key", key, 300)
-        if predicted_p is not None and (isinstance(predicted_p, bool) or not isinstance(
-                predicted_p, (int, float)) or not 0 <= predicted_p <= 1):
+        if predicted_p is not None and (
+            isinstance(predicted_p, bool)
+            or not isinstance(predicted_p, (int, float))
+            or not 0 <= predicted_p <= 1
+        ):
             raise invalid("predicted_p must be a number from 0 to 1.")
         if grader is not None:
             if not isinstance(grader, dict) or not set(grader) <= {"client", "model"}:
@@ -777,14 +894,20 @@ class EventLog:
             if key is not None and key in keys:
                 old = keys[key]
                 if _what(old) != _what({"kind": kind, **fields}):  # a retry repeats the call
-                    raise invalid("This key is already used by a different call; use a new "
-                                  "key (or none).")
+                    raise invalid(
+                        "This key is already used by a different call; use a new key (or none)."
+                    )
                 # a copy (the cached event is shared), redacted as every read is
                 return _ledger(self._files(tombstone.SESSION)).event(old)
             eid = self._new_id(now)
-            event = {"id": eid, "key": eid if key is None else key,
-                     "ts": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "day": local_day(now),
-                     "session": session, "kind": kind}
+            event = {
+                "id": eid,
+                "key": eid if key is None else key,
+                "ts": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "day": local_day(now),
+                "session": session,
+                "kind": kind,
+            }
             if mode is not None:
                 event["mode"] = mode
             event["source"] = source
@@ -805,9 +928,11 @@ class EventLog:
         path.parent.mkdir(parents=True, exist_ok=True)
         line = (json.dumps(event, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
         if len(line) > MAX_EVENT_BYTES:
-            raise invalid(f"The payload is {len(line) // 1024} KB; the limit is "
-                          f"{MAX_EVENT_BYTES // 1024} KB; shorten the gist or split it into "
-                          "several log calls.")
+            raise invalid(
+                f"The payload is {len(line) // 1024} KB; the limit is "
+                f"{MAX_EVENT_BYTES // 1024} KB; shorten the gist or split it into "
+                "several log calls."
+            )
         try:
             before = _stat_key(path.stat())
         except FileNotFoundError:
@@ -863,17 +988,32 @@ class EventLog:
 
 
 def check_assessment_result(score, day) -> None:
-    if score is not None and (isinstance(score, bool) or not isinstance(score, (str, int, float))
-                              or (isinstance(score, float) and not math.isfinite(score))):
+    if score is not None and (
+        isinstance(score, bool)
+        or not isinstance(score, (str, int, float))
+        or (isinstance(score, float) and not math.isfinite(score))
+    ):
         raise invalid("score must be a string or a number.")
     if day is not None:
         check_day("date", day)
 
 
-def log_assessment(log: EventLog, *, session: str, source: str, assessment: str, outcome: str,
-                   score=None, company: str | None = None, kind: str | None = None,
-                   date: str | None = None, felt_weak: list[str] | None = None,
-                   key: str | None = None, error_type: str | None = None, **stamp) -> dict:
+def log_assessment(
+    log: EventLog,
+    *,
+    session: str,
+    source: str,
+    assessment: str,
+    outcome: str,
+    score=None,
+    company: str | None = None,
+    kind: str | None = None,
+    date: str | None = None,
+    felt_weak: list[str] | None = None,
+    key: str | None = None,
+    error_type: str | None = None,
+    **stamp,
+) -> dict:
     """assessment_result (§15a.5): create the note if missing, set outcome/score, log the event.
     `error_type` (planner.ERROR_TYPES, checked by the caller) stays in the event only.
 
@@ -883,8 +1023,14 @@ def log_assessment(log: EventLog, *, session: str, source: str, assessment: str,
     if company is not None and not isinstance(company, str):
         raise invalid("company must be text.")
     payload = {"kind": "assessment_result", "assessment": assessment, "outcome": outcome}
-    for name, value in (("score", score), ("company", company), ("assessment_kind", kind),
-                        ("date", date), ("felt_weak", felt_weak), ("error_type", error_type)):
+    for name, value in (
+        ("score", score),
+        ("company", company),
+        ("assessment_kind", kind),
+        ("date", date),
+        ("felt_weak", felt_weak),
+        ("error_type", error_type),
+    ):
         if value not in (None, "", []):
             payload[name] = value
     fields = {"object": f"assessment:{assessment}", "payload": payload}
@@ -895,21 +1041,23 @@ def log_assessment(log: EventLog, *, session: str, source: str, assessment: str,
     except VaultError as e:
         if e.code != "unknown_id":
             raise
-        props = {k: v for k, v in (("company", company), ("kind", kind), ("date", date))
-                 if v is not None}
+        props = {
+            k: v for k, v in (("company", company), ("kind", kind), ("date", date)) if v is not None
+        }
         word = (kind or "").upper() if kind == "oa" else kind
         title = " ".join(filter(None, (company, word))) or assessment
-        vault.create_note("assessment", assessment, {**props, "outcome": outcome},
-                          f"# {title}\n\n## Notes\n")
+        vault.create_note(
+            "assessment", assessment, {**props, "outcome": outcome}, f"# {title}\n\n## Notes\n"
+        )
     vault.set_field("assessment", assessment, "outcome", outcome)
     if score is not None:
         vault.set_field("assessment", assessment, "score", score)
-    return log.append(session=session, kind="log", source=source, key=key, fields=fields,
-                      **stamp)
+    return log.append(session=session, kind="log", source=source, key=key, fields=fields, **stamp)
 
 
-def void_event(log: EventLog, *, session: str, event_id: str, reason: str, source: str,
-               **stamp) -> tuple[dict, dict]:
+def void_event(
+    log: EventLog, *, session: str, event_id: str, reason: str, source: str, **stamp
+) -> tuple[dict, dict]:
     """Append a `void` for `event_id` (must exist, not be a void, not be voided already).
     Returns (void event, target event); `stamp` (mode, grader, now) goes to EventLog.append."""
     if not isinstance(reason, str) or not reason.strip():
@@ -923,15 +1071,22 @@ def void_event(log: EventLog, *, session: str, event_id: str, reason: str, sourc
             raise invalid("A void cannot be voided.")
         if any(e.get("kind") == "void" and e.get("ref") == event_id for e in events):
             raise invalid(f"Event '{event_id}' is already voided.")
-        ev = log.append(session=session, kind="void", source=source, **stamp,
-                        fields={"ref": event_id, "payload": {"reason": reason.strip()}})
+        ev = log.append(
+            session=session,
+            kind="void",
+            source=source,
+            **stamp,
+            fields={"ref": event_id, "payload": {"reason": reason.strip()}},
+        )
         _restore_note(log, target)
     return ev, target
 
 
 # payload kind -> (note kind, payload id key, note field, default when no live event is left)
-_RESTORE = {"problem_status": ("problem", "problem", "status", "todo"),
-            "assessment_result": ("assessment", "assessment", "outcome", "pending")}
+_RESTORE = {
+    "problem_status": ("problem", "problem", "status", "todo"),
+    "assessment_result": ("assessment", "assessment", "outcome", "pending"),
+}
 
 
 def _restore_note(log: EventLog, target: dict) -> None:
@@ -948,8 +1103,13 @@ def _restore_note(log: EventLog, target: dict) -> None:
         note = log.vault.read(nkind, nid)
     except VaultError:
         return
-    mine = [e for e in live(log.iter_events()) if isinstance(e.get("payload"), dict)
-            and e["payload"].get("kind") == pl["kind"] and e["payload"].get(idkey) == nid]
+    mine = [
+        e
+        for e in live(log.iter_events())
+        if isinstance(e.get("payload"), dict)
+        and e["payload"].get("kind") == pl["kind"]
+        and e["payload"].get(idkey) == nid
+    ]
     values = {}
     if note.fields.get(field) == pl.get(field):
         latest = mine[-1] if mine else None
@@ -958,8 +1118,9 @@ def _restore_note(log: EventLog, target: dict) -> None:
             values["solved_on"] = latest["day"] if values[field] == "solved" else None
     if "score" in pl and note.fields.get("score") == pl["score"]:
         # log_assessment writes a score only when given, so the note holds the last one given
-        values["score"] = next((e["payload"]["score"] for e in reversed(mine)
-                                if "score" in e["payload"]), None)
+        values["score"] = next(
+            (e["payload"]["score"] for e in reversed(mine) if "score" in e["payload"]), None
+        )
     if values:
         log.vault._edit_fields(nkind, nid, values)
 
@@ -981,13 +1142,17 @@ def lesson_outcome_payload(vault: Vault, p, hidden=frozenset()) -> dict:
         raise invalid("payload must be an object.")
     if extra := [k for k in p if k not in _LESSON_KEYS]:
         name = str(extra[0])[:40]
-        raise invalid(f"lesson_outcome takes only {', '.join(_LESSON_KEYS)}; '{name}' is not "
-                      "allowed." + (" The server fills it." if name in SERVER_FIELDS else ""))
+        raise invalid(
+            f"lesson_outcome takes only {', '.join(_LESSON_KEYS)}; '{name}' is not "
+            "allowed." + (" The server fills it." if name in SERVER_FIELDS else "")
+        )
     ref = p.get("playbook")
     pid = ref.strip().removeprefix("[[").removesuffix("]]") if isinstance(ref, str) else None
     if not pid or not ID_RE.fullmatch(pid):
-        raise invalid("lesson_outcome needs payload.playbook: the id of a playbook page, "
-                      "such as cv-bullets or [[cv-bullets]].")
+        raise invalid(
+            "lesson_outcome needs payload.playbook: the id of a playbook page, "
+            "such as cv-bullets or [[cv-bullets]]."
+        )
     verdict = p.get("verdict")
     if not isinstance(verdict, str) or verdict not in LESSON_VERDICTS:
         raise invalid(f"lesson_outcome needs payload.verdict: {', '.join(LESSON_VERDICTS)}.")
@@ -1000,12 +1165,20 @@ def lesson_outcome_payload(vault: Vault, p, hidden=frozenset()) -> dict:
     try:
         n = vault.read("note", pid)
         tags = n.fields.get("tags")
-        found = (PLAYBOOK_TAG in (tags if isinstance(tags, list) else [tags])
-                 and not is_private(n) and pid not in hidden)
+        found = (
+            PLAYBOOK_TAG in (tags if isinstance(tags, list) else [tags])
+            and not is_private(n)
+            and pid not in hidden
+        )
     except VaultError:
         found = False
     if not found:
-        raise invalid(f"No playbook '{pid}'; use the id of a playbook page (a note tagged "
-                      "playbook).")
-    return {"kind": "lesson_outcome", "playbook": pid, "verdict": verdict,
-            **({"evidence": evidence} if evidence else {})}
+        raise invalid(
+            f"No playbook '{pid}'; use the id of a playbook page (a note tagged playbook)."
+        )
+    return {
+        "kind": "lesson_outcome",
+        "playbook": pid,
+        "verdict": verdict,
+        **({"evidence": evidence} if evidence else {}),
+    }

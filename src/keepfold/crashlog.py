@@ -26,6 +26,7 @@ def record(where: str, e: BaseException) -> None:
         return  # another write held the vault lock a moment: expected, not a crash
     try:
         from keepfold import secret_rules
+
         line = f"{time.strftime('%Y-%m-%dT%H:%M:%S')} {where} {secret_rules.log_where(e)}"
         p = path()
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -53,6 +54,6 @@ def recent(days: float = 7) -> list[tuple[str, str]]:
                 ts, where, typ = ln.split(" ", 3)[:3]
                 if time.mktime(time.strptime(ts, "%Y-%m-%dT%H:%M:%S")) >= cut:
                     rows.append((where, typ))
-            except (ValueError, OverflowError):
+            except ValueError, OverflowError:
                 continue
     return rows

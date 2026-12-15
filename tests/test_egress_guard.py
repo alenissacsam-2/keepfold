@@ -11,19 +11,47 @@ from keepfold import egress
 
 
 def test_private_table():
-    for ok in ("127.0.0.1", "127.9.9.9", "10.0.0.5", "10.255.255.255", "172.16.0.1",
-               "172.31.255.255", "192.168.1.1", "169.254.1.1", "::1", "fe80::1", "fc00::1",
-               "fd12:3456::1", "::ffff:10.0.0.5", "fe80::1%eth0", "[::1]"):
+    for ok in (
+        "127.0.0.1",
+        "127.9.9.9",
+        "10.0.0.5",
+        "10.255.255.255",
+        "172.16.0.1",
+        "172.31.255.255",
+        "192.168.1.1",
+        "169.254.1.1",
+        "::1",
+        "fe80::1",
+        "fc00::1",
+        "fd12:3456::1",
+        "::ffff:10.0.0.5",
+        "fe80::1%eth0",
+        "[::1]",
+    ):
         assert egress.is_private(ok), ok
-    for no in ("8.8.8.8", "172.32.0.1", "172.15.0.1", "192.169.0.1", "11.0.0.1", "100.64.0.1",
-               "2001:4860:4860::8888", "::ffff:8.8.8.8", "example.com", "", "localhost"):
+    for no in (
+        "8.8.8.8",
+        "172.32.0.1",
+        "172.15.0.1",
+        "192.169.0.1",
+        "11.0.0.1",
+        "100.64.0.1",
+        "2001:4860:4860::8888",
+        "::ffff:8.8.8.8",
+        "example.com",
+        "",
+        "localhost",
+    ):
         assert not egress.is_private(no), no
 
 
 def test_guard_blocks_public_and_allows_private_connects():
     with egress.guard():
-        for host, family in (("8.8.8.8", socket.AF_INET), ("93.184.216.34", socket.AF_INET),
-                             ("2606:4700::1111", socket.AF_INET6)):
+        for host, family in (
+            ("8.8.8.8", socket.AF_INET),
+            ("93.184.216.34", socket.AF_INET),
+            ("2606:4700::1111", socket.AF_INET6),
+        ):
             with pytest.raises(egress.EgressBlocked), socket.socket(family) as s:
                 s.connect((host, 80))
         # a private address is attempted for real (and times out): not blocked by the guard

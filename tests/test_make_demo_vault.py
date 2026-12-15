@@ -11,8 +11,9 @@ from keepfold.events import EventLog
 from keepfold.vault import Vault
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("make_demo_vault",
-                                              ROOT / "scripts" / "make_demo_vault.py")
+spec = importlib.util.spec_from_file_location(
+    "make_demo_vault", ROOT / "scripts" / "make_demo_vault.py"
+)
 demo = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(demo)
 
@@ -51,8 +52,13 @@ def test_demo_refuses_a_real_vault(tmp_path, monkeypatch):
         demo.main([str(root)])
     assert not list(EventLog(Vault(root)).iter_events())
     monkeypatch.setattr(taint, "config", lambda: {})
-    EventLog(Vault(root)).append(session="cli", kind="taught", source="external",
-                                 now=datetime.now(UTC), fields={"object": "concept:x"})
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="taught",
+        source="external",
+        now=datetime.now(UTC),
+        fields={"object": "concept:x"},
+    )
     with pytest.raises(SystemExit):
         demo.main([str(root)])
     assert demo.refusal(root.resolve()).endswith("already has 1 events of its own")

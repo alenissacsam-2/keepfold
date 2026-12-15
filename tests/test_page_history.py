@@ -31,9 +31,11 @@ def put(root, text, subject, rel="notes/g29-page.md"):
 @pytest.fixture
 def hist(root):
     """root with the page in three commits: two sessions and one hand edit."""
-    shas = [put(root, V1, f"keepfold: session {S1} learn"),
-            put(root, V2, f"keepfold: session {S2} learn"),
-            put(root, V3, "hand edit")]
+    shas = [
+        put(root, V1, f"keepfold: session {S1} learn"),
+        put(root, V2, f"keepfold: session {S2} learn"),
+        put(root, V3, "hand edit"),
+    ]
     return root, shas
 
 
@@ -145,8 +147,20 @@ def test_restore_refuses_a_dirty_tree_and_a_busy_repo(hist):
         page_history.restore(Vault(root), PAGE, shas[0])
 
 
-@pytest.mark.parametrize("bad", ["--help", "-1", "abc", "zzzzzzz", "HEAD", "HEAD~1",
-                                 "0123456789abcdef0123456789abcdef01234567", "a" * 41, ""])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "--help",
+        "-1",
+        "abc",
+        "zzzzzzz",
+        "HEAD",
+        "HEAD~1",
+        "0123456789abcdef0123456789abcdef01234567",
+        "a" * 41,
+        "",
+    ],
+)
 def test_a_bad_rev_is_refused(hist, bad):
     root, _ = hist
     for fn in (page_history.show, page_history.restore):
@@ -215,6 +229,7 @@ def test_a_version_with_forgotten_text_is_refused(root):
     put(root, "# T\n\nkeep this\n", "v3")
     v = Vault(root)
     from keepfold import tombstone
+
     tombstone.add(v, tombstone.phrases([f"the {canary} kiln"], []), "phrases")
     with pytest.raises(VaultError, match="forget") as e:
         page_history.show(v, PAGE, old)

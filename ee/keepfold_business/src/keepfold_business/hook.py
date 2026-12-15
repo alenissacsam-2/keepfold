@@ -28,18 +28,23 @@ STATE = (".keepfold", "team-hook.json")
 KEEP = 200  # chats remembered
 
 
-def post(mcp_url: str, token: str, ca: str | None, path: str, body: str,
-         timeout: float = BUDGET) -> tuple[int, str]:
+def post(
+    mcp_url: str, token: str, ca: str | None, path: str, body: str, timeout: float = BUDGET
+) -> tuple[int, str]:
     """(status, text) of a POST to `path` on the team server `mcp_url` names (https://host:port),
     TLS 1.3 against the pinned CA, with the bearer token. Raises OSError (a refused connection, a
     certificate that does not match, a timeout) or http.client.HTTPException."""
     from keepfold_business import bridge
+
     u = urlsplit(mcp_url)
     # the core opener: https only, no proxy, no redirect, the connect pinned to a checked address
     # (a team server is inside the network, so not public_only; link-local stays refused)
     req = urllib.request.Request(
-        f"https://{u.netloc.rpartition('@')[2]}{path}", body.encode("utf-8"), {
-            "Authorization": f"Bearer {token}", "Content-Type": "application/json"}, method="POST")
+        f"https://{u.netloc.rpartition('@')[2]}{path}",
+        body.encode("utf-8"),
+        {"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        method="POST",
+    )
     req.policy = core.Policy(public_only=False)
     try:
         with core.opener(context=bridge._tls(ca)).open(req, timeout=timeout) as r:
@@ -55,13 +60,14 @@ def _state() -> dict:
     try:
         got = json.loads(Path.home().joinpath(*STATE).read_text("utf-8"))
         return got if isinstance(got, dict) else {}
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return {}
 
 
 def _remember(key: str, value: str) -> None:
     """`key` is `value` from now on, unless it already is; only the last KEEP keys stay."""
     from keepfold import atomic
+
     state = _state()
     if state.get(key) == value:
         return
@@ -78,9 +84,10 @@ def _remember(key: str, value: str) -> None:
 def _chat(raw: str) -> str | None:
     """The chat's id in the payload, when it is a valid one."""
     from keepfold import prime_hook as ph
+
     try:
         sid = json.loads(raw).get("session_id")
-    except (ValueError, AttributeError):
+    except ValueError, AttributeError:
         return None
     return sid if isinstance(sid, str) and ph.SID_RE.fullmatch(sid) else None
 
@@ -91,6 +98,7 @@ def nudge(raw: str, client: str) -> str:
     per chat (and once per start of a chat); a chat the server primed gets none."""
     from keepfold import delta
     from keepfold import prime_hook as ph
+
     try:
         _, ask = ph.CLIENTS[client]
         hook, sid = json.loads(raw), _chat(raw)
@@ -99,13 +107,18 @@ def nudge(raw: str, client: str) -> str:
         event, prompt = hook.get("hook_event_name"), hook.get("prompt")
         key, out = sid, ""
         if event == ask:
-            if isinstance(prompt, str) and prompt.strip() and not ph.MACHINE.match(prompt) \
-                    and not delta.trivial(prompt):
+            if (
+                isinstance(prompt, str)
+                and prompt.strip()
+                and not ph.MACHINE.match(prompt)
+                and not delta.trivial(prompt)
+            ):
                 out = ph._out(ask, ph.NUDGE)
         elif event == "SessionStart" and hook.get("source") in ph.AGAIN_SOURCES:
             key = sid + "/start"
-            out = ph._out("SessionStart", ph.AGAIN_NUDGE.format(
-                source=ph.AGAIN_SOURCES[hook["source"]]))
+            out = ph._out(
+                "SessionStart", ph.AGAIN_NUDGE.format(source=ph.AGAIN_SOURCES[hook["source"]])
+            )
         if not out or key in _state():
             return ""
         _remember(key, "nudged")
@@ -114,12 +127,14 @@ def nudge(raw: str, client: str) -> str:
         return ""
 
 
-def answer(raw: str, client: str = "claude-code", *, budget: float = BUDGET,
-           settings_path=None) -> str:
+def answer(
+    raw: str, client: str = "claude-code", *, budget: float = BUDGET, settings_path=None
+) -> str:
     """The hook's stdout for the payload `raw`: "" in an excluded folder, the server's answer, or
     the nudge."""
     from keepfold import taint
     from keepfold_business import bridge
+
     try:
         cwd = json.loads(raw).get("cwd")
         if taint.excluded(*taint.session_dirs(cwd if isinstance(cwd, str) else None)):
@@ -131,8 +146,9 @@ def answer(raw: str, client: str = "claude-code", *, budget: float = BUDGET,
     def ask() -> None:
         try:
             url, token, ca = bridge.settings(None, settings_path)
-            status, text = post(url, token, ca, f"{HOOK_PATH}?client={quote(client, safe='')}",
-                                raw, budget)
+            status, text = post(
+                url, token, ca, f"{HOOK_PATH}?client={quote(client, safe='')}", raw, budget
+            )
             box.append(text if status == 200 else None)
             if status == 200 and (sid := _chat(raw)):
                 _remember(sid, "ok")  # the team served this chat: a later outage needs no nudge

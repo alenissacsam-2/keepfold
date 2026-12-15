@@ -23,14 +23,25 @@ from pathlib import Path
 # surrogates and private use (U+3400-A5FF, U+AC00-F8FF) hold no marks: skipping them makes
 # this import-time scan 4x faster (a test checks the set against the full BMP scan).
 _SCAN = (range(0x0370, 0x3400), range(0xA600, 0xAC00), range(0xF900, 0x10000))
-MARKS = "".join(chr(c) for r in _SCAN for c in r
-                if unicodedata.category(chr(c)) in ("Mn", "Mc") and not 0x1DC0 <= c <= 0x1DFF)
+MARKS = "".join(
+    chr(c)
+    for r in _SCAN
+    for c in r
+    if unicodedata.category(chr(c)) in ("Mn", "Mc") and not 0x1DC0 <= c <= 0x1DFF
+)
 WORD_RE = re.compile(f"[\\w{MARKS}]+")  # a query or name word, marks kept inside it
 
 ZWJ, ZWNJ, NUKTA = "\u200d", "\u200c", "\u093c"
 # legacy chillu (consonant + virama + ZWJ) -> the atomic chillu (Unicode 5.1): ണ ന ര റ ല ള ക
-_CHILLU = {"\u0d23": "\u0d7a", "\u0d28": "\u0d7b", "\u0d30": "\u0d7c", "\u0d31": "\u0d7c",
-           "\u0d32": "\u0d7d", "\u0d33": "\u0d7e", "\u0d15": "\u0d7f"}
+_CHILLU = {
+    "\u0d23": "\u0d7a",
+    "\u0d28": "\u0d7b",
+    "\u0d30": "\u0d7c",
+    "\u0d31": "\u0d7c",
+    "\u0d32": "\u0d7d",
+    "\u0d33": "\u0d7e",
+    "\u0d15": "\u0d7f",
+}
 _CHILLU_RE = re.compile(f"([{''.join(_CHILLU)}])\u0d4d{ZWJ}")
 NTA = "\u0d28\u0d4d\u0d31"  # the form both nta spellings fold to
 # Text of only these needs no NFC pass: ASCII, the two scripts (their few canonical forms are
@@ -38,28 +49,54 @@ NTA = "\u0d28\u0d4d\u0d31"  # the form both nta spellings fold to
 # symbols and emoji, less the few there that NFC changes (U+2000-2001, U+2329-232A, U+2ADC).
 # CPython's NFC over Malayalam (its vowel signs are NFC "maybe" characters) costs ~0.25 us a
 # character, 25x Hindi; a regex fullmatch over these ranges costs ~1 ns.
-_NFC_FREE = re.compile("[\\x00-\\x7f\\xa0-\\xbf\\u0900-\\u097f\\u0d00-\\u0d7f\\u200c\\u200d"
-                       "\\u2002-\\u206f\\u20a0-\\u20cf\\u2190-\\u2328\\u232b-\\u2adb\\u2add-\\u2bff"
-                       "\\U0001f000-\\U0001faff]*")
+_NFC_FREE = re.compile(
+    "[\\x00-\\x7f\\xa0-\\xbf\\u0900-\\u097f\\u0d00-\\u0d7f\\u200c\\u200d"
+    "\\u2002-\\u206f\\u20a0-\\u20cf\\u2190-\\u2328\\u232b-\\u2adb\\u2add-\\u2bff"
+    "\\U0001f000-\\U0001faff]*"
+)
 # NFC's own forms of the nukta letters are क़ ख़ ग़ ज़ ड़ ढ़ फ़ य़ decomposed (composition-excluded)
 # and ऩ ऱ ऴ composed: fold each to its base letter, and drop the nukta and ZWJ/ZWNJ
 # (rendering hints, not letters)
-_DROP = str.maketrans({NUKTA: None, ZWJ: None, ZWNJ: None, "\u0929": "\u0928",
-                       "\u0931": "\u0930", "\u0934": "\u0933",
-                       **{chr(0x0958 + i): b for i, b in enumerate(
-                           "\u0915\u0916\u0917\u091c\u0921\u0922\u092b\u092f")}})
+_DROP = str.maketrans(
+    {
+        NUKTA: None,
+        ZWJ: None,
+        ZWNJ: None,
+        "\u0929": "\u0928",
+        "\u0931": "\u0930",
+        "\u0934": "\u0933",
+        **{
+            chr(0x0958 + i): b
+            for i, b in enumerate("\u0915\u0916\u0917\u091c\u0921\u0922\u092b\u092f")
+        },
+    }
+)
 _DROPPED = tuple(chr(c) for c in _DROP)  # `in` per char: 5x faster than a regex search
 # Arabic harakat, Quranic marks and the tatweel, and Hebrew points and cantillation: dropped,
 # so an unpointed word finds a pointed one and back ("كتب" and "كَتَبَ", "שלום" and "שָׁלוֹם")
-_POINT_CODES = [*range(0x064B, 0x0660), 0x0670, *range(0x06D6, 0x06EE), 0x0640,
-                *range(0x0591, 0x05BE), 0x05BF, 0x05C1, 0x05C2, 0x05C4, 0x05C5, 0x05C7]
+_POINT_CODES = [
+    *range(0x064B, 0x0660),
+    0x0670,
+    *range(0x06D6, 0x06EE),
+    0x0640,
+    *range(0x0591, 0x05BE),
+    0x05BF,
+    0x05C1,
+    0x05C2,
+    0x05C4,
+    0x05C5,
+    0x05C7,
+]
 _HAMZA = tuple(map(chr, (0x0653, 0x0654, 0x0655)))  # madda, hamza: NFC may join to alef
 _POINTS = dict.fromkeys(c for c in _POINT_CODES if chr(c) not in _HAMZA)
 # Hebrew presentation forms (U+FB1D-FB4F, NFC decomposes them): straight to the bare letter
-_POINTS.update({c: "".join(x for x in unicodedata.normalize("NFD", chr(c))
-                           if ord(x) not in _POINTS)
-                for c in range(0xFB1D, 0xFB50) if unicodedata.decomposition(chr(c))[:1] != "<"
-                and unicodedata.decomposition(chr(c))})
+_POINTS.update(
+    {
+        c: "".join(x for x in unicodedata.normalize("NFD", chr(c)) if ord(x) not in _POINTS)
+        for c in range(0xFB1D, 0xFB50)
+        if unicodedata.decomposition(chr(c))[:1] != "<" and unicodedata.decomposition(chr(c))
+    }
+)
 # a regex search finds whether to translate (~10 ns a char; translate costs ~60 on non-ASCII)
 _POINTED = re.compile("[{}]".format("".join(map(chr, [*_POINT_CODES, *range(0xFB1D, 0xFB50)]))))
 # SEARCH5: an alef with madda, hamza above or below, or wasla (آ أ إ ٱ) is the bare alef ا, as
@@ -72,8 +109,7 @@ _FW_CODES = [*range(0xFF10, 0xFF1A), *range(0xFF21, 0xFF3B), *range(0xFF41, 0xFF
 _FULLWIDTH_TO_ASCII = {c: c - 0xFEE0 for c in _FW_CODES}
 _FULLWIDTH = re.compile("[０-９Ａ-Ｚａ-ｚ]")
 # Malayalam's NFC compositions: the two-part vowel signs
-_COMPOSE = (("\u0d46\u0d3e", "\u0d4a"), ("\u0d47\u0d3e", "\u0d4b"),
-            ("\u0d46\u0d57", "\u0d4c"))
+_COMPOSE = (("\u0d46\u0d3e", "\u0d4a"), ("\u0d47\u0d3e", "\u0d4b"), ("\u0d46\u0d57", "\u0d4c"))
 
 
 def normalize_for_search(text: str) -> str:
@@ -108,8 +144,7 @@ def normalize_for_search(text: str) -> str:
 def mostly_non_latin(text: str) -> bool:
     """More than half of the letters are of a script other than Latin."""
     letters = [c for c in text if c.isalpha()]
-    return sum(not unicodedata.name(c, "").startswith("LATIN ") for c in letters) * 2 \
-        > len(letters)
+    return sum(not unicodedata.name(c, "").startswith("LATIN ") for c in letters) * 2 > len(letters)
 
 
 # Simplified-Chinese search: FTS5's unicode61 makes a whole run of Han characters one token
@@ -138,7 +173,7 @@ def han_fold(run: str) -> str:
 
 def han_bigrams(run: str) -> list[str]:
     """A Han run's overlapping bigrams; a one-character run is its character."""
-    return [run[i:i + 2] for i in range(len(run) - 1)] or [run]
+    return [run[i : i + 2] for i in range(len(run) - 1)] or [run]
 
 
 def han_text(text: str) -> str:
@@ -147,6 +182,8 @@ def han_text(text: str) -> str:
     '' for text without Han: English, Hindi and Malayalam rows add nothing."""
     if text.isascii() or not HAN_RE.search(text):
         return ""
-    return " ".join(t for m in _HAN_OR_GLUED.findall(han_fold(text))
-                    for t in ([*han_bigrams(m), m[-1]] if HAN_RE.match(m) and len(m) > 1
-                              else [m]))
+    return " ".join(
+        t
+        for m in _HAN_OR_GLUED.findall(han_fold(text))
+        for t in ([*han_bigrams(m), m[-1]] if HAN_RE.match(m) and len(m) > 1 else [m])
+    )

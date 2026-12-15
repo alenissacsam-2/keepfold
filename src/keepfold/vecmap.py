@@ -89,6 +89,7 @@ def _unlink(p: Path) -> bool:
 @dataclass
 class _State:
     """What one read of `mat` and `matseg` says, with the file mapped."""
+
     token: str
     mgen: int
     dim: int
@@ -152,8 +153,9 @@ class Matrix:
         k = int(np.searchsorted(st.row0, row, side="right")) - 1
         return st.ids[k], row - int(st.row0[k])
 
-    def score(self, q: np.ndarray, top: int,
-              alive: Callable[[str], bool] = lambda _: True) -> list[tuple[str, int, float]]:
+    def score(
+        self, q: np.ndarray, top: int, alive: Callable[[str], bool] = lambda _: True
+    ) -> list[tuple[str, int, float]]:
         """The `top` best live pages for the unit vector `q`: (page id, chunk number of its best
         chunk, cosine), best first, a tie by page id; `alive(id)` False leaves a page out."""
         with self.lock:
@@ -172,7 +174,7 @@ class Matrix:
             for k in order[np.flatnonzero(st.alive[order])].tolist():
                 if alive(st.ids[k]):
                     a = int(st.row0[k])
-                    j = int(np.argmax(sims[a:a + int(st.n[k])]))
+                    j = int(np.argmax(sims[a : a + int(st.n[k])]))
                     out.append((st.ids[k], j, float(best[k])))
                     if len(out) == top:
                         break
@@ -185,7 +187,7 @@ class Matrix:
         with self.lock:
             try:
                 st = self._need(fresh=True)
-            except (LookupError, sqlite3.Error, OSError):
+            except LookupError, sqlite3.Error, OSError:
                 return None
             if st.dim != self.dim or (st.vgen, st.vdels) != (vgen, vdels):
                 return None
@@ -205,7 +207,8 @@ class Matrix:
             live = np.flatnonzero(st.alive).tolist()
             pick = [k for k in live if st.ids[k] in cache]
             if len(pick) != len(cache) or any(
-                    int(st.n[k]) != len(cache[st.ids[k]][2]) for k in pick):
+                int(st.n[k]) != len(cache[st.ids[k]][2]) for k in pick
+            ):
                 return None
             at, n = st.row0[pick], st.n[pick]
             total = int(n.sum())
@@ -220,7 +223,7 @@ class Matrix:
             for j, i in enumerate(ids):
                 meta, full = cache[i][0], cache[i][1]
                 a = int(at[j])
-                cache[i] = (meta, full, start[cut[j]:cut[j + 1]], st.arr[a:a + int(n[j])])
+                cache[i] = (meta, full, start[cut[j] : cut[j + 1]], st.arr[a : a + int(n[j])])
             page = np.repeat(np.arange(len(ids), dtype=np.int32), n)
             return ids, page, start, Rows(self, st.arr, sel)
 
@@ -232,8 +235,9 @@ class Matrix:
                 row = con.execute("SELECT mgen FROM mat").fetchone()
         except sqlite3.Error:
             row = None
-        return sorted([p for g, p in self._files() if row is None or g != row[0]]
-                      + self._old_files())
+        return sorted(
+            [p for g, p in self._files() if row is None or g != row[0]] + self._old_files()
+        )
 
     # ---- writing ----------------------------------------------------------------------
 
@@ -255,8 +259,9 @@ class Matrix:
                 self._sweep()  # a generation a changed dim replaced
         return True
 
-    def append(self, page_id: str, vecs: np.ndarray, starts: np.ndarray | None = None,
-               gen: int = 0) -> None:
+    def append(
+        self, page_id: str, vecs: np.ndarray, starts: np.ndarray | None = None, gen: int = 0
+    ) -> None:
         """Put `vecs` ((k, dim), unit rows) in as the page's rows, its old rows dead. The vecs
         table stays the truth: a later `sync` undoes what it does not hold."""
         v = np.asarray(vecs, np.float16).reshape(-1, self.dim)  # rounded as the vecs table is
@@ -264,8 +269,12 @@ class Matrix:
         if len(s) != len(v):
             raise ValueError("one start per vector")
         with self.lock, closing(self._con()) as con:
-            self._tx(con, lambda c, m: self._put(
-                c, m, [(page_id, gen, len(v), s.tobytes(), np.ascontiguousarray(v).tobytes())]))
+            self._tx(
+                con,
+                lambda c, m: self._put(
+                    c, m, [(page_id, gen, len(v), s.tobytes(), np.ascontiguousarray(v).tobytes())]
+                ),
+            )
 
     def kill(self, page_id: str) -> int:
         """Mark the page's rows dead (still in the file until a compaction); how many."""
@@ -323,8 +332,15 @@ class Matrix:
 
     def _files(self, suffix: str = SUFFIX) -> list[tuple[int, Path]]:
         pat = re.compile(re.escape(self.key) + r"-(\d+)" + re.escape(suffix) + "$")
-        return [(int(m[1]), p) for p in self.dir.glob(f"{self.key}-*{suffix}")
-                if (m := pat.match(p.name))] if self.dir.is_dir() else []
+        return (
+            [
+                (int(m[1]), p)
+                for p in self.dir.glob(f"{self.key}-*{suffix}")
+                if (m := pat.match(p.name))
+            ]
+            if self.dir.is_dir()
+            else []
+        )
 
     def _old_files(self) -> list[Path]:
         """The previous layout's float16 files of this store: nothing reads them any more."""
@@ -362,8 +378,15 @@ class Matrix:
     @staticmethod
     def _row(con: sqlite3.Connection) -> dict | None:
         r = con.execute("SELECT token, mgen, dim, rows, dead, ver, vgen, vdels FROM mat").fetchone()
-        return None if r is None else dict(zip(
-            ("token", "mgen", "dim", "rows", "dead", "ver", "vgen", "vdels"), r, strict=True))
+        return (
+            None
+            if r is None
+            else dict(
+                zip(
+                    ("token", "mgen", "dim", "rows", "dead", "ver", "vgen", "vdels"), r, strict=True
+                )
+            )
+        )
 
     def _read(self, con: sqlite3.Connection) -> _State | None:
         """The current state of `mat` (kept when its stamp is the one already read); None when
@@ -374,8 +397,11 @@ class Matrix:
                 self._st = None
                 return None
             st = self._st
-            if st is not None and st.stamp() == (m["token"], m["mgen"], m["ver"]) \
-                    and (st.vgen, st.vdels) == (m["vgen"], m["vdels"]):
+            if (
+                st is not None
+                and st.stamp() == (m["token"], m["mgen"], m["ver"])
+                and (st.vgen, st.vdels) == (m["vgen"], m["vdels"])
+            ):
                 return st
             try:
                 self._st = self._load(con, m)
@@ -390,49 +416,90 @@ class Matrix:
         rows, dim = m["rows"], m["dim"]
         if rows and p.stat().st_size < rows * dim * 4:
             return None  # cut short: the next sync builds it again
-        arr = (np.memmap(p, np.float32, "r", shape=(rows, dim)).view(np.ndarray) if rows
-               else np.empty((0, dim), np.float32))
-        segs = con.execute(
-            "SELECT row0, id, n, alive, starts FROM matseg ORDER BY row0").fetchall()
+        arr = (
+            np.memmap(p, np.float32, "r", shape=(rows, dim)).view(np.ndarray)
+            if rows
+            else np.empty((0, dim), np.float32)
+        )
+        segs = con.execute("SELECT row0, id, n, alive, starts FROM matseg ORDER BY row0").fetchall()
         start = np.frombuffer(b"".join(s[4] for s in segs), np.int32)
         if len(start) != rows:
             return None
         return _State(
-            m["token"], m["mgen"], dim, rows, m["dead"], m["ver"], m["vgen"], m["vdels"], arr,
-            np.array([s[0] for s in segs], np.int64), np.array([s[2] for s in segs], np.int64),
-            np.array([bool(s[3]) for s in segs], bool), [s[1] for s in segs], start)
+            m["token"],
+            m["mgen"],
+            dim,
+            rows,
+            m["dead"],
+            m["ver"],
+            m["vgen"],
+            m["vdels"],
+            arr,
+            np.array([s[0] for s in segs], np.int64),
+            np.array([s[2] for s in segs], np.int64),
+            np.array([bool(s[3]) for s in segs], bool),
+            [s[1] for s in segs],
+            start,
+        )
 
     def _ensure(self, con: sqlite3.Connection, m: dict | None) -> dict:
         """The `mat` row, made (an empty new generation) when there is none, it holds another
         `dim` or its file is missing or cut short."""
-        if m is not None and m["dim"] == self.dim and self._path(m["mgen"]).is_file() and \
-                self._path(m["mgen"]).stat().st_size >= m["rows"] * m["dim"] * 4:
+        if (
+            m is not None
+            and m["dim"] == self.dim
+            and self._path(m["mgen"]).is_file()
+            and self._path(m["mgen"]).stat().st_size >= m["rows"] * m["dim"] * 4
+        ):
             return m
         self.dir.mkdir(parents=True, exist_ok=True)
         g = 1 + max([x for x, _ in self._files()] + [m["mgen"] if m else 0])
         self._path(g).write_bytes(b"")
         con.execute("DELETE FROM matseg")
-        m = {"token": secrets.token_hex(8), "mgen": g, "dim": self.dim, "rows": 0, "dead": 0,
-             "ver": 1, "vgen": 0, "vdels": 0}
-        con.execute("INSERT OR REPLACE INTO mat VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (m["token"], g, self.dim, 0, 0, 1, 0, 0))
+        m = {
+            "token": secrets.token_hex(8),
+            "mgen": g,
+            "dim": self.dim,
+            "rows": 0,
+            "dead": 0,
+            "ver": 1,
+            "vgen": 0,
+            "vdels": 0,
+        }
+        con.execute(
+            "INSERT OR REPLACE INTO mat VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (m["token"], g, self.dim, 0, 0, 1, 0, 0),
+        )
         return m
 
     def _save_row(self, con: sqlite3.Connection, m: dict) -> None:
         m["ver"] += 1
-        con.execute("UPDATE mat SET token=?, mgen=?, dim=?, rows=?, dead=?, ver=?, vgen=?, "
-                    "vdels=? WHERE id = 1",
-                    (m["token"], m["mgen"], m["dim"], m["rows"], m["dead"], m["ver"], m["vgen"],
-                     m["vdels"]))
+        con.execute(
+            "UPDATE mat SET token=?, mgen=?, dim=?, rows=?, dead=?, ver=?, vgen=?, "
+            "vdels=? WHERE id = 1",
+            (
+                m["token"],
+                m["mgen"],
+                m["dim"],
+                m["rows"],
+                m["dead"],
+                m["ver"],
+                m["vgen"],
+                m["vdels"],
+            ),
+        )
 
     def _kill(self, con: sqlite3.Connection, m: dict | None, ids: list[str]) -> int:
         if m is None:
             return 0
         n = 0
         for a in range(0, len(ids), 500):  # SQLite's variable limit is far above, a page is not
-            part = ids[a:a + 500]
-            hit = con.execute("SELECT row0, n FROM matseg WHERE alive = 1 AND id IN "
-                              f"({','.join('?' * len(part))})", part).fetchall()
+            part = ids[a : a + 500]
+            hit = con.execute(
+                "SELECT row0, n FROM matseg WHERE alive = 1 AND id IN "
+                f"({','.join('?' * len(part))})",
+                part,
+            ).fetchall()
             con.executemany("UPDATE matseg SET alive = 0 WHERE row0 = ?", [(r,) for r, _ in hit])
             n += sum(k for _, k in hit)
         if n:
@@ -465,12 +532,19 @@ class Matrix:
         m = self._ensure(con, m)
         if dels != m["vdels"]:  # a row went: the live ids must be rows of the vecs table
             have = {r[0] for r in con.execute("SELECT id FROM vecs")}
-            self._kill(con, m, [i for (i,) in con.execute(
-                "SELECT DISTINCT id FROM matseg WHERE alive = 1") if i not in have])
+            self._kill(
+                con,
+                m,
+                [
+                    i
+                    for (i,) in con.execute("SELECT DISTINCT id FROM matseg WHERE alive = 1")
+                    if i not in have
+                ],
+            )
         items, bad = [], 0
         for i, n, s, v, g in con.execute(
-                "SELECT id, n, starts, vecs, gen FROM vecs WHERE gen > ? ORDER BY rowid",
-                (m["vgen"],)):
+            "SELECT id, n, starts, vecs, gen FROM vecs WHERE gen > ? ORDER BY rowid", (m["vgen"],)
+        ):
             if len(v) != n * m["dim"] * 2 or len(s) != n * 4:
                 bad += 1  # damaged row: its page is scored by nothing until it is saved again
                 continue
@@ -488,8 +562,11 @@ class Matrix:
     def _zero(self, con: sqlite3.Connection, m: dict | None, want: set[str]) -> int:
         if m is None or not want or not self._path(m["mgen"]).is_file():
             return 0
-        rows = [r for r in con.execute("SELECT row0, id, n, alive FROM matseg ORDER BY row0")
-                if r[1] in want]
+        rows = [
+            r
+            for r in con.execute("SELECT row0, id, n, alive FROM matseg ORDER BY row0")
+            if r[1] in want
+        ]
         with open(self._path(m["mgen"]), "r+b") as f:
             for row0, _, n, _ in rows:
                 f.seek(row0 * m["dim"] * 4)
@@ -514,10 +591,12 @@ class Matrix:
             dead = m["dead"]
             g = 1 + max([x for x, _ in self._files()] + [m["mgen"]])
             new = self._path(g)
-            segs = con.execute("SELECT row0, id, n, gen, starts FROM matseg WHERE alive = 1 "
-                               "ORDER BY row0").fetchall()
-            src = np.memmap(self._path(m["mgen"]), np.float32, "r",
-                            shape=(m["rows"], m["dim"])).view(np.ndarray)
+            segs = con.execute(
+                "SELECT row0, id, n, gen, starts FROM matseg WHERE alive = 1 ORDER BY row0"
+            ).fetchall()
+            src = np.memmap(
+                self._path(m["mgen"]), np.float32, "r", shape=(m["rows"], m["dim"])
+            ).view(np.ndarray)
             with open(new, "wb") as f:
                 run = None  # [first row, end row] of live segments side by side in the old file
                 for row0, _, n, _, _ in segs:
@@ -525,10 +604,10 @@ class Matrix:
                         run[1] += n
                         continue
                     if run is not None:
-                        f.write(src[run[0]:run[1]].tobytes())
+                        f.write(src[run[0] : run[1]].tobytes())
                     run = [row0, row0 + n]
                 if run is not None:
-                    f.write(src[run[0]:run[1]].tobytes())
+                    f.write(src[run[0] : run[1]].tobytes())
             del src
             con.execute("DELETE FROM matseg")
             at = 0
@@ -598,8 +677,10 @@ def _blas() -> tuple | None:
     if _BLAS is False:
         _BLAS = None
         root = Path(np.__file__).parent
-        libs = [*(root.parent / "numpy.libs").glob("*openblas*"),
-                *(root / ".dylibs").glob("*openblas*")]
+        libs = [
+            *(root.parent / "numpy.libs").glob("*openblas*"),
+            *(root / ".dylibs").glob("*openblas*"),
+        ]
         for lib in libs:
             try:
                 h = ctypes.CDLL(str(lib))  # the module numpy loaded: the same handle
@@ -649,5 +730,5 @@ def _sims(arr: np.ndarray, q: np.ndarray) -> np.ndarray:
     out = np.empty((len(arr), *q.shape[1:]), np.float32)
     with _capped(BLAS_THREADS):
         for a in range(0, len(arr), BLOCK):
-            np.matmul(arr[a:a + BLOCK], q, out=out[a:a + BLOCK])
+            np.matmul(arr[a : a + BLOCK], q, out=out[a : a + BLOCK])
     return out

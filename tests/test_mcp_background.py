@@ -29,8 +29,11 @@ def _spy(monkeypatch, gate: threading.Event | None = None):
         return []
 
     monkeypatch.setattr(sm_mod, "sweep", fake_sweep)
-    monkeypatch.setattr(mcp_server, "catalog_sync",
-                        lambda v, if_changed=False: calls.append(("catalog_sync", "")) or {})
+    monkeypatch.setattr(
+        mcp_server,
+        "catalog_sync",
+        lambda v, if_changed=False: calls.append(("catalog_sync", "")) or {},
+    )
     return calls
 
 
@@ -111,7 +114,8 @@ def test_n_orphans_cost_one_before_fold(root, monkeypatch):
     day = local_day(T0)
     for sid, c in zip(sids, concepts, strict=True):
         assert kinds(root, sid) == ["grade", "close"]
-        own_out = real_states(Vault(root), day,
-                              events=[e for e in every if e.get("session") != sid])[0]
+        own_out = real_states(
+            Vault(root), day, events=[e for e in every if e.get("session") != sid]
+        )[0]
         b, want = befores[sid].get(c), own_out.get(c)
         assert (b and b.state) == (want and want.state), (sid, c)  # its own grade left out

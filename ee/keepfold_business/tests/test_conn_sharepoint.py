@@ -45,8 +45,10 @@ FIX = Path(__file__).parent / "fixtures" / "sharepoint"
 CID = "sp"
 TENANT, CLIENT = "11111111-2222-4333-8444-555555555555", "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
 SP, GRAPH = "contoso.sharepoint.com", "graph.microsoft.com"
-SITE = ("contoso.sharepoint.com,30000000-0000-4000-8000-000000000001,"
-        "30000000-0000-4000-8000-000000000002")
+SITE = (
+    "contoso.sharepoint.com,30000000-0000-4000-8000-000000000001,"
+    "30000000-0000-4000-8000-000000000002"
+)
 T0 = "2026-12-08T12:00:00Z"
 D1, D2 = "b!Aa0-Bb1_Cc2xyz", "b!Site_Pages-0001"
 PLAN, BUDGET = item_key(D1, "01DOCAAAAA"), item_key(D1, "01XLSAAAAA")
@@ -56,8 +58,12 @@ U = {n: f"10000000-0000-4000-8000-00000000000{n}" for n in "123456789a"}
 PAGE_ID = "40000000-0000-4000-8000-000000000001"
 SECRET_DL = "DownloadSecret123"
 WORD = "contosocorpus"
-TITLES = {PLAN: "Plan.docx", BUDGET: "Budget.xlsx", NOTES: "notes.txt",
-          HOME: "Welcome to Engineering"}
+TITLES = {
+    PLAN: "Plan.docx",
+    BUDGET: "Budget.xlsx",
+    NOTES: "notes.txt",
+    HOME: "Welcome to Engineering",
+}
 
 
 def fx(name: str):
@@ -78,39 +84,64 @@ def zipped(files: dict[str, str]) -> bytes:
 
 def docx(text: str) -> bytes:
     ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-    return zipped({"word/document.xml": f'<w:document xmlns:w="{ns}"><w:body><w:p><w:r><w:t>'
-                                        f"{text}</w:t></w:r></w:p></w:body></w:document>"})
+    return zipped(
+        {
+            "word/document.xml": f'<w:document xmlns:w="{ns}"><w:body><w:p><w:r><w:t>'
+            f"{text}</w:t></w:r></w:p></w:body></w:document>"
+        }
+    )
 
 
 def xlsx(text: str) -> bytes:
     ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
-    return zipped({
-        "xl/sharedStrings.xml": f'<sst xmlns="{ns}"><si><t>{text}</t></si></sst>',
-        "xl/worksheets/sheet1.xml": f'<worksheet xmlns="{ns}"><sheetData><row r="1">'
-                                    '<c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>'})
+    return zipped(
+        {
+            "xl/sharedStrings.xml": f'<sst xmlns="{ns}"><si><t>{text}</t></si></sst>',
+            "xl/worksheets/sheet1.xml": f'<worksheet xmlns="{ns}"><sheetData><row r="1">'
+            '<c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>',
+        }
+    )
 
 
 def new_key() -> bytes:
     return rsa.generate_private_key(65537, 2048).private_bytes(
-        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
-        serialization.NoEncryption())
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
 
 
 KEY = new_key()
 PUB = serialization.load_der_private_key(KEY, None).public_key()
 THUMB_HEX = hashlib.sha256(b"the certificate").hexdigest()
-RAW = {"tenant": TENANT, "client_id": CLIENT, "thumbprint": THUMB_HEX, "sharepoint_host": SP,
-       "sites": [f"{SP}:/sites/Eng"]}
+RAW = {
+    "tenant": TENANT,
+    "client_id": CLIENT,
+    "thumbprint": THUMB_HEX,
+    "sharepoint_host": SP,
+    "sites": [f"{SP}:/sites/Eng"],
+}
 CFG = conn.check_config("sharepoint", RAW) | {"cid": CID}
 
 
-def meta(drive: str, iid: str, name: str, size: int, by: str = U["1"],
-         mod: str = "2026-12-01T10:00:00Z", **extra) -> dict:
-    return {"id": iid, "name": name, "size": size, "file": {}, "lastModifiedDateTime": mod,
-            "webUrl": f"https://{SP}/sites/Eng/Shared%20Documents/{name}",
-            "lastModifiedBy": {"user": {"id": by, "displayName": "Alice"}},
-            "@microsoft.graph.downloadUrl": f"https://{SP}/dl/{iid}?tempauth={SECRET_DL}",
-            **extra}
+def meta(
+    drive: str,
+    iid: str,
+    name: str,
+    size: int,
+    by: str = U["1"],
+    mod: str = "2026-12-01T10:00:00Z",
+    **extra,
+) -> dict:
+    return {
+        "id": iid,
+        "name": name,
+        "size": size,
+        "file": {},
+        "lastModifiedDateTime": mod,
+        "webUrl": f"https://{SP}/sites/Eng/Shared%20Documents/{name}",
+        "lastModifiedBy": {"user": {"id": by, "displayName": "Alice"}},
+        "@microsoft.graph.downloadUrl": f"https://{SP}/dl/{iid}?tempauth={SECRET_DL}",
+        **extra,
+    }
 
 
 class FakeMS:
@@ -129,13 +160,22 @@ class FakeMS:
             (D1, "01TXTAAAAA"): meta(D1, "01TXTAAAAA", "notes.txt", len(txt_b)),
             (D1, "01PDFAAAAA"): meta(D1, "01PDFAAAAA", "scan.pdf", 9000),
             (D1, "01FOLDAAAA"): {"id": "01FOLDAAAA", "name": "Docs", "folder": {}},
-            (D2, "01PAGEAAAA"): meta(D2, "01PAGEAAAA", "Home.aspx", 700, sharepointIds={
-                "listItemUniqueId": PAGE_ID}),
+            (D2, "01PAGEAAAA"): meta(
+                D2, "01PAGEAAAA", "Home.aspx", 700, sharepointIds={"listItemUniqueId": PAGE_ID}
+            ),
         }
-        self.perms = {(D1, "01DOCAAAAA"): fx("perm_plan"), (D1, "01XLSAAAAA"): fx("perm_budget"),
-                      (D1, "01TXTAAAAA"): fx("perm_notes"), (D2, "01PAGEAAAA"): fx("perm_page")}
-        self.delta = {(D1, ""): fx("delta_1"), (D1, "P2"): fx("delta_2"),
-                      (D1, "D1"): fx("delta_3"), (D2, ""): fx("delta_p1")}
+        self.perms = {
+            (D1, "01DOCAAAAA"): fx("perm_plan"),
+            (D1, "01XLSAAAAA"): fx("perm_budget"),
+            (D1, "01TXTAAAAA"): fx("perm_notes"),
+            (D2, "01PAGEAAAA"): fx("perm_page"),
+        }
+        self.delta = {
+            (D1, ""): fx("delta_1"),
+            (D1, "P2"): fx("delta_2"),
+            (D1, "D1"): fx("delta_3"),
+            (D2, ""): fx("delta_p1"),
+        }
         self.groups = {G1: fx("group_g1"), G2: fx("group_g2"), G3: fx("group_g3")}
         self.sg = {"5": fx("sitegroup_5")}
         self.users, self.domains, self.page = fx("users"), fx("domains"), fx("page_home")
@@ -152,8 +192,9 @@ class FakeMS:
         """An item is gone upstream: from every listing, and a read of it answers 404."""
         self.items.pop((drive, iid), None)
         for body in self.delta.values():
-            body["value"] = [v for v in body.get("value", []) if v.get("id") != iid
-                             or "deleted" in v]
+            body["value"] = [
+                v for v in body.get("value", []) if v.get("id") != iid or "deleted" in v
+            ]
 
     def calls_to(self, host=None, prefix=""):
         return [c for c in self.calls if (host is None or c[1] == host) and c[2].startswith(prefix)]
@@ -163,8 +204,18 @@ class FakeMS:
 
     # -- the wire
 
-    def __call__(self, url, *, hosts, method="GET", headers=None, body=None, max_bytes=0,
-                 zero_egress=True, private=None):
+    def __call__(
+        self,
+        url,
+        *,
+        hosts,
+        method="GET",
+        headers=None,
+        body=None,
+        max_bytes=0,
+        zero_egress=True,
+        private=None,
+    ):
         u = urlsplit(url)
         assert u.scheme == "https" and u.hostname in hosts, "a host the kind did not list"
         path, q = unquote(u.path), dict(parse_qsl(u.query))
@@ -182,13 +233,21 @@ class FakeMS:
 
     def _token(self, url, u, body):
         form = dict(parse_qsl(body.decode()))
-        jwt.decode(form["client_assertion"], PUB, algorithms=["PS256"], audience=url.split("?")[0],
-                   options={"verify_exp": False, "verify_nbf": False, "verify_iat": False})
+        jwt.decode(
+            form["client_assertion"],
+            PUB,
+            algorithms=["PS256"],
+            audience=url.split("?")[0],
+            options={"verify_exp": False, "verify_nbf": False, "verify_iat": False},
+        )
         host = urlsplit(form["scope"]).hostname
         tok = f"tok-{host}-{len(self.issued) + 1}"
         self.issued.append(tok)
-        return 200, {}, json.dumps({"token_type": "Bearer", "expires_in": 3599,
-                                    "access_token": tok}).encode()
+        return (
+            200,
+            {},
+            json.dumps({"token_type": "Bearer", "expires_in": 3599, "access_token": tok}).encode(),
+        )
 
     def _sp(self, path, hdr):
         if m := re.fullmatch(r"/dl/(\w+)", path):
@@ -213,8 +272,10 @@ class FakeMS:
             tok = q.get("token", "")
             body = self.delta.get((m[1], tok))
             if body is None and tok and m[1] in (D1, D2):  # a link already walked: nothing new
-                body = {"value": [], "@odata.deltaLink":
-                        f"https://{GRAPH}/v1.0/drives/{m[1]}/root/delta?token={tok}"}
+                body = {
+                    "value": [],
+                    "@odata.deltaLink": f"https://{GRAPH}/v1.0/drives/{m[1]}/root/delta?token={tok}",
+                }
             return self._ok(body) if body is not None else (404, {}, b"{}")
         if m := re.fullmatch(r"/v1.0/drives/([^/]+)/items/([^/]+)/permissions", path):
             if (m[1], m[2]) not in self.perms:
@@ -284,6 +345,7 @@ def readers_of(c: SharePoint, http, scope: str, etag=None) -> frozenset[str]:
 
 # ---- config and keys -----------------------------------------------------------------------------
 
+
 def test_config_defaults_the_item_cap_and_normalises():
     sites = [f"{SP.upper()}:/sites/Eng", f"{SP}:/sites/Eng", f"{SP}:/sites/Ops"]
     got = conn.check_config("sharepoint", {**RAW, "sites": sites})
@@ -293,13 +355,25 @@ def test_config_defaults_the_item_cap_and_normalises():
     assert got["thumbprint"] and "cid" not in got
 
 
-@pytest.mark.parametrize("bad", [
-    {"sites": []}, {"sites": "x"}, {"sites": None}, {"sites": [5]}, {"sites": [f"{SP}:/sites/"]},
-    {"sites": [f"{SP}:/teams/Eng"]}, {"sites": [f"{SP}:/sites/a/b"]},
-    {"sites": ["other.sharepoint.com:/sites/Eng"]}, {"sites": [f"https://{SP}/sites/Eng"]},
-    {"sites": [f"{SP}:/sites/Eng"] * 3 + [f"{SP}:/sites/S{i}" for i in range(20)]},
-    {"nope": 1}, {"max_items": 0}, {"tenant": "common"}, {"sharepoint_host": None},
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"sites": []},
+        {"sites": "x"},
+        {"sites": None},
+        {"sites": [5]},
+        {"sites": [f"{SP}:/sites/"]},
+        {"sites": [f"{SP}:/teams/Eng"]},
+        {"sites": [f"{SP}:/sites/a/b"]},
+        {"sites": ["other.sharepoint.com:/sites/Eng"]},
+        {"sites": [f"https://{SP}/sites/Eng"]},
+        {"sites": [f"{SP}:/sites/Eng"] * 3 + [f"{SP}:/sites/S{i}" for i in range(20)]},
+        {"nope": 1},
+        {"max_items": 0},
+        {"tenant": "common"},
+        {"sharepoint_host": None},
+    ],
+)
 def test_config_refuses_every_bad_value(bad):
     with pytest.raises(ValueError):
         conn.check_config("sharepoint", {**RAW, **bad})
@@ -331,6 +405,7 @@ def test_a_key_stores_the_bang_as_a_dot_and_reverses_exactly():
 
 # ---- the libraries and the listing ---------------------------------------------------------------
 
+
 def test_scopes_are_the_mirrored_files_of_the_listed_libraries_and_never_public(env):
     fake, c, http = env
     got = c.scopes(http)
@@ -338,7 +413,8 @@ def test_scopes_are_the_mirrored_files_of_the_listed_libraries_and_never_public(
     paths = [p for _, h, p, _, _ in fake.calls if h == GRAPH]
     assert not any("Personal" in p or "bad/id" in p for p in paths)  # not a library / a bad id
     assert [p for p in paths if p.endswith("/root/delta")].count(
-        f"/v1.0/drives/{D1}/root/delta") == 2  # start and next page of one complete listing
+        f"/v1.0/drives/{D1}/root/delta"
+    ) == 2  # start and next page of one complete listing
 
 
 def test_a_site_that_is_gone_has_no_scopes_and_an_empty_listing_is_recorded(env):
@@ -352,8 +428,9 @@ def test_a_site_that_is_gone_has_no_scopes_and_an_empty_listing_is_recorded(env)
 def test_a_listing_that_does_not_finish_raises_and_returns_no_part(env):
     fake, c, http = env
     real = fake._graph
-    fake._graph = lambda path, q, hdr: ((404, {}, b"{}") if q.get("token") == "P2"
-                                        else real(path, q, hdr))  # a next link answers 404
+    fake._graph = lambda path, q, hdr: (
+        (404, {}, b"{}") if q.get("token") == "P2" else real(path, q, hdr)
+    )  # a next link answers 404
     with pytest.raises(SyncError) as e:  # not "the library is gone": its files stay
         c.scopes(http)
     assert e.value.reason == "listing_lost"
@@ -375,6 +452,7 @@ def test_scopes_prune_the_group_memory_of_scopes_that_left(env):
 
 # ---- who may read: every row of the plan's table -------------------------------------------------
 
+
 def perm(roles=("read",), **kw) -> dict:
     return {"id": "p", **({"roles": list(roles)} if roles is not None else {}), **kw}
 
@@ -387,22 +465,37 @@ ROWS = {
     "user": (perm(**ident(user={"id": U["1"]})), {prin("u", U["1"])}),
     "user id upper case": (perm(**ident(user={"id": U["1"].upper()})), {prin("u", U["1"])}),
     "group": (perm(**ident(group={"id": G1})), {prin("g", G1)}),
-    "site group": (perm(**ident(siteGroup={"id": "5"})),
-                   {prin("u", U["8"]), prin("g", G2), prin("g", G3)}),
-    "link to named people": (perm(link={"scope": "users"}, grantedToIdentitiesV2=[
-        {"user": {"id": U["2"]}}, {"group": {"id": G3}}]), {prin("u", U["2"]), prin("g", G3)}),
-    "organization link": (perm(link={"scope": "organization"}, grantedToIdentitiesV2=[
-        {"user": {"id": U["3"]}}]), set()),
+    "site group": (
+        perm(**ident(siteGroup={"id": "5"})),
+        {prin("u", U["8"]), prin("g", G2), prin("g", G3)},
+    ),
+    "link to named people": (
+        perm(
+            link={"scope": "users"},
+            grantedToIdentitiesV2=[{"user": {"id": U["2"]}}, {"group": {"id": G3}}],
+        ),
+        {prin("u", U["2"]), prin("g", G3)},
+    ),
+    "organization link": (
+        perm(link={"scope": "organization"}, grantedToIdentitiesV2=[{"user": {"id": U["3"]}}]),
+        set(),
+    ),
     "anonymous link": (perm(link={"scope": "anonymous"}), set()),
-    "a link with no scope": (perm(link={}, grantedToIdentitiesV2=[
-        {"user": {"id": U["3"]}}]), set()),
-    "everyone except external users (a group)": (perm(**ident(group={
-        "id": f"spo-grid-all-users/{TENANT}"})), set()),
+    "a link with no scope": (
+        perm(link={}, grantedToIdentitiesV2=[{"user": {"id": U["3"]}}]),
+        set(),
+    ),
+    "everyone except external users (a group)": (
+        perm(**ident(group={"id": f"spo-grid-all-users/{TENANT}"})),
+        set(),
+    ),
     "everyone (a claim)": (perm(**ident(siteUser={"loginName": "c:0(.s|true"})), set()),
     "a guest": (perm(**ident(user={"id": U["4"]})), set()),
     "a disabled user": (perm(**ident(user={"id": U["5"]})), set()),
-    "limited access is no right to read": (perm(("sp.limited access",), **ident(
-        user={"id": U["1"]})), set()),
+    "limited access is no right to read": (
+        perm(("sp.limited access",), **ident(user={"id": U["1"]})),
+        set(),
+    ),
     "no roles": (perm(None, **ident(user={"id": U["1"]})), set()),
     "empty roles": (perm((), **ident(user={"id": U["1"]})), set()),
     "an sp read role": (perm(("SP.Read",), **ident(user={"id": U["1"]})), {prin("u", U["1"])}),
@@ -431,8 +524,14 @@ def test_a_permission_row_that_is_not_an_object_fails_the_whole_read(env):
 def test_the_full_fixture_list_gives_exactly_the_narrow_reader_set(env):
     fake, c, http = env
     acl = c.acl(http, PLAN, None)
-    assert acl.readers == {prin("u", U["1"]), prin("u", U["2"]), prin("u", U["8"]),
-                           prin("g", G1), prin("g", G2), prin("g", G3)}
+    assert acl.readers == {
+        prin("u", U["1"]),
+        prin("u", U["2"]),
+        prin("u", U["8"]),
+        prin("g", G1),
+        prin("g", G2),
+        prin("g", G3),
+    }
     assert "*" not in acl.readers and acl.public is False
     assert all(conn.reader_ok(CID, p, False) for p in acl.readers)
 
@@ -455,9 +554,11 @@ def test_a_bad_scope_is_gone_and_a_deleted_item_is_gone(env):
 
 def test_a_permission_list_in_several_pages_is_read_whole(env):
     fake, c, http = env
-    first = {"value": [perm(**ident(user={"id": U["1"]}))],
-             "@odata.nextLink": f"https://{GRAPH}/v1.0/drives/{D1}/items/01DOCAAAAA/permissions"
-                                "?$skiptoken=2"}
+    first = {
+        "value": [perm(**ident(user={"id": U["1"]}))],
+        "@odata.nextLink": f"https://{GRAPH}/v1.0/drives/{D1}/items/01DOCAAAAA/permissions"
+        "?$skiptoken=2",
+    }
     fake.perms[D1, "01DOCAAAAA"] = first
     # the second page is the same path with a token the fake ignores: it answers the first list
     # again, so give it a list without a next link by serving two different bodies in turn
@@ -468,6 +569,7 @@ def test_a_permission_list_in_several_pages_is_read_whole(env):
         if path.endswith("/permissions"):
             return fake._ok(bodies.pop(0))
         return real(path, q, hdr)
+
     fake._graph = graph
     assert c.acl(http, PLAN, None).readers == {prin("u", U["1"]), prin("u", U["2"])}
     assert conn_sharepoint._PERMS[CID, PLAN][0] is None  # no one etag for two pages
@@ -482,6 +584,7 @@ def test_a_next_link_off_the_graph_host_is_refused_and_never_requested(env):
 
 
 # ---- SharePoint site groups ----------------------------------------------------------------------
+
 
 def test_a_site_group_expands_with_the_sharepoint_token_and_never_the_graph_token(env):
     fake, c, http = env
@@ -499,8 +602,9 @@ def test_a_site_group_expands_with_the_sharepoint_token_and_never_the_graph_toke
 def test_a_site_group_is_read_once_per_turn_however_many_items_name_it(env):
     fake, c, http = env
     for k in (PLAN, BUDGET):
-        fake.perms[D1, conn_sharepoint._parse(k)[1]] = {"value": [perm(**ident(
-            siteGroup={"id": "5"}))]}
+        fake.perms[D1, conn_sharepoint._parse(k)[1]] = {
+            "value": [perm(**ident(siteGroup={"id": "5"}))]
+        }
     c.acl(http, PLAN, None)
     c.acl(http, BUDGET, None)
     assert len(fake.calls_to(SP, "/sites/Eng/_api")) == 1
@@ -526,9 +630,11 @@ def test_a_site_group_that_is_gone_grants_nothing_and_does_not_delete_the_item(e
 
 def test_a_site_group_in_two_pages_is_read_whole(env):
     fake, c, http = env
-    fake.sg["5"] = {"value": [{"LoginName": "i:0#.f|membership|hank@contoso.com"}],
-                    "odata.nextLink": f"https://{SP}/sites/Eng/_api/web/sitegroups/"
-                                      "getbyid(5)/users?$skiptoken=2"}
+    fake.sg["5"] = {
+        "value": [{"LoginName": "i:0#.f|membership|hank@contoso.com"}],
+        "odata.nextLink": f"https://{SP}/sites/Eng/_api/web/sitegroups/"
+        "getbyid(5)/users?$skiptoken=2",
+    }
     seen = []
     real = fake._sp
 
@@ -537,6 +643,7 @@ def test_a_site_group_in_two_pages_is_read_whole(env):
         if len(seen) == 2:
             return fake._ok({"value": [{"LoginName": f"c:0t.c|tenant|{G2}"}]})
         return real(path, hdr)
+
     fake._sp = sp
     got = c.acl(http, PLAN, None).readers
     assert {prin("u", U["8"]), prin("g", G2)} <= got and prin("g", G3) not in got
@@ -552,6 +659,7 @@ def test_a_site_group_next_link_off_the_sharepoint_host_is_refused(env):
 
 # ---- 304 keeps the ACL fresh; a site group changes under a 304 -----------------------------------
 
+
 def test_a_304_confirms_the_acl_without_a_rewrite(env):
     fake, c, http = env
     first = c.acl(http, BUDGET, None)
@@ -561,7 +669,8 @@ def test_a_304_confirms_the_acl_without_a_rewrite(env):
         c2.acl(http2, BUDGET, first.etag)
     assert fake.perm_304 == 1
     assert fake.calls_to(GRAPH, f"/v1.0/drives/{D1}/items/01XLSAAAAA/permissions")[-1][4][
-        "if-none-match"].startswith('W/"')
+        "if-none-match"
+    ].startswith('W/"')
 
 
 def test_a_person_removed_from_a_site_group_loses_read_even_when_the_list_is_a_304(env):
@@ -585,6 +694,7 @@ def test_a_changed_permission_list_is_a_new_acl(env):
 
 
 # ---- the group closure (X1) ----------------------------------------------------------------------
+
 
 def test_members_waits_for_the_first_acl_read_so_a_partial_closure_never_replaces_one(env):
     fake, c, http = env
@@ -621,6 +731,7 @@ def test_a_group_that_is_gone_has_no_members_and_a_broken_one_fails_the_whole_cl
 
 
 # ---- one item's text -----------------------------------------------------------------------------
+
 
 def test_a_docx_a_workbook_and_a_text_file_are_read_through_the_download_link(env):
     fake, c, http = env
@@ -666,8 +777,12 @@ def test_a_download_link_on_another_host_is_skipped_and_never_fetched(env):
 
 def test_the_author_of_the_last_change_decides_the_origin(env):
     fake, c, http = env
-    for who, want in ((U["4"], "external"), (U["5"], "external"), ("nope", "external"),
-                      (U["2"], "member")):
+    for who, want in (
+        (U["4"], "external"),
+        (U["5"], "external"),
+        ("nope", "external"),
+        (U["2"], "member"),
+    ):
         fake.items[D1, "01TXTAAAAA"]["lastModifiedBy"] = {"user": {"id": who}}
         assert c.text(http, NOTES).origin == want
     fake.items[D1, "01TXTAAAAA"]["lastModifiedBy"] = {"application": {"id": "x"}}
@@ -704,6 +819,7 @@ def test_an_aspx_file_that_is_no_site_page_has_no_text(env):
         if path.endswith("/microsoft.graph.sitePage"):
             return 404, {}, b"{}"
         return real(path, q, hdr)
+
     fake._graph = graph
     assert c.text(http, HOME) is None
 
@@ -716,6 +832,7 @@ def test_an_item_gone_upstream_is_not_found_for_the_framework(env):
 
 
 # ---- changes: delta, deletions, 410 --------------------------------------------------------------
+
 
 def round_(c: SharePoint, http, cursor=None, limit=50, calls=40):
     out, n = [], 0
@@ -732,11 +849,14 @@ def test_the_first_round_lists_every_mirrored_file_of_every_library_and_keeps_th
     fake, c, http = env
     got, cur, _ = round_(c, http)
     assert sorted((x.key, x.scope, x.deleted) for x in got) == sorted(
-        (k, k, False) for k in (PLAN, BUDGET, NOTES, HOME))
+        (k, k, False) for k in (PLAN, BUDGET, NOTES, HOME)
+    )
     assert {x.key: x.updated for x in got}[BUDGET] == "2026-12-01T10:05:00Z"
     st = json.loads(cur)
-    assert st["t"] == {D1: f"https://{GRAPH}/v1.0/drives/{D1}/root/delta?token=D1",
-                       D2: f"https://{GRAPH}/v1.0/drives/{D2}/root/delta?token=PD1"}
+    assert st["t"] == {
+        D1: f"https://{GRAPH}/v1.0/drives/{D1}/root/delta?token=D1",
+        D2: f"https://{GRAPH}/v1.0/drives/{D2}/root/delta?token=PD1",
+    }
     assert st["d"] == [] and st["c"] == ""
 
 
@@ -768,6 +888,7 @@ def test_a_410_on_a_stored_link_restarts_that_drive_from_a_full_listing(env):
             state["first"] = False
             return 410, {}, b"{}"
         return real(path, q, hdr)
+
     fake._graph = graph
     fake.calls.clear()
     got, cur2, _ = round_(c2, http2, cur)
@@ -807,6 +928,7 @@ def test_a_cursor_that_is_junk_starts_a_round_and_a_link_off_the_graph_host_is_r
 
 # ---- the reconcile listing -----------------------------------------------------------------------
 
+
 def test_keys_of_a_scope_is_its_item_while_it_is_there_and_still_mirrored(env):
     fake, c, http = env
     assert c.keys(http, PLAN) == [PLAN]
@@ -827,6 +949,7 @@ def test_keys_of_a_scope_is_its_item_while_it_is_there_and_still_mirrored(env):
 
 # ---- identities ----------------------------------------------------------------------------------
 
+
 def test_identities_are_enabled_members_of_a_verified_domain_and_never_a_guest(env):
     fake, c, http = env
     got = c.identities(http)
@@ -838,11 +961,16 @@ def test_identities_are_enabled_members_of_a_verified_domain_and_never_a_guest(e
 
 # ---- no secret, no URL token in a log, an error or a result --------------------------------------
 
+
 def test_no_key_token_or_download_link_reaches_a_log_or_an_error(env, caplog):
     fake, c, http = env
     caplog.set_level(logging.DEBUG)
-    seen = [repr(c.scopes(http)), repr(c.acl(http, PLAN, None)), repr(c.text(http, PLAN)),
-            repr(c.text(http, HOME))]
+    seen = [
+        repr(c.scopes(http)),
+        repr(c.acl(http, PLAN, None)),
+        repr(c.text(http, PLAN)),
+        repr(c.text(http, HOME)),
+    ]
     fake.status["/dl/01DOCAAAAA"] = 502
     for call in (lambda: c.text(http, PLAN), lambda: c.acl(http, item_key(D1, "01NOSUCH"), None)):
         try:
@@ -861,18 +989,21 @@ def test_no_key_token_or_download_link_reaches_a_log_or_an_error(env, caplog):
 
 # ---- end to end through the sync job -------------------------------------------------------------
 
+
 class World:
     """`conn_sync.sync_all` with the fake Microsoft as `fetch`, a fake clock and credential."""
 
     def __init__(self, root, clock, store):
         self.root, self.clock, self.fake, self.team = root, clock, FakeMS(), store
-        self.team.connectors_add(CID, "sharepoint", conn.check_config("sharepoint", RAW), ["*"],
-                                 "t")
+        self.team.connectors_add(
+            CID, "sharepoint", conn.check_config("sharepoint", RAW), ["*"], "t"
+        )
         credstore.put(conn.cred_name(CID), KEY)
 
     def sync(self):
-        return conn_sync.sync_all(self.root, clock=self.clock, rng=lambda: 1.0,
-                                  fetch=self.fake).get(CID)
+        return conn_sync.sync_all(
+            self.root, clock=self.clock, rng=lambda: 1.0, fetch=self.fake
+        ).get(CID)
 
     def settle(self):
         """The first turn learns the groups its ACL pass reads; `members` waits one back-off."""
@@ -889,8 +1020,14 @@ class World:
     def readers(self, key) -> set[str]:
         s = self.reader()
         try:
-            return {r[0] for r in s._q("SELECT principal FROM readers r JOIN scopes s ON "
-                                       "s.acl = r.acl WHERE s.ext = ?", (key,))}
+            return {
+                r[0]
+                for r in s._q(
+                    "SELECT principal FROM readers r JOIN scopes s ON "
+                    "s.acl = r.acl WHERE s.ext = ?",
+                    (key,),
+                )
+            }
         finally:
             s.close()
 
@@ -945,7 +1082,8 @@ def test_each_person_sees_only_what_sharepoint_gives_them(gate):
 
 
 def test_the_first_turn_reports_one_reason_word_and_no_url_or_secret_in_the_audit(
-        team_root, team_cfg, https_app, monkeypatch, clock):
+    team_root, team_cfg, https_app, monkeypatch, clock
+):
     monkeypatch.setattr(web_auth, "limiter", local_auth.Limiter(limit=10_000))
     w = sign_in_both(build_world(team_root, team_cfg, https_app))
     world = World(w.root, clock, w.store)
@@ -972,14 +1110,16 @@ def test_paired_askers_find_and_read_only_their_own(gate):
 
 def test_a_person_removed_from_an_entra_group_loses_read_when_the_closure_refreshes(gate):
     w, world = gate
-    world.fake.groups[G1]["value"] = [v for v in world.fake.groups[G1]["value"]
-                                      if v["id"] != U["6"]]
+    world.fake.groups[G1]["value"] = [
+        v for v in world.fake.groups[G1]["value"] if v["id"] != U["6"]
+    ]
     world.clock.advance(minutes=11)
     r = world.sync()
     assert r["error"] == "none"
     assert titles(w, "b") == {"Plan.docx"}  # notes.txt (G1 only) is gone for Frank; the Plan: G2
-    world.fake.groups[G2]["value"] = [v for v in world.fake.groups[G2]["value"]
-                                      if v["id"] != U["6"]]
+    world.fake.groups[G2]["value"] = [
+        v for v in world.fake.groups[G2]["value"] if v["id"] != U["6"]
+    ]
     world.clock.advance(minutes=11)
     world.sync()
     assert titles(w, "b") == set() and titles(w, "a")
@@ -988,8 +1128,9 @@ def test_a_person_removed_from_an_entra_group_loses_read_when_the_closure_refres
 def test_a_person_removed_from_a_site_group_loses_read_at_the_next_acl_pass(gate):
     w, world = gate
     assert "Plan.docx" in titles(w, "admin")
-    world.fake.sg["5"] = {"value": [r for r in world.fake.sg["5"]["value"]
-                                    if "hank" not in r["LoginName"]]}
+    world.fake.sg["5"] = {
+        "value": [r for r in world.fake.sg["5"]["value"] if "hank" not in r["LoginName"]]
+    }
     world.clock.advance(minutes=11)
     r = world.sync()
     assert r["acls"] >= 1 and world.fake.perm_304 >= 1  # the list was a 304; the group was re-read
@@ -1015,7 +1156,8 @@ def test_a_failed_site_group_keeps_the_last_good_acl_and_the_others_still_update
     assert prin("u", U["8"]) in world.readers(PLAN)  # the last good ACL stands, not a half one
     assert world.readers(BUDGET) == {prin("u", U["6"])}  # another scope updated in the same pass
     assert titles(w, "a") == {"Plan.docx", "Welcome to Engineering"} and "Budget.xlsx" in titles(
-        w, "b")
+        w, "b"
+    )
 
 
 def test_a_refused_scope_is_kept_until_stale_after_and_then_hides(gate):
@@ -1037,9 +1179,16 @@ def test_a_deleted_facet_deletes_the_item_and_an_edit_updates_it(gate):
     world.fake.items[D1, "01DOCAAAAA"]["size"] = len(world.fake.bytes["01DOCAAAAA"])
     world.fake.items[D1, "01DOCAAAAA"]["lastModifiedDateTime"] = "2026-12-02T09:00:00Z"
     world.fake.drop(D1, "01TXTAAAAA")
-    world.fake.delta[D1, "D1"]["value"] = [{"id": "01TXTAAAAA", "deleted": {}}, {
-        "id": "01DOCAAAAA", "name": "Plan.docx", "size": 9, "file": {},
-        "lastModifiedDateTime": "2026-12-02T09:00:00Z"}]
+    world.fake.delta[D1, "D1"]["value"] = [
+        {"id": "01TXTAAAAA", "deleted": {}},
+        {
+            "id": "01DOCAAAAA",
+            "name": "Plan.docx",
+            "size": 9,
+            "file": {},
+            "lastModifiedDateTime": "2026-12-02T09:00:00Z",
+        },
+    ]
     world.clock.advance(minutes=6)
     r = world.sync()
     assert r["error"] == "none" and r["deleted"] >= 1 and r["updated"] == 1
@@ -1059,13 +1208,16 @@ def test_a_410_resyncs_without_an_error_and_a_file_lost_meanwhile_leaves_at_the_
             hits.append(path)
             return 410, {}, b"{}"
         return real(path, q, hdr)
+
     world.fake._graph = graph
     world.fake.drop(D1, "01XLSAAAAA")  # deleted while the link was dead: no event ever comes
     world.clock.advance(minutes=11)
     r = world.sync()
     assert r["error"] == "none" and hits  # the stored link was refused, and the turn went on
-    assert BUDGET not in world.stored() and titles(w, "a") == {"Plan.docx",
-                                                                "Welcome to Engineering"}
+    assert BUDGET not in world.stored() and titles(w, "a") == {
+        "Plan.docx",
+        "Welcome to Engineering",
+    }
     assert NOTES in world.stored()  # the full listing kept what is still there
 
 
@@ -1093,9 +1245,15 @@ def test_a_new_file_shows_to_its_readers_only(gate):
     world.fake.items[D1, "01NEWAAAAA"] = meta(D1, "01NEWAAAAA", "new.txt", 30)
     world.fake.bytes["01NEWAAAAA"] = f"fresh newword {WORD}".encode()
     world.fake.perms[D1, "01NEWAAAAA"] = {"value": [perm(**ident(user={"id": U["1"]}))]}
-    world.fake.delta[D1, "D1"]["value"] = [{
-        "id": "01NEWAAAAA", "name": "new.txt", "size": 30, "file": {},
-        "lastModifiedDateTime": "2026-12-03T00:00:00Z"}]
+    world.fake.delta[D1, "D1"]["value"] = [
+        {
+            "id": "01NEWAAAAA",
+            "name": "new.txt",
+            "size": 30,
+            "file": {},
+            "lastModifiedDateTime": "2026-12-03T00:00:00Z",
+        }
+    ]
     world.fake.delta[D1, ""]["value"].append(world.fake.delta[D1, "D1"]["value"][0])
     world.clock.advance(minutes=11)
     world.sync()
@@ -1103,7 +1261,8 @@ def test_a_new_file_shows_to_its_readers_only(gate):
 
 
 def test_the_graph_token_goes_only_to_graph_and_no_secret_or_link_reaches_any_file_or_log(
-        gate, caplog):
+    gate, caplog
+):
     w, world = gate
     caplog.set_level(logging.DEBUG)
     world.fake.status["/sites/Eng/_api/web/sitegroups/getbyid(5)/users"] = 500
@@ -1116,9 +1275,14 @@ def test_the_graph_token_goes_only_to_graph_and_no_secret_or_link_reaches_any_fi
     for _, host, _, _, hdr in world.fake.calls:
         if host != GRAPH:
             assert not any(t in " ".join(hdr.values()) for t in graph_tok)
-    blobs = b"".join(p.read_bytes() for p in Path(world.root).rglob("*")
-                     if p.is_file() and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
-                     and "-wal" not in p.name and "-shm" not in p.name)
+    blobs = b"".join(
+        p.read_bytes()
+        for p in Path(world.root).rglob("*")
+        if p.is_file()
+        and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
+        and "-wal" not in p.name
+        and "-shm" not in p.name
+    )
     logs = caplog.text + repr(r)
     for secret in (SECRET_DL.encode(), b"tempauth", *(t.encode() for t in world.fake.issued), KEY):
         assert secret not in blobs, secret[:12]

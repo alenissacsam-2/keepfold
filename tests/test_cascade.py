@@ -47,15 +47,37 @@ def test_han_names_are_pieces_and_the_shared_one_is_the_longest():
 
 
 def test_a_past_line_that_came_back_is_no_premise():
-    rows = [{"page": "goals", "id": "c-aaaaa", "status": "past", "section": "Past",
-             "text": "Clear GATE 2027 (until 2026-09-01 → ^c-bbbbb)"},
-            {"page": "goals", "id": "c-bbbbb", "status": "past", "section": "Past",
-             "text": "Drop GATE (until 2026-10-01 → ^c-ccccc)"},
-            {"page": "goals", "id": "c-ccccc", "status": "live", "section": "Now",
-             "text": "Clear GATE 2027 again"}]
+    rows = [
+        {
+            "page": "goals",
+            "id": "c-aaaaa",
+            "status": "past",
+            "section": "Past",
+            "text": "Clear GATE 2027 (until 2026-09-01 → ^c-bbbbb)",
+        },
+        {
+            "page": "goals",
+            "id": "c-bbbbb",
+            "status": "past",
+            "section": "Past",
+            "text": "Drop GATE (until 2026-10-01 → ^c-ccccc)",
+        },
+        {
+            "page": "goals",
+            "id": "c-ccccc",
+            "status": "live",
+            "section": "Now",
+            "text": "Clear GATE 2027 again",
+        },
+    ]
     [first, _] = cascade.premises(rows)
-    assert first == {"page": "goals", "id": "c-aaaaa", "old": "Clear GATE 2027",
-                     "new": "Clear GATE 2027 again", "day": "2026-09-01"}
+    assert first == {
+        "page": "goals",
+        "id": "c-aaaaa",
+        "old": "Clear GATE 2027",
+        "new": "Clear GATE 2027 again",
+        "day": "2026-09-01",
+    }
     assert cascade.dropped(first["old"], first["new"]) == set()
 
 
@@ -79,49 +101,106 @@ class World:
 
 
 def _goal(w, text, page="goals", section="Now"):
-    return w("keepfold_patch", id=f"me/{page}", op="append_to_section", target=section,
-             text=f"- {text}", user_confirmed=True)
+    return w(
+        "keepfold_patch",
+        id=f"me/{page}",
+        op="append_to_section",
+        target=section,
+        text=f"- {text}",
+        user_confirmed=True,
+    )
 
 
 def _world(tmp_path):
     w = World(tmp_path / "vault")
     w.at("2026-06-01")
-    ids = {"job": _goal(w, "I work at Finly as a backend engineer", "profile",
-                        "Background")["claim"],
-           "gate-goal": _goal(w, "Clear GATE 2027 with a rank under 1000")["claim"]}
+    ids = {
+        "job": _goal(w, "I work at Finly as a backend engineer", "profile", "Background")["claim"],
+        "gate-goal": _goal(w, "Clear GATE 2027 with a rank under 1000")["claim"],
+    }
     _goal(w, "Get promoted to staff engineer at Finly by 2027")
-    ids["oa"] = w("keepfold_add", kind="assessment", title="Zoho OA",
-                  fields={"date": "2026-09-05", "kind": "oa", "company": "Zoho"})["id"]
-    ids["iv"] = w("keepfold_add", kind="assessment", title="Infosys interview",
-                  fields={"date": "2026-12-15", "kind": "interview",
-                          "company": "Infosys"})["id"]
+    ids["oa"] = w(
+        "keepfold_add",
+        kind="assessment",
+        title="Zoho OA",
+        fields={"date": "2026-09-05", "kind": "oa", "company": "Zoho"},
+    )["id"]
+    ids["iv"] = w(
+        "keepfold_add",
+        kind="assessment",
+        title="Infosys interview",
+        fields={"date": "2026-12-15", "kind": "interview", "company": "Infosys"},
+    )["id"]
     oa, iv = ids["oa"], ids["iv"]
-    for key, title, steps in (("sprint", "Zoho OA sprint", f"- [ ] Two mocks before [[{oa}]]"),
-                              ("prep", "Interview prep", f"- [ ] Aptitude for [[{oa}]]\n"
-                               f"- [ ] HR answers for [[{iv}]]")):
-        ids[key] = w("keepfold_add", kind="track", title=title,
-                     fields={"status": "active", "summary": "Practice"})["id"]
+    for key, title, steps in (
+        ("sprint", "Zoho OA sprint", f"- [ ] Two mocks before [[{oa}]]"),
+        ("prep", "Interview prep", f"- [ ] Aptitude for [[{oa}]]\n- [ ] HR answers for [[{iv}]]"),
+    ):
+        ids[key] = w(
+            "keepfold_add",
+            kind="track",
+            title=title,
+            fields={"status": "active", "summary": "Practice"},
+        )["id"]
         w("keepfold_patch", id=ids[key], op="append_to_section", target="Steps", text=steps)
-    ids["gate"] = w("keepfold_add", kind="track", title="GATE maths revision",
-                    fields={"status": "active", "summary": "Engineering maths for GATE 2027"})["id"]
-    ids["pg"] = w("keepfold_add", kind="decision", title="Use Postgres for the app",
-                  fields={"date": "2026-06-01", "status": "accepted",
-                          "summary": "Postgres as the database"})["id"]
-    ids["host"] = w("keepfold_add", kind="decision", title="Host the app database on Render",
-                    fields={"date": "2026-06-02", "status": "accepted",
-                            "summary": "Render's free Postgres plan", "related": [ids["pg"]]})["id"]
-    w.at("2026-09-06")("keepfold_log", kind="assessment_result",
-                       payload={"assessment": ids["oa"], "outcome": "fail"})
-    w.at("2026-09-14")("keepfold_patch", id=ids["pg"], op="set_field", target="status",
-                       text="superseded")
-    ids["sqlite"] = w("keepfold_add", kind="decision", title="Switch the app to SQLite",
-                      fields={"date": "2026-09-14", "status": "accepted",
-                              "summary": "SQLite instead", "related": [ids["pg"]]})["id"]
-    w.at("2026-10-20")("keepfold_patch", id="me/goals", op="revise", target=ids["gate-goal"],
-                       text="Drop GATE; focus on campus placements this year",
-                       user_confirmed=True)
-    w("keepfold_patch", id="me/profile", op="revise", target=ids["job"],
-      text="I now work at Paystream as a senior backend engineer", user_confirmed=True)
+    ids["gate"] = w(
+        "keepfold_add",
+        kind="track",
+        title="GATE maths revision",
+        fields={"status": "active", "summary": "Engineering maths for GATE 2027"},
+    )["id"]
+    ids["pg"] = w(
+        "keepfold_add",
+        kind="decision",
+        title="Use Postgres for the app",
+        fields={"date": "2026-06-01", "status": "accepted", "summary": "Postgres as the database"},
+    )["id"]
+    ids["host"] = w(
+        "keepfold_add",
+        kind="decision",
+        title="Host the app database on Render",
+        fields={
+            "date": "2026-06-02",
+            "status": "accepted",
+            "summary": "Render's free Postgres plan",
+            "related": [ids["pg"]],
+        },
+    )["id"]
+    w.at("2026-09-06")(
+        "keepfold_log",
+        kind="assessment_result",
+        payload={"assessment": ids["oa"], "outcome": "fail"},
+    )
+    w.at("2026-09-14")(
+        "keepfold_patch", id=ids["pg"], op="set_field", target="status", text="superseded"
+    )
+    ids["sqlite"] = w(
+        "keepfold_add",
+        kind="decision",
+        title="Switch the app to SQLite",
+        fields={
+            "date": "2026-09-14",
+            "status": "accepted",
+            "summary": "SQLite instead",
+            "related": [ids["pg"]],
+        },
+    )["id"]
+    w.at("2026-10-20")(
+        "keepfold_patch",
+        id="me/goals",
+        op="revise",
+        target=ids["gate-goal"],
+        text="Drop GATE; focus on campus placements this year",
+        user_confirmed=True,
+    )
+    w(
+        "keepfold_patch",
+        id="me/profile",
+        op="revise",
+        target=ids["job"],
+        text="I now work at Paystream as a senior backend engineer",
+        user_confirmed=True,
+    )
     w.at("2026-12-05")
     return w, ids
 
@@ -130,15 +209,20 @@ def test_plans_decisions_and_goals_resting_on_a_changed_premise_are_asked_about(
     w, ids = _world(tmp_path)
     before = {p: p.read_bytes() for p in (w.root / "tracks").glob("*.md")}
     plans = w("keepfold_context", scope="projects")["context"].split("## Plans\n", 1)[1]
-    line = {i: next(ln for ln in plans.splitlines() if f"[[{i}]]" in ln)
-            for i in ("sprint", "prep", "gate") for i in [ids[i]]}
+    line = {
+        i: next(ln for ln in plans.splitlines() if f"[[{i}]]" in ln)
+        for i in ("sprint", "prep", "gate")
+        for i in [ids[i]]
+    }
     assert f"(ask) [[{ids['oa']}]] is done" in line[ids["sprint"]]
     assert "(ask)" not in line[ids["prep"]]  # its interview is still ahead (anti-trap)
     assert "(ask) me/goals changed: GATE 2027" in line[ids["gate"]]
     assert plans.index(f"[[{ids['prep']}]]") < plans.index(f"[[{ids['sprint']}]]")  # current first
 
-    hits = {h["id"]: h for h in w("keepfold_recall", query="app database Postgres Render SQLite",
-                                   limit=8)["hits"]}
+    hits = {
+        h["id"]: h
+        for h in w("keepfold_recall", query="app database Postgres Render SQLite", limit=8)["hits"]
+    }
     assert hits[ids["host"]]["ask"] == f"[[{ids['pg']}]] is superseded"
     assert "ask" not in hits[ids["sqlite"]]  # it replaced the old one: no ask
     found = {h["id"]: h for h in w("keepfold_find", kind="track")["hits"]}
@@ -166,51 +250,79 @@ class Promo:
 
 
 def test_a_meaning_guess_is_recorded_when_the_line_changes_and_served_without_a_model(
-        tmp_path, monkeypatch):
+    tmp_path, monkeypatch
+):
     w = World(tmp_path / "vault")
     job = _goal(w, "I work at Finly as a backend engineer", "profile", "Background")["claim"]
     _goal(w, "Get promoted to staff engineer at Finly by 2027")
-    ids = {k: w("keepfold_add", kind="track", title=t, fields={"status": "active",
-                                                              "summary": s})["id"]
-           for k, t, s in (("promo", "Staff promotion packet", "Design docs for the review"),
-                           ("cloud", "Cloud reading list", "One chapter a week"))}
+    ids = {
+        k: w("keepfold_add", kind="track", title=t, fields={"status": "active", "summary": s})["id"]
+        for k, t, s in (
+            ("promo", "Staff promotion packet", "Design docs for the review"),
+            ("cloud", "Cloud reading list", "One chapter a week"),
+        )
+    }
     monkeypatch.setattr(semantic, "_embedder", Promo())  # a model in memory while it changes
-    w.at("2026-08-25")("keepfold_patch", id="me/profile", op="revise", target=job,
-                       text="I now work at Paystream", user_confirmed=True)
-    [rests] = [e["payload"]["change"]["rests"] for e in EventLog(w.k.vault).iter_events()
-               if e["kind"] == "change" and "rests" in e["payload"]["change"]]
+    w.at("2026-08-25")(
+        "keepfold_patch",
+        id="me/profile",
+        op="revise",
+        target=job,
+        text="I now work at Paystream",
+        user_confirmed=True,
+    )
+    [rests] = [
+        e["payload"]["change"]["rests"]
+        for e in EventLog(w.k.vault).iter_events()
+        if e["kind"] == "change" and "rests" in e["payload"]["change"]
+    ]
     assert rests == {"rule": cascade.RULE, "on": {job: [ids["promo"]]}}  # via the Finly goal
     monkeypatch.setattr(semantic, "_embedder", None)  # none now: served as recorded
     plans = w("keepfold_context", scope="projects")["context"]
     assert f"[[{ids['promo']}]] Staff promotion packet (ask) me/profile changed" in plans
     assert f"[[{ids['cloud']}]] Cloud reading list (ask)" not in plans
     # a guess another rule made is not trusted
-    other = {"kind": "change", "id": "e1", "payload": {"change": {
-        "id": "profile", "rests": {"rule": cascade.RULE + 1, "on": {job: [ids["cloud"]]}}}}}
+    other = {
+        "kind": "change",
+        "id": "e1",
+        "payload": {
+            "change": {
+                "id": "profile",
+                "rests": {"rule": cascade.RULE + 1, "on": {job: [ids["cloud"]]}},
+            }
+        },
+    }
     assert cascade._guessed([other]) == {}
 
 
 def test_a_plan_made_after_the_change_or_marked_done_is_not_asked_about(tmp_path):
     w, ids = _world(tmp_path)
-    late = w("keepfold_add", kind="track", title="GATE 2027 mocks",
-             fields={"status": "active", "summary": "Back on GATE 2027"})["id"]
+    late = w(
+        "keepfold_add",
+        kind="track",
+        title="GATE 2027 mocks",
+        fields={"status": "active", "summary": "Back on GATE 2027"},
+    )["id"]
     w("keepfold_patch", id=ids["sprint"], op="set_field", target="status", text="done")
     plans = w("keepfold_context", scope="projects")["context"]
-    assert f"[[{late}]] GATE 2027 mocks" in plans and f"[[{late}]] GATE 2027 mocks (ask)" \
-        not in plans
+    assert (
+        f"[[{late}]] GATE 2027 mocks" in plans and f"[[{late}]] GATE 2027 mocks (ask)" not in plans
+    )
     assert f"[[{ids['sprint']}]]" not in plans
     assert f"[[{ids['sprint']}]]" not in w("keepfold_prime", prompt="plan my day")["next"]
 
 
 def test_a_client_never_gets_a_why_naming_a_page_outside_its_scopes(tmp_path):
     from keepfold import profiles
+
     w, ids = _world(tmp_path)
     sprint, oa, host, pg = ids["sprint"], ids["oa"], ids["host"], ids["pg"]
     asks = {h["id"]: h.get("ask") for h in w("keepfold_find", kind="track")["hits"]}
     assert asks[sprint] == f"[[{oa}]] is done"  # control: the owner's own call sees them
     assert asks[ids["gate"]] == "me/goals changed"
-    profiles.save(w.k.vault, {"profiles": [{"match": "gemini", "scopes": ["coding"]}],
-                              "unknown": ["all"]})
+    profiles.save(
+        w.k.vault, {"profiles": [{"match": "gemini", "scopes": ["coding"]}], "unknown": ["all"]}
+    )
     w.k.over_mcp, w.k.sessions.client = True, "gemini-cli-mcp-client"
     assert "learning" not in (w.k._scopes() or {"learning"})  # control: the scope is really off
     # before its index is rebuilt for these scopes, the cached fold is filtered (a test's why)
@@ -228,8 +340,7 @@ def test_caseless_and_lowercase_names_are_word_pairs_without_function_words():
     mal = "ഞാൻ തിരുവനന്തപുരം ടെക്നോപാർക്കിൽ ജോലി ചെയ്യുന്നു"
     assert cascade.names(mal) == {"തിരുവനന്തപുരം ടെക്നോപാർക്കിൽ", "ടെക്നോപാർക്കിൽ ജോലി", "ജോലി ചെയ്യുന്നു"}
     assert "backend engineer" in cascade.names("I work at Finly as a backend engineer")
-    assert cascade.dropped(deva, "मैं अब नोएडा सेक्टर 62 में फ्लैट में रहता हूँ") \
-        == {"लक्ष्मी नगर"}
+    assert cascade.dropped(deva, "मैं अब नोएडा सेक्टर 62 में फ्लैट में रहता हूँ") == {"लक्ष्मी नगर"}
     assert cascade.shared(deva, cascade.names(deva), "लक्ष्मी नगर का पता बदलना है") == "लक्ष्मी नगर"
     assert cascade.shared(deva, cascade.names(deva), "Backend Engineer prep") == ""
     gone = cascade.dropped("I work at Finly as a backend engineer", "I now work at Paystream")
@@ -237,8 +348,13 @@ def test_caseless_and_lowercase_names_are_word_pairs_without_function_words():
 
 
 def test_common_words_alone_are_no_name_in_any_script():
-    for text in ("मैं और तुम का है", "यह मेरा है और वह भी", "ഞാൻ ഒരു ആണ് ഇത് ഉണ്ട്", "it is on the day to do",
-                 "mera ka hai aur ab ho"):
+    for text in (
+        "मैं और तुम का है",
+        "यह मेरा है और वह भी",
+        "ഞാൻ ഒരു ആണ് ഇത് ഉണ്ട്",
+        "it is on the day to do",
+        "mera ka hai aur ab ho",
+    ):
         assert not cascade.names(text)
     # one shared function word is no match: a pair of content words is
     gone = cascade.dropped("मैं लक्ष्मी नगर में रहता हूँ", "मैं अब नोएडा में रहता हूँ")
@@ -252,21 +368,45 @@ def test_names_never_return_a_stopword_only_phrase(words, sep):
 
 
 def test_a_plan_resting_on_a_goal_that_rests_on_a_premise_is_asked_by_words():
-    rows = [{"page": "profile", "id": "c-aaaaa", "status": "past", "section": "Past",
-             "text": "I work at Finly as a backend engineer (until 2026-08-25 → ^c-bbbbb)"},
-            {"page": "profile", "id": "c-bbbbb", "status": "live", "section": "Background",
-             "text": "I now work at Paystream as a senior backend engineer"},
-            {"page": "goals", "id": "c-ggggg", "status": "live", "section": "Now",
-             "text": "Get promoted to staff engineer at Finly by 2027"}]
+    rows = [
+        {
+            "page": "profile",
+            "id": "c-aaaaa",
+            "status": "past",
+            "section": "Past",
+            "text": "I work at Finly as a backend engineer (until 2026-08-25 → ^c-bbbbb)",
+        },
+        {
+            "page": "profile",
+            "id": "c-bbbbb",
+            "status": "live",
+            "section": "Background",
+            "text": "I now work at Paystream as a senior backend engineer",
+        },
+        {
+            "page": "goals",
+            "id": "c-ggggg",
+            "status": "live",
+            "section": "Now",
+            "text": "Get promoted to staff engineer at Finly by 2027",
+        },
+    ]
 
     def note(title, summary, kind="track"):
-        return {"kind": kind, "title": title, "fields": {"status": "active", "summary": summary},
-                "body": ""}
+        return {
+            "kind": kind,
+            "title": title,
+            "fields": {"status": "active", "summary": summary},
+            "body": "",
+        }
 
-    notes = {"profile": note("p", "", "me"), "goals": note("g", "", "me"),
-             "staff-promotion-packet": note("Staff promotion packet", "Collect impact notes"),
-             "aws-plan": note("AWS exam study plan", "Practice tests"),
-             "engineer-wiki": note("Engineer wiki", "Backend engineer reading")}
+    notes = {
+        "profile": note("p", "", "me"),
+        "goals": note("g", "", "me"),
+        "staff-promotion-packet": note("Staff promotion packet", "Collect impact notes"),
+        "aws-plan": note("AWS exam study plan", "Practice tests"),
+        "engineer-wiki": note("Engineer wiki", "Backend engineer reading"),
+    }
     got = cascade.pages(notes, [], rows, [])
     assert got["staff-promotion-packet"] == ("me/profile changed", "staff")
     assert "aws-plan" not in got
@@ -282,40 +422,70 @@ def test_a_name_matches_whole_words_with_their_vowel_signs():
 
 # ---- chat pages: a line of the user's own that rests on a statement a later one changed ---------
 
+
 def _chat(*turns):
     """The index's notes for chat pages: each (day, sentences) is one imported "My turns only"
     page `chat-<n>`; the sentences join into one **Me:** turn."""
-    return {f"chat-{i}": {"kind": "resource", "title": f"chat {i}", "fields": {}, "body": (
-        f"# chat {i}\n\nTimeline: [[2026-03-01]] · Source: Claude · My turns only\n\n"
-        f"### {day} 10:00\n**Me:** {' '.join(said)}\n")} for i, (day, said) in enumerate(turns)}
+    return {
+        f"chat-{i}": {
+            "kind": "resource",
+            "title": f"chat {i}",
+            "fields": {},
+            "body": (
+                f"# chat {i}\n\nTimeline: [[2026-03-01]] · Source: Claude · My turns only\n\n"
+                f"### {day} 10:00\n**Me:** {' '.join(said)}\n"
+            ),
+        }
+        for i, (day, said) in enumerate(turns)
+    }
 
 
 def test_a_chat_line_with_the_date_a_later_change_dropped_is_flagged():
-    notes = _chat(("2026-04-20", ["I will travel to Maplebrook on 3 July, it will be a short "
-                                  "trip."]),
-                  ("2026-05-25", ["I booked a hotel for the trip, check-in is on 3rd of July."]),
-                  ("2026-06-15", ["The trip to Maplebrook has been postponed, I now leave on "
-                                  "July 11."]))
+    notes = _chat(
+        ("2026-04-20", ["I will travel to Maplebrook on 3 July, it will be a short trip."]),
+        ("2026-05-25", ["I booked a hotel for the trip, check-in is on 3rd of July."]),
+        ("2026-06-15", ["The trip to Maplebrook has been postponed, I now leave on July 11."]),
+    )
     assert cascade.chat_pages(notes) == {
-        "chat-1": [("[[chat-2]] changed it", "3 Jul",
-                    "I booked a hotel for the trip, check-in is on 3rd of July.")]}
+        "chat-1": [
+            (
+                "[[chat-2]] changed it",
+                "3 Jul",
+                "I booked a hotel for the trip, check-in is on 3rd of July.",
+            )
+        ]
+    }
 
 
 def test_a_chat_line_with_the_name_a_later_change_dropped_is_flagged():
-    notes = _chat(("2026-04-13", ["I work at Corvane Logistics."]),
-                  ("2026-06-10", ["I bought a monthly shuttle pass, code SP-7869, for the commute "
-                                  "to Corvane Logistics."]),
-                  ("2026-07-10", ["I now work at Quillon Foods, I switched jobs."]))
+    notes = _chat(
+        ("2026-04-13", ["I work at Corvane Logistics."]),
+        (
+            "2026-06-10",
+            [
+                "I bought a monthly shuttle pass, code SP-7869, for the commute "
+                "to Corvane Logistics."
+            ],
+        ),
+        ("2026-07-10", ["I now work at Quillon Foods, I switched jobs."]),
+    )
     got = cascade.chat_pages(notes)
     assert list(got) == ["chat-1"]
     assert got["chat-1"][0][:2] == ("[[chat-2]] changed it", "Corvane Logistics")
 
 
 def test_a_dated_plan_sharing_the_changed_subject_is_flagged():
-    notes = _chat(("2026-04-24", ["My semester exam is on August 12."]),
-                  ("2026-06-12", ["My plan is to finish revising everything by 5 August, which "
-                                  "leaves me a week before the exam."]),
-                  ("2026-07-02", ["My semester exam has been postponed, it is now on August 26."]))
+    notes = _chat(
+        ("2026-04-24", ["My semester exam is on August 12."]),
+        (
+            "2026-06-12",
+            [
+                "My plan is to finish revising everything by 5 August, which "
+                "leaves me a week before the exam."
+            ],
+        ),
+        ("2026-07-02", ["My semester exam has been postponed, it is now on August 26."]),
+    )
     got = cascade.chat_pages(notes)
     assert got["chat-1"][0][:2] == ("[[chat-2]] changed it", "12 Aug")
     assert "chat-2" not in got  # the change itself rests on nothing
@@ -323,24 +493,36 @@ def test_a_dated_plan_sharing_the_changed_subject_is_flagged():
 
 # (the trip said, the hotel booked, the trip postponed) as the six forms of MemLife say them
 FORMS = {
-    "en": ("I will travel to Maplebrook on 3 July, it will be a short trip.",
-           "I booked a hotel for the trip, check-in is on 3rd of July.",
-           "The trip to Maplebrook has been postponed, I now leave on July 11."),
-    "hi-deva": ("28 अगस्त को सूर्यनगर की यात्रा है, एक छोटी सी ट्रिप।",
-                "मैंने ट्रिप के लिए होटल बुक कर लिया है, चेक-इन 28 अगस्त को है।",
-                "सूर्यनगर की यात्रा आगे बढ़ गई है, अब वह ९ सितंबर को है।"),
-    "hi-roman": ("June 18 ko Neelganj ki trip hai, bas ek chhoti si outing.",
-                 "Maine trip ke liye hotel book kar liya hai, check-in June 18 ko hai.",
-                 "Neelganj ki trip postpone ho gayi hai, ab wo July 2 ko hai."),
-    "ml-mlym": ("ഇലഞ്ഞിപ്പുഴ എന്ന സ്ഥലത്തേക്ക് ൪ ഓഗസ്റ്റ് ആണ് യാത്ര, ഒരു ചെറിയ ട്രിപ്പ് ആണ്.",
-                "യാത്രയ്ക്കായി ഞാൻ ഹോട്ടൽ ബുക്ക് ചെയ്തു, ചെക്ക്-ഇൻ ഓഗസ്റ്റ് 4 ആണ്.",
-                "ഇലഞ്ഞിപ്പുഴ യാത്ര മാറ്റിവെച്ചു, ഇനി 15 ഓഗസ്റ്റ് ആണ് പോകുന്നത്."),
-    "ml-roman": ("Elanjippuzha ennaa sthalathekku June 4 aanu trip, oru cheriya trip aanu.",
-                 "Trip-inu vendi njan hotel book cheythu, check-in June 4 aanu.",
-                 "Elanjippuzha trip postpone aayi, ini 17 June aanu pokunnathu."),
-    "zh": ("我八月二十一日要去云岚县，是一次短途旅行。",
-           "我为这次旅行订了酒店，入住日期是8月21号。",
-           "去云岚县的旅行推迟了，现在9月4日出发。"),
+    "en": (
+        "I will travel to Maplebrook on 3 July, it will be a short trip.",
+        "I booked a hotel for the trip, check-in is on 3rd of July.",
+        "The trip to Maplebrook has been postponed, I now leave on July 11.",
+    ),
+    "hi-deva": (
+        "28 अगस्त को सूर्यनगर की यात्रा है, एक छोटी सी ट्रिप।",
+        "मैंने ट्रिप के लिए होटल बुक कर लिया है, चेक-इन 28 अगस्त को है।",
+        "सूर्यनगर की यात्रा आगे बढ़ गई है, अब वह ९ सितंबर को है।",
+    ),
+    "hi-roman": (
+        "June 18 ko Neelganj ki trip hai, bas ek chhoti si outing.",
+        "Maine trip ke liye hotel book kar liya hai, check-in June 18 ko hai.",
+        "Neelganj ki trip postpone ho gayi hai, ab wo July 2 ko hai.",
+    ),
+    "ml-mlym": (
+        "ഇലഞ്ഞിപ്പുഴ എന്ന സ്ഥലത്തേക്ക് ൪ ഓഗസ്റ്റ് ആണ് യാത്ര, ഒരു ചെറിയ ട്രിപ്പ് ആണ്.",
+        "യാത്രയ്ക്കായി ഞാൻ ഹോട്ടൽ ബുക്ക് ചെയ്തു, ചെക്ക്-ഇൻ ഓഗസ്റ്റ് 4 ആണ്.",
+        "ഇലഞ്ഞിപ്പുഴ യാത്ര മാറ്റിവെച്ചു, ഇനി 15 ഓഗസ്റ്റ് ആണ് പോകുന്നത്.",
+    ),
+    "ml-roman": (
+        "Elanjippuzha ennaa sthalathekku June 4 aanu trip, oru cheriya trip aanu.",
+        "Trip-inu vendi njan hotel book cheythu, check-in June 4 aanu.",
+        "Elanjippuzha trip postpone aayi, ini 17 June aanu pokunnathu.",
+    ),
+    "zh": (
+        "我八月二十一日要去云岚县，是一次短途旅行。",
+        "我为这次旅行订了酒店，入住日期是8月21号。",
+        "去云岚县的旅行推迟了，现在9月4日出发。",
+    ),
 }
 
 
@@ -355,15 +537,22 @@ def test_a_chat_change_is_found_in_every_form(form):
 
 def test_a_repeated_filler_line_is_no_change():
     weather = "These days the weather is humid, now it rains at noon."
-    notes = _chat(*((f"2026-05-0{d}", [weather]) for d in range(1, 6)),
-                  ("2026-05-09", ["I booked a hotel for the trip, check-in is on 3rd of July."]))
+    notes = _chat(
+        *((f"2026-05-0{d}", [weather]) for d in range(1, 6)),
+        ("2026-05-09", ["I booked a hotel for the trip, check-in is on 3rd of July."]),
+    )
     assert cascade.chat_pages(notes) == {}
 
 
 def test_a_change_said_again_flags_a_page_once_and_names_the_first_change():
     trip, hotel, moved = FORMS["en"]
-    notes = _chat(("2026-04-20", [trip]), ("2026-05-25", [hotel]), ("2026-06-15", [moved]),
-                  ("2026-06-16", [moved]), ("2026-06-17", [moved]))
+    notes = _chat(
+        ("2026-04-20", [trip]),
+        ("2026-05-25", [hotel]),
+        ("2026-06-15", [moved]),
+        ("2026-06-16", [moved]),
+        ("2026-06-17", [moved]),
+    )
     assert [f[0] for f in cascade.chat_pages(notes)["chat-1"]] == ["[[chat-2]] changed it"]
 
 
@@ -374,9 +563,11 @@ def test_a_line_that_repeats_the_premise_is_not_its_dependent():
 
 
 def test_a_latin_name_is_not_an_update_word():
-    notes = _chat(("2026-04-20", ["My phone plan is Basic Pro."]),
-                  ("2026-05-01", ["I pay for the Basic Pro phone plan on 3 July."]),
-                  ("2026-06-01", ["My phone plan is Nova Max."]))
+    notes = _chat(
+        ("2026-04-20", ["My phone plan is Basic Pro."]),
+        ("2026-05-01", ["I pay for the Basic Pro phone plan on 3 July."]),
+        ("2026-06-01", ["My phone plan is Nova Max."]),
+    )
     assert cascade.chat_pages(notes) == {}
     assert not implicit.is_update("My phone plan is Nova Max.")
     assert implicit.is_update("My phone plan is now Max.")
@@ -393,20 +584,34 @@ def test_a_question_line_is_never_a_change_or_a_dependent():
     asked = "Has the trip to Maplebrook been postponed, is it now on July 11?"
     notes = _chat(("2026-04-20", [trip]), ("2026-05-25", [hotel]), ("2026-06-15", [asked]))
     assert cascade.chat_pages(notes) == {}
-    notes = _chat(("2026-04-20", [trip]), ("2026-05-25", ["When is the hotel check-in on "
-                                                          "3rd of July?"]), ("2026-06-15", [moved]))
+    notes = _chat(
+        ("2026-04-20", [trip]),
+        ("2026-05-25", ["When is the hotel check-in on 3rd of July?"]),
+        ("2026-06-15", [moved]),
+    )
     assert cascade.chat_pages(notes) == {}
 
 
 def test_a_later_line_that_goes_back_to_the_old_date_cancels_the_change():
     trip, hotel, moved = FORMS["en"]
-    notes = _chat(("2026-04-20", [trip]), ("2026-05-25", [hotel]), ("2026-06-15", [moved]),
-                  ("2026-06-20", ["The trip to Maplebrook is back on 3 July."]))
+    notes = _chat(
+        ("2026-04-20", [trip]),
+        ("2026-05-25", [hotel]),
+        ("2026-06-15", [moved]),
+        ("2026-06-20", ["The trip to Maplebrook is back on 3 July."]),
+    )
     assert cascade.chat_pages(notes) == {}
 
 
-@given(st.lists(st.text(alphabet=st.characters(
-    categories=("L", "N", "Zs", "Po"), max_codepoint=0x0dff), max_size=60), max_size=6))
+@given(
+    st.lists(
+        st.text(
+            alphabet=st.characters(categories=("L", "N", "Zs", "Po"), max_codepoint=0x0DFF),
+            max_size=60,
+        ),
+        max_size=6,
+    )
+)
 def test_chat_pages_of_notes_with_no_update_word_is_empty(texts):
     texts = [t for t in texts if not implicit.is_update(t)]
     notes = _chat(*((f"2026-05-{i + 1:02d}", [t]) for i, t in enumerate(texts)))
@@ -414,35 +619,55 @@ def test_chat_pages_of_notes_with_no_update_word_is_empty(texts):
 
 
 def test_the_chat_index_finds_the_pairs_the_whole_scan_finds():
-    notes = _chat(*(
-        (f"2026-0{m}-1{i}", [line]) for m, lines in enumerate(CORPUS, 3)
-        for i, line in enumerate(lines)))
+    notes = _chat(
+        *(
+            (f"2026-0{m}-1{i}", [line])
+            for m, lines in enumerate(CORPUS, 3)
+            for i, line in enumerate(lines)
+        )
+    )
     lines = cascade.chat_lines(notes)
-    scan = [c for n in lines if n.cue and (n.dates or n.names)
-            and min(x.at for x in lines if x.norm == n.norm) == n.at
-            for o in lines if o.at < n.at and o.norm != n.norm
-            if (c := cascade._pair(o, n))]
+    scan = [
+        c
+        for n in lines
+        if n.cue and (n.dates or n.names) and min(x.at for x in lines if x.norm == n.norm) == n.at
+        for o in lines
+        if o.at < n.at and o.norm != n.norm
+        if (c := cascade._pair(o, n))
+    ]
     got = cascade.chat_changes(lines)
     assert {(c.old.text, c.new.text) for c in got} == {(c.old.text, c.new.text) for c in scan}
     assert got  # control: the corpus holds pairs
 
 
 CORPUS = [
-    ["I work at Corvane Logistics.", "My semester exam is on August 5.",
-     "I will travel to Maplebrook on 3 July.", "The rent for the flat is 12000 rupees."],
-    ["I booked a hotel for the trip, check-in is on 3 July.", "I now work at Quillon Foods.",
-     "My plan is to finish revising by 29 July, a week before the exam.",
-     "My semester exam has been postponed, it is now on August 12."],
-    ["The trip to Maplebrook has been postponed, I now leave on July 11.", "Today was humid.",
-     "I bought a shuttle pass for the commute to Corvane Logistics.",
-     "The gym fee is now 1500 rupees."],
+    [
+        "I work at Corvane Logistics.",
+        "My semester exam is on August 5.",
+        "I will travel to Maplebrook on 3 July.",
+        "The rent for the flat is 12000 rupees.",
+    ],
+    [
+        "I booked a hotel for the trip, check-in is on 3 July.",
+        "I now work at Quillon Foods.",
+        "My plan is to finish revising by 29 July, a week before the exam.",
+        "My semester exam has been postponed, it is now on August 12.",
+    ],
+    [
+        "The trip to Maplebrook has been postponed, I now leave on July 11.",
+        "Today was humid.",
+        "I bought a shuttle pass for the commute to Corvane Logistics.",
+        "The gym fee is now 1500 rupees.",
+    ],
 ]
 
 
 def test_a_plain_line_that_starts_with_the_dropped_name_is_still_a_dependent():
     # no digit and no capital past the first letter: its facts are not read, its text is
-    notes = _chat(("2026-04-13", ["I work at Corvane Logistics."]),
-                  ("2026-06-10", ["Corvane is a long bus ride from my flat."]),
-                  ("2026-07-10", ["I now work at Quillon Foods, I switched jobs."]))
+    notes = _chat(
+        ("2026-04-13", ["I work at Corvane Logistics."]),
+        ("2026-06-10", ["Corvane is a long bus ride from my flat."]),
+        ("2026-07-10", ["I now work at Quillon Foods, I switched jobs."]),
+    )
     assert list(cascade.chat_pages(notes)) == ["chat-1"]
     assert not cascade.chat_lines(notes)[1].keys  # control: it was a light line

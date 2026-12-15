@@ -46,8 +46,20 @@ class FakeEvent:
 class FakeWindow:
     def __init__(self, **kw):
         self.kw, self.calls, self.destroyed = kw, [], threading.Event()
-        self.events = types.SimpleNamespace(**{k: FakeEvent() for k in (
-            "closing", "closed", "minimized", "maximized", "restored", "shown", "loaded")})
+        self.events = types.SimpleNamespace(
+            **{
+                k: FakeEvent()
+                for k in (
+                    "closing",
+                    "closed",
+                    "minimized",
+                    "maximized",
+                    "restored",
+                    "shown",
+                    "loaded",
+                )
+            }
+        )
         self.width, self.height, self.x, self.y = 1000, 700, 50, 60
 
     def show(self):
@@ -76,12 +88,14 @@ def fake_webview(start, renderer="edgechromium"):
     wv.menu = types.SimpleNamespace(  # webview.menu: Menu(title, items), MenuAction(title, fn)
         Menu=lambda title, items: types.SimpleNamespace(title=title, items=items),
         MenuAction=lambda title, fn: types.SimpleNamespace(title=title, fn=fn),
-        MenuSeparator=lambda: types.SimpleNamespace(title=None))
+        MenuSeparator=lambda: types.SimpleNamespace(title=None),
+    )
 
     def create_window(title, url, **kw):
         w = FakeWindow(title=title, url=url, **kw)
         wv.windows.append(w)
         return w
+
     wv.create_window = create_window
 
     def start_gui(**kw):
@@ -91,6 +105,7 @@ def fake_webview(start, renderer="edgechromium"):
         for w in wv.windows:
             w.events.shown.flag.set()
         return start(wv)
+
     wv.start = start_gui
     return wv
 
@@ -158,6 +173,7 @@ def gui(monkeypatch):
         wv = fake_webview(start, renderer)
         monkeypatch.setitem(sys.modules, "webview", wv)
         return wv
+
     return install
 
 
@@ -182,7 +198,8 @@ def _until(cond, timeout=10.0):
 
 
 def test_window_tray_close_hides_second_launch_shows_and_quit_ends(
-        gui, vault, monkeypatch, _no_real_run_key, capsys):
+    gui, vault, monkeypatch, _no_real_run_key, capsys
+):
     """The window shows the app's own link; X hides it (the server and tray stay); a second
     `keepfold-app` brings it up, `--hidden` does nothing; no idle stop; Quit in the tray closes
     the window, ends the loop, stops the tray, removes app.json and remembers the place. Nothing
@@ -211,6 +228,7 @@ def test_window_tray_close_hides_second_launch_shows_and_quit_ends(
         seen["menu"] = [(FakeIcon.text(i), i.default) for i in icon.menu.items]
         icon.item("Quit").action()
         assert w.destroyed.wait(10) and wv.windows[1].destroyed.wait(10)
+
     gui(start)
     lines = []
     desktop.run(vault, echo=lines.append)
@@ -221,9 +239,13 @@ def test_window_tray_close_hides_second_launch_shows_and_quit_ends(
     assert seen["calls"] == ["hide", "show"]
     # the hotkey: Windows, a Mac (a FakeCarbon), not Linux off GNOME (conftest: no GNOME here)
     key = {"win32": " (Ctrl+Alt+Space)", "darwin": " (Ctrl+Option+Space)"}.get(sys.platform, "")
-    assert seen["menu"] == [("Open Keepfold", True), (f"Quick capture{key}", False),
-                            (desktop.SAVES, False), (desktop.autostart_label(), False),
-                            ("Quit", False)]
+    assert seen["menu"] == [
+        ("Open Keepfold", True),
+        (f"Quick capture{key}", False),
+        (desktop.SAVES, False),
+        (desktop.autostart_label(), False),
+        ("Quit", False),
+    ]
     # D-11: nothing starts at login without a click (the guide's box), not even the first start
     assert FakeIcon.made[0].stopped.is_set() and _no_real_run_key == {}
     assert not server.state_file().exists() and server.running_url() is None
@@ -248,6 +270,7 @@ def test_hidden_start_and_the_remembered_place(gui, vault, monkeypatch):
         FakeIcon.made[-1].item("Quit").action()
         wv.windows[0].events.shown.set()
         assert wv.windows[0].destroyed.wait(10)
+
     gui(start)
     desktop.run(vault, hidden=True, echo=lambda s: None)
     assert kws[0]["hidden"] is True and (kws[0]["width"], kws[0]["height"]) == (900, 650)
@@ -278,6 +301,7 @@ def test_a_hidden_start_opens_on_the_page_for_the_time_it_is_shown(gui, vault, m
         FakeIcon.made[-1].item("Quit").action()
         w.events.shown.set()
         assert w.destroyed.wait(10)
+
     gui(start)
     desktop.run(vault, hidden=True, echo=lambda s: None)
     assert "#tonight" not in seen["first"]
@@ -292,9 +316,11 @@ def test_smoke_checks_the_page_and_the_address_then_quits(gui, vault, monkeypatc
     monkeypatch.setattr(desktop, "SMOKE_LOAD_S", 0.2)
     monkeypatch.setattr(desktop, "SMOKE_SHOW_S", 0)
     import faulthandler
+
     armed = []  # a stuck check dumps its threads and exits instead of hanging CI (dry run 2)
-    monkeypatch.setattr(faulthandler, "dump_traceback_later",
-                        lambda t, exit, file: armed.append((t, exit)))
+    monkeypatch.setattr(
+        faulthandler, "dump_traceback_later", lambda t, exit, file: armed.append((t, exit))
+    )
     monkeypatch.setattr(faulthandler, "cancel_dump_traceback_later", lambda: armed.append("off"))
 
     def start(wv):
@@ -302,6 +328,7 @@ def test_smoke_checks_the_page_and_the_address_then_quits(gui, vault, monkeypatc
             wv.windows[0].events.loaded.set()
         assert armed == [(desktop.SMOKE_DEADLINE_S, True)]  # armed before the window
         assert wv.windows[0].destroyed.wait(10)  # nobody clicks Quit
+
     gui(start)
     lines = []
     if loads:
@@ -334,8 +361,9 @@ def test_a_window_whose_page_never_loads_opens_the_browser(monkeypatch, loads, s
     d.watch_first_load(lines.append, wait=0.05)
     browser = not loads and not stopped
     assert opened == (["http://x/#home"] if browser else [])
-    assert lines == (["Keepfold app: the window did not open; using the browser"] if browser
-                     else [])
+    assert lines == (
+        ["Keepfold app: the window did not open; using the browser"] if browser else []
+    )
 
 
 def test_close_without_a_tray_or_while_windows_shuts_down_really_closes(monkeypatch):
@@ -516,6 +544,7 @@ def test_minimise_and_hide_to_the_tray_relock_the_private_switch(gui, vault, mon
             seen[event] = apps[0].private_unlocked
         FakeIcon.made[-1].item("Quit").action()
         assert w.destroyed.wait(10)
+
     monkeypatch.setattr(server, "start", start_server)
     gui(start)
     desktop.run(vault, echo=lambda s: None)
@@ -540,11 +569,15 @@ def test_no_pywebview_or_no_webview2_falls_back_to_the_browser(gui, vault, monke
 def test_a_window_that_fails_to_start_opens_the_browser(gui, vault, fakes, monkeypatch):
 
     def start(wv):
-        threading.Thread(target=lambda: (
-            _until(lambda: any(c[0] == "open" for c in fakes)),
-            FakeIcon.made[0].item("Open Keepfold").action(),  # the tray opens the browser too
-            FakeIcon.made[0].item("Quit").action())).start()
+        threading.Thread(
+            target=lambda: (
+                _until(lambda: any(c[0] == "open" for c in fakes)),
+                FakeIcon.made[0].item("Open Keepfold").action(),  # the tray opens the browser too
+                FakeIcon.made[0].item("Quit").action(),
+            )
+        ).start()
         raise RuntimeError("WebView2 failed")
+
     gui(start)
     lines = []
     desktop.run(vault, echo=lines.append)
@@ -553,11 +586,17 @@ def test_a_window_that_fails_to_start_opens_the_browser(gui, vault, fakes, monke
     assert not server.state_file().exists()
 
 
-@pytest.mark.parametrize("platform", [
-    "darwin", "linux",
-    pytest.param("win32", marks=pytest.mark.skipif(sys.platform != "win32",
-                                                    reason="the real Windows run path")),
-])
+@pytest.mark.parametrize(
+    "platform",
+    [
+        "darwin",
+        "linux",
+        pytest.param(
+            "win32",
+            marks=pytest.mark.skipif(sys.platform != "win32", reason="the real Windows run path"),
+        ),
+    ],
+)
 def test_the_tray_starts_per_os_before_the_window(gui, vault, monkeypatch, platform):
     """Mac and Linux: pystray's run_detached() on the main thread before webview.start(), whose
     GUI loop then drives the icon (spike S1, S2); Linux asks for the AppIndicator backend.
@@ -573,15 +612,20 @@ def test_the_tray_starts_per_os_before_the_window(gui, vault, monkeypatch, platf
         seen["backend"] = os.environ.get("PYSTRAY_BACKEND")
         icon.item("Quit").action()
         assert wv.windows[0].destroyed.wait(10)
+
     gui(start)
     desktop.run(vault, echo=lambda s: None)
     want = ("run", "keepfold-tray") if platform == "win32" else ("run_detached", main)
-    assert seen == {"tray": want, "start": main,
-                    "backend": "appindicator" if platform == "linux" else None}
+    assert seen == {
+        "tray": want,
+        "start": main,
+        "backend": "appindicator" if platform == "linux" else None,
+    }
 
 
 def test_no_tray_host_on_linux_closing_quits_and_the_menu_has_the_tray_items(
-        gui, vault, monkeypatch):
+    gui, vault, monkeypatch
+):
     """No StatusNotifierWatcher on D-Bus (GNOME without the AppIndicator extension): no icon,
     the tray's items are in the window's own menu, and closing the window ends the app."""
     monkeypatch.setattr(sys, "platform", "linux")
@@ -598,12 +642,15 @@ def test_no_tray_host_on_linux_closing_quits_and_the_menu_has_the_tray_items(
         seen["closing"] = w.events.closing.set()  # the X: really closes, nothing to hide to
         w.events.closed.set()  # pywebview: the window is gone, the hidden box is not
         assert box.destroyed.wait(10)
+
     gui(start)
     lines = []
     desktop.run(vault, echo=lines.append)
     assert FakeIcon.made == [] and any("no tray icon" in s for s in lines)
-    assert seen["menu"] == ("Keepfold", ["Open Keepfold", "Quick capture", desktop.SAVES,
-                                         "Start at login", None, "Quit"])
+    assert seen["menu"] == (
+        "Keepfold",
+        ["Open Keepfold", "Quick capture", desktop.SAVES, "Start at login", None, "Quit"],
+    )
     assert seen["closing"] == [True] and seen["quit"] is True
     assert seen["icon"] == str(desktop.ICON_PNG)
     assert not server.state_file().exists()  # the app ended: app.json removed
@@ -624,6 +671,7 @@ def test_logout_quits_as_the_tray_quit_does(gui, vault, monkeypatch):
         watched[0]()  # the user logs out
         seen["closing"] = d.closing()  # the OS asks the window to close: yes, not hidden
         assert wv.windows[0].destroyed.wait(10)
+
     gui(start)
     desktop.run(vault, echo=lambda s: None)
     assert seen == {"same": True, "closing": True} and quits == [1]
@@ -644,11 +692,14 @@ def test_the_logout_watch_mac_and_linux_never_holds_logout_up(monkeypatch):
         center.added.append((name, obj, queue))
         center.block = block
         return "token"
+
     center.addObserverForName_object_queue_usingBlock_ = observe
     appkit = types.SimpleNamespace(
         NSWorkspaceWillPowerOffNotification="NSWorkspaceWillPowerOffNotification",
-        NSWorkspace=types.SimpleNamespace(sharedWorkspace=lambda: types.SimpleNamespace(
-            notificationCenter=lambda: center)))
+        NSWorkspace=types.SimpleNamespace(
+            sharedWorkspace=lambda: types.SimpleNamespace(notificationCenter=lambda: center)
+        ),
+    )
     monkeypatch.setattr(desktop, "_appkit", lambda: appkit)
     monkeypatch.setattr(sys, "platform", "darwin")
     assert desktop._watch_logout(lambda: quits.append("mac")) == "token"
@@ -662,26 +713,42 @@ def test_the_logout_watch_mac_and_linux_never_holds_logout_up(monkeypatch):
         if owner[0] == "boom":
             raise OSError("no session bus")
         return types.SimpleNamespace(args=a, get_name_owner=lambda: owner[0])
+
     bus = types.SimpleNamespace(signal_subscribe=lambda *a: subs.append(a) or 7)
     gio = types.SimpleNamespace(
         BusType=types.SimpleNamespace(SYSTEM="system", SESSION="session"),
         DBusSignalFlags=types.SimpleNamespace(NONE=0),
-        DBusProxyFlags=types.SimpleNamespace(DO_NOT_LOAD_PROPERTIES=1, DO_NOT_CONNECT_SIGNALS=2,
-                                             DO_NOT_AUTO_START=4),
+        DBusProxyFlags=types.SimpleNamespace(
+            DO_NOT_LOAD_PROPERTIES=1, DO_NOT_CONNECT_SIGNALS=2, DO_NOT_AUTO_START=4
+        ),
         bus_get_sync=lambda kind, cancellable: bus if kind == "system" else None,
-        DBusProxy=types.SimpleNamespace(new_for_bus_sync=proxy))
+        DBusProxy=types.SimpleNamespace(new_for_bus_sync=proxy),
+    )
     monkeypatch.setattr(desktop, "_gio", lambda: gio)
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setenv("XDG_SESSION_ID", "3")
     del quits[:]
     assert desktop._watch_logout(lambda: quits.append("linux")) is bus
     (sub,) = subs
-    assert sub[:6] == ("org.freedesktop.login1", "org.freedesktop.login1.Manager", None,
-                       "/org/freedesktop/login1", None, 0)
+    assert sub[:6] == (
+        "org.freedesktop.login1",
+        "org.freedesktop.login1.Manager",
+        None,
+        "/org/freedesktop/login1",
+        None,
+        0,
+    )
 
     def signal(name, *args):
-        sub[6](bus, ":1.1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", name,
-               types.SimpleNamespace(unpack=lambda: args))
+        sub[6](
+            bus,
+            ":1.1",
+            "/org/freedesktop/login1",
+            "org.freedesktop.login1.Manager",
+            name,
+            types.SimpleNamespace(unpack=lambda: args),
+        )
+
     signal("PrepareForShutdown", False)  # a shutdown cancelled: nothing
     signal("SessionRemoved", "4", "/org/freedesktop/login1/session/_34")  # someone else
     signal("SessionNew", "3", "/org/freedesktop/login1/session/_33")
@@ -703,27 +770,37 @@ def test_the_logout_watch_mac_and_linux_never_holds_logout_up(monkeypatch):
 def test_start_with_windows_on_and_off_only_by_a_click(win32, _no_real_run_key):
     """D-11: no first-start default; the guide's ticked box (or the tray) sets it."""
     assert not hasattr(desktop, "first_run")
-    assert desktop.autostart_state() == {"supported": True, "enabled": False,
-                                         "label": "Start with Windows"}
+    assert desktop.autostart_state() == {
+        "supported": True,
+        "enabled": False,
+        "label": "Start with Windows",
+    }
     assert status.config().get("app", {}).get("autostart_asked") is None
     assert desktop.set_autostart(True)["enabled"] is True
     assert _no_real_run_key == {desktop.AUTOSTART: win32}
     assert status.config()["app"]["autostart_asked"] is True
-    assert desktop.set_autostart(False) == {"supported": True, "enabled": False,
-                                            "label": "Start with Windows"}
+    assert desktop.set_autostart(False) == {
+        "supported": True,
+        "enabled": False,
+        "label": "Start with Windows",
+    }
     assert _no_real_run_key == {}
 
 
-def test_start_with_windows_needs_the_app_exe_and_windows(win32, tmp_path, monkeypatch,
-                                                          _no_real_run_key):
+def test_start_with_windows_needs_the_app_exe_and_windows(
+    win32, tmp_path, monkeypatch, _no_real_run_key
+):
     (tmp_path / "bin" / "keepfold-app.exe").unlink()
     with pytest.raises(ValueError, match="keepfold-app.exe"):
         desktop.set_autostart(True)
     assert _no_real_run_key == {}
     assert status.config().get("app", {}).get("autostart_asked") is None  # not a choice made
     monkeypatch.setattr(sys, "platform", "linux")
-    assert desktop.autostart_state() == {"supported": False, "enabled": False,
-                                         "label": "Start at login"}
+    assert desktop.autostart_state() == {
+        "supported": False,
+        "enabled": False,
+        "label": "Start at login",
+    }
     with pytest.raises(ValueError):
         desktop.set_autostart(True)
 
@@ -731,6 +808,7 @@ def test_start_with_windows_needs_the_app_exe_and_windows(win32, tmp_path, monke
 def _keepfold_app(monkeypatch, platform: str) -> str:
     """The frozen Keepfold app (update.mode() "app") on `platform`, its executable under ~."""
     from keepfold import update
+
     monkeypatch.setattr(sys, "platform", platform)
     monkeypatch.setattr(update, "mode", lambda: "app")
     exe = (Path.home() / "Keepfold.app" / "Contents" / "MacOS" / "Keepfold").as_posix()
@@ -776,8 +854,11 @@ def test_mac_app_autostart_uses_smappservice(monkeypatch):
     assert desktop.autostart_file() == plist
     plist.parent.mkdir(parents=True)
     plist.write_text("<plist/>", encoding="utf-8")  # Task 13's
-    assert desktop.autostart_state() == {"supported": True, "enabled": False,
-                                         "label": "Start at login"}
+    assert desktop.autostart_state() == {
+        "supported": True,
+        "enabled": False,
+        "label": "Start at login",
+    }
     desktop.set_autostart(True)
     assert svc.calls == ["register"] and not plist.exists()
     assert desktop.autostart_state()["enabled"] is True
@@ -819,8 +900,7 @@ def test_linux_app_autostart_uses_stable_launcher(monkeypatch, tmp_path):
     assert desktop.autostart_file() == f
     desktop.set_autostart(True)
     assert _exec_line(f) == 'Exec="/usr/bin/keepfold-app" "--hidden"'
-    assert shlex.split(_exec_line(f).removeprefix("Exec=")) == ["/usr/bin/keepfold-app",
-                                                                "--hidden"]
+    assert shlex.split(_exec_line(f).removeprefix("Exec=")) == ["/usr/bin/keepfold-app", "--hidden"]
     assert f.read_text(encoding="utf-8").startswith("[Desktop Entry]\nType=Application\n")
     assert desktop.autostart_state()["enabled"] is True
     desktop.set_autostart(False)
@@ -859,6 +939,7 @@ def test_login_launch_starts_hidden(gui, vault, monkeypatch):
             seen["fresh"] = w.events.closing.fns[0].__self__.fresh
             FakeIcon.made[-1].item("Quit").action()
             assert w.destroyed.wait(10)
+
         gui(start)
         desktop.run(vault, echo=lambda s: None)
         assert seen == {"calls": want, "fresh": at_login}
@@ -868,6 +949,7 @@ def test_login_launch_starts_hidden(gui, vault, monkeypatch):
     def quit_now(wv):
         FakeIcon.made[-1].item("Quit").action()
         assert wv.windows[0].destroyed.wait(10)
+
     gui(quit_now)
     desktop.run(vault, hidden=True, echo=lambda s: None)  # --hidden: nothing to tell apart
     assert hooks == []
@@ -880,11 +962,16 @@ def test_login_launch_reads_the_launch_apple_event(monkeypatch):
 
     def event(code):
         prop = types.SimpleNamespace(enumCodeValue=lambda: code)
-        return types.SimpleNamespace(paramDescriptorForKeyword_=lambda k: prop
-                                     if k == int.from_bytes(b"prop", "big") else None)
+        return types.SimpleNamespace(
+            paramDescriptorForKeyword_=lambda k: (
+                prop if k == int.from_bytes(b"prop", "big") else None
+            )
+        )
+
     manager = types.SimpleNamespace(currentAppleEvent=lambda: events[-1])
-    appkit = types.SimpleNamespace(NSAppleEventManager=types.SimpleNamespace(
-        sharedAppleEventManager=lambda: manager))
+    appkit = types.SimpleNamespace(
+        NSAppleEventManager=types.SimpleNamespace(sharedAppleEventManager=lambda: manager)
+    )
     monkeypatch.setattr(desktop, "_appkit", lambda: appkit)
     events.append(event(int.from_bytes(b"lgit", "big")))
     assert desktop._login_launch() is True
@@ -900,10 +987,12 @@ def test_login_launch_reads_the_launch_apple_event(monkeypatch):
     def observe(name, obj, queue, block):
         center.args, center.block = (name, obj, queue), block
         return "token"
+
     center.addObserverForName_object_queue_usingBlock_ = observe
     appkit = types.SimpleNamespace(
         NSApplicationDidFinishLaunchingNotification="didFinish",
-        NSNotificationCenter=types.SimpleNamespace(defaultCenter=lambda: center))
+        NSNotificationCenter=types.SimpleNamespace(defaultCenter=lambda: center),
+    )
     monkeypatch.setattr(desktop, "_appkit", lambda: appkit)
     assert desktop._when_launched(lambda: ran.append(1)) == "token"
     assert center.args == ("didFinish", None, None)  # queue None: on the posting (main) thread
@@ -914,10 +1003,14 @@ def test_login_launch_reads_the_launch_apple_event(monkeypatch):
 @pytest.mark.parametrize("platform", ["darwin", "linux"])
 def test_autostart_unsupported_in_dev_mode_off_windows(monkeypatch, platform):
     from keepfold import update
+
     monkeypatch.setattr(sys, "platform", platform)
     monkeypatch.setattr(update, "mode", lambda: "dev")
-    assert desktop.autostart_state() == {"supported": False, "enabled": False,
-                                         "label": "Start at login"}
+    assert desktop.autostart_state() == {
+        "supported": False,
+        "enabled": False,
+        "label": "Start at login",
+    }
     with pytest.raises(ValueError, match="Start at login comes with the Keepfold app."):
         desktop.autostart_args()
     with pytest.raises(ValueError, match="comes with the Keepfold app"):
@@ -928,26 +1021,39 @@ def test_autostart_unsupported_in_dev_mode_off_windows(monkeypatch, platform):
 
 # status.login_text's output, captured from the code before render_login was factored out
 _GOLDEN_LOGIN = {
-    ("darwin", False): '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n\t<key>Label</key>\n\t<string>keepfold-browse-receiver</string>\n\t<key>ProgramArguments</key>\n\t<array>\n\t\t<string>/opt/kf bin/keepfold</string>\n\t\t<string>browse</string>\n\t\t<string>serve</string>\n\t\t<string>--vault</string>\n\t\t<string>/home/ana mar\xeda/v "q" $x %y `z` \\w &amp; &lt;t&gt;</string>\n\t</array>\n\t<key>RunAtLoad</key>\n\t<true/>\n</dict>\n</plist>\n',  # noqa: E501
-    ("linux", True): '[Unit]\nDescription=Keepfold browse receiver\n\n[Service]\nExecStart="/opt/kf bin/keepfold" "browse" "serve" "--vault" "/home/ana mar\xeda/v \\"q\\" $$x %%y `z` \\\\w & <t>"\n\n[Install]\nWantedBy=default.target\n',  # noqa: E501
-    ("linux", False): '[Desktop Entry]\nType=Application\nName=Keepfold browse receiver\nExec="/opt/kf bin/keepfold" "browse" "serve" "--vault" "/home/ana mar\xeda/v \\\\"q\\\\" \\\\$x %%y \\\\`z\\\\` \\\\\\\\w & <t>"\nNoDisplay=true\n',  # noqa: E501
+    (
+        "darwin",
+        False,
+    ): '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n\t<key>Label</key>\n\t<string>keepfold-browse-receiver</string>\n\t<key>ProgramArguments</key>\n\t<array>\n\t\t<string>/opt/kf bin/keepfold</string>\n\t\t<string>browse</string>\n\t\t<string>serve</string>\n\t\t<string>--vault</string>\n\t\t<string>/home/ana mar\xeda/v "q" $x %y `z` \\w &amp; &lt;t&gt;</string>\n\t</array>\n\t<key>RunAtLoad</key>\n\t<true/>\n</dict>\n</plist>\n',  # noqa: E501
+    (
+        "linux",
+        True,
+    ): '[Unit]\nDescription=Keepfold browse receiver\n\n[Service]\nExecStart="/opt/kf bin/keepfold" "browse" "serve" "--vault" "/home/ana mar\xeda/v \\"q\\" $$x %%y `z` \\\\w & <t>"\n\n[Install]\nWantedBy=default.target\n',  # noqa: E501
+    (
+        "linux",
+        False,
+    ): '[Desktop Entry]\nType=Application\nName=Keepfold browse receiver\nExec="/opt/kf bin/keepfold" "browse" "serve" "--vault" "/home/ana mar\xeda/v \\\\"q\\\\" \\\\$x %%y \\\\`z\\\\` \\\\\\\\w & <t>"\nNoDisplay=true\n',  # noqa: E501
 }
 
 
 @pytest.mark.parametrize(("platform", "systemd"), list(_GOLDEN_LOGIN))
 def test_login_text_unchanged(monkeypatch, platform, systemd):
     from pathlib import PurePosixPath
+
     monkeypatch.setattr("keepfold.clients.keepfold_command", lambda: "/opt/kf bin/keepfold")
     monkeypatch.setattr(sys, "platform", platform)
     monkeypatch.setattr(status, "_systemd", lambda: systemd)
-    root = PurePosixPath("/home/ana maría/v \"q\" $x %y `z` \\w & <t>")
+    root = PurePosixPath('/home/ana maría/v "q" $x %y `z` \\w & <t>')
     assert status.login_text(root) == _GOLDEN_LOGIN[(platform, systemd)]
 
 
 def test_label_per_os(monkeypatch, gui):
     d = desktop.Desktop(types.SimpleNamespace(), "http://x")
-    for platform, want in (("win32", "Start with Windows"), ("darwin", "Start at login"),
-                           ("linux", "Start at login")):
+    for platform, want in (
+        ("win32", "Start with Windows"),
+        ("darwin", "Start at login"),
+        ("linux", "Start at login"),
+    ):
         monkeypatch.setattr(sys, "platform", platform)
         assert desktop.autostart_label() == want
         assert desktop.autostart_state()["label"] == want  # the page's label
@@ -959,8 +1065,7 @@ def test_label_per_os(monkeypatch, gui):
 @pytest.fixture
 def served(vault):
     srv, app = server.make_server(vault)
-    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05},
-                     daemon=True).start()
+    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
     yield app
     srv.shutdown()
     srv.server_close()
@@ -969,16 +1074,29 @@ def served(vault):
 def test_the_app_api_for_autostart_notify_and_window(served, win32, _no_real_run_key):
     app = served
     assert call(app, "GET", "/api/app/autostart")[1] == {
-        "supported": True, "enabled": False, "label": "Start with Windows"}
+        "supported": True,
+        "enabled": False,
+        "label": "Start with Windows",
+    }
     assert call(app, "POST", "/api/app/autostart", {"enabled": True})[1]["enabled"] is True
     assert _no_real_run_key == {desktop.AUTOSTART: win32}
     assert call(app, "POST", "/api/app/autostart", {"enabled": "yes"})[0] == 400
-    assert call(app, "GET", "/api/app/notify")[1] == {"reviews": True, "exams": True,
-                                                       "jobs": True, "updates": True,
-                                                       "letter": False, "system_off": False}
+    assert call(app, "GET", "/api/app/notify")[1] == {
+        "reviews": True,
+        "exams": True,
+        "jobs": True,
+        "updates": True,
+        "letter": False,
+        "system_off": False,
+    }
     assert call(app, "POST", "/api/app/notify", {"jobs": False})[1]["jobs"] is False
-    assert desktop.notify_settings() == {"reviews": True, "exams": True, "jobs": False,
-                                         "updates": True, "letter": False}
+    assert desktop.notify_settings() == {
+        "reviews": True,
+        "exams": True,
+        "jobs": False,
+        "updates": True,
+        "letter": False,
+    }
     for bad in ({}, {"bogus": True}, {"jobs": "no"}):
         assert call(app, "POST", "/api/app/notify", bad)[0] == 400
     assert call(app, "POST", "/api/window/show", {})[1] == {"shown": False}  # browser app
@@ -1013,8 +1131,14 @@ NOON = datetime(2026, 11, 17, 12, tzinfo=UTC)  # the Acme OA (vault_mini) is on 
 def due(vault, monkeypatch):
     """two-pointers and the private secret-diary are due; a private exam is in 3 days too."""
     from keepfold import planner
-    note(vault, "assessments/hidden-exam.md", 'id: "hidden-exam"\ncompany: "HiddenCorp"\n'
-         'date: "2026-11-20"\noutcome: "pending"\nprivate: true\n', "# Hidden")
+
+    note(
+        vault,
+        "assessments/hidden-exam.md",
+        'id: "hidden-exam"\ncompany: "HiddenCorp"\n'
+        'date: "2026-11-20"\noutcome: "pending"\nprivate: true\n',
+        "# Hidden",
+    )
     states = {c: ConceptState(c, state="needs_refresh") for c in ("two-pointers", "secret-diary")}
     states["arrays-basics"] = ConceptState("arrays-basics", state="solid", next_due="2099-01-01")
     monkeypatch.setattr(planner, "current_states", lambda *a, **k: (states, {}))
@@ -1037,8 +1161,11 @@ def test_daily_notes_once_a_day_without_private_ones(due):
     n.daily(NOON.replace(day=19))  # tomorrow
     assert sent[2:] == ["1 review due today", "1 review due today", "Acme test tomorrow"]
     assert not any("Hidden" in s or "Private" in s or "secret" in s for s in sent)
-    assert set(desktop.load_state()["notified"].values()) <= {"2026-11-17", "2026-11-18",
-                                                              "2026-11-19"}
+    assert set(desktop.load_state()["notified"].values()) <= {
+        "2026-11-17",
+        "2026-11-18",
+        "2026-11-19",
+    }
 
 
 def test_daily_notes_follow_the_settings(due):
@@ -1063,12 +1190,14 @@ def test_job_ends_notify_finished_or_failed_not_cancelled():
     def on_end(job):
         n.job_ended(job)
         ended.append(job)
+
     jobs.on_end = on_end
 
     def run(name, section, fn):  # until on_end ran: `running` clears before it, so a loaded
-        k = len(ended) + 1       # machine could otherwise reorder the notes
+        k = len(ended) + 1  # machine could otherwise reorder the notes
         jobs.start(name, section, fn)
         _until(lambda: len(ended) >= k, timeout=30.0)
+
     run("Backing up the vault", "vault", lambda job: {"ok": True})
     run("Running the doctor", "vault", lambda job: {"ok": False})
     run("Importing", "setup", lambda job: 1 / 0)
@@ -1076,9 +1205,13 @@ def test_job_ends_notify_finished_or_failed_not_cancelled():
     def cancelled(job):
         job.cancel()
         return {"cancelled": True}
+
     run("Downloading", "setup", cancelled)
-    assert sent == ["Backing up the vault finished", "Running the doctor failed",
-                    "Importing failed"]
+    assert sent == [
+        "Backing up the vault finished",
+        "Running the doctor failed",
+        "Importing failed",
+    ]
     desktop.save_notify({"jobs": False})
     run("Backing up the vault", "vault", lambda job: {"ok": True})
     assert len(sent) == 3
@@ -1130,11 +1263,14 @@ def unc(monkeypatch, home):
     """A Mac with a fake UserNotifications, fresh authorization state and no real osascript."""
     center = FakeUNCenter()
     un = types.SimpleNamespace(
-        UNAuthorizationOptionAlert=4, UNAuthorizationOptionSound=2,
+        UNAuthorizationOptionAlert=4,
+        UNAuthorizationOptionSound=2,
         UNUserNotificationCenter=types.SimpleNamespace(currentNotificationCenter=lambda: center),
         UNMutableNotificationContent=FakeUNContent,
         UNNotificationRequest=types.SimpleNamespace(
-            requestWithIdentifier_content_trigger_=lambda i, c, t: (c.title, c.body, t)))
+            requestWithIdentifier_content_trigger_=lambda i, c, t: (c.title, c.body, t)
+        ),
+    )
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(desktop, "_unc", lambda: un)
     monkeypatch.setattr(desktop, "_MAC", {"granted": None, "pending": None})
@@ -1153,8 +1289,10 @@ def test_mac_notifies_through_user_notifications_asking_once(unc):
     unc.answer(True, None)
     d.notify("Importing finished")
     assert unc.asked == [6]
-    assert unc.sent == [("Keepfold", t, None) for t in
-                        ("3 reviews due today", "An exam tomorrow", "Importing finished")]
+    assert unc.sent == [
+        ("Keepfold", t, None)
+        for t in ("3 reviews due today", "An exam tomorrow", "Importing finished")
+    ]
     assert d.tray.notes == [] and desktop.load_state()["notify_denied"] is False
 
 
@@ -1176,11 +1314,13 @@ def test_mac_falls_back_to_osascript_without_the_framework(unc, monkeypatch, bro
 
     def unavailable():
         raise broken("no UserNotifications")
+
     monkeypatch.setattr(desktop, "_unc", unavailable)
     monkeypatch.setattr(launch, "_run_alert", ran.append)
     desktop.Desktop(types.SimpleNamespace(), "http://x").notify('say "hi"; rm -rf ~')
-    assert ran == [["osascript", "-e",
-                    'display notification "say \\"hi\\"; rm -rf ~" with title "Keepfold"']]
+    assert ran == [
+        ["osascript", "-e", 'display notification "say \\"hi\\"; rm -rf ~" with title "Keepfold"']
+    ]
 
 
 class FakeGApp:
@@ -1212,7 +1352,8 @@ def gnote(monkeypatch):
     gio = types.SimpleNamespace(
         ApplicationFlags=types.SimpleNamespace(NON_UNIQUE=32),
         Application=types.SimpleNamespace(new=FakeGApp),
-        Notification=types.SimpleNamespace(new=FakeGNotification))
+        Notification=types.SimpleNamespace(new=FakeGNotification),
+    )
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setattr(desktop, "_gio", lambda: gio)
     monkeypatch.setattr(desktop, "_GAPP", [])
@@ -1227,8 +1368,10 @@ def test_linux_notifies_through_one_gio_application_with_the_desktop_id(gnote):
     (app,) = gnote
     assert (app.app_id, app.flags, app.registered) == ("io.github.alenissacsam_2.keepfold", 32, 1)
     assert app.app_id == desktop.DESKTOP_ID
-    assert app.sent == [(None, "Keepfold", "3 reviews due today"),
-                        (None, "Keepfold", "An exam tomorrow")]
+    assert app.sent == [
+        (None, "Keepfold", "3 reviews due today"),
+        (None, "Keepfold", "An exam tomorrow"),
+    ]
 
 
 def test_linux_falls_back_to_notify_send_without_gio(gnote, monkeypatch):
@@ -1236,6 +1379,7 @@ def test_linux_falls_back_to_notify_send_without_gio(gnote, monkeypatch):
 
     def no_gi():
         raise ImportError("No module named 'gi'")
+
     monkeypatch.setattr(desktop, "_gio", no_gi)
     monkeypatch.setattr(launch, "_run_alert", ran.append)
     desktop.Desktop(types.SimpleNamespace(), "http://x").notify('say "hi"; rm -rf ~')
@@ -1243,6 +1387,7 @@ def test_linux_falls_back_to_notify_send_without_gio(gnote, monkeypatch):
 
     def missing(argv):
         raise FileNotFoundError("notify-send")
+
     monkeypatch.setattr(launch, "_run_alert", missing)
     desktop.Desktop(types.SimpleNamespace(), "http://x").notify("dropped, quietly")
 
@@ -1251,9 +1396,10 @@ def test_desktop_json_is_written_whole(home):
     desktop.save_state("window", {"width": 1})
     desktop.save_state("notified", {"a": "2026-11-19"})
     assert json.loads(desktop.state_file().read_text()) == {
-        "window": {"width": 1}, "notified": {"a": "2026-11-19"}}
-    assert [p.name for p in desktop.state_file().parent.iterdir()
-            if p.name.endswith(".tmp")] == []
+        "window": {"width": 1},
+        "notified": {"a": "2026-11-19"},
+    }
+    assert [p.name for p in desktop.state_file().parent.iterdir() if p.name.endswith(".tmp")] == []
 
 
 def test_the_mark_is_the_box_at_every_size_and_the_ico_is_drawn_from_it():
@@ -1285,14 +1431,16 @@ def _lum(rgb):
 
 def test_the_mark_follows_the_size_rules():
     """Legs from 48 px, none at 16 to 32; the crease is gone at 16; the eyes stay 2 px across."""
+
     def has(img, f):
         return any(f(c) for _, c in img.getcolors(img.size[0] ** 2) if c[3] > 200)
 
     def crease(c):
-        return abs(c[0] - 0xb9) < 6 and abs(c[1] - 0xb1) < 6 and abs(c[2] - 0xa1) < 6
+        return abs(c[0] - 0xB9) < 6 and abs(c[1] - 0xB1) < 6 and abs(c[2] - 0xA1) < 6
 
     def eye(c):
         return min(c[:3]) > 235
+
     for size in (16, 24, 32):
         img = desktop.mark(size)
         box = img.getchannel("A").point(lambda v: 255 if v > 128 else 0).getbbox()
@@ -1303,7 +1451,7 @@ def test_the_mark_follows_the_size_rules():
     assert box[3] - box[1] >= 46 and box[2] - box[0] <= 0.78 * 48  # legs: tall and narrow
     big = desktop.mark(256)
     assert big.getpixel((176, 136))[:3] == (0x14, 0x14, 0x14)  # the ink face
-    assert big.getpixel((49, 96))[:3] == (0xdd, 0xd6, 0xc9)  # the greige face
+    assert big.getpixel((49, 96))[:3] == (0xDD, 0xD6, 0xC9)  # the greige face
 
 
 def test_start_with_windows_runs_keepfold_exe_when_installed(win32, tmp_path, monkeypatch):
@@ -1316,6 +1464,7 @@ def test_start_with_windows_runs_keepfold_exe_when_installed(win32, tmp_path, mo
 
 def test_log_redirects_without_tty_off_windows(monkeypatch):
     from pathlib import Path
+
     log = Path.home() / ".keepfold" / "logs" / "app.log"
     monkeypatch.setattr(launch, "_tty", lambda: True)
     monkeypatch.setattr(sys, "platform", "linux")
@@ -1342,18 +1491,30 @@ def test_quote_applescript():
     assert launch._quote_applescript('a "b" \\ c') == '"a \\"b\\" \\\\ c"'
 
 
-@pytest.mark.parametrize(("platform", "have", "want"), [
-    ("darwin", set(), ["osascript", "-e",
-                       'display alert "Keepfold" message "say \\"hi\\"; rm -rf ~" as critical']),
-    ("linux", {"zenity", "notify-send"}, ["zenity", "--error", "--text", 'say "hi"; rm -rf ~']),
-    ("linux", {"notify-send"}, ["notify-send", "Keepfold", 'say "hi"; rm -rf ~']),
-])
+@pytest.mark.parametrize(
+    ("platform", "have", "want"),
+    [
+        (
+            "darwin",
+            set(),
+            [
+                "osascript",
+                "-e",
+                'display alert "Keepfold" message "say \\"hi\\"; rm -rf ~" as critical',
+            ],
+        ),
+        ("linux", {"zenity", "notify-send"}, ["zenity", "--error", "--text", 'say "hi"; rm -rf ~']),
+        ("linux", {"notify-send"}, ["notify-send", "Keepfold", 'say "hi"; rm -rf ~']),
+    ],
+)
 def test_alert_off_windows_runs_the_os_dialog_with_the_text_as_an_argument(
-        monkeypatch, platform, have, want):
+    monkeypatch, platform, have, want
+):
     ran = []
     monkeypatch.setattr(sys, "platform", platform)
-    monkeypatch.setattr(launch.shutil, "which", lambda name: f"/usr/bin/{name}" if name in have
-                        else None)
+    monkeypatch.setattr(
+        launch.shutil, "which", lambda name: f"/usr/bin/{name}" if name in have else None
+    )
     monkeypatch.setattr(launch, "_run_alert", ran.append)
     launch._alert('say "hi"; rm -rf ~')
     assert ran == [want]
@@ -1370,6 +1531,7 @@ def test_alert_on_linux_without_a_dialog_tool_writes_stderr(monkeypatch, capsys)
 def test_alert_falls_back_to_stderr_when_the_dialog_fails(monkeypatch, capsys):
     def broken(argv):
         raise OSError("no display")
+
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(launch, "_run_alert", broken)
     launch._alert("Keepfold could not start.")
@@ -1378,6 +1540,7 @@ def test_alert_falls_back_to_stderr_when_the_dialog_fails(monkeypatch, capsys):
 
 def test_log_rotates_to_dot_1_masks_secrets_and_stamps_lines(tmp_path, monkeypatch):
     import re
+
     path = tmp_path / "app.log"
     path.write_text("old crash\n" * 5, encoding="utf-8")
     monkeypatch.setattr(launch, "LOG_MAX", 20)
@@ -1415,6 +1578,7 @@ def test_the_windows_paint_the_ground_of_the_os_theme(monkeypatch, light, want):
             raise OSError("no such value")
         assert name == "AppsUseLightTheme"
         return (light, 4)
+
     reg.OpenKey, reg.QueryValueEx = open_key, query
     monkeypatch.setitem(sys.modules, "winreg", reg)
     monkeypatch.setattr(sys, "platform", "win32")
@@ -1426,10 +1590,11 @@ def test_the_windows_paint_the_ground_of_the_os_theme(monkeypatch, light, want):
 def test_window_ground_matches_the_page_ground():
     """The window colour before the page paints is the page ground (--color-kraft) in each theme."""
     import re
+
     css = (Path(__file__).parent.parent / "web" / "src" / "theme.css").read_text(encoding="utf-8")
     kraft = lambda block: re.search(r"--color-kraft:\s*(#[0-9a-fA-F]{6})", block).group(1).lower()  # noqa: E731
     light = kraft(css)  # the first one in the file is the light theme
-    dark = kraft(css[css.index(':root[data-theme="dark"] {'):])
-    system_dark = kraft(css[css.index(':root:not([data-theme="light"]) {'):])
+    dark = kraft(css[css.index(':root[data-theme="dark"] {') :])
+    system_dark = kraft(css[css.index(':root:not([data-theme="light"]) {') :])
     assert (desktop.LIGHT_GROUND, desktop.DARK_GROUND) == (light, dark)
     assert system_dark == dark

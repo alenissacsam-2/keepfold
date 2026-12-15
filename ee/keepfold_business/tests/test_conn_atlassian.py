@@ -23,8 +23,7 @@ from keepfold_business.conn_sync import Denied, RateLimited, SyncError, Transien
 FIX = Path(__file__).parent / "fixtures" / "atlassian"
 CID, CLOUD, ORG = "atl", "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "org-0001"
 CLIENT, SECRET_V, ORG_KEY = "client-abc123", "s3cr3t-value-xyz-987", "org-key-ABCDEF-55"
-BLOB = json.dumps({"client_id": CLIENT, "client_secret": SECRET_V,
-                   "org_api_key": ORG_KEY}).encode()
+BLOB = json.dumps({"client_id": CLIENT, "client_secret": SECRET_V, "org_api_key": ORG_KEY}).encode()
 BLOB_NO_ORG = json.dumps({"client_id": CLIENT, "client_secret": SECRET_V}).encode()
 SERVER_PAGE = 2  # the fake serves at most this many rows a page, whatever is asked
 T0 = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
@@ -69,25 +68,38 @@ class FakeAtl:
     def hdrs(self, path_part):
         return [h for _, _, p, _, h, _ in self.calls if path_part in p]
 
-    def __call__(self, url, *, hosts, method="GET", headers=None, body=None, max_bytes=0,
-                 zero_egress=True, private=None):
+    def __call__(
+        self,
+        url,
+        *,
+        hosts,
+        method="GET",
+        headers=None,
+        body=None,
+        max_bytes=0,
+        zero_egress=True,
+        private=None,
+    ):
         u = urlsplit(url)
         assert u.scheme == "https" and u.hostname in hosts, url
         q = dict(parse_qsl(u.query))
         hdr = {k.lower(): v for k, v in (headers or {}).items()}
         path = unquote(u.path)
         self.calls.append((method, u.hostname, path, q, hdr, body or b""))
-        if (st_ := self.status.get(path)):
+        if st_ := self.status.get(path):
             return st_, {}, b"{}"
-        if (fn := self.override.get(path)):
+        if fn := self.override.get(path):
             return fn(q)
         if u.hostname == "auth.atlassian.com":
             assert path == "/oauth/token" and method == "POST"
             self.token_n += 1
             tok = f"atl-token-{self.token_n}-0123456789abcdef"
             self.valid.add(tok)
-            d = self.token_body if self.token_body is not None else {
-                **fx("token"), "access_token": tok, "expires_in": self.expires_in}
+            d = (
+                self.token_body
+                if self.token_body is not None
+                else {**fx("token"), "access_token": tok, "expires_in": self.expires_in}
+            )
             return 200, {}, json.dumps(d).encode()
         bearer = hdr.get("authorization", "")
         if path.startswith("/admin/"):
@@ -101,9 +113,9 @@ class FakeAtl:
     def _page(self, path, rows, q, style, key, last_flag):
         sp, lp = style
         start, n = int(q.get(sp, 0)), min(int(q.get(lp, 50)), SERVER_PAGE)
-        if (code := self.page_status.get((path, start // n))):
+        if code := self.page_status.get((path, start // n)):
             return code, {}, b"{}"
-        chunk = rows[start:start + n]
+        chunk = rows[start : start + n]
         d = {key: chunk, "start" if sp == "start" else "startAt": start}
         d |= {"isLast": start + n >= len(rows)} if last_flag else {"limit": n, "size": len(chunk)}
         return 200, {}, json.dumps(d).encode()
@@ -111,17 +123,20 @@ class FakeAtl:
     def product(self, path, q):
         c, j = f"/ex/confluence/{CLOUD}", f"/ex/jira/{CLOUD}"
         if path == c + "/wiki/rest/api/group":
-            return self._page(path, self.conf_groups["results"], q, conn_atlassian.CONF, "results",
-                              False)
+            return self._page(
+                path, self.conf_groups["results"], q, conn_atlassian.CONF, "results", False
+            )
         if path.startswith(c + "/wiki/rest/api/group/") and path.endswith("/membersByGroupId"):
             g = path.split("/")[-2]
             return self._page(path, self.conf_members[g], q, conn_atlassian.CONF, "results", False)
         if path == j + "/rest/api/3/group/bulk":
-            return self._page(path, self.jira_groups["values"], q, conn_atlassian.JIRA, "values",
-                              True)
+            return self._page(
+                path, self.jira_groups["values"], q, conn_atlassian.JIRA, "values", True
+            )
         if path == j + "/rest/api/3/group/member":
-            return self._page(path, self.jira_members[q["groupId"]], q, conn_atlassian.JIRA,
-                              "values", True)
+            return self._page(
+                path, self.jira_members[q["groupId"]], q, conn_atlassian.JIRA, "values", True
+            )
         if path == c + "/wiki/api/v2/spaces":
             page = {"": 0, "c2": 1}[q.get("cursor", "")]
             return 200, {}, json.dumps(self.spaces[page]).encode()
@@ -130,7 +145,7 @@ class FakeAtl:
     def admin(self, path, q):
         assert path == f"/admin/v1/orgs/{ORG}/users"
         rows, p = self.users["data"], {"": 0, "p2": 1, "p3": 2}[q.get("cursor", "")]
-        chunk = rows[p * 4:(p + 1) * 4]
+        chunk = rows[p * 4 : (p + 1) * 4]
         d: dict = {"data": chunk, "meta": self.users["meta"], "links": {"self": "x"}}
         if (p + 1) * 4 < len(rows):
             d["links"]["next"] = f"p{p + 2}"  # the admin API gives a bare cursor token
@@ -167,8 +182,9 @@ def fake():
 
 
 def http_for(fake: FakeAtl, clock=None) -> conn_sync._Http:
-    run = SimpleNamespace(clock=clock or Clock(), check=lambda: None, requests=0,
-                          s=SimpleNamespace(max_requests=600))
+    run = SimpleNamespace(
+        clock=clock or Clock(), check=lambda: None, requests=0, s=SimpleNamespace(max_requests=600)
+    )
     return conn_sync._Http(run, ("api.atlassian.com", "auth.atlassian.com"), fake, True, None)
 
 
@@ -185,16 +201,25 @@ def started(fake, cls=Conf, blob=BLOB, **over):
 
 # ---- config ----------------------------------------------------------
 
+
 def test_check_site():
-    out = conn_atlassian.check_site({"cloud_id": CLOUD.upper(), "org_id": ORG,
-                                     "site": "Acme.Atlassian.net", "other": 1})
+    out = conn_atlassian.check_site(
+        {"cloud_id": CLOUD.upper(), "org_id": ORG, "site": "Acme.Atlassian.net", "other": 1}
+    )
     assert out == {"cloud_id": CLOUD, "org_id": ORG, "site": "acme.atlassian.net"}
     assert conn_atlassian.check_site({"cloud_id": CLOUD}) == {"cloud_id": CLOUD}
-    for bad in ({}, {"cloud_id": "nope"}, {"cloud_id": CLOUD + "0"}, {"cloud_id": 5},
-                {"cloud_id": CLOUD, "org_id": ""}, {"cloud_id": CLOUD, "org_id": "a b"},
-                {"cloud_id": CLOUD, "org_id": 7}, {"cloud_id": CLOUD, "site": "evil.example"},
-                {"cloud_id": CLOUD, "site": "acme.atlassian.net/x"},
-                {"cloud_id": CLOUD, "site": "localhost"}):
+    for bad in (
+        {},
+        {"cloud_id": "nope"},
+        {"cloud_id": CLOUD + "0"},
+        {"cloud_id": 5},
+        {"cloud_id": CLOUD, "org_id": ""},
+        {"cloud_id": CLOUD, "org_id": "a b"},
+        {"cloud_id": CLOUD, "org_id": 7},
+        {"cloud_id": CLOUD, "site": "evil.example"},
+        {"cloud_id": CLOUD, "site": "acme.atlassian.net/x"},
+        {"cloud_id": CLOUD, "site": "localhost"},
+    ):
         with pytest.raises(ValueError):
             conn_atlassian.check_site(bad)
 
@@ -205,15 +230,24 @@ def test_hosts_and_product():
         Atlassian(cfg())  # a kind must say which product
 
 
-@pytest.mark.parametrize("blob", [b"", b"not json", b"[]", b"\xff\xfe", b"{}",
-                                  b'{"client_id": "a"}',
-                                  b'{"client_id": "a", "client_secret": ""}',
-                                  b'{"client_id": "a b", "client_secret": "x"}',
-                                  b'{"client_id": "a", "client_secret": "x\\ny"}',
-                                  b'{"client_id": "a", "client_secret": 5}',
-                                  b'{"client_id": "a", "client_secret": "x", "org_api_key": 5}',
-                                  b'{"client_id": "a", "client_secret": "x", "org_api_key": ""}',
-                                  b'{"client_id": "a", "client_secret": "x", "extra": "y"}'])
+@pytest.mark.parametrize(
+    "blob",
+    [
+        b"",
+        b"not json",
+        b"[]",
+        b"\xff\xfe",
+        b"{}",
+        b'{"client_id": "a"}',
+        b'{"client_id": "a", "client_secret": ""}',
+        b'{"client_id": "a b", "client_secret": "x"}',
+        b'{"client_id": "a", "client_secret": "x\\ny"}',
+        b'{"client_id": "a", "client_secret": 5}',
+        b'{"client_id": "a", "client_secret": "x", "org_api_key": 5}',
+        b'{"client_id": "a", "client_secret": "x", "org_api_key": ""}',
+        b'{"client_id": "a", "client_secret": "x", "extra": "y"}',
+    ],
+)
 def test_bad_credential(fake, blob):
     with pytest.raises(Denied) as e:
         Conf(cfg()).auth(blob, http_for(fake))
@@ -226,12 +260,16 @@ def test_credential_without_org_key_is_fine(fake):
 
 # ---- the token grant ----------------------------------------------------------
 
+
 def test_token_request_shape(fake):
     started(fake)
-    (method, host, path, _, hdr, body), = fake.calls
+    ((method, host, path, _, hdr, body),) = fake.calls
     assert (method, host, path) == ("POST", "auth.atlassian.com", "/oauth/token")
-    assert dict(parse_qsl(body.decode())) == {"grant_type": "client_credentials",
-                                              "client_id": CLIENT, "client_secret": SECRET_V}
+    assert dict(parse_qsl(body.decode())) == {
+        "grant_type": "client_credentials",
+        "client_id": CLIENT,
+        "client_secret": SECRET_V,
+    }
     assert hdr["content-type"] == "application/x-www-form-urlencoded"
     assert "authorization" not in hdr  # the token request carries no bearer, ever
 
@@ -313,10 +351,20 @@ def test_token_endpoint_refusals_are_reason_words(fake):
         started(fake)
 
 
-@pytest.mark.parametrize("body", [
-    {}, [], {"access_token": ""}, {"access_token": 5}, {"access_token": "has space"},
-    {"access_token": "tokén"}, {"access_token": "x" * 4097},
-    {"access_token": "okok", "token_type": "MAC"}, {"access_token": "okok", "token_type": 7}])
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        [],
+        {"access_token": ""},
+        {"access_token": 5},
+        {"access_token": "has space"},
+        {"access_token": "tokén"},
+        {"access_token": "x" * 4097},
+        {"access_token": "okok", "token_type": "MAC"},
+        {"access_token": "okok", "token_type": 7},
+    ],
+)
 def test_bad_token_answers(fake, body):
     fake.token_body = body
     with pytest.raises(Denied) as e:
@@ -338,10 +386,14 @@ def test_a_long_token_is_not_cut(fake):
 
 # ---- rate limits ----------------------------------------------------------
 
+
 def test_rate_limit_is_typed_by_the_framework(fake, clock):
     c, h = started(fake)
     fake.override[f"/ex/confluence/{CLOUD}/wiki/api/v2/x"] = lambda q: (
-        429, {"retry-after": "1847"}, b"{}")
+        429,
+        {"retry-after": "1847"},
+        b"{}",
+    )
     with pytest.raises(RateLimited) as e:
         c.get(h, "/wiki/api/v2/x")
     assert e.value.until == h.run.clock() + timedelta(seconds=1847)
@@ -349,6 +401,7 @@ def test_rate_limit_is_typed_by_the_framework(fake, clock):
 
 
 # ---- the two auth headers never cross ----------------------------------------------------------
+
 
 def test_org_key_and_token_go_to_their_own_api_only(fake):
     c, h = started(fake)
@@ -365,6 +418,7 @@ def test_org_key_and_token_go_to_their_own_api_only(fake):
 
 # ---- paging ----------------------------------------------------------
 
+
 def test_cursor_paging_follows_the_relative_link(fake):
     c, h = started(fake)
     rows = c.cursor_all(h, "/wiki/api/v2/spaces", {"limit": 2})
@@ -372,23 +426,33 @@ def test_cursor_paging_follows_the_relative_link(fake):
     assert fake.paths("api.atlassian.com")[-1] == f"/ex/confluence/{CLOUD}/wiki/api/v2/spaces"
 
 
-@pytest.mark.parametrize("link", [
-    "https://evil.example/wiki/api/v2/spaces?cursor=c2",
-    "https://acme.atlassian.net/wiki/api/v2/spaces?cursor=c2",  # the site, not the gateway
-    "http://api.atlassian.com/wiki/api/v2/spaces?cursor=c2",
-    f"https://api.atlassian.com:444/ex/confluence/{CLOUD}/wiki/api/v2/spaces?cursor=c2",
-    f"https://user@api.atlassian.com/ex/confluence/{CLOUD}/wiki/api/v2/spaces?cursor=c2",
-    "//evil.example/wiki/api/v2/spaces?cursor=c2",
-    "/wiki/api/v2/pages?cursor=c2",  # another endpoint
-    "/ex/confluence/1111/wiki/api/v2/spaces?cursor=c2",  # another site
-    "/wiki/api/v2/../v2/spaces?cursor=c2",
-    "/wiki/api/v2/spaces",  # no cursor: the same page again
-    "\\evil", "", 5, ["x"]])
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://evil.example/wiki/api/v2/spaces?cursor=c2",
+        "https://acme.atlassian.net/wiki/api/v2/spaces?cursor=c2",  # the site, not the gateway
+        "http://api.atlassian.com/wiki/api/v2/spaces?cursor=c2",
+        f"https://api.atlassian.com:444/ex/confluence/{CLOUD}/wiki/api/v2/spaces?cursor=c2",
+        f"https://user@api.atlassian.com/ex/confluence/{CLOUD}/wiki/api/v2/spaces?cursor=c2",
+        "//evil.example/wiki/api/v2/spaces?cursor=c2",
+        "/wiki/api/v2/pages?cursor=c2",  # another endpoint
+        "/ex/confluence/1111/wiki/api/v2/spaces?cursor=c2",  # another site
+        "/wiki/api/v2/../v2/spaces?cursor=c2",
+        "/wiki/api/v2/spaces",  # no cursor: the same page again
+        "\\evil",
+        "",
+        5,
+        ["x"],
+    ],
+)
 def test_a_next_link_may_only_continue_the_same_list(fake, link):
     c, h = started(fake)
     page = {"results": [{"id": "1"}], "_links": {"next": link}}
     fake.override[f"/ex/confluence/{CLOUD}/wiki/api/v2/spaces"] = lambda q: (
-        200, {}, json.dumps(page).encode())
+        200,
+        {},
+        json.dumps(page).encode(),
+    )
     if not link:  # an empty link is "no next page"
         assert c.cursor_all(h, "/wiki/api/v2/spaces") == [{"id": "1"}]
         return
@@ -406,17 +470,27 @@ def test_admin_cursor_is_a_bare_token_and_a_full_url_still_works(fake):
     assert calls == [{}, {"cursor": "p2"}]  # the same endpoint, the token as `cursor`
     fake.calls.clear()  # the same list, `next` given as a full admin URL
     base = fake.admin
-    fake.admin = lambda path, q: (lambda r: (r[0], r[1], r[2].replace(
-        b'"next": "p2"', b'"next": "https://api.atlassian.com%b?cursor=p2"' % path.encode())))(
-        base(path, q))
+    fake.admin = lambda path, q: (
+        lambda r: (
+            r[0],
+            r[1],
+            r[2].replace(
+                b'"next": "p2"', b'"next": "https://api.atlassian.com%b?cursor=p2"' % path.encode()
+            ),
+        )
+    )(base(path, q))
     assert len(c.cursor_all(h, f"/admin/v1/orgs/{ORG}/users", None, "data", org=True)) == 7
 
 
 def test_a_cursor_is_quoted_and_keeps_the_rest_of_the_query(fake):
     c, h = started(fake)
     path = f"/ex/confluence/{CLOUD}/wiki/api/v2/spaces"
-    pages = iter([{"results": [{"id": "1"}], "_links": {"next": "kloHX1ZQ~_-=.%3D"}},
-                  {"results": [{"id": "2"}]}])
+    pages = iter(
+        [
+            {"results": [{"id": "1"}], "_links": {"next": "kloHX1ZQ~_-=.%3D"}},
+            {"results": [{"id": "2"}]},
+        ]
+    )
     fake.override[path] = lambda q: (200, {}, json.dumps(next(pages)).encode())
     assert len(c.cursor_all(h, "/wiki/api/v2/spaces", {"limit": 2})) == 2
     q = [q for _, _, p, q, *_ in fake.calls if p == path]
@@ -426,8 +500,11 @@ def test_a_cursor_is_quoted_and_keeps_the_rest_of_the_query(fake):
 @pytest.mark.parametrize("token", ["a b", "a/b", "a?b", "a#b", "a\\b", "x" * 513, "a\nb", "é"])
 def test_a_refused_cursor_token_sends_nothing(fake, token):
     c, h = started(fake)
-    fake.admin = lambda path, q: (200, {}, json.dumps(
-        {"data": [], "links": {"next": token}}).encode())
+    fake.admin = lambda path, q: (
+        200,
+        {},
+        json.dumps({"data": [], "links": {"next": token}}).encode(),
+    )
     n = len(fake.calls)
     with pytest.raises(SyncError) as e:
         c.cursor_all(h, f"/admin/v1/orgs/{ORG}/users", None, "data", org=True)
@@ -436,15 +513,21 @@ def test_a_refused_cursor_token_sends_nothing(fake, token):
 
 def test_an_empty_next_ends_paging(fake):
     c, h = started(fake)
-    fake.admin = lambda path, q: (200, {}, json.dumps(
-        {"data": [{"id": 1}], "links": {"next": ""}}).encode())
+    fake.admin = lambda path, q: (
+        200,
+        {},
+        json.dumps({"data": [{"id": 1}], "links": {"next": ""}}).encode(),
+    )
     assert c.cursor_all(h, f"/admin/v1/orgs/{ORG}/users", None, "data", org=True) == [{"id": 1}]
 
 
 def test_a_repeated_cursor_is_a_loop(fake):
     c, h = started(fake)
-    fake.admin = lambda path, q: (200, {}, json.dumps(
-        {"data": [], "links": {"next": "same"}}).encode())
+    fake.admin = lambda path, q: (
+        200,
+        {},
+        json.dumps({"data": [], "links": {"next": "same"}}).encode(),
+    )
     with pytest.raises(SyncError) as e:
         c.cursor_all(h, f"/admin/v1/orgs/{ORG}/users", None, "data", org=True)
     assert e.value.reason == "bad_link"
@@ -452,10 +535,12 @@ def test_a_repeated_cursor_is_a_loop(fake):
 
 def test_a_link_loop_ends_with_an_error(fake):
     c, h = started(fake)
-    page = {"results": [{"id": "1"}],
-            "_links": {"next": "/wiki/api/v2/spaces?cursor=c2&limit=2"}}
+    page = {"results": [{"id": "1"}], "_links": {"next": "/wiki/api/v2/spaces?cursor=c2&limit=2"}}
     fake.override[f"/ex/confluence/{CLOUD}/wiki/api/v2/spaces"] = lambda q: (
-        200, {}, json.dumps(page).encode())
+        200,
+        {},
+        json.dumps(page).encode(),
+    )
     with pytest.raises(SyncError) as e:
         c.cursor_all(h, "/wiki/api/v2/spaces", {"limit": 2})
     assert e.value.reason == "bad_link"
@@ -466,8 +551,12 @@ def test_too_many_pages_is_an_error_never_a_cut(fake, monkeypatch):
     c, h = started(fake)
     n = iter(range(100))
     fake.override[f"/ex/confluence/{CLOUD}/wiki/api/v2/spaces"] = lambda q: (
-        200, {}, json.dumps({"results": [{}], "_links": {
-            "next": f"/wiki/api/v2/spaces?cursor=k{next(n)}"}}).encode())
+        200,
+        {},
+        json.dumps(
+            {"results": [{}], "_links": {"next": f"/wiki/api/v2/spaces?cursor=k{next(n)}"}}
+        ).encode(),
+    )
     with pytest.raises(SyncError) as e:
         c.cursor_all(h, "/wiki/api/v2/spaces")
     assert e.value.reason == "too_many_pages"
@@ -499,18 +588,30 @@ def test_paths_are_checked(fake):
 # ---- group closure (X1) -------------------------------------------------------------------------
 
 E = conn_atlassian.account_ext
-ALICE, BOB, CAROL = E("712020:aaaa1111-2222-3333-4444-555566667777"), E(
-    "5b10ac8d82e05b22cc7d4ef5"), E("712020:cccc")
-G = {"eng": "11111111-1111-4111-8111-111111111111", "ops": "22222222-2222-4222-8222-222222222222",
-     "empty": "33333333-3333-4333-8333-333333333333"}
+ALICE, BOB, CAROL = (
+    E("712020:aaaa1111-2222-3333-4444-555566667777"),
+    E("5b10ac8d82e05b22cc7d4ef5"),
+    E("712020:cccc"),
+)
+G = {
+    "eng": "11111111-1111-4111-8111-111111111111",
+    "ops": "22222222-2222-4222-8222-222222222222",
+    "empty": "33333333-3333-4333-8333-333333333333",
+}
 
 
 def test_confluence_closure_is_flat_and_paged(fake):
     c, h = started(fake)
     pairs = c.members(h)
-    assert sorted(pairs) == sorted([
-        (G["eng"], ALICE), (G["eng"], BOB), (G["eng"], E("70:20:20:x1-y2")),
-        (G["ops"], BOB), (G["ops"], CAROL)])
+    assert sorted(pairs) == sorted(
+        [
+            (G["eng"], ALICE),
+            (G["eng"], BOB),
+            (G["eng"], E("70:20:20:x1-y2")),
+            (G["ops"], BOB),
+            (G["ops"], CAROL),
+        ]
+    )
     assert len(pairs) == len(set(pairs))  # each user once per group
     # the 8-row group came in four pages of two: the server's limit decided, not ours
     assert len(fake.paths("api.atlassian.com")) > 8
@@ -527,11 +628,14 @@ def test_confluence_closure_leaves_out_what_cannot_grant(fake):
 
 def test_jira_closure(fake):
     c, h = started(fake, cls=Jira)
-    assert sorted(c.members(h)) == sorted([
-        ("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", ALICE),
-        ("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", BOB),
-        ("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", CAROL),
-        ("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", ALICE)])
+    assert sorted(c.members(h)) == sorted(
+        [
+            ("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", ALICE),
+            ("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", BOB),
+            ("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", CAROL),
+            ("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", ALICE),
+        ]
+    )
     member_calls = [q for _, _, p, q, *_ in fake.calls if p.endswith("/group/member")]
     assert member_calls and all(q["includeInactiveUsers"] == "false" for q in member_calls)
 
@@ -564,6 +668,7 @@ def test_a_group_id_is_one_path_segment(fake):
     def spy(url, **kw):
         seen.append(url)
         raise SyncError("stop")
+
     with pytest.raises(SyncError):
         c.group_users(spy, "a/b")  # encoded, not a path
     assert seen and "/group/a%2Fb/membersByGroupId" in seen[0]
@@ -571,11 +676,15 @@ def test_a_group_id_is_one_path_segment(fake):
 
 # ---- identities ----------------------------------------------------------
 
+
 def test_identities_are_managed_active_atlassian_accounts(fake):
     c, h = started(fake)
     got = c.identities(h)
-    assert got == [(ALICE, "email", "alice@acme.example"), (BOB, "email", "bob@acme.example"),
-                   (E("70:20:20:multi"), "email", "multi@acme.example")]
+    assert got == [
+        (ALICE, "email", "alice@acme.example"),
+        (BOB, "email", "bob@acme.example"),
+        (E("70:20:20:multi"), "email", "multi@acme.example"),
+    ]
     # inactive, an app, no email and a dotted id were all left out; two pages were read
     assert len([p for p in fake.paths("api.atlassian.com") if p.startswith("/admin/")]) == 2
 
@@ -603,8 +712,20 @@ def test_identities_before_auth_have_no_key(fake):
 
 # ---- the accountId ext ----------------------------------------------------------
 
-@pytest.mark.parametrize("aid", ["5b10ac8d82e05b22cc7d4ef5", "712020:aaaa-bbbb", "a:b:c:d:e",
-                                 "70:20:20:x", ":lead", "trail:", "::", "x" * 128])
+
+@pytest.mark.parametrize(
+    "aid",
+    [
+        "5b10ac8d82e05b22cc7d4ef5",
+        "712020:aaaa-bbbb",
+        "a:b:c:d:e",
+        "70:20:20:x",
+        ":lead",
+        "trail:",
+        "::",
+        "x" * 128,
+    ],
+)
 def test_colon_to_dot_round_trip(aid):
     ext = account_ext(aid)
     assert ":" not in ext and conn.EXT_RE.fullmatch(ext)
@@ -613,16 +734,23 @@ def test_colon_to_dot_round_trip(aid):
     conn.principal(CID, "u", ext)
 
 
-@pytest.mark.parametrize("aid", ["701.020:x", ".", "a.b", "712020:a.b:c", "", "x" * 129, "a b",
-                                 "a/b", "é", None, 5, b"a"])
+@pytest.mark.parametrize(
+    "aid",
+    ["701.020:x", ".", "a.b", "712020:a.b:c", "", "x" * 129, "a b", "a/b", "é", None, 5, b"a"],
+)
 def test_accountids_that_cannot_round_trip_are_refused(aid):
     with pytest.raises(ValueError):
         account_ext(aid)
 
 
 @settings(max_examples=300, deadline=None)
-@given(st.text(alphabet="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:@+=_-",
-               min_size=1, max_size=128))
+@given(
+    st.text(
+        alphabet="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:@+=_-",
+        min_size=1,
+        max_size=128,
+    )
+)
 def test_round_trip_property(aid):
     assert account_id(account_ext(aid)) == aid
 
@@ -635,6 +763,7 @@ def test_a_dotted_id_never_gets_an_ext(aid):
 
 
 # ---- no secret, token or key in any error or log -------------------------------------------------
+
 
 def test_no_secret_in_errors_or_logs(fake, caplog):
     caplog.set_level(logging.DEBUG)
@@ -651,14 +780,22 @@ def test_no_secret_in_errors_or_logs(fake, caplog):
     c.members(h), c.identities(h), c.cursor_all(h, "/wiki/api/v2/spaces")
     fake.revoke()
     run(lambda: c.get(h, "/wiki/api/v2/spaces"))  # 401
-    fake.override[f"/ex/confluence/{CLOUD}/wiki/api/v2/spaces"] = lambda q: (200, {}, b"%s" % (
-        ORG_KEY.encode() + b" not json " + SECRET_V.encode()))
+    fake.override[f"/ex/confluence/{CLOUD}/wiki/api/v2/spaces"] = lambda q: (
+        200,
+        {},
+        b"%s" % (ORG_KEY.encode() + b" not json " + SECRET_V.encode()),
+    )
     run(lambda: started(fake) and c.get(h, "/wiki/api/v2/spaces"))  # a body that holds the secrets
     fake.token_body = {"access_token": "bad token " + SECRET_V}
     conn_atlassian._TOKENS.clear()
     run(lambda: started(fake))
-    run(lambda: Conf(cfg()).auth(b'{"client_id": "%s", "client_secret": "x y %s"}' % (
-        CLIENT.encode(), SECRET_V.encode()), http_for(fake)))
+    run(
+        lambda: Conf(cfg()).auth(
+            b'{"client_id": "%s", "client_secret": "x y %s"}'
+            % (CLIENT.encode(), SECRET_V.encode()),
+            http_for(fake),
+        )
+    )
     run(lambda: conn_atlassian.parse_credential(BLOB + b"x"))
     c._org_key = ORG_KEY
     fake.status["/admin/v1/orgs/org-0001/users"] = 403
@@ -678,11 +815,19 @@ def test_the_token_is_only_held_in_the_cache(fake):
     held = [repr(v) for v in vars(c).values()]
     assert not any("atl-token" in x or SECRET_V in x for x in held)
     assert ORG_KEY not in repr(conn_atlassian._TOKENS) and SECRET_V not in repr(
-        conn_atlassian._TOKENS)
+        conn_atlassian._TOKENS
+    )
 
 
 def test_module_has_no_network_library():
     src = (Path(conn_atlassian.__file__)).read_text(encoding="utf-8")
-    for bad in ("import urllib.request", "import http", "import requests", "import httpx",
-                "import socket", "urlopen", "fetch_raw"):
+    for bad in (
+        "import urllib.request",
+        "import http",
+        "import requests",
+        "import httpx",
+        "import socket",
+        "urlopen",
+        "fetch_raw",
+    ):
         assert bad not in src

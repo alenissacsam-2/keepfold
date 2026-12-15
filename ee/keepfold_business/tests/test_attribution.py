@@ -25,12 +25,14 @@ def w(team_root):
 
 def fold(w, page="plan"):
     from keepfold_business import access
+
     with seams.acting_as(access.SYSTEM):
         return queue.attribution(w.vault(), page)
 
 
 def make_plan(w):
     from keepfold_business import access
+
     with seams.acting_as(access.SYSTEM):
         w.vault().create_note("note", "plan", {"title": "Plan"}, "# Plan\n\n## Notes\n")
 
@@ -69,14 +71,35 @@ def test_a_direct_write_has_no_approver(w):
     sid, mark = f"s_{ULID()}", queue._hash(w.vault(), "plan", "direct line")
     with seams.acting_as(policy.Caller(policy.Principal(w.c, "system", None, "t"), w.view(w.c))):
         log = EventLog(w.vault())
-        log.append(session=sid, kind="open", source="tutor", mode="ambient",
-                   fields={"payload": {"pid": 1, "client": f"{w.c}/cli"}})
-        log.append(session=sid, kind="change", source="tutor", mode="ambient", fields={"payload": {
-            "note": "patched", "change": {"tool": "patch", "id": "plan", "op": "append_to_section",
-                                          "target": "Notes", "kind": "note",
-                                          "lines": [mark]}}})
+        log.append(
+            session=sid,
+            kind="open",
+            source="tutor",
+            mode="ambient",
+            fields={"payload": {"pid": 1, "client": f"{w.c}/cli"}},
+        )
+        log.append(
+            session=sid,
+            kind="change",
+            source="tutor",
+            mode="ambient",
+            fields={
+                "payload": {
+                    "note": "patched",
+                    "change": {
+                        "tool": "patch",
+                        "id": "plan",
+                        "op": "append_to_section",
+                        "target": "Notes",
+                        "kind": "note",
+                        "lines": [mark],
+                    },
+                }
+            },
+        )
     (w.ops / "notes" / "plan.md").write_text(
-        (w.ops / "notes" / "plan.md").read_text("utf-8") + "- direct line\n", "utf-8")
+        (w.ops / "notes" / "plan.md").read_text("utf-8") + "- direct line\n", "utf-8"
+    )
     row = by_line(fold(w))["direct line"]
     assert (row["proposer"], row["approver"]) == (w.c, None)
 
@@ -118,6 +141,7 @@ def test_the_log_holds_line_hashes_never_the_text(w):
 
 # ---- the web route ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def web(team_root, team_cfg, https_app):
     return sign_in_both(build_world(team_root, team_cfg, https_app))
@@ -126,15 +150,21 @@ def web(team_root, team_cfg, https_app):
 def hr_approved(web, uid, line="webline one"):
     from gate_kit import HR_PAGE
     from keepfold_business import access
+
     del access
     a = web.ids["a"]
     if uid != a:  # a is the steward of hr already
         web.store.grants_add("hr", uid, "write", a)
     v = policy.view_for(web.root, policy.Principal(uid, "mcp", None, "t"))
     with seams.acting_as(policy.Caller(policy.Principal(uid, "mcp", None, "t"), v)):
-        qid = queue.propose(web.root, v, "hr", "keepfold_patch",
-                            {"id": HR_PAGE, "op": "append_to_section", "target": "Notes",
-                             "text": line}, "claude-ai")["id"]
+        qid = queue.propose(
+            web.root,
+            v,
+            "hr",
+            "keepfold_patch",
+            {"id": HR_PAGE, "op": "append_to_section", "target": "Notes", "text": line},
+            "claude-ai",
+        )["id"]
     va = policy.view_for(web.root, policy.Principal(a, "mcp", None, "t"))
     with seams.acting_as(policy.Caller(policy.Principal(a, "mcp", None, "t"), va)):
         assert queue.approve(web.root, va, "hr", qid)["ok"]
@@ -142,6 +172,7 @@ def hr_approved(web, uid, line="webline one"):
 
 def test_the_page_json_carries_names_not_emails(web):
     from gate_kit import HR_REF
+
     hr_approved(web, web.ids["a"])
     r = call(web, "a", "GET", f"/api/team/read?ref={HR_REF}").json()
     row = next(x for x in r["attribution"] if x["line"].endswith("webline one"))
@@ -151,6 +182,7 @@ def test_the_page_json_carries_names_not_emails(web):
 
 def test_a_deleted_user_reads_as_a_former_member(web):
     from gate_kit import HR_REF
+
     hr_approved(web, web.ids["b"])
     web.store.users_delete(web.ids["b"])
     r = call(web, "a", "GET", f"/api/team/read?ref={HR_REF}").json()
@@ -160,6 +192,7 @@ def test_a_deleted_user_reads_as_a_former_member(web):
 
 def test_a_member_without_read_gets_the_page_refusal(web):
     from gate_kit import HR_REF
+
     hr_approved(web, web.ids["a"])
     forbidden = call(web, "b", "GET", f"/api/team/read?ref={HR_REF}")
     missing = call(web, "b", "GET", "/api/team/read?ref=@hr/no-such-page")
@@ -170,4 +203,5 @@ def test_a_member_without_read_gets_the_page_refusal(web):
 
 def test_a_personal_page_has_no_attribution(web):
     from gate_kit import B_PAGE
+
     assert call(web, "b", "GET", f"/api/team/read?ref={B_PAGE}").json()["attribution"] is None

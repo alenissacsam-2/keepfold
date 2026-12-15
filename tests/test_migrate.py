@@ -12,12 +12,18 @@ from typer.testing import CliRunner
 
 from keepfold import migrate
 
-OLD_IGNORE = (".cortex/*\n!.cortex/config.yaml\n.obsidian/workspace*.json\nbrowse/private/\n"
-              "archive/chats/\n.*.tmp\n")  # cli.GITIGNORE as 0.6.1 wrote it
-XRAY_ROW = ('{"ts":"2026-11-01T10:00:00Z","tool":"cortex_find","client":"cortex-app",'
-            '"served":{},"trimmed":{},"chars":10}\n')
-NOTE = ('---\nid: "{id}"\ntitle: "{id}"\ncortex_status: "solid"\ncortex_next: "2026-12-01"\n'
-        '---\nBody.\n')
+OLD_IGNORE = (
+    ".cortex/*\n!.cortex/config.yaml\n.obsidian/workspace*.json\nbrowse/private/\n"
+    "archive/chats/\n.*.tmp\n"
+)  # cli.GITIGNORE as 0.6.1 wrote it
+XRAY_ROW = (
+    '{"ts":"2026-11-01T10:00:00Z","tool":"cortex_find","client":"cortex-app",'
+    '"served":{},"trimmed":{},"chars":10}\n'
+)
+NOTE = (
+    '---\nid: "{id}"\ntitle: "{id}"\ncortex_status: "solid"\ncortex_next: "2026-12-01"\n'
+    "---\nBody.\n"
+)
 
 
 @pytest.fixture
@@ -30,15 +36,17 @@ def auto(monkeypatch):
 
 
 def git(root, *args, check=True):
-    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
-                          check=check)
+    return subprocess.run(
+        ["git", "-C", str(root), *args], capture_output=True, text=True, check=check
+    )
 
 
 def old_home(h: Path, vault: Path | None = None) -> Path:
     old = h / ".cortex"
     (old / "logs").mkdir(parents=True)
-    (old / "config.yaml").write_text(f"vault: {json.dumps(str(vault))}\n" if vault else "{}\n",
-                                      encoding="utf-8")
+    (old / "config.yaml").write_text(
+        f"vault: {json.dumps(str(vault))}\n" if vault else "{}\n", encoding="utf-8"
+    )
     (old / "logs" / "app.log").write_text("started\n", encoding="utf-8")
     return old
 
@@ -55,11 +63,13 @@ def old_vault(root: Path, *, use_git=False, notes=("alpha", "beta")) -> Path:
     (root / "concepts").mkdir()
     for n in notes:
         (root / "concepts" / f"{n}.md").write_text(NOTE.format(id=n), encoding="utf-8")
-    (root / "concepts" / "plain.md").write_text('---\nid: "plain"\n---\nNo keys.\n',
-                                                encoding="utf-8")
+    (root / "concepts" / "plain.md").write_text(
+        '---\nid: "plain"\n---\nNo keys.\n', encoding="utf-8"
+    )
     (root / "views").mkdir()
-    (root / "views" / "Due.base").write_text("filters:\n  - cortex_next <= today()\n",
-                                              encoding="utf-8")
+    (root / "views" / "Due.base").write_text(
+        "filters:\n  - cortex_next <= today()\n", encoding="utf-8"
+    )
     if use_git:
         git(root, "init", "-q")
         git(root, "config", "user.name", "Cortex")
@@ -136,6 +146,7 @@ def _locked(monkeypatch, name):
         if Path(src).name == name and Path(src).is_dir():
             raise PermissionError(13, "in use")
         return real(src, dst, *a, **k)
+
     monkeypatch.setattr(os, "replace", replace)
 
 
@@ -185,8 +196,15 @@ def test_vault_with_git(auto, tmp_path):
     moved_ok(root)
     assert git(root, "config", "user.name").stdout.strip() == "Keepfold"
     assert git(root, "config", "user.email").stdout.strip() == "keepfold@localhost"
-    for p in (".keepfold/browse/x", ".keepfold/browse/store.db", ".keepfold/xray.jsonl",
-              ".keepfold/lock", ".cortex/browse/x", "browse/private/x", "archive/chats/x.md"):
+    for p in (
+        ".keepfold/browse/x",
+        ".keepfold/browse/store.db",
+        ".keepfold/xray.jsonl",
+        ".keepfold/lock",
+        ".cortex/browse/x",
+        "browse/private/x",
+        "archive/chats/x.md",
+    ):
         assert git(root, "check-ignore", "-q", p, check=False).returncode == 0, p
     assert git(root, "check-ignore", "-q", ".keepfold/config.yaml", check=False).returncode == 1
     tracked = git(root, "ls-files").stdout.splitlines()
@@ -201,6 +219,7 @@ def test_vault_with_git(auto, tmp_path):
 
 def test_fresh_old_lock_blocks_then_a_stale_one_is_taken(auto, tmp_path):
     from keepfold.vault import Vault, VaultError
+
     root = old_vault(tmp_path / "v")
     lock = root / ".cortex" / "lock"
     lock.write_text(f"999999 {time.time():.3f} another-pc")
@@ -220,6 +239,7 @@ def test_fresh_old_lock_blocks_then_a_stale_one_is_taken(auto, tmp_path):
 
 def test_locked_vault_folder(auto, tmp_path, monkeypatch):
     from keepfold.vault import Vault, VaultError
+
     root = old_vault(tmp_path / "v")
     old = tree(root / ".cortex")
     _locked(monkeypatch, ".cortex")
@@ -245,14 +265,17 @@ def test_crash_midway_through_the_keys_then_resume(auto, tmp_path, monkeypatch):
         if len(calls) == 2:
             raise RuntimeError("power cut")
         return real(text)
+
     monkeypatch.setattr(migrate, "_key_change", crash)
     r = migrate.vault(root)
     assert r["state"] == "error" and "keepfold migrate" in r["message"]
     new = root / ".keepfold"
     assert (new / "migrating").is_file() and not (new / "migrated").exists()
     assert not (new / "lock").exists()
-    texts = [(root / "concepts" / f"{n}.md").read_text(encoding="utf-8")
-             for n in ("alpha", "beta", "gamma")]
+    texts = [
+        (root / "concepts" / f"{n}.md").read_text(encoding="utf-8")
+        for n in ("alpha", "beta", "gamma")
+    ]
     assert sum("keepfold_status" in t for t in texts) == 1  # one page done before the crash
     monkeypatch.setattr(migrate, "_key_change", real)
     assert migrate.vault(root)["state"] == "done"
@@ -262,13 +285,18 @@ def test_crash_midway_through_the_keys_then_resume(auto, tmp_path, monkeypatch):
 
 
 def test_key_change_keeps_everything_else():
-    text = ('---\r\nid: "a"\r\ncortex_status: "learning"  # mine\r\ntags: [x]\r\n'
-            'keepfold_next: "2026-12-02"\r\ncortex_next: "2026-12-01"\r\n---\r\nBody\r\n')
+    text = (
+        '---\r\nid: "a"\r\ncortex_status: "learning"  # mine\r\ntags: [x]\r\n'
+        'keepfold_next: "2026-12-02"\r\ncortex_next: "2026-12-01"\r\n---\r\nBody\r\n'
+    )
     assert migrate._key_change(text) == (
         '---\r\nid: "a"\r\nkeepfold_status: "learning"  # mine\r\ntags: [x]\r\n'
-        'keepfold_next: "2026-12-02"\r\n---\r\nBody\r\n')
-    assert migrate._key_change("no front matter cortex_status: x\n") == \
-        "no front matter cortex_status: x\n"
+        'keepfold_next: "2026-12-02"\r\n---\r\nBody\r\n'
+    )
+    assert (
+        migrate._key_change("no front matter cortex_status: x\n")
+        == "no front matter cortex_status: x\n"
+    )
 
 
 def test_both_vault_folders(auto, tmp_path):
@@ -298,6 +326,7 @@ def test_space_and_non_ascii_paths(auto, tmp_path, monkeypatch):
 
 def test_several_vaults_move_when_opened(auto, tmp_path):
     from keepfold.vault import Vault
+
     a, b = old_vault(tmp_path / "a"), old_vault(tmp_path / "b")
     Vault(a), Vault(b)
     moved_ok(a)
@@ -306,6 +335,7 @@ def test_several_vaults_move_when_opened(auto, tmp_path):
 
 def test_fast_path_does_no_work_twice(auto, tmp_path, monkeypatch):
     from keepfold.vault import Vault
+
     root = old_vault(tmp_path / "v")
     fresh = tmp_path / "fresh"
     fresh.mkdir()
@@ -328,6 +358,7 @@ def test_fast_path_does_no_work_twice(auto, tmp_path, monkeypatch):
 
 def test_source_checkout_guard(tmp_path, monkeypatch, capsys):
     from keepfold.vault import Vault
+
     monkeypatch.setattr(migrate, "_dev", None)
     assert migrate.source_checkout()  # this test runs from the repo
     old_home(Path.home())
@@ -350,15 +381,42 @@ def test_source_checkout_guard(tmp_path, monkeypatch, capsys):
 def _events(root: Path, client: str, tool: str) -> list[dict]:
     from keepfold.events import EventLog
     from keepfold.vault import Vault
+
     sid = "s_01JABCDEFGHJKMNPQRSTVWXYZ0"
-    rows = [{"id": "e0", "ts": "2026-11-01T09:00:00Z", "day": "2026-11-01", "session": sid,
-             "kind": "open", "payload": {"client": client}}]
-    rows += [{"id": f"e{d}", "ts": f"2026-11-{d:02}T10:00:00Z", "day": f"2026-11-{d:02}",
-              "session": sid, "kind": "grade", "object": "concept:c", "verdict": v,
-              "grader": {"client": client, "model": "m"}}
-             for d, v in ((1, "correct"), (3, "wrong"), (6, "correct"))]
-    rows.append({"id": "e9", "ts": "2026-11-06T11:00:00Z", "day": "2026-11-06", "session": sid,
-                 "kind": "change", "key": "k1", "payload": {"note": "keyed", "tool": tool}})
+    rows = [
+        {
+            "id": "e0",
+            "ts": "2026-11-01T09:00:00Z",
+            "day": "2026-11-01",
+            "session": sid,
+            "kind": "open",
+            "payload": {"client": client},
+        }
+    ]
+    rows += [
+        {
+            "id": f"e{d}",
+            "ts": f"2026-11-{d:02}T10:00:00Z",
+            "day": f"2026-11-{d:02}",
+            "session": sid,
+            "kind": "grade",
+            "object": "concept:c",
+            "verdict": v,
+            "grader": {"client": client, "model": "m"},
+        }
+        for d, v in ((1, "correct"), (3, "wrong"), (6, "correct"))
+    ]
+    rows.append(
+        {
+            "id": "e9",
+            "ts": "2026-11-06T11:00:00Z",
+            "day": "2026-11-06",
+            "session": sid,
+            "kind": "change",
+            "key": "k1",
+            "payload": {"note": "keyed", "tool": tool},
+        }
+    )
     p = root / "events" / "2026" / "11" / f"{sid}.jsonl"
     p.parent.mkdir(parents=True)
     p.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
@@ -367,6 +425,7 @@ def _events(root: Path, client: str, tool: str) -> list[dict]:
 
 def test_old_events_fold_the_same(tmp_path):
     from keepfold import levels, tonight
+
     old = _events(tmp_path / "old", "cortex-app", "cortex_log taught")
     new = _events(tmp_path / "new", "keepfold-app", "keepfold_log taught")
     assert levels.fold(old, "2026-11-20") == levels.fold(new, "2026-11-20")
@@ -379,10 +438,11 @@ def test_old_events_fold_the_same(tmp_path):
 
 def test_doctor_row_and_old_env(auto, tmp_path, monkeypatch):
     from keepfold import doctor
+
     assert doctor.check_moved(None) == []  # never had Cortex: no row
     old_home(Path.home())
     root = old_vault(tmp_path / "v")
-    (state, name, value, fix), = doctor.check_moved(root)
+    ((state, name, value, fix),) = doctor.check_moved(root)
     assert (state, value) == ("WARN", "not moved yet") and migrate.CLOSE in fix
     migrate.everything([root])
     assert doctor.check_moved(root)[0][:3] == ("PASS", "Moved from Cortex", "done")
@@ -396,6 +456,7 @@ def test_doctor_row_and_old_env(auto, tmp_path, monkeypatch):
 
 def test_status_row(auto, tmp_path):
     from keepfold.app import status
+
     assert status.moved_row(None)["value"] == "nothing to move"
     root = old_vault(tmp_path / "v")
     assert status.moved_row(root)["state"] == "warn"
@@ -405,16 +466,24 @@ def test_status_row(auto, tmp_path):
 
 def test_cli_exit_codes_and_json(auto, tmp_path, monkeypatch):
     from keepfold.cli import app
+
     none = {"state": "nothing", "rows": [], "message": ""}
     monkeypatch.setattr(migrate, "_apps", lambda: none)  # R4's part, tested on its own
     runner = CliRunner()
     r = runner.invoke(app, ["migrate", "--json"])
     assert r.exit_code == 0
-    assert json.loads(r.stdout) == {"state": "nothing", "exit": 0, "apps": none, "vaults": [],
-                                    "message": "Nothing from Cortex was left to move.",
-                                    "home": {"old": str(Path.home() / ".cortex"),
-                                             "new": str(Path.home() / ".keepfold"),
-                                             "state": "nothing"}}
+    assert json.loads(r.stdout) == {
+        "state": "nothing",
+        "exit": 0,
+        "apps": none,
+        "vaults": [],
+        "message": "Nothing from Cortex was left to move.",
+        "home": {
+            "old": str(Path.home() / ".cortex"),
+            "new": str(Path.home() / ".keepfold"),
+            "state": "nothing",
+        },
+    }
     a, b = old_vault(tmp_path / "a"), old_vault(tmp_path / "b é")
     old_home(Path.home(), a)
     r = runner.invoke(app, ["migrate", "--json"])  # the configured vault
@@ -436,10 +505,12 @@ def test_apps_result_message_and_once_at_launch(auto, tmp_path, monkeypatch):
     """The AI-app rows set the overall state and the installer's one line; the app's start
     repoints them once after a move from Cortex, and a failure there never stops the app."""
     from keepfold.app import targets
+
     rows = [{"app": "Cursor", "file": "x", "action": "moved", "backup": "b", "note": "n"}]
     calls = []
-    monkeypatch.setattr(targets, "migrate_old_entries",
-                        lambda: calls.append(1) or [dict(r) for r in rows])
+    monkeypatch.setattr(
+        targets, "migrate_old_entries", lambda: calls.append(1) or [dict(r) for r in rows]
+    )
     old_home(Path.home(), old_vault(tmp_path / "v"))
     r = migrate.everything()
     assert (r["state"], r["exit"], r["apps"]["state"]) == ("done", 0, "done")

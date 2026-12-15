@@ -64,13 +64,18 @@ def _check(c: TeamConfig) -> TeamConfig:
         raise ConfigError("team.yaml: ttl, session and body limits must be positive")
     imp = c.extra.get("imports")  # not a field of its own: the one key lives in `extra`
     days = imp.get("unclaimed_days", UNCLAIMED_DAYS) if isinstance(imp, dict) else UNCLAIMED_DAYS
-    if (imp is not None and not isinstance(imp, dict)) or isinstance(days, bool) or not (
-            isinstance(days, int) and 0 < days <= 365):
-        raise ConfigError("team.yaml: imports.unclaimed_days must be a whole number of days, "
-                          "1 to 365")
+    if (
+        (imp is not None and not isinstance(imp, dict))
+        or isinstance(days, bool)
+        or not (isinstance(days, int) and 0 < days <= 365)
+    ):
+        raise ConfigError(
+            "team.yaml: imports.unclaimed_days must be a whole number of days, 1 to 365"
+        )
     if not all(isinstance(i, str) and i for i in c.zero_egress_except_connectors):
         raise ConfigError("team.yaml: zero_egress_except_connectors must be a list of ids")
     from keepfold_business import webhooks
+
     webhooks.validate(c.webhooks)
     _check_saml(c.saml)
     _check_kms(c.backup_kms)
@@ -83,19 +88,34 @@ def _check_kms(k: dict) -> None:
     """`backup_kms` names a key service and its key, never a secret (those sit in credstore)."""
     if not k:
         return
-    if not isinstance(k, dict) or k.get("provider") not in ("vault", "aws", "azure", "gcp") \
-            or not isinstance(k.get("key"), str) or not k["key"]:
-        raise ConfigError("team.yaml: backup_kms needs provider (vault, aws, azure or gcp) "
-                          "and key")
+    if (
+        not isinstance(k, dict)
+        or k.get("provider") not in ("vault", "aws", "azure", "gcp")
+        or not isinstance(k.get("key"), str)
+        or not k["key"]
+    ):
+        raise ConfigError("team.yaml: backup_kms needs provider (vault, aws, azure or gcp) and key")
     for name, v in k.items():
-        if not isinstance(v, str) or re.search(r"secret|token|password|credential", str(name),
-                                               re.I):
-            raise ConfigError("team.yaml: backup_kms holds names and addresses as text, never a "
-                              "secret (the credential store keeps those)")
+        if not isinstance(v, str) or re.search(
+            r"secret|token|password|credential", str(name), re.I
+        ):
+            raise ConfigError(
+                "team.yaml: backup_kms holds names and addresses as text, never a "
+                "secret (the credential store keeps those)"
+            )
 
 
-SAML_KEYS = {"id", "name", "entity_id", "sso_url", "cert_file", "email_attribute",
-             "groups_attribute", "domains", "email_trusted"}
+SAML_KEYS = {
+    "id",
+    "name",
+    "entity_id",
+    "sso_url",
+    "cert_file",
+    "email_attribute",
+    "groups_attribute",
+    "domains",
+    "email_trusted",
+}
 SAML_ID = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 
 
@@ -107,8 +127,10 @@ def _check_saml(entries: tuple) -> None:
     for i, e in enumerate(entries):
         where = f"team.yaml: saml entry {i + 1}"
         if not isinstance(e, dict) or not set(e) <= SAML_KEYS:
-            raise ConfigError(f"{where} must be `key: value` lines with only these keys: "
-                              + ", ".join(sorted(SAML_KEYS)))
+            raise ConfigError(
+                f"{where} must be `key: value` lines with only these keys: "
+                + ", ".join(sorted(SAML_KEYS))
+            )
         for k in ("id", "entity_id", "sso_url", "cert_file"):
             if not isinstance(e.get(k), str) or not e[k].strip():
                 raise ConfigError(f"{where} needs {k}")
@@ -121,14 +143,22 @@ def _check_saml(entries: tuple) -> None:
         if len(e["entity_id"]) > 512 or e["entity_id"] != e["entity_id"].strip():
             raise ConfigError(f"{where}: entity_id is not valid")
         u = urlsplit(e["sso_url"])
-        if (u.scheme != "https" or not u.hostname or u.username or u.password or u.fragment
-                or any(c.isspace() or ord(c) < 32 for c in e["sso_url"])):
+        if (
+            u.scheme != "https"
+            or not u.hostname
+            or u.username
+            or u.password
+            or u.fragment
+            or any(c.isspace() or ord(c) < 32 for c in e["sso_url"])
+        ):
             raise ConfigError(f"{where}: sso_url must be an https:// address")
         cert = (PurePosixPath(e["cert_file"]), PureWindowsPath(e["cert_file"]))  # either OS's rules
         if any(c.anchor or ".." in c.parts for c in cert):
             raise ConfigError(f"{where}: cert_file must be a path inside the team folder")
-        if "domains" in e and not (isinstance(e["domains"], (list, tuple))
-                                   and all(isinstance(d, str) and d for d in e["domains"])):
+        if "domains" in e and not (
+            isinstance(e["domains"], (list, tuple))
+            and all(isinstance(d, str) and d for d in e["domains"])
+        ):
             raise ConfigError(f"{where}: domains must be a list of names")
         if "email_trusted" in e and not isinstance(e["email_trusted"], bool):
             raise ConfigError(f"{where}: email_trusted must be true or false")
@@ -157,6 +187,7 @@ def from_dict(data: dict) -> TeamConfig:
 def load(root: Path) -> TeamConfig:
     """The team's settings; the defaults when team.yaml is missing."""
     from ruamel.yaml import YAML, YAMLError
+
     p = path(root)
     try:
         data = YAML(typ="safe").load(p.read_text(encoding="utf-8")) or {}
@@ -173,8 +204,10 @@ def save(root: Path, cfg: TeamConfig) -> None:
     import io
 
     from ruamel.yaml import YAML
-    data = {k: (list(v) if isinstance(v, tuple) else v) for k, v in asdict(cfg).items()
-            if k != "extra"}
+
+    data = {
+        k: (list(v) if isinstance(v, tuple) else v) for k, v in asdict(cfg).items() if k != "extra"
+    }
     data.update(cfg.extra)
     buf = io.StringIO()
     YAML(typ="safe").dump(data, buf)

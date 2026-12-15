@@ -22,6 +22,7 @@ class Failed(Exception):
 
 def modules(package: str = "keepfold") -> int:
     """Import every module under `package`; the number imported."""
+
     def fail(name: str) -> None:  # walk_packages could not import a package to look inside it
         raise Failed(f"module {name}: {sys.exc_info()[1]!r}")
 
@@ -40,6 +41,7 @@ def modules(package: str = "keepfold") -> int:
 
 def data_files(package: str = "keepfold") -> int:
     """Read every non-Python file under `package` through importlib.resources; the number read."""
+
     def walk(node: Traversable, path: str) -> int:
         n = 0
         for child in node.iterdir():

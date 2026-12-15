@@ -47,8 +47,14 @@ from keepfold.vault import Vault
 pytestmark = pytest.mark.usefixtures("home")
 
 SNAP = json.loads((FIXTURES / "contract" / "mcp-1.json").read_text(encoding="utf-8"))
-WRITE_TOOLS = sorted({n for tools in SNAP["servers"].values() for n, t in tools.items()
-                      if (t.get("annotations") or {}).get("readOnlyHint") is False})
+WRITE_TOOLS = sorted(
+    {
+        n
+        for tools in SNAP["servers"].values()
+        for n, t in tools.items()
+        if (t.get("annotations") or {}).get("readOnlyHint") is False
+    }
+)
 HOOK_TAGS = sorted(re.search(r"\(([a-z|]+)\)", tags.TAG.pattern).group(1).split("|"))
 HOUSE_DIRS = (".keepfold/", "events/", ".git/", "sessions/", "journal/")
 HOUSE_FILES = ("Today.md", "log.md", ".gitignore")
@@ -62,22 +68,31 @@ def housekeeping(rel: str) -> bool:
 
 def tree(root) -> dict:
     """Every file outside housekeeping and the about-me pages, minus the tool-owned props."""
-    return {rel: PROPS.sub("", p.read_bytes().decode("utf-8", "replace"))
-            for p in root.rglob("*") if p.is_file()
-            and not housekeeping(rel := p.relative_to(root).as_posix()) and rel not in CLAIM_PAGES}
+    return {
+        rel: PROPS.sub("", p.read_bytes().decode("utf-8", "replace"))
+        for p in root.rglob("*")
+        if p.is_file()
+        and not housekeeping(rel := p.relative_to(root).as_posix())
+        and rel not in CLAIM_PAGES
+    }
 
 
 def fold(root) -> tuple:
     """The live write events and the live about-me lines."""
     v = Vault(root)
     evs = list(EventLog(v).iter_events())
-    return (sorted(e["id"] for e in live(evs) if receipts.writes(e)),
-            sorted((r["page"], r["text"]) for r in claims.rows(v) if r["status"] == "live"))
+    return (
+        sorted(e["id"] for e in live(evs) if receipts.writes(e)),
+        sorted((r["page"], r["text"]) for r in claims.rows(v) if r["status"] == "live"),
+    )
 
 
 def everything(root) -> dict:
-    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*")
-            if p.is_file() and p.relative_to(root).parts[0] not in (".git", ".keepfold")}
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in root.rglob("*")
+        if p.is_file() and p.relative_to(root).parts[0] not in (".git", ".keepfold")
+    }
 
 
 def recorder(monkeypatch):
@@ -122,6 +137,7 @@ def check(root, act, monkeypatch, *, write=True):
 
     def changed(p):  # a write that changed only the tool-owned props keeps house too
         return p in CLAIM_PAGES or after.get(p) != t0.get(p)
+
     files = {p for p in paths if not housekeeping(p) and changed(p)}
     if not write:
         assert not wrote and not files, (wrote, files)
@@ -147,28 +163,56 @@ def check(root, act, monkeypatch, *, write=True):
 
 # ---- MCP tools ----------------------------------------------------------------------------
 
-ASK = ("keepfold_ask", {"concept": "two-pointers", "item_type": "recall",
-                        "question": "Which option?", "answer_key": "B"})
+ASK = (
+    "keepfold_ask",
+    {
+        "concept": "two-pointers",
+        "item_type": "recall",
+        "question": "Which option?",
+        "answer_key": "B",
+    },
+)
 GRADE = ("keepfold_grade", {"item_id": None, "learner_answer": "B", "verdict": "correct"})
 START = ("keepfold_start", {"mode": "learn", "model": "test-model"})
 MCP = {  # tool -> (its calls, prerequisites first; does it write?)
     "keepfold_prime": ([("keepfold_prime", {"prompt": "help me with two pointers"})], False),
     # its one event is an `access` audit of what it read: no receipt, never undone
-    "keepfold_as_me": ([("keepfold_as_me", {"task": "Cover letter", "audience": "recruiter"})],
-                       False),
+    "keepfold_as_me": (
+        [("keepfold_as_me", {"task": "Cover letter", "audience": "recruiter"})],
+        False,
+    ),
     "keepfold_reflect": ([("keepfold_reflect", {"action": "lint"})], False),
     "keepfold_start": ([START], False),
     "keepfold_ask": ([START, ASK], True),
     "keepfold_grade": ([START, ASK, GRADE], True),
-    "keepfold_log": ([("keepfold_log", {"kind": "taught",
-                                        "payload": {"concept": "two-pointers"}})], True),
-    "keepfold_patch": ([("keepfold_patch", {"id": "me/profile", "op": "append_to_section",
-                                            "target": "Brief", "text": "- Likes Python."})],
-                       True),
-    "keepfold_add": ([("keepfold_add", {"kind": "resource", "title": "Two pointer notes"})],
-                     True),
-    "keepfold_write": ([("keepfold_write", {"op": "create", "kind": "problem",
-                                            "title": "Container With Most Water"})], True),
+    "keepfold_log": (
+        [("keepfold_log", {"kind": "taught", "payload": {"concept": "two-pointers"}})],
+        True,
+    ),
+    "keepfold_patch": (
+        [
+            (
+                "keepfold_patch",
+                {
+                    "id": "me/profile",
+                    "op": "append_to_section",
+                    "target": "Brief",
+                    "text": "- Likes Python.",
+                },
+            )
+        ],
+        True,
+    ),
+    "keepfold_add": ([("keepfold_add", {"kind": "resource", "title": "Two pointer notes"})], True),
+    "keepfold_write": (
+        [
+            (
+                "keepfold_write",
+                {"op": "create", "kind": "problem", "title": "Container With Most Water"},
+            )
+        ],
+        True,
+    ),
     "keepfold_end": ([START, ASK, GRADE, ("keepfold_end", {"summary": "Done."})], True),
 }
 
@@ -184,6 +228,7 @@ def call_all(root, calls):
                 assert not r.is_error and "error" not in r.structured_content, r.content
                 out.append(r.structured_content)
         return out
+
     return anyio.run(main)
 
 
@@ -194,7 +239,8 @@ def test_g20_mcp_write_tool(root, tool, monkeypatch):
     r = check(root, lambda: call_all(root, calls), monkeypatch, write=writes)
     if r is not None:
         assert r["client"] not in ("Keepfold app", "Keepfold CLI") and r["toast"] == any(
-            n in ("keepfold_patch", "keepfold_add", "keepfold_write") for n, _ in calls)
+            n in ("keepfold_patch", "keepfold_add", "keepfold_write") for n, _ in calls
+        )
 
 
 def test_a_guess_reads_ask_and_its_undo_sends_it_to_not_me(root):
@@ -226,8 +272,11 @@ PROFILE_LINE = "- Studies at Quuxford Zanzibar College."
 @pytest.mark.gate("G20")
 @pytest.mark.parametrize("tag", HOOK_TAGS)
 def test_g20_hook_tag(root, tag, monkeypatch):
-    text = {"pref": "short answers please", "fact": "I live in Kochi",
-            "forget": "Quuxford Zanzibar College"}[tag]
+    text = {
+        "pref": "short answers please",
+        "fact": "I live in Kochi",
+        "forget": "Quuxford Zanzibar College",
+    }[tag]
     if tag == "forget":  # one strong match to retire
         p = root / "me" / "profile.md"
         p.write_bytes(p.read_bytes() + f"{PROFILE_LINE}\n".encode())
@@ -235,6 +284,7 @@ def test_g20_hook_tag(root, tag, monkeypatch):
     def act():
         saved, refused = prime_hook._tags(root, f"//{tag}: {text}")
         assert saved and not refused, (saved, refused)
+
     r = check(root, act, monkeypatch)
     assert r["toast"]
 
@@ -252,13 +302,25 @@ def _zip(tmp_path, name, text):
 
 
 def _claude(tmp_path):
-    conv = {"uuid": "aaaa-bbbb-1", "name": "t", "updated_at": "2026-11-10T10:11:00Z",
-            "chat_messages": [{"sender": s, "created_at": f"2026-11-10T10:0{i}:00Z",
-                               "content": [{"type": "text", "text": x}]}
-                              for i, (s, x) in enumerate([
-                                  ("human", "How do heaps keep their order on insert?"),
-                                  ("assistant", "They sift up."),
-                                  ("human", "And on delete, what happens to the root?")])]}
+    conv = {
+        "uuid": "aaaa-bbbb-1",
+        "name": "t",
+        "updated_at": "2026-11-10T10:11:00Z",
+        "chat_messages": [
+            {
+                "sender": s,
+                "created_at": f"2026-11-10T10:0{i}:00Z",
+                "content": [{"type": "text", "text": x}],
+            }
+            for i, (s, x) in enumerate(
+                [
+                    ("human", "How do heaps keep their order on insert?"),
+                    ("assistant", "They sift up."),
+                    ("human", "And on delete, what happens to the root?"),
+                ]
+            )
+        ],
+    }
     f = tmp_path / "conversations.json"
     f.write_text(json.dumps([conv]), encoding="utf-8")
     return f
@@ -266,19 +328,31 @@ def _claude(tmp_path):
 
 CHAT_EXPORTS = {
     "claude": _claude,
-    "chatgpt": lambda t: _zip(t, "conversations.json",
-                              (EXPORTS / "chatgpt_conversations.json").read_text("utf-8")),
-    "gemini": lambda t: _zip(t, "Takeout/My Activity/Gemini Apps/MyActivity.json",
-                             (EXPORTS / "gemini_MyActivity.json").read_text("utf-8")),
+    "chatgpt": lambda t: _zip(
+        t, "conversations.json", (EXPORTS / "chatgpt_conversations.json").read_text("utf-8")
+    ),
+    "gemini": lambda t: _zip(
+        t,
+        "Takeout/My Activity/Gemini Apps/MyActivity.json",
+        (EXPORTS / "gemini_MyActivity.json").read_text("utf-8"),
+    ),
     "perplexity": lambda t: EXPORTS / "perplexity_thread.md",
 }
 # sources.run writes their pages with no event, so no receipt can cover them yet: they need an
 # import event (and a skip of voided ones on the next run) in keepfold.sources, outside RCPT's
 # files; google-activity goes through the browse import, whose Undo is not built either
 NOT_YET = {k for k, v in importers.SOURCES.items() if v != "chats"}
-IMPORT_CASES = [k if k not in NOT_YET else pytest.param(k, marks=pytest.mark.xfail(
-    run=False, reason="no import event to put on a receipt (keepfold.sources)"))
-    for k in sorted(importers.SOURCES)]
+IMPORT_CASES = [
+    k
+    if k not in NOT_YET
+    else pytest.param(
+        k,
+        marks=pytest.mark.xfail(
+            run=False, reason="no import event to put on a receipt (keepfold.sources)"
+        ),
+    )
+    for k in sorted(importers.SOURCES)
+]
 
 
 @pytest.mark.gate("G20")
@@ -289,6 +363,7 @@ def test_g20_import(root, source, tmp_path, monkeypatch):
     def act():
         chat_exports.import_export(src, source)
         assert chat_import.run(Vault(root)).get("saved")
+
     r = check(root, act, monkeypatch)
     assert not r["toast"] and r["text"].endswith(("chat.", "chats."))
     # KEEP: an undone chat is never imported again
@@ -298,6 +373,7 @@ def test_g20_import(root, source, tmp_path, monkeypatch):
 
 
 # ---- the Night shift ----------------------------------------------------------------------
+
 
 def _night_file(request, monkeypatch):
     r = request.getfixturevalue("chats")
@@ -312,14 +388,17 @@ def _night_extract(request, monkeypatch):
 
 def _night_lint(request, monkeypatch):
     r = request.getfixturevalue("root")  # R16: keeps house only (ledger rows), writes no event
-    return check(r, lambda: night_lint.run(SimpleNamespace(root=r), 0.0), monkeypatch,
-                 write=False)
+    return check(r, lambda: night_lint.run(SimpleNamespace(root=r), 0.0), monkeypatch, write=False)
 
 
 def _night_edges(request, monkeypatch):
     r = request.getfixturevalue("root")  # R60 G4: logs edges events, which no receipt covers
-    return check(r, lambda: edge_history.run(SimpleNamespace(root=r), time.monotonic() + 60),
-                 monkeypatch, write=False)
+    return check(
+        r,
+        lambda: edge_history.run(SimpleNamespace(root=r), time.monotonic() + 60),
+        monkeypatch,
+        write=False,
+    )
 
 
 def _night_nli(request, monkeypatch):
@@ -328,27 +407,44 @@ def _night_nli(request, monkeypatch):
         (r / "notes").mkdir(exist_ok=True)
         (r / "notes" / f"{i}.md").write_text(
             f'---\nid: "{i}"\ntitle: "{i}"\n---\nPriya {w} at Acme Corp in Berlin.\n',
-            encoding="utf-8", newline="\n")
+            encoding="utf-8",
+            newline="\n",
+        )
     from keepfold.night import nli
-    return check(r, lambda: nli.run(SimpleNamespace(root=r), time.monotonic() + 60), monkeypatch,
-                 write=False)
+
+    return check(
+        r, lambda: nli.run(SimpleNamespace(root=r), time.monotonic() + 60), monkeypatch, write=False
+    )
 
 
 def _night_brain(request, monkeypatch):
     r = request.getfixturevalue("root")  # R58 T6: keeps the brain's view cache only
     from keepfold import brainmap
+
     return check(r, lambda: brainmap.refresh(r, time.monotonic() + 60), monkeypatch, write=False)
 
 
 def _night_ann(request, monkeypatch):
     r = request.getfixturevalue("root")  # R58 T4u: rebuilds the add-on's index files only
     from keepfold import ann_usearch
-    return check(r, lambda: ann_usearch.night(SimpleNamespace(root=r), time.monotonic() + 60),
-                 monkeypatch, write=False)
+
+    return check(
+        r,
+        lambda: ann_usearch.night(SimpleNamespace(root=r), time.monotonic() + 60),
+        monkeypatch,
+        write=False,
+    )
 
 
-NIGHT = {"file": _night_file, "extract": _night_extract, "lint": _night_lint,
-         "edges": _night_edges, "brain": _night_brain, "ann": _night_ann, "nli": _night_nli}
+NIGHT = {
+    "file": _night_file,
+    "extract": _night_extract,
+    "lint": _night_lint,
+    "edges": _night_edges,
+    "brain": _night_brain,
+    "ann": _night_ann,
+    "nli": _night_nli,
+}
 
 
 @pytest.mark.gate("G20")
@@ -365,6 +461,7 @@ def test_g20_night_pass(name, request, monkeypatch):
 
 # ---- the registries -----------------------------------------------------------------------
 
+
 @pytest.mark.gate("G20")
 def test_every_registry_entry_has_a_case():
     """A write path added to a registry without a case here fails."""
@@ -377,24 +474,37 @@ def test_every_registry_entry_has_a_case():
 
 # ---- the fold ------------------------------------------------------------------------------
 
+
 def _ev(i, ts, session, kind="log", payload=None):
-    return {"id": f"01KB{i:022d}", "ts": ts, "day": ts[:10], "session": session, "kind": kind,
-            "source": "tutor", "payload": payload or {"kind": "touch", "concept": "x"}}
+    return {
+        "id": f"01KB{i:022d}",
+        "ts": ts,
+        "day": ts[:10],
+        "session": session,
+        "kind": kind,
+        "source": "tutor",
+        "payload": payload or {"kind": "touch", "concept": "x"},
+    }
 
 
 def test_receipts_group_by_client_within_a_minute(root):
     a, b = "s_" + "A" * 26, "s_" + "B" * 26
-    evs = [_ev(1, "2026-12-03T10:00:00Z", a, "open", {"client": "Claude Code"}),
-           _ev(2, "2026-12-03T10:00:00Z", b, "open", {"client": "Cursor"}),
-           _ev(3, "2026-12-03T10:00:10Z", a), _ev(4, "2026-12-03T10:00:50Z", a),
-           _ev(5, "2026-12-03T10:00:20Z", b), _ev(6, "2026-12-03T10:01:15Z", a),
-           _ev(7, "2026-12-03T10:00:30Z", a, "close", {})]
+    evs = [
+        _ev(1, "2026-12-03T10:00:00Z", a, "open", {"client": "Claude Code"}),
+        _ev(2, "2026-12-03T10:00:00Z", b, "open", {"client": "Cursor"}),
+        _ev(3, "2026-12-03T10:00:10Z", a),
+        _ev(4, "2026-12-03T10:00:50Z", a),
+        _ev(5, "2026-12-03T10:00:20Z", b),
+        _ev(6, "2026-12-03T10:01:15Z", a),
+        _ev(7, "2026-12-03T10:00:30Z", a, "close", {}),
+    ]
     rs = receipts.fold(Vault(root), datetime(2026, 12, 3, tzinfo=UTC), evs)
     got = [(r["client"], r["events"], r["text"], r["toast"]) for r in rs]
-    assert got == [("Claude Code", [evs[5]["id"]], "Claude Code saved 1 record.", False),
-                   ("Cursor", [evs[4]["id"]], "Cursor saved 1 record.", False),
-                   ("Claude Code", [evs[2]["id"], evs[3]["id"]],
-                    "Claude Code saved 2 records.", False)]
+    assert got == [
+        ("Claude Code", [evs[5]["id"]], "Claude Code saved 1 record.", False),
+        ("Cursor", [evs[4]["id"]], "Cursor saved 1 record.", False),
+        ("Claude Code", [evs[2]["id"], evs[3]["id"]], "Claude Code saved 2 records.", False),
+    ]
     later = receipts.fold(Vault(root), datetime(2026, 12, 3, 10, 1, tzinfo=UTC), evs)
     assert [r["events"] for r in later] == [[evs[5]["id"]]]
 
@@ -402,17 +512,29 @@ def test_receipts_group_by_client_within_a_minute(root):
 def test_a_private_page_is_counted_never_named(root):
     (root / "resources").mkdir(exist_ok=True)
     (root / "resources" / "diary-x.md").write_bytes(
-        b"---\ntitle: \"SECRET-TITLE-7\"\nkind: resource\nprivate: true\n---\n# x\n")
+        b'---\ntitle: "SECRET-TITLE-7"\nkind: resource\nprivate: true\n---\n# x\n'
+    )
     s = "s_" + "A" * 26
-    evs = [_ev(1, "2026-12-03T10:00:00Z", s, "open", {"client": "Claude Code"}),
-           _ev(2, "2026-12-03T10:00:01Z", s, "change", {"note": "added", "change": {
-               "tool": "add", "id": "diary-x", "kind": "resource", "op": "create"}})]
+    evs = [
+        _ev(1, "2026-12-03T10:00:00Z", s, "open", {"client": "Claude Code"}),
+        _ev(
+            2,
+            "2026-12-03T10:00:01Z",
+            s,
+            "change",
+            {
+                "note": "added",
+                "change": {"tool": "add", "id": "diary-x", "kind": "resource", "op": "create"},
+            },
+        ),
+    ]
     (r,) = receipts.fold(Vault(root), datetime(2026, 12, 3, tzinfo=UTC), evs)
     assert r["text"] == "Claude Code saved 1 page." and r["lines"] == [] and r["toast"]
     assert "SECRET-TITLE-7" not in json.dumps(r)
 
 
 # ---- the routes ---------------------------------------------------------------------------
+
 
 def test_the_routes_list_and_undo_a_receipt(root):
     call_all(root, MCP["keepfold_add"][0])

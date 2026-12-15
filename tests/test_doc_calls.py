@@ -35,9 +35,13 @@ ALLOW: set[tuple[str, str]] = set()  # (source, snippet): keep tiny, one-line re
 def _strings(path: Path) -> list[str]:
     """String literals in a module, docstrings excluded (they are not model-facing)."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
-    docs = {id(n.body[0].value) for n in ast.walk(tree)
-            if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
-            and n.body and isinstance(n.body[0], ast.Expr)}
+    docs = {
+        id(n.body[0].value)
+        for n in ast.walk(tree)
+        if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+        and n.body
+        and isinstance(n.body[0], ast.Expr)
+    }
     out = []
     for n in ast.walk(tree):
         if isinstance(n, ast.JoinedStr):  # an f-string: its literal parts, `…` per field
@@ -49,13 +53,17 @@ def _strings(path: Path) -> list[str]:
 
 def sources() -> list[tuple[str, str]]:
     files = [SKILL / "SKILL.md", *sorted((SKILL / "modes").glob("*.md"))]
-    return ([(str(p.relative_to(ROOT)), p.read_text(encoding="utf-8")) for p in files]
-            + [("INSTRUCTIONS", mcp_server.INSTRUCTIONS)]
-            + [(f"DESCRIPTIONS[{k}]", v) for k, v in mcp_server.DESCRIPTIONS.items()]
-            + [("mcp_server.py", s) for s in _strings(ROOT / "src" / "keepfold" / "mcp_server.py")]
-            + [(f"mcp_tools/{p.name}", s)
-               for p in sorted((ROOT / "src" / "keepfold" / "mcp_tools").glob("*.py"))
-               for s in _strings(p)])
+    return (
+        [(str(p.relative_to(ROOT)), p.read_text(encoding="utf-8")) for p in files]
+        + [("INSTRUCTIONS", mcp_server.INSTRUCTIONS)]
+        + [(f"DESCRIPTIONS[{k}]", v) for k, v in mcp_server.DESCRIPTIONS.items()]
+        + [("mcp_server.py", s) for s in _strings(ROOT / "src" / "keepfold" / "mcp_server.py")]
+        + [
+            (f"mcp_tools/{p.name}", s)
+            for p in sorted((ROOT / "src" / "keepfold" / "mcp_tools").glob("*.py"))
+            for s in _strings(p)
+        ]
+    )
 
 
 def _split(text: str) -> list[str] | None:
@@ -83,7 +91,7 @@ def _split(text: str) -> list[str] | None:
 def calls(srcs):
     for src, text in srcs:
         for m in CALL.finditer(text):
-            args = _split(text[m.end():])
+            args = _split(text[m.end() :])
             if args is None or args in (["..."], ["…"]):
                 continue
             yield src, f"keepfold_{m.group(1)}({', '.join(args)})", m.group(1), args
@@ -131,11 +139,12 @@ def tools(root, home):
     """The "all" profile's tools (keepfold_write is listed under "five" only), with the opt-in
     ones switched on (the skill names keepfold_clip for when web.agent_fetch is on)."""
     (home / ".keepfold").mkdir(exist_ok=True)
-    (home / ".keepfold" / "config.yaml").write_text("web: {agent_fetch: true}\n",
-                                                    encoding="utf-8")
-    return {t.name: t.parameters.get("properties", {})
-            for t in build_server(Vault(root))._tool_manager.list_tools()
-            if t.name != "keepfold_write"}
+    (home / ".keepfold" / "config.yaml").write_text("web: {agent_fetch: true}\n", encoding="utf-8")
+    return {
+        t.name: t.parameters.get("properties", {})
+        for t in build_server(Vault(root))._tool_manager.list_tools()
+        if t.name != "keepfold_write"
+    }
 
 
 @pytest.fixture
@@ -147,19 +156,31 @@ def five_tools(root, home):
 
     async def main():
         async with Client(build_server(Vault(root))) as c:
-            return {t.name: t.input_schema.get("properties", {})
-                    for t in (await c.list_tools()).tools}
+            return {
+                t.name: t.input_schema.get("properties", {}) for t in (await c.list_tools()).tools
+            }
 
     return anyio.run(main)
 
 
 def five_sources() -> list[tuple[str, str]]:
-    hook = [prime_hook.NEXT_FIVE, prime_hook.PRECOMPACT_FIVE, prime_hook.NUDGE,
-            prime_hook.AGAIN_NEXT, prime_hook.AGAIN_NUDGE, prime_hook.HEAD, prime_hook.AGAIN]
-    return ([("INSTRUCTIONS_FIVE", mcp_server.INSTRUCTIONS_FIVE),
-             ("packs.USE_TEXT_FIVE", packs.USE_TEXT_FIVE)]
-            + [(f"FIVE_DESCRIPTIONS[{k}]", v) for k, v in mcp_server.FIVE_DESCRIPTIONS.items()]
-            + [("prime_hook", s) for s in hook])
+    hook = [
+        prime_hook.NEXT_FIVE,
+        prime_hook.PRECOMPACT_FIVE,
+        prime_hook.NUDGE,
+        prime_hook.AGAIN_NEXT,
+        prime_hook.AGAIN_NUDGE,
+        prime_hook.HEAD,
+        prime_hook.AGAIN,
+    ]
+    return (
+        [
+            ("INSTRUCTIONS_FIVE", mcp_server.INSTRUCTIONS_FIVE),
+            ("packs.USE_TEXT_FIVE", packs.USE_TEXT_FIVE),
+        ]
+        + [(f"FIVE_DESCRIPTIONS[{k}]", v) for k, v in mcp_server.FIVE_DESCRIPTIONS.items()]
+        + [("prime_hook", s) for s in hook]
+    )
 
 
 def test_doc_calls_match_schemas(tools, five_tools):
@@ -186,16 +207,23 @@ def test_five_texts_name_only_the_five(five_tools):
 
 # the skill's tools "five" has no equivalent for (the study sessions, the reflect pack, find's
 # kinds, context's overview, as_me): an open owner question, so its five variant keeps them
-SKILL_ONLY = {"keepfold_start", "keepfold_end", "keepfold_ask", "keepfold_grade",
-              "keepfold_reflect", "keepfold_find", "keepfold_context", "keepfold_as_me"}
+SKILL_ONLY = {
+    "keepfold_start",
+    "keepfold_end",
+    "keepfold_ask",
+    "keepfold_grade",
+    "keepfold_reflect",
+    "keepfold_find",
+    "keepfold_context",
+    "keepfold_as_me",
+}
 OPT_IN = {"keepfold_clip"}  # listed under either profile while web.agent_fetch is on (W7)
 
 
 def test_five_skill_calls_match_the_five(tools, five_tools):
     from keepfold.mcp_tools.write import five_text
 
-    srcs = [(f"five:{src}", five_text(text)) for src, text in sources()
-            if src.startswith("skills")]
+    srcs = [(f"five:{src}", five_text(text)) for src, text in sources() if src.startswith("skills")]
     bad, seen = lint({**{k: tools[k] for k in SKILL_ONLY | OPT_IN}, **five_tools}, srcs)
     assert seen > 40 and not bad, "\n".join(bad)
     named = {w for _, text in srcs for w in re.findall(r"\bkeepfold_[a-z_]+\b", text)}
@@ -203,11 +231,13 @@ def test_five_skill_calls_match_the_five(tools, five_tools):
 
 
 def test_lint_catches_the_dogfood_mistakes(tools):
-    srcs = [("a", 'keepfold_add(kind="note", title="T", summary="s", note_type="fleeting")'),
-            ("b", "then keepfold_patch(page, reject, target=<the line>)."),
-            ("c", "keepfold_log(kind='touch', fair=true) and keepfold_start(mode=\"mocks\")"),
-            ("d", "keepfold_lint() and keepfold_find (prose) and keepfold_grade(...)"),
-            ("e", 'keepfold_read("my-topic-map"), keepfold_chats(action="read", id, part?)')]
+    srcs = [
+        ("a", 'keepfold_add(kind="note", title="T", summary="s", note_type="fleeting")'),
+        ("b", "then keepfold_patch(page, reject, target=<the line>)."),
+        ("c", "keepfold_log(kind='touch', fair=true) and keepfold_start(mode=\"mocks\")"),
+        ("d", "keepfold_lint() and keepfold_find (prose) and keepfold_grade(...)"),
+        ("e", 'keepfold_read("my-topic-map"), keepfold_chats(action="read", id, part?)'),
+    ]
     bad, seen = lint(tools, srcs)
     assert seen == 7 and len(bad) == 6, bad
     assert [b.split(":")[0] for b in bad] == ["a", "a", "b", "c", "c", "d"]

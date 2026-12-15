@@ -22,7 +22,7 @@ pytestmark = pytest.mark.usefixtures("home")
 D1 = datetime(2026, 12, 1, 12, tzinfo=UTC)
 D2 = D1 + timedelta(days=1)
 D3 = D1 + timedelta(days=2)
-FAR = 10 ** 12  # a monotonic deadline that never comes
+FAR = 10**12  # a monotonic deadline that never comes
 
 
 def tick(r, now=D1, until=FAR):
@@ -60,6 +60,7 @@ def now_edges(r):
 def test_pass_registered():
     assert "edges" in passes._passes
     from keepfold.night import health
+
     assert health.PASSES["edges"] == "Link history"
 
 
@@ -97,7 +98,8 @@ def test_an_empty_first_run_still_closes_the_baseline(root_plain):
     assert not now_edges(r)
     out = tick(r, D1)
     assert [e["payload"] for e in edge_events(r)] == [
-        {"kind": "edges", "items": [], "baseline": True, "done": True}]
+        {"kind": "edges", "items": [], "baseline": True, "done": True}
+    ]
     assert out == {"added": 0, "dropped": 0, "left": 0}
     page(r, "aa-one", related=["aa-two"])
     tick(r, D2)
@@ -138,8 +140,12 @@ def test_mentions_not_logged(root_plain):
 
 def test_private_page_edges_not_logged(root_plain):
     r = root_plain
-    note(r, "notes/aa-priv.md", 'id: "aa-priv"\ntitle: "P"\nprivate: true\n'
-         'related: ["[[aa-two]]"]\n', "x")
+    note(
+        r,
+        "notes/aa-priv.md",
+        'id: "aa-priv"\ntitle: "P"\nprivate: true\nrelated: ["[[aa-two]]"]\n',
+        "x",
+    )
     page(r, "aa-open", related=["aa-priv", "aa-two"])
     tick(r)
     got = items(r)
@@ -159,12 +165,20 @@ def test_a_re_added_edge_is_logged_again(root_plain):
     tick(r, D3)
     e, k = events(r), ("aa-one", "aa-two", "related")
     assert [k in eh.edges_as_of(e, d) for d in ("2026-12-01", "2026-12-02", "2026-12-03")] == [
-        True, False, True]
+        True,
+        False,
+        True,
+    ]
 
 
 def ev(id, day, items, kind="edges", ts=None):
-    return {"id": id, "ts": ts or f"{day}T10:00:00Z", "day": day, "kind": "log",
-            "payload": {"kind": kind, "items": items}}
+    return {
+        "id": id,
+        "ts": ts or f"{day}T10:00:00Z",
+        "day": day,
+        "kind": "log",
+        "payload": {"kind": kind, "items": items},
+    }
 
 
 def it(op, s="aa-s", d="aa-d", t="related"):
@@ -172,25 +186,36 @@ def it(op, s="aa-s", d="aa-d", t="related"):
 
 
 def test_edges_as_of_fold():
-    e = [ev("e1", "2026-12-02", [it("add")]), ev("e2", "2026-12-04", [it("drop")]),
-         ev("e3", "2026-12-06", [it("add")])]
+    e = [
+        ev("e1", "2026-12-02", [it("add")]),
+        ev("e2", "2026-12-04", [it("drop")]),
+        ev("e3", "2026-12-06", [it("add")]),
+    ]
     k = ("aa-s", "aa-d", "related")
     assert eh.edges_as_of(e, "2026-12-01") == set()  # before the add
     assert eh.edges_as_of(e, "2026-12-02") == {k}  # the day itself counts
     assert eh.edges_as_of(e, "2026-12-04") == set()  # a drop removes it
     assert eh.edges_as_of(e, "2026-12-09") == {k}
-    voided = [*e, {"id": "v", "ts": "2026-12-07T00:00:00Z", "day": "2026-12-07", "kind": "void",
-                   "ref": "e2"}]
+    voided = [
+        *e,
+        {"id": "v", "ts": "2026-12-07T00:00:00Z", "day": "2026-12-07", "kind": "void", "ref": "e2"},
+    ]
     assert eh.edges_as_of(voided, "2026-12-05") == {k}  # a void is ignored: the drop never was
     other = [ev("x", "2026-12-02", [it("add")], kind="touch")]
     assert eh.edges_as_of(other, "2026-12-09") == set()  # other payload kinds are not edges
 
 
 def test_edges_as_of_skips_malformed_and_forgotten_items():
-    bad = [it("add"), {"op": "add", "src": "[forgotten]", "dst": "aa-d", "type": "related"},
-           {"op": "zap", "src": "aa-s", "dst": "aa-d", "type": "x"}, {"op": "add"}, "junk"]
+    bad = [
+        it("add"),
+        {"op": "add", "src": "[forgotten]", "dst": "aa-d", "type": "related"},
+        {"op": "zap", "src": "aa-s", "dst": "aa-d", "type": "x"},
+        {"op": "add"},
+        "junk",
+    ]
     assert eh.edges_as_of([ev("e1", "2026-12-02", bad)], "2026-12-09") == {
-        ("aa-s", "aa-d", "related")}
+        ("aa-s", "aa-d", "related")
+    }
 
 
 def test_events_come_through_the_event_log_with_server_stamps(root_plain):
@@ -265,6 +290,7 @@ def test_undo_night_leaves_edge_events_alone(root_plain):
 
 def test_tonight_and_receipts_do_not_show_edge_events(root_plain):
     from keepfold import receipts, tonight
+
     r = root_plain
     page(r, "aa-one", related=["aa-two"])
     tick(r, D1)
@@ -281,9 +307,13 @@ def test_no_change_tick_leaves_the_log_and_index_alone(root_plain):
     r = root_plain
     page(r, "aa-one", related=["aa-two"])
     tick(r, D1)
-    before = [record.text_hash(p.read_text(encoding="utf-8"))
-              for p in sorted((r / "events").rglob("*.jsonl"))]
+    before = [
+        record.text_hash(p.read_text(encoding="utf-8"))
+        for p in sorted((r / "events").rglob("*.jsonl"))
+    ]
     tick(r, D2)
-    after = [record.text_hash(p.read_text(encoding="utf-8"))
-             for p in sorted((r / "events").rglob("*.jsonl"))]
+    after = [
+        record.text_hash(p.read_text(encoding="utf-8"))
+        for p in sorted((r / "events").rglob("*.jsonl"))
+    ]
     assert before == after

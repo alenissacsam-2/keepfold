@@ -18,12 +18,21 @@ def test_wave_a_bars():
     them (Related 7 of 9 in the hook, A22), a later change may not lower them."""
     n = loop_eval.run()
     out = loop_eval.summary(n)
-    for want in ("Items lost of 26", "Decisions and projects proposed, of 6",
-                 "Guesses served when they fit", "Related pages, of 9",
-                 "Silent retirements", "must-serve recall"):
+    for want in (
+        "Items lost of 26",
+        "Decisions and projects proposed, of 6",
+        "Guesses served when they fit",
+        "Related pages, of 9",
+        "Silent retirements",
+        "must-serve recall",
+    ):
         assert want in out
     assert (n["items"], n["decisions_projects"], n["related_expected"], n["must_total"]) == (
-        26, 6, 9, 37)
+        26,
+        6,
+        9,
+        37,
+    )
     # me_line 6 -> 5 with A11 (D-15): a //tag in an imported chat only proposes (Review), so it
     # is no saved line about you; it is not lost either. Wave B's KEEP and TIER0 (29 Nov): lost
     # 4 -> 1 (g20, the Chat-tab turn), me_line 5 -> 12. The layers are exclusive, so an item
@@ -73,8 +82,11 @@ def test_sandbox_moves_home_and_puts_everything_back(monkeypatch):
         assert "KEEPFOLD_VAULT" not in os.environ
         assert Path(os.environ["KEEPFOLD_CHATS_DIR"]).is_relative_to(tmp)
     assert not tmp.exists()
-    assert (Path.home(), os.environ.get("USERPROFILE"),
-            os.environ.get("KEEPFOLD_CHATS_DIR")) == before
+    assert (
+        Path.home(),
+        os.environ.get("USERPROFILE"),
+        os.environ.get("KEEPFOLD_CHATS_DIR"),
+    ) == before
     assert os.environ["KEEPFOLD_VAULT"] == "keep-me"
 
 
@@ -87,17 +99,38 @@ def test_fake_embedder_is_deterministic_and_loads_nothing():
 
 
 def test_command_prints_the_numbers(monkeypatch):
-    got = {k: 1 for k in ("items", "lost", "me_line", "text_only", "decisions_projects",
-                          "decisions_projects_proposed", "guess_fit", "guess_served",
-                          "related_expected", "related_hook", "related_mcp",
-                          "silent_retirements", "must_total", "must_hook", "must_mcp",
-                          "must_hook_grown", "tier0_hits", "tier0_of", "found_5", "found_asked")}
+    got = {
+        k: 1
+        for k in (
+            "items",
+            "lost",
+            "me_line",
+            "text_only",
+            "decisions_projects",
+            "decisions_projects_proposed",
+            "guess_fit",
+            "guess_served",
+            "related_expected",
+            "related_hook",
+            "related_mcp",
+            "silent_retirements",
+            "must_total",
+            "must_hook",
+            "must_mcp",
+            "must_hook_grown",
+            "tier0_hits",
+            "tier0_of",
+            "found_5",
+            "found_asked",
+        )
+    }
     monkeypatch.setattr(loop_eval, "run", lambda: got)
     r = CliRunner().invoke(app, ["eval", "loop"])
     assert r.exit_code == 0 and "Items lost of 1: 1" in r.output
     r = CliRunner().invoke(app, ["eval", "loop", "--json"])
     assert '"lost": 1' in r.output
-    monkeypatch.setattr(loop_eval, "run", lambda: (_ for _ in ()).throw(
-        loop_eval.LoopRefused("your real home")))
+    monkeypatch.setattr(
+        loop_eval, "run", lambda: (_ for _ in ()).throw(loop_eval.LoopRefused("your real home"))
+    )
     r = CliRunner().invoke(app, ["eval", "loop"])
     assert r.exit_code == 1 and "your real home" in r.output

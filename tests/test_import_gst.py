@@ -62,15 +62,19 @@ def test_dry_run_and_reimport(tmp_path):
 
 def test_client_override_groups_returns_of_one_client(tmp_path):
     assert set(importers.gst_sources(FIX, client="Arora Traders")) == {
-        importers.client_slug("Arora Traders")}
+        importers.client_slug("Arora Traders")
+    }
 
 
-@pytest.mark.parametrize("edit", [
-    lambda d: d.update(gstin="27AAAPA1234A1ZS"),  # bad check character
-    lambda d: d.update(gstin="00AAAPA1234A1ZT"),
-    lambda d: d.update(gstin=None),
-    lambda d: d["b2b"][0].update(ctin="29BBBCS5678B1Z9"),
-])
+@pytest.mark.parametrize(
+    "edit",
+    [
+        lambda d: d.update(gstin="27AAAPA1234A1ZS"),  # bad check character
+        lambda d: d.update(gstin="00AAAPA1234A1ZT"),
+        lambda d: d.update(gstin=None),
+        lambda d: d["b2b"][0].update(ctin="29BBBCS5678B1Z9"),
+    ],
+)
 def test_bad_gstin_refused_with_a_clear_error(tmp_path, edit):
     d = json.loads((FIX / "gstr1_042026.json").read_text())
     edit(d)

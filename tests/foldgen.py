@@ -25,8 +25,20 @@ PROBLEMS = [f"problem:p{i}" for i in range(3)]
 MISTAKES = ["m1", "m2"]
 SESSIONS = ["s_01J00000000000000000000001", "s_01J00000000000000000000002", "cli"]
 VERDICTS = ["correct", "partial", "wrong"]
-KINDS = ("ask", "grade", "taught", "self_report", "problem_status", "void", "remap", "touch",
-         "chat_saved", "change", "claim_change", "reconfirm")
+KINDS = (
+    "ask",
+    "grade",
+    "taught",
+    "self_report",
+    "problem_status",
+    "void",
+    "remap",
+    "touch",
+    "chat_saved",
+    "change",
+    "claim_change",
+    "reconfirm",
+)
 
 
 def _enc(n: int, width: int) -> str:
@@ -62,14 +74,24 @@ def histories(draw, min_size: int = 0, max_size: int = 40, skew: bool = True) ->
             ts = clock - timedelta(seconds=draw(st.integers(1, 4 * 86400)))
         what = draw(st.sampled_from(KINDS))
         eid = make_id(ts, serial)
-        ev = {"id": eid, "key": eid, "ts": ts.strftime("%Y-%m-%dT%H:%M:%SZ"),
-              "day": events.local_day(ts, UTC), "session": draw(st.sampled_from(SESSIONS)),
-              "source": "tutor", "schema": 1}
+        ev = {
+            "id": eid,
+            "key": eid,
+            "ts": ts.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "day": events.local_day(ts, UTC),
+            "session": draw(st.sampled_from(SESSIONS)),
+            "source": "tutor",
+            "schema": 1,
+        }
         obj = draw(st.sampled_from(CONCEPTS))
         if what == "ask":
-            ev |= {"kind": "ask", "object": obj,
-                   "item_type": draw(st.sampled_from(["recall", "application", "transfer"])),
-                   "question": f"q{serial}?", "answer_key": f"a{serial}"}
+            ev |= {
+                "kind": "ask",
+                "object": obj,
+                "item_type": draw(st.sampled_from(["recall", "application", "transfer"])),
+                "question": f"q{serial}?",
+                "answer_key": f"a{serial}",
+            }
             if draw(st.booleans()):
                 ev["problem"] = draw(st.sampled_from(PROBLEMS))
             if draw(st.integers(0, 3)) == 0:
@@ -78,9 +100,13 @@ def histories(draw, min_size: int = 0, max_size: int = 40, skew: bool = True) ->
                 ev["targets_mistakes"] = [draw(st.sampled_from(MISTAKES))]
             asks.append(eid)
         elif what == "grade":
-            ev |= {"kind": "grade", "verdict": draw(st.sampled_from(VERDICTS)),
-                   "confidence": draw(st.integers(1, 4)), "hints": draw(st.integers(0, 3)),
-                   "grader": {"client": "c", "model": "m"}}
+            ev |= {
+                "kind": "grade",
+                "verdict": draw(st.sampled_from(VERDICTS)),
+                "confidence": draw(st.integers(1, 4)),
+                "hints": draw(st.integers(0, 3)),
+                "grader": {"client": "c", "model": "m"},
+            }
             if asks and draw(st.booleans()):
                 ev["ref"] = draw(st.sampled_from(asks))
             else:
@@ -89,15 +115,23 @@ def histories(draw, min_size: int = 0, max_size: int = 40, skew: bool = True) ->
         elif what == "taught":
             ev |= {"kind": "taught", "object": obj}
         elif what == "self_report":
-            pl = {"kind": "self_report", "verdict": draw(st.sampled_from(VERDICTS)),
-                  "concept": obj.split(":", 1)[1]}
+            pl = {
+                "kind": "self_report",
+                "verdict": draw(st.sampled_from(VERDICTS)),
+                "concept": obj.split(":", 1)[1],
+            }
             if voided and draw(st.booleans()):
                 pl["regrade_of"] = draw(st.sampled_from(voided))
             ev |= {"kind": "log", "object": obj, "payload": pl}
         elif what == "problem_status":
-            ev |= {"kind": "log", "payload": {
-                "kind": "problem_status", "problem": draw(st.sampled_from(PROBLEMS)).split(":")[1],
-                "status": draw(st.sampled_from(["todo", "solved", "stuck"]))}}
+            ev |= {
+                "kind": "log",
+                "payload": {
+                    "kind": "problem_status",
+                    "problem": draw(st.sampled_from(PROBLEMS)).split(":")[1],
+                    "status": draw(st.sampled_from(["todo", "solved", "stuck"])),
+                },
+            }
         elif what == "void":
             pool = [*grades, *asks, *remaps]
             if not pool:
@@ -112,19 +146,40 @@ def histories(draw, min_size: int = 0, max_size: int = 40, skew: bool = True) ->
         elif what == "touch":
             ev |= {"kind": "log", "payload": {"kind": "touch", "ids": [obj.split(":", 1)[1]]}}
         elif what == "chat_saved":
-            ev |= {"kind": "log", "source": "imported", "payload": {
-                "kind": "chat_saved", "source": "claude", "chat_id": f"chat{serial}",
-                "title": "t", "pages": [f"page{serial}"], "auto": True}}
+            ev |= {
+                "kind": "log",
+                "source": "imported",
+                "payload": {
+                    "kind": "chat_saved",
+                    "source": "claude",
+                    "chat_id": f"chat{serial}",
+                    "title": "t",
+                    "pages": [f"page{serial}"],
+                    "auto": True,
+                },
+            }
         elif what == "change":
             ev |= {"kind": "change", "payload": {"note": "edit", "tool": "keepfold_patch"}}
         elif what == "claim_change":
-            ev |= {"kind": "change", "payload": {"change": {
-                "id": "me", "tier": draw(st.sampled_from(["agent", "confirmed", "typed"])),
-                "claim": [f"cl{draw(st.integers(0, 3))}"]}}}
+            ev |= {
+                "kind": "change",
+                "payload": {
+                    "change": {
+                        "id": "me",
+                        "tier": draw(st.sampled_from(["agent", "confirmed", "typed"])),
+                        "claim": [f"cl{draw(st.integers(0, 3))}"],
+                    }
+                },
+            }
         else:
-            ev |= {"kind": "log", "payload": {
-                "kind": "reconfirm", "claim": f"cl{draw(st.integers(0, 3))}",
-                "verdict": draw(st.sampled_from(["yes", "no"])),
-                "confirm": draw(st.sampled_from(["clicked", "relayed"]))}}
+            ev |= {
+                "kind": "log",
+                "payload": {
+                    "kind": "reconfirm",
+                    "claim": f"cl{draw(st.integers(0, 3))}",
+                    "verdict": draw(st.sampled_from(["yes", "no"])),
+                    "confirm": draw(st.sampled_from(["clicked", "relayed"])),
+                },
+            }
         out.append(ev)
     return out

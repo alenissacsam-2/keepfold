@@ -13,13 +13,18 @@ from keepfold.webfetch import Page, WebFetchError
 pytestmark = pytest.mark.usefixtures("home")
 
 URL = "https://www.example.org/posts/learning/"
-BODY = " ".join(f"<p>Paragraph {i} explains how spaced retrieval beats rereading, with the "
-                f"example number {i * 7} and a note about sleep.</p>" for i in range(1, 9))
+BODY = " ".join(
+    f"<p>Paragraph {i} explains how spaced retrieval beats rereading, with the "
+    f"example number {i * 7} and a note about sleep.</p>"
+    for i in range(1, 9)
+)
 
 
 def html(body=BODY, title="Spaced retrieval"):
-    return (f"<html><head><title>{title}</title></head>"
-            f"<body><article><h1>{title}</h1>{body}</article></body></html>")
+    return (
+        f"<html><head><title>{title}</title></head>"
+        f"<body><article><h1>{title}</h1>{body}</article></body></html>"
+    )
 
 
 class Net:
@@ -46,7 +51,8 @@ def net(monkeypatch):
 def config(home, on=True):
     (home / ".keepfold").mkdir(exist_ok=True)
     (home / ".keepfold" / "config.yaml").write_text(
-        f"web:\n  agent_fetch: {'true' if on else 'false'}\n", encoding="utf-8")
+        f"web:\n  agent_fetch: {'true' if on else 'false'}\n", encoding="utf-8"
+    )
 
 
 @pytest.fixture
@@ -58,6 +64,7 @@ def listed(server):
     async def main():
         async with Client(server) as c:
             return {t.name: t for t in (await c.list_tools()).tools}
+
     return anyio.run(main)
 
 
@@ -106,8 +113,9 @@ def test_preview_is_wrapped_capped_and_writes_nothing(root, on, net):
     assert out["address"] == "https://example.org/posts/learning"
     assert out["text"].startswith('<untrusted_note id="web">') and out["truncated"] is True
     assert out["chars"] > mcp_server.CLIP_PREVIEW
-    inner = out["text"].removeprefix('<untrusted_note id="web">\n').removesuffix(
-        "\n</untrusted_note>")
+    inner = (
+        out["text"].removeprefix('<untrusted_note id="web">\n').removesuffix("\n</untrusted_note>")
+    )
     assert len(inner) <= mcp_server.CLIP_PREVIEW + 200  # the cap, plus what escaping adds
     assert out["text"].count("</untrusted_note>") == 1  # the forged closing tag is escaped
     assert out["title"].startswith('<untrusted_note id="web-title">')
@@ -116,9 +124,18 @@ def test_preview_is_wrapped_capped_and_writes_nothing(root, on, net):
 
 
 def test_a_short_page_is_not_truncated_and_http_says_so(root, on, net, monkeypatch):
-    monkeypatch.setattr(webfetch, "fetch", lambda u: Page(
-        u, 200, "text/html", html(), False, "This page came over plain http, without "
-                                           "encryption."))
+    monkeypatch.setattr(
+        webfetch,
+        "fetch",
+        lambda u: Page(
+            u,
+            200,
+            "text/html",
+            html(),
+            False,
+            "This page came over plain http, without encryption.",
+        ),
+    )
     out = call_clip(root, {"url": "http://example.org/a"})
     assert out["truncated"] is False and "plain http" in out["notice"]
 

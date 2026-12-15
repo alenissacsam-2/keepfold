@@ -35,6 +35,7 @@ def build(src: Path, out: Path, five: bool = False) -> tuple[Path, Path]:
     modes = sorted((src.parent / "modes").glob("*.md"))
     if five:
         from keepfold.mcp_tools.write import five_text
+
         body = five_text(body)
         texts = {m: five_text(m.read_text(encoding="utf-8")).encode() for m in modes}
     else:

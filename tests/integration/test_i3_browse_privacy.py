@@ -25,42 +25,64 @@ D0 = datetime(2026, 11, 10, 9, 0, tzinfo=UTC)  # a Tuesday: three days in one we
 def history_rows(d0: datetime = D0) -> list[tuple]:
     """Cooking on three days (a visible hub: one touch), plus one row of each kind the filter
     must hide or drop. Every private word starts with "zq" so a grep cannot miss it."""
-    rows = [(d0 + timedelta(days=d, minutes=k), f"https://food.example.com/pasta-{d}-{k}",
-             f"Pasta recipe cooking day {d} part {k}") for d in range(3) for k in range(3)]
+    rows = [
+        (
+            d0 + timedelta(days=d, minutes=k),
+            f"https://food.example.com/pasta-{d}-{k}",
+            f"Pasta recipe cooking day {d} part {k}",
+        )
+        for d in range(3)
+        for k in range(3)
+    ]
     t = d0 + timedelta(minutes=30)
     return rows + [
         (t, "https://www.pornhub.com/view_video.php?viewkey=zqadultkey", "ZQADULTTITLE clip"),
-        (t + timedelta(minutes=1), "https://www.google.com/search?q=porn+zqadultterm",
-         "porn zqadultterm - Google Search", "porn zqadultterm"),
+        (
+            t + timedelta(minutes=1),
+            "https://www.google.com/search?q=porn+zqadultterm",
+            "porn zqadultterm - Google Search",
+            "porn zqadultterm",
+        ),
         (t + timedelta(minutes=2), "https://www.webmd.com/zqhealthpage", "ZQHEALTHTITLE flu"),
-        (t + timedelta(minutes=3), "https://www.google.com/search?q=zqhealthterm+symptoms",
-         "zqhealthterm symptoms - Google Search", "zqhealthterm symptoms"),
+        (
+            t + timedelta(minutes=3),
+            "https://www.google.com/search?q=zqhealthterm+symptoms",
+            "zqhealthterm symptoms - Google Search",
+            "zqhealthterm symptoms",
+        ),
         (t + timedelta(minutes=4), "https://zerodha.com/zqmoneypage", "ZQMONEYTITLE holdings"),
         (t + timedelta(minutes=5), "https://www.hdfcbank.com/zqbankpage", "ZQBANKTITLE"),
-        (t + timedelta(minutes=6), "https://accounts.google.com/signin/zqsignin",
-         "ZQSIGNINTITLE"),
-        (t + timedelta(minutes=7), "https://example.com/cb?token=ZQTOKENVALUE",
-         "Callback ZQTOKENTITLE"),
+        (t + timedelta(minutes=6), "https://accounts.google.com/signin/zqsignin", "ZQSIGNINTITLE"),
+        (
+            t + timedelta(minutes=7),
+            "https://example.com/cb?token=ZQTOKENVALUE",
+            "Callback ZQTOKENTITLE",
+        ),
     ]
 
 
 # what each category leaves behind if it leaks: hosts, title and term markers (lower case)
-MARKERS = {"adult": ("pornhub", "zqadult"), "health": ("webmd", "zqhealth"),
-           "money": ("zerodha", "zqmoney")}
+MARKERS = {
+    "adult": ("pornhub", "zqadult"),
+    "health": ("webmd", "zqhealth"),
+    "money": ("zerodha", "zqmoney"),
+}
 DROPPED = ("hdfcbank", "zqbank", "zqsignin", "zqtoken", "accounts.google")
 
 OFF = Settings()  # the code default: nothing visible, adult skipped
 OWNER = Settings(adult="private", hidden_from_claude=("adult",), visible_to_claude=True)
-PLAN = Settings(visible_to_claude=True, hidden_from_claude=("health", "money"),
-                skip_categories=("adult",))
+PLAN = Settings(
+    visible_to_claude=True, hidden_from_claude=("health", "money"), skip_categories=("adult",)
+)
 
 
 def hidden_markers(s: Settings) -> tuple[str, ...]:
     """Markers that must not reach a visible file under `s`: every non-cloud category's."""
     from keepfold.browse import privacy
 
-    return DROPPED + tuple(w for c, ws in MARKERS.items()
-                           if privacy.audience(c, s) != "cloud" for w in ws)
+    return DROPPED + tuple(
+        w for c, ws in MARKERS.items() if privacy.audience(c, s) != "cloud" for w in ws
+    )
 
 
 def skipped_markers(s: Settings) -> tuple[str, ...]:
@@ -81,14 +103,14 @@ def files(root, *, private: bool | None = None) -> dict[str, bytes]:
 
 
 def grep(blobs: dict[str, bytes], markers) -> list[tuple[str, str]]:
-    return [(name, w) for name, data in blobs.items() for w in markers
-            if w.encode() in data.lower()]
+    return [
+        (name, w) for name, data in blobs.items() for w in markers if w.encode() in data.lower()
+    ]
 
 
 def every_file(root) -> dict[str, bytes]:
     """The whole vault, .keepfold and .git included."""
-    return {p.relative_to(root).as_posix(): p.read_bytes()
-            for p in root.rglob("*") if p.is_file()}
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
 
 
 @pytest.fixture
@@ -102,8 +124,15 @@ def vault(root):
 
 
 def imp(root, local, settings, **kw):
-    return build.run(Vault(root), sources.discover(local, local / "none"), settings,
-                     embed=Embed(), tz=UTC, now=D0 + timedelta(days=3), **kw)
+    return build.run(
+        Vault(root),
+        sources.discover(local, local / "none"),
+        settings,
+        embed=Embed(),
+        tz=UTC,
+        now=D0 + timedelta(days=3),
+        **kw,
+    )
 
 
 @pytest.mark.parametrize("settings", [OFF, OWNER, PLAN], ids=["off", "owner", "plan"])
@@ -125,8 +154,9 @@ def test_no_visible_file_holds_hidden_rows(vault, local, settings):
 
 
 def test_private_folder_only_when_something_is_private(vault, local):
-    everything_skipped = Settings(visible_to_claude=True, hidden_from_claude=(),
-                                  skip_categories=tuple(MARKERS))
+    everything_skipped = Settings(
+        visible_to_claude=True, hidden_from_claude=(), skip_categories=tuple(MARKERS)
+    )
     imp(vault, local, everything_skipped)
     leaked = grep(every_file(vault), skipped_markers(everything_skipped))
     assert not leaked, leaked
@@ -149,8 +179,9 @@ def test_private_vectors_hold_hidden_pages_the_main_ones_do_not(vault, local, mo
     run(vault, body)
     stored = " ".join(f"{i} {e[0]}" for i, e in semantic._read(vault).items()).lower()
     assert "browse-" in stored  # the public browse pages were embedded
-    assert "browse-private" not in stored and not grep({"v3": stored.encode()},
-                                                        hidden_markers(PLAN))
+    assert "browse-private" not in stored and not grep(
+        {"v3": stored.encode()}, hidden_markers(PLAN)
+    )
 
 
 def test_a_second_import_changes_no_byte(vault, local):
@@ -163,13 +194,11 @@ def test_a_second_import_changes_no_byte(vault, local):
 def test_turning_visibility_off_removes_public_pages_and_voids_touches(vault, local):
     imp(vault, local, OWNER)
     assert list((vault / "browse").glob("browse-*.md"))
-    touches = [e for e in live(events(vault)) if str(e.get("key", "")).startswith(
-        "browse:touch:")]
+    touches = [e for e in live(events(vault)) if str(e.get("key", "")).startswith("browse:touch:")]
     assert touches, "three cooking days earn a touch"
     rep = imp(vault, local, replace(OWNER, visible_to_claude=False))
     assert rep["browse_voided"] == len(touches)
     assert not list((vault / "browse").glob("browse-*.md"))
     assert files(vault, private=False) == {}
-    assert not [e for e in live(events(vault)) if str(e.get("key", "")).startswith(
-        "browse:touch:")]
+    assert not [e for e in live(events(vault)) if str(e.get("key", "")).startswith("browse:touch:")]
     assert files(vault, private=True)  # the private archive stays

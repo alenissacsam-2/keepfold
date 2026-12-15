@@ -39,6 +39,7 @@ def run_setup(cmd: list[str]) -> None:
 
 def registry_has(path: str, name: str | None = None) -> bool:
     import winreg
+
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as k:
             if name is not None:
@@ -50,6 +51,7 @@ def registry_has(path: str, name: str | None = None) -> bool:
 
 def user_path() -> str:
     import winreg
+
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
             return winreg.QueryValueEx(k, "Path")[0]
@@ -63,12 +65,18 @@ def stop_running(d: Path) -> None:
     it, and uninstall refuses while a program runs from the install folder ("in use by 2
     programs") and the daemon keeps files of the temp home open. A real user closes their AI app
     or ends them in the Close dialog; here nobody is there to."""
-    ps = ("Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and "
-          "$_.ExecutablePath.StartsWith($env:KEEPFOLD_DIR, 'OrdinalIgnoreCase') } | "
-          "ForEach-Object { $p = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; "
-          "if ($p) { $p.Kill(); [void]$p.WaitForExit(10000) } }")
-    subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], check=True,
-                   env={**os.environ, "KEEPFOLD_DIR": os.path.join(str(d), "")}, timeout=120)
+    ps = (
+        "Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and "
+        "$_.ExecutablePath.StartsWith($env:KEEPFOLD_DIR, 'OrdinalIgnoreCase') } | "
+        "ForEach-Object { $p = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; "
+        "if ($p) { $p.Kill(); [void]$p.WaitForExit(10000) } }"
+    )
+    subprocess.run(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+        check=True,
+        env={**os.environ, "KEEPFOLD_DIR": os.path.join(str(d), "")},
+        timeout=120,
+    )
 
 
 def smoke(setup: Path = SETUP, d: Path = INSTALL_DIR) -> None:
@@ -83,16 +91,20 @@ def smoke(setup: Path = SETUP, d: Path = INSTALL_DIR) -> None:
             raise SystemExit(f"{cli} was not installed")
         if str(d / "bin") not in user_path():
             raise SystemExit("the install folder's bin is not on the user PATH")
-        for cmd in ([cli, "--version"], [cli, "init", vault],
-                    [sys.executable, ROOT / "packaging" / "smoke_mcp.py", cli, vault]):
+        for cmd in (
+            [cli, "--version"],
+            [cli, "init", vault],
+            [sys.executable, ROOT / "packaging" / "smoke_mcp.py", cli, vault],
+        ):
             subprocess.run([str(c) for c in cmd], env=env, check=True, timeout=300)
         stop_running(d)
         run_setup(setup_cmd(d / "KeepfoldSetup.exe", d, uninstall=True))
     deadline = time.monotonic() + GONE_WAIT_S
     while d.exists() and time.monotonic() < deadline:
         time.sleep(1)
-    left = [f"folder {d}"] * d.exists() + [f"Run value {n}" for n in RUN_VALUES
-                                           if registry_has(RUN_KEY, n)]
+    left = [f"folder {d}"] * d.exists() + [
+        f"Run value {n}" for n in RUN_VALUES if registry_has(RUN_KEY, n)
+    ]
     left += ["Apps & Features entry"] * registry_has(UNINSTALL_KEY)
     left += ["PATH entry"] * (str(d / "bin") in user_path())
     if left:
@@ -102,8 +114,11 @@ def smoke(setup: Path = SETUP, d: Path = INSTALL_DIR) -> None:
 
 def main() -> int:
     if not os.environ.get("CI"):
-        print("refusing to run: this installs Keepfold for the current user (HKCU, shortcuts, "
-              "PATH). It is for CI runners only.", file=sys.stderr)
+        print(
+            "refusing to run: this installs Keepfold for the current user (HKCU, shortcuts, "
+            "PATH). It is for CI runners only.",
+            file=sys.stderr,
+        )
         return 2
     if sys.platform != "win32":
         print("smoke_install.py is Windows only", file=sys.stderr)

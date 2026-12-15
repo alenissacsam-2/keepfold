@@ -31,16 +31,22 @@ SAMPLES = {
 
 def tracked() -> list[Path]:
     try:
-        out = subprocess.run(["git", "-C", str(REPO), "ls-files", "-z"], capture_output=True,
-                             check=True).stdout.decode().split("\0")
-    except (OSError, subprocess.CalledProcessError):
+        out = (
+            subprocess.run(
+                ["git", "-C", str(REPO), "ls-files", "-z"], capture_output=True, check=True
+            )
+            .stdout.decode()
+            .split("\0")
+        )
+    except OSError, subprocess.CalledProcessError:
         pytest.skip("not a git checkout")
     return [REPO / p for p in out if p]
 
 
 def test_the_patterns_catch_what_they_should():
-    assert PEM.search(SAMPLES["pem"]) and RAW.search(SAMPLES["named"]) and RAW.search(
-        SAMPLES["json"])
+    assert (
+        PEM.search(SAMPLES["pem"]) and RAW.search(SAMPLES["named"]) and RAW.search(SAMPLES["json"])
+    )
     assert not RAW.search('public_key = "' + "A" * 43 + '="')
     assert not RAW.search('"seed_sha256": "' + "ab" * 32 + '"')
     assert RAW.search('"seed": "' + "ab" * 32 + '"')
@@ -51,7 +57,7 @@ def test_no_tracked_file_holds_private_key_material():
     for p in tracked():
         try:
             text = p.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
+        except OSError, UnicodeDecodeError:
             continue  # a binary or a file deleted in the working tree
         if p.relative_to(REPO).as_posix() in FAKES:
             continue

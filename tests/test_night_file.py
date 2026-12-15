@@ -25,8 +25,11 @@ NIGHT = datetime(2026, 11, 27, 23, 30).astimezone()
 
 def snap(r) -> dict:
     """Every file outside events/, .keepfold/ and .git, as bytes."""
-    return {p.relative_to(r).as_posix(): p.read_bytes() for p in r.rglob("*") if p.is_file()
-            and p.relative_to(r).parts[0] not in ("events", ".keepfold", ".git")}
+    return {
+        p.relative_to(r).as_posix(): p.read_bytes()
+        for p in r.rglob("*")
+        if p.is_file() and p.relative_to(r).parts[0] not in ("events", ".keepfold", ".git")
+    }
 
 
 def filed(r) -> list[dict]:
@@ -39,16 +42,24 @@ def run(r, **kw):
 
 def hubs(r, id):
     v = Vault(r)
-    return [h for h in topics._edge_targets(v.read("resource", id).fields.get("related") or [])
-            if topics._hub_page(v, h)]
+    return [
+        h
+        for h in topics._edge_targets(v.read("resource", id).fields.get("related") or [])
+        if topics._hub_page(v, h)
+    ]
 
 
 def coding(r, id, title="proj: fix the build"):
     """A chat_import coding-session summary."""
     from conftest import note
-    note(r, f"resources/{id}.md", f'title: "{title}"\nkind: resource\nrelated: []\n',
-         f"# {title}\n\nTimeline: [[2026-03-01]] · Source: Claude Code · Date: 2026-03-04\n\n"
-         "Coding session in proj on 2026-03-04: 2 requests, 1 file changed, no commits.\n")
+
+    note(
+        r,
+        f"resources/{id}.md",
+        f'title: "{title}"\nkind: resource\nrelated: []\n',
+        f"# {title}\n\nTimeline: [[2026-03-01]] · Source: Claude Code · Date: 2026-03-04\n\n"
+        "Coding session in proj on 2026-03-04: 2 requests, 1 file changed, no commits.\n",
+    )
 
 
 @pytest.fixture
@@ -63,6 +74,7 @@ def chats(vault):  # noqa: F811
 
 # ---- the bands ----------------------------------------------------------------------------
 
+
 def test_sure_is_filed_with_prev_and_the_rest_only_counts(chats):
     r = chats
     before = (r / "resources/loose-0.md").read_text(encoding="utf-8")
@@ -73,7 +85,11 @@ def test_sure_is_filed_with_prev_and_the_rest_only_counts(chats):
     assert e["key"].startswith("night:file:")
     [it] = e["payload"]["items"]
     assert {k: it[k] for k in ("page", "hubs", "prev", "how")} == {
-        "page": "loose-0", "hubs": ["a-x-1"], "prev": [], "how": "sure"}
+        "page": "loose-0",
+        "hubs": ["a-x-1"],
+        "prev": [],
+        "how": "sure",
+    }
     assert hubs(r, "loose-0") == ["a-x-1"]
     assert "[[loose-0|" in (r / "notes/a-x-1.md").read_text(encoding="utf-8")
     for p in ("loose-mix", "loose-unsure", "loose-below"):
@@ -82,7 +98,8 @@ def test_sure_is_filed_with_prev_and_the_rest_only_counts(chats):
     assert "Topics: [[a-x-1]]" in after
     # a re-import still updates: the import's hash leaves the Topics line out
     assert chat_import._hash(Vault(r).read("resource", "loose-0").body) == chat_import._hash(
-        before.split("---\n", 2)[2])
+        before.split("---\n", 2)[2]
+    )
     led = ledger.Ledger(Vault(r))
     try:
         assert led.get("file", "loose-0")["state"] == "done"
@@ -102,13 +119,13 @@ def test_the_band_rule():
 
 def test_a_private_chat_is_refused(chats):
     run(chats)
-    assert "loose-private" not in {it["page"] for e in filed(chats)
-                                   for it in e["payload"]["items"]}
+    assert "loose-private" not in {it["page"] for e in filed(chats) for it in e["payload"]["items"]}
     assert "loose-private" not in (chats / "notes/a-x-1.md").read_text(encoding="utf-8")
     assert "Topics:" not in (chats / "resources/loose-private.md").read_text(encoding="utf-8")
 
 
 # ---- idempotency --------------------------------------------------------------------------
+
 
 def test_a_second_run_adds_no_event_and_no_byte(chats):
     run(chats)
@@ -120,6 +137,7 @@ def test_a_second_run_adds_no_event_and_no_byte(chats):
 
 
 # ---- the owner's choices stand ------------------------------------------------------------
+
 
 def test_undo_restores_prev_and_the_chat_is_never_filed_again(chats):
     r = chats
@@ -147,21 +165,45 @@ def test_a_chat_unfiled_by_hand_is_never_filed_again(chats):
 
 def test_a_latest_hand_entry_leaves_the_chat_alone(chats):
     """The fold: the page's latest live `filed` entry is by hand (or Undo), or one was voided."""
-    one = {"kind": "log", "id": "e1", "payload": {"kind": "filed", "items": [
-        {"page": "a", "hubs": ["h"], "prev": [], "how": "sure"},
-        {"page": "b", "hubs": ["h"], "prev": [], "how": "sure"},
-        {"page": "c", "hubs": ["h"], "prev": [], "how": "sure"}]}}
-    hand = {"kind": "log", "id": "e2", "payload": {"kind": "filed", "items": [
-        {"page": "a", "hubs": [], "prev": ["h"], "how": "hand"}]}}
+    one = {
+        "kind": "log",
+        "id": "e1",
+        "payload": {
+            "kind": "filed",
+            "items": [
+                {"page": "a", "hubs": ["h"], "prev": [], "how": "sure"},
+                {"page": "b", "hubs": ["h"], "prev": [], "how": "sure"},
+                {"page": "c", "hubs": ["h"], "prev": [], "how": "sure"},
+            ],
+        },
+    }
+    hand = {
+        "kind": "log",
+        "id": "e2",
+        "payload": {
+            "kind": "filed",
+            "items": [{"page": "a", "hubs": [], "prev": ["h"], "how": "hand"}],
+        },
+    }
     void = {"kind": "void", "id": "e3", "ref": "e4"}
-    gone = {"kind": "log", "id": "e4", "payload": {"kind": "filed", "items": [
-        {"page": "d", "hubs": ["h"], "prev": [], "how": "sure"}]}}
+    gone = {
+        "kind": "log",
+        "id": "e4",
+        "payload": {
+            "kind": "filed",
+            "items": [{"page": "d", "hubs": ["h"], "prev": [], "how": "sure"}],
+        },
+    }
     day = night_file.RETRY_S
-    led = types.SimpleNamespace(items=lambda p, s=None: [
-        {"item": "c", "state": "owner"}, {"item": "f", "state": "todo"},
-        {"item": "b", "state": "failed", "why": "VaultError", "at": 0.0},  # retried
-        {"item": "e", "state": "failed", "why": "VaultError", "at": day},  # within a day
-        {"item": "g", "state": "failed", "why": "KeyError", "at": 0.0}])  # not passing
+    led = types.SimpleNamespace(
+        items=lambda p, s=None: [
+            {"item": "c", "state": "owner"},
+            {"item": "f", "state": "todo"},
+            {"item": "b", "state": "failed", "why": "VaultError", "at": 0.0},  # retried
+            {"item": "e", "state": "failed", "why": "VaultError", "at": day},  # within a day
+            {"item": "g", "state": "failed", "why": "KeyError", "at": 0.0},
+        ]
+    )  # not passing
     evs = [one, hand, void, gone]
     assert night_file.left_alone(evs, led, {"h"}, now=day + 1) == {"a", "c", "d", "e", "g"}
     assert night_file.left_alone(evs, led, set(), now=day + 1) == {"a", "b", "c", "d", "e", "g"}
@@ -173,8 +215,14 @@ def _age(r, id):
     try:
         row = led.get("file", id)
         assert row["state"] == "failed" and row["why"] == "VaultError"
-        led.put("file", id, "failed", hash=row["hash"], why=row["why"],
-                at=row["at"] - night_file.RETRY_S - 1)
+        led.put(
+            "file",
+            id,
+            "failed",
+            hash=row["hash"],
+            why=row["why"],
+            at=row["at"] - night_file.RETRY_S - 1,
+        )
     finally:
         led.close()
 
@@ -182,6 +230,7 @@ def _age(r, id):
 def test_a_lock_error_is_filed_on_a_later_tick_at_most_once_a_day(chats, monkeypatch):
     from keepfold.night import record
     from keepfold.vault import VaultError
+
     apply, tries = record.APPLY["filed"], []
 
     def locked(v, it):
@@ -190,8 +239,9 @@ def test_a_lock_error_is_filed_on_a_later_tick_at_most_once_a_day(chats, monkeyp
 
     monkeypatch.setitem(record.APPLY, "filed", locked)
     assert run(chats)["failed"] == 1 and tries == ["loose-0"]
-    monkeypatch.setitem(record.APPLY, "filed",
-                        lambda v, it: tries.append(it["page"]) or apply(v, it))
+    monkeypatch.setitem(
+        record.APPLY, "filed", lambda v, it: tries.append(it["page"]) or apply(v, it)
+    )
     assert "done" not in run(chats) and tries == ["loose-0"]  # not again within the day
     _age(chats, "loose-0")
     assert run(chats)["done"] == 1 and tries == ["loose-0", "loose-0"]
@@ -204,6 +254,7 @@ def test_a_hub_deleted_mid_filing_is_settled_once(chats, monkeypatch):
     later tick redoes it, a day later neither (record would re-settle the logged item, failing,
     every time)."""
     from keepfold.night import record
+
     log_items = record.log_items
 
     def then_delete(*a, **k):
@@ -220,17 +271,18 @@ def test_a_hub_deleted_mid_filing_is_settled_once(chats, monkeypatch):
         page(chats, f"p-new-{k}", f"{BASE} d0", ["x-new"])
     tries = []
     apply = record.APPLY["filed"]
-    monkeypatch.setitem(record.APPLY, "filed",
-                        lambda v, it: tries.append(it["page"]) or apply(v, it))
+    monkeypatch.setitem(
+        record.APPLY, "filed", lambda v, it: tries.append(it["page"]) or apply(v, it)
+    )
     page0 = (chats / "resources/loose-0.md").read_bytes()
     for _ in range(2):  # (a-x-1's old pages now file under x-new: not this test's)
         assert "failed" not in run(chats)
     assert "loose-0" not in tries and (chats / "resources/loose-0.md").read_bytes() == page0
-    assert [it["page"] for e in filed(chats) for it in e["payload"]["items"]
-            ].count("loose-0") == 1
+    assert [it["page"] for e in filed(chats) for it in e["payload"]["items"]].count("loose-0") == 1
 
 
 # ---- coding sessions ----------------------------------------------------------------------
+
 
 def test_coding_sessions_go_under_the_projects_hub_only(vault):  # noqa: F811
     coding(vault, "code-1")
@@ -244,11 +296,14 @@ def test_coding_sessions_go_under_the_projects_hub_only(vault):  # noqa: F811
 
 # ---- the gate and the cap -----------------------------------------------------------------
 
+
 def test_without_an_embedder_in_memory_the_pass_waits(chats, monkeypatch):
     from keepfold.browse import titles
+
     monkeypatch.setattr(semantic, "_embedder", None)
-    monkeypatch.setattr(semantic, "load_embedder",
-                        lambda *a, **k: pytest.fail("the pass loaded a model"))
+    monkeypatch.setattr(
+        semantic, "load_embedder", lambda *a, **k: pytest.fail("the pass loaded a model")
+    )
     monkeypatch.setattr(titles, "idle", lambda *a: False)  # the owner at the PC
     monkeypatch.setattr(titles, "plugged_in", lambda: True)
     app = types.SimpleNamespace(root=chats)
@@ -263,11 +318,13 @@ def test_idle_and_plugged_in_the_pass_loads_the_model_itself(chats, monkeypatch)
     """CHAT-SORTING-3DEC §8.2 / D8 §5.2's gate: with no model in memory, an idle PC on mains
     power lets the pass load one as background work (never a download); on battery it waits."""
     from keepfold.browse import titles
+
     loads = []
 
     def load(*a, **k):
         loads.append(getattr(semantic._bg, "on", False))
         return Dims()
+
     monkeypatch.setattr(semantic, "_embedder", None)
     monkeypatch.setattr(semantic, "loaded_embedder", lambda: None)
     monkeypatch.setattr(semantic, "load_embedder", load)
@@ -283,6 +340,7 @@ def test_idle_and_plugged_in_the_pass_loads_the_model_itself(chats, monkeypatch)
 
 def test_each_tick_is_capped(chats, monkeypatch):
     import time
+
     page(chats, "loose-1", f"{BASE} d3")  # sure under b-z-1
     topics.head_stack(index(chats), Dims())  # the vectors cached: a late tick embeds nothing
     assert run(chats, until=time.monotonic() - 1) == {"unsure": 2, "below": 1, "left": 4}
@@ -294,6 +352,7 @@ def test_each_tick_is_capped(chats, monkeypatch):
 
 
 # ---- calibration --------------------------------------------------------------------------
+
 
 def test_precision_at_the_floor_stays_at_least_093(vault):  # noqa: F811
     """topics.evaluate's leave-one-out at the floor and margin, and the pass's own sure rule
@@ -317,6 +376,7 @@ def test_precision_at_the_floor_stays_at_least_093(vault):  # noqa: F811
 
 
 # ---- A27: filed chats never stack in the brain map ----------------------------------------
+
 
 def test_mass_filed_chats_never_stack_in_the_brain(vault):  # noqa: F811
     for k in range(12):  # twelve chats with one and the same vector
@@ -342,11 +402,14 @@ def test_mass_filed_chats_never_stack_in_the_brain(vault):  # noqa: F811
 
 # ---- CHAT-SORTING-3DEC §8.4-7 ---------------------------------------------------------------
 
+
 def _from(r, id, source, words=f"{BASE} d0"):
     page(r, id, words)
     p = r / "resources" / f"{id}.md"
-    p.write_text(p.read_text(encoding="utf-8").replace("Source: Gemini", f"Source: {source}"),
-                 encoding="utf-8")
+    p.write_text(
+        p.read_text(encoding="utf-8").replace("Source: Gemini", f"Source: {source}"),
+        encoding="utf-8",
+    )
 
 
 def test_a_coding_agent_session_is_known_by_its_source_not_its_text(vault):  # noqa: F811
@@ -364,12 +427,23 @@ def test_the_ring_and_the_pass_share_one_chat_rule(vault):  # noqa: F811
     """§8.5: a page is an unsorted chat on the brain's ring exactly when the file pass reads it
     as a chat app's chat; a coding session sits with projects (CHAT-SORTING §7), never on the
     ring; the rule names every chat_import app and no other source."""
-    assert {x.lower() for k, x in chat_import.LABELS.items()
-            if k not in chat_import.MEMORY_TOOLS} == topics.CHATS
+    assert {
+        x.lower() for k, x in chat_import.LABELS.items() if k not in chat_import.MEMORY_TOOLS
+    } == topics.CHATS
     assert {chat_import.LABELS[a].lower() for a in chat_import.AGENTS} == topics.CODING
     v = Vault(vault)
-    for k, src in enumerate(("Gemini", "Claude Code", "Gemini CLI", "Codex", "YouTube",
-                             "NotebookLM", "Google Keep", "Perplexity")):
+    for k, src in enumerate(
+        (
+            "Gemini",
+            "Claude Code",
+            "Gemini CLI",
+            "Codex",
+            "YouTube",
+            "NotebookLM",
+            "Google Keep",
+            "Perplexity",
+        )
+    ):
         _from(vault, f"src-{k}", src)
         n = v.read("resource", f"src-{k}")
         group, what = dashboard._facts(n)[2], topics.chat_app(n.kind, n.body)
@@ -409,6 +483,7 @@ def test_the_night_cli_turns_on_runs_and_reports(vault, monkeypatch):  # noqa: F
         r = CliRunner().invoke(cli_app, ["night", *args])
         assert r.exit_code == code, r.output
         return r.output
+
     at = ["--vault", str(vault)]
     out = call("status", *at)
     assert "File into topics (file): off" in out and "last run: never" in out

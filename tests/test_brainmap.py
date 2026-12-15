@@ -43,9 +43,18 @@ def _write_vectors(root: Path, vecs: dict) -> None:
     with closing(vecstore.connect(root / CACHE)) as con:
         vecstore.prepare(con, {"model": "fake", "dim": len(next(iter(vecs.values())))})
         # the manifest names the vector, so a changed one replaces the stored row
-        vecstore.put(con, {i: (hashlib.md5(np.asarray(v).tobytes()).hexdigest(), True,
-                               np.zeros(1, np.int32), np.asarray(v)[None])
-                           for i, v in vecs.items()})
+        vecstore.put(
+            con,
+            {
+                i: (
+                    hashlib.md5(np.asarray(v).tobytes()).hexdigest(),
+                    True,
+                    np.zeros(1, np.int32),
+                    np.asarray(v)[None],
+                )
+                for i, v in vecs.items()
+            },
+        )
 
 
 @pytest.fixture
@@ -95,16 +104,38 @@ def test_contract_arrays_and_mesh(made):
     root, _ = made
     d = dashboard.build_data(Vault(root), now=NOW)
     b = d["brain"]
-    assert set(b) == {"version", "legend", "nodes", "lobes", "mesh", "fibres", "tracts", "near",
-                      "beacons", "stats", "groups"}
+    assert set(b) == {
+        "version",
+        "legend",
+        "nodes",
+        "lobes",
+        "mesh",
+        "fibres",
+        "tracts",
+        "near",
+        "beacons",
+        "stats",
+        "groups",
+    }
     assert b["version"] == 3 and b["legend"].startswith("a colour separates the topics that touch")
     assert "bright fibres = your links; faint fibres = similar meaning" in b["legend"]
     ids = b["nodes"]["ids"]
     n, nl = len(ids), len(b["lobes"])
     assert ids == [p["id"] for p in d["pages"]] and "secret" not in ids  # private: absent
     assert [x["id"] for x in b["lobes"]] == [c["id"] for c in d["clusters"]]
-    assert set(b["lobes"][0]) == {"id", "title", "kind", "count", "anchor", "normal", "centre",
-                                  "color", "slot", "archive", "area"}
+    assert set(b["lobes"][0]) == {
+        "id",
+        "title",
+        "kind",
+        "count",
+        "anchor",
+        "normal",
+        "centre",
+        "color",
+        "slot",
+        "archive",
+        "area",
+    }
     xyz = _arr(b["nodes"]["xyz"], "<f4").reshape(-1, 3)
     assert len(xyz) == n
     lobe = _arr(b["nodes"]["lobe"], "<u2")
@@ -177,7 +208,6 @@ def test_new_page_moves_nothing_and_lands_by_its_neighbour(made):
     assert "p-0-05" in [i for _, i in dist[:5]]
 
 
-
 def test_added_stamps_only_new_pages_and_keeps_them(made, monkeypatch):
     root, vecs = made
     layout = root / brainmap.LAYOUT
@@ -191,8 +221,10 @@ def test_added_stamps_only_new_pages_and_keeps_them(made, monkeypatch):
     assert _brain(root)["nodes"]["added"] == {"p-0-new": "2026-11-20T09:00:00.000Z"}
     _note(root, "notes", "p-1-new", {"kind": "note", "related": '["[[hub-1]]"]'})
     b = _brain(root)
-    assert b["nodes"]["added"] == {"p-0-new": "2026-11-20T09:00:00.000Z",
-                                   "p-1-new": "2026-11-20T10:00:00.000Z"}
+    assert b["nodes"]["added"] == {
+        "p-0-new": "2026-11-20T09:00:00.000Z",
+        "p-1-new": "2026-11-20T10:00:00.000Z",
+    }
     st = json.loads(layout.read_text(encoding="utf-8"))
     assert st["added"] == b["nodes"]["added"]
     assert _brain(root, relayout=True)["nodes"]["added"] == b["nodes"]["added"]  # survives
@@ -232,14 +264,15 @@ def test_related_lobes_lie_together(made):
     def dist(i, j):
         return np.linalg.norm(c[i] - c[j])
 
-    every = np.mean([dist(a, b) for k, a in enumerate(c) for b in list(c)[k + 1:]])
+    every = np.mean([dist(a, b) for k, a in enumerate(c) for b in list(c)[k + 1 :]])
     for family in families:
         for i in family:
             near = min(families, key=lambda f: np.mean([dist(i, j) for j in f if j != i]))
             assert near is family
             assert any(adj[at[i], at[j]] for j in family if j != i)
-        inside = np.mean([dist(family[0], family[1]), dist(family[0], family[2]),
-                          dist(family[1], family[2])])
+        inside = np.mean(
+            [dist(family[0], family[1]), dist(family[0], family[2]), dist(family[1], family[2])]
+        )
         assert inside < 0.7 * every
 
 
@@ -312,11 +345,11 @@ def test_links_draw_tracts_between_lobes(made):
     root, _ = made
     for i in range(3):
         p = root / "notes" / f"p-3-{i:02d}.md"
-        p.write_text(p.read_text(encoding="utf-8") + f"[[p-4-{i:02d}]] [[p-4-1{i}]]\n",
-                     encoding="utf-8")
+        p.write_text(
+            p.read_text(encoding="utf-8") + f"[[p-4-{i:02d}]] [[p-4-1{i}]]\n", encoding="utf-8"
+        )
     b = _brain(root)
-    k3, k4 = (next(i for i, x in enumerate(b["lobes"]) if x["id"] == h)
-              for h in ("hub-3", "hub-4"))
+    k3, k4 = (next(i for i, x in enumerate(b["lobes"]) if x["id"] == h) for h in ("hub-3", "hub-4"))
     (t,) = b["tracts"]
     assert {t["a"], t["b"]} == {k3, k4} and t["n"] == 6 and len(t["p"]) == 4
     assert t["p"][0] == b["lobes"][t["a"]]["anchor"] and t["p"][3] == b["lobes"][t["b"]]["anchor"]
@@ -340,28 +373,36 @@ def test_lobe_colours_come_from_the_8_slots_and_touching_regions_differ(made, ca
     lobes = _brain(root)["lobes"]
     assert all(len(x["color"]) == 7 and x["color"][0] == "#" for x in lobes)
     tinted = [x for x in lobes if not x["archive"] and x["kind"] in ("topic", "domain", "group")]
-    assert tinted and all(1 <= x["slot"] <= 8 and x["color"] == brainmap.DARK[x["slot"] - 1]
-                          for x in tinted)  # the dark hex of its slot: the engine needs no change
+    assert tinted and all(
+        1 <= x["slot"] <= 8 and x["color"] == brainmap.DARK[x["slot"] - 1] for x in tinted
+    )  # the dark hex of its slot: the engine needs no change
     pairs = _touching(root, lobes)
     assert len(pairs) >= len(tinted)  # the check is not vacuous
     scores = [_score(lobes, i, j) for i, j in pairs]
     # no colouring of a 4-clique reaches 6 (the pairs at 6 or more have none): only those may fall
     # short, and each lobe still meets its neighbours at the floor or the clique forces it not to
     adj = {frozenset(p) for p in pairs}
-    forced = {frozenset(q) for c in itertools.combinations(sorted({k for p in pairs for k in p}), 4)
-              if all(frozenset(q) in adj for q in itertools.combinations(c, 2))
-              for q in itertools.combinations(c, 2)}
+    forced = {
+        frozenset(q)
+        for c in itertools.combinations(sorted({k for p in pairs for k in p}), 4)
+        if all(frozenset(q) in adj for q in itertools.combinations(c, 2))
+        for q in itertools.combinations(c, 2)
+    }
     short = [(i, j) for (i, j), x in zip(pairs, scores, strict=True) if x < brainmap.SLOT_FLOOR]
-    print(f"{len(pairs)} touching pairs, {sum(x < 8 for x in scores)} under 8, {len(short)} "
-          f"under 6, {len(forced)} pairs in a 4-clique")
-    assert all(frozenset(p) in forced for p in short), [(lobes[i]["id"], lobes[j]["id"])
-                                                         for i, j in short]
+    print(
+        f"{len(pairs)} touching pairs, {sum(x < 8 for x in scores)} under 8, {len(short)} "
+        f"under 6, {len(forced)} pairs in a 4-clique"
+    )
+    assert all(frozenset(p) in forced for p in short), [
+        (lobes[i]["id"], lobes[j]["id"]) for i, j in short
+    ]
     chats = next(x for x in lobes if x["id"] == "chats")
-    r, g, bb = (int(chats["color"][i:i + 2], 16) for i in (1, 3, 5))
+    r, g, bb = (int(chats["color"][i : i + 2], 16) for i in (1, 3, 5))
     assert r == g == bb and chats["slot"] == 0  # the archive is grey, with no slot
     st = json.loads((root / brainmap.LAYOUT).read_text(encoding="utf-8"))["lobes"]
     assert {i: e.get("slot", 0) for i, e in st.items() if e["body"] != "ring"} == {
-        x["id"]: x["slot"] for x in tinted}  # the layout keeps the slots, a ring lobe has none
+        x["id"]: x["slot"] for x in tinted
+    }  # the layout keeps the slots, a ring lobe has none
 
 
 def test_slots_are_the_same_on_a_rerun_and_kept_in_the_layout(made):
@@ -374,8 +415,9 @@ def test_slots_are_the_same_on_a_rerun_and_kept_in_the_layout(made):
     st = json.loads(text)
     for e in st["lobes"].values():
         e.pop("slot", None)
-    (root / brainmap.LAYOUT).write_text(json.dumps(st, sort_keys=True, separators=(",", ":")),
-                                        encoding="utf-8")
+    (root / brainmap.LAYOUT).write_text(
+        json.dumps(st, sort_keys=True, separators=(",", ":")), encoding="utf-8"
+    )
     assert [(x["id"], x["slot"], x["color"]) for x in _brain(root)["lobes"]] == first
     kept = (root / brainmap.LAYOUT).read_text(encoding="utf-8")
     assert '"slot"' in kept
@@ -389,8 +431,9 @@ def test_slots_are_the_same_on_a_rerun_and_kept_in_the_layout(made):
     st = json.loads(kept)
     for want in (s for s in range(1, 9) if s != lobes[k]["slot"]):
         st["lobes"]["hub-0"]["slot"] = want
-        (root / brainmap.LAYOUT).write_text(json.dumps(st, sort_keys=True, separators=(",", ":")),
-                                            encoding="utf-8")
+        (root / brainmap.LAYOUT).write_text(
+            json.dumps(st, sort_keys=True, separators=(",", ":")), encoding="utf-8"
+        )
         got = next(x for x in _brain(root)["lobes"] if x["id"] == "hub-0")["slot"]
         held = min(SLOT_D[want - 1][lobes[j]["slot"] - 1] for j in nb) >= brainmap.SLOT_FLOOR
         assert got == want or not held, (want, got)
@@ -402,8 +445,12 @@ def test_a_new_lobe_moves_no_old_lobe(made):
     before = {x["id"]: (x["slot"], x["color"]) for x in lobes0}
     pairs0 = _touching(root, lobes0)
     # a lobe under the floor (a 4-clique forces some) may choose again; the others hold
-    sure = {lobes0[k]["id"] for k in range(len(lobes0)) if lobes0[k]["slot"] and all(
-        _score(lobes0, i, j) >= brainmap.SLOT_FLOOR for i, j in pairs0 if k in (i, j))}
+    sure = {
+        lobes0[k]["id"]
+        for k in range(len(lobes0))
+        if lobes0[k]["slot"]
+        and all(_score(lobes0, i, j) >= brainmap.SLOT_FLOOR for i, j in pairs0 if k in (i, j))
+    }
     rng = np.random.default_rng(5)
     _note(root, "notes", "hub-new", {"kind": "note", "title": '"Hub new"', "tags": "[topic]"})
     vecs["hub-new"] = _unit(vecs["hub-3"] + 0.5 * _unit(rng.normal(size=DIM)))
@@ -418,8 +465,9 @@ def test_a_new_lobe_moves_no_old_lobe(made):
     # the 4-cliques force under the floor frees both lobes to choose again
     lobes1 = b["lobes"]
     new = next(k for k, x in enumerate(lobes1) if x["id"] == "hub-new")
-    near_new = {lobes1[i if j == new else j]["id"] for i, j in _touching(root, lobes1)
-                if new in (i, j)}
+    near_new = {
+        lobes1[i if j == new else j]["id"] for i, j in _touching(root, lobes1) if new in (i, j)
+    }
     assert {i: after[i] for i in sure - near_new} == {i: before[i] for i in sure - near_new}
     assert after["hub-new"][0] in range(1, 9)
 
@@ -428,8 +476,9 @@ def test_fibres_are_the_links_mutual_nearest_and_bridges(made):
     root, _ = made
     for i in range(3):  # a few cross-lobe links, one of them written twice
         p = root / "notes" / f"p-3-{i:02d}.md"
-        p.write_text(p.read_text(encoding="utf-8") + f"[[p-4-{i:02d}]] [[p-4-{i:02d}]]\n",
-                     encoding="utf-8")
+        p.write_text(
+            p.read_text(encoding="utf-8") + f"[[p-4-{i:02d}]] [[p-4-{i:02d}]]\n", encoding="utf-8"
+        )
     d = dashboard.build_data(Vault(root), now=NOW)
     b = d["brain"]
     ids = b["nodes"]["ids"]
@@ -441,8 +490,13 @@ def test_fibres_are_the_links_mutual_nearest_and_bridges(made):
     assert max(f["a"].max(), f["b"].max()) < n and (f["a"] != f["b"]).all()
     assert np.isfinite(ctrl).all()
     pair = [(min(a, c), max(a, c)) for a, c in zip(f["a"].tolist(), f["b"].tolist(), strict=True)]
-    wiki = {(min(a, c), max(a, c)) for p in d["pages"] if (a := at[p["id"]]) is not None
-            for c in (at[x] for x in p["links"] if x in at) if a != c}
+    wiki = {
+        (min(a, c), max(a, c))
+        for p in d["pages"]
+        if (a := at[p["id"]]) is not None
+        for c in (at[x] for x in p["links"] if x in at)
+        if a != c
+    }
     linked = [x for x, k in zip(pair, f["k"], strict=True) if k == 0]
     similar = [x for x, k in zip(pair, f["k"], strict=True) if k == 1]
     bridges = [x for x, k in zip(pair, f["k"], strict=True) if k == 2]
@@ -451,7 +505,7 @@ def test_fibres_are_the_links_mutual_nearest_and_bridges(made):
     assert not set(bridges) & (wiki | set(similar))
     near = _arr(b["near"]["ids"], "<u2").reshape(n, 8)
     for a, c in zip(f["a"][f["k"] == 1], f["b"][f["k"] == 1], strict=True):  # mutual nearest
-        assert c in near[a, :brainmap.N_SIMILAR] and a in near[c, :brainmap.N_SIMILAR]
+        assert c in near[a, : brainmap.N_SIMILAR] and a in near[c, : brainmap.N_SIMILAR]
     xyz = _arr(b["nodes"]["xyz"], "<f4").reshape(-1, 3)
     mid = (xyz[f["a"]] + xyz[f["b"]]) / 2  # a control point bends its fibre, never far
     assert np.linalg.norm(ctrl - mid, axis=1).max() < 1.0
@@ -532,7 +586,8 @@ def test_old_pages_do_not_move(made, tmp_path):
     got = json.loads(layout.read_text(encoding="utf-8"))
     assert got["room"] == 1
     assert {i: v for i, v in got["pages"].items() if i not in stack} == {
-        i: v for i, v in st["pages"].items() if i not in stack}
+        i: v for i, v in st["pages"].items() if i not in stack
+    }
     xyz = _xyz(b)
     pts = np.array([xyz[i] for i in stack])
     sp = _spacings(b, root)[b["nodes"]["ids"].index(stack[0])]
@@ -548,12 +603,17 @@ def _overlaps(b: dict) -> int:
     TIGHT of the way to its centre (distances here over 1 - TIGHT, as the radii are)."""
     lobe = _arr(b["nodes"]["lobe"], "<u2").astype(np.int64)
     cen = np.array([lb["centre"] for lb in b["lobes"]])[lobe]
-    xyz = (_arr(b["nodes"]["xyz"], "<f4").reshape(-1, 3).astype(float)
-           + brainmap.TIGHT / (1 - brainmap.TIGHT) * cen)
+    xyz = (
+        _arr(b["nodes"]["xyz"], "<f4").reshape(-1, 3).astype(float)
+        + brainmap.TIGHT / (1 - brainmap.TIGHT) * cen
+    )
     k = _arr(b["fibres"]["k"], "u1")
     ends = np.r_[_arr(b["fibres"]["a"], "<u4")[k == 0], _arr(b["fibres"]["b"], "<u4")[k == 0]]
-    rad = brainmap._radii(_arr(b["nodes"]["weight"], "<f4"),
-                          np.bincount(ends.astype(np.int64), minlength=len(xyz)), lobe)
+    rad = brainmap._radii(
+        _arr(b["nodes"]["weight"], "<f4"),
+        np.bincount(ends.astype(np.int64), minlength=len(xyz)),
+        lobe,
+    )
     d = np.linalg.norm(xyz[:, None] - xyz[None], axis=2)
     np.fill_diagonal(d, np.inf)
     return int((d < rad[:, None] + rad[None]).sum() // 2)
@@ -620,6 +680,7 @@ def test_a_cold_start_reads_the_stored_blob_while_nothing_changed(made, monkeypa
 
     def boom(*a, **k):
         raise AssertionError("laid out again")
+
     with monkeypatch.context() as m:
         m.setattr(brainmap, "_geometry", boom)
         m.setattr(brainmap, "_near", boom)
@@ -650,6 +711,7 @@ def test_cli_relayout(made, monkeypatch):
         out = real(*a, **k)
         seen.append(out["brain"])
         return out
+
     monkeypatch.setattr(dashboard, "build_data", build_data)
     for flags in ((), ("--relayout",)):  # only --relayout builds the brain
         r = CliRunner().invoke(app, ["dashboard", "--no-open", "--vault", str(root), *flags])
@@ -660,16 +722,24 @@ def test_cli_relayout(made, monkeypatch):
 
 # ---- G1: a page's true birth day ------------------------------------------------------------
 
+
 def _born(blob: dict) -> dict:
     """page id -> its `born` day as an ISO date (the blob counts days from 2000-01-01 as 1)."""
     days = np.frombuffer(base64.b64decode(blob["nodes"]["born"]), "<u2").tolist()
-    return {i: (date(2000, 1, 1) + timedelta(days=d - 1)).isoformat()
-            for i, d in zip(blob["nodes"]["ids"], days, strict=True)}
+    return {
+        i: (date(2000, 1, 1) + timedelta(days=d - 1)).isoformat()
+        for i, d in zip(blob["nodes"]["ids"], days, strict=True)
+    }
 
 
 def _touch(root: Path, page: str, when: datetime) -> None:
-    EventLog(Vault(root)).append(session="cli", kind="log", source="external", now=when,
-                                 fields={"payload": {"kind": "touch", "ids": [page]}})
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="log",
+        source="external",
+        now=when,
+        fields={"payload": {"kind": "touch", "ids": [page]}},
+    )
 
 
 def test_born_is_the_earliest_day_not_the_files(made):
@@ -733,8 +803,10 @@ def test_slot_table_and_palettes():
 
 
 def _min_score(adj, slot) -> float:
-    return min((SLOT_D[slot[i], slot[j]] for i in slot for j in slot
-                if i < j and adj[i, j]), default=np.inf)
+    return min(
+        (SLOT_D[slot[i], slot[j]] for i in slot for j in slot if i < j and adj[i, j]),
+        default=np.inf,
+    )
 
 
 @st_.composite
@@ -744,8 +816,13 @@ def touch_graphs(draw, goal=None):
     a random permutation, as an angle order is."""
     n = draw(st_.integers(1, 60))
     goal = goal or draw(st_.sampled_from([6, 8]))
-    pts = np.array(draw(st_.lists(st_.tuples(st_.floats(0, 1), st_.floats(0, 1)),
-                                  min_size=n, max_size=n, unique=True)))
+    pts = np.array(
+        draw(
+            st_.lists(
+                st_.tuples(st_.floats(0, 1), st_.floats(0, 1)), min_size=n, max_size=n, unique=True
+            )
+        )
+    )
     planted = draw(st_.lists(st_.integers(0, 7), min_size=n, max_size=n))
     adj = np.zeros((n, n), bool)
     d = ((pts[:, None] - pts[None]) ** 2).sum(-1) + np.eye(n) * 9
@@ -768,14 +845,88 @@ def test_slots_hold_the_floor_when_one_colouring_does(g):
 # saved Hypothesis counterexamples: 45 lobes, 10-11 of them touching, a goal-8 colouring exists;
 # the DSatur search spent the whole SLOT_BUDGET at the goal and fell back to 6.9
 _PLANTED = (
-    [(7, 22), (7, 25), (7, 29), (11, 14), (11, 22), (11, 28), (11, 29), (11, 35), (11, 39),
-     (14, 35), (22, 26), (25, 26), (26, 28), (26, 39)],
-    [(6, 7), (6, 30), (7, 22), (7, 29), (11, 14), (11, 22), (11, 28), (11, 29), (11, 35),
-     (11, 39), (14, 35), (22, 26), (22, 30), (26, 28), (26, 39), (29, 30)],
+    [
+        (7, 22),
+        (7, 25),
+        (7, 29),
+        (11, 14),
+        (11, 22),
+        (11, 28),
+        (11, 29),
+        (11, 35),
+        (11, 39),
+        (14, 35),
+        (22, 26),
+        (25, 26),
+        (26, 28),
+        (26, 39),
+    ],
+    [
+        (6, 7),
+        (6, 30),
+        (7, 22),
+        (7, 29),
+        (11, 14),
+        (11, 22),
+        (11, 28),
+        (11, 29),
+        (11, 35),
+        (11, 39),
+        (14, 35),
+        (22, 26),
+        (22, 30),
+        (26, 28),
+        (26, 39),
+        (29, 30),
+    ],
 )
-_PLANTED_ORDER = [28, 21, 42, 18, 22, 19, 31, 39, 3, 30, 5, 40, 14, 8, 38, 9, 26, 11, 2, 34, 33,
-                  16, 25, 35, 36, 43, 27, 6, 23, 1, 29, 15, 24, 4, 0, 41, 32, 10, 37, 17, 44, 7,
-                  13, 20, 12]
+_PLANTED_ORDER = [
+    28,
+    21,
+    42,
+    18,
+    22,
+    19,
+    31,
+    39,
+    3,
+    30,
+    5,
+    40,
+    14,
+    8,
+    38,
+    9,
+    26,
+    11,
+    2,
+    34,
+    33,
+    16,
+    25,
+    35,
+    36,
+    43,
+    27,
+    6,
+    23,
+    1,
+    29,
+    15,
+    24,
+    4,
+    0,
+    41,
+    32,
+    10,
+    37,
+    17,
+    44,
+    7,
+    13,
+    20,
+    12,
+]
 
 
 @pytest.mark.parametrize("edges", _PLANTED)
@@ -843,6 +994,7 @@ def test_slots_survive_a_full_relayout_and_a_params_change(made, monkeypatch):
     def spy(adj, order, stored, *a, **k):
         seen.append(dict(stored))
         return real(adj, order, stored, *a, **k)
+
     monkeypatch.setattr(brainmap, "_slots", spy)
     # a full relayout: the slots are read from the old layout by lobe id and handed to `_slots`
     assert _brain(root, relayout=True)["stats"]["relayout"] is True
@@ -879,8 +1031,13 @@ def _value(adj, slot):
 def any_touch_graphs(draw):
     """Up to 60 points, each joined to its 3 nearest: dense enough for 4-cliques."""
     n = draw(st_.integers(1, 60))
-    pts = np.array(draw(st_.lists(st_.tuples(st_.floats(0, 1), st_.floats(0, 1)),
-                                  min_size=n, max_size=n, unique=True)))
+    pts = np.array(
+        draw(
+            st_.lists(
+                st_.tuples(st_.floats(0, 1), st_.floats(0, 1)), min_size=n, max_size=n, unique=True
+            )
+        )
+    )
     adj = np.zeros((n, n), bool)
     d = ((pts[:, None] - pts[None]) ** 2).sum(-1) + np.eye(n) * 9
     for i in range(n):
@@ -900,4 +1057,3 @@ def test_the_improvement_pass_never_lowers_the_worst_pair(g):
     assert m1 > m0 or c1 <= c0  # at the same worst pair, no more pairs under the floor
     # a stored colouring at the floor is kept as it is
     assert _min_score(adj, better) < 6 or brainmap._slots(adj, list(order), better) == better
-

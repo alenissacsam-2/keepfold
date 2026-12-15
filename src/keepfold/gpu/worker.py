@@ -5,6 +5,7 @@ stdin, a JSON line `{"texts": [...]}` (already prefixed by the parent); stdout, 
 `{"ok": true, "providers", "ort"}` or `{"ok": false, "why": <exception type name>}`. EOF on stdin
 ends it, so a dead parent never leaves a child holding the GPU. Note text never reaches stderr, a
 log or a file: this module prints nothing, and the parent sends its stderr to DEVNULL."""
+
 from __future__ import annotations
 
 import json
@@ -19,8 +20,13 @@ import numpy as np
 BATCH = 32  # the GPU batch for both presets (G0); the CPU fallback keeps the preset's own
 
 
-def serve(inp: BinaryIO, out: BinaryIO, embed: Callable[..., np.ndarray], hello: dict,
-          then: Callable[[], None] = lambda: None) -> None:
+def serve(
+    inp: BinaryIO,
+    out: BinaryIO,
+    embed: Callable[..., np.ndarray],
+    hello: dict,
+    then: Callable[[], None] = lambda: None,
+) -> None:
     """Write `hello`, call `then`, then answer each line of `inp` with `embed(texts,
     batch_size=BATCH)` until EOF. An exception ends the child with no reply (the parent reads EOF
     as a crash)."""
@@ -28,8 +34,7 @@ def serve(inp: BinaryIO, out: BinaryIO, embed: Callable[..., np.ndarray], hello:
     out.flush()
     then()
     for line in inp:
-        rows = np.ascontiguousarray(embed(json.loads(line)["texts"], batch_size=BATCH),
-                                    dtype="<f4")
+        rows = np.ascontiguousarray(embed(json.loads(line)["texts"], batch_size=BATCH), dtype="<f4")
         out.write(struct.pack("<II", *rows.shape) + rows.tobytes())
         out.flush()
 
@@ -66,9 +71,12 @@ def start(preset: str, pack: str, gpu_mb: int) -> tuple[Callable[..., np.ndarray
     sess = _session(model)
     if sess is None or sess.get_providers()[0] != "CUDAExecutionProvider":
         raise RuntimeError("the model is not on CUDA")  # providers did not reach the session
-    return (lambda texts, batch_size: np.asarray(list(model.embed(texts, batch_size=batch_size)),
-                                                 dtype=np.float32),
-            {"ok": True, "providers": sess.get_providers(), "ort": ort.__version__})
+    return (
+        lambda texts, batch_size: np.asarray(
+            list(model.embed(texts, batch_size=batch_size)), dtype=np.float32
+        ),
+        {"ok": True, "providers": sess.get_providers(), "ort": ort.__version__},
+    )
 
 
 def _lower() -> None:
@@ -78,6 +86,7 @@ def _lower() -> None:
         os.nice(10)
     elif sys.platform == "win32":
         import ctypes
+
         k = ctypes.windll.kernel32
         k.SetPriorityClass(k.GetCurrentProcess(), 0x00004000)  # BELOW_NORMAL_PRIORITY_CLASS
 

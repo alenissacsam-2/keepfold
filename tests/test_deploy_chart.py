@@ -47,8 +47,15 @@ def test_security_context_defaults():
 
 def test_kms_credential_only_from_existing_secret():
     values = load(CHART / "values.yaml")
-    assert set(values["kms"]) == {"provider", "key", "endpoint", "region", "mount",
-                                  "existingSecret", "secretKey"}
+    assert set(values["kms"]) == {
+        "provider",
+        "key",
+        "endpoint",
+        "region",
+        "mount",
+        "existingSecret",
+        "secretKey",
+    }
     assert values["kms"]["existingSecret"] == ""
     dep = text("deployment.yaml")
     assert "secretName: {{ $k.existingSecret }}" in dep
@@ -59,8 +66,13 @@ def test_kms_credential_only_from_existing_secret():
     for p in (CHART / "values.yaml", *TEMPLATES):
         for line in p.read_text(encoding="utf-8").splitlines():
             m = re.match(r"\s*(\w*(?:password|token|secret|credential)\w*):\s*(\S.*)", line, re.I)
-            if m and m[1] not in {"existingSecret", "secretKey", "secretName", "imagePullSecrets",
-                            "automountServiceAccountToken"}:
+            if m and m[1] not in {
+                "existingSecret",
+                "secretKey",
+                "secretName",
+                "imagePullSecrets",
+                "automountServiceAccountToken",
+            }:
                 assert m[2].startswith(("#", '""', "{{")), f"{p.name}: {line}"
 
 
@@ -93,8 +105,12 @@ def test_dockerfile():
     assert not re.search(r"^\s*ADD\s+https?://", d, re.M | re.I)
     assert "HEALTHCHECK" in d
     froms = [ln for ln in lines if re.match(r"(FROM|COPY --from=\S+?)\s", ln)]
-    images = [m for ln in lines for m in re.findall(r"(?:FROM|--from=)\s*(?:=)?(\S+)", ln)
-              if "/" in m or ":" in m]
+    images = [
+        m
+        for ln in lines
+        for m in re.findall(r"(?:FROM|--from=)\s*(?:=)?(\S+)", ln)
+        if "/" in m or ":" in m
+    ]
     for image in images:
         assert "@sha256:" in image or "TODO: fill the digest of" in d, image
     assert froms
@@ -104,8 +120,10 @@ def test_dockerfile():
 @pytest.mark.skipif(shutil.which("helm") is None, reason="helm is not installed")
 def test_helm_lint_and_template(tmp_path):
     kms = tmp_path / "v.yaml"
-    kms.write_text("kms: {provider: vault, key: k, endpoint: 'https://v:8200', "
-                   "existingSecret: s}\n", encoding="utf-8")
+    kms.write_text(
+        "kms: {provider: vault, key: k, endpoint: 'https://v:8200', existingSecret: s}\n",
+        encoding="utf-8",
+    )
     for args in (["lint", str(CHART)], ["template", "r", str(CHART)]):
         args += ["-f", str(kms)]
         r = subprocess.run(["helm", *args], capture_output=True, text=True, timeout=120)
@@ -122,8 +140,10 @@ def test_replica_guard_and_merge_wired():
 
 def _merge_module():
     import importlib.util
+
     spec = importlib.util.spec_from_file_location(
-        "merge_team_yaml", DEPLOY / "docker" / "merge_team_yaml.py")
+        "merge_team_yaml", DEPLOY / "docker" / "merge_team_yaml.py"
+    )
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -154,9 +174,11 @@ def test_merged_file_loads_in_ee_config(tmp_path):
     cfgmod = pytest.importorskip("keepfold_business.config")
     src, dst = tmp_path / "cm.yaml", tmp_path / "team.yaml"
     dst.write_text("backup_recovery: age1abc\n", encoding="utf-8")
-    src.write_text("hosts: [kf.example]\nport: 8443\nzero_egress: true\n"
-                   "backup_kms: {provider: vault, key: k, endpoint: 'https://v:8200'}\n",
-                   encoding="utf-8")
+    src.write_text(
+        "hosts: [kf.example]\nport: 8443\nzero_egress: true\n"
+        "backup_kms: {provider: vault, key: k, endpoint: 'https://v:8200'}\n",
+        encoding="utf-8",
+    )
     _merge_module().merge(src, dst)
     cfg = cfgmod.load(tmp_path)
     assert cfg.hosts == ("kf.example",) and cfg.backup_kms["provider"] == "vault"

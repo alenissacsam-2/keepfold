@@ -20,8 +20,10 @@ ISS = idpmod.ISSUER
 
 @pytest.fixture
 def team_cfg():
-    return TeamConfig(hosts=("team.test", "localhost"),
-                      oidc=({"issuer": ISS, "client_id": idpmod.CLIENT, "name": "Firm"},))
+    return TeamConfig(
+        hosts=("team.test", "localhost"),
+        oidc=({"issuer": ISS, "client_id": idpmod.CLIENT, "name": "Firm"},),
+    )
 
 
 @pytest.fixture
@@ -56,8 +58,7 @@ def start(client) -> tuple[str, dict]:
 def flow(client, idp, *, sub="sub-1", email="ann@firm.test", verified=True):
     loc, q = start(client)
     code = idp.authorize(loc, sub=sub, email=email, email_verified=verified)
-    return client.get(f"/auth/oidc/callback?code={code}&state={q['state']}",
-                      follow_redirects=False)
+    return client.get(f"/auth/oidc/callback?code={code}&state={q['state']}", follow_redirects=False)
 
 
 def signed_in(client) -> str | None:
@@ -85,7 +86,10 @@ def test_g8_code_pkce_state_nonce_end_to_end(client, idp, ann, team_root):
     assert "auth.signin" in [x["action"] for x in audit.rows(team_root, {}, 0, 50)]
     # every request went to the provider, through egress, and nowhere else
     assert {u.split("?")[0] for _, u in idp.calls} == {
-        ISS + "/.well-known/openid-configuration", ISS + "/jwks", ISS + "/token"}
+        ISS + "/.well-known/openid-configuration",
+        ISS + "/jwks",
+        ISS + "/token",
+    }
 
 
 def test_state_must_match_the_browser_and_is_used_once(client, idp, ann):
@@ -122,12 +126,23 @@ def test_provider_error_and_unknown_provider(client, idp, ann):
     assert client.get("/auth/oidc/start?p=9", follow_redirects=False).status_code == 502
 
 
-@pytest.mark.parametrize("change", [
-    {"aud": "someone-else"}, {"iss": "https://evil.test"}, {"nonce": "x" * 43},
-    {"nonce": None}, {"exp": int(time.time()) - 3600}, {"iat": int(time.time()) + 3600},
-    {"iat": int(time.time()) - 3600, "exp": int(time.time()) + 600}, {"sub": None},
-    {"aud": [idpmod.CLIENT, "other"]}, {"exp": None}, {"iat": None},
-], ids=lambda c: ",".join(f"{k}={'drop' if v is None else 'bad'}" for k, v in c.items()))
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"aud": "someone-else"},
+        {"iss": "https://evil.test"},
+        {"nonce": "x" * 43},
+        {"nonce": None},
+        {"exp": int(time.time()) - 3600},
+        {"iat": int(time.time()) + 3600},
+        {"iat": int(time.time()) - 3600, "exp": int(time.time()) + 600},
+        {"sub": None},
+        {"aud": [idpmod.CLIENT, "other"]},
+        {"exp": None},
+        {"iat": None},
+    ],
+    ids=lambda c: ",".join(f"{k}={'drop' if v is None else 'bad'}" for k, v in c.items()),
+)
 def test_every_id_token_claim_is_checked(client, idp, ann, change):
     idp.token_claims = change
     assert flow(client, idp).status_code == 401
@@ -172,16 +187,21 @@ def test_discovery_must_name_the_configured_issuer(client, idp, ann):
 def test_client_secret_is_sent_as_basic_auth(https_app, idp, ann, team_root, team_cfg):
     (team_root / "server" / "oidc-secret.txt").write_text("s3cret\n", encoding="utf-8")
     idp.secret = "s3cret"
-    cfg = TeamConfig(hosts=team_cfg.hosts, oidc=({**team_cfg.oidc[0],
-                                                  "client_secret_file": "server/oidc-secret.txt"},))
+    cfg = TeamConfig(
+        hosts=team_cfg.hosts,
+        oidc=({**team_cfg.oidc[0], "client_secret_file": "server/oidc-secret.txt"},),
+    )
     from keepfold_business.server import build_app
     from starlette.testclient import TestClient
-    with TestClient(build_app(team_root, cfg, [web_auth.routes()]),
-                    base_url="https://team.test") as c:
+
+    with TestClient(
+        build_app(team_root, cfg, [web_auth.routes()]), base_url="https://team.test"
+    ) as c:
         assert flow(c, idp).status_code == 200
     idp.secret = "other"
-    with TestClient(build_app(team_root, team_cfg, [web_auth.routes()]),
-                    base_url="https://team.test") as c:
+    with TestClient(
+        build_app(team_root, team_cfg, [web_auth.routes()]), base_url="https://team.test"
+    ) as c:
         assert flow(c, idp).status_code == 401  # no secret sent: the provider refuses
 
 
@@ -193,16 +213,19 @@ def test_zero_egress_refuses_a_provider_outside_the_lan(client, idp, ann, monkey
 
 # ---- binding (threat 10) -------------------------------------------------------------------
 
+
 def test_bind_rules(team_root):
     st = kit.store(team_root)
     ann = kit.user(st, "ann")
     assert oidc.bind(st, ISS, "s1", "ann@firm.test", email_verified=True) == ann
     # (issuer, sub) is the person: a changed email still signs in as ann
     assert oidc.bind(st, ISS, "s1", "renamed@firm.test", email_verified=True) == ann
-    for args in ((ISS, "s2", "ann@firm.test", True),  # ann has an identity already
-                 ("https://idp2.test", "s1", "ann@firm.test", True),  # same email elsewhere
-                 (ISS, "s3", "stranger@firm.test", True),  # never added: no self-join
-                 (ISS, "", "x@firm.test", True)):
+    for args in (
+        (ISS, "s2", "ann@firm.test", True),  # ann has an identity already
+        ("https://idp2.test", "s1", "ann@firm.test", True),  # same email elsewhere
+        (ISS, "s3", "stranger@firm.test", True),  # never added: no self-join
+        (ISS, "", "x@firm.test", True),
+    ):
         with pytest.raises(Denied):
             oidc.bind(st, args[0], args[1], args[2], email_verified=args[3])
     bob = kit.user(st, "bob")
@@ -210,8 +233,10 @@ def test_bind_rules(team_root):
         oidc.bind(st, ISS, "s4", "bob@firm.test", email_verified=False)
     with pytest.raises(Denied):
         oidc.bind(st, ISS, "s4", "bob@firm.test", email_verified=True, domains=("other.test",))
-    assert oidc.bind(st, ISS, "s4", "BOB@firm.test", email_verified=True,
-                     domains=("firm.test",)) == bob
+    assert (
+        oidc.bind(st, ISS, "s4", "BOB@firm.test", email_verified=True, domains=("firm.test",))
+        == bob
+    )
 
 
 def test_bind_activates_the_invited_and_refuses_the_disabled(team_root):
@@ -235,12 +260,25 @@ def test_unverified_email_at_the_provider_signs_no_one_in(client, idp, ann):
 def test_check_id_token_directly(idp, team_cfg):
     oidc._jwks.clear()
     now = int(time.time())
-    claims = {"iss": ISS, "aud": idpmod.CLIENT, "sub": "s", "nonce": "n", "iat": now,
-              "exp": now + 60}
+    claims = {
+        "iss": ISS,
+        "aud": idpmod.CLIENT,
+        "sub": "s",
+        "nonce": "n",
+        "iat": now,
+        "exp": now + 60,
+    }
     tok = jwt.encode(claims, idp.key, algorithm="PS256", headers={"kid": idp.kid})
-    got = oidc.check_id_token(tok, issuer=ISS, client_id=idpmod.CLIENT, nonce="n",
-                              jwks_uri=ISS + "/jwks", cfg=team_cfg)
+    got = oidc.check_id_token(
+        tok, issuer=ISS, client_id=idpmod.CLIENT, nonce="n", jwks_uri=ISS + "/jwks", cfg=team_cfg
+    )
     assert got["sub"] == "s"
     with pytest.raises(oidc.OidcError):
-        oidc.check_id_token("not.a.token", issuer=ISS, client_id=idpmod.CLIENT, nonce="n",
-                            jwks_uri=ISS + "/jwks", cfg=team_cfg)
+        oidc.check_id_token(
+            "not.a.token",
+            issuer=ISS,
+            client_id=idpmod.CLIENT,
+            nonce="n",
+            jwks_uri=ISS + "/jwks",
+            cfg=team_cfg,
+        )

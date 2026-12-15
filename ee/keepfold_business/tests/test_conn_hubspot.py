@@ -47,13 +47,29 @@ CID = "hs"
 TOKEN = "pat-na1-0123456789abcdef0123456789ab"
 LEAK = "leaky-upstream-text-123"
 T0 = "2026-12-08T12:00:00Z"
-CFG = {"objects": ["deals", "tickets", "notes"],
-       "pipelines": {"deals": ["default"], "tickets": ["0"]}, "view_rules_confirmed": True}
+CFG = {
+    "objects": ["deals", "tickets", "notes"],
+    "pipelines": {"deals": ["default"], "tickets": ["0"]},
+    "view_rules_confirmed": True,
+}
 ALICE, BOB, CAROL, DAVE, ERIN = "501", "502", "503", "504", "505"  # dave is a Super Admin
 E, W = "9001", "9002"  # Sales East (alice, bob; carol is secondary), Sales West (carol, dave)
-WORDS = ("renewalcanary", "betacanary", "unassignedcanary", "archivedcanary", "nouserowncanary",
-         "hiddencanary", "bobdealcanary", "loginticketcanary", "billingcanary", "notecanary",
-         "contactnotecanary", "unlistednotecanary", "ticketnotecanary", "callcanary")
+WORDS = (
+    "renewalcanary",
+    "betacanary",
+    "unassignedcanary",
+    "archivedcanary",
+    "nouserowncanary",
+    "hiddencanary",
+    "bobdealcanary",
+    "loginticketcanary",
+    "billingcanary",
+    "notecanary",
+    "contactnotecanary",
+    "unlistednotecanary",
+    "ticketnotecanary",
+    "callcanary",
+)
 DEALS = [f"deal:{n}" for n in (1001, 1002, 1003, 1004, 1005, 1007)]
 MIRRORED = {*DEALS, "ticket:2001", "ticket:2002", "note:3001", "note:3004"}
 
@@ -87,8 +103,18 @@ class FakeHubSpot:
     def paths(self, part: str = "") -> list[str]:
         return [p for _, p, *_ in self.calls if part in p]
 
-    def __call__(self, url, *, hosts, method="GET", headers=None, body=None, max_bytes=0,
-                 zero_egress=True, private=None):
+    def __call__(
+        self,
+        url,
+        *,
+        hosts,
+        method="GET",
+        headers=None,
+        body=None,
+        max_bytes=0,
+        zero_egress=True,
+        private=None,
+    ):
         u_ = urlsplit(url)
         assert u_.scheme == "https" and u_.hostname in hosts == ("api.hubapi.com",), url
         assert method in ("GET", "POST")
@@ -98,8 +124,11 @@ class FakeHubSpot:
         for part, st in self.status.items():
             if part in path:
                 name = {429: "error_429_ten_secondly", 401: "error_401"}.get(st)
-                raw = (FIX / f"{name}.json").read_bytes() if name else (
-                    f'{{"message": "upstream said {LEAK} {TOKEN}"}}'.encode())
+                raw = (
+                    (FIX / f"{name}.json").read_bytes()
+                    if name
+                    else (f'{{"message": "upstream said {LEAK} {TOKEN}"}}'.encode())
+                )
                 return st, ({"retry-after": "120"} if st == 429 else {}), raw
         if hdr.get("authorization") != f"Bearer {TOKEN}":
             return 401, {}, (FIX / "error_401.json").read_bytes()
@@ -111,7 +140,7 @@ class FakeHubSpot:
 
     def page(self, rows, q):
         start, n = int(q.get("after", 0)), min(int(q.get("limit", 100)), self.page_cap)
-        out = {"results": rows[start:start + n]}
+        out = {"results": rows[start : start + n]}
         if start + n < len(rows):
             out["paging"] = {"next": {"after": str(start + n)}}
         return self.ok(out)
@@ -121,12 +150,17 @@ class FakeHubSpot:
 
     @staticmethod
     def render(rec, want, assoc=""):
-        out = {"id": rec["id"], "properties": {k: v for k, v in rec["properties"].items()
-                                                if k in want}}
+        out = {
+            "id": rec["id"],
+            "properties": {k: v for k, v in rec["properties"].items() if k in want},
+        }
         have = rec.get("assoc", {})
         if assoc:
-            out["associations"] = {t: {"results": [{"id": i, "type": "x"} for i in have[t]]}
-                                   for t in assoc.split(",") if have.get(t)}
+            out["associations"] = {
+                t: {"results": [{"id": i, "type": "x"} for i in have[t]]}
+                for t in assoc.split(",")
+                if have.get(t)
+            }
         return out
 
     def search(self, obj, b):
@@ -134,17 +168,23 @@ class FakeHubSpot:
         rows = list(self.recs[obj])
         for f in b["filterGroups"][0]["filters"]:
             if f["operator"] == "GTE":
-                rows = [r for r in rows if conn_hubspot._ms(r["properties"][f["propertyName"]])
-                        >= int(f["value"])]
+                rows = [
+                    r
+                    for r in rows
+                    if conn_hubspot._ms(r["properties"][f["propertyName"]]) >= int(f["value"])
+                ]
             else:
                 rows = [r for r in rows if r["properties"].get(f["propertyName"]) in f["values"]]
-        rows.sort(key=lambda r: (conn_hubspot._ms(r["properties"]["hs_lastmodifieddate"]),
-                                 int(r["id"])))
+        rows.sort(
+            key=lambda r: (conn_hubspot._ms(r["properties"]["hs_lastmodifieddate"]), int(r["id"]))
+        )
         start, n = int(b["after"]), min(b["limit"], self.page_cap)
         if start + b["limit"] > self.search_cap:
             return 400, {}, b'{"message": "the search cap"}'
-        out = {"total": len(rows), "results": [self.render(r, b["properties"])
-                                               for r in rows[start:start + n]]}
+        out = {
+            "total": len(rows),
+            "results": [self.render(r, b["properties"]) for r in rows[start : start + n]],
+        }
         if start + n < len(rows):
             out["paging"] = {"next": {"after": str(start + n)}}
         return self.ok(out)
@@ -169,15 +209,21 @@ class FakeHubSpot:
                 return 404, {}, b'{"status": "error", "category": "OBJECT_NOT_FOUND"}'
             return self.ok(self.render(rec, q["properties"].split(","), q.get("associations", "")))
         if m := re.fullmatch(r"/crm/v3/objects/(\w+)", p):
-            rows = [self.render(r, q["properties"].split(","), q.get("associations", ""))
-                    for r in self.recs[m[1]]]
+            rows = [
+                self.render(r, q["properties"].split(","), q.get("associations", ""))
+                for r in self.recs[m[1]]
+            ]
             return self.page(rows, q)
         raise AssertionError(f"the fake has no {p}")
 
 
 def http_for(fake: FakeHubSpot, clock=None) -> conn_sync._Http:
-    run = SimpleNamespace(clock=clock or conn_kit.Clock(T0), check=lambda: None, requests=0,
-                          s=SimpleNamespace(max_requests=600))
+    run = SimpleNamespace(
+        clock=clock or conn_kit.Clock(T0),
+        check=lambda: None,
+        requests=0,
+        s=SimpleNamespace(max_requests=600),
+    )
     return conn_sync._Http(run, ("api.hubapi.com",), fake, True, None)
 
 
@@ -201,9 +247,11 @@ def _clean(monkeypatch):
 
     def sleep(*a):  # a connector or the job never sleeps
         import sys
+
         if sys._getframe(1).f_globals["__name__"].startswith("keepfold_business.conn"):
             raise AssertionError("sleep")
         real(*a)
+
     monkeypatch.setattr(time, "sleep", sleep)
     creds = conn_kit.use_fake_creds()
     yield creds
@@ -234,37 +282,66 @@ def round_(c, http, cursor=None, limit=50, calls=60):
 
 # ---- config --------------------------------------------------------------------------------------
 
+
 def test_config_defaults_and_cleaning():
-    got = conn.check_config("hubspot", {
-        "objects": ["notes", "deals"], "pipelines": {"deals": ["p2", "default", "p2"]},
-        "view_rules_confirmed": True, "all_viewers": [505, "501"], "deny_users": ["504"],
-        "in_prime": True})
-    assert got == {"objects": ["deals", "notes"], "pipelines": {"deals": ["default", "p2"]},
-                   "view_rules_confirmed": True, "team_view": False,
-                   "all_viewers": ["501", "505"], "deny_users": ["504"],
-                   "reconcile_every_minutes": 60, "in_prime": True}
+    got = conn.check_config(
+        "hubspot",
+        {
+            "objects": ["notes", "deals"],
+            "pipelines": {"deals": ["p2", "default", "p2"]},
+            "view_rules_confirmed": True,
+            "all_viewers": [505, "501"],
+            "deny_users": ["504"],
+            "in_prime": True,
+        },
+    )
+    assert got == {
+        "objects": ["deals", "notes"],
+        "pipelines": {"deals": ["default", "p2"]},
+        "view_rules_confirmed": True,
+        "team_view": False,
+        "all_viewers": ["501", "505"],
+        "deny_users": ["504"],
+        "reconcile_every_minutes": 60,
+        "in_prime": True,
+    }
     got = conn.check_config("hubspot", CFG)
     assert got["objects"] == ["deals", "tickets", "notes"] and got["deny_users"] == []
 
 
 def test_enabling_without_view_rules_confirmed_is_refused_with_a_clear_error():
-    for rest in ({k: v for k, v in CFG.items() if k != "view_rules_confirmed"},
-                 {**CFG, "view_rules_confirmed": False}, {**CFG, "view_rules_confirmed": "yes"}):
+    for rest in (
+        {k: v for k, v in CFG.items() if k != "view_rules_confirmed"},
+        {**CFG, "view_rules_confirmed": False},
+        {**CFG, "view_rules_confirmed": "yes"},
+    ):
         with pytest.raises(ValueError, match="view_rules_confirmed must be true"):
             conn.check_config("hubspot", rest)
 
 
-@pytest.mark.parametrize("bad", [
-    {}, {**CFG, "typo": 1}, {**CFG, "objects": []}, {**CFG, "objects": ["contacts"]},
-    {**CFG, "objects": ["deals", "deals"]}, {**CFG, "objects": ["notes"]},
-    {**CFG, "pipelines": {"deals": ["default"]}},  # tickets listed in objects but no pipeline
-    {**CFG, "pipelines": {"deals": ["default"], "tickets": []}},
-    {**CFG, "pipelines": {"deals": ["default"], "tickets": ["0"], "notes": ["x"]}},
-    {**CFG, "pipelines": {"deals": ["a b"], "tickets": ["0"]}},
-    {**CFG, "pipelines": {"deals": [1], "tickets": ["0"]}},
-    {**CFG, "team_view": "yes"}, {**CFG, "all_viewers": "501"}, {**CFG, "all_viewers": ["a"]},
-    {**CFG, "deny_users": [True]}, {**CFG, "deny_users": [str(n) for n in range(201)]},
-    {**CFG, "reconcile_every_minutes": 30}, {**CFG, "acl_every_minutes": 60}])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {},
+        {**CFG, "typo": 1},
+        {**CFG, "objects": []},
+        {**CFG, "objects": ["contacts"]},
+        {**CFG, "objects": ["deals", "deals"]},
+        {**CFG, "objects": ["notes"]},
+        {**CFG, "pipelines": {"deals": ["default"]}},  # tickets listed in objects but no pipeline
+        {**CFG, "pipelines": {"deals": ["default"], "tickets": []}},
+        {**CFG, "pipelines": {"deals": ["default"], "tickets": ["0"], "notes": ["x"]}},
+        {**CFG, "pipelines": {"deals": ["a b"], "tickets": ["0"]}},
+        {**CFG, "pipelines": {"deals": [1], "tickets": ["0"]}},
+        {**CFG, "team_view": "yes"},
+        {**CFG, "all_viewers": "501"},
+        {**CFG, "all_viewers": ["a"]},
+        {**CFG, "deny_users": [True]},
+        {**CFG, "deny_users": [str(n) for n in range(201)]},
+        {**CFG, "reconcile_every_minutes": 30},
+        {**CFG, "acl_every_minutes": 60},
+    ],
+)
 def test_config_refuses_typos_gaps_and_out_of_range(bad):
     with pytest.raises(ValueError):
         conn.check_config("hubspot", bad)
@@ -281,6 +358,7 @@ def test_the_kind_is_registered_hourly_unverified_and_names_one_host(hs):
 
 # ---- scopes --------------------------------------------------------------------------------------
 
+
 def test_scopes_are_the_mirrored_records_and_never_public(hs):
     c, fake, h = hs
     got = c.scopes(h)
@@ -294,14 +372,18 @@ def test_deals_in_unlisted_pipelines_never_reach_search_text_or_keys(hs):
     c, fake, h = hs
     got, _ = round_(c, h)
     assert "deal:1006" not in {ch.key for ch in got}
-    assert all(f["values"] == ["default"] for b in fake.searches
-               for f in b["filterGroups"][0]["filters"] if f["operator"] == "IN"
-               and f["propertyName"] == "pipeline")
+    assert all(
+        f["values"] == ["default"]
+        for b in fake.searches
+        for f in b["filterGroups"][0]["filters"]
+        if f["operator"] == "IN" and f["propertyName"] == "pipeline"
+    )
     assert c.text(h, "deal:1006") is None and c.keys(h, "deal:1006") == []
     assert c.text(h, "note:3003") is None and c.keys(h, "note:3003") == []
 
 
 # ---- who may read --------------------------------------------------------------------------------
+
 
 def test_the_owner_and_super_admins_read_and_nobody_else(hs):
     c, _, h = hs
@@ -429,13 +511,17 @@ def test_a_gone_or_odd_scope_is_not_found(hs):
 
 # ---- changes and text ----------------------------------------------------------------------------
 
+
 def test_the_first_round_emits_the_mirrorable_records_and_nothing_else(hs):
     c, fake, h = hs
     got, cursor = round_(c, h)
     assert {ch.key for ch in got if ch.key.startswith(("deal", "ticket"))} == MIRRORED - {
-        "note:3001", "note:3004"}
-    assert {ch.key for ch in got if ch.key.startswith("note")} == {f"note:{n}" for n in range(
-        3001, 3005)}  # all notes are searched: text() then refuses the unmirrored ones
+        "note:3001",
+        "note:3004",
+    }
+    assert {ch.key for ch in got if ch.key.startswith("note")} == {
+        f"note:{n}" for n in range(3001, 3005)
+    }  # all notes are searched: text() then refuses the unmirrored ones
     assert all(ch.scope == ch.key and not ch.deleted for ch in got)
     state = json.loads(cursor)
     assert state["i"] == 0 and state["s"] is None
@@ -460,16 +546,26 @@ def test_a_search_cap_restarts_at_the_newest_time_without_losing_or_doubling(fak
     fake.search_cap = 6
     fake.page_cap = 2
     for n in range(1010, 1016):  # more default-pipeline deals than the cap reaches
-        fake.recs["deals"].append({"id": str(n), "properties": {
-            "dealname": f"d{n}", "pipeline": "default", "hubspot_owner_id": "101",
-            "hs_lastmodifieddate": f"2026-12-08T10:{n - 960}:00.000Z"}})
-    fake.recs["deals"][-1]["properties"]["hs_lastmodifieddate"] = \
-        fake.recs["deals"][-2]["properties"]["hs_lastmodifieddate"]  # a tie at the boundary
+        fake.recs["deals"].append(
+            {
+                "id": str(n),
+                "properties": {
+                    "dealname": f"d{n}",
+                    "pipeline": "default",
+                    "hubspot_owner_id": "101",
+                    "hs_lastmodifieddate": f"2026-12-08T10:{n - 960}:00.000Z",
+                },
+            }
+        )
+    fake.recs["deals"][-1]["properties"]["hs_lastmodifieddate"] = fake.recs["deals"][-2][
+        "properties"
+    ]["hs_lastmodifieddate"]  # a tie at the boundary
     c, h = started(fake, objects=["deals"], pipelines={"deals": ["default"]})
     got, _ = round_(c, h, limit=2)
     keys = [ch.key for ch in got]
-    want = {f"deal:{r['id']}" for r in fake.recs["deals"]
-            if r["properties"]["pipeline"] == "default"}
+    want = {
+        f"deal:{r['id']}" for r in fake.recs["deals"] if r["properties"]["pipeline"] == "default"
+    }
     assert len(keys) == len(set(keys)) and set(keys) == want and len(want) == 12
     assert len(fake.searches) > 6  # it did restart
 
@@ -562,15 +658,21 @@ def test_keys_are_the_scope_itself_while_it_is_mirrored(hs):
 def test_identities_are_the_users_with_their_emails(hs):
     c, _, h = hs
     assert sorted(c.identities(h)) == [
-        (ALICE, "email", "alice@acme.example"), (BOB, "email", "bob@acme.example"),
-        (CAROL, "email", "carol@acme.example"), (DAVE, "email", "dave@acme.example"),
-        (ERIN, "email", "erin@acme.example")]
+        (ALICE, "email", "alice@acme.example"),
+        (BOB, "email", "bob@acme.example"),
+        (CAROL, "email", "carol@acme.example"),
+        (DAVE, "email", "dave@acme.example"),
+        (ERIN, "email", "erin@acme.example"),
+    ]
 
 
 # ---- auth and errors -----------------------------------------------------------------------------
 
-@pytest.mark.parametrize("secret", [b"", b"short", b"pat-na1-" + b"x" * 300, "paté-" .encode(),
-                                    b"pat na1 0123456789abcdef0123"])
+
+@pytest.mark.parametrize(
+    "secret",
+    [b"", b"short", b"pat-na1-" + b"x" * 300, "paté-".encode(), b"pat na1 0123456789abcdef0123"],
+)
 def test_a_credential_that_is_not_a_token_is_refused_before_any_request(fake, secret):
     c, h = HubSpot(cfg()), http_for(fake)
     with pytest.raises(Denied) as e:
@@ -601,6 +703,7 @@ def test_a_401_is_denied_and_a_429_is_a_rate_limit_for_the_framework(hs):
 
 # ---- end to end through the sync job -------------------------------------------------------------
 
+
 class World:
     """`conn_sync.sync_all` with the fake HubSpot as `fetch`, a fake clock and a fake credential."""
 
@@ -609,12 +712,14 @@ class World:
         self.fake = fake or FakeHubSpot()
         self.team = store or Store(root)
         self.team.connectors_add(
-            CID, "hubspot", conn.check_config("hubspot", {**CFG, **(cfg_ or {})}), ["*"], "t")
+            CID, "hubspot", conn.check_config("hubspot", {**CFG, **(cfg_ or {})}), ["*"], "t"
+        )
         credstore.put(conn.cred_name(CID), TOKEN.encode())
 
     def sync(self):
-        return conn_sync.sync_all(self.root, clock=self.clock, rng=lambda: 1.0,
-                                  fetch=self.fake).get(CID)
+        return conn_sync.sync_all(
+            self.root, clock=self.clock, rng=lambda: 1.0, fetch=self.fake
+        ).get(CID)
 
     def reader(self):
         return ConnStore.reader(self.root, CID, "hubspot", self.clock)
@@ -622,8 +727,11 @@ class World:
     def visible(self, uid):
         s = self.reader()
         try:
-            return {s.key_of(h["iid"]) for w in WORDS
-                    for h in s.search({u(uid)}, w, stale_after=timedelta(hours=1), limit=200)}
+            return {
+                s.key_of(h["iid"])
+                for w in WORDS
+                for h in s.search({u(uid)}, w, stale_after=timedelta(hours=1), limit=200)
+            }
         finally:
             s.close()
 
@@ -745,9 +853,14 @@ def test_no_secret_and_no_upstream_text_reaches_a_file_a_log_or_the_audit_chain(
     world.fake.status.clear()
     world.clock.advance(minutes=11)
     logs = caplog.text + repr(r) + repr(r2) + repr(world.sync())
-    blobs = b"".join(p.read_bytes() for p in Path(world.root).rglob("*")
-                     if p.is_file() and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
-                     and "-wal" not in p.name and "-shm" not in p.name)
+    blobs = b"".join(
+        p.read_bytes()
+        for p in Path(world.root).rglob("*")
+        if p.is_file()
+        and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
+        and "-wal" not in p.name
+        and "-shm" not in p.name
+    )
     for secret in (TOKEN, LEAK):
         assert secret.encode() not in blobs and secret not in logs
 
@@ -759,6 +872,7 @@ def test_a_bad_credential_syncs_nothing_and_says_one_word(world):
 
 
 # ---- the member surfaces: find and read, as paired askers ----------------------------------------
+
 
 @pytest.fixture
 def gate(team_root, team_cfg, https_app, monkeypatch):
@@ -811,8 +925,14 @@ def test_a_deal_is_found_and_read_by_its_owner_only(gate):
 def test_what_hubspot_does_not_prove_is_found_by_nobody(gate):
     w, _ = gate
     for who in ("a", "b", "admin"):
-        for word in ("hiddencanary", "contactnotecanary", "unlistednotecanary",
-                     "unassignedcanary", "archivedcanary", "nouserowncanary"):
+        for word in (
+            "hiddencanary",
+            "contactnotecanary",
+            "unlistednotecanary",
+            "unassignedcanary",
+            "archivedcanary",
+            "nouserowncanary",
+        ):
             assert titles(w, who, word) == set(), (who, word)
     assert titles(w, "b", "ticketnotecanary") and not titles(w, "a", "ticketnotecanary")
     assert titles(w, "a", "notecanary") and not titles(w, "b", "notecanary")  # note 3001: deal 1001

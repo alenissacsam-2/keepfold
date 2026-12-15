@@ -22,44 +22,69 @@ GS = ["Tell Keepfold one thing about you", "Connect an AI app", "Bring in what y
 
 
 def _row(i, kind, *, source=None, body="", links=(), day="2026-11-10"):
-    return {"id": i, "kind": kind, "source": source, "body": body, "links": list(links),
-            "date": day, "updated": day}
+    return {
+        "id": i,
+        "kind": kind,
+        "source": source,
+        "body": body,
+        "links": list(links),
+        "date": day,
+        "updated": day,
+    }
 
 
 def test_signals_count_each_kind_and_the_last_30_days_double():
-    rows = [_row("c", "concept"), _row("p-old", "project", day="2025-01-01"), _row("p", "project"),
-            _row("chat", "resource", source="Claude Code", day="2025-01-01"),
-            _row("gpt", "resource", source="ChatGPT"),  # an AI chat: no signal
-            _row("cal", "resource", body="Source: Calendar · Date: 2026-11-01\n"),  # nor this
-            _row("paper", "resource"),  # saved by hand
-            _row("z", "resource",
-                 body="# Z\n\nTimeline: [[2026-11-01]] · Source: Zotero · Date: 2026-11-01\n"),
-            _row("repo", "resource", body="Source: Git · Date: 2026-11-01\n"),
-            _row("n", "note", links=["paper"]), _row("n2", "note", links=["gpt"]),
-            _row("me", "me"), _row("2026-11-10-ambient-abcd1234", "session")]
-    events = [{"kind": "grade", "day": "2026-11-12"}, {"kind": "taught", "day": "2025-01-01"},
-              {"kind": "log", "day": "2026-11-12", "payload": {"kind": "self_report"}},
-              {"kind": "log", "day": "2026-11-12", "payload": {"kind": "note"}},
-              {"kind": "open", "day": "2026-11-12", "payload": {"client": "Cursor"}},
-              {"kind": "open", "day": "2026-11-12", "payload": {"client": "claude-ai"}},
-              {"kind": "open", "day": "2026-11-12", "payload": {"client": 3}},
-              {"kind": "open", "day": "2026-11-12", "payload": "x"}, {"kind": "close"}]
+    rows = [
+        _row("c", "concept"),
+        _row("p-old", "project", day="2025-01-01"),
+        _row("p", "project"),
+        _row("chat", "resource", source="Claude Code", day="2025-01-01"),
+        _row("gpt", "resource", source="ChatGPT"),  # an AI chat: no signal
+        _row("cal", "resource", body="Source: Calendar · Date: 2026-11-01\n"),  # nor this
+        _row("paper", "resource"),  # saved by hand
+        _row(
+            "z",
+            "resource",
+            body="# Z\n\nTimeline: [[2026-11-01]] · Source: Zotero · Date: 2026-11-01\n",
+        ),
+        _row("repo", "resource", body="Source: Git · Date: 2026-11-01\n"),
+        _row("n", "note", links=["paper"]),
+        _row("n2", "note", links=["gpt"]),
+        _row("me", "me"),
+        _row("2026-11-10-ambient-abcd1234", "session"),
+    ]
+    events = [
+        {"kind": "grade", "day": "2026-11-12"},
+        {"kind": "taught", "day": "2025-01-01"},
+        {"kind": "log", "day": "2026-11-12", "payload": {"kind": "self_report"}},
+        {"kind": "log", "day": "2026-11-12", "payload": {"kind": "note"}},
+        {"kind": "open", "day": "2026-11-12", "payload": {"client": "Cursor"}},
+        {"kind": "open", "day": "2026-11-12", "payload": {"client": "claude-ai"}},
+        {"kind": "open", "day": "2026-11-12", "payload": {"client": 3}},
+        {"kind": "open", "day": "2026-11-12", "payload": "x"},
+        {"kind": "close"},
+    ]
     assert dashboard.signals(rows, events, "2026-11-13", True) == {
-        "study": 2 + 2 + 1 + 2, "build": 1 + 2 + 1 + 2 + 2, "research": 2 + 2 + 2}
+        "study": 2 + 2 + 1 + 2,
+        "build": 1 + 2 + 1 + 2 + 2,
+        "research": 2 + 2 + 2,
+    }
     assert dashboard.signals(rows, events, "2026-11-13", False)["study"] == 0
-    assert dashboard.signals([], [], "2026-11-13", True) == dict.fromkeys(
-        dashboard.HOME_GROUPS, 0)
+    assert dashboard.signals([], [], "2026-11-13", True) == dict.fromkeys(dashboard.HOME_GROUPS, 0)
 
 
 def test_get_started_is_for_a_vault_with_under_10_pages_of_its_own():
     known = {"total": {"live": 0}}
-    rows = [_row(f"me-{i}", "me") for i in range(9)] + [_row("2026-11-10-ambient-abcd1234",
-                                                              "session")]
+    rows = [_row(f"me-{i}", "me") for i in range(9)] + [
+        _row("2026-11-10-ambient-abcd1234", "session")
+    ]
     rows += [_row(f"n{i}", "note") for i in range(9)]
     assert dashboard.get_started(rows, known) == {"fact": False, "imported": False}
     imported = _row("c", "resource", body="Source: Notes · Date: 2026-11-01\n")
     assert dashboard.get_started(rows[:-1] + [imported], {"total": {"live": 2}}) == {
-        "fact": True, "imported": True}
+        "fact": True,
+        "imported": True,
+    }
     assert dashboard.get_started(rows + [_row("n9", "note")], known) is None
 
 
@@ -68,6 +93,7 @@ def test_signals_cost_under_10_ms_on_5k_notes(tmp_path, capsys):
     from test_home import _big
 
     from keepfold.events import EventLog
+
     root = tmp_path / "big"
     _big(root)
     v = Vault(root)
@@ -82,8 +108,10 @@ def test_signals_cost_under_10_ms_on_5k_notes(tmp_path, capsys):
         if took[-1] < 10:
             break
     with capsys.disabled():
-        print(f"\nsignals + get_started on {len(pages)} pages, {len(events)} events: "
-              f"{min(took):.1f} ms (best of {len(took)})")
+        print(
+            f"\nsignals + get_started on {len(pages)} pages, {len(events)} events: "
+            f"{min(took):.1f} ms (best of {len(took)})"
+        )
     # ~6 ms on the lead's laptop (a pure fold); a scan of every body would cost 20 ms or more
     assert min(took) < 10
 
@@ -100,30 +128,64 @@ def _builder(tmp_path) -> Path:
     concept, track or grade. 12 pages of its own, so no Get started."""
     root = _vault(tmp_path, "builder")
     for i in range(4):
-        _note(root, "projects", f"proj-{i}", {"kind": "project", "title": f"Project {i}",
-                                              "status": "active"})
+        _note(
+            root,
+            "projects",
+            f"proj-{i}",
+            {"kind": "project", "title": f"Project {i}", "status": "active"},
+        )
     for i in range(3):
-        _note(root, "decisions", f"dec-{i}", {"kind": "decision", "title": f"Use tool {i}",
-                                              "status": "accepted", "date": f"2026-11-0{i + 1}"})
-    _note(root, "loops", "loop-0", {"kind": "loop", "title": "Ship the parser",
-                                    "loop_type": "commitment", "status": "open"})
+        _note(
+            root,
+            "decisions",
+            f"dec-{i}",
+            {
+                "kind": "decision",
+                "title": f"Use tool {i}",
+                "status": "accepted",
+                "date": f"2026-11-0{i + 1}",
+            },
+        )
+    _note(
+        root,
+        "loops",
+        "loop-0",
+        {"kind": "loop", "title": "Ship the parser", "loop_type": "commitment", "status": "open"},
+    )
     for i in range(2):
-        _note(root, "resources", f"code-chat-{i}", {"kind": "resource", "title": f"Chat {i}"},
-              f"# Chat {i}\n\nTimeline: [[2026-11-0{i + 1}]] · Source: Claude Code · "
-              f"Date: 2026-11-0{i + 1}\n")
+        _note(
+            root,
+            "resources",
+            f"code-chat-{i}",
+            {"kind": "resource", "title": f"Chat {i}"},
+            f"# Chat {i}\n\nTimeline: [[2026-11-0{i + 1}]] · Source: Claude Code · "
+            f"Date: 2026-11-0{i + 1}\n",
+        )
     for i in range(2):
-        _note(root, "resources", f"link-{i}", {"kind": "resource", "title": f"Saved link {i}",
-                                               "summary": f"A post worth keeping {i}"})
+        _note(
+            root,
+            "resources",
+            f"link-{i}",
+            {
+                "kind": "resource",
+                "title": f"Saved link {i}",
+                "summary": f"A post worth keeping {i}",
+            },
+        )
     return root
 
 
 def _researcher(tmp_path) -> Path:
     root = _vault(tmp_path, "researcher")
     for i in range(4):
-        _note(root, "resources", f"paper-{i}", {"kind": "resource", "title": f"Paper {i}"},
-              f"Source: Zotero · Date: 2026-11-0{i + 1}\n\nJournal article.\n")
-    _note(root, "notes", "reading", {"kind": "note", "title": "Reading notes"},
-          "On [[paper-0]].\n")
+        _note(
+            root,
+            "resources",
+            f"paper-{i}",
+            {"kind": "resource", "title": f"Paper {i}"},
+            f"Source: Zotero · Date: 2026-11-0{i + 1}\n\nJournal article.\n",
+        )
+    _note(root, "notes", "reading", {"kind": "note", "title": "Reading notes"}, "On [[paper-0]].\n")
     _note(root, "projects", "thesis", {"kind": "project", "title": "Thesis"})
     return root
 
@@ -166,18 +228,30 @@ def test_pin_layout_is_kept_in_the_config(builder_app):
     app = builder_app
     taint.write_config({"app": {"notify": {"exams": False}}})
     for token in (False, "wrong"):
-        assert call(app, "POST", "/api/home/layout", {"order": ["build"]},
-                    token=token)[0] in (401, 403)
-    for bad in ({}, {"order": ["build", "fun"]}, {"order": ["build", "build"]},
-                {"order": "build"}, {"order": []}, {"first_run_hidden": False}, {"pin": True}):
+        assert call(app, "POST", "/api/home/layout", {"order": ["build"]}, token=token)[0] in (
+            401,
+            403,
+        )
+    for bad in (
+        {},
+        {"order": ["build", "fun"]},
+        {"order": ["build", "build"]},
+        {"order": "build"},
+        {"order": []},
+        {"first_run_hidden": False},
+        {"pin": True},
+    ):
         code, out, _, _ = call(app, "POST", "/api/home/layout", bad)
         assert code == 400 and out["error"], bad
     assert taint.config()["app"] == {"notify": {"exams": False}}
-    code, out, _, _ = call(app, "POST", "/api/home/layout",
-                           {"order": ["research", "build", "study"]})
+    code, out, _, _ = call(
+        app, "POST", "/api/home/layout", {"order": ["research", "build", "study"]}
+    )
     assert code == 200 and out["home_layout"] == ["research", "build", "study"]
-    assert taint.config()["app"] == {"notify": {"exams": False},
-                                     "home_layout": ["research", "build", "study"]}
+    assert taint.config()["app"] == {
+        "notify": {"exams": False},
+        "home_layout": ["research", "build", "study"],
+    }
     home = call(app, "GET", "/api/home")[1]
     assert home["home_layout"] == ["research", "build", "study"]
     assert home["first_run_hidden"] is False and "connected" not in home  # not a new vault
@@ -205,13 +279,20 @@ def test_get_started_ticks_from_the_vault_and_hides_for_good(tmp_path, monkeypat
             code, out, _, _ = call(app, "POST", "/api/home/fact", bad)
             assert code == 400 and out["error"], bad
         assert call(app, "POST", "/api/home/fact", {"text": "x"}, token=False)[0] in (401, 403)
-        code, out, _, _ = call(app, "POST", "/api/home/fact",
-                               {"text": "I work night shifts as a nurse"})
+        code, out, _, _ = call(
+            app, "POST", "/api/home/fact", {"text": "I work night shifts as a nurse"}
+        )
         assert code == 200 and out["saved"], out
         assert "I work night shifts as a nurse" in (root / "me" / "profile.md").read_text(
-            encoding="utf-8")
-        _note(root, "resources", "chat-1", {"kind": "resource", "title": "A chat"},
-              "Timeline: [[2026-11-01]] · Source: ChatGPT · Date: 2026-11-01\n")
+            encoding="utf-8"
+        )
+        _note(
+            root,
+            "resources",
+            "chat-1",
+            {"kind": "resource", "title": "A chat"},
+            "Timeline: [[2026-11-01]] · Source: ChatGPT · Date: 2026-11-01\n",
+        )
         monkeypatch.setattr(targets, "describe", lambda base: [{"connected": True}])
         status.forget()
         home = call(app, "GET", "/api/home")[1]
@@ -231,8 +312,10 @@ def test_get_started_ticks_from_the_vault_and_hides_for_good(tmp_path, monkeypat
 
 def _quiet(monkeypatch):
     """Nothing real runs or answers: no LLM runner, no AI app found, no browser opened."""
+
     def no_runner(*a, **k):
         raise OSError("no runner in tests")
+
     monkeypatch.setattr(localllm, "_request", no_runner)
     monkeypatch.setattr(localllm, "_lms_exe", lambda cfg: None)
     monkeypatch.setattr(server, "_open", lambda url: None)

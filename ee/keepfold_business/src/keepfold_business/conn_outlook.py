@@ -80,6 +80,7 @@ MSG_FIELDS = "id,subject,body,from,receivedDateTime,sentDateTime,webLink,isDraft
 
 # ---- config --------------------------------------------------------------------------------------
 
+
 def _id(v, what: str) -> str:
     if not isinstance(v, str) or not conn_graph.GUID_RE.fullmatch(v):
         raise ValueError(f"{what} must be an Entra object id")
@@ -91,11 +92,14 @@ def check(rest: dict) -> dict:
     mailboxes as `{"id", "readers_group"}` (one without `readers_group` is refused)."""
     if set(rest) - OWN:
         raise ValueError("unknown setting")
-    out = conn_graph.check({k: v for k, v in rest.items() if k not in ("mailboxes",
-                                                                       "rbac_confirmed")})
+    out = conn_graph.check(
+        {k: v for k, v in rest.items() if k not in ("mailboxes", "rbac_confirmed")}
+    )
     if rest.get("rbac_confirmed") is not True:
-        raise ValueError("rbac_confirmed must be true: the app's Mail.Read has to be scoped to "
-                         "these mailboxes with RBAC for Applications in Exchange")
+        raise ValueError(
+            "rbac_confirmed must be true: the app's Mail.Read has to be scoped to "
+            "these mailboxes with RBAC for Applications in Exchange"
+        )
     out["rbac_confirmed"] = True
     boxes = rest.get("mailboxes")
     if not isinstance(boxes, list) or not 1 <= len(boxes) <= MAX_BOXES:
@@ -107,8 +111,10 @@ def check(rest: dict) -> dict:
                 raise ValueError("a shared mailbox needs readers_group")
             if set(b) != {"id", "readers_group"}:
                 raise ValueError("a shared mailbox is {id, readers_group}")
-            entry: object = {"id": _id(b["id"], "a mailbox id"),
-                             "readers_group": _id(b["readers_group"], "readers_group")}
+            entry: object = {
+                "id": _id(b["id"], "a mailbox id"),
+                "readers_group": _id(b["readers_group"], "readers_group"),
+            }
             oid = entry["id"]  # type: ignore[index]
         else:
             entry = oid = _id(b, "a mailbox id")
@@ -123,6 +129,7 @@ def make(cfg: dict) -> Outlook:
 
 
 # ---- keys, small parsers -------------------------------------------------------------------------
+
 
 def scope_of(oid: str) -> str:
     return f"mbox:{oid}"
@@ -204,12 +211,17 @@ def _cursor(raw) -> dict:
 
     def s(k):
         return d[k] if isinstance(d.get(k), str) else ""
-    return {"t": {k: v for k, v in d["t"].items() if isinstance(k, str) and isinstance(v, str)}
-            if isinstance(d.get("t"), dict) else {},
-            "d": [x for x in d["d"] if isinstance(x, str)] if isinstance(d.get("d"), list) else [],
-            "c": s("c"), "u": s("u"),
-            "o": d["o"] if isinstance(d.get("o"), int) and d["o"] >= 0 else 0,
-            "f": 1 if d.get("f") == 1 else 0}
+
+    return {
+        "t": {k: v for k, v in d["t"].items() if isinstance(k, str) and isinstance(v, str)}
+        if isinstance(d.get("t"), dict)
+        else {},
+        "d": [x for x in d["d"] if isinstance(x, str)] if isinstance(d.get("d"), list) else [],
+        "c": s("c"),
+        "u": s("u"),
+        "o": d["o"] if isinstance(d.get("o"), int) and d["o"] >= 0 else 0,
+        "f": 1 if d.get("f") == 1 else 0,
+    }
 
 
 def _dump(st: dict) -> str:
@@ -217,6 +229,7 @@ def _dump(st: dict) -> str:
 
 
 # ---- the connector -------------------------------------------------------------------------------
+
 
 class Outlook:
     kind = "outlook"
@@ -226,8 +239,11 @@ class Outlook:
         self.g = Graph(cfg)
         # mailbox id -> the readers group of a shared mailbox, None for a user mailbox
         self.boxes: dict[str, str | None] = {
-            (b["id"] if isinstance(b, dict) else b): (b["readers_group"] if isinstance(b, dict)
-                                                      else None) for b in cfg["mailboxes"]}
+            (b["id"] if isinstance(b, dict) else b): (
+                b["readers_group"] if isinstance(b, dict) else None
+            )
+            for b in cfg["mailboxes"]
+        }
         self.max_age = cfg.get("max_age_days")
         self._users: dict[str, dict] = {}  # this turn's mailbox owners
         self._pg: tuple[str, list, str | None, str | None] | None = None  # the last delta page
@@ -249,8 +265,9 @@ class Outlook:
     def _user(self, http, oid: str) -> dict:
         """The mailbox's own user object, once per turn. A 404 is the framework's "gone"."""
         if oid not in self._users:
-            d = _obj(self.g.get(http, f"{self.g.base}/users/{oid}"
-                                      "?$select=id,userType,accountEnabled")[2])
+            d = _obj(
+                self.g.get(http, f"{self.g.base}/users/{oid}?$select=id,userType,accountEnabled")[2]
+            )
             if conn_graph._ok_id(d.get("id")) != oid:
                 raise SyncError("bad_answer")
             self._users[oid] = d
@@ -304,15 +321,17 @@ class Outlook:
         q = "$select=id,receivedDateTime,sentDateTime"
         if self.max_age:
             since = (conn_graph._utcnow() - timedelta(days=self.max_age)).strftime(
-                "%Y-%m-%dT%H:%M:%SZ")
+                "%Y-%m-%dT%H:%M:%SZ"
+            )
             q += "&$filter=" + quote(f"receivedDateTime ge {since}")
         return f"{self._base(unit)}?{q}"
 
     def _page(self, http, url: str):
         if self._pg and self._pg[0] == url:
             return self._pg[1:]
-        d = _obj(self.g.get(http, url, headers={
-            "Prefer": f"{PREFER}, odata.maxpagesize={PAGE_SIZE}"})[2])
+        d = _obj(
+            self.g.get(http, url, headers={"Prefer": f"{PREFER}, odata.maxpagesize={PAGE_SIZE}"})[2]
+        )
         rows = d.get("value")
         if not isinstance(rows, list) or not all(isinstance(x, dict) for x in rows):
             raise SyncError("bad_answer")
@@ -373,7 +392,7 @@ class Outlook:
                 st["t"].pop(cur, None)
                 st["u"], st["o"], st["f"] = self._start(cur), 0, 1
             return [], _dump(st), True
-        oid, chunk = cur.split("/")[0], rows[st["o"]:st["o"] + limit]
+        oid, chunk = cur.split("/")[0], rows[st["o"] : st["o"] + limit]
         out = [ch for it in chunk if (ch := self._change(oid, it))]
         st["o"] += len(chunk)
         if st["o"] >= len(rows):
@@ -394,8 +413,9 @@ class Outlook:
             return None
         if "@removed" in it:  # a delete, or a move out of the folder
             return conn.Change(key, "", deleted=True)
-        return conn.Change(key, scope_of(oid), updated=_stamp(
-            it.get("receivedDateTime") or it.get("sentDateTime")))
+        return conn.Change(
+            key, scope_of(oid), updated=_stamp(it.get("receivedDateTime") or it.get("sentDateTime"))
+        )
 
     # -- one message
 
@@ -404,8 +424,9 @@ class Outlook:
         if parsed is None or parsed[0] not in self.boxes:
             return None
         oid, mid = parsed
-        d = _obj(self._get(http, f"{self.g.base}/users/{oid}/messages/{mid}"
-                                 f"?$select={MSG_FIELDS}")[2])  # a 404 is the framework's "gone"
+        d = _obj(
+            self._get(http, f"{self.g.base}/users/{oid}/messages/{mid}?$select={MSG_FIELDS}")[2]
+        )  # a 404 is the framework's "gone"
         if d.get("isDraft") is not False:  # a draft, or a shape we do not know
             return None
         body = d.get("body") if isinstance(d.get("body"), dict) else {}
@@ -413,9 +434,17 @@ class Outlook:
         text = raw if body.get("contentType") == "text" else _html_text(raw)
         who = (d.get("from") or {}).get("emailAddress") if isinstance(d.get("from"), dict) else None
         who = who if isinstance(who, dict) else {}
-        return conn.ItemText(key, scope_of(oid), "mail", d.get("subject"), text, d.get("webLink"),
-                             who.get("name") or who.get("address"), "external",
-                             _stamp(d.get("receivedDateTime") or d.get("sentDateTime")))
+        return conn.ItemText(
+            key,
+            scope_of(oid),
+            "mail",
+            d.get("subject"),
+            text,
+            d.get("webLink"),
+            who.get("name") or who.get("address"),
+            "external",
+            _stamp(d.get("receivedDateTime") or d.get("sentDateTime")),
+        )
 
     # -- reconcile listing
 

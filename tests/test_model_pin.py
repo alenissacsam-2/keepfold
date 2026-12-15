@@ -1,4 +1,5 @@
 """G11: the search model download is pinned by revision and sha256; no network, tiny files."""
+
 import hashlib
 import json
 
@@ -15,8 +16,11 @@ def pinned(tmp_path, monkeypatch):
     """The fast preset pinned to two tiny files; a fake downloader writes them."""
     monkeypatch.setattr(semantic, "models_dir", lambda: tmp_path / "models")
     good = {"a.bin": b"alpha", "b.json": b"{}"}
-    spec = dict(semantic.PRESETS["fast"], revision="r" * 40,
-                sha256={k: hashlib.sha256(v).hexdigest() for k, v in good.items()})
+    spec = dict(
+        semantic.PRESETS["fast"],
+        revision="r" * 40,
+        sha256={k: hashlib.sha256(v).hexdigest() for k, v in good.items()},
+    )
     monkeypatch.setitem(semantic.PRESETS, "fast", spec)
     snap = tmp_path / "models" / semantic._folder(spec["hf"]) / "snapshots" / spec["revision"]
     state = {"data": dict(good)}
@@ -26,6 +30,7 @@ def pinned(tmp_path, monkeypatch):
         snap.mkdir(parents=True, exist_ok=True)
         for k, v in state["data"].items():
             (snap / k).write_bytes(v)
+
     monkeypatch.setattr(semantic, "_snapshot", fetch)
     monkeypatch.setattr(semantic, "_text_embedding", lambda download=False, threads=None: object())
     monkeypatch.setattr(semantic, "load_embedder", lambda download=False: object())

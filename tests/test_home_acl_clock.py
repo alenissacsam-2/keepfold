@@ -59,8 +59,13 @@ def log(tmp_path, home):
 
 
 def grade(log, when, verdict="correct"):
-    return log.append(session="cli", kind="grade", source="tutor", now=when,
-                      fields={"object": "concept:two-pointers", "verdict": verdict})
+    return log.append(
+        session="cli",
+        kind="grade",
+        source="tutor",
+        now=when,
+        fields={"object": "concept:two-pointers", "verdict": verdict},
+    )
 
 
 def test_clock_row_ok_without_events_and_with_recent_ones(log):

@@ -58,7 +58,7 @@ def user_turns(body: str) -> list[str] | None:
         if ln.startswith(ME):
             if cur is not None:
                 return None
-            cur = [ln[len(ME):]]
+            cur = [ln[len(ME) :]]
         elif ln.startswith(them):
             if cur is not None:
                 out.append("\n".join(cur).strip())
@@ -88,10 +88,12 @@ def fold(events) -> tuple[set[str], set[str], dict[str, str]]:
 
 # R72: kind-keyed memos. `fold` reads `harvested` log events and the voids that name them; a
 # touch or chat turn leaves the key alone. `quiet` is `fold`'s weights, so it has the same key.
-FOLD_SPEC = foldcache.Spec("harvest.fold", ("keepfold.harvest",),
-                           frozenset({"log:harvested", "void"}), "none", False)
-QUIET_SPEC = foldcache.Spec("harvest.quiet", ("keepfold.harvest",),
-                            frozenset({"log:harvested", "void"}), "none", False)
+FOLD_SPEC = foldcache.Spec(
+    "harvest.fold", ("keepfold.harvest",), frozenset({"log:harvested", "void"}), "none", False
+)
+QUIET_SPEC = foldcache.Spec(
+    "harvest.quiet", ("keepfold.harvest",), frozenset({"log:harvested", "void"}), "none", False
+)
 
 
 def _weights(evs, ctx) -> dict[str, float]:  # the body of `quiet` below, without its memo
@@ -113,7 +115,7 @@ def cached_quiet(view, ctx=None) -> dict[str, float]:
     return dict(foldcache.get(view, QUIET_SPEC, ctx))
 
 
-_QUIET: list = [None] # D12 B3: (log view signature, quiet's weights) of the last view folded
+_QUIET: list = [None]  # D12 B3: (log view signature, quiet's weights) of the last view folded
 
 
 def quiet(events) -> dict[str, float]:
@@ -145,8 +147,12 @@ def _hub_sims(index, t, hv) -> tuple[list[str], list[str], np.ndarray]:
 
 def private_hub(vault, id: str, notes) -> bool:
     """True for a topic hub on disk that the index leaves out: a private one (review r4 L3)."""
-    if id in notes or not isinstance(id, str) or not ID_RE.fullmatch(id) \
-            or not vault.path_for("note", id).is_file():
+    if (
+        id in notes
+        or not isinstance(id, str)
+        or not ID_RE.fullmatch(id)
+        or not vault.path_for("note", id).is_file()
+    ):
         return False
     try:
         n = vault.read("note", id)
@@ -170,8 +176,10 @@ def queue(index, t, stack, done, skipped, within: str | None = None) -> list[dic
         if i in done or not is_chat(n):
             continue
         line = topics.TOP_RE.search(n["body"])
-        if line and any(private.setdefault(h, private_hub(index.vault, h, index._notes))
-                        for h in link_targets(line.group(0))):
+        if line and any(
+            private.setdefault(h, private_hub(index.vault, h, index._notes))
+            for h in link_targets(line.group(0))
+        ):
             continue
         home = next(iter(topics.page_hubs(n, t.parent)), None)
         path = t.path(home) if home else []
@@ -183,14 +191,26 @@ def queue(index, t, stack, done, skipped, within: str | None = None) -> list[dic
     for u, rows in units.items():
         rows.sort(reverse=True)
         s = sims[row[u]] if u in row else np.zeros(0)
-        top = [(cids[j], float(s[j])) for j in np.argsort(-s, kind="stable")[:CONCEPTS_MAX]
-               if s[j] >= CONCEPT_COS]
-        out.append({"unit": u, "chats": [i for _, i in rows], "newest": rows[0][0],
-                    "score": float(s.max()) if len(s) else 0.0, "concepts": top})
+        top = [
+            (cids[j], float(s[j]))
+            for j in np.argsort(-s, kind="stable")[:CONCEPTS_MAX]
+            if s[j] >= CONCEPT_COS
+        ]
+        out.append(
+            {
+                "unit": u,
+                "chats": [i for _, i in rows],
+                "newest": rows[0][0],
+                "score": float(s.max()) if len(s) else 0.0,
+                "concepts": top,
+            }
+        )
     month = [x for x in out if x["unit"].startswith("month:")]
-    return (sorted((x for x in out if x not in month), reverse=True,
-                   key=lambda x: (round(x["score"], 2), x["newest"], x["unit"]))
-            + sorted(month, key=lambda x: x["unit"], reverse=True))
+    return sorted(
+        (x for x in out if x not in month),
+        reverse=True,
+        key=lambda x: (round(x["score"], 2), x["newest"], x["unit"]),
+    ) + sorted(month, key=lambda x: x["unit"], reverse=True)
 
 
 def _norm_turns(body: str) -> set[str] | None:
@@ -206,16 +226,31 @@ def dupes(index, hv, ids) -> dict[str, str]:
     info, size = {}, {}
     for i in ids:  # one read of each body (a lazy row fetches it per read)
         body = notes[i]["body"]
-        info[i] = (topics.page_date(i, notes[i]["fields"], body), topics.page_source(body),
-                   _norm_turns(body))
+        info[i] = (
+            topics.page_date(i, notes[i]["fields"], body),
+            topics.page_source(body),
+            _norm_turns(body),
+        )
         size[i] = len(body)
     out: dict[str, str] = {}
     keepers: list[str] = []
     for i in sorted(ids, key=lambda i: (-size[i], i)):
         day, app, turns = info[i]
-        k = next((k for k in keepers if day and turns is not None and info[k][:2] == (day, app)
-                  and info[k][2] is not None and turns <= info[k][2] and i in hv and k in hv
-                  and float(hv[i] @ hv[k]) >= DUPE_COS), None)
+        k = next(
+            (
+                k
+                for k in keepers
+                if day
+                and turns is not None
+                and info[k][:2] == (day, app)
+                and info[k][2] is not None
+                and turns <= info[k][2]
+                and i in hv
+                and k in hv
+                and float(hv[i] @ hv[k]) >= DUPE_COS
+            ),
+            None,
+        )
         if k is None:
             keepers.append(i)
         else:
@@ -225,7 +260,7 @@ def dupes(index, hv, ids) -> dict[str, str]:
 
 def _line(turn: str) -> str:
     s = "Me: " + " ".join(chats.redact(turn).split())
-    return s if len(s) <= chats.LINE_CHARS else s[:chats.LINE_CHARS - 1] + "…"
+    return s if len(s) <= chats.LINE_CHARS else s[: chats.LINE_CHARS - 1] + "…"
 
 
 def _block(index, i: str, n: int, copies: list[str]) -> tuple[str, dict]:
@@ -251,8 +286,9 @@ def _know(index, h: str) -> str:
     return _wrap(f"know:{h}", text[-KNOW_CHARS:]) if text else ""
 
 
-def bundle(index, t, stack, done, skipped, within: str | None = None,
-           stamp: str = "") -> dict | None:
+def bundle(
+    index, t, stack, done, skipped, within: str | None = None, stamp: str = ""
+) -> dict | None:
     """The next bundle, or None when nothing is left: whole units in queue order while their
     text fits chats.PART_CHARS and CHATS_MAX ids; a first unit too big alone is cut by date
     and the rest comes next time. Returns {bundle, hubs [{id, title, path, know, concepts}],
@@ -285,21 +321,34 @@ def bundle(index, t, stack, done, skipped, within: str | None = None,
         size += need
         count += ids
         if not month:
-            hubs.append({"id": h, "title": plain(t.title[h], 80),
-                         "path": plain(_path(t, h), 200),
-                         "know": _know(index, h),
-                         "concepts": [{"id": c, "title": plain(index._notes[c]["title"], 80),
-                                       "state": GLYPHS[index._state(c)]}
-                                      for c, _ in u["concepts"]]})
+            hubs.append(
+                {
+                    "id": h,
+                    "title": plain(t.title[h], 80),
+                    "path": plain(_path(t, h), 200),
+                    "know": _know(index, h),
+                    "concepts": [
+                        {
+                            "id": c,
+                            "title": plain(index._notes[c]["title"], 80),
+                            "state": GLYPHS[index._state(c)],
+                        }
+                        for c, _ in u["concepts"]
+                    ],
+                }
+            )
         if len(blocks) < len(u["chats"]) - len(folded):
             break  # a paged unit fills the bundle
     ids = [i for r in rows for i in (r["id"], *r["dupes"])]
     left = sum(len(u["chats"]) for u in units)
     total = sum(1 for _, n in index.iter_notes(("resource",)) if is_chat(n))
-    return {"bundle": hashlib.sha256(f"{stamp}|{' '.join(ids)}".encode()).hexdigest()[:16],
-            "hubs": hubs, "chats": rows, "text": _wrap("harvest", "\n".join(text)),
-            "progress": {"chats": total, "harvested": len(done & set(index._notes)),
-                         "left": left}}
+    return {
+        "bundle": hashlib.sha256(f"{stamp}|{' '.join(ids)}".encode()).hexdigest()[:16],
+        "hubs": hubs,
+        "chats": rows,
+        "text": _wrap("harvest", "\n".join(text)),
+        "progress": {"chats": total, "harvested": len(done & set(index._notes)), "left": left},
+    }
 
 
 def _path(t, h: str) -> str:
@@ -314,7 +363,7 @@ def _page(blocks: list, cap: int) -> list:
         n = 1 + len(r["dupes"])
         if size + len(b) + 1 > cap or ids + n > CHATS_MAX:
             if not out:
-                out.append((b[:cap - 2] + "…", r))
+                out.append((b[: cap - 2] + "…", r))
             break
         out.append((b, r))
         size, ids = size + len(b) + 1, ids + n
@@ -330,31 +379,50 @@ def status(index, t, stack, events, today: str, since: str | None = None) -> dic
     limits the event-based numbers (keep share, empty rate per app, runs)."""
     events = list(events)
     done, skipped, _ = fold(events)
-    evs = [e for e in live(events) if e.get("kind") == "log"
-           and isinstance(p := e.get("payload"), dict) and p.get("kind") == "harvested"
-           and (since is None or str(e.get("day", "")) >= since)]
+    evs = [
+        e
+        for e in live(events)
+        if e.get("kind") == "log"
+        and isinstance(p := e.get("payload"), dict)
+        and p.get("kind") == "harvested"
+        and (since is None or str(e.get("day", "")) >= since)
+    ]
     ids = {i for i, n in index.iter_notes(("resource",)) if is_chat(n)}
     concepts = {i for i, n in index._notes.items() if n["kind"] == "concept"}
     bridged = {s for s, d in index.edge_pairs() if s in t.parent and d in concepts}
-    out: dict = {"chats": len(ids), "harvested": len(done & ids), "placement": None,
-                 "hubs": len(t.parent), "bridged_hubs": len(bridged),
-                 "waiting": len(unconfirmed(index.vault, today)[0])}
+    out: dict = {
+        "chats": len(ids),
+        "harvested": len(done & ids),
+        "placement": None,
+        "hubs": len(t.parent),
+        "bridged_hubs": len(bridged),
+        "waiting": len(unconfirmed(index.vault, today)[0]),
+    }
     if stack is not None:
         units = [u for u in queue(index, t, stack, set(), skipped) if u["concepts"]]
         place = {i for u in units for i in u["chats"]}
-        out["placement"] = {"hubs": len(units), "chats": len(place),
-                            "harvested": len(place & done),
-                            "coverage": round(len(place & done) / len(place), 3) if place else 0.0,
-                            "bridged": len(bridged & {u["unit"] for u in units})}
+        out["placement"] = {
+            "hubs": len(units),
+            "chats": len(place),
+            "harvested": len(place & done),
+            "coverage": round(len(place & done) / len(place), 3) if place else 0.0,
+            "bridged": len(bridged & {u["unit"] for u in units}),
+        }
     cited = [r for r in claims.rows(index.vault) if "[[chat-" in r["text"]]
     yes, no = (sum(r["status"] == s for r in cited) for s in ("live", "not_me"))
-    out["yes_rate"] = {"yes": yes, "no": no,
-                       "rate": round(yes / (yes + no), 3) if yes + no else None}
+    out["yes_rate"] = {
+        "yes": yes,
+        "no": no,
+        "rate": round(yes / (yes + no), 3) if yes + no else None,
+    }
     cut = (dt.date.fromisoformat(today) - dt.timedelta(days=KEEP_DAYS)).isoformat()
     old = [p for e in evs if str(e.get("day", "")) <= cut for p in e["payload"].get("pages") or ()]
     kept = sum(p in index._notes for p in old)
-    out["keep"] = {"pages": len(old), "kept": kept,
-                   "share": round(kept / len(old), 3) if old else None}
+    out["keep"] = {
+        "pages": len(old),
+        "kept": kept,
+        "share": round(kept / len(old), 3) if old else None,
+    }
     apps: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     runs: dict[str, dict] = {}
     for e in evs:
@@ -364,12 +432,22 @@ def status(index, t, stack, events, today: str, since: str | None = None) -> dic
             a = apps[topics.page_source(n["body"]) if n else "?"]
             a[0] += 1
             a[1] += p.get("outcome") == "empty"
-        r = runs.setdefault(sid, {"session": sid, "day": e.get("day"), "bundles": 0, "chats": 0,
-                                  "pages": [], "undo": f"keepfold undo {sid}"})
+        r = runs.setdefault(
+            sid,
+            {
+                "session": sid,
+                "day": e.get("day"),
+                "bundles": 0,
+                "chats": 0,
+                "pages": [],
+                "undo": f"keepfold undo {sid}",
+            },
+        )
         r["bundles"] += 1
         r["chats"] += len(p.get("chats") or ())
         r["pages"] += [x for x in p.get("pages") or () if x not in r["pages"]]
-    out["empty"] = {a: {"chats": c, "empty": k, "rate": round(k / c, 3)}
-                    for a, (c, k) in sorted(apps.items())}
+    out["empty"] = {
+        a: {"chats": c, "empty": k, "rate": round(k / c, 3)} for a, (c, k) in sorted(apps.items())
+    }
     out["runs"] = list(runs.values())
     return out

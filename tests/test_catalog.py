@@ -64,8 +64,10 @@ def test_missing_catalog_is_empty(vault):
     assert Catalog.load(vault).entries == {}
 
 
-@pytest.mark.parametrize("name", ["two-pointers", "Two Pointers", "2 POINTERS",
-                                  "two-pointer technique", " two_pointers "])
+@pytest.mark.parametrize(
+    "name",
+    ["two-pointers", "Two Pointers", "2 POINTERS", "two-pointer technique", " two_pointers "],
+)
 def test_resolve(cat, name):
     assert cat.resolve(name) == "two-pointers"
 
@@ -88,8 +90,9 @@ def test_unknown_did_you_mean(cat):
 
 
 def test_add_concept_writes_catalog_and_note(vault, cat):
-    id = cat.add("concept", "Sliding window", parent="Arrays", aliases=["window"],
-                 requires=["two pointers"])
+    id = cat.add(
+        "concept", "Sliding window", parent="Arrays", aliases=["window"], requires=["two pointers"]
+    )
     assert id == "sliding-window"
     again = Catalog.load(vault)
     assert again.entries[id].parent == "dsa.arrays"
@@ -131,8 +134,7 @@ def test_duplicate_and_force(vault, cat):
     with pytest.raises(VaultError) as ei:
         cat.add("concept", "Two pointers", parent="dsa.arrays")  # same slug
     assert ei.value.code == "duplicate_suggested"
-    assert cat.add("concept", "Two pointers", parent="dsa.arrays", force=True) == \
-        "two-pointers-2"
+    assert cat.add("concept", "Two pointers", parent="dsa.arrays", force=True) == "two-pointers-2"
     assert vault.read("concept", "two-pointers-2")
 
 
@@ -141,9 +143,16 @@ def test_area_same_title_other_domain_is_fine(cat):
     assert cat.add("area", "Arrays", parent="mathematics") == "mathematics.arrays"
 
 
-@pytest.mark.parametrize("kind,parent", [("concept", "nope"), ("concept", "dsa"),
-                                         ("area", "dsa.arrays"), ("area", None),
-                                         ("domain", "dsa")])
+@pytest.mark.parametrize(
+    "kind,parent",
+    [
+        ("concept", "nope"),
+        ("concept", "dsa"),
+        ("area", "dsa.arrays"),
+        ("area", None),
+        ("domain", "dsa"),
+    ],
+)
 def test_bad_parent(vault, cat, kind, parent):
     with pytest.raises(VaultError):
         cat.add(kind, "Fresh thing", parent=parent)
@@ -182,8 +191,9 @@ def test_inbox_add(vault):
     inbox_add(vault, "Fenwick")
     today = local_day(dt.datetime.now(dt.UTC))
     text = (vault.root / "inbox.md").read_text()
-    assert text == (f"# Inbox\n\n- [ ] Segment Trees (from a quiz, {today})\n"
-                    f"- [ ] Fenwick ({today})\n")
+    assert text == (
+        f"# Inbox\n\n- [ ] Segment Trees (from a quiz, {today})\n- [ ] Fenwick ({today})\n"
+    )
     (vault.root / "inbox.md").unlink()
     inbox_add(vault, "Tries")
     assert (vault.root / "inbox.md").read_text().endswith(f"- [ ] Tries ({today})\n")
@@ -192,6 +202,7 @@ def test_inbox_add(vault):
 def test_inbox_add_keeps_an_obsidian_edit_made_meanwhile(vault, monkeypatch):
     """B13: the same unchecked read-modify-write of inbox.md as the server's proposals."""
     from test_vault import racer
+
     inbox_add(vault, "Tries")
     racer(monkeypatch, "inbox.md", b"\n## Mine\n- typed in Obsidian\n")
     inbox_add(vault, "Heaps")
@@ -199,12 +210,20 @@ def test_inbox_add_keeps_an_obsidian_edit_made_meanwhile(vault, monkeypatch):
     assert "- typed in Obsidian" in text and text.index("Heaps") < text.index("## Mine")
 
 
-@pytest.mark.parametrize("title,slug", [
-    ("Two Pointers", "two-pointers"), ("  Kadane's algorithm ", "kadane-s-algorithm"),
-    ("C++", "c-plus-plus"), ("C#", "c-sharp"), ("Node.js", "node-js"),
-    ("Café résumé", "cafe-resume"), ("!!!", ""), ("x" * 100, "x" * 81),
-    ("a" * 80 + " b", "a" * 80),
-])
+@pytest.mark.parametrize(
+    "title,slug",
+    [
+        ("Two Pointers", "two-pointers"),
+        ("  Kadane's algorithm ", "kadane-s-algorithm"),
+        ("C++", "c-plus-plus"),
+        ("C#", "c-sharp"),
+        ("Node.js", "node-js"),
+        ("Café résumé", "cafe-resume"),
+        ("!!!", ""),
+        ("x" * 100, "x" * 81),
+        ("a" * 80 + " b", "a" * 80),
+    ],
+)
 def test_slugify(title, slug):
     assert slugify(title) == slug
 
@@ -222,9 +241,11 @@ def test_real_catalog_smoke():
             assert cat.entries[e.parent].kind == "domain", e.id
 
 
-HAND_NOTE = ("---\ntitle: Prefix sums\nparent: \"[[dsa.arrays]]\"\naliases: [running sum]\n"
-             "requires: [\"[[arrays-basics]]\", \"[[not-yet-added]]\"]\n---\n"
-             "# Prefix sums\n\nMine.\n")
+HAND_NOTE = (
+    '---\ntitle: Prefix sums\nparent: "[[dsa.arrays]]"\naliases: [running sum]\n'
+    'requires: ["[[arrays-basics]]", "[[not-yet-added]]"]\n---\n'
+    "# Prefix sums\n\nMine.\n"
+)
 
 
 def test_add_adopts_hand_made_concept(vault, cat):
@@ -233,8 +254,12 @@ def test_add_adopts_hand_made_concept(vault, cat):
     id = cat.add("concept", "Prefix sums")  # no parent: the note's frontmatter has it
     assert id == "prefix-sums" and cat.adopted
     e = Catalog.load(vault).entries[id]
-    assert (e.parent, e.domain, e.aliases, e.requires) == \
-        ("dsa.arrays", "dsa", ["running sum"], ["arrays-basics"])
+    assert (e.parent, e.domain, e.aliases, e.requires) == (
+        "dsa.arrays",
+        "dsa",
+        ["running sum"],
+        ["arrays-basics"],
+    )
     assert path.read_bytes().decode() == HAND_NOTE  # the note is untouched
     with pytest.raises(VaultError) as ei:  # adopted once; now it is a normal duplicate
         cat.add("concept", "Prefix sums", parent="dsa.arrays")

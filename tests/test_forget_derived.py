@@ -27,8 +27,11 @@ from keepfold.vault import Vault
 # One build serves every case (`_RUN`, filled by the first case a worker runs, under the full
 # conftest isolation); the group puts the file on one worker under `--dist loadgroup`, so CI
 # builds once, not once per worker.
-pytestmark = [pytest.mark.usefixtures("home"), pytest.mark.slow,
-              pytest.mark.xdist_group("forget-derived")]
+pytestmark = [
+    pytest.mark.usefixtures("home"),
+    pytest.mark.slow,
+    pytest.mark.xdist_group("forget-derived"),
+]
 NAME = "Zorvathine"  # a made-up person: no page or word of the fixture vault holds it
 
 # store -> does a hit's (place, path) belong to it? The path is the report's (a name holding the
@@ -48,8 +51,9 @@ STORES = {
     "Today.md": lambda p, f: f == "Today.md",
     "journal and log": lambda p, f: f in ("log.md", "journal.md") or f.startswith("journal/"),
     "dashboard snapshot": lambda p, f: f in (".keepfold/dashboard.html", "dashboard.html"),
-    "prime hook caches": lambda p, f: f.startswith(".keepfold/primed")
-    or f == ".keepfold/hook-ring.json",
+    "prime hook caches": lambda p, f: (
+        f.startswith(".keepfold/primed") or f == ".keepfold/hook-ring.json"
+    ),
     "brain map caches": lambda p, f: f.startswith(".keepfold/brain-"),
     # kept on purpose: the automatic backup in ~/.keepfold/backups
     "automatic backup": lambda p, f: p == "home" and f.startswith("backups/"),
@@ -59,8 +63,14 @@ KEPT = {"automatic backup"}
 # lists plans, the dashboard snapshot is only exported to a path the owner picks, the vectors are
 # floats from a fake embedder, the hook caches keep no text). They stay as guards: a forget must
 # leave them clean if a later build does fill them.
-EMPTY = {"journal and log", "dashboard snapshot", "prime hook caches", "brain map caches",
-         "Today.md", "vector cache files"}
+EMPTY = {
+    "journal and log",
+    "dashboard snapshot",
+    "prime hook caches",
+    "brain map caches",
+    "Today.md",
+    "vector cache files",
+}
 PLANTED = set(STORES) - EMPTY
 _RUN: dict = {}
 
@@ -73,13 +83,27 @@ def build(root, home, monkeypatch):
 
     async def body(call):
         p = await call("keepfold_prime", {"prompt": f"remember my friend {NAME} please"})
-        got["add"] = await call("keepfold_add", {"kind": "note", "title": f"Friend {NAME}",
-                                               "fields": {"summary": f"Friend {NAME}"}})
-        got["claim"] = await call("keepfold_patch", {
-            "id": "me/profile", "op": "append_to_section", "target": "Brief",
-            "user_confirmed": True, "text": f"- My best friend is {NAME}"})
-        await call("keepfold_log", {"kind": "chat_turn", "payload": {
-            "chat": p["chat"], "user": f"My friend is {NAME}", "gist": "noted"}})
+        got["add"] = await call(
+            "keepfold_add",
+            {"kind": "note", "title": f"Friend {NAME}", "fields": {"summary": f"Friend {NAME}"}},
+        )
+        got["claim"] = await call(
+            "keepfold_patch",
+            {
+                "id": "me/profile",
+                "op": "append_to_section",
+                "target": "Brief",
+                "user_confirmed": True,
+                "text": f"- My best friend is {NAME}",
+            },
+        )
+        await call(
+            "keepfold_log",
+            {
+                "kind": "chat_turn",
+                "payload": {"chat": p["chat"], "user": f"My friend is {NAME}", "gist": "noted"},
+            },
+        )
         await call("keepfold_recall", {"query": NAME})
         await call("keepfold_end", {"summary": f"added Friend {NAME}"})
 
@@ -106,12 +130,17 @@ def run_all(root, home, monkeypatch):
     before = scan(root, home)
     v = Vault(root)
     chat = next(p.stem for p in (root / "archive" / "chats").glob("*.md"))
-    cid = {r["page"]: r["id"] for r in __import__("keepfold.claims", fromlist=["rows"]).rows(v)
-           if NAME in r["text"]}
-    out = [cli("forget", f"me/profile^{cid['profile']}", "--vault", root),
-           cli("forget", chat, "--vault", root),
-           cli("forget", got["add"]["id"], "--vault", root),
-           cli("forget", "cn-lesson", "--vault", root)]
+    cid = {
+        r["page"]: r["id"]
+        for r in __import__("keepfold.claims", fromlist=["rows"]).rows(v)
+        if NAME in r["text"]
+    }
+    out = [
+        cli("forget", f"me/profile^{cid['profile']}", "--vault", root),
+        cli("forget", chat, "--vault", root),
+        cli("forget", got["add"]["id"], "--vault", root),
+        cli("forget", "cn-lesson", "--vault", root),
+    ]
     _RUN.update(before=before, after=scan(root, home), receipts="\n".join(out))
 
 
@@ -147,11 +176,13 @@ def test_the_store_loses_the_string(store, ran):
 
 def test_no_copy_outside_the_listed_stores(ran):
     claimed = {id(h) for hs in hit_stores(ran["after"]).values() for h in hs}
-    stray = [(h["place"], h["path"]) for h in ran["after"]["found"] + ran["after"]["index_terms"]
-             if id(h) not in claimed]
+    stray = [
+        (h["place"], h["path"])
+        for h in ran["after"]["found"] + ran["after"]["index_terms"]
+        if id(h) not in claimed
+    ]
     assert not stray, stray
 
 
 def test_the_scan_was_complete(ran):
     assert not ran["after"]["unreadable"], ran["after"]["unreadable"]
-

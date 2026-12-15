@@ -23,8 +23,12 @@ pytestmark = pytest.mark.usefixtures("home")
 def vault(root, monkeypatch):
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
     (root / ".keepfold").mkdir(exist_ok=True)
-    note(root, "notes/engines.md", "title: Engines\nsummary: how a motor works\n",
-         "# Engines\n\nAutomobile car motor basics.")
+    note(
+        root,
+        "notes/engines.md",
+        "title: Engines\nsummary: how a motor works\n",
+        "# Engines\n\nAutomobile car motor basics.",
+    )
     note(root, "notes/pasta.md", "title: Pasta\n", "# Pasta\n\nA recipe from the kitchen.")
     (root / "me/preferences.md").write_text(PREFS, encoding="utf-8")
     return root
@@ -34,37 +38,64 @@ def vault(root, monkeypatch):
 def test_trace_ranks_by_the_rare_words_shared(vault):
     (vault / "me/preferences.md").write_text(
         "# Preferences\n\n## Coding\n- Uses Pipenv for every project.\n"
-        "- Python first, type hints.\n", encoding="utf-8")
+        "- Python first, type hints.\n",
+        encoding="utf-8",
+    )
     for n in range(12):  # "python" and "setup" are common here, "pipenv" is not
-        note(vault, f"notes/py-{n}.md", f"title: Python setup {n}\n",
-             "# Python setup\n\nA python setup guide.")
+        note(
+            vault,
+            f"notes/py-{n}.md",
+            f"title: Python setup {n}\n",
+            "# Python setup\n\nA python setup guide.",
+        )
     v = Vault(vault)
-    pipenv, python = (claim_id(vault, t) for t in ("Uses Pipenv for every project.",
-                                                   "Python first, type hints."))
-    xray.record(v, "keepfold_prime", "claude-ai", {"preferences": [pipenv, python],
-                                                 "related": ["py-0", "engines"]}, {}, 100)
+    pipenv, python = (
+        claim_id(vault, t) for t in ("Uses Pipenv for every project.", "Python first, type hints.")
+    )
+    xray.record(
+        v,
+        "keepfold_prime",
+        "claude-ai",
+        {"preferences": [pipenv, python], "related": ["py-0", "engines"]},
+        {},
+        100,
+    )
     got = xray.trace(v, "claude-ai", "Since you prefer Pipenv, here is a Python setup.")
     assert got["calls"] == 1
     assert [(h["id"], h["words"]) for h in got["hits"]] == [
-        (pipenv, ["pipenv"]), ("py-0", ["python", "setup"]), (python, ["python"])]
+        (pipenv, ["pipenv"]),
+        ("py-0", ["python", "setup"]),
+        (python, ["python"]),
+    ]
     first = got["hits"][0]
     assert (first["kind"], first["tool"], first["title"]) == (
-        "claim", "keepfold_prime", "Uses Pipenv for every project.")
+        "claim",
+        "keepfold_prime",
+        "Uses Pipenv for every project.",
+    )
     assert first["ts"] == xray.rows(v)[-1]["ts"] and "muted" in first and "pinned" in first
     # plural folding: "setups" and "guides" meet "setup" and "guide"
-    (hit, *_), = [xray.trace(v, "claude-ai", "Setups and guides.")["hits"]]
+    ((hit, *_),) = [xray.trace(v, "claude-ai", "Setups and guides.")["hits"]]
     assert hit["id"] == "py-0" and hit["words"] == ["setups", "guides"]
 
 
 def test_trace_shows_a_private_page_by_no_name(vault):
-    note(vault, "notes/zanzibar.md", "title: Zanzibar diary\nprivate: true\n",
-         "# Zanzibar diary\n\nZanzibar carburettor rebuild notes.")
+    note(
+        vault,
+        "notes/zanzibar.md",
+        "title: Zanzibar diary\nprivate: true\n",
+        "# Zanzibar diary\n\nZanzibar carburettor rebuild notes.",
+    )
     v = Vault(vault)
     xray.record(v, "keepfold_find", "cursor", {"found": ["zanzibar", "engines"]}, {}, 50)
     got = xray.trace(v, "cursor", "Rebuild the carburettor like your Zanzibar notes said.")
     (hit,) = got["hits"]
-    assert hit == {"title": xray.PRIVATE, "kind": "page", "tool": "keepfold_find",
-                   "ts": xray.rows(v)[-1]["ts"]}
+    assert hit == {
+        "title": xray.PRIVATE,
+        "kind": "page",
+        "tool": "keepfold_find",
+        "ts": xray.rows(v)[-1]["ts"],
+    }
     dumped = json.dumps(got).lower()
     assert "zanzibar" not in dumped and "carburettor" not in dumped
 
@@ -93,15 +124,21 @@ def test_trace_endpoint_keeps_no_reply(vault, tmp_path, caplog, monkeypatch):
     try:
         body = {"client": "claude-ai", "text": reply}
         assert call(app, "POST", "/api/xray/trace", body, token=False)[0] == 401
-        for bad in ({"client": "claude-ai", "text": 7}, {"client": "claude-ai", "text": " "},
-                    {"client": "claude-ai", "text": reply + "a" * 4000}, {"text": reply},
-                    {"client": 7, "text": reply}, {"client": "x" * 101, "text": reply}):
+        for bad in (
+            {"client": "claude-ai", "text": 7},
+            {"client": "claude-ai", "text": " "},
+            {"client": "claude-ai", "text": reply + "a" * 4000},
+            {"text": reply},
+            {"client": 7, "text": reply},
+            {"client": "x" * 101, "text": reply},
+        ):
             status, _, raw, _ = call(app, "POST", "/api/xray/trace", bad)
             assert status == 400 and marker.encode() not in raw, bad
         status, js, raw, _ = call(app, "POST", "/api/xray/trace", body)
         assert status == 200 and js["calls"] == 1
         assert [(h["id"], h["words"]) for h in js["hits"]] == [
-            ("engines", ["automobile", "motor", "engines"])]
+            ("engines", ["automobile", "motor", "engines"])
+        ]
         assert marker.encode() not in raw
 
         def boom(*a):
@@ -150,9 +187,14 @@ def test_compare_endpoint(vault):
     try:
         body = {"prompt": PROMPT, "a": "claude-ai", "b": "cursor"}
         assert call(app, "POST", "/api/xray/compare", body, token=False)[0] == 401
-        for bad in ({**body, "b": "claude-ai"}, {**body, "a": "", "b": "unknown"},
-                    {**body, "prompt": " "}, {**body, "prompt": "a" * 2001},
-                    {**body, "a": 7}, {"prompt": PROMPT, "a": "cursor"}):
+        for bad in (
+            {**body, "b": "claude-ai"},
+            {**body, "a": "", "b": "unknown"},
+            {**body, "prompt": " "},
+            {**body, "prompt": "a" * 2001},
+            {**body, "a": 7},
+            {"prompt": PROMPT, "a": "cursor"},
+        ):
             assert call(app, "POST", "/api/xray/compare", bad)[0] == 400, bad
         status, js, *_ = call(app, "POST", "/api/xray/compare", body)
         assert status == 200 and set(js) == {"a", "b"} and "personal" in js["b"]["withheld"]
@@ -164,8 +206,12 @@ def test_compare_endpoint(vault):
 
 # ---- find, recall and read rows --------------------------------------------------------------
 def test_find_recall_and_read_record_ids_only(vault):
-    note(vault, "people/dr-rao.md", "title: Dr Rao\nrelation: professor\n",
-         "# Dr Rao\n\n## Who they are to me\nZebra mentor.\n")
+    note(
+        vault,
+        "people/dr-rao.md",
+        "title: Dr Rao\nrelation: professor\n",
+        "# Dr Rao\n\n## Who they are to me\nZebra mentor.\n",
+    )
     v = Vault(vault)
     c = Keepfold(v)
     c.sessions.client = "cursor"
@@ -174,8 +220,12 @@ def test_find_recall_and_read_record_ids_only(vault):
     c.keepfold_read("engines")
     c.keepfold_read("people/dr-rao")
     rs = xray.rows(v)
-    assert [r["tool"] for r in rs] == ["keepfold_find", "keepfold_recall", "keepfold_read",
-                                       "keepfold_read"]
+    assert [r["tool"] for r in rs] == [
+        "keepfold_find",
+        "keepfold_recall",
+        "keepfold_read",
+        "keepfold_read",
+    ]
     assert {r["client"] for r in rs} == {"cursor"} and all(r["chars"] > 0 for r in rs[2:])
     assert rs[0]["served"] == {"found": [h["id"] for h in found["hits"]]}
     assert "engines" in rs[0]["served"]["found"]
@@ -187,9 +237,20 @@ def test_find_recall_and_read_record_ids_only(vault):
     view = xray.view(v)
     (g,) = view["clients"]
     assert [c_["tool"] for c_ in g["calls"]][0] == "keepfold_read"
-    assert g["calls"][0]["served"] == [{"block": "read", "items": [
-        {"title": xray.PRIVATE, "kind": "page", "token": xray.token("dr-rao"),
-         "pinned": False, "muted": False}]}]
+    assert g["calls"][0]["served"] == [
+        {
+            "block": "read",
+            "items": [
+                {
+                    "title": xray.PRIVATE,
+                    "kind": "page",
+                    "token": xray.token("dr-rao"),
+                    "pinned": False,
+                    "muted": False,
+                }
+            ],
+        }
+    ]
     assert "dr-rao" not in json.dumps(view)
 
 
@@ -199,8 +260,14 @@ def test_find_shapes_never_break_the_tool(vault, monkeypatch):
     c.sessions.client = "cursor"
     c.keepfold_find(kind="resurface")
     c.keepfold_find("engines", kind="timeline")
-    monkeypatch.setattr(Keepfold, "_resurface", lambda self, limit: {
-        "items": [{"title": "x"}, "y", {"id": 7}, {"id": "pasta"}], "next": ""})
+    monkeypatch.setattr(
+        Keepfold,
+        "_resurface",
+        lambda self, limit: {
+            "items": [{"title": "x"}, "y", {"id": 7}, {"id": "pasta"}],
+            "next": "",
+        },
+    )
     assert c.keepfold_find(kind="resurface")["items"][0] == {"title": "x"}
     rs = xray.rows(v)
     assert [r["tool"] for r in rs] == ["keepfold_find"] * 3
@@ -230,9 +297,23 @@ def test_old_guesses_judge_by_the_first_calls_not_older_reads(root):
     _guess(root, "preferences", "Uses Vim", 31)
 
     def ring(*rows):
-        (root / xray.RING).write_text("".join(json.dumps({
-            "ts": f"{d}T12:00:00Z", "tool": tool, "client": "cursor", "served": {},
-            "trimmed": {}, "chars": 1}) + "\n" for d, tool in rows), encoding="utf-8")
+        (root / xray.RING).write_text(
+            "".join(
+                json.dumps(
+                    {
+                        "ts": f"{d}T12:00:00Z",
+                        "tool": tool,
+                        "client": "cursor",
+                        "served": {},
+                        "trimmed": {},
+                        "chars": 1,
+                    }
+                )
+                + "\n"
+                for d, tool in rows
+            ),
+            encoding="utf-8",
+        )
 
     # finds reach 45 days back, first calls only 20: a guess older than those may have
     # been served by a first call the ring has dropped
@@ -254,19 +335,31 @@ def test_reads_are_capped_apart(vault, monkeypatch):
         xray.record(v, "keepfold_find", "claude-ai", {"found": [f"f{n}"]}, {}, 1)
     xray.record(v, "resource:keepfold://core", "claude-ai", {"core": ["me/core"]}, {}, 1)
     assert [next(iter(r["served"].values()))[0] for r in xray.rows(v)] == [
-        "p2", "p3", "f1", "f2", "me/core"]  # resource rows count with the CAP family
+        "p2",
+        "p3",
+        "f1",
+        "f2",
+        "me/core",
+    ]  # resource rows count with the CAP family
 
 
 # ---- the broad-read flag ---------------------------------------------------------------------
 NOW = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
 
 
-def _reads(start, pages, per=5, step=timedelta(minutes=1), tool="keepfold_find",
-           client="cursor"):
+def _reads(start, pages, per=5, step=timedelta(minutes=1), tool="keepfold_find", client="cursor"):
     """One call per `step` from `start`, `per` pages each."""
-    return [{"ts": (start + step * (k // per)).strftime(xray.TS), "tool": tool,
-             "client": client, "served": {"found": pages[k:k + per]}, "trimmed": {},
-             "chars": 10} for k in range(0, len(pages), per)]
+    return [
+        {
+            "ts": (start + step * (k // per)).strftime(xray.TS),
+            "tool": tool,
+            "client": client,
+            "served": {"found": pages[k : k + per]},
+            "trimmed": {},
+            "chars": 10,
+        }
+        for k in range(0, len(pages), per)
+    ]
 
 
 def _pages(n, p="p"):
@@ -283,8 +376,9 @@ def test_the_window_maths():
     assert xray.wide(_reads(t0, _pages(5) * 30), now=NOW) is None  # the same pages again
     # two calls of 26 pages: within 15 minutes one window, 16 minutes apart two
     for gap, flagged in ((14, True), (16, False)):
-        rs = _reads(t0, _pages(26), per=26) + _reads(t0 + timedelta(minutes=gap),
-                                                    _pages(26, "q"), per=26)
+        rs = _reads(t0, _pages(26), per=26) + _reads(
+            t0 + timedelta(minutes=gap), _pages(26, "q"), per=26
+        )
         assert (xray.wide(rs, now=NOW) is not None) is flagged, gap
     # the last 7 days only
     week = NOW - timedelta(days=xray.WIDE_DAYS)
@@ -294,8 +388,11 @@ def test_the_window_maths():
     for tool in ("keepfold_prime", "resource:keepfold://core", "keepfold_context"):
         assert xray.wide(_reads(t0, _pages(60), tool=tool), now=NOW) is None, tool
     # recall and read count with find
-    rs = _reads(t0, _pages(20), tool="keepfold_recall") + _reads(
-        t0, _pages(20, "r"), tool="keepfold_read") + _reads(t0, _pages(20, "f"))
+    rs = (
+        _reads(t0, _pages(20), tool="keepfold_recall")
+        + _reads(t0, _pages(20, "r"), tool="keepfold_read")
+        + _reads(t0, _pages(20, "f"))
+    )
     assert xray.wide(rs, now=NOW)["n"] == 60
     # after a Got it, only later calls count
     assert xray.wide(_reads(t0, _pages(51)), after=w["end"], now=NOW) is None
@@ -340,8 +437,12 @@ def test_got_it_hides_the_warning_until_a_newer_window(vault):
 
 def test_a_normal_chat_reads_far_below_the_flag(vault, monkeypatch):
     for n in range(60):
-        note(vault, f"notes/topic-{n}.md", f"title: Motor topic {n}\n",
-             f"# Motor topic {n}\n\nCar motor fact number {n}.")
+        note(
+            vault,
+            f"notes/topic-{n}.md",
+            f"title: Motor topic {n}\n",
+            f"# Motor topic {n}\n\nCar motor fact number {n}.",
+        )
     v = Vault(vault)
     c = Keepfold(v)
     c.sessions.client = "claude-ai"

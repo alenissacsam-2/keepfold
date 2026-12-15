@@ -15,22 +15,34 @@ from keepfold import semantic
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "bench_abstain.py"
 pytestmark = pytest.mark.usefixtures("home")
 
-OTHER = [{"role": "user", "content": "Give me a pasta recipe for my kitchen."},
-         {"role": "assistant", "content": "Boil the pasta, then add the sauce."}]
-CAR = [{"role": "user", "content": "I just bought a red car, my first vehicle!"},
-       {"role": "assistant", "content": "Congratulations on the new automobile."}]
+OTHER = [
+    {"role": "user", "content": "Give me a pasta recipe for my kitchen."},
+    {"role": "assistant", "content": "Boil the pasta, then add the sauce."},
+]
+CAR = [
+    {"role": "user", "content": "I just bought a red car, my first vehicle!"},
+    {"role": "assistant", "content": "Congratulations on the new automobile."},
+]
 
 
 def _q(qid, question, gold):
-    return {"question_id": qid, "question_type": "single-session-user", "question": question,
-            "question_date": "2023/05/30 (Tue) 23:40", "answer": "x", "answer_session_ids": gold,
-            "haystack_session_ids": ["sharegpt_x_0", "answer_1"],
-            "haystack_dates": ["2023/05/01 (Mon) 10:00", "2023/05/20 (Sat) 02:21"],
-            "haystack_sessions": [OTHER, CAR]}
+    return {
+        "question_id": qid,
+        "question_type": "single-session-user",
+        "question": question,
+        "question_date": "2023/05/30 (Tue) 23:40",
+        "answer": "x",
+        "answer_session_ids": gold,
+        "haystack_session_ids": ["sharegpt_x_0", "answer_1"],
+        "haystack_dates": ["2023/05/01 (Mon) 10:00", "2023/05/20 (Sat) 02:21"],
+        "haystack_sessions": [OTHER, CAR],
+    }
 
 
-QS = [_q("q1", "Which vehicle did I buy?", ["answer_1"]),
-      _q("q2_abs", "Which hamster vehicle did I buy?", ["answer_1"])]
+QS = [
+    _q("q1", "Which vehicle did I buy?", ["answer_1"]),
+    _q("q2_abs", "Which hamster vehicle did I buy?", ["answer_1"]),
+]
 
 
 @pytest.fixture(scope="module")
@@ -49,6 +61,7 @@ def fake_ce(query, passages):
 
 def models():
     from bench_longmemeval import Cached  # scripts/ is on sys.path once the bench is loaded
+
     return [("bm25", None, None), ("bge-small", semantic.MODEL, Cached(FakeEmbed()))]
 
 
@@ -59,10 +72,31 @@ def test_rows_have_the_schema_and_the_features(b, tmp_path):
     assert n == len(rows) == 2 * (2 + len(b.PROBE_LIST))  # 2 questions + the probes of q1; 2 modes
     by = {(r["id"], r["mode"]): r for r in rows}
     for r in rows:
-        assert {"id", "dataset", "kind", "type", "abs", "q", "gold", "mode", "got", "gold_rank",
-                "has_hits", "match_kinds", "gaps", "gap_idf_share", "gap_is_name",
-                "n_content_words", "top_cover", "weak0", "d_emb", "ce_max", "ce_drop",
-                "llm_yes", "top3"} <= set(r)
+        assert {
+            "id",
+            "dataset",
+            "kind",
+            "type",
+            "abs",
+            "q",
+            "gold",
+            "mode",
+            "got",
+            "gold_rank",
+            "has_hits",
+            "match_kinds",
+            "gaps",
+            "gap_idf_share",
+            "gap_is_name",
+            "n_content_words",
+            "top_cover",
+            "weak0",
+            "d_emb",
+            "ce_max",
+            "ce_drop",
+            "llm_yes",
+            "top3",
+        } <= set(r)
         assert r["llm_yes"] is None and len(r["top3"]) <= b.TOP
     assert sum(r["kind"] == "probe" for r in rows) == 2 * len(b.PROBE_LIST)
     ok, gap = by["q1", "bge-small"], by["q2_abs", "bge-small"]
@@ -83,6 +117,7 @@ def test_resume_skips_what_is_written(b, tmp_path):
     size = out.stat().st_size
     spy = FakeEmbed()
     from bench_longmemeval import Cached
+
     again = [("bm25", None, None), ("bge-small", semantic.MODEL, Cached(spy))]
     assert b.run_lme(QS, again, fake_ce, None, out, tmp_path / "b", set()) == 0
     assert out.stat().st_size == size and spy.texts == []  # not even imported or embedded
@@ -91,8 +126,11 @@ def test_resume_skips_what_is_written(b, tmp_path):
     kept = [x for x in lines if json.loads(x)["id"] != "q2_abs"]
     out.write_text("\n".join(kept) + '\n{"id": "q2_a', encoding="utf-8")
     assert b.run_lme(QS, again, fake_ce, None, out, tmp_path / "c", set()) == 2
-    ids = [(json.loads(x)["id"], json.loads(x)["mode"]) for x in out.read_text("utf-8").splitlines()
-           if x.endswith("}")]
+    ids = [
+        (json.loads(x)["id"], json.loads(x)["mode"])
+        for x in out.read_text("utf-8").splitlines()
+        if x.endswith("}")
+    ]
     assert len(ids) == len(set(ids)) == 4
 
 
@@ -118,8 +156,20 @@ def test_probe_subset_is_fixed_by_the_seed(b):
 
 def test_frame_lists_are_the_pre_registered_ones(b):
     # a lead-in word never makes a gap; the calendar and the chat frame are separate lists
-    assert {"previous", "conversation", "remind", "mentioned", "recommended", "talked", "follow",
-            "clarify", "confirm", "wanted", "total", "often"} <= b.RECALL_FRAME
+    assert {
+        "previous",
+        "conversation",
+        "remind",
+        "mentioned",
+        "recommended",
+        "talked",
+        "follow",
+        "clarify",
+        "confirm",
+        "wanted",
+        "total",
+        "often",
+    } <= b.RECALL_FRAME
     assert {"monday", "sunday", "january", "december", "weekend"} <= b.TIME_WORDS
     assert not b.RECALL_FRAME & b.TIME_WORDS
     assert b.frame_words(False) == semantic.CHAT_WORDS
@@ -181,7 +231,10 @@ def test_the_llm_feature_reaches_the_row(b, tmp_path):
 
 
 def test_tier3_reader_is_ollama_or_an_openai_server_and_never_the_9b(b):
-    assert (b.ollama("qwen-2b").kind, b.ollama("qwen-2b").base) == ("ollama", "http://127.0.0.1:11434")
+    assert (b.ollama("qwen-2b").kind, b.ollama("qwen-2b").base) == (
+        "ollama",
+        "http://127.0.0.1:11434",
+    )
     r = b.ollama("qwen-2b", "http://127.0.0.1:1234/")
     assert (r.kind, r.base, r.model) == ("openai", "http://127.0.0.1:1234", "qwen-2b")
     with pytest.raises(SystemExit):

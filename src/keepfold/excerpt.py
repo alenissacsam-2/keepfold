@@ -3,6 +3,7 @@ verbatim excerpt: the sentence of the source text that holds it. It is note text
 serves it inside the same `<untrusted_note>` frame as the line, and it is made plain here: links,
 images and wikilinks become their text, a tag lookalike is rewritten (`origin.neutral`). It
 raises no trust: the caller labels it with the page's origin (an `[AI]`-suffixed line stays AI)."""
+
 from __future__ import annotations
 
 import functools
@@ -17,8 +18,14 @@ CAP = 160  # characters of excerpt text; with the label and lead-in one excerpt 
 def _anchor() -> re.Pattern:
     """Built on first use, so `keepfold mcp`'s start skips keepfold.dates (test_budgets)."""
     from keepfold.dates import _DATE
-    return re.compile(rf"\"[^\"\n]{{3,120}}\"|“[^”\n]{{3,120}}”|{_DATE}"
-                      r"|[$€£₹]\s?\d[\d,.]*|\d[\d,.:%/]*", re.I)
+
+    return re.compile(
+        rf"\"[^\"\n]{{3,120}}\"|“[^”\n]{{3,120}}”|{_DATE}"
+        r"|[$€£₹]\s?\d[\d,.]*|\d[\d,.:%/]*",
+        re.I,
+    )
+
+
 _SENT = re.compile(r"(?<=[.!?])\s+")
 _LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)|\[\[([^\]|#]+)(?:[#|][^\]]*)?\]\]")
 _TAIL = re.compile(r"\s*(?:\^[\w-]+|\[(?:you|AI|chat|browse|web)\])\s*$")
@@ -32,7 +39,7 @@ def _plain(s: str) -> str:
 def _cut(s: str) -> str:
     if len(s) <= CAP:
         return s
-    return s[:CAP + 1].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+    return s[: CAP + 1].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
 
 
 def of(body: str, line: str) -> tuple[str, bool] | None:
@@ -44,8 +51,11 @@ def of(body: str, line: str) -> tuple[str, bool] | None:
     for m in _anchor().finditer(line):
         a = m[0].strip(" .,:;").lstrip("$€£₹ ")  # a symbol the page may write as a word
         # a whole token: "3" is not the 3 in "2023" or "3.5", nor "Dec 9" the start of "Dec 19"
-        tok = re.compile((r"(?<![\w.,/:])" if a[:1].isalnum() else "") + re.escape(a)
-                         + (r"(?![\w]|[.,:/]\d)" if a[-1:].isalnum() else ""))
+        tok = re.compile(
+            (r"(?<![\w.,/:])" if a[:1].isalnum() else "")
+            + re.escape(a)
+            + (r"(?![\w]|[.,:/]\d)" if a[-1:].isalnum() else "")
+        )
         for ln in body.splitlines():
             if not tok.search(ln):
                 continue

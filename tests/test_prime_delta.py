@@ -18,30 +18,50 @@ from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 
-DBMS = "".join(f"- DBMS rule {i}: tables first, then the SQL query, one worked example.\n"
-               for i in range(14))  # past the 800-char preferences cap
+DBMS = "".join(
+    f"- DBMS rule {i}: tables first, then the SQL query, one worked example.\n" for i in range(14)
+)  # past the 800-char preferences cap
 PB = "title: {t}\nkind: note\ntags: [playbook]\nsummary: {s}\n"
 
 
 @pytest.fixture
 def vault(root, monkeypatch):
     (root / "me/preferences.md").write_text(
-        "# Preferences\n\n## Learning\n" + DBMS
+        "# Preferences\n\n## Learning\n"
+        + DBMS
         + "\n## Communication\n- Email: formal greeting, at most five sentences.\n"
         "- Email subject lines under eight words.\n"
         "\n## Personal\n- Email my family in Malayalam.\n"
-        "\n## Career\n- Email recruiters back within a day.\n", encoding="utf-8")
+        "\n## Career\n- Email recruiters back within a day.\n",
+        encoding="utf-8",
+    )
     (root / "me/personality.md").write_text(
         "---\nid: personality\ntitle: Personality\nprivate: true\n---\n"
         "# Personality\n\n## Communication\n"
-        "- Email tone: warm, never stiff.\n", encoding="utf-8")
+        "- Email tone: warm, never stiff.\n",
+        encoding="utf-8",
+    )
     (root / ".keepfold").mkdir(exist_ok=True)
     # Claude Code's profile leaves out Personal; the owner muted the Career line
-    (root / ".keepfold/profiles.json").write_text(json.dumps({"profiles": [
-        {"match": "claude", "scopes": ["core", "coding", "communication", "learning",
-                                       "career"]}], "unknown": ["core"]}), encoding="utf-8")
-    cid = next(c for (p, s, t), c in prime.claim_ids(Vault(root)).items()
-               if t.startswith("Email recruiters"))
+    (root / ".keepfold/profiles.json").write_text(
+        json.dumps(
+            {
+                "profiles": [
+                    {
+                        "match": "claude",
+                        "scopes": ["core", "coding", "communication", "learning", "career"],
+                    }
+                ],
+                "unknown": ["core"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    cid = next(
+        c
+        for (p, s, t), c in prime.claim_ids(Vault(root)).items()
+        if t.startswith("Email recruiters")
+    )
     (root / xray.SETTINGS).write_text(json.dumps({"mute": [cid]}), encoding="utf-8")
     monkeypatch.setenv("KEEPFOLD_VAULT", str(root))
     # the 3 s prime budget and 1 s lock wait are safety nets: on a loaded box the first prime
@@ -52,8 +72,9 @@ def vault(root, monkeypatch):
 
 
 def hook(prompt, sid="chat-1"):
-    out = prime_hook.run(json.dumps({"session_id": sid, "hook_event_name": "UserPromptSubmit",
-                                     "prompt": prompt}))
+    out = prime_hook.run(
+        json.dumps({"session_id": sid, "hook_event_name": "UserPromptSubmit", "prompt": prompt})
+    )
     return json.loads(out)["hookSpecificOutput"]["additionalContext"] if out else ""
 
 
@@ -74,7 +95,8 @@ def test_a_new_topic_brings_only_its_new_lines_once(vault):
     assert hook("Another email for the dean") == ""  # nothing new on the same topic
     sessions = json.loads((vault / prime_hook.SERVED).read_text("utf-8"))
     assert sessions["chat-1"]["n"] == 3 and len(set(sessions["chat-1"]["ids"])) == len(
-        sessions["chat-1"]["ids"])
+        sessions["chat-1"]["ids"]
+    )
     rows = [r for r in xray.rows(Vault(vault)) if r["tool"] == "prime-hook"]
     assert len(rows) == 2 and len(rows[1]["served"]["preferences"]) == 2  # the delta's ids
 
@@ -94,8 +116,7 @@ def test_a_hindi_or_malayalam_ack_is_trivial_too():
 
 
 def test_the_save_nudge_comes_every_8th_prompt(vault):
-    outs = [hook("Revise DBMS normalisation")] + [hook(f"more on joins {i}")
-                                                  for i in range(2, 17)]
+    outs = [hook("Revise DBMS normalisation")] + [hook(f"more on joins {i}") for i in range(2, 17)]
     nudged = [n for n, o in enumerate(outs, 1) if "holds for every chat" in o]
     assert nudged == [8, 16]
     assert outs[7] == delta.SAVE.format(n=1) and outs[15] == delta.SAVE.format(n=8)
@@ -114,21 +135,26 @@ def test_a_corrupt_sidecar_keeps_the_hook_as_before(vault):
 def test_the_sidecar_is_bounded_and_written_through_the_vault(vault, monkeypatch):
     writes = []
     real = Vault.write_text
-    monkeypatch.setattr(Vault, "write_text", lambda self, p, t: writes.append(p) or real(
-        self, p, t))
+    monkeypatch.setattr(
+        Vault, "write_text", lambda self, p, t: writes.append(p) or real(self, p, t)
+    )
     monkeypatch.setattr(prime_hook, "KEEP", 3)
     for i in range(5):
         hook("Revise DBMS", sid=f"s{i}")
-    assert list(json.loads((vault / prime_hook.SERVED).read_text("utf-8"))) == ["s2", "s3",
-                                                                               "s4"]
+    assert list(json.loads((vault / prime_hook.SERVED).read_text("utf-8"))) == ["s2", "s3", "s4"]
     assert (vault / prime_hook.SERVED) in writes
 
 
 def test_lines_match_a_prompt_word_and_skip_served_ids(monkeypatch):
     parts = ["## Preferences\n" + _wrap("me", "- [Writing] Emails: short.\n- [Food] Tea.")]
-    monkeypatch.setattr(prime, "claim_ids", lambda v: {
-        ("preferences", "Writing", "Emails: short."): "^c-aaaaa",
-        ("preferences", "Food", "Tea."): "^c-bbbbb"})
+    monkeypatch.setattr(
+        prime,
+        "claim_ids",
+        lambda v: {
+            ("preferences", "Writing", "Emails: short."): "^c-aaaaa",
+            ("preferences", "Food", "Tea."): "^c-bbbbb",
+        },
+    )
     text, got = delta.lines(None, "an email note please", parts, set())
     assert got == ["^c-aaaaa"] and "Tea" not in text
     assert delta.lines(None, "an email please", parts, {"^c-aaaaa"}) == ("", [])
@@ -156,10 +182,18 @@ def snapshot(root):
 
 
 def test_a_later_prompt_on_a_new_topic_brings_its_playbook_once(vault):
-    note(vault, "notes/cv-bullets.md", PB.format(t="Writing CV bullets", s="verb, number, result"),
-         "# CV\n")
-    note(vault, "notes/cv-secret.md", PB.format(t="CV bullets, private", s="hidden")
-         + "private: true\n", "# CV\n")
+    note(
+        vault,
+        "notes/cv-bullets.md",
+        PB.format(t="Writing CV bullets", s="verb, number, result"),
+        "# CV\n",
+    )
+    note(
+        vault,
+        "notes/cv-secret.md",
+        PB.format(t="CV bullets, private", s="hidden") + "private: true\n",
+        "# CV\n",
+    )
     note(vault, "notes/cv-muted.md", PB.format(t="CV bullets, muted", s="muted"), "# CV\n")
     s = json.loads((vault / xray.SETTINGS).read_text("utf-8"))
     (vault / xray.SETTINGS).write_text(json.dumps({"mute": [*s["mute"], "cv-muted"]}), "utf-8")
@@ -175,12 +209,20 @@ def test_a_later_prompt_on_a_new_topic_brings_its_playbook_once(vault):
     rows = [r for r in xray.rows(Vault(vault)) if r["tool"] == "prime-hook"]
     assert rows[-1]["served"]["playbooks"] == ["cv-bullets"]
     # edited after the snapshot: read again; turned private: left out
-    note(vault, "notes/cv-bullets.md", PB.format(t="Writing CV bullets", s="lead with impact"),
-         "# CV\n")
+    note(
+        vault,
+        "notes/cv-bullets.md",
+        PB.format(t="Writing CV bullets", s="lead with impact"),
+        "# CV\n",
+    )
     hook("Revise DBMS", sid="chat-2")
     assert "lead with impact" in hook("CV bullets for my internship", sid="chat-2")
-    note(vault, "notes/cv-bullets.md", PB.format(t="Writing CV bullets", s="x")
-         + "private: true\n", "# CV\n")
+    note(
+        vault,
+        "notes/cv-bullets.md",
+        PB.format(t="Writing CV bullets", s="x") + "private: true\n",
+        "# CV\n",
+    )
     hook("Revise DBMS", sid="chat-3")
     assert "[[cv-" not in hook("CV bullets for my internship", sid="chat-3")
 
@@ -198,6 +240,7 @@ def serve(root, body, client="claude-ai"):
 
     async def main():
         async with Client(server, client_info=Implementation(name=client, version="1")) as c:
+
             async def call(name, args=None):
                 r = await c.call_tool(name, args or {})
                 assert not r.is_error, r.content
@@ -213,10 +256,17 @@ def test_chat_turn_returns_new_lines_as_context_and_nudges_every_8th(vault):
 
     async def body(call):
         cid = (await call("keepfold_prime", {"prompt": "Revise DBMS normalisation"}))["chat"]
-        for user in ["Write an email to my professor", "Another email for the dean",
-                     *(f"more on joins {i}" for i in range(4, 17))]:
-            got.append(await call("keepfold_log", {"kind": "chat_turn", "payload": {
-                "chat": cid, "user": user, "gist": "ok"}}))
+        for user in [
+            "Write an email to my professor",
+            "Another email for the dean",
+            *(f"more on joins {i}" for i in range(4, 17)),
+        ]:
+            got.append(
+                await call(
+                    "keepfold_log",
+                    {"kind": "chat_turn", "payload": {"chat": cid, "user": user, "gist": "ok"}},
+                )
+            )
 
     serve(vault, body)
     ctx = got[0]["context"]
@@ -230,15 +280,25 @@ def test_chat_turn_returns_new_lines_as_context_and_nudges_every_8th(vault):
 
 
 def projects_profile(root):
-    (root / ".keepfold/profiles.json").write_text(json.dumps({"profiles": [
-        {"match": "claude", "scopes": ["core", "coding", "projects"]}],
-        "unknown": ["core"]}), encoding="utf-8")
+    (root / ".keepfold/profiles.json").write_text(
+        json.dumps(
+            {
+                "profiles": [{"match": "claude", "scopes": ["core", "coding", "projects"]}],
+                "unknown": ["core"],
+            }
+        ),
+        encoding="utf-8",
+    )
 
 
 def test_a_later_prompt_on_another_project_or_decision_brings_its_page_once(vault):
     projects_profile(vault)
-    note(vault, "projects/orbit-tracker.md", "title: Orbit Tracker\nsummary: Satellite pass app\n",
-         "# Orbit\n\nA telescope helper.")
+    note(
+        vault,
+        "projects/orbit-tracker.md",
+        "title: Orbit Tracker\nsummary: Satellite pass app\n",
+        "# Orbit\n\nA telescope helper.",
+    )
     note(vault, "decisions/dec-kafka.md", "title: Kafka migration\n", "# Kafka\n\nOrbit data.")
     note(vault, "projects/secret-lab.md", "title: Secret Lab\n", "# Lab\n")
     note(vault, "projects/muted-lab.md", "title: Muted Lab\n", "# Lab\n")

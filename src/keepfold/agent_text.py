@@ -38,20 +38,28 @@ def sources() -> list[tuple[str, str, str]]:
     from keepfold import mcp_server, packs, prime_hook
     from keepfold.mcp_tools import add
 
-    out = [("mcp_server.INSTRUCTIONS", "mcp", mcp_server.INSTRUCTIONS),
-           ("mcp_server.INSTRUCTIONS_FIVE", FIVE, mcp_server.INSTRUCTIONS_FIVE)]
-    out += [(f"mcp_server.FIVE_DESCRIPTIONS[{k}]", FIVE, v)
-            for k, v in mcp_server.FIVE_DESCRIPTIONS.items()]
+    out = [
+        ("mcp_server.INSTRUCTIONS", "mcp", mcp_server.INSTRUCTIONS),
+        ("mcp_server.INSTRUCTIONS_FIVE", FIVE, mcp_server.INSTRUCTIONS_FIVE),
+    ]
+    out += [
+        (f"mcp_server.FIVE_DESCRIPTIONS[{k}]", FIVE, v)
+        for k, v in mcp_server.FIVE_DESCRIPTIONS.items()
+    ]
     out += [(f"mcp_tools.add.{k}", "mcp", getattr(add, k)) for k in ADD_HINTS]
-    out += [(f"mcp_server.DESCRIPTIONS[{k}]", "mcp", v)
-            for k, v in mcp_server.DESCRIPTIONS.items()]
-    out += [(f"mcp_server.{k}", "mcp", t) for k, v in sorted(vars(mcp_server).items())
-            if k.isupper() and (k.endswith("_NEXT") or k in HINTS) and (t := _text(v))]
+    out += [(f"mcp_server.DESCRIPTIONS[{k}]", "mcp", v) for k, v in mcp_server.DESCRIPTIONS.items()]
+    out += [
+        (f"mcp_server.{k}", "mcp", t)
+        for k, v in sorted(vars(mcp_server).items())
+        if k.isupper() and (k.endswith("_NEXT") or k in HINTS) and (t := _text(v))
+    ]
     if (p := REPO.joinpath(*SKILL)).is_file():
         out.append(("/".join(SKILL), "plugin", p.read_text(encoding="utf-8")))
     skill = REPO.joinpath(*SKILL).parent
-    out += [("/".join((*SKILL[:-1], "modes", f.name)), MODES, f.read_text(encoding="utf-8"))
-            for f in sorted(skill.joinpath("modes").glob("*.md"))]
+    out += [
+        ("/".join((*SKILL[:-1], "modes", f.name)), MODES, f.read_text(encoding="utf-8"))
+        for f in sorted(skill.joinpath("modes").glob("*.md"))
+    ]
     out += [(f"prime_hook.{k}", "plugin", getattr(prime_hook, k)) for k in HOOK_TEMPLATES]
     out.append(("packs.rule_block (no vault)", "rules", packs.rule_block(None)))
     out.append(("packs.USE_TEXT", "rules", packs.USE_TEXT))
@@ -62,9 +70,12 @@ def channels(app: str) -> set[str]:
     from keepfold.profiles import norm
 
     n = norm(app)
-    return {"mcp"} | ({"plugin"} if any(a in n for a in PLUGIN_APPS) else set()) \
-        | ({"rules"} if any(a in n for a in RULE_APPS) else set()) \
+    return (
+        {"mcp"}
+        | ({"plugin"} if any(a in n for a in PLUGIN_APPS) else set())
+        | ({"rules"} if any(a in n for a in RULE_APPS) else set())
         | ({n} & {FIVE, MODES})
+    )
 
 
 def sizes(data: dict, srcs: list[tuple[str, str, str]]) -> list[tuple[str, int]]:
@@ -73,6 +84,7 @@ def sizes(data: dict, srcs: list[tuple[str, str, str]]) -> list[tuple[str, int]]
     skill's modes (read on demand, so in no app's row)."""
     names = [p["match"] for p in data["profiles"]] + ["unknown"]
     out = [(n, sum(len(t) for _, c, t in srcs if c in channels(n))) for n in names]
-    five = sum(len(t) for lbl, c, t in srcs
-               if c == FIVE or c == "mcp" and not lbl.startswith(FULL_ONLY))
+    five = sum(
+        len(t) for lbl, c, t in srcs if c == FIVE or c == "mcp" and not lbl.startswith(FULL_ONLY)
+    )
     return [*out, (FIVE, five), (MODES, sum(len(t) for _, c, t in srcs if c == MODES))]

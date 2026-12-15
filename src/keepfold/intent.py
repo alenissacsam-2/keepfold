@@ -19,17 +19,23 @@ FOLLOW = ("goals", "student", "working", "learning", "research")  # §13.1's ord
 MAX_FOLLOW = 2
 MAX_CHARS = 300  # one line, as a //fact (tags.MAX_CHARS)
 # pick -> (me/ page, section, the line's lead); "remember" alone: Home's one line about you
-WHERE = {"goals": ("goals", "Now", ""), "student": ("profile", "Background", "Studying: "),
-         "working": ("profile", "Current focus", "Working on: "),
-         "learning": ("profile", "Current focus", "Learning: "),
-         "research": ("profile", "Current focus", "Researching: "),
-         "remember": ("profile", "Background", "")}
+WHERE = {
+    "goals": ("goals", "Now", ""),
+    "student": ("profile", "Background", "Studying: "),
+    "working": ("profile", "Current focus", "Working on: "),
+    "learning": ("profile", "Current focus", "Learning: "),
+    "research": ("profile", "Current focus", "Researching: "),
+    "remember": ("profile", "Background", ""),
+}
 
 
 def check(picks) -> list[str]:
     """The picks as sent (a list of PICKS, each once, in the user's order), or ValueError."""
-    if not isinstance(picks, list) or not all(isinstance(p, str) and p in PICKS for p in picks) \
-            or len(set(picks)) != len(picks):
+    if (
+        not isinstance(picks, list)
+        or not all(isinstance(p, str) and p in PICKS for p in picks)
+        or len(set(picks)) != len(picks)
+    ):
         raise ValueError(f"picks must list some of {', '.join(PICKS)}, each once.")
     return picks
 
@@ -38,7 +44,8 @@ def follow_ups(picks: list[str]) -> list[str]:
     """The follow-up boxes the picks ask: at most MAX_FOLLOW, in FOLLOW order; "remember" alone
     asks the one line about you."""
     return [p for p in FOLLOW if p in picks][:MAX_FOLLOW] or (
-        ["remember"] if picks == ["remember"] else [])
+        ["remember"] if picks == ["remember"] else []
+    )
 
 
 def lines(picks: list[str], answers) -> list[tuple[str, str, str]]:
@@ -69,7 +76,7 @@ def load(vault: Vault) -> list[str]:
     """The stored picks; [] when there are none or the file is broken."""
     try:
         d = json.loads((vault.root / FILE).read_text("utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return []
     picks = d.get("picks") if isinstance(d, dict) else None
     return [p for p in picks if p in PICKS] if isinstance(picks, list) else []
@@ -83,11 +90,14 @@ def save(vault: Vault, picks: list[str]) -> None:
 # pick -> Home's board group (dashboard.HOME_GROUPS); goals and remember have none
 GROUP = {"student": "study", "learning": "study", "working": "build", "research": "research"}
 # pick -> the starter playbooks (assets/playbooks ids) the gallery ticks first
-PLAYBOOKS = {"student": ("study-session", "explain-at-my-level"),
-             "learning": ("study-session", "explain-at-my-level"),
-             "working": ("review-code-my-way", "debug-with-me", "write-in-my-voice"),
-             "research": ("explain-at-my-level", "weekly-review"),
-             "goals": ("weekly-review",), "remember": ("write-in-my-voice",)}
+PLAYBOOKS = {
+    "student": ("study-session", "explain-at-my-level"),
+    "learning": ("study-session", "explain-at-my-level"),
+    "working": ("review-code-my-way", "debug-with-me", "write-in-my-voice"),
+    "research": ("explain-at-my-level", "weekly-review"),
+    "goals": ("weekly-review",),
+    "remember": ("write-in-my-voice",),
+}
 
 
 def group_order(picks: list[str]) -> list[str]:

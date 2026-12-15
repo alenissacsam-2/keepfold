@@ -16,10 +16,12 @@ from keepfold.vault import Vault, VaultError
 FIXTURE = Path(__file__).parent / "fixtures" / "vault_mini"
 EMPTY = {"adopted": [], "updated": [], "materialised": [], "skipped": []}
 
-HAND_AREA = "---\ntitle: Dynamic programming\nkind: area\nparent: \"[[dsa]]\"\n---\n# DP\n"
-HAND_CONCEPT = ("---\ntitle: Knapsack\nparent: \"[[dsa.dp]]\"\n"
-                "areas: [\"[[dsa.arrays]]\", \"[[dsa.nowhere]]\"]\naliases: [0-1 knapsack]\n"
-                "requires: [\"[[arrays-basics]]\"]\n---\n# Knapsack\n\nMine.\n")
+HAND_AREA = '---\ntitle: Dynamic programming\nkind: area\nparent: "[[dsa]]"\n---\n# DP\n'
+HAND_CONCEPT = (
+    '---\ntitle: Knapsack\nparent: "[[dsa.dp]]"\n'
+    'areas: ["[[dsa.arrays]]", "[[dsa.nowhere]]"]\naliases: [0-1 knapsack]\n'
+    'requires: ["[[arrays-basics]]"]\n---\n# Knapsack\n\nMine.\n'
+)
 
 
 @pytest.fixture
@@ -47,8 +49,14 @@ def test_sync_adopts_hand_made_area_and_concept(vault):
     cat = Catalog.load(vault)
     area, k = cat.entries["dsa.dp"], cat.entries["knapsack"]
     assert (area.kind, area.parent, area.title) == ("area", "dsa", "Dynamic programming")
-    assert (k.parent, k.domain, k.title, k.aliases, k.requires, k.areas) == \
-        ("dsa.dp", "dsa", "Knapsack", ["0-1 knapsack"], ["arrays-basics"], ["dsa.arrays"])
+    assert (k.parent, k.domain, k.title, k.aliases, k.requires, k.areas) == (
+        "dsa.dp",
+        "dsa",
+        "Knapsack",
+        ["0-1 knapsack"],
+        ["arrays-basics"],
+        ["dsa.arrays"],
+    )
     assert (vault.root / "concepts/knapsack.md").read_bytes() == HAND_CONCEPT.encode()
     assert sync(vault) == EMPTY  # idempotent
 
@@ -67,8 +75,9 @@ def test_sync_materialises_missing_note_without_touching_others(vault):
 def test_sync_takes_obsidian_title_and_parent_edits(vault):
     hand_notes(vault)
     sync(vault)
-    vault._edit_fields("concept", "two-pointers", {"title": "Two-pointer sweep",
-                                                   "parent": "[[dsa.dp]]"})
+    vault._edit_fields(
+        "concept", "two-pointers", {"title": "Two-pointer sweep", "parent": "[[dsa.dp]]"}
+    )
     assert sync(vault) == {**EMPTY, "updated": ["two-pointers"]}
     e = Catalog.load(vault).entries["two-pointers"]
     assert (e.title, e.parent) == ("Two-pointer sweep", "dsa.dp")
@@ -79,7 +88,8 @@ def test_sync_takes_obsidian_title_and_parent_edits(vault):
 def test_sync_skips_unplaceable_and_merged_notes(vault):
     (vault.root / "concepts/orphan.md").write_bytes(b"---\ntitle: Orphan\n---\n# Orphan\n")
     (vault.root / "concepts/gone.md").write_bytes(
-        b"---\ntitle: Gone\nparent: \"[[dsa.arrays]]\"\nmerged_into: \"[[two-pointers]]\"\n---\n")
+        b'---\ntitle: Gone\nparent: "[[dsa.arrays]]"\nmerged_into: "[[two-pointers]]"\n---\n'
+    )
     r = sync(vault)
     assert r["skipped"] == ["orphan: parent (none) is not a known area"] and not r["adopted"]
     assert {"orphan", "gone"}.isdisjoint(Catalog.load(vault).entries)
@@ -124,13 +134,19 @@ def test_keepfold_add_areas_over_mcp(vault):
     core = Keepfold(vault)
     core._call("keepfold_start", core.keepfold_start, {})
     core._call("keepfold_add", core.keepfold_add, {"kind": "area", "title": "DP", "parent": "dsa"})
-    out = core._call("keepfold_add", core.keepfold_add, {
-        "kind": "concept", "title": "Knapsack", "parent": "dsa.dp", "areas": ["dsa.arrays"]})
+    out = core._call(
+        "keepfold_add",
+        core.keepfold_add,
+        {"kind": "concept", "title": "Knapsack", "parent": "dsa.dp", "areas": ["dsa.arrays"]},
+    )
     assert out["id"] == "knapsack", out
     assert Catalog.load(vault).entries["knapsack"].areas == ["dsa.arrays"]
     # 29 Nov: areas on another kind are left out with a note, not refused (Chat sends them)
-    other = core._call("keepfold_add", core.keepfold_add, {
-        "kind": "problem", "title": "LC 9", "areas": ["dsa.arrays"]})
+    other = core._call(
+        "keepfold_add",
+        core.keepfold_add,
+        {"kind": "problem", "title": "LC 9", "areas": ["dsa.arrays"]},
+    )
     assert "error" not in other and "Saved without the areas" in other["next"], other
     assert "areas" not in vault.read("problem", other["id"]).fields
 

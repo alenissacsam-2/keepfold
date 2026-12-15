@@ -73,8 +73,12 @@ def _parts(value: dict[str, Any]) -> tuple[list[tuple[str, dict[str, Any]]], dic
     if "profile" in kind.lower():
         for k, v in body.items():
             if _s(v):
-                parts.append((f"#{k}"[:64], {"kind": "claim", "kind_hint": "profile",
-                                              "text": f"{k}: {v.strip()}"}))
+                parts.append(
+                    (
+                        f"#{k}"[:64],
+                        {"kind": "claim", "kind_hint": "profile", "text": f"{k}: {v.strip()}"},
+                    )
+                )
                 used.add(k)
     elif all(_s(body.get(k)) for k in _TRIPLE):
         used.update(_TRIPLE)
@@ -82,21 +86,47 @@ def _parts(value: dict[str, Any]) -> tuple[list[tuple[str, dict[str, Any]]], dic
     elif _s(body.get("observation")):
         lines = [f"{k}: {body[k].strip()}" for k in _EPISODE if _s(body.get(k))]
         used.update(_EPISODE)
-        parts.append(("", {"kind": "playbook", "kind_hint": "episode", "status": "held",
-                           "text": "\n".join(lines)}))
+        parts.append(
+            (
+                "",
+                {
+                    "kind": "playbook",
+                    "kind_hint": "episode",
+                    "status": "held",
+                    "text": "\n".join(lines),
+                },
+            )
+        )
     elif key := next((k for k in _TEXT_KEYS if _s(body.get(k))), None):
         used.add(key)
         parts.append(("", {"kind": "claim", "text": body[key].strip()}))
     else:
-        flat = [(k, v) for k, v in body.items() if isinstance(k, str)
-                and isinstance(v, str | int | float) and not isinstance(v, bool) and str(v).strip()
-                and k.strip().lower() not in memrec.FORBIDDEN]
+        flat = [
+            (k, v)
+            for k, v in body.items()
+            if isinstance(k, str)
+            and isinstance(v, str | int | float)
+            and not isinstance(v, bool)
+            and str(v).strip()
+            and k.strip().lower() not in memrec.FORBIDDEN
+        ]
         if flat:
             used.update(k for k, _ in flat)
-            parts.append(("", {"kind": "page", "status": "held",
-                               "text": "\n".join(f"{k}: {str(v).strip()}" for k, v in flat)}))
-    left = {k: v for k, v in {**rest, **{k: v for k, v in body.items() if k not in used}}.items()
-            if isinstance(k, str)}
+            parts.append(
+                (
+                    "",
+                    {
+                        "kind": "page",
+                        "status": "held",
+                        "text": "\n".join(f"{k}: {str(v).strip()}" for k, v in flat),
+                    },
+                )
+            )
+    left = {
+        k: v
+        for k, v in {**rest, **{k: v for k, v in body.items() if k not in used}}.items()
+        if isinstance(k, str)
+    }
     if kind:
         left["kind"] = kind
     return parts, left
@@ -113,16 +143,20 @@ def _item(obj: dict[str, Any], n: int, rep: memrec.Report) -> list[tuple[int, An
     segs = [x for x in segs if x]
     prefix = ".".join(segs)
     key = _s(obj.get("key")) or (str(obj["key"]) if type(obj.get("key")) is int else "")
-    base: dict[str, Any] = {"source_tool": TOOL, "origin": "ai", "scope": {"namespace": prefix}
-                            if prefix else {}}
+    base: dict[str, Any] = {
+        "source_tool": TOOL,
+        "origin": "ai",
+        "scope": {"namespace": prefix} if prefix else {},
+    }
     if any(x.startswith("{") and x.endswith("}") for x in segs):
         base["tags"] = ["unrendered-namespace"]
     if memrec._time(obj.get("created_at")) is not None:
         base["source_time"], base["time_source"] = obj["created_at"], "created"
     parts, left = _parts(value)
     extra: dict[str, Any] = {}
-    if isinstance(obj.get("updated_at"), str | int | float) \
-            and obj.get("updated_at") != obj.get("created_at"):
+    if isinstance(obj.get("updated_at"), str | int | float) and obj.get("updated_at") != obj.get(
+        "created_at"
+    ):
         extra["updated_at"] = obj["updated_at"]
     for k, v in left.items():
         name = k.strip()
@@ -133,8 +167,9 @@ def _item(obj: dict[str, Any], n: int, rep: memrec.Report) -> list[tuple[int, An
     if not parts:
         return [(n, "no text")]
     sid = f"{prefix}/{key}" if prefix else key
-    return [(n, dict(base, source_id=sid + suffix, extra=extra, **fields))
-            for suffix, fields in parts]
+    return [
+        (n, dict(base, source_id=sid + suffix, extra=extra, **fields)) for suffix, fields in parts
+    ]
 
 
 def _items(path: str | Path, rep: memrec.Report) -> Iterator[tuple[int, Any] | None]:
@@ -160,7 +195,7 @@ def _items(path: str | Path, rep: memrec.Report) -> Iterator[tuple[int, Any] | N
             except UnicodeDecodeError:
                 yield n, "not utf-8"
                 continue
-            except (ValueError, RecursionError):
+            except ValueError, RecursionError:
                 yield n, "bad json"
                 continue
             if isinstance(obj, dict):
@@ -185,5 +220,6 @@ def manifest(path: str | Path) -> dict[str, Any]:
     counts: dict[str, int] = {}
     for rec in read(path):
         counts[rec.kind] = counts.get(rec.kind, 0) + 1
-    return memrec.Manifest(source_tool=TOOL, adapter_version=ADAPTER_VERSION,
-                           counts=counts).to_dict()
+    return memrec.Manifest(
+        source_tool=TOOL, adapter_version=ADAPTER_VERSION, counts=counts
+    ).to_dict()

@@ -37,8 +37,10 @@ Keepfold does not ship a LangMem export script. The developer who owns the Store
 
 ```python
 import json
+
 for ns in store.list_namespaces():  # `store` is your own Store, opened as in your app
-    for i in store.search(ns, limit=100000): print(json.dumps(i.dict()))
+    for i in store.search(ns, limit=100000):
+        print(json.dumps(i.dict()))
 ```
 
 Run it as:

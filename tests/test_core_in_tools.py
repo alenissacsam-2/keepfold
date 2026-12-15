@@ -42,8 +42,9 @@ def test_core_in_prime_description_for_desktop_and_gemini(vroot):
     plain = mcp_server.DESCRIPTIONS["keepfold_prime"]
     for client in ("claude-ai", "gemini-cli-mcp-client"):
         got = tools(vroot, client)
-        assert got["keepfold_prime"] == (f"{plain}\n\n{HEAD}\n- Answer in short sentences.\n"
-                                       "- Never use semicolons.")
+        assert got["keepfold_prime"] == (
+            f"{plain}\n\n{HEAD}\n- Answer in short sentences.\n- Never use semicolons."
+        )
         assert "keepfold_prime(prompt=" not in got["keepfold_prime"]  # no prime line from the block
         for name, desc in mcp_server.DESCRIPTIONS.items():  # no other tool changes
             if name != "keepfold_prime":
@@ -56,8 +57,9 @@ def test_not_for_reader_or_excluded(vroot, kw):
 
 
 def test_not_for_claude_code(vroot):
-    assert (tools(vroot, "claude-code")["keepfold_prime"]
-            == mcp_server.DESCRIPTIONS["keepfold_prime"])
+    assert (
+        tools(vroot, "claude-code")["keepfold_prime"] == mcp_server.DESCRIPTIONS["keepfold_prime"]
+    )
 
 
 def test_nothing_without_pinned_lines_or_private_core(vroot):
@@ -68,8 +70,9 @@ def test_nothing_without_pinned_lines_or_private_core(vroot):
 
 
 def test_profile_without_core_scope_gets_none(vroot):
-    profiles.save(Vault(vroot), {"profiles": [{"match": "gemini", "scopes": ["coding"]}],
-                                 "unknown": ["core"]})
+    profiles.save(
+        Vault(vroot), {"profiles": [{"match": "gemini", "scopes": ["coding"]}], "unknown": ["core"]}
+    )
     assert HEAD not in tools(vroot, "gemini-cli-mcp-client")["keepfold_prime"]
     assert "short sentences" in tools(vroot, "some-other-app")["keepfold_prime"]
 
@@ -78,7 +81,7 @@ def test_cap_whole_lines(vroot):
     many = "".join(f"- Rule {i}: " + "x" * 90 + "\n" for i in range(40))
     note(vroot, "me/core.md", "id: core\n", "# Core\n\n## Core\n" + many)
     desc = tools(vroot, "claude-ai")["keepfold_prime"]
-    added = desc[len(mcp_server.DESCRIPTIONS["keepfold_prime"]) + 2:]
+    added = desc[len(mcp_server.DESCRIPTIONS["keepfold_prime"]) + 2 :]
     assert added.startswith(HEAD) and len(added) <= mcp_server.CORE_RULES_MAX
     assert all(ln == HEAD or ln.endswith("x" * 90) for ln in added.splitlines())
     assert len(desc) < 1500  # well under the 2,048 some clients allow
@@ -89,9 +92,14 @@ def test_changed_core_shows_at_next_list(vroot):
 
     async def main():
         async with Client(server, client_info=Implementation(name="claude-ai", version="1")) as c:
+
             async def prime():
-                return next(t.description for t in (await c.list_tools()).tools
-                            if t.name == "keepfold_prime")
+                return next(
+                    t.description
+                    for t in (await c.list_tools()).tools
+                    if t.name == "keepfold_prime"
+                )
+
             before = await prime()
             assert before == await prime()  # cached: same key, same text
             p = vroot / "me" / "core.md"
@@ -131,8 +139,7 @@ def test_core_in_instructions_per_client(vroot, monkeypatch):
     assert instructions(vroot, "claude-ai", excluded="D:/x") == mcp_server.EXCLUDED_INSTRUCTIONS
 
     v = Vault(vroot)
-    profiles.save(v, {"profiles": [{"match": "gemini", "scopes": ["coding"]}],
-                      "unknown": ["core"]})
+    profiles.save(v, {"profiles": [{"match": "gemini", "scopes": ["coding"]}], "unknown": ["core"]})
     assert instructions(vroot, "some-other-app") == f"{plain}\n\n{core}"  # core-only scope
     assert instructions(vroot, "gemini-cli-mcp-client") == plain  # no `core` in its profile
     profiles.save(v, {"profiles": [], "unknown": []})
@@ -141,15 +148,28 @@ def test_core_in_instructions_per_client(vroot, monkeypatch):
 
     # only the user's own lines are pinned: agent, exposed and late relayed ones never
     monkeypatch.setattr(claims, "RELAYED_FROM", "2000-01-01")
-    note(vroot, "me/core.md", "id: core\n", "# Core\n\n## Core\n" + CORE
-         + "- AGENT-LINE ^c-aaaaa\n- EXPOSED-LINE ^c-bbbbb\n- RELAYED-LINE ^c-ccccc\n"
-           "- CLICKED-LINE ^c-ddddd\n")
-    for cid, tier, how in (("c-aaaaa", "agent", None), ("c-bbbbb", "exposed", None),
-                           ("c-ccccc", "confirmed", "relayed"),
-                           ("c-ddddd", "confirmed", "clicked")):
+    note(
+        vroot,
+        "me/core.md",
+        "id: core\n",
+        "# Core\n\n## Core\n"
+        + CORE
+        + "- AGENT-LINE ^c-aaaaa\n- EXPOSED-LINE ^c-bbbbb\n- RELAYED-LINE ^c-ccccc\n"
+        "- CLICKED-LINE ^c-ddddd\n",
+    )
+    for cid, tier, how in (
+        ("c-aaaaa", "agent", None),
+        ("c-bbbbb", "exposed", None),
+        ("c-ccccc", "confirmed", "relayed"),
+        ("c-ddddd", "confirmed", "clicked"),
+    ):
         change = {"id": "core", "kind": "me", "tier": tier, "claim": cid}
-        EventLog(v).append(session="cli", kind="change", source="tutor", fields={
-            "payload": {"change": change | ({"confirm": how} if how else {})}})
+        EventLog(v).append(
+            session="cli",
+            kind="change",
+            source="tutor",
+            fields={"payload": {"change": change | ({"confirm": how} if how else {})}},
+        )
     got = instructions(vroot, "claude-ai")
     assert got == f"{plain}\n\n{core}\n- CLICKED-LINE"
     assert not {"AGENT", "EXPOSED", "RELAYED"} & set(got.replace("-", " ").split())
@@ -157,7 +177,7 @@ def test_core_in_instructions_per_client(vroot, monkeypatch):
     many = "".join(f"- Rule {i}: " + "x" * 90 + "\n" for i in range(40))
     note(vroot, "me/core.md", "id: core\n", "# Core\n\n## Core\n" + many)
     got = instructions(vroot, "claude-ai")
-    added = got[len(plain) + 2:]
+    added = got[len(plain) + 2 :]
     assert got.startswith(f"{plain}\n\n{HEAD}\n- Rule 0: ") and len(added) <= 500
     assert all(ln == HEAD or ln.endswith("x" * 90) for ln in added.splitlines())
 
@@ -189,8 +209,10 @@ def test_core_in_instructions_and_tools_masks_ids(vroot):
     note(vroot, "me/core.md", "id: core\n", "# Core\n\n## Core\n- My PAN is ABCPE1234F.\n")
     hidden = "[PAN hidden from cloud apps]"
     for kw, shown in (({}, hidden), ({"private": True}, "ABCPE1234F")):
-        got = (instructions(vroot, "claude-ai", **kw),
-               tools(vroot, "claude-ai", **kw)["keepfold_prime"])
+        got = (
+            instructions(vroot, "claude-ai", **kw),
+            tools(vroot, "claude-ai", **kw)["keepfold_prime"],
+        )
         for text in got:
             assert f"- My PAN is {shown}." in text
             assert ("ABCPE1234F" in text) == (shown != hidden)
@@ -198,11 +220,18 @@ def test_core_in_instructions_and_tools_masks_ids(vroot):
 
 def test_core_in_five_profile_instructions(vroot):
     """TOOLS5: a "five" client gets INSTRUCTIONS_FIVE, then its core."""
-    profiles.save(Vault(vroot), {"profiles": [{"match": "claude-ai", "scopes": ["all"],
-                                               "tools": "five"}], "unknown": ["core"]})
-    assert instructions(vroot, "claude-ai") == (f"{mcp_server.INSTRUCTIONS_FIVE}\n\n{HEAD}\n"
-                                                "- Answer in short sentences.\n"
-                                                "- Never use semicolons.")
+    profiles.save(
+        Vault(vroot),
+        {
+            "profiles": [{"match": "claude-ai", "scopes": ["all"], "tools": "five"}],
+            "unknown": ["core"],
+        },
+    )
+    assert instructions(vroot, "claude-ai") == (
+        f"{mcp_server.INSTRUCTIONS_FIVE}\n\n{HEAD}\n"
+        "- Answer in short sentences.\n"
+        "- Never use semicolons."
+    )
 
 
 def _prefix(root, client, monkeypatch, now):
@@ -213,8 +242,10 @@ def _prefix(root, client, monkeypatch, now):
 
     async def main():
         async with Client(server, client_info=Implementation(name=client, version="1")) as c:
-            return c.instructions, [(t.name, t.description, t.annotations.model_dump())
-                                    for t in (await c.list_tools()).tools]
+            return c.instructions, [
+                (t.name, t.description, t.annotations.model_dump())
+                for t in (await c.list_tools()).tools
+            ]
 
     return anyio.run(main)
 
@@ -231,18 +262,23 @@ def test_prefix_text_is_the_same_bytes_across_a_day_with_no_edits(vroot, monkeyp
     day1 = datetime(2026, 11, 23, 12, tzinfo=UTC)
     day2 = day1 + timedelta(days=1)
     v = Vault(vroot)
-    a, b = _prefix(vroot, "claude-ai", monkeypatch, day1), _prefix(vroot, "claude-ai",
-                                                                     monkeypatch, day2)
+    a, b = (
+        _prefix(vroot, "claude-ai", monkeypatch, day1),
+        _prefix(vroot, "claude-ai", monkeypatch, day2),
+    )
     assert a == b and "short sentences" in dict((n, d) for n, d, _ in a[1])["keepfold_prime"]
     assert packs.rule_block(v, day1).encode() == packs.rule_block(v, day2).encode()
     assert packs.rule_block(v, day1) == packs.rule_block(v, day1 + timedelta(days=30))
 
     until = f"- Exam week focus (until {local_day(day1)})."
     note(vroot, "me/core.md", "id: core\n", "# Core\n\n## Core\n" + CORE + until + "\n")
-    a, b = _prefix(vroot, "claude-ai", monkeypatch, day1), _prefix(vroot, "claude-ai",
-                                                                     monkeypatch, day2)
+    a, b = (
+        _prefix(vroot, "claude-ai", monkeypatch, day1),
+        _prefix(vroot, "claude-ai", monkeypatch, day2),
+    )
     assert [t for t in a[1] if t[0] != "keepfold_prime"] == [
-        t for t in b[1] if t[0] != "keepfold_prime"]
+        t for t in b[1] if t[0] != "keepfold_prime"
+    ]
     prime_a, prime_b = (dict((n, d) for n, d, _ in x[1])["keepfold_prime"] for x in (a, b))
     assert "Exam week" in prime_a and prime_b == prime_a.replace("\n" + until, "")
     assert "Exam week" in a[0] and b[0] == a[0].replace("\n" + until, "")  # A29: core in both

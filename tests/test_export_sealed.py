@@ -93,6 +93,7 @@ def _crafted(path: Path, build) -> Path:
 
 # ---- round trip, rules inside the file ----------------------------------------------------------
 
+
 @pytest.mark.parametrize("fmt", FORMATS)
 def test_round_trip_matches_the_plain_export(root, tmp_path, fmt):
     v = _setup(root)
@@ -119,8 +120,9 @@ def test_one_scrypt_stanza_and_no_redaction_key(root, tmp_path):
     z = zipfile.ZipFile(io.BytesIO(seal.open_bytes(out.read_bytes(), [seal.ScryptIdentity(PW)])))
     assert z.testzip() is None
     assert not any(n.startswith(backup.SEALED_DIR) for n in z.namelist())
-    assert all(keys[i:i + 32] not in z.read(n) for n in z.namelist()
-               for i in range(0, len(keys), 32))
+    assert all(
+        keys[i : i + 32] not in z.read(n) for n in z.namelist() for i in range(0, len(keys), 32)
+    )
 
 
 def test_independent_age_reads_it(root, tmp_path):
@@ -139,6 +141,7 @@ def test_include_private_keeps_them_inside(root, tmp_path):
 
 
 # ---- no plaintext left (Done check 3, exports) --------------------------------------------------
+
 
 def _vault_state(root: Path) -> set[str]:
     """The vault's own files: an export adds none to it (its search store is the vault's, not a
@@ -167,18 +170,21 @@ def test_no_plaintext_left_after_success(root, tmp_path, home):
 def _fail_first_member(mp):
     def boom(self, *a, **k):
         raise OSError("disk full")
+
     mp.setattr(zipfile.ZipFile, "write", boom)
 
 
 def _interrupt(mp):
     def boom(self, *a, **k):
         raise KeyboardInterrupt
+
     mp.setattr(zipfile.ZipFile, "write", boom)
 
 
 def _stage_write(mp):
     def boom(path, data):
         raise OSError("disk full")
+
     mp.setattr(export_notes, "_write", boom)
 
 
@@ -189,12 +195,19 @@ def _rename(mp):
         if str(dst).endswith(".zip.age"):
             raise PermissionError("held")
         return real(src, dst, *a, **k)
+
     mp.setattr(os, "replace", boom)
 
 
-@pytest.mark.parametrize("inject, exc", [
-    (_stage_write, OSError), (_fail_first_member, OSError), (_rename, PermissionError),
-    (_interrupt, KeyboardInterrupt)])
+@pytest.mark.parametrize(
+    "inject, exc",
+    [
+        (_stage_write, OSError),
+        (_fail_first_member, OSError),
+        (_rename, PermissionError),
+        (_interrupt, KeyboardInterrupt),
+    ],
+)
 @pytest.mark.parametrize("fmt", ["folder", "okf"])
 def test_no_plaintext_left_after_failure(root, tmp_path, home, monkeypatch, inject, exc, fmt):
     v = _setup(root)
@@ -213,6 +226,7 @@ def test_no_plaintext_left_after_failure(root, tmp_path, home, monkeypatch, inje
 
 # ---- a wrong passphrase, a damaged file ---------------------------------------------------------
 
+
 def test_wrong_passphrase(root, tmp_path):
     out = Path(_sealed(_setup(root), tmp_path / "e")["dest"])
     for bad in ("another long passphrase", PW + " ", ""):
@@ -224,8 +238,11 @@ def test_wrong_passphrase(root, tmp_path):
 def test_damaged_and_foreign_files(root, tmp_path):
     out = Path(_sealed(_setup(root), tmp_path / "e")["dest"])
     raw = out.read_bytes()
-    cases = {"flip": raw[:-40] + bytes([raw[-40] ^ 1]) + raw[-39:], "cut": raw[:-50],
-             "extra": raw + b"x"}
+    cases = {
+        "flip": raw[:-40] + bytes([raw[-40] ^ 1]) + raw[-39:],
+        "cut": raw[:-50],
+        "extra": raw + b"x",
+    }
     for name, data in cases.items():
         p = tmp_path / f"{name}.zip.age"
         p.write_bytes(data)
@@ -234,11 +251,14 @@ def test_damaged_and_foreign_files(root, tmp_path):
     plain = tmp_path / "plain.zip"
     plain.write_bytes(b"PK\x03\x04 not an export")
     assert _code(export_notes.open_sealed, plain, tmp_path / "p", PW).code == "invalid_argument"
-    assert _code(export_notes.open_sealed, tmp_path / "gone", tmp_path / "p", PW
-                 ).code == "invalid_argument"
+    assert (
+        _code(export_notes.open_sealed, tmp_path / "gone", tmp_path / "p", PW).code
+        == "invalid_argument"
+    )
 
 
 # ---- hostile archives ---------------------------------------------------------------------------
+
 
 def _symlink(z):
     i = zipfile.ZipInfo("link")
@@ -287,8 +307,10 @@ def test_oversize_member_and_zip_bomb_refused(tmp_path, monkeypatch):
     assert _code(export_notes.open_sealed, big, tmp_path / "o1", PW).code == "invalid_argument"
     monkeypatch.setattr(backup, "MAX_MEMBER", 8 << 30)
     monkeypatch.setattr(backup, "RATIO_FROM", 10)
-    bomb = _crafted(tmp_path / "bomb.zip.age", lambda z: z.writestr(
-        zipfile.ZipInfo("b.txt"), b"\0" * 100_000, zipfile.ZIP_DEFLATED))
+    bomb = _crafted(
+        tmp_path / "bomb.zip.age",
+        lambda z: z.writestr(zipfile.ZipInfo("b.txt"), b"\0" * 100_000, zipfile.ZIP_DEFLATED),
+    )
     assert _code(export_notes.open_sealed, bomb, tmp_path / "o2", PW).code == "invalid_argument"
     monkeypatch.setattr(backup, "MAX_TOTAL", 10)
     assert _code(export_notes.open_sealed, big, tmp_path / "o3", PW).code == "invalid_argument"
@@ -296,6 +318,7 @@ def test_oversize_member_and_zip_bomb_refused(tmp_path, monkeypatch):
 
 
 # ---- DEST handling ------------------------------------------------------------------------------
+
 
 def test_existing_dest_is_never_overwritten(root, tmp_path):
     v = _setup(root)
@@ -334,19 +357,30 @@ def test_short_passphrase_refused_before_any_work(root, tmp_path):
 
 # ---- the commands -------------------------------------------------------------------------------
 
+
 def _run(*args, pw=PW + "\n"):
     return CliRunner().invoke(app, list(args), input=pw)
 
 
 def test_cli_round_trip(root, tmp_path):
     _setup(root)
-    r = _run("export", "notes", "--vault", str(root), str(tmp_path / "e"), "--encrypt",
-             "--passphrase-stdin", "--format", "okf")
+    r = _run(
+        "export",
+        "notes",
+        "--vault",
+        str(root),
+        str(tmp_path / "e"),
+        "--encrypt",
+        "--passphrase-stdin",
+        "--format",
+        "okf",
+    )
     assert r.exit_code == 0, r.output
     assert "e.zip.age" in r.output and PW not in r.output
     assert (tmp_path / "e.zip.age").is_file() and not (tmp_path / "e").exists()
-    r = _run("export", "open", str(tmp_path / "e.zip.age"), str(tmp_path / "o"),
-             "--passphrase-stdin")
+    r = _run(
+        "export", "open", str(tmp_path / "e.zip.age"), str(tmp_path / "o"), "--passphrase-stdin"
+    )
     assert r.exit_code == 0, r.output
     assert (tmp_path / "o" / "index.md").is_file() and PW not in r.output
     assert CANARY.encode() not in b"".join(_files(tmp_path / "o").values())
@@ -364,8 +398,14 @@ def test_cli_refusals_never_echo_the_passphrase(root, tmp_path):
     assert _run(*base, "--encrypt", "--passphrase-stdin").exit_code == 0
     r = _run(*base, "--encrypt", "--passphrase-stdin")  # DEST exists: refused before the prompt
     assert r.exit_code == 1 and "already exists" in r.output
-    r = _run("export", "open", str(tmp_path / "e.zip.age"), str(tmp_path / "o"),
-             "--passphrase-stdin", pw="wrong wrong wrong wrong\n")
+    r = _run(
+        "export",
+        "open",
+        str(tmp_path / "e.zip.age"),
+        str(tmp_path / "o"),
+        "--passphrase-stdin",
+        pw="wrong wrong wrong wrong\n",
+    )
     assert r.exit_code == 1 and "sealed_wrong_key" in r.output
     assert "wrong wrong" not in r.output and not (tmp_path / "o").exists()
 

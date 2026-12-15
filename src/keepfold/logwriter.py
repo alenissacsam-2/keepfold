@@ -77,10 +77,13 @@ def flush(vault: Vault | None = None, timeout: float | None = None) -> bool:
     failing, or while this thread holds that vault's lock (the writer needs it)."""
     if vault is not None and getattr(vault._tlock, "_is_owned", lambda: False)():
         return False
+
     def written():
         return not any(vault is None or r[0].root == vault.root for r in _rows)
+
     def stuck():  # one vault's failing writes never cut another vault's reader short
         return bool(_failing) if vault is None else vault.root in _failing
+
     with _cv:
         _cv.wait_for(lambda: stuck() or written(), FLUSH_S if timeout is None else timeout)
         return written()
@@ -132,14 +135,16 @@ def _write(batch: list[Row]) -> tuple[set[int], str, set]:
         vaults.setdefault(r[0].root, {}).setdefault(r[1], []).append(r)
     done: set[int] = set()
     error, failed = "", set()
-    for files in sorted(vaults.values(), key=lambda f: next(iter(f.values()))[0][0].root
-                        in _failing):
+    for files in sorted(
+        vaults.values(), key=lambda f: next(iter(f.values()))[0][0].root in _failing
+    ):
         vault = next(iter(files.values()))[0][0]
         if not vault.root.is_dir():  # a deleted vault (a test's temp folder): nothing to keep
             n = sum(map(len, files.values()))
             log.warning("%d log rows dropped: their vault folder is gone", n)
             done.update(id(r) for rows in files.values() for r in rows)
             continue
+
         def land(vault=vault, files=files):
             with vault.lock():  # the lock creates .keepfold/
                 with _cv:  # a row `rewrite` replaced or dropped meanwhile is not written
@@ -149,8 +154,9 @@ def _write(batch: list[Row]) -> tuple[set[int], str, set]:
                         continue
                     path = vault.root / rel
                     old = path.read_text("utf-8").splitlines() if path.is_file() else []
-                    vault.write_text(path, "\n".join(rows[-1][3]([*old, *(r[2] for r in rows)]))
-                                     + "\n")
+                    vault.write_text(
+                        path, "\n".join(rows[-1][3]([*old, *(r[2] for r in rows)])) + "\n"
+                    )
                     done.update(id(r) for r in rows)
 
         try:  # as the newest row's caller: a vault's rows come from callers who may write it
@@ -161,8 +167,7 @@ def _write(batch: list[Row]) -> tuple[set[int], str, set]:
                 failed.add(vault.root)
                 continue
             left = [r for rows in files.values() for r in rows if id(r) not in done]
-            log.warning("%d log rows dropped: the vault refuses the write (%s)", len(left),
-                        e.code)
+            log.warning("%d log rows dropped: the vault refuses the write (%s)", len(left), e.code)
             done.update(id(r) for r in left)
         except Exception as e:  # noqa: BLE001  (an OSError or the like: kept, tried again)
             error = type(e).__name__

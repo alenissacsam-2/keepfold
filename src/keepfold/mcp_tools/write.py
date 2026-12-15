@@ -44,28 +44,58 @@ def route(name: str, args: dict, five) -> tuple[str, dict]:
         rest.pop("query", None)  # a chats list has no query
         return "keepfold_chats", {"action": action, **rest}
     if name == "keepfold_read" and str(args.get("id", "")).startswith(CHAT_ID) and five():
-        return "keepfold_chats", {**args, "action": "read", "id": args["id"][len(CHAT_ID):]}
+        return "keepfold_chats", {**args, "action": "read", "id": args["id"][len(CHAT_ID) :]}
     return name, args
 
 
 class WriteTools:
     """keepfold_write, the "five" profile's one write tool."""
 
-    def keepfold_write(self, op: Literal["create", "append_to_section", "set_field",
-                                         "check_item", "revise", "retire", "reject",
-                                         "set_topics"],
-                       id: str | None = None,
-                       kind: Literal["domain", "area", "concept", "problem", "assessment",
-                                     "application", "mistake", "resource", "note", "project",
-                                     "decision", "loop", "person", "track",
-                                     "handoff"] | None = None,
-                       title: str | None = None, target: str | None = None,
-                       text: str | None = None, parent: str | None = None,
-                       areas: list[str] | None = None, fields: dict[str, Any] | None = None,
-                       raw_text: str | None = None, force: bool | None = None,
-                       user_confirmed: bool | None = None, until: str | None = None,
-                       supersedes: list[str] | None = None, key: str | None = None,
-                       ctx: Context | None = None) -> dict[str, Any]:
+    def keepfold_write(
+        self,
+        op: Literal[
+            "create",
+            "append_to_section",
+            "set_field",
+            "check_item",
+            "revise",
+            "retire",
+            "reject",
+            "set_topics",
+        ],
+        id: str | None = None,
+        kind: Literal[
+            "domain",
+            "area",
+            "concept",
+            "problem",
+            "assessment",
+            "application",
+            "mistake",
+            "resource",
+            "note",
+            "project",
+            "decision",
+            "loop",
+            "person",
+            "track",
+            "handoff",
+        ]
+        | None = None,
+        title: str | None = None,
+        target: str | None = None,
+        text: str | None = None,
+        parent: str | None = None,
+        areas: list[str] | None = None,
+        fields: dict[str, Any] | None = None,
+        raw_text: str | None = None,
+        force: bool | None = None,
+        user_confirmed: bool | None = None,
+        until: str | None = None,
+        supersedes: list[str] | None = None,
+        key: str | None = None,
+        ctx: Context | None = None,
+    ) -> dict[str, Any]:
         # the arguments given (None: not given), so each tool keeps its own defaults
         args = {k: v for k, v in locals().items() if k != "self" and v is not None}
         tool, args = route("keepfold_write", args, lambda: True)

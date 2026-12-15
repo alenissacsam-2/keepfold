@@ -56,8 +56,9 @@ class Rig:
         return self.idp.request_id(url), browser
 
     def finish(self, resp, browser, at=0.0):
-        return saml.finish(self.root, self.st, self.cfg, b64(resp), browser, sx.HOST,
-                           now=self.t0 + at)
+        return saml.finish(
+            self.root, self.st, self.cfg, b64(resp), browser, sx.HOST, now=self.t0 + at
+        )
 
     def go(self, at=0.0, **kw):
         """A full round trip with fields `kw` on the Response (and its Assertion)."""
@@ -80,24 +81,33 @@ def rig(team_root, team_cfg, idp):
 def test_the_test_idp_signs_a_member_in(rig):
     who = rig.go(groups=["eng"])
     assert (who.name_id, who.email, who.groups, who.next) == (
-        "ann-1", "ann@firm.test", None, "/team/")  # no groups_attribute set: groups unread
+        "ann-1",
+        "ann@firm.test",
+        None,
+        "/team/",
+    )  # no groups_attribute set: groups unread
     assert who.provider.entity_id == rig.idp.entity_id and who.assertion_id.startswith("_")
 
 
 # ---- the XML parser: entities, DTDs, the network -------------------------------------------------
 
-BOMB = (b'<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol">'
-        b'<!ENTITY lol1 "&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;">'
-        b'<!ENTITY lol2 "&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;">'
-        b'<!ENTITY lol3 "&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;">]>'
-        b'<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol">&lol3;'
-        b'</samlp:Response>')
+BOMB = (
+    b'<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol">'
+    b'<!ENTITY lol1 "&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;">'
+    b'<!ENTITY lol2 "&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;">'
+    b'<!ENTITY lol3 "&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;">]>'
+    b'<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol">&lol3;'
+    b"</samlp:Response>"
+)
 
 
 def xxe(path) -> bytes:
-    return (b'<?xml version="1.0"?><!DOCTYPE r [<!ENTITY x SYSTEM "file:///' + str(path).encode()
-            + b'">]><samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol">&x;'
-            b'</samlp:Response>')
+    return (
+        b'<?xml version="1.0"?><!DOCTYPE r [<!ENTITY x SYSTEM "file:///'
+        + str(path).encode()
+        + b'">]><samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol">&x;'
+        b"</samlp:Response>"
+    )
 
 
 def utf16(doc: bytes) -> bytes:  # the byte filter cannot read this: the parser checks must
@@ -125,8 +135,10 @@ def test_xxe_is_refused_and_reads_no_file(tmp_path, wrap):
 
 @pytest.mark.parametrize("wrap", [bytes, utf16], ids=["utf8", "utf16"])
 def test_a_dtd_with_an_outside_address_is_refused(wrap):
-    doc = (b'<?xml version="1.0"?><!DOCTYPE r SYSTEM "http://127.0.0.1:9/x.dtd">'
-           b'<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol"/>')
+    doc = (
+        b'<?xml version="1.0"?><!DOCTYPE r SYSTEM "http://127.0.0.1:9/x.dtd">'
+        b'<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol"/>'
+    )
     with pytest.raises(saml.SamlError):
         saml.parse(wrap(doc))
 
@@ -152,11 +164,14 @@ def test_a_bad_form_value_is_refused(rig, raw):
 
 # ---- signatures ----------------------------------------------------------------------------------
 
+
 def test_a_signed_assertion_is_enough_and_a_signed_response_may_come_with_it(rig):
     assert rig.go().name_id == "ann-1"
     assert rig.go(sign=True).name_id == "ann-1"  # signed Response and signed Assertion
-    assert rig.go(sign=True, signer_keys=None, sig_alg="rsa-sha512", digest="sha512"
-                  ).name_id == "ann-1"
+    assert (
+        rig.go(sign=True, signer_keys=None, sig_alg="rsa-sha512", digest="sha512").name_id
+        == "ann-1"
+    )
 
 
 def test_an_unsigned_assertion_is_refused_in_an_unsigned_response(rig):
@@ -168,8 +183,9 @@ def test_an_unsigned_assertion_is_refused_in_an_unsigned_response(rig):
 
 def test_an_unsigned_assertion_inside_a_signed_response_is_refused(rig):
     rid, browser = rig.begin()
-    resp = rig.idp.response(rid, rig.idp.assertion(rid, now=rig.t0, sign=False), now=rig.t0,
-                            sign=True)
+    resp = rig.idp.response(
+        rid, rig.idp.assertion(rid, now=rig.t0, sign=False), now=rig.t0, sign=True
+    )
     assert resp.find(sx.q(sx.DS, "Signature")) is not None  # the Response signature is good
     with pytest.raises(saml.SamlError, match="unsigned_assertion"):
         rig.finish(resp, browser)
@@ -238,6 +254,7 @@ def test_a_cert_file_that_links_out_of_the_team_root_is_refused(rig, team_root, 
 
 # ---- the shape: one Assertion, no wrapping -------------------------------------------------------
 
+
 def test_two_assertions_are_refused(rig, idp):
     rid, browser = rig.begin()
     two = [idp.assertion(rid, now=rig.t0), idp.assertion(rid, now=rig.t0, name_id=sx.EVIL)]
@@ -248,6 +265,7 @@ def test_two_assertions_are_refused(rig, idp):
 def test_an_encrypted_assertion_is_refused_with_a_clear_reason(rig, idp):
     def add(r):
         etree.SubElement(r, sx.q(sx.SAML, "EncryptedAssertion"))
+
     rid, browser = rig.begin()
     with pytest.raises(saml.SamlError, match="encrypted_assertion"):
         rig.finish(idp.response(rid, now=rig.t0, mutate=add), browser)
@@ -271,7 +289,8 @@ def test_a_signature_that_signs_something_else_is_refused(rig, idp):
     a.insert(1, etree.Element(sx.q(sx.DS, "Signature"), Id="placeholder", nsmap={"ds": sx.DS}))
     resp.append(a)
     signed = sx.XMLSigner(c14n_algorithm=sx.EXC).sign(
-        resp, key=idp.keys.key_pem, cert=idp.keys.cert_pem, reference_uri="#" + resp.get("ID"))
+        resp, key=idp.keys.key_pem, cert=idp.keys.cert_pem, reference_uri="#" + resp.get("ID")
+    )
     with pytest.raises(saml.SamlError) as e:
         rig.finish(signed, browser)
     assert str(e.value) in STRUCTURE
@@ -290,13 +309,21 @@ def test_a_stray_signature_is_refused(rig, idp):
     def stray(r):
         ext = etree.SubElement(r, sx.q(sx.SAMLP, "Extensions"))
         etree.SubElement(ext, sx.q(sx.DS, "Signature"), nsmap={"ds": sx.DS})
+
     rid, browser = rig.begin()
     with pytest.raises(saml.SamlError, match="stray_signature"):
         rig.finish(idp.response(rid, now=rig.t0, mutate=stray), browser)
 
 
-STRUCTURE = {"assertion_count", "assertion_place", "stray_signature", "duplicate_id",
-             "unsigned_assertion", "bad_signature", "wrong_signed_element"}
+STRUCTURE = {
+    "assertion_count",
+    "assertion_place",
+    "stray_signature",
+    "duplicate_id",
+    "unsigned_assertion",
+    "bad_signature",
+    "wrong_signed_element",
+}
 
 
 @pytest.mark.parametrize("n", range(1, 9))
@@ -318,12 +345,14 @@ def test_identity_is_read_only_from_the_signed_element(rig, idp):
     assert doc.find(f".//{{{sx.SAML}}}NameID").text == sx.EVIL  # what a careless reader takes
     cert = saml._cert(rig.root, saml.provider(rig.cfg, "firm"))
     signed_id = doc.findall(f"{{{sx.SAML}}}Assertion")[1].get("ID")
-    signed = saml._verify(doc, f"./{{{sx.SAML}}}Assertion/", cert, sx.q(sx.SAML, "Assertion"),
-                          signed_id)
+    signed = saml._verify(
+        doc, f"./{{{sx.SAML}}}Assertion/", cert, sx.q(sx.SAML, "Assertion"), signed_id
+    )
     assert saml._text(signed.find(f".//{{{sx.SAML}}}NameID")) == "ann-1"
 
 
 # ---- comment injection in a NameID ---------------------------------------------------------------
+
 
 def _comment_in_name(a):
     n = a.find(f".//{{{sx.SAML}}}NameID")
@@ -344,18 +373,21 @@ def test_a_nameid_is_its_full_text_even_when_the_comment_was_not_signed(rig, idp
     which leaves one text node, the whole `user@good.com.evil.com`, never the `user@good.com`
     a reader of the raw tree gets first."""
     rid, _ = rig.begin()
-    doc = idp.response(rid, idp.assertion(rid, now=rig.t0, mutate=_comment_in_name, c14n=c14n),
-                       now=rig.t0)
+    doc = idp.response(
+        rid, idp.assertion(rid, now=rig.t0, mutate=_comment_in_name, c14n=c14n), now=rig.t0
+    )
     raw = doc.find(f".//{{{sx.SAML}}}NameID")
     assert raw.text == "user@good.com"  # the naive read
     cert = saml._cert(rig.root, saml.provider(rig.cfg, "firm"))
     a = doc.find(f"{{{sx.SAML}}}Assertion")
-    signed = saml._verify(doc, f"./{{{sx.SAML}}}Assertion/", cert, sx.q(sx.SAML, "Assertion"),
-                          a.get("ID"))
+    signed = saml._verify(
+        doc, f"./{{{sx.SAML}}}Assertion/", cert, sx.q(sx.SAML, "Assertion"), a.get("ID")
+    )
     assert saml._text(signed.find(f".//{{{sx.SAML}}}NameID")) == "user@good.com.evil.com"
 
 
 # ---- the claims ----------------------------------------------------------------------------------
+
 
 def test_the_issuer_must_be_the_configured_entity_id(rig):
     rig.refused("bad_issuer", issuer="https://other-idp.test/saml")  # the Assertion's
@@ -434,6 +466,7 @@ def test_an_unsigned_response_attribute_does_not_decide_who_signs_in(rig, idp):
 
 # ---- the request: unsolicited, unknown, used once, replay, browser -------------------------------
 
+
 def test_an_idp_initiated_response_is_refused(rig):
     rid, browser = rig.begin()
     resp = rig.idp.response(None, now=rig.t0)  # no InResponseTo
@@ -496,6 +529,7 @@ def test_a_response_from_another_idp_for_this_provider_is_refused(rig, team_root
 
 # ---- the server's own request and metadata -------------------------------------------------------
 
+
 @pytest.fixture
 def client(https_app):
     return https_app([web_auth.routes()])
@@ -541,7 +575,8 @@ def test_start_refuses_an_unknown_provider_and_the_old_id_never_comes_back(clien
 def test_metadata_has_the_entity_id_the_acs_url_and_no_key(client, idp):
     r = client.get("/auth/saml/metadata?p=firm")
     assert r.status_code == 200 and r.headers["content-type"].startswith(
-        "application/samlmetadata+xml")
+        "application/samlmetadata+xml"
+    )
     root = etree.fromstring(r.content)
     assert root.get("entityID") == idp.sp_entity
     md = "urn:oasis:names:tc:SAML:2.0:metadata"
@@ -555,13 +590,20 @@ def test_metadata_has_the_entity_id_the_acs_url_and_no_key(client, idp):
 def test_the_provider_list_names_both_kinds(https_app, idp, team_root):
     from keepfold_business.server import build_app
     from starlette.testclient import TestClient
-    cfg = TeamConfig(hosts=(sx.HOST,), saml=(idp.entry(),),
-                     oidc=({"issuer": "https://idp.test", "client_id": "c", "name": "O"},))
-    with TestClient(build_app(team_root, cfg, [web_auth.routes()], ()),
-                    base_url="https://team.test") as c:
+
+    cfg = TeamConfig(
+        hosts=(sx.HOST,),
+        saml=(idp.entry(),),
+        oidc=({"issuer": "https://idp.test", "client_id": "c", "name": "O"},),
+    )
+    with TestClient(
+        build_app(team_root, cfg, [web_auth.routes()], ()), base_url="https://team.test"
+    ) as c:
         got = c.get("/auth/providers").json()
-    assert {(p["kind"], p["id"], p["name"]) for p in got} == {("oidc", "0", "O"),
-                                                              ("saml", "firm", "Firm")}
+    assert {(p["kind"], p["id"], p["name"]) for p in got} == {
+        ("oidc", "0", "O"),
+        ("saml", "firm", "Firm"),
+    }
 
 
 def test_the_login_page_script_sends_each_kind_to_its_own_start():
@@ -571,6 +613,7 @@ def test_the_login_page_script_sends_each_kind_to_its_own_start():
 
 
 # ---- end to end through the server ---------------------------------------------------------------
+
 
 @pytest.fixture
 def ann(team_root):
@@ -583,8 +626,9 @@ def sign_in(client, idp, *, query="", **kw):
     return post_acs(client, idp.post_body(idp.response(rid, **kw)))
 
 
-def test_sign_in_end_to_end_binds_the_invited_person_and_starts_a_session(client, idp, ann,
-                                                                         team_root):
+def test_sign_in_end_to_end_binds_the_invited_person_and_starts_a_session(
+    client, idp, ann, team_root
+):
     st, uid = ann
     r = sign_in(client, idp)  # no Origin header: the ACS is the one route that needs none
     assert r.status_code == 200 and 'http-equiv="refresh"' in r.text
@@ -654,8 +698,9 @@ def test_xsw_through_the_server_signs_nobody_in(n, client, idp, ann):
     assert r.status_code == 401 and whoami(client) is None
 
 
-def test_every_failure_reads_the_same_and_is_audited_with_a_reason_only(client, idp, ann,
-                                                                        team_root):
+def test_every_failure_reads_the_same_and_is_audited_with_a_reason_only(
+    client, idp, ann, team_root
+):
     r = sign_in(client, idp, issuer="https://other-idp.test/saml")
     assert r.status_code == 401 and "Sign-in failed" in r.text
     audit.flush(team_root)
@@ -667,6 +712,7 @@ def test_every_failure_reads_the_same_and_is_audited_with_a_reason_only(client, 
 def test_a_signin_makes_no_outbound_connection(client, idp, ann, monkeypatch):
     def no(*a, **k):
         raise AssertionError("an outbound call")
+
     monkeypatch.setattr(egress, "fetch", no)
     monkeypatch.setattr(egress, "_OPENER", None)
     monkeypatch.setattr(socket.socket, "connect", no)
@@ -675,20 +721,24 @@ def test_a_signin_makes_no_outbound_connection(client, idp, ann, monkeypatch):
 
 # ---- who signs in: oidc.bind, unchanged ----------------------------------------------------------
 
+
 def test_nobody_is_created_by_a_signin(client, idp, team_root):
     st = kit.store(team_root)
     assert sign_in(client, idp).status_code == 401
     assert st.users_by_email("ann@firm.test") is None and whoami(client) is None
 
 
-def test_a_first_signin_needs_the_provider_to_say_the_email_is_trusted(team_root, idp, https_app,
-                                                                       ann, team_cfg):
+def test_a_first_signin_needs_the_provider_to_say_the_email_is_trusted(
+    team_root, idp, https_app, ann, team_cfg
+):
     st, uid = ann
     from keepfold_business.server import build_app
     from starlette.testclient import TestClient
+
     cfg = TeamConfig(hosts=(sx.HOST,), saml=(idp.entry(email_trusted=False),))
-    with TestClient(build_app(team_root, cfg, [web_auth.routes()], ()),
-                    base_url="https://team.test") as c:
+    with TestClient(
+        build_app(team_root, cfg, [web_auth.routes()], ()), base_url="https://team.test"
+    ) as c:
         assert sign_in(c, idp).status_code == 401
     assert st.identities_get(idp.entity_id, "ann-1") is None
 
@@ -697,14 +747,17 @@ def test_an_email_domain_the_provider_does_not_allow_is_refused(team_root, idp, 
     st, uid = ann
     from keepfold_business.server import build_app
     from starlette.testclient import TestClient
+
     cfg = TeamConfig(hosts=(sx.HOST,), saml=(idp.entry(domains=["other.test"]),))
-    with TestClient(build_app(team_root, cfg, [web_auth.routes()], ()),
-                    base_url="https://team.test") as c:
+    with TestClient(
+        build_app(team_root, cfg, [web_auth.routes()], ()), base_url="https://team.test"
+    ) as c:
         assert sign_in(c, idp).status_code == 401
 
 
 def test_a_person_with_no_email_attribute_cannot_first_sign_in_but_a_bound_one_can(
-        client, idp, ann):
+    client, idp, ann
+):
     st, uid = ann
     assert sign_in(client, idp, email=None).status_code == 401  # unknown NameID, no email
     assert sign_in(client, idp).status_code == 200  # binds
@@ -713,8 +766,12 @@ def test_a_person_with_no_email_attribute_cannot_first_sign_in_but_a_bound_one_c
 
 
 def test_two_email_values_count_as_no_email(client, idp, ann):
-    assert sign_in(client, idp, email=None, attributes={
-        sx.EMAIL_ATTR: ["ann@firm.test", "boss@firm.test"]}).status_code == 401
+    assert (
+        sign_in(
+            client, idp, email=None, attributes={sx.EMAIL_ATTR: ["ann@firm.test", "boss@firm.test"]}
+        ).status_code
+        == 401
+    )
 
 
 def test_a_disabled_person_cannot_sign_in(client, idp, ann):
@@ -729,25 +786,30 @@ def test_the_same_nameid_at_another_provider_is_a_different_identity(team_root, 
     st.identities_bind("https://other-idp.test/saml", "ann-1", kit.user(st, "bob"), "bob@firm.test")
     from keepfold_business.server import build_app
     from starlette.testclient import TestClient
+
     cfg = TeamConfig(hosts=(sx.HOST,), saml=(idp.entry(),))
-    with TestClient(build_app(team_root, cfg, [web_auth.routes()], ()),
-                    base_url="https://team.test") as c:
+    with TestClient(
+        build_app(team_root, cfg, [web_auth.routes()], ()), base_url="https://team.test"
+    ) as c:
         assert sign_in(c, idp).status_code == 200
         assert whoami(c) == uid  # not bob
 
 
 # ---- groups --------------------------------------------------------------------------------------
 
+
 def test_groups_follow_the_groups_attribute_through_the_same_path_as_oidc(team_root, idp, ann):
     from keepfold_business.server import build_app
     from starlette.testclient import TestClient
+
     st, uid = ann
     eng = st.groups_add("Eng", "kit", idp.entity_id, "eng")
     ops = st.groups_add("Ops", "kit", idp.entity_id, "ops")
     cfg = TeamConfig(hosts=(sx.HOST,), saml=(idp.entry(groups_attribute=sx.GROUPS_ATTR),))
     mine = lambda: set(st.principal_rows(uid)[0])  # noqa: E731
-    with TestClient(build_app(team_root, cfg, [web_auth.routes()], ()),
-                    base_url="https://team.test") as c:
+    with TestClient(
+        build_app(team_root, cfg, [web_auth.routes()], ()), base_url="https://team.test"
+    ) as c:
         assert sign_in(c, idp, groups=["eng", "unknown"]).status_code == 200
         assert mine() == {eng}
         assert sign_in(c, idp).status_code == 200  # no attribute: memberships stay
@@ -771,8 +833,12 @@ def test_a_provider_with_no_groups_attribute_never_syncs(client, idp, ann, team_
 
 # ---- team.yaml -----------------------------------------------------------------------------------
 
-GOOD = {"id": "firm", "entity_id": "https://idp.test/saml", "sso_url": "https://idp.test/sso",
-        "cert_file": "server/saml-idp.pem"}
+GOOD = {
+    "id": "firm",
+    "entity_id": "https://idp.test/saml",
+    "sso_url": "https://idp.test/sso",
+    "cert_file": "server/saml-idp.pem",
+}
 
 
 def test_a_good_saml_entry_is_read_and_kept_on_save(tmp_path):
@@ -783,23 +849,26 @@ def test_a_good_saml_entry_is_read_and_kept_on_save(tmp_path):
     assert cfgmod.load(tmp_path).saml == cfg.saml
 
 
-@pytest.mark.parametrize("bad", [
-    {"id": "firm"},  # missing keys
-    {**GOOD, "id": "has space"},
-    {**GOOD, "id": "../x"},
-    {**GOOD, "sso_url": "http://idp.test/sso"},
-    {**GOOD, "sso_url": "https://user:pw@idp.test/sso"},
-    {**GOOD, "sso_url": "https://idp.test/sso#frag"},
-    {**GOOD, "sso_url": "javascript:alert(1)"},
-    {**GOOD, "cert_file": "/etc/ssl/idp.pem"},
-    {**GOOD, "cert_file": "../outside.pem"},
-    {**GOOD, "cert_file": "server/../../outside.pem"},
-    {**GOOD, "email_trusted": "yes"},
-    {**GOOD, "domains": "firm.test"},
-    {**GOOD, "email_trust": True},  # a typo is an error, not a default
-    {**GOOD, "entity_id": " "},
-    "not a mapping",
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"id": "firm"},  # missing keys
+        {**GOOD, "id": "has space"},
+        {**GOOD, "id": "../x"},
+        {**GOOD, "sso_url": "http://idp.test/sso"},
+        {**GOOD, "sso_url": "https://user:pw@idp.test/sso"},
+        {**GOOD, "sso_url": "https://idp.test/sso#frag"},
+        {**GOOD, "sso_url": "javascript:alert(1)"},
+        {**GOOD, "cert_file": "/etc/ssl/idp.pem"},
+        {**GOOD, "cert_file": "../outside.pem"},
+        {**GOOD, "cert_file": "server/../../outside.pem"},
+        {**GOOD, "email_trusted": "yes"},
+        {**GOOD, "domains": "firm.test"},
+        {**GOOD, "email_trust": True},  # a typo is an error, not a default
+        {**GOOD, "entity_id": " "},
+        "not a mapping",
+    ],
+)
 def test_a_bad_saml_entry_is_refused(bad):
     with pytest.raises(cfgmod.ConfigError):
         cfgmod.from_dict({"saml": [bad]})

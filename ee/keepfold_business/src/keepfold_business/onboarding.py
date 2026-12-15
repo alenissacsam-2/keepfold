@@ -37,17 +37,25 @@ def _name(st, cache: dict, uid) -> str | None:
     """A display name for a live user; None for no user or a deleted one (nobody to ask)."""
     if uid not in cache:
         u = st.users_get(uid) if uid else None
-        cache[uid] = ((u["name"] or "a member") if u and u["status"] != "deleted" else None)
+        cache[uid] = (u["name"] or "a member") if u and u["status"] != "deleted" else None
     return cache[uid]
 
 
 # ---- who knows X ------------------------------------------------------------------------------
 
+
 def _who(request, p, view, body):
     root, q = request.app.state.root, arg(request, "q")
     note(root, "web.read", p.user_id, op="who")
-    hits = [h for h in federate.find(view, indexes(root), q, limit=20, connectors=False)
-            if spaces.parse_ref(h["id"])] if q.strip() else []
+    hits = (
+        [
+            h
+            for h in federate.find(view, indexes(root), q, limit=20, connectors=False)
+            if spaces.parse_ref(h["id"])
+        ]
+        if q.strip()
+        else []
+    )
     st, names = store(request), {}
     lines, approved, last, pages = Counter(), Counter(), {}, {}
     logs: dict[str, list] = {}  # space -> its event log, read once per request
@@ -66,14 +74,26 @@ def _who(request, p, view, body):
                 last[uid] = max(last.get(uid, ""), r["day"] or "")
                 if h["id"] not in pages.setdefault(uid, []) and len(pages[uid]) < REFS:
                     pages[uid].append(h["id"])
-    top = sorted(lines.keys() | approved.keys(),
-                 key=lambda u: (-(lines[u] + approved[u]), names[u]))[:WHO_PEOPLE]
-    return {"people": [{"name": names[u], "lines": lines[u], "approved": approved[u],
-                        "last_day": last[u] or None, "pages": pages[u]} for u in top],
-            "pages": [_hit(h) for h in hits]}
+    top = sorted(
+        lines.keys() | approved.keys(), key=lambda u: (-(lines[u] + approved[u]), names[u])
+    )[:WHO_PEOPLE]
+    return {
+        "people": [
+            {
+                "name": names[u],
+                "lines": lines[u],
+                "approved": approved[u],
+                "last_day": last[u] or None,
+                "pages": pages[u],
+            }
+            for u in top
+        ],
+        "pages": [_hit(h) for h in hits],
+    }
 
 
 # ---- the new-hire pack ------------------------------------------------------------------------
+
 
 def _space_events(root, sid: str, cutoff: str):
     """From the space's event log: per page the latest day of a write, per page the count of
@@ -89,8 +109,12 @@ def _space_events(root, sid: str, cutoff: str):
         ch = pl.get("change")
         if e.get("kind") == "change" and isinstance(ch, dict) and ch.get("id"):
             touched[ch["id"]] = max(touched.get(ch["id"], ""), e["day"])
-        if e.get("kind") != "log" or pl.get("kind") != "queue_done" \
-                or pl.get("result") != "approved" or e["day"] < cutoff:
+        if (
+            e.get("kind") != "log"
+            or pl.get("kind") != "queue_done"
+            or pl.get("result") != "approved"
+            or e["day"] < cutoff
+        ):
             continue
         for i in pl.get("events") or ():
             c = (by_id.get(i, {}).get("payload") or {}).get("change")
@@ -116,24 +140,42 @@ def _pack(request, p, view, body):
         with lock:
             rows = {i: (n["kind"], plain(n["title"], 120)) for i, n in index._notes.items()}
         touched, writes, people = _space_events(root, sid, cutoff)
-        decisions = sorted((i for i, (k, _) in rows.items() if k == "decision"),
-                           key=lambda i: (touched.get(i, ""), i), reverse=True)[:LIST]
+        decisions = sorted(
+            (i for i, (k, _) in rows.items() if k == "decision"),
+            key=lambda i: (touched.get(i, ""), i),
+            reverse=True,
+        )[:LIST]
         active = sorted((i for i in writes if i in rows), key=lambda i: (-writes[i], i))[:LIST]
-        crew = sorted((u for u in people if people[u] and _name(st, names, u)),
-                      key=lambda u: (-people[u], names[u]))[:PEOPLE]
-        stewards = [_name(st, names, g["principal"]) for g in st.grants_list(sid)
-                    if g["perm"] == "steward" and g["principal"] != "*"]
-        out.append({"space": sid, "space_name": sp["name"],
-                    "stewards": sorted(s for s in stewards if s),
-                    "decisions": [{"ref": f"@{sid}/{i}", "title": rows[i][1],
-                                   "day": touched.get(i) or None} for i in decisions],
-                    "active": [{"ref": f"@{sid}/{i}", "title": rows[i][1], "writes": writes[i]}
-                               for i in active],
-                    "people": [names[u] for u in crew]})
+        crew = sorted(
+            (u for u in people if people[u] and _name(st, names, u)),
+            key=lambda u: (-people[u], names[u]),
+        )[:PEOPLE]
+        stewards = [
+            _name(st, names, g["principal"])
+            for g in st.grants_list(sid)
+            if g["perm"] == "steward" and g["principal"] != "*"
+        ]
+        out.append(
+            {
+                "space": sid,
+                "space_name": sp["name"],
+                "stewards": sorted(s for s in stewards if s),
+                "decisions": [
+                    {"ref": f"@{sid}/{i}", "title": rows[i][1], "day": touched.get(i) or None}
+                    for i in decisions
+                ],
+                "active": [
+                    {"ref": f"@{sid}/{i}", "title": rows[i][1], "writes": writes[i]} for i in active
+                ],
+                "people": [names[u] for u in crew],
+            }
+        )
     note(root, "web.read", p.user_id, op="onboarding")
     return {"spaces": out}
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
-    return [Route("/api/team/who", endpoint(_who), methods=["GET"]),
-            Route("/api/team/onboarding", endpoint(_pack), methods=["GET"])], []
+    return [
+        Route("/api/team/who", endpoint(_who), methods=["GET"]),
+        Route("/api/team/onboarding", endpoint(_pack), methods=["GET"]),
+    ], []

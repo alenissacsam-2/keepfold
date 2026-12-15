@@ -25,11 +25,26 @@ from keepfold.index import SNAPSHOT, Index
 from keepfold.vault import Vault
 
 # §1.1 counts of .md files per folder (5,198 in all)
-MIX = {"resources": 3682, "notes": 477, "concepts": 397, "problems": 281, "mistakes": 60,
-       "areas": 81, "domains": 19, "journal": 60, "sessions": 63, "projects": 27,
-       "decisions": 17, "loops": 13, "people": 12, "me": 9}
-WORDS = ("array list python pointer graph tree heap stack queue sort search cache memory "
-         "thread lock index query model vector learn note topic chat recall review").split()
+MIX = {
+    "resources": 3682,
+    "notes": 477,
+    "concepts": 397,
+    "problems": 281,
+    "mistakes": 60,
+    "areas": 81,
+    "domains": 19,
+    "journal": 60,
+    "sessions": 63,
+    "projects": 27,
+    "decisions": 17,
+    "loops": 13,
+    "people": 12,
+    "me": 9,
+}
+WORDS = (
+    "array list python pointer graph tree heap stack queue sort search cache memory "
+    "thread lock index query model vector learn note topic chat recall review"
+).split()
 
 
 def body_len(rng: random.Random, folder: str) -> int:
@@ -57,10 +72,13 @@ def generate(root: Path, notes: int, seed: int = 0) -> None:
         ids += [(folder, f"{folder[:4]}-{i}") for i in range(max(1, n * notes // total))]
     for folder, id in ids:
         links = ", ".join(f'"[[{rng.choice(ids)[1]}]]"' for _ in range(rng.randint(0, 3)))
-        fm = (f'---\ntitle: "{id.replace("-", " ")}"\ntags: ["t{rng.randint(0, 40)}"]\n'
-              f"related: [{links}]\nsummary: \"{text(rng, 80).strip()[:100]}\"\n---\n")
+        fm = (
+            f'---\ntitle: "{id.replace("-", " ")}"\ntags: ["t{rng.randint(0, 40)}"]\n'
+            f'related: [{links}]\nsummary: "{text(rng, 80).strip()[:100]}"\n---\n'
+        )
         (root / folder / f"{id}.md").write_text(
-            f"{fm}# {id}\n\n{text(rng, body_len(rng, folder))}", encoding="utf-8")
+            f"{fm}# {id}\n\n{text(rng, body_len(rng, folder))}", encoding="utf-8"
+        )
 
 
 def timed(label: str, fn):
@@ -74,12 +92,23 @@ def initialize_round_trip(root: Path) -> float:
     exe = shutil.which("keepfold", path=str(Path(sys.executable).parent))
     if exe is None:
         raise SystemExit("keepfold executable not found next to this Python; run via uv run")
-    msg = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
-           "params": {"protocolVersion": "2025-06-18", "capabilities": {},
-                      "clientInfo": {"name": "bench", "version": "0"}}}
+    msg = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {"name": "bench", "version": "0"},
+        },
+    }
     t = time.perf_counter()
-    p = subprocess.Popen([exe, "mcp", "--vault", str(root)], stdin=subprocess.PIPE,
-                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    p = subprocess.Popen(
+        [exe, "mcp", "--vault", str(root)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
     try:
         p.stdin.write((json.dumps(msg) + "\n").encode())
         p.stdin.flush()
@@ -108,8 +137,10 @@ def main() -> None:
         v = Vault(root)
         cat = Catalog.load(v)
         idx = timed("cold index build", lambda: Index(v, cat))
-        print(f"{'':<28}{len(idx._notes)} notes, snapshot "
-              f"{(root / SNAPSHOT).stat().st_size / 1e6:.1f} MB")
+        print(
+            f"{'':<28}{len(idx._notes)} notes, snapshot "
+            f"{(root / SNAPSHOT).stat().st_size / 1e6:.1f} MB"
+        )
         vault_mod._PARSED.clear()  # a new process: no in-memory parse cache
         timed("build from snapshot", lambda: Index(Vault(root), cat))
         # the first start also runs the catalog sync of a vault it has never seen

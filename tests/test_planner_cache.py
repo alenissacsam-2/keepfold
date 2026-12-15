@@ -31,9 +31,13 @@ def vault(tmp_path):
 
 
 def grade(v, obj, verdict, days_ago=0):
-    EventLog(v).append(session="cli", kind="grade", source="external",
-                       now=datetime.now(UTC) - timedelta(days=days_ago),
-                       fields={"object": obj, "verdict": verdict, "item_type": "recall"})
+    EventLog(v).append(
+        session="cli",
+        kind="grade",
+        source="external",
+        now=datetime.now(UTC) - timedelta(days=days_ago),
+        fields={"object": obj, "verdict": verdict, "item_type": "recall"},
+    )
 
 
 def gen(v):

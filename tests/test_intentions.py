@@ -36,8 +36,9 @@ def app(v, client="claude-code"):
 def save(v, title, client="claude-ai", **fields):
     c = app(v, client)
     c._call("keepfold_start", c.keepfold_start, {"mode": "log"})
-    return c._call("keepfold_add", c.keepfold_add,
-                   {"kind": "loop", "title": title, "fields": fields})
+    return c._call(
+        "keepfold_add", c.keepfold_add, {"kind": "loop", "title": title, "fields": fields}
+    )
 
 
 def add(v, title, client="claude-ai", **fields):
@@ -57,8 +58,9 @@ def served(v, prompt="hello there", client="claude-code", **kw):
 
 def test_each_cue_type_is_saved_on_the_page(v):
     other = add(v, "Reply to the recruiter")
-    i = add(v, "Send the CV", trigger=day(), blocker=f"[[{other}]]", expires=day(30),
-            evidence=[other])
+    i = add(
+        v, "Send the CV", trigger=day(), blocker=f"[[{other}]]", expires=day(30), evidence=[other]
+    )
     f = v.read("loop", i).fields
     assert str(f["trigger"]) == day() and str(f["expires"]) == day(30)
     assert f["blocker"] == f"[[{other}]]" and list(f["evidence"]) == [f"[[{other}]]"]

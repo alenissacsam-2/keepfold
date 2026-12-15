@@ -57,16 +57,28 @@ def claim(cid: str) -> str:
     return f"^{cid}"
 
 
-def record(vault: Vault, tool: str, client: str | None, served: dict, trimmed: dict,
-           chars: int, rank: str | None = None, extra: dict | None = None) -> None:
+def record(
+    vault: Vault,
+    tool: str,
+    client: str | None,
+    served: dict,
+    trimmed: dict,
+    chars: int,
+    rank: str | None = None,
+    extra: dict | None = None,
+) -> None:
     """Queue one call row for keepfold.logwriter, which writes it after the tool answers; any
     error is logged and swallowed. `rank` (D12 B4): how prime ranked Preferences, "meaning" or
     "words", kept when given."""
     try:
-        row = {"ts": datetime.now(UTC).strftime(TS), "tool": tool,
-               "client": client or "unknown",
-               "served": {k: list(v) for k, v in served.items() if v},
-               "trimmed": {k: list(v) for k, v in trimmed.items() if v}, "chars": int(chars)}
+        row = {
+            "ts": datetime.now(UTC).strftime(TS),
+            "tool": tool,
+            "client": client or "unknown",
+            "served": {k: list(v) for k, v in served.items() if v},
+            "trimmed": {k: list(v) for k, v in trimmed.items() if v},
+            "chars": int(chars),
+        }
         if rank:
             row["rank"] = rank
         row.update(extra or {})  # the prime hook's `ms` and `late`
@@ -108,7 +120,7 @@ def _stored(vault: Vault) -> dict:
     """The settings file as stored; {} when it is missing or broken."""
     try:
         d = json.loads((vault.root / SETTINGS).read_text("utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         d = {}
     return d if isinstance(d, dict) else {}
 
@@ -134,8 +146,11 @@ def set_flag(vault: Vault, which: str, id: str, on: bool) -> dict[str, set[str]]
     """Pin or mute `id` (on) or undo it; pinning unmutes and muting unpins. The app's own
     click path calls this; nothing over MCP does. ValueError for anything but a page or
     `^c-…` claim id."""
-    if which not in ("pin", "mute") or not isinstance(id, str) or not (
-            ID_RE.fullmatch(id) or _CLAIM.fullmatch(id)):
+    if (
+        which not in ("pin", "mute")
+        or not isinstance(id, str)
+        or not (ID_RE.fullmatch(id) or _CLAIM.fullmatch(id))
+    ):
         raise ValueError("Pin or mute takes one page or claim id.")
     with vault.lock():
         s = settings(vault)
@@ -143,8 +158,13 @@ def set_flag(vault: Vault, which: str, id: str, on: bool) -> dict[str, set[str]]
         if on:
             s[which].add(id)
             s["mute" if which == "pin" else "pin"].discard(id)
-        vault.write_text(vault.root / SETTINGS, json.dumps(  # the Got it ends kept
-            {**_stored(vault), **{k: sorted(v) for k, v in s.items()}}, indent=1) + "\n")
+        vault.write_text(
+            vault.root / SETTINGS,
+            json.dumps(  # the Got it ends kept
+                {**_stored(vault), **{k: sorted(v) for k, v in s.items()}}, indent=1
+            )
+            + "\n",
+        )
     return s
 
 
@@ -155,10 +175,14 @@ def resolve_token(vault: Vault, tok: str) -> str | None:
 
 
 CLIENTS = {"claude-ai": "Claude Desktop", "claude-code": "Claude Code", "cursor": "Cursor"}
-ME_TITLES = {"me/profile": "Profile", "me/core": "Core lines",
-             "me/teaching-contract": "Teaching contract",
-             # LETTERP, HANDOFF: prime.LETTER_ID and HANDOFF_ID, not pages
-             "me/letter": "Morning letter", "me/handoff": "Note from another app"}
+ME_TITLES = {
+    "me/profile": "Profile",
+    "me/core": "Core lines",
+    "me/teaching-contract": "Teaching contract",
+    # LETTERP, HANDOFF: prime.LETTER_ID and HANDOFF_ID, not pages
+    "me/letter": "Morning letter",
+    "me/handoff": "Note from another app",
+}
 PER_CLIENT = 20  # calls shown per AI app; the ring keeps CAP in all
 PRIVATE = "a private page"
 OFTEN = 5  # "served most often" rows per AI app
@@ -173,8 +197,11 @@ def _items(vault: Vault, index=None):
     from keepfold import claims, planner
     from keepfold.catalog import Catalog
 
-    hide = planner.hidden(vault, Catalog.load(vault)) if index is None else planner.hidden(
-        vault, index.catalog, index._flagged)
+    hide = (
+        planner.hidden(vault, Catalog.load(vault))
+        if index is None
+        else planner.hidden(vault, index.catalog, index._flagged)
+    )
     s = settings(vault)
     lines = {claim(r["id"]): r for r in claims.rows(vault)}
     seen: dict[str, dict] = {}
@@ -191,14 +218,23 @@ def _items(vault: Vault, index=None):
         flags = {"pinned": id in s["pin"], "muted": id in s["mute"]}
         if id.startswith("^"):
             r = lines.get(id)
-            out = ({"title": PRIVATE, "kind": "claim", "token": token(id), **flags}
-                   if r and private_me(r["page"]) else
-                   {"id": id, "kind": "claim", **flags,
+            out = (
+                {"title": PRIVATE, "kind": "claim", "token": token(id), **flags}
+                if r and private_me(r["page"])
+                else {
+                    "id": id,
+                    "kind": "claim",
+                    **flags,
                     "title": r["text"] if r else "a line no longer there",
-                    "where": f"{r['page']} · {r['section']}" if r else ""})
+                    "where": f"{r['page']} · {r['section']}" if r else "",
+                }
+            )
         elif id.startswith("me/"):
-            out = ({"title": PRIVATE, "kind": "me"} if private_me(id[3:])
-                   else {"id": id, "kind": "me", "title": ME_TITLES.get(id, id)})
+            out = (
+                {"title": PRIVATE, "kind": "me"}
+                if private_me(id[3:])
+                else {"id": id, "kind": "me", "title": ME_TITLES.get(id, id)}
+            )
         else:
             note = None
             for kind in Vault.KIND_DIRS:
@@ -210,15 +246,23 @@ def _items(vault: Vault, index=None):
             if note is not None and (is_private(note) or id in hide):
                 out = {"title": PRIVATE, "kind": "page", "token": token(id), **flags}
             else:  # shortcut: a browse site page (browse/sites/) is not looked up; its id shows
-                out = {"id": id, "kind": "page", **flags, "title": str(
-                    note.fields.get("title") or id) if note else f"{id} (not found now)"}
+                out = {
+                    "id": id,
+                    "kind": "page",
+                    **flags,
+                    "title": str(note.fields.get("title") or id)
+                    if note
+                    else f"{id} (not found now)",
+                }
         seen[id] = out
         return out
 
     def blocks(d) -> list[dict]:
-        return [{"block": b, "items": [item(i) for i in ids if isinstance(i, str)]}
-                for b, ids in (d if isinstance(d, dict) else {}).items()
-                if isinstance(ids, list) and ids]
+        return [
+            {"block": b, "items": [item(i) for i in ids if isinstance(i, str)]}
+            for b, ids in (d if isinstance(d, dict) else {}).items()
+            if isinstance(ids, list) and ids
+        ]
 
     return item, blocks, s
 
@@ -253,26 +297,51 @@ def view(vault: Vault) -> dict:
 
     def often(rs: list[dict]) -> list[dict]:
         # what prime and context served, which Pin and Mute act on; never a search's hits
-        n = Counter(i for r in rs if r.get("tool") not in READS
-                    and isinstance(r.get("served"), dict)
-                    for ids in r["served"].values()
-                    if isinstance(ids, list) for i in ids
-                    if isinstance(i, str) and not i.startswith("me/"))
+        n = Counter(
+            i
+            for r in rs
+            if r.get("tool") not in READS and isinstance(r.get("served"), dict)
+            for ids in r["served"].values()
+            if isinstance(ids, list)
+            for i in ids
+            if isinstance(i, str) and not i.startswith("me/")
+        )
         return [{**item(i), "count": k} for i, k in n.most_common(OFTEN)]
 
-    return {"clients": [{
-        "client": CLIENTS.get(c, c), "name": names[c], "total": len(rs),
-        "scopes": profiles.scopes_of(data, names[c]),
-        "rule": None if rule[c] is None else data["profiles"][rule[c]]["match"],
-        "shared": [CLIENTS.get(o, o) for o in groups if o != c and rule[c] is not None
-                   and rule[o] == rule[c]],
-        "often": often(rs), "wide": wide(rs, acks.get(c, "")), "calls": [
-            {"ts": r.get("ts"), "tool": r.get("tool"), "chars": r.get("chars"),
-             "served": blocks(r.get("served")), "trimmed": blocks(r.get("trimmed"))}
-            for r in rs[:PER_CLIENT]]} for c, rs in groups.items()],
+    return {
+        "clients": [
+            {
+                "client": CLIENTS.get(c, c),
+                "name": names[c],
+                "total": len(rs),
+                "scopes": profiles.scopes_of(data, names[c]),
+                "rule": None if rule[c] is None else data["profiles"][rule[c]]["match"],
+                "shared": [
+                    CLIENTS.get(o, o)
+                    for o in groups
+                    if o != c and rule[c] is not None and rule[o] == rule[c]
+                ],
+                "often": often(rs),
+                "wide": wide(rs, acks.get(c, "")),
+                "calls": [
+                    {
+                        "ts": r.get("ts"),
+                        "tool": r.get("tool"),
+                        "chars": r.get("chars"),
+                        "served": blocks(r.get("served")),
+                        "trimmed": blocks(r.get("trimmed")),
+                    }
+                    for r in rs[:PER_CLIENT]
+                ],
+            }
+            for c, rs in groups.items()
+        ],
         "pinned": [item(i) for i in sorted(s["pin"])],
         "muted": [item(i) for i in sorted(s["mute"])],
-        "profiles": data, "profiles_max": profiles.MAX_PROFILES, "all_scopes": list(SCOPES)}
+        "profiles": data,
+        "profiles_max": profiles.MAX_PROFILES,
+        "all_scopes": list(SCOPES),
+    }
 
 
 # ---- R27b (G5b-5): the broad-read flag --------------------------------------------------------
@@ -291,11 +360,27 @@ def wide(rs: list[dict], after: str = "", now: datetime | None = None) -> dict |
     from keepfold.events import local_day
 
     since = (now or datetime.now(UTC)) - timedelta(days=WIDE_DAYS)
-    calls = sorted(((t, {i for ids in r["served"].values() if isinstance(ids, list)
-                         for i in ids if isinstance(i, str)})
-                    for r in rs if r.get("tool") in READS and isinstance(r.get("served"), dict)
-                    and str(r.get("ts")) > after and (t := _when(r)) and t >= since),
-                   key=lambda c: c[0])
+    calls = sorted(
+        (
+            (
+                t,
+                {
+                    i
+                    for ids in r["served"].values()
+                    if isinstance(ids, list)
+                    for i in ids
+                    if isinstance(i, str)
+                },
+            )
+            for r in rs
+            if r.get("tool") in READS
+            and isinstance(r.get("served"), dict)
+            and str(r.get("ts")) > after
+            and (t := _when(r))
+            and t >= since
+        ),
+        key=lambda c: c[0],
+    )
     have: Counter = Counter()
     lo, best, end = 0, 0, None
     for t, ids in calls:
@@ -325,10 +410,13 @@ def slice_misses(rs: list[dict]) -> dict[str, int]:
     window = timedelta(minutes=MISS_MINUTES)
     seen: dict[str, list[tuple[datetime, set[str]]]] = {}
     out = {"primes": 0, "reads": 0, "missed": 0}
-    for t, r in sorted(((t, r) for r in rs if isinstance(r.get("served"), dict)
-                        and (t := _when(r))), key=lambda x: x[0]):
-        ids = {i for v in r["served"].values() if isinstance(v, list)
-               for i in v if isinstance(i, str)}
+    for t, r in sorted(
+        ((t, r) for r in rs if isinstance(r.get("served"), dict) and (t := _when(r))),
+        key=lambda x: x[0],
+    ):
+        ids = {
+            i for v in r["served"].values() if isinstance(v, list) for i in v if isinstance(i, str)
+        }
         app = str(r.get("client"))
         primes = [p for p in seen.get(app, []) if t - p[0] <= window]
         if r.get("tool") in PRIMES:
@@ -348,12 +436,14 @@ def ack(vault: Vault, client: str, end: str) -> None:
     with vault.lock():
         d = _stored(vault)
         acks = _acks(d)
-        w = wide([r for r in rows(vault) if str(r.get("client") or "unknown") == key],
-                 acks.get(key, ""))
+        w = wide(
+            [r for r in rows(vault) if str(r.get("client") or "unknown") == key], acks.get(key, "")
+        )
         if w is None or w["end"] != end:
             raise ValueError("That warning is no longer shown.")
-        vault.write_text(vault.root / SETTINGS, json.dumps(
-            {**d, "ack": {**acks, key: end}}, indent=1) + "\n")
+        vault.write_text(
+            vault.root / SETTINGS, json.dumps({**d, "ack": {**acks, key: end}}, indent=1) + "\n"
+        )
 
 
 # ---- R27b (C2): trace a reply -----------------------------------------------------------------
@@ -375,8 +465,12 @@ def _fold(w: str) -> str:
 def _words(text: str) -> list[str]:
     """Content words in order: lowercase, 3 or more characters, not an index.STOPWORDS one."""
     from keepfold.index import STOPWORDS
-    return [w for w in _WORD.findall(normalize_for_search(text.lower()))
-            if len(w) >= 3 and w not in STOPWORDS]
+
+    return [
+        w
+        for w in _WORD.findall(normalize_for_search(text.lower()))
+        if len(w) >= 3 and w not in STOPWORDS
+    ]
 
 
 def _rarity(idx, words: list[str]) -> dict[str, float]:
@@ -464,9 +558,11 @@ def trace(vault: Vault, client: str, text: str) -> dict:
     hits = []
     for _, i, shared in scored[:TRACE_HITS]:
         x, (tool, ts) = item(i), seen[i]
-        hits.append({**x, "tool": tool, "ts": ts,
-                     "words": [form[f] for f in shared[:TRACE_WORDS]]} if "id" in x
-                    else {"title": PRIVATE, "kind": x["kind"], "tool": tool, "ts": ts})
+        hits.append(
+            {**x, "tool": tool, "ts": ts, "words": [form[f] for f in shared[:TRACE_WORDS]]}
+            if "id" in x
+            else {"title": PRIVATE, "kind": x["kind"], "tool": tool, "ts": ts}
+        )
     return {"calls": len(rs), "hits": hits}
 
 
@@ -493,11 +589,13 @@ def _gives(vault: Vault, scopes, id: str, lines: dict[str, dict]) -> bool:
     tags = note.fields.get("tags")
     book = note.kind == "note" and PLAYBOOK_TAG in (tags if isinstance(tags, list) else [tags])
     return access.scope_kind(scopes, note.kind) and (
-        not book or access.scope_own(scopes, note.fields.get("scope")))
+        not book or access.scope_own(scopes, note.fields.get("scope"))
+    )
 
 
-def _not_given(vault: Vault, scopes, full: dict | None, run: dict,
-               lines: dict[str, dict]) -> list[str]:
+def _not_given(
+    vault: Vault, scopes, full: dict | None, run: dict, lines: dict[str, dict]
+) -> list[str]:
     """The scopes (access.SCOPES order) a client with `scopes` lacks that would give it an item
     the run with every scope (`full`) serves and its own `run` does not: each scope that alone
     gives one back, or "all" when every one it lacks would (a core-only app's pages)."""
@@ -529,6 +627,7 @@ def compare(vault: Vault, prompt: str, a: str, b: str, index=None) -> dict:
 
     data = profiles.load(vault)
     scopes = {n: profiles.scopes_for(data, "" if n == "unknown" else n) for n in (a, b)}
+
     # one read-only index for the runs, each setting its own withhold; a core-only app's run
     # withholds every page, so it goes last and no run after it adds them all back
     def last(n):
@@ -546,7 +645,12 @@ def compare(vault: Vault, prompt: str, a: str, b: str, index=None) -> dict:
     full = runs[every[0]] if every else full
     lines = {claim(r["id"]): r for r in claims.rows(vault)}
     _, blocks, _ = _items(vault, index)  # its flags: no second vault walk
-    return {k: {"served": blocks(runs[n]["served"]), "trimmed": blocks(runs[n]["trimmed"]),
-                "chars": runs[n]["chars"],
-                "withheld": _not_given(vault, scopes[n], full, runs[n], lines)}
-            for k, n in (("a", a), ("b", b))}
+    return {
+        k: {
+            "served": blocks(runs[n]["served"]),
+            "trimmed": blocks(runs[n]["trimmed"]),
+            "chars": runs[n]["chars"],
+            "withheld": _not_given(vault, scopes[n], full, runs[n], lines),
+        }
+        for k, n in (("a", a), ("b", b))
+    }

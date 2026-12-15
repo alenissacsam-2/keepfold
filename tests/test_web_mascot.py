@@ -98,11 +98,26 @@ def _story(tmp_path, url: str, reduced: bool = False, wait: int = 300) -> dict:
     run = tmp_path / f"run-{len(list(tmp_path.glob('run-*')))}"
     run.mkdir()
     (run / "driver.cjs").write_text(DRIVER, encoding="utf-8")
-    (run / "cfg.json").write_text(json.dumps({"browser": BROWSER, "profile": str(run / "profile"),
-                                              "url": url, "reduced": reduced, "wait": wait}),
-                                  encoding="utf-8")
-    r = subprocess.run([node, str(run / "driver.cjs"), str(run / "cfg.json")], capture_output=True,
-                       text=True, encoding="utf-8", env=BROWSER_ENV, timeout=300)
+    (run / "cfg.json").write_text(
+        json.dumps(
+            {
+                "browser": BROWSER,
+                "profile": str(run / "profile"),
+                "url": url,
+                "reduced": reduced,
+                "wait": wait,
+            }
+        ),
+        encoding="utf-8",
+    )
+    r = subprocess.run(
+        [node, str(run / "driver.cjs"), str(run / "cfg.json")],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=BROWSER_ENV,
+        timeout=300,
+    )
     crashed_on_exit = sys.platform == "win32" and "UV_HANDLE_CLOSING" in (r.stderr or "")
     assert r.returncode == 0 or crashed_on_exit, r.stderr or r.stdout[-2000:]
     out = json.loads(r.stdout.strip().splitlines()[-1])
@@ -112,11 +127,14 @@ def _story(tmp_path, url: str, reduced: bool = False, wait: int = 300) -> dict:
 
 # ---- the built files (no browser) ----
 
+
 def test_no_style_element_in_the_mascot_source_or_the_built_svg_strings():
     src = (ROOT / "web" / "src" / "Mascot.tsx").read_text(encoding="utf-8")
-    assert "<style" not in src and "style=" not in src and "aria-hidden=\"true\"" in src
+    assert "<style" not in src and "style=" not in src and 'aria-hidden="true"' in src
     js = (WEB / "next.js").read_text(encoding="utf-8")
-    assert js.count("createElement(`style`)") == 1  # React's own hoist path, as test_web_skeleton pins
+    assert (
+        js.count("createElement(`style`)") == 1
+    )  # React's own hoist path, as test_web_skeleton pins
     assert not re.search(r"<style[^>]*>[^<]*(mk-|mascot)", js)
 
 
@@ -124,10 +142,18 @@ def test_the_built_css_holds_the_keyframes_and_the_reduced_motion_rule():
     css = (WEB / "next.css").read_text(encoding="utf-8")
     for name in ("blink", "wake-eye", "scan", "happy"):  # the eyes-only crop
         assert f"@keyframes mascot-{name}" in css, name
-    for name in ("w-top", "s-drop", "r-peek", "i-peek", "z-lid"):  # the owner's full box, ported from keepfold.svg
+    for name in (
+        "w-top",
+        "s-drop",
+        "r-peek",
+        "i-peek",
+        "z-lid",
+    ):  # the owner's full box, ported from keepfold.svg
         assert f"@keyframes mk-{name}" in css, name
     # reduced motion: the mascot's own selectors get animation none (not the global 120 ms rule)
-    m = re.search(r"@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.mascot[^{]*\{([^}]*)\}", css)
+    m = re.search(
+        r"@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.mascot[^{]*\{([^}]*)\}", css
+    )
     assert m and "animation:none!important" in m[1].replace(" ", "")
     assert re.search(r"@media\s*\(forced-colors:\s*active\)\s*\{\s*\.mascot", css)
     # the five palette values of the art, fixed
@@ -136,6 +162,7 @@ def test_the_built_css_holds_the_keyframes_and_the_reduced_motion_rule():
 
 
 # ---- the story page in a real browser ----
+
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
@@ -151,7 +178,9 @@ def test_each_state_renders_its_own_pose_in_both_crops_and_themes(tmp_path, live
             for c in mine:
                 assert c["aria"] == "true" and c["poses"] == [s] and c["styles"] == 0
                 if crop == "eyes":
-                    assert (c["vb"], c["w"], c["h"]) == ("186 145 64 48", "64", "48") and c["legs"] == 0
+                    assert (c["vb"], c["w"], c["h"]) == ("186 145 64 48", "64", "48") and c[
+                        "legs"
+                    ] == 0
                 else:
                     assert c["vb"] == "100 0 190 268" and c["legs"] == 1
                 # what each pose shows: the eyes crop has eyes, or shut or happy arcs (mk-eye, mk-arcs); the full
@@ -159,7 +188,9 @@ def test_each_state_renders_its_own_pose_in_both_crops_and_themes(tmp_path, live
                 full = crop == "full"
                 assert c["eyes"] == (2 if s in ("idle", "wake", "recall") and not full else 0)
                 assert c["arcs"] == (2 if s in ("saving", "sleep") and not full else 0)
-                assert c["big"] == (2 if s != "idle" and full else 0) and c["peek"] == (1 if s == "idle" and full else 0)
+                assert c["big"] == (2 if s != "idle" and full else 0) and c["peek"] == (
+                    1 if s == "idle" and full else 0
+                )
                 assert c["note"] == (1 if s in ("saving", "recall") and full else 0)
                 assert c["recallArcs"] == (1 if s == "recall" and full else 0)
     assert out["inkFill"] == "rgb(20, 20, 20)"
@@ -168,8 +199,12 @@ def test_each_state_renders_its_own_pose_in_both_crops_and_themes(tmp_path, live
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_reduced_motion_leaves_no_animation_and_no_blink(tmp_path, live):
-    out = _story(tmp_path, f"http://127.0.0.1:{live.port}/manage?t={live.token}#mascot-fast",
-                 reduced=True, wait=1500)  # the blink wait is 150-250 ms here: it would fire ~6 times
+    out = _story(
+        tmp_path,
+        f"http://127.0.0.1:{live.port}/manage?t={live.token}#mascot-fast",
+        reduced=True,
+        wait=1500,
+    )  # the blink wait is 150-250 ms here: it would fire ~6 times
     assert out["reduced"] is True and out["errors"] == [] and out["csp"] == []
     assert out["blinks"] == 0 and out["animations"] == 0
     assert len(out["cells"]) == 20
@@ -179,9 +214,15 @@ def test_reduced_motion_leaves_no_animation_and_no_blink(tmp_path, live):
 @pytest.mark.xdist_group("browser")
 def test_normal_motion_blinks_and_animates_under_the_app_csp(tmp_path, live):
     """The control for the test above: the same page without the preference does move."""
-    out = _story(tmp_path, f"http://127.0.0.1:{live.port}/manage?t={live.token}#mascot-fast",
-                 reduced=False, wait=1500)
+    out = _story(
+        tmp_path,
+        f"http://127.0.0.1:{live.port}/manage?t={live.token}#mascot-fast",
+        reduced=False,
+        wait=1500,
+    )
     assert out["reduced"] is False and out["errors"] == [] and out["csp"] == []
-    assert out["blinks"] >= 2  # 2 idle eyes-crop mascots (the full box idles in CSS), each blinking at least once in 1.5 s
+    assert (
+        out["blinks"] >= 2
+    )  # 2 idle eyes-crop mascots (the full box idles in CSS), each blinking at least once in 1.5 s
     assert out["animations"] >= 1  # the recall scan runs for as long as the state is recall
     assert out["styleEls"] == 0  # the app serves next.css as a file: no inline style

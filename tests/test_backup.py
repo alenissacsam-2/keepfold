@@ -25,16 +25,23 @@ FIXTURE = Path(__file__).parent / "fixtures" / "vault_mini"
 
 
 def _files(root: Path) -> dict[str, bytes]:
-    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*")
-            if p.is_file() and (p.suffix == ".md" or "events" in p.parts)}
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in root.rglob("*")
+        if p.is_file() and (p.suffix == ".md" or "events" in p.parts)
+    }
 
 
 def test_round_trip_skips_rebuilt_and_temp_files(tmp_path):
     root = tmp_path / "vault"
     shutil.copytree(FIXTURE, root)
-    EventLog(Vault(root)).append(session="cli", kind="grade", source="external",
-                                 now=datetime(2026, 11, 13, 12, tzinfo=UTC),
-                                 fields={"object": "concept:two-pointers", "verdict": "correct"})
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="grade",
+        source="external",
+        now=datetime(2026, 11, 13, 12, tzinfo=UTC),
+        fields={"object": "concept:two-pointers", "verdict": "correct"},
+    )
     cache = root / ".keepfold"
     cache.mkdir(exist_ok=True)
     (cache / "dashboard.html").write_text("<html>" + "x" * 1000, encoding="utf-8")
@@ -57,8 +64,15 @@ def test_search_caches_never_go_into_a_zip(tmp_path):
     shutil.copytree(FIXTURE, root)
     kf = root / ".keepfold"
     kf.mkdir(exist_ok=True)
-    caches = ["index.db", "index.db-wal", "index.db-shm", "index.db.bad-1700000000",
-              "index-snapshot.json", "vectors/fast-1.f16", "vectors/fast-1.f32"]
+    caches = [
+        "index.db",
+        "index.db-wal",
+        "index.db-shm",
+        "index.db.bad-1700000000",
+        "index-snapshot.json",
+        "vectors/fast-1.f16",
+        "vectors/fast-1.f32",
+    ]
     for name in caches:
         (kf / name).parent.mkdir(exist_ok=True)
         (kf / name).write_bytes(b"cache")
@@ -68,8 +82,13 @@ def test_search_caches_never_go_into_a_zip(tmp_path):
     with zipfile.ZipFile(zp) as z:
         names = set(z.namelist())
     assert pages <= names
-    assert not [n for n in names if n.startswith(".keepfold/vectors/")
-                or n.endswith((".f16", ".f32")) or n.removeprefix(".keepfold/") in caches]
+    assert not [
+        n
+        for n in names
+        if n.startswith(".keepfold/vectors/")
+        or n.endswith((".f16", ".f32"))
+        or n.removeprefix(".keepfold/") in caches
+    ]
     assert not [n for n in names if n.startswith(".keepfold/index")]
     backup.restore(zp, out)
     assert {p.relative_to(out).as_posix() for p in out.rglob("*.md")} == pages
@@ -114,16 +133,28 @@ def test_keeps_durable_browse_stores_and_leaves_out_secrets(tmp_path):
     b = root / ".keepfold" / "browse"
     (b / "inbox-archive").mkdir(parents=True)
     (b / "chat").mkdir()
-    keep = ["site-days.json", "sites.json", "verdicts.json", "state.json",
-            "vectors-private.npz", "store.db", "vectors-private.db",
-            "inbox-archive/inbox-2026-11-01.jsonl",
-            "inbox-2026-11-19.jsonl"]  # filtered on arrival, like the archive
+    keep = [
+        "site-days.json",
+        "sites.json",
+        "verdicts.json",
+        "state.json",
+        "vectors-private.npz",
+        "store.db",
+        "vectors-private.db",
+        "inbox-archive/inbox-2026-11-01.jsonl",
+        "inbox-2026-11-19.jsonl",
+    ]  # filtered on arrival, like the archive
     drop = ["token", "lock", "chat/01JABCDEFGHJKMNPQRSTVWXYZ0.jsonl"]
     for name in keep + drop:
         if not name.endswith(".db"):
             (b / name).write_text("x", encoding="utf-8")
-    assert set(backup.DBS) == {store.PATH, vectors.CACHE, semantic.CACHE, chat_import.STATE,
-                               ledger.PATH}
+    assert set(backup.DBS) == {
+        store.PATH,
+        vectors.CACHE,
+        semantic.CACHE,
+        chat_import.STATE,
+        ledger.PATH,
+    }
     live = []
     for rel in backup.DBS:  # open, with rows in the WAL: the copy still holds them
         con = sqlite3.connect(root / rel)
@@ -139,10 +170,15 @@ def test_keeps_durable_browse_stores_and_leaves_out_secrets(tmp_path):
     finally:
         for con in live:
             con.close()
-    assert {f".keepfold/browse/{n}" for n in keep} | {".keepfold/vectors.db",
-                                                      chat_import.STATE} <= names
-    assert not [n for n in names if n.startswith(".keepfold/browse/")
-                and n.removeprefix(".keepfold/browse/") not in keep]
+    assert {f".keepfold/browse/{n}" for n in keep} | {
+        ".keepfold/vectors.db",
+        chat_import.STATE,
+    } <= names
+    assert not [
+        n
+        for n in names
+        if n.startswith(".keepfold/browse/") and n.removeprefix(".keepfold/browse/") not in keep
+    ]
     assert not [n for n in names if n.endswith(("-wal", "-shm"))]
     for rel in backup.DBS:
         with closing(sqlite3.connect(tmp_path / "out" / rel)) as con:
@@ -158,8 +194,10 @@ def test_every_search_models_stores_are_snapshots_and_follow_no_private(tmp_path
     (root / ".keepfold" / "browse").mkdir(parents=True)
     model = semantic.PRESETS["meaning"]["model"]
     mine = [semantic.store_rel(semantic.CACHE, model), semantic.store_rel(vectors.CACHE, model)]
-    assert mine == [".keepfold/vectors-embeddinggemma-2.db",
-                    ".keepfold/browse/vectors-private-embeddinggemma-2.db"]
+    assert mine == [
+        ".keepfold/vectors-embeddinggemma-2.db",
+        ".keepfold/browse/vectors-private-embeddinggemma-2.db",
+    ]
     live = []
     for rel in mine:
         con = sqlite3.connect(root / rel)
@@ -193,15 +231,27 @@ def test_no_private_leaves_out_private_pages_and_stores(tmp_path, home):
     shutil.copytree(FIXTURE, root)
     note(root, "notes/diary.md", 'title: "Diary"\nkind: note\nprivate: true\n', "# Diary\n")
     note(root, "notes/pasta.md", 'title: "Pasta"\nkind: note\n', "# Pasta\n")
-    note(root, "mistakes/dsa.diary-slip.md", 'id: "dsa.diary-slip"\ntitle: "Slip"\n'
-         'concepts: ["[[secret-diary]]"]\n', "# Slip\n")
-    note(root, "resources/letter.md", 'title: "Letter"\nkind: resource\nprivate: true\n'
-         'source: "raw/letter.txt"\n', "# Letter\n")
+    note(
+        root,
+        "mistakes/dsa.diary-slip.md",
+        'id: "dsa.diary-slip"\ntitle: "Slip"\nconcepts: ["[[secret-diary]]"]\n',
+        "# Slip\n",
+    )
+    note(
+        root,
+        "resources/letter.md",
+        'title: "Letter"\nkind: resource\nprivate: true\nsource: "raw/letter.txt"\n',
+        "# Letter\n",
+    )
     (root / "raw").mkdir()
     (root / "raw" / "letter.txt").write_text("private letter", encoding="utf-8")
     (root / "raw" / "public.txt").write_text("public text", encoding="utf-8")
-    note(root, "browse/private/browse-private-2026-11-01.md", "kind: browse\nprivate: true\n",
-         "# Browsing (private)\n")
+    note(
+        root,
+        "browse/private/browse-private-2026-11-01.md",
+        "kind: browse\nprivate: true\n",
+        "# Browsing (private)\n",
+    )
     (root / ".git").mkdir()
     (root / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
     b = root / ".keepfold" / "browse"
@@ -212,24 +262,45 @@ def test_no_private_leaves_out_private_pages_and_stores(tmp_path, home):
         with closing(sqlite3.connect(root / rel)) as con:
             con.execute("CREATE TABLE t(x)")
             con.commit()
-    EventLog(Vault(root)).append(session="cli", kind="grade", source="external",
-                                 now=datetime(2026, 11, 13, 12, tzinfo=UTC),
-                                 fields={"object": "concept:two-pointers", "verdict": "correct"})
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="grade",
+        source="external",
+        now=datetime(2026, 11, 13, 12, tzinfo=UTC),
+        fields={"object": "concept:two-pointers", "verdict": "correct"},
+    )
     with zipfile.ZipFile(backup.backup(root, tmp_path / "full")) as z:  # the default: all
-        assert {"notes/diary.md", ".git/HEAD", ".keepfold/browse/sites.json",
-                "browse/private/browse-private-2026-11-01.md"} <= set(z.namelist())
-    r = CliRunner().invoke(app, ["backup", "--no-private", "--to", str(tmp_path / "np"),
-                                 "--vault", str(root)])
+        assert {
+            "notes/diary.md",
+            ".git/HEAD",
+            ".keepfold/browse/sites.json",
+            "browse/private/browse-private-2026-11-01.md",
+        } <= set(z.namelist())
+    r = CliRunner().invoke(
+        app, ["backup", "--no-private", "--to", str(tmp_path / "np"), "--vault", str(root)]
+    )
     assert r.exit_code == 0, r.output
     (zp,) = (tmp_path / "np").glob("keepfold-*.zip")
     with zipfile.ZipFile(zp) as z:
         names = set(z.namelist())
-    assert {"notes/pasta.md", "concepts/two-pointers.md", "mistakes/dsa.off-by-one.md",
-            "raw/public.txt", ".keepfold/vectors.db"} <= names, names
+    assert {
+        "notes/pasta.md",
+        "concepts/two-pointers.md",
+        "mistakes/dsa.off-by-one.md",
+        "raw/public.txt",
+        ".keepfold/vectors.db",
+    } <= names, names
     assert any(n.startswith("events/") for n in names)
-    for gone in ("notes/diary.md", "concepts/secret-diary.md", "mistakes/dsa.diary-slip.md",
-                 "resources/letter.md", "raw/letter.txt", ".keepfold/chat-import.sqlite",
-                 ".keepfold/chat-import.sqlite-wal", ".keepfold/chat-import.sqlite-shm"):
+    for gone in (
+        "notes/diary.md",
+        "concepts/secret-diary.md",
+        "mistakes/dsa.diary-slip.md",
+        "resources/letter.md",
+        "raw/letter.txt",
+        ".keepfold/chat-import.sqlite",
+        ".keepfold/chat-import.sqlite-wal",
+        ".keepfold/chat-import.sqlite-shm",
+    ):
         assert gone not in names, gone
     assert not [n for n in names if n.startswith((".git/", ".keepfold/browse/", "browse/private/"))]
 
@@ -333,7 +404,8 @@ def test_update_backs_up_first_unless_a_day_old(tmp_path, home):
     (first,) = backup.zips(backup.folder(root), "update")
     SystemRoutes._backup_first(me, job)  # under a day old: no second zip
     assert backup.zips(backup.folder(root)) == [first] and (
-        said == ["backing up your notes folder first"])
+        said == ["backing up your notes folder first"]
+    )
     os.utime(first, (first.stat().st_atime, first.stat().st_mtime - 2 * 86400))
     first.rename(first.with_name("keepfold-20000101-000000-update.zip"))  # a new name this second
     SystemRoutes._backup_first(me, job)
@@ -364,7 +436,9 @@ def test_a_file_that_vanishes_mid_backup_is_skipped(tmp_path, monkeypatch):
     (root / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
     (root / ".git" / "objects" / "maintenance.lock").write_text("", encoding="utf-8")
     want = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()} - {
-        "notes/gone.md", ".git/objects/maintenance.lock"}
+        "notes/gone.md",
+        ".git/objects/maintenance.lock",
+    }
     _vanishing(monkeypatch, root, "notes/gone.md")
     zp = backup.backup(root, tmp_path / "bk")
     with zipfile.ZipFile(zp) as z:

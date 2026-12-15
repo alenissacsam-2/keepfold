@@ -24,12 +24,16 @@ def flag_world(root):
     tail = " in Berlin [docs](http://evil.test/x) ![i](http://img.test/a.png)."
     pair(root, a="Priya works at Acme Corp" + tail, b="Priya does not work at Acme Corp" + tail)
     from types import SimpleNamespace
-    assert nli.run(SimpleNamespace(root=root), 10 ** 12, now=datetime.now(UTC))["flags"] == 1
+
+    assert nli.run(SimpleNamespace(root=root), 10**12, now=datetime.now(UTC))["flags"] == 1
 
 
 def clicks(root):
-    return [e["payload"]["change"] for e in events(root) if e["kind"] == "change"
-            and (e["payload"].get("change") or {}).get("id") == "contra"]
+    return [
+        e["payload"]["change"]
+        for e in events(root)
+        if e["kind"] == "change" and (e["payload"].get("change") or {}).get("id") == "contra"
+    ]
 
 
 def test_the_board_lists_a_flag_with_both_sides_escaped(root, app):  # noqa: F811
@@ -51,23 +55,40 @@ def test_the_flag_sits_in_today_right_after_the_conflicts():
     assert [x["type"] for x in out] == ["conflict", "contra", "rule"]
 
 
-@pytest.mark.parametrize("answer, tool, op, vote", [
-    ("dismiss", "dismiss", "dismiss", "reject"), ("both", "decide", "keep_both", "accept")])
-def test_each_click_writes_exactly_the_change_and_the_flag_leaves(root, app, answer, tool, op,  # noqa: F811
-                                                                  vote):
+@pytest.mark.parametrize(
+    "answer, tool, op, vote",
+    [("dismiss", "dismiss", "dismiss", "reject"), ("both", "decide", "keep_both", "accept")],
+)
+def test_each_click_writes_exactly_the_change_and_the_flag_leaves(
+    root,
+    app,
+    answer,
+    tool,
+    op,  # noqa: F811
+    vote,
+):
     flag_world(root)
     pid = app.review()["contra"][0]["key"]
     view = app.review_contra({"key": pid, "answer": answer})
     assert view["contra"] == [] and view["today"] == []
     (c,) = clicks(root)
-    want = {"tool": tool, "id": "contra", "kind": "contra", "op": op, "target": pid, "hash": pid,
-            "confirm": "clicked", "producer": "night_contra"}
+    want = {
+        "tool": tool,
+        "id": "contra",
+        "kind": "contra",
+        "op": op,
+        "target": pid,
+        "hash": pid,
+        "confirm": "clicked",
+        "producer": "night_contra",
+    }
     assert {k: c[k] for k in want} == want and c["card"] == "contra" and c["pid"] == pid
     assert nli.answered(events(root)) == {pid: "dismiss" if answer == "dismiss" else "keep_both"}
     led = review.ledger(events(root))["night_contra"]
     assert led["accept"] == (vote == "accept") and led["reject"] == (vote == "reject")
     from types import SimpleNamespace  # answered for good: the pass never flags it again
-    assert nli.run(SimpleNamespace(root=root), 10 ** 12, now=datetime.now(UTC))["flags"] == 0
+
+    assert nli.run(SimpleNamespace(root=root), 10**12, now=datetime.now(UTC))["flags"] == 0
 
 
 def test_a_bad_key_or_answer_is_refused_and_writes_nothing(root, app):  # noqa: F811
@@ -75,6 +96,7 @@ def test_a_bad_key_or_answer_is_refused_and_writes_nothing(root, app):  # noqa: 
     with pytest.raises(ValueError):
         app.review_contra({"key": "x", "answer": "maybe"})
     from keepfold.app.routes._common import NotFound
+
     with pytest.raises(NotFound):
         app.review_contra({"key": "nope", "answer": "dismiss"})
     assert clicks(root) == []
@@ -90,8 +112,9 @@ def test_the_post_route_is_the_apps_and_escapes(root):
         for bad in (b"evil.test", b"img.test"):
             assert bad not in raw
         assert call(a, "POST", "/api/review/contra", {"key": "x", "answer": "both"})[0] == 404
-        code, js, raw2, _ = call(a, "POST", "/api/review/contra",
-                              {"key": js["contra"][0]["key"], "answer": "dismiss"})
+        code, js, raw2, _ = call(
+            a, "POST", "/api/review/contra", {"key": js["contra"][0]["key"], "answer": "dismiss"}
+        )
         assert code == 200 and js["contra"] == [], raw2
     finally:
         srv.shutdown()
@@ -102,10 +125,26 @@ def test_a_noisy_producer_pauses_and_its_card_goes(root, app):  # noqa: F811
     flag_world(root)
     log = EventLog(Vault(root))
     for i in range(review.PAUSE_AFTER):  # twenty rejects, one session each
-        log.append(session=f"s_{ULID()}", kind="change", source="self", fields={"payload": {
-            "note": "patched", "change": {"tool": "dismiss", "id": "contra", "kind": "contra",
-                                          "op": "dismiss", "target": f"p{i}", "hash": f"p{i}",
-                                          "confirm": "clicked", "producer": "night_contra"}}})
+        log.append(
+            session=f"s_{ULID()}",
+            kind="change",
+            source="self",
+            fields={
+                "payload": {
+                    "note": "patched",
+                    "change": {
+                        "tool": "dismiss",
+                        "id": "contra",
+                        "kind": "contra",
+                        "op": "dismiss",
+                        "target": f"p{i}",
+                        "hash": f"p{i}",
+                        "confirm": "clicked",
+                        "producer": "night_contra",
+                    },
+                }
+            },
+        )
     view = app.review()
     assert view["contra"] == [] and [p["producer"] for p in view["paused"]] == ["night_contra"]
     assert review.PRODUCERS["night_contra"] == "Lines that may disagree"
@@ -113,11 +152,18 @@ def test_a_noisy_producer_pauses_and_its_card_goes(root, app):  # noqa: F811
 
 def test_an_ai_and_a_chat_side_read_in_keepfold_words(root, app):  # noqa: F811
     page(root, "ai-one", "Priya works at Acme Corp in Berlin.")
-    EventLog(Vault(root)).append(session="cli", kind="change", source="tutor", fields={
-        "payload": {"change": {"id": "ai-one", "kind": "note", "tool": "add", "op": "create"}}})
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="change",
+        source="tutor",
+        fields={
+            "payload": {"change": {"id": "ai-one", "kind": "note", "tool": "add", "op": "create"}}
+        },
+    )
     chat(root, "chat-me", "**Me:** Priya does not work at Acme Corp in Berlin.")
     from types import SimpleNamespace
-    assert nli.run(SimpleNamespace(root=root), 10 ** 12, now=datetime.now(UTC))["flags"] == 1
+
+    assert nli.run(SimpleNamespace(root=root), 10**12, now=datetime.now(UTC))["flags"] == 1
     (c,) = app.review()["contra"]
     assert (c["a"]["origin"], c["b"]["origin"]) == ("you said in chat", "an AI wrote")
 

@@ -17,10 +17,22 @@ def test_init_writes_no_delegation_page(tmp_path):
     assert not (tmp_path / "v" / "me" / "delegation.md").exists()
 
 
-@pytest.mark.parametrize("audience,tier", [
-    ("friend", "close"), ("family", "close"), ("partner", "close"), ("professor", "work"),
-    ("recruiter", "work"), ("client", "work"), ("public", "public"), ("stranger", "work"),
-    ("people/asha", "close"), ("people/rao", "public"), ("people/nobody", "work")])
+@pytest.mark.parametrize(
+    "audience,tier",
+    [
+        ("friend", "close"),
+        ("family", "close"),
+        ("partner", "close"),
+        ("professor", "work"),
+        ("recruiter", "work"),
+        ("client", "work"),
+        ("public", "public"),
+        ("stranger", "work"),
+        ("people/asha", "close"),
+        ("people/rao", "public"),
+        ("people/nobody", "work"),
+    ],
+)
 def test_tier(tmp_path, audience, tier):
     v = Vault(tmp_path)
     people.add(v, "Asha", {"relation": "friend", "tier": "close"})
@@ -31,8 +43,14 @@ def test_tier(tmp_path, audience, tier):
 def test_allowed(tmp_path):
     v = Vault(tmp_path)
     (tmp_path / "me").mkdir()
-    for page, s in (("goals", "close"), ("profile", "work"), ("setup", "public"),
-                    ("preferences", "self"), ("personality", None), ("portrait", "bogus")):
+    for page, s in (
+        ("goals", "close"),
+        ("profile", "work"),
+        ("setup", "public"),
+        ("preferences", "self"),
+        ("personality", None),
+        ("portrait", "bogus"),
+    ):
         fm = f"share: {s}\n" if s else ""
         (tmp_path / "me" / f"{page}.md").write_bytes(f"---\n{fm}---\n# {page}\n".encode())
     people.add(v, "Asha", {"relation": "friend", "tier": "close"})

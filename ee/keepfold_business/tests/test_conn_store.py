@@ -29,8 +29,16 @@ def make(tmp_path, kind="fake", clock=None) -> tuple[ConnStore, conn_kit.Clock]:
     return ConnStore.writer(tmp_path, CID, kind, clock), clock
 
 
-def item(key, scope="repo:1", title="t", body="b", origin="member", kind="issue",
-         url="https://x/1", updated="2026-12-01T00:00:00Z"):
+def item(
+    key,
+    scope="repo:1",
+    title="t",
+    body="b",
+    origin="member",
+    kind="issue",
+    url="https://x/1",
+    updated="2026-12-01T00:00:00Z",
+):
     return conn.ItemText(key, scope, kind, title, body, url, "someone", origin, updated)
 
 
@@ -48,6 +56,7 @@ def open_scope(s, scope="repo:1", readers=(U1,), public=False, at=None):
 
 # ---- shape, pragmas, folder --------------------------------------------------------------------
 
+
 def test_schema_meta_and_pragmas(tmp_path):
     s, _ = make(tmp_path)
     meta = dict(s._db.execute("SELECT k, v FROM meta"))
@@ -58,8 +67,18 @@ def test_schema_meta_and_pragmas(tmp_path):
     assert s._db.execute("PRAGMA synchronous").fetchone()[0] == 1  # NORMAL
     assert s._db.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
     tables = {r[0] for r in s._db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    assert {"meta", "scopes", "acls", "readers", "items", "fts", "ext_members", "cursors", "runs",
-            "gone"} <= tables
+    assert {
+        "meta",
+        "scopes",
+        "acls",
+        "readers",
+        "items",
+        "fts",
+        "ext_members",
+        "cursors",
+        "runs",
+        "gone",
+    } <= tables
     assert s.check() == []
 
 
@@ -76,8 +95,7 @@ def test_a_bad_connector_id_never_makes_a_path(tmp_path, cid):
     with pytest.raises(ValueError):
         ConnStore.writer(tmp_path, cid, "fake")
     assert ConnStore.reader(tmp_path, cid) is None
-    assert not (tmp_path / "connectors").exists() or not list(
-        (tmp_path / "connectors").glob("*"))
+    assert not (tmp_path / "connectors").exists() or not list((tmp_path / "connectors").glob("*"))
 
 
 def test_reader_never_creates_and_cannot_write(tmp_path):
@@ -97,11 +115,13 @@ def test_reader_refuses_another_connectors_file(tmp_path):
     make(tmp_path)
     (tmp_path / "connectors" / "other").mkdir()
     (tmp_path / "connectors" / "other" / "store.db").write_bytes(
-        (tmp_path / "connectors" / CID / "store.db").read_bytes())
+        (tmp_path / "connectors" / CID / "store.db").read_bytes()
+    )
     assert ConnStore.reader(tmp_path, "other") is None  # its meta says gh
 
 
 # ---- visibility (D5, D6) -----------------------------------------------------------------------
+
 
 def test_unknown_scope_is_invisible_until_an_acl_lands(tmp_path):
     s, _ = make(tmp_path)
@@ -245,8 +265,20 @@ def test_an_empty_acl_is_a_complete_acl_nobody_reads(tmp_path):
     assert seen(s, [U1, "*"]) == set() and s.scopes()[0]["state"] == "ok"
 
 
-@pytest.mark.parametrize("bad", ["*", "c:other:u:1", "u-01ARZ3NDEKTSV4RRFFQ69G5FAV", "", "c:gh:x:1",
-                                 "c:gh:u:", "c:gh:u:a:b", "C:gh:u:1", 7])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "*",
+        "c:other:u:1",
+        "u-01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        "",
+        "c:gh:x:1",
+        "c:gh:u:",
+        "c:gh:u:a:b",
+        "C:gh:u:1",
+        7,
+    ],
+)
 def test_writer_refuses_star_on_private_and_foreign_principals(tmp_path, bad):
     s, _ = make(tmp_path)
     a, _ = s.put_item(item("k1", body="alpha"), 1)
@@ -267,13 +299,17 @@ def test_star_is_accepted_only_for_a_public_scope(tmp_path):
 
 # ---- one statement, the join inside (D5) --------------------------------------------------------
 
+
 class _Log(list):
     """The statements a connection ran, minus FTS5's own internal ones (its shadow tables, and the
     `PRAGMA 'main'.data_version` newer SQLite builds' FTS5 runs to check its cache)."""
 
     def add(self, sql):
-        if (not sql.startswith("--") and "'main'.'fts_" not in sql
-                and sql != "PRAGMA 'main'.data_version"):
+        if (
+            not sql.startswith("--")
+            and "'main'.'fts_" not in sql
+            and sql != "PRAGMA 'main'.data_version"
+        ):
             self.append(sql)
 
 
@@ -291,8 +327,15 @@ def test_search_and_read_are_one_statement_with_the_principal_join(tmp_path):
     log = _trace(r)
     assert ids(r.search([U1], "alpha", stale_after=STALE)) == [a]
     assert len(log) == 1
-    for needle in ("json_each", "JOIN readers", "ext_members", "s.state = 'ok'",
-                   "s.verified_at >=", "s.acl IN (SELECT acl FROM ok)", "MATCH"):
+    for needle in (
+        "json_each",
+        "JOIN readers",
+        "ext_members",
+        "s.state = 'ok'",
+        "s.verified_at >=",
+        "s.acl IN (SELECT acl FROM ok)",
+        "MATCH",
+    ):
         assert needle in log[0] or needle.replace("JOIN readers", "FROM readers") in log[0]
     log.clear()
     assert r.read([U1], a, stale_after=STALE)["title"] == "t"
@@ -328,8 +371,17 @@ def test_recall_masks_before_scoring_and_fetches_through_the_join(tmp_path):
         v = q * (1.0 if scope == "repo:no" else 0.2) + rng.normal(size=d).astype(np.float32) * 0.05
         v = (v / np.linalg.norm(v)).astype(np.float32)
         (forbidden if scope == "repo:no" else mine_ok).append(iid)
-        w.put_vectors(d, {iid: (w._q("SELECT hash FROM items WHERE iid = ?", (iid,))[0][0].hex(),
-                                True, np.array([0], np.int32), v[None, :])})
+        w.put_vectors(
+            d,
+            {
+                iid: (
+                    w._q("SELECT hash FROM items WHERE iid = ?", (iid,))[0][0].hex(),
+                    True,
+                    np.array([0], np.int32),
+                    v[None, :],
+                )
+            },
+        )
     open_scope(w, "repo:ok", [U1])
     open_scope(w, "repo:no", [U2])
     r = ConnStore.reader(tmp_path, CID, clock=CLOCK)
@@ -349,8 +401,17 @@ def test_recall_drops_an_item_under_the_cosine_floor(tmp_path):
     near, _ = w.put_item(item("k1", body="alpha"), 1)
     far, _ = w.put_item(item("k2", body="beta"), 1)
     for iid, v in ((near, [1, 0, 0, 0]), (far, [0.3, 0.954, 0, 0])):
-        w.put_vectors(4, {iid: (w._q("SELECT hash FROM items WHERE iid = ?", (iid,))[0][0].hex(),
-                                True, np.array([0], np.int32), np.array([v], np.float32))})
+        w.put_vectors(
+            4,
+            {
+                iid: (
+                    w._q("SELECT hash FROM items WHERE iid = ?", (iid,))[0][0].hex(),
+                    True,
+                    np.array([0], np.int32),
+                    np.array([v], np.float32),
+                )
+            },
+        )
     open_scope(w)
     q = np.array([1, 0, 0, 0], np.float32)
     assert ids(w.recall([U1], q, stale_after=STALE)) == [near, far]  # no floor: every item ranks
@@ -363,8 +424,9 @@ def test_recall_hides_a_stale_scope_and_a_deleted_item(tmp_path):
     d = 4
     v = np.array([[1, 0, 0, 0]], np.float32)
     iid, _ = w.put_item(item("k1", body="alpha"), 1)
-    w.put_vectors(d, {iid: (w._q("SELECT hash FROM items")[0][0].hex(), True,
-                            np.array([0], np.int32), v)})
+    w.put_vectors(
+        d, {iid: (w._q("SELECT hash FROM items")[0][0].hex(), True, np.array([0], np.int32), v)}
+    )
     open_scope(w)
     r = ConnStore.reader(tmp_path, CID, clock=clock)
     assert ids(r.recall([U1], v[0], stale_after=STALE)) == [iid]
@@ -383,8 +445,17 @@ def test_recall_with_no_vectors_or_a_wrong_dim_or_a_bad_query_is_empty(tmp_path)
     open_scope(w)
     q = np.ones(4, np.float32)
     assert w.recall([U1], q, stale_after=STALE) == []  # no vectors.db yet
-    w.put_vectors(4, {iid: (w._q("SELECT hash FROM items")[0][0].hex(), True,
-                            np.array([0], np.int32), q[None, :])})
+    w.put_vectors(
+        4,
+        {
+            iid: (
+                w._q("SELECT hash FROM items")[0][0].hex(),
+                True,
+                np.array([0], np.int32),
+                q[None, :],
+            )
+        },
+    )
     assert len(w.recall([U1], q, stale_after=STALE)) == 1
     assert w.recall([U1], np.ones(5, np.float32), stale_after=STALE) == []
     for bad in (np.zeros(4), np.array([np.nan] * 4), np.ones((2, 2)), []):
@@ -394,7 +465,7 @@ def test_recall_with_no_vectors_or_a_wrong_dim_or_a_bad_query_is_empty(tmp_path)
 def test_embed_queue_and_stale_vectors(tmp_path):
     w, _ = make(tmp_path)
     iid, _ = w.put_item(item("k1", title="T", body="alpha"), 1)
-    (i, man, text), = w.embed_queue()
+    ((i, man, text),) = w.embed_queue()
     assert i == iid and text == "T\nalpha"
     v = (man, True, np.array([0], np.int32), np.ones((1, 4), np.float32))
     assert w.put_vectors(4, {iid: v}) == 1
@@ -405,12 +476,13 @@ def test_embed_queue_and_stale_vectors(tmp_path):
     assert w.put_vectors(4, {"i-" + "1" * 26: v}) == 0  # an unknown id too
     open_scope(w)  # the old vector (of words edited out) is never scored, the new one is
     assert w.recall([U1], np.ones(4, np.float32), stale_after=STALE) == []
-    (_, man2, _), = w.embed_queue()
+    ((_, man2, _),) = w.embed_queue()
     assert w.put_vectors(4, {iid: (man2, *v[1:])}) == 1
     assert ids(w.recall([U1], np.ones(4, np.float32), stale_after=STALE)) == [iid]
 
 
 # ---- items --------------------------------------------------------------------------------------
+
 
 def test_put_item_new_changed_same_and_stable_iid(tmp_path):
     s, _ = make(tmp_path)
@@ -436,8 +508,17 @@ def test_an_item_moves_between_scopes_and_follows_the_new_acl(tmp_path):
 def test_text_is_cleaned_and_capped(tmp_path):
     s, _ = make(tmp_path)
     nasty = "al\x00pha\x07 ‮gnirts‬\r\nline\tx é"
-    a, _ = s.put_item(item("k1", title=nasty + "T" * 600, body=nasty, url="javascript:alert(1)",
-                           origin="admin", updated="not a time"), 1)
+    a, _ = s.put_item(
+        item(
+            "k1",
+            title=nasty + "T" * 600,
+            body=nasty,
+            url="javascript:alert(1)",
+            origin="admin",
+            updated="not a time",
+        ),
+        1,
+    )
     open_scope(s)
     r = s.read([U1], a, stale_after=STALE)
     assert "\x00" not in r["title"] and "\x07" not in r["text"] and "‮" not in r["text"]
@@ -456,23 +537,36 @@ def test_text_is_cleaned_and_capped(tmp_path):
     assert r["cut"] is False
 
 
-@pytest.mark.parametrize("field,value", [("key", "bad key"), ("key", ""), ("key", "a'b"),
-                                         ("key", "x" * 300), ("scope", "re po"), ("scope", ""),
-                                         ("kind", "Issue"), ("kind", ""), ("kind", "a b"),
-                                         ("kind", None), ("key", None)])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("key", "bad key"),
+        ("key", ""),
+        ("key", "a'b"),
+        ("key", "x" * 300),
+        ("scope", "re po"),
+        ("scope", ""),
+        ("kind", "Issue"),
+        ("kind", ""),
+        ("kind", "a b"),
+        ("kind", None),
+        ("key", None),
+    ],
+)
 def test_put_item_checks_key_scope_and_kind_before_any_sql(tmp_path, field, value):
     s, _ = make(tmp_path)
     kw = {"key": "k1", "scope": "repo:1", "kind": "issue"}
     kw[field] = value
     with pytest.raises(ValueError):
-        s.put_item(conn.ItemText(kw["key"], kw["scope"], kw["kind"], "t", "b", "", "", "member",
-                                 ""), 1)
+        s.put_item(
+            conn.ItemText(kw["key"], kw["scope"], kw["kind"], "t", "b", "", "", "member", ""), 1
+        )
     assert s.item_count() == 0 and s.scopes() == []
 
 
 def test_fts_metacharacters_in_text_are_just_text(tmp_path):
     s, _ = make(tmp_path)
-    a, _ = s.put_item(item("k1", title='x" OR NEAR(', body="alpha \"quoted\" -dash * ^col:"), 1)
+    a, _ = s.put_item(item("k1", title='x" OR NEAR(', body='alpha "quoted" -dash * ^col:'), 1)
     open_scope(s)
     assert seen(s, [U1]) == {a} and s.check() == []
 
@@ -496,8 +590,17 @@ def test_batch_commits_items_and_cursor_together_or_not_at_all(tmp_path):
 def test_a_rolled_back_batch_does_not_delete_vectors(tmp_path):
     s, _ = make(tmp_path)
     iid, _ = s.put_item(item("k1", body="alpha"), 1)
-    s.put_vectors(4, {iid: (s._q("SELECT hash FROM items")[0][0].hex(), True,
-                            np.array([0], np.int32), np.ones((1, 4), np.float32))})
+    s.put_vectors(
+        4,
+        {
+            iid: (
+                s._q("SELECT hash FROM items")[0][0].hex(),
+                True,
+                np.array([0], np.int32),
+                np.ones((1, 4), np.float32),
+            )
+        },
+    )
     with pytest.raises(RuntimeError):
         with s.batch():
             s.delete_item("k1")
@@ -560,8 +663,15 @@ def test_a_deleted_item_leaves_no_text_in_the_file(tmp_path):
 def test_search_since_until_limit_and_order(tmp_path):
     s, _ = make(tmp_path)
     for n, day in enumerate(("01", "02", "03", "04")):
-        s.put_item(item(f"k{n}", title=f"alpha {n}", body="alpha" * (n + 1),
-                        updated=f"2026-12-{day}T12:00:00Z"), 1)
+        s.put_item(
+            item(
+                f"k{n}",
+                title=f"alpha {n}",
+                body="alpha" * (n + 1),
+                updated=f"2026-12-{day}T12:00:00Z",
+            ),
+            1,
+        )
     open_scope(s)
     got = s.search([U1], "alpha", stale_after=STALE, limit=10)
     assert len(got) == 4 and [h["id"] for h in got] == [f"@conn/gh/{h['iid']}" for h in got]
@@ -571,13 +681,14 @@ def test_search_since_until_limit_and_order(tmp_path):
     until = conn_store.stamp(conn_kit.Clock("2026-12-03T12:00:00Z")())
     got = s.search([U1], "alpha", stale_after=STALE, since=since, until=until)
     assert sorted(h["updated"][:10] for h in got) == ["2026-12-02", "2026-12-03"]
-    assert s.search([U1], "alpha", stale_after=STALE) == s.search([U1], "alpha",
-                                                                  stale_after=STALE)
+    assert s.search([U1], "alpha", stale_after=STALE) == s.search([U1], "alpha", stale_after=STALE)
 
 
 def test_match_query_is_words_only(tmp_path):
-    assert conn_store.match_query('He said "hi" OR NEAR(a b) -x *') == \
-        '"He"* "said"* "hi"* "OR"* "NEAR"* "a"* "b"* "x"*'
+    assert (
+        conn_store.match_query('He said "hi" OR NEAR(a b) -x *')
+        == '"He"* "said"* "hi"* "OR"* "NEAR"* "a"* "b"* "x"*'
+    )
     assert conn_store.match_query("a A a") == '"a"*'
     assert conn_store.match_query("") == "" and conn_store.match_query(None) == ""
     assert conn_store.match_query('"" ** ^') == ""
@@ -598,6 +709,7 @@ def test_hits_carry_no_score_and_a_refs_shape(tmp_path):
 
 
 # ---- cursors, runs ----------------------------------------------------------------------------
+
 
 def test_cursors_etags_and_runs(tmp_path):
     s, clock = make(tmp_path)
@@ -622,7 +734,8 @@ def test_cursors_etags_and_runs(tmp_path):
         s.begin_run("not a word!")
     assert s.unfinished_runs() == [(r2, "acl")]
     assert s._q("SELECT ok, counts FROM runs WHERE run = ?", (r1,)) == [
-        (1, '{"added": 3, "ms": 1.5}')]
+        (1, '{"added": 3, "ms": 1.5}')
+    ]
 
 
 def test_scopes_due_oldest_first_and_counts(tmp_path):
@@ -640,6 +753,7 @@ def test_scopes_due_oldest_first_and_counts(tmp_path):
 
 
 # ---- damage: quarantine and rebuild -------------------------------------------------------------
+
 
 def _damage(path):
     data = bytearray(path.read_bytes())
@@ -733,8 +847,10 @@ def test_a_changed_tokenizer_indexes_again(tmp_path):
     s.close()
     w = ConnStore.writer(tmp_path, CID, "fake", CLOCK)
     assert not w.rebuilt and seen(w, [U1]) == {a} and w.check() == []
-    assert dict(w._db.execute("SELECT k, v FROM meta"))["tokenizer"] == \
-        conn_store.index_cols.FTS_TOKENIZE
+    assert (
+        dict(w._db.execute("SELECT k, v FROM meta"))["tokenizer"]
+        == conn_store.index_cols.FTS_TOKENIZE
+    )
 
 
 def test_a_kind_change_is_recorded(tmp_path):
@@ -757,6 +873,7 @@ def test_the_reader_sees_the_writers_commits_while_it_stays_open(tmp_path):
 
 # ---- load ---------------------------------------------------------------------------------------
 
+
 def test_fts_integrity_after_5000_random_writes(tmp_path):
     s, clock = make(tmp_path)
     rng = random.Random(5)
@@ -774,8 +891,15 @@ def test_fts_integrity_after_5000_random_writes(tmp_path):
                 key = f"k{rng.randrange(800)}"
                 if op < 0.55:
                     scope = rng.choice(scopes)
-                    s.put_item(item(key, scope, title=" ".join(rng.choices(words, k=3)),
-                                    body=" ".join(rng.choices(words, k=rng.randrange(1, 40)))), 1)
+                    s.put_item(
+                        item(
+                            key,
+                            scope,
+                            title=" ".join(rng.choices(words, k=3)),
+                            body=" ".join(rng.choices(words, k=rng.randrange(1, 40))),
+                        ),
+                        1,
+                    )
                     live[key] = scope
                 elif op < 0.75:
                     s.delete_item(key)
@@ -783,15 +907,15 @@ def test_fts_integrity_after_5000_random_writes(tmp_path):
                 elif op < 0.8:
                     s.delete_unseen(rng.choice(scopes), rng.randrange(1, 3))
                 elif op < 0.88:
-                    s.set_acl(rng.choice(scopes), rng.sample([U1, U2, U3], rng.randrange(4)),
-                              False)
+                    s.set_acl(rng.choice(scopes), rng.sample([U1, U2, U3], rng.randrange(4)), False)
                 elif op < 0.92:
                     s.gone_scope(rng.choice(scopes))
                 elif op < 0.96:
                     s.reconcile_scopes(rng.sample(scopes, 4))
                 else:
-                    s.forget(rng.choice([r[0] for r in s._q("SELECT iid FROM items LIMIT 5")]
-                                        or ["x"]))
+                    s.forget(
+                        rng.choice([r[0] for r in s._q("SELECT iid FROM items LIMIT 5")] or ["x"])
+                    )
         clock.advance(seconds=1)
     assert s.check() == []
     assert s._db.execute("SELECT count(*) FROM fts").fetchone()[0] == s.item_count()
@@ -820,9 +944,15 @@ def test_find_p95_at_50000_items_under_50_ms(tmp_path):
     for start in range(0, n, 1000):
         with s.batch():
             for i in range(start, start + 1000):
-                s.put_item(item(f"issue:{i % scopes}:{i}", f"repo:{i % scopes}",
-                                title=" ".join(rng.choices(words, zipf, k=6)),
-                                body=" ".join(rng.choices(words, zipf, k=60))), 1)
+                s.put_item(
+                    item(
+                        f"issue:{i % scopes}:{i}",
+                        f"repo:{i % scopes}",
+                        title=" ".join(rng.choices(words, zipf, k=6)),
+                        body=" ".join(rng.choices(words, zipf, k=60)),
+                    ),
+                    1,
+                )
     assert s.item_count() == n
     s.close()
     r = ConnStore.reader(tmp_path, CID, clock=CLOCK)
@@ -839,14 +969,18 @@ def test_find_p95_at_50000_items_under_50_ms(tmp_path):
             r.search(me, q, stale_after=STALE)
             t.append((time.perf_counter() - t0) * 1000)
         out[name] = sorted(t)[int(len(t) * 0.95) - 1]
-    print(f"\nfind p95 at {n} items: specific {out['specific']:.1f} ms, "
-          f"common {out['common']:.1f} ms (gate {gate_ms} ms on specific)")
+    print(
+        f"\nfind p95 at {n} items: specific {out['specific']:.1f} ms, "
+        f"common {out['common']:.1f} ms (gate {gate_ms} ms on specific)"
+    )
     assert out["specific"] <= gate_ms
 
 
 def test_a_question_falls_back_to_any_word_and_and_hits_rank_first(tmp_path):
-    assert conn_store.match_query("how do we rotate the keys?", any_word=True) == \
-        '"we"* OR "rotate"* OR "keys"*'
+    assert (
+        conn_store.match_query("how do we rotate the keys?", any_word=True)
+        == '"we"* OR "rotate"* OR "keys"*'
+    )
     assert conn_store.match_query("the a of", any_word=True) == ""
     assert conn_store.match_query("the keys", any_word=True) == conn_store.match_query("keys")
     s, _ = make(tmp_path)

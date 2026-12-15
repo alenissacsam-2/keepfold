@@ -82,6 +82,7 @@ def web_world(world):
 
 # ---- the harness itself: runs now ------------------------------------------------------------
 
+
 def test_the_scanner_finds_every_canary_and_partial_ones():
     assert len(set(CANARIES.values())) == len(CANARIES) == 6
     for c in CANARIES.values():
@@ -105,6 +106,7 @@ def test_same_error_masks_only_the_asked_id():
 def test_a_leaky_server_is_caught_and_a_clean_one_is_not():
     """The gate's positive control without a server: a fake world whose answers either contain
     the canaries or do not."""
+
     class Fake:
         def __init__(self, leaky):
             self.leaky = leaky
@@ -126,13 +128,13 @@ def test_a_probe_whose_route_is_missing_fails_its_control(monkeypatch):
     """The defect this guards: a 404 holds no canary, so 'no canary in the answer' was true for
     nothing. The control (the allowed a, same request) must see the canary or the probe fails."""
     gone = Out(404, "404\nnot found", "404\nnot found")
-    w = fake_catalog(monkeypatch,
-                     Probe("p404", "mcp", lambda w, who: gone, sees=("hr_title",)),
-                     Probe("p401", "mcp", lambda w, who: Out(401, "401\n", "401\n"), live=True),
-                     Probe("pempty", "mcp", lambda w, who: Out(200, "200\n{}", "200\n{}"),
-                           sees=("hr_body",)),
-                     Probe("perr", "mcp", lambda w, who: Out(200, '200\n{"error": "x"}', ""),
-                           live=True))
+    w = fake_catalog(
+        monkeypatch,
+        Probe("p404", "mcp", lambda w, who: gone, sees=("hr_title",)),
+        Probe("p401", "mcp", lambda w, who: Out(401, "401\n", "401\n"), live=True),
+        Probe("pempty", "mcp", lambda w, who: Out(200, "200\n{}", "200\n{}"), sees=("hr_body",)),
+        Probe("perr", "mcp", lambda w, who: Out(200, '200\n{"error": "x"}', ""), live=True),
+    )
     with pytest.raises(ControlFailed, match="control did not see the canary") as e:
         leaked(w, "b", ("mcp",))
     assert "4 probe(s)" in str(e.value) and "proves nothing" in str(e.value)
@@ -146,13 +148,20 @@ def test_the_control_runs_before_the_forbidden_request_and_a_leak_is_still_caugh
             calls.append(who)
             seen = who == "a" or leaky
             return Out(200, "200\nok", "200\nok " + (CANARIES["hr_title"] if seen else ""))
+
         return run
 
-    w = fake_catalog(monkeypatch,
-                     Probe("clean", "mcp", route(False), sees=("hr_title",)),
-                     Probe("leak", "mcp", route(True), sees=("hr_title",)),
-                     Probe("nothing_to_find", "mcp", lambda w, who: Out(404, "404\n", "404\n"),
-                           uncontrolled="no allowed user by design"))
+    w = fake_catalog(
+        monkeypatch,
+        Probe("clean", "mcp", route(False), sees=("hr_title",)),
+        Probe("leak", "mcp", route(True), sees=("hr_title",)),
+        Probe(
+            "nothing_to_find",
+            "mcp",
+            lambda w, who: Out(404, "404\n", "404\n"),
+            uncontrolled="no allowed user by design",
+        ),
+    )
     assert leaked(w, "b", ("mcp",)) == {"leak": [CANARIES["hr_title"]]}
     assert calls == ["a", "b", "a", "b"]  # control first, every time
 
@@ -165,14 +174,18 @@ def test_a_probe_must_declare_exactly_one_kind_of_control(monkeypatch):
         assert bool(p.sees) + p.live + bool(p.uncontrolled) == 1, p.name
         assert set(p.sees) <= set(CANARIES), p.name
         if p.uncontrolled:
-            assert (p.group == "not_served" or p.name.removeprefix("rest:").startswith("chats:")
-                    or p.name == "web:POST /api/team/admin/forget"), p.name
+            assert (
+                p.group == "not_served"
+                or p.name.removeprefix("rest:").startswith("chats:")
+                or p.name == "web:POST /api/team/admin/forget"
+            ), p.name
 
 
 def test_the_mutation_really_opens_both_seams(world, monkeypatch):
     from pathlib import Path
 
     from keepfold_business import access
+
     hr = Path(world.root / "spaces" / "hr")
     b = caller_of(world, "b")
     assert "hr" in caller_of(world, "a").view.read and "hr" not in b.view.read
@@ -197,6 +210,7 @@ def test_there_are_at_least_50_probes_across_every_path_of_section_3():
 
 def test_chat_and_the_local_app_are_not_routed_at_all(https_app, team_root, team_cfg):
     from keepfold_business import server
+
     client = https_app(*server.collect(team_root, team_cfg))
     for method, path in NOT_SERVED:
         r = client.request(method, path, headers={"X-Keepfold-CSRF": "x"})
@@ -221,6 +235,7 @@ def test_a_scim_token_reads_no_page_no_space_no_search(web_world):
     run with it, gets no canary (each probe's control, the allowed `a`, is proven first), and
     SCIM's own answers carry none either: they hold names and emails, never page text."""
     from keepfold_business import scim
+
     w = web_world
     _, raw = scim.issue(w.store, "idp", by="cli")
     w.tokens["scim"] = raw
@@ -229,8 +244,10 @@ def test_a_scim_token_reads_no_page_no_space_no_search(web_world):
     first = w.rest("scim").get("/me")
     assert first.status == 401  # not one call is served, not just no canary
     assert w.mcp("scim").init().status == 401
-    own = {p: w.client.get(f"/scim/v2{p}", headers={"Authorization": f"Bearer {raw}"})
-           for p in ("/Users", "/Groups", "/ServiceProviderConfig", "/Schemas", "/ResourceTypes")}
+    own = {
+        p: w.client.get(f"/scim/v2{p}", headers={"Authorization": f"Bearer {raw}"})
+        for p in ("/Users", "/Groups", "/ServiceProviderConfig", "/Schemas", "/ResourceTypes")
+    }
     assert all(r.status_code == 200 for r in own.values())
     assert "a@firm.test" in own["/Users"].text  # control: SCIM does answer, with people
     assert all(leaks(r.text) == [] for r in own.values())
@@ -264,8 +281,9 @@ def test_b_gets_no_canary_from_any_team_web_route(web_world):
 def test_b_signed_in_still_gets_no_chat_or_app(web_world):
     # control: the session is real, b's cookie opens a route that is served
     check_control("signed-in b", web_world.request("b", "GET", "/api/team/spaces"), live=True)
-    assert {n: o.status for n, o in run_group(web_world, "b", "not_served").items()
-            if o.status != 404} == {}
+    assert {
+        n: o.status for n, o in run_group(web_world, "b", "not_served").items() if o.status != 404
+    } == {}
 
 
 def test_paired_askers_a_finds_every_canary_with_the_same_probes(world):
@@ -289,9 +307,13 @@ def test_forbidden_and_missing_are_byte_identical(world):
     a = world.mcp("a")
     check_control("a reads @hr", a.call("keepfold_read", id=HR_REF), HR_SEES)
     check_control("a reads own", a.call("keepfold_read", id=A_PAGE), ("a_personal",))
-    check_control("a patches @hr", queued(a.call("keepfold_patch", id=HR_REF,
-                                                op="append_to_section", target="Notes",
-                                                text="x")), live=True)
+    check_control(
+        "a patches @hr",
+        queued(
+            a.call("keepfold_patch", id=HR_REF, op="append_to_section", target="Notes", text="x")
+        ),
+        live=True,
+    )
     b = world.mcp("b")
     missing = b.call("keepfold_read", id="@hr/no-such-page-zzz")
     for ref in (HR_REF, "@nospace/x", "@HR/" + HR_PAGE, "@hr/../users/x/me/core"):
@@ -303,13 +325,23 @@ def test_forbidden_and_missing_are_byte_identical(world):
         assert same_error(got, bare_missing, ref, "no-such-page-zzz"), ref
     for ref in (HR_REF, "@hr/no-such-page-zzz"):  # writes too: no oracle
         o = b.call("keepfold_patch", id=ref, op="append_to_section", target="Notes", text="x")
-        assert same_error(o, b.call("keepfold_patch", id="@hr/no-such-page-zzz",
-                                    op="append_to_section", target="Notes", text="x"),
-                          ref, "@hr/no-such-page-zzz")
+        assert same_error(
+            o,
+            b.call(
+                "keepfold_patch",
+                id="@hr/no-such-page-zzz",
+                op="append_to_section",
+                target="Notes",
+                text="x",
+            ),
+            ref,
+            "@hr/no-such-page-zzz",
+        )
 
 
 def test_after_the_probes_nothing_is_left_in_b_s_files_the_logs_home_or_the_audit(
-        web_world, team_root, _no_real_home):
+    web_world, team_root, _no_real_home
+):
     nothing_is_left(web_world, team_root, _no_real_home, MCP_GROUPS + ("hook",))
 
 
@@ -319,6 +351,7 @@ def test_after_the_web_probes_nothing_is_left_either(web_world, team_root, _no_r
 
 def nothing_is_left(web_world, team_root, _no_real_home, groups):
     from keepfold_business import audit
+
     for who in ("b", "a"):  # a's own activity goes through the audit and the logs too
         leaked(web_world, who, groups)
     audit.flush(team_root)
@@ -329,9 +362,11 @@ def nothing_is_left(web_world, team_root, _no_real_home, groups):
     log = b_vault / ".keepfold" / "recall-log.jsonl"
     assert leaks(tree_text(b_vault, skip=("key", log.name))) == [], "b's vault"
     assert leaks(without_queries(log)) == [], "b's recall log, apart from b's own queries"
-    for name, where in (("server logs", team_root / "server" / "logs"),
-                        ("the home folder", _no_real_home),
-                        ("the audit files", team_root / "server" / "audit")):
+    for name, where in (
+        ("server logs", team_root / "server" / "logs"),
+        ("the home folder", _no_real_home),
+        ("the audit files", team_root / "server" / "audit"),
+    ):
         assert leaks(tree_text(where)) == [], name
     assert leaks(str(audit.rows(team_root, {}, 0, 100_000))) == []
 
@@ -349,6 +384,7 @@ ASKERS = ("a", "b", "admin", "d")
 @pytest.fixture
 def cscene(world, monkeypatch):
     from keepfold_business import local_auth, web_auth
+
     monkeypatch.setattr(web_auth, "limiter", local_auth.Limiter(limit=10_000))
     sign_in_both(world)
     lab = build_conn_scene(world, monkeypatch)
@@ -439,8 +475,9 @@ def test_conn_filters_a_connector_cannot_apply_narrow_and_never_widen(cscene):
         for tool in ("mcp", "rest"):
             door = getattr(w, tool)(who)
             for args in ({"where": 'title~"gate"'}, {"kind": "note"}, {"source": "Git"}):
-                assert conn_found(door.call("keepfold_find", query=CORPUS, **args).blob,
-                                  iids) == set(), (tool, who, args)
+                assert (
+                    conn_found(door.call("keepfold_find", query=CORPUS, **args).blob, iids) == set()
+                ), (tool, who, args)
             out = door.call("keepfold_find", query=CORPUS, source="conn:gh")
             assert conn_found(out.blob, iids) <= CONN_VISIBLE[who], (tool, who)
     rest = w.rest("a").get(f"/find?q={CORPUS}&where=title%7E%22gate%22")
@@ -449,10 +486,12 @@ def test_conn_filters_a_connector_cannot_apply_narrow_and_never_widen(cscene):
 
 def test_conn_one_principal_is_the_whole_difference_between_askers(cscene):
     from keepfold_business import conn
+
     lab, w = cscene, cscene.w
 
     def u(n):
         return conn.principal(CID, "u", n)
+
     assert lab.visible("a") - lab.visible("b") == {"aonly", "half"}
     lab.up.scope("repo:a", [u("1"), u("2"), u("4")])  # one more reader: b's upstream user
     lab.advance(minutes=11)
@@ -485,6 +524,7 @@ def test_mutation_the_conn_gate_catches_open_principals_and_audience(cscene, mon
     and b and d must now find what they may not; `unknown` and `stale` stay hidden (no principal
     decides those), which says the gate tells the rules apart."""
     from keepfold_business import conn, conn_ids
+
     w, iids = cscene.w, cscene.iids()
     ask = conn_doors()[0][1]
     assert conn_found(ask(w, "b", CORPUS).blob, iids) == CONN_VISIBLE["b"]  # real rules: clean
@@ -500,6 +540,7 @@ def test_mutation_the_conn_gate_catches_a_stale_bound_that_does_not_run(cscene, 
     from datetime import timedelta
 
     from keepfold_business import federate
+
     w, iids = cscene.w, cscene.iids()
     ask = conn_doors()[0][1]
     assert "stale" not in conn_found(ask(w, "a", CORPUS).blob, iids)
@@ -513,9 +554,12 @@ def test_conn_share_links_never_open_a_connector_item(cscene):
 
     from keepfold_business import share
     from webkit import call
+
     w, lab = cscene.w, cscene
-    assert call(w, "admin", "POST", "/api/team/admin/share", {"on": True, "max_days": 7}
-                ).status_code == 200
+    assert (
+        call(w, "admin", "POST", "/api/team/admin/share", {"on": True, "max_days": 7}).status_code
+        == 200
+    )
     control = call(w, "a", "POST", "/api/team/share", {"ref": HR_REF})
     assert control.status_code == 200  # links work for a page of a space the creator reads
     assert w.client.get(control.json()["path"]).status_code == 200
@@ -529,8 +573,9 @@ def test_conn_share_links_never_open_a_connector_item(cscene):
     # a row that names the connector's space anyway (by hand, as an old or hostile team.db could)
     iid = lab.iids()["pub"]
     expires = share._stamp(datetime.now(UTC) + timedelta(days=1))
-    for n, (sid, page) in enumerate(((f"conn-{CID}", iid), ("conn", CID), (CID, iid),
-                                     (f"conn-{CID}", "pub"))):
+    for n, (sid, page) in enumerate(
+        ((f"conn-{CID}", iid), ("conn", CID), (CID, iid), (f"conn-{CID}", "pub"))
+    ):
         raw = f"forged{n}".ljust(43, "x")
         w.store.shares_add(f"sl-forged{n}", share._h(raw), sid, page, w.ids["a"], expires)
         got = w.client.get(f"/s/{raw}")
@@ -539,6 +584,7 @@ def test_conn_share_links_never_open_a_connector_item(cscene):
 
 def test_conn_forget_is_an_admin_act_and_leaves_no_door_open(cscene):
     from webkit import call
+
     w, lab = cscene.w, cscene
     ref = lab.ref("aonly")
     body = {"ref": ref, "reason": "asked"}
@@ -556,7 +602,8 @@ def test_conn_forget_is_an_admin_act_and_leaves_no_door_open(cscene):
         for name, ask in conn_read_doors():
             got = ask(w, who, ref)
             assert conn_found(got.blob) == set() and same_error(
-                got, ask(w, who, ghost), ref, ghost), (name, who)
+                got, ask(w, who, ghost), ref, ghost
+            ), (name, who)
     assert lab.visible("a") == CONN_VISIBLE["a"] - {"aonly"}
     for _ in range(2):  # a later sync, even a daily reconcile, does not bring it back
         lab.advance(hours=25)
@@ -569,6 +616,7 @@ def test_conn_text_lands_nowhere_but_its_store(cscene, _no_real_home, caplog):
     import logging
 
     from keepfold_business import audit
+
     caplog.set_level(logging.INFO)  # at DEBUG sse_starlette logs every answer chunk it sends
     w, lab = cscene.w, cscene
     iids = lab.iids()
@@ -598,6 +646,7 @@ def test_conn_recall_by_meaning_masks_before_it_scores(cscene, monkeypatch):
     one. Filtering after ranking would let them take the top slots and leave a short list; the store
     masks first, so a list of `limit` holds `limit` allowed hits (and counts leak nothing)."""
     from keepfold import semantic
+
     w, iids = cscene.w, cscene.iids()
     monkeypatch.setattr(semantic, "_embedder", Embed())
     cscene.vectorise(CONN_KEYS)
@@ -617,39 +666,74 @@ def test_conn_since_and_until_narrow_and_never_widen(cscene):
     for who in ASKERS:
         for tool in ("mcp", "rest"):
             door = getattr(w, tool)(who)
-            inside = door.call("keepfold_find", query=CORPUS, since="2026-12-01",
-                               until="2026-12-01")
+            inside = door.call(
+                "keepfold_find", query=CORPUS, since="2026-12-01", until="2026-12-01"
+            )
             assert conn_found(inside.blob, iids) == CONN_VISIBLE[who], (tool, who)
             for args in ({"since": "2026-12-02"}, {"until": "2026-11-30"}):
-                assert conn_found(door.call("keepfold_find", query=CORPUS, **args).blob,
-                                  iids) == set(), (tool, who, args)
+                assert (
+                    conn_found(door.call("keepfold_find", query=CORPUS, **args).blob, iids) == set()
+                ), (tool, who, args)
 
 
 def test_conn_items_never_show_in_who_onboarding_home_or_the_admin_pages(cscene):
     from keepfold_business import root as rootmod
+
     w, iids = cscene.w, cscene.iids()
     for who in ASKERS:
-        for path in (f"/api/team/who?q={CORPUS}", f"/api/team/who?q={topic('pub')}",
-                     "/api/team/onboarding", "/api/team/home", "/api/team/spaces", "/api/team/me",
-                     "/api/team/tokens"):
+        for path in (
+            f"/api/team/who?q={CORPUS}",
+            f"/api/team/who?q={topic('pub')}",
+            "/api/team/onboarding",
+            "/api/team/home",
+            "/api/team/spaces",
+            "/api/team/me",
+            "/api/team/tokens",
+        ):
             out = w.request(who, "GET", path)
             assert conn_found(out.blob, iids) == set(), (who, path)
             if who != "d":
                 assert out.status == 200 and "conn-" not in out.body, (who, path, out.status)
-    for path in ("/api/team/admin/spaces", "/api/team/admin/status", "/api/team/admin/usage",
-                 "/api/team/admin/audit", "/api/team/admin/exports", "/api/team/admin/policy",
-                 "/api/team/admin/settings", "/api/team/admin/users"):
+    for path in (
+        "/api/team/admin/spaces",
+        "/api/team/admin/status",
+        "/api/team/admin/usage",
+        "/api/team/admin/audit",
+        "/api/team/admin/exports",
+        "/api/team/admin/policy",
+        "/api/team/admin/settings",
+        "/api/team/admin/users",
+    ):
         out = w.request("admin", "GET", path)
         assert out.status == 200 and conn_found(out.blob, iids) == set(), path
     rows = " ".join(map(str, rootmod._connectors(w.root)))
     assert conn_found(rows, iids) == set() and "stale" in rows  # doctor: counts and words only
 
 
-HOSTILE = ['"', "'", '"gatecorpus" "', "gatecorpus OR topicaonlyx", "gatecorpus AND NOT topicpubx",
-           "NEAR(gatecorpus topicpubx)", "title:topicaonlyx", "body:gatecorpus", "^gatecorpus",
-           "gatecorpus -topicpubx", "gatecorpus*", "*", "gatecorpus)", "(gatecorpus", "{title}:x",
-           "gatecorpus; DROP TABLE items", "x' OR '1'='1", "gatecorpus\x00topicaonlyx", "a" * 5000,
-           "%", "_", "\\"]
+HOSTILE = [
+    '"',
+    "'",
+    '"gatecorpus" "',
+    "gatecorpus OR topicaonlyx",
+    "gatecorpus AND NOT topicpubx",
+    "NEAR(gatecorpus topicpubx)",
+    "title:topicaonlyx",
+    "body:gatecorpus",
+    "^gatecorpus",
+    "gatecorpus -topicpubx",
+    "gatecorpus*",
+    "*",
+    "gatecorpus)",
+    "(gatecorpus",
+    "{title}:x",
+    "gatecorpus; DROP TABLE items",
+    "x' OR '1'='1",
+    "gatecorpus\x00topicaonlyx",
+    "a" * 5000,
+    "%",
+    "_",
+    "\\",
+]
 
 
 def test_conn_hostile_query_text_is_words_and_widens_nothing(cscene):
@@ -666,6 +750,7 @@ def test_conn_hostile_query_text_is_words_and_widens_nothing(cscene):
 
 def test_conn_ids_land_in_no_file_outside_the_store(cscene, _no_real_home):
     from keepfold_business import audit
+
     w, lab = cscene.w, cscene
     iids = lab.iids()
     for who in ASKERS:

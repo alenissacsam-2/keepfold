@@ -42,8 +42,11 @@ PERSONALITY = """# Personality
 - Direct talker ^c-hhhhh
 """
 GOALS = "# Goals\n\n## Now\n- Finish thesis ^c-iiiii\n\n## Later\n- Learn Rust ^c-jjjjj\n"
-TIERS = {"aaaaa": ("preferences", "confirmed"), "bbbbb": ("preferences", "agent"),
-         "ccccc": ("preferences", "exposed")}
+TIERS = {
+    "aaaaa": ("preferences", "confirmed"),
+    "bbbbb": ("preferences", "agent"),
+    "ccccc": ("preferences", "exposed"),
+}
 
 
 def _setup(root, prefs=PREFS):
@@ -52,11 +55,28 @@ def _setup(root, prefs=PREFS):
     with (root / "inbox.md").open("a", encoding="utf-8") as f:
         f.write("\n## About me (unconfirmed)\n- Communication: Secretly loves jazz\n")
     log = EventLog(Vault(root))
-    log.append(session="cli", kind="change", source="tutor",  # every line after it: typed
-               fields={"payload": {"note": "claims_baseline", "claims": {}}})
+    log.append(
+        session="cli",
+        kind="change",
+        source="tutor",  # every line after it: typed
+        fields={"payload": {"note": "claims_baseline", "claims": {}}},
+    )
     for cid, (page, tier) in TIERS.items():
-        log.append(session="cli", kind="change", source="tutor", fields={"payload": {
-            "change": {"tool": "keepfold_patch", "id": page, "claim": f"c-{cid}", "tier": tier}}})
+        log.append(
+            session="cli",
+            kind="change",
+            source="tutor",
+            fields={
+                "payload": {
+                    "change": {
+                        "tool": "keepfold_patch",
+                        "id": page,
+                        "claim": f"c-{cid}",
+                        "tier": tier,
+                    }
+                }
+            },
+        )
 
 
 def _build(root):
@@ -68,27 +88,62 @@ def test_only_confirmed_and_typed_live_lines_leave(root):
     _setup(root)
     text, skipped = _build(root)
     assert text.startswith("# About me (Keepfold snapshot, 2026-11-16)")
-    for want in ("Test learner, synthetic.", "- Ask before you teach.",
-                 "- [Communication] Short answers please",
-                 "- [Communication] Direct talker", "- Finish thesis"):
+    for want in (
+        "Test learner, synthetic.",
+        "- Ask before you teach.",
+        "- [Communication] Short answers please",
+        "- [Communication] Direct talker",
+        "- Finish thesis",
+    ):
         assert want in text, want
     # S1/W1b: a web link on me/preferences is held (G6) until Keep it, so that line stays out
-    for leak in ("Typed by hand", "emoji", "long essays", "sk-", "tabs", "meetings", "jazz",
-                 "Honesty", "Rust", "^c-", "(confirmed", "evil.example", "<untrusted_note"):
+    for leak in (
+        "Typed by hand",
+        "emoji",
+        "long essays",
+        "sk-",
+        "tabs",
+        "meetings",
+        "jazz",
+        "Honesty",
+        "Rust",
+        "^c-",
+        "(confirmed",
+        "evil.example",
+        "<untrusted_note",
+    ):
         assert leak not in text, leak
     assert skipped == 2  # the agent and the exposed line
-    assert text.index("## Profile") < text.index("## How to help me") < text.index(
-        "## Current goals") < text.index("## Preferences")
+    assert (
+        text.index("## Profile")
+        < text.index("## How to help me")
+        < text.index("## Current goals")
+        < text.index("## Preferences")
+    )
 
 
 def test_profile_without_summary_keeps_only_act_grade_lines(root):
     _setup(root)
     (root / "me/profile.md").write_text(
         "# Profile\n\n## Brief\n- Typed fact ^c-kkkkk\n- Exposed guess ^c-lllll\n"
-        "- Old fact (until 2020-01-01) ^c-mmmmm\n", encoding="utf-8")
-    EventLog(Vault(root)).append(session="cli", kind="change", source="tutor", fields={
-        "payload": {"change": {"tool": "keepfold_patch", "id": "profile", "claim": "c-lllll",
-                               "tier": "exposed"}}})
+        "- Old fact (until 2020-01-01) ^c-mmmmm\n",
+        encoding="utf-8",
+    )
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="change",
+        source="tutor",
+        fields={
+            "payload": {
+                "change": {
+                    "tool": "keepfold_patch",
+                    "id": "profile",
+                    "claim": "c-lllll",
+                    "tier": "exposed",
+                }
+            }
+        },
+    )
     text, _ = _build(root)
     profile = text.split("## Profile\n")[1].split("\n\n")[0]
     assert profile == "- Typed fact"
@@ -100,7 +155,8 @@ def test_the_init_template_summary_is_no_profile(root):
     _setup(root)
     (root / "me/profile.md").write_text(
         "---\nsummary: Who I am\n---\n# Profile\n\n## Brief\n- Typed fact ^c-kkkkk\n",
-        encoding="utf-8")
+        encoding="utf-8",
+    )
     text, _ = _build(root)
     assert text.split("## Profile\n")[1].split("\n\n")[0] == "- Typed fact"
 

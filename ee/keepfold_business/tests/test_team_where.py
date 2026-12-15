@@ -19,7 +19,9 @@ def put(vault, pid, title, body, date="", team=""):
     fm = "".join(f'{k}: "{v}"\n' for k, v in (("date", date), ("team", team)) if v)
     (vault / "notes" / f"{pid}.md").write_text(
         f'---\nid: "{pid}"\ntitle: "{title}"\nkind: "note"\n{fm}---\n'
-        f"# {title}\n\n## Notes\n{body}\n", "utf-8")
+        f"# {title}\n\n## Notes\n{body}\n",
+        "utf-8",
+    )
 
 
 @pytest.fixture
@@ -59,8 +61,12 @@ def test_a_space_the_caller_cannot_read_is_empty_like_a_missing_one(d):
 
 def test_bad_filters_raise_the_cores_error_once(d, tmp_path):
     plain = twin(d.personal["cy"], tmp_path / "twin")
-    for kw in ({"since": "yesterday"}, {"where": "team"},
-               {"since": "2026-05-01", "until": "2026-04-01"}, {"source": " "}):
+    for kw in (
+        {"since": "yesterday"},
+        {"where": "team"},
+        {"since": "2026-05-01", "until": "2026-04-01"},
+        {"source": " "},
+    ):
         with pytest.raises(VaultError) as e:
             find(d, **kw)
         assert e.value.code == "invalid_argument"
@@ -74,8 +80,9 @@ def test_a_filter_does_not_starve_the_limit(d):
     for i in range(3):
         put(d.eng, f"eng-pick-{i}", f"Pick {i}", "orbitword " + "filler " * 40, team="red")
     got = find(d, limit=4, where="team=red")
-    assert len(got) == 4 and all(i in ("@eng/eng-red", "@hr/hr-red") or "eng-pick" in i
-                                 for i in ids(got))
+    assert len(got) == 4 and all(
+        i in ("@eng/eng-red", "@hr/hr-red") or "eng-pick" in i for i in ids(got)
+    )
 
 
 def test_no_readable_space_keeps_the_personal_order(d, tmp_path):
@@ -102,7 +109,9 @@ def test_the_hook_passes_the_filters_through(d):
     got = after(d, "ann", where="team=red")
     assert sorted(h["id"] for h in got["hits"]) == ["@eng/eng-red", "@hr/hr-red", "idea-one"]
     assert [h["id"] for h in after(d, "ann", where="team=blue")["hits"]] == [
-        "idea-one", "@hr/hr-blue"]
+        "idea-one",
+        "@hr/hr-blue",
+    ]
 
 
 def test_the_hook_space_drops_the_personal_hits_and_personal_keeps_them(d):

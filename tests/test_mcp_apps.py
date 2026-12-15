@@ -49,7 +49,9 @@ def test_recall_output_is_identical_with_and_without_the_card(root, monkeypatch)
 
     async def recall(server, **kw):
         async with Client(server, **kw) as client:
-            return (await client.call_tool("keepfold_recall", {"query": "two pointers"})).model_dump_json(by_alias=True)
+            return (
+                await client.call_tool("keepfold_recall", {"query": "two pointers"})
+            ).model_dump_json(by_alias=True)
 
     async def main():
         plain = await recall(build_server(Vault(root)))
@@ -63,9 +65,23 @@ def test_recall_output_is_identical_with_and_without_the_card(root, monkeypatch)
 
 def test_html_is_self_contained_and_never_writes_markup():
     html = HTML.read_text(encoding="utf-8")
-    for bad in ("http", "src=", "<a ", "<img", "innerHTML", "outerHTML", "insertAdjacentHTML",
-                "document.write", "fetch(", "XMLHttpRequest", "WebSocket", "openLink", "tools/call",
-                "@import", "url("):
+    for bad in (
+        "http",
+        "src=",
+        "<a ",
+        "<img",
+        "innerHTML",
+        "outerHTML",
+        "insertAdjacentHTML",
+        "document.write",
+        "fetch(",
+        "XMLHttpRequest",
+        "WebSocket",
+        "openLink",
+        "tools/call",
+        "@import",
+        "url(",
+    ):
         assert bad not in html, bad
     assert len(html.encode()) < 12 * 1024 and "\r" not in html
 
@@ -111,17 +127,31 @@ def test_card_shows_note_text_literally(root, tmp_path):
         real.append(await call("keepfold_recall", {"query": "two pointers"}))
 
     run(root, body)
-    init = ("window.__out = []; window.addEventListener('message', (e) => window.__out.push(e.data));"
-            f"window.__real = {json.dumps(real[0])};")
-    out = run_page(tmp_path, HTML.as_uri(), [until("document.readyState === 'complete'"), ev(PROBE)],
-                   init=[init])
+    init = (
+        "window.__out = []; window.addEventListener('message', (e) => window.__out.push(e.data));"
+        f"window.__real = {json.dumps(real[0])};"
+    )
+    out = run_page(
+        tmp_path,
+        HTML.as_uri(),
+        [until("document.readyState === 'complete'"), ev(PROBE)],
+        init=[init],
+    )
     got = out["vals"][-1]
     assert out["errors"] == [] and out["csp"] == []
-    assert len(got["real"]) == 6 and got["real"][0].startswith("Two pointers") and "concept" in got["real"][0]
+    assert (
+        len(got["real"]) == 6
+        and got["real"][0].startswith("Two pointers")
+        and "concept" in got["real"][0]
+    )
     assert "Move the pointer on the smaller side." in got["real"][0]
-    assert "<img src=x onerror=window.__x=1> x" in got["evil"] and "http://evil" not in got["evil"]  # a link keeps only its label
+    assert (
+        "<img src=x onerror=window.__x=1> x" in got["evil"] and "http://evil" not in got["evil"]
+    )  # a link keeps only its label
     assert got["imgs"] == 0 and got["links"] == 0 and got["xss"] == 0 and not got["wrapper"]
     assert got["excerpt"] <= 140 and got["theme"] == "dark"
-    assert got["rawShown"] and "plain <b>text</b>" in got["raw"] and "untrusted_note" not in got["raw"]
+    assert (
+        got["rawShown"] and "plain <b>text</b>" in got["raw"] and "untrusted_note" not in got["raw"]
+    )
     assert got["none"] == "Keepfold has nothing on this yet." and got["listHidden"]
     assert got["init"] and got["initialized"] and got["sized"]

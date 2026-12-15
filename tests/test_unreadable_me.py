@@ -30,8 +30,10 @@ def test_mcp_tools_answer_with_an_unreadable_me_page(root, bad_page):
         out = await call("keepfold_context", {"topic": "pointers"})
         assert "error" not in out, out
         await call("keepfold_start")
-        out = await call("keepfold_patch", {"id": "sprint-test", "op": "check_item",
-                                            "target": "Day 2", "text": "Drill set A"})
+        out = await call(
+            "keepfold_patch",
+            {"id": "sprint-test", "op": "check_item", "target": "Day 2", "text": "Drill set A"},
+        )
         assert out.get("changed") is True, out
 
     run(root, body)

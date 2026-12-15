@@ -37,27 +37,48 @@ def seed(r) -> None:
     assert len(kinds) == N
     for i, kind in enumerate(kinds):
         day = (today - timedelta(days=i % 40)).strftime("%Y-%m-%d")
-        words = {"sure": f"{BASE} d{axes[i % 5]}", "mixed": f"{BASE} d{axes[0]} d{axes[1]}",
-                 "below": "d8", "coding": "d5", "private": f"{BASE} d0 {CANARY}-me"}[kind]
+        words = {
+            "sure": f"{BASE} d{axes[i % 5]}",
+            "mixed": f"{BASE} d{axes[0]} d{axes[1]}",
+            "below": "d8",
+            "coding": "d5",
+            "private": f"{BASE} d0 {CANARY}-me",
+        }[kind]
         src = "Claude Code" if kind == "coding" else ["Claude", "ChatGPT", "Gemini"][i % 3]
         extra = f"**Assistant:** sure, {CANARY} is a fine word\n" if i == 7 else ""
-        body = (f"# Chat {i}\n\nTimeline: [[{day[:8]}01]] · Source: {src} · Date: {day}\n\n"
-                f"### {day} 10:00\n**Me:** {words}\n{extra}")
-        note(r, f"resources/chat-{day}-{i:03d}.md", f'title: "Chat {i}"\nkind: resource\n'
-             + ("private: true\n" if kind == "private" else ""), body)
+        body = (
+            f"# Chat {i}\n\nTimeline: [[{day[:8]}01]] · Source: {src} · Date: {day}\n\n"
+            f"### {day} 10:00\n**Me:** {words}\n{extra}"
+        )
+        note(
+            r,
+            f"resources/chat-{day}-{i:03d}.md",
+            f'title: "Chat {i}"\nkind: resource\n'
+            + ("private: true\n" if kind == "private" else ""),
+            body,
+        )
 
 
 def snap(r, *parts) -> dict:
-    return {p.relative_to(r).as_posix(): p.read_bytes() for p in r.rglob("*") if p.is_file()
-            and p.relative_to(r).parts[0] in parts}
+    return {
+        p.relative_to(r).as_posix(): p.read_bytes()
+        for p in r.rglob("*")
+        if p.is_file() and p.relative_to(r).parts[0] in parts
+    }
 
 
 def state(r) -> dict:
     """Every file but .git, the lock files and the caches (vectors, the search index), as bytes."""
-    return {p.relative_to(r).as_posix(): p.read_bytes() for p in r.rglob("*") if p.is_file()
-            and ".git" not in p.relative_to(r).parts and p.suffix != ".lock"
-            and p.name != "vectors.db" and p.suffix not in (".f16", ".f32")  # the mapped files
-            and not p.name.startswith("index.db")}
+    return {
+        p.relative_to(r).as_posix(): p.read_bytes()
+        for p in r.rglob("*")
+        if p.is_file()
+        and ".git" not in p.relative_to(r).parts
+        and p.suffix != ".lock"
+        and p.name != "vectors.db"
+        and p.suffix not in (".f16", ".f32")  # the mapped files
+        and not p.name.startswith("index.db")
+    }
 
 
 @pytest.fixture

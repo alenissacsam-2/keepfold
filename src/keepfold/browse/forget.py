@@ -35,9 +35,16 @@ log = logging.getLogger(__name__)
 # the consumed extension inbox (review C5); the extension is gone (0.3.2), its files stay
 ARCHIVE = ".keepfold/browse/inbox-archive"
 # a private day page's search line names its engine, not its host
-ENGINE_HOSTS = {"google": "google.com", "bing": "bing.com", "duckduckgo": "duckduckgo.com",
-                "brave": "search.brave.com", "youtube": "youtube.com",
-                "perplexity": "perplexity.ai", "amazon": "amazon.com", "github": "github.com"}
+ENGINE_HOSTS = {
+    "google": "google.com",
+    "bing": "bing.com",
+    "duckduckgo": "duckduckgo.com",
+    "brave": "search.brave.com",
+    "youtube": "youtube.com",
+    "perplexity": "perplexity.ai",
+    "amazon": "amazon.com",
+    "github": "github.com",
+}
 _DUR = re.compile(r"^(?:\d+ h)?\s*(?:\d+ min)?$")
 _PDAY = re.compile(r"^browse-private-(\d{4}-\d{2}-\d{2})\.md$")
 FORGET_WAIT_S = 2.0  # a forget refuses (sites.BUSY) rather than wait for an import
@@ -49,6 +56,7 @@ class Rule:
     deny/allow lists, and text or a site in a category of `cats`: by the word lists (title,
     URL path), the local model's verdict on the text (C1) or the site's category (the
     built-in table or the model's; `verdicts` and `llm` as `purge` loads them)."""
+
     hosts: tuple[str, ...] = ()
     cats: frozenset[str] = frozenset()
     settings: Settings | None = None
@@ -62,9 +70,16 @@ class Rule:
     def host(self, host: str) -> bool:
         host = (host or "").lower().rstrip(".").removeprefix("www.")
         s = self.settings
-        return bool(host) and (privacy.in_domains(host, self.hosts) or (s is not None and (
-            privacy.in_domains(host, s.deny)
-            or bool(s.allow and not privacy.in_domains(host, s.allow)))))
+        return bool(host) and (
+            privacy.in_domains(host, self.hosts)
+            or (
+                s is not None
+                and (
+                    privacy.in_domains(host, s.deny)
+                    or bool(s.allow and not privacy.in_domains(host, s.allow))
+                )
+            )
+        )
 
     def text(self, host: str, *texts: str, path: str = "/") -> bool:
         if self.host(host):
@@ -72,22 +87,30 @@ class Rule:
         if not self.cats:
             return False
         texts = tuple(t.replace("\\", "") for t in texts if t)  # a page line is escaped
-        return (privacy.category(host or "", path, " ".join(texts))[0] in self.cats
-                or any(self.verdicts.get(privacy.text_key(privacy.clean_title(t)))
-                       in self.cats for t in texts)
-                or bool(host) and sites.site_category(sites.site_of(host), self.llm)
-                in self.cats)
+        return (
+            privacy.category(host or "", path, " ".join(texts))[0] in self.cats
+            or any(
+                self.verdicts.get(privacy.text_key(privacy.clean_title(t))) in self.cats
+                for t in texts
+            )
+            or bool(host)
+            and sites.site_category(sites.site_of(host), self.llm) in self.cats
+        )
 
     def engine(self, name: str) -> bool:
         """A search line's engine ("google"): a host of the rule or the deny list on any of
         its domains (google.co.in, google.com), or its usual host."""
         named = (*self.hosts, *(self.settings.deny if self.settings else ()))
         return any(sites.site_of(h).split(".")[0] == name for h in named) or self.host(
-            ENGINE_HOSTS.get(name, ""))
+            ENGINE_HOSTS.get(name, "")
+        )
 
     def site(self, site: str, cat: str, llm: dict) -> bool:
-        return (self.host(sites.host_of(site)) or cat in self.cats
-                or (bool(self.cats) and sites.site_category(site, llm) in self.cats))
+        return (
+            self.host(sites.host_of(site))
+            or cat in self.cats
+            or (bool(self.cats) and sites.site_category(site, llm) in self.cats)
+        )
 
     def record(self, r: dict) -> bool:
         """An extension inbox record: True when it goes."""
@@ -100,8 +123,10 @@ class Rule:
             return True
         if self.text(host, title, channel, path=u.path):
             return True
-        return self.settings is not None and privacy.filter_record(
-            url, title, settings=self.settings, channel=channel) is None
+        return (
+            self.settings is not None
+            and privacy.filter_record(url, title, settings=self.settings, channel=channel) is None
+        )
 
 
 def _sig(text: str) -> str:
@@ -109,8 +134,9 @@ def _sig(text: str) -> str:
     return sites._h(esc(text))
 
 
-def _days(vault: Vault, rule: Rule, llm: dict, gone_titles: set[str],
-          gone: dict[str, set[str]]) -> Counter:
+def _days(
+    vault: Vault, rule: Rule, llm: dict, gone_titles: set[str], gone: dict[str, set[str]]
+) -> Counter:
     """Take the rule's keys and rows out of the stored site counts, out of the site-days.json
     backup `legacy.migrate` left (`.migrated`) or a site-days.json it failed to read in, and
     the torn copies set aside (`.bad-*`:
@@ -133,8 +159,9 @@ def _days(vault: Vault, rule: Rule, llm: dict, gone_titles: set[str],
     return c
 
 
-def _scrub(days: dict, rule: Rule, llm: dict, gone_titles: set[str],
-           gone: dict[str, set[str]], c: Counter) -> set[str]:
+def _scrub(
+    days: dict, rule: Rule, llm: dict, gone_titles: set[str], gone: dict[str, set[str]], c: Counter
+) -> set[str]:
     """`_days` on one {day: {key: counts}}, in place; the days it changed."""
     changed = set()
     for day, keys in days.items():
@@ -205,12 +232,16 @@ def _line_goes(rule: Rule, section: str, line: str, gone=frozenset()) -> bool:
         return len(f) >= 3 and (sites._h(title) in gone or rule.text(f[-2], title))
     if section == "## Searches" and len(f) >= 3:
         term = " · ".join(f[1:-1])
-        return (sites._h(term) in gone or rule.engine(f[-1])
-                or rule.text(ENGINE_HOSTS.get(f[-1], ""), term))
+        return (
+            sites._h(term) in gone
+            or rule.engine(f[-1])
+            or rule.text(ENGINE_HOSTS.get(f[-1], ""), term)
+        )
     if section == "## Videos" and len(f) >= 3:
         # "- time · title[ · channel] · duration": a title may hold " · " itself
-        return (any(sites._h(" · ".join(f[1:i])) in gone for i in range(2, len(f)))
-                or rule.text("youtube.com", " · ".join(f[1:-1])))
+        return any(sites._h(" · ".join(f[1:i])) in gone for i in range(2, len(f))) or rule.text(
+            "youtube.com", " · ".join(f[1:-1])
+        )
     if section in ("## Top sites", "## Sites I return to") and f:
         return rule.text(f[0])  # a sensitive category's own host counts
     return False
@@ -240,17 +271,23 @@ def _page(rule: Rule, body: str, gone=frozenset(), redo: bool = False) -> tuple[
         if line.startswith("## "):
             section = line
         if section == "## Topics" and line.startswith("### "):
-            nxt = next((x for x in out[i + 1:] if x.startswith(("- ", "#"))), "")
+            nxt = next((x for x in out[i + 1 :] if x.startswith(("- ", "#"))), "")
             if not nxt.startswith("- "):
                 continue
         kept.append(line)
     heads = [ln[4:] for ln in _section(kept, "## Topics") if ln.startswith("### ")]
-    summary = ", ".join(f"{h.rsplit(' · ', 1)[0]} ({h.rsplit(' · ', 1)[-1]})"
-                        for h in heads[:3] if " · " in h) or "nothing kept"
+    summary = (
+        ", ".join(
+            f"{h.rsplit(' · ', 1)[0]} ({h.rsplit(' · ', 1)[-1]})" for h in heads[:3] if " · " in h
+        )
+        or "nothing kept"
+    )
     from keepfold.browse.build import SUMMARY_HEAD
 
-    body = "\n".join(SUMMARY_HEAD + summary if ln.startswith(SUMMARY_HEAD) else ln
-                     for ln in _drop_section(kept, "## Sessions"))
+    body = "\n".join(
+        SUMMARY_HEAD + summary if ln.startswith(SUMMARY_HEAD) else ln
+        for ln in _drop_section(kept, "## Sessions")
+    )
     return body, n
 
 
@@ -324,9 +361,12 @@ def _inbox(vault: Vault, rule: Rule) -> Counter:
                     gone += 1
                     continue
                 if rule.settings is not None and r.get("excerpt"):
-                    k = privacy.filter_record(str(r.get("url")), str(r.get("title") or ""),
-                                              settings=rule.settings,
-                                              channel=str(r.get("channel") or ""))
+                    k = privacy.filter_record(
+                        str(r.get("url")),
+                        str(r.get("title") or ""),
+                        settings=rule.settings,
+                        channel=str(r.get("channel") or ""),
+                    )
                     if k is not None and k.private:
                         r["excerpt"] = ""
                         line = json.dumps(r, ensure_ascii=False)
@@ -376,8 +416,7 @@ def prune_vectors(vault: Vault) -> Counter:
     from keepfold import semantic
     from keepfold.browse import items, vectors
 
-    return Counter({"vectors": vectors.prune(vault) + items.prune(vault)
-                    + semantic.prune(vault)})
+    return Counter({"vectors": vectors.prune(vault) + items.prune(vault) + semantic.prune(vault)})
 
 
 PRIVATE_IGNORE = PRIVATE_BROWSE_DIR + "/"
@@ -388,10 +427,14 @@ def _git_env(top: str, *args: str, env: dict | None = None) -> subprocess.Comple
     from keepfold.session import GIT_TIMEOUT_S, git_exe, no_hooks
 
     try:
-        return subprocess.run([git_exe() or "git", *no_hooks(), "--literal-pathspecs", "-C",
-                               top, *args],
-                              capture_output=True, encoding="utf-8", env=env,
-                              timeout=GIT_TIMEOUT_S, creationflags=NO_WINDOW)
+        return subprocess.run(
+            [git_exe() or "git", *no_hooks(), "--literal-pathspecs", "-C", top, *args],
+            capture_output=True,
+            encoding="utf-8",
+            env=env,
+            timeout=GIT_TIMEOUT_S,
+            creationflags=NO_WINDOW,
+        )
     except subprocess.TimeoutExpired:
         return subprocess.CompletedProcess(args, 1, "", "timeout")
 
@@ -409,9 +452,12 @@ def untrack_private(vault: Vault) -> bool:
     if (root / ".git").exists() or ignore.is_file():
         old = ignore.read_text(encoding="utf-8") if ignore.is_file() else ""
         if PRIVATE_IGNORE not in old.splitlines():
-            vault.write_text(ignore, old + ("" if old.endswith("\n") or not old else "\n")
-                             + PRIVATE_IGNORE + "\n")
+            vault.write_text(
+                ignore,
+                old + ("" if old.endswith("\n") or not old else "\n") + PRIVATE_IGNORE + "\n",
+            )
     from keepfold.session import git_choice
+
     if not git_choice()[0]:  # git off in settings: the repo, if any, is left alone
         return False
     tracked = _gitz(root, "ls-files", "-z", "--", PRIVATE_BROWSE_DIR)
@@ -428,20 +474,44 @@ def untrack_private(vault: Vault) -> bool:
                 env = {**os.environ, "GIT_INDEX_FILE": os.path.join(d, "index")}
                 head = _gitz(top, "rev-parse", "HEAD").stdout.strip()
                 # --ignore-unmatch: a page staged but never committed is in the index only
-                steps = [("read-tree", "HEAD"),
-                         ("rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", spec)]
+                steps = [
+                    ("read-tree", "HEAD"),
+                    ("rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", spec),
+                ]
                 if any(_git_env(top, *a, env=env).returncode for a in steps):
                     return False
                 tree = _git_env(top, "write-tree", env=env)
-                if tree.returncode or tree.stdout.strip() != _gitz(
-                        top, "rev-parse", "HEAD^{tree}").stdout.strip():
-                    new = _git_env(top, "commit-tree", tree.stdout.strip(), "-p", head, "-m",
-                                   UNTRACK_MESSAGE, env=env)
-                    if tree.returncode or new.returncode or _gitz(
-                            top, "update-ref", "-m", UNTRACK_MESSAGE, "HEAD",
-                            new.stdout.strip(), head).returncode:
-                        log.warning("browse: private pages not untracked: %s",
-                                    (new.stderr or tree.stderr).strip()[:200])
+                if (
+                    tree.returncode
+                    or tree.stdout.strip() != _gitz(top, "rev-parse", "HEAD^{tree}").stdout.strip()
+                ):
+                    new = _git_env(
+                        top,
+                        "commit-tree",
+                        tree.stdout.strip(),
+                        "-p",
+                        head,
+                        "-m",
+                        UNTRACK_MESSAGE,
+                        env=env,
+                    )
+                    if (
+                        tree.returncode
+                        or new.returncode
+                        or _gitz(
+                            top,
+                            "update-ref",
+                            "-m",
+                            UNTRACK_MESSAGE,
+                            "HEAD",
+                            new.stdout.strip(),
+                            head,
+                        ).returncode
+                    ):
+                        log.warning(
+                            "browse: private pages not untracked: %s",
+                            (new.stderr or tree.stderr).strip()[:200],
+                        )
                         return False
                     made = True
         _gitz(top, "rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", spec)
@@ -456,8 +526,7 @@ def drop_private_ignore(vault: Vault) -> bool:
     if not ignore.is_file():
         return False
     old = ignore.read_text(encoding="utf-8")
-    new = "".join(ln for ln in old.splitlines(keepends=True)
-                  if ln.rstrip("\r\n") != PRIVATE_IGNORE)
+    new = "".join(ln for ln in old.splitlines(keepends=True) if ln.rstrip("\r\n") != PRIVATE_IGNORE)
     if new == old:
         return False
     vault.write_text(ignore, new)
@@ -468,6 +537,7 @@ def sync_private(vault: Vault) -> bool:
     """Apply the `git.private_browsing` choice: on, drop the ignore line; off (the default),
     `untrack_private` as before. True when a commit or .gitignore change was made."""
     from keepfold.session import git_choice
+
     if not ((vault.root / ".git").exists() or (vault.root / ".gitignore").is_file()):
         return False  # nothing to apply (the selftest's throwaway vault): no config read
     return drop_private_ignore(vault) if git_choice()[1] else untrack_private(vault)
@@ -482,8 +552,15 @@ def private_in_history(root) -> int:
     return 0 if r.returncode else len(r.stdout.split())
 
 
-def purge(vault: Vault, rule: Rule, *, settings: Settings | None = None,
-          write: bool = True, say=None, hosts: set | None = None) -> Counter:
+def purge(
+    vault: Vault,
+    rule: Rule,
+    *,
+    settings: Settings | None = None,
+    write: bool = True,
+    say=None,
+    hosts: set | None = None,
+) -> Counter:
     """Take what `rule` matches out of every store. `write`: then redo the site pages and the
     browse index (with `settings`, default the saved ones) and prune the vectors; `build.run`
     passes False and does those itself. `hosts` (R17) is filled with the hosts of the visits
@@ -507,8 +584,13 @@ def purge(vault: Vault, rule: Rule, *, settings: Settings | None = None,
             from keepfold.browse import build, load_settings
 
             settings = settings or load_settings()
-            c.update({k: v for k, v in sites.write(vault, settings, say=say).items()
-                      if k == "sites_removed"})
+            c.update(
+                {
+                    k: v
+                    for k, v in sites.write(vault, settings, say=say).items()
+                    if k == "sites_removed"
+                }
+            )
             build.write_index(vault, visible=settings.visible_to_claude)
             c.update(prune_vectors(vault))
         return +c

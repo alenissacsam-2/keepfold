@@ -52,18 +52,32 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TESTS = HERE.parent / "tests"
 MODELS = Path.home() / ".keepfold" / "models"  # read before HOME moves to the temp folder
-MB = 2 ** 20
-WORDS = ("graph tree heap stack queue sort cache memory thread index model vector learning "
-         "network chess cooking physics history python recursion pointer array binary search "
-         "dynamic programming interview project deadline meeting idea decision paper").split()
+MB = 2**20
+WORDS = (
+    "graph tree heap stack queue sort cache memory thread index model vector learning "
+    "network chess cooking physics history python recursion pointer array binary search "
+    "dynamic programming interview project deadline meeting idea decision paper"
+).split()
 
 
 # ---- process memory (Windows) -------------------------------------------------------------
 
+
 class _Counters(ctypes.Structure):  # PROCESS_MEMORY_COUNTERS_EX
     _fields_ = [("cb", ctypes.c_uint32), ("faults", ctypes.c_uint32)] + [
-        (n, ctypes.c_size_t) for n in ("peak_ws", "ws", "qpp", "qp", "qpnp", "qnp",
-                                       "pagefile", "peak_pagefile", "private")]
+        (n, ctypes.c_size_t)
+        for n in (
+            "peak_ws",
+            "ws",
+            "qpp",
+            "qp",
+            "qpnp",
+            "qnp",
+            "pagefile",
+            "peak_pagefile",
+            "private",
+        )
+    ]
 
 
 def memory() -> tuple[float, float, float]:
@@ -88,8 +102,10 @@ def heap_trim() -> None:
 class Report:
     def __init__(self, trace: bool):
         self.trace, self.rows, self.last = trace, [], memory()
-        print(f"{'step':<44}{'ws MB':>8}{'+ws':>7}{'priv MB':>9}{'+priv':>7}{'peak':>7}"
-              f"{'py MB' if trace else '':>7}{'s':>7}")
+        print(
+            f"{'step':<44}{'ws MB':>8}{'+ws':>7}{'priv MB':>9}{'+priv':>7}{'peak':>7}"
+            f"{'py MB' if trace else '':>7}{'s':>7}"
+        )
 
     def step(self, label: str, seconds: float | None = None) -> None:
         import tracemalloc
@@ -97,10 +113,13 @@ class Report:
         ws, priv, peak = memory()
         py = tracemalloc.get_traced_memory()[0] / MB if self.trace else None
         self.rows.append((label, ws, priv, peak, py, seconds))
-        print(f"{label:<44}{ws:8.0f}{ws - self.last[0]:+7.0f}{priv:9.0f}"
-              f"{priv - self.last[1]:+7.0f}{peak:7.0f}"
-              f"{'' if py is None else f'{py:7.0f}':>7}"
-              f"{'' if seconds is None else f'{seconds:7.1f}':>7}", flush=True)
+        print(
+            f"{label:<44}{ws:8.0f}{ws - self.last[0]:+7.0f}{priv:9.0f}"
+            f"{priv - self.last[1]:+7.0f}{peak:7.0f}"
+            f"{'' if py is None else f'{py:7.0f}':>7}"
+            f"{'' if seconds is None else f'{seconds:7.1f}':>7}",
+            flush=True,
+        )
         self.last = (ws, priv, peak)
 
 
@@ -111,6 +130,7 @@ def timed(fn):
 
 
 # ---- the synthetic vault (made in a child process, so its imports stay out of the numbers) ---
+
 
 def _text(rng, n_chars: int) -> str:
     out, size = [], 0
@@ -138,53 +158,74 @@ def make(tmp: Path, notes: int, visits: int, models: Path | None = None) -> None
     for hub in ("chess", "cooking", "graphs"):
         (root / "notes" / f"{hub}.md").write_text(
             f'---\ntitle: "{hub.title()} hub"\nkind: note\nnote_type: structure\n'
-            f'tags: ["topic"]\nrelated: []\n---\n# {hub.title()}\n', encoding="utf-8")
+            f'tags: ["topic"]\nrelated: []\n---\n# {hub.title()}\n',
+            encoding="utf-8",
+        )
     for i in range(notes):  # 4 in 5 short (one chunk), 1 in 5 long (a ~400-token head, ~8 more)
         size = rng.randint(200, 1400) if i % 5 else rng.randint(6000, 9000)
         (root / "resources" / f"probe-{i}.md").write_text(
             f'---\ntitle: "probe page {i}"\nkind: resource\nsummary: "{rng.choice(WORDS)} '
-            f'notes {i}"\n---\n# probe page {i}\n\n{_text(rng, size)}', encoding="utf-8")
+            f'notes {i}"\n---\n# probe page {i}\n\n{_text(rng, size)}',
+            encoding="utf-8",
+        )
     local = Path(os.environ["LOCALAPPDATA"])  # the temp HOME's: the app's live import finds it
     heavy_history(_history(), n=visits, n_sites=max(500, visits // 12), days=365)
     v = Vault(root)
     settings = Settings(visible_to_claude=True, hidden_from_claude=("adult",))
     store.migrate(v, settings=settings)
-    build.run(v, sources.discover(local, Path(os.environ["APPDATA"])), settings,
-              embed=Embed(per_text=0),
-              runner=None, tz=UTC, now=NOW + timedelta(minutes=1), summaries=False,
-              keep_local=False, ask=False)
+    build.run(
+        v,
+        sources.discover(local, Path(os.environ["APPDATA"])),
+        settings,
+        embed=Embed(per_text=0),
+        runner=None,
+        tz=UTC,
+        now=NOW + timedelta(minutes=1),
+        summaries=False,
+        keep_local=False,
+        ask=False,
+    )
     for p in (root / ".keepfold").glob("vectors*"):  # the fake embedder's: the probe builds anew
         p.unlink()
     if models is not None and models.is_dir():  # --launch: the index a real install has
         from keepfold import semantic
         from keepfold.mcp_server import Keepfold
+
         semantic.models_dir = lambda: models
         core = Keepfold(v)
         core._ready.wait()
         embed = semantic.load_embedder()
         semantic.vectors(core.index, embed, len(semantic._embed(embed, ["keepfold"])[0]))
-    print(f"made {notes} notes, {sum(1 for _ in (root / 'browse').rglob('*.md'))} browse pages",
-          flush=True)
+    print(
+        f"made {notes} notes, {sum(1 for _ in (root / 'browse').rglob('*.md'))} browse pages",
+        flush=True,
+    )
 
 
 def _history() -> Path:
     """The made-up Chrome History, under the temp HOME's LOCALAPPDATA."""
-    return (Path(os.environ["LOCALAPPDATA"]) / "Google" / "Chrome" / "User Data" / "Default"
-            / "History")
+    return (
+        Path(os.environ["LOCALAPPDATA"]) / "Google" / "Chrome" / "User Data" / "Default" / "History"
+    )
 
 
 def _home(tmp: Path) -> dict:
     """A temp HOME, so the real ~/.keepfold is never read or written."""
     h = tmp / "home"
     h.mkdir(parents=True, exist_ok=True)
-    env = {"HOME": str(h), "USERPROFILE": str(h), "APPDATA": str(h / "APPDATA"),
-           "LOCALAPPDATA": str(h / "LOCALAPPDATA")}
+    env = {
+        "HOME": str(h),
+        "USERPROFILE": str(h),
+        "APPDATA": str(h / "APPDATA"),
+        "LOCALAPPDATA": str(h / "LOCALAPPDATA"),
+    }
     os.environ.update(env)
     Path.home = classmethod(lambda cls: h)  # type: ignore[method-assign]
     return env
 
 
 # ---- the probe -------------------------------------------------------------------------------
+
 
 def probe(tmp: Path, trace: bool) -> None:
     import tracemalloc
@@ -198,6 +239,7 @@ def probe(tmp: Path, trace: bool) -> None:
     from keepfold import semantic
     from keepfold.mcp_server import Keepfold
     from keepfold.vault import Vault
+
     r.step("import keepfold (mcp_server, semantic, home)", s)
     semantic.models_dir = lambda: MODELS  # the real models, read only; nothing else of ~/.keepfold
 
@@ -207,6 +249,7 @@ def probe(tmp: Path, trace: bool) -> None:
         c = Keepfold(v)
         c._ready.wait()
         return c
+
     core, s = timed(core_open)
     r.step("MCP core open (catalog + index)", s)
 
@@ -229,20 +272,26 @@ def probe(tmp: Path, trace: bool) -> None:
     if embed is not None:
         for q in queries[:30]:
             q_lat.append(timed(lambda q=q: embed([semantic.QUERY_PREFIX + q]))[1])
-        print(f"   query embedding median {statistics.median(q_lat) * 1000:.1f} ms, "
-              f"p90 {sorted(q_lat)[int(len(q_lat) * 0.9)] * 1000:.1f} ms")
+        print(
+            f"   query embedding median {statistics.median(q_lat) * 1000:.1f} ms, "
+            f"p90 {sorted(q_lat)[int(len(q_lat) * 0.9)] * 1000:.1f} ms"
+        )
 
     from keepfold.browse import vectors as browse_vectors
+
     if embed is not None:
+
         def bg():
             with semantic.background():
                 return browse_vectors.update(v)
+
         got, s = timed(bg)
         r.step(f"background copy: browse vectors ({got['chunks']} chunks)", s)
         _, s = timed(lambda: browse_vectors.search(v, queries[3]))
         r.step("private browse search", s)
 
     from keepfold.home import HomeCache
+
     home = HomeCache(v)
     _, s = timed(lambda: home.get(False))
     r.step("app home (build_data, feed, caches)", s)
@@ -253,7 +302,7 @@ def probe(tmp: Path, trace: bool) -> None:
     r.step("idle (gc.collect)")
     drop = getattr(semantic, "drop_idle", None)
     if drop is not None:
-        dropped, s = timed(lambda: drop(time.monotonic() + 10 ** 6))
+        dropped, s = timed(lambda: drop(time.monotonic() + 10**6))
         r.step(f"models dropped: {', '.join(dropped) or 'none'}", s)
         gc.collect()
         r.step("gc.collect")
@@ -276,11 +325,20 @@ def probe(tmp: Path, trace: bool) -> None:
 
 # ---- the desktop app's WebView2 processes (--app) ---------------------------------------------
 
+
 class _Entry(ctypes.Structure):  # PROCESSENTRY32W
-    _fields_ = [("size", ctypes.c_uint32), ("usage", ctypes.c_uint32), ("pid", ctypes.c_uint32),
-                ("heap", ctypes.c_size_t), ("module", ctypes.c_uint32),
-                ("threads", ctypes.c_uint32), ("ppid", ctypes.c_uint32), ("prio", ctypes.c_long),
-                ("flags", ctypes.c_uint32), ("exe", ctypes.c_wchar * 260)]
+    _fields_ = [
+        ("size", ctypes.c_uint32),
+        ("usage", ctypes.c_uint32),
+        ("pid", ctypes.c_uint32),
+        ("heap", ctypes.c_size_t),
+        ("module", ctypes.c_uint32),
+        ("threads", ctypes.c_uint32),
+        ("ppid", ctypes.c_uint32),
+        ("prio", ctypes.c_long),
+        ("flags", ctypes.c_uint32),
+        ("exe", ctypes.c_wchar * 260),
+    ]
 
 
 def descendants(root: int) -> list[int]:
@@ -337,11 +395,13 @@ def _fake_app() -> tuple[list, int]:
 
     from keepfold import localllm
     from keepfold.app import actions, desktop, server
+
     (Path.home() / ".keepfold").mkdir(exist_ok=True)
     desktop.first_run = lambda echo=print: None  # never the real Run key
     actions.migrate_login = lambda root: None
     desktop._tray = lambda d: types.SimpleNamespace(
-        notify=lambda *a: None, update_menu=lambda: None, stop=lambda: None)
+        notify=lambda *a: None, update_menu=lambda: None, stop=lambda: None
+    )
     url = server.start_url
     server.start_url = lambda app, now=None: url(app, datetime(2026, 11, 20, 12))  # Home
     apps, real = [], server.start
@@ -350,8 +410,9 @@ def _fake_app() -> tuple[list, int]:
         out = real(*a, **k)
         apps.append(out[1])
         return out
+
     server.start = start
-    server.UPDATE_FIRST_S = 10 ** 6  # no release check on GitHub
+    server.UPDATE_FIRST_S = 10**6  # no release check on GitHub
     localllm._lms_exe = lambda cfg: None  # LM Studio's CLI is never run (Status's probes)
     with socket.socket() as s:  # a free port: never the owner's app's
         s.bind(("127.0.0.1", 0))
@@ -374,14 +435,16 @@ def app_probe(tmp: Path, seconds: int, hidden: bool) -> None:
     import threading
 
     from keepfold.app import desktop
+
     apps, port = _fake_app()
     me = os.getpid()
     print(f"{'window':<28}{'CPU s':>7}{'CPU %':>7}{'ws MB':>7}{'priv MB':>8}{'procs':>6}  page")
 
     def visibility(win) -> str:
         got = []
-        t = threading.Thread(target=lambda: got.append(win.evaluate_js(
-            "document.visibilityState")), daemon=True)
+        t = threading.Thread(
+            target=lambda: got.append(win.evaluate_js("document.visibilityState")), daemon=True
+        )
         t.start()
         t.join(5)  # a sleeping page answers late
         return got[0] if got else "(asleep)"
@@ -395,8 +458,11 @@ def app_probe(tmp: Path, seconds: int, hidden: bool) -> None:
         b = {p: u for p in descendants(me) if (u := usage(p))}
         dt = time.monotonic() - t
         cpu = sum(u[0] - (a[p][0] if p in a else 0) for p, u in b.items())
-        print(f"{label:<28}{cpu:7.1f}{100 * cpu / dt:7.1f}{sum(u[1] for u in b.values()):7.0f}"
-              f"{sum(u[2] for u in b.values()):8.0f}{len(b):6d}  {seen}", flush=True)
+        print(
+            f"{label:<28}{cpu:7.1f}{100 * cpu / dt:7.1f}{sum(u[1] for u in b.values()):7.0f}"
+            f"{sum(u[2] for u in b.values()):8.0f}{len(b):6d}  {seen}",
+            flush=True,
+        )
 
     def drive():
         d = _desktop(apps)
@@ -433,6 +499,7 @@ def _scale(f: float) -> None:
     browse import's, the chat passes' with the safety net), so N minutes take N * f; the model
     loads and the work itself stay real."""
     from keepfold import browse_serve, chat_import, semantic
+
     semantic.IDLE_UNLOAD *= f
     semantic.IDLE_CHECK *= f
     browse_serve.AUTO_FIRST_S *= f
@@ -450,22 +517,29 @@ def _feed(root: Path, minute: float, stop) -> None:
     from test_browse_perf import heavy_history
 
     from keepfold.vault import Vault
+
     v, n = Vault(root), 0
     while not stop.wait(minute):
         n += 1
-        heavy_history(_history(), n=40, n_sites=40, days=1, start_id=10 ** 7 + 40 * n,
-                      end=datetime.now(UTC))
+        heavy_history(
+            _history(), n=40, n_sites=40, days=1, start_id=10**7 + 40 * n, end=datetime.now(UTC)
+        )
         if n % 5 == 1:
             when = datetime.now().strftime("%Y-%m-%d %H:%M")
             a, b = WORDS[n % len(WORDS)], WORDS[n * 7 % len(WORDS)]
-            v.write_text(root / "resources" / f"probe-chat-{n}.md", (
-                f'---\ntitle: "Chat {n}"\nkind: resource\nresource_type: other\n---\n'
-                f"# Chat {n}\n\nTimeline: · Source: Claude · Date: {when[:10]} · My turns only"
-                f"\n\n### {when}\n**Me:** explain {a} and {b} with an example\n\n"))
+            v.write_text(
+                root / "resources" / f"probe-chat-{n}.md",
+                (
+                    f'---\ntitle: "Chat {n}"\nkind: resource\nresource_type: other\n---\n'
+                    f"# Chat {n}\n\nTimeline: · Source: Claude · Date: {when[:10]} · My turns only"
+                    f"\n\n### {when}\n**Me:** explain {a} and {b} with an example\n\n"
+                ),
+            )
 
 
-def launch_probe(tmp: Path, minutes: int, hidden: bool, busy: bool = False,
-                 scale: float = 1.0) -> None:
+def launch_probe(
+    tmp: Path, minutes: int, hidden: bool, busy: bool = False, scale: float = 1.0
+) -> None:
     """The app as the installer starts it (`Keepfold.exe -m keepfold.app.launch [--hidden]`:
     launch.main, made safe by _fake_app) on the made-up vault, the real models readable and no
     job started; its window stays as it starts. Each minute: this (the app's) process's memory,
@@ -479,30 +553,40 @@ def launch_probe(tmp: Path, minutes: int, hidden: bool, busy: bool = False,
 
     from keepfold import semantic
     from keepfold.app import launch
+
     os.environ["KEEPFOLD_VAULT"] = str(tmp / "vault")  # the vault, as a config would name it
     semantic.models_dir = lambda: MODELS
     _scale(scale)
     minute = 60 * scale
     stop = threading.Event()
     if busy:
-        threading.Thread(target=_feed, args=(tmp / "vault", minute, stop), daemon=True,
-                         name="probe-feed").start()
+        threading.Thread(
+            target=_feed, args=(tmp / "vault", minute, stop), daemon=True, name="probe-feed"
+        ).start()
     apps, _ = _fake_app()
     held = {"embedder": semantic._main, "background copy": semantic._capped}
     names, uses, real_use = {id(h): n for n, h in held.items()}, [], semantic._Held.use
 
     @contextmanager
     def use(self, *a, **k):  # who keeps a model warm: the thread and the Keepfold frames
-        where = [f"{Path(f.filename).stem}.{f.name}" for f in traceback.extract_stack()[:-2]
-                 if "keepfold" in f.filename and Path(f.filename).stem != "semantic"]
-        uses.append(f"{names.get(id(self), '?')}: {threading.current_thread().name} "
-                    f"({' < '.join(where[:-4:-1])})")
+        where = [
+            f"{Path(f.filename).stem}.{f.name}"
+            for f in traceback.extract_stack()[:-2]
+            if "keepfold" in f.filename and Path(f.filename).stem != "semantic"
+        ]
+        uses.append(
+            f"{names.get(id(self), '?')}: {threading.current_thread().name} "
+            f"({' < '.join(where[:-4:-1])})"
+        )
         with real_use(self, *a, **k) as m:
             yield m
+
     semantic._Held.use = use
     me = os.getpid()
-    print(f"{'min':>4}{'ws MB':>8}{'priv MB':>9}{'WebView2 ws':>13}{'priv':>7}  jobs, "
-          "models loaded (seconds unused)")
+    print(
+        f"{'min':>4}{'ws MB':>8}{'priv MB':>9}{'WebView2 ws':>13}{'priv':>7}  jobs, "
+        "models loaded (seconds unused)"
+    )
 
     def drive():
         d = _desktop(apps)
@@ -516,20 +600,28 @@ def launch_probe(tmp: Path, minutes: int, hidden: bool, busy: bool = False,
                 ws, priv, _ = memory()
                 kids = [u for p in descendants(me) if (u := usage(p))]
                 now = time.monotonic()
-                loaded = ", ".join(f"{n} ({(now - h.used) / scale:.0f})"
-                                   for n, h in held.items() if h.model) or "none"
-                print(f"{minute:4d}{ws:8.0f}{priv:9.0f}{sum(k[1] for k in kids):13.0f}"
-                      f"{sum(k[2] for k in kids):7.0f}  {'job' if d.app.jobs.running() else '-'}"
-                      f", {loaded}")
+                loaded = (
+                    ", ".join(
+                        f"{n} ({(now - h.used) / scale:.0f})" for n, h in held.items() if h.model
+                    )
+                    or "none"
+                )
+                print(
+                    f"{minute:4d}{ws:8.0f}{priv:9.0f}{sum(k[1] for k in kids):13.0f}"
+                    f"{sum(k[2] for k in kids):7.0f}  {'job' if d.app.jobs.running() else '-'}"
+                    f", {loaded}"
+                )
                 for u in sorted(set(uses)):
                     print(f"        used: {u}")
                 uses.clear()
             stop.set()
-            dropped = semantic.drop_idle(time.monotonic() + 10 ** 6)
+            dropped = semantic.drop_idle(time.monotonic() + 10**6)
             gc.collect()
             ws, priv, _ = memory()
-            print(f"   dropped {', '.join(dropped) or 'nothing'}: ws {ws:.0f} MB, private "
-                  f"{priv:.0f} MB; OPENBLAS_NUM_THREADS={os.environ.get('OPENBLAS_NUM_THREADS')}")
+            print(
+                f"   dropped {', '.join(dropped) or 'nothing'}: ws {ws:.0f} MB, private "
+                f"{priv:.0f} MB; OPENBLAS_NUM_THREADS={os.environ.get('OPENBLAS_NUM_THREADS')}"
+            )
         finally:
             d.quit()
 
@@ -546,6 +638,7 @@ def serve_child(tmp: Path, models: Path, scale: float) -> None:
     import threading
 
     from keepfold import semantic, taint
+
     semantic.models_dir = lambda: models
     semantic.IDLE_UNLOAD *= scale
     semantic.IDLE_CHECK *= scale
@@ -553,14 +646,17 @@ def serve_child(tmp: Path, models: Path, scale: float) -> None:
     def watch():
         t0 = time.monotonic()
         held = {"embedder": semantic._main}
-        for minute in range(1, 10 ** 6):
+        for minute in range(1, 10**6):
             time.sleep(max(0.0, t0 + 60 * scale * minute - time.monotonic()))
             ws, priv, _ = memory()
             now = time.monotonic()
-            loaded = ", ".join(f"{n} ({(now - h.used) / scale:.0f})" for n, h in held.items()
-                               if h.model) or "none"
+            loaded = (
+                ", ".join(f"{n} ({(now - h.used) / scale:.0f})" for n, h in held.items() if h.model)
+                or "none"
+            )
             sys.stderr.write(f"@@{minute:4d}{ws:8.0f}{priv:9.0f}  {loaded}\n")
             sys.stderr.flush()
+
     threading.Thread(target=watch, daemon=True, name="probe-watch").start()
     sys.argv = ["keepfold", "mcp", "--vault", str(tmp / "vault")]
     taint.main()
@@ -574,9 +670,21 @@ def mcp_probe(tmp: Path, minutes: int, scale: float) -> None:
     import json
     import threading
 
-    p = subprocess.Popen([sys.executable, __file__, "--serve", str(tmp), "--models", str(MODELS),
-                          "--scale", str(scale)], stdin=subprocess.PIPE,
-                         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    p = subprocess.Popen(
+        [
+            sys.executable,
+            __file__,
+            "--serve",
+            str(tmp),
+            "--models",
+            str(MODELS),
+            "--scale",
+            str(scale),
+        ],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
     print(f"{'min':>4}{'ws MB':>8}{'priv MB':>9}  models loaded (seconds unused)")
 
     def rows():
@@ -584,12 +692,12 @@ def mcp_probe(tmp: Path, minutes: int, scale: float) -> None:
             s = line.decode("utf-8", "replace").rstrip()
             if s.startswith("@@"):
                 print(s[2:], flush=True)
+
     threading.Thread(target=rows, daemon=True).start()
     n = [0]
 
     def call(method: str, params: dict | None = None) -> dict | None:
-        msg = {"jsonrpc": "2.0", "method": method, **({} if params is None else
-                                                      {"params": params})}
+        msg = {"jsonrpc": "2.0", "method": method, **({} if params is None else {"params": params})}
         if not method.startswith("notifications/"):
             n[0] += 1
             msg["id"] = n[0]
@@ -612,16 +720,33 @@ def mcp_probe(tmp: Path, minutes: int, scale: float) -> None:
         print(f"   {label}: {time.perf_counter() - t:.2f} s", flush=True)
 
     def tools(when: str) -> None:
-        timed_call(f"keepfold_prime{when}", "tools/call", {"name": "keepfold_prime", "arguments": {
-            "prompt": "what do I know about graphs and binary search"}})
-        timed_call(f"keepfold_recall{when}", "tools/call", {
-            "name": "keepfold_recall",
-            "arguments": {"query": "dynamic programming interview notes"}})
+        timed_call(
+            f"keepfold_prime{when}",
+            "tools/call",
+            {
+                "name": "keepfold_prime",
+                "arguments": {"prompt": "what do I know about graphs and binary search"},
+            },
+        )
+        timed_call(
+            f"keepfold_recall{when}",
+            "tools/call",
+            {
+                "name": "keepfold_recall",
+                "arguments": {"query": "dynamic programming interview notes"},
+            },
+        )
 
     t0 = time.monotonic()
-    timed_call("initialize", "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
-                                            "clientInfo": {"name": "memory-probe",
-                                                           "version": "0"}})
+    timed_call(
+        "initialize",
+        "initialize",
+        {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {"name": "memory-probe", "version": "0"},
+        },
+    )
     call("notifications/initialized")
     tools(" (first)")
     time.sleep(max(0.0, t0 + 60 * scale * minutes - time.monotonic()) + 1)
@@ -637,26 +762,49 @@ def main() -> None:
     ap.add_argument("--visits", type=int, default=30_000)
     ap.add_argument("--trace", action="store_true")
     ap.add_argument("--keep", action="store_true", help="keep the temp folder")
-    ap.add_argument("--app", type=int, default=0, metavar="SECONDS",
-                    help="the desktop app's WebView2 processes instead, SECONDS per state")
-    ap.add_argument("--launch", type=int, default=0, metavar="MINUTES",
-                    help="the app as the installer starts it, idle, MINUTES long")
-    ap.add_argument("--hidden", action="store_true",
-                    help="--app, --launch: started hidden, as at login")
-    ap.add_argument("--busy", action="store_true",
-                    help="--launch: a person's search at the start, then new visits and chat "
-                         "pages, so the live import and the safety net run (M3)")
-    ap.add_argument("--mcp", type=int, default=0, metavar="MINUTES",
-                    help="one `keepfold mcp` connection: a prime and a recall, then idle MINUTES")
-    ap.add_argument("--scale", type=float, default=1.0,
-                    help="--launch, --mcp: every schedule and the minute times this (0.2: a "
-                         "minute takes 12 s)")
+    ap.add_argument(
+        "--app",
+        type=int,
+        default=0,
+        metavar="SECONDS",
+        help="the desktop app's WebView2 processes instead, SECONDS per state",
+    )
+    ap.add_argument(
+        "--launch",
+        type=int,
+        default=0,
+        metavar="MINUTES",
+        help="the app as the installer starts it, idle, MINUTES long",
+    )
+    ap.add_argument(
+        "--hidden", action="store_true", help="--app, --launch: started hidden, as at login"
+    )
+    ap.add_argument(
+        "--busy",
+        action="store_true",
+        help="--launch: a person's search at the start, then new visits and chat "
+        "pages, so the live import and the safety net run (M3)",
+    )
+    ap.add_argument(
+        "--mcp",
+        type=int,
+        default=0,
+        metavar="MINUTES",
+        help="one `keepfold mcp` connection: a prime and a recall, then idle MINUTES",
+    )
+    ap.add_argument(
+        "--scale",
+        type=float,
+        default=1.0,
+        help="--launch, --mcp: every schedule and the minute times this (0.2: a minute takes 12 s)",
+    )
     ap.add_argument("--make", help=argparse.SUPPRESS)  # the child: make the vault there
     ap.add_argument("--models", help=argparse.SUPPRESS)  # the child: and index it with these
     ap.add_argument("--serve", help=argparse.SUPPRESS)  # the child: `keepfold mcp` on that vault
     args = ap.parse_args()
     sys.stdout.reconfigure(line_buffering=True)  # each line as it comes, into a file too
     from keepfold import taint
+
     taint.cap_blas()  # as every Keepfold entry point does, before numpy loads
     if args.make:
         _home(Path(args.make))
@@ -669,12 +817,25 @@ def main() -> None:
     tmp = Path(tempfile.mkdtemp(prefix="keepfold-memory-probe-"))
     try:
         env = _home(tmp)
-        subprocess.run([sys.executable, __file__, "--make", str(tmp), "--notes",
-                        str(args.notes), "--visits", str(args.visits),
-                        *(["--models", str(MODELS)] if args.launch or args.mcp else [])],
-                       check=True, env={**os.environ, **env})
-        print(f"{os.cpu_count()} logical cores; models in {MODELS.name}: "
-              f"{'yes' if MODELS.is_dir() else 'no'}")
+        subprocess.run(
+            [
+                sys.executable,
+                __file__,
+                "--make",
+                str(tmp),
+                "--notes",
+                str(args.notes),
+                "--visits",
+                str(args.visits),
+                *(["--models", str(MODELS)] if args.launch or args.mcp else []),
+            ],
+            check=True,
+            env={**os.environ, **env},
+        )
+        print(
+            f"{os.cpu_count()} logical cores; models in {MODELS.name}: "
+            f"{'yes' if MODELS.is_dir() else 'no'}"
+        )
         if args.mcp:
             mcp_probe(tmp, args.mcp, args.scale)
         elif args.launch:

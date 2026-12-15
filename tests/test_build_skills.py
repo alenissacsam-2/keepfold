@@ -27,8 +27,12 @@ def test_build_writes_both_variants(tmp_path):
     with zipfile.ZipFile(zpath) as z:
         names = sorted(z.namelist())
         modes = sorted(src.parent.glob("modes/*.md"))
-        assert names == ["keepfold/", "keepfold/SKILL.md", "keepfold/modes/",
-                         *(f"keepfold/modes/{m.name}" for m in modes)]
+        assert names == [
+            "keepfold/",
+            "keepfold/SKILL.md",
+            "keepfold/modes/",
+            *(f"keepfold/modes/{m.name}" for m in modes),
+        ]
         p_fields, p_body = bs.split(z.read("keepfold/SKILL.md").decode("utf-8"))
     assert keys(p_fields) == ["name", "description", "license"]
     assert p_body == src_body
@@ -43,9 +47,11 @@ def test_no_gate_left(tmp_path):
         bodies = [code.read_text(encoding="utf-8"), z.read("keepfold/SKILL.md").decode("utf-8")]
     for text in bodies:
         assert "Outside /keepfold" not in text and "do not call `keepfold_*`" not in text
-    shipped = [(ROOT / "plugin" / ".mcp.json").read_text(encoding="utf-8"),
-               (ROOT / "plugin" / "hooks" / "hooks.json").read_text(encoding="utf-8"),
-               *(p.read_text(encoding="utf-8") for p in (ROOT / "dist").glob("*.json"))]
+    shipped = [
+        (ROOT / "plugin" / ".mcp.json").read_text(encoding="utf-8"),
+        (ROOT / "plugin" / "hooks" / "hooks.json").read_text(encoding="utf-8"),
+        *(p.read_text(encoding="utf-8") for p in (ROOT / "dist").glob("*.json")),
+    ]
     for text in shipped:
         assert "--gate" not in text and "UserPromptExpansion" not in text
     assert "SessionEnd" in shipped[1]
@@ -103,15 +109,17 @@ def test_the_built_skill_says_tests_are_dated_and_plans_are_tracks(tmp_path):
     for five in (False, True):
         code, zpath = bs.build(src, tmp_path / str(five), five=five)
         with zipfile.ZipFile(zpath) as z:
-            texts = [(code.parent / "modes" / "graph.md").read_text(encoding="utf-8"),
-                     z.read("keepfold/modes/graph.md").decode("utf-8")]
+            texts = [
+                (code.parent / "modes" / "graph.md").read_text(encoding="utf-8"),
+                z.read("keepfold/modes/graph.md").decode("utf-8"),
+            ]
             texts += [z.read("keepfold/modes/harvest.md").decode("utf-8")]
         for graph in texts[:2]:
             assert "Study plans and sprints" in graph and "never a loop" in graph
             assert ('keepfold_write(op="create", kind="track"' in graph) == five
         assert "a study plan, sprint or test is never a project" in texts[2]
     # the checked-in plugin copy was rebuilt from the source
-    plugin = (ROOT / "plugin" / "skills" / "keepfold" / "modes" / "graph.md")
+    plugin = ROOT / "plugin" / "skills" / "keepfold" / "modes" / "graph.md"
     assert plugin.read_bytes() == (src.parent / "modes" / "graph.md").read_bytes()
 
 

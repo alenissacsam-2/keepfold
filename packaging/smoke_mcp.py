@@ -14,11 +14,17 @@ TIMEOUT_S = 120  # a cold frozen start on a CI runner
 
 
 def main(cli: str, vault: str) -> int:
-    p = subprocess.Popen([cli, "mcp", "--vault", vault], stdin=subprocess.PIPE,
-                         stdout=subprocess.PIPE, text=True, encoding="utf-8")
+    p = subprocess.Popen(
+        [cli, "mcp", "--vault", vault],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+    )
     lines: queue.Queue = queue.Queue()
-    threading.Thread(target=lambda: [lines.put(s) for s in p.stdout] + [lines.put(None)],
-                     daemon=True).start()
+    threading.Thread(
+        target=lambda: [lines.put(s) for s in p.stdout] + [lines.put(None)], daemon=True
+    ).start()
 
     def send(msg: dict) -> None:
         p.stdin.write(json.dumps(msg) + "\n")
@@ -39,9 +45,18 @@ def main(cli: str, vault: str) -> int:
                 return msg["result"]
 
     try:
-        send({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-            "protocolVersion": "2025-06-18", "capabilities": {},
-            "clientInfo": {"name": "keepfold-smoke", "version": "1"}}})
+        send(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": {"name": "keepfold-smoke", "version": "1"},
+                },
+            }
+        )
         init = answer(1)
         send({"jsonrpc": "2.0", "method": "notifications/initialized"})
         send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
@@ -54,8 +69,10 @@ def main(cli: str, vault: str) -> int:
         p.wait()
     ours = [t for t in tools if t.startswith("keepfold_")]
     info = init.get("serverInfo") or {}
-    print(f"mcp smoke: {info.get('name')} {info.get('version')}, protocol "
-          f"{init.get('protocolVersion')}, {len(tools)} tools ({len(ours)} keepfold_*)")
+    print(
+        f"mcp smoke: {info.get('name')} {info.get('version')}, protocol "
+        f"{init.get('protocolVersion')}, {len(tools)} tools ({len(ours)} keepfold_*)"
+    )
     return 0 if ours else 1
 
 

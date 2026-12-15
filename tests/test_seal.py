@@ -53,12 +53,14 @@ def build(stanzas, file_key, chunks):
     """A container with a chosen header and chunks [(plaintext, last_flag)]: for hostile files."""
     nonce = os.urandom(16)
     aead = ChaCha20Poly1305(seal._hkdf(file_key, nonce, b"payload"))
-    body = b"".join(aead.encrypt(seal._nonce(i, last), pt, None)
-                    for i, (pt, last) in enumerate(chunks))
+    body = b"".join(
+        aead.encrypt(seal._nonce(i, last), pt, None) for i, (pt, last) in enumerate(chunks)
+    )
     return seal._header(stanzas, file_key) + nonce + body
 
 
 # ---- round trips ------------------------------------------------------------------------------
+
 
 @settings(max_examples=30, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(st.one_of(st.sampled_from(BOUNDARY_SIZES), st.integers(0, 3 * 65536 + 1)))
@@ -78,8 +80,13 @@ def test_round_trip_scrypt(n):
     data = data_of(n)
     blob = seal_bytes(data, [ScryptRecipient(PASSPHRASE, log2n=10)])
     assert open_bytes(blob, [ScryptIdentity(PASSPHRASE)]) == data
-    assert open_bytes(seal_bytes(data, [ScryptRecipient(PASSPHRASE.encode(), 10)]),
-                      [ScryptIdentity(PASSPHRASE)]) == data
+    assert (
+        open_bytes(
+            seal_bytes(data, [ScryptRecipient(PASSPHRASE.encode(), 10)]),
+            [ScryptIdentity(PASSPHRASE)],
+        )
+        == data
+    )
 
 
 def test_scrypt_default_is_18():
@@ -97,8 +104,9 @@ def test_scrypt_default_is_18():
 
 
 @settings(max_examples=25, deadline=None)
-@given(st.lists(st.integers(0, 3 * CHUNK), max_size=6),
-       st.sampled_from([bytes, bytearray, memoryview]))
+@given(
+    st.lists(st.integers(0, 3 * CHUNK), max_size=6), st.sampled_from([bytes, bytearray, memoryview])
+)
 def test_piecewise_writes_match_one_shot(sizes, kind):
     """Writes of any size and buffer type (the encoder seals from the caller's buffer) give the same
     plaintext as one write, and a chunk that must wait is never sealed as non-last."""
@@ -129,6 +137,7 @@ def test_file_key_and_nonce_are_fresh():
 
 # ---- truncation and tampering -----------------------------------------------------------------
 
+
 def sealed_3chunks():
     ident, rec = xpair()
     data = data_of(2 * CHUNK + 100)
@@ -157,8 +166,11 @@ def test_every_truncation_is_refused_with_no_plaintext(tmp_path):
 def test_flips_in_every_part_are_refused():
     ident, data, blob = sealed_3chunks()
     hdr, nl = seal._parse_header(io.BytesIO(blob))[3], blob.index(b"\n---")
-    pos = {"header": list(range(0, nl + 4)), "mac": list(range(nl + 5, hdr)),
-           "nonce": list(range(hdr, hdr + 16))}
+    pos = {
+        "header": list(range(0, nl + 4)),
+        "mac": list(range(nl + 5, hdr)),
+        "nonce": list(range(hdr, hdr + 16)),
+    }
     for name, where in pos.items():
         for i in where:
             bad = bytearray(blob)
@@ -182,11 +194,13 @@ def test_flips_in_every_part_are_refused():
 def test_swapped_dropped_appended_chunks():
     ident, data, blob = sealed_3chunks()
     hdr = seal._parse_header(io.BytesIO(blob))[3] + 16
-    c0, c1, c2 = blob[hdr:hdr + CT], blob[hdr + CT:hdr + 2 * CT], blob[hdr + 2 * CT:]
-    for bad in (blob[:hdr] + c1 + c0 + c2,  # swapped pair
-                blob[:hdr] + c0 + c2,  # dropped middle
-                blob + b"\x00",  # bytes after the last chunk
-                blob + c0):
+    c0, c1, c2 = blob[hdr : hdr + CT], blob[hdr + CT : hdr + 2 * CT], blob[hdr + 2 * CT :]
+    for bad in (
+        blob[:hdr] + c1 + c0 + c2,  # swapped pair
+        blob[:hdr] + c0 + c2,  # dropped middle
+        blob + b"\x00",  # bytes after the last chunk
+        blob + c0,
+    ):
         assert code_of(open_bytes, bad, [ident]) == "sealed_damaged"
 
 
@@ -194,15 +208,20 @@ def test_empty_last_chunk_after_full_chunk_is_refused():
     fk = os.urandom(16)
     ident, rec = xpair()
     st_ = [rec.wrap(fk)]
-    assert code_of(open_bytes, build(st_, fk, [(b"x" * CHUNK, False), (b"", True)]),
-                   [ident]) == "sealed_damaged"
-    assert code_of(open_bytes, build(st_, fk, [(b"", False), (b"abc", True)]),
-                   [ident]) == "sealed_damaged"
+    assert (
+        code_of(open_bytes, build(st_, fk, [(b"x" * CHUNK, False), (b"", True)]), [ident])
+        == "sealed_damaged"
+    )
+    assert (
+        code_of(open_bytes, build(st_, fk, [(b"", False), (b"abc", True)]), [ident])
+        == "sealed_damaged"
+    )
     assert open_bytes(build(st_, fk, [(b"", True)]), [ident]) == b""  # an empty payload is fine
     assert open_bytes(build(st_, fk, [(b"x" * CHUNK, True)]), [ident]) == b"x" * CHUNK
 
 
 # ---- hostile headers --------------------------------------------------------------------------
+
 
 def test_scrypt_must_be_alone():
     with pytest.raises(VaultError) as e:
@@ -232,8 +251,10 @@ def test_scrypt_limits_inclusive():
         fk = os.urandom(16)
         sc = Stanza(("scrypt", seal._b64e(os.urandom(16)).decode(), str(n)), os.urandom(32))
         with mock.patch.object(seal, "_scrypt", return_value=bytes(32)) as kdf:
-            assert code_of(open_bytes, build([sc], fk, [(b"x", True)]),
-                           [ScryptIdentity("p")]) == "sealed_wrong_key"
+            assert (
+                code_of(open_bytes, build([sc], fk, [(b"x", True)]), [ScryptIdentity("p")])
+                == "sealed_wrong_key"
+            )
         kdf.assert_called_once()
     for n in (9, 23):
         with pytest.raises(VaultError):
@@ -243,16 +264,22 @@ def test_scrypt_limits_inclusive():
 def test_header_limits():
     fk, (ident, rec) = os.urandom(16), xpair()
     many = [Stanza((f"t{i}",), b"") for i in range(33)]
-    assert code_of(open_bytes, build(many + [rec.wrap(fk)], fk, [(b"x", True)]),
-                   [ident]) == "sealed_damaged"
+    assert (
+        code_of(open_bytes, build(many + [rec.wrap(fk)], fk, [(b"x", True)]), [ident])
+        == "sealed_damaged"
+    )
     just = [Stanza((f"t{i}",), b"") for i in range(31)]
     assert open_bytes(build(just + [rec.wrap(fk)], fk, [(b"x", True)]), [ident]) == b"x"
     big = Stanza(("x" * (65 * 1024),), b"")
-    assert code_of(open_bytes, build([big, rec.wrap(fk)], fk, [(b"x", True)]),
-                   [ident]) == "sealed_damaged"
+    assert (
+        code_of(open_bytes, build([big, rec.wrap(fk)], fk, [(b"x", True)]), [ident])
+        == "sealed_damaged"
+    )
     body = Stanza(("fat",), os.urandom(70 * 1024))
-    assert code_of(open_bytes, build([body, rec.wrap(fk)], fk, [(b"x", True)]),
-                   [ident]) == "sealed_damaged"
+    assert (
+        code_of(open_bytes, build([body, rec.wrap(fk)], fk, [(b"x", True)]), [ident])
+        == "sealed_damaged"
+    )
 
 
 def test_unknown_stanza_types_are_skipped():
@@ -277,7 +304,7 @@ def test_unwrapped_key_must_pass_the_header_mac():
     fk, (ident, rec) = os.urandom(16), xpair()
     blob = build([rec.wrap(fk)], fk, [(b"x", True)])
     mac_at = blob.index(b"\n--- ") + 5
-    bad = blob[:mac_at] + (b"A" if blob[mac_at:mac_at + 1] != b"A" else b"B") + blob[mac_at + 1:]
+    bad = blob[:mac_at] + (b"A" if blob[mac_at : mac_at + 1] != b"A" else b"B") + blob[mac_at + 1 :]
     assert code_of(open_bytes, bad, [ident]) == "sealed_damaged"
 
 
@@ -297,17 +324,21 @@ def test_custom_stanza_type_plugs_in():
 
 # ---- error codes ------------------------------------------------------------------------------
 
+
 def test_error_codes_and_no_secrets_in_messages():
     ident, rec = xpair()
     other, _ = xpair()
     x_blob = seal_bytes(b"x", [rec])
     s_blob = seal_bytes(b"x", [ScryptRecipient(PASSPHRASE, 10)])
     secrets = [PASSPHRASE, "wrong-pass-123", ident.secret_string(), other.secret_string()]
-    cases = [(x_blob, [other], "sealed_wrong_key"), (x_blob, [], "sealed_no_key"),
-             (x_blob, [ScryptIdentity("wrong-pass-123")], "sealed_no_key"),
-             (s_blob, [ScryptIdentity("wrong-pass-123")], "sealed_wrong_key"),
-             (s_blob, [other], "sealed_no_key"), (s_blob[:-1], [ScryptIdentity(PASSPHRASE)],
-                                                  "sealed_damaged")]
+    cases = [
+        (x_blob, [other], "sealed_wrong_key"),
+        (x_blob, [], "sealed_no_key"),
+        (x_blob, [ScryptIdentity("wrong-pass-123")], "sealed_no_key"),
+        (s_blob, [ScryptIdentity("wrong-pass-123")], "sealed_wrong_key"),
+        (s_blob, [other], "sealed_no_key"),
+        (s_blob[:-1], [ScryptIdentity(PASSPHRASE)], "sealed_damaged"),
+    ]
     for blob, ids, want in cases:
         with pytest.raises(VaultError) as e:
             open_bytes(blob, ids)
@@ -316,11 +347,13 @@ def test_error_codes_and_no_secrets_in_messages():
         assert all(s not in text for s in secrets)
         assert ("restore FILE" in text) == (want == "sealed_no_key")
     assert ident.secret_string() not in repr(ident)
-    assert PASSPHRASE not in (repr(ScryptIdentity(PASSPHRASE))
-                              + repr(ScryptRecipient(PASSPHRASE, 10)))
+    assert PASSPHRASE not in (
+        repr(ScryptIdentity(PASSPHRASE)) + repr(ScryptRecipient(PASSPHRASE, 10))
+    )
 
 
 # ---- Bech32 -----------------------------------------------------------------------------------
+
 
 def test_bech32_known_vector_and_keys():
     assert seal._bech_encode("a", b"") == "a12uel5l"  # BIP 173 test vector
@@ -340,8 +373,15 @@ def test_bech32_refusals():
     ident, rec = xpair()
     r = str(rec)
     flipped = r[:10] + ("q" if r[10] != "q" else "p") + r[11:]
-    for bad in (flipped, r[:-1], r.upper()[:5] + r[5:], "age1", "", "bc1" + r[4:],
-                str(rec).replace("age1", "AGE1", 1)):
+    for bad in (
+        flipped,
+        r[:-1],
+        r.upper()[:5] + r[5:],
+        "age1",
+        "",
+        "bc1" + r[4:],
+        str(rec).replace("age1", "AGE1", 1),
+    ):
         with pytest.raises(VaultError):
             X25519Recipient.parse(bad)
     s = ident.secret_string()
@@ -362,6 +402,7 @@ def test_all_zero_shared_secret_is_refused():
 
 
 # ---- file objects and zip ---------------------------------------------------------------------
+
 
 def test_writer_is_not_seekable(tmp_path):
     _, rec = xpair()
@@ -406,8 +447,13 @@ def test_zip_through_writer_and_reader(tmp_path):
     with SealedWriter(p, [rec]) as w:
         with zipfile.ZipFile(w, "w") as z:
             for name, blob in members.items():
-                z.writestr(name, blob, compress_type=zipfile.ZIP_STORED if name == "dir/big.bin"
-                           else zipfile.ZIP_DEFLATED)
+                z.writestr(
+                    name,
+                    blob,
+                    compress_type=zipfile.ZIP_STORED
+                    if name == "dir/big.bin"
+                    else zipfile.ZIP_DEFLATED,
+                )
     verify(p, [ident])
     with SealedReader(p, [ident]) as r:
         assert r.seekable() and r.tell() == 0
@@ -417,7 +463,7 @@ def test_zip_through_writer_and_reader(tmp_path):
                 assert z.read(name) == members[name]
             with z.open("dir/big.bin") as f:
                 f.seek(2 * CHUNK + 7)
-                assert f.read(50) == big[2 * CHUNK + 7:2 * CHUNK + 57]
+                assert f.read(50) == big[2 * CHUNK + 7 : 2 * CHUNK + 57]
     with SealedReader(p, [ident]) as r:
         n = r._d.length
         assert r.seek(-10, os.SEEK_END) == n - 10 and len(r.read()) == 10 and r.read(5) == b""
@@ -475,7 +521,9 @@ def test_perf_256mb_through_zip(tmp_path):
     t2 = time.perf_counter()
     assert got == mb << 20
     seal_rate, open_rate = mb / (t1 - t0), mb / (t2 - t1)
-    print(f"\nseal {seal_rate:.0f} MB/s ({seal_rate / raw_enc:.2f} of raw {raw_enc:.0f}), "
-          f"open {open_rate:.0f} MB/s ({open_rate / raw_dec:.2f} of raw {raw_dec:.0f})")
+    print(
+        f"\nseal {seal_rate:.0f} MB/s ({seal_rate / raw_enc:.2f} of raw {raw_enc:.0f}), "
+        f"open {open_rate:.0f} MB/s ({open_rate / raw_dec:.2f} of raw {raw_dec:.0f})"
+    )
     # catches a pathological slowdown only
     assert seal_rate > 0.05 * raw_enc and open_rate > 0.05 * raw_dec

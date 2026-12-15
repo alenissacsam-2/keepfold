@@ -36,8 +36,7 @@ def migrate(vault: Vault) -> dict[str, str]:
     there was nothing to do. A failure leaves the file in place for the next start (and
     `keepfold doctor`)."""
     out: dict[str, str] = {}
-    for rel, read_in in ((sites.DAYS, _days), (sites.VERDICTS, _verdicts),
-                         (vectors.NPZ, _vectors)):
+    for rel, read_in in ((sites.DAYS, _days), (sites.VERDICTS, _verdicts), (vectors.NPZ, _vectors)):
         p = vault.root / rel
         if not p.is_file():
             continue
@@ -71,8 +70,11 @@ def _verdicts(vault: Vault) -> None:
     except ValueError:
         old = {}
     have = store.verdicts(vault)
-    got = {k: v for k, v in (old.items() if isinstance(old, dict) else ())
-           if isinstance(k, str) and isinstance(v, str) and k not in have}
+    got = {
+        k: v
+        for k, v in (old.items() if isinstance(old, dict) else ())
+        if isinstance(k, str) and isinstance(v, str) and k not in have
+    }
     with closing(store.connect(vault)) as con:
         store.put_verdicts(con, got)
 

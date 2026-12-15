@@ -37,61 +37,114 @@ class Egress(NamedTuple):
 
 
 REGISTRY: tuple[Egress, ...] = (
-    Egress("update.py", "github.com",
-           "a request for the newest Keepfold version (nothing about you, not even your version) "
-           "and, when there is a newer one, the installer and its checksum",
-           "a minute after the app starts and every 6 hours while it runs, unless Status → "
-           "Updates → Check for updates automatically is off, and when you click Check for "
-           "updates or Update now", switch="app.update_check"),
-    Egress("app/wizard.py", "ollama.com, git-scm.com and LM Studio's catalogue",
-           "the name of a local model to look up its size, and the downloads of Ollama, Git "
-           "or a local model (through winget, Homebrew, ollama pull or lms get)",
-           "only when you click Install, Download or Get in Setup or Local model", switch="click"),
-    Egress("voice_memos.py", "pypi.org and huggingface.co",
-           "the faster-whisper package and the speech model for voice memos",
-           "only when you run `keepfold model download --voice` or click its Download button",
-           switch="click"),
-    Egress("ann_usearch.py", "pypi.org",
-           "the usearch package, which makes search fast in a very large vault",
-           "only when you run `keepfold model download --ann`", switch="click"),
-    Egress("gpu/pack.py", "pypi.org",
-           "onnxruntime-gpu and NVIDIA's CUDA and cuDNN libraries (about 1.2 GB, once, into "
-           "~/.keepfold/gpu), for embedding on an NVIDIA graphics card",
-           "only when you run `keepfold model download --gpu`", switch="click"),
-    Egress("semantic.py", "huggingface.co",
-           "the search model you choose (Fast about 65 MB, Best for meaning about 200 MB, "
-           "once, into ~/.keepfold/models)",
-           "only when you run `keepfold model download` or click Use this model in Setup; "
-           "searches never download", switch="click"),
-    Egress("cloudllm.py", "your cloud model's address",
-           "titles of browsed pages and their sites, for pages in categories you set to cloud, "
-           "with your API key",
-           "only when you turn on cloud processing and set a cloud model",
-           switch="browse.cloud_processing"),
-    Egress("cli.py", "github.com (through Claude Code)",
-           "Claude Code's download of the Keepfold plugin",
-           "only when `keepfold setup` asks to install the Claude Code plugin and you say yes",
-           switch="click"),
-    Egress("app/targets.py", "github.com (through Claude Code)",
-           "Claude Code's download of the Keepfold plugin",
-           "when you connect Claude Code in Connect AI apps", switch="click"),
-    Egress("webfetch.py", "the site you ask for",
-           "the address of a web page you ask Keepfold to save (public sites only, with a "
-           "Keepfold user agent, and no cookies, sign in or notes)",
-           "when you run `keepfold clip`, and when an AI app asks for a page if you turned on "
-           "web.agent_fetch", switch="web.agent_fetch"),
-    Egress("localllm.py", "localhost (Ollama or LM Studio)",
-           "your question and the notes it needs, to the local model on this PC",
-           "when you use Chat or a local-model feature", loopback=True),
-    Egress("app/server.py", "localhost",
-           "the app's own page, and a check whether an app is already running",
-           "while the app runs", loopback=True),
-    Egress("brain_host.py", "localhost",
-           "a port on this PC where Keepfold's hooks reach the running app or the vault's brain",
-           "while the app or `keepfold brain` runs", loopback=True),
-    Egress("_proc.py", "nothing (reads this PC's proxy setting)",
-           "nothing: the system proxy is read and handed to the downloads above",
-           "with those downloads", loopback=True),
+    Egress(
+        "update.py",
+        "github.com",
+        "a request for the newest Keepfold version (nothing about you, not even your version) "
+        "and, when there is a newer one, the installer and its checksum",
+        "a minute after the app starts and every 6 hours while it runs, unless Status → "
+        "Updates → Check for updates automatically is off, and when you click Check for "
+        "updates or Update now",
+        switch="app.update_check",
+    ),
+    Egress(
+        "app/wizard.py",
+        "ollama.com, git-scm.com and LM Studio's catalogue",
+        "the name of a local model to look up its size, and the downloads of Ollama, Git "
+        "or a local model (through winget, Homebrew, ollama pull or lms get)",
+        "only when you click Install, Download or Get in Setup or Local model",
+        switch="click",
+    ),
+    Egress(
+        "voice_memos.py",
+        "pypi.org and huggingface.co",
+        "the faster-whisper package and the speech model for voice memos",
+        "only when you run `keepfold model download --voice` or click its Download button",
+        switch="click",
+    ),
+    Egress(
+        "ann_usearch.py",
+        "pypi.org",
+        "the usearch package, which makes search fast in a very large vault",
+        "only when you run `keepfold model download --ann`",
+        switch="click",
+    ),
+    Egress(
+        "gpu/pack.py",
+        "pypi.org",
+        "onnxruntime-gpu and NVIDIA's CUDA and cuDNN libraries (about 1.2 GB, once, into "
+        "~/.keepfold/gpu), for embedding on an NVIDIA graphics card",
+        "only when you run `keepfold model download --gpu`",
+        switch="click",
+    ),
+    Egress(
+        "semantic.py",
+        "huggingface.co",
+        "the search model you choose (Fast about 65 MB, Best for meaning about 200 MB, "
+        "once, into ~/.keepfold/models)",
+        "only when you run `keepfold model download` or click Use this model in Setup; "
+        "searches never download",
+        switch="click",
+    ),
+    Egress(
+        "cloudllm.py",
+        "your cloud model's address",
+        "titles of browsed pages and their sites, for pages in categories you set to cloud, "
+        "with your API key",
+        "only when you turn on cloud processing and set a cloud model",
+        switch="browse.cloud_processing",
+    ),
+    Egress(
+        "cli.py",
+        "github.com (through Claude Code)",
+        "Claude Code's download of the Keepfold plugin",
+        "only when `keepfold setup` asks to install the Claude Code plugin and you say yes",
+        switch="click",
+    ),
+    Egress(
+        "app/targets.py",
+        "github.com (through Claude Code)",
+        "Claude Code's download of the Keepfold plugin",
+        "when you connect Claude Code in Connect AI apps",
+        switch="click",
+    ),
+    Egress(
+        "webfetch.py",
+        "the site you ask for",
+        "the address of a web page you ask Keepfold to save (public sites only, with a "
+        "Keepfold user agent, and no cookies, sign in or notes)",
+        "when you run `keepfold clip`, and when an AI app asks for a page if you turned on "
+        "web.agent_fetch",
+        switch="web.agent_fetch",
+    ),
+    Egress(
+        "localllm.py",
+        "localhost (Ollama or LM Studio)",
+        "your question and the notes it needs, to the local model on this PC",
+        "when you use Chat or a local-model feature",
+        loopback=True,
+    ),
+    Egress(
+        "app/server.py",
+        "localhost",
+        "the app's own page, and a check whether an app is already running",
+        "while the app runs",
+        loopback=True,
+    ),
+    Egress(
+        "brain_host.py",
+        "localhost",
+        "a port on this PC where Keepfold's hooks reach the running app or the vault's brain",
+        "while the app or `keepfold brain` runs",
+        loopback=True,
+    ),
+    Egress(
+        "_proc.py",
+        "nothing (reads this PC's proxy setting)",
+        "nothing: the system proxy is read and handed to the downloads above",
+        "with those downloads",
+        loopback=True,
+    ),
 )
 
 
@@ -113,6 +166,7 @@ def allowed(module: str, *, stamp: bool = False) -> bool:
     if e.switch == "click":
         return False
     from keepfold import taint
+
     if taint.config_error() or taint.local_model_only():  # local model only: loopback entries only
         return False
     section, key = e.switch.split(".")
@@ -132,13 +186,14 @@ def last_runs() -> dict[str, str]:
     """module -> the UTC time of its last automatic run on this machine ({} when none)."""
     try:
         d = json.loads(_runs_file().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return {}
     return {k: v for k, v in d.items() if isinstance(v, str)} if isinstance(d, dict) else {}
 
 
 def _stamp(module: str) -> None:
     from keepfold import atomic
+
     now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     try:
         with _lock:
@@ -153,10 +208,19 @@ def rows() -> list[dict]:
     """Every entry, for the "what can leave this PC" panel: `on` is whether it reaches outside
     by itself now (None for a loopback entry), `last_run` its last automatic run here."""
     runs = last_runs()
-    return [{"module": e.module, "dest": e.dest, "what": e.what, "when": e.when,
-             "loopback": e.loopback, "switch": e.switch,
-             "on": None if e.loopback else allowed(e.module), "last_run": runs.get(e.module)}
-            for e in REGISTRY]
+    return [
+        {
+            "module": e.module,
+            "dest": e.dest,
+            "what": e.what,
+            "when": e.when,
+            "loopback": e.loopback,
+            "switch": e.switch,
+            "on": None if e.loopback else allowed(e.module),
+            "last_run": runs.get(e.module),
+        }
+        for e in REGISTRY
+    ]
 
 
 def summary() -> list[str]:
@@ -167,10 +231,19 @@ def summary() -> list[str]:
         if not e.loopback:
             whens.setdefault((e.dest, e.what), []).append(e.when)
     from keepfold import taint
-    head = ["Local model only is on: nothing leaves this PC by itself, and only a local model "
-            "gets your notes."] if taint.local_model_only() else []
-    return head + [f"{dest}: {what}. {(w := ', or '.join(ws))[0].upper()}{w[1:]}."
-                   for (dest, what), ws in whens.items()]
+
+    head = (
+        [
+            "Local model only is on: nothing leaves this PC by itself, and only a local model "
+            "gets your notes."
+        ]
+        if taint.local_model_only()
+        else []
+    )
+    return head + [
+        f"{dest}: {what}. {(w := ', or '.join(ws))[0].upper()}{w[1:]}."
+        for (dest, what), ws in whens.items()
+    ]
 
 
 # ---- the zero-egress guard (Business edition, design §1.7) ---------------------------------
@@ -181,9 +254,19 @@ def summary() -> list[str]:
 # connects with ConnectEx, which raises no such event, so `_patch_asyncio` checks asyncio's
 # `sock_connect` too (tests/test_egress_pin.py); outbound calls use sync clients (R75).
 
-PRIVATE = tuple(ipaddress.ip_network(n) for n in (
-    "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16",
-    "::1/128", "fe80::/10", "fc00::/7"))
+PRIVATE = tuple(
+    ipaddress.ip_network(n)
+    for n in (
+        "127.0.0.0/8",
+        "10.0.0.0/8",
+        "172.16.0.0/12",
+        "192.168.0.0/16",
+        "169.254.0.0/16",
+        "::1/128",
+        "fe80::/10",
+        "fc00::/7",
+    )
+)
 
 
 class EgressBlocked(OSError):
@@ -224,6 +307,7 @@ def _wrap_sock_connect(orig):
         if _depth and sock.family != getattr(socket, "AF_UNIX", None):
             _check_connect(address)
         return await orig(self, sock, address)
+
     return sock_connect
 
 
@@ -233,6 +317,7 @@ def _patch_asyncio() -> None:
     and open_connection resolve first, then call it with the address), so check there while the
     guard is on. shortcut: UDP (`create_datagram_endpoint`) is not covered; nothing sends UDP."""
     from asyncio import proactor_events, selector_events
+
     for cls in (selector_events.BaseSelectorEventLoop, proactor_events.BaseProactorEventLoop):
         cls.sock_connect = _wrap_sock_connect(cls.sock_connect)
 
@@ -281,8 +366,9 @@ NAT64 = ipaddress.ip_network("64:ff9b::/96")
 SIX_TO_FOUR = ipaddress.ip_network("2002::/16")
 GLOBAL_UNICAST_V6 = ipaddress.ip_network("2000::/3")
 # cloud metadata addresses outside 169.254/16: AWS IPv6, Alibaba, Oracle
-_METADATA = frozenset(ipaddress.ip_address(a) for a in ("fd00:ec2::254", "100.100.100.200",
-                                                         "192.0.0.192"))
+_METADATA = frozenset(
+    ipaddress.ip_address(a) for a in ("fd00:ec2::254", "100.100.100.200", "192.0.0.192")
+)
 
 
 class EgressDenied(OSError):
@@ -372,6 +458,7 @@ class Policy:
     plain http request through the same pin (the web fetcher). `deadline` is a time.monotonic()
     value after which no connect is tried and a connect's timeout is cut to the time left;
     `track`, when a list, collects each socket connected so a watchdog can cut it off."""
+
     public_only: bool = True
     hosts: tuple[str, ...] | None = None
     allow_http: bool = False
@@ -396,6 +483,7 @@ def _pin(policy: Policy):
             except OSError as e:
                 last = e
         raise last or EgressDenied("unresolved")
+
     return create
 
 
@@ -409,6 +497,7 @@ def _conn(cls, policy: Policy):
             super().connect()
             if policy.track is not None:  # urllib drops `self.sock` once the reply starts
                 policy.track.append(self.sock)
+
     return Conn
 
 
@@ -459,6 +548,13 @@ def opener(*handlers, context=None) -> urllib.request.OpenerDirector:
     file, ftp, data and any other scheme always are), never through a proxy, never follows a
     redirect, with each connection pinned to the address that passed `Policy` (set `req.policy`;
     none means strict). `context`: the ssl context for https (a pinned CA); none: the default."""
-    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _PinnedHTTPHandler,
-                                       _NoFile, _NoFTP, _NoData, NoRedirect,
-                                       _PinnedHTTPSHandler(context=context), *handlers)
+    return urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
+        _PinnedHTTPHandler,
+        _NoFile,
+        _NoFTP,
+        _NoData,
+        NoRedirect,
+        _PinnedHTTPSHandler(context=context),
+        *handlers,
+    )

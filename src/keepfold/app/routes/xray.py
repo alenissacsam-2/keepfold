@@ -16,10 +16,12 @@ RECALL_LIMIT = 8
 
 def _why(h: dict, p: dict) -> str:
     """One plain sentence on why a hit ranked: the way it matched, then what moved its weight."""
-    how = {"similar": "Close in meaning to your question",
-           "keyword": "Shares words with your question",
-           "linked": f"Linked from {h.get('via', 'a page above')}",
-           "near": "The nearest page left, under the usual bar"}.get(h.get("match"), "Matched")
+    how = {
+        "similar": "Close in meaning to your question",
+        "keyword": "Shares words with your question",
+        "linked": f"Linked from {h.get('via', 'a page above')}",
+        "near": "The nearest page left, under the usual bar",
+    }.get(h.get("match"), "Matched")
     moved = [k for k, f in (p.get("factors") or {}).items() if abs(f - 1) > 0.005]
     return how + (f"; weight changed by {', '.join(moved)}" if moved else "") + "."
 
@@ -30,15 +32,20 @@ class XrayRoutes:
     # ---- Agent X-ray (v9 item 6): what prime and context served each AI app ----
     def xray(self) -> dict:
         from keepfold import xray
+
         return xray.view(self._vault())
 
     def _xray_set(self, which: str, body: dict) -> dict:
         """Pin or Mute (`on`, default true) one id, or a private one by its view `token`. The
         app's click is the only way in: no MCP tool sets these (keepfold.xray)."""
         from keepfold import xray
+
         v, on = self._vault(), body.get("on", True)
-        id = xray.resolve_token(v, body["token"]) if isinstance(body.get("token"), str) \
+        id = (
+            xray.resolve_token(v, body["token"])
+            if isinstance(body.get("token"), str)
             else body.get("id")
+        )
         if not isinstance(on, bool) or id is None:
             raise ValueError("Pin or mute takes one page or claim id.")
         with self.reviewing:
@@ -56,6 +63,7 @@ class XrayRoutes:
         as an X-ray call: titles only. Nothing is written or logged, the prompt included."""
         from keepfold import xray
         from keepfold.mcp_server import dry_prime
+
         client, prompt = body.get("client"), body.get("prompt")
         if not isinstance(client, str) or len(client) > 100:
             raise ValueError("client must be an AI app's name, at most 100 characters.")
@@ -73,6 +81,7 @@ class XrayRoutes:
         that fails drops it, so a half-done refresh is never reused."""
         from keepfold.catalog import Catalog
         from keepfold.index import Index
+
         v = self._vault()
         with self.dry:
             if self.dry_index is None or self.dry_index[0] != v.root:
@@ -98,8 +107,9 @@ class XrayRoutes:
             return False
         try:
             now = time.monotonic() if now is None else now
-            if self.dry_index is None or (now - self.dry_used < DRY_IDLE_S
-                                          and self.dry_index[0] == self.root):
+            if self.dry_index is None or (
+                now - self.dry_used < DRY_IDLE_S and self.dry_index[0] == self.root
+            ):
                 return False
             self._close_dry()
             return True
@@ -118,6 +128,7 @@ class XrayRoutes:
         (xray.trace, local words only). The reply is never written or logged: not here, not in
         an X-ray row or event, and an error answers with its type or our own message only."""
         from keepfold import xray
+
         client, text = self._xray_client(body), body.get("text")
         if not isinstance(text, str) or not text.strip() or len(text) > xray.TRACE_MAX:
             raise ValueError(f"Paste a reply of at most {xray.TRACE_MAX:,} characters.")
@@ -127,8 +138,12 @@ class XrayRoutes:
         """R27b: two AI apps' dry runs for one prompt and what each one's profile withholds
         (xray.compare). Nothing is written or logged, the prompt included."""
         from keepfold import xray
-        a, b, prompt = self._xray_client(body, "a"), self._xray_client(body, "b"), \
-            body.get("prompt")
+
+        a, b, prompt = (
+            self._xray_client(body, "a"),
+            self._xray_client(body, "b"),
+            body.get("prompt"),
+        )
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 2000:
             raise ValueError("Type a prompt of at most 2,000 characters.")
         if (a or "unknown") == (b or "unknown"):
@@ -143,6 +158,7 @@ class XrayRoutes:
         log, no event, no vector cache write, and the question is kept nowhere."""
         from keepfold import semantic, xray
         from keepfold.mcp_server import Keepfold
+
         client, q = self._xray_client(body), body.get("query")
         if not isinstance(q, str) or not q.strip() or len(q) > RECALL_MAX:
             raise ValueError(f"Type a question of at most {RECALL_MAX} characters.")
@@ -155,23 +171,35 @@ class XrayRoutes:
             c._ready.set()
             c._refresh_index()
             ex: dict = {}
-            hits, notice = semantic.search(index, q.strip(), RECALL_LIMIT, 1, quiet=c._quiet(),
-                                           explain=ex, save=False)
+            hits, notice = semantic.search(
+                index, q.strip(), RECALL_LIMIT, 1, quiet=c._quiet(), explain=ex, save=False
+            )
             parts, _ = semantic.explained(index, ex, hits)
             item = xray._items(v, index)[0]
             out = []
             for h, p in zip(hits, parts, strict=False):
                 it = item(h["id"])
-                out.append({"id": it.get("id"), "kind": h.get("kind"), "title": it["title"],
-                            "score": round(float(h["score"]), 3), "match": h.get("match"),
-                            "why": _why(h, p)})
-        return {"hits": out, "ms": round((time.perf_counter() - t0) * 1000),
-                "keyword_only": bool(notice)}
+                out.append(
+                    {
+                        "id": it.get("id"),
+                        "kind": h.get("kind"),
+                        "title": it["title"],
+                        "score": round(float(h["score"]), 3),
+                        "match": h.get("match"),
+                        "why": _why(h, p),
+                    }
+                )
+        return {
+            "hits": out,
+            "ms": round((time.perf_counter() - t0) * 1000),
+            "keyword_only": bool(notice),
+        }
 
     def xray_ack(self, body: dict) -> dict:
         """R27b: Got it on an app's broad-read warning; like Pin and Mute, only this click sets
         it (xray.ack)."""
         from keepfold import xray
+
         client, end = self._xray_client(body), body.get("end")
         if not isinstance(end, str) or len(end) > 40:
             raise ValueError("end must be the warning's time.")

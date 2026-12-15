@@ -36,6 +36,7 @@ def _no_secret(secret: bytes, *texts) -> None:
 
 # ---- macOS ------------------------------------------------------------------------------------
 
+
 class FakeSecurity:
     """The `security` tool: records every call, keeps the items it was told to add."""
 
@@ -48,12 +49,17 @@ class FakeSecurity:
             cmd = shlex.split(stdin.decode())
             assert cmd[0] == "add-generic-password"
             self.items[(cmd[cmd.index("-s") + 1], cmd[cmd.index("-a") + 1])] = cmd[
-                cmd.index("-w") + 1].encode()
+                cmd.index("-w") + 1
+            ].encode()
             return 0, b"", ""
         key = (argv[argv.index("-s") + 1], argv[argv.index("-a") + 1])
         if key not in self.items:
-            return 44, b"", "security: SecKeychainSearchCopyNext: The specified item could not " \
-                            "be found in the keychain."
+            return (
+                44,
+                b"",
+                "security: SecKeychainSearchCopyNext: The specified item could not "
+                "be found in the keychain.",
+            )
         if argv[1] == "delete-generic-password":
             del self.items[key]
             return 0, b"", ""
@@ -70,7 +76,7 @@ def test_the_mac_keychain_takes_the_secret_on_stdin_and_never_in_argv():
     assert kc.delete(NAME) is True and kc.delete(NAME) is False and kc.get(NAME) is None
     for argv, _ in run.calls:
         _no_secret(secret, " ".join(argv))
-    (argv, stdin), = [c for c in run.calls if c[0][1:] == ["-i"]]
+    ((argv, stdin),) = [c for c in run.calls if c[0][1:] == ["-i"]]
     assert argv[0] == "security" and base64.b64encode(secret) in stdin
     assert [c[0][1] for c in run.calls if c[0][1:] != ["-i"]][:1] == ["find-generic-password"]
     assert f"-s {credstore.SERVICE} -a {NAME}".encode() in stdin
@@ -91,13 +97,14 @@ def test_a_mac_keychain_failure_is_a_plain_error_without_the_secret():
 
 # ---- Linux ------------------------------------------------------------------------------------
 
+
 class FakeSecretTool:
     def __init__(self):
         self.calls, self.items = [], {}
 
     def __call__(self, argv, stdin):
         self.calls.append((list(argv), stdin))
-        key = tuple(argv[argv.index("service"):])
+        key = tuple(argv[argv.index("service") :])
         if argv[1] == "store":
             self.items[key] = stdin
             return 0, b"", ""
@@ -132,6 +139,7 @@ def test_a_secret_service_error_is_not_taken_for_not_found():
 
 # ---- Windows ----------------------------------------------------------------------------------
 
+
 class FakeAdvapi:
     """advapi32's Cred calls over a dict, with real ctypes structures."""
 
@@ -151,8 +159,10 @@ class FakeAdvapi:
             return 0
         blob = self.items[target]
         buf = (ctypes.c_ubyte * len(blob)).from_buffer_copy(blob)
-        cred = self.be.Cred(CredentialBlobSize=len(blob),
-                            CredentialBlob=ctypes.cast(buf, ctypes.POINTER(ctypes.c_ubyte)))
+        cred = self.be.Cred(
+            CredentialBlobSize=len(blob),
+            CredentialBlob=ctypes.cast(buf, ctypes.POINTER(ctypes.c_ubyte)),
+        )
         self.keep += [buf, cred]
         out[0] = ctypes.pointer(cred)
         return 1
@@ -204,6 +214,7 @@ def test_credential_manager_refuses_a_too_big_secret_and_writes_nothing():
 
 # ---- the choice -------------------------------------------------------------------------------
 
+
 def test_the_file_is_chosen_when_the_tool_is_missing(monkeypatch):
     monkeypatch.delenv("PYTEST_CURRENT_TEST")  # a test run is otherwise given the file
     monkeypatch.setattr(credstore.shutil, "which", lambda t: None)
@@ -240,14 +251,18 @@ def test_the_file_store_round_trips_and_renames_never_over_a_copy(tmp_path):
     assert f.migrated("t-one")
     p = credstore.file_path("t-one")
     assert sorted(x.name for x in p.parent.glob("t-one.key*")) == [
-        "t-one.key.migrated", "t-one.key.migrated.1"]
+        "t-one.key.migrated",
+        "t-one.key.migrated.1",
+    ]
     assert f.migrated("t-one") is False  # nothing left to rename
 
 
 # ---- the redaction keys move into the store ---------------------------------------------------
 
+
 class Mem:
     """A store in memory; `fail_put` and `drop_put` make it fail loudly or silently."""
+
     label, reason = "Test store", ""
 
     def __init__(self, items=None, fail_put=False, drop_put=False):
@@ -386,8 +401,11 @@ def test_doctor_names_the_store_that_holds_the_keys():
 
 # ---- the real store, off by default -----------------------------------------------------------
 
-@pytest.mark.skipif(os.environ.get("KEEPFOLD_REAL_KEYCHAIN") != "1",
-                    reason="writes the real credential store: set KEEPFOLD_REAL_KEYCHAIN=1")
+
+@pytest.mark.skipif(
+    os.environ.get("KEEPFOLD_REAL_KEYCHAIN") != "1",
+    reason="writes the real credential store: set KEEPFOLD_REAL_KEYCHAIN=1",
+)
 def test_a_real_round_trip_on_this_os(monkeypatch):
     monkeypatch.setattr(credstore, "SERVICE", f"keepfold-test-{os.urandom(4).hex()}")
     store = credstore.choose()
@@ -403,6 +421,7 @@ def test_a_real_round_trip_on_this_os(monkeypatch):
 
 
 # ---- two processes at once: a key is never lost -----------------------------------------------
+
 
 class SlowMem(Mem):
     """A store that hands back what it held, then dawdles: a read-modify-write that does not
@@ -441,7 +460,6 @@ def test_a_migration_and_a_write_keep_both_keys():
     _together(tombstone.keys, lambda: tombstone._write_keys([K2]))
     assert sorted(tombstone._parse(mem.items[NAME], "x")) == [K1, K2]
     assert not tombstone.key_file().exists()
-
 
 
 def test_a_lock_held_too_long_is_a_plain_error(monkeypatch):

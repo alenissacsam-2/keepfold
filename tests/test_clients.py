@@ -23,8 +23,11 @@ def test_windows_probes_all_three_layouts(home):
     (profile / CFG).write_text("{}")
     (home / "LOCALAPPDATA" / "Claude-Data" / "empty").mkdir()  # no config: not a profile
     # the Store app's profiles come first, so a first setup writes where that app reads
-    assert clients.claude_desktop_config_paths("win32") == [profile / CFG, classic / CFG,
-                                                            store / CFG]
+    assert clients.claude_desktop_config_paths("win32") == [
+        profile / CFG,
+        classic / CFG,
+        store / CFG,
+    ]
     fresh = home / "LOCALAPPDATA" / "Claude-Data" / "claude_abc123"  # a profile, no config yet
     fresh.mkdir()
     paths = clients.claude_desktop_config_paths("win32")

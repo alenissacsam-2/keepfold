@@ -54,8 +54,15 @@ BUDGET_MAX_MS = 3000  # prime_hook.BUDGET: no hook asks for more
 SLACK_MS = 1800  # brain_client.SLACK_S: past budget + this, the hook stopped waiting
 RING = 50
 LOCK_WAIT_S = 2.0  # a new brain waits this long for a lock whose holder shows no brain files
-QUIET = (anyio.EndOfStream, anyio.IncompleteRead, anyio.DelimiterNotFound,
-         anyio.BrokenResourceError, anyio.ClosedResourceError, OSError, TimeoutError)
+QUIET = (
+    anyio.EndOfStream,
+    anyio.IncompleteRead,
+    anyio.DelimiterNotFound,
+    anyio.BrokenResourceError,
+    anyio.ClosedResourceError,
+    OSError,
+    TimeoutError,
+)
 
 
 class Conn:
@@ -86,11 +93,20 @@ class Host:
     caller runs (the daemon's main thread) or by `start_thread` on its own thread (the app).
     `ops` is read live, so `register_op` after the start still counts."""
 
-    def __init__(self, key: bytes, ops: dict[str, OpHandler], *, v: int = proto.V,
-                 challenge_s: float = proto.CHALLENGE_S, op_s: float = proto.OP_S,
-                 pre_max: int = proto.PRE_AUTH_MAX, conn_max: int = proto.CONN_MAX,
-                 drain_s: float = DRAIN_S, extra: dict | None = None,
-                 warn: Callable[[str], None] = _stderr):
+    def __init__(
+        self,
+        key: bytes,
+        ops: dict[str, OpHandler],
+        *,
+        v: int = proto.V,
+        challenge_s: float = proto.CHALLENGE_S,
+        op_s: float = proto.OP_S,
+        pre_max: int = proto.PRE_AUTH_MAX,
+        conn_max: int = proto.CONN_MAX,
+        drain_s: float = DRAIN_S,
+        extra: dict | None = None,
+        warn: Callable[[str], None] = _stderr,
+    ):
         self.key, self.ops, self.v, self.extra, self.warn = key, ops, v, extra, warn
         self.challenge_s, self.op_s, self.drain_s = challenge_s, op_s, drain_s
         self.pre_max, self.conn_max = pre_max, conn_max
@@ -194,9 +210,15 @@ class Host:
         try:
             async with stream:
                 buf = BufferedByteReceiveStream(stream)
-                if not await proto.accept(stream, buf, self.key, v=self.v,
-                                          challenge_s=self.challenge_s, on_auth=authed,
-                                          extra=self.extra):
+                if not await proto.accept(
+                    stream,
+                    buf,
+                    self.key,
+                    v=self.v,
+                    challenge_s=self.challenge_s,
+                    on_auth=authed,
+                    extra=self.extra,
+                ):
                     return
                 req = await proto.read_op(buf, self.op_s)
                 if req is None:
@@ -219,6 +241,7 @@ class Host:
 
 
 # -- the election ---------------------------------------------------------------------------
+
 
 def _lock(path: Path) -> int | None:
     """The OS lock on byte 0 of `path` (a file nobody else reads: a Windows byte-range lock is
@@ -265,9 +288,20 @@ class Election:
 
     def publish(self, port: int, code: str = "") -> None:
         """Discovery for clients, after the socket listens: <key>.json, atomically."""
-        atomic.replace(self.paths.json, json.dumps({
-            "v": proto.V, "port": port, "pid": os.getpid(), "vault": str(self.vault),
-            "code": code, "started": self.started}), newline=None)
+        atomic.replace(
+            self.paths.json,
+            json.dumps(
+                {
+                    "v": proto.V,
+                    "port": port,
+                    "pid": os.getpid(),
+                    "vault": str(self.vault),
+                    "code": code,
+                    "started": self.started,
+                }
+            ),
+            newline=None,
+        )
 
     def release(self) -> None:
         """Remove the files while the lock is still held (so the next winner's files are never
@@ -316,6 +350,7 @@ def take_over(vault: Path, *, wait_s: float = 10.0) -> Election | None:
 
 # -- the ops --------------------------------------------------------------------------------
 
+
 def _code_mtime() -> float:
     """Newest mtime of the keepfold package's .py files, as mcp_server._code_mtime reads it."""
     return max((p.stat().st_mtime for p in Path(__file__).parent.rglob("*.py")), default=0.0)
@@ -327,9 +362,12 @@ def code_id(mtime: float | None = None) -> str:
     return hashlib.sha256(f"{version('keepfold')}:{m}".encode()).hexdigest()[:16]
 
 
-def prime_op(root: Callable[[], Path | None], ring: deque,
-             run: Callable[[], Callable] | None = None,
-             keeper: Callable[[], Callable] | None = None) -> OpHandler:
+def prime_op(
+    root: Callable[[], Path | None],
+    ring: deque,
+    run: Callable[[], Callable] | None = None,
+    keeper: Callable[[], Callable] | None = None,
+) -> OpHandler:
     """The `prime` op for the vault `root()` gives (None: not_ready): `prime` runs on
     PRIME_LANES threads, the answer is sent, and the outcome row goes to `ring` and the vault.
     `run` and `keeper` give the functions at each call, so a caller can swap them (tests)."""
@@ -342,8 +380,9 @@ def prime_op(root: Callable[[], Path | None], ring: deque,
             return
         if not lane:  # made on the loop that uses it
             lane.append(anyio.CapacityLimiter(PRIME_LANES))
-        got, row = await anyio.to_thread.run_sync((run() if run else prime), r, req,
-                                                  limiter=lane[0])
+        got, row = await anyio.to_thread.run_sync(
+            (run() if run else prime), r, req, limiter=lane[0]
+        )
         try:
             await conn.send(got)
             prefetch.schedule(r, req, got)  # R56: only now the answer is out; off this lane
@@ -351,6 +390,7 @@ def prime_op(root: Callable[[], Path | None], ring: deque,
             if row is not None:
                 ring.append(row)
                 await anyio.to_thread.run_sync(keeper() if keeper else keep, r, row)
+
     return handler
 
 
@@ -361,8 +401,11 @@ def prime(root: Path, req: dict) -> tuple[dict, dict | None]:
 
     raw, client, budget = req.get("raw"), req.get("client"), req.get("budget_ms")
     env = [req.get(k) for k in ("cwd", "project", "vault_env")]
-    if not (isinstance(raw, str) and isinstance(client, str)
-            and all(v is None or isinstance(v, str) for v in env)):
+    if not (
+        isinstance(raw, str)
+        and isinstance(client, str)
+        and all(v is None or isinstance(v, str) for v in env)
+    ):
         return {"ok": False, "why": "op"}, None
     if not flags.warm_hook():
         return {"ok": False, "why": "hook"}, None
@@ -375,12 +418,21 @@ def prime(root: Path, req: dict) -> tuple[dict, dict | None]:
     if rank != "words" and not _warm(root):  # D12 B4: by words this once; the next by meaning
         rank = "words"
     start = time.monotonic()
-    out, late = prime_hook.answer(raw, client, dirs=(cwd, project), vault_env=vault_env or "",
-                                  budget=budget / 1000, mark_first=False, rank=rank)
+    out, late = prime_hook.answer(
+        raw,
+        client,
+        dirs=(cwd, project),
+        vault_env=vault_env or "",
+        budget=budget / 1000,
+        mark_first=False,
+        rank=rank,
+    )
     ms = round((time.monotonic() - start) * 1000)
     c = "lost" if ms > budget + SLACK_MS else "late" if late is not None else "warm"
-    return ({"ok": True, "out": out, "ms": ms, "late": late is not None, "rank": rank},
-            {"c": c, "ms": ms})
+    return (
+        {"ok": True, "out": out, "ms": ms, "late": late is not None, "rank": rank},
+        {"c": c, "ms": ms},
+    )
 
 
 _WARMING = threading.Lock()  # one warm-up thread at a time
@@ -395,8 +447,9 @@ def _warm(root: Path) -> bool:
     if prime.warm():
         return True
     if _WARMING.acquire(blocking=False):
-        threading.Thread(target=_warm_up, args=(root,), daemon=True,
-                         name="keepfold-brain-warm").start()
+        threading.Thread(
+            target=_warm_up, args=(root,), daemon=True, name="keepfold-brain-warm"
+        ).start()
     return False
 
 
@@ -414,13 +467,22 @@ def _warm_up(root: Path) -> None:
 def keep(root: Path, row: dict) -> None:
     """One outcome row into the vault's ring file; a vault busy past 1 s skips it."""
     from keepfold import prime_hook
+
     prime_hook.ring_add(root, row, 1.0)
 
 
 def ping_op() -> OpHandler:
     async def handler(conn: Conn, req: dict) -> None:
-        await conn.send({"ok": True, "v": proto.V, "app": version("keepfold"),
-                         "code": code_id(), "pid": os.getpid()})
+        await conn.send(
+            {
+                "ok": True,
+                "v": proto.V,
+                "app": version("keepfold"),
+                "code": code_id(),
+                "pid": os.getpid(),
+            }
+        )
+
     return handler
 
 
@@ -430,6 +492,7 @@ def compact_op(root: Path) -> OpHandler:
     no checkpoint could truncate) and the vector maps (a mapped file cannot be replaced on
     Windows). Both open again at the next call, so a client never sees an error. The answer
     carries counts only."""
+
     def let_go() -> int:
         from keepfold import index_store, semantic
 
@@ -441,6 +504,7 @@ def compact_op(root: Path) -> OpHandler:
     async def handler(conn: Conn, req: dict) -> None:
         n = await anyio.to_thread.run_sync(let_go)
         await conn.send({"ok": True, "store": n})
+
     return handler
 
 
@@ -448,10 +512,12 @@ def _yield_op(host: Host) -> OpHandler:
     async def handler(conn: Conn, req: dict) -> None:
         await conn.send({"ok": True})
         host.drain()
+
     return handler
 
 
 # -- the daemon -----------------------------------------------------------------------------
+
 
 def _logger(key: str) -> logging.Logger:
     """~/.keepfold/logs/brain-<key>.log, rotated; types and counts only."""
@@ -461,8 +527,9 @@ def _logger(key: str) -> logging.Logger:
         try:
             d = proto.home() / "logs"
             d.mkdir(parents=True, exist_ok=True)
-            h = RotatingFileHandler(d / f"brain-{key}.log", maxBytes=200_000, backupCount=2,
-                                    encoding="utf-8")
+            h = RotatingFileHandler(
+                d / f"brain-{key}.log", maxBytes=200_000, backupCount=2, encoding="utf-8"
+            )
             h.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
             log.addHandler(h)
         except OSError:  # no log file: the brain runs on
@@ -515,12 +582,18 @@ def _fold_slots(log: logging.Logger, on: bool) -> None:
             foldcache.flush()
             foldcache.persist(False)
     except Exception as e:  # noqa: BLE001
-        log.warning("fold checkpoints: %s failed (%s)", "start" if on else "flush",
-                    type(e).__name__)
+        log.warning(
+            "fold checkpoints: %s failed (%s)", "start" if on else "flush", type(e).__name__
+        )
 
 
-def run(vault: Path, *, ops: dict[str, OpHandler] | None = None, idle_s: float = IDLE_S,
-        drain_s: float = DRAIN_S) -> int:
+def run(
+    vault: Path,
+    *,
+    ops: dict[str, OpHandler] | None = None,
+    idle_s: float = IDLE_S,
+    drain_s: float = DRAIN_S,
+) -> int:
     """The daemon for `vault`: exit code 0 after a drain or when another brain already holds the
     vault (nothing is bound then), 1 when it could not start."""
     vault = Path(vault)
@@ -533,9 +606,18 @@ def run(vault: Path, *, ops: dict[str, OpHandler] | None = None, idle_s: float =
         table: dict[str, OpHandler] = {}
         host = Host(el.key, table, drain_s=drain_s, warn=log.warning)
         from keepfold import brain_mcp  # the SDK loads at the first `mcp` client, not here
-        table.update({"prime": prime_op(lambda: vault, ring), "ping": ping_op(),
-                      "yield": _yield_op(host), "mcp": brain_mcp.op(vault),
-                      "compact": compact_op(vault), **OPS, **(ops or {})})
+
+        table.update(
+            {
+                "prime": prime_op(lambda: vault, ring),
+                "ping": ping_op(),
+                "yield": _yield_op(host),
+                "mcp": brain_mcp.op(vault),
+                "compact": compact_op(vault),
+                **OPS,
+                **(ops or {}),
+            }
+        )
         el.publish(host.port, code_id(mtime))
         log.info("start pid=%d port=%d", os.getpid(), host.port)
         _fold_slots(log, True)  # this long-lived process writes the fold checkpoints

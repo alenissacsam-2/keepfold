@@ -3,6 +3,7 @@ D7 check and starts the child, or returns None; `Embedder` wraps it as fastembed
 and finishes a run on the CPU when the child is gone (crash, bad frame, a yield to a local LLM).
 Only bulk work uses it (`semantic._capped_load`). Note text is only ever written to the child's
 stdin: no log line, no file and no exception message in this module holds any (D9)."""
+
 from __future__ import annotations
 
 import contextlib
@@ -72,8 +73,7 @@ def _fail(why: str) -> None:
     log.warning("GPU embedding not used: %s", why)
     with contextlib.suppress(OSError):
         detect.gpu_dir().mkdir(parents=True, exist_ok=True)
-        atomic.replace(detect.gpu_dir() / "last.json",
-                       json.dumps({"ts": time.time(), "why": why}))
+        atomic.replace(detect.gpu_dir() / "last.json", json.dumps({"ts": time.time(), "why": why}))
 
 
 def _end(p: subprocess.Popen, lock_fd: int) -> None:
@@ -128,8 +128,9 @@ class Client:
             n, d = struct.unpack("<II", self._read(8))
             if n != len(texts) or not 0 < d <= MAX_DIM:
                 raise GpuGone("BadFrame")
-            return np.frombuffer(self._read(4 * n * d), dtype="<f4").reshape(n, d).astype(
-                np.float32)
+            return (
+                np.frombuffer(self._read(4 * n * d), dtype="<f4").reshape(n, d).astype(np.float32)
+            )
         except (OSError, ValueError, struct.error) as e:  # a closed or broken pipe
             raise GpuGone(type(e).__name__) from None
 
@@ -143,21 +144,23 @@ class Embedder:
         self.client, self.cpu_load, self.cpu = client, cpu_load, None
         weakref.finalize(self, client.close)
 
-    def embed(self, texts: str | Iterable[str], batch_size: int | None = None,
-              **kw: Any) -> Iterator[np.ndarray]:
+    def embed(
+        self, texts: str | Iterable[str], batch_size: int | None = None, **kw: Any
+    ) -> Iterator[np.ndarray]:
         docs = [texts] if isinstance(texts, str) else list(texts)
         i = 0
         while self.cpu is None and i < len(docs):
             try:
-                rows = self.client.embed(docs[i:i + worker.BATCH])
+                rows = self.client.embed(docs[i : i + worker.BATCH])
             except GpuGone as gone:
                 self._fall_back(str(gone))
                 break
             yield from rows
             i += worker.BATCH
         if self.cpu is not None and i < len(docs):
-            yield from self.cpu.embed(docs[i:], **({} if batch_size is None
-                                                   else {"batch_size": batch_size}), **kw)
+            yield from self.cpu.embed(
+                docs[i:], **({} if batch_size is None else {"batch_size": batch_size}), **kw
+            )
 
     def _fall_back(self, why: str) -> None:
         self.client.close()  # the child's VRAM goes first, then the CPU copy loads
@@ -181,12 +184,13 @@ def _hello(p: subprocess.Popen) -> dict:
         raise GpuGone("HandshakeTimeout")
     try:
         hello = json.loads(box[0])
-    except (IndexError, ValueError):
+    except IndexError, ValueError:
         raise GpuGone("ChildExited" if not box or not box[0] else "BadFrame") from None
     if not isinstance(hello, dict) or hello.get("ok") is not True:
         why = hello.get("why") if isinstance(hello, dict) else None
-        raise GpuGone(why if isinstance(why, str) and re.fullmatch(r"\w{1,60}", why)
-                      else "BadFrame")
+        raise GpuGone(
+            why if isinstance(why, str) and re.fullmatch(r"\w{1,60}", why) else "BadFrame"
+        )
     return hello
 
 
@@ -211,10 +215,20 @@ def open(preset: str, cmd: list[str] | None = None) -> Client | None:  # noqa: A
         return None
     try:
         p = subprocess.Popen(
-            cmd or [sys.executable, "-m", "keepfold.gpu.worker", preset, str(s["pack"]),
-                    str(spec["gpu_mb"])],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            creationflags=PRIORITY)
+            cmd
+            or [
+                sys.executable,
+                "-m",
+                "keepfold.gpu.worker",
+                preset,
+                str(s["pack"]),
+                str(spec["gpu_mb"]),
+            ],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            creationflags=PRIORITY,
+        )
     except OSError as e:
         os.close(fd)
         _fail(type(e).__name__)

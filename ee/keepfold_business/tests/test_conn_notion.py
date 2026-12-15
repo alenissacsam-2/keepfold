@@ -45,24 +45,52 @@ CID = "nt"
 TOKEN = b"ntn_FIXTURE0000000000000000000000000001"
 T0 = "2026-12-08T12:00:00Z"
 ALICE, BOB, CAROL, DAN = (f"{i * 8}-{i * 4}-4{i * 3}-8{i * 3}-{i * 12}" for i in "1234")
-A, B, C = ("a0000000-0000-4000-8000-00000000000a", "b0000000-0000-4000-8000-00000000000b",
-           "c0000000-0000-4000-8000-00000000000c")
-REL, COL, DB, DS, R1, R2 = ("a1000000-0000-4000-8000-000000000001",
-                            "a2000000-0000-4000-8000-000000000002",
-                            "d0000000-0000-4000-8000-00000000000d",
-                            "e0000000-0000-4000-8000-00000000000e",
-                            "f1000000-0000-4000-8000-000000000001",
-                            "f2000000-0000-4000-8000-000000000002")
-B1, C1, DEEP = ("b1000000-0000-4000-8000-000000000001", "c1000000-0000-4000-8000-000000000001",
-                "c2000000-0000-4000-8000-000000000002")
+A, B, C = (
+    "a0000000-0000-4000-8000-00000000000a",
+    "b0000000-0000-4000-8000-00000000000b",
+    "c0000000-0000-4000-8000-00000000000c",
+)
+REL, COL, DB, DS, R1, R2 = (
+    "a1000000-0000-4000-8000-000000000001",
+    "a2000000-0000-4000-8000-000000000002",
+    "d0000000-0000-4000-8000-00000000000d",
+    "e0000000-0000-4000-8000-00000000000e",
+    "f1000000-0000-4000-8000-000000000001",
+    "f2000000-0000-4000-8000-000000000002",
+)
+B1, C1, DEEP = (
+    "b1000000-0000-4000-8000-000000000001",
+    "c1000000-0000-4000-8000-000000000001",
+    "c2000000-0000-4000-8000-000000000002",
+)
 BIG = "c3000000-0000-4000-8000-000000000003"
-CFG = {"roots": [{"page": A, "readers": [f"user:{ALICE}", "group:eng"]},
-                 {"page": B, "readers": [f"user:{ALICE}", f"user:{CAROL}"]},
-                 {"page": C, "readers": ["domain:firm.test"]}],
-       "groups": {"eng": [BOB]}}
-WORDS = ("relcanary", "colcanary", "roadcanary", "bandcanary", "bandcanary2", "handbookcanary",
-         "wiki", "Release", "Column", "Roadmap", "Salary", "Band", "Handbook", "Vacation",
-         "Deeply", "second", "level1")
+CFG = {
+    "roots": [
+        {"page": A, "readers": [f"user:{ALICE}", "group:eng"]},
+        {"page": B, "readers": [f"user:{ALICE}", f"user:{CAROL}"]},
+        {"page": C, "readers": ["domain:firm.test"]},
+    ],
+    "groups": {"eng": [BOB]},
+}
+WORDS = (
+    "relcanary",
+    "colcanary",
+    "roadcanary",
+    "bandcanary",
+    "bandcanary2",
+    "handbookcanary",
+    "wiki",
+    "Release",
+    "Column",
+    "Roadmap",
+    "Salary",
+    "Band",
+    "Handbook",
+    "Vacation",
+    "Deeply",
+    "second",
+    "level1",
+)
 MIN = timedelta(minutes=1)
 
 
@@ -122,26 +150,45 @@ class FakeNotion:
         if "block" in spec:
             return {"type": "block_id", "block_id": spec["block"]}
         if "data_source" in spec:
-            return {"type": "data_source_id", "data_source_id": spec["data_source"],
-                    "database_id": spec["database"]}
+            return {
+                "type": "data_source_id",
+                "data_source_id": spec["data_source"],
+                "database_id": spec["database"],
+            }
         return {"type": "workspace", "workspace": True}
 
     def page(self, h: str) -> dict:
         s = self.pages[h]
         flag = self.trash.get(h)
-        return {"object": "page", "id": self.dashed(h), "created_time": "2026-11-01T09:00:00.000Z",
-                "last_edited_time": s["edited"], "parent": self.parent(s["parent"]),
-                "archived": flag == "archived", "in_trash": flag == "in_trash",
-                "properties": {"Name": {"id": "title", "type": "title",
-                                        "title": [{"type": "text", "plain_text": s["title"]}]}},
-                "url": f"https://www.notion.so/{h}", "public_url": f"https://pub.notion.site/{h}"}
+        return {
+            "object": "page",
+            "id": self.dashed(h),
+            "created_time": "2026-11-01T09:00:00.000Z",
+            "last_edited_time": s["edited"],
+            "parent": self.parent(s["parent"]),
+            "archived": flag == "archived",
+            "in_trash": flag == "in_trash",
+            "properties": {
+                "Name": {
+                    "id": "title",
+                    "type": "title",
+                    "title": [{"type": "text", "plain_text": s["title"]}],
+                }
+            },
+            "url": f"https://www.notion.so/{h}",
+            "public_url": f"https://pub.notion.site/{h}",
+        }
 
     def block(self, b: dict) -> dict:
         t = b["type"]
-        out = {"object": "block", "id": b["id"], "type": t,
-               "has_children": hx(b["id"]) in self.blocks and t not in ("child_page",
-                                                                        "child_database"),
-               "in_trash": b.get("trash", False)}
+        out = {
+            "object": "block",
+            "id": b["id"],
+            "type": t,
+            "has_children": hx(b["id"]) in self.blocks
+            and t not in ("child_page", "child_database"),
+            "in_trash": b.get("trash", False),
+        }
         if t == "child_page":
             out["child_page"] = {"title": b["title"]}
         elif t == "child_database":
@@ -161,11 +208,22 @@ class FakeNotion:
 
     # -- the transport
 
-    def __call__(self, url, *, hosts, method="GET", headers=None, body=None, max_bytes=0,
-                 zero_egress=True, private=None):
+    def __call__(
+        self,
+        url,
+        *,
+        hosts,
+        method="GET",
+        headers=None,
+        body=None,
+        max_bytes=0,
+        zero_egress=True,
+        private=None,
+    ):
         u = urlsplit(url)
-        assert u.scheme == "https" and u.hostname == "api.notion.com" and hosts == (
-            "api.notion.com",), url
+        assert (
+            u.scheme == "https" and u.hostname == "api.notion.com" and hosts == ("api.notion.com",)
+        ), url
         assert u.path.startswith("/v1/") and not u.username, url
         path, q = u.path[3:], dict(parse_qsl(u.query))
         h = {k.lower(): v for k, v in (headers or {}).items()}
@@ -185,8 +243,12 @@ class FakeNotion:
         n = min(int(q.get("page_size", 100)), self.size)
         off = int(q.get("start_cursor") or 0)
         more = len(rows) > off + n
-        return {"object": "list", "results": rows[off:off + n], "has_more": more,
-                "next_cursor": str(off + n) if more else None}
+        return {
+            "object": "list",
+            "results": rows[off : off + n],
+            "has_more": more,
+            "next_cursor": str(off + n) if more else None,
+        }
 
     def answer(self, parts, q, body):
         kind, ident = parts[0], hx(parts[1]) if len(parts) > 1 else ""
@@ -205,16 +267,25 @@ class FakeNotion:
             return {"object": "block", "id": self.dashed(ident), "parent": par} if par else None
         if kind == "databases":
             d = self.dbs.get(ident)
-            return d and {"object": "database", "id": self.dashed(ident),
-                          "parent": self.parent(d["parent"]),
-                          "data_sources": [{"id": self.dashed(hx(x)), "name": "Roadmap"}
-                                           for x in d["data_sources"]]}
+            return d and {
+                "object": "database",
+                "id": self.dashed(ident),
+                "parent": self.parent(d["parent"]),
+                "data_sources": [
+                    {"id": self.dashed(hx(x)), "name": "Roadmap"} for x in d["data_sources"]
+                ],
+            }
         if kind == "data_sources" and len(parts) == 3:
             assert parts[2] == "query" and set(body) <= {"page_size", "start_cursor"}
-            rows = [self.page(r) for r in self.sources.get(ident, [])
-                    if not self.trash.get(r) and r not in self.gone]
-            return self.paged(rows, {"page_size": body.get("page_size", 100),
-                                     "start_cursor": body.get("start_cursor")})
+            rows = [
+                self.page(r)
+                for r in self.sources.get(ident, [])
+                if not self.trash.get(r) and r not in self.gone
+            ]
+            return self.paged(
+                rows,
+                {"page_size": body.get("page_size", 100), "start_cursor": body.get("start_cursor")},
+            )
         raise AssertionError(parts)
 
 
@@ -223,12 +294,19 @@ class Direct:
 
     def __init__(self, fake: FakeNotion, auth: dict | None = None):
         self.fake = fake
-        self.auth = auth or {"Authorization": "Bearer " + TOKEN.decode(),
-                             "Notion-Version": conn_notion.API_VERSION}
+        self.auth = auth or {
+            "Authorization": "Bearer " + TOKEN.decode(),
+            "Notion-Version": conn_notion.API_VERSION,
+        }
 
     def __call__(self, url, *, method="GET", headers=None, body=None):
-        s, h, raw = self.fake(url, hosts=("api.notion.com",), method=method,
-                              headers={**(headers or {}), **self.auth}, body=body)
+        s, h, raw = self.fake(
+            url,
+            hosts=("api.notion.com",),
+            method=method,
+            headers={**(headers or {}), **self.auth},
+            body=body,
+        )
         if s == 429:
             raise RateLimited(self.fake.clock() + timedelta(seconds=int(h["retry-after"])))
         if s in (404, 410):
@@ -253,6 +331,7 @@ def _clean(monkeypatch):
         if sys._getframe(1).f_globals["__name__"].startswith("keepfold_business.conn"):
             raise AssertionError("sleep")
         real(*a)
+
     monkeypatch.setattr(time, "sleep", sleep)
     creds = conn_kit.use_fake_creds()
     yield creds
@@ -294,37 +373,72 @@ def texts(cfg, http, changes, used):
 
 # ---- config --------------------------------------------------------------------------------------
 
+
 def test_config_is_cleaned_and_reconcile_defaults_to_hourly():
-    got = conn.check_config("notion", {
-        "roots": [{"page": A.upper().replace("-", ""), "readers": [f"user:{ALICE.upper()}",
-                                                                  "domain:Firm.Test", "group:eng",
-                                                                  "group:eng"]}],
-        "groups": {"eng": [BOB.upper(), BOB], "ops": [ALICE]}, "in_prime": True})
-    assert got == {"roots": [{"page": hx(A), "readers": [f"user:{ALICE}", "domain:firm.test",
-                                                         "group:eng"]}],
-                   "groups": {"eng": [BOB], "ops": [ALICE]}, "in_prime": True,
-                   "reconcile_every_minutes": 60}
-    assert conn.check_config("notion", {}) == {"roots": [], "groups": {},
-                                               "reconcile_every_minutes": 60}
+    got = conn.check_config(
+        "notion",
+        {
+            "roots": [
+                {
+                    "page": A.upper().replace("-", ""),
+                    "readers": [
+                        f"user:{ALICE.upper()}",
+                        "domain:Firm.Test",
+                        "group:eng",
+                        "group:eng",
+                    ],
+                }
+            ],
+            "groups": {"eng": [BOB.upper(), BOB], "ops": [ALICE]},
+            "in_prime": True,
+        },
+    )
+    assert got == {
+        "roots": [{"page": hx(A), "readers": [f"user:{ALICE}", "domain:firm.test", "group:eng"]}],
+        "groups": {"eng": [BOB], "ops": [ALICE]},
+        "in_prime": True,
+        "reconcile_every_minutes": 60,
+    }
+    assert conn.check_config("notion", {}) == {
+        "roots": [],
+        "groups": {},
+        "reconcile_every_minutes": 60,
+    }
 
 
-@pytest.mark.parametrize("bad", [
-    {"roots": [{"page": A, "readers": []}]},  # a root without readers is refused
-    {"roots": [{"page": A}]}, {"roots": [{"readers": [f"user:{ALICE}"]}]},
-    {"roots": [{"page": A, "readers": [f"user:{ALICE}"], "extra": 1}]},
-    {"roots": [{"page": "not-an-id", "readers": [f"user:{ALICE}"]}]},
-    {"roots": [{"page": A, "readers": [f"user:{ALICE}"]}] * 2},  # one root twice
-    {"roots": [{"page": A, "readers": ["group:nobody"]}]},  # a group nobody declared
-    {"roots": [{"page": A, "readers": ["user:alice"]}]},
-    {"roots": [{"page": A, "readers": ["*"]}]}, {"roots": [{"page": A, "readers": ["everyone"]}]},
-    {"roots": [{"page": A, "readers": ["domain:a..b"]}]},
-    {"roots": [{"page": A, "readers": ["domain:"]}]},
-    {"roots": [{"page": A, "readers": "user"}]}, {"roots": "x"}, {"roots": {}},
-    {"roots": [{"page": A, "readers": [f"user:{ALICE}"]}] + [
-        {"page": f"{i:032x}", "readers": [f"user:{ALICE}"]} for i in range(1, 51)]},
-    {"groups": {"Eng": [BOB]}}, {"groups": {"eng": []}}, {"groups": {"eng": ["bob"]}},
-    {"groups": {"eng": BOB}}, {"groups": []}, {"groups": {"a:b": [BOB]}},
-    {"typo": 1}, {"host": "x.test"}, {"token": "ntn_x"}])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"roots": [{"page": A, "readers": []}]},  # a root without readers is refused
+        {"roots": [{"page": A}]},
+        {"roots": [{"readers": [f"user:{ALICE}"]}]},
+        {"roots": [{"page": A, "readers": [f"user:{ALICE}"], "extra": 1}]},
+        {"roots": [{"page": "not-an-id", "readers": [f"user:{ALICE}"]}]},
+        {"roots": [{"page": A, "readers": [f"user:{ALICE}"]}] * 2},  # one root twice
+        {"roots": [{"page": A, "readers": ["group:nobody"]}]},  # a group nobody declared
+        {"roots": [{"page": A, "readers": ["user:alice"]}]},
+        {"roots": [{"page": A, "readers": ["*"]}]},
+        {"roots": [{"page": A, "readers": ["everyone"]}]},
+        {"roots": [{"page": A, "readers": ["domain:a..b"]}]},
+        {"roots": [{"page": A, "readers": ["domain:"]}]},
+        {"roots": [{"page": A, "readers": "user"}]},
+        {"roots": "x"},
+        {"roots": {}},
+        {
+            "roots": [{"page": A, "readers": [f"user:{ALICE}"]}]
+            + [{"page": f"{i:032x}", "readers": [f"user:{ALICE}"]} for i in range(1, 51)]
+        },
+        {"groups": {"Eng": [BOB]}},
+        {"groups": {"eng": []}},
+        {"groups": {"eng": ["bob"]}},
+        {"groups": {"eng": BOB}},
+        {"groups": []},
+        {"groups": {"a:b": [BOB]}},
+        {"typo": 1},
+        {"host": "x.test"},
+        {"token": "ntn_x"},
+    ],
+)
 def test_config_refuses_empty_readers_typos_and_junk(bad):
     with pytest.raises(ValueError):
         conn.check_config("notion", bad)
@@ -341,12 +455,21 @@ def test_the_kind_is_registered_unverified_and_names_one_host(nt):
 
 # ---- credential ----------------------------------------------------------------------------------
 
+
 def test_the_token_is_checked_and_sent_with_the_pinned_version(nt):
     c, _, http = nt
-    assert c.auth(TOKEN + b"\n", http) == {"Authorization": "Bearer " + TOKEN.decode(),
-                                           "Notion-Version": "2026-03-11"}
-    for bad in (b"", b"short", b"ntn_has space in it 000000000", b"ntn_\xff\xfe00000000000000000",
-                b"Bearer " + TOKEN, b"ntn_\n00000000000000000000"):
+    assert c.auth(TOKEN + b"\n", http) == {
+        "Authorization": "Bearer " + TOKEN.decode(),
+        "Notion-Version": "2026-03-11",
+    }
+    for bad in (
+        b"",
+        b"short",
+        b"ntn_has space in it 000000000",
+        b"ntn_\xff\xfe00000000000000000",
+        b"Bearer " + TOKEN,
+        b"ntn_\n00000000000000000000",
+    ):
         with pytest.raises(Denied) as e:
             c.auth(bad, http)
         assert e.value.reason == "bad_credential"
@@ -354,6 +477,7 @@ def test_the_token_is_checked_and_sent_with_the_pinned_version(nt):
 
 
 # ---- scopes: the declared roots, never public ----------------------------------------------------
+
 
 def test_scopes_are_the_declared_roots_never_public_and_need_no_call(nt):
     c, fake, http = nt
@@ -364,13 +488,15 @@ def test_scopes_are_the_declared_roots_never_public_and_need_no_call(nt):
 
 # ---- who may read: the declared readers, and the intersection for a nested root ------------------
 
+
 def test_acl_is_the_declared_readers_as_principals(nt):
     c, fake, http = nt
     a = c.acl(http, f"root:{hx(A)}", None)
     assert a.public is False and a.scope == f"root:{hx(A)}"
     assert a.readers == frozenset({p(ALICE), conn.principal(CID, "g", "eng")})
     assert c.acl(http, f"root:{hx(C)}", None).readers == frozenset(
-        {conn.principal(CID, "d", "firm.test")})
+        {conn.principal(CID, "d", "firm.test")}
+    )
     assert all(conn.PRINCIPAL_RE.fullmatch(x) for x in a.readers) and "*" not in a.readers
     with pytest.raises(conn.Unchanged):
         c.acl(http, f"root:{hx(A)}", a.etag)
@@ -388,14 +514,22 @@ def test_a_nested_root_gets_the_intersection_of_every_root_above_it(nt):
     both = {**CFG, "roots": [CFG["roots"][0], b_eng, CFG["roots"][2]]}
     assert make(both).acl(http, f"root:{hx(B)}", None).readers == frozenset({p(BOB)})
     # an empty intersection reads for nobody, it is not an error
-    none = {**CFG, "roots": [CFG["roots"][0], {"page": B, "readers": [f"user:{CAROL}"]},
-                             CFG["roots"][2]]}
+    none = {
+        **CFG,
+        "roots": [CFG["roots"][0], {"page": B, "readers": [f"user:{CAROL}"]}, CFG["roots"][2]],
+    }
     assert make(none).acl(http, f"root:{hx(B)}", None).readers == frozenset()
     # a domain reader meets only the same domain reader (no email is known here)
-    dom = {**CFG, "roots": [{"page": A, "readers": ["domain:firm.test"]},
-                            {"page": B, "readers": [f"user:{ALICE}", "domain:firm.test"]}]}
+    dom = {
+        **CFG,
+        "roots": [
+            {"page": A, "readers": ["domain:firm.test"]},
+            {"page": B, "readers": [f"user:{ALICE}", "domain:firm.test"]},
+        ],
+    }
     assert make(dom).acl(http, f"root:{hx(B)}", None).readers == frozenset(
-        {conn.principal(CID, "d", "firm.test")})
+        {conn.principal(CID, "d", "firm.test")}
+    )
 
 
 def test_the_chain_survives_an_unreadable_ancestor_page(nt):
@@ -426,6 +560,7 @@ def test_groups_are_fed_to_the_framework_without_a_call(nt):
 
 # ---- changes: the walk ---------------------------------------------------------------------------
 
+
 def test_the_walk_finds_every_page_a_column_a_database_and_each_roots_own_pages(nt):
     c, fake, http = nt
     got, cursor, used, n = round_(CFG, http)
@@ -437,7 +572,8 @@ def test_the_walk_finds_every_page_a_column_a_database_and_each_roots_own_pages(
     assert all(conn.KEY_RE.fullmatch(x.key) and conn_notion.KEY_RE.fullmatch(x.key) for x in got)
     assert json.loads(cursor)["i"] == 0 and json.loads(cursor)["q"] == []
     assert [x for x in fake.calls if x[1] == "POST"] and all(
-        x[1] == "GET" or x[2] == f"/data_sources/{hx(DS)}/query" for x in fake.calls)
+        x[1] == "GET" or x[2] == f"/data_sources/{hx(DS)}/query" for x in fake.calls
+    )
 
 
 def test_a_page_reads_as_plain_text_without_its_child_pages(nt):
@@ -446,8 +582,12 @@ def test_a_page_reads_as_plain_text_without_its_child_pages(nt):
     t = texts(CFG, http, got, used)
     rel = t[key(REL)]
     assert rel.kind == "page" and rel.scope == f"root:{hx(A)}" and rel.title == "Release process"
-    assert rel.body.splitlines() == ["# Release process", "Ship on Monday relcanary", "More detail",
-                                     "nested toggle text"]
+    assert rel.body.splitlines() == [
+        "# Release process",
+        "Ship on Monday relcanary",
+        "More detail",
+        "nested toggle text",
+    ]
     assert rel.url == f"https://www.notion.so/{hx(REL)}" and rel.origin == "member"
     assert "public" not in rel.url and rel.updated == "2026-12-02T10:00:00.000Z"
     assert t[key(COL)].body == "inside a column colcanary" and t[key(COL)].scope == f"root:{hx(A)}"
@@ -518,8 +658,11 @@ def test_database_rows_page_by_cursor_and_the_page_cap_holds(nt):
     c, fake, http = nt
     for i in range(130):
         rid = f"f9{i:06x}-0000-4000-8000-000000000000"
-        fake.pages[hx(rid)] = {"title": f"row {i}", "parent": {
-            "data_source": DS, "database": DB}, "edited": "2026-12-03T12:00:00.000Z"}
+        fake.pages[hx(rid)] = {
+            "title": f"row {i}",
+            "parent": {"data_source": DS, "database": DB},
+            "edited": "2026-12-03T12:00:00.000Z",
+        }
         fake.sources[hx(DS)].append(hx(rid))
     got, _, _, _ = round_(CFG, http)
     assert len(got) == len(ALL) + 130 and len({x.key for x in got}) == len(got)
@@ -532,7 +675,8 @@ def test_the_page_depth_and_page_count_caps_leave_out_not_fail(nt, monkeypatch):
     got, _, _, _ = round_(CFG, http)
     assert key(COL) not in {x.key for x in got} and key(REL) in {x.key for x in got}
     assert make().keys(http, f"root:{hx(A)}") == sorted(
-        {key(A), key(REL), key(R1), key(R2)})  # the same cut for the reconcile: nothing is deleted
+        {key(A), key(REL), key(R1), key(R2)}
+    )  # the same cut for the reconcile: nothing is deleted
     monkeypatch.setattr(conn_notion, "PAGE_DEPTH", 10)
     monkeypatch.setattr(conn_notion, "MAX_PAGES", 3)
     assert len(make().keys(http, f"root:{hx(A)}")) <= 4
@@ -543,10 +687,15 @@ def test_text_stops_at_five_levels_and_two_thousand_blocks(nt):
     got, _, used, _ = round_(CFG, http)
     body = texts(CFG, http, got, used)[key(DEEP)].body
     assert body.splitlines() == [f"level{i}" for i in range(1, 6)]  # six and seven are cut
-    fake.pages[hx(BIG)] = {"title": "Big", "parent": {"page": C},
-                           "edited": "2026-12-05T13:00:00.000Z"}
-    fake.blocks[hx(BIG)] = [{"id": f"c3100000-0000-4000-8000-{i:012x}", "type": "paragraph",
-                             "text": f"line {i}"} for i in range(2100)]
+    fake.pages[hx(BIG)] = {
+        "title": "Big",
+        "parent": {"page": C},
+        "edited": "2026-12-05T13:00:00.000Z",
+    }
+    fake.blocks[hx(BIG)] = [
+        {"id": f"c3100000-0000-4000-8000-{i:012x}", "type": "paragraph", "text": f"line {i}"}
+        for i in range(2100)
+    ]
     fake.blocks[hx(C)].append({"id": BIG, "type": "child_page", "title": "Big"})
     big = make().text(http, key(BIG))
     assert big.scope == f"root:{hx(C)}" and len(big.body.splitlines()) == 2000
@@ -556,6 +705,7 @@ def test_text_stops_at_five_levels_and_two_thousand_blocks(nt):
 
 # ---- one item --------------------------------------------------------------------------------
 
+
 def test_text_of_a_key_the_walk_did_not_carry_finds_its_root_by_climbing(nt):
     c, fake, http = nt
     assert make().text(http, key(COL)).scope == f"root:{hx(A)}"  # up through a column block
@@ -563,8 +713,11 @@ def test_text_of_a_key_the_walk_did_not_carry_finds_its_root_by_climbing(nt):
     assert make().text(http, key(B1)).scope == f"root:{hx(B)}"  # the nearest declared root
     assert make().text(http, key(B)).scope == f"root:{hx(B)}"
     assert make().text(http, key(C1)).body == "vacation handbookcanary"
-    fake.pages[hx(BIG)] = {"title": "Elsewhere", "parent": {"workspace": True},
-                           "edited": "2026-12-05T13:00:00.000Z"}
+    fake.pages[hx(BIG)] = {
+        "title": "Elsewhere",
+        "parent": {"workspace": True},
+        "edited": "2026-12-05T13:00:00.000Z",
+    }
     fake.trash[hx(C1)] = "in_trash"
     for k in (key(BIG), key(C1), "page:" + "0" * 32, "page:xyz", "issue:1", "page:" + hx(BIG)[:-1]):
         assert make().text(http, k) is None  # not under a root, trashed, unknown, malformed
@@ -574,6 +727,7 @@ def test_text_of_a_key_the_walk_did_not_carry_finds_its_root_by_climbing(nt):
 
 
 # ---- reconcile listing ---------------------------------------------------------------------------
+
 
 def test_the_listing_is_every_live_page_of_the_root_and_not_a_nested_roots(nt):
     c, fake, http = nt
@@ -603,11 +757,16 @@ def test_a_listing_that_fails_raises_never_returns_a_part(nt):
 
 # ---- identities ----------------------------------------------------------------------------------
 
+
 def test_identities_are_the_emails_of_people_only(nt):
     c, fake, http = nt
     got = c.identities(http)
-    assert got == [(ALICE, "email", "a@firm.test"), (BOB, "email", "b@firm.test"),
-                   (CAROL, "email", "carol@firm.test"), (DAN, "email", "dan@other.test")]
+    assert got == [
+        (ALICE, "email", "a@firm.test"),
+        (BOB, "email", "b@firm.test"),
+        (CAROL, "email", "carol@firm.test"),
+        (DAN, "email", "dan@other.test"),
+    ]
     assert all(conn.EXT_RE.fullmatch(e) for e, _, _ in got)  # no bot, nobody without an email
     fake.size = 2  # paged: the same answer
     assert make().identities(http) == got
@@ -621,6 +780,7 @@ def test_identities_are_the_emails_of_people_only(nt):
 
 # ---- end to end through the sync job -------------------------------------------------------------
 
+
 class World:
     """`conn_sync.sync_all` with the fake Notion as `fetch`, a fake clock and a fake credential."""
 
@@ -632,8 +792,9 @@ class World:
         credstore.put(conn.cred_name(CID), TOKEN)
 
     def sync(self, **kw):
-        return conn_sync.sync_all(self.root, clock=self.clock, rng=lambda: 1.0, fetch=self.fake,
-                                  **kw).get(CID)
+        return conn_sync.sync_all(
+            self.root, clock=self.clock, rng=lambda: 1.0, fetch=self.fake, **kw
+        ).get(CID)
 
     def reader(self):
         return ConnStore.reader(self.root, CID, "notion", self.clock)
@@ -644,8 +805,11 @@ class World:
             mine = {p(w) for w in who}
             if domain:
                 mine.add(conn.principal(CID, "d", "firm.test"))
-            return {s.key_of(h["iid"]) for w in WORDS
-                    for h in s.search(mine, w, stale_after=timedelta(hours=1), limit=200)}
+            return {
+                s.key_of(h["iid"])
+                for w in WORDS
+                for h in s.search(mine, w, stale_after=timedelta(hours=1), limit=200)
+            }
         finally:
             s.close()
 
@@ -671,8 +835,11 @@ def test_nothing_is_public_and_an_undeclared_reader_widens_nothing(world):
     readers = {r[0] for r in s._q("SELECT principal FROM readers")}
     s.close()
     assert "*" not in readers and all(conn.reader_ok(CID, x, False) for x in readers)
-    assert readers == {p(ALICE), conn.principal(CID, "g", "eng"), conn.principal(
-        CID, "d", "firm.test")}  # exactly the declaration, and B's intersection is Alice alone
+    assert readers == {
+        p(ALICE),
+        conn.principal(CID, "g", "eng"),
+        conn.principal(CID, "d", "firm.test"),
+    }  # exactly the declaration, and B's intersection is Alice alone
 
 
 def test_an_edit_of_the_declaration_revokes_at_the_next_acl_pass(world):
@@ -770,9 +937,14 @@ def test_no_secret_and_no_notion_text_reaches_a_file_a_log_or_the_audit_chain(wo
     s = world.reader()
     assert {x["ext"]: x["err"] for x in s.scopes()}[f"root:{hx(C)}"] == "server"
     s.close()
-    blobs = b"".join(f.read_bytes() for f in Path(world.root).rglob("*")
-                     if f.is_file() and f.suffix in (".db", ".jsonl", ".yaml", ".log", "")
-                     and "-wal" not in f.name and "-shm" not in f.name)
+    blobs = b"".join(
+        f.read_bytes()
+        for f in Path(world.root).rglob("*")
+        if f.is_file()
+        and f.suffix in (".db", ".jsonl", ".yaml", ".log", "")
+        and "-wal" not in f.name
+        and "-shm" not in f.name
+    )
     logs = caplog.text + repr(r) + repr(r2)
     assert TOKEN not in blobs and TOKEN.decode() not in logs
     assert b"pub.notion.site" not in blobs and "pub.notion.site" not in logs  # `public_url` unread
@@ -787,6 +959,7 @@ def test_a_bad_credential_is_refused_before_any_request(world):
 
 
 # ---- identity mapping through the job: L4 --------------------------------------------------------
+
 
 @pytest.fixture
 def gate(team_root, team_cfg, https_app, monkeypatch):
@@ -868,4 +1041,3 @@ def test_a_stale_scope_hides_for_members_too(gate):
         world.sync(team_domains=frozenset({"firm.test"}))
     assert run(w, "a", federate.find, "Handbook") == []  # past stale_after: hidden, not open
     assert run(w, "a", federate.find, "Release")
-

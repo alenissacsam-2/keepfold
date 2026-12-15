@@ -43,8 +43,12 @@ from typing import Any
 from keepfold import memrec
 
 TOOL = "mempalace"
-CHROMA, EXACT, KG, REVISIONS = ("chroma.sqlite3", "sqlite_exact.sqlite3",
-                                "knowledge_graph.sqlite3", "drawer_revisions.jsonl")
+CHROMA, EXACT, KG, REVISIONS = (
+    "chroma.sqlite3",
+    "sqlite_exact.sqlite3",
+    "knowledge_graph.sqlite3",
+    "drawer_revisions.jsonl",
+)
 # a damaged schema can also fail to decode (UnicodeDecodeError is a ValueError)
 _ERRORS = (sqlite3.Error, ValueError, OverflowError)
 MAX_TEXT = 200_000  # one page; the writer's PAGE_CHARS is the same
@@ -60,18 +64,41 @@ Items = list[tuple[int, dict[str, Any] | str]]  # (position in its list, a dict 
 Drawer = tuple[str, str, dict[str, Any]]  # (drawer id, text, metadata)
 
 _NEED = {
-    "chroma": {"collections": {"id", "name"}, "segments": {"id", "type", "scope", "collection"},
-               "embeddings": {"id", "segment_id", "embedding_id"},
-               "embedding_metadata": {"id", "key", "string_value", "int_value", "float_value",
-                                      "bool_value"}},
-    "sqlite_exact": {"documents": {"collection_id", "id", "document", "metadata_json"},
-                     "collections": {"id", "name"}},
-    "kg": {"entities": {"id", "name", "type"},
-           "triples": {"id", "subject", "predicate", "object", "valid_from", "valid_to",
-                       "source_drawer_id", "extracted_at"}}}
+    "chroma": {
+        "collections": {"id", "name"},
+        "segments": {"id", "type", "scope", "collection"},
+        "embeddings": {"id", "segment_id", "embedding_id"},
+        "embedding_metadata": {
+            "id",
+            "key",
+            "string_value",
+            "int_value",
+            "float_value",
+            "bool_value",
+        },
+    },
+    "sqlite_exact": {
+        "documents": {"collection_id", "id", "document", "metadata_json"},
+        "collections": {"id", "name"},
+    },
+    "kg": {
+        "entities": {"id", "name", "type"},
+        "triples": {
+            "id",
+            "subject",
+            "predicate",
+            "object",
+            "valid_from",
+            "valid_to",
+            "source_drawer_id",
+            "extracted_at",
+        },
+    },
+}
 
 
 # ---- small readers: each takes anything and never raises ----
+
 
 def _s(x: Any, cap: int = memrec.MAX_FIELD) -> str:
     if isinstance(x, int) and not isinstance(x, bool):
@@ -123,7 +150,7 @@ def _num(x: Any) -> float:
             return float(x)
         if isinstance(x, str) and x.strip().isdigit():
             return float(x.strip())
-    except (ValueError, OverflowError):
+    except ValueError, OverflowError:
         pass
     return float("inf")
 
@@ -143,10 +170,11 @@ def _hash(wing: str, source_file: str) -> str:
 
 def _tags(*parts: Any) -> list[str]:
     seen = dict.fromkeys(t for x in parts if (t := _s(x, 128).lower()))
-    return list(seen)[:memrec.MAX_TAGS]
+    return list(seen)[: memrec.MAX_TAGS]
 
 
 # ---- copying and querying one SQLite file, safely ----
+
 
 def _open_regular(src: Path) -> int | None:
     """A read-only descriptor of a regular file (never through a symlink), else None."""
@@ -156,8 +184,12 @@ def _open_regular(src: Path) -> int | None:
             return None
     except OSError:
         return None
-    flags = (os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
-             | getattr(os, "O_NONBLOCK", 0))
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_BINARY", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+    )
     try:
         fd = os.open(src, flags)
     except OSError:
@@ -173,7 +205,7 @@ def _open_regular(src: Path) -> int | None:
 
 
 def _copy(src: Path, dst: Path, budget: list[int]) -> str:
-    """"" when copied, "not a regular file", or "truncated" when the shared budget ran out."""
+    """ "" when copied, "not a regular file", or "truncated" when the shared budget ran out."""
     fd = _open_regular(src)
     if fd is None:
         return "not a regular file"
@@ -198,8 +230,12 @@ def _harden(con: sqlite3.Connection) -> None:
     con.setconfig(sqlite3.SQLITE_DBCONFIG_TRUSTED_SCHEMA, False)
     con.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_CELL)
     con.setlimit(sqlite3.SQLITE_LIMIT_SQL_LENGTH, 100_000)
-    for pragma in ("query_only = ON", "cell_size_check = ON", "mmap_size = 0",
-                   "trusted_schema = OFF"):
+    for pragma in (
+        "query_only = ON",
+        "cell_size_check = ON",
+        "mmap_size = 0",
+        "trusted_schema = OFF",
+    ):
         con.execute("PRAGMA " + pragma)
     con.text_factory = lambda b: b.decode("utf-8", "replace")
     _steps(con)
@@ -232,25 +268,38 @@ def _fetch(con: sqlite3.Connection, sql: str, args: tuple = ()) -> tuple[list[tu
 
 
 def _kind(con: sqlite3.Connection) -> str | None:
-    tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
-              if isinstance(r[0], str)}
+    tables = {
+        r[0]
+        for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        if isinstance(r[0], str)
+    }
     for kind, need in _NEED.items():
-        if all(t in tables and need[t] <= {r[1] for r in con.execute(
-                'PRAGMA table_info("' + t.replace('"', '""') + '")')} for t in need):
+        if all(
+            t in tables
+            and need[t]
+            <= {r[1] for r in con.execute('PRAGMA table_info("' + t.replace('"', '""') + '")')}
+            for t in need
+        ):
             return kind
     return None
 
 
 def _chroma(con: sqlite3.Connection) -> tuple[list[Drawer], bool]:
-    seg, _ = _fetch(con, "SELECT s.id FROM segments s JOIN collections c ON c.id = s.collection "
-                    "WHERE c.name = 'mempalace_drawers' AND s.scope = 'METADATA' "
-                    "ORDER BY s.id LIMIT 1")
+    seg, _ = _fetch(
+        con,
+        "SELECT s.id FROM segments s JOIN collections c ON c.id = s.collection "
+        "WHERE c.name = 'mempalace_drawers' AND s.scope = 'METADATA' "
+        "ORDER BY s.id LIMIT 1",
+    )
     if not seg:
         return [], False
     rows, cut = _fetch(
-        con, "SELECT e.id, e.embedding_id, m.key, m.string_value, m.int_value, m.float_value, "
+        con,
+        "SELECT e.id, e.embedding_id, m.key, m.string_value, m.int_value, m.float_value, "
         "m.bool_value FROM embeddings e JOIN embedding_metadata m ON m.id = e.id "
-        "WHERE e.segment_id = ? ORDER BY e.embedding_id, e.id, m.key", (seg[0][0],))
+        "WHERE e.segment_id = ? ORDER BY e.embedding_id, e.id, m.key",
+        (seg[0][0],),
+    )
     out: list[Drawer] = []
     cur: tuple[Any, Any] | None = None
     text, meta = "", {}
@@ -272,14 +321,17 @@ def _chroma(con: sqlite3.Connection) -> tuple[list[Drawer], bool]:
 
 
 def _exact(con: sqlite3.Connection) -> tuple[list[Drawer], bool]:
-    rows, cut = _fetch(con, "SELECT d.id, d.document, d.metadata_json FROM documents d "
-                       "JOIN collections c ON c.id = d.collection_id "
-                       "WHERE c.name = 'mempalace_drawers' ORDER BY d.id")
+    rows, cut = _fetch(
+        con,
+        "SELECT d.id, d.document, d.metadata_json FROM documents d "
+        "JOIN collections c ON c.id = d.collection_id "
+        "WHERE c.name = 'mempalace_drawers' ORDER BY d.id",
+    )
     out: list[Drawer] = []
     for did, doc, mj in rows:
         try:
             meta = json.loads(mj, parse_constant=_no_constant) if isinstance(mj, str) else {}
-        except (ValueError, RecursionError):
+        except ValueError, RecursionError:
             meta = {}
         out.append((_raw(did), doc if isinstance(doc, str) else "", _dict(meta)))
     return out, cut
@@ -287,8 +339,11 @@ def _exact(con: sqlite3.Connection) -> tuple[list[Drawer], bool]:
 
 def _graph(con: sqlite3.Connection) -> tuple[Any, bool]:
     ents, cut1 = _fetch(con, "SELECT id, name, type FROM entities ORDER BY id")
-    trips, cut2 = _fetch(con, "SELECT id, subject, predicate, object, valid_from, valid_to, "
-                         "source_drawer_id, extracted_at FROM triples ORDER BY id")
+    trips, cut2 = _fetch(
+        con,
+        "SELECT id, subject, predicate, object, valid_from, valid_to, "
+        "source_drawer_id, extracted_at FROM triples ORDER BY id",
+    )
     return ({_raw(i): (_raw(n), _raw(t)) for i, n, t in ents}, trips), cut1 or cut2
 
 
@@ -374,23 +429,48 @@ def _revisions(path: Path, budget: list[int]) -> tuple[Items, int, str]:
 
 # ---- drawers to pages ----
 
+
 def _extra(meta: dict[str, Any], chunks: int = 0) -> dict[str, str]:
-    out = {k: s for k in ("source_file", "source_mtime", "added_by", "filed_at")
-           if (s := _s(_num_str(meta.get(k)), memrec.MAX_EXTRA_VALUE))}
+    out = {
+        k: s
+        for k in ("source_file", "source_mtime", "added_by", "filed_at")
+        if (s := _s(_num_str(meta.get(k)), memrec.MAX_EXTRA_VALUE))
+    }
     if chunks:
         out["chunks"] = str(chunks)
     return out
 
 
-def _page(sid: str, title: str, text: str, members: list[dict[str, Any]], *, held: bool,
-          hint: str, origin: str, when: dict[str, Any], chunks: int = 0) -> dict[str, Any]:
+def _page(
+    sid: str,
+    title: str,
+    text: str,
+    members: list[dict[str, Any]],
+    *,
+    held: bool,
+    hint: str,
+    origin: str,
+    when: dict[str, Any],
+    chunks: int = 0,
+) -> dict[str, Any]:
     first = members[0]
     hall = _s(first.get("hall"))
     d: dict[str, Any] = {
-        "kind": "page", "source_tool": TOOL, "source_id": sid, "title": title, "text": text,
-        "kind_hint": hint, "origin": origin, "extra": _extra(first, chunks), **when,
-        "tags": _tags(first.get("room"), "" if hall.lower() == "general" else hall,
-                      *(e for m in members for e in _raw(m.get("entities")).split(";")))}
+        "kind": "page",
+        "source_tool": TOOL,
+        "source_id": sid,
+        "title": title,
+        "text": text,
+        "kind_hint": hint,
+        "origin": origin,
+        "extra": _extra(first, chunks),
+        **when,
+        "tags": _tags(
+            first.get("room"),
+            "" if hall.lower() == "general" else hall,
+            *(e for m in members for e in _raw(m.get("entities")).split(";")),
+        ),
+    }
     if held:
         d["status"], d["inference"] = "held", True
     if wing := _s(first.get("wing")):
@@ -398,8 +478,9 @@ def _page(sid: str, title: str, text: str, members: list[dict[str, Any]], *, hel
     return d
 
 
-def _drawers(rows: list[Drawer], stats: Counter[str]) -> tuple[Items, dict[str, str],
-                                                               dict[str, str]]:
+def _drawers(
+    rows: list[Drawer], stats: Counter[str]
+) -> tuple[Items, dict[str, str], dict[str, str]]:
     """The drawers as items, plus {drawer id: page source_id} and {drawer id: wing}."""
     out: Items = []
     sid_of: dict[str, str] = {}
@@ -439,22 +520,52 @@ def _drawers(rows: list[Drawer], stats: Counter[str]) -> tuple[Items, dict[str, 
                 else:
                     slot[g] = (len(out), n)
                     out.append((n, ""))  # the group's page goes here
-                key = (_num(meta.get("line_start")) if kind == "note" else 0.0,
-                       _num(meta.get("chunk_index")))
+                key = (
+                    _num(meta.get("line_start")) if kind == "note" else 0.0,
+                    _num(meta.get("chunk_index")),
+                )
                 groups.setdefault(g, []).append((key, len(groups.get(g, [])), text, meta))
             else:
                 sid = sid_of[did] = "mempalace-" + did
                 room = _s(meta.get("room"))
                 if kind == "diary":
                     filed = meta.get("filed_at")
-                    when = ({"valid_from": filed, "time_source": "filed"}
-                            if memrec._time(filed) is not None else {})
-                    out.append((n, _page(sid, "MemPalace diary", text, [meta], held=True,
-                                         hint="episode", origin="ai", when=when)))
+                    when = (
+                        {"valid_from": filed, "time_source": "filed"}
+                        if memrec._time(filed) is not None
+                        else {}
+                    )
+                    out.append(
+                        (
+                            n,
+                            _page(
+                                sid,
+                                "MemPalace diary",
+                                text,
+                                [meta],
+                                held=True,
+                                hint="episode",
+                                origin="ai",
+                                when=when,
+                            ),
+                        )
+                    )
                 else:
-                    out.append((n, _page(sid, "MemPalace " + room if room else "MemPalace drawer",
-                                         text, [meta], held=True, hint="other", origin="ai",
-                                         when={})))
+                    out.append(
+                        (
+                            n,
+                            _page(
+                                sid,
+                                "MemPalace " + room if room else "MemPalace drawer",
+                                text,
+                                [meta],
+                                held=True,
+                                hint="other",
+                                origin="ai",
+                                when={},
+                            ),
+                        )
+                    )
     for g, members in groups.items():
         i, n = slot[g]
         out[i] = (n, _group(g, sorted(members, key=lambda m: (m[0], m[1])), stats))
@@ -472,24 +583,56 @@ def _group(g: tuple[str, str, str], members: list[Any], stats: Counter[str]) -> 
     sid = f"mempalace-{kind}-{_hash(_raw(metas[0].get('wing')), sf)}"
     if kind == "convo":
         # authored_at is real only when it differs from filed_at (Claude Code JSONL)
-        real = [a for m in metas if (a := m.get("authored_at")) is not None
-                and _raw(a) != _raw(m.get("filed_at")) and _key(a) is not None]
-        when = ({"valid_from": min(real, key=lambda a: _key(a) or ""), "time_source": "world"}
-                if real else {})
+        real = [
+            a
+            for m in metas
+            if (a := m.get("authored_at")) is not None
+            and _raw(a) != _raw(m.get("filed_at"))
+            and _key(a) is not None
+        ]
+        when = (
+            {"valid_from": min(real, key=lambda a: _key(a) or ""), "time_source": "world"}
+            if real
+            else {}
+        )
         name = _tail(sf, "")
         title = "MemPalace chat: " + name if name else "MemPalace chat"
-        return _page(sid, title, text, metas, held=True, hint="episode", origin="ai", when=when,
-                     chunks=len(metas))
+        return _page(
+            sid,
+            title,
+            text,
+            metas,
+            held=True,
+            hint="episode",
+            origin="ai",
+            when=when,
+            chunks=len(metas),
+        )
     dated = next((m for m in metas if memrec._time(m.get("content_date")) is not None), None)
     src = _raw(dated.get("content_date_source")).strip().lower() if dated else ""
-    when = ({"valid_from": dated["content_date"],
-             "time_source": "world" if src == "body" else "created"}
-            if dated is not None and src in ("body", "mtime") else {})
-    return _page(sid, _tail(sf, "MemPalace note"), text, metas, held=False, hint="other",
-                 origin="unknown", when=when, chunks=len(metas))
+    when = (
+        {
+            "valid_from": dated["content_date"],
+            "time_source": "world" if src == "body" else "created",
+        }
+        if dated is not None and src in ("body", "mtime")
+        else {}
+    )
+    return _page(
+        sid,
+        _tail(sf, "MemPalace note"),
+        text,
+        metas,
+        held=False,
+        hint="other",
+        origin="unknown",
+        when=when,
+        chunks=len(metas),
+    )
 
 
 # ---- the knowledge graph ----
+
 
 def _supersede(groups: dict[str, list[int]], out: Items) -> None:
     """Same predicate: a newer user fact that begins when an older one ended gets `supersedes`.
@@ -497,8 +640,9 @@ def _supersede(groups: dict[str, list[int]], out: Items) -> None:
     for members in groups.values():
         if len(members) < 2:
             continue
-        ends = sorted((k, i) for i in members
-                      if (k := _key(_dict(out[i][1]).get("valid_to"))) is not None)
+        ends = sorted(
+            (k, i) for i in members if (k := _key(_dict(out[i][1]).get("valid_to"))) is not None
+        )
         keys = [k for k, _ in ends]
         for i in members:
             d = _dict(out[i][1])
@@ -517,11 +661,15 @@ def _fact_line(pred: str, obj: str, t: tuple) -> str:
     return line + (f" (since {day})" if _when(t[4]) is not None and (day := _day(t[4])) else "")
 
 
-def _triples(data: Any, sid_of: dict[str, str], wing_of: dict[str, str],
-             stats: Counter[str]) -> Items:
+def _triples(
+    data: Any, sid_of: dict[str, str], wing_of: dict[str, str], stats: Counter[str]
+) -> Items:
     ents, trips = data
-    users = {i for i, (name, typ) in ents.items()
-             if typ.strip().lower() in USER_TYPES or name.strip().lower() in USER_NAMES}
+    users = {
+        i
+        for i, (name, typ) in ents.items()
+        if typ.strip().lower() in USER_TYPES or name.strip().lower() in USER_NAMES
+    }
     out: Items = []
     by_pred: dict[str, list[int]] = {}
     folded: dict[str, list[str]] = {}
@@ -538,11 +686,15 @@ def _triples(data: Any, sid_of: dict[str, str], wing_of: dict[str, str],
         elif subj in users:
             drawer = _raw(t[6])
             d: dict[str, Any] = {
-                "kind": "claim", "source_tool": TOOL, "source_id": f"mempalace-triple-{tid}",
-                "text": f"{pred.replace('_', ' ')} {oname}", "origin": "ai"}
+                "kind": "claim",
+                "source_tool": TOOL,
+                "source_id": f"mempalace-triple-{tid}",
+                "text": f"{pred.replace('_', ' ')} {oname}",
+                "origin": "ai",
+            }
             if memrec._time(t[4]) is not None:
                 d["valid_from"], d["time_source"] = t[4], "world"
-            elif (s := _s(t[7], memrec.MAX_EXTRA_VALUE)):
+            elif s := _s(t[7], memrec.MAX_EXTRA_VALUE):
                 d["extra"] = {"extracted_at": s}
             if _when(t[5]) is not None:
                 d["status"], d["valid_to"] = "past", t[5]
@@ -568,15 +720,24 @@ def _triples(data: Any, sid_of: dict[str, str], wing_of: dict[str, str],
         text = "\n".join(folded[subj])
         if len(text) > MAX_TEXT:
             stats["cut"] += 1
-        out[i] = (n, {
-            "kind": "page", "source_tool": TOOL, "source_id": f"mempalace-entity-{subj}",
-            "title": f"MemPalace facts: {name.strip()}".strip(), "kind_hint": "summary",
-            "origin": "ai", "text": text[:MAX_TEXT],
-            "tags": _tags("" if typ.strip().lower() == "unknown" else typ)})
+        out[i] = (
+            n,
+            {
+                "kind": "page",
+                "source_tool": TOOL,
+                "source_id": f"mempalace-entity-{subj}",
+                "title": f"MemPalace facts: {name.strip()}".strip(),
+                "kind_hint": "summary",
+                "origin": "ai",
+                "text": text[:MAX_TEXT],
+                "tags": _tags("" if typ.strip().lower() == "unknown" else typ),
+            },
+        )
     return out
 
 
 # ---- reading the input ----
+
 
 class Loaded:
     def __init__(self) -> None:
@@ -601,8 +762,10 @@ def _load(path: str | Path) -> Loaded:
     scans: list[Scan] = []
     graph: Scan | None = None
     if stat.S_ISDIR(st.st_mode):
-        names = {n: (p / n).lstat().st_mode if os.path.lexists(p / n) else None
-                 for n in (CHROMA, EXACT, KG, REVISIONS)}
+        names = {
+            n: (p / n).lstat().st_mode if os.path.lexists(p / n) else None
+            for n in (CHROMA, EXACT, KG, REVISIONS)
+        }
         main = CHROMA if names[CHROMA] is not None else EXACT
         if names[CHROMA] is not None and names[EXACT] is not None:
             out.stats["skipped_backend"] = 1
@@ -641,8 +804,9 @@ def _load(path: str | Path) -> Loaded:
     if graph is not None:
         if graph.kind != "kg" and not graph.reason:
             graph.reason = "not a palace"
-        triples = _fail(graph) + (_triples(graph.data, sid_of, wing_of, out.stats)
-                                  if graph.data is not None else [])
+        triples = _fail(graph) + (
+            _triples(graph.data, sid_of, wing_of, out.stats) if graph.data is not None else []
+        )
         out.stats["truncated"] |= graph.cut
         out.version = out.version or graph.kind
     if out.stats["truncated"]:
@@ -675,5 +839,10 @@ def manifest(path: str | Path) -> dict[str, Any]:
     for name in ("grouped", "project", "revision"):
         counts[name] = rep.reasons[name]
     counts["cut"], counts["skipped_backend"] = loaded.stats["cut"], loaded.stats["skipped_backend"]
-    return memrec.Manifest(source_tool=TOOL, tool_version=loaded.version, exported_at=None,
-                           adapter_version="1", counts=counts).to_dict()
+    return memrec.Manifest(
+        source_tool=TOOL,
+        tool_version=loaded.version,
+        exported_at=None,
+        adapter_version="1",
+        counts=counts,
+    ).to_dict()

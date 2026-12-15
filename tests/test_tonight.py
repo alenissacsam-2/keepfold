@@ -31,38 +31,73 @@ def sid(when: datetime) -> str:
 
 
 def change(log, s, when, note, **c):
-    log.append(session=s, kind="change", source="tutor", now=when,
-               fields={"payload": {"note": note, "change": {"tool": "patch", **c}}})
+    log.append(
+        session=s,
+        kind="change",
+        source="tutor",
+        now=when,
+        fields={"payload": {"note": note, "change": {"tool": "patch", **c}}},
+    )
 
 
 def synthetic(root):
     """An AI app's session (Claude Code), an app click and the CLI on DAY's Keepfold day."""
     log = EventLog(Vault(root))
     agent, click = sid(at(20)), sid(at(21))
-    log.append(session=agent, kind="open", source="tutor", now=at(20),
-               fields={"payload": {"pid": 1, "client": "Claude Code"}})
+    log.append(
+        session=agent,
+        kind="open",
+        source="tutor",
+        now=at(20),
+        fields={"payload": {"pid": 1, "client": "Claude Code"}},
+    )
     change(log, agent, at(20, 6), "added", id="two-pointers", kind="concept", op="create")
     change(log, agent, at(20, 12), "patched", id="secret-diary", kind="concept", op="append")
-    change(log, agent, at(20, 18), "patched", id="profile", kind="me", op="append_to_section",
-           target="Facts")
-    log.append(session=click, kind="open", source="tutor", now=at(21),
-               fields={"payload": {"pid": 1}})
-    change(log, click, at(21, 6), "patched", id="arrays-basics", kind="concept", op="check",
-           confirm="clicked")
+    change(
+        log,
+        agent,
+        at(20, 18),
+        "patched",
+        id="profile",
+        kind="me",
+        op="append_to_section",
+        target="Facts",
+    )
+    log.append(
+        session=click, kind="open", source="tutor", now=at(21), fields={"payload": {"pid": 1}}
+    )
+    change(
+        log,
+        click,
+        at(21, 6),
+        "patched",
+        id="arrays-basics",
+        kind="concept",
+        op="check",
+        confirm="clicked",
+    )
     change(log, "cli", at(9), "patched", id="arrays-basics", kind="concept", op="set")
     for h, m in ((3, 59), (4, 0), (27, 59), (28, 0)):  # 03:59 and 04:00, DAY and the next
-        log.append(session="cli", kind="log", source="self", now=at(h, m),
-                   fields={"payload": {"kind": "touch", "concept": "two-pointers"}})
+        log.append(
+            session="cli",
+            kind="log",
+            source="self",
+            now=at(h, m),
+            fields={"payload": {"kind": "touch", "concept": "two-pointers"}},
+        )
     return log, agent, click
 
 
 def test_the_view_on_a_synthetic_vault(root, monkeypatch):
     log, agent, _ = synthetic(root)
     nxt = (DAY + timedelta(days=1)).date().isoformat()
-    states = {"two-pointers": SimpleNamespace(next_due=nxt, state="learning"),
-              "secret-diary": SimpleNamespace(next_due=nxt, state="learning"),  # private
-              "arrays-basics": SimpleNamespace(
-                  next_due=(DAY + timedelta(days=2)).date().isoformat(), state="solid")}
+    states = {
+        "two-pointers": SimpleNamespace(next_due=nxt, state="learning"),
+        "secret-diary": SimpleNamespace(next_due=nxt, state="learning"),  # private
+        "arrays-basics": SimpleNamespace(
+            next_due=(DAY + timedelta(days=2)).date().isoformat(), state="solid"
+        ),
+    }
     monkeypatch.setattr(tonight.planner, "current_states", lambda *a, **k: (states, {}))
     v = tonight.view(Vault(root), list(log.iter_events()), at(22, 30))
     assert v["day"] == DAY.date().isoformat() and v["hour"] == 18  # 22:00-23:00
@@ -73,14 +108,20 @@ def test_the_view_on_a_synthetic_vault(root, monkeypatch):
     assert n[0] == 1 and n[5] == 1 and n[16] == 3 and n[17] == 1 and sum(n) == 7
     assert v["counts"] == {"added": 1, "changed": 4, "chat_turns": 0, "recorded": 3}
     assert {s["source"]: s["n"] for s in v["sources"]} == {
-        "Claude Code": 3, "Keepfold CLI": 3, "Keepfold app": 1}
+        "Claude Code": 3,
+        "Keepfold CLI": 3,
+        "Keepfold app": 1,
+    }
     (g,) = v["learned"]  # the app click is not an AI app's
     assert (g["session"], g["client"]) == (agent, "Claude Code")
-    assert [(r["id"], r["time"]) for r in g["rows"]] == [("me/profile", "20:18"),
-                                                         ("two-pointers", "20:06")]
+    assert [(r["id"], r["time"]) for r in g["rows"]] == [
+        ("me/profile", "20:18"),
+        ("two-pointers", "20:06"),
+    ]
     assert "secret-diary" not in str(v)  # the private concept is never named
-    assert v["tomorrow"] == [{"id": "two-pointers", "title": "Two pointers",
-                              "subject": "Data structures and algorithms"}]
+    assert v["tomorrow"] == [
+        {"id": "two-pointers", "title": "Two pointers", "subject": "Data structures and algorithms"}
+    ]
     assert v["studies"] is True  # vault_mini has concepts
 
 
@@ -93,8 +134,8 @@ def test_the_view_says_whether_the_person_studies(tmp_path):
 
 def test_chat_turns_from_the_live_logs(root):
     from keepfold import chats
-    chats.log_live("01JD0000000000000000000000", [("user", "hi"), ("assistant", "hello")],
-                   at(22))
+
+    chats.log_live("01JD0000000000000000000000", [("user", "hi"), ("assistant", "hello")], at(22))
     chats.log_live("01JD0000000000000000000000", [("user", "yesterday")], at(3))
     v = tonight.view(Vault(root), [], at(23))
     assert v["counts"]["chat_turns"] == 1 and v["pulse"][18]["n"] == 1
@@ -108,8 +149,9 @@ def test_levels_by_quartiles():
 
 def test_undo_an_ai_apps_session_then_404(root, monkeypatch):
     async def body(call):
-        await call("keepfold_add", {"kind": "concept", "title": "Sliding Window",
-                                  "parent": "dsa.arrays"})
+        await call(
+            "keepfold_add", {"kind": "concept", "title": "Sliding Window", "parent": "dsa.arrays"}
+        )
         await call("keepfold_end", {"summary": "added a concept"})  # committed: undo-able
 
     run(root, body)
@@ -132,8 +174,9 @@ def test_undo_an_ai_apps_session_then_404(root, monkeypatch):
 
 def test_undo_of_a_session_still_open_says_so(root):
     async def body(call):  # no keepfold_end: the session is open, nothing committed yet
-        await call("keepfold_add", {"kind": "concept", "title": "Sliding Window",
-                                  "parent": "dsa.arrays"})
+        await call(
+            "keepfold_add", {"kind": "concept", "title": "Sliding Window", "parent": "dsa.arrays"}
+        )
 
     run(root, body)
     assert not [e for e in EventLog(Vault(root)).iter_events() if e["kind"] == "close"]
@@ -141,14 +184,14 @@ def test_undo_of_a_session_still_open_says_so(root):
     (g,) = app.tonight()["learned"]  # what it saved is still shown
     with pytest.raises(ValueError, match="still open"):
         app.tonight_undo({"session": g["session"]})
-    assert not app.jobs.running() and "sliding-window" in (root / "catalog.yaml").read_text(
-        "utf-8")
+    assert not app.jobs.running() and "sliding-window" in (root / "catalog.yaml").read_text("utf-8")
 
 
 def test_undo_resets_the_review_keepfold_only_between_clicks(root, monkeypatch):
     async def body(call):
-        await call("keepfold_add", {"kind": "concept", "title": "Sliding Window",
-                                  "parent": "dsa.arrays"})
+        await call(
+            "keepfold_add", {"kind": "concept", "title": "Sliding Window", "parent": "dsa.arrays"}
+        )
         await call("keepfold_end", {"summary": "added a concept"})
 
     run(root, body)
@@ -165,14 +208,18 @@ def test_undo_resets_the_review_keepfold_only_between_clicks(root, monkeypatch):
     assert app.core is None
 
 
-@pytest.mark.parametrize(("hh", "mm", "night"), [(19, 59, False), (20, 0, True),
-                                                 (3, 59, True), (4, 0, False)])
+@pytest.mark.parametrize(
+    ("hh", "mm", "night"), [(19, 59, False), (20, 0, True), (3, 59, True), (4, 0, False)]
+)
 def test_the_app_opens_on_tonight_in_the_evening(root, hh, mm, night):
     (root / ".keepfold").mkdir(exist_ok=True)
     app = server.App(root)
     url = server.start_url(app, datetime(2026, 11, 20, hh, mm))
-    assert url == (f"http://127.0.0.1:{app.port}/manage?t={app.token}#tonight" if night
-                   else f"http://127.0.0.1:{app.port}/?t={app.token}")
+    assert url == (
+        f"http://127.0.0.1:{app.port}/manage?t={app.token}#tonight"
+        if night
+        else f"http://127.0.0.1:{app.port}/?t={app.token}"
+    )
 
 
 def test_no_vault_opens_home_at_night(tmp_path):
@@ -182,7 +229,10 @@ def test_no_vault_opens_home_at_night(tmp_path):
 
 def test_the_apps_own_check_is_not_an_ai_app():
     from keepfold import tonight
-    events = [{"session": "s_a", "kind": "open", "payload": {"client": "keepfold-app"}},
-              {"session": "s_b", "kind": "assessment", "grader": {"client": "keepfold-app"}},
-              {"session": "s_c", "kind": "open", "payload": {"client": "claude-ai"}}]
+
+    events = [
+        {"session": "s_a", "kind": "open", "payload": {"client": "keepfold-app"}},
+        {"session": "s_b", "kind": "assessment", "grader": {"client": "keepfold-app"}},
+        {"session": "s_c", "kind": "open", "payload": {"client": "claude-ai"}},
+    ]
     assert tonight.clients(events) == {"s_c": "claude-ai"}

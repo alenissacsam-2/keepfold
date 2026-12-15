@@ -76,8 +76,7 @@ DRIVE_READ = _AUTH + "drive.readonly"
 GMAIL_READ = _AUTH + "gmail.readonly"
 GMAIL_SETTINGS = _AUTH + "gmail.settings.basic"  # not read-only: delegates.list only (plan 2.5)
 MEET_READ = _AUTH + "meetings.space.readonly"
-ALLOWED_SCOPES = frozenset((*DIRECTORY_SCOPES, DRIVE_READ, GMAIL_READ, GMAIL_SETTINGS,
-                           MEET_READ))
+ALLOWED_SCOPES = frozenset((*DIRECTORY_SCOPES, DRIVE_READ, GMAIL_READ, GMAIL_SETTINGS, MEET_READ))
 
 TOKEN_LIFE = timedelta(minutes=50)  # the plan's cap; Google's own is an hour
 TOKEN_MARGIN = timedelta(minutes=5)  # never use a token within 5 minutes of its own expiry
@@ -89,8 +88,15 @@ USER_PAGE, GROUP_PAGE = 500, 200  # the Directory's page sizes (members and grou
 EMAIL_RE = re.compile(r"[a-z0-9._%+\-']{1,64}@[a-z0-9](?:[a-z0-9.\-]{0,253}[a-z0-9])?")
 KEY_ID_RE = re.compile(r"[A-Za-z0-9_\-]{8,64}")
 CUSTOMER_RE = re.compile(r"my_customer|C[0-9a-z]{3,20}")
-RATE_REASONS = frozenset({"rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded",
-                          "dailyLimitExceeded", "RATE_LIMIT_EXCEEDED"})
+RATE_REASONS = frozenset(
+    {
+        "rateLimitExceeded",
+        "userRateLimitExceeded",
+        "quotaExceeded",
+        "dailyLimitExceeded",
+        "RATE_LIMIT_EXCEEDED",
+    }
+)
 
 # (client email, subject, scopes) -> (hash of the key, token, valid until); memory only
 _TOKENS: dict[tuple, tuple[bytes, str, datetime]] = {}
@@ -134,10 +140,13 @@ def _load_key(secret: bytes) -> rsa.RSAPrivateKey:
     """The service account's RSA key from PEM or DER. A reason word on any failure, never key
     text."""
     try:
-        load = (serialization.load_pem_private_key if secret.lstrip().startswith(b"-----")
-                else serialization.load_der_private_key)
+        load = (
+            serialization.load_pem_private_key
+            if secret.lstrip().startswith(b"-----")
+            else serialization.load_der_private_key
+        )
         key = load(secret, password=None)
-    except (ValueError, TypeError, UnsupportedAlgorithm):
+    except ValueError, TypeError, UnsupportedAlgorithm:
         raise Denied("bad_credential") from None
     if not isinstance(key, rsa.RSAPrivateKey) or key.key_size < 2048:
         raise Denied("bad_credential")
@@ -147,12 +156,13 @@ def _load_key(secret: bytes) -> rsa.RSAPrivateKey:
 def credential_der(secret: bytes) -> bytes:
     """The key as PKCS#8 DER (about 1.2 KB): the form the credential store should keep, since a
     PEM in base64 comes near the Windows Credential Manager limit (R45 D3)."""
-    return _load_key(secret).private_bytes(serialization.Encoding.DER,
-                                           serialization.PrivateFormat.PKCS8,
-                                           serialization.NoEncryption())
+    return _load_key(secret).private_bytes(
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
 
 
 # ---- X2: tell a rate-limit 403 from a real one -------------------------------------------------
+
 
 def limited(status: int, body: bytes) -> bool:
     """The kind's `limited` hook. Google signals a limit with a 403 (rarely a 400) whose JSON body
@@ -172,10 +182,12 @@ def limited(status: int, body: bytes) -> bool:
         return False
     rows = [r for k in ("errors", "details") if isinstance(err.get(k), list) for r in err[k]]
     return err.get("status") == "RESOURCE_EXHAUSTED" or any(
-        isinstance(r, dict) and r.get("reason") in RATE_REASONS for r in rows)
+        isinstance(r, dict) and r.get("reason") in RATE_REASONS for r in rows
+    )
 
 
 # ---- the Directory snapshot --------------------------------------------------------------------
+
 
 @dataclass(frozen=True)
 class Directory:
@@ -228,6 +240,7 @@ def _json(raw: bytes):
 
 # ---- the helper --------------------------------------------------------------------------------
 
+
 class Google:
     def __init__(self, cfg: dict):
         """`cfg` is the kind's checked config plus `cid` (from `make`)."""
@@ -271,33 +284,71 @@ class Google:
             return hit[1]
         _TOKENS.pop(ck, None)
         iat = int(now.timestamp())
-        signed = jwt.encode({"iss": self.client_email, "sub": subject, "scope": " ".join(scopes),
-                             "aud": TOKEN_URL, "iat": iat - JWT_SKEW, "exp": iat + JWT_LIFE},
-                            self._key, algorithm="RS256", headers={"kid": self.key_id})
-        _, _, raw = http(TOKEN_URL, method="POST", auth=False,
-                         headers={"Content-Type": "application/x-www-form-urlencoded"},
-                         body=urlencode({"grant_type": GRANT, "assertion": signed}).encode())
+        signed = jwt.encode(
+            {
+                "iss": self.client_email,
+                "sub": subject,
+                "scope": " ".join(scopes),
+                "aud": TOKEN_URL,
+                "iat": iat - JWT_SKEW,
+                "exp": iat + JWT_LIFE,
+            },
+            self._key,
+            algorithm="RS256",
+            headers={"kid": self.key_id},
+        )
+        _, _, raw = http(
+            TOKEN_URL,
+            method="POST",
+            auth=False,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            body=urlencode({"grant_type": GRANT, "assertion": signed}).encode(),
+        )
         d = _json(raw)
-        tok, life = (d.get("access_token"), d.get("expires_in")) if isinstance(d, dict) \
-            else (None, None)
-        if (not isinstance(tok, str) or not tok.isascii() or not tok.strip()
-                or str(d.get("token_type", "")).lower() != "bearer"
-                or not isinstance(life, int) or isinstance(life, bool) or life <= 0):
+        tok, life = (
+            (d.get("access_token"), d.get("expires_in")) if isinstance(d, dict) else (None, None)
+        )
+        if (
+            not isinstance(tok, str)
+            or not tok.isascii()
+            or not tok.strip()
+            or str(d.get("token_type", "")).lower() != "bearer"
+            or not isinstance(life, int)
+            or isinstance(life, bool)
+            or life <= 0
+        ):
             raise Denied("bad_token")  # the length of a token is never assumed
         _TOKENS[ck] = (self._fp, tok, now + min(TOKEN_LIFE, timedelta(seconds=life) - TOKEN_MARGIN))
         return tok
 
-    def request(self, http, url: str, *, scopes, subject: str | None = None, method: str = "GET",
-                headers: dict | None = None, body: bytes | None = None):
+    def request(
+        self,
+        http,
+        url: str,
+        *,
+        scopes,
+        subject: str | None = None,
+        method: str = "GET",
+        headers: dict | None = None,
+        body: bytes | None = None,
+    ):
         """One upstream call as `subject` (default: the configured admin). The kind's own auth
         header is not sent (`auth=False`); a refusal drops this token, so the next call buys a
         new one."""
         subject, scopes = self._norm(subject or self.admin, scopes)
         tok = self.token(http, subject, scopes)
         try:
-            return http(url, method=method, auth=False, body=body,
-                        headers={**(headers or {}), "Accept": "application/json",
-                                 "Authorization": f"Bearer {tok}"})
+            return http(
+                url,
+                method=method,
+                auth=False,
+                body=body,
+                headers={
+                    **(headers or {}),
+                    "Accept": "application/json",
+                    "Authorization": f"Bearer {tok}",
+                },
+            )
         except Denied:
             _TOKENS.pop(self._ck(subject, scopes), None)
             raise
@@ -334,15 +385,27 @@ class Google:
         _SNAPS.pop(ck, None)
         c = self.customer
         users, seen, dup = {}, set(), set()
-        for u in self._pages(http, "users", "users",
-                             {"customer": c, "maxResults": USER_PAGE, "showDeleted": "false",
-                              "fields": "nextPageToken,users(id,primaryEmail,suspended,archived)"},
-                             DIRECTORY_SCOPES):
+        for u in self._pages(
+            http,
+            "users",
+            "users",
+            {
+                "customer": c,
+                "maxResults": USER_PAGE,
+                "showDeleted": "false",
+                "fields": "nextPageToken,users(id,primaryEmail,suspended,archived)",
+            },
+            DIRECTORY_SCOPES,
+        ):
             uid, mail = u.get("id"), u.get("primaryEmail")
             if u.get("suspended", False) is not False or u.get("archived", False) is not False:
                 continue  # an odd value is as good as "suspended": it grants nothing
-            if not (isinstance(uid, str) and conn.EXT_RE.fullmatch(uid) and isinstance(mail, str)
-                    and EMAIL_RE.fullmatch(mail.lower())):
+            if not (
+                isinstance(uid, str)
+                and conn.EXT_RE.fullmatch(uid)
+                and isinstance(mail, str)
+                and EMAIL_RE.fullmatch(mail.lower())
+            ):
                 continue
             mail = mail.lower()
             if mail in seen:
@@ -351,23 +414,43 @@ class Google:
             users[uid] = mail
         users = {i: m for i, m in users.items() if m not in dup}
         groups = {}
-        for g in self._pages(http, "groups", "groups",
-                             {"customer": c, "maxResults": GROUP_PAGE,
-                              "fields": "nextPageToken,groups(id,email)"}, DIRECTORY_SCOPES):
+        for g in self._pages(
+            http,
+            "groups",
+            "groups",
+            {"customer": c, "maxResults": GROUP_PAGE, "fields": "nextPageToken,groups(id,email)"},
+            DIRECTORY_SCOPES,
+        ):
             gid, mail = g.get("id"), g.get("email")
-            if isinstance(gid, str) and conn.EXT_RE.fullmatch(gid) and isinstance(mail, str) \
-                    and EMAIL_RE.fullmatch(mail.lower()):
+            if (
+                isinstance(gid, str)
+                and conn.EXT_RE.fullmatch(gid)
+                and isinstance(mail, str)
+                and EMAIL_RE.fullmatch(mail.lower())
+            ):
                 groups[gid] = mail.lower()
-        _, _, raw = self.request(http, f"{DIRECTORY}/customer/{quote(c, safe='')}/domains",
-                                 scopes=DIRECTORY_SCOPES)
+        _, _, raw = self.request(
+            http, f"{DIRECTORY}/customer/{quote(c, safe='')}/domains", scopes=DIRECTORY_SCOPES
+        )
         d = _json(raw)
         rows = d.get("domains") if isinstance(d, dict) else None
         if not isinstance(rows, list):
             raise SyncError("bad_answer")
-        domains = frozenset(r["domainName"].lower() for r in rows if isinstance(r, dict)
-                            and r.get("verified") is True and isinstance(r.get("domainName"), str))
-        snap = Directory(t0, users, {m: i for i, m in users.items()}, groups,
-                         {m: i for i, m in groups.items()}, domains)
+        domains = frozenset(
+            r["domainName"].lower()
+            for r in rows
+            if isinstance(r, dict)
+            and r.get("verified") is True
+            and isinstance(r.get("domainName"), str)
+        )
+        snap = Directory(
+            t0,
+            users,
+            {m: i for i, m in users.items()},
+            groups,
+            {m: i for i, m in groups.items()},
+            domains,
+        )
         _SNAPS[ck] = snap
         return snap
 
@@ -381,9 +464,17 @@ class Google:
         direct: dict[str, list[tuple]] = {}
         for gid in sorted(snap.groups):
             try:
-                rows = self._pages(http, f"groups/{quote(gid, safe='')}/members", "members",
-                                   {"maxResults": GROUP_PAGE, "includeDerivedMembership": "false",
-                                    "fields": "nextPageToken,members(id,type)"}, DIRECTORY_SCOPES)
+                rows = self._pages(
+                    http,
+                    f"groups/{quote(gid, safe='')}/members",
+                    "members",
+                    {
+                        "maxResults": GROUP_PAGE,
+                        "includeDerivedMembership": "false",
+                        "fields": "nextPageToken,members(id,type)",
+                    },
+                    DIRECTORY_SCOPES,
+                )
             except NotFound:
                 rows = []
             direct[gid] = [(r.get("type"), r.get("id")) for r in rows]
@@ -393,5 +484,8 @@ class Google:
         """D8: `(Directory user id, "email", primaryEmail)` for an active user whose primary email
         is in a verified domain. Only the Directory says which domains are verified."""
         snap = self.snapshot(http)
-        return [(uid, "email", mail) for uid, mail in sorted(snap.users.items())
-                if _domain(mail) in snap.domains]
+        return [
+            (uid, "email", mail)
+            for uid, mail in sorted(snap.users.items())
+            if _domain(mail) in snap.domains
+        ]

@@ -107,8 +107,9 @@ def check(rest: dict) -> dict:
     out["installation_id"] = conn._int("installation_id", rest.get("installation_id"), 1, 2**53)
     if "host" in rest and rest["host"] not in ("github.com", None):
         out["host"] = conn.check_host(rest["host"])
-    out["max_files_per_repo"] = conn._int("max_files_per_repo", rest.get("max_files_per_repo", 500),
-                                          0, 5000)
+    out["max_files_per_repo"] = conn._int(
+        "max_files_per_repo", rest.get("max_files_per_repo", 500), 0, 5000
+    )
     out["max_file_kb"] = conn._int("max_file_kb", rest.get("max_file_kb", 256), 1, 256)
     return out
 
@@ -119,13 +120,17 @@ def make(cfg: dict) -> GitHub:
 
 # ---- the App key and the installation token -----------------------------------------------------
 
+
 def _load_key(secret: bytes) -> rsa.RSAPrivateKey:
     """The App's RSA key from PEM or DER. A reason word on any failure, never key text."""
     try:
-        load = (serialization.load_pem_private_key if secret.lstrip().startswith(b"-----")
-                else serialization.load_der_private_key)
+        load = (
+            serialization.load_pem_private_key
+            if secret.lstrip().startswith(b"-----")
+            else serialization.load_der_private_key
+        )
         key = load(secret, password=None)
-    except (ValueError, TypeError, UnsupportedAlgorithm):
+    except ValueError, TypeError, UnsupportedAlgorithm:
         raise Denied("bad_credential") from None
     if not isinstance(key, rsa.RSAPrivateKey) or key.key_size < 2048:
         raise Denied("bad_credential")
@@ -135,20 +140,21 @@ def _load_key(secret: bytes) -> rsa.RSAPrivateKey:
 def credential_der(secret: bytes) -> bytes:
     """The App key as PKCS#8 DER (about 1.2 KB), the form the credential store should keep: a PEM
     in base64 comes near the Windows Credential Manager limit (R45 D3)."""
-    return _load_key(secret).private_bytes(serialization.Encoding.DER,
-                                           serialization.PrivateFormat.PKCS8,
-                                           serialization.NoEncryption())
+    return _load_key(secret).private_bytes(
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
 
 
 def _time(s) -> datetime | None:
     try:
         t = datetime.fromisoformat(s.replace("Z", "+00:00"))
-    except (ValueError, AttributeError):
+    except ValueError, AttributeError:
         return None
     return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 # ---- small parsers -------------------------------------------------------------------------------
+
 
 def _int(v) -> int | None:
     return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
@@ -194,13 +200,20 @@ def _digest(*parts) -> str:
 
 def _is_md(path: str, size, max_bytes: int) -> bool:
     parts = path.split("/")
-    return (path.lower().endswith((".md", ".markdown")) and not SKIP_DIRS & set(parts)
-            and isinstance(size, int) and size <= max_bytes)
+    return (
+        path.lower().endswith((".md", ".markdown"))
+        and not SKIP_DIRS & set(parts)
+        and isinstance(size, int)
+        and size <= max_bytes
+    )
 
 
 def _md_path(p) -> bool:
-    return (isinstance(p, str) and p.lower().endswith((".md", ".markdown"))
-            and not SKIP_DIRS & set(p.split("/")))
+    return (
+        isinstance(p, str)
+        and p.lower().endswith((".md", ".markdown"))
+        and not SKIP_DIRS & set(p.split("/"))
+    )
 
 
 def file_key(rid: int, path: str) -> str | None:
@@ -215,11 +228,12 @@ def file_key(rid: int, path: str) -> str | None:
 def _path_of(b64: str) -> str | None:
     try:
         return base64.urlsafe_b64decode(b64).decode()
-    except (ValueError, binascii.Error):
+    except ValueError, binascii.Error:
         return None
 
 
 # ---- the connector -------------------------------------------------------------------------
+
 
 class GitHub:
     kind = "github"
@@ -247,17 +261,25 @@ class GitHub:
     def auth(self, secret: bytes, http) -> dict[str, str]:
         """An installation token for this turn: cached in memory, at most 50 minutes. The cache
         key holds a hash of the key, so a rotated key buys a new token at once."""
-        ck, fp, now = (self.base, self.inst), hashlib.blake2b(secret, digest_size=16).digest(), \
-            _utcnow()
+        ck, fp, now = (
+            (self.base, self.inst),
+            hashlib.blake2b(secret, digest_size=16).digest(),
+            _utcnow(),
+        )
         hit = _TOKENS.get(ck)
         if not (hit and hit[0] == fp and now < hit[2]):
             _TOKENS.pop(ck, None)
             iat = int(now.timestamp())
-            signed = jwt.encode({"iat": iat - JWT_SKEW, "exp": iat + JWT_LIFE, "iss": self.app_id},
-                                _load_key(secret), algorithm="RS256")
-            _, _, raw = http(f"{self.base}/app/installations/{self.inst}/access_tokens",
-                             method="POST",
-                             headers={**HEADERS, "Authorization": f"Bearer {signed}"})
+            signed = jwt.encode(
+                {"iat": iat - JWT_SKEW, "exp": iat + JWT_LIFE, "iss": self.app_id},
+                _load_key(secret),
+                algorithm="RS256",
+            )
+            _, _, raw = http(
+                f"{self.base}/app/installations/{self.inst}/access_tokens",
+                method="POST",
+                headers={**HEADERS, "Authorization": f"Bearer {signed}"},
+            )
             data = _json(raw)
             token = data.get("token") if isinstance(data, dict) else None
             if not isinstance(token, str) or not token.isascii() or not token.strip():
@@ -322,17 +344,30 @@ class GitHub:
             for r in self._all(http, f"{self.base}/installation/repositories", key="repositories"):
                 rid, full = _int(r.get("id")), r.get("full_name")
                 owner = r.get("owner")
-                if (rid is None or not isinstance(full, str) or not REPO_RE.fullmatch(full)
-                        or not isinstance(owner, dict)
-                        or str(owner.get("login", "")).lower() != self.org.lower()):
+                if (
+                    rid is None
+                    or not isinstance(full, str)
+                    or not REPO_RE.fullmatch(full)
+                    or not isinstance(owner, dict)
+                    or str(owner.get("login", "")).lower() != self.org.lower()
+                ):
                     continue
                 vis, priv = r.get("visibility"), r.get("private")
                 # the two fields must agree (an old GHES sends no `visibility`); else: private
-                vis = ("public" if priv is False and vis in (None, "public") else
-                       "internal" if priv is True and vis == "internal" else "private")
+                vis = (
+                    "public"
+                    if priv is False and vis in (None, "public")
+                    else "internal"
+                    if priv is True and vis == "internal"
+                    else "private"
+                )
                 branch = r.get("default_branch")
-                out[rid] = {"full": full, "vis": vis, "pushed": _stamp(r.get("pushed_at")),
-                            "branch": branch if isinstance(branch, str) and branch else ""}
+                out[rid] = {
+                    "full": full,
+                    "vis": vis,
+                    "pushed": _stamp(r.get("pushed_at")),
+                    "branch": branch if isinstance(branch, str) and branch else "",
+                }
             self._repos = out
         return self._repos
 
@@ -343,15 +378,19 @@ class GitHub:
         return info
 
     def scopes(self, http) -> list[tuple[str, bool]]:
-        return [(f"repo:{rid}", r["vis"] == "public")
-                for rid, r in sorted(self.repos(http).items())]
+        return [
+            (f"repo:{rid}", r["vis"] == "public") for rid, r in sorted(self.repos(http).items())
+        ]
 
     # -- who may read
 
     def _members(self, http) -> set[int]:
         if self._members_ids is None:
-            self._members_ids = {i for u in self._all(http, f"{self.base}/orgs/{self.org}/members")
-                                 if (i := _int(u.get("id"))) is not None}
+            self._members_ids = {
+                i
+                for u in self._all(http, f"{self.base}/orgs/{self.org}/members")
+                if (i := _int(u.get("id"))) is not None
+            }
         return self._members_ids
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
@@ -361,19 +400,27 @@ class GitHub:
         info = self._repo(http, int(m[1]))
         ids: set[int] = set()
         if info["vis"] != "public":
-            for c in self._all(http, f"{self.base}/repos/{info['full']}/collaborators"
-                                     "?affiliation=all"):
+            for c in self._all(
+                http, f"{self.base}/repos/{info['full']}/collaborators?affiliation=all"
+            ):
                 perms = c.get("permissions")
-                if (i := _int(c.get("id"))) is not None and isinstance(perms, dict) \
-                        and perms.get("pull") is True:
+                if (
+                    (i := _int(c.get("id"))) is not None
+                    and isinstance(perms, dict)
+                    and perms.get("pull") is True
+                ):
                     ids.add(i)
             if info["vis"] == "internal":
                 ids |= self._members(http)
         digest = _digest(info["vis"], *sorted(ids))
         if digest == etag:
             raise conn.Unchanged
-        return conn.Acl(scope, frozenset(conn.principal(self.cid, "u", str(i)) for i in ids),
-                        info["vis"] == "public", digest)
+        return conn.Acl(
+            scope,
+            frozenset(conn.principal(self.cid, "u", str(i)) for i in ids),
+            info["vis"] == "public",
+            digest,
+        )
 
     # -- changes
 
@@ -394,7 +441,8 @@ class GitHub:
         rid, k = streams[pos]
         rs = st["r"].setdefault(str(rid), {})
         got, done = {"i": self._issues, "c": self._comments, "f": self._files}[k](
-            http, rid, repos[rid], rs)
+            http, rid, repos[rid], rs
+        )
         pos += done
         more = pos < len(streams)
         st["p"] = pos if more else 0
@@ -430,11 +478,21 @@ class GitHub:
             kind = "pull" if isinstance(it.get("pull_request"), dict) else "issue"
             key = f"{kind}:{rid}:{n}"
             self._texts[key] = conn.ItemText(
-                key, f"repo:{rid}", kind, it.get("title"), it.get("body") or "",
-                it.get("html_url"), _login(it), _origin(it), it.get("updated_at"))
+                key,
+                f"repo:{rid}",
+                kind,
+                it.get("title"),
+                it.get("body") or "",
+                it.get("html_url"),
+                _login(it),
+                _origin(it),
+                it.get("updated_at"),
+            )
             return conn.Change(key, f"repo:{rid}", updated=_stamp(it.get("updated_at")))
-        return self._stream(http, f"{self.base}/repos/{info['full']}/issues?state=all", rs, "i",
-                            make)
+
+        return self._stream(
+            http, f"{self.base}/repos/{info['full']}/issues?state=all", rs, "i", make
+        )
 
     def _comments(self, http, rid: int, info: dict, rs: dict):
         def make(it):
@@ -444,8 +502,10 @@ class GitHub:
             key = f"comment:{rid}:{n}"
             self._texts[key] = _comment(rid, it)
             return conn.Change(key, f"repo:{rid}", updated=_stamp(it.get("updated_at")))
-        return self._stream(http, f"{self.base}/repos/{info['full']}/issues/comments", rs, "c",
-                            make)
+
+        return self._stream(
+            http, f"{self.base}/repos/{info['full']}/issues/comments", rs, "c", make
+        )
 
     # -- Markdown files on the default branch
 
@@ -454,8 +514,10 @@ class GitHub:
         409; the framework turns an odd status into a `rejected` refusal)."""
         if rid not in self._heads:
             try:
-                _, _, raw = self._req(http, f"{self.base}/repos/{info['full']}/commits/"
-                                            f"{quote(info['branch'], safe='')}")
+                _, _, raw = self._req(
+                    http,
+                    f"{self.base}/repos/{info['full']}/commits/{quote(info['branch'], safe='')}",
+                )
             except Denied as e:
                 if e.reason != "rejected":
                     raise
@@ -477,11 +539,16 @@ class GitHub:
         d = _json(raw)
         if not isinstance(d, dict) or not isinstance(d.get("tree"), list):
             raise SyncError("bad_answer")
-        paths = sorted(e["path"] for e in d["tree"] if isinstance(e, dict)
-                       and e.get("type") == "blob" and e.get("mode") != "120000"
-                       and isinstance(e.get("path"), str)
-                       and _is_md(e["path"], e.get("size"), self.max_bytes))
-        return paths[:self.max_files], d.get("truncated") is True
+        paths = sorted(
+            e["path"]
+            for e in d["tree"]
+            if isinstance(e, dict)
+            and e.get("type") == "blob"
+            and e.get("mode") != "120000"
+            and isinstance(e.get("path"), str)
+            and _is_md(e["path"], e.get("size"), self.max_bytes)
+        )
+        return paths[: self.max_files], d.get("truncated") is True
 
     def _todo_list(self, http, rid: int, info: dict, base: str | None, head: str):
         """`[("put" | "del", path)]` from `base` (the last indexed commit) to `head`, sorted. A
@@ -493,9 +560,13 @@ class GitHub:
             try:
                 files, more = [], False
                 for n in range(1, COMPARE_PAGES + 1):
-                    got, more = self._fetch(http, f"{self.base}/repos/{info['full']}/compare/"
-                                                  f"{base}...{head}?per_page=100&page={n}",
-                                            "none", "files")
+                    got, more = self._fetch(
+                        http,
+                        f"{self.base}/repos/{info['full']}/compare/"
+                        f"{base}...{head}?per_page=100&page={n}",
+                        "none",
+                        "files",
+                    )
                     files += got
                     if not more:
                         break
@@ -504,14 +575,17 @@ class GitHub:
                 if files is not None:
                     todo = set()
                     for f in files:
-                        name, old, status = (f.get("filename"), f.get("previous_filename"),
-                                             f.get("status"))
+                        name, old, status = (
+                            f.get("filename"),
+                            f.get("previous_filename"),
+                            f.get("status"),
+                        )
                         if status == "renamed" and _md_path(old):
                             todo.add(("del", old))
                         if _md_path(name):
                             todo.add(("del" if status == "removed" else "put", name))
                     todo = sorted(todo, key=lambda t: (t[1], t[0]))
-            except (NotFound, Denied):  # a force push that lost the base, or a refused compare
+            except NotFound, Denied:  # a force push that lost the base, or a refused compare
                 todo = None
         if todo is None:
             paths, _ = self._tree(http, info, head)
@@ -523,8 +597,11 @@ class GitHub:
         """Changes of the Markdown files: nothing when the repo was not pushed since the last
         indexed commit; else one chunk of the todo list per call (`fo` is the offset, `fh` the head
         it was computed for, so a push in between restarts from the last indexed commit)."""
-        if not self.max_files or not info["branch"] or (
-                rs.get("s") and rs.get("a") == info["pushed"]):
+        if (
+            not self.max_files
+            or not info["branch"]
+            or (rs.get("s") and rs.get("a") == info["pushed"])
+        ):
             return [], True
         try:
             head = self._head(http, rid, info)
@@ -538,10 +615,16 @@ class GitHub:
         todo = self._todo_list(http, rid, info, rs.get("s"), head[0])
         off = int(rs.get("fo", 0))
         out = []
-        for op, path in todo[off:off + PER]:
+        for op, path in todo[off : off + PER]:
             if (key := file_key(rid, path)) is not None:
-                out.append(conn.Change(key, f"repo:{rid}", deleted=op == "del",
-                                       updated="" if op == "del" else head[1]))
+                out.append(
+                    conn.Change(
+                        key,
+                        f"repo:{rid}",
+                        deleted=op == "del",
+                        updated="" if op == "del" else head[1],
+                    )
+                )
         if off + PER < len(todo):
             rs["fo"] = off + PER
             return out, False
@@ -568,34 +651,59 @@ class GitHub:
         if not m[3].isdigit():
             return None
         if kind == "comment":
-            return _comment(rid, _json(self._req(http, f"{self.base}/repos/{full}/issues/comments/"
-                                                       f"{m[3]}")[2]))
+            return _comment(
+                rid, _json(self._req(http, f"{self.base}/repos/{full}/issues/comments/{m[3]}")[2])
+            )
         it = _json(self._req(http, f"{self.base}/repos/{full}/issues/{m[3]}")[2])
         if not isinstance(it, dict):
             raise SyncError("bad_answer")
         got = "pull" if isinstance(it.get("pull_request"), dict) else "issue"
-        return conn.ItemText(f"{got}:{rid}:{m[3]}", f"repo:{rid}", got, it.get("title"),
-                             it.get("body") or "", it.get("html_url"), _login(it), _origin(it),
-                             it.get("updated_at"))
+        return conn.ItemText(
+            f"{got}:{rid}:{m[3]}",
+            f"repo:{rid}",
+            got,
+            it.get("title"),
+            it.get("body") or "",
+            it.get("html_url"),
+            _login(it),
+            _origin(it),
+            it.get("updated_at"),
+        )
 
     def _file(self, http, rid: int, info: dict, path: str | None, key: str):
         if not path or not self.max_files or not info["branch"]:
             return None
-        _, _, raw = self._req(http, f"{self.base}/repos/{info['full']}/contents/"
-                                    f"{quote(path, safe='/')}?ref={quote(info['branch'], safe='')}")
+        _, _, raw = self._req(
+            http,
+            f"{self.base}/repos/{info['full']}/contents/"
+            f"{quote(path, safe='/')}?ref={quote(info['branch'], safe='')}",
+        )
         d = _json(raw)
-        if not isinstance(d, dict) or d.get("type") != "file" or d.get("encoding") != "base64" \
-                or not isinstance(d.get("content"), str) or not _is_md(
-                    path, d.get("size"), self.max_bytes):
+        if (
+            not isinstance(d, dict)
+            or d.get("type") != "file"
+            or d.get("encoding") != "base64"
+            or not isinstance(d.get("content"), str)
+            or not _is_md(path, d.get("size"), self.max_bytes)
+        ):
             return None  # a directory, a submodule, a file now too big: not mirrored
         try:
             body = base64.b64decode(d["content"]).decode("utf-8", "replace")
-        except (ValueError, binascii.Error):
+        except ValueError, binascii.Error:
             raise SyncError("bad_answer") from None
         head = self._head(http, rid, info)
         heading = next((ln[2:].strip() for ln in body.splitlines() if ln.startswith("# ")), "")
-        return conn.ItemText(key, f"repo:{rid}", "file", heading or path, body, d.get("html_url"),
-                             "", "member", head[1] if head else "")
+        return conn.ItemText(
+            key,
+            f"repo:{rid}",
+            "file",
+            heading or path,
+            body,
+            d.get("html_url"),
+            "",
+            "member",
+            head[1] if head else "",
+        )
 
     # -- reconcile listing
 
@@ -609,8 +717,9 @@ class GitHub:
         full, out = info["full"], set()
         for it in self._all(http, f"{self.base}/repos/{full}/issues?state=all", "none"):
             if (n := _int(it.get("number"))) is not None:
-                out.add(f"{'pull' if isinstance(it.get('pull_request'), dict) else 'issue'}:"
-                        f"{rid}:{n}")
+                out.add(
+                    f"{'pull' if isinstance(it.get('pull_request'), dict) else 'issue'}:{rid}:{n}"
+                )
         for it in self._all(http, f"{self.base}/repos/{full}/issues/comments", "none"):
             if (n := _int(it.get("id"))) is not None:
                 out.add(f"comment:{rid}:{n}")
@@ -632,7 +741,7 @@ class GitHub:
         for query, rows in ((_Q_EMAILS, _email_rows), (_Q_SAML, _saml_rows)):
             try:
                 out += rows(self._graphql(http, query))
-            except (Denied, NotFound):
+            except Denied, NotFound:
                 continue  # this source is not open to this App: it grants less, never more
         return out
 
@@ -641,14 +750,20 @@ class GitHub:
         nodes, after = [], None
         for _ in range(MAX_PAGES):
             body = json.dumps({"query": query, "variables": {"org": self.org, "after": after}})
-            _, _, raw = self._req(http, self.graphql, method="POST", body=body.encode(),
-                                  headers={"Content-Type": "application/json"})
+            _, _, raw = self._req(
+                http,
+                self.graphql,
+                method="POST",
+                body=body.encode(),
+                headers={"Content-Type": "application/json"},
+            )
             d = _json(raw)
             org = ((d.get("data") or {}).get("organization")) if isinstance(d, dict) else None
             if not isinstance(d, dict) or d.get("errors") or not isinstance(org, dict):
                 return []
             conn_ = org.get("membersWithRole") or (org.get("samlIdentityProvider") or {}).get(
-                "externalIdentities")
+                "externalIdentities"
+            )
             if not isinstance(conn_, dict) or not isinstance(conn_.get("nodes"), list):
                 return []
             nodes += [n for n in conn_["nodes"] if isinstance(n, dict)]
@@ -661,17 +776,26 @@ class GitHub:
         raise SyncError("too_many_pages")
 
 
-_Q_EMAILS = ("query($org:String!,$after:String){organization(login:$org){membersWithRole("
-             "first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{databaseId "
-             "organizationVerifiedDomainEmails(login:$org)}}}}")
-_Q_SAML = ("query($org:String!,$after:String){organization(login:$org){samlIdentityProvider{"
-           "externalIdentities(first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{"
-           "samlIdentity{nameId emails{value}} user{databaseId}}}}}}")
+_Q_EMAILS = (
+    "query($org:String!,$after:String){organization(login:$org){membersWithRole("
+    "first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{databaseId "
+    "organizationVerifiedDomainEmails(login:$org)}}}}"
+)
+_Q_SAML = (
+    "query($org:String!,$after:String){organization(login:$org){samlIdentityProvider{"
+    "externalIdentities(first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{"
+    "samlIdentity{nameId emails{value}} user{databaseId}}}}}}"
+)
 
 
 def _email_rows(nodes: list[dict]):
-    return [(str(i), "email", e) for n in nodes if (i := _int(n.get("databaseId"))) is not None
-            for e in n.get("organizationVerifiedDomainEmails") or [] if isinstance(e, str)]
+    return [
+        (str(i), "email", e)
+        for n in nodes
+        if (i := _int(n.get("databaseId"))) is not None
+        for e in n.get("organizationVerifiedDomainEmails") or []
+        if isinstance(e, str)
+    ]
 
 
 def _saml_rows(nodes: list[dict]):
@@ -680,8 +804,10 @@ def _saml_rows(nodes: list[dict]):
         user, saml = n.get("user") or {}, n.get("samlIdentity") or {}
         if (i := _int(user.get("databaseId"))) is None:
             continue
-        vals = [saml.get("nameId"), *[e.get("value") for e in saml.get("emails") or []
-                                      if isinstance(e, dict)]]
+        vals = [
+            saml.get("nameId"),
+            *[e.get("value") for e in saml.get("emails") or [] if isinstance(e, dict)],
+        ]
         out += [(str(i), "idp", v) for v in vals if isinstance(v, str)]
     return out
 
@@ -699,9 +825,17 @@ def _comment(rid: int, it) -> conn.ItemText:
     if not isinstance(it, dict) or _int(it.get("id")) is None:
         raise SyncError("bad_answer")
     n = re.search(r"/issues/(\d{1,18})$", str(it.get("issue_url") or ""))
-    return conn.ItemText(f"comment:{rid}:{it['id']}", f"repo:{rid}", "comment",
-                         f"Comment on #{n[1]}" if n else "Comment", it.get("body") or "",
-                         it.get("html_url"), _login(it), _origin(it), it.get("updated_at"))
+    return conn.ItemText(
+        f"comment:{rid}:{it['id']}",
+        f"repo:{rid}",
+        "comment",
+        f"Comment on #{n[1]}" if n else "Comment",
+        it.get("body") or "",
+        it.get("html_url"),
+        _login(it),
+        _origin(it),
+        it.get("updated_at"),
+    )
 
 
 def _cursor(raw) -> dict:
@@ -710,8 +844,10 @@ def _cursor(raw) -> dict:
     except ValueError:
         d = {}
     d = d if isinstance(d, dict) else {}
-    return {"p": d["p"] if isinstance(d.get("p"), int) else 0,
-            "r": d["r"] if isinstance(d.get("r"), dict) else {}}
+    return {
+        "p": d["p"] if isinstance(d.get("p"), int) else 0,
+        "r": d["r"] if isinstance(d.get("r"), dict) else {},
+    }
 
 
 conn.register("github", check, make)

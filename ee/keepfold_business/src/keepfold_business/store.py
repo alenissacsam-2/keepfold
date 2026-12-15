@@ -221,18 +221,27 @@ class Store:
         it is a seat count, not an access boundary."""
         from keepfold_business import license
         from keepfold_business.policy import Denied
+
         if not license.can_activate(self.root, self.active_count()):
             raise Denied("license")
 
-    def users_add(self, email: str, name: str = "", role: str = "member",
-                  status: str = "active", *, disabled_by: str | None = None) -> str:
+    def users_add(
+        self,
+        email: str,
+        name: str = "",
+        role: str = "member",
+        status: str = "active",
+        *,
+        disabled_by: str | None = None,
+    ) -> str:
         """A new user (`u-` + a ULID, never reused); `status="invited"` for one who has not
         signed in yet. An active one takes a seat (Denied("license") past the cap)."""
         email = email.strip().lower()
         if "@" not in email or role not in ROLES or status not in STATUSES:
             raise ValueError("a user needs an email, a known role and a known status")
         if disabled_by is not None and (
-                disabled_by not in DISABLED_BY or status not in ("disabled", "deleted")):
+            disabled_by not in DISABLED_BY or status not in ("disabled", "deleted")
+        ):
             raise ValueError("unknown disabled_by")
         if status == "active":
             self._seat()
@@ -243,8 +252,17 @@ class Store:
                 con.execute(
                     "INSERT INTO users (id, email, name, role, status, created_at, disabled_at, "
                     "disabled_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    (uid, email, name, role, status, now(), now() if off else None,
-                     disabled_by if off else None))
+                    (
+                        uid,
+                        email,
+                        name,
+                        role,
+                        status,
+                        now(),
+                        now() if off else None,
+                        disabled_by if off else None,
+                    ),
+                )
         except sqlite3.IntegrityError as e:
             raise ValueError("a user with that email exists") from e
         return uid
@@ -257,8 +275,10 @@ class Store:
         if old is None or old["status"] != "deleted":
             return False
         with self.tx(bump=True) as con:
-            con.execute("UPDATE users SET email=?, name='' WHERE id=?",
-                        (f"erased+{user_id}@invalid", user_id))
+            con.execute(
+                "UPDATE users SET email=?, name='' WHERE id=?",
+                (f"erased+{user_id}@invalid", user_id),
+            )
             con.execute("DELETE FROM identities WHERE user_id=?", (user_id,))
             con.execute("DELETE FROM local_creds WHERE user_id=?", (user_id,))
         return True
@@ -267,16 +287,24 @@ class Store:
         return self._one("SELECT * FROM users WHERE id=?", user_id)
 
     def users_by_email(self, email: str) -> dict | None:
-        return self._one("SELECT * FROM users WHERE email=? AND status != 'deleted'",
-                         email.strip().lower())
+        return self._one(
+            "SELECT * FROM users WHERE email=? AND status != 'deleted'", email.strip().lower()
+        )
 
     def users_list(self, status: str | None = None) -> list[dict]:
         if status:
             return self._all("SELECT * FROM users WHERE status=? ORDER BY created_at", status)
         return self._all("SELECT * FROM users ORDER BY created_at")
 
-    def users_set(self, user_id: str, *, role: str | None = None, status: str | None = None,
-                  name: str | None = None, disabled_by: str | None = None) -> bool:
+    def users_set(
+        self,
+        user_id: str,
+        *,
+        role: str | None = None,
+        status: str | None = None,
+        name: str | None = None,
+        disabled_by: str | None = None,
+    ) -> bool:
         """Change a user's role, status or name. Activating checks the seat cap and clears
         `disabled_by`; disabling or deleting ends their web sessions in the same transaction.
         False: no such user."""
@@ -286,7 +314,8 @@ class Store:
         if (role and role not in ROLES) or (status and status not in STATUSES):
             raise ValueError("unknown role or status")
         if disabled_by is not None and (
-                disabled_by not in DISABLED_BY or status not in ("disabled", "deleted")):
+            disabled_by not in DISABLED_BY or status not in ("disabled", "deleted")
+        ):
             raise ValueError("unknown disabled_by")
         if old["status"] == "deleted" and status not in (None, "deleted"):
             raise ValueError("a deleted user stays deleted; add them again for a new id")
@@ -299,8 +328,10 @@ class Store:
                 con.execute("UPDATE users SET name=? WHERE id=?", (name, user_id))
             if status:
                 off = status in ("disabled", "deleted")
-                con.execute("UPDATE users SET status=?, disabled_at=?, disabled_by=? WHERE id=?",
-                            (status, now() if off else None, disabled_by if off else None, user_id))
+                con.execute(
+                    "UPDATE users SET status=?, disabled_at=?, disabled_by=? WHERE id=?",
+                    (status, now() if off else None, disabled_by if off else None, user_id),
+                )
                 if off:
                     con.execute("DELETE FROM web_sessions WHERE user_id=?", (user_id,))
         return True
@@ -313,8 +344,12 @@ class Store:
         sets = ", ".join(f"{k}=?" for k in fields)
         try:
             with self.tx(bump=True) as con:
-                return con.execute(f"UPDATE users SET {sets} WHERE id=?",
-                                   (*fields.values(), user_id)).rowcount > 0
+                return (
+                    con.execute(
+                        f"UPDATE users SET {sets} WHERE id=?", (*fields.values(), user_id)
+                    ).rowcount
+                    > 0
+                )
         except sqlite3.IntegrityError as e:
             raise ValueError("a user with that email exists") from e
 
@@ -327,8 +362,10 @@ class Store:
     def identities_bind(self, issuer: str, subject: str, user_id: str, email: str) -> None:
         try:
             with self.tx() as con:
-                con.execute("INSERT INTO identities VALUES (?, ?, ?, ?, ?)",
-                            (issuer, subject, user_id, email.strip().lower(), now()))
+                con.execute(
+                    "INSERT INTO identities VALUES (?, ?, ?, ?, ?)",
+                    (issuer, subject, user_id, email.strip().lower(), now()),
+                )
         except sqlite3.IntegrityError as e:
             raise ValueError("that identity is bound already, or the user is unknown") from e
 
@@ -340,8 +377,12 @@ class Store:
 
     def identities_remove(self, issuer: str, subject: str) -> bool:
         with self.tx() as con:
-            return con.execute("DELETE FROM identities WHERE issuer=? AND subject=?",
-                               (issuer, subject)).rowcount > 0
+            return (
+                con.execute(
+                    "DELETE FROM identities WHERE issuer=? AND subject=?", (issuer, subject)
+                ).rowcount
+                > 0
+            )
 
     CRED_FIELDS = ("pw", "totp_secret", "totp_on", "failures", "locked_until")
 
@@ -355,16 +396,21 @@ class Store:
         cols = ", ".join(fields)
         sets = ", ".join(f"{k}=excluded.{k}" for k in fields)
         with self.tx() as con:
-            con.execute(f"INSERT INTO local_creds (user_id, {cols}) VALUES (?{', ?' * len(fields)})"
-                        f" ON CONFLICT(user_id) DO UPDATE SET {sets}",
-                        (user_id, *fields.values()))
+            con.execute(
+                f"INSERT INTO local_creds (user_id, {cols}) VALUES (?{', ?' * len(fields)})"
+                f" ON CONFLICT(user_id) DO UPDATE SET {sets}",
+                (user_id, *fields.values()),
+            )
 
-    def sessions_add(self, id_hash: str, user_id: str, csrf: str, expires: str,
-                     ip: str | None = None) -> None:
+    def sessions_add(
+        self, id_hash: str, user_id: str, csrf: str, expires: str, ip: str | None = None
+    ) -> None:
         t = now()
         with self.tx() as con:
-            con.execute("INSERT INTO web_sessions VALUES (?, ?, ?, ?, ?, ?, ?)",
-                        (id_hash, user_id, csrf, t, t, expires, ip))
+            con.execute(
+                "INSERT INTO web_sessions VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (id_hash, user_id, csrf, t, t, expires, ip),
+            )
 
     def sessions_get(self, id_hash: str) -> dict | None:
         return self._one("SELECT * FROM web_sessions WHERE id_hash=?", id_hash)
@@ -382,15 +428,18 @@ class Store:
 
     # ---- SAML sign-in state (saml.py) -------------------------------------------------------
 
-    def saml_pending_add(self, rid: str, provider: str, next_: str, browser: str, expires: str,
-                         cap: int = 10_000) -> bool:
+    def saml_pending_add(
+        self, rid: str, provider: str, next_: str, browser: str, expires: str, cap: int = 10_000
+    ) -> bool:
         """Keep an AuthnRequest id until `expires`; False when the table is full of live rows."""
         with self.tx() as con:
             con.execute("DELETE FROM saml_pending WHERE expires <= ?", (now(),))
             if con.execute("SELECT count(*) FROM saml_pending").fetchone()[0] >= cap:
                 return False
-            con.execute("INSERT INTO saml_pending VALUES (?, ?, ?, ?, ?)",
-                        (rid, provider, next_, browser, expires))
+            con.execute(
+                "INSERT INTO saml_pending VALUES (?, ?, ?, ?, ?)",
+                (rid, provider, next_, browser, expires),
+            )
         return True
 
     def saml_pending_take(self, rid: str, at: str | None = None) -> dict | None:
@@ -401,32 +450,42 @@ class Store:
             con.execute("DELETE FROM saml_pending WHERE id=?", (rid,))
         return dict(row) if row and row["expires"] > (at or now()) else None
 
-    def saml_seen_add(self, key: str, expires: str, at: str | None = None,
-                      cap: int = 100_000) -> bool:
+    def saml_seen_add(
+        self, key: str, expires: str, at: str | None = None, cap: int = 100_000
+    ) -> bool:
         """Remember an assertion `key` until `expires`; False when it is already remembered
         (a replay) or the table is full of live rows (fail closed)."""
         with self.tx() as con:
             con.execute("DELETE FROM saml_seen WHERE expires <= ?", (at or now(),))
             if con.execute("SELECT count(*) FROM saml_seen").fetchone()[0] >= cap:
                 return False
-            return con.execute("INSERT OR IGNORE INTO saml_seen VALUES (?, ?)",
-                               (key, expires)).rowcount == 1
+            return (
+                con.execute(
+                    "INSERT OR IGNORE INTO saml_seen VALUES (?, ?)", (key, expires)
+                ).rowcount
+                == 1
+            )
 
     # ---- tokens (tokens.py) -----------------------------------------------------------------
 
-    def tokens_add(self, token_id: str, hash_: str, user_id: str, label: str, created_by: str,
-                   expires_at: str) -> None:
+    def tokens_add(
+        self, token_id: str, hash_: str, user_id: str, label: str, created_by: str, expires_at: str
+    ) -> None:
         with self.tx() as con:
-            con.execute("INSERT INTO tokens (id, hash, user_id, label, created_at, created_by, "
-                        "expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                        (token_id, hash_, user_id, label, now(), created_by, expires_at))
+            con.execute(
+                "INSERT INTO tokens (id, hash, user_id, label, created_at, created_by, "
+                "expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (token_id, hash_, user_id, label, now(), created_by, expires_at),
+            )
 
     def tokens_check(self, hash_: str) -> dict | None:
         """The token row with its user's status and the kill switch, in one read."""
         return self._one(
             "SELECT t.*, u.status AS user_status, "
             "(SELECT value FROM settings WHERE key='kill') AS kill "
-            "FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.hash=?", hash_)
+            "FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.hash=?",
+            hash_,
+        )
 
     def tokens_used(self, token_id: str) -> None:
         with self.tx() as con:
@@ -434,8 +493,10 @@ class Store:
 
     def tokens_list(self, user_id: str | None = None, live: bool = False) -> list[dict]:
         """Tokens (never their hashes), newest first; `live`: not revoked and not expired."""
-        sql = ("SELECT id, user_id, label, created_at, created_by, expires_at, last_used_at, "
-               "revoked_at, revoked_by FROM tokens WHERE 1=1")
+        sql = (
+            "SELECT id, user_id, label, created_at, created_by, expires_at, last_used_at, "
+            "revoked_at, revoked_by FROM tokens WHERE 1=1"
+        )
         args: list = []
         if user_id:
             sql, args = sql + " AND user_id=?", [user_id]
@@ -443,32 +504,50 @@ class Store:
             sql, args = sql + " AND revoked_at IS NULL AND expires_at > ?", [*args, now()]
         return self._all(sql + " ORDER BY created_at DESC, id DESC", *args)
 
-    def tokens_revoke(self, by: str, *, token_id: str | None = None,
-                      user_id: str | None = None, all: bool = False) -> list[str]:  # noqa: A002
+    def tokens_revoke(
+        self, by: str, *, token_id: str | None = None, user_id: str | None = None, all: bool = False
+    ) -> list[str]:  # noqa: A002
         if sum((token_id is not None, user_id is not None, bool(all))) != 1:
             raise ValueError("give exactly one of token_id, user_id or all")
-        where, args = (("id=?", (token_id,)) if token_id else
-                       ("user_id=?", (user_id,)) if user_id else ("1=1", ()))
+        where, args = (
+            ("id=?", (token_id,))
+            if token_id
+            else ("user_id=?", (user_id,))
+            if user_id
+            else ("1=1", ())
+        )
         with self.tx(bump=True) as con:
-            ids = [r["id"] for r in con.execute(
-                f"SELECT id FROM tokens WHERE {where} AND revoked_at IS NULL", args)]
-            con.executemany("UPDATE tokens SET revoked_at=?, revoked_by=? WHERE id=?",
-                            [(now(), by, i) for i in ids])
+            ids = [
+                r["id"]
+                for r in con.execute(
+                    f"SELECT id FROM tokens WHERE {where} AND revoked_at IS NULL", args
+                )
+            ]
+            con.executemany(
+                "UPDATE tokens SET revoked_at=?, revoked_by=? WHERE id=?",
+                [(now(), by, i) for i in ids],
+            )
         return ids
 
     # ---- SCIM tokens (scim.py): their own table, so no member route can ever accept one ---------
 
-    def scim_tokens_add(self, token_id: str, hash_: str, label: str, created_by: str,
-                        expires_at: str) -> None:
+    def scim_tokens_add(
+        self, token_id: str, hash_: str, label: str, created_by: str, expires_at: str
+    ) -> None:
         with self.tx() as con:
-            con.execute("INSERT INTO scim_tokens (id, hash, label, created_at, created_by, "
-                        "expires_at) VALUES (?, ?, ?, ?, ?, ?)",
-                        (token_id, hash_, label, now(), created_by, expires_at))
+            con.execute(
+                "INSERT INTO scim_tokens (id, hash, label, created_at, created_by, "
+                "expires_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (token_id, hash_, label, now(), created_by, expires_at),
+            )
 
     def scim_tokens_check(self, hash_: str) -> dict | None:
         """The SCIM token row with the kill switch, in one read."""
-        return self._one("SELECT t.*, (SELECT value FROM settings WHERE key='kill') AS kill "
-                         "FROM scim_tokens t WHERE t.hash=?", hash_)
+        return self._one(
+            "SELECT t.*, (SELECT value FROM settings WHERE key='kill') AS kill "
+            "FROM scim_tokens t WHERE t.hash=?",
+            hash_,
+        )
 
     def scim_tokens_used(self, token_id: str) -> None:
         with self.tx() as con:
@@ -476,23 +555,34 @@ class Store:
 
     def scim_tokens_list(self) -> list[dict]:
         """SCIM tokens (never their hashes), newest first."""
-        return self._all("SELECT id, label, created_at, created_by, expires_at, last_used_at, "
-                         "revoked_at, revoked_by FROM scim_tokens "
-                         "ORDER BY created_at DESC, id DESC")
+        return self._all(
+            "SELECT id, label, created_at, created_by, expires_at, last_used_at, "
+            "revoked_at, revoked_by FROM scim_tokens "
+            "ORDER BY created_at DESC, id DESC"
+        )
 
     def scim_tokens_revoke(self, token_id: str, by: str) -> bool:
         with self.tx() as con:
-            return con.execute("UPDATE scim_tokens SET revoked_at=?, revoked_by=? WHERE id=? AND "
-                               "revoked_at IS NULL", (now(), by, token_id)).rowcount > 0
+            return (
+                con.execute(
+                    "UPDATE scim_tokens SET revoked_at=?, revoked_by=? WHERE id=? AND "
+                    "revoked_at IS NULL",
+                    (now(), by, token_id),
+                ).rowcount
+                > 0
+            )
 
     # ---- share links (share.py): a hash, never the token --------------------------------------
 
-    def shares_add(self, share_id: str, hash_: str, space: str, page: str, creator: str,
-                   expires: str) -> None:
+    def shares_add(
+        self, share_id: str, hash_: str, space: str, page: str, creator: str, expires: str
+    ) -> None:
         with self.tx() as con:
-            con.execute("INSERT INTO shares (id, hash, space, page, creator, created, expires) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                        (share_id, hash_, space, page, creator, now(), expires))
+            con.execute(
+                "INSERT INTO shares (id, hash, space, page, creator, created, expires) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (share_id, hash_, space, page, creator, now(), expires),
+            )
 
     def shares_by_hash(self, hash_: str) -> dict | None:
         return self._one("SELECT * FROM shares WHERE hash=?", hash_)
@@ -502,13 +592,22 @@ class Store:
 
     def shares_list(self, creator: str) -> list[dict]:
         """A member's own links, newest first, without their hashes."""
-        return self._all("SELECT id, space, page, created, expires, revoked_at FROM shares "
-                         "WHERE creator=? ORDER BY created DESC, id DESC", creator)
+        return self._all(
+            "SELECT id, space, page, created, expires, revoked_at FROM shares "
+            "WHERE creator=? ORDER BY created DESC, id DESC",
+            creator,
+        )
 
     def shares_revoke(self, share_id: str, by: str) -> bool:
         with self.tx() as con:
-            return con.execute("UPDATE shares SET revoked_at=?, revoked_by=? WHERE id=? AND "
-                               "revoked_at IS NULL", (now(), by, share_id)).rowcount > 0
+            return (
+                con.execute(
+                    "UPDATE shares SET revoked_at=?, revoked_by=? WHERE id=? AND "
+                    "revoked_at IS NULL",
+                    (now(), by, share_id),
+                ).rowcount
+                > 0
+            )
 
     def shares_revoke_page(self, space: str, pages: list[str], by: str) -> int:
         """Revoke every live link to these pages of `space` (a forgotten page: a page later made
@@ -518,26 +617,34 @@ class Store:
         with self.tx() as con:
             return con.execute(
                 "UPDATE shares SET revoked_at=?, revoked_by=? WHERE space=? AND revoked_at IS NULL "
-                f"AND page IN ({', '.join('?' * len(pages))})", (now(), by, space, *pages)).rowcount
+                f"AND page IN ({', '.join('?' * len(pages))})",
+                (now(), by, space, *pages),
+            ).rowcount
 
     def shares_prune(self, before: str) -> int:
         """Delete links that expired or were revoked before `before`."""
         with self.tx() as con:
-            return con.execute("DELETE FROM shares WHERE expires < ? OR revoked_at < ?",
-                               (before, before)).rowcount
+            return con.execute(
+                "DELETE FROM shares WHERE expires < ? OR revoked_at < ?", (before, before)
+            ).rowcount
 
     # ---- per-app tool policy (policy.tools_off, web_admin) ----------------------------------
 
     def token_client(self, token_id: str | None) -> str | None:
         """The OAuth client_id the server recorded when it issued this token's sign-in (oauth.py
         keeps it on the grant's code and refresh rows), else None: a token made by hand has none."""
-        row = self._one("SELECT client_id FROM oauth_codes WHERE token_id=? AND kind IN "
-                        "('code','refresh') ORDER BY expires_at DESC LIMIT 1", token_id)
+        row = self._one(
+            "SELECT client_id FROM oauth_codes WHERE token_id=? AND kind IN "
+            "('code','refresh') ORDER BY expires_at DESC LIMIT 1",
+            token_id,
+        )
         return row["client_id"] if row else None
 
     def app_policy_all(self) -> dict[str, list[str]]:
-        return {r["app"]: json.loads(r["disabled"])
-                for r in self._all("SELECT app, disabled FROM app_policy ORDER BY app")}
+        return {
+            r["app"]: json.loads(r["disabled"])
+            for r in self._all("SELECT app, disabled FROM app_policy ORDER BY app")
+        }
 
     def app_policy_set(self, app: str, tools: list[str] | None, by: str) -> None:
         """Set the tools turned off for `app` (an empty list keeps a row, which exempts the app
@@ -546,21 +653,29 @@ class Store:
             if tools is None:
                 con.execute("DELETE FROM app_policy WHERE app=?", (app,))
             else:
-                con.execute("INSERT OR REPLACE INTO app_policy VALUES (?, ?, ?, ?)",
-                            (app, json.dumps(sorted(set(tools))), now(), by))
+                con.execute(
+                    "INSERT OR REPLACE INTO app_policy VALUES (?, ?, ?, ?)",
+                    (app, json.dumps(sorted(set(tools))), now(), by),
+                )
 
     # ---- spaces and grants ------------------------------------------------------------------
 
     def spaces_add(self, sid: str, name: str, retention_days: int | None = None) -> None:
-        if (not SPACE_RE.match(sid) or sid in RESERVED or sid.startswith("u-")
-                or reserved_space(sid)):
-            raise ValueError("a space id is a lowercase slug, not users, server, conn, conn-… "
-                             "or u-…")
+        if (
+            not SPACE_RE.match(sid)
+            or sid in RESERVED
+            or sid.startswith("u-")
+            or reserved_space(sid)
+        ):
+            raise ValueError(
+                "a space id is a lowercase slug, not users, server, conn, conn-… or u-…"
+            )
         try:
             with self.tx(bump=True) as con:
-                con.execute("INSERT INTO spaces (id, name, retention_days, created_at) "
-                            "VALUES (?, ?, ?, ?)",
-                            (sid, name, retention_days, now()))
+                con.execute(
+                    "INSERT INTO spaces (id, name, retention_days, created_at) VALUES (?, ?, ?, ?)",
+                    (sid, name, retention_days, now()),
+                )
         except sqlite3.IntegrityError as e:
             raise ValueError("that space id is taken (ids are never reused)") from e
 
@@ -578,36 +693,56 @@ class Store:
             raise ValueError("a space's name, retention_days and hold can change")
         sets = ", ".join(f"{k}=?" for k in fields)
         with self.tx(bump=True) as con:
-            return con.execute(f"UPDATE spaces SET {sets} WHERE id=?",
-                               (*fields.values(), sid)).rowcount > 0
+            return (
+                con.execute(
+                    f"UPDATE spaces SET {sets} WHERE id=?", (*fields.values(), sid)
+                ).rowcount
+                > 0
+            )
 
     def spaces_delete(self, sid: str) -> bool:
         """Mark a space deleted (its id is never reused); its grants stop counting at once."""
         with self.tx(bump=True) as con:
-            return con.execute("UPDATE spaces SET deleted_at=? WHERE id=? AND deleted_at IS NULL",
-                               (now(), sid)).rowcount > 0
+            return (
+                con.execute(
+                    "UPDATE spaces SET deleted_at=? WHERE id=? AND deleted_at IS NULL", (now(), sid)
+                ).rowcount
+                > 0
+            )
 
     def grants_add(self, sid: str, principal: str, perm: str, by: str) -> None:
         """Grant `perm` on space `sid` to a user id, a live group id (`g-…`) or `*` (every active
         user); replaces the principal's earlier grant on that space."""
-        if perm not in PERMS or not isinstance(principal, str) or not (
-                principal == "*" or USER_RE.match(principal) or GROUP_RE.match(principal)):
+        if (
+            perm not in PERMS
+            or not isinstance(principal, str)
+            or not (principal == "*" or USER_RE.match(principal) or GROUP_RE.match(principal))
+        ):
             raise ValueError("a grant is read, write or steward, to u-…, g-… or *")
         try:
             with self.tx(bump=True) as con:
-                if GROUP_RE.match(principal) and not con.execute(
-                        "SELECT 1 FROM groups WHERE id=? AND deleted_at IS NULL",
-                        (principal,)).fetchone():
+                if (
+                    GROUP_RE.match(principal)
+                    and not con.execute(
+                        "SELECT 1 FROM groups WHERE id=? AND deleted_at IS NULL", (principal,)
+                    ).fetchone()
+                ):
                     raise ValueError("no such group")
-                con.execute("INSERT OR REPLACE INTO grants VALUES (?, ?, ?, ?, ?)",
-                            (sid, principal, perm, by, now()))
+                con.execute(
+                    "INSERT OR REPLACE INTO grants VALUES (?, ?, ?, ?, ?)",
+                    (sid, principal, perm, by, now()),
+                )
         except sqlite3.IntegrityError as e:
             raise ValueError("no such space") from e
 
     def grants_remove(self, sid: str, principal: str) -> bool:
         with self.tx(bump=True) as con:
-            return con.execute("DELETE FROM grants WHERE space_id=? AND principal=?",
-                               (sid, principal)).rowcount > 0
+            return (
+                con.execute(
+                    "DELETE FROM grants WHERE space_id=? AND principal=?", (sid, principal)
+                ).rowcount
+                > 0
+            )
 
     def grants_list(self, sid: str | None = None) -> list[dict]:
         if sid:
@@ -627,15 +762,17 @@ class Store:
                     "WHERE s.deleted_at IS NULL AND (g.principal IN (?, '*') OR g.principal IN "
                     "(SELECT m.group_id FROM group_members m JOIN groups r ON r.id = m.group_id "
                     "WHERE m.user_id = ? AND r.deleted_at IS NULL))",
-                    (user_id, user_id)).fetchall()
+                    (user_id, user_id),
+                ).fetchall()
             finally:
                 con.execute("COMMIT")
         return int(g[0]) if g else 0, dict(u) if u else None, [dict(r) for r in grants]
 
     # ---- groups (groups.py): a grant may name one; membership applies at the next call ----------
 
-    def groups_add(self, name: str, by: str, source: str = "local",
-                   external_id: str | None = None) -> str:
+    def groups_add(
+        self, name: str, by: str, source: str = "local", external_id: str | None = None
+    ) -> str:
         """A new live group (`g-` + a ULID, never reused). ValueError for a bad or taken name, or
         an external id already mapped to another live group of that source."""
         name = name.strip() if isinstance(name, str) else ""
@@ -644,9 +781,11 @@ class Store:
         gid = f"g-{str(ULID()).lower()}"
         try:
             with self.tx(bump=True) as con:
-                con.execute("INSERT INTO groups (id, name, source, external_id, created_at, "
-                            "created_by) VALUES (?, ?, ?, ?, ?, ?)",
-                            (gid, name, source, external_id, now(), by))
+                con.execute(
+                    "INSERT INTO groups (id, name, source, external_id, created_at, "
+                    "created_by) VALUES (?, ?, ?, ?, ?, ?)",
+                    (gid, name, source, external_id, now(), by),
+                )
         except sqlite3.IntegrityError as e:
             raise ValueError("a live group has that name, or that external id") from e
         return gid
@@ -663,10 +802,15 @@ class Store:
         with closing(self._con()) as con:
             con.execute("BEGIN")  # one snapshot for both reads
             try:
-                rows = [dict(r) for r in con.execute(
-                    "SELECT * FROM groups WHERE deleted_at IS NULL ORDER BY name, id")]
-                mem = con.execute("SELECT group_id, user_id FROM group_members "
-                                  "ORDER BY user_id").fetchall()
+                rows = [
+                    dict(r)
+                    for r in con.execute(
+                        "SELECT * FROM groups WHERE deleted_at IS NULL ORDER BY name, id"
+                    )
+                ]
+                mem = con.execute(
+                    "SELECT group_id, user_id FROM group_members ORDER BY user_id"
+                ).fetchall()
             finally:
                 con.execute("COMMIT")
         for r in rows:
@@ -681,8 +825,12 @@ class Store:
             raise ValueError("a group name is 1-80 printable characters")
         try:
             with self.tx() as con:
-                return con.execute("UPDATE groups SET name=? WHERE id=? AND deleted_at IS NULL",
-                                   (name, gid)).rowcount > 0
+                return (
+                    con.execute(
+                        "UPDATE groups SET name=? WHERE id=? AND deleted_at IS NULL", (name, gid)
+                    ).rowcount
+                    > 0
+                )
         except sqlite3.IntegrityError as e:
             raise ValueError("a live group has that name") from e
 
@@ -690,8 +838,9 @@ class Store:
         """Soft-delete a live group; its grants and memberships go in the same transaction.
         (grants removed, members removed), or None when there is no such live group."""
         with self.tx(bump=True) as con:
-            if not con.execute("UPDATE groups SET deleted_at=? WHERE id=? AND deleted_at IS NULL",
-                               (now(), gid)).rowcount:
+            if not con.execute(
+                "UPDATE groups SET deleted_at=? WHERE id=? AND deleted_at IS NULL", (now(), gid)
+            ).rowcount:
                 return None
             g = con.execute("DELETE FROM grants WHERE principal=?", (gid,)).rowcount
             m = con.execute("DELETE FROM group_members WHERE group_id=?", (gid,)).rowcount
@@ -701,17 +850,28 @@ class Store:
         """Add (or remove) one user of a live group. False when nothing changed; ValueError for
         an unknown group, or an unknown or deleted user when adding."""
         with self.tx(bump=True) as con:
-            if not con.execute("SELECT 1 FROM groups WHERE id=? AND deleted_at IS NULL",
-                               (gid,)).fetchone():
+            if not con.execute(
+                "SELECT 1 FROM groups WHERE id=? AND deleted_at IS NULL", (gid,)
+            ).fetchone():
                 raise ValueError("no such group")
             if add:
-                if not con.execute("SELECT 1 FROM users WHERE id=? AND status != 'deleted'",
-                                   (user_id,)).fetchone():
+                if not con.execute(
+                    "SELECT 1 FROM users WHERE id=? AND status != 'deleted'", (user_id,)
+                ).fetchone():
                     raise ValueError("no such user")
-                return con.execute("INSERT OR IGNORE INTO group_members VALUES (?, ?, ?, ?)",
-                                   (gid, user_id, by, now())).rowcount > 0
-            return con.execute("DELETE FROM group_members WHERE group_id=? AND user_id=?",
-                               (gid, user_id)).rowcount > 0
+                return (
+                    con.execute(
+                        "INSERT OR IGNORE INTO group_members VALUES (?, ?, ?, ?)",
+                        (gid, user_id, by, now()),
+                    ).rowcount
+                    > 0
+                )
+            return (
+                con.execute(
+                    "DELETE FROM group_members WHERE group_id=? AND user_id=?", (gid, user_id)
+                ).rowcount
+                > 0
+            )
 
     def groups_map(self, gid: str, source: str | None, external_id: str | None) -> bool:
         """Set the sign-in provider (`source`, an issuer) and the provider's group value of a
@@ -721,9 +881,13 @@ class Store:
             raise ValueError("give an issuer and a group value, or neither")
         try:
             with self.tx(bump=True) as con:
-                return con.execute(
-                    "UPDATE groups SET source=?, external_id=? WHERE id=? AND deleted_at IS NULL",
-                    (source or "local", external_id, gid)).rowcount > 0
+                return (
+                    con.execute(
+                        "UPDATE groups SET source=?, external_id=? WHERE id=? AND deleted_at IS NULL",
+                        (source or "local", external_id, gid),
+                    ).rowcount
+                    > 0
+                )
         except sqlite3.IntegrityError as e:
             raise ValueError("that group value is mapped already") from e
 
@@ -736,18 +900,32 @@ class Store:
         if issuer == "local":  # the source word of local groups: never an issuer
             return 0, 0
         with self.tx() as con:
-            have = {r[0] for r in con.execute(
-                "SELECT m.group_id FROM group_members m JOIN groups g ON g.id = m.group_id "
-                "WHERE m.user_id=? AND g.source=? AND g.deleted_at IS NULL", (user_id, issuer))}
-            target = {r[0] for r in con.execute(
-                "SELECT id, external_id FROM groups WHERE source=? AND external_id IS NOT NULL "
-                "AND deleted_at IS NULL", (issuer,)) if r[1] in want}
+            have = {
+                r[0]
+                for r in con.execute(
+                    "SELECT m.group_id FROM group_members m JOIN groups g ON g.id = m.group_id "
+                    "WHERE m.user_id=? AND g.source=? AND g.deleted_at IS NULL",
+                    (user_id, issuer),
+                )
+            }
+            target = {
+                r[0]
+                for r in con.execute(
+                    "SELECT id, external_id FROM groups WHERE source=? AND external_id IS NOT NULL "
+                    "AND deleted_at IS NULL",
+                    (issuer,),
+                )
+                if r[1] in want
+            }
             for gid in target - have:
-                added += con.execute("INSERT OR IGNORE INTO group_members VALUES (?, ?, ?, ?)",
-                                     (gid, user_id, "sync", now())).rowcount
+                added += con.execute(
+                    "INSERT OR IGNORE INTO group_members VALUES (?, ?, ?, ?)",
+                    (gid, user_id, "sync", now()),
+                ).rowcount
             for gid in have - target:
-                removed += con.execute("DELETE FROM group_members WHERE group_id=? AND user_id=?",
-                                       (gid, user_id)).rowcount
+                removed += con.execute(
+                    "DELETE FROM group_members WHERE group_id=? AND user_id=?", (gid, user_id)
+                ).rowcount
             if added or removed:
                 _bump(con)
         return added, removed
@@ -762,12 +940,22 @@ class Store:
         with closing(self._con()) as con:
             con.execute("BEGIN")
             try:
-                groups = [r[0] for r in con.execute(
-                    "SELECT m.group_id FROM group_members m JOIN groups g ON g.id = m.group_id "
-                    "WHERE m.user_id=? AND g.deleted_at IS NULL ORDER BY m.group_id", (user_id,))]
-                idents = [dict(r) for r in con.execute(
-                    "SELECT issuer, subject FROM identities WHERE user_id=? "
-                    "ORDER BY issuer, subject", (user_id,))]
+                groups = [
+                    r[0]
+                    for r in con.execute(
+                        "SELECT m.group_id FROM group_members m JOIN groups g ON g.id = m.group_id "
+                        "WHERE m.user_id=? AND g.deleted_at IS NULL ORDER BY m.group_id",
+                        (user_id,),
+                    )
+                ]
+                idents = [
+                    dict(r)
+                    for r in con.execute(
+                        "SELECT issuer, subject FROM identities WHERE user_id=? "
+                        "ORDER BY issuer, subject",
+                        (user_id,),
+                    )
+                ]
             finally:
                 con.execute("COMMIT")
         return groups, idents
@@ -776,46 +964,67 @@ class Store:
     # Every change bumps policy_gen. Secrets are never here: they live in the credential store
     # under `conn-<id>`, and `config` holds only what conn.check_config accepted.
 
-    def connectors_add(self, cid: str, kind: str, config: dict, audience: list[str],
-                       by: str) -> None:
+    def connectors_add(
+        self, cid: str, kind: str, config: dict, audience: list[str], by: str
+    ) -> None:
         """A new enabled connector; ValueError when the id is taken (ids are never reused, so the
         credential name `conn-<id>` is not either)."""
         try:
             with self.tx(bump=True) as con:
-                con.execute("INSERT INTO connectors VALUES (?, ?, ?, ?, 1, ?, ?, ?, NULL)",
-                            (cid, kind, json.dumps(config, sort_keys=True),
-                             json.dumps(audience), now(), by, now()))
+                con.execute(
+                    "INSERT INTO connectors VALUES (?, ?, ?, ?, 1, ?, ?, ?, NULL)",
+                    (
+                        cid,
+                        kind,
+                        json.dumps(config, sort_keys=True),
+                        json.dumps(audience),
+                        now(),
+                        by,
+                        now(),
+                    ),
+                )
         except sqlite3.IntegrityError as e:
             raise ValueError("that connector id is taken (ids are never reused)") from e
 
     def connectors_get(self, cid: str) -> dict | None:
         """The live connector `cid` with `config` and `audience` decoded, else None."""
-        return _conn_row(self._one("SELECT * FROM connectors WHERE id=? AND deleted_at IS NULL",
-                                   cid))
+        return _conn_row(
+            self._one("SELECT * FROM connectors WHERE id=? AND deleted_at IS NULL", cid)
+        )
 
     def connectors_list(self) -> list[dict]:
-        return [_conn_row(r) for r in self._all(
-            "SELECT * FROM connectors WHERE deleted_at IS NULL ORDER BY id")]
+        return [
+            _conn_row(r)
+            for r in self._all("SELECT * FROM connectors WHERE deleted_at IS NULL ORDER BY id")
+        ]
 
     def connectors_set(self, cid: str, **fields) -> bool:
         """Change a live connector's `enabled`, `config` (a dict) and/or `audience` (a list);
         False when there is none."""
         if not fields or set(fields) - {"enabled", "config", "audience"}:
             raise ValueError("a connector's enabled, config and audience can change")
-        vals = {k: (json.dumps(v, sort_keys=k == "config") if k != "enabled" else int(bool(v)))
-                for k, v in fields.items()}
+        vals = {
+            k: (json.dumps(v, sort_keys=k == "config") if k != "enabled" else int(bool(v)))
+            for k, v in fields.items()
+        }
         sets = ", ".join(f"{k}=?" for k in vals)
         with self.tx(bump=True) as con:
-            return con.execute(f"UPDATE connectors SET {sets}, updated_at=? "
-                               "WHERE id=? AND deleted_at IS NULL",
-                               (*vals.values(), now(), cid)).rowcount > 0
+            return (
+                con.execute(
+                    f"UPDATE connectors SET {sets}, updated_at=? WHERE id=? AND deleted_at IS NULL",
+                    (*vals.values(), now(), cid),
+                ).rowcount
+                > 0
+            )
 
     def connectors_delete(self, cid: str) -> int | None:
         """Mark a live connector deleted (hidden at the next call) and drop its identity
         mappings in the same transaction; how many mappings went, or None when there is none."""
         with self.tx(bump=True) as con:
-            if not con.execute("UPDATE connectors SET deleted_at=?, enabled=0 WHERE id=? "
-                               "AND deleted_at IS NULL", (now(), cid)).rowcount:
+            if not con.execute(
+                "UPDATE connectors SET deleted_at=?, enabled=0 WHERE id=? AND deleted_at IS NULL",
+                (now(), cid),
+            ).rowcount:
                 return None
             return con.execute("DELETE FROM conn_ids WHERE cid=?", (cid,)).rowcount
 
@@ -825,28 +1034,38 @@ class Store:
         if how not in CONN_HOW:
             raise ValueError("a mapping is made by admin, idp or email")
         with self.tx(bump=True) as con:
-            if not con.execute("SELECT 1 FROM connectors WHERE id=? AND deleted_at IS NULL",
-                               (cid,)).fetchone() or not con.execute(
-                    "SELECT 1 FROM users WHERE id=? AND status != 'deleted'",
-                    (user_id,)).fetchone():
+            if (
+                not con.execute(
+                    "SELECT 1 FROM connectors WHERE id=? AND deleted_at IS NULL", (cid,)
+                ).fetchone()
+                or not con.execute(
+                    "SELECT 1 FROM users WHERE id=? AND status != 'deleted'", (user_id,)
+                ).fetchone()
+            ):
                 raise ValueError("no such connector or user")
-            old = con.execute("SELECT how FROM conn_ids WHERE cid=? AND ext=?",
-                              (cid, ext)).fetchone()
+            old = con.execute(
+                "SELECT how FROM conn_ids WHERE cid=? AND ext=?", (cid, ext)
+            ).fetchone()
             if old and CONN_HOW.index(old[0]) < CONN_HOW.index(how):
                 return False
-            con.execute("INSERT OR REPLACE INTO conn_ids VALUES (?, ?, ?, ?, ?, ?)",
-                        (cid, ext, user_id, how, by, now()))
+            con.execute(
+                "INSERT OR REPLACE INTO conn_ids VALUES (?, ?, ?, ?, ?, ?)",
+                (cid, ext, user_id, how, by, now()),
+            )
             return True
 
     def conn_ids_remove(self, cid: str, ext: str) -> bool:
         with self.tx(bump=True) as con:
-            return con.execute("DELETE FROM conn_ids WHERE cid=? AND ext=?",
-                               (cid, ext)).rowcount > 0
+            return (
+                con.execute("DELETE FROM conn_ids WHERE cid=? AND ext=?", (cid, ext)).rowcount > 0
+            )
 
     def conn_ids_list(self, cid: str | None = None, user_id: str | None = None) -> list[dict]:
         where = " AND ".join(f"{k}=?" for k, v in (("cid", cid), ("user_id", user_id)) if v)
-        return self._all("SELECT * FROM conn_ids" + (f" WHERE {where}" if where else "")
-                         + " ORDER BY cid, ext", *(v for v in (cid, user_id) if v))
+        return self._all(
+            "SELECT * FROM conn_ids" + (f" WHERE {where}" if where else "") + " ORDER BY cid, ext",
+            *(v for v in (cid, user_id) if v),
+        )
 
     def conn_ids_drop_user(self, user_id: str) -> int:
         """Remove every mapping of `user_id` (a removed user); how many went."""
@@ -856,8 +1075,7 @@ class Store:
     def conn_suppress_add(self, cid: str, hash_: str) -> None:
         """Keep a forgotten item's `hash_` (of its upstream key) so a re-sync never restores it."""
         with self.tx(bump=True) as con:
-            con.execute("INSERT OR IGNORE INTO conn_suppress VALUES (?, ?, ?)",
-                        (cid, hash_, now()))
+            con.execute("INSERT OR IGNORE INTO conn_suppress VALUES (?, ?, ?)", (cid, hash_, now()))
 
     def conn_suppress_list(self, cid: str) -> set[str]:
         return {r["hash"] for r in self._all("SELECT hash FROM conn_suppress WHERE cid=?", cid)}
@@ -867,11 +1085,20 @@ CONN_HOW = ("admin", "idp", "email")  # a mapping's source, strongest first (D8)
 
 
 def _conn_row(row: dict | None) -> dict | None:
-    return None if row is None else {**row, "config": json.loads(row["config"]),
-                                     "audience": json.loads(row["audience"]),
-                                     "enabled": bool(row["enabled"])}
+    return (
+        None
+        if row is None
+        else {
+            **row,
+            "config": json.loads(row["config"]),
+            "audience": json.loads(row["audience"]),
+            "enabled": bool(row["enabled"]),
+        }
+    )
 
 
 def _bump(con: sqlite3.Connection) -> None:
-    con.execute("INSERT INTO settings VALUES ('policy_gen', '1') ON CONFLICT(key) DO UPDATE "
-                "SET value = CAST(value AS INTEGER) + 1")
+    con.execute(
+        "INSERT INTO settings VALUES ('policy_gen', '1') ON CONFLICT(key) DO UPDATE "
+        "SET value = CAST(value AS INTEGER) + 1"
+    )

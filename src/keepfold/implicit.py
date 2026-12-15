@@ -38,11 +38,13 @@ _MON = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "N
 # in script, the postponement verbs, and Han strings (found by substring).
 UPDATE_WORDS = frozenset(
     "now currently moved changed switched shifted instead anymore ab abhi ajkal aajkal ippo ippol "
-    "ini".split())
+    "ini".split()
+)
 UPDATE_POSTPONE = frozenset("postponed postpone rescheduled delayed preponed".split())
 UPDATE_SCRIPT = frozenset("अब अभी आजकल स्थगित ഇപ്പോൾ ഇനി മാറ്റിവെച്ചു മാറ്റി".split())
 UPDATE_HAN = tuple("现在 目前 如今 改成 改为 改到 换成 变成 推迟 延期 提前".split())
-_STOP = UPDATE_WORDS | frozenset("""
+_STOP = UPDATE_WORDS | frozenset(
+    """
 a an the i me my mine myself we our us you your he she it its they their this that these those
 is are was were be been being am has have had do does did will would can could should shall may
 to of in on at by for from with and or but so as if than then too also just only even very
@@ -61,7 +63,8 @@ cheyyum cheyyunnu cheyyunnathu cheyyarund shesham sheshum mumpu mumbu vare varey
 aayittu pinne pinneed ellaa ellam ennum
 where what which who whom whose when why how kahan kaha kya kaun kaise kab kyun kitna kitne kitni
 evide evideya enthu aaru engane eppol entha ethra
-""".split())
+""".split()
+)
 
 
 @functools.cache
@@ -75,17 +78,22 @@ def is_update(text: str) -> bool:
     if any(h in text for h in UPDATE_HAN):
         return True
     for w in _UPDATE_WORD.findall(text.lower()):
-        if (w in UPDATE_WORDS or w in UPDATE_POSTPONE) if w.isascii() else (
-                translit.skeleton(w) in _update_skels()):
+        if (
+            (w in UPDATE_WORDS or w in UPDATE_POSTPONE)
+            if w.isascii()
+            else (translit.skeleton(w) in _update_skels())
+        ):
             return True
     return False
+
+
 _PARTS = {
     "morning": "morning mornings dawn sunrise subah savere savera raavile ravile pularche "
-               "सुबह सवेरे सबेरे सवेरा രാവിലെ പുലർച്ചെ 早上 早晨 上午 凌晨",
+    "सुबह सवेरे सबेरे सवेरा രാവിലെ പുലർച്ചെ 早上 早晨 上午 凌晨",
     "noon": "noon afternoon afternoons dopahar dopahr uchakku दोपहर ഉച്ച ഉച്ചയ്ക്ക് 中午 下午",
     "evening": "evening evenings shaam sham vaikunneram वैकुन्नേരം शाम വൈകുന്നേരം 傍晚",
     "night": "night nights midnight tonight raat raatri raathri rathri रात രാത്രി 晚上 夜里 夜晚 "
-             "深夜",
+    "深夜",
     "late": "late early lately",
 }
 _PART = {w: p for p, ws in _PARTS.items() for w in ws.split()}
@@ -95,40 +103,96 @@ _PART = {w: p for p, ws in _PARTS.items() for w in ws.split()}
 def _skels() -> tuple[frozenset, frozenset]:
     """(skeletons of the function words, of the ascii times of day): built on first use, so the
     MCP server's start-up pays nothing for them."""
-    return (frozenset(translit.skeleton(w) for w in _STOP),
-            frozenset(translit.skeleton(w) for w in _PART if w.isascii()))
+    return (
+        frozenset(translit.skeleton(w) for w in _STOP),
+        frozenset(translit.skeleton(w) for w in _PART if w.isascii()),
+    )
+
 
 # Chinese has no spaces: stop strings are cut out of the text, longest first
-_HAN_STOP = re.compile("|".join(sorted(
-    "现在改成 现在 改成 改为 换成 变成 目前 如今 最近 这些天 一般 通常 平常 每天 每周 每月 总是 "
-    "已经 以后 之后 以前 之前 早上 早晨 晚上 上午 下午 中午 凌晨 夜里 夜晚 开始 大概 左右 "
-    "我们 我 你 他 她 的 了 是 在 又 还 都 到 至 从 个 约 也 就 会 要 去 做 "
-    "哪里 哪儿 什么 怎么 多少 谁 吗 呢 几".split(),
-    key=len, reverse=True)))
+_HAN_STOP = re.compile(
+    "|".join(
+        sorted(
+            "现在改成 现在 改成 改为 换成 变成 目前 如今 最近 这些天 一般 通常 平常 每天 每周 每月 总是 "
+            "已经 以后 之后 以前 之前 早上 早晨 晚上 上午 下午 中午 凌晨 夜里 夜晚 开始 大概 左右 "
+            "我们 我 你 他 她 的 了 是 在 又 还 都 到 至 从 个 约 也 就 会 要 去 做 "
+            "哪里 哪儿 什么 怎么 多少 谁 吗 呢 几".split(),
+            key=len,
+            reverse=True,
+        )
+    )
+)
 
 # a word: letters and digits, with the Indic signs (vowel marks, virama) `\w` leaves out
 _UPDATE_WORD = re.compile(r"[^\W_]+(?:[\u0900-\u0dff\u200c\u200d]+[^\W_]*)*")
 
 # ---- values -------------------------------------------------------------------------------------
 _NUM = r"\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?"
-_MAG = {"k": 1000, "thousand": 1000, "lakh": 100000, "lakhs": 100000, "lac": 100000,
-        "lacs": 100000, "l": 100000, "cr": 10**7, "crore": 10**7, "crores": 10**7, "लाख": 100000,
-        "हज़ार": 1000, "हजार": 1000, "ലക്ഷം": 100000, "万": 10000, "千": 1000}
+_MAG = {
+    "k": 1000,
+    "thousand": 1000,
+    "lakh": 100000,
+    "lakhs": 100000,
+    "lac": 100000,
+    "lacs": 100000,
+    "l": 100000,
+    "cr": 10**7,
+    "crore": 10**7,
+    "crores": 10**7,
+    "लाख": 100000,
+    "हज़ार": 1000,
+    "हजार": 1000,
+    "ലക്ഷം": 100000,
+    "万": 10000,
+    "千": 1000,
+}
 _MAGS = "|".join(sorted(map(re.escape, _MAG), key=len, reverse=True))
-_PRE = {"₹": "INR", "rs": "INR", "inr": "INR", "रु": "INR", "रू": "INR", "$": "USD", "usd": "USD",
-        "£": "GBP", "€": "EUR", "¥": "CNY", "rmb": "CNY"}
-_SUF = {"rupees": "INR", "rupee": "INR", "rs": "INR", "inr": "INR", "रुपये": "INR", "रुपए": "INR",
-        "रुपया": "INR", "rupaye": "INR", "rupaya": "INR", "roopa": "INR", "രൂപ": "INR",
-        "dollars": "USD", "dollar": "USD", "usd": "USD", "元": "CNY", "块钱": "CNY", "块": "CNY"}
-_UNIT = ("baje|bajke|bje|बजे|बजकर|manikku|manikkoor|manik|മണിക്ക്|മണിക്കൂർ|മണി|o'?clock|点|點|时|時")
+_PRE = {
+    "₹": "INR",
+    "rs": "INR",
+    "inr": "INR",
+    "रु": "INR",
+    "रू": "INR",
+    "$": "USD",
+    "usd": "USD",
+    "£": "GBP",
+    "€": "EUR",
+    "¥": "CNY",
+    "rmb": "CNY",
+}
+_SUF = {
+    "rupees": "INR",
+    "rupee": "INR",
+    "rs": "INR",
+    "inr": "INR",
+    "रुपये": "INR",
+    "रुपए": "INR",
+    "रुपया": "INR",
+    "rupaye": "INR",
+    "rupaya": "INR",
+    "roopa": "INR",
+    "രൂപ": "INR",
+    "dollars": "USD",
+    "dollar": "USD",
+    "usd": "USD",
+    "元": "CNY",
+    "块钱": "CNY",
+    "块": "CNY",
+}
+_UNIT = "baje|bajke|bje|बजे|बजकर|manikku|manikkoor|manik|മണിക്ക്|മണിക്കൂർ|മണി|o'?clock|点|點|时|時"
 _AMPM = r"a\.?m\.?|p\.?m\.?"
 _HM = r"(\d{1,2})(?::(\d\d))?"
 _RANGE = r"to|till|until|se|से|-|–|—|~|到|至"
 _U = rf"({_AMPM}|{_UNIT})"
-_CJK_UNIT = ("点點时時元块个章天周年月日号次页门科道"  # measure words that follow a numeral
-             "节位本篇条张套项遍回岁倍名间只台辆件场期题分")
-_ZH_DIGIT = {c: n for n, cs in enumerate(("〇零", "一", "二两", "三", "四", "五", "六", "七", "八",
-                                            "九")) for c in cs}
+_CJK_UNIT = (
+    "点點时時元块个章天周年月日号次页门科道"  # measure words that follow a numeral
+    "节位本篇条张套项遍回岁倍名间只台辆件场期题分"
+)
+_ZH_DIGIT = {
+    c: n
+    for n, cs in enumerate(("〇零", "一", "二两", "三", "四", "五", "六", "七", "八", "九"))
+    for c in cs
+}
 _ZH_UNIT = {"十": 10, "百": 100, "千": 1000}
 _ZH_RUN = re.compile(rf"[〇零一二两三四五六七八九十百千万]+(?=[{_CJK_UNIT}])")
 
@@ -137,8 +201,9 @@ def _digits(text: str) -> str:
     """Native digits (Devanagari, Malayalam, full-width, ...) as ASCII."""
     if text.isascii():
         return text
-    return "".join(str(unicodedata.decimal(c)) if c.isdecimal() and not c.isascii() else c
-                   for c in text)
+    return "".join(
+        str(unicodedata.decimal(c)) if c.isdecimal() and not c.isascii() else c for c in text
+    )
 
 
 def zh_number(run: str) -> int:
@@ -211,6 +276,7 @@ def _clock(hm: tuple[int, bool, int]) -> str:
 
 class _Val:
     """kind: date, time, amount or number; key: what is compared; shown: what a label says."""
+
     __slots__ = ("kind", "key", "shown")
 
     def __init__(self, kind: str, key: tuple, shown: str):
@@ -225,8 +291,11 @@ def _month_no(name: str) -> int:
 
 def _date_val(y: str | None, mo: int, d: str | None) -> _Val:
     key = (int(y) if y else None, mo, int(d) if d else None)
-    shown = (f"{key[0]:04d}-{mo:02d}-{key[2]:02d}" if key[0] and key[2]
-             else " ".join(p for p in (d and str(int(d)), _MON[mo - 1], y) if p))
+    shown = (
+        f"{key[0]:04d}-{mo:02d}-{key[2]:02d}"
+        if key[0] and key[2]
+        else " ".join(p for p in (d and str(int(d)), _MON[mo - 1], y) if p)
+    )
     return _Val("date", key, shown)
 
 
@@ -234,12 +303,14 @@ def _same_key(a: _Val, b: _Val) -> bool:
     """Equal values; a date with no year or day equals one that has it when the rest agrees, an
     hour with no am or pm when its hour matches on a 12-hour clock."""
     if a.kind == "date":
-        return all(x == y for x, y in zip(a.key, b.key, strict=True) if x is not None
-                   and y is not None)
+        return all(
+            x == y for x, y in zip(a.key, b.key, strict=True) if x is not None and y is not None
+        )
     if a.kind == "time":
         (s1, e1), (s2, e2) = a.key, b.key
-        return _same_hm(s1, s2) and (e1 is e2 is None or (
-            e1 is not None and e2 is not None and _same_hm(e1, e2)))
+        return _same_hm(s1, s2) and (
+            e1 is e2 is None or (e1 is not None and e2 is not None and _same_hm(e1, e2))
+        )
     if a.kind == "amount":
         return a.key[0] == b.key[0] and (a.key[1] == b.key[1] or None in (a.key[1], b.key[1]))
     return a.key == b.key
@@ -268,34 +339,62 @@ def values(text: str) -> tuple[tuple[_Val, ...], str]:
             if v is not None:
                 out.append((m.start(), v))
             return " " if v is not None else m[0]
+
         s = rx.sub(sub, s)
 
     L = "A-Za-z0-9_"  # ASCII only: a Han or Indic letter beside a value does not glue to it
-    take(re.compile(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b"),
-         lambda m: _date_val(m[1], int(m[2]), m[3]) if 1 <= int(m[2]) <= 12 else None)
-    take(re.compile(rf"(?<![{L}-])(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?({_ANYM})"
-                    rf"(?:,?\s+(\d{{4}}))?(?![{L}])", re.I),
-         lambda m: _date_val(m[3], _month_no(m[2]), m[1]))
-    take(re.compile(rf"(?<![{L}])({_ANYM})\s+(\d{{1,2}})(?:st|nd|rd|th)?\b(?:,?\s+(\d{{4}}))?",
-                    re.I), lambda m: _date_val(m[3], _month_no(m[1]), m[2]))
-    take(re.compile(r"(?:(\d{4})年)?(\d{1,2})月(?:(\d{1,2})[日号])?"),
-         lambda m: _date_val(m[1], int(m[2]), m[3]) if 1 <= int(m[2]) <= 12 else None)
-    take(re.compile(rf"(?<![{L}:]){_HM}\s*{_U}?\s*(?:{_RANGE})\s*{_HM}\s*{_U}(?![{L}])", re.I),
-         lambda m: _time(m.group(1, 2, 3), m.group(4, 5, 6), part))
-    take(re.compile(rf"(?<![{L}:]){_HM}\s*{_U}(?![{L}])", re.I),
-         lambda m: _time(m.group(1, 2, 3), None, part))
-    take(re.compile(rf"(?<![{L}:])(\d{{1,2}}):(\d\d)(?![{L}:])"),
-         lambda m: _time((m[1], m[2], None), None, part))
+    take(
+        re.compile(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b"),
+        lambda m: _date_val(m[1], int(m[2]), m[3]) if 1 <= int(m[2]) <= 12 else None,
+    )
+    take(
+        re.compile(
+            rf"(?<![{L}-])(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?({_ANYM})"
+            rf"(?:,?\s+(\d{{4}}))?(?![{L}])",
+            re.I,
+        ),
+        lambda m: _date_val(m[3], _month_no(m[2]), m[1]),
+    )
+    take(
+        re.compile(
+            rf"(?<![{L}])({_ANYM})\s+(\d{{1,2}})(?:st|nd|rd|th)?\b(?:,?\s+(\d{{4}}))?", re.I
+        ),
+        lambda m: _date_val(m[3], _month_no(m[1]), m[2]),
+    )
+    take(
+        re.compile(r"(?:(\d{4})年)?(\d{1,2})月(?:(\d{1,2})[日号])?"),
+        lambda m: _date_val(m[1], int(m[2]), m[3]) if 1 <= int(m[2]) <= 12 else None,
+    )
+    take(
+        re.compile(rf"(?<![{L}:]){_HM}\s*{_U}?\s*(?:{_RANGE})\s*{_HM}\s*{_U}(?![{L}])", re.I),
+        lambda m: _time(m.group(1, 2, 3), m.group(4, 5, 6), part),
+    )
+    take(
+        re.compile(rf"(?<![{L}:]){_HM}\s*{_U}(?![{L}])", re.I),
+        lambda m: _time(m.group(1, 2, 3), None, part),
+    )
+    take(
+        re.compile(rf"(?<![{L}:])(\d{{1,2}}):(\d\d)(?![{L}:])"),
+        lambda m: _time((m[1], m[2], None), None, part),
+    )
     pre = "|".join(sorted(map(re.escape, _PRE), key=len, reverse=True))
     suf = "|".join(sorted(map(re.escape, _SUF), key=len, reverse=True))
-    take(re.compile(rf"(?<![{L}])({pre})\.?\s*({_NUM})\s*({_MAGS})?(?![{L}])", re.I),
-         lambda m: _cur(m[2], m[3], _PRE[m[1].lower()]))
-    take(re.compile(rf"(?<![{L}.,-])({_NUM})\s*({_MAGS})?\s*({suf})(?![{L}])", re.I),
-         lambda m: _cur(m[1], m[2], _SUF[m[3].lower()]))
-    take(re.compile(rf"(?<![{L}.,:/-])({_NUM})\s*({_MAGS})(?![{L}])", re.I),
-         lambda m: _cur(m[1], m[2], None))
-    take(re.compile(rf"(?<![{L}.,:/-])(\d+(?:[.,]\d+)*)(?![{L}:/])"),
-         lambda m: _Val("number", (Fraction(m[1].replace(",", "")),), m[1]))
+    take(
+        re.compile(rf"(?<![{L}])({pre})\.?\s*({_NUM})\s*({_MAGS})?(?![{L}])", re.I),
+        lambda m: _cur(m[2], m[3], _PRE[m[1].lower()]),
+    )
+    take(
+        re.compile(rf"(?<![{L}.,-])({_NUM})\s*({_MAGS})?\s*({suf})(?![{L}])", re.I),
+        lambda m: _cur(m[1], m[2], _SUF[m[3].lower()]),
+    )
+    take(
+        re.compile(rf"(?<![{L}.,:/-])({_NUM})\s*({_MAGS})(?![{L}])", re.I),
+        lambda m: _cur(m[1], m[2], None),
+    )
+    take(
+        re.compile(rf"(?<![{L}.,:/-])(\d+(?:[.,]\d+)*)(?![{L}:/])"),
+        lambda m: _Val("number", (Fraction(m[1].replace(",", "")),), m[1]),
+    )
     return tuple(v for _, v in sorted(out, key=lambda x: x[0])), s
 
 
@@ -369,6 +468,7 @@ def differs(a: str, b: str) -> tuple[_Val, _Val] | None:
 
 # ---- the fold -----------------------------------------------------------------------------------
 
+
 def _day(r: dict, written: dict) -> str:
     return claims.since(r["text"]) or written.get((r["page"], r["id"])) or str(r.get("day") or "")
 
@@ -391,10 +491,17 @@ def fold(rows: list[dict], written: dict, owned=lambda r: True) -> tuple[set[str
         for i, r in enumerate(lines):
             if i in seen:
                 continue
-            group = [k for k in range(len(lines))
-                     if k == i or (k not in seen and same_subject(r["text"], lines[k]["text"])
-                                   and [v.kind for v in values(r["text"])[0]]
-                                   == [v.kind for v in values(lines[k]["text"])[0]])]
+            group = [
+                k
+                for k in range(len(lines))
+                if k == i
+                or (
+                    k not in seen
+                    and same_subject(r["text"], lines[k]["text"])
+                    and [v.kind for v in values(r["text"])[0]]
+                    == [v.kind for v in values(lines[k]["text"])[0]]
+                )
+            ]
             seen.update(group)
             if len(group) < 2:
                 continue
@@ -406,10 +513,14 @@ def fold(rows: list[dict], written: dict, owned=lambda r: True) -> tuple[set[str
             if len(new) > 1 and any(differs(lines[new[0]]["text"], lines[k]["text"]) for k in new):
                 continue
             news = lines[new[0]]
-            older = [k for k in group if days[k] < top and not (
-                owned(lines[k]) and not owned(news))]
-            moved = [k for k in sorted(older, key=lambda k: days[k], reverse=True)
-                     if differs(lines[k]["text"], news["text"])]
+            older = [
+                k for k in group if days[k] < top and not (owned(lines[k]) and not owned(news))
+            ]
+            moved = [
+                k
+                for k in sorted(older, key=lambda k: days[k], reverse=True)
+                if differs(lines[k]["text"], news["text"])
+            ]
             if not moved:
                 continue
             was, now = differs(lines[moved[0]]["text"], news["text"])
@@ -420,9 +531,12 @@ def fold(rows: list[dict], written: dict, owned=lambda r: True) -> tuple[set[str
 
 
 # ---- a first-person question and the user's own claim lines ------------------------------------
-_ME = re.compile(r"(?<![A-Za-z0-9_'])(?:i|i'm|i've|i'd|i'll|me|my|mine|myself|main|mai|mera|meri|"
-                 r"mere|mujhe|maine|njan|njaan|ente|enikku)(?![A-Za-z0-9_'])|我|मैं|मेरा|मेरी|मेरे|"
-                 r"मुझे|मैंने|ഞാൻ|എന്റെ|എനിക്ക്", re.I)
+_ME = re.compile(
+    r"(?<![A-Za-z0-9_'])(?:i|i'm|i've|i'd|i'll|me|my|mine|myself|main|mai|mera|meri|"
+    r"mere|mujhe|maine|njan|njaan|ente|enikku)(?![A-Za-z0-9_'])|我|मैं|मेरा|मेरी|मेरे|"
+    r"मुझे|मैंने|ഞാൻ|എന്റെ|എനിക്ക്",
+    re.I,
+)
 
 
 def first_person(query: str) -> bool:
@@ -458,5 +572,6 @@ def own_pages(vault, query: str) -> set[str]:
     the answer to a question about themselves; a note about someone else is not."""
     if not first_person(query):
         return set()
-    return {r["page"] for r in claims.rows(vault) if r["status"] == "live"
-            and answers(query, r["text"])}
+    return {
+        r["page"] for r in claims.rows(vault) if r["status"] == "live" and answers(query, r["text"])
+    }

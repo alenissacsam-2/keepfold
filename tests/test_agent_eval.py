@@ -16,8 +16,9 @@ SPEC = agent_eval.spec()
 
 def _param(case):
     known = case.get("known_failure")
-    return pytest.param(case, id=case["id"], marks=[pytest.mark.xfail(
-        strict=True, reason=known)] if known else [])
+    return pytest.param(
+        case, id=case["id"], marks=[pytest.mark.xfail(strict=True, reason=known)] if known else []
+    )
 
 
 @pytest.mark.parametrize("case", [_param(c) for c in SPEC["cases"]])
@@ -45,6 +46,7 @@ def test_cases_are_well_formed():
 
 class Fake:
     """A runner that answers from a list, in turn, and records what it was sent."""
+
     model = "fake-2b"
 
     def __init__(self, replies):
@@ -71,8 +73,9 @@ def test_layer_b_is_pass_cubed_on_the_served_text(monkeypatch):
     assert row["b"] == 2 and r["b_pass"] == 0
     assert row["b_why"] == [f"matched {one['layer_b']['regex_none'][0]!r}"]
     assert agent_eval.check_b(None, one) == ["no answer"]
-    assert "B 2/3" in agent_eval.summary(r) and "Layer B: 0/1 pass^3 on fake-2b" in \
-        agent_eval.summary(r)
+    assert "B 2/3" in agent_eval.summary(
+        r
+    ) and "Layer B: 0/1 pass^3 on fake-2b" in agent_eval.summary(r)
 
 
 def test_command_runs_layer_a_only_and_never_looks_for_a_model(monkeypatch):

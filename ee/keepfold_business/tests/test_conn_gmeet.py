@@ -44,14 +44,21 @@ from keepfold import credstore, seams
 
 FIX = Path(__file__).parent / "fixtures" / "gmeet"
 CID = "gm"
-ACCOUNT = {"client_email": "keepfold@proj-1.iam.gserviceaccount.com", "key_id": "0123456789abcdef",
-           "admin": "Manager@Firm.Test"}
+ACCOUNT = {
+    "client_email": "keepfold@proj-1.iam.gserviceaccount.com",
+    "key_id": "0123456789abcdef",
+    "admin": "Manager@Firm.Test",
+}
 ORG_A, ORG_D = "a@firm.test", "d@firm.test"
 CFG = {**ACCOUNT, "organizers": [ORG_A, ORG_D]}
 ADMIN = "manager@firm.test"
 T0 = "2026-12-11T12:00:00Z"
-HOSTS = {"oauth2.googleapis.com", "admin.googleapis.com", "meet.googleapis.com",
-         "www.googleapis.com"}
+HOSTS = {
+    "oauth2.googleapis.com",
+    "admin.googleapis.com",
+    "meet.googleapis.com",
+    "www.googleapis.com",
+}
 REC = "conferenceRecords/"
 TRANSCRIPTS = {"doc-t-a1", "doc-t-shared", "doc-t-d1"}  # a2 is still STARTED
 NOTES = {"doc-n-a1", "doc-n-d1"}
@@ -71,8 +78,9 @@ def raw_fx(name: str) -> bytes:
 
 
 def der(k) -> bytes:
-    return k.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
-                           serialization.NoEncryption())
+    return k.private_bytes(
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
 
 
 KEY = rsa.generate_private_key(65537, 2048)
@@ -94,8 +102,10 @@ class FakeMeet:
         self.clock = clock
         self.records = {r["name"]: copy.deepcopy(r) for r in fx("records")["conferenceRecords"]}
         names = list(self.records)
-        self.seen = {ORG_A: [n for n in names if n != REC + "rec-d1"],
-                     ORG_D: [REC + "rec-a4", REC + "rec-d1"]}
+        self.seen = {
+            ORG_A: [n for n in names if n != REC + "rec-d1"],
+            ORG_D: [REC + "rec-a4", REC + "rec-d1"],
+        }
         self.transcripts, self.notes = fx("transcripts"), fx("smart_notes")
         self.spaces, self.files = fx("spaces"), copy.deepcopy(fx("files"))
         self.perms, self.content = copy.deepcopy(fx("permissions")), fx("content")
@@ -114,9 +124,18 @@ class FakeMeet:
         return self.clock().strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
     def finish_a2(self) -> None:
-        self.transcripts[REC + "rec-a2"] = {"transcripts": [{
-            "name": REC + "rec-a2/transcripts/t1", "state": "FILE_GENERATED", "docsDestination": {
-                "document": "doc-t-a2", "exportUri": "https://docs.google.com/document/d/doc-t-a2"}}]}
+        self.transcripts[REC + "rec-a2"] = {
+            "transcripts": [
+                {
+                    "name": REC + "rec-a2/transcripts/t1",
+                    "state": "FILE_GENERATED",
+                    "docsDestination": {
+                        "document": "doc-t-a2",
+                        "exportUri": "https://docs.google.com/document/d/doc-t-a2",
+                    },
+                }
+            ]
+        }
         self.content["doc-t-a2"] = "Transcript corpus of the design review with transworda2 inside."
 
     def owner_of(self, doc: str) -> str:
@@ -124,8 +143,13 @@ class FakeMeet:
 
     def log(self, doc: str, removed: bool = False) -> None:
         f = self.files[doc]
-        self.logs[self.owner_of(doc)].append({"fileId": doc, "removed": removed, "file": {
-            "id": doc, "trashed": f["trashed"], "modifiedTime": f["modifiedTime"]}})
+        self.logs[self.owner_of(doc)].append(
+            {
+                "fileId": doc,
+                "removed": removed,
+                "file": {"id": doc, "trashed": f["trashed"], "modifiedTime": f["modifiedTime"]},
+            }
+        )
 
     def edit(self, doc: str, text: str) -> None:
         self.content[doc] = text
@@ -141,13 +165,24 @@ class FakeMeet:
         del self.files[doc]
 
     def paths(self, host: str = "", prefix: str = "") -> list[str]:
-        return [p for _, _, h, p, _, _ in self.calls if (not host or h == host)
-                and p.startswith(prefix)]
+        return [
+            p for _, _, h, p, _, _ in self.calls if (not host or h == host) and p.startswith(prefix)
+        ]
 
     # -- the wire
 
-    def __call__(self, url, *, hosts, method="GET", headers=None, body=None, max_bytes=0,
-                 zero_egress=True, private=None):
+    def __call__(
+        self,
+        url,
+        *,
+        hosts,
+        method="GET",
+        headers=None,
+        body=None,
+        max_bytes=0,
+        zero_egress=True,
+        private=None,
+    ):
         u_ = urlsplit(url)
         assert u_.scheme == "https" and u_.hostname in HOSTS and u_.hostname in hosts, url
         q, hdr = dict(parse_qsl(u_.query)), {k_.lower(): v for k_, v in (headers or {}).items()}
@@ -156,8 +191,9 @@ class FakeMeet:
             self.calls.append((self.clock(), method, u_.hostname, path, q, ""))
             return self._token(method, body)
         claims = self.issued.get(hdr.get("authorization", "").removeprefix("Bearer "))
-        self.calls.append((self.clock(), method, u_.hostname, path, q,
-                           claims["sub"] if claims else ""))
+        self.calls.append(
+            (self.clock(), method, u_.hostname, path, q, claims["sub"] if claims else "")
+        )
         if claims is None:
             return 401, {}, b"{}"
         sub, scopes = claims["sub"], set(claims["scope"].split())
@@ -183,8 +219,13 @@ class FakeMeet:
     def _token(self, method, body):
         assert method == "POST"
         signed = dict(parse_qsl(body.decode()))["assertion"]
-        claims = jwt.decode(signed, PUB, algorithms=["RS256"], audience=conn_google.TOKEN_URL,
-                            options={"verify_exp": False, "verify_iat": False})
+        claims = jwt.decode(
+            signed,
+            PUB,
+            algorithms=["RS256"],
+            audience=conn_google.TOKEN_URL,
+            options={"verify_exp": False, "verify_iat": False},
+        )
         out = dict(fx("token"))
         out["access_token"] += f"{len(self.issued) + 1:03d}"
         self.issued[out["access_token"]] = claims
@@ -198,7 +239,7 @@ class FakeMeet:
         size = self.page or len(rows) or 1
         assert int(q.get("pageSize", 100)) <= 100
         off = int(q.get("pageToken", 0))
-        out = {key: rows[off:off + size]}
+        out = {key: rows[off : off + size]}
         if off + size < len(rows):
             out["nextPageToken"] = str(off + size)
         return self._j(out)
@@ -220,8 +261,11 @@ class FakeMeet:
             m = re.fullmatch(r'end_time>="(.+)"', q["filter"])
             assert m, q["filter"]
             since = datetime.fromisoformat(m[1])
-            rows = [self.records[n] for n in self.seen.get(sub, []) if n in self.records
-                    and datetime.fromisoformat(self.records[n]["endTime"]) >= since]
+            rows = [
+                self.records[n]
+                for n in self.seen.get(sub, [])
+                if n in self.records and datetime.fromisoformat(self.records[n]["endTime"]) >= since
+            ]
             rows.sort(key=lambda r: r["endTime"], reverse=True)  # newest first, as Meet does
             return self._paged(rows, "conferenceRecords", q)
         if d.startswith("spaces/"):
@@ -245,7 +289,7 @@ class FakeMeet:
             if not tok.isdigit() or int(tok) > len(log):
                 return 400, {}, raw_fx("error_bad_token")
             i, n = int(tok), int(q["pageSize"])
-            rows = log[i:i + n]
+            rows = log[i : i + n]
             if i + n < len(log):
                 return self._j({"changes": rows, "nextPageToken": str(i + n)})
             return self._j({"changes": rows, "newStartPageToken": str(len(log))})
@@ -268,6 +312,7 @@ class FakeMeet:
 
 
 # ---- harness -------------------------------------------------------------------------------------
+
 
 @pytest.fixture(autouse=True)
 def _clean():
@@ -292,8 +337,9 @@ class Unit:
         self.clock = conn_kit.Clock(T0)
         self.fake = FakeMeet(self.clock)
         monkeypatch.setattr(conn_google, "_utcnow", self.clock)
-        self.run = conn_sync._Run(None, CID, None, conn.settings({}), self.clock, time.monotonic,
-                                  20.0, set())
+        self.run = conn_sync._Run(
+            None, CID, None, conn.settings({}), self.clock, time.monotonic, 20.0, set()
+        )
         self.http = conn_sync._Http(self.run, make().hosts(), self.fake, True, lambda url: True)
         self.run.http = self.http
         self.over = over
@@ -331,22 +377,41 @@ def keys(changes, deleted=False):
 
 # ---- config and registration --------------------------------------------------------------------
 
+
 def test_config_is_cleaned_and_defaults():
     got = conn.check_config("gmeet", {**CFG, "organizers": ["D@Firm.Test", ORG_A, ORG_D]})
-    assert got == {"client_email": ACCOUNT["client_email"], "key_id": ACCOUNT["key_id"],
-                   "admin": ADMIN, "customer": "my_customer", "organizers": [ORG_A, ORG_D],
-                   "notes": False}
+    assert got == {
+        "client_email": ACCOUNT["client_email"],
+        "key_id": ACCOUNT["key_id"],
+        "admin": ADMIN,
+        "customer": "my_customer",
+        "organizers": [ORG_A, ORG_D],
+        "notes": False,
+    }
     assert conn.check_config("gmeet", {**CFG, "notes": True})["notes"] is True
     kind = conn.find_kind("gmeet")
     assert kind is not None and "conn_gmeet" in conn.KIND_MODULES
     assert kind.email_verified and not kind.defaults  # the Directory vouches for an email
 
 
-@pytest.mark.parametrize("over", [
-    {"organizers": []}, {"organizers": "a@firm.test"}, {"organizers": [5]},
-    {"organizers": ["not an email"]}, {"organizers": [f"u{i}@firm.test" for i in range(501)]},
-    {"notes": 1}, {"notes": "yes"}, {"client_email": "x@gmail.com"}, {"admin": ""},
-    {"key_id": "bad"}, {"typo": 1}, {"host": "x"}, {"drives": ["x"]}])
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"organizers": []},
+        {"organizers": "a@firm.test"},
+        {"organizers": [5]},
+        {"organizers": ["not an email"]},
+        {"organizers": [f"u{i}@firm.test" for i in range(501)]},
+        {"notes": 1},
+        {"notes": "yes"},
+        {"client_email": "x@gmail.com"},
+        {"admin": ""},
+        {"key_id": "bad"},
+        {"typo": 1},
+        {"host": "x"},
+        {"drives": ["x"]},
+    ],
+)
 def test_config_refuses_every_bad_value(over):
     with pytest.raises(ValueError):
         conn.check_config("gmeet", {**CFG, **over})
@@ -373,6 +438,7 @@ def test_a_google_sign_in_maps_to_a_gmeet_principal_like_a_drive_one(team_root):
 
 
 # ---- scopes: which Docs are mirrored ------------------------------------------------------------
+
 
 def test_scopes_are_the_transcript_docs_the_organizers_own_and_never_public(un):
     got = un.c.scopes(un.http)
@@ -413,8 +479,7 @@ def test_only_records_inside_the_horizon_are_listed(un):
 
 def test_an_organizer_the_directory_does_not_know_or_has_suspended_is_skipped(un):
     assert un.docs(organizers=[ORG_A, "ghost@firm.test", "c@firm.test"]) == {"doc-t-a1"}
-    assert not [s for _, _, _, _, _, s in un.fake.calls if s in ("ghost@firm.test",
-                                                               "c@firm.test")]
+    assert not [s for _, _, _, _, _, s in un.fake.calls if s in ("ghost@firm.test", "c@firm.test")]
 
 
 def test_an_organizer_whose_meet_access_is_refused_is_skipped_and_the_others_go_on(un):
@@ -431,9 +496,16 @@ def test_lists_follow_pages_and_a_page_that_fails_gives_no_listing(un):
         un.fresh().scopes(un.http)  # nothing of a part of the listing is returned
 
 
-@pytest.mark.parametrize("body", [b"not json", b"[]", b'{"conferenceRecords": 5}',
-                                  b'{"conferenceRecords": [1]}',
-                                  b'{"conferenceRecords": [], "nextPageToken": "a b"}'])
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"not json",
+        b"[]",
+        b'{"conferenceRecords": 5}',
+        b'{"conferenceRecords": [1]}',
+        b'{"conferenceRecords": [], "nextPageToken": "a b"}',
+    ],
+)
 def test_a_malformed_records_answer_is_an_error_never_a_part(un, body):
     un.fake.force[(ORG_A, "/v2/conferenceRecords")] = (200, body)
     with pytest.raises(conn_sync.SyncError):
@@ -451,6 +523,7 @@ def test_keys_of_a_scope_is_its_own_key_while_the_doc_is_listed(un):
 
 
 # ---- records: what is final and what is pending -------------------------------------------------
+
 
 def test_a_finished_record_is_asked_once_and_remembered_across_turns(un):
     un.c.scopes(un.http)
@@ -483,10 +556,15 @@ def test_a_record_that_stays_started_is_given_up_after_seven_days(un):
 
 # ---- the ACL: the Doc's own Drive permissions ---------------------------------------------------
 
-@pytest.mark.parametrize(("doc", "want"), [
-    ("doc-t-a1", {u("1001"), u("1002"), conn.principal(CID, "g", "g-eng")}),
-    ("doc-t-shared", {u("1004"), u("1001")}),
-    ("doc-t-d1", {u("1004")})])  # `anyone` grants nobody, discoverable or not
+
+@pytest.mark.parametrize(
+    ("doc", "want"),
+    [
+        ("doc-t-a1", {u("1001"), u("1002"), conn.principal(CID, "g", "g-eng")}),
+        ("doc-t-shared", {u("1004"), u("1001")}),
+        ("doc-t-d1", {u("1004")}),
+    ],
+)  # `anyone` grants nobody, discoverable or not
 def test_a_doc_is_read_by_its_named_permissions_and_nobody_else(un, doc, want):
     a = un.c.acl(un.http, f"doc:{doc}", None)
     assert a.readers == frozenset(want) and a.public is False and "*" not in a.readers
@@ -509,18 +587,23 @@ def test_an_unchanged_acl_is_unchanged_and_a_changed_one_has_a_new_etag(un):
     a = un.c.acl(un.http, "doc:doc-t-a1", None)
     with pytest.raises(conn.Unchanged):
         un.fresh().acl(un.http, "doc:doc-t-a1", a.etag)
-    un.fake.perms["doc-t-a1"].append({"id": "px", "type": "user", "emailAddress": "d@firm.test",
-                                      "role": "reader"})
+    un.fake.perms["doc-t-a1"].append(
+        {"id": "px", "type": "user", "emailAddress": "d@firm.test", "role": "reader"}
+    )
     b = un.fresh().acl(un.http, "doc:doc-t-a1", a.etag)
     assert b.etag != a.etag and u("1004") in b.readers
 
 
 def test_t37_a_permission_list_that_cannot_be_read_whole_raises_never_a_part(un):
     un.fake.page = 2
-    un.fake.perms["doc-t-a1"] = [{"id": f"p{i}", "type": "user", "emailAddress": "b@firm.test",
-                                  "role": "reader"} for i in range(3)]
+    un.fake.perms["doc-t-a1"] = [
+        {"id": f"p{i}", "type": "user", "emailAddress": "b@firm.test", "role": "reader"}
+        for i in range(3)
+    ]
     un.fake.force[("a@firm.test", "/drive/v3/files/doc-t-a1/permissions")] = (
-        500, raw_fx("permissions_page2_error"))
+        500,
+        raw_fx("permissions_page2_error"),
+    )
     with pytest.raises(Transient):
         un.c.acl(un.http, "doc:doc-t-a1", None)
     un.fake.force.clear()
@@ -547,14 +630,20 @@ def test_acl_of_a_bad_or_unlisted_scope_is_gone(un, scope):
 
 
 def test_members_and_identities_come_from_the_directory(un):
-    assert sorted(un.c.members(un.http)) == [("g-eng", "1002"), ("g-eng", "1004"),
-                                             ("g-plat", "1004")]
-    assert un.c.identities(un.http) == [("1001", "email", "a@firm.test"),
-                                        ("1002", "email", "b@firm.test"),
-                                        ("1004", "email", "d@firm.test")]
+    assert sorted(un.c.members(un.http)) == [
+        ("g-eng", "1002"),
+        ("g-eng", "1004"),
+        ("g-plat", "1004"),
+    ]
+    assert un.c.identities(un.http) == [
+        ("1001", "email", "a@firm.test"),
+        ("1002", "email", "b@firm.test"),
+        ("1004", "email", "d@firm.test"),
+    ]
 
 
 # ---- tokens, rate limits -------------------------------------------------------------------------
+
 
 def test_every_token_is_asked_per_organizer_with_its_one_read_scope_and_nothing_is_written(un):
     un.fresh(notes=True)
@@ -571,7 +660,7 @@ def test_every_token_is_asked_per_organizer_with_its_one_read_scope_and_nothing_
         seen.add((claims["sub"], tuple(sorted(s.rpartition("/")[2] for s in sc))))
         assert not any(s.endswith(("drive", "drive.file", "gmail.settings.basic")) for s in sc)
     assert (ORG_A, ("meetings.space.readonly",)) in seen and (ORG_A, ("drive.readonly",)) in seen
-    assert (ORG_D, ("meetings.space.readonly",)) in seen and (ADMIN, ) not in {s for s, _ in seen}
+    assert (ORG_D, ("meetings.space.readonly",)) in seen and (ADMIN,) not in {s for s, _ in seen}
     assert all(m == "GET" for _, m, _, p, _, _ in un.fake.calls if p != "/token")
 
 
@@ -585,6 +674,7 @@ def test_a_403_rate_limit_body_is_a_pause_and_a_real_403_is_a_refusal(un):
 
 
 # ---- changes -------------------------------------------------------------------------------------
+
 
 def test_the_first_sweep_lists_every_doc_once_and_the_next_one_nothing(un):
     first, cur = un.sweep()
@@ -611,8 +701,9 @@ def test_a_started_transcript_is_picked_up_later_without_a_gap(un):
 def test_a_pending_record_hands_out_each_doc_once_while_its_other_artifact_is_open(un):
     un.fake.notes_api = True
     un.fresh(notes=True)
-    un.fake.notes[REC + "rec-a1"] = {"smartNotes": [{
-        "name": REC + "rec-a1/smartNotes/n1", "state": "ENDED"}]}
+    un.fake.notes[REC + "rec-a1"] = {
+        "smartNotes": [{"name": REC + "rec-a1/smartNotes/n1", "state": "ENDED"}]
+    }
     first, cur = un.sweep()
     assert "doc:doc-t-a1" in keys(first) and "doc:doc-n-a1" not in keys(first)
     un.fresh()
@@ -635,10 +726,19 @@ def test_a_small_page_loses_and_repeats_nothing(un):
     assert sorted(out) == sorted(k(*TRANSCRIPTS, *NOTES))
 
 
-@pytest.mark.parametrize("cursor", ["", "x", "[]", "{}", '{"p": "a", "o": []}',
-                                    '{"p": 7, "o": {"x y": {}}}',
-                                    '{"o": {"1001": {"e": 5, "n": 7, "p": {"x": 1}}}}',
-                                    '{"o": {"1001": {"e": "no", "n": "", "p": {}}}}'])
+@pytest.mark.parametrize(
+    "cursor",
+    [
+        "",
+        "x",
+        "[]",
+        "{}",
+        '{"p": "a", "o": []}',
+        '{"p": 7, "o": {"x y": {}}}',
+        '{"o": {"1001": {"e": 5, "n": 7, "p": {"x": 1}}}}',
+        '{"o": {"1001": {"e": "no", "n": "", "p": {}}}}',
+    ],
+)
 def test_a_damaged_cursor_only_restarts(un, cursor):
     assert keys(un.sweep(cursor)[0]) == k(*TRANSCRIPTS)
 
@@ -672,8 +772,12 @@ def test_a_refused_drive_token_starts_over_and_a_new_token_is_taken_before_the_l
     got, cur = un.sweep(json.dumps(d))
     assert got == [] and json.loads(cur)["o"]["1001"]["d"] == "0"
     # the first call of a new organizer takes the start token before it lists records
-    asked = [p for _, _, h, p, _, s in un.fake.calls if s == ORG_A and p.startswith(
-        ("/drive/v3/changes/startPageToken", "/v2/conferenceRecords"))]
+    asked = [
+        p
+        for _, _, h, p, _, s in un.fake.calls
+        if s == ORG_A
+        and p.startswith(("/drive/v3/changes/startPageToken", "/v2/conferenceRecords"))
+    ]
     assert asked[0].endswith("startPageToken")
 
 
@@ -694,6 +798,7 @@ def test_an_organizer_whose_access_is_refused_in_changes_is_skipped(un):
 
 # ---- one item's text -----------------------------------------------------------------------------
 
+
 def test_text_is_the_docs_export_under_a_header_with_the_meeting_code_and_times(un):
     t = un.c.text(un.http, "doc:doc-t-a1")
     assert (t.key, t.scope, t.kind) == ("doc:doc-t-a1",) * 2 + ("transcript",)
@@ -704,12 +809,27 @@ def test_text_is_the_docs_export_under_a_header_with_the_meeting_code_and_times(
     assert "﻿" not in t.body and t.updated.startswith("2026-12-09T10:05:00")
     assert un.fresh(notes=True).text(un.http, "doc:doc-n-a1").kind == "notes"
     exp = [(p, s) for _, _, _, p, _, s in un.fake.calls if p.endswith("/export")]
-    assert exp == [("/drive/v3/files/doc-t-a1/export", ORG_A),
-                   ("/drive/v3/files/doc-n-a1/export", ORG_A)]
+    assert exp == [
+        ("/drive/v3/files/doc-t-a1/export", ORG_A),
+        ("/drive/v3/files/doc-n-a1/export", ORG_A),
+    ]
 
 
-@pytest.mark.parametrize("key", ["", "x", "doc:", "doc:a b", "doc:doc-t-a1:extra", "file:x",
-                                 "doc:doc-t-a3", "doc:doc-pdf", "doc:doc-trash", "doc:nope"])
+@pytest.mark.parametrize(
+    "key",
+    [
+        "",
+        "x",
+        "doc:",
+        "doc:a b",
+        "doc:doc-t-a1:extra",
+        "file:x",
+        "doc:doc-t-a3",
+        "doc:doc-pdf",
+        "doc:doc-trash",
+        "doc:nope",
+    ],
+)
 def test_text_of_a_doc_that_is_not_mirrored_is_none(un, key):
     assert un.c.text(un.http, key) is None
 
@@ -735,8 +855,11 @@ def test_an_export_too_big_a_redirect_or_refused_for_that_doc_skips_it(un):
 
 
 def test_hostile_record_and_file_fields_are_not_trusted(un):
-    un.fake.files["doc-t-a1"].update(name=7, webViewLink="javascript:x", owners=[
-        {"emailAddress": "a@firm.test"}, {"emailAddress": "b@firm.test"}])
+    un.fake.files["doc-t-a1"].update(
+        name=7,
+        webViewLink="javascript:x",
+        owners=[{"emailAddress": "a@firm.test"}, {"emailAddress": "b@firm.test"}],
+    )
     assert "doc-t-a1" not in un.docs()  # two owners: not the organizer's alone
     un.fake.files["doc-t-a1"].update(owners=[{"emailAddress": ORG_A}], trashed="no")
     conn_gmeet._FINAL.clear()
@@ -749,19 +872,24 @@ def test_hostile_record_and_file_fields_are_not_trusted(un):
 
 # ---- threat T36 ----------------------------------------------------------------------------------
 
+
 def test_t36_a_second_organizer_who_only_attended_never_gets_the_host_docs_acl(un):
     only_a = un.fresh(organizers=[ORG_A])
     assert "doc:doc-t-shared" not in [s for s, _ in only_a.scopes(un.http)]
     with pytest.raises(NotFound):
         only_a.acl(un.http, "doc:doc-t-shared", None)
-    assert not [1 for _, _, _, p, _, s in un.fake.calls if s == ORG_A
-                and p == "/drive/v3/files/doc-t-shared/permissions"]
+    assert not [
+        1
+        for _, _, _, p, _, s in un.fake.calls
+        if s == ORG_A and p == "/drive/v3/files/doc-t-shared/permissions"
+    ]
     un.fresh(organizers=[ORG_A])
     got, _ = un.sweep()
     assert "doc:doc-t-shared" not in keys(got)
 
 
 # ---- end to end through the sync job -------------------------------------------------------------
+
 
 class World:
     """`conn_sync.sync_all` with the fake Google as `fetch`, a fake clock and a fake credential. The
@@ -773,18 +901,22 @@ class World:
         self.fake = FakeMeet(self.clock)
         self.team = store or Store(root)
         if store is None:
-            self.uid = {"a": self.team.users_add("a@firm.test", "Alice", "member"),
-                        "b": self.team.users_add("b@firm.test", "Bob", "member")}
+            self.uid = {
+                "a": self.team.users_add("a@firm.test", "Alice", "member"),
+                "b": self.team.users_add("b@firm.test", "Bob", "member"),
+            }
         else:
             by = {x["email"]: x["id"] for x in store.users_list()}
             self.uid = {"a": by["a@firm.test"], "b": by["b@firm.test"]}
-        self.team.connectors_add(CID, "gmeet", conn.check_config("gmeet", {**CFG, **(cfg or {})}),
-                                 ["*"], "t")
+        self.team.connectors_add(
+            CID, "gmeet", conn.check_config("gmeet", {**CFG, **(cfg or {})}), ["*"], "t"
+        )
         credstore.put(conn.cred_name(CID), SECRET)
 
     def sync(self):
-        return conn_sync.sync_all(self.root, clock=self.clock, rng=lambda: 1.0,
-                                  fetch=self.fake).get(CID)
+        return conn_sync.sync_all(
+            self.root, clock=self.clock, rng=lambda: 1.0, fetch=self.fake
+        ).get(CID)
 
     def advance(self, **kw):
         self.clock.advance(**kw)
@@ -802,10 +934,15 @@ class World:
     def visible(self, who):
         s = self.reader()
         try:
-            mine = conn_ids.caller_principals(self.team, CID, self.uid[who]) if who in self.uid \
+            mine = (
+                conn_ids.caller_principals(self.team, CID, self.uid[who])
+                if who in self.uid
                 else {"*"}
-            return {s.key_of(h["iid"]) for h in s.search(mine, "corpus",
-                                                         stale_after=timedelta(hours=1), limit=200)}
+            )
+            return {
+                s.key_of(h["iid"])
+                for h in s.search(mine, "corpus", stale_after=timedelta(hours=1), limit=200)
+            }
         finally:
             s.close()
 
@@ -816,7 +953,8 @@ def world(team_root, monkeypatch):
 
 
 def test_invitees_with_a_drive_permission_see_the_transcript_and_a_mapped_user_without_one_does_not(
-        world):
+    world,
+):
     r = world.sync()
     assert r["error"] == "none" and r["scopes_failed"] == 0 and r["items"] == len(TRANSCRIPTS)
     assert world.stored() == k(*TRANSCRIPTS)
@@ -833,7 +971,8 @@ def test_an_anyone_with_link_doc_is_read_by_its_named_permissions_only(world):
     world.sync()
     # doc-t-d1 has `anyone` (discoverable) and only its owner d, who is not on the team
     assert "doc:doc-t-d1" in world.stored() and not any(
-        "doc:doc-t-d1" in world.visible(w) for w in ("a", "b", "nobody"))
+        "doc:doc-t-d1" in world.visible(w) for w in ("a", "b", "nobody")
+    )
 
 
 def test_a_started_transcript_is_picked_up_on_a_later_run(world):
@@ -924,9 +1063,14 @@ def test_no_secret_token_or_upstream_text_reaches_a_file_a_log_or_the_audit_chai
     world.fake.force.clear()
     world.advance(minutes=11)
     world.sync()
-    blobs = b"".join(p.read_bytes() for p in Path(world.root).rglob("*")
-                     if p.is_file() and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
-                     and "-wal" not in p.name and "-shm" not in p.name)
+    blobs = b"".join(
+        p.read_bytes()
+        for p in Path(world.root).rglob("*")
+        if p.is_file()
+        and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
+        and "-wal" not in p.name
+        and "-shm" not in p.name
+    )
     logs = caplog.text + repr(r) + repr(r2)
     for tok in world.fake.issued:
         assert tok not in logs and tok.encode() not in blobs
@@ -936,6 +1080,7 @@ def test_no_secret_token_or_upstream_text_reaches_a_file_a_log_or_the_audit_chai
 
 
 # ---- the member surfaces: find and read, as paired askers -------------------------------------
+
 
 @pytest.fixture
 def gate(team_root, team_cfg, https_app, monkeypatch):
@@ -955,12 +1100,15 @@ def run(w, who, fn, *a, **kw):
 
 def test_a_transcript_is_found_by_those_drive_lets_read_it_and_nobody_else_paired_askers(gate):
     w, world = gate
-    titles = {who: {h["title"] for h in run(w, who, federate.find, "transwordshared")}
-              for who in ("a", "b", "admin")}
+    titles = {
+        who: {h["title"] for h in run(w, who, federate.find, "transwordshared")}
+        for who in ("a", "b", "admin")
+    }
     assert titles["a"] == {"Joint call - 2026/12/07 - Transcript"}
     assert titles["b"] == set() == titles["admin"]
     assert {h["title"] for h in run(w, "b", federate.find, "transworda1")} == {
-        "Weekly sync - 2026/12/09 - Transcript"}
+        "Weekly sync - 2026/12/09 - Transcript"
+    }
     for who in ("a", "b", "admin"):  # the host's own anyone-with-link Doc grants no mapped asker
         assert run(w, who, federate.find, "transwordd1") == []
 

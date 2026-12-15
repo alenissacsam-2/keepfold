@@ -53,20 +53,31 @@ def q(ns: str, name: str) -> str:
 
 
 class Keys:
-    def __init__(self, cn: str, *, ec_key: bool = False, valid_days: int = 365,
-                 start_days: int = -1):
-        self.key = (ec.generate_private_key(ec.SECP256R1()) if ec_key
-                    else rsa.generate_private_key(public_exponent=65537, key_size=2048))
+    def __init__(
+        self, cn: str, *, ec_key: bool = False, valid_days: int = 365, start_days: int = -1
+    ):
+        self.key = (
+            ec.generate_private_key(ec.SECP256R1())
+            if ec_key
+            else rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        )
         name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
         now = dt.datetime.now(dt.UTC)
-        self.cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name)
-                     .public_key(self.key.public_key()).serial_number(x509.random_serial_number())
-                     .not_valid_before(now + dt.timedelta(days=start_days))
-                     .not_valid_after(now + dt.timedelta(days=start_days + valid_days))
-                     .sign(self.key, hashes.SHA256()))
+        self.cert = (
+            x509.CertificateBuilder()
+            .subject_name(name)
+            .issuer_name(name)
+            .public_key(self.key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now + dt.timedelta(days=start_days))
+            .not_valid_after(now + dt.timedelta(days=start_days + valid_days))
+            .sign(self.key, hashes.SHA256())
+        )
         self.key_pem = self.key.private_bytes(
-            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-            serialization.NoEncryption()).decode()
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        ).decode()
         self.cert_pem = self.cert.public_bytes(serialization.Encoding.PEM).decode()
 
 
@@ -108,9 +119,16 @@ class Idp:
         return rel
 
     def entry(self, **over) -> dict:
-        return {"id": "firm", "name": "Firm", "entity_id": self.entity_id, "sso_url": self.sso_url,
-                "cert_file": "server/saml-idp.pem", "email_attribute": EMAIL_ATTR,
-                "email_trusted": True, **over}
+        return {
+            "id": "firm",
+            "name": "Firm",
+            "entity_id": self.entity_id,
+            "sso_url": self.sso_url,
+            "cert_file": "server/saml-idp.pem",
+            "email_attribute": EMAIL_ATTR,
+            "email_trusted": True,
+            **over,
+        }
 
     # ---- what the browser carries to the IdP -------------------------------------------------
 
@@ -126,24 +144,45 @@ class Idp:
 
     # ---- assertions and responses ------------------------------------------------------------
 
-    def assertion(self, rid: str, *, now: float | None = None, sign: bool = True,
-                  signer_keys: Keys | None = None, name_id: str = "ann-1",
-                  name_format: str | None = PERSISTENT, email: str | None = "ann@firm.test",
-                  groups: list[str] | None = None, issuer: str | None = None,
-                  audience: str | list[str] | None = None, recipient: str = ACS,
-                  scd_irt: str | None = None, scd_noa: float | None = None,
-                  cond: bool = True, cond_nb: float | None = None, cond_noa: float | None = None,
-                  extra_condition: bool = False, aid: str | None = None,
-                  sig_alg: str = "rsa-sha256",
-                  digest: str = "sha256", c14n: str = EXC, sha1: str | None = None,
-                  attributes: dict | None = None, mutate=None) -> etree._Element:
+    def assertion(
+        self,
+        rid: str,
+        *,
+        now: float | None = None,
+        sign: bool = True,
+        signer_keys: Keys | None = None,
+        name_id: str = "ann-1",
+        name_format: str | None = PERSISTENT,
+        email: str | None = "ann@firm.test",
+        groups: list[str] | None = None,
+        issuer: str | None = None,
+        audience: str | list[str] | None = None,
+        recipient: str = ACS,
+        scd_irt: str | None = None,
+        scd_noa: float | None = None,
+        cond: bool = True,
+        cond_nb: float | None = None,
+        cond_noa: float | None = None,
+        extra_condition: bool = False,
+        aid: str | None = None,
+        sig_alg: str = "rsa-sha256",
+        digest: str = "sha256",
+        c14n: str = EXC,
+        sha1: str | None = None,
+        attributes: dict | None = None,
+        mutate=None,
+    ) -> etree._Element:
         """One Assertion, signed (enveloped, after the Issuer) unless `sign=False`. `mutate(el)`
         edits it before signing; the other arguments are the fields a check reads."""
         t = time.time() if now is None else now
         k = signer_keys or self.keys
-        a = etree.Element(q(SAML, "Assertion"), nsmap={"saml": SAML},
-                          ID=aid or "_" + secrets.token_hex(16), Version="2.0",
-                          IssueInstant=_when(t))
+        a = etree.Element(
+            q(SAML, "Assertion"),
+            nsmap={"saml": SAML},
+            ID=aid or "_" + secrets.token_hex(16),
+            Version="2.0",
+            IssueInstant=_when(t),
+        )
         _sub(a, SAML, "Issuer", issuer or self.entity_id)
         if sign:
             etree.SubElement(a, q(DS, "Signature"), Id="placeholder", nsmap={"ds": DS})
@@ -151,22 +190,39 @@ class Idp:
         fmt = {"Format": name_format} if name_format else {}
         _sub(subj, SAML, "NameID", name_id, **fmt)
         sc = _sub(subj, SAML, "SubjectConfirmation", Method=BEARER)
-        _sub(sc, SAML, "SubjectConfirmationData", Recipient=recipient,
-             InResponseTo=rid if scd_irt is None else scd_irt,
-             NotOnOrAfter=_when(t + 300 if scd_noa is None else scd_noa))
+        _sub(
+            sc,
+            SAML,
+            "SubjectConfirmationData",
+            Recipient=recipient,
+            InResponseTo=rid if scd_irt is None else scd_irt,
+            NotOnOrAfter=_when(t + 300 if scd_noa is None else scd_noa),
+        )
         if cond:
-            c = _sub(a, SAML, "Conditions", NotBefore=_when(t - 5 if cond_nb is None else cond_nb),
-                     NotOnOrAfter=_when(t + 300 if cond_noa is None else cond_noa))
-            auds = [self.sp_entity] if audience is None else (
-                [audience] if isinstance(audience, str) else audience)
+            c = _sub(
+                a,
+                SAML,
+                "Conditions",
+                NotBefore=_when(t - 5 if cond_nb is None else cond_nb),
+                NotOnOrAfter=_when(t + 300 if cond_noa is None else cond_noa),
+            )
+            auds = (
+                [self.sp_entity]
+                if audience is None
+                else ([audience] if isinstance(audience, str) else audience)
+            )
             ar = _sub(c, SAML, "AudienceRestriction")
             for x in auds:
                 _sub(ar, SAML, "Audience", x)
             if extra_condition:
                 _sub(c, SAML, "ProxyRestriction").tag = q(SAML, "Condition")
         st = _sub(a, SAML, "AuthnStatement", AuthnInstant=_when(t))
-        _sub(_sub(st, SAML, "AuthnContext"), SAML, "AuthnContextClassRef",
-             "urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport")
+        _sub(
+            _sub(st, SAML, "AuthnContext"),
+            SAML,
+            "AuthnContextClassRef",
+            "urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport",
+        )
         attrs = dict(attributes or {})
         if email is not None:
             attrs.setdefault(EMAIL_ATTR, [email])
@@ -186,16 +242,28 @@ class Idp:
             sig_alg = "ecdsa-sha256"
         # sha1: "sig", "digest" or "both" makes that part SHA-1 (signxml needs the subclass)
         make = sha1_signer if sha1 else XMLSigner
-        signer = make(signature_algorithm="rsa-sha1" if sha1 in ("sig", "both") else sig_alg,
-                      digest_algorithm="sha1" if sha1 in ("digest", "both") else digest,
-                      c14n_algorithm=c14n)
+        signer = make(
+            signature_algorithm="rsa-sha1" if sha1 in ("sig", "both") else sig_alg,
+            digest_algorithm="sha1" if sha1 in ("digest", "both") else digest,
+            c14n_algorithm=c14n,
+        )
         return signer.sign(a, key=k.key_pem, cert=k.cert_pem)
 
-    def response(self, rid: str | None, assertion: etree._Element | list | None = None, *,
-                 now: float | None = None, sign: bool = False, response_keys: Keys | None = None,
-                 destination: str | None = ACS, status: str = SUCCESS,
-                 response_issuer: str | None = None, irt_attr: bool = True, mutate=None,
-                 **assertion_args) -> etree._Element:
+    def response(
+        self,
+        rid: str | None,
+        assertion: etree._Element | list | None = None,
+        *,
+        now: float | None = None,
+        sign: bool = False,
+        response_keys: Keys | None = None,
+        destination: str | None = ACS,
+        status: str = SUCCESS,
+        response_issuer: str | None = None,
+        irt_attr: bool = True,
+        mutate=None,
+        **assertion_args,
+    ) -> etree._Element:
         """A Response (unsigned unless `sign=True`) around `assertion`, or a signed one made with
         `assertion_args`. `rid=None` is an unsolicited (IdP-initiated) Response."""
         t = time.time() if now is None else now
@@ -222,8 +290,11 @@ class Idp:
 
     def post_body(self, response: etree._Element | bytes, **fields) -> str:
         raw = response if isinstance(response, bytes) else etree.tostring(response)
-        return "SAMLResponse=" + quote(base64.b64encode(raw).decode(), safe="") + "".join(
-            f"&{k}={quote(v, safe='')}" for k, v in fields.items())
+        return (
+            "SAMLResponse="
+            + quote(base64.b64encode(raw).decode(), safe="")
+            + "".join(f"&{k}={quote(v, safe='')}" for k, v in fields.items())
+        )
 
     # ---- signature wrapping (XSW1 to XSW8) ---------------------------------------------------
 

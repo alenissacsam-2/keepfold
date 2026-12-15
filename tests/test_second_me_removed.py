@@ -17,8 +17,15 @@ from keepfold.vault import Vault
 pytestmark = pytest.mark.usefixtures("home")
 
 OLD_KINDS = [
-    {"kind": "forecast", "question": "Tea?", "area": "taste", "twin": "tea", "stranger": "coffee",
-     "same": False, "claims": ["c-aaaaa"]},
+    {
+        "kind": "forecast",
+        "question": "Tea?",
+        "area": "taste",
+        "twin": "tea",
+        "stranger": "coffee",
+        "same": False,
+        "claims": ["c-aaaaa"],
+    },
     {"kind": "settle", "forecast": "nope", "answer": "tea", "twin_hit": "yes"},
     {"kind": "baseline", "claim": "c-aaaaa", "p0": 0.4},
     {"kind": "reconfirm", "claim": "c-aaaaa", "verdict": "no"},
@@ -36,21 +43,38 @@ def _old_vault(root):
     log = EventLog(Vault(root))
     for p in OLD_KINDS:
         log.append(session="cli", kind="log", source="tutor", fields={"payload": p})
-    ev = log.append(session="cli", kind="log", source="tutor",
-                    fields={"payload": {"kind": "settle", "forecast": "x", "twin_hit": "no"}})
+    ev = log.append(
+        session="cli",
+        kind="log",
+        source="tutor",
+        fields={"payload": {"kind": "settle", "forecast": "x", "twin_hit": "no"}},
+    )
     path = next((root / "events").glob(f"*/*/{ev['session']}.jsonl"))
     line = dict(ev, id=ev["id"][:-1] + "Z", mode="probe")  # no longer a valid mode
-    path.write_text(path.read_text(encoding="utf-8") + json.dumps(line) + "\n",
-                    encoding="utf-8")
+    path.write_text(path.read_text(encoding="utf-8") + json.dumps(line) + "\n", encoding="utf-8")
     (root / "me/letters.md").write_text("# Letters\n\n- Keep going ^l-aaaaa\n", encoding="utf-8")
-    (root / "me/delegation.md").write_text("# What Keepfold may do as me\n\n## Never\n\n"
-                                          "- Pay anyone\n", encoding="utf-8")
+    (root / "me/delegation.md").write_text(
+        "# What Keepfold may do as me\n\n## Never\n\n- Pay anyone\n", encoding="utf-8"
+    )
     (root / "voice").mkdir(exist_ok=True)
-    (root / "voice/drafts.jsonl").write_text(json.dumps(
-        {"id": "d1", "day": "2026-11-01", "audience": "professor", "act": "request",
-         "channel": "email", "text": "Dear Prof"}) + "\n", encoding="utf-8")
-    return {p: (root / p).read_bytes() for p in ("me/letters.md", "me/delegation.md",
-                                                  "voice/drafts.jsonl")}
+    (root / "voice/drafts.jsonl").write_text(
+        json.dumps(
+            {
+                "id": "d1",
+                "day": "2026-11-01",
+                "audience": "professor",
+                "act": "request",
+                "channel": "email",
+                "text": "Dear Prof",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return {
+        p: (root / p).read_bytes()
+        for p in ("me/letters.md", "me/delegation.md", "voice/drafts.jsonl")
+    }
 
 
 def test_an_old_vault_with_removed_kinds_still_loads(root):
@@ -64,6 +88,7 @@ def test_an_old_vault_with_removed_kinds_still_loads(root):
     prime.served_claims(v, evs)
     prime.core(v, "help me revise", evs, now)
     from keepfold.catalog import Catalog
+
     pack = reflect(v, Catalog.load(v), now)
     assert not {"bets", "probes", "surprisal", "letters", "circling", "claim_check"} & set(pack)
 
@@ -92,8 +117,17 @@ def test_removed_log_kinds_get_a_clear_refusal(root):
 
     async def main():
         async with Client(build_server(Vault(root))) as c:
-            for kind in ("forecast", "settle", "baseline", "claim_flag", "letter",
-                         "letter_feedback", "circling", "draft", "sent"):
+            for kind in (
+                "forecast",
+                "settle",
+                "baseline",
+                "claim_flag",
+                "letter",
+                "letter_feedback",
+                "circling",
+                "draft",
+                "sent",
+            ):
                 r = await c.call_tool("keepfold_log", {"kind": kind, "payload": {"text": "x"}})
                 text = r.content[0].text
                 assert r.is_error and "Input should be" in text and "'touch'" in text, text

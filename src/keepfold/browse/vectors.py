@@ -116,8 +116,9 @@ def _path(vault: Vault, model: str):
     return vault.root / semantic.store_rel(CACHE, model)
 
 
-def _npz(vault: Vault, dim: int | None = None, rel: str = NPZ
-         ) -> tuple[dict, str | None, int | None]:
+def _npz(
+    vault: Vault, dim: int | None = None, rel: str = NPZ
+) -> tuple[dict, str | None, int | None]:
     """The .npz cache from before the store (or its `.migrated` backup, `rel`): ({path: (hash,
     starts, vecs)}, its signature, its dim), or ({}, None, None) when missing, unreadable or
     built otherwise."""
@@ -125,31 +126,49 @@ def _npz(vault: Vault, dim: int | None = None, rel: str = NPZ
         with np.load(vault.root / rel, allow_pickle=False) as z:
             meta = json.loads(z["meta"].item())
             if [meta.get("model"), meta.get("version")] != [semantic.MODEL, VERSION] or (
-                    dim is not None and meta.get("dim") != dim):
+                dim is not None and meta.get("dim") != dim
+            ):
                 return {}, None, None
             paths, page = [str(p) for p in z["paths"]], z["page"]
             start, vecs = z["start"], z["vecs"]
             cut = np.searchsorted(page, np.arange(len(paths) + 1))
-            return ({p: (meta["hashes"][k], start[cut[k]:cut[k + 1]], vecs[cut[k]:cut[k + 1]])
-                     for k, p in enumerate(paths)}, meta.get("sig"), meta.get("dim"))
+            return (
+                {
+                    p: (meta["hashes"][k], start[cut[k] : cut[k + 1]], vecs[cut[k] : cut[k + 1]])
+                    for k, p in enumerate(paths)
+                },
+                meta.get("sig"),
+                meta.get("dim"),
+            )
     except (OSError, ValueError, KeyError) as e:
         if not isinstance(e, FileNotFoundError):
             log.warning("the old private browse vectors are unreadable: %s", type(e).__name__)
     return {}, None, None
 
 
-def _npz_write(vault: Vault, cache: dict, dim: int, sig: str | None = None,
-               rel: str = NPZ) -> None:
+def _npz_write(vault: Vault, cache: dict, dim: int, sig: str | None = None, rel: str = NPZ) -> None:
     """Rewrite the .npz at `rel` with `cache` ({path: (hash, starts, vecs)}) only."""
     paths = list(cache)
     rows = [cache[p] for p in paths]
     buf = io.BytesIO()
-    np.savez(buf, paths=np.array(paths, dtype=str),
-             page=np.repeat(np.arange(len(paths), dtype=np.int32), [len(e[1]) for e in rows]),
-             start=np.concatenate([e[1] for e in rows] or [np.zeros(0, np.int32)]),
-             vecs=np.concatenate([e[2] for e in rows] or [np.zeros((0, dim))]).astype(np.float16),
-             meta=np.array(json.dumps({"model": semantic.MODEL, "version": VERSION, "dim": dim,
-                                       "hashes": [e[0] for e in rows], "sig": sig})))
+    np.savez(
+        buf,
+        paths=np.array(paths, dtype=str),
+        page=np.repeat(np.arange(len(paths), dtype=np.int32), [len(e[1]) for e in rows]),
+        start=np.concatenate([e[1] for e in rows] or [np.zeros(0, np.int32)]),
+        vecs=np.concatenate([e[2] for e in rows] or [np.zeros((0, dim))]).astype(np.float16),
+        meta=np.array(
+            json.dumps(
+                {
+                    "model": semantic.MODEL,
+                    "version": VERSION,
+                    "dim": dim,
+                    "hashes": [e[0] for e in rows],
+                    "sig": sig,
+                }
+            )
+        ),
+    )
     with vault.lock():
         vault._atomic_write(vault.root / rel, buf.getvalue())
 
@@ -167,8 +186,9 @@ def _connect(vault: Vault, dim: int, model: str = semantic.MODEL):
     return con
 
 
-def _load(vault: Vault, dim: int | None = None,
-          model: str = semantic.MODEL) -> tuple[dict, tuple | None]:
+def _load(
+    vault: Vault, dim: int | None = None, model: str = semantic.MODEL
+) -> tuple[dict, tuple | None]:
     """({path: (hash, full, starts, vecs)}, stacked rows) of `model`'s store as stored; this
     process keeps them and reads only what other processes saved since. ({}, None) when there
     is no store or it was built otherwise."""
@@ -210,8 +230,7 @@ def _read(vault: Vault, dim: int | None = None, model: str | None = None) -> dic
     return {p: (e[0], e[2], e[3]) for p, e in _load(vault, dim, model)[0].items()}
 
 
-def update(vault: Vault, progress=None, budget: float | None = None, gate=None,
-           embed=None) -> dict:
+def update(vault: Vault, progress=None, budget: float | None = None, gate=None, embed=None) -> dict:
     """Bring the private browse vectors of `embed`'s model (default: the one search uses,
     `semantic.embedder_at`) up to date. Returns counts only: {pages, embedded, removed,
     chunks}, and `left` (pages still to embed) when `budget` (seconds) ran out or `gate()`
@@ -237,16 +256,20 @@ def update(vault: Vault, progress=None, budget: float | None = None, gate=None,
             title, body = _body(files[p][1])
             starts = _chunks(body)
             ends = [*starts[1:], len(body)]
-            plan.append((p, starts, [f"{title}\n{body[s:e]}"
-                                     for s, e in zip(starts, ends, strict=True)]))
+            plan.append(
+                (p, starts, [f"{title}\n{body[s:e]}" for s, e in zip(starts, ends, strict=True)])
+            )
         total = sum(len(ts) for _, _, ts in plan)
-        say(f"{len(files)} browse pages; {len(todo)} to embed ({total} chunks), "
-            f"{len(gone)} removed")
+        say(
+            f"{len(files)} browse pages; {len(todo)} to embed ({total} chunks), {len(gone)} removed"
+        )
         t0 = last = time.monotonic()
         done = pages = 0
         while pages < len(plan):
-            if pages and ((budget is not None and time.monotonic() - t0 >= budget)
-                          or (gate is not None and not gate())):
+            if pages and (
+                (budget is not None and time.monotonic() - t0 >= budget)
+                or (gate is not None and not gate())
+            ):
                 break
             group, n = [], 0
             while pages + len(group) < len(plan) and (not group or n < GROUP):
@@ -255,7 +278,7 @@ def update(vault: Vault, progress=None, budget: float | None = None, gate=None,
             vecs = semantic.embed_all(embed, [t for _, _, ts in group for t in ts], BATCH)
             at, items = 0, {}
             for p, starts, ts in group:  # every page has at least one chunk
-                items[p] = (files[p][0], True, np.array(starts, np.int32), vecs[at:at + len(ts)])
+                items[p] = (files[p][0], True, np.array(starts, np.int32), vecs[at : at + len(ts)])
                 at += len(ts)
             vecstore.put(con, items)
             pages, done = pages + len(group), done + n
@@ -267,10 +290,17 @@ def update(vault: Vault, progress=None, budget: float | None = None, gate=None,
             with vecstore.tx(con):
                 vecstore.set_meta(con, "sig", sig)
         chunks = con.execute("SELECT COALESCE(SUM(n), 0) FROM vecs").fetchone()[0]
-    out = {"pages": len(files), "embedded": pages, "removed": len(gone), "chunks": chunks,
-           **({"left": left} if left else {})}
-    say(f"done: {out['pages']} pages, {out['chunks']} chunks"
-        + (f", {left} pages left for the next run" if left else ""))
+    out = {
+        "pages": len(files),
+        "embedded": pages,
+        "removed": len(gone),
+        "chunks": chunks,
+        **({"left": left} if left else {}),
+    }
+    say(
+        f"done: {out['pages']} pages, {out['chunks']} chunks"
+        + (f", {left} pages left for the next run" if left else "")
+    )
     return out
 
 
@@ -285,8 +315,9 @@ def prune(vault: Vault) -> int:
         with closing(vecstore.connect(db, vault=vault)) as con:
             if have := vecstore.manifests(con):
                 files = _files(vault) if files is None else files
-                n += vecstore.delete(con, [p for p, h in have.items()
-                                           if p not in files or files[p][0] != h])
+                n += vecstore.delete(
+                    con, [p for p, h in have.items() if p not in files or files[p][0] != h]
+                )
     old, sig, dim = _npz(vault, rel=kept)
     if old:
         files = _files(vault) if files is None else files
@@ -315,10 +346,13 @@ def search(vault: Vault, query: str, k: int = 8) -> list[dict]:
     q = semantic._embed(embed, [semantic.QUERY_PREFIX + query.strip()])[0]
     ids, page, start, m = stack
     best, where = semantic.best_chunks(page, start, m @ q, len(ids))
-    words = [t for t in semantic.WORD_RE.findall(query.lower()) if len(t) > 2
-             and t not in semantic.STOPWORDS]
+    words = [
+        t
+        for t in semantic.WORD_RE.findall(query.lower())
+        if len(t) > 2 and t not in semantic.STOPWORDS
+    ]
     out = []
-    for j in np.argsort(-best, kind="stable")[:max(1, min(int(k), MAX_K))]:
+    for j in np.argsort(-best, kind="stable")[: max(1, min(int(k), MAX_K))]:
         score, p, at = float(best[j]), ids[j], int(where[j])
         if score <= 0:
             break
@@ -330,9 +364,16 @@ def search(vault: Vault, query: str, k: int = 8) -> list[dict]:
         low = body.lower()
         hit = min((i for w in words if (i := low.find(w, at, at + CHUNK_CHARS)) >= 0), default=at)
         s = max(body.rfind("\n", at, hit) + 1, at)
-        snippet = " ".join(body[s:s + SNIPPET * 2].split())[:SNIPPET]
-        text = body[at:at + CHUNK_CHARS]
-        out.append({"path": p, "title": title or p.rsplit("/", 1)[-1][:-3],
-                    "score": round(score, 3), "snippet": snippet, "text": text.strip(),
-                    "at": at + len(text) - len(text.lstrip())})  # where `text` starts in body
+        snippet = " ".join(body[s : s + SNIPPET * 2].split())[:SNIPPET]
+        text = body[at : at + CHUNK_CHARS]
+        out.append(
+            {
+                "path": p,
+                "title": title or p.rsplit("/", 1)[-1][:-3],
+                "score": round(score, 3),
+                "snippet": snippet,
+                "text": text.strip(),
+                "at": at + len(text) - len(text.lstrip()),
+            }
+        )  # where `text` starts in body
     return out

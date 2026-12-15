@@ -52,17 +52,22 @@ _HAN_STOP = frozenset("的了是在我你他她它们这那和与就不也都要
 HAN_GRAM = 3  # Han characters a shared name holds at least
 # function words of the scripts with no capitals: a name pair never holds one (English, Hindi in
 # Devanagari and Roman, Malayalam)
-_STOP = frozenset((
-    "a an and are as at be been but by can did do does for from had has have he her his i if in "
-    "is it its me my of on or our she so than that the their them then there they this to was we "
-    "were what when which who will with you your not no now also very just into over about more "
-    "hai hain tha thi the ho hoon hu ka ke ki ko se mein me par pe ya aur ab mera mere meri nahi "
-    "को के का की में से पर और या है हैं था थी थे हो हूँ हूं मैं मेरा मेरी मेरे यह वह ये वो भी तो ही कि जो "
-    "नहीं अब एक इस उस कर करना करता रहता "
-    "ഞാൻ എന്റെ ഒരു ആണ് ആയി ഉണ്ട് ഇല്ല അത് ഇത് ഈ ആ ഉം എന്ന പോലെ ഇപ്പോൾ ആകണം").split())
-_MONTHS = frozenset("January February March April May June July August September October "
-                    "November December Monday Tuesday Wednesday Thursday Friday Saturday "
-                    "Sunday".split())
+_STOP = frozenset(
+    (
+        "a an and are as at be been but by can did do does for from had has have he her his i if in "
+        "is it its me my of on or our she so than that the their them then there they this to was we "
+        "were what when which who will with you your not no now also very just into over about more "
+        "hai hain tha thi the ho hoon hu ka ke ki ko se mein me par pe ya aur ab mera mere meri nahi "
+        "को के का की में से पर और या है हैं था थी थे हो हूँ हूं मैं मेरा मेरी मेरे यह वह ये वो भी तो ही कि जो "
+        "नहीं अब एक इस उस कर करना करता रहता "
+        "ഞാൻ എന്റെ ഒരു ആണ് ആയി ഉണ്ട് ഇല്ല അത് ഇത് ഈ ആ ഉം എന്ന പോലെ ഇപ്പോൾ ആകണം"
+    ).split()
+)
+_MONTHS = frozenset(
+    "January February March April May June July August September October "
+    "November December Monday Tuesday Wednesday Thursday Friday Saturday "
+    "Sunday".split()
+)
 
 
 def _strong(text: str, m: re.Match) -> bool:
@@ -72,7 +77,7 @@ def _strong(text: str, m: re.Match) -> bool:
     w = m.group()
     if len(w) < 2 or w.isdigit() or w == w.lower():
         return False
-    before = text[:m.start()].rstrip()
+    before = text[: m.start()].rstrip()
     first = not before or before[-1] in ".!?;:"
     return not first or w.isupper() or w[1:] != w[1:].lower() or any(c.isdigit() for c in w)
 
@@ -89,7 +94,7 @@ def names(text: str) -> set[str]:
     runs, run, end, plain, out = [], [], 0, [], set()
     for m in _TOKEN.finditer(text):
         strong, num = _strong(text, m), m.group().isdigit()
-        if plain and text[plain[-1].end():m.start()].strip():  # punctuation breaks a word run
+        if plain and text[plain[-1].end() : m.start()].strip():  # punctuation breaks a word run
             plain = []
         w = m.group().casefold()
         if strong or num or _HAN.search(w) or w in _STOP or len(w) < 2:
@@ -98,7 +103,7 @@ def names(text: str) -> set[str]:
             if plain:
                 out.add(f"{plain[-1].group().casefold()} {w}")
             plain.append(m)
-        if run and (not (strong or num) or text[end:m.start()].strip()):
+        if run and (not (strong or num) or text[end : m.start()].strip()):
             runs.append(run)
             run = []
         if strong or num:
@@ -109,19 +114,28 @@ def names(text: str) -> set[str]:
         for i in range(len(run)):
             for j in range(i + 1, len(run) + 1):
                 part = run[i:j]
-                p = " ".join(text[part[0][0].start():part[-1][0].end()].split())
+                p = " ".join(text[part[0][0].start() : part[-1][0].end()].split())
                 if any(s for _, s in part) and (j - i > 1 or len(p) >= 3 and p not in _MONTHS):
                     out.add(p)
     for h in _HAN.findall(text):
-        out |= {g for k in range(len(h) - HAN_GRAM + 1)
-                if not _HAN_STOP.intersection(g := h[k:k + HAN_GRAM])}
+        out |= {
+            g
+            for k in range(len(h) - HAN_GRAM + 1)
+            if not _HAN_STOP.intersection(g := h[k : k + HAN_GRAM])
+        }
     return out
 
 
 def _words(text: str) -> set[str]:
     """The content words of a line: casefolded, 4+ characters, no stopword or number."""
-    return {w for m in _TOKEN.finditer(text) if len(w := m.group().casefold()) >= 4
-            and w not in _STOP and not w.isdigit() and not _HAN.search(w)}
+    return {
+        w
+        for m in _TOKEN.finditer(text)
+        if len(w := m.group().casefold()) >= 4
+        and w not in _STOP
+        and not w.isdigit()
+        and not _HAN.search(w)
+    }
 
 
 def _goal_words(ps: list[dict], rows: list[dict]) -> dict[str, dict]:
@@ -132,6 +146,7 @@ def _goal_words(ps: list[dict], rows: list[dict]) -> dict[str, dict]:
     shortcut: one shared word, no stemming ("promoted" is not "promotion"); `guess` is the
     sharper check when a model is warm."""
     from keepfold import claims  # lazy: claims pulls the vault and fold stack, graph imports this
+
     out: dict[str, dict] = {}
     for p in ps:
         for r in rows:
@@ -158,8 +173,12 @@ def shared(old: str, gone: set[str], text: str) -> str:
     the longest piece of `old` around one ("新加坡工作", not "加坡工")."""
     found = [n for n in gone if _has(text, n)]
     for h in _HAN.findall(old):
-        found += [h[i:j] for i in range(len(h)) for j in range(i + HAN_GRAM, len(h) + 1)
-                  if h[i:j] in text and any(g in h[i:j] for g in gone)]
+        found += [
+            h[i:j]
+            for i in range(len(h))
+            for j in range(i + HAN_GRAM, len(h) + 1)
+            if h[i:j] in text and any(g in h[i:j] for g in gone)
+        ]
     return max(found, key=len, default="")
 
 
@@ -169,6 +188,7 @@ def premises(rows: list[dict], held: dict | None = None) -> list[dict]:
     retired; `day`: its until day) and each line `held` maps {(page, id): newer line}
     (prime.held's pairs; no day). `rows`: claims.rows, any status."""
     from keepfold import claims
+
     by_id = {(r["page"], r["id"]): r for r in rows}
     out = []
     for r in rows:
@@ -179,12 +199,26 @@ def premises(rows: list[dict], held: dict | None = None) -> list[dict]:
             seen.add((new["page"], new["id"]))
             nxt = claims.past_link(new["text"])[1]
             new = by_id.get((new["page"], nxt)) if nxt else None
-        out.append({"page": r["page"], "id": r["id"], "old": claims.bare(r["text"]),
-                    "new": claims.bare(new["text"]) if new and new["status"] == "live" else None,
-                    "day": claims.past_link(r["text"])[0]})
-    out += [{"page": p, "id": i, "old": claims.bare(by_id[p, i]["text"]),
-             "new": claims.bare(new), "day": None}
-            for (p, i), new in (held or {}).items() if p in PAGES and (p, i) in by_id]
+        out.append(
+            {
+                "page": r["page"],
+                "id": r["id"],
+                "old": claims.bare(r["text"]),
+                "new": claims.bare(new["text"]) if new and new["status"] == "live" else None,
+                "day": claims.past_link(r["text"])[0],
+            }
+        )
+    out += [
+        {
+            "page": p,
+            "id": i,
+            "old": claims.bare(by_id[p, i]["text"]),
+            "new": claims.bare(new),
+            "day": None,
+        }
+        for (p, i), new in (held or {}).items()
+        if p in PAGES and (p, i) in by_id
+    ]
     return out
 
 
@@ -202,19 +236,25 @@ def guess(old: str, new: str | None, rows: list[dict], tracks: dict[str, str]) -
     model or a measured cut. keepfold_patch records them with RULE when the line changes
     (`_guessed`), so a server with no model in memory serves them alike."""
     from keepfold import claims, review
+
     sem = sys.modules.get("keepfold.semantic")
     cut = sem.fusion().rests if sem is not None else None
     gone = dropped(old, new)
     goals = [claims.bare(r["text"]) for r in rows if r["page"] == GOALS and r["status"] == "live"]
-    texts = [t for t in (old, *(g for g in goals if shared(old, gone, g)))
-             if cut is not None and sem.cosine_counts(t)]
+    texts = [
+        t
+        for t in (old, *(g for g in goals if shared(old, gone, g)))
+        if cut is not None and sem.cosine_counts(t)
+    ]
     ids = [i for i, t in tracks.items() if texts and sem.cosine_counts(t)]
-    vecs = review._warm([claims.norm(t) for t in (*texts, *(tracks[i] for i in ids))]) \
-        if ids else None
+    vecs = (
+        review._warm([claims.norm(t) for t in (*texts, *(tracks[i] for i in ids))]) if ids else None
+    )
     out = set()
-    for v in vecs[:len(texts)] if vecs is not None else ():
-        cos = sorted(((float(v @ u), i) for u, i in zip(vecs[len(texts):], ids, strict=True)),
-                     reverse=True)
+    for v in vecs[: len(texts)] if vecs is not None else ():
+        cos = sorted(
+            ((float(v @ u), i) for u, i in zip(vecs[len(texts) :], ids, strict=True)), reverse=True
+        )
         if cos[0][0] >= cut and (len(cos) == 1 or cos[0][0] - cos[1][0] >= review.MARGIN):
             out.add(cos[0][1])
     return sorted(out)
@@ -231,12 +271,17 @@ def _guessed(events) -> dict[tuple[str, str], list[str]]:
         pl = e.get("payload") if e.get("kind") == "change" else None
         c = pl.get("change") if isinstance(pl, dict) else None
         r = c.get("rests") if isinstance(c, dict) else None
-        if isinstance(r, dict) and r.get("rule") == RULE and isinstance(r.get("on"), dict) \
-                and e.get("id") not in voided:
+        if (
+            isinstance(r, dict)
+            and r.get("rule") == RULE
+            and isinstance(r.get("on"), dict)
+            and e.get("id") not in voided
+        ):
             for cid, ids in r["on"].items():
                 if isinstance(ids, list):
                     out.setdefault((c.get("id"), cid), []).extend(
-                        i for i in ids if isinstance(i, str))
+                        i for i in ids if isinstance(i, str)
+                    )
     return out
 
 
@@ -261,19 +306,26 @@ def goal_lines(rows: list[dict], hidden: set[str] = frozenset()) -> set[str]:
     (premises over `## Past` lines; job-to-goal: "Get promoted at Finly" once "I work at Finly"
     is revised), none on a `hidden` (private) page. `rows`: claims.rows, any status."""
     from keepfold import claims
+
     if GOALS in hidden:
         return set()
     ps = [p for p in premises(rows) if p["page"] not in hidden]
     if not ps:
         return set()
     news = {p["new"] for p in ps}
-    return {r["id"] for r in rows if r["page"] == GOALS and r["status"] == "live"
-            and claims.bare(r["text"]) not in news  # a premise's own newer line
-            and any(_why(p, claims.bare(r["text"])) for p in ps)}
+    return {
+        r["id"]
+        for r in rows
+        if r["page"] == GOALS
+        and r["status"] == "live"
+        and claims.bare(r["text"]) not in news  # a premise's own newer line
+        and any(_why(p, claims.bare(r["text"])) for p in ps)
+    }
 
 
-def pages(notes: dict, edges: list[tuple[str, str]], rows: list[dict], events,
-          held: dict | None = None) -> dict[str, tuple[str, str]]:
+def pages(
+    notes: dict, edges: list[tuple[str, str]], rows: list[dict], events, held: dict | None = None
+) -> dict[str, tuple[str, str]]:
     """{page id: (why, detail)} for each page that rests on a changed premise. `why` is
     Keepfold's own words with page ids ("[[zoho-oa]] is done", "[[use-postgres]] is superseded",
     "me/goals changed"), safe outside the untrusted wrap; `detail` is note text (the shared name)
@@ -290,13 +342,18 @@ def pages(notes: dict, edges: list[tuple[str, str]], rows: list[dict], events,
             continue
         if kind[dst] == "assessment" and kind[src] == "track":
             tests.setdefault(src, set()).add(dst)
-        elif (kind[dst] == "decision" and status[dst] in STALE and kind[src] in DEPENDENT_KINDS
-              and status[src] not in (*STALE, "done", "dropped")
-              and not (dst in stale_on and born.get(src, "") >= stale_on[dst])):
+        elif (
+            kind[dst] == "decision"
+            and status[dst] in STALE
+            and kind[src] in DEPENDENT_KINDS
+            and status[src] not in (*STALE, "done", "dropped")
+            and not (dst in stale_on and born.get(src, "") >= stale_on[dst])
+        ):
             out.setdefault(src, (f"[[{dst}]] is {status[dst]}", ""))
     for t, ids in tests.items():
-        done = sorted(i for i in ids if str(notes[i]["fields"].get("outcome") or "pending")
-                      != "pending")
+        done = sorted(
+            i for i in ids if str(notes[i]["fields"].get("outcome") or "pending") != "pending"
+        )
         if len(done) == len(ids) and status[t] not in ("done", "dropped"):
             named = " and ".join(f"[[{i}]]" for i in done[:MAX_NAMED])
             out[t] = (f"{named} {'is' if len(done) == 1 else 'are'} done", "")
@@ -305,21 +362,37 @@ def pages(notes: dict, edges: list[tuple[str, str]], rows: list[dict], events,
         if n["kind"] != "track" or i in out or status[i] in ("done", "dropped"):
             continue
         text = f"{n['title']}\n{n['fields'].get('summary') or ''}\n{n['body']}"
-        if why := next((w for p in ps if not (p["day"] and born.get(i, "") >= p["day"])
-                        and (w := _why(p, text))), None):
+        if why := next(
+            (
+                w
+                for p in ps
+                if not (p["day"] and born.get(i, "") >= p["day"]) and (w := _why(p, text))
+            ),
+            None,
+        ):
             out[i] = why
     gw = _goal_words(ps, rows) if GOALS in notes else {}  # a withheld goals page is none
     for i, n in notes.items() if gw else ():
         if n["kind"] == "track" and i not in out and status[i] not in ("done", "dropped"):
             text = f"{n['title']}\n{n['fields'].get('summary') or ''}\n{n['body']}"
-            if w := next((w for w in sorted(_words(text)) if w in gw and not (
-                    gw[w]["day"] and born.get(i, "") >= gw[w]["day"])), None):
+            if w := next(
+                (
+                    w
+                    for w in sorted(_words(text))
+                    if w in gw and not (gw[w]["day"] and born.get(i, "") >= gw[w]["day"])
+                ),
+                None,
+            ):
                 out[i] = (f"me/{gw[w]['page']} changed", w)
     changed = {(p["page"], p["id"]) for p in ps}
     for (page, cid), ids in _guessed(events).items() if changed else ():
         for i in ids:  # by meaning, as `guess` recorded them when the line changed
-            if (page, cid) in changed and kind.get(i) == "track" and i not in out \
-                    and status[i] not in ("done", "dropped"):
+            if (
+                (page, cid) in changed
+                and kind.get(i) == "track"
+                and i not in out
+                and status[i] not in ("done", "dropped")
+            ):
                 out[i] = (f"me/{page} changed", "")
     return out
 
@@ -352,6 +425,7 @@ _CHAT_WORD = re.compile(r"[^\W_]+(?:[\u0900-\u0dff\u200c\u200d]+[^\W_]*)*")
 
 class Line(NamedTuple):
     """One sentence of a chat page: `at` (day, time) of its turn, `norm` its words casefolded."""
+
     pid: str
     at: tuple[str, str]
     text: str
@@ -366,6 +440,7 @@ class Line(NamedTuple):
 class Change(NamedTuple):
     """`new` changes `old`: `gone` the dates `old` gave that `new` does not (date pair) or
     `names` the names (name pair); `keys`, `grams` the subject they share."""
+
     old: Line
     new: Line
     gone: tuple
@@ -378,14 +453,23 @@ class Change(NamedTuple):
 def _stop_skels() -> frozenset:
     """Skeletons of the function words and update words: never a subject word."""
     from keepfold import implicit, translit
-    return frozenset(translit.skeleton(w) for w in (
-        *_STOP, *implicit.UPDATE_WORDS, *implicit.UPDATE_POSTPONE, *implicit.UPDATE_SCRIPT))
+
+    return frozenset(
+        translit.skeleton(w)
+        for w in (
+            *_STOP,
+            *implicit.UPDATE_WORDS,
+            *implicit.UPDATE_POSTPONE,
+            *implicit.UPDATE_SCRIPT,
+        )
+    )
 
 
 def _grams(rest: str) -> frozenset:
     """The Han bigrams of a line's text (its values cut out) less the function strings."""
     from keepfold import implicit
     from keepfold.textnorm import HAN_RE, han_bigrams, han_fold
+
     out: set[str] = set()
     for run in HAN_RE.findall(implicit._HAN_STOP.sub(" ", rest)):
         run = han_fold(run)
@@ -397,6 +481,7 @@ def _grams(rest: str) -> frozenset:
 def _subject(text: str) -> tuple[frozenset, frozenset]:
     """(sound keys of the subject words, Han bigrams): what two lines share to be on one subject."""
     from keepfold import implicit
+
     keys = frozenset(k for k in implicit.subject(text)[0] if not k & _stop_skels())
     return keys, _grams(implicit.values(text)[1])
 
@@ -404,9 +489,14 @@ def _subject(text: str) -> tuple[frozenset, frozenset]:
 @functools.lru_cache(maxsize=1 << 16)
 def _facts(text: str) -> tuple:
     from keepfold import implicit
-    return (" ".join(_CHAT_WORD.findall(text.casefold())),
-            tuple(v for v in implicit.values(text)[0] if v.kind == "date"), frozenset(names(text)),
-            *_subject(text), implicit.is_update(text))
+
+    return (
+        " ".join(_CHAT_WORD.findall(text.casefold())),
+        tuple(v for v in implicit.values(text)[0] if v.kind == "date"),
+        frozenset(names(text)),
+        *_subject(text),
+        implicit.is_update(text),
+    )
 
 
 _PLAIN = re.compile(r"[A-Z][A-Za-z]")
@@ -429,9 +519,11 @@ def chat_lines(pages, stop: threading.Event | None = None) -> list[Line]:
     any iterable of (id, body): a lazy store streams them), oldest first (a page's own order for
     one turn)."""
     from keepfold import origin, reldates
+
     out: list[Line] = []
-    for pid, body in ((i, n.get("body") or "") for i, n in pages.items()) \
-            if hasattr(pages, "items") else pages:
+    for pid, body in (
+        ((i, n.get("body") or "") for i, n in pages.items()) if hasattr(pages, "items") else pages
+    ):
         if stop is not None and stop.is_set():
             raise Stopped
         if "**Me:**" not in body:
@@ -439,13 +531,22 @@ def chat_lines(pages, stop: threading.Event | None = None) -> list[Line]:
         marks = list(reldates._TURN.finditer(body))
         for i, m in enumerate(marks):
             end = marks[i + 1].start() if i + 1 < len(marks) else len(body)
-            for turn in origin.me_turns(body[m.end():end]):
+            for turn in origin.me_turns(body[m.end() : end]):
                 for sent in _SENT.split(turn.removeprefix("**Me:**")):
                     sent = sent.strip()
                     if sent and not sent.endswith(("?", "？")) and len(sent) <= MAX_SENTENCE:
-                        facts = ((" ".join(_CHAT_WORD.findall(sent.casefold())), (), frozenset(),
-                                  frozenset(), frozenset(), False) if _plain(sent)
-                                 else _facts(sent))
+                        facts = (
+                            (
+                                " ".join(_CHAT_WORD.findall(sent.casefold())),
+                                (),
+                                frozenset(),
+                                frozenset(),
+                                frozenset(),
+                                False,
+                            )
+                            if _plain(sent)
+                            else _facts(sent)
+                        )
                         out.append(Line(pid, (m[1], m[2]), sent, *facts))
     return sorted(out, key=lambda x: x.at)  # stable: a page's own order stays for one turn
 
@@ -456,6 +557,7 @@ def _terms(keys, grams=()):
     alike at the start of longer ones: implicit._near, so പരീക്ഷ meets പരീക്ഷയ്ക്ക്) exactly when
     they share a term."""
     from keepfold import implicit
+
     for k in keys:
         for x in k:
             yield x
@@ -489,6 +591,7 @@ def _real(text: str, found: set[str]) -> set[str]:
 
 def _name_keys(found: set[str]) -> frozenset:
     from keepfold import implicit
+
     return frozenset(k for n in found for w in n.split() if (k := implicit._key(w)))
 
 
@@ -503,6 +606,7 @@ def _enough(ks, gs, okeys, ograms, nkeys, ngrams) -> bool:
 def _pair(o: Line, n: Line) -> Change | None:
     """`n` changes `o` (the date branch when `n` holds dates, else the name branch), or None."""
     from keepfold import implicit
+
     if n.dates:
         gone = tuple(d for d in o.dates if not any(implicit._same_key(d, x) for x in n.dates))
         if not gone:
@@ -561,8 +665,9 @@ class _Index:
 
         def unit(terms) -> Iterator[int]:  # one word or bigram: its lines, latest first
             lists = [lst for t in terms if (lst := pool.get(t))]
-            down = (map(lst.__getitem__, range(bisect_left(lst, before) - 1, -1, -1))
-                    for lst in lists)
+            down = (
+                map(lst.__getitem__, range(bisect_left(lst, before) - 1, -1, -1)) for lst in lists
+            )
             return (i for i, _ in groupby(heapq.merge(*down, reverse=True)))
 
         units = [unit(set(_terms((k,), ()))) for k in n.keys]
@@ -593,7 +698,7 @@ class _Index:
                 for i, x in enumerate(self.lines):
                     for h in _HAN.findall(x.text):
                         for k in range(len(h) - 1):
-                            self._hans[h[k:k + 2]].add(i)
+                            self._hans[h[k : k + 2]].add(i)
             return sorted(self._hans.get(name[:2], ()))
         if self._words is None:
             self._words = defaultdict(set)
@@ -608,6 +713,7 @@ def _reverted(c: Change, lines: list[Line], ix: _Index, ats: list) -> bool:
     """A later line on the change's subject (it shares a word or a Han bigram with the change line)
     says the old date or name again: the change was taken back."""
     from keepfold import implicit
+
     n, start = c.new, bisect_right(ats, c.new.at)  # the lines after the change are lines[start:]
 
     def back(r: Line) -> bool:
@@ -615,15 +721,19 @@ def _reverted(c: Change, lines: list[Line], ix: _Index, ats: list) -> bool:
 
     for g in c.gone:
         same = ix.on_day(g)
-        for i in same[bisect_left(same, start):]:
+        for i in same[bisect_left(same, start) :]:
             if any(implicit._same_key(g, x) for x in lines[i].dates) and back(lines[i]):
                 return True
-    return any(i >= start and _has(lines[i].text, nm) and back(lines[i])
-               for nm in c.names for i in ix.saying(nm))
+    return any(
+        i >= start and _has(lines[i].text, nm) and back(lines[i])
+        for nm in c.names
+        for i in ix.saying(nm)
+    )
 
 
-def chat_changes(lines: list[Line], ix: _Index | None = None,
-                 stop: threading.Event | None = None) -> list[Change]:
+def chat_changes(
+    lines: list[Line], ix: _Index | None = None, stop: threading.Event | None = None
+) -> list[Change]:
     """The (old line, change line) pairs of `lines` (`chat_lines`) that stand. A date pair needs
     the old line to share at least SHARE of the shorter subject's words, so a candidate is kept
     only while the count of the change line's words (and bigrams) it shares allows that."""
@@ -663,6 +773,7 @@ def chat_pages(notes, stop: threading.Event | None = None) -> dict[str, list[tup
     name (note text: inside the untrusted wrap only); the sentence is for the query gate (`meets`).
     {} when no line changes."""
     from keepfold import implicit
+
     lines = chat_lines(notes, stop)
     ix = _Index(lines)
     ats = [x.at for x in lines]
@@ -692,18 +803,21 @@ def chat_pages(notes, stop: threading.Event | None = None) -> dict[str, list[tup
             detail, key = c.gone[0].shown, (frozenset(c.keys), c.grams)
             for g in c.gone:  # rule A: the gone date again
                 same = ix.on_day(g)
-                for i in same[:bisect_left(same, before)]:
+                for i in same[: bisect_left(same, before)]:
                     if any(implicit._same_key(g, x) for x in lines[i].dates):
                         flag(i, c, detail)
             if key not in subject:  # rule B: any date line on the subject
                 subject[key] = [sorted(ix.sharing(*key, "dated")), 0, []]
             idx, seen, held = subject[key]
             cut = bisect_left(idx, before)
-            subject[key][1:] = [max(seen, cut), [i for i in held + idx[seen:cut]
-                                                 if not flag(i, c, detail)]]
+            subject[key][1:] = [
+                max(seen, cut),
+                [i for i in held + idx[seen:cut] if not flag(i, c, detail)],
+            ]
         for i in sorted({i for nm in c.names for i in ix.saying(nm) if i < before}):
             if (lines[i].pid, lines[i].text) not in done and (  # rule A: the dropped name again
-                    nm := shared(c.old.text, set(c.names), lines[i].text)):
+                nm := shared(c.old.text, set(c.names), lines[i].text)
+            ):
                 flag(i, c, nm)
     return out
 
@@ -749,8 +863,11 @@ class ChatFlags:
                 return self._flags
             sized = self._sized
         if sized[0] != key:  # a read while the fold runs does not count every page again
-            sized = self._sized = (key, sum(
-                1 for n in self.index._notes.values() if n["kind"] == "resource") > CHAT_SYNC_MAX)
+            sized = self._sized = (
+                key,
+                sum(1 for n in self.index._notes.values() if n["kind"] == "resource")
+                > CHAT_SYNC_MAX,
+            )
         big = sized[1]
         if not big:
             flags = self._fold(None)
@@ -760,8 +877,9 @@ class ChatFlags:
         with self._lock:
             if self._thread is None or not self._thread.is_alive():
                 self._stop = stop = threading.Event()
-                self._thread = threading.Thread(target=self._run, args=(key, stop),
-                                                name=self._name, daemon=True)
+                self._thread = threading.Thread(
+                    target=self._run, args=(key, stop), name=self._name, daemon=True
+                )
                 self._thread.start()
             return self._flags
 
@@ -801,9 +919,13 @@ class ChatFlags:
         except Exception:
             log.warning("chat flags failed", exc_info=True)
             return {}
-        log.debug("chat flags (%s): %d of %d chat pages, %.0f ms",
-                  "background" if stop is not None else "read", len(flags), chats,
-                  (time.perf_counter() - t) * 1000)
+        log.debug(
+            "chat flags (%s): %d of %d chat pages, %.0f ms",
+            "background" if stop is not None else "read",
+            len(flags),
+            chats,
+            (time.perf_counter() - t) * 1000,
+        )
         return flags
 
     def stop(self) -> None:

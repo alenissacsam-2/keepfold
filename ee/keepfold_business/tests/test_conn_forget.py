@@ -33,6 +33,7 @@ GONE_IID = "i-" + "0" * 26
 class Racy(Log):
     """Runs `hook` (once) when the sync asks upstream for `issue:1:1`'s text: a forget lands after
     the turn read its suppressions and before it stores the page."""
+
     hook = None
 
     def text(self, http, key):
@@ -66,8 +67,11 @@ class Team(World):
 
     def files_with(self, text, under=None):
         base = under or self.root / "connectors"
-        return [p.relative_to(base).as_posix() for p in sorted(base.rglob("*"))
-                if p.is_file() and text.encode() in p.read_bytes()]
+        return [
+            p.relative_to(base).as_posix()
+            for p in sorted(base.rglob("*"))
+            if p.is_file() and text.encode() in p.read_bytes()
+        ]
 
 
 @pytest.fixture
@@ -122,6 +126,7 @@ def test_a_forget_that_fails_after_its_suppression_is_finished_by_the_reconcile(
 
     def busy(self, iid):
         raise sqlite3.OperationalError("database is locked")
+
     with monkeypatch.context() as m:
         m.setattr(ConnStore, "forget", busy)
         with pytest.raises(sqlite3.OperationalError):
@@ -188,6 +193,7 @@ def test_a_root_backup_holds_no_connector_store(t, tmp_path):
 
 # ---- doctor and the reserved space ids -----------------------------------------------------------
 
+
 def rows(root):
     return rootmod._connectors(root)
 
@@ -198,8 +204,14 @@ def test_doctor_rows_follow_each_connector(team_root):
     assert rows(team_root) == [("PASS", f"Connector {CID}", "not synced yet", "")]
     t.clock = conn_kit.Clock(datetime.now(UTC).isoformat())  # doctor reads the real clock
     t.sync()
-    assert rows(team_root) == [("PASS", f"Connector {CID}", "2 items; scopes: 2 fresh, 0 stale "
-                                "(hidden), 0 waiting for their access list", "")]
+    assert rows(team_root) == [
+        (
+            "PASS",
+            f"Connector {CID}",
+            "2 items; scopes: 2 fresh, 0 stale (hidden), 0 waiting for their access list",
+            "",
+        )
+    ]
 
 
 def test_doctor_warns_on_a_stale_scope_and_a_sync_error(team_root):
@@ -222,6 +234,7 @@ def test_doctor_reports_an_unreadable_connector_and_goes_on(team_root, monkeypat
 
     def bad(cfg):
         raise ValueError("stale_after_minutes")
+
     monkeypatch.setattr(conn, "settings", bad)
     (row,) = rows(team_root)
     assert row[:3] == ("WARN", f"Connector {CID}", "cannot be read (ValueError)")
@@ -249,4 +262,3 @@ def test_a_reserved_space_id_fails_doctor_and_keeps_the_sync_off(t, monkeypatch)
     assert con == ("PASS", f"Connector {CID}", "not synced yet", "")
     assert t.sync() is None and not (t.root / "connectors").exists()
     assert conn_sync.sync_all(t.root, clock=t.clock, fetch=t.fetch) == {}
-

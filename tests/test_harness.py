@@ -22,9 +22,15 @@ def launch(root: Path, *args, crash: str | None = None) -> subprocess.CompletedP
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("KEEPFOLD_")}
     if crash:
         env["KEEPFOLD_E2E_CRASH"] = crash
-    return subprocess.run([sys.executable, "-I", str(LAUNCH), *args, "--vault", str(root)],
-                          env=env, capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", timeout=120)
+    return subprocess.run(
+        [sys.executable, "-I", str(LAUNCH), *args, "--vault", str(root)],
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=120,
+    )
 
 
 def events(root: Path) -> str:
@@ -56,12 +62,15 @@ def test_a_crash_point_fires_and_leaves_a_sound_vault(root_committed, spec, comm
     assert check(root_committed, since=start) == []
 
 
-@pytest.mark.parametrize("spec", [
-    "keepfold.vault:Vault._gone",  # a method renamed away
-    "keepfold.nowhere:main",  # a module moved
-    "keepfold.vault:Vault._drop#0",
-    "keepfold.vault:VaultError.code",  # set in __init__, not a function on the class
-])
+@pytest.mark.parametrize(
+    "spec",
+    [
+        "keepfold.vault:Vault._gone",  # a method renamed away
+        "keepfold.nowhere:main",  # a module moved
+        "keepfold.vault:Vault._drop#0",
+        "keepfold.vault:VaultError.code",  # set in __init__, not a function on the class
+    ],
+)
 def test_a_moved_point_fails_at_start(root_committed, spec):
     p = launch(root_committed, "log", "taught", "two-pointers", crash=spec)
     assert p.returncode == 1 and f"KEEPFOLD_E2E_CRASH={spec}" in p.stderr
@@ -70,8 +79,9 @@ def test_a_moved_point_fails_at_start(root_committed, spec):
 
 def test_a_point_never_reached_runs_to_the_end(root_committed):
     """What a harness sees when a refactor moved the call: exit 0, not 86."""
-    p = launch(root_committed, "log", "taught", "two-pointers",
-               crash="keepfold.events:EventLog._write#2")
+    p = launch(
+        root_committed, "log", "taught", "two-pointers", crash="keepfold.events:EventLog._write#2"
+    )
     assert p.returncode == 0 and "CRASHPOINT" not in p.stderr
     assert launch(root_committed, "log", "taught", "two-pointers").returncode == 0
 
@@ -91,9 +101,13 @@ def _events(root: Path, text: str) -> Path:
 def test_the_checker_passes_a_clean_vault(root_committed):
     _events(root_committed, LINE * 2)
     note = root_committed / "concepts" / "two-pointers.md"
-    receipts = [("concepts/two-pointers.md", sha256(note)),
-                (str(root_committed / "events/2026/11/s1.jsonl"),
-                 sha256(root_committed / "events/2026/11/s1.jsonl"))]
+    receipts = [
+        ("concepts/two-pointers.md", sha256(note)),
+        (
+            str(root_committed / "events/2026/11/s1.jsonl"),
+            sha256(root_committed / "events/2026/11/s1.jsonl"),
+        ),
+    ]
     start = time.time()
     (root_committed / "concepts" / ".arrays-basics.md.live.tmp").write_text("a writer's")
     assert check(root_committed, receipts, since=start - 1) == []  # a temp file from the run
@@ -135,8 +149,9 @@ def _replay_fails(root):
 
 
 @pytest.mark.slow  # two replays each
-@pytest.mark.parametrize("broken", [_torn, _garbled, _stray_tmp, _half_note, _missing,
-                                    _replay_fails])
+@pytest.mark.parametrize(
+    "broken", [_torn, _garbled, _stray_tmp, _half_note, _missing, _replay_fails]
+)
 def test_the_checker_fails_a_broken_vault(root_committed, broken):
     receipts, want = broken(root_committed)
     problems = check(root_committed, receipts, since=time.time())
@@ -150,7 +165,8 @@ def test_the_checker_fails_a_lock_a_live_process_holds(root_committed):
         time.sleep(0.5)  # its start time is before the lock's
         (root_committed / ".keepfold").mkdir(exist_ok=True)
         (root_committed / ".keepfold" / "lock").write_text(
-            f"{holder.pid} {time.time():.3f}000 {socket.gethostname()} 0", encoding="utf-8")
+            f"{holder.pid} {time.time():.3f}000 {socket.gethostname()} 0", encoding="utf-8"
+        )
         assert check(root_committed) == [".keepfold/lock: held by a live process"]
         holder.kill()
         holder.wait()

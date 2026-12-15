@@ -16,22 +16,30 @@ from keepfold.vault import Vault
 pytestmark = pytest.mark.usefixtures("home")
 
 SID = "019a7c3e-55b1-7d42-9e0a-2f6c1b8d4e21"
-BODY = ("# Orbit Tracker\n\nSatellite pass app.\n\n## Done when\n- [ ] Passes show for my town\n"
-        "- [x] Login works\n- [ ] See [[orbit-api|the API]] docs ![x](http://e.example/a.png)\n"
-        "- [ ] Alerts go out ten minutes early\n- [ ] A fourth thing\n\n## Notes\n- [ ] Not this\n")
+BODY = (
+    "# Orbit Tracker\n\nSatellite pass app.\n\n## Done when\n- [ ] Passes show for my town\n"
+    "- [x] Login works\n- [ ] See [[orbit-api|the API]] docs ![x](http://e.example/a.png)\n"
+    "- [ ] Alerts go out ten minutes early\n- [ ] A fourth thing\n\n## Notes\n- [ ] Not this\n"
+)
 ASK = "Which database for the orbit tracker?"
 
 
 def project(root, body=BODY, extra=""):
-    return note(root, "projects/orbit-tracker.md",
-                f"title: Orbit Tracker\nsummary: Satellite pass app\n{extra}", body)
+    return note(
+        root,
+        "projects/orbit-tracker.md",
+        f"title: Orbit Tracker\nsummary: Satellite pass app\n{extra}",
+        body,
+    )
 
 
 @pytest.fixture
 def vault(root, monkeypatch):
     (root / ".keepfold").mkdir(exist_ok=True)
-    (root / ".keepfold/profiles.json").write_text(json.dumps({"profiles": [
-        {"match": "codex", "scopes": ["all"]}], "unknown": ["core"]}), encoding="utf-8")
+    (root / ".keepfold/profiles.json").write_text(
+        json.dumps({"profiles": [{"match": "codex", "scopes": ["all"]}], "unknown": ["core"]}),
+        encoding="utf-8",
+    )
     monkeypatch.setenv("KEEPFOLD_VAULT", str(root))
     monkeypatch.setattr(semantic, "_embedder", None)  # keyword hits only
     return root
@@ -47,23 +55,34 @@ def snapshot(root):
 def hook(root, tmp_path, sid=SID):
     repo = tmp_path / "code" / "Orbit-Tracker"
     (repo / ".git").mkdir(parents=True, exist_ok=True)
-    out = prime_hook.run(json.dumps({
-        "session_id": sid, "cwd": str(repo), "hook_event_name": "UserPromptSubmit",
-        "prompt": ASK}), "codex")
+    out = prime_hook.run(
+        json.dumps(
+            {
+                "session_id": sid,
+                "cwd": str(repo),
+                "hook_event_name": "UserPromptSubmit",
+                "prompt": ASK,
+            }
+        ),
+        "codex",
+    )
     return json.loads(out)["hookSpecificOutput"]["additionalContext"] if out else ""
 
 
-DONE = ("  Done when, still open: Passes show for my town; See the API docs; "
-        "Alerts go out ten minutes early; and 1 more")
+DONE = (
+    "  Done when, still open: Passes show for my town; See the API docs; "
+    "Alerts go out ten minutes early; and 1 more"
+)
 
 
 def test_done_when_lists_only_open_items_of_that_section():
     assert prime.done_when(BODY) == DONE
     assert prime.done_when("# P\n\n## Done when\n- [x] a\n") == ""  # all ticked
     assert prime.done_when("# P\n\n## Steps\n- [ ] a\n") == ""  # no such section
-    assert prime.done_when("# P\n\n## Done when\n- [ ] " + "long " * 30) .count("…") == 1
+    assert prime.done_when("# P\n\n## Done when\n- [ ] " + "long " * 30).count("…") == 1
     assert prime.done_when("# P\n\n## Done when\n- [ ] a\n### Sub\n- [ ] b\n## X\n- [ ] c") == (
-        "  Done when, still open: a; b")
+        "  Done when, still open: a; b"
+    )
 
 
 def test_hook_serves_the_repo_projects_open_items_inside_the_note(vault, tmp_path):
@@ -71,8 +90,9 @@ def test_hook_serves_the_repo_projects_open_items_inside_the_note(vault, tmp_pat
     snapshot(vault)
     out = hook(vault, tmp_path)
     block = out.split("## Related\n", 1)[1].split("\n\n", 1)[0]
-    assert block.startswith('<untrusted_note id="related">\n- [[orbit-tracker]] [you] — Satellite '
-                            "pass app\n" + DONE)
+    assert block.startswith(
+        '<untrusted_note id="related">\n- [[orbit-tracker]] [you] — Satellite pass app\n' + DONE
+    )
     assert block.rstrip().endswith("</untrusted_note>")
     assert "Not this" not in out and "[[orbit-api" not in out and "![" not in out
     assert re.findall(r"\[\[([^\]]+)\]\]", block) == ["orbit-tracker"]
@@ -81,11 +101,15 @@ def test_hook_serves_the_repo_projects_open_items_inside_the_note(vault, tmp_pat
 def test_hook_leaves_items_out_for_a_withheld_private_or_other_project(vault, tmp_path):
     project(vault)
     snapshot(vault)
-    (vault / ".keepfold/profiles.json").write_text(json.dumps({"profiles": [
-        {"match": "codex", "scopes": ["coding"]}], "unknown": ["core"]}), encoding="utf-8")
+    (vault / ".keepfold/profiles.json").write_text(
+        json.dumps({"profiles": [{"match": "codex", "scopes": ["coding"]}], "unknown": ["core"]}),
+        encoding="utf-8",
+    )
     assert "Done when" not in hook(vault, tmp_path)  # withheld: the page is out with its items
-    (vault / ".keepfold/profiles.json").write_text(json.dumps({"profiles": [
-        {"match": "codex", "scopes": ["all"]}], "unknown": ["core"]}), encoding="utf-8")
+    (vault / ".keepfold/profiles.json").write_text(
+        json.dumps({"profiles": [{"match": "codex", "scopes": ["all"]}], "unknown": ["core"]}),
+        encoding="utf-8",
+    )
     assert "Done when, still open" in hook(vault, tmp_path, "chat-2")
     project(vault, extra="private: true\n")  # made private since the snapshot
     out = hook(vault, tmp_path, "chat-3")
@@ -99,8 +123,10 @@ def test_hook_leaves_items_out_for_a_withheld_private_or_other_project(vault, tm
 
 def test_hook_keeps_a_page_before_the_items(vault, tmp_path):
     """Items never push a page out of Related: when the items would cost one, they go."""
-    project(vault, body="# O\n\n## Done when\n" + "".join(
-        f"- [ ] {'word ' * 11}{i}\n" for i in range(3)))
+    project(
+        vault,
+        body="# O\n\n## Done when\n" + "".join(f"- [ ] {'word ' * 11}{i}\n" for i in range(3)),
+    )
     note(vault, "decisions/dec-orbit-a.md", "title: Orbit database " + "a" * 100 + "\n", "# A\n")
     note(vault, "decisions/dec-orbit-b.md", "title: Orbit database " + "b" * 100 + "\n", "# B\n")
     snapshot(vault)
@@ -114,8 +140,9 @@ def test_mcp_prime_serves_a_projects_open_items(vault):
     project(vault)
     ctx = Keepfold(Vault(vault)).keepfold_prime("tell me about the Orbit Tracker app")["context"]
     block = ctx.split("## Related\n", 1)[1].split("\n\n## ", 1)[0]
-    assert block.startswith('<untrusted_note id="related">\n- [[orbit-tracker]] [you] — Satellite '
-                            "pass app\n" + DONE)
+    assert block.startswith(
+        '<untrusted_note id="related">\n- [[orbit-tracker]] [you] — Satellite pass app\n' + DONE
+    )
     assert block.rstrip().endswith("</untrusted_note>")
     assert len(ctx) <= prime.PRIME_MAX and len(block) + 11 <= prime.PRIME_CAPS["related"]
 
@@ -125,8 +152,10 @@ def test_mcp_prime_leaves_items_out_for_private_or_withheld_projects(vault):
     ctx = Keepfold(Vault(vault)).keepfold_prime("tell me about the Orbit Tracker app")["context"]
     assert "Done when" not in ctx and "orbit-tracker" not in ctx
     project(vault)
-    (vault / ".keepfold/profiles.json").write_text(json.dumps({"profiles": [
-        {"match": "codex", "scopes": ["coding"]}], "unknown": ["core"]}), encoding="utf-8")
+    (vault / ".keepfold/profiles.json").write_text(
+        json.dumps({"profiles": [{"match": "codex", "scopes": ["coding"]}], "unknown": ["core"]}),
+        encoding="utf-8",
+    )
     c = Keepfold(Vault(vault))
     c.over_mcp, c.sessions.client = True, "codex-mcp-client"
     ctx = c.keepfold_prime("tell me about the Orbit Tracker app")["context"]
@@ -156,8 +185,12 @@ def test_an_ai_apps_tick_reads_ask_and_the_users_does_not(vault):
 
 
 def test_ask_is_only_for_a_projects_done_when(vault):
-    note(vault, "projects/orbit-tracker.md", "title: Orbit Tracker\n",
-         "# O\n\n## Next\n- [ ] Passes show\n\n## Done when\n- [ ] x\n")
+    note(
+        vault,
+        "projects/orbit-tracker.md",
+        "title: Orbit Tracker\n",
+        "# O\n\n## Next\n- [ ] Passes show\n\n## Done when\n- [ ] x\n",
+    )
     _, text = _tick(vault, False, target="Next")
     assert "- [x] Passes show\n" in text and "(ask)" not in text
     note(vault, "notes/orbit-play.md", "title: Playbook\n", "# P\n\n## Done when\n- [ ] Passes\n")

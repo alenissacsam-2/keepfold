@@ -1,6 +1,7 @@
 """R64 T2: the optional GPU pack, onnxruntime-gpu plus NVIDIA's CUDA 13 and cuDNN wheels, installed
 into its own folder under ~/.keepfold/gpu (never into Keepfold's env: the CPU wheel and the GPU
 wheel are the same module). Only `keepfold model download --gpu` calls `install`."""
+
 from __future__ import annotations
 
 import os
@@ -19,9 +20,11 @@ MARKER = ".complete"
 SEAL_TIMEOUT = 180
 
 # A one-node Identity model: a real session on it proves a provider loaded (the worker too).
-IDENTITY = (b'\x08\x08\x12\x00:7\n\x10\n\x01x\x12\x01y"\x08Identity\x12\x01gZ\x0f\n\x01x\x12\n'
-            b'\n\x08\x08\x01\x12\x04\n\x02\x08\x01b\x0f\n\x01y\x12\n\n\x08\x08\x01\x12\x04\n\x02'
-            b'\x08\x01B\x04\n\x00\x10\r')
+IDENTITY = (
+    b'\x08\x08\x12\x00:7\n\x10\n\x01x\x12\x01y"\x08Identity\x12\x01gZ\x0f\n\x01x\x12\n'
+    b"\n\x08\x08\x01\x12\x04\n\x02\x08\x01b\x0f\n\x01y\x12\n\n\x08\x08\x01\x12\x04\n\x02"
+    b"\x08\x01B\x04\n\x00\x10\r"
+)
 
 # A child that imports the pack the way the worker will: onnxruntime from the pack folder itself,
 # then `preload_dlls("")`, which loads the pack's own nvidia DLLs (the provider DLL is loaded with
@@ -75,14 +78,20 @@ def refusal(run=subprocess.run) -> str | None:
         return "The GPU pack needs the uv install of Keepfold; this app cannot run it."
     s = detect.state(run)
     if s["name"] is None:
-        return ("No NVIDIA graphics card was found (nvidia-smi did not answer), so there is "
-                "nothing to speed up.")
+        return (
+            "No NVIDIA graphics card was found (nvidia-smi did not answer), so there is "
+            "nothing to speed up."
+        )
     if not s["usable"]:
-        return (f"The NVIDIA driver is too old for the GPU pack ({s['why']}). Update the driver "
-                "from nvidia.com, then run this again.")
+        return (
+            f"The NVIDIA driver is too old for the GPU pack ({s['why']}). Update the driver "
+            "from nvidia.com, then run this again."
+        )
     if _uv()[0] is None:
-        return ("uv is not on PATH, so the GPU pack cannot be installed. Install uv, then run this "
-                "again.")
+        return (
+            "uv is not on PATH, so the GPU pack cannot be installed. Install uv, then run this "
+            "again."
+        )
     return None
 
 
@@ -99,8 +108,19 @@ def _env(d: Path | None, target: Path) -> dict[str, str]:
 
 
 def install_command(uv: str, target: Path, constraints: bool) -> list[str]:
-    cmd = [uv, "pip", "install", "--python", sys.executable, "--target", str(target), "--no-deps",
-           "--require-hashes", "-r", str(REQUIREMENTS)]
+    cmd = [
+        uv,
+        "pip",
+        "install",
+        "--python",
+        sys.executable,
+        "--target",
+        str(target),
+        "--no-deps",
+        "--require-hashes",
+        "-r",
+        str(REQUIREMENTS),
+    ]
     return cmd + ["-c", "constraints.txt"] if constraints else cmd
 
 
@@ -110,7 +130,7 @@ def install(say=print, run=subprocess.run) -> None:
     if installed():
         say("the GPU pack is already installed")
         return
-    if (why := refusal(run)):
+    if why := refusal(run):
         raise RuntimeError(why)
     uv, d = _uv()
     target = folder()
@@ -119,13 +139,25 @@ def install(say=print, run=subprocess.run) -> None:
     # the installer's pins, relative and run in `d`: uv splits a -c path on spaces (uv#22290)
     cwd = str(d) if constraints else None
     try:
-        say(f"installing onnxruntime {ort_version()} and NVIDIA's CUDA libraries "
-            "(about 1.2 GB) ...")
-        run(install_command(uv, target, constraints), check=True, env=_env(d, target), cwd=cwd,
-            creationflags=NO_WINDOW)
+        say(
+            f"installing onnxruntime {ort_version()} and NVIDIA's CUDA libraries (about 1.2 GB) ..."
+        )
+        run(
+            install_command(uv, target, constraints),
+            check=True,
+            env=_env(d, target),
+            cwd=cwd,
+            creationflags=NO_WINDOW,
+        )
         say("checking the pack ...")
-        got = run([sys.executable, "-c", SEAL, str(target)], capture_output=True, text=True,
-                  timeout=SEAL_TIMEOUT, env=_env(d, target), creationflags=NO_WINDOW)
+        got = run(
+            [sys.executable, "-c", SEAL, str(target)],
+            capture_output=True,
+            text=True,
+            timeout=SEAL_TIMEOUT,
+            env=_env(d, target),
+            creationflags=NO_WINDOW,
+        )
         if got.returncode:
             tail = (got.stderr or "").strip().splitlines()[-1:] or ["no reason given"]
             raise RuntimeError(f"the pack did not load ({tail[0][:200]})")

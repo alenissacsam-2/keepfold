@@ -113,10 +113,18 @@ def _page(tmp_path, url: str) -> dict:
     run = tmp_path / f"run-{len(list(tmp_path.glob('run-*')))}"
     run.mkdir()
     (run / "driver.cjs").write_text(DRIVER, encoding="utf-8")
-    (run / "cfg.json").write_text(json.dumps({"browser": BROWSER, "profile": str(run / "profile"),
-                                              "url": url}), encoding="utf-8")
-    r = subprocess.run([node, str(run / "driver.cjs"), str(run / "cfg.json")], capture_output=True,
-                       text=True, encoding="utf-8", env=BROWSER_ENV, timeout=300)
+    (run / "cfg.json").write_text(
+        json.dumps({"browser": BROWSER, "profile": str(run / "profile"), "url": url}),
+        encoding="utf-8",
+    )
+    r = subprocess.run(
+        [node, str(run / "driver.cjs"), str(run / "cfg.json")],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=BROWSER_ENV,
+        timeout=300,
+    )
     # node on Windows can abort while the browser's handles close, after the line was flushed
     crashed_on_exit = sys.platform == "win32" and "UV_HANDLE_CLOSING" in (r.stderr or "")
     assert r.returncode == 0 or crashed_on_exit, r.stderr or r.stdout[-2000:]
@@ -131,6 +139,7 @@ def welcome_seen(request) -> None:
     carries @pytest.mark.first_run (the guide's own tests, which also stub the route)."""
     if request.node.get_closest_marker("first_run") is None:
         from keepfold.app import desktop
+
         desktop._merge_app(lambda a: {**a, "welcome_done": True})
 
 
@@ -146,24 +155,37 @@ def live(root_committed, request):
 
 # ---- the files and the route (no browser) ----
 
+
 def test_the_build_is_fixed_names_plus_hashed_fonts_with_no_inline_code():
     assert sorted(p.name for p in WEB.iterdir()) == [
-        "capture-next.js", "capture.html", "dash.css", "dash.html", "dash.js", "fonts",
+        "capture-next.js",
+        "capture.html",
+        "dash.css",
+        "dash.html",
+        "dash.js",
+        "fonts",
         "index.html",
-        "next-shared.js", "next.css", "next.js"]
+        "next-shared.js",
+        "next.css",
+        "next.js",
+    ]
     fonts = sorted(p.name for p in (WEB / "fonts").iterdir())
     assert len(fonts) == 4
     assert all(re.fullmatch(r"(anek|mona)-[a-z-]+-[\w-]{8}\.woff2", n) for n in fonts)
     assert [n.split("-normal")[0] for n in fonts] == [
-        "anek-devanagari-devanagari-wght", "anek-malayalam-malayalam-wght",
-        "mona-sans-latin-ext-standard", "mona-sans-latin-standard"]
+        "anek-devanagari-devanagari-wght",
+        "anek-malayalam-malayalam-wght",
+        "mona-sans-latin-ext-standard",
+        "mona-sans-latin-standard",
+    ]
     css = (WEB / "next.css").read_text(encoding="utf-8")
     assert sorted(re.findall(r"url\(\./fonts/([^)]+)\)", css)) == fonts
     assert len(re.findall(r"url\(", css)) == 4  # no other url, no data: font
     html = (WEB / "index.html").read_text(encoding="utf-8")
     assert re.findall(r"<script\b[^>]*>", html) == [
         '<script type="application/json" id="strings">',  # G19: the language table, data not code
-        '<script type="module" crossorigin src="./next.js?t={{T}}">']
+        '<script type="module" crossorigin src="./next.js?t={{T}}">',
+    ]
     assert "<style" not in html and 'style="' not in html
     assert 'href="./next.css?t={{T}}"' in html
     # the three tokens /manage has, for the server to fill
@@ -241,12 +263,16 @@ def test_the_bundle_has_no_eval_and_no_url_that_could_be_fetched():
     # that is read), both to /api; capture.ts and dash/api.ts fetch from their own bundles
     assert len(re.findall(r"\bfetch\(", js)) == 3
     src = ROOT / "web" / "src"
-    named = [p.relative_to(src).as_posix() for p in sorted(src.rglob("*.ts*"))
-             if re.search(r"\bfetch\(", p.read_text(encoding="utf-8"))]
+    named = [
+        p.relative_to(src).as_posix()
+        for p in sorted(src.rglob("*.ts*"))
+        if re.search(r"\bfetch\(", p.read_text(encoding="utf-8"))
+    ]
     assert named == ["api.ts", "capture.ts", "chat/state.tsx", "dash/api.ts"]
 
 
 # ---- the page in a real browser ----
+
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
@@ -262,23 +288,30 @@ def test_the_page_mounts_under_the_app_csp_and_renders_the_status_field(tmp_path
     assert out["bg"] == "24px"  # the built CSS applied: next.css was loaded and allowed
     assert out["styleEls"] == 0
     # the tokens applied: field ground, a sheet in paper, ink text, Mona Sans first in the stack
-    assert (out["ground"], out["sheet"], out["ink"]) == ("rgb(221, 214, 201)", "rgb(246, 242, 234)",
-                                                          "rgb(20, 20, 20)")
+    assert (out["ground"], out["sheet"], out["ink"]) == (
+        "rgb(221, 214, 201)",
+        "rgb(246, 242, 234)",
+        "rgb(20, 20, 20)",
+    )
     assert out["family"].startswith('"Mona Sans"') and out["fontCheck"] is True
     # Latin is on screen, so only its file came, from this origin; Indic files wait for their script
     fonts = [u for u in out["urls"] if "/fonts/" in u]
     assert len(fonts) == 1 and "/fonts/mona-sans-latin-standard-normal-" in fonts[0], fonts
     assert "Mona Sans|loaded" in out["faces"] and "Anek Devanagari|loaded" not in out["faces"]
     # the key flow: kept in the tab, off the address bar, sent as the header
-    assert out["stored"] == live.token and out["href"] == f"http://127.0.0.1:{live.port}/manage#{expected}"
+    assert (
+        out["stored"] == live.token
+        and out["href"] == f"http://127.0.0.1:{live.port}/manage#{expected}"
+    )
     api = [h for u, h in out["headers"].items() if u.endswith("/api/status")]
     assert len(api) == 1
     heads = [{k.lower(): v for k, v in h.items()} for h in out["headers"].values()]
     keys = [h["x-keepfold-token"] for h in heads]
     assert keys and set(keys) == {live.token}  # every call carries the key
     # nothing was asked of any origin but this one
-    assert all(u.startswith(f"http://127.0.0.1:{live.port}/") or u.startswith("data:")
-               for u in out["urls"]), out["urls"]
+    assert all(
+        u.startswith(f"http://127.0.0.1:{live.port}/") or u.startswith("data:") for u in out["urls"]
+    ), out["urls"]
     assert not any("t=" in u and live.token in u for u in out["urls"] if "/api/" in u)
 
 
@@ -294,24 +327,34 @@ def test_a_wrong_key_shows_the_lost_its_key_banner(tmp_path, live):
 
 # ---- the committed build is the one the source makes ----
 
+
 def test_the_committed_build_is_not_stale():
     node = shutil.which("node")
     if node is None:
         pytest.skip("needs node (the web job in CI runs this check too)")
     if not (ROOT / "web" / "node_modules" / "vite").is_dir():
         pytest.skip("web/node_modules is absent: run `npm ci --ignore-scripts` in web/ first")
-    r = subprocess.run([node, "scripts/check.mjs"], cwd=ROOT / "web", capture_output=True,
-                       text=True, encoding="utf-8", timeout=300)
+    r = subprocess.run(
+        [node, "scripts/check.mjs"],
+        cwd=ROOT / "web",
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=300,
+    )
     assert r.returncode == 0, (r.stderr or r.stdout)[-1500:]
 
 
 def test_the_inlined_bundle_has_no_script_close_or_comment_open_and_still_parses(
-        tmp_path, monkeypatch):
+    tmp_path, monkeypatch
+):
     """The snapshot's inlining (dashboard._escape_script), on the dashboard's own build."""
     web = tmp_path / "web"
     shutil.copytree(dashboard.WEB, web)
-    evil = ('const a="</SCRIPT>", b=`</ScRiPt>`, c=/<!--|<\\/script>/u, d="</script>", e="<!--";\n'
-            'export default [a, b, c, d, e];\n')
+    evil = (
+        'const a="</SCRIPT>", b=`</ScRiPt>`, c=/<!--|<\\/script>/u, d="</script>", e="<!--";\n'
+        "export default [a, b, c, d, e];\n"
+    )
     (web / "dash.js").write_text(evil, encoding="utf-8")
     monkeypatch.setattr(dashboard, "WEB", web)
     html = dashboard.render_dash_snapshot({"pages": []})
@@ -341,4 +384,3 @@ def test_manage_passes_the_accessibility_harness_under_the_app_csp(tmp_path, liv
     url = f"http://127.0.0.1:{live.port}/manage?t={live.token}"
     report = check_a11y(url, tmp_path, ready_js=READY)
     assert report["problems"] == [], report["problems"]
-

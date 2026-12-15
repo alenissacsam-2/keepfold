@@ -44,10 +44,13 @@ def test_a_core_line_over_300_characters_is_refused(root, mode, dialog):
         return te.YES
 
     async def main():
-        async with Client(build_server(Vault(root)), mode=mode,
-                          elicitation_callback=answer if dialog else None) as c:
-            for args in ({**CORE, "text": "- " + "y" * 301},
-                         {**CORE, "op": "revise", "target": "c-aaaaa", "text": "z" * 301}):
+        async with Client(
+            build_server(Vault(root)), mode=mode, elicitation_callback=answer if dialog else None
+        ) as c:
+            for args in (
+                {**CORE, "text": "- " + "y" * 301},
+                {**CORE, "op": "revise", "target": "c-aaaaa", "text": "z" * 301},
+            ):
                 r = await c.call_tool("keepfold_patch", args)
                 assert not r.is_error, r.content
                 errors.append(r.structured_content)

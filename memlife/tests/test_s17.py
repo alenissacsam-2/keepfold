@@ -82,8 +82,11 @@ def strip_s17(w):
     sentences = []
     for q in w["questions"]:
         if q["stratum"] == "S17":
-            slot = next(s for s in w["slots"] if s["subject"] == "constraint" and
-                        s["value"] == q["required"][0])
+            slot = next(
+                s
+                for s in w["slots"]
+                if s["subject"] == "constraint" and s["value"] == q["required"][0]
+            )
             sentences.append((slot["session"], q["constraint_sentence"]))
     joiner = "" if w["form"] == "zh-hani" else " "
     for sid, sent in sentences:

@@ -19,13 +19,18 @@ CHANGED_BOUND_S = 0.2
 
 
 def test_a_big_vaults_needs_scan_runs_in_the_background_and_a_change_costs_one_page(
-        root, monkeypatch):
+    root, monkeypatch
+):
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
     for i, n in corpus(PAGES, False).items():
         note(root, f"resources/{i}.md", f"title: {n['title']}\nkind: resource\n", n["body"])
-    note(root, "resources/chat-latex.md", "title: Latex\nkind: resource\n",
-         "# Latex\n\nTimeline: · Source: Claude · Date: 2026-03-01 · My turns only\n\n"
-         f"### 2026-03-01 10:00\n**Me:** {LATEX}\n")
+    note(
+        root,
+        "resources/chat-latex.md",
+        "title: Latex\nkind: resource\n",
+        "# Latex\n\nTimeline: · Source: Claude · Date: 2026-03-01 · My turns only\n\n"
+        f"### 2026-03-01 10:00\n**Me:** {LATEX}\n",
+    )
     go, real, rescanned = threading.Event(), needs._page_rows, []
 
     def held(id, *a):
@@ -53,9 +58,13 @@ def test_a_big_vaults_needs_scan_runs_in_the_background_and_a_change_costs_one_p
     assert len(rescanned) >= PAGES
     # (a) one page changes: the next scan reads that page only, and quickly
     rescanned.clear()
-    note(root, "resources/chat-latex.md", "title: Latex\nkind: resource\n",
-         "# Latex\n\nTimeline: · Source: Claude · Date: 2026-03-01 · My turns only\n\n"
-         "### 2026-03-02 10:00\n**Me:** I am vegan.\n")
+    note(
+        root,
+        "resources/chat-latex.md",
+        "title: Latex\nkind: resource\n",
+        "# Latex\n\nTimeline: · Source: Claude · Date: 2026-03-01 · My turns only\n\n"
+        "### 2026-03-02 10:00\n**Me:** I am vegan.\n",
+    )
     k.index.refresh()
     took = time.perf_counter()
     needs.standing(k.index, "2026-12-15")

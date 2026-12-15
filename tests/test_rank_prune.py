@@ -38,15 +38,21 @@ def world(tmp_path_factory):
             link = f'related: ["[[p{i - 1}]]"]\n' if i % 5 else ""
             day = (today - timedelta(days=int(rng.integers(0, 400)))).isoformat()
             if i % 10 == 0:
-                note(root, f"journal/{day}-{i}.md", f"title: Journal {i}\ndate: {day}\n{link}",
-                     body)
+                note(
+                    root, f"journal/{day}-{i}.md", f"title: Journal {i}\ndate: {day}\n{link}", body
+                )
             elif i % 10 == 1:
-                note(root, f"resources/p{i}.md", f"title: Chat {i}\n{link}",
-                     TL.format(d=day) + body)
+                note(
+                    root, f"resources/p{i}.md", f"title: Chat {i}\n{link}", TL.format(d=day) + body
+                )
             elif i % 10 == 2:
                 st = "superseded" if i % 20 == 2 else "accepted"
-                note(root, f"decisions/p{i}.md",
-                     f"title: Dec {i}\nstatus: {st}\ndate: {day}\n{link}", body)
+                note(
+                    root,
+                    f"decisions/p{i}.md",
+                    f"title: Dec {i}\nstatus: {st}\ndate: {day}\n{link}",
+                    body,
+                )
             else:
                 note(root, f"notes/p{i}.md", f"title: Note {i}\n{link}", body)
         v = Vault(root)
@@ -54,8 +60,7 @@ def world(tmp_path_factory):
 
 
 def _run(ix, q, limit, hops, chats, quiet, keep):
-    return semantic.recall(ix, q, None, limit=limit, hops=hops, chats=chats, quiet=quiet,
-                           keep=keep)
+    return semantic.recall(ix, q, None, limit=limit, hops=hops, chats=chats, quiet=quiet, keep=keep)
 
 
 @pytest.mark.slow
@@ -67,8 +72,11 @@ def test_the_pruned_keyword_rank_is_the_full_pass(world, monkeypatch):
         q = " ".join(rng.sample(VOCAB, rng.choice([1, 2, 2, 3])))
         if n % 7 == 0:
             q = "what is the " + q + " now"  # is_current: the stronger recency
-        quiet = None if n % 3 == 0 else {i: rng.choice([0.0, 0.5, 1.5, 2.0])
-                                         for i in rng.sample(ids, 60)}
+        quiet = (
+            None
+            if n % 3 == 0
+            else {i: rng.choice([0.0, 0.5, 1.5, 2.0]) for i in rng.sample(ids, 60)}
+        )
         own = set(rng.sample(ids, rng.choice([0, 0, 2, 6])))
         m = rng.randrange(2, 5)
         keep = None if n % 4 else (lambda i, m=m: sum(map(ord, i)) % m != 0)

@@ -43,8 +43,9 @@ def _apart_every_point(p, rad, keys, keep, still=None, h=0.0, rounds=APART_ROUND
         dist = np.linalg.norm(d, axis=1)
         need = rad[lo] + rad[hi]
         if h:
-            need = np.where(still[lo] & still[hi] if still is not None else False, need,
-                            np.maximum(need, h))
+            need = np.where(
+                still[lo] & still[hi] if still is not None else False, need, np.maximum(need, h)
+            )
         need = need + 2e-5
         m = dist < need
         if not m.any():
@@ -53,8 +54,10 @@ def _apart_every_point(p, rad, keys, keep, still=None, h=0.0, rounds=APART_ROUND
         u = d / np.maximum(dist, 1e-12)[:, None]
         z = np.flatnonzero(dist < 1e-9)
         if len(z):
-            u[z] = _unit(np.array([_u(f"room:{keys[i]}", 3) for i in lo[z]])
-                         - np.array([_u(f"room:{keys[i]}", 3) for i in hi[z]]))
+            u[z] = _unit(
+                np.array([_u(f"room:{keys[i]}", 3) for i in lo[z]])
+                - np.array([_u(f"room:{keys[i]}", 3) for i in hi[z]])
+            )
         share = rad[hi] / np.maximum(rad[lo] + rad[hi], 1e-12)
         if still is not None:
             share = np.where(still[lo] == still[hi], share, still[hi].astype(float))
@@ -80,8 +83,14 @@ def _crowd(n, seed, tail, spread):
 
 
 @settings(max_examples=25, deadline=None)
-@given(st.integers(2, 400), st.integers(0, 10**6), st.floats(0, 12), st.floats(0.15, 1),
-       st.booleans(), st.sampled_from([0.0, 0.006, 0.02]))
+@given(
+    st.integers(2, 400),
+    st.integers(0, 10**6),
+    st.floats(0, 12),
+    st.floats(0.15, 1),
+    st.booleans(),
+    st.sampled_from([0.0, 0.006, 0.02]),
+)
 def test_apart_matches_the_every_point_search(n, seed, tail, spread, with_still, h):
     p, rad, keys, rng = _crowd(n, seed, tail, spread)
     still = rng.random(n) < 0.5 if with_still else None
@@ -151,7 +160,7 @@ def _ellipsoid_before(p, c, r):  # the code before R58 T8h, one part at a time
     rad = np.empty_like(q)
     rad[:, 0], rad[:, 1], rad[:, 2] = r[0], np.where(q[:, 1] >= 0, r[1], r[2]), r[3]
     k0 = np.linalg.norm(q / rad, axis=1)
-    k1 = np.linalg.norm(q / rad ** 2, axis=1)
+    k1 = np.linalg.norm(q / rad**2, axis=1)
     with np.errstate(divide="ignore", invalid="ignore"):
         return np.where(k1 > 1e-9, k0 * (k0 - 1) / k1, -min(r))
 
@@ -164,20 +173,29 @@ def test_volume_and_distance_kernels_give_the_floats_they_gave():
     p[:5] = brainmap.HEMI[0]  # a point at a centre: the k1 == 0 branch
     m = np.array([-1.0, 1.0, 1.0])
     (hc, hr), (tc, tr), (cc, cr) = brainmap.HEMI, brainmap.TEMPORAL, brainmap.CEREBELLUM
-    want = np.stack([_ellipsoid_before(p, np.multiply(hc, m), hr), _ellipsoid_before(p, hc, hr),
-                     _ellipsoid_before(p, np.multiply(tc, m), tr), _ellipsoid_before(p, tc, tr),
-                     _ellipsoid_before(p, cc, cr)], 1)
+    want = np.stack(
+        [
+            _ellipsoid_before(p, np.multiply(hc, m), hr),
+            _ellipsoid_before(p, hc, hr),
+            _ellipsoid_before(p, np.multiply(tc, m), tr),
+            _ellipsoid_before(p, tc, tr),
+            _ellipsoid_before(p, cc, cr),
+        ],
+        1,
+    )
     assert np.array_equal(brainmap._parts(p)[:, :5], want)
     a, b, r = *brainmap.STEM[:2], brainmap.STEM[2]
     a, ba = np.asarray(a), np.subtract(b, a)
     t = np.clip((p - a) @ ba / (ba @ ba), 0, 1)
-    assert np.array_equal(brainmap._capsule(p, *brainmap.STEM),
-                          np.linalg.norm(p - a - t[:, None] * ba, axis=1) - r)
+    assert np.array_equal(
+        brainmap._capsule(p, *brainmap.STEM), np.linalg.norm(p - a - t[:, None] * ba, axis=1) - r
+    )
     c, x = rng.random((40, 3)), rng.random((3, 90))
     assert np.array_equal(brainmap._near2(c, x), ((c[:, None] - x.T[None]) ** 2).sum(2))
 
 
 # ---- R58 T8i: the pushes of every region in one array --------------------------------------
+
 
 def _segments(seed, nseg, size, with_dup=True):
     """Several point sets one after another: (p, seg, off, w, h, q, per-set q), points on
@@ -189,7 +207,7 @@ def _segments(seed, nseg, size, with_dup=True):
         x = rng.random((n, 3)) * rng.choice([0.05, 0.4, 3.0])
         k = n // 4
         if with_dup and k:  # some points on the same spot
-            x[:k] = x[k:2 * k]
+            x[:k] = x[k : 2 * k]
         parts.append(x)
         sizes.append(n)
     off = np.r_[0, np.cumsum(sizes)]
@@ -211,14 +229,15 @@ def test_pairs_seg_is_the_pairs_of_each_set(seed, nseg, size, stable):
     assert np.array_equal(seg[a], seg[b]) and np.array_equal(d, p[a] - p[b])
     for j in range(nseg):
         s = seg[a] == j
-        pj = p[off[j]:off[j + 1]]
+        pj = p[off[j] : off[j + 1]]
         wa, wb, wd = _pairs(pj, h[j], qs[j].astype(np.int64), None, w[j], stable)
         ga, gb, gd = a[s] - off[j], b[s] - off[j], d[s]
         if stable:  # the same order: `_room` adds the pushes in it
             assert np.array_equal(ga, wa) and np.array_equal(gb, wb) and np.array_equal(gd, wd)
         else:
             assert sorted(zip(ga.tolist(), gb.tolist(), strict=True)) == sorted(
-                zip(wa.tolist(), wb.tolist(), strict=True))
+                zip(wa.tolist(), wb.tolist(), strict=True)
+            )
 
 
 def test_pairs_seg_takes_the_search_path_with_too_many_cells():
@@ -242,9 +261,15 @@ def test_pairs_seg_takes_the_search_path_with_too_many_cells():
 
 
 # the T8h `_apart` (before T8i), verbatim, one set of points at a time
-def _apart_t8h(p: np.ndarray, rad: np.ndarray, keys: list[str], keep,
-           still: np.ndarray | None = None, h: float = 0.0,
-           rounds: int = APART_ROUNDS) -> np.ndarray:
+def _apart_t8h(
+    p: np.ndarray,
+    rad: np.ndarray,
+    keys: list[str],
+    keep,
+    still: np.ndarray | None = None,
+    h: float = 0.0,
+    rounds: int = APART_ROUNDS,
+) -> np.ndarray:
     """`p` (N x 3) pushed until no two points are closer than the sum of their radii `rad`,
     and none closer than `h` to a point not `still` (plus 2e-5, so 5-decimal rounding keeps
     them apart): each of a pair moves its share of the overlap and APART_SLACK more, the other's
@@ -271,8 +296,9 @@ def _apart_t8h(p: np.ndarray, rad: np.ndarray, keys: list[str], keep,
     def close(a, b, d):  # the pairs of a search that may overlap (a hair loose; exact test below)
         need = rad[a] + rad[b]
         if h:
-            need = np.where(still[a] & still[b] if still is not None else False, need,
-                            np.maximum(need, h))
+            need = np.where(
+                still[a] & still[b] if still is not None else False, need, np.maximum(need, h)
+            )
         return (d * d).sum(1) < ((need + 2e-5) * (1 + 1e-9)) ** 2
 
     for _ in range(rounds):
@@ -284,16 +310,25 @@ def _apart_t8h(p: np.ndarray, rad: np.ndarray, keys: list[str], keep,
         for mem, hk in tiers:
             if moving[mem].any():  # a big in `ask`: every page near it
                 few = moving[mem].sum() <= 256
-                found.append(_pairs(p, hk, mem[moving[mem]], hashes,
-                                    max(h for _, h in tiers) if few else None, False))
+                found.append(
+                    _pairs(
+                        p,
+                        hk,
+                        mem[moving[mem]],
+                        hashes,
+                        max(h for _, h in tiers) if few else None,
+                        False,
+                    )
+                )
             rest = mem[~moving[mem]]
             if len(rest):  # a big that did not move: the pages in `ask` near it
                 s = np.concatenate([ask, rest])
                 x, y, d = _pairs(p[s], hk, np.arange(len(ask), len(s)), stable=False)
                 found.append((s[x], s[y], d))
         if moving[big].any():  # bigs next to bigs, out to twice the largest
-            x, y, d = _pairs(p[big], 2 * float(rad.max()) + 4e-5, np.flatnonzero(moving[big]),
-                             stable=False)
+            x, y, d = _pairs(
+                p[big], 2 * float(rad.max()) + 4e-5, np.flatnonzero(moving[big]), stable=False
+            )
             found.append((big[x], big[y], d))
         keep_pairs = [(x[m], y[m]) for x, y, d in found for m in [close(x, y, d)]]
         a, b = (np.concatenate(c) for c in zip(*keep_pairs, strict=True))
@@ -302,8 +337,9 @@ def _apart_t8h(p: np.ndarray, rad: np.ndarray, keys: list[str], keep,
         dist = np.linalg.norm(d, axis=1)
         need = rad[lo] + rad[hi]
         if h:
-            need = np.where(still[lo] & still[hi] if still is not None else False, need,
-                            np.maximum(need, h))
+            need = np.where(
+                still[lo] & still[hi] if still is not None else False, need, np.maximum(need, h)
+            )
         need = need + 2e-5
         m = dist < need
         if not m.any():
@@ -313,8 +349,10 @@ def _apart_t8h(p: np.ndarray, rad: np.ndarray, keys: list[str], keep,
         u = d / np.maximum(dist, 1e-12)[:, None]
         z = np.flatnonzero(dist < 1e-9)
         if len(z):
-            u[z] = _unit(np.array([_u(f"room:{keys[i]}", 3) for i in lo[z]])
-                         - np.array([_u(f"room:{keys[i]}", 3) for i in hi[z]]))
+            u[z] = _unit(
+                np.array([_u(f"room:{keys[i]}", 3) for i in lo[z]])
+                - np.array([_u(f"room:{keys[i]}", 3) for i in hi[z]])
+            )
         share = rad[hi] / np.maximum(rad[lo] + rad[hi], 1e-12)
         if still is not None:  # a still point stays put off a moving one
             share = np.where(still[lo] == still[hi], share, still[hi].astype(float))
@@ -327,7 +365,6 @@ def _apart_t8h(p: np.ndarray, rad: np.ndarray, keys: list[str], keep,
     return p
 
 
-
 def _sets(seed, nseg, size, with_still):
     """The points of `nseg` crowds one after another (sizes 2 to `size`, tails 0 to 12 so the tier
     sets differ, one already apart, one with every point on one spot), their `rad`, `keys`,
@@ -336,8 +373,12 @@ def _sets(seed, nseg, size, with_still):
     ps, rads, sizes = [], [], []
     for j in range(nseg):
         n = int(rng.integers(2, size + 1))
-        p, rad, _, g = _crowd(n, int(rng.integers(10**6)), float(rng.choice([0, 1, 4, 12])),
-                              float(rng.choice([0.15, 0.5, 1.0])))
+        p, rad, _, g = _crowd(
+            n,
+            int(rng.integers(10**6)),
+            float(rng.choice([0, 1, 4, 12])),
+            float(rng.choice([0.15, 0.5, 1.0])),
+        )
         if j == 1:  # already apart: stops in round 1 (a grid of under 2^53 cells, where the
             # float cell keys of `_hashed` are exact: 100 apart with radii 1e-4 overflowed int64)
             p, rad = np.round(g.random((n, 3)) * 10, 5), rad * 1e-2
@@ -376,8 +417,14 @@ def test_apart_many_is_each_set_alone(seed, nseg, size, with_still):
             calls.append((pts.copy(), idx.copy()))
             return _keep(pts, idx)
 
-        want = _apart_t8h(p[lo:hi], rad[lo:hi], keys[lo:hi], keep_j,
-                          None if still is None else still[lo:hi], float(h[j]))
+        want = _apart_t8h(
+            p[lo:hi],
+            rad[lo:hi],
+            keys[lo:hi],
+            keep_j,
+            None if still is None else still[lo:hi],
+            float(h[j]),
+        )
         assert np.array_equal(got[lo:hi], want)
         mine = [(pts[seg[idx] == j], idx[seg[idx] == j] - lo) for pts, idx in got_calls]
         mine = [c for c in mine if len(c[1])]
@@ -400,12 +447,17 @@ def test_batches_of_rows_give_the_rows_of_their_parts():
     # `_field` of a batch and of a part may differ in the last bits (SIMD tails; macOS CI did),
     # so `settle` reads it through `_field_in`, whose edge decisions are each part's own
     f_parts = np.concatenate(
-        [brainmap._field(p[a:b]) for a, b in zip(cuts[:-1], cuts[1:], strict=True)])
+        [brainmap._field(p[a:b]) for a, b in zip(cuts[:-1], cuts[1:], strict=True)]
+    )
     assert np.allclose(brainmap._field(p), f_parts, rtol=0, atol=1e-12)
     edge = -brainmap.MARGIN / 2
     assert np.array_equal(brainmap._field_in(p, cuts) > edge, f_parts > edge)
-    assert np.array_equal(np.linalg.norm(p, axis=1), np.concatenate(
-        [np.linalg.norm(p[a:b], axis=1) for a, b in zip(cuts[:-1], cuts[1:], strict=True)]))
+    assert np.array_equal(
+        np.linalg.norm(p, axis=1),
+        np.concatenate(
+            [np.linalg.norm(p[a:b], axis=1) for a, b in zip(cuts[:-1], cuts[1:], strict=True)]
+        ),
+    )
 
 
 def test_a_row_on_the_edge_of_the_margin_is_decided_by_its_own_batch(monkeypatch):
@@ -425,9 +477,16 @@ def test_a_row_on_the_edge_of_the_margin_is_decided_by_its_own_batch(monkeypatch
 
 
 # the T8h `_room` (before T8i), verbatim, one set of points at a time
-def _room_t8h(p: np.ndarray, move, h: float, keys: list[str], keep,
-          rounds: int = ROOM_ROUNDS, group: np.ndarray | None = None,
-          gap: float = 1.0) -> np.ndarray:
+def _room_t8h(
+    p: np.ndarray,
+    move,
+    h: float,
+    keys: list[str],
+    keep,
+    rounds: int = ROOM_ROUNDS,
+    group: np.ndarray | None = None,
+    gap: float = 1.0,
+) -> np.ndarray:
     """`p` (N x 3) with the points `move` pushed until none is within `h` of another: off a
     fixed point by the whole overlap, off another moving point by half (it moves the other
     half); a zero distance takes a direction seeded by both page ids (`keys`). After each round
@@ -445,8 +504,7 @@ def _room_t8h(p: np.ndarray, move, h: float, keys: list[str], keep,
             a, b, d = _pairs(p, h, ask)  # a new overlap has a point pushed last round in it
         else:
             a, b, d = _pairs(p, max(gap, 1) * h, ask)
-            need = np.where((group[a] >= 0) & (group[b] >= 0) & (group[a] != group[b]),
-                            gap * h, h)
+            need = np.where((group[a] >= 0) & (group[b] >= 0) & (group[a] != group[b]), gap * h, h)
             m = (d * d).sum(1) < need * need
             a, b, d, need = a[m], b[m], d[m], need[m]
         if not len(a):
@@ -461,8 +519,10 @@ def _room_t8h(p: np.ndarray, move, h: float, keys: list[str], keep,
         u = d / np.maximum(dist, 1e-12)[:, None]
         z = np.flatnonzero(dist < 1e-9)
         if len(z):
-            u[z] = _unit(np.array([_u(f"room:{keys[i]}", 3) for i in a[z]])
-                         - np.array([_u(f"room:{keys[i]}", 3) for i in b[z]]))
+            u[z] = _unit(
+                np.array([_u(f"room:{keys[i]}", 3) for i in a[z]])
+                - np.array([_u(f"room:{keys[i]}", 3) for i in b[z]])
+            )
         dp = np.zeros_like(p)
         np.add.at(dp, a, ((need - dist) * np.where(moving[b], 0.5, 1.0))[:, None] * u)
         ask = np.unique(a)
@@ -483,7 +543,7 @@ def test_room_many_is_each_set_alone(seed, nseg, size, gap):
     seg = np.repeat(np.arange(nseg), sizes)
     p = np.round(rng.random((n, 3)) * rng.choice([0.2, 0.5, 1.0], nseg)[seg][:, None], 5)
     if n > 3:
-        p[: n // 5] = p[n // 5: 2 * (n // 5)]  # points on the same spot
+        p[: n // 5] = p[n // 5 : 2 * (n // 5)]  # points on the same spot
     h = rng.choice([0.01, 0.04, 0.1], nseg)
     grouped = rng.random(nseg) < 0.5
     label = np.where(grouped[seg], rng.integers(-1, 3, n), -1)
@@ -495,8 +555,18 @@ def test_room_many_is_each_set_alone(seed, nseg, size, gap):
         calls.append((pts.copy(), idx.copy()))
         return _keep(pts, idx)
 
-    got = brainmap._room_many(p, off, np.concatenate([off[j] + moves[j] for j in range(nseg)]),
-                              h, keys, keep, 10, label if grouped.any() else None, grouped, gap)
+    got = brainmap._room_many(
+        p,
+        off,
+        np.concatenate([off[j] + moves[j] for j in range(nseg)]),
+        h,
+        keys,
+        keep,
+        10,
+        label if grouped.any() else None,
+        grouped,
+        gap,
+    )
     for j in range(nseg):
         lo, hi = off[j], off[j + 1]
         mine = []
@@ -505,18 +575,45 @@ def test_room_many_is_each_set_alone(seed, nseg, size, gap):
             mine.append((pts.copy(), idx.copy()))
             return _keep(pts, idx)
 
-        want = _room_t8h(p[lo:hi], moves[j], float(h[j]), keys[lo:hi], keep_j, 10,
-                         label[lo:hi] if grouped[j] else None, gap)
+        want = _room_t8h(
+            p[lo:hi],
+            moves[j],
+            float(h[j]),
+            keys[lo:hi],
+            keep_j,
+            10,
+            label[lo:hi] if grouped[j] else None,
+            gap,
+        )
         assert np.array_equal(got[lo:hi], want)
         part = [(pts[seg[idx] == j], idx[seg[idx] == j] - lo) for pts, idx in calls]
         part = [c for c in part if len(c[1])]
         assert len(part) == len(mine)
         for (gp, gi), (wp, wi) in zip(part, mine, strict=True):
             assert np.array_equal(gi, wi) and np.array_equal(gp, wp)
-    one = brainmap._room(p[:off[1]], moves[0], float(h[0]), keys[:off[1]], _keep, 10,
-                         label[:off[1]] if grouped[0] else None, gap)
-    assert np.array_equal(one, _room_t8h(p[:off[1]], moves[0], float(h[0]), keys[:off[1]], _keep,
-                                         10, label[:off[1]] if grouped[0] else None, gap))
+    one = brainmap._room(
+        p[: off[1]],
+        moves[0],
+        float(h[0]),
+        keys[: off[1]],
+        _keep,
+        10,
+        label[: off[1]] if grouped[0] else None,
+        gap,
+    )
+    assert np.array_equal(
+        one,
+        _room_t8h(
+            p[: off[1]],
+            moves[0],
+            float(h[0]),
+            keys[: off[1]],
+            _keep,
+            10,
+            label[: off[1]] if grouped[0] else None,
+            gap,
+        ),
+    )
 
 
 # the T8h `_embed` (before T8i), verbatim, one lobe at a time
@@ -539,8 +636,9 @@ def _embed_t8h(v: np.ndarray, key: str) -> np.ndarray:
     w = np.maximum(sim.ravel(), 0)
     w = w / (w.max() or 1)
     ii = np.repeat(np.arange(n), NEG)
-    rng = np.random.default_rng(int.from_bytes(hashlib.blake2b(key.encode(), digest_size=8)
-                                               .digest(), "little"))
+    rng = np.random.default_rng(
+        int.from_bytes(hashlib.blake2b(key.encode(), digest_size=8).digest(), "little")
+    )
     # a column a coordinate (the sums are the ones `.sum(1)` took, in its order; a length-3
     # axis sums slowly)
     y = [np.ascontiguousarray(y[:, c]) for c in range(3)]
@@ -554,16 +652,21 @@ def _embed_t8h(v: np.ndarray, key: str) -> np.ndarray:
         diff = ii != jj
         for c in range(3):
             g = np.clip(f * d[c], -4, 4)
-            dy = (np.bincount(i, g, n) - np.bincount(j, g, n)
-                  + np.bincount(ii, np.clip(f2 * dn[c], -4, 4) * diff, n))
+            dy = (
+                np.bincount(i, g, n)
+                - np.bincount(j, g, n)
+                + np.bincount(ii, np.clip(f2 * dn[c], -4, 4) * diff, n)
+            )
             y[c] = y[c] + (1 - e / EPOCHS) * dy / nb.shape[1]
     return np.stack(y, 1)
 
 
 @settings(max_examples=15, deadline=None)
-@given(st.integers(0, 10**6),
-       st.lists(st.sampled_from([1, 3, 4, 5, 30, 60]), min_size=1, max_size=5),
-       st.sampled_from([np.float32, np.float64]))
+@given(
+    st.integers(0, 10**6),
+    st.lists(st.sampled_from([1, 3, 4, 5, 30, 60]), min_size=1, max_size=5),
+    st.sampled_from([np.float32, np.float64]),
+)
 def test_embed_many_is_each_lobe_alone(seed, sizes, dtype):
     """R58 T8i: the relaxation of several lobes in one array gives each lobe the 3-D map the T8h
     `_embed` gave it alone, bit for bit (lobes of under 4 pages, the Gram-matrix PCA and the

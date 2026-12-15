@@ -47,8 +47,11 @@ from keepfold.vault import VaultError
 FIX = Path(__file__).parent / "fixtures" / "gdrive"
 CID = "gd"
 DRV, OTHER = "0ASharedDrive01", "0AOtherDrive002"
-ACCOUNT = {"client_email": "keepfold@proj-1.iam.gserviceaccount.com", "key_id": "0123456789abcdef",
-           "admin": "Manager@Firm.Test"}
+ACCOUNT = {
+    "client_email": "keepfold@proj-1.iam.gserviceaccount.com",
+    "key_id": "0123456789abcdef",
+    "admin": "Manager@Firm.Test",
+}
 CFG = {**ACCOUNT, "drives": [DRV]}
 ADMIN = "manager@firm.test"
 T0 = "2026-12-10T12:00:00Z"
@@ -57,8 +60,15 @@ MIN = timedelta(minutes=1)
 HOSTS = {"oauth2.googleapis.com", "admin.googleapis.com", "www.googleapis.com"}
 
 # the files that become scopes (and the one whose export Drive refuses)
-MIRRORED = {"doc-budget", "doc-huge", "doc-plan", "docx-memo", "md-readme", "sheet-kpi",
-            "txt-notes"}
+MIRRORED = {
+    "doc-budget",
+    "doc-huge",
+    "doc-plan",
+    "docx-memo",
+    "md-readme",
+    "sheet-kpi",
+    "txt-notes",
+}
 STORED = MIRRORED - {"doc-huge"}  # doc-huge has a scope but no text: its export is refused
 
 
@@ -75,8 +85,9 @@ def raw_fx(name: str) -> bytes:
 
 
 def der(k) -> bytes:
-    return k.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
-                           serialization.NoEncryption())
+    return k.private_bytes(
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
 
 
 KEY = rsa.generate_private_key(65537, 2048)
@@ -85,8 +96,10 @@ SECRET, PUB = der(KEY), KEY.public_key()
 
 def docx(text: str, doctype: bool = False) -> bytes:
     head = '<!DOCTYPE d [<!ENTITY x "y">]>' if doctype else ""
-    body = (f'{head}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/'
-            f'main"><w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:body></w:document>')
+    body = (
+        f'{head}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/'
+        f'main"><w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:body></w:document>'
+    )
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("[Content_Types].xml", "<Types/>")
@@ -111,7 +124,8 @@ class FakeDrive:
         self.log: list[dict] = []
         # Drive refuses to export one big Doc (403 exportSizeLimitExceeded)
         self.force: dict[str, object] = {
-            "/drive/v3/files/doc-huge/export": (403, raw_fx("error_export_too_large"))}
+            "/drive/v3/files/doc-huge/export": (403, raw_fx("error_export_too_large"))
+        }
         self.page = 0
         self.list_fail_at: int | None = None  # the nth `files.list` call answers 500
         self.n_lists = 0
@@ -130,9 +144,18 @@ class FakeDrive:
         self.log.append(row)
 
     def add(self, fid: str, text: str | None = None, perms=(), **fields) -> None:
-        self.files[fid] = {"id": fid, "name": fid, "mimeType": "text/plain", "size": "10",
-                           "parents": [DRV], "driveId": DRV, "trashed": False,
-                           "createdTime": self._now(), "modifiedTime": self._now(), **fields}
+        self.files[fid] = {
+            "id": fid,
+            "name": fid,
+            "mimeType": "text/plain",
+            "size": "10",
+            "parents": [DRV],
+            "driveId": DRV,
+            "trashed": False,
+            "createdTime": self._now(),
+            "modifiedTime": self._now(),
+            **fields,
+        }
         self.perms[fid] = list(perms)
         if text is not None:
             self.content[fid] = text.encode()
@@ -158,8 +181,18 @@ class FakeDrive:
 
     # -- the wire
 
-    def __call__(self, url, *, hosts, method="GET", headers=None, body=None, max_bytes=0,
-                 zero_egress=True, private=None):
+    def __call__(
+        self,
+        url,
+        *,
+        hosts,
+        method="GET",
+        headers=None,
+        body=None,
+        max_bytes=0,
+        zero_egress=True,
+        private=None,
+    ):
         u = urlsplit(url)
         assert u.scheme == "https" and u.hostname in HOSTS and u.hostname in hosts, url
         q, hdr = dict(parse_qsl(u.query)), {k.lower(): v for k, v in (headers or {}).items()}
@@ -184,8 +217,13 @@ class FakeDrive:
         assert method == "POST"
         form = dict(parse_qsl(body.decode()))
         signed = form["assertion"]
-        claims = jwt.decode(signed, PUB, algorithms=["RS256"], audience=conn_google.TOKEN_URL,
-                            options={"verify_exp": False, "verify_iat": False})
+        claims = jwt.decode(
+            signed,
+            PUB,
+            algorithms=["RS256"],
+            audience=conn_google.TOKEN_URL,
+            options={"verify_exp": False, "verify_iat": False},
+        )
         out = dict(fx("token"))
         out["access_token"] += f"{len(self.issued) + 1:03d}"
         self.issued[out["access_token"]] = claims
@@ -198,7 +236,7 @@ class FakeDrive:
     def _paged(self, rows, key, q, extra=None):
         size = self.page or len(rows) or 1
         off = int(q.get("pageToken", 0))
-        out = {key: rows[off:off + size], **(extra or {})}
+        out = {key: rows[off : off + size], **(extra or {})}
         if off + size < len(rows):
             out["nextPageToken"] = str(off + size)
         return self._j(out)
@@ -249,7 +287,7 @@ class FakeDrive:
         if not tok.isdigit() or int(tok) > len(self.log):
             return 400, {}, raw_fx("error_bad_token")
         i, n = int(tok), int(q["pageSize"])
-        rows = self.log[i:i + n]
+        rows = self.log[i : i + n]
         if i + n < len(self.log):
             return self._j({"changes": rows, "nextPageToken": str(i + n)})
         return self._j({"changes": rows, "newStartPageToken": str(len(self.log))})
@@ -271,6 +309,7 @@ class FakeDrive:
 
 # ---- harness -------------------------------------------------------------------------------------
 
+
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):
     conn_google._TOKENS.clear()
@@ -280,9 +319,11 @@ def _clean(monkeypatch):
 
     def sleep(*a):  # a connector or the job never sleeps (the vault index may, elsewhere)
         import sys
+
         if sys._getframe(1).f_globals["__name__"].startswith("keepfold_business.conn"):
             raise AssertionError("sleep")
         real(*a)
+
     monkeypatch.setattr(time, "sleep", sleep)
     creds = conn_kit.use_fake_creds()
     yield creds
@@ -300,8 +341,9 @@ class Unit:
         self.clock = conn_kit.Clock(T0)
         self.fake = fake or FakeDrive(self.clock)
         monkeypatch.setattr(conn_google, "_utcnow", self.clock)
-        run = conn_sync._Run(None, CID, None, conn.settings({}), self.clock, lambda: 0.0, 20.0,
-                             set())
+        run = conn_sync._Run(
+            None, CID, None, conn.settings({}), self.clock, lambda: 0.0, 20.0, set()
+        )
         self.http = conn_sync._Http(run, make().hosts(), self.fake, True, lambda url: True)
         self.c = make(**over)
         self.http.auth = self.c.auth(SECRET, self.http)
@@ -336,21 +378,42 @@ def keys(changes, deleted=False):
 
 # ---- config and registration --------------------------------------------------------------------
 
+
 def test_config_is_cleaned_and_defaults():
     got = conn.check_config("gdrive", {**CFG, "drives": [DRV, OTHER, DRV]})
-    assert got == {"client_email": ACCOUNT["client_email"], "key_id": ACCOUNT["key_id"],
-                   "admin": ADMIN, "customer": "my_customer", "drives": sorted({DRV, OTHER}),
-                   "max_files": 5000}
+    assert got == {
+        "client_email": ACCOUNT["client_email"],
+        "key_id": ACCOUNT["key_id"],
+        "admin": ADMIN,
+        "customer": "my_customer",
+        "drives": sorted({DRV, OTHER}),
+        "max_files": 5000,
+    }
     assert conn.check_config("gdrive", {**CFG, "max_files": 7})["max_files"] == 7
     k = conn.find_kind("gdrive")
     assert k is not None and k.email_verified and not k.defaults
 
 
-@pytest.mark.parametrize("over", [
-    {"drives": []}, {"drives": "x"}, {"drives": [5]}, {"drives": ["short"]},
-    {"drives": ["has space in it"]}, {"drives": [f"0Adrive{i:05d}" for i in range(51)]},
-    {"max_files": 0}, {"max_files": 5001}, {"max_files": True}, {"max_files": "9"},
-    {"client_email": "x@gmail.com"}, {"admin": ""}, {"key_id": "bad"}, {"typo": 1}, {"host": "x"}])
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"drives": []},
+        {"drives": "x"},
+        {"drives": [5]},
+        {"drives": ["short"]},
+        {"drives": ["has space in it"]},
+        {"drives": [f"0Adrive{i:05d}" for i in range(51)]},
+        {"max_files": 0},
+        {"max_files": 5001},
+        {"max_files": True},
+        {"max_files": "9"},
+        {"client_email": "x@gmail.com"},
+        {"admin": ""},
+        {"key_id": "bad"},
+        {"typo": 1},
+        {"host": "x"},
+    ],
+)
 def test_config_refuses_every_bad_value(over):
     with pytest.raises(ValueError):
         conn.check_config("gdrive", {**CFG, **over})
@@ -368,6 +431,7 @@ def test_the_kind_names_its_three_hosts_and_nothing_else():
 
 # ---- scopes: which files are mirrored -----------------------------------------------------------
 
+
 def test_scopes_are_the_mirrorable_files_of_the_listed_drives_and_never_public(un):
     got = un.c.scopes(un.http)
     assert {s for s, _ in got} == {f"file:{f}" for f in MIRRORED} and not any(p for _, p in got)
@@ -375,8 +439,15 @@ def test_scopes_are_the_mirrorable_files_of_the_listed_drives_and_never_public(u
     # under a limited-access folder, and a file whose folder chain cannot be read
     assert all(not s.startswith("file:fold") for s, _ in got)
     assert {f for f in un.fake.files} - MIRRORED == {
-        "fold-open", "fold-limited", "pdf-spec", "txt-secret", "doc-orphan", "big-bin",
-        "doc-trashed", "doc-elsewhere"}
+        "fold-open",
+        "fold-limited",
+        "pdf-spec",
+        "txt-secret",
+        "doc-orphan",
+        "big-bin",
+        "doc-trashed",
+        "doc-elsewhere",
+    }
 
 
 def test_a_chain_gap_is_filled_by_files_get_and_a_missing_folder_hides_the_file(un):
@@ -411,14 +482,21 @@ def test_a_file_moved_under_a_limited_folder_or_a_folder_made_limited_leaves_the
     un.fake.files["doc-plan"]["parents"] = ["fold-open"]
     un.fake.files["fold-open"]["inheritedPermissionsDisabled"] = True
     got = {s for s, _ in un.fresh().scopes(un.http)}
-    assert got == {f"file:{f}" for f in ("doc-budget", "doc-huge", "docx-memo", "sheet-kpi",
-                                         "txt-notes")}  # doc-plan and md-readme sat under it
+    assert got == {
+        f"file:{f}" for f in ("doc-budget", "doc-huge", "docx-memo", "sheet-kpi", "txt-notes")
+    }  # doc-plan and md-readme sat under it
 
 
 def test_a_file_that_is_itself_limited_and_a_looping_chain_are_not_mirrored(un):
     un.fake.files["txt-notes"]["inheritedPermissionsDisabled"] = True
-    un.fake.files["fold-a"] = {"id": "fold-a", "name": "a", "mimeType": conn_gdrive.FOLDER,
-                               "parents": ["fold-b"], "driveId": DRV, "trashed": False}
+    un.fake.files["fold-a"] = {
+        "id": "fold-a",
+        "name": "a",
+        "mimeType": conn_gdrive.FOLDER,
+        "parents": ["fold-b"],
+        "driveId": DRV,
+        "trashed": False,
+    }
     un.fake.files["fold-b"] = {**un.fake.files["fold-a"], "id": "fold-b", "parents": ["fold-a"]}
     un.fake.add("in-loop", text="x", parents=["fold-a"])
     got = {s for s, _ in un.c.scopes(un.http)}
@@ -434,6 +512,7 @@ def test_keys_of_a_scope_is_its_own_key_while_the_file_is_listed(un):
 
 
 # ---- the ACL: every permission row of the plan's table ------------------------------------------
+
 
 def perm(typ, **kw):
     return {"id": "px", "type": typ, "role": "reader", **kw}
@@ -453,8 +532,10 @@ ROWS = [
     (perm("user"), set()),
     (perm("group", emailAddress="eng@firm.test"), {conn.principal(CID, "g", "g-eng")}),
     (perm("group", emailAddress="nobody@firm.test"), set()),
-    (perm("domain", domain="firm.test", allowFileDiscovery=True), {conn.principal(CID, "d",
-                                                                                  "firm.test")}),
+    (
+        perm("domain", domain="firm.test", allowFileDiscovery=True),
+        {conn.principal(CID, "d", "firm.test")},
+    ),
     (perm("domain", domain="firm.test", allowFileDiscovery=False), set()),  # link only
     (perm("domain", domain="firm.test"), set()),
     (perm("domain", domain="firm.test", allowFileDiscovery=True, view="published"), set()),
@@ -475,11 +556,14 @@ def test_each_permission_row_grants_what_the_plan_says(un, p, want):
 
 
 def test_a_real_file_unites_its_permissions_and_inheritance_is_not_special(un):
-    assert un.c.acl(un.http, "file:doc-plan", None).readers == {u("1001"),
-                                                               conn.principal(CID, "g", "g-eng")}
+    assert un.c.acl(un.http, "file:doc-plan", None).readers == {
+        u("1001"),
+        conn.principal(CID, "g", "g-eng"),
+    }
     assert un.c.acl(un.http, "file:txt-notes", None).readers == {u("1002")}  # nothing else grants
-    assert un.c.acl(un.http, "file:sheet-kpi", None).readers == {conn.principal(CID, "d",
-                                                                                 "firm.test")}
+    assert un.c.acl(un.http, "file:sheet-kpi", None).readers == {
+        conn.principal(CID, "d", "firm.test")
+    }
     assert un.c.acl(un.http, "file:doc-budget", None).readers == {u("1001")}  # case folded
 
 
@@ -515,14 +599,21 @@ def test_acl_of_a_file_gone_upstream_is_gone_for_the_framework(un):
 
 
 def test_members_and_identities_come_from_the_directory(un):
-    assert sorted(un.c.members(un.http)) == [("g-eng", "1002"), ("g-eng", "1004"),
-                                             ("g-plat", "1004")]
+    assert sorted(un.c.members(un.http)) == [
+        ("g-eng", "1002"),
+        ("g-eng", "1004"),
+        ("g-plat", "1004"),
+    ]
     got = un.c.identities(un.http)
-    assert got == [("1001", "email", "a@firm.test"), ("1002", "email", "b@firm.test"),
-                   ("1004", "email", "d@firm.test")]  # not c (suspended), not e (unverified)
+    assert got == [
+        ("1001", "email", "a@firm.test"),
+        ("1002", "email", "b@firm.test"),
+        ("1004", "email", "d@firm.test"),
+    ]  # not c (suspended), not e (unverified)
 
 
 # ---- rate limits and refusals -------------------------------------------------------------------
+
 
 def test_a_403_rate_limit_body_is_a_pause_and_a_real_403_is_a_refusal(un):
     un.fake.force["/drive/v3/files/doc-plan/permissions"] = (403, raw_fx("error_rate_limit"))
@@ -535,6 +626,7 @@ def test_a_403_rate_limit_body_is_a_pause_and_a_real_403_is_a_refusal(un):
 
 # ---- tokens --------------------------------------------------------------------------------------
 
+
 def test_every_token_is_read_only_for_the_delegated_manager(un):
     un.c.scopes(un.http)
     un.c.acl(un.http, "file:doc-plan", None)
@@ -543,13 +635,16 @@ def test_every_token_is_read_only_for_the_delegated_manager(un):
     assert un.fake.issued
     for claims in un.fake.issued.values():
         assert claims["sub"] == ADMIN and set(claims["scope"].split()) <= READ_SCOPES
-        assert not any(s.endswith(("drive", "drive.file", "gmail.settings.basic"))
-                       for s in claims["scope"].split())
+        assert not any(
+            s.endswith(("drive", "drive.file", "gmail.settings.basic"))
+            for s in claims["scope"].split()
+        )
     assert {m for _, m, _, _ in un.fake.calls} == {"GET", "POST"}
     assert all(m == "GET" for _, m, p, _ in un.fake.calls if p != "/token")
 
 
 # ---- changes: the first listing, the tail, deletions --------------------------------------------
+
 
 def test_the_first_sweep_lists_every_file_then_the_tail_sees_only_what_changed(un):
     first, cur = un.sweep()
@@ -598,9 +693,18 @@ def test_removed_trashed_moved_out_unsupported_and_newly_limited_files_are_delet
     un.fake.edit("docx-memo", inheritedPermissionsDisabled=True)  # limited itself
     un.fake.edit("fold-open", name="renamed")  # a folder change is a (harmless) deletion of nothing
     got, cur = un.sweep(cur)
-    assert keys(got, True) == {f"file:{f}" for f in (
-        "doc-budget", "doc-plan", "txt-notes", "sheet-kpi", "md-readme", "docx-memo",
-        "fold-open")} and not keys(got)
+    assert keys(got, True) == {
+        f"file:{f}"
+        for f in (
+            "doc-budget",
+            "doc-plan",
+            "txt-notes",
+            "sheet-kpi",
+            "md-readme",
+            "docx-memo",
+            "fold-open",
+        )
+    } and not keys(got)
 
 
 def test_a_new_file_in_a_new_folder_is_resolved_and_one_in_a_limited_folder_is_not(un):
@@ -622,9 +726,18 @@ def test_a_refused_page_token_starts_the_drive_over_from_a_new_listing(un):
     assert json.loads(cur)["d"][DRV].keys() == {"t"}
 
 
-@pytest.mark.parametrize("cursor", ["", "x", "[]", "{}", '{"p": "a", "d": []}',
-                                    '{"p": 7, "d": {"x": {"t": "1"}}}',
-                                    '{"d": {"0ASharedDrive01": {"i": "\\u0000"}}}'])
+@pytest.mark.parametrize(
+    "cursor",
+    [
+        "",
+        "x",
+        "[]",
+        "{}",
+        '{"p": "a", "d": []}',
+        '{"p": 7, "d": {"x": {"t": "1"}}}',
+        '{"d": {"0ASharedDrive01": {"i": "\\u0000"}}}',
+    ],
+)
 def test_a_damaged_cursor_only_restarts(un, cursor):
     got, _ = un.sweep(cursor)
     assert keys(got) == {f"file:{f}" for f in MIRRORED}
@@ -639,12 +752,14 @@ def test_two_drives_take_turns_and_each_has_its_own_token(monkeypatch):
 
 # ---- one item's text ----------------------------------------------------------------------------
 
+
 def test_text_by_type(un):
     t = un.c.text(un.http, "file:doc-plan")
     assert (t.key, t.scope, t.kind, t.title) == ("file:doc-plan",) * 2 + ("file", "Release plan")
     assert t.body == "Release plan corpus: ship the planword on Monday."  # the BOM is gone
     assert t.url == "https://docs.google.com/document/d/doc-plan/edit" and t.updated.startswith(
-        "2026-12-01T10:00:00")
+        "2026-12-01T10:00:00"
+    )
     assert "kpiword" in un.c.text(un.http, "file:sheet-kpi").body  # csv
     assert "notesword" in un.c.text(un.http, "file:txt-notes").body  # alt=media
     assert "readmeword" in un.c.text(un.http, "file:md-readme").body
@@ -660,10 +775,23 @@ def test_a_docx_with_a_doctype_or_corrupt_bytes_is_skipped(un):
     assert un.c.text(un.http, "file:docx-memo") is None
 
 
-@pytest.mark.parametrize("key", ["", "x", "file:", "file:pdf-spec", "file:big-bin",
-                                 "file:txt-secret", "file:doc-orphan", "file:doc-trashed",
-                                 "file:doc-elsewhere", "file:fold-open",
-                                 "file:doc-plan:extra", "file:../x"])
+@pytest.mark.parametrize(
+    "key",
+    [
+        "",
+        "x",
+        "file:",
+        "file:pdf-spec",
+        "file:big-bin",
+        "file:txt-secret",
+        "file:doc-orphan",
+        "file:doc-trashed",
+        "file:doc-elsewhere",
+        "file:fold-open",
+        "file:doc-plan:extra",
+        "file:../x",
+    ],
+)
 def test_text_of_an_unsupported_oversize_limited_or_missing_file_is_none(un, key):
     assert un.c.text(un.http, key) is None
 
@@ -700,6 +828,7 @@ def test_origin_is_member_only_for_a_last_editor_in_a_verified_domain(un):
 
 # ---- end to end through the sync job -------------------------------------------------------------
 
+
 class World:
     """`conn_sync.sync_all` with the fake Drive as `fetch`, a fake clock and a fake credential. The
     team has users a and b (the Directory's a@ and b@): identities map them by verified email."""
@@ -712,20 +841,24 @@ class World:
             fake_setup(self.fake)
         self.team = store or Store(root)
         if store is None:
-            self.uid = {"a": self.team.users_add("a@firm.test", "Alice", "member"),
-                        "b": self.team.users_add("b@firm.test", "Bob", "member")}
+            self.uid = {
+                "a": self.team.users_add("a@firm.test", "Alice", "member"),
+                "b": self.team.users_add("b@firm.test", "Bob", "member"),
+            }
         else:
-            self.uid = {"a": next(x["id"] for x in store.users_list() if x["email"] ==
-                                  "a@firm.test"),
-                        "b": next(x["id"] for x in store.users_list() if x["email"] ==
-                                  "b@firm.test")}
-        self.team.connectors_add(CID, "gdrive", conn.check_config("gdrive", {**CFG, **(cfg or {})}),
-                                 ["*"], "t")
+            self.uid = {
+                "a": next(x["id"] for x in store.users_list() if x["email"] == "a@firm.test"),
+                "b": next(x["id"] for x in store.users_list() if x["email"] == "b@firm.test"),
+            }
+        self.team.connectors_add(
+            CID, "gdrive", conn.check_config("gdrive", {**CFG, **(cfg or {})}), ["*"], "t"
+        )
         credstore.put(conn.cred_name(CID), SECRET)
 
     def sync(self):
-        return conn_sync.sync_all(self.root, clock=self.clock, rng=lambda: 1.0,
-                                  fetch=self.fake).get(CID)
+        return conn_sync.sync_all(
+            self.root, clock=self.clock, rng=lambda: 1.0, fetch=self.fake
+        ).get(CID)
 
     def advance(self, **kw):
         self.clock.advance(**kw)
@@ -743,10 +876,15 @@ class World:
     def visible(self, who):
         s = self.reader()
         try:
-            mine = conn_ids.caller_principals(self.team, CID, self.uid[who]) if who in self.uid \
+            mine = (
+                conn_ids.caller_principals(self.team, CID, self.uid[who])
+                if who in self.uid
                 else {"*"}
-            return {s.key_of(h["iid"]) for h in s.search(mine, "corpus",
-                                                         stale_after=timedelta(hours=1), limit=200)}
+            )
+            return {
+                s.key_of(h["iid"])
+                for h in s.search(mine, "corpus", stale_after=timedelta(hours=1), limit=200)
+            }
         finally:
             s.close()
 
@@ -777,6 +915,7 @@ def test_the_first_sync_shows_each_person_what_drive_shows_them_and_nothing_wide
 def test_a_group_grant_works_only_after_members_ran(team_root, monkeypatch):
     def no_members(f):
         f.force["/admin/directory/v1/groups/g-eng/members"] = (500, b"{}")
+
     w = World(team_root, monkeypatch, fake_setup=no_members)
     w.sync()
     assert "file:doc-plan" not in w.visible("b") and "file:txt-notes" in w.visible("b")
@@ -804,8 +943,7 @@ def test_a_group_grant_hides_when_the_closure_goes_stale(world):
 def test_a_person_removed_from_a_file_loses_it_at_the_next_acl_pass(world):
     world.sync()
     assert "file:txt-notes" in world.visible("b")
-    world.fake.perms["txt-notes"] = [p for p in world.fake.perms["txt-notes"]
-                                     if p["id"] != "p7"]
+    world.fake.perms["txt-notes"] = [p for p in world.fake.perms["txt-notes"] if p["id"] != "p7"]
     world.advance(minutes=11)  # one ACL pass; the file itself did not change
     world.sync()
     assert "file:txt-notes" not in world.visible("b")
@@ -844,8 +982,9 @@ def test_reconcile_deletes_the_item_of_a_scope_whose_file_is_no_longer_listed(wo
     world.sync()
     store = ConnStore.writer(world.root, CID, "gdrive", world.clock)
     try:
-        run = conn_sync._Run(world.root, CID, store, conn.settings({}), world.clock, time.monotonic,
-                             20.0, set())
+        run = conn_sync._Run(
+            world.root, CID, store, conn.settings({}), world.clock, time.monotonic, 20.0, set()
+        )
         run.http = conn_sync._Http(run, make().hosts(), world.fake, True, lambda url: True)
         c = make()
         run.http.auth = c.auth(SECRET, run.http)
@@ -945,9 +1084,14 @@ def test_no_secret_token_or_upstream_text_reaches_a_file_a_log_or_the_audit_chai
     world.fake.force.clear()
     world.advance(minutes=11)
     world.sync()
-    blobs = b"".join(p.read_bytes() for p in Path(world.root).rglob("*")
-                     if p.is_file() and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
-                     and "-wal" not in p.name and "-shm" not in p.name)
+    blobs = b"".join(
+        p.read_bytes()
+        for p in Path(world.root).rglob("*")
+        if p.is_file()
+        and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
+        and "-wal" not in p.name
+        and "-shm" not in p.name
+    )
     logs = caplog.text + repr(r) + repr(r2)
     for tok in world.fake.issued:
         assert tok not in logs and tok.encode() not in blobs
@@ -957,6 +1101,7 @@ def test_no_secret_token_or_upstream_text_reaches_a_file_a_log_or_the_audit_chai
 
 
 # ---- the member surfaces: find and read, as paired askers ---------------------------------------
+
 
 @pytest.fixture
 def gate(team_root, team_cfg, https_app, monkeypatch):
@@ -984,8 +1129,10 @@ def ref_of(world, key) -> str:
 
 def test_a_file_is_found_and_read_by_those_drive_lets_read_it_and_nobody_else(gate):
     w, world = gate
-    titles = {who: {h["title"] for h in run(w, who, federate.find, "budgetword")}
-              for who in ("a", "b", "admin")}
+    titles = {
+        who: {h["title"] for h in run(w, who, federate.find, "budgetword")}
+        for who in ("a", "b", "admin")
+    }
     assert titles["a"] == {"Budget"} and titles["b"] == set() == titles["admin"]
     ref = ref_of(world, "file:doc-budget")
     out = run(w, "a", federate.read, ref)

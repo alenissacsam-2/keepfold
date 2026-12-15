@@ -42,8 +42,9 @@ def pages(p):  # page 1 (the schema) fine, every other page overwritten: only qu
 
 
 @pytest.mark.parametrize("damage", [header, pages])
-def test_a_damaged_vector_store_is_moved_aside_and_recall_works_after(root, monkeypatch,
-                                                                       caplog, damage):
+def test_a_damaged_vector_store_is_moved_aside_and_recall_works_after(
+    root, monkeypatch, caplog, damage
+):
     semantic.vectors(index(root), FakeEmbed(), 4)
     db = root / semantic.CACHE
     for s in ("-wal", "-shm"):
@@ -95,6 +96,7 @@ def test_a_store_held_open_stays_whole_and_the_error_stands(root, monkeypatch, c
         if str(src).endswith("-wal"):
             raise VaultError("vault_locked", "held open")
         move(self, src, dst)
+
     monkeypatch.setattr(Vault, "move", stuck)
     with pytest.raises(VaultError):  # the store moved, its WAL stuck: the store comes back
         quarantine.move_aside(db)
@@ -115,6 +117,7 @@ def test_a_store_that_cannot_be_moved_is_tried_once_per_process(root, monkeypatc
     def stuck(self, src, dst):
         tries.append(src)
         raise VaultError("vault_locked", "held open")
+
     monkeypatch.setattr(Vault, "move", stuck)
     with caplog.at_level(logging.WARNING):
         for _ in range(3):  # recall still answers, by keyword and this call's embeddings
@@ -130,12 +133,16 @@ def test_a_store_that_cannot_be_moved_is_tried_once_per_process(root, monkeypatc
 def test_a_forget_deletes_the_damaged_copies_and_backup_leaves_them_out(root):
     from keepfold import backup
 
-    names = ["vectors.db.damaged-20261124T101500Z", "vectors.db.damaged-20261124T101500Z-wal",
-             "chat-import.sqlite.damaged-20261124T101501Z"]
+    names = [
+        "vectors.db.damaged-20261124T101500Z",
+        "vectors.db.damaged-20261124T101500Z-wal",
+        "chat-import.sqlite.damaged-20261124T101501Z",
+    ]
     (root / ".keepfold").mkdir(exist_ok=True)
     for n in names:
         (root / ".keepfold" / n).write_bytes(b"zqcanary rows")
     import zipfile
+
     with zipfile.ZipFile(backup.backup(root, root.parent / "zips")) as z:
         assert not [n for n in z.namelist() if ".damaged-" in n]
     receipt = forget.forget(Vault(root), "lc-167")

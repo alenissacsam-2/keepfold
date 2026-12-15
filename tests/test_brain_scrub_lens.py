@@ -59,8 +59,13 @@ def _node(tmp_path):
     if node is None:
         pytest.skip("needs node")
     (tmp_path / "h.cjs").write_text(HARNESS, encoding="utf-8")
-    r = subprocess.run([node, str(tmp_path / "h.cjs"), str(BRAIN_JS)], capture_output=True,
-                       text=True, encoding="utf-8", timeout=60)
+    r = subprocess.run(
+        [node, str(tmp_path / "h.cjs"), str(BRAIN_JS)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    )
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
 

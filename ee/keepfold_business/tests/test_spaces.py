@@ -34,6 +34,7 @@ def view(team, uid):
 
 # ---- making ----------------------------------------------------------------------------------
 
+
 def test_create_makes_a_marked_vault_without_me_pages(team):
     st = kit.store(team)
     p = spaces.create(team, st, "hr", "HR", by=kit.user(st))
@@ -98,12 +99,31 @@ def test_personal_and_space_roots_reject_path_tricks(team):
             spaces.space_root(team, bad)
 
 
-@pytest.mark.parametrize("ref,want", [
-    ("@hr/page-1", ("hr", "page-1")), ("@a.b/c-d", ("a.b", "c-d")), ("@x1/1", ("x1", "1")),
-    ("page-1", None), ("@hr", None), ("@hr/", None), ("@/x", None), ("@HR/x", None),
-    ("@hr/../x", None), ("@hr/a/b", None), ("@hr/a b", None), ("@hr/x\n", None),
-    (" @hr/x", None), ("concept:x", None), ("me/core", None), ("", None), (None, None),
-    (5, None), ("@hr/x^c-abcde", None), ("@@hr/x", None)])
+@pytest.mark.parametrize(
+    "ref,want",
+    [
+        ("@hr/page-1", ("hr", "page-1")),
+        ("@a.b/c-d", ("a.b", "c-d")),
+        ("@x1/1", ("x1", "1")),
+        ("page-1", None),
+        ("@hr", None),
+        ("@hr/", None),
+        ("@/x", None),
+        ("@HR/x", None),
+        ("@hr/../x", None),
+        ("@hr/a/b", None),
+        ("@hr/a b", None),
+        ("@hr/x\n", None),
+        (" @hr/x", None),
+        ("concept:x", None),
+        ("me/core", None),
+        ("", None),
+        (None, None),
+        (5, None),
+        ("@hr/x^c-abcde", None),
+        ("@@hr/x", None),
+    ],
+)
 def test_parse_ref(ref, want):
     assert spaces.parse_ref(ref) == want
 
@@ -132,6 +152,7 @@ def test_no_filter_means_no_shared_vault_answers(team, monkeypatch):
 
 # ---- removing --------------------------------------------------------------------------------
 
+
 def test_delete_compacts_the_stores_then_removes_the_folder(team, monkeypatch):
     st = kit.store(team)
     p = spaces.create(team, st, "hr", "HR", by="a")
@@ -142,8 +163,9 @@ def test_delete_compacts_the_stores_then_removes_the_folder(team, monkeypatch):
     con.close()
     seen = []
     real = forget._compact
-    monkeypatch.setattr(forget, "_compact", lambda f: (seen.append((f.name, p.exists())),
-                                                       real(f))[1])
+    monkeypatch.setattr(
+        forget, "_compact", lambda f: (seen.append((f.name, p.exists())), real(f))[1]
+    )
     spaces.delete(team, st, "hr", by="a")
     assert ("vectors.db", True) in seen  # compacted while the folder was still there
     assert not p.exists() and st.spaces_get("hr")["deleted_at"] is not None
@@ -176,6 +198,7 @@ def test_delete_drops_the_cached_index(team):
 
 
 # ---- Indexes ---------------------------------------------------------------------------------
+
 
 @pytest.fixture
 def hr(team):
@@ -234,7 +257,8 @@ def test_personal_index_is_the_owners_and_private_me_pages_stay_out(team):
     p = spaces.ensure_personal(team, u)
     plant(p, "mine", "Mine", "zebra quartz", "own")
     (p / "me" / "secret.md").write_text(
-        '---\nid: "me/secret"\ntitle: "Secret"\nprivate: true\n---\nzebra private\n', "utf-8")
+        '---\nid: "me/secret"\ntitle: "Secret"\nprivate: true\n---\nzebra private\n', "utf-8"
+    )
     with seams.acting_as(kit.caller(team, u)):
         index, lock = spaces.Indexes(team).get(view(team, u), spaces.PERSONAL)
         assert [h["id"] for h in index.find("zebra")] == ["mine"]
@@ -286,6 +310,7 @@ def test_team_parts_offers_the_snapshot_job(team, hr):
 
 class FakeEmbed:
     """Words on one axis mean the same; the core's tests do the same."""
+
     AXES = {"vehicle": 0, "automobile": 0, "car": 0, "recipe": 1, "kitchen": 1, "pasta": 1}
 
     def __init__(self):

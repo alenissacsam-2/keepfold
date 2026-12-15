@@ -93,7 +93,7 @@ def _no_real_embedder(monkeypatch):
     monkeypatch.setattr(
         semantic,
         "load_embedder",
-        lambda download=False: (real(download) if semantic._embedder is not None else None),
+        lambda download=False: real(download) if semantic._embedder is not None else None,
     )
     yield
     logwriter.flush()

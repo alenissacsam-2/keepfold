@@ -77,12 +77,15 @@ BOOT, SEED = 1000, 0
 
 # --- the variants -----------------------------------------------------------------------------
 
+
 def term_hits(index: Index, query: str, phon: bool) -> list[set[str]]:
     """The pages each term of `_cover` matches (the same terms, the same arms)."""
     if phon:
-        return [({i for i, _ in index.phon_match(p)} if p else set())
-                | (set(index.phw_match(w)) if w else set())
-                for p, w in semantic._phon_terms(index, query)]
+        return [
+            ({i for i, _ in index.phon_match(p)} if p else set())
+            | (set(index.phw_match(w)) if w else set())
+            for p, w in semantic._phon_terms(index, query)
+        ]
     return [set(index.fts_ids(t)) if t else set() for t in semantic._terms(query)]
 
 
@@ -134,8 +137,10 @@ def variant(name: str):
 
 # --- rows -------------------------------------------------------------------------------------
 
-def score_haystack(root: Path, pages: dict, now, items: list[dict], embed, model: str,
-                   done: set) -> list[dict]:
+
+def score_haystack(
+    root: Path, pages: dict, now, items: list[dict], embed, model: str, done: set
+) -> list[dict]:
     """Every item through every variant on the vault at `root`: {item fields, v: {variant:
     {got, n}}}, got the ranked session ids and n the hit count."""
     todo = [i for i in items if (i["id"], model) not in done]
@@ -167,46 +172,63 @@ def run(a, models_dir: Path, tmp: Path) -> None:
         out = a.out / f"lme-{model}-{k}of{n}.jsonl"
         probes = ab.probe_ids(qs)
         done = ab.done_keys(out)
-        for j, q in enumerate((qs[:a.limit] if a.limit else qs)[k - 1::n], 1):
+        for j, q in enumerate((qs[: a.limit] if a.limit else qs)[k - 1 :: n], 1):
             items = ab.lme_items(q, q["question_id"] in probes)
             if all((i["id"], model) in done for i in items):
                 continue
             t = time.perf_counter()
             root, pages, _ = lme.make_vault(tmp / "lme" / str(j), q)
-            rows = score_haystack(root, pages, lme.when(q["question_date"]), items, embed, model,
-                                  done)
+            rows = score_haystack(
+                root, pages, lme.when(q["question_date"]), items, embed, model, done
+            )
             ab.append(out, rows)
             done |= {(r["id"], r["mode"]) for r in rows}
             shutil.rmtree(tmp / "lme" / str(j), ignore_errors=True)
-            print(f"lme {j} {q['question_id']} {len(rows)} rows {time.perf_counter() - t:.1f} s",
-                  file=sys.stderr, flush=True)
+            print(
+                f"lme {j} {q['question_id']} {len(rows)} rows {time.perf_counter() - t:.1f} s",
+                file=sys.stderr,
+                flush=True,
+            )
     if "locomo" in a.run:
         out = a.out / f"locomo-{model}.jsonl"
         done = ab.done_keys(out)
         for j, conv in enumerate(json.loads(a.locomo.read_text("utf-8")), 1):
             hay = loc.haystack(conv)
             known = set(hay["haystack_session_ids"])
-            qas = conv["qa"][:a.limit] if a.limit else conv["qa"]
-            items = [{"id": f"{conv['sample_id']}#{i}", "dataset": "locomo", "kind": "q",
-                      "type": f"cat{qa.get('category')}", "abs": qa.get("category") == 5,
-                      "q": str(qa["question"]), "gold": loc.gold(conv, qa, known)}
-                     for i, qa in enumerate(qas)]
+            qas = conv["qa"][: a.limit] if a.limit else conv["qa"]
+            items = [
+                {
+                    "id": f"{conv['sample_id']}#{i}",
+                    "dataset": "locomo",
+                    "kind": "q",
+                    "type": f"cat{qa.get('category')}",
+                    "abs": qa.get("category") == 5,
+                    "q": str(qa["question"]),
+                    "gold": loc.gold(conv, qa, known),
+                }
+                for i, qa in enumerate(qas)
+            ]
             if all((i["id"], model) in done for i in items):
                 continue
             t = time.perf_counter()
             root, pages, _ = lme.make_vault(tmp / "locomo" / str(j), hay)
-            now = max(s[1] for s in loc.sessions_of(conv)).replace(hour=12, minute=0) \
-                + timedelta(days=1)
+            now = max(s[1] for s in loc.sessions_of(conv)).replace(hour=12, minute=0) + timedelta(
+                days=1
+            )
             rows = score_haystack(root, pages, now, items, embed, model, done)
             ab.append(out, rows)
             done |= {(r["id"], r["mode"]) for r in rows}
             shutil.rmtree(tmp / "locomo" / str(j), ignore_errors=True)
-            print(f"locomo {j} {conv['sample_id']} {len(rows)} rows "
-                  f"{time.perf_counter() - t:.1f} s", file=sys.stderr, flush=True)
+            print(
+                f"locomo {j} {conv['sample_id']} {len(rows)} rows {time.perf_counter() - t:.1f} s",
+                file=sys.stderr,
+                flush=True,
+            )
     print(f"done in {time.perf_counter() - t0:.0f} s", file=sys.stderr)
 
 
 # --- the report -------------------------------------------------------------------------------
+
 
 def held_out(qid: str) -> bool:
     """The split: the last hex digit of sha256(question id) is odd."""
@@ -219,8 +241,10 @@ def hay_id(row: dict) -> str:
 
 def load_rows(out: Path, model: str) -> tuple[list[dict], list[dict]]:
     lmes, locs, seen = [], [], set()  # an id twice (two runs on one file): the first row
-    for path, dst in ((sorted(out.glob(f"lme-{model}-*.jsonl")), lmes),
-                      ([out / f"locomo-{model}.jsonl"], locs)):
+    for path, dst in (
+        (sorted(out.glob(f"lme-{model}-*.jsonl")), lmes),
+        ([out / f"locomo-{model}.jsonl"], locs),
+    ):
         for p in path:
             if p.exists():
                 for line in p.read_text("utf-8").splitlines():
@@ -284,20 +308,32 @@ def metrics(rows: list[dict], name: str, boot: Boot) -> dict:
     una = [r for r in rows if r["kind"] == "q" and r["abs"]]
     off = [r for r in rows if r["kind"] == "probe" and r["probe_kind"] == "off"]
     pers = [r for r in rows if r["kind"] == "probe" and r["probe_kind"] == "pers"]
-    f = lambda k: (lambda r: hit_at(r, name, k))  # noqa: E731
-    return {"n_ans": len(ans), "R@1": boot.ci(ans, f(1)), "R@5": boot.ci(ans, f(5)),
-            "R@10": boot.ci(ans, f(10)), "zero": boot.ci(ans, lambda r: empty(r, name)),
-            "una_empty": boot.ci(una, lambda r: empty(r, name)), "n_una": len(una),
-            "off": boot.ci(off, lambda r: empty(r, name)),
-            "pers": boot.ci(pers, lambda r: empty(r, name))}
+    f = lambda k: lambda r: hit_at(r, name, k)  # noqa: E731
+    return {
+        "n_ans": len(ans),
+        "R@1": boot.ci(ans, f(1)),
+        "R@5": boot.ci(ans, f(5)),
+        "R@10": boot.ci(ans, f(10)),
+        "zero": boot.ci(ans, lambda r: empty(r, name)),
+        "una_empty": boot.ci(una, lambda r: empty(r, name)),
+        "n_una": len(una),
+        "off": boot.ci(off, lambda r: empty(r, name)),
+        "pers": boot.ci(pers, lambda r: empty(r, name)),
+    }
 
 
 def pick(dev: list[dict], boot: Boot, kind: str) -> str:
     """The t of B or D on dev: best answerable R@10, ties by R@1, then the higher t."""
     names = [f"{kind}{int(t * 100)}" for t in TS]
     ans = [r for r in dev if r["kind"] == "q" and not r["abs"]]
-    return max(names, key=lambda n: (round(boot.ci(ans, lambda r: hit_at(r, n, 10))[0], 9),
-                                     round(boot.ci(ans, lambda r: hit_at(r, n, 1))[0], 9), n))
+    return max(
+        names,
+        key=lambda n: (
+            round(boot.ci(ans, lambda r: hit_at(r, n, 10))[0], 9),
+            round(boot.ci(ans, lambda r: hit_at(r, n, 1))[0], 9),
+            n,
+        ),
+    )
 
 
 def report(out: Path, model: str, md: Path | None) -> str:
@@ -307,25 +343,39 @@ def report(out: Path, model: str, md: Path | None) -> str:
     dev = [r for r in lmes if not held_out(hay_id(r))]
     hold = [r for r in lmes if held_out(hay_id(r))]
     boot = Boot([hay_id(r) for r in lmes])
-    lines = [f"## {model}: LongMemEval-S, held-out split (odd), 95% bootstrap CIs, "
-             "1,000 resamples", ""]
+    lines = [
+        f"## {model}: LongMemEval-S, held-out split (odd), 95% bootstrap CIs, 1,000 resamples",
+        "",
+    ]
     chosen = {k: pick(dev, boot, k) for k in "BD"}
     n_dev = sum(r["kind"] == "q" and not r["abs"] for r in dev)
-    lines += [f"Dev picks (answerable R@10 on {n_dev} "
-              f"dev questions): B -> {chosen['B']}, D -> {chosen['D']}.", ""]
-    lines += ["| variant | R@1 | R@5 | R@10 | zero-hit | unans. empty | probe empty off "
-              "| probe empty pers |", "|---|---|---|---|---|---|---|---|"]
+    lines += [
+        f"Dev picks (answerable R@10 on {n_dev} "
+        f"dev questions): B -> {chosen['B']}, D -> {chosen['D']}.",
+        "",
+    ]
+    lines += [
+        "| variant | R@1 | R@5 | R@10 | zero-hit | unans. empty | probe empty off "
+        "| probe empty pers |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
     shown = ["A", *(f"B{int(t * 100)}" for t in TS), "C", *(f"D{int(t * 100)}" for t in TS)]
     allm = {n: metrics(hold, n, boot) for n in shown}
     for n in shown:
         m = allm[n]
         tag = n + (" (dev pick)" if n in chosen.values() else "")
-        lines.append(f"| {tag} | {pct(m['R@1'])} | {pct(m['R@5'])} | {pct(m['R@10'])} "
-                     f"| {pct(m['zero'])} | {pct(m['una_empty'])} | {pct(m['off'])} "
-                     f"| {pct(m['pers'])} |")
+        lines.append(
+            f"| {tag} | {pct(m['R@1'])} | {pct(m['R@5'])} | {pct(m['R@10'])} "
+            f"| {pct(m['zero'])} | {pct(m['una_empty'])} | {pct(m['off'])} "
+            f"| {pct(m['pers'])} |"
+        )
     m = allm["A"]
-    lines += ["", f"Held-out: {m['n_ans']} answerable, {m['n_una']} unanswerable, probes on "
-              f"{len({hay_id(r) for r in hold if r['kind'] == 'probe'})} haystacks.", ""]
+    lines += [
+        "",
+        f"Held-out: {m['n_ans']} answerable, {m['n_una']} unanswerable, probes on "
+        f"{len({hay_id(r) for r in hold if r['kind'] == 'probe'})} haystacks.",
+        "",
+    ]
     ans = [r for r in hold if r["kind"] == "q" and not r["abs"]]
     lines += ["Paired R@10 difference to A (held-out answerable):", ""]
     for n in shown[1:]:
@@ -333,9 +383,14 @@ def report(out: Path, model: str, md: Path | None) -> str:
         lines.append(f"- {n}: {pct(d, 4)}")
     # the accept rule on its numbers
     a_all = metrics(lmes, "A", boot)
-    lines += ["", "Accept rule, constraints 1 and 2 (probes held-out; unanswerable on all 30):", "",
-              "| variant | probe off drop (pts) | probe pers drop (pts) | unans. empty (of 30) "
-              "| held-out R@10 | pass |", "|---|---|---|---|---|---|"]
+    lines += [
+        "",
+        "Accept rule, constraints 1 and 2 (probes held-out; unanswerable on all 30):",
+        "",
+        "| variant | probe off drop (pts) | probe pers drop (pts) | unans. empty (of 30) "
+        "| held-out R@10 | pass |",
+        "|---|---|---|---|---|---|",
+    ]
     ok = []
     for n in shown:
         mm = metrics(lmes, n, boot)
@@ -346,33 +401,52 @@ def report(out: Path, model: str, md: Path | None) -> str:
         good = d_off <= 5 and d_pers <= 5 and una_a - una <= 3
         if good and n != "A":
             ok.append(n)
-        lines.append(f"| {n} | {d_off:.1f} | {d_pers:.1f} | {una} (A {una_a}) "
-                     f"| {allm[n]['R@10'][0]:.3f} | {'yes' if good else 'no'} |")
+        lines.append(
+            f"| {n} | {d_off:.1f} | {d_pers:.1f} | {una} (A {una_a}) "
+            f"| {allm[n]['R@10'][0]:.3f} | {'yes' if good else 'no'} |"
+        )
     best = max(ok, key=lambda n: allm[n]["R@10"][0], default=None)
-    lines += ["", f"Best held-out R@10 among those that pass 1 and 2 (A excluded): "
-              f"{best or 'none'}", ""]
+    lines += [
+        "",
+        f"Best held-out R@10 among those that pass 1 and 2 (A excluded): {best or 'none'}",
+        "",
+    ]
     # per type, pooled, for the diagnosis
-    lines += ["Answerable R@10 by question type (all 470, no CI):", "",
-              "| type | n | " + " | ".join(shown) + " |", "|---|---|" + "---|" * len(shown)]
+    lines += [
+        "Answerable R@10 by question type (all 470, no CI):",
+        "",
+        "| type | n | " + " | ".join(shown) + " |",
+        "|---|---|" + "---|" * len(shown),
+    ]
     allans = [r for r in lmes if r["kind"] == "q" and not r["abs"]]
     for t in sorted({r["type"] for r in allans}):
         rs = [r for r in allans if r["type"] == t]
-        lines.append(f"| {t} | {len(rs)} | " + " | ".join(
-            f"{np.mean([hit_at(r, n, 10) for r in rs]):.3f}" for n in shown) + " |")
+        lines.append(
+            f"| {t} | {len(rs)} | "
+            + " | ".join(f"{np.mean([hit_at(r, n, 10) for r in rs]):.3f}" for n in shown)
+            + " |"
+        )
     # LoCoMo
     if locs:
         lb = Boot([r["id"] for r in locs])
         lh = [r for r in locs if held_out(r["id"])]
         head = [r for r in lh if r["type"] in {"cat1", "cat2", "cat3", "cat4"} and r["gold"]]
         cat5 = [r for r in lh if r["abs"]]
-        lines += ["", f"## {model}: LoCoMo, held-out ({len(head)} questions of categories 1-4 "
-                  f"with evidence, {len(cat5)} adversarial)", "",
-                  "| variant | R@10 | R@10 pooled all splits | cat5 empty |", "|---|---|---|---|"]
+        lines += [
+            "",
+            f"## {model}: LoCoMo, held-out ({len(head)} questions of categories 1-4 "
+            f"with evidence, {len(cat5)} adversarial)",
+            "",
+            "| variant | R@10 | R@10 pooled all splits | cat5 empty |",
+            "|---|---|---|---|",
+        ]
         pool = [r for r in locs if r["type"] in {"cat1", "cat2", "cat3", "cat4"} and r["gold"]]
         for n in shown:
-            lines.append(f"| {n} | {pct(lb.ci(head, lambda r, n=n: evidence(r, n)))} "
-                         f"| {np.mean([evidence(r, n) for r in pool]):.3f} "
-                         f"| {pct(lb.ci(cat5, lambda r, n=n: empty(r, n)))} |")
+            lines.append(
+                f"| {n} | {pct(lb.ci(head, lambda r, n=n: evidence(r, n)))} "
+                f"| {np.mean([evidence(r, n) for r in pool]):.3f} "
+                f"| {pct(lb.ci(cat5, lambda r, n=n: empty(r, n)))} |"
+            )
     text = "\n".join(lines) + "\n"
     if md:
         md.write_bytes(text.encode("utf-8"))
@@ -383,10 +457,12 @@ def main() -> None:
     models_dir = Path(os.path.expanduser("~")) / ".keepfold" / "models"  # before HOME moves
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("cmd", choices=("run", "report"))
-    ap.add_argument("--lme", type=Path, default=lme.ROOT / ".bench" / "longmemeval"
-                    / "longmemeval_s_cleaned.json")
-    ap.add_argument("--locomo", type=Path, default=lme.ROOT / ".bench" / "locomo"
-                    / "locomo10.json")
+    ap.add_argument(
+        "--lme",
+        type=Path,
+        default=lme.ROOT / ".bench" / "longmemeval" / "longmemeval_s_cleaned.json",
+    )
+    ap.add_argument("--locomo", type=Path, default=lme.ROOT / ".bench" / "locomo" / "locomo10.json")
     ap.add_argument("--run", default="lme,locomo")
     ap.add_argument("--model", default="bge-small", choices=("bge-small",))
     ap.add_argument("--out", type=Path, default=OUT)
@@ -399,10 +475,20 @@ def main() -> None:
         print(report(a.out, a.model, a.md))
         return
     a.out.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="keepfold-cover-", ignore_cleanup_errors=True,
-                                     dir=os.environ.get("TMP")) as tmp, \
-         lme.env(HOME=tmp, USERPROFILE=tmp, APPDATA=tmp, LOCALAPPDATA=tmp, HF_HOME=tmp,
-                 HF_HUB_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1"):
+    with (
+        tempfile.TemporaryDirectory(
+            prefix="keepfold-cover-", ignore_cleanup_errors=True, dir=os.environ.get("TMP")
+        ) as tmp,
+        lme.env(
+            HOME=tmp,
+            USERPROFILE=tmp,
+            APPDATA=tmp,
+            LOCALAPPDATA=tmp,
+            HF_HOME=tmp,
+            HF_HUB_OFFLINE="1",
+            HF_HUB_DISABLE_TELEMETRY="1",
+        ),
+    ):
         os.environ.pop("KEEPFOLD_VAULT", None)
         run(a, a.models_dir, Path(tmp))
 

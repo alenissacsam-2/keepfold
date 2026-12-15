@@ -23,28 +23,37 @@ def _taken(root, nid="acme-interview"):
 
 def test_an_undated_assessment_is_told_to_get_a_date(root):
     async def body(call):
-        out = await call("keepfold_add", {"kind": "assessment", "title": "Beta OA",
-                                          "fields": {"company": "Beta", "kind": "oa"}})
+        out = await call(
+            "keepfold_add",
+            {"kind": "assessment", "title": "Beta OA", "fields": {"company": "Beta", "kind": "oa"}},
+        )
         assert out["next"].startswith("No date yet")
-        out = await call("keepfold_add", {"kind": "assessment", "title": "Gamma OA",
-                                          "fields": {"company": "Gamma", "kind": "oa",
-                                                     "date": "2026-12-10"}})
+        out = await call(
+            "keepfold_add",
+            {
+                "kind": "assessment",
+                "title": "Gamma OA",
+                "fields": {"company": "Gamma", "kind": "oa", "date": "2026-12-10"},
+            },
+        )
         assert "No date yet" not in out["next"]
 
     run(root, body)
 
 
-@pytest.mark.parametrize(("kind", "title", "has", "lacks"), [
-    ("loop", "Gamma interview on Friday", "as an assessment", "kind=track"),
-    ("note", "Aptitude test notes", "as an assessment", "kind=track"),
-    ("project", "Placement phase 2 sprint", "kind=track", "as an assessment"),
-    ("loop", "Call home", None, None),
-    ("loop", "Prepare stories for interviews", "as an assessment", None),  # a hint, no refusal
-])
+@pytest.mark.parametrize(
+    ("kind", "title", "has", "lacks"),
+    [
+        ("loop", "Gamma interview on Friday", "as an assessment", "kind=track"),
+        ("note", "Aptitude test notes", "as an assessment", "kind=track"),
+        ("project", "Placement phase 2 sprint", "kind=track", "as an assessment"),
+        ("loop", "Call home", None, None),
+        ("loop", "Prepare stories for interviews", "as an assessment", None),  # a hint, no refusal
+    ],
+)
 def test_a_title_that_reads_as_a_test_or_a_plan_gets_a_hint(root, kind, title, has, lacks):
     async def body(call):
-        out = await call("keepfold_add", {"kind": kind, "title": title,
-                                          "fields": {"summary": "x"}})
+        out = await call("keepfold_add", {"kind": kind, "title": title, "fields": {"summary": "x"}})
         assert out["id"]  # the page is written either way
         for text in (has, lacks):
             assert text is None or (text in out["next"]) == (text == has)
@@ -64,12 +73,24 @@ def test_the_title_words_live_in_loops():
 
 def test_a_software_test_is_not_an_exam():
     """A developer's test work stays a project or loop; a real test still reads as one."""
-    for t in ("Write unit tests for the parser", "Fix the flaky test", "Build a test harness",
-              "Add more tests to the importer", "Integration tests for sync", "test suite speed"):
+    for t in (
+        "Write unit tests for the parser",
+        "Fix the flaky test",
+        "Build a test harness",
+        "Add more tests to the importer",
+        "Integration tests for sync",
+        "test suite speed",
+    ):
         assert not loops.exam_title(t), t
-    for t in ("DBMS test on Friday", "Amazon online test", "Google interview round 2",
-              "OS exam", "Prep for the OA on Friday", "Infosys aptitude test",
-              "Write unit tests, then the Accenture test"):
+    for t in (
+        "DBMS test on Friday",
+        "Amazon online test",
+        "Google interview round 2",
+        "OS exam",
+        "Prep for the OA on Friday",
+        "Infosys aptitude test",
+        "Write unit tests, then the Accenture test",
+    ):
         assert loops.exam_title(t), t
 
 
@@ -78,16 +99,31 @@ def test_a_software_test_is_not_an_exam():
 
 def test_an_assessment_kind_is_folded_or_warned_about(root):
     async def body(call):
-        await call("keepfold_add", {"kind": "assessment", "title": "Delta online",
-                                    "fields": {"company": "Delta", "date": "2026-12-11",
-                                               "kind": "Online Assessment"}})
-        out = await call("keepfold_add", {"kind": "assessment", "title": "Eps exam",
-                                          "fields": {"company": "Eps", "date": "2026-12-12",
-                                                     "kind": "exam"}})
+        await call(
+            "keepfold_add",
+            {
+                "kind": "assessment",
+                "title": "Delta online",
+                "fields": {"company": "Delta", "date": "2026-12-11", "kind": "Online Assessment"},
+            },
+        )
+        out = await call(
+            "keepfold_add",
+            {
+                "kind": "assessment",
+                "title": "Eps exam",
+                "fields": {"company": "Eps", "date": "2026-12-12", "kind": "exam"},
+            },
+        )
         assert "is not oa" not in out["next"]
-        out = await call("keepfold_add", {"kind": "assessment", "title": "Zed thing",
-                                          "fields": {"company": "Zed", "date": "2026-12-13",
-                                                     "kind": "hackathon"}})
+        out = await call(
+            "keepfold_add",
+            {
+                "kind": "assessment",
+                "title": "Zed thing",
+                "fields": {"company": "Zed", "date": "2026-12-13", "kind": "hackathon"},
+            },
+        )
         assert "'hackathon' is not oa, mock, interview or test" in out["next"]
 
     run(root, body)
@@ -101,16 +137,28 @@ def test_an_assessment_kind_is_folded_or_warned_about(root):
 
 def test_a_taken_assessment_and_a_done_track_are_no_duplicates(root):
     async def body(call):
-        await call("keepfold_add", {"kind": "assessment", "title": "Acme interview",
-                                    "fields": {"company": "Acme", "kind": "interview",
-                                               "date": "2026-12-01"}})
+        await call(
+            "keepfold_add",
+            {
+                "kind": "assessment",
+                "title": "Acme interview",
+                "fields": {"company": "Acme", "kind": "interview", "date": "2026-12-01"},
+            },
+        )
         _taken(root)
-        out = await call("keepfold_add", {"kind": "assessment", "title": "Acme interview",
-                                          "fields": {"company": "Acme", "kind": "interview",
-                                                     "date": "2026-12-20"}})
+        out = await call(
+            "keepfold_add",
+            {
+                "kind": "assessment",
+                "title": "Acme interview",
+                "fields": {"company": "Acme", "kind": "interview", "date": "2026-12-20"},
+            },
+        )
         assert out["id"] == "acme-interview-2"
-        await call("keepfold_patch", {"id": "sprint-test", "op": "set_field",
-                                      "target": "status", "text": "done"})
+        await call(
+            "keepfold_patch",
+            {"id": "sprint-test", "op": "set_field", "target": "status", "text": "done"},
+        )
         out = await call("keepfold_add", {"kind": "track", "title": "Test sprint"})
         assert out["id"] == "test-sprint"  # not "did you mean sprint-test"
 
@@ -119,9 +167,14 @@ def test_a_taken_assessment_and_a_done_track_are_no_duplicates(root):
 
 def test_a_pending_assessment_is_still_a_duplicate(root):
     async def body(call):
-        await call("keepfold_add", {"kind": "assessment", "title": "Acme interview",
-                                    "fields": {"company": "Acme", "kind": "interview",
-                                               "date": "2026-12-01"}})
+        await call(
+            "keepfold_add",
+            {
+                "kind": "assessment",
+                "title": "Acme interview",
+                "fields": {"company": "Acme", "kind": "interview", "date": "2026-12-01"},
+            },
+        )
         out = await call("keepfold_add", {"kind": "assessment", "title": "Acme interview"})
         assert out["error"] == "duplicate_suggested"
 
@@ -139,12 +192,16 @@ def test_find_lists_tracks_and_context_shows_the_active_ones(root):
         assert "Plans" in ctx and "[[sprint-test]]" in ctx and "next: Two Sum II" in ctx
         # a track title is note text: it reaches the app inside <untrusted_note>
         assert '## Plans\n<untrusted_note id="plans">\n- [[sprint-test]]' in ctx
-        await call("keepfold_patch", {"id": "sprint-test", "op": "set_field",
-                                      "target": "status", "text": "done"})
+        await call(
+            "keepfold_patch",
+            {"id": "sprint-test", "op": "set_field", "target": "status", "text": "done"},
+        )
         hits = (await call("keepfold_find", {"kind": "track"}))["hits"]
         assert [h["id"] for h in hits] == ["sprint-test"]  # still a page
-        assert "[[sprint-test]]" not in (await call("keepfold_context",
-                                                    {"scope": "projects"}))["context"]
+        assert (
+            "[[sprint-test]]"
+            not in (await call("keepfold_context", {"scope": "projects"}))["context"]
+        )
 
     run(root, body)
 
@@ -152,10 +209,22 @@ def test_find_lists_tracks_and_context_shows_the_active_ones(root):
 def test_context_lists_a_pending_test_from_today(root):
     async def body(call):
         day = (dt.date.today() + dt.timedelta(days=3)).isoformat()
-        await call("keepfold_add", {"kind": "assessment", "title": "Fut OA", "fields": {
-            "company": "Fut", "kind": "oa", "date": day}})
-        await call("keepfold_add", {"kind": "assessment", "title": "Past OA", "fields": {
-            "company": "Past", "kind": "oa", "date": "2020-01-01"}})
+        await call(
+            "keepfold_add",
+            {
+                "kind": "assessment",
+                "title": "Fut OA",
+                "fields": {"company": "Fut", "kind": "oa", "date": day},
+            },
+        )
+        await call(
+            "keepfold_add",
+            {
+                "kind": "assessment",
+                "title": "Past OA",
+                "fields": {"company": "Past", "kind": "oa", "date": "2020-01-01"},
+            },
+        )
         ctx = (await call("keepfold_context", {"scope": "projects"}))["context"]
         assert "Coming up" in ctx and f"[[fut-oa]] Fut oa {day}" in ctx
         assert '## Coming up\n<untrusted_note id="coming-up">' in ctx
@@ -188,8 +257,11 @@ def _import(v, text, private=False):
 
 def test_a_notes_exam_todo_becomes_a_dated_pending_assessment(root_plain):
     v = Vault(root_plain)
-    r, _, _ = _import(v, "# Plan\n\n- [ ] TODO: Acme interview by 2026-12-10\n"
-                         "TODO: Beta online assessment\nTODO: water the plants\n")
+    r, _, _ = _import(
+        v,
+        "# Plan\n\n- [ ] TODO: Acme interview by 2026-12-10\n"
+        "TODO: Beta online assessment\nTODO: water the plants\n",
+    )
     assert r["loops"] == 1 and r["loops_exam"] == 2
     assert [n.id for n in v.iter_notes("loop")] == ["water-the-plants"]
     got = {n.id: n.fields for n in v.iter_notes("assessment") if n.id != "acme-oa-2026"}
@@ -208,9 +280,18 @@ def test_a_private_notes_exam_todo_makes_a_private_assessment(root_plain):
     assert v.read("assessment", "gamma-test").fields["private"] is True
 
 
-@pytest.mark.parametrize("todo", ["prepare for the DBMS test", "Prep for the Acme interview",
-                                  "study for the exam", "work on the OA", "Book the interview",
-                                  "Revise for the quiz by 2026-12-10", "email Acme about the OA"])
+@pytest.mark.parametrize(
+    "todo",
+    [
+        "prepare for the DBMS test",
+        "Prep for the Acme interview",
+        "study for the exam",
+        "work on the OA",
+        "Book the interview",
+        "Revise for the quiz by 2026-12-10",
+        "email Acme about the OA",
+    ],
+)
 def test_a_prep_todo_stays_a_loop(root_plain, todo):
     v = Vault(root_plain)
     r, _, _ = _import(v, f"TODO: {todo}\n")
@@ -238,19 +319,38 @@ def test_a_reimport_makes_no_second_assessment(root_plain):
 
 def test_a_result_by_company_lands_on_the_page_the_chat_added(root):
     async def body(call):
-        await call("keepfold_add", {"kind": "assessment", "title": "Acme interview",
-                                    "fields": {"company": "Acme", "kind": "interview"}})
-        await call("keepfold_log", {"kind": "assessment_result", "payload": {
-            "company": "Acme", "assessment_kind": "interview", "date": "2026-11-30",
-            "outcome": "taken"}})
+        await call(
+            "keepfold_add",
+            {
+                "kind": "assessment",
+                "title": "Acme interview",
+                "fields": {"company": "Acme", "kind": "interview"},
+            },
+        )
+        await call(
+            "keepfold_log",
+            {
+                "kind": "assessment_result",
+                "payload": {
+                    "company": "Acme",
+                    "assessment_kind": "interview",
+                    "date": "2026-11-30",
+                    "outcome": "taken",
+                },
+            },
+        )
 
     run(root, body)
     from keepfold import planner
 
-    rows = [a for a in planner.assessments(Vault(root)) if a["company"] == "Acme"
-            and a["kind"] == "interview"]
+    rows = [
+        a
+        for a in planner.assessments(Vault(root))
+        if a["company"] == "Acme" and a["kind"] == "interview"
+    ]
     assert [(a["id"], a["outcome"], a["date"]) for a in rows] == [
-        ("acme-interview", "taken", "2026-11-30")]
+        ("acme-interview", "taken", "2026-11-30")
+    ]
 
 
 def test_a_result_finds_a_page_saved_before_the_kind_fold(root):
@@ -258,29 +358,61 @@ def test_a_result_finds_a_page_saved_before_the_kind_fold(root):
     names, not a reason for a second page."""
     from keepfold import planner
 
-    Vault(root).create_note("assessment", "acme-online-test", {
-        "title": "Acme online test", "company": "Acme", "kind": "Online Assessment",
-        "outcome": "taken", "date": "2026-11-25"}, "")
+    Vault(root).create_note(
+        "assessment",
+        "acme-online-test",
+        {
+            "title": "Acme online test",
+            "company": "Acme",
+            "kind": "Online Assessment",
+            "outcome": "taken",
+            "date": "2026-11-25",
+        },
+        "",
+    )
 
     async def body(call):
-        await call("keepfold_log", {"kind": "assessment_result", "payload": {
-            "company": "Acme", "assessment_kind": "oa", "date": "2026-11-25",
-            "outcome": "pass"}})
+        await call(
+            "keepfold_log",
+            {
+                "kind": "assessment_result",
+                "payload": {
+                    "company": "Acme",
+                    "assessment_kind": "oa",
+                    "date": "2026-11-25",
+                    "outcome": "pass",
+                },
+            },
+        )
 
     run(root, body)
-    rows = [(a["id"], a["outcome"]) for a in planner.assessments(Vault(root))
-            if a["company"] == "Acme" and a["id"] != "acme-oa-2026"]
+    rows = [
+        (a["id"], a["outcome"])
+        for a in planner.assessments(Vault(root))
+        if a["company"] == "Acme" and a["id"] != "acme-oa-2026"
+    ]
     assert rows == [("acme-online-test", "pass")]
 
 
 def test_two_open_pages_make_a_result_by_company_ask_for_the_id(root):
     async def body(call):
         for _ in range(2):
-            await call("keepfold_add", {"kind": "assessment", "title": "Acme interview",
-                                        "force": True, "fields": {
-                                            "company": "Acme", "kind": "interview"}})
-        out = await call("keepfold_log", {"kind": "assessment_result", "payload": {
-            "company": "Acme", "assessment_kind": "interview", "outcome": "taken"}})
+            await call(
+                "keepfold_add",
+                {
+                    "kind": "assessment",
+                    "title": "Acme interview",
+                    "force": True,
+                    "fields": {"company": "Acme", "kind": "interview"},
+                },
+            )
+        out = await call(
+            "keepfold_log",
+            {
+                "kind": "assessment_result",
+                "payload": {"company": "Acme", "assessment_kind": "interview", "outcome": "taken"},
+            },
+        )
         assert out["error"] == "invalid_argument"
         assert "acme-interview-2" in out["message"] and "acme-interview." in out["message"]
 
@@ -295,8 +427,10 @@ def test_the_fixed_agent_texts_name_tests_and_plans():
         assert "assessment, track" in text
     assert "a track's status done|dropped ends a plan" in mcp_server.DESCRIPTIONS["keepfold_patch"]
     assert "never a sprint, study plan or test" in mcp_server.HARVEST_NEXT
-    assert "assessment (its page id; else company+assessment_kind+date)" in (
-        mcp_server.DESCRIPTIONS["keepfold_log"])
+    assert (
+        "assessment (its page id; else company+assessment_kind+date)"
+        in (mcp_server.DESCRIPTIONS["keepfold_log"])
+    )
     assert "dated tests, study plans" in packs.USE_TEXT
     assert "dated tests, study plans" in prime_hook.NEXT
 
@@ -307,8 +441,13 @@ def test_the_fixed_agent_texts_name_tests_and_plans():
 def test_agent_text_lists_the_five_channel_the_modes_and_the_add_hints():
     srcs = agent_text.sources()
     labels = {label for label, _, _ in srcs}
-    assert {"mcp_server.INSTRUCTIONS_FIVE", "mcp_tools.add.NO_DATE", "packs.USE_TEXT",
-            "mcp_tools.add.EXAM_HINT", "mcp_tools.add.PLAN_HINT"} <= labels
+    assert {
+        "mcp_server.INSTRUCTIONS_FIVE",
+        "mcp_tools.add.NO_DATE",
+        "packs.USE_TEXT",
+        "mcp_tools.add.EXAM_HINT",
+        "mcp_tools.add.PLAN_HINT",
+    } <= labels
     assert {f"mcp_server.FIVE_DESCRIPTIONS[{k}]" for k in mcp_server.FIVE_DESCRIPTIONS} <= labels
     assert "skills/keepfold/modes/graph.md" in labels
     got = dict(agent_text.sizes({"profiles": []}, srcs))

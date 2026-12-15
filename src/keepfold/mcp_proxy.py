@@ -66,14 +66,18 @@ log = LazyLog("keepfold.mcp_proxy")
 def wanted(private: bool = False) -> bool:
     """On by default (R71 K1). Off for --private, KEEPFOLD_NO_BRAIN=1 and KEEPFOLD_BRAIN=0;
     KEEPFOLD_BRAIN=1 is accepted and means the default."""
-    return os.environ.get("KEEPFOLD_BRAIN") != "0" and os.environ.get("KEEPFOLD_NO_BRAIN") != "1" \
+    return (
+        os.environ.get("KEEPFOLD_BRAIN") != "0"
+        and os.environ.get("KEEPFOLD_NO_BRAIN") != "1"
         and not private
+    )
 
 
 def _code() -> str:
     """brain_host.code_id(), without importing the host (anyio): the package version and its
     newest source file's mtime."""
     import hashlib
+
     m = max((p.stat().st_mtime for p in Path(__file__).parent.rglob("*.py")), default=0.0)
     return hashlib.sha256(f"{version('keepfold')}:{m}".encode()).hexdigest()[:16]
 
@@ -83,10 +87,16 @@ def preamble(role: str) -> dict:
         cwd = os.getcwd()
     except OSError:  # the folder was removed under the AI app
         cwd = None
-    return {"op": "mcp", "cwd": cwd, "project": os.environ.get("CLAUDE_PROJECT_DIR"),
-            "env": {k: os.environ[k] for k in brain_mcp.ENV_ALLOW if k in os.environ},
-            "role": role, "client_pid": os.getpid(), "version": version("keepfold"),
-            "code": _code()}
+    return {
+        "op": "mcp",
+        "cwd": cwd,
+        "project": os.environ.get("CLAUDE_PROJECT_DIR"),
+        "env": {k: os.environ[k] for k in brain_mcp.ENV_ALLOW if k in os.environ},
+        "role": role,
+        "client_pid": os.getpid(),
+        "version": version("keepfold"),
+        "code": _code(),
+    }
 
 
 def _vault(vault: Path | None) -> Path | None:
@@ -96,7 +106,7 @@ def _vault(vault: Path | None) -> Path | None:
     if vault is None:
         try:
             m = taint.VAULT_LINE.search(taint._config_path().read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except OSError, ValueError:
             return None
         vault = Path(m[2]) if m else None
     return vault if vault is not None and vault.is_dir() else None
@@ -125,8 +135,9 @@ def _replace(root: Path) -> bool:
     return True
 
 
-def _connect(vault: Path | None, role: str, private: bool, *, spawn: bool = True,
-             again: bool = True):
+def _connect(
+    vault: Path | None, role: str, private: bool, *, spawn: bool = True, again: bool = True
+):
     """(Conn, the brain's ok frame) once the brain of the vault has accepted this client, else why
     not: "off" (this case never uses a brain), "refused" (it said no, or its version is not ours
     and stays) or "down" (no brain answered, or it was draining: worth asking again)."""
@@ -137,8 +148,11 @@ def _connect(vault: Path | None, role: str, private: bool, *, spawn: bool = True
     if (root := _vault(vault)) is None:
         return "off"
     try:
-        conn = brain_client.connect(root, spawn=True, wait_s=brain_client.SPAWN_WAIT_S) if spawn \
+        conn = (
+            brain_client.connect(root, spawn=True, wait_s=brain_client.SPAWN_WAIT_S)
+            if spawn
             else brain_client.connect(root)
+        )
     except OSError:  # the brain could not start
         return "off"
     if conn is None:
@@ -154,8 +168,13 @@ def _connect(vault: Path | None, role: str, private: bool, *, spawn: bool = True
     ours = version("keepfold")
     if (theirs := got.get("app")) != ours:
         conn.close()
-        if again and isinstance(theirs, str) and _vkey(theirs) and _vkey(theirs) < _vkey(ours) \
-                and _replace(root):  # a newer proxy replaces an older brain, once
+        if (
+            again
+            and isinstance(theirs, str)
+            and _vkey(theirs)
+            and _vkey(theirs) < _vkey(ours)
+            and _replace(root)
+        ):  # a newer proxy replaces an older brain, once
             return _connect(vault, role, private, spawn=spawn, again=False)
         return "refused"  # a newer brain stays: this older proxy serves in-process
     conn.s.settimeout(None)
@@ -193,7 +212,7 @@ class _Child:
         try:
             while line := self.p.stdout.readline(LINE_MAX + 1):
                 self.q.put(line)
-        except (OSError, ValueError):
+        except OSError, ValueError:
             pass
         self.q.put(b"")
         try:
@@ -243,10 +262,16 @@ def _child(vault: Path | None, role: str) -> _Child:
     cmd = [sys.executable, "-m", "keepfold", "mcp", "--role", role]
     if vault is not None:
         cmd += ["--vault", str(vault)]
-    return _Child(subprocess.Popen(
-        cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, close_fds=True,
-        env={**os.environ, "KEEPFOLD_NO_BRAIN": "1"},
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)))
+    return _Child(
+        subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            close_fds=True,
+            env={**os.environ, "KEEPFOLD_NO_BRAIN": "1"},
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    )
 
 
 def _next_brain(vault: Path | None, role: str, private: bool):
@@ -267,8 +292,9 @@ def _next_brain(vault: Path | None, role: str, private: bool):
         time.sleep(0.1)
 
 
-def reopen_for(vault: Path | None, role: str = "owner", private: bool = False,
-           no_brain: bool = False):
+def reopen_for(
+    vault: Path | None, role: str = "owner", private: bool = False, no_brain: bool = False
+):
     """(conn, in_process) to serve a session after its server ended: a brain, else the child
     server; None when neither starts."""
     if not no_brain and (conn := _next_brain(vault, role, private)) is not None:
@@ -297,7 +323,7 @@ def _sig(m: dict) -> str | None:
     """A tools/list answer's tools, as one comparable string."""
     try:
         return json.dumps(m["result"]["tools"], sort_keys=True)
-    except (KeyError, TypeError):
+    except KeyError, TypeError:
         return None
 
 
@@ -347,7 +373,7 @@ class _Relay:
         # the closed old server, never reaching the new one.
         try:
             conn.s.sendall(line)
-        except (OSError, ValueError):  # ended (ValueError: the child's closed pipe): run() sees it
+        except OSError, ValueError:  # ended (ValueError: the child's closed pipe): run() sees it
             pass
 
     def down(self, line: bytes) -> None:
@@ -371,14 +397,14 @@ class _Relay:
         while True:
             try:
                 line = self.conn.f.readline(LINE_MAX + 1)
-            except (OSError, ValueError):
+            except OSError, ValueError:
                 line = b""
             if len(line) > LINE_MAX:
                 return 1
             if line.endswith(b"\n"):
                 try:
                     self.down(line)
-                except (OSError, ValueError):  # the client's stdout is gone
+                except OSError, ValueError:  # the client's stdout is gone
                     return 0 if self.client_done.is_set() else 1
                 continue
             # the stream ended; a half line is dropped, never forwarded
@@ -388,8 +414,11 @@ class _Relay:
                 return 1
 
     def _error(self, key_id) -> None:
-        self.out.write(proto.line({"jsonrpc": "2.0", "id": key_id,
-                                   "error": {"code": -32603, "message": RESTARTED}}))
+        self.out.write(
+            proto.line(
+                {"jsonrpc": "2.0", "id": key_id, "error": {"code": -32603, "message": RESTARTED}}
+            )
+        )
         self.out.flush()
 
     def failover(self) -> bool:
@@ -398,15 +427,14 @@ class _Relay:
         now = time.monotonic()
         self.deaths = [t for t in self.deaths if now - t < DEATH_WINDOW_S] + [now]
         if len(self.deaths) > MAX_DEATHS:
-            log.warning("%d servers ended within %ds: giving up", len(self.deaths),
-                        DEATH_WINDOW_S)
+            log.warning("%d servers ended within %ds: giving up", len(self.deaths), DEATH_WINDOW_S)
             return False
         with self.lock:
             log.warning("server ended: %d requests answered with an error", len(self.inflight))
             try:
                 for i in self.inflight.values():
                     self._error(i)
-            except (OSError, ValueError):
+            except OSError, ValueError:
                 return False
             if self.init is not None and self.init[1] in self.inflight:
                 self.init = self.inited = None  # its answer never came: the client starts over
@@ -422,8 +450,9 @@ class _Relay:
                 conn, in_process = got
                 if self._replay(conn):
                     self.conn = conn
-                    log.warning("session continues on %s", "a child server" if in_process
-                                else "a brain")
+                    log.warning(
+                        "session continues on %s", "a child server" if in_process else "a brain"
+                    )
                     return True
                 conn.close()
                 if in_process:
@@ -458,13 +487,17 @@ class _Relay:
                 if self.inited is not None:
                     conn.s.sendall(self.inited)
                 if self.tools is not None:
-                    conn.s.sendall(proto.line({"jsonrpc": "2.0", "id": PROBE,
-                                               "method": "tools/list"}))
+                    conn.s.sendall(
+                        proto.line({"jsonrpc": "2.0", "id": PROBE, "method": "tools/list"})
+                    )
                     got = self._await(conn, json.dumps(PROBE), end)
                     if got is not None and (sig := _sig(got)) is not None and sig != self.tools:
                         self.tools = sig
-                        self.out.write(proto.line({
-                            "jsonrpc": "2.0", "method": "notifications/tools/list_changed"}))
+                        self.out.write(
+                            proto.line(
+                                {"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}
+                            )
+                        )
                         self.out.flush()
             conn.s.settimeout(None)
             return True
@@ -487,7 +520,7 @@ def relay(conn, stdin, stdout, reopen=None) -> int:
                     return
                 r.up(line)
             r.client_done.set()
-        except (OSError, ValueError):
+        except OSError, ValueError:
             pass
         finally:
             r.closed.set()
@@ -504,21 +537,27 @@ def relay(conn, stdin, stdout, reopen=None) -> int:
         r.conn.close()
 
 
-def main(vault: Path | None, role: str = "owner", private: bool = False, *,
-         hard: bool = True) -> int:
+def main(
+    vault: Path | None, role: str = "owner", private: bool = False, *, hard: bool = True
+) -> int:
     """`keepfold mcp` through the brain, else in-process. `hard`: after a relay, leave with
     os._exit (stdout flushed): the pump thread may still sit in a blocking stdin read, which
     can hang an ordinary exit on Windows. Tests pass False."""
     got = connect(vault, role, private)
     if got is None:
         from keepfold import mcp_server
+
         mcp_server.main_inproc(vault, role, private)
         return 0
     conn, ok = got
     if folder := ok.get("excluded"):
         print(f"keepfold: {folder} is excluded; refusing every tool.", file=sys.stderr)
-    code = relay(conn, sys.stdin.buffer, sys.stdout.buffer,
-                 lambda no_brain: reopen_for(vault, role, private, no_brain))
+    code = relay(
+        conn,
+        sys.stdin.buffer,
+        sys.stdout.buffer,
+        lambda no_brain: reopen_for(vault, role, private, no_brain),
+    )
     conn.close()
     if hard:
         sys.stdout.flush()

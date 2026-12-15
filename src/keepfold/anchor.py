@@ -6,6 +6,7 @@ from stored provenance only. Nothing is demoted, hidden or removed, and no score
 changes: the anchor is moved up, or added with the claim's own score (at most ANCHOR_MAX rows a
 call), and a hit that was already above the claim stays where it is. The anchor line only says
 the words are the user's; it never says they are right."""
+
 from __future__ import annotations
 
 import re
@@ -15,9 +16,9 @@ from keepfold import claims, origin
 
 OUTSIDE: frozenset[str] = frozenset({origin.AI, origin.WEB, origin.BROWSE})
 ANCHOR_MIN_SHARED = 2  # the user's line holds this many of the query's words
-ANCHOR_OVERLAP = 0.6   # and this share of what it says is what the claim talks about
-ANCHOR_POOL = 20       # keyword candidates read
-ANCHOR_MAX = 2         # rows added to a served list per call
+ANCHOR_OVERLAP = 0.6  # and this share of what it says is what the claim talks about
+ANCHOR_POOL = 20  # keyword candidates read
+ANCHOR_MAX = 2  # rows added to a served list per call
 ANCHOR_SAYS = origin.ANCHOR_SAYS
 # Devanagari "can you tell me" words of a question frame, the twin of semantic.ROMAN_FRAME
 DEVA_FRAME = frozenset("बता बताइए बताओ बताएं बतायें बताना सकते सकता सकती".split())
@@ -66,7 +67,7 @@ def _chat_lines(note: dict) -> list[str]:
     for turn in origin.me_turns(note["body"]):
         if not origin.pasted(turn):
             first, *rest = turn.split("\n")
-            out += [x for ln in (first[len(_ME):], *rest) for x in _statements(ln)]
+            out += [x for ln in (first[len(_ME) :], *rest) for x in _statements(ln)]
     return out
 
 
@@ -94,8 +95,9 @@ def _header(body: str) -> bool:
     return bool(HEADER.search(body[:2000]))
 
 
-def own_line(note: dict, tag: str, words: set[str],
-             ai_lines: Callable[[str], set[str]]) -> str | None:
+def own_line(
+    note: dict, tag: str, words: set[str], ai_lines: Callable[[str], set[str]]
+) -> str | None:
     """The eligible line of `note` (the user's own, see the module note) with the most of
     `words`, the first on a tie; None when the page is not the user's own or holds no line.
     `ai_lines(id)`: the ineligible claim ids and 20-character line starts of a me/ page."""
@@ -117,8 +119,13 @@ def _value(token: str) -> bool:
     from keepfold import dates
 
     t = token.lower()
-    return (any(ch.isdigit() for ch in t) or bool(re.fullmatch(dates._M, t))
-            or t in dates._WEEKDAYS or t in dates._IMONTHS or t in dates._IWEEKDAYS)
+    return (
+        any(ch.isdigit() for ch in t)
+        or bool(re.fullmatch(dates._M, t))
+        or t in dates._WEEKDAYS
+        or t in dates._IMONTHS
+        or t in dates._IWEEKDAYS
+    )
 
 
 def same_question(line: str, claim_text: str, words: set[str]) -> bool:
@@ -135,14 +142,23 @@ def same_question(line: str, claim_text: str, words: set[str]) -> bool:
     words = origin._grams({w for w in words if w not in ROMAN_FRAME | DEVA_FRAME}, ZH_FRAME)
     shared = u & words
     topic = {t for t in u if not _value(t)}
-    return (len(shared) >= ANCHOR_MIN_SHARED and shared <= c
-            and (not topic or len(topic & c) / len(topic) >= ANCHOR_OVERLAP))
+    return (
+        len(shared) >= ANCHOR_MIN_SHARED
+        and shared <= c
+        and (not topic or len(topic & c) / len(topic) >= ANCHOR_OVERLAP)
+    )
 
 
-def place(hits: list[dict], words: set[str], og: Callable[[str], str], outside: Iterable[str],
-          pool: Callable[[], dict[str, float]], note: Callable[[str], dict | None],
-          ai_lines: Callable[[str], set[str]],
-          chunk: Callable[[dict], str] | None = None) -> list[dict]:
+def place(
+    hits: list[dict],
+    words: set[str],
+    og: Callable[[str], str],
+    outside: Iterable[str],
+    pool: Callable[[], dict[str, float]],
+    note: Callable[[str], dict | None],
+    ai_lines: Callable[[str], set[str]],
+    chunk: Callable[[dict], str] | None = None,
+) -> list[dict]:
     """`hits` with, for each outside hit, the newest of the user's own statements on its question
     directly above it (moved up if it is among the hits, else added with the claim's score).
     `pool()`: the extra keyword candidates {id: score}, read once and only when a hit is outside.
@@ -152,6 +168,7 @@ def place(hits: list[dict], words: set[str], og: Callable[[str], str], outside: 
 
     def out_of(i: str) -> bool:
         return og(i) in OUTSIDE or i in outside
+
     flagged = [h for h in hits if out_of(h["id"])]
     if not flagged:
         return hits
@@ -166,19 +183,30 @@ def place(hits: list[dict], words: set[str], og: Callable[[str], str], outside: 
     def line_of(i: str) -> str | None:
         if i not in lines:
             n = note(i)
-            lines[i] = (own_line({"id": i, **n, "body": n["body"]},  # **n skips a lazy row's body
-                                 og(i), words, ai_lines) if n else None)
+            lines[i] = (
+                own_line(
+                    {"id": i, **n, "body": n["body"]},  # **n skips a lazy row's body
+                    og(i),
+                    words,
+                    ai_lines,
+                )
+                if n
+                else None
+            )
         return lines[i]
 
     def newest(i: str) -> tuple[str, float, str]:
         n = note(i) or {}
         return page_date(i, n.get("fields") or {}, n.get("body") or ""), pooled.get(i, 0.0), i
+
     for claim in flagged:
         cid = claim["id"]
         text = chunk(claim) if chunk else (note(cid) or {}).get("body", "")
-        passing = [i for i in dict.fromkeys([h["id"] for h in out] + top)
-                   if i != cid and not out_of(i) and (ln := line_of(i))
-                   and same_question(ln, text, words)]
+        passing = [
+            i
+            for i in dict.fromkeys([h["id"] for h in out] + top)
+            if i != cid and not out_of(i) and (ln := line_of(i)) and same_question(ln, text, words)
+        ]
         if not passing:
             continue
         best = max(passing, key=newest)
@@ -191,10 +219,15 @@ def place(hits: list[dict], words: set[str], og: Callable[[str], str], outside: 
         else:
             n = note(best)
             summary = n["fields"].get("summary")
-            row = {"id": best, "kind": n["kind"], "title": n["title"],
-                   "summary": " ".join(str(summary).split()) if summary else "",
-                   "snippet": " ".join(lines[best].split())[:SNIPPET],  # find shows the words
-                   **({"score": claim["score"]} if "score" in claim else {}), "match": "anchor"}
+            row = {
+                "id": best,
+                "kind": n["kind"],
+                "title": n["title"],
+                "summary": " ".join(str(summary).split()) if summary else "",
+                "snippet": " ".join(lines[best].split())[:SNIPPET],  # find shows the words
+                **({"score": claim["score"]} if "score" in claim else {}),
+                "match": "anchor",
+            }
             added += 1
         out.insert(ci, {**row, "anchor_for": cid})
     return out
@@ -213,9 +246,20 @@ def held_lines(body: str, drop: Callable[[str], str]) -> set[str]:
     return out
 
 
-def serve(index, vault, hits: list[dict], topic: str, *, evs: list[dict], og=None, keep=None,
-          quiet: dict[str, float] | None = None, me: bool = True, outside=None, ai_lines=None
-          ) -> list[dict]:
+def serve(
+    index,
+    vault,
+    hits: list[dict],
+    topic: str,
+    *,
+    evs: list[dict],
+    og=None,
+    keep=None,
+    quiet: dict[str, float] | None = None,
+    me: bool = True,
+    outside=None,
+    ai_lines=None,
+) -> list[dict]:
     """`place` over a served `hits` list for `topic`, from the index and the log (`evs`): origin
     from stored provenance (`og`, else `origin.for_query`), the pool one keyword lookup
     (`semantic._keyword`), candidates past `keep` and the quiet weights, never a private,
@@ -229,8 +273,12 @@ def serve(index, vault, hits: list[dict], topic: str, *, evs: list[dict], og=Non
     base = semantic._words(topic)
     if og is None:
         ai = origin.ai_for(vault)
-        og = origin.for_query(lambda i: origin.page(notes[i], i, ai) if i in notes else origin.YOU,
-                              notes, base, tokens)
+        og = origin.for_query(
+            lambda i: origin.page(notes[i], i, ai) if i in notes else origin.YOU,
+            notes,
+            base,
+            tokens,
+        )
     if outside is None:
         outside = session.exposed_pages(evs)
     if ai_lines is None:
@@ -239,17 +287,28 @@ def serve(index, vault, hits: list[dict], topic: str, *, evs: list[dict], og=Non
         def ai_lines(i: str) -> set[str]:
             if not rows:
                 rows.append({})  # read the tiers once, on the first me/ candidate
-                rows.extend(r for r in claims.tiers(vault, evs, past=True)
-                            if origin.claim(r) == origin.AI)
-            return {x for r in rows[1:] if r["page"] == i
-                    for x in (r["id"], claims.bare(r["text"])[:20])}
+                rows.extend(
+                    r for r in claims.tiers(vault, evs, past=True) if origin.claim(r) == origin.AI
+                )
+            return {
+                x
+                for r in rows[1:]
+                if r["page"] == i
+                for x in (r["id"], claims.bare(r["text"])[:20])
+            }
 
     def note(i: str) -> dict | None:
         n = notes.get(i)
-        if (n is None or i in index._private or mute.get(i) == 0
-                or (keep is not None and not keep(i)) or (not me and n["kind"] == "me")):
+        if (
+            n is None
+            or i in index._private
+            or mute.get(i) == 0
+            or (keep is not None and not keep(i))
+            or (not me and n["kind"] == "me")
+        ):
             return None
         return n
+
     def claim_text(h: dict) -> str:
         """What the claim says: the AI sentences a chat page kept (the rest of the page is the
         user's own turn, and would match any line), else the hit's chunk."""
@@ -259,6 +318,14 @@ def serve(index, vault, hits: list[dict], topic: str, *, evs: list[dict], og=Non
         if og(h["id"]) == origin.AI and (lines := origin.ai_lines(n["body"])):
             return " ".join(lines)
         return semantic._chunk_text(n, h.get("at", 0))
-    return place(hits, tokens(" ".join(base)), og, outside,
-                 lambda: semantic._keyword(index, topic), note, ai_lines,
-                 claim_text)
+
+    return place(
+        hits,
+        tokens(" ".join(base)),
+        og,
+        outside,
+        lambda: semantic._keyword(index, topic),
+        note,
+        ai_lines,
+        claim_text,
+    )

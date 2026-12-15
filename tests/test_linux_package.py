@@ -12,14 +12,20 @@ import pytest
 from keepfold.app.desktop import DESKTOP_ID
 
 LINUX = Path(__file__).resolve().parent.parent / "packaging" / "linux"
-DEPENDS = {"gir1.2-gtk-3.0", "gir1.2-webkit2-4.1", "libgirepository-2.0-0",
-           "gir1.2-ayatanaappindicator3-0.1"}  # DESIGN.md 11: all the frozen app needs
+DEPENDS = {
+    "gir1.2-gtk-3.0",
+    "gir1.2-webkit2-4.1",
+    "libgirepository-2.0-0",
+    "gir1.2-ayatanaappindicator3-0.1",
+}  # DESIGN.md 11: all the frozen app needs
 
 
 def fields(path: Path) -> dict[str, str]:
-    return dict(line.split("=" if path.suffix == ".desktop" else ": ", 1)
-                for line in path.read_text(encoding="utf-8").splitlines()
-                if line[:1].isalpha())
+    return dict(
+        line.split("=" if path.suffix == ".desktop" else ": ", 1)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line[:1].isalpha()
+    )
 
 
 def copy(root: Path, version: str) -> Path:
@@ -42,13 +48,19 @@ def test_launcher_picks_newest_version(tmp_path):
     env = {**os.environ, "HOME": str(home), "KEEPFOLD_OPT_ROOT": str(opt)}
 
     def run(name: str = "keepfold", *args: str) -> str:
-        r = subprocess.run(["bash", str(bin_dir / name), *args], env=env, capture_output=True,
-                           text=True, timeout=30)
+        r = subprocess.run(
+            ["bash", str(bin_dir / name), *args],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         assert r.returncode == 0, r.stderr
         return r.stdout.strip()
 
-    r = subprocess.run(["bash", str(bin_dir / "keepfold")], env=env, capture_output=True,
-                       text=True, timeout=30)
+    r = subprocess.run(
+        ["bash", str(bin_dir / "keepfold")], env=env, capture_output=True, text=True, timeout=30
+    )
     assert r.returncode == 1 and "not installed" in r.stderr
 
     copy(opt, "0.9.0")
@@ -78,8 +90,9 @@ def test_deb_control_and_desktop_entry():
     assert entry["Icon"] == "keepfold"
 
 
-@pytest.mark.skipif(not sys.platform.startswith("linux"),
-                    reason="the .deb's prerm runs under /bin/sh on Linux (CI)")
+@pytest.mark.skipif(
+    not sys.platform.startswith("linux"), reason="the .deb's prerm runs under /bin/sh on Linux (CI)"
+)
 def test_prerm_disconnects_the_sudo_user_only_on_remove_and_never_fails(tmp_path):
     """Port Task 25: `apt remove` takes Keepfold out of the AI apps of the user who ran sudo;
     an upgrade, root or no SUDO_USER does nothing; a failing disconnect never stops apt."""
@@ -87,14 +100,20 @@ def test_prerm_disconnects_the_sudo_user_only_on_remove_and_never_fails(tmp_path
     assert subprocess.run(["sh", "-n", str(prerm)]).returncode == 0
     fake, log = tmp_path / "bin", tmp_path / "log"
     fake.mkdir()
-    (fake / "timeout").write_text(f'#!/bin/sh\necho "$@" >> "{log}"\nexit 3\n',
-                                  encoding="utf-8")  # also the failing disconnect
+    (fake / "timeout").write_text(
+        f'#!/bin/sh\necho "$@" >> "{log}"\nexit 3\n', encoding="utf-8"
+    )  # also the failing disconnect
     (fake / "timeout").chmod(0o755)
 
     def run(*args: str, **env: str) -> None:
         e = {k: v for k, v in os.environ.items() if k != "SUDO_USER"}
-        r = subprocess.run(["sh", str(prerm), *args], capture_output=True, text=True, timeout=30,
-                           env={**e, "PATH": f"{fake}:{e.get('PATH', '/usr/bin:/bin')}", **env})
+        r = subprocess.run(
+            ["sh", str(prerm), *args],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            env={**e, "PATH": f"{fake}:{e.get('PATH', '/usr/bin:/bin')}", **env},
+        )
         assert r.returncode == 0, r.stderr
 
     run("upgrade", "0.7.0", SUDO_USER="alice")
@@ -102,5 +121,12 @@ def test_prerm_disconnects_the_sudo_user_only_on_remove_and_never_fails(tmp_path
     run("remove", SUDO_USER="root")
     assert not log.exists()
     run("remove", SUDO_USER="alice")
-    assert log.read_text().split() == ["60", "runuser", "-u", "alice", "--", "/usr/bin/keepfold",
-                                      "disconnect"]
+    assert log.read_text().split() == [
+        "60",
+        "runuser",
+        "-u",
+        "alice",
+        "--",
+        "/usr/bin/keepfold",
+        "disconnect",
+    ]

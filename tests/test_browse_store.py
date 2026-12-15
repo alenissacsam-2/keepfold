@@ -54,15 +54,20 @@ def rows(r) -> int:
 
 
 def browse_files(r) -> dict:
-    return {p.relative_to(r).as_posix(): p.read_bytes() for p in (r / "browse").rglob("*")
-            if p.is_file()}
+    return {
+        p.relative_to(r).as_posix(): p.read_bytes()
+        for p in (r / "browse").rglob("*")
+        if p.is_file()
+    }
 
 
 def add_visit(hist, t, url, title):
     with closing(sqlite3.connect(hist[0].joinpath(*HISTORY))) as con, con:
         uid = con.execute("INSERT INTO urls(url, title) VALUES (?, ?)", (url, title)).lastrowid
-        con.execute("INSERT INTO visits(url, visit_time, visit_duration, transition) "
-                    "VALUES (?, ?, 0, ?)", (uid, chrome_raw(t), LINK))
+        con.execute(
+            "INSERT INTO visits(url, visit_time, visit_duration, transition) VALUES (?, ?, 0, ?)",
+            (uid, chrome_raw(t), LINK),
+        )
 
 
 def local_runner(stop_after: int | None = None):
@@ -84,6 +89,7 @@ def local_runner(stop_after: int | None = None):
 
 
 # ---- only what is new ---------------------------------------------------------------------
+
 
 def test_saving_twice_changes_nothing_and_a_run_reads_only_what_is_new(vault, hist):
     first = imp(vault, hist)
@@ -111,6 +117,7 @@ def test_an_unchanged_history_file_is_not_even_copied(vault, hist, monkeypatch):
 
 # ---- bounded memory: chunks of visits, runs of days ---------------------------------------
 
+
 def test_a_history_is_read_a_chunk_at_a_time_and_the_chunks_change_nothing(hist):
     """However long the history, a source is held a chunk at a time; a visit's time on the
     page is still measured to the next visit across a chunk's edge."""
@@ -123,8 +130,9 @@ def test_a_history_is_read_a_chunk_at_a_time_and_the_chunks_change_nothing(hist)
     assert (rd.top_time, rd.top_id) == (top_t, top_id) and top_id == len(ROWS)
 
 
-def test_small_chunks_and_runs_of_days_make_the_same_store_and_pages(vault, hist, tmp_path,
-                                                                      monkeypatch):
+def test_small_chunks_and_runs_of_days_make_the_same_store_and_pages(
+    vault, hist, tmp_path, monkeypatch
+):
     for day in (1, 2, 3):
         add_visit(hist, m(10, day), "https://lichess.org/practice", "Chess practice")
         add_visit(hist, m(20, day), "https://www.chess.com/lessons/2", "Chess lesson two")
@@ -135,8 +143,9 @@ def test_small_chunks_and_runs_of_days_make_the_same_store_and_pages(vault, hist
     real = store.items
     monkeypatch.setattr(store, "CHUNK", 2)
     monkeypatch.setattr(build, "RENDER_VISITS", 2)
-    monkeypatch.setattr(store, "items", lambda con, days, s: (asked.append(len(days)),
-                                                             real(con, days, s))[1])
+    monkeypatch.setattr(
+        store, "items", lambda con, days, s: (asked.append(len(days)), real(con, days, s))[1]
+    )
     imp(other, hist)
     assert set(asked) == {1}  # one day's visits at a time
     assert browse_files(other) == browse_files(vault)
@@ -144,13 +153,18 @@ def test_small_chunks_and_runs_of_days_make_the_same_store_and_pages(vault, hist
     with closing(store.connect(Vault(vault))) as a, closing(store.connect(Vault(other))) as b:
         assert a.execute(q).fetchall() == b.execute(q).fetchall()
         # a first import into an empty store makes the indexes after its rows
-        assert {n for (n,) in b.execute("SELECT name FROM sqlite_master WHERE type = 'index' "
-                                        "AND tbl_name = 'visits' AND sql IS NOT NULL")} \
-            == {"visits_day", "visits_tkey"}
+        assert {
+            n
+            for (n,) in b.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'index' "
+                "AND tbl_name = 'visits' AND sql IS NOT NULL"
+            )
+        } == {"visits_day", "visits_tkey"}
 
 
 def test_a_stop_mid_read_keeps_each_saved_chunk_and_the_next_run_goes_on_from_it(
-        vault, hist, tmp_path, monkeypatch):
+    vault, hist, tmp_path, monkeypatch
+):
     whole = tmp_path / "whole"
     shutil.copytree(vault, whole)
     imp(whole, hist)
@@ -162,20 +176,23 @@ def test_a_stop_mid_read_keeps_each_saved_chunk_and_the_next_run_goes_on_from_it
             saved.append(done)
             if len(saved) == 2:
                 raise KeyboardInterrupt
+
     with pytest.raises(KeyboardInterrupt):
         imp(vault, hist, step=stop)
     assert 0 < rows(vault) < rows(whole)
     opened: list = []
     real = sources.Since.__enter__
-    monkeypatch.setattr(sources.Since, "__enter__",
-                        lambda self: (opened.append(self), real(self))[1])
+    monkeypatch.setattr(
+        sources.Since, "__enter__", lambda self: (opened.append(self), real(self))[1]
+    )
     imp(vault, hist)
     assert opened[0].total < len(ROWS)  # from the saved chunks' cursor on, not the whole file
     assert rows(vault) == rows(whole) and browse_files(vault) == browse_files(whole)
 
 
 def test_a_stopped_refilter_goes_on_from_the_days_left_not_from_the_oldest(
-        vault, hist, tmp_path, monkeypatch):
+    vault, hist, tmp_path, monkeypatch
+):
     """A settings change makes the next import filter everything again and redo every day; a
     stop in the middle keeps the days already made, so the next run does only the rest."""
     for day in (1, 2, 3):
@@ -183,8 +200,10 @@ def test_a_stopped_refilter_goes_on_from_the_days_left_not_from_the_oldest(
     changed = replace(OWNER, deny=("medium.com",))
 
     def run(r, settings=changed, **kw):
-        return build.run(Vault(r), sources.discover(*hist), settings, embed=Embed(), tz=UTC,
-                         now=m(0, 5), **kw)
+        return build.run(
+            Vault(r), sources.discover(*hist), settings, embed=Embed(), tz=UTC, now=m(0, 5), **kw
+        )
+
     run(vault, OWNER)
     whole = tmp_path / "whole"
     shutil.copytree(vault, whole)
@@ -194,6 +213,7 @@ def test_a_stopped_refilter_goes_on_from_the_days_left_not_from_the_oldest(
     def stop(n, done, total):
         if n == 4 and done == 2:  # the newest day saved, the next one written, not saved
             raise KeyboardInterrupt
+
     with pytest.raises(KeyboardInterrupt):
         run(vault, step=stop)
     totals: dict = {}
@@ -213,8 +233,10 @@ def legacy(r, tmp_path, *, stop_after: int | None = None, old_build: bool = Fals
 
     ud = tmp_path / "local" / "Google" / "Chrome" / "User Data"
     chromium(ud / "Default" / "History", ROWS)
-    chromium(ud / "Profile 1" / "History",
-             [(m(80), "https://www.chess.com/lessons/9", "Chess lesson nine", 300)])
+    chromium(
+        ud / "Profile 1" / "History",
+        [(m(80), "https://www.chess.com/lessons/9", "Chess lesson nine", 300)],
+    )
     found = sources.discover(tmp_path / "local", tmp_path / "roaming")
     v = Vault(r)
     build.run(v, found, OWNER, embed=Embed())
@@ -242,14 +264,14 @@ def legacy(r, tmp_path, *, stop_after: int | None = None, old_build: bool = Fals
                 if label == build.PHASES[1] and done >= 2 * stop_after:
                     job.cancelled.set()
                 real(step, steps, done, total, label)
+
             job.progress = progress
             assert actions.history_import(job, r, {"chrome/Default"})["cancelled"]
             assert 0 < rows(r) < len(ROWS)
             if old_build:
                 with closing(store.connect(v)) as con, con:
                     con.execute("DELETE FROM meta WHERE k = 'legacy'")
-        assert actions.history_import(Job("import", "browse", True), r,
-                                      {"chrome/Default"})["ok"]
+        assert actions.history_import(Job("import", "browse", True), r, {"chrome/Default"})["ok"]
     finally:
         mp.undo()
     return before, page.read_bytes()
@@ -264,14 +286,12 @@ def test_the_app_s_first_import_into_the_store_keeps_the_days_made_before_it(vau
     assert after == before
 
 
-def test_a_stopped_first_import_into_the_store_still_keeps_the_days_made_before_it(
-        vault, tmp_path):
+def test_a_stopped_first_import_into_the_store_still_keeps_the_days_made_before_it(vault, tmp_path):
     before, after = legacy(vault, tmp_path, stop_after=1)
     assert after == before
 
 
-def test_a_first_import_an_older_build_stopped_keeps_the_days_it_had_not_read_yet(
-        vault, tmp_path):
+def test_a_first_import_an_older_build_stopped_keeps_the_days_it_had_not_read_yet(vault, tmp_path):
     before, after = legacy(vault, tmp_path, stop_after=1, old_build=True)
     assert after == before
 
@@ -295,6 +315,7 @@ def test_the_first_read_into_the_store_keeps_a_partly_expired_oldest_day(vault, 
 
 
 # ---- titles in batches --------------------------------------------------------------------
+
 
 class Batches:
     """A stub runner: "ordinary" for every line, except the texts in `drop` and, when `empty`,
@@ -336,13 +357,15 @@ def test_a_short_reply_is_asked_again_in_halves_not_the_whole_batch():
 def test_each_call_is_saved_so_a_stop_keeps_it():
     saved: dict = {}
     gate = iter([True, False])  # the owner comes back after the first call
-    got, c = titles.check(TEXTS, Batches(), ["ordinary"], save=saved.update,
-                          gate=lambda: next(gate))
+    got, c = titles.check(
+        TEXTS, Batches(), ["ordinary"], save=saved.update, gate=lambda: next(gate)
+    )
     assert len(saved) == 25 and saved == got and c["paused"] and c["left"] == 35
 
 
 def test_an_import_stopped_mid_check_keeps_its_labels_and_never_asks_them_again(
-        vault, hist, monkeypatch):
+    vault, hist, monkeypatch
+):
     monkeypatch.setattr(titles, "BATCH", 2)
     stopped = local_runner(stop_after=1)
     with pytest.raises(KeyboardInterrupt):
@@ -354,8 +377,7 @@ def test_an_import_stopped_mid_check_keeps_its_labels_and_never_asks_them_again(
     assert asked and not set(asked) & set(stopped.batches[0])
 
 
-def test_background_checks_wait_for_an_idle_pc_and_a_loaded_model_and_never_load_one(
-        monkeypatch):
+def test_background_checks_wait_for_an_idle_pc_and_a_loaded_model_and_never_load_one(monkeypatch):
     monkeypatch.setattr(localllm, "_PROBES", [])  # never the real 127.0.0.1:11434
     monkeypatch.setattr(localllm, "_lms_exe", lambda cfg: None)
     monkeypatch.setattr(titles, "full_screen", lambda: False)
@@ -376,6 +398,7 @@ def test_background_checks_wait_for_an_idle_pc_and_a_loaded_model_and_never_load
 
 # ---- steps and progress -------------------------------------------------------------------
 
+
 def test_the_phases_come_in_order_and_a_job_s_share_never_goes_back(vault, hist):
     seen: list = []
     imp(vault, hist, runner=local_runner(), step=lambda n, done, total: seen.append(n))
@@ -388,6 +411,7 @@ def test_the_phases_come_in_order_and_a_job_s_share_never_goes_back(vault, hist)
 
 
 # ---- the site pages in the store ----------------------------------------------------------
+
 
 def test_migrate_zips_the_site_pages_moves_them_into_the_store_once(vault, hist):
     v = Vault(vault)
@@ -402,8 +426,9 @@ def test_migrate_zips_the_site_pages_moves_them_into_the_store_once(vault, hist)
     assert not store._site_page_files(v)
     with zipfile.ZipFile(vault / rep["zip"]) as z:
         assert {n: z.read(n) for n in z.namelist()} == pages  # every page, byte for byte
-    assert {"lichess.org", "pornhub.com"} <= {r["site"] for r in
-                                               store.site_rows(v, include_private=True)}
+    assert {"lichess.org", "pornhub.com"} <= {
+        r["site"] for r in store.site_rows(v, include_private=True)
+    }
     again = store.migrate(v, settings=OWNER)
     assert again["already"] and again["zip"] is None and again["removed"] == 0
     add_visit(hist, m(80), "https://lichess.org/practice", "Chess practice")
@@ -421,8 +446,9 @@ def test_the_read_api_never_hands_a_hidden_site_to_claude(vault, hist):
     blob = json.dumps(shown).lower()
     assert not [w for w in HIDDEN_WORDS if w in blob]
     mine = store.site_rows(v, include_private=True)
-    assert any(r["site"] == "pornhub.com" and r["hidden"] and r["audience"] == "local"
-               for r in mine)
+    assert any(
+        r["site"] == "pornhub.com" and r["hidden"] and r["audience"] == "local" for r in mine
+    )
     assert store.site_rows(v, since="2026-11-10") == []  # every visit was on the 9th
 
 

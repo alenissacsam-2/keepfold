@@ -28,4 +28,5 @@ def test_tools_list_stays_under_its_cap(root, edition):
     size = len(json.dumps(anyio.run(main), separators=(",", ":"), ensure_ascii=False))
     assert size <= CAPS[edition], (
         f"tools/list is {size} chars for the {edition} edition, cap {CAPS[edition]}: every chat "
-        "pays this. Trim the new description text; do not raise the cap.")
+        "pays this. Trim the new description text; do not raise the cap."
+    )

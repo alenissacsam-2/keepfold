@@ -39,8 +39,11 @@ def same(got, want):
 
 
 @settings(**PROPS)
-@given(histories(min_size=0, max_size=45), st.sampled_from(DAYS),
-       st.sets(st.sampled_from(CONCEPTS), max_size=3))
+@given(
+    histories(min_size=0, max_size=45),
+    st.sampled_from(DAYS),
+    st.sets(st.sampled_from(CONCEPTS), max_size=3),
+)
 def test_the_shared_stream_and_fold_equal_the_old_ones(hist, today, high):
     pcs = pcs_of()
     want_items = list(old_items(hist, pcs))
@@ -51,8 +54,7 @@ def test_the_shared_stream_and_fold_equal_the_old_ones(hist, today, high):
         assert list(levels._items(hist, pcs)) == want_items
         assert levels.fold(hist, today, pcs, set(high)) == want  # a hit
         # a filtered copy of the same events (planner's) and a generator are hits too
-        assert list(levels._items([e for e in hist if "ts" in e and "id" in e], pcs)) \
-            == want_items
+        assert list(levels._items([e for e in hist if "ts" in e and "id" in e], pcs)) == want_items
         assert levels.fold(iter(hist), today, dict(pcs), set(high)) == want
         assert levels._share.get()["s"][0] == hist
 
@@ -82,13 +84,16 @@ def test_the_same_events_with_other_problem_links_are_not_a_hit(hist, cut):
 
 # ---- the shapes the generator may miss, by hand --------------------------------------------
 
+
 def test_the_usual_log_cuts_from_the_shared_stream_without_a_second_resolve(monkeypatch):
-    hist = [ask(1, "2026-01-01T08:00:00Z", "concept:c0"),
-            grade_ev(2, "2026-01-01T08:01:00Z", "wrong", ref="0" * 23 + "001",
-                     mistakes=["m1"]),
-            grade_ev(3, "2026-01-02T08:01:00Z", "correct", object="concept:c0",
-                     targets_mistakes=["m1"]),
-            grade_ev(4, "2026-01-09T08:01:00Z", "wrong", object="concept:c1", mistakes=["m2"])]
+    hist = [
+        ask(1, "2026-01-01T08:00:00Z", "concept:c0"),
+        grade_ev(2, "2026-01-01T08:01:00Z", "wrong", ref="0" * 23 + "001", mistakes=["m1"]),
+        grade_ev(
+            3, "2026-01-02T08:01:00Z", "correct", object="concept:c0", targets_mistakes=["m1"]
+        ),
+        grade_ev(4, "2026-01-09T08:01:00Z", "wrong", object="concept:c1", mistakes=["m2"]),
+    ]
     calls = []
     real = levels._stream
     monkeypatch.setattr(levels, "_stream", lambda *a, **k: (calls.append(k), real(*a, **k))[1])
@@ -103,16 +108,28 @@ def test_the_usual_log_cuts_from_the_shared_stream_without_a_second_resolve(monk
 def test_a_later_void_remap_regrade_or_ask_is_not_known_at_the_cut(late):
     """The fold of the old events has not seen what is written after the cut day: those events
     are not a prefix of the whole log's items, and the cut is resolved by itself."""
-    a, g = ask(1, "2026-01-01T08:00:00Z", "concept:c0"), grade_ev(
-        2, "2026-01-01T08:01:00Z", "wrong", ref="0" * 23 + "001", mistakes=["m1"])
+    a, g = (
+        ask(1, "2026-01-01T08:00:00Z", "concept:c0"),
+        grade_ev(2, "2026-01-01T08:01:00Z", "wrong", ref="0" * 23 + "001", mistakes=["m1"]),
+    )
     tail = {
         "void": [{**grade_ev(3, "2026-01-20T08:00:00Z"), "kind": "void", "ref": g["id"]}],
-        "remap": [{**grade_ev(3, "2026-01-20T08:00:00Z"), "kind": "remap",
-                   "ref": "concept:c0", "object": "concept:c1"}],
-        "regrade": [{**grade_ev(3, "2026-01-20T08:00:00Z"), "kind": "void", "ref": g["id"]},
-                    {**grade_ev(4, "2026-01-20T08:01:00Z", "correct"), "kind": "log",
-                     "payload": {"kind": "self_report", "regrade_of": g["id"],
-                                 "verdict": "correct"}}],
+        "remap": [
+            {
+                **grade_ev(3, "2026-01-20T08:00:00Z"),
+                "kind": "remap",
+                "ref": "concept:c0",
+                "object": "concept:c1",
+            }
+        ],
+        "regrade": [
+            {**grade_ev(3, "2026-01-20T08:00:00Z"), "kind": "void", "ref": g["id"]},
+            {
+                **grade_ev(4, "2026-01-20T08:01:00Z", "correct"),
+                "kind": "log",
+                "payload": {"kind": "self_report", "regrade_of": g["id"], "verdict": "correct"},
+            },
+        ],
         "ask": [ask(3, "2026-01-20T08:00:00Z", "concept:c9")],
     }[late]
     hist = [a, g, *tail]
@@ -136,8 +153,10 @@ def test_a_grade_naming_an_ask_written_after_the_cut_day_reads_without_it():
 
 
 def test_an_event_log_changed_inside_a_block_is_not_served_from_the_old_stream():
-    hist = [ask(1, "2026-01-01T08:00:00Z", "concept:c0"),
-            grade_ev(2, "2026-01-01T08:01:00Z", "wrong", ref="0" * 23 + "001")]
+    hist = [
+        ask(1, "2026-01-01T08:00:00Z", "concept:c0"),
+        grade_ev(2, "2026-01-01T08:01:00Z", "wrong", ref="0" * 23 + "001"),
+    ]
     with levels.sharing():
         assert len(list(levels._items(hist, {}))) == 2
         hist = [*hist, grade_ev(3, "2026-01-02T08:01:00Z", "correct", object="concept:c0")]
@@ -160,23 +179,30 @@ def vault(tmp_path):
     log = EventLog(v)
     # the cut is 30 days back (dashboard.MISTAKE_DAYS): m1 resolved before it and open again
     # after it, m2 open at it and resolved after it
-    rows = [(45, "wrong", "two-pointers", ["m1"], None),
-            (44, "partial", "arrays-basics", ["m2"], None),
-            (36, "correct", "two-pointers", None, ["m1"]),
-            (35, "correct", "two-pointers", None, ["m1"]),
-            (34, "correct", "two-pointers", None, ["m1"]),
-            (28, "correct", "arrays-basics", None, ["m2"]),
-            (27, "correct", "arrays-basics", None, ["m2"]),
-            (26, "correct", "arrays-basics", None, ["m2"]),
-            (20, "wrong", "two-pointers", ["m1"], None)]
+    rows = [
+        (45, "wrong", "two-pointers", ["m1"], None),
+        (44, "partial", "arrays-basics", ["m2"], None),
+        (36, "correct", "two-pointers", None, ["m1"]),
+        (35, "correct", "two-pointers", None, ["m1"]),
+        (34, "correct", "two-pointers", None, ["m1"]),
+        (28, "correct", "arrays-basics", None, ["m2"]),
+        (27, "correct", "arrays-basics", None, ["m2"]),
+        (26, "correct", "arrays-basics", None, ["m2"]),
+        (20, "wrong", "two-pointers", ["m1"], None),
+    ]
     for ago, verdict, concept, mistakes, targets in rows:
         f = {"object": f"concept:{concept}", "verdict": verdict, "item_type": "recall"}
         if mistakes:
             f["mistakes"] = mistakes
         if targets:
             f["targets_mistakes"] = targets
-        log.append(session="cli", kind="grade", source="external",
-                   now=NOW - timedelta(days=ago, hours=1), fields=f)
+        log.append(
+            session="cli",
+            kind="grade",
+            source="external",
+            now=NOW - timedelta(days=ago, hours=1),
+            fields=f,
+        )
     return v
 
 
@@ -189,8 +215,9 @@ def test_a_dashboard_built_with_one_resolve_equals_one_built_with_one_per_pass(v
     shared = _build(vault)
     # the old build: no shared stream, and the cut-day board from a fold of the old events
     monkeypatch.setattr(levels, "sharing", nullcontext)
-    monkeypatch.setattr(levels, "mistakes_as_of",
-                        lambda events, cut, pcs: old_mistakes(events, cut, pcs))
+    monkeypatch.setattr(
+        levels, "mistakes_as_of", lambda events, cut, pcs: old_mistakes(events, cut, pcs)
+    )
     assert _build(vault) == shared
     assert json.loads(shared)["history"]["mistakes"] == {"opened": 1, "resolved": 1}
 

@@ -32,7 +32,7 @@ MAX_CHARS, MAX_LINE, TITLE = 150_000, 400, 80
 MAX_TOPICS, MAX_ITEMS = 60, 60
 PAST_DAYS = 60  # a month-and-day with no year this far back is next year's
 
-_WORD = (r"week|unit|module|chapter|lecture|topic|part|session")
+_WORD = r"week|unit|module|chapter|lecture|topic|part|session"
 _PREFIXED = re.compile(rf"^(?:[-*•]\s*)?(?:{_WORD})\s*\d+[a-z]?\s*[:.\-–—)]\s*(.+)$", re.I)
 _NUMBERED = re.compile(r"^\d{1,2}(?:\.\d{1,2}){0,2}[.)]?\s+([A-Z].+)$")
 _MD_HEAD = re.compile(r"^(#{1,6})\s+(.+?)\s*#*$")
@@ -43,14 +43,27 @@ _SKIP = re.compile(
     r"honesty)|syllabus|course (?:description|overview|outcomes?|objectives?|information|"
     r"details?|schedule|policies)|learning (?:outcomes?|objectives?)|contact|instructors?|"
     r"communication|late|accommodations?|resources?|important dates|contents?|"
-    r"introduction to the course|overview|weekly schedule|tentative schedule)\b", re.I)
+    r"introduction to the course|overview|weekly schedule|tentative schedule)\b",
+    re.I,
+)
 _KIND = re.compile(
     r"\b(mid-?terms?|mid-?sem(?:ester)?|end-?sem(?:ester)?|exams?|examinations?|quizz?(?:es)?|"
-    r"tests?|viva(?:\s+voce)?|practicals?|assignments?|homeworks?|projects?)\b", re.I)
-_LABEL = {"midterm": "midterm", "midsem": "midterm", "endsem": "exam", "exam": "exam",
-          "quiz": "quiz", "test": "test", "viva": "viva",
-          "practical": "practical", "assignment": "assignment", "homework": "assignment",
-          "project": "project"}
+    r"tests?|viva(?:\s+voce)?|practicals?|assignments?|homeworks?|projects?)\b",
+    re.I,
+)
+_LABEL = {
+    "midterm": "midterm",
+    "midsem": "midterm",
+    "endsem": "exam",
+    "exam": "exam",
+    "quiz": "quiz",
+    "test": "test",
+    "viva": "viva",
+    "practical": "practical",
+    "assignment": "assignment",
+    "homework": "assignment",
+    "project": "project",
+}
 _NEEDS_DUE = {"assignment", "project"}  # "Project ideas" is a topic: these need a due word
 _DUE = re.compile(r"\b(?:due|deadline|submit|submitted|submission|hand[- ]?in)\b", re.I)
 _NUMERIC = r"\b\d{1,2}[/.]\d{1,2}[/.]\d{2,4}\b|\b\d{1,2}/\d{1,2}\b"
@@ -85,11 +98,14 @@ class Found:
 
 # ---- reading ------------------------------------------------------------------------------
 
+
 def clean(text: str) -> str:
     """The file's text, safe to store and quote: newlines unified, control and bidi characters
     out, each line at most MAX_LINE, all at most MAX_CHARS."""
-    lines = (render.term(ln).rstrip()[:MAX_LINE]
-             for ln in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"))
+    lines = (
+        render.term(ln).rstrip()[:MAX_LINE]
+        for ln in text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    )
     return "\n".join(lines)[:MAX_CHARS]
 
 
@@ -123,11 +139,14 @@ def read(path: Path) -> tuple[str, bool]:
     if not path.is_file():
         raise VaultError("invalid_argument", f"No file at {path}.")
     if path.stat().st_size > LIMIT[suffix]:
-        raise VaultError("invalid_argument",
-                         f"That file is over {LIMIT[suffix] // 2**20} MB; a syllabus is smaller.")
+        raise VaultError(
+            "invalid_argument",
+            f"That file is over {LIMIT[suffix] // 2**20} MB; a syllabus is smaller.",
+        )
     raw = path.read_bytes()
     if suffix in (".pdf", ".docx"):
         from keepfold import more_sources
+
         parse = more_sources._Parser()
         try:
             got = parse("pdfpages" if suffix == ".pdf" else "docx", raw)
@@ -149,6 +168,7 @@ def read(path: Path) -> tuple[str, bool]:
 
 
 # ---- dates --------------------------------------------------------------------------------
+
 
 def resolve(raw: str, hint: int | None, today: date) -> tuple[str | None, bool]:
     """(YYYY-MM-DD or None, year assumed) for the date text `raw`. None: ambiguous or not a
@@ -176,16 +196,21 @@ def resolve(raw: str, hint: int | None, today: date) -> tuple[str | None, bool]:
             if hint is None and date(year, mon, day) < today - timedelta(days=PAST_DAYS):
                 year += 1
         return date(year, mon, day).isoformat(), assumed
-    except (ValueError, StopIteration):
+    except ValueError, StopIteration:
         return None, False
 
 
 # ---- extraction ---------------------------------------------------------------------------
 
+
 def _safe(text: str, limit: int = TITLE) -> str | None:
     t = render.plain(text, limit).strip(" .:;,-–—_*#|`")
-    if (not any(c.isalpha() for c in t) or claims.unsafe(t) or claims.command(t)
-            or secret_pattern(t)):
+    if (
+        not any(c.isalpha() for c in t)
+        or claims.unsafe(t)
+        or claims.command(t)
+        or secret_pattern(t)
+    ):
         return None
     return t
 
@@ -243,8 +268,16 @@ def _item(line: str, hint: int | None, today: date) -> Item | None:
     akind = _label(m[1])
     if akind in _NEEDS_DUE and not _DUE.search(line):
         return None
-    title = _safe(_END.sub("", _WEIGHT.sub("", _DATE.sub("", line, count=1)).replace("|", " ")
-                          .lstrip("-*•#> \t")), TITLE) or akind.capitalize()
+    title = (
+        _safe(
+            _END.sub(
+                "",
+                _WEIGHT.sub("", _DATE.sub("", line, count=1)).replace("|", " ").lstrip("-*•#> \t"),
+            ),
+            TITLE,
+        )
+        or akind.capitalize()
+    )
     day, assumed = resolve(d[0], hint, today)
     return Item(title, akind, d[0], day, assumed, line)
 
@@ -259,6 +292,7 @@ def _label(word: str) -> str:
 
 # ---- the source page and the proposals -----------------------------------------------------
 
+
 def save_source(vault: Vault, found: Found, text: str, name: str) -> str:
     """The page the proposals quote: one resource per distinct text (its id ends in the text's
     hash, so a rerun finds it), written through the vault. Its id."""
@@ -267,12 +301,20 @@ def save_source(vault: Vault, found: Found, text: str, name: str) -> str:
     title = f"Syllabus: {found.course}"
     if not vault.path_for("resource", pid).is_file():
         vault.create_note(
-            "resource", pid,
-            {"title": title, "kind": "resource", "resource_type": "course", "status": "reference",
-             "covers": [], "related": [],
-             "summary": f"Syllabus text imported from {render.plain(name, 80)}"},
+            "resource",
+            pid,
+            {
+                "title": title,
+                "kind": "resource",
+                "resource_type": "course",
+                "status": "reference",
+                "covers": [],
+                "related": [],
+                "summary": f"Syllabus text imported from {render.plain(name, 80)}",
+            },
             f"# {title}\n\nImported from {render.plain(name, 80)}; text as read, untrusted.\n\n"
-            f"{text}\n")
+            f"{text}\n",
+        )
     return pid
 
 
@@ -281,6 +323,7 @@ def propose(vault: Vault, path: Path, today: date | None = None, now=None) -> di
     {"source", "course", "topics": [...], "items": [...]}: each the proposal's payload when new
     (None for one logged before: a rerun adds nothing)."""
     from keepfold.night import proposals
+
     text, with_topics = read(path)
     today = today or date.today()
     found = extract(text, today, path.stem, with_topics)
@@ -289,11 +332,20 @@ def propose(vault: Vault, path: Path, today: date | None = None, now=None) -> di
         return out
     src = out["source"] = save_source(vault, found, text, path.name)
     for t in found.topics:
-        e = proposals.make_syllabus(vault, "syllabus_topic", t.title, t.quote, src,
-                                    course=found.course, now=now)
+        e = proposals.make_syllabus(
+            vault, "syllabus_topic", t.title, t.quote, src, course=found.course, now=now
+        )
         out["topics"].append((t, e))
     for i in found.items:
-        e = proposals.make_syllabus(vault, "syllabus_assessment", i.title, i.quote, src,
-                                    course=found.course, item=i, now=now)
+        e = proposals.make_syllabus(
+            vault,
+            "syllabus_assessment",
+            i.title,
+            i.quote,
+            src,
+            course=found.course,
+            item=i,
+            now=now,
+        )
         out["items"].append((i, e))
     return out

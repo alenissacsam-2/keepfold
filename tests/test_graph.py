@@ -49,7 +49,8 @@ def test_rule_pins_cascade_names():
     src = Path(cascade.__file__).read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(src).hexdigest() == CASCADE_SHA, (
         "src/keepfold/cascade.py changed: bump graph.RULE (so every index refills its name "
-        "keys) and update CASCADE_SHA in tests/test_graph.py")
+        "keys) and update CASCADE_SHA in tests/test_graph.py"
+    )
 
 
 def test_keys_shares_multiword_bridge():
@@ -59,9 +60,11 @@ def test_keys_shares_multiword_bridge():
 
 
 def test_keys_line_start_label_words_are_no_names():
-    page_text = ("Date: 5 May 2026\nSource: chat\n- Timeline of the move\n# Notes\n"
-                 "1. Claude helped with the packing\n> Quote from a friend\n**Bold** opener\n"
-                 "We asked Claude about Fenwick Bay\n")
+    page_text = (
+        "Date: 5 May 2026\nSource: chat\n- Timeline of the move\n# Notes\n"
+        "1. Claude helped with the packing\n> Quote from a friend\n**Bold** opener\n"
+        "We asked Claude about Fenwick Bay\n"
+    )
     got = graph.keys(page_text)
     assert not got & {"date", "source", "timeline", "notes", "claude helped", "quote", "bold"}
     assert "claude" in got and "fenwick bay" in got  # mid-sentence names stay
@@ -256,8 +259,14 @@ def view(tmp_path, withhold=None, **pages):
 
 
 def test_neighbours_shares_rare_key_and_skips_hub(tmp_path, monkeypatch):
-    ix = view(tmp_path, a="Fenwick Bay and Taldrick", b="Fenwick Bay again",
-              c="We saw Taldrick too, with Fenwick Bay", d="gadgets here", e="weather there")
+    ix = view(
+        tmp_path,
+        a="Fenwick Bay and Taldrick",
+        b="Fenwick Bay again",
+        c="We saw Taldrick too, with Fenwick Bay",
+        d="gadgets here",
+        e="weather there",
+    )
     got = graph.neighbours(ix, ["a"])
     assert {i for i, _ in got["a"]} == {"b", "c"}
     assert max(p for _, p in got["a"]) == 1.0
@@ -269,8 +278,15 @@ def test_neighbours_shares_rare_key_and_skips_hub(tmp_path, monkeypatch):
 
 
 def test_neighbours_exclude_seeds_and_withheld(tmp_path):
-    ix = view(tmp_path, withhold=lambda _: {"c"}, a="Fenwick Bay one", b="Fenwick Bay two",
-              c="Fenwick Bay three", d="gadgets here", e="weather there")
+    ix = view(
+        tmp_path,
+        withhold=lambda _: {"c"},
+        a="Fenwick Bay one",
+        b="Fenwick Bay two",
+        c="Fenwick Bay three",
+        d="gadgets here",
+        e="weather there",
+    )
     assert graph.neighbours(ix, ["a", "b"]) == {"a": [], "b": []}  # b is a seed, c withheld
     assert [i for i, _ in graph.neighbours(ix, ["a"])["a"]] == ["b"]
 
@@ -278,8 +294,13 @@ def test_neighbours_exclude_seeds_and_withheld(tmp_path):
 def test_neighbours_weigh_a_bridge_by_its_own_strength_not_the_seeds_best(tmp_path):
     # S18 q050: a seed whose only shared key is a hub (Claude, df 10 of 14) got p = 1.0, the same
     # as a seed that shares one name between two pages, so hub pages took the bridge slots
-    ix = view(tmp_path, x="See Fenwick Bay", y="Then Fenwick Bay again",
-              **{f"h{i}": f"Ask Claude {i}" for i in range(10)}, z="gadgets here")
+    ix = view(
+        tmp_path,
+        x="See Fenwick Bay",
+        y="Then Fenwick Bay again",
+        **{f"h{i}": f"Ask Claude {i}" for i in range(10)},
+        z="gadgets here",
+    )
     got = graph.neighbours(ix, ["h0", "x"])
     assert got["x"] == [("y", 1.0)]  # one df-2 name is a full bridge
     assert got["h0"] and max(p for _, p in got["h0"]) < 0.1  # a hub is a faint one

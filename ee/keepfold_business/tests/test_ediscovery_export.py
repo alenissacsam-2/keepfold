@@ -31,7 +31,8 @@ def test_a_steward_exports_a_space_in_the_format(w, fmt):
     assert not (z.parent / "export").exists()  # only the zip stays
     if fmt == "mem":
         assert {"manifest.json", "CHECKSUMS", "items/pages.jsonl", "audit/tombstones.jsonl"} <= set(
-            ns)
+            ns
+        )
         man = json.loads(zipfile.ZipFile(z).read("manifest.json"))
         assert man["counts"]["items"] == 1
     else:
@@ -55,10 +56,13 @@ def test_everyone_else_is_refused_as_for_zip(w, fmt, who, sid):
 
 @pytest.mark.parametrize("fmt", ["mem", "okf"])
 def test_private_pages_are_included_as_in_zip(w, fmt):
-    for vault, pid, word in ((spaces.space_root(w.root, "hr"), "hr-secret", "hrprivatecanary"),
-                             (spaces.ensure_personal(w.root, w.w), "own-secret", "ownprivate")):
+    for vault, pid, word in (
+        (spaces.space_root(w.root, "hr"), "hr-secret", "hrprivatecanary"),
+        (spaces.ensure_personal(w.root, w.w), "own-secret", "ownprivate"),
+    ):
         (vault / "notes" / f"{pid}.md").write_text(
-            f'---\nid: "{pid}"\ntitle: "T"\nprivate: true\n---\n{word}\n', "utf-8")
+            f'---\nid: "{pid}"\ntitle: "T"\nprivate: true\n---\n{word}\n', "utf-8"
+        )
     assert "hrprivatecanary" in text(exports.space(w.root, w.view(w.stew), "hr", w.stew, fmt))[0]
     z = exports.personal(w.root, w.view(w.w), w.w, "", fmt)
     assert "ownprivate" in text(z)[0]

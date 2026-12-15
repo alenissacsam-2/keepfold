@@ -83,6 +83,7 @@ def _tier() -> Tier | None:
     installed (checked only above the limit, so a small vault never imports it)."""
     if APPROX not in _TIERS and _AUTO and importlib.util.find_spec(APPROX) is not None:
         from keepfold import ann_usearch
+
         register(APPROX, ann_usearch.TIER)
     return _TIERS.get(APPROX)
 
@@ -127,8 +128,14 @@ def why(path: Path) -> str:
     return _WHY.get(str(path), "")
 
 
-def top_rows(best: np.ndarray, k: int, extra: np.ndarray, choice: Choice, q: np.ndarray,
-             rowof: dict[str, int]) -> tuple[np.ndarray, np.floating]:
+def top_rows(
+    best: np.ndarray,
+    k: int,
+    extra: np.ndarray,
+    choice: Choice,
+    q: np.ndarray,
+    rowof: dict[str, int],
+) -> tuple[np.ndarray, np.floating]:
     """(rows, t) for `_rank`'s candidate set: the page rows of `best` (every page's exact best
     chunk cosine) to score, and `t`, the k-th best cosine, which any page outside the rows is
     taken to score at most. `extra` (keyword, phonetic and own-line hits) is always in.
@@ -137,8 +144,9 @@ def top_rows(best: np.ndarray, k: int, extra: np.ndarray, choice: Choice, q: np.
     n = len(best)
     if choice.tier is not None:
         try:
-            got = np.fromiter((rowof[i] for i in choice.tier.candidates(q, k) if i in rowof),
-                              np.intp)
+            got = np.fromiter(
+                (rowof[i] for i in choice.tier.candidates(q, k) if i in rowof), np.intp
+            )
         except (OSError, ValueError, RuntimeError) as e:  # a disposable index: exact instead
             log.warning("fast index not used: %s", type(e).__name__)
             got = np.zeros(0, np.intp)
@@ -192,6 +200,6 @@ def _live_rows(db: Path) -> int:
     try:
         with closing(vecstore.connect(db, create=False)) as con:
             row = con.execute("SELECT rows FROM mat").fetchone()
-    except (sqlite3.Error, OSError):
+    except sqlite3.Error, OSError:
         return 0
     return int(row[0]) if row else 0

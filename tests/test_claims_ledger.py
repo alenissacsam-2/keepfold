@@ -74,7 +74,8 @@ def doc_files(root: Path = ROOT) -> list[Path]:
     """The markdown docs covered by the claims ledger."""
     files = [root / "README.md", root / "memlife" / "README.md"]
     files.extend(
-        p for p in sorted((root / "docs").glob("*.md"))
+        p
+        for p in sorted((root / "docs").glob("*.md"))
         if p.name not in {"CLAIMS.md", "CORRECTIONS.md"}
     )
     bench = root / "docs" / "benchmarks"
@@ -206,10 +207,12 @@ def test_claims_and_corrections_are_linked():
 
 
 def test_inline_parser_examples():
-    sample_doc = [(
-        "README.md",
-        "Fast scores 0.835 at 12 ms across 100 pages (95% pass, 3x speedup).\n",
-    )]
+    sample_doc = [
+        (
+            "README.md",
+            "Fast scores 0.835 at 12 ms across 100 pages (95% pass, 3x speedup).\n",
+        )
+    ]
     empty_ledger = (
         "| ID | Claim | Location | Value | Source | Command | Dataset | Measured | Status |\n"
         "|---|---|---|---|---|---|---|---|---|\n"

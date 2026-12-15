@@ -34,7 +34,11 @@ from test_web_shell import (  # noqa: F401  (url and live are fixtures)
 
 from keepfold import i18n
 
-pytestmark = [pytest.mark.usefixtures("home", "fakes"), pytest.mark.slow, pytest.mark.xdist_group("browser")]
+pytestmark = [
+    pytest.mark.usefixtures("home", "fakes"),
+    pytest.mark.slow,
+    pytest.mark.xdist_group("browser"),
+]
 TABS = ["home", "brain", "library", "you", "timeline", "ideas", "study", "help"]
 
 # window.__sweep(label, root) -> {label, text: [unbracketed visible text], over: [overflowing controls]}
@@ -105,14 +109,21 @@ def report(out, floor=(500, 100, 10)) -> None:
     snaps = [v for v in out["vals"] if isinstance(v, dict) and "label" in v]
     assert snaps, "no snapshot was taken"
     # the sweep looked at something: a broken selector would pass with nothing checked
-    assert all(sum(s[k] for s in snaps) >= n for k, n in zip(("texts", "ctls", "wrapOff"), floor, strict=True)), [(s["label"], s["texts"], s["ctls"], s["wrapOff"]) for s in snaps]
+    assert all(
+        sum(s[k] for s in snaps) >= n
+        for k, n in zip(("texts", "ctls", "wrapOff"), floor, strict=True)
+    ), [(s["label"], s["texts"], s["ctls"], s["wrapOff"]) for s in snaps]
     lines = [f"{s['label']}: not bracketed: {t!r}" for s in snaps for t in dict.fromkeys(s["text"])]
     lines += [f"{s['label']}: overflow: {o}" for s in snaps for o in s["over"]]
     assert not lines, f"{len(lines)} offenders in {len(snaps)} snapshots:\n" + "\n".join(lines)
 
 
 def go(section: str) -> list:
-    return [ev(f"location.hash = '#{section}'; 0"), until("!!document.querySelector('main h1')", 8000), wait(500)]
+    return [
+        ev(f"location.hash = '#{section}'; 0"),
+        until("!!document.querySelector('main h1')", 8000),
+        wait(500),
+    ]
 
 
 NEWS = {"version": "9.9.9", "items": ["A release note line"], "do": ["Restart the app"]}
@@ -131,65 +142,138 @@ def test_every_app_section_dialog_palette_is_bracketed_and_fits(tmp_path, url, p
         steps += go(sec) + [SNAP(sec)]
     steps += go("status") + [
         SNAP("status-whats-new"),  # the news sheet is on Status
-        click("#local-badge"), until("!!document.querySelector('#egress')", 6000), wait(500), SNAP("egress-dialog"),
-        key("Escape", "Escape", 27), until("!document.querySelector('#egress')", 4000),
-        CTRL_K, until("!!document.querySelector('.apal')", 4000), wait(300), SNAP("palette"),
-        ev("(() => { const i = document.querySelector('.apal input'); i.value = 'zzzzqq'; i.dispatchEvent(new Event('input', { bubbles: true })); return 0; })()"), wait(300), SNAP("palette-ask"),
-        key("Escape", "Escape", 27), until("!document.querySelector('.apal')", 4000),
+        click("#local-badge"),
+        until("!!document.querySelector('#egress')", 6000),
+        wait(500),
+        SNAP("egress-dialog"),
+        key("Escape", "Escape", 27),
+        until("!document.querySelector('#egress')", 4000),
+        CTRL_K,
+        until("!!document.querySelector('.apal')", 4000),
+        wait(300),
+        SNAP("palette"),
+        ev(
+            "(() => { const i = document.querySelector('.apal input'); i.value = 'zzzzqq'; i.dispatchEvent(new Event('input', { bubbles: true })); return 0; })()"
+        ),
+        wait(300),
+        SNAP("palette-ask"),
+        key("Escape", "Escape", 27),
+        until("!document.querySelector('.apal')", 4000),
         # Copy details sits before its GitHub link; a blocked clipboard shows the text in a box, which is also swept
-        ev("(document.querySelector('a[href*=\"/issues\"]') || {}).previousElementSibling.click(); 0"), wait(600), SNAP("report-a-problem"),
+        ev(
+            "(document.querySelector('a[href*=\"/issues\"]') || {}).previousElementSibling.click(); 0"
+        ),
+        wait(600),
+        SNAP("report-a-problem"),
         # the welcome guide: four screens
-        *go("setup"), click("#welcome-open"), until("!!document.querySelector('#welcome #wg-next')", 8000), wait(600), SNAP("welcome-1", "#welcome"),
+        *go("setup"),
+        click("#welcome-open"),
+        until("!!document.querySelector('#welcome #wg-next')", 8000),
+        wait(600),
+        SNAP("welcome-1", "#welcome"),
     ]
     for n in (2, 3, 4):
-        steps += [ev("(document.getElementById('wg-next') || {click() {}}).click(); 0"), wait(900), SNAP(f"welcome-{n}", "#welcome")]
+        steps += [
+            ev("(document.getElementById('wg-next') || {click() {}}).click(); 0"),
+            wait(900),
+            SNAP(f"welcome-{n}", "#welcome"),
+        ]
     out = run_page(tmp_path, url + "#status", steps, init=init(STUB, WITH_NEWS), limit=200)
     report(out)
 
 
 def test_the_confirm_dialog_is_bracketed_and_fits(tmp_path, url, pseudo):
-    out = run_page(tmp_path, url + "#shell-story", [
-        until("!!document.querySelector('#st-confirm')", 15000), click("#st-confirm"), until("!!document.querySelector('.dialog')", 6000), wait(700), SNAP("confirm", ".dialog"),
-    ], init=init(STUB), limit=100)
+    out = run_page(
+        tmp_path,
+        url + "#shell-story",
+        [
+            until("!!document.querySelector('#st-confirm')", 15000),
+            click("#st-confirm"),
+            until("!!document.querySelector('.dialog')", 6000),
+            wait(700),
+            SNAP("confirm", ".dialog"),
+        ],
+        init=init(STUB),
+        limit=100,
+    )
     report(out, (3, 2, 0))
 
 
 def test_every_dashboard_tab_and_its_palette_is_bracketed_and_fits(tmp_path, live, pseudo):
     steps = [until("!!document.querySelector('#view-home h1')", 20000), wait(800)]
     for tab in TABS:
-        steps += [click(f"#tab-{tab}"), until(f"!!document.querySelector('#view-{tab}')", 8000), wait(900), SNAP(f"dash-{tab}")]
-    steps += [CTRL_K, until("!!document.querySelector('[role=dialog] input')", 4000), wait(300), SNAP("dash-palette"),
-              ev("(() => { const i = document.querySelector('[role=dialog] input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, 'keepfold'); i.dispatchEvent(new Event('input', { bubbles: true })); return 0; })()"),
-              wait(700), SNAP("dash-palette-search")]
-    out = run_page(tmp_path, f"http://127.0.0.1:{live.port}/?t={live.token}", steps, init=init(), limit=240)
+        steps += [
+            click(f"#tab-{tab}"),
+            until(f"!!document.querySelector('#view-{tab}')", 8000),
+            wait(900),
+            SNAP(f"dash-{tab}"),
+        ]
+    steps += [
+        CTRL_K,
+        until("!!document.querySelector('[role=dialog] input')", 4000),
+        wait(300),
+        SNAP("dash-palette"),
+        ev(
+            "(() => { const i = document.querySelector('[role=dialog] input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, 'keepfold'); i.dispatchEvent(new Event('input', { bubbles: true })); return 0; })()"
+        ),
+        wait(700),
+        SNAP("dash-palette-search"),
+    ]
+    out = run_page(
+        tmp_path, f"http://127.0.0.1:{live.port}/?t={live.token}", steps, init=init(), limit=240
+    )
     report(out)
 
 
 def test_quick_capture_is_bracketed_and_fits(tmp_path, live, pseudo):
-    out = run_page(tmp_path, f"http://127.0.0.1:{live.port}/capture?t={live.token}", [
-        until("!!document.getElementById('cap')", 15000), wait(300), SNAP("capture"),
-        ev("(() => { const i = document.getElementById('cap'); i.value = '//fact: a line'; i.dispatchEvent(new Event('input')); return 0; })()"), wait(300), SNAP("capture-typed"),
-    ], init=init(), limit=100)
+    out = run_page(
+        tmp_path,
+        f"http://127.0.0.1:{live.port}/capture?t={live.token}",
+        [
+            until("!!document.getElementById('cap')", 15000),
+            wait(300),
+            SNAP("capture"),
+            ev(
+                "(() => { const i = document.getElementById('cap'); i.value = '//fact: a line'; i.dispatchEvent(new Event('input')); return 0; })()"
+            ),
+            wait(300),
+            SNAP("capture-typed"),
+        ],
+        init=init(),
+        limit=100,
+    )
     report(out, (1, 0, 0))
 
 
 def test_the_sweep_sees_a_bare_word_a_cut_off_button_and_skips_user_content(tmp_path, live, pseudo):
-    out = run_page(tmp_path, f"http://127.0.0.1:{live.port}/capture?t={live.token}", [
-        until("!!document.getElementById('cap')", 15000),
-        ev("""(() => { const d = document.createElement('div');  // styles through the CSSOM: the page's CSP refuses a style attribute
+    out = run_page(
+        tmp_path,
+        f"http://127.0.0.1:{live.port}/capture?t={live.token}",
+        [
+            until("!!document.getElementById('cap')", 15000),
+            ev("""(() => { const d = document.createElement('div');  // styles through the CSSOM: the page's CSP refuses a style attribute
           d.innerHTML = '<p>Bare words</p><p>[Wrapped~~]</p><p data-user-content>Note text</p><p lang="en">Own lang</p><p>[Cut <kbd>Ctrl</kbd> up~]</p><button>[Far too long for it~~~~~]</button><button>[A<br>tall<br>one~]</button>';
           document.body.append(d);
           const [wide, tall] = d.querySelectorAll('button');
           Object.assign(wide.style, { whiteSpace: 'nowrap', width: '30px', overflow: 'hidden', display: 'block' });
           Object.assign(tall.style, { height: '10px', overflow: 'hidden', display: 'block' });
-          return 0; })()"""), SNAP("probe"),
-    ], init=init(), limit=100)
+          return 0; })()"""),
+            SNAP("probe"),
+        ],
+        init=init(),
+        limit=100,
+    )
     probe = out["vals"][2]
     assert [t.split("  @")[0] for t in probe["text"]] == ["Bare words"], probe
-    assert len(probe["over"]) == 2 and "wide" in probe["over"][0] and "tall" in probe["over"][1], probe
+    assert len(probe["over"]) == 2 and "wide" in probe["over"][0] and "tall" in probe["over"][1], (
+        probe
+    )
 
 
-@pytest.mark.skipif(not os.environ.get("KEEPFOLD_SHOTS"), reason="set KEEPFOLD_SHOTS=<folder> for the Hindi and Malayalam screenshots")
+@pytest.mark.skipif(
+    not os.environ.get("KEEPFOLD_SHOTS"),
+    reason="set KEEPFOLD_SHOTS=<folder> for the Hindi and Malayalam screenshots",
+)
 @pytest.mark.parametrize("lang", ["hi", "ml"])
 def test_screenshots_of_every_section_tab_and_the_capture_window(tmp_path, live, monkeypatch, lang):
     """The lead's eyes (G19 8.11): clipped matras, broken conjuncts, wrapping that hides meaning. 1280x800."""
@@ -198,15 +282,35 @@ def test_screenshots_of_every_section_tab_and_the_capture_window(tmp_path, live,
     d.mkdir(parents=True, exist_ok=True)
     base = f"http://127.0.0.1:{live.port}"
     shot = lambda name: {"op": "shot", "path": str(d / f"{lang}-{name}.png")}  # noqa: E731
-    app = [until(f"document.documentElement.lang === '{lang}' && !!document.querySelector('main h1')", 20000), wait(600)]
+    app = [
+        until(
+            f"document.documentElement.lang === '{lang}' && !!document.querySelector('main h1')",
+            20000,
+        ),
+        wait(600),
+    ]
     for sec in SECTION_IDS:
         app += go(sec) + [wait(300), shot(sec)]
-    out = run_page(tmp_path, f"{base}/manage?t={live.token}#tonight", app, width=1280, height=800, limit=200)
+    out = run_page(
+        tmp_path, f"{base}/manage?t={live.token}#tonight", app, width=1280, height=800, limit=200
+    )
     assert out["errors"] == [] and out["csp"] == []
     dash = [until("!!document.querySelector('#view-home h1')", 20000), wait(800)]
     for tab in TABS:
-        dash += [click(f"#tab-{tab}"), until(f"!!document.querySelector('#view-{tab}')", 8000), wait(1200), shot(f"dash-{tab}")]
+        dash += [
+            click(f"#tab-{tab}"),
+            until(f"!!document.querySelector('#view-{tab}')", 8000),
+            wait(1200),
+            shot(f"dash-{tab}"),
+        ]
     out = run_page(tmp_path, f"{base}/?t={live.token}", dash, width=1280, height=800, limit=240)
     assert out["errors"] == [] and out["csp"] == []
-    out = run_page(tmp_path, f"{base}/capture?t={live.token}", [until("!!document.getElementById('cap')", 15000), wait(400), shot("capture")], width=1280, height=800, limit=100)
+    out = run_page(
+        tmp_path,
+        f"{base}/capture?t={live.token}",
+        [until("!!document.getElementById('cap')", 15000), wait(400), shot("capture")],
+        width=1280,
+        height=800,
+        limit=100,
+    )
     assert out["errors"] == [] and out["csp"] == []

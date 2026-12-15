@@ -67,8 +67,9 @@ def test_folds_over_the_pages_are_kept_until_a_page_changes(vault):
     assert idx.memo("x", lambda: made.append(1) or len(made)) == 1
     assert idx.memo("x", lambda: made.append(1) or len(made)) == 1
     pages = semantic._pages(idx)
-    assert semantic._pages(idx) is pages and semantic.older_versions(idx) is \
-        semantic.older_versions(idx)
+    assert semantic._pages(idx) is pages and semantic.older_versions(
+        idx
+    ) is semantic.older_versions(idx)
     note(vault.root, "notes/new.md", "title: New\n", "# New\n\nfresh")
     idx.refresh()  # _add: a new generation
     assert idx.memo("x", lambda: made.append(1) or len(made)) == 2
@@ -92,6 +93,7 @@ def test_a_query_vector_is_made_once_per_model_and_text(monkeypatch):
 
 def test_a_skipped_rescan_still_finds_a_page_this_process_wrote(vault, monkeypatch):
     from keepfold import mcp_server
+
     monkeypatch.setattr(mcp_server, "RESCAN_S", 60.0)
     srv = Keepfold(vault)
     srv._refresh_index()

@@ -15,8 +15,10 @@ pytestmark = pytest.mark.usefixtures("home")
 TITLES = ["गणित", "线性代数", "ഗണിതം", "Линейная алгебра"]
 
 
-@pytest.mark.parametrize("title", ["Binary search", "C++ & C#", "Two Sum II", "Café crème",
-                                   "1984", "2024-11-01", "Kafka 3"])
+@pytest.mark.parametrize(
+    "title",
+    ["Binary search", "C++ & C#", "Two Sum II", "Café crème", "1984", "2024-11-01", "Kafka 3"],
+)
 def test_a_title_that_works_today_keeps_its_id(title):
     assert page_slug(title) == slugify(title) != ""
 
@@ -36,13 +38,15 @@ def test_keepfold_add_takes_non_latin_titles(root):
         for t in TITLES:
             out = await call("keepfold_add", {"kind": "note", "title": t})
             assert out["id"] == page_slug(t) and ID_RE.fullmatch(out["id"]), out
-            c = await call("keepfold_add", {"kind": "concept", "title": t + " 2",
-                                            "parent": "dsa.arrays"})
+            c = await call(
+                "keepfold_add", {"kind": "concept", "title": t + " 2", "parent": "dsa.arrays"}
+            )
             assert c["id"] == page_slug(t + " 2"), c
         dup = await call("keepfold_add", {"kind": "note", "title": "गणित"})
         assert dup["error"] == "duplicate_suggested" and page_slug("गणित") in dup["did_you_mean"]
-        cdup = await call("keepfold_add", {"kind": "concept", "title": "गणित 2",
-                                           "parent": "dsa.arrays"})
+        cdup = await call(
+            "keepfold_add", {"kind": "concept", "title": "गणित 2", "parent": "dsa.arrays"}
+        )
         assert cdup["error"] == "duplicate_suggested"
         other = await call("keepfold_add", {"kind": "note", "title": "भौतिकी"})
         assert other["id"] == page_slug("भौतिकी") != page_slug("गणित")
@@ -65,8 +69,9 @@ def test_add_a_date_takes_a_hindi_name(root_committed, home):
     srv, app = _serve(root_committed)
     try:
         day = (date.fromisoformat(local_day(datetime.now(UTC))) + timedelta(days=9)).isoformat()
-        code, out, _, _ = call(app, "POST", "/api/home/date",
-                               {"what": "गणित परीक्षा", "when": day, "kind": "exam"})
+        code, out, _, _ = call(
+            app, "POST", "/api/home/date", {"what": "गणित परीक्षा", "when": day, "kind": "exam"}
+        )
         assert code == 200 and out["title"] == "गणित परीक्षा", out
         assert out["id"] == page_slug("गणित परीक्षा")
     finally:

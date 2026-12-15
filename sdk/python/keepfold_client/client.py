@@ -29,12 +29,22 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class Client:
-    def __init__(self, base_url: str, token: str, *, ca_file: str | None = None,
-                 timeout: float = 30, client_name: str | None = None):
+    def __init__(
+        self,
+        base_url: str,
+        token: str,
+        *,
+        ca_file: str | None = None,
+        timeout: float = 30,
+        client_name: str | None = None,
+    ):
         parts = urllib.parse.urlsplit(base_url)
         local = (parts.hostname or "") in LOCAL_HOSTS
-        if parts.scheme not in ("https", "http") or not parts.hostname or (
-                parts.scheme == "http" and not local):
+        if (
+            parts.scheme not in ("https", "http")
+            or not parts.hostname
+            or (parts.scheme == "http" and not local)
+        ):
             raise ValueError("base_url must be https (http only for localhost, 127.0.0.1 or ::1).")
         if not token or not token.isascii() or not token.isprintable() or " " in token:
             raise ValueError("token is not a valid bearer token.")  # never quotes the token
@@ -44,8 +54,9 @@ class Client:
         self._client_name = client_name
         handlers: list[Any] = [_NoRedirect()]
         if parts.scheme == "https":
-            handlers.append(urllib.request.HTTPSHandler(
-                context=ssl.create_default_context(cafile=ca_file)))
+            handlers.append(
+                urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=ca_file))
+            )
         self._opener = urllib.request.build_opener(*handlers)
 
     def __repr__(self) -> str:
@@ -63,11 +74,26 @@ class Client:
         path = "/tools/" + urllib.parse.quote(tool, safe="")
         return self._send("POST", path, body=args)["result"]
 
-    def find(self, q: str, *, limit: int | None = None, where: str | None = None,
-             since: str | None = None, until: str | None = None, source: str | None = None,
-             space: str | None = None) -> dict[str, Any]:
-        params = {"q": q, "limit": limit, "where": where, "since": since, "until": until,
-                  "source": source, "space": space}
+    def find(
+        self,
+        q: str,
+        *,
+        limit: int | None = None,
+        where: str | None = None,
+        since: str | None = None,
+        until: str | None = None,
+        source: str | None = None,
+        space: str | None = None,
+    ) -> dict[str, Any]:
+        params = {
+            "q": q,
+            "limit": limit,
+            "where": where,
+            "since": since,
+            "until": until,
+            "source": source,
+            "space": space,
+        }
         query = urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
         return self._send("GET", f"/find?{query}")["result"]
 
@@ -104,8 +130,9 @@ class Client:
         # A body over the server cap gets a 413 and a closed socket; the reset can drop the 413, so
         # an oversized upload may read as connection_failed (status 0). Keep bodies under 1 MB.
         except (OSError, ValueError) as e:  # the type only: no URL or header in the message
-            raise KeepfoldError("connection_failed",
-                                f"No answer from the server ({type(e).__name__}).", 0) from None
+            raise KeepfoldError(
+                "connection_failed", f"No answer from the server ({type(e).__name__}).", 0
+            ) from None
         if len(raw) > MAX_BODY:
             raise KeepfoldError("bad_response", "The reply is too large.", status)
         try:
@@ -115,7 +142,8 @@ class Client:
         if status >= 300 or not isinstance(out, dict):
             err = out.get("error") if isinstance(out, dict) else None
             if isinstance(err, dict):
-                raise KeepfoldError(str(err.get("code", "error")),
-                                    str(err.get("message", "")), status)
+                raise KeepfoldError(
+                    str(err.get("code", "error")), str(err.get("message", "")), status
+                )
             raise KeepfoldError("bad_response", "The server sent no usable answer.", status)
         return out

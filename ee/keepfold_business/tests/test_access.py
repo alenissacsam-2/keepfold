@@ -21,8 +21,9 @@ F = Filter()
 
 
 def view(root, uid="u-a", read=(), write=()):
-    return View(uid, "member", root / "users" / uid, frozenset(read), frozenset(write),
-                frozenset(), 1)
+    return View(
+        uid, "member", root / "users" / uid, frozenset(read), frozenset(write), frozenset(), 1
+    )
 
 
 def caller(v):
@@ -37,15 +38,28 @@ def test_the_core_loads_this_filter():
 def test_allows_only_the_view(tmp_path):
     r = tmp_path.resolve()
     me = caller(view(r, read={"hr", "ops"}, write={"ops"}))
-    yes = [(r / "users" / "u-a", "read"), (r / "users" / "u-a", "write"),
-           (r / "spaces" / "hr", "read"), (r / "spaces" / "ops", "read"),
-           (r / "spaces" / "ops", "write")]
-    no = [(r / "spaces" / "hr", "write"), (r / "spaces" / "legal", "read"),
-          (r / "users" / "u-b", "read"), (r, "read"), (r / "server", "read"),
-          (r / "users", "read"), (r / "spaces", "read"), (r / "spaces" / "hr" / "sub", "read"),
-          (r / "users" / "u-a" / "notes", "read"), (r / "elsewhere" / "hr", "read"),
-          (tmp_path.parent / "other" / "users" / "u-a", "read"),
-          (r / "users" / "u-a", "delete"), (r / "spaces" / "hr", "")]
+    yes = [
+        (r / "users" / "u-a", "read"),
+        (r / "users" / "u-a", "write"),
+        (r / "spaces" / "hr", "read"),
+        (r / "spaces" / "ops", "read"),
+        (r / "spaces" / "ops", "write"),
+    ]
+    no = [
+        (r / "spaces" / "hr", "write"),
+        (r / "spaces" / "legal", "read"),
+        (r / "users" / "u-b", "read"),
+        (r, "read"),
+        (r / "server", "read"),
+        (r / "users", "read"),
+        (r / "spaces", "read"),
+        (r / "spaces" / "hr" / "sub", "read"),
+        (r / "users" / "u-a" / "notes", "read"),
+        (r / "elsewhere" / "hr", "read"),
+        (tmp_path.parent / "other" / "users" / "u-a", "read"),
+        (r / "users" / "u-a", "delete"),
+        (r / "spaces" / "hr", ""),
+    ]
     assert all(F.allows(p, m, me) is True for p, m in yes)
     assert not any(F.allows(p, m, me) for p, m in no)
     for nobody in (None, "u-a", object(), me.view, me.principal):
@@ -68,17 +82,24 @@ def team(team_root):
     st = kit.store(team_root)
     a, b = kit.user(st, "ann"), kit.user(st, "bob")
     kit.space(st, "hr", {a: "write"})
-    roots = {"hr": team_root / "spaces" / "hr", a: team_root / "users" / a,
-             b: team_root / "users" / b}
+    roots = {
+        "hr": team_root / "spaces" / "hr",
+        a: team_root / "users" / a,
+        b: team_root / "users" / b,
+    }
     for name, r in roots.items():
         (r / "notes").mkdir(parents=True)
         (r / "notes" / "secret.md").write_text(
-            f'---\nid: "secret"\ntitle: "Secret of {name}"\nkind: "note"\n---\n# Secret\n',
-            "utf-8")
+            f'---\nid: "secret"\ntitle: "Secret of {name}"\nkind: "note"\n---\n# Secret\n', "utf-8"
+        )
         seams.mark(r, {"team": "t-test", "kind": "space" if name == "hr" else "personal"})
         with seams.acting_as(SYSTEM):
-            EventLog(Vault(r)).append(session="cli", kind="log", source="self",
-                                      fields={"payload": {"kind": "journal", "text": name}})
+            EventLog(Vault(r)).append(
+                session="cli",
+                kind="log",
+                source="self",
+                fields={"payload": {"kind": "journal", "text": name}},
+            )
     return team_root, st, a, b, roots
 
 
@@ -96,8 +117,12 @@ def reads(root) -> bool:
 
 def writes(root) -> bool:
     try:
-        EventLog(Vault(root)).append(session="cli", kind="log", source="self",
-                                     fields={"payload": {"kind": "journal", "text": "x"}})
+        EventLog(Vault(root)).append(
+            session="cli",
+            kind="log",
+            source="self",
+            fields={"payload": {"kind": "journal", "text": "x"}},
+        )
     except VaultError as e:
         assert e.code == "not_allowed"
         return False
@@ -145,13 +170,23 @@ def test_allows_answers_a_root_in_another_letter_case_as_the_path_compare_did(tm
 
     def before(root, mode):  # Filter.allows as it was
         root = Path(root)
-        return root == v.personal or (root.parent == v.personal.parent.parent / "spaces"
-                                      and root.name in (v.read if mode == "read" else v.write))
+        return root == v.personal or (
+            root.parent == v.personal.parent.parent / "spaces"
+            and root.name in (v.read if mode == "read" else v.write)
+        )
 
     up = Path(str(r).swapcase())
-    roots = [r / "SPACES" / "hr", r / "Spaces" / "ops", r / "spaces" / "HR", r / "spaces" / "Ops",
-             up / "spaces" / "hr", up / "SPACES" / "ops", Path(str(v.personal).upper()),
-             Path(str(v.personal).lower()), r / "spaces" / "legal"]
+    roots = [
+        r / "SPACES" / "hr",
+        r / "Spaces" / "ops",
+        r / "spaces" / "HR",
+        r / "spaces" / "Ops",
+        up / "spaces" / "hr",
+        up / "SPACES" / "ops",
+        Path(str(v.personal).upper()),
+        Path(str(v.personal).lower()),
+        r / "spaces" / "legal",
+    ]
     for root in roots:
         for mode in ("read", "write"):
             assert F.allows(root, mode, me) is before(root, mode), (root, mode)

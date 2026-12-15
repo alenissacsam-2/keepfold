@@ -63,7 +63,8 @@ def test_another_connector_stays_refused(team_root):
     seen = {}
     orig = conn_sync.sync_connector
     conn_sync.sync_connector = lambda root, tst, row, **kw: seen.update(
-        {row["id"]: kw["zero_egress"]})
+        {row["id"]: kw["zero_egress"]}
+    )
     try:
         conn_sync.sync_all(team_root, zero_egress_except=(CID,))
     finally:
@@ -72,8 +73,9 @@ def test_another_connector_stays_refused(team_root):
 
 
 def test_the_config_takes_a_list_of_ids_only():
-    assert cfgmod.from_dict({"zero_egress_except_connectors": ["github"]}
-                            ).zero_egress_except_connectors == ("github",)
+    assert cfgmod.from_dict(
+        {"zero_egress_except_connectors": ["github"]}
+    ).zero_egress_except_connectors == ("github",)
     for bad in ("github", [1], [""]):
         with pytest.raises(cfgmod.ConfigError):
             cfgmod.from_dict({"zero_egress_except_connectors": bad})
@@ -81,6 +83,7 @@ def test_the_config_takes_a_list_of_ids_only():
 
 def test_listing_an_unknown_connector_is_a_config_error_at_start(w, team_cfg):
     import dataclasses
+
     cfg = dataclasses.replace(team_cfg, zero_egress_except_connectors=(CID, "typo"))
     with pytest.raises(cfgmod.ConfigError, match="typo"):
         conn.team_parts(w.root, cfg)
@@ -90,13 +93,18 @@ def test_listing_an_unknown_connector_is_a_config_error_at_start(w, team_cfg):
 
 def test_doctor_and_status_name_each_exception(w, team_cfg):
     import dataclasses
+
     cfg = dataclasses.replace(team_cfg, zero_egress_except_connectors=(CID, "typo"))
     rows = rootmod._exceptions(w.root, cfg)
-    assert rows[0][:3] == ("WARN", "Zero egress exception",
-                           f"zero egress on, except: api.fake.test (connector {CID})")
+    assert rows[0][:3] == (
+        "WARN",
+        "Zero egress exception",
+        f"zero egress on, except: api.fake.test (connector {CID})",
+    )
     assert rows[1][0] == "FAIL" and "typo" in rows[1][2]
     assert rootmod._exceptions(w.root, team_cfg) == []
     st = Store(w.root)
     assert web_admin.status(w.root, cfg, st)["egress_exceptions"] == [
-        {"connector": CID, "host": "api.fake.test"}]
+        {"connector": CID, "host": "api.fake.test"}
+    ]
     assert web_admin.status(w.root, team_cfg, st)["egress_exceptions"] == []

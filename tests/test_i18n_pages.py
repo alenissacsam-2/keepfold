@@ -2,6 +2,7 @@
 """G19 S1: the served pages carry the language (html lang, dir, data-script, the `#strings`
 block), `/api/app/language` reads and writes `app.language`, and a snapshot in Hindi inlines
 the Devanagari face. A temp language dir stands in for the real files."""
+
 from __future__ import annotations
 
 import html
@@ -19,11 +20,20 @@ from keepfold.app import desktop, server
 pytestmark = pytest.mark.usefixtures("home", "fakes")
 
 EVIL = "Danger </script><!-- https://x.test"
-KEYS = {"App only": {"where": ["app"]}, "Dash only": {"where": ["dash"]},
-        "Capture only": {"where": ["capture"]}, "App and dash": {"where": ["app", "dash"]},
-        EVIL: {"where": ["app", "dash", "capture"]}}
-HI = {"App only": "ऐप", "Dash only": "डैश", "Capture only": "कैप्चर", "App and dash": "दोनों",
-      EVIL: "ख़तरा </script><!-- ://"}
+KEYS = {
+    "App only": {"where": ["app"]},
+    "Dash only": {"where": ["dash"]},
+    "Capture only": {"where": ["capture"]},
+    "App and dash": {"where": ["app", "dash"]},
+    EVIL: {"where": ["app", "dash", "capture"]},
+}
+HI = {
+    "App only": "ऐप",
+    "Dash only": "डैश",
+    "Capture only": "कैप्चर",
+    "App and dash": "दोनों",
+    EVIL: "ख़तरा </script><!-- ://",
+}
 BLOCK = re.compile(r'<script type="application/json" id="strings">(.*?)</script>', re.S)
 
 
@@ -35,9 +45,10 @@ def langs(tmp_path, monkeypatch):
     for code in ("en", "hi", "ml"):
         meta = json.loads((i18n.DIR / f"{code}.json").read_text(encoding="utf-8"))["@meta"]
         meta["coverage"] = "full" if code != "ml" else "partial"
-        (d / f"{code}.json").write_text(json.dumps(
-            {"@meta": meta, **(HI if code == "hi" else {})}, ensure_ascii=False),
-            encoding="utf-8")
+        (d / f"{code}.json").write_text(
+            json.dumps({"@meta": meta, **(HI if code == "hi" else {})}, ensure_ascii=False),
+            encoding="utf-8",
+        )
     (d / "keys.json").write_text(json.dumps(KEYS), encoding="utf-8")
     monkeypatch.setattr(i18n, "DIR", d)
     return d
@@ -86,13 +97,14 @@ def test_the_reopen_line_the_banner_and_the_expired_page_go_through_t(live, lang
     data[english["reopen"]] = "फिर खोलें &\"'"
     data[english["banner"]] = "केवल पढ़ने के लिए <b>"
     data["This link has no valid key. Open the link that {cmd} printed, or run it again."] = (
-        "कोई वैध कुंजी नहीं {cmd}")
+        "कोई वैध कुंजी नहीं {cmd}"
+    )
     data["This link has no valid key. Open Keepfold from the Start menu again."] = "कोई कुंजी नहीं"
     d.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     monkeypatch.setenv("KEEPFOLD_LANG", "hi")
     monkeypatch.setattr(type(live), "read_only", lambda self: english["banner"])
     text, _, _ = page(live, "/manage")
-    assert f'data-reopen="{html.escape("फिर खोलें &\"" + chr(39))}"' in text
+    assert f'data-reopen="{html.escape('फिर खोलें &"' + chr(39))}"' in text
     assert '<p class="readonly" role="status">केवल पढ़ने के लिए &lt;b&gt;</p>' in text
     # the 401 page for a link without a key (the gate sends it; `/` itself is served keyless)
     assert "कोई कुंजी नहीं" in server.expired(True).decode()
@@ -120,8 +132,15 @@ def test_language_post_validates_writes_and_clears(live, langs, monkeypatch):
     assert st == 200 and got["language"] == "hi" and got["chosen"] is True
     assert desktop._app_cfg()["language"] == "hi"
     assert attrs(page(live, "/manage")[0])[0] == "hi"  # no env needed: the setting decides
-    for bad in ({"language": "xx"}, {"language": "ml"}, {"language": "../hi"}, {"language": 5},
-                {"language": "keys"}, {}, {"language": "hi", "x": 1}):
+    for bad in (
+        {"language": "xx"},
+        {"language": "ml"},
+        {"language": "../hi"},
+        {"language": 5},
+        {"language": "keys"},
+        {},
+        {"language": "hi", "x": 1},
+    ):
         st, got, _, _ = call(live, "POST", "/api/app/language", bad)
         assert st == 400 and "error" in got and desktop._app_cfg()["language"] == "hi", bad
     st, got, _, _ = call(live, "POST", "/api/app/language", {"language": None})
@@ -157,7 +176,9 @@ def test_a_hindi_snapshot_inlines_devanagari_for_an_english_blob(langs, monkeypa
     assert "Anek Devanagari|data" in faces(hindi)
     table = json.loads(BLOCK.search(hindi)[1])
     assert set(table) == {"@meta", "Dash only", "App and dash", EVIL}  # dash keys only
-    assert hindi.count('id="strings"') == 1 and json.loads(
-        re.search(r'id="data">(.*?)</script>', hindi, re.S)[1]) == blob
+    assert (
+        hindi.count('id="strings"') == 1
+        and json.loads(re.search(r'id="data">(.*?)</script>', hindi, re.S)[1]) == blob
+    )
     monkeypatch.setenv("KEEPFOLD_LANG", "en")
     assert dashboard.render_dash_snapshot(blob) == english  # nothing sticks between renders

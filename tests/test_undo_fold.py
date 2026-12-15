@@ -56,7 +56,7 @@ def test_one_item_one_event_and_a_whole_night_undo_to_the_bytes(tmp_path):
         assert s1[f] == s0[f], f  # hub-b's conversation list was started by the filing
     assert s1["archive/chats/chat-0.md"] != s0["archive/chats/chat-0.md"]
     assert undo.undo_event(v, linked, now=MORNING) == {"undone": 1}
-    assert 'covers: []' in (tmp_path / "archive/chats/chat-0.md").read_text("utf-8")
+    assert "covers: []" in (tmp_path / "archive/chats/chat-0.md").read_text("utf-8")
     assert undo.undo_night(v, now=MORNING) == {"undone": 2}  # chat-0 and res-0
     assert snap(tmp_path) == s0  # git off, chats in archive/chats/
     assert {e["ref"] for e in events(tmp_path) if e["kind"] == "void"} == {filed, linked, res}
@@ -97,8 +97,18 @@ def test_a_page_moved_by_hand_stays_where_its_owner_put_it(tmp_path):
 
 def test_proposals_and_approved_filings_stay_out_of_undo_last_night(tmp_path):
     v = build(tmp_path)
-    record.propose(v, "extract", {"pid": "ab12cd34ef56ab78", "type": "topic", "title": "T",
-                                  "sources": ["chat-0"], "why": "w"}, now=NIGHT)
+    record.propose(
+        v,
+        "extract",
+        {
+            "pid": "ab12cd34ef56ab78",
+            "type": "topic",
+            "title": "T",
+            "sources": ["chat-0"],
+            "why": "w",
+        },
+        now=NIGHT,
+    )
     record.file(v, "file", [("chat-0", ["hub-a"])], how="proposal", now=NIGHT)
     s1, n = snap(tmp_path), len(events(tmp_path))
     assert undo.undo_night(v, now=MORNING) == {}
@@ -110,9 +120,17 @@ def me(r, body):
 
 
 def change(v, **c):
-    return EventLog(v).append(session=SID, kind="change", source="self", fields={
-        "payload": {"note": "patched", "change": {"tool": "patch", "id": "preferences",
-                                                   "kind": "me", **c}}})
+    return EventLog(v).append(
+        session=SID,
+        kind="change",
+        source="self",
+        fields={
+            "payload": {
+                "note": "patched",
+                "change": {"tool": "patch", "id": "preferences", "kind": "me", **c},
+            }
+        },
+    )
 
 
 def test_a_guess_goes_to_not_me_unless_the_owner_confirmed_it(tmp_path):
@@ -120,13 +138,26 @@ def test_a_guess_goes_to_not_me_unless_the_owner_confirmed_it(tmp_path):
     me(tmp_path, "## Style\n- Likes dark mode ^c-aaaaa\n- Uses tabs ^c-bbbbb\n")
     a = change(v, op="append_to_section", target="Style", claim="c-aaaaa", tier="agent")
     b = change(v, op="append_to_section", target="Style", claim="c-bbbbb", tier="agent")
-    EventLog(v).append(session=SID, kind="log", source="self", fields={"payload": {
-        "kind": "reconfirm", "claim": "c-bbbbb", "verdict": "yes", "confirm": "clicked"}})
+    EventLog(v).append(
+        session=SID,
+        kind="log",
+        source="self",
+        fields={
+            "payload": {
+                "kind": "reconfirm",
+                "claim": "c-bbbbb",
+                "verdict": "yes",
+                "confirm": "clicked",
+            }
+        },
+    )
     assert undo.in_effect(a, v) and not undo.in_effect(b, v)
     assert undo.undo_event(v, a["id"], now=MORNING) == {"undone": 1}
     text = (tmp_path / "me/preferences.md").read_text("utf-8")
-    assert "^c-aaaaa" not in text and "## Not me\n- Likes dark mode (rejected 2026-11-28)" in \
-        text.replace("\r\n", "\n")
+    assert (
+        "^c-aaaaa" not in text
+        and "## Not me\n- Likes dark mode (rejected 2026-11-28)" in text.replace("\r\n", "\n")
+    )
     assert undo.undo_event(v, b["id"], now=MORNING) == {"kept": 1}
     assert "- Uses tabs ^c-bbbbb" in text
     voids = {e["ref"] for e in events(tmp_path) if e["kind"] == "void"}
@@ -136,8 +167,11 @@ def test_a_guess_goes_to_not_me_unless_the_owner_confirmed_it(tmp_path):
 
 def test_a_retired_copy_comes_back_and_a_re_added_one_stays(tmp_path):
     v = build(tmp_path)
-    me(tmp_path, "## Style\n- Uses tabs ^c-bbbbb\n\n## Past\n"
-       "- Likes dark mode (until 2026-11-20) ^c-aaaaa\n- Old line (until 2026-11-20) ^c-ccccc\n")
+    me(
+        tmp_path,
+        "## Style\n- Uses tabs ^c-bbbbb\n\n## Past\n"
+        "- Likes dark mode (until 2026-11-20) ^c-aaaaa\n- Old line (until 2026-11-20) ^c-ccccc\n",
+    )
     a = change(v, op="retire", target="c-aaaaa", claim="c-aaaaa")
     c = change(v, op="retire", target="c-ccccc", claim="c-ccccc")
     assert undo.undo_event(v, a["id"], now=MORNING) == {"undone": 1}
@@ -145,21 +179,25 @@ def test_a_retired_copy_comes_back_and_a_re_added_one_stays(tmp_path):
     assert "- Uses tabs ^c-bbbbb\n- Likes dark mode ^c-aaaaa\n" in text
     assert "(until 2026-11-20) ^c-aaaaa" not in text
     # the owner re-added c-ccccc's words as a new live line: the retirement is no longer in effect
-    me(tmp_path, "## Style\n- Old line ^c-eeeee\n\n## Past\n"
-       "- Old line (until 2026-11-20) ^c-ccccc\n")
+    me(
+        tmp_path,
+        "## Style\n- Old line ^c-eeeee\n\n## Past\n- Old line (until 2026-11-20) ^c-ccccc\n",
+    )
     assert undo.undo_event(v, c["id"], now=MORNING) == {"kept": 1}
 
 
 @pytest.mark.parametrize("op", ["guess", "retire"])
-def test_a_crash_between_the_page_edit_and_the_void_is_finished_on_redo(tmp_path, monkeypatch,
-                                                                        op):
+def test_a_crash_between_the_page_edit_and_the_void_is_finished_on_redo(tmp_path, monkeypatch, op):
     v = build(tmp_path)
     if op == "guess":
         me(tmp_path, "## Style\n- Likes dark mode ^c-aaaaa\n")
         a = change(v, op="append_to_section", target="Style", claim="c-aaaaa", tier="agent")
     else:
-        me(tmp_path, "## Style\n- Uses tabs ^c-bbbbb\n\n## Past\n"
-           "- Likes dark mode (until 2026-11-20) ^c-aaaaa\n")
+        me(
+            tmp_path,
+            "## Style\n- Uses tabs ^c-bbbbb\n\n## Past\n"
+            "- Likes dark mode (until 2026-11-20) ^c-aaaaa\n",
+        )
         a = change(v, op="retire", target="c-aaaaa", claim="c-aaaaa")
     real = undo.void_event
 
@@ -184,12 +222,20 @@ def test_a_crash_between_the_page_edit_and_the_void_is_finished_on_redo(tmp_path
 def test_pages_without_related_covers_or_a_timeline_come_back_to_their_bytes(tmp_path):
     v = build(tmp_path)
     note(tmp_path, "notes/loose.md", 'title: "Loose"\nkind: note\n', "# Loose\n\nSome text.")
-    note(tmp_path, "resources/bare.md", 'title: "Bare"\nkind: resource\n',
-         "# Bare\nTimeline: [[2026-03-01]] · Date: 2026-03-03\n\nWords.")
+    note(
+        tmp_path,
+        "resources/bare.md",
+        'title: "Bare"\nkind: resource\n',
+        "# Bare\nTimeline: [[2026-03-01]] · Date: 2026-03-03\n\nWords.",
+    )
     note(tmp_path, "notes/top.md", 'title: "Top"\nkind: note\n', "No heading here.")
     s0 = snap(tmp_path)
-    record.file(v, "file", [("loose", ["hub-a"]), ("bare", ["hub-b", "hub-c"]),
-                            ("top", ["hub-a"])], now=NIGHT)
+    record.file(
+        v,
+        "file",
+        [("loose", ["hub-a"]), ("bare", ["hub-b", "hub-c"]), ("top", ["hub-a"])],
+        now=NIGHT,
+    )
     record.link(v, "extract", [("loose", ["two-pointers"]), ("bare", ["arrays"])], now=NIGHT)
     record.link(v, "extract", [("loose", ["graphs"])], now=NIGHT + timedelta(minutes=1))
     filed, link1, link2 = night_ids(tmp_path)
@@ -201,8 +247,13 @@ def test_pages_without_related_covers_or_a_timeline_come_back_to_their_bytes(tmp
 
 def test_a_touch_is_voided(tmp_path):
     v = build(tmp_path)
-    t = EventLog(v).append(session="import", kind="log", source="night", fields={
-        "payload": {"kind": "touch", "ids": ["two-pointers"]}}, now=NIGHT)
+    t = EventLog(v).append(
+        session="import",
+        kind="log",
+        source="night",
+        fields={"payload": {"kind": "touch", "ids": ["two-pointers"]}},
+        now=NIGHT,
+    )
     assert undo.undo_night(v, now=MORNING) == {"undone": 1}
     assert [e["ref"] for e in events(tmp_path) if e["kind"] == "void"] == [t["id"]]
 
@@ -211,10 +262,16 @@ def test_tonight_has_the_night_shift_row(tmp_path):
     v = build(tmp_path)
     a_night(v)
     row = tonight.night(v, list(EventLog(v).iter_events()), MORNING)
-    assert (row["title"], row["undo"], row["day"]) == ("Night shift", "Undo last night",
-                                                       "2026-11-27")
+    assert (row["title"], row["undo"], row["day"]) == (
+        "Night shift",
+        "Undo last night",
+        "2026-11-27",
+    )
     assert [(e["kind"], e["n"], e["in_effect"]) for e in row["events"]] == [
-        ("filed", 1, 1), ("linked", 1, 1), ("filed", 2, 2)]  # newest first
+        ("filed", 1, 1),
+        ("linked", 1, 1),
+        ("filed", 2, 2),
+    ]  # newest first
     undo.undo_night(v, now=MORNING)
     row = tonight.night(v, list(EventLog(v).iter_events()), MORNING)
     assert row["events"] == []  # voided: gone from the fold
@@ -228,7 +285,8 @@ def test_the_routes_undo_last_night_and_fold_by_page(app, vault):  # noqa: F811
     st, js, _, _ = call(app, "GET", "/api/page/from?id=chat-0")
     assert st == 200 and js["id"] == "chat-0"
     assert [(r["kind"], r["hubs"], r["in_effect"]) for r in js["rows"]] == [
-        ("filed", ["hub-a"], True)]
+        ("filed", ["hub-a"], True)
+    ]
     assert call(app, "GET", "/api/page/from")[1] == {"id": None, "rows": []}
     st, js, _, _ = call(app, "POST", "/api/night/undo", {})
     assert st == 200 and js == {"ok": True, "undone": 1, "kept": 0}
@@ -246,27 +304,55 @@ CONCEPTS = ("two-pointers", "arrays", "graphs")
 
 def _mcp(v, rnd, rel):
     v._mutate(v.root / rel, lambda t: t + f"MCP line {rnd.randrange(999)}.\n")
-    EventLog(v).append(session="cli", kind="change", source="self", fields={
-        "payload": {"note": "patched", "change": {"tool": "patch", "id": rel, "kind": "note"}}})
+    EventLog(v).append(
+        session="cli",
+        kind="change",
+        source="self",
+        fields={
+            "payload": {"note": "patched", "change": {"tool": "patch", "id": rel, "kind": "note"}}
+        },
+    )
 
 
 def _import(v, rnd, k):
-    v.create_note("resource", f"chat-new-{k}", {"title": f"New {k}", "kind": "resource",
-                                                "covers": [], "related": []},
-                  f"# New {k}\n\n**Me:** hi\n", folder="archive/chats")
-    EventLog(v).append(session="import", kind="log", source="imported", fields={
-        "payload": {"kind": "chat_saved", "source": "gemini", "chat_id": f"c{k}",
-                    "pages": [f"chat-new-{k}"]}})
+    v.create_note(
+        "resource",
+        f"chat-new-{k}",
+        {"title": f"New {k}", "kind": "resource", "covers": [], "related": []},
+        f"# New {k}\n\n**Me:** hi\n",
+        folder="archive/chats",
+    )
+    EventLog(v).append(
+        session="import",
+        kind="log",
+        source="imported",
+        fields={
+            "payload": {
+                "kind": "chat_saved",
+                "source": "gemini",
+                "chat_id": f"c{k}",
+                "pages": [f"chat-new-{k}"],
+            }
+        },
+    )
 
 
 def _tag(v, rnd):
-    EventLog(v).append(session="cli", kind="log", source="self", fields={
-        "payload": {"kind": "touch", "ids": [rnd.choice(CONCEPTS)]}})
+    EventLog(v).append(
+        session="cli",
+        kind="log",
+        source="self",
+        fields={"payload": {"kind": "touch", "ids": [rnd.choice(CONCEPTS)]}},
+    )
 
 
 def _items_of(r):
-    return [(e, it) for e in events(r) if e.get("source") == "night" for it in e["payload"]
-            .get("items", [])]
+    return [
+        (e, it)
+        for e in events(r)
+        if e.get("source") == "night"
+        for it in e["payload"].get("items", [])
+    ]
 
 
 @pytest.mark.slow
@@ -276,11 +362,20 @@ def test_seeded_interleavings_undo_to_the_bytes(tmp_path, seed):
     v = build(tmp_path, n=3)
     # with no related or covers key: a note with no Timeline, a resource with one
     note(tmp_path, "notes/loose.md", 'title: "Loose"\nkind: note\n', "# Loose\n\nSome text.")
-    note(tmp_path, "resources/bare.md", 'title: "Bare"\nkind: resource\n',
-         "# Bare\nTimeline: [[2026-03-01]] · Date: 2026-03-03\n\nWords.")
-    pages = {"chat-0": "archive/chats/chat-0.md", "chat-1": "archive/chats/chat-1.md",
-             "chat-2": "archive/chats/chat-2.md", "res-0": "resources/res-0.md",
-             "loose": "notes/loose.md", "bare": "resources/bare.md"}
+    note(
+        tmp_path,
+        "resources/bare.md",
+        'title: "Bare"\nkind: resource\n',
+        "# Bare\nTimeline: [[2026-03-01]] · Date: 2026-03-03\n\nWords.",
+    )
+    pages = {
+        "chat-0": "archive/chats/chat-0.md",
+        "chat-1": "archive/chats/chat-1.md",
+        "chat-2": "archive/chats/chat-2.md",
+        "res-0": "resources/res-0.md",
+        "loose": "notes/loose.md",
+        "bare": "resources/bare.md",
+    }
     git_on = seed % 2 == 0
     if git_on:
         (tmp_path / ".gitignore").write_text(".keepfold/*\n")
@@ -304,13 +399,20 @@ def test_seeded_interleavings_undo_to_the_bytes(tmp_path, seed):
         when = NIGHT + timedelta(minutes=m)
         if unfiled and rnd.random() < 0.6:
             chosen = rnd.sample(unfiled, min(len(unfiled), rnd.randint(1, 2)))
-            record.file(v, "file", [(p, rnd.sample(HUBS, rnd.randint(1, 2))) for p in chosen],
-                        now=when)
+            record.file(
+                v, "file", [(p, rnd.sample(HUBS, rnd.randint(1, 2))) for p in chosen], now=when
+            )
             unfiled = [p for p in unfiled if p not in chosen]
         else:
-            record.link(v, "extract", [(p, rnd.sample(CONCEPTS, rnd.randint(1, 2)))
-                                       for p in rnd.sample(list(pages), rnd.randint(1, 2))],
-                        now=when)
+            record.link(
+                v,
+                "extract",
+                [
+                    (p, rnd.sample(CONCEPTS, rnd.randint(1, 2)))
+                    for p in rnd.sample(list(pages), rnd.randint(1, 2))
+                ],
+                now=when,
+            )
 
     edited: set[str] = set()  # after the night: hand edits, MCP writes, tags, imports
     for _ in range(rnd.randint(0, 3)):
@@ -353,9 +455,12 @@ def test_seeded_interleavings_undo_to_the_bytes(tmp_path, seed):
     run()  # a second Undo is a no-op
     assert snap(tmp_path) == after and events(tmp_path) == log
 
-    undone = {(e["id"], it["page"]) for e, it in _items_of(tmp_path)  # kept ones are not
-              if (e["id"] in whole or ("event", e["id"], it["page"]) in calls)
-              and pages.get(it["page"]) not in edited}
+    undone = {
+        (e["id"], it["page"])
+        for e, it in _items_of(tmp_path)  # kept ones are not
+        if (e["id"] in whole or ("event", e["id"], it["page"]) in calls)
+        and pages.get(it["page"]) not in edited
+    }
     items = _items_of(tmp_path)
     for name, rel in pages.items():
         mine = [(e["id"], it["page"]) for e, it in items if it["page"] == name]
@@ -366,8 +471,11 @@ def test_seeded_interleavings_undo_to_the_bytes(tmp_path, seed):
             assert after[rel] == s0[rel], rel  # untouched: back to its exact bytes
     for h in HUBS:
         rel = f"notes/{h}.md"
-        mine = [(e["id"], it["page"]) for e, it in items
-                if e["payload"]["kind"] == "filed" and h in it["hubs"] + it["prev"]]
+        mine = [
+            (e["id"], it["page"])
+            for e, it in items
+            if e["payload"]["kind"] == "filed" and h in it["hubs"] + it["prev"]
+        ]
         if rel in edited:
             assert after[rel].count(b"Hand line.") + after[rel].count(b"MCP line") >= 1
         elif all(x in undone for x in mine):
@@ -390,8 +498,9 @@ def test_seeded_interleavings_undo_to_the_bytes(tmp_path, seed):
 
     if git_on and not edited and whole == set(night):  # all undone: git sees no page change
         changed = git(tmp_path, "status", "--porcelain").splitlines()
-        assert all(" events/" in ln or "chat-new-" in ln or ln.endswith(" events/")
-                   for ln in changed), changed
+        assert all(
+            " events/" in ln or "chat-new-" in ln or ln.endswith(" events/") for ln in changed
+        ), changed
 
 
 def test_a_vault_for_the_seeds_needs_no_git(tmp_path):

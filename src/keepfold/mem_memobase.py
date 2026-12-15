@@ -44,8 +44,9 @@ TOOL = "memobase"
 ADAPTER_VERSION = "1"
 _BLANK = object()  # a blank JSONL line
 _KEYS = ("profiles", "events", "gists", "blobs")
-_PROFILE = frozenset({"basic_info", "contact_info", "education", "demographics", "work",
-                      "life_event"})
+_PROFILE = frozenset(
+    {"basic_info", "contact_info", "education", "demographics", "work", "life_event"}
+)
 _PREFERENCE = frozenset({"interest", "psychological"})
 _SCALAR = (str, int, float, bool)
 
@@ -80,8 +81,9 @@ def _forbid(d: dict[Any, Any], rep: memrec.Report, *, skip_id: bool = False) -> 
             rep.forbidden[name] += 1
 
 
-def _extras(d: Any, prefix: str, skip: tuple[str, ...], rep: memrec.Report,
-            out: dict[str, Any]) -> None:
+def _extras(
+    d: Any, prefix: str, skip: tuple[str, ...], rep: memrec.Report, out: dict[str, Any]
+) -> None:
     for k, v in _dict(d).items():
         name = k.strip() if isinstance(k, str) else ""
         if name.lower() in memrec.FORBIDDEN:
@@ -141,8 +143,9 @@ def _unit(u: dict[str, Any], pos: int, project: str, rep: memrec.Report) -> list
     # profile history: each event's profile_delta, oldest first, per (topic, sub_topic)
     seq: dict[tuple[str, str], list[tuple[str, str, int, str, Any]]] = {}
     last_past: dict[tuple[str, str], str] = {}
-    ordered = sorted(enumerate(events), key=lambda ie: (memrec._time(ie[1].get("created_at")) or "",
-                                                         ie[0]))
+    ordered = sorted(
+        enumerate(events), key=lambda ie: (memrec._time(ie[1].get("created_at")) or "", ie[0])
+    )
     for i, ev in ordered:
         _forbid(ev, rep, skip_id=True)
         eid = _str(ev.get("id")) or f"u{pos}-event{i + 1}"
@@ -150,7 +153,8 @@ def _unit(u: dict[str, Any], pos: int, project: str, rep: memrec.Report) -> list
         for j, raw in enumerate(deltas if isinstance(deltas, list) else [], 1):
             if (d := _delta(raw)) is not None:
                 seq.setdefault((d[0].lower(), d[1].lower()), []).append(
-                    (d[2], d[3], j, eid, ev.get("created_at")))
+                    (d[2], d[3], j, eid, ev.get("created_at"))
+                )
     for key, steps in seq.items():
         live = _delta(cur[key]) if key in cur else None
         firsts: list[tuple[str, str, int, str, Any]] = []
@@ -162,9 +166,18 @@ def _unit(u: dict[str, Any], pos: int, project: str, rep: memrec.Report) -> list
                 continue
             end = firsts[n + 1][4] if n + 1 < len(firsts) else _dict(cur.get(key)).get("updated_at")
             sid = f"{eid}@d{j}"
-            rec = dict(base, kind="claim", source_id=sid, text=text, status="past",
-                       kind_hint=_hint(key[0]), note="memobase profile_delta", inference=True,
-                       category=key[0], tags=[t for t in key if t])
+            rec = dict(
+                base,
+                kind="claim",
+                source_id=sid,
+                text=text,
+                status="past",
+                kind_hint=_hint(key[0]),
+                note="memobase profile_delta",
+                inference=True,
+                category=key[0],
+                tags=[t for t in key if t],
+            )
             _created(rec, when)
             if memrec._time(end) is not None:
                 rec["valid_to"] = end
@@ -179,9 +192,16 @@ def _unit(u: dict[str, Any], pos: int, project: str, rep: memrec.Report) -> list
             continue
         topic, sub, _, text = d
         key = (topic.lower(), sub.lower())
-        rec = dict(base, kind="claim", source_id=_str(p.get("id")), text=text,
-                   kind_hint=_hint(topic.lower()),
-                   category=topic, tags=[t for t in (topic, sub) if t], inference=True)
+        rec = dict(
+            base,
+            kind="claim",
+            source_id=_str(p.get("id")),
+            text=text,
+            kind_hint=_hint(topic.lower()),
+            category=topic,
+            tags=[t for t in (topic, sub) if t],
+            inference=True,
+        )
         _created(rec, p.get("created_at"))
         extra: dict[str, Any] = {}
         if isinstance(p.get("updated_at"), _SCALAR):
@@ -197,13 +217,23 @@ def _unit(u: dict[str, Any], pos: int, project: str, rep: memrec.Report) -> list
     return out + _blobs(u.get("blobs"), base, pos, rep)
 
 
-def _events(events: list[dict[str, Any]], gists: list[dict[str, Any]], base: dict[str, Any],
-            pos: int, rep: memrec.Report) -> list[tuple[int, Any]]:
+def _events(
+    events: list[dict[str, Any]],
+    gists: list[dict[str, Any]],
+    base: dict[str, Any],
+    pos: int,
+    rep: memrec.Report,
+) -> list[tuple[int, Any]]:
     out: list[tuple[int, Any]] = []
     for i, g in enumerate(gists, 1):
         _forbid(g, rep, skip_id=True)
-        rec = dict(base, kind="claim", kind_hint="episode", inference=True,
-                   source_id=_str(g.get("id")) or f"u{pos}-gist{i}")
+        rec = dict(
+            base,
+            kind="claim",
+            kind_hint="episode",
+            inference=True,
+            source_id=_str(g.get("id")) or f"u{pos}-gist{i}",
+        )
         gd = _dict(g.get("gist_data"))
         if isinstance(gd.get("content"), str):
             rec["text"] = gd["content"]
@@ -215,11 +245,20 @@ def _events(events: list[dict[str, Any]], gists: list[dict[str, Any]], base: dic
         if not isinstance(tip, str) or not tip.strip():
             continue
         raw = ed.get("event_tags")
-        tags = [f"{_str(t.get('tag'))}:{_str(t.get('value'))}"
-                for t in (raw if isinstance(raw, list) else [])
-                if isinstance(t, dict) and _str(t.get("tag"))]
-        rec = dict(base, kind="claim", kind_hint="episode", inference=True, text=tip, tags=tags,
-                   source_id=f"{_str(ev.get('id')) or f'u{pos}-event{i}'}@tip")
+        tags = [
+            f"{_str(t.get('tag'))}:{_str(t.get('value'))}"
+            for t in (raw if isinstance(raw, list) else [])
+            if isinstance(t, dict) and _str(t.get("tag"))
+        ]
+        rec = dict(
+            base,
+            kind="claim",
+            kind_hint="episode",
+            inference=True,
+            text=tip,
+            tags=tags,
+            source_id=f"{_str(ev.get('id')) or f'u{pos}-event{i}'}@tip",
+        )
         _created(rec, ev.get("created_at"))
         out.append((pos, rec))
     return out
@@ -240,11 +279,22 @@ def _blobs(x: Any, base: dict[str, Any], pos: int, rep: memrec.Report) -> list[t
         _extras(b.get("fields"), "field.", (), rep, extra)
         if kind == "chat":
             msgs = data.get("messages")
-            rec.update(kind="chat", turns=[
-                {"role": "user", "text": m["content"], **(
-                    {"time": m["created_at"]} if memrec._time(m.get("created_at")) else {})}
-                for m in msgs if isinstance(m, dict) and _str(m.get("role")).lower() == "user"
-                and isinstance(m.get("content"), str)] if isinstance(msgs, list) else [])
+            rec.update(
+                kind="chat",
+                turns=[
+                    {
+                        "role": "user",
+                        "text": m["content"],
+                        **({"time": m["created_at"]} if memrec._time(m.get("created_at")) else {}),
+                    }
+                    for m in msgs
+                    if isinstance(m, dict)
+                    and _str(m.get("role")).lower() == "user"
+                    and isinstance(m.get("content"), str)
+                ]
+                if isinstance(msgs, list)
+                else [],
+            )
             rec.pop("origin")  # the owner's own words
         elif kind in ("doc", "summary"):
             text = data.get("content" if kind == "doc" else "summary")
@@ -278,8 +328,9 @@ def _units(obj: Any) -> tuple[list[Any], str, str | None] | None:
         if not isinstance(obj, dict):
             return None
         project = _str(obj.get("project")) or _str(obj.get("project_id"))
-        exported = memrec._time(obj["exported_at"]) if isinstance(obj.get("exported_at"), str) \
-            else None
+        exported = (
+            memrec._time(obj["exported_at"]) if isinstance(obj.get("exported_at"), str) else None
+        )
         if isinstance(obj.get("users"), list):
             return obj["users"], project, exported
         if any(k in obj for k in _KEYS):
@@ -296,7 +347,7 @@ def _scan(path: str | Path, rep: memrec.Report) -> _Scan:
     data = p.read_bytes().removeprefix(b"\xef\xbb\xbf")
     try:
         got = _units(_decode(data))
-    except (ValueError, RecursionError):  # includes UnicodeDecodeError: not one JSON value
+    except ValueError, RecursionError:  # includes UnicodeDecodeError: not one JSON value
         return _Scan(None, _scan_lines(data, rep))
     if got is None:
         return _Scan(None, [(1, "unknown shape")])
@@ -333,7 +384,7 @@ def _scan_lines(data: bytes, rep: memrec.Report) -> list[tuple[int, Any]]:
             except UnicodeDecodeError:
                 items.append((n, "not utf-8"))
                 continue
-            except (ValueError, RecursionError):
+            except ValueError, RecursionError:
                 items.append((n, "bad json"))
                 continue
             items.extend(_one(u, n, "", rep))
@@ -361,5 +412,10 @@ def manifest(path: str | Path) -> dict[str, Any]:
     for rec in _from_items(scan.items, rep):
         counts[rec.kind] = counts.get(rec.kind, 0) + 1
         counts["past"] += rec.status == "past"
-    return memrec.Manifest(source_tool=TOOL, tool_version="dump", exported_at=scan.exported_at,
-                           adapter_version=ADAPTER_VERSION, counts=counts).to_dict()
+    return memrec.Manifest(
+        source_tool=TOOL,
+        tool_version="dump",
+        exported_at=scan.exported_at,
+        adapter_version=ADAPTER_VERSION,
+        counts=counts,
+    ).to_dict()

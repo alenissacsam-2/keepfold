@@ -102,35 +102,51 @@ UNSWEPT = ("watch-files.json",)
 # a quarantined copy deleted, the float32 files zeroed by `semantic.prune` and compacted by
 # `_compact_vectors`); `keepfold index rebuild` brings them back. A test reads the raw bytes of
 # every file `cache_files` lists after a forget.
-CACHES = ("index.db", "index.db-wal", "index.db-shm", "index.db.bad-*", "vectors/*.f32",
-          "vectors/*.f16",  # .f16: the old layout, a file a crash left
-          "vectors/*.ann",  # approximate-tier index files (`ann`): deleted, rebuilt on demand
-          "folds/*")  # fold checkpoints (R72): question and concept text; deleted, not scrubbed
+CACHES = (
+    "index.db",
+    "index.db-wal",
+    "index.db-shm",
+    "index.db.bad-*",
+    "vectors/*.f32",
+    "vectors/*.f16",  # .f16: the old layout, a file a crash left
+    "vectors/*.ann",  # approximate-tier index files (`ann`): deleted, rebuilt on demand
+    "folds/*",
+)  # fold checkpoints (R72): question and concept text; deleted, not scrubbed
 SWEEP_LOCK = ".keepfold/redact-sweep.lock"  # `sweep_synced`: one sweep at a time per vault
 APPLIED = "redact-applied.json"  # ~/.keepfold: {vault folder: ledger event ids applied here}
 STATE = ".keepfold/chat-import.sqlite"  # chat_import.STATE (not imported: it loads a lot)
 NIGHT = ".keepfold/night.sqlite"  # night.ledger.PATH
 DBS = (".keepfold/vectors.db", STATE, NIGHT)
-BROWSE_DBS = (".keepfold/browse/store.db", ".keepfold/browse/vectors-private.db",
-              ".keepfold/browse/vectors-items.db")
+BROWSE_DBS = (
+    ".keepfold/browse/store.db",
+    ".keepfold/browse/vectors-private.db",
+    ".keepfold/browse/vectors-items.db",
+)
 # semantic.CACHE, browse vectors.CACHE and items.CACHE: each search model keeps its own copy
-VECTOR_DBS = (".keepfold/vectors.db", ".keepfold/browse/vectors-private.db",
-              ".keepfold/browse/vectors-items.db")
-NOT_PAGES = {"concept": "its entry lives in catalog.yaml; edit or remove it there",
-             "area": "its entry lives in catalog.yaml; edit or remove it there",
-             "domain": "its entry lives in catalog.yaml; edit or remove it there",
-             "me": "forget one line with its id, me/<page>^c-xxxxx",
-             "browse": "use `keepfold browse forget --site <domain>`"}
+VECTOR_DBS = (
+    ".keepfold/vectors.db",
+    ".keepfold/browse/vectors-private.db",
+    ".keepfold/browse/vectors-items.db",
+)
+NOT_PAGES = {
+    "concept": "its entry lives in catalog.yaml; edit or remove it there",
+    "area": "its entry lives in catalog.yaml; edit or remove it there",
+    "domain": "its entry lives in catalog.yaml; edit or remove it there",
+    "me": "forget one line with its id, me/<page>^c-xxxxx",
+    "browse": "use `keepfold browse forget --site <domain>`",
+}
 CLAIM_RE = re.compile(r"^(?:me/(?P<page>[a-z-]+))?\s*#?\^?(?P<id>c-[a-z2-7]{5})$")
 
 
 # ---- entry points ---------------------------------------------------------------------------
+
 
 def _flow(fn):
     """A forget that runs in this process: the ledger events it writes are `tombstone.PENDING`
     until its sweep ends (`_finish` marks them applied). One that stops half way drops them, so
     the periodic pass (`reapply_due`) finishes it. The index store is opened (no file made) first,
     so every page this forget writes or removes marks itself for the store's next sync."""
+
     @functools.wraps(fn)
     def run(vault, *args, **kw):
         tombstone.PENDING.pop(vault.root, None)
@@ -143,6 +159,7 @@ def _flow(fn):
             raise
         finally:
             prefetch.clear(vault.root)  # ... and whatever was computed while it ran
+
     return run
 
 
@@ -151,7 +168,7 @@ def check(vault: Vault, id: str) -> str:
     seams.check(vault.root, "read")
     if m := CLAIM_RE.match(id.strip()):
         rows = _claim_rows(vault, m["page"], m["id"])
-        return f"the line \"{rows[0]['text']}\" on me/{rows[0]['page']}"
+        return f'the line "{rows[0]["text"]}" on me/{rows[0]["page"]}'
     kind, path = _page(vault, id)
     return f"{kind} page {path.relative_to(vault.root).as_posix()}"
 
@@ -207,8 +224,11 @@ def _pages(vault: Vault, ids: list[str], also: tuple[str, ...]) -> dict:
         if kind == "person":
             names.add(title)
         refs[rel.removesuffix(".md")] = kind  # people/<slug> for a person
-        hashes |= {*_page_hashes(note, own_chats), tombstone.page_entry(rel),
-                   tombstone.id_entry(note.id)}
+        hashes |= {
+            *_page_hashes(note, own_chats),
+            tombstone.page_entry(rel),
+            tombstone.id_entry(note.id),
+        }
         if not own_chats:  # its names, from chats too; a chat page's own chat goes whole
             more += [str(note.fields.get("summary") or ""), note.body]
         chats.update({(c.get("source"), c.get("chat_id")): c for c in own_chats})
@@ -227,15 +247,33 @@ def _pages(vault: Vault, ids: list[str], also: tuple[str, ...]) -> dict:
         relink.apply(vault, relink.people_fixes(vault))  # drop them from the hub
     if chats:
         removed["chats"] = _drop_chats(vault, list(chats.values()))
-    _drop_night(vault, [*(n.id for n in notes.values()),
-                        *(f"{c.get('source')}:{c.get('chat_id')}" for c in chats.values())])
+    _drop_night(
+        vault,
+        [
+            *(n.id for n in notes.values()),
+            *(f"{c.get('source')}:{c.get('chat_id')}" for c in chats.values()),
+        ],
+    )
     removed.update(_sweep(vault, texts, refs=refs, names=names, more=more, known=known))
     removed["tombstone"] = removed.get("tombstone", 0) + held
     removed.update(_finish(vault))
-    what = (f"{next(iter(found.values()))} page {rels[0]}" if len(rels) == 1
-            else f"{len(rels)} pages")
-    return _receipt(what, removed, vault, rels, texts, raws, list(chats.values()),
-                    rules=_refresh_rules(vault), refs=refs, names=names, more=more, known=known)
+    what = (
+        f"{next(iter(found.values()))} page {rels[0]}" if len(rels) == 1 else f"{len(rels)} pages"
+    )
+    return _receipt(
+        what,
+        removed,
+        vault,
+        rels,
+        texts,
+        raws,
+        list(chats.values()),
+        rules=_refresh_rules(vault),
+        refs=refs,
+        names=names,
+        more=more,
+        known=known,
+    )
 
 
 @_flow
@@ -257,12 +295,20 @@ def claim(vault: Vault, page_: str | None, cid: str, also: tuple[str, ...] = ())
     vault.update_text(path, change)
     texts = {claims._MARK.sub("", r["text"]).strip() for r in gone} | set(also)
     hashes = {review.text_hash(r["text"]) for r in gone} | {
-        review.line_hash(r["line"]) for r in gone}
+        review.line_hash(r["line"]) for r in gone
+    }
     known = _known(vault)
     removed = {"lines": len(gone), **_sweep(vault, texts, hashes, known=known)}
     removed.update(_finish(vault))
-    return _receipt(f"a line on me/{pg}", removed, vault, [f"me/{pg}.md"], texts,
-                    rules=_refresh_rules(vault), known=known)
+    return _receipt(
+        f"a line on me/{pg}",
+        removed,
+        vault,
+        [f"me/{pg}.md"],
+        texts,
+        rules=_refresh_rules(vault),
+        known=known,
+    )
 
 
 def due(events) -> list[dict]:
@@ -272,8 +318,10 @@ def due(events) -> list[dict]:
 
     def kind(e):
         return e.get("kind") == "log" and isinstance(p := e.get("payload"), dict) and p.get("kind")
+
     closed = {e["payload"].get("ref") for e in events if kind(e) == "forget_done"} | {
-        e.get("ref") for e in events if e.get("kind") == "void"}
+        e.get("ref") for e in events if e.get("kind") == "void"
+    }
     return [e for e in events if kind(e) == "forget_due" and e["id"] not in closed]
 
 
@@ -296,8 +344,12 @@ def run_due(vault: Vault) -> list[dict]:
             if err.code != "unknown_id":
                 raise
             removed = _sweep(vault, {text})
-        evlog.append(session="cli", kind="log", source="self", fields={"payload": {
-            "kind": "forget_done", "ref": e["id"], "removed": removed}})
+        evlog.append(
+            session="cli",
+            kind="log",
+            source="self",
+            fields={"payload": {"kind": "forget_done", "ref": e["id"], "removed": removed}},
+        )
     return out
 
 
@@ -319,14 +371,20 @@ def browse(vault: Vault, rule, what: str) -> dict:
     with sites.busy(vault, bf.FORGET_WAIT_S):
         removed["compacted"] += sum(_compact(p) for p in _stores(vault.root, BROWSE_DBS))
     removed["tombstone"] = held
-    left = ["Your browsers still hold their recent history: " + (
-        "Keepfold leaves these sites out of every import from now on."
-        if held else "add it to browse.deny_domains (or set the category to skip) so the next "
-        "import leaves it out.")]
+    left = [
+        "Your browsers still hold their recent history: "
+        + (
+            "Keepfold leaves these sites out of every import from now on."
+            if held
+            else "add it to browse.deny_domains (or set the category to skip) so the next "
+            "import leaves it out."
+        )
+    ]
     return _receipt(what, removed, vault, ["browse"], set(), extra=left)
 
 
 # ---- finding what to forget ---------------------------------------------------------------
+
 
 def _page(vault: Vault, id: str) -> tuple[str, Path]:
     """(kind, path) of page `id`: a bare id, `<folder>/<id>` or `people/<slug>`."""
@@ -339,8 +397,11 @@ def _page(vault: Vault, id: str) -> tuple[str, Path]:
                     if kind in NOT_PAGES:
                         raise invalid(f"{ref} is a {kind} page: {NOT_PAGES[kind]}.")
                     return kind, p
-    raise VaultError("unknown_id", f"No page '{ref}'; use its id (as keepfold_find shows it), "
-                     "people/<slug> or me/<page>^c-xxxxx.")
+    raise VaultError(
+        "unknown_id",
+        f"No page '{ref}'; use its id (as keepfold_find shows it), "
+        "people/<slug> or me/<page>^c-xxxxx.",
+    )
 
 
 def _claim_rows(vault: Vault, page_: str | None, cid: str) -> list[dict]:
@@ -348,8 +409,12 @@ def _claim_rows(vault: Vault, page_: str | None, cid: str) -> list[dict]:
 
     rows = [r for r in claims.rows(vault) if r["id"] == cid and page_ in (None, r["page"])]
     if not rows:
-        raise VaultError("unknown_id", f"No claim line ^{cid}" + (f" on me/{page_}" if page_
-                         else "") + "; read the me/ page and use a line's ^c-xxxxx id.")
+        raise VaultError(
+            "unknown_id",
+            f"No claim line ^{cid}"
+            + (f" on me/{page_}" if page_ else "")
+            + "; read the me/ page and use a line's ^c-xxxxx id.",
+        )
     return rows
 
 
@@ -363,8 +428,9 @@ def _page_hashes(note, chats_: list[dict]) -> set[str]:
     out |= {tombstone.sha_entry(h) for h in sources._HASH.findall(note.body)}
     if (m := sources.HEADER.search(note.body)) and m[3]:
         out |= tombstone.lines([m[3]])
-    return out | tombstone.lines(ln for ln in note.body.splitlines()
-                                 if ln.startswith("- ") and len(tombstone.words(ln)) >= 3)
+    return out | tombstone.lines(
+        ln for ln in note.body.splitlines() if ln.startswith("- ") and len(tombstone.words(ln)) >= 3
+    )
 
 
 def _chat_ledgers(vault: Vault, pids: set[str]) -> dict[str, list[dict]]:
@@ -374,14 +440,18 @@ def _chat_ledgers(vault: Vault, pids: set[str]) -> dict[str, list[dict]]:
 
     out: dict[str, list[dict]] = {p: [] for p in pids}
     for e in EventLog(vault).iter_events():
-        if e.get("kind") == "log" and isinstance(p := e.get("payload"), dict) \
-                and p.get("kind") == "chat_saved":
+        if (
+            e.get("kind") == "log"
+            and isinstance(p := e.get("payload"), dict)
+            and p.get("kind") == "chat_saved"
+        ):
             for pid in pids.intersection(x for x in p.get("pages") or [] if isinstance(x, str)):
                 out[pid].append(p)
     return out
 
 
 # ---- sweeping ---------------------------------------------------------------------------------
+
 
 def _texts(texts, names=(), more=(), known=()) -> tuple[set[str], set[str]]:
     """(texts swept from Keepfold's own files, from chats). A free text is swept only when it is
@@ -392,19 +462,26 @@ def _texts(texts, names=(), more=(), known=()) -> tuple[set[str], set[str]]:
     its other names are forgotten only in its own words) are swept from both, however short:
     a chat says "Hunter 350" where the forgotten line said "Royal Enfield Hunter 350". The names
     `known` (`_known`) that `texts` or `more` hold in any case or script are swept too (`_seen`)."""
+
     def norm(t):
         return " ".join(str(t).split())
+
     names = {n for n in map(norm, names) if len(n) >= MIN_TEXT}
     own = {t for t in map(norm, texts) if len(t) >= MIN_CHAT or (len(t) >= MIN_TEXT and " " in t)}
-    found = {p for t in texts for p in _phrases(str(t))} | {
-        p for t in more for p in _phrases(str(t), pairs=False)} | _seen([*texts, *more], known)
+    found = (
+        {p for t in texts for p in _phrases(str(t))}
+        | {p for t in more for p in _phrases(str(t), pairs=False)}
+        | _seen([*texts, *more], known)
+    )
     return own | names | found, {t for t in own if len(t) >= MIN_CHAT} | names | found
 
 
 # a capitalized word is a name, but a month or a weekday ("in October 2026" is no name)
-CALENDAR = frozenset("january february march april may june july august september october "
-                     "november december monday tuesday wednesday thursday friday saturday "
-                     "sunday".split())
+CALENDAR = frozenset(
+    "january february march april may june july august september october "
+    "november december monday tuesday wednesday thursday friday saturday "
+    "sunday".split()
+)
 TITLES = frozenset({"dr", "mr", "mrs", "ms", "prof", "st"})  # "Dr. Farah": no sentence end
 EDGE = "\"'“”‘’()[]{}<>,;:.!?*_`"
 MAX_PHRASES = 400
@@ -430,8 +507,12 @@ def _seen(texts, known) -> set[str]:
     "ramesh bhaiya" or "रमेश शर्मा" names the same person as the page that says so. Capitalised
     names are `_phrases`'s; these are the ones it cannot see."""
     flat = [" ".join(str(t).split()).casefold() for t in texts]
-    return {n for n in known if any(n.casefold() in t for t in flat) and any(
-        re.search(_pattern([n]).pattern, t, re.I) for t in flat)}
+    return {
+        n
+        for n in known
+        if any(n.casefold() in t for t in flat)
+        and any(re.search(_pattern([n]).pattern, t, re.I) for t in flat)
+    }
 
 
 def _phrases(text: str, pairs: bool = True) -> set[str]:
@@ -455,9 +536,17 @@ def _phrases(text: str, pairs: bool = True) -> set[str]:
                 clauses.append(words := [])
             if re.search(r"\w", core):  # not a bullet or a heading's marks
                 low = core.casefold()
-                kind = ("num" if any(c.isdigit() for c in core) else
-                        "name" if core[0].isupper() and not first and len(core) > 1
-                        and low not in STOPWORDS and low not in CALENDAR else "")
+                kind = (
+                    "num"
+                    if any(c.isdigit() for c in core)
+                    else "name"
+                    if core[0].isupper()
+                    and not first
+                    and len(core) > 1
+                    and low not in STOPWORDS
+                    and low not in CALENDAR
+                    else ""
+                )
                 words.append((core, kind, low in STOPWORDS))
                 first = False
             if tok[-1] in ".!?" and core.casefold() not in TITLES:
@@ -465,13 +554,12 @@ def _phrases(text: str, pairs: bool = True) -> set[str]:
             if tok[-1] in EDGE and words:
                 clauses.append(words := [])
         for ws in clauses:
-            for n in (2, 3, 4)[not pairs:]:
+            for n in (2, 3, 4)[not pairs :]:
                 for i in range(len(ws) - n + 1):
-                    run = ws[i:i + n]
+                    run = ws[i : i + n]
                     if not any(k == "name" and w.casefold() not in TITLES for w, k, _ in run):
                         continue
-                    if (all(k for _, k, _ in run) if n == 2 else
-                            sum(not s for _, _, s in run) >= 2):
+                    if all(k for _, k, _ in run) if n == 2 else sum(not s for _, _, s in run) >= 2:
                         out.append(" ".join(w for w, _, _ in run))
     return set(out[:MAX_PHRASES])
 
@@ -493,14 +581,19 @@ def _pattern(texts, refs=None, exact: bool = True) -> re.Pattern | None:
     between its words; each page in `refs` ({`<folder>/<id>`: kind}) never as a substring, only
     in its link forms ([[id]], [[id|...]], [[id#...]], <folder>/<id>, and `<kind> <id>` as
     session notes name it) and, with `exact`, as a whole string, case as written."""
-    alts = [(rf"(?<!{WORD})" if _edge(t[0]) else "") + r"\s+".join(map(
-        re.escape, t.split(" "))) + (rf"(?!{WORD})" if _edge(t[-1]) else "")
-        for t in sorted(filter(None, texts), key=len, reverse=True)]
+    alts = [
+        (rf"(?<!{WORD})" if _edge(t[0]) else "")
+        + r"\s+".join(map(re.escape, t.split(" ")))
+        + (rf"(?!{WORD})" if _edge(t[-1]) else "")
+        for t in sorted(filter(None, texts), key=len, reverse=True)
+    ]
     for ref, kind in (refs or {}).items():
         folder, _, pid = ref.rpartition("/")
         f, i, k = re.escape(folder), re.escape(pid), re.escape(kind)
-        link = (rf"\[\[(?:{f}/)?{i}(?:[#|][^\]\n]*)?\]\]|(?<![\w.-]){f}/{i}(?:\.md)?(?![\w-])"
-                rf"|(?<![\w-]){k} {i}(?![\w-])")
+        link = (
+            rf"\[\[(?:{f}/)?{i}(?:[#|][^\]\n]*)?\]\]|(?<![\w.-]){f}/{i}(?:\.md)?(?![\w-])"
+            rf"|(?<![\w-]){k} {i}(?![\w-])"
+        )
         alts.append(f"(?-i:{link}" + (rf"|\A{i}\Z" if exact else "") + ")")
     return re.compile("|".join(alts), re.I) if alts else None
 
@@ -525,11 +618,13 @@ def _scrub(v, pat: re.Pattern | None, hashes=frozenset(), keep=frozenset()):
     if isinstance(v, str):
         return MARK if v in hashes else (pat.sub(MARK, v) if pat else v)
     if isinstance(v, list):
-        return [_scrub(x, pat, hashes, keep) for x in v
-                if not (isinstance(x, str) and x in hashes)]
+        return [_scrub(x, pat, hashes, keep) for x in v if not (isinstance(x, str) and x in hashes)]
     if isinstance(v, dict):
-        return {k: x if k in keep else _scrub(x, pat, hashes, keep) for k, x in v.items()
-                if k not in hashes and not (pat and pat.search(k))}
+        return {
+            k: x if k in keep else _scrub(x, pat, hashes, keep)
+            for k, x in v.items()
+            if k not in hashes and not (pat and pat.search(k))
+        }
     return v
 
 
@@ -539,7 +634,7 @@ def _lines(path: Path, fix, needles=None) -> tuple[str, int] | None:
     holds none of `needles` (`_needles`)."""
     try:
         text = path.read_bytes().decode("utf-8")
-    except (OSError, UnicodeDecodeError):
+    except OSError, UnicodeDecodeError:
         return None
     if needles is not None and not any(n in text.casefold() for n in needles):
         return None
@@ -548,7 +643,7 @@ def _lines(path: Path, fix, needles=None) -> tuple[str, int] | None:
         body = line.rstrip("\r\n")
         if (new := _line(body, fix)) != body:
             n += 1
-            line = new + line[len(body):]
+            line = new + line[len(body) :]
         out.append(line)
     return "".join(out), n
 
@@ -562,8 +657,9 @@ def _line(body: str, fix) -> str:
         obj = body
     if (new := fix(obj)) == obj:
         return body
-    return new if isinstance(new, str) else json.dumps(new, ensure_ascii=False,
-                                                       separators=(",", ":"))
+    return (
+        new if isinstance(new, str) else json.dumps(new, ensure_ascii=False, separators=(",", ":"))
+    )
 
 
 def _write(vault: Vault, path: Path, text: str) -> None:
@@ -583,8 +679,7 @@ def _rewrite(vault: Vault, p: Path, fix, needles) -> int:
     return 0
 
 
-def _sweep(vault: Vault, texts, hashes=frozenset(), refs=(), names=(), more=(),
-           known=()) -> dict:
+def _sweep(vault: Vault, texts, hashes=frozenset(), refs=(), names=(), more=(), known=()) -> dict:
     """Every store's copies of `texts` (those `_texts` keeps), `hashes` and the pages `refs`,
     one file at a time; counts."""
     out = {}
@@ -606,8 +701,9 @@ def _sweep(vault: Vault, texts, hashes=frozenset(), refs=(), names=(), more=(),
             return ev
         return {k: v if k in KEEP else _scrub(v, pat, hashes, FOLD) for k, v in ev.items()}
 
-    return out | _walk(vault, event, pat, chat_pat, hashes, _needles(own, refs, hashes),
-                       _needles(chat, refs))
+    return out | _walk(
+        vault, event, pat, chat_pat, hashes, _needles(own, refs, hashes), _needles(chat, refs)
+    )
 
 
 def _walk(vault: Vault, event, pat, chat_pat, hashes, needles, chat_needles) -> dict:
@@ -618,8 +714,10 @@ def _walk(vault: Vault, event, pat, chat_pat, hashes, needles, chat_needles) -> 
     for p in sorted((root / "events").glob("*/*/*.jsonl")):
         if n := _rewrite(vault, p, event, needles):
             out["events"] = out.get("events", 0) + n
-    mine = [*(root / f for f in OWN_FILES),
-            *(p for d in OWN_DIRS for p in (root / d).rglob("*.md"))]
+    mine = [
+        *(root / f for f in OWN_FILES),
+        *(p for d in OWN_DIRS for p in (root / d).rglob("*.md")),
+    ]
     chat_pages = [*(root / CHAT_ARCHIVE).glob("*.md"), *ledger]
     for p, use in [*((p, pat) for p in mine), *((p, chat_pat) for p in dict.fromkeys(chat_pages))]:
         if use is not None and p.is_file() and _sweep_page(vault, p, use):  # locks per page
@@ -630,8 +728,7 @@ def _walk(vault: Vault, event, pat, chat_pat, hashes, needles, chat_needles) -> 
     cache = root / ".keepfold"
     for p in sorted(cache.rglob("*.json*")) if cache.is_dir() else []:
         rel = p.relative_to(cache).parts
-        if (p.suffix not in (".json", ".jsonl") or rel[0] in SKIP_CACHE
-                or p.name in UNSWEPT):
+        if p.suffix not in (".json", ".jsonl") or rel[0] in SKIP_CACHE or p.name in UNSWEPT:
             continue
         if rel[:2] == ("browse", "chat"):  # the local Chat's history: a chat
             n = _sweep_json(vault, p, chat_pat, (), chat_needles)
@@ -650,13 +747,15 @@ def _walk(vault: Vault, event, pat, chat_pat, hashes, needles, chat_needles) -> 
 
 def _sweep_page(vault: Vault, p: Path, pat: re.Pattern) -> bool:
     """One page Keepfold wrote: each copy replaced; an inbox line holding one goes whole."""
+
     def change(text: str) -> str:
         if p.name == "inbox.md":
             return "".join(ln for ln in text.splitlines(keepends=True) if not pat.search(ln))
         return pat.sub(MARK, text)
+
     try:
         text = p.read_bytes().decode("utf-8")
-    except (OSError, UnicodeDecodeError):
+    except OSError, UnicodeDecodeError:
         return False
     if change(text) == text:
         return False
@@ -676,7 +775,7 @@ def _sweep_json(vault: Vault, p: Path, pat, hashes, needles) -> bool:
             if needles is not None and not any(n in raw.casefold() for n in needles):
                 return None
             data = json.loads(raw)
-        except (OSError, ValueError):
+        except OSError, ValueError:
             return None
         return None if (out := _scrub(data, pat, hashes)) == data else out
 
@@ -693,18 +792,25 @@ def _cache_fix(pat, hashes):
     """`_lines`'s fix for a .keepfold JSONL cache: an object scrubbed, a bare text swept. A
     recall-log row (`query` and `ids`) whose ids lost a forgotten page found it, so its query
     goes whole too: a lone name asked for is in no phrase `pat` holds."""
+
     def fix(o):
         if isinstance(o, str):
             return pat.sub(MARK, o) if pat else o
         new = _scrub(o, pat, hashes)
-        if isinstance(o, dict) and "query" in o and isinstance(o.get("ids"), list) \
-                and new.get("ids") != o["ids"]:
+        if (
+            isinstance(o, dict)
+            and "query" in o
+            and isinstance(o.get("ids"), list)
+            and new.get("ids") != o["ids"]
+        ):
             new["query"] = MARK
         return new
+
     return fix
 
 
 # ---- the ledger again (R17b) ------------------------------------------------------------------
+
 
 class _Gone:
     """A tombstone standing in for `_walk`'s regex: `sub` redacts page text (a phrase never runs
@@ -748,12 +854,22 @@ def reapply(vault: Vault, tomb: tombstone.Tombstone | None = None) -> dict:
                     relink.apply(vault, relink.people_fixes(vault))
     for r in claims.rows(vault):
         if tomb.claim(r["page"], r["id"]):
-            vault.update_text(root / "me" / f"{r['page']}.md",
-                              lambda t, r=r: claims.drop(t, r["page"], r["id"])[0])
+            vault.update_text(
+                root / "me" / f"{r['page']}.md",
+                lambda t, r=r: claims.drop(t, r["page"], r["id"])[0],
+            )
             out["lines"] += 1
-    out.update(_walk(vault, lambda ev: tomb.event(ev) if isinstance(ev, dict)
-                     else tomb.redact(ev), _Gone(tomb, False), _Gone(tomb, True), frozenset(),
-                     None, None))
+    out.update(
+        _walk(
+            vault,
+            lambda ev: tomb.event(ev) if isinstance(ev, dict) else tomb.redact(ev),
+            _Gone(tomb, False),
+            _Gone(tomb, True),
+            frozenset(),
+            None,
+            None,
+        )
+    )
     fin = _finish(vault, mark=False, full=True, build=False)  # a restore changed files under it
     fin.pop("index_left")
     fin.pop("index").release()  # the file closed (opened again on use): a restore moves this folder
@@ -764,7 +880,7 @@ def _applied() -> tuple[Path, dict]:
     p = Path.home() / ".keepfold" / APPLIED
     try:
         data = json.loads(p.read_text("utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         data = {}
     return p, data if isinstance(data, dict) else {}
 
@@ -804,15 +920,19 @@ def _reapply_due(vault: Vault) -> dict:
     done = set(_applied()[1].get(str(vault.root)) or [])
     # not the ids of a forget this process is running (`tombstone.PENDING`): its own sweep marks
     # them when it ends, and a pass that runs meanwhile must not do it early
-    ready = (({e["id"] for e in evs} - done) & tombstone.applicable(evs, tomb)
-             - set(tombstone.PENDING.get(vault.root, ())))
+    ready = ({e["id"] for e in evs} - done) & tombstone.applicable(evs, tomb) - set(
+        tombstone.PENDING.get(vault.root, ())
+    )
     if not ready:
         return {}
     out = reapply(vault, tomb)
     mark_applied(vault, ready)
     if tomb.missing:
-        log.warning("forget: this device lacks the key(s) %s, so what was forgotten under them "
-                    "is not applied here", ", ".join(sorted(tomb.missing)))
+        log.warning(
+            "forget: this device lacks the key(s) %s, so what was forgotten under them "
+            "is not applied here",
+            ", ".join(sorted(tomb.missing)),
+        )
     return out
 
 
@@ -821,6 +941,7 @@ def sweep_synced(vault: Vault, wait: bool = True) -> threading.Thread | dict:
     would otherwise never sweep a ledger another device synced in; the vault's own commit
     afterwards. Never raises: a failed sweep is logged and the next pass tries again. `wait`
     False: in a daemon thread (the MCP server's start must not wait for it); the thread."""
+
     def run() -> dict:
         # a Vault of its own: the caller's (the MCP server's) `written` map holds the live
         # session's files, which this commit must never take. `reapply_due` takes the sweep lock:
@@ -836,6 +957,7 @@ def sweep_synced(vault: Vault, wait: bool = True) -> threading.Thread | dict:
         except Exception as e:  # noqa: BLE001 - a sweep is never worth a crash
             log.warning("forget: the synced forgets were not applied (%s)", e)
             return {}
+
     if wait:
         return run()
     t = threading.Thread(target=run, name="keepfold-forget-sweep", daemon=True)
@@ -844,6 +966,7 @@ def sweep_synced(vault: Vault, wait: bool = True) -> threading.Thread | dict:
 
 
 # ---- chats ------------------------------------------------------------------------------------
+
 
 def _ledger_pages(vault: Vault) -> list[Path]:
     """The chat pages the chat_saved ledger names (archive/chats/ or resources/)."""
@@ -855,8 +978,11 @@ def _ledger_pages(vault: Vault) -> list[Path]:
         if e.get("kind") == "log" and isinstance(p, dict) and p.get("kind") == "chat_saved":
             for pid in p.get("pages") or []:
                 if isinstance(pid, str) and ID_RE.fullmatch(pid):
-                    out += [f for d in vault.dirs("resource")
-                            if (f := vault.root / d / f"{pid}.md").is_file()]
+                    out += [
+                        f
+                        for d in vault.dirs("resource")
+                        if (f := vault.root / d / f"{pid}.md").is_file()
+                    ]
     return out
 
 
@@ -867,14 +993,18 @@ def _transcripts() -> list[tuple[str, Path]]:
 
     out = []
     for d, source in [*chats.EXPORT_DIRS.values(), (chats.LIVE, chats.LIVE)]:
-        out += [(f"{source}:{d}/{p.stem}", p) for p in sorted((chats.export_root() / d).glob(
-            "*.jsonl"))]
+        out += [
+            (f"{source}:{d}/{p.stem}", p) for p in sorted((chats.export_root() / d).glob("*.jsonl"))
+        ]
     return out
 
 
 def _chat_lock(vault: Vault):
-    return vault.job_lock(".keepfold/chat-import.lock", 10, "A chat import is running; try the "
-                          "forget again in a minute.")
+    return vault.job_lock(
+        ".keepfold/chat-import.lock",
+        10,
+        "A chat import is running; try the forget again in a minute.",
+    )
 
 
 def _sweep_transcripts(vault: Vault, pat: re.Pattern, needles) -> list[str]:
@@ -882,8 +1012,9 @@ def _sweep_transcripts(vault: Vault, pat: re.Pattern, needles) -> list[str]:
     swept = []
     with _chat_lock(vault):
         for key, p in _transcripts():
-            got = _lines(p, lambda o: _scrub(o, pat) if not isinstance(o, str) else pat.sub(
-                MARK, o), needles)
+            got = _lines(
+                p, lambda o: _scrub(o, pat) if not isinstance(o, str) else pat.sub(MARK, o), needles
+            )
             if got and got[1]:
                 # shortcut: a live log appended to during this rewrite loses that turn; a forget
                 # is rare and the next turn logs again
@@ -939,10 +1070,14 @@ def _drop_state(vault: Vault, keys: list[str], mark: bool) -> int:
     with _chat_lock(vault), closing(_db(p)) as con:
         for k in keys:
             if mark:  # the sig stays: unchanged it is not read; changed, `adopted` skips it
-                n += con.execute("UPDATE files SET data = ? WHERE key = ?",
-                                 (json.dumps({"adopted": "forgotten"}), k)).rowcount
-                n += con.execute("INSERT OR IGNORE INTO files VALUES (?, 0, 0, ?)",
-                                 (k, json.dumps({"adopted": "forgotten"}))).rowcount
+                n += con.execute(
+                    "UPDATE files SET data = ? WHERE key = ?",
+                    (json.dumps({"adopted": "forgotten"}), k),
+                ).rowcount
+                n += con.execute(
+                    "INSERT OR IGNORE INTO files VALUES (?, 0, 0, ?)",
+                    (k, json.dumps({"adopted": "forgotten"})),
+                ).rowcount
             else:
                 n += con.execute("DELETE FROM files WHERE key = ?", (k,)).rowcount
     return n
@@ -958,7 +1093,7 @@ def _scrub_state(vault: Vault, pat: re.Pattern) -> int:
         for key, data in con.execute("SELECT key, data FROM files").fetchall():
             try:
                 rec = json.loads(data)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 continue
             if (new := _scrub(rec, pat)) != rec:
                 con.execute("UPDATE files SET data = ? WHERE key = ?", (json.dumps(new), key))
@@ -967,6 +1102,7 @@ def _scrub_state(vault: Vault, pat: re.Pattern) -> int:
 
 
 # ---- finishing ------------------------------------------------------------------------------
+
 
 def _finish(vault: Vault, mark: bool = True, full: bool = False, build: bool = True) -> dict:
     """The search index store (`.keepfold/index.db`) brought level with the pages and scrubbed in
@@ -998,8 +1134,10 @@ def _finish(vault: Vault, mark: bool = True, full: bool = False, build: bool = T
     store, left = _scrub_store(vault, full, build)
     if mark and (ids := tombstone.PENDING.pop(vault.root, None)):  # its sweep ended: applied
         mark_applied(vault, ids)
-    out = {"index_store": int(store is not None and left == 0),
-           "vectors": semantic.prune(vault)}  # zeroes the float32 rows; VACUUM: its own DB lock
+    out = {
+        "index_store": int(store is not None and left == 0),
+        "vectors": semantic.prune(vault),
+    }  # zeroes the float32 rows; VACUUM: its own DB lock
     out["vectors"] += _compact_vectors(vault)  # copied without the dead rows, the old file gone
     try:  # again: a build that read the rows before the prune and landed its files since is gone
         ann.drop(vault.root)  # (the prune changed the stamp, so a later build deletes its own)
@@ -1053,8 +1191,13 @@ def _scrub_store(vault: Vault, full: bool, build: bool = True):
     store = IndexStore.open(vault)
     # copies of a damaged file, and an old index-snapshot.json (no core code reads or writes one
     # now; one left by an older Keepfold or a downgrade holds page text this forget cannot sweep)
-    left = sum(not _unlink(p) for p in (*(vault.root / ".keepfold").glob("index.db.bad-*"),
-                                        vault.root / index_admin.SNAPSHOT))
+    left = sum(
+        not _unlink(p)
+        for p in (
+            *(vault.root / ".keepfold").glob("index.db.bad-*"),
+            vault.root / index_admin.SNAPSHOT,
+        )
+    )
     cat = Catalog.load(vault)
     store.catalog = cat
     try:
@@ -1073,8 +1216,9 @@ def _scrub_store(vault: Vault, full: bool, build: bool = True):
         # VACUUM of a 50k store costs seconds a forget); upgrade if the file's size matters
         return store, left
     except sqlite3.Error as e:
-        log.warning("forget: the index store could not be scrubbed (%s), deleting it",
-                    type(e).__name__)
+        log.warning(
+            "forget: the index store could not be scrubbed (%s), deleting it", type(e).__name__
+        )
     store.rebuild("full")  # the file and its WAL deleted, an empty one made
     try:  # a file another process holds open stays: then its old rows are still there
         left += store.count(open_only=False) > 0
@@ -1123,8 +1267,11 @@ def _compact_vectors(vault: Vault) -> int:
     for p in semantic.stores(vault.root):
         try:
             with closing(vecstore.connect(p, create=False)) as con:
-                row = con.execute("SELECT dim FROM mat").fetchone() if con.execute(
-                    "SELECT 1 FROM sqlite_master WHERE name = 'mat'").fetchone() else None
+                row = (
+                    con.execute("SELECT dim FROM mat").fetchone()
+                    if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'mat'").fetchone()
+                    else None
+                )
             if row:
                 mx = vecmap.Matrix.open(p, row[0])
                 n += mx.compact()
@@ -1136,22 +1283,43 @@ def _compact_vectors(vault: Vault) -> int:
 
 # ---- the receipt ------------------------------------------------------------------------------
 
-TOMBSTONED = ("Future imports skip it: importing the same chat export, notes, calendar or "
-              "browsing history again leaves it out. ")
-REMOVED = (("page", "the page"), ("lines", "claim lines"), ("samples", "voice samples"),
-           ("drafts", "voice drafts"), ("events", "events redacted (their ids, kinds, days "
-                                                  "and grades kept)"),
-           ("pages", "of Keepfold's own pages swept (sessions, logs, chat pages)"),
-           ("caches", "cache files swept"), ("chats", "chat transcripts swept or deleted"),
-           ("chat_state", "chat import records"), ("vectors", "search vectors"),
-           ("index_store", "search index scrubbed"), ("compacted", "databases compacted"),
-           ("damaged", "files of damaged database copies deleted"),
-           ("rules", "AI apps' rules files rewritten (the Keepfold block)"))
+TOMBSTONED = (
+    "Future imports skip it: importing the same chat export, notes, calendar or "
+    "browsing history again leaves it out. "
+)
+REMOVED = (
+    ("page", "the page"),
+    ("lines", "claim lines"),
+    ("samples", "voice samples"),
+    ("drafts", "voice drafts"),
+    ("events", "events redacted (their ids, kinds, days and grades kept)"),
+    ("pages", "of Keepfold's own pages swept (sessions, logs, chat pages)"),
+    ("caches", "cache files swept"),
+    ("chats", "chat transcripts swept or deleted"),
+    ("chat_state", "chat import records"),
+    ("vectors", "search vectors"),
+    ("index_store", "search index scrubbed"),
+    ("compacted", "databases compacted"),
+    ("damaged", "files of damaged database copies deleted"),
+    ("rules", "AI apps' rules files rewritten (the Keepfold block)"),
+)
 
 
-def _receipt(what: str, removed: dict, vault: Vault, paths: list[str], texts,
-             raw: list[str] = (), chats_: list[dict] = (), extra: list[str] = (),
-             rules: list[str] = (), refs=(), names=(), more=(), known=()) -> dict:
+def _receipt(
+    what: str,
+    removed: dict,
+    vault: Vault,
+    paths: list[str],
+    texts,
+    raw: list[str] = (),
+    chats_: list[dict] = (),
+    extra: list[str] = (),
+    rules: list[str] = (),
+    refs=(),
+    names=(),
+    more=(),
+    known=(),
+) -> dict:
     root = vault.root
     idx = removed.pop("index", None)  # the IndexStore `_finish` scrubbed
     stuck = removed.pop("index_left", 0)
@@ -1159,33 +1327,48 @@ def _receipt(what: str, removed: dict, vault: Vault, paths: list[str], texts,
     removed = {**removed, "rules": len(rules)}
     own, chat = _texts(texts, names, more, known)
     pat = _pattern(own, refs)
-    notes = [f'Every mention of "{n}" was redacted, including other people with that name.'
-             for n in sorted(_texts((), names)[0])]
+    notes = [
+        f'Every mention of "{n}" was redacted, including other people with that name.'
+        for n in sorted(_texts((), names)[0])
+    ]
     # the short names swept with it (`_phrases`), so the person sees what left other chats too
-    if short := sorted({p for t in texts for p in _phrases(str(t))}
-                       | {p for t in more for p in _phrases(str(t), pairs=False)}):
+    if short := sorted(
+        {p for t in texts for p in _phrases(str(t))}
+        | {p for t in more for p in _phrases(str(t), pairs=False)}
+    ):
         shown = ", ".join(f'"{p}"' for p in short[:10])
-        notes.append(f"Short names from it were redacted wherever they appear, chats included: "
-                     f"{shown}" + (f" and {len(short) - 10} more" if len(short) > 10 else "")
-                     + ". A chat that used them for something else lost them there too.")
+        notes.append(
+            f"Short names from it were redacted wherever they appear, chats included: "
+            f"{shown}"
+            + (f" and {len(short) - 10} more" if len(short) > 10 else "")
+            + ". A chat that used them for something else lost them there too."
+        )
     if loose := sorted(_seen([*texts, *more], known)):
-        notes.append("Names Keepfold already knew were redacted in any case or script, chats "
-                     "included, so a lowercase or caseless mention (" + ", ".join(
-                         f'"{p}"' for p in loose[:10]) + ") may have removed an unrelated "
-                     "mention of someone with that name.")
+        notes.append(
+            "Names Keepfold already knew were redacted in any case or script, chats "
+            "included, so a lowercase or caseless mention ("
+            + ", ".join(f'"{p}"' for p in loose[:10])
+            + ") may have removed an unrelated "
+            "mention of someone with that name."
+        )
     if held:
-        notes.append(TOMBSTONED + "Restoring an older backup beside this vault, or syncing "
-                     "another of your devices, forgets it again. Keepfold keeps fingerprints of "
-                     "it, never its text, locked with a key kept outside the vault.")
+        notes.append(
+            TOMBSTONED + "Restoring an older backup beside this vault, or syncing "
+            "another of your devices, forgets it again. Keepfold keeps fingerprints of "
+            "it, never its text, locked with a key kept outside the vault."
+        )
     left = list(extra)
     if (root / ".git").exists():
         spec = " ".join(f'--path "{p}"' for p in paths)
-        left.append(f"The vault's git history still holds the old versions. Keepfold never "
-                    f"rewrites it; to remove them for good, run git filter-repo yourself: "
-                    f'git -C "{root}" filter-repo --invert-paths {spec} for a page, or '
-                    "--replace-text <file> (one `literal:<text>==>[forgotten]` line each) for "
-                    "a line, then delete any remote or cloned copy too.")
+        left.append(
+            f"The vault's git history still holds the old versions. Keepfold never "
+            f"rewrites it; to remove them for good, run git filter-repo yourself: "
+            f'git -C "{root}" filter-repo --invert-paths {spec} for a page, or '
+            "--replace-text <file> (one `literal:<text>==>[forgotten]` line each) for "
+            "a line, then delete any remote or cloned copy too."
+        )
     from keepfold import backup
+
     try:
         bdir = backup.folder(root)
     except VaultError:  # backup.folder is inside the vault, where no backup is made
@@ -1202,55 +1385,83 @@ def _receipt(what: str, removed: dict, vault: Vault, paths: list[str], texts,
                     "and shreddable (`keepfold backup shred --before <date>` makes those "
                     "unreadable; it is not erasure: a copy of keyring.age or of the file made "
                     "earlier still opens). So does any file made with `keepfold backup --to`; "
-                    "delete them to remove it.")
+                    "delete them to remove it."
+                )
                 continue
-            left.append(f"Backups: {n} zip{'s' * (n != 1)} in {d} {'hold' if n != 1 else 'holds'} "
-                        "the vault as it was, as does any zip made with `keepfold backup --to`; "
-                        "delete them to remove it.")
+            left.append(
+                f"Backups: {n} zip{'s' * (n != 1)} in {d} {'hold' if n != 1 else 'holds'} "
+                "the vault as it was, as does any zip made with `keepfold backup --to`; "
+                "delete them to remove it."
+            )
     left += [f"{r}: the raw file this page was made from; delete it yourself." for r in raw]
-    left.append("Raw exports under raw/ and the export files you imported (in Downloads or "
-                "wherever you saved them) still hold what they held.")
+    left.append(
+        "Raw exports under raw/ and the export files you imported (in Downloads or "
+        "wherever you saved them) still hold what they held."
+    )
     from keepfold import watch
+
     if watch.watched(vault):
-        left.append("Watched folders and Zotero keep their files, and Keepfold keeps their paths "
-                    "(.keepfold/watch-files.json) so an unchanged file is not read again; a file "
-                    "that changes comes in again without the forgotten text (the page, file path "
-                    "and phrases are in the tombstone); delete it there, or stop watching its "
-                    "folder.")
+        left.append(
+            "Watched folders and Zotero keep their files, and Keepfold keeps their paths "
+            "(.keepfold/watch-files.json) so an unchanged file is not read again; a file "
+            "that changes comes in again without the forgotten text (the page, file path "
+            "and phrases are in the tombstone); delete it there, or stop watching its "
+            "folder."
+        )
     for c in chats_:
         if c.get("source") == "claude-code":
-            left.append(f"Claude Code keeps its own transcript of chat {c.get('chat_id')} in "
-                        "~/.claude/projects; Keepfold will not import it again.")
-    left.append("AI apps keep what they were already sent: chats in Claude, ChatGPT and other "
-                "apps, and any memory they keep of their own.")
+            left.append(
+                f"Claude Code keeps its own transcript of chat {c.get('chat_id')} in "
+                "~/.claude/projects; Keepfold will not import it again."
+            )
+    left.append(
+        "AI apps keep what they were already sent: chats in Claude, ChatGPT and other "
+        "apps, and any memory they keep of their own."
+    )
     if held := _rules_left(pat):
-        left.append("AI apps' rules files, or the backups Keepfold keeps beside each one it "
-                    "changes (*.keepfold-<date>.bak), that still hold it; delete the backups (and "
-                    f"check the rules files) yourself: {', '.join(held)}.")
+        left.append(
+            "AI apps' rules files, or the backups Keepfold keeps beside each one it "
+            "changes (*.keepfold-<date>.bak), that still hold it; delete the backups (and "
+            f"check the rules files) yourself: {', '.join(held)}."
+        )
     if sync := _sync_service(root):
-        left.append(f"The vault is in a {sync} folder: its version history and recycle bin may "
-                    "keep old copies.")
+        left.append(
+            f"The vault is in a {sync} folder: its version history and recycle bin may "
+            "keep old copies."
+        )
 
     def quoted(ts):  # case variants once
-        return ", ".join(f'"{t}"' for t in sorted({t.casefold(): t for t in sorted(
-            ts, reverse=True)}.values()))
+        return ", ".join(
+            f'"{t}"' for t in sorted({t.casefold(): t for t in sorted(ts, reverse=True)}.values())
+        )
+
     free = {" ".join(t.split()) for t in texts} - {""}
     if short := free - own:
         left.append(f"Too short or common to sweep safely: {quoted(short)}.")
     if short := own - chat:
         left.append(f"Too short to sweep from chats safely: {quoted(short)}.")
     if mine := _mentions(vault, pat, idx, own, refs):
-        left.append("Your own pages that still mention it (Keepfold leaves them as you wrote "
-                    f"them): {', '.join(mine[:5])}" + (f" and {len(mine) - 5} more"
-                                                       if len(mine) > 5 else "") + ".")
+        left.append(
+            "Your own pages that still mention it (Keepfold leaves them as you wrote "
+            f"them): {', '.join(mine[:5])}"
+            + (f" and {len(mine) - 5} more" if len(mine) > 5 else "")
+            + "."
+        )
     if stuck:
-        left.append("The search index (.keepfold/index.db) could not be cleaned: another "
-                    "program holds it open, so it may still hold the text. Close Keepfold's "
-                    "other windows and AI apps, then run `keepfold index rebuild`.")
+        left.append(
+            "The search index (.keepfold/index.db) could not be cleaned: another "
+            "program holds it open, so it may still hold the text. Close Keepfold's "
+            "other windows and AI apps, then run `keepfold index rebuild`."
+        )
     if idx is not None:  # its file closed (opened again on use): a restore moves this folder
         idx.release()
-    return {"what": what, "removed": {k: n for k, n in removed.items() if n}, "notes": notes,
-            "left": left, "rules": list(rules)}
+    return {
+        "what": what,
+        "removed": {k: n for k, n in removed.items() if n},
+        "notes": notes,
+        "left": left,
+        "rules": list(rules),
+    }
 
 
 _SYNC: dict[Path, tuple[float, str | None]] = {}
@@ -1281,7 +1492,7 @@ def _rule_files() -> list[Path]:
             try:
                 p = t.rule_path()
                 out += [p, *sorted(p.parent.glob(f"{p.name}.keepfold-*.bak"))]
-            except (OSError, ValueError):
+            except OSError, ValueError:
                 continue
     return out
 
@@ -1299,7 +1510,7 @@ def _refresh_rules(vault: Vault) -> list[str]:
         log.warning("forget: rules files not refreshed: %s", e)
         return []
     for b in set(_rule_files()) - before:  # this rewrite's backup: the old block, the rest is
-        if b.suffix == ".bak":              # still in the file, so it would only keep the text
+        if b.suffix == ".bak":  # still in the file, so it would only keep the text
             b.unlink(missing_ok=True)
     return [r["file"] for r in rows]
 
@@ -1337,23 +1548,33 @@ def _mentions(vault: Vault, pat, store, texts, refs) -> list[str]:
 
     def holds(s: str) -> bool:
         low = " ".join(s.casefold().split())
-        mine = _pattern([t for t, p in zip(texts, plain, strict=True)
-                         if not p.isascii() or p in low],
-                        {r: k for (r, k), i in zip(refs.items(), sub, strict=True)
-                         if not i.isascii() or i in low})
+        mine = _pattern(
+            [t for t, p in zip(texts, plain, strict=True) if not p.isascii() or p in low],
+            {
+                r: k
+                for (r, k), i in zip(refs.items(), sub, strict=True)
+                if not i.isascii() or i in low
+            },
+        )
         return mine is not None and bool(mine.search(s))
 
-    return sorted(rel for rel, body, fields in store.mentioning(
-        [t for t in (*texts, *ids) if re.search(r"\w", t)], ids)
-                  if not rel.startswith(skip)
-                  and (holds(body) or holds(json.dumps(json.loads(fields), default=str,
-                                                       ensure_ascii=False))))
+    return sorted(
+        rel
+        for rel, body, fields in store.mentioning(
+            [t for t in (*texts, *ids) if re.search(r"\w", t)], ids
+        )
+        if not rel.startswith(skip)
+        and (holds(body) or holds(json.dumps(json.loads(fields), default=str, ensure_ascii=False)))
+    )
 
 
 def lines(receipt: dict) -> list[str]:
     """The receipt as the CLI prints it."""
-    got = [f"{n if n != 1 or k not in ('page', 'index_store') else ''} {label}".strip()
-           for k, label in REMOVED if (n := receipt["removed"].get(k))]
+    got = [
+        f"{n if n != 1 or k not in ('page', 'index_store') else ''} {label}".strip()
+        for k, label in REMOVED
+        if (n := receipt["removed"].get(k))
+    ]
     out = [f"forgot {receipt['what']}: removed " + ("; ".join(got) if got else "nothing")]
     out += [*(receipt.get("notes") or []), *(f"rewritten: {p}" for p in receipt.get("rules") or [])]
     return out + ["Keepfold cannot remove:"] + [f"- {x}" for x in receipt["left"]]

@@ -16,19 +16,22 @@ SHUTIL = {"move", "copy", "copy2", "copyfile", "copytree"}
 # module (relative to kb/): why it writes without keepfold.vault. Server state, never a vault.
 ALLOWED: dict[str, str] = {
     "audit.py": "server/audit/: the hash-chained log appends with O_APPEND and fsync, the HMAC key "
-                "is created O_EXCL 0600, a torn tail is moved aside (audit.DIRECT_WRITES)",
+    "is created O_EXCL 0600, a torn tail is moved aside (audit.DIRECT_WRITES)",
     "conn_store.py": "connectors/<cid>/: a damaged store.db is set aside with os.replace; SQLite "
-                     "files of a connector cache under the team root, never a vault",
+    "files of a connector cache under the team root, never a vault",
     "exports.py": "`export --out`: copies an export zip to a new file the operator names, outside "
-                  "the team root, never into a vault",
+    "the team root, never into a vault",
     "rootbackup.py": "`backup`: copies the team root into a new folder the operator names, "
-                     "outside the team root, never into a vault",
+    "outside the team root, never into a vault",
 }
 
 
 def _mode(node: ast.Call, at: int) -> str:
-    arg = node.args[at] if len(node.args) > at else next(
-        (k.value for k in node.keywords if k.arg == "mode"), None)
+    arg = (
+        node.args[at]
+        if len(node.args) > at
+        else next((k.value for k in node.keywords if k.arg == "mode"), None)
+    )
     if arg is None:
         return ""
     return arg.value if isinstance(arg, ast.Constant) and isinstance(arg.value, str) else "?"
@@ -47,8 +50,12 @@ def _writes(path: Path):
             yield f"{via}.{name}", node.lineno
         elif isinstance(f, ast.Name) and name == "open" and (MODES | {"?"}) & set(_mode(node, 1)):
             yield "open", node.lineno
-        elif (isinstance(f, ast.Attribute) and name == "open" and via not in ("os", "webbrowser")
-              and MODES & set(_mode(node, 0))):
+        elif (
+            isinstance(f, ast.Attribute)
+            and name == "open"
+            and via not in ("os", "webbrowser")
+            and MODES & set(_mode(node, 0))
+        ):
             yield "Path.open", node.lineno
 
 
@@ -58,8 +65,10 @@ def test_only_allowed_modules_write_files_directly():
         rel = p.relative_to(SRC).as_posix()
         if rel not in ALLOWED:
             bad += [f"{rel}:{line} {kind}" for kind, line in _writes(p)]
-    assert not bad, ("write vault files through keepfold.vault, or add the module to ALLOWED "
-                     "with its reason: " + ", ".join(bad))
+    assert not bad, (
+        "write vault files through keepfold.vault, or add the module to ALLOWED "
+        "with its reason: " + ", ".join(bad)
+    )
 
 
 def test_every_allowed_module_still_writes():
@@ -69,15 +78,23 @@ def test_every_allowed_module_still_writes():
 
 def test_the_scan_finds_each_write(tmp_path):
     p = tmp_path / "m.py"
-    p.write_text("import os, shutil\n"
-                 "p.write_text('x')\n"
-                 "vault.write_text(p, 'x')\n"
-                 "open(p, 'a')\n"
-                 "open(p)\n"
-                 "p.open('wb')\n"
-                 "z.open(i)\n"
-                 "os.replace(a, b)\n"
-                 "shutil.copy2(a, b)\n"
-                 "p.write_bytes(b'')\n")
+    p.write_text(
+        "import os, shutil\n"
+        "p.write_text('x')\n"
+        "vault.write_text(p, 'x')\n"
+        "open(p, 'a')\n"
+        "open(p)\n"
+        "p.open('wb')\n"
+        "z.open(i)\n"
+        "os.replace(a, b)\n"
+        "shutil.copy2(a, b)\n"
+        "p.write_bytes(b'')\n"
+    )
     assert [k for k, _ in sorted(_writes(p), key=lambda x: x[1])] == [
-        "write_text", "open", "Path.open", "os.replace", "shutil.copy2", "write_bytes"]
+        "write_text",
+        "open",
+        "Path.open",
+        "os.replace",
+        "shutil.copy2",
+        "write_bytes",
+    ]

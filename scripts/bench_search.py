@@ -102,22 +102,43 @@ MODELS = {
     "bm25": {"name": None},
     "fake": {"name": "fake-hash"},  # embedder() below: a word-hash bag, no download
     "bge-small": {"name": "BAAI/bge-small-en-v1.5", "query": semantic.QUERY_PREFIX},
-    "e5-small": {"name": "intfloat/multilingual-e5-small", "query": "query: ",
-                 "passage": "passage: ",
-                 "custom": {"pooling": "MEAN", "dim": 384, "gb": 0.47}},
+    "e5-small": {
+        "name": "intfloat/multilingual-e5-small",
+        "query": "query: ",
+        "passage": "passage: ",
+        "custom": {"pooling": "MEAN", "dim": 384, "gb": 0.47},
+    },
     "potion-ml": {"name": "minishlab/potion-multilingual-128M"},
-    "arctic-m2": {"name": "Snowflake/snowflake-arctic-embed-m-v2.0", "query": "query: ",
-                  "custom": {"pooling": "CLS", "dim": 768, "gb": 0.31,
-                             "file": "onnx/model_int8.onnx"}},
-    "gemma2": {"name": "onnx-community/embeddinggemma-2-ONNX",
-               "query": "task: search result | query: ", "passage": "title: none | text: ",
-               "custom": {"pooling": "DISABLED", "dim": 768, "gb": 0.17,
-                          "file": "onnx/model_q4.onnx", "extra": ["onnx/model_q4.onnx_data"],
-                          "output": "sentence_embedding", "max_len": 2048,
-                          "empty": ["image_features", "video_features", "audio_features"]}},
-    "bge-m3": {"name": "BAAI/bge-m3",
-               "custom": {"pooling": "DISABLED", "dim": 1024, "gb": 2.27,
-                          "extra": ["onnx/model.onnx_data"], "output": "sentence_embedding"}},
+    "arctic-m2": {
+        "name": "Snowflake/snowflake-arctic-embed-m-v2.0",
+        "query": "query: ",
+        "custom": {"pooling": "CLS", "dim": 768, "gb": 0.31, "file": "onnx/model_int8.onnx"},
+    },
+    "gemma2": {
+        "name": "onnx-community/embeddinggemma-2-ONNX",
+        "query": "task: search result | query: ",
+        "passage": "title: none | text: ",
+        "custom": {
+            "pooling": "DISABLED",
+            "dim": 768,
+            "gb": 0.17,
+            "file": "onnx/model_q4.onnx",
+            "extra": ["onnx/model_q4.onnx_data"],
+            "output": "sentence_embedding",
+            "max_len": 2048,
+            "empty": ["image_features", "video_features", "audio_features"],
+        },
+    },
+    "bge-m3": {
+        "name": "BAAI/bge-m3",
+        "custom": {
+            "pooling": "DISABLED",
+            "dim": 1024,
+            "gb": 2.27,
+            "extra": ["onnx/model.onnx_data"],
+            "output": "sentence_embedding",
+        },
+    },
     # measured once (no Malayalam in their card); kept so the numbers can be redone
     "minilm-ml": {"name": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"},
     "mpnet-ml": {"name": "sentence-transformers/paraphrase-multilingual-mpnet-base-v2"},
@@ -132,11 +153,15 @@ NEG = "neg-"  # the no-answer questions' ids (negatives-5dec.jsonl): scored only
 
 
 def load(name: str) -> list[dict]:
-    return [json.loads(line) for line in (FIXTURE / name).read_text("utf-8").splitlines()
-            if line.strip()]
+    return [
+        json.loads(line)
+        for line in (FIXTURE / name).read_text("utf-8").splitlines()
+        if line.strip()
+    ]
 
 
 # ---- the fixture vault --------------------------------------------------------------------
+
 
 def _page(root: Path, rel: str, fields: dict, body: str) -> None:
     p = root / rel
@@ -150,17 +175,32 @@ def make_vault(root: Path, docs: list[dict]) -> Index:
     for d in docs:
         head = f"# {d['title']}\n\n"
         if d["kind"] == "note":
-            _page(root, f"notes/{d['id']}.md", {"title": d["title"], "date": d["day"]},
-                  head + d["text"])
+            _page(
+                root,
+                f"notes/{d['id']}.md",
+                {"title": d["title"], "date": d["day"]},
+                head + d["text"],
+            )
         elif d["kind"] == "chat":
-            _page(root, f"resources/{d['id']}.md", {"title": d["title"]},
-                  f"{head}Timeline: [[{d['day']}]] · Source: {d['source']} · Date: {d['day']}"
-                  f"\n\n{d['text']}")
+            _page(
+                root,
+                f"resources/{d['id']}.md",
+                {"title": d["title"]},
+                f"{head}Timeline: [[{d['day']}]] · Source: {d['source']} · Date: {d['day']}"
+                f"\n\n{d['text']}",
+            )
         else:  # a browsing visit: what the visits store knows of it
-            line = " · ".join(f"{k}: {d[v]}" for k, v in
-                              (("Site", "site"), ("Channel", "channel"), ("Day", "day")) if d[v])
-            _page(root, f"browse/{d['id']}.md",
-                  {"title": d["title"], "date": d["day"], "site": d["site"]}, head + line)
+            line = " · ".join(
+                f"{k}: {d[v]}"
+                for k, v in (("Site", "site"), ("Channel", "channel"), ("Day", "day"))
+                if d[v]
+            )
+            _page(
+                root,
+                f"browse/{d['id']}.md",
+                {"title": d["title"], "date": d["day"], "site": d["site"]},
+                head + line,
+            )
     v = Vault(root)
     _store(v, [d for d in docs if d["kind"] == "visit"])
     return Index(v, Catalog.load(v))
@@ -177,13 +217,34 @@ def _store(v: Vault, visits: list[dict]) -> None:
     with store.connect(v) as con:
         for n, d in enumerate(visits):
             yt = d["site"] == "youtube.com"
-            url = f"https://www.youtube.com/watch?v={d['id']}" if yt else \
-                f"https://www.{d['site']}/in/shows/{d['id']}/watch"
+            url = (
+                f"https://www.youtube.com/watch?v={d['id']}"
+                if yt
+                else f"https://www.{d['site']}/in/shows/{d['id']}/watch"
+            )
             ts = datetime.fromisoformat(d["day"]).replace(hour=12, tzinfo=UTC).timestamp() + n
-            con.execute(f"INSERT INTO visits({cols}) VALUES ({', '.join('?' * len(store._COLS))})",
-                        ("chrome/Default", d["id"], ts, d["day"], url, d["title"],
-                         f"www.{d['site']}", d["site"], None, 0, None, None,
-                         d["id"] if yt else None, d["channel"] or "", "", 0, None))
+            con.execute(
+                f"INSERT INTO visits({cols}) VALUES ({', '.join('?' * len(store._COLS))})",
+                (
+                    "chrome/Default",
+                    d["id"],
+                    ts,
+                    d["day"],
+                    url,
+                    d["title"],
+                    f"www.{d['site']}",
+                    d["site"],
+                    None,
+                    0,
+                    None,
+                    None,
+                    d["id"] if yt else None,
+                    d["channel"] or "",
+                    "",
+                    0,
+                    None,
+                ),
+            )
         store.put_verdicts(con, {privacy.text_key(d["title"]): "ordinary" for d in visits})
     con.close()
 
@@ -199,6 +260,7 @@ def _listed(said: str, titles: dict[str, list[str]]) -> list[str]:
 
 # ---- running and scoring ------------------------------------------------------------------
 
+
 def prefixed(embed, query: str = "", passage: str = "", mrl: int = 0):
     """`embed` with the model's own prefixes: semantic adds the bge query prefix to every
     query (`_rank`), so a text starting with it is a query and anything else a passage. With
@@ -206,8 +268,9 @@ def prefixed(embed, query: str = "", passage: str = "", mrl: int = 0):
     q = semantic.QUERY_PREFIX
 
     def f(texts):
-        v = embed([query + t[len(q):] if t.startswith(q) else passage + t for t in texts])
+        v = embed([query + t[len(q) :] if t.startswith(q) else passage + t for t in texts])
         return v[:, :mrl] if mrl else v
+
     return f
 
 
@@ -241,16 +304,26 @@ def partial(fill: float):
         ids, page, start, m = stack
         pages, first = semantic._pages(index), np.searchsorted(page, np.arange(len(ids) + 1))
         span = {i: range(first[k], first[k + 1]) for k, i in enumerate(ids)}  # chunk 0 first
-        heads = sorted((i for i in pages if i in span),
-                       key=lambda i: semantic._newest(index, pages, i), reverse=True)
+        heads = sorted(
+            (i for i in pages if i in span),
+            key=lambda i: semantic._newest(index, pages, i),
+            reverse=True,
+        )
         rows = [span[i][0] for i in heads] + [r for i in pages if i in span for r in span[i][1:]]
         keep = np.zeros(len(page), bool)
-        keep[rows[:round(fill * len(rows))]] = True
+        keep[rows[: round(fill * len(rows))]] = True
         has = np.zeros(len(ids), bool)
         has[page[keep]] = True
         new = (np.cumsum(has) - 1).astype(np.int32)
-        memo.update(of=stack, cut=([i for i, h in zip(ids, has, strict=True) if h],
-                                   new[page[keep]], start[keep], m[keep]))
+        memo.update(
+            of=stack,
+            cut=(
+                [i for i, h in zip(ids, has, strict=True) if h],
+                new[page[keep]],
+                start[keep],
+                m[keep],
+            ),
+        )
         return memo["cut"]
 
     semantic.search_vectors = cut if fill < 1 else full
@@ -267,23 +340,41 @@ def _clean(folder: str) -> None:
     shutil.rmtree(folder, ignore_errors=True)
 
 
-def dump_line(out, key: str, mode: str, q: dict, hits: list[dict], explain: dict | None = None
-              ) -> None:
+def dump_line(
+    out, key: str, mode: str, q: dict, hits: list[dict], explain: dict | None = None
+) -> None:
     """One rank-dump line (--dump): the top 50 ids and scores of `hits`; a score of `explain`
     (recall's unrounded fused-and-weighted scores) wins over the hit's rounded one."""
     if out is None:
         return
     s = (explain or {}).get("score", {})
     hits = hits[:50]
-    out.write(json.dumps({"mode": mode, "model": key, "question": q["id"],
-                          "ids": [h["id"] for h in hits],
-                          "scores": [s.get(h["id"], h.get("score")) for h in hits]}) + "\n")
+    out.write(
+        json.dumps(
+            {
+                "mode": mode,
+                "model": key,
+                "question": q["id"],
+                "ids": [h["id"] for h in hits],
+                "scores": [s.get(h["id"], h.get("score")) for h in hits],
+            }
+        )
+        + "\n"
+    )
 
 
-def run(idx: Index, questions: list[dict], embed,
-        floor: float | None = None, fuse: str = "weighted",
-        chats: bool = False, name: str | None = None, dump=None, key: str = "",
-        mode: str = "") -> list[dict]:
+def run(
+    idx: Index,
+    questions: list[dict],
+    embed,
+    floor: float | None = None,
+    fuse: str = "weighted",
+    chats: bool = False,
+    name: str | None = None,
+    dump=None,
+    key: str = "",
+    mode: str = "",
+) -> list[dict]:
     """Each question through `semantic.recall` as keepfold_recall ranks an unfiltered question
     (`near`): {id, got (ranked ids), ms}. With `dump` (a file), each also goes through
     `semantic._rank` at limit 50 (untimed) into the rank dump."""
@@ -292,20 +383,24 @@ def run(idx: Index, questions: list[dict], embed,
         semantic.recall(idx, "warm up", embed, LIMIT, fuse=fuse, chats=chats)
         for q in questions:
             t = time.perf_counter()
-            hits = semantic.recall(idx, q["q"], embed, LIMIT, fuse=fuse, chats=chats,
-                                   near=True)
-            out.append({"id": q["id"], "got": [h["id"] for h in hits],
-                        "ms": (time.perf_counter() - t) * 1000})
+            hits = semantic.recall(idx, q["q"], embed, LIMIT, fuse=fuse, chats=chats, near=True)
+            out.append(
+                {
+                    "id": q["id"],
+                    "got": [h["id"] for h in hits],
+                    "ms": (time.perf_counter() - t) * 1000,
+                }
+            )
             if dump is not None:
                 ex: dict = {}
-                deep = semantic._rank(idx, q["q"], embed, 50, 1, fuse, chats, explain=ex,
-                                      near=True)
+                deep = semantic._rank(idx, q["q"], embed, 50, 1, fuse, chats, explain=ex, near=True)
                 dump_line(dump, key, mode, q, deep, ex)
     return out
 
 
-def run_paths(root: Path, questions: list[dict], embed, name: str | None = None,
-              dump=None, key: str = "") -> dict[str, list[dict]]:
+def run_paths(
+    root: Path, questions: list[dict], embed, name: str | None = None, dump=None, key: str = ""
+) -> dict[str, list[dict]]:
     """Each question through the product's own paths over the vault at `root` (--paths; see
     the module's docstring): {"recall"|"prime"|"chat": rows as `run`'s}, a Chat row with
     "watch" when Chat routes it to its watch list. No Chat rows without an embedder."""
@@ -328,16 +423,31 @@ def run_paths(root: Path, questions: list[dict], embed, name: str | None = None,
             for q in questions:
                 t = time.perf_counter()
                 hits = k.keepfold_recall(q["q"], limit=LIMIT)["hits"]
-                out["recall"].append({"id": q["id"], "got": [h["id"] for h in hits],
-                                      "ms": (time.perf_counter() - t) * 1000,
-                                      "outside": [h["id"] for h in hits if h.get("outside")]})
+                out["recall"].append(
+                    {
+                        "id": q["id"],
+                        "got": [h["id"] for h in hits],
+                        "ms": (time.perf_counter() - t) * 1000,
+                        "outside": [h["id"] for h in hits if h.get("outside")],
+                    }
+                )
                 dump_line(dump, key, "paths:recall", q, hits)
                 t = time.perf_counter()
                 xr = k._prime_select(q["q"], save=False)[1]  # keepfold_prime's selection
-                out["prime"].append({"id": q["id"], "got": xr["served"].get("related", []),
-                                     "ms": (time.perf_counter() - t) * 1000})
-                dump_line(dump, key, "paths:prime", q,
-                          [{"id": i} for i in xr["served"].get("related", [])])
+                out["prime"].append(
+                    {
+                        "id": q["id"],
+                        "got": xr["served"].get("related", []),
+                        "ms": (time.perf_counter() - t) * 1000,
+                    }
+                )
+                dump_line(
+                    dump,
+                    key,
+                    "paths:prime",
+                    q,
+                    [{"id": i} for i in xr["served"].get("related", [])],
+                )
                 if embed is None:  # Chat answers "download the search model"
                     continue
                 ev: list[dict] = []
@@ -345,8 +455,9 @@ def run_paths(root: Path, questions: list[dict], embed, name: str | None = None,
                 chat.reply(Vault(root), None, q["q"], None, ev.append, None, settings, today)
                 ms = (time.perf_counter() - t) * 1000
                 src = next((e for e in ev if e["t"] == "src"), {})
-                got = [Path(s["path"]).stem for s in src.get("sources") or src.get("searched")
-                       or []]
+                got = [
+                    Path(s["path"]).stem for s in src.get("sources") or src.get("searched") or []
+                ]
                 watch = chat.asks_watch(q["q"], today) is not None
                 if watch or any(e["t"] == "facts" for e in ev):
                     # answered by code: the watch list cites whole day pages, a first-time
@@ -371,23 +482,31 @@ def scores(got: list[str], rel: dict[str, int]) -> dict[str, float]:
     ideal = sorted(rel.values(), reverse=True)[:LIMIT]
 
     def dcg(gains):
-        return sum((2 ** g - 1) / math.log2(r + 2) for r, g in enumerate(gains))
+        return sum((2**g - 1) / math.log2(r + 2) for r, g in enumerate(gains))
+
     first = next((r for r, g in enumerate(hit, 1) if g), None)
-    return {"R@5": sum(1 for g in hit[:5] if g) / len(rel),
-            "R@10": sum(1 for g in hit if g) / len(rel),
-            "MRR@10": 1 / first if first else 0.0, "nDCG@10": dcg(hit) / dcg(ideal),
-            "Gold": float(2 in hit)}  # an answer page is in the list (prime's slice: made it)
+    return {
+        "R@5": sum(1 for g in hit[:5] if g) / len(rel),
+        "R@10": sum(1 for g in hit if g) / len(rel),
+        "MRR@10": 1 / first if first else 0.0,
+        "nDCG@10": dcg(hit) / dcg(ideal),
+        "Gold": float(2 in hit),
+    }  # an answer page is in the list (prime's slice: made it)
 
 
 def slices(q: dict) -> list[str]:
     """The groups a question counts in; even-numbered ids fit the fusion (semantic.FUSION),
     odd ones are held out (the held-out split's and the no-answer set's have no such half)."""
     path = q["type"] in PATH_TYPES
-    out = ["all", "path questions" if path else "retrieval questions", f"lang {q['lang']}",
-           f"script {q['lang']}-{q['script']}", f"type {q['type']}" + (" (path)" if path else "")]
+    out = [
+        "all",
+        "path questions" if path else "retrieval questions",
+        f"lang {q['lang']}",
+        f"script {q['lang']}-{q['script']}",
+        f"type {q['type']}" + (" (path)" if path else ""),
+    ]
     if not q["id"].startswith((HELD, NEG)):
-        half = "fit (even ids)" if int(q["id"].rsplit("-", 1)[1]) % 2 == 0 \
-            else "held out (odd ids)"
+        half = "fit (even ids)" if int(q["id"].rsplit("-", 1)[1]) % 2 == 0 else "held out (odd ids)"
         out += [half, f"{half}, lang {q['lang']}"]
     return out
 
@@ -408,12 +527,15 @@ def summarise(rows: list[dict], questions: list[dict]) -> dict:
             if xs := [x[m] for x in v if m in x]:
                 out[g][m] = statistics.fmean(xs)
     ms = sorted(r["ms"] for r in rows)
-    out["latency"] = {"p50": statistics.median(ms),
-                      "p95": ms[min(len(ms) - 1, math.ceil(0.95 * len(ms)) - 1)]}
+    out["latency"] = {
+        "p50": statistics.median(ms),
+        "p95": ms[min(len(ms) - 1, math.ceil(0.95 * len(ms)) - 1)],
+    }
     return out
 
 
 # ---- one model (a child process) ----------------------------------------------------------
+
 
 def _cache(name: str) -> Path:
     if shared := os.environ.get("KEEPFOLD_BENCH_MODELS"):  # filled by `keepfold model download`
@@ -432,14 +554,17 @@ def _folder_mb(p: Path) -> float:
 def peak_mb() -> float:
     if sys.platform == "win32":
         from memory_probe import memory  # scripts/: the Windows process counters
+
         return memory()[2]
     import resource
+
     kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return kb / 2**20 if sys.platform == "darwin" else kb / 1024
 
 
 def _gb(name: str) -> float | None:
     from fastembed import TextEmbedding
+
     for m in TextEmbedding.list_supported_models():
         if m["model"] == name:
             return m.get("size_in_GB")
@@ -449,8 +574,11 @@ def _gb(name: str) -> float | None:
 def _fetch_note(name: str, gb: float | None) -> None:
     if gb is not None and gb > MAX_GB:
         raise SystemExit(f"{name}: {gb} GB is over the {MAX_GB} GB cap; skipped")
-    print(f"loading {name} (~{gb} GB; fetched into {_cache(name)} if missing)",
-          file=sys.stderr, flush=True)
+    print(
+        f"loading {name} (~{gb} GB; fetched into {_cache(name)} if missing)",
+        file=sys.stderr,
+        flush=True,
+    )
 
 
 def fake_embed(texts):
@@ -469,19 +597,33 @@ def embedder(key: str):
     if key == "fake":
         return fake_embed
     from fastembed import TextEmbedding
+
     spec = MODELS[key]
     if c := spec.get("custom"):
         from fastembed.common.model_description import ModelSource, PoolingType
+
         if not any(m["model"] == spec["name"] for m in TextEmbedding.list_supported_models()):
             TextEmbedding.add_custom_model(
-                spec["name"], pooling=PoolingType[c["pooling"]], normalization=True,
-                sources=ModelSource(hf=spec["name"]), dim=c["dim"],
-                model_file=c.get("file", "onnx/model.onnx"), size_in_gb=c["gb"],
-                additional_files=c.get("extra"), output_name=c.get("output"))
+                spec["name"],
+                pooling=PoolingType[c["pooling"]],
+                normalization=True,
+                sources=ModelSource(hf=spec["name"]),
+                dim=c["dim"],
+                model_file=c.get("file", "onnx/model.onnx"),
+                size_in_gb=c["gb"],
+                additional_files=c.get("extra"),
+                output_name=c.get("output"),
+            )
     _fetch_note(spec["name"], c["gb"] if c else _gb(spec["name"]))
+
     def load_model():
-        return TextEmbedding(spec["name"], cache_dir=str(_cache(spec["name"])), cuda=False,
-                             enable_cpu_mem_arena=semantic.ARENA)
+        return TextEmbedding(
+            spec["name"],
+            cache_dir=str(_cache(spec["name"])),
+            cuda=False,
+            enable_cpu_mem_arena=semantic.ARENA,
+        )
+
     try:
         model = load_model()
     except ValueError:
@@ -491,25 +633,37 @@ def embedder(key: str):
         # only this model's folder: the shared KEEPFOLD_BENCH_MODELS holds every model, and
         # bge-small at 2048 tokens crashes on long chunks (3 Dec)
         for p in _cache(spec["name"]).glob(
-                f"{semantic._folder(spec['name'])}/snapshots/*/tokenizer_config.json"):
-            p.write_text(json.dumps(json.loads(p.read_text("utf-8"))
-                                    | {"model_max_length": c["max_len"]}), encoding="utf-8")
+            f"{semantic._folder(spec['name'])}/snapshots/*/tokenizer_config.json"
+        ):
+            p.write_text(
+                json.dumps(json.loads(p.read_text("utf-8")) | {"model_max_length": c["max_len"]}),
+                encoding="utf-8",
+            )
         model = load_model()
     import numpy as np
+
     if c and c.get("empty"):  # a multimodal graph: text only, so no image, video or audio rows
         inner = model.model
         pre = inner._preprocess_onnx_input
-        inner._preprocess_onnx_input = lambda feed, **kw: pre(feed, **kw) | {
-            n: np.zeros((0, 512), np.float32) for n in c["empty"]}
+        inner._preprocess_onnx_input = lambda feed, **kw: (
+            pre(feed, **kw) | {n: np.zeros((0, 512), np.float32) for n in c["empty"]}
+        )
 
     def embed(texts):
         return np.asarray(list(model.embed(list(texts))), dtype=np.float32)
+
     return prefixed(embed, spec.get("query", ""), spec.get("passage", ""), spec.get("mrl", 0))
 
 
-def one_model(key: str, modes: list[str], questions: list[dict],
-              chats: bool = False, paths: bool = False, fills: tuple = (1.0,),
-              dump=None) -> dict:
+def one_model(
+    key: str,
+    modes: list[str],
+    questions: list[dict],
+    chats: bool = False,
+    paths: bool = False,
+    fills: tuple = (1.0,),
+    dump=None,
+) -> dict:
     docs, held, negs = load("docs.jsonl"), load("heldout.jsonl"), load("negatives-5dec.jsonl")
     name = MODELS[key]["name"]
     # an open search index file keeps its folder on Windows: close it before the folder goes
@@ -537,26 +691,50 @@ def one_model(key: str, modes: list[str], questions: list[dict],
                     rows = run(idx, questions, embed, at, fuse, chats, name, dump, key, label)
                     h = run(idx, held, embed, at, fuse, chats, name, dump, key, label)
                     n = run(idx, negs, embed, at, fuse, chats, name, dump, key, label)
-                runs.append({"mode": mode if fill >= 1 else f"{mode} fill {fill:g}",
-                             "rows": rows, "summary": summarise(rows, questions),
-                             "heldout": {"rows": h, "summary": summarise(h, held)},
-                             "negatives": {"rows": n, "summary": summarise(n, negs)}})
+                runs.append(
+                    {
+                        "mode": mode if fill >= 1 else f"{mode} fill {fill:g}",
+                        "rows": rows,
+                        "summary": summarise(rows, questions),
+                        "heldout": {"rows": h, "summary": summarise(h, held)},
+                        "negatives": {"rows": n, "summary": summarise(n, negs)},
+                    }
+                )
         ends = []  # after every search-only run: these paths write events into the vault
-        for p, rows in (run_paths(Path(tmp) / "vault", questions + held, embed, name, dump, key)
-                        if paths else {}).items():
+        for p, rows in (
+            run_paths(Path(tmp) / "vault", questions + held, embed, name, dump, key)
+            if paths
+            else {}
+        ).items():
             main = [r for r in rows if not r["id"].startswith(HELD)]
-            ends.append({"path": p, "rows": rows, "summary": summarise(main, questions),
-                         "heldout": summarise([r for r in rows if r["id"].startswith(HELD)],
-                                              held),
-                         "watch": sum(r.get("watch", False) for r in main)})
+            ends.append(
+                {
+                    "path": p,
+                    "rows": rows,
+                    "summary": summarise(main, questions),
+                    "heldout": summarise([r for r in rows if r["id"].startswith(HELD)], held),
+                    "watch": sum(r.get("watch", False) for r in main),
+                }
+            )
         semantic.release()  # the mapped vector file: Windows cannot delete the folder under it
-        return {"model": key, "name": name or "FTS5 BM25 only", "dim": dim, "chats": chats,
-                "index_s": index_s, "per_1k_s": index_s * 1000 / len(docs), "chunks": chunks,
-                "disk_mb": _folder_mb(_cache(name)) if name else 0.0, "ram_mb": ram,
-                "base_mb": before, "runs": runs, "paths": ends}
+        return {
+            "model": key,
+            "name": name or "FTS5 BM25 only",
+            "dim": dim,
+            "chats": chats,
+            "index_s": index_s,
+            "per_1k_s": index_s * 1000 / len(docs),
+            "chunks": chunks,
+            "disk_mb": _folder_mb(_cache(name)) if name else 0.0,
+            "ram_mb": ram,
+            "base_mb": before,
+            "runs": runs,
+            "paths": ends,
+        }
 
 
 # ---- the report ---------------------------------------------------------------------------
+
 
 def _f(x: float | None) -> str:
     return "-" if x is None else f"{x:.3f}"
@@ -567,75 +745,116 @@ def _slices(s: dict) -> list[str]:
 
 
 def report(results: list[dict], n_questions: int) -> str:
-    out = [f"# Search benchmark, {datetime.now():%Y-%m-%d %H:%M}", "",
-           f"{n_questions} questions over {len(load('docs.jsonl'))} documents; "
-           f"{platform.platform()}, {os.cpu_count()} logical cores, CPU only. "
-           f"Retrieval = the questions without date routing; path = date, earliest/latest "
-           f"and watch questions (chat routes them; here retrieval alone). Empty = the share of "
-           f"zero-hit questions answered with no hits. Imported chat pages: "
-           + ("lifted (recall chats=True)." if results[0].get("chats") else
-              "x each model's FUSION chat weight, as shipped (recall chats=False)."), "",
-           "## Overall (retrieval questions)", "",
-           "| model | fusion@floor | R@5 | R@10 | MRR@10 | nDCG@10 | nDCG all "
-           "| nDCG path | Empty | p50 ms | p95 ms | index s/1k docs | download MB | peak RAM MB |",
-           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    out = [
+        f"# Search benchmark, {datetime.now():%Y-%m-%d %H:%M}",
+        "",
+        f"{n_questions} questions over {len(load('docs.jsonl'))} documents; "
+        f"{platform.platform()}, {os.cpu_count()} logical cores, CPU only. "
+        f"Retrieval = the questions without date routing; path = date, earliest/latest "
+        f"and watch questions (chat routes them; here retrieval alone). Empty = the share of "
+        f"zero-hit questions answered with no hits. Imported chat pages: "
+        + (
+            "lifted (recall chats=True)."
+            if results[0].get("chats")
+            else "x each model's FUSION chat weight, as shipped (recall chats=False)."
+        ),
+        "",
+        "## Overall (retrieval questions)",
+        "",
+        "| model | fusion@floor | R@5 | R@10 | MRR@10 | nDCG@10 | nDCG all "
+        "| nDCG path | Empty | p50 ms | p95 ms | index s/1k docs | download MB | peak RAM MB |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
     for r in results:
         for x in r["runs"]:
             s = x["summary"]
             ret = s.get("retrieval questions", {})
-            out.append(f"| {r['model']} | {x['mode']} | "
-                       + " | ".join(_f(ret.get(m)) for m in METRICS)
-                       + f" | {_f(s['all'].get('nDCG@10'))} | "
-                       f"{_f(s.get('path questions', {}).get('nDCG@10'))} | "
-                       f"{_f(s['all'].get('Empty'))} | "
-                       f"{s['latency']['p50']:.0f} | {s['latency']['p95']:.0f} | "
-                       f"{r['per_1k_s']:.1f} | {r['disk_mb']:.0f} | {r['ram_mb']:.0f} |")
+            out.append(
+                f"| {r['model']} | {x['mode']} | "
+                + " | ".join(_f(ret.get(m)) for m in METRICS)
+                + f" | {_f(s['all'].get('nDCG@10'))} | "
+                f"{_f(s.get('path questions', {}).get('nDCG@10'))} | "
+                f"{_f(s['all'].get('Empty'))} | "
+                f"{s['latency']['p50']:.0f} | {s['latency']['p95']:.0f} | "
+                f"{r['per_1k_s']:.1f} | {r['disk_mb']:.0f} | {r['ram_mb']:.0f} |"
+            )
     chunks = max((r["chunks"] for r in results), default=0)
-    out += ["", f"Peak RAM is the whole process (Python and Keepfold about "
-            f"{results[0]['base_mb']:.0f} MB before a model loads). "
-            f"Index time embeds every chunk ({chunks} for the corpus).", ""]
+    out += [
+        "",
+        f"Peak RAM is the whole process (Python and Keepfold about "
+        f"{results[0]['base_mb']:.0f} MB before a model loads). "
+        f"Index time embeds every chunk ({chunks} for the corpus).",
+        "",
+    ]
     modes = list(dict.fromkeys(x["mode"] for r in results for x in r["runs"]))
     for mode in modes:
         have = [(r, x) for r in results for x in r["runs"] if x["mode"] == mode]
-        out += [f"## nDCG@10 per slice: {mode}", "",
-                "| slice | n | " + " | ".join(r["model"] for r, _ in have) + " |",
-                "|---|---|" + "---|" * len(have)]
+        out += [
+            f"## nDCG@10 per slice: {mode}",
+            "",
+            "| slice | n | " + " | ".join(r["model"] for r, _ in have) + " |",
+            "|---|---|" + "---|" * len(have),
+        ]
         for g in _slices(have[0][1]["summary"]):
-            cells = [_f(x["summary"][g].get("nDCG@10", x["summary"][g].get("Empty")))
-                     for _, x in have]
+            cells = [
+                _f(x["summary"][g].get("nDCG@10", x["summary"][g].get("Empty"))) for _, x in have
+            ]
             out.append(f"| {g} | {have[0][1]['summary'][g]['n']} | " + " | ".join(cells) + " |")
         out.append("")
     out += _ends(results)
     for mode in modes:  # the held-out split, never mixed into the questions above
-        have = [(r["model"], x["heldout"]["summary"]) for r in results for x in r["runs"]
-                if x["mode"] == mode and "heldout" in x]
+        have = [
+            (r["model"], x["heldout"]["summary"])
+            for r in results
+            for x in r["runs"]
+            if x["mode"] == mode and "heldout" in x
+        ]
         if have:
-            out += _table(f"Held-out split ({have[0][1]['all']['n']} questions): nDCG@10 per "
-                          f"slice, {mode}", have)
+            out += _table(
+                f"Held-out split ({have[0][1]['all']['n']} questions): nDCG@10 per slice, {mode}",
+                have,
+            )
     for mode in modes:  # near-miss questions no page answers: the share answered empty
-        have = [(r["model"], x["negatives"]["summary"]) for r in results for x in r["runs"]
-                if x["mode"] == mode and "negatives" in x]
+        have = [
+            (r["model"], x["negatives"]["summary"])
+            for r in results
+            for x in r["runs"]
+            if x["mode"] == mode and "negatives" in x
+        ]
         if have:
-            out += _table(f"No-answer set ({have[0][1]['all']['n']} questions): Empty per "
-                          f"slice, {mode}", have, "Empty")
+            out += _table(
+                f"No-answer set ({have[0][1]['all']['n']} questions): Empty per slice, {mode}",
+                have,
+                "Empty",
+            )
     for r in results:
         out += [f"## {r['model']} ({r['name']}, {r['dim']} dims): every metric per slice", ""]
         for x in r["runs"]:
             s = x["summary"]
-            out += [f"{x['mode']}:", "",
-                    "| slice | n | R@5 | R@10 | MRR@10 | nDCG@10 | Empty |",
-                    "|---|---|---|---|---|---|---|"]
-            out += [f"| {g} | {s[g]['n']} | "
-                    + " | ".join(_f(s[g].get(m)) for m in (*METRICS, "Empty")) + " |"
-                    for g in _slices(s)]
+            out += [
+                f"{x['mode']}:",
+                "",
+                "| slice | n | R@5 | R@10 | MRR@10 | nDCG@10 | Empty |",
+                "|---|---|---|---|---|---|---|",
+            ]
+            out += [
+                f"| {g} | {s[g]['n']} | "
+                + " | ".join(_f(s[g].get(m)) for m in (*METRICS, "Empty"))
+                + " |"
+                for g in _slices(s)
+            ]
             out.append("")
     return "\n".join(out)
 
 
 def _table(title: str, cols: list[tuple[str, dict]], metric: str = "nDCG@10") -> list[str]:
     """A slice-by-column table of `metric` (Empty for the zero-hit slice) under `title`."""
-    out = [f"## {title}", "", "| slice | n | " + " | ".join(c for c, _ in cols) + " |",
-           "|---|---|" + "---|" * len(cols)]
+    out = [
+        f"## {title}",
+        "",
+        "| slice | n | " + " | ".join(c for c, _ in cols) + " |",
+        "|---|---|" + "---|" * len(cols),
+    ]
     for g in _slices(cols[0][1]):
         cells = [_f(s.get(g, {}).get(metric, s.get(g, {}).get("Empty"))) for _, s in cols]
         out.append(f"| {g} | {cols[0][1][g]['n']} | " + " | ".join(cells) + " |")
@@ -651,52 +870,84 @@ def _ends(results: list[dict]) -> list[str]:
 
     def search(r: dict) -> dict:
         return next((x for x in r["runs"] if x["mode"] == "weighted"), r["runs"][0])
-    cols = [(f"{r['model']} {c}", s, h) for r in have for c, s, h in
-            [("search", search(r)["summary"], search(r).get("heldout", {}).get("summary", {}))]
-            + [(e["path"], e["summary"], e["heldout"]) for e in r["paths"]]]
+
+    cols = [
+        (f"{r['model']} {c}", s, h)
+        for r in have
+        for c, s, h in [
+            ("search", search(r)["summary"], search(r).get("heldout", {}).get("summary", {}))
+        ]
+        + [(e["path"], e["summary"], e["heldout"]) for e in r["paths"]]
+    ]
     watch = {r["model"]: e["watch"] for r in have for e in r["paths"] if e["path"] == "chat"}
-    note = ["End to end: search = semantic.recall alone (the tables above); recall = "
-            "keepfold_recall over MCP (limit 10, with keepfold.query's date, order and service "
-            "filter); prime = keepfold_prime's Related slice (at most 3 pages); chat = Chat with "
-            "no local model (its routes, else the search results it shows: 10, as recall "
-            "lists; a local model reads 5). Shipped fusion. Gold = the share of "
-            "questions with an answer page in the list. Chat needs the search model "
-            "(no bm25 column)"
-            + ("; its watch list reads only the browsing store, which the fixture has none "
-               "of, so the questions it routes there score 0 ("
-               + ", ".join(f"{m}: {n}" for m, n in watch.items()) + ")." if watch else "."),
-            ""]
-    return (_table("End to end: nDCG@10 per slice", [c[:2] for c in cols]) + note
-            + _table("End to end: Gold per slice", [c[:2] for c in cols], "Gold")
-            + _table("End to end, held-out split: nDCG@10 per slice",
-                     [(c, h) for c, _, h in cols]))
+    note = [
+        "End to end: search = semantic.recall alone (the tables above); recall = "
+        "keepfold_recall over MCP (limit 10, with keepfold.query's date, order and service "
+        "filter); prime = keepfold_prime's Related slice (at most 3 pages); chat = Chat with "
+        "no local model (its routes, else the search results it shows: 10, as recall "
+        "lists; a local model reads 5). Shipped fusion. Gold = the share of "
+        "questions with an answer page in the list. Chat needs the search model "
+        "(no bm25 column)"
+        + (
+            "; its watch list reads only the browsing store, which the fixture has none "
+            "of, so the questions it routes there score 0 ("
+            + ", ".join(f"{m}: {n}" for m, n in watch.items())
+            + ")."
+            if watch
+            else "."
+        ),
+        "",
+    ]
+    return (
+        _table("End to end: nDCG@10 per slice", [c[:2] for c in cols])
+        + note
+        + _table("End to end: Gold per slice", [c[:2] for c in cols], "Gold")
+        + _table("End to end, held-out split: nDCG@10 per slice", [(c, h) for c, _, h in cols])
+    )
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--models", default=DEFAULT_MODELS)
-    ap.add_argument("--modes", default="weighted,rrf@0",
-                    help="fusion[@cosine floor], comma separated (no floor: the model's own)")
+    ap.add_argument(
+        "--modes",
+        default="weighted,rrf@0",
+        help="fusion[@cosine floor], comma separated (no floor: the model's own)",
+    )
     ap.add_argument("--questions", type=int, default=0, help="only the first N (0: all)")
-    ap.add_argument("--chats", action="store_true",
-                    help="recall with chats=True (no chat weight on imported chat pages)")
-    ap.add_argument("--paths", action="store_true",
-                    help="also score keepfold_recall, prime's Related slice and Chat (end to end)")
-    ap.add_argument("--fill", default="1",
-                    help="shares of the chunk vectors stored, comma separated: search as right "
-                         "after an import, the rest not embedded yet (fill_later's order)")
+    ap.add_argument(
+        "--chats",
+        action="store_true",
+        help="recall with chats=True (no chat weight on imported chat pages)",
+    )
+    ap.add_argument(
+        "--paths",
+        action="store_true",
+        help="also score keepfold_recall, prime's Related slice and Chat (end to end)",
+    )
+    ap.add_argument(
+        "--fill",
+        default="1",
+        help="shares of the chunk vectors stored, comma separated: search as right "
+        "after an import, the rest not embedded yet (fill_later's order)",
+    )
     ap.add_argument("--dump", help="also write the rank dump (JSON lines) to this file")
     ap.add_argument("--one", help=argparse.SUPPRESS)  # a child process: one model, JSON out
     a = ap.parse_args()
-    questions = load("questions.jsonl")[:a.questions or None]
+    questions = load("questions.jsonl")[: a.questions or None]
     modes, fills = a.modes.split(","), tuple(float(f) for f in a.fill.split(","))
     if a.one:
         if a.dump and any(os.environ.get(v) != "1" for v in BLAS_THREADS):
-            raise SystemExit(f"--dump needs {', '.join(BLAS_THREADS)} = 1 before numpy loads; "
-                             "run without --one, which sets them")
+            raise SystemExit(
+                f"--dump needs {', '.join(BLAS_THREADS)} = 1 before numpy loads; "
+                "run without --one, which sets them"
+            )
         with contextlib.ExitStack() as st:
-            f = st.enter_context(open(a.dump, "a", encoding="utf-8", newline="\n")) \
-                if a.dump else None
+            f = (
+                st.enter_context(open(a.dump, "a", encoding="utf-8", newline="\n"))
+                if a.dump
+                else None
+            )
             print(json.dumps(one_model(a.one, modes, questions, a.chats, a.paths, fills, f)))
         return
     (BENCH / "results").mkdir(parents=True, exist_ok=True)
@@ -706,19 +957,38 @@ def main() -> None:
     raw = BENCH / "results" / f"search-{stamp}.json"
     with tempfile.TemporaryDirectory(prefix="keepfold-bench-home-") as home:
         # the child never sees the real home: no ~/.keepfold, no Hugging Face token or cache
-        env = os.environ | {"HOME": home, "USERPROFILE": home, "HF_HUB_DISABLE_TELEMETRY": "1",
-                            "HF_HOME": str(BENCH / "hf"), "PYTHONIOENCODING": "utf-8"}
+        env = os.environ | {
+            "HOME": home,
+            "USERPROFILE": home,
+            "HF_HUB_DISABLE_TELEMETRY": "1",
+            "HF_HOME": str(BENCH / "hf"),
+            "PYTHONIOENCODING": "utf-8",
+        }
         if a.dump:
             env |= dict.fromkeys(BLAS_THREADS, "1")
         results = []
         for key in a.models.split(","):
-            p = subprocess.run([sys.executable, __file__, "--one", key,
-                                "--modes", a.modes, "--questions", str(a.questions),
-                                "--fill", a.fill,
-                                *(["--chats"] if a.chats else []),
-                                *(["--dump", a.dump] if a.dump else []),
-                                *(["--paths"] if a.paths else [])],
-                               env=env, stdout=subprocess.PIPE, text=True, encoding="utf-8")
+            p = subprocess.run(
+                [
+                    sys.executable,
+                    __file__,
+                    "--one",
+                    key,
+                    "--modes",
+                    a.modes,
+                    "--questions",
+                    str(a.questions),
+                    "--fill",
+                    a.fill,
+                    *(["--chats"] if a.chats else []),
+                    *(["--dump", a.dump] if a.dump else []),
+                    *(["--paths"] if a.paths else []),
+                ],
+                env=env,
+                stdout=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+            )
             if p.returncode:
                 print(f"{key}: failed (exit {p.returncode}); left out", file=sys.stderr)
                 continue

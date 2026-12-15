@@ -49,11 +49,21 @@ SECRET = json.dumps({"client_id": "cid-123", "client_secret": "sec-456"}).encode
 MIN = timedelta(minutes=1)
 
 SLASH, PLAN, BUDGET = "/SlashFirst+uuid==", "AbC123xyz/Q==", "BudgetNoSlash01=="
-PENDING, GONE, ROOM, OCT = "PendingHostUuid01==", "DeactivatedHost02==", "RoomHostUuid03==", \
-    "OldOctoberUuid04=="
+PENDING, GONE, ROOM, OCT = (
+    "PendingHostUuid01==",
+    "DeactivatedHost02==",
+    "RoomHostUuid03==",
+    "OldOctoberUuid04==",
+)
 ALL = {PLAN, SLASH, PENDING, GONE, ROOM, OCT}
-WORDS = {PLAN: "launchword", SLASH: "budgetword", PENDING: "pendingword", GONE: "goneword",
-         ROOM: "roomword", OCT: "octoberword"}
+WORDS = {
+    PLAN: "launchword",
+    SLASH: "budgetword",
+    PENDING: "pendingword",
+    GONE: "goneword",
+    ROOM: "roomword",
+    OCT: "octoberword",
+}
 
 
 def u(n: str) -> str:
@@ -85,9 +95,13 @@ class FakeZoom:
         self.rows = {r["meeting_uuid"]: copy.deepcopy(r) for r in rows}
         self.full = {}
         for uuid, r in self.rows.items():
-            self.full[uuid] = {**r, "summary_overview": f"Overview of {r['meeting_topic']} with "
-                               f"{WORDS[uuid]} and the corpus.", "summary_details": [],
-                               "next_steps": []}
+            self.full[uuid] = {
+                **r,
+                "summary_overview": f"Overview of {r['meeting_topic']} with "
+                f"{WORDS[uuid]} and the corpus.",
+                "summary_details": [],
+                "next_steps": [],
+            }
         self.full[PLAN] = fx("summary_ok")
         self.full[ROOM] = {**fx("summary_host_room"), "summary_overview": "A roomword corpus."}
         self.page = 3
@@ -103,22 +117,42 @@ class FakeZoom:
     def _now(self) -> str:
         return self.clock().strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    def add(self, uuid: str, host="zu-host", topic="Added meeting", word="addedword",
-            days_ago=1, stamp=None, **fields) -> None:
+    def add(
+        self,
+        uuid: str,
+        host="zu-host",
+        topic="Added meeting",
+        word="addedword",
+        days_ago=1,
+        stamp=None,
+        **fields,
+    ) -> None:
         start = (self.clock() - timedelta(days=days_ago)).strftime("%Y-%m-%dT09:00:00Z")
-        row = {"meeting_host_id": host, "meeting_host_email": "", "meeting_id": 1,
-               "meeting_uuid": uuid, "meeting_topic": topic, "meeting_start_time": start,
-               "summary_last_modified_time": stamp or self._now(), **fields}
+        row = {
+            "meeting_host_id": host,
+            "meeting_host_email": "",
+            "meeting_id": 1,
+            "meeting_uuid": uuid,
+            "meeting_topic": topic,
+            "meeting_start_time": start,
+            "summary_last_modified_time": stamp or self._now(),
+            **fields,
+        }
         self.rows[uuid] = row
-        self.full[uuid] = {**row, "summary_overview": f"Overview with {word} and the corpus.",
-                           "summary_details": [], "next_steps": []}
+        self.full[uuid] = {
+            **row,
+            "summary_overview": f"Overview with {word} and the corpus.",
+            "summary_details": [],
+            "next_steps": [],
+        }
         WORDS[uuid] = word
 
     def edit(self, uuid: str, word: str, stamp=None) -> None:
         stamp = stamp or self._now()
         self.rows[uuid]["summary_last_modified_time"] = stamp
-        self.full[uuid].update(summary_last_modified_time=stamp,
-                               summary_overview=f"Edited with {word} and the corpus.")
+        self.full[uuid].update(
+            summary_last_modified_time=stamp, summary_overview=f"Edited with {word} and the corpus."
+        )
 
     def remove(self, uuid: str) -> None:
         del self.rows[uuid], self.full[uuid]
@@ -134,8 +168,18 @@ class FakeZoom:
 
     # -- the wire
 
-    def __call__(self, url, *, hosts, method="GET", headers=None, body=None, max_bytes=0,
-                 zero_egress=True, private=None):
+    def __call__(
+        self,
+        url,
+        *,
+        hosts,
+        method="GET",
+        headers=None,
+        body=None,
+        max_bytes=0,
+        zero_egress=True,
+        private=None,
+    ):
         u_ = urlsplit(url)
         assert u_.scheme == "https" and u_.hostname in HOSTS and u_.hostname in hosts, url
         q, hdr = dict(parse_qsl(u_.query)), {k_.lower(): v for k_, v in (headers or {}).items()}
@@ -172,7 +216,7 @@ class FakeZoom:
     def _paged(self, rows, key, q):
         size = self.page or len(rows) or 1
         off = int(q.get("next_page_token") or 0)
-        out = {key: rows[off:off + size], "next_page_token": ""}
+        out = {key: rows[off : off + size], "next_page_token": ""}
         if off + size < len(rows):
             out["next_page_token"] = str(off + size)
         return self._j(out)
@@ -187,8 +231,11 @@ class FakeZoom:
             lo, hi = date.fromisoformat(q["from"]), date.fromisoformat(q["to"])
             assert (hi - lo).days <= 30, "a window over 30 days"
             self.windows.append((lo, hi))
-            rows = [r for r in self.rows.values()
-                    if lo <= date.fromisoformat(r["meeting_start_time"][:10]) <= hi]
+            rows = [
+                r
+                for r in self.rows.values()
+                if lo <= date.fromisoformat(r["meeting_start_time"][:10]) <= hi
+            ]
             return self._paged(sorted(rows, key=lambda r: r["meeting_uuid"]), "summaries", q)
         assert raw_path.startswith("/v2/meetings/") and raw_path.endswith("/meeting_summary")
         uuid = raw_path.removeprefix("/v2/meetings/").removesuffix("/meeting_summary")
@@ -204,12 +251,21 @@ class FakeZoom:
 
 # ---- harness -------------------------------------------------------------------------------------
 
+
 @pytest.fixture(autouse=True)
 def _clean():
     conn_zoom._TOKENS.clear()
     conn_sync._WAKE.clear()
-    WORDS.update({PLAN: "launchword", SLASH: "budgetword", PENDING: "pendingword",
-                  GONE: "goneword", ROOM: "roomword", OCT: "octoberword"})
+    WORDS.update(
+        {
+            PLAN: "launchword",
+            SLASH: "budgetword",
+            PENDING: "pendingword",
+            GONE: "goneword",
+            ROOM: "roomword",
+            OCT: "octoberword",
+        }
+    )
     creds = conn_kit.use_fake_creds()
     yield creds
     credstore.use(None)
@@ -225,8 +281,9 @@ class Unit:
     def __init__(self, fake=None, **over):
         self.clock = conn_kit.Clock(T0)
         self.fake = fake or FakeZoom(self.clock)
-        self.run = conn_sync._Run(None, CID, None, conn.settings({}), self.clock, time.monotonic,
-                                  20.0, set())
+        self.run = conn_sync._Run(
+            None, CID, None, conn.settings({}), self.clock, time.monotonic, 20.0, set()
+        )
         self.http = conn_sync._Http(self.run, make().hosts(), self.fake, True, lambda url: True)
         self.run.http = self.http
         self.over = over
@@ -260,6 +317,7 @@ def keys(changes):
 
 # ---- config and registration --------------------------------------------------------------------
 
+
 def test_config_is_cleaned_and_defaults():
     assert conn.check_config("zoom", CFG) == {"account_id": ACCOUNT, "reconcile_every_minutes": 60}
     got = conn.check_config("zoom", {**CFG, "users": ["B@Firm.Test", "zu-x", "b@firm.test"]})
@@ -270,10 +328,23 @@ def test_config_is_cleaned_and_defaults():
     assert dict(kind.defaults) == {"reconcile_every_minutes": 60}
 
 
-@pytest.mark.parametrize("over", [
-    {"account_id": ""}, {"account_id": 5}, {"account_id": "a b"}, {"account_id": "a" * 65},
-    {"users": []}, {"users": "x"}, {"users": [5]}, {"users": ["a b"]}, {"users": ["u"] * 501},
-    {"typo": 1}, {"host": "x"}, {"reconcile_every_minutes": 59}])
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"account_id": ""},
+        {"account_id": 5},
+        {"account_id": "a b"},
+        {"account_id": "a" * 65},
+        {"users": []},
+        {"users": "x"},
+        {"users": [5]},
+        {"users": ["a b"]},
+        {"users": ["u"] * 501},
+        {"typo": 1},
+        {"host": "x"},
+        {"reconcile_every_minutes": 59},
+    ],
+)
 def test_config_refuses_every_bad_value(over):
     with pytest.raises(ValueError):
         conn.check_config("zoom", {**CFG, **over})
@@ -290,12 +361,22 @@ def test_the_kind_names_its_two_hosts_and_nothing_else():
 
 # ---- credential and token ------------------------------------------------------------------------
 
-@pytest.mark.parametrize("secret", [
-    b"", b"not json", b"[]", b"{}", b'{"client_id": "a"}',
-    b'{"client_id": "a", "client_secret": ""}',
-    b'{"client_id": "a:b", "client_secret": "c"}', b'{"client_id": 1, "client_secret": "c"}',
-    b'{"client_id": "a", "client_secret": "c", "account_id": "x"}',
-    '{"client_id": "é", "client_secret": "c"}'.encode()])
+
+@pytest.mark.parametrize(
+    "secret",
+    [
+        b"",
+        b"not json",
+        b"[]",
+        b"{}",
+        b'{"client_id": "a"}',
+        b'{"client_id": "a", "client_secret": ""}',
+        b'{"client_id": "a:b", "client_secret": "c"}',
+        b'{"client_id": 1, "client_secret": "c"}',
+        b'{"client_id": "a", "client_secret": "c", "account_id": "x"}',
+        '{"client_id": "é", "client_secret": "c"}'.encode(),
+    ],
+)
 def test_a_bad_credential_is_refused_before_any_request(un, secret):
     with pytest.raises(Denied) as e:
         make().auth(secret, un.http)
@@ -305,11 +386,15 @@ def test_a_bad_credential_is_refused_before_any_request(un, secret):
 def test_the_token_request_is_one_post_with_basic_auth_to_the_token_host_only(un):
     un.c.scopes(un.http)
     posts = [c for c in un.fake.calls if c[1] == "POST"]
-    assert [(p[2], p[3]) for p in posts] == [("/oauth/token", {
-        "grant_type": "account_credentials", "account_id": ACCOUNT})]
+    assert [(p[2], p[3]) for p in posts] == [
+        ("/oauth/token", {"grant_type": "account_credentials", "account_id": ACCOUNT})
+    ]
     assert all(c[1] == "GET" and c[2].startswith("/v2/") for c in un.fake.calls if c[1] != "POST")
-    assert all("authorization" in c[4] and c[4]["authorization"].startswith(
-        "Basic " if c[1] == "POST" else "Bearer ") for c in un.fake.calls)
+    assert all(
+        "authorization" in c[4]
+        and c[4]["authorization"].startswith("Basic " if c[1] == "POST" else "Bearer ")
+        for c in un.fake.calls
+    )
 
 
 def test_the_token_is_kept_across_turns_and_bought_again_after_50_minutes(un):
@@ -338,8 +423,11 @@ def test_a_401_buys_a_new_token_once_and_a_second_refusal_fails_the_run(un):
 
 def test_a_token_answer_that_is_not_a_bearer_token_is_refused(un):
     orig = un.fake._token
-    un.fake._token = lambda *a: (200, {}, b'{"access_token": "x y", "token_type": "bearer", '
-                                          b'"expires_in": 3600}')
+    un.fake._token = lambda *a: (
+        200,
+        {},
+        b'{"access_token": "x y", "token_type": "bearer", "expires_in": 3600}',
+    )
     with pytest.raises(Denied) as e:
         un.c.scopes(un.http)
     assert e.value.reason == "bad_token"
@@ -347,6 +435,7 @@ def test_a_token_answer_that_is_not_a_bearer_token_is_refused(un):
 
 
 # ---- scopes: the listing -------------------------------------------------------------------------
+
 
 def test_scopes_are_every_summary_of_the_year_and_never_public(un):
     got = un.c.scopes(un.http)
@@ -359,10 +448,12 @@ def test_the_list_walks_windows_of_at_most_30_days_and_follows_pages(un):
     w = sorted(set(un.fake.windows))  # a window repeats for each page of it
     assert w[0][0] == date(2025, 12, 11) and w[-1][1] == date(2026, 12, 11)
     assert all((b - a).days <= 29 for a, b in w) and len(w) >= 13
-    assert all(w[i + 1][0] == w[i][1] + timedelta(days=1)
-               for i in range(len(w) - 1))  # none skipped
+    assert all(
+        w[i + 1][0] == w[i][1] + timedelta(days=1) for i in range(len(w) - 1)
+    )  # none skipped
     assert un.fake.paths("/v2/meetings/meeting_summaries") and any(
-        q.get("next_page_token") for _, _, p, q, _ in un.fake.calls)
+        q.get("next_page_token") for _, _, p, q, _ in un.fake.calls
+    )
 
 
 def test_a_page_that_fails_gives_no_listing(un):
@@ -371,8 +462,16 @@ def test_a_page_that_fails_gives_no_listing(un):
         un.c.scopes(un.http)
 
 
-@pytest.mark.parametrize("body", [b"not json", b"[]", b'{"summaries": 5}', b'{"summaries": [1]}',
-                                  b'{"summaries": [], "next_page_token": 5}'])
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"not json",
+        b"[]",
+        b'{"summaries": 5}',
+        b'{"summaries": [1]}',
+        b'{"summaries": [], "next_page_token": 5}',
+    ],
+)
 def test_a_malformed_list_answer_is_an_error_never_a_part(un, body):
     un.fake.force["/v2/meetings/meeting_summaries"] = (200, body)
     with pytest.raises(conn_sync.SyncError):
@@ -403,13 +502,26 @@ def test_keys_of_a_scope_is_its_own_key_while_the_summary_is_listed(un):
 
 # ---- the ACL: the host only ----------------------------------------------------------------------
 
-@pytest.mark.parametrize(("uuid", "want"), [
-    (PLAN, {"zu-host"}), (SLASH, {"zu-host"}), (OCT, {"zu-other"}),
-    (PENDING, set()), (GONE, set()), (ROOM, set())])
+
+@pytest.mark.parametrize(
+    ("uuid", "want"),
+    [
+        (PLAN, {"zu-host"}),
+        (SLASH, {"zu-host"}),
+        (OCT, {"zu-other"}),
+        (PENDING, set()),
+        (GONE, set()),
+        (ROOM, set()),
+    ],
+)
 def test_the_host_is_the_only_reader_and_only_when_active(un, uuid, want):
     a = un.c.acl(un.http, f"sum:{uuid}", None)
-    assert a.readers == frozenset(u(x) for x in want) and a.public is False and a.scope == (
-        f"sum:{uuid}") and "*" not in a.readers
+    assert (
+        a.readers == frozenset(u(x) for x in want)
+        and a.public is False
+        and a.scope == (f"sum:{uuid}")
+        and "*" not in a.readers
+    )
 
 
 def test_no_settings_or_sharing_call_is_made_and_a_participant_never_reads(un):
@@ -424,8 +536,10 @@ def test_a_host_the_users_answer_marks_pending_or_inactive_grants_nobody_even_if
     un.fake.ignore_status = True  # Zoom ignores the filter: the row's own status decides
     assert un.c.acl(un.http, f"sum:{PENDING}", None).readers == frozenset()
     assert un.fresh().acl(un.http, f"sum:{GONE}", None).readers == frozenset()
-    assert set(un.fresh().identities(un.http)) == {("zu-host", "email", "host.one@firm.test"),
-                                                   ("zu-other", "email", "two@firm.test")}
+    assert set(un.fresh().identities(un.http)) == {
+        ("zu-host", "email", "host.one@firm.test"),
+        ("zu-other", "email", "two@firm.test"),
+    }
 
 
 def test_a_list_row_without_a_host_id_asks_the_summary_and_no_host_is_nobody(un):
@@ -471,13 +585,16 @@ def test_acl_of_a_summary_no_longer_listed_is_gone(un):
 
 
 def test_identities_are_the_active_users_and_a_shared_email_maps_to_nobody(un):
-    assert un.c.identities(un.http) == [("zu-host", "email", "host.one@firm.test"),
-                                        ("zu-other", "email", "two@firm.test")]
+    assert un.c.identities(un.http) == [
+        ("zu-host", "email", "host.one@firm.test"),
+        ("zu-other", "email", "two@firm.test"),
+    ]
     un.fake.users.append({"id": "zu-dup", "email": "TWO@firm.test", "type": 2, "status": "active"})
     assert un.fresh().identities(un.http) == [("zu-host", "email", "host.one@firm.test")]
 
 
 # ---- changes -------------------------------------------------------------------------------------
+
 
 def test_the_first_sweep_lists_every_summary_and_the_next_one_nothing(un):
     first, cur = un.sweep()
@@ -521,9 +638,19 @@ def test_an_edit_of_a_recent_meeting_is_seen_but_the_lookback_is_seven_days(un):
     assert keys(un.sweep(cur)[0]) == k(PLAN)
 
 
-@pytest.mark.parametrize("cursor", ["", "x", "[]", "{}", '{"s": 5, "i": []}',
-                                    '{"s": "no", "i": []}', '{"s": "", "i": "x"}',
-                                    '{"s": "", "i": [5]}'])
+@pytest.mark.parametrize(
+    "cursor",
+    [
+        "",
+        "x",
+        "[]",
+        "{}",
+        '{"s": 5, "i": []}',
+        '{"s": "no", "i": []}',
+        '{"s": "", "i": "x"}',
+        '{"s": "", "i": [5]}',
+    ],
+)
 def test_a_damaged_cursor_only_restarts(un, cursor):
     assert keys(un.sweep(cursor)[0]) == k(*ALL)
 
@@ -539,13 +666,22 @@ def test_a_deletion_is_not_a_change_it_is_the_scopes_pass_and_the_reconcile(un):
 
 # ---- one item's text -----------------------------------------------------------------------------
 
+
 def test_text_is_the_topic_overview_details_and_next_steps(un):
     t = un.c.text(un.http, f"sum:{PLAN}")
     assert (t.key, t.scope, t.kind, t.title) == (f"sum:{PLAN}",) * 2 + ("summary", "Planning sync")
     assert t.origin == "external" and t.url == "" and t.updated.startswith("2026-12-09T09:40:00")
-    for part in ("Meeting: Planning sync", "Overview", "launchword schedule", "Schedule",
-                 "Ship the beta on the first Monday.", "Vendor delay", "Next steps",
-                 "- Draft the plan", "- Book the review"):
+    for part in (
+        "Meeting: Planning sync",
+        "Overview",
+        "launchword schedule",
+        "Schedule",
+        "Ship the beta on the first Monday.",
+        "Vendor delay",
+        "Next steps",
+        "- Draft the plan",
+        "- Book the review",
+    ):
         assert part in t.body, part
 
 
@@ -560,8 +696,9 @@ def test_a_uuid_with_a_leading_or_double_slash_is_encoded_twice_in_the_path(un):
     assert "/v2/meetings/AbC123xyz%2FQ%3D%3D/meeting_summary" in un.fake.paths()
 
 
-@pytest.mark.parametrize("key", ["", "x", "sum:", "sum:a b", f"sum:{PLAN}:extra", "file:x",
-                                 "sum:../x"])
+@pytest.mark.parametrize(
+    "key", ["", "x", "sum:", "sum:a b", f"sum:{PLAN}:extra", "file:x", "sum:../x"]
+)
 def test_text_of_a_bad_key_is_none(un, key):
     assert un.c.text(un.http, key) is None
 
@@ -595,9 +732,13 @@ def test_a_summary_of_another_meeting_is_not_stored_under_this_key(un):
 
 
 def test_hostile_fields_are_text_never_structure(un):
-    un.fake.full[PLAN].update(meeting_topic=5, summary_overview=["x"], summary_details=[
-        1, {"label": 2, "summary": None}, {"label": "L", "summary": "S"}],
-        next_steps=[1, "", "ok"], summary_last_modified_time="not a time")
+    un.fake.full[PLAN].update(
+        meeting_topic=5,
+        summary_overview=["x"],
+        summary_details=[1, {"label": 2, "summary": None}, {"label": "L", "summary": "S"}],
+        next_steps=[1, "", "ok"],
+        summary_last_modified_time="not a time",
+    )
     t = un.c.text(un.http, f"sum:{PLAN}")
     assert t.title == "Meeting summary" and "L\nS" in t.body and "- ok" in t.body
     assert t.updated == ""
@@ -605,9 +746,13 @@ def test_hostile_fields_are_text_never_structure(un):
 
 # ---- rate limits ---------------------------------------------------------------------------------
 
+
 def test_a_daily_429_pauses_until_retry_after_and_a_bare_one_for_60_seconds(un):
     un.fake.force["/v2/meetings/meeting_summaries"] = (
-        429, {"retry-after": "120"}, raw_fx("error_rate_limit_daily"))
+        429,
+        {"retry-after": "120"},
+        raw_fx("error_rate_limit_daily"),
+    )
     with pytest.raises(RateLimited) as e:
         un.c.scopes(un.http)
     assert e.value.until == un.clock() + timedelta(seconds=120)
@@ -619,19 +764,26 @@ def test_a_daily_429_pauses_until_retry_after_and_a_bare_one_for_60_seconds(un):
 
 # ---- threats T34 and T35 -------------------------------------------------------------------------
 
+
 def test_t34_a_link_passcode_or_participant_share_names_nobody(un):
     """Whatever sharing a summary has upstream, the readers are the host and nobody else: the
     answers carry fields for it (share links, participant lists) and none of them is read."""
     row = un.fake.full[PLAN]
-    row.update(share_link="https://zoom.us/rec/share/x", passcode="abc",
-               share_with_participants=True,
-               participants=[{"user_id": "zu-other", "email": "two@firm.test"}],
-               meeting_participants=["zu-other"], shared_with=["zu-other"], is_public=True)
+    row.update(
+        share_link="https://zoom.us/rec/share/x",
+        passcode="abc",
+        share_with_participants=True,
+        participants=[{"user_id": "zu-other", "email": "two@firm.test"}],
+        meeting_participants=["zu-other"],
+        shared_with=["zu-other"],
+        is_public=True,
+    )
     un.fake.rows[PLAN].update(share_link="x", participants=[{"user_id": "zu-other"}])
     a = un.c.acl(un.http, f"sum:{PLAN}", None)
     assert a.readers == {u("zu-host")} and a.public is False
-    assert un.fake.paths("/v2/") and not [p for p in un.fake.paths("/v2/") if "setting" in p
-                                          or "participant" in p or "share" in p]
+    assert un.fake.paths("/v2/") and not [
+        p for p in un.fake.paths("/v2/") if "setting" in p or "participant" in p or "share" in p
+    ]
 
 
 def test_t35_a_summary_of_an_unmapped_pending_or_deactivated_host_is_stored_with_no_reader(un):
@@ -643,6 +795,7 @@ def test_t35_a_summary_of_an_unmapped_pending_or_deactivated_host_is_stored_with
 
 # ---- end to end through the sync job -------------------------------------------------------------
 
+
 class World:
     """`conn_sync.sync_all` with the fake Zoom as `fetch`, a fake clock and a fake credential. The
     team has users a and b (the account's host.one@ and two@): their emails map because the team's
@@ -653,8 +806,10 @@ class World:
         self.fake = FakeZoom(self.clock)
         self.team = store or Store(root)
         if store is None:
-            self.uid = {"a": self.team.users_add("host.one@firm.test", "Alice", "member"),
-                        "b": self.team.users_add("two@firm.test", "Bob", "member")}
+            self.uid = {
+                "a": self.team.users_add("host.one@firm.test", "Alice", "member"),
+                "b": self.team.users_add("two@firm.test", "Bob", "member"),
+            }
         else:
             by = {x["email"]: x["id"] for x in store.users_list()}
             self.uid = {"a": by["a@firm.test"], "b": by["b@firm.test"]}  # the gate world's people
@@ -663,8 +818,9 @@ class World:
         credstore.put(conn.cred_name(CID), SECRET)
 
     def sync(self, domains=frozenset({"firm.test"})):
-        return conn_sync.sync_all(self.root, clock=self.clock, rng=lambda: 1.0, fetch=self.fake,
-                                  team_domains=domains).get(CID)
+        return conn_sync.sync_all(
+            self.root, clock=self.clock, rng=lambda: 1.0, fetch=self.fake, team_domains=domains
+        ).get(CID)
 
     def advance(self, **kw):
         self.clock.advance(**kw)
@@ -682,10 +838,15 @@ class World:
     def visible(self, who):
         s = self.reader()
         try:
-            mine = conn_ids.caller_principals(self.team, CID, self.uid[who]) if who in self.uid \
+            mine = (
+                conn_ids.caller_principals(self.team, CID, self.uid[who])
+                if who in self.uid
                 else {"*"}
-            return {s.key_of(h["iid"]) for h in s.search(mine, "corpus",
-                                                         stale_after=timedelta(hours=1), limit=200)}
+            )
+            return {
+                s.key_of(h["iid"])
+                for h in s.search(mine, "corpus", stale_after=timedelta(hours=1), limit=200)
+            }
         finally:
             s.close()
 
@@ -720,9 +881,14 @@ def test_an_edited_summary_is_fetched_again_and_a_deleted_one_goes_with_the_scop
     r = world.sync()
     assert r["updated"] == 1 and r["error"] == "none"
     s = world.reader()
-    assert "freshword" in s.read({u("zu-host")}, s._q("SELECT iid FROM items WHERE ext=?",
-                                                       (f"sum:{PLAN}",))[0][0],
-                                 stale_after=timedelta(hours=1))["text"]
+    assert (
+        "freshword"
+        in s.read(
+            {u("zu-host")},
+            s._q("SELECT iid FROM items WHERE ext=?", (f"sum:{PLAN}",))[0][0],
+            stale_after=timedelta(hours=1),
+        )["text"]
+    )
     s.close()
     world.fake.remove(SLASH)
     world.advance(minutes=11)
@@ -769,9 +935,14 @@ def test_no_secret_token_or_upstream_text_reaches_a_file_a_log_or_the_audit_chai
     world.fake.force.clear()
     world.advance(minutes=11)
     world.sync()
-    blobs = b"".join(p.read_bytes() for p in Path(world.root).rglob("*")
-                     if p.is_file() and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
-                     and "-wal" not in p.name and "-shm" not in p.name)
+    blobs = b"".join(
+        p.read_bytes()
+        for p in Path(world.root).rglob("*")
+        if p.is_file()
+        and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
+        and "-wal" not in p.name
+        and "-shm" not in p.name
+    )
     logs = caplog.text + repr(r) + repr(r2)
     for tok in world.fake.issued:
         assert tok not in logs and tok.encode() not in blobs
@@ -781,6 +952,7 @@ def test_no_secret_token_or_upstream_text_reaches_a_file_a_log_or_the_audit_chai
 
 
 # ---- the member surfaces: find and read, as paired askers -------------------------------------
+
 
 @pytest.fixture
 def gate(team_root, team_cfg, https_app, monkeypatch):
@@ -800,8 +972,10 @@ def run(w, who, fn, *a, **kw):
 
 def test_a_summary_is_found_by_its_host_and_nobody_else_paired_askers(gate):
     w, world = gate
-    titles = {who: {h["title"] for h in run(w, who, federate.find, "launchword")}
-              for who in ("a", "b", "admin")}
+    titles = {
+        who: {h["title"] for h in run(w, who, federate.find, "launchword")}
+        for who in ("a", "b", "admin")
+    }
     assert titles["a"] == {"Planning sync"} and titles["b"] == set() == titles["admin"]
     # an unreadable summary (a pending host) is found by nobody, however it is asked
     for who in ("a", "b", "admin"):

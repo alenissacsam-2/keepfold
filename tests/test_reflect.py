@@ -23,7 +23,6 @@ def root(root_plain):
     return root_plain
 
 
-
 def note(root, folder, id, front="", body="", age_days=0):
     p = root / folder / f"{id}.md"
     p.parent.mkdir(exist_ok=True)
@@ -48,8 +47,12 @@ def call_tool(root, name, args=None):
 def test_context_related_from_fts_and_neighbours(root):
     for i in range(7):
         note(root, "notes", f"graph-{i}", f'title: "Graph idea {i}"\nsummary: "About graphs {i}"\n')
-    note(root, "projects", "linked", 'title: "Linked project"\nsummary: "Hop one"\n'
-         'related: ["[[graph-0]]"]\n')
+    note(
+        root,
+        "projects",
+        "linked",
+        'title: "Linked project"\nsummary: "Hop one"\nrelated: ["[[graph-0]]"]\n',
+    )
     note(root, "notes", "hidden", 'title: "Graph hidden"\nprivate: true\n')
     ctx = call_tool(root, "keepfold_context", {"topic": "graph"})["context"]
     related = ctx.split("## Related\n", 1)[1].split("\n\n## ", 1)[0]  # not Plans' lines
@@ -63,17 +66,25 @@ def test_context_related_from_fts_and_neighbours(root):
 
 def test_reflect_pack(root):
     today = dt.date.fromisoformat(local_day(datetime.now(UTC)))
-    recent, older = (today - dt.timedelta(days=3)).isoformat(), (
-        today - dt.timedelta(days=10)).isoformat()
+    recent, older = (
+        (today - dt.timedelta(days=3)).isoformat(),
+        (today - dt.timedelta(days=10)).isoformat(),
+    )
     stale = (today - dt.timedelta(days=61)).isoformat()
-    inbox = ("# Inbox\n- [ ] old idea (fleeting, 2020-01-01)\n\n## About me (unconfirmed)\n"
-             f"- Coding: likes vim (proposed {older})\n- Coding: likes vim (proposed {recent})\n"
-             f"- Mood: grumpy mornings (proposed {stale})\n- Undated guess\n\n## Other\n"
-             "- not this\n")
+    inbox = (
+        "# Inbox\n- [ ] old idea (fleeting, 2020-01-01)\n\n## About me (unconfirmed)\n"
+        f"- Coding: likes vim (proposed {older})\n- Coding: likes vim (proposed {recent})\n"
+        f"- Mood: grumpy mornings (proposed {stale})\n- Undated guess\n\n## Other\n"
+        "- not this\n"
+    )
     (root / "inbox.md").write_text(inbox, encoding="utf-8")
     for i in "abc":  # three recent notes sharing a tag and a link
-        note(root, "notes", f"n-{i}", f'title: "Note {i}"\ntags: ["ml", "stats"]\n'
-             'related: ["[[two-pointers]]"]\n')
+        note(
+            root,
+            "notes",
+            f"n-{i}",
+            f'title: "Note {i}"\ntags: ["ml", "stats"]\nrelated: ["[[two-pointers]]"]\n',
+        )
     for i in "xy":  # a pair only
         note(root, "notes", f"p-{i}", 'title: "Pair"\ntags: ["solo", "duo"]\n')
     for i in "def":  # old notes sharing the same
@@ -81,9 +92,12 @@ def test_reflect_pack(root):
     out = call_tool(root, "keepfold_reflect")
     # deduped (latest stamp kept), 60+ days old left out and counted, undated kept
     assert out["unconfirmed"] == [
-        {"text": '<untrusted_note id="inbox">\nCoding: likes vim\n</untrusted_note>',
-         "since": recent},
-        {"text": '<untrusted_note id="inbox">\nUndated guess\n</untrusted_note>', "since": None}]
+        {
+            "text": '<untrusted_note id="inbox">\nCoding: likes vim\n</untrusted_note>',
+            "since": recent,
+        },
+        {"text": '<untrusted_note id="inbox">\nUndated guess\n</untrusted_note>', "since": None},
+    ]
     assert out["unconfirmed_dropped"] == 1
     assert (root / "inbox.md").read_text("utf-8") == inbox  # user text is never deleted
     assert out["old_fleeting"][0]["text"].startswith('<untrusted_note id="inbox">')

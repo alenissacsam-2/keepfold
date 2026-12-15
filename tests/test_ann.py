@@ -63,8 +63,12 @@ def idx(tmp_path, monkeypatch):
     for i in range(N):
         h = zlib.crc32(str(i).encode())
         words = [WORDS[(h >> (3 * j)) % 8] for j in range(1 + h % 5)]
-        note(root, f"notes/p{i:02d}.md", f"title: Page {i:02d}\n",
-             f"# Page {i:02d}\n\n{' '.join(words)}")
+        note(
+            root,
+            f"notes/p{i:02d}.md",
+            f"title: Page {i:02d}\n",
+            f"# Page {i:02d}\n\n{' '.join(words)}",
+        )
     monkeypatch.setitem(semantic.FUSION, semantic.MODEL, semantic.fusion()._replace(floor=0.2))
     v = Vault(root)
     return Index(v, Catalog.load(v))
@@ -75,6 +79,7 @@ def ranks(idx, q, **kw):
 
 
 # ---- the choice -------------------------------------------------------------------------------
+
 
 def test_the_limit_is_a_constant_in_the_probed_range():
     assert 200_000 <= ann.EXACT_LIMIT_ROWS <= 400_000
@@ -109,10 +114,12 @@ def test_a_missing_or_stale_index_runs_exact(tmp_path, monkeypatch):
 
 def test_index_files_sit_under_the_vectors_folder(tmp_path):
     assert ann.base(tmp_path / ".keepfold" / "vectors-gemma-2.db") == (
-        tmp_path / ".keepfold" / "vectors" / "vectors-gemma-2")
+        tmp_path / ".keepfold" / "vectors" / "vectors-gemma-2"
+    )
 
 
 # ---- exact results are the old top-k ----------------------------------------------------------
+
 
 def old_top(best, k, extra):
     """`_rank`'s candidate pick before the seam."""
@@ -136,8 +143,9 @@ def test_exact_top_rows_equal_the_old_top_k(data):
 
 # ---- an approximate tier -----------------------------------------------------------------------
 
+
 def test_a_tiers_candidates_are_rescored_from_the_exact_array_and_ghosts_are_dropped():
-    best = np.array([.9, .1, .8, .2, .7, .3], np.float32)
+    best = np.array([0.9, 0.1, 0.8, 0.2, 0.7, 0.3], np.float32)
     rowof = {f"p{i}": i for i in range(6)}
     tier = FakeTier(["p0", "p2", "gone", "p4", "p0"])  # a forgotten id, a repeat
     rows, t = ann.top_rows(best, 2, np.array([5], np.intp), ann.Choice(tier), np.zeros(1), rowof)
@@ -145,10 +153,11 @@ def test_a_tiers_candidates_are_rescored_from_the_exact_array_and_ghosts_are_dro
 
 
 def test_too_few_live_candidates_fall_back_to_exact():
-    best = np.array([.9, .1, .8, .2], np.float32)
+    best = np.array([0.9, 0.1, 0.8, 0.2], np.float32)
     rowof = {f"p{i}": i for i in range(4)}
-    rows, t = ann.top_rows(best, 2, np.zeros(0, np.intp),
-                           ann.Choice(FakeTier(["p3", "gone"])), np.zeros(1), rowof)
+    rows, t = ann.top_rows(
+        best, 2, np.zeros(0, np.intp), ann.Choice(FakeTier(["p3", "gone"])), np.zeros(1), rowof
+    )
     assert rows.tolist() == [0, 2] and t == np.float32(0.8)
 
 
@@ -157,9 +166,15 @@ def test_a_failing_tier_falls_back_to_exact():
         def candidates(self, q, k):
             raise OSError("file gone")
 
-    best = np.array([.9, .1, .8, .2], np.float32)
-    rows, _ = ann.top_rows(best, 2, np.zeros(0, np.intp), ann.Choice(Broken()), np.zeros(1),
-                           {f"p{i}": i for i in range(4)})
+    best = np.array([0.9, 0.1, 0.8, 0.2], np.float32)
+    rows, _ = ann.top_rows(
+        best,
+        2,
+        np.zeros(0, np.intp),
+        ann.Choice(Broken()),
+        np.zeros(1),
+        {f"p{i}": i for i in range(4)},
+    )
     assert rows.tolist() == [0, 2]
 
 
@@ -177,6 +192,7 @@ def test_the_ranking_through_a_complete_tier_is_the_exact_ranking(idx, monkeypat
 
 
 # ---- forget ------------------------------------------------------------------------------------
+
 
 def test_a_forget_deletes_the_index_files_and_tells_the_tiers(root):
     d = root / ".keepfold" / "vectors"
@@ -197,8 +213,12 @@ def test_a_forgotten_page_never_returns_from_a_tier(root, monkeypatch):
     from conftest import FakeEmbed
 
     for i in range(12):
-        note(root, f"notes/f{i:02d}.md", f"id: f{i:02d}\ntitle: Fox {i}\n",
-             f"# Fox {i}\n\nthe quick brown fox number {i}")
+        note(
+            root,
+            f"notes/f{i:02d}.md",
+            f"id: f{i:02d}\ntitle: Fox {i}\n",
+            f"# Fox {i}\n\nthe quick brown fox number {i}",
+        )
     v = Vault(root)
     e = FakeEmbed()
     idx = Index(v, Catalog.load(v))
@@ -217,6 +237,7 @@ def test_a_forgotten_page_never_returns_from_a_tier(root, monkeypatch):
 
 
 # ---- doctor ------------------------------------------------------------------------------------
+
 
 def rows_of(root):
     return [r for r in doctor.check_index_store(root) if r[1] == "Fast vector index"]
@@ -237,6 +258,7 @@ def test_doctor_says_when_a_big_store_runs_exact(idx, monkeypatch):
 
 
 # ---- a failing tier does not stop a forget -----------------------------------------------------
+
 
 def test_every_drop_runs_then_the_first_error_is_raised(root):
     d = root / ".keepfold" / "vectors"
@@ -306,7 +328,7 @@ def test_a_forget_drops_the_index_files_again_after_the_prune(root, monkeypatch)
     monkeypatch.setattr(semantic, "prune", lambda vault: calls.append("prune") or prune(vault))
     monkeypatch.setattr(ann, "drop", lambda r: calls.append("drop") or drop(r))
     forget.forget(Vault(root), "f1")
-    assert "prune" in calls and "drop" in calls[calls.index("prune"):]
+    assert "prune" in calls and "drop" in calls[calls.index("prune") :]
 
 
 def test_without_the_package_the_add_on_is_not_registered(monkeypatch):

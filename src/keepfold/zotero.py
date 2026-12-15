@@ -44,8 +44,9 @@ from keepfold.vault import VaultError
 
 DB = "zotero.sqlite"
 LABEL = "Zotero"
-FIND = ("Zotero's data folder (in Zotero: Settings, Advanced, Files and Folders, Show Data "
-        "Directory)")
+FIND = (
+    "Zotero's data folder (in Zotero: Settings, Advanced, Files and Folders, Show Data Directory)"
+)
 AUTHORS = 10  # authors named on a page; the rest are counted
 _PREF = re.compile(r'user_pref\("extensions\.zotero\.(dataDir|useDataDir)",\s*(.+?)\);')
 _FIELDS = ("title", "date", "publicationTitle", "DOI", "url", "abstractNote")
@@ -67,7 +68,7 @@ def _custom() -> Path | None:
     root, ini = _profiles(), configparser.ConfigParser(interpolation=None)
     try:
         ini.read(root / "profiles.ini", encoding="utf-8")
-    except (configparser.Error, UnicodeDecodeError):
+    except configparser.Error, UnicodeDecodeError:
         return None
     rows = [ini[s] for s in ini.sections() if ini[s].get("path")]
     if not rows:
@@ -78,15 +79,17 @@ def _custom() -> Path | None:
         prefs = dict(_PREF.findall((prof / "prefs.js").read_text("utf-8", errors="replace")))
         if prefs.get("useDataDir") == "true" and prefs.get("dataDir"):
             return Path(json.loads(prefs["dataDir"]))
-    except (OSError, ValueError, TypeError):
+    except OSError, ValueError, TypeError:
         pass
     return None
 
 
 def data_dir() -> Path | None:
     """Where this computer's Zotero keeps zotero.sqlite, or None."""
-    return next((d for d in (_custom(), Path.home() / "Zotero")
-                 if d is not None and (d / DB).is_file()), None)
+    return next(
+        (d for d in (_custom(), Path.home() / "Zotero") if d is not None and (d / DB).is_file()),
+        None,
+    )
 
 
 def find(path: Path | str | None = None) -> Path:
@@ -94,8 +97,9 @@ def find(path: Path | str | None = None) -> Path:
     `data_dir()`."""
     if path is None:
         if (d := data_dir()) is None:
-            raise VaultError("invalid_argument", f"Found no Zotero library on this computer; "
-                             f"give {FIND}.")
+            raise VaultError(
+                "invalid_argument", f"Found no Zotero library on this computer; give {FIND}."
+            )
         return d
     path = Path(path)
     d = path.parent if path.name == DB else path
@@ -131,8 +135,9 @@ def records(d: Path) -> dict[str, tuple[str, dict]]:
                 try:
                     shutil.copyfile(d / name, Path(tmp) / name)
                 except OSError:
-                    raise VaultError("busy", "Zotero holds its database; close Zotero and try "
-                                     "again.") from None
+                    raise VaultError(
+                        "busy", "Zotero holds its database; close Zotero and try again."
+                    ) from None
         try:
             with closing(sqlite3.connect(Path(tmp) / DB)) as con:
                 con.execute("PRAGMA query_only = ON")
@@ -195,18 +200,27 @@ def _read(con: sqlite3.Connection, d: Path) -> list[dict]:
                 WHERE a.itemID NOT IN ({_TRASH}) ORDER BY a.parentItemID, a.sortIndex"""):
             text = " ".join((text or "").split()) if kind in _MARKED else ""
             if text or (comment or "").strip():
-                marks.setdefault(att, []).append([page or "", text, " ".join(
-                    (comment or "").split())])
+                marks.setdefault(att, []).append(
+                    [page or "", text, " ".join((comment or "").split())]
+                )
     out = []
     for iid, key, kind, added in items:
         f = fields.get(iid, {})
         atts = files.get(iid, [])
-        out.append({"key": key, "kind": kind, "added": added or "", "fields": f,
-                    "authors": people.get(iid, []), "tags": tags.get(iid, []),
-                    "notes": notes.get(iid, []),
-                    "marks": [m for aid, _ in atts for m in marks.get(aid, [])]
-                    + marks.get(iid, []),  # a standalone PDF's own highlights
-                    "files": [x for _, x in atts]})
+        out.append(
+            {
+                "key": key,
+                "kind": kind,
+                "added": added or "",
+                "fields": f,
+                "authors": people.get(iid, []),
+                "tags": tags.get(iid, []),
+                "notes": notes.get(iid, []),
+                "marks": [m for aid, _ in atts for m in marks.get(aid, [])]
+                + marks.get(iid, []),  # a standalone PDF's own highlights
+                "files": [x for _, x in atts],
+            }
+        )
     return out
 
 
@@ -216,7 +230,7 @@ def _file(d: Path, mode: int | None, path: str, key: str) -> list | None:
     absolute path. A file not downloaded yet, a link and a base-folder-relative path are left
     out."""
     if mode in (0, 1) and path.startswith("storage:"):
-        name = path[len("storage:"):]
+        name = path[len("storage:") :]
         if not name or "/" in name or "\\" in name or name in ("..", ".") or name.startswith("."):
             return None
         p = d / "storage" / key / name
@@ -236,14 +250,15 @@ def _file(d: Path, mode: int | None, path: str, key: str) -> list | None:
 def _day(added: str) -> str:
     """Zotero's dateAdded (UTC "YYYY-MM-DD HH:MM:SS") as a Keepfold day."""
     try:
-        return importers._day(datetime.strptime(added[:19], "%Y-%m-%d %H:%M:%S")
-                              .replace(tzinfo=UTC).timestamp())
+        return importers._day(
+            datetime.strptime(added[:19], "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC).timestamp()
+        )
     except ValueError:
         return added[:10] or importers._day(datetime.now(UTC).timestamp())
 
 
 def _kind(name: str) -> str:
-    """"journalArticle" -> "journal article"."""
+    """ "journalArticle" -> "journal article"."""
     return re.sub(r"(?<=[a-z])([A-Z])", lambda m: " " + m.group(1).lower(), name) or "item"
 
 
@@ -259,13 +274,22 @@ def item(rec: dict, parse) -> sources.Item:
     f, names = rec["fields"], rec["authors"]
     title = f.get("title") or "Untitled"
     year = m.group(0) if (m := re.search(r"\b\d{4}\b", f.get("date", ""))) else ""
-    who = ", ".join(names[:AUTHORS]) + (f" and {len(names) - AUTHORS} more"
-                                         if len(names) > AUTHORS else "")
+    who = ", ".join(names[:AUTHORS]) + (
+        f" and {len(names) - AUTHORS} more" if len(names) > AUTHORS else ""
+    )
     venue = f.get("publicationTitle", "")
-    head = [_kind(rec["kind"]).capitalize() + (f" in {venue}" if venue else "")
-            + (f" ({year})" if year else "") + (f" by {who}" if who else "") + "."]
-    head += [f"{k}: {v}" for k, v in (("DOI", f.get("DOI")), ("URL", f.get("url")),
-                                     ("Tags", ", ".join(rec["tags"]))) if v]
+    head = [
+        _kind(rec["kind"]).capitalize()
+        + (f" in {venue}" if venue else "")
+        + (f" ({year})" if year else "")
+        + (f" by {who}" if who else "")
+        + "."
+    ]
+    head += [
+        f"{k}: {v}"
+        for k, v in (("DOI", f.get("DOI")), ("URL", f.get("url")), ("Tags", ", ".join(rec["tags"])))
+        if v
+    ]
     parts = ["\n".join(head)]
     if abstract := f.get("abstractNote"):
         parts.append(f"## Abstract\n{abstract}")
@@ -275,14 +299,19 @@ def item(rec: dict, parse) -> sources.Item:
         parts.append("## My highlights\n" + "\n".join(map(_mark, rec["marks"])))
     for path, _, size in rec["files"]:
         p = Path(path)
-        read = partial(importers._read, p.name, size, partial(p.open, "rb"),
-                       [importers.MAX_TOTAL])
+        read = partial(importers._read, p.name, size, partial(p.open, "rb"), [importers.MAX_TOTAL])
         got = next(more_sources._doc_items(p, [(p.name, size, 0.0, read)], (), parse), None)
         if isinstance(got, sources.Item):
             parts.append(f"## File: {p.name}\n{got.text}")
-    return sources.Item(title, _day(rec["added"]), "\n\n".join(parts),
-                        f"zotero://select/library/items/{rec['key']}", key=f"zotero {rec['key']}",
-                        who=who, summary=f.get("abstractNote", ""))
+    return sources.Item(
+        title,
+        _day(rec["added"]),
+        "\n\n".join(parts),
+        f"zotero://select/library/items/{rec['key']}",
+        key=f"zotero {rec['key']}",
+        who=who,
+        summary=f.get("abstractNote", ""),
+    )
 
 
 def source(path: Path | str | None = None, recs: list[dict] | None = None) -> sources.Source:

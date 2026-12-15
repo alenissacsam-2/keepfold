@@ -24,6 +24,7 @@ REAL_PROBE = status.keepfold_version
 
 class FakeReg:
     """The two PATH values winpath reads: HKCU\\Environment and the machine's, as (value, type)."""
+
     HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE = "HKCU", "HKLM"
     KEY_READ, KEY_SET_VALUE = 1, 2
     REG_SZ, REG_EXPAND_SZ = 1, 2
@@ -53,14 +54,18 @@ def setup(home, monkeypatch):
     other.parent.mkdir(parents=True)
     other.write_bytes(b"")
     found, real = {"keepfold": str(other)}, shutil.which
-    monkeypatch.setattr(shutil, "which", lambda cmd, *a, **k: found.get(cmd) if cmd == "keepfold"
-                        else real(cmd, *a, **k))
+    monkeypatch.setattr(
+        shutil,
+        "which",
+        lambda cmd, *a, **k: found.get(cmd) if cmd == "keepfold" else real(cmd, *a, **k),
+    )
     ver = ["0.3.9"]
     monkeypatch.setattr(status, "keepfold_version", lambda e: ver[0])
     monkeypatch.setattr(update, "current", lambda: "0.4.1")
-    reg = FakeReg(user=(f"C:\\Tools;{other.parent};{exe.parent};%USERPROFILE%\\x",
-                        FakeReg.REG_SZ),
-                  system=("C:\\Windows\\system32;C:\\Windows", FakeReg.REG_EXPAND_SZ))
+    reg = FakeReg(
+        user=(f"C:\\Tools;{other.parent};{exe.parent};%USERPROFILE%\\x", FakeReg.REG_SZ),
+        system=("C:\\Windows\\system32;C:\\Windows", FakeReg.REG_EXPAND_SZ),
+    )
     monkeypatch.setitem(sys.modules, "winreg", reg)
     monkeypatch.setattr(winpath, "in_system", REAL_IN_SYSTEM)
     sent = []
@@ -114,15 +119,19 @@ def test_fix_puts_keepfold_first_keeping_the_rest_and_the_type(setup, app, vault
     assert call(app, "POST", "/api/connect/path", {}, token=False)[0] == 401
     assert reg.values["HKCU"][0].startswith("C:\\Tools") and not sent
     code, js, *_ = call(app, "POST", "/api/connect/path", {})
-    assert code == 200 and js["say"] == ("Done. Quit Claude completely and open it again, so "
-                                         "its Keepfold tools use 0.4.1.")
-    assert reg.values["HKCU"] == (f"{exe.parent};C:\\Tools;{other.parent};%USERPROFILE%\\x",
-                                  FakeReg.REG_SZ)
+    assert code == 200 and js["say"] == (
+        "Done. Quit Claude completely and open it again, so its Keepfold tools use 0.4.1."
+    )
+    assert reg.values["HKCU"] == (
+        f"{exe.parent};C:\\Tools;{other.parent};%USERPROFILE%\\x",
+        FakeReg.REG_SZ,
+    )
     assert sent == [1] and os.environ["PATH"].startswith(f"{exe.parent};")
 
 
-@pytest.mark.skipif(sys.platform != "win32",
-                    reason="the Windows user PATH: folder names ignore case, \\ separators")
+@pytest.mark.skipif(
+    sys.platform != "win32", reason="the Windows user PATH: folder names ignore case, \\ separators"
+)
 def test_first_and_a_missing_user_path(monkeypatch):
     assert winpath.first("a;;B\\;c", "b") == "b;a;c"
     assert winpath.first("", "b") == "b"
@@ -136,6 +145,7 @@ def test_first_and_a_missing_user_path(monkeypatch):
 def test_the_version_probe_parses_and_fails_quietly(monkeypatch):
     def answer(out):
         return lambda *a, **k: subprocess.CompletedProcess(a, 0, out, "")
+
     monkeypatch.setattr(subprocess, "run", answer("keepfold 0.3.9\n"))
     assert REAL_PROBE("x") == "0.3.9"
     monkeypatch.setattr(subprocess, "run", answer("something else"))
@@ -143,5 +153,6 @@ def test_the_version_probe_parses_and_fails_quietly(monkeypatch):
 
     def boom(*a, **k):
         raise subprocess.TimeoutExpired("x", 5)
+
     monkeypatch.setattr(subprocess, "run", boom)
     assert REAL_PROBE("x") is None

@@ -13,15 +13,61 @@ from hypothesis import strategies as st
 
 from keepfold import lint
 
-WORDS = ["ab", "a", "bc", "i", "ı", "İ", "s", "ſ", "ss", "ß", "ẞ", "K", "k", "\u212a", "é", "É",
-         "σ", "Σ", "ς", "π", "ϖ", "µ", "μ", "θ", "ϑ", "क्ष", "कि", "മാ", "ⓐ", "Ⓐ", "x1", "9",
-         "a_b", "o'k", "a-b", "ǅ", "ǆ", "Ǆ", "ﬅ", "ﬆ", "ä", "ΐ", "ΐ", "ẛ", "ṡ"]
+WORDS = [
+    "ab",
+    "a",
+    "bc",
+    "i",
+    "ı",
+    "İ",
+    "s",
+    "ſ",
+    "ss",
+    "ß",
+    "ẞ",
+    "K",
+    "k",
+    "\u212a",
+    "é",
+    "É",
+    "σ",
+    "Σ",
+    "ς",
+    "π",
+    "ϖ",
+    "µ",
+    "μ",
+    "θ",
+    "ϑ",
+    "क्ष",
+    "कि",
+    "മാ",
+    "ⓐ",
+    "Ⓐ",
+    "x1",
+    "9",
+    "a_b",
+    "o'k",
+    "a-b",
+    "ǅ",
+    "ǆ",
+    "Ǆ",
+    "ﬅ",
+    "ﬆ",
+    "ä",
+    "ΐ",
+    "ΐ",
+    "ẛ",
+    "ṡ",
+]
 SEPS = [" ", "  ", ", ", "-", "\n", ". ", "'", "_", " [[x]] ", "\u00a0"]
 
 
 def _notes(titles):
-    return [SimpleNamespace(id=f"c{i}", kind="concept", fields={"title": t}, body="")
-            for i, t in enumerate(titles)]
+    return [
+        SimpleNamespace(id=f"c{i}", kind="concept", fields={"title": t}, body="")
+        for i, t in enumerate(titles)
+    ]
 
 
 def _old(rx, text):
@@ -33,8 +79,14 @@ def _new(scan, text):
 
 
 title = st.lists(st.sampled_from(WORDS), min_size=2, max_size=4).map(" ".join)
-piece = st.one_of(st.sampled_from(WORDS), st.sampled_from(SEPS), title,
-                  title.map(str.upper), title.map(str.title), title.map(str.swapcase))
+piece = st.one_of(
+    st.sampled_from(WORDS),
+    st.sampled_from(SEPS),
+    title,
+    title.map(str.upper),
+    title.map(str.title),
+    title.map(str.swapcase),
+)
 text = st.lists(piece, max_size=30).map("".join)
 
 
@@ -51,8 +103,10 @@ def test_scan_equals_findall(titles, texts):
 
 
 @settings(max_examples=200, deadline=None)
-@given(st.lists(st.from_regex(r"[a-zA-Z0-9' _-]{1,8}", fullmatch=True), min_size=2, max_size=8),
-       st.lists(st.from_regex(r"[a-zA-Z0-9' _.-]{0,80}", fullmatch=True), min_size=1, max_size=5))
+@given(
+    st.lists(st.from_regex(r"[a-zA-Z0-9' _-]{1,8}", fullmatch=True), min_size=2, max_size=8),
+    st.lists(st.from_regex(r"[a-zA-Z0-9' _.-]{0,80}", fullmatch=True), min_size=1, max_size=5),
+)
 def test_ascii_scan_equals_findall(words, texts):
     titles = [f"{a} {b}" for a, b in zip(words, words[1:], strict=False)]
     mention = lint._mention_re(_notes(titles), set())
@@ -66,11 +120,18 @@ def test_ascii_scan_equals_findall(words, texts):
 def test_prefix_titles_and_adjacent_mentions():
     mention = lint._mention_re(_notes(["big data", "big data lake", "data lake"]), set())
     scan = lint._mention_scanner(mention)
-    for t in ("Big Data Lake and big data. BIG DATA big data", "big data lakes data lake",
-              "big data  lake", "xbig data lake", "data lake data lake"):
+    for t in (
+        "Big Data Lake and big data. BIG DATA big data",
+        "big data lakes data lake",
+        "big data  lake",
+        "xbig data lake",
+        "data lake data lake",
+    ):
         assert _new(scan, t) == _old(mention[0], t)
-    assert _new(scan, "Big Data Lake, big data") == {"big data lake": "Big Data Lake",
-                                                    "big data": "big data"}
+    assert _new(scan, "Big Data Lake, big data") == {
+        "big data lake": "Big Data Lake",
+        "big data": "big data",
+    }
 
 
 def test_case_partners_fall_back_to_the_regex():
@@ -86,6 +147,7 @@ def test_unicode_facts_the_scanner_relies_on():
     in `re._casefix._EXTRA_CASES`, which the scanner sends to the regex)."""
     import _sre
     from re._casefix import _EXTRA_CASES as partners
+
     w = re.compile(r"\w")
     for i in range(0x110000):
         c = chr(i)

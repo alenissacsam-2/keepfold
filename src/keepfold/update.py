@@ -70,9 +70,14 @@ def _https_opener():
     """https through the system proxy (a corporate network allows nothing else, so this call is
     not pinned), no redirect; http, file, ftp and data have no handler, so urllib refuses them."""
     o = urllib.request.OpenerDirector()
-    for h in (urllib.request.ProxyHandler(), urllib.request.HTTPSHandler(), _NoRedirect(),
-              urllib.request.HTTPErrorProcessor(), urllib.request.HTTPDefaultErrorHandler(),
-              urllib.request.UnknownHandler()):
+    for h in (
+        urllib.request.ProxyHandler(),
+        urllib.request.HTTPSHandler(),
+        _NoRedirect(),
+        urllib.request.HTTPErrorProcessor(),
+        urllib.request.HTTPDefaultErrorHandler(),
+        urllib.request.UnknownHandler(),
+    ):
         o.add_handler(h)
     return o.open
 
@@ -103,15 +108,17 @@ def install_dir(exe: str | None = None) -> Path | None:
 
 
 def mode() -> str:
-    """"app" for the frozen Mac or Linux app, "installer" for KeepfoldSetup.exe, else "dev"."""
-    if getattr(sys, "frozen", False) and (sys.platform == "darwin"
-                                          or sys.platform.startswith("linux")):
+    """ "app" for the frozen Mac or Linux app, "installer" for KeepfoldSetup.exe, else "dev"."""
+    if getattr(sys, "frozen", False) and (
+        sys.platform == "darwin" or sys.platform.startswith("linux")
+    ):
         return "app"
     return "installer" if install_dir() else "dev"
 
 
-def asset_name(version: tuple[int, ...], platform: str | None = None,
-               machine: str | None = None) -> str | None:
+def asset_name(
+    version: tuple[int, ...], platform: str | None = None, machine: str | None = None
+) -> str | None:
     """This computer's file in a release (each beside its .sha256), or None (none is built)."""
     platform, machine = platform or sys.platform, machine or _platform.machine()
     v = ".".join(map(str, version))
@@ -127,14 +134,17 @@ def asset_name(version: tuple[int, ...], platform: str | None = None,
 def tool_source() -> Path | None:
     """The local folder a non-editable `uv tool install <folder>` built this copy from (read
     from the tool's uv-receipt.toml), else None."""
-    receipt = next((d / "uv-receipt.toml" for d in HERE.parents
-                    if (d / "uv-receipt.toml").is_file()), None)
+    receipt = next(
+        (d / "uv-receipt.toml" for d in HERE.parents if (d / "uv-receipt.toml").is_file()), None
+    )
     try:
         reqs = tomllib.loads(receipt.read_text(encoding="utf-8"))["tool"]["requirements"]
-    except (AttributeError, OSError, ValueError, KeyError, TypeError):  # no or odd receipt
+    except AttributeError, OSError, ValueError, KeyError, TypeError:  # no or odd receipt
         return None
-    src = next((r.get("directory") for r in reqs
-                if isinstance(r, dict) and r.get("name") == "keepfold"), None)
+    src = next(
+        (r.get("directory") for r in reqs if isinstance(r, dict) and r.get("name") == "keepfold"),
+        None,
+    )
     return Path(src) if isinstance(src, str) else None
 
 
@@ -155,28 +165,35 @@ def _get(url: str, opener, accept: str):
 
 def latest(opener=None, api: str = API) -> dict:
     try:
-        with _get(f"{api}/repos/{REPO}/releases/latest", opener,
-                  "application/vnd.github+json") as r:
+        with _get(
+            f"{api}/repos/{REPO}/releases/latest", opener, "application/vnd.github+json"
+        ) as r:
             data = json.loads(r.read(2**20))
     except HTTPError as e:
         if e.code in (403, 429):  # 60 API calls an hour per address: a campus network runs out
             return _latest_from_page(opener, (e.headers or {}).get("X-RateLimit-Reset"))
         if e.code == 404:
-            raise UpdateError("GitHub found no Keepfold release just now (the project page may be "
-                              "unavailable for a while). Try again later.") from None
+            raise UpdateError(
+                "GitHub found no Keepfold release just now (the project page may be "
+                "unavailable for a while). Try again later."
+            ) from None
         raise UpdateError(f"GitHub answered {e.code}. Try again later.") from None
     except (URLError, OSError) as e:
-        raise UpdateError("Could not reach GitHub. Check your internet connection and try "
-                          f"again ({getattr(e, 'reason', e)}).") from None
+        raise UpdateError(
+            "Could not reach GitHub. Check your internet connection and try "
+            f"again ({getattr(e, 'reason', e)})."
+        ) from None
     except ValueError:
-        raise UpdateError("GitHub sent an answer Keepfold could not read. Try again later.") \
-            from None
+        raise UpdateError(
+            "GitHub sent an answer Keepfold could not read. Try again later."
+        ) from None
     if not isinstance(data, dict):
         raise UpdateError("GitHub sent an answer Keepfold could not read. Try again later.")
     tag = data.get("tag_name")
     if data.get("prerelease") or data.get("draft"):
-        raise UpdateError(f"The newest release ({tag}) is a pre-release; Keepfold only updates "
-                          "to full releases.")
+        raise UpdateError(
+            f"The newest release ({tag}) is a pre-release; Keepfold only updates to full releases."
+        )
     ver = parse_version(tag)
     notes = f"https://github.com/{REPO}/releases/tag/{tag}"  # built, never taken from the answer
     assets = {a.get("name"): a for a in data.get("assets") or [] if isinstance(a, dict)}
@@ -184,20 +201,35 @@ def latest(opener=None, api: str = API) -> dict:
     exe, sha = (assets.get(name), assets.get(name + ".sha256")) if name else (None, None)
     if not exe or not sha:
         if sys.platform == "win32":
-            raise UpdateError(f"Keepfold {tag} has no {EXE} with its .sha256 on GitHub, so it "
-                              f"cannot be installed from here. See {notes}")
+            raise UpdateError(
+                f"Keepfold {tag} has no {EXE} with its .sha256 on GitHub, so it "
+                f"cannot be installed from here. See {notes}"
+            )
         # Mac/Linux: CI attaches this computer's file 20-30 minutes after the release (the app
         # waits for it); a dev install updates with uv and needs none
-        return {"tag": tag, "version": ver, "notes_url": notes, "exe_url": None, "sha_url": None,
-                "exe_size": 0, **({"waiting": True} if mode() == "app" else {})}
+        return {
+            "tag": tag,
+            "version": ver,
+            "notes_url": notes,
+            "exe_url": None,
+            "sha_url": None,
+            "exe_size": 0,
+            **({"waiting": True} if mode() == "app" else {}),
+        }
     want = f"{DOWNLOADS}{tag}/{name}"  # exactly this release's files, no `..` tricks
     links = (exe.get("browser_download_url"), sha.get("browser_download_url"))
     if links != (want, want + ".sha256"):
-        raise UpdateError(f"Keepfold {tag}'s download links are not this release's files; stopped. "
-                          f"See {notes}")
-    return {"tag": tag, "version": ver, "notes_url": notes,
-            "exe_url": want, "sha_url": want + ".sha256",
-            "exe_size": int(exe.get("size") or 0)}
+        raise UpdateError(
+            f"Keepfold {tag}'s download links are not this release's files; stopped. See {notes}"
+        )
+    return {
+        "tag": tag,
+        "version": ver,
+        "notes_url": notes,
+        "exe_url": want,
+        "sha_url": want + ".sha256",
+        "exe_size": int(exe.get("size") or 0),
+    }
 
 
 def _latest_from_page(opener, reset=None) -> dict:
@@ -207,19 +239,21 @@ def _latest_from_page(opener, reset=None) -> dict:
     page = f"https://github.com/{REPO}/releases/latest"
     try:  # X-RateLimit-Reset: when the API takes this network again (epoch seconds)
         when = "after " + datetime.fromtimestamp(int(reset)).strftime("%H:%M")
-    except (TypeError, ValueError, OverflowError, OSError):
+    except TypeError, ValueError, OverflowError, OSError:
         when = "in an hour"
     what = EXE if sys.platform == "win32" else "the new version"
-    limited = UpdateError("GitHub is refusing update checks from this network for now (it "
-                          "limits how often one network may ask, and a VPN or a campus network "
-                          f"is shared by many). Try again {when}, or download {what} "
-                          f"from the release page: {page}")
+    limited = UpdateError(
+        "GitHub is refusing update checks from this network for now (it "
+        "limits how often one network may ask, and a VPN or a campus network "
+        f"is shared by many). Try again {when}, or download {what} "
+        f"from the release page: {page}"
+    )
     try:
         with _get(page, opener, "text/html"):
             raise limited  # no redirect: no release to go to
     except HTTPError as e:
         loc = urljoin(page, e.headers.get("Location") or "") if e.code in _REDIRECTS else ""
-    except (URLError, OSError):
+    except URLError, OSError:
         raise limited from None
     m = re.fullmatch(rf"https://github\.com/{re.escape(REPO)}/releases/tag/([^/?#]+)", loc)
     if not m:
@@ -228,8 +262,14 @@ def _latest_from_page(opener, reset=None) -> dict:
     ver = parse_version(tag)
     name = asset_name(ver)  # this computer's file; None where none is built
     want = f"{DOWNLOADS}{tag}/{name}" if name else None
-    return {"tag": tag, "version": ver, "exe_url": want, "sha_url": want and want + ".sha256",
-            "notes_url": f"https://github.com/{REPO}/releases/tag/{tag}", "exe_size": 0}
+    return {
+        "tag": tag,
+        "version": ver,
+        "exe_url": want,
+        "sha_url": want and want + ".sha256",
+        "notes_url": f"https://github.com/{REPO}/releases/tag/{tag}",
+        "exe_size": 0,
+    }
 
 
 def dest_dir(info: dict) -> Path:
@@ -245,21 +285,24 @@ def _fetch(url: str, opener):
             return _get(url, opener, "application/octet-stream")
         except HTTPError as e:
             if e.code not in _REDIRECTS:
-                raise UpdateError(f"GitHub answered {e.code} for {url}. Try again later.") \
-                    from None
+                raise UpdateError(f"GitHub answered {e.code} for {url}. Try again later.") from None
             url = urljoin(url, e.headers.get("Location") or "")
             p = urlsplit(url)
             if p.scheme != "https" or (p.hostname or "") not in _CDN:
-                raise UpdateError(f"The download was sent to {p.hostname or url}, which is not "
-                                  "GitHub; stopped.") from None
+                raise UpdateError(
+                    f"The download was sent to {p.hostname or url}, which is not GitHub; stopped."
+                ) from None
         except (URLError, OSError) as e:
-            raise UpdateError("The download stopped. Check your internet connection and try "
-                              f"again ({getattr(e, 'reason', e)}).") from None
+            raise UpdateError(
+                "The download stopped. Check your internet connection and try "
+                f"again ({getattr(e, 'reason', e)})."
+            ) from None
     raise UpdateError("The download was redirected too many times; stopped.")
 
 
-def download(info: dict, dest: Path, on_progress=None, cancel=None, opener=None,
-             cap: int | None = None) -> Path | None:
+def download(
+    info: dict, dest: Path, on_progress=None, cancel=None, opener=None, cap: int | None = None
+) -> Path | None:
     """`dest`/KeepfoldSetup.exe (or the file `exe_url` names), checked against the release's
     .sha256 and at most `cap` bytes (MAX_BYTES); None when `cancel` (an Event) is set. A partial
     or mismatched file is deleted."""
@@ -289,8 +332,7 @@ def download(info: dict, dest: Path, on_progress=None, cancel=None, opener=None,
                     break
                 got += len(chunk)
                 if got > cap:
-                    raise UpdateError(f"The update is larger than {cap // 2**20} MB; "
-                                      "stopped.")
+                    raise UpdateError(f"The update is larger than {cap // 2**20} MB; stopped.")
                 h.update(chunk)
                 f.write(chunk)
                 if on_progress and got >> 20 != said:  # once per MB
@@ -304,20 +346,24 @@ def download(info: dict, dest: Path, on_progress=None, cancel=None, opener=None,
         return None
     if h.hexdigest() != want:
         part.unlink(missing_ok=True)
-        raise UpdateError("The download does not match the release's checksum, so it was "
-                          "deleted. Try again later.")
+        raise UpdateError(
+            "The download does not match the release's checksum, so it was "
+            "deleted. Try again later."
+        )
     os.replace(part, out)
     # what `prepared` (Windows) or `install` (Mac, Linux) checks before using it
     (dest / (name + ".sha256")).write_text(want, encoding="ascii")
     return out
 
 
-def download_asset(info: dict, dest_dir: Path, on_progress=None, cancel=None,
-                   opener=None) -> Path | None:
+def download_asset(
+    info: dict, dest_dir: Path, on_progress=None, cancel=None, opener=None
+) -> Path | None:
     """This computer's update file (the Mac zip, the Linux tarball), fetched and checked as
     `download` fetches the installer, under this OS's size cap."""
-    return download(info, dest_dir, on_progress, cancel, opener,
-                    MAX_BYTES_BY_OS.get(sys.platform, MAX_BYTES))
+    return download(
+        info, dest_dir, on_progress, cancel, opener, MAX_BYTES_BY_OS.get(sys.platform, MAX_BYTES)
+    )
 
 
 def verify(path: Path, sha: str) -> None:
@@ -328,8 +374,10 @@ def verify(path: Path, sha: str) -> None:
     except OSError:
         ok = False
     if not ok:
-        raise UpdateError("The update does not match the release's checksum; nothing was "
-                          "changed. Try again later.")
+        raise UpdateError(
+            "The update does not match the release's checksum; nothing was "
+            "changed. Try again later."
+        )
 
 
 def _sha256(p: Path) -> str:
@@ -347,14 +395,17 @@ def prepared() -> Path | None:
     best: tuple | None = None
     try:
         cur = parse_version(current())
-    except (UpdateError, ValueError):
+    except UpdateError, ValueError:
         return None
     for d in (Path.home() / ".keepfold" / "tmp").glob("update-*"):
         try:
             v = parse_version(d.name.removeprefix("update-"))
-            ok = newer(v, cur) and (best is None or newer(v, best[0])) and \
-                _sha256(d / EXE) == (d / SHA).read_text(encoding="ascii").strip().lower()
-        except (UpdateError, OSError, UnicodeDecodeError):
+            ok = (
+                newer(v, cur)
+                and (best is None or newer(v, best[0]))
+                and _sha256(d / EXE) == (d / SHA).read_text(encoding="ascii").strip().lower()
+            )
+        except UpdateError, OSError, UnicodeDecodeError:
             continue
         if ok:
             best = (v, d)
@@ -366,12 +417,17 @@ def launch(exe: Path, app_pid: int, install: Path | None = None) -> None:
     args = [str(exe), "--update", "--wait-pid", str(app_pid)]
     if install is not None:
         args += ["--dir", str(install)]
-    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | \
-        getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(
+        subprocess, "CREATE_NEW_PROCESS_GROUP", 0
+    )
     # PyInstaller's temp-folder variables must not reach the new installer (as child_env does);
     # the system proxy does, for its uv (which reads only HTTPS_PROXY)
-    subprocess.Popen(args, creationflags=flags, close_fds=True,
-                     env={**proxy_env(), "PYINSTALLER_RESET_ENVIRONMENT": "1"})
+    subprocess.Popen(
+        args,
+        creationflags=flags,
+        close_fds=True,
+        env={**proxy_env(), "PYINSTALLER_RESET_ENVIRONMENT": "1"},
+    )
 
 
 STAMP = "previous.json"
@@ -401,10 +457,13 @@ def keep_previous(install: Path | None, backup: Path | None) -> None:
         exe = d / EXE
         d.mkdir(parents=True, exist_ok=True)
         _put(exe, lambda t: shutil.copy2(install / EXE, t))
-        stamp = {"version": current(), "sha256": _sha256(exe), "backup": str(backup) if backup
-                 else None}
+        stamp = {
+            "version": current(),
+            "sha256": _sha256(exe),
+            "backup": str(backup) if backup else None,
+        }
         _put(d / STAMP, lambda t: t.write_text(json.dumps(stamp), encoding="utf-8"))
-    except (OSError, TypeError):  # TypeError: no install folder (a dev install)
+    except OSError, TypeError:  # TypeError: no install folder (a dev install)
         (d / STAMP).unlink(missing_ok=True)
 
 
@@ -414,7 +473,7 @@ def previous() -> str | None:
     try:
         v = json.loads((previous_dir() / STAMP).read_text(encoding="utf-8"))["version"]
         return v if isinstance(v, str) and (previous_dir() / EXE).is_file() else None
-    except (OSError, ValueError, KeyError, TypeError):
+    except OSError, ValueError, KeyError, TypeError:
         return None
 
 
@@ -426,24 +485,32 @@ def go_back(app_pid: int | None = None) -> dict:
     try:
         stamp = json.loads((previous_dir() / STAMP).read_text(encoding="utf-8"))
         ok = _sha256(exe) == stamp["sha256"]
-    except (OSError, ValueError, KeyError, TypeError):
+    except OSError, ValueError, KeyError, TypeError:
         ok = False
     if not ok:
-        raise UpdateError("No earlier version of Keepfold is kept on this computer (or its copy "
-                          "is damaged); nothing was changed.")
+        raise UpdateError(
+            "No earlier version of Keepfold is kept on this computer (or its copy "
+            "is damaged); nothing was changed."
+        )
     launch(exe, app_pid or os.getpid(), install_dir())
     bk = stamp.get("backup")
-    note = ("Notes changed by the newer version open read-only until you restore the backup made "
-            f"before the update: {bk}." if bk else "No backup was made before the update. Notes "
-            "changed by the newer version open read-only until you restore an older backup.")
+    note = (
+        "Notes changed by the newer version open read-only until you restore the backup made "
+        f"before the update: {bk}."
+        if bk
+        else "No backup was made before the update. Notes "
+        "changed by the newer version open read-only until you restore an older backup."
+    )
     return {"launched": True, "version": stamp.get("version"), "backup": bk, "note": note}
 
 
 # ---- Mac and Linux: Update now swaps in the new version (port DESIGN.md 5.1, 5.2) ------------
 
 LAUNCHER = Path("/usr/bin/keepfold-app")  # the .deb's: runs the newest copy (tests replace this)
-_BUSY = ("Keepfold is in use by {n} program{s} (the Keepfold connection of AI apps such as "
-         "Claude, or the browsing receiver). Nothing is closed until you choose.")
+_BUSY = (
+    "Keepfold is in use by {n} program{s} (the Keepfold connection of AI apps such as "
+    "Claude, or the browsing receiver). Nothing is closed until you choose."
+)
 
 
 def can_replace() -> bool:
@@ -452,6 +519,7 @@ def can_replace() -> bool:
     if sys.platform != "darwin":
         return LAUNCHER.is_file()
     from keepfold.app import bundle
+
     app = bundle.app_path()
     return app is not None and _writable(app.parent) and _writable(app)
 
@@ -464,11 +532,10 @@ def install(archive: Path, info: dict, close=()) -> dict:
     newer than this one."""
     v = ".".join(map(str, info["version"]))
     if not newer(info["version"], parse_version(current())):
-        raise UpdateError(f"Keepfold {v} is not newer than this copy ({current()}); not "
-                          "installed.")
+        raise UpdateError(f"Keepfold {v} is not newer than this copy ({current()}); not installed.")
     try:
         sha = archive.with_name(archive.name + ".sha256").read_text(encoding="ascii")
-    except (OSError, UnicodeDecodeError):
+    except OSError, UnicodeDecodeError:
         sha = ""
     verify(archive, sha)
     if sys.platform == "darwin":
@@ -480,6 +547,7 @@ def _install_mac(archive: Path, info: dict, close: set[int]) -> dict:
     """DESIGN.md 5.1: unpack beside the app (the same volume), check the signature, wait for the
     Programs in use consent, swap the two in one step, keep the old copy for going back."""
     from keepfold.app import bundle
+
     app = bundle.app_path()
     if app is None:
         raise UpdateError("Only the Mac app can update itself.")
@@ -493,8 +561,9 @@ def _install_mac(archive: Path, info: dict, close: set[int]) -> dict:
             raise UpdateError(f"Could not unpack the update ({out.strip()}); {unchanged}")
         ok, out = _run(["codesign", "--verify", "--deep", "--strict", str(new)])
         if not ok:
-            raise UpdateError(f"The new version's signature does not check out ({out}); "
-                              f"{unchanged}")
+            raise UpdateError(
+                f"The new version's signature does not check out ({out}); {unchanged}"
+            )
         busy = _in_use(app)
         if busy and {pid for pid, _ in busy} <= close:  # the user agreed to end exactly these
             _end([pid for pid, _ in busy])
@@ -534,12 +603,12 @@ def _install_linux(archive: Path, v: str) -> dict:
             with tarfile.open(archive) as t:  # one top folder, <v>/ (packaging/linux/build.sh)
                 t.extractall(stage, filter="data")  # nothing outside the folder, no devices
             if not (stage / v / "keepfold-app").is_file():
-                raise UpdateError(f"The download does not hold Keepfold {v}; nothing was "
-                                  "changed.")
+                raise UpdateError(f"The download does not hold Keepfold {v}; nothing was changed.")
             os.replace(stage / v, target)
         except (OSError, tarfile.TarError) as e:
-            raise UpdateError(f"Could not unpack Keepfold {v} ({e}); nothing was changed.") \
-                from None
+            raise UpdateError(
+                f"Could not unpack Keepfold {v} ({e}); nothing was changed."
+            ) from None
         finally:
             shutil.rmtree(stage, ignore_errors=True)
     _prune(root)
@@ -565,19 +634,33 @@ def _in_use(app: Path) -> list[tuple[int, str]]:
     """Keepfold programs running from inside `app`, never this app itself. An AI app may start
     one through the ~/.local/bin/keepfold link, so each path is also resolved."""
     roots = tuple({os.path.join(str(app), ""), os.path.join(os.path.realpath(app), "")})
-    return [(pid, path) for pid, path in _ps() if pid != os.getpid() and (
-        path.startswith(roots) or (os.path.isabs(path)
-                                   and os.path.realpath(path).startswith(roots)))]
+    return [
+        (pid, path)
+        for pid, path in _ps()
+        if pid != os.getpid()
+        and (
+            path.startswith(roots)
+            or (os.path.isabs(path) and os.path.realpath(path).startswith(roots))
+        )
+    ]
 
 
 # The OS calls below are replaced in tests: no real ditto, codesign, ps, process, /proc or open.
 
+
 def _run(args: list[str], timeout: float = 300) -> tuple[bool, str]:
     """(ok, output): stdout when it succeeded, else the error text, trimmed."""
     try:
-        r = subprocess.run(args, capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", stdin=subprocess.DEVNULL, timeout=timeout,
-                           creationflags=NO_WINDOW)
+        r = subprocess.run(
+            args,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            stdin=subprocess.DEVNULL,
+            timeout=timeout,
+            creationflags=NO_WINDOW,
+        )
     except (OSError, subprocess.SubprocessError) as e:
         return False, str(e)
     if r.returncode == 0:
@@ -623,6 +706,7 @@ def _alive(pid: int) -> bool:
 def _exchange(a: Path, b: Path) -> None:
     """Swap two folders in one step: macOS's renamex_np with RENAME_SWAP (APFS)."""
     import ctypes
+
     libc = ctypes.CDLL(None, use_errno=True)
     if libc.renamex_np(os.fsencode(a), os.fsencode(b), 0x2) != 0:  # 0x2: RENAME_SWAP
         err = ctypes.get_errno()
@@ -645,14 +729,26 @@ def _proc_exes() -> list[str]:
 def _relaunch(cmd: list[str], pid: int) -> None:
     """Run `cmd` once process `pid` (this app) has ended: while it runs, its local server would
     answer the new copy's start and only show this window."""
-    subprocess.Popen(["/bin/sh", "-c", 'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; '
-                      'shift; exec "$@"', "sh", str(pid), *cmd],
-                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, start_new_session=True, creationflags=NO_WINDOW,
-                     env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})
+    subprocess.Popen(
+        [
+            "/bin/sh",
+            "-c",
+            'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; shift; exec "$@"',
+            "sh",
+            str(pid),
+            *cmd,
+        ],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+        creationflags=NO_WINDOW,
+        env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"},
+    )
 
 
 # ---- Uninstall Keepfold… in Settings (port Task 25): after cli.uninstall_steps ----
+
 
 def remove_app(say) -> dict:
     """Remove the Mac or Linux app itself, only on the user's confirmed click: the Mac .app to
@@ -661,22 +757,29 @@ def remove_app(say) -> dict:
     when it was removed."""
     if sys.platform == "darwin":
         from keepfold.app import bundle
+
         app = bundle.app_path()
         try:
             if app is None:
                 raise OSError("this is not the Keepfold app")
             _trash(app)
         except Exception as e:  # pyobjc missing or refused: the user can still drag it
-            return {"removed": False, "note": f"Could not move Keepfold to the Trash ({e}). "
-                    "Quit Keepfold, then drag it from Applications to the Trash."}
+            return {
+                "removed": False,
+                "note": f"Could not move Keepfold to the Trash ({e}). "
+                "Quit Keepfold, then drag it from Applications to the Trash.",
+            }
         say(f"moved {app} to the Trash")
         return {"removed": True}
     say("asking for your password to remove the keepfold package")
     ok, out = _apt_remove()
     if not ok:
-        return {"removed": False, "note": "Keepfold was not removed: the password prompt was "
-                f"cancelled or apt-get failed ({out or 'no details'}). Remove it in a terminal: "
-                "sudo apt remove keepfold"}
+        return {
+            "removed": False,
+            "note": "Keepfold was not removed: the password prompt was "
+            f"cancelled or apt-get failed ({out or 'no details'}). Remove it in a terminal: "
+            "sudo apt remove keepfold",
+        }
     say("removed the keepfold package")
     # last, just before the quit: this app may run from one of these copies
     copies = Path.home() / ".local" / "share" / "keepfold" / "app"  # Update now's (_install_linux)
@@ -688,8 +791,10 @@ def remove_app(say) -> dict:
 def _trash(path: Path) -> None:  # tests replace this
     """Move `path` to the Trash through NSFileManager, so Finder's Put Back works."""
     from Foundation import NSURL, NSFileManager  # pyobjc, the Mac app only
+
     ok, _, err = NSFileManager.defaultManager().trashItemAtURL_resultingItemURL_error_(
-        NSURL.fileURLWithPath_(str(path)), None, None)
+        NSURL.fileURLWithPath_(str(path)), None, None
+    )
     if not ok:
         raise OSError(str(err))
 
@@ -697,9 +802,16 @@ def _trash(path: Path) -> None:  # tests replace this
 def _apt_remove() -> tuple[bool, str]:  # tests replace this
     """`pkexec apt-get remove -y keepfold`: polkit asks for the password; (ok, output)."""
     try:
-        r = subprocess.run(["pkexec", "apt-get", "remove", "-y", "keepfold"],
-                           capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           stdin=subprocess.DEVNULL, timeout=900, creationflags=NO_WINDOW)
+        r = subprocess.run(
+            ["pkexec", "apt-get", "remove", "-y", "keepfold"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            stdin=subprocess.DEVNULL,
+            timeout=900,
+            creationflags=NO_WINDOW,
+        )
     except (OSError, subprocess.SubprocessError) as e:
         return False, str(e)
     return r.returncode == 0, (r.stdout + r.stderr).strip()[-500:]

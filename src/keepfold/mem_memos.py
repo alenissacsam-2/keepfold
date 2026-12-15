@@ -38,10 +38,29 @@ _TOOLS = frozenset({"toolschemamemory", "tooltrajectorymemory"})
 _HEAVY = ("parametric", "activation", "kvcache", "kv_cache", "lora", "para_mem", "act_mem")
 _PAGES = frozenset({"outermemory", "rawfilememory"})
 _LINKS = {"PARENT": "parent", "RELATE_TO": "relate_to"}
-_DROP = frozenset({"embedding", "confidence", "history", "sources", "key", "tags", "memory_type",
-                   "status", "created_at", "updated_at", "user_id", "session_id", "mem_cube_id",
-                   "preference", "evolve_to", "covered_history", "file_ids",
-                   "knowledge_material_ids", "visibility"})
+_DROP = frozenset(
+    {
+        "embedding",
+        "confidence",
+        "history",
+        "sources",
+        "key",
+        "tags",
+        "memory_type",
+        "status",
+        "created_at",
+        "updated_at",
+        "user_id",
+        "session_id",
+        "mem_cube_id",
+        "preference",
+        "evolve_to",
+        "covered_history",
+        "file_ids",
+        "knowledge_material_ids",
+        "visibility",
+    }
+)
 
 
 def _no_constant(name: str) -> Any:
@@ -67,8 +86,13 @@ def _prov(meta: dict[str, Any]) -> str:
     return ("memos sources: " + "; ".join(bits))[:1000] if bits else ""
 
 
-def _unit(node: dict[str, Any], pos: int, links: dict[str, list[dict[str, str]]],
-          merged: set[str], rep: memrec.Report) -> list[tuple[int, Any]]:
+def _unit(
+    node: dict[str, Any],
+    pos: int,
+    links: dict[str, list[dict[str, str]]],
+    merged: set[str],
+    rep: memrec.Report,
+) -> list[tuple[int, Any]]:
     meta = node.get("metadata") if isinstance(node.get("metadata"), dict) else {}
     for d in (node, meta):
         for k in d:
@@ -106,22 +130,42 @@ def _unit(node: dict[str, Any], pos: int, links: dict[str, list[dict[str, str]]]
         rstatus = "held"
     if nid in merged:
         rstatus = "past"
-    tags = [t for t in meta.get("tags", []) if isinstance(t, str)] \
-        if isinstance(meta.get("tags"), list) else []
-    scope = {k: v for k, f in (("user", "user_id"), ("session", "session_id"),
-                               ("namespace", "mem_cube_id")) if (v := _s(meta.get(f)))}
-    base: dict[str, Any] = {"kind": kind, "source_tool": TOOL, "scope": scope, "tags": tags,
-                            "kind_hint": hint, "origin": "ai", "title": _s(meta.get("key")),
-                            "tier_hint": tier}
+    tags = (
+        [t for t in meta.get("tags", []) if isinstance(t, str)]
+        if isinstance(meta.get("tags"), list)
+        else []
+    )
+    scope = {
+        k: v
+        for k, f in (("user", "user_id"), ("session", "session_id"), ("namespace", "mem_cube_id"))
+        if (v := _s(meta.get(f)))
+    }
+    base: dict[str, Any] = {
+        "kind": kind,
+        "source_tool": TOOL,
+        "scope": scope,
+        "tags": tags,
+        "kind_hint": hint,
+        "origin": "ai",
+        "title": _s(meta.get("key")),
+        "tier_hint": tier,
+    }
     out: list[tuple[int, Any]] = []
-    hist = [h for h in meta["history"] if isinstance(h, dict)
-            and isinstance(h.get("memory"), str)] \
-        if isinstance(meta.get("history"), list) else []
+    hist = (
+        [h for h in meta["history"] if isinstance(h, dict) and isinstance(h.get("memory"), str)]
+        if isinstance(meta.get("history"), list)
+        else []
+    )
     for i, h in enumerate(hist):
         nxt = hist[i + 1].get("created_at") if i + 1 < len(hist) else meta.get("updated_at")
-        rec = dict(base, source_id=f"{nid}@v{_s(h.get('version')) or i + 1}", text=h["memory"],
-                   status="past", kind="claim" if kind == "page" else kind,
-                   note="memos history version")
+        rec = dict(
+            base,
+            source_id=f"{nid}@v{_s(h.get('version')) or i + 1}",
+            text=h["memory"],
+            status="past",
+            kind="claim" if kind == "page" else kind,
+            note="memos history version",
+        )
         if nxt is not None:
             rec["valid_to"] = nxt
         if nid:
@@ -141,8 +185,11 @@ def _unit(node: dict[str, Any], pos: int, links: dict[str, list[dict[str, str]]]
         extra["updated_at"] = meta["updated_at"]
     for k, v in meta.items():
         name = k.strip() if isinstance(k, str) else ""
-        if name and name.lower() not in memrec.FORBIDDEN | _DROP \
-                and isinstance(v, str | int | float | bool):
+        if (
+            name
+            and name.lower() not in memrec.FORBIDDEN | _DROP
+            and isinstance(v, str | int | float | bool)
+        ):
             extra[f"meta.{name}"] = v
     if extra:
         rec["extra"] = extra
@@ -180,8 +227,11 @@ def _graph(obj: Any, base: int, rep: memrec.Report) -> list[tuple[int, Any]]:
             elif t in _LINKS and len(links.get(a, [])) < memrec.MAX_LINKS:
                 links.setdefault(a, []).append({"id": b, "rel": _LINKS[t]})
     for i, n in enumerate(nodes, 1):
-        items.extend(_unit(n, base + i, links, merged, rep) if isinstance(n, dict)
-                     else [(base + i, "not an object")])
+        items.extend(
+            _unit(n, base + i, links, merged, rep)
+            if isinstance(n, dict)
+            else [(base + i, "not an object")]
+        )
     return items
 
 
@@ -189,8 +239,11 @@ def _scan(path: str | Path, rep: memrec.Report) -> list[tuple[int, Any]]:
     p = Path(path)
     files = [p]
     if p.is_dir():
-        files = sorted(f for f in p.iterdir() if f.suffix.lower() == ".json"
-                       and f.is_file() and not f.is_symlink())[:MAX_FILES]
+        files = sorted(
+            f
+            for f in p.iterdir()
+            if f.suffix.lower() == ".json" and f.is_file() and not f.is_symlink()
+        )[:MAX_FILES]
     else:
         p.stat()  # a missing path raises OSError
     items: list[tuple[int, Any]] = []
@@ -208,12 +261,13 @@ def _scan(path: str | Path, rep: memrec.Report) -> list[tuple[int, Any]]:
             items.append((len(items) + 1, "unreadable"))
             continue
         try:
-            obj = json.loads(data.removeprefix(b"\xef\xbb\xbf").decode("utf-8"),
-                             parse_constant=_no_constant)
+            obj = json.loads(
+                data.removeprefix(b"\xef\xbb\xbf").decode("utf-8"), parse_constant=_no_constant
+            )
         except UnicodeDecodeError:
             items.append((len(items) + 1, "not utf-8"))
             continue
-        except (ValueError, RecursionError):
+        except ValueError, RecursionError:
             items.append((len(items) + 1, "bad json"))
             continue
         items.extend(_graph(obj, len(items), rep))
@@ -232,5 +286,6 @@ def manifest(path: str | Path) -> dict[str, Any]:
     for rec in memrec.from_items(_scan(path, rep), rep):
         counts[rec.kind] += 1
         counts["history_rows"] += rec.note == "memos history version"
-    return memrec.Manifest(source_tool=TOOL, adapter_version=ADAPTER_VERSION,
-                           counts=counts).to_dict()
+    return memrec.Manifest(
+        source_tool=TOOL, adapter_version=ADAPTER_VERSION, counts=counts
+    ).to_dict()

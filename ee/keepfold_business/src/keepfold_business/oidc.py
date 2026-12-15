@@ -68,11 +68,17 @@ def providers(cfg: TeamConfig) -> list[Provider]:
     for i, p in enumerate(cfg.oidc):
         if not isinstance(p, dict) or not p.get("issuer") or not p.get("client_id"):
             continue
-        out.append(Provider(
-            str(p.get("id") or i), str(p["issuer"]), str(p["client_id"]),
-            str(p.get("name") or p["issuer"]), str(p.get("client_secret_file") or ""),
-            tuple(str(d).lower() for d in p.get("domains") or ()),
-            str(p.get("groups_claim") or "")))
+        out.append(
+            Provider(
+                str(p.get("id") or i),
+                str(p["issuer"]),
+                str(p["client_id"]),
+                str(p.get("name") or p["issuer"]),
+                str(p.get("client_secret_file") or ""),
+                tuple(str(d).lower() for d in p.get("domains") or ()),
+                str(p.get("groups_claim") or ""),
+            )
+        )
     return out
 
 
@@ -127,17 +133,30 @@ def _keys(uri: str, cfg: TeamConfig, refresh: bool) -> dict:
 def _pick(jwks: dict, kid: str | None, alg: str):
     try:
         found = jwt.PyJWKSet.from_dict(jwks).keys
-    except (jwt.PyJWKSetError, jwt.InvalidKeyError, TypeError, ValueError):
+    except jwt.PyJWKSetError, jwt.InvalidKeyError, TypeError, ValueError:
         return None
-    fits = [k for k in found if k.key_type == KTY[alg[0]]
-            and (k.public_key_use in (None, "sig")) and (kid is None or k.key_id == kid)]
+    fits = [
+        k
+        for k in found
+        if k.key_type == KTY[alg[0]]
+        and (k.public_key_use in (None, "sig"))
+        and (kid is None or k.key_id == kid)
+    ]
     if kid is None and len(fits) != 1:
         return None
     return fits[0] if fits else None
 
 
-def check_id_token(token: str, *, issuer: str, client_id: str, nonce: str, jwks_uri: str,
-                   cfg: TeamConfig, now: float | None = None) -> dict:
+def check_id_token(
+    token: str,
+    *,
+    issuer: str,
+    client_id: str,
+    nonce: str,
+    jwks_uri: str,
+    cfg: TeamConfig,
+    now: float | None = None,
+) -> dict:
     """The claims of a valid id_token; OidcError otherwise. Checks the signature with an allowed
     asymmetric algorithm only (never `none`, never HS*), iss, aud (and azp with several
     audiences), exp, iat (not in the future, not older than MAX_AGE), sub and nonce."""
@@ -149,13 +168,20 @@ def check_id_token(token: str, *, issuer: str, client_id: str, nonce: str, jwks_
     if alg not in ALGS:
         raise OidcError("bad_alg")
     key = _pick(_keys(jwks_uri, cfg, False), kid, alg) or _pick(
-        _keys(jwks_uri, cfg, True), kid, alg)
+        _keys(jwks_uri, cfg, True), kid, alg
+    )
     if key is None:
         raise OidcError("unknown_key")
     try:
-        claims = jwt.decode(token, key=key.key, algorithms=[alg], audience=client_id,
-                            issuer=issuer, leeway=LEEWAY,
-                            options={"require": ["iss", "aud", "exp", "iat", "sub", "nonce"]})
+        claims = jwt.decode(
+            token,
+            key=key.key,
+            algorithms=[alg],
+            audience=client_id,
+            issuer=issuer,
+            leeway=LEEWAY,
+            options={"require": ["iss", "aud", "exp", "iat", "sub", "nonce"]},
+        )
     except jwt.InvalidTokenError as e:
         raise OidcError(type(e).__name__) from None
     t = time.time() if now is None else now
@@ -196,9 +222,18 @@ def start(cfg: TeamConfig, pid: str, redirect_uri: str) -> tuple[str, str]:
         if len(_pending) > 10_000:
             raise OidcError("busy")
         _pending[state] = (now + PENDING_SECONDS, p.id, nonce, verifier, redirect_uri)
-    q = urlencode({"response_type": "code", "client_id": p.client_id, "redirect_uri": redirect_uri,
-                   "scope": "openid email profile", "state": state, "nonce": nonce,
-                   "code_challenge": challenge, "code_challenge_method": "S256"})
+    q = urlencode(
+        {
+            "response_type": "code",
+            "client_id": p.client_id,
+            "redirect_uri": redirect_uri,
+            "scope": "openid email profile",
+            "state": state,
+            "nonce": nonce,
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+        }
+    )
     sep = "&" if "?" in doc["authorization_endpoint"] else "?"
     return doc["authorization_endpoint"] + sep + q, state
 
@@ -214,12 +249,23 @@ def _secret(root: Path, p: Provider) -> str | None:
         raise OidcError("no_client_secret") from None
 
 
-def finish(root: Path, cfg: TeamConfig, state: str, cookie_state: str | None, code: str,
-           now: float | None = None) -> tuple[Provider, dict]:
+def finish(
+    root: Path,
+    cfg: TeamConfig,
+    state: str,
+    cookie_state: str | None,
+    code: str,
+    now: float | None = None,
+) -> tuple[Provider, dict]:
     """The provider and the checked id_token claims for a callback's `state` and `code`. The
     state must match the browser's cookie and is used once."""
-    if not (isinstance(state, str) and isinstance(cookie_state, str) and isinstance(code, str)
-            and code and hmac.compare_digest(state.encode(), cookie_state.encode())):
+    if not (
+        isinstance(state, str)
+        and isinstance(cookie_state, str)
+        and isinstance(code, str)
+        and code
+        and hmac.compare_digest(state.encode(), cookie_state.encode())
+    ):
         raise OidcError("bad_state")
     with _lock:
         got = _pending.pop(state, None)
@@ -228,25 +274,46 @@ def finish(root: Path, cfg: TeamConfig, state: str, cookie_state: str | None, co
     _, pid, nonce, verifier, redirect_uri = got
     p = provider(cfg, pid)
     doc = discover(p, cfg)
-    form = {"grant_type": "authorization_code", "code": code, "redirect_uri": redirect_uri,
-            "code_verifier": verifier, "client_id": p.client_id}
+    form = {
+        "grant_type": "authorization_code",
+        "code": code,
+        "redirect_uri": redirect_uri,
+        "code_verifier": verifier,
+        "client_id": p.client_id,
+    }
     headers = {}
     if secret := _secret(root, p):
         from urllib.parse import quote
+
         pair = f"{quote(p.client_id, safe='')}:{quote(secret, safe='')}"
         headers["Authorization"] = "Basic " + base64.b64encode(pair.encode()).decode()
     tok = _get(doc["token_endpoint"], cfg, data=form, headers=headers)
     if not isinstance(tok.get("id_token"), str):
         raise OidcError("no_id_token")
-    claims = check_id_token(tok["id_token"], issuer=p.issuer, client_id=p.client_id, nonce=nonce,
-                            jwks_uri=doc["jwks_uri"], cfg=cfg, now=now)
+    claims = check_id_token(
+        tok["id_token"],
+        issuer=p.issuer,
+        client_id=p.client_id,
+        nonce=nonce,
+        jwks_uri=doc["jwks_uri"],
+        cfg=cfg,
+        now=now,
+    )
     return p, claims
 
 
 # ---- binding -------------------------------------------------------------------------------------
 
-def bind(st: Store, issuer: str, sub: str, email: str | None, *, email_verified: bool,
-         domains: tuple[str, ...] = ()) -> str:
+
+def bind(
+    st: Store,
+    issuer: str,
+    sub: str,
+    email: str | None,
+    *,
+    email_verified: bool,
+    domains: tuple[str, ...] = (),
+) -> str:
     """The user id (issuer, sub) signs in as; Denied otherwise. See the module doc for the rules.
     An invited user becomes active (taking a seat) at their first sign-in."""
     if not issuer or not sub:
@@ -279,6 +346,7 @@ def sync_groups(root: Path, st: Store, p: Provider, user_id: str, claims: dict) 
     the provider config names one (see groups.sync). Never raises."""
     if p.groups_claim:
         from keepfold_business import groups  # lazy: groups imports the store and audit only
+
         groups.sync(root, st, p.issuer, p.groups_claim, user_id, claims)
 
 

@@ -30,10 +30,13 @@ CHOOSE = f"{BASE} d0 d0 d3 d3"  # a-x-1 and b-z-1 tie: the top 3 span two areas
 
 
 def chat(r, id, words, title=None, long=True, source="Gemini"):
-    note(r, f"archive/chats/{id}.md",
-         f'title: "{title or "Chat " + id}"\nkind: resource\nrelated: []\n',
-         f"# {title or id}\n\nTimeline: [[2026-03-01]] · Source: {source} · Date: 2026-03-04\n\n"
-         f"**Me:** {words}{LONG if long else ''}\n")
+    note(
+        r,
+        f"archive/chats/{id}.md",
+        f'title: "{title or "Chat " + id}"\nkind: resource\nrelated: []\n',
+        f"# {title or id}\n\nTimeline: [[2026-03-01]] · Source: {source} · Date: 2026-03-04\n\n"
+        f"**Me:** {words}{LONG if long else ''}\n",
+    )
 
 
 @pytest.fixture
@@ -59,8 +62,11 @@ def vault(root):
 def snap(r) -> dict:
     """The chats and topic hubs as bytes (a click's session close also stamps concept props and
     Today.md, as every Review click does)."""
-    return {p.relative_to(r).as_posix(): p.read_bytes() for d in ("archive", "notes", "resources")
-            for p in (r / d).rglob("*.md")}
+    return {
+        p.relative_to(r).as_posix(): p.read_bytes()
+        for d in ("archive", "notes", "resources")
+        for p in (r / d).rglob("*.md")
+    }
 
 
 def run(r):
@@ -68,14 +74,19 @@ def run(r):
 
 
 def waiting(r) -> dict:
-    return {(c["type"], c.get("area") or c.get("hub") or ""): c
-            for c in cards.pending(EventLog(Vault(r)).iter_events())}
+    return {
+        (c["type"], c.get("area") or c.get("hub") or ""): c
+        for c in cards.pending(EventLog(Vault(r)).iter_events())
+    }
 
 
 def hubs(r, id):
     v = Vault(r)
-    return [h for h in topics._edge_targets(v.read("resource", id).fields.get("related") or [])
-            if topics._hub_page(v, h)]
+    return [
+        h
+        for h in topics._edge_targets(v.read("resource", id).fields.get("related") or [])
+        if topics._hub_page(v, h)
+    ]
 
 
 KAFKAS = [f"kafka-{k}" for k in range(8)]
@@ -87,8 +98,14 @@ def test_each_card_kind_is_proposed_and_nothing_in_the_vault_changes(vault):
     assert run(vault)["coding"] == 2
     assert snap(vault) == files
     w = waiting(vault)
-    assert set(w) == {("projects", ""), ("aside", ""), ("area", "area-a"), ("batch", "a-x-1"),
-                      ("new_topic", "area-a"), ("choose", "area-a")}
+    assert set(w) == {
+        ("projects", ""),
+        ("aside", ""),
+        ("area", "area-a"),
+        ("batch", "a-x-1"),
+        ("new_topic", "area-a"),
+        ("choose", "area-a"),
+    }
     assert w[("projects", "")]["pages"] == ["code-1", "code-2"]
     assert w[("aside", "")]["pages"] == ["dup-a", "tiny-1"]  # dup-b is the kept copy
     assert w[("area", "area-a")]["pages"] == ["area-1", "area-2"]
@@ -125,6 +142,7 @@ def test_names_and_linkage():
     # TINY counts script words whole (\w+ counted प्रोजेक्ट as 5)
     assert len(cards.WORD.findall("मेरा प्रोजेक्ट " * 20)) == 40
     import numpy as np
+
     X = np.array([[1, 0], [1, 0], [0, 1]], dtype=np.float32)
     assert sorted(map(sorted, cards.average_linkage(X, 0.719))) == [[0, 1], [2]]
 
@@ -132,7 +150,7 @@ def test_names_and_linkage():
 def test_a_new_topic_without_a_clear_name_is_provisional(root):
     build_tree(root)
     for k in range(8):
-        chat(root, f"mix-{k}", KAFKA, " ".join("ab cd ef gh ij kl mn op qr".split()[k:k + 2]))
+        chat(root, f"mix-{k}", KAFKA, " ".join("ab cd ef gh ij kl mn op qr".split()[k : k + 2]))
     run(root)
     (t,) = [c for c in waiting(root).values() if c["type"] == "new_topic"]
     assert t["provisional"] is True
@@ -140,13 +158,14 @@ def test_a_new_topic_without_a_clear_name_is_provisional(root):
 
 # ---- the owner's click --------------------------------------------------------------------
 
+
 @pytest.fixture
 def app(vault):
     run(vault)
     srv, a = server.make_server(vault)
     import threading
-    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05},
-                     daemon=True).start()
+
+    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
     yield a
     srv.shutdown()
     srv.server_close()
@@ -159,15 +178,24 @@ def click(app, card, **body):
 
 
 def answer_change(r) -> dict:
-    return [e for e in events(r) if e["kind"] == "change"
-            and e["payload"]["change"].get("id") == cards.CHANGE_ID][-1]
+    return [
+        e
+        for e in events(r)
+        if e["kind"] == "change" and e["payload"]["change"].get("id") == cards.CHANGE_ID
+    ][-1]
 
 
 def test_the_review_shows_the_cards_one_choose_batch_at_a_time(app, vault):
     _, js, _, _ = call(app, "GET", "/api/review")
     shown = js["chats"]
-    assert [c["type"] for c in shown] == ["projects", "aside", "area", "batch", "new_topic",
-                                         "choose"]
+    assert [c["type"] for c in shown] == [
+        "projects",
+        "aside",
+        "area",
+        "batch",
+        "new_topic",
+        "choose",
+    ]
     choose = shown[-1]
     assert [r["title"] for r in choose["rows"]] == ["Chat choose-1", "Chat choose-2"]
     assert [h["title"] for h in choose["rows"][0]["hubs"]][:2] == ["A X one", "B Z one"]
@@ -188,8 +216,9 @@ def test_yes_files_exactly_the_listed_chats(app, vault):
     t = Vault(vault).read("note", "kafka")
     assert t.fields["tags"] == ["topic"] and t.fields["related"] == ["[[area-a]]"]
     assert all(hubs(vault, p) == ["kafka"] for p in KAFKAS)
-    click(app, w[("choose", "area-a")], answer="yes", picks={"choose-1": "b-z-1",
-                                                            "choose-2": "none"})
+    click(
+        app, w[("choose", "area-a")], answer="yes", picks={"choose-1": "b-z-1", "choose-2": "none"}
+    )
     assert hubs(vault, "choose-1") == ["b-z-1"] and hubs(vault, "choose-2") == []
     filed = {*BATCHES, *KAFKAS, "area-1", "area-2", "choose-1"}
     changed = {k for k in set(files) | set(snap(vault)) if files.get(k) != snap(vault).get(k)}
@@ -282,8 +311,7 @@ def test_a_paused_producer_shows_no_cards(app, vault, monkeypatch):
     _, js, _, _ = call(app, "GET", "/api/review")
     assert js["chats"] == []
     card = waiting(vault)[("aside", "")]
-    assert call(app, "POST", "/api/review/chats", {"pid": card["pid"], "answer": "yes"})[0] \
-        == 404
+    assert call(app, "POST", "/api/review/chats", {"pid": card["pid"], "answer": "yes"})[0] == 404
 
 
 def test_a_hub_on_a_page_keeps_it_out_of_a_click(app, vault):
@@ -295,6 +323,9 @@ def test_a_hub_on_a_page_keeps_it_out_of_a_click(app, vault):
 
 def test_a_rename_needs_a_letter(app, vault):
     card = waiting(vault)[("projects", "")]
-    assert call(app, "POST", "/api/review/chats",
-                {"pid": card["pid"], "answer": "yes", "name": "  !! "})[0] == 400
-
+    assert (
+        call(
+            app, "POST", "/api/review/chats", {"pid": card["pid"], "answer": "yes", "name": "  !! "}
+        )[0]
+        == 400
+    )

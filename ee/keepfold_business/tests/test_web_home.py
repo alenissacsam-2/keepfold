@@ -27,9 +27,14 @@ def propose(w, title=TITLE, who="a"):
     p = policy.Principal(w.ids[who], "mcp", None, "t")
     v = policy.view_for(w.root, p)
     with seams.acting_as(policy.Caller(p, v)):
-        return queue.propose(w.root, v, "hr", "keepfold_add",
-                             {"kind": "note", "title": title, "fields": {"summary": "one line"}},
-                             "claude-ai")["id"]
+        return queue.propose(
+            w.root,
+            v,
+            "hr",
+            "keepfold_add",
+            {"kind": "note", "title": title, "fields": {"summary": "one line"}},
+            "claude-ai",
+        )["id"]
 
 
 def approve(w, qid):
@@ -101,7 +106,10 @@ def test_no_email_is_shown_and_a_gone_person_is_a_former_member(w):
     approve(w, qid)
     seen = call(w, "a", "GET", H)
     assert seen.json()["changed"][0]["by_name"] == "a member"
-    assert "nameless@firm.test" not in seen.text and "nameless@firm.test" not in call(w, "b", "GET", H).text
+    assert (
+        "nameless@firm.test" not in seen.text
+        and "nameless@firm.test" not in call(w, "b", "GET", H).text
+    )
     w.store.users_delete(uid)
     after = call(w, "a", "GET", H)
     assert after.json()["changed"][0]["by_name"] == "a former member"
@@ -109,8 +117,14 @@ def test_no_email_is_shown_and_a_gone_person_is_a_former_member(w):
     queue_rows = call(w, "a", "GET", H).json()["review"]["rows"]
     assert [r["proposer_name"] for r in queue_rows] == ["Alice"]
     w.store.users_delete(w.ids["b"])
-    seed(w.root, [(0, "mcp.read", w.ids["b"], "hr", "ok", 9), (0, "mcp.read", uid, "hr", "ok", 9),
-                  (0, "server.start", "system", None, "ok", 9)])
+    seed(
+        w.root,
+        [
+            (0, "mcp.read", w.ids["b"], "hr", "ok", 9),
+            (0, "mcp.read", uid, "hr", "ok", 9),
+            (0, "server.start", "system", None, "ok", 9),
+        ],
+    )
     adm = call(w, "admin", "GET", H)
     actors = [r["actor_name"] for r in adm.json()["audit"]]
     assert {"a former member", "system"} <= set(actors) and "nameless@firm.test" not in adm.text
@@ -122,7 +136,9 @@ def test_titles_are_read_for_the_newest_twenty_pages_only(w, monkeypatch):
         approve(w, q)
     reads = []
     real = web_home.Vault.read
-    monkeypatch.setattr(web_home.Vault, "read", lambda self, k, i: (reads.append(i), real(self, k, i))[1])
+    monkeypatch.setattr(
+        web_home.Vault, "read", lambda self, k, i: (reads.append(i), real(self, k, i))[1]
+    )
     rows = call(w, "a", "GET", H).json()["changed"]
     assert len(rows) == 20 and len(reads) == 20
     assert rows == sorted(rows, key=lambda r: r["when"], reverse=True)

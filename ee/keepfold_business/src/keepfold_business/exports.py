@@ -62,17 +62,25 @@ def steward_of(root, view, sid: str) -> bool:
         return False
     st = Store(root)
     sp = st.spaces_get(sid) if isinstance(sid, str) else None
-    return bool(sp and not sp["deleted_at"] and any(
-        g["perm"] == "steward" and g["principal"] in (view.user_id, "*")
-        for g in st.grants_list(sid)))
+    return bool(
+        sp
+        and not sp["deleted_at"]
+        and any(
+            g["perm"] == "steward" and g["principal"] in (view.user_id, "*")
+            for g in st.grants_list(sid)
+        )
+    )
 
 
 def _ring_op(root, s, fn):
     """`fn(ring)` on the export keyring, under its lock; a VaultError is a BackupError."""
     try:
         with rootbackup.keylock(root, "export"):
-            return fn(rootbackup.open_ring(
-                root, s, rootbackup.keys_dir(root) / rootbackup.EXPORT_KEYRING_FILE))
+            return fn(
+                rootbackup.open_ring(
+                    root, s, rootbackup.keys_dir(root) / rootbackup.EXPORT_KEYRING_FILE
+                )
+            )
     except VaultError as e:
         raise rootbackup._vault_error(e) from None  # noqa: SLF001
 
@@ -100,8 +108,14 @@ def _archive_sealed(root, path: Path, dest: Path, fmt: str, s) -> Path:
                     shutil.copyfileobj(f, w)
             else:
                 v = Vault(path)
-                export_notes.export(v, stage / "export", list(EventLog(v).iter_events()), now,
-                                    fmt=fmt, include_private=True)
+                export_notes.export(
+                    v,
+                    stage / "export",
+                    list(EventLog(v).iter_events()),
+                    now,
+                    fmt=fmt,
+                    include_private=True,
+                )
                 with zipfile.ZipFile(w, "w", zipfile.ZIP_DEFLATED) as z:
                     for f in sorted((stage / "export").rglob("*")):
                         if f.is_file():
@@ -125,8 +139,12 @@ def archive(root, path: Path, label: str, fmt: str = "zip", *, seal: bool | None
     `expire` and the download keep working. Sealed (a `.zip.age`, module doc) once the team has
     a recovery key; `seal` False forces a plain zip, True refuses without a key
     (`backup_no_recovery`)."""
-    dest = Path(root) / "server" / "exports" / (
-        f"{label}-{datetime.now(UTC):%Y%m%d-%H%M%S}-{secrets.token_hex(3)}")
+    dest = (
+        Path(root)
+        / "server"
+        / "exports"
+        / (f"{label}-{datetime.now(UTC):%Y%m%d-%H%M%S}-{secrets.token_hex(3)}")
+    )
     if (s := rootbackup.sealing(root, seal)) is not None:
         return _archive_sealed(root, Path(path), dest, fmt, s)
     if fmt == "zip":
@@ -134,8 +152,7 @@ def archive(root, path: Path, label: str, fmt: str = "zip", *, seal: bool | None
     now = datetime.now(UTC)
     v = Vault(path)
     out = dest / "export"
-    export_notes.export(v, out, list(EventLog(v).iter_events()), now, fmt=fmt,
-                        include_private=True)
+    export_notes.export(v, out, list(EventLog(v).iter_events()), now, fmt=fmt, include_private=True)
     zp = dest / f"keepfold-{now:%Y%m%d-%H%M%S}-{fmt}.zip"
     with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(out.rglob("*")):
@@ -157,8 +174,9 @@ def open_plain(root, path):
         return
     s = rootbackup.sealing(root, True)
     try:
-        ring = rootbackup.open_ring(root, s, rootbackup.keys_dir(root)
-                                    / rootbackup.EXPORT_KEYRING_FILE)
+        ring = rootbackup.open_ring(
+            root, s, rootbackup.keys_dir(root) / rootbackup.EXPORT_KEYRING_FILE
+        )
         with SealedReader(path, bk.keyring_identities(ring)) as r:
             yield r
     except VaultError as e:
@@ -189,13 +207,20 @@ def space(root, view, sid: str, by: str = "", fmt: str = "zip") -> Path:
     except ValueError:
         raise Denied("policy") from None
     st = Store(root).spaces_get(sid)
-    if not (st and not st["deleted_at"] and path.is_dir()
-            and (admin or steward_of(root, view, sid))):
+    if not (
+        st and not st["deleted_at"] and path.is_dir() and (admin or steward_of(root, view, sid))
+    ):
         raise Denied("policy")
     with seams.acting_as(access.SYSTEM):
         out = archive(root, path, f"space-{sid}", fmt)
-    audit.record(root, "export.space", actor=view.user_id, via=_via(), space=sid,
-                 meta={"admin": admin, **({} if fmt == "zip" else {"format": fmt})})
+    audit.record(
+        root,
+        "export.space",
+        actor=view.user_id,
+        via=_via(),
+        space=sid,
+        meta={"admin": admin, **({} if fmt == "zip" else {"format": fmt})},
+    )
     return out
 
 
@@ -212,33 +237,46 @@ def personal(root, view, user_id: str, reason: str = "", fmt: str = "zip") -> Pa
         raise Denied("policy") from None
     if not own:
         row = Store(root).users_get(user_id)
-        if not (view.role == "admin" and (reason or "").strip() and row
-                and row["status"] in GONE):
+        if not (view.role == "admin" and (reason or "").strip() and row and row["status"] in GONE):
             raise Denied("policy")
     if not path.is_dir():
         raise Denied("policy")
     with seams.acting_as(access.SYSTEM):
         out = archive(root, path, f"personal-{user_id}", fmt)
-    audit.record(root, "export.personal", actor=view.user_id, via=_via(),
-                 meta={"owner": own, **({} if fmt == "zip" else {"format": fmt})})
+    audit.record(
+        root,
+        "export.personal",
+        actor=view.user_id,
+        via=_via(),
+        meta={"owner": own, **({} if fmt == "zip" else {"format": fmt})},
+    )
     return out
 
 
 def listing(root) -> list[Path]:
     """The zips (plain or sealed) in server/exports, oldest first."""
     d = Path(root) / "server" / "exports"
-    return sorted([*d.glob("*/keepfold-*.zip"), *d.glob("*/keepfold-*.zip.age")]) if d.is_dir() \
-        else []
+    return (
+        sorted([*d.glob("*/keepfold-*.zip"), *d.glob("*/keepfold-*.zip.age")]) if d.is_dir() else []
+    )
 
 
 # ---- the command line ------------------------------------------------------------------------
+
 
 def operator(root) -> Caller:
     """The person at the server machine as the engines see them: an admin named `cli` who reaches
     through the command line (their records say `cli`). Like `users link`, the machine itself is
     the trust: whoever can run this can read the disk. No grants, so no shared space is read."""
-    view = View("cli", "admin", Path(root).resolve() / "users" / "cli", frozenset(), frozenset(),
-                frozenset(), 0)
+    view = View(
+        "cli",
+        "admin",
+        Path(root).resolve() / "users" / "cli",
+        frozenset(),
+        frozenset(),
+        frozenset(),
+        0,
+    )
     return Caller(Principal("cli", "cli", None, "cli"), view)
 
 
@@ -251,16 +289,29 @@ def cli_export(args: list[str]) -> int:
     import typer
 
     from keepfold_business.tokens import ROOT, cli_store, cli_user
-    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business export",
-                                 description="Export a shared space, or a person's personal space "
-                                 "(an admin's export of someone else's needs --reason and a "
-                                 "disabled or removed person). Works in every license state.")
+
+    ap = argparse.ArgumentParser(
+        parents=[ROOT],
+        prog="keepfold business export",
+        description="Export a shared space, or a person's personal space "
+        "(an admin's export of someone else's needs --reason and a "
+        "disabled or removed person). Works in every license state.",
+    )
     ap.add_argument("what", help="A space id, or a person's email or id (u-...).")
     ap.add_argument("--reason", default="", help="Why, for another person's personal space.")
-    ap.add_argument("--format", choices=FORMATS, default="zip", help="zip (the vault as it is), "
-                    "or okf or mem (the pages in those formats, private pages included).")
-    ap.add_argument("--out", type=Path, help="Also write the zip to this new file, as a plain "
-                    "unencrypted zip (a sealed export is decrypted for it).")
+    ap.add_argument(
+        "--format",
+        choices=FORMATS,
+        default="zip",
+        help="zip (the vault as it is), "
+        "or okf or mem (the pages in those formats, private pages included).",
+    )
+    ap.add_argument(
+        "--out",
+        type=Path,
+        help="Also write the zip to this new file, as a plain "
+        "unencrypted zip (a sealed export is decrypted for it).",
+    )
     a = ap.parse_args(args)
     if (store := cli_store(getattr(a, "root", None))) is None:
         return 2
@@ -274,21 +325,31 @@ def cli_export(args: list[str]) -> int:
         return 1
     try:
         with seams.acting_as(op):
-            zp = (personal(root, op.view, u["id"], a.reason, a.format) if personal_of
-                  else space(root, op.view, who, "cli", a.format))
+            zp = (
+                personal(root, op.view, u["id"], a.reason, a.format)
+                if personal_of
+                else space(root, op.view, who, "cli", a.format)
+            )
     except Denied:
-        typer.echo("Not exported: there is no such space, or it is a personal space of someone "
-                   "still active or without --reason. An admin exports another person's personal "
-                   "space only after they are disabled or removed, with --reason.", err=True)
+        typer.echo(
+            "Not exported: there is no such space, or it is a personal space of someone "
+            "still active or without --reason. An admin exports another person's personal "
+            "space only after they are disabled or removed, with --reason.",
+            err=True,
+        )
         return 1
     typer.echo(f"Exported to {zp}")
     if zp.name.endswith(".age"):
-        typer.echo(f"It stays in server/exports for {KEEP_DAYS} days. It is encrypted with a key "
-                   "only this server holds, destroyed when the export expires: a copy cannot be "
-                   "opened after that, or elsewhere.")
+        typer.echo(
+            f"It stays in server/exports for {KEEP_DAYS} days. It is encrypted with a key "
+            "only this server holds, destroyed when the export expires: a copy cannot be "
+            "opened after that, or elsewhere."
+        )
     else:
-        typer.echo(f"It stays in server/exports for {KEEP_DAYS} days. It is a plain zip, not "
-                   "encrypted: take it where it should go, then delete it.")
+        typer.echo(
+            f"It stays in server/exports for {KEEP_DAYS} days. It is a plain zip, not "
+            "encrypted: take it where it should go, then delete it."
+        )
     if a.out:
         try:
             with open_plain(root, zp) as src, open(a.out, "xb") as dst:
@@ -297,11 +358,14 @@ def cli_export(args: list[str]) -> int:
             a.out.unlink(missing_ok=True)
             typer.echo(f"Exported, but the copy to {a.out} failed: {e}", err=True)
             return 1
-        typer.echo(f"Wrote {a.out.resolve()}: a plain, unencrypted zip. Protect it as you would "
-                   "the vault itself.")
+        typer.echo(
+            f"Wrote {a.out.resolve()}: a plain, unencrypted zip. Protect it as you would "
+            "the vault itself."
+        )
         if zp.name.endswith(".age"):
-            typer.echo("The sealed original in server/exports is destroyed at expiry; this copy "
-                       "is not.")
+            typer.echo(
+                "The sealed original in server/exports is destroyed at expiry; this copy is not."
+            )
     return 0
 
 
@@ -323,18 +387,20 @@ def _shred_expired(root, folder: Path) -> bool:
             except VaultError:
                 continue  # shredded already, forged or damaged: nothing to shred
         ring.shred(kids, lambda covers: False, "")
+
     try:
         _ring_op(root, rootbackup.sealing(root, True), go)
-    except (rootbackup.BackupError, OSError):
+    except rootbackup.BackupError, OSError:
         return False
     return True
 
 
 def _stanzas(f: Path):
     from keepfold import seal
+
     try:
         return seal.read_stanzas(f)
-    except (OSError, VaultError):
+    except OSError, VaultError:
         return []
 
 
@@ -345,8 +411,11 @@ def expire(root, days: float = KEEP_DAYS) -> int:
     d = Path(root) / "server" / "exports"
     gone = 0
     for p in d.iterdir() if d.is_dir() else ():
-        if p.is_dir() and time.time() - p.stat().st_mtime > days * 86400 and _shred_expired(
-                root, p):
+        if (
+            p.is_dir()
+            and time.time() - p.stat().st_mtime > days * 86400
+            and _shred_expired(root, p)
+        ):
             shutil.rmtree(p, ignore_errors=True)
             gone += 1
     return gone

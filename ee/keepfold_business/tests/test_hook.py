@@ -21,10 +21,18 @@ from keepfold import prime_hook as ph
 from keepfold import taint
 
 
-def _payload(prompt="tell me about quokkabridge notes", cwd=None, event="UserPromptSubmit",
-             **more) -> str:
-    return json.dumps({"session_id": "s-1", "hook_event_name": event, "prompt": prompt,
-                       "cwd": cwd or str(Path.home()), **more})
+def _payload(
+    prompt="tell me about quokkabridge notes", cwd=None, event="UserPromptSubmit", **more
+) -> str:
+    return json.dumps(
+        {
+            "session_id": "s-1",
+            "hook_event_name": event,
+            "prompt": prompt,
+            "cwd": cwd or str(Path.home()),
+            **more,
+        }
+    )
 
 
 def _team(home, url, token, ca=None) -> None:
@@ -52,12 +60,14 @@ def dead(_no_real_home):
     s.bind(("127.0.0.1", 0))
     s.listen(5)
     held = []
+
     def accept():
         try:
             while True:
                 held.append(s.accept()[0])
         except OSError:  # closed at the end of the test
             pass
+
     threading.Thread(target=accept, daemon=True).start()
     _team(_no_real_home, f"https://127.0.0.1:{s.getsockname()[1]}", "kft_" + "a" * 43)
     yield
@@ -77,13 +87,14 @@ def test_the_servers_answer_is_printed(joined, member):
     assert member not in out
 
 
-def test_the_hook_reaches_the_server_with_the_bearer_over_the_pinned_ca(joined, member,
-                                                                         monkeypatch):
+def test_the_hook_reaches_the_server_with_the_bearer_over_the_pinned_ca(
+    joined, member, monkeypatch
+):
     seen = []
     real = hook.post
     monkeypatch.setattr(hook, "post", lambda *a, **k: (seen.append(a), real(*a, **k))[1])
     hook.answer(_payload(), "codex")
-    (url, token, ca, path, body), = [a[:5] for a in seen]
+    ((url, token, ca, path, body),) = [a[:5] for a in seen]
     assert url.endswith("/mcp") and token == member and ca.startswith("-----BEGIN CERTIFICATE")
     assert path == "/api/team/hook?client=codex" and json.loads(body)["session_id"] == "s-1"
 
@@ -104,8 +115,10 @@ def test_a_server_that_does_not_answer_in_time_falls_back_to_the_nudge(dead):
     t0 = time.monotonic()
     out = hook.answer(_payload(), budget=0.4)
     assert time.monotonic() - t0 < 2.5  # the budget bounds the whole call
-    assert _context(out) == ph.NUDGE and json.loads(out)["hookSpecificOutput"][
-        "hookEventName"] == "UserPromptSubmit"
+    assert (
+        _context(out) == ph.NUDGE
+        and json.loads(out)["hookSpecificOutput"]["hookEventName"] == "UserPromptSubmit"
+    )
 
 
 def test_a_refusing_or_missing_server_falls_back_too(joined, _no_real_home):
@@ -123,6 +136,7 @@ def test_a_token_the_server_refuses_falls_back(joined, live):
 def test_a_certificate_that_is_not_the_pinned_one_is_not_talked_to(joined, member, live):
     from cryptography.hazmat.primitives import serialization
     from keepfold_business import tls
+
     other = tls._make_ca()[0].public_bytes(serialization.Encoding.PEM).decode()
     for i, ca in enumerate((other, None)):  # another CA pinned; the system's store (no team CA)
         _team(joined, live[0], member, ca)
@@ -143,8 +157,7 @@ def test_the_fallback_is_the_core_hooks_own_words(dead):
     assert gem["hookSpecificOutput"]["hookEventName"] == "BeforeAgent"
 
 
-def test_run_prints_the_answer_exits_zero_and_never_prints_the_token(
-        dead, monkeypatch, capsys):
+def test_run_prints_the_answer_exits_zero_and_never_prints_the_token(dead, monkeypatch, capsys):
     token = json.loads(Path.home().joinpath(".keepfold", "team.json").read_text("utf-8"))["token"]
     monkeypatch.setattr(hook, "BUDGET", 0.3)
     monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(_payload().encode())))
@@ -156,6 +169,7 @@ def test_run_prints_the_answer_exits_zero_and_never_prints_the_token(
 def test_the_cli_command_takes_the_client(monkeypatch):
     from keepfold_business import cli
     from typer.testing import CliRunner
+
     got = []
     monkeypatch.setattr(cli, "_later", lambda m, f: lambda *a: got.append((m, f, a)))
     assert CliRunner().invoke(cli.app, ["hook", "--client", "gemini"]).exit_code == 0
@@ -179,8 +193,9 @@ def test_the_nudge_is_said_once_per_chat_not_on_every_prompt(dead):
 
 def test_a_chat_the_team_primed_gets_no_nudge_when_the_server_goes_down(joined, member, live):
     assert _context(hook.answer(_payload())) != ph.NUDGE  # served by the server
-    assert json.loads(Path.home().joinpath(".keepfold", "team-hook.json").read_text(
-        "utf-8")) == {"s-1": "ok"}
+    assert json.loads(Path.home().joinpath(".keepfold", "team-hook.json").read_text("utf-8")) == {
+        "s-1": "ok"
+    }
     _team(joined, "https://127.0.0.1:1", member)  # the server is gone
     assert hook.answer(_payload("a later prompt in the same chat")) == ""
     assert _context(hook.answer(_payload(session_id="s-new"))) == ph.NUDGE  # a new chat is told
@@ -196,6 +211,7 @@ def test_only_the_last_chats_are_remembered(dead, monkeypatch):
 
 def test_the_hook_goes_through_the_pinned_opener_and_refuses_the_metadata_address():
     from keepfold import egress as core
+
     with pytest.raises(core.EgressDenied) as e:  # an IP literal: refused before any connect
         hook.post("https://169.254.169.254", "kft_" + "a" * 43, None, hook.HOOK_PATH, "{}")
     assert e.value.reason == "link_local"

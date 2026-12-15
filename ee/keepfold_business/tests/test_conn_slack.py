@@ -44,10 +44,20 @@ CFG = {"workspace": "acme"}
 FAST = {"history_per_minute": 50, "page_size": 200}  # an internal app
 TOKEN = b"xoxb-FIXTURE-0001-aaaa"
 T0 = "2026-12-08T12:00:00Z"
-PUB, PRIV, ARCH, LEFT, DM, GDM = ("C0PUB0001", "C0PRIV0002", "C0ARCH0003", "C0LEFT0004",
-                                  "D0DIRECT01", "G0GROUPDM1")
-THREAD, LONE, BOT, SECRET = (f"{PUB}:1796644800.000100", f"{PUB}:1796645000.000300",
-                             f"{PUB}:1796645500.000500", f"{PRIV}:1796644900.000100")
+PUB, PRIV, ARCH, LEFT, DM, GDM = (
+    "C0PUB0001",
+    "C0PRIV0002",
+    "C0ARCH0003",
+    "C0LEFT0004",
+    "D0DIRECT01",
+    "G0GROUPDM1",
+)
+THREAD, LONE, BOT, SECRET = (
+    f"{PUB}:1796644800.000100",
+    f"{PUB}:1796645000.000300",
+    f"{PUB}:1796645500.000500",
+    f"{PRIV}:1796644900.000100",
+)
 ALICE, BOB, ZED = "U0ALICE001", "U0BOB00002", "U0ZED00009"
 U = {n: conn.principal(CID, "u", i) for n, i in (("alice", ALICE), ("bob", BOB), ("zed", ZED))}
 WORDS = ("release", "lunch", "deploy", "budget")
@@ -66,10 +76,14 @@ class FakeSlack:
     def __init__(self, clock):
         self.clock = clock
         self.channels = fx("conversations_list")["channels"]
-        self.members = {PUB: fx("members_public")["members"],
-                        PRIV: fx("members_private")["members"]}
-        self.history = {PUB: fx("history_public")["messages"],
-                        PRIV: fx("history_private")["messages"]}
+        self.members = {
+            PUB: fx("members_public")["members"],
+            PRIV: fx("members_private")["members"],
+        }
+        self.history = {
+            PUB: fx("history_public")["messages"],
+            PRIV: fx("history_private")["messages"],
+        }
         self.replies = {(PUB, "1796644800.000100"): fx("replies_public")["messages"]}
         self.users = fx("users_list")["members"]
         self.errors: dict[str, str] = {}
@@ -87,12 +101,22 @@ class FakeSlack:
         ts = [t for t, _ in self.of(method)]
         return max((sum(1 for u in ts if t - MIN < u <= t) for t in ts), default=0)
 
-    def __call__(self, url, *, hosts, method="GET", headers=None, body=None, max_bytes=0,
-                 zero_egress=True, private=None):
+    def __call__(
+        self,
+        url,
+        *,
+        hosts,
+        method="GET",
+        headers=None,
+        body=None,
+        max_bytes=0,
+        zero_egress=True,
+        private=None,
+    ):
         u = urlsplit(url)
         assert u.scheme == "https" and u.hostname in hosts == ("slack.com",), url
         assert method == "GET" and body is None and u.path.startswith("/api/"), url
-        m, q = u.path[len("/api/"):], dict(parse_qsl(u.query))
+        m, q = u.path[len("/api/") :], dict(parse_qsl(u.query))
         self.calls.append((self.clock(), m, q, {k.lower(): v for k, v in (headers or {}).items()}))
         if st := self.status.get(m):
             return st, {"retry-after": self.retry_after}, b'{"ok": false, "error": "ratelimited"}'
@@ -110,16 +134,23 @@ class FakeSlack:
         if m == "conversations.history":
             if ch not in self.history:
                 return no
-            rows = sorted((r for r in self.history[ch] if float(r["ts"]) >= float(
-                q.get("oldest", 0))), key=lambda r: r["ts"], reverse=True)
+            rows = sorted(
+                (r for r in self.history[ch] if float(r["ts"]) >= float(q.get("oldest", 0))),
+                key=lambda r: r["ts"],
+                reverse=True,
+            )
             return self.page(rows, "messages", q, self.clamp)
         if m == "conversations.replies":
             if (ch, q["ts"]) in self.poison:
                 return {"ok": False, "error": self.poison[ch, q["ts"]]}
-            rows = self.replies.get((ch, q["ts"])) or [r for r in self.history.get(ch, [])
-                                                        if r["ts"] == q["ts"]]
-            return self.page(rows, "messages", q, self.clamp) if rows else {
-                "ok": False, "error": "thread_not_found"}
+            rows = self.replies.get((ch, q["ts"])) or [
+                r for r in self.history.get(ch, []) if r["ts"] == q["ts"]
+            ]
+            return (
+                self.page(rows, "messages", q, self.clamp)
+                if rows
+                else {"ok": False, "error": "thread_not_found"}
+            )
         assert m == "users.list", m
         return self.page(self.users, "members", q)
 
@@ -127,8 +158,11 @@ class FakeSlack:
     def page(rows, key, q, cap=1000):
         n, off = min(int(q.get("limit", 100)), cap), int(q.get("cursor", 0) or 0)
         more = len(rows) > off + n
-        return {"ok": True, key: rows[off:off + n],
-                "response_metadata": {"next_cursor": str(off + n) if more else ""}}
+        return {
+            "ok": True,
+            key: rows[off : off + n],
+            "response_metadata": {"next_cursor": str(off + n) if more else ""},
+        }
 
 
 class Direct:
@@ -139,8 +173,13 @@ class Direct:
         self.fake, self.auth, self.run = fake, auth or {}, SimpleNamespace(clock=fake.clock)
 
     def __call__(self, url, *, method="GET", headers=None, body=None):
-        s, h, raw = self.fake(url, hosts=("slack.com",), method=method,
-                              headers={**(headers or {}), **self.auth}, body=body)
+        s, h, raw = self.fake(
+            url,
+            hosts=("slack.com",),
+            method=method,
+            headers={**(headers or {}), **self.auth},
+            body=body,
+        )
         if s == 429:
             raise RateLimited(self.fake.clock() + timedelta(seconds=int(h["retry-after"])))
         if s in (404, 410):
@@ -154,9 +193,18 @@ class Direct:
 
 def restart() -> None:
     """A new process: every in-memory cache of the connector and the job is empty."""
-    for cache in (conn_slack._CALLS, conn_slack._PAGES, conn_slack._PART, conn_slack._LIST,
-                  conn_slack._ITEMS, conn_slack._SWEPT, conn_slack._LISTED, conn_slack._REFRESH,
-                  conn_slack._FAILS, conn_sync._WAKE):
+    for cache in (
+        conn_slack._CALLS,
+        conn_slack._PAGES,
+        conn_slack._PART,
+        conn_slack._LIST,
+        conn_slack._ITEMS,
+        conn_slack._SWEPT,
+        conn_slack._LISTED,
+        conn_slack._REFRESH,
+        conn_slack._FAILS,
+        conn_sync._WAKE,
+    ):
         cache.clear()
 
 
@@ -169,6 +217,7 @@ def _clean(monkeypatch):
         if sys._getframe(1).f_globals["__name__"].startswith("keepfold_business.conn"):
             raise AssertionError("sleep")
         real(*a)
+
     monkeypatch.setattr(time, "sleep", sleep)
     creds = conn_kit.use_fake_creds()
     yield creds
@@ -199,23 +248,47 @@ def round_(c: Slack, http, cursor=None, calls=60):
 
 # ---- config --------------------------------------------------------------------------------------
 
+
 def test_config_defaults_and_cleaning():
     got = conn.check_config("slack", {**CFG, "in_prime": True, "stale_after_minutes": 30})
-    assert got == {"workspace": "acme", "history_per_minute": 1, "page_size": 15,
-                   "thread_days": 1, "in_prime": True, "stale_after_minutes": 30}
-    assert conn.check_config("slack", {**CFG, "history_per_minute": 50, "page_size": 200,
-                                       "thread_days": 0})["history_per_minute"] == 50
+    assert got == {
+        "workspace": "acme",
+        "history_per_minute": 1,
+        "page_size": 15,
+        "thread_days": 1,
+        "in_prime": True,
+        "stale_after_minutes": 30,
+    }
+    assert (
+        conn.check_config(
+            "slack", {**CFG, "history_per_minute": 50, "page_size": 200, "thread_days": 0}
+        )["history_per_minute"]
+        == 50
+    )
 
 
-@pytest.mark.parametrize("bad", [
-    {}, {"workspace": ""}, {"workspace": "Acme"}, {"workspace": "a.b"}, {"workspace": "x" * 64},
-    {"workspace": "acme.slack.com"}, {"workspace": 5}, {"workspace": "acme", "typo": 1},
-    {"workspace": "acme", "history_per_minute": 0}, {"workspace": "acme", "history_per_minute": 51},
-    {"workspace": "acme", "history_per_minute": True},
-    {"workspace": "acme", "history_per_minute": "1"},
-    {"workspace": "acme", "history_per_minute": 1.5}, {"workspace": "acme", "page_size": 0},
-    {"workspace": "acme", "page_size": 201}, {"workspace": "acme", "thread_days": -1},
-    {"workspace": "acme", "thread_days": 31}])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {},
+        {"workspace": ""},
+        {"workspace": "Acme"},
+        {"workspace": "a.b"},
+        {"workspace": "x" * 64},
+        {"workspace": "acme.slack.com"},
+        {"workspace": 5},
+        {"workspace": "acme", "typo": 1},
+        {"workspace": "acme", "history_per_minute": 0},
+        {"workspace": "acme", "history_per_minute": 51},
+        {"workspace": "acme", "history_per_minute": True},
+        {"workspace": "acme", "history_per_minute": "1"},
+        {"workspace": "acme", "history_per_minute": 1.5},
+        {"workspace": "acme", "page_size": 0},
+        {"workspace": "acme", "page_size": 201},
+        {"workspace": "acme", "thread_days": -1},
+        {"workspace": "acme", "thread_days": 31},
+    ],
+)
 def test_config_refuses_zero_typos_and_out_of_range(bad):
     with pytest.raises(ValueError):
         conn.check_config("slack", bad)
@@ -230,11 +303,19 @@ def test_the_kind_is_registered_and_names_one_host(sl):
 
 # ---- credential ----------------------------------------------------------------------------------
 
+
 def test_only_a_bot_token_is_accepted(sl):
     c, _, http = sl
     assert c.auth(TOKEN + b"\n", http) == {"Authorization": "Bearer xoxb-FIXTURE-0001-aaaa"}
-    for bad in (b"xoxp-1234-5678-abcdef", b"", b"xoxb-", b"xoxb-\xff\xfe", b"Bearer xoxb-12345678",
-                b"xoxb-a b-1234567", b"xapp-1-A0-1234-abcd"):
+    for bad in (
+        b"xoxp-1234-5678-abcdef",
+        b"",
+        b"xoxb-",
+        b"xoxb-\xff\xfe",
+        b"Bearer xoxb-12345678",
+        b"xoxb-a b-1234567",
+        b"xapp-1-A0-1234-abcd",
+    ):
         with pytest.raises(Denied) as e:
             c.auth(bad, http)
         assert e.value.reason == "bad_credential"
@@ -242,6 +323,7 @@ def test_only_a_bot_token_is_accepted(sl):
 
 
 # ---- the channels: DMs and the rest never become scopes ------------------------------------------
+
 
 def test_scopes_are_the_live_channels_the_bot_is_in_and_never_public(sl):
     c, fake, http = sl
@@ -271,6 +353,7 @@ def test_a_dm_is_never_asked_for(sl):
 
 
 # ---- who may read --------------------------------------------------------------------------------
+
 
 def test_acl_is_the_members_as_principals_and_never_public(sl):
     c, fake, http = sl
@@ -306,14 +389,16 @@ def test_a_members_list_that_cannot_be_read_whole_raises_never_a_part(sl):
 def test_slack_error_words_map_to_typed_errors_and_never_carry_slack_text(sl):
     c, fake, http = sl
     leak = f"boom {TOKEN.decode()} <script>"
-    for word, exc, reason in (("channel_not_found", NotFound, "not_found"),
-                              ("not_in_channel", NotFound, "not_found"),
-                              ("invalid_auth", Denied, "bad_credential"),
-                              ("token_revoked", Denied, "bad_credential"),
-                              ("no_permission", Denied, "denied"),
-                              ("ratelimited", RateLimited, "rate_limited"),
-                              ("internal_error", Denied, "server_error"),
-                              (leak, Denied, "upstream_error")):
+    for word, exc, reason in (
+        ("channel_not_found", NotFound, "not_found"),
+        ("not_in_channel", NotFound, "not_found"),
+        ("invalid_auth", Denied, "bad_credential"),
+        ("token_revoked", Denied, "bad_credential"),
+        ("no_permission", Denied, "denied"),
+        ("ratelimited", RateLimited, "rate_limited"),
+        ("internal_error", Denied, "server_error"),
+        (leak, Denied, "upstream_error"),
+    ):
         fake.errors["conversations.members"] = word
         with pytest.raises(exc) as e:
             make(**FAST).acl(http, f"chan:{PUB}", None)
@@ -322,16 +407,19 @@ def test_slack_error_words_map_to_typed_errors_and_never_carry_slack_text(sl):
 
 # ---- changes: a thread is an item ----------------------------------------------------------------
 
+
 def test_a_thread_is_one_item_with_its_replies_and_noise_is_left_out(sl):
     c, fake, http = sl
     got, cursor, _ = round_(c, http)
     assert sorted(x.key for x in got) == sorted([THREAD, LONE, BOT, SECRET])
-    assert all(conn.KEY_RE.fullmatch(x.key) and x.scope == f"chan:{x.key.split(':')[0]}"
-               for x in got)
+    assert all(
+        conn.KEY_RE.fullmatch(x.key) and x.scope == f"chan:{x.key.split(':')[0]}" for x in got
+    )
     assert {x.updated for x in got if x.key == THREAD} == {"2026-12-07T12:10:00Z"}  # newest reply
     # no join, no broadcast copy of a reply, no tombstone
-    assert not any(x.key.endswith(("1796645100.000400", "1796645400.000200", "1796645600.000600"))
-                   for x in got)
+    assert not any(
+        x.key.endswith(("1796645100.000400", "1796645400.000200", "1796645600.000600")) for x in got
+    )
     t = c.text(http, THREAD)
     assert t.kind == "thread" and t.scope == f"chan:{PUB}" and t.origin == "member"
     assert t.title == "#general: Release plan for the quarter"
@@ -370,7 +458,8 @@ def test_the_second_sweep_reads_only_what_changed(sl):
     assert len(fake.of("conversations.history")) == 2  # one call a channel: the newest page only
     new = conn_slack._ts(conn_slack._micro(fake.clock()) - 1_000_000)
     fake.replies[(PUB, "1796644800.000100")].append(
-        {"user": BOB, "ts": new, "thread_ts": "1796644800.000100", "text": "One more thing"})
+        {"user": BOB, "ts": new, "thread_ts": "1796644800.000100", "text": "One more thing"}
+    )
     h = next(r for r in fake.history[PUB] if r["ts"] == "1796644800.000100")
     h |= {"reply_count": 3, "latest_reply": new}
     fake.clock.advance(minutes=10)
@@ -386,16 +475,19 @@ def test_thread_days_is_the_limit_of_how_far_back_a_late_reply_is_seen(sl):
     fake.clock.advance(minutes=10)
     new = conn_slack._ts(conn_slack._micro(fake.clock()) - 1_000_000)
     fake.replies[(PUB, "1796644800.000100")].append(
-        {"user": BOB, "ts": new, "thread_ts": "1796644800.000100", "text": "late"})
+        {"user": BOB, "ts": new, "thread_ts": "1796644800.000100", "text": "late"}
+    )
     next(r for r in fake.history[PUB] if r["ts"] == "1796644800.000100").update(
-        reply_count=3, latest_reply=new)
+        reply_count=3, latest_reply=new
+    )
     assert round_(make(**FAST, thread_days=0), http, cursor)[0] == []  # 0: new roots only
 
 
 def test_a_busy_channel_pages_by_cursor_and_is_cut_at_fifty_a_call(sl):
     c, fake, http = sl
-    fake.history[PUB] = [{"user": ALICE, "ts": f"{1796645000 + i}.000100", "text": f"m{i}"}
-                         for i in range(120)]
+    fake.history[PUB] = [
+        {"user": ALICE, "ts": f"{1796645000 + i}.000100", "text": f"m{i}"} for i in range(120)
+    ]
     fake.clamp = 40
     c = make(history_per_minute=50, page_size=40)
     out, calls, cursor = [], 0, None
@@ -406,8 +498,11 @@ def test_a_busy_channel_pages_by_cursor_and_is_cut_at_fifty_a_call(sl):
         calls += 1
         if not more:
             break
-    assert len({x.key for x in out if x.key.startswith(PUB)}) == 120 == len(
-        [x for x in out if x.key.startswith(PUB)])
+    assert (
+        len({x.key for x in out if x.key.startswith(PUB)})
+        == 120
+        == len([x for x in out if x.key.startswith(PUB)])
+    )
     assert len(fake.of("conversations.history")) == 4  # 3 pages of 40 for one, 1 for the other
 
 
@@ -426,8 +521,19 @@ def test_text_fetches_a_thread_the_page_did_not_carry_and_remembers_it(sl):
     assert c.text(http, THREAD) is t and len(fake.of("conversations.replies")) == n
 
 
-@pytest.mark.parametrize("key", ["", "x", f"{PUB}:1", f"{PUB}:abc", f"{LEFT}:1796644800.000100",
-                                 f"{PUB}:1796644800.000100;drop", f"chan:{PUB}", "U0ALICE001:1"])
+@pytest.mark.parametrize(
+    "key",
+    [
+        "",
+        "x",
+        f"{PUB}:1",
+        f"{PUB}:abc",
+        f"{LEFT}:1796644800.000100",
+        f"{PUB}:1796644800.000100;drop",
+        f"chan:{PUB}",
+        "U0ALICE001:1",
+    ],
+)
 def test_text_of_a_bad_key_or_a_lost_channel_is_none(sl, key):
     c, _, http = sl
     assert c.text(http, key) is None
@@ -441,6 +547,7 @@ def test_text_of_a_deleted_thread_is_gone_for_the_framework(sl):
 
 
 # ---- pacing --------------------------------------------------------------------------------------
+
 
 def test_history_and_replies_calls_stay_within_history_per_minute(sl):
     c, fake, http = sl
@@ -466,11 +573,21 @@ def test_history_and_replies_calls_stay_within_history_per_minute(sl):
 
 def test_a_pause_in_the_middle_of_a_page_keeps_what_was_done(sl):
     c, fake, http = sl
-    fake.history[PUB].insert(0, {
-        "user": BOB, "ts": "1796645700.000700", "thread_ts": "1796645700.000700",
-        "reply_count": 1, "latest_reply": "1796645800.000800", "text": "Second thread"})
-    fake.replies[(PUB, "1796645700.000700")] = [fake.history[PUB][0], {
-        "user": ALICE, "ts": "1796645800.000800", "thread_ts": "1796645700.000700", "text": "Yes"}]
+    fake.history[PUB].insert(
+        0,
+        {
+            "user": BOB,
+            "ts": "1796645700.000700",
+            "thread_ts": "1796645700.000700",
+            "reply_count": 1,
+            "latest_reply": "1796645800.000800",
+            "text": "Second thread",
+        },
+    )
+    fake.replies[(PUB, "1796645700.000700")] = [
+        fake.history[PUB][0],
+        {"user": ALICE, "ts": "1796645800.000800", "thread_ts": "1796645700.000700", "text": "Yes"},
+    ]
     c = make(history_per_minute=1, page_size=200)
     got1, cur1, more1 = c.changes(http, json.dumps({"p": 1, "c": {}}), 50)  # PUB is channel 2
     # the newest thread took the one replies call of this minute; the plain messages cost none;
@@ -483,18 +600,26 @@ def test_a_pause_in_the_middle_of_a_page_keeps_what_was_done(sl):
     fake.clock.advance(seconds=60)
     got2, cur2, _ = round_(make(history_per_minute=1, page_size=200), http, cur1)
     assert {x.key for x in got2} == {THREAD}
-    assert fake.per_window("conversations.history") == 1 and fake.per_window(
-        "conversations.replies") == 1
+    assert (
+        fake.per_window("conversations.history") == 1
+        and fake.per_window("conversations.replies") == 1
+    )
 
 
 def test_a_long_thread_pauses_between_pages_and_resumes(sl):
     c, fake, http = sl
-    root = {"user": ALICE, "ts": "1796645700.000700", "thread_ts": "1796645700.000700",
-            "reply_count": 4, "text": "Long one"}
+    root = {
+        "user": ALICE,
+        "ts": "1796645700.000700",
+        "thread_ts": "1796645700.000700",
+        "reply_count": 4,
+        "text": "Long one",
+    }
     fake.history[PUB] = [root]
     fake.replies[(PUB, root["ts"])] = [root] + [
         {"user": BOB, "ts": f"17966458{i:02}.000100", "thread_ts": root["ts"], "text": f"r{i}"}
-        for i in range(4)]
+        for i in range(4)
+    ]
     c = make(history_per_minute=1, page_size=2)  # the strict limit: 2 messages a call
     with pytest.raises(RateLimited):
         c._thread(http, PUB, root["ts"])
@@ -508,11 +633,13 @@ def test_a_long_thread_pauses_between_pages_and_resumes(sl):
         except RateLimited:
             seen.append(1)
     assert [m["text"] for m in msgs] == ["Long one", "r0", "r1", "r2", "r3"]
-    assert len(fake.of("conversations.replies")) == 3 and fake.per_window(
-        "conversations.replies") == 1
+    assert (
+        len(fake.of("conversations.replies")) == 3 and fake.per_window("conversations.replies") == 1
+    )
 
 
 # ---- the reconcile listing -----------------------------------------------------------------------
+
 
 def test_keys_lists_the_thread_roots_of_one_channel_and_never_a_dm(sl):
     c, fake, http = sl
@@ -553,13 +680,15 @@ def test_a_listing_that_fails_raises_and_starts_over(sl):
     assert make(**FAST).keys(http, f"chan:{PUB}") == [THREAD]  # a malformed row is skipped
 
 
-
 # ---- identities ----------------------------------------------------------------------------------
+
 
 def test_identities_are_confirmed_emails_of_active_people(sl):
     c, fake, http = sl
-    assert c.identities(http) == [(ALICE, "email", "alice@acme.test"),
-                                  (BOB, "email", "bob@acme.test")]
+    assert c.identities(http) == [
+        (ALICE, "email", "alice@acme.test"),
+        (BOB, "email", "bob@acme.test"),
+    ]
     assert all(conn.EXT_RE.fullmatch(e) for e, _, _ in c.identities(http))
 
 
@@ -577,6 +706,7 @@ def test_a_refused_email_scope_grants_less_never_more(sl):
 
 # ---- end to end through the sync job -------------------------------------------------------------
 
+
 class World:
     """`conn_sync.sync_all` with the fake Slack as `fetch`, a fake clock and a fake credential."""
 
@@ -585,12 +715,14 @@ class World:
         self.fake = FakeSlack(self.clock)
         self.team = store or Store(root)
         self.team.connectors_add(
-            CID, "slack", conn.check_config("slack", {**CFG, **FAST, **(cfg or {})}), ["*"], "t")
+            CID, "slack", conn.check_config("slack", {**CFG, **FAST, **(cfg or {})}), ["*"], "t"
+        )
         credstore.put(conn.cred_name(CID), TOKEN)
 
     def sync(self):
-        return conn_sync.sync_all(self.root, clock=self.clock, rng=lambda: 1.0,
-                                  fetch=self.fake).get(CID)
+        return conn_sync.sync_all(
+            self.root, clock=self.clock, rng=lambda: 1.0, fetch=self.fake
+        ).get(CID)
 
     def reader(self):
         return ConnStore.reader(self.root, CID, "slack", self.clock)
@@ -599,8 +731,11 @@ class World:
         s = self.reader()
         try:
             mine = {U[who]} if who in U else set()
-            return {s.key_of(h["iid"]) for w in WORDS
-                    for h in s.search(mine, w, stale_after=timedelta(hours=1), limit=200)}
+            return {
+                s.key_of(h["iid"])
+                for w in WORDS
+                for h in s.search(mine, w, stale_after=timedelta(hours=1), limit=200)
+            }
         finally:
             s.close()
 
@@ -678,9 +813,12 @@ def test_a_message_deleted_upstream_leaves_the_mirror_at_the_reconcile(world):
 
 def test_a_thread_whose_root_was_deleted_is_a_tombstone_and_goes(world):
     world.sync()
-    world.fake.history[PUB] = [{**m, "subtype": "tombstone", "text": "This message was deleted."}
-                               if m["ts"] == "1796644800.000100" else m
-                               for m in world.fake.history[PUB]]
+    world.fake.history[PUB] = [
+        {**m, "subtype": "tombstone", "text": "This message was deleted."}
+        if m["ts"] == "1796644800.000100"
+        else m
+        for m in world.fake.history[PUB]
+    ]
     world.clock.advance(hours=25)
     world.sync()
     assert THREAD not in world.visible("alice") and LONE in world.visible("alice")
@@ -743,18 +881,25 @@ def test_no_secret_and_no_slack_text_reaches_a_file_a_log_or_the_audit_chain(wor
     world.fake.errors.clear()
     world.clock.advance(minutes=11)
     world.sync()
-    blobs = b"".join(p.read_bytes() for p in Path(world.root).rglob("*")
-                     if p.is_file() and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
-                     and "-wal" not in p.name and "-shm" not in p.name)
+    blobs = b"".join(
+        p.read_bytes()
+        for p in Path(world.root).rglob("*")
+        if p.is_file()
+        and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
+        and "-wal" not in p.name
+        and "-shm" not in p.name
+    )
     logs = caplog.text + repr(r)
     # the token is only in the fake credential store (and in the `Authorization` the fake saw)
     assert TOKEN not in blobs and TOKEN.decode() not in logs and "upstream said" not in logs
     assert b"upstream said" not in blobs
-    assert all(h.get("authorization") == "Bearer " + TOKEN.decode()
-               for _, _, _, h in world.fake.calls)
+    assert all(
+        h.get("authorization") == "Bearer " + TOKEN.decode() for _, _, _, h in world.fake.calls
+    )
 
 
 # ---- the member surfaces: find and read, as paired askers ----------------------------------------
+
 
 @pytest.fixture
 def gate(team_root, team_cfg, https_app, monkeypatch):
@@ -784,8 +929,10 @@ def ref_of(world, key) -> str:
 
 def test_a_private_channel_is_found_and_read_by_its_members_only(gate):
     w, world = gate
-    titles = {who: {h["title"] for h in run(w, who, federate.find, "budget")}
-              for who in ("a", "b", "admin")}
+    titles = {
+        who: {h["title"] for h in run(w, who, federate.find, "budget")}
+        for who in ("a", "b", "admin")
+    }
     assert titles["a"] == {"#leadership: Budget cuts for next year secretcanary"}
     assert titles["b"] == set() == titles["admin"]
     secret = ref_of(world, SECRET)
@@ -806,9 +953,11 @@ def test_a_private_channel_is_found_and_read_by_its_members_only(gate):
 def test_a_public_channel_is_narrower_here_than_in_slack(gate):
     w, world = gate
     assert {h["title"] for h in run(w, "a", federate.find, "release")} == {
-        "#general: Release plan for the quarter"}
+        "#general: Release plan for the quarter"
+    }
     assert {h["title"] for h in run(w, "b", federate.find, "release")} == {
-        "#general: Release plan for the quarter"}
+        "#general: Release plan for the quarter"
+    }
     assert run(w, "admin", federate.find, "release") == []  # a Keepfold admin, not in the channel
     out = run(w, "b", federate.read, ref_of(world, THREAD))
     assert "Agreed, shipping Monday" in out["text"]
@@ -818,8 +967,13 @@ def test_an_outside_message_reads_as_external_and_a_dm_is_nowhere(gate):
     w, world = gate
     hit = next(h for h in run(w, "a", federate.find, "deploy"))
     assert hit["origin"] == "external"
-    seen = json.dumps([run(w, who, federate.find, q) for who in ("a", "b", "admin")
-                       for q in ("release", "lunch", "deploy", "budget", "alice", "mpdm")])
+    seen = json.dumps(
+        [
+            run(w, who, federate.find, q)
+            for who in ("a", "b", "admin")
+            for q in ("release", "lunch", "deploy", "budget", "alice", "mpdm")
+        ]
+    )
     s = world.reader()
     assert not s._q("SELECT 1 FROM scopes WHERE ext LIKE '%D0DIRECT01%' OR ext LIKE '%G0GROUPDM1%'")
     s.close()
@@ -855,7 +1009,8 @@ def late_reply(world, chan, root_ts, text, when=None):
     """A reply now to a thread: its history row (reply count, latest reply) and its replies."""
     new = conn_slack._ts(conn_slack._micro(when or world.clock()))
     world.fake.replies[(chan, root_ts)].append(
-        {"user": BOB, "ts": new, "thread_ts": root_ts, "text": text})
+        {"user": BOB, "ts": new, "thread_ts": root_ts, "text": text}
+    )
     row = next(r for r in world.fake.history[chan] if r["ts"] == root_ts)
     row.update(reply_count=len(world.fake.replies[(chan, root_ts)]) - 1, latest_reply=new)
 
@@ -921,18 +1076,27 @@ def test_a_restart_after_the_refresh_refetches_nothing_extra(world):
     world.clock.advance(minutes=6)
     world.sync()
     assert len(world.fake.of("conversations.replies")) == n and not conn_slack._REFRESH.get(
-        (CID, PUB))
+        (CID, PUB)
+    )
 
 
 def test_the_refresh_queue_obeys_history_per_minute(team_root):
     w = World(team_root, {"history_per_minute": 1, "page_size": 15})
     olds = [f"17963{i:05}.000100" for i in range(3)]  # 4 to 5 days before the first sweep
     for i, ts in enumerate(olds):
-        root = {"user": ALICE, "ts": ts, "thread_ts": ts, "reply_count": 1,
-                "latest_reply": ts[:-6] + "5.000200", "text": f"release old thread {i}"}
+        root = {
+            "user": ALICE,
+            "ts": ts,
+            "thread_ts": ts,
+            "reply_count": 1,
+            "latest_reply": ts[:-6] + "5.000200",
+            "text": f"release old thread {i}",
+        }
         w.fake.history[PUB].append(root)
-        w.fake.replies[(PUB, ts)] = [root, {"user": BOB, "ts": ts[:-6] + "5.000200",
-                                            "thread_ts": ts, "text": "first reply"}]
+        w.fake.replies[(PUB, ts)] = [
+            root,
+            {"user": BOB, "ts": ts[:-6] + "5.000200", "thread_ts": ts, "text": "first reply"},
+        ]
     keys = [f"{PUB}:{ts}" for ts in olds]
     run_until(w, lambda: all(len(w.visible("alice") & {k}) for k in keys + [THREAD]))
     w.clock.advance(days=2)
@@ -947,11 +1111,18 @@ def test_the_refresh_queue_obeys_history_per_minute(team_root):
 
 # ---- a thread whose replies keep failing must not stall the channels ---------------------------
 
+
 @pytest.mark.parametrize("word", ["weird_thing", "internal_error"])
 def test_a_poison_thread_stalls_two_turns_and_the_third_moves_on(world, caplog, word):
     caplog.set_level(logging.WARNING)
-    root = {"user": ALICE, "ts": "1796645900.000900", "thread_ts": "1796645900.000900",
-            "reply_count": 1, "latest_reply": "1796645950.000100", "text": "poison"}
+    root = {
+        "user": ALICE,
+        "ts": "1796645900.000900",
+        "thread_ts": "1796645900.000900",
+        "reply_count": 1,
+        "latest_reply": "1796645950.000100",
+        "text": "poison",
+    }
     world.fake.history[PRIV].insert(0, root)  # PRIV is first in id order: PUB waits behind it
     world.fake.poison[PRIV, root["ts"]] = word
     for _ in range(2):
@@ -965,14 +1136,20 @@ def test_a_poison_thread_stalls_two_turns_and_the_third_moves_on(world, caplog, 
     warned = [x for x in caplog.records if x.name == conn_slack.__name__]
     assert len(warned) == 1 and "poison" not in warned[0].getMessage()
     assert word not in warned[0].getMessage().replace("upstream_error", "").replace(
-        "server_error", "") and ("upstream_error" in warned[0].getMessage()
-                                 or "server_error" in warned[0].getMessage())
+        "server_error", ""
+    ) and ("upstream_error" in warned[0].getMessage() or "server_error" in warned[0].getMessage())
     assert f"{PRIV}:{root['ts']}" not in world.visible("alice")
 
 
 def test_a_success_resets_the_count_and_an_auth_word_is_never_skipped(world):
-    root = {"user": ALICE, "ts": "1796645900.000900", "thread_ts": "1796645900.000900",
-            "reply_count": 1, "latest_reply": "1796645950.000100", "text": "budget denied"}
+    root = {
+        "user": ALICE,
+        "ts": "1796645900.000900",
+        "thread_ts": "1796645900.000900",
+        "reply_count": 1,
+        "latest_reply": "1796645950.000100",
+        "text": "budget denied",
+    }
     world.fake.history[PRIV].insert(0, root)
     world.fake.poison[PRIV, root["ts"]] = "no_permission"
     for _ in range(5):
@@ -984,7 +1161,9 @@ def test_a_success_resets_the_count_and_an_auth_word_is_never_skipped(world):
     world.clock.advance(hours=3)
     assert conn_slack._FAILS == {(CID, PRIV, root["ts"]): 1}
     del world.fake.poison[PRIV, root["ts"]]
-    world.fake.replies[(PRIV, root["ts"])] = [root, {"user": BOB, "ts": "1796645950.000100",
-                                                       "thread_ts": root["ts"], "text": "ok"}]
+    world.fake.replies[(PRIV, root["ts"])] = [
+        root,
+        {"user": BOB, "ts": "1796645950.000100", "thread_ts": root["ts"], "text": "ok"},
+    ]
     assert world.sync()["error"] == "none" and not conn_slack._FAILS
     assert f"{PRIV}:{root['ts']}" in world.visible("alice")

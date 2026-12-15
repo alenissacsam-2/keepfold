@@ -71,10 +71,20 @@ OVERAGE = "http://schemas.microsoft.com/claims/groups.link"  # Entra: the list w
 PENDING_SECONDS = 600
 SKEW = 120  # seconds of clock skew allowed on Conditions
 MAX_BYTES = 512 * 1024  # a decoded Response larger than this is refused
-SIGNATURE_METHODS = frozenset(getattr(SignatureMethod, n) for n in (
-    "RSA_SHA256", "RSA_SHA384", "RSA_SHA512", "ECDSA_SHA256", "ECDSA_SHA384", "ECDSA_SHA512"))
-DIGEST_ALGORITHMS = frozenset((DigestAlgorithm.SHA256, DigestAlgorithm.SHA384,
-                               DigestAlgorithm.SHA512))  # never SHA-1 (nor SHA-224)
+SIGNATURE_METHODS = frozenset(
+    getattr(SignatureMethod, n)
+    for n in (
+        "RSA_SHA256",
+        "RSA_SHA384",
+        "RSA_SHA512",
+        "ECDSA_SHA256",
+        "ECDSA_SHA384",
+        "ECDSA_SHA512",
+    )
+)
+DIGEST_ALGORITHMS = frozenset(
+    (DigestAlgorithm.SHA256, DigestAlgorithm.SHA384, DigestAlgorithm.SHA512)
+)  # never SHA-1 (nor SHA-224)
 
 
 def _q(ns: str, name: str) -> str:
@@ -82,8 +92,14 @@ def _q(ns: str, name: str) -> str:
 
 
 def _parser() -> etree.XMLParser:
-    return etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False,
-                           dtd_validation=False, huge_tree=False, collect_ids=False)
+    return etree.XMLParser(
+        resolve_entities=False,
+        no_network=True,
+        load_dtd=False,
+        dtd_validation=False,
+        huge_tree=False,
+        collect_ids=False,
+    )
 
 
 class SamlError(Exception):
@@ -106,6 +122,7 @@ class Provider:
 @dataclass(frozen=True)
 class Identity:
     """What a verified Response says about the person (all of it read from the signed element)."""
+
     provider: Provider
     name_id: str
     email: str | None
@@ -116,12 +133,20 @@ class Identity:
 
 
 def providers(cfg: TeamConfig) -> list[Provider]:
-    return [Provider(e["id"], str(e.get("name") or e["id"]), e["entity_id"], e["sso_url"],
-                     e["cert_file"], e.get("email_attribute") or "",
-                     e.get("groups_attribute") or "",
-                     tuple(str(d).lower() for d in e.get("domains") or ()),
-                     e.get("email_trusted") is True)
-            for e in cfg.saml]
+    return [
+        Provider(
+            e["id"],
+            str(e.get("name") or e["id"]),
+            e["entity_id"],
+            e["sso_url"],
+            e["cert_file"],
+            e.get("email_attribute") or "",
+            e.get("groups_attribute") or "",
+            tuple(str(d).lower() for d in e.get("domains") or ()),
+            e.get("email_trusted") is True,
+        )
+        for e in cfg.saml
+    ]
 
 
 def provider(cfg: TeamConfig, pid: str) -> Provider:
@@ -149,8 +174,10 @@ def _h(raw: str) -> str:
 
 # ---- the request ---------------------------------------------------------------------------------
 
-def start(st: Store, cfg: TeamConfig, pid: str, host: str, next_: str,
-          now: float | None = None) -> tuple[str, str]:
+
+def start(
+    st: Store, cfg: TeamConfig, pid: str, host: str, next_: str, now: float | None = None
+) -> tuple[str, str]:
     """(the IdP's HTTP-Redirect URL with the AuthnRequest, the browser cookie value). The request
     id is kept for PENDING_SECONDS and used once. The request is not signed (no SP key in 1.0;
     the metadata says so)."""
@@ -158,8 +185,14 @@ def start(st: Store, cfg: TeamConfig, pid: str, host: str, next_: str,
     t = time.time() if now is None else now
     rid = "_" + secrets.token_hex(20)  # an xs:ID may not start with a digit
     browser = secrets.token_urlsafe(32)
-    attrs = {"ID": rid, "Version": "2.0", "IssueInstant": _stamp(t), "Destination": p.sso_url,
-             "ProtocolBinding": POST_BINDING, "AssertionConsumerServiceURL": acs_url(host)}
+    attrs = {
+        "ID": rid,
+        "Version": "2.0",
+        "IssueInstant": _stamp(t),
+        "Destination": p.sso_url,
+        "ProtocolBinding": POST_BINDING,
+        "AssertionConsumerServiceURL": acs_url(host),
+    }
     root = etree.Element(_q(SAMLP, "AuthnRequest"), attrs, nsmap={"samlp": SAMLP, "saml": SAML})
     etree.SubElement(root, _q(SAML, "Issuer")).text = sp_entity_id(host, p)
     etree.SubElement(root, _q(SAMLP, "NameIDPolicy"), AllowCreate="false")
@@ -173,18 +206,31 @@ def start(st: Store, cfg: TeamConfig, pid: str, host: str, next_: str,
 
 def metadata(host: str, p: Provider) -> bytes:
     """Our SP metadata for one provider: entity id, ACS URL, NameID formats; no signing key."""
-    root = etree.Element(_q(MD, "EntityDescriptor"), nsmap={"md": MD},
-                         entityID=sp_entity_id(host, p))
-    sp = etree.SubElement(root, _q(MD, "SPSSODescriptor"), AuthnRequestsSigned="false",
-                          WantAssertionsSigned="true", protocolSupportEnumeration=SAMLP)
+    root = etree.Element(
+        _q(MD, "EntityDescriptor"), nsmap={"md": MD}, entityID=sp_entity_id(host, p)
+    )
+    sp = etree.SubElement(
+        root,
+        _q(MD, "SPSSODescriptor"),
+        AuthnRequestsSigned="false",
+        WantAssertionsSigned="true",
+        protocolSupportEnumeration=SAMLP,
+    )
     for fmt in (PERSISTENT, UNSPECIFIED):
         etree.SubElement(sp, _q(MD, "NameIDFormat")).text = fmt
-    etree.SubElement(sp, _q(MD, "AssertionConsumerService"), Binding=POST_BINDING,
-                     Location=acs_url(host), index="0", isDefault="true")
+    etree.SubElement(
+        sp,
+        _q(MD, "AssertionConsumerService"),
+        Binding=POST_BINDING,
+        Location=acs_url(host),
+        index="0",
+        isDefault="true",
+    )
     return etree.tostring(root, xml_declaration=True, encoding="UTF-8")
 
 
 # ---- parsing and shape ---------------------------------------------------------------------------
+
 
 def parse(xml: bytes) -> etree._Element:
     """The document's root; SamlError for anything that is not plain XML: a DOCTYPE or an entity
@@ -195,7 +241,7 @@ def parse(xml: bytes) -> etree._Element:
         raise SamlError("dtd")  # the same thing in an encoding this line cannot read (UTF-16)
     try:
         root = etree.fromstring(xml, parser=_parser())
-    except (etree.XMLSyntaxError, ValueError):
+    except etree.XMLSyntaxError, ValueError:
         raise SamlError("bad_xml") from None
     info = root.getroottree().docinfo
     if info.doctype or info.internalDTD is not None or info.externalDTD is not None:
@@ -244,13 +290,18 @@ def shape(root: etree._Element) -> etree._Element:
     return a
 
 
-def _verify(root: etree._Element, where: str, cert: x509.Certificate, tag: str,
-            want_id: str) -> etree._Element:
+def _verify(
+    root: etree._Element, where: str, cert: x509.Certificate, tag: str, want_id: str
+) -> etree._Element:
     """The element signed by the Signature at `where` (an XPath prefix under the root), checked
     against `cert` alone; SamlError unless that element is the `tag` with ID `want_id`."""
     config = SignatureConfiguration(
-        require_x509=True, location=where, expect_references=1,
-        signature_methods=SIGNATURE_METHODS, digest_algorithms=DIGEST_ALGORITHMS)
+        require_x509=True,
+        location=where,
+        expect_references=1,
+        signature_methods=SIGNATURE_METHODS,
+        digest_algorithms=DIGEST_ALGORITHMS,
+    )
     try:
         got = XMLVerifier().verify(root, x509_cert=cert, expect_config=config, parser=_parser())
     except Exception:  # noqa: BLE001  (signxml, lxml and base64 raise many types: all mean no)
@@ -268,7 +319,7 @@ def _cert(root: Path, p: Provider) -> x509.Certificate:
         if not path.is_relative_to(base) or path.stat().st_size > 64 * 1024:
             raise SamlError("cert")
         certs = x509.load_pem_x509_certificates(path.read_bytes())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         raise SamlError("cert") from None
     if len(certs) != 1:
         raise SamlError("cert")  # one key is trusted, not a list
@@ -276,6 +327,7 @@ def _cert(root: Path, p: Provider) -> x509.Certificate:
 
 
 # ---- reading the signed element ------------------------------------------------------------------
+
 
 def _text(el: etree._Element) -> str:
     """The full text of an element that holds only text (never a comment or a child)."""
@@ -301,8 +353,9 @@ def _one(parent: etree._Element, ns: str, name: str) -> etree._Element:
     return found[0]
 
 
-def _identity(signed: etree._Element, p: Provider, rid: str, acs: str, sp_id: str,
-              t: float) -> tuple[str, list[float]]:
+def _identity(
+    signed: etree._Element, p: Provider, rid: str, acs: str, sp_id: str, t: float
+) -> tuple[str, list[float]]:
     """(the NameID, the times the assertion stays good until), after every check on the signed
     Assertion: Issuer, Audience, Conditions, the bearer confirmation (Recipient, InResponseTo,
     NotOnOrAfter), and a NameID that is not transient."""
@@ -310,8 +363,11 @@ def _identity(signed: etree._Element, p: Provider, rid: str, acs: str, sp_id: st
         raise SamlError("bad_issuer")
     cond = _one(signed, SAML, "Conditions")
     for child in cond:
-        if child.tag not in (_q(SAML, "AudienceRestriction"), _q(SAML, "OneTimeUse"),
-                             _q(SAML, "ProxyRestriction")):
+        if child.tag not in (
+            _q(SAML, "AudienceRestriction"),
+            _q(SAML, "OneTimeUse"),
+            _q(SAML, "ProxyRestriction"),
+        ):
             raise SamlError("bad_condition")  # an unknown condition cannot be met
     limit = _time(cond.get("NotOnOrAfter"))
     if cond.get("NotBefore") is not None and t < _time(cond.get("NotBefore")) - SKEW:
@@ -320,15 +376,20 @@ def _identity(signed: etree._Element, p: Provider, rid: str, acs: str, sp_id: st
         raise SamlError("expired")
     restrictions = cond.findall(_q(SAML, "AudienceRestriction"))
     if not restrictions or not all(
-            sp_id in [_text(a) for a in r.findall(_q(SAML, "Audience"))] for r in restrictions):
+        sp_id in [_text(a) for a in r.findall(_q(SAML, "Audience"))] for r in restrictions
+    ):
         raise SamlError("bad_audience")
     subject = _one(signed, SAML, "Subject")
     name = _one(subject, SAML, "NameID")
     if name.get("Format") == TRANSIENT:
         raise SamlError("transient_nameid")
     name_id = _text(name)
-    if not name_id or name_id != name_id.strip() or len(name_id) > 256 or any(
-            ord(c) < 32 for c in name_id):
+    if (
+        not name_id
+        or name_id != name_id.strip()
+        or len(name_id) > 256
+        or any(ord(c) < 32 for c in name_id)
+    ):
         raise SamlError("bad_nameid")
     good = None
     for sc in subject.findall(_q(SAML, "SubjectConfirmation")):
@@ -336,8 +397,12 @@ def _identity(signed: etree._Element, p: Provider, rid: str, acs: str, sp_id: st
         if sc.get("Method") != BEARER or len(data) != 1:
             continue
         d = data[0]
-        if (d.get("Recipient") == acs and d.get("InResponseTo") == rid
-                and d.get("NotBefore") is None and t < _time(d.get("NotOnOrAfter"))):
+        if (
+            d.get("Recipient") == acs
+            and d.get("InResponseTo") == rid
+            and d.get("NotBefore") is None
+            and t < _time(d.get("NotOnOrAfter"))
+        ):
             good = _time(d.get("NotOnOrAfter"))
             break
     if good is None:
@@ -352,21 +417,30 @@ def _attribute(signed: etree._Element, name: str) -> list[str] | None:
     out: list[str] | None = None
     for a in signed.iterfind(f"{{{SAML}}}AttributeStatement/{{{SAML}}}Attribute"):
         if a.get("Name") == name:
-            out = (out or []) + [v for v in (
-                _text(x) for x in a.findall(_q(SAML, "AttributeValue"))) if v]
+            out = (out or []) + [
+                v for v in (_text(x) for x in a.findall(_q(SAML, "AttributeValue"))) if v
+            ]
     return out
 
 
 # ---- the response --------------------------------------------------------------------------------
 
-def finish(root: Path, st: Store, cfg: TeamConfig, saml_response: str, cookie: str | None,
-           host: str, now: float | None = None) -> Identity:
+
+def finish(
+    root: Path,
+    st: Store,
+    cfg: TeamConfig,
+    saml_response: str,
+    cookie: str | None,
+    host: str,
+    now: float | None = None,
+) -> Identity:
     """Check a posted `SAMLResponse` (base64) and return who it says; SamlError otherwise, and a
     request id is spent either way (it is used once, so a retry starts a new sign-in)."""
     t = time.time() if now is None else now
     try:
         xml = base64.b64decode(saml_response, validate=True)
-    except (binascii.Error, ValueError, TypeError):
+    except binascii.Error, ValueError, TypeError:
         raise SamlError("bad_base64") from None
     tree = parse(xml)
     rid = tree.get("InResponseTo")
@@ -375,8 +449,11 @@ def finish(root: Path, st: Store, cfg: TeamConfig, saml_response: str, cookie: s
     row = st.saml_pending_take(rid, _stamp(t))
     if row is None:
         raise SamlError("no_pending")  # unknown, expired, or already used: a replay
-    if not (isinstance(cookie, str) and cookie and hmac.compare_digest(
-            _h(cookie).encode(), row["browser"].encode())):
+    if not (
+        isinstance(cookie, str)
+        and cookie
+        and hmac.compare_digest(_h(cookie).encode(), row["browser"].encode())
+    ):
         raise SamlError("bad_browser")
     p = provider(cfg, row["provider"])
     acs, sp_id = acs_url(host), sp_entity_id(host, p)
@@ -391,8 +468,9 @@ def finish(root: Path, st: Store, cfg: TeamConfig, saml_response: str, cookie: s
     cert = _cert(root, p)
     if tree.find(_q(DS, "Signature")) is not None:  # a direct child: shape allowed no other
         _verify(tree, "./", cert, _q(SAMLP, "Response"), tree.get("ID"))
-    signed = _verify(tree, f"./{{{SAML}}}Assertion/", cert, _q(SAML, "Assertion"),
-                     assertion.get("ID"))
+    signed = _verify(
+        tree, f"./{{{SAML}}}Assertion/", cert, _q(SAML, "Assertion"), assertion.get("ID")
+    )
     # from here on only `signed` is read: it alone is what the IdP's key vouches for
     name_id, until = _identity(signed, p, rid, acs, sp_id, t)
     mail = _attribute(signed, p.email_attribute)
@@ -401,8 +479,15 @@ def finish(root: Path, st: Store, cfg: TeamConfig, saml_response: str, cookie: s
     key = _h(p.entity_id + "\0" + signed.get("ID"))
     if not st.saml_seen_add(key, _stamp(max(until) + SKEW), _stamp(t)):
         raise SamlError("replay")
-    return Identity(p, name_id, mail[0] if mail and len(mail) == 1 else None, groups, overage,
-                    row["next"], signed.get("ID"))
+    return Identity(
+        p,
+        name_id,
+        mail[0] if mail and len(mail) == 1 else None,
+        groups,
+        overage,
+        row["next"],
+        signed.get("ID"),
+    )
 
 
 def sync_groups(root: Path, st: Store, who: Identity, user_id: str) -> None:
@@ -412,6 +497,12 @@ def sync_groups(root: Path, st: Store, who: Identity, user_id: str) -> None:
     p = who.provider
     if p.groups_attribute:
         from keepfold_business import groups  # lazy: groups imports the store and audit only
-        claims = ({"hasgroups": True} if who.overage
-                  else {} if who.groups is None else {p.groups_attribute: who.groups})
+
+        claims = (
+            {"hasgroups": True}
+            if who.overage
+            else {}
+            if who.groups is None
+            else {p.groups_attribute: who.groups}
+        )
         groups.sync(root, st, p.entity_id, p.groups_attribute, user_id, claims)

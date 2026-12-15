@@ -40,8 +40,11 @@ def stamp(v, data) -> None:
 
 
 def format_events(v):
-    return [e for e in EventLog(v).iter_events() if e["kind"] == "change"
-            and e.get("payload", {}).get("note") == "format"]
+    return [
+        e
+        for e in EventLog(v).iter_events()
+        if e["kind"] == "change" and e.get("payload", {}).get("note") == "format"
+    ]
 
 
 def test_future_vault_refused(v):
@@ -49,17 +52,21 @@ def test_future_vault_refused(v):
     same Vault writes again (the cache follows the stamp's mtime and size)."""
     stamp(v, {"format": 99, "vault_id": "x"})
     assert vault_format.state(v.root).status == "too_new"
-    for write in (lambda: v.create_note("note", "fresh", {"title": "Fresh"}, "body"),
-                  lambda: EventLog(v).append(session="cli", kind="log", source="self",
-                                             fields={"payload": {"kind": "touch"}}),
-                  lambda: v.write_text(v.root / "notes" / "x.md", "x"),
-                  lambda: v.job_lock(".keepfold/job.lock", 0.1, "busy").__enter__()):
+    for write in (
+        lambda: v.create_note("note", "fresh", {"title": "Fresh"}, "body"),
+        lambda: EventLog(v).append(
+            session="cli", kind="log", source="self", fields={"payload": {"kind": "touch"}}
+        ),
+        lambda: v.write_text(v.root / "notes" / "x.md", "x"),
+        lambda: v.job_lock(".keepfold/job.lock", 0.1, "busy").__enter__(),
+    ):
         with pytest.raises(VaultError) as e:
             write()
         assert e.value.code == "vault_too_new" and "vault format 99" in str(e.value)
     assert not (v.root / "notes" / "fresh.md").exists()
     assert not (v.root / ".keepfold" / "lock").exists()
     from keepfold.mcp_server import ERROR_NEXT  # an agent is told not to retry
+
     assert "do not retry" in ERROR_NEXT["vault_too_new"]
     assert "do not retry" in ERROR_NEXT["format_unreadable"]
     assert v.read("me", "profile")  # reads work
@@ -71,7 +78,7 @@ def test_future_vault_refused(v):
 def test_unreadable_and_missing_stamp(v):
     assert vault_format.state(v.root).status == "needs_upgrade"
     v.write_text(v.root / "notes" / "a.md", "a\n")  # no stamp yet: still writable
-    for bad in ("{not json", '{"format": "1"}', '{"format": true}', '[1]', '{"format": 0}'):
+    for bad in ("{not json", '{"format": "1"}', '{"format": true}', "[1]", '{"format": 0}'):
         stamp(v, bad)
         assert vault_format.state(v.root).status == "unreadable", bad
         with pytest.raises(VaultError) as e:
@@ -85,8 +92,12 @@ def test_unreadable_and_missing_stamp(v):
 
 def test_stamp_written_once(v):
     for verdict in ("correct", "wrong", "correct"):  # evidence the fold must keep as it is
-        EventLog(v).append(session="cli", kind="grade", source="tutor",
-                           fields={"object": "concept:two-pointers", "verdict": verdict})
+        EventLog(v).append(
+            session="cli",
+            kind="grade",
+            source="tutor",
+            fields={"object": "concept:two-pointers", "verdict": verdict},
+        )
     before = list(EventLog(v).iter_events())
     assert vault_format.write_stamp(v) is True
     assert vault_format.write_stamp(v) is False
@@ -112,8 +123,15 @@ def test_stamp_written_once(v):
 
 def test_hook_never_stamps(v, monkeypatch):
     monkeypatch.setenv("KEEPFOLD_VAULT", str(v.root))
-    prime_hook.run(json.dumps({"session_id": "chat-1", "hook_event_name": "UserPromptSubmit",
-                               "prompt": "How does a car motor work?"}))
+    prime_hook.run(
+        json.dumps(
+            {
+                "session_id": "chat-1",
+                "hook_event_name": "UserPromptSubmit",
+                "prompt": "How does a car motor work?",
+            }
+        )
+    )
     list(Vault(v.root).iter_notes())  # opening and reading the vault stamps nothing either
     assert not (v.root / vault_format.STAMP).exists()
 
@@ -142,11 +160,13 @@ def test_init_stamps_and_keeps_the_stamp_in_git(tmp_path):
     assert ignore.index(FORMAT_KEEP) > ignore.index(".keepfold/*")
     if (root / ".git").is_dir():
         git = shutil.which("git") or "git"
-        tracked = subprocess.run([git, "-C", str(root), "ls-files"], capture_output=True,
-                                 text=True).stdout.splitlines()
+        tracked = subprocess.run(
+            [git, "-C", str(root), "ls-files"], capture_output=True, text=True
+        ).stdout.splitlines()
         assert vault_format.STAMP in tracked
-        fsync = subprocess.run([git, "-C", str(root), "config", "core.fsync"],
-                               capture_output=True, text=True).stdout.strip()
+        fsync = subprocess.run(
+            [git, "-C", str(root), "config", "core.fsync"], capture_output=True, text=True
+        ).stdout.strip()
         assert fsync == "committed"
     again = CliRunner().invoke(app, ["init", str(root)])
     assert f"created  {vault_format.STAMP}" not in again.output
@@ -174,8 +194,10 @@ def test_app_start_stamps(v, monkeypatch):
 
 # ---- run 2: a vault this Keepfold must not change still reads (D7 §2.6) ------------------
 
+
 def app_get(a, path):
     import http.client
+
     c = http.client.HTTPConnection("127.0.0.1", a.port, timeout=60)
     c.request("GET", path, headers={"Host": f"127.0.0.1:{a.port}", "X-Keepfold-Token": a.token})
     r = c.getresponse()
@@ -188,9 +210,9 @@ def serve_app(root):
     import threading
 
     from keepfold.app import server
+
     srv, a = server.make_server(root)
-    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05},
-                     daemon=True).start()
+    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
     return srv, a
 
 
@@ -213,23 +235,31 @@ def test_too_new_vault_still_reads(root, bad, monkeypatch):
     before = files(root)
 
     async def body(call):
-        for name, args in (("keepfold_prime", {"prompt": "How do two pointers work?"}),
-                           ("keepfold_find", {"query": "pointers"}),
-                           ("keepfold_recall", {"query": "two pointers"}),
-                           ("keepfold_read", {"id": "two-pointers"}),
-                           ("keepfold_context", {"topic": "pointers"})):
+        for name, args in (
+            ("keepfold_prime", {"prompt": "How do two pointers work?"}),
+            ("keepfold_find", {"query": "pointers"}),
+            ("keepfold_recall", {"query": "two pointers"}),
+            ("keepfold_read", {"id": "two-pointers"}),
+            ("keepfold_context", {"topic": "pointers"}),
+        ):
             out = await call(name, args)
             assert "error" not in out, (name, out)
             assert ("vault format 99" in out.get("notice", "")) is too_new, (name, out)
-        out = await call("keepfold_log", {"kind": "touch",
-                                          "payload": {"ids": ["two-pointers"]}})
+        out = await call("keepfold_log", {"kind": "touch", "payload": {"ids": ["two-pointers"]}})
         assert out["error"] == code and "do not retry" in out["next"]
 
     run(root, body)
     # the prime hook answers with context, not its failure nudge
     monkeypatch.setenv("KEEPFOLD_VAULT", str(root))
-    raw = prime_hook.run(json.dumps({"session_id": "chat-1", "hook_event_name":
-                                     "UserPromptSubmit", "prompt": "two pointers"}))
+    raw = prime_hook.run(
+        json.dumps(
+            {
+                "session_id": "chat-1",
+                "hook_event_name": "UserPromptSubmit",
+                "prompt": "two pointers",
+            }
+        )
+    )
     if prime_hook.pending is not None:
         prime_hook.pending.join(30)
     assert raw and prime_hook.NUDGE not in raw
@@ -291,9 +321,15 @@ def test_format_flip_between_calls(root):
 
     async def main():
         async with Client(mcp) as client:
+
             async def log(n):
-                r = await client.call_tool("keepfold_log", {"kind": "touch", "payload": {
-                    "ids": [f"flip-{n}" if n >= 0 else "two-pointers"]}})
+                r = await client.call_tool(
+                    "keepfold_log",
+                    {
+                        "kind": "touch",
+                        "payload": {"ids": [f"flip-{n}" if n >= 0 else "two-pointers"]},
+                    },
+                )
                 return r.structured_content
 
             for n in range(3):
@@ -314,7 +350,8 @@ def test_format_flip_between_calls(root):
         srv.server_close()
     assert (root / vault_format.STAMP).read_text(encoding="utf-8") == good
     assert sorted(p.name for p in (root / "notes").glob("flip-*.md")) == [
-        f"flip-{n}.md" for n in range(3)]
+        f"flip-{n}.md" for n in range(3)
+    ]
     assert not [p for p in root.rglob("*.tmp") if ".git" not in p.parts]
     assert not (root / ".keepfold" / "lock").exists()
     touched = [e for e in EventLog(Vault(root)).iter_events() if e["kind"] == "log"]

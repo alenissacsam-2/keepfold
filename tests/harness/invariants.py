@@ -71,12 +71,19 @@ def _copy_if_there(src, dst):
 
 
 def _replay(root: Path) -> subprocess.CompletedProcess:
-    return subprocess.run([*REPLAY, str(root)], capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", timeout=300)
+    return subprocess.run(
+        [*REPLAY, str(root)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=300,
+    )
 
 
-def check(root: Path, receipts: list[tuple[str, str]] = (),
-          since: float | None = None) -> list[str]:
+def check(
+    root: Path, receipts: list[tuple[str, str]] = (), since: float | None = None
+) -> list[str]:
     """`receipts`: (path, sha256) pairs, the path vault-relative or absolute. `since`: a
     time.time() from the run's start; None means any temp file is a leftover."""
     root = Path(root).resolve()
@@ -117,7 +124,11 @@ def check(root: Path, receipts: list[tuple[str, str]] = (),
             bad = first if first.returncode else second
             problems.append(f"keepfold replay failed: {bad.stdout}{bad.stderr}")
         elif second.stdout.splitlines() != [
-                *first.stdout.splitlines()[-len(levels.STATES) - 1:-1], "0 note(s) updated"]:
-            problems.append(f"keepfold replay is not stable: the first run said\n{first.stdout}"
-                            f"the second\n{second.stdout}")
+            *first.stdout.splitlines()[-len(levels.STATES) - 1 : -1],
+            "0 note(s) updated",
+        ]:
+            problems.append(
+                f"keepfold replay is not stable: the first run said\n{first.stdout}"
+                f"the second\n{second.stdout}"
+            )
     return problems

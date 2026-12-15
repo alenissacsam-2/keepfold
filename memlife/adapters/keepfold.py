@@ -284,14 +284,20 @@ class KeepfoldAdapter(Adapter):
         cue, steps = str(les["cue"]), [str(x) for x in les.get("steps") or []]
         cited = [self._pages[e] for e in les.get("evidence") or [] if e in self._pages]
         title = cue[:1].upper() + cue[1:]
-        body = (f"# {title}\n\n## Cue\n\n{cue}\n\n## Steps\n\n"
-                + "".join(f"- {x}\n" for x in steps)
-                + "\n## Pitfalls\n\n## Done when\n\n## Evidence\n\n"
-                + "".join(f"- [[{c}]]\n" for c in cited) + "\n## Confidence\n")
+        body = (
+            f"# {title}\n\n## Cue\n\n{cue}\n\n## Steps\n\n"
+            + "".join(f"- {x}\n" for x in steps)
+            + "\n## Pitfalls\n\n## Done when\n\n## Evidence\n\n"
+            + "".join(f"- [[{c}]]\n" for c in cited)
+            + "\n## Confidence\n"
+        )
         nid = f"{key}-{len(mine) + 1}"
         Vault(self._live.root).create_note(
-            "note", nid, {"title": title, "kind": "note", "tags": ["playbook"],
-                          "summary": "; ".join(steps)}, body)
+            "note",
+            nid,
+            {"title": title, "kind": "note", "tags": ["playbook"], "summary": "; ".join(steps)},
+            body,
+        )
         mine.append(nid)
 
     def _retire(self, pid: str) -> None:
@@ -557,9 +563,7 @@ class KeepfoldAdapter(Adapter):
                                 payload = ev.get("payload")
                                 if isinstance(payload, dict) and "vault_id" in payload:
                                     ev["payload"] = {
-                                        pk: pv
-                                        for pk, pv in payload.items()
-                                        if pk != "vault_id"
+                                        pk: pv for pk, pv in payload.items() if pk != "vault_id"
                                     }
                             texts.append(json.dumps(ev, ensure_ascii=False, sort_keys=True))
                         except ValueError:

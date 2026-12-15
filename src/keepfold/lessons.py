@@ -3,6 +3,7 @@
 they are given; keepfold_patch refuses to confirm an agent's playbook while `shape_problems`
 says it is not a lesson yet (HARNESS2 §3 L1, §4: a lesson resting on web text is the poisoning
 path)."""
+
 from __future__ import annotations
 
 import re
@@ -64,9 +65,13 @@ def shape_problems(vault, body: str, evs: list[dict]) -> list[str]:
     tags = [t for ref in dict.fromkeys(_LINK.findall(ev)) if (t := _origin(vault, ref.strip()))]
     tags += [origin.YOU for i in _EVENT.findall(ev) if i in ids]
     if not tags:
-        out.append("## Evidence cites nothing that resolves: name a [[page]] that exists and is "
-                   "not private, or an event id from the log.")
+        out.append(
+            "## Evidence cites nothing that resolves: name a [[page]] that exists and is "
+            "not private, or an event id from the log."
+        )
     elif all(t in (origin.WEB, origin.BROWSE) for t in tags):
-        out.append("## Evidence rests only on web or browse text: cite something the user or "
-                   "their own notes said as well.")
+        out.append(
+            "## Evidence rests only on web or browse text: cite something the user or "
+            "their own notes said as well."
+        )
     return out

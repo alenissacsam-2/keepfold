@@ -19,8 +19,9 @@ CASES = ("store_items.jsonl", "poisoned.jsonl", "real_store_items.jsonl")
 
 def run(lines: list[Any] | bytes, tmp_path: Path) -> tuple[list[Record], Report]:
     p = tmp_path / "x.jsonl"
-    p.write_bytes(lines if isinstance(lines, bytes)
-                  else "\n".join(json.dumps(x) for x in lines).encode())
+    p.write_bytes(
+        lines if isinstance(lines, bytes) else "\n".join(json.dumps(x) for x in lines).encode()
+    )
     rep = Report()
     return list(mem_langmem.read(p, rep)), rep
 
@@ -40,8 +41,9 @@ def test_golden(case: str) -> None:
     recs = list(mem_langmem.read(FIX / case))
     golden = FIX / (case.rsplit(".", 1)[0] + ".records.jsonl")
     if os.environ.get("KEEPFOLD_WRITE_GOLDEN") == "1":
-        golden.write_text("".join(memrec.dumps(r) + "\n" for r in recs), encoding="utf-8",
-                          newline="\n")
+        golden.write_text(
+            "".join(memrec.dumps(r) + "\n" for r in recs), encoding="utf-8", newline="\n"
+        )
         return
     want = [json.loads(ln) for ln in golden.read_text(encoding="utf-8").splitlines()]
     assert [memrec.to_dict(r) for r in recs] == want
@@ -56,10 +58,18 @@ def test_store_items_report() -> None:
 
 
 def test_default_memory_and_scope(tmp_path: Path) -> None:
-    rec = one({"kind": "Memory", "content": {"content": "likes tea"}}, tmp_path,
-              created_at="2026-03-01T10:00:00+00:00", updated_at="2026-05-01T10:00:00+00:00")
-    assert (rec.kind, rec.text, rec.origin, rec.source_tool) == ("claim", "likes tea", "ai",
-                                                                 "langmem")
+    rec = one(
+        {"kind": "Memory", "content": {"content": "likes tea"}},
+        tmp_path,
+        created_at="2026-03-01T10:00:00+00:00",
+        updated_at="2026-05-01T10:00:00+00:00",
+    )
+    assert (rec.kind, rec.text, rec.origin, rec.source_tool) == (
+        "claim",
+        "likes tea",
+        "ai",
+        "langmem",
+    )
     assert rec.scope == {"namespace": "m.u"} and rec.source_id == "m.u/k"
     assert (rec.source_time, rec.time_source) == ("2026-03-01T10:00:00Z", "created")
     assert rec.extra == {"updated_at": "2026-05-01T10:00:00+00:00", "value.kind": "Memory"}
@@ -72,8 +82,13 @@ def test_plain_text_keys(name: str, tmp_path: Path) -> None:
 
 
 def test_triple(tmp_path: Path) -> None:
-    rec = one({"kind": "Triple", "content": {"subject": "A", "predicate": "knows",
-                                              "object": "B", "context": "c"}}, tmp_path)
+    rec = one(
+        {
+            "kind": "Triple",
+            "content": {"subject": "A", "predicate": "knows", "object": "B", "context": "c"},
+        },
+        tmp_path,
+    )
     assert (rec.kind, rec.text, rec.extra["value.context"]) == ("claim", "A knows B", "c")
     assert rec.links == ()
 
@@ -85,10 +100,21 @@ def test_episode_is_held_playbook(tmp_path: Path) -> None:
 
 
 def test_profile_one_claim_per_field(tmp_path: Path) -> None:
-    recs, _ = run([item({"kind": "UserProfile", "content": {"name": "A", "language": " ",
-                                                            "tz": "IST", "n": 3}})], tmp_path)
+    recs, _ = run(
+        [
+            item(
+                {
+                    "kind": "UserProfile",
+                    "content": {"name": "A", "language": " ", "tz": "IST", "n": 3},
+                }
+            )
+        ],
+        tmp_path,
+    )
     assert [(r.text, r.kind_hint, r.source_id) for r in recs] == [
-        ("name: A", "profile", "m.u/k#name"), ("tz: IST", "profile", "m.u/k#tz")]
+        ("name: A", "profile", "m.u/k#name"),
+        ("tz: IST", "profile", "m.u/k#tz"),
+    ]
     assert recs[0].extra == {"value.language": "", "value.n": "3", "value.kind": "UserProfile"}
 
 
@@ -98,14 +124,17 @@ def test_unknown_shape_is_held_page(tmp_path: Path) -> None:
 
 
 def test_template_namespace_and_prefix_string(tmp_path: Path) -> None:
-    recs, _ = run([item({"text": "a"}, namespace=["x", "{user_id}"]),
-                   item({"text": "b"}, namespace="p.q")], tmp_path)
+    recs, _ = run(
+        [item({"text": "a"}, namespace=["x", "{user_id}"]), item({"text": "b"}, namespace="p.q")],
+        tmp_path,
+    )
     assert recs[0].tags == ("unrendered-namespace",) and recs[1].scope == {"namespace": "p.q"}
 
 
 def test_skips_and_blank(tmp_path: Path) -> None:
-    recs, rep = run(b'{"key":"a","value":{"text":"x"}}\n\n[1]\n{"key":"b","value":5}\n'
-                    b'\xff\n{nope\n', tmp_path)
+    recs, rep = run(
+        b'{"key":"a","value":{"text":"x"}}\n\n[1]\n{"key":"b","value":5}\n\xff\n{nope\n', tmp_path
+    )
     assert len(recs) == 1 and rep.blank == 1
     assert [r for _, r in rep.skips] == ["not an object", "no value", "not utf-8", "bad json"]
 
@@ -114,8 +143,19 @@ def test_poisoned_is_safe() -> None:
     rep = Report()
     recs = list(mem_langmem.read(FIX / "poisoned.jsonl", rep))
     assert len(recs) == 4 and dict(rep.reasons) == {"bad json": 1, "not utf-8": 1}
-    for k in ("embedding", "score", "token", "tool_code", "api_key", "id", "ts", "day", "source",
-              "predicted_p", "grader"):
+    for k in (
+        "embedding",
+        "score",
+        "token",
+        "tool_code",
+        "api_key",
+        "id",
+        "ts",
+        "day",
+        "source",
+        "predicted_p",
+        "grader",
+    ):
         assert rep.forbidden[k] >= 1, k
     for r in recs:
         d = memrec.to_dict(r)

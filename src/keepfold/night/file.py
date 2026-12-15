@@ -78,27 +78,35 @@ def left_alone(events, ledger: Ledger, hubs, now: float | None = None) -> set[st
                 logged[it["page"]] = it
     out |= {p for p, how in last.items() if how in ("hand", "undo")}
     now = time.time() if now is None else now
-    return out | {r["item"] for r in ledger.items(PASS) if r["state"] != "todo"
-                  and not retry(r, logged.get(r["item"]), hubs, now)}
+    return out | {
+        r["item"]
+        for r in ledger.items(PASS)
+        if r["state"] != "todo" and not retry(r, logged.get(r["item"]), hubs, now)
+    }
 
 
 def retry(row: dict, item: dict | None, hubs, now: float) -> bool:
     """A failed row from a passing error: its logged hubs all exist and RETRY_S has gone by."""
-    return (row["state"] == "failed" and row.get("why") in PASSING
-            and all(h in hubs for h in (item or {}).get("hubs") or ())
-            and now - (row.get("at") or 0) >= RETRY_S)
+    return (
+        row["state"] == "failed"
+        and row.get("why") in PASSING
+        and all(h in hubs for h in (item or {}).get("hubs") or ())
+        and now - (row.get("at") or 0) >= RETRY_S
+    )
 
 
 def projects_hub(t: topics.Tree, events=()) -> str | None:
     """The hub titled Projects, else the one a Projects card made (renamed, maybe)."""
     made = cards.answers(events)["projects"] if events else None
-    return next((h for h in sorted(t.parent)
-                 if str(t.title.get(h) or "").strip().casefold() == PROJECTS),
-                made if made in t.parent else None)
+    return next(
+        (h for h in sorted(t.parent) if str(t.title.get(h) or "").strip().casefold() == PROJECTS),
+        made if made in t.parent else None,
+    )
 
 
-def file_chats(vault: Vault, embed, *, until: float | None = None,
-               ledger: Ledger | None = None, now=None) -> Counter:
+def file_chats(
+    vault: Vault, embed, *, until: float | None = None, ledger: Ledger | None = None, now=None
+) -> Counter:
     """One tick of the pass. `until`: a time.monotonic() deadline (None: no deadline, for
     tests). Counts record's done and changed items, and unsure, below, unread (no vector yet),
     coding (no Projects hub) and left (the backlog after this tick)."""
@@ -145,13 +153,20 @@ def file_chats(vault: Vault, embed, *, until: float | None = None,
         for i in range(0, len(todo), record.BATCH):
             if until is not None and time.monotonic() >= until:
                 break
-            out += record.file(vault, PASS, todo[i:i + record.BATCH], how="sure",
-                               ledger=ledger, now=now)
-        out["left"] = len(sure) - out["done"] - out["changed"] - out["failed"] \
-            + out["unsure"] + out["unread"]
+            out += record.file(
+                vault, PASS, todo[i : i + record.BATCH], how="sure", ledger=ledger, now=now
+            )
+        out["left"] = (
+            len(sure) - out["done"] - out["changed"] - out["failed"] + out["unsure"] + out["unread"]
+        )
         # (b) cards for what the sure band left (night.cards); a write waits for the click
-        cards.propose(vault, idx, t, cards.plan(
-            idx, t, hv, cents, coding, rest, cards.last_round(events)), now=now)
+        cards.propose(
+            vault,
+            idx,
+            t,
+            cards.plan(idx, t, hv, cents, coding, rest, cards.last_round(events)),
+            now=now,
+        )
     finally:
         if own:
             ledger.close()

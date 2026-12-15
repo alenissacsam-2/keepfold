@@ -22,8 +22,11 @@ FIXTURE = Path(__file__).parent / "fixtures" / "vault_mini"
 
 def _tree(root: Path) -> dict[str, bytes]:
     """The notes and the event log: what a restore must bring back byte for byte."""
-    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*")
-            if p.is_file() and (p.suffix == ".md" or "events" in p.parts)}
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in root.rglob("*")
+        if p.is_file() and (p.suffix == ".md" or "events" in p.parts)
+    }
 
 
 @pytest.mark.gate("G2")
@@ -43,8 +46,9 @@ def test_backup_restore_round_trip(tmp_path, home):
     assert r.exit_code == 0, r.output
     assert f"Restored to {dest.resolve()}" in r.output
     restored = _tree(dest)
-    assert {k: v for k, v in restored.items() if not k.startswith("events/")} == \
-        {k: v for k, v in _tree(root).items() if not k.startswith("events/")}
+    assert {k: v for k, v in restored.items() if not k.startswith("events/")} == {
+        k: v for k, v in _tree(root).items() if not k.startswith("events/")
+    }
     for k, v in _tree(root).items():  # the log only grows: the restore's format event follows
         assert restored[k].startswith(v), k
     assert git(dest, "log", "--format=%s").split() == ["first"]
@@ -80,19 +84,36 @@ def _link() -> zipfile.ZipInfo:
 
 
 @pytest.mark.gate("G2")
-@pytest.mark.parametrize("member,why", [
-    (("/etc/evil.md", "x"), "absolute path"),
-    (("C:/evil.md", "x"), "drive letter"),
-    (("c:evil.md", "x"), "drive letter"),
-    (("notes/../../evil.md", "x"), "'..'"),
-    (("..\\evil.md", "x"), "'..'"),
-    ((_link(), "/etc/passwd"), "symlink"),
-    (("notes/big.md", "x" * (5 << 20)), "restore unpacks for one file"),
-    (("notes/bomb.bin", b"\0" * (2 << 20)), "zip bomb"),
-    ((vault_format.STAMP, json.dumps({"format": vault_format.CODE_FORMAT + 1})), "newer Keepfold"),
-    ((vault_format.STAMP, "not json"), "cannot be read"),
-], ids=["absolute", "drive", "drive-relative", "dotdot", "backslash", "symlink", "oversize",
-        "ratio", "newer-stamp", "bad-stamp"])
+@pytest.mark.parametrize(
+    "member,why",
+    [
+        (("/etc/evil.md", "x"), "absolute path"),
+        (("C:/evil.md", "x"), "drive letter"),
+        (("c:evil.md", "x"), "drive letter"),
+        (("notes/../../evil.md", "x"), "'..'"),
+        (("..\\evil.md", "x"), "'..'"),
+        ((_link(), "/etc/passwd"), "symlink"),
+        (("notes/big.md", "x" * (5 << 20)), "restore unpacks for one file"),
+        (("notes/bomb.bin", b"\0" * (2 << 20)), "zip bomb"),
+        (
+            (vault_format.STAMP, json.dumps({"format": vault_format.CODE_FORMAT + 1})),
+            "newer Keepfold",
+        ),
+        ((vault_format.STAMP, "not json"), "cannot be read"),
+    ],
+    ids=[
+        "absolute",
+        "drive",
+        "drive-relative",
+        "dotdot",
+        "backslash",
+        "symlink",
+        "oversize",
+        "ratio",
+        "newer-stamp",
+        "bad-stamp",
+    ],
+)
 def test_restore_refuses_bad_members(tmp_path, home, monkeypatch, member, why):
     assert Path.home() == home and home.is_relative_to(tmp_path)
     monkeypatch.setattr(backup, "MAX_MEMBER", 4 << 20)
@@ -130,8 +151,10 @@ def test_restore_latest_picks_the_newest_of_a_reason(tmp_path, home):
     first = backup.backup(root, reason="update")
     time.sleep(1.1)  # the zip name has a second's resolution
     newest = backup.backup(root, reason="manual")
-    r = CliRunner().invoke(app, ["restore", "--latest", str(tmp_path / "d0"), "--vault", str(root),
-                                 str(tmp_path / "d1")])
+    r = CliRunner().invoke(
+        app,
+        ["restore", "--latest", str(tmp_path / "d0"), "--vault", str(root), str(tmp_path / "d1")],
+    )
     assert r.exit_code != 0  # a path with --latest is a usage error, not a guess
     r = CliRunner().invoke(app, ["restore", "--latest", "update", "--vault", str(root)])
     assert r.exit_code == 0, r.output

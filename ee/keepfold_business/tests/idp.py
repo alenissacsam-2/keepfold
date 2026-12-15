@@ -56,8 +56,14 @@ class Idp:
 
     # ---- what the browser would do at the provider ------------------------------------------
 
-    def authorize(self, url_or_params, *, sub: str = "sub-1", email: str = "ann@firm.test",
-                  email_verified=True) -> str:
+    def authorize(
+        self,
+        url_or_params,
+        *,
+        sub: str = "sub-1",
+        email: str = "ann@firm.test",
+        email_verified=True,
+    ) -> str:
         q = url_or_params
         if isinstance(q, str):
             assert q.startswith(self.issuer + "/authorize?"), q
@@ -74,13 +80,17 @@ class Idp:
         url = req.full_url
         self.calls.append((req.get_method(), url))
         if url == self.issuer + "/.well-known/openid-configuration":
-            return self._json({"issuer": self.issuer,
-                               "authorization_endpoint": self.issuer + "/authorize",
-                               "token_endpoint": self.issuer + "/token",
-                               "jwks_uri": self.issuer + "/jwks",
-                               "response_types_supported": ["code"],
-                               "code_challenge_methods_supported": ["S256"],
-                               **self.discovery_extra})
+            return self._json(
+                {
+                    "issuer": self.issuer,
+                    "authorization_endpoint": self.issuer + "/authorize",
+                    "token_endpoint": self.issuer + "/token",
+                    "jwks_uri": self.issuer + "/jwks",
+                    "response_types_supported": ["code"],
+                    "code_challenge_methods_supported": ["S256"],
+                    **self.discovery_extra,
+                }
+            )
         if url == self.issuer + "/jwks":
             return self._json({"keys": [_jwk(self.key, self.kid), *self.extra_keys]})
         if url == self.issuer + "/token" and req.data is not None:
@@ -98,8 +108,10 @@ class Idp:
         got = self.codes.pop(form.get("code", ""), None)  # a code works once
         if got is None or form.get("grant_type") != "authorization_code":
             self._fail(req, "invalid_grant")
-        if (form.get("redirect_uri"), form.get("client_id")) != (got["redirect_uri"],
-                                                                 self.client_id):
+        if (form.get("redirect_uri"), form.get("client_id")) != (
+            got["redirect_uri"],
+            self.client_id,
+        ):
             self._fail(req, "invalid_grant")
         verifier = form.get("code_verifier", "")
         want = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode()
@@ -110,22 +122,31 @@ class Idp:
             pair = base64.b64encode(f"{self.client_id}:{self.secret}".encode()).decode()
             if auth != "Basic " + pair:
                 self._fail(req, "invalid_client")
-        return self._json({"access_token": "at", "token_type": "Bearer",
-                           "id_token": self.id_token(got)})
+        return self._json(
+            {"access_token": "at", "token_type": "Bearer", "id_token": self.id_token(got)}
+        )
 
     def id_token(self, got: dict) -> str:
         now = int(time.time())
-        claims = {"iss": self.issuer, "aud": self.client_id, "sub": got["sub"],
-                  "email": got["email"], "email_verified": got["email_verified"],
-                  "nonce": got["nonce"], "iat": now, "exp": now + 300}
+        claims = {
+            "iss": self.issuer,
+            "aud": self.client_id,
+            "sub": got["sub"],
+            "email": got["email"],
+            "email_verified": got["email_verified"],
+            "nonce": got["nonce"],
+            "iat": now,
+            "exp": now + 300,
+        }
         for k, v in self.token_claims.items():
             if v is None:
                 claims.pop(k, None)
             else:
                 claims[k] = v
         key, alg = self.sign_with or (self.key, "RS256")
-        return jwt.encode(claims, key, algorithm=alg,
-                          headers={"kid": self.kid, **self.token_header})
+        return jwt.encode(
+            claims, key, algorithm=alg, headers={"kid": self.kid, **self.token_header}
+        )
 
 
 def other_rsa_key():

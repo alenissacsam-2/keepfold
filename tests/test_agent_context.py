@@ -22,12 +22,16 @@ from keepfold.vault import Vault
 pytestmark = pytest.mark.usefixtures("home")
 
 CORE = "- Call me Sam.\n- Reply in British English.\n"
-PREFS = ("# Preferences\n\n## Coding\n- Python first, type hints always.\n\n"
-         "## Communication\n- Short answers, no fluff.\n\n"
-         "## Personal\n- CANARY-PERS-4Q likes long walks.\n\n"
-         "## Learning\n- I practise tarot reading daily.\n")
-PERSONALITY = ("# Personality\n\n## Communication\n- Direct.\n\n"
-               "## How I think\n- CANARY-THNK-4Q thinks in pictures.\n")
+PREFS = (
+    "# Preferences\n\n## Coding\n- Python first, type hints always.\n\n"
+    "## Communication\n- Short answers, no fluff.\n\n"
+    "## Personal\n- CANARY-PERS-4Q likes long walks.\n\n"
+    "## Learning\n- I practise tarot reading daily.\n"
+)
+PERSONALITY = (
+    "# Personality\n\n## Communication\n- Direct.\n\n"
+    "## How I think\n- CANARY-THNK-4Q thinks in pictures.\n"
+)
 CATALOG = """schema: 1
 domains:
   - id: "misc"
@@ -48,19 +52,37 @@ def vroot(tmp_path):
     r = tmp_path / "vault"
     (r / ".keepfold").mkdir(parents=True)
     (r / "catalog.yaml").write_text(CATALOG, encoding="utf-8")
-    note(r, "concepts/zq4q-tarot.md", "id: zq4q-tarot\ntitle: Tarot reading\nprivate: true\n",
-         "# Tarot reading")
+    note(
+        r,
+        "concepts/zq4q-tarot.md",
+        "id: zq4q-tarot\ntitle: Tarot reading\nprivate: true\n",
+        "# Tarot reading",
+    )
     note(r, "me/core.md", "id: core\n", "# Core\n\n## Core\n" + CORE)
     note(r, "me/preferences.md", "id: preferences\n", PREFS)
     note(r, "me/personality.md", "id: personality\n", PERSONALITY)
-    note(r, "me/profile.md", "id: profile\nsummary: CANARY-PROF-4Q student in Kochi.\n",
-         "# Profile")
-    note(r, "journal/2026-11-20.md", "id: 2026-11-20\ntitle: Day\n",
-         "- CANARY-JRNL-4Q saw the zebracorn today.")
-    note(r, "me/teaching-contract.md", "id: teaching-contract\n",
-         "# Teaching contract\n\n## Core rules\n- CANARY-TCON-4Q quiz me first.\n")
-    note(r, "projects/quokka.md", "id: quokka\ntitle: Quokka app\nstatus: active\n"
-         "summary: CANARY-PROJ-4Q a quokka tracker.\n", "# Quokka app\n\nquokka tracker")
+    note(
+        r, "me/profile.md", "id: profile\nsummary: CANARY-PROF-4Q student in Kochi.\n", "# Profile"
+    )
+    note(
+        r,
+        "journal/2026-11-20.md",
+        "id: 2026-11-20\ntitle: Day\n",
+        "- CANARY-JRNL-4Q saw the zebracorn today.",
+    )
+    note(
+        r,
+        "me/teaching-contract.md",
+        "id: teaching-contract\n",
+        "# Teaching contract\n\n## Core rules\n- CANARY-TCON-4Q quiz me first.\n",
+    )
+    note(
+        r,
+        "projects/quokka.md",
+        "id: quokka\ntitle: Quokka app\nstatus: active\n"
+        "summary: CANARY-PROJ-4Q a quokka tracker.\n",
+        "# Quokka app\n\nquokka tracker",
+    )
     return r
 
 
@@ -111,6 +133,7 @@ def test_a_passing_error_never_strips_the_core_from_rules_files(home, vroot, mon
     """D1 §2.4: when the block cannot be built (a busy vault, a bad profiles.json), the
     periodic refresh leaves the file as it is and Connect shows an error, never a bare block."""
     from keepfold.vault import VaultError
+
     (home / ".codex").mkdir()
     md = home / ".codex" / "AGENTS.md"
     t = targets.by_id()["codex"]
@@ -120,11 +143,13 @@ def test_a_passing_error_never_strips_the_core_from_rules_files(home, vroot, mon
 
     def busy(*a, **k):
         raise VaultError("vault_locked", "The vault is busy; try again in a moment.")
+
     monkeypatch.setattr(profiles, "load", busy)
     assert targets.refresh_rules(entry(vroot)) == []
     assert md.read_bytes() == before and _baks(md) == baks
     assert ("error", "The vault is busy; try again in a moment.") in [
-        (r["change"], r["detail"]) for r in t.plan(True, entry(vroot))]
+        (r["change"], r["detail"]) for r in t.plan(True, entry(vroot))
+    ]
     with pytest.raises(VaultError):
         t.apply(entry(vroot))
     assert md.read_bytes() == before and _baks(md) == baks
@@ -132,13 +157,17 @@ def test_a_passing_error_never_strips_the_core_from_rules_files(home, vroot, mon
 
 def test_an_approve_into_the_core_refreshes_the_block_at_once(home, vroot, monkeypatch):
     from keepfold.app import server
+
     (home / ".codex").mkdir()
     md = home / ".codex" / "AGENTS.md"
     targets.by_id()["codex"].apply(entry(vroot))
     assert "Call me Sam." in md.read_text(encoding="utf-8")
     core = mcp_server.Keepfold(Vault(vroot))
-    out = core._call("keepfold_patch", core.keepfold_patch, {
-        "id": "me/core", "op": "append_to_section", "target": "Core", "text": "Use metric units."})
+    out = core._call(
+        "keepfold_patch",
+        core.keepfold_patch,
+        {"id": "me/core", "op": "append_to_section", "target": "Core", "text": "Use metric units."},
+    )
     assert out["queued"] is True  # no yes: it waits for the app's Approve
     core.sessions.close(summary="test")
     a = server.App(vroot)
@@ -151,8 +180,11 @@ def test_an_approve_into_the_core_refreshes_the_block_at_once(home, vroot, monke
         raise RuntimeError("rules file locked")
 
     monkeypatch.setattr(targets, "refresh_rules", boom)  # logged, never raised
-    core._call("keepfold_patch", core.keepfold_patch, {
-        "id": "me/core", "op": "append_to_section", "target": "Core", "text": "Use 24 h time."})
+    core._call(
+        "keepfold_patch",
+        core.keepfold_patch,
+        {"id": "me/core", "op": "append_to_section", "target": "Core", "text": "Use 24 h time."},
+    )
     core.sessions.close(summary="test")
     p = next(x for x in a.review()["pending"] if x["page"] == "core")
     assert a.review_approve({"key": p["key"]})["count"] == 0
@@ -163,17 +195,18 @@ def test_cursor_and_vscode_rules_files(home, vroot):
     vs = targets._vscode_user()
     vs.mkdir(parents=True)
     assert str(vs).startswith(str(home))
-    for tid, path, head in (("cursor", home / ".cursor" / "rules" / "keepfold.mdc",
-                             targets.CURSOR_HEAD),
-                            ("vscode", vs / "prompts" / "keepfold.instructions.md",
-                             targets.VSCODE_HEAD)):
+    for tid, path, head in (
+        ("cursor", home / ".cursor" / "rules" / "keepfold.mdc", targets.CURSOR_HEAD),
+        ("vscode", vs / "prompts" / "keepfold.instructions.md", targets.VSCODE_HEAD),
+    ):
         t = targets.by_id()[tid]
         t.apply(entry(vroot))
         text = path.read_text(encoding="utf-8")
         assert text.startswith(head) and "Call me Sam." in text and packs.PRIME_LINE in text
         assert not _baks(path)  # a new file: nothing to back up
-        assert str(path) in next(r for r in targets.describe(entry(vroot))
-                                 if r["id"] == tid)["files"]
+        assert (
+            str(path) in next(r for r in targets.describe(entry(vroot)) if r["id"] == tid)["files"]
+        )
         t.remove()
         assert not path.exists() and len(_baks(path)) == 1  # only Keepfold's own rule was in it
 
@@ -214,8 +247,12 @@ def test_block_without_a_vault_is_the_prime_line(home):
 
 
 def test_private_core_and_hidden_subjects_stay_out(home, vroot):
-    note(vroot, "me/core.md", "id: core\nprivate: true\n",
-         "# Core\n\n## Core\n- CANARY-CORE-4Q is private.\n")
+    note(
+        vroot,
+        "me/core.md",
+        "id: core\nprivate: true\n",
+        "# Core\n\n## Core\n- CANARY-CORE-4Q is private.\n",
+    )
     note(vroot, "me/preferences.md", "id: preferences\nprivate: true\n", PREFS)
     (home / ".codex").mkdir()
     targets.by_id()["codex"].apply(entry(vroot))
@@ -228,15 +265,21 @@ def test_private_core_and_hidden_subjects_stay_out(home, vroot):
 
 def test_a_core_line_muted_in_the_xray_stays_out_of_rules_and_packs(home, vroot):
     from keepfold import xray
-    note(vroot, "me/core.md", "id: core\n",
-         "# Core\n\n## Core\n- Call me Sam.\n- CANARY-MUTE-4Q is muted. ^c-mmmmm\n")
+
+    note(
+        vroot,
+        "me/core.md",
+        "id: core\n",
+        "# Core\n\n## Core\n- Call me Sam.\n- CANARY-MUTE-4Q is muted. ^c-mmmmm\n",
+    )
     v = Vault(vroot)
     assert "CANARY-MUTE-4Q" in packs.rule_block(v)
     xray.set_flag(v, "mute", xray.claim("c-mmmmm"), True)
     (home / ".codex").mkdir()
     targets.by_id()["codex"].apply(entry(vroot))
     out = (home / ".codex" / "AGENTS.md").read_text(encoding="utf-8") + "".join(
-        packs.pack(v, n) for n in packs.PACKS)
+        packs.pack(v, n) for n in packs.PACKS
+    )
     assert "Call me Sam." in out and "CANARY-MUTE-4Q" not in out
 
 
@@ -256,7 +299,8 @@ def test_rules_files_follow_each_apps_profile(home, vroot):
     note(vroot, "me/core.md", "id: core\n", "# Core\n\n## Core\n- Call me Alex.\n")
     targets.refresh_rules(entry(vroot))
     assert "Call me Alex." not in (home / ".cursor" / "rules" / "keepfold.mdc").read_text(
-        encoding="utf-8")
+        encoding="utf-8"
+    )
     assert "Call me Alex." in (home / ".codex" / "AGENTS.md").read_text(encoding="utf-8")
 
 
@@ -280,29 +324,48 @@ def test_packs_core_first_scoped_and_capped(vroot):
     for size in packs.SIZES:  # R32a: both sizes cut whole lines and never exceed the size
         big = packs.pack(v, "coding", size)
         assert size - 300 < len(big) <= size
-        served = [ln.replace("[Coding] ", "") for ln in big.splitlines()
-                  if ln.startswith("- [Coding]")]
+        served = [
+            ln.replace("[Coding] ", "") for ln in big.splitlines() if ln.startswith("- [Coding]")
+        ]
         assert served and all(ln + "\n" in many for ln in served)
     with pytest.raises(ValueError):
         packs.pack(v, "coding", 2500)
 
 
-ROLE_PREFS = PREFS + ("\n## Career\n- CANARY-CARE-4Q wants a backend role.\n"
-                      "- CANARY-CASK-4Q maybe likes startups. ^c-ccccc\n"
-                      "\n## Projects\n- CANARY-PRJS-4Q ships small apps.\n")
+ROLE_PREFS = PREFS + (
+    "\n## Career\n- CANARY-CARE-4Q wants a backend role.\n"
+    "- CANARY-CASK-4Q maybe likes startups. ^c-ccccc\n"
+    "\n## Projects\n- CANARY-PRJS-4Q ships small apps.\n"
+)
 # R32a: every canary line and the packs it may reach (by the pack's scopes)
-ROLE_LINES = {"Python first": {"review"}, "Short answers": {"interview", "research", "review"},
-              "Direct.": {"interview", "research", "review"}, "CANARY-PERS-4Q": set(),
-              "tarot": set(), "CANARY-THNK-4Q": {"research"}, "CANARY-CARE-4Q": {"interview"},
-              "CANARY-CASK-4Q": set(), "CANARY-PRJS-4Q": {"research"}}
+ROLE_LINES = {
+    "Python first": {"review"},
+    "Short answers": {"interview", "research", "review"},
+    "Direct.": {"interview", "research", "review"},
+    "CANARY-PERS-4Q": set(),
+    "tarot": set(),
+    "CANARY-THNK-4Q": {"research"},
+    "CANARY-CARE-4Q": {"interview"},
+    "CANARY-CASK-4Q": set(),
+    "CANARY-PRJS-4Q": {"research"},
+}
 
 
 def test_role_packs_hold_only_their_scopes(vroot):
     from keepfold.events import EventLog
+
     note(vroot, "me/preferences.md", "id: preferences\n", ROLE_PREFS)
     v = Vault(vroot)
-    EventLog(v).append(session="cli", kind="change", source="tutor", fields={"payload": {
-        "change": {"id": "preferences", "kind": "me", "tier": "agent", "claim": "c-ccccc"}}})
+    EventLog(v).append(
+        session="cli",
+        kind="change",
+        source="tutor",
+        fields={
+            "payload": {
+                "change": {"id": "preferences", "kind": "me", "tier": "agent", "claim": "c-ccccc"}
+            }
+        },
+    )
     assert "CANARY-CASK-4Q" in "".join(serve(vroot, "claude-ai", _sweep))  # an (ask) line
     for name, purpose in packs.PACK_FOR.items():
         for size in packs.SIZES:
@@ -318,12 +381,23 @@ def test_role_packs_hold_only_their_scopes(vroot):
 
 def test_unconfirmed_lines_are_not_packed(vroot):
     from keepfold.events import EventLog
-    note(vroot, "me/preferences.md", "id: preferences\n",
-         "# P\n\n## Coding\n- Typed by me.\n- Agent guessed this. ^c-bbbbb\n")
-    EventLog(Vault(vroot)).append(session="cli", kind="change", source="tutor",
-                                  fields={"payload": {"change": {
-                                      "id": "preferences", "kind": "me", "tier": "agent",
-                                      "claim": "c-bbbbb"}}})
+
+    note(
+        vroot,
+        "me/preferences.md",
+        "id: preferences\n",
+        "# P\n\n## Coding\n- Typed by me.\n- Agent guessed this. ^c-bbbbb\n",
+    )
+    EventLog(Vault(vroot)).append(
+        session="cli",
+        kind="change",
+        source="tutor",
+        fields={
+            "payload": {
+                "change": {"id": "preferences", "kind": "me", "tier": "agent", "claim": "c-bbbbb"}
+            }
+        },
+    )
     p = packs.pack(Vault(vroot), "coding")
     assert "Typed by me." in p and "Agent guessed" not in p
 
@@ -354,36 +428,45 @@ def serve(root, client, body):
 
     async def main():
         async with Client(server, client_info=Implementation(name=client, version="1")) as c:
+
             async def call(name, args=None):
                 r = await c.call_tool(name, args or {})
                 return r.structured_content or {"text": str(r.content)}
+
             return await body(call)
 
     return anyio.run(main)
 
 
 async def _sweep(call):
-    out = [await call("keepfold_prime", {"prompt": "help me write python code and walk"}),
-           await call("keepfold_context", {"scope": "all"}),
-           await call("keepfold_context", {"scope": "personal"}),
-           await call("keepfold_find", {"query": "zebracorn"}),
-           await call("keepfold_find", {"query": "walks"}),
-           await call("keepfold_find", {"query": "quokka"}),
-           await call("keepfold_read", {"id": "quokka"}),
-           await call("keepfold_read", {"id": "teaching-contract"}),
-           await call("keepfold_read", {"id": "2026-11-20"}),
-           await call("keepfold_read", {"id": "profile"}),
-           await call("keepfold_read", {"id": "personality"}),
-           await call("keepfold_chats", {}),
-           await call("keepfold_start", {"mode": "home"})]
+    out = [
+        await call("keepfold_prime", {"prompt": "help me write python code and walk"}),
+        await call("keepfold_context", {"scope": "all"}),
+        await call("keepfold_context", {"scope": "personal"}),
+        await call("keepfold_find", {"query": "zebracorn"}),
+        await call("keepfold_find", {"query": "walks"}),
+        await call("keepfold_find", {"query": "quokka"}),
+        await call("keepfold_read", {"id": "quokka"}),
+        await call("keepfold_read", {"id": "teaching-contract"}),
+        await call("keepfold_read", {"id": "2026-11-20"}),
+        await call("keepfold_read", {"id": "profile"}),
+        await call("keepfold_read", {"id": "personality"}),
+        await call("keepfold_chats", {}),
+        await call("keepfold_start", {"mode": "home"}),
+    ]
     return json.dumps(out)
 
 
-@pytest.mark.parametrize("client, seen", [
-    ("cursor-vscode", {"CODE", "PROJ"}), ("Visual Studio Code", {"CODE", "PROJ"}),
-    ("codex-mcp-client", {"CODE", "PROJ"}),  # core, coding, projects, environment
-    ("mcp", set()),  # an unknown app: the core only (fail closed)
-    ("claude-ai", {"CODE", "PROJ", "TCON", "THNK", "PERS", "PROF", "JRNL"})])
+@pytest.mark.parametrize(
+    "client, seen",
+    [
+        ("cursor-vscode", {"CODE", "PROJ"}),
+        ("Visual Studio Code", {"CODE", "PROJ"}),
+        ("codex-mcp-client", {"CODE", "PROJ"}),  # core, coding, projects, environment
+        ("mcp", set()),  # an unknown app: the core only (fail closed)
+        ("claude-ai", {"CODE", "PROJ", "TCON", "THNK", "PERS", "PROF", "JRNL"}),
+    ],
+)
 def test_profiles_scope_what_a_client_gets(vroot, client, seen):
     out = serve(vroot, client, _sweep)
     assert "Call me Sam." in out  # the core: everyone
@@ -394,8 +477,10 @@ def test_profiles_scope_what_a_client_gets(vroot, client, seen):
 
 
 # G2: an old-format setup page (no claim ids, no Past / Not me tail) and a Workflow section
-SETUP = ("# My setup\n\n## Hardware\n- CANARY-HARD-4Q laptop with an RTX 4060.\n\n"
-         "## Software\n- Windows 11 with VS Code.\n")
+SETUP = (
+    "# My setup\n\n## Hardware\n- CANARY-HARD-4Q laptop with an RTX 4060.\n\n"
+    "## Software\n- Windows 11 with VS Code.\n"
+)
 WORKFLOW = "\n## Workflow\n- CANARY-WKFL-4Q small commits, tests first.\n"
 
 
@@ -405,17 +490,29 @@ def _g2_vault(vroot, setup_front="id: setup\n"):
 
 
 async def _g2(call):
-    return [json.dumps(await call(name, args)) for name, args in (
-        ("keepfold_prime", {"prompt": "help me start a python project"}),
-        ("keepfold_context", {"scope": "all"}), ("keepfold_context", {"scope": "coding"}),
-        ("keepfold_context", {"scope": "environment"}), ("keepfold_start", {"mode": "home"}))]
+    return [
+        json.dumps(await call(name, args))
+        for name, args in (
+            ("keepfold_prime", {"prompt": "help me start a python project"}),
+            ("keepfold_context", {"scope": "all"}),
+            ("keepfold_context", {"scope": "coding"}),
+            ("keepfold_context", {"scope": "environment"}),
+            ("keepfold_start", {"mode": "home"}),
+        )
+    ]
 
 
-@pytest.mark.parametrize("client, scopes, seen", [
-    ("cursor-vscode", None, {"WKFL", "HARD"}), ("codex-mcp-client", None, {"WKFL", "HARD"}),
-    ("Visual Studio Code", None, {"WKFL", "HARD"}), ("claude-ai", None, {"WKFL", "HARD"}),
-    ("mcp", None, set()),  # an unknown app: the core only
-    ("cursor-vscode", ["core", "coding"], {"WKFL"})])  # no environment: no setup line
+@pytest.mark.parametrize(
+    "client, scopes, seen",
+    [
+        ("cursor-vscode", None, {"WKFL", "HARD"}),
+        ("codex-mcp-client", None, {"WKFL", "HARD"}),
+        ("Visual Studio Code", None, {"WKFL", "HARD"}),
+        ("claude-ai", None, {"WKFL", "HARD"}),
+        ("mcp", None, set()),  # an unknown app: the core only
+        ("cursor-vscode", ["core", "coding"], {"WKFL"}),
+    ],
+)  # no environment: no setup line
 def test_workflow_and_setup_reach_the_apps_whose_scopes_hold_them(vroot, client, scopes, seen):
     _g2_vault(vroot)
     if scopes:
@@ -450,12 +547,20 @@ def test_setup_and_workflow_in_packs_and_never_a_private_setup(home, vroot):
 
 def test_an_agents_setup_line_waits_for_approve(home, vroot, monkeypatch):
     from keepfold.app import server
+
     _g2_vault(vroot)
     before = (vroot / "me/setup.md").read_bytes()
 
     async def body(call):
-        return await call("keepfold_patch", {"id": "me/setup", "op": "append_to_section",
-                                           "target": "Software", "text": "Uses Neovim."})
+        return await call(
+            "keepfold_patch",
+            {
+                "id": "me/setup",
+                "op": "append_to_section",
+                "target": "Software",
+                "text": "Uses Neovim.",
+            },
+        )
 
     out = serve(vroot, "cursor-vscode", body)
     assert out["queued"] is True and out["changed"] is False
@@ -496,8 +601,10 @@ def test_no_mcp_tool_can_set_profiles(vroot):
             return (await c.list_tools()).tools
 
     for tool in anyio.run(main):
-        assert not any("profile" in k or "scope" == k and tool.name != "keepfold_context"
-                       for k in (tool.input_schema.get("properties") or {})), tool.name
+        assert not any(
+            "profile" in k or "scope" == k and tool.name != "keepfold_context"
+            for k in (tool.input_schema.get("properties") or {})
+        ), tool.name
     assert not (vroot / profiles.PATH).exists()
 
 
@@ -530,6 +637,7 @@ def test_scope_rules():
 
 def test_app_shows_packs_and_saves_profiles(vroot):
     from test_app import _serve, call
+
     srv, a = _serve(vroot)
     try:
         _, js, _, _ = call(a, "GET", "/api/connect")
@@ -556,8 +664,10 @@ def test_changed_since_your_last_copy(vroot):
     from keepfold.events import EventLog
 
     def coding(js, size=1500):
-        return next(s for p in js["packs"] if p["id"] == "coding" for s in p["sizes"]
-                    if s["chars"] == size)
+        return next(
+            s for p in js["packs"] if p["id"] == "coding" for s in p["sizes"] if s["chars"] == size
+        )
+
     srv, a = _serve(vroot)
     try:
         js = call(a, "GET", "/api/connect")[1]
@@ -566,26 +676,43 @@ def test_changed_since_your_last_copy(vroot):
         assert c["hash"] == packs.digest(c["text"]) and re.fullmatch(r"[0-9a-f]{16}", c["hash"])
         body = {"pack": "coding", "chars": 1500, "hash": c["hash"]}
         assert call(a, "POST", "/api/connect/copied", body)[0] == 200
-        ev = [e for e in EventLog(Vault(vroot)).iter_events()
-              if (e.get("payload") or {}).get("kind") == "pack_copied"]
+        ev = [
+            e
+            for e in EventLog(Vault(vroot)).iter_events()
+            if (e.get("payload") or {}).get("kind") == "pack_copied"
+        ]
         assert len(ev) == 1 and ev[0]["kind"] == "log" and ev[0]["source"] == "self"
         assert ev[0]["payload"] == {"kind": "pack_copied", **body} and ev[0]["id"] and ev[0]["ts"]
         js = call(a, "GET", "/api/connect")[1]
         assert not coding(js)["changed"] and not coding(js, 5000)["changed"]  # just copied
-        note(vroot, "me/core.md", "id: core\n",
-             "# Core\n\n## Core\n" + CORE + "- Tea, not coffee.\n")
+        note(
+            vroot, "me/core.md", "id: core\n", "# Core\n\n## Core\n" + CORE + "- Tea, not coffee.\n"
+        )
         js = call(a, "GET", "/api/connect")[1]
         assert coding(js)["changed"] and "Tea, not coffee." in coding(js)["text"]
         assert not coding(js, 5000)["changed"]  # that size was never copied
-        assert not any(s["changed"] for p in js["packs"] if p["id"] != "coding"
-                       for s in p["sizes"])
-        for bad in ({**body, "pack": "poetry"}, {**body, "chars": 2500},
-                    {**body, "chars": True}, {**body, "hash": "XYZ"},
-                    {**body, "hash": c["hash"][:15]}, {**body, "id": "x"},
-                    {**body, "source": "tutor"}, {"pack": "coding"}):
+        assert not any(s["changed"] for p in js["packs"] if p["id"] != "coding" for s in p["sizes"])
+        for bad in (
+            {**body, "pack": "poetry"},
+            {**body, "chars": 2500},
+            {**body, "chars": True},
+            {**body, "hash": "XYZ"},
+            {**body, "hash": c["hash"][:15]},
+            {**body, "id": "x"},
+            {**body, "source": "tutor"},
+            {"pack": "coding"},
+        ):
             assert call(a, "POST", "/api/connect/copied", bad)[0] == 400, bad
-        assert len([e for e in EventLog(Vault(vroot)).iter_events()
-                    if (e.get("payload") or {}).get("kind") == "pack_copied"]) == 1
+        assert (
+            len(
+                [
+                    e
+                    for e in EventLog(Vault(vroot)).iter_events()
+                    if (e.get("payload") or {}).get("kind") == "pack_copied"
+                ]
+            )
+            == 1
+        )
     finally:
         srv.shutdown()
         srv.server_close()
@@ -596,10 +723,12 @@ def test_connect_reads_the_event_log_once(vroot, monkeypatch):
     from test_app import _serve, call
 
     from keepfold.events import EventLog
+
     reads = []
     real = EventLog.iter_events
-    monkeypatch.setattr(EventLog, "iter_events",
-                        lambda self, *a, **k: reads.append(1) or real(self, *a, **k))
+    monkeypatch.setattr(
+        EventLog, "iter_events", lambda self, *a, **k: reads.append(1) or real(self, *a, **k)
+    )
     srv, a = _serve(vroot)
     try:
         assert call(a, "GET", "/api/connect")[0] == 200 and len(reads) == 1
@@ -610,12 +739,22 @@ def test_connect_reads_the_event_log_once(vroot, monkeypatch):
 
 def test_copied_takes_the_latest_copy_by_time():
     """R32a review: copies from several session files resolve to the newest by (ts, id)."""
+
     def ev(i, ts, h):
-        return {"id": i, "ts": ts, "kind": "log", "payload": {
-            "kind": "pack_copied", "pack": "coding", "chars": 1500, "hash": h}}
-    got = packs.copied([ev("02", "2026-11-24T10:00:00Z", "b" * 16),
-                        ev("01", "2026-11-24T09:00:00Z", "a" * 16),
-                        ev("03", "2026-11-24T10:00:00Z", "c" * 16)])
+        return {
+            "id": i,
+            "ts": ts,
+            "kind": "log",
+            "payload": {"kind": "pack_copied", "pack": "coding", "chars": 1500, "hash": h},
+        }
+
+    got = packs.copied(
+        [
+            ev("02", "2026-11-24T10:00:00Z", "b" * 16),
+            ev("01", "2026-11-24T09:00:00Z", "a" * 16),
+            ev("03", "2026-11-24T10:00:00Z", "c" * 16),
+        ]
+    )
     assert got == {("coding", 1500): "c" * 16}
 
 
@@ -625,8 +764,12 @@ def test_a_private_me_page_reaches_no_mcp_client_nor_the_hook(vroot):
     from keepfold import prime_hook
 
     note(vroot, "me/preferences.md", "id: preferences\nprivate: true\n", PREFS)
-    note(vroot, "me/profile.md", "id: profile\nprivate: true\n"
-         "summary: CANARY-PROF-4Q student in Kochi.\n", "# Profile")
+    note(
+        vroot,
+        "me/profile.md",
+        "id: profile\nprivate: true\nsummary: CANARY-PROF-4Q student in Kochi.\n",
+        "# Profile",
+    )
 
     async def body(call):
         return await _sweep(call)

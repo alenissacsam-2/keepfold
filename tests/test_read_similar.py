@@ -26,10 +26,19 @@ def test_similar_lists_close_unlinked_public_pages(root, monkeypatch):
     assert "similar" not in c.keepfold_read("a")  # nothing in memory: never loads a model
     assert semantic._embedder is None
 
-    vecs = {"a": unit(1), "b": unit(1), "p": unit(1), "c": unit(1, 0.1), "d": unit(1, 0.2),
-            "e": unit(1, 0.3), "f": unit(0, 1)}  # f: far below MIN_COS
-    cache = {i: (None, True, np.array([0, 5], np.int32), np.stack([v, unit(0, 0, 1)]))
-             for i, v in vecs.items()}
+    vecs = {
+        "a": unit(1),
+        "b": unit(1),
+        "p": unit(1),
+        "c": unit(1, 0.1),
+        "d": unit(1, 0.2),
+        "e": unit(1, 0.3),
+        "f": unit(0, 1),
+    }  # f: far below MIN_COS
+    cache = {
+        i: (None, True, np.array([0, 5], np.int32), np.stack([v, unit(0, 0, 1)]))
+        for i, v in vecs.items()
+    }
     monkeypatch.setattr(semantic, "_MEM", {c.vault.root: (None, cache, None)})
     got = c.keepfold_read("a")["similar"]
     assert [s["id"] for s in got] == ["c", "d", "e"] and len(got) == READ_SIMILAR

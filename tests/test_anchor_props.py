@@ -16,12 +16,25 @@ def worlds(draw):
     ids = [f"h{k}" for k in range(n)]
     extra = [f"p{k}" for k in range(draw(st.integers(0, 6)))]
     tags = {i: draw(st.sampled_from(origin.TAGS)) for i in ids + extra}
-    hits = [{"id": i, "kind": "note", "title": i, "summary": "", "match": "similar",
-             "score": draw(st.floats(0, 1))} for i in ids]
+    hits = [
+        {
+            "id": i,
+            "kind": "note",
+            "title": i,
+            "summary": "",
+            "match": "similar",
+            "score": draw(st.floats(0, 1)),
+        }
+        for i in ids
+    ]
     pool = {i: draw(st.floats(0, 1)) for i in extra}
     allids = ids + extra
-    rel = draw(st.sets(st.tuples(st.sampled_from(allids or ["x"]),
-                                 st.sampled_from(allids or ["x"])), max_size=30))
+    rel = draw(
+        st.sets(
+            st.tuples(st.sampled_from(allids or ["x"]), st.sampled_from(allids or ["x"])),
+            max_size=30,
+        )
+    )
     exposed = set(draw(st.sets(st.sampled_from(allids or ["x"]), max_size=3))) & set(allids)
     return hits, pool, tags, rel, exposed
 
@@ -32,9 +45,16 @@ def run(w, hits=None):
     with pytest.MonkeyPatch.context() as mp:  # not the fixture: hypothesis reruns the body
         mp.setattr(anchor, "own_line", lambda n, tag, words, ai: n["id"])
         mp.setattr(anchor, "same_question", lambda line, text, words: (line, text) in rel)
-        out = anchor.place(hits0 if hits is None else hits, set(),
-                           lambda i: tags.get(i, origin.YOU), exposed, lambda: pool, note.get,
-                           lambda i: set(), lambda h: h["id"])
+        out = anchor.place(
+            hits0 if hits is None else hits,
+            set(),
+            lambda i: tags.get(i, origin.YOU),
+            exposed,
+            lambda: pool,
+            note.get,
+            lambda i: set(),
+            lambda h: h["id"],
+        )
     return out, tags, exposed
 
 
@@ -66,8 +86,9 @@ def test_rows_not_anchored_keep_their_relative_order(w):
     """An anchor is moved up or added; every other row keeps its place among the others."""
     out, *_ = run(w)
     moved = {h["id"] for h in out if "anchor_for" in h}
-    assert [i for i in ids(w[0]) if i not in moved] == [i for i in ids(out) if i in
-                                                         set(ids(w[0])) - moved]
+    assert [i for i in ids(w[0]) if i not in moved] == [
+        i for i in ids(out) if i in set(ids(w[0])) - moved
+    ]
 
 
 @settings(max_examples=150, deadline=None)
@@ -82,7 +103,8 @@ def test_each_anchor_sits_directly_above_its_claim_or_was_already_above(w):
             assert after.index(h["id"]) < after.index(claim)
             # directly above, unless it was above the claim already (then it is left alone)
             assert after[k + 1] == claim or (
-                h["id"] in before and before.index(h["id"]) < before.index(claim))
+                h["id"] in before and before.index(h["id"]) < before.index(claim)
+            )
 
 
 @settings(max_examples=150, deadline=None)

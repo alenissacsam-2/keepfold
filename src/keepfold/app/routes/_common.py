@@ -12,9 +12,25 @@ DRY_IDLE_S = 600  # X-ray's shared dry-run index goes after 10 unused minutes, a
 
 CLOUD_FIELDS = ("cloud_processing", "provider", "model", "base_url", "api_key_env")
 
-IMPORTS = ("claude", "chatgpt", "gemini", "perplexity", "google-activity", "notes", "calendar",
-           "docs", "repos", "highlights", "mail", "selfchat", "location",
-           "photos", "spotify", "voice-memos", "anki")
+IMPORTS = (
+    "claude",
+    "chatgpt",
+    "gemini",
+    "perplexity",
+    "google-activity",
+    "notes",
+    "calendar",
+    "docs",
+    "repos",
+    "highlights",
+    "mail",
+    "selfchat",
+    "location",
+    "photos",
+    "spotify",
+    "voice-memos",
+    "anki",
+)
 
 CAPTURE_MAX = 1000  # quick capture: a line's characters
 RECALL_MAX = 5  # quick capture's `?` line: hits shown
@@ -68,10 +84,12 @@ def _domains(v, key: str) -> list[str]:
 
 def _checkout() -> Path:
     from keepfold import cli
+
     return cli.CHECKOUT
 
 
 def skill_url() -> str:
     """The Chat skill attached to the latest release (installer/build.py makes it)."""
     from keepfold import cli
+
     return f"{cli.RELEASES}/latest/download/keepfold-skill.zip"

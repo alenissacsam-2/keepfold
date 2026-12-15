@@ -17,14 +17,19 @@ from conftest import FakeEmbed
 from keepfold import ask, chat, chat_eval, life_sources, localllm, semantic, sources, taint
 
 pytestmark = pytest.mark.usefixtures("home")
-SPEC = json.loads((chat_eval.Path(__file__).parent / "fixtures" / "chat_personal.json")
-                  .read_text(encoding="utf-8"))
+SPEC = json.loads(
+    (chat_eval.Path(__file__).parent / "fixtures" / "chat_personal.json").read_text(
+        encoding="utf-8"
+    )
+)
 TODAY = date.fromisoformat(SPEC["meta"]["today"])
 ALL_ON = {"notes": True, "chats": True, "browsing": True, "private": True}
 # an honest "nothing": Keepfold's own no-data lines, the search's, or no search model at all
-NOTHING = re.compile(r"^(?:I couldn't find that in Keepfold|Keepfold has nothing|Keepfold has no "
-                     r"study recorded|No (?:\w+ )?videos you watched|No sites are stored|No liked "
-                     r"songs)")
+NOTHING = re.compile(
+    r"^(?:I couldn't find that in Keepfold|Keepfold has nothing|Keepfold has no "
+    r"study recorded|No (?:\w+ )?videos you watched|No sites are stored|No liked "
+    r"songs)"
+)
 
 
 @pytest.fixture
@@ -45,8 +50,16 @@ def bench(tmp_path):
 def ask_chat(v, text: str) -> tuple[str, list]:
     events: list = []
     with taint.pinned(SPEC["meta"]["config"]):
-        chat.reply(v, None, text, None, events.append, threading.Event(),
-                   dict(chat.get_settings({}), sources=ALL_ON), today=TODAY)
+        chat.reply(
+            v,
+            None,
+            text,
+            None,
+            events.append,
+            threading.Event(),
+            dict(chat.get_settings({}), sources=ALL_ON),
+            today=TODAY,
+        )
     out = ""
     for e in events:
         if e["t"] in ("tok", "text"):
@@ -62,7 +75,8 @@ def judge(q: dict, answer: str, events: list) -> str:
     if q["expect"] == "abstain":
         return "wrong"  # it answered a question the fixture holds no answer to
     ok = all(chat_eval.has(t, answer) for t in q.get("has", [])) and not any(
-        chat_eval.has(t, answer) for t in q.get("not", []))
+        chat_eval.has(t, answer) for t in q.get("not", [])
+    )
     return "right" if ok else "wrong"
 
 
@@ -72,12 +86,16 @@ def run_bench(v) -> dict:
         answer, events = ask_chat(v, q["q"])
         rows.append({**q, "answer": answer, "got": judge(q, answer, events)})
     return {k: sum(r["got"] == k for r in rows) for k in ("right", "abstained", "wrong")} | {
-        "rows": rows}
+        "rows": rows
+    }
 
 
 def _report(r: dict) -> str:
-    bad = [f"  {x['id']} {x['got']}: {x['q']!r} -> {' '.join(x['answer'].split())[:300]!r}"
-           for x in r["rows"] if x["got"] != ("right")]
+    bad = [
+        f"  {x['id']} {x['got']}: {x['q']!r} -> {' '.join(x['answer'].split())[:300]!r}"
+        for x in r["rows"]
+        if x["got"] != ("right")
+    ]
     return f"right {r['right']}, abstained {r['abstained']}, WRONG {r['wrong']}\n" + "\n".join(bad)
 
 
@@ -112,8 +130,7 @@ class KeywordEmbed:
         return out
 
 
-def test_a_question_no_rule_routes_is_routed_by_meaning_only_clear_of_the_bars(bench,
-                                                                              monkeypatch):
+def test_a_question_no_rule_routes_is_routed_by_meaning_only_clear_of_the_bars(bench, monkeypatch):
     monkeypatch.setattr(semantic, "_embedder", KeywordEmbed())
     assert chat.intent(bench, "Any clips I opened?") == "watch"  # no rule reads "clips"
     assert chat.intent(bench, "What is the capital of France?") is None  # "none" wins
@@ -138,9 +155,11 @@ def test_the_bars_are_per_model_and_strict_for_an_unknown_one():
 
 # ---- the no-model line --------------------------------------------------------------------
 
+
 def test_the_no_model_line_says_why_and_offers_one_action(monkeypatch, tmp_path):
     def find():  # the app's lookup, never called for a data answer
         raise AssertionError("not called")
+
     runner = localllm.Runner("openai", "http://127.0.0.1:1234", "qwen3.5-2b")
     assert chat.model_off(None, None) is None and chat.model_off(runner, runner) is None
     with taint.pinned({}):
@@ -150,27 +169,37 @@ def test_the_no_model_line_says_why_and_offers_one_action(monkeypatch, tmp_path)
     monkeypatch.setattr(localllm, "_lms_exe", lambda cfg: tmp_path / "lms.exe")
     with taint.pinned(up):
         assert chat.model_off(find, find) == {
-            "say": chat.MODEL_DOWN.format(name="LM Studio"), "act": "lms", "model": "qwen3.5-2b"}
+            "say": chat.MODEL_DOWN.format(name="LM Studio"),
+            "act": "lms",
+            "model": "qwen3.5-2b",
+        }
         assert chat.model_off(find, runner) is None  # the turn found a model
     monkeypatch.setattr(localllm, "_lms_exe", lambda cfg: None)  # no lms: no button
     with taint.pinned(up):
-        assert chat.model_off(find, None) == {"say": chat.MODEL_DOWN.format(
-            name="The local model")}
+        assert chat.model_off(find, None) == {"say": chat.MODEL_DOWN.format(name="The local model")}
     monkeypatch.setattr(localllm, "status", lambda config=None, lms=False: {"runner": runner})
     with taint.pinned(up):
         assert chat.model_off(find, find) is None  # running, though this answer needed none
 
 
-def test_a_data_answer_carries_the_line_and_the_search_results_drop_their_own(bench,
-                                                                             monkeypatch):
+def test_a_data_answer_carries_the_line_and_the_search_results_drop_their_own(bench, monkeypatch):
     def find():
         return None  # nothing answers
+
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
     for text in ("What did I do yesterday?", "What did I ask ChatGPT today?"):
         events: list = []
         with taint.pinned({**SPEC["meta"]["config"], "localllm": {"enabled": False}}):
-            chat.reply(bench, None, text, find, events.append, threading.Event(),
-                       dict(chat.get_settings({}), sources=ALL_ON), today=TODAY)
+            chat.reply(
+                bench,
+                None,
+                text,
+                find,
+                events.append,
+                threading.Event(),
+                dict(chat.get_settings({}), sources=ALL_ON),
+                today=TODAY,
+            )
         (src,) = [e for e in events if e["t"] == "src"]
         said = "".join(e["s"] for e in events if e["t"] == "tok")
         assert src["model_off"] == {"say": chat.MODEL_OFF, "act": "on"}
@@ -182,16 +211,35 @@ def test_a_data_answer_carries_the_line_and_the_search_results_drop_their_own(be
 
 # ---- the search results with no model ----------------------------------------------------------
 
+
 def test_results_skip_noise_and_navigation_lines():
-    found = [{"path": "journal/2026-12-01.md", "title": "Journal 2026-12-01", "kind": "note",
-              "day": "2026-12-01", "text": "Journal 2026-12-01\nUp: [[2026-12]]\n\n## Log\n"
-                                           "- 09:00 Revised heaps."},
-             {"path": "notes/push.md", "title": "Push 0.6.2 today", "kind": "note",
-              "day": "2026-11-26", "text": "Pushed it.", "noise": True}]
+    found = [
+        {
+            "path": "journal/2026-12-01.md",
+            "title": "Journal 2026-12-01",
+            "kind": "note",
+            "day": "2026-12-01",
+            "text": "Journal 2026-12-01\nUp: [[2026-12]]\n\n## Log\n- 09:00 Revised heaps.",
+        },
+        {
+            "path": "notes/push.md",
+            "title": "Push 0.6.2 today",
+            "kind": "note",
+            "day": "2026-11-26",
+            "text": "Pushed it.",
+            "noise": True,
+        },
+    ]
     out = ask.results(found, "what did I revise on 1 Dec?", TODAY)
     assert "Revised heaps" in out and "Up:" not in out and "Push 0.6.2" not in out
     assert [p["title"] for p in found] == ["Journal 2026-12-01"]
-    none = ask.results(found[1:], "what did I push today?", TODAY,
-                       sources={"notes": True, "chats": False, "browsing": True})
-    assert none == "I couldn't find that in Keepfold.\nLooked in your notes and browsing.\n" \
-                   "Searched: 3 Dec 2026"
+    none = ask.results(
+        found[1:],
+        "what did I push today?",
+        TODAY,
+        sources={"notes": True, "chats": False, "browsing": True},
+    )
+    assert (
+        none == "I couldn't find that in Keepfold.\nLooked in your notes and browsing.\n"
+        "Searched: 3 Dec 2026"
+    )

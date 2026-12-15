@@ -75,12 +75,17 @@ def settings() -> tuple[bool, int | None]:
     now = time.monotonic()
     if now - _SETTINGS[0] > SETTINGS_TTL_S or _SETTINGS[0] == 0.0:
         from keepfold import taint
+
         index = taint.config().get("index")
         index = index if isinstance(index, dict) else {}
         df = index.get("hot_df")
-        _SETTINGS = (now, (index.get("hot_postings") is not False,
-                           df if isinstance(df, int) and not isinstance(df, bool) and df >= 1
-                           else None))
+        _SETTINGS = (
+            now,
+            (
+                index.get("hot_postings") is not False,
+                df if isinstance(df, int) and not isinstance(df, bool) and df >= 1 else None,
+            ),
+        )
     return _SETTINGS[1]
 
 
@@ -158,8 +163,9 @@ def tokens(word: str) -> tuple[str, ...]:
     with _TOK_LOCK:
         if _TOK_DB is None:
             _TOK_DB = sqlite3.connect(":memory:", check_same_thread=False)
-            _TOK_DB.execute("CREATE VIRTUAL TABLE s USING fts5(a, "
-                            f'tokenize="{index_cols.FTS_TOKENIZE}")')
+            _TOK_DB.execute(
+                f'CREATE VIRTUAL TABLE s USING fts5(a, tokenize="{index_cols.FTS_TOKENIZE}")'
+            )
             _TOK_DB.execute("CREATE VIRTUAL TABLE v USING fts5vocab(s, row)")
         db = _TOK_DB
         db.execute("DELETE FROM s")
@@ -179,16 +185,20 @@ def est_df(con: sqlite3.Connection, word: str, prefix: bool) -> int | None:
         if prefix and i == len(toks) - 1:
             if ord(t[-1]) >= 0x10FFFF:
                 continue
-            n = con.execute("SELECT coalesce(sum(doc), 0) FROM temp.hotvocab WHERE term >= ? "
-                            "AND term < ?", (t, t[:-1] + chr(ord(t[-1]) + 1))).fetchone()[0]
+            n = con.execute(
+                "SELECT coalesce(sum(doc), 0) FROM temp.hotvocab WHERE term >= ? AND term < ?",
+                (t, t[:-1] + chr(ord(t[-1]) + 1)),
+            ).fetchone()[0]
         else:
-            n = con.execute("SELECT coalesce(sum(doc), 0) FROM temp.hotvocab WHERE term = ?",
-                            (t,)).fetchone()[0]
+            n = con.execute(
+                "SELECT coalesce(sum(doc), 0) FROM temp.hotvocab WHERE term = ?", (t,)
+            ).fetchone()[0]
         best = n if best is None else min(best, n)
     return best
 
 
 # ---- FTS5's formula ------------------------------------------------------------------------------
+
 
 def varint_sums(blob: bytes) -> int:
     """The sum of the varints of an `fts_docsize` blob: the row's token count."""
@@ -280,8 +290,10 @@ class Term:
         return f
 
     def all(self):
-        return (np.concatenate((self.ra, self.rb)).astype(np.int64),
-                np.concatenate((self.fa, self.fb)).astype(np.float64))
+        return (
+            np.concatenate((self.ra, self.rb)).astype(np.int64),
+            np.concatenate((self.fa, self.fb)).astype(np.float64),
+        )
 
 
 def _kd(d, avgdl: float):
@@ -354,16 +366,21 @@ def exact_here() -> bool:
     try:
         db = sqlite3.connect(":memory:")
         cols = ", ".join(("id UNINDEXED", "kind UNINDEXED", *index_cols.FTS_COLUMNS))
-        db.execute(f"CREATE VIRTUAL TABLE t USING fts5({cols}, "
-                   f'tokenize="{index_cols.FTS_TOKENIZE}")')
+        db.execute(
+            f'CREATE VIRTUAL TABLE t USING fts5({cols}, tokenize="{index_cols.FTS_TOKENIZE}")'
+        )
         words = ["alpha", "beta", "gamma", "delta", "omega"]
         docs, lens = [], []
         for i in range(1, 80):
-            toks = [words[(i * j + j * j) % 5] if j % 3 else f"x{i}z{j % 7}"
-                    for j in range(1, 3 + (i * 7) % 41)]
+            toks = [
+                words[(i * j + j * j) % 5] if j % 3 else f"x{i}z{j % 7}"
+                for j in range(1, 3 + (i * 7) % 41)
+            ]
             title = words[i % 5] if i % 4 == 0 else ""
-            db.execute("INSERT INTO t(rowid, id, kind, title, body) VALUES (?, ?, ?, ?, ?)",
-                       (i, "i", "k", title, " ".join(toks)))
+            db.execute(
+                "INSERT INTO t(rowid, id, kind, title, body) VALUES (?, ?, ?, ?, ?)",
+                (i, "i", "k", title, " ".join(toks)),
+            )
             docs.append((title, toks))
             lens.append(len(toks) + (1 if title else 0))
         db.commit()  # FTS5 writes its averages when the transaction ends
@@ -373,23 +390,35 @@ def exact_here() -> bool:
         for q in (("alpha",), ("alpha", "beta"), ("gamma", "alpha", "delta"), ("omega", "beta")):
             terms = []
             for w in q:
-                rows = db.execute(f'SELECT rowid, {bm25_sql("t")} FROM t WHERE t MATCH ?',
-                                  (f'"{w}"*',)).fetchall()
+                rows = db.execute(
+                    f"SELECT rowid, {bm25_sql('t')} FROM t WHERE t MATCH ?", (f'"{w}"*',)
+                ).fetchall()
                 r = np.array([x[0] for x in rows], np.int64)
                 o = np.argsort(r)
                 r, sc = r[o], np.array([x[1] for x in rows])[o]
                 f = invert(r, sc, nrows, avgdl, dl.get(r))
-                terms.append(Term(r.astype(np.int32), f.astype(np.uint16), r[:0].astype(np.int32),
-                                  np.zeros(0), nrows))
+                terms.append(
+                    Term(
+                        r.astype(np.int32),
+                        f.astype(np.uint16),
+                        r[:0].astype(np.int32),
+                        np.zeros(0),
+                        nrows,
+                    )
+                )
             for mode, fn in (("AND", score_and), ("OR", score_or)):
-                want = dict(db.execute(f'SELECT rowid, {bm25_sql("t")} FROM t WHERE t MATCH ?',
-                                       (f" {mode} ".join(f'"{w}"*' for w in q),)).fetchall())
+                want = dict(
+                    db.execute(
+                        f"SELECT rowid, {bm25_sql('t')} FROM t WHERE t MATCH ?",
+                        (f" {mode} ".join(f'"{w}"*' for w in q),),
+                    ).fetchall()
+                )
                 rows, sc = fn(terms, dl, avgdl)
                 got = dict(zip(rows.tolist(), sc.tolist(), strict=True))
                 if got != want:
                     return False
         return True
-    except (sqlite3.Error, Inexact, ValueError, ZeroDivisionError):
+    except sqlite3.Error, Inexact, ValueError, ZeroDivisionError:
         return False
 
 
@@ -476,11 +505,15 @@ class Hot:
             pr = np.unique(fresh)
             pd = np.zeros(len(pr))
             if len(pr):
-                docs = dict(con.execute(
-                    "SELECT id, sz FROM fts_docsize WHERE id IN (SELECT value FROM json_each(?))",
-                    (json.dumps(pr.tolist()),)))
-                pd = np.array([float(varint_sums(docs[r])) if r in docs else -1.0
-                               for r in pr.tolist()])
+                docs = dict(
+                    con.execute(
+                        "SELECT id, sz FROM fts_docsize WHERE id IN (SELECT value FROM json_each(?))",
+                        (json.dumps(pr.tolist()),),
+                    )
+                )
+                pd = np.array(
+                    [float(varint_sums(docs[r])) if r in docs else -1.0 for r in pr.tolist()]
+                )
                 pr, pd = pr[pd >= 0], pd[pd >= 0]  # a row that left the index has no length
             dl = DocLens(np.frombuffer(row[1], np.uint32), pr, pd)
         st = _State(key, key[1], nrows, float(tot) / float(nrows), lrows, lgens, dl, dlgen)
@@ -552,8 +585,9 @@ class Hot:
         hit = self._recent.get((st.key, phrase))
         if hit is not None:
             return hit
-        rows = con.execute(f"SELECT rowid, {bm25_sql('recent')} FROM recent WHERE recent MATCH ?",
-                           (phrase,)).fetchall()
+        rows = con.execute(
+            f"SELECT rowid, {bm25_sql('recent')} FROM recent WHERE recent MATCH ?", (phrase,)
+        ).fetchall()
         if not rows:
             hit = (np.zeros(0, np.int64), np.zeros(0))
         else:
@@ -614,8 +648,9 @@ class Hot:
                     return None
                 # a word a build found small stays small while its count cannot have grown past
                 # the threshold (every write adds one page at most)
-                if est >= limit and not (k in self._skip and self._skip[k][0]
-                                         + st.gen - self._skip[k][1] < limit):
+                if est >= limit and not (
+                    k in self._skip and self._skip[k][0] + st.gen - self._skip[k][1] < limit
+                ):
                     self._want[k] = est
                     return None
                 plan.append(None)
@@ -626,13 +661,15 @@ class Hot:
                 if e is None:  # a small word: FTS5's postings of it, inverted
                     rows = con.execute(
                         f"SELECT rowid, {bm25_sql('fts')} FROM fts WHERE fts MATCH ?",
-                        (phrase_of(k),)).fetchall()
+                        (phrase_of(k),),
+                    ).fetchall()
                     r = np.array([x[0] for x in rows], np.int64)
                     o = np.argsort(r)
                     r, sc = r[o], np.array([x[1] for x in rows], np.float64)[o]
                     f = invert(r, sc, st.rows, st.avgdl, st.dl.get(r)) if len(r) else np.zeros(0)
-                    terms.append(Term(r.astype(np.int32), f, r[:0].astype(np.int32), np.zeros(0),
-                                      st.rows))
+                    terms.append(
+                        Term(r.astype(np.int32), f, r[:0].astype(np.int32), np.zeros(0), st.rows)
+                    )
                     continue
                 got = self._patched(con, st, k, e[0], e[1], e[2])
                 if got is None:
@@ -670,8 +707,10 @@ class Hot:
 
     def _ro(self) -> sqlite3.Connection:
         from keepfold.index_ro import _uri
-        return sqlite3.connect(_uri(self.store.path), uri=True, timeout=5.0,
-                               check_same_thread=False)
+
+        return sqlite3.connect(
+            _uri(self.store.path), uri=True, timeout=5.0, check_same_thread=False
+        )
 
     def _write(self, key: tuple[int, int], fn) -> bool:
         """`fn(db)` in one transaction, unless the tables were cleared since `key`'s snapshot."""
@@ -703,13 +742,18 @@ class Hot:
                 if d is None:
                     return "skip"
                 gen, blob = st.gen, d.tobytes()
-                ok = self._write(st.key, lambda db: db.execute(
-                    "INSERT OR REPLACE INTO hot_dl VALUES (0, ?, ?)", (gen, blob)))
+                ok = self._write(
+                    st.key,
+                    lambda db: db.execute(
+                        "INSERT OR REPLACE INTO hot_dl VALUES (0, ?, ?)", (gen, blob)
+                    ),
+                )
                 self.drop_caches()
                 return "dl" if ok else "skip"
             rows, scores = [], []
-            cur = con.execute(f"SELECT rowid, {bm25_sql('fts')} FROM fts WHERE fts MATCH ?",
-                              (phrase_of(key),))
+            cur = con.execute(
+                f"SELECT rowid, {bm25_sql('fts')} FROM fts WHERE fts MATCH ?", (phrase_of(key),)
+            )
             while chunk := cur.fetchmany(20000):
                 rows.append(np.array([c[0] for c in chunk], np.int64))
                 scores.append(np.array([c[1] for c in chunk], np.float64))
@@ -736,9 +780,13 @@ class Hot:
                 con.execute("ROLLBACK")
             con.close()
         rb, fb, gen, n = r.astype(np.int32).tobytes(), f.astype(np.uint16).tobytes(), st.gen, len(r)
-        self._write(st.key, lambda db: db.execute(
-            "INSERT OR REPLACE INTO hot VALUES (?, ?, ?, ?, ?, ?)",
-            (key, gen, n, rb, fb, int(time.time()))))
+        self._write(
+            st.key,
+            lambda db: db.execute(
+                "INSERT OR REPLACE INTO hot VALUES (?, ?, ?, ?, ?, ?)",
+                (key, gen, n, rb, fb, int(time.time())),
+            ),
+        )
         self.housekeeping()
         return "done"
 
@@ -798,8 +846,9 @@ class Hot:
             if st is None:  # no live page has a word: nothing to fold the log into
                 self.clear()
                 return False
-            ents = db.execute("SELECT word, gen FROM hot WHERE gen < ? ORDER BY gen",
-                              (st.gen,)).fetchall()
+            ents = db.execute(
+                "SELECT word, gen FROM hot WHERE gen < ? ORDER BY gen", (st.gen,)
+            ).fetchall()
             if st.dl is None and not db.execute("SELECT 1 FROM hot LIMIT 1").fetchone():
                 self.clear()
                 return False
@@ -809,14 +858,17 @@ class Hot:
                 self._patch_entry(db, st, *ents[0])
             self._prune(db)
             self.drop_caches()
-            return bool(ents) or (st.dl is not None and st.dlgen < st.gen
-                                  and db.execute("SELECT gen FROM hot_dl").fetchone()[0] < st.gen)
+            return bool(ents) or (
+                st.dl is not None
+                and st.dlgen < st.gen
+                and db.execute("SELECT gen FROM hot_dl").fetchone()[0] < st.gen
+            )
 
     @staticmethod
     def _patch_dl(db, st: _State) -> None:
         changed = np.unique(st.lrows[st.lgens > st.dlgen])
         d = np.zeros(max(len(st.dl.d), int(changed.max()) + 1 if len(changed) else 0), np.uint32)
-        d[:len(st.dl.d)] = st.dl.d
+        d[: len(st.dl.d)] = st.dl.d
         d[changed] = 0  # a row that left the index keeps no length
         d[st.dl.pr] = st.dl.pd.astype(np.uint32)
         db.execute("UPDATE hot_dl SET gen = ?, d = ? WHERE k = 0", (st.gen, d.tobytes()))
@@ -824,8 +876,9 @@ class Hot:
     def _patch_entry(self, db, st: _State, key: str, gen: int) -> None:
         r, f = db.execute("SELECT r, f FROM hot WHERE word = ?", (key,)).fetchone()
         try:
-            got = self._patched(db, st, key, gen, np.frombuffer(r, np.int32),
-                                np.frombuffer(f, np.uint16))
+            got = self._patched(
+                db, st, key, gen, np.frombuffer(r, np.int32), np.frombuffer(f, np.uint16)
+            )
             if got is None:
                 raise Inexact("the log does not account for the writes")
             ra, fa, rb, fb = got
@@ -838,9 +891,16 @@ class Hot:
         except Inexact:
             db.execute("DELETE FROM hot WHERE word = ?", (key,))
             return
-        db.execute("UPDATE hot SET gen = ?, n = ?, r = ?, f = ? WHERE word = ?",
-                   (st.gen, len(rows), rows.astype(np.int32).tobytes(),
-                    freq.astype(np.uint16).tobytes(), key))
+        db.execute(
+            "UPDATE hot SET gen = ?, n = ?, r = ?, f = ? WHERE word = ?",
+            (
+                st.gen,
+                len(rows),
+                rows.astype(np.int32).tobytes(),
+                freq.astype(np.uint16).tobytes(),
+                key,
+            ),
+        )
 
     @staticmethod
     def _prune(db) -> None:
@@ -870,9 +930,13 @@ class Hot:
         db = store.db
         if self._meta(db, "hot_on").get("hot_on") != "1":
             return
-        gone = [p for (p,) in db.execute(
-            "SELECT DISTINCT pid FROM hot_chg h WHERE NOT EXISTS "
-            "(SELECT 1 FROM pages p WHERE p.rowid = h.pid AND p.state = 0)")]
+        gone = [
+            p
+            for (p,) in db.execute(
+                "SELECT DISTINCT pid FROM hot_chg h WHERE NOT EXISTS "
+                "(SELECT 1 FROM pages p WHERE p.rowid = h.pid AND p.state = 0)"
+            )
+        ]
         if not gone:
             return
         gone_a = np.array(sorted(gone), np.int64)
@@ -885,9 +949,15 @@ class Hot:
                 db.execute("DELETE FROM hot WHERE word = ?", (key,))
                 continue
             keep = ~hit
-            db.execute("UPDATE hot SET n = ?, r = ?, f = ? WHERE word = ?",
-                       (int(keep.sum()), ra[keep].tobytes(),
-                        np.frombuffer(fb, np.uint16)[keep].tobytes(), key))
+            db.execute(
+                "UPDATE hot SET n = ?, r = ?, f = ? WHERE word = ?",
+                (
+                    int(keep.sum()),
+                    ra[keep].tobytes(),
+                    np.frombuffer(fb, np.uint16)[keep].tobytes(),
+                    key,
+                ),
+            )
         row = db.execute("SELECT d FROM hot_dl WHERE k = 0").fetchone()
         if row is not None:
             d = np.frombuffer(row[0], np.uint32).copy()
@@ -905,13 +975,16 @@ class Hot:
         used, self._used = self._used, {}
         with store.lock, store._tx():
             db = store.db
-            db.executemany("UPDATE hot SET used = ? WHERE word = ?",
-                           [(int(t), k) for k, t in used.items()])
+            db.executemany(
+                "UPDATE hot SET used = ? WHERE word = ?", [(int(t), k) for k, t in used.items()]
+            )
             total = db.execute(
-                "SELECT coalesce(sum(length(r) + length(f)), 0) FROM hot").fetchone()[0]
+                "SELECT coalesce(sum(length(r) + length(f)), 0) FROM hot"
+            ).fetchone()[0]
             while total > CAP_BYTES:
-                key, size = db.execute("SELECT word, length(r) + length(f) FROM hot ORDER BY used, "
-                                       "gen LIMIT 1").fetchone()
+                key, size = db.execute(
+                    "SELECT word, length(r) + length(f) FROM hot ORDER BY used, gen LIMIT 1"
+                ).fetchone()
                 db.execute("DELETE FROM hot WHERE word = ?", (key,))
                 total -= size
                 self._entries.pop(key, None)
@@ -923,8 +996,14 @@ class Hot:
         build the entry of one word a query asked for, else note which entries were used. True
         while more is waiting."""
         store = self.store
-        if (store.path is None or store._db is None or store._fold_on or stop.is_set()
-                or not settings()[0] or not exact_here()):
+        if (
+            store.path is None
+            or store._db is None
+            or store._fold_on
+            or stop.is_set()
+            or not settings()[0]
+            or not exact_here()
+        ):
             return False
         if self.compact_due():
             self.compact_one()

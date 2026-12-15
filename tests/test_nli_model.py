@@ -19,6 +19,7 @@ pytestmark = pytest.mark.usefixtures("home")
 def _no_network(monkeypatch):
     def refuse(*a, **k):
         raise AssertionError("a socket was opened")
+
     for name in ("connect", "connect_ex"):
         monkeypatch.setattr(socket.socket, name, refuse)
     monkeypatch.setattr(socket, "getaddrinfo", refuse)
@@ -31,9 +32,16 @@ GOOD = {"m.onnx": b"model", "tok.json": b"{}", "config.json": b'{"id2label": {"0
 def pinned(tmp_path, monkeypatch):
     """A spec pinned to three tiny files; a fake downloader writes them into models_dir()."""
     monkeypatch.setattr(semantic, "models_dir", lambda: tmp_path / "models")
-    s = nli_model.Spec("T", "org/nli-test", "r" * 40,
-                       {k: hashlib.sha256(v).hexdigest() for k, v in GOOD.items()},
-                       "m.onnx", "tok.json", "MIT", 1)
+    s = nli_model.Spec(
+        "T",
+        "org/nli-test",
+        "r" * 40,
+        {k: hashlib.sha256(v).hexdigest() for k, v in GOOD.items()},
+        "m.onnx",
+        "tok.json",
+        "MIT",
+        1,
+    )
     data = dict(GOOD)
     calls = []
 
@@ -43,12 +51,14 @@ def pinned(tmp_path, monkeypatch):
         for k, v in data.items():
             (snap / k).parent.mkdir(parents=True, exist_ok=True)
             (snap / k).write_bytes(v)
+
     monkeypatch.setattr(semantic, "_snapshot", fetch)
     monkeypatch.setattr(nli_model, "spec", lambda edition=None: s)
     return s, data, calls
 
 
 # ---- the pins and the edition -------------------------------------------------------------
+
 
 def test_both_specs_pin_a_commit_and_a_hash_per_file():
     for s in (nli_model.A, nli_model.B):
@@ -60,8 +70,7 @@ def test_both_specs_pin_a_commit_and_a_hash_per_file():
     assert "model_quantized.onnx" in nli_model.A.model and nli_model.B.model == "onnx/model.onnx"
 
 
-@pytest.mark.parametrize("edition, want", [("student", "A"), ("personal", "A"),
-                                           ("business", "B")])
+@pytest.mark.parametrize("edition, want", [("student", "A"), ("personal", "A"), ("business", "B")])
 def test_the_edition_picks_the_spec(edition, want, monkeypatch):
     monkeypatch.setattr(flags, "edition", lambda: edition)
     assert nli_model.spec().tag == want
@@ -75,11 +84,13 @@ def test_the_edition_in_the_config_picks_the_spec(home):
 
 
 def test_the_search_presets_are_untouched():
-    assert not any("nli" in p.lower() or "xnli" in s["model"].lower()
-                   for p, s in semantic.PRESETS.items())
+    assert not any(
+        "nli" in p.lower() or "xnli" in s["model"].lower() for p, s in semantic.PRESETS.items()
+    )
 
 
 # ---- download, marker, load ---------------------------------------------------------------
+
 
 def test_missing_or_half_written_is_tier_r_only(pinned):
     s, data, _ = pinned
@@ -155,10 +166,12 @@ def test_the_model_never_loads_while_every_form_is_off(pinned, monkeypatch):
 
 # ---- scoring ------------------------------------------------------------------------------
 
+
 def _model(backend, gate=None, **kw):
     s = nli_model.A
-    return nli_model.Model(s, gate if gate is not None else dict.fromkeys(nli_model.FORMS, True),
-                           backend=backend, **kw)
+    return nli_model.Model(
+        s, gate if gate is not None else dict.fromkeys(nli_model.FORMS, True), backend=backend, **kw
+    )
 
 
 def test_both_directions_and_the_smaller_probability_decides():
@@ -167,6 +180,7 @@ def test_both_directions_and_the_smaller_probability_decides():
     def backend(pairs):
         seen.append(list(pairs))
         return [0.99 if a.startswith("A") else 0.2 for a, _ in pairs]
+
     pairs = [("A one", "B one"), ("B two", "A two")]
     m = _model(backend)
     assert m.score(pairs) == [0.2, 0.2]  # one way says yes, the other no: min
@@ -186,6 +200,7 @@ def test_a_failed_form_is_gated_off():
     def backend(pairs):
         called.append(pairs)
         return [1.0] * len(pairs)
+
     en, zh = ("Ann lives in Pune.", "Ann lives in Delhi."), ("安在上海工作。", "安不在上海工作。")
     gate = {**dict.fromkeys(nli_model.FORMS, False), "en": True}
     m = _model(backend, gate)
@@ -209,6 +224,7 @@ def test_close_keeps_a_fake_and_drops_a_loaded_session(pinned, monkeypatch):
 
         def __call__(self, pairs):
             return [1.0] * len(pairs)
+
     monkeypatch.setattr(nli_model, "_Onnx", Fake)
     m = nli_model.lazy(gate=dict.fromkeys(nli_model.FORMS, True))
     pair = [("Ann lives in Pune.", "Ann lives in Delhi.")]
@@ -217,10 +233,17 @@ def test_close_keeps_a_fake_and_drops_a_loaded_session(pinned, monkeypatch):
     assert m(pair) == [True] and made == [s, s]  # a new tick loads it again
 
 
-@pytest.mark.parametrize("text, form", [
-    ("Ann works at Acme.", "en"), ("अन्ना दिल्ली में रहती है।", "hi-deva"),
-    ("Anna Dilli mein rehti hai.", "hi-roman"), ("അന്ന പൂനയിൽ താമസിക്കുന്നു.", "ml-mlym"),
-    ("Anna Poonayil aanu.", "ml-roman"), ("安在上海工作。", "zh")])
+@pytest.mark.parametrize(
+    "text, form",
+    [
+        ("Ann works at Acme.", "en"),
+        ("अन्ना दिल्ली में रहती है।", "hi-deva"),
+        ("Anna Dilli mein rehti hai.", "hi-roman"),
+        ("അന്ന പൂനയിൽ താമസിക്കുന്നു.", "ml-mlym"),
+        ("Anna Poonayil aanu.", "ml-roman"),
+        ("安在上海工作。", "zh"),
+    ],
+)
 def test_the_form_of_a_line(text, form):
     assert nli_model.form_of(text) == form
 
@@ -232,12 +255,14 @@ def test_the_forms_are_the_six_of_the_plan():
 
 # ---- the night seam and the CLI -----------------------------------------------------------
 
+
 def test_the_night_pass_gets_no_model_without_a_download_and_closes_one_with(pinned, monkeypatch):
     from keepfold.night import nli, passes
 
     got = []
-    monkeypatch.setattr(nli, "run", lambda app, until, now=None, model=None: got.append(model)
-                        or {})
+    monkeypatch.setattr(
+        nli, "run", lambda app, until, now=None, model=None: got.append(model) or {}
+    )
     passes._nli(None, 0.0)
     assert got == [None]
 
@@ -247,6 +272,7 @@ def test_the_night_pass_gets_no_model_without_a_download_and_closes_one_with(pin
         def close(self):
             Held.closed += 1
             super().close()
+
     monkeypatch.setattr(nli_model, "lazy", lambda: Held(nli_model.A, backend=lambda p: [1.0]))
     passes._nli(None, 0.0)
     assert isinstance(got[1], Held) and got[1].revision == nli_model.A.revision

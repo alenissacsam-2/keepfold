@@ -77,9 +77,15 @@ def pytest_collection_modifyitems(config, items):
 
 # `server.start`'s loops end with `finish` (they wait on `app.stop`); every other `keepfold-app-*`
 # thread is a job (`Jobs.start`: an import, a backup, a pass over the vault) that runs to its end
-JOB_FREE = ("keepfold-app-watch", "keepfold-app-auto-import", "keepfold-app-chat-import",
-            "keepfold-app-updates", "keepfold-app-warm-home", "keepfold-app-warm-status",
-            "keepfold-app-http")
+JOB_FREE = (
+    "keepfold-app-watch",
+    "keepfold-app-auto-import",
+    "keepfold-app-chat-import",
+    "keepfold-app-updates",
+    "keepfold-app-warm-home",
+    "keepfold-app-warm-status",
+    "keepfold-app-http",
+)
 # the brain's threads after a prime answer (R56 prefetch, the embedder warm-up): each one ends
 AFTER_ANSWER = ("keepfold-prefetch", "keepfold-brain-warm")
 
@@ -93,8 +99,9 @@ def end_app_jobs(wait_s: float = 5.0) -> None:
     (test_always_tier on CI)."""
     end = time.monotonic() + wait_s
     for t in threading.enumerate():
-        if ((t.name.startswith("keepfold-app-") and t.name not in JOB_FREE
-             or t.name in AFTER_ANSWER) and t.is_alive()):
+        if (
+            t.name.startswith("keepfold-app-") and t.name not in JOB_FREE or t.name in AFTER_ANSWER
+        ) and t.is_alive():
             t.join(max(0.0, end - time.monotonic()))
 
 
@@ -129,10 +136,18 @@ def _clear_prefetch() -> None:
 
 def pytest_addoption(parser):
     g = parser.getgroup("keepfold gates")
-    g.addoption("--gate-report", metavar="PATH", default=None,
-                help="write {gate: {passed, failed, skipped, tests}} for every gate-marked test")
-    g.addoption("--gate-must", metavar="G1,G2", default="",
-                help="exit non-zero when a named gate has no test, a skip or a failure")
+    g.addoption(
+        "--gate-report",
+        metavar="PATH",
+        default=None,
+        help="write {gate: {passed, failed, skipped, tests}} for every gate-marked test",
+    )
+    g.addoption(
+        "--gate-must",
+        metavar="G1,G2",
+        default="",
+        help="exit non-zero when a named gate has no test, a skip or a failure",
+    )
 
 
 class GateRecorder:
@@ -151,14 +166,20 @@ class GateRecorder:
                 item.user_properties.extend(("gate", str(a)) for a in m.args)
 
     def pytest_runtest_logreport(self, report):
-        outcome = "failed" if report.failed else "skipped" if report.skipped else (
-            "passed" if report.when == "call" else None)
+        outcome = (
+            "failed"
+            if report.failed
+            else "skipped"
+            if report.skipped
+            else ("passed" if report.when == "call" else None)
+        )
         for key, gate in report.user_properties:
             if key == "gate" and outcome:
                 tests = self.seen.setdefault(gate, {})
                 rank = ("passed", "skipped", "failed")
                 if tests.get(report.nodeid) is None or rank.index(outcome) > rank.index(
-                        tests[report.nodeid]):
+                    tests[report.nodeid]
+                ):
                     tests[report.nodeid] = outcome
 
     def problems(self) -> list[str]:
@@ -182,18 +203,25 @@ class GateRecorder:
         if not self._controller():
             return
         if self.path:
-            report = {g: {"passed": list(t.values()).count("passed"),
-                          "failed": list(t.values()).count("failed"),
-                          "skipped": list(t.values()).count("skipped"), "tests": t}
-                      for g, t in sorted(self.seen.items())}
+            report = {
+                g: {
+                    "passed": list(t.values()).count("passed"),
+                    "failed": list(t.values()).count("failed"),
+                    "skipped": list(t.values()).count("skipped"),
+                    "tests": t,
+                }
+                for g, t in sorted(self.seen.items())
+            }
             Path(self.path).write_text(json.dumps(report, indent=2), encoding="utf-8")
         for line in self.problems():
             terminalreporter.write_line(f"GATE MUST FAILED: {line}", red=True)
 
 
 def pytest_configure(config):
-    config.addinivalue_line("markers", "gate(id): proves release gate `id` (--gate-report, "
-                            "--gate-must in tests/conftest.py)")
+    config.addinivalue_line(
+        "markers",
+        "gate(id): proves release gate `id` (--gate-report, --gate-must in tests/conftest.py)",
+    )
     if config.getoption("gate_report") or config.getoption("gate_must"):
         config.pluginmanager.register(GateRecorder(config), "keepfold-gates")
 
@@ -210,8 +238,13 @@ def _no_real_home(tmp_path_factory, monkeypatch):
     for var in ("APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME"):  # clients.py, doctor.py
         monkeypatch.setenv(var, str(h / var))
     # the other coding agents' homes (chats.codex_files...) follow Path.home() too
-    for var in ("KEEPFOLD_VAULT", "CLAUDE_PROJECT_DIR", "CODEX_HOME", "GEMINI_CLI_HOME",
-                "COPILOT_HOME"):
+    for var in (
+        "KEEPFOLD_VAULT",
+        "CLAUDE_PROJECT_DIR",
+        "CODEX_HOME",
+        "GEMINI_CLI_HOME",
+        "COPILOT_HOME",
+    ):
         monkeypatch.delenv(var, raising=False)
     # git reads ~/.gitconfig from HOME; commits still need an identity
     for var in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"):
@@ -252,6 +285,7 @@ def _own_temp_folder(tmp_path_factory, monkeypatch):
     are not 'in a temporary folder' (the warning in status/_init); a test that wants one
     monkeypatches tempfile.gettempdir itself."""
     import tempfile
+
     t = tmp_path_factory.mktemp("systemp")
     monkeypatch.setattr(tempfile, "tempdir", str(t))  # what gettempdir() returns once set
 
@@ -266,10 +300,12 @@ def _no_real_installs(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(session, "_registry_path", lambda: "")
     monkeypatch.setattr(session, "extra_path", lambda: "")  # never real Homebrew, ~/.local/bin
     from keepfold import clients
+
     monkeypatch.setattr(clients, "_registry_install", lambda: None)  # never the real install
     real = shutil.which
-    monkeypatch.setattr(shutil, "which", lambda cmd, *a, **k: None if cmd == "lms"
-                        else real(cmd, *a, **k))
+    monkeypatch.setattr(
+        shutil, "which", lambda cmd, *a, **k: None if cmd == "lms" else real(cmd, *a, **k)
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -280,8 +316,9 @@ def _no_real_run_key(monkeypatch):
 
     run: dict = {}
     monkeypatch.setattr(status, "run_get", lambda name=status.LOGIN_TASK: run.get(name))
-    monkeypatch.setattr(status, "run_set",
-                        lambda v, name=status.LOGIN_TASK: run.__setitem__(name, v))
+    monkeypatch.setattr(
+        status, "run_set", lambda v, name=status.LOGIN_TASK: run.__setitem__(name, v)
+    )
     monkeypatch.setattr(status, "run_delete", lambda name=status.LOGIN_TASK: run.pop(name, None))
     return run
 
@@ -293,6 +330,7 @@ class FakeUser32:
 
     def __init__(self, held=()):
         import queue
+
         self.q, self.held, self.calls, self.registered = queue.Queue(), set(held), [], set()
 
     def PeekMessageW(self, *a):  # noqa: N802
@@ -388,6 +426,7 @@ def _no_real_windows_hello(monkeypatch):
 
     def refuse(*a, **k):
         raise AssertionError("a test reached the real Windows Hello prompt")
+
     monkeypatch.setattr(hello, "verify", refuse)
 
 
@@ -414,6 +453,7 @@ def _status_probes_fresh(monkeypatch):
     # the real system PATH; tests/test_status_copies.py sets its own
     from keepfold import update
     from keepfold.app import winpath
+
     monkeypatch.setattr(status, "keepfold_version", lambda exe: update.current())
     monkeypatch.setattr(winpath, "in_system", lambda folder: False)
 
@@ -458,8 +498,9 @@ def _mcp_client_sees_all(monkeypatch):
     from mcp.client import session
     from mcp.types import Implementation
 
-    monkeypatch.setattr(session, "DEFAULT_CLIENT_INFO",
-                        Implementation(name="lmstudio-test", version="0"))
+    monkeypatch.setattr(
+        session, "DEFAULT_CLIENT_INFO", Implementation(name="lmstudio-test", version="0")
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -485,8 +526,11 @@ def _no_real_embedder(monkeypatch):
     for held in ("_main", "_capped"):  # a model an earlier test loaded is not this test's
         monkeypatch.setattr(semantic, held, semantic._Held(getattr(semantic, held).load))
     real = semantic.load_embedder
-    monkeypatch.setattr(semantic, "load_embedder", lambda download=False: (
-        real(download) if semantic._embedder is not None else None))
+    monkeypatch.setattr(
+        semantic,
+        "load_embedder",
+        lambda download=False: real(download) if semantic._embedder is not None else None,
+    )
 
 
 @pytest.fixture
@@ -512,12 +556,14 @@ def windows_browsers(monkeypatch) -> None:
     from functools import partial
 
     from keepfold.browse import sources
+
     monkeypatch.setattr(sources, "discover", partial(sources.discover, platform="win32"))
 
 
 def git(root, *args):
-    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
-                          check=True).stdout
+    return subprocess.run(
+        ["git", "-C", str(root), *args], capture_output=True, text=True, check=True
+    ).stdout
 
 
 def _vault(tmp_path, *, commit, contract=False):
@@ -539,8 +585,9 @@ def chats_dir(tmp_path, monkeypatch):
     newest last): a fresh checkout's mtimes would make the newest look live (chats.LIVE_SECONDS)."""
     d = tmp_path / "projects"
     shutil.copytree(FIXTURES / "chats", d)
-    for i, rel in enumerate(("D--proj-alpha/aaaa-1111", "D--proj-alpha/bbbb-2222",
-                             "D--proj-beta/cccc-3333")):
+    for i, rel in enumerate(
+        ("D--proj-alpha/aaaa-1111", "D--proj-alpha/bbbb-2222", "D--proj-beta/cccc-3333")
+    ):
         os.utime(d / f"{rel}.jsonl", (1_000_000 + i, 1_000_000 + i))
     monkeypatch.setenv("KEEPFOLD_CHATS_DIR", str(d))
     return d
@@ -583,6 +630,7 @@ def run(root, body, role="owner"):
     with ExitStack() as stack:
         if TRANSPORT[0] == "brain":
             from brain_transport import BrainTransport, brain_up
+
             stack.enter_context(brain_up(root))
             target = BrainTransport(root, role)
         else:
@@ -590,6 +638,7 @@ def run(root, body, role="owner"):
 
         async def main():
             async with Client(target) as client:
+
                 async def call(name, args=None):
                     r = await client.call_tool(name, args or {})
                     assert not r.is_error, r.content
@@ -621,8 +670,16 @@ def tiers(root):
 
 
 # The fake embedder: words on the same axis mean the same thing; other words count for nothing.
-AXES = {"vehicle": 0, "automobile": 0, "car": 0, "motor": 0,
-        "recipe": 1, "kitchen": 1, "cooking": 1, "pasta": 1}
+AXES = {
+    "vehicle": 0,
+    "automobile": 0,
+    "car": 0,
+    "motor": 0,
+    "recipe": 1,
+    "kitchen": 1,
+    "cooking": 1,
+    "pasta": 1,
+}
 
 
 class FakeEmbed:
@@ -646,6 +703,7 @@ def note(root, rel, front, body):
     p.write_text(f"---\n{front}---\n{body}\n", encoding="utf-8", newline="\n")  # LF on every OS
     return p
 
+
 def write_snapshot(vault, catalog=None) -> None:
     """`.keepfold/index-snapshot.json` as the in-memory index used to write it, for the tests of
     what still reads that file (the hooks, the dashboard, the store's one-time import). Built
@@ -664,8 +722,10 @@ def has_plain_magic(data: bytes, *texts: bytes) -> bool:
     age-sealed file is ciphertext. The 4-byte zip signatures turn up by chance in random bytes
     (about 1 in 2**32 per offset), so one alone proves nothing; a real zip has a local header
     and an end record, so two or more do."""
-    return (any(m in data for m in (b"SQLite format 3\0", *texts))
-            or data.count(b"PK\x03\x04") + data.count(b"PK\x05\x06") >= 2)
+    return (
+        any(m in data for m in (b"SQLite format 3\0", *texts))
+        or data.count(b"PK\x03\x04") + data.count(b"PK\x05\x06") >= 2
+    )
 
 
 @pytest.fixture(autouse=True)

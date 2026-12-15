@@ -34,13 +34,16 @@ def team(tmp_path):
     from keepfold_business import server, spaces, tls, tokens
     from keepfold_business import store as storemod
     from keepfold_business.config import TeamConfig
+
     root = tmp_path / "team"
     for d in ("server", "users", "spaces"):
         (root / d).mkdir(parents=True)
     cfg = TeamConfig(hosts=("localhost", "127.0.0.1"))
     st = storemod.Store(root)
-    ids = {"a": st.users_add("a@firm.test", "Alice", "member"),
-           "b": st.users_add("b@firm.test", "Bob", "member")}
+    ids = {
+        "a": st.users_add("a@firm.test", "Alice", "member"),
+        "b": st.users_add("b@firm.test", "Bob", "member"),
+    }
     spaces.create(root, st, "hr", "HR", by=ids["a"])
     st.grants_add("hr", ids["a"], "steward", by=ids["a"])
     for who in ids:

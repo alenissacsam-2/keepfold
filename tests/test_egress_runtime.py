@@ -86,8 +86,12 @@ def test_the_guard_blocks_an_outside_address_and_lets_loopback_through(offline):
 @pytest.fixture
 def vault(root, monkeypatch):
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
-    note(root, "notes/engines.md", "title: Engines\nsummary: how a motor works\n",
-         "# Engines\n\nAutomobile car motor basics.")
+    note(
+        root,
+        "notes/engines.md",
+        "title: Engines\nsummary: how a motor works\n",
+        "# Engines\n\nAutomobile car motor basics.",
+    )
     note(root, "notes/pasta.md", "title: Pasta\n", "# Pasta\n\nA recipe from the kitchen.")
     (root / ".keepfold").mkdir(exist_ok=True)
     return Vault(root)
@@ -99,21 +103,32 @@ def test_everyday_paths_make_no_outbound_connection(vault, offline, monkeypatch,
     c = Keepfold(vault)
     assert c.keepfold_prime("How does a car motor work?")["next"]  # prime
     monkeypatch.setenv("KEEPFOLD_VAULT", str(root))
-    hook = prime_hook.run(json.dumps({"session_id": "chat-e1", "prompt": "car motor",
-                                      "hook_event_name": "UserPromptSubmit"}))
+    hook = prime_hook.run(
+        json.dumps(
+            {"session_id": "chat-e1", "prompt": "car motor", "hook_event_name": "UserPromptSubmit"}
+        )
+    )
     assert json.loads(hook)["hookSpecificOutput"]["additionalContext"]  # the prime hook
     assert c.keepfold_recall("car motor")["next"]  # recall with the fake embedder
     s = Stream("ollama", ["Your notes say so [1]."])  # a Chat answer from a loopback runner
     try:
         events: list = []
-        chat.reply(vault, None, "car motor", s.runner(), events.append, threading.Event(),
-                   chat.get_settings())
+        chat.reply(
+            vault,
+            None,
+            "car motor",
+            s.runner(),
+            events.append,
+            threading.Event(),
+            chat.get_settings(),
+        )
     finally:
         s.close()
     assert any(e["t"] == "done" for e in events), events
     c.tidy()  # the review settle
     review.view(vault, EventLog(vault).iter_events(), local_day(datetime.now(UTC)))
     from conftest import FIXTURES  # an importer: a small ChatGPT export
+
     assert importers.chats.import_export(FIXTURES / "exports" / "chatgpt_conversations.json")
     dashboard.build(vault, now=datetime.now(UTC))  # the dashboard build
     assert not offline, "outbound connections:\n" + "\n".join(f"{h}\n{st}" for h, st in offline)
@@ -121,6 +136,7 @@ def test_everyday_paths_make_no_outbound_connection(vault, offline, monkeypatch,
 
 def test_the_app_status_board_makes_no_outbound_connection(vault, offline):
     from keepfold.app import server
+
     srv, app = server.make_server(vault.root)  # fakes: PORT 0, never the owner's port
     try:
         d = app.status()
@@ -132,8 +148,13 @@ def test_the_app_status_board_makes_no_outbound_connection(vault, offline):
 
 def test_the_web_fetcher_refuses_an_inside_address_before_any_lookup_or_connect(offline):
     from keepfold import webfetch
-    for url in ("http://127.0.0.1/", "http://[::1]/", "https://169.254.169.254/",
-                "http://10.0.0.1/"):
+
+    for url in (
+        "http://127.0.0.1/",
+        "http://[::1]/",
+        "https://169.254.169.254/",
+        "http://10.0.0.1/",
+    ):
         with pytest.raises(webfetch.WebFetchError, match="private or internal"):
             webfetch.fetch(url)
     assert not offline, "outbound connections:\n" + "\n".join(f"{h}\n{st}" for h, st in offline)
@@ -143,6 +164,7 @@ def test_the_web_fetcher_reaches_the_resolver_only_for_a_name_and_nothing_connec
     """A name is looked up once (the guard records and refuses it): the fetch ends in a plain
     sentence, and no socket is opened."""
     from keepfold import webfetch
+
     with pytest.raises(webfetch.WebFetchError, match="could not find that site"):
         webfetch.fetch("http://pages.example/a")
     assert [h for h, _ in offline] == ["pages.example"]

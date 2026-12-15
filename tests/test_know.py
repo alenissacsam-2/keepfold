@@ -10,8 +10,10 @@ from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 
-PREFS = ("# Preferences\n\n## Food\n- Tea <b>over</b> [coffee](http://x.test) ^c-aaaaa\n"
-         "- Spicy food ^c-bbbbb\n")
+PREFS = (
+    "# Preferences\n\n## Food\n- Tea <b>over</b> [coffee](http://x.test) ^c-aaaaa\n"
+    "- Spicy food ^c-bbbbb\n"
+)
 
 
 def test_report_counts(root_plain):
@@ -28,12 +30,18 @@ def test_report_counts(root_plain):
 def test_cli_private_and_writes_nothing(root_committed):
     root = root_committed
     (root / "me/preferences.md").write_text(PREFS, encoding="utf-8")
-    note(root, "me/personality.md", 'id: "personality"\nprivate: true\n',
-         "# Personality\n\n## Core\n- Secret trait ^c-ccccc\n")
+    note(
+        root,
+        "me/personality.md",
+        'id: "personality"\nprivate: true\n',
+        "# Personality\n\n## Core\n- Secret trait ^c-ccccc\n",
+    )
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "setup")
-    head, before = git(root, "rev-parse", "HEAD"), {p: p.read_bytes() for p in root.rglob("*")
-                                                    if p.is_file() and ".git" not in p.parts}
+    head, before = (
+        git(root, "rev-parse", "HEAD"),
+        {p: p.read_bytes() for p in root.rglob("*") if p.is_file() and ".git" not in p.parts},
+    )
 
     r = CliRunner().invoke(app, ["know", "--vault", str(root)])
     assert r.exit_code == 0, r.output
@@ -46,5 +54,6 @@ def test_cli_private_and_writes_nothing(root_committed):
 
     assert git(root, "rev-parse", "HEAD") == head
     assert git(root, "status", "--porcelain") == ""
-    assert {p: p.read_bytes() for p in root.rglob("*")
-            if p.is_file() and ".git" not in p.parts} == before
+    assert {
+        p: p.read_bytes() for p in root.rglob("*") if p.is_file() and ".git" not in p.parts
+    } == before

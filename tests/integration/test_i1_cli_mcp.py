@@ -39,8 +39,9 @@ def test_i1_cli_and_mcp_share_one_vault(tmp_path, monkeypatch):
     v = tmp_path / "vault"
     cli("init", v)
     dom = added(cli("concept", "add", "Graphs", "--kind", "domain", vault=v))
-    area = added(cli("concept", "add", "Spanning trees", "--kind", "area", "--parent", dom,
-                     vault=v))
+    area = added(
+        cli("concept", "add", "Spanning trees", "--kind", "area", "--parent", dom, vault=v)
+    )
     kid = added(cli("concept", "add", "Kruskal algorithm", "--parent", area, vault=v))
     cli("log", "taught", kid, vault=v)
     taught = dry_state(v, kid)
@@ -48,16 +49,26 @@ def test_i1_cli_and_mcp_share_one_vault(tmp_path, monkeypatch):
 
     async def body(call):
         # a concept added by the CLI is found by keepfold_find and keepfold_recall
-        (hit,) = [h for h in (await call("keepfold_find", {"query": "Kruskal"}))["hits"]
-                  if h["id"] == kid]
+        (hit,) = [
+            h for h in (await call("keepfold_find", {"query": "Kruskal"}))["hits"] if h["id"] == kid
+        ]
         assert hit["state"] == taught
-        assert kid in {h["id"] for h in (await call("keepfold_recall",
-                                                    {"query": "Kruskal algorithm"}))["hits"]}
+        assert kid in {
+            h["id"] for h in (await call("keepfold_recall", {"query": "Kruskal algorithm"}))["hits"]
+        }
 
         # a grade over MCP: replay --dry-run shows the level the MCP status shows
-        g = await call("keepfold_grade", {"concept": kid, "question": "Why sort edges first?",
-                                        "item_type": "recall", "learner_answer": "greedy",
-                                        "verdict": "correct", "key": "k-17"})
+        g = await call(
+            "keepfold_grade",
+            {
+                "concept": kid,
+                "question": "Why sort edges first?",
+                "item_type": "recall",
+                "learner_answer": "greedy",
+                "verdict": "correct",
+                "key": "k-17",
+            },
+        )
         assert "error" not in g, g
         state = (await call("keepfold_find", {"query": "Kruskal"}))["hits"][0]["state"]
         assert state != taught and dry_state(v, kid) == state
@@ -75,9 +86,17 @@ def test_i1_cli_and_mcp_share_one_vault(tmp_path, monkeypatch):
         assert "reverted" in cli("undo", got["session"], vault=v)
         assert not EventLog(Vault(v)).has_key("k-17")
         # the same server: its reply cache must not swallow the key the undo removed
-        await call("keepfold_grade", {"concept": kid, "question": "Why sort edges first?",
-                                    "item_type": "recall", "learner_answer": "greedy",
-                                    "verdict": "correct", "key": "k-17"})
+        await call(
+            "keepfold_grade",
+            {
+                "concept": kid,
+                "question": "Why sort edges first?",
+                "item_type": "recall",
+                "learner_answer": "greedy",
+                "verdict": "correct",
+                "key": "k-17",
+            },
+        )
         await call("keepfold_end", {"summary": "i1 again"})
 
     run(v, body)

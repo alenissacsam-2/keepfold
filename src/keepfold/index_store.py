@@ -74,6 +74,7 @@ def lazy_above() -> int:
     `index: {lazy_bodies_above: N}`, else LAZY_ABOVE. Anything but a whole number >= 0 (a bool,
     a string, a negative) is the default, so a typo never turns it off or on by surprise."""
     from keepfold import taint
+
     index = taint.config().get("index")
     n = index.get("lazy_bodies_above") if isinstance(index, dict) else None
     return n if isinstance(n, int) and not isinstance(n, bool) and n >= 0 else LAZY_ABOVE
@@ -121,8 +122,11 @@ class LazyRow(dict):
         return self["body"] if key == "body" else super().get(key, default)
 
     def __contains__(self, key) -> bool:
-        return key == "body" or (key == "fields" and self._ftxt is not None) \
+        return (
+            key == "body"
+            or (key == "fields" and self._ftxt is not None)
             or super().__contains__(key)
+        )
 
 
 def _thawing(name: str):
@@ -131,19 +135,41 @@ def _thawing(name: str):
     def method(self, *a, **k):
         self._thaw()
         return base(self, *a, **k)
+
     method.__name__ = name
     return method
 
 
 # every other way to read or change the keys decodes `fields` first, so none sees it missing
-for _n in ("__iter__", "__len__", "__eq__", "__ne__", "__repr__", "__reversed__", "__or__",
-           "__ror__", "__ior__", "__setitem__", "__delitem__", "__reduce_ex__", "keys", "items",
-           "values", "copy", "pop", "popitem", "setdefault", "update", "clear"):
+for _n in (
+    "__iter__",
+    "__len__",
+    "__eq__",
+    "__ne__",
+    "__repr__",
+    "__reversed__",
+    "__or__",
+    "__ror__",
+    "__ior__",
+    "__setitem__",
+    "__delitem__",
+    "__reduce_ex__",
+    "keys",
+    "items",
+    "values",
+    "copy",
+    "pop",
+    "popitem",
+    "setdefault",
+    "update",
+    "clear",
+):
     setattr(LazyRow, _n, _thawing(_n))
 del _n
 
 _FTS_COLS = ("id", "kind", *index_cols.FTS_COLUMNS)
 _VIEW_COLS = ("rowid", *_FTS_COLS)
+
 
 def _derived_sql(s: str = "") -> str:
     """`derived` and the view `fts` reads, under the suffix `s` ("_new": the tables of a folds
@@ -193,6 +219,8 @@ CREATE TABLE IF NOT EXISTS ment(key TEXT NOT NULL, src TEXT NOT NULL, PRIMARY KE
   WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS ment_src ON ment(src);
 """
+
+
 def _fts_tables(s: str = "") -> str:
     """The three search tables under the suffix `s` (`content=` always names the served view
     `fts_v`, which a rebuild's new tables take over at the swap)."""
@@ -221,6 +249,7 @@ class _Clash(Exception):
 
 class _Prep(NamedTuple):
     """A page read and derived, outside any transaction, ready for `_put_page`."""
+
     rel: str
     kind: str
     mtime_ns: int
@@ -265,12 +294,14 @@ def _code_shape() -> dict[str, list[str]]:
 
 def _corrupt(e: sqlite3.Error) -> bool:
     return isinstance(e, sqlite3.DatabaseError) and any(
-        s in str(e).lower() for s in ("malformed", "not a database", "disk image"))
+        s in str(e).lower() for s in ("malformed", "not a database", "disk image")
+    )
 
 
 def _busy(e: sqlite3.Error) -> bool:
     return isinstance(e, sqlite3.OperationalError) and any(
-        s in str(e).lower() for s in ("locked", "busy"))
+        s in str(e).lower() for s in ("locked", "busy")
+    )
 
 
 def _retry(fn, *args) -> bool:
@@ -293,10 +324,27 @@ def _unlink(path: Path) -> bool:
 
 # ---- where the file may live -------------------------------------------------------------
 
-_LOCAL_FUSE = frozenset({"fuseblk", "fuse.portal", "fuse.gvfsd-fuse", "fuse.snapfuse",
-                         "fuse.lxcfs", "fusectl"})  # fuse mounts of local things
-_REMOTE_FS = frozenset({"nfs", "nfs4", "cifs", "smb", "smb2", "smb3", "smbfs", "afpfs", "afs",
-                        "9p", "ncpfs", "davfs", "webdav", "sshfs"})
+_LOCAL_FUSE = frozenset(
+    {"fuseblk", "fuse.portal", "fuse.gvfsd-fuse", "fuse.snapfuse", "fuse.lxcfs", "fusectl"}
+)  # fuse mounts of local things
+_REMOTE_FS = frozenset(
+    {
+        "nfs",
+        "nfs4",
+        "cifs",
+        "smb",
+        "smb2",
+        "smb3",
+        "smbfs",
+        "afpfs",
+        "afs",
+        "9p",
+        "ncpfs",
+        "davfs",
+        "webdav",
+        "sshfs",
+    }
+)
 
 
 def remote_fs(mounts: str, path: str, fmt: Literal["proc", "mount"] = "proc") -> str | None:
@@ -310,8 +358,11 @@ def remote_fs(mounts: str, path: str, fmt: Literal["proc", "mount"] = "proc") ->
         else:  # macOS: "//user@host/share on /Volumes/share (smbfs, nodev, ...)"
             m = re.match(r".* on (.+) \(([^,)]+)", line)
             point, fs = (m[1], m[2]) if m else ("", "")
-        if point and (path == point or path.startswith(point.rstrip("/") + "/")) \
-                and len(point) >= len(best):
+        if (
+            point
+            and (path == point or path.startswith(point.rstrip("/") + "/"))
+            and len(point) >= len(best)
+        ):
             best, kind = point, fs
     remote = kind in _REMOTE_FS or (kind.startswith("fuse") and kind not in _LOCAL_FUSE)
     return kind if remote else None
@@ -326,20 +377,24 @@ def network_reason(root: Path) -> str | None:
     try:
         if sys.platform == "win32":
             import ctypes
+
             if p.startswith("\\\\") and not p.startswith("\\\\?\\"):
                 return "a network share"
             drive = os.path.splitdrive(p)[0]
             if drive and ctypes.windll.kernel32.GetDriveTypeW(drive + "\\") == 4:  # DRIVE_REMOTE
                 return "a network drive"
             if any(x.lower().startswith("onedrive") for x in Path(p).parts) or (
-                    getattr(os.stat(p), "st_file_attributes", 0) & 0x00400000):  # RECALL_ON_DATA
+                getattr(os.stat(p), "st_file_attributes", 0) & 0x00400000
+            ):  # RECALL_ON_DATA
                 return "a OneDrive folder"
         elif sys.platform == "darwin":
             import subprocess
 
             from keepfold._proc import NO_WINDOW
-            out = subprocess.run(["mount"], capture_output=True, text=True, timeout=3,
-                                 creationflags=NO_WINDOW).stdout
+
+            out = subprocess.run(
+                ["mount"], capture_output=True, text=True, timeout=3, creationflags=NO_WINDOW
+            ).stdout
             if fs := remote_fs(out, p, "mount"):
                 return f"a {fs} volume"
         elif fs := remote_fs(Path("/proc/mounts").read_text("utf-8", "replace"), p):
@@ -384,9 +439,13 @@ class IndexStore:
         with _REGISTRY_LOCK:
             store = _REGISTRY.get(key)
             if store is not None and (
-                    _identity(store.vault.root) != key  # the folder was deleted and made again
-                    or (store._db is not None and store.path is not None
-                        and not store.path.parent.is_dir())):
+                _identity(store.vault.root) != key  # the folder was deleted and made again
+                or (
+                    store._db is not None
+                    and store.path is not None
+                    and not store.path.parent.is_dir()
+                )
+            ):
                 store.release()
                 store = None
             if store is None:
@@ -497,15 +556,23 @@ class IndexStore:
                 if _corrupt(e) and attempt == 0:
                     log.warning("index store damaged (%s), rebuilding it", type(e).__name__)
                     self._quarantine_files()
-                elif self.path is not None and attempt < 2 and not _busy(e) \
-                        and isinstance(e, sqlite3.OperationalError):  # unwritable, unopenable
+                elif (
+                    self.path is not None
+                    and attempt < 2
+                    and not _busy(e)
+                    and isinstance(e, sqlite3.OperationalError)
+                ):  # unwritable, unopenable
                     self._to_memory(type(e).__name__)
                 else:
                     raise
 
     def _open_file(self) -> None:
-        db = sqlite3.connect(str(self.path) if self.path else ":memory:",
-                             check_same_thread=False, isolation_level=None, timeout=5.0)
+        db = sqlite3.connect(
+            str(self.path) if self.path else ":memory:",
+            check_same_thread=False,
+            isolation_level=None,
+            timeout=5.0,
+        )
         try:
             db.execute("PRAGMA busy_timeout=5000")
             if self.path is not None:
@@ -580,8 +647,7 @@ class IndexStore:
                         con.close()
             self._bad_check = self._bad_check or bad
 
-        self._check_thread = threading.Thread(target=run, name="keepfold-index-check",
-                                              daemon=True)
+        self._check_thread = threading.Thread(target=run, name="keepfold-index-check", daemon=True)
         self._check_thread.start()
 
     @staticmethod
@@ -621,11 +687,21 @@ class IndexStore:
             for stmt in (TABLES, GRAPH_TABLES, FTS_TABLES, hot.HOT_TABLES):
                 for s in (x for x in stmt.split(";\n") if x.strip()):  # one statement at a time
                     db.execute(s)
-            db.executemany("INSERT INTO meta VALUES (?, ?)", [
-                ("format", str(FORMAT)), ("folds", self._folds_key()),
-                ("sqlite", sqlite3.sqlite_version), ("complete", "0"),
-                ("epoch", secrets.token_hex(8)), ("gen", "0"), ("gone_floor", "0"),
-                ("graph", "1"), ("hot", "1"), ("folds_blocking", index_cols.FOLDS_BLOCKING)])
+            db.executemany(
+                "INSERT INTO meta VALUES (?, ?)",
+                [
+                    ("format", str(FORMAT)),
+                    ("folds", self._folds_key()),
+                    ("sqlite", sqlite3.sqlite_version),
+                    ("complete", "0"),
+                    ("epoch", secrets.token_hex(8)),
+                    ("gen", "0"),
+                    ("gone_floor", "0"),
+                    ("graph", "1"),
+                    ("hot", "1"),
+                    ("folds_blocking", index_cols.FOLDS_BLOCKING),
+                ],
+            )
             db.execute("COMMIT")
         except BaseException:
             db.execute("ROLLBACK")
@@ -683,8 +759,11 @@ class IndexStore:
             self.rebuild("fts")
         have, want = self._meta("folds"), self._folds_key()
         if have and have.partition(":")[0] == want:  # current (an old stamp's ledger part: extra)
-            if have != want or self._meta("folds_next") is not None \
-                    or self._meta("folds_blocking") != index_cols.FOLDS_BLOCKING:
+            if (
+                have != want
+                or self._meta("folds_next") is not None
+                or self._meta("folds_blocking") != index_cols.FOLDS_BLOCKING
+            ):
                 with self._tx():  # also: a half-built new set of a code that is gone is dropped
                     self._set_meta("folds", want)
                     self._set_meta("folds_blocking", index_cols.FOLDS_BLOCKING)
@@ -695,8 +774,12 @@ class IndexStore:
         # a store without the stamp was made when "1" was the only value; the old tables serve
         # while the batches run, so their columns must be the ones this code's queries select
         # (a tokenizer change alone may be batched: each table is consistent with itself)
-        if (self._meta("folds_blocking") or "1") != index_cols.FOLDS_BLOCKING or not have \
-                or _shape(self.db) != _code_shape() or self.count() <= lazy_above():
+        if (
+            (self._meta("folds_blocking") or "1") != index_cols.FOLDS_BLOCKING
+            or not have
+            or _shape(self.db) != _code_shape()
+            or self.count() <= lazy_above()
+        ):
             self.rebuild("folds")
         else:
             self._fold_begin(want)
@@ -751,7 +834,7 @@ class IndexStore:
         self._quarantine_files()
 
     def rebuild(self, level: Literal["fts", "folds", "full"]) -> None:
-        """"fts": the full-text index again from the view (SQLite changed). "folds": the derived
+        """ "fts": the full-text index again from the view (SQLite changed). "folds": the derived
         rows and every search table again from the stored raw text (the derivation code or the
         redaction ledger changed). "full": an empty file; the next `sync` reads every page."""
         with self.lock:
@@ -785,9 +868,10 @@ class IndexStore:
         self.hot.clear()  # every count changes with the tables: none is kept, none is logged
         last = 0
         while rows := self.db.execute(
-                "SELECT rowid, rel, kind, mtime_ns, size, confirmed, hash, id, fields, body"
-                " FROM pages WHERE state = 0 AND rowid > ? ORDER BY rowid LIMIT ?",
-                (last, BATCH)).fetchall():
+            "SELECT rowid, rel, kind, mtime_ns, size, confirmed, hash, id, fields, body"
+            " FROM pages WHERE state = 0 AND rowid > ? ORDER BY rowid LIMIT ?",
+            (last, BATCH),
+        ).fetchall():
             for r in rows:
                 note = Note(Path(r[1]), r[2], r[7], json.loads(r[8]), r[9])
                 self._put_page(r[1], r[2], r[3], r[4], note, OPEN, r[5], r[6], reindex=True)
@@ -817,7 +901,8 @@ class IndexStore:
     def _fold_begin(self, want: str) -> None:
         with self._tx():
             if self._meta("folds_next") != want or "fts_new" not in {
-                    r[0] for r in self.db.execute("SELECT name FROM sqlite_master")}:
+                r[0] for r in self.db.execute("SELECT name FROM sqlite_master")
+            }:
                 self._fold_abort()  # none, or another code's: start from rowid 0
                 stmts = _derived_sql(NEW) + _fts_tables(NEW)
                 for st in (x for x in stmts.split(";\n") if x.strip()):
@@ -844,7 +929,9 @@ class IndexStore:
                 return False
             rows = c.execute(
                 "SELECT rowid, rel, kind, id, fields, body FROM pages WHERE state = 0 AND rowid > ?"
-                " ORDER BY rowid LIMIT ?", (last, BATCH)).fetchall()
+                " ORDER BY rowid LIMIT ?",
+                (last, BATCH),
+            ).fetchall()
             if not rows:
                 self._fold_swap()
                 return False
@@ -856,8 +943,9 @@ class IndexStore:
                 c.execute("DELETE FROM ment WHERE src = ?", (id,))  # graph fills them again
                 c.execute("INSERT OR REPLACE INTO nodes VALUES (?, ?, ?)", (id, kind, d.raw[0]))
                 if d.edges:
-                    c.executemany("INSERT INTO edges VALUES (?, ?, ?)",
-                                  [(id, t, key) for t, key in d.edges])
+                    c.executemany(
+                        "INSERT INTO edges VALUES (?, ?, ?)", [(id, t, key) for t, key in d.edges]
+                    )
             self._set_meta("folds_last_rowid", str(rows[-1][0]))
             self._fold_last = rows[-1][0]
             return True
@@ -868,8 +956,10 @@ class IndexStore:
         it) is not trusted: the one-transaction rebuild makes the tables instead."""
         c, want = self.db, self._meta("folds_next")
         n = c.execute("SELECT count(*) FROM pages WHERE state = 0").fetchone()[0]
-        if any(c.execute(f"SELECT count(*) FROM {t}{NEW}_docsize").fetchone()[0] != n
-               for t in ("fts", "phon")):
+        if any(
+            c.execute(f"SELECT count(*) FROM {t}{NEW}_docsize").fetchone()[0] != n
+            for t in ("fts", "phon")
+        ):
             log.warning("index store: the new search tables are short of pages, rebuilding")
             self._fold_abort()
             self._rebuild_folds()
@@ -999,12 +1089,14 @@ class IndexStore:
         for sfx in ("", NEW) if self._folding(rowid) else ("",):
             if state == OPEN:
                 old = self.db.execute(
-                    f"SELECT {', '.join(_VIEW_COLS)} FROM fts_v{sfx} WHERE rowid = ?",
-                    (rowid,)).fetchone()
+                    f"SELECT {', '.join(_VIEW_COLS)} FROM fts_v{sfx} WHERE rowid = ?", (rowid,)
+                ).fetchone()
                 if old is not None:
                     self.db.execute(
                         f"INSERT INTO fts{sfx}(fts{sfx}, {', '.join(_VIEW_COLS)}) VALUES "
-                        f"('delete', {', '.join('?' * len(_VIEW_COLS))})", old)
+                        f"('delete', {', '.join('?' * len(_VIEW_COLS))})",
+                        old,
+                    )
             self.db.execute(f"DELETE FROM phon{sfx} WHERE rowid = ?", (rowid,))
             self.db.execute(f"DELETE FROM phw{sfx} WHERE rowid = ?", (rowid,))
         if self._hot_armed:  # the page's current text leaves `recent` with its row (privacy)
@@ -1022,24 +1114,33 @@ class IndexStore:
         """An open page's `derived`, `fts`, `phon` and `phw` rows in the tables under `sfx`."""
         same = (d.raw[0], d.raw[1], d.raw[2], body, d.raw[3])
         dc = d.cols
-        row = [None if a == b else a for a, b in zip((dc[0], dc[1], dc[2], dc[3], dc[6]),
-                                                     same, strict=True)]
+        row = [
+            None if a == b else a
+            for a, b in zip((dc[0], dc[1], dc[2], dc[3], dc[6]), same, strict=True)
+        ]
         row += [dc[4] or None, dc[5] or None]
         if any(x is not None for x in row):
             self._ex(f"INSERT INTO derived{sfx} VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (rowid, *row))
         # what the view will serve for this row: `_unindex` deletes it back by those values
-        self._ex(f"INSERT INTO fts{sfx}({', '.join(_VIEW_COLS)}) VALUES "
-                 f"({', '.join('?' * len(_VIEW_COLS))})",
-                 (rowid, id, kind, *dc[:4], dc[4] or None, dc[5] or None, dc[6]))
+        self._ex(
+            f"INSERT INTO fts{sfx}({', '.join(_VIEW_COLS)}) VALUES "
+            f"({', '.join('?' * len(_VIEW_COLS))})",
+            (rowid, id, kind, *dc[:4], dc[4] or None, dc[5] or None, dc[6]),
+        )
         if sfx == "" and self._hot_armed:  # the same row, for the hot postings' overlay
-            self._ex("INSERT INTO recent(rowid, title, aliases, headings, body, hnames, hbody, "
-                     "summary) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                     (rowid, *dc[:4], dc[4] or None, dc[5] or None, dc[6]))
-        self._ex(f"INSERT INTO phon{sfx}(rowid, id, names, body, latin) VALUES (?, ?, ?, ?, ?)",
-                 (rowid, id, *d.phon))
+            self._ex(
+                "INSERT INTO recent(rowid, title, aliases, headings, body, hnames, hbody, "
+                "summary) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (rowid, *dc[:4], dc[4] or None, dc[5] or None, dc[6]),
+            )
+        self._ex(
+            f"INSERT INTO phon{sfx}(rowid, id, names, body, latin) VALUES (?, ?, ?, ?, ?)",
+            (rowid, id, *d.phon),
+        )
         if d.words:
-            self._ex(f"INSERT INTO phw{sfx}(rowid, id, words) VALUES (?, ?, ?)",
-                     (rowid, id, d.words))
+            self._ex(
+                f"INSERT INTO phw{sfx}(rowid, id, words) VALUES (?, ?, ?)", (rowid, id, d.words)
+            )
 
     def _ex(self, sql: str, args: tuple) -> None:
         """One row write: queued while a full build's `_write` is open, else done now."""
@@ -1056,9 +1157,19 @@ class IndexStore:
             self._bulk.clear()
         self._bulk_n = 0
 
-    def _put_page(self, rel: str, kind: str, mtime_ns: int, size: int, note: Note, state: int,
-                  confirmed: int = 1, hash: bytes | None = None, derived: Derived | None = None,
-                  reindex: bool = False) -> int:
+    def _put_page(
+        self,
+        rel: str,
+        kind: str,
+        mtime_ns: int,
+        size: int,
+        note: Note,
+        state: int,
+        confirmed: int = 1,
+        hash: bytes | None = None,
+        derived: Derived | None = None,
+        reindex: bool = False,
+    ) -> int:
         """Write one page: the row with its stat, and for an open page its search columns,
         phonetic rows, node and edges, in one transaction. A marker (`state` 1 or 2) keeps
         the id, stat and flags and no text. `reindex`: the search tables are new, so nothing
@@ -1066,8 +1177,9 @@ class IndexStore:
         phrase through this and `_drop_page`, then calls `scrub`."""
         with self._tx():
             c = self.db
-            rows = c.execute("SELECT rowid, id, state, rel FROM pages WHERE rel = ? OR id = ?",
-                             (rel, note.id)).fetchall()
+            rows = c.execute(
+                "SELECT rowid, id, state, rel FROM pages WHERE rel = ? OR id = ?", (rel, note.id)
+            ).fetchall()
             old = next((r[:3] for r in rows if r[3] == rel), None)
             if len(rows) > (old is not None):
                 raise _Clash(note.id)  # another file holds this id
@@ -1083,29 +1195,56 @@ class IndexStore:
             f = note.fields
             flags = 1 if is_private(note) and note.kind in ("domain", "area", "concept") else 0
             tags = f.get("tags")  # prime.PLAYBOOK_TAG; kept for marker pages too
-            pscope = json.dumps(plain(f.get("scope"))) if note.kind == "note" and "playbook" in (
-                tags if isinstance(tags, list) else [tags]) else None
-            mconcepts = json.dumps(plain(f.get("concepts") or [])) if note.kind == "mistake" \
+            pscope = (
+                json.dumps(plain(f.get("scope")))
+                if note.kind == "note"
+                and "playbook" in (tags if isinstance(tags, list) else [tags])
                 else None
+            )
+            mconcepts = (
+                json.dumps(plain(f.get("concepts") or [])) if note.kind == "mistake" else None
+            )
             gen = self._bump()
             d = None
             if state == OPEN:
                 d = derived or index_cols.derive(note)
                 fields = plain(f)
-                text = (d.raw[0], d.raw[1], d.raw[2], d.raw[3], note.body,
-                        json.dumps(fields, ensure_ascii=False),
-                        (index_cols.edge_targets(f["parent"]) or [""])[0]
-                        if f.get("parent") else None, str(f.get("domain") or ""))
+                text = (
+                    d.raw[0],
+                    d.raw[1],
+                    d.raw[2],
+                    d.raw[3],
+                    note.body,
+                    json.dumps(fields, ensure_ascii=False),
+                    (index_cols.edge_targets(f["parent"]) or [""])[0] if f.get("parent") else None,
+                    str(f.get("domain") or ""),
+                )
             else:
                 text = (None,) * 8
-            vals = (note.id, rel, kind, mtime_ns, size, hash, confirmed, state, *text, pscope,
-                    mconcepts, flags, gen)
-            cols = ("id, rel, kind, mtime_ns, size, hash, confirmed, state, title, aliases, "
-                    "headings, summary, body, fields, parent, domain, pscope, mconcepts, "
-                    "flags, gen")
+            vals = (
+                note.id,
+                rel,
+                kind,
+                mtime_ns,
+                size,
+                hash,
+                confirmed,
+                state,
+                *text,
+                pscope,
+                mconcepts,
+                flags,
+                gen,
+            )
+            cols = (
+                "id, rel, kind, mtime_ns, size, hash, confirmed, state, title, aliases, "
+                "headings, summary, body, fields, parent, domain, pscope, mconcepts, "
+                "flags, gen"
+            )
             if old is None:
-                rowid = c.execute(f"INSERT INTO pages({cols}) VALUES ({', '.join('?' * 20)})",
-                                  vals).lastrowid
+                rowid = c.execute(
+                    f"INSERT INTO pages({cols}) VALUES ({', '.join('?' * 20)})", vals
+                ).lastrowid
             else:
                 rowid = old[0]
                 sets = ", ".join(f"{x.strip()} = ?" for x in cols.split(","))
@@ -1134,8 +1273,9 @@ class IndexStore:
         calls this, F2); a tombstone tells other processes. Returns its id, or None."""
         with self._tx():
             self._flush()
-            old = self.db.execute("SELECT rowid, id, state FROM pages WHERE rel = ?",
-                                  (rel,)).fetchone()
+            old = self.db.execute(
+                "SELECT rowid, id, state FROM pages WHERE rel = ?", (rel,)
+            ).fetchone()
             if old is None:
                 return None
             self._rewrote = True
@@ -1180,14 +1320,18 @@ class IndexStore:
         for r in db.execute(f"SELECT id, state, kind, title, fields, {body_col}, rowid FROM pages"):
             rid[r[6]] = r[0]
             if r[1] == OPEN:
-                rows[r[0]] = self._row(r[0], r[2], r[3], r[4] if self._lazy else json.loads(r[4]),
-                                       r[5])
+                rows[r[0]] = self._row(
+                    r[0], r[2], r[3], r[4] if self._lazy else json.loads(r[4]), r[5]
+                )
             else:
                 marks[r[0]] = r[1]
         self._rows, self._marks, self._memos = rows, marks, {}
         self._p_id, self._p_stat, self._id_p = None, {}, {}  # built again by `files`
-        self._seen = (int(self._meta("gen") or 0), self._meta("epoch") or "",
-                      db.execute("PRAGMA data_version").fetchone()[0])
+        self._seen = (
+            int(self._meta("gen") or 0),
+            self._meta("epoch") or "",
+            db.execute("PRAGMA data_version").fetchone()[0],
+        )
         self.gen = self._seen[0]
         self._rid = rid  # the load walked every row already
 
@@ -1209,8 +1353,9 @@ class IndexStore:
     def body(self, id: str) -> str:
         """The stored text of the open page `id` ("" when it is gone): what a LazyRow reads."""
         with self.lock:
-            r = self.db.execute("SELECT body FROM pages WHERE id = ? AND state = 0",
-                                (id,)).fetchone()
+            r = self.db.execute(
+                "SELECT body FROM pages WHERE id = ? AND state = 0", (id,)
+            ).fetchone()
         return r[0] if r else ""
 
     def iter_bodies(self, kinds: Iterable[str] | None = None, titles: bool = False):
@@ -1229,7 +1374,9 @@ class IndexStore:
         with self.lock:
             return self.db.execute(
                 f"SELECT rowid, id, body, title FROM pages WHERE state = 0 AND rowid > ?{where} "
-                "ORDER BY rowid LIMIT ?", (last, *kinds, BATCH)).fetchall()
+                "ORDER BY rowid LIMIT ?",
+                (last, *kinds, BATCH),
+            ).fetchall()
 
     def markers(self) -> dict[str, int]:
         """id -> state of the private (1) and hidden-by-parent (2) pages (a copy)."""
@@ -1248,8 +1395,7 @@ class IndexStore:
             if self._p_id is None:
                 root = self.vault.root
                 self._p_id, self._p_stat, self._id_p = {}, {}, {}
-                for rel, id, mt, sz in self.db.execute(
-                        "SELECT rel, id, mtime_ns, size FROM pages"):
+                for rel, id, mt, sz in self.db.execute("SELECT rel, id, mtime_ns, size FROM pages"):
                     path = root / rel
                     self._p_id[path], self._p_stat[path], self._id_p[id] = id, (mt, sz), path
             return self._p_id, self._p_stat
@@ -1257,8 +1403,9 @@ class IndexStore:
     def count(self, open_only: bool = True) -> int:
         """How many pages the file holds: the open ones, or every row (markers too)."""
         with self.lock:
-            return self.db.execute("SELECT count(*) FROM pages" + (
-                " WHERE state = 0" if open_only else "")).fetchone()[0]
+            return self.db.execute(
+                "SELECT count(*) FROM pages" + (" WHERE state = 0" if open_only else "")
+            ).fetchone()[0]
 
     EXACT_MAX = 2_000  # pages: up to this many, `mentioning` returns every open page
 
@@ -1282,8 +1429,7 @@ class IndexStore:
             if not norm:
                 return re.compile("")
             if not (norm.isprintable() and '"' not in norm and "\\" not in norm):
-                ok = [w for w in norm.split() if '"' not in w and "\\" not in w
-                      and w.isprintable()]
+                ok = [w for w in norm.split() if '"' not in w and "\\" not in w and w.isprintable()]
                 if not ok:
                     return re.compile("")
                 norm = max(ok, key=len)
@@ -1306,7 +1452,9 @@ class IndexStore:
                         return ""
                     alts.append(node[None])  # one that ends here, whatever goes on past it
                 return alts[0] if len(alts) == 1 else "(?:" + "|".join(alts) + ")"
+
             return rx(root)
+
         left = {w: e for w, e in words.items() if edge.match(w[0])}
         rest = {w: e for w, e in words.items() if w not in left}
         alts = ([r"(?<![\w-])" + trie(left)] if left else []) + ([trie(rest)] if rest else [])
@@ -1316,8 +1464,7 @@ class IndexStore:
     def _field_text(cls, fields: str) -> str:
         return cls._FIELD_WS.sub(" ", fields.casefold())
 
-    def mentioning(self, phrases: Iterable[str], ids: Iterable[str]
-                   ) -> list[tuple[str, str, str]]:
+    def mentioning(self, phrases: Iterable[str], ids: Iterable[str]) -> list[tuple[str, str, str]]:
         """(rel, body, fields JSON) of the open pages that may mention one of `phrases` (each
         matched as a full-text phrase through the table's tokenizer) or link to one of `ids`: a
         superset the caller checks with its own pattern, which costs the full-text index and the
@@ -1330,30 +1477,40 @@ class IndexStore:
         with self.lock:
             db = self.db
             cols = "rel, body, fields"
-            if db.execute("SELECT count(*) FROM pages WHERE state = 0").fetchone()[0] \
-                    <= self.EXACT_MAX:
+            if (
+                db.execute("SELECT count(*) FROM pages WHERE state = 0").fetchone()[0]
+                <= self.EXACT_MAX
+            ):
                 return db.execute(f"SELECT {cols} FROM pages WHERE state = 0").fetchall()
             out: dict[str, tuple[str, str, str]] = {}
             needles = self._field_needles(words)
-            hit = [rel for rel, fields in db.execute(
-                "SELECT rel, fields FROM pages WHERE state = 0")
-                if needles.search(self._field_text(fields))]
-            for chunk in (hit[i:i + 400] for i in range(0, len(hit), 400)):
-                for r in db.execute(f"SELECT {cols} FROM pages WHERE rel IN "
-                                    f"({','.join('?' * len(chunk))})", chunk):
+            hit = [
+                rel
+                for rel, fields in db.execute("SELECT rel, fields FROM pages WHERE state = 0")
+                if needles.search(self._field_text(fields))
+            ]
+            for chunk in (hit[i : i + 400] for i in range(0, len(hit), 400)):
+                for r in db.execute(
+                    f"SELECT {cols} FROM pages WHERE rel IN ({','.join('?' * len(chunk))})", chunk
+                ):
                     out[r[0]] = r
             if words:
                 q = " OR ".join('"' + w.replace('"', "") + '"' for w in words)
                 try:
-                    for r in db.execute(f"SELECT {cols} FROM pages WHERE state = 0 AND rowid IN "
-                                        "(SELECT rowid FROM fts WHERE fts MATCH ?)", (q,)):
+                    for r in db.execute(
+                        f"SELECT {cols} FROM pages WHERE state = 0 AND rowid IN "
+                        "(SELECT rowid FROM fts WHERE fts MATCH ?)",
+                        (q,),
+                    ):
                         out[r[0]] = r
                 except sqlite3.OperationalError as e:  # a query FTS5 cannot parse: no hits
                     log.info("index store: mention query refused (%s)", type(e).__name__)
-            for chunk in (ids[i:i + 400] for i in range(0, len(ids), 400)):
+            for chunk in (ids[i : i + 400] for i in range(0, len(ids), 400)):
                 for r in db.execute(
-                        f"SELECT {cols} FROM pages WHERE state = 0 AND id IN (SELECT src FROM "
-                        f"edges WHERE dst IN ({','.join('?' * len(chunk))}))", chunk):
+                    f"SELECT {cols} FROM pages WHERE state = 0 AND id IN (SELECT src FROM "
+                    f"edges WHERE dst IN ({','.join('?' * len(chunk))}))",
+                    chunk,
+                ):
                     out[r[0]] = r
             return list(out.values())
 
@@ -1398,7 +1555,8 @@ class IndexStore:
                     rows = self.db.execute(
                         "SELECT gen, id, state, kind, title, CASE WHEN state = 0 AND kind = ?1 "
                         "THEN body END FROM pages WHERE gen > ?2 ORDER BY gen LIMIT ?3",
-                        (kind, last, BATCH)).fetchall()
+                        (kind, last, BATCH),
+                    ).fetchall()
                 for _, id, state, k, title, body in rows:
                     if state == OPEN and k == kind and (v := parse(title, body)) is not None:
                         got[id] = v
@@ -1414,14 +1572,27 @@ class IndexStore:
     def flagged(self) -> frozenset[str]:
         """Ids of the domains, areas and concepts with their own `private: true`."""
         self.rows()
-        return self._memo("flagged", lambda: frozenset(
-            i for (i,) in self.db.execute("SELECT id FROM pages WHERE flags <> 0 AND flags & 1")))
+        return self._memo(
+            "flagged",
+            lambda: frozenset(
+                i for (i,) in self.db.execute("SELECT id FROM pages WHERE flags <> 0 AND flags & 1")
+            ),
+        )
 
     def playbook_scopes(self) -> dict[str, object]:
         """id -> its own `scope:` (None: all) for every playbook page, marker or not."""
         self.rows()
-        return dict(self._memo("pscopes", lambda: {i: json.loads(s) for i, s in self.db.execute(
-            "SELECT id, pscope FROM pages WHERE pscope IS NOT NULL")}))
+        return dict(
+            self._memo(
+                "pscopes",
+                lambda: {
+                    i: json.loads(s)
+                    for i, s in self.db.execute(
+                        "SELECT id, pscope FROM pages WHERE pscope IS NOT NULL"
+                    )
+                },
+            )
+        )
 
     def poll(self) -> set[str]:
         """Take in what other processes committed since the last call or load (changed ids),
@@ -1450,14 +1621,18 @@ class IndexStore:
                     self._p_id.pop(path, None)
                     self._p_stat.pop(path, None)
             body_col = "''" if self._lazy else "body"
-            for r in self.db.execute(f"SELECT id, state, kind, title, fields, {body_col}, rel, "
-                                     "mtime_ns, size, rowid FROM pages WHERE gen > ?", (seen,)):
+            for r in self.db.execute(
+                f"SELECT id, state, kind, title, fields, {body_col}, rel, "
+                "mtime_ns, size, rowid FROM pages WHERE gen > ?",
+                (seen,),
+            ):
                 changed.add(r[0])
                 if self._rid is not None:
                     self._rid[r[9]] = r[0]
                 if r[1] == OPEN:
-                    self._rows[r[0]] = self._row(r[0], r[2], r[3],
-                                                 r[4] if self._lazy else json.loads(r[4]), r[5])
+                    self._rows[r[0]] = self._row(
+                        r[0], r[2], r[3], r[4] if self._lazy else json.loads(r[4]), r[5]
+                    )
                     self._marks.pop(r[0], None)
                 else:
                     self._rows.pop(r[0], None)
@@ -1499,9 +1674,12 @@ class IndexStore:
                 db.execute("INSERT INTO phon(phon) VALUES('integrity-check')")
                 db.execute("INSERT INTO phw(phw) VALUES('integrity-check')")
                 n = db.execute("SELECT count(*) FROM pages WHERE state = 0").fetchone()[0]
-                return n == db.execute("SELECT count(*) FROM fts_docsize").fetchone()[0] \
-                    == db.execute("SELECT count(*) FROM phon_docsize").fetchone()[0] \
+                return (
+                    n
+                    == db.execute("SELECT count(*) FROM fts_docsize").fetchone()[0]
+                    == db.execute("SELECT count(*) FROM phon_docsize").fetchone()[0]
                     == db.execute("SELECT count(*) FROM nodes").fetchone()[0]
+                )
             except sqlite3.DatabaseError as e:
                 log.warning("index store integrity check failed (%s)", type(e).__name__)
                 return False
@@ -1556,8 +1734,13 @@ class IndexStore:
             if self.scanning():
                 return
             stop = threading.Event()
-            th = threading.Thread(target=self._scan_loop, args=(stop, min_s), daemon=True,
-                                  name="keepfold-index-scan", context=context)
+            th = threading.Thread(
+                target=self._scan_loop,
+                args=(stop, min_s),
+                daemon=True,
+                name="keepfold-index-scan",
+                context=context,
+            )
             self._scanner = (th, stop)
             th.start()
 
@@ -1648,8 +1831,7 @@ class IndexStore:
             return 0  # released while listing, or a vanished folder
         # paced: a scan thread rests for a running tool call every few hundred paths
         have = {str(p): st for p, st in callgate.paced(known.items())}
-        cand = {rel: v for rel, v in callgate.paced(seen.items())
-                if have.get(v[3]) != (v[1], v[2])}
+        cand = {rel: v for rel, v in callgate.paced(seen.items()) if have.get(v[3]) != (v[1], v[2])}
         paths = {v[3] for v in callgate.paced(seen.values())}
         gone = [p[n:].replace("\\", "/") for p in callgate.paced(have) if p not in paths]
         unconf = self._unconfirmed(stop)
@@ -1702,15 +1884,30 @@ class IndexStore:
         if data is None:
             return self.vault._parse(self.vault._contained(path), kind)
         from keepfold import vault as vault_mod
+
         self.vault._contained(path)
         text = data.decode("utf-8")
         parts = vault_mod._split(text)
-        return Note(path, kind, path.stem,
-                    CommentedMap() if parts is None else vault_mod._load_fm(parts[1]),
-                    text if parts is None else parts[3])
+        return Note(
+            path,
+            kind,
+            path.stem,
+            CommentedMap() if parts is None else vault_mod._load_fm(parts[1]),
+            text if parts is None else parts[3],
+        )
 
-    def _prepare(self, rel: str, kind: str, path: Path, mt: int, sz: int, start: int,
-                 force: bool, snap: Mapping | None, errors: list[str]) -> _Prep | None:
+    def _prepare(
+        self,
+        rel: str,
+        kind: str,
+        path: Path,
+        mt: int,
+        sz: int,
+        start: int,
+        force: bool,
+        snap: Mapping | None,
+        errors: list[str],
+    ) -> _Prep | None:
         """Read and derive one page outside any transaction; None when it does not parse (its
         error type goes to `errors`)."""
         racy = mt > start - RACY_NS
@@ -1718,6 +1915,7 @@ class IndexStore:
         try:
             if snap is not None and not racy and not force:
                 from keepfold.index import _snap_note
+
                 note = _snap_note(snap.get(f"{path.parent.name}/{path.name}"), path, kind, (mt, sz))
             if note is None:
                 data = path.read_bytes() if racy or force else None
@@ -1734,8 +1932,9 @@ class IndexStore:
     def _state_of(self, prep: _Prep, hidden: set[str]) -> int:
         return PRIVATE if is_private(prep.note) else HIDDEN if prep.note.id in hidden else OPEN
 
-    def sync(self, catalog, paths: Iterable[Path] | None = None,
-             outside: tuple | None = None) -> set[str]:
+    def sync(
+        self, catalog, paths: Iterable[Path] | None = None, outside: tuple | None = None
+    ) -> set[str]:
         """Bring the store level with the vault's files; returns the ids that changed. `paths`:
         only these files (plus any `mark_dirty` ones), each read afresh: the caller says they
         changed. None: a stat scan of every page file, which re-reads the files whose
@@ -1767,8 +1966,9 @@ class IndexStore:
                     wanted, outside = None, None
             return set()
 
-    def _sync(self, catalog, wanted: set[Path] | None, dirty: set[Path],
-              outside: tuple | None = None) -> set[str]:
+    def _sync(
+        self, catalog, wanted: set[Path] | None, dirty: set[Path], outside: tuple | None = None
+    ) -> set[str]:
         start, errors, changed = _now_ns(), [], set()
         db, full = self.db, wanted is None
         snap = self._load_snapshot() if full and self._import_pending else None
@@ -1779,14 +1979,18 @@ class IndexStore:
             if outside is None:
                 with callgate.no_rest():  # the lock is held: a rest would stall a tool call
                     seen = self._scan()
-                stored = {r[0]: r for r in db.execute(
-                    "SELECT rel, mtime_ns, size, confirmed FROM pages")}
+                stored = {
+                    r[0]: r for r in db.execute("SELECT rel, mtime_ns, size, confirmed FROM pages")
+                }
                 self._bad = {r: st for r, st in self._bad.items() if r in seen}
             else:  # only the files the scan found different, against the stat kept per path
                 seen, gone, unconf = outside
                 have, root = self.files()[1], self.vault.root
-                stored = {rel: (rel, *st, 0 if rel in unconf else 1) for rel in (*seen, *gone)
-                          if (st := have.get(root / rel)) is not None}
+                stored = {
+                    rel: (rel, *st, 0 if rel in unconf else 1)
+                    for rel in (*seen, *gone)
+                    if (st := have.get(root / rel)) is not None
+                }
                 for rel in gone:
                     self._bad.pop(rel, None)
             drops = [rel for rel in stored if rel not in seen]
@@ -1819,8 +2023,13 @@ class IndexStore:
             # their opens then hit scanned files (shortcut: one extra read per page; drop it if
             # a quiet-box 50k run is faster without it)
 
-            warm([t[2] for t in todo
-                  if snap is None or f"{t[2].parent.name}/{t[2].name}" not in snap])
+            warm(
+                [
+                    t[2]
+                    for t in todo
+                    if snap is None or f"{t[2].parent.name}/{t[2].name}" not in snap
+                ]
+            )
         big = full and len(todo) > 32  # a full build, not a refresh: a big page cache, batched rows
         prev = db.execute("PRAGMA cache_size").fetchone()[0]
         if big:
@@ -1840,15 +2049,19 @@ class IndexStore:
             first = [t for t in todo if t[1] in HIDING_KINDS]
             preps = self._prepare_items(first, start, snap, errors)
             # no other kind is ever hidden (planner.hidden names domains, areas, concepts, mistakes)
-            hidden = self._hidden_with(catalog, preps, {t[0] for t in first} | set(drops)) \
-                if first else set()
+            hidden = (
+                self._hidden_with(catalog, preps, {t[0] for t in first} | set(drops))
+                if first
+                else set()
+            )
             self._write(preps, hidden, changed)
             rest = [t for t in todo if t[1] not in HIDING_KINDS]
             if snap is None and len(rest) >= PARALLEL_MIN:
                 rest = self._build_parallel(rest, start, errors, hidden, changed)
             for i in range(0, len(rest), BATCH):
-                self._write(self._prepare_items(rest[i:i + BATCH], start, snap, errors), hidden,
-                            changed)
+                self._write(
+                    self._prepare_items(rest[i : i + BATCH], start, snap, errors), hidden, changed
+                )
             if full or first or gone_hiding:
                 changed |= self._settle_hidden(catalog)
         finally:
@@ -1861,6 +2074,7 @@ class IndexStore:
                 self._set_meta("complete", "1")
             if snap is not None and self.mode == "disk":  # a memory store needs it next time
                 from keepfold.index import SNAPSHOT
+
                 _unlink(self.vault.root / SNAPSHOT)
         if full:
             self._import_pending = False
@@ -1885,8 +2099,12 @@ class IndexStore:
 
         con = None
         try:
-            con = sqlite3.connect(_uri(self.path).replace("mode=ro", "mode=rw"), uri=True,
-                                  timeout=0, check_same_thread=False)
+            con = sqlite3.connect(
+                _uri(self.path).replace("mode=ro", "mode=rw"),
+                uri=True,
+                timeout=0,
+                check_same_thread=False,
+            )
             return con.execute(f"PRAGMA wal_checkpoint({mode})").fetchone()[0] == 0
         except sqlite3.Error:
             return False
@@ -1918,14 +2136,22 @@ class IndexStore:
         finally:
             self.lock.release()
 
-    def _prepare_items(self, items, start: int, snap, errors: list[str]
-                       ) -> list[tuple[_Prep | None, tuple]]:
+    def _prepare_items(
+        self, items, start: int, snap, errors: list[str]
+    ) -> list[tuple[_Prep | None, tuple]]:
         """The pages among `items` that need writing, read and derived outside any
         transaction. A row whose stat still matches but was taken inside the racy window is
         re-read and its hash compared: only a different hash re-parses. A page that does not
         parse comes back as None (its stored row must go)."""
-        return [(self._prepare(item[0], item[1], item[2], item[3], item[4], start, forced, snap,
-                               errors), item) for item, forced in self._need_parse(items, start)]
+        return [
+            (
+                self._prepare(
+                    item[0], item[1], item[2], item[3], item[4], start, forced, snap, errors
+                ),
+                item,
+            )
+            for item, forced in self._need_parse(items, start)
+        ]
 
     def _need_parse(self, items, start: int) -> list[tuple[tuple, bool]]:
         """(item, forced) of the `items` that must be parsed: the racy-row hash check lives
@@ -1933,8 +2159,9 @@ class IndexStore:
         out = []
         for item in items:
             rel, kind, path, mt, sz, forced = item
-            row = self.db.execute("SELECT rowid, mtime_ns, size, confirmed, hash FROM pages "
-                                  "WHERE rel = ?", (rel,)).fetchone()
+            row = self.db.execute(
+                "SELECT rowid, mtime_ns, size, confirmed, hash FROM pages WHERE rel = ?", (rel,)
+            ).fetchone()
             if row and (row[1], row[2]) == (mt, sz) and not forced and not row[3]:
                 try:
                     h = _hash(path.read_bytes())
@@ -1942,15 +2169,17 @@ class IndexStore:
                     continue
                 if h == row[4]:
                     if mt <= start - RACY_NS:
-                        self.db.execute("UPDATE pages SET confirmed = 1, hash = NULL "
-                                        "WHERE rowid = ?", (row[0],))
+                        self.db.execute(
+                            "UPDATE pages SET confirmed = 1, hash = NULL WHERE rowid = ?", (row[0],)
+                        )
                     continue
                 forced = True
             out.append((item, forced))
         return out
 
-    def _build_parallel(self, items, start: int, errors: list[str], hidden: set[str],
-                        changed: set[str]) -> list:
+    def _build_parallel(
+        self, items, start: int, errors: list[str], hidden: set[str], changed: set[str]
+    ) -> list:
         """Parse `items` in worker processes (`index_parse.parse_one`, one batch ahead of the
         writes); this process does every write, one transaction per batch of pages as the
         serial path does. Returns the items left for the serial path: all of them when no pool
@@ -1963,26 +2192,39 @@ class IndexStore:
             need = self._need_parse(items, start)
             pool = _make_pool(n)
             root = str(self.vault.root)  # each worker checks containment, as vault._contained
-            jobs = [(rel, kind, str(path), mt > start - RACY_NS, root)
-                    for (rel, kind, path, mt, _sz, _f), _forced in need]
+            jobs = [
+                (rel, kind, str(path), mt > start - RACY_NS, root)
+                for (rel, kind, path, mt, _sz, _f), _forced in need
+            ]
             ahead = pool.map(index_parse.parse_one, jobs[:BATCH], chunksize=16)
             for i in range(0, len(need), BATCH):
                 cur = ahead
-                ahead = pool.map(index_parse.parse_one, jobs[i + BATCH:i + 2 * BATCH],
-                                 chunksize=16) if i + BATCH < len(need) else None
+                ahead = (
+                    pool.map(index_parse.parse_one, jobs[i + BATCH : i + 2 * BATCH], chunksize=16)
+                    if i + BATCH < len(need)
+                    else None
+                )
                 try:
                     results = list(cur)
                 except Exception as e:  # noqa: BLE001  (a dead worker, a pool that is gone)
-                    log.warning("parallel index build failed (%s) after %d of %d pages; "
-                                "finishing serially", type(e).__name__, i, len(need))
+                    log.warning(
+                        "parallel index build failed (%s) after %d of %d pages; finishing serially",
+                        type(e).__name__,
+                        i,
+                        len(need),
+                    )
                     return [it for it, _ in need[i:]]
                 preps = []
-                for res, (item, _forced) in zip(results, need[i:i + BATCH], strict=True):
+                for res, (item, _forced) in zip(results, need[i : i + BATCH], strict=True):
                     rel, kind, _p, mt, sz, _f = item
                     if res[0] == "ok":
                         racy = mt > start - RACY_NS
-                        preps.append((_Prep(rel, kind, mt, sz, res[1], res[2], 0 if racy else 1,
-                                            res[3]), item))
+                        preps.append(
+                            (
+                                _Prep(rel, kind, mt, sz, res[1], res[2], 0 if racy else 1, res[3]),
+                                item,
+                            )
+                        )
                         continue
                     errors.append(res[1])
                     log.warning("not indexing %s: %s", rel, res[2])  # class and line only
@@ -1993,8 +2235,9 @@ class IndexStore:
         except Exception as e:  # noqa: BLE001  (no pool: processes, pickling, spawn)
             if isinstance(e, sqlite3.Error):
                 raise
-            log.warning("parallel index build unavailable (%s); building serially",
-                        type(e).__name__)
+            log.warning(
+                "parallel index build unavailable (%s); building serially", type(e).__name__
+            )
             return items
         finally:
             if pool is not None:
@@ -2020,9 +2263,17 @@ class IndexStore:
                     changed.add(id)
                 continue
             try:
-                self._put_page(rel, prep.kind, prep.mtime_ns, prep.size, prep.note,
-                               self._state_of(prep, hidden), prep.confirmed, prep.hash,
-                               prep.derived)
+                self._put_page(
+                    rel,
+                    prep.kind,
+                    prep.mtime_ns,
+                    prep.size,
+                    prep.note,
+                    self._state_of(prep, hidden),
+                    prep.confirmed,
+                    prep.hash,
+                    prep.derived,
+                )
             except _Clash:
                 log.warning("two files share an id; the second is not indexed")
                 self._bad[rel] = (prep.mtime_ns, prep.size)
@@ -2037,10 +2288,11 @@ class IndexStore:
         """`.keepfold/index-snapshot.json`'s files (schema 1) for the one-time import; None
         when there is none or it cannot be read."""
         from keepfold.index import SNAPSHOT, SNAPSHOT_SCHEMA
+
         try:
             data = json.loads((self.vault.root / SNAPSHOT).read_bytes())
             files = data["files"] if data.get("schema") == SNAPSHOT_SCHEMA else None
-        except (OSError, ValueError, AttributeError, KeyError):
+        except OSError, ValueError, AttributeError, KeyError:
             return None
         return files if isinstance(files, dict) else None
 
@@ -2049,14 +2301,31 @@ class IndexStore:
         about to be written: private domains, areas and concepts, what hangs under them, and
         mistakes about them."""
         from keepfold import planner  # lazy: planner imports catalog, which imports index
+
         db = self.db
-        flagged = {i for i, rel in db.execute(  # `flags <> 0` is what the partial index serves
-            "SELECT id, rel FROM pages WHERE flags <> 0 AND flags & 1") if rel not in replaced}
-        mistakes = [Note(Path(rel), "mistake", id, {
-            "concepts": json.loads(mc or "[]"), **({"private": True} if st == PRIVATE else {})},
-            "") for rel, id, mc, st in db.execute(
-                "SELECT rel, id, mconcepts, state FROM pages WHERE kind = 'mistake'")
-            if rel not in replaced]
+        flagged = {
+            i
+            for i, rel in db.execute(  # `flags <> 0` is what the partial index serves
+                "SELECT id, rel FROM pages WHERE flags <> 0 AND flags & 1"
+            )
+            if rel not in replaced
+        }
+        mistakes = [
+            Note(
+                Path(rel),
+                "mistake",
+                id,
+                {
+                    "concepts": json.loads(mc or "[]"),
+                    **({"private": True} if st == PRIVATE else {}),
+                },
+                "",
+            )
+            for rel, id, mc, st in db.execute(
+                "SELECT rel, id, mconcepts, state FROM pages WHERE kind = 'mistake'"
+            )
+            if rel not in replaced
+        ]
         for prep, _ in preps:
             if prep is None:
                 continue
@@ -2078,36 +2347,56 @@ class IndexStore:
         changed: set[str] = set()
         start = _now_ns()
         for i in range(0, len(hide), BATCH):
-            ids = hide[i:i + BATCH]
+            ids = hide[i : i + BATCH]
             with self._tx():
                 for r in db.execute(
-                        "SELECT rel, kind, mtime_ns, size, confirmed, hash, id, fields, body "
-                        f"FROM pages WHERE state = 0 AND id IN ({','.join('?' * len(ids))})", ids
+                    "SELECT rel, kind, mtime_ns, size, confirmed, hash, id, fields, body "
+                    f"FROM pages WHERE state = 0 AND id IN ({','.join('?' * len(ids))})",
+                    ids,
                 ).fetchall():
                     note = Note(Path(r[0]), r[1], r[6], json.loads(r[7]), r[8])
                     self._put_page(r[0], r[1], r[2], r[3], note, HIDDEN, r[4], r[5])
                     changed.add(r[6])
         for i in range(0, len(lift), BATCH):
-            ids = lift[i:i + BATCH]
-            rows = db.execute("SELECT rel, kind, mtime_ns, size FROM pages WHERE id IN "
-                              f"({','.join('?' * len(ids))})", ids).fetchall()
+            ids = lift[i : i + BATCH]
+            rows = db.execute(
+                "SELECT rel, kind, mtime_ns, size FROM pages WHERE id IN "
+                f"({','.join('?' * len(ids))})",
+                ids,
+            ).fetchall()
             errors: list[str] = []
-            preps = [(self._prepare(rel, kind, self.vault.root / rel, mt, sz, start, True, None,
-                                    errors), (rel,)) for rel, kind, mt, sz in rows]
+            preps = [
+                (
+                    self._prepare(
+                        rel, kind, self.vault.root / rel, mt, sz, start, True, None, errors
+                    ),
+                    (rel,),
+                )
+                for rel, kind, mt, sz in rows
+            ]
             with self._tx():
                 for prep, (rel,) in preps:
                     if prep is None:
                         if (id := self._drop_page(rel)) is not None:
                             changed.add(id)
                         continue
-                    self._put_page(rel, prep.kind, prep.mtime_ns, prep.size, prep.note,
-                                   PRIVATE if is_private(prep.note) else OPEN, prep.confirmed,
-                                   prep.hash, prep.derived)
+                    self._put_page(
+                        rel,
+                        prep.kind,
+                        prep.mtime_ns,
+                        prep.size,
+                        prep.note,
+                        PRIVATE if is_private(prep.note) else OPEN,
+                        prep.confirmed,
+                        prep.hash,
+                        prep.derived,
+                    )
                     changed.add(prep.note.id)
         return changed
 
 
 # ---- what a write in this process tells the store ---------------------------------------
+
 
 def _on_track(root: Path, path: Path) -> None:
     """`Vault._track`'s callback: a write or removal through any Vault of a root with a store

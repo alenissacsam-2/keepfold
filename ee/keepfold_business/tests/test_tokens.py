@@ -16,8 +16,10 @@ from keepfold_business.tokens import Verifier, verify
 
 from keepfold import vault
 
-KILL_CLI = ("import sys; from keepfold_business.tokens import cli_kill; "
-            "sys.exit(cli_kill(['on', '--root', sys.argv[1]]))")
+KILL_CLI = (
+    "import sys; from keepfold_business.tokens import cli_kill; "
+    "sys.exit(cli_kill(['on', '--root', sys.argv[1]]))"
+)
 
 
 @pytest.fixture
@@ -61,8 +63,16 @@ def test_issue_refuses(team):
 
 def test_verify_refuses_every_bad_case(team, monkeypatch):
     st, uid, tid, raw = team
-    for bad in (None, "", "kft_", raw[:-1], raw + "A", "Bearer " + raw, raw.upper(),
-                "kft_" + "A" * 43):
+    for bad in (
+        None,
+        "",
+        "kft_",
+        raw[:-1],
+        raw + "A",
+        "Bearer " + raw,
+        raw.upper(),
+        "kft_" + "A" * 43,
+    ):
         assert code_of(lambda b=bad: verify(st, b)) == "auth"
     st.users_set(uid, status="disabled")
     assert code_of(lambda: verify(st, raw)) == "disabled"
@@ -137,10 +147,13 @@ def test_verify_token_is_the_sdk_shape(team):
 def test_a_revoke_from_another_process_is_seen_on_the_next_call(team):
     st, uid, tid, raw = team
     assert verify(st, raw).token_id == tid
-    kit.other_process("import sys; from pathlib import Path; from keepfold_business import tokens"
-                      "\nfrom keepfold_business.store import Store\n"
-                      "tokens.revoke(Store(Path(sys.argv[1])), token_id=sys.argv[2], by='cli')",
-                      str(st.root), tid)
+    kit.other_process(
+        "import sys; from pathlib import Path; from keepfold_business import tokens"
+        "\nfrom keepfold_business.store import Store\n"
+        "tokens.revoke(Store(Path(sys.argv[1])), token_id=sys.argv[2], by='cli')",
+        str(st.root),
+        tid,
+    )
     assert code_of(lambda: verify(st, raw)) == "auth"
 
 
@@ -167,6 +180,7 @@ def test_g2_kill_switch_from_the_cli_in_another_process(team):
 def test_cli_link_sets_up_web_sign_in_and_resets_a_lost_phone(team_root, capsys):
     from keepfold_business import local_auth, web_auth
     from keepfold_business.users import cli_users
+
     kit.store(team_root).gen()
     r = ["--root", str(team_root)]
     assert cli_users([*r, "add", "cara@firm.test", "--role", "admin"]) == 0
@@ -205,6 +219,7 @@ def test_cli_link_sets_up_web_sign_in_and_resets_a_lost_phone(team_root, capsys)
 
 def test_cli(team_root, capsys, monkeypatch):
     from keepfold_business.users import cli_users
+
     kit.store(team_root).gen()  # team.db exists, as after `init`
     r = ["--root", str(team_root)]
     assert cli_users([*r, "add", "Ann@Firm.test", "--role", "admin"]) == 0
@@ -231,6 +246,7 @@ def test_cli(team_root, capsys, monkeypatch):
     assert tokens.cli_token(["issue", "nobody@firm.test"]) == 1
     from keepfold_business.cli import app  # `keepfold business token|kill|users` reach these
     from typer.testing import CliRunner
+
     out = CliRunner().invoke(app, ["kill", "status", "--root", str(team_root)])
     assert out.exit_code == 0 and "off" in out.output
     assert CliRunner().invoke(app, ["users", "list", "--root", str(team_root)]).exit_code == 0

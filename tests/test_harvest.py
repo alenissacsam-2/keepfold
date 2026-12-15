@@ -19,22 +19,30 @@ from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 
-HUBS = {"my-topic-map": ("My topic map", None), "area-study": ("Study", "my-topic-map"),
-        "area-life": ("Life", "my-topic-map"), "cars": ("Cars", "area-study"),
-        "food": ("Food", "area-life"), "health": ("Health", "area-life")}
+HUBS = {
+    "my-topic-map": ("My topic map", None),
+    "area-study": ("Study", "my-topic-map"),
+    "area-life": ("Life", "my-topic-map"),
+    "cars": ("Cars", "area-study"),
+    "food": ("Food", "area-life"),
+    "health": ("Health", "area-life"),
+}
 KEY = "sk-" + "a" * 24  # a secret pattern, redacted when served
 
 
 def hub(r, id, title, parent, know=True):
     rel = [f"[[{parent}]]"] if parent else []
-    note(r, f"notes/{id}.md", f'title: "{title}"\nkind: note\nnote_type: structure\n'
-         f'tags: ["topic"]\nrelated: {json.dumps(rel)}\n',
-         f"# {title}\n\nHand text.\n" + ("\n## What I know\n- a line the import wrote\n"
-                                         if know else ""))
+    note(
+        r,
+        f"notes/{id}.md",
+        f'title: "{title}"\nkind: note\nnote_type: structure\n'
+        f'tags: ["topic"]\nrelated: {json.dumps(rel)}\n',
+        f"# {title}\n\nHand text.\n"
+        + ("\n## What I know\n- a line the import wrote\n" if know else ""),
+    )
 
 
-def chat(r, id, turns, hub=None, day="2026-03-01", app="Gemini", reply="an answer",
-         private=False):
+def chat(r, id, turns, hub=None, day="2026-03-01", app="Gemini", reply="an answer", private=False):
     """An imported chat page: `turns` user turns, each answered by `app` (reply None: no
     answer, so the turn's end is ambiguous)."""
     rel = [f"[[{hub}]]"] if hub else []
@@ -44,8 +52,13 @@ def chat(r, id, turns, hub=None, day="2026-03-01", app="Gemini", reply="an answe
         body += f"### {day} 10:0{k}\n**Me:** {t}\n\n"
         if reply is not None:
             body += f"**{app}:** {reply} ASSISTANT-TEXT\n\nMore assistant lines.\n\n"
-    note(r, f"resources/{id}.md", f'title: "Chat {id}"\nrelated: {json.dumps(rel)}\n'
-         + ("private: true\n" if private else ""), body)
+    note(
+        r,
+        f"resources/{id}.md",
+        f'title: "Chat {id}"\nrelated: {json.dumps(rel)}\n'
+        + ("private: true\n" if private else ""),
+        body,
+    )
 
 
 def build(r):
@@ -54,10 +67,23 @@ def build(r):
     p = r / "concepts/two-pointers.md"
     p.write_text(p.read_text(encoding="utf-8") + "- Car motor vehicle.\n", encoding="utf-8")
     chat(r, "chat-car-1", ["how does a car motor start"], "cars", "2026-03-01")
-    chat(r, "chat-car-2", ["car gearbox basics", f"my key {KEY} car"], "cars", "2026-04-02",
-         "Perplexity", reply="a long answer " * 20)
-    chat(r, "chat-car-2-copy", ["car gearbox basics", f"my key {KEY} car"], "cars",
-         "2026-04-02", "Perplexity")  # a shorter re-log of chat-car-2
+    chat(
+        r,
+        "chat-car-2",
+        ["car gearbox basics", f"my key {KEY} car"],
+        "cars",
+        "2026-04-02",
+        "Perplexity",
+        reply="a long answer " * 20,
+    )
+    chat(
+        r,
+        "chat-car-2-copy",
+        ["car gearbox basics", f"my key {KEY} car"],
+        "cars",
+        "2026-04-02",
+        "Perplexity",
+    )  # a shorter re-log of chat-car-2
     chat(r, "chat-car-3a", ["car brakes", "car pads"], "cars", "2026-04-09", "Perplexity")
     chat(r, "chat-car-3b", ["car brakes", "car tyres"], "cars", "2026-04-09", "Perplexity")
     chat(r, "chat-car-odd", ["car question with no answer"], "cars", "2026-02-01", reply=None)
@@ -92,39 +118,58 @@ def served(b):
 
 # ---- 1. the user-turn parser ----------------------------------------------------------
 
+
 def test_user_turns_stop_at_the_apps_own_speaker_line():
-    body = ("Timeline: [[2026-03-01]] · Source: Claude · Date: 2026-03-01\n\n"
-            "### 2026-03-01 10:00\n**Me:** first\nstill mine\n**Note:** my own bold label\n\n"
-            "**Claude:** answer\n**Me:** not a turn start (inside the answer? no: a new turn)\n"
-            "\n**Claude:** second answer\n### 2026-03-01 10:05\n")
+    body = (
+        "Timeline: [[2026-03-01]] · Source: Claude · Date: 2026-03-01\n\n"
+        "### 2026-03-01 10:00\n**Me:** first\nstill mine\n**Note:** my own bold label\n\n"
+        "**Claude:** answer\n**Me:** not a turn start (inside the answer? no: a new turn)\n"
+        "\n**Claude:** second answer\n### 2026-03-01 10:05\n"
+    )
     assert harvest.user_turns(body) == [
         "first\nstill mine\n**Note:** my own bold label",
-        "not a turn start (inside the answer? no: a new turn)"]
+        "not a turn start (inside the answer? no: a new turn)",
+    ]
 
 
-@pytest.mark.parametrize("body", [
-    "**Me:** no Timeline line\n\n**Gemini:** answer\n",  # no app: no speaker to stop at
-    "Timeline: · Source: Gemini · Date: 2026-03-01\n\n**Me:** a\n\n**Me:** b\n\n**Gemini:** x\n",
-    "Timeline: · Source: Gemini · Date: 2026-03-01\n\n**Me:** asked, never answered\n",
-    "Timeline: · Source: Gemini · Date: 2026-03-01\n\n**Gemini:** an answer, no question\n",
-    "Timeline: · Source: Gemini · Date: 2026-03-01\n\n**Me:** a\n\n**Claude:** wrong app\n",
-])
+@pytest.mark.parametrize(
+    "body",
+    [
+        "**Me:** no Timeline line\n\n**Gemini:** answer\n",  # no app: no speaker to stop at
+        "Timeline: · Source: Gemini · Date: 2026-03-01\n\n**Me:** a\n\n**Me:** b\n\n**Gemini:** x\n",
+        "Timeline: · Source: Gemini · Date: 2026-03-01\n\n**Me:** asked, never answered\n",
+        "Timeline: · Source: Gemini · Date: 2026-03-01\n\n**Gemini:** an answer, no question\n",
+        "Timeline: · Source: Gemini · Date: 2026-03-01\n\n**Me:** a\n\n**Claude:** wrong app\n",
+    ],
+)
 def test_user_turns_refuse_rather_than_guess(body):
     assert harvest.user_turns(body) is None
 
 
 # ---- 2. the queue and the bundle ------------------------------------------------------
 
+
 def test_queue_orders_hubs_by_concept_cosine_then_unfiled_months(vault):
     idx, t, stack = prep(vault)
     units = harvest.queue(idx, t, stack, set(), set())
-    assert [u["unit"] for u in units] == ["cars", "health", "food", "month:2026-06",
-                                          "month:2026-05"]
+    assert [u["unit"] for u in units] == [
+        "cars",
+        "health",
+        "food",
+        "month:2026-06",
+        "month:2026-05",
+    ]
     cars = units[0]
     assert cars["score"] > 0.99 and cars["concepts"][0][0] == "two-pointers"
     assert [c for c, _ in cars["concepts"]] == ["two-pointers"]  # the rest are under 0.68
-    assert cars["chats"] == ["chat-car-3b", "chat-car-3a", "chat-car-2-copy", "chat-car-2",
-                             "chat-car-1", "chat-car-odd"]  # newest first; private never
+    assert cars["chats"] == [
+        "chat-car-3b",
+        "chat-car-3a",
+        "chat-car-2-copy",
+        "chat-car-2",
+        "chat-car-1",
+        "chat-car-odd",
+    ]  # newest first; private never
     assert units[1]["score"] == 0.0 and units[1]["concepts"] == []
     done = {"chat-car-1", "chat-food-1"}
     assert "chat-car-1" not in harvest.queue(idx, t, stack, done, set())[0]["chats"]
@@ -144,12 +189,14 @@ def test_a_private_hub_is_never_served_and_can_be_skipped(core, vault):
     units = harvest.queue(idx, t, stack, set(), set())
     assert not any("chat-health-1" in u["chats"] for u in units)
     assert [u["unit"] for u in units] == ["cars", "food", "month:2026-06", "month:2026-05"]
-    out = call(core, "keepfold_log", kind="harvested", payload={"outcome": "skipped",
-                                                                "hub": "health"})
+    out = call(
+        core, "keepfold_log", kind="harvested", payload={"outcome": "skipped", "hub": "health"}
+    )
     assert out["recorded"] == 1 and "private" in out["display_line"], out
     assert "Health" not in (vault / "log.md").read_text(encoding="utf-8")
-    bad = call(core, "keepfold_log", kind="harvested", payload={"outcome": "skipped",
-                                                                "hub": "nope"})
+    bad = call(
+        core, "keepfold_log", kind="harvested", payload={"outcome": "skipped", "hub": "nope"}
+    )
     assert bad["error"] == "invalid_argument"
 
 
@@ -179,8 +226,7 @@ def test_bundle_packs_whole_hubs_user_turns_only_redacted_and_wrapped(vault):
     assert harvest.bundle(idx, t, stack, set(), set(), stamp="later")["bundle"] != b["bundle"]
 
 
-def test_bundle_pages_a_big_first_hub_and_stops_before_a_hub_that_does_not_fit(vault,
-                                                                             monkeypatch):
+def test_bundle_pages_a_big_first_hub_and_stops_before_a_hub_that_does_not_fit(vault, monkeypatch):
     idx, t, stack = prep(vault)
     monkeypatch.setattr(chats, "PART_CHARS", 300)
     b = harvest.bundle(idx, t, stack, set(), set())
@@ -193,11 +239,20 @@ def test_bundle_pages_a_big_first_hub_and_stops_before_a_hub_that_does_not_fit(v
     monkeypatch.setattr(harvest, "CHATS_MAX", 3)  # the id cap pages too
     b = harvest.bundle(idx, t, stack, set(), set())
     assert len(served(b)) <= 3
-    assert harvest.bundle(idx, t, stack, {c for u in harvest.queue(
-        idx, t, stack, set(), set()) for c in u["chats"]}, set()) is None  # nothing left
+    assert (
+        harvest.bundle(
+            idx,
+            t,
+            stack,
+            {c for u in harvest.queue(idx, t, stack, set(), set()) for c in u["chats"]},
+            set(),
+        )
+        is None
+    )  # nothing left
 
 
 # ---- 3. the duplicate fold ------------------------------------------------------------
+
 
 def test_duplicates_fold_under_the_longest_and_a_diverging_pair_stays(vault):
     idx, t, stack = prep(vault)
@@ -211,35 +266,52 @@ def test_duplicates_fold_under_the_longest_and_a_diverging_pair_stays(vault):
     assert "[[chat-car-2]] (×2 same day)" in b["text"]
     assert "Me: car tyres" in b["text"] and "Me: car pads" in b["text"]  # both 3a and 3b
     # same turns on another day, or from another app: not a copy
-    chat(vault, "chat-car-2-copy", ["car gearbox basics", f"my key {KEY} car"], "cars",
-         "2026-04-03", "Perplexity")
+    chat(
+        vault,
+        "chat-car-2-copy",
+        ["car gearbox basics", f"my key {KEY} car"],
+        "cars",
+        "2026-04-03",
+        "Perplexity",
+    )
     idx, t, stack = prep(vault)
     assert harvest.dupes(idx, topics.heads(stack), ids) == {}
-    chat(vault, "chat-car-2-copy", ["car gearbox basics", f"my key {KEY} car"], "cars",
-         "2026-04-02", "Gemini")
+    chat(
+        vault,
+        "chat-car-2-copy",
+        ["car gearbox basics", f"my key {KEY} car"],
+        "cars",
+        "2026-04-02",
+        "Gemini",
+    )
     idx, t, stack = prep(vault)
     assert harvest.dupes(idx, topics.heads(stack), ids) == {}
 
 
 # ---- 4. the fold and quiet ------------------------------------------------------------
 
+
 def ev(id, payload, kind="log"):
     return {"id": id, "kind": kind, "payload": {"kind": "harvested", **payload}}
 
 
 def test_fold_respects_voids_and_quiet_hides_copies():
-    evs = [ev("e1", {"chats": ["chat-a", "chat-b"], "dupes": {"chat-b": "chat-a"},
-                     "outcome": "harvested"}),
-           ev("e2", {"chats": ["chat-c"], "outcome": "empty"}),
-           ev("e3", {"outcome": "skipped", "hub": "health"}),
-           ev("e4", {"chats": ["chat-d"], "outcome": "harvested"}),
-           {"id": "v1", "kind": "void", "ref": "e4"}]
-    assert harvest.fold(evs) == ({"chat-a", "chat-b", "chat-c"}, {"health"},
-                                 {"chat-b": "chat-a"})
+    evs = [
+        ev(
+            "e1",
+            {"chats": ["chat-a", "chat-b"], "dupes": {"chat-b": "chat-a"}, "outcome": "harvested"},
+        ),
+        ev("e2", {"chats": ["chat-c"], "outcome": "empty"}),
+        ev("e3", {"outcome": "skipped", "hub": "health"}),
+        ev("e4", {"chats": ["chat-d"], "outcome": "harvested"}),
+        {"id": "v1", "kind": "void", "ref": "e4"},
+    ]
+    assert harvest.fold(evs) == ({"chat-a", "chat-b", "chat-c"}, {"health"}, {"chat-b": "chat-a"})
     assert harvest.quiet(evs) == {"chat-a": 0.4, "chat-b": 0.0, "chat-c": 0.4}
 
 
 # ---- 5. the server: the harvest action and the `harvested` ledger ----------------------
+
 
 @pytest.fixture
 def core(vault, monkeypatch):
@@ -252,8 +324,9 @@ def call(c, name, **kw):
 
 
 def harvested(root):
-    return [e for e in events(root) if e["kind"] == "log"
-            and e["payload"].get("kind") == "harvested"]
+    return [
+        e for e in events(root) if e["kind"] == "log" and e["payload"].get("kind") == "harvested"
+    ]
 
 
 def test_harvest_action_serves_without_exposing_and_arms_the_guards(core, vault):
@@ -276,18 +349,21 @@ def test_harvest_action_needs_the_model(vault):
     assert out["error"] == "invalid_argument" and "keepfold model download" in out["message"]
 
 
-@pytest.mark.parametrize("payload, why", [
-    ({"chats": ["chat-nope"]}, "payload.chats"),
-    ({"chats": ["two-pointers"]}, "payload.chats"),  # not an imported chat page
-    ({"chats": []}, "payload.chats"),
-    ({"chats": ["chat-car-2"], "dupes": {"chat-car-2-copy": "chat-car-2"}}, "dupes"),
-    ({"chats": ["chat-car-1", "chat-car-2"], "dupes": {"chat-car-1": "chat-car-2"}}, "dupes"),
-    ({"chats": ["chat-car-1"], "pages": ["Not An Id"]}, "payload.pages"),
-    ({"chats": ["chat-car-1"], "found": 51}, "payload.found"),
-    ({"chats": ["chat-car-1"], "outcome": "maybe"}, "outcome"),
-    ({"outcome": "skipped"}, "payload.hub"),
-    ({"outcome": "skipped", "hub": "chat-car-1"}, "payload.hub"),
-])
+@pytest.mark.parametrize(
+    "payload, why",
+    [
+        ({"chats": ["chat-nope"]}, "payload.chats"),
+        ({"chats": ["two-pointers"]}, "payload.chats"),  # not an imported chat page
+        ({"chats": []}, "payload.chats"),
+        ({"chats": ["chat-car-2"], "dupes": {"chat-car-2-copy": "chat-car-2"}}, "dupes"),
+        ({"chats": ["chat-car-1", "chat-car-2"], "dupes": {"chat-car-1": "chat-car-2"}}, "dupes"),
+        ({"chats": ["chat-car-1"], "pages": ["Not An Id"]}, "payload.pages"),
+        ({"chats": ["chat-car-1"], "found": 51}, "payload.found"),
+        ({"chats": ["chat-car-1"], "outcome": "maybe"}, "outcome"),
+        ({"outcome": "skipped"}, "payload.hub"),
+        ({"outcome": "skipped", "hub": "chat-car-1"}, "payload.hub"),
+    ],
+)
 def test_harvested_validation(core, payload, why):
     out = call(core, "keepfold_log", kind="harvested", payload=payload)
     assert out["error"] == "invalid_argument" and why in out["message"], out
@@ -297,17 +373,26 @@ def test_harvested_ledger_key_repeats_void_and_no_journal(core, vault):
     call(core, "keepfold_start", mode="history")
     b = call(core, "keepfold_chats", action="harvest")
     ids = served(b)
-    pl = {"chats": ids, "dupes": {"chat-car-2-copy": "chat-car-2"}, "pages": ["two-pointers"],
-          "found": 1}
+    pl = {
+        "chats": ids,
+        "dupes": {"chat-car-2-copy": "chat-car-2"},
+        "pages": ["two-pointers"],
+        "found": 1,
+    }
     out = call(core, "keepfold_log", kind="harvested", payload=pl, key=b["bundle"])
     assert out["recorded"] == 1 and "10 chats" in out["display_line"]
     core._done.clear()  # a new process: the event log's key, not the reply cache, answers
     again = call(core, "keepfold_log", kind="harvested", payload=pl, key=b["bundle"])
     assert again["recorded"] == 0
     [e] = harvested(vault)
-    assert e["payload"] == {"kind": "harvested", "outcome": "harvested", "chats": ids,
-                            "dupes": {"chat-car-2-copy": "chat-car-2"},
-                            "pages": ["two-pointers"], "found": 1}
+    assert e["payload"] == {
+        "kind": "harvested",
+        "outcome": "harvested",
+        "chats": ids,
+        "dupes": {"chat-car-2-copy": "chat-car-2"},
+        "pages": ["two-pointers"],
+        "found": 1,
+    }
     log = (vault / "log.md").read_text(encoding="utf-8")
     assert log.count("harvest | 10 chats → 1 pages") == 1
     assert not list((vault / "journal").glob("*.md"))  # no journal line per bundle
@@ -318,8 +403,9 @@ def test_harvested_ledger_key_repeats_void_and_no_journal(core, vault):
     back = call(core, "keepfold_chats", action="harvest")
     assert set(served(back)) == set(ids)  # a void re-queues the bundle, with a new bundle id
     assert back["bundle"] != b["bundle"]
-    skip = call(core, "keepfold_log", kind="harvested", payload={"outcome": "skipped",
-                                                                 "hub": "area-life"})
+    skip = call(
+        core, "keepfold_log", kind="harvested", payload={"outcome": "skipped", "hub": "area-life"}
+    )
     assert skip["recorded"] == 1
     assert {h["id"] for h in call(core, "keepfold_chats", action="harvest")["hubs"]} == {"cars"}
 
@@ -328,14 +414,27 @@ def test_harvested_takes_the_lines_as_found_and_me_prefixed_pages(core, vault):
     """dogfood r4 #1: harvest.md read literally sends the lines and me/ ids; both are kept."""
     call(core, "keepfold_start", mode="history")
     b = call(core, "keepfold_chats", action="harvest")
-    out = call(core, "keepfold_log", kind="harvested", key=b["bundle"], payload={
-        "chats": served(b), "dupes": {"chat-car-2-copy": "chat-car-2"},
-        "pages": ["two-pointers", "me/personality"], "found": ["likes cars", "drives"]})
+    out = call(
+        core,
+        "keepfold_log",
+        kind="harvested",
+        key=b["bundle"],
+        payload={
+            "chats": served(b),
+            "dupes": {"chat-car-2-copy": "chat-car-2"},
+            "pages": ["two-pointers", "me/personality"],
+            "found": ["likes cars", "drives"],
+        },
+    )
     assert out["recorded"] == 1, out
     [e] = harvested(vault)
     assert e["payload"]["found"] == 2 and e["payload"]["pages"] == ["two-pointers", "personality"]
-    bad = call(core, "keepfold_log", kind="harvested", payload={"chats": ["chat-car-1"],
-                                                              "pages": ["me/Not An Id"]})
+    bad = call(
+        core,
+        "keepfold_log",
+        kind="harvested",
+        payload={"chats": ["chat-car-1"], "pages": ["me/Not An Id"]},
+    )
     assert bad["error"] == "invalid_argument" and "bare page ids" in bad["message"]
 
 
@@ -350,8 +449,9 @@ def harvesting(core):
 
 
 def patch(core, id, target, text, **kw):
-    return call(core, "keepfold_patch", id=id, op="append_to_section", target=target, text=text,
-                **kw)
+    return call(
+        core, "keepfold_patch", id=id, op="append_to_section", target=target, text=text, **kw
+    )
 
 
 def inbox(root):
@@ -364,8 +464,11 @@ def test_claim_lines_become_cited_proposals_capped_by_outstanding(core, vault):
     out = patch(core, "me/profile", "Brief", "drives to college" + CITE)  # a goals/profile page
     assert out["queued"] is True and "Brief: drives to college" in inbox(vault)
     assert "drives to college" not in (vault / "me/profile.md").read_text(encoding="utf-8")
-    for text in ("likes cars", "likes cars (from [[chat-car-private]])",  # never served
-                 "likes cars (from [[chat-car-1]])\n- and vans"):  # each line cites
+    for text in (
+        "likes cars",
+        "likes cars (from [[chat-car-private]])",  # never served
+        "likes cars (from [[chat-car-1]])\n- and vans",
+    ):  # each line cites
         out = patch(core, "me/preferences", "Learning", text)
         assert out["error"] == "invalid_argument" and "Cite the chat" in out["message"], text
     for k in range(3):
@@ -375,8 +478,9 @@ def test_claim_lines_become_cited_proposals_capped_by_outstanding(core, vault):
     assert "pref 3" not in inbox(vault)
     call(core, "keepfold_patch", id="me/preferences", op="reject", target=f"pref 0{CITE}")
     assert patch(core, "me/preferences", "Learning", f"pref 3{CITE}")["queued"] is True
-    yes = patch(core, "me/preferences", "Learning", f"likes worked examples{CITE}",
-                user_confirmed=True)  # a yes on the card is written at once
+    yes = patch(
+        core, "me/preferences", "Learning", f"likes worked examples{CITE}", user_confirmed=True
+    )  # a yes on the card is written at once
     assert yes["changed"] is True and yes["claim"]
     assert tiers(vault)["likes worked examples"] == "confirmed"  # the bundle exposed nothing
 
@@ -393,8 +497,11 @@ def test_the_per_session_cap_resets_with_the_next_harvest(core, vault):
 
 def test_twelve_waiting_lines_stop_proposals(core, vault):
     today = local_day(datetime.now(UTC))
-    (vault / "inbox.md").write_text("# Inbox\n\n## About me (unconfirmed)\n" + "".join(
-        f"- Learning: old line {k} (proposed {today})\n" for k in range(12)), encoding="utf-8")
+    (vault / "inbox.md").write_text(
+        "# Inbox\n\n## About me (unconfirmed)\n"
+        + "".join(f"- Learning: old line {k} (proposed {today})\n" for k in range(12)),
+        encoding="utf-8",
+    )
     assert harvesting(core)["budget"] == {"about_me": 0}
     out = patch(core, "me/preferences", "Learning", f"likes cars{CITE}")
     assert out["queued"] is False and "reflect" in out["next"]
@@ -402,15 +509,20 @@ def test_twelve_waiting_lines_stop_proposals(core, vault):
 
 def test_chat_pages_are_read_only_and_a_bare_hub_gets_its_heading(core, vault):
     hub_path = vault / "notes/food.md"
-    hub_path.write_text(hub_path.read_text(encoding="utf-8")
-                        + "\n## Conversations\n- 2026-03-05 · Gemini · [[chat-food-1]]\n",
-                        encoding="utf-8")
+    hub_path.write_text(
+        hub_path.read_text(encoding="utf-8")
+        + "\n## Conversations\n- 2026-03-05 · Gemini · [[chat-food-1]]\n",
+        encoding="utf-8",
+    )
     line = "- pasta timing kept slipping (from [[chat-food-1]])"
     out = patch(core, "food", "What I explored", line)  # not harvesting: no heading is made
     assert out["error"] == "invalid_argument"
     harvesting(core)
-    for op, target, text in (("append_to_section", "Notes", "x"), ("set_topics", "", "food"),
-                             ("set_field", "summary", "x")):
+    for op, target, text in (
+        ("append_to_section", "Notes", "x"),
+        ("set_topics", "", "food"),
+        ("set_field", "summary", "x"),
+    ):
         out = call(core, "keepfold_patch", id="chat-car-1", op=op, target=target, text=text)
         assert out["error"] == "invalid_argument" and "read-only" in out["message"], op
     before = (vault / "notes/cars.md").read_bytes()
@@ -424,29 +536,63 @@ def test_chat_pages_are_read_only_and_a_bare_hub_gets_its_heading(core, vault):
 
 def test_know_reads_both_headings_old_first():
     class Idx:
-        _notes = {"h": {"body": "# H\n\n## What I explored\n- asked about pistons\n\n"
-                                "## What I know\n- engines burn fuel\n\n## Conversations\n- x\n"}}
+        _notes = {
+            "h": {
+                "body": "# H\n\n## What I explored\n- asked about pistons\n\n"
+                "## What I know\n- engines burn fuel\n\n## Conversations\n- x\n"
+            }
+        }
+
     know = harvest._know(Idx, "h")
     assert know.index("engines burn fuel") < know.index("asked about pistons")
     assert "Conversations" not in know
 
 
-@pytest.mark.parametrize("name, kw", [
-    ("keepfold_ask", {"concept": "two-pointers", "item_type": "recall", "question": "q?"}),
-    ("keepfold_grade", {"concept": "two-pointers", "question": "q?", "learner_answer": "a",
-                      "verdict": "correct"}),
-    ("keepfold_log", {"kind": "self_report", "payload": {"concept": "two-pointers",
-                                                       "verdict": "correct"}}),
-    ("keepfold_log", {"kind": "taught", "payload": {"concept": "two-pointers"}}),
-    ("keepfold_log", {"kind": "assessment_result", "payload": {"assessment": "acme-oa-2026",
-                                                             "outcome": "pass"}}),
-    ("keepfold_add", {"kind": "person", "title": "A friend"}),
-    ("keepfold_log", {"kind": "problem_status", "payload": {"problem": "two-sum",
-                                                          "status": "solved"}}),
-    ("keepfold_log", {"kind": "spot_check", "payload": {"event_id": "x", "verdict": "correct"}}),
-    ("keepfold_patch", {"id": "people/a-friend", "op": "append_to_section", "target": "Notes",
-                      "text": "- likes cars"}),
-])
+@pytest.mark.parametrize(
+    "name, kw",
+    [
+        ("keepfold_ask", {"concept": "two-pointers", "item_type": "recall", "question": "q?"}),
+        (
+            "keepfold_grade",
+            {
+                "concept": "two-pointers",
+                "question": "q?",
+                "learner_answer": "a",
+                "verdict": "correct",
+            },
+        ),
+        (
+            "keepfold_log",
+            {"kind": "self_report", "payload": {"concept": "two-pointers", "verdict": "correct"}},
+        ),
+        ("keepfold_log", {"kind": "taught", "payload": {"concept": "two-pointers"}}),
+        (
+            "keepfold_log",
+            {
+                "kind": "assessment_result",
+                "payload": {"assessment": "acme-oa-2026", "outcome": "pass"},
+            },
+        ),
+        ("keepfold_add", {"kind": "person", "title": "A friend"}),
+        (
+            "keepfold_log",
+            {"kind": "problem_status", "payload": {"problem": "two-sum", "status": "solved"}},
+        ),
+        (
+            "keepfold_log",
+            {"kind": "spot_check", "payload": {"event_id": "x", "verdict": "correct"}},
+        ),
+        (
+            "keepfold_patch",
+            {
+                "id": "people/a-friend",
+                "op": "append_to_section",
+                "target": "Notes",
+                "text": "- likes cars",
+            },
+        ),
+    ],
+)
 def test_no_evidence_or_people_while_harvesting(core, vault, name, kw):
     harvesting(core)
     out = call(core, name, **kw)
@@ -467,8 +613,12 @@ def test_a_bare_people_id_is_refused_while_harvesting(core, vault):
 def test_guards_follow_the_session_that_served_the_bundle(core, vault):
     """Review r4 M1: a harvest with no session open opens a history one; the guards hold only
     while that session is current, so a mock started afterwards can grade."""
-    grade = {"concept": "two-pointers", "question": "q?", "learner_answer": "a",
-             "verdict": "correct"}
+    grade = {
+        "concept": "two-pointers",
+        "question": "q?",
+        "learner_answer": "a",
+        "verdict": "correct",
+    }
     call(core, "keepfold_chats", action="harvest")  # no session open
     assert core.sessions.current.mode == "history" and core.sessions.harvesting
     assert call(core, "keepfold_grade", **grade)["error"] == "harvesting"
@@ -496,6 +646,7 @@ def test_a_yes_to_an_older_waiting_line_needs_no_citation_while_harvesting(core,
 
 # ---- 7. keepfold_read exposure ----------------------------------------------------------
 
+
 def test_reading_a_chat_page_exposes_the_session(core, vault):
     harvesting(core)
     call(core, "keepfold_read", id="two-pointers")
@@ -511,8 +662,9 @@ def test_reading_a_chat_page_exposes_the_session(core, vault):
 def test_reading_a_browse_page_exposes_the_session(core, vault):
     p = vault / "browse/2026-11-01.md"  # a public browse day page: third-party titles
     p.parent.mkdir(exist_ok=True)
-    p.write_text("---\ntitle: Browsing on 1 November\n---\n- example.com: a page title\n",
-                 encoding="utf-8")
+    p.write_text(
+        "---\ntitle: Browsing on 1 November\n---\n- example.com: a page title\n", encoding="utf-8"
+    )
     call(core, "keepfold_start", mode="history")
     call(core, "keepfold_read", id="two-pointers")
     assert core.sessions.current.exposed is False
@@ -531,8 +683,12 @@ def scores(idx, query, **kw):
 
 
 def test_quiet_hides_copies_and_ranks_harvested_chats_below_their_twins(vault):
-    note(vault, "notes/brakes.md", 'title: Brakes\nrelated: ["[[chat-car-2-copy]]"]\n',
-         "# Brakes\n\ncar car car")  # a seed whose graph neighbour is the copy
+    note(
+        vault,
+        "notes/brakes.md",
+        'title: Brakes\nrelated: ["[[chat-car-2-copy]]"]\n',
+        "# Brakes\n\ncar car car",
+    )  # a seed whose graph neighbour is the copy
     idx = index(vault)
     base = scores(idx, "car brakes")
     assert base["chat-car-3a"] == base["chat-car-3b"] and "chat-car-2-copy" in base
@@ -551,8 +707,15 @@ def test_recall_sites_pass_quiet(core, vault, monkeypatch):
 
     from keepfold.cli import app
 
-    call(core, "keepfold_log", kind="harvested", payload={
-        "chats": ["chat-car-2", "chat-car-2-copy"], "dupes": {"chat-car-2-copy": "chat-car-2"}})
+    call(
+        core,
+        "keepfold_log",
+        kind="harvested",
+        payload={
+            "chats": ["chat-car-2", "chat-car-2-copy"],
+            "dupes": {"chat-car-2-copy": "chat-car-2"},
+        },
+    )
     ids = [h["id"] for h in call(core, "keepfold_recall", query="car gearbox", limit=20)["hits"]]
     assert "chat-car-2" in ids and "chat-car-2-copy" not in ids
     asked = []
@@ -560,12 +723,16 @@ def test_recall_sites_pass_quiet(core, vault, monkeypatch):
     call(core, "keepfold_context", topic="car gearbox")
     call(core, "keepfold_prime", prompt="car gearbox basics")
     assert len(asked) == 2  # context and prime fold it too
-    out = CliRunner().invoke(app, ["recall", "car gearbox", "--limit", "20", "--vault",
-                                   str(vault)]).output
+    out = (
+        CliRunner()
+        .invoke(app, ["recall", "car gearbox", "--limit", "20", "--vault", str(vault)])
+        .output
+    )
     assert "chat-car-2 " in out and "chat-car-2-copy" not in out
 
 
 # ---- 9. keepfold eval harvest -----------------------------------------------------------
+
 
 def test_eval_harvest_numbers(vault, monkeypatch):
     from typer.testing import CliRunner
@@ -576,20 +743,49 @@ def test_eval_harvest_numbers(vault, monkeypatch):
 
     log, now = EventLog(Vault(vault)), datetime.now(UTC)
     old, new = f"s_{ULID()}", f"s_{ULID()}"
-    log.append(session=old, kind="log", source="tutor", now=now - timedelta(days=8), fields={
-        "payload": {"kind": "harvested", "outcome": "harvested", "pages": ["food", "gone"],
-                    "chats": ["chat-car-1", "chat-car-3a"], "dupes": {}, "found": 1}})
-    log.append(session=new, kind="log", source="tutor", fields={"payload": {
-        "kind": "harvested", "outcome": "empty", "chats": ["chat-food-1"], "pages": []}})
+    log.append(
+        session=old,
+        kind="log",
+        source="tutor",
+        now=now - timedelta(days=8),
+        fields={
+            "payload": {
+                "kind": "harvested",
+                "outcome": "harvested",
+                "pages": ["food", "gone"],
+                "chats": ["chat-car-1", "chat-car-3a"],
+                "dupes": {},
+                "found": 1,
+            }
+        },
+    )
+    log.append(
+        session=new,
+        kind="log",
+        source="tutor",
+        fields={
+            "payload": {
+                "kind": "harvested",
+                "outcome": "empty",
+                "chats": ["chat-food-1"],
+                "pages": [],
+            }
+        },
+    )
     (vault / "me/preferences.md").write_text(
         "# Preferences\n\n## Learning\n- likes worked examples (from [[chat-car-1]])\n\n"
         "## Not me\n- likes noise (from [[chat-car-3a]]) (rejected 2026-11-16)\n"
-        "- an older line, no chat\n", encoding="utf-8")
-    (vault / "inbox.md").write_text("# Inbox\n\n## About me (unconfirmed)\n- Learning: waits "
-                                    f"(proposed {local_day(now)})\n", encoding="utf-8")
+        "- an older line, no chat\n",
+        encoding="utf-8",
+    )
+    (vault / "inbox.md").write_text(
+        f"# Inbox\n\n## About me (unconfirmed)\n- Learning: waits (proposed {local_day(now)})\n",
+        encoding="utf-8",
+    )
     hub_path = vault / "notes/cars.md"
-    hub_path.write_text(hub_path.read_text(encoding="utf-8") + "- starts [[two-pointers]]\n",
-                        encoding="utf-8")
+    hub_path.write_text(
+        hub_path.read_text(encoding="utf-8") + "- starts [[two-pointers]]\n", encoding="utf-8"
+    )
 
     def run(*args):
         r = CliRunner().invoke(app, ["eval", "harvest", *args, "--vault", str(vault)])
@@ -600,24 +796,43 @@ def test_eval_harvest_numbers(vault, monkeypatch):
     assert r["placement"] is None and r["chats"] == 10 and r["harvested"] == 3  # no model
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
     r = json.loads(run("--json"))
-    assert r["placement"] == {"hubs": 1, "chats": 6, "harvested": 2, "coverage": 0.333,
-                              "bridged": 1}
+    assert r["placement"] == {
+        "hubs": 1,
+        "chats": 6,
+        "harvested": 2,
+        "coverage": 0.333,
+        "bridged": 1,
+    }
     assert r["bridged_hubs"] == 1 and r["hubs"] == 6 and r["waiting"] == 1
     assert r["yes_rate"] == {"yes": 1, "no": 1, "rate": 0.5}
     assert r["keep"] == {"pages": 2, "kept": 1, "share": 0.5}
-    assert r["empty"] == {"Gemini": {"chats": 2, "empty": 1, "rate": 0.5},
-                          "Perplexity": {"chats": 1, "empty": 0, "rate": 0.0}}
+    assert r["empty"] == {
+        "Gemini": {"chats": 2, "empty": 1, "rate": 0.5},
+        "Perplexity": {"chats": 1, "empty": 0, "rate": 0.0},
+    }
     assert [(x["session"], x["pages"], x["undo"]) for x in r["runs"]] == [
-        (old, ["food", "gone"], f"keepfold undo {old}"), (new, [], f"keepfold undo {new}")]
+        (old, ["food", "gone"], f"keepfold undo {old}"),
+        (new, [], f"keepfold undo {new}"),
+    ]
     since = json.loads(run("--json", "--since", local_day(now)))
     assert since["keep"]["pages"] == 0 and [x["session"] for x in since["runs"]] == [new]
     text = run()
-    assert CliRunner().invoke(  # review r4 S3: the new home prints the same
-        app, ["harvest", "status", "--vault", str(vault)]).output == text
+    assert (
+        CliRunner()
+        .invoke(  # review r4 S3: the new home prints the same
+            app, ["harvest", "status", "--vault", str(vault)]
+        )
+        .output
+        == text
+    )
     assert "placement coverage: 0.33 (2 of 6 chats in 1 hubs" in text
     assert "7-day keep share: 0.50" in text and f"undo: keepfold undo {old}" in text
-    assert "--since must be a day" in CliRunner().invoke(
-        app, ["eval", "harvest", "--since", "soon", "--vault", str(vault)]).output
+    assert (
+        "--since must be a day"
+        in CliRunner()
+        .invoke(app, ["eval", "harvest", "--since", "soon", "--vault", str(vault)])
+        .output
+    )
 
 
 def test_eval_harvest_escapes_page_text(vault, monkeypatch):
@@ -631,8 +846,16 @@ def test_eval_harvest_escapes_page_text(vault, monkeypatch):
     def status(*a, **kw):
         r = real(*a, **kw)
         r["empty"] = {"Gem\x1b[31mini [x](http://e.co)": {"chats": 1, "empty": 0, "rate": 0.0}}
-        r["runs"] = [{"day": "2026-11-16", "session": "s_1", "bundles": 1, "chats": 1,
-                      "pages": ["fo\x07od"], "undo": "keepfold undo s_1"}]
+        r["runs"] = [
+            {
+                "day": "2026-11-16",
+                "session": "s_1",
+                "bundles": 1,
+                "chats": 1,
+                "pages": ["fo\x07od"],
+                "undo": "keepfold undo s_1",
+            }
+        ]
         return r
 
     monkeypatch.setattr(harvest, "status", status)
@@ -643,8 +866,10 @@ def test_eval_harvest_escapes_page_text(vault, monkeypatch):
 
 
 def test_user_turns_stop_at_the_ai_answers_heading():
-    body = ("Timeline: · Source: Claude · Date: 2026-03-01 · My turns only · AI answers\n\n"
-            "### 2026-03-01 10:00\n**Me:** when is the exam?\nstill mine\n\n"
-            "### 2026-03-01 10:05\n**Me:** and the fee?\n\n"
-            "### AI answers\n\n**AI:** The exam is on 5 May.\n**AI:** The fee is 900.\n")
+    body = (
+        "Timeline: · Source: Claude · Date: 2026-03-01 · My turns only · AI answers\n\n"
+        "### 2026-03-01 10:00\n**Me:** when is the exam?\nstill mine\n\n"
+        "### 2026-03-01 10:05\n**Me:** and the fee?\n\n"
+        "### AI answers\n\n**AI:** The exam is on 5 May.\n**AI:** The fee is 900.\n"
+    )
     assert harvest.user_turns(body) == ["when is the exam?\nstill mine", "and the fee?"]

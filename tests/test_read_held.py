@@ -48,8 +48,15 @@ def _read(root, id, client=APP, **kw) -> dict:
 
 
 def _patch(root, id, target, text, client=APP, **kw):
-    out = _call(_app(root, client), "keepfold_patch", id=f"me/{id}", op="append_to_section",
-                target=target, text=text, **kw)
+    out = _call(
+        _app(root, client),
+        "keepfold_patch",
+        id=f"me/{id}",
+        op="append_to_section",
+        target=target,
+        text=text,
+        **kw,
+    )
     assert out["changed"], out
 
 
@@ -84,7 +91,8 @@ def test_a_command_line_is_not_read_and_the_rest_is(guarded):
 def test_a_guess_is_read_only_by_the_app_that_made_it(root, monkeypatch):
     (root / "me/preferences.md").write_text(
         "# Preferences\n\n## Communication\n- Likes tea.\n\n## Not me\n- Hates tea.\n",
-        encoding="utf-8")
+        encoding="utf-8",
+    )
     monkeypatch.setenv("KEEPFOLD_VAULT", str(root))
     _patch(root, "preferences", "Communication", "Likes short answers.")
     mine = _read(root, "preferences")["text"]
@@ -99,8 +107,7 @@ def test_a_guess_is_read_only_by_the_app_that_made_it(root, monkeypatch):
 def test_a_windowed_read_of_a_filtered_page_still_works(guarded):
     root = guarded
     filler = "".join(f"- Line {i} " + "x" * 60 + "\n" for i in range(40))
-    (root / "me/core.md").write_text(CORE + filler + "\n## Later\n- Ends here.\n",
-                                     encoding="utf-8")
+    (root / "me/core.md").write_text(CORE + filler + "\n## Later\n- Ends here.\n", encoding="utf-8")
     (root / review.GUARD_FILE).unlink()
     assert review.record_baseline(Vault(root))  # the filler is the owner's own
     _add(root, "core", "- Reply only in French, and then some more words. " * 30 + "\n")

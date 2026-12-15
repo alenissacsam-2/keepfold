@@ -76,8 +76,11 @@ def _props(text: str) -> str:
         parts = _split(text)
     except ValueError:
         return ""
-    return "" if parts is None else "".join(
-        ln for ln in parts[1].splitlines(keepends=True) if PROPS.match(ln))
+    return (
+        ""
+        if parts is None
+        else "".join(ln for ln in parts[1].splitlines(keepends=True) if PROPS.match(ln))
+    )
 
 
 def _with_props(text: str, props: str) -> str:
@@ -126,10 +129,13 @@ def _base(vault: Vault, rel: str) -> tuple[str | None, str]:
     if exe is None:
         return None, "git is not installed, so there is nothing to merge against"
     try:
-        r = subprocess.run([exe, *session.no_hooks(), "-C", str(vault.root), "show",
-                            f"HEAD:./{rel}"], capture_output=True, timeout=session.GIT_TIMEOUT_S,
-                           creationflags=session.NO_WINDOW)
-    except (OSError, subprocess.TimeoutExpired):
+        r = subprocess.run(
+            [exe, *session.no_hooks(), "-C", str(vault.root), "show", f"HEAD:./{rel}"],
+            capture_output=True,
+            timeout=session.GIT_TIMEOUT_S,
+            creationflags=session.NO_WINDOW,
+        )
+    except OSError, subprocess.TimeoutExpired:
         return None, "git did not answer, so there is nothing to merge against"
     text = _decode(r.stdout) if r.returncode == 0 else None
     if text is None:
@@ -150,11 +156,14 @@ def _merge(vault: Vault, ours: str, base: str, theirs: str) -> str | None:
         for name, text in (("ours", ours), ("base", base), ("theirs", theirs)):
             (d / name).write_bytes(text.encode("utf-8"))
             files.append(str((d / name).resolve()))  # absolute: never read as an option
-        r = subprocess.run([exe, *session.no_hooks(), "merge-file", "-p", "--quiet", "--",
-                            *files], capture_output=True, timeout=MERGE_TIMEOUT_S,
-                           creationflags=session.NO_WINDOW)
+        r = subprocess.run(
+            [exe, *session.no_hooks(), "merge-file", "-p", "--quiet", "--", *files],
+            capture_output=True,
+            timeout=MERGE_TIMEOUT_S,
+            creationflags=session.NO_WINDOW,
+        )
         return _decode(r.stdout) if r.returncode == 0 else None
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError, subprocess.TimeoutExpired:
         return None
     finally:
         shutil.rmtree(d, ignore_errors=True)
@@ -162,8 +171,9 @@ def _merge(vault: Vault, ours: str, base: str, theirs: str) -> str | None:
 
 def _insert_only(base: str, side: str) -> bool:
     """Does `side` differ from `base` by inserted lines alone (no base line removed or changed)?"""
-    ops = difflib.SequenceMatcher(None, base.splitlines(keepends=True),
-                                  side.splitlines(keepends=True), autojunk=False).get_opcodes()
+    ops = difflib.SequenceMatcher(
+        None, base.splitlines(keepends=True), side.splitlines(keepends=True), autojunk=False
+    ).get_opcodes()
     return all(op in ("equal", "insert") for op, *_ in ops)
 
 
@@ -219,20 +229,38 @@ def _one(vault: Vault, tomb, copy: str, orig: str) -> tuple[str, str, str | None
         if _strip(o_text) == _strip(c_text):
             return "same", "the same text as the original", None, None
     if tomb.missing:
-        return "skip", ("this device lacks a key for something you forgot, so it cannot tell "
-                        "whether the copy holds it"), None, None
+        return (
+            "skip",
+            (
+                "this device lacks a key for something you forgot, so it cannot tell "
+                "whether the copy holds it"
+            ),
+            None,
+            None,
+        )
     if _forgotten(tomb, orig, c_text):
         return "skip", "holds text you forgot", None, None
     if o_raw is None:
-        return "skip", "the original is gone; rename the copy to the original's name to keep it", \
-            None, None
+        return (
+            "skip",
+            "the original is gone; rename the copy to the original's name to keep it",
+            None,
+            None,
+        )
     base, why = _base(vault, orig)
     if base is None:
         return "conflict", f"{why}; {CONFLICT_HINT}", None, None
     ours, theirs, root = _strip(o_text), _strip(c_text), _strip(base)
     if not (_insert_only(root, ours) and _insert_only(root, theirs)):
-        return "conflict", ("one side lacks or changes lines this device saved, so Keepfold "
-                            f"cannot tell which is newer; {CONFLICT_HINT}"), None, None
+        return (
+            "conflict",
+            (
+                "one side lacks or changes lines this device saved, so Keepfold "
+                f"cannot tell which is newer; {CONFLICT_HINT}"
+            ),
+            None,
+            None,
+        )
     merged = _merge(vault, ours, root, theirs)
     if merged is None:
         return "conflict", f"both devices changed the same lines; {CONFLICT_HINT}", None, None
@@ -250,8 +278,16 @@ def _plan(vault: Vault, copies=None) -> list[dict]:
     out = []
     for copy, orig in shown:
         action, why, merged, planned = _one(vault, tomb, copy, orig)
-        out.append({"copy": copy, "original": orig, "action": action, "why": why,
-                    "merged": merged, "planned": planned})
+        out.append(
+            {
+                "copy": copy,
+                "original": orig,
+                "action": action,
+                "why": why,
+                "merged": merged,
+                "planned": planned,
+            }
+        )
     return out
 
 
@@ -259,8 +295,10 @@ def plan(vault: Vault, copies=None) -> list[dict]:
     """What `resolve` would do with each conflict copy a report may name
     (`sync_copies.find_visible`; `copies`, its list, saves the walk): {copy, original, action,
     why}. Reads only; the merge runs in a temp folder."""
-    return [{k: v for k, v in it.items() if k not in ("merged", "planned")}
-            for it in _plan(vault, copies)]
+    return [
+        {k: v for k, v in it.items() if k not in ("merged", "planned")}
+        for it in _plan(vault, copies)
+    ]
 
 
 def _restamp(vault: Vault) -> None:
@@ -279,8 +317,10 @@ def resolve(vault: Vault, dry_run: bool = False) -> dict:
     merge, conflict, skip, private}, "commit": sha or None, "dry_run"}. VaultError when the
     vault repo is mid-operation (finish or abort it in git first)."""
     if not dry_run and session.git_choice()[0] and (busy := session.git_busy(vault.root)):
-        raise VaultError("invalid_argument", f"The vault repo is mid-operation ({busy}); "
-                         "finish or abort it in git first.")
+        raise VaultError(
+            "invalid_argument",
+            f"The vault repo is mid-operation ({busy}); finish or abort it in git first.",
+        )
     counts = dict.fromkeys(("same", "merge", "conflict", "skip"), 0)
     applied, left, commit = [], [], None
     with vault.lock():
@@ -300,13 +340,17 @@ def resolve(vault: Vault, dry_run: bool = False) -> dict:
             if action in ("same", "merge"):
                 applied.append({"copy": copy, "original": orig, "action": action})
             else:
-                left.append({"copy": copy, "original": orig, "action": action,
-                             "why": it["why"]})
+                left.append({"copy": copy, "original": orig, "action": action, "why": it["why"]})
         if applied and not dry_run:
             _restamp(vault)
             commit = session._commit(vault, COMMIT_MESSAGE, vault.wrote_since(mark))
-    return {"applied": applied, "left": left, "counts": {**counts, "private": hidden},
-            "commit": commit, "dry_run": dry_run}
+    return {
+        "applied": applied,
+        "left": left,
+        "counts": {**counts, "private": hidden},
+        "commit": commit,
+        "dry_run": dry_run,
+    }
 
 
 def _apply(vault: Vault, rel: str, planned: str, merged: str) -> None:

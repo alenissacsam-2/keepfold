@@ -59,26 +59,40 @@ def _night(events: list[dict], days) -> list[dict]:
     """The live events of `days` the night wrote: source night, or its guess and propose
     changes (stamped with its FACTS producer)."""
     voided = review._voided(events)
-    return [e for e in events if e.get("day") in days and e.get("kind") != "void"
-            and e.get("id") not in voided and (e.get("source") == record.SOURCE
-                                               or undo._change(e).get("producer") == FACTS)]
+    return [
+        e
+        for e in events
+        if e.get("day") in days
+        and e.get("kind") != "void"
+        and e.get("id") not in voided
+        and (e.get("source") == record.SOURCE or undo._change(e).get("producer") == FACTS)
+    ]
 
 
 def _open(events: list[dict], evs: list[dict]) -> Counter:
     """The night proposals among `evs` with no live decide or dismiss click, by type."""
     voided = review._voided(events)
-    answered = {c.get("hash") for e in events if e.get("id") not in voided
-                and (c := undo._change(e)).get("id") == "night"
-                and c.get("tool") in ("decide", "dismiss")}
-    return Counter(str(p.get("type")) for e in evs if e.get("kind") == "log"
-                   and (p := undo._payload(e)).get("kind") == "proposed"
-                   and p.get("pid") not in answered)
+    answered = {
+        c.get("hash")
+        for e in events
+        if e.get("id") not in voided
+        and (c := undo._change(e)).get("id") == "night"
+        and c.get("tool") in ("decide", "dismiss")
+    }
+    return Counter(
+        str(p.get("type"))
+        for e in evs
+        if e.get("kind") == "log"
+        and (p := undo._payload(e)).get("kind") == "proposed"
+        and p.get("pid") not in answered
+    )
 
 
 def _to_confirm(vault, evs: list[dict], today: str) -> int:
     """The night's about-me lines still waiting in Review (counted, never read out)."""
-    asked = {(c.get("id"), c.get("hash")) for e in evs
-             if (c := undo._change(e)).get("tool") == "propose"}
+    asked = {
+        (c.get("id"), c.get("hash")) for e in evs if (c := undo._change(e)).get("tool") == "propose"
+    }
     if not asked:
         return 0
     waiting = {(r["page"], review.text_hash(r["text"])) for r in review.pending(vault, today)}
@@ -116,8 +130,11 @@ def _backlog(vault, rows: list[dict] | None) -> int | None:
     if rows is None:
         return None
     settled = {r["item"] for r in rows if r["state"] in SETTLED}
-    return sum(ledger.key(p.stem) not in settled for p in vault.note_paths("resource")
-               if p.stem.startswith("chat-"))
+    return sum(
+        ledger.key(p.stem) not in settled
+        for p in vault.note_paths("resource")
+        if p.stem.startswith("chat-")
+    )
 
 
 def _problem(vault, tz) -> str | None:
@@ -150,21 +167,39 @@ def build(vault, now: datetime | None = None, tz=None, events=None) -> dict:
 
     hubs = _filed(fold, evs)
     pages = len(set().union(*hubs.values())) if hubs else 0
-    line("filed", pages, f"Filed {_n(pages, 'chat')}"
-         + (f" into {_n(len(hubs), 'topic')}." if len(hubs) > 1 else "."))
+    line(
+        "filed",
+        pages,
+        f"Filed {_n(pages, 'chat')}"
+        + (f" into {_n(len(hubs), 'topic')}." if len(hubs) > 1 else "."),
+    )
     k = _to_confirm(vault, evs, today)
     found = k + sum(undo._guess(e) and fold.in_effect(e) for e in evs)
-    line("found", found, f"Found {_n(found, 'thing')} about you"
-         + (f" ({k:,} to confirm)." if k else "."), k=k)
+    line(
+        "found",
+        found,
+        f"Found {_n(found, 'thing')} about you" + (f" ({k:,} to confirm)." if k else "."),
+        k=k,
+    )
     opened = _open(events, evs)
     stale, waiting = sum(opened[t] for t in STALE), sum(opened[t] for t in PAGES)
     line("stale", stale, f"{_n(stale, 'fact')} may be out of date.")
-    line("pages", waiting, f"{_n(waiting, 'new page')} "
-         f"{'is' if waiting == 1 else 'are'} waiting for your yes.")
+    line(
+        "pages",
+        waiting,
+        f"{_n(waiting, 'new page')} {'is' if waiting == 1 else 'are'} waiting for your yes.",
+    )
     rows = _rows(vault)
     if lines and (left := _backlog(vault, rows)) is not None:
-        lines.append({"id": "backlog", "n": left, "text": "You're all caught up." if not left
-                      else f"{_n(left, 'chat')} left to read."})
+        lines.append(
+            {
+                "id": "backlog",
+                "n": left,
+                "text": "You're all caught up."
+                if not left
+                else f"{_n(left, 'chat')} left to read.",
+            }
+        )
     if problem := _problem(vault, tz):
         lines.append({"id": "problem", "n": 1, "text": problem})
     # R16: the night's lint pass, last so a full letter drops it first
@@ -173,9 +208,13 @@ def build(vault, now: datetime | None = None, tz=None, events=None) -> dict:
     line("tidy", tidy_n, f"{_n(tidy_n, 'page')} could use tidying.")
     line("revisit", again, f"{_n(again, 'page')} worth a look again.")
     hour = now.astimezone(tz).hour
-    return {"day": day, "title": _title(evs, tz) if lines else None, "lines": lines[:MAX_LINES],
-            "week": _week(vault, fold, events, rows, now, tz),
-            "morning": MORNING[0] <= hour < MORNING[1]}
+    return {
+        "day": day,
+        "title": _title(evs, tz) if lines else None,
+        "lines": lines[:MAX_LINES],
+        "week": _week(vault, fold, events, rows, now, tz),
+        "morning": MORNING[0] <= hour < MORNING[1],
+    }
 
 
 def _week(vault, fold: undo.Fold, events, rows, now: datetime, tz) -> dict | None:
@@ -185,9 +224,13 @@ def _week(vault, fold: undo.Fold, events, rows, now: datetime, tz) -> dict | Non
         return None
     days = {(today - timedelta(days=k)).isoformat() for k in range(1, 8)}
     evs = _night(events, days)
-    read = sum(r["state"] == "done" and r["ext"] in READ_EXT and r["at"] is not None
-               and local_day(datetime.fromtimestamp(r["at"], UTC), tz) in days
-               for r in rows or ())
+    read = sum(
+        r["state"] == "done"
+        and r["ext"] in READ_EXT
+        and r["at"] is not None
+        and local_day(datetime.fromtimestamp(r["at"], UTC), tz) in days
+        for r in rows or ()
+    )
     tiers = fold._rows()
     found = confirmed = 0
     for e in evs:
@@ -198,8 +241,10 @@ def _week(vault, fold: undo.Fold, events, rows, now: datetime, tz) -> dict | Non
             found += bool(got & {"confirmed", "agent", "exposed"})
     parts = [f"{_n(read, 'chat')} read"] if read else []
     if found:
-        parts.append(f"{_n(found, 'thing')} about you"
-                     + (f" ({confirmed:,} you confirmed)" if confirmed else ""))
+        parts.append(
+            f"{_n(found, 'thing')} about you"
+            + (f" ({confirmed:,} you confirmed)" if confirmed else "")
+        )
     text = f"This week in your brain: {', '.join(parts)}." if parts else ""
     grew = sorted(((len(p), h) for h, p in _filed(fold, evs).items()), reverse=True)
     if grew and (name := _hub(vault, grew[0][1])):
@@ -213,10 +258,12 @@ def _week(vault, fold: undo.Fold, events, rows, now: datetime, tz) -> dict | Non
 def note(letter: dict) -> str | None:
     """The notification (D8 §7.3): the letter's counts only, since a toast shows on the lock
     screen; None when it has none."""
-    say = {"filed": lambda n: f"{_n(n, 'chat')} filed",
-           "found": lambda n: f"{_n(n, 'thing')} found about you",
-           "stale": lambda n: f"{_n(n, 'fact')} may be out of date",
-           "pages": lambda n: f"{_n(n, 'new page')} waiting"}
+    say = {
+        "filed": lambda n: f"{_n(n, 'chat')} filed",
+        "found": lambda n: f"{_n(n, 'thing')} found about you",
+        "stale": lambda n: f"{_n(n, 'fact')} may be out of date",
+        "pages": lambda n: f"{_n(n, 'new page')} waiting",
+    }
     parts = []
     for ln in letter.get("lines") or ():
         if ln["id"] in say:

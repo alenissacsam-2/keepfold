@@ -64,11 +64,15 @@ _ESCAPE = re.compile(r"^(?=Timeline: |Topics: |Source: )", re.M)  # no fake page
 ALREADY = "already landed"
 UNDONE = "you undid this import"
 NOT_SAVED = "not saved (the line is already there, or was refused)"
-WHY = {"secret_detected": "has a secret in it", "vault_locked": "the vault was busy",
-       "busy": "a chat import was running"}
+WHY = {
+    "secret_detected": "has a secret in it",
+    "vault_locked": "the vault was busy",
+    "busy": "a chat import was running",
+}
 
 
 # ---- the ledger -------------------------------------------------------------------------------
+
 
 class Ledger:
     """`.keepfold/imports/<tool>.jsonl`: rows keyed by (source id, sha), in the order they came."""
@@ -79,15 +83,18 @@ class Ledger:
         self.dirty = False
         try:
             text = self.path.read_text("utf-8")
-        except (OSError, UnicodeDecodeError):
+        except OSError, UnicodeDecodeError:
             text = ""
         for line in text.splitlines():
             try:
                 row = json.loads(line)
             except ValueError:
                 continue  # a torn line: that item is looked at again
-            if isinstance(row, dict) and isinstance(row.get("source_id"), str) \
-                    and isinstance(row.get("sha"), str):
+            if (
+                isinstance(row, dict)
+                and isinstance(row.get("source_id"), str)
+                and isinstance(row.get("sha"), str)
+            ):
                 self.rows[(row["source_id"], row["sha"])] = row
 
     def get(self, sid: str, sha: str) -> dict[str, Any] | None:
@@ -95,17 +102,22 @@ class Ledger:
 
     def changed_from(self, sid: str, sha: str) -> bool:
         """Did this source id land earlier with other text?"""
-        return any(k[0] == sid and k[1] != sha and r.get("status") == "landed"
-                   for k, r in self.rows.items())
+        return any(
+            k[0] == sid and k[1] != sha and r.get("status") == "landed"
+            for k, r in self.rows.items()
+        )
 
     def put(self, row: dict[str, Any]) -> None:
         """Store `row`; a skipped or failed row that says what the stored one says is left as it
         is (its batch too), so a second run changes nothing."""
         key = (row["source_id"], row["sha"])
         old = self.rows.get(key)
-        if (old is not None and old.get("status") == row["status"]
-                and row["status"] in ("skipped", "failed")
-                and old.get("reason") == row.get("reason")):
+        if (
+            old is not None
+            and old.get("status") == row["status"]
+            and row["status"] in ("skipped", "failed")
+            and old.get("reason") == row.get("reason")
+        ):
             return
         if old != row:
             self.rows[key] = row
@@ -113,19 +125,27 @@ class Ledger:
 
     def flush(self) -> None:
         if self.dirty:
-            self.vault.write_text(self.path, "".join(
-                json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n"
-                for r in self.rows.values()))
+            self.vault.write_text(
+                self.path,
+                "".join(
+                    json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n"
+                    for r in self.rows.values()
+                ),
+            )
             self.dirty = False
 
 
 def _ledgers(vault: Vault) -> list[tuple[str, Ledger]]:
     root = vault.root / LEDGER_DIR
-    return [(p.stem, Ledger(vault, p.stem)) for p in sorted(root.glob("*.jsonl"))] \
-        if root.is_dir() else []
+    return (
+        [(p.stem, Ledger(vault, p.stem)) for p in sorted(root.glob("*.jsonl"))]
+        if root.is_dir()
+        else []
+    )
 
 
 # ---- one run ----------------------------------------------------------------------------------
+
 
 @dataclass
 class Result:
@@ -154,8 +174,11 @@ class Result:
             return 1
         left = sum(self.skipped.values()) + len(self.failed)
         proof = self.already + self.duplicate
-        return int(self.read > 0 and self.landed == 0 and (
-            left > 0 or (self.reader.skipped > 0 and not proof)))
+        return int(
+            self.read > 0
+            and self.landed == 0
+            and (left > 0 or (self.reader.skipped > 0 and not proof))
+        )
 
 
 def mint_batch(now: datetime | None = None) -> str:
@@ -225,7 +248,7 @@ class Writer:
         """The texts of the lines under `## About me (unconfirmed)` in inbox.md (`_propose` writes
         `- <section>: <text> (proposed DAY, me/page)`)."""
         p, on, out = self.vault.root / "inbox.md", False, []
-        for ln in (p.read_text("utf-8", errors="replace").splitlines() if p.is_file() else []):
+        for ln in p.read_text("utf-8", errors="replace").splitlines() if p.is_file() else []:
             if ln.startswith("#"):
                 on = ln.strip() == UNCONFIRMED
             elif on and ln.startswith("- ") and ": " in ln:
@@ -238,8 +261,12 @@ class Writer:
         prefix = f"import:{self.tool}:"
         for e in events:
             c = (e.get("payload") or {}).get("change") if e.get("kind") == "change" else None
-            if isinstance(c, dict) and isinstance(c.get("chat"), str) and c["chat"].startswith(
-                    prefix) and isinstance(c.get("batch"), str):
+            if (
+                isinstance(c, dict)
+                and isinstance(c.get("chat"), str)
+                and c["chat"].startswith(prefix)
+                and isinstance(c.get("batch"), str)
+            ):
                 m = out.setdefault(c["chat"], {"ids": [], "claim": None, "batch": c["batch"]})
                 m["ids"].append(e["id"])
                 cl = c.get("claim")
@@ -249,8 +276,16 @@ class Writer:
     def ik(self, sid: str, sha: str) -> str:
         return f"import:{self.tool}:{sources._sha(sid)}:{sha}"
 
-    def row(self, rec: memrec.Record, sid: str, sha: str, status: str, reason: str | None = None,
-            ids: list[str] | None = None, batch: str | None = None) -> None:
+    def row(
+        self,
+        rec: memrec.Record,
+        sid: str,
+        sha: str,
+        status: str,
+        reason: str | None = None,
+        ids: list[str] | None = None,
+        batch: str | None = None,
+    ) -> None:
         if self.dry:
             return
         r: dict[str, Any] = {"source_id": sid, "sha": sha, "status": status, "kind": rec.kind}
@@ -267,8 +302,9 @@ class Writer:
         if store:
             self.row(rec, sid, sha, "skipped", reason)
 
-    def fail(self, rec, sid, sha, pos: int, err: BaseException,
-             ids: list[str] | None = None) -> None:
+    def fail(
+        self, rec, sid, sha, pos: int, err: BaseException, ids: list[str] | None = None
+    ) -> None:
         code = getattr(err, "code", None)
         why = WHY.get(code) or ("could not be written" if code else type(err).__name__)
         self.res.failed.append((pos, why))
@@ -279,14 +315,15 @@ class Writer:
     def take(self, rec: memrec.Record, pos: int) -> None:
         res = self.res
         res.read += 1
-        sid = sources.scrub(rec.source_id)[:memrec.MAX_FIELD]
+        sid = sources.scrub(rec.source_id)[: memrec.MAX_FIELD]
         sha, body = self.digest(rec)
         sid = sid or f"text-{sha}"
         if rec.status == "deleted":
             return self.skip(rec, sid, sha, f"deleted in {self.label}")
         if rec.kind in ("person", "link"):
-            return self.skip(rec, sid, sha, f"a {rec.kind} record (not imported into a "
-                             "personal vault)")
+            return self.skip(
+                rec, sid, sha, f"a {rec.kind} record (not imported into a personal vault)"
+            )
         row = self.ledger.get(sid, sha)
         if row and row.get("status") == "landed":
             res.already += 1
@@ -328,11 +365,23 @@ class Writer:
             return self.skip(rec, sid, sha, sources.FORGOTTEN)
         page = {"preference": "preferences", "goal": "goals"}.get(rec.kind_hint, "profile")
         past = rec.status == "past"
-        c = _Claim(ik, sid, sha, pos, page, fact,
-                   rec.status == "held" or rec.inference or rec.tier_hint == "private",
-                   _day(rec.valid_from, rec.source_time) if rec.time_source == "world"
-                   else _day(rec.source_time, rec.valid_from) if rec.time_source == "created"
-                   else None, past, _day(rec.valid_to) if past else None, changed)
+        c = _Claim(
+            ik,
+            sid,
+            sha,
+            pos,
+            page,
+            fact,
+            rec.status == "held" or rec.inference or rec.tier_hint == "private",
+            _day(rec.valid_from, rec.source_time)
+            if rec.time_source == "world"
+            else _day(rec.source_time, rec.valid_from)
+            if rec.time_source == "created"
+            else None,
+            past,
+            _day(rec.valid_to) if past else None,
+            changed,
+        )
         if (mark := self.marks.get(ik)) is not None:  # landed before its row was written
             self.res.already += 1
             if not self.dry:
@@ -368,9 +417,12 @@ class Writer:
         by_ik = {c.ik: c for c in todo}
         try:
             _, sid = fact_harvest._save(
-                self.vault, [(c.ik, c.page, c.fact, c.held) for c in todo],
-                producer=f"import:{self.tool}", stamp={"batch": self.batch},
-                since={c.ik: c.since for c in todo if c.since and not c.held})
+                self.vault,
+                [(c.ik, c.page, c.fact, c.held) for c in todo],
+                producer=f"import:{self.tool}",
+                stamp={"batch": self.batch},
+                since={c.ik: c.since for c in todo if c.since and not c.held},
+            )
         except (VaultError, OSError) as e:
             for c in todo:
                 self.fail(self.recs[c.ik], c.sid, c.sha, c.pos, e)
@@ -398,8 +450,10 @@ class Writer:
             if e.get("session") == session and isinstance(c, dict) and c.get("chat") in by_ik:
                 ids, claim = out.get(c["chat"], ([], None))
                 cl = c.get("claim")
-                out[c["chat"]] = ([*ids, e["id"]],
-                                  (cl[0] if isinstance(cl, list) and cl else cl) or claim)
+                out[c["chat"]] = (
+                    [*ids, e["id"]],
+                    (cl[0] if isinstance(cl, list) and cl else cl) or claim,
+                )
         return out
 
     def finish_past(self, rec, c: _Claim, claim: str | None) -> None:
@@ -411,8 +465,9 @@ class Writer:
         until = c.until
 
         def move(text: str) -> str:
-            if not any(r["id"] == claim and r["status"] == "live"
-                       for r in claims.parse(c.page, text)):
+            if not any(
+                r["id"] == claim and r["status"] == "live" for r in claims.parse(c.page, text)
+            ):
                 return text
             return claims.move_to_past(text, c.page, claim, self.today, until=until)[0]
 
@@ -423,8 +478,9 @@ class Writer:
 
     def page(self, rec, pos, sid, sha, text, changed) -> None:
         ik, play = self.ik(sid, sha), rec.kind == "playbook"
-        title = " ".join(sources.scrub(rec.title).split())[:120] or _one_line(text)[:60] \
-            or "Untitled"
+        title = (
+            " ".join(sources.scrub(rec.title).split())[:120] or _one_line(text)[:60] or "Untitled"
+        )
         origin = f"{self.tool}://{sid}"
         left = _forgotten(self.tomb, title, text, origin)
         if left is None or left != text or not text.strip():
@@ -454,23 +510,39 @@ class Writer:
         date = _day(rec.valid_from, rec.source_time) or self.today
         summary = _one_line(text)[:SUMMARY_CHARS]
         if play:
-            body = (f"# {title}\n\n## Steps\n{_demote(text)}\n\n## Pitfalls\n\n## Done when\n")
-            self.vault.create_note("note", pid, {"title": title, "kind": "note",
-                                                 "tags": [PLAYBOOK_TAG, *tags][:21],
-                                                 "summary": summary}, body)
+            body = f"# {title}\n\n## Steps\n{_demote(text)}\n\n## Pitfalls\n\n## Done when\n"
+            self.vault.create_note(
+                "note",
+                pid,
+                {
+                    "title": title,
+                    "kind": "note",
+                    "tags": [PLAYBOOK_TAG, *tags][:21],
+                    "summary": summary,
+                },
+                body,
+            )
         else:
             fields: dict[str, Any] = {
-                "title": title, "kind": "resource", "resource_type": "other",
-                "status": "reference", "covers": [], "related": [], "date": date,
-                "summary": summary}
+                "title": title,
+                "kind": "resource",
+                "resource_type": "other",
+                "status": "reference",
+                "covers": [],
+                "related": [],
+                "date": date,
+                "summary": summary,
+            }
             if tags:
                 fields["tags"] = tags
             if rec.tier_hint == "private" or rec.status == "held":
                 fields["private"] = True
-            head = f"Source: {self.label} · Date: {date} · From: {sources.scrub(origin)} · " \
-                   f"sha: {sha}"
-            self.vault.create_note("resource", pid, fields, f"# {title}\n\n{head}\n\n{text}\n",
-                                   cap=False)
+            head = (
+                f"Source: {self.label} · Date: {date} · From: {sources.scrub(origin)} · sha: {sha}"
+            )
+            self.vault.create_note(
+                "resource", pid, fields, f"# {title}\n\n{head}\n\n{text}\n", cap=False
+            )
             self.hashes[sha] = path
         ev = self.log_add(kind, pid, ik)
         self.res.landed += 1
@@ -487,11 +559,27 @@ class Writer:
         a retry after a crash the same event. AI origin (`origin.AI_TOOLS`), never a `tier`.
         `hash` is the page's bytes as written, so undo keeps a page edited since by hand."""
         return self.evlog.append(
-            session="import", kind="change", source="imported", key=ik,
-            fields={"payload": {"note": "added", "change": {
-                "tool": "add", "id": pid, "kind": kind, "op": "create", "target": None,
-                "producer": f"import:{self.tool}", "batch": self.batch, "chat": ik,
-                "hash": undo.file_hash(self.vault.path_for(kind, pid))}}})
+            session="import",
+            kind="change",
+            source="imported",
+            key=ik,
+            fields={
+                "payload": {
+                    "note": "added",
+                    "change": {
+                        "tool": "add",
+                        "id": pid,
+                        "kind": kind,
+                        "op": "create",
+                        "target": None,
+                        "producer": f"import:{self.tool}",
+                        "batch": self.batch,
+                        "chat": ik,
+                        "hash": undo.file_hash(self.vault.path_for(kind, pid)),
+                    },
+                }
+            },
+        )
 
     # -- chats --
 
@@ -500,8 +588,11 @@ class Writer:
             return self.skip(rec, sid, sha, "no chat label for this tool")
         # an untimed turn takes the time of the turn before it (the first a chat start or the
         # chat's first known time); the import day only when the chat has no time at all
-        last = rec.source_time or next((t.time for t in rec.turns if t.time), None) \
+        last = (
+            rec.source_time
+            or next((t.time for t in rec.turns if t.time), None)
             or f"{self.today}T00:00:00Z"
+        )
         turns = []
         for t in rec.turns:
             last = t.time or last
@@ -518,10 +609,14 @@ class Writer:
         # the app's own chat import writes the same ledger: one pass at a time, and the event id
         # is read under the same lock so a chat the app saves meanwhile is never taken for ours
         with self.vault.job_lock(chat_import.LOCK, 0, chat_import.BUSY):
-            what = chat_import.one_chat(self.vault, self.evlog, self.ctx, self.chat_ledger,
-                                        self.tool, path, turns, self.dry)
-            ev = self._chat_event(path) if not self.dry and what in (
-                "saved", "updated", "unchanged") else []
+            what = chat_import.one_chat(
+                self.vault, self.evlog, self.ctx, self.chat_ledger, self.tool, path, turns, self.dry
+            )
+            ev = (
+                self._chat_event(path)
+                if not self.dry and what in ("saved", "updated", "unchanged")
+                else []
+            )
         if what in ("saved", "updated"):
             self.res.landed += 1
             self.res.updated += changed or what == "updated"
@@ -535,9 +630,13 @@ class Writer:
         elif what in ("earlier_import", "saved_by_hand", "edited_by_you", "deleted_by_you"):
             self.res.duplicate += 1
         else:
-            why = {"forgotten": sources.FORGOTTEN, "undone": UNDONE, "empty": "no turns of yours",
-                   "off_chat": "you turned it off (//off)", "skipped_category":
-                   "its topic is set to skip"}.get(what, what.replace("_", " "))
+            why = {
+                "forgotten": sources.FORGOTTEN,
+                "undone": UNDONE,
+                "empty": "no turns of yours",
+                "off_chat": "you turned it off (//off)",
+                "skipped_category": "its topic is set to skip",
+            }.get(what, what.replace("_", " "))
             self.skip(rec, sid, sha, why, store=what != "undone")
 
     def _chat_event(self, path: Path) -> list[str]:
@@ -548,9 +647,13 @@ class Writer:
         voided = {e.get("ref") for e in evs if e.get("kind") == "void"}
         for e in reversed(evs):
             p = e.get("payload")
-            if (e.get("kind") == "log" and isinstance(p, dict) and p.get("kind") == "chat_saved"
-                    and (p.get("source"), p.get("chat_id")) == (self.tool, cid)
-                    and e.get("id") not in voided):
+            if (
+                e.get("kind") == "log"
+                and isinstance(p, dict)
+                and p.get("kind") == "chat_saved"
+                and (p.get("source"), p.get("chat_id")) == (self.tool, cid)
+                and e.get("id") not in voided
+            ):
                 return [e["id"]]
         return []
 
@@ -560,15 +663,25 @@ def _demote(text: str) -> str:
     return re.sub(r"^#{1,6} ", "### ", text, flags=re.M)
 
 
-def run(vault: Vault, tool: str, path: Path | str | None = None, *, yes: bool = False,
-        settings=None, now: datetime | None = None, records=None,
-        report: memrec.Report | None = None) -> Result:
+def run(
+    vault: Vault,
+    tool: str,
+    path: Path | str | None = None,
+    *,
+    yes: bool = False,
+    settings=None,
+    now: datetime | None = None,
+    records=None,
+    report: memrec.Report | None = None,
+) -> Result:
     """Import what adapter `tool` reads from `path` (or the `records` given, with their
     `report`). Without `yes` nothing is written. Never raises on a bad item: it is counted and
     listed in `Result.failed` with its position in the file."""
     if tool not in memrec.ADAPTERS:
-        raise VaultError("invalid_argument", f"{tool} is not a memory tool Keepfold reads: "
-                         f"{', '.join(memrec.ADAPTERS)}.")
+        raise VaultError(
+            "invalid_argument",
+            f"{tool} is not a memory tool Keepfold reads: {', '.join(memrec.ADAPTERS)}.",
+        )
     now = now or datetime.now(UTC)
     rep = report if report is not None else memrec.Report()
     if records is None:
@@ -595,17 +708,21 @@ def _go(w: Writer, records, rep: memrec.Report) -> Result:
 
 # ---- undo -------------------------------------------------------------------------------------
 
+
 def undo_batch(vault: Vault, batch: str, *, now: datetime | None = None) -> dict[str, Any]:
     """Take one import run back: its lines go outright (no `## Not me`), its pages go while
     nobody has changed them, its chats are voided and never imported again, and its ledger rows
     turn `undone`, so the same items stay out of the next run. A second undo finds nothing."""
     with vault.job_lock(LOCK, 0, BUSY):
-        found = [(tool, led, [r for r in led.rows.values() if r.get("batch") == batch])
-                 for tool, led in _ledgers(vault)]
+        found = [
+            (tool, led, [r for r in led.rows.values() if r.get("batch") == batch])
+            for tool, led in _ledgers(vault)
+        ]
         found = [f for f in found if f[2]]
         if not found:
-            raise VaultError("unknown_id", f"No import batch {batch}; each import run prints its "
-                             "batch id.")
+            raise VaultError(
+                "unknown_id", f"No import batch {batch}; each import run prints its batch id."
+            )
         ids = [i for _, _, rows in found for r in rows for i in r.get("events") or ()]
         got = undo.undo_receipt(vault, ids, now=now, claims_as="drop")
         items = 0
@@ -620,19 +737,28 @@ def undo_batch(vault: Vault, batch: str, *, now: datetime | None = None) -> dict
 
 # ---- what the command prints --------------------------------------------------------------------
 
+
 def report_lines(res: Result) -> list[str]:
     """The lines `keepfold import` prints."""
     from keepfold import importers
 
     label = chat_import.LABELS.get(res.tool, res.tool)
-    r = {"read": res.read, "imported": res.landed, "private": 0,
-         "duplicate": res.duplicate + res.already, "updated": res.updated,
-         "reasons": {**res.skipped, **({"not read": res.reader.skipped} if res.reader.skipped
-                                       else {})}}
+    r = {
+        "read": res.read,
+        "imported": res.landed,
+        "private": 0,
+        "duplicate": res.duplicate + res.already,
+        "updated": res.updated,
+        "reasons": {
+            **res.skipped,
+            **({"not read": res.reader.skipped} if res.reader.skipped else {}),
+        },
+    }
     head = importers.report_line(label, r)
     out = [head + (" (dry run: nothing written; add --yes to import)" if res.dry else "")]
-    extra = [f"{n} {what}" for n, what in ((res.held, "waiting in Review"),
-                                           (res.past, "in Past")) if n]
+    extra = [
+        f"{n} {what}" for n, what in ((res.held, "waiting in Review"), (res.past, "in Past")) if n
+    ]
     if extra:
         out.append(f"Of the imported lines, {' and '.join(extra)}.")
     if res.landed == 0 and res.read and res.exit_code == 0:
@@ -642,13 +768,18 @@ def report_lines(res: Result) -> list[str]:
     if len(res.reader.skips) > MAX_LISTED:
         out.append(f"... and {res.reader.skipped - MAX_LISTED} more skipped lines.")
     if res.failed:
-        out.append(f"Warning: {len(res.failed)} item{'s' * (len(res.failed) != 1)} failed (run "
-                   "again to retry them): " + ", ".join(
-                       f"#{n} {why}" for n, why in res.failed[:MAX_LISTED]) + ".")
+        out.append(
+            f"Warning: {len(res.failed)} item{'s' * (len(res.failed) != 1)} failed (run "
+            "again to retry them): "
+            + ", ".join(f"#{n} {why}" for n, why in res.failed[:MAX_LISTED])
+            + "."
+        )
     if res.reader.truncated:
-        out.append("Warning: truncated: the export is over one of Keepfold's read limits (its "
-                   "size, or how many files or rows it has), so part of it, or all of it, was "
-                   "not read.")
+        out.append(
+            "Warning: truncated: the export is over one of Keepfold's read limits (its "
+            "size, or how many files or rows it has), so part of it, or all of it, was "
+            "not read."
+        )
     if not res.dry and res.landed:
         out.append(f"Batch {res.batch}: undo it with `keepfold import undo {res.batch}`.")
     return out

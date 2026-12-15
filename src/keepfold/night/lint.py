@@ -35,8 +35,12 @@ def run(app, until: float) -> Counter:
     vault = Vault(app.root)
     notes = list(read_notes(vault))  # one walk of the pages for both
     findings, _ = lint.lint_report(vault, notes=notes)
-    revisit = [{"kind": "revisit", "id": i} for i, _ in
-               lint.worth_a_look(vault, local_day(datetime.now(UTC)), limit=REVISIT, notes=notes)]
+    revisit = [
+        {"kind": "revisit", "id": i}
+        for i, _ in lint.worth_a_look(
+            vault, local_day(datetime.now(UTC)), limit=REVISIT, notes=notes
+        )
+    ]
     led = ledger.Ledger(vault)
     try:
         new = {ledger.key(f"{f['kind']}:{f['id']}"): f["kind"] for f in findings + revisit}

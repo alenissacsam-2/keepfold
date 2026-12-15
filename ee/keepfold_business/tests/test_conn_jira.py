@@ -44,15 +44,20 @@ from keepfold.vault import VaultError
 FIX = Path(__file__).parent / "fixtures" / "jira"
 CID, CLOUD, ORG = "jr", "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "org-0001"
 CLIENT, SECRET_V, ORG_KEY = "client-abc123", "s3cr3t-value-xyz-987", "org-key-ABCDEF-55"
-BLOB = json.dumps({"client_id": CLIENT, "client_secret": SECRET_V,
-                   "org_api_key": ORG_KEY}).encode()
+BLOB = json.dumps({"client_id": CLIENT, "client_secret": SECRET_V, "org_api_key": ORG_KEY}).encode()
 CFG = {"cloud_id": CLOUD, "org_id": ORG, "site": "acme.atlassian.net"}
 LEAK = "leaky-upstream-text-123"
 T0 = "2026-12-08T12:00:00Z"  # 17:30 in the account's zone
 ZONE = timezone(timedelta(hours=5, minutes=30))
 ALICE, BOB, CAROL, DAVE, ERIN, FAY, GUS = (
-    "712020:alice0001", "712020:bob00002", "5b10ac8d82e05b22cc7d4ef5", "712020:dave0004",
-    "712020:erin0005", "712020:fay00006", "712020:gus00007")
+    "712020:alice0001",
+    "712020:bob00002",
+    "5b10ac8d82e05b22cc7d4ef5",
+    "712020:dave0004",
+    "712020:erin0005",
+    "712020:fay00006",
+    "712020:gus00007",
+)
 GDEV, GOPS = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
 
 
@@ -64,10 +69,30 @@ def g(gid: str) -> str:
     return conn.principal(CID, "g", gid)
 
 
-U = {n: u(a) for n, a in (("alice", ALICE), ("bob", BOB), ("carol", CAROL), ("dave", DAVE),
-                          ("erin", ERIN), ("fay", FAY), ("gus", GUS))}
-WORDS = ("pipelinecanary", "outagecanary", "payrollcanary", "budgetcanary", "anyonecanary",
-         "mysterycanary", "teamcanary", "publiccomment", "secretcomment", "internalcomment")
+U = {
+    n: u(a)
+    for n, a in (
+        ("alice", ALICE),
+        ("bob", BOB),
+        ("carol", CAROL),
+        ("dave", DAVE),
+        ("erin", ERIN),
+        ("fay", FAY),
+        ("gus", GUS),
+    )
+}
+WORDS = (
+    "pipelinecanary",
+    "outagecanary",
+    "payrollcanary",
+    "budgetcanary",
+    "anyonecanary",
+    "mysterycanary",
+    "teamcanary",
+    "publiccomment",
+    "secretcomment",
+    "internalcomment",
+)
 I = {n: f"issue:{n}" for n in range(301, 308)}  # noqa: E741
 ENG_READERS = {g(GDEV), u(DAVE), u(ERIN), g(GOPS), u(FAY)}  # every BROWSE_PROJECTS row that grants
 
@@ -106,8 +131,18 @@ class FakeJira:
     def paths(self, part: str = "") -> list[str]:
         return [p for _, _, p, *_ in self.calls if part in p]
 
-    def __call__(self, url, *, hosts, method="GET", headers=None, body=None, max_bytes=0,
-                 zero_egress=True, private=None):
+    def __call__(
+        self,
+        url,
+        *,
+        hosts,
+        method="GET",
+        headers=None,
+        body=None,
+        max_bytes=0,
+        zero_egress=True,
+        private=None,
+    ):
         u_ = urlsplit(url)
         assert u_.scheme == "https" and u_.hostname in hosts, url
         assert method in ("GET", "POST")
@@ -116,8 +151,11 @@ class FakeJira:
         self.calls.append((method, u_.hostname, path, q, hdr))
         for part, st in self.status.items():
             if part in path:
-                return st, ({"retry-after": "120"} if st == 429 else {}), (
-                    f'{{"message": "upstream said {LEAK} {SECRET_V}"}}'.encode())
+                return (
+                    st,
+                    ({"retry-after": "120"} if st == 429 else {}),
+                    (f'{{"message": "upstream said {LEAK} {SECRET_V}"}}'.encode()),
+                )
         if u_.hostname == "auth.atlassian.com":
             self.token_n += 1
             tok = f"jr-token-{self.token_n}-0123456789abcdef"
@@ -132,7 +170,7 @@ class FakeJira:
             return 401, {}, b"{}"
         root = f"/ex/jira/{CLOUD}"
         assert path.startswith(root), path
-        return self.route(method, path[len(root):], q, json.loads(body) if body else None)
+        return self.route(method, path[len(root) :], q, json.loads(body) if body else None)
 
     @staticmethod
     def ok(d):
@@ -140,17 +178,23 @@ class FakeJira:
 
     def page(self, rows, q, key="values"):
         start, n = int(q.get("startAt", 0)), min(int(q.get("maxResults", 50)), self.list_cap)
-        chunk = rows[start:start + n]
-        return self.ok({key: chunk, "startAt": start, "maxResults": n,
-                        "isLast": start + n >= len(rows)})
+        chunk = rows[start : start + n]
+        return self.ok(
+            {key: chunk, "startAt": start, "maxResults": n, "isLast": start + n >= len(rows)}
+        )
 
     def render(self, i, want):
         proj = self.projects[i["project"]]
         cs = i["comments"]
-        shown = cs[:self.embed_cap] if self.embed_cap else cs
-        full = {"summary": i["summary"], "description": i["description"], "updated": i["updated"],
-                "project": {"id": i["project"], "key": proj["key"]}, "reporter": i.get("reporter"),
-                "comment": {"comments": shown, "total": len(cs), "startAt": 0}}
+        shown = cs[: self.embed_cap] if self.embed_cap else cs
+        full = {
+            "summary": i["summary"],
+            "description": i["description"],
+            "updated": i["updated"],
+            "project": {"id": i["project"], "key": proj["key"]},
+            "reporter": i.get("reporter"),
+            "comment": {"comments": shown, "total": len(cs), "startAt": 0},
+        }
         if not i.get("nosecurity"):
             full["security"] = i["security"]
         return {"id": i["id"], "key": i["key"], "fields": {k: full[k] for k in want if k in full}}
@@ -178,7 +222,7 @@ class FakeJira:
             return 400, {}, b'{"errorMessages": ["bad token"]}'
         off = int(tok[1:]) if tok else 0
         n = min(b["maxResults"], self.page_cap)
-        out = {"issues": [self.render(i, want) for i in rows[off:off + n]]}
+        out = {"issues": [self.render(i, want) for i in rows[off : off + n]]}
         if off + n < len(rows):
             out["nextPageToken"] = f"p{off + n}"
         else:
@@ -193,9 +237,11 @@ class FakeJira:
         assert method == "GET", p
         if p == "/rest/api/3/project/search":
             assert q.get("status") == "live"
-            rows = [{"id": k, "key": v["key"],
-                     "lead": {"accountId": v["lead"]} if v["lead"] else None}
-                    for k, v in self.projects.items() if v["listed"]]
+            rows = [
+                {"id": k, "key": v["key"], "lead": {"accountId": v["lead"]} if v["lead"] else None}
+                for k, v in self.projects.items()
+                if v["listed"]
+            ]
             return self.page(rows, q)
         if m := re.fullmatch(r"/rest/api/3/project/(\d+)/permissionscheme", p):
             pr = self.projects.get(m[1])
@@ -205,8 +251,9 @@ class FakeJira:
             got = self.schemes.get(m[1])
             if got is None:
                 return no
-            return self.ok({"permissions": [{"id": 1, **x} for x in got]
-                            if isinstance(got, list) else got})
+            return self.ok(
+                {"permissions": [{"id": 1, **x} for x in got] if isinstance(got, list) else got}
+            )
         if m := re.fullmatch(r"/rest/api/3/project/(\d+)/role/(\d+)", p):
             actors = self.roles.get(m[1], {}).get(m[2])
             return no if actors is None else self.ok({"id": int(m[2]), "actors": actors})
@@ -217,8 +264,9 @@ class FakeJira:
             gr = self.groups.get(q["groupId"])
             if gr is None:
                 return no
-            rows = [{"accountId": a, "accountType": "atlassian", "active": True}
-                    for a in gr["members"]]
+            rows = [
+                {"accountId": a, "accountType": "atlassian", "active": True} for a in gr["members"]
+            ]
             return self.page(rows, q)
         if m := re.fullmatch(r"/rest/api/3/issue/(\d+)/comment", p):
             i = self.issues.get(m[1])
@@ -226,7 +274,7 @@ class FakeJira:
                 return no
             cs = i["comments"]
             start, n = int(q.get("startAt", 0)), int(q.get("maxResults", 50))
-            return self.ok({"comments": cs[start:start + n], "total": len(cs), "startAt": start})
+            return self.ok({"comments": cs[start : start + n], "total": len(cs), "startAt": start})
         if m := re.fullmatch(r"/rest/api/3/issue/(\d+)", p):
             i = self.issues.get(m[1])
             return self.ok(self.render(i, q["fields"].split(","))) if i else no
@@ -234,8 +282,12 @@ class FakeJira:
 
 
 def http_for(fake: FakeJira, clock=None) -> conn_sync._Http:
-    run = SimpleNamespace(clock=clock or conn_kit.Clock(T0), check=lambda: None, requests=0,
-                          s=SimpleNamespace(max_requests=600))
+    run = SimpleNamespace(
+        clock=clock or conn_kit.Clock(T0),
+        check=lambda: None,
+        requests=0,
+        s=SimpleNamespace(max_requests=600),
+    )
     fake.now = run.clock  # the fake reads a relative bound against the same clock
     return conn_sync._Http(run, ("api.atlassian.com", "auth.atlassian.com"), fake, True, None)
 
@@ -263,9 +315,11 @@ def _clean(monkeypatch):
 
     def sleep(*a):  # a connector or the job never sleeps
         import sys
+
         if sys._getframe(1).f_globals["__name__"].startswith("keepfold_business.conn"):
             raise AssertionError("sleep")
         real(*a)
+
     monkeypatch.setattr(time, "sleep", sleep)
     creds = conn_kit.use_fake_creds()
     yield creds
@@ -302,20 +356,36 @@ def round_(c, http, cursor=None, calls=40):
 
 # ---- config --------------------------------------------------------------------------------------
 
+
 def test_config_defaults_and_cleaning():
     got = conn.check_config("jira", {**CFG, "site": "Acme.Atlassian.net", "in_prime": True})
-    assert got == {"cloud_id": CLOUD, "org_id": ORG, "site": "acme.atlassian.net",
-                   "reconcile_every_minutes": 60, "in_prime": True}
+    assert got == {
+        "cloud_id": CLOUD,
+        "org_id": ORG,
+        "site": "acme.atlassian.net",
+        "reconcile_every_minutes": 60,
+        "in_prime": True,
+    }
     assert conn.check_config("jira", {"cloud_id": CLOUD, "reconcile_every_minutes": 120}) == {
-        "cloud_id": CLOUD, "reconcile_every_minutes": 120}
+        "cloud_id": CLOUD,
+        "reconcile_every_minutes": 120,
+    }
 
 
-@pytest.mark.parametrize("bad", [
-    {}, {"cloud_id": "nope"}, {"cloud_id": CLOUD, "typo": 1}, {"cloud_id": CLOUD, "max_pages": 5},
-    {"cloud_id": CLOUD, "org_id": ""}, {"cloud_id": CLOUD, "site": "evil.example"},
-    {"cloud_id": CLOUD, "site": "a.atlassian.net/x"},
-    {"cloud_id": CLOUD, "reconcile_every_minutes": 30},
-    {"cloud_id": CLOUD, "acl_every_minutes": 60}])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {},
+        {"cloud_id": "nope"},
+        {"cloud_id": CLOUD, "typo": 1},
+        {"cloud_id": CLOUD, "max_pages": 5},
+        {"cloud_id": CLOUD, "org_id": ""},
+        {"cloud_id": CLOUD, "site": "evil.example"},
+        {"cloud_id": CLOUD, "site": "a.atlassian.net/x"},
+        {"cloud_id": CLOUD, "reconcile_every_minutes": 30},
+        {"cloud_id": CLOUD, "acl_every_minutes": 60},
+    ],
+)
 def test_config_refuses_typos_zero_and_out_of_range(bad):
     with pytest.raises(ValueError):
         conn.check_config("jira", bad)
@@ -330,13 +400,17 @@ def test_the_kind_is_registered_hourly_and_names_the_atlassian_hosts(jr):
     assert any("jira" in row.dest and "api.atlassian.com" in row.dest for row in egress.REGISTRY)
 
 
-@pytest.mark.xfail(strict=True, reason="conn_atlassian.Atlassian has no POST call: the JQL search "
-                                       "needs one, so conn_jira carries its own `_post`")
+@pytest.mark.xfail(
+    strict=True,
+    reason="conn_atlassian.Atlassian has no POST call: the JQL search "
+    "needs one, so conn_jira carries its own `_post`",
+)
 def test_the_helper_offers_a_post_call():
     assert hasattr(Atlassian, "post")
 
 
 # ---- scopes --------------------------------------------------------------------------------------
+
 
 def test_scopes_are_the_live_projects_the_account_can_browse_and_never_public(jr):
     c, fake, h, _ = jr
@@ -346,6 +420,7 @@ def test_scopes_are_the_live_projects_the_account_can_browse_and_never_public(jr
 
 
 # ---- who may read --------------------------------------------------------------------------------
+
 
 def test_each_browse_holder_row_maps_as_the_plan_says_and_nothing_else_grants(jr):
     c, fake, h, _ = jr
@@ -357,10 +432,16 @@ def test_each_browse_holder_row_maps_as_the_plan_says_and_nothing_else_grants(jr
     # anyone, applicationRole, reporter, assignee, custom fields, an unknown type, other
     # permissions, a group whose two ids disagree, a dotted account id, a role actor of an
     # unknown type, and a dotted actor: nobody
-    assert not {u(GUS), g("33333333-3333-4333-8333-333333333333"),
-                g("44444444-4444-4444-8444-444444444444"),
-                g("55555555-5555-4555-8555-555555555555"),
-                "*"} & a.readers
+    assert (
+        not {
+            u(GUS),
+            g("33333333-3333-4333-8333-333333333333"),
+            g("44444444-4444-4444-8444-444444444444"),
+            g("55555555-5555-4555-8555-555555555555"),
+            "*",
+        }
+        & a.readers
+    )
     assert len(a.readers) == 5
     assert fake.paths("/role/10100") and not fake.paths("/role/10101")
 
@@ -377,8 +458,12 @@ def test_an_unchanged_acl_is_unchanged_and_a_new_one_has_a_new_digest(jr):
     a = c.acl(h, "project:10001", None)
     with pytest.raises(conn.Unchanged):
         c.acl(h, "project:10001", a.etag)
-    fake.schemes["20001"].append({"permission": "BROWSE_PROJECTS", "holder": {
-        "type": "user", "value": ALICE, "user": {"accountId": ALICE}}})
+    fake.schemes["20001"].append(
+        {
+            "permission": "BROWSE_PROJECTS",
+            "holder": {"type": "user", "value": ALICE, "user": {"accountId": ALICE}},
+        }
+    )
     b = c.acl(h, "project:10001", a.etag)
     assert b.readers == {g(GOPS), u(ALICE)} and b.etag != a.etag
 
@@ -415,22 +500,29 @@ def test_an_incomplete_or_odd_answer_never_writes_an_acl(jr):
 def test_the_group_closure_is_the_helpers_flat_membership(jr):
     c, _, h, _ = jr
     pairs = set(c.members(h))
-    assert pairs == {(GDEV, account_ext(ALICE)), (GDEV, account_ext(BOB)),
-                     (GOPS, account_ext(CAROL))}
+    assert pairs == {
+        (GDEV, account_ext(ALICE)),
+        (GDEV, account_ext(BOB)),
+        (GOPS, account_ext(CAROL)),
+    }
 
 
 def test_identities_are_the_active_managed_accounts_and_none_without_the_org_key(fake, clock):
     c, h = started(fake, clock)
-    assert sorted(c.identities(h)) == sorted([
-        (account_ext(ALICE), "email", "alice@acme.example"),
-        (account_ext(BOB), "email", "bob@acme.example"),
-        (account_ext(CAROL), "email", "carol@acme.example")])  # Dave is inactive
+    assert sorted(c.identities(h)) == sorted(
+        [
+            (account_ext(ALICE), "email", "alice@acme.example"),
+            (account_ext(BOB), "email", "bob@acme.example"),
+            (account_ext(CAROL), "email", "carol@acme.example"),
+        ]
+    )  # Dave is inactive
     c2, h2 = Jira(cfg()), http_for(fake, clock)
     h2.auth = c2.auth(json.dumps({"client_id": CLIENT, "client_secret": SECRET_V}).encode(), h2)
     assert c2.identities(h2) == []
 
 
 # ---- changes and text ----------------------------------------------------------------------------
+
 
 def test_the_first_round_lists_the_mirrorable_issues_and_deletes_the_secured_ones(jr):
     c, fake, h, _ = jr
@@ -547,7 +639,12 @@ def test_a_page_token_jira_refuses_restarts_the_round(jr):
     fake.bad_tokens = False
     rest, _, _ = round_(c, h, cursor)
     assert len(rest) == 7 and {ch.key for ch in rest if not ch.deleted} == {
-        I[301], I[302], I[304], I[305], I[307]}
+        I[301],
+        I[302],
+        I[304],
+        I[305],
+        I[307],
+    }
     fake.status["/search/jql"] = 400  # with no token to blame, a 400 is an error
     with pytest.raises(Denied):
         c.changes(h, None, 50)
@@ -575,8 +672,12 @@ def test_a_bad_cursor_starts_over_and_a_bad_answer_raises(jr):
 def test_text_is_summary_description_and_only_the_comments_everyone_with_browse_may_see(jr):
     c, fake, h, _ = jr
     it = c.text(h, I[301])
-    assert (it.key, it.scope, it.kind, it.title) == (I[301], "project:10000", "issue",
-                                                     "Pipeline broken")
+    assert (it.key, it.scope, it.kind, it.title) == (
+        I[301],
+        "project:10000",
+        "issue",
+        "Pipeline broken",
+    )
     assert "pipelinecanary" in it.body and "@Fay" in it.body and "first item" in it.body
     assert "publiccomment" in it.body
     assert "secretcomment" not in it.body and "internalcomment" not in it.body
@@ -604,7 +705,8 @@ def test_text_of_a_missing_secured_or_odd_issue(jr):
 def test_the_last_fifty_comments_are_fetched_when_the_embedded_list_is_a_cut(jr):
     c, fake, h, _ = jr
     fake.issues["302"]["comments"] = [
-        {"id": str(n), "created": stamp_of("16:00"), "body": f"remark{n}end"} for n in range(60)]
+        {"id": str(n), "created": stamp_of("16:00"), "body": f"remark{n}end"} for n in range(60)
+    ]
     fake.embed_cap = 5
     it = c.text(h, I[302])
     assert "remark59end" in it.body and "remark10end" in it.body and "remark9end" not in it.body
@@ -616,14 +718,23 @@ def test_the_last_fifty_comments_are_fetched_when_the_embedded_list_is_a_cut(jr)
 
 
 def test_adf_text_reads_text_runs_and_is_bounded():
-    doc = {"type": "doc", "content": [
-        {"type": "paragraph", "content": [{"type": "text", "text": "a"}, {"type": "hardBreak"},
-                                          {"type": "text", "text": "b",
-                                           "marks": [{"type": "link"}]},
-                                          {"type": "emoji", "attrs": {"text": ":)"}},
-                                          {"type": "inlineCard", "attrs": {"url": "https://x.example"}}]},
-        {"type": "mediaSingle", "content": [{"type": "media", "attrs": {"id": "f"}}]},
-        {"type": "paragraph", "content": [{"type": "text", "text": "c"}]}]}
+    doc = {
+        "type": "doc",
+        "content": [
+            {
+                "type": "paragraph",
+                "content": [
+                    {"type": "text", "text": "a"},
+                    {"type": "hardBreak"},
+                    {"type": "text", "text": "b", "marks": [{"type": "link"}]},
+                    {"type": "emoji", "attrs": {"text": ":)"}},
+                    {"type": "inlineCard", "attrs": {"url": "https://x.example"}},
+                ],
+            },
+            {"type": "mediaSingle", "content": [{"type": "media", "attrs": {"id": "f"}}]},
+            {"type": "paragraph", "content": [{"type": "text", "text": "c"}]},
+        ],
+    }
     assert adf_text(doc) == "a\nb:)\nc"
     assert adf_text("plain string") == "plain string"
     assert adf_text(None) == adf_text(5) == adf_text({"type": "doc"}) == ""
@@ -631,11 +742,14 @@ def test_adf_text_reads_text_runs_and_is_bounded():
     for _ in range(200):
         deep = {"type": "bulletList", "content": [deep]}
     assert adf_text(deep) == ""  # deeper than the bound: dropped, not a crash
-    assert len(adf_text({"type": "doc", "content": [
-        {"type": "text", "text": "x" * 2_000_000}]})) <= conn_jira.ADF_MAX
+    assert (
+        len(adf_text({"type": "doc", "content": [{"type": "text", "text": "x" * 2_000_000}]}))
+        <= conn_jira.ADF_MAX
+    )
 
 
 # ---- the reconcile listing -----------------------------------------------------------------------
+
 
 def test_keys_list_one_project_and_leave_secured_and_unknown_issues_out(jr):
     c, fake, h, _ = jr
@@ -657,6 +771,7 @@ def test_a_listing_that_does_not_finish_raises(jr):
     def flaky(b):
         calls.append(1)
         return fake.ok({"issues": [], "nextPageToken": "x"}) if len(calls) > 2 else orig(b)
+
     fake.search = flaky
     with pytest.raises(SyncError) as e:
         c.keys(h, "project:10000")
@@ -668,6 +783,7 @@ def test_a_listing_that_does_not_finish_raises(jr):
 
 
 # ---- auth and errors -----------------------------------------------------------------------------
+
 
 def test_a_refused_call_drops_the_token_so_the_next_turn_buys_another(jr):
     c, fake, h, clock = jr
@@ -696,12 +812,15 @@ def test_ids_in_paths_never_escape_and_the_search_goes_through_one_post(jr):
     assert c.text(h, I[301]) and c.keys(h, "project:10001")
     posts = [(m, p) for m, _, p, *_ in fake.calls if m == "POST" and "/ex/" in p]
     assert posts and all(p.endswith("/rest/api/3/search/jql") for _, p in posts)
-    assert all(hd.get("authorization", "").startswith("Bearer jr-token-")
-               for m, host, p, q, hd in fake.calls if host == "api.atlassian.com"
-               and not p.startswith("/admin/"))
+    assert all(
+        hd.get("authorization", "").startswith("Bearer jr-token-")
+        for m, host, p, q, hd in fake.calls
+        if host == "api.atlassian.com" and not p.startswith("/admin/")
+    )
 
 
 # ---- end to end through the sync job -------------------------------------------------------------
+
 
 class World:
     """`conn_sync.sync_all` with the fake Jira as `fetch`, a fake clock and a fake credential."""
@@ -711,13 +830,15 @@ class World:
         self.fake = fake or FakeJira()
         self.fake.now = self.clock
         self.team = store or Store(root)
-        self.team.connectors_add(CID, "jira", conn.check_config("jira", {**CFG, **(cfg_ or {})}),
-                                 ["*"], "t")
+        self.team.connectors_add(
+            CID, "jira", conn.check_config("jira", {**CFG, **(cfg_ or {})}), ["*"], "t"
+        )
         credstore.put(conn.cred_name(CID), BLOB)
 
     def sync(self):
-        return conn_sync.sync_all(self.root, clock=self.clock, rng=lambda: 1.0,
-                                  fetch=self.fake).get(CID)
+        return conn_sync.sync_all(
+            self.root, clock=self.clock, rng=lambda: 1.0, fetch=self.fake
+        ).get(CID)
 
     def reader(self):
         return ConnStore.reader(self.root, CID, "jira", self.clock)
@@ -726,17 +847,25 @@ class World:
         s = self.reader()
         try:
             mine = {U[who]} if who in U else set()
-            return {s.key_of(h["iid"]) for w in WORDS
-                    for h in s.search(mine, w, stale_after=timedelta(hours=1), limit=200)}
+            return {
+                s.key_of(h["iid"])
+                for w in WORDS
+                for h in s.search(mine, w, stale_after=timedelta(hours=1), limit=200)
+            }
         finally:
             s.close()
 
     def readers_of(self, scope):
         s = self.reader()
         try:
-            return {r[0] for r in s._q(
-                "SELECT r.principal FROM readers r JOIN scopes s ON s.acl = r.acl "
-                "WHERE s.ext = ?", (scope,))}
+            return {
+                r[0]
+                for r in s._q(
+                    "SELECT r.principal FROM readers r JOIN scopes s ON s.acl = r.acl "
+                    "WHERE s.ext = ?",
+                    (scope,),
+                )
+            }
         finally:
             s.close()
 
@@ -750,16 +879,18 @@ class World:
     def scope_of(self, key):
         s = self.reader()
         try:
-            return s._q("SELECT s.ext FROM items i JOIN scopes s ON s.sid = i.scope "
-                        "WHERE i.ext = ?", (key,))[0][0]
+            return s._q(
+                "SELECT s.ext FROM items i JOIN scopes s ON s.sid = i.scope WHERE i.ext = ?", (key,)
+            )[0][0]
         finally:
             s.close()
 
     def reconcile(self, *scopes):
         """The reconcile pass on its own, over the stored scopes named."""
         st = ConnStore.writer(self.root, CID, "jira", self.clock)
-        run = conn_sync._Run(self.root, CID, st, conn.settings({}), self.clock, time.monotonic,
-                             20.0, set())
+        run = conn_sync._Run(
+            self.root, CID, st, conn.settings({}), self.clock, time.monotonic, 20.0, set()
+        )
         c = Jira(cfg())
         run.http = conn_sync._Http(run, c.hosts(), self.fake, True, None)
         run.http.auth = c.auth(BLOB, run.http)
@@ -832,11 +963,17 @@ def test_a_user_added_to_a_group_gains_read_at_the_same_refresh(world):
 def test_a_scheme_change_is_seen_at_the_next_acl_pass(world):
     world.sync()
     assert I[304] not in world.visible("alice")
-    world.fake.schemes["20001"].append({"permission": "BROWSE_PROJECTS", "holder": {
-        "type": "user", "value": ALICE, "user": {"accountId": ALICE}}})
-    world.fake.schemes["20000"][:] = [x for x in world.fake.schemes["20000"]
-                                      if x["holder"].get("type") != "group"
-                                      or x["holder"]["value"] != GDEV]
+    world.fake.schemes["20001"].append(
+        {
+            "permission": "BROWSE_PROJECTS",
+            "holder": {"type": "user", "value": ALICE, "user": {"accountId": ALICE}},
+        }
+    )
+    world.fake.schemes["20000"][:] = [
+        x
+        for x in world.fake.schemes["20000"]
+        if x["holder"].get("type") != "group" or x["holder"]["value"] != GDEV
+    ]
     world.clock.advance(minutes=11)
     world.sync()
     assert world.readers_of("project:10001") == {g(GOPS), u(ALICE)}
@@ -844,12 +981,14 @@ def test_a_scheme_change_is_seen_at_the_next_acl_pass(world):
 
 
 def test_an_issue_with_a_security_level_is_never_mirrored_and_one_that_gains_a_level_is_deleted(
-        world):
+    world,
+):
     world.sync()
     assert I[303] not in world.keys() and I[306] not in world.keys()
     assert I[302] in world.visible("alice")
-    world.fake.issues["302"].update(updated=stamp_of("17:36"),
-                                    security={"id": "1", "name": "Staff"})
+    world.fake.issues["302"].update(
+        updated=stamp_of("17:36"), security={"id": "1", "name": "Staff"}
+    )
     world.clock.advance(minutes=6)  # the changes pass is due (5 min), the scopes pass is not (10)
     r = world.sync()
     assert r["deleted"] == 1 and I[302] not in world.keys() and I[301] in world.keys()
@@ -922,10 +1061,17 @@ def test_a_reconcile_that_cannot_finish_deletes_nothing(world):
 
 def test_a_failing_project_fails_that_scope_only_and_its_last_acl_stands_until_stale(world):
     world.sync()
-    world.fake.schemes["20001"][0]["holder"] = {"type": "user", "value": ALICE,
-                                                "user": {"accountId": ALICE}}
-    world.fake.schemes["20000"].append({"permission": "BROWSE_PROJECTS", "holder": {
-        "type": "user", "value": GUS, "user": {"accountId": GUS}}})
+    world.fake.schemes["20001"][0]["holder"] = {
+        "type": "user",
+        "value": ALICE,
+        "user": {"accountId": ALICE},
+    }
+    world.fake.schemes["20000"].append(
+        {
+            "permission": "BROWSE_PROJECTS",
+            "holder": {"type": "user", "value": GUS, "user": {"accountId": GUS}},
+        }
+    )
     world.fake.status["/project/10001/permissionscheme"] = 500
     world.clock.advance(minutes=11)
     r = world.sync()
@@ -1007,9 +1153,14 @@ def test_no_secret_and_no_upstream_text_reaches_a_file_a_log_or_the_audit_chain(
     world.fake.status.clear()
     world.clock.advance(minutes=11)
     r2 = repr(r2) + repr(world.sync())
-    blobs = b"".join(p.read_bytes() for p in Path(world.root).rglob("*")
-                     if p.is_file() and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
-                     and "-wal" not in p.name and "-shm" not in p.name)
+    blobs = b"".join(
+        p.read_bytes()
+        for p in Path(world.root).rglob("*")
+        if p.is_file()
+        and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
+        and "-wal" not in p.name
+        and "-shm" not in p.name
+    )
     logs = caplog.text + repr(r) + repr(r2)
     for secret in (SECRET_V, ORG_KEY, LEAK, "jr-token-"):
         assert secret.encode() not in blobs and secret not in logs
@@ -1017,6 +1168,7 @@ def test_no_secret_and_no_upstream_text_reaches_a_file_a_log_or_the_audit_chain(
 
 
 # ---- the member surfaces: find and read, as paired askers ----------------------------------------
+
 
 @pytest.fixture
 def gate(team_root, team_cfg, https_app, monkeypatch):
@@ -1070,8 +1222,14 @@ def test_an_ops_issue_is_found_and_read_by_its_readers_only(gate):
 def test_what_jira_hides_is_found_by_nobody(gate):
     w, _ = gate
     for who in ("a", "b", "admin"):
-        for word in ("payrollcanary", "mysterycanary", "secretcomment", "internalcomment",
-                     "anyonecanary", "teamcanary"):
+        for word in (
+            "payrollcanary",
+            "mysterycanary",
+            "secretcomment",
+            "internalcomment",
+            "anyonecanary",
+            "teamcanary",
+        ):
             assert titles(w, who, word) == set(), (who, word)
     for who in ("a", "b"):  # both read ENG; the public comment is part of the page
         assert titles(w, who, "pipelinecanary") == {"Pipeline broken"}

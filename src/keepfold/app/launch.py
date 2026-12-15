@@ -57,6 +57,7 @@ class _Log:
 
     def write(self, s: str) -> int:
         from keepfold.secret_rules import mask
+
         with self.lock:
             if self.size > LOG_MAX:
                 self.f.close()
@@ -102,18 +103,23 @@ def _quote_applescript(s: str) -> str:
 
 def _run_alert(argv: list[str]) -> None:  # tests replace this
     from keepfold._proc import NO_WINDOW
+
     subprocess.run(argv, check=False, creationflags=NO_WINDOW)  # an argv list: no shell
 
 
 def _alert(text: str) -> None:  # tests replace this
     if sys.platform == "win32":
         import ctypes
+
         ctypes.windll.user32.MessageBoxW(None, text, "Keepfold", 0x10)  # MB_ICONERROR
         return
     argv = None
     if sys.platform == "darwin":
-        argv = ["osascript", "-e",
-                f'display alert "Keepfold" message {_quote_applescript(text)} as critical']
+        argv = [
+            "osascript",
+            "-e",
+            f'display alert "Keepfold" message {_quote_applescript(text)} as critical',
+        ]
     elif sys.platform.startswith("linux"):
         if shutil.which("zenity"):
             argv = ["zenity", "--error", "--text", text]
@@ -130,10 +136,12 @@ def _alert(text: str) -> None:  # tests replace this
 
 def main() -> None:
     from keepfold import taint
+
     taint.cap_blas()
     log = None
     hidden = "--hidden" in sys.argv[1:]
     from keepfold import migrate  # before the log: ~/.cortex moves while ~/.keepfold is missing
+
     if why := migrate.launch():
         _alert(f"Keepfold could not start yet.\n\n{why}")
         raise SystemExit(2)
@@ -143,16 +151,20 @@ def main() -> None:
         if exe and Path(sys.executable).resolve() != exe.resolve():
             # an older shortcut or Start with Windows value: the window must belong to Keepfold.exe
             from keepfold._proc import NO_WINDOW
-            subprocess.Popen([str(exe), "-m", "keepfold.app.launch", *sys.argv[1:]],
-                             creationflags=NO_WINDOW)
+
+            subprocess.Popen(
+                [str(exe), "-m", "keepfold.app.launch", *sys.argv[1:]], creationflags=NO_WINDOW
+            )
             return
         from keepfold.app import server
+
         if url := server.running_url():  # double-clicked again: the open app, not a second one
             if hidden:  # Start with Windows while it runs already
                 return
             print("Keepfold app: already running; showing it")
             if sys.platform == "win32":  # the running app may bring its window to the front
                 import ctypes
+
                 ctypes.windll.user32.AllowSetForegroundWindow(-1)  # ASFW_ANY
             if not server.show_window(url):  # the browser app has no window
                 webbrowser.open(url)
@@ -161,23 +173,30 @@ def main() -> None:
         # can start before PATH has the installer's bin folder (with `keepfold.exe`), next to the
         # keepfold-app.exe that started us in a dev install
         from keepfold import update
+
         d = update.install_dir()
         here = str(d / "bin") if d else str(Path(sys.argv[0]).resolve().parent)
         os.environ["PATH"] = here + os.pathsep + os.environ.get("PATH", "")
         if "--safe" in sys.argv[1:]:  # G08: the browser app, read-only, no tray or hotkey threads
-            server.run(taint._vault_root(), echo=lambda s: print(stamp(_KEY.sub("", s))),
-                       safe=True)
+            server.run(taint._vault_root(), echo=lambda s: print(stamp(_KEY.sub("", s))), safe=True)
             return
         from keepfold.app import desktop
+
         # the log keeps the address, never the key (?t=): the page holds it, the log may be shared
-        desktop.run(taint._vault_root(), hidden=hidden,
-                    echo=lambda s: print(stamp(_KEY.sub("", s))),
-                    smoke="--smoke" in sys.argv[1:])  # hidden: release-apps.yml's GUI check
+        desktop.run(
+            taint._vault_root(),
+            hidden=hidden,
+            echo=lambda s: print(stamp(_KEY.sub("", s))),
+            smoke="--smoke" in sys.argv[1:],
+        )  # hidden: release-apps.yml's GUI check
     except Exception:  # noqa: BLE001  (a double-click must never fail silently)
         from keepfold.secret_rules import log_exc  # here: a crash while importing still logs
+
         log_exc()
-        _alert("Keepfold could not start.\n\nWhat went wrong is written in "
-               f"{log or Path.home() / '.keepfold' / 'logs' / 'app.log'}")
+        _alert(
+            "Keepfold could not start.\n\nWhat went wrong is written in "
+            f"{log or Path.home() / '.keepfold' / 'logs' / 'app.log'}"
+        )
         raise SystemExit(1) from None
 
 
@@ -185,12 +204,15 @@ def receiver() -> None:
     """`keepfold-receiver [--vault V]`: `keepfold browse serve` (the background import) with no
     console."""
     from keepfold import taint
+
     taint.cap_blas()
     from keepfold import migrate
+
     if migrate.launch():  # an old Cortex still holds the files: the next login tries again
         raise SystemExit(2)
     _log_to("receiver.log")
     from keepfold import cli
+
     cli.app(["browse", "serve", *sys.argv[1:]], prog_name="keepfold")
 
 

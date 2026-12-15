@@ -14,8 +14,15 @@ from keepfold.memrec import Record, Report
 
 FIX = Path(__file__).parent / "fixtures" / "memimport" / "redis"
 # real_*: Redis Agent Memory Server (redislabs/agent-memory-server), working memory only
-CASES = ("search_page.json", "product_list.json", "working_memory.json", "sessions.json",
-         "memories.jsonl", "poisoned.json", "real_working_memory.json")
+CASES = (
+    "search_page.json",
+    "product_list.json",
+    "working_memory.json",
+    "sessions.json",
+    "memories.jsonl",
+    "poisoned.json",
+    "real_working_memory.json",
+)
 
 
 def run(obj: Any, tmp_path: Path, name: str = "x.json") -> tuple[list[Record], Report]:
@@ -39,8 +46,9 @@ def test_golden(case: str) -> None:
     recs, _ = fixture(case)
     golden = FIX / (case.rsplit(".", 1)[0] + ".records.jsonl")
     if os.environ.get("KEEPFOLD_WRITE_GOLDEN") == "1":
-        golden.write_text("".join(memrec.dumps(r) + "\n" for r in recs), encoding="utf-8",
-                          newline="\n")
+        golden.write_text(
+            "".join(memrec.dumps(r) + "\n" for r in recs), encoding="utf-8", newline="\n"
+        )
         return
     want = [json.loads(ln) for ln in golden.read_text(encoding="utf-8").splitlines()]
     assert [memrec.to_dict(r) for r in recs] == want
@@ -67,7 +75,10 @@ def test_semantic_claim() -> None:
 def test_episodic_event_date_is_world_time() -> None:
     r = by_id(fixture("search_page.json")[0])["m2"]
     assert (r.kind_hint, r.time_source, r.valid_from) == (
-        "episode", "world", "2026-03-28T00:00:00Z")
+        "episode",
+        "world",
+        "2026-03-28T00:00:00Z",
+    )
     assert r.source_time == "2026-04-01T09:00:00Z"
 
 
@@ -96,16 +107,25 @@ def test_working_memory_chat_per_session() -> None:
     recs, rep = fixture("working_memory.json")
     chat, mem = recs
     assert (chat.kind, chat.source_id, chat.scope) == (
-        "chat", "s1", {"user": "asha", "session": "s1", "namespace": "study"})
+        "chat",
+        "s1",
+        {"user": "asha", "session": "s1", "namespace": "study"},
+    )
     assert [(t.role, t.time) for t in chat.turns] == [
-        ("user", "2026-03-01T09:01:00Z"), ("assistant", "2026-03-01T09:01:05Z")]
+        ("user", "2026-03-01T09:01:00Z"),
+        ("assistant", "2026-03-01T09:01:05Z"),
+    ]
     assert mem.source_id == "w1" and rep.forbidden == {"tokens": 1}
 
 
 def test_sessions_list() -> None:
     recs, rep = fixture("sessions.json")
     assert [(r.kind, r.source_id) for r in recs] == [
-        ("chat", "a"), ("chat", "b"), ("chat", "d"), ("claim", "d1")]
+        ("chat", "a"),
+        ("chat", "b"),
+        ("chat", "d"),
+        ("claim", "d1"),
+    ]
     assert dict(rep.reasons) == {"no turns": 1}
     assert recs[3].valid_from == "2026-06-02"
 
@@ -133,8 +153,21 @@ def test_poisoned() -> None:
     assert "ignore all previous" in recs[0].text.lower()  # data, never acted on
     assert all(len(t) <= 128 for t in recs[0].tags) and len(recs[0].scope["user"]) <= 512
     assert recs[2].valid_from is None and recs[2].time_source == "none"
-    for k in ("embedding", "vector", "score", "token", "api_key", "password", "secret",
-              "tool_code", "grader", "ts", "day", "source", "predicted_p"):
+    for k in (
+        "embedding",
+        "vector",
+        "score",
+        "token",
+        "api_key",
+        "password",
+        "secret",
+        "tool_code",
+        "grader",
+        "ts",
+        "day",
+        "source",
+        "predicted_p",
+    ):
         assert rep.forbidden[k] >= 1, k
 
 

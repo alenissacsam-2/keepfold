@@ -13,11 +13,23 @@ from datetime import UTC, datetime
 from keepfold import people
 from keepfold.vault import Vault
 
-TAG_TIERS = {"friend": "close", "family": "close", "partner": "close",
-             "professor": "work", "recruiter": "work", "colleague": "work", "manager": "work",
-             "client": "work", "public": "public"}
-SEEN_BY = {"public": {"public", "work", "close"}, "work": {"work", "close"},
-           "close": {"close"}, "self": set()}  # page share -> audience tiers that may see it
+TAG_TIERS = {
+    "friend": "close",
+    "family": "close",
+    "partner": "close",
+    "professor": "work",
+    "recruiter": "work",
+    "colleague": "work",
+    "manager": "work",
+    "client": "work",
+    "public": "public",
+}
+SEEN_BY = {
+    "public": {"public", "work", "close"},
+    "work": {"work", "close"},
+    "close": {"close"},
+    "self": set(),
+}  # page share -> audience tiers that may see it
 KILL = ".keepfold/kill"
 
 
@@ -33,8 +45,11 @@ def tier(vault: Vault, audience: str) -> str:
 def allowed(vault: Vault, audience: str) -> set[str]:
     """Bare ids of the me/ pages (as `claims` rows name them) disclosable to `audience`."""
     t = tier(vault, audience)
-    return {n.id for n in vault.iter_notes("me")
-            if t in SEEN_BY.get(str(n.fields.get("share") or "self"), set())}
+    return {
+        n.id
+        for n in vault.iter_notes("me")
+        if t in SEEN_BY.get(str(n.fields.get("share") or "self"), set())
+    }
 
 
 def killed(vault: Vault) -> bool:
@@ -62,8 +77,14 @@ def access_rows(events, since_day: str | None = None) -> list[dict]:
             continue
         if since_day and str(e.get("day", "")) < since_day:
             continue
-        out.append({"day": e.get("day"), "ts": e.get("ts"),
-                    "client": (e.get("grader") or {}).get("client"),
-                    "access": p.get("access"), "audience": p.get("audience"),
-                    "task": p.get("task")})
+        out.append(
+            {
+                "day": e.get("day"),
+                "ts": e.get("ts"),
+                "client": (e.get("grader") or {}).get("client"),
+                "access": p.get("access"),
+                "audience": p.get("audience"),
+                "task": p.get("task"),
+            }
+        )
     return out

@@ -14,8 +14,9 @@ def load(rel):
 
 
 def test_versions_and_names_agree():
-    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))[
-        "project"]["version"]
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"][
+        "version"
+    ]
     plugin = load("plugin/.claude-plugin/plugin.json")
     market = load(".claude-plugin/marketplace.json")
     (entry,) = market["plugins"]
@@ -31,12 +32,16 @@ def test_mcp_registry_entry_matches_the_package():
     """server.json (mcp-publisher) names the PyPI release and runs `keepfold mcp`; the registry
     checks PyPI ownership by the README's mcp-name line, and caps the description at 100."""
     server = load("server.json")
-    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))[
-        "project"]["version"]
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"][
+        "version"
+    ]
     (pkg,) = server["packages"]
     assert server["version"] == pkg["version"] == version
     assert (pkg["registryType"], pkg["identifier"], pkg["transport"]) == (
-        "pypi", "keepfold", {"type": "stdio"})
+        "pypi",
+        "keepfold",
+        {"type": "stdio"},
+    )
     assert [a["value"] for a in pkg["packageArguments"]] == ["mcp"]
     # a registry install (VS Code's one-click, `uvx keepfold mcp`) has no config: without a
     # vault the server exits at start, so the client must ask for the folder
@@ -59,9 +64,18 @@ def test_plugin_runs_only_keepfold():
     for groups in hooks.values():
         for g in groups:  # the taint matcher excludes only Keepfold and no-outside-text servers
             names = re.findall(r"mcp__\(([^)]*)\)__", g.get("matcher", ""))
-            assert all(set(n.split("|")) == {"keepfold", "plugin_keepfold_keepfold",
-                                             "ccd_[^_]*", "visualize",
-                                             "scheduled-tasks", "savvy-progress"} for n in names)
+            assert all(
+                set(n.split("|"))
+                == {
+                    "keepfold",
+                    "plugin_keepfold_keepfold",
+                    "ccd_[^_]*",
+                    "visualize",
+                    "scheduled-tasks",
+                    "savvy-progress",
+                }
+                for n in names
+            )
 
 
 def test_core_wheel_and_sdist_hold_nothing_from_ee():

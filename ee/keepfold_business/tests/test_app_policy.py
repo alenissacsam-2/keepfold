@@ -28,8 +28,14 @@ class Named(Mcp):
         self.name = name
 
     def init(self):
-        out = self.post("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
-                                       "clientInfo": {"name": self.name, "version": "1"}})
+        out = self.post(
+            "initialize",
+            {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": {"name": self.name, "version": "1"},
+            },
+        )
         self.post("notifications/initialized", notify=True)
         return out
 
@@ -39,9 +45,11 @@ def sign_in_as(st: Store, token_id: str, user_id: str, client_id: str) -> None:
     the token and the client. (The test writes the row; the product code never takes it from
     the client.)"""
     with st.tx() as con:
-        con.execute("INSERT INTO oauth_codes (hash, kind, client_id, user_id, token_id, data, "
-                    "expires_at) VALUES (?, 'refresh', ?, ?, ?, '{}', '2999-01-01T00:00:00Z')",
-                    (uuid4().hex, client_id, user_id, token_id))
+        con.execute(
+            "INSERT INTO oauth_codes (hash, kind, client_id, user_id, token_id, data, "
+            "expires_at) VALUES (?, 'refresh', ?, ?, ?, '{}', '2999-01-01T00:00:00Z')",
+            (uuid4().hex, client_id, user_id, token_id),
+        )
 
 
 @pytest.fixture
@@ -78,6 +86,7 @@ def names(m) -> set[str]:
 
 # ---- refused and audited -------------------------------------------------------------------------
 
+
 def test_a_disabled_tool_is_refused_for_that_app_and_audited(w):
     assert "error" not in run(w, "a")[0]  # on until the admin turns it off
     assert setp(w, X, [TOOL]).status_code == 200
@@ -87,8 +96,11 @@ def test_a_disabled_tool_is_refused_for_that_app_and_audited(w):
     assert "error" not in run(w, "a", OTHER)[0]  # only that tool
     assert "error" not in run(w, "b")[0]  # another app is unaffected
     audit.flush(w.root)
-    rows = [r for r in audit.rows(w.root, {"action": "mcp.read"}, 0, 500)
-            if r["meta"].get("error") == "app_policy"]
+    rows = [
+        r
+        for r in audit.rows(w.root, {"action": "mcp.read"}, 0, 500)
+        if r["meta"].get("error") == "app_policy"
+    ]
     assert len(rows) == 1
     assert rows[0]["actor"] == w.ids["a"] and rows[0]["result"] == "error"
     assert rows[0]["meta"] == {"tool": TOOL, "error": "app_policy", "app": policy.app_tag(X)}
@@ -101,11 +113,14 @@ def test_a_write_tool_refusal_is_a_write_record(w):
     out = _rpc(m.call("keepfold_add", kind="note", title="Plan"))["result"]
     assert json.loads(out["content"][0]["text"])["error"] == "app_policy"
     audit.flush(w.root)
-    assert any(r["meta"].get("error") == "app_policy"
-               for r in audit.rows(w.root, {"action": "mcp.write"}, 0, 50))
+    assert any(
+        r["meta"].get("error") == "app_policy"
+        for r in audit.rows(w.root, {"action": "mcp.write"}, 0, 50)
+    )
 
 
 # ---- tools/list ----------------------------------------------------------------------------------
+
 
 def test_tools_list_hides_the_tool_for_that_app_only(w):
     ma, mb = (Named(w.client, w.tokens[u], instance=f"l-{u}") for u in "ab")
@@ -117,6 +132,7 @@ def test_tools_list_hides_the_tool_for_that_app_only(w):
 
 
 # ---- the default rule ----------------------------------------------------------------------------
+
 
 def test_an_app_with_no_row_follows_default_and_a_row_overrides_it(w):
     assert setp(w, "default", [TOOL]).status_code == 200
@@ -135,11 +151,16 @@ def test_a_token_made_by_hand_has_no_app_and_follows_default(w):
     setp(w, "default", [TOOL])
     got, _ = run(w, "admin")
     assert got["error"] == "app_policy"
-    assert policy.app_of(w.store, policy.Principal(w.ids["admin"], "mcp", w.token_ids["admin"],
-                                                  "gate-admin")) is None
+    assert (
+        policy.app_of(
+            w.store, policy.Principal(w.ids["admin"], "mcp", w.token_ids["admin"], "gate-admin")
+        )
+        is None
+    )
 
 
 # ---- who is the app ------------------------------------------------------------------------------
+
 
 def test_a_spoofed_client_info_name_does_not_change_the_apps_rule(w):
     w.store.app_policy_set(X, [TOOL], by="kit")
@@ -153,15 +174,19 @@ def test_a_spoofed_client_info_name_does_not_change_the_apps_rule(w):
 def test_a_members_token_label_is_no_app(w):
     st = w.store  # a member can make a token labelled as they like (web_member): it is no app
     from keepfold_business import tokens
+
     tid, raw = tokens.issue(st, w.ids["b"], "oauth-Claude", 5, by=w.ids["b"])
     st.app_policy_set("oauth-Claude", [TOOL], by="kit")
     assert policy.tools_off(st, policy.Principal(w.ids["b"], "mcp", tid, "oauth-Claude")) == (
-        None, frozenset())
+        None,
+        frozenset(),
+    )
     m = Named(w.client, raw, instance="lbl")
     assert "error" not in json.loads(_rpc(m.call(TOOL, query="q"))["result"]["content"][0]["text"])
 
 
 # ---- fail closed ---------------------------------------------------------------------------------
+
 
 def hooks_for(w, who="a"):
     p = policy.Principal(w.ids[who], "mcp", w.token_ids[who], f"gate-{who}")
@@ -171,8 +196,11 @@ def hooks_for(w, who="a"):
 def test_an_unreadable_policy_refuses_the_call_and_hides_the_tools(w, monkeypatch):
     h = hooks_for(w)
     assert h.before(TOOL, {"query": "q"}) is None
-    monkeypatch.setattr(Store, "app_policy_all",
-                        lambda self: (_ for _ in ()).throw(sqlite3.OperationalError("locked")))
+    monkeypatch.setattr(
+        Store,
+        "app_policy_all",
+        lambda self: (_ for _ in ()).throw(sqlite3.OperationalError("locked")),
+    )
     got = h.before(TOOL, {"query": "q"})
     assert got is not None and got["error"] == "denied"
     audit.flush(w.root)
@@ -183,6 +211,7 @@ def test_an_unreadable_policy_refuses_the_call_and_hides_the_tools(w, monkeypatc
 
     async def nxt(ctx):
         return {"tools": [{"name": TOOL}, {"name": OTHER}]}
+
     assert asyncio.run(h.tools_list(Ctx(), nxt)) == {"tools": []}
 
 
@@ -195,16 +224,23 @@ def test_a_row_that_is_not_json_refuses(w):
 
 # ---- the admin API -------------------------------------------------------------------------------
 
+
 def test_set_needs_the_admin_role_and_is_audited(w):
     assert call(w, None, "POST", A, {"app": X, "tools": [TOOL]}).status_code == 401
     assert call(w, "b", "POST", A, {"app": X, "tools": [TOOL]}).status_code == 403
     assert call(w, "b", "GET", A).status_code == 403
     assert w.store.app_policy_all() == {}
     # no CSRF token: refused
-    assert w.client.request("POST", A, headers={"Origin": "https://team.test",
-                                                "Content-Type": "application/json"},
-                            cookies={"kf_session": w.web["admin"]["cookie"]},
-                            content=json.dumps({"app": X, "tools": [TOOL]})).status_code == 403
+    assert (
+        w.client.request(
+            "POST",
+            A,
+            headers={"Origin": "https://team.test", "Content-Type": "application/json"},
+            cookies={"kf_session": w.web["admin"]["cookie"]},
+            content=json.dumps({"app": X, "tools": [TOOL]}),
+        ).status_code
+        == 403
+    )
     assert w.store.app_policy_all() == {}
     r = setp(w, X, [TOOL, TOOL, OTHER])
     assert r.status_code == 200 and r.json() == {"ok": True}
@@ -213,15 +249,25 @@ def test_set_needs_the_admin_role_and_is_audited(w):
     audit.flush(w.root)
     rows = audit.rows(w.root, {"action": "policy.set"}, 0, 50)
     assert len(rows) == 1 and rows[0]["actor"] == w.ids["admin"] and rows[0]["via"] == "web"
-    assert rows[0]["meta"] == {"app": policy.app_tag(X), "count": 2,
-                               "tools": f"{TOOL},{OTHER}"}
+    assert rows[0]["meta"] == {"app": policy.app_tag(X), "count": 2, "tools": f"{TOOL},{OTHER}"}
 
 
-@pytest.mark.parametrize("body", [
-    {}, {"tools": []}, {"app": "", "tools": []}, {"app": "a b", "tools": []},
-    {"app": 5, "tools": []}, {"app": "x" * 513, "tools": []}, {"app": X, "tools": TOOL},
-    {"app": X, "tools": [5]}, {"app": X, "tools": ["Bad Name"]}, {"app": X, "tools": ["x"] * 65},
-    {"app": X, "tools": [TOOL, "../x"]}])
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"tools": []},
+        {"app": "", "tools": []},
+        {"app": "a b", "tools": []},
+        {"app": 5, "tools": []},
+        {"app": "x" * 513, "tools": []},
+        {"app": X, "tools": TOOL},
+        {"app": X, "tools": [5]},
+        {"app": X, "tools": ["Bad Name"]},
+        {"app": X, "tools": ["x"] * 65},
+        {"app": X, "tools": [TOOL, "../x"]},
+    ],
+)
 def test_a_bad_policy_is_a_400_and_changes_nothing(w, body):
     r = call(w, "admin", "POST", A, body)
     assert r.status_code == 400 and w.store.app_policy_all() == {}

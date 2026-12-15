@@ -28,13 +28,30 @@ def at(y, m, d, h=0) -> datetime:
 class Pair:
     def __init__(self):
         self.priv = Ed25519PrivateKey.generate()
-        self.pub = self.priv.public_key().public_bytes(serialization.Encoding.Raw,
-                                                       serialization.PublicFormat.Raw)
+        self.pub = self.priv.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        )
 
-    def key(self, *, kid="k-test", team=TEAM, seats=5, expires="2027-12-31", firm="Acme Ltd",
-            signer=None) -> str:
-        p = {"v": 1, "kid": kid, "firm": firm, "team": team, "seats": seats,
-             "issued": "2026-12-01", "expires": expires, "plan": "business"}
+    def key(
+        self,
+        *,
+        kid="k-test",
+        team=TEAM,
+        seats=5,
+        expires="2027-12-31",
+        firm="Acme Ltd",
+        signer=None,
+    ) -> str:
+        p = {
+            "v": 1,
+            "kid": kid,
+            "firm": firm,
+            "team": team,
+            "seats": seats,
+            "issued": "2026-12-01",
+            "expires": expires,
+            "plan": "business",
+        }
         return lic.sign(p, signer or self.priv)
 
 
@@ -78,10 +95,10 @@ def test_verify_rejects_forged_altered_unknown_and_malformed(keypair):
     keys, good = {"k-test": keypair.pub}, keypair.key()
     other = Ed25519PrivateKey.generate()
     for bad in (
-        tamper(good, seats=999),                      # payload edited, old signature
+        tamper(good, seats=999),  # payload edited, old signature
         tamper(good, expires="2099-01-01"),
-        keypair.key(signer=other),                    # right kid, someone else's signature
-        keypair.key(kid="k-other"),                   # a kid this build does not trust
+        keypair.key(signer=other),  # right kid, someone else's signature
+        keypair.key(kid="k-other"),  # a kid this build does not trust
         good[:-4] + ("AAAA" if not good.endswith("AAAA") else "BBBB"),  # signature damaged
         "KFB2." + good.split(".", 1)[1],
         good.split(".")[0] + "." + good.split(".")[1],
@@ -94,9 +111,19 @@ def test_verify_rejects_forged_altered_unknown_and_malformed(keypair):
 
 def test_a_signed_but_malformed_payload_is_rejected(keypair):
     with pytest.raises(lic.LicenseError):
-        lic.sign({"v": 1, "kid": "k-test", "firm": "A", "team": TEAM, "seats": 0,
-                  "issued": "2026-12-01", "expires": "2027-12-31", "plan": "business"},
-                 keypair.priv)
+        lic.sign(
+            {
+                "v": 1,
+                "kid": "k-test",
+                "firm": "A",
+                "team": TEAM,
+                "seats": 0,
+                "issued": "2026-12-01",
+                "expires": "2027-12-31",
+                "plan": "business",
+            },
+            keypair.priv,
+        )
 
 
 def test_the_shipped_keys_hold_only_public_32_byte_keys():
@@ -114,7 +141,13 @@ def test_licensed(root, keypair):
     install(root, keypair.key(seats=25, expires="2027-12-31"))
     s = lic.state(root, at(2026, 12, 20), active=3)
     assert (s["mode"], s["firm"], s["seats"], s["used"], s["team_id"], s["why"]) == (
-        "licensed", "Acme Ltd", 25, 3, TEAM, "")
+        "licensed",
+        "Acme Ltd",
+        25,
+        3,
+        TEAM,
+        "",
+    )
     assert s["days_left"] == (date(2027, 12, 31) - date(2026, 12, 20)).days
     assert lic.shared_allowed(root, at(2026, 12, 20))
     assert lic.state(root, at(2027, 12, 31))["mode"] == "licensed"  # the last day counts
@@ -144,8 +177,9 @@ def test_evaluation_is_30_days_and_5_users_then_flips_at_day_31(root):
     s = lic.state(root, at(2026, 12, 1))
     assert (s["mode"], s["seats"], s["days_left"]) == ("evaluation", 5, 30)
     assert "no license key" in s["why"]
-    assert lic.can_activate(root, 4, at(2026, 12, 1)) and not lic.can_activate(root, 5,
-                                                                              at(2026, 12, 1))
+    assert lic.can_activate(root, 4, at(2026, 12, 1)) and not lic.can_activate(
+        root, 5, at(2026, 12, 1)
+    )
     last = lic.state(root, at(2026, 12, 31))  # day 30
     assert (last["mode"], last["days_left"]) == ("evaluation", 0)
     day31 = lic.state(root, at(2027, 1, 1))
@@ -226,7 +260,8 @@ def test_daily_check_records_a_state_change_once(root, keypair, monkeypatch):
 def test_team_parts_offers_a_daily_job(root, team_cfg):
     routes, jobs = lic.team_parts(root, team_cfg)
     assert routes == [] and [(j.name, j.every, j.on_start) for j in jobs] == [
-        ("license", 86400, True)]
+        ("license", 86400, True)
+    ]
 
 
 def test_cli_install_status_remove(root, keypair, monkeypatch, capsys, tmp_path):
@@ -255,6 +290,7 @@ def test_cli_install_refuses_a_bad_key_and_changes_nothing(root, keypair, monkey
 def test_the_keepfold_business_license_commands_reach_license_py(root, keypair, monkeypatch):
     from keepfold_business.cli import app
     from typer.testing import CliRunner
+
     monkeypatch.setenv("KEEPFOLD_TEAM_ROOT", str(root))
     r = CliRunner()
     out = r.invoke(app, ["license", "install", keypair.key()])
@@ -271,6 +307,7 @@ def test_cli_outside_a_team_root_says_so(tmp_path, monkeypatch, capsys):
 def test_nothing_in_the_license_flow_opens_a_connection(root, keypair, monkeypatch):
     def refuse(*a, **k):
         raise AssertionError("the license check made a network call")
+
     monkeypatch.setattr(socket.socket, "connect", refuse)
     monkeypatch.setenv("KEEPFOLD_TEAM_ROOT", str(root))
     lic.cli_install(keypair.key())
@@ -301,8 +338,26 @@ def test_issue_key_tool_round_trip(tool, tmp_path, capsys, monkeypatch):
     pub_b64 = printed.split('"k-tool": "')[1].split('"')[0]
     if sys.platform != "win32":
         assert stat.S_IMODE(out.stat().st_mode) == 0o600
-    assert tool.main(["issue", "--key", str(out), "--kid", "k-tool", "--firm", "Beta GmbH",
-                      "--team", TEAM, "--seats", "12", "--expires", "2027-06-30"]) == 0
+    assert (
+        tool.main(
+            [
+                "issue",
+                "--key",
+                str(out),
+                "--kid",
+                "k-tool",
+                "--firm",
+                "Beta GmbH",
+                "--team",
+                TEAM,
+                "--seats",
+                "12",
+                "--expires",
+                "2027-06-30",
+            ]
+        )
+        == 0
+    )
     key = capsys.readouterr().out.strip()
     p = lic.verify(key, {"k-tool": base64.b64decode(pub_b64)})
     assert (p["firm"], p["seats"], p["team"], p["expires"]) == ("Beta GmbH", 12, TEAM, "2027-06-30")

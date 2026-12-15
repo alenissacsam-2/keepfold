@@ -93,14 +93,33 @@ _ML_YES = re.compile(r"(?:ുണ്ട്|ാണ്|ും|ു|ി|und|aanu|um|u
 _HAN_NEG = re.compile("没有|不|没|未|别")
 _AUX = frozenset({"do", "does", "did"})
 # an auxiliary's class, "" for the do-family: has/have, is/are/am and was/were agree under "n't"
-_AUXES = {"do": "", "does": "", "did": "", "has": "have", "have": "have", "had": "had",
-          "is": "be", "are": "be", "am": "be", "was": "was", "were": "was", "will": "will",
-          "would": "would", "can": "can", "could": "could", "shall": "shall", "should": "should"}
+_AUXES = {
+    "do": "",
+    "does": "",
+    "did": "",
+    "has": "have",
+    "have": "have",
+    "had": "had",
+    "is": "be",
+    "are": "be",
+    "am": "be",
+    "was": "was",
+    "were": "was",
+    "will": "will",
+    "would": "would",
+    "can": "can",
+    "could": "could",
+    "shall": "shall",
+    "should": "should",
+}
 _NT = {"wo": "will", "ca": "can", "sha": "shall", "ai": "be"}  # won't, can't, shan't, ain't
 _SPREAD = re.compile(r"(?<=\d)(?=[^\W\d_])|(?<=[^\W\d_])(?=\d)")  # "3年" -> "3 年"
 _NUM = re.compile(r"(?<![\w.])(\d+(?:[.,]\d+)*)(?:\s*(?:-|–|—|to)\s*(\d+(?:[.,]\d+)*))?(?![\w])")
-_APPROX = re.compile(r"\b(?:about|around|approximately|approx|roughly|nearly|almost)\b|[~≈]"
-                     r"|大约|大概|左右|लगभग|करीब|ഏകദേശം", re.I)
+_APPROX = re.compile(
+    r"\b(?:about|around|approximately|approx|roughly|nearly|almost)\b|[~≈]"
+    r"|大约|大概|左右|लगभग|करीब|ഏകദേശം",
+    re.I,
+)
 _HAN = re.compile("[\u4e00-\u9fff]")
 _YEAR = re.compile(r"(?:19|20)\d\d")
 _YEAR_AFTER = re.compile(r"\b(?:in|during|since|until|till|year|fy)\s*$", re.I)
@@ -119,11 +138,10 @@ def _core(text: str, aux: bool = False, ml: bool = False) -> tuple[frozenset, bo
     auxiliaries stay as classes ("§have"), so "has" and "doesn't have" agree. `ml`: the last word
     of a Malayalam line loses its negation or tense suffix (the verb ending carries the "no")."""
     words = review._words(text)
-    neg = (review.negated(text) or any(w in _INDIC_NEG for w in words)
-           or bool(_HAN_NEG.search(text)))
+    neg = review.negated(text) or any(w in _INDIC_NEG for w in words) or bool(_HAN_NEG.search(text))
     if ml and words:
         if m := _ML_NEG.search(words[-1]):
-            words[-1], neg = words[-1][:m.start()], True
+            words[-1], neg = words[-1][: m.start()], True
         else:
             words[-1] = _ML_YES.sub("", words[-1])
     cls: set[str] = set()
@@ -136,8 +154,10 @@ def _core(text: str, aux: bool = False, ml: bool = False) -> tuple[frozenset, bo
             elif c:
                 cls.add("§" + c)
         words = keep
-    rest = _HAN_NEG.sub(lambda m: "有" if m[0] == "没有" else "",  # 没有 is the negated 有
-                        " ".join(w for w in words if w and w not in _INDIC_SLOT))
+    rest = _HAN_NEG.sub(
+        lambda m: "有" if m[0] == "没有" else "",  # 没有 is the negated 有
+        " ".join(w for w in words if w and w not in _INDIC_SLOT),
+    )
     return (review._bag(rest) - review._POLE - _AUX) | cls, neg
 
 
@@ -176,7 +196,7 @@ def _numbers(text: str) -> tuple[list[tuple[float, float]], str, tuple] | None:
     like = [bool(_YEAR.fullmatch(m[1]) and (not m[2] or _YEAR.fullmatch(m[2]))) for m in found]
     try:
         for m, y in zip(found, like, strict=True):
-            if y and (_YEAR_AFTER.search(text[:m.start()]) or not all(like)):
+            if y and (_YEAR_AFTER.search(text[: m.start()]) or not all(like)):
                 years += [m[1], m[2]] if m[2] else [m[1]]
                 continue
             lo = _value(m[1])
@@ -191,12 +211,22 @@ def _numbers(text: str) -> tuple[list[tuple[float, float]], str, tuple] | None:
 def _number_clash(a: str, b: str) -> bool:
     """Years that differ are two periods, never a clash of the counts beside them."""
     na, nb = _numbers(a), _numbers(b)
-    if (na is None or nb is None or not na[0] or len(na[0]) != len(nb[0]) or na[2] != nb[2]
-            or _tense(a) != _tense(b)):
+    if (
+        na is None
+        or nb is None
+        or not na[0]
+        or len(na[0]) != len(nb[0])
+        or na[2] != nb[2]
+        or _tense(a) != _tense(b)
+    ):
         return False
     (x, nx), (y, ny) = _core(na[1]), _core(nb[1])
-    return bool(x) and x == y and nx == ny and any(
-        h1 < l2 or h2 < l1 for (l1, h1), (l2, h2) in zip(na[0], nb[0], strict=True))
+    return (
+        bool(x)
+        and x == y
+        and nx == ny
+        and any(h1 < l2 or h2 < l1 for (l1, h1), (l2, h2) in zip(na[0], nb[0], strict=True))
+    )
 
 
 def _day(text: str, own: date | None, today: date):
@@ -220,14 +250,15 @@ def _date_clash(a: str, b: str, da: date | None, db: date | None, today: date) -
         return False
     if _tense(a) != _tense(b) or not (ga[1] < gb[0] or gb[1] < ga[0]):
         return False
-    ra = re.sub("[在于於]\\s*$", "", a[:ga[2][0]]) + " " + a[ga[2][1]:]
-    rb = re.sub("[在于於]\\s*$", "", b[:gb[2][0]]) + " " + b[gb[2][1]:]
+    ra = re.sub("[在于於]\\s*$", "", a[: ga[2][0]]) + " " + a[ga[2][1] :]
+    rb = re.sub("[在于於]\\s*$", "", b[: gb[2][0]]) + " " + b[gb[2][1] :]
     (x, nx), (y, ny) = _core(ra), _core(rb)
     return bool(x) and x == y and nx == ny
 
 
-def clash(a: str, b: str, da: date | None = None, db: date | None = None,
-          today: date | None = None) -> str | None:
+def clash(
+    a: str, b: str, da: date | None = None, db: date | None = None, today: date | None = None
+) -> str | None:
     """The `by` tag of the first rule that says statements `a` and `b` disagree, else None.
     `da`, `db`: the pages' dates, which a relative date resolves against."""
     if " ".join(a.casefold().split()) == " ".join(b.casefold().split()):
@@ -241,6 +272,7 @@ def clash(a: str, b: str, da: date | None = None, db: date | None = None,
 
 
 # ---- statements ---------------------------------------------------------------------------
+
 
 class Stmt(NamedTuple):
     page: str
@@ -280,8 +312,11 @@ def _read(body: str) -> list[tuple[str, list | None]]:
             turn = []
         elif turn is not None and origin._SPEAKER.match(ln):
             turn = None
-        if not s or s.startswith(("#", ">", "|")) or (
-                ln.startswith(("    ", "\t")) and not _BULLET.match(ln)):
+        if (
+            not s
+            or s.startswith(("#", ">", "|"))
+            or (ln.startswith(("    ", "\t")) and not _BULLET.match(ln))
+        ):
             continue
         if turn is not None:
             turn.append(ln)
@@ -323,14 +358,18 @@ def _sentences(n: dict, pid: str, ai, ai_lines) -> list[tuple[str, bool]]:
 
 def _mine(body: str) -> bool:
     from keepfold.chat_import import MINE
+
     return bool((tl := origin._TIMELINE.search(body)) and MINE in tl[0])
 
 
 def checkable(text: str) -> frozenset | None:
     """The name keys of a statement of 4-40 words that is no question and holds a name key,
     a number or a date; None otherwise."""
-    if (text.endswith(("?", "？")) or len(text) > MAX_CHARS
-            or not MIN_WORDS <= _size(text) <= MAX_WORDS):
+    if (
+        text.endswith(("?", "？"))
+        or len(text) > MAX_CHARS
+        or not MIN_WORDS <= _size(text) <= MAX_WORDS
+    ):
         return None
     keys = frozenset(graph.keys(text))
     return keys if keys or re.search(r"\d", text) else None
@@ -339,14 +378,24 @@ def checkable(text: str) -> frozenset | None:
 def statements(n: dict, pid: str, ai, ai_lines) -> list[Stmt]:
     """The page's checkable statements (the module docstring), own first, once each."""
     from keepfold.semantic import STOPWORDS
+
     out, seen = [], set()
     for text, own in sorted(_sentences(n, pid, ai, ai_lines), key=lambda s: not s[1]):
         h = line_hash(text)
         if h in seen or (keys := checkable(text)) is None:
             continue
         seen.add(h)
-        out.append(Stmt(pid, text, h, own, n["kind"] == "me", keys,
-                        frozenset(anchor.tokens(text) - STOPWORDS)))
+        out.append(
+            Stmt(
+                pid,
+                text,
+                h,
+                own,
+                n["kind"] == "me",
+                keys,
+                frozenset(anchor.tokens(text) - STOPWORDS),
+            )
+        )
         if len(out) >= MAX_STMTS:
             break
     return out
@@ -378,7 +427,7 @@ def _stored(vault: Vault) -> dict:
     night.sqlite (a no-private backup carries that). Empty when none or unreadable."""
     try:
         data = json.loads((vault.root / PRIVATE_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         data = None
     data = data if isinstance(data, dict) else {}
     if not isinstance(data.get("flags"), list):
@@ -391,8 +440,11 @@ def _stored(vault: Vault) -> dict:
 def forget(vault: Vault, ids) -> None:
     """Drop the store's flags and rows that name a forgotten page (`keepfold forget`)."""
     ids, data = set(ids), _stored(vault)
-    keep = [f for f in data["flags"] if not ids & {f.get("a", {}).get("page"),
-                                                  f.get("b", {}).get("page")}]
+    keep = [
+        f
+        for f in data["flags"]
+        if not ids & {f.get("a", {}).get("page"), f.get("b", {}).get("page")}
+    ]
     done = {k: v for k, v in data["done"].items() if k not in ids}
     if (len(keep), len(done)) != (len(data["flags"]), len(data["done"])):
         _save(vault, {**data, "flags": keep, "done": done})
@@ -403,6 +455,7 @@ def _save(vault: Vault, data: dict) -> None:
 
 
 # ---- flags: answers and the pending fold --------------------------------------------------
+
 
 def _voided(events) -> set:
     return {e.get("ref") for e in events if e.get("kind") == "void"}
@@ -416,9 +469,15 @@ def answered(events) -> dict[str, str]:
     voided, out = _voided(events), {}
     for e in events:
         c = (e.get("payload") or {}).get("change") if e.get("kind") == "change" else None
-        if (isinstance(c, dict) and e.get("id") not in voided and c.get("confirm") == "clicked"
-                and c.get("producer") == PRODUCER and c.get("id") == ASK_ID
-                and c.get("tool") in ("dismiss", "decide") and isinstance(c.get("hash"), str)):
+        if (
+            isinstance(c, dict)
+            and e.get("id") not in voided
+            and c.get("confirm") == "clicked"
+            and c.get("producer") == PRODUCER
+            and c.get("id") == ASK_ID
+            and c.get("tool") in ("dismiss", "decide")
+            and isinstance(c.get("hash"), str)
+        ):
             out[c["hash"]] = "dismiss" if c["tool"] == "dismiss" else "keep_both"
     return out
 
@@ -429,10 +488,13 @@ def _ai_lines(vault, evs):
     def lines(pid: str) -> set[str]:
         if not rows:
             rows.append({})  # read the tiers once, on the first me/ page
-            rows.extend(r for r in claims.tiers(vault, evs, past=True)
-                        if origin.claim(r) == origin.AI)
-        return {x for r in rows[1:] if r["page"] == pid
-                for x in (r["id"], claims.bare(r["text"])[:20])}
+            rows.extend(
+                r for r in claims.tiers(vault, evs, past=True) if origin.claim(r) == origin.AI
+            )
+        return {
+            x for r in rows[1:] if r["page"] == pid for x in (r["id"], claims.bare(r["text"])[:20])
+        }
+
     return lines
 
 
@@ -440,8 +502,12 @@ def _side(vault, idx, notes, notes_ok, pid, h, ai, ai_lines, private=False):
     """(Stmt, page dict) of the page's sentence with linehash `h`, or None when the page is
     gone, private (unless `private`: a private flag's side), never read or the line was edited."""
     n = notes.get(pid)
-    if n is None or (pid in idx._private and not private) or n["kind"] in SKIP_KINDS \
-            or pid not in notes_ok:
+    if (
+        n is None
+        or (pid in idx._private and not private)
+        or n["kind"] in SKIP_KINDS
+        or pid not in notes_ok
+    ):
         return None
     for text, own in _sentences(n, pid, ai, ai_lines):
         if line_hash(text) == h:
@@ -456,11 +522,17 @@ def live(events, today: str) -> list[tuple[dict, dict]]:
     events = list(events)
     fresh = (date.fromisoformat(today) - timedelta(days=OPEN_DAYS)).isoformat()
     voided, done = _voided(events), answered(events)
-    return [(e, p) for e in reversed(events)
-            if e.get("kind") == "log" and e.get("source") == record.SOURCE
-            and isinstance(p := e.get("payload"), dict) and p.get("kind") == KIND
-            and e.get("id") not in voided and p.get("pid") not in done
-            and (e.get("day") or "") > fresh]
+    return [
+        (e, p)
+        for e in reversed(events)
+        if e.get("kind") == "log"
+        and e.get("source") == record.SOURCE
+        and isinstance(p := e.get("payload"), dict)
+        and p.get("kind") == KIND
+        and e.get("id") not in voided
+        and p.get("pid") not in done
+        and (e.get("day") or "") > fresh
+    ]
 
 
 def stored_live(vault: Vault, events, today: str) -> list[dict]:
@@ -468,8 +540,11 @@ def stored_live(vault: Vault, events, today: str) -> list[dict]:
     from the file alone, so a caller opens no index for none."""
     fresh = (date.fromisoformat(today) - timedelta(days=OPEN_DAYS)).isoformat()
     done = answered(events)
-    return [f for f in _stored(vault).get("flags", ()) if isinstance(f, dict)
-            and f.get("pid") not in done and (f.get("day") or "") > fresh]
+    return [
+        f
+        for f in _stored(vault).get("flags", ())
+        if isinstance(f, dict) and f.get("pid") not in done and (f.get("day") or "") > fresh
+    ]
 
 
 def pending(vault: Vault, today: str, events=None, idx=None, private: bool = False) -> list[dict]:
@@ -484,8 +559,10 @@ def pending(vault: Vault, today: str, events=None, idx=None, private: bool = Fal
     events = list(events if events is not None else EventLog(vault).iter_events())
     flags = [(e, p, False) for e, p in live(events, today)]
     if private:
-        flags += [({"id": f"private:{f['pid']}", "day": f.get("day")}, f, True)
-                  for f in reversed(stored_live(vault, events, today))]
+        flags += [
+            ({"id": f"private:{f['pid']}", "day": f.get("day")}, f, True)
+            for f in reversed(stored_live(vault, events, today))
+        ]
     if not flags:
         return []  # no flag waits: the index is never opened
     own_idx = idx is None
@@ -496,32 +573,52 @@ def pending(vault: Vault, today: str, events=None, idx=None, private: bool = Fal
         notes = idx._notes
         if any(hidden for *_, hidden in flags):  # a private page is a marker row in the index
             from keepfold import ask
+
             notes = ChainMap({i: n for i, (_, n) in ask.private_pages(vault, idx).items()}, notes)
         ok = set(notes)
         out = []
         for e, p, hidden in flags:
             try:
-                sides = [_side(vault, idx, notes, ok, x["page"], x["line"], ai, held, hidden)
-                         for x in (p["a"], p["b"])]
-            except (KeyError, TypeError):
+                sides = [
+                    _side(vault, idx, notes, ok, x["page"], x["line"], ai, held, hidden)
+                    for x in (p["a"], p["b"])
+                ]
+            except KeyError, TypeError:
                 continue
             if None in sides:
                 continue
             info = []
             for x, (text, own, n) in zip((p["a"], p["b"]), sides, strict=True):
                 tag = origin.AI if n["kind"] == "me" and not own else origin.page(n, x["page"], ai)
-                info.append({"page": x["page"], "line": x["line"], "text": excerpt._cut(text),
-                             "title": n.get("title") or x["page"], "own": own, "origin": tag,
-                             "private": x["page"] in idx._private,
-                             "date": topics.page_date(x["page"], n.get("fields") or {},
-                                                      n["body"])})
+                info.append(
+                    {
+                        "page": x["page"],
+                        "line": x["line"],
+                        "text": excerpt._cut(text),
+                        "title": n.get("title") or x["page"],
+                        "own": own,
+                        "origin": tag,
+                        "private": x["page"] in idx._private,
+                        "date": topics.page_date(x["page"], n.get("fields") or {}, n["body"]),
+                    }
+                )
             if not (info[0]["own"] or info[1]["own"]) or all(
-                    n["kind"] == "me" for _, _, n in sides):
+                n["kind"] == "me" for _, _, n in sides
+            ):
                 continue
             if not info[0]["own"]:
                 info.reverse()
-            out.append({"pid": p.get("pid"), "id": e["id"], "day": e.get("day"),
-                        "by": p.get("by"), "a": info[0], "b": info[1], "private": hidden})
+            out.append(
+                {
+                    "pid": p.get("pid"),
+                    "id": e["id"],
+                    "day": e.get("day"),
+                    "by": p.get("by"),
+                    "a": info[0],
+                    "b": info[1],
+                    "private": hidden,
+                }
+            )
         return out
     finally:
         if own_idx:
@@ -555,23 +652,31 @@ def _search(idx, text: str, dfs: dict[str, int] | None = None) -> list[str]:
     frequency, kept by the caller for a tick. shortcut: exact words (no prefixes, no stemming)
     and no warm-embedder hits; a hit that needs either is one more candidate lost."""
     from keepfold import semantic
+
     try:
         terms = semantic._terms(text)
-        plain = {t.strip('"*'): f'"{t.strip(chr(34) + "*")}"' for t in terms
-                 if re.fullmatch(r'"[^\s"*]+"\*?', t)}
+        plain = {
+            t.strip('"*'): f'"{t.strip(chr(34) + "*")}"'
+            for t in terms
+            if re.fullmatch(r'"[^\s"*]+"\*?', t)
+        }
         dfs = {} if dfs is None else dfs
         if need := [w for w in plain if w not in dfs]:
             got = idx.vocab(need)[1]
             dfs.update({w: got.get(w, 0) for w in need})
         # numbers rank last: a partner that differs in a number or a day is the one to find
-        words = [plain[w] for *_, w in sorted(
-            (not any(c.isalpha() for c in w), dfs[w], w) for w in plain if dfs[w])[:SEARCH_TERMS]]
+        words = [
+            plain[w]
+            for *_, w in sorted(
+                (not any(c.isalpha() for c in w), dfs[w], w) for w in plain if dfs[w]
+            )[:SEARCH_TERMS]
+        ]
         if not words:
             return idx.fts_top(" OR ".join(terms), SEARCH_LIMIT) if terms else []
         hits = idx.fts_top(" AND ".join(words), SEARCH_LIMIT)  # all of them: the few pages to rank
         if len(hits) < SEARCH_LIMIT and len(words) > 1:  # too few: the rarest alone, others rank
             more = idx.fts_top(f"{words[0]} AND ({' OR '.join(words)})", SEARCH_LIMIT)
-            hits += [i for i in more if i not in hits][:SEARCH_LIMIT - len(hits)]
+            hits += [i for i in more if i not in hits][: SEARCH_LIMIT - len(hits)]
         return hits
     except Exception:  # noqa: BLE001  (a search that fails only costs candidates)
         return []
@@ -610,8 +715,11 @@ def _psigs(idx) -> dict[str, str]:
     """id -> "mtime_ns:size" of the private pages: `page_sigs` and the fingerprint hold open
     pages only, and the index keeps no text of a private one."""
     priv = idx._private
-    return {i: f"{st[0]}:{st[1]}" for p, i in [*idx._ids.items()]
-            if i in priv and (st := idx._stats.get(p))}
+    return {
+        i: f"{st[0]}:{st[1]}"
+        for p, i in [*idx._ids.items()]
+        if i in priv and (st := idx._stats.get(p))
+    }
 
 
 def _fingerprint(idx, led, ext: str) -> str:
@@ -620,8 +728,9 @@ def _fingerprint(idx, led, ext: str) -> str:
     after a tick that left nothing to do. shortcut: a page that stops being a folded duplicate
     (a voided harvest) changes none of these, and waits for its next edit or an RULES bump."""
     held = led.db.execute("SELECT count(*) FROM items WHERE pass = ?", (PASS,)).fetchone()[0]
-    key = repr((ext, idx.page_fingerprint(), held, sorted(idx._private),
-                sorted(_psigs(idx).items())))
+    key = repr(
+        (ext, idx.page_fingerprint(), held, sorted(idx._private), sorted(_psigs(idx).items()))
+    )
     return "f" + hashlib.sha1(key.encode()).hexdigest()[:24]
 
 
@@ -649,19 +758,21 @@ def _tick(vault, idx, led, until, now, model) -> dict:
 
     def elig(i: str) -> bool:  # asked for the changed pages and their partners only
         if i not in memo:
-            memo[i] = (i in notes and notes[i]["kind"] not in SKIP_KINDS
-                       and quiet.get(i, 1.0) != 0)
+            memo[i] = i in notes and notes[i]["kind"] not in SKIP_KINDS and quiet.get(i, 1.0) != 0
         return memo[i]
 
     psigs, store = _psigs(idx), _stored(vault)
     sigs = {**idx.page_sigs(), **psigs}
-    rows = {r[0]: r[1:] for r in led.db.execute("SELECT item, sig, ext FROM items WHERE pass = ?",
-                                                (PASS,))}
+    rows = {
+        r[0]: r[1:]
+        for r in led.db.execute("SELECT item, sig, ext FROM items WHERE pass = ?", (PASS,))
+    }
     rows.update({i: tuple(v) for i, v in store["done"].items() if i in psigs})
     changed = [i for i in (*idx._notes, *psigs) if rows.get(i) != (sigs.get(i), ext)]
     pn: dict[str, dict] = {}  # the private pages' text, read from their files for this tick
     if changed and psigs:
         from keepfold import ask
+
         pn = {i: n for i, (_, n) in ask.private_pages(vault, idx).items()}
     notes = ChainMap(pn, idx._notes) if pn else idx._notes
     dated = {}
@@ -672,8 +783,7 @@ def _tick(vault, idx, led, until, now, model) -> dict:
             if elig(i):
                 dated[i] = topics.page_date(i, notes[i].get("fields") or {}, notes[i]["body"])
     except _Late:  # too many to date inside the tick: the next one dates the rest
-        return dict(Counter(pages=0, pairs=0, flags=0, model_pairs=0,
-                            left=len(changed)))
+        return dict(Counter(pages=0, pairs=0, flags=0, model_pairs=0, left=len(changed)))
     todo = sorted(dated, key=lambda i: (dated[i], i), reverse=True)  # newest first
     out = Counter(pages=0, pairs=0, flags=0, model_pairs=0, left=len(todo))
     if not todo:
@@ -684,8 +794,13 @@ def _tick(vault, idx, led, until, now, model) -> dict:
     done = answered(evs)
     open_flags = pending(vault, today, evs, idx, private=True)
     per_page = Counter(x["page"] for f in open_flags for x in (f["a"], f["b"]))
-    new_today = sum(1 for e in evs if e.get("day") == today and e.get("source") == record.SOURCE
-                    and (e.get("payload") or {}).get("kind") == KIND)
+    new_today = sum(
+        1
+        for e in evs
+        if e.get("day") == today
+        and e.get("source") == record.SOURCE
+        and (e.get("payload") or {}).get("kind") == KIND
+    )
     new_today += sum(1 for f in store["flags"] if f.get("day") == today)
     read, used = _budget(led, today, "read"), _budget(led, today, "model")
     cache: dict[str, list[Stmt]] = {}
@@ -705,19 +820,34 @@ def _tick(vault, idx, led, until, now, model) -> dict:
             store["salt"] = secrets.token_hex(16)
         pid = pid_of(s, t, store["salt"] if hidden else "")
         key = record.event_key(PASS, [pid])
-        if (pid in done or (hidden and any(f.get("pid") == pid for f in store["flags"]))
-                or (not hidden and log.has_key(key)) or per_page[s.page] >= MAX_PER_PAGE
-                or per_page[t.page] >= MAX_PER_PAGE):
+        if (
+            pid in done
+            or (hidden and any(f.get("pid") == pid for f in store["flags"]))
+            or (not hidden and log.has_key(key))
+            or per_page[s.page] >= MAX_PER_PAGE
+            or per_page[t.page] >= MAX_PER_PAGE
+        ):
             return False
         a, b = sorted(((s.page, s.h), (t.page, t.h)))
-        body = {"pid": pid, "ext": ext, "a": {"page": a[0], "line": a[1]},
-                "b": {"page": b[0], "line": b[1]}, "by": by}
+        body = {
+            "pid": pid,
+            "ext": ext,
+            "a": {"page": a[0], "line": a[1]},
+            "b": {"page": b[0], "line": b[1]},
+            "by": by,
+        }
         if hidden:  # R61 Q3: never an event, so no tool, export or receipt can name the page
             store["flags"].append({**body, "day": today})
             _save(vault, store)
         else:
-            log.append(session=record.SESSION, kind="log", source=record.SOURCE, now=now, key=key,
-                       fields={"payload": {"kind": KIND, **body}})
+            log.append(
+                session=record.SESSION,
+                kind="log",
+                source=record.SOURCE,
+                now=now,
+                key=key,
+                fields={"payload": {"kind": KIND, **body}},
+            )
         new_today += 1
         per_page[s.page] += 1
         per_page[t.page] += 1
@@ -768,8 +898,7 @@ def _tick(vault, idx, led, until, now, model) -> dict:
                     found.append(_search(idx, s.text, dfs))
                 for rank in zip_longest(*found):  # every statement's best hit first
                     order += [i for i in rank if i is not None]
-                partners = [i for i in dict.fromkeys(order) if elig(i) and i != page][
-                    :MAX_PARTNERS]
+                partners = [i for i in dict.fromkeys(order) if elig(i) and i != page][:MAX_PARTNERS]
                 if pn:
                     partners += [i for i in private_partners(sp, page) if i not in partners]
             for s in sp:
@@ -789,14 +918,15 @@ def _tick(vault, idx, led, until, now, model) -> dict:
                 stop = True
                 break
             out["pairs"] += 1
-            by = clash(s.text, t.text, _ref(notes[s.page], s.page), _ref(notes[t.page], t.page),
-                       today_d)
+            by = clash(
+                s.text, t.text, _ref(notes[s.page], s.page), _ref(notes[t.page], t.page), today_d
+            )
             if by in SHIP:
                 emit(s, t, by)
             elif model is not None:  # no rule, or one SHIP leaves to the model
                 later.append((s, t))
         if later and not stop and model is not None and used < MODEL_PAIRS:
-            later = later[:MODEL_PAIRS - used]
+            later = later[: MODEL_PAIRS - used]
             used += len(later)
             out["model_pairs"] += len(later)
             try:
@@ -804,8 +934,9 @@ def _tick(vault, idx, led, until, now, model) -> dict:
             except Exception:  # noqa: BLE001  (Tier R alone for the rest of the tick)
                 model, verdicts = None, []
                 out["model_failed"] += 1
-            for (s, t), v in zip(later, verdicts if len(verdicts) == len(later) else [],
-                                 strict=False):
+            for (s, t), v in zip(
+                later, verdicts if len(verdicts) == len(later) else [], strict=False
+            ):
                 if v and full():
                     stop = True
                     break

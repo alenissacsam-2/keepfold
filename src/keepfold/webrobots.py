@@ -15,6 +15,7 @@ minutes for a 5xx, a timeout or a refusal ("disallow all"). Never on disk: a fil
 you clipped would be a browsing trace outside the vault that Forget does not reach, so a new
 process reads robots.txt again (one small request per site).
 """
+
 from __future__ import annotations
 
 import re
@@ -44,8 +45,9 @@ _mem: dict[str, tuple[float, Rules]] = {}
 def _norm(s: str) -> str:
     """Percent-encoding in one form: %XX of an unreserved character decoded, other hex digits
     upper-case, a non-ASCII character as UTF-8 escapes."""
-    s = _HEX.sub(lambda m: chr(int(m[1], 16)) if chr(int(m[1], 16)) in _UNRESERVED
-                 else "%" + m[1].upper(), s)
+    s = _HEX.sub(
+        lambda m: chr(int(m[1], 16)) if chr(int(m[1], 16)) in _UNRESERVED else "%" + m[1].upper(), s
+    )
     return quote(s, safe=_ASCII)
 
 
@@ -149,6 +151,7 @@ def parse(text: str) -> Rules:
 
 
 # ---- the cache -------------------------------------------------------------------------------
+
 
 def forget() -> None:
     """Empty the memory cache (a test, or a long-running server that wants a fresh read)."""

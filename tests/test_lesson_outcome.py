@@ -18,8 +18,12 @@ STAMPED = ("id", "ts", "day", "source", "predicted_p", "grader")
 
 
 def book(root, id, tags="[playbook]", extra=""):
-    note(root, f"notes/{id}.md", f"title: {id}\nkind: note\ntags: {tags}\n{extra}",
-         f"# {id}\n\n## Steps\n- Lead with the result.")
+    note(
+        root,
+        f"notes/{id}.md",
+        f"title: {id}\nkind: note\ntags: {tags}\n{extra}",
+        f"# {id}\n\n## Steps\n- Lead with the result.",
+    )
 
 
 @pytest.fixture
@@ -31,8 +35,12 @@ def pb(root):
 
 
 def outcomes(root, source=None):
-    return [e for e in events(root) if (e.get("payload") or {}).get("kind") == "lesson_outcome"
-            and (source is None or e["source"] == source)]
+    return [
+        e
+        for e in events(root)
+        if (e.get("payload") or {}).get("kind") == "lesson_outcome"
+        and (source is None or e["source"] == source)
+    ]
 
 
 def log(root, payload, key=None):
@@ -52,8 +60,12 @@ def test_each_verdict_is_logged_with_server_stamps(pb, verdict):
     assert out["recorded"] == 1 and "error" not in out
     [e] = outcomes(pb)
     assert e["kind"] == "log" and e["source"] == "tutor"
-    assert e["payload"] == {"kind": "lesson_outcome", "playbook": "cv-bullets",
-                            "verdict": verdict, "evidence": "tests went green"}
+    assert e["payload"] == {
+        "kind": "lesson_outcome",
+        "playbook": "cv-bullets",
+        "verdict": verdict,
+        "evidence": "tests went green",
+    }
     assert e["id"] and e["ts"] and e["day"] and e["session"].startswith("s_")
     assert e["grader"]["client"] and "model" in e["grader"] and "object" not in e
 
@@ -61,8 +73,7 @@ def test_each_verdict_is_logged_with_server_stamps(pb, verdict):
 def test_wiki_link_form_and_no_evidence(pb):
     log(pb, {"playbook": "[[cv-bullets]]", "verdict": "helped"})
     [e] = outcomes(pb)
-    assert e["payload"] == {"kind": "lesson_outcome", "playbook": "cv-bullets",
-                            "verdict": "helped"}
+    assert e["payload"] == {"kind": "lesson_outcome", "playbook": "cv-bullets", "verdict": "helped"}
 
 
 def refused(root, payload):
@@ -73,10 +84,14 @@ def refused(root, payload):
 
 
 def test_unknown_not_playbook_and_private_read_the_same(pb):
-    msgs = [refused(pb, {"playbook": i, "verdict": "helped"})
-            for i in ("nope", "plain-note", "diary")]
-    assert msgs[0].replace("nope", "X") == msgs[1].replace("plain-note", "X") \
+    msgs = [
+        refused(pb, {"playbook": i, "verdict": "helped"}) for i in ("nope", "plain-note", "diary")
+    ]
+    assert (
+        msgs[0].replace("nope", "X")
+        == msgs[1].replace("plain-note", "X")
         == msgs[2].replace("diary", "X")
+    )
     assert "playbook" in msgs[0]
     assert "private" not in msgs[2].lower()
 
@@ -124,13 +139,18 @@ def test_void_cancels_one(pb):
 
     async def body(call):
         nonlocal out
-        out = await call("keepfold_log", {"kind": "void", "payload": {
-            "event_id": first["id"], "reason": "wrong lesson"}})
+        out = await call(
+            "keepfold_log",
+            {"kind": "void", "payload": {"event_id": first["id"], "reason": "wrong lesson"}},
+        )
 
     run(pb, body)
     assert out["voided"] == first["id"]
-    kept = [e["id"] for e in live(EventLog(Vault(pb)).iter_events())
-            if (e.get("payload") or {}).get("kind") == "lesson_outcome"]
+    kept = [
+        e["id"]
+        for e in live(EventLog(Vault(pb)).iter_events())
+        if (e.get("payload") or {}).get("kind") == "lesson_outcome"
+    ]
     assert kept == [second["id"]]
 
 
@@ -152,23 +172,35 @@ def test_cli_writes_the_same_event_with_its_own_source(pb):
 
 def test_cli_refuses_like_the_tool_and_writes_nothing(pb):
     before = events(pb)
-    for args in (("cv-bullets", "good"), ("nope", "helped"), ("plain-note", "helped"),
-                 ("diary", "helped"), ("cv-bullets", "helped", "--evidence", "e" * 301)):
+    for args in (
+        ("cv-bullets", "good"),
+        ("nope", "helped"),
+        ("plain-note", "helped"),
+        ("diary", "helped"),
+        ("cv-bullets", "helped", "--evidence", "e" * 301),
+    ):
         r = cli("lessons", "outcome", *args, "--vault", pb, ok=False)
         assert r.exit_code == 1 and "invalid_argument" in r.output
     assert events(pb) == before
     assert cli("lessons", "outcome", "diary", "helped", "--vault", pb, ok=False).output.replace(
-        "diary", "X") == cli("lessons", "outcome", "nope", "helped", "--vault", pb,
-                             ok=False).output.replace("nope", "X")
+        "diary", "X"
+    ) == cli("lessons", "outcome", "nope", "helped", "--vault", pb, ok=False).output.replace(
+        "nope", "X"
+    )
 
 
 def test_outcomes_load_back_through_events_live(pb):
     log(pb, {"playbook": "cv-bullets", "verdict": "confounded"})
     cli("lessons", "outcome", "cv-bullets", "no_effect", "--vault", pb)
-    got = [e for e in live(EventLog(Vault(pb)).iter_events())
-           if (e.get("payload") or {}).get("kind") == "lesson_outcome"]
+    got = [
+        e
+        for e in live(EventLog(Vault(pb)).iter_events())
+        if (e.get("payload") or {}).get("kind") == "lesson_outcome"
+    ]
     assert [(e["source"], e["payload"]["verdict"]) for e in got] == [
-        ("tutor", "confounded"), ("external", "no_effect")]
+        ("tutor", "confounded"),
+        ("external", "no_effect"),
+    ]
 
 
 def test_a_page_the_view_hides_reads_like_an_unknown_one(pb):

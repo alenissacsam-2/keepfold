@@ -58,28 +58,41 @@ GROUP, BATCH = 256, 64  # items embedded between saves; per model call
 _CHUNK = 500  # keys per SQL IN list
 _TRACK = re.compile(r"utm_\w*|si|feature|pp", re.I)
 # a page or a list of a video site, not something watched (after a 2-letter region: /in/...)
-NOT_WATCHED = frozenset("search results browse explore home login signin signup account "
-                        "settings profiles profile mylist my-list my-space watchlist feed "
-                        "channel channels categories genre genres help".split())
+NOT_WATCHED = frozenset(
+    "search results browse explore home login signin signup account "
+    "settings profiles profile mylist my-list my-space watchlist feed "
+    "channel channels categories genre genres help".split()
+)
 # a page of any other site that is not something read, anywhere in its path
-NOT_READ = frozenset("search results login logout signin signout signup sign-in sign-out "
-                     "sign-up register auth oauth account accounts settings preferences "
-                     "checkout cart".split())
+NOT_READ = frozenset(
+    "search results login logout signin signout signup sign-in sign-out "
+    "sign-up register auth oauth account accounts settings preferences "
+    "checkout cart".split()
+)
 VIDEO = frozenset(s for s, c in lists.SITE_HOSTS.items() if c == "video")
 SERVICE_OF = {s: name for _, name, ss in query.SERVICES for s in ss}
-TAIL = re.compile(r"\s*(?:[-|–—•]\s*)+(?:" + "|".join(
-    re.escape(n) for _, n, _ in query.SERVICES) + r"|Hotstar|Disney\+ Hotstar|Prime Video)\s*$",
-    re.I)
+TAIL = re.compile(
+    r"\s*(?:[-|–—•]\s*)+(?:"
+    + "|".join(re.escape(n) for _, n, _ in query.SERVICES)
+    + r"|Hotstar|Disney\+ Hotstar|Prime Video)\s*$",
+    re.I,
+)
 _HEAD = re.compile(r"^(?:Watched|Visited|Viewed)\s+", re.I)
 # words of a question that name no topic of a visit (wrappers, watch verbs, services)
-_SKIP = STOPWORDS | query._GENERIC | frozenset(
-    "watch watching watches watched seen saw viewed video videos movie movies film films series "
-    "show shows episode episodes short shorts clip clips youtube yt jiohotstar hotstar netflix "
-    "that this those about page pages site sites visit visited website".split())
+_SKIP = (
+    STOPWORDS
+    | query._GENERIC
+    | frozenset(
+        "watch watching watches watched seen saw viewed video videos movie movies film films series "
+        "show shows episode episodes short shorts clip clips youtube yt jiohotstar hotstar netflix "
+        "that this those about page pages site sites visit visited website".split()
+    )
+)
 _ACTIVITY = re.compile(r"\bvisit(?:ed|ing|s)?\b|\bbrows(?:e|ed|ing)\b", re.I)
 
 
 # ---- what an item is ------------------------------------------------------------------------
+
 
 def key_of(url: str, video: str | None) -> str:
     """The item a visit is of: "youtube:<id>" for a video, else the normalised URL."""
@@ -87,8 +100,9 @@ def key_of(url: str, video: str | None) -> str:
         return f"youtube:{video}"
     u = urlsplit(url)
     host = (u.hostname or "").rstrip(".").removeprefix("www.").removeprefix("m.")
-    q = sorted((a, b) for a, b in parse_qsl(u.query, keep_blank_values=True)
-               if not _TRACK.fullmatch(a))
+    q = sorted(
+        (a, b) for a, b in parse_qsl(u.query, keep_blank_values=True) if not _TRACK.fullmatch(a)
+    )
     return host + (u.path.rstrip("/") or "/") + (f"?{urlencode(q)}" if q else "")
 
 
@@ -141,13 +155,14 @@ def embed_text(title: str, channel: str, site: str, video) -> str:
 
 # ---- keeping them current -------------------------------------------------------------------
 
+
 def _in(xs) -> str:
     return ", ".join("?" * len(xs))
 
 
 def _chunks(xs: list):
     for i in range(0, len(xs), _CHUNK):
-        yield xs[i:i + _CHUNK]
+        yield xs[i : i + _CHUNK]
 
 
 def put_days(con: sqlite3.Connection, days, its: list) -> None:
@@ -168,8 +183,19 @@ def put_days(con: sqlite3.Connection, days, its: list) -> None:
         key, ts = key_of(k.url, k.video), it.start.timestamp()
         a = agg.get((it.day, key))
         if a is None:
-            a = agg[(it.day, key)] = [0, 0.0, ts, k.url, k.title, k.host, site, k.category,
-                                      int(k.maybe), k.video, it.channel or ""]
+            a = agg[(it.day, key)] = [
+                0,
+                0.0,
+                ts,
+                k.url,
+                k.title,
+                k.host,
+                site,
+                k.category,
+                int(k.maybe),
+                k.video,
+                it.channel or "",
+            ]
         if key not in last or ts - last[key] >= REPEAT_S:
             a[0] += 1
         last[key] = ts
@@ -183,11 +209,17 @@ def put_days(con: sqlite3.Connection, days, its: list) -> None:
     with con:
         old = set()
         for chunk in _chunks(days):
-            old |= {r[0] for r in con.execute(
-                f"SELECT key FROM item_days WHERE day IN ({_in(chunk)})", chunk)}
+            old |= {
+                r[0]
+                for r in con.execute(
+                    f"SELECT key FROM item_days WHERE day IN ({_in(chunk)})", chunk
+                )
+            }
             con.execute(f"DELETE FROM item_days WHERE day IN ({_in(chunk)})", chunk)
-        con.executemany("INSERT INTO item_days VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        [(d, key, *a) for (d, key), a in agg.items()])
+        con.executemany(
+            "INSERT INTO item_days VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [(d, key, *a) for (d, key), a in agg.items()],
+        )
         _rollup(con, old | {key for _, key in agg})
 
 
@@ -198,13 +230,28 @@ def _rollup(con: sqlite3.Connection, keys) -> None:
     for chunk in _chunks(keys):
         rows = con.execute(
             "SELECT key, day, n, secs, ts, url, title, host, site, category, maybe, video, "
-            f"channel FROM item_days WHERE key IN ({_in(chunk)}) ORDER BY ts", chunk).fetchall()
+            f"channel FROM item_days WHERE key IN ({_in(chunk)}) ORDER BY ts",
+            chunk,
+        ).fetchall()
         by: dict[str, list] = {}
         for key, day, n, secs, ts, url, title, host, site, cat, maybe, video, channel in rows:
             a = by.get(key)
             if a is None:
-                by[key] = [url, title, host, site, cat, maybe, video, channel, day, day, n,
-                           secs, ts]
+                by[key] = [
+                    url,
+                    title,
+                    host,
+                    site,
+                    cat,
+                    maybe,
+                    video,
+                    channel,
+                    day,
+                    day,
+                    n,
+                    secs,
+                    ts,
+                ]
                 continue
             a[0], a[2], a[3], a[6], a[12] = url, host, site, video, ts
             a[1], a[7] = title or a[1], channel or a[7]
@@ -212,8 +259,10 @@ def _rollup(con: sqlite3.Connection, keys) -> None:
             a[8], a[9] = min(a[8], day), max(a[9], day)
             a[10], a[11] = a[10] + n, a[11] + secs
         con.execute(f"DELETE FROM items WHERE key IN ({_in(chunk)})", chunk)
-        con.executemany("INSERT INTO items VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        [(key, *a, embed_text(a[1], a[7], a[3], a[6])) for key, a in by.items()])
+        con.executemany(
+            "INSERT INTO items VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [(key, *a, embed_text(a[1], a[7], a[3], a[6])) for key, a in by.items()],
+        )
     store.set_meta(con, "items_gen", os.urandom(8).hex())  # a reader's cache stamp (`_rows`)
 
 
@@ -222,8 +271,9 @@ def drop(con: sqlite3.Connection, pairs) -> int:
     rows of `pairs` [(day, key)] go and their items are rolled up from the rest (the days are
     made again on the next import). Day rows removed."""
     pairs = sorted(set(pairs))
-    n = sum(con.execute("DELETE FROM item_days WHERE day = ? AND key = ?", p).rowcount
-            for p in pairs)
+    n = sum(
+        con.execute("DELETE FROM item_days WHERE day = ? AND key = ?", p).rowcount for p in pairs
+    )
     _rollup(con, {k for _, k in pairs})
     return n
 
@@ -251,8 +301,15 @@ def rebuild(con: sqlite3.Connection, settings, batch: int = 20000, pause: float 
                 time.sleep(pause)
     with con:
         con.execute("DELETE FROM item_days WHERE day NOT IN (SELECT DISTINCT day FROM visits)")
-        _rollup(con, {k for (k,) in con.execute(
-            "SELECT key FROM items EXCEPT SELECT DISTINCT key FROM item_days")})
+        _rollup(
+            con,
+            {
+                k
+                for (k,) in con.execute(
+                    "SELECT key FROM items EXCEPT SELECT DISTINCT key FROM item_days"
+                )
+            },
+        )
         store.set_meta(con, "items_version", VERSION)
     return done
 
@@ -283,8 +340,9 @@ def _texts(vault: Vault) -> dict[str, str]:
         return dict(con.execute("SELECT key, text FROM items ORDER BY last DESC, key"))
 
 
-def update_vectors(vault: Vault, progress=None, budget: float | None = None, gate=None,
-                   embed=None) -> dict:
+def update_vectors(
+    vault: Vault, progress=None, budget: float | None = None, gate=None, embed=None
+) -> dict:
     """Embed the items whose text is new or changed, newest first, GROUP between saves (a run
     stopped by `budget` seconds or `gate()` goes on next time), into the store of `embed`'s
     model (default: the one search uses, `semantic.embedder_at`); drop the rows of items that
@@ -306,17 +364,28 @@ def update_vectors(vault: Vault, progress=None, budget: float | None = None, gat
         say(f"visit search: {len(texts)} items, {len(todo)} to embed")
         t0, done = time.monotonic(), 0
         while done < len(todo):
-            if done and ((budget is not None and time.monotonic() - t0 >= budget)
-                         or (gate is not None and not gate())):
+            if done and (
+                (budget is not None and time.monotonic() - t0 >= budget)
+                or (gate is not None and not gate())
+            ):
                 break
-            part = todo[done:done + GROUP]
+            part = todo[done : done + GROUP]
             vecs = semantic.embed_all(embed, [texts[k] for k in part], BATCH)
-            vecstore.put(con, {k: (_hash(texts[k]), True, np.zeros(1, np.int32), v[None])
-                               for k, v in zip(part, vecs, strict=True)})
+            vecstore.put(
+                con,
+                {
+                    k: (_hash(texts[k]), True, np.zeros(1, np.int32), v[None])
+                    for k, v in zip(part, vecs, strict=True)
+                },
+            )
             done += len(part)
     left = len(todo) - done
-    return {"items": len(texts), "embedded": done, "removed": gone, **({"left": left} if left
-                                                                        else {})}
+    return {
+        "items": len(texts),
+        "embedded": done,
+        "removed": gone,
+        **({"left": left} if left else {}),
+    }
 
 
 def prune(vault: Vault) -> int:
@@ -328,13 +397,20 @@ def prune(vault: Vault) -> int:
     texts, n = _texts(vault), 0
     for p in have:
         with closing(vecstore.connect(p, vault=vault)) as con:
-            n += vecstore.delete(con, [k for k, h in vecstore.manifests(con).items()
-                                       if k not in texts or _hash(texts[k]) != h])
+            n += vecstore.delete(
+                con,
+                [
+                    k
+                    for k, h in vecstore.manifests(con).items()
+                    if k not in texts or _hash(texts[k]) != h
+                ],
+            )
     return n
 
 
-def _vectors(vault: Vault, dim: int,
-             model: str = semantic.MODEL) -> tuple[dict[str, int], np.ndarray]:
+def _vectors(
+    vault: Vault, dim: int, model: str = semantic.MODEL
+) -> tuple[dict[str, int], np.ndarray]:
     """({key: row}, float32 unit rows) as stored for `dim` by `model`; this process keeps
     them and reads only what other processes saved since."""
     none = ({}, np.zeros((0, dim), np.float32))
@@ -361,6 +437,7 @@ def _vectors(vault: Vault, dim: int,
 
 # ---- who may see an item --------------------------------------------------------------------
 
+
 class _Judge:
     """`hidden(row)`: whether an item is shown only on the private side (True), on the visible
     side (False) or nowhere (None), under the browsing settings, the local model's verdicts and
@@ -382,17 +459,28 @@ class _Judge:
         from keepfold.browse import build
 
         s = self.settings
-        r = (None, 0.0, row["last"], row["url"], row["title"], row["host"], row["category"],
-             row["maybe"], None, None, row["video"])
+        r = (
+            None,
+            0.0,
+            row["last"],
+            row["url"],
+            row["title"],
+            row["host"],
+            row["category"],
+            row["maybe"],
+            None,
+            None,
+            row["video"],
+        )
         if (k := store._kept(r, s)) is None:
             return None
-        it = build.Item(row["last"], datetime.fromtimestamp(row["ts"], UTC), 0.0, k, "",
-                        row["channel"])
+        it = build.Item(
+            row["last"], datetime.fromtimestamp(row["ts"], UTC), 0.0, k, "", row["channel"]
+        )
         if not (kept := build._apply([it], self.verdicts, s, True, Counter())):
             return None
         k = kept[0].k
-        key = sites._key(row["site"], k.category,
-                         privacy.in_domains(k.host, s.private) or k.local)
+        key = sites._key(row["site"], k.category, privacy.in_domains(k.host, s.private) or k.local)
         sides = [self.side(d, key) for d in (days() if sites._deep(s, key) else [row["last"]])]
         if not sides or any(h is None for h in sides):
             return None
@@ -402,8 +490,23 @@ class _Judge:
 # ---- searching them -------------------------------------------------------------------------
 
 _ROWS: dict = {}  # vault root -> (store.version, [row dicts], [word sets])
-_COLS = ("key", "url", "title", "host", "site", "category", "maybe", "video", "channel",
-         "first", "last", "n", "secs", "ts", "text")
+_COLS = (
+    "key",
+    "url",
+    "title",
+    "host",
+    "site",
+    "category",
+    "maybe",
+    "video",
+    "channel",
+    "first",
+    "last",
+    "n",
+    "secs",
+    "ts",
+    "text",
+)
 
 
 def words(text: str) -> set[str]:
@@ -416,8 +519,10 @@ def _rows(vault: Vault, con) -> tuple[list[dict], list[set]]:
     stamp = store.get_meta(con, "items_gen")
     hit = _ROWS.get(vault.root)
     if hit is None or hit[0] != stamp:
-        rows = [dict(zip(_COLS, r, strict=True)) for r in con.execute(
-            f"SELECT {', '.join(_COLS)} FROM items")]
+        rows = [
+            dict(zip(_COLS, r, strict=True))
+            for r in con.execute(f"SELECT {', '.join(_COLS)} FROM items")
+        ]
         hit = _ROWS[vault.root] = (stamp, rows, [words(r["text"]) for r in rows])
     return hit[1], hit[2]
 
@@ -425,8 +530,11 @@ def _rows(vault: Vault, con) -> tuple[list[dict], list[set]]:
 def activity(text: str, reading=None) -> bool:
     """A question about the person's own watching or browsing: a watch word, a video noun, a
     named service or "visited"/"browsed"."""
-    return bool(query._WATCHES.search(text or "") or _ACTIVITY.search(text or "")
-                or (reading is not None and reading.sites))
+    return bool(
+        query._WATCHES.search(text or "")
+        or _ACTIVITY.search(text or "")
+        or (reading is not None and reading.sites)
+    )
 
 
 def recency(last: str, today: date) -> float:
@@ -443,17 +551,29 @@ def _cite(vault: Vault, day: str, hidden: bool, viewer: str, switches: dict) -> 
     on disk."""
     pub = f"browse/browse-{day}.md"
     prv = f"{PRIVATE_BROWSE_DIR}/browse-private-{day}.md"
-    if not hidden and (viewer == "mcp" or switches.get("browsing")) \
-            and (vault.root / pub).is_file():
+    if (
+        not hidden
+        and (viewer == "mcp" or switches.get("browsing"))
+        and (vault.root / pub).is_file()
+    ):
         return pub
     if viewer != "mcp" and switches.get("private") and (vault.root / prv).is_file():
         return prv
     return prv if hidden else pub
 
 
-def search(vault: Vault, text: str, k: int, *, viewer: str = "chat_local",
-           switches: dict | None = None, between: tuple[str, str] | None = None,
-           domains=None, today: date | None = None, meaning: bool = True) -> list[dict]:
+def search(
+    vault: Vault,
+    text: str,
+    k: int,
+    *,
+    viewer: str = "chat_local",
+    switches: dict | None = None,
+    between: tuple[str, str] | None = None,
+    domains=None,
+    today: date | None = None,
+    meaning: bool = True,
+) -> list[dict]:
     """Up to `k` visit items for `text`, best first, as passages (`ask._passages`' shape, kind
     "visit", `key` "visit:<item>", `private` when only the private side may show it), each
     one `viewer` may see now (`access.may_see`; `switches`, Chat's, for "chat_local"). Filters
@@ -465,16 +585,24 @@ def search(vault: Vault, text: str, k: int, *, viewer: str = "chat_local",
     0.85 x that + RECENCY x exp(-ln2 x age / HALF_LIFE) by its last visit. Titles are
     untrusted page text: wrap them before a model reads them."""
     switches = switches or {}
-    if k <= 0 or not store.exists(vault) or (viewer == "chat_local" and not (
-            switches.get("browsing") or switches.get("private"))):
+    if (
+        k <= 0
+        or not store.exists(vault)
+        or (viewer == "chat_local" and not (switches.get("browsing") or switches.get("private")))
+    ):
         return []
     today = today or date.fromisoformat(local_day(datetime.now(UTC)))
     want = {w for w in words(text) if not w.isdigit() and len(w) > 1} - _SKIP
     q, model, embed = None, semantic.MODEL, None
-    if meaning and (embed := semantic.embedder_at(vault.root)) is not None and (
-            text or "").strip() and semantic.cosine_counts(text, embed):
-        q = semantic._rows_unit(semantic.query_vector(
-            embed, semantic.QUERY_PREFIX + text.strip())[None])[0]
+    if (
+        meaning
+        and (embed := semantic.embedder_at(vault.root)) is not None
+        and (text or "").strip()
+        and semantic.cosine_counts(text, embed)
+    ):
+        q = semantic._rows_unit(
+            semantic.query_vector(embed, semantic.QUERY_PREFIX + text.strip())[None]
+        )[0]
         model = semantic.model_of(embed, len(q))
     if not want and q is None:
         return []
@@ -482,8 +610,12 @@ def search(vault: Vault, text: str, k: int, *, viewer: str = "chat_local",
         rows, toks = _rows(vault, con)
         on = None
         if between is not None:
-            on = dict(con.execute("SELECT key, MAX(day) FROM item_days WHERE day BETWEEN ? AND ? "
-                                  "GROUP BY key", between))
+            on = dict(
+                con.execute(
+                    "SELECT key, MAX(day) FROM item_days WHERE day BETWEEN ? AND ? GROUP BY key",
+                    between,
+                )
+            )
         at, cosines = {}, None
         if q is not None:
             at, m = _vectors(vault, len(q), model)
@@ -499,8 +631,11 @@ def search(vault: Vault, text: str, k: int, *, viewer: str = "chat_local",
             if kw <= 0 and cos < fu.floor:
                 continue
             rel = fu.w_cos * cos + fu.w_kw * kw
-            score = rel if between is not None else \
-                (1 - RECENCY) * rel + RECENCY * recency(r["last"], today)
+            score = (
+                rel
+                if between is not None
+                else (1 - RECENCY) * rel + RECENCY * recency(r["last"], today)
+            )
             scored.append((-score, r["key"], i, cos, kw))
         scored.sort()
         judge, out = None, []
@@ -509,28 +644,48 @@ def search(vault: Vault, text: str, k: int, *, viewer: str = "chat_local",
                 break
             r = rows[i]
             judge = judge or _Judge(vault)
-            h = judge.hidden(r, lambda key=key: [d for (d,) in con.execute(
-                "SELECT day FROM item_days WHERE key = ?", (key,))])
+            h = judge.hidden(
+                r,
+                lambda key=key: [
+                    d for (d,) in con.execute("SELECT day FROM item_days WHERE key = ?", (key,))
+                ],
+            )
             if h is None or not access.may_see(
-                    viewer, access.Audience.LOCAL if h else access.Audience.CLOUD, "browse",
-                    switches):
+                viewer, access.Audience.LOCAL if h else access.Audience.CLOUD, "browse", switches
+            ):
                 continue
             day = on[key] if on is not None else r["last"]
             line = r["text"]
             visits = f"{r['n']} visit{'s' * (r['n'] != 1)}"
             span = r["first"] if r["first"] == r["last"] else f"{r['first']} to {r['last']}"
-            out.append({"path": _cite(vault, day, h, viewer, switches),
-                        "title": clean_title(r["title"], r["site"]) or name_of(r["site"]),
-                        "text": f"{line}\n{visits} · {span}", "kind": "visit", "day": day,
-                        "at": 0, "origin": "imported from your browsing", "key": f"visit:{key}",
-                        "site": name_of(r["site"]), "channel": render.plain(r["channel"], 80),
-                        "visits": r["n"], "first": r["first"], "last": r["last"],
-                        "_cos": cos, "_cover": kw, **({"private": True} if h else {})})
+            out.append(
+                {
+                    "path": _cite(vault, day, h, viewer, switches),
+                    "title": clean_title(r["title"], r["site"]) or name_of(r["site"]),
+                    "text": f"{line}\n{visits} · {span}",
+                    "kind": "visit",
+                    "day": day,
+                    "at": 0,
+                    "origin": "imported from your browsing",
+                    "key": f"visit:{key}",
+                    "site": name_of(r["site"]),
+                    "channel": render.plain(r["channel"], 80),
+                    "visits": r["n"],
+                    "first": r["first"],
+                    "last": r["last"],
+                    "_cos": cos,
+                    "_cover": kw,
+                    **({"private": True} if h else {}),
+                }
+            )
     return out
 
 
 def line(p: dict) -> str:
     """One hit as an MCP line: its text, never its URL."""
-    return (f"- {p['title']}" + (f" — {p['channel']}" if p.get("channel") else "")
-            + f" · {p['site']} · last {p['day']} · {p['visits']} visit"
-            + ("s" if p["visits"] != 1 else ""))
+    return (
+        f"- {p['title']}"
+        + (f" — {p['channel']}" if p.get("channel") else "")
+        + f" · {p['site']} · last {p['day']} · {p['visits']} visit"
+        + ("s" if p["visits"] != 1 else "")
+    )

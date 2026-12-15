@@ -17,8 +17,10 @@ import pytest
 
 ASSETS = Path(keepfold_business.__file__).parent / "assets"
 TEAM = ASSETS / "team"
-SINKS = re.compile(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|"
-                   r"createContextualFragment|\beval\(|new Function")
+SINKS = re.compile(
+    r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|"
+    r"createContextualFragment|\beval\(|new Function"
+)
 EVIL = '<img src=x onerror="alert(1)">'
 
 HARNESS = r"""
@@ -256,8 +258,14 @@ async function admin() {
 })();
 """  # noqa: E501  (JavaScript)
 
-LICENSE = {"mode": "evaluation", "firm": "", "seats": 5, "used": 3, "days_left": 12,
-           "until": "2026-12-18"}
+LICENSE = {
+    "mode": "evaluation",
+    "firm": "",
+    "seats": 5,
+    "used": 3,
+    "days_left": 12,
+    "until": "2026-12-18",
+}
 
 
 def route(data, status=200):
@@ -267,8 +275,15 @@ def route(data, status=200):
 def routes(role="member", license_=None, **extra):
     r = {
         "GET /auth/session": route({"csrf": "csrf-token", "role": role, "user_id": "u-1"}),
-        "GET /api/team/me": route({"id": "u-1", "name": "Alice", "email": "a@x.test", "role": role,
-                                   "license": license_ or LICENSE}),
+        "GET /api/team/me": route(
+            {
+                "id": "u-1",
+                "name": "Alice",
+                "email": "a@x.test",
+                "role": role,
+                "license": license_ or LICENSE,
+            }
+        ),
         "GET /api/team/spaces": route({"spaces": [{"id": "hr", "name": "HR", "perm": "steward"}]}),
         "POST /auth/logout": route({"ok": True}),
     }
@@ -283,9 +298,20 @@ def run(tmp_path, scenario, rts):
     data.write_text(json.dumps({"scenario": scenario, "routes": rts}), encoding="utf-8")
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
-    r = subprocess.run([node, str(harness), str(TEAM / "team.js"), str(TEAM / "admin.js"),
-                        str(TEAM / "index.html"), str(data)], capture_output=True, text=True,
-                       encoding="utf-8", timeout=60)
+    r = subprocess.run(
+        [
+            node,
+            str(harness),
+            str(TEAM / "team.js"),
+            str(TEAM / "admin.js"),
+            str(TEAM / "index.html"),
+            str(data),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    )
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout.strip().splitlines()[-1])
     assert out["errors"] == [] and out["sinks"] == [], out
@@ -302,32 +328,71 @@ def test_no_business_js_has_an_html_sink():
 
 
 def test_member_pages(tmp_path):
-    item = lambda qid, title: {"id": qid, "space": "hr", "tool": "keepfold_add", "who": "Bob / claude-ai",  # noqa: E731
-                               "ts": "", "looks_like": [],
-                               "args": {"kind": "note", "title": title, "fields": {"summary": "s"}}}
+    item = lambda qid, title: {
+        "id": qid,
+        "space": "hr",
+        "tool": "keepfold_add",
+        "who": "Bob / claude-ai",  # noqa: E731
+        "ts": "",
+        "looks_like": [],
+        "args": {"kind": "note", "title": title, "fields": {"summary": "s"}},
+    }
     rts = routes(
-        **{"GET /api/team/queue": {"items": [item("Q1", EVIL), item("Q2", "Second")]},
-           "GET /api/team/queue/mine": {"items": []},
-           "GET /api/team/search": {"results": [{"id": "@hr/p1", "space": "hr", "kind": "note",
-                                                 "title": "<b>bold</b> title",
-                                                 "snippet": f"snip {EVIL}"}]},
-           "GET /api/team/read": {"id": "@hr/p1", "title": "<b>bold</b> title", "space": "hr",
-                                  "text": f"Line {EVIL}\nsecond"},
-           "GET /api/team/tokens": {"tokens": [{
-               "id": "t-1", "label": "laptop", "created_at": "2026-12-01T00:00:00Z",
-               "expires_at": "2027-03-01T00:00:00Z", "last_used_at": None, "revoked_at": None,
-               "state": "live"}]}})
-    for k, v in {"POST /api/team/tokens": {"id": "t-2", "code": "kft_SECRETCODE"},
-                 "POST /api/team/tokens/revoke": {"ok": True},
-                 "POST /api/team/queue/reject": {"ok": True, "id": "Q1"},
-                 "POST /api/team/queue/approve": {"ok": True, "id": "Q2"},
-                 "POST /api/team/queue/undo": {"ok": True, "id": "Q2"}}.items():
+        **{
+            "GET /api/team/queue": {"items": [item("Q1", EVIL), item("Q2", "Second")]},
+            "GET /api/team/queue/mine": {"items": []},
+            "GET /api/team/search": {
+                "results": [
+                    {
+                        "id": "@hr/p1",
+                        "space": "hr",
+                        "kind": "note",
+                        "title": "<b>bold</b> title",
+                        "snippet": f"snip {EVIL}",
+                    }
+                ]
+            },
+            "GET /api/team/read": {
+                "id": "@hr/p1",
+                "title": "<b>bold</b> title",
+                "space": "hr",
+                "text": f"Line {EVIL}\nsecond",
+            },
+            "GET /api/team/tokens": {
+                "tokens": [
+                    {
+                        "id": "t-1",
+                        "label": "laptop",
+                        "created_at": "2026-12-01T00:00:00Z",
+                        "expires_at": "2027-03-01T00:00:00Z",
+                        "last_used_at": None,
+                        "revoked_at": None,
+                        "state": "live",
+                    }
+                ]
+            },
+        }
+    )
+    for k, v in {
+        "POST /api/team/tokens": {"id": "t-2", "code": "kft_SECRETCODE"},
+        "POST /api/team/tokens/revoke": {"ok": True},
+        "POST /api/team/queue/reject": {"ok": True, "id": "Q1"},
+        "POST /api/team/queue/approve": {"ok": True, "id": "Q2"},
+        "POST /api/team/queue/undo": {"ok": True, "id": "Q2"},
+    }.items():
         rts[k] = route(v)
     o = run(tmp_path, "member", rts)
     # Admin appears only for admins; the member's nav is the You group, in order
     assert o["hidden"] == {"admin": True, "navAdmin": True} and o["adminButtons"] == []
-    assert o["nav"] == ["Spaces", "Search", "My proposals", "Queue", "Receipts", "Apps and tokens",
-                        "My export"]
+    assert o["nav"] == [
+        "Spaces",
+        "Search",
+        "My proposals",
+        "Queue",
+        "Receipts",
+        "Apps and tokens",
+        "My export",
+    ]
     assert (o["current"], o["title"], o["focus"]) == (["Spaces"], "Spaces", "title")
     assert o["badge"] == "2" and o["who"] == "Alice, member"
     assert o["banner"] == ["Evaluation: 12 days left, 3 of 5 people", False]
@@ -346,44 +411,99 @@ def test_member_pages(tmp_path):
     assert o["code"] == ["kft_SECRETCODE", True] and o["clipboard"] == ["kft_SECRETCODE"]
     assert o["codeAgain"] is None
     assert o["revoke1"] == ["Confirm revoke", True] and o["revoke2"] == [
-        ["/api/team/tokens/revoke", {"id": "t-1"}]]
+        ["/api/team/tokens/revoke", {"id": "t-1"}]
+    ]
     # every state-changing request is JSON with the CSRF token from /auth/session
     assert o["csrf"] == ["csrf-token"] and o["ctype"] == ["application/json"]
     assert o["signout"] == [True, "/login"]
 
 
 def test_admin_pages(tmp_path):
-    user = lambda i, name, email, status: {"id": i, "name": name, "email": email, "role": "member",  # noqa: E731
-                                           "status": status, "created_at": "2026-12-01", "tokens": 0,
-                                           "link": status != "disabled"}
-    rts = routes("admin", **{
-        "GET /api/team/queue/mine": {"items": []},
-        "GET /api/team/admin/users": {"roles": ["admin", "member", "viewer"], "users": [
-            user("u-1", "Alice", "a@x.test", "active"), user("u-2", "Dee", "d@x.test", "disabled"),
-            user("u-6", "Bea", "b@x.test", "active"),
-            user("u-3", "Ivy", "i@x.test", "invited"), user("u-4", "Sso", "s@x.test", "invited")
-            | {"link": False}]},
-        "GET /api/team/admin/tokens": {"killed": False, "tokens": [{
-            "id": "t-1", "who": EVIL, "label": "laptop", "last_used_at": None, "state": "live"}]},
-        "GET /api/team/admin/audit": {"rows": [{"ts": "2026-12-01T00:00:00Z", "action": "kill.on",
-                                                "actor": "u-1", "via": "web", "space": None,
-                                                "ids": ["abcd1234abcd1234"], "result": "ok",
-                                                "meta": {}}]},
-        "GET /api/team/admin/audit/verify": {"ok": True, "records": 7, "broken": None},
-        "GET /api/team/admin/settings": {"tls": {"mode": "generated", "fingerprint": "AB:CD"},
-                                         "disk": {"state": "on", "method": "BitLocker"},
-                                         "zero_egress": True, "oidc": []}})
-    for k, v in {"POST /api/team/admin/users/remove": {"ok": True},
-                 "POST /api/team/admin/users/link": {"ok": True, "link": "/auth/invite#CODE1"},
-                 "POST /api/team/admin/users": {"ok": True, "id": "u-5", "link": "/auth/invite#CODE2"},
-                 "POST /api/team/admin/kill": {"ok": True, "killed": True},
-                 "POST /api/team/admin/forget": {"ok": True, "vaults": ["hr"],
-                                                 "removed": {"notes": 1}, "left": ["Backups"]}}.items():
+    user = lambda i, name, email, status: {
+        "id": i,
+        "name": name,
+        "email": email,
+        "role": "member",  # noqa: E731
+        "status": status,
+        "created_at": "2026-12-01",
+        "tokens": 0,
+        "link": status != "disabled",
+    }
+    rts = routes(
+        "admin",
+        **{
+            "GET /api/team/queue/mine": {"items": []},
+            "GET /api/team/admin/users": {
+                "roles": ["admin", "member", "viewer"],
+                "users": [
+                    user("u-1", "Alice", "a@x.test", "active"),
+                    user("u-2", "Dee", "d@x.test", "disabled"),
+                    user("u-6", "Bea", "b@x.test", "active"),
+                    user("u-3", "Ivy", "i@x.test", "invited"),
+                    user("u-4", "Sso", "s@x.test", "invited") | {"link": False},
+                ],
+            },
+            "GET /api/team/admin/tokens": {
+                "killed": False,
+                "tokens": [
+                    {
+                        "id": "t-1",
+                        "who": EVIL,
+                        "label": "laptop",
+                        "last_used_at": None,
+                        "state": "live",
+                    }
+                ],
+            },
+            "GET /api/team/admin/audit": {
+                "rows": [
+                    {
+                        "ts": "2026-12-01T00:00:00Z",
+                        "action": "kill.on",
+                        "actor": "u-1",
+                        "via": "web",
+                        "space": None,
+                        "ids": ["abcd1234abcd1234"],
+                        "result": "ok",
+                        "meta": {},
+                    }
+                ]
+            },
+            "GET /api/team/admin/audit/verify": {"ok": True, "records": 7, "broken": None},
+            "GET /api/team/admin/settings": {
+                "tls": {"mode": "generated", "fingerprint": "AB:CD"},
+                "disk": {"state": "on", "method": "BitLocker"},
+                "zero_egress": True,
+                "oidc": [],
+            },
+        },
+    )
+    for k, v in {
+        "POST /api/team/admin/users/remove": {"ok": True},
+        "POST /api/team/admin/users/link": {"ok": True, "link": "/auth/invite#CODE1"},
+        "POST /api/team/admin/users": {"ok": True, "id": "u-5", "link": "/auth/invite#CODE2"},
+        "POST /api/team/admin/kill": {"ok": True, "killed": True},
+        "POST /api/team/admin/forget": {
+            "ok": True,
+            "vaults": ["hr"],
+            "removed": {"notes": 1},
+            "left": ["Backups"],
+        },
+    }.items():
         rts[k] = route(v)
     o = run(tmp_path, "admin", rts)
     assert o["hidden"] == {"admin": False, "navAdmin": False}
-    assert o["adminButtons"] == ["People", "Spaces and access", "Tokens and kill switch", "Audit",
-                                 "Exports", "Forget", "License", "Settings", "Status"]
+    assert o["adminButtons"] == [
+        "People",
+        "Spaces and access",
+        "Tokens and kill switch",
+        "Audit",
+        "Exports",
+        "Forget",
+        "License",
+        "Settings",
+        "Status",
+    ]
     assert o["remove"] == [True, True, False]  # armed only by the person's own email
     assert o["removed"] == [{"id": "u-2", "email": "D@X.test"}]
     assert o["link1"] == ["Confirm reset", True] and o["link2"] == [{"id": "u-6"}]
@@ -405,14 +525,44 @@ def test_admin_pages(tmp_path):
     assert any("BitLocker" in r for r in o["settings"]) and any("AB:CD" in r for r in o["settings"])
 
 
-@pytest.mark.parametrize("lic, text, hidden, cls", [
-    (LICENSE, "Evaluation: 12 days left, 3 of 5 people", False, "readonly"),
-    ({"mode": "licensed", "firm": "Acme", "seats": 25, "used": 3, "days_left": 90,
-      "until": "2027-03-05"}, "", True, "readonly"),
-    ({"mode": "licensed", "firm": "Acme", "seats": 25, "used": 3, "days_left": 9,
-      "until": "2026-12-15"}, "Licensed to Acme until 2026-12-15", False, "readonly"),
-    ({"mode": "expired", "firm": "", "seats": 5, "used": 3, "days_left": 0, "until": None},
-     "License expired: pages are read-only; exports still work", False, "readonly expired")])
+@pytest.mark.parametrize(
+    "lic, text, hidden, cls",
+    [
+        (LICENSE, "Evaluation: 12 days left, 3 of 5 people", False, "readonly"),
+        (
+            {
+                "mode": "licensed",
+                "firm": "Acme",
+                "seats": 25,
+                "used": 3,
+                "days_left": 90,
+                "until": "2027-03-05",
+            },
+            "",
+            True,
+            "readonly",
+        ),
+        (
+            {
+                "mode": "licensed",
+                "firm": "Acme",
+                "seats": 25,
+                "used": 3,
+                "days_left": 9,
+                "until": "2026-12-15",
+            },
+            "Licensed to Acme until 2026-12-15",
+            False,
+            "readonly",
+        ),
+        (
+            {"mode": "expired", "firm": "", "seats": 5, "used": 3, "days_left": 0, "until": None},
+            "License expired: pages are read-only; exports still work",
+            False,
+            "readonly expired",
+        ),
+    ],
+)
 def test_the_license_banner(tmp_path, lic, text, hidden, cls):
     o = run(tmp_path, "banner", routes(license_=lic))
     assert o["banner"] == [text, hidden, cls]

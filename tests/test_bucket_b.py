@@ -28,8 +28,9 @@ runner = CliRunner()
 
 
 def void(call, event_id, reason):
-    return call("keepfold_log", {"kind": "void",
-                               "payload": {"event_id": event_id, "reason": reason}})
+    return call(
+        "keepfold_log", {"kind": "void", "payload": {"event_id": event_id, "reason": reason}}
+    )
 
 
 ASK = {"concept": "two-pointers", "item_type": "recall", "question": "Q?"}
@@ -41,17 +42,16 @@ def test_void_tool_and_end_card(root):
     async def body(call):
         await call("keepfold_start", {"mode": "learn"})
         ask = await call("keepfold_ask", ASK)
-        await call("keepfold_grade", {"item_id": ask["item_id"], "learner_answer": "a",
-                                    "verdict": "wrong"})
+        await call(
+            "keepfold_grade", {"item_id": ask["item_id"], "learner_answer": "a", "verdict": "wrong"}
+        )
         gid = next(e["id"] for e in events(root) if e["kind"] == "grade")
         v = await void(call, gid, "typo")
         assert v["voided"] == gid
         vid = next(e["id"] for e in events(root) if e["kind"] == "void")
-        assert (await void(call, gid, "again"))[
-            "error"] == "invalid_argument"
+        assert (await void(call, gid, "again"))["error"] == "invalid_argument"
         assert (await void(call, vid, "x"))["error"]
-        assert (await void(call, "nope", "x"))[
-            "error"] == "unknown_id"
+        assert (await void(call, "nope", "x"))["error"] == "unknown_id"
         out["card"] = (await call("keepfold_end"))["display"]
         out["gid"] = gid
 
@@ -64,8 +64,11 @@ def test_void_tool_and_end_card(root):
 def test_void_tool_opens_ambient_session(root):
     async def body(call):
         gid = EventLog(Vault(root)).append(
-            session="cli", kind="grade", source="external",
-            fields={"object": "concept:two-pointers", "verdict": "correct", "hints": 0})["id"]
+            session="cli",
+            kind="grade",
+            source="external",
+            fields={"object": "concept:two-pointers", "verdict": "correct", "hints": 0},
+        )["id"]
         await void(call, gid, "mistaken")
 
     run(root, body)
@@ -74,8 +77,11 @@ def test_void_tool_opens_ambient_session(root):
 
 def test_cli_void(root):
     gid = EventLog(Vault(root)).append(
-        session="cli", kind="grade", source="external",
-        fields={"object": "concept:two-pointers", "verdict": "correct", "hints": 0})["id"]
+        session="cli",
+        kind="grade",
+        source="external",
+        fields={"object": "concept:two-pointers", "verdict": "correct", "hints": 0},
+    )["id"]
     r = runner.invoke(app, ["void", gid, "--reason", "oops", "--vault", str(root)])
     assert r.exit_code == 0, r.output
     r = runner.invoke(app, ["void", gid, "--reason", "oops", "--vault", str(root)])
@@ -89,9 +95,16 @@ def test_minted_mistake_in_changed_list(root):
 
     async def body(call):
         await call("keepfold_start", {"mode": "learn"})
-        g = await call("keepfold_grade", {
-            "concept": "two-pointers", "question": "Q?", "learner_answer": "a",
-            "verdict": "wrong", "new_mistake": {"title": "Skips the middle", "why": "bounds"}})
+        g = await call(
+            "keepfold_grade",
+            {
+                "concept": "two-pointers",
+                "question": "Q?",
+                "learner_answer": "a",
+                "verdict": "wrong",
+                "new_mistake": {"title": "Skips the middle", "why": "bounds"},
+            },
+        )
         out["mid"] = g["mistake"]
         out["card"] = (await call("keepfold_end"))["display"]
 
@@ -125,8 +138,14 @@ def test_open_event_lets_sweep_close_and_commit_a_patch_only_session(root, monke
 
 
 def test_text_caps_2000():
-    _check_fields({"question": "q" * 2000, "answer_key": "k" * 2000,
-                   "learner_answer": "a" * 2000, "payload": {"text": "p" * 2000}})
+    _check_fields(
+        {
+            "question": "q" * 2000,
+            "answer_key": "k" * 2000,
+            "learner_answer": "a" * 2000,
+            "payload": {"text": "p" * 2000},
+        }
+    )
     for f in ({"question": "q" * 2001}, {"payload": {"text": "p" * 2001}}):
         with pytest.raises(VaultError):
             _check_fields(f)
@@ -136,6 +155,7 @@ def test_dashboard_opens_the_app(root, monkeypatch):
     """`keepfold dashboard` opens the running app's home (its window, else the browser), or
     starts the app as `keepfold app` does."""
     from keepfold.app import server
+
     opened, shown, ran = [], [], []
     monkeypatch.setattr(webbrowser, "open", lambda url: opened.append(url))
     monkeypatch.setattr(server, "running_url", lambda: "http://127.0.0.1:1/?t=k")
@@ -155,14 +175,18 @@ def test_init_appends_workspace_ignore_once(root):
         r = runner.invoke(app, ["init", str(root)])
         assert r.exit_code == 0, r.output
     lines = (root / ".gitignore").read_text(encoding="utf-8").splitlines()
-    assert lines == [".keepfold/*", "!.keepfold/format.json",  # A5: after .keepfold/*
-                     ".obsidian/workspace*.json", "browse/private/",  # C3
-                     "archive/chats/", ".*.tmp"]  # v9 C5, D1
+    assert lines == [
+        ".keepfold/*",
+        "!.keepfold/format.json",  # A5: after .keepfold/*
+        ".obsidian/workspace*.json",
+        "browse/private/",  # C3
+        "archive/chats/",
+        ".*.tmp",
+    ]  # v9 C5, D1
 
 
 def test_norm_answer():
-    assert _norm_answer("`O(n log n)`") == _norm_answer("O(nlogn)") == _norm_answer(
-        "o( N  LOG N )")
+    assert _norm_answer("`O(n log n)`") == _norm_answer("O(nlogn)") == _norm_answer("o( N  LOG N )")
     assert _norm_answer(" $x^2$  y ") == "x^2 y"
 
 
@@ -174,8 +198,10 @@ def test_answer_key_normalised_match_only_upgrades(root):
         b = await call("keepfold_ask", {**ASK, "answer_key": "O(n)"})
         err = await call("keepfold_grade", {"item_id": b["item_id"], "learner_answer": "O(1)"})
         assert err["error"] == "invalid_argument"  # a mismatch cannot supply a verdict
-        await call("keepfold_grade", {"item_id": b["item_id"], "learner_answer": "O(1)",
-                                    "verdict": "partial"})
+        await call(
+            "keepfold_grade",
+            {"item_id": b["item_id"], "learner_answer": "O(1)", "verdict": "partial"},
+        )
 
     run(root, body)
     g = [e for e in events(root) if e["kind"] == "grade"]
@@ -201,8 +227,10 @@ def test_is_ready_predicate():
     assert not is_ready("not_started", c("b"), st)
     assert not is_ready("not_started", c("missing"), st)
     # Solid waits for the 7-day gap check; two pass days already unlock dependents
-    st |= {"two": SimpleNamespace(state="learning", pass_days=2),
-           "one": SimpleNamespace(state="learning", pass_days=1)}
+    st |= {
+        "two": SimpleNamespace(state="learning", pass_days=2),
+        "one": SimpleNamespace(state="learning", pass_days=1),
+    }
     assert is_ready("not_started", c("two", "a"), st)
     assert not is_ready("not_started", c("two", "one"), st)
 
@@ -213,8 +241,9 @@ def test_new_modes_start_with_hint_not_plan_and_allow_writes(root, mode):
         out = await call("keepfold_start", {"mode": mode})
         assert out["mode"] == mode and out["today"] == [] and out["brief"] is not None
         assert "Today's plan" not in out["display"] and len(out["display"].splitlines()) == 2
-        assert "error" not in await call("keepfold_log", {"kind": "journal",
-                                                         "payload": {"text": "hi"}})
+        assert "error" not in await call(
+            "keepfold_log", {"kind": "journal", "payload": {"text": "hi"}}
+        )
 
     run(root, body)
 
@@ -233,7 +262,8 @@ def test_journal_only_session_is_a_change(root):
     (sess,) = (root / "sessions").glob("*.md")
     assert "- journal line added ×2" in sess.read_text(encoding="utf-8")
     assert "session log: 2 changes" in next((root / "journal").glob("*.md")).read_text(
-        encoding="utf-8")
+        encoding="utf-8"
+    )
 
 
 def test_log_next_gets_budget_hint_once(root, monkeypatch):

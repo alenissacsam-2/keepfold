@@ -33,24 +33,37 @@ def apps(_no_real_home, monkeypatch):
     h = _no_real_home
     monkeypatch.setattr(targets, "_which", lambda c: None)
     monkeypatch.setattr(clients, "mcp_command", lambda: EXE)
-    for d in ("LOCALAPPDATA/Claude-Data/claude_ab12", "XDG_CONFIG_HOME/Claude",
-              "Library/Application Support/Claude", ".claude", ".codex", ".gemini"):
+    for d in (
+        "LOCALAPPDATA/Claude-Data/claude_ab12",
+        "XDG_CONFIG_HOME/Claude",
+        "Library/Application Support/Claude",
+        ".claude",
+        ".codex",
+        ".gemini",
+    ):
         (h / d).mkdir(parents=True)
-    files = {clients.claude_desktop_config_paths()[0]: {"mcpServers": {"keepfold": PERSONAL,
-                                                                        "other": OTHER}},
-             h / ".claude.json": {"mcpServers": {"keepfold": PERSONAL}},
-             h / ".claude" / "settings.json": {"hooks": {"UserPromptSubmit": [OWN_HOOK]}},
-             h / ".gemini" / "settings.json": {"mcpServers": {"keepfold": PERSONAL}}}
+    files = {
+        clients.claude_desktop_config_paths()[0]: {
+            "mcpServers": {"keepfold": PERSONAL, "other": OTHER}
+        },
+        h / ".claude.json": {"mcpServers": {"keepfold": PERSONAL}},
+        h / ".claude" / "settings.json": {"hooks": {"UserPromptSubmit": [OWN_HOOK]}},
+        h / ".gemini" / "settings.json": {"mcpServers": {"keepfold": PERSONAL}},
+    }
     for p, data in files.items():
         p.write_text(json.dumps(data, indent=2), "utf-8")
     (h / ".codex" / "config.toml").write_text(
-        '[mcp_servers.keepfold]\ncommand = "C:/old/keepfold.exe"\nargs = ["mcp"]\n', "utf-8")
+        '[mcp_servers.keepfold]\ncommand = "C:/old/keepfold.exe"\nargs = ["mcp"]\n', "utf-8"
+    )
     return h
 
 
 def _snapshot(home: Path) -> dict[str, bytes]:
-    return {p.relative_to(home).as_posix(): p.read_bytes()
-            for p in sorted(home.rglob("*")) if p.is_file()}
+    return {
+        p.relative_to(home).as_posix(): p.read_bytes()
+        for p in sorted(home.rglob("*"))
+        if p.is_file()
+    }
 
 
 def _fp(ca) -> str:
@@ -78,7 +91,9 @@ def test_joining_pins_the_ca_checks_the_token_and_points_the_apps_at_the_team(li
     assert desk["mcpServers"]["other"] == OTHER
     for p in (apps / ".claude.json", apps / ".gemini" / "settings.json"):
         assert json.loads(p.read_text("utf-8"))["mcpServers"]["keepfold"] == {
-            "command": EXE, "args": ["business", "bridge"]}
+            "command": EXE,
+            "args": ["business", "bridge"],
+        }
     codex = (apps / ".codex" / "config.toml").read_text("utf-8")
     assert 'args = ["business", "bridge"]' in codex and "C:/old" not in codex
     # their hooks run `keepfold business hook`, not prime-hook; the owner's own hook stays
@@ -87,13 +102,19 @@ def test_joining_pins_the_ca_checks_the_token_and_points_the_apps_at_the_team(li
     cmds = [h["command"] for g in cc["UserPromptSubmit"][1:] for h in g["hooks"]]
     assert len(cmds) == 1 and "business hook --client claude-code" in cmds[0]
     assert {"SessionStart", "PreCompact"} <= set(cc)
-    for p, client in ((apps / ".codex" / "hooks.json", "codex"),
-                      (apps / ".gemini" / "settings.json", "gemini")):
+    for p, client in (
+        (apps / ".codex" / "hooks.json", "codex"),
+        (apps / ".gemini" / "settings.json", "gemini"),
+    ):
         text = p.read_text("utf-8")
         assert f"business hook --client {client}" in text and "prime-hook" not in text
     # a backup of every file that existed, holding the personal setup
-    for rel in (".claude.json", ".gemini/settings.json", ".codex/config.toml",
-                ".claude/settings.json"):
+    for rel in (
+        ".claude.json",
+        ".gemini/settings.json",
+        ".codex/config.toml",
+        ".claude/settings.json",
+    ):
         p = apps / rel
         baks = list(p.parent.glob(p.name + ".keepfold-*.bak"))
         assert any(b.read_bytes() == before[rel] for b in baks), rel
@@ -108,6 +129,7 @@ def test_team_json_is_readable_by_this_account_only(live, member, apps):
     p = apps / ".keepfold" / "team.json"
     if sys.platform == "win32":
         from keepfold import doctor
+
         assert doctor._owner_only(doctor._sddl(p), doctor._my_sid())
     else:
         assert p.stat().st_mode & 0o777 == 0o600
@@ -134,8 +156,7 @@ def test_nothing_is_trusted_without_a_confirmed_fingerprint(live, member, apps):
     assert join.connect(live[0], member, None, None, lambda fp: True)["fingerprint"] == _fp(live[1])
 
 
-def test_a_token_the_server_does_not_accept_is_refused_before_anything_is_written(
-        live, apps):
+def test_a_token_the_server_does_not_accept_is_refused_before_anything_is_written(live, apps):
     before = _snapshot(apps)
     with pytest.raises(join.JoinError, match="did not accept"):
         join.connect(live[0], "kft_" + "z" * 43, None, _fp(live[1]))
@@ -217,7 +238,8 @@ def test_leaving_without_a_record_only_deletes_team_json(apps):
     res = join.leave()
     assert not team.exists() and any("No record" in w for w in res["warnings"])
     assert {k: v for k, v in _snapshot(apps).items()} == {
-        k: v for k, v in before.items() if k != ".keepfold/team.json"}
+        k: v for k, v in before.items() if k != ".keepfold/team.json"
+    }
 
 
 def test_leave_is_a_cli_command(live, member, apps):
@@ -248,9 +270,16 @@ def plugin_apps(apps):
     """The same home with the Keepfold plugin on in Claude Code and, as the plugin route gives, no
     `keepfold` entry in ~/.claude.json; a personal vault already on disk."""
     (apps / ".claude.json").write_text(json.dumps({"mcpServers": {}}), "utf-8")
-    (apps / ".claude" / "settings.json").write_text(json.dumps({
-        "enabledPlugins": {"keepfold@keepfold": True},
-        "hooks": {"UserPromptSubmit": [OWN_HOOK]}}, indent=2), "utf-8")
+    (apps / ".claude" / "settings.json").write_text(
+        json.dumps(
+            {
+                "enabledPlugins": {"keepfold@keepfold": True},
+                "hooks": {"UserPromptSubmit": [OWN_HOOK]},
+            },
+            indent=2,
+        ),
+        "utf-8",
+    )
     personal = apps / "Notes"
     (personal / "me").mkdir(parents=True)
     (personal / "me" / "profile.md").write_text("# Me\n", "utf-8")
@@ -263,27 +292,35 @@ def _claude_code_keepfold(home: Path) -> tuple[int, int]:
     """(Keepfold MCP servers, Keepfold prompt hooks) Claude Code runs: the plugin's own (its
     .mcp.json and hooks.json, while it is on), plus ~/.claude.json's entry and settings.json's."""
     from keepfold import doctor
+
     on = doctor.plugin_enabled()
     servers = on * len(json.loads((PLUGIN / ".mcp.json").read_text("utf-8"))["mcpServers"])
     servers += "keepfold" in json.loads((home / ".claude.json").read_text("utf-8")).get(
-        "mcpServers", {})
+        "mcpServers", {}
+    )
     plug = json.loads((PLUGIN / "hooks" / "hooks.json").read_text("utf-8"))["hooks"]
-    primes = on * sum("prime-hook" in h["command"] for g in plug["UserPromptSubmit"]
-                      for h in g["hooks"])
+    primes = on * sum(
+        "prime-hook" in h["command"] for g in plug["UserPromptSubmit"] for h in g["hooks"]
+    )
     mine = json.loads((home / ".claude" / "settings.json").read_text("utf-8")).get("hooks", {})
-    primes += sum(bool(targets._OURS.search(h["command"]))
-                  for g in mine.get("UserPromptSubmit", []) for h in g["hooks"])
+    primes += sum(
+        bool(targets._OURS.search(h["command"]))
+        for g in mine.get("UserPromptSubmit", [])
+        for h in g["hooks"]
+    )
     return servers, primes
 
 
 def test_with_the_plugin_on_claude_code_runs_one_keepfold_server_and_one_prime(
-        live, member, plugin_apps, monkeypatch, capsys):
+    live, member, plugin_apps, monkeypatch, capsys
+):
     import io
 
     from keepfold_business import bridge as bridge_mod
 
     from keepfold import prime_hook as ph
     from keepfold import taint
+
     url, ca = live
     before = _snapshot(plugin_apps)
     assert _claude_code_keepfold(plugin_apps) == (1, 1)
@@ -297,12 +334,19 @@ def test_with_the_plugin_on_claude_code_runs_one_keepfold_server_and_one_prime(
     assert "Your AI apps now use your personal space on the team" in r.output
     assert "stay on disk" in r.output and member not in r.output
     # other apps still get their written entry (no plugin there)
-    assert json.loads((plugin_apps / ".gemini" / "settings.json").read_text("utf-8"))[
-        "mcpServers"]["keepfold"] == {"command": EXE, "args": ["business", "bridge"]}
+    assert json.loads((plugin_apps / ".gemini" / "settings.json").read_text("utf-8"))["mcpServers"][
+        "keepfold"
+    ] == {"command": EXE, "args": ["business", "bridge"]}
 
     # the plugin's `keepfold prime-hook` primes from the team server, through the real seam
-    payload = json.dumps({"session_id": "s-1", "hook_event_name": "UserPromptSubmit",
-                          "prompt": "tell me about quokkabridge notes", "cwd": str(plugin_apps)})
+    payload = json.dumps(
+        {
+            "session_id": "s-1",
+            "hook_event_name": "UserPromptSubmit",
+            "prompt": "tell me about quokkabridge notes",
+            "cwd": str(plugin_apps),
+        }
+    )
     monkeypatch.setattr(sys, "argv", ["keepfold", "prime-hook"])
     monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(payload.encode())))
     taint.main()
@@ -328,8 +372,9 @@ def test_with_the_plugin_on_claude_code_runs_one_keepfold_server_and_one_prime(
 
 
 def test_without_a_personal_vault_the_join_says_nothing_about_one(live, member, apps):
-    assert not any("personal space" in n for n in join.connect(
-        live[0], member, None, _fp(live[1]))["notes"])
+    assert not any(
+        "personal space" in n for n in join.connect(live[0], member, None, _fp(live[1]))["notes"]
+    )
 
 
 def test_the_chain_fetch_refuses_the_metadata_address():

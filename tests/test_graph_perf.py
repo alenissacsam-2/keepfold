@@ -40,7 +40,8 @@ def synthetic(tmp_path, n: int = PAGES) -> tuple[Index, list[str]]:
     (root / "resources").mkdir(parents=True)
     for i in range(n):
         (root / "resources" / f"p{i}.md").write_text(
-            f"---\ntitle: Page {i}\n---\nText n{i}.\n", encoding="utf-8")
+            f"---\ntitle: Page {i}\n---\nText n{i}.\n", encoding="utf-8"
+        )
     v = Vault(root)
     ix = Index(v, Catalog.load(v))
     rng = random.Random(7)
@@ -54,13 +55,18 @@ def synthetic(tmp_path, n: int = PAGES) -> tuple[Index, list[str]]:
     seeds = [f"p{i}" for i in range(8)]
     rare, hubs, mids = ([k for k in held if k.startswith(w)] for w in ("rare", "hub", "mid"))
     for s, size in zip(seeds, [300, *[40] * 7], strict=True):
-        for k in [*rng.sample(rare, size * 8 // 10), *rng.sample(hubs, size // 10),
-                  *rng.sample(mids, size - size * 8 // 10 - size // 10)]:  # a name is mostly rare
+        for k in [
+            *rng.sample(rare, size * 8 // 10),
+            *rng.sample(hubs, size // 10),
+            *rng.sample(mids, size - size * 8 // 10 - size // 10),
+        ]:  # a name is mostly rare
             held[k].add(s)
     store = ix._store
     with store._tx():
-        store.db.executemany("INSERT OR IGNORE INTO ment VALUES (?, ?)",
-                             [(k, s) for k, ss in held.items() for s in ss])
+        store.db.executemany(
+            "INSERT OR IGNORE INTO ment VALUES (?, ?)",
+            [(k, s) for k, ss in held.items() for s in ss],
+        )
     return ix, seeds
 
 
@@ -80,9 +86,11 @@ def test_neighbours_big_seed_perf(tmp_path):
     def p95(xs):
         return sorted(xs)[int(0.95 * len(xs)) - 1]
 
-    print(f"neighbours, 8 seeds, one with 300 keys, {PAGES} pages (machine x{slow:.1f} slower than "
-          f"idle): warm median {statistics.median(warm):.2f} p95 {p95(warm):.2f} ms; cold median "
-          f"{statistics.median(cold):.2f} p95 {p95(cold):.2f} ms")
+    print(
+        f"neighbours, 8 seeds, one with 300 keys, {PAGES} pages (machine x{slow:.1f} slower than "
+        f"idle): warm median {statistics.median(warm):.2f} p95 {p95(warm):.2f} ms; cold median "
+        f"{statistics.median(cold):.2f} p95 {p95(cold):.2f} ms"
+    )
     assert p95(warm) <= NEIGHBOURS_P95_MS * slow
     assert p95(cold) <= 2 * NEIGHBOURS_P95_MS * slow  # the first query of a key pays its df count
 
@@ -95,12 +103,14 @@ def test_inline_fill_budget():
     if not guide.is_file():
         pytest.skip("docs/GUIDE.md is the sample text")
     text = guide.read_text(encoding="utf-8")
-    chunks = [text[i:i + 3000] for i in range(0, len(text) - 3000, 1500)][:60]
+    chunks = [text[i : i + 3000] for i in range(0, len(text) - 3000, 1500)][:60]
     slow = slowdown()
     t = time.perf_counter()
     for c in chunks:
         graph.keys(c)
     per = (time.perf_counter() - t) * 1000 / len(chunks)
-    print(f"keys() per 3000-character page: {per:.2f} ms (machine x{slow:.1f} slower than idle); "
-          f"INLINE {graph.INLINE} -> {per * graph.INLINE:.0f} ms")
+    print(
+        f"keys() per 3000-character page: {per:.2f} ms (machine x{slow:.1f} slower than idle); "
+        f"INLINE {graph.INLINE} -> {per * graph.INLINE:.0f} ms"
+    )
     assert per * graph.INLINE <= INLINE_BUDGET_MS * slow

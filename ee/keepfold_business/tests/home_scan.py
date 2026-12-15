@@ -17,8 +17,10 @@ import keepfold_business
 
 import keepfold
 
-PACKAGES = {"keepfold": Path(keepfold.__file__).parent,
-            "keepfold_business": Path(keepfold_business.__file__).parent}
+PACKAGES = {
+    "keepfold": Path(keepfold.__file__).parent,
+    "keepfold_business": Path(keepfold_business.__file__).parent,
+}
 HOME_CALLS = {"home", "export_root", "expanduser"}
 
 
@@ -51,7 +53,7 @@ def _imports(module: str) -> set[str]:
         elif isinstance(node, ast.ImportFrom):
             base = node.module or ""
             if node.level:
-                parts = pkg.split(".")[:len(pkg.split(".")) - node.level + 1]
+                parts = pkg.split(".")[: len(pkg.split(".")) - node.level + 1]
                 base = ".".join(parts + ([node.module] if node.module else []))
             out.add(base)
             out |= {f"{base}.{a.name}" for a in node.names}  # `from keepfold import taint`
@@ -106,7 +108,8 @@ def home_callers(modules: set[str]) -> set[str]:
 
 def _is_system(node) -> bool:
     return (isinstance(node, ast.Name) and node.id == "SYSTEM") or (
-        isinstance(node, ast.Attribute) and node.attr == "SYSTEM")
+        isinstance(node, ast.Attribute) and node.attr == "SYSTEM"
+    )
 
 
 def system_users(modules: set[str]) -> set[str]:

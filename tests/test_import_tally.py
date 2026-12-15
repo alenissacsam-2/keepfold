@@ -103,12 +103,17 @@ def test_changed_export_updates_the_page_not_a_second_one(tmp_path):
 def test_client_override_and_missing_company(tmp_path):
     src = tmp_path / "t"
     src.mkdir()
-    (src / "a.xml").write_text((FIX / "arora.xml").read_text("utf-8").replace(
-        "<SVCURRENTCOMPANY>Arora Traders Pvt Ltd</SVCURRENTCOMPANY>", ""), "utf-8")
+    (src / "a.xml").write_text(
+        (FIX / "arora.xml")
+        .read_text("utf-8")
+        .replace("<SVCURRENTCOMPANY>Arora Traders Pvt Ltd</SVCURRENTCOMPANY>", ""),
+        "utf-8",
+    )
     with pytest.raises(VaultError, match="names no company"):
         importers.tally_sources(src)
     assert set(importers.tally_sources(src, client="Arora Group")) == {
-        importers.client_slug("Arora Group")}
+        importers.client_slug("Arora Group")
+    }
 
 
 def test_names_one_slug_would_merge_stay_apart(tmp_path):
@@ -137,12 +142,15 @@ def test_slug_spacing_and_scripts():
         s(" .,- ")
 
 
-@pytest.mark.parametrize("decl", ['<!DOCTYPE x [<!ENTITY a "b">]>', '<!doctype x>',
-                                  '<!ENTITY a "b">'])
+@pytest.mark.parametrize(
+    "decl", ['<!DOCTYPE x [<!ENTITY a "b">]>', "<!doctype x>", '<!ENTITY a "b">']
+)
 def test_dtd_and_entities_refused(tmp_path, decl):
     (tmp_path / "e.xml").write_text(
         f'<?xml version="1.0"?>{decl}<ENVELOPE><SVCURRENTCOMPANY>X</SVCURRENTCOMPANY>'
-        "&a;</ENVELOPE>", "utf-8")
+        "&a;</ENVELOPE>",
+        "utf-8",
+    )
     with pytest.raises(VaultError, match="DTD or entity"):
         importers.tally_sources(tmp_path)
 
@@ -154,8 +162,11 @@ def test_dtd_refused_in_utf16_too(tmp_path):
 
 
 def test_utf16_export_with_control_references_reads(tmp_path):
-    xml = (FIX / "bhatia.xml").read_text("utf-8").replace(
-        "Quokka Agro Traders\">", "Quokka Agro Traders&#4;\">", 1)
+    xml = (
+        (FIX / "bhatia.xml")
+        .read_text("utf-8")
+        .replace('Quokka Agro Traders">', 'Quokka Agro Traders&#4;">', 1)
+    )
     (tmp_path / "b.xml").write_bytes(xml.replace("UTF-8", "UTF-16").encode("utf-16"))
     assert set(importers.tally_sources(tmp_path)) == {BHATIA}
 
@@ -178,9 +189,14 @@ def test_size_cap_honoured(tmp_path, monkeypatch):
 
 
 def test_untrusted_names_lose_links_and_images(tmp_path):
-    xml = (FIX / "bhatia.xml").read_text("utf-8").replace(
-        'NAME="Quokka Agro Traders"',
-        'NAME="Evil ![x](http://e.test/p.png) [click](http://e.test) &lt;b&gt;"')
+    xml = (
+        (FIX / "bhatia.xml")
+        .read_text("utf-8")
+        .replace(
+            'NAME="Quokka Agro Traders"',
+            'NAME="Evil ![x](http://e.test/p.png) [click](http://e.test) &lt;b&gt;"',
+        )
+    )
     (tmp_path / "b.xml").write_text(xml, "utf-8")
     v = _vault(tmp_path / "v")
     importers.import_clients(v, importers.tally_sources(tmp_path))
@@ -201,6 +217,7 @@ def test_cli_import_clients(tmp_path):
     from typer.testing import CliRunner
 
     from keepfold.cli import app
+
     v = _vault(tmp_path)
     args = ["import-clients", str(FIX), "--source", "tally", "--vault", str(v.root)]
     r = CliRunner().invoke(app, [*args, "--dry-run"])

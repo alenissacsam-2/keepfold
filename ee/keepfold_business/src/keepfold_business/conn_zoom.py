@@ -109,8 +109,11 @@ def check(rest: dict) -> dict:
     out: dict = {"account_id": acct}
     if "users" in rest:
         users = rest["users"]
-        if (not isinstance(users, list) or not 1 <= len(users) <= 500
-                or not all(isinstance(u, str) and conn.EXT_RE.fullmatch(u) for u in users)):
+        if (
+            not isinstance(users, list)
+            or not 1 <= len(users) <= 500
+            or not all(isinstance(u, str) and conn.EXT_RE.fullmatch(u) for u in users)
+        ):
             raise ValueError("users is a list of 1 to 500 Zoom user ids or emails")
         out["users"] = sorted({u.lower() if "@" in u else u for u in users})
     return out
@@ -121,6 +124,7 @@ def make(cfg: dict) -> Zoom:
 
 
 # ---- small parsers -------------------------------------------------------------------------------
+
 
 def _obj(raw: bytes) -> dict:
     try:
@@ -140,10 +144,11 @@ def _stamp(s) -> str:
     """A fixed-width UTC stamp, so strings compare as times; "" for anything that is not one."""
     try:
         t = datetime.fromisoformat(s)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return ""
-    return (t if t.tzinfo else t.replace(tzinfo=UTC)).astimezone(UTC).strftime(
-        "%Y-%m-%dT%H:%M:%S.%fZ")
+    return (
+        (t if t.tzinfo else t.replace(tzinfo=UTC)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    )
 
 
 def _uid(key) -> str | None:
@@ -163,9 +168,12 @@ def _row(d) -> dict | None:
     if not (isinstance(uuid, str) and UUID_RE.fullmatch(uuid)):
         return None
     host = d.get("meeting_host_id")
-    return {"uuid": uuid, "host": host if isinstance(host, str) and conn.EXT_RE.fullmatch(host)
-            else "", "email": _str(d.get("meeting_host_email")).lower(),
-            "stamp": _stamp(d.get("summary_last_modified_time"))}
+    return {
+        "uuid": uuid,
+        "host": host if isinstance(host, str) and conn.EXT_RE.fullmatch(host) else "",
+        "email": _str(d.get("meeting_host_email")).lower(),
+        "stamp": _stamp(d.get("summary_last_modified_time")),
+    }
 
 
 def _cursor(raw) -> tuple[str, list[str]]:
@@ -176,8 +184,12 @@ def _cursor(raw) -> tuple[str, list[str]]:
         d = {}
     d = d if isinstance(d, dict) else {}
     s, ids = d.get("s"), d.get("i")
-    if not (isinstance(s, str) and (s == "" or _stamp(s) == s) and isinstance(ids, list)
-            and all(isinstance(i, str) and UUID_RE.fullmatch(i) for i in ids)):
+    if not (
+        isinstance(s, str)
+        and (s == "" or _stamp(s) == s)
+        and isinstance(ids, list)
+        and all(isinstance(i, str) and UUID_RE.fullmatch(i) for i in ids)
+    ):
         return "", []
     return s, ids[-MAX_IDS:]
 
@@ -196,14 +208,18 @@ def _text(d: dict) -> tuple[str, str]:
     for r in (rows if isinstance(rows, list) else [])[:MAX_LINES]:
         if isinstance(r, dict) and (_str(r.get("label")) or _str(r.get("summary"))):
             lines += ["", _str(r.get("label")).strip(), _str(r.get("summary")).strip()]
-    steps = [s.strip() for s in (d["next_steps"] if isinstance(d.get("next_steps"), list) else [])
-             if isinstance(s, str) and s.strip()][:MAX_LINES]
+    steps = [
+        s.strip()
+        for s in (d["next_steps"] if isinstance(d.get("next_steps"), list) else [])
+        if isinstance(s, str) and s.strip()
+    ][:MAX_LINES]
     if steps:
         lines += ["", "Next steps", *(f"- {s}" for s in steps)]
     return topic or "Meeting summary", "\n".join(lines)
 
 
 # ---- the connector ---------------------------------------------------------------------------
+
 
 class Zoom:
     kind = "zoom"
@@ -228,12 +244,20 @@ class Zoom:
         try:
             cred = json.loads(secret)
             cid, sec = cred["client_id"], cred["client_secret"]
-            if not (isinstance(cid, str) and isinstance(sec, str) and cid and sec
-                    and cid.isascii() and sec.isascii() and cid.isprintable()
-                    and sec.isprintable() and ":" not in cid
-                    and set(cred) <= {"client_id", "client_secret"}):
+            if not (
+                isinstance(cid, str)
+                and isinstance(sec, str)
+                and cid
+                and sec
+                and cid.isascii()
+                and sec.isascii()
+                and cid.isprintable()
+                and sec.isprintable()
+                and ":" not in cid
+                and set(cred) <= {"client_id", "client_secret"}
+            ):
                 raise ValueError
-        except (ValueError, KeyError, TypeError):
+        except ValueError, KeyError, TypeError:
             raise Denied("bad_credential") from None
         self._basic = base64.b64encode(f"{cid}:{sec}".encode("ascii")).decode("ascii")
         self._fp = hashlib.blake2b(secret, digest_size=16).digest()
@@ -246,13 +270,26 @@ class Zoom:
             return hit[0]
         _TOKENS.pop(key, None)
         q = urlencode({"grant_type": "account_credentials", "account_id": self.account})
-        _, _, raw = http(f"{TOKEN_URL}?{q}", method="POST", auth=False, body=b"",
-                         headers={"Authorization": "Basic " + self._basic})
+        _, _, raw = http(
+            f"{TOKEN_URL}?{q}",
+            method="POST",
+            auth=False,
+            body=b"",
+            headers={"Authorization": "Basic " + self._basic},
+        )
         d = _obj(raw)
         tok, life = d.get("access_token"), d.get("expires_in")
-        if (not isinstance(tok, str) or not tok or not tok.isascii() or not tok.isprintable()
-                or " " in tok or str(d.get("token_type", "")).lower() != "bearer"
-                or not isinstance(life, int) or isinstance(life, bool) or life <= 0):
+        if (
+            not isinstance(tok, str)
+            or not tok
+            or not tok.isascii()
+            or not tok.isprintable()
+            or " " in tok
+            or str(d.get("token_type", "")).lower() != "bearer"
+            or not isinstance(life, int)
+            or isinstance(life, bool)
+            or life <= 0
+        ):
             raise Denied("bad_token")
         _TOKENS[key] = (tok, now + min(TOKEN_LIFE, timedelta(seconds=life) - TOKEN_MARGIN))
         return tok
@@ -294,8 +331,12 @@ class Zoom:
             got: dict[str, str] = {}
             for u in self._pages(http, "users", {"status": "active", "page_size": PAGE}, "users"):
                 uid, mail = u.get("id"), _str(u.get("email")).lower()
-                if (u.get("status") == "active" and isinstance(uid, str)
-                        and conn.EXT_RE.fullmatch(uid) and EMAIL_RE.fullmatch(mail)):
+                if (
+                    u.get("status") == "active"
+                    and isinstance(uid, str)
+                    and conn.EXT_RE.fullmatch(uid)
+                    and EMAIL_RE.fullmatch(mail)
+                ):
                     got[uid] = mail
             self._active_memo = got
         return self._active_memo
@@ -310,12 +351,18 @@ class Zoom:
             end, cur, rows = _now(http).date(), since, {}
             while cur <= end:
                 stop = min(cur + timedelta(days=WINDOW_DAYS - 1), end)
-                for d in self._pages(http, "meetings/meeting_summaries", {
-                        "from": cur.isoformat(), "to": stop.isoformat(), "page_size": PAGE},
-                        "summaries"):
+                for d in self._pages(
+                    http,
+                    "meetings/meeting_summaries",
+                    {"from": cur.isoformat(), "to": stop.isoformat(), "page_size": PAGE},
+                    "summaries",
+                ):
                     r = _row(d)
-                    if r and self._wanted(r) and (r["uuid"] not in rows
-                                                  or r["stamp"] > rows[r["uuid"]]["stamp"]):
+                    if (
+                        r
+                        and self._wanted(r)
+                        and (r["uuid"] not in rows or r["stamp"] > rows[r["uuid"]]["stamp"])
+                    ):
                         rows[r["uuid"]] = r
                 cur = stop + timedelta(days=1)
             self._rows_memo[since] = rows
@@ -374,17 +421,24 @@ class Zoom:
         since = (_now(http) - self.horizon).date()
         if s:
             since = max(since, datetime.fromisoformat(s).date() - timedelta(days=LOOKBACK_DAYS))
-        todo = sorted((r for r in self._rows(http, since).values()
-                       if r["stamp"] > s or (r["stamp"] == s and r["uuid"] not in ids)),
-                      key=lambda r: (r["stamp"], r["uuid"]))
+        todo = sorted(
+            (
+                r
+                for r in self._rows(http, since).values()
+                if r["stamp"] > s or (r["stamp"] == s and r["uuid"] not in ids)
+            ),
+            key=lambda r: (r["stamp"], r["uuid"]),
+        )
         page = todo[:limit]
         if page:
             last = page[-1]["stamp"]
-            ids = [*(ids if last == s else []),
-                   *(r["uuid"] for r in page if r["stamp"] == last)][-MAX_IDS:]
+            ids = [*(ids if last == s else []), *(r["uuid"] for r in page if r["stamp"] == last)][
+                -MAX_IDS:
+            ]
             s = last
-        out = [conn.Change(f"sum:{r['uuid']}", f"sum:{r['uuid']}", updated=r["stamp"])
-               for r in page]
+        out = [
+            conn.Change(f"sum:{r['uuid']}", f"sum:{r['uuid']}", updated=r["stamp"]) for r in page
+        ]
         return out, json.dumps({"s": s, "i": ids}, separators=(",", ":")), len(todo) > len(page)
 
     # -- one item
@@ -397,8 +451,17 @@ class Zoom:
         if d is None or _str(d.get("meeting_uuid")) not in ("", uuid):
             return None
         title, body = _text(d)
-        return conn.ItemText(key, key, "summary", title, body, "", "", "external",
-                             _stamp(d.get("summary_last_modified_time")))
+        return conn.ItemText(
+            key,
+            key,
+            "summary",
+            title,
+            body,
+            "",
+            "",
+            "external",
+            _stamp(d.get("summary_last_modified_time")),
+        )
 
     def identities(self, http) -> list[tuple[str, str, str]]:
         """D8: `(Zoom user id, "email", email)` for each active user. Zoom does not say an email is

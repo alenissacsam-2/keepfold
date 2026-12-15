@@ -26,21 +26,39 @@ PAUSE_S = 1.0  # between batches in the background, so the GPU is never held fla
 IDLE_S = 120
 
 
-MUTTER = ["gdbus", "call", "--session", "--dest", "org.gnome.Mutter.IdleMonitor",
-          "--object-path", "/org/gnome/Mutter/IdleMonitor/Core",
-          "--method", "org.gnome.Mutter.IdleMonitor.GetIdletime"]
-SCREENSAVER = ["gdbus", "call", "--session", "--dest", "org.freedesktop.ScreenSaver",
-               "--object-path", "/org/freedesktop/ScreenSaver",
-               "--method", "org.freedesktop.ScreenSaver.GetSessionIdleTime"]
+MUTTER = [
+    "gdbus",
+    "call",
+    "--session",
+    "--dest",
+    "org.gnome.Mutter.IdleMonitor",
+    "--object-path",
+    "/org/gnome/Mutter/IdleMonitor/Core",
+    "--method",
+    "org.gnome.Mutter.IdleMonitor.GetIdletime",
+]
+SCREENSAVER = [
+    "gdbus",
+    "call",
+    "--session",
+    "--dest",
+    "org.freedesktop.ScreenSaver",
+    "--object-path",
+    "/org/freedesktop/ScreenSaver",
+    "--method",
+    "org.freedesktop.ScreenSaver.GetSessionIdleTime",
+]
 
 
 def _query(args: list[str]) -> str | None:  # tests replace this: never a real ioreg or gdbus
     """The command's stdout, or None on any error, a timeout or a missing program."""
     try:
         from keepfold._proc import NO_WINDOW
-        return subprocess.run(args, capture_output=True, text=True, timeout=5,
-                              creationflags=NO_WINDOW, check=True).stdout
-    except (OSError, subprocess.SubprocessError):
+
+        return subprocess.run(
+            args, capture_output=True, text=True, timeout=5, creationflags=NO_WINDOW, check=True
+        ).stdout
+    except OSError, subprocess.SubprocessError:
         return None
 
 
@@ -83,7 +101,7 @@ def idle_seconds() -> float | None:
         if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(info)):
             return None
         now = ctypes.windll.kernel32.GetTickCount() & 0xFFFFFFFF
-    except (AttributeError, OSError):
+    except AttributeError, OSError:
         return None
     return ((now - info.dwTime) & 0xFFFFFFFF) / 1000.0
 
@@ -98,7 +116,7 @@ def full_screen() -> bool:
     try:
         if ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state)) != 0:
             return False
-    except (AttributeError, OSError):
+    except AttributeError, OSError:
         return False
     return state.value in (2, 3, 4)
 
@@ -118,14 +136,20 @@ def plugged_in() -> bool:
         return False
 
     class STATUS(ctypes.Structure):
-        _fields_ = [("ac", ctypes.c_ubyte), ("flag", ctypes.c_ubyte), ("pct", ctypes.c_ubyte),
-                    ("saver", ctypes.c_ubyte), ("life", ctypes.c_ulong), ("full", ctypes.c_ulong)]
+        _fields_ = [
+            ("ac", ctypes.c_ubyte),
+            ("flag", ctypes.c_ubyte),
+            ("pct", ctypes.c_ubyte),
+            ("saver", ctypes.c_ubyte),
+            ("life", ctypes.c_ulong),
+            ("full", ctypes.c_ulong),
+        ]
 
     s = STATUS()
     try:
         if not ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(s)):
             return False
-    except (AttributeError, OSError):
+    except AttributeError, OSError:
         return False
     return s.ac == 1 or (s.ac == 255 and s.flag == 128)  # 128: no system battery
 
@@ -145,8 +169,17 @@ def may_run(min_idle_s: float = IDLE_S):
     return (r, None) if r is not None else (None, "the local model is not loaded")
 
 
-def check(texts: dict[str, str], runner, labels: list[str], budget=None, *, save=None,
-          step=None, gate=None, pause: float = 0.0) -> tuple[dict[str, str], Counter]:
+def check(
+    texts: dict[str, str],
+    runner,
+    labels: list[str],
+    budget=None,
+    *,
+    save=None,
+    step=None,
+    gate=None,
+    pause: float = 0.0,
+) -> tuple[dict[str, str], Counter]:
     """Label `texts` ({hash: text}, asked in that order) in batches of BATCH: (labels got,
     counts "calls", "asked", "answered"). Stops when the runner does not answer at all, the
     budget is spent, or `gate()` turns False (the owner came back); what was saved stays.
@@ -154,7 +187,7 @@ def check(texts: dict[str, str], runner, labels: list[str], budget=None, *, save
     c: Counter = Counter()
     got: dict[str, str] = {}
     hs = list(texts)
-    queue = deque(hs[i:i + BATCH] for i in range(0, len(hs), BATCH))
+    queue = deque(hs[i : i + BATCH] for i in range(0, len(hs), BATCH))
     done, sent = 0, set()
     while queue:
         if budget is not None and not budget.ok():

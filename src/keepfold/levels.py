@@ -22,10 +22,14 @@ from keepfold import foldcache
 from keepfold.events import EventLog
 
 STATES = ("not_started", "unverified", "learning", "needs_refresh", "solid")
-GLYPH = {"not_started": "○", "unverified": "◌", "learning": "◐", "needs_refresh": "↻",
-         "solid": "●"}
-LABEL = {"not_started": "Not started", "unverified": "Unverified", "learning": "Learning",
-         "needs_refresh": "Needs refresh", "solid": "Solid"}
+GLYPH = {"not_started": "○", "unverified": "◌", "learning": "◐", "needs_refresh": "↻", "solid": "●"}
+LABEL = {
+    "not_started": "Not started",
+    "unverified": "Unverified",
+    "learning": "Learning",
+    "needs_refresh": "Needs refresh",
+    "solid": "Solid",
+}
 RETENTION, HIGH_RETENTION = 0.85, 0.90
 RESOLVE_EXPOSURES, RESOLVE_DAYS = 3, 2
 SOLID_STABILITY, SOLID_PASS_DAYS = 10.0, 2  # Solid needs FSRS stability ≥ 10 d and 2 pass days
@@ -90,6 +94,7 @@ class MistakeState:
 @dataclass
 class _Item:
     """One normalised event: the concept it lands on and its verdict, if any."""
+
     ev: dict
     concept: str | None
     verdict: str | None = None
@@ -119,11 +124,15 @@ def placed(events: Iterable[dict]) -> list[dict]:
     out = []
     for e in _events.live(raw):
         pl = e.get("payload")
-        r = pl.get("regrade_of") if e.get("kind") == "log" and isinstance(pl, dict) \
-            and pl.get("kind") == "self_report" else None
+        r = (
+            pl.get("regrade_of")
+            if e.get("kind") == "log" and isinstance(pl, dict) and pl.get("kind") == "self_report"
+            else None
+        )
         o = grades.get(r) if isinstance(r, str) else None
-        out.append(((o or e)["ts"], (o or e)["id"],
-                    {**e, "day": o["day"], "ts": o["ts"]} if o else e))
+        out.append(
+            ((o or e)["ts"], (o or e)["id"], {**e, "day": o["day"], "ts": o["ts"]} if o else e)
+        )
     return [e for *_, e in sorted(out, key=lambda t: t[:2])]
 
 
@@ -157,8 +166,7 @@ class _Items:
 
     def concept_of(self, obj: str | None) -> str | None:
         obj = self.follow(obj)
-        return obj.split(":", 1)[1] if isinstance(obj, str) and obj.startswith(
-            "concept:") else None
+        return obj.split(":", 1)[1] if isinstance(obj, str) and obj.startswith("concept:") else None
 
     def linked(self, pid: str | None) -> list[str]:  # a problem's concepts, primary first
         cs = self.problems.get(pid.split(":", 1)[1]) if pid else None
@@ -173,8 +181,9 @@ class _Items:
             ask = self.asks[ev["ref"]]
             ev = {**{k: ask[k] for k in _ASK_KEYS if k in ask}, **ev}
             if ask.get("targets_mistakes"):  # a grade may name its own too: take the union
-                ev["targets_mistakes"] = list(dict.fromkeys(
-                    [*ask["targets_mistakes"], *(ev.get("targets_mistakes") or [])]))
+                ev["targets_mistakes"] = list(
+                    dict.fromkeys([*ask["targets_mistakes"], *(ev.get("targets_mistakes") or [])])
+                )
         payload = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
         pkind = payload.get("kind") if kind == "log" else None
         if pkind is not None and pkind not in EVIDENCE_LOG_KINDS:
@@ -183,18 +192,27 @@ class _Items:
         def get(name, ev=ev, payload=payload):
             return ev.get(name, payload.get(name))
 
-        obj = (ev.get("object") or _prefixed(payload.get("concept"), "concept")
-               or ev.get("problem") or _prefixed(payload.get("problem"), "problem"))
+        obj = (
+            ev.get("object")
+            or _prefixed(payload.get("concept"), "concept")
+            or ev.get("problem")
+            or _prefixed(payload.get("problem"), "problem")
+        )
         obj = self.follow(obj)
         on_problem = isinstance(obj, str) and obj.startswith("problem:")
         pid = obj if on_problem else _prefixed(get("problem"), "problem")
-        concept = self.concept_of(_prefixed((self.linked(pid) or [None])[0], "concept")
-                                  if on_problem else obj)
+        concept = self.concept_of(
+            _prefixed((self.linked(pid) or [None])[0], "concept") if on_problem else obj
+        )
         raw = get("also") if isinstance(get("also"), list) else []
         also = [self.concept_of(_prefixed(a, "concept")) for a in [*raw, *self.linked(pid)[1:]]]
 
-        item = _Item(ev, concept, taught=kind == "taught" or pkind == "taught",
-                     also=[a for a in dict.fromkeys(also) if a and a != concept])
+        item = _Item(
+            ev,
+            concept,
+            taught=kind == "taught" or pkind == "taught",
+            also=[a for a in dict.fromkeys(also) if a and a != concept],
+        )
         day = ev.get("day")
         if kind == "grade" or pkind == "self_report":
             item.verdict = get("verdict")
@@ -212,8 +230,9 @@ class _Items:
         if item.item_type is None and (get("problem") or pkind == "problem_status"):
             # solving a problem applies the concept; re-solving one already solved correctly
             # on an earlier day recalls a remembered solution (LEARN-7)
-            item.item_type = ("recall" if day and pid in self.solved and self.solved[pid] < day
-                              else "application")
+            item.item_type = (
+                "recall" if day and pid in self.solved and self.solved[pid] < day else "application"
+            )
         if kind != "ask":
             item.warm = (concept, day) in self.touched
             item.primed = (concept, day) in self.primed
@@ -252,31 +271,42 @@ def shared() -> dict | None:
     return _share.get()
 
 
-def _stream(events: Iterable[dict], problem_concepts: dict[str, str | list[str]] | None,
-            share: bool = True) -> tuple[list[dict], list[_Item | None], _Items]:
+def _stream(
+    events: Iterable[dict], problem_concepts: dict[str, str | list[str]] | None, share: bool = True
+) -> tuple[list[dict], list[_Item | None], _Items]:
     """The placed events, each one's `_Item` (None when it is not evidence) and the `_Items`
     state after the last one. Shared inside `sharing()` while the events are the same objects."""
     events = events if isinstance(events, list) else list(events)
     pcs = problem_concepts or {}
     cache = _share.get() if share else None
     hit = cache.get("s") if cache is not None else None
-    if (hit and hit[3] == pcs and len(hit[0]) == len(events)
-            and all(map(is_, hit[0], events, strict=True))):
+    if (
+        hit
+        and hit[3] == pcs
+        and len(hit[0]) == len(events)
+        and all(map(is_, hit[0], events, strict=True))
+    ):
         return hit[1], hit[2], hit[4]
     evs = placed(events)
     b = _Items(pcs)
-    b.remap = {e["ref"]: e["object"] for e in evs
-               if e.get("kind") == "remap" and e.get("ref") and e.get("object")}
-    b.asks = {e["id"]: {k: e[k] for k in _ASK_KEYS if k in e}
-              for e in evs if e.get("kind") == "ask"}
+    b.remap = {
+        e["ref"]: e["object"]
+        for e in evs
+        if e.get("kind") == "remap" and e.get("ref") and e.get("object")
+    }
+    b.asks = {
+        e["id"]: {k: e[k] for k in _ASK_KEYS if k in e} for e in evs if e.get("kind") == "ask"
+    }
     its = [b.item(ev) for ev in evs]
     if cache is not None:
         cache["s"] = (list(events), evs, its, dict(pcs), b)  # a list of its own
     return evs, its, b
 
 
-def _items(events: Iterable[dict], problem_concepts: dict[str, str | list[str]] | None,
-           ) -> Iterator[_Item]:
+def _items(
+    events: Iterable[dict],
+    problem_concepts: dict[str, str | list[str]] | None,
+) -> Iterator[_Item]:
     """Apply void, regrade and remap, resolve each event's concept, and pull out its verdict."""
     return (it for it in _stream(events, problem_concepts)[1] if it is not None)
 
@@ -292,16 +322,19 @@ def _rating(it: _Item) -> Rating:
         return Rating.Again
     if it.verdict == "partial" or it.hints >= 2:
         return Rating.Hard
-    if it.hints == 0 and (it.confidence == 4 or (
-            it.item_type == "transfer" and isinstance(it.confidence, int) and it.confidence >= 3)):
+    if it.hints == 0 and (
+        it.confidence == 4
+        or (it.item_type == "transfer" and isinstance(it.confidence, int) and it.confidence >= 3)
+    ):
         return Rating.Easy
     return Rating.Good
 
 
 def _pass_day(primary: list[_Item]) -> bool:
     """Primary share ≥ 0.8 and no confidence-4 wrong."""
-    return (sum(map(_score, primary)) / len(primary) >= 0.8
-            and not any(i.verdict == "wrong" and i.confidence == 4 for i in primary))
+    return sum(map(_score, primary)) / len(primary) >= 0.8 and not any(
+        i.verdict == "wrong" and i.confidence == 4 for i in primary
+    )
 
 
 def _review_at(day: str) -> datetime:
@@ -343,15 +376,26 @@ def _day_rating(items: list[_Item], card: Card) -> Rating:
         return Rating.Hard
     if any(i.verdict == "wrong" and i.confidence == 4 for i in primary):
         return Rating.Again
-    after_gap = card.last_review is not None and (  # last_review is `_review_at` its day
-        date.fromisoformat(primary[0].ev["day"]) - card.last_review.date()).days >= SOLID_GAP_DAYS
+    after_gap = (
+        card.last_review is not None
+        and (  # last_review is `_review_at` its day
+            date.fromisoformat(primary[0].ev["day"]) - card.last_review.date()
+        ).days
+        >= SOLID_GAP_DAYS
+    )
     guarded = after_gap or (card.stability or 0) >= REMEDIATION_MAX_STABILITY
     batch = _cold_block(primary)
     if len(batch) >= 2:
         share = sum(map(_score, batch)) / len(batch)
-        rating = (Rating.Easy if all(_rating(i) == Rating.Easy for i in batch)
-                  else Rating.Good if share >= 0.8
-                  else Rating.Hard if share >= 0.5 else Rating.Again)
+        rating = (
+            Rating.Easy
+            if all(_rating(i) == Rating.Easy for i in batch)
+            else Rating.Good
+            if share >= 0.8
+            else Rating.Hard
+            if share >= 0.5
+            else Rating.Again
+        )
         if rating == Rating.Hard and guarded and any(i.verdict == "wrong" for i in batch):
             rating = Rating.Again  # a lapse in the block: the same guards as remediation
     elif primary[0].warm:
@@ -360,22 +404,29 @@ def _day_rating(items: list[_Item], card: Card) -> Rating:
         rating = _rating(primary[0])
         if rating > Rating.Hard and not _pass_day(primary):
             rating = Rating.Hard
-    if (rating == Rating.Again and len(primary) > len(batch)  # the fix came after the block
-            and primary[-1].verdict == "correct" and primary[-1].hints <= 1
-            and not guarded):
+    if (
+        rating == Rating.Again
+        and len(primary) > len(batch)  # the fix came after the block
+        and primary[-1].verdict == "correct"
+        and primary[-1].hints <= 1
+        and not guarded
+    ):
         return Rating.Hard
     return rating
 
 
-def _schedule(per_day: dict[str, list[_Item]], retention: float = RETENTION,
-              ) -> tuple[Scheduler, Card, int]:
+def _schedule(
+    per_day: dict[str, list[_Item]],
+    retention: float = RETENTION,
+) -> tuple[Scheduler, Card, int]:
     """One FSRS-6 card replayed with one review per local day (see `_day_rating`), and its
     lapses: days rated Again on a card in Review state that had a day rated above Again before.
     With no learning steps py-fsrs puts a card in Review after its first day whatever the
     rating, so the earlier non-Again day is what marks it learned (a miss while learning is not
     a lapse)."""
-    scheduler = Scheduler(desired_retention=retention, learning_steps=(), relearning_steps=(),
-                          enable_fuzzing=False)
+    scheduler = Scheduler(
+        desired_retention=retention, learning_steps=(), relearning_steps=(), enable_fuzzing=False
+    )
     card = Card(card_id=1)
     lapses, learned = 0, False
     for day in sorted(per_day):
@@ -426,8 +477,8 @@ class _Cell:
     """One concept as the accumulator keeps it: counters and the reduced items of its graded
     days, plus `key`, a chained digest of those items in arrival order (what the day loop and
     the FSRS schedule depend on)."""
-    __slots__ = ("last_seen", "attempts", "last_taught_day", "taught_n", "verdict_n", "days",
-                 "key")
+
+    __slots__ = ("last_seen", "attempts", "last_taught_day", "taught_n", "verdict_n", "days", "key")
 
     def __init__(self):
         self.last_seen: str | None = None
@@ -445,8 +496,17 @@ def _chain(key: str, day: str | None, t: tuple) -> str:
 
 def _item_of(day: str, concept: str, t: tuple) -> _Item:
     """The `_Item` `_day_rating` and `_schedule` read, back from its reduced tuple."""
-    return _Item({"day": day}, concept, verdict=t[1], hints=t[3], confidence=t[2],
-                 item_type=t[4], credit=t[0], warm=t[5], primed=t[6])
+    return _Item(
+        {"day": day},
+        concept,
+        verdict=t[1],
+        hints=t[3],
+        confidence=t[2],
+        item_type=t[4],
+        credit=t[0],
+        warm=t[5],
+        primed=t[6],
+    )
 
 
 def _summarise(per_day: dict[str, list[_Item]]) -> tuple:
@@ -463,13 +523,15 @@ def _summarise(per_day: dict[str, list[_Item]]) -> tuple:
         # a gap pass: ≥ 7 days after the first pass day and ≥ 3 days off before it (§15a.25)
         gap = first_pass is not None and (
             (d - date.fromisoformat(first_pass)).days >= SOLID_GAP_DAYS
-            and (d - date.fromisoformat(last_graded)).days >= SOLID_REST_DAYS)
+            and (d - date.fromisoformat(last_graded)).days >= SOLID_REST_DAYS
+        )
         last_graded = day
         for i in items:  # a correct on a later day clears a confident miss (§15a.20)
             if i.verdict == "wrong" and i.confidence == 4:
                 confident_miss = day
-            elif (i.verdict == "correct" and i.hints <= 1 and confident_miss
-                  and day > confident_miss):
+            elif (
+                i.verdict == "correct" and i.hints <= 1 and confident_miss and day > confident_miss
+            ):
                 confident_miss = None
             if i.verdict == "correct" and i.hints <= 1 and i.item_type in DEPTH:
                 depth_pass = True
@@ -495,7 +557,7 @@ def _record(c: str, cell: _Cell, retention: float) -> dict:
     rec = _MEMO.get(cell.key)
     if rec is None:
         if len(_MEMO) >= _MEMO_MAX:
-            for k in list(_MEMO)[:_MEMO_MAX // 2]:
+            for k in list(_MEMO)[: _MEMO_MAX // 2]:
                 _MEMO.pop(k, None)
         per_day = _per_day(c, cell)
         rec = _MEMO[cell.key] = {"loop": _summarise(per_day), "last": max(per_day), "sched": {}}
@@ -507,8 +569,9 @@ def _record(c: str, cell: _Cell, retention: float) -> dict:
 
 
 def _new_scheduler(retention: float) -> Scheduler:
-    return Scheduler(desired_retention=retention, learning_steps=(), relearning_steps=(),
-                     enable_fuzzing=False)
+    return Scheduler(
+        desired_retention=retention, learning_steps=(), relearning_steps=(), enable_fuzzing=False
+    )
 
 
 class _Facts:
@@ -517,15 +580,25 @@ class _Facts:
     grade) as `placed` moves it, under that grade's id. A fold of a log in order needs these
     before the events they change, so they ride in the slot's `inputs`: when one changes the
     fold starts over."""
+
     __slots__ = ("voided", "remap", "at", "moved", "digest")
 
     def __init__(self, voided, remap, at, ooo=()):
         self.voided, self.remap, self.at = voided, remap, at
         self.moved = {r["id"] for rs in at.values() for r in rs}
-        self.digest = hashlib.blake2b(json.dumps(
-            [sorted(v for v in voided if isinstance(v, str)), sorted(remap.items()),
-             sorted(at.items()), list(ooo)], sort_keys=True, default=str).encode(),
-            digest_size=16).hexdigest()
+        self.digest = hashlib.blake2b(
+            json.dumps(
+                [
+                    sorted(v for v in voided if isinstance(v, str)),
+                    sorted(remap.items()),
+                    sorted(at.items()),
+                    list(ooo),
+                ],
+                sort_keys=True,
+                default=str,
+            ).encode(),
+            digest_size=16,
+        ).hexdigest()
 
 
 # The kinds whose events change what earlier events fold to (a void, a remap, a regrade: a
@@ -543,11 +616,18 @@ def _facts(view) -> _Facts:
     if hit is not None and hit[0] == key:
         return hit[1]
     voided = {e.get("ref") for e in view.of_kinds(("void",))}
-    remap = {e["ref"]: e["object"] for e in view.of_kinds(("remap",))
-             if e["id"] not in voided and e.get("ref") and e.get("object")}
-    regrades = [e for e in view.of_kinds(("log:self_report",)) if e["id"] not in voided
-                and isinstance(e.get("payload"), dict)
-                and isinstance(e["payload"].get("regrade_of"), str)]
+    remap = {
+        e["ref"]: e["object"]
+        for e in view.of_kinds(("remap",))
+        if e["id"] not in voided and e.get("ref") and e.get("object")
+    }
+    regrades = [
+        e
+        for e in view.of_kinds(("log:self_report",))
+        if e["id"] not in voided
+        and isinstance(e.get("payload"), dict)
+        and isinstance(e["payload"].get("regrade_of"), str)
+    ]
     at: dict[str, list[dict]] = {}
     all_grades = view.of_kinds(("grade",))
     if regrades:
@@ -559,9 +639,16 @@ def _facts(view) -> _Facts:
     # asks a live grade names from before them (a clock behind): `start` folds those grades with
     # the ask, so the ask ids ride in the digest and a change of them starts the fold over
     asked = {e["id"]: (e["ts"], e["id"]) for e in view.of_kinds(("ask",)) if e["id"] not in voided}
-    ooo = sorted({r for g in all_grades if g["id"] not in voided
-                  and isinstance(r := g.get("ref"), str) and r in asked
-                  and asked[r] > (g["ts"], g["id"])})
+    ooo = sorted(
+        {
+            r
+            for g in all_grades
+            if g["id"] not in voided
+            and isinstance(r := g.get("ref"), str)
+            and r in asked
+            and asked[r] > (g["ts"], g["id"])
+        }
+    )
     facts = _Facts(voided, remap, at, ooo)
     _FACTS["last"] = (key, facts)
     return facts
@@ -575,8 +662,14 @@ def _matters(ev: dict) -> bool:
         p = {}
     if p.get("kind") in EVIDENCE_LOG_KINDS:
         return True
-    return bool(ev.get("object") or ev.get("problem") or ev.get("also") or p.get("concept")
-                or p.get("problem") or p.get("also"))
+    return bool(
+        ev.get("object")
+        or ev.get("problem")
+        or ev.get("also")
+        or p.get("concept")
+        or p.get("problem")
+        or p.get("also")
+    )
 
 
 class _Acc:
@@ -600,7 +693,11 @@ class _Acc:
 
     def bind(self, facts: _Facts) -> None:
         self.voided, self.at, self.moved, self.b.remap = (
-            facts.voided, facts.at, facts.moved, facts.remap)
+            facts.voided,
+            facts.at,
+            facts.moved,
+            facts.remap,
+        )
 
     def cell(self, c: str) -> _Cell:
         cell = self.cells.get(c)
@@ -634,8 +731,9 @@ class _Acc:
 
     def back_ref(self, ev: dict) -> bool:
         """An ask after a grade that names it: the grade was folded without it."""
-        return ev.get("kind") == "ask" and ev["id"] in self.grade_refs \
-            and ev["id"] not in self.voided
+        return (
+            ev.get("kind") == "ask" and ev["id"] in self.grade_refs and ev["id"] not in self.voided
+        )
 
     def apply(self, ev: dict) -> None:
         kind = ev.get("kind")
@@ -671,15 +769,19 @@ class _Acc:
         if cell is not None:
             cell.attempts += 1
             cell.verdict_n = n
-            self._add(cell, day, (False, it.verdict, it.confidence, it.hints, it.item_type,
-                                  it.warm, it.primed))
+            self._add(
+                cell,
+                day,
+                (False, it.verdict, it.confidence, it.hints, it.item_type, it.warm, it.primed),
+            )
         if it.verdict == "correct":  # a wrong never touches the also-concepts
             for a in it.also:
                 sa = self.cell(a)
                 sa.last_seen = max(filter(None, (sa.last_seen, day)), default=None)
                 self.evidence.add(a)
-                self._add(sa, day, (True, None, it.confidence, it.hints, it.item_type,
-                                    it.warm, it.primed))
+                self._add(
+                    sa, day, (True, None, it.confidence, it.hints, it.item_type, it.warm, it.primed)
+                )
         self._mistaken(it)
 
     def _mistaken(self, it: _Item) -> None:
@@ -697,19 +799,27 @@ class _Acc:
                 if ms is None or ms.status != "open":
                     continue
                 ms.exposures.append(day)
-                if (len(ms.exposures) >= RESOLVE_EXPOSURES
-                        and len(set(ms.exposures)) >= RESOLVE_DAYS):
+                if (
+                    len(ms.exposures) >= RESOLVE_EXPOSURES
+                    and len(set(ms.exposures)) >= RESOLVE_DAYS
+                ):
                     ms.status = "resolved"
 
-    def result(self, today: str, high: set[str] | frozenset[str] = frozenset(),
-               ) -> tuple[dict[str, ConceptState], dict[str, MistakeState]]:
+    def result(
+        self,
+        today: str,
+        high: set[str] | frozenset[str] = frozenset(),
+    ) -> tuple[dict[str, ConceptState], dict[str, MistakeState]]:
         """The states as of local day `today`; the schedule of a concept whose items did not
         change comes from `_MEMO`. Never changes the accumulator."""
         today_d = date.fromisoformat(today)
         noon = datetime.combine(today_d, time(12)).astimezone(UTC)  # naive -> system zone
-        mistakes = {m: MistakeState(ms.id, ms.status, ms.count, ms.last_day,
-                                    list(ms.concepts), list(ms.exposures))
-                    for m, ms in self.mistakes.items()}
+        mistakes = {
+            m: MistakeState(
+                ms.id, ms.status, ms.count, ms.last_day, list(ms.concepts), list(ms.exposures)
+            )
+            for m, ms in self.mistakes.items()
+        }
         open_by_concept: dict[str, list[str]] = {}
         for m, ms in sorted(mistakes.items()):
             if ms.status == "open":
@@ -717,20 +827,32 @@ class _Acc:
                     open_by_concept.setdefault(c, []).append(m)
         concepts: dict[str, ConceptState] = {}
         for c, cell in self.cells.items():
-            st = concepts[c] = ConceptState(c, last_seen=cell.last_seen, attempts=cell.attempts,
-                                            last_taught_day=cell.last_taught_day,
-                                            asked_not_graded=self.ask_cnt.get(c, 0))
+            st = concepts[c] = ConceptState(
+                c,
+                last_seen=cell.last_seen,
+                attempts=cell.attempts,
+                last_taught_day=cell.last_taught_day,
+                asked_not_graded=self.ask_cnt.get(c, 0),
+            )
             last_graded = first_pass = None
             rec = None
             if cell.days:
                 rec = _record(c, cell, HIGH_RETENTION if c in high else RETENTION)
-                (st.pass_days, st.last_pass_day, st.gap_pass, st.confident_miss, st.depth_pass,
-                 last_graded, first_pass) = rec["loop"]
+                (
+                    st.pass_days,
+                    st.last_pass_day,
+                    st.gap_pass,
+                    st.confident_miss,
+                    st.depth_pass,
+                    last_graded,
+                    first_pass,
+                ) = rec["loop"]
             if st.confident_miss and (today_d - date.fromisoformat(st.confident_miss)).days >= 7:
                 st.confident_miss = None
             if rec is not None:
                 scheduler, card, st.lapses, interval = rec["sched"][
-                    HIGH_RETENTION if c in high else RETENTION]
+                    HIGH_RETENTION if c in high else RETENTION
+                ]
                 last = date.fromisoformat(rec["last"])  # due is _review_at(last) + interval
                 st.interval_days = interval + _jitter(c, len(cell.days), interval)
                 st.next_due = (last + timedelta(days=st.interval_days)).isoformat()
@@ -743,22 +865,28 @@ class _Acc:
                 st.state = "not_started"
             elif not cell.days:
                 st.state = "unverified"
-            elif (st.stability >= SOLID_STABILITY and st.pass_days >= SOLID_PASS_DAYS
-                  and last_graded is not None and st.last_pass_day == last_graded
-                  and st.depth_pass):
+            elif (
+                st.stability >= SOLID_STABILITY
+                and st.pass_days >= SOLID_PASS_DAYS
+                and last_graded is not None
+                and st.last_pass_day == last_graded
+                and st.depth_pass
+            ):
                 if st.gap_pass:  # Solid is shown after a real gap, not only predicted (LEARN-1)
-                    st.state = ("solid" if today_d <= date.fromisoformat(st.next_due)
-                                else "needs_refresh")
+                    st.state = (
+                        "solid" if today_d <= date.fromisoformat(st.next_due) else "needs_refresh"
+                    )
                 else:  # the label waits for the check, and the check is due on solid_after
                     st.state = "learning"
                     st.solid_after = max(
                         date.fromisoformat(first_pass) + timedelta(days=SOLID_GAP_DAYS),
-                        date.fromisoformat(last_graded) + timedelta(days=SOLID_REST_DAYS)
+                        date.fromisoformat(last_graded) + timedelta(days=SOLID_REST_DAYS),
                     ).isoformat()
                     if st.solid_after < st.next_due:  # one place, so every due view agrees
                         st.next_due = st.solid_after
-                        st.interval_days = (date.fromisoformat(st.next_due)
-                                            - date.fromisoformat(rec["last"])).days
+                        st.interval_days = (
+                            date.fromisoformat(st.next_due) - date.fromisoformat(rec["last"])
+                        ).days
             else:
                 st.state = "learning"
         return concepts, mistakes
@@ -771,24 +899,49 @@ class _Acc:
             rec = _MEMO.get(cell.key) if cell.days else None
             if rec is not None:
                 memo[cell.key] = {
-                    "loop": list(rec["loop"]), "last": rec["last"],
-                    "sched": {repr(r): [card.to_dict(), lapses, interval]
-                              for r, (_, card, lapses, interval) in rec["sched"].items()}}
+                    "loop": list(rec["loop"]),
+                    "last": rec["last"],
+                    "sched": {
+                        repr(r): [card.to_dict(), lapses, interval]
+                        for r, (_, card, lapses, interval) in rec["sched"].items()
+                    },
+                }
         b = self.b
         return {
-            "pcs": b.problems, "remap": b.remap, "asks": b.asks, "solved": b.solved,
+            "pcs": b.problems,
+            "remap": b.remap,
+            "asks": b.asks,
+            "solved": b.solved,
             "touched": sorted(map(list, b.touched), key=repr),
             "primed": sorted(map(list, b.primed), key=repr),
             "graded": sorted(map(list, b.graded), key=repr),
-            "n": self.n, "evidence": sorted(self.evidence), "last_q": self.last_q,
-            "mistakes": [[m, ms.status, ms.count, ms.last_day, ms.concepts, ms.exposures]
-                         for m, ms in self.mistakes.items()],
+            "n": self.n,
+            "evidence": sorted(self.evidence),
+            "last_q": self.last_q,
+            "mistakes": [
+                [m, ms.status, ms.count, ms.last_day, ms.concepts, ms.exposures]
+                for m, ms in self.mistakes.items()
+            ],
             "grade_refs": sorted(r for r in self.grade_refs if isinstance(r, str)),
-            "open_asks": self.open_asks, "ask_cnt": self.ask_cnt,
+            "open_asks": self.open_asks,
+            "ask_cnt": self.ask_cnt,
             "voided": sorted(v for v in self.voided if isinstance(v, str)),
-            "at": self.at, "memo": memo,
-            "cells": [[c, cell.last_seen, cell.attempts, cell.last_taught_day, cell.taught_n,
-                       cell.verdict_n, cell.days, cell.key] for c, cell in self.cells.items()]}
+            "at": self.at,
+            "memo": memo,
+            "cells": [
+                [
+                    c,
+                    cell.last_seen,
+                    cell.attempts,
+                    cell.last_taught_day,
+                    cell.taught_n,
+                    cell.verdict_n,
+                    cell.days,
+                    cell.key,
+                ]
+                for c, cell in self.cells.items()
+            ],
+        }
 
     @classmethod
     def load(cls, d: dict) -> _Acc:
@@ -799,8 +952,10 @@ class _Acc:
         b.primed = {tuple(x) for x in d["primed"]}
         b.graded = {tuple(x) for x in d["graded"]}
         s.n, s.evidence, s.last_q = d["n"], set(d["evidence"]), d["last_q"]
-        s.mistakes = {m: MistakeState(m, status, count, last_day, concepts, exposures)
-                      for m, status, count, last_day, concepts, exposures in d["mistakes"]}
+        s.mistakes = {
+            m: MistakeState(m, status, count, last_day, concepts, exposures)
+            for m, status, count, last_day, concepts, exposures in d["mistakes"]
+        }
         s.grade_refs, s.open_asks, s.ask_cnt = set(d["grade_refs"]), d["open_asks"], d["ask_cnt"]
         s.at = d["at"]
         s.voided = set(d["voided"])
@@ -812,16 +967,23 @@ class _Acc:
             cell.days = {day: [tuple(t) for t in ts] for day, ts in days.items()}
         for key, m in d["memo"].items():
             if key not in _MEMO:
-                _MEMO[key] = {"loop": tuple(m["loop"]), "last": m["last"], "sched": {
-                    float(r): (_new_scheduler(float(r)), Card.from_dict(card), lapses, interval)
-                    for r, (card, lapses, interval) in m["sched"].items()}}
+                _MEMO[key] = {
+                    "loop": tuple(m["loop"]),
+                    "last": m["last"],
+                    "sched": {
+                        float(r): (_new_scheduler(float(r)), Card.from_dict(card), lapses, interval)
+                        for r, (card, lapses, interval) in m["sched"].items()
+                    },
+                }
         return s
 
 
-def fold(events: Iterable[dict], today: str,
-         problem_concepts: dict[str, str | list[str]] | None = None,
-         high_retention: set[str] | None = None,
-         ) -> tuple[dict[str, ConceptState], dict[str, MistakeState]]:
+def fold(
+    events: Iterable[dict],
+    today: str,
+    problem_concepts: dict[str, str | list[str]] | None = None,
+    high_retention: set[str] | None = None,
+) -> tuple[dict[str, ConceptState], dict[str, MistakeState]]:
     """Replay events into concept and mistake states as of local day `today`.
 
     `problem_concepts` maps a problem id to its concepts (primary first) or just its primary.
@@ -843,9 +1005,11 @@ def fold(events: Iterable[dict], today: str,
     return acc.result(today, high_retention or frozenset())
 
 
-def mistakes_as_of(events: Iterable[dict], day: str,
-                   problem_concepts: dict[str, str | list[str]] | None = None,
-                   ) -> dict[str, MistakeState]:
+def mistakes_as_of(
+    events: Iterable[dict],
+    day: str,
+    problem_concepts: dict[str, str | list[str]] | None = None,
+) -> dict[str, MistakeState]:
     """`fold(old, day, ...)[1]` for old = the events whose day is not after `day` (a missing day
     reads as before it): the mistakes as the log stood then, a later void, remap or regrade not
     yet written. The mistakes are a fold of the items alone, so when the items of `old` are the
@@ -858,14 +1022,26 @@ def mistakes_as_of(events: Iterable[dict], day: str,
     k = len(evs_old)
     # the first k items are `old`'s own when the events are the same, and so are what an item
     # reads from the rest of the log: the remap map and the asks its grades name
-    asks_old = {e["id"]: {key: e[key] for key in _ASK_KEYS if key in e}
-                for e in evs_old if e.get("kind") == "ask"}
-    remap_old = {e["ref"]: e["object"] for e in evs_old
-                 if e.get("kind") == "remap" and e.get("ref") and e.get("object")}
-    if (k <= len(evs) and remap_old == b.remap
-            and all(x is y or x == y for x, y in zip(evs_old, evs, strict=False))
-            and all(b.asks.get(r) == asks_old.get(r) for ev in evs_old
-                    if ev.get("kind") == "grade" and (r := ev.get("ref")) in b.asks)):
+    asks_old = {
+        e["id"]: {key: e[key] for key in _ASK_KEYS if key in e}
+        for e in evs_old
+        if e.get("kind") == "ask"
+    }
+    remap_old = {
+        e["ref"]: e["object"]
+        for e in evs_old
+        if e.get("kind") == "remap" and e.get("ref") and e.get("object")
+    }
+    if (
+        k <= len(evs)
+        and remap_old == b.remap
+        and all(x is y or x == y for x, y in zip(evs_old, evs, strict=False))
+        and all(
+            b.asks.get(r) == asks_old.get(r)
+            for ev in evs_old
+            if ev.get("kind") == "grade" and (r := ev.get("ref")) in b.asks
+        )
+    ):
         its_old = its[:k]
     else:
         its_old = _stream(old, problem_concepts, share=False)[1]
@@ -876,8 +1052,12 @@ def mistakes_as_of(events: Iterable[dict], day: str,
     return acc.mistakes
 
 
-def predicted_p(events: Iterable[dict], concept: str, now: datetime,
-                problem_concepts: dict[str, str | list[str]] | None = None) -> float:
+def predicted_p(
+    events: Iterable[dict],
+    concept: str,
+    now: datetime,
+    problem_concepts: dict[str, str | list[str]] | None = None,
+) -> float:
     """Retrievability of the same FSRS-6 card `fold` builds (unjittered) from the days before
     `now`'s local day; 0.5 with no reviews. Today's items are left out: they follow feedback, so
     they do not measure what was retained (board L6)."""
@@ -897,9 +1077,10 @@ def predicted_p(events: Iterable[dict], concept: str, now: datetime,
     return _retrievability(scheduler, card, now)
 
 
-def calibration(events: Iterable[dict],
-                problem_concepts: dict[str, str | list[str]] | None = None,
-                ) -> dict[str, tuple[int, int]]:
+def calibration(
+    events: Iterable[dict],
+    problem_concepts: dict[str, str | list[str]] | None = None,
+) -> dict[str, tuple[int, int]]:
     """state -> (concept-days, passes): for each local day with a graded primary item on a
     concept, its state from the events before that day, and whether the day's first item was
     a pass (correct at hints ≤ 1). Read-only; one fold per graded day.
@@ -913,8 +1094,11 @@ def calibration(events: Iterable[dict],
     out = {s: (0, 0) for s in STATES}
     evs = placed(events)  # voids and remaps apply whenever they were logged
     for day in sorted(first):
-        before, _ = fold([e for e in evs if (e.get("day") or "") < day
-                          or e.get("kind") == "remap"], day, problem_concepts)
+        before, _ = fold(
+            [e for e in evs if (e.get("day") or "") < day or e.get("kind") == "remap"],
+            day,
+            problem_concepts,
+        )
         for c, it in first[day].items():
             s = before[c].state if c in before else "not_started"
             n, ok = out[s]
@@ -933,17 +1117,24 @@ class _AnyLog(frozenset):
     log of any payload kind that names an object lands on a concept."""
 
     def __contains__(self, key) -> bool:
-        return frozenset.__contains__(self, key) or (isinstance(key, str)
-                                                    and key.startswith("log:"))
+        return frozenset.__contains__(self, key) or (
+            isinstance(key, str) and key.startswith("log:")
+        )
 
 
-SPEC = foldcache.Spec("levels", ("keepfold.levels", "keepfold.events", "keepfold.foldcache"),
-                      _AnyLog({"ask", "grade", "taught", "void", "remap"}), "none", False)
+SPEC = foldcache.Spec(
+    "levels",
+    ("keepfold.levels", "keepfold.events", "keepfold.foldcache"),
+    _AnyLog({"ask", "grade", "taught", "void", "remap"}),
+    "none",
+    False,
+)
 
 
 class _Ctx:
     """What a levels `get` is given besides the view: the problem notes' concepts and the
     concepts of an exam soon."""
+
     __slots__ = ("view", "pcs", "high")
 
     def __init__(self, view, pcs, high):
@@ -959,8 +1150,11 @@ class _Levels:
         s.bind(_facts(ctx.view))
         # every live ask up front, as `fold` has them: a grade that sorts before its ask
         # still takes the ask's fields
-        s.b.asks = {e["id"]: {k: e[k] for k in _ASK_KEYS if k in e}
-                    for e in ctx.view.of_kinds(("ask",)) if e["id"] not in s.voided}
+        s.b.asks = {
+            e["id"]: {k: e[k] for k in _ASK_KEYS if k in e}
+            for e in ctx.view.of_kinds(("ask",))
+            if e["id"] not in s.voided
+        }
         return s
 
     def feed(self, s, ev):
@@ -984,21 +1178,28 @@ class _Levels:
     def inputs(self, ctx):
         """The problem notes' concepts, the facts of the log and the chain of views: a change
         of any starts the fold over."""
-        return hashlib.blake2b(json.dumps(
-            [ctx.pcs, _facts(ctx.view).digest, ctx.view.token.uid], sort_keys=True).encode(),
-            digest_size=16).hexdigest()
+        return hashlib.blake2b(
+            json.dumps(
+                [ctx.pcs, _facts(ctx.view).digest, ctx.view.token.uid], sort_keys=True
+            ).encode(),
+            digest_size=16,
+        ).hexdigest()
 
     def disk_inputs(self, ctx):
         """`inputs` for a disk slot, from the problem notes' concepts alone: a new process has
         no view to read the facts of the log from."""
-        return hashlib.blake2b(json.dumps(ctx.pcs, sort_keys=True).encode(),
-                               digest_size=16).hexdigest()
+        return hashlib.blake2b(
+            json.dumps(ctx.pcs, sort_keys=True).encode(), digest_size=16
+        ).hexdigest()
 
     def cold_ok(self, tail):
         """A tail a loaded state can take: no void, remap or regrade, whose effect reaches back
         over the events the state folded."""
-        return not any(_events.kind_key(e) in _BACK_KINDS and (
-            e.get("kind") != "log" or "regrade_of" in e["payload"]) for e in tail)
+        return not any(
+            _events.kind_key(e) in _BACK_KINDS
+            and (e.get("kind") != "log" or "regrade_of" in e["payload"])
+            for e in tail
+        )
 
 
 foldcache.register(SPEC, _Levels())
@@ -1007,9 +1208,16 @@ foldcache.register(SPEC, _Levels())
 def _folded(vault, today: str | None, high: Iterable[str] | None = None):
     """The cached fold of the vault's whole log: (concepts, mistakes, last questions)."""
     high = frozenset(high or ())
-    token = None if today is None else (
-        today if not high else f"{today}|" + hashlib.blake2b(
-            "\n".join(sorted(high)).encode(), digest_size=8).hexdigest())
+    token = (
+        None
+        if today is None
+        else (
+            today
+            if not high
+            else f"{today}|"
+            + hashlib.blake2b("\n".join(sorted(high)).encode(), digest_size=8).hexdigest()
+        )
+    )
     pcs = problem_concepts(vault)
     if (hit := foldcache.cold(vault, SPEC, _Ctx(None, pcs, high), token)) is not None:
         return hit  # a disk slot and the event files' tails: no view built
@@ -1022,9 +1230,12 @@ def last_questions(vault) -> dict[str, str]:
     return dict(_folded(vault, None)[2])
 
 
-def replay(vault, today: str | None = None, events: Iterable[dict] | None = None,
-           high_retention: set[str] | None = None,
-           ) -> tuple[dict[str, ConceptState], dict[str, MistakeState]]:
+def replay(
+    vault,
+    today: str | None = None,
+    events: Iterable[dict] | None = None,
+    high_retention: set[str] | None = None,
+) -> tuple[dict[str, ConceptState], dict[str, MistakeState]]:
     """Fold the vault's event log (or `events`); problem primaries come from problems/*.md.
     The log goes through foldcache: a day or exam change, or a few new events, costs little."""
     today = today or _events.local_day(datetime.now(UTC))
@@ -1061,7 +1272,12 @@ def problem_concepts(vault) -> dict[str, list[str]]:
     sig = (vault.root, files)
     hit = _LAST.get("problems")
     if hit is None or hit[0] != sig:
-        hit = _LAST["problems"] = (sig, {
-            note.id: cs for note in vault.iter_notes("problem")
-            if (cs := _edge_targets(note.fields.get("concepts") or []))})
+        hit = _LAST["problems"] = (
+            sig,
+            {
+                note.id: cs
+                for note in vault.iter_notes("problem")
+                if (cs := _edge_targets(note.fields.get("concepts") or []))
+            },
+        )
     return {k: list(v) for k, v in hit[1].items()}  # the caller's own copy

@@ -63,17 +63,27 @@ RATE_PER_MIN = 120  # calls per token per minute (counted per Rest object, key "
 CLIENT_HEADER = "x-keepfold-client"  # names the calling program for the member's app profile
 CLIENT_RE = re.compile(r"^[A-Za-z0-9._ -]{1,64}$")
 DEFAULT_CLIENT = "keepfold-rest"  # no profile names it: the "unknown" one, the pinned core only
-STATUS = {"invalid_argument": 400, "unknown_id": 404, "not_allowed": 403, "app_policy": 403,
-          "denied": 401, "vault_locked": 503, "vault_upgrading": 503,
-          "not_available": 503}  # any other tool error code: 400
+STATUS = {
+    "invalid_argument": 400,
+    "unknown_id": 404,
+    "not_allowed": 403,
+    "app_policy": 403,
+    "denied": 401,
+    "vault_locked": 503,
+    "vault_upgrading": 503,
+    "not_available": 503,
+}  # any other tool error code: 400
 NOT_FOUND = {"error": {"code": "not_found", "message": "Not found."}}
-SPACE_HELP = ("A shared space to save into (or to search) instead of your own Keepfold; "
-              "GET /api/v1/me lists the spaces you may write.")
+SPACE_HELP = (
+    "A shared space to save into (or to search) instead of your own Keepfold; "
+    "GET /api/v1/me lists the spaces you may write."
+)
 STUDY = "keepfold_write"  # listed to the "five" profile only: not part of the REST surface
 
 
 class RestHooks(TeamHooks):
     """TeamHooks whose audit records say `via=rest` (the same record in every other way)."""
+
     VIA = "rest"
 
 
@@ -90,9 +100,11 @@ class RestContext(Context):
 
     @property
     def session(self):
-        return SimpleNamespace(client_params=SimpleNamespace(
-            client_info=SimpleNamespace(name=self._client)), can_send_request=False,
-            client_capabilities=None)
+        return SimpleNamespace(
+            client_params=SimpleNamespace(client_info=SimpleNamespace(name=self._client)),
+            can_send_request=False,
+            client_capabilities=None,
+        )
 
     @property
     def client_capabilities(self):
@@ -116,8 +128,12 @@ def _wire(out: dict) -> Response:
     status = STATUS.get(code, 400)
     if status == 404:
         return _not_found()
-    resp = _err(code, str(out.get("message") or code), status,
-                **({"next": out["next"]} if isinstance(out.get("next"), str) else {}))
+    resp = _err(
+        code,
+        str(out.get("message") or code),
+        status,
+        **({"next": out["next"]} if isinstance(out.get("next"), str) else {}),
+    )
     if status == 401:
         resp.headers["WWW-Authenticate"] = 'Bearer realm="keepfold", error="invalid_token"'
     return resp
@@ -135,6 +151,7 @@ def exposed(server) -> dict[str, dict]:
     profile (the "all" one), so not keepfold_write and not the unlisted study tools."""
     from keepfold import profiles
     from keepfold.mcp_adapter import input_schemas
+
     skip = {STUDY, *profiles.unlisted()}
     return {n: s for n, s in input_schemas(server).items() if n not in skip}
 
@@ -164,8 +181,11 @@ class Rest(_Auth):
     @staticmethod
     def _shaped(r: Response) -> Response:
         """`check`'s 401 or 403 in the REST error shape (the status and WWW-Authenticate kept)."""
-        out = (_err("unauthorized", "A valid team token is needed.", 401) if r.status_code == 401
-               else _err("forbidden", "This token may not use the team server.", 403))
+        out = (
+            _err("unauthorized", "A valid team token is needed.", 401)
+            if r.status_code == 401
+            else _err("forbidden", "This token may not use the team server.", 403)
+        )
         if "www-authenticate" in r.headers:
             out.headers["WWW-Authenticate"] = r.headers["www-authenticate"]
         return out
@@ -179,8 +199,11 @@ class Rest(_Auth):
     async def entry(self, request: Request, p: Principal, view: View):
         e = await self.registry.get(request.app.state.task_group, p, view, INSTANCE)
         if e.closed:  # revoked between the check and here
-            return self._shaped(await anyio.to_thread.run_sync(
-                _unauthorized, self.root, "auth", True, _host(request.scope), "rest"))
+            return self._shaped(
+                await anyio.to_thread.run_sync(
+                    _unauthorized, self.root, "auth", True, _host(request.scope), "rest"
+                )
+            )
         return e
 
     # ---- one tool call ---------------------------------------------------------------------------
@@ -201,8 +224,12 @@ class Rest(_Auth):
                 return _not_found()
             props = tools[name].get("properties", {})
             if unknown := sorted(set(args) - set(props)):
-                return _err("invalid_argument", unknown_text(name, unknown, props), 400,
-                            next="Fix the call as the message says and retry.")
+                return _err(
+                    "invalid_argument",
+                    unknown_text(name, unknown, props),
+                    400,
+                    next="Fix the call as the message says and retry.",
+                )
             e.busy += 1
             try:
                 return _wire(_result_dict(await e.server.call_tool(name, args, ctx)))
@@ -215,9 +242,14 @@ class Rest(_Auth):
     @staticmethod
     def _failed(x: Exception) -> Response:
         from mcp.server.mcpserver.exceptions import ToolError
+
         if isinstance(x, ToolError):  # the SDK's own validation of the arguments' types
-            return _err("invalid_argument", "The arguments do not fit the tool's schema.", 400,
-                        next="Fix the call as the schema says and retry.")
+            return _err(
+                "invalid_argument",
+                "The arguments do not fit the tool's schema.",
+                400,
+                next="Fix the call as the schema says and retry.",
+            )
         log.error("a REST tool call failed: %s", type(x).__name__)
         return _err("error", "The call failed.", 500)
 
@@ -239,8 +271,11 @@ class Rest(_Auth):
 def unknown_text(name: str, unknown: list[str], props: dict) -> str:
     """The message the MCP mount gives for the same call (mcp_adapter.add_contract)."""
     from keepfold.mcp_adapter import _shown
-    return (f"{name} has no argument{'s' * (len(unknown) > 1)} {_shown(unknown)}; "
-            f"its arguments are: {', '.join(props) or 'none'}.")
+
+    return (
+        f"{name} has no argument{'s' * (len(unknown) > 1)} {_shown(unknown)}; "
+        f"its arguments are: {', '.join(props) or 'none'}."
+    )
 
 
 def _openapi(tools: dict[str, dict]) -> dict:
@@ -248,44 +283,111 @@ def _openapi(tools: dict[str, dict]) -> dict:
         ver = version("keepfold")
     except PackageNotFoundError:
         ver = "0"
-    err = {"description": "An error", "content": {"application/json": {
-        "schema": {"$ref": "#/components/schemas/Error"}}}}
+    err = {
+        "description": "An error",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}},
+    }
     bad = {"400": err, "401": err, "403": err, "404": err, "429": err}
-    ok = {"200": {"description": "The tool's result", "content": {"application/json": {
-        "schema": {"type": "object", "required": ["result"],
-                   "properties": {"result": {"type": "object"}}}}}}}
-    paths = {f"{API}/tools/{n}": {"post": {
-        "operationId": n, "summary": f"Run {n}", "security": [{"bearer": []}],
-        "requestBody": {"required": True, "content": {"application/json": {"schema": s}}},
-        "responses": {**ok, **bad}}} for n, s in tools.items()}
-    q = lambda n, d: {"name": n, "in": "query", "required": False,  # noqa: E731
-                      "schema": {"type": "string"}, "description": d}
+    ok = {
+        "200": {
+            "description": "The tool's result",
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["result"],
+                        "properties": {"result": {"type": "object"}},
+                    }
+                }
+            },
+        }
+    }
+    paths = {
+        f"{API}/tools/{n}": {
+            "post": {
+                "operationId": n,
+                "summary": f"Run {n}",
+                "security": [{"bearer": []}],
+                "requestBody": {"required": True, "content": {"application/json": {"schema": s}}},
+                "responses": {**ok, **bad},
+            }
+        }
+        for n, s in tools.items()
+    }
+    q = lambda n, d: {
+        "name": n,
+        "in": "query",
+        "required": False,  # noqa: E731
+        "schema": {"type": "string"},
+        "description": d,
+    }
     get = {"security": [{"bearer": []}], "responses": {**ok, **bad}}
     if "keepfold_find" in tools:
-        paths[f"{API}/find"] = {"get": {**get, "operationId": "find", "parameters": [
-            q("q", "The search text."),
-            {**q("limit", "At most this many hits."), "schema": {"type": "integer"}},
-            q("where", "A field filter."), q("since", "From this day."),
-            q("until", "To this day."), q("source", "Only this source."),
-            q("space", "One shared space, or 'personal'.")]}}
+        paths[f"{API}/find"] = {
+            "get": {
+                **get,
+                "operationId": "find",
+                "parameters": [
+                    q("q", "The search text."),
+                    {**q("limit", "At most this many hits."), "schema": {"type": "integer"}},
+                    q("where", "A field filter."),
+                    q("since", "From this day."),
+                    q("until", "To this day."),
+                    q("source", "Only this source."),
+                    q("space", "One shared space, or 'personal'."),
+                ],
+            }
+        }
     if "keepfold_read" in tools:
-        paths[f"{API}/pages/{{ref}}"] = {"get": {**get, "operationId": "page", "parameters": [
-            {"name": "ref", "in": "path", "required": True, "schema": {"type": "string"},
-             "description": "A page id, or @space/id."}]}}
+        paths[f"{API}/pages/{{ref}}"] = {
+            "get": {
+                **get,
+                "operationId": "page",
+                "parameters": [
+                    {
+                        "name": "ref",
+                        "in": "path",
+                        "required": True,
+                        "schema": {"type": "string"},
+                        "description": "A page id, or @space/id.",
+                    }
+                ],
+            }
+        }
     paths[f"{API}/me"] = {"get": {**get, "operationId": "me"}}
-    return {"openapi": "3.1.0",
-            "info": {"title": "Keepfold team REST API", "version": ver,
-                     "description": "The member tools over JSON. Bearer token only."},
-            "paths": paths,
-            "components": {
-                "securitySchemes": {"bearer": {"type": "http", "scheme": "bearer"}},
-                "schemas": {"Error": {"type": "object", "required": ["error"], "properties": {
-                    "error": {"type": "object", "required": ["code", "message"], "properties": {
-                        "code": {"type": "string"}, "message": {"type": "string"},
-                        "next": {"type": "string"}}}}}}}}
+    return {
+        "openapi": "3.1.0",
+        "info": {
+            "title": "Keepfold team REST API",
+            "version": ver,
+            "description": "The member tools over JSON. Bearer token only.",
+        },
+        "paths": paths,
+        "components": {
+            "securitySchemes": {"bearer": {"type": "http", "scheme": "bearer"}},
+            "schemas": {
+                "Error": {
+                    "type": "object",
+                    "required": ["error"],
+                    "properties": {
+                        "error": {
+                            "type": "object",
+                            "required": ["code", "message"],
+                            "properties": {
+                                "code": {"type": "string"},
+                                "message": {"type": "string"},
+                                "next": {"type": "string"},
+                            },
+                        }
+                    },
+                }
+            },
+        },
+    }
 
 
 # ---- routes --------------------------------------------------------------------------------------
+
 
 def routes(registry: Registry) -> list:
     rest = Rest(registry.root, registry.store, registry)
@@ -296,7 +398,7 @@ def routes(registry: Registry) -> list:
             return got
         try:
             args = json.loads((await request.body()) or b"{}")
-        except (ValueError, RecursionError):  # a body nested too deep is no object either
+        except ValueError, RecursionError:  # a body nested too deep is no object either
             args = None
         if not isinstance(args, dict):
             return _err("invalid_argument", "Send a JSON object: the tool's arguments.", 400)
@@ -326,8 +428,9 @@ def routes(registry: Registry) -> list:
         if isinstance(got, Response):
             return got
         p, v = got
-        return JSONResponse({"user_id": p.user_id, "role": v.role, "read": sorted(v.read),
-                             "write": sorted(v.write)})
+        return JSONResponse(
+            {"user_id": p.user_id, "role": v.role, "read": sorted(v.read), "write": sorted(v.write)}
+        )
 
     async def openapi(request: Request) -> Response:
         got = await rest.gate(request)
@@ -341,8 +444,11 @@ def routes(registry: Registry) -> list:
             try:
                 await anyio.to_thread.run_sync(e.hooks.refresh)
             except Denied:
-                return rest._shaped(await anyio.to_thread.run_sync(
-                    _unauthorized, rest.root, "auth", True, _host(request.scope), "rest"))
+                return rest._shaped(
+                    await anyio.to_thread.run_sync(
+                        _unauthorized, rest.root, "auth", True, _host(request.scope), "rest"
+                    )
+                )
             except Exception:  # noqa: BLE001  (an unreadable policy lists nothing: fail closed)
                 return JSONResponse(_openapi({}))
             return JSONResponse(rest.openapi(e.server, e.hooks.off))
@@ -351,13 +457,14 @@ def routes(registry: Registry) -> list:
         got = await rest.gate(request)
         return got if isinstance(got, Response) else _not_found()
 
-    return [Route(f"{API}/tools/{{name}}", tool, methods=["POST"]),
-            Route(f"{API}/find", find, methods=["GET"]),
-            Route(f"{API}/pages/{{ref:path}}", page, methods=["GET"]),
-            Route(f"{API}/me", me, methods=["GET"]),
-            Route(f"{API}/openapi.json", openapi, methods=["GET"]),
-            Route(f"{API}/{{rest:path}}", unknown,
-                  methods=["GET", "POST", "PUT", "PATCH", "DELETE"])]
+    return [
+        Route(f"{API}/tools/{{name}}", tool, methods=["POST"]),
+        Route(f"{API}/find", find, methods=["GET"]),
+        Route(f"{API}/pages/{{ref:path}}", page, methods=["GET"]),
+        Route(f"{API}/me", me, methods=["GET"]),
+        Route(f"{API}/openapi.json", openapi, methods=["GET"]),
+        Route(f"{API}/{{rest:path}}", unknown, methods=["GET", "POST", "PUT", "PATCH", "DELETE"]),
+    ]
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
@@ -365,6 +472,7 @@ def team_parts(root, cfg) -> tuple[list, list]:
     from keepfold_business.mcp_mount import SWEEP_S
     from keepfold_business.server import Job
     from keepfold_business.store import Store
+
     store = Store(Path(root))
     registry = Registry(root, store, spaces.Indexes(root), hooks_cls=RestHooks)
     return routes(registry), [Job("rest.sweep", registry.sweep, every=SWEEP_S, on_start=False)]

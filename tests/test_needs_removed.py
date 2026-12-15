@@ -18,10 +18,18 @@ pytestmark = pytest.mark.usefixtures("home")
 
 def test_old_need_events_load_and_new_ones_are_refused(root):
     log = EventLog(Vault(root))
-    ev = log.append(session="cli", kind="log", source="tutor", fields={"payload": {
-        "kind": "need", "question": "Morning or night?", "area": "habits"}})
-    log.append(session="cli", kind="log", source="tutor", fields={"payload": {
-        "kind": "need_skip", "need": ev["id"], "forever": False}})
+    ev = log.append(
+        session="cli",
+        kind="log",
+        source="tutor",
+        fields={"payload": {"kind": "need", "question": "Morning or night?", "area": "habits"}},
+    )
+    log.append(
+        session="cli",
+        kind="log",
+        source="tutor",
+        fields={"payload": {"kind": "need_skip", "need": ev["id"], "forever": False}},
+    )
     v, now = Vault(root), datetime.now(UTC)
     know.report(v, log.iter_events(), local_day(now))
     assert "needs" not in reflect(v, Catalog.load(v), now)

@@ -28,13 +28,27 @@ def files(ev):
 
 
 def grade(ev, now=NOON, session="cli", key=None, **fields):
-    return ev.append(session=session, kind="grade", source="external", now=now, key=key,
-                     fields={"object": "concept:edit-distance", "verdict": "correct", **fields})
+    return ev.append(
+        session=session,
+        kind="grade",
+        source="external",
+        now=now,
+        key=key,
+        fields={"object": "concept:edit-distance", "verdict": "correct", **fields},
+    )
 
 
 def test_append_stamps_server_fields(ev):
-    e = ev.append(session="cli", kind="ask", source="tutor", mode="learn", fields=GOOD,
-                  predicted_p=0.5, grader={"client": "claude-code", "model": "x"}, now=NOON)
+    e = ev.append(
+        session="cli",
+        kind="ask",
+        source="tutor",
+        mode="learn",
+        fields=GOOD,
+        predicted_p=0.5,
+        grader={"client": "claude-code", "model": "x"},
+        now=NOON,
+    )
     assert e["ts"] == "2026-11-13T12:00:00Z" and e["schema"] == 1 and e["key"] == e["id"]
     assert e["source"] == "tutor" and e["predicted_p"] == 0.5
     [path] = files(ev)
@@ -47,14 +61,22 @@ def test_ids_increase_across_eventlogs_in_one_process(ev):
     other = EventLog(ev.vault)
     # `now` steps back a millisecond now and then (two requests that read the clock in one
     # order and append in the other); all within one second, so ts ties and id decides
-    ids = [(ev if i % 2 else other).append(
-        session="cli", kind="log", source="self", fields={"payload": {"i": i}},
-        now=NOON + timedelta(milliseconds=500 - i % 3))["id"] for i in range(200)]
+    ids = [
+        (ev if i % 2 else other).append(
+            session="cli",
+            kind="log",
+            source="self",
+            fields={"payload": {"i": i}},
+            now=NOON + timedelta(milliseconds=500 - i % 3),
+        )["id"]
+        for i in range(200)
+    ]
     assert ids == sorted(ids) and len(set(ids)) == len(ids)
 
 
-@pytest.mark.parametrize("field", ["id", "ts", "day", "source", "predicted_p", "grader",
-                                   "schema", "key", "session"])
+@pytest.mark.parametrize(
+    "field", ["id", "ts", "day", "source", "predicted_p", "grader", "schema", "key", "session"]
+)
 def test_server_fields_rejected(ev, field):
     with pytest.raises(VaultError) as e:
         ev.append(session="cli", kind="ask", source="tutor", fields={**GOOD, field: "x"})
@@ -62,22 +84,30 @@ def test_server_fields_rejected(ev, field):
     assert not files(ev)
 
 
-@pytest.mark.parametrize("fields", [
-    {"bogus": 1},
-    {"item_type": "essay"},
-    {"verdict": "right"},
-    {"model_verdict": "maybe"},
-    {"confidence": 0}, {"confidence": 5}, {"confidence": True}, {"confidence": "3"},
-    {"hints": -1}, {"hints": 4},
-    {"question": "q" * 2001},
-    {"learner_answer": "a" * 2001},
-    {"answer_key": 7},
-    {"summary": "s" * 601},
-    {"mistakes": ["Bad Id"]}, {"mistakes": ["ok\n"]},
-    {"also": ["dp-2d"]},
-    {"payload": {"note": "n" * 2001}},
-    {"payload": "text"},
-])
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"bogus": 1},
+        {"item_type": "essay"},
+        {"verdict": "right"},
+        {"model_verdict": "maybe"},
+        {"confidence": 0},
+        {"confidence": 5},
+        {"confidence": True},
+        {"confidence": "3"},
+        {"hints": -1},
+        {"hints": 4},
+        {"question": "q" * 2001},
+        {"learner_answer": "a" * 2001},
+        {"answer_key": 7},
+        {"summary": "s" * 601},
+        {"mistakes": ["Bad Id"]},
+        {"mistakes": ["ok\n"]},
+        {"also": ["dp-2d"]},
+        {"payload": {"note": "n" * 2001}},
+        {"payload": "text"},
+    ],
+)
 def test_field_validation(ev, fields):
     with pytest.raises(VaultError) as e:
         ev.append(session="cli", kind="log", source="self", fields=fields)
@@ -85,19 +115,37 @@ def test_field_validation(ev, fields):
 
 
 def test_limits_inclusive(ev):
-    e = ev.append(session="cli", kind="close", source="tutor", now=NOON,
-                  fields={"summary": "s" * 600, "question": "q" * 300, "hints": 3,
-                          "confidence": 4, "mistakes": ["dp.min-vs-max-choice"],
-                          "also": ["concept:dp-2d"], "problem": "problem:lc-72"})
+    e = ev.append(
+        session="cli",
+        kind="close",
+        source="tutor",
+        now=NOON,
+        fields={
+            "summary": "s" * 600,
+            "question": "q" * 300,
+            "hints": 3,
+            "confidence": 4,
+            "mistakes": ["dp.min-vs-max-choice"],
+            "also": ["concept:dp-2d"],
+            "problem": "problem:lc-72",
+        },
+    )
     assert len(e["summary"]) == 600
 
 
-@pytest.mark.parametrize("args", [
-    {"session": "s_bad"}, {"session": "../x"}, {"session": "cli\n"},
-    {"kind": "accept"},
-    {"source": "claimed_external"}, {"mode": "party"}, {"predicted_p": 1.5},
-    {"grader": {"client": "c", "evil": "x"}},
-])
+@pytest.mark.parametrize(
+    "args",
+    [
+        {"session": "s_bad"},
+        {"session": "../x"},
+        {"session": "cli\n"},
+        {"kind": "accept"},
+        {"source": "claimed_external"},
+        {"mode": "party"},
+        {"predicted_p": 1.5},
+        {"grader": {"client": "c", "evil": "x"}},
+    ],
+)
 def test_call_validation(ev, args):
     base = {"session": "cli", "kind": "ask", "source": "tutor", "fields": GOOD}
     with pytest.raises(VaultError) as e:
@@ -105,17 +153,32 @@ def test_call_validation(ev, args):
     assert e.value.code == "invalid_argument"
 
 
-@pytest.mark.parametrize("obj,ok", [
-    ("concept:edit-distance", True), ("inbox:dijkstra", True), ("domain:dsa", True),
-    ("area:graphs", True), ("mistake:dp.off-by-one", True), ("problem:lc-72", True),
-    ("assessment:oa-1", True), ("application:acme", True),
-    ("edit-distance", False), ("concept:", False), ("concept:Upper", False),
-    ("track:x", False), ("concept:a/b", False), ("concept:x\n", False), (3, False),
-])
+@pytest.mark.parametrize(
+    "obj,ok",
+    [
+        ("concept:edit-distance", True),
+        ("inbox:dijkstra", True),
+        ("domain:dsa", True),
+        ("area:graphs", True),
+        ("mistake:dp.off-by-one", True),
+        ("problem:lc-72", True),
+        ("assessment:oa-1", True),
+        ("application:acme", True),
+        ("edit-distance", False),
+        ("concept:", False),
+        ("concept:Upper", False),
+        ("track:x", False),
+        ("concept:a/b", False),
+        ("concept:x\n", False),
+        (3, False),
+    ],
+)
 def test_object_regex(ev, obj, ok):
     if ok:
-        assert ev.append(session="cli", kind="log", source="self",
-                         fields={"object": obj})["object"] == obj
+        assert (
+            ev.append(session="cli", kind="log", source="self", fields={"object": obj})["object"]
+            == obj
+        )
     else:
         with pytest.raises(VaultError):
             ev.append(session="cli", kind="log", source="self", fields={"object": obj})
@@ -165,7 +228,7 @@ def test_invalid_lines_skipped(ev):
     first = grade(ev)
     [path] = files(ev)
     with open(path, "ab") as f:
-        f.write(b"not json\n[1,2]\n\xff\xfe\n{\"no\":\"ts\"}\n")
+        f.write(b'not json\n[1,2]\n\xff\xfe\n{"no":"ts"}\n')
     second = grade(ev, now=NOON + timedelta(minutes=1))
     assert list(ev.iter_events()) == [first, second]
 
@@ -184,14 +247,17 @@ def test_cached_reads_match_a_fresh_parse(ev):
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
-@pytest.mark.parametrize("utc,tz,day", [
-    (datetime(2026, 11, 13, 22, 29, tzinfo=UTC), IST, "2026-11-13"),  # 03:59 IST
-    (datetime(2026, 11, 13, 22, 30, tzinfo=UTC), IST, "2026-11-14"),  # 04:00 IST
-    (datetime(2026, 11, 13, 3, 59, tzinfo=UTC), UTC, "2026-11-12"),
-    (datetime(2026, 11, 13, 4, 0, tzinfo=UTC), UTC, "2026-11-13"),
-    (datetime(2026, 11, 13, 0, 30), UTC, "2026-11-12"),  # naive means UTC
-    (datetime(2027, 1, 1, 3, 0, tzinfo=UTC), UTC, "2026-12-31"),
-])
+@pytest.mark.parametrize(
+    "utc,tz,day",
+    [
+        (datetime(2026, 11, 13, 22, 29, tzinfo=UTC), IST, "2026-11-13"),  # 03:59 IST
+        (datetime(2026, 11, 13, 22, 30, tzinfo=UTC), IST, "2026-11-14"),  # 04:00 IST
+        (datetime(2026, 11, 13, 3, 59, tzinfo=UTC), UTC, "2026-11-12"),
+        (datetime(2026, 11, 13, 4, 0, tzinfo=UTC), UTC, "2026-11-13"),
+        (datetime(2026, 11, 13, 0, 30), UTC, "2026-11-12"),  # naive means UTC
+        (datetime(2027, 1, 1, 3, 0, tzinfo=UTC), UTC, "2026-12-31"),
+    ],
+)
 def test_local_day_rollover(utc, tz, day):
     assert local_day(utc, tz) == day
 
@@ -229,9 +295,16 @@ def test_keys_are_shared_across_logs_and_follow_a_revert(ev):
 
 def problem_status(ev, pid, status, now):
     """What mcp_server._log_problem does: log the event, then set the note's fields."""
-    e = ev.append(session="cli", kind="log", source="tutor", now=now, fields={
-        "object": f"problem:{pid}",
-        "payload": {"kind": "problem_status", "problem": pid, "status": status}})
+    e = ev.append(
+        session="cli",
+        kind="log",
+        source="tutor",
+        now=now,
+        fields={
+            "object": f"problem:{pid}",
+            "payload": {"kind": "problem_status", "problem": pid, "status": status},
+        },
+    )
     ev.vault.set_field("problem", pid, "status", status)
     if status == "solved":
         ev.vault.set_field("problem", pid, "solved_on", e["day"])
@@ -239,8 +312,9 @@ def problem_status(ev, pid, status, now):
 
 
 def void(ev, e, now=NOON + timedelta(days=1)):
-    return events.void_event(ev, session="cli", event_id=e["id"], reason="wrong", source="self",
-                             now=now)
+    return events.void_event(
+        ev, session="cli", event_id=e["id"], reason="wrong", source="self", now=now
+    )
 
 
 def test_void_checks_already_voided_under_the_lock(ev, monkeypatch):
@@ -285,23 +359,32 @@ def test_void_solve_keeps_a_later_hand_edit(ev):
 def test_a_bad_assessment_result_writes_nothing(ev, bad):
     """B10: a bad score failed after the note was created, leaving a partial write."""
     with pytest.raises(VaultError):
-        events.log_assessment(ev, session="cli", source="self", assessment="new-oa",
-                              outcome="pass", now=NOON, **bad)
+        events.log_assessment(
+            ev, session="cli", source="self", assessment="new-oa", outcome="pass", now=NOON, **bad
+        )
     assert not ev.vault.path_for("assessment", "new-oa").exists()
     assert not list(ev.iter_events())
 
 
 def test_void_assessment_result_resets_outcome(ev):
-    e = events.log_assessment(ev, session="cli", source="self", assessment="acme-oa-2026",
-                              outcome="pass", now=NOON)
+    e = events.log_assessment(
+        ev, session="cli", source="self", assessment="acme-oa-2026", outcome="pass", now=NOON
+    )
     assert ev.vault.read("assessment", "acme-oa-2026").fields["outcome"] == "pass"
     void(ev, e)
     assert ev.vault.read("assessment", "acme-oa-2026").fields["outcome"] == "pending"
 
 
 def assess(ev, outcome, score=None, hours=0):
-    return events.log_assessment(ev, session="cli", source="self", assessment="acme-oa",
-                                 outcome=outcome, score=score, now=NOON + timedelta(hours=hours))
+    return events.log_assessment(
+        ev,
+        session="cli",
+        source="self",
+        assessment="acme-oa",
+        outcome=outcome,
+        score=score,
+        now=NOON + timedelta(hours=hours),
+    )
 
 
 def test_void_assessment_result_drops_its_score(ev):
@@ -329,6 +412,7 @@ def test_void_assessment_result_keeps_a_hand_edited_score(ev):
 
 # ---- the incremental parse cache and key map ----------------------------------------------
 
+
 def fresh(ev):
     """The log as a cold process parses it."""
     events._PARSED.clear()
@@ -338,9 +422,21 @@ def fresh(ev):
 def raw(i, key=None):
     """One event line as another process would write it."""
     eid = f"01JD{i:022d}"
-    return (json.dumps({"id": eid, "key": key or eid, "ts": "2026-11-13T13:00:00Z",
-                        "day": "2026-11-13", "session": "cli", "kind": "log",
-                        "source": "external", "schema": 1}) + "\n").encode()
+    return (
+        json.dumps(
+            {
+                "id": eid,
+                "key": key or eid,
+                "ts": "2026-11-13T13:00:00Z",
+                "day": "2026-11-13",
+                "session": "cli",
+                "kind": "log",
+                "source": "external",
+                "schema": 1,
+            }
+        )
+        + "\n"
+    ).encode()
 
 
 def test_incremental_parse_matches_a_full_parse(ev):
@@ -373,12 +469,15 @@ def test_another_process_append_and_key_are_seen(ev):
     assert len(list(ev.iter_events())) == 3
 
 
-@pytest.mark.parametrize("how,keys", [
-    ("replace", ["ka", "kc"]),  # keepfold undo: temp file + os.replace, here also longer
-    ("in_place_same_size", ["ka", "kc"]),
-    ("shorter", ["ka"]),
-    ("grew_tail_changed", ["ka", "kb"]),
-])
+@pytest.mark.parametrize(
+    "how,keys",
+    [
+        ("replace", ["ka", "kc"]),  # keepfold undo: temp file + os.replace, here also longer
+        ("in_place_same_size", ["ka", "kc"]),
+        ("shorter", ["ka"]),
+        ("grew_tail_changed", ["ka", "kb"]),
+    ],
+)
 def test_a_rewrite_parses_the_file_again(ev, how, keys):
     a = grade(ev, key="ka")
     b = grade(ev, key="kb", now=NOON + timedelta(minutes=1))
@@ -393,10 +492,10 @@ def test_a_rewrite_parses_the_file_again(ev, how, keys):
     elif how == "in_place_same_size":
         path.write_bytes(rekeyed)
     elif how == "shorter":
-        path.write_bytes(data[:data.index(b"\n") + 1])
+        path.write_bytes(data[: data.index(b"\n") + 1])
     else:
         i = data.rindex(b'"correct"')  # in the last line's last 64 bytes
-        path.write_bytes(data[:i] + b'"partial"' + data[i + 9:] + raw(1))
+        path.write_bytes(data[:i] + b'"partial"' + data[i + 9 :] + raw(1))
     os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10**9))  # a coarse clock differs too
     got = list(ev.iter_events())
     assert [e["key"] for e in got if e["key"] in ("ka", "kb", "kc")] == keys
@@ -491,6 +590,7 @@ def test_parallel_readers_of_a_grown_file_list_each_event_once(ev):
 
 # ---- the listing signature and the merged-view cache (A17) ---------------------------------
 
+
 def test_an_unchanged_log_reuses_its_merged_view(ev, monkeypatch):
     first = grade(ev)
     got = list(ev.iter_events())
@@ -527,8 +627,11 @@ def test_a_subprocess_append_is_seen(ev, held):
 
     grade(ev)
     [path] = files(ev)
-    child = subprocess.Popen([sys.executable, "-c", _APPENDER, str(path), "held" * held],
-                             stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    child = subprocess.Popen(
+        [sys.executable, "-c", _APPENDER, str(path), "held" * held],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+    )
     try:
         for i in range(1, 6):
             assert len(list(ev.iter_events())) == i and not ev.has_key(f"p{i}")
@@ -546,6 +649,7 @@ def test_a_subprocess_append_is_seen(ev, held):
 
 # ---- perf ----------------------------------------------------------------------------------
 
+
 def _sessions(ev, n_files, per_file):
     """`n_files` session files over 10 months, `per_file` events each, as other processes left
     them."""
@@ -554,7 +658,8 @@ def _sessions(ev, n_files, per_file):
         d = root / f"{f % 10 + 1:02d}"
         d.mkdir(parents=True, exist_ok=True)
         (d / f"s_{f:026d}.jsonl").write_bytes(
-            b"".join(raw(f * per_file + i) for i in range(per_file)))
+            b"".join(raw(f * per_file + i) for i in range(per_file))
+        )
 
 
 def _median_ms(fn, n):
@@ -607,11 +712,30 @@ def test_iter_events_cold_at_20k_with_a_ledger(ev, home, capsys):
     rnd, d = random.Random(1), ev.vault.root / "events" / "2026" / "11"
     d.mkdir(parents=True)
     f = d / "cli.jsonl"
-    f.write_bytes(b"".join((json.dumps({
-        "id": f"01JD{i:022d}", "key": f"k{i}", "ts": "2026-11-13T13:00:00Z", "day": "2026-11-13",
-        "session": "cli", "kind": "log", "source": "self", "schema": 1, "payload": {
-            "kind": "note_saved", "text": " ".join(rnd.choice(words.split()) for _ in range(40))}})
-        + "\n").encode() for i in range(20_000)))
+    f.write_bytes(
+        b"".join(
+            (
+                json.dumps(
+                    {
+                        "id": f"01JD{i:022d}",
+                        "key": f"k{i}",
+                        "ts": "2026-11-13T13:00:00Z",
+                        "day": "2026-11-13",
+                        "session": "cli",
+                        "kind": "log",
+                        "source": "self",
+                        "schema": 1,
+                        "payload": {
+                            "kind": "note_saved",
+                            "text": " ".join(rnd.choice(words.split()) for _ in range(40)),
+                        },
+                    }
+                )
+                + "\n"
+            ).encode()
+            for i in range(20_000)
+        )
+    )
     os.utime(f, (time.time() - 7200,) * 2)  # old enough to be recorded as clean
     ps = {"Royal Enfield Hunter 350", "Farah Siddiqui", "Python Graph Theory", "Quick Brown Fox"}
     tombstone.add(ev.vault, tombstone.phrases(ps, ps))
@@ -624,12 +748,15 @@ def test_iter_events_cold_at_20k_with_a_ledger(ev, home, capsys):
         n = len(list(ev.iter_events()))
         assert n == 20_001  # the ledger event too
         return time.perf_counter() - t
+
     before = cold()  # some events hold a forgotten phrase (the file came in from another device)
     t = time.perf_counter()
     forget.reapply(ev.vault)  # the sweep the CLI, the MCP server's start and the app run
     swept = time.perf_counter() - t
     after, again = cold(), cold()
     with capsys.disabled():
-        print(f"\niter_events cold at 20k events, 4-phrase ledger: {before:.2f} s before the "
-              f"sweep, the sweep {swept:.2f} s, then {after:.2f} s and {again:.2f} s")
+        print(
+            f"\niter_events cold at 20k events, 4-phrase ledger: {before:.2f} s before the "
+            f"sweep, the sweep {swept:.2f} s, then {after:.2f} s and {again:.2f} s"
+        )
     assert after < 2.0 and again < 2.0

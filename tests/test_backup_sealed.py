@@ -60,8 +60,11 @@ def _setup(root: Path) -> tuple[str, str]:
 
 
 def _tree(root: Path) -> dict[str, bytes]:
-    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*")
-            if p.is_file() and (p.suffix == ".md" or "events" in p.parts)}
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in root.rglob("*")
+        if p.is_file() and (p.suffix == ".md" or "events" in p.parts)
+    }
 
 
 def _plain_zip(path: Path) -> Path:
@@ -93,6 +96,7 @@ def _bad_files(*dirs: Path) -> list[str]:
 
 # ---- Done check 2: restore with the stored key, the passphrase, the recovery key -------------
 
+
 def test_sealed_backup_restores_with_the_stored_key(root, tmp_path):
     _seed(root)
     _setup(root)
@@ -103,8 +107,9 @@ def test_sealed_backup_restores_with_the_stored_key(root, tmp_path):
     assert not [p for p in zp.parent.iterdir() if p.name.endswith(".tmp")]
     dest = backup.restore(zp, tmp_path / "restored")
     assert _tree(dest).keys() >= _tree(root).keys()
-    assert {k: v for k, v in _tree(dest).items() if not k.startswith("events/")} == \
-        {k: v for k, v in _tree(root).items() if not k.startswith("events/")}
+    assert {k: v for k, v in _tree(dest).items() if not k.startswith("events/")} == {
+        k: v for k, v in _tree(root).items() if not k.startswith("events/")
+    }
     with closing(sqlite3.connect(dest / ".keepfold" / "night.sqlite")) as c:
         assert c.execute("select x from t").fetchone() == (CANARY,)
     assert not (dest / backup.SEALED_DIR).exists()  # never unpacked into the vault
@@ -112,14 +117,17 @@ def test_sealed_backup_restores_with_the_stored_key(root, tmp_path):
 
 
 def test_sealed_backup_restores_on_a_new_device_with_only_the_passphrase(
-        root, tmp_path, monkeypatch):
+    root, tmp_path, monkeypatch
+):
     _seed(root)
     _setup(root)
     zp = backup.backup(root)
     _device(monkeypatch, tmp_path / "other")
     assert _code(backup.restore, zp, tmp_path / "r0").code == "sealed_no_key"
-    assert _code(backup.restore, zp, tmp_path / "r0", passphrase="not the passphrase").code \
+    assert (
+        _code(backup.restore, zp, tmp_path / "r0", passphrase="not the passphrase").code
         == "sealed_wrong_key"
+    )
     assert not (tmp_path / "r0").exists()
     dest = backup.restore(zp, tmp_path / "r1", passphrase=PW)
     assert CANARY in (dest / "notes" / "zebra.md").read_text(encoding="utf-8")
@@ -130,8 +138,15 @@ def test_sealed_backup_restores_with_only_the_recovery_key(root, tmp_path, monke
     _pub, secret = _setup(root)
     zp = backup.backup(root)
     _device(monkeypatch, tmp_path / "other")
-    assert _code(backup.restore, zp, tmp_path / "r0", recovery_key=X25519Identity.generate()
-                 .secret_string()).code == "sealed_wrong_key"
+    assert (
+        _code(
+            backup.restore,
+            zp,
+            tmp_path / "r0",
+            recovery_key=X25519Identity.generate().secret_string(),
+        ).code
+        == "sealed_wrong_key"
+    )
     dest = backup.restore(zp, tmp_path / "r1", recovery_key=secret)
     assert (dest / "notes" / "zebra.md").is_file()
 
@@ -147,7 +162,8 @@ def test_age_d_then_a_plain_zip_restore(root, tmp_path):
 
 
 def test_redaction_keys_travel_inside_and_a_forgotten_canary_stays_gone(
-        root, tmp_path, monkeypatch):
+    root, tmp_path, monkeypatch
+):
     v = Vault(root)
     v.create_note("note", "bike", {"title": "Bike"}, "# Bike\n\nI ride a Royal Enfield Hunter.\n")
     forget.forget(v, "bike", also=("Royal Enfield Hunter",))
@@ -160,13 +176,19 @@ def test_redaction_keys_travel_inside_and_a_forgotten_canary_stays_gone(
     warned: list[str] = []
     dest = backup.restore(zp, tmp_path / "r", passphrase=PW, warn=warned)
     assert warned == [] and tombstone.keys() == (key,)  # the key arrived: no key_missing
-    held = [p for p in dest.rglob("*") if p.is_file() and b"enfield" in p.read_bytes().lower()
-            and ".git" not in p.relative_to(dest).parts]
+    held = [
+        p
+        for p in dest.rglob("*")
+        if p.is_file()
+        and b"enfield" in p.read_bytes().lower()
+        and ".git" not in p.relative_to(dest).parts
+    ]
     assert held == []
     assert not (dest / ".keepfold-sealed").exists()
 
 
 # ---- plain backups stay as they were ---------------------------------------------------------
+
 
 def test_before_setup_backups_are_plain_zips_without_a_key_member(root):
     _seed(root)
@@ -199,9 +221,12 @@ def test_a_sealed_file_with_other_members_in_the_sealed_folder_is_refused(root, 
     _setup(root)
     rec, sealed = backup._sealing(root, backup.folder(root))
     zp = tmp_path / "keepfold-20261201-000000-manual.zip.age"
-    with seal.SealedWriter(zp, bk.recipients_for(bk.Mode.PORTABLE, recovery=rec,
-                                                 sealed_identity=sealed)) as w, \
-            zipfile.ZipFile(w, "w") as z:
+    with (
+        seal.SealedWriter(
+            zp, bk.recipients_for(bk.Mode.PORTABLE, recovery=rec, sealed_identity=sealed)
+        ) as w,
+        zipfile.ZipFile(w, "w") as z,
+    ):
         z.writestr("concepts/ok.md", "# ok\n")
         z.writestr(".keepfold-sealed/extra", b"x")
     e = _code(backup.restore, zp, tmp_path / "out")
@@ -209,6 +234,7 @@ def test_a_sealed_file_with_other_members_in_the_sealed_folder_is_refused(root, 
 
 
 # ---- Done check 4: every sealed_* sentence is produced, and holds no secret ------------------
+
 
 def test_sealed_errors(root, tmp_path, monkeypatch):
     _seed(root)
@@ -253,12 +279,12 @@ class _KmsRecipient:
 
 # ---- shreddable backups and core shred (Done check 5, core half) -----------------------------
 
+
 def _shreddable(monkeypatch):
     taint.write_config({"backup": {**(taint.config().get("backup") or {}), "shreddable": True}})
 
 
-def test_shreddable_backup_restores_with_its_keyring_on_a_new_device(
-        root, tmp_path, monkeypatch):
+def test_shreddable_backup_restores_with_its_keyring_on_a_new_device(root, tmp_path, monkeypatch):
     _seed(root)
     _setup(root)
     _shreddable(monkeypatch)
@@ -276,15 +302,17 @@ def test_shreddable_backup_restores_with_its_keyring_on_a_new_device(
     stick.mkdir()
     for name in (old.name, "keyring.age", bk.IDENTITY_FILE):
         shutil.copy(folder / name, stick / name)
-    assert (backup.restore(stick / old.name, tmp_path / "r1", passphrase=PW)
-            / "notes" / "zebra.md").is_file()
+    assert (
+        backup.restore(stick / old.name, tmp_path / "r1", passphrase=PW) / "notes" / "zebra.md"
+    ).is_file()
     (stick / "keyring.age").unlink()
     e = _code(backup.restore, stick / old.name, tmp_path / "r2", passphrase=PW)
     assert e.code == "sealed_needs_keyring"
 
 
 def test_shred_by_date_makes_files_unreadable_and_clears_both_keyring_copies(
-        root, tmp_path, monkeypatch):
+    root, tmp_path, monkeypatch
+):
     _seed(root)
     _setup(root)
     _shreddable(monkeypatch)
@@ -334,11 +362,13 @@ def test_a_failed_shreddable_backup_leaves_no_usable_key(root, monkeypatch):
 
 # ---- headless automatic backups --------------------------------------------------------------
 
+
 def test_an_update_backup_is_sealed_without_a_prompt(root, monkeypatch):
     _setup(root)
 
     def no_prompt(*a, **k):
         raise AssertionError("an automatic backup must never prompt")
+
     monkeypatch.setattr("getpass.getpass", no_prompt)
     monkeypatch.setattr("builtins.input", no_prompt)
     monkeypatch.setattr("sys.stdin", None)
@@ -364,14 +394,17 @@ def test_pruning_counts_sealed_and_plain_zips_together(root, monkeypatch):
     for i, ext in enumerate(("zip", "zip.age", "zip.age")):
         (d / f"keepfold-2026010{i + 1}-000000-update.{ext}").write_bytes(b"x")
     assert [p.name for p in backup.zips(d, "update")] == [
-        "keepfold-20260101-000000-update.zip", "keepfold-20260102-000000-update.zip.age",
-        "keepfold-20260103-000000-update.zip.age"]
+        "keepfold-20260101-000000-update.zip",
+        "keepfold-20260102-000000-update.zip.age",
+        "keepfold-20260103-000000-update.zip.age",
+    ]
     _seed(root)
     backup.backup(root, reason="update")
     assert len(backup.zips(d, "update")) == 2
 
 
 # ---- Done check 3: no plaintext left, also after a failure -----------------------------------
+
 
 def _scan_dirs(root: Path) -> list[Path]:
     return [backup.folder(root), Path(tempfile.gettempdir()), Path.home() / ".keepfold" / "tmp"]
@@ -388,8 +421,9 @@ def test_no_plaintext_left_after_a_sealed_backup_and_restore(root, tmp_path):
     zp = backup.backup(root)
     backup.restore(zp, tmp_path / "restored")
     assert _bad_files(*_scan_dirs(root)) == []
-    assert not [p for p in _before(root) - before if p.is_file() and
-        has_plain_magic(p.read_bytes(), *TEXTS)]
+    assert not [
+        p for p in _before(root) - before if p.is_file() and has_plain_magic(p.read_bytes(), *TEXTS)
+    ]
     assert [p for p in (Path.home() / ".keepfold" / "tmp").glob("backup-snap-*")] == []
     assert _bad_files(backup.folder(root)) == [] and zp.stat().st_size > 0
 
@@ -398,11 +432,11 @@ def _boom(monkeypatch, what):
     if what == "member":
         monkeypatch.setattr(backup, "_add", lambda *a: (_ for _ in ()).throw(OSError("disk")))
     elif what == "interrupt":
-        monkeypatch.setattr(backup, "_add",
-                            lambda *a: (_ for _ in ()).throw(KeyboardInterrupt()))
+        monkeypatch.setattr(backup, "_add", lambda *a: (_ for _ in ()).throw(KeyboardInterrupt()))
     elif what == "snapshot":
-        monkeypatch.setattr(backup, "sqlite_ro_uri",
-                            lambda *a: (_ for _ in ()).throw(RuntimeError("snap")))
+        monkeypatch.setattr(
+            backup, "sqlite_ro_uri", lambda *a: (_ for _ in ()).throw(RuntimeError("snap"))
+        )
     else:  # rename
         real = os.replace
 
@@ -410,6 +444,7 @@ def _boom(monkeypatch, what):
             if str(dst).endswith((".zip", ".zip.age")):
                 raise OSError("rename")
             return real(src, dst, *a, **k)
+
         monkeypatch.setattr(os, "replace", replace)
 
 
@@ -426,8 +461,9 @@ def test_no_plaintext_left_after_a_failed_backup(root, monkeypatch, what, sealed
             backup.backup(root)
     assert isinstance(e.value, (OSError, RuntimeError, KeyboardInterrupt))
     assert _bad_files(*_scan_dirs(root)) == []
-    assert not [p for p in _before(root) - before if p.is_file() and
-        has_plain_magic(p.read_bytes(), *TEXTS)]
+    assert not [
+        p for p in _before(root) - before if p.is_file() and has_plain_magic(p.read_bytes(), *TEXTS)
+    ]
     assert not list(backup.folder(root).glob("keepfold-*"))
 
 
@@ -438,21 +474,32 @@ def test_no_plaintext_left_after_a_failed_restore(root, tmp_path, monkeypatch, w
     zp = backup.backup(root)
     with monkeypatch.context() as m:
         if what == "copy":
-            m.setattr(shutil, "copyfileobj", lambda *a, **k: (_ for _ in ()).throw(
-                OSError("disk")))
+            m.setattr(shutil, "copyfileobj", lambda *a, **k: (_ for _ in ()).throw(OSError("disk")))
         elif what == "interrupt":
-            m.setattr(shutil, "copyfileobj", lambda *a, **k: (_ for _ in ()).throw(
-                KeyboardInterrupt()))
+            m.setattr(
+                shutil, "copyfileobj", lambda *a, **k: (_ for _ in ()).throw(KeyboardInterrupt())
+            )
         else:
             real = os.replace
-            m.setattr(os, "replace", lambda s, d, *a, **k: (_ for _ in ()).throw(
-                OSError("rename")) if ".partial-" in str(s) else real(s, d, *a, **k))
+            m.setattr(
+                os,
+                "replace",
+                lambda s, d, *a, **k: (
+                    (_ for _ in ()).throw(OSError("rename"))
+                    if ".partial-" in str(s)
+                    else real(s, d, *a, **k)
+                ),
+            )
         with pytest.raises((OSError, KeyboardInterrupt)):
             backup.restore(zp, tmp_path / "restored")
     assert not (tmp_path / "restored").exists()
     assert not list(tmp_path.glob("restored.partial-*"))
-    assert _bad_files(backup.folder(root), Path(tempfile.gettempdir()),
-                      Path.home() / ".keepfold" / "tmp") == []
+    assert (
+        _bad_files(
+            backup.folder(root), Path(tempfile.gettempdir()), Path.home() / ".keepfold" / "tmp"
+        )
+        == []
+    )
 
 
 def test_stale_snapshots_are_swept_and_fresh_ones_kept():
@@ -470,8 +517,10 @@ def test_stale_snapshots_are_swept_and_fresh_ones_kept():
 
 # ---- status, forget's left, doctor -----------------------------------------------------------
 
+
 def test_status_counts_sealed_backups(root):
     from keepfold.app import status
+
     _setup(root)
     backup.backup(root)
     v = status.vault(root)
@@ -504,20 +553,23 @@ def _enc_rows(doctor, root):  # G12's "Last backup" and "Free space" rows have t
 
 def test_doctor_rows(root):
     from keepfold import doctor
+
     rows = _enc_rows(doctor, root)
     assert [(r[0], r[1]) for r in rows] == [("WARN", "Backup encryption")]
     assert "backups are not encrypted" in rows[0][2]
     _setup(root)
     rows = _enc_rows(doctor, root)
     assert [r[0] for r in rows] == ["PASS", "WARN", "WARN"] and "never" in rows[1][2]
-    taint.write_config({"backup": {**taint.config()["backup"],
-                                   "checked": date.today().isoformat()}})
+    taint.write_config(
+        {"backup": {**taint.config()["backup"], "checked": date.today().isoformat()}}
+    )
     rows = _enc_rows(doctor, root)
     assert [r[0] for r in rows] == ["PASS", "PASS", "WARN"] and "0 days ago" in rows[1][2]
 
 
 def test_doctor_sweeps_stale_snapshots(root):
     from keepfold import doctor
+
     d = Path.home() / ".keepfold" / "tmp"
     d.mkdir(parents=True)
     old = d / "backup-snap-x.db"
@@ -528,6 +580,7 @@ def test_doctor_sweeps_stale_snapshots(root):
 
 
 # ---- the CLI ---------------------------------------------------------------------------------
+
 
 def _run(args, stdin=None, root=None):
     return CliRunner().invoke(app, args + (["--vault", str(root)] if root else []), input=stdin)
@@ -542,8 +595,9 @@ def test_cli_setup_check_backup_restore(root, tmp_path, monkeypatch):
     key = [ln for ln in r.output.splitlines() if ln.startswith("AGE-SECRET-KEY-1")]
     assert len(key) == 1 and PW not in r.output
     assert "no one" in r.output.lower() or "nobody" in r.output.lower()  # the lost-passphrase line
-    assert _run(["backup", "setup", "--passphrase-stdin"], stdin=PW + "\n",
-                root=root).exit_code == 1  # never replaces it
+    assert (
+        _run(["backup", "setup", "--passphrase-stdin"], stdin=PW + "\n", root=root).exit_code == 1
+    )  # never replaces it
 
     r = _run(["backup", "check", "--passphrase-stdin"], stdin="not the passphrase!!\n", root=root)
     assert r.exit_code == 1 and "does not open" in r.output
@@ -597,8 +651,9 @@ def test_cli_rekey_makes_the_old_passphrase_stop_opening_old_backups(root, tmp_p
     new = "another long passphrase!"
     r = _run(["backup", "rekey", "--passphrase-stdin"], stdin=f"{PW}\n{new}\n", root=root)
     assert r.exit_code == 0, r.output
-    assert (backup.folder(root) / bk.IDENTITY_FILE).read_bytes() == \
-        (backup.base(root) / bk.IDENTITY_FILE).read_bytes()
+    assert (backup.folder(root) / bk.IDENTITY_FILE).read_bytes() == (
+        backup.base(root) / bk.IDENTITY_FILE
+    ).read_bytes()
     _device(monkeypatch, tmp_path / "other")
     assert _code(backup.restore, zp, tmp_path / "r0", passphrase=PW).code == "sealed_wrong_key"
     assert (backup.restore(zp, tmp_path / "r1", passphrase=new) / "notes" / "zebra.md").is_file()
@@ -616,6 +671,7 @@ def test_no_secret_in_logs_or_config(root, caplog, tmp_path):
 
 
 # ---- return round 1: review fixes ------------------------------------------------------------
+
 
 def test_a_broken_config_stops_the_backup_instead_of_writing_plain(root):
     _seed(root)
@@ -637,35 +693,48 @@ def test_a_stored_recovery_key_counts_as_set_up_when_config_lost_its_key(root):
     assert (backup.restore(zp, Path(tempfile.mkdtemp()) / "r") / "notes" / "zebra.md").is_file()
 
 
-def _dot_zip(root: Path, path: Path, sealed: bool, name: str,
-             data: bytes = b"k" * 32) -> Path:
+def _dot_zip(root: Path, path: Path, sealed: bool, name: str, data: bytes = b"k" * 32) -> Path:
     def fill(z):
         z.writestr("concepts/ok.md", "# ok\n")
         z.writestr(name, data)
+
     if not sealed:
         with zipfile.ZipFile(path, "w") as z:
             fill(z)
         return path
     rec, sl = backup._sealing(root, path.parent)
-    with seal.SealedWriter(path, bk.recipients_for(bk.Mode.PORTABLE, recovery=rec,
-                                                   sealed_identity=sl)) as w, \
-            zipfile.ZipFile(w, "w") as z:
+    with (
+        seal.SealedWriter(
+            path, bk.recipients_for(bk.Mode.PORTABLE, recovery=rec, sealed_identity=sl)
+        ) as w,
+        zipfile.ZipFile(w, "w") as z,
+    ):
         fill(z)
     return path
 
 
 @pytest.mark.parametrize("sealed", [False, True])
-@pytest.mark.parametrize("name", ["./.keepfold-sealed/redaction-keys", "./.keepfold-sealed/x",
-                                  "a/../.keepfold-sealed/redaction-keys",
-                                  ".//.keepfold-sealed/redaction-keys"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "./.keepfold-sealed/redaction-keys",
+        "./.keepfold-sealed/x",
+        "a/../.keepfold-sealed/redaction-keys",
+        ".//.keepfold-sealed/redaction-keys",
+    ],
+)
 def test_dot_segments_cannot_hide_a_sealed_member(root, tmp_path, sealed, name):
     _setup(root)
     vault_format.write_stamp(Vault(root))
     folder = backup.folder(root)
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copy(backup.base(root) / bk.IDENTITY_FILE, folder / bk.IDENTITY_FILE)
-    zp = _dot_zip(root, folder / ("keepfold-20261201-000000-manual.zip"
-                                  + (".age" if sealed else "")), sealed, name)
+    zp = _dot_zip(
+        root,
+        folder / ("keepfold-20261201-000000-manual.zip" + (".age" if sealed else "")),
+        sealed,
+        name,
+    )
     e = _code(backup.restore, zp, tmp_path / "out")
     assert e.code == "invalid_argument"
     assert not (tmp_path / "out").exists() and not list(tmp_path.glob("out.partial-*"))
@@ -680,8 +749,9 @@ def test_the_keys_member_is_capped_and_a_multiple_of_the_key_size(root, tmp_path
     folder = backup.folder(root)
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copy(backup.base(root) / bk.IDENTITY_FILE, folder / bk.IDENTITY_FILE)
-    zp = _dot_zip(root, folder / "keepfold-20261201-000000-manual.zip.age", True,
-                  backup.KEYS_MEMBER, data)
+    zp = _dot_zip(
+        root, folder / "keepfold-20261201-000000-manual.zip.age", True, backup.KEYS_MEMBER, data
+    )
     e = _code(backup.restore, zp, tmp_path / "out")
     assert e.code == "invalid_argument" and "redaction keys" in str(e)
     assert not (tmp_path / "out").exists() and tombstone.keys() == ()

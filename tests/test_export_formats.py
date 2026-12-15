@@ -31,8 +31,11 @@ def _page(root, rel, text):
 
 def _setup(root):
     _page(root, "notes/diary.md", f"---\nprivate: true\n---\n# Diary\n{CANARY}\n")
-    _page(root, "notes/open.md", "---\ntitle: Open note\nzeta_custom: keep-me\n---\n"
-          f"Public line.\nThe {FORGOT} line.\n")
+    _page(
+        root,
+        "notes/open.md",
+        f"---\ntitle: Open note\nzeta_custom: keep-me\n---\nPublic line.\nThe {FORGOT} line.\n",
+    )
     _page(root, "notes/typed.md", "---\ntitle: Typed\ntype: custom-type\n---\nbody\n")
     _page(root, "archive/chats/chat-one.md", "---\ntitle: A chat\n---\nChat words.\n")
     v = Vault(root)
@@ -63,16 +66,23 @@ def validate_okf(d: Path) -> int:
 def validate_mem(d: Path) -> dict:
     man = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
     assert man["exporter"]["name"] == "keepfold" and man["format_version"] and man["created"]
-    items = [json.loads(x) for x in
-             (d / "items" / "pages.jsonl").read_text(encoding="utf-8").splitlines()]
-    tombs = [json.loads(x) for x in
-             (d / "audit" / "tombstones.jsonl").read_text(encoding="utf-8").splitlines()]
+    items = [
+        json.loads(x)
+        for x in (d / "items" / "pages.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    tombs = [
+        json.loads(x)
+        for x in (d / "audit" / "tombstones.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
     assert all(i["id"] for i in items)
     assert man["counts"] == {"items": len(items), "tombstones": len(tombs)}
-    sums = dict(reversed(x.split("  ", 1)) for x in
-                (d / "CHECKSUMS").read_text(encoding="utf-8").splitlines())
+    sums = dict(
+        reversed(x.split("  ", 1))
+        for x in (d / "CHECKSUMS").read_text(encoding="utf-8").splitlines()
+    )
     assert set(sums) == {p.relative_to(d).as_posix() for p in d.rglob("*") if p.is_file()} - {
-        "CHECKSUMS"}
+        "CHECKSUMS"
+    }
     for rel, h in sums.items():
         assert hashlib.sha256((d / rel).read_bytes()).hexdigest() == h, rel
     return {"items": items, "tombs": tombs}
@@ -106,7 +116,13 @@ def test_mem_validates_and_keeps_the_rules(root, tmp_path):
     assert by["open"]["kind"] == "note" and by["open"]["title"] == "Open note"
     assert by["chat-one"]["kind"] == "resource"
     assert set(_export(v, tmp_path / "again", "mem")) == {
-        "dest", "format", "pages", "private", "unreadable", "tombstones"}
+        "dest",
+        "format",
+        "pages",
+        "private",
+        "unreadable",
+        "tombstones",
+    }
     assert got["tombs"] and all(t["id"] and t["forgotten_on"] for t in got["tombs"])
 
 
@@ -126,7 +142,8 @@ def test_unknown_format_and_cli(root, tmp_path):
     v = _setup(root)
     with pytest.raises(VaultError):
         _export(v, tmp_path / "x", "pdf")
-    r = CliRunner().invoke(app, ["export", "notes", str(tmp_path / "m"), "--format", "mem",
-                                 "--vault", str(root)])
+    r = CliRunner().invoke(
+        app, ["export", "notes", str(tmp_path / "m"), "--format", "mem", "--vault", str(root)]
+    )
     assert r.exit_code == 0, r.output
     validate_mem(tmp_path / "m")

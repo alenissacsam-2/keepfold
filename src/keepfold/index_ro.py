@@ -83,8 +83,9 @@ def summary(root: Path) -> tuple[int, bool] | None:
         return None
 
 
-def pages(root: Path, kinds: Iterable[str] | None = None, markers: bool = False,
-          playbooks: bool = False) -> list[Row]:
+def pages(
+    root: Path, kinds: Iterable[str] | None = None, markers: bool = False, playbooks: bool = False
+) -> list[Row]:
     """The open pages of `kinds` (None: all) the store holds, and with `markers` the private
     ones (state 1, no text) too; with `playbooks` only the notes tagged `playbook` (the store
     keeps their scope in `pscope`, indexed). [] when the store cannot be read."""
@@ -101,8 +102,10 @@ def pages(root: Path, kinds: Iterable[str] | None = None, markers: bool = False,
     try:
         with closing(con):
             for rel, mt, sz, kind, id, state, fields, body in con.execute(
-                    "SELECT rel, mtime_ns, size, kind, id, state, fields, body FROM pages "
-                    f"WHERE {where}", kinds or ()):
+                "SELECT rel, mtime_ns, size, kind, id, state, fields, body FROM pages "
+                f"WHERE {where}",
+                kinds or (),
+            ):
                 if state == OPEN:
                     out.append(Row(rel, mt, sz, kind, id, json.loads(fields), body or ""))
                 else:
@@ -119,11 +122,16 @@ def page_rows(con: sqlite3.Connection, kind: str, skip: str | None = None) -> di
     stat itself. `skip`: a folder (rel prefix, no `%` or `_`) whose pages are left out. A page
     that is private, unconfirmed or of another kind has no entry; neither does any page when the
     store cannot be read (the caller reads the files)."""
-    sql = ("SELECT rel, mtime_ns, size, id, fields, body FROM pages "
-           "WHERE kind = ? AND state = 0 AND confirmed = 1")
+    sql = (
+        "SELECT rel, mtime_ns, size, id, fields, body FROM pages "
+        "WHERE kind = ? AND state = 0 AND confirmed = 1"
+    )
     try:
-        cur = con.execute(sql + " AND rel NOT LIKE ?", (kind, skip + "%")) if skip \
+        cur = (
+            con.execute(sql + " AND rel NOT LIKE ?", (kind, skip + "%"))
+            if skip
             else con.execute(sql, (kind,))
+        )
         return {r[0]: r[1:] for r in cur}
     except sqlite3.Error:  # a store being rebuilt, a thread clash
         return {}

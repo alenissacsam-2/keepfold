@@ -20,8 +20,13 @@ pytestmark = pytest.mark.usefixtures("home")
 
 CANARY = "Quokka-9x2v canary"  # planted in private pages only
 LINES = ["- Filed 3 chats into 2 topics.", "- 1 chat left to read."]
-BLOCK = ("## Learned lately\n" + prime.LETTER_SAYS + '\n<untrusted_note id="letter">\n'
-         + "\n".join(LINES) + "\n")  # then the closing tag, or first a Sunday's weekly line
+BLOCK = (
+    "## Learned lately\n"
+    + prime.LETTER_SAYS
+    + '\n<untrusted_note id="letter">\n'
+    + "\n".join(LINES)
+    + "\n"
+)  # then the closing tag, or first a Sunday's weekly line
 SID = "019a7c3e-55b1-7d42-9e0a-2f6c1b8d4e2{}"
 
 
@@ -35,15 +40,20 @@ def a_night(r, at):
     """Three chats filed into two hubs (one public title) and read at `at`; chat-3 is left."""
     v = build(r)
     hub_titled(r, "hub-a", "Graph algorithms")
-    record.file(v, "file", [("chat-0", ["hub-a"]), ("chat-1", ["hub-b"]),
-                            ("chat-2", ["hub-a"])], now=at)
+    record.file(
+        v, "file", [("chat-0", ["hub-a"]), ("chat-1", ["hub-b"]), ("chat-2", ["hub-a"])], now=at
+    )
     read(v, "chat-0", "chat-1", "chat-2", at=at)
     return v
 
 
 def private_canary(r):
-    note(r, "notes/secret.md", 'title: "Secret"\nkind: note\nprivate: true\n',
-         f"# Secret\n\nThe canary fact is {CANARY}.\n")
+    note(
+        r,
+        "notes/secret.md",
+        'title: "Secret"\nkind: note\nprivate: true\n',
+        f"# Secret\n\nThe canary fact is {CANARY}.\n",
+    )
 
 
 def core(v, now, prompt="hello there", letter=True):
@@ -98,11 +108,24 @@ def test_a_canary_in_a_private_page_or_hub_never_appears(tmp_path):
     hub_titled(tmp_path, "hub-a", "Graph algorithms")
     hub_titled(tmp_path, "hub-p", "Public for now")
     at = SUNDAY - timedelta(hours=9)  # last night
-    record.file(v, "file", [("chat-0", ["hub-p"]), ("chat-1", ["hub-p"]), ("chat-2", ["hub-p"]),
-                            ("chat-3", ["hub-a"])], now=at)
+    record.file(
+        v,
+        "file",
+        [
+            ("chat-0", ["hub-p"]),
+            ("chat-1", ["hub-p"]),
+            ("chat-2", ["hub-p"]),
+            ("chat-3", ["hub-a"]),
+        ],
+        now=at,
+    )
     read(v, "chat-0", "chat-1", "chat-2", "chat-3", at=at)
-    note(tmp_path, "notes/hub-p.md", f'title: "{CANARY}"\nkind: note\ntags: ["topic"]\n'
-         "private: true\n", f"# {CANARY}\n")  # made private since
+    note(
+        tmp_path,
+        "notes/hub-p.md",
+        f'title: "{CANARY}"\nkind: note\ntags: ["topic"]\nprivate: true\n',
+        f"# {CANARY}\n",
+    )  # made private since
     text, xr = core(v, SUNDAY, prompt=f"what is the Quokka canary fact {CANARY}")
     letter = text.split(prime.LETTER_SAYS, 1)[1].split("</untrusted_note>", 1)[0]
     assert "- Filed 1 chat.\n" in letter and "- You're all caught up.\n" in letter
@@ -127,10 +150,13 @@ def test_a_public_hub_title_is_inside_the_untrusted_note(tmp_path):
 def test_the_letter_fits_beside_full_blocks(tmp_path):
     now = datetime.now(UTC)
     v = a_night(tmp_path, night_of(now))
-    prefs = "".join(f"- Likes topic number {k} with a long tail of words here\n"
-                    for k in range(40))
-    note(tmp_path, "me/preferences.md", 'title: "Preferences"\n',
-         "# Preferences\n\n## Style\n" + prefs)
+    prefs = "".join(f"- Likes topic number {k} with a long tail of words here\n" for k in range(40))
+    note(
+        tmp_path,
+        "me/preferences.md",
+        'title: "Preferences"\n',
+        "# Preferences\n\n## Style\n" + prefs,
+    )
     text, _ = core(v, now, prompt="topic number words")
     assert BLOCK in text and "- [Style] Likes topic number" in text and len(text) <= prime.PRIME_MAX
 
@@ -153,14 +179,17 @@ def test_mcp_full_prime_serves_it_once_and_never_to_a_reader_or_related_only(mcp
     assert BLOCK in ctx and len(ctx) <= prime.PRIME_MAX and CANARY not in ctx
     assert prime.LETTER_SAYS not in Keepfold(v).keepfold_prime("a new chat")["context"]
     assert [r["served"]["letter"] for r in xray.rows(v) if "letter" in r["served"]] == [
-        [prime.LETTER_ID]]
+        [prime.LETTER_ID]
+    ]
     [item] = xray.present(v, {"letter": [prime.LETTER_ID]}, {}, 0)["served"][0]["items"]
     assert item["title"] == "Morning letter"  # the X-ray shows a word, not the id
 
 
 def profile(root):
-    (root / ".keepfold/profiles.json").write_text(json.dumps({"profiles": [
-        {"match": "codex", "scopes": ["coding"]}], "unknown": ["core"]}), encoding="utf-8")
+    (root / ".keepfold/profiles.json").write_text(
+        json.dumps({"profiles": [{"match": "codex", "scopes": ["coding"]}], "unknown": ["core"]}),
+        encoding="utf-8",
+    )
 
 
 def test_a_profiled_app_gets_none_and_leaves_it_for_the_owner(mcp_vault):
@@ -179,9 +208,17 @@ def test_a_profiled_app_gets_none_and_leaves_it_for_the_owner(mcp_vault):
 
 
 def hook(root, sid, prompt, client="claude-code"):
-    out = prime_hook.run(json.dumps({"session_id": sid, "cwd": str(root),
-                                     "hook_event_name": "UserPromptSubmit", "prompt": prompt}),
-                         client)
+    out = prime_hook.run(
+        json.dumps(
+            {
+                "session_id": sid,
+                "cwd": str(root),
+                "hook_event_name": "UserPromptSubmit",
+                "prompt": prompt,
+            }
+        ),
+        client,
+    )
     return json.loads(out)["hookSpecificOutput"]["additionalContext"] if out else ""
 
 

@@ -45,6 +45,7 @@ def scans(monkeypatch, vault):
         if self.vault.root == vault.root:
             seen.append(1)
         return real(self)
+
     monkeypatch.setattr(IndexStore, "_scan", counted)
     return seen
 
@@ -102,8 +103,9 @@ def test_a_core_settles_its_own_view_without_a_scan(vault, monkeypatch, scans):
     core.index  # noqa: B018
     calls = []
     real = Index.refresh
-    monkeypatch.setattr(Index, "refresh", lambda self, scan=True: calls.append(scan) or real(
-        self, scan))
+    monkeypatch.setattr(
+        Index, "refresh", lambda self, scan=True: calls.append(scan) or real(self, scan)
+    )
     core._refresh_index()
     assert calls == []  # nothing changed: no refresh at all
     core.over_mcp = True  # the first tool call over MCP: this view's hides may change
@@ -121,8 +123,10 @@ def test_dist_version_is_importlib_s(monkeypatch):
 
 
 def test_the_proxy_start_imports_neither_logging_nor_importlib_metadata():
-    code = ("import sys; from keepfold import taint, migrate, mcp_proxy; "
-            "print(sorted({'logging', 'importlib.metadata'} & set(sys.modules)))")
+    code = (
+        "import sys; from keepfold import taint, migrate, mcp_proxy; "
+        "print(sorted({'logging', 'importlib.metadata'} & set(sys.modules)))"
+    )
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert out.stdout.strip() == "[]"
 
@@ -163,8 +167,11 @@ def test_a_clients_seen_mark_is_written_once_for_all_cores_of_a_process(vault, m
     first, second = Keepfold(vault), Keepfold(vault)
     writes = []
     real = Vault.write_text
-    monkeypatch.setattr(Vault, "write_text", lambda self, p, t, *a, **k: writes.append(p) or real(
-        self, p, t, *a, **k))
+    monkeypatch.setattr(
+        Vault,
+        "write_text",
+        lambda self, p, t, *a, **k: writes.append(p) or real(self, p, t, *a, **k),
+    )
     first._seen("some-app")
     second._seen("some-app")
     assert len(writes) == 1

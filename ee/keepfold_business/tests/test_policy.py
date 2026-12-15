@@ -11,18 +11,23 @@ from keepfold_business.policy import Denied, View, can, view_for
 # role × grant -> what the View holds for the space: r(ead) w(rite) s(teward). Admin is not a
 # read grant; a viewer is capped at read.
 TABLE = {
-    ("admin", None): "", ("admin", "read"): "r", ("admin", "write"): "rw",
+    ("admin", None): "",
+    ("admin", "read"): "r",
+    ("admin", "write"): "rw",
     ("admin", "steward"): "rws",
-    ("member", None): "", ("member", "read"): "r", ("member", "write"): "rw",
+    ("member", None): "",
+    ("member", "read"): "r",
+    ("member", "write"): "rw",
     ("member", "steward"): "rws",
-    ("viewer", None): "", ("viewer", "read"): "r", ("viewer", "write"): "r",
+    ("viewer", None): "",
+    ("viewer", "read"): "r",
+    ("viewer", "write"): "r",
     ("viewer", "steward"): "r",
 }
 
 
 def held(v: View, sid: str) -> str:
-    return "".join(c for c, s in zip("rws", (v.read, v.write, v.steward), strict=True)
-                   if sid in s)
+    return "".join(c for c, s in zip("rws", (v.read, v.write, v.steward), strict=True) if sid in s)
 
 
 @pytest.mark.parametrize("to", ["user", "*"])
@@ -94,9 +99,13 @@ def test_a_grant_from_another_process_applies_on_the_next_call(team_root):
     kit.space(st, "hr")
     p = kit.principal(uid)
     assert view_for(team_root, p).read == frozenset()
-    kit.other_process("import sys; from pathlib import Path; from keepfold_business.store import "
-                      "Store; Store(Path(sys.argv[1])).grants_add('hr', sys.argv[2], 'write', "
-                      "'cli')", str(team_root), uid)
+    kit.other_process(
+        "import sys; from pathlib import Path; from keepfold_business.store import "
+        "Store; Store(Path(sys.argv[1])).grants_add('hr', sys.argv[2], 'write', "
+        "'cli')",
+        str(team_root),
+        uid,
+    )
     assert held(view_for(team_root, p), "hr") == "rw"
 
 
@@ -128,6 +137,5 @@ def test_a_broken_license_check_fails_closed(team_root, monkeypatch):
 
 
 def test_can_knows_only_the_three_perms(team_root):
-    v = View("u-x", "member", team_root, frozenset({"hr"}), frozenset({"hr"}),
-             frozenset({"hr"}), 1)
+    v = View("u-x", "member", team_root, frozenset({"hr"}), frozenset({"hr"}), frozenset({"hr"}), 1)
     assert can(v, "read", "hr") and not can(v, "admin", "hr") and not can(v, "read", "ops")

@@ -12,6 +12,7 @@ It was also the capture extension's endpoint on 127.0.0.1:8799 until 0.3.2, whic
 extension. The inbox files the extension wrote still import (keepfold.browse.build), but no new
 ones arrive.
 """
+
 from __future__ import annotations
 
 import logging
@@ -79,9 +80,15 @@ def check_titles(v: Vault, runner, settings: Settings, budget) -> dict:
         return {}
     with closing(store.connect(v)) as con:
         texts = store.pending(con, settings, sites.load_verdicts(v), titles.CAP)
-        got, c = titles.check(texts, runner, list(build.VET_LABELS), budget,
-                              save=lambda lab: store.put_verdicts(con, lab), gate=titles.idle,
-                              pause=titles.PAUSE_S)
+        got, c = titles.check(
+            texts,
+            runner,
+            list(build.VET_LABELS),
+            budget,
+            save=lambda lab: store.put_verdicts(con, lab),
+            gate=titles.idle,
+            pause=titles.PAUSE_S,
+        )
     skip = frozenset(x for x in got.values() if privacy.audience(x, settings) == "skip")
     if skip:
         forget.purge(v, forget.Rule(cats=skip), write=False)
@@ -139,10 +146,22 @@ def run_import(v: Vault, progress=None, say=None, srcs: list | None = None) -> d
     runner, budget = idle_runner()
     settings = load_settings()
     srcs = sources.chosen(settings) if srcs is None else srcs
-    checked = (check_titles(v, runner, settings, budget)
-               if runner is not None and settings.visible_to_claude else {})
-    go = partial(build.run, v, srcs, settings, runner=runner, budget=budget,
-                 progress=progress, say=say, pause=build.PAUSE_S)
+    checked = (
+        check_titles(v, runner, settings, budget)
+        if runner is not None and settings.visible_to_claude
+        else {}
+    )
+    go = partial(
+        build.run,
+        v,
+        srcs,
+        settings,
+        runner=runner,
+        budget=budget,
+        progress=progress,
+        say=say,
+        pause=build.PAUSE_S,
+    )
     with semantic.background():
         try:
             r = go(embed=semantic.embedder_at(v.root))
@@ -154,8 +173,9 @@ def run_import(v: Vault, progress=None, say=None, srcs: list | None = None) -> d
     return r
 
 
-def run_deepen(v: Vault, say=None, budget_s: float | None = None,
-               background: bool = False) -> dict | None:
+def run_deepen(
+    v: Vault, say=None, budget_s: float | None = None, background: bool = False
+) -> dict | None:
     """The local LLM's pass over the site pages (keepfold.browse.sites.deepen), each page's runner
     picked by `runner_for` (visible pages may go to the cloud runner when cloud processing is
     on), then the private browse vectors while the PC is idle (background work); None when
@@ -177,9 +197,15 @@ def run_deepen(v: Vault, say=None, budget_s: float | None = None,
     if local is None and cloud is None:
         return None
     try:
-        r = sites.deepen(v, local, budget or _budget(budget_s), load_settings(), say=say,
-                         pick=lambda audience: runner_for(audience, local, cloud),
-                         fresh=lambda: load_settings())
+        r = sites.deepen(
+            v,
+            local,
+            budget or _budget(budget_s),
+            load_settings(),
+            say=say,
+            pick=lambda audience: runner_for(audience, local, cloud),
+            fresh=lambda: load_settings(),
+        )
     finally:
         if cloud is not None:
             cloudllm.audit(v, cloud)
@@ -192,6 +218,7 @@ def auto_import_hours(config: dict | None = None) -> float:
     """`browse.auto_import_hours` (0-168; 0 = off); a missing or bad value is the default."""
     if config is None:
         from keepfold.taint import config as read
+
         config = read()
     b = config.get("browse") if isinstance(config, dict) else None
     h = b.get("auto_import_hours", AUTO_IMPORT_HOURS) if isinstance(b, dict) else None
@@ -224,7 +251,7 @@ def auto_import_due(v: Vault, now: datetime | None = None, *, live: bool = False
     try:
         with sites.busy(v, 0):  # a peek: the import takes it again for its whole run
             return True
-    except (VaultError, OSError):
+    except VaultError, OSError:
         return False
 
 
@@ -237,9 +264,11 @@ def summary(r: dict, took: float) -> str:
     """The counts-only line for a finished run (the receiver's terminal or log)."""
     if "days_from" not in r:
         return f"done in {took:.0f} s: nothing new since the last run"
-    return (f"done in {took:.0f} s: {r.get('private_written', 0)} private day pages written "
-            f"(kept {r.get('kept', 0)} visits, private {r.get('private', 0)}, dropped "
-            f"{r.get('dropped', 0)}); local model {'used' if r.get('model') else 'not used'}")
+    return (
+        f"done in {took:.0f} s: {r.get('private_written', 0)} private day pages written "
+        f"(kept {r.get('kept', 0)} visits, private {r.get('private', 0)}, dropped "
+        f"{r.get('dropped', 0)}); local model {'used' if r.get('model') else 'not used'}"
+    )
 
 
 class Processor:
@@ -279,18 +308,24 @@ class Processor:
         if deep:
             return self._deepen()
         self.say(f"last import over {auto_import_hours():g} hours ago: importing new history")
-        self.say("processing your browsing (the first run reads your whole history and can "
-                 "take several minutes)…")
+        self.say(
+            "processing your browsing (the first run reads your whole history and can "
+            "take several minutes)…"
+        )
         t0 = time.perf_counter()
 
         def progress(key, n, new, err):
-            self.say(f"  {key}: not read ({type(err).__name__}); the others go on" if err
-                     else f"  {key}: {n} visits read, {new} new")
+            self.say(
+                f"  {key}: not read ({type(err).__name__}); the others go on"
+                if err
+                else f"  {key}: {n} visits read, {new} new"
+            )
 
         try:
             # nothing here is a click: only the browsers and profiles imported before are read
-            self.last = summary(run_import(self.v, progress=progress, srcs=picked),
-                                time.perf_counter() - t0)
+            self.last = summary(
+                run_import(self.v, progress=progress, srcs=picked), time.perf_counter() - t0
+            )
         except Exception as e:  # logged by type only: a message may hold a URL or title
             self.last = f"failed: {type(e).__name__}"
             log.warning("browse: processing failed: %s", type(e).__name__)
@@ -307,8 +342,9 @@ class Processor:
         try:
             r = run_deepen(self.v, say=self.say, background=True)
             if r is not None:
-                self.say(f"deepen done: {r.get('described', 0)} sites described, "
-                         f"{r.get('left', 0)} left")
+                self.say(
+                    f"deepen done: {r.get('described', 0)} sites described, {r.get('left', 0)} left"
+                )
         except Exception as e:  # by type only, like the import
             log.warning("browse: deepen failed: %s", type(e).__name__)
             self.say(f"deepen failed: {type(e).__name__}")

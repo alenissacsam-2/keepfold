@@ -35,8 +35,10 @@ from pathlib import Path
 CHUNK = 1 << 20
 MIN_LEN = 4
 MAX_OFFSETS = 20
-SKIP_HOME = {"models": "downloaded embedding models hold no user text",
-             "gpu": "the GPU runtime pack holds no user text"}
+SKIP_HOME = {
+    "models": "downloaded embedding models hold no user text",
+    "gpu": "the GPU runtime pack holds no user text",
+}
 ENCRYPTED = b"age-encryption.org/v1"  # seal.INTRO, spelled out: this module imports nothing else
 SQLITE = b"SQLite format 3\x00"
 NOT_SCANNED = (
@@ -55,28 +57,41 @@ def _rx(text: str, codec: str) -> bytes:
     """`text` in `codec` as a regex: each ASCII letter matches in either case, nothing else."""
     parts = []
     for c in text:
-        encs = sorted({a.encode(codec) for a in {c.lower(), c.upper()} if c.isascii()}
-                      or {c.encode(codec)})
+        encs = sorted(
+            {a.encode(codec) for a in {c.lower(), c.upper()} if c.isascii()} or {c.encode(codec)}
+        )
         if len(encs) == 1:
             parts.append(re.escape(encs[0]))
             continue
         pairs = enumerate(zip(*encs, strict=True))
         i = next(k for k, (a, b) in pairs if a != b)  # the one byte that differs
-        parts.append(re.escape(encs[0][:i]) + b"[" + re.escape(encs[0][i:i + 1])
-                     + re.escape(encs[1][i:i + 1]) + b"]" + re.escape(encs[0][i + 1:]))
+        parts.append(
+            re.escape(encs[0][:i])
+            + b"["
+            + re.escape(encs[0][i : i + 1])
+            + re.escape(encs[1][i : i + 1])
+            + b"]"
+            + re.escape(encs[0][i + 1 :])
+        )
     return b"".join(parts)
 
 
 def forms(text: str) -> list[tuple[re.Pattern, str, int]]:
     """(regex, form label, match length) for each distinct way `text` can sit in a file."""
     seen: dict[bytes, tuple[str, int]] = {}
-    spellings = {"": text, "NFC": unicodedata.normalize("NFC", text),
-                 "NFD": unicodedata.normalize("NFD", text)}
+    spellings = {
+        "": text,
+        "NFC": unicodedata.normalize("NFC", text),
+        "NFD": unicodedata.normalize("NFD", text),
+    }
     for tag, t in spellings.items():
         for form, body, codec in (
-                ("utf-8", t, "utf-8"), ("utf-16le", t, "utf-16-le"), ("utf-16be", t, "utf-16-be"),
-                ("json", json.dumps(t)[1:-1], "ascii"),
-                ("json", json.dumps(t, ensure_ascii=False)[1:-1], "utf-8")):
+            ("utf-8", t, "utf-8"),
+            ("utf-16le", t, "utf-16-le"),
+            ("utf-16be", t, "utf-16-be"),
+            ("json", json.dumps(t)[1:-1], "ascii"),
+            ("json", json.dumps(t, ensure_ascii=False)[1:-1], "utf-8"),
+        ):
             seen.setdefault(_rx(body, codec), (f"{form} {tag}".strip(), len(body.encode(codec))))
     return [(re.compile(rx), label, n) for rx, (label, n) in seen.items()]
 
@@ -95,7 +110,7 @@ def _scan(fp, pats, longest: int) -> dict[str, list]:
                     f[0] += 1
                     if len(f[1]) < MAX_OFFSETS:
                         f[1].append(base + m.start())
-        carry = buf[-(longest - 1):] if longest > 1 else b""
+        carry = buf[-(longest - 1) :] if longest > 1 else b""
         base += len(buf) - len(carry)
     return found
 
@@ -128,16 +143,30 @@ class _Run:
 
     def hit(self, place: str, rel: str, got: dict) -> None:
         for form, (count, offsets) in got.items():
-            self.found.append({"place": place, "path": self.show(rel), "form": form,
-                               "count": count, "offsets": offsets})
+            self.found.append(
+                {
+                    "place": place,
+                    "path": self.show(rel),
+                    "form": form,
+                    "count": count,
+                    "offsets": offsets,
+                }
+            )
 
     def stream(self, place: str, rel: str, fp) -> None:
         self.hit(place, rel, _scan(fp, self.pats, self.longest))
 
     def name(self, place: str, rel: str) -> None:
         if got := _scan(io.BytesIO(rel.encode("utf-8", "replace")), self.pats, self.longest):
-            self.found.append({"place": place, "path": self.show(rel), "form": "file name",
-                               "count": sum(c for c, _ in got.values()), "offsets": []})
+            self.found.append(
+                {
+                    "place": place,
+                    "path": self.show(rel),
+                    "form": "file name",
+                    "count": sum(c for c, _ in got.values()),
+                    "offsets": [],
+                }
+            )
 
     # ---- one file -------------------------------------------------------------------------
 
@@ -171,11 +200,15 @@ class _Run:
             self.gone += 1  # a lock or temp file that went away while the scan ran
         except PermissionError:
             self.note(self.unreadable, place, rel, "in use")
-        except (gzip.BadGzipFile, EOFError, zlib.error, zipfile.BadZipFile):
+        except gzip.BadGzipFile, EOFError, zlib.error, zipfile.BadZipFile:
             self.note(self.unreadable, place, rel, "damaged")
         except OSError as e:
-            self.note(self.unreadable, place, rel,
-                      "in use" if getattr(e, "winerror", 0) in (32, 33) else "unreadable")
+            self.note(
+                self.unreadable,
+                place,
+                rel,
+                "in use" if getattr(e, "winerror", 0) in (32, 33) else "unreadable",
+            )
 
     def zip(self, place: str, rel: str, fp) -> None:
         with zipfile.ZipFile(fp) as z:
@@ -190,7 +223,7 @@ class _Run:
                 try:
                     with z.open(info) as m:
                         self.stream(place, member, m)
-                except (zlib.error, zipfile.BadZipFile, EOFError, NotImplementedError):
+                except zlib.error, zipfile.BadZipFile, EOFError, NotImplementedError:
                     self.note(self.unreadable, place, member, "damaged")
                 except RuntimeError:  # the zip module's word for a password-protected member
                     self.note(self.unreadable, place, member, "encrypted")
@@ -209,21 +242,31 @@ class _Run:
                     _copy(path + suffix, dst + suffix)
             con = sqlite3.connect(Path(dst).as_uri() + "?mode=ro", uri=True)
             try:
-                tables = [n for n, sql in con.execute(
-                    "select name, sql from sqlite_master where type = 'table'")
-                    if re.search(r"using\s+fts5\s*\(", sql or "", re.I)]
+                tables = [
+                    n
+                    for n, sql in con.execute(
+                        "select name, sql from sqlite_master where type = 'table'"
+                    )
+                    if re.search(r"using\s+fts5\s*\(", sql or "", re.I)
+                ]
                 for t in tables:
                     n = sum(_present(con, t, w) for w in self.words)
                     if n == len(self.words):
-                        self.index_terms.append({"place": place, "path": self.show(rel),
-                                                 "table": t, "words": n})
+                        self.index_terms.append(
+                            {"place": place, "path": self.show(rel), "table": t, "words": n}
+                        )
                 # the store's hot postings (R71 B3) name a frequent word in a plain table
-                if "hot" in {n for n, _ in con.execute(
-                        "select name, sql from sqlite_master where type = 'table'")}:
+                if "hot" in {
+                    n
+                    for n, _ in con.execute(
+                        "select name, sql from sqlite_master where type = 'table'"
+                    )
+                }:
                     n = sum(_hot_key(con, w) for w in self.words)
                     if n == len(self.words):
-                        self.index_terms.append({"place": place, "path": self.show(rel),
-                                                 "table": "hot", "words": n})
+                        self.index_terms.append(
+                            {"place": place, "path": self.show(rel), "table": "hot", "words": n}
+                        )
             finally:
                 con.close()
         except sqlite3.Error:  # never its text: a message can quote a query
@@ -253,16 +296,20 @@ def _present(con: sqlite3.Connection, table: str, word: str) -> bool:
     """Is `word` in the table's FTS5 index: as a live match (tokenizer applied), or as a term
     still in the index (a deleted row's term lives on until a merge)."""
     try:
-        if con.execute(f"select 1 from {_q(table)} where {_q(table)} match ? limit 1",
-                       (_q(word),)).fetchone():
+        if con.execute(
+            f"select 1 from {_q(table)} where {_q(table)} match ? limit 1", (_q(word),)
+        ).fetchone():
             return True
     except sqlite3.Error:
         pass
     try:
         con.execute("drop table if exists temp.kfv")
         con.execute(f"create virtual table temp.kfv using fts5vocab(main, {_q(table)}, 'row')")
-        return bool(con.execute("select 1 from temp.kfv where term in (?, ?) limit 1",
-                                (word, word.casefold())).fetchone())
+        return bool(
+            con.execute(
+                "select 1 from temp.kfv where term in (?, ?) limit 1", (word, word.casefold())
+            ).fetchone()
+        )
     except sqlite3.Error:
         return False
 
@@ -271,19 +318,26 @@ def _hot_key(con: sqlite3.Connection, word: str) -> bool:
     """Is `word` the key of an entry of the store's `hot` table (a word, or a prefix: `word*`)?"""
     try:
         keys = {k for w in (word, word.casefold()) for k in (w, w + "*")}
-        return bool(con.execute("select 1 from hot where word in (select value from json_each(?)) "
-                                "limit 1", (json.dumps(sorted(keys)),)).fetchone())
+        return bool(
+            con.execute(
+                "select 1 from hot where word in (select value from json_each(?)) limit 1",
+                (json.dumps(sorted(keys)),),
+            ).fetchone()
+        )
     except sqlite3.Error:
         return False
 
 
 # ---- the walk --------------------------------------------------------------------------------
 
+
 def _walk(run: _Run, place: str, root: Path, prune) -> None:
     def bad(e: OSError) -> None:
         rel = os.path.relpath(e.filename or str(root), root).replace(os.sep, "/")
-        run.note(run.unreadable, place, rel, "in use" if isinstance(e, PermissionError)
-                 else "unreadable")
+        run.note(
+            run.unreadable, place, rel, "in use" if isinstance(e, PermissionError) else "unreadable"
+        )
+
     for d, dirs, files in os.walk(root, onerror=bad):
         keep = []
         for x in dirs:
@@ -304,58 +358,84 @@ def verify(root: Path, text: str, home: Path | None = None) -> dict:
     `text`, and return the report. Never reads outside them, never writes in them."""
     if home is None:
         from keepfold import brain_proto
+
         home = brain_proto.home()
     root = Path(root)
     run = _Run(text, home)
     home_key = os.path.normcase(os.path.abspath(home))
 
     def vault_prune(full: str) -> str | None:  # the app home is scanned (and pruned) on its own
-        return "scanned as the app home" if os.path.normcase(os.path.abspath(full)) == home_key \
+        return (
+            "scanned as the app home"
+            if os.path.normcase(os.path.abspath(full)) == home_key
             else None
+        )
 
     def home_prune(full: str) -> str | None:
         return SKIP_HOME.get(os.path.relpath(full, home).replace(os.sep, "/"))
+
     _walk(run, "vault", root, vault_prune)
     if home.is_dir():
         _walk(run, "home", home, home_prune)
     else:
         run.note(run.skipped, "home", ".", "the app home does not exist")
     found = bool(run.found or run.index_terms)
-    return {"length": len(text), "found": run.found, "index_terms": run.index_terms,
-            "unreadable": run.unreadable, "skipped": run.skipped,
-            "scanned": {"files": run.files, "bytes": run.size, "vanished": run.gone},
-            "not_scanned": list(NOT_SCANNED),
-            "exit": 1 if found else 2 if run.unreadable else 0}
+    return {
+        "length": len(text),
+        "found": run.found,
+        "index_terms": run.index_terms,
+        "unreadable": run.unreadable,
+        "skipped": run.skipped,
+        "scanned": {"files": run.files, "bytes": run.size, "vanished": run.gone},
+        "not_scanned": list(NOT_SCANNED),
+        "exit": 1 if found else 2 if run.unreadable else 0,
+    }
 
 
 def lines(rep: dict) -> list[str]:
     """The report as the CLI prints it. Never the string; never a byte around a match."""
     s = rep["scanned"]
-    out = [f"Searched for a string of {rep['length']} characters (never shown, stored or logged), "
-           f"in the vault folder and the app home.",
-           f"Read {s['files']} files, {s['bytes'] / 1048576:.1f} MiB."
-           + (f" {s['vanished']} went away while the scan ran." if s["vanished"] else "")]
+    out = [
+        f"Searched for a string of {rep['length']} characters (never shown, stored or logged), "
+        f"in the vault folder and the app home.",
+        f"Read {s['files']} files, {s['bytes'] / 1048576:.1f} MiB."
+        + (f" {s['vanished']} went away while the scan ran." if s["vanished"] else ""),
+    ]
     if rep["found"]:
         out += ["", f"Copies found ({len(rep['found'])}):"]
         for h in rep["found"]:
             at = f", at byte {', '.join(map(str, h['offsets']))}" if h["offsets"] else ""
-            out.append(f"  [{h['place']}] {h['path']}: {h['form']}, "
-                       f"{h['count']} time{'s' * (h['count'] != 1)}{at}")
+            out.append(
+                f"  [{h['place']}] {h['path']}: {h['form']}, "
+                f"{h['count']} time{'s' * (h['count'] != 1)}{at}"
+            )
     if rep["index_terms"]:
         out += ["", "Index terms (the full-text index still holds the words):"]
-        out += [f"  [{t['place']}] {t['path']}: table {t['table']}, all {t['words']} "
-                f"word{'s' * (t['words'] != 1)}" for t in rep["index_terms"]]
+        out += [
+            f"  [{t['place']}] {t['path']}: table {t['table']}, all {t['words']} "
+            f"word{'s' * (t['words'] != 1)}"
+            for t in rep["index_terms"]
+        ]
     if rep["unreadable"]:
         out += ["", f"Could not read ({len(rep['unreadable'])}):"]
-        out += [f"  [{u['place']}] {u['path']}: could not read: {u['reason']}"
-                for u in rep["unreadable"]]
+        out += [
+            f"  [{u['place']}] {u['path']}: could not read: {u['reason']}"
+            for u in rep["unreadable"]
+        ]
     if rep["skipped"]:
-        out += ["", "Skipped:"] + [f"  [{k['place']}] {k['path']}: {k['reason']}"
-                                   for k in rep["skipped"]]
-    out += ["", "Not scanned (this check cannot see these):"] + [f"  - {x}"
-                                                                  for x in rep["not_scanned"]]
+        out += ["", "Skipped:"] + [
+            f"  [{k['place']}] {k['path']}: {k['reason']}" for k in rep["skipped"]
+        ]
+    out += ["", "Not scanned (this check cannot see these):"] + [
+        f"  - {x}" for x in rep["not_scanned"]
+    ]
     code = rep["exit"]
-    return out + ["", "Copies of this string remain in the places above." if code == 1 else
-                  f"Not a clean result: {len(rep['unreadable'])} place(s) could not be read, and "
-                  "nothing was found in the rest." if code == 2 else
-                  "No copy of this string in these places."]
+    return out + [
+        "",
+        "Copies of this string remain in the places above."
+        if code == 1
+        else f"Not a clean result: {len(rep['unreadable'])} place(s) could not be read, and "
+        "nothing was found in the rest."
+        if code == 2
+        else "No copy of this string in these places.",
+    ]

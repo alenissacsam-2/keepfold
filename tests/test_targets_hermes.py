@@ -71,11 +71,19 @@ def test_write_second_run_and_undo_byte_for_byte(hh):
     t.apply(ENTRY)
     after = cfg.read_text(encoding="utf-8")
     # comments and the other servers survive
-    for kept in ("# my Hermes setup", "# keep me", "# a comment between servers", "filesystem:",
-                 "other:", "provider: holographic", "default: some-model"):
+    for kept in (
+        "# my Hermes setup",
+        "# keep me",
+        "# a comment between servers",
+        "filesystem:",
+        "other:",
+        "provider: holographic",
+        "default: some-model",
+    ):
         assert kept in after
     assert t.connected()
     from ruamel.yaml import YAML
+
     got = YAML(typ="safe").load(after)["mcp_servers"]["keepfold"]
     assert got == ENTRY
     # second run: nothing to plan, nothing written
@@ -154,8 +162,9 @@ def test_bad_yaml_is_left_alone(hh, bad):
 
 def test_stale_entry_is_updated(hh):
     cfg = hh / "config.yaml"
-    cfg.write_text("mcp_servers:\n  keepfold:\n    command: old\n    args: [mcp]\n",
-                   encoding="utf-8")
+    cfg.write_text(
+        "mcp_servers:\n  keepfold:\n    command: old\n    args: [mcp]\n", encoding="utf-8"
+    )
     assert [r["change"] for r in _t().plan(True, ENTRY) if r["file"] == str(cfg)] == ["update"]
     _t().apply(ENTRY)
     assert "command: old" not in cfg.read_text(encoding="utf-8")

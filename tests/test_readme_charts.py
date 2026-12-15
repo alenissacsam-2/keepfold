@@ -18,23 +18,57 @@ def _charts():
 def _results() -> dict:
     kinds = ("exact_id", "lexical", "synonym", "unanswerable")
     return {
-        "runs": 3, "generated": "2026-11-22T21:00:00+05:30", "git_sha": "abc1234",
+        "runs": 3,
+        "generated": "2026-11-22T21:00:00+05:30",
+        "git_sha": "abc1234",
         "machine": {"cpu": "Test CPU", "logical_cores": 8, "os": "TestOS", "python": "3.12.0"},
         "load": {"cpu_percent_median": 90.0},
-        "browse": {"visits": 5000, "first_import_s": 12.0, "nothing_new_s": 0.1,
-                   "live_read_50_s": 1.5},
+        "browse": {
+            "visits": 5000,
+            "first_import_s": 12.0,
+            "nothing_new_s": 0.1,
+            "live_read_50_s": 1.5,
+        },
         "tests": {"collected": 1234, "command": "uv run pytest --collect-only -q"},
-        "index": {"points": [{"notes": n, "cold_build_s": n / 1000, "snapshot_build_s": 0.1,
-                              "mcp_first_start_s": 0.9, "mcp_next_start_s": 0.5}
-                             for n in (1000, 2500)]},
-        "vectors": {"points": [{"pages": n, "query_s": 0.01, "cold_start_s": 0.2,
-                                "add_page_s": 0.05, "chunks": 10 * n}
-                               for n in (1000, 2000)]},
-        "chat_data": {"calls": {"site_list all days": {"first_s": 0.3, "after_s": 0.0},
-                                "study due": {"first_s": 0.1, "after_s": 0.02}}},
-        "chat_test": {"passed": 3, "ran": 3, "failed": 0, "needs_model": 4,
-                      "by_query_kind": {k: {"pass": i % 2, "fail": 0, "needs_model": 1}
-                                        for i, k in enumerate(kinds)}},
+        "index": {
+            "points": [
+                {
+                    "notes": n,
+                    "cold_build_s": n / 1000,
+                    "snapshot_build_s": 0.1,
+                    "mcp_first_start_s": 0.9,
+                    "mcp_next_start_s": 0.5,
+                }
+                for n in (1000, 2500)
+            ]
+        },
+        "vectors": {
+            "points": [
+                {
+                    "pages": n,
+                    "query_s": 0.01,
+                    "cold_start_s": 0.2,
+                    "add_page_s": 0.05,
+                    "chunks": 10 * n,
+                }
+                for n in (1000, 2000)
+            ]
+        },
+        "chat_data": {
+            "calls": {
+                "site_list all days": {"first_s": 0.3, "after_s": 0.0},
+                "study due": {"first_s": 0.1, "after_s": 0.02},
+            }
+        },
+        "chat_test": {
+            "passed": 3,
+            "ran": 3,
+            "failed": 0,
+            "needs_model": 4,
+            "by_query_kind": {
+                k: {"pass": i % 2, "fail": 0, "needs_model": 1} for i, k in enumerate(kinds)
+            },
+        },
     }
 
 
@@ -55,8 +89,10 @@ def test_charts_are_valid_svg_with_no_script_or_external_url(tmp_path):
 
 def test_readme_blocks_are_filled_between_their_markers_only():
     mod = _charts()
-    readme = ("intro\n<!-- numbers:tests -->\nold\n<!-- /numbers:tests -->\nmiddle\n"
-              "<!-- numbers:startup -->\n<!-- /numbers:startup -->\nend\n")  # empty block
+    readme = (
+        "intro\n<!-- numbers:tests -->\nold\n<!-- /numbers:tests -->\nmiddle\n"
+        "<!-- numbers:startup -->\n<!-- /numbers:startup -->\nend\n"
+    )  # empty block
     out = mod.fill(readme, mod.blocks(_results()))
     assert out.startswith("intro\n") and "\nmiddle\n" in out and out.endswith("end\n")
     assert "1,234 automated tests" in out and "\nold\n" not in out
@@ -67,8 +103,10 @@ def test_readme_blocks_are_filled_between_their_markers_only():
 def test_a_partial_run_leaves_missing_sections_out(tmp_path):
     mod = _charts()
     r = {k: v for k, v in _results().items() if k not in mod.TIMED}  # a run stopped early
-    assert sorted(p.name for p in mod.write(r, tmp_path)) == ["chat-test-dark.svg",
-                                                               "chat-test-light.svg"]
+    assert sorted(p.name for p in mod.write(r, tmp_path)) == [
+        "chat-test-dark.svg",
+        "chat-test-light.svg",
+    ]
     b = mod.blocks(r)
     assert b["startup"] == b["browse"] == mod.PENDING and "1,234 automated tests" in b["tests"]
     assert "median" not in b["machine"] and "Not measured yet" in b["machine"]

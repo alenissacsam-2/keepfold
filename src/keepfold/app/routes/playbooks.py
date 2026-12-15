@@ -30,8 +30,9 @@ class PlaybooksRoutes:
     POST = {"/api/playbooks/copy": "playbooks_copy"}
 
     def playbooks_gallery(self) -> dict:
-        return {"rows": [{"id": i, "title": t, "summary": s}
-                         for i, (t, s, _) in templates().items()]}
+        return {
+            "rows": [{"id": i, "title": t, "summary": s} for i, (t, s, _) in templates().items()]
+        }
 
     def playbooks_copy(self, body: dict) -> dict:
         tid = body.get("id")
@@ -46,9 +47,12 @@ class PlaybooksRoutes:
             if v.path_for("note", nid).is_file():
                 continue
             try:  # create_note refuses an existing id under the lock: no overwrite
-                v.create_note("note", nid, {"title": name, "kind": "note", "tags": [PLAYBOOK_TAG],
-                                            "summary": summary},
-                              text.replace(f"# {title}", f"# {name}", 1))
+                v.create_note(
+                    "note",
+                    nid,
+                    {"title": name, "kind": "note", "tags": [PLAYBOOK_TAG], "summary": summary},
+                    text.replace(f"# {title}", f"# {name}", 1),
+                )
             except VaultError as e:
                 if "already" in str(e):
                     continue

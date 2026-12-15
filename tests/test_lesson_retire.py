@@ -26,17 +26,32 @@ EV = "01JABCDEFGHJKMNPQRSTVWXYZ0"  # a 26-character event id
 
 
 def lesson(root, id, evidence="", cue="When X.", tags="[playbook]", private=False, title=None):
-    return note(root, f"notes/{id}.md",
-                f"title: {title or id}\nkind: note\ntags: {tags}\n"
-                + ("private: true\n" if private else ""),
-                f"# {id}\n\n## Cue\n{cue}\n\n## Steps\n- Do it.\n\n## Evidence\n{evidence}\n")
+    return note(
+        root,
+        f"notes/{id}.md",
+        f"title: {title or id}\nkind: note\ntags: {tags}\n"
+        + ("private: true\n" if private else ""),
+        f"# {id}\n\n## Cue\n{cue}\n\n## Steps\n- Do it.\n\n## Evidence\n{evidence}\n",
+    )
 
 
 def keep(n, pid):
-    return {"id": f"k{n:02d}", "ts": f"2026-12-01T00:00:{n:02d}Z", "day": "2026-12-01",
-            "kind": "change", "payload": {"change": {
-                "tool": "dismiss", "id": lesson_health.KEEP, "kind": "me", "op": "dismiss",
-                "hash": review.text_hash(pid), "confirm": "clicked"}}}
+    return {
+        "id": f"k{n:02d}",
+        "ts": f"2026-12-01T00:00:{n:02d}Z",
+        "day": "2026-12-01",
+        "kind": "change",
+        "payload": {
+            "change": {
+                "tool": "dismiss",
+                "id": lesson_health.KEEP,
+                "kind": "me",
+                "op": "dismiss",
+                "hash": review.text_hash(pid),
+                "confirm": "clicked",
+            }
+        },
+    }
 
 
 def void(n, ref):
@@ -60,16 +75,25 @@ def hurt(root, pid, n, verdict="hurt"):
 
 # ---- rule (a): hurt outweighs helped ----------------------------------------------------------
 
-@pytest.mark.parametrize("verdicts,why", [
-    (["hurt", "hurt"], "hurt 2, helped 0 in the last 2 uses"),
-    (["hurt", "hurt", "no_effect", "no_effect", "confounded"],
-     "hurt 2, helped 0 in the last 5 uses"),
-    (["hurt", "hurt", "hurt", "helped"], "hurt 3, helped 1 in the last 4 uses"),
-    (["hurt"], None),  # one is not enough
-    (["hurt", "hurt", "helped", "helped"], None),  # hurt must outweigh helped
-    (["hurt", "hurt", "hurt", "helped", "helped", "helped", "helped", "helped"], None),  # last 5
-    (["helped", "helped", "hurt"], None),
-])
+
+@pytest.mark.parametrize(
+    "verdicts,why",
+    [
+        (["hurt", "hurt"], "hurt 2, helped 0 in the last 2 uses"),
+        (
+            ["hurt", "hurt", "no_effect", "no_effect", "confounded"],
+            "hurt 2, helped 0 in the last 5 uses",
+        ),
+        (["hurt", "hurt", "hurt", "helped"], "hurt 3, helped 1 in the last 4 uses"),
+        (["hurt"], None),  # one is not enough
+        (["hurt", "hurt", "helped", "helped"], None),  # hurt must outweigh helped
+        (
+            ["hurt", "hurt", "hurt", "helped", "helped", "helped", "helped", "helped"],
+            None,
+        ),  # last 5
+        (["helped", "helped", "hurt"], None),
+    ],
+)
 def test_rule_a_at_and_below_the_threshold(root, verdicts, why):
     evs = [ev(i + 1, "a", v) for i, v in enumerate(verdicts)]
     assert held(root, evs) == why
@@ -104,10 +128,16 @@ def test_source_never_weights_an_outcome(root):
 
 # ---- rule (b): the evidence is gone -----------------------------------------------------------
 
+
 def test_rule_b_a_voided_evidence_event(root):
     lesson(root, "a", f"Rests on {EV}.")
-    base = {"id": EV, "ts": "2026-12-01T00:00:01Z", "day": "2026-12-01", "kind": "log",
-            "payload": {"kind": "note", "text": "x"}}
+    base = {
+        "id": EV,
+        "ts": "2026-12-01T00:00:01Z",
+        "day": "2026-12-01",
+        "kind": "log",
+        "payload": {"kind": "note", "text": "x"},
+    }
     assert held(root, [base]) is None
     assert held(root, [base, void(2, EV)]) == lesson_health.UNDONE == "its evidence was undone"
     assert held(root, []) is None  # an id the log never held is not a reason
@@ -124,7 +154,8 @@ def test_rule_b_a_forgotten_evidence_page(root):
     # a lesson written later that still names the forgotten page (the tombstone knows its id)
     lesson(root, "late", "[[proof]]")
     assert lesson_health.withheld(Vault(root), [], "", {"late"}) == {
-        "late": "its evidence was forgotten"}
+        "late": "its evidence was forgotten"
+    }
     assert tombstone.read(Vault(root)).has(*tombstone.id_entry("proof"))
 
 
@@ -142,6 +173,7 @@ def test_rule_b_wins_over_rule_a_and_ignores_a_keep(root):
 
 # ---- prime and delta ---------------------------------------------------------------------------
 
+
 def test_prime_and_delta_drop_a_withheld_playbook_and_serve_a_healthy_one(root):
     from keepfold.catalog import Catalog
     from keepfold.index import Index
@@ -158,8 +190,12 @@ def test_prime_and_delta_drop_a_withheld_playbook_and_serve_a_healthy_one(root):
     _, got = delta.playbooks(Vault(root), q, set(), None, evs, "claude-ai")
     assert got == ["cv-good"]
     # a Keep brings it back, until two more hurt it
-    EventLog(Vault(root)).append(session="cli", kind="change", source="tutor", fields={
-        "payload": {"change": keep(1, "cv-bad")["payload"]["change"]}})
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="change",
+        source="tutor",
+        fields={"payload": {"change": keep(1, "cv-bad")["payload"]["change"]}},
+    )
     assert "cv-bad" in served(root, q)
     hurt(root, "cv-bad", 2)
     assert "cv-bad" not in served(root, q)
@@ -173,14 +209,18 @@ def test_prime_drops_a_playbook_whose_evidence_event_was_undone(root):
     (first,) = [e for e in EventLog(Vault(root)).iter_events() if e["kind"] == "log"]
     (root / "notes/cv-lesson.md").write_text(
         f"---\ntitle: CV\nkind: note\ntags: [playbook]\nsummary: x\n---\n# T\n\n## Cue\nCV.\n\n"
-        f"## Evidence\nSaw {first['id']}.\n", encoding="utf-8")
+        f"## Evidence\nSaw {first['id']}.\n",
+        encoding="utf-8",
+    )
     assert "cv-lesson" in served(root, "Help me write the CV bullets")
-    void_event(EventLog(Vault(root)), session="cli", event_id=first["id"], reason="x",
-               source="self")
+    void_event(
+        EventLog(Vault(root)), session="cli", event_id=first["id"], reason="x", source="self"
+    )
     assert "cv-lesson" not in served(root, "Help me write the CV bullets")
 
 
 # ---- retire, from the CLI ----------------------------------------------------------------------
+
 
 def committed(root, path):
     """`path` in the vault's git history, so an undo has a version to go back to."""
@@ -190,8 +230,12 @@ def committed(root, path):
 
 
 def head_subject(root):
-    return subprocess.run(["git", "-C", str(root), "log", "-1", "--format=%s"], text=True,
-                          capture_output=True, check=True).stdout.strip()
+    return subprocess.run(
+        ["git", "-C", str(root), "log", "-1", "--format=%s"],
+        text=True,
+        capture_output=True,
+        check=True,
+    ).stdout.strip()
 
 
 def test_retire_from_the_cli_swaps_the_tag_and_writes_past(root):
@@ -217,7 +261,8 @@ def test_retire_without_a_why_names_the_withheld_reason(root):
     hurt(root, "a", 3)
     cli(root, "lessons", "retire", "a")
     assert f"Retired {today()}: hurt 3, helped 0 in the last 3 uses" in (
-        root / "notes/a.md").read_text("utf-8")
+        root / "notes/a.md"
+    ).read_text("utf-8")
 
 
 def test_retire_works_on_a_private_page(root):
@@ -251,6 +296,7 @@ def test_a_retired_page_is_no_playbook_anywhere_and_tagging_it_back_revives_it(r
 
 # ---- Review: unhealthy, Keep, Retire, and unused -----------------------------------------------
 
+
 def old_book(root, id, days=90, **kw):
     p = lesson(root, id, **kw)
     t = time.time() - days * 86400
@@ -266,13 +312,22 @@ def test_unhealthy_lists_with_reason_and_is_not_doubled_in_unused(root, app):  #
     hurt(root, "sick", 2)
     hurt(root, "private-sick", 2)
     xray.record(Vault(root), "keepfold_prime", "cursor", {"playbooks": []}, {}, 10)
-    EventLog(Vault(root)).append(session="cli", kind="log", source="external", fields={
-        "payload": {"kind": "note", "text": "x"}}, now=None)
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="log",
+        source="external",
+        fields={"payload": {"kind": "note", "text": "x"}},
+        now=None,
+    )
     view = app.review()
     assert [x["id"] for x in view["unhealthy"]] == ["sick"]  # `gone` cites an id never logged
     (x,) = view["unhealthy"]
     assert (x["reason"], x["keepable"], x["path"], x["title"]) == (
-        "hurt 2, helped 0 in the last 2 uses", True, "notes/sick.md", "sick")
+        "hurt 2, helped 0 in the last 2 uses",
+        True,
+        "notes/sick.md",
+        "sick",
+    )
     assert [u["id"] for u in view["unused"]] == ["gone", "idle"]  # sick is not also unused
     assert "unhealthy" in review.SPARE_CARDS
 
@@ -362,6 +417,7 @@ def test_the_api_serves_unhealthy_and_guards_its_routes(root, app):  # noqa: F81
 
 # ---- the stale_lesson lint ---------------------------------------------------------------------
 
+
 def age(p, days):
     t = time.time() - days * 86400
     os.utime(p, (t, t))
@@ -374,18 +430,23 @@ def stale(root):
 
 def used_on(root, pid, days_ago):
     EventLog(Vault(root)).append(
-        session="cli", kind="log", source="external", now=dt.datetime.now(dt.UTC) - dt.timedelta(
-            days=days_ago), fields={"payload": {"kind": "lesson_outcome", "playbook": pid,
-                                                 "verdict": "helped"}})
+        session="cli",
+        kind="log",
+        source="external",
+        now=dt.datetime.now(dt.UTC) - dt.timedelta(days=days_ago),
+        fields={"payload": {"kind": "lesson_outcome", "playbook": pid, "verdict": "helped"}},
+    )
 
 
 def test_lint_flags_a_changed_linked_page_and_names_it(root):
     proof = note(root, "notes/proof.md", "title: Proof\nkind: note\n", "# Proof\n\nA fact.")
     age(lesson(root, "a", "[[proof]]"), 200)
     age(proof, 10)  # changed after the lesson's own file date
-    assert stale(root) == {"a": "[[proof]], which its Evidence links, changed after the playbook "
-                                f"was last used ({dt.date.fromtimestamp(time.time() - 200 * 86400)}"
-                                ")"}
+    assert stale(root) == {
+        "a": "[[proof]], which its Evidence links, changed after the playbook "
+        f"was last used ({dt.date.fromtimestamp(time.time() - 200 * 86400)}"
+        ")"
+    }
 
 
 def test_lint_flags_a_changed_cue_page(root):
@@ -435,6 +496,7 @@ def test_lint_caps_stale_lesson_like_too_specific():
 
 # ---- lessons list ------------------------------------------------------------------------------
 
+
 def test_lessons_list_rows_and_private_hidden_without_the_flag(root):
     lesson(root, "good", title="Good one")
     lesson(root, "sick", title="Sick one")
@@ -452,8 +514,9 @@ def test_lessons_list_rows_and_private_hidden_without_the_flag(root):
     assert good["clients"] == ["gemini", "claude-ai"] and good["last"] == today()
     assert sick["served"] is False and sick["reason"] == "hurt 2, helped 0 in the last 2 uses"
     out = cli(root, "lessons", "list").output.splitlines()
-    assert out[0].startswith("good: Good one | served | helped 2 hurt 0 no_effect 1 confounded 0 | "
-                             f"last {today()}")
+    assert out[0].startswith(
+        f"good: Good one | served | helped 2 hurt 0 no_effect 1 confounded 0 | last {today()}"
+    )
     assert "not served: hurt 2, helped 0 in the last 2 uses" in out[1] and len(out) == 2
     every = json.loads(cli(root, "lessons", "list", "--json", "--private").output)
     (h,) = [r for r in every if r["id"] == "hush"]
@@ -464,12 +527,18 @@ def test_lessons_list_says_why_an_agents_playbook_is_not_served(root):
     from conftest import run
 
     async def go(c):
-        await c("keepfold_add", {"kind": "note", "title": "Agent book",
-                                 "fields": {"tags": ["playbook"]}})
+        await c(
+            "keepfold_add",
+            {"kind": "note", "title": "Agent book", "fields": {"tags": ["playbook"]}},
+        )
+
     run(root, go)
     (r,) = json.loads(cli(root, "lessons", "list", "--json").output)
-    assert (r["id"], r["served"], r["reason"]) == ("agent-book", False,
-                                                   "waiting for your confirmation")
+    assert (r["id"], r["served"], r["reason"]) == (
+        "agent-book",
+        False,
+        "waiting for your confirmation",
+    )
 
 
 def test_lessons_list_prints_a_hostile_title_plain(root):

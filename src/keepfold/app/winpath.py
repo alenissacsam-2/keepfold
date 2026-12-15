@@ -13,6 +13,7 @@ SYSTEM_KEY = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
 def _same(a: str, b: str) -> bool:
     def norm(s):
         return os.path.normcase(os.path.expandvars(s.strip().strip('"')).rstrip("\\/"))
+
     return norm(a) == norm(b)
 
 
@@ -25,6 +26,7 @@ def first(current: str, entry: str) -> str:
 def in_system(folder: str) -> bool:
     """`folder` is on the system PATH, which Windows puts before the user PATH."""
     import winreg
+
     try:
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, SYSTEM_KEY) as k:
             value = str(winreg.QueryValueEx(k, "Path")[0])
@@ -36,8 +38,10 @@ def in_system(folder: str) -> bool:
 def put_first(folder: str) -> None:
     """The user PATH with `folder` first (its registry type kept), then the change announced."""
     import winreg
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", 0,
-                        winreg.KEY_READ | winreg.KEY_SET_VALUE) as k:
+
+    with winreg.OpenKey(
+        winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_READ | winreg.KEY_SET_VALUE
+    ) as k:
         try:
             value, kind = winreg.QueryValueEx(k, "Path")
         except FileNotFoundError:
@@ -51,4 +55,5 @@ def put_first(folder: str) -> None:
 def broadcast() -> None:  # tests replace this
     """WM_SETTINGCHANGE "Environment" to every window, so programs started next see the PATH."""
     import ctypes
+
     ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x1A, 0, "Environment", 2, 5000, None)

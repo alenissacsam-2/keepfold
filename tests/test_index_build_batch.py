@@ -29,8 +29,11 @@ def make_vault(root: Path, n: int) -> None:
         link = f"[[n{(i * 7 + 1) % n}]] " if i % 3 == 0 else ""
         p = root / "notes" / f"n{i}.md"
         title = json.dumps(f"Note {i} {WORDS[i % 10]}", ensure_ascii=False)
-        p.write_bytes((f"---\ntitle: {title}\n"
-                       f"---\n{link}{body}\n\n## H{i % 5}\nmore {WORDS[i % 3]}\n").encode())
+        p.write_bytes(
+            (
+                f"---\ntitle: {title}\n---\n{link}{body}\n\n## H{i % 5}\nmore {WORDS[i % 3]}\n"
+            ).encode()
+        )
         os.utime(p, ns=(old, old))
 
 
@@ -46,13 +49,19 @@ def build(root: Path, hot: bool = False) -> IndexStore:
 
 def dump(st: IndexStore) -> list:
     db, out = st.db, []
-    for sql in ("SELECT * FROM fts_v ORDER BY rowid", "SELECT * FROM derived ORDER BY rowid",
-                "SELECT * FROM pages ORDER BY rowid", "SELECT * FROM nodes ORDER BY id",
-                "SELECT * FROM edges ORDER BY src, 2, 3", "SELECT * FROM ment ORDER BY 1, 2",
-                "SELECT * FROM hot_chg ORDER BY pid, gen",
-                "SELECT rowid, * FROM phon_docsize ORDER BY id",
-                "SELECT * FROM phw_docsize ORDER BY id", "SELECT * FROM fts_docsize ORDER BY id",
-                "SELECT * FROM recent_docsize ORDER BY id"):
+    for sql in (
+        "SELECT * FROM fts_v ORDER BY rowid",
+        "SELECT * FROM derived ORDER BY rowid",
+        "SELECT * FROM pages ORDER BY rowid",
+        "SELECT * FROM nodes ORDER BY id",
+        "SELECT * FROM edges ORDER BY src, 2, 3",
+        "SELECT * FROM ment ORDER BY 1, 2",
+        "SELECT * FROM hot_chg ORDER BY pid, gen",
+        "SELECT rowid, * FROM phon_docsize ORDER BY id",
+        "SELECT * FROM phw_docsize ORDER BY id",
+        "SELECT * FROM fts_docsize ORDER BY id",
+        "SELECT * FROM recent_docsize ORDER BY id",
+    ):
         try:
             out.append(db.execute(sql).fetchall())
         except sqlite3.OperationalError:
@@ -77,8 +86,11 @@ def test_the_build_does_not_follow_the_folder_listing_order(tmp_path, monkeypatc
     """NTFS lists names sorted, ext4 does not: a listing in reverse builds the same tables
     (rowids are FTS5's tie order; CI 49591393457 ubuntu)."""
     listed = Vault.note_entries
-    monkeypatch.setattr(Vault, "note_entries", lambda self, kind: iter(
-        sorted(listed(self, kind), key=lambda e: e.name, reverse=True)))
+    monkeypatch.setattr(
+        Vault,
+        "note_entries",
+        lambda self, kind: iter(sorted(listed(self, kind), key=lambda e: e.name, reverse=True)),
+    )
     make_vault(tmp_path / "v", 60)
     st = build(tmp_path / "v", hot=True)
     try:
@@ -114,6 +126,7 @@ def test_cache_size_is_raised_in_the_build_and_restored(tmp_path, monkeypatch):
     def spy(self, *a, **k):
         seen.append(_size(self))
         return real(self, *a, **k)
+
     monkeypatch.setattr(IndexStore, "_put_page", spy)
     try:
         before = _size(st)
@@ -131,6 +144,7 @@ def test_cache_size_is_restored_when_the_build_raises(tmp_path, monkeypatch):
 
     def boom(self, *a, **k):
         raise sqlite3.DatabaseError("injected")
+
     monkeypatch.setattr(IndexStore, "_put_page", boom)
     try:
         before = _size(st)
@@ -153,6 +167,7 @@ def test_a_refresh_keeps_cache_size(tmp_path, monkeypatch):
     def spy(self, *a, **k):
         seen.append(_size(self))
         return real(self, *a, **k)
+
     monkeypatch.setattr(IndexStore, "_put_page", spy)
     try:
         before = _size(st)

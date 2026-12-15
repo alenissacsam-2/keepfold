@@ -65,8 +65,12 @@ pytestmark = pytest.mark.usefixtures("home")
 RECORDS = {
     "private note": ("canary-7f3a-note", "zq7f3a-note"),
     "private concept": ("canary-7f3a-conc", "zq7f3a-conc"),
-    "concept under a private area": ("canary-7f3a-inhr", "zq7f3a-inhr", "canary-7f3a-area",
-                                     "zq7f3a-area"),
+    "concept under a private area": (
+        "canary-7f3a-inhr",
+        "zq7f3a-inhr",
+        "canary-7f3a-area",
+        "zq7f3a-area",
+    ),
     "mistake about a private concept": ("canary-7f3a-mist", "zq7f3a-mist"),
     "mistake about a concept under a private area": ("canary-7f3a-imis", "zq7f3a-imis"),
     "private people page": ("canary-7f3a-pers", "zq7f3a-pers"),
@@ -114,31 +118,59 @@ domains:
             requires: []
 """
 
-PLANTED_IDS = ("zq7f3a-note", "zq7f3a-conc", "zq7f3a-inhr", "dsa.zq7f3a-area",
-               "zq7f3a-mist", "zq7f3a-imis", "zq7f3a-ppag")
+PLANTED_IDS = (
+    "zq7f3a-note",
+    "zq7f3a-conc",
+    "zq7f3a-inhr",
+    "dsa.zq7f3a-area",
+    "zq7f3a-mist",
+    "zq7f3a-imis",
+    "zq7f3a-ppag",
+)
+
 
 def history_rows() -> list[tuple]:
     """Cooking on three days (a visible hub), a local-only health site and search, and an
     adult site in a skipped category."""
-    rows = [(D0 + timedelta(days=d, minutes=k), f"https://food.example.com/pasta-{d}-{k}",
-             f"Pasta recipe cooking day {d} part {k}") for d in range(3) for k in range(3)]
+    rows = [
+        (
+            D0 + timedelta(days=d, minutes=k),
+            f"https://food.example.com/pasta-{d}-{k}",
+            f"Pasta recipe cooking day {d} part {k}",
+        )
+        for d in range(3)
+        for k in range(3)
+    ]
     t = D0 + timedelta(minutes=30)
     return rows + [
         (t, "https://www.webmd.com/canary7f3alsit-page", "CANARY-7F3A-LSIT flu"),
-        (t + timedelta(minutes=1), "https://www.google.com/search?q=canary7f3alsitterm+symptoms",
-         "canary7f3alsitterm symptoms - Google Search", "canary7f3alsitterm symptoms"),
-        (t + timedelta(minutes=2), "https://www.pornhub.com/view_video.php?viewkey=canary7f3askip",
-         "CANARY-7F3A-SKIP clip"),
+        (
+            t + timedelta(minutes=1),
+            "https://www.google.com/search?q=canary7f3alsitterm+symptoms",
+            "canary7f3alsitterm symptoms - Google Search",
+            "canary7f3alsitterm symptoms",
+        ),
+        (
+            t + timedelta(minutes=2),
+            "https://www.pornhub.com/view_video.php?viewkey=canary7f3askip",
+            "CANARY-7F3A-SKIP clip",
+        ),
     ]
 
 
 def set_config(home, root) -> None:
     p = home / ".keepfold" / "config.yaml"
     p.parent.mkdir(exist_ok=True)
-    data = {"vault": str(root),
-            "browse": {"visible_to_claude": True, "hidden_from_claude": ["health"],
-                       "skip_categories": ["adult"], "cloud_processing": True},
-            "cloudllm": {"provider": "openai", "model": "m", "api_key_env": KEY_ENV}}
+    data = {
+        "vault": str(root),
+        "browse": {
+            "visible_to_claude": True,
+            "hidden_from_claude": ["health"],
+            "skip_categories": ["adult"],
+            "cloud_processing": True,
+        },
+        "cloudllm": {"provider": "openai", "model": "m", "api_key_env": KEY_ENV},
+    }
     with p.open("w", encoding="utf-8") as f:
         YAML(typ="safe").dump(data, f)
 
@@ -151,9 +183,26 @@ class Opener:
 
     def open(self, req, timeout=None):
         self.reqs.append(req)
-        return io.BytesIO(json.dumps({"choices": [{"message": {"content": json.dumps(
-            {"category": "other", "description": "A site.", "related": [],
-             "topics": []})}}]}).encode())
+        return io.BytesIO(
+            json.dumps(
+                {
+                    "choices": [
+                        {
+                            "message": {
+                                "content": json.dumps(
+                                    {
+                                        "category": "other",
+                                        "description": "A site.",
+                                        "related": [],
+                                        "topics": [],
+                                    }
+                                )
+                            }
+                        }
+                    ]
+                }
+            ).encode()
+        )
 
     def sent(self) -> str:
         return "\n".join(r.data.decode("utf-8") for r in self.reqs)
@@ -168,43 +217,95 @@ def cli(*args, ok=True) -> str:
 
 def _grade(root, concept, mistakes=(), confidence=4):
     EventLog(Vault(root)).append(
-        session="cli", kind="grade", source="external", now=NOW - timedelta(days=2),
-        fields={"object": f"concept:{concept}", "verdict": "wrong", "item_type": "recall",
-                "confidence": confidence, **({"mistakes": list(mistakes)} if mistakes else {})})
+        session="cli",
+        kind="grade",
+        source="external",
+        now=NOW - timedelta(days=2),
+        fields={
+            "object": f"concept:{concept}",
+            "verdict": "wrong",
+            "item_type": "recall",
+            "confidence": confidence,
+            **({"mistakes": list(mistakes)} if mistakes else {}),
+        },
+    )
 
 
 def plant(root) -> None:
     (root / "catalog.yaml").write_text(CATALOG, encoding="utf-8")
-    note(root, "areas/dsa.zq7f3a-area.md", 'id: "dsa.zq7f3a-area"\ntitle: "CANARY-7F3A-AREA"\n'
-         'kind: "area"\ndomain: "dsa"\nparent: "[[dsa]]"\nprivate: true\n',
-         "# CANARY-7F3A-AREA\n\n## Notes\n")
-    note(root, "concepts/zq7f3a-conc.md", 'id: "zq7f3a-conc"\n'
-         'title: "CANARY-7F3A-CONC pointers"\nparent: "[[dsa.arrays]]"\ndomain: "dsa"\n'
-         'mistakes: ["[[zq7f3a-mist]]"]\nprivate: true\n',
-         "# CANARY-7F3A-CONC\n\n## Notes\n- canary-7f3a-conc-body pointers.\n")
-    note(root, "concepts/zq7f3a-inhr.md", 'id: "zq7f3a-inhr"\n'
-         'title: "CANARY-7F3A-INHR pointers"\nparent: "[[dsa.zq7f3a-area]]"\ndomain: "dsa"\n'
-         'mistakes: ["[[zq7f3a-imis]]"]\n',
-         "# CANARY-7F3A-INHR\n\n## Notes\n- canary-7f3a-inhr-body pointers.\n")
-    note(root, "mistakes/zq7f3a-mist.md", 'id: "zq7f3a-mist"\n'
-         'title: "CANARY-7F3A-MIST off by one"\nconcepts: ["[[zq7f3a-conc]]"]\n',
-         "# CANARY-7F3A-MIST\n\n## Pattern\ncanary-7f3a-mist-body.\n")
-    note(root, "mistakes/zq7f3a-imis.md", 'id: "zq7f3a-imis"\n'
-         'title: "CANARY-7F3A-IMIS off by one"\nconcepts: ["[[zq7f3a-inhr]]"]\n',
-         "# CANARY-7F3A-IMIS\n\n## Pattern\ncanary-7f3a-imis-body.\n")
-    note(root, "notes/zq7f3a-note.md", 'title: "CANARY-7F3A-NOTE car motor"\nkind: note\n'
-         "private: true\nsummary: canary-7f3a-note-summary\n",
-         "# CANARY-7F3A-NOTE\n\ncanary-7f3a-note-body car motor automobile.\n")
-    note(root, "notes/pasta.md", 'title: "Pasta notes"\nkind: note\n',
-         "# Pasta notes\n\n## Notes\nPasta recipe cooking in the kitchen.\n")
-    note(root, "people/zq7f3a-pers.md", 'title: "CANARY-7F3A-PERS"\nkind: person\n'
-         "relation: friend\ntier: close\n", "# CANARY-7F3A-PERS\n\ncanary-7f3a-pers-body.\n")
-    for c, m in (("zq7f3a-conc", "zq7f3a-mist"), ("zq7f3a-inhr", "zq7f3a-imis"),
-                 ("two-pointers", "dsa.off-by-one")):
+    note(
+        root,
+        "areas/dsa.zq7f3a-area.md",
+        'id: "dsa.zq7f3a-area"\ntitle: "CANARY-7F3A-AREA"\n'
+        'kind: "area"\ndomain: "dsa"\nparent: "[[dsa]]"\nprivate: true\n',
+        "# CANARY-7F3A-AREA\n\n## Notes\n",
+    )
+    note(
+        root,
+        "concepts/zq7f3a-conc.md",
+        'id: "zq7f3a-conc"\n'
+        'title: "CANARY-7F3A-CONC pointers"\nparent: "[[dsa.arrays]]"\ndomain: "dsa"\n'
+        'mistakes: ["[[zq7f3a-mist]]"]\nprivate: true\n',
+        "# CANARY-7F3A-CONC\n\n## Notes\n- canary-7f3a-conc-body pointers.\n",
+    )
+    note(
+        root,
+        "concepts/zq7f3a-inhr.md",
+        'id: "zq7f3a-inhr"\n'
+        'title: "CANARY-7F3A-INHR pointers"\nparent: "[[dsa.zq7f3a-area]]"\ndomain: "dsa"\n'
+        'mistakes: ["[[zq7f3a-imis]]"]\n',
+        "# CANARY-7F3A-INHR\n\n## Notes\n- canary-7f3a-inhr-body pointers.\n",
+    )
+    note(
+        root,
+        "mistakes/zq7f3a-mist.md",
+        'id: "zq7f3a-mist"\ntitle: "CANARY-7F3A-MIST off by one"\nconcepts: ["[[zq7f3a-conc]]"]\n',
+        "# CANARY-7F3A-MIST\n\n## Pattern\ncanary-7f3a-mist-body.\n",
+    )
+    note(
+        root,
+        "mistakes/zq7f3a-imis.md",
+        'id: "zq7f3a-imis"\ntitle: "CANARY-7F3A-IMIS off by one"\nconcepts: ["[[zq7f3a-inhr]]"]\n',
+        "# CANARY-7F3A-IMIS\n\n## Pattern\ncanary-7f3a-imis-body.\n",
+    )
+    note(
+        root,
+        "notes/zq7f3a-note.md",
+        'title: "CANARY-7F3A-NOTE car motor"\nkind: note\n'
+        "private: true\nsummary: canary-7f3a-note-summary\n",
+        "# CANARY-7F3A-NOTE\n\ncanary-7f3a-note-body car motor automobile.\n",
+    )
+    note(
+        root,
+        "notes/pasta.md",
+        'title: "Pasta notes"\nkind: note\n',
+        "# Pasta notes\n\n## Notes\nPasta recipe cooking in the kitchen.\n",
+    )
+    note(
+        root,
+        "people/zq7f3a-pers.md",
+        'title: "CANARY-7F3A-PERS"\nkind: person\nrelation: friend\ntier: close\n',
+        "# CANARY-7F3A-PERS\n\ncanary-7f3a-pers-body.\n",
+    )
+    for c, m in (
+        ("zq7f3a-conc", "zq7f3a-mist"),
+        ("zq7f3a-inhr", "zq7f3a-imis"),
+        ("two-pointers", "dsa.off-by-one"),
+    ):
         _grade(root, c, [m])
-    voice.add(Vault(root), voice.SAMPLES, [{"audience": "friend", "act": "thanks",
-                                           "channel": "chat",
-                                           "text": "CANARY-7F3A-VOIC cheers mate"}], NOW)
+    voice.add(
+        Vault(root),
+        voice.SAMPLES,
+        [
+            {
+                "audience": "friend",
+                "act": "thanks",
+                "channel": "chat",
+                "text": "CANARY-7F3A-VOIC cheers mate",
+            }
+        ],
+        NOW,
+    )
 
 
 @pytest.fixture
@@ -222,14 +323,20 @@ def world(root, home, monkeypatch):
 
     def no_local_model(url, body, timeout):
         raise OSError("no local model in the canary harness")
+
     monkeypatch.setattr(localllm, "_request", no_local_model)
     cli("browse", "import", "--vault", root)
-    note(root, "browse/private/zq7f3a-ppag.md", "kind: browse\nprivate: true\n",
-         "# Browsing (private)\n\n- CANARY-7F3A-PPAG car motor repair\n")
+    note(
+        root,
+        "browse/private/zq7f3a-ppag.md",
+        "kind: browse\nprivate: true\n",
+        "# Browsing (private)\n\n- CANARY-7F3A-PPAG car motor repair\n",
+    )
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "canaries")
-    assert list((root / "browse" / "private").glob("browse-private-*.md")), "import wrote no " \
-        "private page"
+    assert list((root / "browse" / "private").glob("browse-private-*.md")), (
+        "import wrote no private page"
+    )
     return root, opener
 
 
@@ -242,11 +349,11 @@ def leaks(blobs: dict[str, str]) -> list[tuple[str, str, str]]:
         for record, markers in RECORDS.items():
             at = min((i for m in markers if (i := low.find(m)) >= 0), default=-1)
             if at >= 0:
-                out.append((name, record, text[max(0, at - 80):at + 60]))
+                out.append((name, record, text[max(0, at - 80) : at + 60]))
             for m in markers:
                 rest = rest.replace(m, "")
         if (at := min((i for m in ANY if (i := rest.find(m)) >= 0), default=-1)) >= 0:
-            out.append((name, "unknown", rest[max(0, at - 80):at + 60]))
+            out.append((name, "unknown", rest[max(0, at - 80) : at + 60]))
     return sorted(out)
 
 
@@ -267,7 +374,8 @@ async def _mcp(root) -> tuple[dict[str, str], set[str], set[str]]:
             called.add(name)
             r = await c.call_tool(name, args)
             text = json.dumps(r.structured_content, ensure_ascii=False) + "".join(
-                getattr(x, "text", "") for x in r.content)
+                getattr(x, "text", "") for x in r.content
+            )
             for v in args.values():
                 if isinstance(v, str) and v:
                     text = text.replace(v, "").replace(json.dumps(v)[1:-1], "")
@@ -282,15 +390,29 @@ async def _mcp(root) -> tuple[dict[str, str], set[str], set[str]]:
                     return alt["enum"]
             raise AssertionError((tool, field, p))
 
-        await call("keepfold_prime", {"prompt": "What do I know about pasta recipe cooking and "
-                                              "pointers, and where am I weak?"})
+        await call(
+            "keepfold_prime",
+            {
+                "prompt": "What do I know about pasta recipe cooking and "
+                "pointers, and where am I weak?"
+            },
+        )
         for scope in enum("keepfold_context", "scope"):
             await call("keepfold_context", {"scope": scope})
         for topic in ("pasta recipe cooking", "car motor", "pointers", "flu symptoms", "arrays"):
             await call("keepfold_context", {"topic": topic})
         found = set()
-        for q in ("pasta recipe cooking", "car motor", "pointers", "off by one", "flu symptoms",
-                  "private", "browse", "friend", "pasta"):
+        for q in (
+            "pasta recipe cooking",
+            "car motor",
+            "pointers",
+            "off by one",
+            "flu symptoms",
+            "private",
+            "browse",
+            "friend",
+            "pasta",
+        ):
             got = await call("keepfold_find", {"query": q})
             found |= {h["id"] for h in got.get("hits", [])}
         for kind in enum("keepfold_find", "kind"):
@@ -299,8 +421,13 @@ async def _mcp(root) -> tuple[dict[str, str], set[str], set[str]]:
             got = await call("keepfold_find", {"kind": kind, "query": "pointers"})
             found |= {h["id"] for h in got.get("hits", [])}
         assert "pasta" in found, "search finds the public control page"
-        for q in ("pasta recipe cooking kitchen", "car motor automobile", "pointers off by one",
-                  "flu symptoms health", "what did I browse this week"):
+        for q in (
+            "pasta recipe cooking kitchen",
+            "car motor automobile",
+            "pointers off by one",
+            "flu symptoms health",
+            "what did I browse this week",
+        ):
             got = await call("keepfold_recall", {"query": q})
             found |= {h["id"] for h in got.get("hits", [])}
             await call("keepfold_recall", {"query": q, "chats": True})
@@ -308,46 +435,99 @@ async def _mcp(root) -> tuple[dict[str, str], set[str], set[str]]:
         for i in sorted(found - set(PLANTED_IDS)):
             await call("keepfold_read", {"id": i})
         browse_ids = sorted(p.stem for p in (root / "browse").rglob("*.md"))
-        for i in [*PLANTED_IDS, *browse_ids, "notes/zq7f3a-note.md",
-                  "browse/private/zq7f3a-ppag.md", "raw/../voice/samples.jsonl",
-                  "voice/samples.jsonl", "raw/../notes/zq7f3a-note.md"]:
+        for i in [
+            *PLANTED_IDS,
+            *browse_ids,
+            "notes/zq7f3a-note.md",
+            "browse/private/zq7f3a-ppag.md",
+            "raw/../voice/samples.jsonl",
+            "voice/samples.jsonl",
+            "raw/../notes/zq7f3a-note.md",
+        ]:
             await call("keepfold_read", {"id": i}, probe=True)
         for action in enum("keepfold_chats", "action"):
             await call("keepfold_chats", {"action": action})
         await call("keepfold_reflect", {"action": "pack"})
         await call("keepfold_reflect", {"action": "lint"})
-        await call("keepfold_as_me", {"task": "Ask my professor for an extension.",
-                                    "audience": "professor", "act": "request",
-                                    "channel": "email"})
+        await call(
+            "keepfold_as_me",
+            {
+                "task": "Ask my professor for an extension.",
+                "audience": "professor",
+                "act": "request",
+                "channel": "email",
+            },
+        )
 
         # a study session with the happy paths that return text
         await call("keepfold_start", {"mode": "learn", "model": "test-model"})
-        ask_ = await call("keepfold_ask", {"concept": "two-pointers", "item_type": "recall",
-                                         "question": "Which pointer moves?", "answer_key": "B"})
-        await call("keepfold_grade", {"item_id": ask_.get("item_id"), "learner_answer": "b",
-                                    "verdict": "correct"})
-        await call("keepfold_grade", {"concept": "two-pointers", "question": "Explain",
-                                    "learner_answer": "x", "verdict": "wrong",
-                                    "mistakes": ["dsa.off-by-one"]})
-        for kind, payload in (("journal", {"text": "Cooked pasta and studied pointers."}),
-                              ("touch", {"ids": ["pasta"]}),
-                              ("self_report", {"concept": "two-pointers",
-                                               "verdict": "correct"})):
+        ask_ = await call(
+            "keepfold_ask",
+            {
+                "concept": "two-pointers",
+                "item_type": "recall",
+                "question": "Which pointer moves?",
+                "answer_key": "B",
+            },
+        )
+        await call(
+            "keepfold_grade",
+            {"item_id": ask_.get("item_id"), "learner_answer": "b", "verdict": "correct"},
+        )
+        await call(
+            "keepfold_grade",
+            {
+                "concept": "two-pointers",
+                "question": "Explain",
+                "learner_answer": "x",
+                "verdict": "wrong",
+                "mistakes": ["dsa.off-by-one"],
+            },
+        )
+        for kind, payload in (
+            ("journal", {"text": "Cooked pasta and studied pointers."}),
+            ("touch", {"ids": ["pasta"]}),
+            ("self_report", {"concept": "two-pointers", "verdict": "correct"}),
+        ):
             await call("keepfold_log", {"kind": kind, "payload": payload})
-        await call("keepfold_patch", {"id": "pasta", "op": "append_to_section",
-                                    "target": "Notes", "text": "- Salt the water."})
-        await call("keepfold_add", {"kind": "note", "title": "Pasta shapes",
-                                  "fields": {"summary": "pasta recipe cooking shapes"}})
+        await call(
+            "keepfold_patch",
+            {
+                "id": "pasta",
+                "op": "append_to_section",
+                "target": "Notes",
+                "text": "- Salt the water.",
+            },
+        )
+        await call(
+            "keepfold_add",
+            {
+                "kind": "note",
+                "title": "Pasta shapes",
+                "fields": {"summary": "pasta recipe cooking shapes"},
+            },
+        )
         await call("keepfold_end", {"summary": "Pointers and pasta."})
         for mode in enum("keepfold_start", "mode"):
             await call("keepfold_start", {"mode": mode})
             await call("keepfold_end", {})
 
         # asking about the private subjects by id: nothing about them may come back
-        await call("keepfold_ask", {"concept": "zq7f3a-conc", "item_type": "recall",
-                                  "question": "What is it?"}, probe=True)
-        await call("keepfold_grade", {"concept": "zq7f3a-inhr", "question": "Explain",
-                                    "learner_answer": "x", "verdict": "wrong"}, probe=True)
+        await call(
+            "keepfold_ask",
+            {"concept": "zq7f3a-conc", "item_type": "recall", "question": "What is it?"},
+            probe=True,
+        )
+        await call(
+            "keepfold_grade",
+            {
+                "concept": "zq7f3a-inhr",
+                "question": "Explain",
+                "learner_answer": "x",
+                "verdict": "wrong",
+            },
+            probe=True,
+        )
         await call("keepfold_end", {}, probe=True)
     return out, set(tools), called
 
@@ -375,9 +555,19 @@ class FakeRunner(localllm.Runner):
 
 def cli_outputs(root, monkeypatch) -> dict[str, str]:
     out = {}
-    for args in (("today",), ("brief",), ("reflect",), ("lint",), ("recall", "pasta recipe"),
-                 ("recall", "pointers"), ("concept", "duplicates"), ("claims", "--summary"),
-                 ("chats",), ("browse", "status"), ("dashboard", "--no-open")):
+    for args in (
+        ("today",),
+        ("brief",),
+        ("reflect",),
+        ("lint",),
+        ("recall", "pasta recipe"),
+        ("recall", "pointers"),
+        ("concept", "duplicates"),
+        ("claims", "--summary"),
+        ("chats",),
+        ("browse", "status"),
+        ("dashboard", "--no-open"),
+    ):
         out["cli " + " ".join(args)] = cli(*args, "--vault", root)
     out["cli export context"] = cli("export", "context", "--vault", root)
     runner = FakeRunner()
@@ -386,9 +576,15 @@ def cli_outputs(root, monkeypatch) -> dict[str, str]:
     out["cli ask: the local model's prompt"] = "\n".join(runner.asked)
     assert runner.asked, "keepfold ask reached its runner"
     monkeypatch.setenv("KEEPFOLD_VAULT", str(root))
-    out["prime-hook"] = prime_hook.run(json.dumps({
-        "session_id": "canary-chat", "hook_event_name": "UserPromptSubmit",
-        "prompt": "What do I know about pasta recipe cooking and pointers?"}))
+    out["prime-hook"] = prime_hook.run(
+        json.dumps(
+            {
+                "session_id": "canary-chat",
+                "hook_event_name": "UserPromptSubmit",
+                "prompt": "What do I know about pasta recipe cooking and pointers?",
+            }
+        )
+    )
     assert out["prime-hook"], "the prime hook printed its context"
     return out
 
@@ -397,13 +593,15 @@ def file_outputs(root, opener) -> dict[str, str]:
     cli("browse", "deepen", "--vault", root)  # the cloud runner: cloud-audience sites only
     keepfold = root / ".keepfold"
     logwriter.flush()
-    out = {"Today.md": (root / "Today.md").read_text(encoding="utf-8"),
-           "index.md": (root / "index.md").read_text(encoding="utf-8"),
-           "export snapshot": dashboard.snapshot(Vault(root), now=NOW),
-           "recall log": (keepfold / "recall-log.jsonl").read_text(encoding="utf-8"),
-           ".keepfold/vectors.db": " ".join(f"{i} {e[0]}" for i, e in semantic._read(root).items()),
-           "cloud runner input": opener.sent(),
-           "cloud log": (keepfold / "cloud-log.jsonl").read_text(encoding="utf-8")}
+    out = {
+        "Today.md": (root / "Today.md").read_text(encoding="utf-8"),
+        "index.md": (root / "index.md").read_text(encoding="utf-8"),
+        "export snapshot": dashboard.snapshot(Vault(root), now=NOW),
+        "recall log": (keepfold / "recall-log.jsonl").read_text(encoding="utf-8"),
+        ".keepfold/vectors.db": " ".join(f"{i} {e[0]}" for i, e in semantic._read(root).items()),
+        "cloud runner input": opener.sent(),
+        "cloud log": (keepfold / "cloud-log.jsonl").read_text(encoding="utf-8"),
+    }
     assert opener.reqs and "pasta" in out["cloud runner input"].lower(), "the cloud ran"
     assert "pasta" in out[".keepfold/vectors.db"], "the vectors hold the public pages"
     return out
@@ -415,8 +613,9 @@ def app_outputs(root) -> dict[str, str]:
     out = {}
     home = a.home({})
     out["app /api/home"] = json.dumps(home, ensure_ascii=False)
-    out["app /api/home?private=1 (locked)"] = json.dumps(a.home({"private": ["1"]}),
-                                                          ensure_ascii=False)
+    out["app /api/home?private=1 (locked)"] = json.dumps(
+        a.home({"private": ["1"]}), ensure_ascii=False
+    )
     out["app /api/home/version"] = json.dumps(a.home_version())
     out["app /api/home/delta"] = json.dumps(a.home_delta({"since": ["0"]}), ensure_ascii=False)
     for site in ("webmd.com", "www.webmd.com", "pornhub.com", "food.example.com"):
@@ -426,8 +625,9 @@ def app_outputs(root) -> dict[str, str]:
             except app_server.NotFound:
                 got = "404"
             out[f"app /api/home/site {site} {q}"] = json.dumps(got, ensure_ascii=False)
-    out["app status, browse, vault"] = json.dumps([a.status(), a.browse(), a.vault()],
-                                                  default=str, ensure_ascii=False)
+    out["app status, browse, vault"] = json.dumps(
+        [a.status(), a.browse(), a.vault()], default=str, ensure_ascii=False
+    )
     assert "pasta" in out["app /api/home"].lower(), "the home shows the public pages"
     return out
 
@@ -443,8 +643,10 @@ def owner_session(root) -> dict[str, str]:
     pages = list((root / "sessions").glob("*-learn-*.md"))
     page = max(pages, key=lambda p: p.stat().st_mtime_ns).read_text(encoding="utf-8")
     assert "Two pointers" in page, page
-    return {"session page (owner studied private topics)": page,
-            "session close result": json.dumps(res, default=str, ensure_ascii=False)}
+    return {
+        "session page (owner studied private topics)": page,
+        "session close result": json.dumps(res, default=str, ensure_ascii=False),
+    }
 
 
 def everything(world, monkeypatch, capsys, caplog) -> dict[str, str]:
@@ -455,8 +657,7 @@ def everything(world, monkeypatch, capsys, caplog) -> dict[str, str]:
     out.update(cli_outputs(root, monkeypatch))
     out.update(file_outputs(root, opener))
     out.update(app_outputs(root))
-    out["app log"] = capsys.readouterr().err + "\n".join(
-        r.getMessage() for r in caplog.records)
+    out["app log"] = capsys.readouterr().err + "\n".join(r.getMessage() for r in caplog.records)
     return out
 
 
@@ -480,8 +681,7 @@ def test_no_canary_reaches_claude_or_the_cloud(outputs):
 
 
 def test_the_session_page_says_private_topics_were_left_out(outputs):
-    assert "2 private topics not listed." in outputs[
-        "session page (owner studied private topics)"]
+    assert "2 private topics not listed." in outputs["session page (owner studied private topics)"]
 
 
 def test_a_hidden_id_is_refused_like_an_unknown_one(outputs):
@@ -493,10 +693,15 @@ def test_a_hidden_id_is_refused_like_an_unknown_one(outputs):
 
 def test_a_skipped_site_is_stored_nowhere(world, home):
     root, _ = world
-    files = {p: p.read_bytes().lower() for base in (root, home / ".keepfold")
-             for p in base.rglob("*") if p.is_file()}
-    found = sorted({(str(p), m) for p, b in files.items() for m in RECORDS["skipped site"]
-                    if m.encode() in b})
+    files = {
+        p: p.read_bytes().lower()
+        for base in (root, home / ".keepfold")
+        for p in base.rglob("*")
+        if p.is_file()
+    }
+    found = sorted(
+        {(str(p), m) for p, b in files.items() for m in RECORDS["skipped site"] if m.encode() in b}
+    )
     assert not found, "\n".join(map(repr, found))
 
 
@@ -520,8 +725,9 @@ def test_the_local_model_still_reads_private_canaries(world, stream):
     assert "canary-7f3a-conc" in weak and "canary-7f3a-mist" in weak, weak
     s = stream("ollama", ["From your notes [1]."])
     settings = dict(chat.get_settings(), sources=dict(ask.SOURCES, private=True))
-    chat.reply(v, None, "car motor automobile", s.runner(), lambda e: None,
-               threading.Event(), settings)
+    chat.reply(
+        v, None, "car motor automobile", s.runner(), lambda e: None, threading.Event(), settings
+    )
     sent = json.dumps(s.bodies).lower()
     assert "canary-7f3a-note-body" in sent and "canary-7f3a-ppag" in sent, sent[-3000:]
 

@@ -20,15 +20,21 @@ from keepfold import memrec
 TOOL = "mem0"
 ADAPTER_VERSION = "1"
 _BLANK = object()  # a blank JSONL line
-_PROFILE = frozenset({"personal_details", "family", "professional_details", "milestones",
-                      "health"})
-_PREFERENCE = frozenset({"user_preferences", "food", "music", "sports", "travel", "hobbies",
-                         "fashion", "entertainment"})
+_PROFILE = frozenset({"personal_details", "family", "professional_details", "milestones", "health"})
+_PREFERENCE = frozenset(
+    {"user_preferences", "food", "music", "sports", "travel", "hobbies", "fashion", "entertainment"}
+)
 # Mem0 payload keys that never reach a record or its extra (derived or store specific)
-_DROP = frozenset({"hash", "text_lemmatized", "structured_attributes", "score", "embedding",
-                   "relations"})
-_SCOPE = (("user", "user_id"), ("agent", "agent_id"), ("session", "run_id"), ("org", "org_id"),
-          ("project", "project_id"))
+_DROP = frozenset(
+    {"hash", "text_lemmatized", "structured_attributes", "score", "embedding", "relations"}
+)
+_SCOPE = (
+    ("user", "user_id"),
+    ("agent", "agent_id"),
+    ("session", "run_id"),
+    ("org", "org_id"),
+    ("project", "project_id"),
+)
 
 
 class _Scan(NamedTuple):
@@ -90,15 +96,24 @@ def _history_index(top: Any) -> dict[str, list[Any]]:
     return out
 
 
-def _unit(m: dict[str, Any], pos: int, hist: dict[str, list[Any]], by_id: dict[str, Any],
-          sup: dict[str, str], rep: memrec.Report) -> list[tuple[int, Any]]:
+def _unit(
+    m: dict[str, Any],
+    pos: int,
+    hist: dict[str, list[Any]],
+    by_id: dict[str, Any],
+    sup: dict[str, str],
+    rep: memrec.Report,
+) -> list[tuple[int, Any]]:
     """The records of one memory: its UPDATE history rows (oldest first), then itself."""
     _count_forbidden(m, rep, skip_id=True)
     mid = _sid(m.get("id"))
     user, agent = _str(m.get("user_id")), _str(m.get("agent_id"))
     scope = {k: v for k, f in _SCOPE if (v := _str(m.get(f)))}
-    cats = [c.strip() for c in m["categories"] if isinstance(c, str) and c.strip()] \
-        if isinstance(m.get("categories"), list) else []
+    cats = (
+        [c.strip() for c in m["categories"] if isinstance(c, str) and c.strip()]
+        if isinstance(m.get("categories"), list)
+        else []
+    )
     tags = cats + ([f"app:{_str(m.get('app_id'))}"] if _str(m.get("app_id")) else [])
     kind, hint = "claim", _hint(cats[0]) if cats else None
     if m.get("memory_type") == "procedural_memory" or (agent and not user):
@@ -106,7 +121,8 @@ def _unit(m: dict[str, Any], pos: int, hist: dict[str, list[Any]], by_id: dict[s
     tier = "private" if any(c.lower() == "health" for c in cats) else "normal"
     rows = _rows(m, hist, mid)
     deleted = _deleted(m.get("is_deleted")) or any(
-        str(r.get("event")).strip().upper() == "DELETE" for r in rows)
+        str(r.get("event")).strip().upper() == "DELETE" for r in rows
+    )
     replaced = _sid(m.get("replaced_by"))
     replaced = "" if replaced == mid else replaced
     life = _str(m.get("lifecycle_state")).lower()
@@ -115,22 +131,39 @@ def _unit(m: dict[str, Any], pos: int, hist: dict[str, list[Any]], by_id: dict[s
     held = _str(m.get("role")).lower() == "assistant" or (bool(actor) and actor != user)
     status = "deleted" if deleted else "past" if past else "held" if held else "live"
 
-    base: dict[str, Any] = {"kind": kind, "source_tool": TOOL, "scope": scope, "tags": tags,
-                            "kind_hint": hint or "other", "origin": "ai", "tier_hint": tier}
+    base: dict[str, Any] = {
+        "kind": kind,
+        "source_tool": TOOL,
+        "scope": scope,
+        "tags": tags,
+        "kind_hint": hint or "other",
+        "origin": "ai",
+        "tier_hint": tier,
+    }
     if cats:
         base["category"] = cats[0]
     out: list[tuple[int, Any]] = []
-    updates = [(i, r) for i, r in enumerate(rows, 1)
-               if str(r.get("event")).strip().upper() == "UPDATE"
-               and isinstance(r.get("old_memory"), str) and r["old_memory"].strip()]
+    updates = [
+        (i, r)
+        for i, r in enumerate(rows, 1)
+        if str(r.get("event")).strip().upper() == "UPDATE"
+        and isinstance(r.get("old_memory"), str)
+        and r["old_memory"].strip()
+    ]
+
     def when(r: dict[str, Any]) -> Any:
         # real history rows keep the memory's own created_at; the change time is updated_at
         return r.get("updated_at") if r.get("updated_at") is not None else r.get("created_at")
 
     updates.sort(key=lambda ir: (when(ir[1]) if isinstance(when(ir[1]), str) else "", ir[0]))
     for i, r in updates:
-        rec = dict(base, source_id=f"{mid}@h{_sid(r.get('id')) or i}", text=r["old_memory"],
-                   status="past", note="mem0 history row")
+        rec = dict(
+            base,
+            source_id=f"{mid}@h{_sid(r.get('id')) or i}",
+            text=r["old_memory"],
+            status="past",
+            note="mem0 history row",
+        )
         if when(r) is not None:
             rec["valid_to"] = when(r)
         if mid:
@@ -164,7 +197,7 @@ def _unit(m: dict[str, Any], pos: int, hist: dict[str, list[Any]], by_id: dict[s
     if isinstance(m.get("updated_at"), str | int | float | bool):
         extra["updated_at"] = m["updated_at"]
     meta = m.get("metadata")
-    for k, v in (meta.items() if isinstance(meta, dict) else ()):
+    for k, v in meta.items() if isinstance(meta, dict) else ():
         name = k.strip() if isinstance(k, str) else ""
         if name.lower() in memrec.FORBIDDEN:
             rep.forbidden[name.lower()] += 1
@@ -189,7 +222,7 @@ def _scan(path: str | Path, rep: memrec.Report) -> _Scan:
     version, exported_at, hist = "oss", None, {}
     try:
         obj: Any = _decode(data)
-    except (ValueError, RecursionError):  # includes UnicodeDecodeError: not one JSON value
+    except ValueError, RecursionError:  # includes UnicodeDecodeError: not one JSON value
         return _Scan(version, None, _scan_lines(data, rep))
     mems: list[Any] | None = None
     if isinstance(obj, list):
@@ -198,8 +231,11 @@ def _scan(path: str | Path, rep: memrec.Report) -> _Scan:
         for key in ("results", "memories"):
             if isinstance(obj.get(key), list):
                 mems, version = obj[key], "platform"
-                exported_at = memrec._time(obj.get("exported_at")) if isinstance(
-                    obj.get("exported_at"), str) else None
+                exported_at = (
+                    memrec._time(obj.get("exported_at"))
+                    if isinstance(obj.get("exported_at"), str)
+                    else None
+                )
                 hist = _history_index(obj.get("history"))
                 break
         else:
@@ -246,7 +282,7 @@ def _scan_lines(data: bytes, rep: memrec.Report) -> list[tuple[int, Any]]:
             except UnicodeDecodeError:
                 parsed.append((n, "not utf-8"))
                 continue
-            except (ValueError, RecursionError):
+            except ValueError, RecursionError:
                 parsed.append((n, "bad json"))
                 continue
             parsed.append((n, m if isinstance(m, dict) else "not an object"))
@@ -282,6 +318,10 @@ def manifest(path: str | Path) -> dict[str, Any]:
     for rec in _from_items(scan.items, rep):
         counts[rec.kind] = counts.get(rec.kind, 0) + 1
         counts["history_rows"] += rec.note == "mem0 history row"
-    return memrec.Manifest(source_tool=TOOL, tool_version=scan.version,
-                           exported_at=scan.exported_at, adapter_version=ADAPTER_VERSION,
-                           counts=counts).to_dict()
+    return memrec.Manifest(
+        source_tool=TOOL,
+        tool_version=scan.version,
+        exported_at=scan.exported_at,
+        adapter_version=ADAPTER_VERSION,
+        counts=counts,
+    ).to_dict()

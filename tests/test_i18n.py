@@ -1,4 +1,5 @@
 """keepfold.i18n: the core, the language files and the completeness rules (G19 plan §6.4)."""
+
 from __future__ import annotations
 
 import ast
@@ -14,17 +15,38 @@ from keepfold import i18n
 
 SRC = Path(i18n.__file__).parent
 REAL = i18n.DIR
-META_FIELDS = {"code", "name", "english", "locale", "dir", "script", "status", "coverage",
-               "plural_one", "reviewed"}
+META_FIELDS = {
+    "code",
+    "name",
+    "english",
+    "locale",
+    "dir",
+    "script",
+    "status",
+    "coverage",
+    "plural_one",
+    "reviewed",
+}
 BRACES = re.compile(r"\{([A-Za-z]+)\}")
 
 
 def put(d: Path, code: str, entries: dict | None = None, **meta) -> None:
-    m = {"code": code, "name": code, "english": code, "locale": f"{code}-XX", "dir": "ltr",
-         "script": "latin", "status": "machine draft", "coverage": "full", "plural_one": [1],
-         "reviewed": [], **meta}
-    (d / f"{code}.json").write_text(json.dumps({"@meta": m, **(entries or {})},
-                                               ensure_ascii=False), encoding="utf-8")
+    m = {
+        "code": code,
+        "name": code,
+        "english": code,
+        "locale": f"{code}-XX",
+        "dir": "ltr",
+        "script": "latin",
+        "status": "machine draft",
+        "coverage": "full",
+        "plural_one": [1],
+        "reviewed": [],
+        **meta,
+    }
+    (d / f"{code}.json").write_text(
+        json.dumps({"@meta": m, **(entries or {})}, ensure_ascii=False), encoding="utf-8"
+    )
 
 
 @pytest.fixture
@@ -36,6 +58,7 @@ def lang_dir(tmp_path, monkeypatch):
 
 
 # ---- the real files: §6.4 rules ----
+
 
 def real_langs() -> list[str]:
     return sorted(p.stem for p in REAL.glob("*.json") if p.stem not in i18n.NOT_LANGUAGES)
@@ -60,10 +83,11 @@ def python_keys() -> set[str]:
         if path == Path(i18n.__file__):
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        if not any((isinstance(n, ast.ImportFrom) and (n.module or "").endswith("i18n"))
-                   or (isinstance(n, ast.Import)
-                       and any(a.name.endswith("i18n") for a in n.names))
-                   for n in ast.walk(tree)):
+        if not any(
+            (isinstance(n, ast.ImportFrom) and (n.module or "").endswith("i18n"))
+            or (isinstance(n, ast.Import) and any(a.name.endswith("i18n") for a in n.names))
+            for n in ast.walk(tree)
+        ):
             continue
         # module-level NAME = "text" or NAME = {k: "text"}, for t(NAME) and t(NAME[k])
         consts: dict[str, str | list[str]] = {}
@@ -73,22 +97,31 @@ def python_keys() -> set[str]:
             v = n.value
             if isinstance(v, ast.Constant) and isinstance(v.value, str):
                 consts[n.targets[0].id] = v.value
-            elif isinstance(v, ast.Dict) and v.values and all(
-                    isinstance(x, ast.Constant) and isinstance(x.value, str) for x in v.values):
+            elif (
+                isinstance(v, ast.Dict)
+                and v.values
+                and all(isinstance(x, ast.Constant) and isinstance(x.value, str) for x in v.values)
+            ):
                 consts[n.targets[0].id] = [x.value for x in v.values]
         for n in ast.walk(tree):
             if not isinstance(n, ast.Call):
                 continue
             f = n.func
-            name = (f.id if isinstance(f, ast.Name)
-                    else f.attr if isinstance(f, ast.Attribute) else "")
-            lits = [a.value for a in n.args
-                    if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+            name = (
+                f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else ""
+            )
+            lits = [
+                a.value for a in n.args if isinstance(a, ast.Constant) and isinstance(a.value, str)
+            ]
             a0 = n.args[0] if n.args else None
             if name == "t" and isinstance(a0, ast.Name) and isinstance(consts.get(a0.id), str):
                 out.add(consts[a0.id])
-            elif (name == "t" and isinstance(a0, ast.Subscript) and isinstance(a0.value, ast.Name)
-                  and isinstance(consts.get(a0.value.id), list)):
+            elif (
+                name == "t"
+                and isinstance(a0, ast.Subscript)
+                and isinstance(a0.value, ast.Name)
+                and isinstance(consts.get(a0.value.id), list)
+            ):
                 out.update(consts[a0.value.id])
             elif name == "t" and n.args and lits[:1]:
                 out.add(lits[0])
@@ -122,11 +155,16 @@ def check_table(code: str, table: dict, known: set[str], gloss: list[dict]) -> l
         return [f"1: @meta fields {sorted(set(meta) ^ META_FIELDS)}"]
     if meta["code"] != code:
         bad.append("1: code")
-    if (not re.fullmatch(r"[a-z]{2,3}-[A-Z]{2}", meta["locale"])
-            or meta["dir"] not in ("ltr", "rtl")):
+    if not re.fullmatch(r"[a-z]{2,3}-[A-Z]{2}", meta["locale"]) or meta["dir"] not in (
+        "ltr",
+        "rtl",
+    ):
         bad.append("1: locale or dir")
     if meta["coverage"] not in ("partial", "full") or meta["status"] not in (
-            "machine draft", "partly reviewed", "reviewed"):
+        "machine draft",
+        "partly reviewed",
+        "reviewed",
+    ):
         bad.append("1: coverage or status")
     po = meta["plural_one"]
     if not (isinstance(po, list) and all(isinstance(x, int) for x in po)):
@@ -160,8 +198,9 @@ def check_table(code: str, table: dict, known: set[str], gloss: list[dict]) -> l
             if any(s.count(m) > plain.count(m) for m in ("<", "](", "http")):
                 bad.append(f"6: markup {k!r}")
             # placeholders first: "\W" alone would strip the braces and leave the names
-            rest = re.sub(r"\{\w+\}|\d+|" + "|".join(re.escape(w) for w in keep_words) + r"|\W|\|",
-                          "", plain)
+            rest = re.sub(
+                r"\{\w+\}|\d+|" + "|".join(re.escape(w) for w in keep_words) + r"|\W|\|", "", plain
+            )
             if s == plain and rest:
                 bad.append(f"7: untranslated {k!r}")
         text = " ".join(strings)
@@ -169,8 +208,11 @@ def check_table(code: str, table: dict, known: set[str], gloss: list[dict]) -> l
             if g.get("keep") or code not in g:
                 continue
             en = BRACES.sub("", k.split("::", 1)[-1])  # "{topic}" is a value, not the word
-            hit = (en.lower() == g["en"].lower() if g.get("whole")
-                   else re.search(rf"\b{re.escape(g['en'])}\b", en, 0 if g.get("case") else re.I))
+            hit = (
+                en.lower() == g["en"].lower()
+                if g.get("whole")
+                else re.search(rf"\b{re.escape(g['en'])}\b", en, 0 if g.get("case") else re.I)
+            )
             if hit and g[code] not in text and stem(g[code]) not in text:
                 bad.append(f"8: glossary {g['en']!r} in {k!r}")
     return bad
@@ -204,9 +246,12 @@ def test_glossary_rows():
 def test_rules_catch_bad_tables():
     known = {"Save {n} | Saves {n}", "Open {name}", "Hello"}
     g = [{"en": "Hello", "hi": "नमस्ते", "keep": False}, {"en": "Keepfold", "keep": True}]
-    ok = {"@meta": {**load("hi")["@meta"], "coverage": "full"},
-          "Save {n} | Saves {n}": {"one": "{n} सहेजें", "other": "{n} सहेजें"},
-          "Open {name}": "{name} खोलें", "Hello": "नमस्ते"}
+    ok = {
+        "@meta": {**load("hi")["@meta"], "coverage": "full"},
+        "Save {n} | Saves {n}": {"one": "{n} सहेजें", "other": "{n} सहेजें"},
+        "Open {name}": "{name} खोलें",
+        "Hello": "नमस्ते",
+    }
     assert check_table("hi", ok, known, g) == []
 
     def bad(**edit):
@@ -231,21 +276,31 @@ def test_rules_catch_bad_tables():
     t = json.loads(json.dumps(ok))
     del t["@meta"]["dir"]
     assert check_table("hi", t, known, g)[0].startswith("1")
-    zh = {"@meta": {**ok["@meta"], "code": "zh", "plural_one": []},
-          "Save {n} | Saves {n}": {"one": "{n}", "other": "{n} 保存"}}
+    zh = {
+        "@meta": {**ok["@meta"], "code": "zh", "plural_one": []},
+        "Save {n} | Saves {n}": {"one": "{n}", "other": "{n} 保存"},
+    }
     assert any(p.startswith("5") for p in check_table("zh", zh, known, g))
 
 
 def test_python_key_scan_reads_literals(tmp_path, monkeypatch):
     mod = tmp_path / "m.py"
-    mod.write_text("from keepfold.i18n import t, tn, tc\n"
-                   "t('Quit'); tc('button', 'Open'); tn(n, '{n} page', '{n} pages')\n"
-                   "t(var)\n"
-                   "SAVES = ('Recent ' 'saves')\nFIX = {'a': 'Setup → Notes folder.'}\n"
-                   "t(SAVES); t(FIX[k])\n", encoding="utf-8")
+    mod.write_text(
+        "from keepfold.i18n import t, tn, tc\n"
+        "t('Quit'); tc('button', 'Open'); tn(n, '{n} page', '{n} pages')\n"
+        "t(var)\n"
+        "SAVES = ('Recent ' 'saves')\nFIX = {'a': 'Setup → Notes folder.'}\n"
+        "t(SAVES); t(FIX[k])\n",
+        encoding="utf-8",
+    )
     monkeypatch.setitem(python_keys.__globals__, "SRC", tmp_path)
-    assert python_keys() == {"Quit", "button::Open", "{n} page | {n} pages", "Recent saves",
-                             "Setup → Notes folder."}
+    assert python_keys() == {
+        "Quit",
+        "button::Open",
+        "{n} page | {n} pages",
+        "Recent saves",
+        "Setup → Notes folder.",
+    }
 
 
 def test_plural_one_agrees_with_intl():
@@ -257,21 +312,30 @@ def test_plural_one_agrees_with_intl():
         pytest.skip("node 22+ needed")
     for code in real_langs():
         m = load(code)["@meta"]
-        js = ("const r=new Intl.PluralRules(process.argv[1]);"
-              "console.log(JSON.stringify([...Array(201).keys()].filter(n=>r.select(n)==='one')))")
-        out = subprocess.run([node, "-e", js, m["locale"]], capture_output=True, text=True,
-                             check=True).stdout
+        js = (
+            "const r=new Intl.PluralRules(process.argv[1]);"
+            "console.log(JSON.stringify([...Array(201).keys()].filter(n=>r.select(n)==='one')))"
+        )
+        out = subprocess.run(
+            [node, "-e", js, m["locale"]], capture_output=True, text=True, check=True
+        ).stdout
         assert json.loads(out) == [n for n in range(201) if n in m["plural_one"]], code
 
 
 # ---- the core ----
+
 
 def test_t_tn_tc_english_fallback(lang_dir):
     put(lang_dir, "en", coverage="full")
     assert i18n.t("Quit") == "Quit"
     assert i18n.t("{n} left", n=3) == "3 left"
     assert i18n.t("a {{b}} {x}") == "a {b} {x}"  # unknown placeholder survives, braces unescape
-    assert i18n.t("bad {", ) == "bad {"
+    assert (
+        i18n.t(
+            "bad {",
+        )
+        == "bad {"
+    )
     assert i18n.tc("button", "Open") == "Open"
     assert i18n.tn(1, "{n} page", "{n} pages") == "1 page"
     assert i18n.tn(0, "{n} page", "{n} pages") == "0 pages"
@@ -279,9 +343,17 @@ def test_t_tn_tc_english_fallback(lang_dir):
 
 
 def test_translation_lookup_and_plurals(lang_dir, monkeypatch):
-    put(lang_dir, "hi", {
-        "Quit": "बाहर", "Open {name}": "{name} खोलें", "button::Open": "खोलें",
-        "{n} page | {n} pages": {"one": "{n} पेज (एक)", "other": "{n} पेज"}}, plural_one=[0, 1])
+    put(
+        lang_dir,
+        "hi",
+        {
+            "Quit": "बाहर",
+            "Open {name}": "{name} खोलें",
+            "button::Open": "खोलें",
+            "{n} page | {n} pages": {"one": "{n} पेज (एक)", "other": "{n} पेज"},
+        },
+        plural_one=[0, 1],
+    )
     monkeypatch.setenv("KEEPFOLD_LANG", "hi")
     assert i18n.t("Quit") == "बाहर"
     assert i18n.t("Open {name}", name="x") == "x खोलें"
@@ -317,6 +389,7 @@ def test_languages_lists_files_minus_keys_and_glossary(lang_dir, monkeypatch):
 
 # ---- resolution order ----
 
+
 def test_resolution_order(lang_dir, monkeypatch):
     put(lang_dir, "en", coverage="full")
     put(lang_dir, "hi", coverage="full")
@@ -340,12 +413,14 @@ def test_resolution_order(lang_dir, monkeypatch):
 
 def test_current_reads_the_config_by_default(lang_dir, monkeypatch):
     from keepfold import taint
+
     put(lang_dir, "hi", coverage="full")
     monkeypatch.setattr(taint, "config", lambda: {"app": {"language": "hi"}})
     assert i18n.current() == "hi"
 
 
 # ---- OS detection ----
+
 
 def test_detect_windows(lang_dir, monkeypatch):
     put(lang_dir, "hi", coverage="full")
@@ -390,14 +465,24 @@ def test_detect_linux_env_order(lang_dir):
 
 # ---- page_table ----
 
-KEYS = {"Home": {"where": ["dash"], "files": ["a.tsx"], "plural": False},
-        "Settings": {"where": ["app", "capture"], "files": [], "plural": False},
-        "{n} page | {n} pages": {"where": ["app", "dash"], "files": [], "plural": True}}
+KEYS = {
+    "Home": {"where": ["dash"], "files": ["a.tsx"], "plural": False},
+    "Settings": {"where": ["app", "capture"], "files": [], "plural": False},
+    "{n} page | {n} pages": {"where": ["app", "dash"], "files": [], "plural": True},
+}
 
 
 def test_page_table_filters_by_page(lang_dir):
-    put(lang_dir, "hi", {"Home": "होम", "Settings": "सेटिंग", "Gone": "x",
-                         "{n} page | {n} pages": {"one": "{n} पेज", "other": "{n} पेज"}})
+    put(
+        lang_dir,
+        "hi",
+        {
+            "Home": "होम",
+            "Settings": "सेटिंग",
+            "Gone": "x",
+            "{n} page | {n} pages": {"one": "{n} पेज", "other": "{n} पेज"},
+        },
+    )
     (lang_dir / "keys.json").write_text(json.dumps(KEYS), encoding="utf-8")
     dash = json.loads(i18n.page_table("hi", "dash"))
     assert set(dash) == {"@meta", "Home", "{n} page | {n} pages"}
@@ -425,6 +510,7 @@ def test_page_table_cannot_end_the_script_element(lang_dir):
 
 # ---- pseudo language ----
 
+
 def test_pseudo_off_by_default(lang_dir, monkeypatch):
     monkeypatch.setenv("KEEPFOLD_LANG", "qps")
     assert i18n.t("Quit") == "Quit"
@@ -447,8 +533,9 @@ def test_pseudo_text(lang_dir, monkeypatch):
 
 def test_pseudo_page_table(lang_dir, monkeypatch):
     monkeypatch.setenv("KEEPFOLD_PSEUDO", "1")
-    (lang_dir / "keys.json").write_text(json.dumps({**KEYS, "button::Open": {"where": ["dash"]}}),
-                                        encoding="utf-8")
+    (lang_dir / "keys.json").write_text(
+        json.dumps({**KEYS, "button::Open": {"where": ["dash"]}}), encoding="utf-8"
+    )
     t = json.loads(i18n.page_table("qps", "dash"))
     assert t["@meta"]["code"] == "qps"
     assert t["Home"].startswith("[") and t["button::Open"].startswith("[")

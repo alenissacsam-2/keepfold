@@ -34,6 +34,7 @@ DIMS = {"fast": 4, "meaning": 6}  # unlike dims: a mixed-up store would not line
 
 class Model:
     """A fake fastembed model of one preset: FakeEmbed's axes, padded to the preset's dims."""
+
     loads: list = []  # (preset, download) per load
     seen: list = []  # (preset, text) per embedded text
 
@@ -53,10 +54,14 @@ def fake_models(monkeypatch):
     monkeypatch.setattr(Model, "loads", [])
     monkeypatch.setattr(Model, "seen", [])
     monkeypatch.setattr(semantic, "_OTHER", {})
-    monkeypatch.setattr(semantic, "_load_model", lambda preset, download=False, threads=None:
-                        Model(preset, download))
-    monkeypatch.setattr(semantic, "_text_embedding", lambda download=False, threads=None:
-                        Model("fast", download))
+    monkeypatch.setattr(
+        semantic,
+        "_load_model",
+        lambda preset, download=False, threads=None: Model(preset, download),
+    )
+    monkeypatch.setattr(
+        semantic, "_text_embedding", lambda download=False, threads=None: Model("fast", download)
+    )
     monkeypatch.setattr(semantic, "load_embedder", REAL_LOAD)
     monkeypatch.setattr(semantic, "prefetch", lambda preset: None)  # G11: no network, no files
     monkeypatch.setattr(semantic, "verify", lambda preset: None)
@@ -75,8 +80,12 @@ def root(tmp_path, home):
     r = tmp_path / "vault"
     shutil.copytree(FIXTURE, r)
     for day in ("2026-01-05", "2026-11-25", "2025-06-01"):
-        note(r, f"notes/day-{day}.md", f"title: Day {day}\ndate: {day}\n",
-             f"# Day {day}\n\nA car motor note.")
+        note(
+            r,
+            f"notes/day-{day}.md",
+            f"title: Day {day}\ndate: {day}\n",
+            f"# Day {day}\n\nA car motor note.",
+        )
     taint.write_config({"vault": str(r)})
     return r
 
@@ -92,6 +101,7 @@ def choose(preset):
 
 # ---- the table and the choice ------------------------------------------------------------------
 
+
 def test_presets_name_their_model_size_ram_languages_and_licence():
     assert semantic.DEFAULT == "fast" and set(semantic.PRESETS) == {"fast", "meaning"}
     fast, meaning = semantic.PRESETS["fast"], semantic.PRESETS["meaning"]
@@ -105,9 +115,17 @@ def test_presets_name_their_model_size_ram_languages_and_licence():
     assert (fast["licence"], meaning["licence"]) == ("MIT", "Apache 2.0")
 
 
-@pytest.mark.parametrize("value, want", [(None, "fast"), ("fast", "fast"),
-                                         ("meaning", "meaning"), ("best", "fast"), (3, "fast"),
-                                         (["meaning"], "fast")])
+@pytest.mark.parametrize(
+    "value, want",
+    [
+        (None, "fast"),
+        ("fast", "fast"),
+        ("meaning", "meaning"),
+        ("best", "fast"),
+        (3, "fast"),
+        (["meaning"], "fast"),
+    ],
+)
 def test_the_choice_is_search_model_and_anything_else_is_fast(value, want):
     if value is not None:
         taint.write_config({"search_model": value})
@@ -121,12 +139,15 @@ def test_doctor_knows_the_config_key():
 
 # ---- stores: one per model, never mixed --------------------------------------------------------
 
+
 def test_the_fast_stores_keep_their_names_and_another_model_gets_its_own():
     for rel in (semantic.CACHE, browse_vectors.CACHE, items.CACHE):
         assert semantic.store_rel(rel) == semantic.store_rel(rel, semantic.MODEL) == rel
     assert semantic.store_rel(semantic.CACHE, MEANING) == GEMMA_DB
-    assert semantic.store_rel(items.CACHE, MEANING) == \
-        ".keepfold/browse/vectors-items-embeddinggemma-2.db"
+    assert (
+        semantic.store_rel(items.CACHE, MEANING)
+        == ".keepfold/browse/vectors-items-embeddinggemma-2.db"
+    )
 
 
 def rows(root, model=semantic.MODEL):
@@ -154,6 +175,7 @@ def test_each_model_writes_its_own_store_and_never_the_others(root):
 def test_a_wrapper_without_its_model_is_told_by_its_dims():
     def wrapped(texts):
         return texts
+
     assert semantic.model_of(wrapped, 768) == MEANING
     assert semantic.model_of(wrapped, 384) == semantic.model_of(wrapped, 4) == semantic.MODEL
 
@@ -170,6 +192,7 @@ def test_a_settings_change_drops_the_complete_mark(tmp_path):
 
 
 # ---- the active model ---------------------------------------------------------------------------
+
 
 def test_the_chosen_model_serves_only_once_downloaded_and_built(root, fake_models):
     v, _ = vault_index(root)
@@ -213,8 +236,7 @@ def test_queries_embed_with_the_active_model_and_its_prefixes(root, fake_models)
     assert held[2][3].shape[1] == DIMS["meaning"]
 
 
-def test_the_build_goes_newest_first_saves_each_batch_and_resumes(root, fake_models,
-                                                                  monkeypatch):
+def test_the_build_goes_newest_first_saves_each_batch_and_resumes(root, fake_models, monkeypatch):
     old = 1_577_836_800  # 2020-01-01: the undated pages' files, older than every dated note
     for p in root.rglob("*.md"):
         os.utime(p, (old, old))
@@ -229,6 +251,7 @@ def test_the_build_goes_newest_first_saves_each_batch_and_resumes(root, fake_mod
             if len(calls) == stop[0]:
                 raise KeyboardInterrupt  # the PC shuts down mid-build
         return real(embed, texts)
+
     monkeypatch.setattr(semantic, "_embed", stop_at_the_fourth)
     with pytest.raises(KeyboardInterrupt):
         semantic.build(v, "meaning")
@@ -266,6 +289,7 @@ def test_progress_counts_the_chosen_models_build(root, fake_models):
 
 # ---- the fast paths stay as they were -----------------------------------------------------------
 
+
 def test_fast_readiness_is_as_before_and_another_models_files_do_not_count():
     d = semantic.models_dir()
     d.mkdir(parents=True)
@@ -287,6 +311,7 @@ def test_a_fake_embedder_is_returned_as_it_is(monkeypatch):
 
 
 # ---- the commands -------------------------------------------------------------------------------
+
 
 def test_model_use_writes_the_choice_and_warns_under_8_gb(root, fake_models, monkeypatch):
     from keepfold.app import wizard
@@ -331,6 +356,7 @@ def test_model_download_of_meaning_names_its_licence_first(root, fake_models, mo
     import sys
 
     from keepfold import _proc
+
     monkeypatch.setattr(_proc.urllib.request, "getproxies", lambda: {})
     monkeypatch.setitem(sys.modules, "truststore", None)
     monkeypatch.setenv("HF_HUB_DISABLE_TELEMETRY", "1")  # the download sets it: restored after
@@ -400,6 +426,7 @@ def test_a_served_vault_uses_its_own_complete_model_not_the_configs(root, tmp_pa
 
 # ---- the app's Setup card (SEARCH4d) -----------------------------------------------------------
 
+
 class CliProc:
     """What the app's job starts (`keepfold model download --preset P --vault V`), run here with
     the fake models; Cancel (`terminate`) stops it where `hold` waits."""
@@ -412,11 +439,13 @@ class CliProc:
         if self.rc is not None:
             return b""
         from keepfold import cli
+
         a, said = self.args, io.StringIO()
         with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
             try:
-                cli.model_download(vault=Path(a[a.index("--vault") + 1]),
-                                   preset=a[a.index("--preset") + 1])
+                cli.model_download(
+                    vault=Path(a[a.index("--vault") + 1]), preset=a[a.index("--preset") + 1]
+                )
                 self.rc = 0
             except Exception:  # noqa: BLE001  (typer.Exit, or stopped by `terminate`)
                 self.rc = 1
@@ -447,8 +476,9 @@ def app_job(root, fake_models, monkeypatch):
     monkeypatch.setitem(sys.modules, "truststore", None)
     monkeypatch.setenv("HF_HUB_DISABLE_TELEMETRY", "1")
     procs = []
-    monkeypatch.setattr(actions, "_popen", lambda args, **k: (procs.append(CliProc(args)),
-                                                               procs[-1])[1])
+    monkeypatch.setattr(
+        actions, "_popen", lambda args, **k: (procs.append(CliProc(args)), procs[-1])[1]
+    )
     (root / ".keepfold").mkdir(exist_ok=True)
     a = server.App(root)
     a.procs = procs
@@ -473,6 +503,7 @@ def hold(monkeypatch, app_job):
             if app_job.procs and app_job.procs[-1].stopped.is_set():
                 raise RuntimeError("stopped")
         return real(v, p, say)
+
     monkeypatch.setattr(semantic, "build", build)
     return go
 
@@ -488,7 +519,8 @@ def test_setup_card_shows_both_models_their_sizes_and_the_one_in_use(app_job, mo
     e = card(app_job)
     assert [(p["id"], p["name"], p["size"], p["ram"]) for p in e["presets"]] == [
         ("fast", "Fast", "about 65 MB", "about 0.5 GB"),
-        ("meaning", "Best for meaning", "about 200 MB", "about 2 GB")]
+        ("meaning", "Best for meaning", "about 200 MB", "about 2 GB"),
+    ]
     assert e["presets"][1]["licence_url"] == semantic.PRESETS["meaning"]["licence_url"]
     assert (e["in_use"], e["line"], e["busy"], e["ram_gb"]) == (None, None, False, 4.0)
     downloaded("fast")
@@ -509,15 +541,19 @@ def test_use_this_model_writes_the_choice_downloads_builds_then_switches(app_job
     n = len(semantic._pages(vault_index(app_job.root)[1]))
     e = card(app_job)
     assert e["busy"] and e["in_use"] == "fast" and semantic.active(app_job.root) == "fast"
-    assert e["line"] == (f"Building its index: 0 of {n} pages. Search keeps using Fast until it "
-                         "is done.")
+    assert e["line"] == (
+        f"Building its index: 0 of {n} pages. Search keeps using Fast until it is done."
+    )
     go.set()
     until(lambda: not app_job.jobs.cur.running)
     assert app_job.jobs.cur.result["ok"], app_job.jobs.cur.view()
     assert semantic.active(app_job.root) == "meaning"
     e = card(app_job)
-    assert (e["line"], e["in_use"], e["busy"]) == ("Ready. Search now uses Best for meaning.",
-                                                  "meaning", False)
+    assert (e["line"], e["in_use"], e["busy"]) == (
+        "Ready. Search now uses Best for meaning.",
+        "meaning",
+        False,
+    )
 
 
 def test_cancel_leaves_search_on_its_model_and_the_card_on_the_choices(app_job, monkeypatch):
@@ -538,6 +574,7 @@ def test_a_failed_download_says_why_and_offers_try_again(app_job, monkeypatch):
 
     def fail(preset, download=False):
         raise ConnectionError("[Errno 11001] getaddrinfo failed")
+
     monkeypatch.setattr(semantic, "embedder_for", fail)
     app_job.setup_embed({"preset": "meaning"})
     until(lambda: not app_job.jobs.cur.running)

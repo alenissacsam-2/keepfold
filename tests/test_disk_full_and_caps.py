@@ -39,8 +39,9 @@ def big(n):
 
 
 def put(ev, payload, key=None):
-    return ev.append(session="cli", kind="log", source="self", now=NOON, key=key,
-                     fields={"payload": payload})
+    return ev.append(
+        session="cli", kind="log", source="self", now=NOON, key=key, fields={"payload": payload}
+    )
 
 
 class HalfWriter:
@@ -68,8 +69,9 @@ def test_full_disk_during_event_append_leaves_no_torn_line(ev, monkeypatch):
     (path,) = list((ev.vault.root / "events").rglob("*.jsonl"))
     before = path.read_bytes()
     real = open
-    monkeypatch.setattr(events, "open", lambda p, m, **kw: HalfWriter(real(p, m, **kw)),
-                        raising=False)
+    monkeypatch.setattr(
+        events, "open", lambda p, m, **kw: HalfWriter(real(p, m, **kw)), raising=False
+    )
     with pytest.raises(VaultError) as e:
         put(ev, {"n": 2})
     assert e.value.code == "disk_full" and "nothing was changed" in str(e.value).lower()
@@ -116,8 +118,9 @@ def test_mcp_returns_disk_full_with_next(root, monkeypatch):
     async def body(call):
         await call("keepfold_start", {"mode": "log"})
         monkeypatch.setattr("keepfold.atomic.os.fsync", boom)
-        out = await call("keepfold_add", {"kind": "note", "title": "Graph search",
-                                          "fields": {"summary": "x"}})
+        out = await call(
+            "keepfold_add", {"kind": "note", "title": "Graph search", "fields": {"summary": "x"}}
+        )
         monkeypatch.undo()
         assert out["error"] == "disk_full" and out["next"] == ERROR_NEXT["disk_full"], out
         assert not list(root.rglob(".*.tmp"))
@@ -161,8 +164,9 @@ def test_imports_are_stored_whole_and_tools_are_capped(tmp_path):
     shutil.copytree(FIXTURE, root)
     v = Vault(root)
     body = "é" * MAX_PAGE_BYTES  # 2 MB of UTF-8
-    v.create_note("resource", "huge", {"title": "Huge", "kind": "resource"},
-                  "## Log\n" + body, cap=False)
+    v.create_note(
+        "resource", "huge", {"title": "Huge", "kind": "resource"}, "## Log\n" + body, cap=False
+    )
     path = v.path_for("resource", "huge")
     assert path.stat().st_size > MAX_PAGE_BYTES
     # a month page over 1 MB still appends for an importer, and an agent's append is refused
@@ -179,6 +183,7 @@ def test_chat_import_and_sources_pass_cap_false(monkeypatch):
     import inspect
 
     from keepfold import chat_import, memwrite, sources
+
     for mod in (chat_import, sources, memwrite):
         text = inspect.getsource(mod)
         assert "cap=False" in text and "cut=True" not in text
@@ -186,8 +191,10 @@ def test_chat_import_and_sources_pass_cap_false(monkeypatch):
 
 def test_keepfold_add_over_the_cap_is_invalid_argument(root):
     async def body(call):
-        out = await call("keepfold_add", {"kind": "resource", "title": "Huge",
-                                          "raw_text": "a" * (MAX_PAGE_BYTES + 10)})
+        out = await call(
+            "keepfold_add",
+            {"kind": "resource", "title": "Huge", "raw_text": "a" * (MAX_PAGE_BYTES + 10)},
+        )
         assert out["error"] == "invalid_argument"
         assert "split it into several pages" in out["message"]
 
@@ -195,12 +202,19 @@ def test_keepfold_add_over_the_cap_is_invalid_argument(root):
 
 
 def test_keepfold_patch_growing_a_page_past_the_cap_is_refused(root):
-    Vault(root).create_note("note", "bigpage", {"title": "Big page", "kind": "note"},
-                            "## Notes\n" + "b" * MAX_PAGE_BYTES, cap=False)
+    Vault(root).create_note(
+        "note",
+        "bigpage",
+        {"title": "Big page", "kind": "note"},
+        "## Notes\n" + "b" * MAX_PAGE_BYTES,
+        cap=False,
+    )
 
     async def body(call):
-        out = await call("keepfold_patch", {"id": "bigpage", "op": "append_to_section",
-                                            "target": "Notes", "text": "- one more"})
+        out = await call(
+            "keepfold_patch",
+            {"id": "bigpage", "op": "append_to_section", "target": "Notes", "text": "- one more"},
+        )
         assert out["error"] == "invalid_argument"
         assert "split it into several pages" in out["message"]
 

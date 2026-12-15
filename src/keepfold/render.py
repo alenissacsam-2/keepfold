@@ -34,7 +34,7 @@ MODE_HINT = {
     "project": "Name the project to work on; Keepfold loads its notes.",
     "save": "Keepfold files what is worth keeping from this conversation.",
     "history": "Pick past chats to save (ones already saved are marked), or distil imported "
-               "chats a bundle at a time (/keepfold harvest).",
+    "chats a bundle at a time (/keepfold harvest).",
 }
 PLAN_LINES, COMING_UP, MISTAKES_SHOWN, MOVED_SHOWN, NEXT_SHOWN = 8, 3, 3, 6, 3
 CHANGED_SHOWN = 15
@@ -103,8 +103,11 @@ def _assessment(a: Mapping) -> str:
 
 def _pending(assessments: list[dict]) -> list[dict]:
     """Pending, non-private assessments: a private one's company and date never reach Claude."""
-    return [a for a in assessments
-            if (a.get("outcome") or "pending") == "pending" and not a.get("private")]
+    return [
+        a
+        for a in assessments
+        if (a.get("outcome") or "pending") == "pending" and not a.get("private")
+    ]
 
 
 def _deadline(d: Mapping) -> str:
@@ -116,17 +119,18 @@ def _deadline(d: Mapping) -> str:
 def _coming(assessments: list[dict], deadlines: list[dict], today: str) -> list[str]:
     """Coming up: pending assessments dated `today` or later and plan deadlines, by date.
     Undated and past ones are unsettled (_unsettled), never "coming"."""
-    rows = [(day.isoformat(), _assessment(a)) for a in _pending(assessments)
-            if (day := _day(a.get("date") or "")) and day.isoformat() >= today[:10]] + [
-        (d["date"], _deadline(d)) for d in deadlines]
+    rows = [
+        (day.isoformat(), _assessment(a))
+        for a in _pending(assessments)
+        if (day := _day(a.get("date") or "")) and day.isoformat() >= today[:10]
+    ] + [(d["date"], _deadline(d)) for d in deadlines]
     return [text for _, text in sorted(rows, key=lambda r: r[0])]
 
 
 def _unsettled(assessments: list[dict], today: str, overdue: list[dict]) -> list[str]:
     """`[[id]] (why)` per planner.unsettled row: tests that need a date or a result, and plans
     past their deadline (planner.overdue_plans)."""
-    return [f"[[{esc(r['id'])}]] ({r['why']})"
-            for r in unsettled(assessments, today[:10], overdue)]
+    return [f"[[{esc(r['id'])}]] ({r['why']})" for r in unsettled(assessments, today[:10], overdue)]
 
 
 def _eligible(e: Mapping | None) -> str:
@@ -139,8 +143,14 @@ def _eligible(e: Mapping | None) -> str:
 
 def _applications(apps: list[dict]) -> list[str]:
     """`[[id]] · stage · eligibility` per planner.applications row (the placement pipeline)."""
-    return [" · ".join(filter(None, (f"[[{esc(r['id'])}]]", esc(r["stage_word"]),
-                                     _eligible(r.get("eligibility"))))) for r in apps]
+    return [
+        " · ".join(
+            filter(
+                None, (f"[[{esc(r['id'])}]]", esc(r["stage_word"]), _eligible(r.get("eligibility")))
+            )
+        )
+        for r in apps
+    ]
 
 
 def _next_stage(apps: list[dict]) -> list[str]:
@@ -163,13 +173,28 @@ def _when(days: int) -> str:
     return "today" if days == 0 else "tomorrow" if days == 1 else f"in {days} days"
 
 
-def home_card(*, domains: list[tuple], due: list[str], open_mistakes: int,
-              projects: list[str] = (), loops: list[str] = (), ideas: list[str] = (),
-              coming_up: Mapping | None = None, solid: list[str] = (), back: list[str] = (),
-              resolved: int = 0, unconfirmed: int = 0, revisit: list[str] = (),
-              edits: list[Mapping] = (), unlearned: int = 0,
-              undated: list[str] = (), studies: bool = True, overdue: list[str] = (),
-              late_loops: int = 0, next_stage: list[str] = ()) -> str:
+def home_card(
+    *,
+    domains: list[tuple],
+    due: list[str],
+    open_mistakes: int,
+    projects: list[str] = (),
+    loops: list[str] = (),
+    ideas: list[str] = (),
+    coming_up: Mapping | None = None,
+    solid: list[str] = (),
+    back: list[str] = (),
+    resolved: int = 0,
+    unconfirmed: int = 0,
+    revisit: list[str] = (),
+    edits: list[Mapping] = (),
+    unlearned: int = 0,
+    undated: list[str] = (),
+    studies: bool = True,
+    overdue: list[str] = (),
+    late_loops: int = 0,
+    next_stage: list[str] = (),
+) -> str:
     """The lean /keepfold card, at most 10 lines (UX-7). `domains` are (title, in_progress, solid,
     not_started); `due` the due concept titles, most urgent first; `coming_up` an assessment
     dict with `days`, `solid`, `total`, `more` and an optional `forecast` (recall on its
@@ -182,11 +207,19 @@ def home_card(*, domains: list[tuple], due: list[str], open_mistakes: int,
     applications missing their next stage (planner.applications' `why`); without `studies`
     (dashboard.studies) no concept map, Due line or study menu.
     Optional lines show only when non-empty; every item is raw text, escaped here."""
-    parts = [f"{t} {GLYPH['learning']} {a} {GLYPH['solid']} {b} {GLYPH['not_started']} {c}"
-             for t, a, b, c in domains]
-    life = [f"**{head}:** " + _few(items)
-            for head, items in (("Projects", projects), ("Open loops", loops),
-                                ("From your notes", ideas)) if items]
+    parts = [
+        f"{t} {GLYPH['learning']} {a} {GLYPH['solid']} {b} {GLYPH['not_started']} {c}"
+        for t, a, b, c in domains
+    ]
+    life = [
+        f"**{head}:** " + _few(items)
+        for head, items in (
+            ("Projects", projects),
+            ("Open loops", loops),
+            ("From your notes", ideas),
+        )
+        if items
+    ]
     lines = ["### Keepfold"]
     if coming_up:
         a = coming_up
@@ -198,58 +231,103 @@ def home_card(*, domains: list[tuple], due: list[str], open_mistakes: int,
             bits.append(f"forecast recall on {d.day} {d:%b}: {round(100 * a['forecast'])}%")
         elif a.get("calibrating") and a.get("total"):  # why no number yet
             c = a["calibrating"]
-            bits.append(f"forecast after {c['need']} checked reviews ({c['n']} so far)"
-                        if c["n"] < c["need"] else "forecast still calibrating")  # B5: no skill
+            bits.append(
+                f"forecast after {c['need']} checked reviews ({c['n']} so far)"
+                if c["n"] < c["need"]
+                else "forecast still calibrating"
+            )  # B5: no skill
         more = f" (+{a['more']} more)" if a.get("more") else ""
         lines.append("**Coming up:** " + " · ".join(bits) + more)
     if due:  # never the raw backlog above a slice (COACH-3)
-        tail = (f" +{len(due) - HOME_SHOWN}" if HOME_SHOWN < len(due) <= DUE_SLICE
-                else f" · a slice of {DUE_SLICE} is plenty today" if len(due) > DUE_SLICE
-                else "")
+        tail = (
+            f" +{len(due) - HOME_SHOWN}"
+            if HOME_SHOWN < len(due) <= DUE_SLICE
+            else f" · a slice of {DUE_SLICE} is plenty today"
+            if len(due) > DUE_SLICE
+            else ""
+        )
         due_s = ", ".join(esc(t) for t in due[:HOME_SHOWN]) + tail
     else:
         due_s = "nothing today"
-    lately = [*([f"now solid: {_few(solid, ', ')}"] if solid else []),
-              *([f"back to solid: {_few(back, ', ')}"] if back else []),
-              *([f"{resolved} mistake{'s' * (resolved != 1)} resolved"] if resolved else [])]
-    wait = [*([f"{unconfirmed} about-me line{'s' * (unconfirmed != 1)} to confirm"]
-              if unconfirmed else []),
-            *([f"decisions to revisit: {_few(revisit, ', ', n=FOLLOW_UPS_SHOWN)}"]
-              if revisit else []),
-            *([f"{len(undated)} test{'s' * (len(undated) != 1)} "
-               f"need{'s' * (len(undated) == 1)} a date (or a result): "
-               + ", ".join(f"[[{esc(i)}]]" for i in undated[:HOME_SHOWN])] if undated else []),
-            *([f"plan{'s' * (len(overdue) != 1)} past {'their' if len(overdue) != 1 else 'its'}"
-               " deadline: " + ", ".join(f"[[{esc(i)}]]" for i in overdue[:HOME_SHOWN])
-               + " (done?)"] if overdue else []),
-            *([f"{len(next_stage)} application{'s' * (len(next_stage) != 1)} "
-               f"need{'s' * (len(next_stage) == 1)} a next stage: "
-               + ", ".join(f"[[{esc(i)}]]" for i in next_stage[:HOME_SHOWN])]
-              if next_stage else []),
-            *([f"{late_loops} loop{'s' * (late_loops != 1)} past due: done?"]
-              if late_loops else []),
-            *([f"{unlearned} past chat{'s' * (unlearned != 1)} to learn from"]
-              if unlearned else [])]
+    lately = [
+        *([f"now solid: {_few(solid, ', ')}"] if solid else []),
+        *([f"back to solid: {_few(back, ', ')}"] if back else []),
+        *([f"{resolved} mistake{'s' * (resolved != 1)} resolved"] if resolved else []),
+    ]
+    wait = [
+        *(
+            [f"{unconfirmed} about-me line{'s' * (unconfirmed != 1)} to confirm"]
+            if unconfirmed
+            else []
+        ),
+        *([f"decisions to revisit: {_few(revisit, ', ', n=FOLLOW_UPS_SHOWN)}"] if revisit else []),
+        *(
+            [
+                f"{len(undated)} test{'s' * (len(undated) != 1)} "
+                f"need{'s' * (len(undated) == 1)} a date (or a result): "
+                + ", ".join(f"[[{esc(i)}]]" for i in undated[:HOME_SHOWN])
+            ]
+            if undated
+            else []
+        ),
+        *(
+            [
+                f"plan{'s' * (len(overdue) != 1)} past {'their' if len(overdue) != 1 else 'its'}"
+                " deadline: "
+                + ", ".join(f"[[{esc(i)}]]" for i in overdue[:HOME_SHOWN])
+                + " (done?)"
+            ]
+            if overdue
+            else []
+        ),
+        *(
+            [
+                f"{len(next_stage)} application{'s' * (len(next_stage) != 1)} "
+                f"need{'s' * (len(next_stage) == 1)} a next stage: "
+                + ", ".join(f"[[{esc(i)}]]" for i in next_stage[:HOME_SHOWN])
+            ]
+            if next_stage
+            else []
+        ),
+        *([f"{late_loops} loop{'s' * (late_loops != 1)} past due: done?"] if late_loops else []),
+        *([f"{unlearned} past chat{'s' * (unlearned != 1)} to learn from"] if unlearned else []),
+    ]
     if edits:
         e = edits[0]
-        wait.append(f"{' and '.join(e['pages'])} edited in another chat on {esc(e['day'])} · "
-                    f"undo: `keepfold undo {e['session']}`"  # ids checked by the caller
-                    + (f" (+{len(edits) - 1} more)" if len(edits) > 1 else ""))
-    return "\n".join([
-        *lines, *life,
-        *(["**Your map:** " + (_few(parts) or "no concepts yet")] if studies else []),
-        *([f"**Due:** {due_s} · **Open mistakes:** {open_mistakes}"] if studies else []),
-        *(["**Lately:** " + " · ".join(lately)] if lately else []),
-        *(["**Waiting for you:** " + " · ".join(wait)] if wait else []),
-        "**What would you like to do?** recall something · save this chat · a project · "
-        "open the graph · today's plan"
-        + (" · study: learn a topic, review what's due, a 10-question sweep" if studies else "")])
+        wait.append(
+            f"{' and '.join(e['pages'])} edited in another chat on {esc(e['day'])} · "
+            f"undo: `keepfold undo {e['session']}`"  # ids checked by the caller
+            + (f" (+{len(edits) - 1} more)" if len(edits) > 1 else "")
+        )
+    return "\n".join(
+        [
+            *lines,
+            *life,
+            *(["**Your map:** " + (_few(parts) or "no concepts yet")] if studies else []),
+            *([f"**Due:** {due_s} · **Open mistakes:** {open_mistakes}"] if studies else []),
+            *(["**Lately:** " + " · ".join(lately)] if lately else []),
+            *(["**Waiting for you:** " + " · ".join(wait)] if wait else []),
+            "**What would you like to do?** recall something · save this chat · a project · "
+            "open the graph · today's plan"
+            + (
+                " · study: learn a topic, review what's due, a 10-question sweep" if studies else ""
+            ),
+        ]
+    )
 
 
-def start_card(*, mode: str, today: list[dict], assessments: list[dict],
-               open_mistakes: list[tuple[str, int]], date: str,
-               deadlines: list[dict] = (), overdue: list[dict] = (),
-               applications: list[dict] = (), next_q: dict | None = None) -> str:
+def start_card(
+    *,
+    mode: str,
+    today: list[dict],
+    assessments: list[dict],
+    open_mistakes: list[tuple[str, int]],
+    date: str,
+    deadlines: list[dict] = (),
+    overdue: list[dict] = (),
+    applications: list[dict] = (),
+    next_q: dict | None = None,
+) -> str:
     """`next_q` (planner.next_question, students only) is the Next question line.
     Plan steps carry no day or date (v8: a plan is an ordered list per subject); only
     assessments and plan deadlines (planner.deadlines) under Coming up have dates. Tests with
@@ -266,15 +344,18 @@ def start_card(*, mode: str, today: list[dict], assessments: list[dict],
     shown = today if mode == "sweep" else today[:PLAN_LINES]  # a sweep is not in Today.md
     if today:
         lines.append(f"**Today's plan** ({len(shown)} of {len(today)})")
-        lines += [f"- {_glyph(i)} {esc(i['title'])} · {esc(i.get('why') or '')}".rstrip(" ·")
-                  for i in shown]
+        lines += [
+            f"- {_glyph(i)} {esc(i['title'])} · {esc(i.get('why') or '')}".rstrip(" ·")
+            for i in shown
+        ]
         if len(today) > len(shown):
             lines.append(f"+{len(today) - len(shown)} more in Today.md")
     elif mode != "mock":  # a mock has no plan; its card keeps assessments and mistakes
         lines.append("**Today's plan:** nothing planned yet")
     if next_q:
-        lines.append(f"**Next question:** {esc(next_q['title'])} · "
-                     + esc(next_q["question"], CUE_CHARS))
+        lines.append(
+            f"**Next question:** {esc(next_q['title'])} · " + esc(next_q["question"], CUE_CHARS)
+        )
     unchecked = _unchecked_titles(today)  # the plan's lane: privacy-filtered, 7-day rule
     if unchecked:
         lines.append("**Taught, not yet checked:** " + ", ".join(unchecked))
@@ -285,14 +366,18 @@ def start_card(*, mode: str, today: list[dict], assessments: list[dict],
     if ask:
         more = f" +{len(ask) - COMING_UP} more" if len(ask) > COMING_UP else ""
         lines.append("**Needs a date or a result:** " + "; ".join(ask[:COMING_UP]) + more)
-    for name, rows in (("Applications", _applications(applications)),
-                       ("Needs a next stage", _next_stage(applications))):
+    for name, rows in (
+        ("Applications", _applications(applications)),
+        ("Needs a next stage", _next_stage(applications)),
+    ):
         if rows:
             more = f" +{len(rows) - COMING_UP} more" if len(rows) > COMING_UP else ""
             lines.append(f"**{name}:** " + "; ".join(rows[:COMING_UP]) + more)
     if open_mistakes:
-        lines.append("**Open mistakes:** " + ", ".join(
-            f"⚑ {esc(t)} ({n}×)" for t, n in open_mistakes[:MISTAKES_SHOWN]))
+        lines.append(
+            "**Open mistakes:** "
+            + ", ".join(f"⚑ {esc(t)} ({n}×)" for t, n in open_mistakes[:MISTAKES_SHOWN])
+        )
     return "\n".join(lines)
 
 
@@ -332,17 +417,30 @@ def changed_lines(changes: list[dict]) -> list[str]:
     return lines
 
 
-def end_card(*, counts: dict, moved: list[dict], unchecked: list[str], new_mistakes: list[str],
-             next_items: list[dict], plan_cleared: bool, duration_min: int,
-             changes: list[dict] = (), not_committed: list[str] = ()) -> str:
+def end_card(
+    *,
+    counts: dict,
+    moved: list[dict],
+    unchecked: list[str],
+    new_mistakes: list[str],
+    next_items: list[dict],
+    plan_cleared: bool,
+    duration_min: int,
+    changes: list[dict] = (),
+    not_committed: list[str] = (),
+) -> str:
     """`moved` items are {title, before, after} with state keys; `counts` has graded, logged;
     `not_committed` holds session close's "<path>: <pattern>" entries (files held back)."""
-    lines = [f"### Session closed · {duration_min} min · {counts.get('graded', 0)} answers · "
-             f"{counts.get('logged', 0)} logged"]
+    lines = [
+        f"### Session closed · {duration_min} min · {counts.get('graded', 0)} answers · "
+        f"{counts.get('logged', 0)} logged"
+    ]
     if moved:
-        parts = [f"{esc(m['title'])} {GLYPH.get(m.get('before'), NO_CONCEPT)} → "
-                 f"{GLYPH.get(m.get('after'), NO_CONCEPT)} {LABEL.get(m.get('after'), '')}".rstrip()
-                 for m in moved[:MOVED_SHOWN]]
+        parts = [
+            f"{esc(m['title'])} {GLYPH.get(m.get('before'), NO_CONCEPT)} → "
+            f"{GLYPH.get(m.get('after'), NO_CONCEPT)} {LABEL.get(m.get('after'), '')}".rstrip()
+            for m in moved[:MOVED_SHOWN]
+        ]
         if len(moved) > MOVED_SHOWN:
             parts.append(f"+{len(moved) - MOVED_SHOWN} more")
         lines.append("**Moved:** " + "; ".join(parts))
@@ -351,8 +449,11 @@ def end_card(*, counts: dict, moved: list[dict], unchecked: list[str], new_mista
     if new_mistakes:
         lines.append("**New mistakes:** " + "; ".join(f"⚑ {esc(t)}" for t in new_mistakes))
     if unchecked:
-        lines.append("**Taught, not yet checked:** " + ", ".join(esc(t) for t in unchecked)
-                     + " — first in your next plan")
+        lines.append(
+            "**Taught, not yet checked:** "
+            + ", ".join(esc(t) for t in unchecked)
+            + " — first in your next plan"
+        )
     if changes:
         lines += ["**Changed:**", *changed_lines(changes)]
     types: dict[str, int] = {}
@@ -361,11 +462,16 @@ def end_card(*, counts: dict, moved: list[dict], unchecked: list[str], new_mista
             t = str(c.get("note_type") or "untyped")
             types[t] = types.get(t, 0) + 1
     if types:
-        lines.append(f"**New notes this session:** {sum(types.values())} ("
-                     + ", ".join(f"{n} {esc(t)}" for t, n in sorted(types.items())) + ")")
+        lines.append(
+            f"**New notes this session:** {sum(types.values())} ("
+            + ", ".join(f"{n} {esc(t)}" for t, n in sorted(types.items()))
+            + ")"
+        )
     # the pattern holds no ": " (secret_rules.SECRET_RES), so the path is what precedes it
-    lines += [f"Not committed: {esc(w.rpartition(': ')[0] or w)} (looks like a key)"
-              for w in not_committed]
+    lines += [
+        f"Not committed: {esc(w.rpartition(': ')[0] or w)} (looks like a key)"
+        for w in not_committed
+    ]
     if next_items:
         lines.append("**Next:** " + ", ".join(esc(i["title"]) for i in next_items[:NEXT_SHOWN]))
     if plan_cleared:
@@ -373,10 +479,17 @@ def end_card(*, counts: dict, moved: list[dict], unchecked: list[str], new_mista
     return "\n".join(lines)
 
 
-def today_md(*, today: list[dict], assessments: list[dict], as_of: str,
-             cues: Mapping[str, str] | None = None, deadlines: list[dict] = (),
-             overdue: list[dict] = (), applications: list[dict] = (),
-             next_q: dict | None = None) -> str:
+def today_md(
+    *,
+    today: list[dict],
+    assessments: list[dict],
+    as_of: str,
+    cues: Mapping[str, str] | None = None,
+    deadlines: list[dict] = (),
+    overdue: list[dict] = (),
+    applications: list[dict] = (),
+    next_q: dict | None = None,
+) -> str:
     """`next_q` (planner.next_question, students only) is one Next question section after
     the plan. `cues` maps concept -> last question asked on it (raw); re-check items show it.
     `deadlines` (planner.deadlines) join the assessments under Coming up; tests that need a
@@ -389,20 +502,26 @@ def today_md(*, today: list[dict], assessments: list[dict], as_of: str,
         mark = f"{GLYPH[state]} {LABEL[state]}" if state in GLYPH else NO_CONCEPT
         why = esc(i.get("why") or "")
         # the planner's "more steps" pointer links its track page (a vault id, ID_RE-safe)
-        title = f"More steps are in [[{esc(i['more'])}]]" if i.get("more") \
-            else esc(i["title"])
+        title = f"More steps are in [[{esc(i['more'])}]]" if i.get("more") else esc(i["title"])
         lines.append(f"- {mark} · {title}" + (f" · {why}" if why else ""))
         if i.get("model"):  # a vault id, ID_RE-safe like `more`
-            lines.append(f"  - Re-derive [[{esc(i['model'])}]]: approach and complexity in "
-                         "2 minutes, no code")
+            lines.append(
+                f"  - Re-derive [[{esc(i['model'])}]]: approach and complexity in "
+                "2 minutes, no code"
+            )
         if i["kind"] in CUE_KINDS and cues.get(i["id"]):
-            lines.append("  - Past question (answer in your own words first): "
-                         + esc(cues[i["id"]], CUE_CHARS))
+            lines.append(
+                "  - Past question (answer in your own words first): "
+                + esc(cues[i["id"]], CUE_CHARS)
+            )
     if not today:
         lines.append("Nothing planned yet.")
     if next_q:
-        lines += ["", "## Next question", f"- {esc(next_q['title'])}: "
-                  + esc(next_q["question"], CUE_CHARS)]
+        lines += [
+            "",
+            "## Next question",
+            f"- {esc(next_q['title'])}: " + esc(next_q["question"], CUE_CHARS),
+        ]
     unchecked = _unchecked_titles(today)
     if unchecked:
         lines += ["", "## Taught but not checked"] + [f"- {t}" for t in unchecked]
@@ -412,17 +531,26 @@ def today_md(*, today: list[dict], assessments: list[dict], as_of: str,
     ask = _unsettled(assessments, as_of, overdue)
     if ask:
         lines += ["", "## Needs a date or a result"] + [f"- {c}" for c in ask]
-    for name, rows in (("Applications", _applications(applications)),
-                       ("Needs a next stage", _next_stage(applications))):
+    for name, rows in (
+        ("Applications", _applications(applications)),
+        ("Needs a next stage", _next_stage(applications)),
+    ):
         if rows:
             lines += ["", f"## {name}"] + [f"- {c}" for c in rows]
     lines += ["", "Refresh with /keepfold or `keepfold brief`", ""]
     return "\n".join(lines)
 
 
-INDEX_KINDS = (("project", "Projects"), ("resource", "Resources"), ("decision", "Decisions"),
-               ("problem", "Problems"), ("mistake", "Mistakes"), ("assessment", "Assessments"),
-               ("application", "Applications"), ("track", "Tracks"))
+INDEX_KINDS = (
+    ("project", "Projects"),
+    ("resource", "Resources"),
+    ("decision", "Decisions"),
+    ("problem", "Problems"),
+    ("mistake", "Mistakes"),
+    ("assessment", "Assessments"),
+    ("application", "Applications"),
+    ("track", "Tracks"),
+)
 NOTE_SECTIONS = (("permanent", "Permanent notes"), ("structure", "Structure notes"))
 INDEX_JOURNAL = 30  # latest journal pages listed, newest first
 
@@ -432,6 +560,7 @@ def index_md(notes: list, entries: Mapping, states: Mapping[str, str]) -> str:
 
     `entries` is Catalog.entries (for titles and grouping), `states` maps concept id to state.
     """
+
     def line(n, glyph: str = "") -> str:
         label = esc(n.fields.get("summary") or "") or esc(n.fields.get("title") or n.id)
         return f"- {glyph}[[{n.id}]] — {label}"
@@ -456,15 +585,20 @@ def index_md(notes: list, entries: Mapping, states: Mapping[str, str]) -> str:
             out += [line(n, GLYPH.get(states.get(n.id), NO_CONCEPT) + " ") for n in cs]
     wiki = sorted((n for n in notes if n.kind == "note"), key=lambda n: n.id)
     typed = {t for t, _ in NOTE_SECTIONS}
-    sections = [(h, [n for n in wiki if n.fields.get("note_type") == t])
-                for t, h in NOTE_SECTIONS]
+    sections = [(h, [n for n in wiki if n.fields.get("note_type") == t]) for t, h in NOTE_SECTIONS]
     sections.append(("Other notes", [n for n in wiki if n.fields.get("note_type") not in typed]))
-    sections += [(h, sorted((n for n in notes if n.kind == k), key=lambda n: n.id))
-                 for k, h in INDEX_KINDS]
-    sections.append(("About me", sorted((n for n in notes if n.kind == "me"),
-                                        key=lambda n: n.id)))
-    sections.append(("Journal", sorted((n for n in notes if n.kind == "journal"),
-                                       key=lambda n: n.id, reverse=True)[:INDEX_JOURNAL]))
+    sections += [
+        (h, sorted((n for n in notes if n.kind == k), key=lambda n: n.id)) for k, h in INDEX_KINDS
+    ]
+    sections.append(("About me", sorted((n for n in notes if n.kind == "me"), key=lambda n: n.id)))
+    sections.append(
+        (
+            "Journal",
+            sorted((n for n in notes if n.kind == "journal"), key=lambda n: n.id, reverse=True)[
+                :INDEX_JOURNAL
+            ],
+        )
+    )
     for heading, items in sections:
         if items:
             out += ["", f"## {heading}", *[line(n) for n in items]]

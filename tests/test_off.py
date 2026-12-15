@@ -27,8 +27,11 @@ SID = "0b9e7a52-6c1d-4f3e-9a2b-7d4c1e8f5a60"
 
 
 def hook(prompt, cwd, event="UserPromptSubmit", sid=SID, **kw):
-    return prime_hook.run(json.dumps({"session_id": sid, "cwd": str(cwd),
-                                      "hook_event_name": event, "prompt": prompt, **kw}))
+    return prime_hook.run(
+        json.dumps(
+            {"session_id": sid, "cwd": str(cwd), "hook_event_name": event, "prompt": prompt, **kw}
+        )
+    )
 
 
 def context(out):
@@ -37,10 +40,15 @@ def context(out):
 
 def test_only_a_line_start_off_outside_code_counts():
     assert tags.find("//off") == [("off", "")]
-    assert tags.find("hello\n  //OFF please\n//pref: tables") == [("off", ""),
-                                                                    ("pref", "tables")]
-    for text in ("please //off now", "type `//off`", "```\n//off\n```", "//offline docs",
-                 "~//off", "<private>\n//off\n</private>"):
+    assert tags.find("hello\n  //OFF please\n//pref: tables") == [("off", ""), ("pref", "tables")]
+    for text in (
+        "please //off now",
+        "type `//off`",
+        "```\n//off\n```",
+        "//offline docs",
+        "~//off",
+        "<private>\n//off\n</private>",
+    ):
         assert not tags.off(text), text
     assert tags.apply_in(None, [("off", "", "2026-11-28")]) == []  # never a write
 
@@ -48,8 +56,9 @@ def test_only_a_line_start_off_outside_code_counts():
 def test_hook_off_serves_nothing_and_marks_the_session(root, tmp_path, monkeypatch):
     monkeypatch.setenv("KEEPFOLD_VAULT", str(root))
     before = len(events(root))
-    assert context(hook("//off\nhelp me plan my week //pref: tables", tmp_path)) \
-        == prime_hook.OFF_LINE
+    assert (
+        context(hook("//off\nhelp me plan my week //pref: tables", tmp_path)) == prime_hook.OFF_LINE
+    )
     assert (root / prime_hook.OFF / SID).read_text(encoding="utf-8") == ""
     assert not (root / prime_hook.STATE).exists()  # never primed
     for later in ("What do I know about heaps?", "//fact: I live in Pune"):
@@ -66,8 +75,10 @@ def test_hook_off_serves_nothing_and_marks_the_session(root, tmp_path, monkeypat
 
 def test_off_chat_is_never_imported_or_harvested(root, dirs, tmp_path):  # noqa: F811
     code, _ = dirs
-    write(code / "p" / "typed.jsonl", [u("How do heaps work?"), a("answer"),
-                                        u("wait\n//off\nI moved to Pune last month")])
+    write(
+        code / "p" / "typed.jsonl",
+        [u("How do heaps work?"), a("answer"), u("wait\n//off\nI moved to Pune last month")],
+    )
     write(code / "p" / "marked.jsonl", [u("I moved to Pune last month")])
     write(code / "p" / "in-code.jsonl", [u("what does this do?\n```\n//off\n```")])
     (root / prime_hook.OFF).mkdir(parents=True)
@@ -83,9 +94,21 @@ def test_off_chat_is_never_imported_or_harvested(root, dirs, tmp_path):  # noqa:
     chat(root, "c-typed", "I moved to Pune last month", "fine\n//off")
     chat(root, "c-marked", "I moved to Pune last month")
     chat(root, "c-on", "I moved to Pune last month")
-    EventLog(v).append(session="import", kind="log", source="imported", fields={"payload": {
-        "kind": "chat_saved", "source": "claude-code", "chat_id": "p/marked", "title": "t",
-        "pages": ["c-marked"], "auto": True}})
+    EventLog(v).append(
+        session="import",
+        kind="log",
+        source="imported",
+        fields={
+            "payload": {
+                "kind": "chat_saved",
+                "source": "claude-code",
+                "chat_id": "p/marked",
+                "title": "t",
+                "pages": ["c-marked"],
+                "auto": True,
+            }
+        },
+    )
     got = sn.run(Vault(root), now=NOW)
     assert got["skipped_off"] == 2 and got["chats"] == 1
     harvested = fh.run(Vault(root), None, now=NOW)
@@ -133,9 +156,13 @@ def test_mcp_off_is_per_chat(root):
 
     serve(root, after_restart)
     assert [x["message"]["content"] for x in lines(got["a"]) if x["type"] == "user"] == [
-        "How do heaps work?", "and binary heaps?"]
+        "How do heaps work?",
+        "and binary heaps?",
+    ]
     assert [x["message"]["content"] for x in lines(got["b"]) if x["type"] == "user"] == [
-        "What is a trie?", "and a radix tree?"]
+        "What is a trie?",
+        "and a radix tree?",
+    ]
     assert sorted(p.stem for p in live().iterdir()) == sorted(got.values())
     assert (root / prime_hook.OFF / got["a"]).is_file()
     assert not (root / prime_hook.OFF / got["b"]).exists()
@@ -149,8 +176,12 @@ def test_quick_capture_says_off_is_for_chats(app):  # noqa: F811
 
 
 def test_a_page_with_a_quoted_off_is_still_harvested(root):
-    note(root, "resources/c-code.md", 'title: "c"\nkind: resource\n',
-         "# c\n\nTimeline: · Source: Claude · Date: 2026-11-28 · My turns only\n\n"
-         "**Me:** see `//off` and\n```\n//off\n```\n")
+    note(
+        root,
+        "resources/c-code.md",
+        'title: "c"\nkind: resource\n',
+        "# c\n\nTimeline: · Source: Claude · Date: 2026-11-28 · My turns only\n\n"
+        "**Me:** see `//off` and\n```\n//off\n```\n",
+    )
     n = Vault(root).read("resource", "c-code")
     assert sn.skip_reason(n, sn.chat_of(n), chat_import.Ctx(Vault(root)), None, NOW) != "off"

@@ -104,13 +104,29 @@ ISSUE_KEY_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,254}-[0-9]{1,18}")
 TOKEN_RE = re.compile(r"[\x21-\x7e]{1,2000}")
 BOUND_RE = re.compile(r"-\d{1,9}m")  # a round's pinned relative bound
 OWN = {"cloud_id", "org_id", "site"}
-BLOCKS = {"paragraph", "heading", "blockquote", "codeBlock", "bulletList", "orderedList",
-          "listItem", "table", "tableRow", "rule", "panel", "expand", "taskList", "taskItem",
-          "decisionList", "decisionItem"}
+BLOCKS = {
+    "paragraph",
+    "heading",
+    "blockquote",
+    "codeBlock",
+    "bulletList",
+    "orderedList",
+    "listItem",
+    "table",
+    "tableRow",
+    "rule",
+    "panel",
+    "expand",
+    "taskList",
+    "taskItem",
+    "decisionList",
+    "decisionItem",
+}
 ATTR_TEXT = {"mention", "emoji", "status"}  # nodes whose words sit in `attrs.text`
 
 
 # ---- config ----------------------------------------------------------------------------------
+
 
 def check(rest: dict) -> dict:
     if set(rest) - OWN:
@@ -123,6 +139,7 @@ def make(cfg: dict) -> Jira:
 
 
 # ---- small parsers -----------------------------------------------------------------------------
+
 
 def _json(raw: bytes):
     try:
@@ -140,7 +157,7 @@ def _t(s) -> datetime | None:
     """A Jira time (`2026-12-10T18:03:11.123+0530`) with its own offset; naive means UTC."""
     try:
         t = datetime.fromisoformat(s)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return None
     return t if t.tzinfo else t.replace(tzinfo=UTC)
 
@@ -220,17 +237,24 @@ def _cursor(raw) -> dict:
 
     def s(k, ok):
         return d[k] if isinstance(d.get(k), str) and ok(d[k]) else ""
-    return {"s": s("s", lambda v: _t(v) is not None), "m": s("m", lambda v: _t(v) is not None),
-            "t": s("t", TOKEN_RE.fullmatch), "b": s("b", BOUND_RE.fullmatch)}
+
+    return {
+        "s": s("s", lambda v: _t(v) is not None),
+        "m": s("m", lambda v: _t(v) is not None),
+        "t": s("t", TOKEN_RE.fullmatch),
+        "b": s("b", BOUND_RE.fullmatch),
+    }
 
 
 def _dump(st: dict) -> str:
     """The cursor as JSON; an unset pinned bound is left out."""
-    return json.dumps({k: v for k, v in st.items() if k != "b" or v}, separators=(",", ":"),
-                      sort_keys=True)
+    return json.dumps(
+        {k: v for k, v in st.items() if k != "b" or v}, separators=(",", ":"), sort_keys=True
+    )
 
 
 # ---- the connector -----------------------------------------------------------------------------
+
 
 class Jira(Atlassian):
     kind = "jira"
@@ -253,9 +277,12 @@ class Jira(Atlassian):
         """One POST with a JSON body, parsed. As `Atlassian._call`: a refused product call drops the
         token, which is bought again next turn."""
         try:
-            _, _, raw = http(self._url(path, None, False), method="POST",
-                             body=json.dumps(payload).encode(),
-                             headers={**ACCEPT, "Content-Type": "application/json"})
+            _, _, raw = http(
+                self._url(path, None, False),
+                method="POST",
+                body=json.dumps(payload).encode(),
+                headers={**ACCEPT, "Content-Type": "application/json"},
+            )
         except Denied:
             conn_atlassian._TOKENS.pop(self._client or "", None)
             raise
@@ -266,8 +293,13 @@ class Jira(Atlassian):
     def projects(self, http) -> dict[str, dict]:
         """The live projects the account can browse, by id; whole or it raises."""
         if self._projects is None:
-            rows = self.offset_all(http, "/rest/api/3/project/search",
-                                   {"status": "live", "expand": "lead"}, "values", JIRA)
+            rows = self.offset_all(
+                http,
+                "/rest/api/3/project/search",
+                {"status": "live", "expand": "lead"},
+                "values",
+                JIRA,
+            )
             self._projects = {pid: r for r in rows if (pid := _id(r.get("id"))) is not None}
         return self._projects
 
@@ -281,15 +313,18 @@ class Jira(Atlassian):
         rid = _id(role)
         if rid is None:
             return set()
-        d = self._sub(http, f"/rest/api/3/project/{pid}/role/{rid}",
-                      {"excludeInactiveUsers": "true"})
+        d = self._sub(
+            http, f"/rest/api/3/project/{pid}/role/{rid}", {"excludeInactiveUsers": "true"}
+        )
         out: set[str] = set()
         for a in _rows(_dict(d).get("actors")):
             if a.get("type") == "atlassian-user-role-actor" and (
-                    u := _uext(_dict(a.get("actorUser")).get("accountId"))):
+                u := _uext(_dict(a.get("actorUser")).get("accountId"))
+            ):
                 out.add(conn.principal(self.cid, "u", u))
             elif a.get("type") == "atlassian-group-role-actor" and (
-                    g := _gext(_dict(a.get("actorGroup")).get("groupId"))):
+                g := _gext(_dict(a.get("actorGroup")).get("groupId"))
+            ):
                 out.add(conn.principal(self.cid, "g", g))
         return out
 
@@ -325,8 +360,9 @@ class Jira(Atlassian):
         scheme = _id(_dict(got).get("id"))
         if scheme is None:
             raise SyncError("bad_answer")
-        perms = self._sub(http, f"/rest/api/3/permissionscheme/{scheme}/permission",
-                          {"expand": "all"})
+        perms = self._sub(
+            http, f"/rest/api/3/permissionscheme/{scheme}/permission", {"expand": "all"}
+        )
         grants = _dict(perms).get("permissions")
         if not isinstance(grants, list):
             raise SyncError("bad_answer")
@@ -347,8 +383,11 @@ class Jira(Atlassian):
         if token:
             body["nextPageToken"] = token
         d = self._post(http, SEARCH, body)
-        if not isinstance(d, dict) or not isinstance(d.get("issues"), list) \
-                or not all(isinstance(x, dict) for x in d["issues"]):
+        if (
+            not isinstance(d, dict)
+            or not isinstance(d.get("issues"), list)
+            or not all(isinstance(x, dict) for x in d["issues"])
+        ):
             raise SyncError("bad_answer")
         nxt = d.get("nextPageToken")
         if nxt is None or d.get("isLast") is True:
@@ -373,8 +412,9 @@ class Jira(Atlassian):
         out: set[str] = set()
         token = ""
         for _ in range(MAX_PAGES):
-            rows, token = self._search(http, f"project = {m[1]}", ["id", "security"], KEYS_PER,
-                                       token)
+            rows, token = self._search(
+                http, f"project = {m[1]}", ["id", "security"], KEYS_PER, token
+            )
             out |= {f"issue:{i}" for r in rows if (i := _id(r.get("id"))) and not self._secured(r)}
             if not token:
                 return sorted(out)
@@ -434,14 +474,21 @@ class Jira(Atlassian):
     def _comments(self, http, issue: dict) -> list[dict]:
         c = _dict(_dict(issue.get("fields")).get("comment"))
         rows, total = _rows(c.get("comments")), c.get("total")
-        if isinstance(total, int) and not isinstance(total, bool) and total > len(rows) \
-                and (iid := _id(issue.get("id"))):  # the embedded list is a cut: fetch the tail
-            d = self._sub(http, f"/rest/api/3/issue/{iid}/comment",
-                          {"startAt": max(0, total - COMMENTS), "maxResults": COMMENTS,
-                           "orderBy": "created"})
+        if (
+            isinstance(total, int)
+            and not isinstance(total, bool)
+            and total > len(rows)
+            and (iid := _id(issue.get("id")))
+        ):  # the embedded list is a cut: fetch the tail
+            d = self._sub(
+                http,
+                f"/rest/api/3/issue/{iid}/comment",
+                {"startAt": max(0, total - COMMENTS), "maxResults": COMMENTS, "orderBy": "created"},
+            )
             rows = _rows(_dict(d).get("comments"))
-        return [x for x in rows if not x.get("visibility") and x.get("jsdPublic") is not False
-                ][-COMMENTS:]
+        return [x for x in rows if not x.get("visibility") and x.get("jsdPublic") is not False][
+            -COMMENTS:
+        ]
 
     def _item(self, http, issue: dict) -> conn.ItemText | None:
         """The item of an issue answer; None: not an issue we may mirror."""
@@ -452,11 +499,17 @@ class Jira(Atlassian):
         parts = [adf_text(f.get("description"))]
         parts += [t for c in self._comments(http, issue) if (t := adf_text(c.get("body")))]
         who = _dict(f.get("reporter"))
-        return conn.ItemText(f"issue:{iid}", f"project:{pid}", "issue", f.get("summary"),
-                             "\n\n".join(p for p in parts if p), self._url_of(issue),
-                             who.get("displayName") or "",
-                             "external" if who.get("accountType") == "customer" else "member",
-                             f.get("updated") if _t(f.get("updated")) else "")
+        return conn.ItemText(
+            f"issue:{iid}",
+            f"project:{pid}",
+            "issue",
+            f.get("summary"),
+            "\n\n".join(p for p in parts if p),
+            self._url_of(issue),
+            who.get("displayName") or "",
+            "external" if who.get("accountType") == "customer" else "member",
+            f.get("updated") if _t(f.get("updated")) else "",
+        )
 
     def _url_of(self, issue: dict) -> str:
         key = issue.get("key")

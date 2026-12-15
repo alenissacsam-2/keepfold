@@ -1,4 +1,5 @@
 """G27: the pocket review file: export the due cards, grade them on a phone, import."""
+
 import re
 import shutil
 from datetime import UTC, datetime
@@ -27,24 +28,34 @@ def v(tmp_path, monkeypatch):
     vault = Vault(root)
     log = EventLog(vault)
     hostile = "What is [a link](http://evil.example)?\n![img](x.png) <b>x</b>"
-    for c, q in (("arrays-basics", hostile),
-                 ("two-pointers", "Why two pointers?")):
-        log.append(session="cli", kind="grade", source="tutor", now=LONG_AGO,
-                   fields={"object": f"concept:{c}", "verdict": "correct", "question": q})
+    for c, q in (("arrays-basics", hostile), ("two-pointers", "Why two pointers?")):
+        log.append(
+            session="cli",
+            kind="grade",
+            source="tutor",
+            now=LONG_AGO,
+            fields={"object": f"concept:{c}", "verdict": "correct", "question": q},
+        )
     return vault
 
 
 def fill(path, grades, when=""):
     text = path.read_text(encoding="utf-8")
     for card, g in grades.items():
-        text = re.sub(rf"(<!-- card: {card} export: \S+ -->\nGrade: )(\nWhen: )",
-                      rf"\g<1>{g}\g<2>{when}", text)
+        text = re.sub(
+            rf"(<!-- card: {card} export: \S+ -->\nGrade: )(\nWhen: )",
+            rf"\g<1>{g}\g<2>{when}",
+            text,
+        )
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
 def grades(v):
-    return [e for e in EventLog(v).iter_events()
-            if e["kind"] == "grade" and "pocket_export" in (e.get("payload") or {})]
+    return [
+        e
+        for e in EventLog(v).iter_events()
+        if e["kind"] == "grade" and "pocket_export" in (e.get("payload") or {})
+    ]
 
 
 def test_export_due_only_and_escaped(v):
@@ -57,8 +68,13 @@ def test_export_due_only_and_escaped(v):
 
 
 def test_nothing_due_after_a_fresh_review(v):
-    EventLog(v).append(session="cli", kind="grade", source="tutor", now=NOW,
-                       fields={"object": "concept:two-pointers", "verdict": "correct"})
+    EventLog(v).append(
+        session="cli",
+        kind="grade",
+        source="tutor",
+        now=NOW,
+        fields={"object": "concept:two-pointers", "verdict": "correct"},
+    )
     _, n = pocket.export(v, now=NOW)
     assert n == 1
 
@@ -92,6 +108,7 @@ def test_blank_unknown_and_foreign_export_refused(v):
 
 def test_pocket_file_is_not_a_page(v):
     from keepfold.index import Index
+
     pocket.export(v, now=NOW)
     idx = Index(v, Catalog.load(v))
     idx.refresh()
@@ -107,6 +124,7 @@ def test_cli_round_trip_with_nothing_due(tmp_path):
     from typer.testing import CliRunner
 
     from keepfold.cli import app
+
     root = tmp_path / "vault"
     shutil.copytree(FIXTURES / "vault_mini", root)  # no grades yet, so no card is due
     r = CliRunner()

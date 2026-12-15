@@ -24,9 +24,13 @@ def _bench():
 @pytest.mark.slow
 @pytest.mark.parametrize("mode", MODES)
 def test_mode_prints_a_number_or_not_available(mode, tmp_path):
-    r = subprocess.run([sys.executable, str(SCRIPT), mode, "--pages", "200", "--tmp",
-                        str(tmp_path)], capture_output=True, text=True, timeout=600,
-                       env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
+    r = subprocess.run(
+        [sys.executable, str(SCRIPT), mode, "--pages", "200", "--tmp", str(tmp_path)],
+        capture_output=True,
+        text=True,
+        timeout=600,
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+    )
     assert r.returncode == 0, r.stderr
     line = next((x for x in r.stdout.splitlines() if x.startswith(f"{mode}: ")), "")
     assert line, r.stdout
@@ -64,10 +68,23 @@ def _own_vault(bench, tmp_path, pages=200):
 
 def _run(mode, root, tmp_path, *extra):
     return subprocess.run(
-        [sys.executable, str(SCRIPT), mode, "--pages", "200", "--vault", str(root), "--tmp",
-         str(tmp_path / "t"), *extra],
-        capture_output=True, text=True, timeout=600,
-        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
+        [
+            sys.executable,
+            str(SCRIPT),
+            mode,
+            "--pages",
+            "200",
+            "--vault",
+            str(root),
+            "--tmp",
+            str(tmp_path / "t"),
+            *extra,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=600,
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+    )
 
 
 @pytest.mark.slow

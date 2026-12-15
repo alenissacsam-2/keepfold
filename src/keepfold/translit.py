@@ -15,19 +15,70 @@ from keepfold.loanwords import LOAN
 _DEVA, _MLYM = 0x0900, 0x0D00
 # consonants by their offset in the block (the two blocks share the Brahmic layout), each
 # with an inherent a. Malayalam's own: ഴ zh (U+0D34), റ r (U+0D31), ഺ tt (U+0D3A).
-_CONS = dict(zip(range(0x15, 0x3A), (
-    "k kh g gh n ch chh j jh n t th d dh n t th d dh n n p ph b bh m y r r l l l v sh sh s "
-    "h").split(), strict=True))
+_CONS = dict(
+    zip(
+        range(0x15, 0x3A),
+        (
+            "k kh g gh n ch chh j jh n t th d dh n t th d dh n n p ph b bh m y r r l l l v sh sh s "
+            "h"
+        ).split(),
+        strict=True,
+    )
+)
 _MCONS = {**_CONS, 0x19: "ng", 0x1E: "nj", 0x24: "th", 0x25: "th", 0x34: "zh", 0x3A: "tt"}
-_SIGNS = {0x3E: "aa", 0x3F: "i", 0x40: "ii", 0x41: "u", 0x42: "uu", 0x43: "ri", 0x44: "rii",
-          0x45: "e", 0x46: "e", 0x47: "e", 0x48: "ai", 0x49: "o", 0x4A: "o", 0x4B: "o",
-          0x4C: "au", 0x57: "au", 0x62: "li", 0x63: "lii"}
-_VOWELS = {0x04: "a", 0x05: "a", 0x06: "aa", 0x07: "i", 0x08: "ii", 0x09: "u", 0x0A: "uu",
-           0x0B: "ri", 0x0C: "li", 0x0D: "e", 0x0E: "e", 0x0F: "e", 0x10: "ai", 0x11: "o",
-           0x12: "o", 0x13: "o", 0x14: "au", 0x60: "rii", 0x61: "lii"}
+_SIGNS = {
+    0x3E: "aa",
+    0x3F: "i",
+    0x40: "ii",
+    0x41: "u",
+    0x42: "uu",
+    0x43: "ri",
+    0x44: "rii",
+    0x45: "e",
+    0x46: "e",
+    0x47: "e",
+    0x48: "ai",
+    0x49: "o",
+    0x4A: "o",
+    0x4B: "o",
+    0x4C: "au",
+    0x57: "au",
+    0x62: "li",
+    0x63: "lii",
+}
+_VOWELS = {
+    0x04: "a",
+    0x05: "a",
+    0x06: "aa",
+    0x07: "i",
+    0x08: "ii",
+    0x09: "u",
+    0x0A: "uu",
+    0x0B: "ri",
+    0x0C: "li",
+    0x0D: "e",
+    0x0E: "e",
+    0x0F: "e",
+    0x10: "ai",
+    0x11: "o",
+    0x12: "o",
+    0x13: "o",
+    0x14: "au",
+    0x60: "rii",
+    0x61: "lii",
+}
 _MARKS = {0x01: "n", 0x02: "n", 0x03: "h"}  # candrabindu, anusvara, visarga (Malayalam's: m)
-_CHILLU = {0x7A: "n", 0x7B: "n", 0x7C: "r", 0x7D: "l", 0x7E: "l", 0x7F: "k", 0x54: "m",
-           0x55: "y", 0x56: "l"}
+_CHILLU = {
+    0x7A: "n",
+    0x7B: "n",
+    0x7C: "r",
+    0x7D: "l",
+    0x7E: "l",
+    0x7F: "k",
+    0x54: "m",
+    0x55: "y",
+    0x56: "l",
+}
 _MCLUSTER = {(0x28, 0x31): "nt", (0x31, 0x31): "tt", (0x19, 0x19): "ng", (0x1E, 0x1E): "nj"}
 VIRAMA, SCHWA = 0x4D, "@"
 INDIC = re.compile("[ऀ-ॿഀ-ൿ]")
@@ -41,8 +92,12 @@ def _units(word: str, base: int) -> list[str]:
     while k < len(word):
         c = ord(word[k]) - base
         nxt = ord(word[k + 2]) - base if k + 2 < len(word) else -1
-        if mal and k + 1 < len(word) and ord(word[k + 1]) - base == VIRAMA \
-                and (c, nxt) in _MCLUSTER:  # ന്റ nt, റ്റ tt, ങ്ങ ng, ഞ്ഞ nj
+        if (
+            mal
+            and k + 1 < len(word)
+            and ord(word[k + 1]) - base == VIRAMA
+            and (c, nxt) in _MCLUSTER
+        ):  # ന്റ nt, റ്റ tt, ങ്ങ ng, ഞ്ഞ nj
             out.append(_MCLUSTER[c, nxt])
             k += 2
             c = nxt
@@ -81,8 +136,13 @@ def _hindi_schwa(units: list[str]) -> list[str]:
     if len(u) > 1 and u[-1] == SCHWA:
         u.pop()
     for k in range(len(u) - 3, 1, -1):
-        if u[k] == SCHWA and _is_vowel(u[k - 2]) and not _is_vowel(u[k - 1]) \
-                and not _is_vowel(u[k + 1]) and _is_vowel(u[k + 2]):
+        if (
+            u[k] == SCHWA
+            and _is_vowel(u[k - 2])
+            and not _is_vowel(u[k - 1])
+            and not _is_vowel(u[k + 1])
+            and _is_vowel(u[k + 2])
+        ):
             del u[k]
     return u
 
@@ -124,8 +184,14 @@ def fold(text: str) -> str:
     consonant dropped, w v, z j, d t; repeated letters once; in a word of 5+ letters, y
     between letters and e before a vowel i; a word's final a, e and u dropped ("kozhikode"
     and "kozhikkot" are both "kolikot"). Pure and idempotent."""
-    s = text.lower().replace("ksh", "x").replace("ph", "f").replace("zh", "l") \
-        .replace("ee", "i").replace("oo", "u")
+    s = (
+        text.lower()
+        .replace("ksh", "x")
+        .replace("ph", "f")
+        .replace("zh", "l")
+        .replace("ee", "i")
+        .replace("oo", "u")
+    )
     s = _H.sub("", s).replace("w", "v").replace("z", "j").replace("d", "t")
     s = _LONG.sub(lambda m: _I.sub("i", m[0]), _TWICE.sub(r"\1", s))
     return _TAIL.sub("", _TWICE.sub(r"\1", s))
@@ -155,9 +221,12 @@ def columns(names: str, body: str) -> tuple[str, str, str, str]:
     and in the body, of its Latin names, and (SEARCH5, for `index.phw`) each distinct skeleton
     of VARIANT_MIN+ letters of its body's ASCII words. The last two meet a query in script, and
     a Latin word only when the keyword arm finds no page for it (`semantic._phon_terms`)."""
-    names_s, body_s = (" ".join(map(_skeleton, _WORD.findall(s)))
-                       if not s.isascii() and INDIC.search(s) else "" for s in (names, body))
-    words = dict.fromkeys(map(_word_key, dict.fromkeys(
-        body.encode("ascii", "replace").translate(_LETTERS).split())))
+    names_s, body_s = (
+        " ".join(map(_skeleton, _WORD.findall(s))) if not s.isascii() and INDIC.search(s) else ""
+        for s in (names, body)
+    )
+    words = dict.fromkeys(
+        map(_word_key, dict.fromkeys(body.encode("ascii", "replace").translate(_LETTERS).split()))
+    )
     words.pop("", None)
     return names_s, body_s, fold(_WORD.sub(" ", names)), " ".join(words)

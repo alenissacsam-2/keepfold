@@ -32,8 +32,9 @@ def test_note_cache_sees_edits(v):
     _rewrite(path, "Array basics", "Array bases!")  # same size: only the mtime differs
     assert v.read("concept", "arrays-basics").fields["title"] == "Array bases!"
     _rewrite(path, "Array bases!", "Arrays, longer title")
-    assert [n.fields["title"] for n in v.iter_notes("concept") if n.id == "arrays-basics"] == \
-        ["Arrays, longer title"]
+    assert [n.fields["title"] for n in v.iter_notes("concept") if n.id == "arrays-basics"] == [
+        "Arrays, longer title"
+    ]
 
 
 def test_note_cache_hands_out_copies(v):

@@ -148,9 +148,20 @@ def cells(rows: list[dict]) -> list[dict]:
             lb = wilson_lb(tp, n)
             hn = fp_h / len(hard) if hard else 0.0
             go = n > 0 and prec >= BAR_P and lb >= BAR_LB and hn <= BAR_HN
-            out.append({"kind": kind, "form": form, "flagged": n, "tp": tp, "precision": prec,
-                        "wilson": lb, "hard_n": len(hard), "hard_fp": fp_h, "hard_rate": hn,
-                        "go": go})
+            out.append(
+                {
+                    "kind": kind,
+                    "form": form,
+                    "flagged": n,
+                    "tp": tp,
+                    "precision": prec,
+                    "wilson": lb,
+                    "hard_n": len(hard),
+                    "hard_fp": fp_h,
+                    "hard_rate": hn,
+                    "go": go,
+                }
+            )
     return out
 
 
@@ -177,30 +188,48 @@ def evaluate(split: str) -> tuple[list[dict], list[tuple], int]:
 
 def render(split: str) -> str:
     cs, rc, n = evaluate(split)
-    lines = [f"Split: {split}, {n} pairs. Bar: precision >= {BAR_P}, Wilson 95% LB >= {BAR_LB}, "
-             f"hard-negative false-flag rate <= {BAR_HN:.0%}.", "",
-             "| rule kind | form | flagged | true | precision | Wilson LB | hard neg flagged | "
-             "hard neg rate | go/no-go |", "|---|---|---|---|---|---|---|---|---|"]
+    lines = [
+        f"Split: {split}, {n} pairs. Bar: precision >= {BAR_P}, Wilson 95% LB >= {BAR_LB}, "
+        f"hard-negative false-flag rate <= {BAR_HN:.0%}.",
+        "",
+        "| rule kind | form | flagged | true | precision | Wilson LB | hard neg flagged | "
+        "hard neg rate | go/no-go |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
     for c in cs:
         verdict = "GO" if c["go"] else ("no flags" if not c["flagged"] else "no-go")
-        lines.append(f"| {c['kind']} | {c['form']} | {c['flagged']} | {c['tp']} | "
-                     f"{c['precision']:.3f} | {c['wilson']:.3f} | {c['hard_fp']}/{c['hard_n']} | "
-                     f"{c['hard_rate']:.3f} | {verdict} |")
-    lines += ["", "Recall (a SHIP rule flags the pair; no bar), bootstrap 95% CI, 1,000 resamples,"
-              " seed 0:", "", "| category | form | n | recall | 95% CI |", "|---|---|---|---|---|"]
+        lines.append(
+            f"| {c['kind']} | {c['form']} | {c['flagged']} | {c['tp']} | "
+            f"{c['precision']:.3f} | {c['wilson']:.3f} | {c['hard_fp']}/{c['hard_n']} | "
+            f"{c['hard_rate']:.3f} | {verdict} |"
+        )
+    lines += [
+        "",
+        "Recall (a SHIP rule flags the pair; no bar), bootstrap 95% CI, 1,000 resamples, seed 0:",
+        "",
+        "| category | form | n | recall | 95% CI |",
+        "|---|---|---|---|---|",
+    ]
     for cat, form, k, r, lo, hi in rc:
         lines.append(f"| {cat} | {form} | {k} | {r:.3f} | {lo:.3f}-{hi:.3f} |")
     if split == "fresh":
-        lines += ["", "Kinds that ship (fire somewhere, go on every form where they fire): "
-                  + (", ".join(ships(cs)) or "none")]
+        lines += [
+            "",
+            "Kinds that ship (fire somewhere, go on every form where they fire): "
+            + (", ".join(ships(cs)) or "none"),
+        ]
     return "\n".join(lines) + "\n"
 
 
 def ships(cs: list[dict]) -> list[str]:
     """The kinds that may ship: they fire on at least one form and every form where they fire is
     go (the pre-registered rule)."""
-    return [k for k in KINDS if any(c["flagged"] for c in cs if c["kind"] == k)
-            and all(c["go"] for c in cs if c["kind"] == k and c["flagged"])]
+    return [
+        k
+        for k in KINDS
+        if any(c["flagged"] for c in cs if c["kind"] == k)
+        and all(c["go"] for c in cs if c["kind"] == k and c["flagged"])
+    ]
 
 
 MODEL_GRID = (0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.98)
@@ -222,9 +251,21 @@ def model_cells(rows: list[dict], thr: float) -> list[dict]:
         prec, lb = (tp / n if n else 0.0), wilson_lb(tp, n)
         hn = fp_h / len(hard) if hard else 0.0
         go = n > 0 and prec >= BAR_P and lb >= BAR_LB and hn <= BAR_HN and pos >= MODEL_MIN_POS
-        out.append({"form": form, "reach": len(fr), "pos": pos, "flagged": n, "tp": tp,
-                    "precision": prec, "wilson": lb, "hard_n": len(hard), "hard_fp": fp_h,
-                    "hard_rate": hn, "go": go})
+        out.append(
+            {
+                "form": form,
+                "reach": len(fr),
+                "pos": pos,
+                "flagged": n,
+                "tp": tp,
+                "precision": prec,
+                "wilson": lb,
+                "hard_n": len(hard),
+                "hard_fp": fp_h,
+                "hard_rate": hn,
+                "go": go,
+            }
+        )
     return out
 
 
@@ -244,8 +285,13 @@ def score_rows(rows: list[dict], spec) -> None:
     for r in rows:
         r["_pred"] = predict(r)
         r["_score"] = None
-    todo = [r for r in rows if r["_pred"] not in KINDS and nli.checkable(r["a"]) is not None
-            and nli.checkable(r["b"]) is not None]
+    todo = [
+        r
+        for r in rows
+        if r["_pred"] not in KINDS
+        and nli.checkable(r["a"]) is not None
+        and nli.checkable(r["b"]) is not None
+    ]
     m = nli_model.Model(spec)
     sc = m.score([(r["a"], r["b"]) for r in todo])
     for r, x in zip(todo, sc, strict=True):
@@ -260,10 +306,18 @@ def peak_mb() -> float:
     from ctypes import wintypes
 
     class C(ctypes.Structure):
-        _fields_ = [("cb", wintypes.DWORD), ("pf", wintypes.DWORD), ("peak", ctypes.c_size_t),
-                    ("ws", ctypes.c_size_t), ("a", ctypes.c_size_t), ("b", ctypes.c_size_t),
-                    ("c", ctypes.c_size_t), ("d", ctypes.c_size_t), ("pm", ctypes.c_size_t),
-                    ("pp", ctypes.c_size_t)]
+        _fields_ = [
+            ("cb", wintypes.DWORD),
+            ("pf", wintypes.DWORD),
+            ("peak", ctypes.c_size_t),
+            ("ws", ctypes.c_size_t),
+            ("a", ctypes.c_size_t),
+            ("b", ctypes.c_size_t),
+            ("c", ctypes.c_size_t),
+            ("d", ctypes.c_size_t),
+            ("pm", ctypes.c_size_t),
+            ("pp", ctypes.c_size_t),
+        ]
 
     k = ctypes.windll.kernel32
     k.GetCurrentProcess.restype = wintypes.HANDLE
@@ -283,8 +337,9 @@ def latency(spec, n: int) -> list[str]:
 
     from keepfold import nli_model
 
-    rows = [r for r in load("test") if r["form"] == "en"][:n // 2] + \
-           [r for r in load("test") if r["form"] != "en"][:n - n // 2]
+    rows = [r for r in load("test") if r["form"] == "en"][: n // 2] + [
+        r for r in load("test") if r["form"] != "en"
+    ][: n - n // 2]
     pairs = [(r["a"], r["b"]) for r in rows]
     m = nli_model.Model(spec)
     t0 = time.perf_counter()
@@ -299,12 +354,14 @@ def latency(spec, n: int) -> list[str]:
     t = time.perf_counter()
     m.score(pairs)
     batch = time.perf_counter() - t
-    return [f"spec {spec.tag}, {len(pairs)} pairs, CPU, {nli_model.THREADS} threads",
-            f"cold start (load + 2 pairs): {cold:.2f} s",
-            f"per pair, both directions, one at a time: p50 {statistics.median(ts) * 1000:.0f} ms,"
-            f" p95 {ts[int(0.95 * (len(ts) - 1))] * 1000:.0f} ms, max {ts[-1] * 1000:.0f} ms",
-            f"batched ({nli_model.BATCH} a call): {len(pairs) / batch:.1f} pairs/s",
-            f"peak working set of the process: {peak_mb():.0f} MB"]
+    return [
+        f"spec {spec.tag}, {len(pairs)} pairs, CPU, {nli_model.THREADS} threads",
+        f"cold start (load + 2 pairs): {cold:.2f} s",
+        f"per pair, both directions, one at a time: p50 {statistics.median(ts) * 1000:.0f} ms,"
+        f" p95 {ts[int(0.95 * (len(ts) - 1))] * 1000:.0f} ms, max {ts[-1] * 1000:.0f} ms",
+        f"batched ({nli_model.BATCH} a call): {len(pairs) / batch:.1f} pairs/s",
+        f"peak working set of the process: {peak_mb():.0f} MB",
+    ]
 
 
 def render_model(split: str, spec, lat: int) -> str:
@@ -312,13 +369,19 @@ def render_model(split: str, spec, lat: int) -> str:
 
     rows = load(split)
     score_rows(rows, spec)
-    out = [f"Model arm, spec {spec.tag} ({spec.repo}@{spec.revision}), split {split}, "
-           f"{len(rows)} pairs, {sum(r['_score'] is not None for r in rows)} reach the model.", ""]
+    out = [
+        f"Model arm, spec {spec.tag} ({spec.repo}@{spec.revision}), split {split}, "
+        f"{len(rows)} pairs, {sum(r['_score'] is not None for r in rows)} reach the model.",
+        "",
+    ]
     thr = nli_model.THRESHOLD
     if split == "dev":
-        out += ["Threshold sweep on dev (pooled over forms, per the pre-registration):", "",
-                "| threshold | flagged | precision | Wilson LB | hard neg rate | pooled ok |",
-                "|---|---|---|---|---|---|"]
+        out += [
+            "Threshold sweep on dev (pooled over forms, per the pre-registration):",
+            "",
+            "| threshold | flagged | precision | Wilson LB | hard neg rate | pooled ok |",
+            "|---|---|---|---|---|---|",
+        ]
         pick = None
         for g in MODEL_GRID:
             fr = [r for r in rows if r["_score"] is not None]
@@ -328,51 +391,78 @@ def render_model(split: str, spec, lat: int) -> str:
             hn = sum(1 for r in hard if r["_score"] >= g) / len(hard)
             ok = pooled_ok(rows, g)
             pick = g if ok and pick is None else pick
-            out.append(f"| {g} | {len(fl)} | {tp / len(fl) if fl else 0:.3f} | "
-                       f"{wilson_lb(tp, len(fl)):.3f} | {hn:.3f} | {'yes' if ok else 'no'} |")
+            out.append(
+                f"| {g} | {len(fl)} | {tp / len(fl) if fl else 0:.3f} | "
+                f"{wilson_lb(tp, len(fl)):.3f} | {hn:.3f} | {'yes' if ok else 'no'} |"
+            )
         out += ["", f"Rule picks threshold: {pick if pick is not None else 'none (stays 0.9)'}."]
         thr = pick if pick is not None else 0.9
         out.append("")
-    out += [f"Threshold used: {thr}. Bar: precision >= {BAR_P}, Wilson LB >= {BAR_LB}, "
-            f"hard-negative rate <= {BAR_HN:.0%}, >= {MODEL_MIN_POS} positives reaching the model.",
-            "", "| form | reach | positives | flagged | true | precision | Wilson LB | "
-            "hard neg flagged | hard neg rate | go/no-go |",
-            "|---|---|---|---|---|---|---|---|---|---|"]
+    out += [
+        f"Threshold used: {thr}. Bar: precision >= {BAR_P}, Wilson LB >= {BAR_LB}, "
+        f"hard-negative rate <= {BAR_HN:.0%}, >= {MODEL_MIN_POS} positives reaching the model.",
+        "",
+        "| form | reach | positives | flagged | true | precision | Wilson LB | "
+        "hard neg flagged | hard neg rate | go/no-go |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
     cs = model_cells(rows, thr)
     for c in cs:
         v = "GO" if c["go"] else ("no flags" if not c["flagged"] else "no-go")
-        out.append(f"| {c['form']} | {c['reach']} | {c['pos']} | {c['flagged']} | {c['tp']} | "
-                   f"{c['precision']:.3f} | {c['wilson']:.3f} | {c['hard_fp']}/{c['hard_n']} | "
-                   f"{c['hard_rate']:.3f} | {v} |")
-    out += ["", "Recall of the model alone on the pairs it sees (positives reaching it), bootstrap "
-            "95% CI:", "", "| category | form | n | recall | 95% CI |", "|---|---|---|---|---|"]
+        out.append(
+            f"| {c['form']} | {c['reach']} | {c['pos']} | {c['flagged']} | {c['tp']} | "
+            f"{c['precision']:.3f} | {c['wilson']:.3f} | {c['hard_fp']}/{c['hard_n']} | "
+            f"{c['hard_rate']:.3f} | {v} |"
+        )
+    out += [
+        "",
+        "Recall of the model alone on the pairs it sees (positives reaching it), bootstrap 95% CI:",
+        "",
+        "| category | form | n | recall | 95% CI |",
+        "|---|---|---|---|---|",
+    ]
     for cat in sorted({r["category"] for r in rows if r["label"] and r["_score"] is not None}):
         for form in FORMS:
-            pos = [r for r in rows if r["category"] == cat and r["form"] == form and r["label"]
-                   and r["_score"] is not None]
+            pos = [
+                r
+                for r in rows
+                if r["category"] == cat
+                and r["form"] == form
+                and r["label"]
+                and r["_score"] is not None
+            ]
             if pos:
                 hits = [int(r["_score"] >= thr) for r in pos]
                 lo, hi = boot_ci(hits)
-                out.append(f"| {cat} | {form} | {len(pos)} | {sum(hits) / len(pos):.3f} | "
-                           f"{lo:.3f}-{hi:.3f} |")
+                out.append(
+                    f"| {cat} | {form} | {len(pos)} | {sum(hits) / len(pos):.3f} | "
+                    f"{lo:.3f}-{hi:.3f} |"
+                )
     allpos = [r for r in rows if r["label"]]
     comb = sum(1 for r in allpos if r["_pred"] in KINDS or (r["_score"] or 0) >= thr)
     out += ["", f"Rules + model together: recall {comb}/{len(allpos)} = {comb / len(allpos):.3f}."]
     agree = sum(1 for r in rows if nli_model.form_of(r["a"]) == r["form"])
-    out += [f"form_of agrees with the fixture form on line a for {agree}/{len(rows)} pairs "
-            f"({agree / len(rows):.3f})."]
+    out += [
+        f"form_of agrees with the fixture form on line a for {agree}/{len(rows)} pairs "
+        f"({agree / len(rows):.3f})."
+    ]
     # as gated: the gate as set, `form_of` per line, the model's verdicts only
-    gated = [r for r in rows if r["_score"] is not None
-             and nli_model.GATE.get(nli_model.form_of(r["a"]))
-             and nli_model.GATE.get(nli_model.form_of(r["b"]))]
+    gated = [
+        r
+        for r in rows
+        if r["_score"] is not None
+        and nli_model.GATE.get(nli_model.form_of(r["a"]))
+        and nli_model.GATE.get(nli_model.form_of(r["b"]))
+    ]
     fl = [r for r in gated if r["_score"] >= thr]
     tp = sum(1 for r in fl if r["label"])
     hard = [r for r in rows if r["_score"] is not None and not r["label"]]
-    out += [f"As gated (GATE as set): {len(gated)} pairs reach the network, {len(fl)} flagged, "
-            f"{tp} true"
-            + (f", precision {tp / len(fl):.3f}, Wilson LB {wilson_lb(tp, len(fl)):.3f}"
-               if fl else "")
-            + f", hard negatives flagged {len(fl) - tp}/{len(hard)}."]
+    out += [
+        f"As gated (GATE as set): {len(gated)} pairs reach the network, {len(fl)} flagged, "
+        f"{tp} true"
+        + (f", precision {tp / len(fl):.3f}, Wilson LB {wilson_lb(tp, len(fl)):.3f}" if fl else "")
+        + f", hard negatives flagged {len(fl) - tp}/{len(hard)}."
+    ]
     if lat:
         out += ["", "Latency and RAM:", ""] + latency(spec, lat)
     return "\n".join(out) + "\n"

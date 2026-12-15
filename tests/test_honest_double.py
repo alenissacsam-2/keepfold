@@ -30,8 +30,10 @@ def embed(monkeypatch):
     monkeypatch.setattr(semantic, "_embedder", fake_embed)
 
 
-TEXT = ("I am strong at two pointers. Arrays are easy for me.\n"
-        "- I enjoy cooking. My secret diary is private.")
+TEXT = (
+    "I am strong at two pointers. Arrays are easy for me.\n"
+    "- I enjoy cooking. My secret diary is private."
+)
 
 
 def verdicts(out):
@@ -40,12 +42,16 @@ def verdicts(out):
 
 def test_check_gives_a_verdict_per_concept_sentence(root):
     async def body(call):
-        await call("keepfold_log", {"kind": "self_report",
-                                  "payload": {"concept": "two-pointers", "verdict": "correct"}})
+        await call(
+            "keepfold_log",
+            {"kind": "self_report", "payload": {"concept": "two-pointers", "verdict": "correct"}},
+        )
         out = await call("keepfold_recall", {"query": TEXT, "check": True})
         # cooking matches no concept; the private concept is not in the index
         assert [c["sentence"] for c in out["checks"]] == [
-            "I am strong at two pointers.", "Arrays are easy for me."]
+            "I am strong at two pointers.",
+            "Arrays are easy for me.",
+        ]
         assert verdicts(out) == {"two-pointers": "hedge", "arrays-basics": "unverified"}
         assert out["checks"][0]["state"] in ("learning", "needs_refresh")
         assert out["checks"][0]["title"] == "Two pointers"
@@ -53,8 +59,14 @@ def test_check_gives_a_verdict_per_concept_sentence(root):
         plain = await call("keepfold_recall", {"query": TEXT})
         assert "checks" not in plain
 
-        await call("keepfold_add", {"kind": "project", "title": "Pair finder", "fields": {
-            "status": "active", "applies": ["[[two-pointers]]"]}})
+        await call(
+            "keepfold_add",
+            {
+                "kind": "project",
+                "title": "Pair finder",
+                "fields": {"status": "active", "applies": ["[[two-pointers]]"]},
+            },
+        )
         out = await call("keepfold_recall", {"query": TEXT, "check": True})
         tp = out["checks"][0]
         assert tp["verdict"] == "ok" and tp["applied"] is True
@@ -64,9 +76,16 @@ def test_check_gives_a_verdict_per_concept_sentence(root):
 
 def test_a_shipped_project_counts_as_applied(root):
     """Audit F3: `shipped` is a real project status (`done` is not)."""
+
     async def body(call):
-        await call("keepfold_add", {"kind": "project", "title": "Pair finder", "fields": {
-            "status": "shipped", "applies": ["[[two-pointers]]"]}})
+        await call(
+            "keepfold_add",
+            {
+                "kind": "project",
+                "title": "Pair finder",
+                "fields": {"status": "shipped", "applies": ["[[two-pointers]]"]},
+            },
+        )
         out = await call("keepfold_recall", {"query": TEXT, "check": True})
         assert verdicts(out)["two-pointers"] == "ok" and out["checks"][0]["applied"] is True
 
@@ -75,9 +94,19 @@ def test_a_shipped_project_counts_as_applied(root):
 
 def test_an_old_claim_flag_no_longer_dismisses(root):
     """claim_flag was removed on 20 Nov 2026: an old vault's unfair flag is ignored."""
-    EventLog(Vault(root)).append(session="cli", kind="log", source="tutor", fields={
-        "payload": {"kind": "claim_flag", "flagged": "arrays-basics",
-                    "sentence": "Arrays are easy for me.", "fair": False}})
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="log",
+        source="tutor",
+        fields={
+            "payload": {
+                "kind": "claim_flag",
+                "flagged": "arrays-basics",
+                "sentence": "Arrays are easy for me.",
+                "fair": False,
+            }
+        },
+    )
 
     async def body(call):
         check = await call("keepfold_recall", {"query": "Arrays are easy for me.", "check": True})

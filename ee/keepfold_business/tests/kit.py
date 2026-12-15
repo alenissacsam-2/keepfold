@@ -1,10 +1,10 @@
 """Test kit (design §9, B2): users, spaces with grants, tokens and Callers on a team root.
 
-    st = kit.store(team_root)
-    a = kit.user(st, "ann")                       # active member ann@firm.test
-    kit.space(st, "hr", {a: "write", "*": "read"})
-    tid, raw = kit.token(st, a)
-    caller = kit.caller(team_root, a, tid)        # what seams.acting_as carries
+st = kit.store(team_root)
+a = kit.user(st, "ann")                       # active member ann@firm.test
+kit.space(st, "hr", {a: "write", "*": "read"})
+tid, raw = kit.token(st, a)
+caller = kit.caller(team_root, a, tid)        # what seams.acting_as carries
 """
 
 from __future__ import annotations
@@ -49,6 +49,7 @@ def caller(root: Path, user_id: str, token_id: str | None = None) -> policy.Call
 
 def other_process(code: str, *args: str) -> str:
     """Run `code` in a fresh interpreter (another process on the same team.db); its stdout."""
-    out = subprocess.run([sys.executable, "-c", code, *args], capture_output=True, text=True,
-                         timeout=120, check=True)
+    out = subprocess.run(
+        [sys.executable, "-c", code, *args], capture_output=True, text=True, timeout=120, check=True
+    )
     return out.stdout

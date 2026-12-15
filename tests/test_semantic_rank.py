@@ -37,8 +37,12 @@ def idx(tmp_path, monkeypatch):
     for i in range(N):  # each page: 1 to 5 words by a stable hash, so many cosines and ties
         h = zlib.crc32(str(i).encode())
         words = [WORDS[(h >> (3 * j)) % 8] for j in range(1 + h % 5)]
-        note(root, f"notes/p{i:02d}.md", f"title: Page {i:02d}\n",
-             f"# Page {i:02d}\n\n{' '.join(words)}")
+        note(
+            root,
+            f"notes/p{i:02d}.md",
+            f"title: Page {i:02d}\n",
+            f"# Page {i:02d}\n\n{' '.join(words)}",
+        )
     monkeypatch.setitem(semantic.FUSION, semantic.MODEL, semantic.fusion()._replace(floor=0.2))
     v = Vault(root)
     return Index(v, Catalog.load(v))
@@ -55,8 +59,14 @@ def full(idx, q, monkeypatch, **kw):
 
 
 @pytest.mark.parametrize("q", ["alpha", "beta gamma", "delta eps zeta", "theta", "eta alpha"])
-@pytest.mark.parametrize("kw", [{"limit": 3, "hops": 0}, {"limit": 5, "hops": 1},
-                                {"limit": 4, "hops": 1, "near": True, "chats": True}])
+@pytest.mark.parametrize(
+    "kw",
+    [
+        {"limit": 3, "hops": 0},
+        {"limit": 5, "hops": 1},
+        {"limit": 4, "hops": 1, "near": True, "chats": True},
+    ],
+)
 def test_the_candidate_set_gives_the_full_passs_hits(idx, monkeypatch, q, kw):
     monkeypatch.setattr(semantic, "RANK_K", 1)  # 3 to 5 candidates of 40: it must widen to be right
     got = ranks(idx, q, **kw)
@@ -94,8 +104,24 @@ def test_explain_and_rrf_read_every_page(idx, monkeypatch):
     monkeypatch.setattr(semantic, "RANK_K", 1)
     ex = {}
     hits = ranks(idx, "alpha", limit=2, hops=0, explain=ex)
-    assert set(ex) >= {"cos", "kw", "ph", "cover", "ph_cover", "at", "fused", "score", "chats",
-                       "quiet", "current", "w", "w_ph", "older", "floor", "entity"}
+    assert set(ex) >= {
+        "cos",
+        "kw",
+        "ph",
+        "cover",
+        "ph_cover",
+        "at",
+        "fused",
+        "score",
+        "chats",
+        "quiet",
+        "current",
+        "w",
+        "w_ph",
+        "older",
+        "floor",
+        "entity",
+    }
     assert len(ex["cos"]) == len(ex["at"]) == N  # every page, not the candidate set
     assert hits == full(idx, "alpha", monkeypatch, limit=2, hops=0)
     rrf = ranks(idx, "alpha", limit=2, hops=0, fuse="rrf")
@@ -104,8 +130,12 @@ def test_explain_and_rrf_read_every_page(idx, monkeypatch):
 
 def test_the_chunk_offset_comes_from_the_array(idx, monkeypatch):
     """`at` (a hit's best chunk) is the same with and without explain."""
-    note(idx.vault.root, "notes/long.md", "title: Long\n",
-         "# Long\n\n" + "filler words here. " * 400 + "\n\nalpha alpha alpha\n")
+    note(
+        idx.vault.root,
+        "notes/long.md",
+        "title: Long\n",
+        "# Long\n\n" + "filler words here. " * 400 + "\n\nalpha alpha alpha\n",
+    )
     v = Vault(idx.vault.root)
     idx2 = Index(v, Catalog.load(v))
     monkeypatch.setattr(semantic, "RANK_K", 1)
@@ -132,10 +162,17 @@ def named(tmp_path, monkeypatch):
     for i in range(graph.INLINE + 20):  # "alpha" only in the Quillon pages of every 18th
         h = zlib.crc32(str(i).encode())
         words = [WORDS[1 + (h >> (3 * j)) % 7] for j in range(1 + h % 5)]
-        who = (" We met Quillon Marsh there." + " alpha alpha alpha" * (i % 18 == 0)
-               if i % 9 == 0 else "") + (" Then Ysolde Parrish came." if i % 11 == 0 else "")
-        note(root, f"notes/p{i:02d}.md", f"title: Page {i:02d}\n",
-             f"# Page {i:02d}\n\n{' '.join(words)}.{who}")
+        who = (
+            " We met Quillon Marsh there." + " alpha alpha alpha" * (i % 18 == 0)
+            if i % 9 == 0
+            else ""
+        ) + (" Then Ysolde Parrish came." if i % 11 == 0 else "")
+        note(
+            root,
+            f"notes/p{i:02d}.md",
+            f"title: Page {i:02d}\n",
+            f"# Page {i:02d}\n\n{' '.join(words)}.{who}",
+        )
     monkeypatch.setitem(semantic.FUSION, semantic.MODEL, semantic.fusion()._replace(floor=0.2))
     v = Vault(root)
     return Index(v, Catalog.load(v))

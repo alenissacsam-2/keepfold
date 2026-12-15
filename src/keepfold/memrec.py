@@ -36,24 +36,69 @@ from typing import Any, NamedTuple
 
 SCHEMA = 1
 KINDS = ("claim", "page", "chat", "playbook", "person", "link")
-KIND_HINTS = ("profile", "preference", "goal", "decision", "procedure", "summary", "episode",
-              "other")
+KIND_HINTS = (
+    "profile",
+    "preference",
+    "goal",
+    "decision",
+    "procedure",
+    "summary",
+    "episode",
+    "other",
+)
 STATUSES = ("live", "past", "deleted", "held")
 ORIGINS = ("ai", "human", "unknown")
 TIME_SOURCES = ("world", "created", "filed", "none")
 TIERS = ("normal", "private")
 SCOPE_KEYS = ("user", "agent", "session", "namespace", "org", "project")
 # keys no record may carry: Keepfold stamps its own, and the rest never belongs in a vault
-FORBIDDEN = frozenset({
-    "id", "ts", "day", "source", "predicted_p", "grader", "grader.client",
-    "embedding", "embeddings", "vector", "vectors", "score", "scores", "weight", "weights",
-    "rank", "ranking", "credential", "credentials", "token", "tokens", "api_key", "apikey",
-    "password", "secret", "tool_code"})
+FORBIDDEN = frozenset(
+    {
+        "id",
+        "ts",
+        "day",
+        "source",
+        "predicted_p",
+        "grader",
+        "grader.client",
+        "embedding",
+        "embeddings",
+        "vector",
+        "vectors",
+        "score",
+        "scores",
+        "weight",
+        "weights",
+        "rank",
+        "ranking",
+        "credential",
+        "credentials",
+        "token",
+        "tokens",
+        "api_key",
+        "apikey",
+        "password",
+        "secret",
+        "tool_code",
+    }
+)
 
 # One adapter per name: `keepfold.mem_<name>` holds `read(path)` and `manifest(path)`.
 # Add one line per adapter (like server.PARTS); a plain tuple so T2 and T21 can walk it.
-ADAPTERS: tuple[str, ...] = ("mem0", "paste", "supermemory", "zep", "mempalace", "basicmem",
-                             "cogx", "letta", "langmem", "memobase", "memos", "redis")
+ADAPTERS: tuple[str, ...] = (
+    "mem0",
+    "paste",
+    "supermemory",
+    "zep",
+    "mempalace",
+    "basicmem",
+    "cogx",
+    "letta",
+    "langmem",
+    "memobase",
+    "memos",
+    "redis",
+)
 
 MAX_LINE = 8 * 1024 * 1024  # one JSON line; a longer one is skipped, never held whole
 MAX_TOTAL = 2 * 1024**3  # same as importers.MAX_STREAM; not imported (T2 imports this module)
@@ -113,6 +158,7 @@ class Record:
 class Report:
     """What one read saw. `lines == blank + yielded + skipped` always; final after the generator
     is exhausted."""
+
     lines: int = 0
     blank: int = 0
     yielded: int = 0
@@ -142,12 +188,18 @@ class Manifest:
     v: int = SCHEMA
 
     def to_dict(self) -> dict[str, Any]:
-        return {"v": self.v, "source_tool": self.source_tool, "tool_version": self.tool_version,
-                "exported_at": self.exported_at, "adapter_version": self.adapter_version,
-                "counts": dict(self.counts)}
+        return {
+            "v": self.v,
+            "source_tool": self.source_tool,
+            "tool_version": self.tool_version,
+            "exported_at": self.exported_at,
+            "adapter_version": self.adapter_version,
+            "counts": dict(self.counts),
+        }
 
 
 # ---- field readers: each takes anything and returns a clean value, never raises ----
+
 
 def _str(x: Any, cap: int = MAX_FIELD) -> str:
     if isinstance(x, int) and not isinstance(x, bool):
@@ -181,14 +233,14 @@ def _time(x: Any) -> str | None:
         else:
             return None
         return d.replace(microsecond=0).isoformat().replace("+00:00", "Z")
-    except (ValueError, OverflowError, OSError):
+    except ValueError, OverflowError, OSError:
         return None
 
 
 def _tags(x: Any) -> tuple[str, ...]:
     if not isinstance(x, list):
         return ()
-    seen = dict.fromkeys(t for t in (_str(i, 128) for i in x[:MAX_TAGS * 4]) if t)
+    seen = dict.fromkeys(t for t in (_str(i, 128) for i in x[: MAX_TAGS * 4]) if t)
     return tuple(list(seen)[:MAX_TAGS])
 
 
@@ -223,8 +275,10 @@ def _extra(obj: dict[str, Any], report: Report) -> dict[str, str]:
     out: dict[str, str] = {}
     given = obj.get("extra")
     top = [(k, v) for k, v in obj.items() if k not in _KNOWN]  # forbidden ones: see _record
-    for inside, items in ((True, list(given.items()) if isinstance(given, dict) else []),
-                          (False, top)):
+    for inside, items in (
+        (True, list(given.items()) if isinstance(given, dict) else []),
+        (False, top),
+    ):
         for k, v in items:
             name = _str(k, 64)
             if name.lower() in FORBIDDEN:
@@ -252,8 +306,11 @@ def _record(obj: dict[str, Any], report: Report) -> Record | str:
     if kind not in KINDS:
         report.unknown_kinds[_str(kind, 64)] += 1
         return "unknown kind"
-    text, turns, links = _text(obj.get("text")), _turns(obj.get("turns"), report), \
-        _links(obj.get("links"))
+    text, turns, links = (
+        _text(obj.get("text")),
+        _turns(obj.get("turns"), report),
+        _links(obj.get("links")),
+    )
     if kind == "chat":
         if not turns:
             return "no turns"
@@ -268,25 +325,44 @@ def _record(obj: dict[str, Any], report: Report) -> Record | str:
     status = "live" if obj.get("status") is None else _pick(obj["status"], STATUSES, "held")
     report.newer_v += v > SCHEMA
     return Record(
-        v=v, kind=kind, source_tool=_str(obj.get("source_tool")),
-        source_id=_str(obj.get("source_id")), source_version=_str(obj.get("source_version")),
-        scope=_scope(obj.get("scope")), text=text, title=_str(obj.get("title")), turns=turns,
+        v=v,
+        kind=kind,
+        source_tool=_str(obj.get("source_tool")),
+        source_id=_str(obj.get("source_id")),
+        source_version=_str(obj.get("source_version")),
+        scope=_scope(obj.get("scope")),
+        text=text,
+        title=_str(obj.get("title")),
+        turns=turns,
         kind_hint=_pick(obj.get("kind_hint"), KIND_HINTS, "other"),
-        category=_str(obj.get("category")), tags=_tags(obj.get("tags")), **clean,
-        time_source=_pick(obj.get("time_source"), TIME_SOURCES, "none"), status=status,
-        supersedes=_str(obj.get("supersedes")), links=links,
-        origin=_pick(obj.get("origin"), ORIGINS, "unknown"), inference=obj.get("inference") is True,
-        tier_hint="normal" if obj.get("tier_hint") is None
+        category=_str(obj.get("category")),
+        tags=_tags(obj.get("tags")),
+        **clean,
+        time_source=_pick(obj.get("time_source"), TIME_SOURCES, "none"),
+        status=status,
+        supersedes=_str(obj.get("supersedes")),
+        links=links,
+        origin=_pick(obj.get("origin"), ORIGINS, "unknown"),
+        inference=obj.get("inference") is True,
+        tier_hint="normal"
+        if obj.get("tier_hint") is None
         else _pick(obj["tier_hint"], TIERS, "private"),
-        extra=_extra(obj, report), note=_str(obj.get("note"), 1000))
+        extra=_extra(obj, report),
+        note=_str(obj.get("note"), 1000),
+    )
 
 
 def _no_constant(name: str) -> Any:
     raise ValueError(name)  # NaN and Infinity are not JSON
 
 
-def read_lines(lines: Iterable[bytes | None], report: Report | None = None, *,
-               max_line: int = MAX_LINE, max_total: int = MAX_TOTAL) -> Iterator[Record]:
+def read_lines(
+    lines: Iterable[bytes | None],
+    report: Report | None = None,
+    *,
+    max_line: int = MAX_LINE,
+    max_total: int = MAX_TOTAL,
+) -> Iterator[Record]:
     """Records from JSONL lines (bytes, no newline; None stands for a line too long to hold).
     Never raises on content. Blank lines are counted, every other line is yielded or skipped."""
     rep = report if report is not None else Report()
@@ -312,7 +388,7 @@ def read_lines(lines: Iterable[bytes | None], report: Report | None = None, *,
         except UnicodeDecodeError:
             rep.skip(n, "not utf-8")
             continue
-        except (ValueError, RecursionError):  # a bad line, or nested past the parser's depth
+        except ValueError, RecursionError:  # a bad line, or nested past the parser's depth
             rep.skip(n, "bad json")
             continue
         if not isinstance(obj, dict):
@@ -326,8 +402,9 @@ def read_lines(lines: Iterable[bytes | None], report: Report | None = None, *,
             yield rec
 
 
-def from_items(items: Iterable[tuple[int, dict[str, Any] | str]],
-               report: Report | None = None) -> Iterator[Record]:
+def from_items(
+    items: Iterable[tuple[int, dict[str, Any] | str]], report: Report | None = None
+) -> Iterator[Record]:
     """Records from an adapter's mapped items: (its position in the source, an interchange dict)
     or (position, the reason the adapter skips it, such as "forgotten"). Each item counts once,
     so `lines == blank + yielded + skipped` holds and the adapter's own skips reach the receipt
@@ -335,8 +412,13 @@ def from_items(items: Iterable[tuple[int, dict[str, Any] | str]],
     rep = report if report is not None else Report()
     for n, item in items:
         rep.lines += 1
-        rec = item if isinstance(item, str) else _record(item, rep) if isinstance(item, dict) \
+        rec = (
+            item
+            if isinstance(item, str)
+            else _record(item, rep)
+            if isinstance(item, dict)
             else "not an object"
+        )
         if isinstance(rec, str):
             rep.skip(n, rec)
         else:
@@ -377,29 +459,51 @@ def read(path: str | Path, report: Report | None = None, **caps: int) -> Iterato
     p = p / RECORDS if p.is_dir() else p
     rep, cut = report if report is not None else Report(), []
     with p.open("rb") as fh:
-        yield from read_lines(_file_lines(fh, caps.get("max_line", MAX_LINE),
-                                          caps.get("max_total", MAX_TOTAL), cut), rep, **caps)
+        yield from read_lines(
+            _file_lines(fh, caps.get("max_line", MAX_LINE), caps.get("max_total", MAX_TOTAL), cut),
+            rep,
+            **caps,
+        )
     rep.truncated = rep.truncated or bool(cut)
 
 
 # ---- writing, and the manifest ----
 
+
 def to_dict(rec: Record) -> dict[str, Any]:
     """The JSON shape of a record: only what is set, so `read` of it gives the record back."""
     d: dict[str, Any] = {"v": rec.v, "kind": rec.kind, "time_source": rec.time_source}
-    for f in ("source_tool", "source_id", "source_version", "text", "title", "category",
-              "supersedes", "note", "valid_from", "valid_to", "source_time", "expires"):
+    for f in (
+        "source_tool",
+        "source_id",
+        "source_version",
+        "text",
+        "title",
+        "category",
+        "supersedes",
+        "note",
+        "valid_from",
+        "valid_to",
+        "source_time",
+        "expires",
+    ):
         if getattr(rec, f):
             d[f] = getattr(rec, f)
-    for f, default in (("kind_hint", "other"), ("status", "live"), ("origin", "unknown"),
-                       ("tier_hint", "normal")):
+    for f, default in (
+        ("kind_hint", "other"),
+        ("status", "live"),
+        ("origin", "unknown"),
+        ("tier_hint", "normal"),
+    ):
         if getattr(rec, f) != default:
             d[f] = getattr(rec, f)
     if rec.scope:
         d["scope"] = dict(rec.scope)
     if rec.turns:
-        d["turns"] = [{"role": t.role, "text": t.text, **({"time": t.time} if t.time else {})}
-                      for t in rec.turns]
+        d["turns"] = [
+            {"role": t.role, "text": t.text, **({"time": t.time} if t.time else {})}
+            for t in rec.turns
+        ]
     if rec.tags:
         d["tags"] = list(rec.tags)
     if rec.links:
@@ -424,14 +528,25 @@ def read_manifest(path: str | Path) -> Manifest:
         if p.stat().st_size > MAX_MANIFEST:
             return Manifest()
         obj = json.loads(p.read_bytes().decode("utf-8"), parse_constant=_no_constant)
-    except (OSError, ValueError, RecursionError):
+    except OSError, ValueError, RecursionError:
         return Manifest()
     if not isinstance(obj, dict):
         return Manifest()
     counts = obj.get("counts")
     return Manifest(
-        source_tool=_str(obj.get("source_tool")), tool_version=_str(obj.get("tool_version")),
-        exported_at=_time(obj.get("exported_at")), adapter_version=_str(obj.get("adapter_version")),
-        counts={_str(k, 64): c for k, c in list(counts.items())[:MAX_EXTRA]
-                if isinstance(counts, dict) and _str(k, 64) and isinstance(c, int)
-                and not isinstance(c, bool) and c >= 0} if isinstance(counts, dict) else {})
+        source_tool=_str(obj.get("source_tool")),
+        tool_version=_str(obj.get("tool_version")),
+        exported_at=_time(obj.get("exported_at")),
+        adapter_version=_str(obj.get("adapter_version")),
+        counts={
+            _str(k, 64): c
+            for k, c in list(counts.items())[:MAX_EXTRA]
+            if isinstance(counts, dict)
+            and _str(k, 64)
+            and isinstance(c, int)
+            and not isinstance(c, bool)
+            and c >= 0
+        }
+        if isinstance(counts, dict)
+        else {},
+    )

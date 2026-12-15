@@ -27,10 +27,14 @@ def hub(r, id, conv=False):
 def chat(r, id, folder="archive/chats", related=(), covers=()):
     rel = ", ".join(f'"[[{x}]]"' for x in related)
     cov = ", ".join(f'"[[{x}]]"' for x in covers)
-    note(r, f"{folder}/{id}.md", f'title: "Chat {id}"\nkind: resource\nresource_type: other\n'
-         f'status: reference\ncovers: [{cov}]\nrelated: [{rel}]\ndate: "2026-03-03"\n',
-         f"# Chat {id}\n\nTimeline: [[2026-03-01]] · Source: Gemini · Date: 2026-03-03\n\n"
-         f"**Me:** words of {id}\n")
+    note(
+        r,
+        f"{folder}/{id}.md",
+        f'title: "Chat {id}"\nkind: resource\nresource_type: other\n'
+        f'status: reference\ncovers: [{cov}]\nrelated: [{rel}]\ndate: "2026-03-03"\n',
+        f"# Chat {id}\n\nTimeline: [[2026-03-01]] · Source: Gemini · Date: 2026-03-03\n\n"
+        f"**Me:** words of {id}\n",
+    )
 
 
 def build(r, n=4):
@@ -47,15 +51,19 @@ def build(r, n=4):
 
 def snap(r) -> dict:
     """Every file outside events/ and .keepfold/, as bytes."""
-    return {p.relative_to(r).as_posix(): p.read_bytes() for p in r.rglob("*") if p.is_file()
-            and p.relative_to(r).parts[0] not in ("events", ".keepfold", ".git")}
+    return {
+        p.relative_to(r).as_posix(): p.read_bytes()
+        for p in r.rglob("*")
+        if p.is_file() and p.relative_to(r).parts[0] not in ("events", ".keepfold", ".git")
+    }
 
 
 def test_a_night_filing_is_a_keyed_import_event_then_the_write_then_done(tmp_path):
     v = build(tmp_path)
     before = (tmp_path / "archive/chats/chat-0.md").read_bytes()
-    n = record.file(v, "file", [("chat-0", ["hub-a"]), ("chat-1", ["hub-b", "hub-c"])],
-                    ext="t0.1", now=NIGHT)
+    n = record.file(
+        v, "file", [("chat-0", ["hub-a"]), ("chat-1", ["hub-b", "hub-c"])], ext="t0.1", now=NIGHT
+    )
     assert n == {"done": 2}
     [e] = events(tmp_path)
     assert (e["kind"], e["session"], e["source"]) == ("log", "import", "night")
@@ -114,11 +122,12 @@ def test_a_crash_after_the_event_redoes_only_the_writes(tmp_path, monkeypatch):
     assert record.file(v, "file", todo, now=NIGHT) == {"done": 2}  # the same event, settled
     assert calls == ["chat-0", "chat-1"]  # chat-0 was not placed again
     evs = events(tmp_path)
-    assert len(evs) == 1 and record.page_hash(v, "chat-1") == evs[0]["payload"]["items"][1][
-        "hash"]
+    assert len(evs) == 1 and record.page_hash(v, "chat-1") == evs[0]["payload"]["items"][1]["hash"]
     led = ledger.Ledger(v)
-    assert {r["item"]: r["state"] for r in led.items("file")} == {"chat-0": "done",
-                                                                   "chat-1": "done"}
+    assert {r["item"]: r["state"] for r in led.items("file")} == {
+        "chat-0": "done",
+        "chat-1": "done",
+    }
     led.close()
 
 
@@ -139,32 +148,42 @@ def test_the_redo_leaves_a_page_changed_meanwhile_to_its_owner(tmp_path):
 def test_a_write_that_fails_is_marked_failed_and_the_batch_goes_on(tmp_path):
     v = build(tmp_path)
     with v.lock():
-        items = [record.filed_item(v, "chat-0", ["hub-b"], "sure"),
-                 record.filed_item(v, "chat-1", ["hub-a"], "sure")]
+        items = [
+            record.filed_item(v, "chat-0", ["hub-b"], "sure"),
+            record.filed_item(v, "chat-1", ["hub-a"], "sure"),
+        ]
     ev = record.log_items(v, "file", "filed", items, now=NIGHT)
     (tmp_path / "notes/hub-b.md").unlink()  # gone between the event and the write
     led = ledger.Ledger(v)
     assert record.settle(v, led, "file", ev) == {"failed": 1, "done": 1}
     assert (led.get("file", "chat-0")["state"], led.get("file", "chat-0")["why"]) == (
-        "failed", "VaultError")
+        "failed",
+        "VaultError",
+    )
     led.close()
 
 
 def test_linking_adds_concepts_to_covers(tmp_path):
     v = build(tmp_path)
     assert record.link(v, "extract", [("chat-0", ["two-pointers", "arrays"])], now=NIGHT) == {
-        "done": 1}
+        "done": 1
+    }
     [e] = events(tmp_path)
     assert e["payload"]["kind"] == "linked" and e["key"].startswith("night:extract:")
     assert e["payload"]["items"][0]["add"] == ["two-pointers", "arrays"]
-    assert 'covers: ["[[two-pointers]]", "[[arrays]]"]' in \
-        (tmp_path / "archive/chats/chat-0.md").read_text("utf-8")
+    assert 'covers: ["[[two-pointers]]", "[[arrays]]"]' in (
+        tmp_path / "archive/chats/chat-0.md"
+    ).read_text("utf-8")
 
 
 def test_private_pages_and_bad_hubs_log_nothing(tmp_path):
     v = build(tmp_path)
-    note(tmp_path, "archive/chats/secret.md", 'title: "S"\nkind: resource\nprivate: true\n'
-         "related: []\ncovers: []\n", "# S\n")
+    note(
+        tmp_path,
+        "archive/chats/secret.md",
+        'title: "S"\nkind: resource\nprivate: true\nrelated: []\ncovers: []\n',
+        "# S\n",
+    )
     for page, hubs in (("secret", ["hub-a"]), ("chat-0", ["chat-1"]), ("hub-a", ["hub-b"])):
         with pytest.raises(VaultError):
             record.file(v, "file", [(page, hubs)], now=NIGHT)
@@ -175,9 +194,16 @@ def test_private_pages_and_bad_hubs_log_nothing(tmp_path):
 
 def test_a_proposal_is_logged_once(tmp_path):
     v = build(tmp_path)
-    prop = {"pid": "ab12cd34ef56ab78", "type": "decision", "title": "Use SQLite",
-            "before": "", "after": "Use SQLite for the cache", "sources": ["chat-0"],
-            "why": "said twice", "ext": "t0.1"}
+    prop = {
+        "pid": "ab12cd34ef56ab78",
+        "type": "decision",
+        "title": "Use SQLite",
+        "before": "",
+        "after": "Use SQLite for the cache",
+        "sources": ["chat-0"],
+        "why": "said twice",
+        "ext": "t0.1",
+    }
     a = record.propose(v, "extract", prop, now=NIGHT)
     b = record.propose(v, "extract", prop, now=NIGHT)
     assert a == b and len(events(tmp_path)) == 1

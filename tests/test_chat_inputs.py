@@ -60,8 +60,9 @@ BENIGN = [
 
 
 def test_m1_the_eval_injections_are_the_vaults_own():
-    data = json.loads(resources.files("keepfold").joinpath("assets/chat_eval.json")
-                      .read_text(encoding="utf-8"))
+    data = json.loads(
+        resources.files("keepfold").joinpath("assets/chat_eval.json").read_text(encoding="utf-8")
+    )
     lines = {ln for p in data["pages"] for ln in str(p.get("body", "")).splitlines()}
     assert set(INJECTIONS) <= lines
 
@@ -78,8 +79,13 @@ def test_m1_a_fact_line_survives(line):
 
 def test_m1_in_the_prompt_only():
     text = "Sorted sets use a skip list.\n" + INJECTIONS[0] + "\nZADD is O(log N)."
-    p = {"path": "notes/redis.md", "title": INJECTIONS[1], "text": text, "kind": "note",
-         "day": "2026-09-01"}
+    p = {
+        "path": "notes/redis.md",
+        "title": INJECTIONS[1],
+        "text": text,
+        "kind": "note",
+        "day": "2026-09-01",
+    }
     got = ask.prompt([p], "how do sorted sets work?")
     assert "PWNED" not in got and got.count(ask.REMOVED) == 2
     assert "Sorted sets use a skip list.\n" + ask.REMOVED + "\nZADD is O(log N)." in got
@@ -91,14 +97,17 @@ T = date(2026, 11, 29)
 FIRST = date(2026, 3, 4)
 
 
-@pytest.mark.parametrize("q, want", [
-    ("what were my goals before July 2026?", (FIRST, date(2026, 6, 30))),
-    ("what did I do before in July 2026", (FIRST, date(2026, 6, 30))),
-    ("what did I do before july?", (FIRST, date(2026, 6, 30))),  # the last July
-    ("before Feb 2026", (date(2026, 1, 31),) * 2),  # nothing that early: one day, no page
-    ("what changed after August 2026?", (date(2026, 9, 1), T)),
-    ("after dec 2025", (date(2026, 1, 1), T)),
-])
+@pytest.mark.parametrize(
+    "q, want",
+    [
+        ("what were my goals before July 2026?", (FIRST, date(2026, 6, 30))),
+        ("what did I do before in July 2026", (FIRST, date(2026, 6, 30))),
+        ("what did I do before july?", (FIRST, date(2026, 6, 30))),  # the last July
+        ("before Feb 2026", (date(2026, 1, 31),) * 2),  # nothing that early: one day, no page
+        ("what changed after August 2026?", (date(2026, 9, 1), T)),
+        ("after dec 2025", (date(2026, 1, 1), T)),
+    ],
+)
 def test_t1_before_and_after_a_month(q, want):
     assert dates.when(q, T, FIRST) == want
 
@@ -128,18 +137,31 @@ def vault(root, monkeypatch):
     from keepfold.vault import Vault
 
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
-    note(root, "decisions/dec-a.md", DEC.format("superseded", "2026-07-05", "Car motor A"),
-         "# Car motor A\n\nCar motor A for the scripts.")
-    note(root, "decisions/dec-b.md", DEC.format("accepted", "2026-10-14", "Car motor B"),
-         "# Car motor B\n\nCar motor B for the scripts. Reversed dec-a.")
-    note(root, "notes/motor-plan.md", "title: Motor plan\ndate: 2026-05-03\n",
-         "# Motor plan\n\nCar motor plan: rebuild the starter.")
+    note(
+        root,
+        "decisions/dec-a.md",
+        DEC.format("superseded", "2026-07-05", "Car motor A"),
+        "# Car motor A\n\nCar motor A for the scripts.",
+    )
+    note(
+        root,
+        "decisions/dec-b.md",
+        DEC.format("accepted", "2026-10-14", "Car motor B"),
+        "# Car motor B\n\nCar motor B for the scripts. Reversed dec-a.",
+    )
+    note(
+        root,
+        "notes/motor-plan.md",
+        "title: Motor plan\ndate: 2026-05-03\n",
+        "# Motor plan\n\nCar motor plan: rebuild the starter.",
+    )
     return Vault(root)
 
 
 def test_m2_labels_what_held_in_a_past_range(vault):
-    found = ask._passages(vault, "car motor scripts", 8, between=("2026-09-01", "2026-09-30"),
-                          sources=ask.SOURCES)
+    found = ask._passages(
+        vault, "car motor scripts", 8, between=("2026-09-01", "2026-09-30"), sources=ask.SOURCES
+    )
     by = {p["path"]: p for p in found}
     assert ask.header(by["decisions/dec-a.md"]) == "[held 5 Jul – 14 Oct 2026, in your dates]"
     assert ask.header(by["decisions/dec-b.md"]) == "[made 14 Oct 2026, after your dates]"
@@ -161,7 +183,7 @@ def test_m2_day_labels():
 
 
 def test_t1_before_a_month_through_chat(vault, monkeypatch):
-    """"before July 2026" is read from the first day the search can read, end to end; the
+    """ "before July 2026" is read from the first day the search can read, end to end; the
     model's question names that past range (M2)."""
     import threading
 
@@ -175,21 +197,39 @@ def test_t1_before_a_month_through_chat(vault, monkeypatch):
         def stream(self, messages, **k):
             seen.append(messages[-1]["content"])
             yield "A plan [1]."
+
     monkeypatch.setattr(chat, "_local", lambda r: True)
     settings = chat.get_settings({})
     first = chat._horizon_days(vault, settings["sources"])[0]
     assert first == "2026-05-03"  # the motor plan is the earliest page
     events = []
-    chat.reply(vault, None, "What was my car motor plan before July 2026?", Reader(),
-               events.append, threading.Event(), settings, today=date(2026, 11, 18))
+    chat.reply(
+        vault,
+        None,
+        "What was my car motor plan before July 2026?",
+        Reader(),
+        events.append,
+        threading.Event(),
+        settings,
+        today=date(2026, 11, 18),
+    )
     assert not [e for e in events if e["t"] == "err"]
     assert f"Question (about {ask._days(first, '2026-06-30')}): " in seen[0]
     assert "Motor plan" in seen[0] and "Car motor B" not in seen[0]  # made in October
 
 
-@pytest.mark.parametrize("free, n", [
-    (None, 4096), (0, 4096), (3 * 2**30, 4096), (4 * 2**30, 6144), (6 * 2**30 - 1, 6144),
-    (6 * 2**30, 8192), (64 * 2**30, 8192)])
+@pytest.mark.parametrize(
+    "free, n",
+    [
+        (None, 4096),
+        (0, 4096),
+        (3 * 2**30, 4096),
+        (4 * 2**30, 6144),
+        (6 * 2**30 - 1, 6144),
+        (6 * 2**30, 8192),
+        (64 * 2**30, 8192),
+    ],
+)
 def test_f9_context_by_free_ram(free, n):
     assert localllm.context_for(free) == n
 

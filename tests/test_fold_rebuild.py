@@ -66,8 +66,9 @@ def synth(root: Path, n: int = N) -> Path:
     d.mkdir(parents=True)
     for i in range(n):
         p = d / f"n{i:05d}.md"
-        p.write_bytes(f"---\ntitle: Page {i} café\n---\nalpha{i % 7} beta{i % 11} uniq{i} 数据库\n"
-                      .encode())
+        p.write_bytes(
+            f"---\ntitle: Page {i} café\n---\nalpha{i % 7} beta{i % 11} uniq{i} 数据库\n".encode()
+        )
         os.utime(p, ns=(t, t))
     return root
 
@@ -89,8 +90,9 @@ def dump(st: IndexStore) -> dict:
     for t in ("fts", "phon", "phw"):
         db.execute(f"DROP TABLE IF EXISTS temp.v_{t}")
         db.execute(f"CREATE VIRTUAL TABLE temp.v_{t} USING fts5vocab(main, {t}, instance)")
-        out[t] = db.execute(f"SELECT term, doc, col, offset FROM temp.v_{t} "
-                            "ORDER BY term, doc, col, offset").fetchall()
+        out[t] = db.execute(
+            f"SELECT term, doc, col, offset FROM temp.v_{t} ORDER BY term, doc, col, offset"
+        ).fetchall()
         out[t + "_sz"] = db.execute(f"SELECT id, sz FROM {t}_docsize ORDER BY id").fetchall()
         db.execute(f"DROP TABLE temp.v_{t}")
     out["derived"] = db.execute("SELECT * FROM derived ORDER BY rowid").fetchall()
@@ -100,8 +102,9 @@ def dump(st: IndexStore) -> dict:
 
 
 def match(st: IndexStore, q: str):
-    return st.db.execute(f"SELECT id, {SNIP} FROM fts WHERE fts MATCH ? ORDER BY {BM25}, id",
-                         (q,)).fetchall()
+    return st.db.execute(
+        f"SELECT id, {SNIP} FROM fts WHERE fts MATCH ? ORDER BY {BM25}, id", (q,)
+    ).fetchall()
 
 
 def drain(st: IndexStore) -> None:
@@ -127,6 +130,7 @@ def stale(mk, tmp_path, monkeypatch):
         monkeypatch.setattr(index_cols, "FOLDS", NEW)
         monkeypatch.setattr(index_store, "LAZY_ABOVE", 10 if batched else 10**9)
         return v, st, cat
+
     return open_
 
 
@@ -152,8 +156,9 @@ def test_the_batched_result_is_the_blocking_result(stale, base, tmp_path, which)
     assert dump(st) == got
 
 
-def test_a_kill_after_three_batches_resumes_and_gives_the_same_result(base, stale, tmp_path,
-                                                                       monkeypatch):
+def test_a_kill_after_three_batches_resumes_and_gives_the_same_result(
+    base, stale, tmp_path, monkeypatch
+):
     v, st, cat = stale(copy_of(base, tmp_path))
     st.db  # noqa: B018
     batches(st, 3)
@@ -180,7 +185,8 @@ def test_a_page_written_mid_rebuild_is_in_the_result(base, stale, tmp_path):
     batches(st, 3)  # rowids 1..300 are done
     for name, body in (("n00010", "zzedit10 rewritten"), ("n02000", "zzedit2000 rewritten")):
         (root / "notes" / f"{name}.md").write_bytes(
-            f"---\ntitle: Edited {name}\n---\n{body}\n".encode())
+            f"---\ntitle: Edited {name}\n---\n{body}\n".encode()
+        )
     (root / "notes" / "n99999.md").write_bytes(b"---\ntitle: Brand new\n---\nzznew99999 fresh\n")
     st.sync(cat)
     for q, who in EDITS:
@@ -204,6 +210,7 @@ def test_find_answers_during_the_rebuild(base, stale, tmp_path):
     assert meta(st, "folds") != NEW  # still the old tables
     assert {q: match(st, q) for q in before} == before and st.integrity()
     from keepfold.index import Index
+
     idx = Index(v, cat, save=False)
     assert "n00007" in [h["id"] for h in idx.find("uniq7")]
     idx.close()
@@ -220,8 +227,9 @@ def test_a_forget_mid_rebuild_leaves_the_page_in_neither_set(base, stale, tmp_pa
         rowid = st.db.execute("SELECT rowid FROM pages WHERE rel = ?", (rel,)).fetchone()[0]
         assert st._drop_page(rel) == name
         for t in ("fts", "phon", "fts_new", "phon_new", "phw_new"):
-            assert not st.db.execute(f"SELECT 1 FROM {t}_docsize WHERE id = ?",
-                                     (rowid,)).fetchone(), t
+            assert not st.db.execute(
+                f"SELECT 1 FROM {t}_docsize WHERE id = ?", (rowid,)
+            ).fetchone(), t
         assert not st.db.execute("SELECT 1 FROM derived_new WHERE rowid = ?", (rowid,)).fetchone()
     st.scrub()
     assert not match(st, '"uniq10"') and not match(st, '"uniq2000"')
@@ -252,8 +260,9 @@ def test_a_small_store_keeps_the_one_transaction_rebuild(stale, tmp_path):
     assert meta(st, "folds") == NEW and "fts_new" not in tables(st)
 
 
-def test_release_during_a_rebuild_stops_the_thread_and_the_next_open_resumes(base, 
-        stale, tmp_path, monkeypatch):
+def test_release_during_a_rebuild_stops_the_thread_and_the_next_open_resumes(
+    base, stale, tmp_path, monkeypatch
+):
     v, st, cat = stale(copy_of(base, tmp_path))
     real = IndexStore._fold_batch
 
@@ -261,6 +270,7 @@ def test_release_during_a_rebuild_stops_the_thread_and_the_next_open_resumes(bas
         r = real(self)
         time.sleep(0.02)
         return r
+
     monkeypatch.setattr(IndexStore, "_fold_batch", slow)
     st.catalog = cat
     st.db  # noqa: B018
@@ -308,12 +318,16 @@ def test_a_forgotten_page_leaves_no_text_in_the_file_after_the_swap(base, stale,
     v, st, cat = stale(root)
     st.db  # noqa: B018
     batches(st, 3)
-    rowids = {n: st.db.execute("SELECT rowid FROM pages WHERE id = ?", (n,)).fetchone()[0]
-              for n in secrets}
+    rowids = {
+        n: st.db.execute("SELECT rowid FROM pages WHERE id = ?", (n,)).fetchone()[0]
+        for n in secrets
+    }
     assert rowids["n00000"] <= 300 < rowids["n02499"]  # one folded already, one not yet
     for name, word in secrets.items():
-        assert word.decode() in st.db.execute("SELECT body FROM pages WHERE id = ?",
-                                              (name,)).fetchone()[0]  # it was indexed
+        assert (
+            word.decode()
+            in st.db.execute("SELECT body FROM pages WHERE id = ?", (name,)).fetchone()[0]
+        )  # it was indexed
         (root / "notes" / f"{name}.md").unlink()
         st._drop_page(f"notes/{name}.md")
     drain(st)
@@ -324,15 +338,19 @@ def test_a_forgotten_page_leaves_no_text_in_the_file_after_the_swap(base, stale,
         assert not any(w in f.read_bytes() for w in secrets.values()), f.name
 
 
-def test_a_changed_table_shape_is_rebuilt_blocking_and_find_answers(base, stale, tmp_path,
-                                                                    monkeypatch):
+def test_a_changed_table_shape_is_rebuilt_blocking_and_find_answers(
+    base, stale, tmp_path, monkeypatch
+):
     """The old tables serve only while their columns are the ones the queries select: a changed
     column of `derived` (here a rename) takes today's blocking rebuild, which makes the table
     again. A tokenizer change alone stays batched (the other tests)."""
     v, st, cat = stale(copy_of(base, tmp_path))
     real = index_store._derived_sql
-    monkeypatch.setattr(index_store, "_derived_sql", lambda s="": real(s).replace(
-        "hbody TEXT)", "hbody2 TEXT)").replace("d.hbody", "d.hbody2"))
+    monkeypatch.setattr(
+        index_store,
+        "_derived_sql",
+        lambda s="": real(s).replace("hbody TEXT)", "hbody2 TEXT)").replace("d.hbody", "d.hbody2"),
+    )
     st.db  # noqa: B018
     assert meta(st, "folds") == NEW and meta(st, "folds_next") is None
     assert "fts_new" not in tables(st)

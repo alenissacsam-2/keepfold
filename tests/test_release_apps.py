@@ -28,7 +28,10 @@ def test_triggers_jobs_and_permissions():
     assert flow["permissions"] == {"contents": "write"}
     attest = flow["jobs"].pop("attest")  # R41: signing rights live in their own job, not the builds
     assert attest["permissions"] == {
-        "contents": "write", "id-token": "write", "attestations": "write"}
+        "contents": "write",
+        "id-token": "write",
+        "attestations": "write",
+    }
     assert set(attest["needs"]) == set(flow["jobs"])
     jobs = flow["jobs"]
     assert sorted(j["runs-on"] for j in jobs.values()) == ["macos-26", "ubuntu-24.04"]
@@ -58,10 +61,16 @@ def test_every_action_is_pinned_like_the_other_workflows():
 def test_sizes_json_has_a_baseline_slot_per_release_file():
     sizes = json.loads((ROOT / "packaging" / "sizes.json").read_text(encoding="utf-8"))
     assert {k for k in sizes if not k.startswith("_")} == {
-        "Keepfold-<v>-macos-arm64.dmg", "Keepfold-<v>-macos-arm64.zip",
-        "keepfold_<v>_amd64.deb", "keepfold-<v>-linux-x86_64.tar.gz"}
-    assert all(v is None or (isinstance(v, int) and v > 0)
-               for k, v in sizes.items() if not k.startswith("_"))
+        "Keepfold-<v>-macos-arm64.dmg",
+        "Keepfold-<v>-macos-arm64.zip",
+        "keepfold_<v>_amd64.deb",
+        "keepfold-<v>-linux-x86_64.tar.gz",
+    }
+    assert all(
+        v is None or (isinstance(v, int) and v > 0)
+        for k, v in sizes.items()
+        if not k.startswith("_")
+    )
 
 
 def test_size_budget(tmp_path):
@@ -69,6 +78,7 @@ def test_size_budget(tmp_path):
         p = tmp_path / name
         p.write_bytes(b"x" * size)
         return str(p)
+
     sizes = {"a-<v>.zip": 100, "b-<v>.deb": None}
     out = check_sizes.check("1.2.3", [f("a-1.2.3.zip", 125), f("b-1.2.3.deb", 999)], sizes)
     assert out[0].startswith("ok") and out[1].startswith("skip")  # +25% exactly passes

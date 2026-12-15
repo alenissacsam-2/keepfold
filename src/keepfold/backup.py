@@ -70,8 +70,12 @@ from keepfold.seal import SealedReader, SealedWriter, Stanza, X25519Identity, X2
 from keepfold.vault import PRIVATE_BROWSE_DIR, Vault, VaultError, check_day, sqlite_ro_uri
 
 # the newest zips kept per reason (D7 §6); manual's 10 is the owner's choice (verdict Q11 a)
-KEEP = {"manual": 10, "update": 3, "migrate": 3,  # migrate: keepfold.migrations, before a run
-        "auto": 4}  # auto: the app's weekly backup (G12), only once backups are encrypted
+KEEP = {
+    "manual": 10,
+    "update": 3,
+    "migrate": 3,  # migrate: keepfold.migrations, before a run
+    "auto": 4,
+}  # auto: the app's weekly backup (G12), only once backups are encrypted
 SEALED_DIR = ".keepfold-sealed"  # a sealed zip's own folder: never unpacked into a vault
 KEYS_MEMBER = f"{SEALED_DIR}/redaction-keys"
 MAX_KEYS = 1 << 20  # a restore reads at most this many bytes of redaction keys (32 bytes each)
@@ -79,8 +83,13 @@ SNAP_PREFIX, SNAP_MAX_AGE = "backup-snap-", 86400  # a crash's leftover is swept
 CHAT_STATE = ".keepfold/chat-import.sqlite"  # chat_import.STATE
 # store.PATH, vectors.CACHE and semantic.CACHE (not imported: numpy is slow to load), and the
 # night ledger (night.ledger.PATH: ids, hashes and counts only, so --no-private keeps it)
-DBS = (".keepfold/browse/store.db", ".keepfold/browse/vectors-private.db", ".keepfold/vectors.db",
-       CHAT_STATE, ".keepfold/night.sqlite")
+DBS = (
+    ".keepfold/browse/store.db",
+    ".keepfold/browse/vectors-private.db",
+    ".keepfold/vectors.db",
+    CHAT_STATE,
+    ".keepfold/night.sqlite",
+)
 EXTRA_DIR = ".keepfold-extra"  # G14: a backup's own extras; restore never unpacks them as files
 SETTINGS_MEMBER = f"{EXTRA_DIR}/keepfold-settings.yaml"
 CHATS_PREFIX = f"{EXTRA_DIR}/chats/"
@@ -91,8 +100,21 @@ MAX_SETTINGS = 1 << 20
 SETTINGS_KEYS = ("exclude", "browse", "chat", "mcp", "localllm", "git")
 # inside them, a key whose name holds one of these is dropped (secrets, and any address: the
 # localllm `url`, a cloud model's `base_url`)
-DENY = ("key", "token", "secret", "passw", "credential", "auth", "cookie", "bearer", "url", "uri",
-        "endpoint", "address", "host")
+DENY = (
+    "key",
+    "token",
+    "secret",
+    "passw",
+    "credential",
+    "auth",
+    "cookie",
+    "bearer",
+    "url",
+    "uri",
+    "endpoint",
+    "address",
+    "host",
+)
 _SECRETISH = re.compile(r"AGE-SECRET-KEY-|\bsk-[A-Za-z0-9_-]{16,}|\bBearer\s", re.I)
 VECTOR_DBS = (".keepfold/browse/vectors-private.db", ".keepfold/vectors.db")
 log = logging.getLogger(__name__)
@@ -101,8 +123,16 @@ log = logging.getLogger(__name__)
 def _dbs(root: Path) -> list[str]:
     """DBS with every search model's copy of a vector store that exists (semantic.store_rel's
     `<name>-<tag>.db`, found by name: semantic loads numpy)."""
-    return [*DBS, *(p.relative_to(root).as_posix() for d in VECTOR_DBS
-                    for p in sorted(root.glob(f"{d[:-3]}-*.db")))]
+    return [
+        *DBS,
+        *(
+            p.relative_to(root).as_posix()
+            for d in VECTOR_DBS
+            for p in sorted(root.glob(f"{d[:-3]}-*.db"))
+        ),
+    ]
+
+
 # group 3 is ".age": a sealed backup. No reason: a 0.x manual zip
 ZIP_RE = re.compile(r"keepfold-(\d{8}-\d{6})(?:-([a-z]+))?\.zip(\.age)?")
 ID_RE = re.compile(r"[0-9A-Za-z]{10,40}")  # a vault_id fit to name a folder
@@ -121,8 +151,8 @@ def private_files(root: Path) -> set[Path]:
     v = Vault(root)
     pages = ask.private_pages(v, Index(v, Catalog.load(v))).values()
     return {(root / path).resolve() for path, _ in pages} | {
-        (root / str(n["fields"]["source"])).resolve() for _, n in pages
-        if n["fields"].get("source")}
+        (root / str(n["fields"]["source"])).resolve() for _, n in pages if n["fields"].get("source")
+    }
 
 
 def _refuse(msg: str) -> VaultError:
@@ -134,13 +164,19 @@ def base(root: Path | None = None) -> Path:
     ~/.keepfold/backups. It also holds `recovery-identity.age` (the passphrase-sealed recovery
     key, made by `keepfold backup setup`). VaultError when it is inside the vault `root`."""
     from keepfold import taint
+
     cfg = taint.config().get("backup")
     f = cfg.get("folder") if isinstance(cfg, dict) else None
-    where = (Path(f).expanduser() if isinstance(f, str) and f.strip()
-             else Path.home() / ".keepfold" / "backups").resolve()
+    where = (
+        Path(f).expanduser()
+        if isinstance(f, str) and f.strip()
+        else Path.home() / ".keepfold" / "backups"
+    ).resolve()
     if root is not None and where.is_relative_to(Path(root).resolve()):
-        raise _refuse(f"The backup folder {where} (backup.folder in config.yaml) is inside the "
-                      "vault; pick a folder outside it, ideally on another drive.")
+        raise _refuse(
+            f"The backup folder {where} (backup.folder in config.yaml) is inside the "
+            "vault; pick a folder outside it, ideally on another drive."
+        )
     return where
 
 
@@ -157,8 +193,11 @@ def folder(root: Path) -> Path:
 def zips(d: Path, reason: str | None = None) -> list[Path]:
     """The backup files in `d` (plain `.zip` and sealed `.zip.age`; of `reason`, if given),
     oldest first."""
-    out = [(m[1], p) for p in Path(d).glob("keepfold-*.zip*")
-           if (m := ZIP_RE.fullmatch(p.name)) and reason in (None, m[2] or "manual")]
+    out = [
+        (m[1], p)
+        for p in Path(d).glob("keepfold-*.zip*")
+        if (m := ZIP_RE.fullmatch(p.name)) and reason in (None, m[2] or "manual")
+    ]
     return [p for _, p in sorted(out)]
 
 
@@ -170,6 +209,7 @@ def last(root: Path) -> Path | None:
 def encrypted() -> bool:
     """`keepfold backup setup` has run (`backup.recovery` in config.yaml)."""
     from keepfold import taint
+
     cfg = taint.config().get("backup")
     return bool(isinstance(cfg, dict) and cfg.get("recovery"))
 
@@ -180,7 +220,7 @@ def age_days(root: Path, now: float | None = None) -> int | None:
     try:
         p = last(root)
         return None if p is None else int(((now or time.time()) - p.stat().st_mtime) // 86400)
-    except (OSError, VaultError):
+    except OSError, VaultError:
         return None
 
 
@@ -196,9 +236,12 @@ def due(root: Path, now: float | None = None) -> bool:
 def stale(root: Path, now: float | None = None) -> tuple[str, str]:
     """(what, next step) for an old or missing backup: the doctor row and the Status nudge."""
     age = age_days(root, now)
-    return ("never backed up" if age is None else f"last backup {age} days ago",
-            "Run `keepfold backup`." if encrypted() else
-            "Run `keepfold backup setup` first, then `keepfold backup`.")
+    return (
+        "never backed up" if age is None else f"last backup {age} days ago",
+        "Run `keepfold backup`."
+        if encrypted()
+        else "Run `keepfold backup setup` first, then `keepfold backup`.",
+    )
 
 
 def _walk(top: Path, skip_dirs, skip_files):
@@ -267,11 +310,15 @@ def _sealing(root: Path, dest_dir: Path) -> tuple[X25519Recipient, bytes] | None
     stop the backup. A recovery key in the credential store counts as set up even when
     config.yaml lost `backup.recovery`."""
     from keepfold import credstore, taint
+
     if taint.config_error():
-        raise VaultError("config_unreadable", "Keepfold cannot read ~/.keepfold/config.yaml, so "
-                         "it cannot tell whether your backups are meant to be encrypted, and no "
-                         "backup was made (a plain one would be unprotected). Fix the file "
-                         "(`keepfold doctor` says where), then back up again.")
+        raise VaultError(
+            "config_unreadable",
+            "Keepfold cannot read ~/.keepfold/config.yaml, so "
+            "it cannot tell whether your backups are meant to be encrypted, and no "
+            "backup was made (a plain one would be unprotected). Fix the file "
+            "(`keepfold doctor` says where), then back up again.",
+        )
     cfg = taint.config().get("backup")
     pub = cfg.get("recovery") if isinstance(cfg, dict) else None
     stored = credstore.get(bk.CRED_NAME)
@@ -280,9 +327,12 @@ def _sealing(root: Path, dest_dir: Path) -> tuple[X25519Recipient, bytes] | None
     elif stored is not None:
         try:
             rec = X25519Identity.parse(stored.decode("ascii")).recipient()
-        except (VaultError, UnicodeDecodeError):
-            raise VaultError("credstore_error", "The stored recovery key is damaged; Keepfold "
-                             "leaves it as it is, and no backup was made.") from None
+        except VaultError, UnicodeDecodeError:
+            raise VaultError(
+                "credstore_error",
+                "The stored recovery key is damaged; Keepfold "
+                "leaves it as it is, and no backup was made.",
+            ) from None
     else:
         return None
     places: list[Path] = []
@@ -296,13 +346,17 @@ def _sealing(root: Path, dest_dir: Path) -> tuple[X25519Recipient, bytes] | None
             return rec, (d / bk.IDENTITY_FILE).read_bytes()
         except OSError:
             continue
-    raise VaultError("backup_key_missing", "Backups are set up to be encrypted, but "
-                     f"{bk.IDENTITY_FILE} is missing from the backup folder, so no backup was "
-                     "made (a plain one would be unprotected). Put the file back.")
+    raise VaultError(
+        "backup_key_missing",
+        "Backups are set up to be encrypted, but "
+        f"{bk.IDENTITY_FILE} is missing from the backup folder, so no backup was "
+        "made (a plain one would be unprotected). Put the file back.",
+    )
 
 
 def _shreddable() -> bool:
     from keepfold import taint
+
     cfg = taint.config().get("backup")
     return isinstance(cfg, dict) and cfg.get("shreddable") is True
 
@@ -321,10 +375,13 @@ def _own_folder(root: Path, d: Path) -> bool:
 
 
 def _escrow_clash(name: str) -> VaultError:
-    return VaultError("backup_escrow_differs", f"This backup folder already holds a {name} that "
-                      "is not this computer's (another computer's, or from before the passphrase "
-                      "was changed), so nothing was written. Move that file away, or back up to "
-                      "another folder.")
+    return VaultError(
+        "backup_escrow_differs",
+        f"This backup folder already holds a {name} that "
+        "is not this computer's (another computer's, or from before the passphrase "
+        "was changed), so nothing was written. Move that file away, or back up to "
+        "another folder.",
+    )
 
 
 def _ring(rec: X25519Recipient, where: Path, ids=None) -> bk.Keyring:
@@ -338,8 +395,9 @@ def _ring(rec: X25519Recipient, where: Path, ids=None) -> bk.Keyring:
             seal.open_bytes(esc.read_bytes(), list(ids))
         except VaultError:
             raise _escrow_clash("keyring.age") from None
-    return bk.Keyring.load(bk.default_live(), Path(where) / "keyring.age",
-                           identities=ids, recipients=[rec])
+    return bk.Keyring.load(
+        bk.default_live(), Path(where) / "keyring.age", identities=ids, recipients=[rec]
+    )
 
 
 _DROP = object()
@@ -349,9 +407,13 @@ def _clean(v, key: str = ""):
     """`v` without what must not travel: a dict key that holds a DENY word, a string that holds
     a link or looks like a key (an address, a secret), and what that leaves empty."""
     if isinstance(v, dict):
-        out = {k: c for k, x in v.items() if isinstance(k, str)
-               and not any(d in k.lower() for d in DENY)
-               and (c := _clean(x, k)) is not _DROP}
+        out = {
+            k: c
+            for k, x in v.items()
+            if isinstance(k, str)
+            and not any(d in k.lower() for d in DENY)
+            and (c := _clean(x, k)) is not _DROP
+        }
         return out or _DROP
     if isinstance(v, list):
         out = [c for x in v if (c := _clean(x)) is not _DROP]
@@ -391,8 +453,11 @@ def apply_settings(new: dict) -> None:
     new = settings(new)
 
     def merge(cfg: dict) -> dict:
-        return {k: ({**cfg[k], **v} if isinstance(v, dict) and isinstance(cfg.get(k), dict)
-                    else v) for k, v in new.items()}
+        return {
+            k: ({**cfg[k], **v} if isinstance(v, dict) and isinstance(cfg.get(k), dict) else v)
+            for k, v in new.items()
+        }
+
     taint.write_config(merge)
 
 
@@ -400,6 +465,7 @@ def _settings_text(cfg: dict) -> str:
     import io
 
     from ruamel.yaml import YAML
+
     if not (got := settings(cfg)):
         return ""
     buf = io.StringIO()
@@ -415,6 +481,7 @@ def _read_settings(z: zipfile.ZipFile, warn: list[str] | None) -> dict | None:
     except KeyError:
         return None
     from ruamel.yaml import YAML, YAMLError
+
     try:
         if info.file_size > MAX_SETTINGS:
             raise ValueError
@@ -422,7 +489,7 @@ def _read_settings(z: zipfile.ZipFile, warn: list[str] | None) -> dict | None:
         if not isinstance(got, dict):
             raise ValueError
         return settings(got) or None
-    except (ValueError, YAMLError, OSError, zipfile.BadZipFile, VaultError):
+    except ValueError, YAMLError, OSError, zipfile.BadZipFile, VaultError:
         msg = "The settings in this backup could not be read, so none were offered."
         log.warning("%s", msg)
         if warn is not None:
@@ -431,12 +498,23 @@ def _read_settings(z: zipfile.ZipFile, warn: list[str] | None) -> dict | None:
 
 
 def _chat_members(infos) -> list[zipfile.ZipInfo]:
-    return [i for i in infos if i.filename.startswith(CHATS_PREFIX) and not i.is_dir()
-            and CHAT_FILE.fullmatch(i.filename[len(CHATS_PREFIX):])]
+    return [
+        i
+        for i in infos
+        if i.filename.startswith(CHATS_PREFIX)
+        and not i.is_dir()
+        and CHAT_FILE.fullmatch(i.filename[len(CHATS_PREFIX) :])
+    ]
 
 
-def backup(root: Path, dest_dir: Path | None = None, private: bool = True,
-           reason: str = "manual", *, with_chats: bool = False) -> Path:
+def backup(
+    root: Path,
+    dest_dir: Path | None = None,
+    private: bool = True,
+    reason: str = "manual",
+    *,
+    with_chats: bool = False,
+) -> Path:
     """Zip `root` into dest_dir (default `folder(root)`); returns the backup's path: a zip, or,
     once `keepfold backup setup` has run, a sealed `.zip.age` (module docstring). An unstamped
     vault is stamped first (its vault_id names the folder). Refused when dest_dir is inside the
@@ -445,6 +523,7 @@ def backup(root: Path, dest_dir: Path | None = None, private: bool = True,
     (refused with `private=False`: it is private browsing's neighbour and a shared copy must not
     carry it)."""
     from keepfold import tombstone
+
     root = Path(root).resolve()
     seams.check(root, "read")
     if with_chats and not private:
@@ -466,28 +545,51 @@ def backup(root: Path, dest_dir: Path | None = None, private: bool = True,
     git, gitignore = root / ".git", root / ".gitignore"
     kf = root / ".keepfold"
     # vectors: f32 search caches; folds: fold checkpoints (question text, rebuilt by a refold)
-    skip_dirs = {kf / "backups", browse / "chat", kf / "vectors", kf / "folds", root / SEALED_DIR,
-                 *(() if private else (git, browse, root / PRIVATE_BROWSE_DIR))}
+    skip_dirs = {
+        kf / "backups",
+        browse / "chat",
+        kf / "vectors",
+        kf / "folds",
+        root / SEALED_DIR,
+        *(() if private else (git, browse, root / PRIVATE_BROWSE_DIR)),
+    }
     every = _dbs(root)
     # search caches, never zipped: a live SQLite file plus its WAL is no consistent copy, and a
     # zip made before a forget keeps the forgotten text. Literals: index_store.DB_FILE (+ .bad-<ts>
     # copies) and index.SNAPSHOT, not imported here, as for DBS
     caches = {kf / n for n in ("index.db", "index.db-wal", "index.db-shm", "index-snapshot.json")}
     caches |= set(kf.glob("index.db.bad-*"))
-    dbs = [root / d for d in every
-           if private or not ((root / d).is_relative_to(browse) or d == CHAT_STATE)]
-    skip_files = {tmp, dest, root / ".keepfold" / "lock", root / ".keepfold" / "dashboard.html",
-                  browse / "lock", browse / "token", *caches,
-                  *(() if private else (kf / "private-contra.json",)),  # nli.PRIVATE_FILE
-                  *(Path(f"{root / db}{s}") for db in every for s in ("", "-wal", "-shm")),
-                  *(() if private else private_files(root)), *quarantine.found(root)}
+    dbs = [
+        root / d
+        for d in every
+        if private or not ((root / d).is_relative_to(browse) or d == CHAT_STATE)
+    ]
+    skip_files = {
+        tmp,
+        dest,
+        root / ".keepfold" / "lock",
+        root / ".keepfold" / "dashboard.html",
+        browse / "lock",
+        browse / "token",
+        *caches,
+        *(() if private else (kf / "private-contra.json",)),  # nli.PRIVATE_FILE
+        *(Path(f"{root / db}{s}") for db in every for s in ("", "-wal", "-shm")),
+        *(() if private else private_files(root)),
+        *quarantine.found(root),
+    }
     files = list(_walk(root, skip_dirs | {git}, skip_files | {gitignore}))
-    need = 2 * sum(map(_size, [*files, gitignore, *dbs,
-                               *(_git_files(git, skip_dirs, skip_files) if private else ())]))
+    need = 2 * sum(
+        map(
+            _size,
+            [*files, gitignore, *dbs, *(_git_files(git, skip_dirs, skip_files) if private else ())],
+        )
+    )
     if (free := shutil.disk_usage(dest_dir).free) < need:
-        raise _refuse(f"Not enough free space to back up: {dest_dir} has {free >> 20:,} MB free "
-                      f"and a backup needs twice the vault's size ({need >> 20:,} MB). Free "
-                      "some space, or set backup.folder to a folder on another drive.")
+        raise _refuse(
+            f"Not enough free space to back up: {dest_dir} has {free >> 20:,} MB free "
+            f"and a backup needs twice the vault's size ({need >> 20:,} MB). Free "
+            "some space, or set backup.folder to a folder on another drive."
+        )
     lock = _lock(v, root)
 
     def fill(z: zipfile.ZipFile) -> None:
@@ -497,16 +599,19 @@ def backup(root: Path, dest_dir: Path | None = None, private: bool = True,
             os.close(fd)
             snap = Path(name)
             try:
-                with closing(sqlite3.connect(sqlite_ro_uri(db), uri=True)) as src, \
-                        closing(sqlite3.connect(snap)) as dst:
+                with (
+                    closing(sqlite3.connect(sqlite_ro_uri(db), uri=True)) as src,
+                    closing(sqlite3.connect(snap)) as dst,
+                ):
                     src.backup(dst)
                 z.write(snap, db.relative_to(root).as_posix())
             finally:
                 snap.unlink(missing_ok=True)
         with lock:
             later = [*_git_files(git, skip_dirs, skip_files)] if private else []
-            gone += sum(not _add(z, p, root)
-                        for p in ([gitignore] if gitignore.is_file() else []) + later)
+            gone += sum(
+                not _add(z, p, root) for p in ([gitignore] if gitignore.is_file() else []) + later
+            )
         # a --no-private zip is the one meant to be shared: browse.private_domains and
         # deny_domains name sites the user keeps private, so it carries no settings
         if private and (text := _settings_text(taint.config())):
@@ -529,8 +634,9 @@ def backup(root: Path, dest_dir: Path | None = None, private: bool = True,
         else:
             # a --no-private backup leaves the redaction keys out too: a copy shared as "public"
             # must not carry what unlocks the forget ledger
-            _write_sealed(v, root, dest, dest_dir, sealing, fill,
-                          tombstone.export_keys() if private else b"")
+            _write_sealed(
+                v, root, dest, dest_dir, sealing, fill, tombstone.export_keys() if private else b""
+            )
     finally:
         tmp.unlink(missing_ok=True)
     _prune(v, root, dest_dir, reason, keep, sealing)
@@ -571,12 +677,20 @@ def _authentic(files: list[Path], ring: bk.Keyring) -> tuple[list[str], list[str
                 kids.append(kid)
         except VaultError as e:
             (gone if e.code == "sealed_shredded" else skipped).append(
-                kid if e.code == "sealed_shredded" else p.name)
+                kid if e.code == "sealed_shredded" else p.name
+            )
     return list(dict.fromkeys(kids)), gone, skipped
 
 
-def _write_sealed(v: Vault, root: Path, dest: Path, dest_dir: Path,
-                  sealing: tuple[X25519Recipient, bytes], fill, keys: bytes) -> None:
+def _write_sealed(
+    v: Vault,
+    root: Path,
+    dest: Path,
+    dest_dir: Path,
+    sealing: tuple[X25519Recipient, bytes],
+    fill,
+    keys: bytes,
+) -> None:
     """Stream the zip into the sealed file `dest`. Portable (the default): the recovery key and a
     passphrase stanza. Shreddable (`backup.shreddable`): one keyring stanza; the file's key is
     minted here and exists only in the keyring, whose live and escrow (`dest_dir`) copies are
@@ -623,7 +737,7 @@ def _kid(zp: Path) -> str | None:
         for st in _stanzas(zp):
             if st.type in (bk.KEYRING, bk.SUBJECT) and len(st.args) > 1:
                 return st.args[1]
-    except (OSError, VaultError):
+    except OSError, VaultError:
         pass
     return None
 
@@ -633,8 +747,9 @@ def kinds(d: Path) -> dict[str, int]:
     in the file) and shreddable sealed files (their key is only in the keyring)."""
     out = {"plain": 0, "portable": 0, "shreddable": 0}
     for zp in zips(d):
-        out["plain" if not zp.name.endswith(".age") else
-            "shreddable" if _kid(zp) else "portable"] += 1
+        out[
+            "plain" if not zp.name.endswith(".age") else "shreddable" if _kid(zp) else "portable"
+        ] += 1
     return out
 
 
@@ -685,16 +800,29 @@ def same_drive(a: Path, b: Path) -> bool:
 
 def _check(i: zipfile.ZipInfo) -> None:
     n = i.filename
-    if (n.startswith("/") or "\\" in n or ":" in n or "\0" in n or ".." in n.split("/")
-            or {"", "."} & set(n.rstrip("/").split("/")) or stat.S_ISLNK(i.external_attr >> 16)):
-        raise _refuse(f"This zip holds {n[:200]!r}: an absolute path, a drive letter, a '..', a "
-                      "'.' or empty part, or a symlink, which restore never unpacks.")
+    if (
+        n.startswith("/")
+        or "\\" in n
+        or ":" in n
+        or "\0" in n
+        or ".." in n.split("/")
+        or {"", "."} & set(n.rstrip("/").split("/"))
+        or stat.S_ISLNK(i.external_attr >> 16)
+    ):
+        raise _refuse(
+            f"This zip holds {n[:200]!r}: an absolute path, a drive letter, a '..', a "
+            "'.' or empty part, or a symlink, which restore never unpacks."
+        )
     if i.file_size > MAX_MEMBER:
-        raise _refuse(f"{n[:200]!r} in this zip is {i.file_size >> 20:,} MB, over the "
-                      f"{MAX_MEMBER >> 20:,} MB restore unpacks for one file.")
+        raise _refuse(
+            f"{n[:200]!r} in this zip is {i.file_size >> 20:,} MB, over the "
+            f"{MAX_MEMBER >> 20:,} MB restore unpacks for one file."
+        )
     if i.file_size > RATIO_FROM and i.file_size > RATIO * max(i.compress_size, 1):
-        raise _refuse(f"{n[:200]!r} in this zip unpacks to over {RATIO} times its packed size, "
-                      "as a zip bomb does; restore never unpacks it.")
+        raise _refuse(
+            f"{n[:200]!r} in this zip unpacks to over {RATIO} times its packed size, "
+            "as a zip bomb does; restore never unpacks it."
+        )
 
 
 def _zip_stamp(z: zipfile.ZipFile) -> dict | None:
@@ -708,11 +836,15 @@ def _zip_stamp(z: zipfile.ZipFile) -> dict | None:
         stamp = None
     f = stamp.get("format") if isinstance(stamp, dict) else None
     if not isinstance(f, int) or isinstance(f, bool) or f < 1:
-        raise _refuse(f"This zip's format stamp ({vault_format.STAMP}) cannot be read, so "
-                      "restore will not unpack it.")
+        raise _refuse(
+            f"This zip's format stamp ({vault_format.STAMP}) cannot be read, so "
+            "restore will not unpack it."
+        )
     if f > vault_format.CODE_FORMAT:
-        raise _refuse(f"This backup was made by a newer Keepfold (vault format {f}). Update "
-                      "Keepfold, then restore it.")
+        raise _refuse(
+            f"This backup was made by a newer Keepfold (vault format {f}). Update "
+            "Keepfold, then restore it."
+        )
     return stamp
 
 
@@ -738,14 +870,19 @@ def _identities(zp: Path, passphrase: str | None, recovery_key: str | None) -> l
 
     def ring() -> bk.Keyring:
         if not box:
-            box.append(bk.Keyring.load(bk.default_live(), zp.parent / "keyring.age",
-                                       identities=ids, recipients=[]))
+            box.append(
+                bk.Keyring.load(
+                    bk.default_live(), zp.parent / "keyring.age", identities=ids, recipients=[]
+                )
+            )
         return box[0]
+
     return [*ids, *(_LazyKeyring(t, ring) for t in (bk.KEYRING, bk.SUBJECT))]
 
 
-def _open_zip(zp: Path, passphrase: str | None, recovery_key: str | None,
-              stack: ExitStack) -> tuple[zipfile.ZipFile, bool]:
+def _open_zip(
+    zp: Path, passphrase: str | None, recovery_key: str | None, stack: ExitStack
+) -> tuple[zipfile.ZipFile, bool]:
     """The zip inside the backup file `zp` and whether it was sealed. A sealed file is checked
     end to end (every chunk's tag) before anything is read from it, and read through
     `SealedReader`, so no decrypted zip is written to disk."""
@@ -758,8 +895,13 @@ def _open_zip(zp: Path, passphrase: str | None, recovery_key: str | None,
         try:
             return stack.enter_context(zipfile.ZipFile(zp)), False
         except (OSError, zipfile.BadZipFile) as e:
-            why = e if head[:2] == b"PK" else ("This file is neither a Keepfold backup zip nor an "
-                                               "encrypted Keepfold backup.")
+            why = (
+                e
+                if head[:2] == b"PK"
+                else (
+                    "This file is neither a Keepfold backup zip nor an encrypted Keepfold backup."
+                )
+            )
             raise _refuse(f"{zp} cannot be read as a zip: {why}") from None
     if {st.type for st in _stanzas(zp)} == {"keepfold-kms"}:
         for st in _stanzas(zp):  # only a key service opens it: core says so in plain words
@@ -770,14 +912,20 @@ def _open_zip(zp: Path, passphrase: str | None, recovery_key: str | None,
     reader.seek(0)
     try:
         return stack.enter_context(zipfile.ZipFile(reader)), True
-    except (OSError, zipfile.BadZipFile):
+    except OSError, zipfile.BadZipFile:
         raise seal.damaged() from None
 
 
-def restore(zp: Path, dest: Path, ledger_from: Path | None = None,
-            warn: list[str] | None = None, *, passphrase: str | None = None,
-            recovery_key: str | None = None,
-            ask: Callable[[dict], bool] | None = None) -> Path:
+def restore(
+    zp: Path,
+    dest: Path,
+    ledger_from: Path | None = None,
+    warn: list[str] | None = None,
+    *,
+    passphrase: str | None = None,
+    recovery_key: str | None = None,
+    ask: Callable[[dict], bool] | None = None,
+) -> Path:
     """Unpack backup `zp` into `dest`, a new or empty folder. `zp` is a plain zip or a sealed
     `.zip.age` (the first bytes decide). A sealed file is opened with this device's recovery
     key, else `passphrase` or `recovery_key`; one that cannot be opened, was damaged, truncated
@@ -802,8 +950,10 @@ def restore(zp: Path, dest: Path, ledger_from: Path | None = None,
     (`apply_settings`, after the restore). With no `ask`, neither comes back. Returns `dest`."""
     zp, dest = Path(zp).resolve(), Path(dest).resolve()
     if dest.exists() and (not dest.is_dir() or any(dest.iterdir())):
-        raise _refuse(f"{dest} is not an empty folder. Restore only into a new or empty folder, "
-                      "so nothing is ever restored over a vault.")
+        raise _refuse(
+            f"{dest} is not an empty folder. Restore only into a new or empty folder, "
+            "so nothing is ever restored over a vault."
+        )
     with ExitStack() as stack:
         z, sealed = _open_zip(zp, passphrase, recovery_key, stack)
         infos = z.infolist()
@@ -813,27 +963,37 @@ def restore(zp: Path, dest: Path, ledger_from: Path | None = None,
         if len(set(names)) != len(names):
             raise _refuse("This zip names one file twice, which restore never unpacks.")
         # names are normalised again here (`_check` already refuses '.', '..' and empty parts)
-        held = [i.filename for i in infos if posixpath.normpath(i.filename).casefold().startswith(
-            SEALED_DIR) and not (sealed and posixpath.normpath(i.filename) == KEYS_MEMBER)]
+        held = [
+            i.filename
+            for i in infos
+            if posixpath.normpath(i.filename).casefold().startswith(SEALED_DIR)
+            and not (sealed and posixpath.normpath(i.filename) == KEYS_MEMBER)
+        ]
         if held:
-            raise _refuse(f"This backup holds {held[0][:200]!r}, which only Keepfold's own sealed "
-                          "backups carry (and restore never unpacks): it looks crafted, so "
-                          "nothing was restored.")
+            raise _refuse(
+                f"This backup holds {held[0][:200]!r}, which only Keepfold's own sealed "
+                "backups carry (and restore never unpacks): it looks crafted, so "
+                "nothing was restored."
+            )
         if sealed and KEYS_MEMBER in names:  # item 3: a forged file cannot bloat the key file
             from keepfold.tombstone import KEY_BYTES
 
             size = z.getinfo(KEYS_MEMBER).file_size
             if not 0 < size <= MAX_KEYS or size % KEY_BYTES:
-                raise _refuse("The redaction keys in this backup are not the size Keepfold "
-                              "writes them, so it looks crafted and nothing was restored.")
+                raise _refuse(
+                    "The redaction keys in this backup are not the size Keepfold "
+                    "writes them, so it looks crafted and nothing was restored."
+                )
         old = _zip_stamp(z)
         chats = _chat_members(infos)
         take = bool(ask and ask({"settings": _read_settings(z, warn), "chats": len(chats)}))
         total = sum(i.file_size for i in infos)
         parent = next(p for p in dest.parents if p.exists())
         if total > MAX_TOTAL or total >= shutil.disk_usage(parent).free:
-            raise _refuse(f"This zip unpacks to {total >> 20:,} MB: more than {parent} has free "
-                          f"or than restore unpacks ({MAX_TOTAL >> 30} GB).")
+            raise _refuse(
+                f"This zip unpacks to {total >> 20:,} MB: more than {parent} has free "
+                f"or than restore unpacks ({MAX_TOTAL >> 30} GB)."
+            )
         dest.parent.mkdir(parents=True, exist_ok=True)
         partial = Path(tempfile.mkdtemp(prefix=f"{dest.name}.partial-", dir=dest.parent))
         try:
@@ -844,7 +1004,7 @@ def restore(zp: Path, dest: Path, ledger_from: Path | None = None,
                 if name.casefold().startswith(f"{EXTRA_DIR}/"):  # settings: the caller's
                     if not (take and i in chats):  # chats: only ones named like a chat, if asked
                         continue
-                    name = f"{CHAT_DIR}/{name[len(CHATS_PREFIX):]}"
+                    name = f"{CHAT_DIR}/{name[len(CHATS_PREFIX) :]}"
                 out = partial / name
                 if not out.resolve().is_relative_to(partial.resolve()):  # CON, AUX on Windows
                     raise _refuse(f"{i.filename[:200]!r} in this zip is not a plain file name.")
@@ -884,8 +1044,9 @@ def _mirror(v: Vault) -> None:
         log.warning("the forget ledger of %s was not recorded on this device (%s)", v.root, e)
 
 
-def _relay(root: Path, src: Path | None, warn: list[str] | None = None,
-           vault_id: str | None = None) -> list[str]:
+def _relay(
+    root: Path, src: Path | None, warn: list[str] | None = None, vault_id: str | None = None
+) -> list[str]:
     """R17b: the ledger events of the vault at `src`, and those this device recorded for the
     zip's vault (`vault_id`: the vault may be lost, with nothing at `src`), that the vault
     unpacked at `root` lacks, copied in as they are (ids and stamps kept, as a merge keeps
@@ -902,8 +1063,9 @@ def _relay(root: Path, src: Path | None, warn: list[str] | None = None,
     have = {e["id"] for e in zipped}
     added: list[dict] = []
     new: dict[Path, list[str]] = {}
-    other = tombstone.ledger(Vault(src)) if src is not None and Path(src).resolve() != v.root \
-        else []
+    other = (
+        tombstone.ledger(Vault(src)) if src is not None and Path(src).resolve() != v.root else []
+    )
     for e in [*other, *(tombstone.mirrored(vault_id) if vault_id else [])]:
         try:
             check_day("day", e.get("day"))
@@ -914,33 +1076,42 @@ def _relay(root: Path, src: Path | None, warn: list[str] | None = None,
             have.add(e["id"])
             added.append(e)
             p = v.root / "events" / day[:4] / day[5:7] / f"{tombstone.SESSION}.jsonl"
-            new.setdefault(p, []).append(json.dumps(e, ensure_ascii=False,
-                                                    separators=(",", ":")))
+            new.setdefault(p, []).append(json.dumps(e, ensure_ascii=False, separators=(",", ":")))
     tomb = tombstone.of([*zipped, *added])
-    if lacking := sorted(tombstone.names(e["payload"] for e in added
-                                         if isinstance(e.get("payload"), dict))[0]
-                         & tomb.missing):
-        raise VaultError("key_missing", "A forget you made after this backup is locked with a "
-                         f"key this device does not have ({', '.join(lacking)}), so Keepfold "
-                         "will not restore here: forgotten text would come back. Restore on "
-                         "the device where you forgot it, or, if that key is gone for good, "
-                         f"run `keepfold retire-key {lacking[0]}` first; then phrases forgotten "
-                         "under it can come back through an import.")
+    if lacking := sorted(
+        tombstone.names(e["payload"] for e in added if isinstance(e.get("payload"), dict))[0]
+        & tomb.missing
+    ):
+        raise VaultError(
+            "key_missing",
+            "A forget you made after this backup is locked with a "
+            f"key this device does not have ({', '.join(lacking)}), so Keepfold "
+            "will not restore here: forgotten text would come back. Restore on "
+            "the device where you forgot it, or, if that key is gone for good, "
+            f"run `keepfold retire-key {lacking[0]}` first; then phrases forgotten "
+            "under it can come back through an import.",
+        )
     if tomb.missing:
-        msg = (f"This backup's forget list names a key this device does not have "
-               f"({', '.join(sorted(tomb.missing))}). What was forgotten under it was removed "
-               "before the backup was made, so the restore went ahead. Keepfold will not import "
-               "into the restored vault until you carry the key here or run `keepfold "
-               "retire-key <id>`; then phrases forgotten under that key can come back through "
-               "an import.")
+        msg = (
+            f"This backup's forget list names a key this device does not have "
+            f"({', '.join(sorted(tomb.missing))}). What was forgotten under it was removed "
+            "before the backup was made, so the restore went ahead. Keepfold will not import "
+            "into the restored vault until you carry the key here or run `keepfold "
+            "retire-key <id>`; then phrases forgotten under that key can come back through "
+            "an import."
+        )
         log.warning("%s", msg)
         if warn is not None:
             warn.append(msg)
     for p, rows in new.items():
         p.parent.mkdir(parents=True, exist_ok=True)
         old = p.read_text("utf-8") if p.is_file() else ""
-        v._atomic_write(p, old + ("\n" if old and not old.endswith("\n") else "")
-                        + "".join(r + "\n" for r in rows))
+        v._atomic_write(
+            p,
+            old
+            + ("\n" if old and not old.endswith("\n") else "")
+            + "".join(r + "\n" for r in rows),
+        )
     tombstone._LEDGER.pop(v.root, None)
     if not have:
         return []
@@ -963,19 +1134,36 @@ def _restamp(root: Path, zp: Path, old: dict | None) -> None:
     vault_format.write_stamp(v)  # a 0.x zip has no stamp: it gets an upgraded vault's first
     path = root / vault_format.STAMP
     stamp = json.loads(path.read_text(encoding="utf-8"))
-    stamp |= {"vault_id": str(ULID()), "restored_from": {
-        "vault_id": (old or {}).get("vault_id"), "zip": zp.name,
-        "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}}
+    stamp |= {
+        "vault_id": str(ULID()),
+        "restored_from": {
+            "vault_id": (old or {}).get("vault_id"),
+            "zip": zp.name,
+            "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        },
+    }
     with v.lock():
-        EventLog(v).append(session="cli", kind="change", source="tutor", fields={"payload": {
-            "note": "format", "format": stamp["format"], "vault_id": stamp["vault_id"],
-            "applied": stamp.get("applied") or [], "by": vault_format._version(),
-            "restored_from": stamp["restored_from"]["vault_id"]}})
+        EventLog(v).append(
+            session="cli",
+            kind="change",
+            source="tutor",
+            fields={
+                "payload": {
+                    "note": "format",
+                    "format": stamp["format"],
+                    "vault_id": stamp["vault_id"],
+                    "applied": stamp.get("applied") or [],
+                    "by": vault_format._version(),
+                    "restored_from": stamp["restored_from"]["vault_id"],
+                }
+            },
+        )
         atomic.replace(path, json.dumps(stamp, indent=2) + "\n")
         v._track(path)
 
 
 # ---- verify: does the newest backup really unpack to what the vault holds? -------------------
+
 
 def _kept(root: Path) -> dict[str, Path]:
     """Pages (*.md) and event logs (events/**/*.jsonl) of `root`, by relative posix path."""
@@ -999,19 +1187,33 @@ def _unrestamp(data: bytes) -> bytes:
 
 def record_verified(ok: bool) -> None:
     """G13: stamp when a backup was last restored and compared (the doctor's restore test)."""
-    taint.write_config(lambda cfg: {"backup": {**(cfg.get("backup") or {}), "verified": {
-        "at": datetime.now().date().isoformat(), "ok": ok}}})
+    taint.write_config(
+        lambda cfg: {
+            "backup": {
+                **(cfg.get("backup") or {}),
+                "verified": {"at": datetime.now().date().isoformat(), "ok": ok},
+            }
+        }
+    )
 
 
 def newer_line(res: dict) -> str | None:
     """The `verify` line for edits made after the backup (expected), None when there are none."""
     n = res["newer"]
-    return (f"{len(n)} file(s) changed since the backup (expected): " + ", ".join(n[:5])
-            + (" ..." if len(n) > 5 else "")) if n else None
+    return (
+        (
+            f"{len(n)} file(s) changed since the backup (expected): "
+            + ", ".join(n[:5])
+            + (" ..." if len(n) > 5 else "")
+        )
+        if n
+        else None
+    )
 
 
-def verify(root: Path, zp: Path, *, passphrase: str | None = None,
-           recovery_key: str | None = None) -> dict:
+def verify(
+    root: Path, zp: Path, *, passphrase: str | None = None, recovery_key: str | None = None
+) -> dict:
     """Restore backup `zp` into a fresh temp folder and compare it with the live vault `root`:
     {"when": zip time, "pages", "events" (counts in the backup), "missing" (live, not in the
     backup), "extra" (in the backup, deleted from the vault since: expected), "changed", "newer"
@@ -1027,8 +1229,15 @@ def verify(root: Path, zp: Path, *, passphrase: str | None = None,
         dest = restore(zp, tmp / "restored", passphrase=passphrase, recovery_key=recovery_key)
         temp_id = tombstone._vault_id(Vault(dest))
         got, live = _kept(dest), _kept(root)
-        res: dict = {"when": when, "missing": [], "extra": [], "changed": [], "newer": [],
-                     "pages": sum(k.endswith(".md") for k in got), "events": 0}
+        res: dict = {
+            "when": when,
+            "missing": [],
+            "extra": [],
+            "changed": [],
+            "newer": [],
+            "pages": sum(k.endswith(".md") for k in got),
+            "events": 0,
+        }
         for rel, p in got.items():
             data = p.read_bytes()
             is_log = rel.endswith(".jsonl")

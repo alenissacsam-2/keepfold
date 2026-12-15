@@ -34,6 +34,7 @@ def business_package() -> dict:
     the CLI already loaded: {"installed", "join"} (`join`: its join flow has landed). A package
     that is missing or does not load is "not installed"."""
     from keepfold import seams
+
     for name, sub in seams.plugins("keepfold.cli"):
         if name != "business":
             continue
@@ -42,7 +43,7 @@ def business_package() -> dict:
             cb = next(c.callback for c in sub.registered_commands if c.name == "join")
             mod = sys.modules.get(cb.__module__)
             join = bool(mod and Path(mod.__file__).with_name("join.py").is_file())
-        except (StopIteration, AttributeError, TypeError, OSError):
+        except StopIteration, AttributeError, TypeError, OSError:
             pass
         return {"installed": True, "join": join}
     return {"installed": False, "join": False}
@@ -57,35 +58,52 @@ def _preset_text(presets: list[dict]) -> list[dict]:
     """The search presets' `size`, `ram` and `languages` phrases in the app's language
     (`semantic.PRESETS` stays English: the CLI prints it)."""
     from keepfold import semantic
-    return [{**p, "size": t(p["size"]), "ram": t(p["ram"]),
-             "languages": t(semantic.PRESETS[p["id"]]["languages"])} for p in presets]
+
+    return [
+        {
+            **p,
+            "size": t(p["size"]),
+            "ram": t(p["ram"]),
+            "languages": t(semantic.PRESETS[p["id"]]["languages"]),
+        }
+        for p in presets
+    ]
 
 
 class SetupRoutes:
     GET = {"/api/business": "business"}
-    POST = {"/api/business/server": "business_server", "/api/business/join": "business_join",
-            "/api/business/solo": "business_solo"}
+    POST = {
+        "/api/business/server": "business_server",
+        "/api/business/join": "business_join",
+        "/api/business/solo": "business_solo",
+    }
 
     def business(self) -> dict:
         """The Business screen and the nav: the edition, what the business package can do and
         what this screen did last. Nothing is installed from here."""
         from keepfold import flags
         from keepfold.app import desktop
+
         choice = desktop._app_cfg().get("business_choice")
-        return {"edition": flags.edition(), **business_package(),
-                "choice": choice if choice in BUSINESS_CHOICES else None,
-                "root": str(team_root())}
+        return {
+            "edition": flags.edition(),
+            **business_package(),
+            "choice": choice if choice in BUSINESS_CHOICES else None,
+            "root": str(team_root()),
+        }
 
     @staticmethod
     def _choose(choice: str) -> None:
         from keepfold.app import desktop
+
         desktop._merge_app(lambda a: {**a, "business_choice": choice})
 
     def business_server(self, body: dict) -> dict:
-        """"Run the team server on this computer": `keepfold business init` on ~/.keepfold/team
+        """ "Run the team server on this computer": `keepfold business init` on ~/.keepfold/team
         (its lines, with the first-admin link, show on the page), then `serve` as a process of
         its own that keeps running after the job ends."""
         from keepfold import clients
+
         if not isinstance(body, dict) or body:
             raise ValueError("send nothing.")
         if not business_package()["installed"]:
@@ -98,19 +116,26 @@ class SetupRoutes:
             if not out["ok"]:
                 return out
             job.say("Starting the team server")
-            actions._popen([exe, "business", "serve", str(root)], stdin=subprocess.DEVNULL,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                           creationflags=actions.NO_WINDOW, start_new_session=True)
+            actions._popen(
+                [exe, "business", "serve", str(root)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=actions.NO_WINDOW,
+                start_new_session=True,
+            )
             self._choose("server")
             return out
+
         return self.jobs.start("Setting up the team server", "business", run)
 
     def business_join(self, body: dict) -> dict:
-        """"Join a team": the team's URL, the join code and the server fingerprint the person
+        """ "Join a team": the team's URL, the join code and the server fingerprint the person
         typed from the admin's Settings page, handed to `keepfold business join`. The code goes
         in on its stdin, never as an argument (the process list and the job's first line show
         arguments)."""
         from keepfold import clients
+
         if not isinstance(body, dict) or set(body) != {"url", "code", "fingerprint"}:
             raise ValueError("send url, code and fingerprint only.")
         pkg = business_package()
@@ -124,21 +149,26 @@ class SetupRoutes:
         if not isinstance(code, str) or not re.fullmatch(r"[\w.~-]{4,200}", code.strip()):
             raise ValueError("Paste the join code exactly as the team page shows it.")
         if not isinstance(fp, str) or not re.fullmatch(r"(?:[0-9a-fA-F]{2}:?){32}", fp.strip()):
-            raise ValueError("The server fingerprint is 64 hex characters (with or without "
-                             "colons), from the team admin's Settings page.")
+            raise ValueError(
+                "The server fingerprint is 64 hex characters (with or without "
+                "colons), from the team admin's Settings page."
+            )
         fp = fp.replace(":", "").strip().lower()
 
         def run(job):
-            out = actions.run_proc(job, [clients.mcp_command(), "business", "join", url.strip(),
-                                         "--fingerprint", fp],
-                                   input=code.strip().encode() + b"\n")
+            out = actions.run_proc(
+                job,
+                [clients.mcp_command(), "business", "join", url.strip(), "--fingerprint", fp],
+                input=code.strip().encode() + b"\n",
+            )
             if out["ok"]:
                 self._choose("joined")
             return {**out, "lines": [ln for ln in out["lines"] if code.strip() not in ln]}
+
         return self.jobs.start("Joining the team", "business", run)
 
     def business_solo(self, body: dict) -> dict:
-        """"Just me for now": remember the choice; nothing starts and nothing is installed."""
+        """ "Just me for now": remember the choice; nothing starts and nothing is installed."""
         if not isinstance(body, dict) or body:
             raise ValueError("send nothing.")
         self._choose("solo")
@@ -147,6 +177,7 @@ class SetupRoutes:
     def setup(self) -> dict:
         from keepfold import chats, cli, importers
         from keepfold.app import desktop
+
         if self.warming not in (None, threading.current_thread()):
             self.warming.join()  # the warm-up is asking the same probes: wait, not ask twice
         st = wizard.state(self.root, self.scanned)
@@ -156,32 +187,49 @@ class SetupRoutes:
         st["embed"]["presets"] = _preset_text(st["embed"]["presets"])
         from keepfold import flags, intent, packs, taint
         from keepfold.vault import Vault
+
         cfg = desktop._app_cfg()
         picks = intent.load(Vault(self.root)) if self.entry() else []
-        return {**st, "intent": {"picks": picks, "follow": list(intent.FOLLOW)},
-                # the first question, asked once: `asked` when the config holds an answer
-                "edition": {"value": flags.edition(), "suggest": intent.edition_for(picks),
-                            "asked": taint.config().get("edition") in flags.EDITIONS},
-                # the guide's last screen: its two boxes (D-11, D-20), applied on Finish only
-                "switches": {"autostart": {**desktop.autostart_state(),
-                                           "asked": cfg.get("autostart_asked") is True},
-                             "update_check": desktop.update_check()},
-                # WAVE-B 19: Claude Desktop's two steps Keepfold cannot do itself
-                "claude": {"instructions": packs.use_text(), "paste": targets.PASTE_DESKTOP,
-                           "skill_url": skill_url()},
-                "connect": [{k: t[k] for k in ("id", "label", "detected", "connected")}
-                            for t in targets.describe(self.entry())],
-                "first_prompts": list(cli.FIRST_PROMPTS), "connect_skipped": _connect_skipped(),
-                "welcome_done": cfg.get("welcome_done") is True,
-                "guides": {**chats.GUIDES, **importers.GUIDES},
-                "imports": status.imports(self.root if self.entry() else None),
-                "watched": self._watched()}
+        return {
+            **st,
+            "intent": {"picks": picks, "follow": list(intent.FOLLOW)},
+            # the first question, asked once: `asked` when the config holds an answer
+            "edition": {
+                "value": flags.edition(),
+                "suggest": intent.edition_for(picks),
+                "asked": taint.config().get("edition") in flags.EDITIONS,
+            },
+            # the guide's last screen: its two boxes (D-11, D-20), applied on Finish only
+            "switches": {
+                "autostart": {
+                    **desktop.autostart_state(),
+                    "asked": cfg.get("autostart_asked") is True,
+                },
+                "update_check": desktop.update_check(),
+            },
+            # WAVE-B 19: Claude Desktop's two steps Keepfold cannot do itself
+            "claude": {
+                "instructions": packs.use_text(),
+                "paste": targets.PASTE_DESKTOP,
+                "skill_url": skill_url(),
+            },
+            "connect": [
+                {k: t[k] for k in ("id", "label", "detected", "connected")}
+                for t in targets.describe(self.entry())
+            ],
+            "first_prompts": list(cli.FIRST_PROMPTS),
+            "connect_skipped": _connect_skipped(),
+            "welcome_done": cfg.get("welcome_done") is True,
+            "guides": {**chats.GUIDES, **importers.GUIDES},
+            "imports": status.imports(self.root if self.entry() else None),
+            "watched": self._watched(),
+        }
 
     def _want(self, body: dict) -> dict:
         want = body.get("want")
         if not isinstance(want, dict) or not all(
-                isinstance(v, bool) or (k == "lmstudio" and v == "private")
-                for k, v in want.items()):
+            isinstance(v, bool) or (k == "lmstudio" and v == "private") for k, v in want.items()
+        ):
             raise ValueError("want must map app ids to true or false")
         return want
 
@@ -190,6 +238,7 @@ class SetupRoutes:
         per-agent profiles (plan v9 item 8)."""
         from keepfold import access, doctor, idmask, packs, profiles
         from keepfold.events import EventLog
+
         extra = {}
         if self.entry() is not None:
             v = self._vault()
@@ -198,25 +247,45 @@ class SetupRoutes:
 
             def size(n, s, text):  # R32a: changed only when copied before and now different
                 h = packs.digest(text)
-                return {"chars": s, "text": text, "hash": h,
-                        "changed": (n, s) in last and last[(n, s)] != h}
-            extra = {"packs": [{"id": n, "sizes": [size(n, s, t) for s, t in
-                                                   packs.sized(v, n, events=events).items()]}
-                               for n in packs.PACKS],
-                     "profiles": profiles.load(v), "scopes": list(access.SCOPES)}
-        return {"targets": targets.describe(self.entry()), "vault": self.entry() is not None,
-                "instructions": packs.use_text(),  # Copy instructions on rows with a `paste`
-                "skill_zip": str(_checkout() / "dist" / "keepfold-skill.zip"),
-                "skill_zip_found": (_checkout() / "dist" / "keepfold-skill.zip").is_file(),
-                "skill_url": skill_url(), "hide_ids": bool(idmask.active()),
-                # an installed skill copy older than this Keepfold, and how to update it
-                "skill_stale": doctor.stale_skills(), **extra}
+                return {
+                    "chars": s,
+                    "text": text,
+                    "hash": h,
+                    "changed": (n, s) in last and last[(n, s)] != h,
+                }
+
+            extra = {
+                "packs": [
+                    {
+                        "id": n,
+                        "sizes": [
+                            size(n, s, t) for s, t in packs.sized(v, n, events=events).items()
+                        ],
+                    }
+                    for n in packs.PACKS
+                ],
+                "profiles": profiles.load(v),
+                "scopes": list(access.SCOPES),
+            }
+        return {
+            "targets": targets.describe(self.entry()),
+            "vault": self.entry() is not None,
+            "instructions": packs.use_text(),  # Copy instructions on rows with a `paste`
+            "skill_zip": str(_checkout() / "dist" / "keepfold-skill.zip"),
+            "skill_zip_found": (_checkout() / "dist" / "keepfold-skill.zip").is_file(),
+            "skill_url": skill_url(),
+            "hide_ids": bool(idmask.active()),
+            # an installed skill copy older than this Keepfold, and how to update it
+            "skill_stale": doctor.stale_skills(),
+            **extra,
+        }
 
     def pack_copied(self, body: dict) -> dict:
         """R32a: the owner pressed Copy on a context pack; one log event, so Connect can say
         when the pack changed since. Only pack, chars and hash come from the app."""
         from keepfold import packs
         from keepfold.events import EventLog
+
         if not isinstance(body, dict) or set(body) != {"pack", "chars", "hash"}:
             raise ValueError("send pack, chars and hash only.")
         name, chars, h = body["pack"], body["chars"], body["hash"]
@@ -226,13 +295,18 @@ class SetupRoutes:
             raise ValueError("chars must be 1500 or 5000.")
         if not isinstance(h, str) or not re.fullmatch(r"[0-9a-f]{16}", h):
             raise ValueError("hash must be 16 hex characters.")
-        EventLog(self._vault()).append(session="cli", kind="log", source="self", fields={
-            "payload": {"kind": "pack_copied", "pack": name, "chars": chars, "hash": h}})
+        EventLog(self._vault()).append(
+            session="cli",
+            kind="log",
+            source="self",
+            fields={"payload": {"kind": "pack_copied", "pack": name, "chars": chars, "hash": h}},
+        )
         return {"ok": True}
 
     def profiles_set(self, body: dict) -> dict:
         """The owner's per-agent profiles, saved from the app only (never from MCP input)."""
         from keepfold import profiles
+
         return {"profiles": profiles.save(self._vault(), body)}  # body: {profiles, unknown}
 
     def connect_plan(self, body: dict) -> dict:
@@ -248,6 +322,7 @@ class SetupRoutes:
         def run(job):
             bundle.link_local_bin()  # the Mac app's ~/.local/bin/keepfold; elsewhere nothing
             return {"ok": True, "rows": targets.apply_all(want, base, job.say)}
+
         return self.jobs.start("Connecting AI apps", "connect", run)
 
     def connect_undo(self, body: dict) -> dict:
@@ -259,18 +334,24 @@ class SetupRoutes:
 
     def connect_running(self) -> dict:
         """FIRST's Restart helper: which connected AI apps run now (Windows first)."""
-        return {"running": wizard.running(
-            [t["id"] for t in targets.describe(self.entry()) if t["connected"]])}
+        return {
+            "running": wizard.running(
+                [t["id"] for t in targets.describe(self.entry()) if t["connected"]]
+            )
+        }
 
     def connect_restart(self, body: dict) -> dict:
         """The Restart helper's click, after the page asked first: close one AI app and open it
         again (wizard.restart). The page sends an id only."""
         if not isinstance(body, dict) or set(body) != {"id"} or body["id"] not in wizard.RESTART:
             raise ValueError("send the app id only.")
-        label = next((t["label"] for t in targets.describe(self.entry())
-                      if t["id"] == body["id"]), body["id"])
-        return self.jobs.start(f"Restarting {label}", "setup",
-                               lambda job: wizard.restart(job, body["id"]))
+        label = next(
+            (t["label"] for t in targets.describe(self.entry()) if t["id"] == body["id"]),
+            body["id"],
+        )
+        return self.jobs.start(
+            f"Restarting {label}", "setup", lambda job: wizard.restart(job, body["id"])
+        )
 
     def app_move(self, body: dict) -> dict:
         """Move Keepfold to Applications: copy the translocated Mac app there and quit; the copy
@@ -288,11 +369,13 @@ class SetupRoutes:
 
         def run(job):
             from keepfold import cli
+
             failed = cli.uninstall_steps(job.say)
             out = update.remove_app(job.say)
             if out["removed"]:
                 threading.Timer(2, self.stop.set).start()  # the page reads the result first
             return {**out, "steps_failed": failed}
+
         return self.jobs.start("Uninstalling Keepfold", "uninstall", run)
 
     def connect_path(self, body: dict) -> dict:
@@ -300,6 +383,7 @@ class SetupRoutes:
         first on the user PATH, so the `keepfold` Claude Code starts is the app's."""
         from keepfold import clients
         from keepfold.app import winpath
+
         exe = clients.installed_keepfold() if update.mode() != "app" else None  # a Windows fix
         if exe is None:
             raise ValueError("This copy of Keepfold was not installed with KeepfoldSetup.exe.")
@@ -307,13 +391,17 @@ class SetupRoutes:
         # this app's own PATH too, so Status and what it starts see the change at once
         os.environ["PATH"] = winpath.first(os.environ.get("PATH", ""), str(exe.parent))
         print("PATH: Keepfold moved first")  # never the PATH itself: it may name private folders
-        return {"ok": True, "say": "Done. Quit Claude completely and open it again, so its "
-                                   f"Keepfold tools use {update.current()}."}
+        return {
+            "ok": True,
+            "say": "Done. Quit Claude completely and open it again, so its "
+            f"Keepfold tools use {update.current()}.",
+        }
 
     def llm(self) -> dict:
         """The Local model page: both runners' chat models (embedding models left out by the
         chat's own name rule), the suggested 2B and the larger sizes."""
         from keepfold import localllm
+
         if self.warming not in (None, threading.current_thread()):
             self.warming.join()  # the warm-up is asking the same probes: wait, not ask twice
         d, hw = status.llm(quick=True), wizard.hardware()  # kept like Status's (~3 s fresh)
@@ -322,13 +410,18 @@ class SetupRoutes:
 
         def chats(names):
             return [n for n in names if not localllm._NOT_CHAT.search(n)]
-        return {**d, "ollama": None if d["ollama"] is None else chats(d["ollama"]),
-                "ollama_state": wizard._ollama_state(d["ollama"]),  # the words Setup uses
-                "models": [m for m in status.kept(("lms_models", None), status.lms_models)
-                           if chats([m["key"]])],
-                "hardware": hw, "recommend": next(
-                    m for m in sizes if m["id"] == wizard.recommend()),
-                "sizes": sizes}  # the larger ones go under More sizes
+
+        return {
+            **d,
+            "ollama": None if d["ollama"] is None else chats(d["ollama"]),
+            "ollama_state": wizard._ollama_state(d["ollama"]),  # the words Setup uses
+            "models": [
+                m for m in status.kept(("lms_models", None), status.lms_models) if chats([m["key"]])
+            ],
+            "hardware": hw,
+            "recommend": next(m for m in sizes if m["id"] == wizard.recommend()),
+            "sizes": sizes,
+        }  # the larger ones go under More sizes
 
     def llm_settings(self, body: dict) -> dict:
         from keepfold import taint
@@ -350,14 +443,18 @@ class SetupRoutes:
                 new["model"], new["runner"] = m, r
             if "background_model" in body:  # "" or null: the main model does background work too
                 b = body["background_model"] or ""
-                if not isinstance(b, str) or len(b) > 200 or not all(
-                        c.isalnum() or c in "._:@/-" for c in b):
+                if (
+                    not isinstance(b, str)
+                    or len(b) > 200
+                    or not all(c.isalnum() or c in "._:@/-" for c in b)
+                ):
                     raise ValueError("not a model name")
                 if b:
                     new["background_model"] = b
                 else:
                     new.pop("background_model", None)
             return {"localllm": new}
+
         taint.write_config(merge)
         return {"ok": True}
 
@@ -371,76 +468,107 @@ class SetupRoutes:
         """A model's download size, asked before the page offers to download it (one request
         to ollama.com for a name Setup does not list)."""
         n = wizard.ollama_size(body.get("name"))
-        return {"name": body["name"], "bytes": n, "size": wizard.size_text(n),
-                "source": "ollama.com"}
+        return {
+            "name": body["name"],
+            "bytes": n,
+            "size": wizard.size_text(n),
+            "source": "ollama.com",
+        }
 
     def llm_pull(self, body: dict) -> dict:
         from keepfold import localllm
+
         name = wizard.ollama_name(body.get("name"))
         if not localllm._local_name(status.ollama_models() or [], name) and (
-                stop := _disk(body, wizard.models_dir("ollama"), wizard.ollama_size(name))):
+            stop := _disk(body, wizard.models_dir("ollama"), wizard.ollama_size(name))
+        ):
             return stop
-        return self.jobs.start(f"Downloading {name}", "llm",
-                               lambda job: wizard.pull_ollama(job, name), cancellable=True)
+        return self.jobs.start(
+            f"Downloading {name}",
+            "llm",
+            lambda job: wizard.pull_ollama(job, name),
+            cancellable=True,
+        )
 
     def llm_test(self, body: dict) -> dict:
         # a test may start LM Studio and load the chosen model, as `enabled: true` would
-        return self.jobs.start("Testing the local model", "llm",
-                               lambda job: actions.llm_test(job, actions.llm_config(enabled=True)))
+        return self.jobs.start(
+            "Testing the local model",
+            "llm",
+            lambda job: actions.llm_test(job, actions.llm_config(enabled=True)),
+        )
 
     def browse(self) -> dict:
         b = status.browse(self.root if self.entry() else None)
-        return {**b, "history": status.history(self.root if self.entry() else None, self.scanned),
-                "cloud": status.cloud(self.root if self.entry() else None)}
+        return {
+            **b,
+            "history": status.history(self.root if self.entry() else None, self.scanned),
+            "cloud": status.cloud(self.root if self.entry() else None),
+        }
 
     def browse_settings(self, body: dict) -> dict:
         """Save `browse:`, keeping its other keys and the rest of the config. The page sends
         per-category lists; the legacy adult/sensitive pair is then written to match them."""
         from keepfold import taint
         from keepfold.browse import lists
+
         for key, ok in (("adult", ("skip", "private")), ("sensitive", ("private", "skip"))):
             if key in body and body[key] not in ok:
                 raise ValueError(f"{key} must be {' or '.join(ok)}")
         if "audience" in body:  # one three-way choice per category, as the two lists
             aud = body["audience"]
-            if not isinstance(aud, dict) or set(aud) != set(lists.CATEGORIES) or not all(
-                    v in ("skip", "local", "cloud") for v in aud.values()):
+            if (
+                not isinstance(aud, dict)
+                or set(aud) != set(lists.CATEGORIES)
+                or not all(v in ("skip", "local", "cloud") for v in aud.values())
+            ):
                 raise ValueError("audience must give every category skip, local or cloud")
-            body = {**body, "skip_categories": [c for c, v in aud.items() if v == "skip"],
-                    "hidden_from_claude": [c for c, v in aud.items() if v == "local"]}
+            body = {
+                **body,
+                "skip_categories": [c for c, v in aud.items() if v == "skip"],
+                "hidden_from_claude": [c for c, v in aud.items() if v == "local"],
+            }
 
         def merge(cfg: dict) -> dict:  # under the config lock
             old = cfg.get("browse")
-            new = {**(old if isinstance(old, dict) else {}),
-                   **{k: body[k] for k in ("adult", "sensitive") if k in body},
-                   "visible_to_claude": _bool(body, "visible_to_claude"),
-                   "deny_domains": _domains(body.get("deny", []), "deny"),
-                   "allow_domains": _domains(body.get("allow", []), "allow"),
-                   "private_domains": _domains(body.get("private", []), "private")}
+            new = {
+                **(old if isinstance(old, dict) else {}),
+                **{k: body[k] for k in ("adult", "sensitive") if k in body},
+                "visible_to_claude": _bool(body, "visible_to_claude"),
+                "deny_domains": _domains(body.get("deny", []), "deny"),
+                "allow_domains": _domains(body.get("allow", []), "allow"),
+                "private_domains": _domains(body.get("private", []), "private"),
+            }
             for key in ("hidden_from_claude", "skip_categories"):
                 if key in body:
                     v = body[key]
                     if not isinstance(v, list) or not all(c in lists.CATEGORIES for c in v):
-                        raise ValueError(f"{key} must list categories from "
-                                         f"{', '.join(lists.CATEGORIES)}")
+                        raise ValueError(
+                            f"{key} must list categories from {', '.join(lists.CATEGORIES)}"
+                        )
                     new[key] = [c for c in lists.CATEGORIES if c in v]
             if "skip_categories" in body:
                 skip = new["skip_categories"]
                 new["adult"] = "skip" if "adult" in skip else "private"
-                new["sensitive"] = "skip" if all(c in skip for c in lists.CATEGORIES
-                                                 if c != "adult") else "private"
+                new["sensitive"] = (
+                    "skip"
+                    if all(c in skip for c in lists.CATEGORIES if c != "adult")
+                    else "private"
+                )
             if "private_mcp" in body:
                 new["private_mcp"] = _bool(body, "private_mcp")
             if "hidden_from_claude" in body:  # C9: stored as the cloud allowlist; new stay local
                 hidden = new.pop("hidden_from_claude")
                 new["cloud_categories"] = [c for c in lists.CATEGORIES if c not in hidden]
             return {"browse": new}
+
         taint.write_config(merge)
         return {"ok": True}
 
     def privacy(self, body: dict) -> dict:
         """Save `privacy.hide_ids` only, keeping `privacy.hide_id_types` and the rest."""
         from keepfold import taint
+
         if extra := set(body) - {"hide_ids"}:
             raise ValueError(f"unknown field {sorted(extra)[0]!r}")
         on = _bool(body, "hide_ids")
@@ -448,12 +576,12 @@ class SetupRoutes:
         def merge(cfg: dict) -> dict:  # under the config lock
             old = cfg.get("privacy")
             return {"privacy": {**(old if isinstance(old, dict) else {}), "hide_ids": on}}
+
         taint.write_config(merge)
         try:  # the rules files' pinned core follows the switch at once
             targets.refresh_rules(self.entry())
         except Exception as e:  # noqa: BLE001  (the periodic pass tries again)
-            print(f"keepfold app: rules block refresh failed: {log_where(e)}",
-                  file=sys.stderr)
+            print(f"keepfold app: rules block refresh failed: {log_where(e)}", file=sys.stderr)
         return {"ok": True}
 
     def cloud(self, body: dict) -> dict:
@@ -461,9 +589,12 @@ class SetupRoutes:
         Never a key: only the name of the variable that holds it. Empty fields are removed."""
         from keepfold import cloudllm, taint
         from keepfold.vault import secret_pattern
+
         if extra := set(body) - set(CLOUD_FIELDS):
-            raise ValueError(f"unknown field {sorted(extra)[0]!r}: the key itself is never "
-                             "sent here, only the name of the variable that holds it")
+            raise ValueError(
+                f"unknown field {sorted(extra)[0]!r}: the key itself is never "
+                "sent here, only the name of the variable that holds it"
+            )
         on = _bool(body, "cloud_processing")
         got = {k: body.get(k) or None for k in CLOUD_FIELDS[1:]}
         if not all(v is None or (isinstance(v, str) and len(v) <= 300) for v in got.values()):
@@ -481,8 +612,10 @@ class SetupRoutes:
         if env is not None:
             cloudllm.check_env_name(env)
             if secret_pattern(env):
-                raise ValueError("api_key_env is the NAME of an environment variable, such as "
-                                 "OPENAI_API_KEY; never paste the key here")
+                raise ValueError(
+                    "api_key_env is the NAME of an environment variable, such as "
+                    "OPENAI_API_KEY; never paste the key here"
+                )
         need = {"provider": "a provider", "model": "a model", "api_key_env": "the variable name"}
         if got["provider"] == "custom":
             need["base_url"] = "the Base URL"
@@ -493,35 +626,52 @@ class SetupRoutes:
             c = old.get("cloudllm") if isinstance(old.get("cloudllm"), dict) else {}
             c = {k: v for k, v in c.items() if k not in CLOUD_FIELDS}
             b = old.get("browse") if isinstance(old.get("browse"), dict) else {}
-            return {"cloudllm": {**c, **{k: v for k, v in got.items() if v is not None}},
-                    "browse": {**b, "cloud_processing": on}}
+            return {
+                "cloudllm": {**c, **{k: v for k, v in got.items() if v is not None}},
+                "browse": {**b, "cloud_processing": on},
+            }
+
         taint.write_config(merge)
         return {"ok": True}
 
     def auto_settings(self, body: dict) -> dict:
         """Save `browse.auto_import_hours` (0-168; 0 = off), the other browse keys kept."""
         from keepfold import taint
+
         h = body.get("hours")
         if not (isinstance(h, (int, float)) and not isinstance(h, bool) and 0 <= h <= 168):
             raise ValueError("hours must be a number from 0 (off) to 168")
-        taint.write_config(lambda cfg: {"browse": {
-            **(cfg["browse"] if isinstance(cfg.get("browse"), dict) else {}),
-            "auto_import_hours": int(h) if h == int(h) else h}})
+        taint.write_config(
+            lambda cfg: {
+                "browse": {
+                    **(cfg["browse"] if isinstance(cfg.get("browse"), dict) else {}),
+                    "auto_import_hours": int(h) if h == int(h) else h,
+                }
+            }
+        )
         return {"ok": True}
 
     def login(self, body: dict) -> dict:
         on, root = _bool(body, "on"), self.need_root()
-        return self.jobs.start("Start at login" if on else "Removing start at login", "browse",
-                               lambda job: actions.login(job, root, on))
+        return self.jobs.start(
+            "Start at login" if on else "Removing start at login",
+            "browse",
+            lambda job: actions.login(job, root, on),
+        )
 
     def process(self, body: dict) -> dict:
         root = self.need_root()
-        return self.jobs.start("Processing browsing", "browse",
-                               lambda job: actions.browse_process(job, root), quiet_errors=True)
+        return self.jobs.start(
+            "Processing browsing",
+            "browse",
+            lambda job: actions.browse_process(job, root),
+            quiet_errors=True,
+        )
 
     def selftest(self, body: dict) -> dict:
-        return self.jobs.start("Browse self-test", "browse", actions.browse_selftest,
-                               quiet_errors=True)
+        return self.jobs.start(
+            "Browse self-test", "browse", actions.browse_selftest, quiet_errors=True
+        )
 
     def _section(self, body: dict) -> str:
         return "setup" if body.get("from") == "setup" else "browse"
@@ -531,8 +681,10 @@ class SetupRoutes:
             out = actions.browse_scan(job)
             self.scanned = {r["source"]: r for r in out["rows"]}
             return out
-        return self.jobs.start("Counting browser history", self._section(body), run,
-                               quiet_errors=True)
+
+        return self.jobs.start(
+            "Counting browser history", self._section(body), run, quiet_errors=True
+        )
 
     def history_import(self, body: dict) -> dict:
         root, keys = self.need_root(), body.get("sources")
@@ -543,9 +695,13 @@ class SetupRoutes:
             if not isinstance(skip, list) or not all(isinstance(k, str) for k in skip):
                 raise ValueError("skip must list profile keys")
             self._skip_profiles(skip, keys)
-        return self.jobs.start("Importing past history", self._section(body),
-                               lambda job: actions.history_import(job, root, set(keys)),
-                               cancellable=True, quiet_errors=True)
+        return self.jobs.start(
+            "Importing past history",
+            self._section(body),
+            lambda job: actions.history_import(job, root, set(keys)),
+            cancellable=True,
+            quiet_errors=True,
+        )
 
     @staticmethod
     def _skip_profiles(skip: list, ticked: list) -> None:
@@ -560,18 +716,24 @@ class SetupRoutes:
             had = [k for k in had if isinstance(k, str)] if isinstance(had, list) else []
             new = sorted((set(had) | set(skip)) - set(ticked))
             return {"browse": {**old, "skip_profiles": new}} if new != sorted(had) else {}
+
         taint.write_config(merge)
 
     def setup_skip(self, body: dict) -> dict:
         """Skip the Connect step (Status becomes the landing page), or un-skip it."""
         from keepfold import taint
+
         skip = _bool(body, "skipped")
 
         def merge(cfg: dict) -> dict:  # under the config lock
             app = cfg.get("app")
-            app = {k: v for k, v in app.items() if k != "connect_skipped"} \
-                if isinstance(app, dict) else {}
+            app = (
+                {k: v for k, v in app.items() if k != "connect_skipped"}
+                if isinstance(app, dict)
+                else {}
+            )
             return {"app": {**app, "connect_skipped": True} if skip else app}
+
         taint.write_config(merge)
         return {"ok": True}
 
@@ -581,6 +743,7 @@ class SetupRoutes:
         core (`keepfold undo` takes them back). Nothing is written when a line is refused."""
         from keepfold import flags, intent
         from keepfold.vault import Vault
+
         if not isinstance(body, dict) or set(body) - {"picks", "answers", "edition"}:
             raise ValueError("send picks, answers and edition only.")
         picks = intent.check(body.get("picks", []))
@@ -594,11 +757,21 @@ class SetupRoutes:
         def write(core) -> None:
             for page, section, line in todo:
                 core._ensure_section(page, section)
-                out = core._call("keepfold_patch", core.keepfold_patch, {
-                    "id": f"me/{page}", "op": "append_to_section", "target": section,
-                    "text": line, "user_confirmed": True, "key": intent.key(page, line)})
+                out = core._call(
+                    "keepfold_patch",
+                    core.keepfold_patch,
+                    {
+                        "id": f"me/{page}",
+                        "op": "append_to_section",
+                        "target": section,
+                        "text": line,
+                        "user_confirmed": True,
+                        "key": intent.key(page, line),
+                    },
+                )
                 if "error" in out:
                     raise ValueError(out.get("message") or out["error"])
+
         if todo:
             self._with_core(write, "First run in the Keepfold app")
         return {"picks": picks, "saved": len(todo)}
@@ -614,6 +787,7 @@ class SetupRoutes:
             if old is None or Path(old).resolve() == root:
                 return out
             from keepfold import index_store, semantic  # R71: the old folder's open files go, so
+
             index_store.release_root(Path(old))  # the owner can move or delete it (an open
             semantic.release(Path(old).resolve())  # or mapped file blocks that on Windows)
             # FX1 6: the vault moved. Start at login is Keepfold's own: it follows at once, but
@@ -628,17 +802,22 @@ class SetupRoutes:
             if any(t.get("stale") for t in targets.describe(self.entry())):
                 out["reconnect"] = True
             return out
+
         return self.jobs.start("Setting up the vault", "setup", run)
 
     def setup_embed(self, body: dict) -> dict:
         root = self.entry() and self.root
         if (preset := body.get("preset")) is not None:  # Setup's Use this model (SEARCH4d)
             from keepfold import semantic
+
             if not isinstance(preset, str) or preset not in semantic.PRESETS:
                 raise ValueError(f"preset must be one of: {', '.join(semantic.PRESETS)}")
-            out = self.jobs.start("Downloading the search model", "setup",
-                                  lambda job: wizard.use_model(job, root, preset),
-                                  cancellable=True)
+            out = self.jobs.start(
+                "Downloading the search model",
+                "setup",
+                lambda job: wizard.use_model(job, root, preset),
+                cancellable=True,
+            )
             self.search_switch = (self.jobs.cur, preset)
             return out
 
@@ -649,22 +828,26 @@ class SetupRoutes:
             job.say("downloaded; now indexing your notes")
             idx = wizard.index(job, root)
             return {**idx, "lines": [*out["lines"][-5:], *idx["lines"]]}
+
         return self.jobs.start("Downloading the search model", "setup", run, cancellable=True)
 
     def setup_voice(self, body: dict) -> dict:
-        return self.jobs.start("Installing the speech model", "setup", wizard.voice,
-                               cancellable=True)
+        return self.jobs.start(
+            "Installing the speech model", "setup", wizard.voice, cancellable=True
+        )
 
     def setup_index(self, body: dict) -> dict:
         root = self.need_root()
-        return self.jobs.start("Indexing your notes", "setup",
-                               lambda job: wizard.index(job, root), cancellable=True)
+        return self.jobs.start(
+            "Indexing your notes", "setup", lambda job: wizard.index(job, root), cancellable=True
+        )
 
     def setup_install(self, body: dict) -> dict:
         if stop := _disk(body, wizard.install_dir(), wizard.OLLAMA_BYTES):
             return stop
-        return self.jobs.start("Installing Ollama", "setup", wizard.install_ollama,
-                               cancellable=True)
+        return self.jobs.start(
+            "Installing Ollama", "setup", wizard.install_ollama, cancellable=True
+        )
 
     def setup_git(self, body: dict) -> dict:
         """winget's Git for this Windows account; scope "machine" only when the owner chose
@@ -673,9 +856,12 @@ class SetupRoutes:
         if stop := _disk(body, wizard.install_dir(), wizard.GIT_BYTES):
             return stop
         root = self.root
-        return self.jobs.start("Installing Git", "status" if body.get("from") == "status"
-                               else "setup", lambda job: wizard.install_git(job, scope, root),
-                               cancellable=True)
+        return self.jobs.start(
+            "Installing Git",
+            "status" if body.get("from") == "status" else "setup",
+            lambda job: wizard.install_git(job, scope, root),
+            cancellable=True,
+        )
 
     def _model_runner(self, body: dict) -> tuple[str, str]:
         m, r = body.get("model"), body.get("runner")
@@ -687,21 +873,29 @@ class SetupRoutes:
     @staticmethod
     def _model_disk(body: dict, m: str, r: str) -> dict | None:
         """The free-space refusal for a Setup model this runner does not hold yet."""
-        have = wizard._have(wizard.model(m), status.ollama_models(),
-                            status.lms_models() if r == "lmstudio" else [])[r]
+        have = wizard._have(
+            wizard.model(m), status.ollama_models(), status.lms_models() if r == "lmstudio" else []
+        )[r]
         return None if have else _disk(body, wizard.models_dir(r), wizard.model(m)["bytes"])
 
     def setup_pull(self, body: dict) -> dict:
         m, r = self._model_runner(body)
         if stop := self._model_disk(body, m, r):
             return stop
-        return self.jobs.start(f"Downloading {wizard.model(m)['label']}", "setup",
-                               lambda job: wizard.pull(job, m, r), cancellable=True)
+        return self.jobs.start(
+            f"Downloading {wizard.model(m)['label']}",
+            "setup",
+            lambda job: wizard.pull(job, m, r),
+            cancellable=True,
+        )
 
     def setup_test(self, body: dict) -> dict:
         m, r = self._model_runner(body)
-        return self.jobs.start(f"Testing {wizard.model(m)['label']}", "setup",
-                               lambda job: wizard.test_and_save(job, m, r))
+        return self.jobs.start(
+            f"Testing {wizard.model(m)['label']}",
+            "setup",
+            lambda job: wizard.test_and_save(job, m, r),
+        )
 
     def setup_start(self, body: dict) -> dict:
         r = body.get("runner")
@@ -719,5 +913,7 @@ class SetupRoutes:
         def run(job):
             out = wizard.pull(job, m, r)
             return wizard.test_and_save(job, m, r) if out["ok"] else out
-        return self.jobs.start(f"Setting up {wizard.model(m)['label']}", "setup", run,
-                               cancellable=True)
+
+        return self.jobs.start(
+            f"Setting up {wizard.model(m)['label']}", "setup", run, cancellable=True
+        )

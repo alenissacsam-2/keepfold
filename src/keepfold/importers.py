@@ -38,160 +38,206 @@ NOTE_SUFFIXES = (".md", ".txt")
 REPORT = ("read", "imported", "private", "duplicate", "reasons", "unreadable")  # report_line's
 LABELS = {"obsidian": "Obsidian", "notion": "Notion", "notes": "Notes"}
 # --source value -> the importer it forces
-SOURCES = {**dict.fromkeys(chats.EXPORT_DIRS, "chats"), "google-activity": "takeout",
-           **dict.fromkeys(LABELS, "notes"), "calendar": "calendar", "docs": "docs",
-           "repos": "repos", "highlights": "highlights", "mail": "mail",
-           "selfchat": "selfchat", "location": "location", "photos": "photos",
-           "spotify": "spotify", "voice-memos": "voice-memos", "zotero": "zotero",
-           "anki": "anki", "hermes": "hermes",
-           **dict.fromkeys(memrec.ADAPTERS, "memory")}  # another memory tool's export (R81)
+SOURCES = {
+    **dict.fromkeys(chats.EXPORT_DIRS, "chats"),
+    "google-activity": "takeout",
+    **dict.fromkeys(LABELS, "notes"),
+    "calendar": "calendar",
+    "docs": "docs",
+    "repos": "repos",
+    "highlights": "highlights",
+    "mail": "mail",
+    "selfchat": "selfchat",
+    "location": "location",
+    "photos": "photos",
+    "spotify": "spotify",
+    "voice-memos": "voice-memos",
+    "zotero": "zotero",
+    "anki": "anki",
+    "hermes": "hermes",
+    **dict.fromkeys(memrec.ADAPTERS, "memory"),
+}  # another memory tool's export (R81)
 
 GUIDES = {
     "notes": {
         "name": "Notes (Obsidian, Notion or a folder)",
         "link": "https://www.notion.com/help/export-your-content",
-        "steps": ["Obsidian: nothing to export; pick your vault folder (the one holding "
-                  ".obsidian). Hidden folders and attachments are skipped.",
-                  "Notion: open Settings, then General, and click Export all workspace "
-                  "content.",
-                  "Set Export format to Markdown & CSV, include everything, and click Export.",
-                  "Download the .zip from Notion's email (or the download that starts).",
-                  "Any other notes app: export or copy your notes as .md or .txt files into "
-                  "one folder."],
+        "steps": [
+            "Obsidian: nothing to export; pick your vault folder (the one holding "
+            ".obsidian). Hidden folders and attachments are skipped.",
+            "Notion: open Settings, then General, and click Export all workspace content.",
+            "Set Export format to Markdown & CSV, include everything, and click Export.",
+            "Download the .zip from Notion's email (or the download that starts).",
+            "Any other notes app: export or copy your notes as .md or .txt files into one folder.",
+        ],
         "wait": "instant for a folder; minutes to hours for a large Notion workspace",
         "pick": "the Obsidian vault folder, the Notion .zip as it is, or the folder of notes; "
-                "a note with private: true in its frontmatter stays private"},
+        "a note with private: true in its frontmatter stays private",
+    },
     "calendar": {
         "name": "Calendar (Google, Outlook or Apple)",
         "link": "https://support.google.com/calendar/answer/37111",
-        "steps": ["Google Calendar (on a computer): Settings (gear) > Settings > Import & "
-                  "export > Export; a .zip of .ics files downloads.",
-                  "Outlook (classic, Windows): open Calendar, File > Save Calendar, click More "
-                  "Options, set Date Range to Whole calendar and Detail to Full details, then "
-                  "save as iCalendar (.ics).",
-                  "Outlook.com: Settings > Calendar > Shared calendars > Publish a calendar, "
-                  "pick All details, Publish, then open the ICS link to download the file.",
-                  "Apple Calendar (Mac): select a calendar in the list, then File > Export > "
-                  "Export and save the .ics (one calendar at a time)."],
+        "steps": [
+            "Google Calendar (on a computer): Settings (gear) > Settings > Import & "
+            "export > Export; a .zip of .ics files downloads.",
+            "Outlook (classic, Windows): open Calendar, File > Save Calendar, click More "
+            "Options, set Date Range to Whole calendar and Detail to Full details, then "
+            "save as iCalendar (.ics).",
+            "Outlook.com: Settings > Calendar > Shared calendars > Publish a calendar, "
+            "pick All details, Publish, then open the ICS link to download the file.",
+            "Apple Calendar (Mac): select a calendar in the list, then File > Export > "
+            "Export and save the .ics (one calendar at a time).",
+        ],
         "wait": "instant",
-        "pick": "the .ics file, or Google's .zip as it is; attendees' emails are left out"},
+        "pick": "the .ics file, or Google's .zip as it is; attendees' emails are left out",
+    },
     "docs": {
         "name": "Documents (PDF, Word, text)",
         "link": "",
-        "steps": ["Nothing to export: put the PDFs, Word (.docx), .md and .txt files you want "
-                  "Keepfold to know into one folder (subfolders are fine).",
-                  "Each document becomes one page: its title, its date and its first 1,500 "
-                  "characters. Encrypted and scanned (image only) PDFs are skipped."],
+        "steps": [
+            "Nothing to export: put the PDFs, Word (.docx), .md and .txt files you want "
+            "Keepfold to know into one folder (subfolders are fine).",
+            "Each document becomes one page: its title, its date and its first 1,500 "
+            "characters. Encrypted and scanned (image only) PDFs are skipped.",
+        ],
         "wait": "instant",
-        "pick": "paste the full path of the folder"},
+        "pick": "paste the full path of the folder",
+    },
     "repos": {
         "name": "Your code projects (git)",
         "link": "",
-        "steps": ["Nothing to export: pick the folder that holds your git projects, such as "
-                  "C:\\Users\\you\\Projects. Projects one or two folders down are found.",
-                  "Each project becomes one page: its README's start, its languages (from file "
-                  "names such as package.json), and your commit count, dates and last 20 commit "
-                  "messages. Code, diffs and other files are never read."],
+        "steps": [
+            "Nothing to export: pick the folder that holds your git projects, such as "
+            "C:\\Users\\you\\Projects. Projects one or two folders down are found.",
+            "Each project becomes one page: its README's start, its languages (from file "
+            "names such as package.json), and your commit count, dates and last 20 commit "
+            "messages. Code, diffs and other files are never read.",
+        ],
         "wait": "seconds",
-        "pick": "paste the full path of the folder of projects"},
+        "pick": "paste the full path of the folder of projects",
+    },
     "highlights": {
         "name": "Reading highlights (Kindle, Readwise, Pocket)",
         "link": "https://readwise.io/export",
-        "steps": ["Kindle: plug it in by USB and copy documents/My Clippings.txt.",
-                  "Readwise: open readwise.io/export and click Export to CSV.",
-                  "Pocket: the export .csv (or its .zip), if you saved one."],
+        "steps": [
+            "Kindle: plug it in by USB and copy documents/My Clippings.txt.",
+            "Readwise: open readwise.io/export and click Export to CSV.",
+            "Pocket: the export .csv (or its .zip), if you saved one.",
+        ],
         "wait": "instant",
-        "pick": "My Clippings.txt, the Readwise .csv, or the Pocket .csv or .zip"},
+        "pick": "My Clippings.txt, the Readwise .csv, or the Pocket .csv or .zip",
+    },
     "mail": {
         "name": "Sent mail (Gmail or any .mbox)",
         "link": "https://takeout.google.com",
-        "steps": ["Gmail: open takeout.google.com, click Deselect all, tick Mail, click All "
-                  "Mail data included, untick Include all messages in Mail, tick only Sent, "
-                  "then OK.",
-                  "Click Next step and Create export; download the .zip from Google's email "
-                  "and unzip it.",
-                  "Other mail apps (Thunderbird, Apple Mail): export the Sent folder as .mbox.",
-                  "Each month becomes one page of the mail you sent: the date, subject, the "
-                  "names you wrote to and your own words. Quoted replies, forwarded parts, "
-                  "signatures and e-mail addresses are left out."],
+        "steps": [
+            "Gmail: open takeout.google.com, click Deselect all, tick Mail, click All "
+            "Mail data included, untick Include all messages in Mail, tick only Sent, "
+            "then OK.",
+            "Click Next step and Create export; download the .zip from Google's email "
+            "and unzip it.",
+            "Other mail apps (Thunderbird, Apple Mail): export the Sent folder as .mbox.",
+            "Each month becomes one page of the mail you sent: the date, subject, the "
+            "names you wrote to and your own words. Quoted replies, forwarded parts, "
+            "signatures and e-mail addresses are left out.",
+        ],
         "wait": "hours to a day for Takeout; instant for a file",
-        "pick": "the .mbox file (unzipped) or a folder of them"},
+        "pick": "the .mbox file (unzipped) or a folder of them",
+    },
     "selfchat": {
         "name": "Notes to self (WhatsApp, Telegram)",
         "link": "https://telegram.org/blog/export-and-more",
-        "steps": ["WhatsApp (phone): open the chat with yourself (Message yourself), tap the "
-                  "menu (or the chat's name on an iPhone), then More > Export chat > Without "
-                  "media, and save the .zip or .txt.",
-                  "Telegram Desktop: Settings > Advanced > Export Telegram data; tick Personal "
-                  "chats, choose Machine-readable JSON, Export, then use result.json.",
-                  "Only your own messages are kept, one line each; photos and other media "
-                  "become [photo] and the like, and are never copied. Forwarded messages are "
-                  "left out."],
+        "steps": [
+            "WhatsApp (phone): open the chat with yourself (Message yourself), tap the "
+            "menu (or the chat's name on an iPhone), then More > Export chat > Without "
+            "media, and save the .zip or .txt.",
+            "Telegram Desktop: Settings > Advanced > Export Telegram data; tick Personal "
+            "chats, choose Machine-readable JSON, Export, then use result.json.",
+            "Only your own messages are kept, one line each; photos and other media "
+            "become [photo] and the like, and are never copied. Forwarded messages are "
+            "left out.",
+        ],
         "wait": "instant on WhatsApp; minutes for a Telegram export",
-        "pick": "the WhatsApp .txt or .zip, or Telegram's result.json"},
+        "pick": "the WhatsApp .txt or .zip, or Telegram's result.json",
+    },
     "location": {
         "name": "Location (Google Timeline)",
         "link": "https://takeout.google.com",
-        "steps": ["Older exports: open takeout.google.com, click Deselect all, tick Location "
-                  "History (Timeline), then Next step and Create export; download the .zip.",
-                  "Timeline kept on your phone: on Android open Settings > Location > Location "
-                  "services > Timeline > Export Timeline data (on an iPhone, Google Maps' "
-                  "Timeline settings offer the same export), and save Timeline.json or "
-                  "location-history.json.",
-                  "Each day keeps one city, from the addresses in the export. Coordinates, "
-                  "street addresses and raw location points never reach a page; a day with no "
-                  "address is left out (phone exports often have none)."],
+        "steps": [
+            "Older exports: open takeout.google.com, click Deselect all, tick Location "
+            "History (Timeline), then Next step and Create export; download the .zip.",
+            "Timeline kept on your phone: on Android open Settings > Location > Location "
+            "services > Timeline > Export Timeline data (on an iPhone, Google Maps' "
+            "Timeline settings offer the same export), and save Timeline.json or "
+            "location-history.json.",
+            "Each day keeps one city, from the addresses in the export. Coordinates, "
+            "street addresses and raw location points never reach a page; a day with no "
+            "address is left out (phone exports often have none).",
+        ],
         "wait": "hours to a day for Takeout; instant on the phone",
-        "pick": "the Takeout .zip as it is, or Timeline.json"},
+        "pick": "the Takeout .zip as it is, or Timeline.json",
+    },
     "photos": {
         "name": "Photo dates and albums",
         "link": "",
-        "steps": ["Nothing to export: pick the folder that holds your photos, such as "
-                  "C:\\Users\\you\\Pictures. Subfolders count as albums.",
-                  "Each month becomes one page: per day, how many photos you took and in which "
-                  "albums (folder names). The date comes from the photo's EXIF capture date, "
-                  "else the file's date. Images, thumbnails, GPS and other EXIF data are never "
-                  "kept."],
+        "steps": [
+            "Nothing to export: pick the folder that holds your photos, such as "
+            "C:\\Users\\you\\Pictures. Subfolders count as albums.",
+            "Each month becomes one page: per day, how many photos you took and in which "
+            "albums (folder names). The date comes from the photo's EXIF capture date, "
+            "else the file's date. Images, thumbnails, GPS and other EXIF data are never "
+            "kept.",
+        ],
         "wait": "seconds to minutes",
-        "pick": "paste the full path of the photo folder"},
+        "pick": "paste the full path of the photo folder",
+    },
     "spotify": {
         "name": "Spotify listening",
         "link": "https://www.spotify.com/account/privacy/",
-        "steps": ["Open spotify.com/account/privacy (signed in) and request your Account data "
-                  "(about 5 days, the last year) or your Extended streaming history (up to 30 "
-                  "days, every year).",
-                  "Download the .zip from Spotify's email.",
-                  "Each year becomes one page: total hours, your top 20 artists and top 20 "
-                  "tracks by time, and your top podcasts. Nothing per play is kept. The "
-                  "account data's liked songs (YourLibrary.json) become one page."],
+        "steps": [
+            "Open spotify.com/account/privacy (signed in) and request your Account data "
+            "(about 5 days, the last year) or your Extended streaming history (up to 30 "
+            "days, every year).",
+            "Download the .zip from Spotify's email.",
+            "Each year becomes one page: total hours, your top 20 artists and top 20 "
+            "tracks by time, and your top podcasts. Nothing per play is kept. The "
+            "account data's liked songs (YourLibrary.json) become one page.",
+        ],
         "wait": "about 5 days for account data; up to 30 days for the extended history",
-        "pick": "Spotify's .zip as it is, or its folder"},
+        "pick": "Spotify's .zip as it is, or its folder",
+    },
     "voice-memos": {
         "name": "Voice memos",
         "link": "",
-        "steps": ["Copy your recordings into one folder on this computer: your phone's voice "
-                  "recorder files, or WhatsApp voice notes (Android: WhatsApp/Media/WhatsApp "
-                  "Voice Notes). .m4a, .mp3, .wav, .ogg, .opus and .aac files are read, "
-                  "subfolders too; a recording over 2 hours is skipped.",
-                  "Each recording becomes one private page of what you said, transcribed on "
-                  "this computer by a local speech model (about 150 MB, installed once when "
-                  "you click Install). The audio is never copied into Keepfold and never leaves "
-                  "this computer; silence and noise are left out."],
-        "wait": "the transcribing runs on this computer: seconds to a minute per minute of "
-                "audio",
-        "pick": "paste the full path of the folder of recordings"},
+        "steps": [
+            "Copy your recordings into one folder on this computer: your phone's voice "
+            "recorder files, or WhatsApp voice notes (Android: WhatsApp/Media/WhatsApp "
+            "Voice Notes). .m4a, .mp3, .wav, .ogg, .opus and .aac files are read, "
+            "subfolders too; a recording over 2 hours is skipped.",
+            "Each recording becomes one private page of what you said, transcribed on "
+            "this computer by a local speech model (about 150 MB, installed once when "
+            "you click Install). The audio is never copied into Keepfold and never leaves "
+            "this computer; silence and noise are left out.",
+        ],
+        "wait": "the transcribing runs on this computer: seconds to a minute per minute of audio",
+        "pick": "paste the full path of the folder of recordings",
+    },
     "anki": {
         "name": "Anki decks",
         "link": "https://docs.ankiweb.net/exporting.html",
-        "steps": ["In Anki: File > Export, Anki Deck Package or Collection Package, tick Support "
-                  "older Anki versions, then pick the file here.",
-                  "Or pick your Anki profile folder ("
-                  + {"win32": "%APPDATA%\\Anki2\\<profile>",
-                     "darwin": "~/Library/Application Support/Anki2/<profile>"}.get(
-                      sys.platform, "~/.local/share/Anki2/<profile>")
-                  + "): Keepfold reads a copy and never changes Anki."],
+        "steps": [
+            "In Anki: File > Export, Anki Deck Package or Collection Package, tick Support "
+            "older Anki versions, then pick the file here.",
+            "Or pick your Anki profile folder ("
+            + {
+                "win32": "%APPDATA%\\Anki2\\<profile>",
+                "darwin": "~/Library/Application Support/Anki2/<profile>",
+            }.get(sys.platform, "~/.local/share/Anki2/<profile>")
+            + "): Keepfold reads a copy and never changes Anki.",
+        ],
         "wait": "instant",
-        "pick": "the .apkg or .colpkg file, or paste the full path of your Anki profile folder"},
+        "pick": "the .apkg or .colpkg file, or paste the full path of your Anki profile folder",
+    },
 }
 
 _NOTION_ID = re.compile(r" [0-9a-f]{32}(?=\.\w+$|$)")
@@ -203,8 +249,9 @@ _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _ESC = re.compile(r"\\([\\;,nN])")
 
 
-def _files(path: Path, skip_dir: Callable[[str], bool] | None = None,
-           errors: list[OSError] | None = None) -> list[tuple[str, int, float, partial]]:
+def _files(
+    path: Path, skip_dir: Callable[[str], bool] | None = None, errors: list[OSError] | None = None
+) -> list[tuple[str, int, float, partial]]:
     """(relative name, size, mtime, read) of every file in a .zip (and in zips inside it, one
     level: Notion nests its export parts), a folder, or one file. The one reader every
     importer and `detect` use. `read()` refuses a file over MAX_ENTRY (MAX_BYTES for a note)
@@ -217,13 +264,30 @@ def _files(path: Path, skip_dir: Callable[[str], bool] | None = None,
         if path.suffix.lower() == ".zip":
             return _zip_files(zipfile.ZipFile(path), left)
         if path.is_dir():
-            return [(p.relative_to(path).as_posix(), p.stat().st_size, p.stat().st_mtime,
-                     partial(_read, p.relative_to(path).as_posix(), p.stat().st_size,
-                             partial(p.open, "rb"), left))
-                    for p in _walk(path, skip_dir, [] if errors is None else errors)
-                    if p.is_file()]
-        return [(path.name, path.stat().st_size, path.stat().st_mtime,
-                 partial(_read, path.name, path.stat().st_size, partial(path.open, "rb"), left))]
+            return [
+                (
+                    p.relative_to(path).as_posix(),
+                    p.stat().st_size,
+                    p.stat().st_mtime,
+                    partial(
+                        _read,
+                        p.relative_to(path).as_posix(),
+                        p.stat().st_size,
+                        partial(p.open, "rb"),
+                        left,
+                    ),
+                )
+                for p in _walk(path, skip_dir, [] if errors is None else errors)
+                if p.is_file()
+            ]
+        return [
+            (
+                path.name,
+                path.stat().st_size,
+                path.stat().st_mtime,
+                partial(_read, path.name, path.stat().st_size, partial(path.open, "rb"), left),
+            )
+        ]
     except (OSError, zipfile.BadZipFile) as e:
         raise VaultError("invalid_argument", f"Cannot read {path.name}: {e}") from None
 
@@ -248,19 +312,35 @@ def _zip_files(z: zipfile.ZipFile, left: list[int], nested: bool = False) -> lis
         if i.filename.lower().endswith(".zip") and not nested:
             out += _zip_files(zipfile.ZipFile(z.open(i)), left, True)
         else:
-            out.append((i.filename, i.file_size, datetime(*i.date_time).timestamp(),
-                        partial(_read, i.filename, i.file_size, partial(z.open, i), left)))
+            out.append(
+                (
+                    i.filename,
+                    i.file_size,
+                    datetime(*i.date_time).timestamp(),
+                    partial(_read, i.filename, i.file_size, partial(z.open, i), left),
+                )
+            )
     return out
 
 
 def _too_big(name: str, one: int) -> VaultError:
-    return VaultError("invalid_argument", f"{name} is too big to import: the limit is "
-                      f"{one // 2**20:,} MB for one file and {MAX_TOTAL // 2**20:,} MB "
-                      "for a whole export, uncompressed.")
+    return VaultError(
+        "invalid_argument",
+        f"{name} is too big to import: the limit is "
+        f"{one // 2**20:,} MB for one file and {MAX_TOTAL // 2**20:,} MB "
+        "for a whole export, uncompressed.",
+    )
 
 
-def _read(name: str, size: int, opener, left: list[int], n: int | None = None,
-          items: bool = False, cap: int | None = None):
+def _read(
+    name: str,
+    size: int,
+    opener,
+    left: list[int],
+    n: int | None = None,
+    items: bool = False,
+    cap: int | None = None,
+):
     """A file's bytes, streamed and capped so a zip bomb fails before it fills memory. With
     `items`, an iterator over the elements of its top-level JSON array (see _items). `cap`:
     one file's limit when it is not the default (a .txt export that is not a note)."""
@@ -306,7 +386,7 @@ def _items(name: str, size: int, opener, left: list[int]):
                 while pos < len(buf) and buf[pos] in " \t\r\n":
                     pos += 1
                 if pos < len(buf) or eof:
-                    return buf[pos:pos + 1]
+                    return buf[pos : pos + 1]
                 more()
 
         if peek() != "[":
@@ -322,8 +402,9 @@ def _items(name: str, size: int, opener, left: list[int]):
                 if eof:
                     raise
                 if len(buf) - pos > MAX_ENTRY:
-                    raise ValueError(f"an item over {MAX_ENTRY // 2**20:,} MB, or malformed "
-                                     "JSON") from None
+                    raise ValueError(
+                        f"an item over {MAX_ENTRY // 2**20:,} MB, or malformed JSON"
+                    ) from None
                 more(max(STREAM_CHUNK, len(buf) - pos))  # doubles: a big item parses O(n)
                 continue
             if end == len(buf) and not eof:  # a number may go on in the next chunk
@@ -332,8 +413,9 @@ def _items(name: str, size: int, opener, left: list[int]):
             pos = end
             sep = peek()
             if sep not in (",", "]"):
-                raise ValueError("expected , or ] after an item: the file is cut short or "
-                                 "malformed")
+                raise ValueError(
+                    "expected , or ] after an item: the file is cut short or malformed"
+                )
             yield item
             if sep == "]":
                 return
@@ -355,6 +437,7 @@ def detect(path: Path) -> list[str]:
     (an .apkg/.colpkg export or Anki's profile collection) and the rest of SOURCES' kinds."""
     from keepfold import anki, more_sources  # they import this module
     from keepfold.browse import takeout  # takeout imports this module
+
     if more_sources.holds_repos(path):  # before _files, which would walk every repo
         return ["repos"]
     if anki.holds(path):  # before _files, which would walk a profile's collection.media
@@ -362,26 +445,58 @@ def detect(path: Path) -> list[str]:
     files = _files(path)
     names = [n.lower() for n, *_ in files]
     from keepfold import life_sources
+
     # Sources B decide only when nothing else does, so a full Takeout keeps its old kinds
-    life = next((k for k, hit in (("mail", lambda n: n.endswith(".mbox")),
-                                  ("location", life_sources.location_file),
-                                  ("spotify", life_sources.spotify_file))
-                 if any(map(hit, names))), None)
+    life = next(
+        (
+            k
+            for k, hit in (
+                ("mail", lambda n: n.endswith(".mbox")),
+                ("location", life_sources.location_file),
+                ("spotify", life_sources.spotify_file),
+            )
+            if any(map(hit, names))
+        ),
+        None,
+    )
     # an HTML activity file counts only when its head holds a row (`html_rows` can read it)
-    heads = {n: read(takeout.HEAD) for n, (_, _, _, read) in zip(names, files, strict=True)
-             if takeout.activity_file(n) == "html"}
-    acts = [n for n in names if takeout.activity_file(n) == "json"
-            or b'class="outer-cell' in heads.get(n, b"")]
-    gemini = [n for n, (_, _, _, read) in zip(names, files, strict=True) if n in acts
-              and ("gemini" in n or ("/" not in n and _GEMINI_HEAD.search(
-                  heads[n] if n in heads else read(4096))))]
+    heads = {
+        n: read(takeout.HEAD)
+        for n, (_, _, _, read) in zip(names, files, strict=True)
+        if takeout.activity_file(n) == "html"
+    }
+    acts = [
+        n
+        for n in names
+        if takeout.activity_file(n) == "json" or b'class="outer-cell' in heads.get(n, b"")
+    ]
+    gemini = [
+        n
+        for n, (_, _, _, read) in zip(names, files, strict=True)
+        if n in acts
+        and (
+            "gemini" in n
+            or ("/" not in n and _GEMINI_HEAD.search(heads[n] if n in heads else read(4096)))
+        )
+    ]
     head = next((read(300).lstrip() for n, _, _, read in files if n.endswith(".md")), b"")
     pplx = head.startswith(b"<img") and b"perplexity" in head  # its export starts with a logo
-    json1 = len(names) == 1 and names[0].endswith(".json") and not takeout.activity_file(names[0]) \
+    json1 = (
+        len(names) == 1
+        and names[0].endswith(".json")
+        and not takeout.activity_file(names[0])
         and not life
-    kinds = ["chats"] if gemini or pplx or json1 or any(
-        n.rsplit("/", 1)[-1].startswith("conversations") and n.endswith(".json")
-        for n in names) else []
+    )
+    kinds = (
+        ["chats"]
+        if gemini
+        or pplx
+        or json1
+        or any(
+            n.rsplit("/", 1)[-1].startswith("conversations") and n.endswith(".json") for n in names
+        )
+        else []
+    )
     if any(takeout.wanted(n) for n in acts if n not in gemini):
         kinds.append("takeout")
     if any(n.endswith(".ics") for n in names):
@@ -389,9 +504,11 @@ def detect(path: Path) -> list[str]:
     if not kinds and life:
         kinds.append(life)
     if not kinds and heads:
-        raise VaultError("invalid_argument", f"{Path(path).name} holds HTML activity but no "
-                         "Search, YouTube, Chrome or Gemini Apps rows Keepfold can read. "
-                         + takeout.READ_HINT)
+        raise VaultError(
+            "invalid_argument",
+            f"{Path(path).name} holds HTML activity but no "
+            "Search, YouTube, Chrome or Gemini Apps rows Keepfold can read. " + takeout.READ_HINT,
+        )
     if not kinds and any(more_sources.highlight_format(n, read) for n, _, _, read in files):
         kinds.append("highlights")
     if not kinds and any(_is_note(n) for n in names):
@@ -399,6 +516,7 @@ def detect(path: Path) -> list[str]:
     elif not kinds and any(n.endswith(more_sources.DOC_SUFFIXES) for n in names):
         kinds.append("docs")  # PDFs among notes (attachments) still mean notes
     from keepfold import voice_memos
+
     if not kinds and any(n.endswith(voice_memos.AUDIO) for n in names):
         kinds.append("voice-memos")  # last: a notes folder with a recording is still notes
     if anki.holds(path, top=True):  # .apkg/.colpkg files at a folder's top, beside the rest
@@ -416,9 +534,10 @@ def _is_private(front: str) -> bool:
     "true", yes, on, 1) or tags it `private`; frontmatter that does not parse is private too,
     as the note may have meant to be (fail closed)."""
     from ruamel.yaml import YAML, YAMLError  # keepfold.vault loads it anyway
+
     try:
         fm = YAML(typ="safe").load(front)
-    except (YAMLError, ValueError):
+    except YAMLError, ValueError:
         return True
     if fm is None:
         return False
@@ -428,17 +547,23 @@ def _is_private(front: str) -> bool:
     if truthy(flag):
         return True
     tags = fm.get("tags", fm.get("tag"))
-    tags = tags.replace(",", " ").split() if isinstance(tags, str) else \
-        tags if isinstance(tags, list) else []
+    tags = (
+        tags.replace(",", " ").split()
+        if isinstance(tags, str)
+        else tags
+        if isinstance(tags, list)
+        else []
+    )
     return any(str(t).strip().lstrip("#").casefold() == "private" for t in tags)
 
 
 def _summary(front: str) -> str:
     """R3-6: a note's own one-line `summary:` or `description:` from its frontmatter, else ""."""
     from ruamel.yaml import YAML, YAMLError
+
     try:
         fm = YAML(typ="safe").load(front)
-    except (YAMLError, ValueError):
+    except YAMLError, ValueError:
         return ""
     if not isinstance(fm, dict):
         return ""
@@ -449,16 +574,18 @@ def _aliases(front: str) -> list[str]:
     """R13d-2: a note's `aliases:` (one string or a list of strings; any other value is
     ignored), untrusted text: each stripped, one line of at most 80 characters, at most 20."""
     from ruamel.yaml import YAML, YAMLError
+
     try:
         fm = YAML(typ="safe").load(front)
-    except (YAMLError, ValueError):
+    except YAMLError, ValueError:
         return []
     a = fm.get("aliases") if isinstance(fm, dict) else None
     a = [a] if isinstance(a, str) else a
     if not isinstance(a, list) or not all(isinstance(x, str) for x in a):
         return []
-    return [s for x in a if (s := x.strip()) and len(s) <= 80
-            and not any(c in s for c in "\r\n\x85  ")][:20]
+    return [
+        s for x in a if (s := x.strip()) and len(s) <= 80 and not any(c in s for c in "\r\n\x85  ")
+    ][:20]
 
 
 def report_line(label: str, r: dict) -> str:
@@ -470,18 +597,32 @@ def report_line(label: str, r: dict) -> str:
     why = {k: n for k, n in r.get("reasons", {}).items() if n}
     reasons = f" ({', '.join(f'{n:,} {k}' for k, n in why.items())})" if why else ""
     updated = f", updated {r['updated']:,}" if r.get("updated") else ""
-    gone = (f", {r['gone']:,} earlier page{'s' * (r['gone'] != 1)} not in the folder (kept)"
-            if r.get("gone") else "")
+    gone = (
+        f", {r['gone']:,} earlier page{'s' * (r['gone'] != 1)} not in the folder (kept)"
+        if r.get("gone")
+        else ""
+    )
     bad = {k: r["unreadable"][k] for k in sources.UNREADABLE if r.get("unreadable", {}).get(k)}
-    gate = (f". Skipped {sum(bad.values()):,} as unreadable ("
-            f"{', '.join(f'{n:,} {k}' for k, n in bad.items())})") if bad else ""
+    gate = (
+        (
+            f". Skipped {sum(bad.values()):,} as unreadable ("
+            f"{', '.join(f'{n:,} {k}' for k, n in bad.items())})"
+        )
+        if bad
+        else ""
+    )
     made, over = r.get("loops", 0), r.get("loops_over", 0)
     todo = (f"; {made:,} open loop{'s' * (made != 1)} from TODO lines" if made else "") + (
         f"; {over:,} more TODO line{'s were' if over != 1 else ' was'} not made "
-        f"{'loops' if over != 1 else 'a loop'}" if over else "")
-    return (f"{label}: read {r['read']:,}, imported {r['imported']:,}{updated}, private "
-            f"{r['private']:,}, duplicate {r['duplicate']:,}{gone}, skipped "
-            f"{sum(why.values()):,}{reasons}{gate}{todo}")
+        f"{'loops' if over != 1 else 'a loop'}"
+        if over
+        else ""
+    )
+    return (
+        f"{label}: read {r['read']:,}, imported {r['imported']:,}{updated}, private "
+        f"{r['private']:,}, duplicate {r['duplicate']:,}{gone}, skipped "
+        f"{sum(why.values()):,}{reasons}{gate}{todo}"
+    )
 
 
 def _clean(name: str) -> str:
@@ -489,8 +630,9 @@ def _clean(name: str) -> str:
     return "/".join(_NOTION_ID.sub("", p) for p in name.replace("\\", "/").split("/"))
 
 
-def notes_source(path: Path, flavor: str | None = None, files: list | None = None
-                 ) -> sources.Source:
+def notes_source(
+    path: Path, flavor: str | None = None, files: list | None = None
+) -> sources.Source:
     """One item per .md/.txt note (≤ MAX_BYTES, UTF-8 text, outside hidden folders such as
     .obsidian); anything else is skipped with its reason. A note whose frontmatter marks it
     private (any truthy `private`, a `private` tag, or frontmatter that does not parse) is a
@@ -502,18 +644,30 @@ def notes_source(path: Path, flavor: str | None = None, files: list | None = Non
     errors: list[OSError] = []
     files = _files(path, errors=errors) if files is None else files
     names = [n.replace("\\", "/") for n, *_ in files]
-    flavor = flavor or ("obsidian" if any(".obsidian" in n.split("/") for n in names) or
-                        (Path(path).is_dir() and (Path(path) / ".obsidian").is_dir())
-                        else "notion" if any(_NOTION_ID.search(p) for n in names
-                                             for p in n.split("/")) else "notes")
+    flavor = flavor or (
+        "obsidian"
+        if any(".obsidian" in n.split("/") for n in names)
+        or (Path(path).is_dir() and (Path(path) / ".obsidian").is_dir())
+        else "notion"
+        if any(_NOTION_ID.search(p) for n in names for p in n.split("/"))
+        else "notes"
+    )
 
     def items():
         for f in files:
             yield note_item(*f)
 
-    return sources.Source("notes", LABELS[flavor], "folder", items, prefix=flavor,
-                          skips=("not a note", "over 5 MB", "not UTF-8 text"), by_origin=True,
-                          walk_errors=errors, made=loops.from_notes())
+    return sources.Source(
+        "notes",
+        LABELS[flavor],
+        "folder",
+        items,
+        prefix=flavor,
+        skips=("not a note", "over 5 MB", "not UTF-8 text"),
+        by_origin=True,
+        walk_errors=errors,
+        made=loops.from_notes(),
+    )
 
 
 def _day(ts: float) -> str:
@@ -531,33 +685,56 @@ def note_item(name: str, size: int, mtime: float, read) -> sources.Item | str:
     except UnicodeDecodeError:
         text = None
     if text is None:
-        return ("not a note" if not _is_note(name) else "over 5 MB" if size > MAX_BYTES
-                else "not UTF-8 text")
+        return (
+            "not a note"
+            if not _is_note(name)
+            else "over 5 MB"
+            if size > MAX_BYTES
+            else "not UTF-8 text"
+        )
     rel = _clean(name)
     fm = _FRONT.match(text)
-    return sources.Item(PurePosixPath(rel).stem, _day(mtime),
-                        text[fm.end():] if fm else text, rel,
-                        private=bool(fm and _is_private(fm.group(1))), key=text,
-                        summary=_summary(fm.group(1)) if fm else "",
-                        aliases=_aliases(fm.group(1)) if fm else [])
+    return sources.Item(
+        PurePosixPath(rel).stem,
+        _day(mtime),
+        text[fm.end() :] if fm else text,
+        rel,
+        private=bool(fm and _is_private(fm.group(1))),
+        key=text,
+        summary=_summary(fm.group(1)) if fm else "",
+        aliases=_aliases(fm.group(1)) if fm else [],
+    )
 
 
 def _tier(private: bool, tier: str | None) -> sources.Audience:
     return sources.tier(tier or ("private" if private else "normal"))
 
 
-def import_notes(vault: Vault, path: Path, flavor: str | None = None, dry_run: bool = False,
-                 private: bool = False, tier: str | None = None) -> dict:
+def import_notes(
+    vault: Vault,
+    path: Path,
+    flavor: str | None = None,
+    dry_run: bool = False,
+    private: bool = False,
+    tier: str | None = None,
+) -> dict:
     """`notes_source` through `sources.run`: one resource page per new note, every one private
     with `private` (or `tier` "private"). A note whose text was imported before is skipped and a
     changed one updates its page (see notes_source), so re-importing is safe. `loops` and
     `loops_over`: the open loops its TODO lines made, and those past loops.MAX_LOOPS."""
     src = notes_source(path, flavor)
     r = sources.run(vault, src, _tier(private, tier), dry_run)
-    return {"source": src.prefix, "new": r["imported"], "same": r["duplicate"],
-            "skipped": sum(r["reasons"].values()), **{k: r[k] for k in REPORT},
-            "updated": r["updated"], "gone": r.get("gone"), "loops": r.get("loops", 0),
-            "loops_over": r.get("loops_over", 0)}
+    return {
+        "source": src.prefix,
+        "new": r["imported"],
+        "same": r["duplicate"],
+        "skipped": sum(r["reasons"].values()),
+        **{k: r[k] for k in REPORT},
+        "updated": r["updated"],
+        "gone": r.get("gone"),
+        "loops": r.get("loops", 0),
+        "loops_over": r.get("loops_over", 0),
+    }
 
 
 def _events(text: str):
@@ -606,33 +783,59 @@ def calendar_source(path: Path, files: list | None = None) -> sources.Source:
             raise VaultError("invalid_argument", f"Found no .ics calendar in {Path(path).name}.")
     # shortcut: an event moved to another day (same UID) keeps its old line beside the new one;
     # lines carry no UID, so replacing it needs a UID -> line store. Build that if moves matter.
-    texts = [read().decode("utf-8-sig", errors="replace") for n, _, _, read in files
-             if n.lower().endswith(".ics")]
+    texts = [
+        read().decode("utf-8-sig", errors="replace")
+        for n, _, _, read in files
+        if n.lower().endswith(".ics")
+    ]
 
     def items():
         for ev in (e for t in texts for e in _events(t)):
             try:
                 day, time = _when(ev["DTSTART"])
-            except (KeyError, ValueError):
+            except KeyError, ValueError:
                 yield "no readable start date"
                 continue
             rule, title = ev.get("RRULE"), _text(ev.get("SUMMARY")) or "(no title)"
-            yield sources.Item(title, day, " · ".join(x for x in (
-                f"{day} {time}", title, _text(ev.get("LOCATION")),
-                f"repeats {rule[1].strip()}" if rule else "") if x))
+            yield sources.Item(
+                title,
+                day,
+                " · ".join(
+                    x
+                    for x in (
+                        f"{day} {time}",
+                        title,
+                        _text(ev.get("LOCATION")),
+                        f"repeats {rule[1].strip()}" if rule else "",
+                    )
+                    if x
+                ),
+            )
 
-    return sources.Source("calendar", "Calendar", "file", items, page="month", noun="events",
-                          skips=("no readable start date",))
+    return sources.Source(
+        "calendar",
+        "Calendar",
+        "file",
+        items,
+        page="month",
+        noun="events",
+        skips=("no readable start date",),
+    )
 
 
-def import_calendar(vault: Vault, path: Path, dry_run: bool = False,
-                    private: bool = False, tier: str | None = None) -> dict:
+def import_calendar(
+    vault: Vault, path: Path, dry_run: bool = False, private: bool = False, tier: str | None = None
+) -> dict:
     """`calendar_source` through `sources.run`: one resource page per month (`calendar-YYYY-MM`,
     or a private `calendar-private-YYYY-MM` with `private`, so a private calendar never joins a
     public month page). Lines already on a page are skipped, so re-importing is safe."""
     r = sources.run(vault, calendar_source(path), _tier(private, tier), dry_run)
-    return {"events": r["items"], "months": r["pages"], "new": r["imported"],
-            **{k: r[k] for k in REPORT}}
+    return {
+        "events": r["items"],
+        "months": r["pages"],
+        "new": r["imported"],
+        **{k: r[k] for k in REPORT},
+    }
 
 
 # ---- R52: Tally exports and GST returns, one client wall each ------------------------------
@@ -669,9 +872,13 @@ def client_slug(key: str) -> str:
     import unicodedata
 
     from keepfold.catalog import slugify
+
     folded = unicodedata.normalize("NFKC", key).casefold()
-    same = " ".join("".join(c if unicodedata.category(c)[0] in "LMN" else " " if c != "&"
-                            else " & " for c in folded).split())
+    same = " ".join(
+        "".join(
+            c if unicodedata.category(c)[0] in "LMN" else " " if c != "&" else " & " for c in folded
+        ).split()
+    )
     if not same:
         raise VaultError("invalid_argument", "A client needs a name or a GSTIN to name its space.")
     code = hashlib.sha256(same.encode()).hexdigest()
@@ -685,7 +892,7 @@ def _inr(d) -> str:
     whole, frac = f"{abs(d):.2f}".split(".")
     if len(whole) > 3:
         head = whole[:-3]
-        head = ",".join(reversed([head[max(i - 2, 0):i] for i in range(len(head), 0, -2)]))
+        head = ",".join(reversed([head[max(i - 2, 0) : i] for i in range(len(head), 0, -2)]))
         whole = f"{head},{whole[-3:]}"
     return f"{'-' if d < 0 else ''}{whole}.{frac}"
 
@@ -710,11 +917,17 @@ def _tally_xml(read):
     """The export's root element. DTDs and entities are refused before parsing, so there is
     nothing to expand. Tally's own files are often UTF-16."""
     raw = read()
-    text = (raw.decode("utf-16") if raw[:2] in (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
-            else raw.decode("utf-8-sig", errors="replace"))
+    text = (
+        raw.decode("utf-16")
+        if raw[:2] in (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
+        else raw.decode("utf-8-sig", errors="replace")
+    )
     if _XML_BAD.search(text):
-        raise VaultError("invalid_argument", "The XML holds a DTD or entity declaration, which "
-                         "Keepfold never reads. A Tally export has neither.")
+        raise VaultError(
+            "invalid_argument",
+            "The XML holds a DTD or entity declaration, which "
+            "Keepfold never reads. A Tally export has neither.",
+        )
     try:
         return ET.fromstring(_XML_CTRL.sub("", _XML_DECL.sub("", text, 1)))
     except ET.ParseError:
@@ -734,26 +947,33 @@ def _tally_day(s: str) -> str | None:
 
 
 def _tally_company(root) -> str:
-    return _plain(next((e.text for e in root.iter("SVCURRENTCOMPANY") if e.text and e.text.strip()),
-                       ""), 120)
+    return _plain(
+        next((e.text for e in root.iter("SVCURRENTCOMPANY") if e.text and e.text.strip()), ""), 120
+    )
 
 
 def _tally_ledgers(root) -> tuple[list[dict], int]:
     """(ledgers, bad GSTINs): one dict per LEDGER master."""
     out, bad = [], 0
     for el in root.iter("LEDGER"):
-        name = _plain(el.get("NAME") or _t(el, "NAME")
-                      or _t(el, "LANGUAGENAME.LIST/NAME.LIST/NAME"),
-                      120)
+        name = _plain(
+            el.get("NAME") or _t(el, "NAME") or _t(el, "LANGUAGENAME.LIST/NAME.LIST/NAME"), 120
+        )
         if not name:
             continue
         gst = _t(el, "PARTYGSTIN") or _t(el, "GSTIN") or _t(el, "LEDGSTREGDETAILS.LIST/GSTIN")
         if gst and not valid_gstin(gst.upper()):
             bad += 1
             continue
-        out.append({"name": name, "group": _plain(_t(el, "PARENT"), 120), "gstin": gst.upper(),
-                    "open": _dec(_t(el, "OPENINGBALANCE")),
-                    "close": _dec(_t(el, "CLOSINGBALANCE"))})
+        out.append(
+            {
+                "name": name,
+                "group": _plain(_t(el, "PARENT"), 120),
+                "gstin": gst.upper(),
+                "open": _dec(_t(el, "OPENINGBALANCE")),
+                "close": _dec(_t(el, "CLOSINGBALANCE")),
+            }
+        )
     return out, bad
 
 
@@ -767,8 +987,9 @@ def _tally_vouchers(root) -> list[dict]:
         if not (day and party):
             continue
         amt, bills = None, []
-        for ent in (e for tag in ("ALLLEDGERENTRIES.LIST", "LEDGERENTRIES.LIST")
-                    for e in el.findall(tag)):
+        for ent in (
+            e for tag in ("ALLLEDGERENTRIES.LIST", "LEDGERENTRIES.LIST") for e in el.findall(tag)
+        ):
             a = _dec(_t(ent, "AMOUNT"))
             if _plain(_t(ent, "LEDGERNAME"), 120) != party or a is None:
                 continue
@@ -776,10 +997,23 @@ def _tally_vouchers(root) -> list[dict]:
             for b in ent.findall("BILLALLOCATIONS.LIST"):
                 n = re.match(r"\d+", _t(b, "BILLCREDITPERIOD"))
                 if (ba := _dec(_t(b, "AMOUNT"))) is not None:
-                    bills.append((_plain(_t(b, "NAME"), 80), _t(b, "BILLTYPE").lower(), abs(ba),
-                                  int(n[0]) if n else 0))
-        out.append({"day": day, "type": _plain(_t(el, "VOUCHERTYPENAME") or el.get("VCHTYPE"), 60)
-                    or "Voucher", "party": party, "amt": amt, "bills": bills})
+                    bills.append(
+                        (
+                            _plain(_t(b, "NAME"), 80),
+                            _t(b, "BILLTYPE").lower(),
+                            abs(ba),
+                            int(n[0]) if n else 0,
+                        )
+                    )
+        out.append(
+            {
+                "day": day,
+                "type": _plain(_t(el, "VOUCHERTYPENAME") or el.get("VCHTYPE"), 60) or "Voucher",
+                "party": party,
+                "amt": amt,
+                "bills": bills,
+            }
+        )
     return out
 
 
@@ -807,8 +1041,9 @@ def _bal(d) -> str:
     return _inr(d) if d is not None else "not in the export"
 
 
-def tally_sources(path: Path, client: str | None = None, files: list | None = None
-                  ) -> dict[str, sources.Source]:
+def tally_sources(
+    path: Path, client: str | None = None, files: list | None = None
+) -> dict[str, sources.Source]:
     """Tally XML exports (Export > XML: ENVELOPE/BODY/IMPORTDATA/REQUESTDATA/TALLYMESSAGE) as one
     `sources.Source` per client, the company in SVCURRENTCOMPANY (or `client`, to name it). Per
     ledger: one page (group, GSTIN, opening and closing balance) and, per month with vouchers,
@@ -823,8 +1058,10 @@ def tally_sources(path: Path, client: str | None = None, files: list | None = No
         root = _tally_xml(read)
         company = client or _tally_company(root)
         if not company:
-            raise VaultError("invalid_argument", "The export names no company (SVCURRENTCOMPANY); "
-                             "pass --client NAME.")
+            raise VaultError(
+                "invalid_argument",
+                "The export names no company (SVCURRENTCOMPANY); pass --client NAME.",
+            )
         runs.setdefault(client_slug(company), []).append((company, name, mtime, root))
     if not runs:
         raise VaultError("invalid_argument", f"Found no Tally .xml export in {Path(path).name}.")
@@ -842,14 +1079,26 @@ def _tally_source(slug: str, rs: list) -> sources.Source:
                 yield "invalid GSTIN"
             for lg in ledgers:
                 n = lg["name"]
-                lines = [f"Client: {company}", f"Ledger: {n}", f"Group: {lg['group'] or 'none'}",
-                         f"GSTIN: {lg['gstin'] or 'none'}", f"Opening balance: {_bal(lg['open'])}",
-                         f"Closing balance: {_bal(lg['close'])}"]
+                lines = [
+                    f"Client: {company}",
+                    f"Ledger: {n}",
+                    f"Group: {lg['group'] or 'none'}",
+                    f"GSTIN: {lg['gstin'] or 'none'}",
+                    f"Opening balance: {_bal(lg['open'])}",
+                    f"Closing balance: {_bal(lg['close'])}",
+                ]
                 for b, left, due, over in bills.get(n, []):
-                    lines.append(f"Open bill {b}: {_inr(left)} due {due}"
-                                 f"{' (overdue at ' + asof + ')' if over else ''}")
-                yield sources.Item(f"Ledger {n}", asof, "\n".join(lines), fname,
-                                   key=f"tally:{slug}:ledger:{n.lower()}")
+                    lines.append(
+                        f"Open bill {b}: {_inr(left)} due {due}"
+                        f"{' (overdue at ' + asof + ')' if over else ''}"
+                    )
+                yield sources.Item(
+                    f"Ledger {n}",
+                    asof,
+                    "\n".join(lines),
+                    fname,
+                    key=f"tally:{slug}:ledger:{n.lower()}",
+                )
             months: dict[tuple, list] = {}
             for v in vs:
                 months.setdefault((v["party"], v["day"][:7]), []).append(v)
@@ -860,32 +1109,52 @@ def _tally_source(slug: str, rs: list) -> sources.Source:
                 lines = [f"Client: {company}", f"Ledger: {party}", f"Month: {month}"] + [
                     f"{t}: {len(g)} voucher{'s' * (len(g) != 1)}, total "
                     f"{_inr(sum((v['amt'] or 0 for v in g), Decimal(0)))}"
-                    for t, g in sorted(by.items())]
-                yield sources.Item(f"Vouchers {party} {month}", f"{month}-01", "\n".join(lines),
-                                   fname, key=f"tally:{slug}:vouchers:{party.lower()}:{month}")
+                    for t, g in sorted(by.items())
+                ]
+                yield sources.Item(
+                    f"Vouchers {party} {month}",
+                    f"{month}-01",
+                    "\n".join(lines),
+                    fname,
+                    key=f"tally:{slug}:vouchers:{party.lower()}:{month}",
+                )
 
-    return sources.Source("tally", "Tally", "file", items, prefix="tally", updates=True,
-                          default_tier=sources.Audience.LOCAL, skips=("invalid GSTIN",))
+    return sources.Source(
+        "tally",
+        "Tally",
+        "file",
+        items,
+        prefix="tally",
+        updates=True,
+        default_tier=sources.Audience.LOCAL,
+        skips=("invalid GSTIN",),
+    )
 
 
 def _gst_json(read) -> dict:
     try:
         d = json.loads(read().decode("utf-8-sig"), parse_float=Decimal, parse_int=Decimal)
-    except (ValueError, UnicodeDecodeError):
+    except ValueError, UnicodeDecodeError:
         raise VaultError("invalid_argument", "That is not readable JSON.") from None
     return d if isinstance(d, dict) else {}
 
 
 def _period(p) -> str | None:
-    return f"{p[2:]}-{p[:2]}" if isinstance(p, str) and re.fullmatch(r"(0[1-9]|1[0-2])\d{4}", p) \
+    return (
+        f"{p[2:]}-{p[:2]}"
+        if isinstance(p, str) and re.fullmatch(r"(0[1-9]|1[0-2])\d{4}", p)
         else None
+    )
 
 
 def _need_gstin(g, where: str) -> str:
     g = g.upper() if isinstance(g, str) else ""
     if not valid_gstin(g):
-        raise VaultError("invalid_argument", f"The GSTIN of {where} is not a valid GSTIN "
-                         "(15 characters, state code, PAN, check character).")
+        raise VaultError(
+            "invalid_argument",
+            f"The GSTIN of {where} is not a valid GSTIN "
+            "(15 characters, state code, PAN, check character).",
+        )
     return g
 
 
@@ -908,33 +1177,52 @@ def _gstr1(d: dict, gstin: str, per: str) -> str:
                 tax += sum(_tax(det), Decimal(0))
         inv, val = inv + n, val + v
         name = _plain(cp.get("cname") or cp.get("trdnm") or cp.get("lglnm"), 80)
-        cps.append(f"{ctin} {name or '(name not in the return)'}: {n} invoice"
-                   f"{'s' * (n != 1)}, {_inr(v)}")
-    lines = [f"Client GSTIN: {gstin}", f"Return: GSTR-1, period {per}",
-             f"B2B invoices: {inv}", f"B2B taxable value: {_inr(taxable)}",
-             f"B2B tax: {_inr(tax)}", f"B2B invoice value: {_inr(val)}", "", "Counterparties:"]
+        cps.append(
+            f"{ctin} {name or '(name not in the return)'}: {n} invoice{'s' * (n != 1)}, {_inr(v)}"
+        )
+    lines = [
+        f"Client GSTIN: {gstin}",
+        f"Return: GSTR-1, period {per}",
+        f"B2B invoices: {inv}",
+        f"B2B taxable value: {_inr(taxable)}",
+        f"B2B tax: {_inr(tax)}",
+        f"B2B invoice value: {_inr(val)}",
+        "",
+        "Counterparties:",
+    ]
     lines += [f"- {c}" for c in cps[:MAX_ROWS]] or ["- none"]
     hsn = [h for h in (d.get("hsn") or {}).get("data") or [] if isinstance(h, dict)]
-    lines += ["", "HSN summary:"] + [
-        f"- {_plain(h.get('hsn_sc'), 12)} {_plain(h.get('desc'), 60)}: qty {_num(h.get('qty'))}, "
-        f"taxable {_inr(_num(h.get('txval')))}, tax {_inr(sum(_tax(h), Decimal(0)))}"
-        for h in hsn[:MAX_ROWS]] if hsn else ["", "HSN summary: none"]
+    lines += (
+        ["", "HSN summary:"]
+        + [
+            f"- {_plain(h.get('hsn_sc'), 12)} {_plain(h.get('desc'), 60)}: qty {_num(h.get('qty'))}, "
+            f"taxable {_inr(_num(h.get('txval')))}, tax {_inr(sum(_tax(h), Decimal(0)))}"
+            for h in hsn[:MAX_ROWS]
+        ]
+        if hsn
+        else ["", "HSN summary: none"]
+    )
     return "\n".join(lines)
 
 
 def _gstr3b(d: dict, gstin: str, per: str) -> str:
     out = (d.get("sup_details") or {}).get("osup_det") or {}
     itc = (d.get("itc_elg") or {}).get("itc_net") or {}
-    lines = [f"Client GSTIN: {gstin}", f"Return: GSTR-3B, period {per}",
-             f"Outward taxable value: {_inr(_num(out.get('txval')))}"]
-    for h, o, c in zip(("Integrated", "Central", "State/UT", "Cess"), _tax(out), _tax(itc),
-                       strict=True):
+    lines = [
+        f"Client GSTIN: {gstin}",
+        f"Return: GSTR-3B, period {per}",
+        f"Outward taxable value: {_inr(_num(out.get('txval')))}",
+    ]
+    for h, o, c in zip(
+        ("Integrated", "Central", "State/UT", "Cess"), _tax(out), _tax(itc), strict=True
+    ):
         lines.append(f"{h} tax: outward {_inr(o)}, ITC {_inr(c)}, payable {_inr(o - c)}")
     return "\n".join(lines)
 
 
-def gst_sources(path: Path, client: str | None = None, files: list | None = None
-                ) -> dict[str, sources.Source]:
+def gst_sources(
+    path: Path, client: str | None = None, files: list | None = None
+) -> dict[str, sources.Source]:
     """GST return JSON (portal or offline tool) as one `sources.Source` per client, keyed by the
     return's GSTIN (or `client`, to name it): one page per return period, GSTR-1 (B2B totals,
     counterparties by GSTIN and name, HSN summary) or GSTR-3B (tax liability: outward tax, net
@@ -950,19 +1238,32 @@ def gst_sources(path: Path, client: str | None = None, files: list | None = None
         gstin = _need_gstin(d.get("gstin"), "the return")
         per = _period(d.get("ret_period") or d.get("fp"))
         if per is None:
-            raise VaultError("invalid_argument", "The return has no period (fp or ret_period "
-                             "as MMYYYY).")
+            raise VaultError(
+                "invalid_argument", "The return has no period (fp or ret_period as MMYYYY)."
+            )
         kind = "GSTR-3B" if "sup_details" in d else "GSTR-1"
         text = (_gstr3b if kind == "GSTR-3B" else _gstr1)(d, gstin, per)
         runs.setdefault(client_slug(client or gstin), []).append(
-            sources.Item(f"{kind} {per} {gstin}", f"{per}-01", text, name,
-                         key=f"gst:{gstin}:{kind}:{per}"))
+            sources.Item(
+                f"{kind} {per} {gstin}", f"{per}-01", text, name, key=f"gst:{gstin}:{kind}:{per}"
+            )
+        )
     if not runs:
-        raise VaultError("invalid_argument", f"Found no GSTR-1 or GSTR-3B JSON in "
-                         f"{Path(path).name}.")
-    return {slug: sources.Source("gst", "GST return", "file", partial(iter, its), prefix="gst",
-                                 updates=True, default_tier=sources.Audience.LOCAL)
-            for slug, its in runs.items()}
+        raise VaultError(
+            "invalid_argument", f"Found no GSTR-1 or GSTR-3B JSON in {Path(path).name}."
+        )
+    return {
+        slug: sources.Source(
+            "gst",
+            "GST return",
+            "file",
+            partial(iter, its),
+            prefix="gst",
+            updates=True,
+            default_tier=sources.Audience.LOCAL,
+        )
+        for slug, its in runs.items()
+    }
 
 
 def client_dir(vault: Vault, slug: str) -> Path:
@@ -971,8 +1272,9 @@ def client_dir(vault: Vault, slug: str) -> Path:
     return vault.root / "clients" / slug
 
 
-def import_clients(vault: Vault, srcs: dict[str, sources.Source], dry_run: bool = False,
-                   tier: str | None = None) -> dict[str, dict]:
+def import_clients(
+    vault: Vault, srcs: dict[str, sources.Source], dry_run: bool = False, tier: str | None = None
+) -> dict[str, dict]:
     """Plain Keepfold: each client's Source runs into its own `clients/<slug>/` vault, private
     unless `tier` says otherwise. Nothing goes into `vault` itself. Returns slug -> report."""
     out = {}

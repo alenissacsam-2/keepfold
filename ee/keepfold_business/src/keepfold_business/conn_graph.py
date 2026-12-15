@@ -90,6 +90,7 @@ def _utcnow() -> datetime:
 
 # ---- config --------------------------------------------------------------------------------------
 
+
 def check(rest: dict, *, sharepoint: bool = False) -> dict:
     """Validate the helper's own keys out of a kind's config (`KEYS`; a kind adds them to its own
     key set and keeps the rest). `thumbprint` is the certificate's SHA-256 thumbprint, hex or
@@ -98,8 +99,11 @@ def check(rest: dict, *, sharepoint: bool = False) -> dict:
     needs the one tenant. `sharepoint=True` makes `sharepoint_host` required."""
     out: dict = {}
     t = rest.get("tenant")
-    if not isinstance(t, str) or not TENANT_RE.fullmatch(t) or t.lower() in (
-            "common", "organizations", "consumers"):
+    if (
+        not isinstance(t, str)
+        or not TENANT_RE.fullmatch(t)
+        or t.lower() in ("common", "organizations", "consumers")
+    ):
         raise ValueError("tenant must be the directory (tenant) id or its domain name")
     out["tenant"] = t
     c = rest.get("client_id")
@@ -126,13 +130,17 @@ def _thumbprint(v) -> str:
 
 # ---- the certificate key -------------------------------------------------------------------------
 
+
 def _load_key(secret: bytes) -> rsa.RSAPrivateKey:
     """The certificate's RSA key from PEM or DER. A reason word on any failure, never key text."""
     try:
-        load = (serialization.load_pem_private_key if secret.lstrip().startswith(b"-----")
-                else serialization.load_der_private_key)
+        load = (
+            serialization.load_pem_private_key
+            if secret.lstrip().startswith(b"-----")
+            else serialization.load_der_private_key
+        )
         key = load(secret, password=None)
-    except (ValueError, TypeError, UnsupportedAlgorithm):
+    except ValueError, TypeError, UnsupportedAlgorithm:
         raise Denied("bad_credential") from None
     if not isinstance(key, rsa.RSAPrivateKey) or key.key_size < 2048:
         raise Denied("bad_credential")
@@ -141,9 +149,9 @@ def _load_key(secret: bytes) -> rsa.RSAPrivateKey:
 
 def credential_der(secret: bytes) -> bytes:
     """The key as PKCS#8 DER, the form the credential store should keep (R45 D3: under 2560 B)."""
-    return _load_key(secret).private_bytes(serialization.Encoding.DER,
-                                           serialization.PrivateFormat.PKCS8,
-                                           serialization.NoEncryption())
+    return _load_key(secret).private_bytes(
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
 
 
 def _json(raw: bytes):
@@ -192,6 +200,7 @@ class Directory:
 
 # ---- the helper ----------------------------------------------------------------------------------
 
+
 class Graph:
     def __init__(self, cfg: dict):
         self.cid = cfg["cid"]
@@ -229,22 +238,42 @@ class Graph:
         endpoint = f"https://{self.authority}/{self.tenant}/oauth2/v2.0/token"
         iat = int(now.timestamp())
         signed = jwt.encode(
-            {"aud": endpoint, "iss": self.client_id, "sub": self.client_id,
-             "jti": str(uuid.uuid4()), "nbf": iat - ASSERTION_SKEW, "iat": iat,
-             "exp": iat + ASSERTION_LIFE},
-            self._key, algorithm=ASSERTION_ALG, headers={"x5t#S256": self.thumb})
-        body = urlencode({
-            "scope": f"https://{host}/.default", "client_id": self.client_id,
-            "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
-            "client_assertion": signed, "grant_type": "client_credentials"})
+            {
+                "aud": endpoint,
+                "iss": self.client_id,
+                "sub": self.client_id,
+                "jti": str(uuid.uuid4()),
+                "nbf": iat - ASSERTION_SKEW,
+                "iat": iat,
+                "exp": iat + ASSERTION_LIFE,
+            },
+            self._key,
+            algorithm=ASSERTION_ALG,
+            headers={"x5t#S256": self.thumb},
+        )
+        body = urlencode(
+            {
+                "scope": f"https://{host}/.default",
+                "client_id": self.client_id,
+                "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+                "client_assertion": signed,
+                "grant_type": "client_credentials",
+            }
+        )
         _, _, raw = http(endpoint, method="POST", headers=FORM, body=body.encode(), auth=False)
         d = _json(raw)
         tok = d.get("access_token") if isinstance(d, dict) else None
         life = d.get("expires_in") if isinstance(d, dict) else None
         life = int(life) if isinstance(life, str) and life.isdigit() else life
-        if (not isinstance(tok, str) or not tok.isascii() or not tok.strip()
-                or str(d.get("token_type", "")).lower() != "bearer" or isinstance(life, bool)
-                or not isinstance(life, int) or life <= 0):
+        if (
+            not isinstance(tok, str)
+            or not tok.isascii()
+            or not tok.strip()
+            or str(d.get("token_type", "")).lower() != "bearer"
+            or isinstance(life, bool)
+            or not isinstance(life, int)
+            or life <= 0
+        ):
             raise Denied("bad_token")
         until = now + timedelta(seconds=min(life, TOKEN_MAX_S)) - TOKEN_MARGIN
         _TOKENS[ck] = (self._fp, tok, until)  # a lifetime under the margin is used once, not kept
@@ -263,8 +292,13 @@ class Graph:
             port = p.port
         except ValueError:
             port = -1
-        if (p.scheme != "https" or p.hostname != host or p.username or p.password
-                or port not in (None, 443)):
+        if (
+            p.scheme != "https"
+            or p.hostname != host
+            or p.username
+            or p.password
+            or port not in (None, 443)
+        ):
             raise SyncError("bad_host")
 
     # -- calls
@@ -280,8 +314,10 @@ class Graph:
         if not self.sp_host:
             raise SyncError("no_sharepoint")
         self._on(url, self.sp_host)
-        h = {**(kw.pop("headers", None) or {}),
-             "Authorization": "Bearer " + self._token(http, self.sp_host)}
+        h = {
+            **(kw.pop("headers", None) or {}),
+            "Authorization": "Bearer " + self._token(http, self.sp_host),
+        }
         return self._call(http, self.sp_host, url, headers=h, auth=False, **kw)
 
     def download(self, http, url: str) -> bytes:
@@ -340,11 +376,17 @@ class Graph:
         users: dict[str, User] = {}
         for u in self.pages(http, f"{self.base}/users?$select={fields}&$top={PAGE_TOP}"):
             if (oid := _ok_id(u.get("id"))) is not None:
-                users[oid] = User(_low(u.get("mail")), _low(u.get("userPrincipalName")),
-                                  u.get("userType") == "Member", u.get("accountEnabled") is True)
+                users[oid] = User(
+                    _low(u.get("mail")),
+                    _low(u.get("userPrincipalName")),
+                    u.get("userType") == "Member",
+                    u.get("accountEnabled") is True,
+                )
         verified = frozenset(
-            d["id"].lower() for d in self.pages(http, f"{self.base}/domains")
-            if d.get("isVerified") is True and isinstance(d.get("id"), str))
+            d["id"].lower()
+            for d in self.pages(http, f"{self.base}/domains")
+            if d.get("isVerified") is True and isinstance(d.get("id"), str)
+        )
         _SNAPSHOTS[ck] = (now, snap := Directory(users, verified))
         return snap
 
@@ -357,8 +399,11 @@ class Graph:
         if (g := _ok_id(gid)) is None:
             raise SyncError("bad_group")
         rows = self.pages(http, f"{self.base}/groups/{g}/transitiveMembers", gone_ok=True)
-        return frozenset(i for r in rows if r.get("@odata.type") == USER_TYPE
-                         and (i := _ok_id(r.get("id"))) is not None)
+        return frozenset(
+            i
+            for r in rows
+            if r.get("@odata.type") == USER_TYPE and (i := _ok_id(r.get("id"))) is not None
+        )
 
     def members(self, http, group_ids) -> list[tuple[str, str]]:
         """The flat `(group, user)` closure for X1, whole or raising, sorted."""
@@ -375,6 +420,3 @@ def _low(v) -> str:
 
 def make(cfg: dict) -> Graph:
     return Graph(cfg)
-
-
-

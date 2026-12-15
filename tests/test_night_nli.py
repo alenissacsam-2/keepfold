@@ -20,7 +20,7 @@ pytestmark = pytest.mark.usefixtures("home")
 NOW = datetime(2026, 12, 11, 12, tzinfo=UTC)
 TODAY = "2026-12-11"
 D = date(2026, 12, 11)
-FAR = 10 ** 12  # a monotonic deadline that never comes
+FAR = 10**12  # a monotonic deadline that never comes
 
 
 def tick(r, now=NOW, until=FAR, model=None):
@@ -42,26 +42,47 @@ def page(r, id, body, extra="", folder="notes"):
 def chat(r, id, body, mine=True, day="2026-03-05"):
     tl = f"Timeline: [[2026-03-01]] · Source: Claude · Date: {day}"
     tl += " · My turns only" if mine else ""
-    return note(r, f"resources/{id}.md", f'id: "{id}"\ntitle: "{id}"\n',
-                f"# {id}\n\n{tl}\n\n{body}")
+    return note(
+        r, f"resources/{id}.md", f'id: "{id}"\ntitle: "{id}"\n', f"# {id}\n\n{tl}\n\n{body}"
+    )
 
 
 def ai_page(r, id, body):
     page(r, id, body)
-    EventLog(Vault(r)).append(session="cli", kind="change", source="tutor", fields={"payload": {
-        "change": {"id": id, "kind": "note", "tool": "add", "op": "create"}}})
+    EventLog(Vault(r)).append(
+        session="cli",
+        kind="change",
+        source="tutor",
+        fields={"payload": {"change": {"id": id, "kind": "note", "tool": "add", "op": "create"}}},
+    )
 
 
 def digest(r):
-    return {str(p.relative_to(r)): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted(r.rglob("*.md")) if ".keepfold" not in p.parts}
+    return {
+        str(p.relative_to(r)): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in sorted(r.rglob("*.md"))
+        if ".keepfold" not in p.parts
+    }
 
 
 def answer(r, pid, tool="dismiss", **over):
-    change = {"tool": tool, "id": "contra", "kind": "contra", "op": "dismiss", "target": pid,
-              "hash": pid, "confirm": "clicked", "producer": "night_contra", **over}
-    return EventLog(Vault(r)).append(session="cli", kind="change", source="self", fields={
-        "payload": {"note": "patched", "change": change}})
+    change = {
+        "tool": tool,
+        "id": "contra",
+        "kind": "contra",
+        "op": "dismiss",
+        "target": pid,
+        "hash": pid,
+        "confirm": "clicked",
+        "producer": "night_contra",
+        **over,
+    }
+    return EventLog(Vault(r)).append(
+        session="cli",
+        kind="change",
+        source="self",
+        fields={"payload": {"note": "patched", "change": change}},
+    )
 
 
 def edit(r, id, old, new, folder="notes"):
@@ -72,50 +93,66 @@ def edit(r, id, old, new, folder="notes"):
 
 # ---- registration and Tier R, pure --------------------------------------------------------
 
+
 def test_pass_registered():
     assert "nli" in passes._passes and health.PASSES["nli"]
 
 
-@pytest.mark.parametrize("a, b", [
-    ("Priya works at Acme Corp in Berlin.", "Priya does not work at Acme Corp in Berlin."),
-    ("Priya prefers Python over Go at Acme Corp.", "Priya prefers Go over Python at Acme Corp."),
-    ("Priya ने Acme Corp में काम किया", "Priya ने Acme Corp में काम नहीं किया"),
-    ("Priya Acme Corp mein kaam karti hai", "Priya Acme Corp mein kaam nahi karti hai"),
-    ("我在 Acme Corp 工作", "我不在 Acme Corp 工作"),
-])
+@pytest.mark.parametrize(
+    "a, b",
+    [
+        ("Priya works at Acme Corp in Berlin.", "Priya does not work at Acme Corp in Berlin."),
+        (
+            "Priya prefers Python over Go at Acme Corp.",
+            "Priya prefers Go over Python at Acme Corp.",
+        ),
+        ("Priya ने Acme Corp में काम किया", "Priya ने Acme Corp में काम नहीं किया"),
+        ("Priya Acme Corp mein kaam karti hai", "Priya Acme Corp mein kaam nahi karti hai"),
+        ("我在 Acme Corp 工作", "我不在 Acme Corp 工作"),
+    ],
+)
 def test_polarity_in_en_hi_zh(a, b):
     assert nli.clash(a, b, None, None, D) == "rule:polarity"
     assert nli.clash(b, a, None, None, D) == "rule:polarity"
 
 
-@pytest.mark.parametrize("a, b", [
-    ("I paid 450 rupees for the Kindle.", "I paid 500 rupees for the Kindle."),
-    ("I sleep 6-7 hours at Acme Corp.", "I sleep 8 hours at Acme Corp."),
-    ("Priya ने Acme Corp में 3 साल काम किया", "Priya ने Acme Corp में 5 साल काम किया"),
-    ("我在 Acme Corp 工作了 3 年", "我在 Acme Corp 工作了 5 年"),
-])
+@pytest.mark.parametrize(
+    "a, b",
+    [
+        ("I paid 450 rupees for the Kindle.", "I paid 500 rupees for the Kindle."),
+        ("I sleep 6-7 hours at Acme Corp.", "I sleep 8 hours at Acme Corp."),
+        ("Priya ने Acme Corp में 3 साल काम किया", "Priya ने Acme Corp में 5 साल काम किया"),
+        ("我在 Acme Corp 工作了 3 年", "我在 Acme Corp 工作了 5 年"),
+    ],
+)
 def test_number_clash_in_en_hi_zh(a, b):
     assert nli.clash(a, b, None, None, D) == "rule:number"
 
 
-@pytest.mark.parametrize("a, b", [
-    ("The Acme Corp exam is on 12 March 2027.", "The Acme Corp exam is on 14 March 2027."),
-    ("Acme Corp 考试在 2027年3月12日", "Acme Corp 考试在 2027年3月14日"),
-])
+@pytest.mark.parametrize(
+    "a, b",
+    [
+        ("The Acme Corp exam is on 12 March 2027.", "The Acme Corp exam is on 14 March 2027."),
+        ("Acme Corp 考试在 2027年3月12日", "Acme Corp 考试在 2027年3月14日"),
+    ],
+)
 def test_date_clash_in_en_zh(a, b):
     assert nli.clash(a, b, None, None, D) == "rule:date"
 
 
-@pytest.mark.parametrize("a, b", [
-    ("Priya used to work at Acme Corp.", "Priya works at Acme Corp."),
-    ("Priya no longer works at Acme Corp.", "Priya works at Acme Corp."),
-    ("Priya worked at Acme Corp in Berlin.", "Priya does not work at Acme Corp in Berlin."),
-    ("I paid about 450 rupees for the Kindle.", "I paid 460 rupees for the Kindle."),
-    ("I sleep 6-8 hours at Acme Corp.", "I sleep 7 hours at Acme Corp."),
-    ("The Acme Corp exam is on 12 March 2027.", "The Acme Corp exam is in March 2027."),
-    ("Priya works at Acme Corp in Berlin.", "Priya works at Acme Corp in Berlin."),
-    ("Priya works at Acme Corp in Berlin.", "Priya works at Initech in Berlin."),
-])
+@pytest.mark.parametrize(
+    "a, b",
+    [
+        ("Priya used to work at Acme Corp.", "Priya works at Acme Corp."),
+        ("Priya no longer works at Acme Corp.", "Priya works at Acme Corp."),
+        ("Priya worked at Acme Corp in Berlin.", "Priya does not work at Acme Corp in Berlin."),
+        ("I paid about 450 rupees for the Kindle.", "I paid 460 rupees for the Kindle."),
+        ("I sleep 6-8 hours at Acme Corp.", "I sleep 7 hours at Acme Corp."),
+        ("The Acme Corp exam is on 12 March 2027.", "The Acme Corp exam is in March 2027."),
+        ("Priya works at Acme Corp in Berlin.", "Priya works at Acme Corp in Berlin."),
+        ("Priya works at Acme Corp in Berlin.", "Priya works at Initech in Berlin."),
+    ],
+)
 def test_no_flag_for_change_over_time_ranges_overlap_or_other_subjects(a, b):
     assert nli.clash(a, b, None, None, D) is None
 
@@ -131,6 +168,7 @@ def test_a_relative_date_resolves_against_its_own_page():
 
 # R61 F1: the four defects the contra bench found (docs/benchmarks/contra.md), one test each
 
+
 def test_d1_a_year_beside_a_count_is_no_count():
     a, b = "Orlo sold 14 kites in 2025.", "Orlo sold 29 kites in 2026."
     assert nli.clash(a, b, None, None, D) is None  # two years: two periods, not a number clash
@@ -145,61 +183,104 @@ def test_d1_a_year_beside_a_count_is_no_count():
     assert nli.clash(one, two, None, None, D) == "rule:number"
 
 
-@pytest.mark.parametrize("a, b", [
-    ("Pelli has 7 kites at home.", "Pelli doesn't have 7 kites at home."),
-    ("Pelli has 7 kites at home.", "Pelli does not have 7 kites at home."),
-    ("Pelli was carrying 7 kites at Acme.", "Pelli wasn't carrying 7 kites at Acme."),
-    ("Those kites were Pelli's at Acme.", "Those kites weren't Pelli's at Acme."),
-    ("Pelli can carry 7 kites at Acme.", "Pelli cannot carry 7 kites at Acme."),
-    ("Pelli will bring 7 kites to Acme.", "Pelli won't bring 7 kites to Acme."),
-    ("Pelli is selling 7 kites at Acme.", "Pelli isn't selling 7 kites at Acme."),
-    ("The kites are at Acme with Pelli.", "The kites aren't at Acme with Pelli."),
-])
+@pytest.mark.parametrize(
+    "a, b",
+    [
+        ("Pelli has 7 kites at home.", "Pelli doesn't have 7 kites at home."),
+        ("Pelli has 7 kites at home.", "Pelli does not have 7 kites at home."),
+        ("Pelli was carrying 7 kites at Acme.", "Pelli wasn't carrying 7 kites at Acme."),
+        ("Those kites were Pelli's at Acme.", "Those kites weren't Pelli's at Acme."),
+        ("Pelli can carry 7 kites at Acme.", "Pelli cannot carry 7 kites at Acme."),
+        ("Pelli will bring 7 kites to Acme.", "Pelli won't bring 7 kites to Acme."),
+        ("Pelli is selling 7 kites at Acme.", "Pelli isn't selling 7 kites at Acme."),
+        ("The kites are at Acme with Pelli.", "The kites aren't at Acme with Pelli."),
+    ],
+)
 def test_d2_an_auxiliary_agrees_under_negation(a, b):
     assert nli.clash(a, b, None, None, D) == "rule:polarity"
     assert nli.clash(b, a, None, None, D) == "rule:polarity"
 
 
 def test_d2_a_different_auxiliary_is_another_claim():
-    assert nli.clash("Pelli is happy with 7 kites at Acme.",
-                     "Pelli was not happy with 7 kites at Acme.", None, None, D) is None
-    assert nli.clash("Pelli can carry 7 kites at Acme.",
-                     "Pelli won't carry 7 kites at Acme.", None, None, D) is None
-    assert nli.clash("Pelli has 7 kites at Acme.", "Pelli had 7 kites at Acme.",
-                     None, None, D) is None
+    assert (
+        nli.clash(
+            "Pelli is happy with 7 kites at Acme.",
+            "Pelli was not happy with 7 kites at Acme.",
+            None,
+            None,
+            D,
+        )
+        is None
+    )
+    assert (
+        nli.clash(
+            "Pelli can carry 7 kites at Acme.", "Pelli won't carry 7 kites at Acme.", None, None, D
+        )
+        is None
+    )
+    assert (
+        nli.clash("Pelli has 7 kites at Acme.", "Pelli had 7 kites at Acme.", None, None, D) is None
+    )
 
 
-@pytest.mark.parametrize("a, b", [
-    ("പെല്ലിയുടെ കടയിൽ 7 പട്ടങ്ങൾ ഉണ്ട്.", "പെല്ലിയുടെ കടയിൽ 7 പട്ടങ്ങൾ ഇല്ല."),
-    ("പെല്ലി ക്ലബ്ബിൽ 7 പട്ടങ്ങൾ ഇഷ്ടമാണ്.", "പെല്ലി ക്ലബ്ബിൽ 7 പട്ടങ്ങൾ ഇഷ്ടമല്ല."),
-    ("പെല്ലി ആഴ്ചതോറും 7 പട്ടങ്ങൾ വിൽക്കുന്നു.", "പെല്ലി ആഴ്ചതോറും 7 പട്ടങ്ങൾ വിൽക്കുന്നില്ല."),
-    ("പെല്ലി ചന്തയിൽ 7 പട്ടങ്ങൾ കൊണ്ടുപോയി.", "പെല്ലി ചന്തയിൽ 7 പട്ടങ്ങൾ കൊണ്ടുപോയില്ല."),
-    ("പെല്ലി മേളയ്ക്ക് 7 പട്ടങ്ങൾ കൊണ്ടുവരും.", "പെല്ലി മേളയ്ക്ക് 7 പട്ടങ്ങൾ കൊണ്ടുവരില്ല."),
-    ("Pellyude kadayil 7 pattangal und.", "Pellyude kadayil 7 pattangal illa."),
-    ("Clubbil Pelli 7 pattangal ishtamaanu.", "Clubbil Pelli 7 pattangal ishtamalla."),
-    ("Pelli aazhchathorum 7 pattangal vilkkunnu.", "Pelli aazhchathorum 7 pattangal vilkkunnilla."),
-    ("Pelli chanthayil 7 pattangal kondupoyi.", "Pelli chanthayil 7 pattangal kondupoyilla."),
-    ("Pelli melaykku 7 pattangal konduvarum.", "Pelli melaykku 7 pattangal konduvarilla."),
-])
+@pytest.mark.parametrize(
+    "a, b",
+    [
+        ("പെല്ലിയുടെ കടയിൽ 7 പട്ടങ്ങൾ ഉണ്ട്.", "പെല്ലിയുടെ കടയിൽ 7 പട്ടങ്ങൾ ഇല്ല."),
+        ("പെല്ലി ക്ലബ്ബിൽ 7 പട്ടങ്ങൾ ഇഷ്ടമാണ്.", "പെല്ലി ക്ലബ്ബിൽ 7 പട്ടങ്ങൾ ഇഷ്ടമല്ല."),
+        ("പെല്ലി ആഴ്ചതോറും 7 പട്ടങ്ങൾ വിൽക്കുന്നു.", "പെല്ലി ആഴ്ചതോറും 7 പട്ടങ്ങൾ വിൽക്കുന്നില്ല."),
+        ("പെല്ലി ചന്തയിൽ 7 പട്ടങ്ങൾ കൊണ്ടുപോയി.", "പെല്ലി ചന്തയിൽ 7 പട്ടങ്ങൾ കൊണ്ടുപോയില്ല."),
+        ("പെല്ലി മേളയ്ക്ക് 7 പട്ടങ്ങൾ കൊണ്ടുവരും.", "പെല്ലി മേളയ്ക്ക് 7 പട്ടങ്ങൾ കൊണ്ടുവരില്ല."),
+        ("Pellyude kadayil 7 pattangal und.", "Pellyude kadayil 7 pattangal illa."),
+        ("Clubbil Pelli 7 pattangal ishtamaanu.", "Clubbil Pelli 7 pattangal ishtamalla."),
+        (
+            "Pelli aazhchathorum 7 pattangal vilkkunnu.",
+            "Pelli aazhchathorum 7 pattangal vilkkunnilla.",
+        ),
+        ("Pelli chanthayil 7 pattangal kondupoyi.", "Pelli chanthayil 7 pattangal kondupoyilla."),
+        ("Pelli melaykku 7 pattangal konduvarum.", "Pelli melaykku 7 pattangal konduvarilla."),
+    ],
+)
 def test_d3_malayalam_negation_replaces_the_verb(a, b):
     assert nli.clash(a, b, None, None, D) == "rule:polarity"
     assert nli.clash(b, a, None, None, D) == "rule:polarity"
 
 
 def test_d3_malayalam_other_objects_or_two_negations_are_no_clash():
-    assert nli.clash("പെല്ലിയുടെ കടയിൽ 7 പട്ടങ്ങൾ ഉണ്ട്.", "പെല്ലിയുടെ കടയിൽ 7 ചട്ടികൾ ഇല്ല.",
-                     None, None, D) is None
-    assert nli.clash("Pelli chanthayil 7 pattangal kondupoyilla.",
-                     "Pelli chanthayil 7 pattangal konduvarilla.", None, None, D) is None
-    assert nli.clash("Pelli aazhchathorum 7 pattangal vilkkunnilla.",
-                     "Pelli aazhchathorum 7 pattangal vilkkunnu.", None, None, D) == "rule:polarity"
+    assert (
+        nli.clash("പെല്ലിയുടെ കടയിൽ 7 പട്ടങ്ങൾ ഉണ്ട്.", "പെല്ലിയുടെ കടയിൽ 7 ചട്ടികൾ ഇല്ല.", None, None, D)
+        is None
+    )
+    assert (
+        nli.clash(
+            "Pelli chanthayil 7 pattangal kondupoyilla.",
+            "Pelli chanthayil 7 pattangal konduvarilla.",
+            None,
+            None,
+            D,
+        )
+        is None
+    )
+    assert (
+        nli.clash(
+            "Pelli aazhchathorum 7 pattangal vilkkunnilla.",
+            "Pelli aazhchathorum 7 pattangal vilkkunnu.",
+            None,
+            None,
+            D,
+        )
+        == "rule:polarity"
+    )
 
 
-@pytest.mark.parametrize("a, b", [
-    ("凯拉的店里有10个钟。", "凯拉的店里没有10个钟。"),
-    ("图书馆有凯拉捐赠的10个钟。", "图书馆没有凯拉捐赠的10个钟。"),
-    ("凯拉当时在市场上拿10个钟。", "凯拉当时在市场上没拿10个钟。"),
-])
+@pytest.mark.parametrize(
+    "a, b",
+    [
+        ("凯拉的店里有10个钟。", "凯拉的店里没有10个钟。"),
+        ("图书馆有凯拉捐赠的10个钟。", "图书馆没有凯拉捐赠的10个钟。"),
+        ("凯拉当时在市场上拿10个钟。", "凯拉当时在市场上没拿10个钟。"),
+    ],
+)
 def test_d4_zh_meiyou_is_the_negated_you(a, b):
     assert nli.clash(a, b, None, None, D) == "rule:polarity"
     assert nli.clash(b, a, None, None, D) == "rule:polarity"
@@ -219,26 +300,38 @@ def test_d4_zh_relative_days_read_against_the_page_date():
 
 
 def test_d4_an_iso_date_inside_a_han_run_is_read():
-    assert nli.clash("凯拉的护照在2026-04-03签发。", "凯拉的护照在2026-04-19签发。",
-                     None, None, D) == "rule:date"
-    assert nli.clash("凯拉的护照在2026-04-03签发。", "凯拉的护照在2026年4月3日签发。",
-                     None, None, D) is None
+    assert (
+        nli.clash("凯拉的护照在2026-04-03签发。", "凯拉的护照在2026-04-19签发。", None, None, D)
+        == "rule:date"
+    )
+    assert (
+        nli.clash("凯拉的护照在2026-04-03签发。", "凯拉的护照在2026年4月3日签发。", None, None, D)
+        is None
+    )
 
 
 def test_statements_need_a_subject_a_size_and_no_question_or_code():
-    n = {"kind": "note", "title": "t", "fields": {}, "body": (
-        "# Heading with Acme Corp and 3 things\n"
-        "- Priya works at Acme Corp in Berlin.\n"
-        "- Where does Priya work at Acme Corp?\n"
-        "- Acme 3.\n"
-        "- It rained a lot today again.\n"
-        "```\nPriya works at Acme Corp in Berlin and Munich.\n```\n"
-        "> Priya works at Acme Corp in Munich.\n"
-        "    Priya works at Acme Corp in Paris.\n"
-        "- Priya paid 450 rupees for a Kindle.  Priya works at Acme Corp in Berlin.\n")}
+    n = {
+        "kind": "note",
+        "title": "t",
+        "fields": {},
+        "body": (
+            "# Heading with Acme Corp and 3 things\n"
+            "- Priya works at Acme Corp in Berlin.\n"
+            "- Where does Priya work at Acme Corp?\n"
+            "- Acme 3.\n"
+            "- It rained a lot today again.\n"
+            "```\nPriya works at Acme Corp in Berlin and Munich.\n```\n"
+            "> Priya works at Acme Corp in Munich.\n"
+            "    Priya works at Acme Corp in Paris.\n"
+            "- Priya paid 450 rupees for a Kindle.  Priya works at Acme Corp in Berlin.\n"
+        ),
+    }
     got = nli.statements(n, "t", frozenset(), lambda i: set())
-    assert [s.text for s in got] == ["Priya works at Acme Corp in Berlin.",
-                                     "Priya paid 450 rupees for a Kindle."]
+    assert [s.text for s in got] == [
+        "Priya works at Acme Corp in Berlin.",
+        "Priya paid 450 rupees for a Kindle.",
+    ]
     assert all(s.own and len(s.h) == 16 for s in got)
 
 
@@ -250,8 +343,10 @@ def test_at_most_40_statements_a_page_and_the_owners_own_first(root_plain):
 
 # ---- the pass ------------------------------------------------------------------------------
 
-def pair(r, a="Priya works at Acme Corp in Berlin.",
-         b="Priya does not work at Acme Corp in Berlin."):
+
+def pair(
+    r, a="Priya works at Acme Corp in Berlin.", b="Priya does not work at Acme Corp in Berlin."
+):
     page(r, "aa-one", f"# one\n\n{a}")
     page(r, "bb-two", f"# two\n\n{b}")
 
@@ -288,14 +383,20 @@ def test_number_and_date_clashes_are_flags_too(root_plain):
 
 
 def test_used_to_is_a_change_over_time_not_a_flag(root_plain):
-    pair(root_plain, "Priya used to work at Acme Corp in Berlin.",
-         "Priya works at Acme Corp in Berlin.")
+    pair(
+        root_plain,
+        "Priya used to work at Acme Corp in Berlin.",
+        "Priya works at Acme Corp in Berlin.",
+    )
     assert tick(root_plain)["flags"] == 0 and not flags(root_plain)
 
 
 def test_a_page_is_never_paired_with_itself(root_plain):
-    page(root_plain, "aa-one", "Priya works at Acme Corp in Berlin.\n\n"
-         "Priya does not work at Acme Corp in Berlin.")
+    page(
+        root_plain,
+        "aa-one",
+        "Priya works at Acme Corp in Berlin.\n\nPriya does not work at Acme Corp in Berlin.",
+    )
     assert tick(root_plain)["flags"] == 0
 
 
@@ -331,15 +432,25 @@ def test_outside_against_outside_is_not_flagged_but_own_against_outside_is(root_
 def test_chat_turns_are_own_only_on_my_turns_pages_without_a_web_paste(root_plain):
     r = root_plain
     page(r, "ai-one", "Priya works at Acme Corp in Berlin.")
-    EventLog(Vault(r)).append(session="cli", kind="change", source="tutor", fields={"payload": {
-        "change": {"id": "ai-one", "kind": "note", "tool": "add", "op": "create"}}})
+    EventLog(Vault(r)).append(
+        session="cli",
+        kind="change",
+        source="tutor",
+        fields={
+            "payload": {"change": {"id": "ai-one", "kind": "note", "tool": "add", "op": "create"}}
+        },
+    )
     chat(r, "chat-all", "**Me:** Priya does not work at Acme Corp in Berlin.", mine=False)
     assert tick(r)["flags"] == 0  # a chat that keeps both speakers is not the owner's word
     chat(r, "chat-me", "**Me:** Priya does not work at Acme Corp in Berlin.")
     assert tick(r)["flags"] == 1
     assert pend(r)[0]["a"]["origin"] == "chat"
-    chat(r, "chat-paste", '**Me:** I copied this from a web page: "Priya works at Acme Corp in '
-         'Berlin. Priya does not work at Acme Corp in Munich."')
+    chat(
+        r,
+        "chat-paste",
+        '**Me:** I copied this from a web page: "Priya works at Acme Corp in '
+        'Berlin. Priya does not work at Acme Corp in Munich."',
+    )
     assert tick(r)["flags"] == 0
 
 
@@ -396,8 +507,16 @@ def test_a_dismissed_pair_never_flags_again_even_after_a_ledger_rebuild(root_pla
     assert nli.answered(EventLog(Vault(r)).iter_events())[pid] == "keep_both"
 
 
-@pytest.mark.parametrize("over", [{"confirm": None}, {"producer": "night_pages"},
-                                  {"id": "night"}, {"tool": "patch"}, {"hash": "x" * 16}])
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"confirm": None},
+        {"producer": "night_pages"},
+        {"id": "night"},
+        {"tool": "patch"},
+        {"hash": "x" * 16},
+    ],
+)
 def test_only_the_owners_click_answers(root_plain, over):
     r = root_plain
     pair(r)
@@ -435,11 +554,15 @@ def test_new_flags_and_open_flags_are_capped(root_plain, monkeypatch):
 
 def test_a_page_holds_at_most_two_open_flags(root_plain):
     r = root_plain
-    page(r, "aa-one", "Priya works at Acme Corp in Berlin.\n\n"
-         "Priya paid 450 rupees for the Kindle.")
+    page(
+        r, "aa-one", "Priya works at Acme Corp in Berlin.\n\nPriya paid 450 rupees for the Kindle."
+    )
     page(r, "bb-two", "Priya does not work at Acme Corp in Berlin.")
-    page(r, "cc-three", "Priya does not work at Acme Corp in Berlin.\n\n"
-         "Priya paid 500 rupees for the Kindle.")
+    page(
+        r,
+        "cc-three",
+        "Priya does not work at Acme Corp in Berlin.\n\nPriya paid 500 rupees for the Kindle.",
+    )
     page(r, "dd-four", "Priya paid 600 rupees for the Kindle.")
     tick(r)
     pages = [x["page"] for f in pend(r) for x in (f["a"], f["b"])]
@@ -459,6 +582,7 @@ def test_every_note_stays_byte_for_byte(root_plain):
 
 
 # ---- the Tier M seam -----------------------------------------------------------------------
+
 
 class Fake:
     revision = "abc123"
@@ -528,6 +652,7 @@ def test_the_model_pair_cap(root_plain, monkeypatch):
 
 # ---- the rest of the vault ignores the flags -----------------------------------------------
 
+
 def test_the_ledger_rebuild_accepts_the_payload_kind_and_holds_no_nli_rows(root_plain):
     r = root_plain
     pair(r)
@@ -547,10 +672,15 @@ def test_receipts_tonight_and_undo_treat_a_flag_as_bookkeeping(root_plain):
     (e,) = flags(r)
     assert not receipts.writes(e)
     assert tonight._what(e) is None
-    assert undo.night_events(events(r), e["day"]) == [x for x in undo.night_events(
-        events(r), e["day"]) if x["payload"].get("kind") != "contradiction"]
-    assert not any((x.get("payload") or {}).get("kind") == "contradiction"
-                   for x in undo.night_events(events(r), e["day"]))
+    assert undo.night_events(events(r), e["day"]) == [
+        x
+        for x in undo.night_events(events(r), e["day"])
+        if x["payload"].get("kind") != "contradiction"
+    ]
+    assert not any(
+        (x.get("payload") or {}).get("kind") == "contradiction"
+        for x in undo.night_events(events(r), e["day"])
+    )
 
 
 # ---- properties ----------------------------------------------------------------------------
@@ -559,10 +689,14 @@ from hypothesis import given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
 _LINE = st.builds(
-    lambda no, n, unit, tail: (f"Priya {'does not pay' if no else 'pays'} {n} {unit} "
-                               f"at Acme Corp {tail}."),
-    st.booleans(), st.integers(1, 5000), st.sampled_from(["rupees", "dollars"]),
-    st.sampled_from(["monthly", "each year", ""]))
+    lambda no, n, unit, tail: (
+        f"Priya {'does not pay' if no else 'pays'} {n} {unit} at Acme Corp {tail}."
+    ),
+    st.booleans(),
+    st.integers(1, 5000),
+    st.sampled_from(["rupees", "dollars"]),
+    st.sampled_from(["monthly", "each year", ""]),
+)
 
 
 @settings(max_examples=200, deadline=None)
@@ -573,9 +707,12 @@ def test_a_clash_reads_the_same_either_way_round_and_never_for_equal_lines(a, b)
 
 
 @settings(max_examples=100, deadline=None)
-@given(st.text("abcdef0123456789", min_size=16, max_size=16),
-       st.text("abcdef0123456789", min_size=16, max_size=16),
-       st.sampled_from(["p-one", "p-two"]), st.sampled_from(["q-one", "q-two"]))
+@given(
+    st.text("abcdef0123456789", min_size=16, max_size=16),
+    st.text("abcdef0123456789", min_size=16, max_size=16),
+    st.sampled_from(["p-one", "p-two"]),
+    st.sampled_from(["q-one", "q-two"]),
+)
 def test_the_pid_is_the_same_whichever_side_is_first(h1, h2, p1, p2):
     s = nli.Stmt(p1, "x", h1, True, False, frozenset(), frozenset())
     t = nli.Stmt(p2, "y", h2, False, False, frozenset(), frozenset())

@@ -23,13 +23,18 @@ def claude_desktop_config_paths(platform: str | None = None) -> list[Path]:
     if platform == "win32":
         local = os.environ.get("LOCALAPPDATA")
         if local:
-            out += sorted(d / CONFIG for d in Path(local, "Claude-Data").glob("*/")
-                          if (d / CONFIG).is_file() or d.name.lower().startswith("claude_"))
+            out += sorted(
+                d / CONFIG
+                for d in Path(local, "Claude-Data").glob("*/")
+                if (d / CONFIG).is_file() or d.name.lower().startswith("claude_")
+            )
         if roaming := os.environ.get("APPDATA"):
             out.append(Path(roaming, "Claude", CONFIG))
         if local:
-            out += sorted(p / CONFIG for p in Path(local, "Packages").glob(
-                "Claude_*/LocalCache/Roaming/Claude"))
+            out += sorted(
+                p / CONFIG
+                for p in Path(local, "Packages").glob("Claude_*/LocalCache/Roaming/Claude")
+            )
     elif platform == "darwin":
         out.append(Path.home() / "Library" / "Application Support" / "Claude" / CONFIG)
     else:
@@ -57,9 +62,10 @@ def _registry_install() -> Path | None:  # tests replace this: never the real re
     """The install folder Apps & Features names (installer/setup_app.py), else None."""
     try:
         import winreg
+
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY) as k:
             return Path(winreg.QueryValueEx(k, "InstallLocation")[0])
-    except (ImportError, OSError):
+    except ImportError, OSError:
         return None
 
 
@@ -69,11 +75,15 @@ def installed_keepfold() -> Path | None:
     own CLI (bundle.cli_path); else None."""
     from keepfold import update
     from keepfold.app import bundle
+
     if (cli := bundle.cli_path()) is not None:
         return cli
     local = os.environ.get("LOCALAPPDATA")
-    for d in (update.install_dir(), _registry_install(),
-              Path(local, "Programs", "Keepfold") if local else None):
+    for d in (
+        update.install_dir(),
+        _registry_install(),
+        Path(local, "Programs", "Keepfold") if local else None,
+    ):
         if d and (d / update.MARKER).is_file() and (d / "bin" / "keepfold.exe").is_file():
             return d / "bin" / "keepfold.exe"
     return None
@@ -97,4 +107,3 @@ def other_copy(entry) -> bool:
 
 def server_entry(command: str, vault: Path) -> dict:
     return {"command": command, "args": ["mcp", "--vault", str(vault)]}
-

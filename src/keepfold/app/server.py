@@ -71,18 +71,30 @@ WARM_STATUS = True  # `start` asks Status's slow probes at once (tests turn it o
 PIGGYBACK = True  # C8: a fact-harvest pass after each Chat turn (tests turn it off: conftest)
 MAX_BODY = 64 * 1024
 # D7 §2.6: the banner on a vault this Keepfold must not change (fixed text, no note text)
-READ_ONLY = {"too_new": "This notes folder was made by a newer Keepfold. It is read-only here "
-                        "until you update.",
-             "unreadable": "Keepfold can't read this notes folder's format file, so it won't "
-                           "change your notes. Run keepfold doctor.",
-             "safe": vault_format.SAFE_TEXT}
-PICTURE ="/api/brain/picture"  # Save picture: a PNG in base64, so it has its own body cap
+READ_ONLY = {
+    "too_new": "This notes folder was made by a newer Keepfold. It is read-only here "
+    "until you update.",
+    "unreadable": "Keepfold can't read this notes folder's format file, so it won't "
+    "change your notes. Run keepfold doctor.",
+    "safe": vault_format.SAFE_TEXT,
+}
+PICTURE = "/api/brain/picture"  # Save picture: a PNG in base64, so it has its own body cap
 PICTURE_MAX = 8 * 1024 * 1024  # decoded bytes
 MAX_UPLOAD = 4 * 2**30
 UPLOAD = "/api/import/upload"  # the one raw (not JSON) POST: an export file, streamed to disk
-UPLOAD_EXT = (".zip", ".json", ".html", ".md", ".txt", ".ics", ".mbox",
-              ".pdf", ".docx",  # these two: a document, or a file attached in Chat (C1)
-              ".apkg", ".colpkg")  # Anki exports (R22)
+UPLOAD_EXT = (
+    ".zip",
+    ".json",
+    ".html",
+    ".md",
+    ".txt",
+    ".ics",
+    ".mbox",
+    ".pdf",
+    ".docx",  # these two: a document, or a file attached in Chat (C1)
+    ".apkg",
+    ".colpkg",
+)  # Anki exports (R22)
 # the built React UI (web/ at the repo root; the build is committed)
 WEB = Path(__file__).resolve().parents[1] / "assets" / "web"
 _JS, _CSS = "text/javascript; charset=utf-8", "text/css; charset=utf-8"
@@ -90,37 +102,56 @@ _HTML = "text/html; charset=utf-8"
 # path -> (its file, type); "/" is the dashboard (the live home) and "/manage" the app, both
 # filled by the same templating (`{{T}}`, `{{REOPEN}}`, `{{READONLY}}`, then `i18n.fill_page`)
 # shortcut: built files keep the next.* names, rename with the dashboard cut-over
-STATIC = {"/": (WEB / "dash.html", _HTML),
-          "/manage": (WEB / "index.html", _HTML),
-          "/next.js": (WEB / "next.js", _JS), "/next.css": (WEB / "next.css", _CSS),
-          # the dashboard's own two files
-          "/dash.js": (WEB / "dash.js", _JS), "/dash.css": (WEB / "dash.css", _CSS),
-          # quick capture's box (the desktop app's hotkey): its own page and script
-          "/capture": (WEB / "capture.html", _HTML),
-          "/capture-next.js": (WEB / "capture-next.js", _JS),
-          # the chunk the app and quick capture share (i18n.ts + React; vite.config.ts names it)
-          "/next-shared.js": (WEB / "next-shared.js", _JS),
-          # the built Anek fonts (content-hashed names); only files that exist, no path parameter
-          **{"/fonts/" + p.name: (p, "font/woff2") for p in (WEB / "fonts").glob("*.woff2")},
-          "/favicon.ico": (WEB.parent / "keepfold.ico", "image/x-icon")}  # browsers ask unasked
+STATIC = {
+    "/": (WEB / "dash.html", _HTML),
+    "/manage": (WEB / "index.html", _HTML),
+    "/next.js": (WEB / "next.js", _JS),
+    "/next.css": (WEB / "next.css", _CSS),
+    # the dashboard's own two files
+    "/dash.js": (WEB / "dash.js", _JS),
+    "/dash.css": (WEB / "dash.css", _CSS),
+    # quick capture's box (the desktop app's hotkey): its own page and script
+    "/capture": (WEB / "capture.html", _HTML),
+    "/capture-next.js": (WEB / "capture-next.js", _JS),
+    # the chunk the app and quick capture share (i18n.ts + React; vite.config.ts names it)
+    "/next-shared.js": (WEB / "next-shared.js", _JS),
+    # the built Anek fonts (content-hashed names); only files that exist, no path parameter
+    **{"/fonts/" + p.name: (p, "font/woff2") for p in (WEB / "fonts").glob("*.woff2")},
+    "/favicon.ico": (WEB.parent / "keepfold.ico", "image/x-icon"),
+}  # browsers ask unasked
 # the templated pages and the string-table page each one takes (`i18n.page_table`)
 PAGES = {"/": "dash", "/manage": "app", "/capture": "capture"}
 PORT = 47615  # tried first: one origin across launches keeps the page's theme and brain style
-QUERY_GETS = {"/api/chat/get", "/api/chat/passage", "/api/home",  # GETs that read the query
-              "/api/home/delta", "/api/home/site", "/api/status", "/api/browse/private-chats",
-              "/api/chat/pages", "/api/page/from"}
-CSP = ("default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; "
-       "frame-ancestors 'none'")
+QUERY_GETS = {
+    "/api/chat/get",
+    "/api/chat/passage",
+    "/api/home",  # GETs that read the query
+    "/api/home/delta",
+    "/api/home/site",
+    "/api/status",
+    "/api/browse/private-chats",
+    "/api/chat/pages",
+    "/api/page/from",
+}
+CSP = (
+    "default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; "
+    "frame-ancestors 'none'"
+)
 
 
 def expired(installed: bool) -> bytes:
     """The page a link without a valid key gets, in the current language."""
-    body = (i18n.t("This link has no valid key. Open Keepfold from the Start menu again.")
-            if installed else
-            i18n.t("This link has no valid key. Open the link that {cmd} printed, or run it "
-                   "again.", cmd="<code>keepfold app</code>"))
-    return ("<!doctype html><meta charset=utf-8><title>Keepfold</title><p>" + body
-            + "</p>").encode()
+    body = (
+        i18n.t("This link has no valid key. Open Keepfold from the Start menu again.")
+        if installed
+        else i18n.t(
+            "This link has no valid key. Open the link that {cmd} printed, or run it again.",
+            cmd="<code>keepfold app</code>",
+        )
+    )
+    return (
+        "<!doctype html><meta charset=utf-8><title>Keepfold</title><p>" + body + "</p>"
+    ).encode()
 
 
 def snapshot_name() -> str:
@@ -131,14 +162,19 @@ def reopen() -> str:
     """How this user reopens the app (A12): the Start menu for an installer install."""
     m = update.mode()
     if m == "app":
-        return i18n.t("Open Keepfold from Applications or Launchpad to reopen it."
-                      if sys.platform == "darwin"
-                      else "Open Keepfold from the app menu to reopen it.")
-    return i18n.t("Open Keepfold from the Start menu to reopen it." if m == "installer"
-                  else "Run keepfold app again to reopen it.")
+        return i18n.t(
+            "Open Keepfold from Applications or Launchpad to reopen it."
+            if sys.platform == "darwin"
+            else "Open Keepfold from the app menu to reopen it."
+        )
+    return i18n.t(
+        "Open Keepfold from the Start menu to reopen it."
+        if m == "installer"
+        else "Run keepfold app again to reopen it."
+    )
+
+
 _open = webbrowser.open  # tests replace this
-
-
 
 
 def _opener() -> list[str] | None:
@@ -162,17 +198,22 @@ def _obsidian() -> bool:  # tests replace this
     xdg-mime's default handler elsewhere."""
     if sys.platform == "darwin":
         try:
-            return any((d / "Applications" / "Obsidian.app").exists()
-                       for d in (Path("/"), Path.home()))
-        except (OSError, RuntimeError):  # no home, or a folder it may not read
+            return any(
+                (d / "Applications" / "Obsidian.app").exists() for d in (Path("/"), Path.home())
+            )
+        except OSError, RuntimeError:  # no home, or a folder it may not read
             return False
     if sys.platform != "win32":
-        ok, out = targets._run(["xdg-mime", "query", "default", "x-scheme-handler/obsidian"],
-                               timeout=5)
+        ok, out = targets._run(
+            ["xdg-mime", "query", "default", "x-scheme-handler/obsidian"], timeout=5
+        )
         return ok and bool(out)
     import winreg
-    for hive, key in ((winreg.HKEY_CURRENT_USER, r"Software\Classes\obsidian"),
-                      (winreg.HKEY_CLASSES_ROOT, "obsidian")):
+
+    for hive, key in (
+        (winreg.HKEY_CURRENT_USER, r"Software\Classes\obsidian"),
+        (winreg.HKEY_CLASSES_ROOT, "obsidian"),
+    ):
         try:
             winreg.CloseKey(winreg.OpenKey(hive, key))
             return True
@@ -197,7 +238,6 @@ def _open_note(p: Path) -> dict:
 KEEPALIVE_S = 3  # seconds between {"t": "wait"} lines while a chat answer is quiet
 
 
-
 class Job:
     def __init__(self, name: str, section: str, cancellable: bool):
         self.name, self.section, self.cancellable = name, section, cancellable
@@ -216,9 +256,16 @@ class Job:
         overall = ((step - 1) + frac) / steps if steps else 0.0
         if self.steps is not None:
             overall = max(overall, self.steps["overall"])
-        self.steps = {"step": step, "steps": steps, "label": label, "done": done,
-                      "total": total, "pct": round(frac * 100), "overall": overall,
-                      "at": time.monotonic()}
+        self.steps = {
+            "step": step,
+            "steps": steps,
+            "label": label,
+            "done": done,
+            "total": total,
+            "pct": round(frac * 100),
+            "overall": overall,
+            "at": time.monotonic(),
+        }
 
     def say(self, line) -> None:
         self.lines.append(str(line)[:400])
@@ -233,18 +280,25 @@ class Job:
                 pass
 
     def view(self) -> dict:
-        out = {"name": self.name, "section": self.section, "running": self.running,
-               "cancellable": self.cancellable, "line": self.lines[-1] if self.lines else "",
-               "seconds": round((self.ended or time.monotonic()) - self.started, 1),
-               "result": self.result, "error": self.error}
+        out = {
+            "name": self.name,
+            "section": self.section,
+            "running": self.running,
+            "cancellable": self.cancellable,
+            "line": self.lines[-1] if self.lines else "",
+            "seconds": round((self.ended or time.monotonic()) - self.started, 1),
+            "result": self.result,
+            "error": self.error,
+        }
         if (s := self.steps) is not None:
             took, overall = s["at"] - self.started, s["overall"]
             # time left from the pace so far, once there is a pace to go by
             eta = took * (1 - overall) / overall if overall >= 0.02 and took >= 2 else None
-            out["progress"] = {**{k: s[k] for k in ("step", "steps", "label", "done", "total",
-                                                    "pct")},
-                               "overall": round(overall * 100),
-                               "eta_s": None if eta is None else round(eta)}
+            out["progress"] = {
+                **{k: s[k] for k in ("step", "steps", "label", "done", "total", "pct")},
+                "overall": round(overall * 100),
+                "eta_s": None if eta is None else round(eta),
+            }
         return out
 
 
@@ -255,8 +309,9 @@ class Jobs:
         self.seq = 0
         self.on_end = None  # called with each job once it ends (the desktop app's notifier)
 
-    def start(self, name: str, section: str, fn, *, cancellable: bool = False,
-              quiet_errors: bool = False) -> dict:
+    def start(
+        self, name: str, section: str, fn, *, cancellable: bool = False, quiet_errors: bool = False
+    ) -> dict:
         """Run `fn(job)` on a thread; Busy while another job runs. `quiet_errors` reports an
         unexpected error by type only (browse jobs: a message could quote a page)."""
         with self.lock:
@@ -270,9 +325,12 @@ class Jobs:
                 job.result = fn(job)
             except Exception as e:  # noqa: BLE001  (reported on the page, never a traceback)
                 from keepfold.vault import VaultError  # its messages are written for users
-                job.error = (type(e).__name__ if quiet_errors
-                             and not isinstance(e, ValueError | VaultError)
-                             else str(e)[:500] or type(e).__name__)
+
+                job.error = (
+                    type(e).__name__
+                    if quiet_errors and not isinstance(e, ValueError | VaultError)
+                    else str(e)[:500] or type(e).__name__
+                )
                 if not quiet_errors and not isinstance(e, ValueError | VaultError):  # refusals
                     _log_exc()
             finally:
@@ -297,12 +355,20 @@ class Jobs:
 # ---- the app ---------------------------------------------------------------------------------
 
 
-
-
-
-
-class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, ImportsRoutes,
-          SystemRoutes, NightRoutes, EgressRoutes, PlaybooksRoutes, ReceiptsRoutes, LangRoutes):
+class App(
+    HomeRoutes,
+    ReviewRoutes,
+    XrayRoutes,
+    ChatRoutes,
+    SetupRoutes,
+    ImportsRoutes,
+    SystemRoutes,
+    NightRoutes,
+    EgressRoutes,
+    PlaybooksRoutes,
+    ReceiptsRoutes,
+    LangRoutes,
+):
     def __init__(self, root: Path | None):
         self.root = Path(root).resolve() if root else None
         self.token = secrets.token_urlsafe(32)
@@ -314,6 +380,7 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
         self.piggy = threading.Lock()  # C8: one fact-harvest piggyback after a Chat turn at once
         self.echo = print  # `start` sets its own: the background passes' log lines
         from keepfold import askfile
+
         self.files = askfile.Store()  # C1: files attached in Chat, in memory only
         self.last = time.monotonic()
         self.stop = threading.Event()
@@ -328,81 +395,127 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
         self.warming: threading.Thread | None = None  # `warm_status`'s thread
         self.core = None  # (vault root, mcp_server.Keepfold) for the Review's clicks
         self.reviewing = threading.Lock()  # one Review click at a time
-        self.get = {"/api/status": self.status, "/api/status/report": self.status_report,
-                    "/api/connect": self.connect, "/api/connect/running": self.connect_running,
-                    "/api/app/autostart": self.autostart, "/api/app/notify": self.notify,
-                    "/api/app/hotkey": self.hotkey, "/api/app/welcome": self.welcome,
-                    "/api/home": self.home, "/api/home/version": self.home_version,
-                    "/api/home/delta": self.home_delta, "/api/home/site": self.home_site,
-                    "/api/home/check": self.cold_check, "/api/import/pickup": self.pickup,
-                    "/api/vault/snapshot": None,
-                    "/api/llm": self.llm, "/api/browse": self.browse, "/api/vault": self.vault,
-                    "/api/setup": self.setup, "/api/chat": self.chat_state,
-                    "/api/chat/list": self.chat_list, "/api/chat/get": self.chat_get,
-                    "/api/chat/passage": self.chat_passage, "/api/chat/pages": self.chat_pages,
-                    "/api/chat/settings": self.chat_settings_get,
-                    "/api/update": self.update_state, "/api/job": self.jobs.view,
-                    "/api/review": self.review, "/api/xray": self.xray,
-                    "/api/tonight": self.tonight,
-                    "/api/browse/private-chats": self.private_chats}
+        self.get = {
+            "/api/status": self.status,
+            "/api/status/report": self.status_report,
+            "/api/connect": self.connect,
+            "/api/connect/running": self.connect_running,
+            "/api/app/autostart": self.autostart,
+            "/api/app/notify": self.notify,
+            "/api/app/hotkey": self.hotkey,
+            "/api/app/welcome": self.welcome,
+            "/api/home": self.home,
+            "/api/home/version": self.home_version,
+            "/api/home/delta": self.home_delta,
+            "/api/home/site": self.home_site,
+            "/api/home/check": self.cold_check,
+            "/api/import/pickup": self.pickup,
+            "/api/vault/snapshot": None,
+            "/api/llm": self.llm,
+            "/api/browse": self.browse,
+            "/api/vault": self.vault,
+            "/api/setup": self.setup,
+            "/api/chat": self.chat_state,
+            "/api/chat/list": self.chat_list,
+            "/api/chat/get": self.chat_get,
+            "/api/chat/passage": self.chat_passage,
+            "/api/chat/pages": self.chat_pages,
+            "/api/chat/settings": self.chat_settings_get,
+            "/api/update": self.update_state,
+            "/api/job": self.jobs.view,
+            "/api/review": self.review,
+            "/api/xray": self.xray,
+            "/api/tonight": self.tonight,
+            "/api/browse/private-chats": self.private_chats,
+        }
         self.post = {
-            "/api/connect/plan": self.connect_plan, "/api/connect/apply": self.connect_apply,
-            "/api/connect/undo": self.connect_undo, "/api/connect/restart": self.connect_restart,
-            "/api/app/move": self.app_move, "/api/app/uninstall": self.app_uninstall,
+            "/api/connect/plan": self.connect_plan,
+            "/api/connect/apply": self.connect_apply,
+            "/api/connect/undo": self.connect_undo,
+            "/api/connect/restart": self.connect_restart,
+            "/api/app/move": self.app_move,
+            "/api/app/uninstall": self.app_uninstall,
             "/api/connect/path": self.connect_path,
             "/api/connect/copied": self.pack_copied,
             "/api/profiles": self.profiles_set,
-            "/api/llm/settings": self.llm_settings, "/api/llm/load": self.llm_load,
-            "/api/llm/test": self.llm_test, "/api/llm/pull": self.llm_pull,
+            "/api/llm/settings": self.llm_settings,
+            "/api/llm/load": self.llm_load,
+            "/api/llm/test": self.llm_test,
+            "/api/llm/pull": self.llm_pull,
             "/api/llm/size": self.llm_size,
-            "/api/browse/settings": self.browse_settings, "/api/browse/cloud": self.cloud,
+            "/api/browse/settings": self.browse_settings,
+            "/api/browse/cloud": self.cloud,
             "/api/privacy": self.privacy,
             "/api/browse/auto": self.auto_settings,
             "/api/chat": None,  # do_POST streams it
-            "/api/chat/delete": self.chat_delete, "/api/chat/settings": self.chat_settings,
+            "/api/chat/delete": self.chat_delete,
+            "/api/chat/settings": self.chat_settings,
             "/api/chat/eval": self.chat_eval,
-            "/api/chat/attach": self.chat_attach, "/api/chat/file/remove": self.chat_file_remove,
+            "/api/chat/attach": self.chat_attach,
+            "/api/chat/file/remove": self.chat_file_remove,
             "/api/chat/file/save": self.chat_file_save,
             "/api/browse/login": self.login,
-            "/api/browse/process": self.process, "/api/browse/selftest": self.selftest,
-            "/api/browse/scan": self.scan, "/api/browse/import": self.history_import,
-            "/api/vault/export": self.export, "/api/vault/backup": self.backup,
+            "/api/browse/process": self.process,
+            "/api/browse/selftest": self.selftest,
+            "/api/browse/scan": self.scan,
+            "/api/browse/import": self.history_import,
+            "/api/vault/export": self.export,
+            "/api/vault/backup": self.backup,
             "/api/backup/verify": self.backup_verify,
             PICTURE: self.brain_picture,
-            "/api/home/unlock": self.unlock, "/api/home/lock": self.lock,
-            "/api/home/check/answer": self.cold_answer, "/api/home/date": self.home_date,
+            "/api/home/unlock": self.unlock,
+            "/api/home/lock": self.lock,
+            "/api/home/check/answer": self.cold_answer,
+            "/api/home/date": self.home_date,
             "/api/home/settle": self.home_settle,
-            "/api/home/layout": self.home_layout, "/api/home/fact": self.home_fact,
-            "/api/vault/doctor": self.doctor, "/api/vault/git": self.git_settings,
+            "/api/home/layout": self.home_layout,
+            "/api/home/fact": self.home_fact,
+            "/api/vault/doctor": self.doctor,
+            "/api/vault/git": self.git_settings,
             "/api/config/restore": self.config_restore,
             "/api/open": self.open,
-            "/api/setup/vault": self.setup_vault, "/api/setup/embed": self.setup_embed,
+            "/api/setup/vault": self.setup_vault,
+            "/api/setup/embed": self.setup_embed,
             "/api/setup/intent": self.setup_intent,
             "/api/setup/voice": self.setup_voice,
-            "/api/setup/index": self.setup_index, "/api/setup/install": self.setup_install,
+            "/api/setup/index": self.setup_index,
+            "/api/setup/install": self.setup_install,
             "/api/setup/git": self.setup_git,
-            "/api/setup/pull": self.setup_pull, "/api/setup/test": self.setup_test,
-            "/api/setup/start": self.setup_start, "/api/setup/model": self.setup_model,
+            "/api/setup/pull": self.setup_pull,
+            "/api/setup/test": self.setup_test,
+            "/api/setup/start": self.setup_start,
+            "/api/setup/model": self.setup_model,
             UPLOAD: None,  # do_POST streams it
-            "/api/import/preview": self.import_preview, "/api/import/run": self.import_run,
+            "/api/import/preview": self.import_preview,
+            "/api/import/run": self.import_run,
             "/api/import/pickup/add": self.pickup_add,
             "/api/import/pickup/dismiss": self.pickup_dismiss,
             "/api/import/pickup/later": self.pickup_later,
             "/api/import/watch/add": self.watch_add,
             "/api/import/watch/remove": self.watch_remove,
-            "/api/job/cancel": self.cancel, "/api/quit": self.quit,
-            "/api/setup/skip": self.setup_skip, "/api/update/check": self.update_check,
+            "/api/job/cancel": self.cancel,
+            "/api/quit": self.quit,
+            "/api/setup/skip": self.setup_skip,
+            "/api/update/check": self.update_check,
             "/api/update/apply": self.update_apply,
-            "/api/update/back": self.update_back, "/api/whats_new/seen": self.news_seen,
-            "/api/window/show": self.window_show, "/api/window/capture": self.window_capture,
+            "/api/update/back": self.update_back,
+            "/api/whats_new/seen": self.news_seen,
+            "/api/window/show": self.window_show,
+            "/api/window/capture": self.window_capture,
             "/api/app/autostart": self.autostart_set,
-            "/api/app/notify": self.notify_set, "/api/app/chat-import": self.chat_import_set,
-            "/api/app/welcome": self.welcome_set, "/api/app/hotkey": self.hotkey_set,
+            "/api/app/notify": self.notify_set,
+            "/api/app/chat-import": self.chat_import_set,
+            "/api/app/welcome": self.welcome_set,
+            "/api/app/hotkey": self.hotkey_set,
             "/api/app/update-check": self.update_check_set,
-            "/api/capture/hide": self.capture_hide, "/api/capture/size": self.capture_size,
-            "/api/capture/recall": self.capture_recall, "/api/capture/open": self.capture_open,
-            "/api/review/approve": self.review_approve, "/api/review/dismiss": self.review_dismiss,
-            "/api/review/still": self.review_still, "/api/review/retire": self.review_retire,
+            "/api/capture/hide": self.capture_hide,
+            "/api/capture/size": self.capture_size,
+            "/api/capture/recall": self.capture_recall,
+            "/api/capture/open": self.capture_open,
+            "/api/review/approve": self.review_approve,
+            "/api/review/dismiss": self.review_dismiss,
+            "/api/review/still": self.review_still,
+            "/api/review/retire": self.review_retire,
             "/api/review/conflict": self.review_conflict,
             "/api/review/rule/approve": self.review_rule_approve,
             "/api/review/rule/approve-all": self.review_rule_approve_all,
@@ -421,10 +534,15 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
             "/api/review/lesson/retire": self.review_lesson_retire,
             "/api/review/promote/pin": self.review_promote_pin,
             "/api/review/promote/later": self.review_promote_later,
-            "/api/xray/pin": self.xray_pin, "/api/xray/mute": self.xray_mute,
-            "/api/xray/dryrun": self.xray_dryrun, "/api/xray/trace": self.xray_trace,
-            "/api/xray/compare": self.xray_compare, "/api/xray/ack": self.xray_ack,
-            "/api/tonight/undo": self.tonight_undo, "/api/capture": self.capture}
+            "/api/xray/pin": self.xray_pin,
+            "/api/xray/mute": self.xray_mute,
+            "/api/xray/dryrun": self.xray_dryrun,
+            "/api/xray/trace": self.xray_trace,
+            "/api/xray/compare": self.xray_compare,
+            "/api/xray/ack": self.xray_ack,
+            "/api/tonight/undo": self.tonight_undo,
+            "/api/capture": self.capture,
+        }
         # a route mixin may declare `GET` / `POST` ({path: method name}) instead of editing the
         # tables above; a path that is already routed (there or in another mixin) is a bug
         for cls in type(self).__mro__:
@@ -445,27 +563,34 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
     def read_only(self) -> str:
         """The banner text while the vault refuses writes (too new, unreadable stamp), else ""."""
         from keepfold import vault_format
+
         return READ_ONLY.get(vault_format.state(self.root).status, "") if self.root else ""
 
     def banner(self) -> bytes:
         text = self.read_only()
-        return (f'<p class="readonly" role="status">{html.escape(i18n.t(text), quote=False)}</p>'
-                .encode() if text else b"")
+        return (
+            f'<p class="readonly" role="status">{html.escape(i18n.t(text), quote=False)}</p>'.encode()
+            if text
+            else b""
+        )
 
     def entry(self) -> dict | None:
         if self.root is None or not (self.root / ".keepfold").is_dir():
             return None
         from keepfold import clients
+
         return clients.server_entry(clients.mcp_command(), self.root)
 
     def _vault(self):
         from keepfold.vault import Vault
+
         return Vault(self.need_root())
 
     def unlock(self, body: dict) -> dict:
         """The Private switch: Windows asks the user to verify (Windows Hello); private items
         then show for PRIVATE_S, until the switch is pressed again or the window minimised."""
         from keepfold.app import hello
+
         ok, why = hello.verify()
         if ok:
             self.private_until = time.monotonic() + PRIVATE_S
@@ -480,6 +605,7 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
         from datetime import UTC, datetime
 
         from keepfold.events import local_day
+
         return local_day(datetime.now(UTC))
 
     def piggyback(self) -> threading.Thread | None:
@@ -493,16 +619,20 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
         def go():
             from keepfold import fact_harvest
             from keepfold.night import health
+
             try:
                 if self.stop.wait(fact_harvest.PIGGY_WAIT_S) or self.chatting.locked():
                     return  # quitting, or the owner asked again: that turn's end tries again
                 c = health.step("piggyback", lambda: fact_harvest.after_chat(self), self)
                 if c:  # counts only: never a page's text
-                    self.echo("keepfold app: facts from chats after a Chat turn: " + ", ".join(
-                        f"{k} {n}" for k, n in sorted(c.items()) if k != "session"))
+                    self.echo(
+                        "keepfold app: facts from chats after a Chat turn: "
+                        + ", ".join(f"{k} {n}" for k, n in sorted(c.items()) if k != "session")
+                    )
             except Exception as e:  # noqa: BLE001  (the next turn or chats pass tries again)
-                self.echo(f"keepfold app: saving facts after a Chat turn failed "
-                          f"({type(e).__name__})")
+                self.echo(
+                    f"keepfold app: saving facts after a Chat turn failed ({type(e).__name__})"
+                )
             finally:
                 self.piggy.release()
 
@@ -520,8 +650,8 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
         from datetime import UTC, datetime
 
         from keepfold import dashboard
-        return dashboard.snapshot(self._vault(), now=datetime.now(UTC),
-                                  cache=self._home()).encode()
+
+        return dashboard.snapshot(self._vault(), now=datetime.now(UTC), cache=self._home()).encode()
 
     def export(self, body: dict) -> dict:
         """Export snapshot. The desktop app asks where to save it (a save dialog) and writes it
@@ -531,8 +661,12 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
         if win is None:
             return {"download": "/api/vault/snapshot"}
         import webview
-        got = win.create_file_dialog(webview.FileDialog.SAVE, save_filename=snapshot_name(),
-                                     file_types=("Web page (*.html)",))
+
+        got = win.create_file_dialog(
+            webview.FileDialog.SAVE,
+            save_filename=snapshot_name(),
+            file_types=("Web page (*.html)",),
+        )
         if not got:
             return {"cancelled": True}
         dest = Path(got if isinstance(got, str) else got[0])
@@ -541,6 +675,7 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
             job.say("building the snapshot")
             dest.write_bytes(self.snapshot())  # the owner's chosen file, outside the vault
             return {"ok": True, "path": str(dest)}
+
         return self.jobs.start("Exporting a snapshot", "vault", run)
 
     def brain_picture(self, body: dict) -> dict:
@@ -549,13 +684,14 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
         app answers `download` and the page saves it itself. Never written anywhere else."""
         import base64
         import binascii
+
         bad = ValueError("That picture could not be saved.")
         b64 = body.get("png")
         if not isinstance(b64, str) or len(b64) > (PICTURE_MAX + 2) // 3 * 4:
             raise bad
         try:
             png = base64.b64decode(b64, validate=True)
-        except (binascii.Error, ValueError):
+        except binascii.Error, ValueError:
             raise bad from None
         if not png.startswith(b"\x89PNG\r\n\x1a\n") or len(png) > PICTURE_MAX:
             raise bad
@@ -566,9 +702,13 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
         if not (isinstance(day, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day)):
             day = time.strftime("%Y-%m-%d")
         import webview
-        got = win.create_file_dialog(webview.FileDialog.SAVE, directory=str(exports.downloads()),
-                                     save_filename=f"keepfold-brain-{day}.png",
-                                     file_types=("PNG picture (*.png)",))
+
+        got = win.create_file_dialog(
+            webview.FileDialog.SAVE,
+            directory=str(exports.downloads()),
+            save_filename=f"keepfold-brain-{day}.png",
+            file_types=("PNG picture (*.png)",),
+        )
         if not got:
             return {"cancelled": True}
         dest = Path(got if isinstance(got, str) else got[0])
@@ -583,9 +723,14 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
         if what == "page":  # a source of an answer: a Markdown page inside the vault
             root, rel = self.need_root(), body.get("path")
             p = (root / rel).resolve() if isinstance(rel, str) and rel else None
-            if p is None or Path(rel).is_absolute() or not p.is_relative_to(root) \
-                    or p.suffix != ".md" or not p.is_file() \
-                    or p.relative_to(root).parts[0].startswith("."):
+            if (
+                p is None
+                or Path(rel).is_absolute()
+                or not p.is_relative_to(root)
+                or p.suffix != ".md"
+                or not p.is_file()
+                or p.relative_to(root).parts[0].startswith(".")
+            ):
                 raise ValueError("not a page in this notes folder")
             return _open_note(p)
         if what == "skill_zip":
@@ -597,8 +742,8 @@ class App(HomeRoutes, ReviewRoutes, XrayRoutes, ChatRoutes, SetupRoutes, Imports
         root = self.need_root()
         if what in ("vault", "private"):
             from keepfold.vault import PRIVATE_BROWSE_DIR
-            p = root / PRIVATE_BROWSE_DIR / "browse-private-index.md" if what == "private" \
-                else root
+
+            p = root / PRIVATE_BROWSE_DIR / "browse-private-index.md" if what == "private" else root
             if what == "private" and not p.is_file():
                 p = p.parent
                 if not p.is_dir():
@@ -630,13 +775,13 @@ def _handler(app: App):
                     n = int(self.headers.get("Content-Length", "0"))
                     if 0 < n <= MAX_BODY:
                         self.rfile.read(n)
-                except (ValueError, OSError):
+                except ValueError, OSError:
                     pass
             data = body if isinstance(body, bytes) else json.dumps(body).encode()
             try:
                 self._head(code, ctype, len(data), extra)
                 self.wfile.write(data)
-            except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            except ConnectionAbortedError, ConnectionResetError, BrokenPipeError:
                 self.close_connection = True  # the browser left mid-answer: nothing to tell it
 
         def _head(self, code: int, ctype: str, length: int | None, extra=None):
@@ -682,8 +827,9 @@ def _handler(app: App):
             given = self.headers.get("X-Keepfold-Token") or query_token or ""
             if not hmac.compare_digest(given.encode(), app.token.encode()):
                 if self.command == "GET" and urlsplit(self.path).path == "/":
-                    self._send(401, expired(update.mode() == "installer"),
-                               "text/html; charset=utf-8")
+                    self._send(
+                        401, expired(update.mode() == "installer"), "text/html; charset=utf-8"
+                    )
                 else:
                     self._send(401, {"error": "token"})
                 return False
@@ -709,18 +855,23 @@ def _handler(app: App):
                         return
                 data = path.read_bytes()
                 if url.path in PAGES:
-                    data = data.replace(b"{{T}}", key.encode()) \
-                        .replace(b"{{REOPEN}}", html.escape(reopen()).encode())
+                    data = data.replace(b"{{T}}", key.encode()).replace(
+                        b"{{REOPEN}}", html.escape(reopen()).encode()
+                    )
                     if url.path != "/capture":
                         data = data.replace(b"{{READONLY}}", app.banner(), 1)
                     data = i18n.fill_page(data.decode(), PAGES[url.path])[0].encode()
                 self._send(200, data, ctype)
             elif url.path == "/api/vault/snapshot":  # Export snapshot in the browser: a download
-                self._run(app.snapshot, ctype="text/html; charset=utf-8", extra={
-                    "Content-Disposition": f'attachment; filename="{snapshot_name()}"'})
+                self._run(
+                    app.snapshot,
+                    ctype="text/html; charset=utf-8",
+                    extra={"Content-Disposition": f'attachment; filename="{snapshot_name()}"'},
+                )
             elif url.path in app.get:
-                self._run(app.get[url.path],
-                          *([parse_qs(url.query)] if url.path in QUERY_GETS else []))
+                self._run(
+                    app.get[url.path], *([parse_qs(url.query)] if url.path in QUERY_GETS else [])
+                )
             elif url.path in app.post:
                 self._send(405, {"error": "use POST"})
             else:
@@ -731,8 +882,9 @@ def _handler(app: App):
             if not self._gate():
                 return
             if path not in app.post:
-                self._send(405 if path in app.get or path in STATIC else 404,
-                           {"error": "not found"})
+                self._send(
+                    405 if path in app.get or path in STATIC else 404, {"error": "not found"}
+                )
                 return
             ctype = self.headers.get("Content-Type", "").split(";")[0].strip().lower()
             if path == UPLOAD:
@@ -753,7 +905,7 @@ def _handler(app: App):
             self._drained = True
             try:
                 body = json.loads(self.rfile.read(n) or b"{}")
-            except (ValueError, UnicodeDecodeError, RecursionError):
+            except ValueError, UnicodeDecodeError, RecursionError:
                 body = None
             if not isinstance(body, dict):
                 self._send(400, {"error": "the body must be a JSON object"})
@@ -768,6 +920,7 @@ def _handler(app: App):
             """Stream one chat turn as NDJSON on this thread (not a job: chat works while an
             import runs). The client going away sets cancel; the partial answer is kept."""
             from keepfold import chat, localllm
+
             try:
                 vault, cid, text = app.chat_begin(body)
             except Busy as e:
@@ -798,6 +951,7 @@ def _handler(app: App):
                 # write now and then, so Stop ends the turn (and frees the slot) early
                 while not ended.wait(KEEPALIVE_S):
                     emit({"t": "wait"})
+
             try:
                 self.close_connection = True  # no length: the end of the answer ends the body
                 self._head(200, "application/x-ndjson", None)
@@ -806,12 +960,25 @@ def _handler(app: App):
                 # attached file (C1) is asked like any question: the person asked, so the
                 # configured local model may start, as for every Chat turn
                 files = app.files.get(body.get("files"))
-                chat.reply(vault, cid, text, localllm.find, emit, cancel, files=files,
-                           settings=app.reply_settings(emit),  # D-16: the Hello pass
-                           pages=body.get("pages"))  # UX-B: ids picked with "#"
+                chat.reply(
+                    vault,
+                    cid,
+                    text,
+                    localllm.find,
+                    emit,
+                    cancel,
+                    files=files,
+                    settings=app.reply_settings(emit),  # D-16: the Hello pass
+                    pages=body.get("pages"),
+                )  # UX-B: ids picked with "#"
             except Exception as e:  # noqa: BLE001  (the type only: a message could quote a page)
-                emit({"t": "err", "code": "internal",
-                      "message": f"internal error ({type(e).__name__})"})
+                emit(
+                    {
+                        "t": "err",
+                        "code": "internal",
+                        "message": f"internal error ({type(e).__name__})",
+                    }
+                )
             finally:
                 ended.set()
                 app.chatting.release()
@@ -830,23 +997,35 @@ def _handler(app: App):
             name = PurePosixPath(raw.replace("\\", "/"))
             ext = name.suffix.lower()
             if ext not in UPLOAD_EXT:
-                self._send(400, {"error": "Add the export as it came: a .zip, .json, .html, .md, "
-                                          ".txt, .ics, .mbox, .pdf, .docx, .apkg or .colpkg "
-                                          "file."})
+                self._send(
+                    400,
+                    {
+                        "error": "Add the export as it came: a .zip, .json, .html, .md, "
+                        ".txt, .ics, .mbox, .pdf, .docx, .apkg or .colpkg "
+                        "file."
+                    },
+                )
                 return
             # letters, digits and combining marks of any script (Devanagari vowel signs are
             # marks), so takeout.activity_file still knows MeineAktivitäten or मेरीगतिविधि
-            stem = "".join(c for c in unicodedata.normalize("NFC", name.stem)
-                           if c.isalnum() or c in "_-"
-                           or unicodedata.category(c)[0] == "M")[:40]
+            stem = "".join(
+                c
+                for c in unicodedata.normalize("NFC", name.stem)
+                if c.isalnum() or c in "_-" or unicodedata.category(c)[0] == "M"
+            )[:40]
             try:
                 n = int(self.headers.get("Content-Length", ""))
             except ValueError:
                 self._send(411, {"error": "length"})
                 return
             if not 0 < n <= MAX_UPLOAD:
-                self._send(413, {"error": "The file is larger than 4 GB; unzip it and paste "
-                                          "the path of the file inside instead."})
+                self._send(
+                    413,
+                    {
+                        "error": "The file is larger than 4 GB; unzip it and paste "
+                        "the path of the file inside instead."
+                    },
+                )
                 return
             self._drained = True
             d = actions.tmp_dir()
@@ -854,8 +1033,9 @@ def _handler(app: App):
             uid = secrets.token_hex(8)
             p, left = d / f"upload-{uid}{'-' * bool(stem)}{stem}{ext}", n
             try:
-                fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0),
-                             0o600)
+                fd = os.open(
+                    p, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600
+                )
                 with os.fdopen(fd, "wb") as f:
                     while left:
                         chunk = self.rfile.read(min(left, 1 << 20))
@@ -901,6 +1081,7 @@ class _Server(ThreadingHTTPServer):
     would go to its owner. At most MAX_CONNECTIONS connections at once: a local program opening
     thousands of idle ones would otherwise start a thread for each; one over the cap is closed
     at once. Each handler's `timeout` bounds how long an idle one keeps its slot."""
+
     # POSIX SO_REUSEADDR only skips TIME_WAIT (a quick reopen keeps port 47615); on Windows
     # it would let a second listener take the live port
     allow_reuse_address = os.name != "nt"
@@ -952,15 +1133,16 @@ def _save_state(app: App) -> None:
     p = state_file()
     p.parent.mkdir(parents=True, exist_ok=True)
     # owner-only: atomic.replace's temp file is created 0600 (POSIX)
-    atomic.replace(p, json.dumps({"port": app.port, "token": app.token, "pid": os.getpid()}),
-                   newline=None)
+    atomic.replace(
+        p, json.dumps({"port": app.port, "token": app.token, "pid": os.getpid()}), newline=None
+    )
 
 
 def _drop_state(app: App) -> None:
     try:
         if json.loads(state_file().read_text(encoding="utf-8")).get("token") == app.token:
             state_file().unlink()
-    except (OSError, ValueError, AttributeError):
+    except OSError, ValueError, AttributeError:
         pass
 
 
@@ -971,10 +1153,11 @@ def running_url() -> str | None:
     import http.client
 
     from keepfold import pids
+
     try:
         s = json.loads(state_file().read_text(encoding="utf-8"))
         port, token, pid = int(s["port"]), str(s["token"]), s["pid"]
-    except (OSError, ValueError, KeyError, TypeError):
+    except OSError, ValueError, KeyError, TypeError:
         return None
     if type(pid) is not int or not pids.alive(pid):
         return None
@@ -1002,15 +1185,24 @@ def show_capture(url: str) -> bool:
 
 def _ask_shown(url: str, path: str) -> bool:
     import http.client
+
     u = urlsplit(url)
     token = (parse_qs(u.query).get("t") or [""])[0]
     c = http.client.HTTPConnection(HOST, u.port, timeout=10)
     try:
-        c.request("POST", path, body=b"{}", headers={
-            "Host": u.netloc, "X-Keepfold-Token": token, "Content-Type": "application/json"})
+        c.request(
+            "POST",
+            path,
+            body=b"{}",
+            headers={
+                "Host": u.netloc,
+                "X-Keepfold-Token": token,
+                "Content-Type": "application/json",
+            },
+        )
         r = c.getresponse()
         return r.status == 200 and json.loads(r.read()).get("shown") is True
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return False
     finally:
         c.close()
@@ -1023,11 +1215,16 @@ def start_url(app: App, now=None) -> str:
     from datetime import datetime
 
     from keepfold.events import DAY_ROLLOVER
+
     h = (now or datetime.now()).hour
-    night = (h >= 20 or h < DAY_ROLLOVER.seconds // 3600) and app.root is not None \
+    night = (
+        (h >= 20 or h < DAY_ROLLOVER.seconds // 3600)
+        and app.root is not None
         and (app.root / ".keepfold").is_dir()
-    return f"http://{HOST}:{app.port}/" + (f"manage?t={app.token}#tonight" if night
-                                           else f"?t={app.token}")
+    )
+    return f"http://{HOST}:{app.port}/" + (
+        f"manage?t={app.token}#tonight" if night else f"?t={app.token}"
+    )
 
 
 def start_migrations(app: App) -> dict | None:
@@ -1036,13 +1233,15 @@ def start_migrations(app: App) -> dict | None:
     writes during the run get vault_upgrading and retry at their next pass."""
     from keepfold import migrate, migrations, vault_format
     from keepfold.vault import Vault
+
     if migrate.source_checkout():
         if vault_format.AUTO_STAMP and vault_format.writable(app.root):
             vault_format.write_stamp(app._vault())
         return None
     st = vault_format.state(app.root)
     if st.status in ("too_new", "unreadable", "upgrading", "safe") or (
-            st.status == "current" and not st.pending and "migrating" not in st.stamp):
+        st.status == "current" and not st.pending and "migrating" not in st.stamp
+    ):
         return None
     root = app.root
 
@@ -1057,12 +1256,14 @@ def _warm(root: Path | None) -> None:
     """The app's first search does not wait on the model: it loads at start, as the MCP
     server's does after its handshake (never a download; off in tests, WARM_EMBEDDER)."""
     from keepfold import mcp_server
+
     if mcp_server.WARM_EMBEDDER:
         mcp_server._warm_embedder(root)
 
 
-def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
-          safe: bool = False) -> tuple[ThreadingHTTPServer, App, str]:
+def start(
+    root: Path | None, *, port: int = 0, echo=print, idle: bool = True, safe: bool = False
+) -> tuple[ThreadingHTTPServer, App, str]:
     """The app's server, app.json and its watch and auto-import threads, not yet serving: the
     caller runs `srv.serve_forever` and then `finish`. `idle`: stop after 30 minutes with no
     request and no job (the browser app; the desktop app runs until Quit). No `port`: PORT if
@@ -1076,8 +1277,10 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
         srv, app = make_server(root, port or PORT)
     except OSError as e:
         if port:
-            raise SystemExit(f"Port {port} is in use or not allowed ({e.strerror or e}). Pick "
-                             "another, or leave --port out for a free one.") from None
+            raise SystemExit(
+                f"Port {port} is in use or not allowed ({e.strerror or e}). Pick "
+                "another, or leave --port out for a free one."
+            ) from None
         srv, app = make_server(root, 0)  # PORT is taken (a second Keepfold, another program)
     app.echo = echo
     url = start_url(app)
@@ -1089,10 +1292,12 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
         # brain (a running `keepfold brain` is asked to yield first, up to 10 s); without one
         # the window-level listener; no lock to be had: no brain, hooks use the one that has it
         from keepfold.app import brain
+
         has = app.root is not None and (app.root / ".keepfold").is_dir()
         if not safe:
-            app.brain = brain.Brain(app.token, root=lambda: app.root,
-                                    vault=app.root if has else None)
+            app.brain = brain.Brain(
+                app.token, root=lambda: app.root, vault=app.root if has else None
+            )
     except Exception:  # noqa: BLE001  (no brain: hooks take today's cold path)
         _log_exc()
     try:
@@ -1116,8 +1321,9 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
             start_migrations(app)
         except Exception:  # noqa: BLE001  (a too_new or busy vault: tried at the next start)
             _log_exc()
-        threading.Thread(target=_warm, args=(app.root,), daemon=True,
-                         name="keepfold-app-embedder").start()
+        threading.Thread(
+            target=_warm, args=(app.root,), daemon=True, name="keepfold-app-embedder"
+        ).start()
     from keepfold.night import health, passes
 
     def watch():
@@ -1140,6 +1346,7 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
 
     def auto():  # the live import: first after a minute, then every 10
         from keepfold import browse_serve
+
         wait = browse_serve.AUTO_FIRST_S
         forget_due()  # once at start, then with each pass
         while not app.stop.wait(wait):
@@ -1149,17 +1356,23 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
             try:
                 health.step("live_import", app.auto_import, app)
             except Exception as e:  # noqa: BLE001  (the next check tries again)
-                echo(f"keepfold app: live import failed: {_log_where(e)}; retried in "
-                     f"{browse_serve.AUTO_EVERY_S // 60} minutes")
+                echo(
+                    f"keepfold app: live import failed: {_log_where(e)}; retried in "
+                    f"{browse_serve.AUTO_EVERY_S // 60} minutes"
+                )
             try:  # R18: the watched folders' new and changed files; stats only when none
                 health.step("watched_folders", app.watch_auto, app)
             except Exception as e:  # noqa: BLE001  (the next pass tries again)
                 echo(f"keepfold app: watched folders failed: {_log_where(e)}")
             forget_due()
             try:  # the rollup pages after the import; a stamp check when nothing changed
-                if app.root is not None and (app.root / ".keepfold").is_dir() \
-                        and not app.jobs.running():
+                if (
+                    app.root is not None
+                    and (app.root / ".keepfold").is_dir()
+                    and not app.jobs.running()
+                ):
                     from keepfold import rollups
+
                     health.step("rollups", lambda: rollups.run(app._vault()), app)
             except Exception as e:  # noqa: BLE001  (the next pass tries again)
                 echo(f"keepfold app: rollup pages failed: {_log_where(e)}")
@@ -1174,6 +1387,7 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
 
     def chats():  # app.chat_import: the first pass a minute after start, then every 5 minutes
         from keepfold import chat_import
+
         wait = chat_import.FIRST_S
         tidy()
         while not app.stop.wait(wait):
@@ -1186,10 +1400,13 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
             try:
                 health.step("safety_net", app.safety_net_auto, app)
             except Exception as e:  # noqa: BLE001  (the next pass tries again)
-                echo(f"keepfold app: the chat safety net failed: {_log_where(e)}; retried in "
-                     f"{chat_import.EVERY_S // 60} minutes")
+                echo(
+                    f"keepfold app: the chat safety net failed: {_log_where(e)}; retried in "
+                    f"{chat_import.EVERY_S // 60} minutes"
+                )
             try:  # facts the owner stated in those chats, saved as about-me guesses
                 from keepfold import fact_harvest
+
                 health.step("fact_harvest", lambda: fact_harvest.auto(app), app)
             except Exception as e:  # noqa: BLE001  (the next pass tries again)
                 echo(f"keepfold app: saving facts from chats failed: {_log_where(e)}")
@@ -1225,8 +1442,9 @@ def start(root: Path | None, *, port: int = 0, echo=print, idle: bool = True,
     if WARM_STATUS:
         app.warm_status()
         if app.entry() is not None:  # the first page: its brain built before the window asks
-            threading.Thread(target=app.warm_home, daemon=True,
-                             name="keepfold-app-warm-home").start()
+            threading.Thread(
+                target=app.warm_home, daemon=True, name="keepfold-app-warm-home"
+            ).start()
     return srv, app, url
 
 
@@ -1242,8 +1460,9 @@ def finish(srv: ThreadingHTTPServer, app: App) -> None:
     srv.server_close()
 
 
-def run(root: Path | None, *, open_browser: bool = True, port: int = 0, echo=print,
-        safe: bool = False) -> None:
+def run(
+    root: Path | None, *, open_browser: bool = True, port: int = 0, echo=print, safe: bool = False
+) -> None:
     """Serve until Quit, Ctrl+C or 30 minutes with no request and no job."""
     srv, app, url = start(root, port=port, echo=echo, safe=safe)
     if safe:

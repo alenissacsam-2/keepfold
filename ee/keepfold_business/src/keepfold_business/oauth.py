@@ -106,7 +106,7 @@ def redirect_ok(uri: str) -> bool:
     try:
         p.port  # noqa: B018  (raises on a bad port)
         (p.hostname or "").encode("idna")
-    except (ValueError, UnicodeError):
+    except ValueError, UnicodeError:
         return False
     if p.fragment or p.username or p.password or not p.hostname:
         return False
@@ -114,8 +114,9 @@ def redirect_ok(uri: str) -> bool:
 
 
 def uris_ok(uris) -> bool:
-    return (isinstance(uris, list) and 0 < len(uris) <= MAX_URIS
-            and all(redirect_ok(u) for u in uris))
+    return (
+        isinstance(uris, list) and 0 < len(uris) <= MAX_URIS and all(redirect_ok(u) for u in uris)
+    )
 
 
 def redirect_matches(given: str, registered: list[str]) -> bool:
@@ -126,15 +127,18 @@ def redirect_matches(given: str, registered: list[str]) -> bool:
     g = urlsplit(given)
     if g.scheme != "http" or g.hostname not in LOOPBACK or not redirect_ok(given):
         return False
-    return any((r.scheme, r.hostname, r.path, r.query) == (g.scheme, g.hostname, g.path, g.query)
-               for r in map(urlsplit, registered))
+    return any(
+        (r.scheme, r.hostname, r.path, r.query) == (g.scheme, g.hostname, g.path, g.query)
+        for r in map(urlsplit, registered)
+    )
 
 
 def clean_name(raw) -> str:
     """An app's self-chosen name, without control or format characters (no right-to-left
     override or zero-width tricks on the consent view)."""
-    return "".join(ch for ch in str(raw or "")
-                   if not unicodedata.category(ch).startswith("C"))[:80].strip()
+    return "".join(ch for ch in str(raw or "") if not unicodedata.category(ch).startswith("C"))[
+        :80
+    ].strip()
 
 
 def shown(uri: str) -> str:
@@ -192,16 +196,24 @@ class Server:
             if self.cfg.zero_egress or p.path in ("", "/") or p.fragment or len(client_id) > 512:
                 return None
             try:
-                doc = egress.fetch(client_id, zero_egress=False, public_only=True,
-                                   max_bytes=DOC_MAX)
+                doc = egress.fetch(
+                    client_id, zero_egress=False, public_only=True, max_bytes=DOC_MAX
+                )
             except egress.EgressError:
                 return None
             uris = doc.get("redirect_uris")
-            if (doc.get("client_id") != client_id or not uris_ok(uris)
-                    or doc.get("token_endpoint_auth_method", "none") != "none"):
+            if (
+                doc.get("client_id") != client_id
+                or not uris_ok(uris)
+                or doc.get("token_endpoint_auth_method", "none") != "none"
+            ):
                 return None
-            return {"client_id": client_id, "redirect_uris": uris, "site": p.hostname,
-                    "client_name": clean_name(doc.get("client_name")) or p.hostname}
+            return {
+                "client_id": client_id,
+                "redirect_uris": uris,
+                "site": p.hostname,
+                "client_name": clean_name(doc.get("client_name")) or p.hostname,
+            }
         if not self.cfg.oauth_dcr:
             return None
         row = self.st._one("SELECT info FROM oauth_clients WHERE id=?", client_id)
@@ -215,45 +227,86 @@ class Server:
         uris, app = body.get("redirect_uris"), body.get("application_type")
         grants = body.get("grant_types", ["authorization_code"])
         if app not in ("web", "native"):
-            return 400, {**bad[1], "error_description": "application_type (web or native) is "
-                                                        "required."}
-        if (not isinstance(grants, list) or "authorization_code" not in grants
-                or set(grants) - {"authorization_code", "refresh_token"}
-                or body.get("response_types", ["code"]) != ["code"]):
+            return 400, {
+                **bad[1],
+                "error_description": "application_type (web or native) is required.",
+            }
+        if (
+            not isinstance(grants, list)
+            or "authorization_code" not in grants
+            or set(grants) - {"authorization_code", "refresh_token"}
+            or body.get("response_types", ["code"]) != ["code"]
+        ):
             return bad
-        if not uris_ok(uris) or (app == "web" and any(
-                urlsplit(u).scheme != "https" or urlsplit(u).hostname in LOOPBACK for u in uris)):
-            return 400, {"error": "invalid_redirect_uri", "error_description":
-                         f"At most {MAX_URIS} URIs of at most {MAX_URI} characters: https, or "
-                         "http on localhost for a native app."}
-        info = {"client_id": f"kfc-{secrets.token_urlsafe(16)}",
-                "client_id_issued_at": int(time.time()),
-                "client_name": clean_name(body.get("client_name")), "redirect_uris": uris,
-                "application_type": app, "grant_types": grants, "response_types": ["code"],
-                "token_endpoint_auth_method": "none"}  # public, whatever was asked
+        if not uris_ok(uris) or (
+            app == "web"
+            and any(urlsplit(u).scheme != "https" or urlsplit(u).hostname in LOOPBACK for u in uris)
+        ):
+            return 400, {
+                "error": "invalid_redirect_uri",
+                "error_description": f"At most {MAX_URIS} URIs of at most {MAX_URI} characters: https, or "
+                "http on localhost for a native app.",
+            }
+        info = {
+            "client_id": f"kfc-{secrets.token_urlsafe(16)}",
+            "client_id_issued_at": int(time.time()),
+            "client_name": clean_name(body.get("client_name")),
+            "redirect_uris": uris,
+            "application_type": app,
+            "grant_types": grants,
+            "response_types": ["code"],
+            "token_endpoint_auth_method": "none",
+        }  # public, whatever was asked
         with self.st.tx() as con:
-            con.execute("INSERT INTO oauth_clients VALUES (?, ?, ?)",
-                        (info["client_id"], json.dumps(info), now()))
-        tokens.audit(self.st.root, "oauth.register", "-", "oauth", client=info["client_id"],
-                     ip=ip)
+            con.execute(
+                "INSERT INTO oauth_clients VALUES (?, ?, ?)",
+                (info["client_id"], json.dumps(info), now()),
+            )
+        tokens.audit(self.st.root, "oauth.register", "-", "oauth", client=info["client_id"], ip=ip)
         return 201, info
 
     def resource(self, raw: str) -> str | None:
         """The canonical form of a `resource` naming this server's /mcp; None for anything else."""
         p = urlsplit(raw)
-        if (p.scheme != "https" or (p.hostname or "") not in self.hosts or p.username
-                or p.password or p.query or p.fragment or p.path.rstrip("/") != MCP_PATH):
+        if (
+            p.scheme != "https"
+            or (p.hostname or "") not in self.hosts
+            or p.username
+            or p.password
+            or p.query
+            or p.fragment
+            or p.path.rstrip("/") != MCP_PATH
+        ):
             return None
         return f"https://{p.netloc.lower()}{MCP_PATH}"
 
     # ---- requests, codes, refresh tokens (hashes only) ----------------------------------------
 
-    def put(self, kind: str, raw: str, client_id: str, data: dict, seconds: float, *,
-            user_id: str | None = None, token_id: str | None = None, con=None) -> None:
-        sql = ("INSERT INTO oauth_codes (hash, kind, client_id, user_id, token_id, data, "
-               "expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        args = (tokens._hash(raw), kind, client_id, user_id, token_id, json.dumps(data),
-                _later(seconds))
+    def put(
+        self,
+        kind: str,
+        raw: str,
+        client_id: str,
+        data: dict,
+        seconds: float,
+        *,
+        user_id: str | None = None,
+        token_id: str | None = None,
+        con=None,
+    ) -> None:
+        sql = (
+            "INSERT INTO oauth_codes (hash, kind, client_id, user_id, token_id, data, "
+            "expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+        )
+        args = (
+            tokens._hash(raw),
+            kind,
+            client_id,
+            user_id,
+            token_id,
+            json.dumps(data),
+            _later(seconds),
+        )
         if con is not None:
             con.execute(sql, args)
             return
@@ -263,8 +316,9 @@ class Server:
     def row(self, kind: str, raw) -> dict | None:
         if not isinstance(raw, str) or not 16 <= len(raw) <= 128:
             return None
-        return self.st._one("SELECT * FROM oauth_codes WHERE hash=? AND kind=?",
-                            tokens._hash(raw), kind)
+        return self.st._one(
+            "SELECT * FROM oauth_codes WHERE hash=? AND kind=?", tokens._hash(raw), kind
+        )
 
     def take_request(self, rid) -> dict | None:
         """Spend a live consent request (once); its row, or None."""
@@ -272,37 +326,54 @@ class Server:
             return None
         with self.st.tx() as con:
             t = now()
-            if con.execute("UPDATE oauth_codes SET used_at=? WHERE hash=? AND kind='request' AND "
-                           "used_at IS NULL AND expires_at > ?",
-                           (t, tokens._hash(rid), t)).rowcount != 1:
+            if (
+                con.execute(
+                    "UPDATE oauth_codes SET used_at=? WHERE hash=? AND kind='request' AND "
+                    "used_at IS NULL AND expires_at > ?",
+                    (t, tokens._hash(rid), t),
+                ).rowcount
+                != 1
+            ):
                 return None
-            return dict(con.execute("SELECT * FROM oauth_codes WHERE hash=?",
-                                    (tokens._hash(rid),)).fetchone())
+            return dict(
+                con.execute(
+                    "SELECT * FROM oauth_codes WHERE hash=?", (tokens._hash(rid),)
+                ).fetchone()
+            )
 
     def reused(self, row: dict, ip: str = "-") -> None:
         """A spent code or refresh token came back: someone else may hold it. End that sign-in."""
         if row["token_id"]:
             tokens.revoke(self.st, token_id=row["token_id"], by="oauth", via="oauth")
-        tokens.audit(self.st.root, "oauth.reuse", row["user_id"] or "-", "oauth",
-                     client=row["client_id"], token=row["token_id"], kind=row["kind"], ip=ip)
+        tokens.audit(
+            self.st.root,
+            "oauth.reuse",
+            row["user_id"] or "-",
+            "oauth",
+            client=row["client_id"],
+            token=row["token_id"],
+            kind=row["kind"],
+            ip=ip,
+        )
 
-    def spend(self, kind: str, raw: str, client_id: str, name: str = "",
-              ip: str = "-") -> tuple[dict, dict]:
+    def spend(
+        self, kind: str, raw: str, client_id: str, name: str = "", ip: str = "-"
+    ) -> tuple[dict, dict]:
         """Spend a code or refresh token (checked by the caller) once, atomically, for new
         tokens: (its row, the token answer). A sign-in lasts at most token_ttl_days from its
         first code, however often it refreshes. Raises _Refused."""
         h, again = tokens._hash(raw), None
         with self.st.tx() as con:
-            row = con.execute("SELECT * FROM oauth_codes WHERE hash=? AND kind=?",
-                              (h, kind)).fetchone()
+            row = con.execute(
+                "SELECT * FROM oauth_codes WHERE hash=? AND kind=?", (h, kind)
+            ).fetchone()
             if row is None or row["client_id"] != client_id or row["expires_at"] <= now():
                 raise _Refused(f"The {kind} is unknown or expired.")
             row = dict(row)
             if row["used_at"]:
                 again = row
             else:
-                u = con.execute("SELECT status FROM users WHERE id=?",
-                                (row["user_id"],)).fetchone()
+                u = con.execute("SELECT status FROM users WHERE id=?", (row["user_id"],)).fetchone()
                 k = con.execute("SELECT value FROM settings WHERE key='kill'").fetchone()
                 if u is None or u["status"] != "active" or (k is not None and k[0] == "1"):
                     raise _Refused("Access is off for this account.")
@@ -315,35 +386,66 @@ class Server:
                 tid = row["token_id"] if kind == "refresh" else f"t-{str(ULID()).lower()}"
                 if kind == "code":
                     label = re.sub(r"[^A-Za-z0-9_.-]+", "-", name).strip("-.")[:30] or "app"
-                    con.execute("INSERT INTO tokens (id, hash, user_id, label, created_at, "
-                                "created_by, expires_at, resource) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                                (tid, tokens._hash(access), row["user_id"], f"oauth-{label}",
-                                 now(), row["user_id"], _later(ACCESS_S), resource))
-                elif con.execute("UPDATE tokens SET hash=?, expires_at=? WHERE id=? AND "
-                                 "revoked_at IS NULL", (tokens._hash(access), _later(ACCESS_S),
-                                                        tid)).rowcount != 1:
+                    con.execute(
+                        "INSERT INTO tokens (id, hash, user_id, label, created_at, "
+                        "created_by, expires_at, resource) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        (
+                            tid,
+                            tokens._hash(access),
+                            row["user_id"],
+                            f"oauth-{label}",
+                            now(),
+                            row["user_id"],
+                            _later(ACCESS_S),
+                            resource,
+                        ),
+                    )
+                elif (
+                    con.execute(
+                        "UPDATE tokens SET hash=?, expires_at=? WHERE id=? AND revoked_at IS NULL",
+                        (tokens._hash(access), _later(ACCESS_S), tid),
+                    ).rowcount
+                    != 1
+                ):
                     raise _Refused("This sign-in was revoked.")
-                self.put("refresh", refresh, client_id, {"resource": resource, "since": since},
-                         REFRESH_DAYS * 86400, user_id=row["user_id"], token_id=tid, con=con)
-                con.execute("UPDATE oauth_codes SET used_at=?, token_id=? WHERE hash=?",
-                            (now(), tid, h))
+                self.put(
+                    "refresh",
+                    refresh,
+                    client_id,
+                    {"resource": resource, "since": since},
+                    REFRESH_DAYS * 86400,
+                    user_id=row["user_id"],
+                    token_id=tid,
+                    con=con,
+                )
+                con.execute(
+                    "UPDATE oauth_codes SET used_at=?, token_id=? WHERE hash=?", (now(), tid, h)
+                )
                 row["token_id"] = tid
         if again is not None:
             self.reused(again, ip)
             raise _Refused(f"The {kind} was used already.")
-        return row, {"access_token": access, "token_type": "Bearer", "expires_in": ACCESS_S,
-                     "refresh_token": refresh}
+        return row, {
+            "access_token": access,
+            "token_type": "Bearer",
+            "expires_in": ACCESS_S,
+            "refresh_token": refresh,
+        }
 
 
 # ---- the endpoints -------------------------------------------------------------------------------
 
+
 def _cors(endpoint) -> CORSMiddleware:
     """For browser-based apps (MCP Inspector): any origin, never cookies. Only the metadata,
     /token, /revoke and /register: they act on what the app sends, not on a session."""
-    return CORSMiddleware(request_response(endpoint), allow_origins=["*"],
-                          allow_methods=["GET", "POST"],
-                          allow_headers=["Content-Type", "Authorization"],
-                          allow_credentials=False)
+    return CORSMiddleware(
+        request_response(endpoint),
+        allow_origins=["*"],
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", "Authorization"],
+        allow_credentials=False,
+    )
 
 
 def _issuer(request: Request) -> str:
@@ -363,7 +465,9 @@ def routes(root: Path, cfg) -> list:
     def as_metadata(request: Request) -> Response:
         iss = _issuer(request)
         m = OAuthMetadata(
-            issuer=iss, authorization_endpoint=iss + "/authorize", token_endpoint=iss + "/token",
+            issuer=iss,
+            authorization_endpoint=iss + "/authorize",
+            token_endpoint=iss + "/token",
             revocation_endpoint=iss + "/revoke",
             registration_endpoint=iss + "/register" if cfg.oauth_dcr else None,
             response_types_supported=["code"],
@@ -372,13 +476,17 @@ def routes(root: Path, cfg) -> list:
             token_endpoint_auth_methods_supported=["none"],
             revocation_endpoint_auth_methods_supported=["none"],
             client_id_metadata_document_supported=True,
-            authorization_response_iss_parameter_supported=True)
+            authorization_response_iss_parameter_supported=True,
+        )
         return JSONResponse(m.model_dump(mode="json", exclude_none=True))
 
     def resource_metadata(request: Request) -> Response:
         iss = _issuer(request)
-        m = ProtectedResourceMetadata(resource=iss + MCP_PATH, authorization_servers=[iss],
-                                      resource_name="Keepfold team server")
+        m = ProtectedResourceMetadata(
+            resource=iss + MCP_PATH,
+            authorization_servers=[iss],
+            resource_name="Keepfold team server",
+        )
         return JSONResponse(m.model_dump(mode="json", exclude_none=True))
 
     slots: list = []  # the fetch limiter, made in the app's own event loop on first use
@@ -389,17 +497,22 @@ def routes(root: Path, cfg) -> list:
         q, iss, ip = request.query_params, _issuer(request), _ip(request)
         cid, to = q.get("client_id", ""), q.get("redirect_uri", "")
         if not fetches.allow(ip):  # unsigned callers make the server work (and maybe fetch)
-            return _err("temporarily_unavailable", "Too many sign-ins from here. Wait a little.",
-                        429)
+            return _err(
+                "temporarily_unavailable", "Too many sign-ins from here. Wait a little.", 429
+            )
         if not cid.isascii():  # a look-alike client id on the consent view
             return _err("invalid_request", "client_id must be plain ASCII.")
         if cid.startswith("https://") and cfg.zero_egress:
-            return _err("invalid_request", "This team server makes no outside connections "
-                        "(zero_egress), so it cannot check this app. Use a team token.")
+            return _err(
+                "invalid_request",
+                "This team server makes no outside connections "
+                "(zero_egress), so it cannot check this app. Use a team token.",
+            )
         if not slots:
             slots.append(anyio.CapacityLimiter(FETCH_SLOTS))
-        c = await anyio.to_thread.run_sync(srv.client, cid,
-                                           limiter=slots[0]) if cid else None  # may fetch
+        c = (
+            await anyio.to_thread.run_sync(srv.client, cid, limiter=slots[0]) if cid else None
+        )  # may fetch
         if c is None:
             fail(srv.st.root, "client", ip, cid[:64])
             return _err("invalid_request", "This AI app is unknown or cannot be checked.")
@@ -410,7 +523,8 @@ def routes(root: Path, cfg) -> list:
         if q.get("response_type") != "code":
             return _err("unsupported_response_type", "Only response_type=code.")
         if q.get("code_challenge_method") != "S256" or not PKCE_RE.match(
-                q.get("code_challenge", "")):
+            q.get("code_challenge", "")
+        ):
             return _err("invalid_request", "PKCE with code_challenge_method=S256 is required.")
         if state is not None and len(state) > 1024:
             return _err("invalid_request", "state is too long.")
@@ -418,10 +532,21 @@ def routes(root: Path, cfg) -> list:
         if resource is None:
             return _err("invalid_target", "This server serves only its own /mcp.")
         rid = secrets.token_urlsafe(32)
-        srv.put("request", rid, cid, {"client_name": c["client_name"], "site": c.get("site"),
-                                      "redirect_uri": to,
-                                      "code_challenge": q["code_challenge"], "state": state,
-                                      "resource": resource, "iss": iss}, REQUEST_S)
+        srv.put(
+            "request",
+            rid,
+            cid,
+            {
+                "client_name": c["client_name"],
+                "site": c.get("site"),
+                "redirect_uri": to,
+                "code_challenge": q["code_challenge"],
+                "state": state,
+                "resource": resource,
+                "iss": iss,
+            },
+            REQUEST_S,
+        )
         return RedirectResponse(f"/oauth/consent?id={rid}", 302)
 
     def pending(request: Request) -> Response:
@@ -433,9 +558,14 @@ def routes(root: Path, cfg) -> list:
         # the name is the app's own claim; the site that serves its document is not (spec: show it)
         name = f"{d['client_name']} ({d['site']})" if d.get("site") else d["client_name"]
         local = urlsplit(d["redirect_uri"]).hostname in LOOPBACK
-        return JSONResponse({"client": name, "to": shown(d["redirect_uri"]),
-                             "warning": LOCAL_WARNING if local else "",
-                             "csrf": request.state.csrf})
+        return JSONResponse(
+            {
+                "client": name,
+                "to": shown(d["redirect_uri"]),
+                "warning": LOCAL_WARNING if local else "",
+                "csrf": request.state.csrf,
+            }
+        )
 
     async def approve(request: Request) -> Response:
         p, _ = web_auth.require(request)
@@ -445,16 +575,29 @@ def routes(root: Path, cfg) -> list:
             return JSONResponse({"error": "gone"}, 404)
         d = json.loads(row["data"])
         if b.get("allow") is not True:
-            tokens.audit(srv.st.root, "oauth.deny", p.user_id, "web", client=row["client_id"],
-                         ip=_ip(request))
-            return JSONResponse({"redirect": with_query(
-                d["redirect_uri"], error="access_denied", state=d["state"], iss=d["iss"])})
+            tokens.audit(
+                srv.st.root,
+                "oauth.deny",
+                p.user_id,
+                "web",
+                client=row["client_id"],
+                ip=_ip(request),
+            )
+            return JSONResponse(
+                {
+                    "redirect": with_query(
+                        d["redirect_uri"], error="access_denied", state=d["state"], iss=d["iss"]
+                    )
+                }
+            )
         code = secrets.token_urlsafe(32)
         srv.put("code", code, row["client_id"], d, CODE_S, user_id=p.user_id)
-        tokens.audit(srv.st.root, "oauth.approve", p.user_id, "web", client=row["client_id"],
-                     ip=_ip(request))
-        return JSONResponse({"redirect": with_query(d["redirect_uri"], code=code,
-                                                    state=d["state"], iss=d["iss"])})
+        tokens.audit(
+            srv.st.root, "oauth.approve", p.user_id, "web", client=row["client_id"], ip=_ip(request)
+        )
+        return JSONResponse(
+            {"redirect": with_query(d["redirect_uri"], code=code, state=d["state"], iss=d["iss"])}
+        )
 
     async def token(request: Request) -> Response:
         f, ip = await _form(request), _ip(request)
@@ -490,8 +633,15 @@ def routes(root: Path, cfg) -> list:
             row, out = srv.spend(kind, raw, cid, d.get("client_name", ""), ip)
         except _Refused as e:
             return _err("invalid_grant", str(e))
-        tokens.audit(srv.st.root, "oauth.grant" if kind == "code" else "oauth.refresh",
-                     row["user_id"], "oauth", client=cid, token=row["token_id"], ip=ip)
+        tokens.audit(
+            srv.st.root,
+            "oauth.grant" if kind == "code" else "oauth.refresh",
+            row["user_id"],
+            "oauth",
+            client=cid,
+            token=row["token_id"],
+            ip=ip,
+        )
         return JSONResponse(out)
 
     async def revoke(request: Request) -> Response:
@@ -502,9 +652,12 @@ def routes(root: Path, cfg) -> list:
         if (row := srv.row("refresh", raw)) is not None and row["client_id"] == cid:
             tid = row["token_id"]
         elif isinstance(raw, str) and tokens.TOKEN_RE.match(raw):
-            hit = srv.st._one("SELECT t.id FROM tokens t JOIN oauth_codes c ON c.token_id = t.id "
-                              "AND c.kind = 'refresh' AND c.client_id = ? WHERE t.hash = ? LIMIT 1",
-                              cid, tokens._hash(raw))
+            hit = srv.st._one(
+                "SELECT t.id FROM tokens t JOIN oauth_codes c ON c.token_id = t.id "
+                "AND c.kind = 'refresh' AND c.client_id = ? WHERE t.hash = ? LIMIT 1",
+                cid,
+                tokens._hash(raw),
+            )
             tid = hit["id"] if hit else None
         if tid:
             user = srv.st._one("SELECT user_id FROM tokens WHERE id=?", tid)["user_id"]
@@ -532,7 +685,8 @@ def routes(root: Path, cfg) -> list:
         Route("/oauth/consent", web_auth._page, methods=["GET"]),
         Route("/oauth/pending", pending, methods=["GET"]),
         Route("/oauth/approve", approve, methods=["POST"]),
-        *([Route("/register", _cors(register), methods=post)] if cfg.oauth_dcr else [])]
+        *([Route("/register", _cors(register), methods=post)] if cfg.oauth_dcr else []),
+    ]
 
 
 def purge(root: Path) -> None:
@@ -541,10 +695,14 @@ def purge(root: Path) -> None:
     day = (datetime.now(UTC) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
     with Store(root).tx() as con:
         con.execute("DELETE FROM oauth_codes WHERE expires_at <= ?", (now(),))
-        con.execute("DELETE FROM oauth_clients WHERE created_at <= ? AND id NOT IN "
-                    "(SELECT client_id FROM oauth_codes)", (day,))
+        con.execute(
+            "DELETE FROM oauth_clients WHERE created_at <= ? AND id NOT IN "
+            "(SELECT client_id FROM oauth_codes)",
+            (day,),
+        )
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
     from keepfold_business.server import Job
+
     return routes(Path(root), cfg), [Job("oauth.purge", lambda: purge(Path(root)), every=600)]

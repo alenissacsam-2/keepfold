@@ -52,9 +52,13 @@ def _note(root: Path, folder: str, id: str, fields: dict, body: str = "x\n") -> 
 
 
 def _grade(root: Path, concept: str, verdict: str, at: datetime) -> None:
-    EventLog(Vault(root)).append(session="cli", kind="grade", source="external", now=at,
-                                 fields={"object": f"concept:{concept}", "verdict": verdict,
-                                         "item_type": "recall"})
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="grade",
+        source="external",
+        now=at,
+        fields={"object": f"concept:{concept}", "verdict": verdict, "item_type": "recall"},
+    )
 
 
 @pytest.fixture
@@ -66,10 +70,24 @@ def root(tmp_path):
     cat = (r / "catalog.yaml").read_bytes().decode()
     (r / "catalog.yaml").write_bytes((cat.rstrip("\n") + "\n" + SYS).encode())
     _note(r, "domains", "sys", {"id": "sys", "title": "Systems", "kind": "domain"})
-    _note(r, "areas", "sys.os", {"id": "sys.os", "title": "Operating systems", "kind": "area",
-                                 "domain": "sys", "parent": "[[sys]]"})
-    _note(r, "concepts", "paging", {"id": "paging", "title": "Paging", "domain": "sys",
-                                    "parent": "[[sys.os]]"})
+    _note(
+        r,
+        "areas",
+        "sys.os",
+        {
+            "id": "sys.os",
+            "title": "Operating systems",
+            "kind": "area",
+            "domain": "sys",
+            "parent": "[[sys]]",
+        },
+    )
+    _note(
+        r,
+        "concepts",
+        "paging",
+        {"id": "paging", "title": "Paging", "domain": "sys", "parent": "[[sys.os]]"},
+    )
     _grade(r, "paging", "wrong", NOW - timedelta(days=2))
     _grade(r, "two-pointers", "wrong", NOW - timedelta(days=3))
     _grade(r, "arrays-basics", "wrong", NOW - timedelta(days=3, hours=1))
@@ -202,16 +220,29 @@ def test_a_grade_shows_in_today_and_puts_its_subject_first(root):
     before = hc.get()
     # sys was graded last (two days ago); a plan item with no subject comes after both
     assert [(g["subject"] or {}).get("id") for g in before["next_up"]] == [
-        "domain:sys", "domain:dsa", None]
+        "domain:sys",
+        "domain:dsa",
+        None,
+    ]
     _grade(root, "two-pointers", "correct", NOW)
     d = hc.delta(before["v"])
     today = d["sections"]["feed"]["today"]
     quiz = [i for i in today if i["kind"] == "quiz"]
     assert [(i["id"], i["title"], i["detail"], i["code"]) for i in quiz] == [
-        ("two-pointers", "Two pointers", "", {"id": "quiz", "right": 1, "of": 1, "partial": 0})]
+        ("two-pointers", "Two pointers", "", {"id": "quiz", "right": 1, "of": 1, "partial": 0})
+    ]
     assert quiz[0]["subject"]["id"] == "domain:dsa" and quiz[0]["ts"].endswith("Z")
-    assert set(quiz[0]) == {"ts", "day", "timed", "kind", "subject", "title", "detail", "id",
-                            "code"}
+    assert set(quiz[0]) == {
+        "ts",
+        "day",
+        "timed",
+        "kind",
+        "subject",
+        "title",
+        "detail",
+        "id",
+        "code",
+    }
     assert d["sections"]["next_up"][0]["subject"]["id"] == "domain:dsa"
     assert all(len(g["items"]) <= home.NEXT_ITEMS for g in d["sections"]["next_up"])
     week = d["sections"]["feed"]["week"]
@@ -223,11 +254,18 @@ def test_a_grade_shows_in_today_and_puts_its_subject_first(root):
 
 def test_a_page_edit_does_not_put_its_subject_first(root):
     # an AI app saving or editing a page is not study: sys (graded last) stays first
-    EventLog(Vault(root)).append(session="cli", kind="change", source="external", now=NOW,
-                                 fields={"payload": {"note": "edited",
-                                                     "change": {"id": "two-pointers"}}})
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="change",
+        source="external",
+        now=NOW,
+        fields={"payload": {"note": "edited", "change": {"id": "two-pointers"}}},
+    )
     assert [(g["subject"] or {}).get("id") for g in _cache(root).get()["next_up"]] == [
-        "domain:sys", "domain:dsa", None]
+        "domain:sys",
+        "domain:dsa",
+        None,
+    ]
 
 
 def test_a_claim_page_edit_reaches_the_kept_you_section(root):
@@ -236,7 +274,8 @@ def test_a_claim_page_edit_reaches_the_kept_you_section(root):
     assert live["preferences"] == 0
     # no frontmatter: no note parses from it, but its claims still count
     (root / "me/preferences.md").write_text(
-        "# Preferences\n\n## Food\n- Tea over coffee ^c-aaaaa\n", encoding="utf-8")
+        "# Preferences\n\n## Food\n- Tea over coffee ^c-aaaaa\n", encoding="utf-8"
+    )
     after = {p["page"]: p.get("live") for p in hc.get()["you"]["know"]["pages"]}
     assert after["preferences"] == 1
 
@@ -260,20 +299,36 @@ def test_private_notes_and_concepts_stay_out_unless_unlocked(root):
 
 def test_auto_imported_chats_show_on_their_import_day_private_ones_unlocked(root):
     old = "2026-03-02"  # chats from months ago, imported today
-    for pid, title, extra in (("old-chat", "An old chat", {}),  # as chat_import writes them
-                              ("secret-chat", "A private chat", {"private": True})):
+    for pid, title, extra in (
+        ("old-chat", "An old chat", {}),  # as chat_import writes them
+        ("secret-chat", "A private chat", {"private": True}),
+    ):
         _note(root, "resources", pid, {"title": title, "kind": "resource", "date": old, **extra})
     log = EventLog(Vault(root))
     for pid in ("old-chat", "secret-chat", "old-chat"):  # a changed transcript: saved again
-        log.append(session="import", kind="log", source="imported", now=NOW,
-                   fields={"payload": {"kind": "chat_saved", "source": "claude-code",
-                                       "chat_id": pid, "title": pid, "pages": [pid],
-                                       "auto": True, "hash": "h"}})
+        log.append(
+            session="import",
+            kind="log",
+            source="imported",
+            now=NOW,
+            fields={
+                "payload": {
+                    "kind": "chat_saved",
+                    "source": "claude-code",
+                    "chat_id": pid,
+                    "title": pid,
+                    "pages": [pid],
+                    "auto": True,
+                    "hash": "h",
+                }
+            },
+        )
     hc = _cache(root)
     today = hc.get()["feed"]["today"]
     assert [(i["id"], i["kind"]) for i in today if i["id"] == "old-chat"] == [("old-chat", "chat")]
     assert "secret-chat" not in json.dumps(hc.get()) and "A private chat" not in json.dumps(
-        hc.get()["feed"])
+        hc.get()["feed"]
+    )
     assert "secret-chat" in {i["id"] for i in hc.get(private=True)["feed"]["today"]}
 
 
@@ -286,9 +341,10 @@ def test_sharp_line_rounds_to_days_weeks_or_months_and_needs_three_concepts():
     one = home._keep([1.0, 1.2, 0.9])
     assert (one["unit"], one["v"]) == ("days", 1)
     assert home._keep([10.0, 12.2, 40.0]) == {"n": 3, "days": 12.2, "unit": "days", "v": 12}
-    assert [(home._keep(x)["unit"], home._keep(x)["v"]) for x in (
-        [20.0, 30.0, 400.0], [60.0, 62.0, 90.0], [63.0, 90.0, 120.0])] == [
-        ("weeks", 4), ("weeks", 9), ("months", 3)]
+    assert [
+        (home._keep(x)["unit"], home._keep(x)["v"])
+        for x in ([20.0, 30.0, 400.0], [60.0, 62.0, 90.0], [63.0, 90.0, 120.0])
+    ] == [("weeks", 4), ("weeks", 9), ("months", 3)]
 
 
 HASHING = """          - id: "hashing"
@@ -303,8 +359,19 @@ def _add_hashing(root: Path, verdict: str, at: datetime, **fields) -> None:
     cat = (root / "catalog.yaml").read_bytes().decode()
     cut = cat.index('          - id: "secret-diary"')
     (root / "catalog.yaml").write_bytes((cat[:cut] + HASHING + cat[cut:]).encode())
-    _note(root, "concepts", "hashing", {"id": "hashing", "title": "Hashing", "domain": "dsa",
-                                        "parent": "[[dsa.arrays]]", **fields}, "# Hashing\n")
+    _note(
+        root,
+        "concepts",
+        "hashing",
+        {
+            "id": "hashing",
+            "title": "Hashing",
+            "domain": "dsa",
+            "parent": "[[dsa.arrays]]",
+            **fields,
+        },
+        "# Hashing\n",
+    )
     _grade(root, "hashing", verdict, at)
 
 
@@ -312,16 +379,19 @@ def test_each_subject_gets_its_median_stability_private_left_out(root):
     """The median FSRS stability over a subject's concepts; under 3 shows no number. The
     private concept in dsa never counts, so dsa needs a third public concept."""
     from keepfold import planner
+
     _grade(root, "secret-diary", "correct", NOW - timedelta(days=3))
     keep = {g["subject"]["id"]: g["keep"] for g in _cache(root).get()["next_up"] if g["subject"]}
     assert keep["domain:dsa"] == {"n": 2, "days": None, "unit": "few", "v": 0}
     assert keep["domain:sys"]["n"] == 1 and keep["domain:sys"]["days"] is None
     _add_hashing(root, "correct", NOW - timedelta(days=4))
     states, _ = planner.current_states(Vault(root), local_day(NOW))
-    want = statistics.median(states[c].stability
-                             for c in ("arrays-basics", "two-pointers", "hashing"))
-    g = next(g for g in _cache(root).get()["next_up"]
-             if (g["subject"] or {}).get("id") == "domain:dsa")
+    want = statistics.median(
+        states[c].stability for c in ("arrays-basics", "two-pointers", "hashing")
+    )
+    g = next(
+        g for g in _cache(root).get()["next_up"] if (g["subject"] or {}).get("id") == "domain:dsa"
+    )
     assert g["keep"]["n"] == 3 and g["keep"]["days"] == round(want, 1)
     assert g["keep"]["unit"] in ("under_day", "days", "weeks", "months")
     assert "secret-diary" not in json.dumps(g)
@@ -333,14 +403,19 @@ def test_each_subject_gets_its_median_stability_private_left_out(root):
 def _cold_vault(root: Path) -> None:
     """hashing graded wrong long before the others (the most overdue), with a summary holding
     a link, an image and HTML; the private concept graded wrong too."""
-    _add_hashing(root, "wrong", NOW - timedelta(days=10), summary=(
-        'Keys to slots via [[two-pointers|a hash]] ![x](http://e.test/x.png) <b>fast</b>'))
+    _add_hashing(
+        root,
+        "wrong",
+        NOW - timedelta(days=10),
+        summary=("Keys to slots via [[two-pointers|a hash]] ![x](http://e.test/x.png) <b>fast</b>"),
+    )
     _grade(root, "secret-diary", "wrong", NOW - timedelta(days=12))
 
 
 def test_the_check_offers_three_due_concepts_most_overdue_first_never_private(root):
     from keepfold import planner
     from keepfold.catalog import Catalog
+
     _cold_vault(root)
     now = datetime.now(UTC)
     items = home.cold_check(Vault(root), now)
@@ -372,6 +447,7 @@ def test_no_due_concept_hides_the_check(tmp_path):
 
 def test_an_answer_records_one_grade_through_keepfold_grade(root):
     from keepfold import planner
+
     _cold_vault(root)
     v = Vault(root)
     log = EventLog(v)
@@ -381,18 +457,30 @@ def test_an_answer_records_one_grade_through_keepfold_grade(root):
     srv, app = _serve(root)
     try:
         assert call(app, "GET", "/api/home/check", token=False)[0] == 401
-        assert call(app, "POST", "/api/home/check/answer", {"id": "hashing", "answer": "knew"},
-                    token=False)[0] == 401
+        assert (
+            call(
+                app,
+                "POST",
+                "/api/home/check/answer",
+                {"id": "hashing", "answer": "knew"},
+                token=False,
+            )[0]
+            == 401
+        )
         code, got, _, _ = call(app, "GET", "/api/home/check")
         assert code == 200 and [i["id"] for i in got["items"]][0] == "hashing"
         for bad in ("nope", "secret-diary", "dsa", None):  # unknown, private, not a concept
-            assert call(app, "POST", "/api/home/check/answer",
-                        {"id": bad, "answer": "knew"})[0] == 404, bad
-        assert call(app, "POST", "/api/home/check/answer",
-                    {"id": "hashing", "answer": "maybe"})[0] == 400
+            assert (
+                call(app, "POST", "/api/home/check/answer", {"id": bad, "answer": "knew"})[0] == 404
+            ), bad
+        assert (
+            call(app, "POST", "/api/home/check/answer", {"id": "hashing", "answer": "maybe"})[0]
+            == 400
+        )
         assert {e["id"] for e in log.iter_events()} == before  # refusals write nothing
-        code, out, _, _ = call(app, "POST", "/api/home/check/answer",
-                               {"id": "hashing", "answer": "shaky"})
+        code, out, _, _ = call(
+            app, "POST", "/api/home/check/answer", {"id": "hashing", "answer": "shaky"}
+        )
         assert code == 200 and out == {"recorded": True}
     finally:
         srv.shutdown()
@@ -402,7 +490,11 @@ def test_an_answer_records_one_grade_through_keepfold_grade(root):
     assert len(grades) == 1 and {e["kind"] for e in new} <= {"grade", "open", "close"}
     g = grades[0]
     assert (g["object"], g["verdict"], g["confidence"], g["item_type"]) == (
-        "concept:hashing", "correct", 2, "recall")
+        "concept:hashing",
+        "correct",
+        2,
+        "recall",
+    )
     assert g["learner_answer"] == "Shaky" and g["source"] == "tutor"
     assert g["grader"] == {"client": "keepfold-app", "model": "self"}
     assert {"id", "ts", "day", "predicted_p"} <= set(g)
@@ -410,16 +502,19 @@ def test_an_answer_records_one_grade_through_keepfold_grade(root):
     assert now.attempts == was.attempts + 1 and now.last_seen == day
 
 
-@pytest.mark.parametrize(("answer", "verdict", "confidence"), [
-    ("forgot", "wrong", None), ("knew", "correct", 4)])
+@pytest.mark.parametrize(
+    ("answer", "verdict", "confidence"), [("forgot", "wrong", None), ("knew", "correct", 4)]
+)
 def test_forgot_and_knew_it_map_to_their_verdicts(root, answer, verdict, confidence):
     _cold_vault(root)
     log = EventLog(Vault(root))
     before = {e["id"] for e in log.iter_events()}
     srv, app = _serve(root)
     try:
-        assert call(app, "POST", "/api/home/check/answer",
-                    {"id": "hashing", "answer": answer})[0] == 200
+        assert (
+            call(app, "POST", "/api/home/check/answer", {"id": "hashing", "answer": answer})[0]
+            == 200
+        )
     finally:
         srv.shutdown()
         srv.server_close()
@@ -435,12 +530,14 @@ def test_the_routes_need_the_key_and_private_needs_the_switch(root, monkeypatch)
     10-minute expiry (the server's own clock) or a restart: a page still asking for them gets
     the public home whole and `relock`."""
     from keepfold.app import hello, server
+
     _grade(root, "secret-diary", "correct", datetime.now(UTC))
     srv, app = _serve(root)
 
     def secret(path):
         js = call(app, "GET", path)[1]
         return any(i["id"] == "secret-diary" for i in js["feed"]["today"]), js
+
     try:
         for path in ("/api/home", "/api/home/version", "/api/home/delta?since=x"):
             assert call(app, "GET", path, token=False)[0] == 401, path
@@ -456,10 +553,13 @@ def test_the_routes_need_the_key_and_private_needs_the_switch(root, monkeypatch)
         assert call(app, "GET", "/api/home/delta?since=nope")[1]["full"] is True
         shown, locked = secret("/api/home?private=1")
         assert not shown and "secret-diary" not in json.dumps(locked) and locked["relock"] is True
-        monkeypatch.setattr(hello, "verify", lambda: (False, "Cancelled; private items stay "
-                                                             "hidden."))
+        monkeypatch.setattr(
+            hello, "verify", lambda: (False, "Cancelled; private items stay hidden.")
+        )
         assert call(app, "POST", "/api/home/unlock", {})[1] == {
-            "unlocked": False, "message": "Cancelled; private items stay hidden."}
+            "unlocked": False,
+            "message": "Cancelled; private items stay hidden.",
+        }
         assert not secret("/api/home?private=1")[0]
         monkeypatch.setattr(hello, "verify", lambda: (True, None))
         assert call(app, "POST", "/api/home/unlock", {})[1] == {"unlocked": True, "message": None}
@@ -491,8 +591,10 @@ def test_the_routes_need_the_key_and_private_needs_the_switch(root, monkeypatch)
 
 # ---- speed ----
 
-WORDS = ("array list python pointer graph tree heap stack queue sort search cache memory "
-         "thread lock index query model vector learn note topic chat recall review").split()
+WORDS = (
+    "array list python pointer graph tree heap stack queue sort search cache memory "
+    "thread lock index query model vector learn note topic chat recall review"
+).split()
 
 
 def _big(root: Path, n: int = 5000) -> None:
@@ -504,8 +606,7 @@ def _big(root: Path, n: int = 5000) -> None:
     def put(folder, kind, id, fields, body):
         p = _note(root, folder, id, fields, body)
         st = os.stat(p)
-        files[f"{folder}/{id}.md"] = [st.st_mtime_ns, st.st_size, kind, id, fields,
-                                      body]
+        files[f"{folder}/{id}.md"] = [st.st_mtime_ns, st.st_size, kind, id, fields, body]
         ids.append(id)
 
     def words(k):
@@ -520,34 +621,62 @@ def _big(root: Path, n: int = 5000) -> None:
         cat += [f'  - id: "d-{d}"', f'    title: "Domain {d}"', "    areas:"]
         for a in range(4):
             aid = f"d-{d}.a-{a}"
-            put("areas", "area", aid, {"title": f"Area {aid}", "kind": "area",
-                                       "domain": f"d-{d}"}, "x\n")
+            put(
+                "areas",
+                "area",
+                aid,
+                {"title": f"Area {aid}", "kind": "area", "domain": f"d-{d}"},
+                "x\n",
+            )
             cat += [f'      - id: "{aid}"', f'        title: "Area {aid}"', "        concepts:"]
             for c in range(10):
                 cid = f"c-{d}-{a}-{c}"
                 concepts.append(cid)
-                put("concepts", "concept", cid, {"title": f"Concept {cid}", "domain": f"d-{d}",
-                                                 "parent": f"[[{aid}]]"}, words(30) + "\n")
+                put(
+                    "concepts",
+                    "concept",
+                    cid,
+                    {"title": f"Concept {cid}", "domain": f"d-{d}", "parent": f"[[{aid}]]"},
+                    words(30) + "\n",
+                )
                 cat += [f'          - id: "{cid}"', f'            title: "Concept {cid}"']
     (root / "catalog.yaml").write_bytes(("\n".join(cat) + "\n").encode())
     for h in range(40):
         put("notes", "note", f"hub-{h}", {"title": f"Hub {h}", "tags": ["topic"]}, "x\n")
     for i in range(460):
-        put("notes", "note", f"note-{i}", {"title": f"Note {i}", "related": [
-            f"[[hub-{rng.randrange(40)}]]"]}, words(rng.randint(30, 200)) + "\n")
+        put(
+            "notes",
+            "note",
+            f"note-{i}",
+            {"title": f"Note {i}", "related": [f"[[hub-{rng.randrange(40)}]]"]},
+            words(rng.randint(30, 200)) + "\n",
+        )
     for i in range(280):
-        put("problems", "problem", f"prob-{i}", {"title": f"Problem {i}", "concepts": [
-            f"[[{rng.choice(concepts)}]]"]}, words(40) + "\n")
+        put(
+            "problems",
+            "problem",
+            f"prob-{i}",
+            {"title": f"Problem {i}", "concepts": [f"[[{rng.choice(concepts)}]]"]},
+            words(40) + "\n",
+        )
     for i in range(60):
         day = (NOW.date() - timedelta(days=i)).isoformat()
         put("journal", "journal", day, {"title": day}, f"- 10:00 {words(8)}\n")
     for i in range(n - len(ids)):
         rel = [f"[[hub-{rng.randrange(40)}]]"] if rng.random() < 0.6 else []
-        put("resources", "resource", f"res-{i}", {"title": words(5), "summary": words(15),
-                                                  "tags": [f"t{rng.randrange(40)}"],
-                                                  "related": rel}, words(rng.randint(40, 400)))
-    (root / SNAPSHOT).write_bytes(json.dumps({"schema": SNAPSHOT_SCHEMA,
-                                              "files": files}).encode())
+        put(
+            "resources",
+            "resource",
+            f"res-{i}",
+            {
+                "title": words(5),
+                "summary": words(15),
+                "tags": [f"t{rng.randrange(40)}"],
+                "related": rel,
+            },
+            words(rng.randint(40, 400)),
+        )
+    (root / SNAPSHOT).write_bytes(json.dumps({"schema": SNAPSHOT_SCHEMA, "files": files}).encode())
     rng_np = np.random.default_rng(0)
     cents = rng_np.normal(size=(40, 384))
     vecs = cents[[hash(i) % 40 for i in ids]] + 0.5 * rng_np.normal(size=(len(ids), 384))
@@ -556,15 +685,27 @@ def _big(root: Path, n: int = 5000) -> None:
     lines = []
     for i in range(3000):
         t = NOW - timedelta(days=60) + timedelta(minutes=29 * i)
-        lines.append(json.dumps({
-            "id": f"01E{i:023d}", "key": f"k{i}", "ts": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "day": t.date().isoformat(), "session": "import", "kind": "grade",
-            "source": "imported", "object": f"concept:{concepts[i % len(concepts)]}",
-            "item_type": "recall", "verdict": ("correct", "partial", "wrong")[i % 3],
-            "schema": 1}))
+        lines.append(
+            json.dumps(
+                {
+                    "id": f"01E{i:023d}",
+                    "key": f"k{i}",
+                    "ts": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "day": t.date().isoformat(),
+                    "session": "import",
+                    "kind": "grade",
+                    "source": "imported",
+                    "object": f"concept:{concepts[i % len(concepts)]}",
+                    "item_type": "recall",
+                    "verdict": ("correct", "partial", "wrong")[i % 3],
+                    "schema": 1,
+                }
+            )
+        )
     (root / "events" / "2026" / "10").mkdir(parents=True)
     (root / "events" / "2026" / "10" / "import.jsonl").write_bytes(
-        ("\n".join(lines) + "\n").encode())
+        ("\n".join(lines) + "\n").encode()
+    )
 
 
 @pytest.mark.slow
@@ -584,16 +725,23 @@ def test_the_home_stays_quick_on_5k_notes(tmp_path, capsys):
     adds = []
     v = first["v"]
     for k in range(2):  # the first pays one-time costs (a new file's virus scan, warm-ups)
-        _note(root, "notes", f"new-{k}", {"title": f"New {k}", "related": ["[[hub-0]]"]},
-              "See [[hub-0]].\n")
+        _note(
+            root,
+            "notes",
+            f"new-{k}",
+            {"title": f"New {k}", "related": ["[[hub-0]]"]},
+            "See [[hub-0]].\n",
+        )
         t = time.perf_counter()
         d = hc.delta(v)
         adds.append((time.perf_counter() - t) * 1000)
         assert d["brain"]["added"] == [f"new-{k}"] and d["brain"]["removed"] == []
         v = d["v"]
     with capsys.disabled():
-        print(f"\nhome on {len(first['pages'])} pages: version {version_ms:.1f} ms (median of "
-              f"21), delta after one added note {adds[0]:.0f} ms, then {adds[1]:.0f} ms")
+        print(
+            f"\nhome on {len(first['pages'])} pages: version {version_ms:.1f} ms (median of "
+            f"21), delta after one added note {adds[0]:.0f} ms, then {adds[1]:.0f} ms"
+        )
     # the brief's bound for version() is 10 ms; listing ~5k files with their stats costs about
     # 15 ms on Windows by itself, so this guards against a regression rather than the target
     assert version_ms < 50
@@ -615,23 +763,44 @@ def _ago(*days: int) -> list[str]:
 def _sites(root: Path, *rows: dict) -> None:
     """Site rows written into a synthetic browsing store, as `store.put_pages` saves them."""
     with closing(store.connect(Vault(root))) as con, con:
-        con.executemany("INSERT OR REPLACE INTO site_pages VALUES "
-                        f"({', '.join('?' * 15)})", [(
-                            r["site"], r.get("hidden", 0), r.get("category", "programming"),
-                            r["visits"], r.get("secs", 60), _ts(r["days"][0]),
-                            _ts(r["days"][-1]), json.dumps(r["days"]),
-                            json.dumps(r.get("titles", [f"A page on {r['site']}"])),
-                            json.dumps(r.get("searches", [])), json.dumps(r.get("led", [])),
-                            json.dumps(r.get("hubs", [])), json.dumps(r.get("related", [])),
-                            r.get("description", ""), None) for r in rows])  # prof: none
+        con.executemany(
+            f"INSERT OR REPLACE INTO site_pages VALUES ({', '.join('?' * 15)})",
+            [
+                (
+                    r["site"],
+                    r.get("hidden", 0),
+                    r.get("category", "programming"),
+                    r["visits"],
+                    r.get("secs", 60),
+                    _ts(r["days"][0]),
+                    _ts(r["days"][-1]),
+                    json.dumps(r["days"]),
+                    json.dumps(r.get("titles", [f"A page on {r['site']}"])),
+                    json.dumps(r.get("searches", [])),
+                    json.dumps(r.get("led", [])),
+                    json.dumps(r.get("hubs", [])),
+                    json.dumps(r.get("related", [])),
+                    r.get("description", ""),
+                    None,
+                )
+                for r in rows
+            ],
+        )  # prof: none
 
 
 def _stem_sites(n: int = 12) -> list[dict]:
     cats = ("programming", "learning", "news", "video")
-    return [{"site": f"s{k:02d}.example", "visits": max(1, 50 - 3 * k), "days": _ago(90 - k, 5 + k),
-             "category": cats[k % 4], "hubs": [[f"hub-{k % 3}", 4]] if k < 9 else [],
-             "related": [f"s{(k + 1) % n:02d}.example"] if k % 2 == 0 else []}
-            for k in range(n)]
+    return [
+        {
+            "site": f"s{k:02d}.example",
+            "visits": max(1, 50 - 3 * k),
+            "days": _ago(90 - k, 5 + k),
+            "category": cats[k % 4],
+            "hubs": [[f"hub-{k % 3}", 4]] if k < 9 else [],
+            "related": [f"s{(k + 1) % n:02d}.example"] if k % 2 == 0 else [],
+        }
+        for k in range(n)
+    ]
 
 
 def _fibres(brain: dict) -> list[tuple[str, str]]:
@@ -650,8 +819,8 @@ def test_the_stem_draws_each_site_below_the_lobes_with_a_few_links(brain_vault):
     brain = hc.get()["brain"]
     stem, ids = brain["stem"], brain["nodes"]["ids"]
     assert stem["first"] == len(plain_brain["nodes"]["ids"]) and stem["total"] == 12
-    assert ids[:stem["first"]] == plain_brain["nodes"]["ids"]
-    assert sorted(ids[stem["first"]:]) == [f"site:s{k:02d}.example" for k in range(12)]
+    assert ids[: stem["first"]] == plain_brain["nodes"]["ids"]
+    assert sorted(ids[stem["first"] :]) == [f"site:s{k:02d}.example" for k in range(12)]
     old, new = _xyz(plain_brain), _xyz(brain)
     assert all(new[i] == xyz for i, xyz in old.items())  # the lobes' layout never moves
     assert brain["lobes"] == plain_brain["lobes"]
@@ -664,6 +833,7 @@ def test_the_stem_draws_each_site_below_the_lobes_with_a_few_links(brain_vault):
         a_, ab = np.array(a), np.array(b) - np.array(a)
         s = float(np.clip(np.dot(np.array(p) - a_, ab) / ab.dot(ab), 0, 1))
         return float(np.linalg.norm(np.array(p) - a_ - s * ab)), s
+
     for k in range(12):  # in a column below the shell, inside the tube drawn round it
         p = new[f"site:s{k:02d}.example"]
         assert off_axis(p)[0] <= rad + 1e-6 and p[1] < shell_y - 0.05
@@ -673,8 +843,13 @@ def test_the_stem_draws_each_site_below_the_lobes_with_a_few_links(brain_vault):
     by_first = [s[0] for s in sorted(stem["sites"], key=lambda s: (s[3], s[0]))]
     ys = [new[f"site:{s}"][1] for s in by_first]
     assert ys[0] > ys[-1]
-    w = dict(zip(ids, np.frombuffer(base64.b64decode(brain["nodes"]["weight"]), "<f4").tolist(),
-                 strict=True))
+    w = dict(
+        zip(
+            ids,
+            np.frombuffer(base64.b64decode(brain["nodes"]["weight"]), "<f4").tolist(),
+            strict=True,
+        )
+    )
     assert w["site:s00.example"] > w["site:s11.example"] > 0  # size: visits
     assert set(stem["colors"]) == {"programming", "learning", "news", "video"}
     links = [p for p in _fibres(brain) if p[0].startswith("site:") or p[1].startswith("site:")]
@@ -693,12 +868,29 @@ def test_the_stem_draws_each_site_below_the_lobes_with_a_few_links(brain_vault):
 
 def test_private_sites_stay_out_unless_unlocked(brain_vault):
     r = brain_vault
-    _sites(r, *_stem_sites(),
-           {"site": "secret.example", "hidden": 1, "category": "adult", "visits": 99,
-            "days": _ago(3, 1), "titles": ["Secret title"], "related": ["s00.example"],
-            "hubs": [["hub-0", 9]]},
-           {"site": "s00.example", "hidden": 1, "category": "adult", "visits": 7,
-            "days": _ago(2), "titles": ["Hidden side title"], "searches": [["hidden term", 2]]})
+    _sites(
+        r,
+        *_stem_sites(),
+        {
+            "site": "secret.example",
+            "hidden": 1,
+            "category": "adult",
+            "visits": 99,
+            "days": _ago(3, 1),
+            "titles": ["Secret title"],
+            "related": ["s00.example"],
+            "hubs": [["hub-0", 9]],
+        },
+        {
+            "site": "s00.example",
+            "hidden": 1,
+            "category": "adult",
+            "visits": 7,
+            "days": _ago(2),
+            "titles": ["Hidden side title"],
+            "searches": [["hidden term", 2]],
+        },
+    )
     hc = _cache(r)
     locked = hc.get()
     text = json.dumps(locked)
@@ -732,8 +924,16 @@ def test_a_new_site_arrives_in_a_delta_and_nothing_moves(brain_vault):
     hc = _cache(r)
     before = hc.get()
     v0 = hc.version()
-    _sites(r, {"site": "fresh.example", "visits": 2, "days": _ago(0), "category": "news",
-               "hubs": [["hub-1", 2]]})
+    _sites(
+        r,
+        {
+            "site": "fresh.example",
+            "visits": 2,
+            "days": _ago(0),
+            "category": "news",
+            "hubs": [["hub-1", 2]],
+        },
+    )
     assert hc.version() != v0  # the store's stamp is part of the home's version
     d = hc.delta(before["v"])
     assert d["full"] is False and d["brain"]["added"] == ["site:fresh.example"]
@@ -754,12 +954,18 @@ def test_the_home_stays_quick_with_5k_sites_in_the_stem(tmp_path, capsys):
     _big(root)
     rng = random.Random(1)
     cats = ("programming", "learning", "news", "video", "shopping", "social", "other")
-    rows = [{"site": f"site{k:04d}.example", "visits": max(1, int(2000 / (k + 1))),
-             "days": _ago(*{rng.randrange(400) for _ in range(rng.randint(1, 20))}),
-             "category": rng.choice(cats), "titles": WORDS[:5],
-             "hubs": [[f"hub-{rng.randrange(40)}", 3]] if rng.random() < 0.5 else [],
-             "related": [f"site{rng.randrange(5000):04d}.example" for _ in range(3)]}
-            for k in range(5000)]
+    rows = [
+        {
+            "site": f"site{k:04d}.example",
+            "visits": max(1, int(2000 / (k + 1))),
+            "days": _ago(*{rng.randrange(400) for _ in range(rng.randint(1, 20))}),
+            "category": rng.choice(cats),
+            "titles": WORDS[:5],
+            "hubs": [[f"hub-{rng.randrange(40)}", 3]] if rng.random() < 0.5 else [],
+            "related": [f"site{rng.randrange(5000):04d}.example" for _ in range(3)],
+        }
+        for k in range(5000)
+    ]
     _sites(root, *rows)
     hc = _cache(root)
     first = hc.get()
@@ -774,9 +980,15 @@ def test_the_home_stays_quick_with_5k_sites_in_the_stem(tmp_path, capsys):
     version_ms = statistics.median(times) * 1000
     took, v = [], first["v"]
     for k in range(3):  # one more visit to a site, twice, then a new site
-        new = ({**rows[100 + k], "visits": rows[100 + k]["visits"] + 1,
-                "days": sorted({*rows[100 + k]["days"], _ago(0)[0]})} if k < 2 else
-               {"site": "brand-new.example", "visits": 1, "days": _ago(0)})
+        new = (
+            {
+                **rows[100 + k],
+                "visits": rows[100 + k]["visits"] + 1,
+                "days": sorted({*rows[100 + k]["days"], _ago(0)[0]}),
+            }
+            if k < 2
+            else {"site": "brand-new.example", "visits": 1, "days": _ago(0)}
+        )
         _sites(root, new)
         t = time.perf_counter()
         d = hc.delta(v)
@@ -787,29 +999,39 @@ def test_the_home_stays_quick_with_5k_sites_in_the_stem(tmp_path, capsys):
     assert d["brain"]["added"] == ["site:brand-new.example"]
     assert len(d["brain"]["removed"]) == (stem["shown"] == 2500)
     with capsys.disabled():
-        print(f"\nhome with {stem['shown']} of {stem['total']} sites on {len(first['pages'])} "
-              f"pages: brain blob {blob_kb:.0f} KB, version {version_ms:.1f} ms (median of 21), "
-              f"delta after one new visit {took[0]:.0f} ms, then {took[1]:.0f} ms, after a new "
-              f"site {took[2]:.0f} ms")
+        print(
+            f"\nhome with {stem['shown']} of {stem['total']} sites on {len(first['pages'])} "
+            f"pages: brain blob {blob_kb:.0f} KB, version {version_ms:.1f} ms (median of 21), "
+            f"delta after one new visit {took[0]:.0f} ms, then {took[1]:.0f} ms, after a new "
+            f"site {took[2]:.0f} ms"
+        )
     assert version_ms < 50
     # ~370 ms alone; the full suite's load pushed it past 500 twice. A full recompute takes seconds
     assert max(took) < 1000
 
 
-def test_the_site_route_needs_the_key_and_hides_private_sites_while_locked(brain_vault,
-                                                                             monkeypatch):
+def test_the_site_route_needs_the_key_and_hides_private_sites_while_locked(
+    brain_vault, monkeypatch
+):
     from keepfold.app import hello
+
     r = brain_vault
-    _sites(r, *_stem_sites(3), {"site": "secret.example", "hidden": 1, "category": "adult",
-                                "visits": 9, "days": _ago(1)})
+    _sites(
+        r,
+        *_stem_sites(3),
+        {"site": "secret.example", "hidden": 1, "category": "adult", "visits": 9, "days": _ago(1)},
+    )
     srv, app = _serve(r)
     try:
         assert call(app, "GET", "/api/home/site?site=s00.example", token=False)[0] == 401
         code, js, _, _ = call(app, "GET", "/api/home/site?site=s00.example")
         assert code == 200 and js["site"] == "s00.example" and js["private"] is False
-        for path in ("/api/home/site?site=secret.example",
-                     "/api/home/site?site=secret.example&private=1",
-                     "/api/home/site?site=nowhere.example", "/api/home/site"):
+        for path in (
+            "/api/home/site?site=secret.example",
+            "/api/home/site?site=secret.example&private=1",
+            "/api/home/site?site=nowhere.example",
+            "/api/home/site",
+        ):
             assert call(app, "GET", path)[:2] == (404, {"error": "not found"}), path
         monkeypatch.setattr(hello, "verify", lambda: (True, None))
         call(app, "POST", "/api/home/unlock", {})

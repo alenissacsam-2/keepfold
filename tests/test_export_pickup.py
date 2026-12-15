@@ -56,6 +56,7 @@ def test_only_new_recent_known_zips_are_offered_without_reading_them(dl, monkeyp
         if mode == "r":
             raise AssertionError("a member was read before the click")
         return real_open(self, name, mode, *a, **k)
+
     monkeypatch.setattr(zipfile.ZipFile, "open", refuse_read)
     monkeypatch.setattr(zipfile.ZipFile, "read", refuse_read)
     make(dl, "old.zip", CLAUDE, age_days=40)
@@ -83,6 +84,7 @@ def test_only_new_recent_known_zips_are_offered_without_reading_them(dl, monkeyp
 
 def test_off_when_the_chat_import_setting_is_off(dl, monkeypatch):
     from keepfold import chat_import
+
     make(dl, "c.zip", CLAUDE)
     monkeypatch.setattr(chat_import, "enabled", lambda: False)
     assert exports.offer() == {"found": None, "remind": False}
@@ -92,6 +94,7 @@ def test_off_when_the_chat_import_setting_is_off(dl, monkeypatch):
 
 def test_the_reminder_needs_claude_desktop_and_no_recent_claude_import(dl, monkeypatch):
     from keepfold import chats
+
     assert exports.offer()["remind"] is False
     monkeypatch.setattr(targets.ClaudeDesktop, "connected", lambda self: True)
     exports.forget()
@@ -115,9 +118,11 @@ def test_the_reminder_needs_claude_desktop_and_no_recent_claude_import(dl, monke
 
 # ---- the routes ----------------------------------------------------------------------------
 
+
 @pytest.fixture
 def app(root_committed, dl, monkeypatch):
     from test_app import _serve
+
     monkeypatch.setattr(server, "PORT", 0)
     (root_committed / ".keepfold").mkdir(exist_ok=True)
     srv, a = _serve(root_committed)
@@ -131,6 +136,7 @@ ROUTES = ("/api/import/pickup/add", "/api/import/pickup/dismiss", "/api/import/p
 
 def test_routes_need_the_token_and_origin(app):
     from test_app import call
+
     assert call(app, "GET", "/api/import/pickup", token=False)[0] == 401
     for path in ROUTES:
         assert call(app, "POST", path, {}, token=False)[0] == 401, path
@@ -142,6 +148,7 @@ def test_add_starts_the_import_with_the_found_source(app, dl):
     from test_app import call, wait_job
 
     from keepfold import chats
+
     data = {"conversations.json": (EXPORTS / "chatgpt_conversations.json").read_text("utf-8")}
     p = make(dl, "gpt.zip", CHATGPT, data=data)
     code, got, _, _ = call(app, "GET", "/api/import/pickup")
@@ -157,6 +164,7 @@ def test_add_starts_the_import_with_the_found_source(app, dl):
 
 def test_not_this_one_and_later_over_http(app, dl, monkeypatch):
     from test_app import call
+
     p = make(dl, "c.zip", CLAUDE)
     assert call(app, "POST", "/api/import/pickup/dismiss", {"path": str(p)})[0] == 200
     monkeypatch.setattr(targets.ClaudeDesktop, "connected", lambda self: True)
@@ -166,17 +174,21 @@ def test_not_this_one_and_later_over_http(app, dl, monkeypatch):
     assert call(app, "GET", "/api/import/pickup")[1]["remind"] is False
 
 
-@pytest.mark.parametrize("line, want", [
-    ('XDG_DOWNLOAD_DIR="$HOME/Загрузки"', "HOME/Загрузки"),
-    ('XDG_DOWNLOAD_DIR="/data/dl"', "/data/dl"),
-    ('XDG_DOWNLOAD_DIR="Загрузки"', None),  # neither form the spec allows: ~/Downloads
-    ("# no line", None),
-])
+@pytest.mark.parametrize(
+    "line, want",
+    [
+        ('XDG_DOWNLOAD_DIR="$HOME/Загрузки"', "HOME/Загрузки"),
+        ('XDG_DOWNLOAD_DIR="/data/dl"', "/data/dl"),
+        ('XDG_DOWNLOAD_DIR="Загрузки"', None),  # neither form the spec allows: ~/Downloads
+        ("# no line", None),
+    ],
+)
 def test_linux_downloads_follows_user_dirs(tmp_path, monkeypatch, line, want):
     home = tmp_path / "home"
     (home / ".config").mkdir(parents=True)
-    (home / ".config" / "user-dirs.dirs").write_text(f"# written by xdg-user-dirs-update\n{line}\n",
-                                                    encoding="utf-8")
+    (home / ".config" / "user-dirs.dirs").write_text(
+        f"# written by xdg-user-dirs-update\n{line}\n", encoding="utf-8"
+    )
     monkeypatch.delenv("KEEPFOLD_DOWNLOADS_DIR", raising=False)
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     monkeypatch.setattr(exports.sys, "platform", "linux")

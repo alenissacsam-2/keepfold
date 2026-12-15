@@ -32,8 +32,11 @@ TOOL = "redis"
 ADAPTER_VERSION = "1"
 _BLANK = object()  # a blank JSONL line
 _TYPES = ("semantic", "episodic", "message")
-_SCOPE = (("user", ("user_id", "ownerId", "owner_id")), ("session", ("session_id", "sessionId")),
-          ("namespace", ("namespace", "namespaceId")))
+_SCOPE = (
+    ("user", ("user_id", "ownerId", "owner_id")),
+    ("session", ("session_id", "sessionId")),
+    ("namespace", ("namespace", "namespaceId")),
+)
 
 
 def _no_constant(name: str) -> Any:
@@ -75,10 +78,16 @@ def _memory(m: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:
     if m.get("pinned") is True:
         tags.append("pinned-in-source")
     rec: dict[str, Any] = {
-        "kind": "claim", "source_tool": TOOL, "text": m.get("text"), "scope": _scope(m),
-        "source_id": _sid(_g(m, "id", "memoryId", "memory_id")), "tags": tags, "origin": "ai",
+        "kind": "claim",
+        "source_tool": TOOL,
+        "text": m.get("text"),
+        "scope": _scope(m),
+        "source_id": _sid(_g(m, "id", "memoryId", "memory_id")),
+        "tags": tags,
+        "origin": "ai",
         "kind_hint": "episode" if mtype == "episodic" else "other",
-        "status": "live" if mtype in ("semantic", "episodic") else "held"}
+        "status": "live" if mtype in ("semantic", "episodic") else "held",
+    }
     extra: dict[str, Any] = {}
     if mtype not in _TYPES:
         extra["memory_type"] = raw if isinstance(raw, str | int | float | bool) else ""
@@ -89,8 +98,10 @@ def _memory(m: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:
         rec["source_time"], rec["time_source"] = created, "created"
     if memrec._time(m.get("event_date")) is not None:
         rec["valid_from"], rec["time_source"] = m["event_date"], "world"
-    for k, keys in (("updated_at", ("updated_at", "updatedAt")), ("last_accessed",
-                                                                   ("last_accessed",))):
+    for k, keys in (
+        ("updated_at", ("updated_at", "updatedAt")),
+        ("last_accessed", ("last_accessed",)),
+    ):
         v = _g(m, *keys)
         if isinstance(v, str | int | float) and not isinstance(v, bool):
             extra[k] = v
@@ -98,7 +109,7 @@ def _memory(m: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:
         extra["extracted_from"] = ",".join(src)
     for field, prefix in (("metadata", "meta"), ("attributes", "attr")):
         d = m.get(field)
-        for k, v in (d.items() if isinstance(d, dict) else ()):
+        for k, v in d.items() if isinstance(d, dict) else ():
             name = k.strip() if isinstance(k, str) else ""
             if name.lower() in memrec.FORBIDDEN:
                 rep.forbidden[name.lower()] += 1
@@ -110,11 +121,22 @@ def _memory(m: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:
 
 
 def _chat(d: dict[str, Any]) -> dict[str, Any]:
-    turns = [{"role": m.get("role"), "text": m.get("content"),
-              **({"time": m["created_at"]} if m.get("created_at") is not None else {})}
-             for m in d["messages"] if isinstance(m, dict)]
-    rec: dict[str, Any] = {"kind": "chat", "source_tool": TOOL, "scope": _scope(d),
-                           "source_id": _sid(_g(d, "session_id", "sessionId")), "turns": turns}
+    turns = [
+        {
+            "role": m.get("role"),
+            "text": m.get("content"),
+            **({"time": m["created_at"]} if m.get("created_at") is not None else {}),
+        }
+        for m in d["messages"]
+        if isinstance(m, dict)
+    ]
+    rec: dict[str, Any] = {
+        "kind": "chat",
+        "source_tool": TOOL,
+        "scope": _scope(d),
+        "source_id": _sid(_g(d, "session_id", "sessionId")),
+        "turns": turns,
+    }
     if memrec._time(d.get("created_at")) is not None:
         rec["source_time"], rec["time_source"] = d["created_at"], "created"
     return rec
@@ -125,14 +147,17 @@ def _doc(d: Any, pos: int, rep: memrec.Report, *, top: bool = True) -> list[tupl
     if not isinstance(d, dict):
         return [(pos, "not an object")]
     if top and isinstance(d.get("sessions"), list) and not isinstance(d.get("messages"), list):
-        return [u for s in d["sessions"] for u in _doc(s, pos, rep, top=False)] \
-            or [(pos, "unknown shape")]
+        return [u for s in d["sessions"] for u in _doc(s, pos, rep, top=False)] or [
+            (pos, "unknown shape")
+        ]
     out: list[tuple[int, Any]] = []
     if isinstance(d.get("messages"), list):
         out.append((pos, _chat(d)))
     if isinstance(d.get("memories"), list):
-        out += [(pos, _memory(m, rep) if isinstance(m, dict) else "not an object")
-                for m in d["memories"]]
+        out += [
+            (pos, _memory(m, rep) if isinstance(m, dict) else "not an object")
+            for m in d["memories"]
+        ]
     if out:
         _count_forbidden(d, rep)
         return out
@@ -151,7 +176,7 @@ def _scan(path: str | Path, rep: memrec.Report) -> list[tuple[int, Any]]:
     data = p.read_bytes().removeprefix(b"\xef\xbb\xbf")
     try:
         obj: Any = _decode(data)
-    except (ValueError, RecursionError):  # includes UnicodeDecodeError: not one JSON value
+    except ValueError, RecursionError:  # includes UnicodeDecodeError: not one JSON value
         return _scan_lines(data, rep)
     if isinstance(obj, list):
         return [u for i, d in enumerate(obj, 1) for u in _doc(d, i, rep)]
@@ -174,7 +199,7 @@ def _scan_lines(data: bytes, rep: memrec.Report) -> list[tuple[int, Any]]:
                 out.extend(_doc(_decode(raw), n, rep))
             except UnicodeDecodeError:
                 out.append((n, "not utf-8"))
-            except (ValueError, RecursionError):
+            except ValueError, RecursionError:
                 out.append((n, "bad json"))
     return out
 
@@ -197,5 +222,6 @@ def manifest(path: str | Path) -> dict[str, Any]:
     counts: dict[str, int] = {"claim": 0, "chat": 0}
     for rec in _from_items(_scan(path, rep), rep):
         counts[rec.kind] = counts.get(rec.kind, 0) + 1
-    return memrec.Manifest(source_tool=TOOL, adapter_version=ADAPTER_VERSION,
-                           counts=counts).to_dict()
+    return memrec.Manifest(
+        source_tool=TOOL, adapter_version=ADAPTER_VERSION, counts=counts
+    ).to_dict()

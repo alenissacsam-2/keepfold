@@ -27,8 +27,11 @@ def w(tmp_path):
 
 
 def tree(root: Path) -> dict[str, bytes]:
-    return {p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(root.rglob("*"))
-            if p.is_file() and p.name != "lock"}
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in sorted(root.rglob("*"))
+        if p.is_file() and p.name != "lock"
+    }
 
 
 def made(w, tmp_path, name="bk") -> Path:
@@ -50,6 +53,7 @@ def test_restore_onto_empty_root_roundtrip(w, tmp_path):
     got, want = tree(out), tree(bk)
     want.pop(rootbackup.MANIFEST)
     got.pop(rootbackup.MANIFEST, None)
+
     def no_audit(t):
         return {k: v for k, v in t.items() if not k.startswith("server/audit/")}
 
@@ -151,8 +155,11 @@ def test_restore_refuses_a_broken_audit_chain(w, tmp_path):
 
 
 def raw_hits(root: Path, text: str) -> list[str]:
-    return [p.relative_to(root).as_posix() for p in root.rglob("*")
-            if p.is_file() and text.encode() in p.read_bytes()]
+    return [
+        p.relative_to(root).as_posix()
+        for p in root.rglob("*")
+        if p.is_file() and text.encode() in p.read_bytes()
+    ]
 
 
 @pytest.mark.parametrize("live", [True, False])
@@ -175,6 +182,7 @@ def test_restore_reapplies_redaction_ledger(w, tmp_path, live):
 
 def test_restore_refuses_a_forget_it_cannot_apply(w, tmp_path, monkeypatch):
     from keepfold import tombstone
+
     bk = made(w, tmp_path)
     assert w.run("forget", PID, "--yes").exit_code == 0
     monkeypatch.setattr(tombstone, "keys", lambda: ())  # this device lost the forget key
@@ -221,7 +229,6 @@ def test_restore_records_restore_create_with_counts(w, tmp_path):
     assert audit.verify(out)["ok"]
 
 
-
 def test_a_failed_restore_record_is_reported_never_not_restored(w, tmp_path, monkeypatch):
     bk = made(w, tmp_path)
     out = tmp_path / "back"
@@ -235,7 +242,9 @@ def test_a_failed_restore_record_is_reported_never_not_restored(w, tmp_path, mon
     assert r.exit_code == 0 and "Not restored" not in r.output, r.output
     assert "restore.create audit record was not" in r.output and (out / "team.yaml").is_file()
 
+
 # ---- the status page ----------------------------------------------------------------------
+
 
 @pytest.fixture
 def web(team_root, team_cfg, https_app, tmp_path):

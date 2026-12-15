@@ -55,7 +55,7 @@ def normalize(fp: str) -> str:
 def show(h: str) -> str:
     """`AB:CD:…`, as the admin's Settings page shows it."""
     h = h.upper()
-    return ":".join(h[i:i + 2] for i in range(0, 64, 2))
+    return ":".join(h[i : i + 2] for i in range(0, 64, 2))
 
 
 def sha(der: bytes) -> str:
@@ -81,8 +81,9 @@ def chain(host: str, port: int, timeout: float = 5.0) -> list[bytes]:
         with s, ctx.wrap_socket(s, server_hostname=host) as t:
             return list(t.get_unverified_chain() or [t.getpeercert(binary_form=True)])
     except OSError as e:
-        raise JoinError(f"Cannot reach {host}:{port} over TLS 1.3 ({type(e).__name__}); check the "
-                        "address.") from None
+        raise JoinError(
+            f"Cannot reach {host}:{port} over TLS 1.3 ({type(e).__name__}); check the address."
+        ) from None
 
 
 def _private(path: Path, text: str) -> str | None:
@@ -95,16 +96,25 @@ def _private(path: Path, text: str) -> str | None:
         os.chmod(path, 0o600)
         return None
     from keepfold import doctor
+
     try:
         me = doctor._my_sid()
         if not me:
             return f"Could not tell who owns {path.name}; its permissions are the default."
         icacls = doctor._system32("icacls.exe")
-        for args in (["/grant:r", *(f"*{s}:F" for s in (me, doctor._SYSTEM, doctor._ADMINS))],
-                     ["/inheritance:r"]):
-            r = subprocess.run([icacls, str(path), *args, "/Q"], capture_output=True, text=True,
-                               errors="replace", timeout=60, stdin=subprocess.DEVNULL,
-                               creationflags=doctor.NO_WINDOW)
+        for args in (
+            ["/grant:r", *(f"*{s}:F" for s in (me, doctor._SYSTEM, doctor._ADMINS))],
+            ["/inheritance:r"],
+        ):
+            r = subprocess.run(
+                [icacls, str(path), *args, "/Q"],
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=60,
+                stdin=subprocess.DEVNULL,
+                creationflags=doctor.NO_WINDOW,
+            )
             if r.returncode:
                 return f"Could not make {path.name} owner-only: {(r.stdout + r.stderr).strip()}"
     except (OSError, subprocess.SubprocessError) as e:
@@ -116,8 +126,13 @@ def _sha_file(p: Path) -> str | None:
     return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
 
 
-def connect(url: str, code: str, apps: list[str] | None = None, fingerprint: str | None = None,
-            ask: Callable[[str], bool] | None = None) -> dict:
+def connect(
+    url: str,
+    code: str,
+    apps: list[str] | None = None,
+    fingerprint: str | None = None,
+    ask: Callable[[str], bool] | None = None,
+) -> dict:
     """Join the team at `url` with the join `code`. `fingerprint`: the CA fingerprint the person
     typed; else `ask(shown fingerprint) -> bool` must say yes; with neither, nothing is trusted.
     `apps`: AI app ids to point at the team (default: every one installed). Returns {url,
@@ -131,16 +146,20 @@ def connect(url: str, code: str, apps: list[str] | None = None, fingerprint: str
         raise JoinError("The team address starts with https://.")
     code = str(code).strip()
     if not CODE_RE.fullmatch(code):
-        raise JoinError("That is not a join code: it starts with kft_ (the team page shows it once "
-                        "when a token is created).")
+        raise JoinError(
+            "That is not a join code: it starts with kft_ (the team page shows it once "
+            "when a token is created)."
+        )
     base = f"https://{u.netloc}"
     ders = chain(u.hostname, u.port or 443)
     if fingerprint is not None:
         want = normalize(fingerprint)
         pick = next((d for d in ders if sha(d) == want), None)
         if pick is None:
-            raise JoinError(f"The server's fingerprint is {show(sha(ders[-1]))}, not the one you "
-                            "gave. Nothing was changed; ask the team admin which one is right.")
+            raise JoinError(
+                f"The server's fingerprint is {show(sha(ders[-1]))}, not the one you "
+                "gave. Nothing was changed; ask the team admin which one is right."
+            )
     elif ask is not None:
         pick = ders[-1]  # the CA when the server sends one, else its own certificate
         if not ask(show(sha(pick))):
@@ -151,15 +170,24 @@ def connect(url: str, code: str, apps: list[str] | None = None, fingerprint: str
     try:
         status, _ = hook.post(base, code, ca, f"{hook.HOOK_PATH}?client=claude-code", "{}", 8.0)
     except (OSError, http.client.HTTPException) as e:
-        raise JoinError("The server did not answer the token check "
-                        f"({type(e).__name__}).") from None
+        raise JoinError(
+            f"The server did not answer the token check ({type(e).__name__})."
+        ) from None
     if status in (401, 403):
         raise JoinError("The server did not accept that join code (revoked, expired or mistyped).")
     if status != 200:
         raise JoinError(f"The server answered {status} to the token check.")
 
-    warnings = [w for w in [_private(_file(TEAM_FILE), json.dumps(
-        {"url": base, "token": code, "ca": ca}, indent=2) + "\n")] if w]
+    warnings = [
+        w
+        for w in [
+            _private(
+                _file(TEAM_FILE),
+                json.dumps({"url": base, "token": code, "ca": ca}, indent=2) + "\n",
+            )
+        ]
+        if w
+    ]
     override = targets.Override(clients.mcp_command(), ["business", "bridge"], "business hook")
     chosen = [t for t in targets.targets() if apps is None or t.id in apps]
     files = {f: _sha_file(f) for t in chosen for f in targets._app_files(t)}
@@ -167,34 +195,55 @@ def connect(url: str, code: str, apps: list[str] | None = None, fingerprint: str
     rows = targets.apply_all({t.id: True for t in chosen}, override)
     try:  # a second join keeps the first one's backups: they hold the personal setup
         old = {r["file"]: r for r in json.loads(_file(RECORD_FILE).read_text("utf-8"))["files"]}
-    except (OSError, ValueError, KeyError, TypeError):
+    except OSError, ValueError, KeyError, TypeError:
         old = {}
     for t in chosen:
         for f in targets._app_files(t):
             if (now := _sha_file(f)) != files[f] and now is not None:
-                old[str(f)] = {**old.get(str(f), {"app": t.id, "file": str(f), "backup": str(
-                    targets.first_backup_since(f, start) or "") if files[f] is not None else ""}),
-                    "sha": now}
-    if w := _private(_file(RECORD_FILE), json.dumps({"url": base, "files": list(old.values())},
-                                                    indent=2)):
+                old[str(f)] = {
+                    **old.get(
+                        str(f),
+                        {
+                            "app": t.id,
+                            "file": str(f),
+                            "backup": str(targets.first_backup_since(f, start) or "")
+                            if files[f] is not None
+                            else "",
+                        },
+                    ),
+                    "sha": now,
+                }
+    if w := _private(
+        _file(RECORD_FILE), json.dumps({"url": base, "files": list(old.values())}, indent=2)
+    ):
         warnings.append(w)
-    return {"url": base, "fingerprint": show(sha(pick)), "rows": rows, "warnings": warnings,
-            "notes": _notes(chosen)}
+    return {
+        "url": base,
+        "fingerprint": show(sha(pick)),
+        "rows": rows,
+        "warnings": warnings,
+        "notes": _notes(chosen),
+    }
 
 
 def _notes(chosen: list) -> list[str]:
     """What the join output adds: the Claude Code plugin now serves the team (no entry or hook was
     written for it), and a personal vault already here stays on disk, untouched."""
     from keepfold import doctor, taint
+
     notes = []
     if any(t.id == "claude-code" for t in chosen) and doctor.plugin_enabled():
-        notes.append("Claude Code: its Keepfold plugin now serves the team, so no other Keepfold "
-                     "entry was written for it.")
+        notes.append(
+            "Claude Code: its Keepfold plugin now serves the team, so no other Keepfold "
+            "entry was written for it."
+        )
     v = taint.config().get("vault")
     if isinstance(v, str) and v and Path(v).expanduser().is_dir():
-        notes.append(f"Your AI apps now use your personal space on the team. Your local notes in "
-                     f"{v} stay on disk as they are; `keepfold business leave` points the apps "
-                     "back at them.")
+        notes.append(
+            f"Your AI apps now use your personal space on the team. Your local notes in "
+            f"{v} stay on disk as they are; `keepfold business leave` points the apps "
+            "back at them."
+        )
     return notes
 
 
@@ -207,7 +256,7 @@ def leave() -> dict:
     rec_path, team = _file(RECORD_FILE), _file(TEAM_FILE)
     try:
         rec = json.loads(rec_path.read_text("utf-8")) if rec_path.is_file() else None
-    except (OSError, ValueError):
+    except OSError, ValueError:
         rec = None
     rows, warnings, removed = [], [], set()
     for r in (rec or {}).get("files", []):
@@ -228,16 +277,22 @@ def leave() -> dict:
             elif app not in removed:  # changed since (or its backup is gone): only Keepfold's go
                 removed.add(app)
                 t = targets.by_id()[app]  # Claude Code's plugin is never uninstalled here
-                rows += [{"app": app, **x} for x in (
-                    t.remove_team() if hasattr(t, "remove_team") else t.remove())
-                    if x["change"] != "none"]
-                warnings.append(f"{f.name} changed since you joined, so Keepfold took its own "
-                                "entries out instead of restoring the old file.")
+                rows += [
+                    {"app": app, **x}
+                    for x in (t.remove_team() if hasattr(t, "remove_team") else t.remove())
+                    if x["change"] != "none"
+                ]
+                warnings.append(
+                    f"{f.name} changed since you joined, so Keepfold took its own "
+                    "entries out instead of restoring the old file."
+                )
         except (OSError, ValueError, KeyError) as e:
             warnings.append(f"{f}: {e}")
     if rec is None:
-        warnings.append("No record of the apps' changes was found, so they were not touched: "
-                        "connect them again in the app (Setup, Connect AI apps).")
+        warnings.append(
+            "No record of the apps' changes was found, so they were not touched: "
+            "connect them again in the app (Setup, Connect AI apps)."
+        )
     for p in (team, rec_path):
         try:
             p.unlink(missing_ok=True)
@@ -248,10 +303,13 @@ def leave() -> dict:
 
 def _say(res: dict) -> None:
     import typer
+
     for r in res.get("rows", []):
         name = Path(r["file"]).name if r.get("file") else ""
-        typer.echo(f"  {r.get('label') or r.get('app', '')}: {r.get('change')} {name} "
-                   f"{r.get('detail', '')}".rstrip())
+        typer.echo(
+            f"  {r.get('label') or r.get('app', '')}: {r.get('change')} {name} "
+            f"{r.get('detail', '')}".rstrip()
+        )
     for w in res.get("warnings", []):
         typer.echo(f"warning: {w}", err=True)
 
@@ -260,12 +318,18 @@ def cli_join(url: str, fingerprint: str | None) -> int:
     """The CLI's `join`: the code from stdin (a prompt without echo on a terminal, one line when
     piped), the fingerprint asked y/N unless `--fingerprint` gave it."""
     import typer
-    code = typer.prompt("Join code", hide_input=True) if sys.stdin.isatty() \
-        else sys.stdin.readline()
+
+    code = (
+        typer.prompt("Join code", hide_input=True) if sys.stdin.isatty() else sys.stdin.readline()
+    )
 
     def ask(fp: str) -> bool:
-        return typer.confirm(f"The server's fingerprint (SHA-256) is\n  {fp}\nDoes it match the "
-                             "one on your team admin's Settings page?", default=False)
+        return typer.confirm(
+            f"The server's fingerprint (SHA-256) is\n  {fp}\nDoes it match the "
+            "one on your team admin's Settings page?",
+            default=False,
+        )
+
     try:
         res = connect(url, code, None, fingerprint, ask)
     except JoinError as e:
@@ -280,6 +344,7 @@ def cli_join(url: str, fingerprint: str | None) -> int:
 
 def cli_leave() -> int:
     import typer
+
     res = leave()
     typer.echo("Left the team.")
     _say(res)

@@ -43,6 +43,7 @@ def scans(monkeypatch):
     def counted(self):
         seen.append(threading.current_thread().name)
         return real(self)
+
     monkeypatch.setattr(IndexStore, "_scan", counted)
     return seen
 
@@ -83,6 +84,7 @@ def test_an_outside_edit_shows_after_the_background_scan(vault, big):
     def seen():  # not just the row: `note` creates the file, then writes it, and the thread
         core._refresh_index()  # can stat it in between (an empty page, found by id alone)
         return [h["id"] for h in core.index.find("zebraword")] == ["outside"]
+
     assert until(seen)
     assert "outside" in core.index._notes
     path.write_text("---\ntitle: Outside\n---\n# Outside\n\nokapiword and more\n", encoding="utf-8")
@@ -143,8 +145,9 @@ def test_scan_outside_reads_only_what_differs(vault, big, monkeypatch):
     store.stop_scanner(join=True)
     read = []
     real = IndexStore._read
-    monkeypatch.setattr(IndexStore, "_read", lambda self, p, k, d: read.append(p.name) or real(
-        self, p, k, d))
+    monkeypatch.setattr(
+        IndexStore, "_read", lambda self, p, k, d: read.append(p.name) or real(self, p, k, d)
+    )
     note(vault.root, "notes/a.md", "title: A\n", "# A\n\nfirst")
     assert store.scan_outside() == 1 and read == ["a.md"]
     store.scan_outside()  # the new page's stat is racy: its hash is looked at again, no parse
@@ -166,6 +169,7 @@ def test_a_released_store_is_not_made_again_by_the_thread(vault, big, monkeypatc
             inside.set()
             go.wait(10)
         return real(self)
+
     monkeypatch.setattr(IndexStore, "_scan", slow)
     core = Keepfold(vault)
     core.index  # noqa: B018
@@ -209,6 +213,7 @@ def test_a_call_does_not_take_the_lock_while_the_thread_runs(vault, big):
         with store.lock:
             held.set()
             taken.wait(10)
+
     th = threading.Thread(target=hold, daemon=True)  # another thread, in the middle of a scan
     th.start()
     held.wait(5)

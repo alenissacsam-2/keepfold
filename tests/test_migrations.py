@@ -49,8 +49,11 @@ def step(id_):
 
 
 def format_events(root):
-    return [e["payload"] for e in EventLog(Vault(root)).iter_events("cli")
-            if e["kind"] == "change" and e.get("payload", {}).get("note") == "format"]
+    return [
+        e["payload"]
+        for e in EventLog(Vault(root)).iter_events("cli")
+        if e["kind"] == "change" and e.get("payload", {}).get("note") == "format"
+    ]
 
 
 def stamp(root) -> dict:
@@ -74,6 +77,7 @@ def migrated_ok(root) -> None:
 
 
 # ---- each step's done() ---------------------------------------------------------------------
+
 
 def test_gitignore_step(old):
     v = Vault(old)
@@ -121,8 +125,10 @@ def test_retire_dashboard_step(old):
     assert not step("0005-retire-dashboard").done(v)
     step("0005-retire-dashboard").run(v, print)
     assert step("0005-retire-dashboard").done(v)
-    assert [p.read_text(encoding="utf-8") for p in (old / ".keepfold" / "backups").glob(
-        "dashboard-*.html")] == ["<html>old</html>"]
+    assert [
+        p.read_text(encoding="utf-8")
+        for p in (old / ".keepfold" / "backups").glob("dashboard-*.html")
+    ] == ["<html>old</html>"]
 
 
 def test_baselines_step_and_the_guard_falls_back_on_its_event(old):
@@ -135,8 +141,10 @@ def test_baselines_step_and_the_guard_falls_back_on_its_event(old):
     evs = list(EventLog(v).iter_events())
     assert review.logged_baseline(evs) == lines
     step(migrations.BASELINE_STEP).run(v, print)  # idempotent: no second event
-    assert sum(e.get("payload", {}).get("note") == "guard_baseline"
-               for e in EventLog(v).iter_events()) == 1
+    assert (
+        sum(e.get("payload", {}).get("note") == "guard_baseline" for e in EventLog(v).iter_events())
+        == 1
+    )
     (old / review.GUARD_FILE).unlink()  # the file gone: the log's copy still guards
     ok = review.guard(v, evs)[0]
     assert ok is not None and all(set(lines[p]) <= ok[p] for p in lines)
@@ -146,8 +154,9 @@ def test_the_guard_fails_closed_after_step_0006(old):
     v = Vault(old)
     (old / review.GUARD_FILE).unlink()
     assert review.guard(v, [])[0] is None  # not migrated: no baseline, nothing withheld
-    (old / vault_format.STAMP).write_text(json.dumps(
-        {"format": 1, "applied": [{"id": migrations.BASELINE_STEP}]}), encoding="utf-8")
+    (old / vault_format.STAMP).write_text(
+        json.dumps({"format": 1, "applied": [{"id": migrations.BASELINE_STEP}]}), encoding="utf-8"
+    )
     assert review.guard(v, [])[0] == {p: set() for p in review.GUARDED}
 
 
@@ -164,6 +173,7 @@ def test_git_fsync_step(old):
 
 
 # ---- the engine -------------------------------------------------------------------------------
+
 
 @pytest.mark.parametrize("tag", ["v0.6.1", "v0.7.0"])
 def test_old_zips_migrate_and_replay_the_same(tag, tmp_path, monkeypatch):
@@ -196,12 +206,22 @@ def test_a_failed_step_is_recorded_by_class_and_retried(old, monkeypatch):
         raise ValueError("C:/Users/someone/private path")
 
     real = migrations.STEPS
-    monkeypatch.setattr(migrations, "STEPS", tuple(
-        migrations.Step(s.id, s.title, lambda v: False, boom) if s.id == "0005-retire-dashboard"
-        else s for s in real))
+    monkeypatch.setattr(
+        migrations,
+        "STEPS",
+        tuple(
+            migrations.Step(s.id, s.title, lambda v: False, boom)
+            if s.id == "0005-retire-dashboard"
+            else s
+            for s in real
+        ),
+    )
     st = migrations.ensure(Vault(old))
-    assert st.status == "current" and st.pending == ("0005-retire-dashboard", "0006-baselines",
-                                                     "0007-git-fsync")
+    assert st.status == "current" and st.pending == (
+        "0005-retire-dashboard",
+        "0006-baselines",
+        "0007-git-fsync",
+    )
     m = stamp(old)["migrating"]
     assert m["failed"]["step"] == "0005-retire-dashboard" and m["failed"]["error"] == "ValueError"
     assert "pid" not in m and "private" not in json.dumps(stamp(old))
@@ -222,9 +242,14 @@ def test_other_threads_and_processes_see_upgrading(old, monkeypatch):
         assert go.wait(30)
         real.run(v, say)
 
-    monkeypatch.setattr(migrations, "STEPS", tuple(
-        migrations.Step(s.id, s.title, s.done, wait) if s is real else s
-        for s in migrations.STEPS))
+    monkeypatch.setattr(
+        migrations,
+        "STEPS",
+        tuple(
+            migrations.Step(s.id, s.title, s.done, wait) if s is real else s
+            for s in migrations.STEPS
+        ),
+    )
     (old / ".gitignore").write_text(".keepfold/*\n", encoding="utf-8")
     t = threading.Thread(target=migrations.ensure, args=(Vault(old),), kwargs={"say": print})
     t.start()
@@ -243,18 +268,29 @@ def test_other_threads_and_processes_see_upgrading(old, monkeypatch):
 
 
 def test_a_dead_holders_marker_is_not_upgrading(old):
-    (old / vault_format.STAMP).write_text(json.dumps(
-        {"format": 1, "applied": [], "migrating": {
-            "pid": 2 ** 22 + 7, "host": __import__("socket").gethostname(), "born": 1.0}}),
-        encoding="utf-8")
-    (old / ".keepfold" / "lock").write_text(f"{2 ** 22 + 7} 1.000000 elsewhere 1")
+    (old / vault_format.STAMP).write_text(
+        json.dumps(
+            {
+                "format": 1,
+                "applied": [],
+                "migrating": {
+                    "pid": 2**22 + 7,
+                    "host": __import__("socket").gethostname(),
+                    "born": 1.0,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (old / ".keepfold" / "lock").write_text(f"{2**22 + 7} 1.000000 elsewhere 1")
     assert vault_format.state(old).status == "current"
 
 
 def test_a_crashed_run_resumes_in_process(old, monkeypatch):
     """The journal: a run stopped after step 2 (its marker's pid gone) resumes at step 3."""
-    monkeypatch.setattr(migrations, "_crash", lambda k: (_ for _ in ()).throw(
-        SystemExit(86)) if k == 2 else None)
+    monkeypatch.setattr(
+        migrations, "_crash", lambda k: (_ for _ in ()).throw(SystemExit(86)) if k == 2 else None
+    )
     with pytest.raises(SystemExit):
         migrations.ensure(Vault(old))
     s = stamp(old)
@@ -274,9 +310,15 @@ def test_a_kill_after_every_step_then_a_rerun_finishes(old, k):
     env = {n: x for n, x in os.environ.items() if not n.upper().startswith("KEEPFOLD_")}
 
     def run(**extra):
-        return subprocess.run([*CLI, "migrate", "--vault", str(old)], env={**env, **extra},
-                              capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=180)
+        return subprocess.run(
+            [*CLI, "migrate", "--vault", str(old)],
+            env={**env, **extra},
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=180,
+        )
 
     p = run(**{migrations.CRASH_ENV: str(k)})
     assert p.returncode == 86 and f"CRASHPOINT {migrations.CRASH_ENV}={k}" in p.stderr, p.stderr
@@ -291,6 +333,7 @@ def test_a_kill_after_every_step_then_a_rerun_finishes(old, k):
 
 
 # ---- triggers, the source-checkout guard, --dry-run --------------------------------------------
+
 
 @pytest.fixture
 def stamping(monkeypatch):
@@ -332,7 +375,10 @@ def test_explicit_migrate_runs_in_a_source_checkout(old):
     migrated_ok(old)
     r = CliRunner().invoke(app, ["migrate", "--json", "--vault", str(old)])
     assert json.loads(r.stdout)["vaults"][0]["format"] == {
-        "state": "current", "detail": "Vault format 1.", "pending": []}
+        "state": "current",
+        "detail": "Vault format 1.",
+        "pending": [],
+    }
 
 
 def test_dry_run_writes_nothing(old, home):

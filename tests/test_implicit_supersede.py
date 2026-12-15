@@ -18,14 +18,22 @@ TODAY = "2026-11-10"
 
 
 def _row(i: int, text: str, day: str | None, tier: str = "typed", page: str = "preferences"):
-    return {"page": page, "section": "Personal", "id": f"c-aaa{i:02d}"[:7], "text": text,
-            "day": day, "tier": tier, "line_no": i}
+    return {
+        "page": page,
+        "section": "Personal",
+        "id": f"c-aaa{i:02d}"[:7],
+        "text": text,
+        "day": day,
+        "tier": tier,
+        "line_no": i,
+    }
 
 
 def fold(*lines: tuple[str, str | None], tiers: tuple[str, ...] = ()):
     """(held texts, {text: label}) of `lines` (text, day), written in that order."""
-    rows = [_row(i, t, d, tiers[i] if i < len(tiers) else "typed")
-            for i, (t, d) in enumerate(lines)]
+    rows = [
+        _row(i, t, d, tiers[i] if i < len(tiers) else "typed") for i, (t, d) in enumerate(lines)
+    ]
     hold, label = implicit.fold(rows, {}, lambda r: r["tier"] not in ("agent", "exposed"))
     by = {r["id"]: r["text"] for r in rows}
     return {by[i] for i in hold}, {by[i]: lab for i, lab in label.items()}
@@ -34,43 +42,106 @@ def fold(*lines: tuple[str, str | None], tiers: tuple[str, ...] = ()):
 # ---- hits: the older value is held, the newer one carries the label ------------------------------
 HITS = [
     # (id, old, new, label)
-    ("en-rupee", "My rent is ₹9,000 a month", "My rent is ₹10,500 a month",
-     "was ₹9,000, now ₹10,500? (ask)"),
+    (
+        "en-rupee",
+        "My rent is ₹9,000 a month",
+        "My rent is ₹10,500 a month",
+        "was ₹9,000, now ₹10,500? (ask)",
+    ),
     ("en-k", "Monthly budget is 20k", "Monthly budget is 25k", "was 20,000, now 25,000? (ask)"),
-    ("en-rs", "I pay Rs 450 for the tiffin", "I pay Rs. 520 for the tiffin",
-     "was ₹450, now ₹520? (ask)"),
-    ("en-number", "I scored 78 marks in the mock test", "I scored 85 marks in the mock test",
-     "was 78, now 85? (ask)"),
-    ("en-count", "I have 3 chapters left in the DBMS book",
-     "I have 1 chapter left in the DBMS book", "was 3, now 1? (ask)"),
-    ("en-time", "My standup is at 9 am", "My standup is at 10:30 am",
-     "was 09:00, now 10:30? (ask)"),
-    ("en-range", "I usually train 5 to 6 pm", "These days I train 7 to 8 am",
-     "was 17:00-18:00, now 07:00-08:00? (ask)"),
+    (
+        "en-rs",
+        "I pay Rs 450 for the tiffin",
+        "I pay Rs. 520 for the tiffin",
+        "was ₹450, now ₹520? (ask)",
+    ),
+    (
+        "en-number",
+        "I scored 78 marks in the mock test",
+        "I scored 85 marks in the mock test",
+        "was 78, now 85? (ask)",
+    ),
+    (
+        "en-count",
+        "I have 3 chapters left in the DBMS book",
+        "I have 1 chapter left in the DBMS book",
+        "was 3, now 1? (ask)",
+    ),
+    (
+        "en-time",
+        "My standup is at 9 am",
+        "My standup is at 10:30 am",
+        "was 09:00, now 10:30? (ask)",
+    ),
+    (
+        "en-range",
+        "I usually train 5 to 6 pm",
+        "These days I train 7 to 8 am",
+        "was 17:00-18:00, now 07:00-08:00? (ask)",
+    ),
     ("en-date", "My viva is on 5 March", "My viva is on 12 March", "was 5 Mar, now 12 Mar? (ask)"),
-    ("en-iso-date", "Project demo 2026-12-18", "Project demo 2027-01-08",
-     "was 2026-12-18, now 2027-01-08? (ask)"),
-    ("hi-roman-rupee", "Mera kiraya 9000 rupaye hai", "Mera kiraya 10500 rupaye hai",
-     "was ₹9,000, now ₹10,500? (ask)"),
-    ("hi-roman-time", "Main roz subah 6 baje uthta hoon", "Main roz subah 7 baje uthta hoon",
-     "was 06:00, now 07:00? (ask)"),
-    ("ml-roman-rupee", "Ente fees 12000 roopa aanu", "Ente fees 15000 roopa aanu",
-     "was ₹12,000, now ₹15,000? (ask)"),
-    ("ml-roman-count", "Njan ennum 4 chapter padikkum", "Njan ennum 6 chapter padikkum",
-     "was 4, now 6? (ask)"),
-    ("hi-deva-native-digits", "मेरा किराया ₹८००० है", "मेरा किराया ₹९५०० है",
-     "was ₹8,000, now ₹9,500? (ask)"),
-    ("hi-deva-time", "मैं रात 10 बजे सोता हूँ", "मैं रात 11 बजे सोता हूँ",
-     "was 22:00, now 23:00? (ask)"),
-    ("ml-script-digits", "എന്റെ ഫീസ് ₹൧൨൦൦൦ ആണ്", "എന്റെ ഫീസ് ₹൧൫൦൦൦ ആണ്",
-     "was ₹12,000, now ₹15,000? (ask)"),
-    ("zh-digits", "我每个月的房租是3000元", "我每个月的房租是3500元",
-     "was ¥3,000, now ¥3,500? (ask)"),
-    ("zh-numerals", "我每个月的房租是三千元", "我每个月的房租是三千五百元",
-     "was ¥3,000, now ¥3,500? (ask)"),
+    (
+        "en-iso-date",
+        "Project demo 2026-12-18",
+        "Project demo 2027-01-08",
+        "was 2026-12-18, now 2027-01-08? (ask)",
+    ),
+    (
+        "hi-roman-rupee",
+        "Mera kiraya 9000 rupaye hai",
+        "Mera kiraya 10500 rupaye hai",
+        "was ₹9,000, now ₹10,500? (ask)",
+    ),
+    (
+        "hi-roman-time",
+        "Main roz subah 6 baje uthta hoon",
+        "Main roz subah 7 baje uthta hoon",
+        "was 06:00, now 07:00? (ask)",
+    ),
+    (
+        "ml-roman-rupee",
+        "Ente fees 12000 roopa aanu",
+        "Ente fees 15000 roopa aanu",
+        "was ₹12,000, now ₹15,000? (ask)",
+    ),
+    (
+        "ml-roman-count",
+        "Njan ennum 4 chapter padikkum",
+        "Njan ennum 6 chapter padikkum",
+        "was 4, now 6? (ask)",
+    ),
+    (
+        "hi-deva-native-digits",
+        "मेरा किराया ₹८००० है",
+        "मेरा किराया ₹९५०० है",
+        "was ₹8,000, now ₹9,500? (ask)",
+    ),
+    ("hi-deva-time", "मैं रात 10 बजे सोता हूँ", "मैं रात 11 बजे सोता हूँ", "was 22:00, now 23:00? (ask)"),
+    (
+        "ml-script-digits",
+        "എന്റെ ഫീസ് ₹൧൨൦൦൦ ആണ്",
+        "എന്റെ ഫീസ് ₹൧൫൦൦൦ ആണ്",
+        "was ₹12,000, now ₹15,000? (ask)",
+    ),
+    (
+        "zh-digits",
+        "我每个月的房租是3000元",
+        "我每个月的房租是3500元",
+        "was ¥3,000, now ¥3,500? (ask)",
+    ),
+    (
+        "zh-numerals",
+        "我每个月的房租是三千元",
+        "我每个月的房租是三千五百元",
+        "was ¥3,000, now ¥3,500? (ask)",
+    ),
     ("zh-count", "我每周上5节课", "我每周上六节课", "was 5, now 6? (ask)"),
-    ("cross-script-gym", "Gym ka time shaam 6 baje hai", "मैं सुबह 7 बजे जिम जाता हूँ",
-     "was 18:00, now 07:00? (ask)"),
+    (
+        "cross-script-gym",
+        "Gym ka time shaam 6 baje hai",
+        "मैं सुबह 7 बजे जिम जाता हूँ",
+        "was 18:00, now 07:00? (ask)",
+    ),
 ]
 
 
@@ -89,23 +160,29 @@ def test_a_reversion_names_the_value_it_left():
 
 
 def test_a_chain_serves_the_newest_and_names_the_one_before():
-    lines = [("Rent is 9000", "2026-01-01"), ("Rent is 10500", "2026-05-01"),
-             ("Rent is 12000", "2026-09-01")]
+    lines = [
+        ("Rent is 9000", "2026-01-01"),
+        ("Rent is 10500", "2026-05-01"),
+        ("Rent is 12000", "2026-09-01"),
+    ]
     held, labels = fold(*lines)
     assert held == {"Rent is 9000", "Rent is 10500"}
     assert labels == {"Rent is 12000": " — was 10500, now 12000? (ask)"}
 
 
 def test_the_order_is_the_day_not_the_line_order():
-    held, labels = fold(("My rent is ₹10,500 a month", "2026-10-01"),
-                        ("My rent is ₹9,000 a month", "2026-06-01"))
+    held, labels = fold(
+        ("My rent is ₹10,500 a month", "2026-10-01"), ("My rent is ₹9,000 a month", "2026-06-01")
+    )
     assert held == {"My rent is ₹9,000 a month"}
     assert list(labels.values()) == [" — was ₹9,000, now ₹10,500? (ask)"]
 
 
 def test_a_since_stamp_is_the_day_a_line_began_to_hold():
-    rows = [_row(0, "Rent is 9000 (since 2026-09-01)", "2026-01-01"),
-            _row(1, "Rent is 10500", "2026-05-01")]
+    rows = [
+        _row(0, "Rent is 9000 (since 2026-09-01)", "2026-01-01"),
+        _row(1, "Rent is 10500", "2026-05-01"),
+    ]
     hold, _ = implicit.fold(rows, {}, lambda r: True)
     assert hold == {rows[1]["id"]}  # the stamped line is the newer, though written first
 
@@ -153,48 +230,58 @@ def test_a_guess_never_holds_back_what_the_owner_said():
 
 
 def test_a_page_holds_its_own_attributes_apart():
-    rows = [_row(0, "Rent is 9000", "2026-01-01", page="profile"),
-            _row(1, "Rent is 10500", "2026-05-01", page="preferences")]
+    rows = [
+        _row(0, "Rent is 9000", "2026-01-01", page="profile"),
+        _row(1, "Rent is 10500", "2026-05-01", page="preferences"),
+    ]
     assert implicit.fold(rows, {}, lambda r: True) == (set(), {})
 
 
 def test_an_id_or_a_version_is_not_a_value_of_the_subject():
     assert implicit.values("Locker B-217 in Block C")[0] == ()
-    held, _ = fold(("Python 3.12 is my default", "2026-01-01"),
-                   ("Python 3.14 is my default", "2026-09-01"))
+    held, _ = fold(
+        ("Python 3.12 is my default", "2026-01-01"), ("Python 3.14 is my default", "2026-09-01")
+    )
     assert held == {"Python 3.12 is my default"}
 
 
 # ---- the value reader ----------------------------------------------------------------------------
 
-@pytest.mark.parametrize(("text", "kind", "shown"), [
-    ("fee ₹1,05,000", "amount", "₹105,000"),
-    ("fee 2 lakh rupees", "amount", "₹200,000"),
-    ("fee 9k", "amount", "9,000"),
-    ("fee 八千元", "amount", "¥8,000"),
-    ("meet 6:30 pm", "time", "18:30"),
-    ("meet 6 से 8 बजे शाम", "time", "18:00-20:00"),
-    ("on 3月5日", "date", "5 Mar"),
-    ("on March 5, 2027", "date", "2027-03-05"),
-    ("on 5 मार्च", "date", "5 Mar"),
-    ("I have 14 sheets", "number", "14"),
-])
+
+@pytest.mark.parametrize(
+    ("text", "kind", "shown"),
+    [
+        ("fee ₹1,05,000", "amount", "₹105,000"),
+        ("fee 2 lakh rupees", "amount", "₹200,000"),
+        ("fee 9k", "amount", "9,000"),
+        ("fee 八千元", "amount", "¥8,000"),
+        ("meet 6:30 pm", "time", "18:30"),
+        ("meet 6 से 8 बजे शाम", "time", "18:00-20:00"),
+        ("on 3月5日", "date", "5 Mar"),
+        ("on March 5, 2027", "date", "2027-03-05"),
+        ("on 5 मार्च", "date", "5 Mar"),
+        ("I have 14 sheets", "number", "14"),
+    ],
+)
 def test_values_read(text, kind, shown):
     got = implicit.values(text)[0]
     assert [(v.kind, v.shown) for v in got] == [(kind, shown)]
 
 
 def test_chinese_numerals():
-    assert [implicit.zh_number(x) for x in ("十五", "两百", "三千五", "一万五", "二〇二六", "九",
-                                              "一百零五", "三万")] == [15, 200, 3500, 15000, 2026,
-                                                                       9, 105, 30000]
+    assert [
+        implicit.zh_number(x)
+        for x in ("十五", "两百", "三千五", "一万五", "二〇二六", "九", "一百零五", "三万")
+    ] == [15, 200, 3500, 15000, 2026, 9, 105, 30000]
 
 
 # ---- served: the label comes from the fold, never from a note's text ----------------------------
 
-PREFS = ("# Preferences\n\n## Personal\n- Gym ka time shaam 7 baje hai ^c-aaaaa\n"
-         "- Rent is 9000 a month ^c-bbbbb\n- Rent is 10500 a month ^c-ccccc\n"
-         "- I like to run at 6 am (ask) ^c-ddddd\n- Home is 2 km from campus ^c-eeeee\n")
+PREFS = (
+    "# Preferences\n\n## Personal\n- Gym ka time shaam 7 baje hai ^c-aaaaa\n"
+    "- Rent is 9000 a month ^c-bbbbb\n- Rent is 10500 a month ^c-ccccc\n"
+    "- I like to run at 6 am (ask) ^c-ddddd\n- Home is 2 km from campus ^c-eeeee\n"
+)
 
 
 def _write(root, text=PREFS):
@@ -203,14 +290,24 @@ def _write(root, text=PREFS):
 
 
 def _change(cid, day, op="append_to_section", tier="typed"):
-    return {"kind": "change", "day": day, "session": "s1", "payload": {"change": {
-        "id": "preferences", "kind": "me", "op": op, "tier": tier, "claim": cid}}}
+    return {
+        "kind": "change",
+        "day": day,
+        "session": "s1",
+        "payload": {
+            "change": {"id": "preferences", "kind": "me", "op": op, "tier": tier, "claim": cid}
+        },
+    }
 
 
 def _events():
-    return [_change("c-aaaaa", "2026-06-01"), _change("c-bbbbb", "2026-06-01"),
-            _change("c-ccccc", "2026-10-01"), _change("c-ddddd", "2026-06-01"),
-            _change("c-eeeee", "2026-06-01")]
+    return [
+        _change("c-aaaaa", "2026-06-01"),
+        _change("c-bbbbb", "2026-06-01"),
+        _change("c-ccccc", "2026-10-01"),
+        _change("c-ddddd", "2026-06-01"),
+        _change("c-eeeee", "2026-06-01"),
+    ]
 
 
 def test_prime_serves_the_newer_value_with_a_label_and_holds_the_older(tmp_path):
@@ -226,7 +323,8 @@ def test_the_older_line_stays_in_its_file(tmp_path):
     _write(tmp_path)
     prime.core(Vault(tmp_path), "rent", _events(), NOW, xr={})
     assert "Rent is 9000 a month ^c-bbbbb" in (tmp_path / "me" / "preferences.md").read_text(
-        "utf-8")
+        "utf-8"
+    )
 
 
 def test_a_note_that_says_ask_makes_no_label(tmp_path):
@@ -241,8 +339,10 @@ def test_a_note_that_says_ask_makes_no_label(tmp_path):
 
 
 def test_a_faked_label_in_a_note_is_no_proof_of_a_pair(tmp_path):
-    fake = ("# Preferences\n\n## Personal\n- Fees 5000 per term ^c-aaaaa\n"
-            "- Fees 5000 per term, was 4000, now 5000? (ask) ^c-bbbbb\n")
+    fake = (
+        "# Preferences\n\n## Personal\n- Fees 5000 per term ^c-aaaaa\n"
+        "- Fees 5000 per term, was 4000, now 5000? (ask) ^c-bbbbb\n"
+    )
     _write(tmp_path, fake)
     ev = [_change("c-aaaaa", "2026-06-01"), _change("c-bbbbb", "2026-10-01")]
     served = prime.served_claims(Vault(tmp_path), ev, today=TODAY)
@@ -284,11 +384,14 @@ def test_a_first_person_question_is_answered_by_the_own_claim(query, line):
     assert implicit.first_person(query) and implicit.answers(query, line)
 
 
-@pytest.mark.parametrize(("query", "line"), [
-    ("where do I live now", "I study at night"),
-    ("how much rent do I pay for the flat", "I live in a flat in HSR Layout"),
-    ("main abhi kahan rehta hoon", "Gym ka time shaam 7 baje hai"),
-])
+@pytest.mark.parametrize(
+    ("query", "line"),
+    [
+        ("where do I live now", "I study at night"),
+        ("how much rent do I pay for the flat", "I live in a flat in HSR Layout"),
+        ("main abhi kahan rehta hoon", "Gym ka time shaam 7 baje hai"),
+    ],
+)
 def test_a_line_that_leaves_a_term_out_does_not_answer(query, line):
     assert not implicit.answers(query, line)
 
@@ -304,8 +407,9 @@ def test_first_person_is_by_token_and_a_line_must_answer_whole():
     # "main" and "me" make the question the user's, but nothing is lifted unless one claim line
     # holds every other term of it
     assert implicit.first_person("what is the main idea of photosynthesis")
-    assert not implicit.answers("what is the main idea of photosynthesis",
-                                "I live in Bengaluru, in a flat in HSR Layout")
+    assert not implicit.answers(
+        "what is the main idea of photosynthesis", "I live in Bengaluru, in a flat in HSR Layout"
+    )
     assert not implicit.answers("show me the photosynthesis diagram", "I live in Bengaluru")
 
 
@@ -315,9 +419,15 @@ def _own_vault(tmp_path, front=""):
     (tmp_path / "me").mkdir()
     (tmp_path / "me" / "profile.md").write_text(
         front + "# Profile\n\n## Background\n- I live in Bengaluru, in a flat in HSR Layout\n"
-        "- I study photosynthesis for biology\n", encoding="utf-8")
-    note(tmp_path, "notes/call-with-arjun.md", "title: Call with Arjun\n",
-         "# Call with Arjun\n\n- Arjun moved to Pune and lives near Hinjewadi now.")
+        "- I study photosynthesis for biology\n",
+        encoding="utf-8",
+    )
+    note(
+        tmp_path,
+        "notes/call-with-arjun.md",
+        "title: Call with Arjun\n",
+        "# Call with Arjun\n\n- Arjun moved to Pune and lives near Hinjewadi now.",
+    )
     return Vault(tmp_path)
 
 
@@ -336,7 +446,8 @@ def test_a_private_or_withheld_me_page_is_never_lifted(tmp_path):
     assert "profile" not in _ranked(v, "where do I live now", withhold=lambda i: {"profile"})
     (tmp_path / "me" / "profile.md").write_text(
         "---\nprivate: true\n---\n# Profile\n\n## Background\n- I live in Bengaluru\n",
-        encoding="utf-8")
+        encoding="utf-8",
+    )
     got = _ranked(Vault(tmp_path), "where do I live now")
     assert "profile" not in got and "call-with-arjun" in got
 
@@ -357,9 +468,15 @@ def test_recall_puts_the_own_claim_above_a_note_about_someone_else(tmp_path):
     (tmp_path / "me").mkdir()
     (tmp_path / "me" / "profile.md").write_text(
         "# Profile\n\n## Background\n- I live in Bengaluru, in a flat in HSR Layout\n"
-        "- My blood group is O positive\n- I have a peanut allergy\n", encoding="utf-8")
-    note(tmp_path, "notes/call-with-arjun.md", "title: Call with Arjun\n",
-         "# Call with Arjun\n\n- Arjun moved to Pune and lives near Hinjewadi now.")
+        "- My blood group is O positive\n- I have a peanut allergy\n",
+        encoding="utf-8",
+    )
+    note(
+        tmp_path,
+        "notes/call-with-arjun.md",
+        "title: Call with Arjun\n",
+        "# Call with Arjun\n\n- Arjun moved to Pune and lives near Hinjewadi now.",
+    )
     v = Vault(tmp_path)
     idx = Index(v, Catalog.load(v))
     ranked = [h["id"] for h in semantic.recall(idx, "where do I live now", None, 5)]
@@ -373,10 +490,13 @@ def test_stop_words_are_unchanged_after_naming_the_update_words():
 
     # the digests of the two sets before the update words moved into UPDATE_WORDS
     assert len(implicit._STOP) == 281 and implicit.UPDATE_WORDS < implicit._STOP
-    assert hashlib.sha256(" ".join(sorted(implicit._STOP)).encode()).hexdigest()[:16] \
+    assert (
+        hashlib.sha256(" ".join(sorted(implicit._STOP)).encode()).hexdigest()[:16]
         == "8ba4caedef05097c"
-    assert hashlib.sha256(implicit._HAN_STOP.pattern.encode()).hexdigest()[:16] \
-        == "74a5b108a1f2e22d"
+    )
+    assert (
+        hashlib.sha256(implicit._HAN_STOP.pattern.encode()).hexdigest()[:16] == "74a5b108a1f2e22d"
+    )
 
 
 def test_a_superscript_digit_is_no_value_and_does_not_raise():

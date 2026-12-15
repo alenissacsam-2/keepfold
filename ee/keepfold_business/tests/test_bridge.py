@@ -23,8 +23,13 @@ def member(team_root) -> str:
     """ann's raw token, with a note in her personal space."""
     st = Store(team_root)
     uid = user(st, "ann")
-    plant(spaces.ensure_personal(team_root, uid), "ann-note", "Note quokkabridge",
-          "My quokkabridge note", "mine")
+    plant(
+        spaces.ensure_personal(team_root, uid),
+        "ann-note",
+        "Note quokkabridge",
+        "My quokkabridge note",
+        "mine",
+    )
     return token(st, uid, "laptop")[1]
 
 
@@ -33,6 +38,7 @@ def live(team_root, member):
     """The team server with every part mounted, on 127.0.0.1 (an ephemeral port), TLS 1.3; the
     member is made first (team.db is set up before the server opens it)."""
     import uvicorn
+
     cfg = TeamConfig(hosts=("localhost", "127.0.0.1"))
     m = tls.ensure(team_root, cfg)
     app = server.build_app(team_root, cfg, *server.collect(team_root, cfg))
@@ -55,8 +61,9 @@ def test_settings_need_a_url_and_a_token(tmp_path):
     f.write_text(json.dumps({"url": "http://plain:80", "token": "kft_x"}), "utf-8")
     with pytest.raises(bridge.BridgeError):
         bridge.settings(None, f)  # never plain HTTP
-    f.write_text(json.dumps({"url": "https://team.firm:8443/", "token": "kft_x", "ca": "c.pem"}),
-                 "utf-8")
+    f.write_text(
+        json.dumps({"url": "https://team.firm:8443/", "token": "kft_x", "ca": "c.pem"}), "utf-8"
+    )
     assert bridge.settings(None, f) == ("https://team.firm:8443/mcp", "kft_x", "c.pem")
     assert bridge.settings("https://other:1/mcp", f)[0] == "https://other:1/mcp"
 
@@ -66,15 +73,22 @@ def test_the_bridge_passes_the_handshake_and_a_tool_call(live, member, _no_real_
     from mcp import ClientSession
     from mcp.client.stdio import StdioServerParameters, stdio_client
     from mcp.types import Implementation
+
     url, ca = live
     raw = member
     (_no_real_home / ".keepfold").mkdir(exist_ok=True)
     (_no_real_home / ".keepfold" / "team.json").write_text(
-        json.dumps({"url": url, "token": raw, "ca": str(ca)}), "utf-8")
+        json.dumps({"url": url, "token": raw, "ca": str(ca)}), "utf-8"
+    )
     params = StdioServerParameters(
-        command=sys.executable, args=["-m", "keepfold_business.bridge"],
-        env={k: os.environ[k] for k in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
-                                        "SYSTEMROOT", "PATH") if k in os.environ})
+        command=sys.executable,
+        args=["-m", "keepfold_business.bridge"],
+        env={
+            k: os.environ[k]
+            for k in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "SYSTEMROOT", "PATH")
+            if k in os.environ
+        },
+    )
     seen = {}
     app = Implementation(name="claude-ai", version="1")  # a named app (core profiles)
 
@@ -95,6 +109,7 @@ def test_the_bridge_passes_the_handshake_and_a_tool_call(live, member, _no_real_
 def test_a_bad_token_is_an_error_not_a_hang(live, tmp_path):
     from mcp.shared.message import SessionMessage
     from mcp.types import JSONRPCRequest
+
     url, ca = live
     got = {}
 
@@ -102,12 +117,23 @@ def test_a_bad_token_is_an_error_not_a_hang(live, tmp_path):
         to_bridge, app_read = anyio.create_memory_object_stream(10)
         app_write, from_bridge = anyio.create_memory_object_stream(10)
         async with anyio.create_task_group() as tg:
-            tg.start_soon(bridge.relay, url + "/mcp", "kft_" + "z" * 43, str(ca), app_read,
-                          app_write, "t")
-            await to_bridge.send(SessionMessage(JSONRPCRequest(
-                jsonrpc="2.0", id=1, method="initialize", params={
-                    "protocolVersion": "2025-06-18", "capabilities": {},
-                    "clientInfo": {"name": "claude-ai", "version": "1"}})))
+            tg.start_soon(
+                bridge.relay, url + "/mcp", "kft_" + "z" * 43, str(ca), app_read, app_write, "t"
+            )
+            await to_bridge.send(
+                SessionMessage(
+                    JSONRPCRequest(
+                        jsonrpc="2.0",
+                        id=1,
+                        method="initialize",
+                        params={
+                            "protocolVersion": "2025-06-18",
+                            "capabilities": {},
+                            "clientInfo": {"name": "claude-ai", "version": "1"},
+                        },
+                    )
+                )
+            )
             with anyio.fail_after(30):
                 got["msg"] = (await from_bridge.receive()).message
             await to_bridge.aclose()

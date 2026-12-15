@@ -65,14 +65,17 @@ def plan(v, states, catalog=None, **kw):
 
 # ---- ordering, cap, track ------------------------------------------------------------
 
+
 def _mixed(v):
     no_exam(v)
     catalog = cat(v, ("Hash maps", []))
     states = {
-        "arrays-basics": ConceptState("arrays-basics", "unverified", unchecked=True,
-                                      last_seen="2026-11-10"),
-        "two-pointers": ConceptState("two-pointers", "learning", asked_not_graded=1,
-                                     last_seen="2026-11-10"),
+        "arrays-basics": ConceptState(
+            "arrays-basics", "unverified", unchecked=True, last_seen="2026-11-10"
+        ),
+        "two-pointers": ConceptState(
+            "two-pointers", "learning", asked_not_graded=1, last_seen="2026-11-10"
+        ),
         "seen": ConceptState("seen", "learning", last_seen="2026-11-09"),
         "old": due("old", 0.6, last_seen="2026-11-01"),
         "risky": due("risky", 0.2),
@@ -91,7 +94,8 @@ def test_kind_order(v):
     assert [i["id"] for i in items if i["kind"] == "warmup"] == ["seen", "old"]
     assert [i["id"] for i in items if i["kind"] == "refresh"] == ["risky"]
     assert [(i["id"], i["why"]) for i in items if i["kind"] == "new"] == [
-        ("hash-maps", "Ready to learn")]
+        ("hash-maps", "Ready to learn")
+    ]
     track = [i["why"] for i in items if i["kind"] == "track"]
     assert track == ["Test sprint"] * 3  # the plan's title: no day, no date
 
@@ -104,8 +108,10 @@ def test_a_leech_keeps_its_place_and_says_to_rewrite_its_note(v):
     items = plan(v, states)
     assert [i["id"] for i in items] == before  # order, cap and interleave unchanged
     why = {i["id"]: i["why"] for i in items}
-    assert why["c02"] == ("A topic you keep forgetting: forgotten 6 times after you learned it. "
-                          "Simplify or split its note.")
+    assert why["c02"] == (
+        "A topic you keep forgetting: forgotten 6 times after you learned it. "
+        "Simplify or split its note."
+    )
     assert not why["c03"].startswith("A topic you keep forgetting")  # 4 lapses: not yet
 
 
@@ -133,11 +139,20 @@ def test_a_plan_shows_its_next_three_steps_then_a_pointer(v):
     items = plan(v, {f"c{n}": due(f"c{n}", 0.5) for n in range(10)}, cap=3)
     track = [i for i in items if i["kind"] == "track"]
     assert [i["title"] for i in track] == [
-        "Two Sum II", "Drill set A", "Free text item: read the notes",
-        "More steps are in Test sprint"]
-    assert track[-1] == {"kind": "track", "id": None, "title": "More steps are in Test sprint",
-                         "state": None, "why": "Test sprint", "subject": "dsa",
-                         "more": "sprint-test"}
+        "Two Sum II",
+        "Drill set A",
+        "Free text item: read the notes",
+        "More steps are in Test sprint",
+    ]
+    assert track[-1] == {
+        "kind": "track",
+        "id": None,
+        "title": "More steps are in Test sprint",
+        "state": None,
+        "why": "Test sprint",
+        "subject": "dsa",
+        "more": "sprint-test",
+    }
     assert len([i for i in items if i["kind"] != "track"]) == 3
     assert path.read_text(encoding="utf-8") == text
     assert not any(i.get("more") for i in plan(v, {}, mode="short"))
@@ -152,14 +167,19 @@ def test_an_old_dated_track_still_reads_without_its_days(v):
     note is never rewritten."""
     no_exam(v)
     path = v.root / "tracks/sprint-test.md"
-    text = path.read_text(encoding="utf-8").replace(
-        "current_day: 2", 'current_day: 9\nplacement_date: "2026-11-26"').replace(
-        "## Owed", "## Day 3\n- [ ] [[arrays-basics]] Day 3 recap\n\n## Owed")
+    text = (
+        path.read_text(encoding="utf-8")
+        .replace("current_day: 2", 'current_day: 9\nplacement_date: "2026-11-26"')
+        .replace("## Owed", "## Day 3\n- [ ] [[arrays-basics]] Day 3 recap\n\n## Owed")
+    )
     path.write_bytes(text.encode("utf-8"))
     p = planner.plans(v, Catalog.load(v))
     assert [(s["id"], s["title"]) for s in p[0]["steps"]] == [
-        ("lc-167", "Two Sum II"), ("two-pointers", "Drill set A"),
-        (None, "Free text item: read the notes"), ("arrays-basics", "Day 3 recap")]
+        ("lc-167", "Two Sum II"),
+        ("two-pointers", "Drill set A"),
+        (None, "Free text item: read the notes"),
+        ("arrays-basics", "Day 3 recap"),
+    ]
     assert p[0]["done"] == 2 and p[0]["subject"] == "dsa"
     blob = json.dumps(plan(v, {}))
     for word in ("Day 2", "Day 9", "2026-11-26", "behind", "overdue", "Sprint plan"):
@@ -176,16 +196,25 @@ def test_solved_problem_skipped(v):
 
 # ---- warm-up ----------------------------------------------------------------------------
 
+
 def test_warmup_after_three_day_gap_only(v):
     no_exam(v)
     log = EventLog(v)
-    log.append(session="cli", kind="grade", source="tutor", now=at(12),
-               fields={"object": "concept:arrays-basics", "verdict": "correct"})
+    log.append(
+        session="cli",
+        kind="grade",
+        source="tutor",
+        now=at(12),
+        fields={"object": "concept:arrays-basics", "verdict": "correct"},
+    )
 
     def warm(day):
         states, _ = replay(v, today=f"2026-11-{day}")
-        return [(i["id"], i["why"]) for i in today(v, Catalog.load(v), states, now=at(day))
-                if i["kind"] == "warmup"]
+        return [
+            (i["id"], i["why"])
+            for i in today(v, Catalog.load(v), states, now=at(day))
+            if i["kind"] == "warmup"
+        ]
 
     assert warm(15) == [("arrays-basics", "Warm-up after a break")]
     assert warm(13) == []
@@ -194,25 +223,44 @@ def test_warmup_after_three_day_gap_only(v):
 def test_warmup_gap_ignores_ledger_logs_but_not_evidence(v):
     no_exam(v)
     log = EventLog(v)
-    log.append(session="cli", kind="grade", source="tutor", now=at(12),
-               fields={"object": "concept:arrays-basics", "verdict": "correct"})
+    log.append(
+        session="cli",
+        kind="grade",
+        source="tutor",
+        now=at(12),
+        fields={"object": "concept:arrays-basics", "verdict": "correct"},
+    )
     for kind in ("touch", "resurfaced"):  # always-on ledger lines after the 3-day break
-        log.append(session="cli", kind="log", source="tutor", now=at(15),
-                   fields={"object": "concept:arrays-basics", "payload": {"kind": kind}})
+        log.append(
+            session="cli",
+            kind="log",
+            source="tutor",
+            now=at(15),
+            fields={"object": "concept:arrays-basics", "payload": {"kind": kind}},
+        )
 
     def warm():
         states, _ = replay(v, today="2026-11-15")
-        return [i["id"] for i in today(v, Catalog.load(v), states, now=at(15))
-                if i["kind"] == "warmup"]
+        return [
+            i["id"] for i in today(v, Catalog.load(v), states, now=at(15)) if i["kind"] == "warmup"
+        ]
 
     assert warm() == ["arrays-basics"]
-    log.append(session="cli", kind="log", source="self", now=at(15),
-               fields={"object": "concept:arrays-basics",
-                       "payload": {"kind": "self_report", "verdict": "correct"}})
+    log.append(
+        session="cli",
+        kind="log",
+        source="self",
+        now=at(15),
+        fields={
+            "object": "concept:arrays-basics",
+            "payload": {"kind": "self_report", "verdict": "correct"},
+        },
+    )
     assert warm() == []
 
 
 # ---- exam clock and boosts ----------------------------------------------------------------
+
 
 def test_exam_in_five_days_pulls_in_and_boosts(v):
     catalog = cat(v, ("Heaps", []))
@@ -224,24 +272,33 @@ def test_exam_in_five_days_pulls_in_and_boosts(v):
     assert "arrays-basics" in [i["id"] for i in items if i["kind"] == "new"]
     no_exam(v)
     assert [i["id"] for i in plan(v, states, catalog) if i["kind"] == "refresh"] == [
-        "other", "heaps"]
+        "other",
+        "heaps",
+    ]
 
 
 def test_private_exam_is_hidden_from_claude_but_still_planned(v):
     from keepfold.render import start_card
+
     path = v.root / "assessments/acme-oa-2026.md"
-    path.write_text(path.read_text(encoding="utf-8").replace('outcome: "pending"\n',
-                                                             'outcome: "pending"\nprivate: true\n'),
-                    encoding="utf-8")
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            'outcome: "pending"\n', 'outcome: "pending"\nprivate: true\n'
+        ),
+        encoding="utf-8",
+    )
     catalog = cat(v, ("Heaps", []))
     states = {"heaps": due("heaps", 0.5), "other": due("other", 0.4)}
     items = plan(v, states, catalog)
     # scheduling is unchanged (owner Q2 a); only the company leaves the reason
     assert [(i["id"], i["why"]) for i in items if i["kind"] == "refresh"] == [
-        ("heaps", "a private test in 5 days"), ("other", "Needs refresh")]
+        ("heaps", "a private test in 5 days"),
+        ("other", "Needs refresh"),
+    ]
     rows = planner.assessments(v)
-    card = start_card(mode="learn", today=items, assessments=rows,
-                      open_mistakes=[], date="2026-11-15")
+    card = start_card(
+        mode="learn", today=items, assessments=rows, open_mistakes=[], date="2026-11-15"
+    )
     md = today_md(today=items, assessments=rows, as_of="2026-11-15")
     for text in (card, md):
         assert "Acme" not in text and "acme" not in text and "2026-11-20" not in text
@@ -249,8 +306,7 @@ def test_private_exam_is_hidden_from_claude_but_still_planned(v):
 
 def test_domain_exam_does_not_flood_refresh(v):
     catalog = cat(v, *[(f"C{n:02}", []) for n in range(10)])
-    states = {"c00": ConceptState("c00", "learning", retrievability=0.81),
-              "c01": due("c01", 0.84)}
+    states = {"c00": ConceptState("c00", "learning", retrievability=0.81), "c01": due("c01", 0.84)}
     items = plan(v, states, catalog)
     assert [i["id"] for i in items if i["kind"] == "refresh"] == ["c00", "c01"]
     assert all(i["state"] == "not_started" for i in items if i["kind"] == "new")
@@ -261,8 +317,13 @@ def test_exam_tested_ready_concepts_lead_new(v):
     catalog = cat(v, ("Hash maps", []), ("Sorting", []))
     path = v.root / "assessments/acme-oa-2026.md"
     text = path.read_text(encoding="utf-8")
-    path.write_text(text.replace('tests: {"domain:dsa": 0.6, "concept:two-pointers": 0.4}',
-                                 'tests: {"concept:sorting": 1}'), encoding="utf-8")
+    path.write_text(
+        text.replace(
+            'tests: {"domain:dsa": 0.6, "concept:two-pointers": 0.4}',
+            'tests: {"concept:sorting": 1}',
+        ),
+        encoding="utf-8",
+    )
     items = plan(v, {}, catalog)
     assert [i["id"] for i in items if i["kind"] == "new"] == ["sorting", "arrays-basics"]
     assert not [i for i in items if i["kind"] == "refresh"]
@@ -270,8 +331,9 @@ def test_exam_tested_ready_concepts_lead_new(v):
 
 def test_undated_exam_has_no_clock(v):
     path = v.root / "assessments/acme-oa-2026.md"
-    path.write_text(path.read_text(encoding="utf-8").replace('date: "2026-11-20"\n', ""),
-                    encoding="utf-8")
+    path.write_text(
+        path.read_text(encoding="utf-8").replace('date: "2026-11-20"\n', ""), encoding="utf-8"
+    )
     items = plan(v, {})
     assert not [i for i in items if i["kind"] == "refresh"]
     assert not any("test in" in i["why"] for i in items)
@@ -279,14 +341,22 @@ def test_undated_exam_has_no_clock(v):
 
 def test_felt_weak_boost_lasts_14_days(v):
     catalog = cat(v, ("Heaps", []))
-    log_assessment(EventLog(v), session="cli", source="external", assessment="acme-oa-2026",
-                   outcome="pass", felt_weak=["heaps"], now=at(1))  # pass: no exam clock
+    log_assessment(
+        EventLog(v),
+        session="cli",
+        source="external",
+        assessment="acme-oa-2026",
+        outcome="pass",
+        felt_weak=["heaps"],
+        now=at(1),
+    )  # pass: no exam clock
     evs = list(EventLog(v).iter_events())
     states = {"heaps": due("heaps", 0.5), "other": due("other", 0.4)}
 
     def first(now):
-        return [i["id"] for i in plan(v, states, catalog, events=evs, now=now)
-                if i["kind"] == "refresh"][0]
+        return [
+            i["id"] for i in plan(v, states, catalog, events=evs, now=now) if i["kind"] == "refresh"
+        ][0]
 
     assert first(at(1) + timedelta(days=13)) == "heaps"
     assert first(at(1) + timedelta(days=14)) == "other"
@@ -294,8 +364,14 @@ def test_felt_weak_boost_lasts_14_days(v):
 
 def test_failed_assessment_boosts_tested_concepts(v):
     catalog = cat(v, ("Heaps", []))
-    log_assessment(EventLog(v), session="cli", source="external", assessment="acme-oa-2026",
-                   outcome="fail", now=at(10))
+    log_assessment(
+        EventLog(v),
+        session="cli",
+        source="external",
+        assessment="acme-oa-2026",
+        outcome="fail",
+        now=at(10),
+    )
     states = {"heaps": due("heaps", 0.5), "other": due("other", 0.4)}
     items = plan(v, states, catalog, events=list(EventLog(v).iter_events()))
     assert [i["id"] for i in items if i["kind"] == "refresh"][0] == "heaps"
@@ -303,12 +379,22 @@ def test_failed_assessment_boosts_tested_concepts(v):
 
 # ---- confident miss -----------------------------------------------------------------------
 
+
 def _grades(v, *rows):
     log = EventLog(v)
     for day, verdict, conf in rows:
-        log.append(session="cli", kind="grade", source="tutor", now=at(day),
-                   fields={"object": "concept:arrays-basics", "verdict": verdict, "hints": 0,
-                           "confidence": conf})
+        log.append(
+            session="cli",
+            kind="grade",
+            source="tutor",
+            now=at(day),
+            fields={
+                "object": "concept:arrays-basics",
+                "verdict": verdict,
+                "hints": 0,
+                "confidence": conf,
+            },
+        )
 
 
 def test_confident_miss_listed_after_asked_even_if_not_due(v):
@@ -321,7 +407,8 @@ def test_confident_miss_listed_after_asked_even_if_not_due(v):
     items = plan(v, states, events=list(EventLog(v).iter_events()))
     assert [(i["kind"], i["id"], i["why"]) for i in items[:2]] == [
         ("asked", "two-pointers", "1 asked, not graded"),
-        ("confident_miss", "arrays-basics", "confident miss on 2026-11-14")]
+        ("confident_miss", "arrays-basics", "confident miss on 2026-11-14"),
+    ]
     assert [i["id"] for i in items].count("arrays-basics") == 1
 
 
@@ -335,12 +422,14 @@ def test_confident_miss_cleared_by_a_later_day_correct_or_after_7_days(v):
     states, _ = replay(v, today="2026-11-15")
     assert states["arrays-basics"].confident_miss == "2026-11-14"
     assert ("confident_miss", "arrays-basics") in [
-        (i["kind"], i["id"]) for i in plan(v, states, events=list(EventLog(v).iter_events()))]
+        (i["kind"], i["id"]) for i in plan(v, states, events=list(EventLog(v).iter_events()))
+    ]
     _grades(v, (15, "correct", 2))
     assert replay(v, today="2026-11-15")[0]["arrays-basics"].confident_miss is None
 
 
 # ---- modes ------------------------------------------------------------------------------
+
 
 def test_review_and_short_modes(v):
     catalog, states, evs = _mixed(v)
@@ -354,18 +443,25 @@ def test_review_and_short_modes(v):
 
 # ---- taught, not yet checked: newest first, 7-day expiry, short mode ----------------------
 
+
 def taught(c, day, **kw):
     return ConceptState(c, "unverified", unchecked=True, last_taught_day=f"2026-11-{day:02}", **kw)
 
 
 def test_unchecked_newest_first_and_expires_after_7_days(v):
     no_exam(v)
-    states = {"a-old": taught("a-old", 7), "b-mid": taught("b-mid", 8),
-              "c-new": taught("c-new", 14), "d-today": taught("d-today", 15)}
+    states = {
+        "a-old": taught("a-old", 7),
+        "b-mid": taught("b-mid", 8),
+        "c-new": taught("c-new", 14),
+        "d-today": taught("d-today", 15),
+    }
     lane = [(i["id"], i["why"]) for i in plan(v, states) if i["kind"] == "unchecked"]
-    assert lane == [("d-today", "Taught today, not yet checked"),
-                    ("c-new", "Taught yesterday, not yet checked"),
-                    ("b-mid", "Taught 7 days ago, not yet checked")]  # a-old: 8 days, gone
+    assert lane == [
+        ("d-today", "Taught today, not yet checked"),
+        ("c-new", "Taught yesterday, not yet checked"),
+        ("b-mid", "Taught 7 days ago, not yet checked"),
+    ]  # a-old: 8 days, gone
 
 
 def test_expired_unchecked_concept_can_still_come_back_as_refresh(v):
@@ -374,7 +470,8 @@ def test_expired_unchecked_concept_can_still_come_back_as_refresh(v):
     st.state = "needs_refresh"
     items = plan(v, {"arrays-basics": st})
     assert [(i["kind"], i["id"]) for i in items if i["id"] == "arrays-basics"] == [
-        ("refresh", "arrays-basics")]
+        ("refresh", "arrays-basics")
+    ]
 
 
 def test_short_mode_old_alphabetical_unchecked_do_not_crowd_out_a_confident_miss(v):
@@ -389,8 +486,13 @@ def test_short_mode_pulls_concepts_of_an_exam_within_2_days(v):
     (v.root / "tracks/sprint-test.md").unlink()
     path = v.root / "assessments/acme-oa-2026.md"
     text = path.read_text(encoding="utf-8")
-    path.write_text(text.replace('tests: {"domain:dsa": 0.6, "concept:two-pointers": 0.4}',
-                                 'tests: {"concept:two-pointers": 1}'), encoding="utf-8")
+    path.write_text(
+        text.replace(
+            'tests: {"domain:dsa": 0.6, "concept:two-pointers": 0.4}',
+            'tests: {"concept:two-pointers": 1}',
+        ),
+        encoding="utf-8",
+    )
     states = {f"a{n}": taught(f"a{n}", 14) for n in range(8)}
     states["two-pointers"] = due("two-pointers", 0.9)
     states["zz-miss"] = ConceptState("zz-miss", "learning", confident_miss="2026-11-14")
@@ -402,6 +504,7 @@ def test_short_mode_pulls_concepts_of_an_exam_within_2_days(v):
 
 
 # ---- ready to learn ---------------------------------------------------------------------
+
 
 def test_ready_to_learn_needs_solid_prereqs_and_prefers_topic(v):
     no_exam(v)
@@ -424,8 +527,11 @@ def test_a_named_topic_ranks_its_due_items_first(v, mode):
     states = {"risky": due("risky", 0.1), "sorting": due("sorting", 0.6)}
 
     def refresh(topic=None):
-        return [i["id"] for i in plan(v, states, catalog, mode=mode, topic=topic)
-                if i["kind"] == "refresh"]
+        return [
+            i["id"]
+            for i in plan(v, states, catalog, mode=mode, topic=topic)
+            if i["kind"] == "refresh"
+        ]
 
     assert refresh() == ["risky", "sorting"]
     assert refresh("Sorting") == ["sorting", "risky"]
@@ -433,13 +539,17 @@ def test_a_named_topic_ranks_its_due_items_first(v, mode):
 
 # ---- readiness and week ---------------------------------------------------------------------
 
+
 def test_readiness(v):
     catalog = Catalog.load(v)
     states = {"two-pointers": ConceptState("two-pointers", "solid")}
     # weights: arrays-basics 0.6, two-pointers 0.6 + 0.4; D3: private secret-diary 0.6 is out
     assert readiness(v, catalog, states, "acme-oa-2026") == pytest.approx(1.0 / 1.6)
     assert planner.readiness_parts(v, catalog, states, "acme-oa-2026") == {
-        "solid": 1, "total": 2, "weighted": pytest.approx(1.0 / 1.6)}
+        "solid": 1,
+        "total": 2,
+        "weighted": pytest.approx(1.0 / 1.6),
+    }
     assert readiness(v, catalog, {}, planner.assessments(v)[0]) == 0.0
     assert readiness(v, catalog, {}, {"id": "x", "tests": {}}) is None
     neg = {"id": "x", "tests": {"two-pointers": 1, "arrays-basics": -1, "hash-maps": 0}}
@@ -453,8 +563,9 @@ def _exam(when: str, **tests):
 def test_recall_on_day_is_the_fsrs_curve_on_the_exam_day(v):
     catalog = Catalog.load(v)
     noon15 = datetime.combine(date(2026, 11, 15), time(12)).astimezone(UTC)  # local noon
-    st = {"two-pointers": ConceptState("two-pointers", "learning", stability=5.0,
-                                       last_review=noon15)}
+    st = {
+        "two-pointers": ConceptState("two-pointers", "learning", stability=5.0, last_review=noon15)
+    }
     # FSRS defines stability as the days until R falls to 0.9
     assert planner.recall_on_day(v, catalog, st, _exam("2026-11-20"), NOW) == pytest.approx(0.9)
     # a never-reviewed concept counts as 0 (not predicted_p's 0.5), weighted like readiness
@@ -462,15 +573,24 @@ def test_recall_on_day_is_the_fsrs_curve_on_the_exam_day(v):
     assert planner.recall_on_day(v, catalog, st, both, NOW) == pytest.approx(3 * 0.9 / 4)
     assert planner.recall_on_day(v, catalog, {}, both, NOW) == 0.0
     assert planner.recall_on_day(v, catalog, st, {"id": "x", "tests": {}}, NOW) is None
-    assert planner.recall_on_day(v, catalog, st, {"id": "x", "date": None,
-                                                  "tests": {"two-pointers": 1}}, NOW) is None
+    assert (
+        planner.recall_on_day(
+            v, catalog, st, {"id": "x", "date": None, "tests": {"two-pointers": 1}}, NOW
+        )
+        is None
+    )
 
 
 def test_recall_on_day_falls_with_distance_and_readiness_stays(v):
     log = EventLog(v)
     for d in (1, 3, 7, 14):  # spaced passes: a well-reviewed concept, last reviewed yesterday
-        log.append(session="cli", kind="grade", source="tutor", now=at(d),
-                   fields={"object": "concept:two-pointers", "verdict": "correct"})
+        log.append(
+            session="cli",
+            kind="grade",
+            source="tutor",
+            now=at(d),
+            fields={"object": "concept:two-pointers", "verdict": "correct"},
+        )
     catalog = Catalog.load(v)
     states, _ = replay(v, today="2026-11-15")
     st = states["two-pointers"]
@@ -485,12 +605,15 @@ def test_recall_on_day_falls_with_distance_and_readiness_stays(v):
 
 
 def test_fresh_unchecked_is_one_rule(v):
-    states = {"a-old": taught("a-old", 7), "b-mid": taught("b-mid", 8),
-              "c-new": taught("c-new", 14), "d-tie": taught("d-tie", 14),
-              "e-none": ConceptState("e-none", unchecked=True),
-              "f-checked": ConceptState("f-checked", last_taught_day="2026-11-15")}
-    assert planner.fresh_unchecked(states, "2026-11-15") == ["c-new", "d-tie", "b-mid",
-                                                             "e-none"]
+    states = {
+        "a-old": taught("a-old", 7),
+        "b-mid": taught("b-mid", 8),
+        "c-new": taught("c-new", 14),
+        "d-tie": taught("d-tie", 14),
+        "e-none": ConceptState("e-none", unchecked=True),
+        "f-checked": ConceptState("f-checked", last_taught_day="2026-11-15"),
+    }
+    assert planner.fresh_unchecked(states, "2026-11-15") == ["c-new", "d-tie", "b-mid", "e-none"]
     assert planner.fresh_unchecked(states, date(2026, 11, 21)) == ["c-new", "d-tie", "e-none"]
     assert planner.fresh_unchecked(states, date(2026, 11, 22)) == ["e-none"]
 
@@ -498,21 +621,41 @@ def test_fresh_unchecked_is_one_rule(v):
 def test_week_summary_counts(v):
     log = EventLog(v)
     s1, s2 = f"s_{ULID()}", f"s_{ULID()}"
-    log.append(session="cli", kind="grade", source="tutor", now=at(1),
-               fields={"object": "concept:arrays-basics", "verdict": "correct"})
-    log.append(session=s1, kind="grade", source="tutor", now=at(10),
-               fields={"object": "concept:two-pointers", "verdict": "correct"})
-    log.append(session=s2, kind="grade", source="tutor", now=at(12),
-               fields={"object": "concept:two-pointers", "verdict": "wrong",
-                       "mistakes": ["dsa.off-by-one"]})
+    log.append(
+        session="cli",
+        kind="grade",
+        source="tutor",
+        now=at(1),
+        fields={"object": "concept:arrays-basics", "verdict": "correct"},
+    )
+    log.append(
+        session=s1,
+        kind="grade",
+        source="tutor",
+        now=at(10),
+        fields={"object": "concept:two-pointers", "verdict": "correct"},
+    )
+    log.append(
+        session=s2,
+        kind="grade",
+        source="tutor",
+        now=at(12),
+        fields={
+            "object": "concept:two-pointers",
+            "verdict": "wrong",
+            "mistakes": ["dsa.off-by-one"],
+        },
+    )
     w = week_summary(v, Catalog.load(v), now=NOW)
     assert (w["from"], w["to"]) == ("2026-11-09", "2026-11-15")
     assert (w["sessions"], w["grades"], w["correct"]) == (2, 2, 1)
     assert [(c["id"], c["before"], c["after"]) for c in w["changed"]] == [
-        ("two-pointers", "not_started", "learning")]
+        ("two-pointers", "not_started", "learning")
+    ]
     assert w["mistakes_opened"] == ["dsa.off-by-one"] and w["mistakes_resolved"] == []
     assert [(a["id"], a["days"], a["readiness"]) for a in w["upcoming"]] == [
-        ("acme-oa-2026", 5, 0.0)]
+        ("acme-oa-2026", 5, 0.0)
+    ]
 
 
 def test_week_summary_skips_voids_and_counts_a_flip_once(v):
@@ -520,18 +663,46 @@ def test_week_summary_skips_voids_and_counts_a_flip_once(v):
     grade with its new verdict."""
     log = EventLog(v)
     one = {"object": "concept:two-pointers"}
-    log.append(session="cli", kind="grade", source="tutor", now=at(10),
-               fields={**one, "verdict": "correct"})
-    gone = log.append(session="cli", kind="grade", source="tutor", now=at(11),
-                      fields={**one, "verdict": "correct"})
-    wrong = log.append(session="cli", kind="grade", source="tutor", now=at(12),
-                       fields={**one, "verdict": "wrong"})
+    log.append(
+        session="cli",
+        kind="grade",
+        source="tutor",
+        now=at(10),
+        fields={**one, "verdict": "correct"},
+    )
+    gone = log.append(
+        session="cli",
+        kind="grade",
+        source="tutor",
+        now=at(11),
+        fields={**one, "verdict": "correct"},
+    )
+    wrong = log.append(
+        session="cli", kind="grade", source="tutor", now=at(12), fields={**one, "verdict": "wrong"}
+    )
     for g in (gone, wrong):
-        log.append(session="cli", kind="void", source="tutor", now=at(13),
-                   fields={"ref": g["id"], "payload": {"reason": "x"}})
-    log.append(session="cli", kind="log", source="self", now=at(14),
-               fields={**one, "payload": {"kind": "self_report", "concept": "two-pointers",
-                                          "verdict": "correct", "regrade_of": wrong["id"]}})
+        log.append(
+            session="cli",
+            kind="void",
+            source="tutor",
+            now=at(13),
+            fields={"ref": g["id"], "payload": {"reason": "x"}},
+        )
+    log.append(
+        session="cli",
+        kind="log",
+        source="self",
+        now=at(14),
+        fields={
+            **one,
+            "payload": {
+                "kind": "self_report",
+                "concept": "two-pointers",
+                "verdict": "correct",
+                "regrade_of": wrong["id"],
+            },
+        },
+    )
     w = week_summary(v, Catalog.load(v), now=NOW)
     assert (w["grades"], w["correct"]) == (2, 2)
 
@@ -549,26 +720,40 @@ def test_last_night_failure_outranks_older_due(tmp_path):
         return datetime.combine(d, time(hour)).astimezone(UTC)
 
     log = EventLog(v)
-    for c, when, verdict in [("arrays-basics", local(day - timedelta(days=30), 10), "correct"),
-                             ("arrays-basics", local(day - timedelta(days=28), 10), "correct"),
-                             ("prefix-sums", local(day - timedelta(days=1), 21), "wrong")]:
-        log.append(session="cli", kind="grade", source="tutor", now=when,
-                   fields={"object": f"concept:{c}", "verdict": verdict, "hints": 0})
+    for c, when, verdict in [
+        ("arrays-basics", local(day - timedelta(days=30), 10), "correct"),
+        ("arrays-basics", local(day - timedelta(days=28), 10), "correct"),
+        ("prefix-sums", local(day - timedelta(days=1), 21), "wrong"),
+    ]:
+        log.append(
+            session="cli",
+            kind="grade",
+            source="tutor",
+            now=when,
+            fields={"object": f"concept:{c}", "verdict": verdict, "hints": 0},
+        )
     evs = list(log.iter_events())
     states, _ = planner.current_states(v, day.isoformat())
     r_new, r_old = states["prefix-sums"].retrievability, states["arrays-basics"].retrievability
     assert r_new < r_old < 1  # py-fsrs whole days would give the 15-hour-old review R = 1
     assert levels.predicted_p(evs, "prefix-sums", local(day, 12)) == pytest.approx(r_new, abs=1e-3)
-    refresh = [i["id"] for i in plan(v, states, events=evs, now=local(day, 12))
-               if i["kind"] == "refresh"]
+    refresh = [
+        i["id"] for i in plan(v, states, events=evs, now=local(day, 12)) if i["kind"] == "refresh"
+    ]
     assert refresh == ["prefix-sums", "arrays-basics"]
 
 
 # ---- privacy and the shared "due" (KEEPFOLD-DESIGN §15.2 N5, N8) --------------------------
 
+
 def _lanes(c):
-    return ConceptState(c, "learning", unchecked=(c == "secret-diary"),
-                        asked_not_graded=1, confident_miss="2026-11-14")
+    return ConceptState(
+        c,
+        "learning",
+        unchecked=(c == "secret-diary"),
+        asked_not_graded=1,
+        confident_miss="2026-11-14",
+    )
 
 
 def test_private_concepts_stay_out_of_unchecked_asked_and_confident_miss(v):
@@ -578,8 +763,10 @@ def test_private_concepts_stay_out_of_unchecked_asked_and_confident_miss(v):
     assert "secret-diary" not in [i["id"] for i in items]
     assert ("asked", "two-pointers") in [(i["kind"], i["id"]) for i in items]
     area = v.root / "areas/dsa.arrays.md"  # a private area hides every concept under it
-    area.write_text(area.read_text(encoding="utf-8").replace(
-        'kind: "area"\n', 'kind: "area"\nprivate: true\n'), encoding="utf-8")
+    area.write_text(
+        area.read_text(encoding="utf-8").replace('kind: "area"\n', 'kind: "area"\nprivate: true\n'),
+        encoding="utf-8",
+    )
     left = {i["id"] for i in plan(v, {c: _lanes(c) for c in ids})}
     assert not left & {"two-pointers", "secret-diary", "arrays-basics"}  # track lane too
     assert planner.hidden(v, Catalog.load(v)) >= {"dsa.arrays", "two-pointers", "arrays-basics"}
@@ -590,8 +777,9 @@ def test_private_concept_never_on_the_start_card(v):
 
     no_exam(v)
     states = {c: taught(c, 14) for c in ("two-pointers", "secret-diary")}
-    card = start_card(mode="learn", today=plan(v, states), assessments=[],
-                      open_mistakes=[], date="2026-11-15")
+    card = start_card(
+        mode="learn", today=plan(v, states), assessments=[], open_mistakes=[], date="2026-11-15"
+    )
     assert "**Taught, not yet checked:** Two pointers" in card
     assert "secret-diary" not in card and "Private concept" not in card
 
@@ -600,8 +788,10 @@ def test_find_due_and_planner_share_one_definition(v):
     from keepfold.index import Index
 
     no_exam(v)
-    states = {"arrays-basics": ConceptState("arrays-basics", "learning", next_due="2026-11-10"),
-              "two-pointers": ConceptState("two-pointers", "learning", next_due="2026-12-01")}
+    states = {
+        "arrays-basics": ConceptState("arrays-basics", "learning", next_due="2026-11-10"),
+        "two-pointers": ConceptState("two-pointers", "learning", next_due="2026-12-01"),
+    }
     idx = Index(v, Catalog.load(v), states)
     idx.day = "2026-11-15"
     found = [h["id"] for h in idx.find("", "due")]
@@ -613,21 +803,30 @@ def test_find_due_and_planner_share_one_definition(v):
 
 def test_gap_check_is_the_refresh_reason(v):
     no_exam(v)
-    states = {"heaps": ConceptState("heaps", "learning", next_due="2026-11-14",
-                                    solid_after="2026-11-09"),
-              "arrays-basics": due("arrays-basics", 0.5, next_due="2026-11-14")}
+    states = {
+        "heaps": ConceptState("heaps", "learning", next_due="2026-11-14", solid_after="2026-11-09"),
+        "arrays-basics": due("arrays-basics", 0.5, next_due="2026-11-14"),
+    }
     refresh = {i["id"]: i["why"] for i in plan(v, states) if i["kind"] == "refresh"}
-    assert refresh == {"heaps": "One more check after a break",
-                       "arrays-basics": "due 2026-11-14"}
+    assert refresh == {"heaps": "One more check after a break", "arrays-basics": "due 2026-11-14"}
 
 
 def test_gap_check_is_scheduled_on_solid_after(v):
     no_exam(v)
     log = EventLog(v)
     for day in (2, 3):  # the old Solid rule a day apart: FSRS alone waits weeks; first pass + 7
-        log.append(session="cli", kind="grade", source="tutor", now=at(day),
-                   fields={"object": "concept:heaps", "verdict": "correct", "confidence": 4,
-                           "item_type": "application"})
+        log.append(
+            session="cli",
+            kind="grade",
+            source="tutor",
+            now=at(day),
+            fields={
+                "object": "concept:heaps",
+                "verdict": "correct",
+                "confidence": 4,
+                "item_type": "application",
+            },
+        )
     states = replay(v, "2026-11-08")[0]
     assert states["heaps"].solid_after == states["heaps"].next_due == "2026-11-09"
     assert "heaps" not in [i["id"] for i in plan(v, states, now=at(8))]
@@ -638,6 +837,7 @@ def test_gap_check_is_scheduled_on_solid_after(v):
 
 
 # ---- ideas-r2 #5 model problem, #13 past-question cue ----------------------------------
+
 
 def test_refresh_names_oldest_solved_problem(v):
     no_exam(v)
@@ -662,24 +862,35 @@ def test_refresh_model_skips_a_private_problem(v):
         v.set_field("problem", id, "status", "solved")
         v.set_field("problem", id, "solved_on", day)
     p = v.root / "problems/lc-167.md"
-    p.write_text(p.read_text(encoding="utf-8").replace("---\n#", "private: true\n---\n#"),
-                 encoding="utf-8")
+    p.write_text(
+        p.read_text(encoding="utf-8").replace("---\n#", "private: true\n---\n#"), encoding="utf-8"
+    )
     models = {i.get("model") for i in plan(v, states, mode="review") if i["kind"] == "refresh"}
     assert "lc-167" not in models and "lc-1" in models
 
 
 def test_past_question_cue_is_escaped(v):
     no_exam(v)
-    hostile = ("![x](http://evil.example/a.png) [click](javascript:alert(1)) "
-               "<script>alert(1)</script> [[secret-diary]] **Why** is `two pointers` O(n)? "
-               "https://evil.example/x " + "pad " * 60)
+    hostile = (
+        "![x](http://evil.example/a.png) [click](javascript:alert(1)) "
+        "<script>alert(1)</script> [[secret-diary]] **Why** is `two pointers` O(n)? "
+        "https://evil.example/x " + "pad " * 60
+    )
     log = EventLog(v)
-    log.append(session="cli", kind="grade", source="tutor", now=at(10),
-               fields={"object": "concept:two-pointers", "verdict": "correct",
-                       "question": "old question"})
-    log.append(session="cli", kind="grade", source="tutor", now=at(11),
-               fields={"object": "concept:two-pointers", "verdict": "wrong",
-                       "question": hostile})
+    log.append(
+        session="cli",
+        kind="grade",
+        source="tutor",
+        now=at(10),
+        fields={"object": "concept:two-pointers", "verdict": "correct", "question": "old question"},
+    )
+    log.append(
+        session="cli",
+        kind="grade",
+        source="tutor",
+        now=at(11),
+        fields={"object": "concept:two-pointers", "verdict": "wrong", "question": hostile},
+    )
     cues = planner.last_questions(v)
     assert cues["two-pointers"] == hostile
     items = plan(v, {"two-pointers": due("two-pointers", 0.2)}, mode="review")
@@ -691,8 +902,7 @@ def test_past_question_cue_is_escaped(v):
     assert "secret-diary" in line and "\\*\\*Why\\*\\*" in line and "\\`two pointers\\`" in line
     assert line.endswith("…")
     assert len(line) < 260
-    assert "Past question" not in today_md(today=items, assessments=[],
-                                           as_of="2026-11-15")
+    assert "Past question" not in today_md(today=items, assessments=[], as_of="2026-11-15")
 
 
 def test_a_private_track_and_mistake_stay_out_of_every_plan_view(root, home):
@@ -709,18 +919,31 @@ def test_a_private_track_and_mistake_stay_out_of_every_plan_view(root, home):
     (root / "tracks" / "secret.md").write_text(
         '---\nid: "secret"\ntitle: "SECRET-TRACK-TITLE"\nprivate: true\ncurrent_day: 9\n---\n'
         f"# SECRET-TRACK-TITLE\n\n## Day 9\n- [ ] SECRET-ITEM read the diary\n\n## Owed\n{owed}",
-        encoding="utf-8")
+        encoding="utf-8",
+    )
     (root / "mistakes" / "dsa.hush.md").write_text(
         '---\nid: "dsa.hush"\ntitle: "SECRET-MISTAKE"\nprivate: true\n'
-        'concepts: ["[[two-pointers]]"]\n---\n# SECRET-MISTAKE\n', encoding="utf-8")
+        'concepts: ["[[two-pointers]]"]\n---\n# SECRET-MISTAKE\n',
+        encoding="utf-8",
+    )
     v, now = Vault(root), datetime.now(UTC)
-    EventLog(v).append(session="cli", kind="grade", source="tutor", now=now,
-                       fields={"object": "concept:two-pointers", "verdict": "wrong",
-                               "mistakes": ["dsa.hush", "dsa.off-by-one"]})
+    EventLog(v).append(
+        session="cli",
+        kind="grade",
+        source="tutor",
+        now=now,
+        fields={
+            "object": "concept:two-pointers",
+            "verdict": "wrong",
+            "mistakes": ["dsa.hush", "dsa.off-by-one"],
+        },
+    )
     catalog = Catalog.load(v)
     states, _ = planner.current_states(v, events.local_day(now), catalog)
-    seen = [json.dumps(today(v, catalog, states, now=now)),
-            json.dumps(planner.next_up(v, catalog, states, now=now))]
+    seen = [
+        json.dumps(today(v, catalog, states, now=now)),
+        json.dumps(planner.next_up(v, catalog, states, now=now)),
+    ]
     r = CliRunner().invoke(app, ["today", "--vault", str(root)])
     assert r.exit_code == 0, r.output
     seen += [r.output, (root / "Today.md").read_text(encoding="utf-8")]
@@ -740,15 +963,18 @@ def test_a_private_track_and_mistake_stay_out_of_every_plan_view(root, home):
 def test_a_shaky_prerequisite_leads_with_one_reason(v):
     """RR-19: a lapsed concept's weak `requires` ancestor is refreshed first, one line a plan."""
     no_exam(v)
-    catalog = cat(v, ("Hash maps", ["arrays-basics"]), ("Sorting", []),
-                  ("Tries", ["hash-maps"]))
-    states = {"hash-maps": due("hash-maps", 0.6), "sorting": due("sorting", 0.1),
-              "arrays-basics": ConceptState("arrays-basics", "learning"),
-              "two-pointers": ConceptState("two-pointers", "solid")}
+    catalog = cat(v, ("Hash maps", ["arrays-basics"]), ("Sorting", []), ("Tries", ["hash-maps"]))
+    states = {
+        "hash-maps": due("hash-maps", 0.6),
+        "sorting": due("sorting", 0.1),
+        "arrays-basics": ConceptState("arrays-basics", "learning"),
+        "two-pointers": ConceptState("two-pointers", "solid"),
+    }
 
     def refresh(states, cap=15):
-        return [(i["id"], i["why"]) for i in plan(v, states, catalog, cap=cap)
-                if i["kind"] == "refresh"]
+        return [
+            (i["id"], i["why"]) for i in plan(v, states, catalog, cap=cap) if i["kind"] == "refresh"
+        ]
 
     title = catalog.entries["arrays-basics"].title
     got = refresh(states)
@@ -756,8 +982,11 @@ def test_a_shaky_prerequisite_leads_with_one_reason(v):
     assert [i for i, _ in got] == ["arrays-basics", "sorting", "hash-maps"]
     assert sum("builds on it" in w for _, w in got) == 1
     # transitive: a due Tries reaches arrays-basics through hash-maps (solid here)
-    states2 = {**states, "hash-maps": ConceptState("hash-maps", "solid"),
-               "tries": due("tries", 0.5)}
+    states2 = {
+        **states,
+        "hash-maps": ConceptState("hash-maps", "solid"),
+        "tries": due("tries", 0.5),
+    }
     assert refresh(states2)[0] == ("arrays-basics", f"{title} first: Tries builds on it")
     # inside the cap: the ancestor takes the last slot's place, the lapsed concept stays
     assert [i for i, _ in refresh(states, cap=3)] == ["arrays-basics", "hash-maps"]

@@ -18,13 +18,23 @@ ISO = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 def grade(v, concept, when, verdict="correct"):
-    EventLog(v).append(session="cli", kind="grade", source="tutor", now=when,
-                       fields={"object": f"concept:{concept}", "verdict": verdict})
+    EventLog(v).append(
+        session="cli",
+        kind="grade",
+        source="tutor",
+        now=when,
+        fields={"object": f"concept:{concept}", "verdict": verdict},
+    )
 
 
 def touch(v, ids, when):
-    EventLog(v).append(session="cli", kind="log", source="tutor", now=when,
-                       fields={"payload": {"kind": "touch", "ids": ids}})
+    EventLog(v).append(
+        session="cli",
+        kind="log",
+        source="tutor",
+        now=when,
+        fields={"payload": {"kind": "touch", "ids": ids}},
+    )
 
 
 def two_subjects(root, now):
@@ -32,8 +42,7 @@ def two_subjects(root, now):
     three days ago and switched to DBMS an hour ago. Acme's test is 6 days out."""
     exam = (now.date() + timedelta(days=6)).isoformat()
     path = root / "assessments/acme-oa-2026.md"
-    path.write_text(path.read_text(encoding="utf-8").replace("2026-11-20", exam),
-                    encoding="utf-8")
+    path.write_text(path.read_text(encoding="utf-8").replace("2026-11-20", exam), encoding="utf-8")
     v = Vault(root)
     c = Catalog.load(v)
     c.add("domain", "DBMS")
@@ -43,7 +52,9 @@ def two_subjects(root, now):
     (root / "tracks/dbms-plan.md").write_text(
         '---\nid: "dbms-plan"\ntitle: "DBMS plan"\nsubject: "dbms"\n---\n# DBMS plan\n\n'
         "- [x] [[sql-joins]] Read the joins chapter\n- [ ] [[sql-joins]] Join drills\n"
-        "- [ ] [[indexes]] Index basics\n", encoding="utf-8")
+        "- [ ] [[indexes]] Index basics\n",
+        encoding="utf-8",
+    )
     grade(v, "two-pointers", now - timedelta(days=3), "wrong")
     grade(v, "sql-joins", now - timedelta(hours=1))
     return v, exam
@@ -64,7 +75,9 @@ def test_switching_subjects_puts_the_latest_first_with_no_dates_or_pressure(root
     assert groups[0]["title"] == "DBMS"
     assert groups[0]["last_day"] == events.local_day(now - timedelta(hours=1))
     assert [i["title"] for i in groups[0]["items"] if i["kind"] == "track"] == [
-        "Join drills", "Index basics"]
+        "Join drills",
+        "Index basics",
+    ]
     dsa = [i["title"] for i in groups[1]["items"] if i["kind"] == "track"]
     assert dsa[0] == "Two Sum II" and "two-pointers" in {i["id"] for i in groups[1]["items"]}
 
@@ -93,7 +106,9 @@ def test_switching_subjects_puts_the_latest_first_with_no_dates_or_pressure(root
     assert f"Acme OA · {exam}" in md and f"Acme OA · {exam}" in seen["card"]  # exams keep dates
     assert data["assessments"][0]["days_left"] > 0  # the countdown stays
     assert {p["id"]: (p["done"], p["left"]) for p in data["plans"]} == {
-        "dbms-plan": (1, 2), "sprint-test": (2, 3)}
+        "dbms-plan": (1, 2),
+        "sprint-test": (2, 3),
+    }
 
 
 def test_an_old_tracks_placement_date_stays_as_a_deadline_beside_exams(root, home):
@@ -104,11 +119,16 @@ def test_an_old_tracks_placement_date_stays_as_a_deadline_beside_exams(root, hom
     day = date.fromisoformat(events.local_day(now))
     due = (day + timedelta(days=9)).isoformat()
     path = root / "tracks/sprint-test.md"
-    path.write_text(path.read_text(encoding="utf-8").replace(
-        "current_day: 2", f'current_day: 2\nplacement_date: "{due}"'), encoding="utf-8")
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "current_day: 2", f'current_day: 2\nplacement_date: "{due}"'
+        ),
+        encoding="utf-8",
+    )
     v = Vault(root)
-    assert planner.deadlines(v, day) == [{"kind": "deadline", "id": "sprint-test",
-                                          "title": "Test sprint", "date": due, "days": 9}]
+    assert planner.deadlines(v, day) == [
+        {"kind": "deadline", "id": "sprint-test", "title": "Test sprint", "date": due, "days": 9}
+    ]
     assert planner.deadlines(v, day + timedelta(days=10)) == []  # a passed one leaves
 
     assert CliRunner().invoke(app, ["today", "--vault", str(root)]).exit_code == 0
@@ -124,7 +144,8 @@ def test_an_old_tracks_placement_date_stays_as_a_deadline_beside_exams(root, hom
     data = dashboard.build_data(v, now=now)
     dl = [a for a in data["assessments"] if a["kind"] == "deadline"]
     assert [(a["id"], a["company"], a["days_left"], a["date"]) for a in dl] == [
-        ("sprint-test", "Test sprint", 9, due)]
+        ("sprint-test", "Test sprint", 9, due)
+    ]
     steps = json.dumps([i for i in data["today"] if i["kind"] == "track"])
     assert due not in steps and not DAY_WORDS.search(steps)
     for text in (md, seen["card"]):
@@ -145,14 +166,18 @@ def test_last_active_is_a_pure_fold_and_a_touch_counts(root):
     later = planner.last_active(v, catalog, list(EventLog(v).iter_events()))
     assert later["dsa"]["ts"] > later["dbms"]["ts"]
     assert planner._by_recency(["math", "dbms", "dsa", "art"], later) == [
-        "dsa", "dbms", "math", "art"]  # never studied: last, in the given order
+        "dsa",
+        "dbms",
+        "math",
+        "art",
+    ]  # never studied: last, in the given order
 
 
 def test_a_plan_without_a_subject_field_takes_its_links_domain_or_its_own_id(root):
     v = Vault(root)
     (root / "tracks/reading.md").write_text(
-        '---\nid: "reading"\ntitle: "Reading list"\n---\n- [ ] Read SICP ch. 1\n',
-        encoding="utf-8")
+        '---\nid: "reading"\ntitle: "Reading list"\n---\n- [ ] Read SICP ch. 1\n', encoding="utf-8"
+    )
     by_id = {p["id"]: p for p in planner.plans(v, Catalog.load(v))}
     assert by_id["sprint-test"]["subject"] == "dsa"
     assert by_id["reading"]["subject"] == "reading"

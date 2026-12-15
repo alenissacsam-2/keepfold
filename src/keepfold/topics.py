@@ -55,8 +55,10 @@ FLOOR = 0.80  # the top-1 cosine p50 is 0.87, min 0.68
 # (a test's fake) gets FLOOR and MARGIN. CHAT-SORTING-3DEC §3, the LCA rule on the owner's
 # backlog: EmbeddingGemma at 0.78/0.03 is ~0.955 path precision (reweighted); 0.80/0.02 is the
 # bge-small calibration above. Re-run `keepfold topics eval` when a model is added.
-FILING = {"BAAI/bge-small-en-v1.5": (FLOOR, MARGIN),
-          "onnx-community/embeddinggemma-2-ONNX": (0.78, 0.03)}
+FILING = {
+    "BAAI/bge-small-en-v1.5": (FLOOR, MARGIN),
+    "onnx-community/embeddinggemma-2-ONNX": (0.78, 0.03),
+}
 # CHAT-SORTING-3DEC §8.4-5: what a chat is, for the night's file pass and the brain's "Unsorted
 # chats" ring alike: a resource whose `Source:` (page_source, lowercased) is a chat_import.LABELS
 # app other than a MEMORY_TOOLS one. CODING: chat_import.AGENTS' labels, coding sessions, never
@@ -84,6 +86,7 @@ MONTH_RE = re.compile(r"^\d{4}-\d{2}-01$")
 
 
 # ---- the tree ---------------------------------------------------------------------------
+
 
 @dataclass
 class Tree:
@@ -122,8 +125,11 @@ def tree(index: Index) -> Tree:
     parent: dict[str, str | None] = {}
     for i, n in hubs.items():
         rel = n["fields"].get("related") or []
-        parent[i] = None if i == ROOT else next(
-            (t for t in _edge_targets(rel) if t in hubs and t != i), None)
+        parent[i] = (
+            None
+            if i == ROOT
+            else next((t for t in _edge_targets(rel) if t in hubs and t != i), None)
+        )
     for i in sorted(hubs):  # break cycles at the first repeat
         seen, x = [i], parent[i]
         while x is not None:
@@ -140,14 +146,16 @@ def tree(index: Index) -> Tree:
 
 
 def page_hubs(n: dict, hubs) -> list[str]:
-    return list(dict.fromkeys(t for t in _edge_targets(n["fields"].get("related") or [])
-                              if t in hubs))
+    return list(
+        dict.fromkeys(t for t in _edge_targets(n["fields"].get("related") or []) if t in hubs)
+    )
 
 
 def _pages(index: Index):
     """Non-private resources and notes that are not hubs (the index holds no private page)."""
-    return ((i, n) for i, n in sorted(index._notes.items())
-            if n["kind"] in PAGE_KINDS and not is_hub(n))
+    return (
+        (i, n) for i, n in sorted(index._notes.items()) if n["kind"] in PAGE_KINDS and not is_hub(n)
+    )
 
 
 def members(index: Index, t: Tree) -> dict[str, set[str]]:
@@ -163,6 +171,7 @@ def unfiled(index: Index, t: Tree) -> list[str]:
 
 
 # ---- attach -------------------------------------------------------------------------------
+
 
 def heads(stack) -> dict[str, np.ndarray]:
     """Page id -> its chunk-0 unit vector (the first row per page in `semantic.vectors`)."""
@@ -193,8 +202,7 @@ class Attach:
     top: list[tuple[str, float]]  # the best 3 hubs, for suggestions
 
 
-def attach(vec, t: Tree, cents, exclude=(), margin: float = MARGIN,
-           floor: float = FLOOR) -> Attach:
+def attach(vec, t: Tree, cents, exclude=(), margin: float = MARGIN, floor: float = FLOOR) -> Attach:
     """The hub for unit vector `vec`: the LCA of every hub within `margin` of the best cosine
     to a member centroid; none under `floor` or at the root. A hub in `exclude` (the page's
     own) loses the page's vector first (leave-one-out)."""
@@ -241,8 +249,7 @@ def attach_text(index: Index, embed, text: str) -> Attach:
 _PRIMED: tuple = (None, None, None)  # prompt_hub's (vector stack, tree, centroids)
 
 
-def prompt_hub(index: Index, embed, prompt: str, hits: list[dict],
-               save: bool = True) -> str | None:
+def prompt_hub(index: Index, embed, prompt: str, hits: list[dict], save: bool = True) -> str | None:
     """The hub a chat prompt is about (keepfold_prime's `touch`), or None. Two views must agree:
     `attach` of the prompt's bare vector to the member centroids (floor TOUCH_FLOOR, the same
     margin and LCA back-off) and recall, where a hit that is not a mere graph neighbour must be
@@ -272,8 +279,9 @@ def prompt_hub(index: Index, embed, prompt: str, hits: list[dict],
     return None
 
 
-def attach_unfiled(index: Index, embed, margin: float = MARGIN, floor: float = FLOOR,
-                   limit: int | None = None) -> tuple[int, list[tuple[str, Attach]]]:
+def attach_unfiled(
+    index: Index, embed, margin: float = MARGIN, floor: float = FLOOR, limit: int | None = None
+) -> tuple[int, list[tuple[str, Attach]]]:
     """(pages tried, [(page, Attach)]) over the unfiled pages; `limit` tries a seeded sample."""
     t = tree(index)
     stack = head_stack(index, embed)
@@ -281,18 +289,18 @@ def attach_unfiled(index: Index, embed, margin: float = MARGIN, floor: float = F
     scope = [p for p in unfiled(index, t) if p in hv]
     if limit is not None:
         random.Random(0).shuffle(scope)
-        scope = scope[:max(0, limit)]
+        scope = scope[: max(0, limit)]
     return len(scope), [(p, attach(hv[p], t, cents, (), margin, floor)) for p in scope]
 
 
-def evaluate(index: Index, t: Tree, stack, margins=(0.01, 0.02, 0.03),
-             floor: float = FLOOR) -> list[dict]:
+def evaluate(
+    index: Index, t: Tree, stack, margins=(0.01, 0.02, 0.03), floor: float = FLOOR
+) -> list[dict]:
     """Leave-one-out over pages with hubs (REVIEW-1005 §1.7): per margin the share attached,
     and of those the share on one of the page's hubs or an ancestor (precision) or exactly
     on one (exact), plus attachments by depth."""
     hv, cents = heads(stack), centroids(index, t, stack)
-    pages = [(i, set(hs)) for i, n in _pages(index)
-             if i in hv and (hs := page_hubs(n, t.parent))]
+    pages = [(i, set(hs)) for i, n in _pages(index) if i in hv and (hs := page_hubs(n, t.parent))]
     rows = []
     for m in margins:
         att = ok = exact = 0
@@ -305,22 +313,32 @@ def evaluate(index: Index, t: Tree, stack, margins=(0.01, 0.02, 0.03),
             depth[t.depth(a.hub)] += 1
             exact += a.hub in hs
             ok += any(a.hub in t.path(h) for h in hs)
-        rows.append({"margin": m, "pages": len(pages),
-                     "attached": att / len(pages) if pages else 0.0,
-                     "precision": ok / att if att else 0.0,
-                     "exact": exact / att if att else 0.0, "depth": dict(sorted(depth.items()))})
+        rows.append(
+            {
+                "margin": m,
+                "pages": len(pages),
+                "attached": att / len(pages) if pages else 0.0,
+                "precision": ok / att if att else 0.0,
+                "exact": exact / att if att else 0.0,
+                "depth": dict(sorted(depth.items())),
+            }
+        )
     return rows
 
 
 def status(index: Index, t: Tree) -> dict:
     mem = members(index, t)
-    return {"hubs": len(t.parent),
-            "by_depth": dict(sorted(Counter(t.depth(h) for h in t.parent).items())),
-            "over_split": sum(len(ps) > SPLIT_N for ps in mem.values()),
-            "pages": sum(1 for _ in _pages(index)), "unfiled": len(unfiled(index, t))}
+    return {
+        "hubs": len(t.parent),
+        "by_depth": dict(sorted(Counter(t.depth(h) for h in t.parent).items())),
+        "over_split": sum(len(ps) > SPLIT_N for ps in mem.values()),
+        "pages": sum(1 for _ in _pages(index)),
+        "unfiled": len(unfiled(index, t)),
+    }
 
 
 # ---- page facts ---------------------------------------------------------------------------
+
 
 def alias(s: str, n: int = 80) -> str:
     """Link text must not contain [ ] |."""
@@ -340,8 +358,11 @@ def page_date(id: str, fields, body: str) -> str:
 
     d = fields.get("date")
     m = re.search(r"Date: (\d{4}-\d{2}-\d{2})", _timeline(body))
-    for day in (str(d)[:10] if d and DAY_RE.match(str(d)) else "", m.group(1) if m else "",
-                *DAY_RE.findall(id)):
+    for day in (
+        str(d)[:10] if d and DAY_RE.match(str(d)) else "",
+        m.group(1) if m else "",
+        *DAY_RE.findall(id),
+    ):
         try:
             return date.fromisoformat(day).isoformat()
         except ValueError:
@@ -356,7 +377,7 @@ def page_source(body: str) -> str:
 
 
 def chat_app(kind: str, body: str) -> str | None:
-    """"coding" for a coding-agent session, "chat" for another chat app's page (CHATS), else
+    """ "coding" for a coding-agent session, "chat" for another chat app's page (CHATS), else
     None: the one rule the file pass and the dashboard's ring share."""
     src = page_source(body).lower() if kind == "resource" else ""
     return "coding" if src in CODING else "chat" if src in CHATS else None
@@ -377,6 +398,7 @@ def _links(line: str, id: str) -> bool:
 
 # ---- body editing -------------------------------------------------------------------------
 
+
 def _parts(text: str) -> tuple[str, str]:
     p = _split(text)
     return ("".join(p[:3]), p[3]) if p else ("", text)
@@ -395,11 +417,10 @@ def _blank_tail(lines: list[str]) -> list[str]:
     n = 0
     while n < len(lines) and not lines[-1 - n].strip():
         n += 1
-    return lines[len(lines) - n:]
+    return lines[len(lines) - n :]
 
 
-def _set_section(body: str, heading: str, rows: list[str], nl: str, alts=(),
-                 before=()) -> str:
+def _set_section(body: str, heading: str, rows: list[str], nl: str, alts=(), before=()) -> str:
     """`## heading` (found under it or an alternative name, then renamed) holding `rows`, its
     trailing blank lines kept; no rows removes the section. A missing one goes before the first
     `before` heading present, else at the end."""
@@ -411,12 +432,18 @@ def _set_section(body: str, heading: str, rows: list[str], nl: str, alts=(),
         tail = _blank_tail(lines[s:e])
         if block:
             block += tail or ([nl] if e < len(lines) else [])
-        if block and lines[e - 1:e] and not lines[e - 1].endswith("\n") and e == len(lines):
+        if block and lines[e - 1 : e] and not lines[e - 1].endswith("\n") and e == len(lines):
             block[-1] = block[-1].rstrip("\r\n")  # the file had no final newline
-        lines[s - 1:e] = block
+        lines[s - 1 : e] = block
     elif block:
-        at = next((i for i, ln in enumerate(lines) if (m := HEADING_RE.match(ln.rstrip("\r\n")))
-                   and m.group(2) in before), len(lines))
+        at = next(
+            (
+                i
+                for i, ln in enumerate(lines)
+                if (m := HEADING_RE.match(ln.rstrip("\r\n"))) and m.group(2) in before
+            ),
+            len(lines),
+        )
         if at < len(lines):
             block.append(nl)
         if at and lines[at - 1].strip():
@@ -437,14 +464,14 @@ def _set_partof(body: str, line: str, nl: str) -> str:
     while j < len(lines) and not lines[j].strip():
         j += 1
     if j < len(lines) and lines[j].startswith("Part of "):
-        lines[j] = line + (lines[j][len(lines[j].rstrip("\r\n")):] or nl)
+        lines[j] = line + (lines[j][len(lines[j].rstrip("\r\n")) :] or nl)
         return "".join(lines)
     if not lines[h].endswith("\n"):
         lines[h] += nl
     new = [nl, line + nl]
     if h + 1 < len(lines) and lines[h + 1].strip():
         new.append(nl)
-    lines[h + 1:h + 1] = new
+    lines[h + 1 : h + 1] = new
     return "".join(lines)
 
 
@@ -453,7 +480,7 @@ def _owned(body: str, headings) -> list[str]:
     lines = body.splitlines(keepends=True)
     for name in headings:
         if sec := _find(lines, (name,)):
-            del lines[sec[0] - 1:sec[1]]
+            del lines[sec[0] - 1 : sec[1]]
     h = next((i for i, ln in enumerate(lines) if ln.startswith("# ")), None)
     if h is not None:
         part = next((j for j in range(h + 1, len(lines)) if lines[j].strip()), None)
@@ -466,13 +493,13 @@ def _topics_line(body: str, line: str | None, nl: str) -> str:
     m = TOP_RE.search(body)
     if m:
         if line is not None:
-            return body[:m.start()] + line + body[m.end():]
+            return body[: m.start()] + line + body[m.end() :]
         end = m.end() + (len(nl) if body.startswith(nl, m.end()) else 0)
-        return body[:m.start()] + body[end:]
+        return body[: m.start()] + body[end:]
     if line is None:
         return body
     if t := TL_RE.search(body):
-        return body[:t.end()] + nl + line + body[t.end():]
+        return body[: t.end()] + nl + line + body[t.end() :]
     lines = body.splitlines(keepends=True)
     if lines and lines[0].startswith("# "):
         if not lines[0].endswith("\n"):
@@ -486,6 +513,7 @@ def _topics_line(body: str, line: str | None, nl: str) -> str:
 
 
 # ---- place --------------------------------------------------------------------------------
+
 
 def _hub_page(vault: Vault, id: str):
     """The public hub note `id`, else None."""
@@ -533,8 +561,9 @@ def _hub_add(id: str, line: str):
         sec = _find(lines, CONV[::-1])
         if sec is None:
             kids = _find(lines, ("Sub-topics", "Subtopics"))
-            return prefix + _set_section(body, CONV[1] if kids else CONV[0], [line], nl,
-                                         before=(WATCHED,))
+            return prefix + _set_section(
+                body, CONV[1] if kids else CONV[0], [line], nl, before=(WATCHED,)
+            )
         s, e = sec
         if any(_links(ln, id) for ln in lines[s:e]):
             return text
@@ -557,8 +586,9 @@ def _hub_drop(id: str):
         if sec is None:
             return text
         s, e = sec
-        return prefix + "".join(ln for k, ln in enumerate(lines)
-                                if not (s <= k < e and _links(ln, id)))
+        return prefix + "".join(
+            ln for k, ln in enumerate(lines) if not (s <= k < e and _links(ln, id))
+        )
 
     return change
 
@@ -577,21 +607,34 @@ def place(vault: Vault, page_id: str, hubs: list[str], kind: str | None = None) 
             raise VaultError("invalid_argument", "Only resources and notes take topics.")
         note = vault.read(kind, page_id)
         if is_private(note):
-            raise VaultError("invalid_argument", "A private page is never filed under a topic: "
-                             "hub pages list their pages.")
+            raise VaultError(
+                "invalid_argument",
+                "A private page is never filed under a topic: hub pages list their pages.",
+            )
         tags = note.fields.get("tags")
         if isinstance(tags, list) and "topic" in tags:
-            raise VaultError("invalid_argument", f"'{page_id}' is a topic hub; its parent is "
-                             "the first hub in its related list.")
+            raise VaultError(
+                "invalid_argument",
+                f"'{page_id}' is a topic hub; its parent is the first hub in its related list.",
+            )
         bad = [h for h in hubs if _hub_page(vault, h) is None]
         if bad:
-            raise VaultError("invalid_argument", f"Not topic hubs: {', '.join(bad)}; use hub "
-                             "ids (notes tagged topic).")
-        old = [t for t in dict.fromkeys(_edge_targets(note.fields.get("related") or []))
-               if _hub_page(vault, t) is not None]
+            raise VaultError(
+                "invalid_argument",
+                f"Not topic hubs: {', '.join(bad)}; use hub ids (notes tagged topic).",
+            )
+        old = [
+            t
+            for t in dict.fromkeys(_edge_targets(note.fields.get("related") or []))
+            if _hub_page(vault, t) is not None
+        ]
         changed = vault._mutate(note.path, _page_change(old, hubs))
-        line = conv_line(page_id, str(note.fields.get("title") or page_id),
-                         page_date(page_id, note.fields, note.body), page_source(note.body))
+        line = conv_line(
+            page_id,
+            str(note.fields.get("title") or page_id),
+            page_date(page_id, note.fields, note.body),
+            page_source(note.body),
+        )
         for h in hubs:
             changed |= vault._mutate(vault.path_for("note", h), _hub_add(page_id, line))
         for h in old:
@@ -602,10 +645,11 @@ def place(vault: Vault, page_id: str, hubs: list[str], kind: str | None = None) 
 
 # ---- build --------------------------------------------------------------------------------
 
+
 def _watched(body: str) -> list[str]:
     lines = body.splitlines()
     sec = _find(lines, (WATCHED,))
-    return [ln[2:].strip() for ln in lines[sec[0]:sec[1]] if ln.startswith("- ")] if sec else []
+    return [ln[2:].strip() for ln in lines[sec[0] : sec[1]] if ln.startswith("- ")] if sec else []
 
 
 def build(vault: Vault, index: Index, dry_run: bool = False, only=None) -> Counter:
@@ -615,8 +659,15 @@ def build(vault: Vault, index: Index, dry_run: bool = False, only=None) -> Count
     t = tree(index)
     mem = members(index, t)
     notes = index._notes
-    info = {p: (page_date(p, notes[p]["fields"], notes[p]["body"]), page_source(notes[p]["body"]),
-                notes[p]["title"]) for ps in mem.values() for p in ps}
+    info = {
+        p: (
+            page_date(p, notes[p]["fields"], notes[p]["body"]),
+            page_source(notes[p]["body"]),
+            notes[p]["title"],
+        )
+        for ps in mem.values()
+        for p in ps
+    }
     acts = {h: _watched(notes[h]["body"]) for h in t.parent}
     kids = t.kids
     memo: dict[str, frozenset] = {}
@@ -628,13 +679,16 @@ def build(vault: Vault, index: Index, dry_run: bool = False, only=None) -> Count
 
     def span(h: str) -> tuple[str, str, int]:
         a = [x for k in [h, *kids.get(h, [])] for x in acts[k]]
-        ds = sorted([info[p][0] for p in sub(h) if info[p][0]]
-                    + [x[1:8] for x in a if x.startswith("[")]) or ["?"]
+        ds = sorted(
+            [info[p][0] for p in sub(h) if info[p][0]] + [x[1:8] for x in a if x.startswith("[")]
+        ) or ["?"]
         return ds[0], ds[-1], len(sub(h)) + len(a)
 
     def convs(h: str) -> list[str]:
-        return [conv_line(p, info[p][2], info[p][0], info[p][1])
-                for p in sorted(mem.get(h, ()), key=lambda p: (info[p][0], p))]
+        return [
+            conv_line(p, info[p][2], info[p][0], info[p][1])
+            for p in sorted(mem.get(h, ()), key=lambda p: (info[p][0], p))
+        ]
 
     def subs_of(h: str) -> list[str]:
         return sorted((s for s in kids.get(h, []) if sub(s) or acts[s]), key=lambda s: -span(s)[2])
@@ -646,8 +700,10 @@ def build(vault: Vault, index: Index, dry_run: bool = False, only=None) -> Count
             rows = []
             for d in kids.get(h, []):
                 if ss := subs_of(d):
-                    rows.append(f"- [[{d}|{alias(t.title[d])}]]: {len(ss)} subtopics, "
-                                f"{sum(span(s)[2] for s in ss)} items")
+                    rows.append(
+                        f"- [[{d}|{alias(t.title[d])}]]: {len(ss)} subtopics, "
+                        f"{sum(span(s)[2] for s in ss)} items"
+                    )
             plans[h] = (None, [("Areas", rows, ())])
             continue
         if p == ROOT:
@@ -656,11 +712,15 @@ def build(vault: Vault, index: Index, dry_run: bool = False, only=None) -> Count
             for s in ss:
                 a, b, c = span(s)
                 nk = len([k for k in kids.get(s, []) if sub(k)])
-                rows.append(f"- [[{s}|{alias(t.title[s])}]]: {c} items, {a[:7]} to {b[:7]}"
-                            + (f" ({nk} sub-topics)" if nk else ""))
+                rows.append(
+                    f"- [[{s}|{alias(t.title[s])}]]: {c} items, {a[:7]} to {b[:7]}"
+                    + (f" ({nk} sub-topics)" if nk else "")
+                )
             partof = f"Part of [[{ROOT}]]."
-            plans[h] = (partof, [("Subtopics", rows, ()),
-                                 (CONV[1] if ss else CONV[0], convs(h), CONV)])
+            plans[h] = (
+                partof,
+                [("Subtopics", rows, ()), (CONV[1] if ss else CONV[0], convs(h), CONV)],
+            )
             continue
         first, last, count = span(h)
         ks = sorted((k for k in kids.get(h, []) if sub(k)), key=lambda k: -span(k)[2])
@@ -671,11 +731,19 @@ def build(vault: Vault, index: Index, dry_run: bool = False, only=None) -> Count
         if p is not None:
             partof = f"Part of [[{p}|{alias(t.title[p])}]]" + (
                 f" · first explored {first} · last {last} · "
-                + ", ".join(f"{c} {n}" for c, n in by_src.most_common()) if count else "")
-        rows = [f"- [[{k}|{alias(t.title[k])}]]: {span(k)[2]} conversations, "
-                f"{span(k)[0][:7]} to {span(k)[1][:7]}" for k in ks]
-        plans[h] = (partof, [("Sub-topics", rows, ()),
-                             (CONV[1] if ks else CONV[0], convs(h), CONV)])
+                + ", ".join(f"{c} {n}" for c, n in by_src.most_common())
+                if count
+                else ""
+            )
+        rows = [
+            f"- [[{k}|{alias(t.title[k])}]]: {span(k)[2]} conversations, "
+            f"{span(k)[0][:7]} to {span(k)[1][:7]}"
+            for k in ks
+        ]
+        plans[h] = (
+            partof,
+            [("Sub-topics", rows, ()), (CONV[1] if ks else CONV[0], convs(h), CONV)],
+        )
 
     def hub_change(plan):
         partof, secs = plan
@@ -686,8 +754,14 @@ def build(vault: Vault, index: Index, dry_run: bool = False, only=None) -> Count
             nl = _newline(text)
             new = _set_partof(body, partof, nl) if partof else body
             for name, rows, alts in secs:
-                new = _set_section(new, name, rows, nl, tuple(a for a in alts if a != name),
-                                   before=(*CONV, WATCHED) if name not in CONV else (WATCHED,))
+                new = _set_section(
+                    new,
+                    name,
+                    rows,
+                    nl,
+                    tuple(a for a in alts if a != name),
+                    before=(*CONV, WATCHED) if name not in CONV else (WATCHED,),
+                )
             if _owned(new, heads_) != _owned(body, heads_):
                 raise _Unsafe
             return prefix + new
@@ -695,8 +769,11 @@ def build(vault: Vault, index: Index, dry_run: bool = False, only=None) -> Count
         return change
 
     done: Counter = Counter()
-    jobs = [(vault.path_for("note", h), hub_change(plans[h]), "hubs") for h in sorted(plans)
-            if only is None or h in only]
+    jobs = [
+        (vault.path_for("note", h), hub_change(plans[h]), "hubs")
+        for h in sorted(plans)
+        if only is None or h in only
+    ]
     if only is None:
         jobs += _month_jobs(vault, index, t, mem, info)
     with _maybe_lock(vault, dry_run):
@@ -728,6 +805,7 @@ def _maybe_lock(vault: Vault, dry_run: bool):
 def _month_jobs(vault: Vault, index: Index, t: Tree, mem: dict, info: dict) -> list:
     """`## Links` on each month page: topics that month rolled up to depth 2, most pages first,
     and projects its digest lines name (ported from the import's build_hubs)."""
+
     def top(h: str) -> str:
         while t.depth(h) > 2:
             h = t.parent[h]
@@ -756,19 +834,26 @@ def _month_jobs(vault: Vault, index: Index, t: Tree, mem: dict, info: dict) -> l
         def change(text: str, links=links) -> str:
             base = re.split(r"\n## Links\n", text)[0].rstrip() + "\n"
             digest = "\n".join(ln for ln in base.splitlines() if " digest " in ln)
-            proj = [f"- [[{pid}]]" for pid, rx in projects
-                    if digest and len({x.lower() for x in rx.findall(digest)}) >= 2]
+            proj = [
+                f"- [[{pid}]]"
+                for pid, rx in projects
+                if digest and len({x.lower() for x in rx.findall(digest)}) >= 2
+            ]
             if not (links or proj):
                 return text
-            return base + "\n## Links\n" + (
-                "Topics this month:\n" + "\n".join(links) + "\n" if links else "") + (
-                "Projects mentioned:\n" + "\n".join(proj) + "\n" if proj else "")
+            return (
+                base
+                + "\n## Links\n"
+                + ("Topics this month:\n" + "\n".join(links) + "\n" if links else "")
+                + ("Projects mentioned:\n" + "\n".join(proj) + "\n" if proj else "")
+            )
 
         jobs.append((vault.path_for("journal", mid), change, "months"))
     return jobs
 
 
 # ---- split proposals (REVIEW-1005 §6) ------------------------------------------------------
+
 
 def _kmeans(X: np.ndarray, k: int, seed: int) -> np.ndarray:
     """Spherical k-means with k-means++ starts: labels of the best of RESTARTS seeded runs by
@@ -779,8 +864,9 @@ def _kmeans(X: np.ndarray, k: int, seed: int) -> np.ndarray:
         C = [X[rng.integers(len(X))]]
         for _ in range(k - 1):
             w = np.clip(1.0 - np.max(X @ np.asarray(C).T, axis=1), 0.0, None).astype(float) ** 2
-            C.append(X[rng.choice(len(X), p=w / w.sum())] if w.sum() > 1e-12
-                     else X[rng.integers(len(X))])
+            C.append(
+                X[rng.choice(len(X), p=w / w.sum())] if w.sum() > 1e-12 else X[rng.integers(len(X))]
+            )
         C = np.asarray(C)
         for _ in range(ITERS):
             lab = np.argmax(X @ C.T, axis=1)
@@ -840,26 +926,43 @@ def _cluster(X: np.ndarray, seed: int):
         if lab2 is not None and np.bincount(lab2).max() <= MAX_SHARE * n and s2.mean() >= SIL_MIN:
             k, lab, s, sil = k + 1, lab2, s2, float(s2.mean())
         else:
-            note = (f"one cluster holds {np.bincount(lab).max() / n:.0%} of the pages; k+1 did not "
-                    "split it")
+            note = (
+                f"one cluster holds {np.bincount(lab).max() / n:.0%} of the pages; k+1 did not "
+                "split it"
+            )
     return k, lab, s, sil, note
 
 
 def _terms(titles: list[list[str]]) -> list[list[str]]:
     """c-TF-IDF: per cluster the top 3 title words by tf x log(1 + mean cluster words / the
     word's count over all clusters); stopwords and digits never count."""
-    tf = [Counter(w for t in ts for w in re.findall(r"[a-z]+", t.lower())
-                  if len(w) > 1 and w not in LABEL_STOP) for ts in titles]
+    tf = [
+        Counter(
+            w
+            for t in ts
+            for w in re.findall(r"[a-z]+", t.lower())
+            if len(w) > 1 and w not in LABEL_STOP
+        )
+        for ts in titles
+    ]
     total: Counter = Counter()
     for c in tf:
         total.update(c)
     avg = sum(total.values()) / max(len(tf), 1)
-    return [[w for w, _ in sorted(c.items(), key=lambda x: (
-        -x[1] * math.log(1 + avg / total[x[0]]), x[0]))[:3]] for c in tf]
+    return [
+        [
+            w
+            for w, _ in sorted(
+                c.items(), key=lambda x: (-x[1] * math.log(1 + avg / total[x[0]]), x[0])
+            )[:3]
+        ]
+        for c in tf
+    ]
 
 
-def _proposal(index: Index, hub: str, ids: list[str], hv: dict, seed: int = 0,
-              gate: bool = True) -> dict | None:
+def _proposal(
+    index: Index, hub: str, ids: list[str], hv: dict, seed: int = 0, gate: bool = True
+) -> dict | None:
     """The split proposal over pages `ids` (sorted): clusters of at least MIN_CHILD pages with a
     non-negative silhouette, the rest in `stay`. None under SIL_MIN or with fewer than 2
     clusters, unless `gate` is off (the eval)."""
@@ -887,12 +990,23 @@ def _proposal(index: Index, hub: str, ids: list[str], hv: dict, seed: int = 0,
     for g, words in zip(groups, terms, strict=True):
         cen = X[g].sum(axis=0)
         near = sorted(g, key=lambda i: (-float(X[i] @ cen), ids[i]))[:5]
-        clusters.append({"members": [ids[i] for i in g], "terms": words,
-                         "sample_titles": [title[ids[i]] for i in near]})
+        clusters.append(
+            {
+                "members": [ids[i] for i in g],
+                "terms": words,
+                "sample_titles": [title[ids[i]] for i in near],
+            }
+        )
     digest = hashlib.sha256(json.dumps([hub, ids, k, seed]).encode()).hexdigest()[:16]
-    return {"hub": hub, "hash": digest, "k": k, "silhouette": round(sil, 4),
-            "clusters": clusters, "stay": sorted(ids[i] for i in stay),
-            **({"note": note} if note else {})}
+    return {
+        "hub": hub,
+        "hash": digest,
+        "k": k,
+        "silhouette": round(sil, 4),
+        "clusters": clusters,
+        "stay": sorted(ids[i] for i in stay),
+        **({"note": note} if note else {}),
+    }
 
 
 def propose_split(index: Index, t: Tree, stack, hub: str, seed: int = 0) -> dict | None:
@@ -910,10 +1024,19 @@ def split_candidates(index: Index, t: Tree) -> list[tuple[str, int]]:
     """(hub, direct pages): hubs over SPLIT_N above MAX_DEPTH, biggest first, then parents of
     children still marked `names: provisional`."""
     mem = members(index, t)
-    over = sorted((h for h, ps in mem.items() if len(ps) > SPLIT_N and t.depth(h) < MAX_DEPTH),
-                  key=lambda h: (-len(mem[h]), h))
-    prov = sorted({p for h, p in t.parent.items() if p is not None and p not in over
-                   and index._notes[h]["fields"].get("names") == "provisional"})
+    over = sorted(
+        (h for h, ps in mem.items() if len(ps) > SPLIT_N and t.depth(h) < MAX_DEPTH),
+        key=lambda h: (-len(mem[h]), h),
+    )
+    prov = sorted(
+        {
+            p
+            for h, p in t.parent.items()
+            if p is not None
+            and p not in over
+            and index._notes[h]["fields"].get("names") == "provisional"
+        }
+    )
     return [(h, len(mem.get(h, ()))) for h in over + prov]
 
 
@@ -932,13 +1055,20 @@ def write_proposal(vault: Vault, prop: dict) -> None:
 
 def auto_children(prop: dict) -> list[dict]:
     """Offline names for `--apply --auto-names`: the c-TF-IDF terms."""
-    return [{"title": " ".join(c["terms"]).title() or f"Group {k + 1}",
-             "desc": "Provisional name from the page titles: " + (", ".join(c["terms"]) or "none")
-             + "."} for k, c in enumerate(prop["clusters"])]
+    return [
+        {
+            "title": " ".join(c["terms"]).title() or f"Group {k + 1}",
+            "desc": "Provisional name from the page titles: "
+            + (", ".join(c["terms"]) or "none")
+            + ".",
+        }
+        for k, c in enumerate(prop["clusters"])
+    ]
 
 
-def apply_split(vault: Vault, index: Index, embed, hub: str, hash: str, children,
-                provisional: bool = False) -> dict:
+def apply_split(
+    vault: Vault, index: Index, embed, hub: str, hash: str, children, provisional: bool = False
+) -> dict:
     """Create the named child hubs of `hub` and move their pages there, after recomputing the
     proposal and checking its hash. Everything is validated before the first write. Returns
     {children[{id, title, n}], stayed, moved}."""
@@ -948,16 +1078,19 @@ def apply_split(vault: Vault, index: Index, embed, hub: str, hash: str, children
         raise invalid(f"'{hub}' is not a topic hub.")
     prop = propose_split(index, t, head_stack(index, embed), hub)
     if prop is None or prop["hash"] != hash:
-        raise invalid("The split proposal no longer matches: pages changed; run keepfold_reflect "
-                      "again.")
+        raise invalid(
+            "The split proposal no longer matches: pages changed; run keepfold_reflect again."
+        )
     if not isinstance(children, list) or not children or len(children) > MAX_K:
         raise invalid(f"children must be a list of 1 to {MAX_K} {{title, desc, members?}}.")
     if not all(isinstance(c, dict) for c in children):
         raise invalid("Each child is an object {title, desc, members?}.")
     own = all(c.get("members") is not None for c in children)
     if not own and len(children) != len(prop["clusters"]):
-        raise invalid(f"Give {len(prop['clusters'])} children, one per cluster in order, or a "
-                      "members list on every child.")
+        raise invalid(
+            f"Give {len(prop['clusters'])} children, one per cluster in order, or a "
+            "members list on every child."
+        )
     direct = set(members(index, t).get(hub, ()))
     plan, uses = [], Counter()
     for k, c in enumerate(children):
@@ -981,8 +1114,9 @@ def apply_split(vault: Vault, index: Index, embed, hub: str, hash: str, children
     for title, _, _ in plan:
         base = f"{hub}-{page_slug(title)}"[:70].rstrip("-.")
         cid, n = base, 2
-        while cid in ids or any((vault.root / d / f"{cid}.md").exists()
-                                for k in vault.KIND_DIRS for d in vault.dirs(k)):
+        while cid in ids or any(
+            (vault.root / d / f"{cid}.md").exists() for k in vault.KIND_DIRS for d in vault.dirs(k)
+        ):
             cid = f"{base[:66].rstrip('-.')}-{n}"
             n += 1
         ids.append(cid)
@@ -995,8 +1129,14 @@ def apply_split(vault: Vault, index: Index, embed, hub: str, hash: str, children
         moves[m] = (hs, index._notes[m]["kind"])
     with vault.lock():
         for cid, (title, desc, _) in zip(ids, plan, strict=True):
-            fields = {"title": title, "kind": "note", "note_type": "structure", "tags": ["topic"],
-                      "related": [f"[[{hub}]]"], "summary": desc}
+            fields = {
+                "title": title,
+                "kind": "note",
+                "note_type": "structure",
+                "tags": ["topic"],
+                "related": [f"[[{hub}]]"],
+                "summary": desc,
+            }
             if provisional:
                 fields["names"] = "provisional"
             vault.create_note("note", cid, fields, f"# {title}\n\n{desc}\n")
@@ -1004,9 +1144,14 @@ def apply_split(vault: Vault, index: Index, embed, hub: str, hash: str, children
             place(vault, m, hs, kind)
         index.refresh()
         build(vault, index, only={hub, *ids})
-    return {"children": [{"id": cid, "title": title, "n": len(ms)}
-                         for cid, (title, _, ms) in zip(ids, plan, strict=True)],
-            "stayed": len(direct - set(uses)), "moved": len(uses)}
+    return {
+        "children": [
+            {"id": cid, "title": title, "n": len(ms)}
+            for cid, (title, _, ms) in zip(ids, plan, strict=True)
+        ],
+        "stayed": len(direct - set(uses)),
+        "moved": len(uses),
+    }
 
 
 def _browse(sizes: list[int], left: int, n: int) -> float:
@@ -1068,12 +1213,19 @@ def evaluate_splits(index: Index, t: Tree, stack, seed: int = 0) -> dict:
         X = np.stack([hv[p] for p in ids])
         man = np.array([label[p] for p in ids])
         inside = man >= 0
-        msil = (float(_silhouette(X[inside], man[inside]).mean())
-                if len(set(man[inside].tolist())) > 1 else 0.0)
+        msil = (
+            float(_silhouette(X[inside], man[inside]).mean())
+            if len(set(man[inside].tolist())) > 1
+            else 0.0
+        )
         mgroups = [np.flatnonzero(man == j).tolist() for j in sorted(set(man[inside].tolist()))]
-        row = {"hub": h, "n": len(ids), "manual_sil": msil,
-               "manual_browse": _browse([len(g) for g in mgroups], int((~inside).sum()), len(ids)),
-               "manual_cohesion": _cohesion(X, mgroups)}
+        row = {
+            "hub": h,
+            "n": len(ids),
+            "manual_sil": msil,
+            "manual_browse": _browse([len(g) for g in mgroups], int((~inside).sum()), len(ids)),
+            "manual_cohesion": _cohesion(X, mgroups),
+        }
         prop = _proposal(index, h, ids, hv, seed, gate=False)
         if prop is not None:
             pos = {p: i for i, p in enumerate(ids)}
@@ -1081,9 +1233,13 @@ def evaluate_splits(index: Index, t: Tree, stack, seed: int = 0) -> dict:
             auto = np.full(len(ids), -1)
             for j, g in enumerate(agroups):
                 auto[g] = j
-            row.update(auto_sil=prop["silhouette"], k=prop["k"],
-                       auto_browse=_browse([len(g) for g in agroups], len(prop["stay"]), len(ids)),
-                       auto_cohesion=_cohesion(X, agroups), ari=_ari(man, auto))
+            row.update(
+                auto_sil=prop["silhouette"],
+                k=prop["k"],
+                auto_browse=_browse([len(g) for g in agroups], len(prop["stay"]), len(ids)),
+                auto_cohesion=_cohesion(X, agroups),
+                ari=_ari(man, auto),
+            )
         rows.append(row)
     done = [r for r in rows if "auto_browse" in r]
 
@@ -1091,11 +1247,18 @@ def evaluate_splits(index: Index, t: Tree, stack, seed: int = 0) -> dict:
         return float(np.median([r[key] for r in rs])) if rs else 0.0
 
     man_b, auto_b = med("manual_browse", done), med("auto_browse", done)
-    return {"hubs": len(rows), "compared": len(done),
-            "manual_sil_p25": float(np.percentile([r["manual_sil"] for r in rows], 25))
-            if rows else 0.0,
-            "manual_sil_median": med("manual_sil", rows),
-            "manual_browse": man_b, "auto_browse": auto_b,
-            "browse_ratio": auto_b / man_b if man_b > 0 else 0.0,
-            "manual_cohesion": med("manual_cohesion", done),
-            "auto_cohesion": med("auto_cohesion", done), "ari": med("ari", done), "rows": rows}
+    return {
+        "hubs": len(rows),
+        "compared": len(done),
+        "manual_sil_p25": float(np.percentile([r["manual_sil"] for r in rows], 25))
+        if rows
+        else 0.0,
+        "manual_sil_median": med("manual_sil", rows),
+        "manual_browse": man_b,
+        "auto_browse": auto_b,
+        "browse_ratio": auto_b / man_b if man_b > 0 else 0.0,
+        "manual_cohesion": med("manual_cohesion", done),
+        "auto_cohesion": med("auto_cohesion", done),
+        "ari": med("ari", done),
+        "rows": rows,
+    }

@@ -14,8 +14,9 @@ from keepfold.browse import load_settings, sites
 from keepfold.vault import Vault
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("bench_chat_data",
-                                              ROOT / "scripts" / "bench_chat_data.py")
+spec = importlib.util.spec_from_file_location(
+    "bench_chat_data", ROOT / "scripts" / "bench_chat_data.py"
+)
 bench = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bench)
 BOUND_S = 1.5  # the target on a 90-day vault; this one is ~50x smaller
@@ -33,7 +34,9 @@ def lists(home):
     (home / ".keepfold").mkdir()
     (home / ".keepfold" / "config.yaml").write_text(
         "browse:\n  visible_to_claude: true\n  private_domains: [s1.example, docs.s2.example]\n"
-        "  deny_domains: [docs.s4.example]\n", encoding="utf-8")
+        "  deny_domains: [docs.s4.example]\n",
+        encoding="utf-8",
+    )
 
 
 @pytest.mark.slow
@@ -67,6 +70,14 @@ def test_lean_counts_decide_every_key_as_every_url_did(heavy, lists, monkeypatch
 def test_url_host_is_urlsplits():
     from urllib.parse import urlsplit
 
-    for url in ("https://WWW.A.example./p?q=1", "https://a.example?q=x/y", "http://u:p@b.ex:8/",
-                "file:///C:/x", "about:blank", "https://[::1]:80/x", "http:/x/y", ""):
+    for url in (
+        "https://WWW.A.example./p?q=1",
+        "https://a.example?q=x/y",
+        "http://u:p@b.ex:8/",
+        "file:///C:/x",
+        "about:blank",
+        "https://[::1]:80/x",
+        "http:/x/y",
+        "",
+    ):
         assert sites.url_host(url) == (urlsplit(url).hostname or "").rstrip("."), url

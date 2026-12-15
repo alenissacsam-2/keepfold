@@ -42,8 +42,8 @@ def fx(name: str):
 
 def new_key() -> bytes:
     return rsa.generate_private_key(65537, 2048).private_bytes(
-        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
-        serialization.NoEncryption())
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
 
 
 KEY = new_key()
@@ -61,12 +61,14 @@ class FakeMS:
 
     def __init__(self):
         self.data: dict[str, object] = {
-            "/v1.0/users|": fx("users_1"), "/v1.0/users|PAGE2": fx("users_2"),
+            "/v1.0/users|": fx("users_1"),
+            "/v1.0/users|PAGE2": fx("users_2"),
             "/v1.0/domains|": fx("domains"),
             f"/v1.0/groups/{G_A}/transitiveMembers|": fx("group_a_1"),
             f"/v1.0/groups/{G_A}/transitiveMembers|PAGE2": fx("group_a_2"),
             f"/v1.0/groups/{G_B}/transitiveMembers|": fx("group_b"),
-            "/sites/x|": {"ok": True}, "/v1.0/me|": {"ok": True},
+            "/sites/x|": {"ok": True},
+            "/v1.0/me|": {"ok": True},
         }
         self.status: dict[str, int] = {}
         self.token = fx("token")
@@ -83,8 +85,18 @@ class FakeMS:
     def token_calls(self):
         return [c for c in self.calls if c[0] == "POST"]
 
-    def __call__(self, url, *, hosts, method="GET", headers=None, body=None, max_bytes=0,
-                 zero_egress=True, private=None):
+    def __call__(
+        self,
+        url,
+        *,
+        hosts,
+        method="GET",
+        headers=None,
+        body=None,
+        max_bytes=0,
+        zero_egress=True,
+        private=None,
+    ):
         u = urlsplit(url)
         assert u.scheme == "https" and u.hostname in hosts, "a host the kind did not list"
         hdr = {k.lower(): v for k, v in (headers or {}).items()}
@@ -106,11 +118,16 @@ class FakeMS:
         form = dict(parse_qsl(body.decode()))
         signed = form["client_assertion"]
         header = jwt.get_unverified_header(signed)
-        claims = jwt.decode(signed, self.pub, algorithms=["PS256"], audience=url.split("?")[0],
-                            options={"verify_exp": False, "verify_nbf": False,
-                                     "verify_iat": False})
-        self.assertions.append({"signed": signed, "header": header, "claims": claims,
-                                "form": form, "url": url})
+        claims = jwt.decode(
+            signed,
+            self.pub,
+            algorithms=["PS256"],
+            audience=url.split("?")[0],
+            options={"verify_exp": False, "verify_nbf": False, "verify_iat": False},
+        )
+        self.assertions.append(
+            {"signed": signed, "header": header, "claims": claims, "form": form, "url": url}
+        )
         host = urlsplit(form["scope"]).hostname
         body = dict(self.token)
         body["access_token"] = f"tok-{host}-{len(self.assertions)}"
@@ -150,29 +167,55 @@ def env(clock):
 
 # ---- config ----------
 
+
 def test_config_normalises_and_defaults():
-    got = conn_graph.check({**RAW, "client_id": CLIENT.upper(), "authority": "Login.Test"},
-                           sharepoint=True)
-    assert got == {"tenant": TENANT, "client_id": CLIENT, "thumbprint": THUMB,
-                   "authority": "login.test", "graph_host": "graph.microsoft.com",
-                   "sharepoint_host": SP}
+    got = conn_graph.check(
+        {**RAW, "client_id": CLIENT.upper(), "authority": "Login.Test"}, sharepoint=True
+    )
+    assert got == {
+        "tenant": TENANT,
+        "client_id": CLIENT,
+        "thumbprint": THUMB,
+        "authority": "login.test",
+        "graph_host": "graph.microsoft.com",
+        "sharepoint_host": SP,
+    }
     assert conn_graph.check({**RAW, "thumbprint": THUMB})["thumbprint"] == THUMB
-    assert "sharepoint_host" not in conn_graph.check({k: v for k, v in RAW.items()
-                                                      if k != "sharepoint_host"})
+    assert "sharepoint_host" not in conn_graph.check(
+        {k: v for k, v in RAW.items() if k != "sharepoint_host"}
+    )
     assert conn_graph.check({**RAW, "tenant": "contoso.onmicrosoft.com"})["tenant"]
 
 
-@pytest.mark.parametrize("bad", [
-    {"tenant": ""}, {"tenant": "common"}, {"tenant": "Organizations"}, {"tenant": "a/b"},
-    {"tenant": "a b"}, {"tenant": 5}, {"tenant": None},
-    {"client_id": "x"}, {"client_id": ""}, {"client_id": 7}, {"client_id": CLIENT + "0"},
-    {"thumbprint": hashlib.sha1(b"x").hexdigest()},  # the SHA-1 one: wrong header
-    {"thumbprint": ""}, {"thumbprint": "z" * 64}, {"thumbprint": THUMB + "="}, {"thumbprint": 5},
-    {"authority": "https://login.test"}, {"authority": "login.test/x"},
-    {"authority": "169.254.169.254"}, {"authority": "localhost"},
-    {"graph_host": "graph.test:8443"}, {"graph_host": "127.0.0.1"},
-    {"sharepoint_host": "https://x.test"}, {"sharepoint_host": None},
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"tenant": ""},
+        {"tenant": "common"},
+        {"tenant": "Organizations"},
+        {"tenant": "a/b"},
+        {"tenant": "a b"},
+        {"tenant": 5},
+        {"tenant": None},
+        {"client_id": "x"},
+        {"client_id": ""},
+        {"client_id": 7},
+        {"client_id": CLIENT + "0"},
+        {"thumbprint": hashlib.sha1(b"x").hexdigest()},  # the SHA-1 one: wrong header
+        {"thumbprint": ""},
+        {"thumbprint": "z" * 64},
+        {"thumbprint": THUMB + "="},
+        {"thumbprint": 5},
+        {"authority": "https://login.test"},
+        {"authority": "login.test/x"},
+        {"authority": "169.254.169.254"},
+        {"authority": "localhost"},
+        {"graph_host": "graph.test:8443"},
+        {"graph_host": "127.0.0.1"},
+        {"sharepoint_host": "https://x.test"},
+        {"sharepoint_host": None},
+    ],
+)
 def test_config_refuses_every_bad_value(bad):
     with pytest.raises(ValueError):
         conn_graph.check({**RAW, **bad}, sharepoint=True)
@@ -186,12 +229,19 @@ def test_config_needs_the_required_keys(missing):
 
 def test_hosts_follow_the_config():
     assert Graph(CFG).hosts() == ("graph.microsoft.com", "login.microsoftonline.com", SP)
-    gov = Graph(CFG | {"authority": "login.microsoftonline.us", "graph_host": "graph.microsoft.us",
-                       "sharepoint_host": None})
+    gov = Graph(
+        CFG
+        | {
+            "authority": "login.microsoftonline.us",
+            "graph_host": "graph.microsoft.us",
+            "sharepoint_host": None,
+        }
+    )
     assert gov.hosts() == ("graph.microsoft.us", "login.microsoftonline.us")
 
 
 # ---- the certificate assertion and the token ----------
+
 
 def test_the_assertion_has_the_documented_header_claims_and_signature(env, clock):
     fake, g, _ = env
@@ -225,8 +275,12 @@ def test_the_assertion_is_pss_signed_and_an_rs256_decode_fails(env):
     body = a["signed"].rsplit(".", 1)[0].encode()
     with pytest.raises(InvalidSignature):
         PUB.verify(raw, body, padding.PKCS1v15(), hashes.SHA256())
-    PUB.verify(raw, body, padding.PSS(padding.MGF1(hashes.SHA256()), hashes.SHA256.digest_size),
-               hashes.SHA256())
+    PUB.verify(
+        raw,
+        body,
+        padding.PSS(padding.MGF1(hashes.SHA256()), hashes.SHA256.digest_size),
+        hashes.SHA256(),
+    )
 
 
 def test_a_custom_authority_is_the_audience_and_the_host(clock):
@@ -282,22 +336,31 @@ def test_the_token_is_per_resource_and_each_goes_to_its_own_host_only(env):
     g.sp_get(http, f"https://{SP}/sites/x")  # the SharePoint token is cached too
     posts = fake.token_calls()
     assert [urlsplit(a["form"]["scope"]).hostname for a in fake.assertions] == [
-        "graph.microsoft.com", SP]
+        "graph.microsoft.com",
+        SP,
+    ]
     assert len(posts) == 2
     by_host = {}
     for m, host, _, hdr in fake.calls:
         if m == "GET":
             by_host.setdefault(host, set()).add(hdr["authorization"])
-    assert by_host == {"graph.microsoft.com": {f"Bearer {fake.issued[0]}"},
-                       SP: {f"Bearer {fake.issued[1]}"}}
+    assert by_host == {
+        "graph.microsoft.com": {f"Bearer {fake.issued[0]}"},
+        SP: {f"Bearer {fake.issued[1]}"},
+    }
 
 
 def test_a_graph_call_to_another_host_is_refused_before_it_is_sent(env):
     fake, g, http = env
     n = len(fake.calls)
-    for url in (f"https://{SP}/sites/x", "https://evil.test/v1.0/me", "http://graph.microsoft.com/x",
-                "https://graph.microsoft.com:8443/x", "https://u:p@graph.microsoft.com/x",
-                "https://graph.microsoft.com.evil.test/x"):
+    for url in (
+        f"https://{SP}/sites/x",
+        "https://evil.test/v1.0/me",
+        "http://graph.microsoft.com/x",
+        "https://graph.microsoft.com:8443/x",
+        "https://u:p@graph.microsoft.com/x",
+        "https://graph.microsoft.com.evil.test/x",
+    ):
         with pytest.raises(SyncError) as e:
             g.get(http, url)
         assert e.value.reason == "bad_host" and "evil" not in str(e.value)
@@ -324,7 +387,10 @@ def test_a_refusal_drops_that_resources_token_only(env, clock):
     fake.status.clear()
     run_http(fake, Graph(CFG), clock)  # the next turn buys a new Graph token
     assert [urlsplit(a["form"]["scope"]).hostname for a in fake.assertions] == [
-        "graph.microsoft.com", SP, "graph.microsoft.com"]
+        "graph.microsoft.com",
+        SP,
+        "graph.microsoft.com",
+    ]
     fake.status["/sites/x"] = 401
     with pytest.raises(Denied):
         g.sp_get(http, f"https://{SP}/sites/x")
@@ -341,14 +407,18 @@ def test_a_rotated_key_buys_a_new_token(env, clock):
 
 def test_the_der_and_pem_forms_load_and_der_is_small():
     pem = serialization.load_der_private_key(KEY, None).private_bytes(
-        serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL,
-        serialization.NoEncryption())
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.TraditionalOpenSSL,
+        serialization.NoEncryption(),
+    )
     assert conn_graph.credential_der(pem) == conn_graph.credential_der(KEY) == KEY
     assert len(KEY) < 1400
 
 
-@pytest.mark.parametrize("bad", [
-    b"", b"not a key", b"-----BEGIN RSA " + b"PRIVATE KEY-----\nzz\n", b"\x30\x03\x02\x01\x00"])
+@pytest.mark.parametrize(
+    "bad",
+    [b"", b"not a key", b"-----BEGIN RSA " + b"PRIVATE KEY-----\nzz\n", b"\x30\x03\x02\x01\x00"],
+)
 def test_a_bad_key_is_one_reason_word(clock, bad):
     fake = FakeMS()
     with pytest.raises(Denied) as e:
@@ -359,21 +429,30 @@ def test_a_bad_key_is_one_reason_word(clock, bad):
 
 def test_a_small_or_non_rsa_key_is_refused(clock):
     small = rsa.generate_private_key(65537, 1024).private_bytes(
-        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
     ec_key = ec.generate_private_key(ec.SECP256R1()).private_bytes(
-        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
     for secret in (small, ec_key):
         with pytest.raises(Denied):
             Graph(CFG).auth(secret, None)
 
 
-@pytest.mark.parametrize("bad", [
-    {}, {"access_token": ""}, {"access_token": 5}, {"access_token": "gé"},
-    {"access_token": "t", "token_type": "mac", "expires_in": 3599},
-    {"access_token": "t", "token_type": "Bearer"},
-    {"access_token": "t", "token_type": "Bearer", "expires_in": 0},
-    {"access_token": "t", "token_type": "Bearer", "expires_in": True},
-    {"access_token": "t", "token_type": "Bearer", "expires_in": "soon"}])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {},
+        {"access_token": ""},
+        {"access_token": 5},
+        {"access_token": "gé"},
+        {"access_token": "t", "token_type": "mac", "expires_in": 3599},
+        {"access_token": "t", "token_type": "Bearer"},
+        {"access_token": "t", "token_type": "Bearer", "expires_in": 0},
+        {"access_token": "t", "token_type": "Bearer", "expires_in": True},
+        {"access_token": "t", "token_type": "Bearer", "expires_in": "soon"},
+    ],
+)
 def test_a_token_answer_without_a_usable_token_is_refused_with_a_reason_word(clock, bad):
     fake = FakeMS()
     fake._token = lambda url, u, body: (200, {}, json.dumps(bad).encode())
@@ -384,8 +463,11 @@ def test_a_token_answer_without_a_usable_token_is_refused_with_a_reason_word(clo
 
 def test_a_string_lifetime_is_accepted(clock):
     fake = FakeMS()
-    fake._token = lambda url, u, body: (200, {}, json.dumps(
-        {"access_token": "t", "token_type": "bearer", "expires_in": "3599"}).encode())
+    fake._token = lambda url, u, body: (
+        200,
+        {},
+        json.dumps({"access_token": "t", "token_type": "bearer", "expires_in": "3599"}).encode(),
+    )
     assert run_http(fake, Graph(CFG), clock).auth == {"Authorization": "Bearer t"}
 
 
@@ -415,6 +497,7 @@ def test_sp_get_without_auth_first_has_no_credential(clock):
 
 # ---- paging ----------
 
+
 def test_pages_follow_every_next_link_and_return_all(env):
     fake, g, http = env
     rows = g.pages(http, f"{g.base}/users?$top=999")
@@ -432,13 +515,20 @@ def test_page_returns_the_links_and_checks_the_delta_link_host(env):
     assert e.value.reason == "bad_next_link" and "evil" not in str(e.value)
 
 
-@pytest.mark.parametrize("link", [
-    f"https://{SP}/v1.0/users?$skiptoken=PAGE2", "https://evil.test/v1.0/users?$skiptoken=PAGE2",
-    "http://graph.microsoft.com/v1.0/users?$skiptoken=PAGE2",
-    "https://graph.microsoft.com:444/v1.0/users?$skiptoken=PAGE2",
-    "https://graph.microsoft.com.evil.test/v1.0/users?$skiptoken=PAGE2",
-    "https://u@graph.microsoft.com/v1.0/users?$skiptoken=PAGE2", "//graph.microsoft.com/x",
-    "/v1.0/users?$skiptoken=PAGE2", ""])
+@pytest.mark.parametrize(
+    "link",
+    [
+        f"https://{SP}/v1.0/users?$skiptoken=PAGE2",
+        "https://evil.test/v1.0/users?$skiptoken=PAGE2",
+        "http://graph.microsoft.com/v1.0/users?$skiptoken=PAGE2",
+        "https://graph.microsoft.com:444/v1.0/users?$skiptoken=PAGE2",
+        "https://graph.microsoft.com.evil.test/v1.0/users?$skiptoken=PAGE2",
+        "https://u@graph.microsoft.com/v1.0/users?$skiptoken=PAGE2",
+        "//graph.microsoft.com/x",
+        "/v1.0/users?$skiptoken=PAGE2",
+        "",
+    ],
+)
 def test_a_next_link_off_the_graph_host_is_refused_and_never_requested(env, link):
     fake, g, http = env
     fake.data["/v1.0/users|"] = {"value": [{"id": "x"}], "@odata.nextLink": link}
@@ -491,14 +581,17 @@ def test_a_page_that_fails_midway_returns_nothing(env):
 
 # ---- the directory snapshot and identities ----------
 
+
 def test_identities_are_enabled_members_with_a_verified_domain_only(env):
     _, g, http = env
     got = g.identities(http)
-    assert got == [(U["1"], "email", "alice@contoso.com"),  # mail
-                   (U["2"], "email", "bob@contoso.com"),  # no mail: the UPN
-                   (U["8"], "email", "hank@contoso.com"),  # lower-cased
-                   (U["9"], "email", "shared@contoso.com"),
-                   (U["a"], "email", "shared@contoso.com")]
+    assert got == [
+        (U["1"], "email", "alice@contoso.com"),  # mail
+        (U["2"], "email", "bob@contoso.com"),  # no mail: the UPN
+        (U["8"], "email", "hank@contoso.com"),  # lower-cased
+        (U["9"], "email", "shared@contoso.com"),
+        (U["a"], "email", "shared@contoso.com"),
+    ]
     owners = {o for o, _, _ in got}
     assert owners.isdisjoint({U["3"], U["4"], U["5"], U["6"], U["7"], U["b"]})
     # carol: unverified mail, her UPN is not tried; dave: a guest; erin: disabled; frank: unverified
@@ -557,6 +650,7 @@ def test_snapshots_are_per_tenant(clock):
 
 # ---- groups ----------
 
+
 def test_group_members_flatten_nested_groups_and_keep_users_only(env):
     fake, g, http = env
     got = g.group_members(http, G_A)
@@ -569,7 +663,8 @@ def test_group_members_flatten_nested_groups_and_keep_users_only(env):
 def test_members_is_the_sorted_flat_closure_for_x1(env):
     _, g, http = env
     assert g.members(http, [G_B.upper(), G_A, G_A]) == sorted(
-        [(G_A, U["1"]), (G_A, U["2"]), (G_A, U["3"]), (G_B, U["4"])])
+        [(G_A, U["1"]), (G_A, U["2"]), (G_A, U["3"]), (G_B, U["4"])]
+    )
     assert g.members(http, []) == []
 
 
@@ -604,6 +699,7 @@ def test_a_group_id_that_is_not_a_guid_is_refused_before_any_call(env, bad):
 
 # ---- the pre-authenticated download (X3, T25) ----------
 
+
 def test_a_download_sends_no_auth_header_and_returns_the_bytes(env):
     fake, g, http = env
     assert http.auth  # the framework would add the Graph token to any other call
@@ -612,10 +708,18 @@ def test_a_download_sends_no_auth_header_and_returns_the_bytes(env):
     assert (m, host, path) == ("GET", SP, "/dl/file.docx") and "authorization" not in hdr
 
 
-@pytest.mark.parametrize("url", [
-    "https://evil.test/dl/file.docx?tempauth=x", "http://contoso.sharepoint.com/dl/file.docx",
-    "https://user@contoso.sharepoint.com/dl/file.docx", "ftp://contoso.sharepoint.com/x", "", None,
-    "https://contoso.sharepoint.com.evil.test/x?tempauth=SecretQuery9"])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://evil.test/dl/file.docx?tempauth=x",
+        "http://contoso.sharepoint.com/dl/file.docx",
+        "https://user@contoso.sharepoint.com/dl/file.docx",
+        "ftp://contoso.sharepoint.com/x",
+        "",
+        None,
+        "https://contoso.sharepoint.com.evil.test/x?tempauth=SecretQuery9",
+    ],
+)
 def test_a_download_off_this_connectors_hosts_is_refused_unsent_and_unnamed(env, url):
     fake, g, http = env
     n = len(fake.calls)
@@ -640,6 +744,7 @@ def test_a_download_refused_by_the_egress_host_list_is_a_reason_word(env, monkey
 
     def refuse(url, **kw):
         raise net.EgressError("HOST")
+
     http.fetch = refuse
     with pytest.raises(Transient) as e:
         g.download(http, DL)
@@ -648,14 +753,21 @@ def test_a_download_refused_by_the_egress_host_list_is_a_reason_word(env, monkey
 
 # ---- nothing secret is ever logged or put in an error ----------
 
+
 def test_no_key_token_assertion_or_download_url_reaches_a_log_or_an_error(env, clock, caplog):
     fake, g, http = env
     caplog.set_level(logging.DEBUG)
     errors = []
-    calls = [lambda: g.identities(http), lambda: g.members(http, [G_A, G_B]),
-             lambda: g.sp_get(http, f"https://{SP}/sites/x"), lambda: g.download(http, DL),
-             lambda: g.get(http, "https://evil.test/x"), lambda: g.download(http, "https://e.test/"),
-             lambda: g.get(http, f"{g.base}/nothing"), lambda: g.sp_get(http, f"https://{SP}/nope")]
+    calls = [
+        lambda: g.identities(http),
+        lambda: g.members(http, [G_A, G_B]),
+        lambda: g.sp_get(http, f"https://{SP}/sites/x"),
+        lambda: g.download(http, DL),
+        lambda: g.get(http, "https://evil.test/x"),
+        lambda: g.download(http, "https://e.test/"),
+        lambda: g.get(http, f"{g.base}/nothing"),
+        lambda: g.sp_get(http, f"https://{SP}/nope"),
+    ]
     for call in calls:
         try:
             call()
@@ -668,9 +780,15 @@ def test_no_key_token_assertion_or_download_url_reaches_a_log_or_an_error(env, c
             run_http(fake, Graph(CFG), clock)
         except SyncError as e:
             errors.append(f"{e} {e!r} {vars(e)}")
-    secrets = [*fake.issued, *(a["signed"] for a in fake.assertions), "DownloadSecret123",
-               base64.b64encode(KEY).decode(), base64.urlsafe_b64encode(KEY).decode()[:60],
-               THUMB, "tempauth"]
+    secrets = [
+        *fake.issued,
+        *(a["signed"] for a in fake.assertions),
+        "DownloadSecret123",
+        base64.b64encode(KEY).decode(),
+        base64.urlsafe_b64encode(KEY).decode()[:60],
+        THUMB,
+        "tempauth",
+    ]
     blob = caplog.text + "\n".join(errors) + repr(g) + repr(vars(g).keys())
     for s in secrets:
         assert s not in blob, s[:12]

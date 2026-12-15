@@ -25,8 +25,9 @@ def test_output_equals_the_golden_snapshot(tmp_path, monkeypatch, name, cache):
     path = GOLDEN / f"{name}.json"
     if os.environ.get("KEEPFOLD_GOLDEN_UPDATE") == "1" and cache == "on":
         path.parent.mkdir(exist_ok=True)
-        path.write_text(json.dumps(got, indent=1, sort_keys=True, ensure_ascii=False) + "\n",
-                        encoding="utf-8")
+        path.write_text(
+            json.dumps(got, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
     want = json.loads(path.read_text("utf-8"))
     assert [s["step"] for s in got] == [s["step"] for s in want]
     for g, w in zip(got, want, strict=True):
@@ -38,5 +39,6 @@ def test_the_snapshots_say_something():
     for name in NAMES:
         steps = json.loads((GOLDEN / f"{name}.json").read_text("utf-8"))
         assert steps and not any("error" in s["out"] for s in steps), name
-        assert any(s["tool"] == "keepfold_prime" and len(s["out"].get("context", "")) > 100
-                   for s in steps), name
+        assert any(
+            s["tool"] == "keepfold_prime" and len(s["out"].get("context", "")) > 100 for s in steps
+        ), name

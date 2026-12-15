@@ -71,8 +71,9 @@ def test_a_slot_that_resumes_to_the_wrong_answer_fails(lab):
     state = foldcache.json.loads(body)
     state["cells"][0][2] += 5  # attempts of the first concept
     new = foldcache.json.dumps(state, separators=(",", ":")).encode()
-    plant(lab, lambda h: h.update(sum=foldcache.hashlib.blake2b(new, digest_size=16).hexdigest()),
-          new)
+    plant(
+        lab, lambda h: h.update(sum=foldcache.hashlib.blake2b(new, digest_size=16).hexdigest()), new
+    )
     status, _, detail, fix = doctor.check_folds(lab.vault.root)
     assert status == "FAIL" and "differs" in detail and fix
 

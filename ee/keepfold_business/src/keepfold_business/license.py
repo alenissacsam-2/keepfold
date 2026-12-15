@@ -70,8 +70,10 @@ def setting(root: Path, key: str) -> str | None:
 def set_setting(root: Path, key: str, value: str, *, replace: bool = True) -> None:
     con = _db(root)
     try:
-        con.execute(f"INSERT OR {'REPLACE' if replace else 'IGNORE'} INTO settings VALUES (?, ?)",
-                    (key, value))
+        con.execute(
+            f"INSERT OR {'REPLACE' if replace else 'IGNORE'} INTO settings VALUES (?, ?)",
+            (key, value),
+        )
         con.commit()
     finally:
         con.close()
@@ -121,14 +123,18 @@ def parse(key: str) -> tuple[bytes, dict, bytes]:
 
 
 def _check_fields(p: dict) -> None:
-    ok = (p.get("v") == 1 and p.get("plan") == "business"
-          and all(isinstance(p.get(k), str) and p[k] for k in ("kid", "firm", "team"))
-          and isinstance(p.get("seats"), int) and not isinstance(p["seats"], bool)
-          and p["seats"] > 0)
+    ok = (
+        p.get("v") == 1
+        and p.get("plan") == "business"
+        and all(isinstance(p.get(k), str) and p[k] for k in ("kid", "firm", "team"))
+        and isinstance(p.get("seats"), int)
+        and not isinstance(p["seats"], bool)
+        and p["seats"] > 0
+    )
     try:
         for k in ("issued", "expires"):
             date.fromisoformat(p[k])
-    except (KeyError, TypeError, ValueError):
+    except KeyError, TypeError, ValueError:
         ok = False
     if not ok:
         raise LicenseError("the key's contents are not valid")
@@ -152,8 +158,9 @@ def verify(key: str, keys: dict[str, bytes]) -> dict:
 def sign(payload: dict, private_key: Ed25519PrivateKey) -> str:
     """A KFB1 key for `payload`. Used by ee/tools/issue_key.py on the owner's machine."""
     _check_fields(payload)
-    raw = json.dumps({k: payload[k] for k in FIELDS}, separators=(",", ":"),
-                     sort_keys=True, ensure_ascii=False).encode()
+    raw = json.dumps(
+        {k: payload[k] for k in FIELDS}, separators=(",", ":"), sort_keys=True, ensure_ascii=False
+    ).encode()
     return f"{PREFIX}.{_b64e(raw)}.{_b64e(private_key.sign(raw))}"
 
 
@@ -182,8 +189,10 @@ def _clock_problem(root: Path, now: datetime) -> str | None:
     except ValueError:
         seen = None
     if seen and now < seen - CLOCK_SLACK:
-        return (f"this computer's clock ({now:%Y-%m-%d}) is more than a day behind the last time "
-                f"the server saw ({seen:%Y-%m-%d}); set the clock right")
+        return (
+            f"this computer's clock ({now:%Y-%m-%d}) is more than a day behind the last time "
+            f"the server saw ({seen:%Y-%m-%d}); set the clock right"
+        )
     if seen is None or now - seen >= timedelta(hours=1):  # a write an hour at most
         set_setting(root, "max_seen_time", now.isoformat())
     return None
@@ -239,8 +248,15 @@ def state(root: Path, now: datetime | date | None = None, active: int | None = N
     if problem := _clock_problem(root, t):
         mode, left, why = "expired", 0, problem
     used = _active_count(root) if active is None else active
-    return {"mode": mode, "firm": firm, "seats": seats, "used": used, "days_left": left,
-            "team_id": team, "why": why}
+    return {
+        "mode": mode,
+        "firm": firm,
+        "seats": seats,
+        "used": used,
+        "days_left": left,
+        "team_id": team,
+        "why": why,
+    }
 
 
 def shared_allowed(root: Path, now: datetime | date | None = None) -> bool:
@@ -260,8 +276,16 @@ def _note(root: Path, st: dict, event: str) -> None:
     if event == "check" and last == st["mode"]:
         return
     set_setting(root, "license_mode", st["mode"])
-    _audit(root, "license.state", event=event, mode=st["mode"], previous=last,
-                  seats=st["seats"], used=st["used"], days_left=st["days_left"])
+    _audit(
+        root,
+        "license.state",
+        event=event,
+        mode=st["mode"],
+        previous=last,
+        seats=st["seats"],
+        used=st["used"],
+        days_left=st["days_left"],
+    )
 
 
 def install(root: Path, key: str) -> dict:
@@ -278,12 +302,19 @@ def daily_check(root: Path) -> None:
     """The once-a-day job (and at start): re-read the key and the clock, log, audit a change."""
     st = state(root)
     _note(Path(root), st, "check")
-    log.info("license: %s, %d days left, %d of %d users%s", st["mode"], st["days_left"],
-             st["used"], st["seats"], f" ({st['why']})" if st["why"] else "")
+    log.info(
+        "license: %s, %d days left, %d of %d users%s",
+        st["mode"],
+        st["days_left"],
+        st["used"],
+        st["seats"],
+        f" ({st['why']})" if st["why"] else "",
+    )
 
 
 def team_parts(root: Path, cfg) -> tuple[list, list]:
     from keepfold_business.server import Job
+
     return [], [Job("license", lambda: daily_check(root), every=86400)]
 
 
@@ -295,8 +326,9 @@ def _team_root(root: Path | None) -> Path | None:
     p = Path(p)
     if (p / "server" / "team.db").exists():
         return p
-    typer.echo("Not a team root: set KEEPFOLD_TEAM_ROOT or run this inside the team root folder.",
-               err=True)
+    typer.echo(
+        "Not a team root: set KEEPFOLD_TEAM_ROOT or run this inside the team root folder.", err=True
+    )
     return None
 
 

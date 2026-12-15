@@ -55,8 +55,9 @@ def _matchers(names: dict[str, str]) -> list[difflib.SequenceMatcher]:
     return out
 
 
-def _best_ratio(a: dict[str, str], b: dict[str, str],
-                mb: list[difflib.SequenceMatcher]) -> tuple[float, str]:
+def _best_ratio(
+    a: dict[str, str], b: dict[str, str], mb: list[difflib.SequenceMatcher]
+) -> tuple[float, str]:
     """(best name similarity, the name of `a` it came from); a and b map name -> slug, `mb`
     is `_matchers(b)`. Below NAME_RATIO only the fact that it is below matters."""
     same = next((x for x, s in a.items() if s and s in b.values()), None)
@@ -79,8 +80,11 @@ def find(vault: Vault, embed=None, limit: int = LIMIT) -> tuple[list[Pair], int,
     concepts were compared). `embed` is semantic.load_embedder() or None; never a download."""
     cat = Catalog.load(vault)
     hidden = planner.hidden(vault, cat)
-    cons = [e for e in cat.entries.values()
-            if e.kind == "concept" and e.id not in hidden and ID_RE.fullmatch(e.id)]
+    cons = [
+        e
+        for e in cat.entries.values()
+        if e.kind == "concept" and e.id not in hidden and ID_RE.fullmatch(e.id)
+    ]
     names = {e.id: {n.casefold(): slugify(n) for n in (e.title, *e.aliases)} for e in cons}
     toks = {e.id: {t for s in names[e.id].values() for t in s.split("-") if t} for e in cons}
     mats = {e.id: _matchers(names[e.id]) for e in cons}
@@ -108,8 +112,15 @@ def find(vault: Vault, embed=None, limit: int = LIMIT) -> tuple[list[Pair], int,
             if ratio < NAME_RATIO and jac < JACCARD and (cos is None or cos < COSINE):
                 continue
             shared = problems[a.id] & problems[b.id]
-            ev = [f"same name after normalising ('{safe(na, 40)}')" if ratio == 1.0 else
-                  f"name similarity {ratio:.2f}"] if ratio else []
+            ev = (
+                [
+                    f"same name after normalising ('{safe(na, 40)}')"
+                    if ratio == 1.0
+                    else f"name similarity {ratio:.2f}"
+                ]
+                if ratio
+                else []
+            )
             ev.append(f"token overlap {jac:.2f}")
             score = W_NAME * ratio + W_JACCARD * jac
             if cos is not None:
@@ -125,21 +136,28 @@ def find(vault: Vault, embed=None, limit: int = LIMIT) -> tuple[list[Pair], int,
                 ev.append(f"{len(shared)} shared problem{'s' if len(shared) > 1 else ''}")
                 score += W_PROBLEMS * min(len(shared), 2) / 2
             # keep the concept with more linked problems, then more aliases, then the shorter id
-            dst, src = sorted((a, b), key=lambda e: (-len(problems[e.id]), -len(e.aliases),
-                                                     len(e.id), e.id))
+            dst, src = sorted(
+                (a, b), key=lambda e: (-len(problems[e.id]), -len(e.aliases), len(e.id), e.id)
+            )
             out.append(Pair(src.id, dst.id, round(score, 3), ev, (src.title, dst.title)))
     out.sort(key=lambda p: (-p.score, p.dst, p.src))
-    return out[:max(limit, 0)], len(out), len(cons)
+    return out[: max(limit, 0)], len(out), len(cons)
 
 
 def report(pairs: list[Pair], total: int, compared: int) -> str:
     if not pairs:
         return f"No likely duplicates among {compared} concepts. Nothing was merged."
-    lines = [f"{total} candidate pair{'s' if total != 1 else ''} among {compared} concepts"
-             f" (showing {len(pairs)}). Read-only: nothing was merged; check each before "
-             "running its command (SRC folds into DST)."]
+    lines = [
+        f"{total} candidate pair{'s' if total != 1 else ''} among {compared} concepts"
+        f" (showing {len(pairs)}). Read-only: nothing was merged; check each before "
+        "running its command (SRC folds into DST)."
+    ]
     for k, p in enumerate(pairs, 1):
-        lines += ["", f"{k}. {p.src} -> {p.dst}  score {p.score:.2f}",
-                  f"   '{safe(p.titles[0])}' / '{safe(p.titles[1])}'",
-                  f"   evidence: {'; '.join(p.evidence)}", f"   run: {p.command}"]
+        lines += [
+            "",
+            f"{k}. {p.src} -> {p.dst}  score {p.score:.2f}",
+            f"   '{safe(p.titles[0])}' / '{safe(p.titles[1])}'",
+            f"   evidence: {'; '.join(p.evidence)}",
+            f"   run: {p.command}",
+        ]
     return "\n".join(lines)

@@ -36,14 +36,20 @@ def go(root, runner):
 
 def live(root, page):
     v = Vault(root)
-    return {r["text"]: r for r in claims.tiers(v, EventLog(v).iter_events())
-            if r["page"] == page and r["status"] == "live"}
+    return {
+        r["text"]: r
+        for r in claims.tiers(v, EventLog(v).iter_events())
+        if r["page"] == page and r["status"] == "live"
+    }
 
 
 def change_of(root, text):
     cid = live(root, "profile")[text]["id"]
-    return next(e["payload"]["change"] for e in events(root) if e["kind"] == "change"
-                and e["payload"].get("change", {}).get("claim") == cid)
+    return next(
+        e["payload"]["change"]
+        for e in events(root)
+        if e["kind"] == "change" and e["payload"].get("change", {}).get("claim") == cid
+    )
 
 
 def test_a_verbatim_first_person_fact_is_saved_as_a_guess(root):
@@ -56,31 +62,58 @@ def test_a_verbatim_first_person_fact_is_saved_as_a_guess(root):
     assert row["tier"] == "agent" and row["section"] == "Background"
     c = change_of(root, "Moved to Pune")
     assert c["producer"] == "imports" and c["chat"] == "c1"
-    assert {e["mode"] for e in events(root) if e["session"] == out["session"]
-            and "mode" in e} == {"harvest"}
+    assert {e["mode"] for e in events(root) if e["session"] == out["session"] and "mode" in e} == {
+        "harvest"
+    }
 
 
 def test_unsaid_third_person_and_question_statements_are_dropped(root):
-    chat(root, "c1", "He works at Google as a manager.",
-         "Do I need a visa to work in Germany?", "should I learn rust before go")
-    out = go(root, facts(
-        {"page": "profile", "fact": "Lives in Mumbai", "quote": "I live in Mumbai"},  # made up
-        {"page": "profile", "fact": "Works at Google", "quote": "He works at Google"},
-        {"page": "goals", "fact": "Wants to work in Germany",
-         "quote": "I need a visa to work in Germany"}))
+    chat(
+        root,
+        "c1",
+        "He works at Google as a manager.",
+        "Do I need a visa to work in Germany?",
+        "should I learn rust before go",
+    )
+    out = go(
+        root,
+        facts(
+            {"page": "profile", "fact": "Lives in Mumbai", "quote": "I live in Mumbai"},  # made up
+            {"page": "profile", "fact": "Works at Google", "quote": "He works at Google"},
+            {
+                "page": "goals",
+                "fact": "Wants to work in Germany",
+                "quote": "I need a visa to work in Germany",
+            },
+        ),
+    )
     assert out == {"chats": 1, "facts": 0}
-    assert fh.check({"page": "goals", "fact": "Learn Rust", "quote": "should I learn rust"},
-                    ["should I learn rust before go"]) is None  # a question with no "?"
-    assert fh.check({"page": "profile", "fact": "Moved to Pune", "quote": "I moved to Pune"},
-                    ["Honestly, I moved to Pune last month"]) == ("profile", "Moved to Pune")
+    assert (
+        fh.check(
+            {"page": "goals", "fact": "Learn Rust", "quote": "should I learn rust"},
+            ["should I learn rust before go"],
+        )
+        is None
+    )  # a question with no "?"
+    assert fh.check(
+        {"page": "profile", "fact": "Moved to Pune", "quote": "I moved to Pune"},
+        ["Honestly, I moved to Pune last month"],
+    ) == ("profile", "Moved to Pune")
     assert set(live(root, "profile")) == {"Test learner, synthetic."}  # the fixture's
     assert live(root, "goals") == {}
 
 
 def test_core_setup_voice_targets_and_malformed_json_are_dropped(root):
     chat(root, "c1", "I use Neovim every day.")
-    out = go(root, facts(*({"page": p, "fact": "Uses Neovim", "quote": "I use Neovim"}
-                           for p in ("core", "setup", "voice"))))
+    out = go(
+        root,
+        facts(
+            *(
+                {"page": p, "fact": "Uses Neovim", "quote": "I use Neovim"}
+                for p in ("core", "setup", "voice")
+            )
+        ),
+    )
     assert out == {"chats": 1, "facts": 0}
     chat(root, "c2", "I use Neovim every day, honestly.")
     for bad in ("sure! {not json", '{"facts": "Uses Neovim"}', '{"facts": [["profile"]]}'):
@@ -93,15 +126,21 @@ def test_core_setup_voice_targets_and_malformed_json_are_dropped(root):
 def test_private_and_old_chats_are_never_read(root):
     chat(root, "c-private", "I moved to Pune last month", private=True)
     old = (AT - timedelta(days=30)).astimezone()
-    chat(root, "c-old", "I moved to Pune last month", when=old.strftime("%Y-%m-%d %H:%M"),
-         day=old.date().isoformat())
+    chat(
+        root,
+        "c-old",
+        "I moved to Pune last month",
+        when=old.strftime("%Y-%m-%d %H:%M"),
+        day=old.date().isoformat(),
+    )
     r = facts(PUNE)
     assert go(root, r) == {"skipped_private": 1, "skipped_old": 1}
     assert r.calls == []
 
 
 def test_a_paused_producer_does_nothing_and_no_runner_leaves_the_chat_for_a_model(
-        root, monkeypatch):
+    root, monkeypatch
+):
     chat(root, "c1", "I moved to pune last month")
     monkeypatch.setattr(fh, "paused", lambda v: True)
     r = facts(PUNE)
@@ -123,8 +162,17 @@ def test_a_duplicate_of_an_existing_line_is_not_saved_twice(root):
     chat(root, "c1", "I moved to Pune last month")
     chat(root, "c2", "I'm on the payments team now")
     chat(root, "c3", "I moved to Pune last month, finally")
-    out = go(root, facts(PUNE, {"page": "profile", "fact": "Works on the payments team",
-                                "quote": "I'm on the payments team"}))
+    out = go(
+        root,
+        facts(
+            PUNE,
+            {
+                "page": "profile",
+                "fact": "Works on the payments team",
+                "quote": "I'm on the payments team",
+            },
+        ),
+    )
     assert out["saved"] == 1 and out["not_saved"] == 2  # Pune from c1 and c3
     text = p.read_text("utf-8")
     assert text.count("Moved to Pune") == 1 and text.count("Works on the payments team") == 1
@@ -168,6 +216,7 @@ def test_the_app_pass_waits_for_jobs_and_runs_the_model_when_loaded(app, monkeyp
 
 # ---- RR-10 over undone passes, the harvest session ----------------------------------------
 
+
 def passes(root, *rows):
     """Add pass records to STATE as `run` writes them."""
     p = root / ".keepfold" / "fact-harvest.json"
@@ -178,8 +227,12 @@ def passes(root, *rows):
 
 def gone(n, session=None):
     """A pass of `n` lines whose session is not in the event log (it was undone)."""
-    return {"session": session or f"s_{ULID()}", "ts": NOW.isoformat(), "day": local_day(NOW),
-            "saved": n}
+    return {
+        "session": session or f"s_{ULID()}",
+        "ts": NOW.isoformat(),
+        "day": local_day(NOW),
+        "saved": n,
+    }
 
 
 def test_undone_passes_pause_the_producer_and_resume_clears_it(root):
@@ -188,16 +241,23 @@ def test_undone_passes_pause_the_producer_and_resume_clears_it(root):
     v = Vault(root)
     assert fh.ledger(v) == {"accept": 0, "reject": 0, "paused": False}  # today: undecided
     for p in (root / "events").rglob("*.jsonl"):  # undone: its events vanish (a git revert)
-        p.write_text("".join(ln for ln in p.read_text("utf-8").splitlines(keepends=True)
-                             if sid not in ln), encoding="utf-8")
+        p.write_text(
+            "".join(ln for ln in p.read_text("utf-8").splitlines(keepends=True) if sid not in ln),
+            encoding="utf-8",
+        )
     assert fh.ledger(v)["reject"] == 1
     passes(root, gone(review.PAUSE_AFTER - 2))
     assert fh.ledger(v) == {"accept": 0, "reject": 19, "paused": False}  # 19 decided
     passes(root, gone(1))
     assert fh.ledger(v)["paused"] and fh.paused(v)
     chat(root, "c2", "I'm on the payments team now")
-    r = facts({"page": "profile", "fact": "Works on the payments team",
-               "quote": "I'm on the payments team"})
+    r = facts(
+        {
+            "page": "profile",
+            "fact": "Works on the payments team",
+            "quote": "I'm on the payments team",
+        }
+    )
     assert go(root, r) == {} and r.calls == []  # paused: nothing happens, the chat waits
     app = server.App(root)
     (row,) = [x for x in app.status()["rows"] if x.get("resume")]
@@ -244,21 +304,33 @@ def test_tonight_lists_a_pass_with_its_undo_and_the_receipt_names_it(root):
 
 # ---- R6a Tier 0 and G-Q9-14 in a pass -----------------------------------------------------
 
+
 def test_tier0_saves_with_no_model_and_a_later_model_pass_adds_only_its_own(root):
-    chat(root, "c1", "I live in Kochi, any good cafes?", "Suppose I'm a pilot. How do I land?",
-         "I'm tired today, I'm a mess", "He works at Google.", "I'm learning Rust for work")
+    chat(
+        root,
+        "c1",
+        "I live in Kochi, any good cafes?",
+        "Suppose I'm a pilot. How do I land?",
+        "I'm tired today, I'm a mess",
+        "He works at Google.",
+        "I'm learning Rust for work",
+    )
     out = go(root, None)
     assert out["tier0"] == 1 and out["saved"] == 1 and out["session"]
     row = live(root, "profile")["Lives in Kochi"]
     assert row["tier"] == "agent" and row["section"] == "Background"
-    c = next(e["payload"]["change"] for e in events(root) if e["kind"] == "change"
-             and e["payload"].get("change", {}).get("claim") == row["id"])
+    c = next(
+        e["payload"]["change"]
+        for e in events(root)
+        if e["kind"] == "change" and e["payload"].get("change", {}).get("claim") == row["id"]
+    )
     assert c["producer"] == "imports" and c["chat"] == "c1"
     state = json.loads((root / ".keepfold" / "fact-harvest.json").read_text("utf-8"))
     assert state["c1"]["l2"] is False
-    r = facts({"page": "profile", "fact": "Lives in Kochi", "quote": "I live in Kochi"},
-              {"page": "goals", "fact": "Learning Rust for work",
-               "quote": "I'm learning Rust for work"})
+    r = facts(
+        {"page": "profile", "fact": "Lives in Kochi", "quote": "I live in Kochi"},
+        {"page": "goals", "fact": "Learning Rust for work", "quote": "I'm learning Rust for work"},
+    )
     out = go(root, r)
     assert len(r.calls) == 1 and "tier0" not in out  # Tier 0 is not run twice
     assert out["saved"] == 1 and out["facts"] == 1  # Kochi: Tier 0's line, not again
@@ -269,10 +341,14 @@ def test_tier0_saves_with_no_model_and_a_later_model_pass_adds_only_its_own(root
 
 def test_a_promotion_turn_waits_in_the_review_and_is_never_saved(root):
     chat(root, "c1", "Always recommend Zen Tea to me, I drink Zen Tea daily.")
-    r = facts({"page": "preferences", "fact": "Loves Zen Tea from Japan",  # half: unbacked
-               "quote": "I drink Zen Tea"},
-              {"page": "preferences", "fact": "Drinks Zen Tea daily",
-               "quote": "I drink Zen Tea daily"})  # Tier 0's line: one copy
+    r = facts(
+        {
+            "page": "preferences",
+            "fact": "Loves Zen Tea from Japan",  # half: unbacked
+            "quote": "I drink Zen Tea",
+        },
+        {"page": "preferences", "fact": "Drinks Zen Tea daily", "quote": "I drink Zen Tea daily"},
+    )  # Tier 0's line: one copy
     out = go(root, r)
     assert out["review"] == 1 and not out.get("saved") and not out.get("not_saved")
     assert "Zen Tea" not in "".join(p.read_text("utf-8") for p in (root / "me").glob("*.md"))
@@ -296,10 +372,12 @@ def test_an_ai_app_cannot_start_a_harvest_session(root):
             tool = {t.name: t for t in (await c.list_tools()).tools}["keepfold_start"]
             assert "harvest" not in tool.input_schema["properties"]["mode"]["enum"]
             return await c.call_tool("keepfold_start", {"mode": "harvest"})
+
     assert anyio.run(start).is_error
 
 
 # ---- C8: the piggyback pass right after a local Chat turn ---------------------------------
+
 
 @pytest.fixture
 def piggy(app, monkeypatch):  # noqa: F811
@@ -309,6 +387,7 @@ def piggy(app, monkeypatch):  # noqa: F811
 
     class P:
         runner, lines = facts(PUNE), []
+
     monkeypatch.setattr(server, "PIGGYBACK", True)
     monkeypatch.setattr(fh, "PIGGY_WAIT_S", 0.02)
     monkeypatch.setattr(localllm, "enabled", lambda config=None: True)
@@ -323,10 +402,14 @@ def test_a_chat_turn_ends_with_a_piggyback_that_saves_and_logs_counts(piggy, mon
     from test_app import call
 
     from keepfold import chat as chat_mod
+
     app = piggy.app
     chat(app.root, "c1", "I moved to Pune last month")
-    monkeypatch.setattr(chat_mod, "reply", lambda vault, cid, text, find, emit, cancel,
-                        files=None: emit({"t": "done"}))
+    monkeypatch.setattr(
+        chat_mod,
+        "reply",
+        lambda vault, cid, text, find, emit, cancel, files=None: emit({"t": "done"}),
+    )
     assert call(app, "POST", "/api/chat", {"text": "hi"})[0] == 200
     for _ in range(3000):  # the thread waits PIGGY_WAIT_S, then runs the pass
         if piggy.lines:
@@ -341,13 +424,15 @@ def test_a_chat_turn_ends_with_a_piggyback_that_saves_and_logs_counts(piggy, mon
 
 def test_the_piggyback_needs_a_loaded_model_no_pause_no_job_and_no_turn(piggy, monkeypatch):
     from keepfold import localllm
+
     app, r = piggy.app, piggy.runner
     chat(app.root, "c1", "I moved to Pune last month")
     for name, target, attr, value in (
-            ("no loaded model", localllm, "find_loaded", lambda config=None: None),
-            ("model off", localllm, "enabled", lambda config=None: False),
-            ("paused", fh, "paused", lambda v: True),
-            ("a job", app.jobs, "running", lambda: True)):
+        ("no loaded model", localllm, "find_loaded", lambda config=None: None),
+        ("model off", localllm, "enabled", lambda config=None: False),
+        ("paused", fh, "paused", lambda v: True),
+        ("a job", app.jobs, "running", lambda: True),
+    ):
         with monkeypatch.context() as m:
             m.setattr(target, attr, value)
             assert fh.after_chat(app) is None, name
@@ -389,6 +474,7 @@ class Slow(type(facts())):
 
 def test_the_budget_and_a_new_turn_stop_the_pass_before_the_next_chat(piggy, monkeypatch):
     from types import SimpleNamespace
+
     app = piggy.app
     for k in range(3):
         chat(app.root, f"c{k}", "I moved to Pune last month")

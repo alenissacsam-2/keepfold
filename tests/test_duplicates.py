@@ -16,12 +16,18 @@ def _add(root, title, **kw):
 def test_finds_known_pair_skips_unrelated_and_writes_nothing(root_committed):
     root = root_committed
     _add(root, "Two pointer")
-    note(root, "problems/lc-2.md", 'id: "lc-2"\ntitle: "Pair sum"\n'
-         'concepts: ["[[two-pointer]]", "[[two-pointers]]"]\n', "# Pair sum")
+    note(
+        root,
+        "problems/lc-2.md",
+        'id: "lc-2"\ntitle: "Pair sum"\nconcepts: ["[[two-pointer]]", "[[two-pointers]]"]\n',
+        "# Pair sum",
+    )
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "setup")
-    head, before = git(root, "rev-parse", "HEAD"), {p: p.read_bytes() for p in root.rglob("*")
-                                                    if p.is_file() and ".git" not in p.parts}
+    head, before = (
+        git(root, "rev-parse", "HEAD"),
+        {p: p.read_bytes() for p in root.rglob("*") if p.is_file() and ".git" not in p.parts},
+    )
 
     r = CliRunner().invoke(app, ["concept", "duplicates", "--vault", str(root)])
     assert r.exit_code == 0, r.output
@@ -33,8 +39,9 @@ def test_finds_known_pair_skips_unrelated_and_writes_nothing(root_committed):
 
     assert git(root, "rev-parse", "HEAD") == head
     assert git(root, "status", "--porcelain") == ""
-    assert {p: p.read_bytes() for p in root.rglob("*")
-            if p.is_file() and ".git" not in p.parts} == before
+    assert {
+        p: p.read_bytes() for p in root.rglob("*") if p.is_file() and ".git" not in p.parts
+    } == before
 
 
 def test_private_concept_is_excluded(root_committed):
@@ -42,8 +49,9 @@ def test_private_concept_is_excluded(root_committed):
     id = _add(root, "The two pointers")
     assert any(id in (p.src, p.dst) for p in duplicates.find(Vault(root))[0])
     p = root / f"concepts/{id}.md"
-    p.write_text(p.read_text(encoding="utf-8").replace("---\n", "---\nprivate: true\n", 1),
-                 encoding="utf-8")
+    p.write_text(
+        p.read_text(encoding="utf-8").replace("---\n", "---\nprivate: true\n", 1), encoding="utf-8"
+    )
     pairs, total, compared = duplicates.find(Vault(root))
     assert all(id not in (p.src, p.dst) for p in pairs) and total == 0 and compared == 2
 

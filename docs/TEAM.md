@@ -448,8 +448,8 @@ Two small clients live in the repo under `sdk/`. They are not published. Both se
 from keepfold_client import Client
 
 c = Client("https://team.example.com:8443", token, ca_file="ca.pem")
-c.find("merger", limit=5)           # GET /api/v1/find
-c.read("@hr/some-page")             # GET /api/v1/pages/{ref}
+c.find("merger", limit=5)  # GET /api/v1/find
+c.read("@hr/some-page")  # GET /api/v1/pages/{ref}
 c.add("note", "Q3 plan", space="hr")
 c.me()
 c.call("keepfold_recall", query="merger")
@@ -561,6 +561,7 @@ Each request has `X-Keepfold-Event-Id`, `X-Keepfold-Timestamp` (unix seconds) an
 
 ```python
 from keepfold_business.webhooks import verify
+
 ok = verify(secret, request_headers, raw_body_bytes, tolerance_s=300)
 ```
 

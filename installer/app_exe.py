@@ -70,6 +70,7 @@ def make(d: Path, version: str, say) -> Path:
 
 # ---- resources ------------------------------------------------------------------------------
 
+
 def icon_resources(data: bytes) -> tuple[list[bytes], bytes]:
     """An .ico file as RT_ICON images (ids 1..n) and their RT_GROUP_ICON directory."""
     reserved, kind, n = struct.unpack_from("<HHH", data)
@@ -77,9 +78,10 @@ def icon_resources(data: bytes) -> tuple[list[bytes], bytes]:
         raise OSError("not an .ico file")
     images, group = [], struct.pack("<HHH", 0, 1, n)
     for i in range(n):
-        w, h, colors, _, planes, bits, size, offset = struct.unpack_from("<BBBBHHII", data,
-                                                                         6 + 16 * i)
-        images.append(data[offset:offset + size])
+        w, h, colors, _, planes, bits, size, offset = struct.unpack_from(
+            "<BBBBHHII", data, 6 + 16 * i
+        )
+        images.append(data[offset : offset + size])
         # Pillow writes 0 planes for PNG images; Windows picks an image by its bit depth
         group += struct.pack("<BBBBHHIH", w, h, colors, 0, planes or 1, bits or 32, size, i + 1)
     return images, group
@@ -99,17 +101,33 @@ def version_resource(version: str, name: str = "Keepfold") -> bytes:
     nums = [int(x) for x in re.findall(r"\d+", version)[:4]]
     nums += [0] * (4 - len(nums))
     ms, ls = nums[0] << 16 | nums[1], nums[2] << 16 | nums[3]
-    fixed = struct.pack("<13I", 0xFEEF04BD, 0x00010000, ms, ls, ms, ls, 0x3F, 0,
-                        0x00040004, 1, 0, 0, 0)  # VOS_NT_WINDOWS32, VFT_APP
-    strings = {"CompanyName": name, "FileDescription": name, "FileVersion": version,
-               "InternalName": name, "OriginalFilename": NAME, "ProductName": name,
-               "ProductVersion": version}
-    table = _node("040904B0", children=tuple(
-        _node(k, (v + "\0").encode("utf-16-le"), text=True) for k, v in strings.items()))
+    fixed = struct.pack(
+        "<13I", 0xFEEF04BD, 0x00010000, ms, ls, ms, ls, 0x3F, 0, 0x00040004, 1, 0, 0, 0
+    )  # VOS_NT_WINDOWS32, VFT_APP
+    strings = {
+        "CompanyName": name,
+        "FileDescription": name,
+        "FileVersion": version,
+        "InternalName": name,
+        "OriginalFilename": NAME,
+        "ProductName": name,
+        "ProductVersion": version,
+    }
+    table = _node(
+        "040904B0",
+        children=tuple(
+            _node(k, (v + "\0").encode("utf-16-le"), text=True) for k, v in strings.items()
+        ),
+    )
     var = _node("Translation", struct.pack("<HH", LANG, 1200))
-    return _node("VS_VERSION_INFO", fixed, children=(
-        _node("StringFileInfo", text=True, children=(table,)),
-        _node("VarFileInfo", text=True, children=(var,))))
+    return _node(
+        "VS_VERSION_INFO",
+        fixed,
+        children=(
+            _node("StringFileInfo", text=True, children=(table,)),
+            _node("VarFileInfo", text=True, children=(var,)),
+        ),
+    )
 
 
 def _k32():
@@ -126,8 +144,14 @@ def _k32():
     k.FreeLibrary.argtypes = (w.HMODULE,)
     k.BeginUpdateResourceW.restype = w.HANDLE
     k.BeginUpdateResourceW.argtypes = (w.LPCWSTR, w.BOOL)
-    k.UpdateResourceW.argtypes = (w.HANDLE, ctypes.c_void_p, ctypes.c_void_p, w.WORD,
-                                  ctypes.c_char_p, w.DWORD)
+    k.UpdateResourceW.argtypes = (
+        w.HANDLE,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        w.WORD,
+        ctypes.c_char_p,
+        w.DWORD,
+    )
     k.EndUpdateResourceW.argtypes = (w.HANDLE, w.BOOL)
     return k
 
@@ -177,9 +201,14 @@ def stamp(exe: Path, ico_data: bytes, version: str) -> None:
 
 # ---- shortcuts ------------------------------------------------------------------------------
 
+
 class GUID(ctypes.Structure):
-    _fields_ = [("a", ctypes.c_uint32), ("b", ctypes.c_uint16), ("c", ctypes.c_uint16),
-                ("d", ctypes.c_ubyte * 8)]
+    _fields_ = [
+        ("a", ctypes.c_uint32),
+        ("b", ctypes.c_uint16),
+        ("c", ctypes.c_uint16),
+        ("d", ctypes.c_ubyte * 8),
+    ]
 
 
 class PROPERTYKEY(ctypes.Structure):
@@ -187,8 +216,14 @@ class PROPERTYKEY(ctypes.Structure):
 
 
 class PROPVARIANT(ctypes.Structure):  # only the VT_LPWSTR case
-    _fields_ = [("vt", w.USHORT), ("r1", w.USHORT), ("r2", w.USHORT), ("r3", w.USHORT),
-                ("p", ctypes.c_void_p), ("p2", ctypes.c_void_p)]
+    _fields_ = [
+        ("vt", w.USHORT),
+        ("r1", w.USHORT),
+        ("r2", w.USHORT),
+        ("r3", w.USHORT),
+        ("p", ctypes.c_void_p),
+        ("p2", ctypes.c_void_p),
+    ]
 
 
 def _guid(s: str) -> GUID:
@@ -205,13 +240,24 @@ def _call(obj, index: int, *args, types: tuple = (), restype=ctypes.HRESULT):
 
 def _query(obj, iid: str) -> ctypes.c_void_p:
     out = ctypes.c_void_p()
-    _call(obj, 0, ctypes.byref(_guid(iid)), ctypes.byref(out),
-          types=(ctypes.c_void_p, ctypes.c_void_p))  # QueryInterface
+    _call(
+        obj,
+        0,
+        ctypes.byref(_guid(iid)),
+        ctypes.byref(out),
+        types=(ctypes.c_void_p, ctypes.c_void_p),
+    )  # QueryInterface
     return out
 
 
-def shortcut(lnk: Path, target: Path, args: str, icon: Path, app_id: str = APP_ID,
-             description: str = "Open Keepfold") -> None:
+def shortcut(
+    lnk: Path,
+    target: Path,
+    args: str,
+    icon: Path,
+    app_id: str = APP_ID,
+    description: str = "Open Keepfold",
+) -> None:
     """Write `lnk` (IShellLinkW) with an AppUserModelID (IPropertyStore), which WScript.Shell
     cannot set; the folder is the user's home, as before."""
     ole32 = ctypes.windll.ole32
@@ -220,9 +266,12 @@ def shortcut(lnk: Path, target: Path, args: str, icon: Path, app_id: str = APP_I
     held = []
     try:
         ctypes.oledll.ole32.CoCreateInstance(
-            ctypes.byref(_guid("{00021401-0000-0000-C000-000000000046}")), None, 1,  # ShellLink
+            ctypes.byref(_guid("{00021401-0000-0000-C000-000000000046}")),
+            None,
+            1,  # ShellLink
             ctypes.byref(_guid("{000214F9-0000-0000-C000-000000000046}")),  # IShellLinkW
-            ctypes.byref(link))
+            ctypes.byref(link),
+        )
         held.append(link)
         s = (w.LPCWSTR,)
         _call(link, 20, str(target), types=s)  # SetPath
@@ -235,8 +284,13 @@ def shortcut(lnk: Path, target: Path, args: str, icon: Path, app_id: str = APP_I
         key = PROPERTYKEY(_guid("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}"), 5)  # AppUserModel.ID
         text = ctypes.create_unicode_buffer(app_id)
         value = PROPVARIANT(31, 0, 0, 0, ctypes.cast(text, ctypes.c_void_p))  # VT_LPWSTR
-        _call(store, 6, ctypes.byref(key), ctypes.byref(value),
-              types=(ctypes.c_void_p, ctypes.c_void_p))  # SetValue
+        _call(
+            store,
+            6,
+            ctypes.byref(key),
+            ctypes.byref(value),
+            types=(ctypes.c_void_p, ctypes.c_void_p),
+        )  # SetValue
         _call(store, 7)  # Commit
         persist = _query(link, "{0000010B-0000-0000-C000-000000000046}")  # IPersistFile
         held.append(persist)
@@ -257,16 +311,26 @@ def shortcut_target(lnk: Path) -> str:
     held = []
     try:
         ctypes.oledll.ole32.CoCreateInstance(
-            ctypes.byref(_guid("{00021401-0000-0000-C000-000000000046}")), None, 1,  # ShellLink
+            ctypes.byref(_guid("{00021401-0000-0000-C000-000000000046}")),
+            None,
+            1,  # ShellLink
             ctypes.byref(_guid("{000214F9-0000-0000-C000-000000000046}")),  # IShellLinkW
-            ctypes.byref(link))
+            ctypes.byref(link),
+        )
         held.append(link)
         persist = _query(link, "{0000010B-0000-0000-C000-000000000046}")  # IPersistFile
         held.append(persist)
         _call(persist, 5, str(lnk), 0, types=(w.LPCWSTR, w.DWORD))  # Load, STGM_READ
         buf = ctypes.create_unicode_buffer(32768)
-        _call(link, 3, buf, len(buf), None, 0,
-              types=(w.LPWSTR, ctypes.c_int, ctypes.c_void_p, w.DWORD))  # GetPath
+        _call(
+            link,
+            3,
+            buf,
+            len(buf),
+            None,
+            0,
+            types=(w.LPWSTR, ctypes.c_int, ctypes.c_void_p, w.DWORD),
+        )  # GetPath
         return buf.value
     finally:
         for obj in reversed(held):

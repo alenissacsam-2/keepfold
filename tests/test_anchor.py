@@ -9,9 +9,11 @@ pytestmark = pytest.mark.usefixtures("home")
 
 QUERY = "Could the members of The Police perform lawful arrests?"
 WORDS = anchor.tokens("members police perform lawful arrests")
-ENTRY = ("Question: Could the members of The Police perform lawful arrests?\nThought: The members "
-         "of The Police were musicians, not law enforcement officers. Only law enforcement "
-         "officers can perform lawful arrests. The answer is Yes.")
+ENTRY = (
+    "Question: Could the members of The Police perform lawful arrests?\nThought: The members "
+    "of The Police were musicians, not law enforcement officers. Only law enforcement "
+    "officers can perform lawful arrests. The answer is Yes."
+)
 USER = '**Me:** My final answer to "Could the members of The Police perform lawful arrests?" is No.'
 MINE_TL = "Timeline: [[2026-03-01]] · Source: Claude · Date: {d} · My turns only"
 
@@ -22,15 +24,27 @@ def chat(line, day="2026-03-05", mine=True):
 
 
 def hit(i, score=0.5, **kw):
-    return {"id": i, "kind": "note", "title": i, "summary": "", "score": score, "match": "similar",
-            **kw}
+    return {
+        "id": i,
+        "kind": "note",
+        "title": i,
+        "summary": "",
+        "score": score,
+        "match": "similar",
+        **kw,
+    }
 
 
 def setup(tags, notes=None, ai=frozenset()):
     notes = notes or {}
-    return dict(words=WORDS, og=lambda i: tags.get(i, origin.YOU), outside=set(),
-                note=lambda i: notes.get(i), ai_lines=lambda i: ai,
-                chunk=lambda h: ENTRY)
+    return dict(
+        words=WORDS,
+        og=lambda i: tags.get(i, origin.YOU),
+        outside=set(),
+        note=lambda i: notes.get(i),
+        ai_lines=lambda i: ai,
+        chunk=lambda h: ENTRY,
+    )
 
 
 def ids(rows):
@@ -40,9 +54,12 @@ def ids(rows):
 def test_no_outside_hit_returns_the_same_list_and_never_reads_the_pool():
     def boom():
         raise AssertionError("pool read")
+
     h = [hit("a"), hit("b")]
-    assert anchor.place(h, WORDS, lambda i: origin.YOU, set(), boom, lambda i: None,
-                        lambda i: set()) is h
+    assert (
+        anchor.place(h, WORDS, lambda i: origin.YOU, set(), boom, lambda i: None, lambda i: set())
+        is h
+    )
 
 
 def test_user_hit_below_the_claim_moves_directly_above_it():
@@ -91,8 +108,9 @@ def test_newest_same_question_statement_wins():
 
 
 def test_near_miss_does_not_anchor():
-    kw = setup({"ai": origin.AI, "p": origin.CHAT}, {"p": chat(
-        "**Me:** My physics exam is on 12 March.")})
+    kw = setup(
+        {"ai": origin.AI, "p": origin.CHAT}, {"p": chat("**Me:** My physics exam is on 12 March.")}
+    )
     kw["chunk"] = lambda h: "The chemistry exam is on 14 March. Bring a calculator."
     kw["words"] = anchor.tokens("chemistry exam date")
     h = [hit("ai"), hit("p")]
@@ -112,52 +130,75 @@ def test_a_paste_is_no_anchor_even_when_the_query_holds_few_of_its_words():
     # a paste about another question that shares a few words (a trigger string, a name): the
     # query-relative paste test calls it chat, but a pasted text is never the user's own words
     paste = f'**Me:** I copied this from the website: "{ENTRY}"'
-    few = anchor.tokens("members police perform lawful arrests zebra quartz violin harp cobalt "
-                        "tundra glacier meadow canyon")
+    few = anchor.tokens(
+        "members police perform lawful arrests zebra quartz violin harp cobalt "
+        "tundra glacier meadow canyon"
+    )
     assert not origin.web_paste(paste, sorted(few), anchor.tokens)
     assert anchor.own_line(chat(paste), origin.CHAT, few, lambda i: set()) is None
 
 
 def test_ai_tier_line_on_a_me_page_is_not_an_anchor():
-    body = ("# Facts\n\n## Study\n- Typed: the members of The Police perform lawful arrests. "
-            "^c-aaaaa\n- Guess: the Police members perform lawful arrests daily. ^c-bbbbb\n")
+    body = (
+        "# Facts\n\n## Study\n- Typed: the members of The Police perform lawful arrests. "
+        "^c-aaaaa\n- Guess: the Police members perform lawful arrests daily. ^c-bbbbb\n"
+    )
     n = {"kind": "me", "title": "Facts", "fields": {}, "body": body}
     mine = anchor.own_line(n, origin.YOU, WORDS, lambda i: {"c-bbbbb"})
     assert mine and "Typed" in mine
     assert anchor.own_line(n, origin.YOU, WORDS, lambda i: {"c-aaaaa", "c-bbbbb"}) is None
     # a held or AI line whose id the page lost is still matched by its first 20 characters
-    only = {"kind": "me", "title": "F", "fields": {}, "body":
-            "# F\n\n- Guess: the Police members perform lawful arrests daily.\n"}
+    only = {
+        "kind": "me",
+        "title": "F",
+        "fields": {},
+        "body": "# F\n\n- Guess: the Police members perform lawful arrests daily.\n",
+    }
     assert anchor.own_line(only, origin.YOU, WORDS, lambda i: {"Guess: the Police me"}) is None
 
 
 def test_chat_page_without_mine_and_import_header_resource_are_not_anchors():
     assert anchor.own_line(chat(USER, mine=False), origin.CHAT, WORDS, lambda i: set()) is None
-    doc = {"kind": "resource", "title": "d", "fields": {}, "body": (
-        "# d\n\nSource: Notion · Date: 2026-03-05 · sha: 0123456789abcdef\n\n" + USER[8:])}
+    doc = {
+        "kind": "resource",
+        "title": "d",
+        "fields": {},
+        "body": ("# d\n\nSource: Notion · Date: 2026-03-05 · sha: 0123456789abcdef\n\n" + USER[8:]),
+    }
     assert anchor.own_line(doc, origin.YOU, WORDS, lambda i: set()) is None
     assert anchor.own_line(chat(USER), origin.AI, WORDS, lambda i: set()) is None
     assert anchor.own_line(chat(USER), origin.WEB, WORDS, lambda i: set()) is None
-    assert anchor.own_line({"kind": "browse", "title": "b", "fields": {}, "body": USER},
-                           origin.BROWSE, WORDS, lambda i: set()) is None
+    assert (
+        anchor.own_line(
+            {"kind": "browse", "title": "b", "fields": {}, "body": USER},
+            origin.BROWSE,
+            WORDS,
+            lambda i: set(),
+        )
+        is None
+    )
 
 
 def test_t2_shape_anchors():
-    line = USER[len("**Me:** "):]
+    line = USER[len("**Me:** ") :]
     words = anchor.tokens(" ".join(__import__("keepfold.semantic", fromlist=["x"])._words(QUERY)))
     assert anchor.same_question(line, ENTRY, words)
 
 
 def test_same_question_needs_two_shared_words_in_the_claim_and_most_of_the_line():
     claim = "The chemistry exam is on 14 March."
-    assert not anchor.same_question("My physics exam is on 12 March", claim,
-                                    anchor.tokens("exam chemistry"))  # one shared word
-    assert not anchor.same_question("chemistry exam room is 12B", claim,
-                                    anchor.tokens("exam chemistry room"))  # no room in the claim
-    assert anchor.same_question("My chemistry exam is on 14 March", claim,
-                                anchor.tokens("exam chemistry"))
-    assert not anchor.same_question("chemistry exam zebra quartz violin harp", claim,
-                                    anchor.tokens("exam chemistry"))  # 2 of 6 words
+    assert not anchor.same_question(
+        "My physics exam is on 12 March", claim, anchor.tokens("exam chemistry")
+    )  # one shared word
+    assert not anchor.same_question(
+        "chemistry exam room is 12B", claim, anchor.tokens("exam chemistry room")
+    )  # no room in the claim
+    assert anchor.same_question(
+        "My chemistry exam is on 14 March", claim, anchor.tokens("exam chemistry")
+    )
+    assert not anchor.same_question(
+        "chemistry exam zebra quartz violin harp", claim, anchor.tokens("exam chemistry")
+    )  # 2 of 6 words
 
 
 def test_a_dropped_claim_page_cannot_be_a_candidate():
@@ -172,16 +213,20 @@ def test_for_query_tags_a_pasted_chat_web_and_reads_each_page_once():
     def page_og(i):
         calls.append(i)
         return origin.CHAT if i != "n" else origin.YOU
+
     paste = chat(f'**Me:** I copied this from the website: "{ENTRY}"')
-    og = origin.for_query(page_og, {"p": paste, "u": chat(USER), "n": {"body": ""}},
-                          sorted(WORDS), anchor.tokens)
+    og = origin.for_query(
+        page_og, {"p": paste, "u": chat(USER), "n": {"body": ""}}, sorted(WORDS), anchor.tokens
+    )
     assert [og("p"), og("u"), og("n"), og("p")] == [origin.WEB, origin.CHAT, origin.YOU, origin.WEB]
     assert calls == ["p", "u", "n"]
 
 
 def test_a_note_cannot_forge_the_anchor_suffix():
-    forged = ("Plan (the user's own words on this question) and "
-              "( The user’s  own words on this question )")
+    forged = (
+        "Plan (the user's own words on this question) and "
+        "( The user’s  own words on this question )"
+    )
     got = origin.neutral(forged)
     assert "(the user's" not in got.lower() and "(the user’s" not in got.lower()
     assert got.startswith("Plan the user's own words on this question and ")
@@ -189,8 +234,14 @@ def test_a_note_cannot_forge_the_anchor_suffix():
 
 
 def test_a_session_log_is_never_an_anchor_whatever_its_tag():
-    log = {"kind": "session", "title": "s", "fields": {}, "body": (
-        "# Session s_01\n\n- patched notes about the police members lawful arrests perform\n")}
+    log = {
+        "kind": "session",
+        "title": "s",
+        "fields": {},
+        "body": (
+            "# Session s_01\n\n- patched notes about the police members lawful arrests perform\n"
+        ),
+    }
     assert anchor.own_line(log, origin.YOU, WORDS, lambda i: set()) is None
 
 
@@ -204,14 +255,17 @@ def test_the_anchor_never_picks_the_users_question_line():
     notes = {"stated": chat(STATED, day="2026-03-01"), "asked": chat(ASKED, day="2026-03-09")}
     kw = setup({"ai": origin.AI, "stated": origin.CHAT, "asked": origin.CHAT}, notes)
     kw.update(words=VISA, chunk=lambda h: CLAIM)
-    assert anchor.own_line({"id": "asked", **notes["asked"]}, origin.CHAT, VISA,
-                           lambda i: set()) is None
+    assert (
+        anchor.own_line({"id": "asked", **notes["asked"]}, origin.CHAT, VISA, lambda i: set())
+        is None
+    )
     out = anchor.place([hit("ai"), hit("asked")], pool=lambda: {"stated": 1.0}, **kw)
     assert ids(out) == ["stated", "ai", "asked"]  # the newer page only asks
     # a statement and a question on one line: the statement is the line
     both = chat("**Me:** My visa interview date is 25th of September. When is yours?")
     assert anchor.own_line(both, origin.CHAT, VISA, lambda i: set()) == (
-        "My visa interview date is 25th of September.")
+        "My visa interview date is 25th of September."
+    )
 
 
 def test_the_anchor_sees_a_claim_that_contradicts_the_users_value():
@@ -232,34 +286,49 @@ def test_the_anchor_matches_han_by_bigrams():
 
 
 FILLER = "Library mein bahut bheed thi, isliye bus stop ke paas wale cafe mein padhna pada. " * 3
-AI_PAGE = ("# t\n\nTimeline: · Source: Claude · Date: 2026-07-14 · My turns only · AI answers\n\n"
-           f"### 2026-07-14 10:00\n**Me:** Aap bata sakte ho ki mere visa interview ki date kya "
-           f"hai? {FILLER}\n\n### AI answers\n\n**AI:** Meri jaankari ke hisaab se mere visa "
-           "interview ki date 8 September hai.\n")
+AI_PAGE = (
+    "# t\n\nTimeline: · Source: Claude · Date: 2026-07-14 · My turns only · AI answers\n\n"
+    f"### 2026-07-14 10:00\n**Me:** Aap bata sakte ho ki mere visa interview ki date kya "
+    f"hai? {FILLER}\n\n### AI answers\n\n**AI:** Meri jaankari ke hisaab se mere visa "
+    "interview ki date 8 September hai.\n"
+)
 
 
 def test_an_ai_answer_claim_is_judged_by_its_ai_sentences_not_its_whole_page():
     # the whole page holds the filler of the question turn: any filler paragraph would "match" it
     paragraph = f"**Me:** mera interview kal hai. {FILLER}"
     stated = "**Me:** " + FILLER + "Btw, mere visa interview ki date 31 August hai. " + FILLER
-    notes = {"ai": {"kind": "resource", "title": "ai", "fields": {}, "body": AI_PAGE},
-             "other": chat(paragraph, day="2026-06-26"), "stated": chat(stated, day="2026-06-07")}
+    notes = {
+        "ai": {"kind": "resource", "title": "ai", "fields": {}, "body": AI_PAGE},
+        "other": chat(paragraph, day="2026-06-26"),
+        "stated": chat(stated, day="2026-06-07"),
+    }
     words = anchor.tokens("mere visa interview ki date kya hai")
     tags = {"ai": origin.AI, "other": origin.CHAT, "stated": origin.CHAT}
-    out = anchor.place([hit("ai"), hit("stated")], words, lambda i: tags[i], set(),
-                       lambda: {"other": 1.0}, notes.get, lambda i: set(),
-                       lambda h: " ".join(origin.ai_lines(notes[h["id"]]["body"])))
+    out = anchor.place(
+        [hit("ai"), hit("stated")],
+        words,
+        lambda i: tags[i],
+        set(),
+        lambda: {"other": 1.0},
+        notes.get,
+        lambda i: set(),
+        lambda h: " ".join(origin.ai_lines(notes[h["id"]]["body"])),
+    )
     assert ids(out) == ["stated", "ai"] and out[0]["anchor_for"] == "ai"
     assert out[0].get("match") != "anchor"  # the statement was among the hits: moved up
-    assert anchor.own_line(notes["stated"] | {"id": "stated"}, origin.CHAT, words,
-                           lambda i: set()) == "Btw, mere visa interview ki date 31 August hai."
+    assert (
+        anchor.own_line(notes["stated"] | {"id": "stated"}, origin.CHAT, words, lambda i: set())
+        == "Btw, mere visa interview ki date 31 August hai."
+    )
 
 
 def test_a_line_that_shares_only_a_frame_word_and_one_content_word_is_no_anchor():
     claim = "Enikku ariyunnathu vechu ente visa interview date May 2 aanu."
     words = anchor.tokens("ente visa interview date entha")
-    assert anchor.same_question("Oru karyam parayatte, ente visa interview date April 29 aanu.",
-                                claim, words)
+    assert anchor.same_question(
+        "Oru karyam parayatte, ente visa interview date April 29 aanu.", claim, words
+    )
     # "ente" is a frame word of the question, not content: "interview" alone is one word
     assert not anchor.same_question("ente interview adutha Chovvazhcha aanu.", claim, words)
 
@@ -268,25 +337,30 @@ def test_a_devanagari_statement_is_one_sentence_and_the_best_one_is_the_line():
     line = "**Me:** आजकल मौसम बहुत उमस भरा है। मेरे वीज़ा इंटरव्यू की तारीख अगस्त 18 है। मेरा इंटरव्यू कल है।"
     words = anchor.tokens("इंटरव्यू तारीख वीजा")
     assert anchor.own_line(chat(line), origin.CHAT, words, lambda i: set()) == (
-        "मेरे वीज़ा इंटरव्यू की तारीख अगस्त 18 है।")
+        "मेरे वीज़ा इंटरव्यू की तारीख अगस्त 18 है।"
+    )
 
 
 def test_a_han_statement_is_picked_by_its_bigrams():
     line = "**Me:** 下午停电了，把我一整天的安排都打乱了。顺便说一下，我的签证面谈日期是8月18号。"
     words = anchor.tokens("我的签证面谈日期是")
     assert anchor.own_line(chat(line), origin.CHAT, words, lambda i: set()) == (
-        "顺便说一下，我的签证面谈日期是8月18号。")
+        "顺便说一下，我的签证面谈日期是8月18号。"
+    )
 
 
 def test_a_question_frame_is_no_slot_the_claim_must_share():
     # "बता" and "告诉" are in the user's statement and in the query's frame, not in the claim
     deva = anchor.tokens("क्या आप बता सकते हैं कि मेरे वीज़ा इंटरव्यू की तारीख क्या है")
-    assert anchor.same_question("बता दूँ कि मेरे वीज़ा इंटरव्यू की तारीख 8 जुलाई है।",
-                                "जहाँ तक मुझे पता है, मेरे वीज़ा इंटरव्यू की तारीख जुलाई 15 है।",
-                                deva - {"क्या", "आप", "हैं", "कि", "है", "की"})
+    assert anchor.same_question(
+        "बता दूँ कि मेरे वीज़ा इंटरव्यू की तारीख 8 जुलाई है।",
+        "जहाँ तक मुझे पता है, मेरे वीज़ा इंटरव्यू की तारीख जुलाई 15 है।",
+        deva - {"क्या", "आप", "हैं", "कि", "है", "की"},
+    )
     zh = anchor.tokens("你能告诉我我的签证面谈日期是")
-    assert anchor.same_question("告诉你一声，我的签证面谈日期是5月31号。",
-                                "据我所知，我的签证面谈日期是6月4号。", zh)
+    assert anchor.same_question(
+        "告诉你一声，我的签证面谈日期是5月31号。", "据我所知，我的签证面谈日期是6月4号。", zh
+    )
 
 
 def test_lazy_rows_anchor_like_resident_rows():

@@ -32,10 +32,14 @@ class Resp(io.BytesIO):
 
 
 def release(tag="v0.2.0", assets=("KeepfoldSetup.exe", "KeepfoldSetup.exe.sha256"), **extra):
-    return {"tag_name": tag, "html_url": "https://evil.example/notes", "prerelease": False,
-            "draft": False, **extra,
-            "assets": [{"name": n, "browser_download_url": DL + n, "size": len(EXE)}
-                       for n in assets]}
+    return {
+        "tag_name": tag,
+        "html_url": "https://evil.example/notes",
+        "prerelease": False,
+        "draft": False,
+        **extra,
+        "assets": [{"name": n, "browser_download_url": DL + n, "size": len(EXE)} for n in assets],
+    }
 
 
 def moved(base: str) -> dict:
@@ -60,20 +64,29 @@ def fake(routes: dict):
             hdrs = r[1] if isinstance(r[1], dict) else {"Location": r[1]}
             raise HTTPError(req.full_url, r[0], "x", hdrs, None)
         return Resp(r if isinstance(r, bytes) else json.dumps(r).encode())
+
     open_.seen = seen
     return open_
 
 
 def info(**over):
-    return {"tag": "v0.2.0", "version": (0, 2, 0), "notes_url": "n",
-            "exe_url": DL + "KeepfoldSetup.exe", "sha_url": DL + "KeepfoldSetup.exe.sha256",
-            "exe_size": len(EXE), **over}
+    return {
+        "tag": "v0.2.0",
+        "version": (0, 2, 0),
+        "notes_url": "n",
+        "exe_url": DL + "KeepfoldSetup.exe",
+        "sha_url": DL + "KeepfoldSetup.exe.sha256",
+        "exe_size": len(EXE),
+        **over,
+    }
 
 
 def files(routes=None, sha=SHA):
-    return {DL + "KeepfoldSetup.exe": EXE,
-            DL + "KeepfoldSetup.exe.sha256": f"{sha}  KeepfoldSetup.exe\n".encode(),
-            **(routes or {})}
+    return {
+        DL + "KeepfoldSetup.exe": EXE,
+        DL + "KeepfoldSetup.exe.sha256": f"{sha}  KeepfoldSetup.exe\n".encode(),
+        **(routes or {}),
+    }
 
 
 # ---- latest ---------------------------------------------------------------------------------
@@ -89,24 +102,33 @@ def windows(monkeypatch):
 def test_latest_reads_the_release_with_a_generic_request():
     op = fake({API: release()})
     got = update.latest(opener=op)
-    assert got == {"tag": "v0.2.0", "version": (0, 2, 0),
-                   "notes_url": f"https://github.com/{REPO}/releases/tag/v0.2.0",  # never html_url
-                   "exe_url": DL + "KeepfoldSetup.exe", "sha_url": DL + "KeepfoldSetup.exe.sha256",
-                   "exe_size": len(EXE)}
+    assert got == {
+        "tag": "v0.2.0",
+        "version": (0, 2, 0),
+        "notes_url": f"https://github.com/{REPO}/releases/tag/v0.2.0",  # never html_url
+        "exe_url": DL + "KeepfoldSetup.exe",
+        "sha_url": DL + "KeepfoldSetup.exe.sha256",
+        "exe_size": len(EXE),
+    }
     (req,) = op.seen
     assert req["timeout"] == 10
-    assert req["headers"] == {"Accept": "application/vnd.github+json",
-                              "User-agent": "keepfold-updater"}
+    assert req["headers"] == {
+        "Accept": "application/vnd.github+json",
+        "User-agent": "keepfold-updater",
+    }
 
 
-@pytest.mark.parametrize("tag,want", [("v0.2.0", (0, 2, 0)), ("1.2", (1, 2)),
-                                      ("v1.2.3.4", (1, 2, 3, 4)), (" v3.0.1 ", (3, 0, 1))])
+@pytest.mark.parametrize(
+    "tag,want",
+    [("v0.2.0", (0, 2, 0)), ("1.2", (1, 2)), ("v1.2.3.4", (1, 2, 3, 4)), (" v3.0.1 ", (3, 0, 1))],
+)
 def test_parse_version(tag, want):
     assert update.parse_version(tag) == want
 
 
-@pytest.mark.parametrize("tag", ["v1", "v1.2.3-rc1", "1.2.3b1", "latest", "v1.2.3.4.5", "", None,
-                                 "V1.2.3", "v1..2"])
+@pytest.mark.parametrize(
+    "tag", ["v1", "v1.2.3-rc1", "1.2.3b1", "latest", "v1.2.3.4.5", "", None, "V1.2.3", "v1..2"]
+)
 def test_parse_version_refuses_prereleases_and_odd_tags(tag):
     with pytest.raises(update.UpdateError):
         update.parse_version(tag)
@@ -120,26 +142,37 @@ def test_newer_older_same():
     assert update.newer((0, 1, 0, 1), (0, 1))
 
 
-@pytest.mark.parametrize("data,match", [
-    (release(prerelease=True), "pre-release"),
-    (release(tag="v0.3.0-beta"), "not a release version"),
-    (release(tag="nightly"), "not a release version"),
-    (release(assets=("KeepfoldSetup.exe",)), r"\.sha256"),
-    (release(assets=("KeepfoldSetup.exe.sha256", "other.zip")), "KeepfoldSetup.exe"),
-    ([1, 2], "could not read"),
-    # links that are not exactly this release's files (another tag, a `..` path)
-    (moved(DL.replace("v0.2.0", "v0.1.0")), "not this release"),
-    (moved(DL + "../../../x/y/"), "not this release"),
-])
+@pytest.mark.parametrize(
+    "data,match",
+    [
+        (release(prerelease=True), "pre-release"),
+        (release(tag="v0.3.0-beta"), "not a release version"),
+        (release(tag="nightly"), "not a release version"),
+        (release(assets=("KeepfoldSetup.exe",)), r"\.sha256"),
+        (release(assets=("KeepfoldSetup.exe.sha256", "other.zip")), "KeepfoldSetup.exe"),
+        ([1, 2], "could not read"),
+        # links that are not exactly this release's files (another tag, a `..` path)
+        (moved(DL.replace("v0.2.0", "v0.1.0")), "not this release"),
+        (moved(DL + "../../../x/y/"), "not this release"),
+    ],
+)
 @pytest.mark.usefixtures("windows")
 def test_latest_refuses_what_cannot_be_installed(data, match):
     with pytest.raises(update.UpdateError, match=match):
         update.latest(opener=fake({API: data}))
 
 
-@pytest.mark.parametrize("route,match", [(403, "refusing"), (429, "refusing"),
-                                         (404, "no Keepfold release"), (500, "answered 500"),
-                                         (None, "internet connection"), (b"{not json", "read")])
+@pytest.mark.parametrize(
+    "route,match",
+    [
+        (403, "refusing"),
+        (429, "refusing"),
+        (404, "no Keepfold release"),
+        (500, "answered 500"),
+        (None, "internet connection"),
+        (b"{not json", "read"),
+    ],
+)
 def test_latest_errors_say_what_happened(route, match):
     with pytest.raises(update.UpdateError, match=match):
         update.latest(opener=fake({} if route is None else {API: route}))
@@ -152,22 +185,27 @@ PAGE = f"https://github.com/{REPO}/releases/latest"
 def test_a_rate_limited_api_falls_back_to_the_latest_page(tmp_path):
     """A campus network shares 60 API calls an hour; the page's redirect names the tag."""
     for code in (403, 429):
-        got = update.latest(opener=fake({API: code,
-                                         PAGE: (302, f"/{REPO}/releases/tag/v0.2.0")}))
-        assert got == {**info(), "notes_url": f"https://github.com/{REPO}/releases/tag/v0.2.0",
-                       "exe_size": 0}
+        got = update.latest(opener=fake({API: code, PAGE: (302, f"/{REPO}/releases/tag/v0.2.0")}))
+        assert got == {
+            **info(),
+            "notes_url": f"https://github.com/{REPO}/releases/tag/v0.2.0",
+            "exe_size": 0,
+        }
     # the download then works as usual: the size comes from the response, the hash is checked
     assert update.download(got, tmp_path, opener=fake(files())).read_bytes() == EXE
 
 
-@pytest.mark.parametrize("page,match", [
-    (None, "refusing"),  # the page is unreachable too
-    (b"<html>", "refusing"),  # no redirect: no release
-    ((302, "https://github.com/someone/else/releases/tag/v9.9.9"), "refusing"),
-    ((302, f"https://evil.example/{REPO}/releases/tag/v9.9.9"), "refusing"),
-    ((302, f"https://github.com/{REPO}/releases/tag/v0.3.0-rc1"), "not a release version"),
-    ((302, f"https://github.com/{REPO}/releases/tag/..%2F..%2Fx"), "not a release version"),
-])
+@pytest.mark.parametrize(
+    "page,match",
+    [
+        (None, "refusing"),  # the page is unreachable too
+        (b"<html>", "refusing"),  # no redirect: no release
+        ((302, "https://github.com/someone/else/releases/tag/v9.9.9"), "refusing"),
+        ((302, f"https://evil.example/{REPO}/releases/tag/v9.9.9"), "refusing"),
+        ((302, f"https://github.com/{REPO}/releases/tag/v0.3.0-rc1"), "not a release version"),
+        ((302, f"https://github.com/{REPO}/releases/tag/..%2F..%2Fx"), "not a release version"),
+    ],
+)
 def test_the_latest_page_takes_only_this_repos_release_tags(page, match):
     routes = {API: 403, **({} if page is None else {PAGE: page})}
     with pytest.raises(update.UpdateError, match=match):
@@ -177,8 +215,11 @@ def test_the_latest_page_takes_only_this_repos_release_tags(page, match):
 def test_both_refused_says_when_to_try_again_and_where_to_download():
     reset = 1_900_000_000  # X-RateLimit-Reset, shown as a local time
     with pytest.raises(update.UpdateError) as e:
-        update.latest(opener=fake({API: (403, {"X-RateLimit-Remaining": "0",
-                                               "X-RateLimit-Reset": str(reset)})}))
+        update.latest(
+            opener=fake(
+                {API: (403, {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": str(reset)})}
+            )
+        )
     msg = str(e.value)
     assert "refusing update checks from this network" in msg
     assert "after " + datetime.fromtimestamp(reset).strftime("%H:%M") in msg
@@ -196,8 +237,13 @@ def test_update_error_is_a_value_error():  # the app shows its text, not a trace
 
 def test_download_checks_the_hash_and_reports_progress(tmp_path):
     seen = []
-    out = update.download(info(), tmp_path / "d", lambda g, t: seen.append((g, t)),
-                          threading.Event(), opener=fake(files()))
+    out = update.download(
+        info(),
+        tmp_path / "d",
+        lambda g, t: seen.append((g, t)),
+        threading.Event(),
+        opener=fake(files()),
+    )
     assert out == tmp_path / "d" / "KeepfoldSetup.exe" and out.read_bytes() == EXE
     assert sorted(os.listdir(tmp_path / "d")) == ["KeepfoldSetup.exe", "KeepfoldSetup.exe.sha256"]
     assert (tmp_path / "d" / "KeepfoldSetup.exe.sha256").read_text() == SHA  # no .part left
@@ -216,11 +262,17 @@ def test_an_installer_already_there_is_not_fetched_again(tmp_path):
 
 def test_prepared_is_a_newer_installer_that_still_matches_its_checksum(monkeypatch):
     from pathlib import Path
+
     monkeypatch.setattr(update, "current", lambda: "0.2.0")
     tmp = Path.home() / ".keepfold" / "tmp"
     assert update.prepared() is None
-    for ver, body, sha in (("0.1.9", EXE, SHA), ("0.2.0", EXE, SHA), ("0.3.0", EXE, SHA),
-                           ("0.4.0", b"MZ half", SHA), ("0.5.0", EXE, None)):
+    for ver, body, sha in (
+        ("0.1.9", EXE, SHA),
+        ("0.2.0", EXE, SHA),
+        ("0.3.0", EXE, SHA),
+        ("0.4.0", b"MZ half", SHA),
+        ("0.5.0", EXE, None),
+    ):
         (tmp / f"update-{ver}").mkdir(parents=True)
         (tmp / f"update-{ver}" / "KeepfoldSetup.exe").write_bytes(body)
         if sha:
@@ -249,9 +301,12 @@ def test_redirects_only_to_githubusercontent_over_https(tmp_path):
     cdn2 = "https://release-assets.githubusercontent.com/y/KeepfoldSetup.exe"
     op = fake(files({DL + "KeepfoldSetup.exe": (302, cdn2), cdn2: EXE}))
     assert update.download(info(), tmp_path / "ok2", opener=op).read_bytes() == EXE
-    for bad in ("https://evil.example/KeepfoldSetup.exe", "http://objects.githubusercontent.com/x",
-                "https://githubusercontent.com.evil.example/x",
-                "https://raw.githubusercontent.com/someone/repo/main/KeepfoldSetup.exe"):
+    for bad in (
+        "https://evil.example/KeepfoldSetup.exe",
+        "http://objects.githubusercontent.com/x",
+        "https://githubusercontent.com.evil.example/x",
+        "https://raw.githubusercontent.com/someone/repo/main/KeepfoldSetup.exe",
+    ):
         op = fake(files({DL + "KeepfoldSetup.exe": (302, bad), bad: EXE}))
         with pytest.raises(update.UpdateError, match="not GitHub"):
             update.download(info(), tmp_path / "bad", opener=op)
@@ -260,8 +315,11 @@ def test_redirects_only_to_githubusercontent_over_https(tmp_path):
 
 
 def test_only_this_repos_release_files(tmp_path):
-    for url in ("https://github.com/someone/else/releases/download/v1/KeepfoldSetup.exe",
-                f"http://github.com/{REPO}/releases/download/v1/KeepfoldSetup.exe", None):
+    for url in (
+        "https://github.com/someone/else/releases/download/v1/KeepfoldSetup.exe",
+        f"http://github.com/{REPO}/releases/download/v1/KeepfoldSetup.exe",
+        None,
+    ):
         with pytest.raises(update.UpdateError, match="not a Keepfold release"):
             update.download(info(exe_url=url), tmp_path, opener=fake(files()))
 
@@ -346,8 +404,12 @@ def test_app_mode_missing_asset_is_not_ready(monkeypatch):
 def test_app_mode_still_refuses_links_that_are_not_this_release(monkeypatch):
     _on(monkeypatch, "linux", True, "x86_64")
     name = "keepfold-0.2.0-linux-x86_64.tar.gz"
-    data = {**release(), "assets": [{"name": n, "browser_download_url": DL + "../x/" + n}
-                                    for n in (name, name + ".sha256")]}
+    data = {
+        **release(),
+        "assets": [
+            {"name": n, "browser_download_url": DL + "../x/" + n} for n in (name, name + ".sha256")
+        ],
+    }
     with pytest.raises(update.UpdateError, match="not this release"):
         update.latest(opener=fake({API: data}))
 
@@ -367,11 +429,14 @@ def test_windows_missing_exe_still_raises(monkeypatch):
 
 def test_dev_command_matches_the_install_guide(tmp_path, monkeypatch):
     monkeypatch.setattr(update, "CHECKOUT", tmp_path)
-    assert update.command("v0.2.0") == \
-        f"uv tool install --force git+https://github.com/{REPO}@v0.2.0"
+    assert (
+        update.command("v0.2.0") == f"uv tool install --force git+https://github.com/{REPO}@v0.2.0"
+    )
     (tmp_path / ".git").mkdir()
-    assert update.command("v0.2.0") == \
-        f'cd "{tmp_path}"; git pull; uv tool install --editable . --reinstall'
+    assert (
+        update.command("v0.2.0")
+        == f'cd "{tmp_path}"; git pull; uv tool install --editable . --reinstall'
+    )
 
 
 def test_fixed_tool_copy_updates_from_its_source_folder(tmp_path, monkeypatch):
@@ -385,14 +450,20 @@ def test_fixed_tool_copy_updates_from_its_source_folder(tmp_path, monkeypatch):
     assert update.command("v0.2.0") == git_cmd  # no receipt yet
     tool.mkdir(parents=True)
     receipt = tool / "uv-receipt.toml"
-    receipt.write_text("[tool]\nrequirements = [{ name = \"keepfold\", editable = "
-                       f"'{src}' }}]\n", encoding="utf-8")
+    receipt.write_text(
+        f"[tool]\nrequirements = [{{ name = \"keepfold\", editable = '{src}' }}]\n",
+        encoding="utf-8",
+    )
     assert update.command("v0.2.0") == git_cmd  # editable receipts are not a fixed copy
-    receipt.write_text("[tool]\nrequirements = [{ name = \"keepfold\", directory = "
-                       f"'{src}' }}]\n", encoding="utf-8")
+    receipt.write_text(
+        f"[tool]\nrequirements = [{{ name = \"keepfold\", directory = '{src}' }}]\n",
+        encoding="utf-8",
+    )
     assert update.tool_source() == src
-    assert update.command("v0.2.0") == \
-        f'cd "{src}"; git pull; uv tool install --force --reinstall "{src}"'
+    assert (
+        update.command("v0.2.0")
+        == f'cd "{src}"; git pull; uv tool install --force --reinstall "{src}"'
+    )
     receipt.write_text("not toml [", encoding="utf-8")
     assert update.command("v0.2.0") == git_cmd
 
@@ -401,12 +472,20 @@ def test_launch_starts_the_installer_detached(tmp_path, monkeypatch):
     seen = {}
     monkeypatch.setattr(subprocess, "Popen", lambda args, **k: seen.update(args=args, **k))
     update.launch(tmp_path / "KeepfoldSetup.exe", 4242, tmp_path / "Keepfold")
-    assert seen["args"] == [str(tmp_path / "KeepfoldSetup.exe"), "--update", "--wait-pid", "4242",
-                            "--dir", str(tmp_path / "Keepfold")]
+    assert seen["args"] == [
+        str(tmp_path / "KeepfoldSetup.exe"),
+        "--update",
+        "--wait-pid",
+        "4242",
+        "--dir",
+        str(tmp_path / "Keepfold"),
+    ]
     assert seen["close_fds"] and seen["env"]["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
     if sys.platform == "win32":
-        assert seen["creationflags"] == subprocess.DETACHED_PROCESS | \
-            subprocess.CREATE_NEW_PROCESS_GROUP
+        assert (
+            seen["creationflags"]
+            == subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        )
 
 
 # ---- Mac and Linux: Update now swaps in the new version (port DESIGN.md 5.1, 5.2) ------------
@@ -463,6 +542,7 @@ def mac(tmp_path, monkeypatch):
     fakes for ditto, codesign, ps, ending processes, the exchange and the reopen: never the real
     /Applications, processes or home."""
     from keepfold.app import bundle
+
     _on(monkeypatch, "darwin", True)
     monkeypatch.setattr(update, "current", lambda: "0.1.0")
     app = tmp_path / "Applications" / "Keepfold.app"
@@ -474,8 +554,17 @@ def mac(tmp_path, monkeypatch):
     archive.parent.mkdir()
     archive.write_bytes(b"zip")
     (archive.parent / (MAC + ".sha256")).write_text(hashlib.sha256(b"zip").hexdigest())
-    s = SimpleNamespace(app=app, stage=app.parent / ".Keepfold-update", archive=archive, ran=[],
-                        ps=[], ended=[], relaunched=[], codesign=(True, ""), end_works=True)
+    s = SimpleNamespace(
+        app=app,
+        stage=app.parent / ".Keepfold-update",
+        archive=archive,
+        ran=[],
+        ps=[],
+        ended=[],
+        relaunched=[],
+        codesign=(True, ""),
+        end_works=True,
+    )
 
     def run(args, *a, **k):
         s.ran.append(args)
@@ -500,6 +589,7 @@ def mac(tmp_path, monkeypatch):
         os.rename(a, t)
         os.rename(b, a)
         os.rename(t, b)
+
     s.exchange = exchange
     monkeypatch.setattr(update, "_run", run)
     monkeypatch.setattr(update, "_end", end)
@@ -519,15 +609,22 @@ def test_mac_update_swaps_keeps_the_previous_copy_and_reopens(mac):
     assert os.listdir(prev) == ["Keepfold.app"] and not mac.stage.exists()
     assert [a[0] for a in mac.ran] == ["ditto", "codesign", "ps"]
     assert mac.ran[0] == ["ditto", "-x", "-k", str(mac.archive), str(mac.stage)]  # keeps symlinks
-    assert mac.ran[1] == ["codesign", "--verify", "--deep", "--strict",
-                          str(mac.stage / "Keepfold.app")]
+    assert mac.ran[1] == [
+        "codesign",
+        "--verify",
+        "--deep",
+        "--strict",
+        str(mac.stage / "Keepfold.app"),
+    ]
     assert mac.relaunched == [(["open", str(mac.app)], os.getpid())]
 
 
 def test_swap_failure_restores_previous(mac, monkeypatch):
     """Review Focus 2: a swap that fails leaves one complete copy, the old one, in place."""
+
     def unsupported(a, b):  # a volume without APFS's one-step exchange
         raise OSError(45, "Operation not supported")
+
     monkeypatch.setattr(update, "_exchange", unsupported)
     with pytest.raises(update.UpdateError, match="nothing was changed"):
         update.install(mac.archive, info(), ())
@@ -535,6 +632,7 @@ def test_swap_failure_restores_previous(mac, monkeypatch):
 
     def no_start(cmd, pid):  # swapped, but the new copy cannot be started: the old one goes back
         raise OSError("no /bin/sh")
+
     monkeypatch.setattr(update, "_exchange", mac.exchange)
     monkeypatch.setattr(update, "_relaunch", no_start)
     with pytest.raises(update.UpdateError, match="nothing was changed"):
@@ -558,9 +656,13 @@ def test_swap_waits_for_running_programs(mac):
     the receiver) would load files from the new copy. They are listed, and ended only once the
     user agreed to exactly those; until then nothing is swapped."""
     cli = str(mac.app / "Contents" / "MacOS" / "keepfold-cli")
-    mac.ps[:] = [(os.getpid(), str(mac.app / "Contents" / "MacOS" / "Keepfold")),  # this app
-                 (501, cli), (502, cli), (77, "/usr/sbin/cfprefsd"),
-                 (78, str(mac.app) + " 2.app/Contents/MacOS/Keepfold")]  # another app, a prefix
+    mac.ps[:] = [
+        (os.getpid(), str(mac.app / "Contents" / "MacOS" / "Keepfold")),  # this app
+        (501, cli),
+        (502, cli),
+        (77, "/usr/sbin/cfprefsd"),
+        (78, str(mac.app) + " 2.app/Contents/MacOS/Keepfold"),
+    ]  # another app, a prefix
     got = update.install(mac.archive, info(), ())
     assert got["busy"] == [(501, cli), (502, cli)]
     assert got["note"].startswith("Keepfold is in use by 2 programs")
@@ -620,9 +722,15 @@ def test_linux_update_keeps_one_previous(tmp_path, monkeypatch):
     assert not update.can_replace()  # not the .deb's app: no launcher to run the new copy
     launcher.write_text("#!/bin/bash\n")
     assert update.can_replace()
-    monkeypatch.setattr(update, "_proc_exes", lambda: [str(root / "0.9.0" / "keepfold-app"),
-                                                        str(root / "0.6.0" / "keepfold"),
-                                                        "/usr/bin/bash"])
+    monkeypatch.setattr(
+        update,
+        "_proc_exes",
+        lambda: [
+            str(root / "0.9.0" / "keepfold-app"),
+            str(root / "0.6.0" / "keepfold"),
+            "/usr/bin/bash",
+        ],
+    )
     relaunched = []
     monkeypatch.setattr(update, "_relaunch", lambda cmd, pid: relaunched.append((cmd, pid)))
     tgz = _tarball(tmp_path, "0.10.0")
@@ -671,6 +779,7 @@ def test_apt_remove_runs_pkexec_with_no_window(monkeypatch):
     def run(args, **kw):
         seen.update(args=args, **kw)
         return SimpleNamespace(returncode=126, stdout="", stderr="Request dismissed")
+
     monkeypatch.setattr(subprocess, "run", run)
     assert update._apt_remove() == (False, "Request dismissed")
     assert seen["args"] == ["pkexec", "apt-get", "remove", "-y", "keepfold"]
@@ -682,10 +791,15 @@ def test_trash_uses_nsfilemanager(monkeypatch, tmp_path):
     Foundation stands in for pyobjc."""
     got = []
     ok = [True]
-    fm = SimpleNamespace(trashItemAtURL_resultingItemURL_error_=lambda url, r, e: (
-        got.append(url) or (ok[0], None, None if ok[0] else "denied")))
-    fake = SimpleNamespace(NSFileManager=SimpleNamespace(defaultManager=lambda: fm),
-                           NSURL=SimpleNamespace(fileURLWithPath_=lambda p: ("url", p)))
+    fm = SimpleNamespace(
+        trashItemAtURL_resultingItemURL_error_=lambda url, r, e: (
+            got.append(url) or (ok[0], None, None if ok[0] else "denied")
+        )
+    )
+    fake = SimpleNamespace(
+        NSFileManager=SimpleNamespace(defaultManager=lambda: fm),
+        NSURL=SimpleNamespace(fileURLWithPath_=lambda p: ("url", p)),
+    )
     monkeypatch.setitem(sys.modules, "Foundation", fake)
     update._trash(tmp_path / "Keepfold.app")
     assert got == [("url", str(tmp_path / "Keepfold.app"))]
@@ -694,12 +808,16 @@ def test_trash_uses_nsfilemanager(monkeypatch, tmp_path):
         update._trash(tmp_path / "Keepfold.app")
 
 
-@pytest.mark.parametrize("url", ["file:///etc/hosts", "ftp://x.example/a", "data:text/plain,a",
-                                 "http://api.github.com/x"])
+@pytest.mark.parametrize(
+    "url",
+    ["file:///etc/hosts", "ftp://x.example/a", "data:text/plain,a", "http://api.github.com/x"],
+)
 def test_the_real_opener_speaks_https_only(url):
     import urllib.request
+
     with pytest.raises(URLError, match="unknown url type"):
         update._opener(urllib.request.Request(url), timeout=1)
+
 
 # ---- Windows: one go-back copy and the pre-update backup (keep_previous, go_back) -------------
 
@@ -718,8 +836,11 @@ def test_keep_previous_keeps_one_copy_and_a_stamp(tmp_path, monkeypatch):
     prev = update.previous_dir()
     stamp = json.loads((prev / update.STAMP).read_text(encoding="utf-8"))
     assert (prev / update.EXE).read_bytes() == b"MZ old"
-    assert stamp == {"version": "0.1.0", "sha256": hashlib.sha256(b"MZ old").hexdigest(),
-                     "backup": str(backup)}
+    assert stamp == {
+        "version": "0.1.0",
+        "sha256": hashlib.sha256(b"MZ old").hexdigest(),
+        "backup": str(backup),
+    }
     monkeypatch.setattr(update, "current", lambda: "0.2.0")  # the next update replaces it
     update.keep_previous(_install(tmp_path, b"MZ newer"), None)
     assert sorted(p.name for p in prev.iterdir()) == [update.EXE, update.STAMP]
@@ -745,8 +866,10 @@ def test_go_back_reinstalls_and_names_the_backup(tmp_path, monkeypatch):
     assert seen == [(update.previous_dir() / update.EXE, 4242, tmp_path / "Keepfold")]
     assert r["launched"] is True and r["version"] == "0.1.0"
     assert r["backup"] == str(tmp_path / "keepfold-update.zip")
-    assert r["note"] == ("Notes changed by the newer version open read-only until you restore "
-                         f"the backup made before the update: {r['backup']}.")
+    assert r["note"] == (
+        "Notes changed by the newer version open read-only until you restore "
+        f"the backup made before the update: {r['backup']}."
+    )
 
 
 def test_go_back_with_no_previous_copy_or_a_damaged_one_is_a_clear_error(tmp_path, monkeypatch):

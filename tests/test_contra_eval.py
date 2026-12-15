@@ -37,6 +37,7 @@ def test_split_is_stable(bench):
 def test_fresh_set_is_frozen(bench):
     """The held-out file is read once, at the end (R61 F1): its bytes never change."""
     import hashlib
+
     assert hashlib.sha256(bench.FRESH.read_bytes()).hexdigest() == bench.FRESH_SHA256
 
 
@@ -51,8 +52,12 @@ def test_go_cells_hold_the_bar(bench, dev):
     bad = []
     for key in sorted(bench.GO_DEV):
         c = cells[key]
-        if not (c["flagged"] and c["precision"] >= bench.BAR_P and c["wilson"] >= bench.BAR_LB
-                and c["hard_rate"] <= bench.BAR_HN):
+        if not (
+            c["flagged"]
+            and c["precision"] >= bench.BAR_P
+            and c["wilson"] >= bench.BAR_LB
+            and c["hard_rate"] <= bench.BAR_HN
+        ):
             bad.append((key, c["flagged"], c["precision"], c["wilson"], c["hard_rate"]))
     assert not bad, bad
 

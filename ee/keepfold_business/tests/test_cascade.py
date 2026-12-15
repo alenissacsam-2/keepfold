@@ -33,10 +33,13 @@ def plant(vault, pid=PID, title=TITLE, body=f"Headcount cut {C}", field=f"{C} fi
     (vault / "notes").mkdir(parents=True, exist_ok=True)
     (vault / "notes" / f"{pid}.md").write_text(
         f'---\nid: "{pid}"\ntitle: "{title}"\nkind: "note"\nsummary: "{field}"\n---\n'
-        f"# {title}\n\n## Notes\n{body}\n", "utf-8")
+        f"# {title}\n\n## Notes\n{body}\n",
+        "utf-8",
+    )
     with seams.acting_as(access.SYSTEM):  # an event that quotes the title, as a save log does
-        EventLog(Vault(vault)).append(session="cli", kind="log", source="self",
-                                      fields={"payload": {"text": f"saved {title}"}})
+        EventLog(Vault(vault)).append(
+            session="cli", kind="log", source="self", fields={"payload": {"text": f"saved {title}"}}
+        )
 
 
 def _holds(p) -> bool:
@@ -48,8 +51,11 @@ def _holds(p) -> bool:
 
 def holders(root, skip=("server/exports",)):
     """The files under `root` (but the exports) that hold the canary, as bytes."""
-    return [p.relative_to(root).as_posix() for p in sorted(root.rglob("*"))
-            if p.is_file() and not p.relative_to(root).as_posix().startswith(skip) and _holds(p)]
+    return [
+        p.relative_to(root).as_posix()
+        for p in sorted(root.rglob("*"))
+        if p.is_file() and not p.relative_to(root).as_posix().startswith(skip) and _holds(p)
+    ]
 
 
 class World:
@@ -86,8 +92,14 @@ def test_g4_a_page_in_three_spaces_and_a_personal_vault_leaves_no_byte(w):
     plant(w.vault("s4"), "other-page", "Unrelated page", "nothing to see", "plain")
     v = w.view(w.m)  # a queued proposal in s1 that quotes the title: swept, not just skipped
     with seams.acting_as(policy.Caller(kit.principal(w.m), v)):
-        queue.propose(w.root, v, "s1", "keepfold_add",
-                      {"kind": "note", "title": "See other", "fields": {"summary": TITLE}}, "app")
+        queue.propose(
+            w.root,
+            v,
+            "s1",
+            "keepfold_add",
+            {"kind": "note", "title": "See other", "fields": {"summary": TITLE}},
+            "app",
+        )
     z = exports.space(w.root, w.view(w.admin), "s1", w.admin)  # an export made before: `left`
     assert holders(w.root)
 
@@ -180,6 +192,7 @@ def test_forgetting_works_with_the_license_expired(w, monkeypatch):
 
 # ---- offboarding -----------------------------------------------------------------------------
 
+
 def test_remove_user_exports_then_removes_everything_of_theirs(w):
     plant(w.pg)
     w.st.grants_add("s1", w.gone, "write", w.admin)
@@ -187,15 +200,18 @@ def test_remove_user_exports_then_removes_everything_of_theirs(w):
     kit.token(w.st, w.gone)
     pv = w.view(w.gone)
     with seams.acting_as(policy.Caller(kit.principal(w.gone), pv)):
-        sent = queue.propose(w.root, pv, "s1", "keepfold_add",
-                             {"kind": "note", "title": f"Queued {C}"}, "app")
+        sent = queue.propose(
+            w.root, pv, "s1", "keepfold_add", {"kind": "note", "title": f"Queued {C}"}, "app"
+        )
     w.st.identities_bind("https://idp.firm.test", "sub-gone", w.gone, "gone@firm.test")
     w.st.creds_set(w.gone, pw="scrypt$x")
     w.st.users_set(w.gone, status="disabled")
     out = cascade.remove_user(w.root, w.st, w.gone, w.admin, export=True)
     assert out["ok"] and out["proposals"] == 1 and out["grants"] == 1
-    assert not w.pg.exists() and not (w.root / "spaces" / "s1" / ".keepfold" / "queue"
-                                      / f"{sent['id']}.json").exists()
+    assert (
+        not w.pg.exists()
+        and not (w.root / "spaces" / "s1" / ".keepfold" / "queue" / f"{sent['id']}.json").exists()
+    )
     row = w.st.users_get(w.gone)
     assert row["status"] == "deleted" and row["name"] == "" and row["email"].endswith("@invalid")
     assert w.st.identities_for(w.gone) == [] and w.st.creds_get(w.gone) is None
@@ -209,6 +225,7 @@ def test_remove_user_exports_then_removes_everything_of_theirs(w):
 
 def zipfile_text(path):
     import zipfile
+
     with zipfile.ZipFile(path) as z:
         return "\n".join(z.read(n).decode("utf-8", "replace") for n in z.namelist())
 
@@ -225,6 +242,7 @@ def test_remove_user_without_export_and_the_refusals(w):
 
 # ---- retention and the //forget sweep --------------------------------------------------------
 
+
 def age(path, days):
     t = time.time() - days * 86400
     os.utime(path, (t, t))
@@ -237,8 +255,9 @@ def test_retention_removes_old_pages_and_proposals_in_spaces_that_set_it(w):
         age(w.vault(sid) / "notes" / "old-page.md", 40)
     v = w.view(w.m)
     with seams.acting_as(policy.Caller(kit.principal(w.m), v)):
-        q = queue.propose(w.root, v, "s1", "keepfold_add",
-                          {"kind": "note", "title": f"Stale {C}"}, "app")["id"]
+        q = queue.propose(
+            w.root, v, "s1", "keepfold_add", {"kind": "note", "title": f"Stale {C}"}, "app"
+        )["id"]
     f = w.vault("s1") / ".keepfold" / "queue" / f"{q}.json"
     assert cascade.retention_pass(w.root, w.st) == []  # no space sets retention yet
     w.st.spaces_set("s1", retention_days=30)
@@ -261,9 +280,11 @@ def test_retention_removes_old_pages_and_proposals_in_spaces_that_set_it(w):
 
 def test_the_forget_sweep_runs_due_lines_in_every_vault(w, monkeypatch):
     from keepfold import forget as core
+
     seen = []
-    monkeypatch.setattr(core, "run_due", lambda v: seen.append(v.root.name) or (
-        [{}] if v.root.name == "s2" else []))
+    monkeypatch.setattr(
+        core, "run_due", lambda v: seen.append(v.root.name) or ([{}] if v.root.name == "s2" else [])
+    )
     assert cascade.forget_due_pass(w.root, w.st) == 1
     assert {"s1", "s2", "s3", "s4", w.admin, w.m, w.gone} <= set(seen)  # personal ones too
     audit.flush(w.root)
@@ -274,9 +295,13 @@ def test_the_forget_sweep_runs_due_lines_in_every_vault(w, monkeypatch):
 def test_the_jobs_are_offered_and_none_runs_at_start(w, team_cfg):
     routes, jobs = cascade.team_parts(w.root, team_cfg)
     assert routes == [] and {j.name for j in jobs} == {
-        "cascade.forget_due", "cascade.retention", "cascade.exports"}
+        "cascade.forget_due",
+        "cascade.retention",
+        "cascade.exports",
+    }
     assert not any(j.on_start for j in jobs)
     from keepfold_business import server
+
     assert "cascade" in server.PARTS
     assert {j.name for j in server.collect(w.root, team_cfg)[1]} >= {j.name for j in jobs}
 
@@ -355,8 +380,7 @@ def test_remove_user_shreds_the_subject_key_in_both_keyring_copies(sw, tmp_path)
     assert not (tmp_path / "back" / "users" / sw.gus).exists()
     assert (tmp_path / "back" / "users" / sw.mia).is_dir()
     with pytest.raises(VaultError) as e:
-        SealedReader(d / "users" / f"{sw.gus}.zip.age", bk.keyring_identities(
-            keyring(sw, "live")))
+        SealedReader(d / "users" / f"{sw.gus}.zip.age", bk.keyring_identities(keyring(sw, "live")))
     assert e.value.code == "sealed_shredded"
     (rec,) = records(sw.root, "backup.shred")
     assert rec["meta"]["keys"] == 1 and rec["meta"]["kids"] == kid and rec["meta"]["subject"]
@@ -382,8 +406,15 @@ def test_keep_backup_key_leaves_the_old_backup_readable_and_the_audit_names_it(s
     d = backup(sw)
     kid = rootbackup.subject_kid(sw.gus)
     before = [keyring(sw, "live").gen, keyring(sw, d.parent / "keyring.age").gen]
-    out = cascade.remove_user(sw.root, sw.st, sw.gus, sw.admin, export=False,
-                              keep_backup_key=True, reason="Claim 4417 against Acme")
+    out = cascade.remove_user(
+        sw.root,
+        sw.st,
+        sw.gus,
+        sw.admin,
+        export=False,
+        keep_backup_key=True,
+        reason="Claim 4417 against Acme",
+    )
     assert out["ok"] and out["backup_key"] == "kept" and "on purpose" in out["left"][0]
     assert [keyring(sw, "live").gen, keyring(sw, d.parent / "keyring.age").gen] == before
     assert kid in keyring(sw, "live").kids()
@@ -402,8 +433,9 @@ def test_keep_backup_key_leaves_the_old_backup_readable_and_the_audit_names_it(s
 def test_keep_backup_key_needs_a_reason_and_refuses_before_anything_changes(sw):
     backup(sw)
     for reason in (None, "", "   "):
-        out = cascade.remove_user(sw.root, sw.st, sw.gus, sw.admin, keep_backup_key=True,
-                                  reason=reason)
+        out = cascade.remove_user(
+            sw.root, sw.st, sw.gus, sw.admin, keep_backup_key=True, reason=reason
+        )
         assert out["error"] == "invalid_argument"
     assert sw.pg.exists() and sw.st.users_get(sw.gus)["status"] == "disabled"
     assert not records(sw.root, "forget.user")
@@ -429,8 +461,9 @@ def test_every_shred_runs_under_the_backup_lock(sw, monkeypatch):
     backup(sw)
     seen = []
     real = rootbackup.keylock
-    monkeypatch.setattr(rootbackup, "keylock", lambda root, name: seen.append(name) or real(
-        root, name))
+    monkeypatch.setattr(
+        rootbackup, "keylock", lambda root, name: seen.append(name) or real(root, name)
+    )
     cascade.remove_user(sw.root, sw.st, sw.gus, sw.admin, export=False)
     cascade.shred_backups(sw.root, tomorrow())
     assert seen == ["backup", "backup"]

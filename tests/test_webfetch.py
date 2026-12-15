@@ -59,12 +59,14 @@ class Net:
 
         self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
         self.srv.daemon_threads = True
-        threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": 0.02},
-                         daemon=True).start()
+        threading.Thread(
+            target=self.srv.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+        ).start()
         monkeypatch.setattr(egress, "resolve", self.resolve)
         monkeypatch.setattr(socket, "create_connection", self.connect)
-        monkeypatch.setattr(ssl.SSLContext, "wrap_socket",
-                            lambda ctx, sock, **kw: self.wrap(sock, **kw))
+        monkeypatch.setattr(
+            ssl.SSLContext, "wrap_socket", lambda ctx, sock, **kw: self.wrap(sock, **kw)
+        )
         monkeypatch.setattr(webfetch, "_sleep", self.sleeps.append)
         monkeypatch.setattr(webfetch, "_ROBOTS", False)  # robots.txt has tests/test_webrobots.py
         webfetch._last.clear()
@@ -105,6 +107,7 @@ def refused(url, *, match=None):
 
 # ---- a plain fetch -----------------------------------------------------------------------------
 
+
 def test_a_page_comes_back_through_the_pinned_connection(net):
     net.page("/a", b"<html><title>Hi</title></html>")
     p = fetch("http://pub.example/a?q=1#frag")
@@ -114,8 +117,10 @@ def test_a_page_comes_back_through_the_pinned_connection(net):
     assert net.connected == [(PUBLIC, 80)] and net.looked_up == ["pub.example"]
     assert "plain http" in p.notice and p.encrypted is False
     h = net.hits[0][1]
-    assert h["User-Agent"].startswith("Keepfold/") and "github.com/alenissacsam-2/keepfold" in h[
-        "User-Agent"]
+    assert (
+        h["User-Agent"].startswith("Keepfold/")
+        and "github.com/alenissacsam-2/keepfold" in h["User-Agent"]
+    )
     assert h["Accept-Encoding"] == "gzip, deflate"  # never br
     assert not {"Cookie", "Authorization", "Referer"} & set(h)
 
@@ -127,15 +132,32 @@ def test_https_is_pinned_the_same_way_and_says_it_is_encrypted(net):
     assert p.encrypted is True and p.notice is None and p.text == "secure"
 
 
-@pytest.mark.parametrize("ctype", ["text/html", "application/xhtml+xml", "text/plain",
-                                   "text/markdown", "TEXT/HTML; charset=utf-8"])
+@pytest.mark.parametrize(
+    "ctype",
+    [
+        "text/html",
+        "application/xhtml+xml",
+        "text/plain",
+        "text/markdown",
+        "TEXT/HTML; charset=utf-8",
+    ],
+)
 def test_the_allowed_content_types(net, ctype):
     net.page("/t", b"x", ctype)
     assert fetch("http://pub.example/t").text == "x"
 
 
-@pytest.mark.parametrize("ctype", ["image/png", "application/pdf", "application/json",
-                                   "application/octet-stream", "text/css", "text/htmlx"])
+@pytest.mark.parametrize(
+    "ctype",
+    [
+        "image/png",
+        "application/pdf",
+        "application/json",
+        "application/octet-stream",
+        "text/css",
+        "text/htmlx",
+    ],
+)
 def test_any_other_content_type_is_refused(net, ctype):
     net.page("/t", b"x", ctype)
     assert "not a web page" in refused("http://pub.example/t")
@@ -152,6 +174,7 @@ def test_an_error_status_is_a_sentence(net):
 
 
 # ---- the address rules, each hop ---------------------------------------------------------------
+
 
 def test_a_dns_rebind_cannot_slip_an_inside_address_in(net):
     """public on the first lookup, private on the second: one lookup per request, and the second
@@ -170,19 +193,34 @@ def test_a_name_that_answers_one_inside_address_among_public_ones_is_refused(net
     assert net.connected == []
 
 
-@pytest.mark.parametrize("url", ["http://127.0.0.1/", "http://[::1]/", "http://0.0.0.0/",
-                                 "http://169.254.169.254/latest/meta-data/",
-                                 "http://[64:ff9b::a9fe:a9fe]/", "http://[::ffff:10.0.0.1]/",
-                                 "https://10.1.2.3/", "http://[fd00:ec2::254]/",
-                                 "http://100.100.100.200/"])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://127.0.0.1/",
+        "http://[::1]/",
+        "http://0.0.0.0/",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://[64:ff9b::a9fe:a9fe]/",
+        "http://[::ffff:10.0.0.1]/",
+        "https://10.1.2.3/",
+        "http://[fd00:ec2::254]/",
+        "http://100.100.100.200/",
+    ],
+)
 def test_an_inside_address_literal_is_never_connected_to(net, url):
     assert "private or internal" in refused(url)
     assert net.connected == [] and net.looked_up == []
 
 
-@pytest.mark.parametrize("name, answer", [("localhost", "127.0.0.1"), ("2130706433", "127.0.0.1"),
-                                          ("0x7f.1", "127.0.0.1"), ("meta.example",
-                                                                    "169.254.169.254")])
+@pytest.mark.parametrize(
+    "name, answer",
+    [
+        ("localhost", "127.0.0.1"),
+        ("2130706433", "127.0.0.1"),
+        ("0x7f.1", "127.0.0.1"),
+        ("meta.example", "169.254.169.254"),
+    ],
+)
 def test_a_name_or_odd_ip_form_that_resolves_inside_is_refused(net, name, answer):
     net.answers[name] = [[answer]]
     assert "private or internal" in refused(f"http://{name}/")
@@ -190,8 +228,9 @@ def test_a_name_or_odd_ip_form_that_resolves_inside_is_refused(net, name, answer
 
 
 def test_a_redirect_to_the_metadata_address_is_refused_and_not_connected(net):
-    net.routes["/go"] = lambda h: send(h, b"", status=301,
-                                       Location="http://169.254.169.254/latest/meta-data/")
+    net.routes["/go"] = lambda h: send(
+        h, b"", status=301, Location="http://169.254.169.254/latest/meta-data/"
+    )
     assert "private or internal" in refused("http://pub.example/go")
     assert net.connected == [(PUBLIC, 80)] and net.paths() == ["/go"]
 
@@ -204,8 +243,14 @@ def test_a_redirect_to_a_name_on_a_private_address_is_refused(net):
 
 
 def test_every_hop_is_checked_again_for_scheme_user_info_and_port(net):
-    for loc in ("ftp://pub.example/x", "http://user:pw@pub.example/x", "http://pub.example:8080/x",
-                "file:///etc/passwd", "javascript:alert(1)", "//evil@pub.example/x"):
+    for loc in (
+        "ftp://pub.example/x",
+        "http://user:pw@pub.example/x",
+        "http://pub.example:8080/x",
+        "file:///etc/passwd",
+        "javascript:alert(1)",
+        "//evil@pub.example/x",
+    ):
         net.hits.clear()
         net.routes["/go"] = lambda h, loc=loc: send(h, b"", status=302, Location=loc)
         msg = refused("http://pub.example/go")
@@ -234,11 +279,13 @@ def test_a_relative_redirect_is_followed_and_the_result_is_the_last_page(net):
 
 # ---- hops ----------------------------------------------------------------------------------------
 
+
 def _chain(net, n):
     """/h0 redirects to /h1 ... /h<n-1> redirects to /end: n redirects before the page."""
     for i in range(n):
         net.routes[f"/h{i}"] = lambda h, i=i: send(
-            h, b"", status=302, Location=f"/h{i + 1}" if i + 1 < n else "/end")
+            h, b"", status=302, Location=f"/h{i + 1}" if i + 1 < n else "/end"
+        )
     net.page("/end", b"done")
 
 
@@ -269,41 +316,76 @@ def test_a_redirect_to_itself_is_a_loop(net):
 
 # ---- the URL itself ------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("url", [
-    "http://user@pub.example/", "http://user:pw@pub.example/", "https://:pw@pub.example/",
-    "http://@pub.example/", "http://pub.example\\@evil.example/",
-    "http://a@b@pub.example/",
-    "http://pub.example:8080/", "https://pub.example:8443/", "http://pub.example:0/",
-    "http://pub.example:99999/", "http://pub.example:abc/",
-    "ftp://pub.example/", "file:///etc/passwd", "gopher://pub.example/", "data:text/html,x",
-    "javascript:alert(1)", "//pub.example/x", "pub.example/x", "", "   ", "http://",
-    "http://pub.example/a b", "http://pub.example/a\r\nHost: evil", "http://pub.example/\x00",
-    "http://pub.example/" + "a" * 3000, "http://-bad-.example/‮", None, 5, ["http://x"]])
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://user@pub.example/",
+        "http://user:pw@pub.example/",
+        "https://:pw@pub.example/",
+        "http://@pub.example/",
+        "http://pub.example\\@evil.example/",
+        "http://a@b@pub.example/",
+        "http://pub.example:8080/",
+        "https://pub.example:8443/",
+        "http://pub.example:0/",
+        "http://pub.example:99999/",
+        "http://pub.example:abc/",
+        "ftp://pub.example/",
+        "file:///etc/passwd",
+        "gopher://pub.example/",
+        "data:text/html,x",
+        "javascript:alert(1)",
+        "//pub.example/x",
+        "pub.example/x",
+        "",
+        "   ",
+        "http://",
+        "http://pub.example/a b",
+        "http://pub.example/a\r\nHost: evil",
+        "http://pub.example/\x00",
+        "http://pub.example/" + "a" * 3000,
+        "http://-bad-.example/‮",
+        None,
+        5,
+        ["http://x"],
+    ],
+)
 def test_a_bad_url_is_refused_before_anything_is_looked_up(net, url):
     msg = refused(url)
     assert msg.endswith(".") and "pw" not in msg
     assert net.looked_up == [] and net.connected == []
 
 
-@pytest.mark.parametrize("url, out", [
-    ("HTTP://Pub.Example:80/a%20b?x=y&z#f", "http://pub.example:80/a%20b?x=y&z"),
-    ("https://pub.example", "https://pub.example/"),
-    ("https://pub.example:443/p", "https://pub.example:443/p"),
-    ("http://[2606:4700::1111]/x", "http://[2606:4700::1111]/x"),
-    ("https://bücher.example/ü?q=ü", "https://xn--bcher-kva.example/%C3%BC?q=%C3%BC"),
-    ("  https://pub.example/x  ", "https://pub.example/x")])
+@pytest.mark.parametrize(
+    "url, out",
+    [
+        ("HTTP://Pub.Example:80/a%20b?x=y&z#f", "http://pub.example:80/a%20b?x=y&z"),
+        ("https://pub.example", "https://pub.example/"),
+        ("https://pub.example:443/p", "https://pub.example:443/p"),
+        ("http://[2606:4700::1111]/x", "http://[2606:4700::1111]/x"),
+        ("https://bücher.example/ü?q=ü", "https://xn--bcher-kva.example/%C3%BC?q=%C3%BC"),
+        ("  https://pub.example/x  ", "https://pub.example/x"),
+    ],
+)
 def test_a_good_url_is_cleaned(url, out):
     assert check_url(url) == out
 
 
 def test_user_info_never_appears_in_any_error(net):
-    net.routes["/go"] = lambda h: send(h, b"", status=302, Location="http://bob:hunter2@pub.example/")
-    for url in ("http://bob:hunter2@pub.example/", "https://bob:hunter2@10.0.0.1/",
-                "http://pub.example/go"):
+    net.routes["/go"] = lambda h: send(
+        h, b"", status=302, Location="http://bob:hunter2@pub.example/"
+    )
+    for url in (
+        "http://bob:hunter2@pub.example/",
+        "https://bob:hunter2@10.0.0.1/",
+        "http://pub.example/go",
+    ):
         assert "hunter2" not in refused(url) and "bob" not in refused(url)
 
 
 # ---- caps ----------------------------------------------------------------------------------------
+
 
 def test_a_body_over_10_mb_is_refused_by_its_declared_size(net):
     net.routes["/big"] = lambda h: send(h, None, Content_Length=str(11 * 2**20))
@@ -318,6 +400,7 @@ def test_a_body_over_10_mb_is_refused_when_it_never_says_how_big(net):
                 h.wfile.write(b"x" * 65536)
         except OSError:
             pass
+
     net.routes["/big"] = stream
     assert "larger than 10 MB" in refused("http://pub.example/big")
 
@@ -373,6 +456,7 @@ def test_a_slow_drip_in_the_body_runs_into_the_time_cap(net, monkeypatch):
                 time.sleep(0.1)
         except OSError:
             pass
+
     net.routes["/slow"] = drip
     t = time.monotonic()
     assert "took too long" in refused("http://pub.example/slow")
@@ -391,6 +475,7 @@ def test_a_server_that_never_finishes_its_headers_runs_into_the_time_cap(net, mo
                 time.sleep(0.1)
         except OSError:
             pass
+
     net.routes["/slow"] = drip
     t = time.monotonic()
     assert "took too long" in refused("http://pub.example/slow")
@@ -404,9 +489,11 @@ def test_a_reply_the_watchdog_cut_is_too_long_whatever_it_looks_like(monkeypatch
     def follow(url, deadline, socks, expired, pdf=False):
         expired.set()
         if cut_reads_as == "no type":
-            raise WebFetchError("That is not a web page or text file, so Keepfold did not "
-                                "fetch it.")
+            raise WebFetchError(
+                "That is not a web page or text file, so Keepfold did not fetch it."
+            )
         return object()
+
     monkeypatch.setattr(webfetch, "_follow", follow)
     with pytest.raises(WebFetchError, match="took too long"):
         fetch("http://pub.example/x")
@@ -430,6 +517,7 @@ def test_the_connect_gets_ten_seconds(net, monkeypatch):
     def connect(address, timeout=None, source_address=None):
         seen.append(timeout)
         return _REAL_CONNECT(net.srv.server_address, timeout)
+
     monkeypatch.setattr(socket, "create_connection", connect)
     fetch("http://pub.example/")
     assert seen == [webfetch.CONNECT_SECONDS]
@@ -442,6 +530,7 @@ def test_the_total_time_also_cuts_a_connect(net, monkeypatch):
 
 
 # ---- rate limit ----------------------------------------------------------------------------------
+
 
 def test_one_request_a_second_per_host(net, monkeypatch):
     # a frozen clock: the slot is a second after the first request's start, so a slow first
@@ -474,6 +563,7 @@ def test_the_rate_table_stays_small(net, monkeypatch):
 
 
 # ---- the text ------------------------------------------------------------------------------------
+
 
 def test_the_charset_comes_from_the_header_then_the_meta_tag_then_utf8(net):
     text = "naïve café"
@@ -508,14 +598,20 @@ def test_a_meta_tag_inside_plain_text_is_not_a_charset(net):
 
 # ---- the switch, the registry, the messages ------------------------------------------------------
 
+
 def test_agent_fetch_is_off_by_default_and_only_true_turns_it_on(home):
     def config(text):
         p = home / ".keepfold" / "config.yaml"
         p.parent.mkdir(exist_ok=True)
         p.write_text(text, encoding="utf-8")
+
     assert webfetch.agent_fetch_on() is False
-    for off in ("web:\n  agent_fetch: false\n", "web:\n  agent_fetch: yes please\n", "web: 1\n",
-                "web: [unclosed\n"):
+    for off in (
+        "web:\n  agent_fetch: false\n",
+        "web:\n  agent_fetch: yes please\n",
+        "web: 1\n",
+        "web: [unclosed\n",
+    ):
         config(off)
         assert webfetch.agent_fetch_on() is False, off
     config("web:\n  agent_fetch: true\n")
@@ -534,15 +630,21 @@ def test_the_registry_entry_names_the_switch_and_the_site_you_ask_for():
 def test_the_module_never_reaches_past_the_pinned_opener():
     import ast
     from pathlib import Path
+
     src = ast.parse(Path(webfetch.__file__).read_text(encoding="utf-8"))
-    calls = {n.func.attr for n in ast.walk(src) if isinstance(n, ast.Call)
-             and isinstance(n.func, ast.Attribute)}
+    calls = {
+        n.func.attr
+        for n in ast.walk(src)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+    }
     assert not {"urlopen", "create_connection", "HTTPConnection", "HTTPSConnection"} & calls
     assert webfetch._OPENER.handlers and any(
-        isinstance(h, egress._PinnedHTTPHandler) for h in webfetch._OPENER.handlers)
+        isinstance(h, egress._PinnedHTTPHandler) for h in webfetch._OPENER.handlers
+    )
 
 
 # ---- property tests for the URL check (skipped when hypothesis is not installed) -----------------
+
 
 def test_property_check_url_only_returns_a_safe_address_or_a_sentence():
     pytest.importorskip("hypothesis")
@@ -551,9 +653,37 @@ def test_property_check_url_only_returns_a_safe_address_or_a_sentence():
     from hypothesis import given, settings
     from hypothesis import strategies as st
 
-    pieces = st.sampled_from(["http://", "https://", "ftp://", "@", ":", "/", "\\", "#", "?", "%",
-                              "[", "]", "..", ".", "user", "pw", "a.example", "8080", "80", "443",
-                              "169.254.169.254", "::1", " ", "\t", "\n", "é", "‮"])
+    pieces = st.sampled_from(
+        [
+            "http://",
+            "https://",
+            "ftp://",
+            "@",
+            ":",
+            "/",
+            "\\",
+            "#",
+            "?",
+            "%",
+            "[",
+            "]",
+            "..",
+            ".",
+            "user",
+            "pw",
+            "a.example",
+            "8080",
+            "80",
+            "443",
+            "169.254.169.254",
+            "::1",
+            " ",
+            "\t",
+            "\n",
+            "é",
+            "‮",
+        ]
+    )
 
     @settings(max_examples=400, deadline=None)
     @given(st.one_of(st.text(max_size=80), st.lists(pieces, max_size=10).map("".join)))
@@ -568,6 +698,7 @@ def test_property_check_url_only_returns_a_safe_address_or_a_sentence():
         assert "@" not in parts.netloc and parts.port in (None, 80, 443)
         assert not parts.fragment and out.isascii()
         assert not any(c <= " " or c == "\x7f" or c == "\\" for c in out)
+
     prop()
 
 
@@ -580,8 +711,7 @@ def test_property_userinfo_or_a_bad_port_is_always_refused():
     path = st.text("abc/xyz-_.~", max_size=20)
 
     @settings(max_examples=300, deadline=None)
-    @given(st.sampled_from(["http", "https"]), name, st.one_of(st.just(""), name),
-           name, path)
+    @given(st.sampled_from(["http", "https"]), name, st.one_of(st.just(""), name), name, path)
     def prop(scheme, user, pw, host, p):
         info = user + (":" + pw if pw else "")
         with pytest.raises(WebFetchError):
@@ -590,10 +720,12 @@ def test_property_userinfo_or_a_bad_port_is_always_refused():
             with pytest.raises(WebFetchError):
                 check_url(f"{scheme}://{host}.example:{port}/{p}")
         assert check_url(f"{scheme}://{host}.example/{p}").startswith(f"{scheme}://")
+
     prop()
 
 
 # ---- a PDF (W9) ----------------------------------------------------------------------------------
+
 
 def refused_pdf(url):
     with pytest.raises(WebFetchError) as e:
@@ -630,8 +762,9 @@ def test_a_pdf_may_be_up_to_20_mib_and_a_page_still_only_10(net):
 
 
 def test_a_pdf_over_20_mib_is_refused_by_its_declared_size(net):
-    net.routes["/big.pdf"] = lambda h: send(h, None, "application/pdf",
-                                            Content_Length=str(21 * 2**20))
+    net.routes["/big.pdf"] = lambda h: send(
+        h, None, "application/pdf", Content_Length=str(21 * 2**20)
+    )
     assert "larger than 20 MB" in refused_pdf("http://pub.example/big.pdf")
 
 
@@ -646,6 +779,7 @@ def test_a_pdf_over_20_mib_stops_the_read_early(net):
                 sent.append(1)
         except OSError:
             pass
+
     net.routes["/big.pdf"] = stream
     assert "larger than 20 MB" in refused_pdf("http://pub.example/big.pdf")
     assert len(sent) < 40 * 16
@@ -659,8 +793,9 @@ def test_a_pdf_redirect_is_checked_like_a_page(net):
 
 def test_a_pdf_asks_robots_txt_first(net, monkeypatch):
     monkeypatch.setattr(webfetch, "_ROBOTS", True)
-    net.routes["/robots.txt"] = lambda h: send(h, b"User-agent: *\nDisallow: /private/\n",
-                                               "text/plain")
+    net.routes["/robots.txt"] = lambda h: send(
+        h, b"User-agent: *\nDisallow: /private/\n", "text/plain"
+    )
     net.page("/private/a.pdf", b"%PDF", "application/pdf")
     assert "robots.txt" in refused_pdf("http://pub.example/private/a.pdf")
     assert "/private/a.pdf" not in net.paths()

@@ -27,14 +27,22 @@ def reviewed(events: Iterable[dict]) -> set[str]:
     out: set[str] = set()
     for e in live(list(events)):
         p = e.get("payload")
-        if e.get("kind") == "log" and isinstance(p, dict) and p.get("kind") == "digest" \
-                and isinstance(p.get("chats"), list):
+        if (
+            e.get("kind") == "log"
+            and isinstance(p, dict)
+            and p.get("kind") == "digest"
+            and isinstance(p.get("chats"), list)
+        ):
             out.update(c for c in p["chats"] if isinstance(c, str))
     return out
 
 
-def new_chats(seen: set[str], limit: int = LIMIT, since: str | None = None,
-              tomb: tombstone.Tombstone | None = None) -> list[dict]:
+def new_chats(
+    seen: set[str],
+    limit: int = LIMIT,
+    since: str | None = None,
+    tomb: tombstone.Tombstone | None = None,
+) -> list[dict]:
     """Imported chats not in `seen`, newest first: {id, source, updated, title, query}. R17:
     with `tomb` (keepfold.tombstone), a forgotten chat is left out and a forgotten phrase cut."""
     tomb = tomb or tombstone.Tombstone()
@@ -49,11 +57,20 @@ def new_chats(seen: set[str], limit: int = LIMIT, since: str | None = None,
         users = [t for r, _, t in ts if r == "user"]
         if not users or (since and ts[-1][1][:10] < since):
             continue
-        out.append({"id": cid, "source": source, "updated": ts[-1][1],
-                    "title": render.plain(tomb.redact(chats.redact(
-                        users[0].strip().splitlines()[0]), chat=True), chats.FIRST_LINE_CHARS),
-                    "query": tomb.redact(chats.redact(" ".join(" ".join(users).split())),
-                                         chat=True)[:QUERY_CHARS]})
+        out.append(
+            {
+                "id": cid,
+                "source": source,
+                "updated": ts[-1][1],
+                "title": render.plain(
+                    tomb.redact(chats.redact(users[0].strip().splitlines()[0]), chat=True),
+                    chats.FIRST_LINE_CHARS,
+                ),
+                "query": tomb.redact(chats.redact(" ".join(" ".join(users).split())), chat=True)[
+                    :QUERY_CHARS
+                ],
+            }
+        )
     return out
 
 
@@ -61,16 +78,27 @@ def concepts_for(index, query: str, embed=None, quiet: dict | None = None) -> li
     """Up to MAX_CONCEPTS visible catalog concepts the query is about: [{id, title}]."""
     entries = getattr(index.catalog, "entries", {})
     hits = semantic.recall(index, query, embed, POOL, 0, quiet=quiet)
-    return [{"id": h["id"], "title": render.plain(h["title"], 80)} for h in hits
-            if h["kind"] == "concept" and h["id"] in entries][:MAX_CONCEPTS]
+    return [
+        {"id": h["id"], "title": render.plain(h["title"], 80)}
+        for h in hits
+        if h["kind"] == "concept" and h["id"] in entries
+    ][:MAX_CONCEPTS]
 
 
 def record(vault, confirmed: list[tuple[str, str]], listed: list[str]) -> None:
     """One `touch` per confirmed (chat id, concept id), then the `digest` marker."""
     log = EventLog(vault)
     for chat_id, concept in confirmed:
-        log.append(session="cli", kind="log", source="self", fields={
-            "payload": {"kind": "touch", "ids": [concept], "chat": chat_id}})
+        log.append(
+            session="cli",
+            kind="log",
+            source="self",
+            fields={"payload": {"kind": "touch", "ids": [concept], "chat": chat_id}},
+        )
     if listed:
-        log.append(session="cli", kind="log", source="self",
-                   fields={"payload": {"kind": "digest", "chats": listed}})
+        log.append(
+            session="cli",
+            kind="log",
+            source="self",
+            fields={"payload": {"kind": "digest", "chats": listed}},
+        )

@@ -79,6 +79,7 @@ def test_doctor_row_is_pass_without_lines_and_warns_with_count_and_newest(home):
 
 # the hooks: each swallowing `except` writes one line, and the hook still answers as before
 
+
 def _only(home, where: str, typ: str = "ValueError") -> None:
     (line,) = lines(home)
     assert f" {where} {typ} " in line and SECRET not in line
@@ -92,10 +93,16 @@ def test_a_garbage_payload_records_and_the_prime_hook_answers_nothing(home):
 @pytest.fixture
 def chat(root, tmp_path, monkeypatch):
     monkeypatch.delenv("KEEPFOLD_VAULT", raising=False)
-    raw = json.dumps({"session_id": "chat-1", "hook_event_name": "UserPromptSubmit",
-                      "prompt": "How does a car motor work?"})
-    return lambda: prime_hook.answer(raw, dirs=(str(tmp_path), str(tmp_path)),
-                                     vault_env=str(root), mark_first=True)
+    raw = json.dumps(
+        {
+            "session_id": "chat-1",
+            "hook_event_name": "UserPromptSubmit",
+            "prompt": "How does a car motor work?",
+        }
+    )
+    return lambda: prime_hook.answer(
+        raw, dirs=(str(tmp_path), str(tmp_path)), vault_env=str(root), mark_first=True
+    )
 
 
 def test_a_failed_delta_save_records_and_the_prime_still_prints(home, chat, monkeypatch):
@@ -125,8 +132,10 @@ def test_a_failed_later_prompt_records_and_adds_nothing(home, root, monkeypatch)
 
 
 def test_a_failed_prime_thread_records_and_the_hook_falls_back_to_the_nudge(
-        home, root, monkeypatch):
+    home, root, monkeypatch
+):
     from keepfold import prime
+
     monkeypatch.setattr(prime, "core", lambda *a, **k: _boom())
     assert prime_hook._light(root, "How does a car motor work?", None, budget=30) is None
     _only(home, "prime_hook")
@@ -135,14 +144,22 @@ def test_a_failed_prime_thread_records_and_the_hook_falls_back_to_the_nudge(
 def test_a_failed_taint_marker_records_and_run_returns_false(home, tmp_path, monkeypatch):
     monkeypatch.setenv("KEEPFOLD_VAULT", str(tmp_path))
     monkeypatch.setattr(vault_mod.Vault, "write_text", lambda *a, **k: _boom())
-    raw = json.dumps({"session_id": "abc", "hook_event_name": "PostToolUse",
-                      "tool_name": "WebFetch", "tool_input": {}, "tool_response": {}})
+    raw = json.dumps(
+        {
+            "session_id": "abc",
+            "hook_event_name": "PostToolUse",
+            "tool_name": "WebFetch",
+            "tool_input": {},
+            "tool_response": {},
+        }
+    )
     assert taint.run(raw) is False
     _only(home, "taint")
 
 
 def test_a_failed_team_hook_records_and_exits_quietly(home, monkeypatch, capsys):
     from keepfold import migrate
+
     monkeypatch.setattr(sys, "argv", ["keepfold", "prime-hook"])
     monkeypatch.setattr(migrate, "at_start", lambda argv: None)
     monkeypatch.setattr(taint, "joined_team", lambda: True)

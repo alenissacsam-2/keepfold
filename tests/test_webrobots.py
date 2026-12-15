@@ -21,6 +21,7 @@ def ok(text, path):
 
 # ---- the matcher (RFC 9309) --------------------------------------------------------------------
 
+
 def test_a_file_that_says_nothing_allows_everything():
     for t in ("", "# only a comment\n", "Disallow: /x\n"):  # a rule with no User-agent is nobody's
         assert ok(t, "/anything")
@@ -51,13 +52,15 @@ def test_star_matches_any_run_and_dollar_anchors_the_end():
     assert not ok(t, "/a/b.pdf") and ok(t, "/a/b.pdf?x=1") and ok(t, "/a/b.pdfx")
     assert not ok(t, "/tmp/draft") and not ok(t, "/tmp-1/x/draft/y") and ok(t, "/tm/draft")
     assert not ok("User-agent: *\nDisallow: /fish$\n", "/fish") and ok(
-        "User-agent: *\nDisallow: /fish$\n", "/fish/salmon")
+        "User-agent: *\nDisallow: /fish$\n", "/fish/salmon"
+    )
 
 
 def test_a_pattern_of_only_star_and_dollar():
     assert not ok("User-agent: *\nDisallow: /*$\n", "/x")
     assert not ok("User-agent: *\nDisallow: *\n", "/x") and ok(
-        "User-agent: *\nDisallow: x\n", "/x")  # a pattern must start with / or *
+        "User-agent: *\nDisallow: x\n", "/x"
+    )  # a pattern must start with / or *
 
 
 def test_the_query_string_is_part_of_what_is_matched():
@@ -77,8 +80,10 @@ def test_user_agent_lines_in_a_row_share_a_group_and_a_later_line_starts_a_new_o
 
 
 def test_two_groups_for_our_token_are_merged_and_the_star_group_is_then_ignored():
-    t = ("User-agent: keepfold\nDisallow: /a\nUser-agent: *\nDisallow: /star\n"
-         "User-agent: keepfold\nDisallow: /b\n")
+    t = (
+        "User-agent: keepfold\nDisallow: /a\nUser-agent: *\nDisallow: /star\n"
+        "User-agent: keepfold\nDisallow: /b\n"
+    )
     assert not ok(t, "/a") and not ok(t, "/b") and ok(t, "/star")
 
 
@@ -105,8 +110,10 @@ def test_crawl_delay_is_ours_capped_at_30_and_a_junk_value_is_ignored():
 
 
 def test_sitemap_lines_are_kept_wherever_they_stand():
-    r = parse("Sitemap: https://a.example/s.xml\nUser-agent: *\nDisallow: /\n"
-              "Sitemap: ftp://bad/s\nsitemap: http://a.example/t.xml\n")
+    r = parse(
+        "Sitemap: https://a.example/s.xml\nUser-agent: *\nDisallow: /\n"
+        "Sitemap: ftp://bad/s\nsitemap: http://a.example/t.xml\n"
+    )
     assert r.sitemaps == ("https://a.example/s.xml", "http://a.example/t.xml")
 
 
@@ -126,20 +133,28 @@ def test_the_parser_never_crashes_on_any_text():
     hyp = pytest.importorskip("hypothesis")
     st = pytest.importorskip("hypothesis.strategies")
     word = st.sampled_from(["user-agent", "allow", "disallow", "crawl-delay", "sitemap", "x", ""])
-    line = st.builds(lambda a, b, c: f"{a}{b}{c}", word, st.sampled_from([":", ": ", " :", ""]),
-                     st.text(alphabet="/*$?%a-fA-F0-9é#. ", max_size=30))
+    line = st.builds(
+        lambda a, b, c: f"{a}{b}{c}",
+        word,
+        st.sampled_from([":", ": ", " :", ""]),
+        st.text(alphabet="/*$?%a-fA-F0-9é#. ", max_size=30),
+    )
 
     @hyp.settings(max_examples=200, deadline=None)
-    @hyp.given(st.one_of(st.text(max_size=300), st.lists(line, max_size=30).map("\n".join)),
-               st.text(max_size=60))
+    @hyp.given(
+        st.one_of(st.text(max_size=300), st.lists(line, max_size=30).map("\n".join)),
+        st.text(max_size=60),
+    )
     def run(text, path):
         r = parse(text)
         assert isinstance(r.allows(path), bool) and 0 <= r.delay <= 30
         assert Rules(r.rules[:1]).allows(path) in (True, False)
+
     run()
 
 
 # ---- fetching robots.txt, the cache, the wiring ------------------------------------------------
+
 
 @pytest.fixture
 def rnet(monkeypatch):
@@ -220,8 +235,11 @@ def test_the_second_fetch_makes_no_second_robots_request(rnet):
 
 
 def test_the_rules_stay_in_memory_and_nothing_is_written_to_disk(rnet):
-    rnet.page("/robots.txt", b"Sitemap: https://pub.example/s.xml\n"
-              b"User-agent: *\nCrawl-delay: 3\nDisallow: /private\n", "text/plain")
+    rnet.page(
+        "/robots.txt",
+        b"Sitemap: https://pub.example/s.xml\nUser-agent: *\nCrawl-delay: 3\nDisallow: /private\n",
+        "text/plain",
+    )
     fetch("http://pub.example/ok")
     assert "robots.txt asks" in refused("http://pub.example/private")
     assert rnet.paths().count("/robots.txt") == 1

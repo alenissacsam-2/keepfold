@@ -29,8 +29,10 @@ def chat(base, folder, cid, *user_lines, ts="2026-11-10T09:00:00Z"):
     p.parent.mkdir(parents=True, exist_ok=True)
     lines = []
     for text in user_lines:
-        lines += [{"type": "user", "message": {"content": text}, "timestamp": ts},
-                  {"type": "assistant", "message": {"content": "Sure."}, "timestamp": ts}]
+        lines += [
+            {"type": "user", "message": {"content": text}, "timestamp": ts},
+            {"type": "assistant", "message": {"content": "Sure."}, "timestamp": ts},
+        ]
     p.write_text("\n".join(map(json.dumps, lines)) + "\n", encoding="utf-8")
     return f"{folder}/{cid}"
 
@@ -42,8 +44,11 @@ def cli(root, *args, input=None):
 
 
 def logs(root, kind):
-    return [e for e in events(root) if e.get("kind") == "log"
-            and e.get("payload", {}).get("kind") == kind]
+    return [
+        e
+        for e in events(root)
+        if e.get("kind") == "log" and e.get("payload", {}).get("kind") == kind
+    ]
 
 
 def test_new_chats_skips_reviewed_claude_code_and_old(export):
@@ -113,4 +118,3 @@ def test_declining_everything_still_marks_the_chats_seen(root_committed, export)
 def test_bad_since_is_refused(root_committed):
     out = runner.invoke(app, ["digest", "--since", "yesterday", "--vault", str(root_committed)])
     assert out.exit_code == 1 and "--since" in out.output
-

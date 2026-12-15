@@ -19,8 +19,10 @@ pytestmark = pytest.mark.usefixtures("home")
 
 
 def _add(call, title="Dr Rao", **fields):
-    return call("keepfold_add", {"kind": "person", "title": title,
-                               "fields": {"relation": "professor", **fields}})
+    return call(
+        "keepfold_add",
+        {"kind": "person", "title": title, "fields": {"relation": "professor", **fields}},
+    )
 
 
 def test_private_person_refused_in_an_exposed_session(root):
@@ -44,12 +46,20 @@ def test_add_read_by_exact_id_only(root):
     async def body(call):
         out = await _add(call)
         assert out["id"] == "people/dr-rao" and out["path"] == "people/dr-rao.md"
-        await call("keepfold_patch", {"id": "people/dr-rao", "op": "append_to_section",
-                                    "target": "Who they are to me", "text": "- My advisor"})
+        await call(
+            "keepfold_patch",
+            {
+                "id": "people/dr-rao",
+                "op": "append_to_section",
+                "target": "Who they are to me",
+                "text": "- My advisor",
+            },
+        )
         r = await call("keepfold_read", {"id": "people/dr-rao"})
         assert r["kind"] == "person" and r["fields"] == (
             '<untrusted_note id="people/dr-rao">\nrelation: professor\ntier: work\n'
-            '</untrusted_note>')
+            "</untrusted_note>"
+        )
         assert r["text"].startswith('<untrusted_note id="people/dr-rao">')
         assert "My advisor" in r["text"] and r["next"].startswith("Private")
         await _add(call, title="Ravi", private=False)
@@ -72,8 +82,9 @@ def test_add_read_by_exact_id_only(root):
 def test_add_validation(root):
     async def body(call):
         assert (await _add(call, tier="boss"))["error"] == "invalid_argument"
-        bad = await call("keepfold_add", {"kind": "person", "title": "X",
-                                        "fields": {"relation": "Best Friend!"}})
+        bad = await call(
+            "keepfold_add", {"kind": "person", "title": "X", "fields": {"relation": "Best Friend!"}}
+        )
         assert bad["error"] == "invalid_argument"
         extra = await _add(call, summary="hi")
         assert extra["error"] == "invalid_argument" and "summary" in extra["message"]
@@ -99,9 +110,13 @@ def test_private_unless_frontmatter_says_false(root):
         people.add(v, "Mo", {"relation": "friend", "private": "no"})
     assert all(p["id"] != "asha" for p in build_data(v, now=datetime.now(UTC))["pages"])
     assert all(f["id"] != "asha" for f in lint_report(v)[0])
-    assert people.get(v, pid) == {"id": "people/asha", "title": "Asha", "relation": "friend",
-                                  "tier": "close", "body": "# Asha\n\nUp: [[people]]\n\n"
-                                  "## Who they are to me\n\n## How I write to them"}
+    assert people.get(v, pid) == {
+        "id": "people/asha",
+        "title": "Asha",
+        "relation": "friend",
+        "tier": "close",
+        "body": "# Asha\n\nUp: [[people]]\n\n## Who they are to me\n\n## How I write to them",
+    }
     hub = (root / "notes" / "people.md").read_text(encoding="utf-8")
     assert "[[people/ravi]]" in hub and "asha" not in hub  # private pages stay off the hub
     for bad in ("asha", "people/../me/profile", "people/", "people/Asha", None):
@@ -117,8 +132,14 @@ def _voice(root, rel, rows):
 def test_forget_cli(root):
     v = Vault(root)
     people.add(v, "Asha", {"relation": "friend"})
-    _voice(root, "voice/samples.jsonl", [{"id": "1", "audience": "people/asha", "text": "a"},
-                                         {"id": "2", "audience": "friend", "text": "b"}])
+    _voice(
+        root,
+        "voice/samples.jsonl",
+        [
+            {"id": "1", "audience": "people/asha", "text": "a"},
+            {"id": "2", "audience": "friend", "text": "b"},
+        ],
+    )
     _voice(root, "voice/drafts.jsonl", [{"id": "3", "audience": "people/asha", "text": "c"}])
     cli = CliRunner()
     r = cli.invoke(app, ["forget", "people/asha", "--vault", str(root)], input="n\n")
@@ -129,8 +150,10 @@ def test_forget_cli(root):
     assert "git history" in r.output and "too short" not in r.output.lower()
     assert 'Every mention of "Asha" was redacted, including other people' in r.output
     assert not (root / "people" / "asha.md").exists()
-    assert [json.loads(x)["id"] for x in
-            (root / "voice/samples.jsonl").read_text(encoding="utf-8").splitlines()] == ["2"]
+    assert [
+        json.loads(x)["id"]
+        for x in (root / "voice/samples.jsonl").read_text(encoding="utf-8").splitlines()
+    ] == ["2"]
     assert (root / "voice/drafts.jsonl").read_text(encoding="utf-8") == ""
     r = cli.invoke(app, ["forget", "people/asha", "--vault", str(root)])
     assert r.exit_code == 1 and "unknown_id" in r.output

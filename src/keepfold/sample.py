@@ -16,14 +16,21 @@ SAMPLE_DIR = Path(__file__).parent / "sample_vault"
 KEY = "sample:"
 # (key, kind, days ago, fields): server-stamped fields come from EventLog.append
 SEED = [
-    ("sample:1", "grade", 9, {"object": "concept:loops", "verdict": "wrong", "hints": 1,
-                              "mistakes": ["programming.off-by-one-loop"]}),
+    (
+        "sample:1",
+        "grade",
+        9,
+        {
+            "object": "concept:loops",
+            "verdict": "wrong",
+            "hints": 1,
+            "mistakes": ["programming.off-by-one-loop"],
+        },
+    ),
     ("sample:2", "grade", 6, {"object": "concept:loops", "verdict": "correct", "hints": 0}),
     ("sample:3", "grade", 3, {"object": "concept:loops", "verdict": "correct", "hints": 0}),
-    ("sample:4", "grade", 5, {"object": "concept:functions", "verdict": "correct",
-                              "hints": 0}),
-    ("sample:5", "grade", 1, {"object": "concept:recursion", "verdict": "partial",
-                              "hints": 1}),
+    ("sample:4", "grade", 5, {"object": "concept:functions", "verdict": "correct", "hints": 0}),
+    ("sample:5", "grade", 1, {"object": "concept:recursion", "verdict": "partial", "hints": 1}),
     ("sample:6", "taught", 2, {"object": "concept:big-o-notation"}),
 ]
 
@@ -48,8 +55,14 @@ def seed(vault: Vault, now: datetime | None = None) -> tuple[list[str], list[str
     log = EventLog(vault)
     new = [s for s in SEED if not log.has_key(s[0])]
     for key, kind, days, fields in new:
-        log.append(session="cli", kind=kind, source="external", key=key, fields=fields,
-                   now=now - timedelta(days=days))
+        log.append(
+            session="cli",
+            kind=kind,
+            source="external",
+            key=key,
+            fields=fields,
+            now=now - timedelta(days=days),
+        )
     (did if new else skipped).append(f"{len(SEED)} events")
     return did, skipped
 
@@ -65,8 +78,11 @@ def remove(vault: Vault) -> tuple[list[str], int]:
     """Delete `sample: true` pages and their catalog entries; void the live seed events.
     Returns (removed paths, events voided)."""
     root = vault.root
-    paths = [p for p in sorted(root.rglob("*.md"))
-             if not p.relative_to(root).parts[0].startswith(".") and _is_sample(vault, p)]
+    paths = [
+        p
+        for p in sorted(root.rglob("*.md"))
+        if not p.relative_to(root).parts[0].startswith(".") and _is_sample(vault, p)
+    ]
     gone = set()
     for p in paths:
         vault.remove(p)
@@ -77,8 +93,9 @@ def remove(vault: Vault) -> tuple[list[str], int]:
     n = 0
     for e in live(log.iter_events()):
         if str(e.get("key", "")).startswith(KEY):
-            void_event(log, session="cli", event_id=e["id"], reason="sample removed",
-                       source="external")
+            void_event(
+                log, session="cli", event_id=e["id"], reason="sample removed", source="external"
+            )
             n += 1
     return [p.relative_to(root).as_posix() for p in paths], n
 

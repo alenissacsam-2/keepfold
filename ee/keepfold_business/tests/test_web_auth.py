@@ -22,7 +22,7 @@ JSON = {"Content-Type": "application/json", "Origin": ORIGIN}
 
 @pytest.fixture(autouse=True)
 def fast(monkeypatch):
-    monkeypatch.setattr(local_auth, "SCRYPT_N", 2 ** 10)
+    monkeypatch.setattr(local_auth, "SCRYPT_N", 2**10)
     monkeypatch.setattr(web_auth, "limiter", local_auth.Limiter())
 
 
@@ -47,8 +47,11 @@ def sign_in(client, secret, email="ann@firm.test", step=0):
     """A code works once, so a second sign-in in one test uses the next time step (step=1, within
     the one step of drift the server allows)."""
     code = local_auth.totp(secret, time.time() + 30 * step)
-    return client.post("/auth/login", json={"email": email, "password": PW, "code": code},
-                       headers={"Origin": ORIGIN})
+    return client.post(
+        "/auth/login",
+        json={"email": email, "password": PW, "code": code},
+        headers={"Origin": ORIGIN},
+    )
 
 
 def test_sign_in_sets_a_strict_secure_cookie_and_returns_csrf(web, team_root):
@@ -97,10 +100,14 @@ def test_csrf_on_every_state_changing_request(web):
     client, st, uid, secret = web
     csrf = sign_in(client, secret).json()["csrf"]
     good = {**JSON, "X-Keepfold-CSRF": csrf}
-    for bad, status in (({"X-Keepfold-CSRF": ""}, 403), ({"X-Keepfold-CSRF": "wrong"}, 403),
-                        ({"Origin": "https://evil.test"}, 403), ({"Origin": ""}, 403),
-                        ({"Content-Type": "text/plain"}, 415),
-                        ({"Content-Type": "application/x-www-form-urlencoded"}, 415)):
+    for bad, status in (
+        ({"X-Keepfold-CSRF": ""}, 403),
+        ({"X-Keepfold-CSRF": "wrong"}, 403),
+        ({"Origin": "https://evil.test"}, 403),
+        ({"Origin": ""}, 403),
+        ({"Content-Type": "text/plain"}, 415),
+        ({"Content-Type": "application/x-www-form-urlencoded"}, 415),
+    ):
         r = client.post("/api/team/probe", headers={**good, **bad}, content="{}")
         assert r.status_code == status, bad
     assert client.post("/api/team/probe", headers=good, content="{}").status_code == 200
@@ -176,9 +183,11 @@ def test_sign_out(web, team_root):
 def test_wrong_sign_ins_read_the_same(web):
     client, st, uid, secret = web
     bodies = set()
-    for body in ({"email": "ann@firm.test", "password": "wrong password!", "code": "123456"},
-                 {"email": "nobody@firm.test", "password": PW, "code": "123456"},
-                 {"email": 5, "password": [], "code": None}):
+    for body in (
+        {"email": "ann@firm.test", "password": "wrong password!", "code": "123456"},
+        {"email": "nobody@firm.test", "password": PW, "code": "123456"},
+        {"email": 5, "password": [], "code": None},
+    ):
         r = client.post("/auth/login", json=body, headers={"Origin": ORIGIN})
         assert r.status_code == 401
         bodies.add(r.text)
@@ -200,17 +209,25 @@ def test_bootstrap_makes_the_first_admin_once(https_app, team_root):
     page = client.get("/auth/bootstrap")
     assert page.status_code == 200 and 'src="/auth/login.js"' in page.text
     # a weak password is refused before the code is spent
-    r = client.post("/auth/bootstrap", json={"code": code, "email": "boss@firm.test",
-                                             "password": "short"}, headers={"Origin": ORIGIN})
+    r = client.post(
+        "/auth/bootstrap",
+        json={"code": code, "email": "boss@firm.test", "password": "short"},
+        headers={"Origin": ORIGIN},
+    )
     assert r.status_code == 400
-    r = client.post("/auth/bootstrap", json={"code": code, "email": "Boss@firm.test",
-                                             "name": "Boss", "password": PW},
-                    headers={"Origin": ORIGIN})
+    r = client.post(
+        "/auth/bootstrap",
+        json={"code": code, "email": "Boss@firm.test", "name": "Boss", "password": PW},
+        headers={"Origin": ORIGIN},
+    )
     assert r.status_code == 200, r.text
     got = r.json()
     assert got["otpauth"].startswith("otpauth://totp/") and len(got["totp_secret"]) == 32
-    again = client.post("/auth/bootstrap", json={"code": code, "email": "eve@firm.test",
-                                                 "password": PW}, headers={"Origin": ORIGIN})
+    again = client.post(
+        "/auth/bootstrap",
+        json={"code": code, "email": "eve@firm.test", "password": PW},
+        headers={"Origin": ORIGIN},
+    )
     assert again.status_code == 401
     st = kit.store(team_root)
     boss = st.users_by_email("boss@firm.test")
@@ -247,17 +264,25 @@ def test_the_page_builds_no_html_from_text_and_has_no_inline_code(web):
     assert "style=" not in page.text and "<style" not in page.text
     js = client.get("/auth/login.js")
     assert js.status_code == 200 and js.headers["content-type"].startswith("text/javascript")
-    for bad in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(",
-                "new Function"):
+    for bad in (
+        "innerHTML",
+        "outerHTML",
+        "insertAdjacentHTML",
+        "document.write",
+        "eval(",
+        "new Function",
+    ):
         assert bad not in js.text, bad
     assert re.findall(r"\son[a-z]+=", page.text) == []
 
 
 # ---- sign-in links (an admin's new person, or a reset) -------------------------------------------
 
+
 def _invite(client, code, password=PW):
-    return client.post("/auth/invite", json={"code": code, "password": password},
-                       headers={"Origin": ORIGIN})
+    return client.post(
+        "/auth/invite", json={"code": code, "password": password}, headers={"Origin": ORIGIN}
+    )
 
 
 @pytest.fixture
@@ -330,21 +355,28 @@ def test_no_seat_left_refuses_the_first_sign_in(invited, team_root, monkeypatch)
     client, st, boss, uid = invited
     secret = _invite(client, web_auth.invite_code(st, uid, by=boss)).json()["totp_secret"]
     from keepfold_business import license
+
     monkeypatch.setattr(license, "can_activate", lambda root, n: False)
     r = sign_in(client, secret, "cy@firm.test")
     assert r.status_code == 401 and r.json()["error"] == "Sign-in failed."
     assert st.users_get(uid)["status"] == "invited"
     audit.flush(team_root)
-    assert any(x["action"] == "auth.fail" and x["meta"].get("reason") == "no_seat"
-               for x in audit.rows(team_root, {}, 0, 100))
+    assert any(
+        x["action"] == "auth.fail" and x["meta"].get("reason") == "no_seat"
+        for x in audit.rows(team_root, {}, 0, 100)
+    )
 
 
 def test_the_invite_post_has_the_bootstrap_checks_and_a_per_ip_limit(invited, monkeypatch):
     client = invited[0]
-    assert client.post("/auth/invite", json={}, headers={"Origin": "https://evil.test"}
-                       ).status_code == 403
-    assert client.post("/auth/invite", data={"code": "x"}, headers={"Origin": ORIGIN}
-                       ).status_code == 415
+    assert (
+        client.post("/auth/invite", json={}, headers={"Origin": "https://evil.test"}).status_code
+        == 403
+    )
+    assert (
+        client.post("/auth/invite", data={"code": "x"}, headers={"Origin": ORIGIN}).status_code
+        == 415
+    )
     monkeypatch.setattr(web_auth, "limiter", local_auth.Limiter(limit=2, window=60))
     for _ in range(2):
         _invite(client, "x" * 32)
@@ -358,8 +390,9 @@ def test_the_code_and_password_never_reach_the_audit_db_or_logs(invited, team_ro
     assert _invite(client, code).status_code == 200
     _invite(client, code)  # a refused reuse is logged and audited too
     audit.flush(team_root)
-    trail = b"".join(p.read_bytes() for p in (team_root / "server" / "audit").rglob("*")
-                     if p.is_file())
+    trail = b"".join(
+        p.read_bytes() for p in (team_root / "server" / "audit").rglob("*") if p.is_file()
+    )
     db = b"".join(p.read_bytes() for p in db_path(team_root).parent.glob("team.db*"))
     # controls: each scan reads something real
     assert b"auth.enroll" in trail and b"/auth/invite" in caplog.text.encode()

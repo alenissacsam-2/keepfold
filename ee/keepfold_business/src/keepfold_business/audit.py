@@ -42,41 +42,113 @@ from pathlib import Path
 from keepfold import atomic
 
 # The functions in this file that write directly (B1's kbt/test_writes.py ALLOWED list):
-DIRECT_WRITES = ("_key", "_repair", "_append", "_write_json", "export", "trim", "_filelock",
-                 "copy_to")
+DIRECT_WRITES = (
+    "_key",
+    "_repair",
+    "_append",
+    "_write_json",
+    "export",
+    "trim",
+    "_filelock",
+    "copy_to",
+)
 
 GENESIS = "0" * 64
 BATCH_SECONDS = 0.2
 META_MAX = 2048
 BATCHED = frozenset({"mcp.read", "web.read", "share.open"})
-ACTIONS = frozenset(BATCHED | {
-    "server.start", "server.stop",
-    "license.install", "license.remove", "license.check", "license.state",
-    "auth.signin", "auth.fail", "auth.lockout", "auth.signout", "auth.bootstrap",
-    "auth.invite", "auth.enroll",
-    "token.create", "token.revoke", "kill.on", "kill.off",
-    "oauth.register", "oauth.approve", "oauth.deny", "oauth.grant", "oauth.refresh",
-    "oauth.reuse", "oauth.fail",
-    "user.create", "user.update", "user.role", "user.disable", "user.enable", "user.delete",
-    "space.create", "space.update", "space.delete",
-    "grant.add", "grant.remove", "policy.set",
-    "group.create", "group.delete", "group.member.add", "group.member.remove", "group.map",
-    "group.sync",
-    "scim.token.issue", "scim.token.revoke", "scim.user.create", "scim.user.update",
-    "scim.user.deprovision", "scim.user.reactivate", "scim.group.create", "scim.group.update",
-    "scim.group.delete",
-    "mcp.write",
-    "queue.propose", "queue.approve", "queue.reject",
-    "forget.page", "forget.due", "forget.user", "hold.set", "hold.clear",
-    "retention.pass", "retention.trim", "audit.repair",
-    "export.space", "export.personal", "audit.export", "backup.create", "backup.shred",
-    "restore.create",
-    "share.create", "share.revoke",
-    "connector.add", "connector.update", "connector.remove", "connector.credential",
-    "connector.sync", "connector.map", "connector.forget",
-    "import.dryrun", "import.run", "import.undo", "import.claim", "import.unclaimed.drop",
-    "import.unclaimed.expire", "import.confirm", "import.confirm.undo", "import.fetch",
-})
+ACTIONS = frozenset(
+    BATCHED
+    | {
+        "server.start",
+        "server.stop",
+        "license.install",
+        "license.remove",
+        "license.check",
+        "license.state",
+        "auth.signin",
+        "auth.fail",
+        "auth.lockout",
+        "auth.signout",
+        "auth.bootstrap",
+        "auth.invite",
+        "auth.enroll",
+        "token.create",
+        "token.revoke",
+        "kill.on",
+        "kill.off",
+        "oauth.register",
+        "oauth.approve",
+        "oauth.deny",
+        "oauth.grant",
+        "oauth.refresh",
+        "oauth.reuse",
+        "oauth.fail",
+        "user.create",
+        "user.update",
+        "user.role",
+        "user.disable",
+        "user.enable",
+        "user.delete",
+        "space.create",
+        "space.update",
+        "space.delete",
+        "grant.add",
+        "grant.remove",
+        "policy.set",
+        "group.create",
+        "group.delete",
+        "group.member.add",
+        "group.member.remove",
+        "group.map",
+        "group.sync",
+        "scim.token.issue",
+        "scim.token.revoke",
+        "scim.user.create",
+        "scim.user.update",
+        "scim.user.deprovision",
+        "scim.user.reactivate",
+        "scim.group.create",
+        "scim.group.update",
+        "scim.group.delete",
+        "mcp.write",
+        "queue.propose",
+        "queue.approve",
+        "queue.reject",
+        "forget.page",
+        "forget.due",
+        "forget.user",
+        "hold.set",
+        "hold.clear",
+        "retention.pass",
+        "retention.trim",
+        "audit.repair",
+        "export.space",
+        "export.personal",
+        "audit.export",
+        "backup.create",
+        "backup.shred",
+        "restore.create",
+        "share.create",
+        "share.revoke",
+        "connector.add",
+        "connector.update",
+        "connector.remove",
+        "connector.credential",
+        "connector.sync",
+        "connector.map",
+        "connector.forget",
+        "import.dryrun",
+        "import.run",
+        "import.undo",
+        "import.claim",
+        "import.unclaimed.drop",
+        "import.unclaimed.expire",
+        "import.confirm",
+        "import.confirm.undo",
+        "import.fetch",
+    }
+)
 _NAME = re.compile(r"^[\w.@+:/\-]{1,80}$")
 _BINARY = getattr(os, "O_BINARY", 0)
 _SPACE = re.compile(r"^[A-Za-z0-9][\w\-]{0,63}$")
@@ -159,6 +231,7 @@ def _filelock(root: Path) -> Iterator[None]:
         f.seek(0)
         if sys.platform == "win32":
             import msvcrt
+
             msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
             try:
                 yield
@@ -167,6 +240,7 @@ def _filelock(root: Path) -> Iterator[None]:
                 msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
         else:
             import fcntl
+
             fcntl.flock(f, fcntl.LOCK_EX)
             try:
                 yield
@@ -176,6 +250,7 @@ def _filelock(root: Path) -> Iterator[None]:
 
 # ---- reading the chain ---------------------------------------------------------------------------
 
+
 def _segments(root: Path) -> list[Path]:
     d = _dir(root)
     return sorted(d.glob("????-??.jsonl")) if d.is_dir() else []
@@ -184,7 +259,7 @@ def _segments(root: Path) -> list[Path]:
 def _read_json(path: Path) -> dict:
     try:
         return json.loads(path.read_text("utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return {}
 
 
@@ -209,9 +284,11 @@ def _tail(root: Path) -> tuple[int, str]:
         try:
             rec = json.loads(line)
             return int(rec["seq"]), str(rec["hash"])
-        except (ValueError, KeyError, TypeError):
-            raise AuditError(f"the audit log's last line in {segs[-1].name} is damaged; "
-                             "run `keepfold business audit verify`") from None
+        except ValueError, KeyError, TypeError:
+            raise AuditError(
+                f"the audit log's last line in {segs[-1].name} is damaged; "
+                "run `keepfold business audit verify`"
+            ) from None
     trims = _trims(root)
     if trims:
         t = max(trims, key=lambda x: x["last_seq"])
@@ -229,6 +306,7 @@ def _iter(root: Path, segs: list[Path] | None = None) -> Iterator[tuple[Path, in
 
 
 # ---- writing -------------------------------------------------------------------------------------
+
 
 def _repair(root: Path) -> dict | None:
     """Self-repair of a crash-torn last line of the newest segment (caller holds _filelock): move
@@ -281,8 +359,19 @@ def _append(root: Path, rows: list[dict]) -> None:
     """Chain `rows` after the current tail and append them (O_APPEND), fsync, then move head.json.
     The caller holds _filelock."""
     if torn := _repair(root):
-        rows = [{"ts": _stamp(), "action": "audit.repair", "actor": "system", "via": "system",
-                 "space": None, "ids": [], "result": "ok", "meta": torn}, *rows]
+        rows = [
+            {
+                "ts": _stamp(),
+                "action": "audit.repair",
+                "actor": "system",
+                "via": "system",
+                "space": None,
+                "ids": [],
+                "result": "ok",
+                "meta": torn,
+            },
+            *rows,
+        ]
     seq, prev = _tail(root)
     fds: dict[str, int] = {}
     done: list[dict] = []
@@ -295,9 +384,9 @@ def _append(root: Path, rows: list[dict]) -> None:
             line = (_canon(done[-1]) + "\n").encode()
             name = f"{row['ts'][:7]}.jsonl"
             if name not in fds:
-                fds[name] = os.open(_dir(root) / name,
-                                    os.O_WRONLY | os.O_APPEND | os.O_CREAT | _BINARY,
-                                    0o600)
+                fds[name] = os.open(
+                    _dir(root) / name, os.O_WRONLY | os.O_APPEND | os.O_CREAT | _BINARY, 0o600
+                )
             os.write(fds[name], line)
         for fd in fds.values():
             os.fsync(fd)
@@ -342,8 +431,17 @@ def _clean_meta(meta: dict | None) -> dict:
     return out
 
 
-def record(root: Path, action: str, *, actor: str, via: str, space: str | None = None,
-           ids=(), result: str = "ok", meta: dict | None = None) -> None:
+def record(
+    root: Path,
+    action: str,
+    *,
+    actor: str,
+    via: str,
+    space: str | None = None,
+    ids=(),
+    result: str = "ok",
+    meta: dict | None = None,
+) -> None:
     """One audit record. `ids` are page ids (never pre-hashed text); they are stored as `hid`s."""
     if action not in ACTIONS:
         raise AuditError(f"unknown audit action {action!r}")
@@ -352,8 +450,16 @@ def record(root: Path, action: str, *, actor: str, via: str, space: str | None =
             raise AuditError(f"bad audit {what}")
     if space is not None and not _SPACE.match(space):
         raise AuditError("bad audit space")
-    row = {"ts": _stamp(), "action": action, "actor": actor, "via": via, "space": space,
-           "ids": [hid(root, space, i) for i in ids], "result": result, "meta": _clean_meta(meta)}
+    row = {
+        "ts": _stamp(),
+        "action": action,
+        "actor": actor,
+        "via": via,
+        "space": space,
+        "ids": [hid(root, space, i) for i in ids],
+        "result": result,
+        "meta": _clean_meta(meta),
+    }
     k = str(_dir(root))
     if action in BATCHED:
         with _plock:
@@ -368,9 +474,13 @@ def record(root: Path, action: str, *, actor: str, via: str, space: str | None =
 
 # ---- verify --------------------------------------------------------------------------------------
 
+
 def _fail(seg, line, seq, why, **more) -> dict:
-    return {"ok": False, "error": {"segment": getattr(seg, "name", seg), "line": line,
-                                   "seq": seq, "why": why}, **more}
+    return {
+        "ok": False,
+        "error": {"segment": getattr(seg, "name", seg), "line": line, "seq": seq, "why": why},
+        **more,
+    }
 
 
 def verify(root: Path) -> dict:
@@ -390,7 +500,7 @@ def verify(root: Path) -> dict:
             rec = json.loads(raw)
             seq, got_prev, got_hash = rec["seq"], rec["prev"], rec["hash"]
             body = {k: v for k, v in rec.items() if k != "hash"}
-        except (ValueError, KeyError, TypeError):
+        except ValueError, KeyError, TypeError:
             return _fail(seg, line_no, None, "not a valid record")
         if raw != _canon(rec):
             return _fail(seg, line_no, seq, "the line was edited (not canonical)")
@@ -398,18 +508,25 @@ def verify(root: Path) -> dict:
             return _fail(seg, line_no, seq, "the record does not match its hash (edited)")
         if expect_seq is None:  # the first record still on disk
             if seq != 0:
-                anchor = next((t for t in trims if t["last_seq"] == seq - 1
-                               and t["last_hash"] == got_prev), None)
+                anchor = next(
+                    (t for t in trims if t["last_seq"] == seq - 1 and t["last_hash"] == got_prev),
+                    None,
+                )
                 if anchor is None:
                     return _fail(seg, line_no, seq, "the chain starts mid-way, no recorded trim")
                 start = anchor
             expect_seq, prev = seq, got_prev
         if seq != expect_seq:
-            return _fail(seg, line_no, seq, f"expected record {expect_seq}: a line was deleted "
-                         "or moved")
+            return _fail(
+                seg, line_no, seq, f"expected record {expect_seq}: a line was deleted or moved"
+            )
         if got_prev != prev:
-            return _fail(seg, line_no, seq, "prev does not match the line before: lines were "
-                         "deleted, swapped or inserted")
+            return _fail(
+                seg,
+                line_no,
+                seq,
+                "prev does not match the line before: lines were deleted, swapped or inserted",
+            )
         if seg.name != f"{rec['ts'][:7]}.jsonl":
             return _fail(seg, line_no, seq, "the record is in the wrong month's segment")
         if rec["action"] == "retention.trim" and "through_seq" in (rec["meta"] or {}):
@@ -417,21 +534,32 @@ def verify(root: Path) -> dict:
         expect_seq, prev, last, n = seq + 1, got_hash, rec, n + 1
     if start and trim_marks.get(start["last_seq"]) != start["last_hash"]:
         # the trim the chain starts after must also be recorded inside the chain
-        return _fail(segs[0], 1, start["last_seq"] + 1,
-                     "trimmed.json names a trim the chain does not record")
+        return _fail(
+            segs[0], 1, start["last_seq"] + 1, "trimmed.json names a trim the chain does not record"
+        )
     if head:
         top = last["seq"] if last else max((t["last_seq"] for t in trims), default=-1)
         if head.get("seq", -1) > top:
-            return _fail(segs[-1] if segs else "-", n, top,
-                         f"the end of the log was cut off (head.json says record {head['seq']})")
+            return _fail(
+                segs[-1] if segs else "-",
+                n,
+                top,
+                f"the end of the log was cut off (head.json says record {head['seq']})",
+            )
     elif n:
         return _fail("head.json", 0, None, "head.json is missing")
-    return {"ok": True, "records": n, "segments": len(segs), "error": None,
-            "head": last["seq"] if last else None,
-            "trimmed": sum(t["records"] for t in trims)}
+    return {
+        "ok": True,
+        "records": n,
+        "segments": len(segs),
+        "error": None,
+        "head": last["seq"] if last else None,
+        "trimmed": sum(t["records"] for t in trims),
+    }
 
 
 # ---- reading for admins --------------------------------------------------------------------------
+
 
 def _all(root: Path) -> Iterator[dict]:
     flush(root)
@@ -460,11 +588,18 @@ def rows(root: Path, filters: dict | None, offset: int = 0, limit: int = 100) ->
     f = filters or {}
     hits = [r for r in _all(root) if _match(r, f)]
     hits.reverse()
-    return hits[max(0, offset):max(0, offset) + max(0, limit)]
+    return hits[max(0, offset) : max(0, offset) + max(0, limit)]
 
 
-def export(root: Path, out: Path, since: str | None = None, until: str | None = None, *,
-           actor: str = "system", via: str = "cli") -> int:
+def export(
+    root: Path,
+    out: Path,
+    since: str | None = None,
+    until: str | None = None,
+    *,
+    actor: str = "system",
+    via: str = "cli",
+) -> int:
     """Write the records between `since` and `until` (ISO dates or timestamps, inclusive) to `out`
     as JSON lines, the chain fields included so the copy can be checked. Records an `audit.export`
     after the file exists (it is not in its own export). Returns the count."""
@@ -488,15 +623,39 @@ def trim(root: Path, before: str, *, actor: str = "system", via: str = "cli") ->
         entries, seq0 = [], None
         for seg in old:
             recs = [json.loads(r) for _s, _n, r in _iter(root, [seg])]
-            entries.append({"segment": seg.name, "first_seq": recs[0]["seq"], "records": len(recs),
-                            "last_seq": recs[-1]["seq"], "last_hash": recs[-1]["hash"]})
+            entries.append(
+                {
+                    "segment": seg.name,
+                    "first_seq": recs[0]["seq"],
+                    "records": len(recs),
+                    "last_seq": recs[-1]["seq"],
+                    "last_hash": recs[-1]["hash"],
+                }
+            )
             seq0 = seq0 if seq0 is not None else recs[0]["seq"]
         _write_json(_dir(root) / "trimmed.json", {"trims": _trims(root) + entries})
         last = entries[-1]
-        meta = {"segments": len(old), "records": sum(e["records"] for e in entries),
-                "through_seq": last["last_seq"], "through_hash": last["last_hash"]}
-        _append(root, [{"ts": _stamp(), "action": "retention.trim", "actor": actor, "via": via,
-                        "space": None, "ids": [], "result": "ok", "meta": meta}])
+        meta = {
+            "segments": len(old),
+            "records": sum(e["records"] for e in entries),
+            "through_seq": last["last_seq"],
+            "through_hash": last["last_hash"],
+        }
+        _append(
+            root,
+            [
+                {
+                    "ts": _stamp(),
+                    "action": "retention.trim",
+                    "actor": actor,
+                    "via": via,
+                    "space": None,
+                    "ids": [],
+                    "result": "ok",
+                    "meta": meta,
+                }
+            ],
+        )
         for seg in old:
             seg.unlink()
     return [s.name for s in old]
@@ -513,9 +672,11 @@ def copy_to(root: Path, dest: Path) -> None:
 
 # ---- server and CLI ------------------------------------------------------------------------------
 
+
 def team_parts(root: Path, cfg) -> tuple[list, list]:
     """No routes; the job that writes buffered reads every 200 ms."""
     from keepfold_business.server import Job
+
     return [], [Job("audit.flush", lambda: flush(root), every=BATCH_SECONDS, on_start=False)]
 
 
@@ -524,6 +685,7 @@ def cli_audit(args: list[str]) -> int | None:
     import argparse
 
     import typer
+
     p = argparse.ArgumentParser(prog="keepfold business audit", exit_on_error=False)
     sub = p.add_subparsers(dest="cmd")
     for name in ("verify", "list", "export", "trim"):
@@ -543,9 +705,10 @@ def cli_audit(args: list[str]) -> int | None:
             s.add_argument("--before", required=True, help="YYYY-MM")
     try:
         a = p.parse_args(args)
-    except (argparse.ArgumentError, SystemExit):
-        typer.echo("usage: keepfold business audit verify|list|trim ROOT [...] | export ROOT OUT",
-                   err=True)
+    except argparse.ArgumentError, SystemExit:
+        typer.echo(
+            "usage: keepfold business audit verify|list|trim ROOT [...] | export ROOT OUT", err=True
+        )
         return 2
     if not a.cmd:
         typer.echo("usage: keepfold business audit verify|list|export|trim ROOT ...", err=True)
@@ -560,8 +723,9 @@ def cli_audit(args: list[str]) -> int | None:
             typer.echo(f"OK: {r['records']} records in {r['segments']} segment(s)")
             return 0
         e = r["error"]
-        typer.echo(f"BROKEN: {e['segment']} line {e['line']} (record {e['seq']}): "
-                   f"{e['why']}", err=True)
+        typer.echo(
+            f"BROKEN: {e['segment']} line {e['line']} (record {e['seq']}): {e['why']}", err=True
+        )
         return 1
     if a.cmd == "export":
         typer.echo(f"{export(root, a.out, a.since, a.until)} records written to {a.out}")
@@ -571,6 +735,7 @@ def cli_audit(args: list[str]) -> int | None:
         return 0
     f = {k: getattr(a, k) for k in ("action", "actor", "space", "result", "since", "until")}
     for r in rows(root, f, a.offset, a.limit):
-        typer.echo(f"{r['ts']}  {r['action']:<16} {r['actor']:<30} {r['space'] or '-':<12} "
-                   f"{r['result']}")
+        typer.echo(
+            f"{r['ts']}  {r['action']:<16} {r['actor']:<30} {r['space'] or '-':<12} {r['result']}"
+        )
     return 0

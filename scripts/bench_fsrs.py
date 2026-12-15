@@ -69,7 +69,10 @@ MAX_I = 128  # srs-benchmark `max_seq_len` (64) * 2
 EPS = 1e-15
 ROWS = ("keepfold", "fsrs6_default")
 PUBLISHED = {  # srs-benchmark README, FSRS-6, 21 parameters, without same-day reviews
-    "LogLoss": "0.3460+-0.0042", "RMSE(bins)": "0.0653+-0.0011", "AUC": "0.7034+-0.0023"}
+    "LogLoss": "0.3460+-0.0042",
+    "RMSE(bins)": "0.0653+-0.0011",
+    "AUC": "0.7034+-0.0023",
+}
 EPOCH = datetime(2000, 1, 1, 12, tzinfo=UTC)
 
 
@@ -101,8 +104,10 @@ def prepare(card_ids, ratings, elapsed):
     if rows is None:
         return None
     history = [[tuple(r[:5]) for r in card] for card in rows]
-    scored = sorted(((c, j) for c, card in enumerate(history) for j, r in enumerate(card)
-                     if r[2] > 0), key=lambda cj: history[cj[0]][cj[1]][0])
+    scored = sorted(
+        ((c, j) for c, card in enumerate(history) for j, r in enumerate(card) if r[2] > 0),
+        key=lambda cj: history[cj[0]][cj[1]][0],
+    )
     return (history, scored) if len(scored) >= MIN_ROWS else None
 
 
@@ -169,6 +174,7 @@ def replay(history, scored, row: str) -> dict[tuple[int, int], float]:
 
         def read(card, now):
             return sched.get_card_retrievability(card, now)
+
     wanted = {scored[k] for k in test_rows(len(scored))}
     out = {}
     for c, card in enumerate(history):
@@ -213,9 +219,11 @@ def rmse_bins(y, p, delta_t, i, lapse):
     """`utils.rmse_matrix`: group by binned (delta_t, i, lapses); weighted RMSE of group means."""
     bins: dict[tuple, list[float]] = {}
     for t, q, d, n, la in zip(y, p, delta_t, i, lapse, strict=True):
-        key = (round(2.48 * 3.62 ** math.floor(math.log(max(d, 1e-6)) / math.log(3.62)), 2),
-               round(1.99 * 1.89 ** math.floor(math.log(n) / math.log(1.89)), 0),
-               round(1.65 * 1.73 ** math.floor(math.log(la) / math.log(1.73)), 0) if la else 0)
+        key = (
+            round(2.48 * 3.62 ** math.floor(math.log(max(d, 1e-6)) / math.log(3.62)), 2),
+            round(1.99 * 1.89 ** math.floor(math.log(n) / math.log(1.89)), 0),
+            round(1.65 * 1.73 ** math.floor(math.log(la) / math.log(1.73)), 0) if la else 0,
+        )
         b = bins.setdefault(key, [0.0, 0.0, 0])
         b[0] += t
         b[1] += q
@@ -225,8 +233,12 @@ def rmse_bins(y, p, delta_t, i, lapse):
 
 
 def metrics(y, p, delta_t, i, lapse) -> dict:
-    return {"LogLoss": log_loss(y, p), "Brier": brier(y, p),
-            "RMSE(bins)": rmse_bins(y, p, delta_t, i, lapse), "AUC": auc(y, p)}
+    return {
+        "LogLoss": log_loss(y, p),
+        "Brier": brier(y, p),
+        "RMSE(bins)": rmse_bins(y, p, delta_t, i, lapse),
+        "AUC": auc(y, p),
+    }
 
 
 def run_user(card_ids, ratings, elapsed) -> dict | None:
@@ -242,24 +254,34 @@ def run_user(card_ids, ratings, elapsed) -> dict | None:
     preds = {}
     for row in ROWS:
         preds[row] = replay(history, scored, row)
-        res[row] = metrics(y, [preds[row][k] for k in keys], [r[2] for r in cols],
-                           [r[3] for r in cols], [r[4] for r in cols])
+        res[row] = metrics(
+            y,
+            [preds[row][k] for k in keys],
+            [r[2] for r in cols],
+            [r[3] for r in cols],
+            [r[4] for r in cols],
+        )
     res["max_diff"] = max(abs(preds[ROWS[0]][k] - preds[ROWS[1]][k]) for k in keys)
     return res
 
 
 def _load(args):
     import pyarrow.parquet as pq
+
     data, uid = args
-    t = pq.read_table(Path(data) / "revlogs" / f"user_id={uid}",
-                      columns=["card_id", "rating", "elapsed_days"])
+    t = pq.read_table(
+        Path(data) / "revlogs" / f"user_id={uid}", columns=["card_id", "rating", "elapsed_days"]
+    )
     res = run_user(*(t.column(c).to_pylist() for c in ("card_id", "rating", "elapsed_days")))
     return uid, res
 
 
 def users(data: Path, count: int, seed: int) -> list[int]:
-    ids = sorted(int(d.name.split("=", 1)[1]) for d in (data / "revlogs").iterdir()
-                 if d.is_dir() and d.name.startswith("user_id="))
+    ids = sorted(
+        int(d.name.split("=", 1)[1])
+        for d in (data / "revlogs").iterdir()
+        if d.is_dir() and d.name.startswith("user_id=")
+    )
     return sorted(random.Random(seed).sample(ids, min(count, len(ids))))
 
 
@@ -283,18 +305,32 @@ def main(argv=None) -> int:
     with ProcessPoolExecutor(max_workers=max(1, min(a.workers, 3))) as pool:
         done = dict(pool.map(_load, [(str(a.data), u) for u in ids], chunksize=1))
     ok = {u: r for u, r in done.items() if r}
-    print(f"users asked {len(ids)} (seed {a.seed}), scored {len(ok)}, "
-          f"test reviews {sum(r['size'] for r in ok.values())}")
+    print(
+        f"users asked {len(ids)} (seed {a.seed}), scored {len(ok)}, "
+        f"test reviews {sum(r['size'] for r in ok.values())}"
+    )
     print("| Row | Log Loss | Brier | RMSE(bins) | AUC |\n| --- | --- | --- | --- | --- |")
     for row in ROWS:
-        cells = [f"{m:.4f}+-{h:.4f}" for k in ("LogLoss", "Brier", "RMSE(bins)", "AUC")
-                 for m, h in [mean_ci([r[row][k] for r in ok.values()])]]
+        cells = [
+            f"{m:.4f}+-{h:.4f}"
+            for k in ("LogLoss", "Brier", "RMSE(bins)", "AUC")
+            for m, h in [mean_ci([r[row][k] for r in ok.values()])]
+        ]
         print(f"| {row} | " + " | ".join(cells) + " |")
-    print("| srs-benchmark FSRS-6 (published) | " + PUBLISHED["LogLoss"] + " | n/a | "
-          + PUBLISHED["RMSE(bins)"] + " | " + PUBLISHED["AUC"] + " |")
-    print("Published row: FSRS-6 fitted per user, all ~10k users, without same-day reviews, "
-          "BCa 99% interval; ours: defaults, a seeded sample, normal 99% interval; per-user "
-          "optimised row skipped (needs torch).")
+    print(
+        "| srs-benchmark FSRS-6 (published) | "
+        + PUBLISHED["LogLoss"]
+        + " | n/a | "
+        + PUBLISHED["RMSE(bins)"]
+        + " | "
+        + PUBLISHED["AUC"]
+        + " |"
+    )
+    print(
+        "Published row: FSRS-6 fitted per user, all ~10k users, without same-day reviews, "
+        "BCa 99% interval; ours: defaults, a seeded sample, normal 99% interval; per-user "
+        "optimised row skipped (needs torch)."
+    )
     print(f"largest |p keepfold - p fsrs6_default|: {max(r['max_diff'] for r in ok.values()):.2e}")
     if a.json:
         a.json.write_text(json.dumps(ok), encoding="utf-8")

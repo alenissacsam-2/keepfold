@@ -46,8 +46,12 @@ def world(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
     for i in range(N):
-        note(root, f"notes/f{i:02d}.md", f"id: f{i:02d}\ntitle: Fox {i}\n",
-             f"# Fox {i}\n\nword{i} word{i * 7} word{i * 13} " + "jumps " * (i % 5))
+        note(
+            root,
+            f"notes/f{i:02d}.md",
+            f"id: f{i:02d}\ntitle: Fox {i}\n",
+            f"# Fox {i}\n\nword{i} word{i * 7} word{i * 13} " + "jumps " * (i % 5),
+        )
     v = Vault(root)
     idx = Index(v, Catalog.load(v))
     semantic.vectors(idx, embed, DIM)
@@ -147,6 +151,7 @@ def test_candidates_are_live_pages_after_random_kills(tmp_path_factory, dead):
     tmp = tmp_path_factory.mktemp("p")
     db = tmp / ".keepfold" / "vectors.db"
     from keepfold import vecstore
+
     dim = 8
     rng = np.random.default_rng(1)
     vecstore.connect(db).close()  # make the store
@@ -192,7 +197,7 @@ def test_the_night_pass_rebuilds_only_a_stale_big_store(world, monkeypatch):
     vecmap.Matrix.open(db, dim).append("f-new", np.ones((1, dim), np.float32) / np.sqrt(dim))
     assert ann_usearch.night(app, time.monotonic() - 1) == {"built": 0, "left": 1}  # no time
     assert ann_usearch.night(app, time.monotonic() + 60) == {"built": 1, "left": 0}  # stale
-    monkeypatch.setattr(ann, "EXACT_LIMIT_ROWS", 10 ** 9)
+    monkeypatch.setattr(ann, "EXACT_LIMIT_ROWS", 10**9)
     assert ann_usearch.night(app, time.monotonic() + 60) == {"built": 0, "left": 0}  # small
 
 
@@ -240,14 +245,18 @@ def test_a_query_that_covers_the_whole_index_sees_every_page(tmp_path):
     vecs = embed(texts)
     vecs /= np.linalg.norm(vecs, axis=1, keepdims=True)
     for i in range(N):
-        mx.append(f"f{i:02d}", vecs[i:i + 1])
+        mx.append(f"f{i:02d}", vecs[i : i + 1])
     q = embed(["word3 word21 word39"])[0]
     q = q / np.linalg.norm(q)
     for _ in range(400):  # the index is built here, not by `build`, which costs 0.2 s a go
-        index = USearchIndex(ndim=DIM, metric="cos", dtype="i8",
-                             connectivity=ann_usearch.CONNECTIVITY,
-                             expansion_add=ann_usearch.EXPANSION_ADD,
-                             expansion_search=ann_usearch.EXPANSION_SEARCH)
+        index = USearchIndex(
+            ndim=DIM,
+            metric="cos",
+            dtype="i8",
+            connectivity=ann_usearch.CONNECTIVITY,
+            expansion_add=ann_usearch.EXPANSION_ADD,
+            expansion_search=ann_usearch.EXPANSION_SEARCH,
+        )
         index.add(np.arange(N, dtype=np.uint64), vecs)
         ann_usearch._HERE.cur = (index, db, DIM)
         got = list(ann_usearch.TIER.candidates(q, N))

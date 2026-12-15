@@ -61,7 +61,8 @@ def _rel(n: int):
 # present or ahead / back cues for a bare "kal", in its own sentence
 _AHEAD = re.compile(rf"{_B}(?:hai|hain|है|हैं){_E}", re.I)
 _BACK = re.compile(
-    rf"{_B}(?:tha|thi|thin|hua|hui|kiya|gaya|gayi|gaye|था|थी|थीं|हुआ|हुई|किया|गया|गई|गए){_E}", re.I)
+    rf"{_B}(?:tha|thi|thin|hua|hui|kiya|gaya|gayi|gaye|था|थी|थीं|हुआ|हुई|किया|गया|गई|गए){_E}", re.I
+)
 
 
 def _kal(m, t, s):
@@ -76,25 +77,36 @@ _ZW = rf"(?:{dates._ZWK})"
 _ZIDX = {"下": _next, "上": _last}
 # (pattern, days from the match, the sentence and today); longer phrases first. The Malayalam
 # words take suffixes (നാളെയാണ്, ചൊവ്വാഴ്ചയാണ്), so they and every weekday have no end bound
-_RULES = [(re.compile(p, re.I), f) for p, f in [
-    (r"\bday\s+after\s+tomorrow\b", _rel(2)),
-    (r"\bday\s+before\s+yesterday\b", _rel(-2)),
-    (r"\btomorrow\b", _rel(1)),
-    (r"\byesterday\b", _rel(-1)),
-    (rf"\bnext\s+({_EN})\b", lambda m, t, s: _next(t, dates._WEEKDAYS.index(m[1].lower()))),
-    (rf"\blast\s+({_EN})\b", lambda m, t, s: _last(t, dates._WEEKDAYS.index(m[1].lower()))),
-    (rf"{_B}{_NEXT}\s+({dates._IWD})", lambda m, t, s: _next(t, dates._IWEEKDAYS[m[1].lower()])),
-    (rf"{_B}{_PREV}\s+({dates._IWD})", lambda m, t, s: _last(t, dates._IWEEKDAYS[m[1].lower()])),
-    (rf"{_B}(?:naale|naalae|naaley|നാളെ)", _rel(1)),
-    (rf"{_B}(?:innale|innalae|ഇന്നലെ)", _rel(-1)),
-    (rf"{_B}(?:kal|कल){_E}", _kal),
-    (r"明天", _rel(1)),
-    (r"昨天", _rel(-1)),
-    (r"(?<!大)后天|(?<!大)後天", _rel(2)),
-    (r"(?<!大)前天", _rel(-2)),
-    (rf"([下上])(?:个)?{_ZW}([一二三四五六日天])",
-     lambda m, t, s: _ZIDX[m[1]](t, dates._ZWD[m[2]])),
-]]
+_RULES = [
+    (re.compile(p, re.I), f)
+    for p, f in [
+        (r"\bday\s+after\s+tomorrow\b", _rel(2)),
+        (r"\bday\s+before\s+yesterday\b", _rel(-2)),
+        (r"\btomorrow\b", _rel(1)),
+        (r"\byesterday\b", _rel(-1)),
+        (rf"\bnext\s+({_EN})\b", lambda m, t, s: _next(t, dates._WEEKDAYS.index(m[1].lower()))),
+        (rf"\blast\s+({_EN})\b", lambda m, t, s: _last(t, dates._WEEKDAYS.index(m[1].lower()))),
+        (
+            rf"{_B}{_NEXT}\s+({dates._IWD})",
+            lambda m, t, s: _next(t, dates._IWEEKDAYS[m[1].lower()]),
+        ),
+        (
+            rf"{_B}{_PREV}\s+({dates._IWD})",
+            lambda m, t, s: _last(t, dates._IWEEKDAYS[m[1].lower()]),
+        ),
+        (rf"{_B}(?:naale|naalae|naaley|നാളെ)", _rel(1)),
+        (rf"{_B}(?:innale|innalae|ഇന്നലെ)", _rel(-1)),
+        (rf"{_B}(?:kal|कल){_E}", _kal),
+        (r"明天", _rel(1)),
+        (r"昨天", _rel(-1)),
+        (r"(?<!大)后天|(?<!大)後天", _rel(2)),
+        (r"(?<!大)前天", _rel(-2)),
+        (
+            rf"([下上])(?:个)?{_ZW}([一二三四五六日天])",
+            lambda m, t, s: _ZIDX[m[1]](t, dates._ZWD[m[2]]),
+        ),
+    ]
+]
 
 
 def resolve(text: str, said: date) -> list[Found]:
@@ -114,8 +126,9 @@ def resolve(text: str, said: date) -> list[Found]:
                     continue
                 if days:
                     taken.append(m.span())
-                    got.append((m.start(), Found(said, " ".join(m[0].split()), days,
-                                                 sentence.strip())))
+                    got.append(
+                        (m.start(), Found(said, " ".join(m[0].split()), days, sentence.strip()))
+                    )
         out += [f for _, f in sorted(got, key=lambda g: g[0])]
     return out
 
@@ -134,7 +147,7 @@ def found(body: str) -> list[Found]:
             said = date.fromisoformat(m[1])
         except ValueError:
             continue
-        out += resolve(body[m.end():end], said)
+        out += resolve(body[m.end() : end], said)
     return out
 
 
@@ -157,5 +170,8 @@ def lines(body: str, words: list[str]) -> list[str]:
     wraps it."""
     got = found(body)
     got = sorted(got, key=lambda f: -_score(f, words))[:SHOWN] if words else got[:SHOWN]
-    return [f'"{f.sentence[:160]}" (said {f.said}): {f.phrase} = ' + " or ".join(
-        d.isoformat() for d in f.days) for f in got]
+    return [
+        f'"{f.sentence[:160]}" (said {f.said}): {f.phrase} = '
+        + " or ".join(d.isoformat() for d in f.days)
+        for f in got
+    ]

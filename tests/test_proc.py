@@ -36,13 +36,14 @@ def test_every_subprocess_passes_creationflags():
     bad = []
     for p in files:
         rel = p.relative_to(ROOT).as_posix()
-        bad += [f"{rel}:{line} in {fn}()" for fn, line in _spawns(p)
-                if (rel, fn) not in ALLOWED]
+        bad += [f"{rel}:{line} in {fn}()" for fn, line in _spawns(p) if (rel, fn) not in ALLOWED]
     assert not bad, "pass creationflags=NO_WINDOW (keepfold._proc): " + ", ".join(bad)
 
 
 def test_the_scan_finds_a_call_without_the_flag(tmp_path):
     p = tmp_path / "m.py"
-    p.write_text("import subprocess\n\ndef f():\n    subprocess.run(['x'])\n\n"
-                 "def g():\n    subprocess.run(['x'], creationflags=0)\n    _popen(['y'])\n")
+    p.write_text(
+        "import subprocess\n\ndef f():\n    subprocess.run(['x'])\n\n"
+        "def g():\n    subprocess.run(['x'], creationflags=0)\n    _popen(['y'])\n"
+    )
     assert list(_spawns(p)) == [("f", 4), ("g", 8)]

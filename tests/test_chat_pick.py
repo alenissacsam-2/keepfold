@@ -60,18 +60,29 @@ def test_the_list_matches_titles_under_chats_switches(app, vault):
     assert pages(app, "heap") == [] and pages(app, "") == []
 
 
-def test_picked_pages_lead_the_prompt_and_a_refused_one_is_never_read(app, embed, llm,  # noqa: F811
-                                                                     vault, monkeypatch):
+def test_picked_pages_lead_the_prompt_and_a_refused_one_is_never_read(
+    app,
+    embed,
+    llm,  # noqa: F811
+    vault,
+    monkeypatch,
+):
     _note(vault, "notes", "alpha", {"title": "Alpha plan"}, "CANARY-ALPHA-41 is the plan.\n")
-    _note(vault, "notes", "secret-x", {"title": "Secret", "private": True},
-          "CANARY-SECRET-73 stays home.\n")
+    _note(
+        vault,
+        "notes",
+        "secret-x",
+        {"title": "Secret", "private": True},
+        "CANARY-SECRET-73 stays home.\n",
+    )
     _note(vault, "notes", "gamma", {"title": "Gamma"}, "TOKEN-GAMMA-58 here.\n")
     read = []
     real = ask._page
     monkeypatch.setattr(ask, "_page", lambda v, p, i: read.append(i) or real(v, p, i))
     assert call(app, "POST", "/api/chat/settings", {"sources": {"private": False}})[0] == 200
-    ev = chat_stream(app, {"text": "what is the plan?",
-                           "pages": ["alpha", "secret-x", "nope", 5, "alpha"]})[2]
+    ev = chat_stream(
+        app, {"text": "what is the plan?", "pages": ["alpha", "secret-x", "nope", 5, "alpha"]}
+    )[2]
     assert ev[-1]["t"] == "done", ev
     sent = str(llm.bodies[-1]["messages"][-1]["content"])
     assert sent.count("CANARY-ALPHA-41") == 1 and "Alpha plan" in sent
@@ -88,23 +99,26 @@ def test_picked_pages_lead_the_prompt_and_a_refused_one_is_never_read(app, embed
 
 
 def test_review_cards_carry_their_related_pages(app, vault):
-    links = "".join(f"See [[{i}]].\n" for i in ("beta", "gamma", "delta", "epsilon",
-                                                 "secret-x"))
+    links = "".join(f"See [[{i}]].\n" for i in ("beta", "gamma", "delta", "epsilon", "secret-x"))
     _note(vault, "notes", "alpha", {"title": "Alpha"}, links)
     for i in ("beta", "gamma", "delta", "epsilon", "zeta"):
         _note(vault, "notes", i, {"title": i.title()}, "x\n")
     _note(vault, "notes", "secret-x", {"title": "Secret", "private": True}, "See [[alpha]].\n")
-    view = {"pending": [{"key": "k1", "page": "alpha"}], "stale": [{"id": "c1", "page": "zeta"}],
-            "conflicts": [{"key": "c", "left": {"page": "alpha"}, "right": {"page": "beta"}}],
-            "today": [{"type": "pending", "key": "k1"}]}
+    view = {
+        "pending": [{"key": "k1", "page": "alpha"}],
+        "stale": [{"id": "c1", "page": "zeta"}],
+        "conflicts": [{"key": "c", "left": {"page": "alpha"}, "right": {"page": "beta"}}],
+        "today": [{"type": "pending", "key": "k1"}],
+    }
     cold = app._related(Vault(vault), copy.deepcopy(view), [])  # Chat's index not built yet
     assert "related" not in cold["pending"][0]  # Review never builds it (~3 s at 5k)
     chat.pick_list(Vault(vault), "", chat.get_settings()["sources"])  # Chat's first use builds it
     got = app._related(Vault(vault), copy.deepcopy(view), [])
     rel = got["pending"][0]["related"]
     assert len(rel) == app.RELATED
-    assert {r["path"] for r in rel} < {f"notes/{i}.md" for i in ("beta", "gamma", "delta",
-                                                                  "epsilon")}
+    assert {r["path"] for r in rel} < {
+        f"notes/{i}.md" for i in ("beta", "gamma", "delta", "epsilon")
+    }
     assert {r["title"] for r in rel} < {"Beta", "Gamma", "Delta", "Epsilon"}
     assert got["stale"][0]["related"] == []  # no line when there are none
     assert "related" not in got["conflicts"][0] and "related" not in got["today"][0]
@@ -128,12 +142,17 @@ def test_the_list_and_related_stay_quick_on_5k_pages(tmp_path, capsys):
             fn()
             times.append(time.perf_counter() - t)
         return statistics.median(times) * 1000
-    words, newest = ms(lambda: chat.pick_list(v, "note 12", sources)), \
-        ms(lambda: chat.pick_list(v, "", sources))
+
+    words, newest = (
+        ms(lambda: chat.pick_list(v, "note 12", sources)),
+        ms(lambda: chat.pick_list(v, "", sources)),
+    )
     cards = {"pending": [{"key": f"k{i}", "page": f"note-{i}"} for i in range(20)]}
     evs = list(EventLog(v).iter_events())
     related = ms(lambda: a._related(v, copy.deepcopy(cards), evs))
     with capsys.disabled():
-        print(f"\n5k pages: '#' list {words:.1f} ms (words), {newest:.1f} ms (newest); related "
-              f"for 20 page cards {related:.1f} ms (medians of 11)")
+        print(
+            f"\n5k pages: '#' list {words:.1f} ms (words), {newest:.1f} ms (newest); related "
+            f"for 20 page cards {related:.1f} ms (medians of 11)"
+        )
     assert words < 50 and newest < 50 and related < 30

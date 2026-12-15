@@ -17,27 +17,48 @@ pytestmark = pytest.mark.usefixtures("home")
 
 # ---- where.parse / where.match ----------------------------------------------------------------
 
+
 def ok(text, fields):
     return where.match(where.parse(text), fields)
 
 
 def test_parse_clauses_quotes_and_casefolded_keys():
     assert where.parse('Status=open  title~"binary search" due<=2026-12-01') == [
-        ("status", "=", "open"), ("title", "~", "binary search"), ("due", "<=", "2026-12-01")]
+        ("status", "=", "open"),
+        ("title", "~", "binary search"),
+        ("due", "<=", "2026-12-01"),
+    ]
     assert where.parse("a!=b c<1 d>2 e>=3 f-g_h=x") == [
-        ("a", "!=", "b"), ("c", "<", "1"), ("d", ">", "2"), ("e", ">=", "3"), ("f-g_h", "=", "x")]
+        ("a", "!=", "b"),
+        ("c", "<", "1"),
+        ("d", ">", "2"),
+        ("e", ">=", "3"),
+        ("f-g_h", "=", "x"),
+    ]
 
 
-@pytest.mark.parametrize("text, why", [
-    ("", "blank"), ("   ", "blank"), (None, "blank"),
-    ("status", "no operator"), ("status:open", "no operator"),
-    ("rating==4", "unknown operator"), ("rating=>4", "unknown operator"),
-    ("a<>b", "unknown operator"), ("=open", "unknown operator"),
-    ('title~"binary search', "unbalanced quote"), ('title~bin"ary', "unbalanced quote"),
-    ("a=1 b=2 c=3 d=4 e=5 f=6 g=7", "at most 6"),
-    ("status=", "has no value"), ("title~", "has no value"), ('title~""', "has no value"),
-    ('title~"  "', "has no value"), ("a=1 status!=", "has no value"),
-])
+@pytest.mark.parametrize(
+    "text, why",
+    [
+        ("", "blank"),
+        ("   ", "blank"),
+        (None, "blank"),
+        ("status", "no operator"),
+        ("status:open", "no operator"),
+        ("rating==4", "unknown operator"),
+        ("rating=>4", "unknown operator"),
+        ("a<>b", "unknown operator"),
+        ("=open", "unknown operator"),
+        ('title~"binary search', "unbalanced quote"),
+        ('title~bin"ary', "unbalanced quote"),
+        ("a=1 b=2 c=3 d=4 e=5 f=6 g=7", "at most 6"),
+        ("status=", "has no value"),
+        ("title~", "has no value"),
+        ('title~""', "has no value"),
+        ('title~"  "', "has no value"),
+        ("a=1 status!=", "has no value"),
+    ],
+)
 def test_every_error_is_invalid_argument_with_an_example(text, why):
     with pytest.raises(VaultError) as e:
         where.parse(text)
@@ -108,22 +129,44 @@ def test_a_missing_field_fails_all_but_not_equal():
 
 # ---- keepfold_find ------------------------------------------------------------------------------
 
+
 def page(root, folder, id, front, body="x"):
     note(root, f"{folder}/{id}.md", front, f"# {id}\n\n{body}")
 
 
 @pytest.fixture
 def vroot(root):
-    page(root, "notes", "n-open", 'title: Open graph note\ndate: 2026-03-10\nstatus: open\n'
-         'tags: [dsa, graphs]\nrating: 4\nrelated: ["[[two-pointers]]"]\n', "shortest paths")
-    page(root, "notes", "n-done", 'title: Done note\ndate: 2026-03-12\nstatus: done\n'
-         'tags: [placement]\nrating: 2\n', "shortest paths")
-    page(root, "decisions", "d-open", "title: Open decision\ndate: 2026-03-11\nstatus: open\n"
-         "tags: [placement]\n", "pick a stack")
+    page(
+        root,
+        "notes",
+        "n-open",
+        "title: Open graph note\ndate: 2026-03-10\nstatus: open\n"
+        'tags: [dsa, graphs]\nrating: 4\nrelated: ["[[two-pointers]]"]\n',
+        "shortest paths",
+    )
+    page(
+        root,
+        "notes",
+        "n-done",
+        "title: Done note\ndate: 2026-03-12\nstatus: done\ntags: [placement]\nrating: 2\n",
+        "shortest paths",
+    )
+    page(
+        root,
+        "decisions",
+        "d-open",
+        "title: Open decision\ndate: 2026-03-11\nstatus: open\ntags: [placement]\n",
+        "pick a stack",
+    )
     page(root, "projects", "p-undated", "title: Undated project\nstatus: open\n", "build it")
     page(root, "projects", "a-undated", "title: Another undated\nstatus: open\n", "build it")
-    page(root, "notes", "secret-plan", "title: Secret plan\ndate: 2026-03-13\nstatus: open\n"
-         "private: true\n", "shortest paths")
+    page(
+        root,
+        "notes",
+        "secret-plan",
+        "title: Secret plan\ndate: 2026-03-13\nstatus: open\nprivate: true\n",
+        "shortest paths",
+    )
     note(root, "journal/2026-03-09.md", "title: 2026-03-09\nstatus: open\n", "- 10:00 x")
     return root
 
@@ -158,7 +201,8 @@ def test_with_a_query_where_applies_before_the_limit(vroot):
 
 def test_with_since_and_until(vroot):
     assert ids(find(vroot, where="status=open", since="2026-03-10", until="2026-03-10")) == [
-        "n-open"]
+        "n-open"
+    ]
     assert ids(find(vroot, where="status=open", since="2026-03-11")) == ["d-open"]
 
 
@@ -170,8 +214,7 @@ def test_private_and_withheld_pages_are_never_listed(vroot):
     assert "2026-03-09" not in ids(coding) and "n-open" in ids(coding)
     assert "secret-plan" not in ids(find(vroot, query="shortest paths", where="status=open"))
     empty = find(vroot, where="title~secret")
-    assert empty["hits"] == [] and "secret" not in str(empty).casefold().replace(
-        "title~secret", "")
+    assert empty["hits"] == [] and "secret" not in str(empty).casefold().replace("title~secret", "")
 
 
 def test_an_empty_listing_says_what_it_searched(vroot):
@@ -187,10 +230,18 @@ def test_an_empty_listing_says_what_it_searched(vroot):
 
 
 def test_loops(vroot):
-    page(vroot, "loops", "l-soon", "title: Soon\nloop_type: commitment\nstatus: open\n"
-         "due: 2026-11-28\n")
-    page(vroot, "loops", "l-later", "title: Later\nloop_type: commitment\nstatus: open\n"
-         "due: 2026-12-20\n")
+    page(
+        vroot,
+        "loops",
+        "l-soon",
+        "title: Soon\nloop_type: commitment\nstatus: open\ndue: 2026-11-28\n",
+    )
+    page(
+        vroot,
+        "loops",
+        "l-later",
+        "title: Later\nloop_type: commitment\nstatus: open\ndue: 2026-12-20\n",
+    )
     page(vroot, "loops", "l-idea", "title: Idea\nloop_type: idea\nstatus: open\n")
     assert ids(find(vroot, kind="loop", where="due<=2026-12-01")) == ["l-soon"]
     assert ids(find(vroot, kind="loop", where="due!=x")) == ["l-soon", "l-later", "l-idea"]
@@ -200,15 +251,15 @@ def test_loops(vroot):
 
 def test_due_concepts(vroot, monkeypatch):
     S = SimpleNamespace
-    states = {c: S(state="needs_refresh", next_due="2026-01-01", open_mistakes=[])
-              for c in ("arrays-basics", "two-pointers")}
+    states = {
+        c: S(state="needs_refresh", next_due="2026-01-01", open_mistakes=[])
+        for c in ("arrays-basics", "two-pointers")
+    }
     monkeypatch.setattr(mcp_server.planner, "current_states", lambda *a, **k: (states, None))
     assert set(ids(find(vroot, kind="due"))) == {"arrays-basics", "two-pointers"}
     assert ids(find(vroot, kind="due", where="aliases~pointer")) == ["two-pointers"]
-    assert ids(find(vroot, kind="due", where="mistakes=[[dsa.off-by-one]]")) == [
-        "two-pointers"]
-    assert ids(find(vroot, kind="due", where="mistakes!=[[dsa.off-by-one]]")) == [
-        "arrays-basics"]
+    assert ids(find(vroot, kind="due", where="mistakes=[[dsa.off-by-one]]")) == ["two-pointers"]
+    assert ids(find(vroot, kind="due", where="mistakes!=[[dsa.off-by-one]]")) == ["arrays-basics"]
 
 
 @pytest.mark.parametrize("kind", ["resurface", "timeline"])
@@ -259,8 +310,10 @@ def test_a_where_listing_stays_quick_on_5k_notes(tmp_path, capsys):
     warm, out = median(where="tags=t7")
     assert out["hits"]
     with capsys.disabled():
-        print(f"\nwarm on 5k notes: where-only listing {warm * 1000:.0f} ms, plain find "
-              f"{plain * 1000:.0f} ms (medians of 7)")
+        print(
+            f"\nwarm on 5k notes: where-only listing {warm * 1000:.0f} ms, plain find "
+            f"{plain * 1000:.0f} ms (medians of 7)"
+        )
     # 150 ms on a quiet PC; both pay the same index refresh (most of it), so a busy PC is
     # judged by the listing's own cost over a plain find
     assert warm < 0.15 or warm < plain + 0.03, (warm, plain)

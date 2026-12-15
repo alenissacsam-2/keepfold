@@ -24,19 +24,27 @@ pytestmark = pytest.mark.usefixtures("home")
 def test_parse_ts_reads_only_the_server_format():
     t = events.parse_ts("2026-11-18T09:05:01Z")
     assert t == datetime(2026, 11, 18, 9, 5, 1, tzinfo=UTC)
-    for bad in ("2026-11-18T09:05:01", "2026-11-18T09:05:01.5Z", "2026-11-18 09:05:01Z",
-                "2026-11-18T09:05:01+00:00", ""):
+    for bad in (
+        "2026-11-18T09:05:01",
+        "2026-11-18T09:05:01.5Z",
+        "2026-11-18 09:05:01Z",
+        "2026-11-18T09:05:01+00:00",
+        "",
+    ):
         with pytest.raises(ValueError):
             events.parse_ts(bad)
 
 
-@pytest.mark.parametrize("raw,want", [
-    ("  O( n log n )  ", "o(nlogn)"),
-    ("`O(N^2)`", "o(n^2)"),
-    ("$O(1)$ time", "o(1) time"),
-    ("Two\tPointers\n", "two pointers"),
-    ("", ""),
-])
+@pytest.mark.parametrize(
+    "raw,want",
+    [
+        ("  O( n log n )  ", "o(nlogn)"),
+        ("`O(N^2)`", "o(n^2)"),
+        ("$O(1)$ time", "o(1) time"),
+        ("Two\tPointers\n", "two pointers"),
+        ("", ""),
+    ],
+)
 def test_norm_answer(raw, want):
     assert events.norm_answer(raw) == want
 
@@ -52,6 +60,7 @@ def test_git_busy_and_unmerged_paths_during_a_conflict(root):
     f.write_text("this side\n", encoding="utf-8")
     git(root, "commit", "-qam", "this")
     import subprocess
+
     subprocess.run(["git", "-C", str(root), "merge", "-q", "other"], capture_output=True)
     assert session.unmerged_paths(root) == ["me/profile.md"]
     assert "MERGE_HEAD" in session.git_busy(root)
@@ -98,6 +107,7 @@ def test_recall_log_never_fails_the_tool(root, monkeypatch):
 
     def busy(*a, **k):
         raise VaultError("vault_busy", "locked")
+
     monkeypatch.setattr(Vault, "_atomic_write", busy)
     recall_log.log_open(v, "r", "x")  # logged as a warning only
     assert recall_log.rows(v) == []
@@ -106,8 +116,9 @@ def test_recall_log_never_fails_the_tool(root, monkeypatch):
 def test_resolve_or_inbox_parks_unknown_names_once_above_sections(root):
     v = Vault(root)
     inbox = root / "inbox.md"
-    inbox.write_text("# Inbox\n\nSome prose.\n\n## About me (unconfirmed)\n- I am tall\n",
-                     encoding="utf-8")
+    inbox.write_text(
+        "# Inbox\n\nSome prose.\n\n## About me (unconfirmed)\n- I am tall\n", encoding="utf-8"
+    )
     cat = Catalog.load(v)
     assert resolve_or_inbox(v, cat, "2 pointers") == "concept:two-pointers"  # an alias
     assert resolve_or_inbox(v, cat, "Segment  trees", "from a chat") == "inbox:segment-trees"
@@ -144,6 +155,7 @@ def test_jobs_one_at_a_time_cancel_and_errors():
     def slow(job):
         go.wait(5)
         return {"cancelled": job.cancelled.is_set()}
+
     assert jobs.start("A", "s", slow, cancellable=True) == {"job": "A", "seq": 1}
     with pytest.raises(server.Busy, match="A is still running"):
         jobs.start("B", "s", lambda job: None)
@@ -154,17 +166,20 @@ def test_jobs_one_at_a_time_cancel_and_errors():
 
         def terminate(self):
             Proc.terminated = True
+
     jobs.cur.proc = Proc()
     jobs.cur.cancel()
     go.set()
     job = _wait(jobs)
     assert job.result == {"cancelled": True} and Proc.terminated and not jobs.running()
 
-    jobs.start("C", "s", lambda job: (_ for _ in ()).throw(RuntimeError("TITLEMARKER")),
-               quiet_errors=True)
+    jobs.start(
+        "C", "s", lambda job: (_ for _ in ()).throw(RuntimeError("TITLEMARKER")), quiet_errors=True
+    )
     assert _wait(jobs).error == "RuntimeError"  # a message could quote a page
-    jobs.start("D", "s", lambda job: (_ for _ in ()).throw(ValueError("Fix the path")),
-               quiet_errors=True)
+    jobs.start(
+        "D", "s", lambda job: (_ for _ in ()).throw(ValueError("Fix the path")), quiet_errors=True
+    )
     assert _wait(jobs).error == "Fix the path"  # our own messages still show
     assert jobs.view()["seq"] == 3
 
@@ -190,6 +205,7 @@ def test_test_and_save_writes_config_only_after_a_pass(config, monkeypatch):
 
     def fail(job, cfg=None):
         raise ValueError("no answer")
+
     monkeypatch.setattr(actions, "llm_test", fail)
     monkeypatch.setattr(wizard, "runner_state", lambda r: "running")
     with pytest.raises(ValueError, match="no answer"):
@@ -203,14 +219,21 @@ def test_test_and_save_writes_config_only_after_a_pass(config, monkeypatch):
     assert config.read_bytes() == before
 
     seen = []
-    monkeypatch.setattr(actions, "llm_test", lambda job, cfg=None: (
-        seen.append(cfg), {"ok": True, "lines": ["ok"]})[1])
+    monkeypatch.setattr(
+        actions,
+        "llm_test",
+        lambda job, cfg=None: (seen.append(cfg), {"ok": True, "lines": ["ok"]})[1],
+    )
     out = wizard.test_and_save(server.Job("t", "s", False), m, "ollama")
     assert out["ok"] and seen[0]["localllm"]["enabled"] is True
     c = status.config()
     assert c["vault"] == "V" and c["rerank"] is False
-    assert c["localllm"] == {"budget_s": 60, "enabled": True, "runner": "ollama",
-                             "model": wizard.model(m)["ollama"]}
+    assert c["localllm"] == {
+        "budget_s": 60,
+        "enabled": True,
+        "runner": "ollama",
+        "model": wizard.model(m)["ollama"],
+    }
 
 
 def test_install_ollama_runs_only_the_shown_command(monkeypatch):
@@ -228,6 +251,7 @@ def test_install_ollama_runs_only_the_shown_command(monkeypatch):
 
         def wait(self):
             return 0
+
     monkeypatch.setattr(actions, "_popen", lambda args, **k: (ran.append(args), P())[1])
     plan = wizard.install_plan()
     if plan["run"] is None:

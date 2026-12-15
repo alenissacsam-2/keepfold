@@ -11,8 +11,11 @@ import typer.main
 from keepfold.cli import app
 
 ROOT = Path(__file__).resolve().parent.parent
-DOCS = [ROOT / p for p in ("docs/GUIDE.md", "docs/INSTALL.md", "README.md", "docs/PRIVACY.md",
-                           "docs/TEAM.md") if (ROOT / p).is_file()]
+DOCS = [
+    ROOT / p
+    for p in ("docs/GUIDE.md", "docs/INSTALL.md", "README.md", "docs/PRIVACY.md", "docs/TEAM.md")
+    if (ROOT / p).is_file()
+]
 HOOKS = {"prime-hook", "taint"}  # hook entry points, handled before the CLI loads (taint.main)
 SKIP = {"business"}  # argparse, not typer
 SPAN = re.compile(r"`([^`\n]+)`")
@@ -22,9 +25,11 @@ FLAG = re.compile(r"(?<![\w-])--[a-z][a-z-]*")
 LINK = re.compile(r"\[[^\]\n]*\]\(([^)\s]+)\)")
 HEADING = re.compile(r"^#{1,6}[ \t]+(.+?)[ \t#]*$")
 
+
 def _is_group(cmd) -> bool:
     """Typer groups carry `commands` (their TyperGroup class is not a click.Group subclass here)."""
     return hasattr(cmd, "commands")
+
 
 def _fenced(text: str):
     """(line, in_fence) for each line; fence markers themselves are not yielded."""
@@ -35,10 +40,13 @@ def _fenced(text: str):
             continue
         yield line, fence
 
+
 def _spans(text: str) -> list[str]:
     """Each inline code span, and each line inside a fence (a fence line is one span)."""
-    return [span for line, fence in _fenced(text)
-            for span in ([line] if fence else SPAN.findall(line))]
+    return [
+        span for line, fence in _fenced(text) for span in ([line] if fence else SPAN.findall(line))
+    ]
+
 
 def _phrase_errors(name: str, text: str, cli) -> tuple[int, list[str]]:
     count, errs = 0, []
@@ -57,20 +65,26 @@ def _phrase_errors(name: str, text: str, cli) -> tuple[int, list[str]]:
                 continue
             path = [cli, cli.commands[words[0]]]
             i = 1
-            while _is_group(path[-1]) and i < len(words) \
-                    and words[i] in path[-1].commands:
+            while _is_group(path[-1]) and i < len(words) and words[i] in path[-1].commands:
                 path.append(path[-1].commands[words[i]])
                 i += 1
             cmd = path[-1]
             if _is_group(cmd) and i < len(words) and WORD.fullmatch(words[i]):
-                errs.append(f"{where}: no subcommand `keepfold {' '.join(words[:i + 1])}`")
+                errs.append(f"{where}: no subcommand `keepfold {' '.join(words[: i + 1])}`")
                 continue
-            opts = {"--help"} | opts_root | {o for c in path for p in c.params
-                                             for o in getattr(p, "opts", [])}
-            tail = span[m.end():].split("keepfold")[0]  # this phrase's own flags only
-            errs += [f"{where}: no option `{flag}` on `keepfold {' '.join(words[:i])}`"
-                     for flag in FLAG.findall(tail) if flag not in opts]
+            opts = (
+                {"--help"}
+                | opts_root
+                | {o for c in path for p in c.params for o in getattr(p, "opts", [])}
+            )
+            tail = span[m.end() :].split("keepfold")[0]  # this phrase's own flags only
+            errs += [
+                f"{where}: no option `{flag}` on `keepfold {' '.join(words[:i])}`"
+                for flag in FLAG.findall(tail)
+                if flag not in opts
+            ]
     return count, errs
+
 
 def _slugs(text: str) -> set[str]:
     """GitHub's heading anchors: lowercase, punctuation dropped (keeps - and _), spaces to -,
@@ -85,6 +99,7 @@ def _slugs(text: str) -> set[str]:
             seen[base] = n + 1
             out.add(base if n == 0 else f"{base}-{n}")
     return out
+
 
 def _link_errors(doc: Path, text: str) -> tuple[int, list[str]]:
     count, errs = 0, []
@@ -101,6 +116,7 @@ def _link_errors(doc: Path, text: str) -> tuple[int, list[str]]:
         elif anchor and anchor not in _slugs(dest.read_text(encoding="utf-8")):
             errs.append(f"{doc.relative_to(ROOT)}: link `{target}` has no heading #{anchor}")
     return count, errs
+
 
 def test_doc_phrases_flags_and_links_exist():
     cli = typer.main.get_command(app)

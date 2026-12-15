@@ -72,6 +72,7 @@ _WAKE: dict[tuple[str, str], tuple[str, datetime]] = {}
 
 # ---- errors: a reason word each, never text ------------------------------------------------------
 
+
 class SyncError(Exception):
     def __init__(self, reason: str):
         self.reason = reason if REASON_RE.fullmatch(reason) else "error"
@@ -117,6 +118,7 @@ def _utcnow() -> datetime:
 
 # ---- the Http a connector gets -------------------------------------------------------------------
 
+
 class _Run:
     """One connector turn: its budgets, counters, and what the passes share."""
 
@@ -127,8 +129,20 @@ class _Run:
         self.suppressed = suppressed
         self.put: set[str] = set()  # keys this turn stored, for the end-of-turn forget check
         self.cutoff = (clock() - timedelta(days=s.max_age_days)) if s.max_age_days else None
-        self.n = dict.fromkeys(("added", "updated", "deleted", "scopes_new", "scopes_gone", "acls",
-                                "confirmed", "ids", "skipped"), 0)
+        self.n = dict.fromkeys(
+            (
+                "added",
+                "updated",
+                "deleted",
+                "scopes_new",
+                "scopes_gone",
+                "acls",
+                "confirmed",
+                "ids",
+                "skipped",
+            ),
+            0,
+        )
         self.failed: dict[str, int] = {}  # scopes that failed this turn, by reason word
         self.checked = False  # an ACL or reconcile pass ran: `failed` is this turn's whole answer
         self.team_domains: frozenset[str] = frozenset()  # L4, for a kind with email_verified False
@@ -143,7 +157,7 @@ class _Run:
         """Is this upstream time before the retention cutoff (`max_age_days`)?"""
         try:
             t = datetime.fromisoformat(updated.strip())
-        except (ValueError, AttributeError, TypeError):
+        except ValueError, AttributeError, TypeError:
             return False
         return bool(self.cutoff) and (t if t.tzinfo else t.replace(tzinfo=UTC)) < self.cutoff
 
@@ -156,9 +170,15 @@ class _Http:
         self.limited: Callable[[int, bytes], bool] | None = None  # the kind's X2 hook
         self.limit_until: datetime | None = None  # the upstream said "none left" on a good answer
 
-    def __call__(self, url: str, *, method: str = "GET", headers: dict | None = None,
-                 body: bytes | None = None,
-                 auth: bool = True) -> tuple[int, dict[str, str], bytes]:
+    def __call__(
+        self,
+        url: str,
+        *,
+        method: str = "GET",
+        headers: dict | None = None,
+        body: bytes | None = None,
+        auth: bool = True,
+    ) -> tuple[int, dict[str, str], bytes]:
         """`auth=False` (X3) sends none of the kind's auth headers: for a pre-authenticated URL on
         another host. Such a URL is a bearer secret and is never logged, stored or put in an error
         (an `EgressError` is a reason word; nothing here formats `url`)."""
@@ -170,15 +190,24 @@ class _Http:
             raise Stop("budget")
         run.requests += 1
         try:
-            status, h, raw = self.fetch(url, hosts=self.hosts, method=method,
-                                        headers={**(headers or {}), **(self.auth if auth else {})},
-                                        body=body, max_bytes=ANSWER_MAX,
-                                        zero_egress=self.zero_egress, private=self.private)
+            status, h, raw = self.fetch(
+                url,
+                hosts=self.hosts,
+                method=method,
+                headers={**(headers or {}), **(self.auth if auth else {})},
+                body=body,
+                max_bytes=ANSWER_MAX,
+                zero_egress=self.zero_egress,
+                private=self.private,
+            )
         except net.EgressError as e:
             raise Transient(str(e.args[0]).lower() if e.args else "network") from None
         left = h.get("x-ratelimit-remaining")
-        if status == 429 or (status == 403 and ("retry-after" in h or left == "0")) \
-                or self._limited(status, raw):  # X2: a limit said in the body
+        if (
+            status == 429
+            or (status == 403 and ("retry-after" in h or left == "0"))
+            or self._limited(status, raw)
+        ):  # X2: a limit said in the body
             raise RateLimited(self._until(h, now))
         if left == "0" and status < 300:  # a good answer, but the next one would be refused
             self.limit_until = self._until(h, now)
@@ -206,10 +235,10 @@ class _Http:
     def _until(h: dict, now: datetime) -> datetime:
         try:
             t = now + timedelta(seconds=int(h["retry-after"]))
-        except (KeyError, ValueError, OverflowError):
+        except KeyError, ValueError, OverflowError:
             try:
                 t = datetime.fromtimestamp(int(h["x-ratelimit-reset"]), UTC)
-            except (KeyError, ValueError, OverflowError, OSError):
+            except KeyError, ValueError, OverflowError, OSError:
                 t = now + PAUSE_DEFAULT
         return min(max(t, now + timedelta(seconds=1)), now + PAUSE_CAP)
 
@@ -224,6 +253,7 @@ def _auth(c, secret: bytes, http: _Http) -> dict[str, str]:
 
 
 # ---- state kept in the store: pass times, the pause, the backoff ---------------------------------
+
 
 def _at(st: ConnStore, key: str) -> datetime | None:
     try:
@@ -254,33 +284,48 @@ def _sooner(t: datetime, other: datetime | None) -> datetime:
 
 def _plan(st: ConnStore, s: conn.Settings, now: datetime, forced: set[str]):
     """What is due now, and when the next thing is. A pass that crashed is forced due."""
+
     def when(key, every, kind):
         last = None if kind in forced else _at(st, key)
         return (last + every) if last else EPOCH
 
     live = [x for x in st.scopes() if x["state"] != "gone"]
-    times = {"changes": when("pass:changes", s.changes_every, "changes"),
-             "scopes": when("pass:scopes", s.acl_every, "acl"),
-             "identities": when("pass:identities", s.identities_every, "identities")}
+    times = {
+        "changes": when("pass:changes", s.changes_every, "changes"),
+        "scopes": when("pass:scopes", s.acl_every, "acl"),
+        "identities": when("pass:identities", s.identities_every, "identities"),
+    }
     if st.get_cursor("members:on") == "1":  # a kind with a `members` hook: its retry is due too
         times["members"] = when("members:verified_at", s.acl_every, "members")
-    acl = {x["ext"]: (datetime.fromisoformat(x["verified_at"]) + s.acl_every
-                      if x["verified_at"] else EPOCH) for x in live}
+    acl = {
+        x["ext"]: (
+            datetime.fromisoformat(x["verified_at"]) + s.acl_every if x["verified_at"] else EPOCH
+        )
+        for x in live
+    }
     rec = {x["ext"]: when(f"rec:{x['ext']}", s.reconcile_every, "") for x in live}
     every = [*times.values(), *acl.values(), *rec.values()]
-    due = {"changes": times["changes"] <= now, "scopes": times["scopes"] <= now,
-           "identities": times["identities"] <= now,
-           "members": "members" in times and times["members"] <= now,
-           "acl": sorted((e for e, t in acl.items() if t <= now), key=lambda e: (
-               acl[e], e)),
-           "reconcile": sorted((e for e, t in rec.items() if t <= now), key=lambda e: (
-               rec[e], e))}
-    due["any"] = bool(due["changes"] or due["scopes"] or due["identities"] or due["acl"]
-                      or due["reconcile"] or due["members"])
+    due = {
+        "changes": times["changes"] <= now,
+        "scopes": times["scopes"] <= now,
+        "identities": times["identities"] <= now,
+        "members": "members" in times and times["members"] <= now,
+        "acl": sorted((e for e, t in acl.items() if t <= now), key=lambda e: (acl[e], e)),
+        "reconcile": sorted((e for e, t in rec.items() if t <= now), key=lambda e: (rec[e], e)),
+    }
+    due["any"] = bool(
+        due["changes"]
+        or due["scopes"]
+        or due["identities"]
+        or due["acl"]
+        or due["reconcile"]
+        or due["members"]
+    )
     return due, min((t for t in every if t > now), default=now + timedelta(minutes=5))
 
 
 # ---- the passes ----------------------------------------------------------------------------------
+
 
 def _pass(run: _Run, kind: str, fn: Callable[[int], None]) -> None:
     """One pass in one run row. An error ends the row as failed; a crash (not an Exception) leaves
@@ -310,8 +355,9 @@ def _scope_failed(run: _Run, scope: str, e: BaseException) -> None:
 def _scopes_pass(run: _Run, c, r: int) -> None:
     """A COMPLETE listing: the connector raises on any failure, so nothing is written for a part."""
     st = run.st
-    names = [e for e, _public in c.scopes(run.http)
-             if isinstance(e, str) and conn.KEY_RE.fullmatch(e)]
+    names = [
+        e for e, _public in c.scopes(run.http) if isinstance(e, str) and conn.KEY_RE.fullmatch(e)
+    ]
     before = st.item_count()
     new, gone = st.reconcile_scopes(names)
     with st.batch():  # a new scope starts its 24 h reconcile clock now: its first sync was whole
@@ -331,11 +377,13 @@ def _members_pass(run: _Run, c, r: int) -> None:
     t0 = run.clock()  # the answer is at least this old: the stamp must not claim better
     try:
         got = list(islice(c.members(run.http), MEMBERS_MAX + 1))
-        if not all(isinstance(p, (tuple, list)) and len(p) == 2
-                   and all(isinstance(x, str) for x in p) for p in got):
+        if not all(
+            isinstance(p, (tuple, list)) and len(p) == 2 and all(isinstance(x, str) for x in p)
+            for p in got
+        ):
             raise TypeError  # exact pairs of strings: no `None` or `5` becoming an ext
         pairs = {(conn.principal(run.cid, "g", g), conn.principal(run.cid, "u", u)) for g, u in got}
-    except (ValueError, TypeError):  # not a pair of valid exts: the closure is unusable
+    except ValueError, TypeError:  # not a pair of valid exts: the closure is unusable
         raise SyncError("bad_members") from None
     if len(got) > MEMBERS_MAX:
         raise SyncError("too_many_members")
@@ -348,8 +396,11 @@ def _mapped(tst: Store, cid: str) -> frozenset[str]:
     """Y2: the upstream ids this connector maps to an active Keepfold user. Never a pending `login:`
     row, and never a name: only ids the identity map already holds."""
     rows = [r for r in tst.conn_ids_list(cid=cid) if conn.EXT_RE.fullmatch(r["ext"])]
-    active = {u for u in {r["user_id"] for r in rows}
-              if (tst.users_get(u) or {}).get("status") == "active"}
+    active = {
+        u
+        for u in {r["user_id"] for r in rows}
+        if (tst.users_get(u) or {}).get("status") == "active"
+    }
     return frozenset(r["ext"] for r in rows if r["user_id"] in active)
 
 
@@ -375,13 +426,13 @@ def _acl_pass(run: _Run, c, r: int) -> None:
                     raise ValueError("scope")
                 # a public scope is `*` (D6 rule 6: only the connector's own flag writes it)
                 st.set_acl(scope, {*a.readers, *(["*"] if a.public else [])}, a.public, a.etag)
-            except (ValueError, TypeError, AttributeError):  # a bad reader: nothing was written
+            except ValueError, TypeError, AttributeError:  # a bad reader: nothing was written
                 _scope_failed(run, scope, SyncError("bad_acl"))
                 continue
             run.n["acls"] += 1
         except NotFound:
             _gone(run, scope)
-        except (Stop, RateLimited):  # the turn ends; the resume cursor picks up next turn
+        except Stop, RateLimited:  # the turn ends; the resume cursor picks up next turn
             raise
         except Exception as e:  # rule 4 for a Denied, a Transient or a bug in this scope's
             _scope_failed(run, scope, e)  # acl(): its last good ACL stands, the others still run
@@ -468,8 +519,11 @@ def _reconcile_pass(run: _Run, c, r: int, scopes: list[str]) -> None:
     for scope in (x for x in scopes if x in live):
         run.check()
         try:
-            listed = {k for k in c.keys(run.http, scope) if isinstance(k, str)
-                      and conn.KEY_RE.fullmatch(k)}  # complete, or it raised
+            listed = {
+                k
+                for k in c.keys(run.http, scope)
+                if isinstance(k, str) and conn.KEY_RE.fullmatch(k)
+            }  # complete, or it raised
             stored = st.keys_in(scope)
             puts = []
             for k in sorted(listed - stored)[:HEAL]:  # listed upstream, never stored: fetch them
@@ -480,7 +534,7 @@ def _reconcile_pass(run: _Run, c, r: int, scopes: list[str]) -> None:
         except NotFound:
             _gone(run, scope)
             continue
-        except (Stop, RateLimited):
+        except Stop, RateLimited:
             raise
         except Exception as e:  # as in the ACL pass: this scope fails (no stamp, so it is retried),
             _scope_failed(run, scope, e)  # the others still reconcile
@@ -495,20 +549,34 @@ def _reconcile_pass(run: _Run, c, r: int, scopes: list[str]) -> None:
 
 def _identities_pass(run: _Run, c, tst: Store, r: int, verified: bool) -> None:
     # L4: a kind whose upstream does not vouch for emails maps them only for a team domain
-    got = conn_ids.apply_identities(run.root, tst, run.cid, c.identities(run.http),
-                                    email_domains=None if verified else run.team_domains)
+    got = conn_ids.apply_identities(
+        run.root,
+        tst,
+        run.cid,
+        c.identities(run.http),
+        email_domains=None if verified else run.team_domains,
+    )
     run.n["ids"] += got["added"] + got["changed"]
     run.st.set_cursor("pass:identities", stamp(run.clock()), r)
 
 
 # ---- one connector's turn ------------------------------------------------------------------------
 
-def sync_connector(root, tst: Store, row: dict, *, zero_egress: bool = True,
-                   clock: Callable[[], datetime] = _utcnow,
-                   rng: Callable[[], float] = random.random,
-                   mono: Callable[[], float] = time.monotonic, fetch=None, private=None,
-                   turn_seconds: float = TURN_SECONDS,
-                   team_domains: frozenset[str] = frozenset()) -> dict | None:
+
+def sync_connector(
+    root,
+    tst: Store,
+    row: dict,
+    *,
+    zero_egress: bool = True,
+    clock: Callable[[], datetime] = _utcnow,
+    rng: Callable[[], float] = random.random,
+    mono: Callable[[], float] = time.monotonic,
+    fetch=None,
+    private=None,
+    turn_seconds: float = TURN_SECONDS,
+    team_domains: frozenset[str] = frozenset(),
+) -> dict | None:
     """Run the passes of one connector that are due. A summary dict (counts and one reason word),
     or None when nothing was due, the connector is paused or backing off, or it cannot run (an
     unknown kind, no credential): it then syncs nothing, so its scopes age and hide.
@@ -522,14 +590,29 @@ def sync_connector(root, tst: Store, row: dict, *, zero_egress: bool = True,
     s = conn.settings(row["config"])
     st = ConnStore.writer(root, cid, row["kind"], clock)
     try:
-        return _turn(root, tst, row, st, k, s, zero_egress, clock, rng, mono, fetch, private,
-                     turn_seconds, team_domains)
+        return _turn(
+            root,
+            tst,
+            row,
+            st,
+            k,
+            s,
+            zero_egress,
+            clock,
+            rng,
+            mono,
+            fetch,
+            private,
+            turn_seconds,
+            team_domains,
+        )
     finally:
         st.close()
 
 
-def _turn(root, tst, row, st, kind, s, zero_egress, clock, rng, mono, fetch, private, turn_s,
-          team_domains):
+def _turn(
+    root, tst, row, st, kind, s, zero_egress, clock, rng, mono, fetch, private, turn_s, team_domains
+):
     cid, now = row["id"], clock()
     exp = _expire(st, s, now)  # first: a pause, backoff or missing credential never stretches it
     held = _at(st, "sync:next_at")
@@ -578,8 +661,9 @@ def _turn(root, tst, row, st, kind, s, zero_egress, clock, rng, mono, fetch, pri
         if due["changes"]:
             _pass(run, "changes", lambda r: _changes_pass(run, c, r))
         if due["identities"]:
-            _pass(run, "identities", lambda r: _identities_pass(
-                    run, c, tst, r, kind.email_verified))
+            _pass(
+                run, "identities", lambda r: _identities_pass(run, c, tst, r, kind.email_verified)
+            )
         if due["reconcile"]:
             _pass(run, "reconcile", lambda r: _reconcile_pass(run, c, r, due["reconcile"]))
         if member_err:  # after the other passes: it backs the connector off, it does not block them
@@ -609,8 +693,7 @@ def _drop_forgotten(run: _Run, tst: Store) -> None:
         try:
             run.st.compact()  # as the forget itself does: no old page of it stays in the file
         except sqlite3.Error as e:
-            log.warning("connector %s compact after a forget failed: %s", run.cid,
-                        type(e).__name__)
+            log.warning("connector %s compact after a forget failed: %s", run.cid, type(e).__name__)
 
 
 def _finish(root, row, st, s, run, word, failed, pause, clock, rng) -> dict:
@@ -622,8 +705,11 @@ def _finish(root, row, st, s, run, word, failed, pause, clock, rng) -> dict:
         fails += 1
     elif not word:
         fails = 0
-    state = {"sync:fails": str(fails), "sync:next_at": stamp(pause) if pause else "",
-             "sync:err": word}
+    state = {
+        "sync:fails": str(fails),
+        "sync:next_at": stamp(pause) if pause else "",
+        "sync:err": word,
+    }
     before_word = st.get_cursor("sync:err") or ""
     fails_now = ",".join(f"{w}:{k}" for w, k in sorted(run.failed.items()))
     new_fails = run.checked and (st.get_cursor("scopes:failed") or "") != fails_now
@@ -640,17 +726,39 @@ def _finish(root, row, st, s, run, word, failed, pause, clock, rng) -> dict:
         _WAKE.pop((str(root), cid), None)
     c = st.counts(s.stale_after)
     n = run.n
-    out = {**n, "scopes_failed": sum(run.failed.values()), "requests": run.requests,
-           "error": word or "none",
-           "scopes_ok": c["ok"], "scopes_stale": c["stale"], "scopes_unknown": c["unknown"],
-           "scopes_gone_now": c["gone"], "items": c["items"]}
-    if any(n[k] for k in ("added", "updated", "deleted", "scopes_new", "scopes_gone", "acls",
-                             "ids")) \
-            or word != before_word or new_fails:
-        meta = {"connector": cid, "added": n["added"], "updated": n["updated"],
-                "deleted": n["deleted"], "acls": n["acls"], "ids": n["ids"], "scopes_ok": c["ok"],
-                "scopes_stale": c["stale"], "scopes_gone": c["gone"], "items": c["items"],
-                "requests": run.requests, "error": word or "none"}
+    out = {
+        **n,
+        "scopes_failed": sum(run.failed.values()),
+        "requests": run.requests,
+        "error": word or "none",
+        "scopes_ok": c["ok"],
+        "scopes_stale": c["stale"],
+        "scopes_unknown": c["unknown"],
+        "scopes_gone_now": c["gone"],
+        "items": c["items"],
+    }
+    if (
+        any(
+            n[k]
+            for k in ("added", "updated", "deleted", "scopes_new", "scopes_gone", "acls", "ids")
+        )
+        or word != before_word
+        or new_fails
+    ):
+        meta = {
+            "connector": cid,
+            "added": n["added"],
+            "updated": n["updated"],
+            "deleted": n["deleted"],
+            "acls": n["acls"],
+            "ids": n["ids"],
+            "scopes_ok": c["ok"],
+            "scopes_stale": c["stale"],
+            "scopes_gone": c["gone"],
+            "items": c["items"],
+            "requests": run.requests,
+            "error": word or "none",
+        }
         top = sorted(run.failed.items(), key=lambda x: (-x[1], x[0]))
         meta.update({f"fail_{w}": k for w, k in top[:MAX_FAIL_WORDS]})
         if len(top) > MAX_FAIL_WORDS:
@@ -675,8 +783,9 @@ def egress_exceptions(cfg, rows: list[dict]) -> tuple[list[tuple[str, str]], lis
     return out, [c for c in cfg.zero_egress_except_connectors if c not in by]
 
 
-def sync_all(root, *, zero_egress: bool = True, zero_egress_except: tuple[str, ...] = (),
-             **kw) -> dict[str, dict]:
+def sync_all(
+    root, *, zero_egress: bool = True, zero_egress_except: tuple[str, ...] = (), **kw
+) -> dict[str, dict]:
     """One tick: every enabled connector once. One that fails never stops the next. A space with a
     reserved id (`conn`, `conn-…`, made before they were reserved) keeps them all off; doctor
     names it. A connector in `zero_egress_except` may reach its own public host under zero egress
@@ -690,8 +799,13 @@ def sync_all(root, *, zero_egress: bool = True, zero_egress_except: tuple[str, .
         if not row["enabled"]:
             continue
         try:
-            r = sync_connector(root, tst, row, zero_egress=zero_egress
-                               and row["id"] not in zero_egress_except, **kw)
+            r = sync_connector(
+                root,
+                tst,
+                row,
+                zero_egress=zero_egress and row["id"] not in zero_egress_except,
+                **kw,
+            )
         except Exception as e:  # the type only: its text can quote an upstream answer
             log.error("connector %s sync failed: %s", row["id"], type(e).__name__)
             continue
@@ -703,12 +817,21 @@ def sync_all(root, *, zero_egress: bool = True, zero_egress_except: tuple[str, .
 def job(root, cfg):
     from keepfold_business.config import ConfigError
     from keepfold_business.server import Job
+
     if cfg.zero_egress_except_connectors and (db_path(root).is_file()):
         _, unknown = egress_exceptions(cfg, Store(root).connectors_list())
         if unknown:
-            raise ConfigError("team.yaml: zero_egress_except_connectors names no connector: "
-                              + ", ".join(unknown))
-    return Job("conn.sync", lambda: sync_all(
-        root, zero_egress=cfg.zero_egress,
-        zero_egress_except=cfg.zero_egress_except_connectors,
-        team_domains=conn_ids.team_domains(cfg)), every=TICK, on_start=False)
+            raise ConfigError(
+                "team.yaml: zero_egress_except_connectors names no connector: " + ", ".join(unknown)
+            )
+    return Job(
+        "conn.sync",
+        lambda: sync_all(
+            root,
+            zero_egress=cfg.zero_egress,
+            zero_egress_except=cfg.zero_egress_except_connectors,
+            team_domains=conn_ids.team_domains(cfg),
+        ),
+        every=TICK,
+        on_start=False,
+    )

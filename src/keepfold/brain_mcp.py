@@ -58,7 +58,8 @@ class Preamble(NamedTuple):
 
 
 CONTEXT: contextvars.ContextVar[Preamble | None] = contextvars.ContextVar(
-    "keepfold_brain_client", default=None)
+    "keepfold_brain_client", default=None
+)
 
 
 def getenv(name: str, default: str | None = None) -> str | None:
@@ -79,30 +80,52 @@ def parse_preamble(req: dict) -> Preamble | None:
     """The preamble in an `mcp` op line; None when it is malformed. Only ENV_ALLOW names are
     kept from `env`, and only string values."""
     cwd, project, env = req.get("cwd"), req.get("project"), req.get("env", {})
-    pid, ver, code, role = req.get("client_pid"), req.get("version", ""), req.get("code", ""), \
-        req.get("role")
-    if not ((cwd is None or _text(cwd)) and (project is None or _text(project))
-            and isinstance(env, dict) and role in ROLES and _text(ver, 64) and _text(code, 64)
-            and (pid is None or type(pid) is int)):
+    pid, ver, code, role = (
+        req.get("client_pid"),
+        req.get("version", ""),
+        req.get("code", ""),
+        req.get("role"),
+    )
+    if not (
+        (cwd is None or _text(cwd))
+        and (project is None or _text(project))
+        and isinstance(env, dict)
+        and role in ROLES
+        and _text(ver, 64)
+        and _text(code, 64)
+        and (pid is None or type(pid) is int)
+    ):
         return None
-    return Preamble(cwd, project, {k: v for k, v in env.items() if k in ENV_ALLOW and _text(v)},
-                    role, None, pid, ver, code)
+    return Preamble(
+        cwd,
+        project,
+        {k: v for k, v in env.items() if k in ENV_ALLOW and _text(v)},
+        role,
+        None,
+        pid,
+        ver,
+        code,
+    )
 
 
 def op(vault: Path) -> OpHandler:
     """The `mcp` op for the brain of `vault`."""
+
     async def handler(conn: Conn, req: dict) -> None:
         await serve(conn, req, vault)
+
     return handler
 
 
 def _load():
     from keepfold import mcp_server  # the SDK: a second or two, once per brain
+
     return mcp_server
 
 
 def _excluded(pre: Preamble) -> str | None:
     from keepfold import taint
+
     return taint.excluded(pre.cwd, pre.project)
 
 
@@ -110,10 +133,12 @@ def _nodelay(conn: Conn) -> None:
     import socket
 
     from anyio.abc import SocketAttribute
+
     try:
         conn.stream.extra(SocketAttribute.raw_socket).setsockopt(
-            socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-    except (OSError, LookupError):
+            socket.IPPROTO_TCP, socket.TCP_NODELAY, 1
+        )
+    except OSError, LookupError:
         pass  # Nagle may add a few ms a line: nothing breaks
 
 
@@ -138,14 +163,26 @@ async def serve(conn: Conn, req: dict, vault: Path) -> None:
     try:
         # built in a thread (the tools' module work is slow the first time) with the context
         # copied in, so the core's own threads (core._ctx) carry the preamble too
-        server = await anyio.to_thread.run_sync(lambda: mcp_server.build_server(
-            mcp_server.Vault(vault), pre.role, excluded, private=False, call_lock=CALL_LOCK))
-        await conn.send({"ok": True, "v": proto.V, "app": version("keepfold"),
-                         "code": brain_host.code_id(), "pid": os.getpid(), "excluded": excluded})
+        server = await anyio.to_thread.run_sync(
+            lambda: mcp_server.build_server(
+                mcp_server.Vault(vault), pre.role, excluded, private=False, call_lock=CALL_LOCK
+            )
+        )
+        await conn.send(
+            {
+                "ok": True,
+                "v": proto.V,
+                "app": version("keepfold"),
+                "code": brain_host.code_id(),
+                "pid": os.getpid(),
+                "excluded": excluded,
+            }
+        )
         if not excluded:  # the index build (a scan when none is fresh) runs while the client's
             server.keepfold.start_index()  # `initialize` is on its way: it is not left to wait
         if not excluded and pre.role == "owner":  # R17b, as serve() does at start
             from keepfold import forget
+
             forget.sweep_synced(mcp_server.Vault(vault), wait=False)
         try:
             await _pump(conn, server)
@@ -164,8 +201,13 @@ async def _pump(conn: Conn, server) -> None:
     from keepfold import mcp_adapter as sdk
 
     (read_send, read_recv), (write_send, write_recv) = sdk.line_streams()
-    ended = (anyio.EndOfStream, anyio.IncompleteRead, anyio.BrokenResourceError,
-             anyio.ClosedResourceError, OSError)
+    ended = (
+        anyio.EndOfStream,
+        anyio.IncompleteRead,
+        anyio.BrokenResourceError,
+        anyio.ClosedResourceError,
+        OSError,
+    )
 
     async def reader() -> None:
         try:

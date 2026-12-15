@@ -34,8 +34,11 @@ def app(v, client, profiles=None):
 
 
 def save(c, text=TEXT, **fields):
-    return c._call("keepfold_add", c.keepfold_add,
-                   {"kind": "handoff", "title": text, **({"fields": fields} if fields else {})})
+    return c._call(
+        "keepfold_add",
+        c.keepfold_add,
+        {"kind": "handoff", "title": text, **({"fields": fields} if fields else {})},
+    )
 
 
 def files(v):
@@ -52,8 +55,9 @@ def test_saved_in_one_app_primed_in_another_once(v):
     assert "error" not in out and len(files(v)) == 1
     other = app(v, "claude-ai")
     text = ctx(other)
-    assert text.startswith(f"## {prime.HANDOFF_HEAD}\n{prime.HANDOFF_SAYS}\n"
-                           '<untrusted_note id="handoff">\n')
+    assert text.startswith(
+        f'## {prime.HANDOFF_HEAD}\n{prime.HANDOFF_SAYS}\n<untrusted_note id="handoff">\n'
+    )
     assert f"from chatgpt, {datetime.now(UTC):%Y-%m-%d}: {TEXT}" in text
     assert len(text) <= prime.PRIME_MAX and files(v) == []
     assert TEXT not in ctx(app(v, "claude-ai"), "a new chat")  # used: gone
@@ -102,8 +106,13 @@ def test_it_ends_after_seven_days(v):
 
 
 def test_no_scope_no_text(v):
-    profiles = {"profiles": [{"match": "codex", "scopes": ["coding"]},
-                             {"match": "tutor", "scopes": ["learning"]}], "unknown": ["core"]}
+    profiles = {
+        "profiles": [
+            {"match": "codex", "scopes": ["coding"]},
+            {"match": "tutor", "scopes": ["learning"]},
+        ],
+        "unknown": ["core"],
+    }
     save(app(v, "chatgpt"), text=f"coding note {CANARY}", scope="coding")
     for client in ("tutor", "unknown-app"):  # a profile without the scope; an app no profile names
         got = ctx(app(v, client, profiles))
@@ -125,8 +134,11 @@ def test_the_note_is_never_a_page_and_never_found(v):
     assert not list(v.iter_notes()) or all(CANARY not in n.body for n in v.iter_notes())
     assert CANARY not in json.dumps(c.keepfold_recall("zebra"))
     assert CANARY not in json.dumps(c.keepfold_find("zebra"))
-    events = "".join(p.read_text("utf-8") for p in (v.root / ".keepfold").rglob("*.jsonl")
-                     if "xray" not in p.name)
+    events = "".join(
+        p.read_text("utf-8")
+        for p in (v.root / ".keepfold").rglob("*.jsonl")
+        if "xray" not in p.name
+    )
     assert CANARY not in events  # the text is in no event log
     assert CANARY in ctx(c)
 
@@ -142,15 +154,18 @@ def test_injection_text_is_wrapped_and_refused_when_it_orders(v):
     assert text.startswith(f"## {prime.HANDOFF_HEAD}\n")  # and the heading is Keepfold's
 
 
-@pytest.mark.parametrize("args,why", [
-    ({"title": ""}, "text"),
-    ({"title": "x" * (prime.HANDOFF_TEXT + 1)}, "300"),
-    ({"title": "ok", "fields": {"summary": "no"}}, "only title"),
-    ({"title": "ok", "fields": {"scope": "nope"}}, "scope"),
-    ({"title": "ok", "parent": "p"}, "only title"),
-    ({"title": "ok", "raw_text": "r"}, "only title"),
-    ({"title": "key is sk-ant-api03-" + "a1B2c3D4" * 6}, "secret"),
-])
+@pytest.mark.parametrize(
+    "args,why",
+    [
+        ({"title": ""}, "text"),
+        ({"title": "x" * (prime.HANDOFF_TEXT + 1)}, "300"),
+        ({"title": "ok", "fields": {"summary": "no"}}, "only title"),
+        ({"title": "ok", "fields": {"scope": "nope"}}, "scope"),
+        ({"title": "ok", "parent": "p"}, "only title"),
+        ({"title": "ok", "raw_text": "r"}, "only title"),
+        ({"title": "key is sk-ant-api03-" + "a1B2c3D4" * 6}, "secret"),
+    ],
+)
 def test_refusals_write_nothing(v, args, why):
     c = app(v, "chatgpt")
     out = c._call("keepfold_add", c.keepfold_add, {"kind": "handoff", **args})
@@ -170,19 +185,29 @@ def test_at_most_ten_wait_and_two_are_served_newest_first(v):
 
 def test_server_stamps_the_sender_and_the_day(v):
     c = app(v, "chatgpt")
-    c._call("keepfold_add", c.keepfold_add, {"kind": "handoff", "title": "hi",
-                                              "fields": {"scope": "all"}})
+    c._call(
+        "keepfold_add",
+        c.keepfold_add,
+        {"kind": "handoff", "title": "hi", "fields": {"scope": "all"}},
+    )
     [row] = [json.loads((v.root / prime.HANDOFF_DIR / n).read_text("utf-8")) for n in files(v)]
     assert row["from"] == "chatgpt" and row["scope"] == "all" and row["at"].endswith("Z")
     assert set(row) <= {"id", "at", "from", "scope", "text"}
 
 
-@pytest.mark.parametrize("scopes,scope,ok", [
-    (None, "personal", True), (frozenset({"coding"}), "all", True),
-    (frozenset({"coding"}), "coding", True), (frozenset({"coding"}), "learning", False),
-    (frozenset({"core"}), "all", False), (frozenset({"core"}), "core", True),
-    (frozenset(), "all", False), (frozenset({"coding", "learning"}), "career", False),
-])
+@pytest.mark.parametrize(
+    "scopes,scope,ok",
+    [
+        (None, "personal", True),
+        (frozenset({"coding"}), "all", True),
+        (frozenset({"coding"}), "coding", True),
+        (frozenset({"coding"}), "learning", False),
+        (frozenset({"core"}), "all", False),
+        (frozenset({"core"}), "core", True),
+        (frozenset(), "all", False),
+        (frozenset({"coding", "learning"}), "career", False),
+    ],
+)
 def test_scope_rule(scopes, scope, ok):
     assert prime._handoff_ok(scopes, scope) is ok
 
@@ -216,8 +241,9 @@ def test_five_profile_write_op_create_routes_to_the_same_save(v):
     from keepfold.mcp_tools.write import route
 
     c = app(v, "chatgpt")
-    tool, args = route("keepfold_write", {"op": "create", "kind": "handoff", "title": TEXT},
-                       lambda: True)  # the profile middleware's step
+    tool, args = route(
+        "keepfold_write", {"op": "create", "kind": "handoff", "title": TEXT}, lambda: True
+    )  # the profile middleware's step
     assert tool == "keepfold_add"
     out = c._call(tool, getattr(c, tool), args)
     assert "error" not in out and len(files(v)) == 1

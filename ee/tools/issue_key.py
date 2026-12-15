@@ -30,15 +30,19 @@ def keygen(out: Path, kid: str) -> str:
     if out == REPO or REPO in out.parents:
         raise SystemExit(f"Refusing: {out} is inside the repo; give a path outside {REPO}.")
     priv = Ed25519PrivateKey.generate()
-    pem = priv.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                             serialization.NoEncryption())
+    pem = priv.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
     fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)  # never overwrites a key
     with os.fdopen(fd, "wb") as f:
         f.write(pem)
     if sys.platform == "win32":  # mode bits mean nothing there: drop inherited access instead
         user = os.environ.get("USERNAME", "")
-        r = subprocess.run(["icacls", str(out), "/inheritance:r", "/grant:r", f"{user}:F"],
-                           capture_output=True, check=False)
+        r = subprocess.run(
+            ["icacls", str(out), "/inheritance:r", "/grant:r", f"{user}:F"],
+            capture_output=True,
+            check=False,
+        )
         if r.returncode:
             print(f"warning: could not restrict {out}; do it by hand.", file=sys.stderr)
     pub = priv.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
@@ -50,8 +54,19 @@ def issue(key_file: Path, firm: str, team: str, seats: int, expires: str, kid: s
     if not isinstance(priv, Ed25519PrivateKey):
         raise SystemExit("That file is not an Ed25519 private key.")
     today = date.today().isoformat()
-    return lic.sign({"v": 1, "kid": kid, "firm": firm, "team": team, "seats": seats,
-                     "issued": today, "expires": expires, "plan": "business"}, priv)
+    return lic.sign(
+        {
+            "v": 1,
+            "kid": kid,
+            "firm": firm,
+            "team": team,
+            "seats": seats,
+            "issued": today,
+            "expires": expires,
+            "plan": "business",
+        },
+        priv,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

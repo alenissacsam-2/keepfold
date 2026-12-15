@@ -31,8 +31,13 @@ def put(db, pages: dict, rng=None):
     """Save {id: chunk count} (random unit rows, starts 0, 10, 20...) into the store at `db`."""
     rng = rng or np.random.default_rng(1)
     with closing(vecstore.connect(db)) as con:
-        vecstore.put(con, {i: (f'["{i}.md", 1, 1]', True, np.arange(n, dtype=np.int32) * 10,
-                               unit(rng, n)) for i, n in pages.items()})
+        vecstore.put(
+            con,
+            {
+                i: (f'["{i}.md", 1, 1]', True, np.arange(n, dtype=np.int32) * 10, unit(rng, n))
+                for i, n in pages.items()
+            },
+        )
 
 
 def cache_of(db):
@@ -66,13 +71,16 @@ def test_matrix_matches_stack(db, monkeypatch):
     assert len(got[3]) == len(old[3]) and got[3].shape == old[3].shape
     assert np.allclose(got[3] @ q, old[3] @ q, atol=1e-6, rtol=0)
     a, b = best_of(got, q), best_of(old, q)
-    assert a.keys() == b.keys() and all(abs(a[i][0] - b[i][0]) < 1e-6 and a[i][1] == b[i][1]
-                                        for i in a)
+    assert a.keys() == b.keys() and all(
+        abs(a[i][0] - b[i][0]) < 1e-6 and a[i][1] == b[i][1] for i in a
+    )
     assert np.array_equal(np.asarray(got[3]), old[3])  # float32 held, widened from the float16 rows
     want = sorted(b, key=lambda i: (-b[i][0], i))[:10]
     assert [i for i, _, _ in mx.score(q, 10)] == want
     assert [i for i, _, _ in mx.score(q, 10, alive=lambda i: i != want[0])] == [
-        *want[1:], sorted(set(b) - set(want), key=lambda i: (-b[i][0], i))[0]]
+        *want[1:],
+        sorted(set(b) - set(want), key=lambda i: (-b[i][0], i))[0],
+    ]
     assert mx.ids_for(0) == ("p00", 0) and mx.ids_for(2) == ("p01", 1)
     for k in cache:  # each entry is a view of the mapping now
         assert cache[k][3].dtype == np.float32 and not cache[k][3].flags.owndata
@@ -81,8 +89,9 @@ def test_matrix_matches_stack(db, monkeypatch):
 def test_equal_scores_rank_by_page_id(db):
     with closing(vecstore.connect(db)) as con:
         v = unit(np.random.default_rng(2), 1)
-        vecstore.put(con, {i: ('["a", 1, 1]', True, np.zeros(1, np.int32), v)
-                           for i in ("b", "c", "a")})
+        vecstore.put(
+            con, {i: ('["a", 1, 1]', True, np.zeros(1, np.int32), v) for i in ("b", "c", "a")}
+        )
     mx = vecmap.Matrix.open(db, DIM)
     mx.sync()
     got = mx.score(v[0].astype(np.float32), 3)
@@ -139,8 +148,9 @@ def test_a_changed_dim_builds_the_file_again(db):
     with closing(vecstore.connect(db)) as con:
         vecstore.delete(con, ["a"])
     with closing(vecstore.connect(db)) as con:
-        vecstore.put(con, {"a": ('["a", 1, 1]', True, np.zeros(3, np.int32),
-                                 np.ones((3, 5), np.float16))})
+        vecstore.put(
+            con, {"a": ('["a", 1, 1]', True, np.zeros(3, np.int32), np.ones((3, 5), np.float16))}
+        )
     mx = vecmap.Matrix.open(db, 5)
     mx.sync()
     assert (mx.rows, mx.dim) == (3, 5)
@@ -182,8 +192,13 @@ def test_zero_visible_to_other_mapping(db):
     put(db, {"a": 3, "b": 3})
     mx = vecmap.Matrix.open(db, DIM)
     mx.sync()
-    p = subprocess.Popen([sys.executable, "-c", CHILD, str(db)], stdin=subprocess.PIPE,
-                         stdout=subprocess.PIPE, text=True, creationflags=_proc.NO_WINDOW)
+    p = subprocess.Popen(
+        [sys.executable, "-c", CHILD, str(db)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+        creationflags=_proc.NO_WINDOW,
+    )
     try:
         assert p.stdout.readline().strip() == "mapped"
         assert mx.zero(["a"]) == 3  # the child has the file mapped
@@ -298,9 +313,15 @@ def test_blocks_of_any_size_give_one_answer(monkeypatch):
 
 
 @settings(max_examples=60, deadline=None)
-@given(rows=hnp.arrays(np.float16, st.tuples(st.integers(1, 40), st.integers(1, 12)),
-                       elements=st.floats(-1, 1, width=16)),
-       block=st.integers(1, 50), seed=st.integers(0, 2**32 - 1))
+@given(
+    rows=hnp.arrays(
+        np.float16,
+        st.tuples(st.integers(1, 40), st.integers(1, 12)),
+        elements=st.floats(-1, 1, width=16),
+    ),
+    block=st.integers(1, 50),
+    seed=st.integers(0, 2**32 - 1),
+)
 def test_f32_scores_equal_the_f16_scan(rows, block, seed):
     """The scan over the widened rows is the one the float16 file gave: `astype(f32) @ q`."""
     q = np.random.default_rng(seed).normal(size=rows.shape[1]).astype(np.float32)
@@ -337,8 +358,10 @@ def test_an_old_float16_file_is_swept_and_the_store_built_again(db):
     # the layout before R58 T1: mat said mgen 1, and its file was vectors-1.f16
     (d / "vectors-1.f32").replace(d / "vectors-1.f16")
     (d / "vectors-0.f16").write_bytes(b"\0" * 8)  # and an older generation
-    assert [f.name for f in vecmap.Matrix(db, DIM).leftovers()] == ["vectors-0.f16",
-                                                                      "vectors-1.f16"]
+    assert [f.name for f in vecmap.Matrix(db, DIM).leftovers()] == [
+        "vectors-0.f16",
+        "vectors-1.f16",
+    ]
     mx = vecmap.Matrix.open(db, DIM)  # the open sweeps them
     assert not list(d.glob("*.f16"))
     assert mx.sync()  # nothing to read: built whole from vectors.db, a new generation
@@ -434,12 +457,15 @@ def test_a_pass_with_nothing_missing_is_not_walked_again(tmp_path, monkeypatch):
 
 
 def test_a_save_writes_its_rows_in_id_order_so_the_file_does_not_follow_the_hash_seed(
-        tmp_path, monkeypatch):
+    tmp_path, monkeypatch
+):
     """`changed` is a set: its order changes with PYTHONHASHSEED, and the file's row order (and
     so the last float32 bit of a BLAS cosine, which depends on a row's place) followed it."""
     ids = [f"page-{k:03d}" for k in range(40)]
-    cache = {i: ('["x.md", 1, 1]', True, np.zeros(1, np.int32), unit(np.random.default_rng(1), 1))
-             for i in ids}
+    cache = {
+        i: ('["x.md", 1, 1]', True, np.zeros(1, np.int32), unit(np.random.default_rng(1), 1))
+        for i in ids
+    }
     seen = []
     monkeypatch.setattr(vecstore, "put", lambda con, items: seen.append(list(items)))
     semantic._save(None, cache, set(ids), [])

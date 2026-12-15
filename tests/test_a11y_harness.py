@@ -20,8 +20,13 @@ GOOD = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ok</
 def test_the_vendored_axe_is_the_pinned_file():
     version = (AXE.parent / "VERSION").read_text(encoding="utf-8")
     assert re.search(r"^axe-core 4\.14\.1$", version, re.M)
-    assert "sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ==" in version
-    assert hashlib.sha512(AXE.read_bytes()).hexdigest() == re.search(r"sha512-hex (\w+)", version)[1]
+    assert (
+        "sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ=="
+        in version
+    )
+    assert (
+        hashlib.sha512(AXE.read_bytes()).hexdigest() == re.search(r"sha512-hex (\w+)", version)[1]
+    )
     assert "Mozilla Public License" in (AXE.parent / "LICENSE").read_text(encoding="utf-8")
 
 
@@ -44,5 +49,12 @@ def test_the_harness_passes_a_clean_page(tmp_path):
     f.write_text(GOOD, encoding="utf-8")
     report = check_a11y(f.as_uri(), tmp_path)
     assert report["problems"] == [], report["problems"]
-    assert set(report["passes"]) == {"default", "forced-colors", "prefers-contrast", "dark",
-                                     "reflow-320", "zoom-200", "text-spacing"}
+    assert set(report["passes"]) == {
+        "default",
+        "forced-colors",
+        "prefers-contrast",
+        "dark",
+        "reflow-320",
+        "zoom-200",
+        "text-spacing",
+    }

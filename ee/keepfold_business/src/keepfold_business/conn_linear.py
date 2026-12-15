@@ -80,6 +80,7 @@ def _now(http) -> datetime:
 
 # ---- config --------------------------------------------------------------------------------------
 
+
 def check(rest: dict) -> dict:
     """No own keys: one workspace per credential, one host."""
     if rest:
@@ -92,6 +93,7 @@ def make(cfg: dict) -> Linear:
 
 
 # ---- small parsers -------------------------------------------------------------------------------
+
 
 def _json(raw: bytes):
     try:
@@ -123,9 +125,14 @@ def limited(status: int, body: bytes) -> bool:
 
 def _missing(errors) -> bool:
     """Every error says the entity is not there (a deleted issue): the one error text we read."""
-    return (isinstance(errors, list) and bool(errors) and all(
-        isinstance(e, dict) and _str(e.get("message")).startswith("Entity not found")
-        for e in errors))
+    return (
+        isinstance(errors, list)
+        and bool(errors)
+        and all(
+            isinstance(e, dict) and _str(e.get("message")).startswith("Entity not found")
+            for e in errors
+        )
+    )
 
 
 def _cursor(raw) -> dict:
@@ -134,9 +141,12 @@ def _cursor(raw) -> dict:
     except ValueError:
         d = {}
     d = d if isinstance(d, dict) else {}
-    return {k: _stamp(d.get(k)) if k != "a" else (d["a"] if isinstance(d.get("a"), str)
-                                                  and len(d["a"]) <= 500 else "")
-            for k in ("s", "a", "m")}
+    return {
+        k: _stamp(d.get(k))
+        if k != "a"
+        else (d["a"] if isinstance(d.get("a"), str) and len(d["a"]) <= 500 else "")
+        for k in ("s", "a", "m")
+    }
 
 
 def _gq(text: str) -> str:
@@ -144,29 +154,44 @@ def _gq(text: str) -> str:
     return text.replace("PAGE", "pageInfo{hasNextPage endCursor}").replace("PER", str(PER))
 
 
-_ISSUE = ("id title description url updatedAt archivedAt trashed team{id} "
-          "creator{id name displayName guest} "
-          "comments(last:" + str(COMMENTS) + "){nodes{body user{name displayName}}}")
-_Q_TEAMS = _gq("query Teams($after:String){teams(first:PER,after:$after){PAGE "
-               "nodes{id visibility archivedAt}}}")
-_Q_USERS = _gq("query Users($after:String){users(first:PER,after:$after){PAGE "
-               "nodes{id email active guest}}}")
-_Q_MEMBERS = _gq("query TeamMembers($id:String!,$after:String){team(id:$id){members(first:PER,"
-                 "after:$after){PAGE nodes{id active}}}}")
-_Q_KEYS = _gq("query Keys($id:ID!,$after:String){issues(first:PER,after:$after,"
-              "filter:{team:{id:{eq:$id}}}){PAGE nodes{id}}}")
+_ISSUE = (
+    "id title description url updatedAt archivedAt trashed team{id} "
+    "creator{id name displayName guest} "
+    "comments(last:" + str(COMMENTS) + "){nodes{body user{name displayName}}}"
+)
+_Q_TEAMS = _gq(
+    "query Teams($after:String){teams(first:PER,after:$after){PAGE "
+    "nodes{id visibility archivedAt}}}"
+)
+_Q_USERS = _gq(
+    "query Users($after:String){users(first:PER,after:$after){PAGE nodes{id email active guest}}}"
+)
+_Q_MEMBERS = _gq(
+    "query TeamMembers($id:String!,$after:String){team(id:$id){members(first:PER,"
+    "after:$after){PAGE nodes{id active}}}}"
+)
+_Q_KEYS = _gq(
+    "query Keys($id:ID!,$after:String){issues(first:PER,after:$after,"
+    "filter:{team:{id:{eq:$id}}}){PAGE nodes{id}}}"
+)
 _Q_ISSUE = "query Issue($id:String!){issue(id:$id){" + _ISSUE + "}}"
 
 
 def _q_issues(since: str) -> str:
     filt = ",filter:{updatedAt:{gte:$since}}" if since else ""
     head = "$since:DateTime," if since else ""
-    return _gq("query Issues(" + head + "$first:Int!,$after:String){issues(first:$first,"
-               "after:$after,includeArchived:true,orderBy:updatedAt" + filt + "){PAGE nodes{"
-               + _ISSUE + "}}}")
+    return _gq(
+        "query Issues(" + head + "$first:Int!,$after:String){issues(first:$first,"
+        "after:$after,includeArchived:true,orderBy:updatedAt"
+        + filt
+        + "){PAGE nodes{"
+        + _ISSUE
+        + "}}}"
+    )
 
 
 # ---- the connector -------------------------------------------------------------------------------
+
 
 class Linear:
     kind = "linear"
@@ -191,24 +216,44 @@ class Linear:
         try:
             cred = json.loads(secret)
             cid, sec = cred["client_id"], cred["client_secret"]
-            if not (isinstance(cid, str) and isinstance(sec, str) and cid and sec
-                    and cid.isascii() and sec.isascii() and set(cred) <= {"client_id",
-                                                                           "client_secret"}):
+            if not (
+                isinstance(cid, str)
+                and isinstance(sec, str)
+                and cid
+                and sec
+                and cid.isascii()
+                and sec.isascii()
+                and set(cred) <= {"client_id", "client_secret"}
+            ):
                 raise ValueError
-        except (ValueError, KeyError, TypeError):
+        except ValueError, KeyError, TypeError:
             raise Denied("bad_credential") from None
         fp, now = hashlib.blake2b(secret, digest_size=16).digest(), _now(http)
         hit = _TOKENS.get(fp)
         if not (hit and now < hit[1]):
             _TOKENS.pop(fp, None)
-            _, _, raw = http(TOKEN_URL, method="POST", headers={
-                "Content-Type": "application/x-www-form-urlencoded"},
-                body=urlencode({"grant_type": "client_credentials", "scope": "read",
-                                "client_id": cid, "client_secret": sec}).encode())
+            _, _, raw = http(
+                TOKEN_URL,
+                method="POST",
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+                body=urlencode(
+                    {
+                        "grant_type": "client_credentials",
+                        "scope": "read",
+                        "client_id": cid,
+                        "client_secret": sec,
+                    }
+                ).encode(),
+            )
             d = _json(raw)
             tok = d.get("access_token") if isinstance(d, dict) else None
-            if not isinstance(tok, str) or not tok.isascii() or not tok.isprintable() \
-                    or " " in tok or not tok:
+            if (
+                not isinstance(tok, str)
+                or not tok.isascii()
+                or not tok.isprintable()
+                or " " in tok
+                or not tok
+            ):
                 raise Denied("bad_token")
             until, ttl = now + TOKEN_LIFE, d.get("expires_in")
             if isinstance(ttl, int) and not isinstance(ttl, bool) and ttl > 0:
@@ -223,8 +268,12 @@ class Linear:
         """`data` of an answer with no `errors`, or a reason word. `tolerate_missing`: an "Entity
         not found" answer gives None (the caller says the item is gone)."""
         try:
-            _, _, raw = http(API, method="POST", headers={"Content-Type": "application/json"},
-                             body=json.dumps({"query": query, "variables": variables}).encode())
+            _, _, raw = http(
+                API,
+                method="POST",
+                headers={"Content-Type": "application/json"},
+                body=json.dumps({"query": query, "variables": variables}).encode(),
+            )
         except Denied:
             _TOKENS.pop(self._fp, None)  # a refused token is bought again
             raise
@@ -249,8 +298,11 @@ class Linear:
                 node = node.get(k) if isinstance(node, dict) else None
             nodes = node.get("nodes") if isinstance(node, dict) else None
             info = node.get("pageInfo") if isinstance(node, dict) else None
-            if not isinstance(nodes, list) or not isinstance(info, dict) \
-                    or not all(isinstance(n, dict) for n in nodes):
+            if (
+                not isinstance(nodes, list)
+                or not isinstance(info, dict)
+                or not all(isinstance(n, dict) for n in nodes)
+            ):
                 raise SyncError("bad_answer")
             out += nodes
             if info.get("hasNextPage") is not True:
@@ -296,8 +348,11 @@ class Linear:
 
     def members(self, http) -> list[tuple[str, str]]:
         """X1: `workspace` is every active, non-guest user; a team is its active members."""
-        out = [(WORKSPACE, u) for x in self.users(http)
-               if x.get("active") is True and x.get("guest") is False and (u := _id(x.get("id")))]
+        out = [
+            (WORKSPACE, u)
+            for x in self.users(http)
+            if x.get("active") is True and x.get("guest") is False and (u := _id(x.get("id")))
+        ]
         for tid in sorted(self.teams(http)):
             for x in self._members_of(http, tid):
                 if x.get("active") is True and (u := _id(x.get("id"))):
@@ -345,8 +400,9 @@ class Linear:
         for it in nodes:
             if not isinstance(it, dict) or (iid := _id(it.get("id"))) is None:
                 continue
-            tid = _id((it.get("team") or {}).get("id")) if isinstance(it.get("team"), dict) \
-                else None
+            tid = (
+                _id((it.get("team") or {}).get("id")) if isinstance(it.get("team"), dict) else None
+            )
             if tid not in teams:
                 continue  # a team we do not mirror (archived, gone): no scope for the item
             key, upd = f"issue:{iid}", _stamp(it.get("updatedAt"))
@@ -395,30 +451,45 @@ class Linear:
     def identities(self, http) -> list[tuple[str, str, str]]:
         """Active, non-guest users and their emails. The framework maps an email only for a team
         domain (`email_verified=False`)."""
-        return [(u, "email", e) for x in self.users(http)
-                if x.get("active") is True and x.get("guest") is False and (u := _id(x.get("id")))
-                and isinstance(e := x.get("email"), str) and "@" in e]
+        return [
+            (u, "email", e)
+            for x in self.users(http)
+            if x.get("active") is True
+            and x.get("guest") is False
+            and (u := _id(x.get("id")))
+            and isinstance(e := x.get("email"), str)
+            and "@" in e
+        ]
 
 
 def _item(key: str, tid: str, it: dict) -> conn.ItemText:
     who = it.get("creator") if isinstance(it.get("creator"), dict) else {}
-    nodes = ((it.get("comments") or {}).get("nodes")
-             if isinstance(it.get("comments"), dict) else None) or []
+    nodes = (
+        (it.get("comments") or {}).get("nodes") if isinstance(it.get("comments"), dict) else None
+    ) or []
     lines = []
     for c in nodes if isinstance(nodes, list) else []:
         if isinstance(c, dict) and _str(c.get("body")):
             u = c.get("user") if isinstance(c.get("user"), dict) else {}
-            lines.append(f"{_str(u.get('displayName') or u.get('name')) or 'someone'}: "
-                         f"{_str(c['body'])}")
+            lines.append(
+                f"{_str(u.get('displayName') or u.get('name')) or 'someone'}: {_str(c['body'])}"
+            )
     body = _str(it.get("description"))
     if lines:
         body += "\n\nComments:\n" + "\n".join(lines)
     # no creator (an integration, an email) or a guest: not one of ours, so untrusted
     origin = "member" if who and who.get("guest") is False else "external"
-    return conn.ItemText(key, f"team:{tid}", "issue", _str(it.get("title")), body,
-                         _str(it.get("url")), _str(who.get("displayName") or who.get("name")),
-                         origin, _stamp(it.get("updatedAt")))
+    return conn.ItemText(
+        key,
+        f"team:{tid}",
+        "issue",
+        _str(it.get("title")),
+        body,
+        _str(it.get("url")),
+        _str(who.get("displayName") or who.get("name")),
+        origin,
+        _stamp(it.get("updatedAt")),
+    )
 
 
-conn.register("linear", check, make, defaults={"reconcile_every_minutes": 60},
-              email_verified=False)
+conn.register("linear", check, make, defaults={"reconcile_every_minutes": 60}, email_verified=False)

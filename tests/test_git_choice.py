@@ -33,8 +33,9 @@ def choose(**git):
 def page(root, text="hello"):
     p = root / PRIV / "browse-private-2026-01-01.md"
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(f"---\nid: browse-private-2026-01-01\nprivate: true\n---\n{text}\n",
-                 encoding="utf-8")
+    p.write_text(
+        f"---\nid: browse-private-2026-01-01\nprivate: true\n---\n{text}\n", encoding="utf-8"
+    )
     return p
 
 
@@ -50,8 +51,11 @@ def head(root):
 
 
 def doctor_git(root):
-    return [doctor.check_git(root), doctor.check_git_identity(root),
-            doctor.check_private_browse_git(root)]
+    return [
+        doctor.check_git(root),
+        doctor.check_git_identity(root),
+        doctor.check_private_browse_git(root),
+    ]
 
 
 def test_settings_default_to_todays_behaviour():
@@ -60,12 +64,14 @@ def test_settings_default_to_todays_behaviour():
     assert session.git_choice({"git": {"enabled": "no", "private_browsing": 1}}) == (True, False)
     # private browsing only counts with git on: off, the ignore line stays the safe default
     assert session.git_choice({"git": {"enabled": False, "private_browsing": True}}) == (
-        False, False)
-    assert session.git_choice({"git": {"enabled": True, "private_browsing": True}}) == (
-        True, True)
+        False,
+        False,
+    )
+    assert session.git_choice({"git": {"enabled": True, "private_browsing": True}}) == (True, True)
 
 
 # ---- git off ------------------------------------------------------------------------------
+
 
 def test_git_off_init_makes_no_repo_and_doctor_passes(tmp_path):
     choose(enabled=False)
@@ -127,15 +133,18 @@ def test_git_off_doctor_still_warns_about_the_old_repos_remote_and_history(root)
 
 # ---- private browsing kept in git ---------------------------------------------------------
 
+
 def test_private_on_drops_only_keepfolds_line_and_commits_the_pages(root, monkeypatch):
-    (root / ".gitignore").write_text(f".keepfold/*\n{forget.PRIVATE_IGNORE}\nmine/\n",
-                                     encoding="utf-8")
+    (root / ".gitignore").write_text(
+        f".keepfold/*\n{forget.PRIVATE_IGNORE}\nmine/\n", encoding="utf-8"
+    )
     git(root, "add", ".gitignore")
     git(root, "commit", "-q", "-m", "ignore")
     choose(enabled=True, private_browsing=True)
 
     def boom(v):
         raise AssertionError("untrack_private must not run")
+
     monkeypatch.setattr(forget, "untrack_private", boom)
     p = page(root)
     build.run(Vault(root), [], OWNER, tz=UTC, now=m(0, 2), embed=Embed())  # an import
@@ -170,10 +179,10 @@ def test_private_back_off_readds_the_line_and_untracks(root):
 
 # ---- the app ------------------------------------------------------------------------------
 
+
 def test_app_saves_the_choice_and_applies_it(app, vault):  # noqa: F811
     (vault / ".gitignore").write_text(f".keepfold/*\n{forget.PRIVATE_IGNORE}\n", encoding="utf-8")
-    assert call(app, "GET", "/api/vault")[1]["git"] == {"enabled": True,
-                                                         "private_browsing": False}
+    assert call(app, "GET", "/api/vault")[1]["git"] == {"enabled": True, "private_browsing": False}
     body = {"enabled": True, "private_browsing": True}
     assert call(app, "POST", "/api/vault/git", body, token=False)[0] == 401
     for bad in ({"enabled": "yes", "private_browsing": False}, {"enabled": True}):
@@ -182,15 +191,16 @@ def test_app_saves_the_choice_and_applies_it(app, vault):  # noqa: F811
     assert call(app, "POST", "/api/vault/git", body)[0] == 200
     assert session.git_choice() == (True, True)
     assert forget.PRIVATE_IGNORE not in (vault / ".gitignore").read_text(encoding="utf-8")
-    assert call(app, "POST", "/api/vault/git", {"enabled": False,
-                                                 "private_browsing": False})[0] == 200
+    assert (
+        call(app, "POST", "/api/vault/git", {"enabled": False, "private_browsing": False})[0] == 200
+    )
     assert call(app, "GET", "/api/vault")[1]["git"]["enabled"] is False
     assert taint.config()["git"] == {"enabled": False, "private_browsing": False}
     # git off with the private box still ticked: shown as saved, but the ignore line is back
-    assert call(app, "POST", "/api/vault/git", {"enabled": False,
-                                                 "private_browsing": True})[0] == 200
-    assert call(app, "GET", "/api/vault")[1]["git"] == {"enabled": False,
-                                                         "private_browsing": True}
+    assert (
+        call(app, "POST", "/api/vault/git", {"enabled": False, "private_browsing": True})[0] == 200
+    )
+    assert call(app, "GET", "/api/vault")[1]["git"] == {"enabled": False, "private_browsing": True}
     assert session.git_choice() == (False, False)
     assert forget.PRIVATE_IGNORE in (vault / ".gitignore").read_text(encoding="utf-8").split()
 
@@ -200,16 +210,22 @@ def test_private_on_forget_commits_the_pages_without_what_it_forgot(root, tmp_pa
     choose(enabled=True, private_browsing=True)
     local = tmp_path / "local"
     chromium(local / "Google" / "Chrome" / "User Data" / "Default" / "History", ROWS)
-    build.run(Vault(v), sources.discover(local, tmp_path / "roaming"), OWNER, tz=UTC,
-              now=m(0, 2), embed=Embed())
+    build.run(
+        Vault(v),
+        sources.discover(local, tmp_path / "roaming"),
+        OWNER,
+        tz=UTC,
+        now=m(0, 2),
+        embed=Embed(),
+    )
     assert session._commit(Vault(v), "keepfold: import")
     assert "lichess" in priv(v)
-    r = CliRunner().invoke(cli.app, ["browse", "forget", "--site", "lichess.org",
-                                     "--vault", str(v)])
+    r = CliRunner().invoke(
+        cli.app, ["browse", "forget", "--site", "lichess.org", "--vault", str(v)]
+    )
     assert r.exit_code == 0, r.output
     assert "lichess" not in priv(v)
     assert git(v, "status", "--porcelain", "--", PRIV.as_posix()) == ""  # committed
     tracked = git(v, "ls-files", PRIV.as_posix()).split()
-    assert tracked and not any("lichess" in git(v, "show", f"HEAD:{p}").lower()
-                               for p in tracked)
+    assert tracked and not any("lichess" in git(v, "show", f"HEAD:{p}").lower() for p in tracked)
     assert "lichess" in git(v, "log", "-p", "--", PRIV.as_posix()).lower()  # old commits keep it

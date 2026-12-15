@@ -66,8 +66,11 @@ def test_sample_remove(tmp_path, home):
     out = run("sample", "remove", "--vault", root).output
     assert "removed  concepts/loops.md" in out and "created  me/profile.md" in out
     assert f"voided   {len(sample.SEED)} sample events" in out
-    left = [p for p in root.rglob("*.md") if ".git" not in p.parts
-            and "sample: true" in p.read_text(encoding="utf-8")]
+    left = [
+        p
+        for p in root.rglob("*.md")
+        if ".git" not in p.parts and "sample: true" in p.read_text(encoding="utf-8")
+    ]
     assert left == [] and mine.is_file()
     assert "Sam" not in (root / "me/profile.md").read_text(encoding="utf-8")
     assert not {"loops", "programming", "programming.basics"} & set(Catalog.load(v).entries)
@@ -82,8 +85,9 @@ def test_sample_remove(tmp_path, home):
 
 def test_missing_git_warns(tmp_path, home, monkeypatch):
     real = shutil.which
-    monkeypatch.setattr(shutil, "which", lambda cmd, *a, **k: None if cmd == "git"
-                        else real(cmd, *a, **k))
+    monkeypatch.setattr(
+        shutil, "which", lambda cmd, *a, **k: None if cmd == "git" else real(cmd, *a, **k)
+    )
     root = tmp_path / "vault"
     out = run("setup", "--vault", root, "--no-sample", *FLAGS).output
     assert "git not found" in out and "created  git init" not in out
@@ -107,20 +111,27 @@ def test_prompted_path_quotes_and_refused_folder(tmp_path, home):
     from test_cli import app, runner
 
     root = tmp_path / "my vault"
-    r = runner.invoke(app, ["setup", "--dry-run", "--no-model", "--no-desktop", "--no-code",
-                            "--no-sample"], input=f'"{root}"\n')
+    r = runner.invoke(
+        app,
+        ["setup", "--dry-run", "--no-model", "--no-desktop", "--no-code", "--no-sample"],
+        input=f'"{root}"\n',
+    )
     assert r.exit_code == 0 and f"plan     vault {root.resolve()} (new)" in r.output
     root.mkdir()
     (root / "notes.txt").write_text("mine", encoding="utf-8")
-    r = runner.invoke(app, ["setup", "--vault", str(root), "--no-model", "--no-desktop",
-                            "--no-code"], input="n\n")
+    r = runner.invoke(
+        app, ["setup", "--vault", str(root), "--no-model", "--no-desktop", "--no-code"], input="n\n"
+    )
     assert r.exit_code == 1 and "Nothing changed" in r.output
     assert sorted(p.name for p in root.iterdir()) == ["notes.txt"]
 
 
 def test_setup_writes_desktop_config(tmp_path, home, monkeypatch):
-    monkeypatch.setattr(clients, "claude_desktop_config_paths",
-                        lambda platform=None: [home / "claude" / clients.CONFIG])
+    monkeypatch.setattr(
+        clients,
+        "claude_desktop_config_paths",
+        lambda platform=None: [home / "claude" / clients.CONFIG],
+    )
     cfg = home / "claude" / clients.CONFIG
     cfg.parent.mkdir()
     cfg.write_text('{"theme": "dark"}', encoding="utf-8")
@@ -143,10 +154,12 @@ def test_setup_writes_desktop_config(tmp_path, home, monkeypatch):
 
 def test_code_step_prints_commands_without_claude(tmp_path, home, monkeypatch):
     real = shutil.which
-    monkeypatch.setattr(shutil, "which", lambda cmd, *a, **k: None if cmd == "claude"
-                        else real(cmd, *a, **k))
-    out = run("setup", "--vault", tmp_path / "v", "--yes", "--no-model", "--no-desktop",
-              "--no-sample").output
+    monkeypatch.setattr(
+        shutil, "which", lambda cmd, *a, **k: None if cmd == "claude" else real(cmd, *a, **k)
+    )
+    out = run(
+        "setup", "--vault", tmp_path / "v", "--yes", "--no-model", "--no-desktop", "--no-sample"
+    ).output
     assert "/plugin marketplace add" in out and "/plugin install keepfold@keepfold" in out
 
 
@@ -155,10 +168,14 @@ def test_setup_points_at_the_checkout_never_a_placeholder(tmp_path, home, monkey
     from keepfold import cli
 
     real = shutil.which
-    monkeypatch.setattr(shutil, "which", lambda cmd, *a, **k: None if cmd == "claude"
-                        else real(cmd, *a, **k))
-    monkeypatch.setattr(clients, "claude_desktop_config_paths",
-                        lambda platform=None: [home / "claude" / clients.CONFIG])
+    monkeypatch.setattr(
+        shutil, "which", lambda cmd, *a, **k: None if cmd == "claude" else real(cmd, *a, **k)
+    )
+    monkeypatch.setattr(
+        clients,
+        "claude_desktop_config_paths",
+        lambda platform=None: [home / "claude" / clients.CONFIG],
+    )
     checkout = tmp_path / "checkout"
     (checkout / ".claude-plugin").mkdir(parents=True)
     (checkout / ".claude-plugin" / "marketplace.json").write_text("{}", encoding="utf-8")
@@ -173,6 +190,7 @@ def test_setup_points_at_the_checkout_never_a_placeholder(tmp_path, home, monkey
     assert "<owner>" not in out
     # CN: Claude Code clones the published repo with git; without git, say so first
     from keepfold import session
+
     monkeypatch.setattr(session, "git_exe", lambda: None)
     out = run(*args).output
     assert "Claude Code needs Git" in out and "marketplace add" not in out
@@ -187,8 +205,7 @@ def test_setup_ends_by_offering_the_app(tmp_path, home, monkeypatch):
     opened = []
     monkeypatch.setattr(cli, "app_cmd", lambda vault=None, **k: opened.append(vault))
     root = tmp_path / "vault"
-    args = ["setup", "--vault", str(root), "--no-model", "--no-desktop", "--no-code",
-            "--no-sample"]
+    args = ["setup", "--vault", str(root), "--no-model", "--no-desktop", "--no-code", "--no-sample"]
     r = runner.invoke(app, args, input="y\n")
     assert r.exit_code == 0 and "Open the Keepfold app" in r.output
     assert opened == [root.resolve()]

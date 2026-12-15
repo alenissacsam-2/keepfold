@@ -20,14 +20,19 @@ from keepfold.vault import Vault
 pytestmark = pytest.mark.usefixtures("home")
 
 PRIVATE = ("secret-diary", "Private concept")
-ASK = {"concept": "two-pointers", "item_type": "application", "question": "Pair sum in O(n)?",
-       "problem": "lc-167", "also": ["arrays-basics"], "targets_mistakes": ["dsa.off-by-one"]}
+ASK = {
+    "concept": "two-pointers",
+    "item_type": "application",
+    "question": "Pair sum in O(n)?",
+    "problem": "lc-167",
+    "also": ["arrays-basics"],
+    "targets_mistakes": ["dsa.off-by-one"],
+}
 LINE = re.compile(r"^\S+ (.+?): .*\((\S+)\) \[", re.M)  # "<glyph> <label>: <title> (<id>) [why]"
 
 
 def cli(*args, vault: Path) -> str:
-    r = CliRunner().invoke(app,
-                           [*map(str, args), "--vault", str(vault)])
+    r = CliRunner().invoke(app, [*map(str, args), "--vault", str(vault)])
     assert r.exit_code == 0, r.output
     return r.output
 
@@ -37,13 +42,20 @@ def load_ladder(root: Path) -> None:
     log = EventLog(Vault(root))
     for line in (FIXTURES / "events" / "ladder.jsonl").read_text("utf-8").splitlines():
         spec = json.loads(line)
-        log.append(session="cli", kind=spec["kind"], source=spec.get("source", "tutor"),
-                   fields=spec["fields"], now=datetime.fromisoformat(spec["at"]))
+        log.append(
+            session="cli",
+            kind=spec["kind"],
+            source=spec.get("source", "tutor"),
+            fields=spec["fields"],
+            now=datetime.fromisoformat(spec["at"]),
+        )
 
 
 def stamps(root: Path) -> dict[str, tuple]:
-    return {n.id: (n.fields.get("keepfold_status"), str(n.fields.get("keepfold_next")))
-            for n in Vault(root).iter_notes("concept")}
+    return {
+        n.id: (n.fields.get("keepfold_status"), str(n.fields.get("keepfold_next")))
+        for n in Vault(root).iter_notes("concept")
+    }
 
 
 @pytest.mark.slow  # about 10 s
@@ -59,19 +71,29 @@ def test_e3_learning_loop(root, tmp_path):
         # 2. ask with the item's links; grade with one hint; a second grade is refused (#15)
         ask = await call("keepfold_ask", ASK)
         got["ask"] = ask["item_id"]
-        g = await call("keepfold_grade", {"item_id": ask["item_id"], "learner_answer": "two ends",
-                                        "verdict": "correct", "hints": 1, "confidence": 3})
+        g = await call(
+            "keepfold_grade",
+            {
+                "item_id": ask["item_id"],
+                "learner_answer": "two ends",
+                "verdict": "correct",
+                "hints": 1,
+                "confidence": 3,
+            },
+        )
         assert "error" not in g, g
-        again = await call("keepfold_grade", {"item_id": ask["item_id"], "learner_answer": "x",
-                                            "verdict": "wrong"})
+        again = await call(
+            "keepfold_grade", {"item_id": ask["item_id"], "learner_answer": "x", "verdict": "wrong"}
+        )
         assert again["error"] == "invalid_argument" and "already graded" in again["message"]
 
         # 3. reflect lists the grade to spot-check; a flip keeps the ask's links (G1)
         gid = next(e["id"] for e in events(root) if e["kind"] == "grade")
         rows = (await call("keepfold_reflect"))["spot_check"]
         assert [r["event_id"] for r in rows] == [gid]
-        flip = await call("keepfold_log", {"kind": "spot_check",
-                                         "payload": {"event_id": gid, "verdict": "wrong"}})
+        flip = await call(
+            "keepfold_log", {"kind": "spot_check", "payload": {"event_id": gid, "verdict": "wrong"}}
+        )
         assert "flipped correct to wrong" in flip["display_line"]
 
         # 4. end: the session's changes land in one commit

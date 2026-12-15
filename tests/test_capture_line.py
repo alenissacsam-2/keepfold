@@ -34,6 +34,7 @@ def transcripts(monkeypatch, tmp_path):
     def lister(src):
         scans.append(src)
         return iter([p for s, p in files if s == src])
+
     monkeypatch.setattr(prime, "_capture_files", lister)
 
     def use(source, days_ago):
@@ -42,17 +43,30 @@ def transcripts(monkeypatch, tmp_path):
         t = (NOW - timedelta(days=days_ago)).timestamp()
         os.utime(p, (t, t))
         files.append((source, p))
+
     use.scans = scans
     return use
 
 
 def saved(v, source, days_ago, n=0):
     EventLog(v).append(
-        session="import", kind="log", source="imported", key=f"k-{source}-{days_ago}-{n}",
+        session="import",
+        kind="log",
+        source="imported",
+        key=f"k-{source}-{days_ago}-{n}",
         now=NOW - timedelta(days=days_ago),
-        fields={"payload": {"kind": "chat_saved", "source": source, "chat_id": f"c{n}",
-                            "title": "SECRET-TITLE", "pages": ["p"], "auto": True,
-                            "hash": "h"}})
+        fields={
+            "payload": {
+                "kind": "chat_saved",
+                "source": source,
+                "chat_id": f"c{n}",
+                "title": "SECRET-TITLE",
+                "pages": ["p"],
+                "auto": True,
+                "hash": "h",
+            }
+        },
+    )
 
 
 def line(v, mark=True, room=500):
@@ -63,8 +77,10 @@ def test_stalled_app_in_use_shows_the_line(v, transcripts):
     saved(v, "codex", 6)
     transcripts("codex", 1)
     out = line(v)
-    assert out == ("## Chat capture\nChats from Codex stopped saving on 2026-12-08; "
-                   "run `keepfold doctor` to check.")
+    assert out == (
+        "## Chat capture\nChats from Codex stopped saving on 2026-12-08; "
+        "run `keepfold doctor` to check."
+    )
     assert "SECRET-TITLE" not in out and len(out) < 120
 
 
@@ -155,9 +171,16 @@ def test_hook_first_prompt_shows_it_once(v, transcripts, monkeypatch):
     monkeypatch.setattr(prime, "capture_line", lambda *a, **k: real(a[0], a[1], NOW, *a[3:], **k))
 
     def hook(sid):
-        out = prime_hook.run(json.dumps({"session_id": sid, "cwd": str(v.root),
-                                         "hook_event_name": "UserPromptSubmit",
-                                         "prompt": "tell me about graphs"}))
+        out = prime_hook.run(
+            json.dumps(
+                {
+                    "session_id": sid,
+                    "cwd": str(v.root),
+                    "hook_event_name": "UserPromptSubmit",
+                    "prompt": "tell me about graphs",
+                }
+            )
+        )
         return json.loads(out)["hookSpecificOutput"]["additionalContext"]
 
     sid = "019a7c3e-55b1-7d42-9e0a-2f6c1b8d4e2{}"

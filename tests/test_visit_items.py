@@ -30,39 +30,163 @@ def day(n: int) -> str:
 
 # (days ago, minute, url, title, (site, host), video id, channel, category, secs)
 VISITS = [
-    (2, 5, "https://www.youtube.com/watch?v=attn0000001",
-     "Attention heads explained - YouTube", YT, "attn0000001", "3Blue1Brown", None, 600),
-    (2, 9, "https://www.youtube.com/watch?v=attn0000001",  # a repeat within 10 minutes
-     "Attention heads explained - YouTube", YT, "attn0000001", "3Blue1Brown", None, 60),
-    (5, 5, "https://www.youtube.com/watch?v=attn0000001",
-     "Attention heads explained - YouTube", YT, "attn0000001", "3Blue1Brown", None, 300),
-    (9, 5, "https://www.youtube.com/watch?v=attn0000001",
-     "(2) Attention heads explained - YouTube", YT, "attn0000001", "3Blue1Brown", None, 0),
-    (1, 7, "https://www.youtube.com/watch?v=hindi000001", "तुम ही हो - पूरा गाना - YouTube", YT,
-     "hindi000001", "T-Series", None, 240),
-    (3, 7, "https://www.youtube.com/watch?v=mala0000001",
-     "മലയാളം സിനിമ ട്രെയിലർ | Official Trailer - YouTube", YT, "mala0000001", "Goodwill", None,
-     120),
-    (3, 20, "https://www.jiohotstar.com/in/shows/kerala-crime-files/1260/episode-1/1260001/watch",
-     "Kerala Crime Files Episode 1 - JioHotstar", ("jiohotstar.com", "www.jiohotstar.com"), None,
-     "", None, 1800),
-    (4, 3, "https://www.youtube.com/watch?v=biry0000001", "Chicken biryani in 10 minutes", YT,
-     "biry0000001", "Kitchen Diaries", None, 400),
-    (300, 3, "https://www.youtube.com/watch?v=biry0000002", "Kozhikode biryani recipe", YT,
-     "biry0000002", "Malabar Kitchen", None, 400),
-    (2, 30, "https://github.com/k8s/kubernetes", "kubernetes/kubernetes - GitHub",
-     ("github.com", "github.com"), None, "", None, 90),
+    (
+        2,
+        5,
+        "https://www.youtube.com/watch?v=attn0000001",
+        "Attention heads explained - YouTube",
+        YT,
+        "attn0000001",
+        "3Blue1Brown",
+        None,
+        600,
+    ),
+    (
+        2,
+        9,
+        "https://www.youtube.com/watch?v=attn0000001",  # a repeat within 10 minutes
+        "Attention heads explained - YouTube",
+        YT,
+        "attn0000001",
+        "3Blue1Brown",
+        None,
+        60,
+    ),
+    (
+        5,
+        5,
+        "https://www.youtube.com/watch?v=attn0000001",
+        "Attention heads explained - YouTube",
+        YT,
+        "attn0000001",
+        "3Blue1Brown",
+        None,
+        300,
+    ),
+    (
+        9,
+        5,
+        "https://www.youtube.com/watch?v=attn0000001",
+        "(2) Attention heads explained - YouTube",
+        YT,
+        "attn0000001",
+        "3Blue1Brown",
+        None,
+        0,
+    ),
+    (
+        1,
+        7,
+        "https://www.youtube.com/watch?v=hindi000001",
+        "तुम ही हो - पूरा गाना - YouTube",
+        YT,
+        "hindi000001",
+        "T-Series",
+        None,
+        240,
+    ),
+    (
+        3,
+        7,
+        "https://www.youtube.com/watch?v=mala0000001",
+        "മലയാളം സിനിമ ട്രെയിലർ | Official Trailer - YouTube",
+        YT,
+        "mala0000001",
+        "Goodwill",
+        None,
+        120,
+    ),
+    (
+        3,
+        20,
+        "https://www.jiohotstar.com/in/shows/kerala-crime-files/1260/episode-1/1260001/watch",
+        "Kerala Crime Files Episode 1 - JioHotstar",
+        ("jiohotstar.com", "www.jiohotstar.com"),
+        None,
+        "",
+        None,
+        1800,
+    ),
+    (
+        4,
+        3,
+        "https://www.youtube.com/watch?v=biry0000001",
+        "Chicken biryani in 10 minutes",
+        YT,
+        "biry0000001",
+        "Kitchen Diaries",
+        None,
+        400,
+    ),
+    (
+        300,
+        3,
+        "https://www.youtube.com/watch?v=biry0000002",
+        "Kozhikode biryani recipe",
+        YT,
+        "biry0000002",
+        "Malabar Kitchen",
+        None,
+        400,
+    ),
+    (
+        2,
+        30,
+        "https://github.com/k8s/kubernetes",
+        "kubernetes/kubernetes - GitHub",
+        ("github.com", "github.com"),
+        None,
+        "",
+        None,
+        90,
+    ),
     # not something read or watched: a home page, settings, a hover preview
     (2, 40, "https://www.youtube.com/", "YouTube", YT, None, "", None, 30),
-    (2, 41, "https://github.com/settings/profile", "Your profile", ("github.com", "github.com"),
-     None, "", None, 30),
-    (2, 42, "https://www.youtube.com/watch?v=hover000001", "Hover preview clip - YouTube", YT,
-     "hover000001", "Someone", None, 3),
+    (
+        2,
+        41,
+        "https://github.com/settings/profile",
+        "Your profile",
+        ("github.com", "github.com"),
+        None,
+        "",
+        None,
+        30,
+    ),
+    (
+        2,
+        42,
+        "https://www.youtube.com/watch?v=hover000001",
+        "Hover preview clip - YouTube",
+        YT,
+        "hover000001",
+        "Someone",
+        None,
+        3,
+    ),
     # privacy rows: a health title (a hidden category), a private domain's page
-    (1, 50, "https://www.youtube.com/watch?v=depr0000001", "Depression symptoms explained", YT,
-     "depr0000001", "Health Talk", "health", 200),
-    (1, 55, "https://diary.example.com/entries/42", "Dear diary entry",
-     ("example.com", "diary.example.com"), None, "", None, 100),
+    (
+        1,
+        50,
+        "https://www.youtube.com/watch?v=depr0000001",
+        "Depression symptoms explained",
+        YT,
+        "depr0000001",
+        "Health Talk",
+        "health",
+        200,
+    ),
+    (
+        1,
+        55,
+        "https://diary.example.com/entries/42",
+        "Dear diary entry",
+        ("example.com", "diary.example.com"),
+        None,
+        "",
+        None,
+        100,
+    ),
 ]
 
 
@@ -71,10 +195,29 @@ def put_visits(v: Vault, rows=VISITS) -> None:
         for i, (ago, minute, url, title, (site, host), vid, channel, cat, secs) in enumerate(rows):
             d = day(ago)
             ts = datetime.fromisoformat(d).replace(hour=12, minute=minute, tzinfo=UTC).timestamp()
-            con.execute(f"INSERT INTO visits({', '.join(store._COLS)}) VALUES "
-                        f"({', '.join('?' * len(store._COLS))})",
-                        ("chrome/Default", f"n{i}", ts, d, url, title, host, site, cat, 0, None,
-                         None, vid, channel, "", secs, None))
+            con.execute(
+                f"INSERT INTO visits({', '.join(store._COLS)}) VALUES "
+                f"({', '.join('?' * len(store._COLS))})",
+                (
+                    "chrome/Default",
+                    f"n{i}",
+                    ts,
+                    d,
+                    url,
+                    title,
+                    host,
+                    site,
+                    cat,
+                    0,
+                    None,
+                    None,
+                    vid,
+                    channel,
+                    "",
+                    secs,
+                    None,
+                ),
+            )
 
 
 def make_items(v: Vault) -> None:
@@ -95,15 +238,21 @@ def config(home, text: str) -> None:
 
 def rows(v: Vault) -> dict:
     with closing(store.connect(v)) as con:
-        return {r[0]: dict(zip(items._COLS, r, strict=True)) for r in con.execute(
-            f"SELECT {', '.join(items._COLS)} FROM items")}
+        return {
+            r[0]: dict(zip(items._COLS, r, strict=True))
+            for r in con.execute(f"SELECT {', '.join(items._COLS)} FROM items")
+        }
 
 
 @pytest.fixture
 def vault(root, monkeypatch):
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
-    note(root, "notes/saved-video.md", f"title: Saved video\ndate: {day(400)}\n",
-         "# Saved video\n\nA YouTube video worth watching some day.")
+    note(
+        root,
+        "notes/saved-video.md",
+        f"title: Saved video\ndate: {day(400)}\n",
+        "# Saved video\n\nA YouTube video worth watching some day.",
+    )
     v = Vault(root)
     put_visits(v)
     make_items(v)
@@ -116,6 +265,7 @@ def search(v, text, k=10, **kw):
 
 # ---- what an item is ------------------------------------------------------------------------
 
+
 def test_a_video_watched_three_times_is_one_item(vault):
     got = rows(vault)
     a = got["youtube:attn0000001"]
@@ -126,8 +276,7 @@ def test_a_video_watched_three_times_is_one_item(vault):
 
 def test_the_embed_text_has_no_day_or_url(vault):
     got = rows(vault)
-    assert got["youtube:attn0000001"]["text"] == \
-        "Attention heads explained — 3Blue1Brown (YouTube)"
+    assert got["youtube:attn0000001"]["text"] == "Attention heads explained — 3Blue1Brown (YouTube)"
     assert got["github.com/k8s/kubernetes"]["text"] == "kubernetes/kubernetes — github.com"
     for r in got.values():
         assert "http" not in r["text"] and not any(day(n) in r["text"] for n in range(400))
@@ -137,16 +286,26 @@ def test_homes_settings_and_previews_are_no_items(vault):
     got = rows(vault)
     assert "youtube.com/" not in got and "github.com/settings/profile" not in got
     assert "youtube:hover000001" not in got
-    assert items.key_of("https://www.example.com/a/b/?utm_source=x&si=1&id=4#top", None) == \
-        "example.com/a/b?id=4"
+    assert (
+        items.key_of("https://www.example.com/a/b/?utm_source=x&si=1&id=4#top", None)
+        == "example.com/a/b?id=4"
+    )
 
 
 def test_the_build_makes_items_with_the_day_pages(root):
     v = Vault(root)
     start = datetime.fromisoformat(day(1)).replace(hour=10, tzinfo=UTC)
-    rows_ = [Visit(start + timedelta(minutes=30 * i), "https://www.youtube.com/watch?v=abcdefghijk",
-                   "Chess endgame", 120.0, source="takeout/youtube", channel="ChessBase")
-             for i in range(3)]
+    rows_ = [
+        Visit(
+            start + timedelta(minutes=30 * i),
+            "https://www.youtube.com/watch?v=abcdefghijk",
+            "Chess endgame",
+            120.0,
+            source="takeout/youtube",
+            channel="ChessBase",
+        )
+        for i in range(3)
+    ]
     build.run(v, [], privacy.Settings(), tz=UTC, takeout=rows_)
     got = rows(v)["youtube:abcdefghijk"]
     assert (got["n"], got["last"]) == (3, day(1))
@@ -154,8 +313,16 @@ def test_the_build_makes_items_with_the_day_pages(root):
     with closing(store.connect(v)) as con:
         assert items.current(con)
     # a later import: only the day it made is read again, with its pages (no rebuild)
-    more = [Visit(start + timedelta(days=1), rows_[0].url, "Chess endgame", 120.0,
-                  source="takeout/youtube", channel="ChessBase")]
+    more = [
+        Visit(
+            start + timedelta(days=1),
+            rows_[0].url,
+            "Chess endgame",
+            120.0,
+            source="takeout/youtube",
+            channel="ChessBase",
+        )
+    ]
     r = build.run(v, [], privacy.Settings(), tz=UTC, takeout=more)
     assert "visit_days" not in r
     got = rows(v)["youtube:abcdefghijk"]
@@ -163,6 +330,7 @@ def test_the_build_makes_items_with_the_day_pages(root):
 
 
 # ---- finding them ---------------------------------------------------------------------------
+
 
 def test_the_topical_question_finds_the_visit_before_an_old_note(vault):
     q = "that video about attention heads"
@@ -178,9 +346,14 @@ def test_the_topical_question_finds_the_visit_before_an_old_note(vault):
         assert titles.index("Saved video") > 0
 
 
-@pytest.mark.parametrize("q, want", [("गाना", "तुम ही हो - पूरा गाना"),
-                                     ("ट्रेलर", None),
-                                     ("ട്രെയിലർ", "മലയാളം സിനിമ ട്രെയിലർ | Official Trailer")])
+@pytest.mark.parametrize(
+    "q, want",
+    [
+        ("गाना", "तुम ही हो - पूरा गाना"),
+        ("ट्रेलर", None),
+        ("ട്രെയിലർ", "മലയാളം സിനിമ ട്രെയിലർ | Official Trailer"),
+    ],
+)
 def test_hindi_and_malayalam_titles_by_a_word(vault, q, want):
     got = [p["title"] for p in search(vault, q)]
     assert (got[:1] == [want]) if want else not got
@@ -207,7 +380,9 @@ def test_meaning_finds_an_embedded_item(vault):
     got = items.update_vectors(vault)
     assert got["embedded"] == got["items"] > 0 and "left" not in got
     assert {p["title"] for p in search(vault, "cooking")} >= {
-        "Kozhikode biryani recipe", "Chicken biryani in 10 minutes"}  # "recipe", "Kitchen"
+        "Kozhikode biryani recipe",
+        "Chicken biryani in 10 minutes",
+    }  # "recipe", "Kitchen"
     assert items.update_vectors(vault)["embedded"] == 0  # unchanged items are not embedded again
 
 
@@ -244,8 +419,11 @@ def test_a_private_domain_and_the_local_models_verdict(vault, home):
 
 
 def test_a_dont_save_category_and_the_deny_list_show_nowhere(vault, home):
-    config(home, "browse:\n  visible_to_claude: true\n  deny_domains: [github.com]\n"
-                 "  skip_categories: [health]\n")
+    config(
+        home,
+        "browse:\n  visible_to_claude: true\n  deny_domains: [github.com]\n"
+        "  skip_categories: [health]\n",
+    )
     ordinary(vault, TITLES)
     assert search(vault, "kubernetes") == [] and mcp(vault, "kubernetes") == []
     assert search(vault, "depression symptoms") == []
@@ -259,8 +437,9 @@ def test_chat_switches_gate_the_passages(vault):
     # unvetted: local only, so the browsing switch alone does not show it
     assert not [p for p in ask._passages(vault, q, 5, sources=PUBLIC) if p["kind"] == "visit"]
     ordinary(vault, TITLES)
-    assert [p["title"] for p in ask._passages(vault, q, 5, sources=PUBLIC)
-            if p["kind"] == "visit"] == []  # visible_to_claude off: still local
+    assert [
+        p["title"] for p in ask._passages(vault, q, 5, sources=PUBLIC) if p["kind"] == "visit"
+    ] == []  # visible_to_claude off: still local
     assert ask._switch({"kind": "visit", "path": "browse/x.md"}) == "browsing"
 
 
@@ -281,6 +460,7 @@ def test_recall_serves_public_visits_wrapped(vault, home):
 
 # ---- forget and prune -----------------------------------------------------------------------
 
+
 def test_forget_takes_the_items_and_their_vectors(vault):
     items.update_vectors(vault)
     forget.purge(vault, forget.Rule(hosts=("github.com",)), write=False)
@@ -288,6 +468,7 @@ def test_forget_takes_the_items_and_their_vectors(vault):
     assert search(vault, "kubernetes") == []
     assert forget.prune_vectors(vault)["vectors"] >= 1
     from keepfold import vecstore
+
     with closing(vecstore.connect(vault.root / items.CACHE)) as con:
         assert "github.com/k8s/kubernetes" not in vecstore.manifests(con)
 
@@ -301,35 +482,59 @@ def test_a_forgotten_day_leaves_the_rest_of_an_item(vault):
 
 # ---- Takeout hygiene ------------------------------------------------------------------------
 
+
 def _row(url, title="Watched Something", **extra):
-    return {"header": "YouTube", "title": title, "titleUrl": url, "products": ["YouTube"],
-            "time": "2026-11-20T10:00:00.000Z", **extra}
+    return {
+        "header": "YouTube",
+        "title": title,
+        "titleUrl": url,
+        "products": ["YouTube"],
+        "time": "2026-11-20T10:00:00.000Z",
+        **extra,
+    }
 
 
 def test_takeout_drops_ads_and_posts():
-    assert takeout._visit(_row("https://www.youtube.com/watch?v=abcdefghijk")).title == \
-        "Something"
-    assert takeout._visit(_row("https://www.youtube.com/watch?v=abcdefghijk",
-                               details=[{"name": "From Google Ads"}])) is None
+    assert takeout._visit(_row("https://www.youtube.com/watch?v=abcdefghijk")).title == "Something"
+    assert (
+        takeout._visit(
+            _row(
+                "https://www.youtube.com/watch?v=abcdefghijk", details=[{"name": "From Google Ads"}]
+            )
+        )
+        is None
+    )
     assert takeout._visit(_row("https://www.youtube.com/post/UgkxABC")) is None
 
 
 def test_takeout_html_ads_are_dropped(tmp_path):
-    cell = ('<div class="outer-cell"><div class="header-cell">YouTube</div>'
-            '<div class="content-cell">Watched <a href="{u}">{t}</a><br>'
-            'Nov 20, 2026, 10:00:00 AM UTC</div><div class="content-cell caption">'
-            '<b>Products:</b><br>YouTube<br>{d}</div></div>')
-    html = "<html>" + cell.format(u="https://www.youtube.com/watch?v=abcdefghijk", t="Ad clip",
-                                  d="<b>Details:</b><br>From Google Ads") + cell.format(
-        u="https://www.youtube.com/watch?v=bcdefghijkl", t="Real video", d="") + "</html>"
+    cell = (
+        '<div class="outer-cell"><div class="header-cell">YouTube</div>'
+        '<div class="content-cell">Watched <a href="{u}">{t}</a><br>'
+        'Nov 20, 2026, 10:00:00 AM UTC</div><div class="content-cell caption">'
+        "<b>Products:</b><br>YouTube<br>{d}</div></div>"
+    )
+    html = (
+        "<html>"
+        + cell.format(
+            u="https://www.youtube.com/watch?v=abcdefghijk",
+            t="Ad clip",
+            d="<b>Details:</b><br>From Google Ads",
+        )
+        + cell.format(u="https://www.youtube.com/watch?v=bcdefghijkl", t="Real video", d="")
+        + "</html>"
+    )
     p = tmp_path / "MyActivity.html"
     p.write_text(html, encoding="utf-8")
     assert [v.title for v in takeout.records(p)] == ["Real video"]
-    assert json.dumps(takeout.html_rows(html.encode())[0][0]["details"]) == \
-        '[{"name": "From Google Ads"}]'
+    assert (
+        json.dumps(takeout.html_rows(html.encode())[0][0]["details"])
+        == '[{"name": "From Google Ads"}]'
+    )
 
 
 # ---- size ------------------------------------------------------------------------------------
+
 
 @pytest.mark.perf
 def test_fifty_thousand_visits_build_and_search_fast(root, monkeypatch):
@@ -340,9 +545,19 @@ def test_fifty_thousand_visits_build_and_search_fast(root, monkeypatch):
     big = []
     for i in range(50_000):
         vid = f"v{i % 12_500:010d}"
-        big.append((i % 400, i % 60, f"https://www.youtube.com/watch?v={vid}",
-                    f"Lecture {i % 12_500} on graphs and recipes - YouTube", YT, vid,
-                    f"Channel {i % 97}", None, 120))
+        big.append(
+            (
+                i % 400,
+                i % 60,
+                f"https://www.youtube.com/watch?v={vid}",
+                f"Lecture {i % 12_500} on graphs and recipes - YouTube",
+                YT,
+                vid,
+                f"Channel {i % 97}",
+                None,
+                120,
+            )
+        )
     put_visits(v, big)
     t0 = time.perf_counter()
     make_items(v)

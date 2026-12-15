@@ -47,8 +47,11 @@ def web(team_root, team_cfg, https_app):
 
 def snap(path):
     """Every file under `path`, as raw bytes."""
-    return {p.relative_to(path).as_posix(): p.read_bytes() for p in sorted(path.rglob("*"))
-            if p.is_file()}
+    return {
+        p.relative_to(path).as_posix(): p.read_bytes()
+        for p in sorted(path.rglob("*"))
+        if p.is_file()
+    }
 
 
 def records(root, action):
@@ -64,8 +67,9 @@ def hold(w, sid="s1", reason="Dispute with a supplier"):
 def propose(w, uid, sid="s1"):
     v = w.view(uid)
     with seams.acting_as(policy.Caller(kit.principal(uid), v)):
-        return queue.propose(w.root, v, sid, "keepfold_add",
-                             {"kind": "note", "title": f"Queued {C}"}, "app")["id"]
+        return queue.propose(
+            w.root, v, sid, "keepfold_add", {"kind": "note", "title": f"Queued {C}"}, "app"
+        )["id"]
 
 
 def test_hold_blocks_retention_and_lifting_restores_it(w):
@@ -86,6 +90,7 @@ def test_hold_blocks_retention_and_lifting_restores_it(w):
 
 def test_hold_blocks_the_due_sweep_and_lifting_restores_it(w, monkeypatch):
     from keepfold import forget as core
+
     seen = []
     monkeypatch.setattr(core, "run_due", lambda v: seen.append(v.root.name) or [{}])
     hold(w, "s2")
@@ -167,23 +172,36 @@ def test_the_route_is_admin_only_and_works(web):
     refused = call(web, "b", "POST", A + "spaces/hold", body)  # a member
     steward = call(web, "a", "POST", A + "spaces/hold", body)  # a steward of hr
     assert refused.status_code == steward.status_code == 403
-    assert refused.text == steward.text == call(web, "b", "POST", A + "spaces/retention",
-                                                {"id": "hr", "days": 5}).text
+    assert (
+        refused.text
+        == steward.text
+        == call(web, "b", "POST", A + "spaces/retention", {"id": "hr", "days": 5}).text
+    )
     assert Store(web.root).spaces_get("hr")["held_at"] is None
     admin = lambda b: call(web, "admin", "POST", A + "spaces/hold", b)  # noqa: E731
     assert admin({"id": "hr", "hold": True}).status_code == 400
     assert call(web, "admin", "POST", A + "spaces/hold", body).status_code == 200
     assert Store(web.root).spaces_get("hr")["held_at"]
-    assert call(web, "admin", "POST", A + "spaces/hold",
-                {"id": "u-" + "0" * 26, "hold": True, "reason": "x"}).json()["error"] == (
-        "personal_space")
-    assert call(web, "admin", "POST", A + "spaces/hold", {"id": "zz", "hold": True,
-                                                           "reason": "x"}).status_code == 404
+    assert call(
+        web,
+        "admin",
+        "POST",
+        A + "spaces/hold",
+        {"id": "u-" + "0" * 26, "hold": True, "reason": "x"},
+    ).json()["error"] == ("personal_space")
+    assert (
+        call(
+            web, "admin", "POST", A + "spaces/hold", {"id": "zz", "hold": True, "reason": "x"}
+        ).status_code
+        == 404
+    )
     forgot = call(web, "admin", "POST", A + "forget", {"ref": HR_REF, "reason": "asked"})
     assert forgot.status_code == 400 and forgot.json()["error"] == "on_hold"
     for who in ("b", "a"):
-        assert call(web, who, "POST", A + "spaces/hold",
-                    {"id": "hr", "hold": False}).status_code == 403
+        assert (
+            call(web, who, "POST", A + "spaces/hold", {"id": "hr", "hold": False}).status_code
+            == 403
+        )
     assert Store(web.root).spaces_get("hr")["held_at"]
     assert admin({"id": "hr", "hold": False}).status_code == 200
     assert Store(web.root).spaces_get("hr")["held_at"] is None
@@ -203,6 +221,7 @@ def test_a_dry_or_refused_call_changes_no_file(web):
 
 # ---- legal hold blocks a backup shred (R37 T7, plan D5) --------------------------------------
 
+
 @pytest.fixture
 def sw(tmp_path, monkeypatch):
     yield sealed_world(tmp_path, monkeypatch)
@@ -210,8 +229,10 @@ def sw(tmp_path, monkeypatch):
 
 
 def keyring_files(sw, escrow) -> dict[str, bytes]:
-    return {"live": (rootbackup.keys_dir(sw.root) / rootbackup.KEYRING_FILE).read_bytes(),
-            "escrow": escrow.read_bytes()}
+    return {
+        "live": (rootbackup.keys_dir(sw.root) / rootbackup.KEYRING_FILE).read_bytes(),
+        "escrow": escrow.read_bytes(),
+    }
 
 
 def test_a_hold_refuses_the_shred_and_changes_neither_keyring_copy(sw, tmp_path, caplog):

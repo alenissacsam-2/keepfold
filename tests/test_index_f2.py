@@ -35,13 +35,16 @@ PHRASE = "zqxforgetphrase"
 def _raw(root: Path) -> dict[str, int]:
     """File -> how many times PHRASE sits in its bytes, for every file of the cache registry:
     index.db, its -wal and -shm, index.db.bad-*, vectors/*.f32 and *.f16."""
-    return {p.name: p.read_bytes().lower().count(PHRASE.encode())
-            for p in forget.cache_files(root)}
+    return {p.name: p.read_bytes().lower().count(PHRASE.encode()) for p in forget.cache_files(root)}
 
 
 def _project(root: Path, name: str = "keepfold-app") -> None:
-    note(root, f"projects/{name}.md", f"id: {name}\ntitle: Keepfold app\nkind: project\n",
-         "# Keepfold app\n\nThe quarterly roadmap for the learner model.\n")
+    note(
+        root,
+        f"projects/{name}.md",
+        f"id: {name}\ntitle: Keepfold app\nkind: project\n",
+        "# Keepfold app\n\nThe quarterly roadmap for the learner model.\n",
+    )
 
 
 def _cold(root: Path) -> None:
@@ -55,8 +58,11 @@ def test_hook_cold_reads_store_readonly(root):
     Index(v, Catalog.load(v))  # a server run: the store holds the pages
     _cold(root)
     kf = root / ".keepfold"
-    before = {p.name: p.read_bytes() for p in kf.iterdir() if p.is_file()
-              and p.name in ("index.db", "index-snapshot.json")}
+    before = {
+        p.name: p.read_bytes()
+        for p in kf.iterdir()
+        if p.is_file() and p.name in ("index.db", "index-snapshot.json")
+    }
     got = prime_hook._related(v, "quarterly roadmap learner model", str(root), None)
     assert [i for i, _ in got] == ["keepfold-app"]
     # read-only: the file is as it was, a write through the connection is refused, and no
@@ -81,8 +87,12 @@ def test_hook_reads_nothing_without_a_store(root):
 
 
 def test_the_readers_see_private_pages_as_markers_only(root):
-    note(root, "projects/secret.md", "id: secret\ntitle: Secret\nkind: project\nprivate: true\n",
-         "# Secret\n\nquarterly roadmap\n")
+    note(
+        root,
+        "projects/secret.md",
+        "id: secret\ntitle: Secret\nkind: project\nprivate: true\n",
+        "# Secret\n\nquarterly roadmap\n",
+    )
     v = Vault(root)
     Index(v, Catalog.load(v))
     _cold(root)
@@ -100,22 +110,40 @@ def test_no_snapshot_readers():
     deleted (forget, index rebuild), skipped (backup), imported once (the store), or still
     written for ee's team spaces until brief H (index.py)."""
     allowed = {"index.py", "index_store.py", "index_admin.py", "backup.py", "forget.py"}
-    named = {p.name for p in SRC.rglob("*.py")
-             if "index-snapshot" in (t := p.read_text(encoding="utf-8")) or "SNAPSHOT" in t
-             or "save_snapshot" in t}
+    named = {
+        p.name
+        for p in SRC.rglob("*.py")
+        if "index-snapshot" in (t := p.read_text(encoding="utf-8"))
+        or "SNAPSHOT" in t
+        or "save_snapshot" in t
+    }
     assert named <= allowed, named - allowed
     # and no hook or reader goes through the Index's snapshot calls
-    for name in ("prime_hook.py", "delta.py", "dashboard.py", "loop_eval.py", "mcp_server.py",
-                 "brain_mcp.py"):
+    for name in (
+        "prime_hook.py",
+        "delta.py",
+        "dashboard.py",
+        "loop_eval.py",
+        "mcp_server.py",
+        "brain_mcp.py",
+    ):
         assert "snapshot_path" not in (SRC / name).read_text(encoding="utf-8")
 
 
 def _forget_setup(root, monkeypatch):
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
-    note(root, "notes/phrase-page.md", "id: phrase-page\ntitle: Gadget notes\n",
-         f"# Gadget notes\n\nthe {PHRASE} gizmo is in the cupboard {PHRASE}\n")
-    note(root, "notes/keep-page.md", "id: keep-page\ntitle: Weather\n",
-         "# Weather\n\nit rains in the evening\n")
+    note(
+        root,
+        "notes/phrase-page.md",
+        "id: phrase-page\ntitle: Gadget notes\n",
+        f"# Gadget notes\n\nthe {PHRASE} gizmo is in the cupboard {PHRASE}\n",
+    )
+    note(
+        root,
+        "notes/keep-page.md",
+        "id: keep-page\ntitle: Weather\n",
+        "# Weather\n\nit rains in the evening\n",
+    )
     v = Vault(root)
     idx = Index(v, Catalog.load(v))
     semantic.vectors(idx, FakeEmbed(), 4)
@@ -131,7 +159,8 @@ def test_forget_scrubs_store_and_vectors_with_live_brain(root, monkeypatch):
     assert list((kf / "vectors").glob("*.f32")), "the vector map was built"
     assert sum(_raw(root).values()) > 0, "the store holds the phrase before the forget"
     (kf / "index.db.bad-1700000000").write_bytes(
-        (kf / "index.db").read_bytes() + f" {PHRASE}".encode())  # a quarantined copy
+        (kf / "index.db").read_bytes() + f" {PHRASE}".encode()
+    )  # a quarantined copy
     asked, real = [], brain_host.compact_op
 
     def spy(r):
@@ -140,7 +169,9 @@ def test_forget_scrubs_store_and_vectors_with_live_brain(root, monkeypatch):
         async def counted(conn, req):
             asked.append(1)
             await handler(conn, req)
+
         return counted
+
     monkeypatch.setattr(brain_host, "compact_op", spy)
     t, _ = run_thread(root, idle_s=30)  # the brain: its own thread, the daemon's code
     try:
@@ -197,8 +228,12 @@ def test_a_finish_without_a_store_builds_none_unless_the_receipt_needs_one(root)
 
 
 def test_index_rebuild_command(root, monkeypatch):
-    note(root, "notes/rebuild-page.md", "id: rebuild-page\ntitle: Rebuild\n",
-         "# Rebuild\n\nwalruses sing at dawn\n")
+    note(
+        root,
+        "notes/rebuild-page.md",
+        "id: rebuild-page\ntitle: Rebuild\n",
+        "# Rebuild\n\nwalruses sing at dawn\n",
+    )
     v = Vault(root)
     Index(v, Catalog.load(v))
     _cold(root)
@@ -242,7 +277,10 @@ def test_doctor_deep_and_leftovers(root, monkeypatch):
     names = {r[1]: r for r in rows}
     assert names["Search index integrity"][0] == "PASS"
     assert names["Copies of a damaged search index"][0] == "WARN"
-    assert names["Old vector files"][0] == "WARN" and "vectors-77.f16" in names[
-        "Old vector files"][2] and "vectors-77.f32" in names["Old vector files"][2]
+    assert (
+        names["Old vector files"][0] == "WARN"
+        and "vectors-77.f16" in names["Old vector files"][2]
+        and "vectors-77.f32" in names["Old vector files"][2]
+    )
     res = CliRunner().invoke(app, ["doctor", "--deep", "--vault", str(root)])
     assert "Search index store" in res.output and "Search index integrity" in res.output

@@ -25,18 +25,40 @@ def w(team_root, team_cfg, https_app):
 def propose(w, title="Proposed page", who="a", client="claude-ai"):
     v = policy.view_for(w.root, policy.Principal(w.ids[who], "mcp", None, "t"))
     with seams.acting_as(policy.Caller(policy.Principal(w.ids[who], "mcp", None, "t"), v)):
-        return queue.propose(w.root, v, "hr", "keepfold_add",
-                             {"kind": "note", "title": title, "fields": {"summary": "one line"}},
-                             client)["id"]
+        return queue.propose(
+            w.root,
+            v,
+            "hr",
+            "keepfold_add",
+            {"kind": "note", "title": title, "fields": {"summary": "one line"}},
+            client,
+        )["id"]
 
 
 # ---- every route needs a session --------------------------------------------------------------
 
-GETS = ["/api/team/me", "/api/team/spaces", "/api/team/search?q=x", "/api/team/read?ref=x",
-        "/api/team/queue?space=hr", "/api/team/queue/mine", "/api/team/receipts?space=hr",
-        "/api/team/tokens", "/team/", "/team/team.js", "/team/admin.js", "/team/team.css"]
-POSTS = ["/api/team/tokens", "/api/team/tokens/revoke", "/api/team/queue/approve",
-         "/api/team/queue/reject", "/api/team/queue/undo", "/api/team/export"]
+GETS = [
+    "/api/team/me",
+    "/api/team/spaces",
+    "/api/team/search?q=x",
+    "/api/team/read?ref=x",
+    "/api/team/queue?space=hr",
+    "/api/team/queue/mine",
+    "/api/team/receipts?space=hr",
+    "/api/team/tokens",
+    "/team/",
+    "/team/team.js",
+    "/team/admin.js",
+    "/team/team.css",
+]
+POSTS = [
+    "/api/team/tokens",
+    "/api/team/tokens/revoke",
+    "/api/team/queue/approve",
+    "/api/team/queue/reject",
+    "/api/team/queue/undo",
+    "/api/team/export",
+]
 
 
 @pytest.mark.parametrize("path", GETS)
@@ -60,6 +82,7 @@ def test_the_steward_routes_refuse_a_member_who_is_not_one(w):
 
 # ---- me and spaces ---------------------------------------------------------------------------
 
+
 def test_me_names_the_caller_and_the_license(w):
     me = call(w, "a", "GET", "/api/team/me").json()
     assert (me["name"], me["role"], me["license"]["mode"]) == ("Alice", "member", "evaluation")
@@ -68,11 +91,13 @@ def test_me_names_the_caller_and_the_license(w):
 
 def test_spaces_lists_only_what_the_caller_may_read(w):
     assert call(w, "a", "GET", "/api/team/spaces").json()["spaces"] == [
-        {"id": "hr", "name": "HR", "perm": "steward"}]
+        {"id": "hr", "name": "HR", "perm": "steward"}
+    ]
     assert call(w, "b", "GET", "/api/team/spaces").json() == {"spaces": []}
 
 
 # ---- search and read ---------------------------------------------------------------------------
+
 
 def test_search_finds_a_page_for_a_reader_and_nothing_for_anyone_else(w):
     hits = call(w, "a", "GET", f"/api/team/search?q={CANARIES['hr_title']}").json()["results"]
@@ -102,15 +127,16 @@ def test_read_returns_plain_text_and_refuses_what_the_caller_may_not_see(w):
 
 def test_errors_never_repeat_the_input(w):
     for method, path, body in [
-            ("GET", f"/api/team/read?ref={ECHO}", None),
-            ("GET", f"/api/team/receipts?space={ECHO}", None),
-            ("GET", f"/api/team/queue?space={ECHO}", None),
-            ("POST", "/api/team/tokens", {"label": f"bad label {ECHO}"}),
-            ("POST", "/api/team/tokens", {"label": "ok", "days": ECHO}),
-            ("POST", "/api/team/tokens/revoke", {"id": ECHO}),
-            ("POST", "/api/team/queue/approve", {"space": "hr", "id": ECHO}),
-            ("POST", "/api/team/queue/approve", {"space": ECHO, "id": ECHO}),
-            ("POST", "/api/team/export", {"space": ECHO})]:
+        ("GET", f"/api/team/read?ref={ECHO}", None),
+        ("GET", f"/api/team/receipts?space={ECHO}", None),
+        ("GET", f"/api/team/queue?space={ECHO}", None),
+        ("POST", "/api/team/tokens", {"label": f"bad label {ECHO}"}),
+        ("POST", "/api/team/tokens", {"label": "ok", "days": ECHO}),
+        ("POST", "/api/team/tokens/revoke", {"id": ECHO}),
+        ("POST", "/api/team/queue/approve", {"space": "hr", "id": ECHO}),
+        ("POST", "/api/team/queue/approve", {"space": ECHO, "id": ECHO}),
+        ("POST", "/api/team/export", {"space": ECHO}),
+    ]:
         r = call(w, "a", method, path, body)
         assert r.status_code in (400, 403, 404), (path, r.status_code)
         assert ECHO not in r.text, path
@@ -118,16 +144,23 @@ def test_errors_never_repeat_the_input(w):
 
 # ---- the queue -----------------------------------------------------------------------------------
 
+
 def test_a_steward_sees_proposals_approves_and_undoes(w):
     qid = propose(w, "Onboarding checklist")
     items = call(w, "a", "GET", "/api/team/queue?space=hr").json()["items"]
     assert [(i["id"], i["who"], i["tool"], i["args"]["title"]) for i in items] == [
-        (qid, "Alice / claude-ai", "keepfold_add", "Onboarding checklist")]
+        (qid, "Alice / claude-ai", "keepfold_add", "Onboarding checklist")
+    ]
     mine = call(w, "a", "GET", "/api/team/queue/mine").json()["items"]
     assert [i["id"] for i in mine] == [qid]
     assert call(w, "b", "GET", "/api/team/queue/mine").json() == {"items": []}
-    r = call(w, "a", "POST", "/api/team/queue/approve",
-             {"space": "hr", "id": qid, "edits": {"title": "Onboarding steps"}})
+    r = call(
+        w,
+        "a",
+        "POST",
+        "/api/team/queue/approve",
+        {"space": "hr", "id": qid, "edits": {"title": "Onboarding steps"}},
+    )
     assert r.status_code == 200 and r.json() == {"ok": True, "id": qid}
     found = call(w, "a", "GET", "/api/team/search?q=Onboarding").json()["results"]
     assert any("Onboarding steps" in h["title"] for h in found)
@@ -142,7 +175,10 @@ def test_a_steward_sees_proposals_approves_and_undoes(w):
 
 def test_reject_drops_a_proposal_and_an_unknown_one_is_a_404(w):
     qid = propose(w)
-    assert call(w, "a", "POST", "/api/team/queue/reject", {"space": "hr", "id": qid}).status_code == 200
+    assert (
+        call(w, "a", "POST", "/api/team/queue/reject", {"space": "hr", "id": qid}).status_code
+        == 200
+    )
     assert call(w, "a", "GET", "/api/team/queue?space=hr").json() == {"items": []}
     again = call(w, "a", "POST", "/api/team/queue/reject", {"space": "hr", "id": qid})
     assert again.status_code == 404
@@ -155,6 +191,7 @@ def test_receipts_need_read_access_to_the_space(w):
 
 # ---- tokens -------------------------------------------------------------------------------------
 
+
 def test_create_list_and_revoke_a_token(w):
     st = Store(w.root)
     made = call(w, "b", "POST", "/api/team/tokens", {"label": "laptop", "days": 30})
@@ -166,7 +203,9 @@ def test_create_list_and_revoke_a_token(w):
     row = next(t for t in listed.json()["tokens"] if t["id"] == tid)
     assert (row["label"], row["state"]) == ("laptop", "live")
     # a token that is not yours reads as missing
-    assert call(w, "b", "POST", "/api/team/tokens/revoke", {"id": w.token_ids["a"]}).status_code == 404
+    assert (
+        call(w, "b", "POST", "/api/team/tokens/revoke", {"id": w.token_ids["a"]}).status_code == 404
+    )
     assert tokens.verify(st, w.tokens["a"])
     assert call(w, "b", "POST", "/api/team/tokens/revoke", {"id": tid}).status_code == 200
     with pytest.raises(policy.Denied):
@@ -177,9 +216,12 @@ def test_create_list_and_revoke_a_token(w):
 
 # ---- export -------------------------------------------------------------------------------------
 
+
 def zip_text(resp) -> tuple[str, str]:
     z = zipfile.ZipFile(io.BytesIO(resp.content))
-    return " ".join(z.namelist()), "".join(z.read(n).decode("utf-8", "replace") for n in z.namelist())
+    return " ".join(z.namelist()), "".join(
+        z.read(n).decode("utf-8", "replace") for n in z.namelist()
+    )
 
 
 def test_my_export_is_a_zip_download_of_my_own_space(w):
@@ -197,6 +239,7 @@ def test_a_space_export_is_for_its_stewards_and_admins(w):
 
 
 # ---- the page shell -----------------------------------------------------------------------------
+
 
 def test_the_shell_sends_the_anonymous_to_the_login(w):
     r = call(w, None, "GET", "/team/")

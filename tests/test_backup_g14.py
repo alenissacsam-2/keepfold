@@ -16,8 +16,15 @@ from keepfold.seal import X25519Identity
 from keepfold.vault import VaultError
 
 # fake secrets: none may ever reach a backup, plain or sealed
-FAKES = ("FAKE-API-KEY-1f3a", "FAKE-TOKEN-77b2", "cloud.example.invalid", "FAKE-PASSWORD-9c",
-         "FAKE-SECRET-4d", "sk-FAKEFAKEFAKEFAKEFAKE00", "FAKE-AUTH-HDR-5e")
+FAKES = (
+    "FAKE-API-KEY-1f3a",
+    "FAKE-TOKEN-77b2",
+    "cloud.example.invalid",
+    "FAKE-PASSWORD-9c",
+    "FAKE-SECRET-4d",
+    "sk-FAKEFAKEFAKEFAKEFAKE00",
+    "FAKE-AUTH-HDR-5e",
+)
 CHAT = "01HZZZZZZZZZZZZZZZZZZZZZZA"
 CHAT_TEXT = '{"role": "user", "text": "CHAT-CANARY-31"}\n'
 
@@ -32,14 +39,24 @@ def _fast(monkeypatch):
 
 def _config(root: Path) -> dict:
     return {
-        "vault": str(root), "version": 1,
+        "vault": str(root),
+        "version": 1,
         "exclude": ["D:/secret-project"],
-        "browse": {"enabled": True, "api_key": FAKES[0], "interval_hours": 4,
-                   "nested": {"auth_header": FAKES[6], "keep": "yes"}},
+        "browse": {
+            "enabled": True,
+            "api_key": FAKES[0],
+            "interval_hours": 4,
+            "nested": {"auth_header": FAKES[6], "keep": "yes"},
+        },
         "chat": {"length": "long", "history": False, "sources": {"notes": True}},
         "mcp": {"tools": "all", "access_token": FAKES[1]},
-        "localllm": {"enabled": True, "model": "qwen", "runner": "ollama",
-                     "url": f"http://{FAKES[2]}:8080", "api_password": FAKES[3]},
+        "localllm": {
+            "enabled": True,
+            "model": "qwen",
+            "runner": "ollama",
+            "url": f"http://{FAKES[2]}:8080",
+            "api_password": FAKES[3],
+        },
         "git": {"on": True, "client_secret": FAKES[4], "note": FAKES[5]},
         "cloudllm": {"provider": "x", "base_url": f"https://{FAKES[2]}/v1", "api_key_env": "K"},
         "app": {"night": True},
@@ -48,6 +65,7 @@ def _config(root: Path) -> dict:
 
 def _members(zp: Path, **kw) -> dict[str, bytes]:
     from contextlib import ExitStack
+
     with ExitStack() as st:
         z, _ = backup._open_zip(zp, kw.get("passphrase"), kw.get("recovery_key"), st)
         return {i.filename: z.read(i) for i in z.infolist() if not i.is_dir()}
@@ -55,6 +73,7 @@ def _members(zp: Path, **kw) -> dict[str, bytes]:
 
 def _settings(zp: Path, **kw):
     from ruamel.yaml import YAML
+
     raw = _members(zp, **kw).get(backup.SETTINGS_MEMBER)
     return None if raw is None else YAML(typ="safe").load(raw.decode("utf-8"))
 
@@ -66,6 +85,7 @@ def _chat(root: Path) -> None:
 
 
 # ---- 1. settings in the zip ---------------------------------------------------------------
+
 
 def test_plain_backup_holds_only_the_allow_listed_settings(root):
     taint.write_config(_config(root))
@@ -105,15 +125,29 @@ def test_no_settings_file_when_nothing_is_allowed(root):
 
 
 def test_deny_filter_by_key_name_and_value(root):
-    out = backup.settings({"browse": {"a_URL": "x", "Api_Key": "x", "base_uri": "x",
-                                      "cookie": "x", "host": "h", "ok": 1, "path": "https://a/b",
-                                      "keys": 2,
-                                      "list": [{"token": 1, "fine": 2}, "sk-" + "a" * 20]},
-                           "vault": "v", "backup": {"recovery": "r"}, "cloudllm": {"x": 1}})
+    out = backup.settings(
+        {
+            "browse": {
+                "a_URL": "x",
+                "Api_Key": "x",
+                "base_uri": "x",
+                "cookie": "x",
+                "host": "h",
+                "ok": 1,
+                "path": "https://a/b",
+                "keys": 2,
+                "list": [{"token": 1, "fine": 2}, "sk-" + "a" * 20],
+            },
+            "vault": "v",
+            "backup": {"recovery": "r"},
+            "cloudllm": {"x": 1},
+        }
+    )
     assert out == {"browse": {"ok": 1, "list": [{"fine": 2}]}}
 
 
 # ---- 2. restore applies settings only after a prompt ----------------------------------------
+
 
 def _stick(root, tmp_path, monkeypatch, seal_it=False):
     """A backup made with settings, then a new computer with its own, different config."""
@@ -145,8 +179,12 @@ def test_restore_prompt_accepts(root, tmp_path, monkeypatch):
         assert fake not in r.output
     length, llm, ex = _local()
     assert (length, ex) == ("long", ["D:/secret-project"])
-    assert llm == {"enabled": True, "model": "qwen", "runner": "ollama",
-                   "url": "http://127.0.0.1:1234"}  # this computer's own address stays
+    assert llm == {
+        "enabled": True,
+        "model": "qwen",
+        "runner": "ollama",
+        "url": "http://127.0.0.1:1234",
+    }  # this computer's own address stays
     assert "vault" not in taint.config() and "backup" not in taint.config()
 
 
@@ -197,8 +235,10 @@ def test_sealed_restore_applies_settings_after_prompt(root, tmp_path, monkeypatc
     r = _run(["restore", str(zp), str(tmp_path / "out"), "--passphrase-stdin"], stdin=PW + "\n")
     assert r.exit_code == 0  # the passphrase line took stdin: the prompt answered no
     assert _local()[0] == "short"
-    r = _run(["restore", str(zp), str(tmp_path / "out2"), "--passphrase-stdin",
-              "--apply-settings"], stdin=PW + "\n")
+    r = _run(
+        ["restore", str(zp), str(tmp_path / "out2"), "--passphrase-stdin", "--apply-settings"],
+        stdin=PW + "\n",
+    )
     assert r.exit_code == 0, r.output
     assert _local()[0] == "long"
 
@@ -230,8 +270,11 @@ def test_a_crafted_settings_file_is_filtered_again(root, tmp_path, monkeypatch):
         for i in src.infolist():
             if i.filename != backup.SETTINGS_MEMBER:
                 dst.writestr(i, src.read(i.filename))
-        dst.writestr(backup.SETTINGS_MEMBER, "vault: /evil\nchat: {length: long, api_key: k}\n"
-                     "cloudllm: {base_url: 'https://evil.invalid'}\n")
+        dst.writestr(
+            backup.SETTINGS_MEMBER,
+            "vault: /evil\nchat: {length: long, api_key: k}\n"
+            "cloudllm: {base_url: 'https://evil.invalid'}\n",
+        )
     r = _run(["restore", str(bad), str(tmp_path / "out"), "--apply-settings"])
     assert r.exit_code == 0, r.output
     c = taint.config()
@@ -239,6 +282,7 @@ def test_a_crafted_settings_file_is_filtered_again(root, tmp_path, monkeypatch):
 
 
 # ---- 3. import-key --------------------------------------------------------------------------
+
 
 def _two_machines(root, tmp_path, monkeypatch):
     _seed(root)
@@ -252,12 +296,14 @@ def _two_machines(root, tmp_path, monkeypatch):
 
 
 def test_import_key_from_stdin_stores_and_new_backups_are_encrypted(
-        root, tmp_path, monkeypatch, caplog):
+    root, tmp_path, monkeypatch, caplog
+):
     caplog.set_level(logging.DEBUG)
     pub, secret, zp = _two_machines(root, tmp_path, monkeypatch)
     assert credstore.get(bk.CRED_NAME) is None
-    r = _run(["backup", "import-key", "-", "--check", str(zp), "--vault", str(root)],
-             stdin=secret + "\n")
+    r = _run(
+        ["backup", "import-key", "-", "--check", str(zp), "--vault", str(root)], stdin=secret + "\n"
+    )
     assert r.exit_code == 0, r.output
     assert secret not in r.output and secret not in caplog.text
     assert credstore.get(bk.CRED_NAME) == secret.encode()
@@ -292,8 +338,15 @@ def test_import_key_never_takes_the_key_as_an_argument(root, tmp_path, monkeypat
     assert r.exit_code != 0 and secret not in r.output and credstore.get(bk.CRED_NAME) is None
 
 
-@pytest.mark.parametrize("line", ["", "hello", "AGE-SECRET-KEY-1QQQQQQQQ",
-                                  "age1fk6a86yxwucvr757nvh8025z6zfh5c0au36q2ttuzzn0e5ttpvvsv8kyz5"])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "",
+        "hello",
+        "AGE-SECRET-KEY-1QQQQQQQQ",
+        "age1fk6a86yxwucvr757nvh8025z6zfh5c0au36q2ttuzzn0e5ttpvvsv8kyz5",
+    ],
+)
 def test_import_key_refuses_a_bad_key(root, tmp_path, monkeypatch, line):
     _two_machines(root, tmp_path, monkeypatch)
     r = _run(["backup", "import-key", "-", "--vault", str(root)], stdin=line + "\n")
@@ -303,12 +356,12 @@ def test_import_key_refuses_a_bad_key(root, tmp_path, monkeypatch, line):
     assert "recovery" not in taint.config().get("backup", {})
 
 
-def test_import_key_check_refuses_a_key_that_does_not_open_the_backup(
-        root, tmp_path, monkeypatch):
+def test_import_key_check_refuses_a_key_that_does_not_open_the_backup(root, tmp_path, monkeypatch):
     _pub, _secret, zp = _two_machines(root, tmp_path, monkeypatch)
     other = X25519Identity.generate().secret_string()
-    r = _run(["backup", "import-key", "-", "--check", str(zp), "--vault", str(root)],
-             stdin=other + "\n")
+    r = _run(
+        ["backup", "import-key", "-", "--check", str(zp), "--vault", str(root)], stdin=other + "\n"
+    )
     assert r.exit_code == 1 and "does not open" in r.output and other not in r.output
     assert credstore.get(bk.CRED_NAME) is None
 
@@ -316,16 +369,20 @@ def test_import_key_check_refuses_a_key_that_does_not_open_the_backup(
 def test_import_key_check_refuses_a_plain_zip(root, tmp_path, monkeypatch):
     plain = backup.backup(root)
     _device(monkeypatch, tmp_path / "other")
-    r = _run(["backup", "import-key", "-", "--check", str(plain), "--vault", str(root)],
-             stdin=X25519Identity.generate().secret_string() + "\n")
+    r = _run(
+        ["backup", "import-key", "-", "--check", str(plain), "--vault", str(root)],
+        stdin=X25519Identity.generate().secret_string() + "\n",
+    )
     assert r.exit_code == 1 and "not encrypted" in r.output
 
 
 def test_import_key_does_not_replace_a_different_key(root, tmp_path, monkeypatch):
     _setup(root)
     mine = credstore.get(bk.CRED_NAME)
-    r = _run(["backup", "import-key", "-", "--vault", str(root)],
-             stdin=X25519Identity.generate().secret_string() + "\n")
+    r = _run(
+        ["backup", "import-key", "-", "--vault", str(root)],
+        stdin=X25519Identity.generate().secret_string() + "\n",
+    )
     assert r.exit_code == 1 and credstore.get(bk.CRED_NAME) == mine
     r = _run(["backup", "import-key", "-", "--vault", str(root)], stdin=mine.decode() + "\n")
     assert r.exit_code == 0 and "already" in r.output
@@ -337,6 +394,7 @@ def test_import_key_error_is_a_plain_sentence(root):
 
 
 # ---- 4. --with-chats ------------------------------------------------------------------------
+
 
 def test_default_backup_leaves_chats_out(root):
     _chat(root)
@@ -388,6 +446,7 @@ def test_the_app_calls_backup_with_no_options(root):
 
 
 # ---- lead review fixes ----------------------------------------------------------------------
+
 
 def test_no_private_zip_carries_no_settings(root):
     """A --no-private zip is the one meant to be shared; the browse section names the sites the

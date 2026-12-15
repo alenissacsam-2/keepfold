@@ -20,6 +20,7 @@ SNAP = Path(__file__).parent / "fixtures" / "mcp_split"
 
 def tools_list(root) -> str:
     """The tools/list result as a client receives it, as stable JSON."""
+
     async def main():
         async with Client(build_server(Vault(root))) as c:
             return (await c.list_tools()).model_dump(mode="json", by_alias=True)
@@ -31,6 +32,7 @@ def test_tools_list_byte_identical(root):
     # the first "version" is _meta's serverInfo, which follows each release; the tools must not
     def same(s: str) -> str:
         return re.sub(r'("version": )"[^"]*"', r'"*"', s, count=1)
+
     assert same(tools_list(root)) == same((SNAP / "tools_list.json").read_text(encoding="utf-8"))
 
 

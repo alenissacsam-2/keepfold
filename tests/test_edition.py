@@ -32,9 +32,11 @@ def study(root_committed):
 
 def _tree(root: Path) -> dict:
     """Every note and event under the vault (not the app's own caches or git), as hashes."""
-    return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted(root.rglob("*")) if p.is_file()
-            and p.relative_to(root).parts[0] not in (".git", ".keepfold")}
+    return {
+        p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in sorted(root.rglob("*"))
+        if p.is_file() and p.relative_to(root).parts[0] not in (".git", ".keepfold")
+    }
 
 
 def _names(root) -> set[str]:
@@ -71,14 +73,16 @@ def test_a_vault_with_study_data_defaults_to_student_and_keeps_it(study, monkeyp
 
 @pytest.mark.parametrize("edition", ["personal", "business"])
 def test_switching_turns_study_off_and_back_and_never_touches_the_notes(
-        study, monkeypatch, edition):
+    study, monkeypatch, edition
+):
     _quiet(monkeypatch)
     before = _tree(study)
     srv, app = _serve(study)
     try:
         assert call(app, "GET", "/api/home")[1]["studies"] is True
         assert call(app, "POST", "/api/about/edition", {"edition": edition})[1] == {
-            "edition": edition}
+            "edition": edition
+        }
         assert call(app, "GET", "/api/about")[1]["edition"] == edition
         home = call(app, "GET", "/api/home")[1]
         assert home["edition"] == edition and home["studies"] is False
@@ -105,15 +109,25 @@ def test_the_picks_never_turn_study_on_in_personal(study, monkeypatch):
         srv.server_close()
 
 
-@pytest.mark.parametrize("body", [{}, {"edition": "pro"}, {"edition": ["student"]},
-                                  {"edition": "student", "x": 1}, {"edition": None}])
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"edition": "pro"},
+        {"edition": ["student"]},
+        {"edition": "student", "x": 1},
+        {"edition": None},
+    ],
+)
 def test_the_edition_route_takes_one_known_edition(study, monkeypatch, body):
     _quiet(monkeypatch)
     srv, app = _serve(study)
     try:
         assert call(app, "POST", "/api/about/edition", body)[0] == 400
-        assert call(app, "POST", "/api/about/edition", {"edition": "personal"},
-                    token=False)[0] in (401, 403)
+        assert call(app, "POST", "/api/about/edition", {"edition": "personal"}, token=False)[0] in (
+            401,
+            403,
+        )
         assert flags.edition() == "student"
     finally:
         srv.shutdown()
@@ -140,8 +154,11 @@ def test_mcp_tools_five_in_personal_lists_no_study_tool(study):
 def test_the_first_run_maps_the_picks_to_a_suggestion(study):
     assert intent.edition_for([]) is None
     assert intent.edition_for(["student"]) == intent.edition_for(["learning", "goals"]) == "student"
-    assert intent.edition_for(["working"]) == intent.edition_for(["remember", "research"]) \
+    assert (
+        intent.edition_for(["working"])
+        == intent.edition_for(["remember", "research"])
         == "personal"
+    )
     app = server.App(study)
     st = app.setup()["edition"]
     assert st == {"value": "student", "suggest": None, "asked": False}
@@ -165,6 +182,7 @@ def test_the_first_runs_answer_is_stored_once_and_is_config_only(study):
 
 # ---- the Business screen ----------------------------------------------------------------------
 
+
 @pytest.fixture
 def biz(study, monkeypatch):
     """An app with a fake business package (`pkg` says what it carries) and no real process."""
@@ -173,9 +191,16 @@ def biz(study, monkeypatch):
     monkeypatch.setattr(setup_routes, "business_package", lambda: dict(pkg))
     ran = []
     stdin = []  # what each run_proc call was given on its standard input
-    monkeypatch.setattr(actions, "run_proc", lambda job, args, env=None, input=None: (
-        ran.append(args), stdin.append(input), job.say("running: " + " ".join(args)),
-        {"ok": True, "lines": ["Team root: x", "https://h:8443/auth/bootstrap#C"]})[-1])
+    monkeypatch.setattr(
+        actions,
+        "run_proc",
+        lambda job, args, env=None, input=None: (
+            ran.append(args),
+            stdin.append(input),
+            job.say("running: " + " ".join(args)),
+            {"ok": True, "lines": ["Team root: x", "https://h:8443/auth/bootstrap#C"]},
+        )[-1],
+    )
     monkeypatch.setattr(actions, "_popen", lambda *a, **k: ran.append(("popen", *a)))
     flags.set_edition("business")
     srv, app = _serve(study)
@@ -192,6 +217,7 @@ def _wait(app):
         if not app.jobs.running():
             return app.jobs.cur
         import time
+
         time.sleep(0.05)
     raise AssertionError("job still running")
 
@@ -222,12 +248,21 @@ def test_join_says_it_is_coming_until_the_package_carries_it(biz):
     assert biz.ran == []
 
 
-@pytest.mark.parametrize("bad", [
-    {**BODY, "url": "http://h"}, {**BODY, "code": "a b"}, {"url": "https://h", "code": "abcd1234"},
-    {k: v for k, v in BODY.items() if k != "fingerprint"},
-    {**BODY, "fingerprint": ""}, {**BODY, "fingerprint": FP[:-3]},
-    {**BODY, "fingerprint": "zz" * 32},
-    {**BODY, "fingerprint": FP + ":00"}, {**BODY, "fingerprint": 5}, {**BODY, "extra": 1}])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {**BODY, "url": "http://h"},
+        {**BODY, "code": "a b"},
+        {"url": "https://h", "code": "abcd1234"},
+        {k: v for k, v in BODY.items() if k != "fingerprint"},
+        {**BODY, "fingerprint": ""},
+        {**BODY, "fingerprint": FP[:-3]},
+        {**BODY, "fingerprint": "zz" * 32},
+        {**BODY, "fingerprint": FP + ":00"},
+        {**BODY, "fingerprint": 5},
+        {**BODY, "extra": 1},
+    ],
+)
 def test_join_refuses_a_missing_or_malformed_body(biz, bad):
     biz.pkg["join"] = True
     assert call(biz, "POST", "/api/business/join", bad)[0] == 400
@@ -261,9 +296,12 @@ def test_join_passes_the_code_on_stdin_never_in_the_arguments_or_the_job_lines(b
 def test_run_proc_hands_its_input_to_the_child_on_stdin_only(tmp_path):
     """The real thing: the child reads the secret from stdin; its command line holds none."""
     import sys
+
     script = tmp_path / "child.py"
-    script.write_text("import sys\nprint('argv', sys.argv[1:])\nprint('stdin', sys.stdin.read())\n",
-                      encoding="utf-8")
+    script.write_text(
+        "import sys\nprint('argv', sys.argv[1:])\nprint('stdin', sys.stdin.read())\n",
+        encoding="utf-8",
+    )
     job = server.Job("t", "business", False)
     out = actions.run_proc(job, [sys.executable, str(script), "join"], input=b"kft_s3cret\n")
     assert out["ok"] and "stdin kft_s3cret" in out["lines"]
@@ -275,8 +313,14 @@ def test_run_proc_hands_its_input_to_the_child_on_stdin_only(tmp_path):
 
 def test_the_job_drops_any_line_that_echoes_the_code(biz, monkeypatch):
     biz.pkg["join"] = True
-    monkeypatch.setattr(actions, "run_proc", lambda job, args, env=None, input=None: {
-        "ok": True, "lines": ["Joined", "oops " + BODY["code"]]})
+    monkeypatch.setattr(
+        actions,
+        "run_proc",
+        lambda job, args, env=None, input=None: {
+            "ok": True,
+            "lines": ["Joined", "oops " + BODY["code"]],
+        },
+    )
     call(biz, "POST", "/api/business/join", BODY)
     assert _wait(biz).result["lines"] == ["Joined"]
 
@@ -293,6 +337,7 @@ def test_running_the_server_inits_the_team_folder_then_serves_in_its_own_process
 
 def test_the_package_probe_finds_no_package_in_this_environment(monkeypatch):
     from keepfold import seams
+
     monkeypatch.setattr(seams, "plugins", lambda group: [])
     assert setup_routes.business_package() == {"installed": False, "join": False}
 

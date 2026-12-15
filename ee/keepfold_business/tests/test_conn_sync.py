@@ -56,7 +56,7 @@ class Log(conn_kit.FakeConnector):
     def changes(self, http, cursor, limit):
         self.up.call()
         i = int(cursor or 0)
-        page = self.up.log[i:i + limit]
+        page = self.up.log[i : i + limit]
         return page, str(i + len(page)), i + len(page) < len(self.up.log)
 
     def acl(self, http, scope, etag):
@@ -69,7 +69,7 @@ class Log(conn_kit.FakeConnector):
         if etag is not None and etag == s.etag:
             raise conn.Unchanged
         rs, got = sorted(s.readers), set()
-        for part in (rs[:len(rs) // 2], rs[len(rs) // 2:]):
+        for part in (rs[: len(rs) // 2], rs[len(rs) // 2 :]):
             self.up.call()
             got |= set(part)
         return conn.Acl(scope, frozenset(got), s.public, s.etag)
@@ -138,14 +138,16 @@ class World:
         conn_kit.register_fake_kind(self.up)
         k = conn.KINDS["fake"]
         conn.KINDS["fake"] = conn.Kind(
-            k.check, lambda c: cls(self.up, c.get("host", "api.fake.test")))
+            k.check, lambda c: cls(self.up, c.get("host", "api.fake.test"))
+        )
         self.team = Store(root)
         self.team.connectors_add(CID, "fake", cfg or {}, ["*"], "t")
         credstore.put(conn.cred_name(CID), SECRET)
 
     def sync(self, **kw):
-        return conn_sync.sync_all(self.root, clock=self.clock, rng=lambda: self.rng,
-                                  fetch=self.fetch, **kw).get(CID)
+        return conn_sync.sync_all(
+            self.root, clock=self.clock, rng=lambda: self.rng, fetch=self.fetch, **kw
+        ).get(CID)
 
     def advance(self, **kw):
         self.clock.advance(**kw)
@@ -184,6 +186,7 @@ def _env(monkeypatch):
 
     def no_sleep(*a):
         raise AssertionError("the sync job must never sleep")
+
     monkeypatch.setattr(time, "sleep", no_sleep)
     yield creds
     credstore.use(None)
@@ -202,6 +205,7 @@ def w(team_root):
 
 
 # ---- the first sync, ACL before items ------------------------------------------------------------
+
 
 def test_first_sync_shows_each_principal_only_its_scopes(w):
     r = w.sync()
@@ -242,6 +246,7 @@ def test_changes_are_paged_and_the_cursor_moves_with_each_page(w):
 
 
 # ---- revocation, deletion, scope loss ------------------------------------------------------------
+
 
 def test_revocation_shows_until_the_next_acl_pass_then_hides(w):
     w.sync()
@@ -333,6 +338,7 @@ def test_an_item_with_a_bad_key_is_skipped_not_stored(w):
 
 # ---- reconcile: deletes only after a complete listing --------------------------------------------
 
+
 def test_reconcile_deletes_a_silently_dropped_item_after_a_day_not_before(w):
     w.sync()
     w.up.items.pop("issue:1:1")  # no change event
@@ -356,6 +362,7 @@ def test_a_reconcile_that_does_not_finish_deletes_nothing(w):
             self.up.call()
             raise conn_kit.UpstreamError("mid listing")
         return real(self, http, scope)
+
     w.cls.keys = broken
     try:
         w.sync()
@@ -376,6 +383,7 @@ def test_reconcile_fetches_an_item_whose_event_was_missed(w):
 
 
 # ---- caps and retention --------------------------------------------------------------------------
+
 
 def test_the_item_cap_stops_ingest_and_deletes_nothing(team_root):
     w = World(team_root, {"max_items": 2})
@@ -400,15 +408,18 @@ def test_max_age_days_skips_and_deletes_old_items(team_root):
 
 # ---- identities ----------------------------------------------------------------------------------
 
+
 def test_the_identities_pass_maps_a_verified_email(w):
     uid = w.team.users_add("a@firm.test")
     w.up.idents = [("42", "email", "a@firm.test")]
     w.sync()
     assert [(r["ext"], r["user_id"], r["how"]) for r in w.team.conn_ids_list(cid=CID)] == [
-        ("42", uid, "email")]
+        ("42", uid, "email")
+    ]
 
 
 # ---- the scheduler: pauses, backoff, budgets, wall time, no sleeping -----------------------------
+
 
 def test_idle_ticks_do_nothing_and_open_no_store(w, monkeypatch):
     w.sync()
@@ -416,6 +427,7 @@ def test_idle_ticks_do_nothing_and_open_no_store(w, monkeypatch):
 
     def boom(*a, **k):
         raise AssertionError("opened a store with nothing due")
+
     monkeypatch.setattr(ConnStore, "writer", boom)
     assert w.sync() is None
 
@@ -509,9 +521,16 @@ def test_backoff_full_jitter_scales_with_the_random_draw(team_root):
     assert w.cursor("sync:next_at").startswith("2026-12-08T12:00:15")
 
 
-@pytest.mark.parametrize("answer, word", [
-    (net.EgressError("timeout"), "timeout"), (net.EgressError("zero_egress"), "zero_egress"),
-    ((401, {}, b""), "denied"), ((403, {}, b""), "denied"), ((418, {}, b""), "rejected")])
+@pytest.mark.parametrize(
+    "answer, word",
+    [
+        (net.EgressError("timeout"), "timeout"),
+        (net.EgressError("zero_egress"), "zero_egress"),
+        ((401, {}, b""), "denied"),
+        ((403, {}, b""), "denied"),
+        ((418, {}, b""), "rejected"),
+    ],
+)
 def test_a_failed_request_ends_the_turn_with_a_reason_word_and_a_backoff(team_root, answer, word):
     w = World(team_root, cls=Web)
     w.up.scope("repo:1", [U1])
@@ -550,8 +569,9 @@ def test_a_slow_connector_is_cut_at_the_wall_clock_budget(team_root):
     w = World(team_root, cls=Web)
     w.up.scope("repo:1", [U1])
     ticks = iter(range(0, 10_000, 7))  # each look at the clock is 7 s later
-    r = conn_sync.sync_all(team_root, clock=w.clock, rng=lambda: 1.0, fetch=w.fetch,
-                           mono=lambda: float(next(ticks)))[CID]
+    r = conn_sync.sync_all(
+        team_root, clock=w.clock, rng=lambda: 1.0, fetch=w.fetch, mono=lambda: float(next(ticks))
+    )[CID]
     assert r["error"] == "deadline"
 
 
@@ -578,6 +598,7 @@ def test_a_connector_may_exchange_the_credential_for_its_own_headers(team_root):
         def auth(self, secret, http):
             http("https://api.fake.test/token", method="POST", body=secret)
             return {"Authorization": "token minted"}
+
     w = World(team_root, cls=Exchange)
     w.up.scope("repo:1", [U1])
     w.sync()
@@ -615,6 +636,7 @@ def test_one_connector_that_fails_never_stops_the_next(team_root):
         if cid == "aaa":
             raise OSError("disk")
         return orig(cls, root, cid, kind, clock)
+
     ConnStore.writer = classmethod(writer)
     try:
         out = conn_sync.sync_all(team_root, clock=w.clock, rng=lambda: 1.0, fetch=w.fetch)
@@ -624,6 +646,7 @@ def test_one_connector_that_fails_never_stops_the_next(team_root):
 
 
 # ---- the audit record: counts and a word, nothing else -------------------------------------------
+
 
 def sync_records(root):
     audit.flush(root)
@@ -635,9 +658,20 @@ def test_the_sync_record_holds_counts_and_a_word_only(w):
     w.sync()
     (rec,) = sync_records(w.root)
     assert (rec["actor"], rec["via"], rec["space"], rec["ids"]) == ("system", "job", None, [])
-    assert rec["meta"] == {"connector": CID, "added": 4, "updated": 0, "deleted": 0, "acls": 3,
-                           "ids": 0, "scopes_ok": 3, "scopes_stale": 0, "scopes_gone": 0,
-                           "items": 4, "requests": 0, "error": "none"}
+    assert rec["meta"] == {
+        "connector": CID,
+        "added": 4,
+        "updated": 0,
+        "deleted": 0,
+        "acls": 3,
+        "ids": 0,
+        "scopes_ok": 3,
+        "scopes_stale": 0,
+        "scopes_gone": 0,
+        "items": 4,
+        "requests": 0,
+        "error": "none",
+    }
     blob = repr(rec)
     for text in ("SECRET-TITLE", "PRIVATE-BODY", "issue:1", "repo:", SECRET.decode()):
         assert text not in blob
@@ -662,6 +696,7 @@ def test_a_record_is_written_for_counts_or_a_changed_error_word_not_for_idle_pas
 
 # ---- a crash leaves an open run: that pass runs again --------------------------------------------
 
+
 def test_an_open_run_forces_its_pass_again_from_the_stored_cursor(w):
     w.sync()
     for i in range(3):
@@ -671,6 +706,7 @@ def test_an_open_run_forces_its_pass_again_from_the_stored_cursor(w):
 
     def die(self, http, key):
         raise Crash
+
     w.cls.text = die
     try:
         with pytest.raises(Crash):
@@ -685,6 +721,7 @@ def test_an_open_run_forces_its_pass_again_from_the_stored_cursor(w):
 
 
 # ---- wiring --------------------------------------------------------------------------------------
+
 
 def test_the_job_is_registered_with_the_connector_routes(team_root, team_cfg):
     routes, jobs = conn.team_parts(team_root, team_cfg)
@@ -702,6 +739,7 @@ def test_the_job_runs_a_tick_under_the_teams_zero_egress_setting(team_root, team
 
 # ---- review fixes --------------------------------------------------------------------------------
 
+
 def test_a_denied_scope_in_reconcile_fails_alone_and_the_others_still_reconcile(w, monkeypatch):
     w.sync()
     w.up.items.pop("issue:2:1")  # dropped silently from repo:2, which reconcile must still reach
@@ -711,6 +749,7 @@ def test_a_denied_scope_in_reconcile_fails_alone_and_the_others_still_reconcile(
         if scope == "repo:1":
             raise conn_sync.Denied
         return orig(self, http, scope)
+
     monkeypatch.setattr(Log, "keys", keys)
     w.advance(hours=25)
     r = w.sync()
@@ -724,6 +763,7 @@ def test_a_changes_page_longer_than_asked_is_refused_whole(w, monkeypatch):
     def changes(self, http, cursor, limit):
         got, nxt, more = orig(self, http, cursor, limit)
         return list(got) * (conn_sync.PAGE + 1), nxt, more
+
     monkeypatch.setattr(Log, "changes", changes)
     r = w.sync()
     assert r["error"] == "oversize_page" and w.cursor("changes") is None and w.stored() == set()

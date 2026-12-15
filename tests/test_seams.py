@@ -27,13 +27,17 @@ FIXTURE = Path(__file__).parent / "fixtures" / "vault_mini"
 def register(monkeypatch, *values: str) -> None:
     """These business filters installed, as entry points (none: no business package)."""
     eps = EntryPoints(EntryPoint("filter", v, seams.GROUP) for v in values)
-    monkeypatch.setattr(seams, "entry_points", lambda group, name=None: eps.select(
-        group=group, **({"name": name} if name else {})))
+    monkeypatch.setattr(
+        seams,
+        "entry_points",
+        lambda group, name=None: eps.select(group=group, **({"name": name} if name else {})),
+    )
     seams.filter.cache_clear()
 
 
 class Allow:
     """Lets `alice` read and write, `reader` read; records every question."""
+
     api = seams.API
     asked: list = []
 
@@ -73,10 +77,18 @@ def _fresh_filter(monkeypatch):
 def root(tmp_path):
     r = tmp_path / "vault"
     shutil.copytree(FIXTURE, r)
-    note(r, "notes/pasta.md", 'title: "Pasta"\nsummary: "a recipe"\n',
-         "# Pasta\n\nA recipe from the kitchen, cooking slowly. See [[two-pointers]].")
-    EventLog(Vault(r)).append(session="cli", kind="log", source="self",
-                              fields={"payload": {"kind": "journal", "text": "pasta night"}})
+    note(
+        r,
+        "notes/pasta.md",
+        'title: "Pasta"\nsummary: "a recipe"\n',
+        "# Pasta\n\nA recipe from the kitchen, cooking slowly. See [[two-pointers]].",
+    )
+    EventLog(Vault(r)).append(
+        session="cli",
+        kind="log",
+        source="self",
+        fields={"payload": {"kind": "journal", "text": "pasta night"}},
+    )
     return r.resolve()
 
 
@@ -90,6 +102,7 @@ def mark(root):
 def test_an_unmarked_vault_never_looks_for_a_filter(root, monkeypatch):
     def no(**kw):
         raise AssertionError("an unmarked vault looked up the business package")
+
     monkeypatch.setattr(seams, "entry_points", no)
     v = Vault(root)
     assert not seams.business_mode(v.root) and seams.allowed(v.root, "write")
@@ -105,7 +118,9 @@ def test_a_marked_vault_with_no_filter_answers_nothing_at_every_store(root):
     assert idx.find("pasta")
     mark(root)
     assert json.loads((root / seams.MARKER).read_text(encoding="utf-8")) == {
-        "team": "t-test", "kind": "space"}
+        "team": "t-test",
+        "kind": "space",
+    }
     assert seams.business_mode(v.root) and not seams.allowed(v.root, "read")
     with pytest.raises(VaultError) as e:
         seams.check(v.root, "read")
@@ -144,8 +159,10 @@ def test_a_marked_vault_with_no_filter_answers_nothing_at_every_store(root):
     assert code(v.set_field, "note", "pasta", "summary", "x") == "not_allowed"
     assert code(v.remove, root / "notes" / "pasta.md") == "not_allowed"
     assert code(v.move, root / "notes" / "pasta.md", root / "notes" / "p2.md") == "not_allowed"
-    assert code(EventLog(v).append, session="cli", kind="log", source="self",
-                fields={"payload": {}}) == "not_allowed"
+    assert (
+        code(EventLog(v).append, session="cli", kind="log", source="self", fields={"payload": {}})
+        == "not_allowed"
+    )
     assert v.sweep_tmp(0) == 0
     assert (root / "notes" / "pasta.md").is_file()
 
@@ -160,12 +177,29 @@ def test_the_parse_cache_is_checked_before_it_is_read(root):
         v._parse(p, "note")
 
 
-@pytest.mark.parametrize("values", [(), ("test_seams:Allow", "test_seams:Allow"),
-                                    ("test_seams:Missing",), ("no_such_module:Filter",),
-                                    ("test_seams:Broken",), ("test_seams:OldApi",),
-                                    ("test_seams:Raises",), ("test_seams:Truthy",)],
-                         ids=["none", "two", "no-attr", "no-module", "init-raises",
-                              "other-api", "allows-raises", "not-true"])
+@pytest.mark.parametrize(
+    "values",
+    [
+        (),
+        ("test_seams:Allow", "test_seams:Allow"),
+        ("test_seams:Missing",),
+        ("no_such_module:Filter",),
+        ("test_seams:Broken",),
+        ("test_seams:OldApi",),
+        ("test_seams:Raises",),
+        ("test_seams:Truthy",),
+    ],
+    ids=[
+        "none",
+        "two",
+        "no-attr",
+        "no-module",
+        "init-raises",
+        "other-api",
+        "allows-raises",
+        "not-true",
+    ],
+)
 def test_every_broken_filter_denies(root, monkeypatch, values):
     register(monkeypatch, *values)
     mark(root)
@@ -255,6 +289,7 @@ def test_a_marker_that_cannot_be_statted_counts_as_marked(root, monkeypatch):
         if str(p).endswith("business.json"):
             raise PermissionError(13, "denied")
         return real(p, *a, **k)
+
     monkeypatch.setattr(seams.os, "stat", stat)
     assert seams.business_mode(Vault(root).root)
 
@@ -271,8 +306,12 @@ def test_release_makes_a_plain_vault_again_with_no_package(root):
 
 
 def test_plugins_loads_a_group_and_skips_a_broken_entry(monkeypatch):
-    eps = EntryPoints([EntryPoint("good", "test_seams:Allow", "keepfold.cli"),
-                       EntryPoint("bad", "test_seams:Missing", "keepfold.cli")])
+    eps = EntryPoints(
+        [
+            EntryPoint("good", "test_seams:Allow", "keepfold.cli"),
+            EntryPoint("bad", "test_seams:Missing", "keepfold.cli"),
+        ]
+    )
     monkeypatch.setattr(seams, "entry_points", lambda group, name=None: eps.select(group=group))
     assert seams.plugins("keepfold.cli") == [("good", Allow)]
     assert seams.plugins("keepfold.other") == []
@@ -310,6 +349,7 @@ def _checks(fn, monkeypatch) -> int:
     def counted(root, mode):
         n[0] += 1
         return real(root, mode)
+
     with monkeypatch.context() as m:
         m.setattr(seams, "allowed", counted)  # check calls allowed
         fn()
@@ -326,8 +366,12 @@ def test_g9_the_gate_costs_a_lookup_on_an_unmarked_vault(tmp_path, monkeypatch, 
     shutil.copytree(FIXTURE, r)
     words = ["vehicle", "recipe", "kitchen", "motor"]
     for i in range(600):
-        note(r, f"resources/r-{i}.md", f'title: "Page {i} {words[i % 4]}"\n',
-             f"# Page {i}\n\nText about {words[i % 4]} n{i}. See [[r-{i + 1}]].")
+        note(
+            r,
+            f"resources/r-{i}.md",
+            f'title: "Page {i} {words[i % 4]}"\n',
+            f"# Page {i}\n\nText about {words[i % 4]} n{i}. See [[r-{i + 1}]].",
+        )
     v, embed = Vault(r), FakeEmbed()
     paths = sorted((r / "resources").glob("*.md"))
     idx = Index(v, Catalog.load(v))
@@ -349,9 +393,11 @@ def test_g9_the_gate_costs_a_lookup_on_an_unmarked_vault(tmp_path, monkeypatch, 
     (p1, p0), (r1, r0) = _ab(parse, monkeypatch), _ab(recall, monkeypatch)
     p1, p0, r1, r0 = p1 / len(paths), p0 / len(paths), r1 / 40, r0 / 40
     with capsys.disabled():
-        print(f"\nG9: check {check * 1e9:.0f} ns; _parse hit {p1 * 1e6:.2f} us gated, "
-              f"{p0 * 1e6:.2f} us bare ({per_parse:g} check); recall {r1 * 1e3:.3f} ms gated, "
-              f"{r0 * 1e3:.3f} ms bare ({per_recall:g} checks)")
+        print(
+            f"\nG9: check {check * 1e9:.0f} ns; _parse hit {p1 * 1e6:.2f} us gated, "
+            f"{p0 * 1e6:.2f} us bare ({per_parse:g} check); recall {r1 * 1e3:.3f} ms gated, "
+            f"{r0 * 1e3:.3f} ms bare ({per_recall:g} checks)"
+        )
     assert per_parse == 1 and per_recall <= 2
     assert check < 3e-6
     assert per_parse * check < 0.05 * p1
@@ -361,6 +407,7 @@ def test_g9_the_gate_costs_a_lookup_on_an_unmarked_vault(tmp_path, monkeypatch, 
 def test_the_prime_hook_thread_reads_as_the_caller(root, monkeypatch):
     """The hook's worker thread carries the caller: a team server runs it once per member."""
     from keepfold import prime_hook
+
     register(monkeypatch, "test_seams:Allow")
     mark(root)
     with seams.acting_as("alice"):

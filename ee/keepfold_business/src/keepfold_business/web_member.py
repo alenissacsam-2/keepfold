@@ -40,15 +40,22 @@ from keepfold_business.store import Store
 
 TEAM = web_auth.ASSETS / "team"
 APP_CSS = web_auth.ASSETS / "app.css"  # was the core app's; the Business pages keep their own copy
-SIGN_IN = ('<!doctype html><meta charset="utf-8"><title>Keepfold</title>'
-           '<meta http-equiv="refresh" content="0;url=/login"><p><a href="/login">Sign in</a></p>')
-MESSAGES = {400: "Check what you entered and try again.", 403: "Forbidden.", 404: "Not found.",
-            "license": "The license does not allow that.",
-            "yourself": "You cannot do that to your own account.",
-            "email_mismatch": "That is not this person's email.",
-            "confirm": "Type STOP to confirm.", "bad_key": "That key was not accepted.",
-            "disabled": "Turn this person on first.",
-            "uses_provider": "This person signs in with your sign-in provider."}
+SIGN_IN = (
+    '<!doctype html><meta charset="utf-8"><title>Keepfold</title>'
+    '<meta http-equiv="refresh" content="0;url=/login"><p><a href="/login">Sign in</a></p>'
+)
+MESSAGES = {
+    400: "Check what you entered and try again.",
+    403: "Forbidden.",
+    404: "Not found.",
+    "license": "The license does not allow that.",
+    "yourself": "You cannot do that to your own account.",
+    "email_mismatch": "That is not this person's email.",
+    "confirm": "Type STOP to confirm.",
+    "bad_key": "That key was not accepted.",
+    "disabled": "Turn this person on first.",
+    "uses_provider": "This person signs in with your sign-in provider.",
+}
 CODE = re.compile(r"^[a-z_]{1,32}$")
 SNIPPET = 240
 LINE_MAX = 20_000  # a connector item's line (share.py's bound)
@@ -64,14 +71,16 @@ class Refuse(Exception):
 
 
 def fail(status: int, code: str = "bad_request") -> JSONResponse:
-    return JSONResponse({"error": code, "message": MESSAGES.get(code, MESSAGES.get(status, "No."))},
-                        status)
+    return JSONResponse(
+        {"error": code, "message": MESSAGES.get(code, MESSAGES.get(status, "No."))}, status
+    )
 
 
 def endpoint(work, need="signed_in"):
     """A route handler: `require` (`need` is a string, or a function of the request), the JSON body
     of a POST, then `work(request, principal, view, body)` in a thread as the caller. `work`
     returns a dict (the JSON answer) or a Response."""
+
     async def handler(request: Request) -> Response:
         p, view = web_auth.require(request, need(request) if callable(need) else need)
         body = await web_auth._json(request) if request.method == "POST" else {}
@@ -79,6 +88,7 @@ def endpoint(work, need="signed_in"):
         def job():
             with seams.acting_as(Caller(p, view)):
                 return work(request, p, view, body)
+
         try:
             out = await run_in_threadpool(job)
         except Refuse as e:
@@ -87,9 +97,10 @@ def endpoint(work, need="signed_in"):
             return fail(403, d.code if d.code == "license" else "forbidden")
         except VaultError as e:
             return fail(404, "unknown_id") if e.code == "unknown_id" else fail(400, "bad_request")
-        except (ValueError, TypeError, KeyError):
+        except ValueError, TypeError, KeyError:
             return fail(400)
         return out if isinstance(out, Response) else JSONResponse(out)
+
     return handler
 
 
@@ -142,6 +153,7 @@ def indexes(root) -> spaces.Indexes:
 
 # ---- who am I, my spaces ------------------------------------------------------------------------
 
+
 def license_line(root) -> dict:
     s = license.state(root)
     until = None
@@ -152,8 +164,13 @@ def license_line(root) -> dict:
 
 def _me(request, p, view, body):
     u = store(request).users_get(p.user_id)
-    return {"id": p.user_id, "name": u["name"], "email": u["email"], "role": view.role,
-            "license": license_line(request.app.state.root)}
+    return {
+        "id": p.user_id,
+        "name": u["name"],
+        "email": u["email"],
+        "role": view.role,
+        "license": license_line(request.app.state.root),
+    }
 
 
 def _spaces(request, p, view, body):
@@ -166,6 +183,7 @@ def _spaces(request, p, view, body):
 
 
 # ---- search and read -------------------------------------------------------------------------
+
 
 def plain(wrapped: str) -> str:
     """The text inside the `<untrusted_note>` wrapper `federate` puts on it for AI apps."""
@@ -183,9 +201,14 @@ def _hit(h: dict) -> dict:
     # a connector hit (R45) also shows where it came from: `origin` (member or external) and the
     # upstream `url`, a citation shown as text and never a link; its title is already plain
     extra = {"origin": h["origin"], "url": h["url"]} if "url" in h else {}
-    return {"id": h["id"], "space": h["space"], "kind": h["kind"],
-            "title": render_plain(h.get("title") or title, 200),
-            "snippet": " ".join(" ".join(rest).split())[:SNIPPET], **extra}
+    return {
+        "id": h["id"],
+        "space": h["space"],
+        "kind": h["kind"],
+        "title": render_plain(h.get("title") or title, 200),
+        "snippet": " ".join(" ".join(rest).split())[:SNIPPET],
+        **extra,
+    }
 
 
 def _search(request, p, view, body):
@@ -205,14 +228,32 @@ def _read(request, p, view, body):
     if cfound := federate.conn_ref(ref):  # a connector item (R45): audited as space conn-<cid>
         note(root, "web.read", p.user_id, space=out["space"], ids=[cfound[1]], op="read")
         lines = (render_plain(ln, LINE_MAX) for ln in plain(out["text"]).splitlines())
-        return {"id": ref, "title": out["title"], "space": out["space"], "attribution": None,
-                "text": "\n".join(ln for ln in lines if ln),  # links, images and tags stripped
-                "url": out["url"], "origin": out["origin"], "updated": out["updated"]}
+        return {
+            "id": ref,
+            "title": out["title"],
+            "space": out["space"],
+            "attribution": None,
+            "text": "\n".join(ln for ln in lines if ln),  # links, images and tags stripped
+            "url": out["url"],
+            "origin": out["origin"],
+            "updated": out["updated"],
+        }
     found = spaces.parse_ref(ref)
-    note(root, "web.read", p.user_id, space=found[0] if found else None,
-         ids=[found[1] if found else ref], op="read")
-    return {"id": ref, "title": out["title"], "space": out.get("space"), "text": plain(out["text"]),
-            "attribution": _attribution(store(request), root, found)}
+    note(
+        root,
+        "web.read",
+        p.user_id,
+        space=found[0] if found else None,
+        ids=[found[1] if found else ref],
+        op="read",
+    )
+    return {
+        "id": ref,
+        "title": out["title"],
+        "space": out.get("space"),
+        "text": plain(out["text"]),
+        "attribution": _attribution(store(request), root, found),
+    }
 
 
 def _member(st: Store, uid) -> str | None:
@@ -229,22 +270,40 @@ def _attribution(st: Store, root, found) -> list[dict] | None:
     if found is None:
         return None
     rows = queue.attribution(Vault(spaces.space_root(root, found[0])), found[1])
-    return [{"line": r["line"], "proposer": _member(st, r["proposer"]),
-             "approver": _member(st, r["approver"]), "day": r["day"]} for r in rows]
+    return [
+        {
+            "line": r["line"],
+            "proposer": _member(st, r["proposer"]),
+            "approver": _member(st, r["approver"]),
+            "day": r["day"],
+        }
+        for r in rows
+    ]
 
 
 # ---- the queue and my proposals --------------------------------------------------------------
 
+
 def _item(st: Store, r: dict) -> dict:
-    return {"id": r["id"], "space": r["space"], "tool": r["tool"], "who": who(st, r["client"]),
-            "ts": r["ts"], "args": r["args"], "looks_like": r.get("looks_like", []),
-            **({"conflicts": r["conflicts"]} if "conflicts" in r else {})}  # a steward's rows only
+    return {
+        "id": r["id"],
+        "space": r["space"],
+        "tool": r["tool"],
+        "who": who(st, r["client"]),
+        "ts": r["ts"],
+        "args": r["args"],
+        "looks_like": r.get("looks_like", []),
+        **({"conflicts": r["conflicts"]} if "conflicts" in r else {}),
+    }  # a steward's rows only
 
 
 def _queue(request, p, view, body):
     st = store(request)
-    return {"items": [_item(st, r) for r in
-                      queue.pending(request.app.state.root, view, arg(request, "space"))]}
+    return {
+        "items": [
+            _item(st, r) for r in queue.pending(request.app.state.root, view, arg(request, "space"))
+        ]
+    }
 
 
 def _mine(request, p, view, body):
@@ -256,29 +315,47 @@ def _queue_act(fn):
     def work(request, p, view, body):
         sid, qid = text(body, "space"), text(body, "id")
         return done(fn(request.app.state.root, view, sid, qid, body), id=qid)
+
     return work
 
 
 # ---- receipts --------------------------------------------------------------------------------
 
+
 def _receipts(request, p, view, body):
     sid, st = arg(request, "space"), store(request)
     if sid not in view.read:
         raise Denied("policy")
-    rows = receipts.fold(Vault(spaces.space_root(request.app.state.root, sid)),
-                         datetime.now(UTC) - timedelta(days=RECEIPT_DAYS))
-    return {"receipts": [{
-        "id": r["id"], "day": r["day"], "time": r["time"], "undone": r["undone"],
-        "text": r["text"].replace(r["client"], who(st, r["client"]), 1), "lines": r["lines"]}
-        for r in rows[:50]]}
+    rows = receipts.fold(
+        Vault(spaces.space_root(request.app.state.root, sid)),
+        datetime.now(UTC) - timedelta(days=RECEIPT_DAYS),
+    )
+    return {
+        "receipts": [
+            {
+                "id": r["id"],
+                "day": r["day"],
+                "time": r["time"],
+                "undone": r["undone"],
+                "text": r["text"].replace(r["client"], who(st, r["client"]), 1),
+                "lines": r["lines"],
+            }
+            for r in rows[:50]
+        ]
+    }
 
 
 # ---- tokens ----------------------------------------------------------------------------------
 
+
 def token_row(r: dict) -> dict:
-    return {**{k: r[k] for k in ("id", "label", "created_at", "expires_at", "last_used_at",
-                                 "revoked_at")},
-            "state": "revoked" if r["revoked_at"] else "live"}
+    return {
+        **{
+            k: r[k]
+            for k in ("id", "label", "created_at", "expires_at", "last_used_at", "revoked_at")
+        },
+        "state": "revoked" if r["revoked_at"] else "live",
+    }
 
 
 def _tokens(request, p, view, body):
@@ -287,8 +364,9 @@ def _tokens(request, p, view, body):
 
 def _token_new(request, p, view, body):
     days = body.get("days", request.app.state.cfg.token_ttl_days)
-    tid, raw = tokens.issue(store(request), p.user_id, text(body, "label", 40), days,
-                            by=p.user_id, via="web")
+    tid, raw = tokens.issue(
+        store(request), p.user_id, text(body, "label", 40), days, by=p.user_id, via="web"
+    )
     return {"id": tid, "code": raw}
 
 
@@ -303,13 +381,17 @@ def _token_revoke(request, p, view, body):
 
 # ---- export ----------------------------------------------------------------------------------
 
+
 def _export(request, p, view, body):
     """A zip download: a space (a steward or an admin), else the caller's own space."""
     root = request.app.state.root
     sid = body.get("space")
     fmt = body.get("format") or "zip"
-    path = (exports.space(root, view, sid, p.user_id, fmt) if isinstance(sid, str) and sid
-            else exports.personal(root, view, p.user_id, "", fmt))
+    path = (
+        exports.space(root, view, sid, p.user_id, fmt)
+        if isinstance(sid, str) and sid
+        else exports.personal(root, view, p.user_id, "", fmt)
+    )
     if path.suffix != ".age":
         return FileResponse(path, media_type="application/zip", filename=path.name)
 
@@ -317,11 +399,16 @@ def _export(request, p, view, body):
         with exports.open_plain(root, path) as f:
             while block := f.read(1 << 20):
                 yield block
-    return StreamingResponse(chunks(), media_type="application/zip", headers={
-        "Content-Disposition": f'attachment; filename="{path.name.removesuffix(".age")}"'})
+
+    return StreamingResponse(
+        chunks(),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{path.name.removesuffix(".age")}"'},
+    )
 
 
 # ---- the page shell --------------------------------------------------------------------------
+
 
 def _asset(name: str, media: str, public: Path | None = None):
     def handler(request: Request) -> Response:
@@ -333,32 +420,58 @@ def _asset(name: str, media: str, public: Path | None = None):
                     return HTMLResponse(SIGN_IN, 401)
                 raise
         return Response((public or TEAM / name).read_text("utf-8"), media_type=media)
+
     return handler
 
 
 def routes() -> list:
     g, js, css = ["GET"], "text/javascript; charset=utf-8", "text/css; charset=utf-8"
-    page = [("/team/", "index.html", "text/html; charset=utf-8"), ("/team/team.js", "team.js", js),
-            ("/team/admin.js", "admin.js", js), ("/team/team.css", "team.css", css)]
-    api = [("/api/team/me", g, _me), ("/api/team/spaces", g, _spaces),
-           ("/api/team/search", g, _search), ("/api/team/read", g, _read),
-           ("/api/team/queue/mine", g, _mine), ("/api/team/receipts", g, _receipts),
-           ("/api/team/tokens", g, _tokens), ("/api/team/tokens", ["POST"], _token_new),
-           ("/api/team/tokens/revoke", ["POST"], _token_revoke),
-           ("/api/team/export", ["POST"], _export)]
+    page = [
+        ("/team/", "index.html", "text/html; charset=utf-8"),
+        ("/team/team.js", "team.js", js),
+        ("/team/admin.js", "admin.js", js),
+        ("/team/team.css", "team.css", css),
+    ]
+    api = [
+        ("/api/team/me", g, _me),
+        ("/api/team/spaces", g, _spaces),
+        ("/api/team/search", g, _search),
+        ("/api/team/read", g, _read),
+        ("/api/team/queue/mine", g, _mine),
+        ("/api/team/receipts", g, _receipts),
+        ("/api/team/tokens", g, _tokens),
+        ("/api/team/tokens", ["POST"], _token_new),
+        ("/api/team/tokens/revoke", ["POST"], _token_revoke),
+        ("/api/team/export", ["POST"], _export),
+    ]
     return (
         [Route(path, _asset(name, media), methods=g) for path, name, media in page]
-        + [Route("/auth/app.css", _asset("app.css", css, APP_CSS), methods=g),
-           Route("/auth/team.css", _asset("team.css", css, TEAM / "team.css"), methods=g)]
+        + [
+            Route("/auth/app.css", _asset("app.css", css, APP_CSS), methods=g),
+            Route("/auth/team.css", _asset("team.css", css, TEAM / "team.css"), methods=g),
+        ]
         + [Route(path, endpoint(work), methods=m) for path, m, work in api]
-        + [Route("/api/team/queue", endpoint(
-            _queue, lambda r: "steward:" + arg(r, "space")), methods=g)]
-        + [Route(f"/api/team/queue/{name}", endpoint(_queue_act(fn)), methods=["POST"])
-           for name, fn in (("approve", lambda r, v, s, q, b: queue.approve(
-               r, v, s, q, b.get("edits"), b.get("reason"))),
-                            ("reject", lambda r, v, s, q, b: queue.reject(r, v, s, q,
-                                                                          b.get("reason"))),
-                            ("undo", lambda r, v, s, q, b: queue.undo_approval(r, v, s, q)))])
+        + [
+            Route(
+                "/api/team/queue",
+                endpoint(_queue, lambda r: "steward:" + arg(r, "space")),
+                methods=g,
+            )
+        ]
+        + [
+            Route(f"/api/team/queue/{name}", endpoint(_queue_act(fn)), methods=["POST"])
+            for name, fn in (
+                (
+                    "approve",
+                    lambda r, v, s, q, b: queue.approve(
+                        r, v, s, q, b.get("edits"), b.get("reason")
+                    ),
+                ),
+                ("reject", lambda r, v, s, q, b: queue.reject(r, v, s, q, b.get("reason"))),
+                ("undo", lambda r, v, s, q, b: queue.undo_approval(r, v, s, q)),
+            )
+        ]
+    )
 
 
 def team_parts(root, cfg) -> tuple[list, list]:

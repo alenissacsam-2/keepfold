@@ -25,9 +25,16 @@ VARIANTS = ("current", "rrf", "no-downrank")  # last: current, chats=True
 
 def _append(vault: Vault, row: dict) -> None:
     """Queue the row for keepfold.logwriter, which writes it after the tool answers."""
-    logwriter.put(vault, FILE, json.dumps(
-        {"ts": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), **row},
-        ensure_ascii=False, separators=(",", ":")), _cap)
+    logwriter.put(
+        vault,
+        FILE,
+        json.dumps(
+            {"ts": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), **row},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ),
+        _cap,
+    )
 
 
 def _cap(lines: list[str]) -> list[str]:
@@ -69,9 +76,14 @@ def eval_set(rows: list[dict]) -> list[tuple[str, set[str]]]:
     for r in rows:
         if r.get("opened"):
             opened.setdefault(r["opened"], set()).add(str(r.get("id")))
-    return [(r["query"], rel) for r in rows  # a query a forget took ("[forgotten]") asks nothing
-            if r.get("rid") and r["query"] != "[forgotten]"
-            and (rel := opened.get(r["rid"])) and rel & set(r.get("ids") or [])]
+    return [
+        (r["query"], rel)
+        for r in rows  # a query a forget took ("[forgotten]") asks nothing
+        if r.get("rid")
+        and r["query"] != "[forgotten]"
+        and (rel := opened.get(r["rid"]))
+        and rel & set(r.get("ids") or [])
+    ]
 
 
 def evaluate(index, pairs, embed, k: int = 8) -> dict[str, tuple[float, float]]:
@@ -81,9 +93,18 @@ def evaluate(index, pairs, embed, k: int = 8) -> dict[str, tuple[float, float]]:
     for v in VARIANTS:
         rec = mrr = 0.0
         for query, rel in pairs:
-            got = [h["id"] for h in semantic.recall(
-                index, query, embed, k, 1, "rrf" if v == "rrf" else "weighted",
-                chats=v == "no-downrank")][:k]
+            got = [
+                h["id"]
+                for h in semantic.recall(
+                    index,
+                    query,
+                    embed,
+                    k,
+                    1,
+                    "rrf" if v == "rrf" else "weighted",
+                    chats=v == "no-downrank",
+                )
+            ][:k]
             rec += len(rel & set(got)) / len(rel)
             mrr += next((1 / (n + 1) for n, i in enumerate(got) if i in rel), 0.0)
         out[v] = (rec / len(pairs), mrr / len(pairs)) if pairs else (0.0, 0.0)

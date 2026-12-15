@@ -30,11 +30,22 @@ def report(vault, events: Iterable[dict], today: str) -> dict:
         total_t += tiers
         n = Counter(r["confirm"] for r in mine)
         how += n
-        pages.append({
-            "page": page, "private": False, "live": len(mine),
-            "tiers": {t: tiers[t] for t in claims.TIERS}, "clicked": n["clicked"],
-            "reflected": n["reflected"]})
-    return {"pages": pages,
-            "total": {"live": sum(total_t.values()),
-                      "tiers": {t: total_t[t] for t in claims.TIERS}, "clicked": how["clicked"],
-                      "reflected": how["reflected"]}}
+        pages.append(
+            {
+                "page": page,
+                "private": False,
+                "live": len(mine),
+                "tiers": {t: tiers[t] for t in claims.TIERS},
+                "clicked": n["clicked"],
+                "reflected": n["reflected"],
+            }
+        )
+    return {
+        "pages": pages,
+        "total": {
+            "live": sum(total_t.values()),
+            "tiers": {t: total_t[t] for t in claims.TIERS},
+            "clicked": how["clicked"],
+            "reflected": how["reflected"],
+        },
+    }

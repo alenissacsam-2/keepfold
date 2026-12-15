@@ -24,7 +24,7 @@ def _gb(p: Path | None) -> str:
         while p is not None and not p.exists() and p != p.parent:
             p = p.parent
         return f"{shutil.disk_usage(p).free / 1e9:.1f} GB free"
-    except (OSError, TypeError):
+    except OSError, TypeError:
         return "unknown"
 
 
@@ -57,8 +57,10 @@ def _reasons(root: Path | None) -> list[str]:
 def _checks(root: Path | None) -> list[str]:
     try:
         from keepfold.cli import _doctor_results
-        out = [f"- {s} {name}: {detail}" for s, name, detail, _ in _doctor_results(root)
-               if s != "PASS"]
+
+        out = [
+            f"- {s} {name}: {detail}" for s, name, detail, _ in _doctor_results(root) if s != "PASS"
+        ]
     except Exception:  # noqa: BLE001
         return ["(could not run the checks)"]
     return out or ["(none)"]
@@ -70,6 +72,7 @@ def _counts(root: Path | None) -> list[str]:
     out = []
     try:
         from keepfold import vault_format
+
         out.append(f"Vault format: {vault_format.state(root).vault_format}")
     except Exception:  # noqa: BLE001
         out.append("Vault format: unknown")
@@ -100,14 +103,30 @@ def bundle(root: Path | None, logs: bool = True) -> str:
 
 
 def _bundle(root: Path | None, logs: bool) -> str:
-    out = [status.report(root), "", "Why a check is not fine:", *_reasons(root), "",
-           "Doctor checks that fail or warn:", *_checks(root), "", "Vault:", *_counts(root)]
+    out = [
+        status.report(root),
+        "",
+        "Why a check is not fine:",
+        *_reasons(root),
+        "",
+        "Doctor checks that fail or warn:",
+        *_checks(root),
+        "",
+        "Vault:",
+        *_counts(root),
+    ]
     tz = time.localtime()
     off = -(time.altzone if tz.tm_isdst > 0 else time.timezone)
-    out += [f"Time zone: {time.tzname[tz.tm_isdst > 0]} (UTC{'+' if off >= 0 else '-'}"
-            f"{abs(off) // 3600:02d}:{abs(off) // 60 % 60:02d})", "", "Free disk space:",
-            f"- Notes folder drive: {_gb(root)}", f"- Keepfold folder drive: "
-            f"{_gb(Path.home() / '.keepfold')}", "", "Recent crash records (last 7 days):"]
+    out += [
+        f"Time zone: {time.tzname[tz.tm_isdst > 0]} (UTC{'+' if off >= 0 else '-'}"
+        f"{abs(off) // 3600:02d}:{abs(off) // 60 % 60:02d})",
+        "",
+        "Free disk space:",
+        f"- Notes folder drive: {_gb(root)}",
+        f"- Keepfold folder drive: {_gb(Path.home() / '.keepfold')}",
+        "",
+        "Recent crash records (last 7 days):",
+    ]
     try:
         out += [f"- {w} {t}" for w, t in crashlog.recent()] or ["(none)"]
     except Exception:  # noqa: BLE001

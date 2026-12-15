@@ -48,6 +48,7 @@ class Caller:
 class Denied(Exception):
     """Refused. `code`: auth | disabled | killed | policy | license. The text never says more
     than the code, so a refusal is no oracle."""
+
     CODES = ("auth", "disabled", "killed", "policy", "license")
 
     def __init__(self, code: str):
@@ -94,9 +95,15 @@ def view_for(root: Path, p: Principal) -> View:
         rank[g["space_id"]] = max(PERMS.index(g["perm"]), rank.get(g["space_id"], -1))
     if user["role"] == "viewer":
         rank = dict.fromkeys(rank, 0)
-    return View(user_id=p.user_id, role=user["role"], personal=root / "users" / p.user_id,
-                read=frozenset(rank), write=frozenset(s for s, r in rank.items() if r >= 1),
-                steward=frozenset(s for s, r in rank.items() if r >= 2), gen=gen)
+    return View(
+        user_id=p.user_id,
+        role=user["role"],
+        personal=root / "users" / p.user_id,
+        read=frozenset(rank),
+        write=frozenset(s for s, r in rank.items() if r >= 1),
+        steward=frozenset(s for s, r in rank.items() if r >= 2),
+        gen=gen,
+    )
 
 
 DEFAULT_APP = "default"  # the policy row for every app with no row of its own
@@ -127,6 +134,7 @@ def known_tools() -> frozenset[str]:
     (DESCRIPTIONS, plus keepfold_write from FIVE_DESCRIPTIONS). Not keepfold_clip or
     keepfold_browse_search: a team server never adds them."""
     from keepfold.mcp_server import DESCRIPTIONS, FIVE_DESCRIPTIONS  # lazy: pulls in the SDK
+
     return frozenset(DESCRIPTIONS) | frozenset(FIVE_DESCRIPTIONS)
 
 
@@ -135,8 +143,11 @@ def app_tag(app: str | None) -> str:
     long strings)."""
     if app is None:
         return "-"
-    return app if len(app) <= 64 and app.isprintable() and " " not in app else (
-        "sha256:" + hashlib.sha256(app.encode()).hexdigest()[:16])
+    return (
+        app
+        if len(app) <= 64 and app.isprintable() and " " not in app
+        else ("sha256:" + hashlib.sha256(app.encode()).hexdigest()[:16])
+    )
 
 
 SHARE_ON, SHARE_MAX = "share_links", "share_max_days"  # settings keys (share.py)
@@ -155,8 +166,10 @@ def share_policy(store: Store) -> tuple[bool, int]:
 
 def share_policy_set(store: Store, on: bool, days: int | None = None) -> None:
     """Turn share links on or off and, with `days`, set the longest lifetime (1-30)."""
-    if not isinstance(on, bool) or not (days is None or (
-            isinstance(days, int) and not isinstance(days, bool) and 1 <= days <= SHARE_CAP_DAYS)):
+    if not isinstance(on, bool) or not (
+        days is None
+        or (isinstance(days, int) and not isinstance(days, bool) and 1 <= days <= SHARE_CAP_DAYS)
+    ):
         raise ValueError(f"share links: on is true or false; days are 1-{SHARE_CAP_DAYS}")
     if days is not None:
         store.set(SHARE_MAX, str(days))

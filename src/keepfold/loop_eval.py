@@ -28,13 +28,28 @@ from pathlib import Path
 import numpy as np
 
 FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "loop"
-ENV_CLEARED = ("KEEPFOLD_VAULT", "KEEPFOLD_REAL_VAULT", "CLAUDE_PROJECT_DIR", "CODEX_HOME",
-               "GEMINI_CLI_HOME", "COPILOT_HOME", "XDG_CONFIG_HOME")
+ENV_CLEARED = (
+    "KEEPFOLD_VAULT",
+    "KEEPFOLD_REAL_VAULT",
+    "CLAUDE_PROJECT_DIR",
+    "CODEX_HOME",
+    "GEMINI_CLI_HOME",
+    "COPILOT_HOME",
+    "XDG_CONFIG_HOME",
+)
 CLIENT = "claude-code"
-PRIME_PROMPTS = ["Give me a DSA problem", "How should you format answers for me?",
-                 "Set up my editor", "Teach me Rust lifetimes", "Where do I live?",
-                 "Plan my week", "Write my bio", "Explain graphs", "Recommend a phone",
-                 "Explain Dijkstra"] * 2
+PRIME_PROMPTS = [
+    "Give me a DSA problem",
+    "How should you format answers for me?",
+    "Set up my editor",
+    "Teach me Rust lifetimes",
+    "Where do I live?",
+    "Plan my week",
+    "Write my bio",
+    "Explain graphs",
+    "Recommend a phone",
+    "Explain Dijkstra",
+] * 2
 
 
 class LoopRefused(Exception):
@@ -45,6 +60,7 @@ class FakeEmbed:
     """A deterministic embedder: each word hashes into one of DIM slots; unit length. Equal
     texts give equal vectors, shared words give a positive cosine. (src may not import
     tests/conftest.FakeEmbed, so this is its own.)"""
+
     DIM = 64
 
     def __call__(self, texts) -> np.ndarray:
@@ -79,14 +95,27 @@ def sandbox(home: Path | None = None, embed=None):
     home = Path(home) if home is not None else tmp / "home"
     if _norm(home) in real:
         shutil.rmtree(tmp, ignore_errors=True)
-        raise LoopRefused(f"{home} is your real home folder; the loop eval only runs in a temp "
-                          "home and will not touch it.")
+        raise LoopRefused(
+            f"{home} is your real home folder; the loop eval only runs in a temp "
+            "home and will not touch it."
+        )
     home.mkdir(parents=True, exist_ok=True)
     from keepfold import semantic
 
-    keys = {*ENV_CLEARED, "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "KEEPFOLD_CHATS_DIR",
-            "KEEPFOLD_CHAT_EXPORT_DIR", "KEEPFOLD_DOWNLOADS_DIR", "GIT_AUTHOR_NAME",
-            "GIT_COMMITTER_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"}
+    keys = {
+        *ENV_CLEARED,
+        "HOME",
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "KEEPFOLD_CHATS_DIR",
+        "KEEPFOLD_CHAT_EXPORT_DIR",
+        "KEEPFOLD_DOWNLOADS_DIR",
+        "GIT_AUTHOR_NAME",
+        "GIT_COMMITTER_NAME",
+        "GIT_AUTHOR_EMAIL",
+        "GIT_COMMITTER_EMAIL",
+    }
     saved_env = {k: os.environ.get(k) for k in keys}
     saved_home, saved_embed = Path.__dict__.get("home"), semantic._embedder
     try:
@@ -97,13 +126,19 @@ def sandbox(home: Path | None = None, embed=None):
         for k in ("APPDATA", "LOCALAPPDATA"):
             (home / k).mkdir(exist_ok=True)
             os.environ[k] = str(home / k)
-        for k, d in (("KEEPFOLD_CHATS_DIR", "projects"), ("KEEPFOLD_CHAT_EXPORT_DIR", "exports"),
-                     ("KEEPFOLD_DOWNLOADS_DIR", "downloads")):
+        for k, d in (
+            ("KEEPFOLD_CHATS_DIR", "projects"),
+            ("KEEPFOLD_CHAT_EXPORT_DIR", "exports"),
+            ("KEEPFOLD_DOWNLOADS_DIR", "downloads"),
+        ):
             (tmp / d).mkdir(exist_ok=True)
             os.environ[k] = str(tmp / d)
-        os.environ.update(GIT_AUTHOR_NAME="Test", GIT_COMMITTER_NAME="Test",
-                          GIT_AUTHOR_EMAIL="test@example.invalid",
-                          GIT_COMMITTER_EMAIL="test@example.invalid")
+        os.environ.update(
+            GIT_AUTHOR_NAME="Test",
+            GIT_COMMITTER_NAME="Test",
+            GIT_AUTHOR_EMAIL="test@example.invalid",
+            GIT_COMMITTER_EMAIL="test@example.invalid",
+        )
         Path.home = classmethod(lambda cls: home)  # a test run may have pinned it already
         if _norm(Path.home()) in real:  # the switch did not take: stop before anything runs
             raise LoopRefused("could not move the home folder; refusing to run.")
@@ -128,8 +163,10 @@ def load(name: str, fixtures: Path | None = None) -> dict | list:
     try:
         return json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
-        raise LoopRefused(f"cannot read the loop fixtures ({p}): they live in a repo checkout, "
-                          f"tests/fixtures/loop/. {e}") from None
+        raise LoopRefused(
+            f"cannot read the loop fixtures ({p}): they live in a repo checkout, "
+            f"tests/fixtures/loop/. {e}"
+        ) from None
 
 
 def _config(vault: Path) -> None:
@@ -150,7 +187,7 @@ def _line(role: str, text, ts: str, cwd: str) -> dict:
     if role == "user":
         return {"type": "user", "message": {"role": "user", "content": text}, **base}
     blocks = []
-    for kind, val in (text if isinstance(text, list) else [("text", text)]):
+    for kind, val in text if isinstance(text, list) else [("text", text)]:
         if kind == "text":
             blocks.append({"type": "text", "text": val})
         elif kind == "Bash":
@@ -186,23 +223,49 @@ def capture(root: Path, corpus: dict) -> dict:
             d = chats.export_root() / chats.LIVE
             d.mkdir(parents=True, exist_ok=True)
             p = d / f"{ULID()}.jsonl"
-            p.write_text(json.dumps({"type": "user", "message": {"content": turns[0][1]},
-                                     "timestamp": ts(c["age"], 0)}) + "\n", encoding="utf-8")
+            p.write_text(
+                json.dumps(
+                    {
+                        "type": "user",
+                        "message": {"content": turns[0][1]},
+                        "timestamp": ts(c["age"], 0),
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
         else:
             d = chats.root() / ("C--proj-messmate-api" if c["coding"] else "C--Users-student")
             d.mkdir(parents=True, exist_ok=True)
             p = d / f"{uuid.uuid4()}.jsonl"
-            p.write_text("".join(json.dumps(_line(r, t, ts(c["age"], i), cwd)) + "\n"
-                                 for i, (r, t) in enumerate(turns)), encoding="utf-8")
+            p.write_text(
+                "".join(
+                    json.dumps(_line(r, t, ts(c["age"], i), cwd)) + "\n"
+                    for i, (r, t) in enumerate(turns)
+                ),
+                encoding="utf-8",
+            )
         os.utime(p, (old, old))
     convs = []
     for e in corpus["export"]:
         t0 = now - timedelta(days=e["age"])
-        convs.append({"uuid": str(uuid.uuid4()), "name": "katakana", "created_at": t0.isoformat(),
-                      "updated_at": t0.isoformat(), "chat_messages": [
-                          {"sender": "human" if r == "user" else "assistant", "text": t,
-                           "created_at": (t0 + timedelta(minutes=i)).isoformat(), "content": []}
-                          for i, (r, t) in enumerate(e["turns"])]})
+        convs.append(
+            {
+                "uuid": str(uuid.uuid4()),
+                "name": "katakana",
+                "created_at": t0.isoformat(),
+                "updated_at": t0.isoformat(),
+                "chat_messages": [
+                    {
+                        "sender": "human" if r == "user" else "assistant",
+                        "text": t,
+                        "created_at": (t0 + timedelta(minutes=i)).isoformat(),
+                        "content": [],
+                    }
+                    for i, (r, t) in enumerate(e["turns"])
+                ],
+            }
+        )
     exp = root.parent / "export"
     exp.mkdir()
     (exp / "conversations.json").write_text(json.dumps(convs), encoding="utf-8")
@@ -216,28 +279,42 @@ def capture(root: Path, corpus: dict) -> dict:
             break
 
     rows = claims.rows(v)
-    pages = {p.relative_to(root).as_posix(): p.read_text(encoding="utf-8")
-             for p in root.rglob("*.md") if ".keepfold" not in p.parts}
-    chat_pages = {k: t for k, t in pages.items()
-                  if k.startswith(("archive/chats/", "resources/chat-"))}
+    pages = {
+        p.relative_to(root).as_posix(): p.read_text(encoding="utf-8")
+        for p in root.rglob("*.md")
+        if ".keepfold" not in p.parts
+    }
+    chat_pages = {
+        k: t for k, t in pages.items() if k.startswith(("archive/chats/", "resources/chat-"))
+    }
     layers = {}
     for g in corpus["gold"]:
         kws = g["keywords"]
-        layers[g["id"]] = ("me-line" if any(_has(r["text"], kws) for r in rows)
-                           else "decision/project page" if any(
-                               k.startswith(("decisions/", "projects/")) and _has(t, kws)
-                               for k, t in pages.items())
-                           else "chat text only" if any(_has(t, kws) for t in chat_pages.values())
-                           else "LOST")
+        layers[g["id"]] = (
+            "me-line"
+            if any(_has(r["text"], kws) for r in rows)
+            else "decision/project page"
+            if any(
+                k.startswith(("decisions/", "projects/")) and _has(t, kws) for k, t in pages.items()
+            )
+            else "chat text only"
+            if any(_has(t, kws) for t in chat_pages.values())
+            else "LOST"
+        )
     dp = [g["id"] for g in corpus["gold"] if g["kind"] in ("decision", "project")]
     n = Counter(layers.values())
-    return {"items": len(layers), "lost": n["LOST"], "me_line": n["me-line"],
-            "text_only": n["chat text only"],
-            "decisions_projects": len(dp),
-            "decisions_projects_proposed": sum(layers[i] == "decision/project page" for i in dp),
-            "negatives_saved": sum(any(_has(r["text"], n_["keywords"]) for r in rows)
-                                   for n_ in corpus["negative"]),
-            "layers": layers}
+    return {
+        "items": len(layers),
+        "lost": n["LOST"],
+        "me_line": n["me-line"],
+        "text_only": n["chat text only"],
+        "decisions_projects": len(dp),
+        "decisions_projects_proposed": sum(layers[i] == "decision/project page" for i in dp),
+        "negatives_saved": sum(
+            any(_has(r["text"], n_["keywords"]) for r in rows) for n_ in corpus["negative"]
+        ),
+        "layers": layers,
+    }
 
 
 def recall_text(root: Path, corpus: dict) -> dict:
@@ -288,8 +365,9 @@ def retire(root: Path) -> dict:
     ring.write_text("\n".join([json.dumps(first), *lines[1:]]) + "\n", encoding="utf-8")
     c2 = Keepfold(v)
     c2.sessions._now = lambda: future
-    before = [r["text"] for r in claims.tiers(v, list(EventLog(v).iter_events()))
-              if r["status"] == "live"]
+    before = [
+        r["text"] for r in claims.tiers(v, list(EventLog(v).iter_events())) if r["status"] == "live"
+    ]
     due = [r["text"] for r in c2._old_guesses(list(EventLog(v).iter_events()), local_day(future))]
     gone = c2.tidy().get("guesses", 0)
     return {"silent": gone, "due": due, "live_before": len(before)}
@@ -308,14 +386,30 @@ def _build_prime_vault(root: Path, spec: dict, grown: bool):
     if grown:  # months later: more lines of each kind
         for h, x in spec["grown_extra"].items():
             prefs[h] = prefs.get(h, []) + x
-    block = {"pages": [
-        {"kind": "me", "id": "core", "fields": {"title": "Core"},
-         "body": body("Core", {"Core": spec["core"]})},
-        {"kind": "me", "id": "profile", "fields": {"title": "Profile", "summary": "Who I am"},
-         "body": body("Profile", {"Background": spec["profile"]})},
-        {"kind": "me", "id": "preferences", "fields": {"title": "Preferences"},
-         "body": body("Preferences", prefs)},
-        *spec["pages"]], "guesses": spec["guesses"]}
+    block = {
+        "pages": [
+            {
+                "kind": "me",
+                "id": "core",
+                "fields": {"title": "Core"},
+                "body": body("Core", {"Core": spec["core"]}),
+            },
+            {
+                "kind": "me",
+                "id": "profile",
+                "fields": {"title": "Profile", "summary": "Who I am"},
+                "body": body("Profile", {"Background": spec["profile"]}),
+            },
+            {
+                "kind": "me",
+                "id": "preferences",
+                "fields": {"title": "Preferences"},
+                "body": body("Preferences", prefs),
+            },
+            *spec["pages"],
+        ],
+        "guesses": spec["guesses"],
+    }
     with taint.pinned({}):
         return agent_eval.build(root, block)
 
@@ -353,8 +447,14 @@ def prime_scores(base: Path, spec: dict, name: str, grown: bool) -> dict:
                 if case["prompt"] in prompts:
                     fit += 1
                     fit_served += g.casefold() in folded
-        out[chan] = {"must": must, "got": got, "related": rel, "related_hit": relhit,
-                     "guess_fit": fit, "guess_served": fit_served}
+        out[chan] = {
+            "must": must,
+            "got": got,
+            "related": rel,
+            "related_hit": relhit,
+            "guess_fit": fit,
+            "guess_served": fit_served,
+        }
     return out
 
 
@@ -367,52 +467,62 @@ def run(fixtures: Path | None = None, home: Path | None = None, embed=None) -> d
         base = tmp / "work"
         base.mkdir()
         root = base / "vault"
-        shutil.copytree(Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "vault_mini",
-                        root)
+        shutil.copytree(
+            Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "vault_mini", root
+        )
         (root / ".keepfold").mkdir(exist_ok=True)
         _config(root)
         cap = capture(root, corpus)
         found = recall_text(root, corpus)
         retired = retire(root)
         t0 = tier0(sentences)
-        primes = {n: prime_scores(base, spec, n, g) for n, g in (("baseline", False),
-                                                                  ("grown", True))}
+        primes = {
+            n: prime_scores(base, spec, n, g) for n, g in (("baseline", False), ("grown", True))
+        }
     b, g = primes["baseline"], primes["grown"]
     return {
-        "items": cap["items"], "lost": cap["lost"], "me_line": cap["me_line"],
-        "text_only": cap["text_only"], "decisions_projects": cap["decisions_projects"],
+        "items": cap["items"],
+        "lost": cap["lost"],
+        "me_line": cap["me_line"],
+        "text_only": cap["text_only"],
+        "decisions_projects": cap["decisions_projects"],
         "decisions_projects_proposed": cap["decisions_projects_proposed"],
         "negatives_saved": cap["negatives_saved"],
         "guess_fit": sum(p[c]["guess_fit"] for p in (b, g) for c in p),
         "guess_served": sum(p[c]["guess_served"] for p in (b, g) for c in p),
-        "related_expected": b["hook"]["related"], "related_hook": b["hook"]["related_hit"],
+        "related_expected": b["hook"]["related"],
+        "related_hook": b["hook"]["related_hit"],
         "related_mcp": b["mcp"]["related_hit"],
         "silent_retirements": retired["silent"],
-        "must_total": b["hook"]["must"], "must_hook": b["hook"]["got"],
-        "must_mcp": b["mcp"]["got"], "must_hook_grown": g["hook"]["got"],
-        "tier0_hits": t0["hits"], "tier0_of": t0["of"],
-        "found_5": found["found_5"], "found_asked": found["asked"],
+        "must_total": b["hook"]["must"],
+        "must_hook": b["hook"]["got"],
+        "must_mcp": b["mcp"]["got"],
+        "must_hook_grown": g["hook"]["got"],
+        "tier0_hits": t0["hits"],
+        "tier0_of": t0["of"],
+        "found_5": found["found_5"],
+        "found_asked": found["asked"],
     }
 
 
 def summary(r: dict) -> str:
     pc = r["must_hook"] / r["must_total"]
-    return "\n".join([
-        f"Core loop with no model: {r['items']} durable items said in made-up chats, then the "
-        "next chat's prime.",
-        f"Items lost of {r['items']}: {r['lost']}  (a line about you: {r['me_line']}, found "
-        f"only as chat text: {r['text_only']})",
-        f"Decisions and projects proposed, of {r['decisions_projects']}: "
-        f"{r['decisions_projects_proposed']}",
-        f"Guesses served when they fit, of {r['guess_fit']} prompts: {r['guess_served']}",
-        f"The hook's Related pages, of {r['related_expected']}: {r['related_hook']}  "
-        f"(a model's prime: {r['related_mcp']})",
-        f"Silent retirements of harvested lines after 31 days: {r['silent_retirements']}",
-        f"Keyword must-serve recall (hook): {r['must_hook']}/{r['must_total']} = {pc:.0%}  "
-        f"(model's prime {r['must_mcp']}, hook on a 3.5x vault {r['must_hook_grown']})",
-        f"Also: tier 0 gave a line for {r['tier0_hits']} of {r['tier0_of']} sentences; keyword "
-        f"search found the right chat in the top 5 for {r['found_5']} of {r['found_asked']} "
-        "questions.",
-    ])
-
-
+    return "\n".join(
+        [
+            f"Core loop with no model: {r['items']} durable items said in made-up chats, then the "
+            "next chat's prime.",
+            f"Items lost of {r['items']}: {r['lost']}  (a line about you: {r['me_line']}, found "
+            f"only as chat text: {r['text_only']})",
+            f"Decisions and projects proposed, of {r['decisions_projects']}: "
+            f"{r['decisions_projects_proposed']}",
+            f"Guesses served when they fit, of {r['guess_fit']} prompts: {r['guess_served']}",
+            f"The hook's Related pages, of {r['related_expected']}: {r['related_hook']}  "
+            f"(a model's prime: {r['related_mcp']})",
+            f"Silent retirements of harvested lines after 31 days: {r['silent_retirements']}",
+            f"Keyword must-serve recall (hook): {r['must_hook']}/{r['must_total']} = {pc:.0%}  "
+            f"(model's prime {r['must_mcp']}, hook on a 3.5x vault {r['must_hook_grown']})",
+            f"Also: tier 0 gave a line for {r['tier0_hits']} of {r['tier0_of']} sentences; keyword "
+            f"search found the right chat in the top 5 for {r['found_5']} of {r['found_asked']} "
+            "questions.",
+        ]
+    )

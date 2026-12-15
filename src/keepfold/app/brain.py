@@ -69,9 +69,15 @@ def brain_file() -> Path:
 class Brain(Host):
     """The listener, serving on its own thread from construction until `close`."""
 
-    def __init__(self, token: str, *, root: Callable[[], Path | None] | None = None,
-                 vault: Path | None = None, challenge_s: float = CHALLENGE_S,
-                 op_s: float = OP_S):
+    def __init__(
+        self,
+        token: str,
+        *,
+        root: Callable[[], Path | None] | None = None,
+        vault: Path | None = None,
+        challenge_s: float = CHALLENGE_S,
+        op_s: float = OP_S,
+    ):
         """`root` gives the app's vault (app.root) at each prime; without it `prime` is not
         ready and brain.json says `hook: false`. `vault` makes this the vault's brain (above)."""
         self.root = root
@@ -86,12 +92,24 @@ class Brain(Host):
             key, v = self._election.key, brain_host.proto.V
         try:
             super().__init__(
-                key, {"prime": prime_op(lambda: self.root() if self.root else None, self.ring,
-                                        run=lambda: prime, keeper=lambda: keep),
-                      "ping": ping_op(),
-                      **({"compact": brain_host.compact_op(vault)} if vault else {})},
-                v=v, challenge_s=challenge_s, op_s=op_s, pre_max=PRE_AUTH_MAX, conn_max=CONN_MAX,
-                extra={"app": self.app_version})
+                key,
+                {
+                    "prime": prime_op(
+                        lambda: self.root() if self.root else None,
+                        self.ring,
+                        run=lambda: prime,
+                        keeper=lambda: keep,
+                    ),
+                    "ping": ping_op(),
+                    **({"compact": brain_host.compact_op(vault)} if vault else {}),
+                },
+                v=v,
+                challenge_s=challenge_s,
+                op_s=op_s,
+                pre_max=PRE_AUTH_MAX,
+                conn_max=CONN_MAX,
+                extra={"app": self.app_version},
+            )
         except BaseException:
             if self._election is not None:
                 self._election.release()
@@ -109,6 +127,7 @@ class Brain(Host):
 
     def _save(self) -> None:
         from keepfold import atomic, flags
+
         if self._election is not None:
             self._election.publish(self.port, brain_host.code_id())
             return
@@ -116,16 +135,25 @@ class Brain(Host):
         p.parent.mkdir(parents=True, exist_ok=True)
         # owner-only: atomic.replace's temp file is created 0600 (POSIX); on Windows the
         # profile's inherited ACL guards it, as it does app.json
-        atomic.replace(p, json.dumps({"port": self.port, "v": [V], "pid": os.getpid(),
-                                      "hook": self.root is not None and flags.warm_hook()}),
-                       newline=None)
+        atomic.replace(
+            p,
+            json.dumps(
+                {
+                    "port": self.port,
+                    "v": [V],
+                    "pid": os.getpid(),
+                    "hook": self.root is not None and flags.warm_hook(),
+                }
+            ),
+            newline=None,
+        )
 
     def _drop(self) -> None:
         try:
             s = json.loads(brain_file().read_text(encoding="utf-8"))
             if s.get("pid") == os.getpid() and s.get("port") == self.port:  # never another app's
                 brain_file().unlink()
-        except (OSError, ValueError, AttributeError):
+        except OSError, ValueError, AttributeError:
             pass
 
     def close(self) -> None:
@@ -146,7 +174,12 @@ def outcomes(root: Path) -> list[dict]:
     from keepfold import prime_hook, taint
 
     b = LIVE
-    if b is not None and b.ring and b.root is not None and (r := b.root()) is not None and \
-            taint._same_dir(r, root):
+    if (
+        b is not None
+        and b.ring
+        and b.root is not None
+        and (r := b.root()) is not None
+        and taint._same_dir(r, root)
+    ):
         return list(b.ring)
     return prime_hook.ring(root)

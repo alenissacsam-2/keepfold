@@ -29,9 +29,11 @@ KS = (5, 10)
 def relevant(q: dict) -> set[str]:
     """Answer sessions with a user turn marked has_answer (LongMemEval's session-level labels)."""
     ans = set(q["answer_session_ids"])
-    return {sid for sid, turns in zip(q["haystack_session_ids"], q["haystack_sessions"],
-                                      strict=True)
-            if sid in ans and any(t["role"] == "user" and t.get("has_answer") for t in turns)}
+    return {
+        sid
+        for sid, turns in zip(q["haystack_session_ids"], q["haystack_sessions"], strict=True)
+        if sid in ans and any(t["role"] == "user" and t.get("has_answer") for t in turns)
+    }
 
 
 def dcg(rels: list[int]) -> float:
@@ -42,8 +44,11 @@ def scores(got: list[str], rel: set[str], k: int) -> tuple[float, float, float]:
     top = got[:k]
     hit = set(top)
     ideal = dcg([1] * min(len(rel), k))
-    return (float(any(s in hit for s in rel)), float(all(s in hit for s in rel)),
-            dcg([1 if s in rel else 0 for s in top]) / ideal if ideal else 0.0)
+    return (
+        float(any(s in hit for s in rel)),
+        float(all(s in hit for s in rel)),
+        dcg([1 if s in rel else 0 for s in top]) / ideal if ideal else 0.0,
+    )
 
 
 def table(result: dict, data: list[dict]) -> str:
@@ -63,9 +68,12 @@ def table(result: dict, data: list[dict]) -> str:
                 for key in ("all", row["type"]):
                     sums[(model, surface, key)].append(vals)
     heads = [f"{m}@{k}" for k in KS for m in ("recall_any", "recall_all", "ndcg_any")]
-    out = [f"LongMemEval's own scoring: {skipped} questions skipped (_abs, or no user-turn label).",
-           "", "| model | surface | slice | n | " + " | ".join(heads) + " |",
-           "|---" * (4 + len(heads)) + "|"]
+    out = [
+        f"LongMemEval's own scoring: {skipped} questions skipped (_abs, or no user-turn label).",
+        "",
+        "| model | surface | slice | n | " + " | ".join(heads) + " |",
+        "|---" * (4 + len(heads)) + "|",
+    ]
     order = sorted(sums, key=lambda m: (m[0], m[1], m[2] != "all", m[2]))
     for model, surface, key in order:
         rows = sums[(model, surface, key)]

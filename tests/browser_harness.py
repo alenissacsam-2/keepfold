@@ -31,13 +31,17 @@ def _browser() -> str | None:
     for name in ("chrome", "msedge", "google-chrome", "chromium", "chromium-browser"):
         if found := shutil.which(name):
             return found
-    places = [Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
-              Path("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge")]
+    places = [
+        Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
+        Path("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"),
+    ]
     for var in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
         if os.environ.get(var):
             base = Path(os.environ[var])
-            places += [base / "Google/Chrome/Application/chrome.exe",
-                       base / "Microsoft/Edge/Application/msedge.exe"]
+            places += [
+                base / "Google/Chrome/Application/chrome.exe",
+                base / "Microsoft/Edge/Application/msedge.exe",
+            ]
     return next((str(p) for p in places if p.is_file()), None)
 
 
@@ -80,13 +84,32 @@ def engine_run(tmp_path, page: Path, probe: str, *, reduced: bool = False) -> di
         pytest.skip("needs node 22 or newer (a global WebSocket)")
     run = tmp_path / f"engine-{len(list(tmp_path.glob('engine-*')))}"
     run.mkdir()
-    steps = [{"op": "until", "js": "!!document.querySelector('#view-home h1')", "ms": 20000},
-             {"op": "eval", "js": probe.strip()}]
-    (run / "cfg.json").write_text(json.dumps({
-        "browser": BROWSER, "profile": str(run / "profile"), "url": Path(page).as_uri(), "steps": steps,
-        "init": [ENGINE_HOOK], "reduced": reduced, "limit": 280}), encoding="utf-8")
-    r = subprocess.run([shutil.which("node"), str(ROOT / "tests" / "shell_driver.cjs"), str(run / "cfg.json")],
-                       capture_output=True, text=True, encoding="utf-8", env=BROWSER_ENV, timeout=300)
+    steps = [
+        {"op": "until", "js": "!!document.querySelector('#view-home h1')", "ms": 20000},
+        {"op": "eval", "js": probe.strip()},
+    ]
+    (run / "cfg.json").write_text(
+        json.dumps(
+            {
+                "browser": BROWSER,
+                "profile": str(run / "profile"),
+                "url": Path(page).as_uri(),
+                "steps": steps,
+                "init": [ENGINE_HOOK],
+                "reduced": reduced,
+                "limit": 280,
+            }
+        ),
+        encoding="utf-8",
+    )
+    r = subprocess.run(
+        [shutil.which("node"), str(ROOT / "tests" / "shell_driver.cjs"), str(run / "cfg.json")],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=BROWSER_ENV,
+        timeout=300,
+    )
     # Node 22-24 on Windows can abort in process.exit while the browser's handles close, after the
     # result line was flushed; that crash is forgiven, a cut-off result still fails to parse
     crashed_on_exit = sys.platform == "win32" and "UV_HANDLE_CLOSING" in (r.stderr or "")
@@ -100,8 +123,9 @@ def engine_run(tmp_path, page: Path, probe: str, *, reduced: bool = False) -> di
 def demo_vault(tmp_path, monkeypatch) -> Path:
     """A throwaway demo vault (scripts/make_demo_vault.py: the packaged sample plus made-up study
     history), so every board, list and brain view has rows."""
-    spec = importlib.util.spec_from_file_location("make_demo_vault",
-                                                  ROOT / "scripts" / "make_demo_vault.py")
+    spec = importlib.util.spec_from_file_location(
+        "make_demo_vault", ROOT / "scripts" / "make_demo_vault.py"
+    )
     demo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(demo)
     root = tmp_path / "vault"

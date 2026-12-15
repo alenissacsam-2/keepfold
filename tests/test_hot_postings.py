@@ -27,8 +27,25 @@ from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 
-VOCAB = ["alpha", "beta", "gamma", "delta", "café", "cafe", "naïve", "go", "x", "a1", "omega",
-         "നമസ്കാരം", "മലയാളം", "हिंदी", "भारत", "तेज़", "Straße"]
+VOCAB = [
+    "alpha",
+    "beta",
+    "gamma",
+    "delta",
+    "café",
+    "cafe",
+    "naïve",
+    "go",
+    "x",
+    "a1",
+    "omega",
+    "നമസ്കാരം",
+    "മലയാളം",
+    "हिंदी",
+    "भारत",
+    "तेज़",
+    "Straße",
+]
 PREFIXES = ["alp", "be", "ga", "caf", "na", "മല", "हि", "भा", "str", "om"]
 QWORDS = VOCAB + PREFIXES
 EXAMPLES = int(os.environ.get("HOT_EXAMPLES", "40"))
@@ -53,11 +70,13 @@ def used(monkeypatch):
         got = real(self, parsed, mode)
         seen["hit" if got is not None else "none"] += 1
         return got
+
     monkeypatch.setattr(hot.Hot, "scores", spy)
     return seen
 
 
 # ---- a vault of pages and its index --------------------------------------------------------------
+
 
 class Env:
     """A vault folder with `write` / `drop` and an Index over it; pages are notes."""
@@ -77,7 +96,8 @@ class Env:
     def write(self, id: str, title: str, body: str, private: bool = False) -> None:
         p = self.path(id)
         head = f"title: {json.dumps(title or id, ensure_ascii=False)}\n" + (
-            "private: true\n" if private else "")
+            "private: true\n" if private else ""
+        )
         p.write_bytes(f"---\n{head}---\n{body}\n".encode())
         self.n += 1
         t = time.time_ns() - 3600 * 10**9 + self.n * 1000  # not racy, and never the same stat twice
@@ -110,6 +130,7 @@ def env(tmp_path):
         e.sync()
         made.append(e)
         return e
+
     yield make
     for e in made:
         e.close()
@@ -118,8 +139,9 @@ def env(tmp_path):
 def truth(e: Env, match: str) -> list[tuple[str, float]]:
     """FTS5's own answer: (id, bm25) in `ORDER BY bm25, id`."""
     with e.store.lock:
-        return e.store.db.execute(f"SELECT id, {BM25} FROM fts WHERE fts MATCH ? "
-                                  f"ORDER BY {BM25}, id", (match,)).fetchall()
+        return e.store.db.execute(
+            f"SELECT id, {BM25} FROM fts WHERE fts MATCH ? ORDER BY {BM25}, id", (match,)
+        ).fetchall()
 
 
 def same_as_fts5(e: Env, text: str, any_word: bool) -> None:
@@ -137,24 +159,47 @@ def same_as_fts5(e: Env, text: str, any_word: bool) -> None:
 
 def synthetic(n: int = 60) -> dict[str, tuple[str, str]]:
     """`common` in every page, `alpha` in every other, `beta` in every third, a word of its own."""
-    return {f"p{i:03d}": (f"Page {i}" + (" alpha" if i % 4 == 0 else ""),
-                          "common " + ("alpha " * (1 + i % 3) if i % 2 == 0 else "")
-                          + ("beta " if i % 3 == 0 else "") + f"unique{i} " + "filler " * (i % 9))
-            for i in range(n)}
+    return {
+        f"p{i:03d}": (
+            f"Page {i}" + (" alpha" if i % 4 == 0 else ""),
+            "common "
+            + ("alpha " * (1 + i % 3) if i % 2 == 0 else "")
+            + ("beta " if i % 3 == 0 else "")
+            + f"unique{i} "
+            + "filler " * (i % 9),
+        )
+        for i in range(n)
+    }
 
 
 # ---- the parts -----------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("match,want", [
-    ('"alpha"* "beta"*', ("and", [("alpha", True), ("beta", True)])),
-    ('"alpha"* AND "beta"', ("and", [("alpha", True), ("beta", False)])),
-    ('("a"* OR "bb")', ("or", [("a", True), ("bb", False)])),
-    ("alpha AND beta", ("and", [("alpha", False), ("beta", False)])),
-    ('"alpha"*', ("and", [("alpha", True)])),
-    ('"a b"*', None), ('"a" -"b"', None), ('title : "a"*', None), ('{title body} : "a"', None),
-    ('("a" OR "b") AND "c"', None), ('"a" OR "b" "c"', None), ('"a" NOT "b"', None),
-    ('a NEAR b', None), ('"a"* OR', None), ("OR a", None), ("", None), ('"a""b"', None),
-    ('"a*"', None), ("a-b", None), ('"a" AND AND "b"', None)])
+
+@pytest.mark.parametrize(
+    "match,want",
+    [
+        ('"alpha"* "beta"*', ("and", [("alpha", True), ("beta", True)])),
+        ('"alpha"* AND "beta"', ("and", [("alpha", True), ("beta", False)])),
+        ('("a"* OR "bb")', ("or", [("a", True), ("bb", False)])),
+        ("alpha AND beta", ("and", [("alpha", False), ("beta", False)])),
+        ('"alpha"*', ("and", [("alpha", True)])),
+        ('"a b"*', None),
+        ('"a" -"b"', None),
+        ('title : "a"*', None),
+        ('{title body} : "a"', None),
+        ('("a" OR "b") AND "c"', None),
+        ('"a" OR "b" "c"', None),
+        ('"a" NOT "b"', None),
+        ("a NEAR b", None),
+        ('"a"* OR', None),
+        ("OR a", None),
+        ("", None),
+        ('"a""b"', None),
+        ('"a*"', None),
+        ("a-b", None),
+        ('"a" AND AND "b"', None),
+    ],
+)
 def test_parse_takes_plain_words_only(match, want):
     assert hot.parse(match) == want
 
@@ -174,11 +219,20 @@ def test_the_tokens_are_the_index_terms():
 
 # ---- exactness -----------------------------------------------------------------------------------
 
+
 def test_hot_words_score_as_fts5_and_the_numpy_path_answers(env, used):
     e = env(synthetic())
     e.warm("common*", "alpha*", "beta*")
-    for text in ("common", "alpha", "alpha beta", "common alpha beta", "beta unique6", "unique9",
-                 "alpha gamma", "alp"):
+    for text in (
+        "common",
+        "alpha",
+        "alpha beta",
+        "common alpha beta",
+        "beta unique6",
+        "unique9",
+        "alpha gamma",
+        "alp",
+    ):
         for any_word in (False, True):
             same_as_fts5(e, text, any_word)
     assert used["hit"] >= 10  # not through FTS5 by accident
@@ -244,6 +298,7 @@ def test_the_hot_path_off_by_config_takes_fts5(env, monkeypatch, used):
 
 # ---- fallbacks: FTS5 answers, the same -----------------------------------------------------------
 
+
 def _fts5_calls(monkeypatch, e: Env) -> list:
     calls = []
     real = e.idx._win
@@ -251,6 +306,7 @@ def _fts5_calls(monkeypatch, e: Env) -> list:
     def spy(*a, **k):
         calls.append(a[0])
         return real(*a, **k)
+
     monkeypatch.setattr(e.idx, "_win", spy)
     return calls
 
@@ -260,7 +316,7 @@ def test_every_fallback_takes_the_fts5_path(env, monkeypatch, used):
     e.warm("common*", "alpha*")
     calls = _fts5_calls(monkeypatch, e)
     # a word with no entry that is big (queued), a phrase, a -word, a column filter
-    for text in ('beta common', '"common alpha"', "common -alpha"):
+    for text in ("beta common", '"common alpha"', "common -alpha"):
         before = len(calls)
         got = [h["id"] for h in e.idx.find(text, None, 8, syntax=True)]
         assert len(calls) == before + 1, text
@@ -292,6 +348,7 @@ def test_an_error_in_the_numpy_path_takes_fts5_and_is_noted(env, monkeypatch):
 
     def boom(self, parsed, mode):
         raise RuntimeError("boom")
+
     monkeypatch.setattr(hot.Hot, "scores", boom)
     same_as_fts5(e, "common alpha", False)
     assert hot.errors and set(hot.errors) == {"RuntimeError"}
@@ -338,6 +395,7 @@ def test_a_small_vault_never_makes_an_entry_or_logs(env, monkeypatch):
 
 
 # ---- the background step -------------------------------------------------------------------------
+
 
 def test_a_query_queues_and_the_step_builds_one_word(env):
     e = env(synthetic())
@@ -396,6 +454,7 @@ def test_the_build_takes_the_lock_for_the_final_write_only(env, monkeypatch):
         if reads[-1]:
             e.store.lock.release()
         return con
+
     monkeypatch.setattr(hot.Hot, "_ro", ro)
     e.warm("common*")
     assert reads and all(reads)
@@ -411,6 +470,7 @@ def test_a_build_of_a_cleared_epoch_writes_nothing(env):
         with e.store.lock, e.store._tx():
             e.hot.clear()
         return st
+
     e.hot.load_state = clear_then
     e.hot.build("alpha*")
     e.hot.load_state = real
@@ -419,6 +479,7 @@ def test_a_build_of_a_cleared_epoch_writes_nothing(env):
 
 
 # ---- compaction and the storage bound ------------------------------------------------------------
+
 
 def test_compaction_folds_the_log_and_empties_recent(env):
     e = env(synthetic())
@@ -434,8 +495,9 @@ def test_compaction_folds_the_log_and_empties_recent(env):
     e.hot.compact()
     assert db.execute("SELECT count(*) FROM hot_chg").fetchone()[0] == 0
     assert db.execute("SELECT count(*) FROM recent_docsize").fetchone()[0] == 0
-    gens = {g for (g,) in db.execute("SELECT gen FROM hot")} | {g for (g,) in db.execute(
-        "SELECT gen FROM hot_dl")}
+    gens = {g for (g,) in db.execute("SELECT gen FROM hot")} | {
+        g for (g,) in db.execute("SELECT gen FROM hot_dl")
+    }
     assert gens == {e.store.gen}
     for text in ("common", "alpha", "common alpha"):
         same_as_fts5(e, text, False)
@@ -516,6 +578,7 @@ def test_the_cap_drops_the_least_recently_used_entry(env, monkeypatch):
 
 # ---- privacy -------------------------------------------------------------------------------------
 
+
 def blob_rows(e: Env) -> set[int]:
     out = set()
     with e.store.lock:
@@ -585,8 +648,14 @@ def test_scrub_rewrites_the_entries_that_hold_the_rowid_before_the_checkpoint(en
 
 
 def test_scrub_leaves_no_trace_of_a_dropped_page_in_the_file_or_its_wal(env):
-    e = env({**synthetic(), "px1": ("Secret", "zebrafish zebrafish quokka"),
-             "px2": ("Secret", "zebrafish quokka"), "px3": ("Secret", "zebrafish")})
+    e = env(
+        {
+            **synthetic(),
+            "px1": ("Secret", "zebrafish zebrafish quokka"),
+            "px2": ("Secret", "zebrafish quokka"),
+            "px3": ("Secret", "zebrafish"),
+        }
+    )
     e.warm("zebrafish*")
     with e.store.lock:
         assert n_entries(e, "zebrafish*") == 1
@@ -688,6 +757,7 @@ def test_the_blocking_rebuilds_clear_the_hot_tables(env):
 
 # ---- a file made before the tables ---------------------------------------------------------------
 
+
 def test_a_store_made_before_the_tables_gets_them_at_open(tmp_path):
     root = tmp_path / "old"
     shutil.copytree(FIXTURES / "vault_mini", root)
@@ -702,8 +772,9 @@ def test_a_store_made_before_the_tables_gets_them_at_open(tmp_path):
     con.commit()
     con.close()
     st = IndexStore(v)
-    assert {"hot", "hot_dl", "hot_chg", "recent"} <= {r[0] for r in st.db.execute(
-        "SELECT name FROM sqlite_master")}
+    assert {"hot", "hot_dl", "hot_chg", "recent"} <= {
+        r[0] for r in st.db.execute("SELECT name FROM sqlite_master")
+    }
     st.release()
 
 
@@ -718,15 +789,20 @@ OPS = st.one_of(
     st.tuples(st.just("warm"), st.sampled_from(QWORDS), st.sampled_from([True, True, False])),
     st.tuples(st.just("compact")),
     st.tuples(st.just("scrub")),
-    st.tuples(st.just("query"), st.lists(st.sampled_from(QWORDS), min_size=1, max_size=4),
-              st.booleans()))
+    st.tuples(
+        st.just("query"), st.lists(st.sampled_from(QWORDS), min_size=1, max_size=4), st.booleans()
+    ),
+)
 
 
-@settings(max_examples=EXAMPLES, deadline=None, derandomize=False,
-          suppress_health_check=list(HealthCheck))
-@given(initial=st.lists(st.tuples(TEXT, TEXT), min_size=3, max_size=25),
-       warm=st.lists(st.sampled_from(VOCAB[:6] + PREFIXES[:3]), max_size=4),
-       ops=st.lists(OPS, max_size=16))
+@settings(
+    max_examples=EXAMPLES, deadline=None, derandomize=False, suppress_health_check=list(HealthCheck)
+)
+@given(
+    initial=st.lists(st.tuples(TEXT, TEXT), min_size=3, max_size=25),
+    warm=st.lists(st.sampled_from(VOCAB[:6] + PREFIXES[:3]), max_size=4),
+    ops=st.lists(OPS, max_size=16),
+)
 def test_exact_against_fts5_through_random_histories(initial, warm, ops, used):
     hits = used["hit"]
     base = Path(tempfile.mkdtemp(prefix="hotprop-", dir=os.environ.get("TMP")))
@@ -739,6 +815,7 @@ def test_exact_against_fts5_through_random_histories(initial, warm, ops, used):
             nonlocal nxt
             nxt += 1
             return f"q{nxt:03d}"
+
         for t, b in initial:
             i = new_id()
             e.write(i, t, b)
@@ -765,9 +842,13 @@ def test_exact_against_fts5_through_random_histories(initial, warm, ops, used):
             elif kind == "scrub":
                 e.sync()
                 e.store.scrub()
-                gone = {r for (r,) in e.store.db.execute(
-                    "SELECT DISTINCT pid FROM hot_chg h WHERE NOT EXISTS (SELECT 1 FROM pages p "
-                    "WHERE p.rowid = h.pid AND p.state = 0)")}
+                gone = {
+                    r
+                    for (r,) in e.store.db.execute(
+                        "SELECT DISTINCT pid FROM hot_chg h WHERE NOT EXISTS (SELECT 1 FROM pages p "
+                        "WHERE p.rowid = h.pid AND p.state = 0)"
+                    )
+                }
                 assert not gone & blob_rows(e)
             elif kind == "query":
                 e.sync()
@@ -778,7 +859,8 @@ def test_exact_against_fts5_through_random_histories(initial, warm, ops, used):
                     with e.store.lock:
                         n = e.store.db.execute(
                             "SELECT count(*) FROM recent_docsize WHERE id NOT IN "
-                            "(SELECT rowid FROM pages WHERE state = 0)").fetchone()[0]
+                            "(SELECT rowid FROM pages WHERE state = 0)"
+                        ).fetchone()[0]
                     assert n == 0
         for w in (*VOCAB[:6], "alp", "മല", "हि"):
             same_as_fts5(e, w, False)
@@ -787,8 +869,7 @@ def test_exact_against_fts5_through_random_histories(initial, warm, ops, used):
         e.hot.compact()
         with e.store.lock:
             assert e.store.db.execute("SELECT count(*) FROM hot_chg").fetchone()[0] == 0
-            gone = {r for (r,) in e.store.db.execute(
-                "SELECT rowid FROM pages WHERE state <> 0")}
+            gone = {r for (r,) in e.store.db.execute("SELECT rowid FROM pages WHERE state <> 0")}
         assert not gone & blob_rows(e)
         for w in (*VOCAB[:6], "alp"):
             same_as_fts5(e, w, False)

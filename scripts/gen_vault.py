@@ -88,8 +88,7 @@ class Gen:
         self.bytes = 0
         self.dirs: set[Path] = set()
         self.cends: list[str] = []  # the concepts' degree-weighted endpoints
-        self.base_ms = int(datetime(BASE.year, BASE.month, BASE.day, tzinfo=UTC).timestamp()
-                           * 1000)
+        self.base_ms = int(datetime(BASE.year, BASE.month, BASE.day, tzinfo=UTC).timestamp() * 1000)
 
     # ---- text -----------------------------------------------------------------------------
 
@@ -98,7 +97,7 @@ class Gen:
 
     def text(self, n: int, per_line: int = 12) -> str:
         w = self.words(n)
-        return "\n".join(" ".join(w[i:i + per_line]) for i in range(0, n, per_line))
+        return "\n".join(" ".join(w[i : i + per_line]) for i in range(0, n, per_line))
 
     def day(self) -> str:
         return (BASE + timedelta(days=self.rng.randrange(DAYS))).isoformat()
@@ -148,8 +147,12 @@ class Gen:
         for _ in range(d):
             pid, title = self.ident(1)
             doms.append(pid)
-            self.put("domain", pid, {"title": title, "kind": "domain"},
-                     f"# {title}\n\n## Notes\n{self.text(24)}\n")
+            self.put(
+                "domain",
+                pid,
+                {"title": title, "kind": "domain"},
+                f"# {title}\n\n## Notes\n{self.text(24)}\n",
+            )
         for _ in range(c - d):
             pid, title = self.ident()
             dom = doms[int(d * self.rng.random() ** 2)]  # a few big domains, many small
@@ -157,10 +160,19 @@ class Gen:
             if self.rng.random() < 0.1 and self.concepts:  # a bridge: any concept at all
                 req.append(self.concepts[self.rng.randrange(len(self.concepts))])
             req = sorted(set(req))
-            self.put("concept", pid, {"title": title, "parent": f"[[{dom}]]", "domain": dom,
-                                      "aliases": [], "requires": self.link(pid, req),
-                                      "mistakes": []},
-                     f"# {title}\n\n## Notes\n{self.text(60)}\n")
+            self.put(
+                "concept",
+                pid,
+                {
+                    "title": title,
+                    "parent": f"[[{dom}]]",
+                    "domain": dom,
+                    "aliases": [],
+                    "requires": self.link(pid, req),
+                    "mistakes": [],
+                },
+                f"# {title}\n\n## Notes\n{self.text(60)}\n",
+            )
             self.concepts.append(pid)
         self.cends = list(self.ends)  # hub-weighted concept picks, for notes and events
 
@@ -168,23 +180,37 @@ class Gen:
         for _ in range(k):
             pid, title = self.ident(3)
             cs = sorted(set(self.pick(1 + (self.rng.random() < 0.3))))
-            self.put("mistake", pid, {"title": title, "concepts": self.link(pid, cs)},
-                     f"# {title}\n\n## Pattern\n{self.text(40)}\n\n## Fix\n{self.text(30)}\n")
+            self.put(
+                "mistake",
+                pid,
+                {"title": title, "concepts": self.link(pid, cs)},
+                f"# {title}\n\n## Pattern\n{self.text(40)}\n\n## Fix\n{self.text(30)}\n",
+            )
 
     def people_and_journal(self, k: int) -> None:
         days = min(k // 2, DAYS)
         for j in range(days):
             d = (BASE + timedelta(days=j * DAYS // days)).isoformat()
-            lines = "".join(f"- {9 + i:02d}:{self.rng.randrange(60):02d} {self.text(14, 14)}\n"
-                            for i in range(1 + self.rng.randrange(3)))
+            lines = "".join(
+                f"- {9 + i:02d}:{self.rng.randrange(60):02d} {self.text(14, 14)}\n"
+                for i in range(1 + self.rng.randrange(3))
+            )
             self.n += 1
-            self.put("journal", d, {"title": f"Journal {d}", "kind": "journal", "date": d},
-                     f"## Log\n{lines}")
+            self.put(
+                "journal",
+                d,
+                {"title": f"Journal {d}", "kind": "journal", "date": d},
+                f"## Log\n{lines}",
+            )
         for _ in range(k - days):
             pid, _ = self.ident(2)
             title = " ".join(w.capitalize() for w in pid.split("-")[:2])
-            self.put("person", pid, {"title": title, "kind": "person", "relation": "contact"},
-                     f"# {title}\n\n{self.text(36)}\n")
+            self.put(
+                "person",
+                pid,
+                {"title": title, "kind": "person", "relation": "contact"},
+                f"# {title}\n\n{self.text(36)}\n",
+            )
 
     def notes_and_resources(self, kind: str, k: int, folder: str | None = None) -> None:
         for _ in range(k):
@@ -216,23 +242,37 @@ class Gen:
     def plant(self, fixture: Path) -> int:
         """The bench corpus (docs.jsonl) as pages, the way bench_search's make_vault writes
         them, so the recall mode's questions find their answers among the generated pages."""
-        docs = [json.loads(x) for x in (fixture / "docs.jsonl").read_text("utf-8").splitlines()
-                if x.strip()]
+        docs = [
+            json.loads(x)
+            for x in (fixture / "docs.jsonl").read_text("utf-8").splitlines()
+            if x.strip()
+        ]
         for d in docs:
             head = f"# {d['title']}\n\n"
             if d["kind"] == "note":
-                self.v.create_note("note", d["id"], {"title": d["title"], "date": d["day"]},
-                         head + d["text"])
+                self.v.create_note(
+                    "note", d["id"], {"title": d["title"], "date": d["day"]}, head + d["text"]
+                )
             elif d["kind"] == "chat":
-                self.v.create_note("resource", d["id"], {"title": d["title"]},
-                         f"{head}Timeline: [[{d['day']}]] · Source: {d['source']} · Date: "
-                         f"{d['day']}\n\n{d['text']}")
+                self.v.create_note(
+                    "resource",
+                    d["id"],
+                    {"title": d["title"]},
+                    f"{head}Timeline: [[{d['day']}]] · Source: {d['source']} · Date: "
+                    f"{d['day']}\n\n{d['text']}",
+                )
             else:
-                line = " · ".join(f"{k}: {d[v]}" for k, v in
-                                  (("Site", "site"), ("Channel", "channel"), ("Day", "day"))
-                                  if d[v])
-                self.v.create_note("browse", d["id"], {"title": d["title"], "date": d["day"],
-                                             "site": d["site"]}, head + line)
+                line = " · ".join(
+                    f"{k}: {d[v]}"
+                    for k, v in (("Site", "site"), ("Channel", "channel"), ("Day", "day"))
+                    if d[v]
+                )
+                self.v.create_note(
+                    "browse",
+                    d["id"],
+                    {"title": d["title"], "date": d["day"], "site": d["site"]},
+                    head + line,
+                )
         return len(docs)
 
     # ---- events ---------------------------------------------------------------------------
@@ -245,12 +285,26 @@ class Gen:
 
         rng, ev = self.rng, []
 
-        def stamp(sec: int, session: str, kind: str, source: str, fields: dict, key=None,
-                  mode=None, p=None) -> dict:
+        def stamp(
+            sec: int,
+            session: str,
+            kind: str,
+            source: str,
+            fields: dict,
+            key=None,
+            mode=None,
+            p=None,
+        ) -> dict:
             now = datetime(BASE.year, BASE.month, BASE.day, tzinfo=UTC) + timedelta(seconds=sec)
             eid = _ulid(self.base_ms + sec * 1000, rng.getrandbits(80))
-            e = {"id": eid, "key": key or eid, "ts": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                 "day": local_day(now, UTC), "session": session, "kind": kind}
+            e = {
+                "id": eid,
+                "key": key or eid,
+                "ts": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "day": local_day(now, UTC),
+                "session": session,
+                "kind": kind,
+            }
             if mode:
                 e["mode"] = mode
             e["source"] = source
@@ -263,10 +317,26 @@ class Gen:
 
         for pid, title, day in self.chats:
             sec = (date.fromisoformat(day) - BASE).days * 86400 + rng.randrange(86400)
-            ev.append(stamp(sec, "import", "log", "imported", {"payload": {
-                "kind": "chat_saved", "source": "chatgpt", "chat_id": pid, "title": title,
-                "pages": [pid], "auto": True, "hash": f"{rng.getrandbits(40):010x}"}},
-                key=f"chat-import:{pid}"))
+            ev.append(
+                stamp(
+                    sec,
+                    "import",
+                    "log",
+                    "imported",
+                    {
+                        "payload": {
+                            "kind": "chat_saved",
+                            "source": "chatgpt",
+                            "chat_id": pid,
+                            "title": title,
+                            "pages": [pid],
+                            "auto": True,
+                            "hash": f"{rng.getrandbits(40):010x}",
+                        }
+                    },
+                    key=f"chat-import:{pid}",
+                )
+            )
         pairs = max(0, (total - len(ev)) // 2)
         starts = sorted(rng.randrange(DAYS * 86400) for _ in range(pairs))
         for i, sec in enumerate(starts):
@@ -274,19 +344,45 @@ class Gen:
                 session = "s_" + _ulid(self.base_ms + sec * 1000, rng.getrandbits(80))
                 assert SESSION_RE.fullmatch(session)
             obj = "concept:" + self.cends[rng.randrange(len(self.cends))]
-            ev.append(stamp(sec, session, "ask", "tutor", {
-                "object": obj, "item_type": ("recall", "application", "transfer")[i % 3],
-                "question": self.text(10, 10), "answer_key": self.text(16, 16)}, mode="learn"))
+            ev.append(
+                stamp(
+                    sec,
+                    session,
+                    "ask",
+                    "tutor",
+                    {
+                        "object": obj,
+                        "item_type": ("recall", "application", "transfer")[i % 3],
+                        "question": self.text(10, 10),
+                        "answer_key": self.text(16, 16),
+                    },
+                    mode="learn",
+                )
+            )
             verdict = ("correct", "partial", "wrong")[min(2, int(3 * rng.random() ** 1.6))]
-            ev.append(stamp(sec + 20 + rng.randrange(280), session, "grade", "tutor", {
-                "object": obj, "verdict": verdict, "confidence": 1 + rng.randrange(4),
-                "hints": rng.randrange(4), "learner_answer": self.text(12, 12)},
-                mode="learn", p=round(rng.random(), 2)))
+            ev.append(
+                stamp(
+                    sec + 20 + rng.randrange(280),
+                    session,
+                    "grade",
+                    "tutor",
+                    {
+                        "object": obj,
+                        "verdict": verdict,
+                        "confidence": 1 + rng.randrange(4),
+                        "hints": rng.randrange(4),
+                        "learner_answer": self.text(12, 12),
+                    },
+                    mode="learn",
+                    p=round(rng.random(), 2),
+                )
+            )
         files: dict[Path, list[str]] = {}
         for e in ev:
             p = self.v.root / "events" / e["day"][:4] / e["day"][5:7] / f"{e['session']}.jsonl"
             files.setdefault(p, []).append(
-                json.dumps(e, ensure_ascii=False, separators=(",", ":")) + "\n")
+                json.dumps(e, ensure_ascii=False, separators=(",", ":")) + "\n"
+            )
         for p in sorted(files):
             p.parent.mkdir(parents=True, exist_ok=True)
             data = "".join(sorted(files[p])).encode()  # by id: the time order the reader sorts to
@@ -295,8 +391,9 @@ class Gen:
         return len(ev)
 
 
-def generate(root: Path, pages: int, seed: int = 1, plant: Path | None = None,
-             events_per_page: float = 2.0) -> dict:
+def generate(
+    root: Path, pages: int, seed: int = 1, plant: Path | None = None, events_per_page: float = 2.0
+) -> dict:
     """Write the vault under `root` (an existing or new folder; no page id may clash). Returns
     {counts, planted, events, bytes, notes (note ids, for a bench to edit)}."""
     if (root / ".keepfold").exists():  # its state is deleted below: never run over a real vault
@@ -330,9 +427,11 @@ def main() -> None:
         raise SystemExit(f"{a.out} is not empty")
     t = time.perf_counter()
     r = generate(a.out, a.pages, a.seed, a.plant)
-    print(f"{a.pages} pages (+{r['planted']} planted), {r['events']} events, "
-          f"{r['bytes'] / 2**20:.1f} MB in {time.perf_counter() - t:.1f} s: {a.out}",
-          file=sys.stdout)
+    print(
+        f"{a.pages} pages (+{r['planted']} planted), {r['events']} events, "
+        f"{r['bytes'] / 2**20:.1f} MB in {time.perf_counter() - t:.1f} s: {a.out}",
+        file=sys.stdout,
+    )
 
 
 if __name__ == "__main__":

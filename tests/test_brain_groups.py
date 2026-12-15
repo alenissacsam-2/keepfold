@@ -35,15 +35,20 @@ def grouped(tmp_path):
     vecs = {}
     for lobe, subs in (("big", 3), ("small", 1)):
         cent = _unit(rng.normal(size=DIM))
-        _note(r, "notes", f"hub-{lobe}",
-              {"kind": "note", "title": f'"Hub {lobe}"', "tags": "[topic]"})
+        _note(
+            r, "notes", f"hub-{lobe}", {"kind": "note", "title": f'"Hub {lobe}"', "tags": "[topic]"}
+        )
         vecs[f"hub-{lobe}"] = cent
         centres = [_unit(cent + 0.8 * _unit(rng.normal(size=DIM))) for _ in range(subs)]
         for i in range(45 * subs if subs > 1 else 20):
             s = i % subs
             title = f"{WORDS[s][0].title()} {WORDS[s][1]} {i} <b>&amp;</b> the"
-            _note(r, "notes", f"{lobe}-{i:03d}", {"kind": "note", "title": f'"{title}"',
-                                                  "related": f'["[[hub-{lobe}]]"]'})
+            _note(
+                r,
+                "notes",
+                f"{lobe}-{i:03d}",
+                {"kind": "note", "title": f'"{title}"', "related": f'["[[hub-{lobe}]]"]'},
+            )
             vecs[f"{lobe}-{i:03d}"] = _unit(centres[s] + 0.3 * _unit(rng.normal(size=DIM)))
     _note(r, "notes", "big-novec", {"kind": "note", "related": '["[[hub-big]]"]'}, "[[big-000]]\n")
     _write_vectors(r, vecs)
@@ -71,8 +76,9 @@ def test_big_lobes_split_into_named_groups_small_ones_do_not(grouped):
     assert sorted(g["label"] for g in gs) == sorted(", ".join(sorted(w)) for w in WORDS)
     for t, g in enumerate(gs):
         assert g["count"] == sum(v == t for v in grp.values())
-        xyz = _arr(b["nodes"]["xyz"], "<f4").reshape(-1, 3)[[k for k, i in enumerate(ids)
-                                                             if grp[i] == t]]
+        xyz = _arr(b["nodes"]["xyz"], "<f4").reshape(-1, 3)[
+            [k for k, i in enumerate(ids) if grp[i] == t]
+        ]
         assert np.allclose(g["centre"], xyz.mean(0), atol=1e-3)
     st = json.loads((grouped / brainmap.LAYOUT).read_text(encoding="utf-8"))
     assert "groups" not in st and "group" not in json.dumps(st)  # recomputed, never stored
@@ -83,8 +89,10 @@ def test_group_labels_are_plain_words(grouped):
     for g in b["groups"]:
         assert re.fullmatch(r"\w{3,}(, \w{3,})?", g["label"]), g["label"]
         assert not ({"the", "amp"} & set(g["label"].split(", ")))
-    assert brainmap._labels([["<script>x</script> 2024 Ohm's law", "ohm"], ["law"]]) == \
-        ["ohm, script", "law"]
+    assert brainmap._labels([["<script>x</script> 2024 Ohm's law", "ohm"], ["law"]]) == [
+        "ohm, script",
+        "law",
+    ]
 
 
 def test_groups_are_deterministic(grouped):
@@ -105,7 +113,7 @@ def _csls(b, vecs):
     v = np.array([vecs[ids[r]] for r in emb])
     s = v @ v.T
     np.fill_diagonal(s, -np.inf)
-    r10 = dict(zip(emb, np.sort(s, 1)[:, ::-1][:, :brainmap.CSLS_K].mean(1).tolist(), strict=True))
+    r10 = dict(zip(emb, np.sort(s, 1)[:, ::-1][:, : brainmap.CSLS_K].mean(1).tolist(), strict=True))
     return lambda a, c: 2 * float(vecs[ids[a]] @ vecs[ids[c]]) - r10[a] - r10[c]
 
 
@@ -117,8 +125,12 @@ def test_similar_fibres_are_mutual_capped_and_by_csls(made):  # noqa: F811
     k = _arr(b["fibres"]["k"], "u1")
     fa, fb = _arr(b["fibres"]["a"], "<u4"), _arr(b["fibres"]["b"], "<u4")
     near = _arr(b["near"]["ids"], "<u2").reshape(n, 8)
-    links = {(min(a, c), max(a, c)) for p in d["pages"] for c in (at[x] for x in p["links"])
-             if (a := at[p["id"]]) != c}
+    links = {
+        (min(a, c), max(a, c))
+        for p in d["pages"]
+        for c in (at[x] for x in p["links"])
+        if (a := at[p["id"]]) != c
+    }
     similar = [(int(a), int(c)) for a, c, x in zip(fa, fb, k, strict=True) if x == 1]
     assert similar and not {(min(a, c), max(a, c)) for a, c in similar} & links
     for a, c in similar:  # each among the other's nearest by meaning
@@ -127,7 +139,7 @@ def test_similar_fibres_are_mutual_capped_and_by_csls(made):  # noqa: F811
     assert np.bincount(np.ravel(auto), minlength=n).max() <= brainmap.MAX_AUTO
     csls = _csls(b, vecs)
     got = [csls(a, c) for a, c in auto]  # links first, then the automatic ones, strongest first
-    assert (k[:len(k) - len(auto)] == 0).all()
+    assert (k[: len(k) - len(auto)] == 0).all()
     assert all(x >= y - 1e-4 for x, y in zip(got, got[1:], strict=False))
 
 
@@ -137,7 +149,7 @@ def test_bridges_cross_lobes_and_never_repeat_a_link(made, monkeypatch):  # noqa
         p = root / "notes" / f"p-0-{i:02d}.md"
         p.write_text(p.read_text(encoding="utf-8") + f"[[p-1-{i:02d}]]\n", encoding="utf-8")
     monkeypatch.setattr(brainmap, "BRIDGE_MIN", -1.0)
-    monkeypatch.setattr(brainmap, "MAX_AUTO", 10 ** 6)  # every bridge drawn
+    monkeypatch.setattr(brainmap, "MAX_AUTO", 10**6)  # every bridge drawn
     d, b = _build(root)
     ids = b["nodes"]["ids"]
     at = {i: k for k, i in enumerate(ids)}
@@ -145,8 +157,12 @@ def test_bridges_cross_lobes_and_never_repeat_a_link(made, monkeypatch):  # noqa
     fa, fb = _arr(b["fibres"]["a"], "<u4"), _arr(b["fibres"]["b"], "<u4")
     lobe = _arr(b["nodes"]["lobe"], "<u2")
     ring = {x for x, lb in enumerate(b["lobes"]) if lb["archive"]}
-    links = {(min(a, c), max(a, c)) for p in d["pages"] for c in (at[x] for x in p["links"])
-             if (a := at[p["id"]]) != c}
+    links = {
+        (min(a, c), max(a, c))
+        for p in d["pages"]
+        for c in (at[x] for x in p["links"])
+        if (a := at[p["id"]]) != c
+    }
     br = [(int(a), int(c)) for a, c, x in zip(fa, fb, k, strict=True) if x == 2]
     assert 0 < len(br) <= brainmap.N_BRIDGES
     pairs = [tuple(sorted((int(lobe[a]), int(lobe[c])))) for a, c in br]
@@ -158,8 +174,13 @@ def test_bridges_cross_lobes_and_never_repeat_a_link(made, monkeypatch):  # noqa
     assert all(x >= y - 1e-4 for x, y in zip(cs, cs[1:], strict=False))
     emb = [r for r in range(len(ids)) if ids[r] in vecs and lobe[r] not in ring]
     for (x, y), c in zip(pairs, cs, strict=True):  # each is its two lobes' best non-link pair
-        best = max(csls(a, e) for a in emb if lobe[a] == x
-                   for e in emb if lobe[e] == y and (min(a, e), max(a, e)) not in links)
+        best = max(
+            csls(a, e)
+            for a in emb
+            if lobe[a] == x
+            for e in emb
+            if lobe[e] == y and (min(a, e), max(a, e)) not in links
+        )
         assert c == pytest.approx(best, abs=1e-4)
     monkeypatch.setattr(brainmap, "BRIDGE_MIN", 2.0)
     (root / brainmap.LAYOUT).unlink()
@@ -185,8 +206,10 @@ def _old_room(p, move, h, keys, keep, rounds=brainmap.ROOM_ROUNDS):
         u = d / np.maximum(dist, 1e-12)[:, None]
         z = np.flatnonzero(dist < 1e-9)
         if len(z):
-            u[z] = brainmap._unit(np.array([brainmap._u(f"room:{keys[i]}", 3) for i in a[z]])
-                                  - np.array([brainmap._u(f"room:{keys[i]}", 3) for i in b[z]]))
+            u[z] = brainmap._unit(
+                np.array([brainmap._u(f"room:{keys[i]}", 3) for i in a[z]])
+                - np.array([brainmap._u(f"room:{keys[i]}", 3) for i in b[z]])
+            )
         dp = np.zeros_like(p)
         np.add.at(dp, a, ((h - dist) * np.where(moving[b], 0.5, 1.0))[:, None] * u)
         ask = np.unique(a)
@@ -201,8 +224,9 @@ def test_room_without_groups_is_unchanged_and_groups_keep_apart():
     keys = [f"k{i}" for i in range(len(p))]
     clip = lambda q, i: np.clip(q, 0, 1)  # noqa: E731
     for move in (np.arange(300, 800), np.arange(800)):
-        assert np.array_equal(brainmap._room(p, move, 0.05, keys, clip),
-                              _old_room(p, move, 0.05, keys, clip))
+        assert np.array_equal(
+            brainmap._room(p, move, 0.05, keys, clip), _old_room(p, move, 0.05, keys, clip)
+        )
     grp = np.where(np.arange(800) % 2 == 0, 0, 1)
     out = brainmap._room(p, np.arange(800), 0.04, keys, lambda q, i: q, 60, grp, 1.5)
     d = np.linalg.norm(out[:, None] - out[None], axis=2)
@@ -234,7 +258,7 @@ def test_clear_groups_hold_beside_a_noisy_one():
     lab = brainmap._stable(np.r_[clear, noise].astype(np.float32), 6, "mixed")
     assert lab is not None and lab.max() + 1 == 4
     assert sorted(lab[s * 40] for s in range(4)) == [0, 1, 2, 3]
-    assert all((lab[s * 40:(s + 1) * 40] == lab[s * 40]).all() for s in range(4))
+    assert all((lab[s * 40 : (s + 1) * 40] == lab[s * 40]).all() for s in range(4))
     assert (lab[160:] == -1).mean() > 0.6
     assert (np.diff(np.bincount(lab[lab >= 0])) <= 0).all()  # numbered largest first
 
@@ -271,8 +295,12 @@ def test_the_process_that_read_the_blob_reads_its_memo_back(grouped, monkeypatch
     private page; the process that read the blob reads it back, so a page embedded again needs
     no geometry, no group run and no full nearest-page search, and its blob is a fresh build's
     byte for byte. A MEMO changed since it was written is not read."""
-    _note(grouped, "notes", "secret", {"kind": "note", "private": "true",
-                                       "related": '["[[hub-big]]"]'})
+    _note(
+        grouped,
+        "notes",
+        "secret",
+        {"kind": "note", "private": "true", "related": '["[[hub-big]]"]'},
+    )
     ids, vec = semantic.heads(grouped)
     _write_vectors(grouped, {"secret": vec[ids.index("big-001")]})
 
@@ -288,7 +316,9 @@ def test_the_process_that_read_the_blob_reads_its_memo_back(grouped, monkeypatch
         def f(*a, **k):
             calls.append(name)
             return real(*a, **k)
+
         return f
+
     for name in ("_geometry", "_groups", "_knn"):
         monkeypatch.setattr(brainmap, name, counted(name, getattr(brainmap, name)))
     rng = np.random.default_rng(5)
@@ -324,13 +354,13 @@ def _old_bridges(vec, rows, pl, links, n, r10):
     la, lb = np.concatenate([la[ok], lb[ok]]), np.concatenate([lb[ok], la[ok]])
     best, arg = np.full((ns, ns), -np.inf, np.float32), np.zeros((ns, ns), np.int64)
     for s in range(0, nr, 1024):
-        m = x[s:s + 1024] @ x.T
+        m = x[s : s + 1024] @ x.T
         hit = (la >= s) & (la < s + len(m))
         m[la[hit] - s, lb[hit]] = -np.inf
-        m = np.where(m >= brainmap.BRIDGE_MIN, 2 * m - rr[s:s + len(m), None] - rr[None], -np.inf)
+        m = np.where(m >= brainmap.BRIDGE_MIN, 2 * m - rr[s : s + len(m), None] - rr[None], -np.inf)
         top = np.maximum.reduceat(m, seg, axis=1)
-        for a in np.unique(lab[s:s + len(m)]).tolist():
-            r = np.flatnonzero(lab[s:s + len(m)] == a)
+        for a in np.unique(lab[s : s + len(m)]).tolist():
+            r = np.flatnonzero(lab[s : s + len(m)] == a)
             i = top[r].argmax(0)
             v = top[r[i], np.arange(ns)]
             up = v > best[a]
@@ -338,15 +368,18 @@ def _old_bridges(vec, rows, pl, links, n, r10):
     out = []
     for a, b in zip(*np.nonzero(np.triu(np.isfinite(best), 1)), strict=True):
         r = arg[a, b]
-        c = x[seg[b]:ends[b]] @ x[r]
-        c = np.where(c >= brainmap.BRIDGE_MIN, 2 * c - rr[r] - rr[seg[b]:ends[b]], -np.inf)
+        c = x[seg[b] : ends[b]] @ x[r]
+        c = np.where(c >= brainmap.BRIDGE_MIN, 2 * c - rr[r] - rr[seg[b] : ends[b]], -np.inf)
         mine = lb[la == r]
         c[mine[(mine >= seg[b]) & (mine < ends[b])] - seg[b]] = -np.inf
         j = int(np.argmax(c))
         out.append((-float(c[j]), int(rows[r]), int(rows[seg[b] + j])))
-    out = sorted(out)[:brainmap.N_BRIDGES]
-    return (np.array([a for _, a, _ in out], np.int64), np.array([b for _, _, b in out], np.int64),
-            np.array([-c for c, _, _ in out]))
+    out = sorted(out)[: brainmap.N_BRIDGES]
+    return (
+        np.array([a for _, a, _ in out], np.int64),
+        np.array([b for _, _, b in out], np.int64),
+        np.array([-c for c, _, _ in out]),
+    )
 
 
 @pytest.mark.parametrize("seed", range(4))
@@ -369,11 +402,14 @@ def test_bridges_match_the_dense_computation(seed, monkeypatch):
     rows = np.flatnonzero(rng.random(n) > 0.1)
     rows = rows[np.argsort(pl[rows], kind="stable")]
     m = vec[rows[:1024]] @ vec[rows].T
-    monkeypatch.setattr(brainmap, "BRIDGE_MIN", float(np.quantile(m[m < 0.999], 0.99,
-                                                                  method="lower")))
+    monkeypatch.setattr(
+        brainmap, "BRIDGE_MIN", float(np.quantile(m[m < 0.999], 0.99, method="lower"))
+    )
     links = rng.integers(0, n, (4000, 2))
-    want, got = _old_bridges(vec, rows, pl, links, n, r10), brainmap._bridges(
-        vec, rows, pl, links, n, r10)
+    want, got = (
+        _old_bridges(vec, rows, pl, links, n, r10),
+        brainmap._bridges(vec, rows, pl, links, n, r10),
+    )
     assert len(want[0]) == brainmap.N_BRIDGES
     for w, g in zip(want, got, strict=True):
         assert w.dtype == g.dtype and w.tobytes() == g.tobytes()

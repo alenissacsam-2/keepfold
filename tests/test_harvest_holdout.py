@@ -11,8 +11,9 @@ from pathlib import Path
 
 from keepfold import fact_harvest
 
-ITEMS = json.loads((Path(__file__).parent / "fixtures" / "harvest_holdout.json")
-                   .read_text(encoding="utf-8"))["items"]
+ITEMS = json.loads(
+    (Path(__file__).parent / "fixtures" / "harvest_holdout.json").read_text(encoding="utf-8")
+)["items"]
 ENGLISH = [i for i in ITEMS if "lang" not in i]
 MIXED = [i for i in ITEMS if "lang" in i]
 ENGLISH_RECALL, MIXED_RECALL = 0.79, 0.365  # the measured value minus 2 points
@@ -32,7 +33,8 @@ def test_english_holdout_recall_floor():
     r = fact_harvest.evaluate(ENGLISH)
     assert r["recall"] >= ENGLISH_RECALL, (
         f"held-out English recall {r['recall']:.1%} fell under the floor: raise when the "
-        f"finder improves; never lower")
+        f"finder improves; never lower"
+    )
 
 
 def test_code_mixed_holdout_is_safe():
@@ -46,4 +48,5 @@ def test_code_mixed_holdout_recall_floor():
     r = fact_harvest.evaluate(MIXED)
     assert r["recall"] >= MIXED_RECALL, (
         f"held-out code-mixed recall {r['recall']:.1%} fell under the floor: raise when the "
-        f"finder improves; never lower")
+        f"finder improves; never lower"
+    )

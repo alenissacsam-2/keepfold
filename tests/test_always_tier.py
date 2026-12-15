@@ -16,10 +16,12 @@ from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 NOW = datetime(2026, 11, 20, 12, tzinfo=UTC)
-PREFS = ("# Preferences\n\n## Coding\n- Type hints in every Python example ^c-aaaaa\n"
-         "- Short answers with bullet points ^c-bbbbb\n"
-         "## Personal\n- Vegetarian ^c-ccccc\n- Allergic to peanuts ^c-ddddd\n"
-         "- Unwinds with evening runs ^c-eeeee\n")
+PREFS = (
+    "# Preferences\n\n## Coding\n- Type hints in every Python example ^c-aaaaa\n"
+    "- Short answers with bullet points ^c-bbbbb\n"
+    "## Personal\n- Vegetarian ^c-ccccc\n- Allergic to peanuts ^c-ddddd\n"
+    "- Unwinds with evening runs ^c-eeeee\n"
+)
 
 
 def _me(root, page, text):
@@ -28,8 +30,12 @@ def _me(root, page, text):
 
 
 def _guess(page, cid):
-    return {"kind": "change", "day": "2026-11-19", "session": "s1", "payload": {
-        "change": {"id": page, "kind": "me", "tier": "agent", "claim": cid}}}
+    return {
+        "kind": "change",
+        "day": "2026-11-19",
+        "session": "s1",
+        "payload": {"change": {"id": page, "kind": "me", "tier": "agent", "claim": cid}},
+    }
 
 
 def _core(root, prompt="Set up a Python project", events=(), **kw):
@@ -42,17 +48,36 @@ def _block(parts, head):
     return next((p for p in parts if p.startswith(f"## {head}\n")), "")
 
 
-@pytest.mark.parametrize("line", ["Allergic to peanuts", "Lactose intolerant", "Vegetarian",
-                                  "Keto diet on weekdays", "Uses a screen reader",
-                                  "Diabetic: carry insulin", "Personal: Coeliac", "Dyslexia",
-                                  "Medical: asthma, has an inhaler", "Colour-blind (red-green)"])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Allergic to peanuts",
+        "Lactose intolerant",
+        "Vegetarian",
+        "Keto diet on weekdays",
+        "Uses a screen reader",
+        "Diabetic: carry insulin",
+        "Personal: Coeliac",
+        "Dyslexia",
+        "Medical: asthma, has an inhaler",
+        "Colour-blind (red-green)",
+    ],
+)
 def test_always_match_names_safety_needs(line):
     assert prime.always_match(line)
 
 
-@pytest.mark.parametrize("line", ["Short answers with bullet points", "VS Code is my editor",
-                                  "Studies medicine notes late", "Accessible explanations",
-                                  "Gadget budget under 80k INR", "A blind spot in DP"])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Short answers with bullet points",
+        "VS Code is my editor",
+        "Studies medicine notes late",
+        "Accessible explanations",
+        "Gadget budget under 80k INR",
+        "A blind spot in DP",
+    ],
+)
 def test_always_match_leaves_other_lines(line):
     assert not prime.always_match(line)
 
@@ -66,7 +91,8 @@ def test_safety_lines_follow_core_and_leave_preferences(tmp_path):
     assert heads[:3] == ["## Core", f"## {prime.ALWAYS_HEAD}", "## Profile"]
     always = _block(parts, prime.ALWAYS_HEAD)
     assert always == f"## {prime.ALWAYS_HEAD}\n" + prime._wrap(
-        "me", "- [Personal] Allergic to peanuts\n- [Personal] Vegetarian")  # newest first
+        "me", "- [Personal] Allergic to peanuts\n- [Personal] Vegetarian"
+    )  # newest first
     prefs = _block(parts, "Preferences")
     assert "peanuts" not in prefs and "Vegetarian" not in prefs and "Type hints" in prefs
     assert xr["served"]["always"] == ["^c-ddddd", "^c-ccccc"]
@@ -74,8 +100,9 @@ def test_safety_lines_follow_core_and_leave_preferences(tmp_path):
 
 
 def _always(root) -> list[str]:
-    return [ln for ln in _block(_core(root)[0], prime.ALWAYS_HEAD).splitlines()
-            if ln.startswith("- ")]
+    return [
+        ln for ln in _block(_core(root)[0], prime.ALWAYS_HEAD).splitlines() if ln.startswith("- ")
+    ]
 
 
 @pytest.mark.parametrize(("pad", "n"), [(0, 3), (60, 2)])
@@ -85,8 +112,9 @@ def test_the_always_block_is_whole_lines_within_its_caps(tmp_path, pad, n):
     _me(tmp_path, "preferences", "# P\n\n## Health\n" + "".join(lines))
     served = _always(tmp_path)
     assert len(served) == n and len("\n".join(served)) <= prime.ALWAYS_MAX
-    assert all(ln.endswith(("item 4", "item 3", "item 2")[k] + "x" * pad)
-               for k, ln in enumerate(served))  # newest first, never cut
+    assert all(
+        ln.endswith(("item 4", "item 3", "item 2")[k] + "x" * pad) for k, ln in enumerate(served)
+    )  # newest first, never cut
 
 
 def test_a_guess_a_muted_line_and_a_withheld_page_stay_out(tmp_path):
@@ -101,7 +129,8 @@ def test_a_guess_a_muted_line_and_a_withheld_page_stay_out(tmp_path):
     assert xr["served"]["always"] == ["^c-ddddd"]
     parts, _, xr = _core(tmp_path, withheld={"preferences"})
     assert not _block(parts, prime.ALWAYS_HEAD) and "always" not in {
-        k for k, v in xr["served"].items() if v}
+        k for k, v in xr["served"].items() if v
+    }
 
 
 def test_a_private_page_or_an_agent_profile_section_stays_out(tmp_path):
@@ -148,8 +177,14 @@ def two(root, tmp_path):
 
 
 @pytest.mark.parametrize("warm_embedder", [False, True])
-def test_warm_equals_cold_with_the_always_block(two, up, calls, monkeypatch,  # noqa: F811
-                                                capsys, warm_embedder):
+def test_warm_equals_cold_with_the_always_block(
+    two,
+    up,
+    calls,
+    monkeypatch,  # noqa: F811
+    capsys,
+    warm_embedder,
+):
     """No embedder (and, with prime.rank at its default, a warm one too): byte for byte."""
     cold_root, warm_root = two
     prompt = "Suggest a quick dinner I can cook in 20 minutes"
@@ -168,8 +203,15 @@ def test_warm_equals_cold_with_the_always_block(two, up, calls, monkeypatch,  # 
 
 
 def _req(root):
-    return {"op": "prime", "client": "claude-code", "raw": payload("Plan a dinner"),
-            "cwd": None, "project": None, "vault_env": str(root), "budget_ms": 3000}
+    return {
+        "op": "prime",
+        "client": "claude-code",
+        "raw": payload("Plan a dinner"),
+        "cwd": None,
+        "project": None,
+        "vault_env": str(root),
+        "budget_ms": 3000,
+    }
 
 
 def test_the_app_answer_says_its_rank_and_kicks_a_warm_up(root, home, monkeypatch):

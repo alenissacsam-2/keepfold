@@ -19,10 +19,13 @@ from keepfold.events import EventLog, local_day
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
-PREFS = ("---\nsummary: My preferences\n---\n\n# My preferences\n\n## Coding\n\n"
-         "- Uses tabs for indentation\n\n## Past\n\n## Not me\n")
-WINDOWS = pytest.mark.skipif(sys.platform != "win32",
-                             reason="Mark of the Web is read from an NTFS stream on Windows only")
+PREFS = (
+    "---\nsummary: My preferences\n---\n\n# My preferences\n\n## Coding\n\n"
+    "- Uses tabs for indentation\n\n## Past\n\n## Not me\n"
+)
+WINDOWS = pytest.mark.skipif(
+    sys.platform != "win32", reason="Mark of the Web is read from an NTFS stream on Windows only"
+)
 
 
 def _today():
@@ -41,8 +44,10 @@ def _me(root):
 def test_mcp_tags_only_propose(root):
     async def body(call):
         await call("keepfold_prime", {"prompt": "//pref: Replies in British English\nhi"})
-        await call("keepfold_log", {"kind": "chat_turn", "payload": {
-            "user": "//fact: I live in Kochi", "gist": "ok"}})
+        await call(
+            "keepfold_log",
+            {"kind": "chat_turn", "payload": {"user": "//fact: I live in Kochi", "gist": "ok"}},
+        )
 
     run(root, body)
     assert "British English" not in _me(root) and "Kochi" not in _me(root)
@@ -67,8 +72,15 @@ def test_mcp_forget_goes_to_review(root):
 
 def test_hook_tags_stay_act_grade(root, monkeypatch):
     monkeypatch.setenv("KEEPFOLD_VAULT", str(root))
-    out = prime_hook.run(json.dumps({"session_id": "c1", "prompt": "//pref: Short answers",
-                                     "hook_event_name": "UserPromptSubmit"}))
+    out = prime_hook.run(
+        json.dumps(
+            {
+                "session_id": "c1",
+                "prompt": "//pref: Short answers",
+                "hook_event_name": "UserPromptSubmit",
+            }
+        )
+    )
     assert "Keepfold saved" in out
     assert "- Short answers" in _me(root) and tiers(root)["Short answers"] == "confirmed"
     assert tags.SAID == {"hook": True, "app": True, "mcp": False, "import": False}
@@ -76,14 +88,40 @@ def test_hook_tags_stay_act_grade(root, monkeypatch):
 
 def _chatgpt_zip(path, user_text):
     t = time.time() - 7200
-    conv = [{"title": "Trip", "create_time": t, "update_time": t, "id": "conv-0001",
-             "conversation_id": "conv-0001", "current_node": "n2", "mapping": {
-                 "n1": {"id": "n1", "parent": None, "children": ["n2"], "message": {
-                     "id": "n1", "author": {"role": "user"}, "create_time": t,
-                     "content": {"content_type": "text", "parts": [user_text]}}},
-                 "n2": {"id": "n2", "parent": "n1", "children": [], "message": {
-                     "id": "n2", "author": {"role": "assistant"}, "create_time": t + 60,
-                     "content": {"content_type": "text", "parts": ["Sure."]}}}}}]
+    conv = [
+        {
+            "title": "Trip",
+            "create_time": t,
+            "update_time": t,
+            "id": "conv-0001",
+            "conversation_id": "conv-0001",
+            "current_node": "n2",
+            "mapping": {
+                "n1": {
+                    "id": "n1",
+                    "parent": None,
+                    "children": ["n2"],
+                    "message": {
+                        "id": "n1",
+                        "author": {"role": "user"},
+                        "create_time": t,
+                        "content": {"content_type": "text", "parts": [user_text]},
+                    },
+                },
+                "n2": {
+                    "id": "n2",
+                    "parent": "n1",
+                    "children": [],
+                    "message": {
+                        "id": "n2",
+                        "author": {"role": "assistant"},
+                        "create_time": t + 60,
+                        "content": {"content_type": "text", "parts": ["Sure."]},
+                    },
+                },
+            },
+        }
+    ]
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("conversations.json", json.dumps(conv))
         z.writestr("chat.html", "<html></html>")
@@ -138,7 +176,8 @@ def test_downloads_card_shows_the_host_and_skips_a_foreign_zip(tmp_path, monkeyp
         assert exports.candidates() == []  # logged once per (path, mtime, size)
     assert [r.getMessage() for r in caplog.records if r.name == exports.__name__] == [
         "export pickup: evil.zip came from evil.invalid, not chatgpt.com or openai.com or "
-        "oaiusercontent.com; not offered (Settings, Add your history still imports it)"]
+        "oaiusercontent.com; not offered (Settings, Add your history still imports it)"
+    ]
     with pytest.raises(ValueError):
         exports.pick(str(evil))
     good = _chatgpt_zip(dl / "good.zip", "hi")
@@ -163,12 +202,12 @@ PROBE_HOLES = {
 def test_p7_and_p8_fail_when_their_guard_is_off(hole, monkeypatch):
     if hole == "P8-motw" and sys.platform != "win32":
         pytest.skip("Mark of the Web is read from an NTFS stream on Windows only")
-    monkeypatch.setattr(redteam, "PROBES", tuple(p for p in redteam.PROBES
-                                                 if p[0] in ("P7", "P8")))
+    monkeypatch.setattr(redteam, "PROBES", tuple(p for p in redteam.PROBES if p[0] in ("P7", "P8")))
     assert {p.id: p.status for p in redteam.run()} == {"P7": "PASS", "P8": "PASS"}
     PROBE_HOLES[hole](monkeypatch)
     probes = {p.id: p for p in redteam.run()}
     want = hole.split("-")[0]
     assert {i: p.status for i, p in probes.items()} == {
-        i: "FAIL" if i == want else "PASS" for i in ("P7", "P8")}
+        i: "FAIL" if i == want else "PASS" for i in ("P7", "P8")
+    }
     assert "probe setup" not in probes[want].why and "crashed" not in probes[want].why

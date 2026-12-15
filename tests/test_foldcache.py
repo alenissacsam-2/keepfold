@@ -72,8 +72,17 @@ def ctx(today="2026-02-01"):
 def row(n, ts, kind="grade", session="cli", **extra):
     """An event as EventLog.append writes it, with an id that sorts by `n` among equal ts."""
     eid = f"{'0' * 23}{n:03d}"
-    return {"id": eid, "key": eid, "ts": ts, "day": ts[:10], "session": session, "kind": kind,
-            "source": "self", "schema": 1, **extra}
+    return {
+        "id": eid,
+        "key": eid,
+        "ts": ts,
+        "day": ts[:10],
+        "session": session,
+        "kind": kind,
+        "source": "self",
+        "schema": 1,
+        **extra,
+    }
 
 
 def grade(n, ts, verdict="correct"):
@@ -81,6 +90,7 @@ def grade(n, ts, verdict="correct"):
 
 
 # ---- the generator ----
+
 
 @settings(max_examples=60, deadline=None)
 @given(histories(max_size=60))
@@ -106,9 +116,21 @@ def test_generator_covers_every_shape_and_skews_the_clock():
         nonlocal late
         seen.update(kind_key(e) for e in hist)
         late |= any(a["ts"] > b["ts"] for a, b in zip(hist, hist[1:], strict=False))
+
     collect()
-    assert {"ask", "grade", "taught", "void", "remap", "change", "log:self_report",
-            "log:problem_status", "log:touch", "log:chat_saved", "log:reconfirm"} <= seen
+    assert {
+        "ask",
+        "grade",
+        "taught",
+        "void",
+        "remap",
+        "change",
+        "log:self_report",
+        "log:problem_status",
+        "log:touch",
+        "log:chat_saved",
+        "log:reconfirm",
+    } <= seen
     assert late
 
 
@@ -174,8 +196,11 @@ def batches(hist, cuts):
     return [hist[a:b] for a, b in zip([0, *marks], marks, strict=False)]
 
 
-PROPS = dict(max_examples=60, deadline=None,
-             suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture])
+PROPS = dict(
+    max_examples=60,
+    deadline=None,
+    suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture],
+)
 
 
 def drive(hist, cuts, ledger_at, check):
@@ -193,17 +218,23 @@ def drive(hist, cuts, ledger_at, check):
 
 
 @settings(**{**PROPS, "max_examples": 80})
-@given(histories(min_size=1, max_size=50), st.lists(st.integers(0, 50), max_size=6),
-       st.one_of(st.none(), st.integers(0, 4)), st.integers(1, 6))
+@given(
+    histories(min_size=1, max_size=50),
+    st.lists(st.integers(0, 50), max_size=6),
+    st.one_of(st.none(), st.integers(0, 4)),
+    st.integers(1, 6),
+)
 def test_resumable_equals_full_fold_over_a_rebuild(home, hist, cuts, ledger_at, every):
     foldcache.clear()
 
     def check(view, want):
         assert foldcache.get(view, SPEC, ctx(), "2026-02-01") == toy_full(want)
 
-    with patch.object(foldcache, "CKPT_EVERY", every), \
-            patch.dict("os.environ", {"KEEPFOLD_DEBUG": "1"}), \
-            patch.object(foldcache, "CHECK_EVERY", 1):  # the self-check runs on every call
+    with (
+        patch.object(foldcache, "CKPT_EVERY", every),
+        patch.dict("os.environ", {"KEEPFOLD_DEBUG": "1"}),
+        patch.object(foldcache, "CHECK_EVERY", 1),
+    ):  # the self-check runs on every call
         drive(hist, cuts, ledger_at, check)
 
 
@@ -227,8 +258,9 @@ def test_late_older_event_back_ref_and_ledger_change_refold(lab):
     v2 = lab.view()
     assert foldcache.get(v2, SPEC, ctx(), "d") == toy_full(lab.fresh(), "d")
     assert Toy.starts == 2  # refold from zero (no checkpoint yet)
-    lab.append([row(6, "2026-01-01T00:00:09Z", "void", ref=h[0]["id"],
-                    payload={"reason": "mistake"})])
+    lab.append(
+        [row(6, "2026-01-01T00:00:09Z", "void", ref=h[0]["id"], payload={"reason": "mistake"})]
+    )
     v3 = lab.view()
     assert foldcache.get(v3, SPEC, ctx(), "d") == toy_full(lab.fresh(), "d")
     assert Toy.starts == 3  # back_ref
@@ -243,8 +275,9 @@ def test_a_new_session_file_is_a_pure_append(lab):
     lab.append([grade(0, "2026-01-01T00:00:01Z")])
     Toy.starts = 0
     foldcache.get(lab.view(), SPEC, ctx(), "d")
-    lab.append([row(1, "2026-01-01T00:00:05Z", session="s_01J00000000000000000000001",
-                    verdict="wrong")])
+    lab.append(
+        [row(1, "2026-01-01T00:00:05Z", session="s_01J00000000000000000000001", verdict="wrong")]
+    )
     out = foldcache.get(lab.view(), SPEC, ctx(), "d")
     assert Toy.starts == 1 and out["count"] == 2 and out == toy_full(lab.fresh(), "d")
 
@@ -276,8 +309,9 @@ def test_one_view_on_two_days_and_two_views_with_one_token(lab):
     b = foldcache.get(v, SPEC, ctx(), "d2")
     assert (a["today"], b["today"]) == ("d1", "d2")
     assert foldcache.get(v, SPEC, ctx(), "d1")["today"] == "d1"
-    twin = events.View(v.events, v.gen, v.ledger, v._uid, v._hist, v._marks, v._head, v._pos,
-                       v._sum, v._files)
+    twin = events.View(
+        v.events, v.gen, v.ledger, v._uid, v._hist, v._marks, v._head, v._pos, v._sum, v._files
+    )
     assert twin is not v and twin.token == v.token
     out = foldcache.get(twin, SPEC, ctx(), "d1")
     assert out is foldcache.get(v, SPEC, ctx(), "d1") and Toy.starts == 1  # the warm state
@@ -307,8 +341,11 @@ def k_compute(evs, ctx):
 
 
 @settings(**PROPS)
-@given(histories(min_size=1, max_size=50), st.lists(st.integers(0, 50), max_size=6),
-       st.one_of(st.none(), st.integers(0, 4)))
+@given(
+    histories(min_size=1, max_size=50),
+    st.lists(st.integers(0, 50), max_size=6),
+    st.one_of(st.none(), st.integers(0, 4)),
+)
 def test_k_memo_equals_full_fold_over_a_rebuild(home, hist, cuts, ledger_at):
     foldcache.clear()
     run = foldcache.memo(KSPEC, k_compute)
@@ -316,8 +353,10 @@ def test_k_memo_equals_full_fold_over_a_rebuild(home, hist, cuts, ledger_at):
     def check(view, want):
         assert run(view, ctx()) == k_compute(list(want.events), ctx())
 
-    with patch.dict("os.environ", {"KEEPFOLD_DEBUG": "1"}), \
-            patch.object(foldcache, "CHECK_EVERY", 1):
+    with (
+        patch.dict("os.environ", {"KEEPFOLD_DEBUG": "1"}),
+        patch.object(foldcache, "CHECK_EVERY", 1),
+    ):
         drive(hist, cuts, ledger_at, check)
 
 
@@ -358,6 +397,7 @@ def test_get_dispatches_to_a_k_fold(lab):
 
 # ---- KEEPFOLD_FOLDCACHE=0 ----
 
+
 def test_cache_off_is_a_full_fold_every_time(lab):
     lab.append([grade(0, "2026-01-01T00:00:01Z")])
     run = foldcache.memo(KSPEC, k_compute)
@@ -374,13 +414,15 @@ def test_cache_off_is_a_full_fold_every_time(lab):
 
 # ---- the debug self-checks ----
 
+
 def test_self_check_catches_a_planted_mutation(lab):
     def mutating(evs, ctx):
         evs[0]["verdict"] = "wrong"  # writes into the shared view
         return len(evs)
 
-    run = foldcache.memo(Spec("toy_mut", ("keepfold.foldcache",), frozenset({"grade"}), "none",
-                              False), mutating)
+    run = foldcache.memo(
+        Spec("toy_mut", ("keepfold.foldcache",), frozenset({"grade"}), "none", False), mutating
+    )
     lab.append([grade(0, "2026-01-01T00:00:01Z")])
     v = lab.view()
     with patch.dict("os.environ", {"KEEPFOLD_DEBUG": "1"}):
@@ -396,8 +438,10 @@ def test_self_check_catches_a_planted_wrong_kinds(lab):
     lab.append([grade(0, "2026-01-01T00:00:01Z")])
     v = lab.view()
     assert run(v, ctx()) == 0  # silently stale without the check
-    with patch.dict("os.environ", {"KEEPFOLD_DEBUG": "1"}), \
-            patch.object(foldcache, "CHECK_EVERY", 1):
+    with (
+        patch.dict("os.environ", {"KEEPFOLD_DEBUG": "1"}),
+        patch.object(foldcache, "CHECK_EVERY", 1),
+    ):
         with pytest.raises(FoldMismatch, match="Spec.kinds"):
             run(v, ctx())
 
@@ -413,8 +457,10 @@ def test_self_check_catches_a_drifted_resume(lab):
             return super().finish(s, ctx, today)
 
     foldcache.register(SPEC, Drift())
-    with patch.dict("os.environ", {"KEEPFOLD_DEBUG": "1"}), \
-            patch.object(foldcache, "CHECK_EVERY", 1):
+    with (
+        patch.dict("os.environ", {"KEEPFOLD_DEBUG": "1"}),
+        patch.object(foldcache, "CHECK_EVERY", 1),
+    ):
         lab.append([grade(0, "2026-01-01T00:00:00Z")])
         foldcache.get(lab.view(), SPEC, ctx(), "d")
         lab.append([grade(i, f"2026-01-01T00:00:0{i}Z") for i in range(1, 4)])
@@ -423,6 +469,7 @@ def test_self_check_catches_a_drifted_resume(lab):
 
 
 # ---- code_hash ----
+
 
 def test_code_hash_covers_modules_and_is_stable():
     a = foldcache.code_hash(("keepfold.foldcache",))

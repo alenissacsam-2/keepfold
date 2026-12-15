@@ -25,23 +25,26 @@ def root(tmp_path):
     return r
 
 
-@pytest.mark.parametrize("name, siblings, orig", [
-    ("two-pointers.sync-conflict-20261124-101010-ABCDEF7.md", (), "two-pointers.md"),
-    (f"{SID}.sync-conflict-20261124-101010-Q2W3E4R.jsonl", (), f"{SID}.jsonl"),
-    ("inbox.SYNC-CONFLICT-20261124-101010-abcdef7.md", (), "inbox.md"),
-    ("notes (conflicted copy 2026-11-24).md", (), "notes.md"),
-    ("notes (Alen's conflicted copy 2026-11-24).md", (), "notes.md"),
-    (f"{SID} (Conflicted Copy 2026-11-24).jsonl", (), f"{SID}.jsonl"),
-    ("profile-DESKTOP-AB12CD3.md", {"profile.md"}, "profile.md"),
-    ("graph-theory-LAPTOP-2.md", {"graph-theory.md"}, "graph-theory.md"),
-    (f"{SID}-DESKTOP-AB12CD3.jsonl", {f"{SID}.jsonl"}, f"{SID}.jsonl"),
-    # ordinary names: a page id's own hyphens, a session file, no original beside it
-    ("graph-theory.md", {"graph.md"}, None),
-    ("README-FIRST.md", (), None),
-    (f"{SID}.jsonl", (), None),
-    ("cli.jsonl", (), None),
-    ("profile.md", (), None),
-])
+@pytest.mark.parametrize(
+    "name, siblings, orig",
+    [
+        ("two-pointers.sync-conflict-20261124-101010-ABCDEF7.md", (), "two-pointers.md"),
+        (f"{SID}.sync-conflict-20261124-101010-Q2W3E4R.jsonl", (), f"{SID}.jsonl"),
+        ("inbox.SYNC-CONFLICT-20261124-101010-abcdef7.md", (), "inbox.md"),
+        ("notes (conflicted copy 2026-11-24).md", (), "notes.md"),
+        ("notes (Alen's conflicted copy 2026-11-24).md", (), "notes.md"),
+        (f"{SID} (Conflicted Copy 2026-11-24).jsonl", (), f"{SID}.jsonl"),
+        ("profile-DESKTOP-AB12CD3.md", {"profile.md"}, "profile.md"),
+        ("graph-theory-LAPTOP-2.md", {"graph-theory.md"}, "graph-theory.md"),
+        (f"{SID}-DESKTOP-AB12CD3.jsonl", {f"{SID}.jsonl"}, f"{SID}.jsonl"),
+        # ordinary names: a page id's own hyphens, a session file, no original beside it
+        ("graph-theory.md", {"graph.md"}, None),
+        ("README-FIRST.md", (), None),
+        (f"{SID}.jsonl", (), None),
+        ("cli.jsonl", (), None),
+        ("profile.md", (), None),
+    ],
+)
 def test_original_names_the_file_a_copy_stands_for(name, siblings, orig):
     assert sync_copies.original(name, siblings) == orig
 
@@ -60,7 +63,8 @@ def test_find_lists_copies_but_never_dot_folders_or_private_browsing(root):
         (root / d / "x.sync-conflict-20261124-101010-ABCDEF7.md").write_text("x")
     assert sync_copies.find(root) == [
         ("concepts/two-pointers (conflicted copy 2026-11-24).md", "concepts/two-pointers.md"),
-        ("me/profile-DESKTOP-AB12CD3.md", "me/profile.md")]
+        ("me/profile-DESKTOP-AB12CD3.md", "me/profile.md"),
+    ]
 
 
 # ---- events: one copy of each event ------------------------------------------------------
@@ -71,8 +75,14 @@ def _log(root):
 
 
 def _grade(log, session=SID, key=None, now=NOON):
-    return log.append(session=session, kind="grade", source="external", key=key, now=now,
-                      fields={"object": "concept:two-pointers", "verdict": "correct"})
+    return log.append(
+        session=session,
+        kind="grade",
+        source="external",
+        key=key,
+        now=now,
+        fields={"object": "concept:two-pointers", "verdict": "correct"},
+    )
 
 
 def _session_file(root, sid=SID):
@@ -120,7 +130,8 @@ def test_a_session_read_skips_another_sessions_events_in_its_copy(root):
     mine, theirs = _grade(log), _grade(log, session=OTHER)
     main = _session_file(root)
     main.with_name(f"{SID} (conflicted copy 2026-11-24).jsonl").write_bytes(
-        _line(mine) + _line(theirs))
+        _line(mine) + _line(theirs)
+    )
     fresh = _log(root)
     assert [e["id"] for e in fresh.iter_events(session=SID)] == [mine["id"]]
     assert [e["id"] for e in fresh.iter_events(session=OTHER)] == [theirs["id"]]
@@ -132,8 +143,9 @@ def test_a_copy_appearing_later_is_seen_by_a_warm_log(root):
     a = _grade(log, key="ka")
     assert [e["id"] for e in log.iter_events()] == [a["id"]] and not log.has_key("kz")
     z = {**a, "id": "01JCDE00000000000000000ZZZ", "key": "kz", "ts": "2026-11-13T12:09:00Z"}
-    _session_file(root).with_name(f"{SID}.sync-conflict-20261124-101010-ABCDEF7.jsonl") \
-        .write_bytes(_line(a) + _line(z))
+    _session_file(root).with_name(f"{SID}.sync-conflict-20261124-101010-ABCDEF7.jsonl").write_bytes(
+        _line(a) + _line(z)
+    )
     assert [e["id"] for e in log.iter_events()] == [a["id"], z["id"]] and log.has_key("kz")
 
 
@@ -162,25 +174,30 @@ def test_the_apps_doctor_shows_the_warn_line(root_committed):
             pass
 
     lines = actions.doctor(Job(), root)["lines"]
-    assert "WARN  Sync conflict copies: 1 found: concepts/two-pointers-DESKTOP-AB12CD3.md" \
-        in lines, lines
+    assert (
+        "WARN  Sync conflict copies: 1 found: concepts/two-pointers-DESKTOP-AB12CD3.md" in lines
+    ), lines
 
 
 def test_lint_reports_each_copy_but_not_a_private_pages(root):
     _copy(root, "concepts/two-pointers.md", "two-pointers.sync-conflict-20261124-101010-ABCDEF7.md")
-    _copy(root, "concepts/secret-diary.md",
-          "secret-diary.sync-conflict-20261124-101010-ABCDEF7.md")
+    _copy(root, "concepts/secret-diary.md", "secret-diary.sync-conflict-20261124-101010-ABCDEF7.md")
     (root / "events" / "2026" / "11").mkdir(parents=True)
     (root / "events" / "2026" / "11" / "cli (conflicted copy 2026-11-24).jsonl").write_text("")
     findings, totals = lint.lint_report(Vault(root))
     got = [(f["id"], f["detail"]) for f in findings if f["kind"] == "sync_conflict"]
     assert got == [
-        ("concepts/two-pointers.sync-conflict-20261124-101010-ABCDEF7.md",
-         "a sync conflict copy of concepts/two-pointers.md: open both, keep what you want in "
-         "the original, delete the copy"),
-        ("events/2026/11/cli (conflicted copy 2026-11-24).jsonl",
-         "a sync conflict copy of events/2026/11/cli.jsonl: open both, keep what you want in "
-         "the original, delete the copy")]
+        (
+            "concepts/two-pointers.sync-conflict-20261124-101010-ABCDEF7.md",
+            "a sync conflict copy of concepts/two-pointers.md: open both, keep what you want in "
+            "the original, delete the copy",
+        ),
+        (
+            "events/2026/11/cli (conflicted copy 2026-11-24).jsonl",
+            "a sync conflict copy of events/2026/11/cli.jsonl: open both, keep what you want in "
+            "the original, delete the copy",
+        ),
+    ]
     assert totals["sync_conflict"] == 2 and findings[0]["kind"] == "sync_conflict"
 
 
@@ -188,24 +205,30 @@ def test_a_private_pages_copy_is_counted_never_named(root):
     """A copy of a page under a private area (planner.hidden) or with its own `private: true`
     is never named by doctor (an agent may run it) or lint; doctor still counts it."""
     area = root / "areas" / "dsa.arrays.md"
-    area.write_text(area.read_text(encoding="utf-8").replace(
-        'kind: "area"\n', 'kind: "area"\nprivate: true\n', 1), encoding="utf-8")
+    area.write_text(
+        area.read_text(encoding="utf-8").replace(
+            'kind: "area"\n', 'kind: "area"\nprivate: true\n', 1
+        ),
+        encoding="utf-8",
+    )
     _copy(root, "concepts/two-pointers.md", "two-pointers-DESKTOP-AB12CD3.md")
-    _copy(root, "concepts/secret-diary.md",
-          "secret-diary.sync-conflict-20261124-101010-ABCDEF7.md")
+    _copy(root, "concepts/secret-diary.md", "secret-diary.sync-conflict-20261124-101010-ABCDEF7.md")
     _copy(root, "me/profile.md", "profile (conflicted copy 2026-11-24).md")
     status, _, detail, fix = doctor.check_sync_copies(root)
-    assert status == "WARN" and detail == ("3 found: me/profile (conflicted copy 2026-11-24).md "
-                                           "and 2 copies of private pages")
+    assert status == "WARN" and detail == (
+        "3 found: me/profile (conflicted copy 2026-11-24).md and 2 copies of private pages"
+    )
     findings, totals = lint.lint_report(Vault(root))
     assert "two-pointers" not in detail + fix and "secret-diary" not in detail + fix
     linted = " ".join(f"{f['id']} {f['detail']}" for f in findings)  # other kinds may name
     assert "DESKTOP" not in linted and "sync-conflict" not in linted  # the pages themselves
     assert [f["id"] for f in findings if f["kind"] == "sync_conflict"] == [
-        "me/profile (conflicted copy 2026-11-24).md"]
+        "me/profile (conflicted copy 2026-11-24).md"
+    ]
 
 
 # ---- D15 §3.3: one sync_service for doctor, init, the wizard and forget ----------------------
+
 
 @pytest.fixture
 def plain(tmp_path_factory, monkeypatch):
@@ -216,13 +239,26 @@ def plain(tmp_path_factory, monkeypatch):
     return tmp_path_factory.mktemp("p")
 
 
-@pytest.mark.parametrize("folder, svc", [
-    ("OneDrive - Contoso/v", "OneDrive"), ("Dropbox/v", "Dropbox"),
-    ("My Drive/v", "Google Drive"), ("Google Drive/v", "Google Drive"),
-    ("GoogleDrive/v", "Google Drive"), ("iCloudDrive/v", "iCloud"), ("iCloud Drive/v", "iCloud"),
-    ("pCloud Drive/v", "pCloud"), ("Nextcloud/v", "Nextcloud"), ("Syncthing/v", "Syncthing"),
-    ("Box/v", "Box"), ("MEGA/v", "MEGA"), ("sandbox/v", None), ("omega/v", None),
-    ("Keepfold/v", None)])
+@pytest.mark.parametrize(
+    "folder, svc",
+    [
+        ("OneDrive - Contoso/v", "OneDrive"),
+        ("Dropbox/v", "Dropbox"),
+        ("My Drive/v", "Google Drive"),
+        ("Google Drive/v", "Google Drive"),
+        ("GoogleDrive/v", "Google Drive"),
+        ("iCloudDrive/v", "iCloud"),
+        ("iCloud Drive/v", "iCloud"),
+        ("pCloud Drive/v", "pCloud"),
+        ("Nextcloud/v", "Nextcloud"),
+        ("Syncthing/v", "Syncthing"),
+        ("Box/v", "Box"),
+        ("MEGA/v", "MEGA"),
+        ("sandbox/v", None),
+        ("omega/v", None),
+        ("Keepfold/v", None),
+    ],
+)
 def test_each_path_mark(plain, folder, svc):
     root = plain / folder
     root.mkdir(parents=True)
@@ -248,8 +284,7 @@ def test_a_conflict_copy_names_its_service(plain):
     root = plain / "v"
     shutil.copytree(FIXTURES / "vault_mini", root)
     assert sync_copies.sync_service(root) is None
-    _copy(root, "concepts/two-pointers.md",
-          "two-pointers.sync-conflict-20261124-101010-ABCDEF7.md")
+    _copy(root, "concepts/two-pointers.md", "two-pointers.sync-conflict-20261124-101010-ABCDEF7.md")
     assert sync_copies.sync_service(root) == "Syncthing"
     assert doctor.check_onedrive(root)[2].endswith("inside Syncthing")
 
@@ -257,8 +292,11 @@ def test_a_conflict_copy_names_its_service(plain):
 def test_cloud_attributes_on_the_folder(plain, monkeypatch):
     root = plain / "v"
     root.mkdir()
-    monkeypatch.setattr(sync_copies, "attributes",  # unpinned: a cloud-files sync root
-                        lambda p: 0x100000 if str(p) == str(root.resolve()) else 0)
+    monkeypatch.setattr(
+        sync_copies,
+        "attributes",  # unpinned: a cloud-files sync root
+        lambda p: 0x100000 if str(p) == str(root.resolve()) else 0,
+    )
     assert sync_copies.sync_service(root) == sync_copies.CLOUD
     assert doctor.check_onedrive(root)[0] == "WARN"
 
@@ -267,8 +305,11 @@ def test_placeholders_warn_in_doctor(plain, monkeypatch):
     root = plain / "v"
     shutil.copytree(FIXTURES / "vault_mini", root)
     monkeypatch.setattr(sync_copies, "can_check_attributes", lambda: True)
-    monkeypatch.setattr(sync_copies, "attributes",  # recall on data access: online-only
-                        lambda e: 0x400000 if getattr(e, "name", "") == "two-pointers.md" else 0)
+    monkeypatch.setattr(
+        sync_copies,
+        "attributes",  # recall on data access: online-only
+        lambda e: 0x400000 if getattr(e, "name", "") == "two-pointers.md" else 0,
+    )
     assert sync_copies.offline(root) == 1
     status, _, detail, fix = doctor.check_onedrive(root)
     assert status == "WARN" and detail.endswith("online-only pages or event files: 1")
@@ -285,11 +326,13 @@ def test_placeholders_not_checked_off_windows(plain, monkeypatch):
 @pytest.mark.usefixtures("home")
 def test_forget_and_doctor_read_one_list(plain):
     from keepfold import forget
+
     assert not hasattr(forget, "SYNCED") and not hasattr(doctor, "SYNC_MARKS")
     root = plain / "v"
     shutil.copytree(FIXTURES / "vault_mini", root)
     _copy(root, "me/profile.md", "profile (conflicted copy 2026-11-24).md")
     assert doctor.check_onedrive(root)[2].endswith("inside Dropbox")
     r = forget.forget(Vault(root), "lc-1")
-    assert ("The vault is in a Dropbox folder: its version history and recycle bin may keep "
-            "old copies.") in r["left"]
+    assert (
+        "The vault is in a Dropbox folder: its version history and recycle bin may keep old copies."
+    ) in r["left"]

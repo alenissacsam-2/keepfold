@@ -15,8 +15,11 @@ _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # 3 Dec: a title that reads as an exam or interview is a dated assessment, one that reads as a
 # study plan is a track, not a loop or project. add, the night proposals and the notes import
 # all use these two.
-EXAM_TITLE = re.compile(r"\b(?:exams?|tests?|interviews?|OAs?|online assessments?|aptitude|"
-                        r"quiz(?:zes)?)\b", re.I)
+EXAM_TITLE = re.compile(
+    r"\b(?:exams?|tests?|interviews?|OAs?|online assessments?|aptitude|"
+    r"quiz(?:zes)?)\b",
+    re.I,
+)
 PLAN_TITLE = re.compile(r"\b(?:sprints?|study plans?)\b", re.I)
 # a software test is work, not an exam: "write unit tests", "fix the flaky test", "test harness"
 CODE_TEST = re.compile(
@@ -24,16 +27,22 @@ CODE_TEST = re.compile(
     r"broken|perf(?:ormance)?|ui|api|pytest|jest|playwright)\s+tests?\b"
     r"|\btests?\s+(?:harness|suites?|cases?|coverage|runners?|framework|files?|fixtures?|data)\b"
     r"|\b(?:write|fix|run|rerun|add|update|debug)\s+(?:the\s+|a\s+|some\s+|more\s+)?tests?\b",
-    re.I)
+    re.I,
+)
 
 
 def exam_title(title: str) -> bool:
     """`title` reads as an exam, test or interview (EXAM_TITLE), a software test aside."""
     return bool(EXAM_TITLE.search(CODE_TEST.sub(" ", str(title or ""))))
+
+
 # a to-do that starts with one of these is work toward a test, a real commitment: it stays a loop
-PREP_VERB = re.compile(r"(?:prepare|prep|study|revise|revision|practice|practise|review|read|"
-                       r"finish|complete|solve|book|register|apply|submit|send|email|call|"
-                       r"work\s+on)\b", re.I)
+PREP_VERB = re.compile(
+    r"(?:prepare|prep|study|revise|revision|practice|practise|review|read|"
+    r"finish|complete|solve|book|register|apply|submit|send|email|call|"
+    r"work\s+on)\b",
+    re.I,
+)
 
 
 def parse_day(value) -> dt.date | None:
@@ -62,17 +71,29 @@ def section_text(body: str, heading: str) -> str:
 
 def loop_row(n) -> dict:
     f = n.fields
-    return {"id": n.id, "kind": "loop", "title": str(f.get("title") or n.id),
-            "status": str(f.get("status") or "open"), "loop_type": f.get("loop_type"),
-            "due": str(f["due"]) if f.get("due") else None,
-            **({"summary": str(f["summary"])} if f.get("summary") else {})}
+    return {
+        "id": n.id,
+        "kind": "loop",
+        "title": str(f.get("title") or n.id),
+        "status": str(f.get("status") or "open"),
+        "loop_type": f.get("loop_type"),
+        "due": str(f["due"]) if f.get("due") else None,
+        **({"summary": str(f["summary"])} if f.get("summary") else {}),
+    }
 
 
 def open_first(rows: list[dict]) -> list[dict]:
     """Open loops first, soonest due first (undated last), then done, then dropped."""
     rank = {"open": 0, "done": 1}
-    return sorted(rows, key=lambda r: (rank.get(r["status"], 2), r["status"] == "open" and
-                                       r["due"] is None, r["due"] or "", r["id"]))
+    return sorted(
+        rows,
+        key=lambda r: (
+            rank.get(r["status"], 2),
+            r["status"] == "open" and r["due"] is None,
+            r["due"] or "",
+            r["id"],
+        ),
+    )
 
 
 def loops(vault: Vault, status: str | None = "open") -> list[dict]:
@@ -88,10 +109,16 @@ def follow_ups(vault: Vault, today: str) -> list[dict]:
             continue
         made = parse_day(n.fields.get("date"))
         review = parse_day(n.fields.get("review_on")) or (
-            made + dt.timedelta(days=REVIEW_DAYS) if made else None)
+            made + dt.timedelta(days=REVIEW_DAYS) if made else None
+        )
         if review and review <= day and not section_text(n.body, "Outcome"):
-            out.append({"id": n.id, "title": str(n.fields.get("title") or n.id),
-                        "review_on": review.isoformat()})
+            out.append(
+                {
+                    "id": n.id,
+                    "title": str(n.fields.get("title") or n.id),
+                    "review_on": review.isoformat(),
+                }
+            )
     return sorted(out, key=lambda r: (r["review_on"], r["id"]))
 
 
@@ -117,8 +144,7 @@ def added_days(events) -> dict[str, dt.date]:
     return out
 
 
-def resurface(vault: Vault, today: str, limit: int = 3, events=None,
-              created_of=None) -> list[dict]:
+def resurface(vault: Vault, today: str, limit: int = 3, events=None, created_of=None) -> list[dict]:
     """Ideas due to be shown again, most overdue first. Permanent notes, decisions, and
     resources with a summary; each shown n times waits INTERVALS[n] days after the last time,
     the first time counted from the day the page was added (a harvested page keeps its old
@@ -129,18 +155,29 @@ def resurface(vault: Vault, today: str, limit: int = 3, events=None,
     for kind in ("note", "decision", "resource"):
         for n in read_notes(vault, kind):
             f = n.fields
-            if is_private(n) or (kind == "note" and f.get("note_type") != "permanent") or (
-                    kind == "resource" and not f.get("summary")):
+            if (
+                is_private(n)
+                or (kind == "note" and f.get("note_type") != "permanent")
+                or (kind == "resource" and not f.get("summary"))
+            ):
                 continue
             days = sorted(d for d in map(parse_day, seen.get(n.id, [])) if d)
             due = (days[-1] if days else added.get(n.id) or created_of(n)) + dt.timedelta(
-                days=INTERVALS[min(len(seen.get(n.id, [])), len(INTERVALS) - 1)])
+                days=INTERVALS[min(len(seen.get(n.id, [])), len(INTERVALS) - 1)]
+            )
             if due <= day:
-                out.append({"id": n.id, "kind": kind, "title": str(f.get("title") or n.id),
-                            "summary": str(f.get("summary") or ""),
-                            "overdue_days": (day - due).days, "times_shown": len(days)})
+                out.append(
+                    {
+                        "id": n.id,
+                        "kind": kind,
+                        "title": str(f.get("title") or n.id),
+                        "summary": str(f.get("summary") or ""),
+                        "overdue_days": (day - due).days,
+                        "times_shown": len(days),
+                    }
+                )
     out.sort(key=lambda r: (-r["overdue_days"], r["id"]))
-    return out[:max(1, int(limit))]
+    return out[: max(1, int(limit))]
 
 
 # ---- G5b-10: TODO: and Action: lines in imported notes become open loops ---------------------
@@ -149,28 +186,38 @@ LOOP_DAYS = 30  # only a note changed this recently makes loops: an old folder's
 MAX_LOOPS = 25  # new loops per import run or watch pass, so one folder never floods the home map
 TITLE_CHARS = 120
 # after indentation, a list marker and a checkbox: the label, and its colon
-_TODO = re.compile(r"[ \t]*(?:(?:[-*+]|\d{1,9}\.)[ \t]+)?(?:\[([ xX])\][ \t]*)?"
-                   r"(?:todo|to[ \t-]do|action[ \t]item|action)[ \t]*:(.*)", re.I)
+_TODO = re.compile(
+    r"[ \t]*(?:(?:[-*+]|\d{1,9}\.)[ \t]+)?(?:\[([ xX])\][ \t]*)?"
+    r"(?:todo|to[ \t-]do|action[ \t]item|action)[ \t]*:(.*)",
+    re.I,
+)
 _ITEM = re.compile(r"[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)")
 _FENCE = re.compile(r"[ \t]{0,3}(`{3,}|~{3,})")
 _DUE_WORD = r"\b(?:by|before|due|until|deadline)\b"
 # a deadline weekday ("by Friday"): dates.pin leaves a bare weekday alone, as it has no tense
-_DUE_DAY = re.compile(rf"{_DUE_WORD}\s+(?:on\s+)?(monday|tuesday|wednesday|thursday|friday|"
-                      r"saturday|sunday)\b", re.I)
+_DUE_DAY = re.compile(
+    rf"{_DUE_WORD}\s+(?:on\s+)?(monday|tuesday|wednesday|thursday|friday|"
+    r"saturday|sunday)\b",
+    re.I,
+)
 # a due word, then an ISO day, or a phrase of up to 4 words that pinning dated
-_DUE = re.compile(rf"{_DUE_WORD}:?\s+(?:(\d{{4}}-\d\d-\d\d)\b|(?:[\w'’]+\s+){{1,4}}"
-                  r"\((\d{4}-\d\d-\d\d)(?: to (\d{4}-\d\d-\d\d))?\))", re.I)
+_DUE = re.compile(
+    rf"{_DUE_WORD}:?\s+(?:(\d{{4}}-\d\d-\d\d)\b|(?:[\w'’]+\s+){{1,4}}"
+    r"\((\d{4}-\d\d-\d\d)(?: to (\d{4}-\d\d-\d\d))?\))",
+    re.I,
+)
 
 
 def _plain(line: str) -> str:
     """A note line as a loop holds it: [[links]] as their text (embeds dropped), secrets
     redacted, as the import writes the note's page."""
     from keepfold import sources
+
     return sources.scrub(sources._WIKI.sub(lambda m: "" if m[1] else m[3] or m[2], line)).strip()
 
 
 def _pin_due_days(text: str, day: dt.date) -> str:
-    """"by Friday" -> "by Friday (2026-11-27)": the first such day on or after `day`."""
+    """ "by Friday" -> "by Friday (2026-11-27)": the first such day on or after `day`."""
     from keepfold import dates
 
     def one(m):
@@ -178,6 +225,7 @@ def _pin_due_days(text: str, day: dt.date) -> str:
             return m[0]
         ahead = (dates._WEEKDAYS.index(m[1].lower()) - day.weekday()) % 7
         return f"{m[0]} ({(day + dt.timedelta(days=ahead)).isoformat()})"
+
     return _DUE_DAY.sub(one, text)
 
 
@@ -185,7 +233,7 @@ def _cut(text: str) -> str:
     text = " ".join(text.split())
     if len(text) <= TITLE_CHARS:
         return text
-    return text[:TITLE_CHARS - 1].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+    return text[: TITLE_CHARS - 1].rsplit(" ", 1)[0].rstrip(",;:") + "…"
 
 
 def todos(text: str, day: dt.date) -> list[dict]:
@@ -197,6 +245,7 @@ def todos(text: str, day: dt.date) -> list[dict]:
     at a word to TITLE_CHARS with "…"; `due` is the day after by/before/due/until/deadline (an
     ISO day or a pinned one); `done` when the box is ticked. An empty rest is no to-do."""
     from keepfold import dates
+
     out, fence, code, blank, in_list = [], "", False, True, False
     for raw in text.splitlines():
         if fence:
@@ -231,16 +280,25 @@ def todos(text: str, day: dt.date) -> list[dict]:
         pinned = dates.pin(_pin_due_days(rest, day), day)
         d = _DUE.search(pinned)
         due = parse_day(d[1] or d[3] or d[2]) if d else None
-        out.append({"line": line, "title": _cut(pinned), "due": due and due.isoformat(),
-                    "done": m[1] in ("x", "X")})
+        out.append(
+            {
+                "line": line,
+                "title": _cut(pinned),
+                "due": due and due.isoformat(),
+                "done": m[1] in ("x", "X"),
+            }
+        )
     return out
 
 
 def _exam_kind(title: str) -> str | None:
     """The assessment kind a to-do's words name (interview, oa, test), else None."""
     t = title.casefold()
-    for kind, words in (("interview", "interviews?"), ("oa", "oas?|online assessments?|aptitude"),
-                        ("test", "exams?|tests?|quiz(?:zes)?")):
+    for kind, words in (
+        ("interview", "interviews?"),
+        ("oa", "oas?|online assessments?|aptitude"),
+        ("test", "exams?|tests?|quiz(?:zes)?"),
+    ):
         if re.search(rf"\b(?:{words})\b", t):
             return kind
     return None
@@ -250,6 +308,7 @@ def _fold(title: str) -> str:
     """A loop title for matching (claims.norm's folding), its pinned days out, so a note
     re-imported on another day still matches."""
     from keepfold import claims, dates
+
     # shortcut: a title cut at TITLE_CHARS after a pinned day may fold differently on another
     # day; match on the line's text before pinning if long dated to-dos double up
     return claims.norm(dates.unpin(title)).rstrip("…").rstrip()
@@ -259,9 +318,10 @@ def _origin(vault: Vault, pid: str, labels: set[str]) -> str:
     """The `From:` origin of the notes import page `pid`, else ""."""
     from keepfold import sources
     from keepfold.vault import VaultError
+
     try:
         text = vault.path_for("resource", pid).read_text("utf-8", errors="replace")
-    except (OSError, VaultError):
+    except OSError, VaultError:
         return ""
     m = sources.HEADER.search(text)
     return m.group(3) if m and m.group(3) and m.group(1) in labels else ""
@@ -273,11 +333,14 @@ def _known(vault: Vault) -> dict:
     or (RR-18's second page of a hand-edited note) from a page of the same note file."""
     from keepfold import importers
     from keepfold.index import _edge_targets
+
     labels, origins, out = set(importers.LABELS.values()), {}, {}
     for n in (*read_notes(vault, "loop"), *read_notes(vault, "assessment")):
         # an assessment's outcome is never "open", so a ticked to-do never touches it
-        rec = {"id": n.id, "status": str(n.fields.get("status") or n.fields.get("outcome")
-                                         or "open")}
+        rec = {
+            "id": n.id,
+            "status": str(n.fields.get("status") or n.fields.get("outcome") or "open"),
+        }
         f = _fold(str(n.fields.get("title") or ""))
         for pid in _edge_targets(n.fields.get("related")):
             if pid not in origins:
@@ -314,9 +377,9 @@ def from_notes():
         from keepfold.catalog import slugify
         from keepfold.events import local_day
         from keepfold.vault import VaultError
+
         known = _known(vault) if known is None else known
-        recent = (dt.date.fromisoformat(local_day(dt.datetime.now(dt.UTC))) - day).days \
-            <= LOOP_DAYS
+        recent = (dt.date.fromisoformat(local_day(dt.datetime.now(dt.UTC))) - day).days <= LOOP_DAYS
         origin = sources.scrub(it.origin) if it.origin else ""
         for t in found:
             f = _fold(t["title"])
@@ -332,21 +395,35 @@ def from_notes():
             if t["done"] or not recent:
                 continue
             exam = exam_title(t["title"]) and not PREP_VERB.match(t["title"])
-            why = "loops_unsafe" if claims.unsafe(t["line"]) else \
-                "loops_over" if not exam and r.get("loops", 0) >= MAX_LOOPS else None
+            why = (
+                "loops_unsafe"
+                if claims.unsafe(t["line"])
+                else "loops_over"
+                if not exam and r.get("loops", 0) >= MAX_LOOPS
+                else None
+            )
             if why:
                 r[why] = r.get(why, 0) + 1
                 continue
             if exam:  # an exam or interview itself is a pending assessment, not a loop
-                fields = {"title": t["title"], "outcome": "pending", "related": [f"[[{pid}]]"],
-                          **({"kind": k} if (k := _exam_kind(t["title"])) else {}),
-                          **({"date": t["due"]} if t["due"] else {}),
-                          **({"private": True} if private else {})}
-                aid = sources._free_id(vault, (slugify(t["title"]) or "test")[:81].rstrip("-."),
-                                       taken)
+                fields = {
+                    "title": t["title"],
+                    "outcome": "pending",
+                    "related": [f"[[{pid}]]"],
+                    **({"kind": k} if (k := _exam_kind(t["title"])) else {}),
+                    **({"date": t["due"]} if t["due"] else {}),
+                    **({"private": True} if private else {}),
+                }
+                aid = sources._free_id(
+                    vault, (slugify(t["title"]) or "test")[:81].rstrip("-."), taken
+                )
                 try:
-                    vault.create_note("assessment", aid, fields,
-                                      f"# {t['title']}\n\nFrom [[{pid}]]: {t['line']}\n")
+                    vault.create_note(
+                        "assessment",
+                        aid,
+                        fields,
+                        f"# {t['title']}\n\nFrom [[{pid}]]: {t['line']}\n",
+                    )
                 except VaultError:  # a secret the write scan refuses, or the id taken meanwhile
                     r["loops_unsafe"] = r.get("loops_unsafe", 0) + 1
                     continue
@@ -355,12 +432,17 @@ def from_notes():
                     known[("o", origin, f)] = rec
                 r["loops_exam"] = r.get("loops_exam", 0) + 1
                 continue
-            fields = {"title": t["title"], "kind": "loop", "loop_type": "commitment",
-                      "status": "open", "related": [f"[[{pid}]]"], "date": it.date,
-                      **({"due": t["due"]} if t["due"] else {}),
-                      **({"private": True} if private else {})}
-            lid = sources._free_id(vault, (slugify(t["title"]) or "todo")[:81].rstrip("-."),
-                                   taken)
+            fields = {
+                "title": t["title"],
+                "kind": "loop",
+                "loop_type": "commitment",
+                "status": "open",
+                "related": [f"[[{pid}]]"],
+                "date": it.date,
+                **({"due": t["due"]} if t["due"] else {}),
+                **({"private": True} if private else {}),
+            }
+            lid = sources._free_id(vault, (slugify(t["title"]) or "todo")[:81].rstrip("-."), taken)
             try:  # the loop is private whenever its page is, so the link never leaks it
                 vault.create_note("loop", lid, fields, f"From [[{pid}]]: {t['line']}\n")
             except VaultError:  # a secret the write scan refuses, or the id taken meanwhile
@@ -395,15 +477,19 @@ def intentions(notes) -> list[dict]:
     with a `trigger`, as {id, title, trigger, blocker, expires}. A page whose text fails
     claims.unsafe is left out. The caller keeps this while no page changes."""
     from keepfold import claims
+
     out = []
     for i, n in notes.items():
         f = n["fields"]
         if n["kind"] != "loop" or not f.get("trigger") or str(f.get("status") or "open") != "open":
             continue
-        row = {"id": i, "title": " ".join(str(n["title"] or i).split()),
-               "trigger": " ".join(str(f["trigger"]).split()),
-               "blocker": " ".join(str(f.get("blocker") or "").split()),
-               "expires": parse_day(f.get("expires"))}
+        row = {
+            "id": i,
+            "title": " ".join(str(n["title"] or i).split()),
+            "trigger": " ".join(str(f["trigger"]).split()),
+            "blocker": " ".join(str(f.get("blocker") or "").split()),
+            "expires": parse_day(f.get("expires")),
+        }
         if not claims.unsafe(f"{row['title']} {row['trigger']} {row['blocker']}"):
             out.append(row)
     return out
@@ -422,8 +508,9 @@ def _cleared(blocker: str, notes) -> bool:
     return str(f.get("status") or "") in CLEARED
 
 
-def active_intentions(rows: list[dict], notes, today: str, prompt: str, client: str | None,
-                      limit: int = INTENTION_MAX) -> list[dict]:
+def active_intentions(
+    rows: list[dict], notes, today: str, prompt: str, client: str | None, limit: int = INTENTION_MAX
+) -> list[dict]:
     """The `intentions` rows that are active now, at most `limit`: not expired (`expires` is
     its last day), blocker cleared, and the cue matches: a date trigger on or after its day, a
     topic phrase in `prompt` as whole words (any case), or an app name equal to `client`
@@ -432,14 +519,17 @@ def active_intentions(rows: list[dict], notes, today: str, prompt: str, client: 
     dated, other = [], []
     for r in rows:
         if (r["expires"] and r["expires"] < day) or (
-                r["blocker"] and not _cleared(r["blocker"], notes)):
+            r["blocker"] and not _cleared(r["blocker"], notes)
+        ):
             continue
         t = r["trigger"]
         if _DATE.match(t):
             if (when := parse_day(t)) and when <= day:
                 dated.append((when, r["id"], r))
         elif (app and _app(t) == app) or re.search(
-                rf"(?<!\w){re.escape(t.casefold())}(?!\w)", text):
+            rf"(?<!\w){re.escape(t.casefold())}(?!\w)", text
+        ):
             other.append((r["id"], r))
-    return [r for *_, r in sorted(dated, key=lambda x: x[:2]) + sorted(other, key=lambda x: x[0])
-            ][:limit]
+    return [r for *_, r in sorted(dated, key=lambda x: x[:2]) + sorted(other, key=lambda x: x[0])][
+        :limit
+    ]

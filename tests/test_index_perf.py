@@ -81,12 +81,14 @@ def test_bulk_edit_leaves_no_stale_rows(tmp_path):
     total = len(list((root / "resources").glob("*.md"))) + 12  # + vault_mini's 12 notes
     assert idx.db.execute("SELECT count(*) FROM fts").fetchone()[0] == total - 1  # 1 private
     assert idx.db.execute("SELECT count(*) FROM nodes").fetchone()[0] == total - 1
-    synthetic = idx.db.execute("SELECT type, count(*) FROM edges WHERE src LIKE 'r-%' "
-                               "GROUP BY type").fetchall()
+    synthetic = idx.db.execute(
+        "SELECT type, count(*) FROM edges WHERE src LIKE 'r-%' GROUP BY type"
+    ).fetchall()
     assert dict(synthetic) == {"related": 200, "mentions": 150}
 
 
 # ---- 4.2 snapshot ---------------------------------------------------------------
+
 
 def test_a_second_start_parses_nothing(tmp_path, parses):
     root = make_vault(tmp_path, 60)
@@ -97,8 +99,11 @@ def test_a_second_start_parses_nothing(tmp_path, parses):
     second = build(root)
     assert parses == []
     assert second._notes == first._notes
-    for sql in ("SELECT * FROM nodes", "SELECT * FROM edges",
-                "SELECT id, kind, title, aliases, headings, body FROM fts"):
+    for sql in (
+        "SELECT * FROM nodes",
+        "SELECT * FROM edges",
+        "SELECT id, kind, title, aliases, headings, body FROM fts",
+    ):
         assert rows(second, sql) == rows(first, sql)
     for q in ("oldword", "two pointers", "page 7", "sum"):
         assert second.find(q) == first.find(q)
@@ -120,10 +125,13 @@ def test_a_start_from_the_snapshot_reads_no_mistake_again(tmp_path, monkeypatch)
 def test_the_index_hides_the_mistakes_the_walk_hides(tmp_path):
     root = make_vault(tmp_path, 20)
     area = root / "areas" / "dsa.arrays.md"  # its concepts' mistake dsa.off-by-one is hidden
-    area.write_text(area.read_text(encoding="utf-8").replace(
-        'domain: "dsa"', 'domain: "dsa"\nprivate: true'), encoding="utf-8")
+    area.write_text(
+        area.read_text(encoding="utf-8").replace('domain: "dsa"', 'domain: "dsa"\nprivate: true'),
+        encoding="utf-8",
+    )
     (root / "mistakes" / "m-own.md").write_text(
-        '---\ntitle: "Own"\nprivate: true\n---\n# Own\n', encoding="utf-8")
+        '---\ntitle: "Own"\nprivate: true\n---\n# Own\n', encoding="utf-8"
+    )
     for _ in range(2):  # a fresh build, then a start from the snapshot
         vault_mod._PARSED.clear()
         idx, v = build(root), Vault(root)
@@ -133,10 +141,13 @@ def test_the_index_hides_the_mistakes_the_walk_hides(tmp_path):
 def test_store_changed_deleted_new_and_private(tmp_path, parses):
     root = make_vault(tmp_path, 60)
     area = root / "areas" / "dsa.arrays.md"  # a private area hides its concepts
-    area.write_text(area.read_text(encoding="utf-8").replace(
-        'domain: "dsa"', 'domain: "dsa"\nprivate: true'), encoding="utf-8")
+    area.write_text(
+        area.read_text(encoding="utf-8").replace('domain: "dsa"', 'domain: "dsa"\nprivate: true'),
+        encoding="utf-8",
+    )
     (root / "resources" / "secret.md").write_text(
-        '---\ntitle: "Secret"\nprivate: true\n---\n# Secret\n\nhiddenword\n', encoding="utf-8")
+        '---\ntitle: "Secret"\nprivate: true\n---\n# Secret\n\nhiddenword\n', encoding="utf-8"
+    )
     build(root)
     st = build(root)._store
     assert st.marked()["secret"] == 1 and st.marked()["dsa.arrays"] == 1  # own private
@@ -150,8 +161,11 @@ def test_store_changed_deleted_new_and_private(tmp_path, parses):
     idx = build(root)
     # only the changed and the new page are parsed, and the pages a hidden marker holds that
     # the sync settles again (dsa.off-by-one is a mistake about the hidden concepts: OQ-22)
-    assert {"fresh", "r-5"} <= set(parses) <= {"fresh", "r-5", "arrays-basics", "two-pointers",
-                                              "dsa.off-by-one"}
+    assert (
+        {"fresh", "r-5"}
+        <= set(parses)
+        <= {"fresh", "r-5", "arrays-basics", "two-pointers", "dsa.off-by-one"}
+    )
     assert [h["id"] for h in idx.find("newword")] == ["r-5"]
     assert [h["id"] for h in idx.find("freshword")] == ["fresh"]
     assert "r-6" not in idx._notes and not idx.find("n6")
@@ -161,14 +175,16 @@ def test_store_changed_deleted_new_and_private(tmp_path, parses):
     assert "dsa.arrays" in idx._flagged
 
     # lifting the area's flag brings its concepts back in full
-    area.write_text(area.read_text(encoding="utf-8").replace("private: true\n", ""),
-                    encoding="utf-8")
+    area.write_text(
+        area.read_text(encoding="utf-8").replace("private: true\n", ""), encoding="utf-8"
+    )
     idx.refresh()
     assert [h["id"] for h in idx.find("two pointers")][0] == "two-pointers"
     assert "secret" in idx._private
 
 
 # ---- 4.3 serve before the index is built ------------------------------------------
+
 
 def slow_index(monkeypatch, seconds: float) -> None:
     real = Index.__init__

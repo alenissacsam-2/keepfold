@@ -35,8 +35,7 @@ def test_two_conversations_scored_per_session(tmp_path):
     assert "Ben: I finally finished the marathon" in page and "Asha: Congratulations" in page
     assert "shares a photo: a runner crossing" in page
     qs = a["questions"]
-    assert [q["gold"] for q in qs] == [["conv-a_s1"], ["conv-a_s2"], ["conv-a_s1", "conv-a_s2"],
-                                       []]
+    assert [q["gold"] for q in qs] == [["conv-a_s1"], ["conv-a_s2"], ["conv-a_s1", "conv-a_s2"], []]
     for key in ("bm25", "fake"):
         for s in ("search", "recall"):
             assert qs[0]["runs"][key][s]["got"][0] == "conv-a_s1", (key, s)
@@ -45,11 +44,22 @@ def test_two_conversations_scored_per_session(tmp_path):
     s = b.summarise(rows, "bm25", "recall")
     assert s["no_evidence"] == 1  # the adversarial question with no evidence is left out
     assert s[b.HEADLINE]["n"] == 4 and s["4 single-hop"] == {
-        "n": 2, "R@5": 1.0, "R@10": 1.0, "R_all@5": 1.0, "R_all@10": 1.0}
+        "n": 2,
+        "R@5": 1.0,
+        "R@10": 1.0,
+        "R_all@5": 1.0,
+        "R_all@10": 1.0,
+    }
     assert "5 adversarial" not in s and s["all"]["n"] == 4
-    res = {"when": "now", "conversations": 2, "questions": 5, "commit": "abc",
-           "platform": "test", "timings": {"total_s": 1, "import_s": 0.5, "index_s": {}},
-           "results": [{"model": "bm25", "surface": "recall", "summary": s}]}
+    res = {
+        "when": "now",
+        "conversations": 2,
+        "questions": 5,
+        "commit": "abc",
+        "platform": "test",
+        "timings": {"total_s": 1, "import_s": 0.5, "index_s": {}},
+        "results": [{"model": "bm25", "surface": "recall", "summary": s}],
+    }
     md = b.report(res)
     assert b.NOTE in md and "| 2 temporal | 1 | 1.000 |" in md
 
@@ -68,8 +78,12 @@ def test_a_session_on_a_sensitive_topic_is_still_indexed(tmp_path):
 
 def test_scores_and_evidence_parsing():
     b = _bench()
-    assert b.scores(["x", "a"], ["a", "b"]) == {"R@5": 0.5, "R_all@5": 0.0,
-                                                "R@10": 0.5, "R_all@10": 0.0}
+    assert b.scores(["x", "a"], ["a", "b"]) == {
+        "R@5": 0.5,
+        "R_all@5": 0.0,
+        "R@10": 0.5,
+        "R_all@10": 0.0,
+    }
     conv = {"sample_id": "c"}
     # LoCoMo's own malformed strings: two ids in one, a bare "D", a stray colon
     qa = {"evidence": ["D8:6; D9:17", "D", "D:11:26", "D1:2"]}

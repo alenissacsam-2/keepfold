@@ -38,8 +38,15 @@ def _s(n: int) -> str:
 
 # ---- mail ----
 
-MAIL_SKIPS = ("not sent by you", "a draft", "no readable date", "no text of yours",
-              "malformed message", "the same message twice", "not an mbox file")
+MAIL_SKIPS = (
+    "not sent by you",
+    "a draft",
+    "no readable date",
+    "no text of yours",
+    "malformed message",
+    "the same message twice",
+    "not an mbox file",
+)
 _SIG = re.compile(r"^-- ?$", re.M)  # the "-- " signature line (some clients drop the space)
 _OUTLOOK = re.compile(r"^[ \t]*From: [^\n]*\n[ \t]*(?:Sent|Date): ", re.M)  # Outlook's quote
 _VOID = {"br", "img", "hr", "meta", "input", "wbr", "link", "area", "col", "source"}
@@ -61,8 +68,11 @@ class _Text(HTMLParser):
                 self.out.append("\n")
             return
         cls = dict(attrs).get("class") or ""
-        if self.skip or tag in ("script", "style", "head", "blockquote", "title") \
-                or any(c in cls for c in _HIDE):
+        if (
+            self.skip
+            or tag in ("script", "style", "head", "blockquote", "title")
+            or any(c in cls for c in _HIDE)
+        ):
             self.skip += 1
         elif tag in _BLOCK:
             self.out.append("\n")
@@ -92,9 +102,12 @@ def own_text(body: str) -> str:
     forwarded or original-message line, Outlook "From:/Sent:" block or "-- " signature line
     on is cut, `>` lines are dropped and any e-mail address left becomes [address]."""
     body = body.replace("\r\n", "\n")
-    cuts = [m.start() for rx in (sources._ATTRIBUTION, sources._FORWARDED, _OUTLOOK, _SIG)
-            if (m := rx.search(body))]
-    body = body[:min(cuts)] if cuts else body
+    cuts = [
+        m.start()
+        for rx in (sources._ATTRIBUTION, sources._FORWARDED, _OUTLOOK, _SIG)
+        if (m := rx.search(body))
+    ]
+    body = body[: min(cuts)] if cuts else body
     body = "\n".join(ln for ln in body.split("\n") if not ln.lstrip().startswith(">"))
     body = importers._EMAIL.sub("[address]", body)
     return re.sub(r"\n{3,}", "\n\n", body).strip()
@@ -102,6 +115,7 @@ def own_text(body: str) -> str:
 
 def _addr(value) -> str:
     from email.utils import parseaddr
+
     return parseaddr(str(value or ""))[1].lower()
 
 
@@ -113,6 +127,7 @@ def _head(box, key):
     """A message's headers only, read up to the blank line (the first pass)."""
     from email import policy
     from email.parser import BytesHeaderParser
+
     lines = []
     with box.get_file(key) as f:
         for line in iter(f.readline, b""):
@@ -125,10 +140,15 @@ def _head(box, key):
 def _names(msg) -> str:
     """Recipients' display names (To, Cc), never their addresses."""
     from email.utils import getaddresses
+
     got = getaddresses([str(v) for k in ("to", "cc") for v in msg.get_all(k, [])])
-    names = list(dict.fromkeys(n for name, _ in got
-                               if (n := " ".join(importers._EMAIL.sub("", name).split())
-                                   .strip("\"' "))))
+    names = list(
+        dict.fromkeys(
+            n
+            for name, _ in got
+            if (n := " ".join(importers._EMAIL.sub("", name).split()).strip("\"' "))
+        )
+    )
     more = len(names) - MAIL_NAMES
     return ", ".join(names[:MAIL_NAMES]) + (f" and {more} more" if more > 0 else "")
 
@@ -138,10 +158,11 @@ def _message(raw: bytes) -> tuple[str, str] | str:
     from email import policy
     from email.parser import BytesParser
     from email.utils import parsedate_to_datetime
+
     msg = BytesParser(policy=policy.default).parsebytes(raw)
     try:
         day = parsedate_to_datetime(str(msg["Date"] or "")).date().isoformat()
-    except (TypeError, ValueError, IndexError):
+    except TypeError, ValueError, IndexError:
         return "no readable date"
     # the body only: never an attachment or a forwarded message/rfc822 part
     part = msg.get_body(preferencelist=("plain", "html"))
@@ -153,8 +174,11 @@ def _message(raw: bytes) -> tuple[str, str] | str:
         return "no text of yours"
     subject = " ".join(importers._EMAIL.sub("[address]", str(msg["Subject"] or "")).split())
     to = _names(msg)
-    return day, (f"## {day}: {subject or '(no subject)'}\n" + (f"To {to}.\n" if to else "")
-                 + f"\n{_clip(text, MAIL_CHARS)}")
+    return day, (
+        f"## {day}: {subject or '(no subject)'}\n"
+        + (f"To {to}.\n" if to else "")
+        + f"\n{_clip(text, MAIL_CHARS)}"
+    )
 
 
 def _clip(text: str, n: int) -> str:
@@ -164,10 +188,11 @@ def _clip(text: str, n: int) -> str:
 def _open_box(path: Path):
     """(the open mbox, {key: its headers or None when malformed}); None when not an mbox."""
     import mailbox
+
     try:
         box = mailbox.mbox(path, create=False)
         keys = list(box.iterkeys())
-    except (OSError, mailbox.Error, ValueError):
+    except OSError, mailbox.Error, ValueError:
         return None
     heads = {}
     for k in keys:
@@ -184,8 +209,7 @@ def _sent_from(path: Path, heads: dict) -> set[str]:
     heads = [h for h in heads.values() if h]
     if any(h.get("X-Gmail-Labels") for h in heads):
         return {_addr(h["From"]) for h in heads if "sent" in _labels(h)}
-    return {_addr(h["From"]) for h in heads} if re.search(r"\bsent\b", path.stem, re.I) \
-        else set()
+    return {_addr(h["From"]) for h in heads} if re.search(r"\bsent\b", path.stem, re.I) else set()
 
 
 def _mail_box(box, heads: dict, owners: set[str], months: dict, seen: set):
@@ -224,10 +248,18 @@ def mail_source(path: Path) -> sources.Source:
     module docstring. Mailbox needs the file itself, so a .zip is refused (unzip it first)."""
     path = Path(path)
     if path.suffix.lower() == ".zip":
-        raise VaultError("invalid_argument", f"Unzip {path.name} first and give the .mbox "
-                         "file in it (Takeout: Mail/Sent.mbox or All mail).")
-    boxes = [path] if path.is_file() else \
-        sorted(p for p in path.rglob("*.mbox") if p.is_file()) if path.is_dir() else []
+        raise VaultError(
+            "invalid_argument",
+            f"Unzip {path.name} first and give the .mbox "
+            "file in it (Takeout: Mail/Sent.mbox or All mail).",
+        )
+    boxes = (
+        [path]
+        if path.is_file()
+        else sorted(p for p in path.rglob("*.mbox") if p.is_file())
+        if path.is_dir()
+        else []
+    )
     if not boxes:
         raise VaultError("invalid_argument", f"Found no .mbox file in {path.name}.")
 
@@ -239,8 +271,9 @@ def mail_source(path: Path) -> sources.Source:
                 opened.append(_open_box(p))
                 if not opened[-1]:
                     yield "not an mbox file"
-            owners = set().union(*(_sent_from(p, o[1]) for p, o in zip(boxes, opened, strict=True)
-                                   if o))
+            owners = set().union(
+                *(_sent_from(p, o[1]) for p, o in zip(boxes, opened, strict=True) if o)
+            )
             for o in opened:
                 if o:
                     yield from _mail_box(*o, owners, months, seen)
@@ -251,41 +284,79 @@ def mail_source(path: Path) -> sources.Source:
         for month, msgs in sorted(months.items()):
             msgs.sort(key=lambda m: m[0])
             n = len(msgs)
-            yield sources.Item(f"Sent mail {month}", msgs[-1][0],
-                               f"My sent mail in {month}: {n} message{_s(n)}.\n\n"
-                               + "\n\n".join(s for _, s in msgs),
-                               str(boxes[0] if len(boxes) == 1 else path), key=f"mail {month}")
+            yield sources.Item(
+                f"Sent mail {month}",
+                msgs[-1][0],
+                f"My sent mail in {month}: {n} message{_s(n)}.\n\n"
+                + "\n\n".join(s for _, s in msgs),
+                str(boxes[0] if len(boxes) == 1 else path),
+                key=f"mail {month}",
+            )
 
-    return sources.Source("mail", "Sent mail", "file", items, default_tier=LOCAL,
-                          prefix="mail", strips_quotes=True, updates=True, skips=MAIL_SKIPS,
-                          size=_figure(r"My sent mail in [\d-]+: (\d+) message"))
+    return sources.Source(
+        "mail",
+        "Sent mail",
+        "file",
+        items,
+        default_tier=LOCAL,
+        prefix="mail",
+        strips_quotes=True,
+        updates=True,
+        skips=MAIL_SKIPS,
+        size=_figure(r"My sent mail in [\d-]+: (\d+) message"),
+    )
 
 
 def _figure(pattern: str):
     """A page's figure for `Source.size`: the first group of `pattern`, else 0."""
+
     def size(text: str) -> float:
         m = re.search(pattern, text)
         return float(m.group(1).replace(",", "")) if m else 0.0
+
     return size
 
 
 # ---- notes to self (WhatsApp, Telegram) ----
 
 CHAT_CHARS = 2000  # one message on a month line
-SELF_SKIPS = ("not a chat with yourself", "a system line", "deleted", "forwarded",
-              "not yours", "empty", "malformed file", "over 200 MB")
+SELF_SKIPS = (
+    "not a chat with yourself",
+    "a system line",
+    "deleted",
+    "forwarded",
+    "not yours",
+    "empty",
+    "malformed file",
+    "over 200 MB",
+)
 # Android "12/03/2024, 09:15 - Name: text"; iOS "[12/03/24, 9:15:23 AM] Name: text"
-_WA = re.compile(r"^[\u200e\u200f]?\[?(\d{1,2})[./-](\d{1,2})[./-](\d{2,4}),?\s+"
-                 r"(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?\s?([AaPp]\.?\s?[Mm]\.?)?\]?\s(?:-\s)?(.*)$")
-_WA_OMITTED = {"image": "[photo]", "video": "[video]", "audio": "[audio]",
-               "sticker": "[sticker]", "gif": "[GIF]", "document": "[file]",
-               "contact card": "[contact]"}
-_EXT = {"[photo]": ("jpg", "jpeg", "png", "webp", "heic", "gif"),
-        "[video]": ("mp4", "mov", "3gp", "mkv"), "[audio]": ("opus", "ogg", "m4a", "mp3",
-                                                            "aac", "wav")}
-_TG_MEDIA = {"voice_message": "[voice note]", "video_message": "[video]",
-             "video_file": "[video]", "audio_file": "[audio]", "sticker": "[sticker]",
-             "animation": "[GIF]"}
+_WA = re.compile(
+    r"^[\u200e\u200f]?\[?(\d{1,2})[./-](\d{1,2})[./-](\d{2,4}),?\s+"
+    r"(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?\s?([AaPp]\.?\s?[Mm]\.?)?\]?\s(?:-\s)?(.*)$"
+)
+_WA_OMITTED = {
+    "image": "[photo]",
+    "video": "[video]",
+    "audio": "[audio]",
+    "sticker": "[sticker]",
+    "gif": "[GIF]",
+    "document": "[file]",
+    "contact card": "[contact]",
+}
+_EXT = {
+    "[photo]": ("jpg", "jpeg", "png", "webp", "heic", "gif"),
+    "[video]": ("mp4", "mov", "3gp", "mkv"),
+    "[audio]": ("opus", "ogg", "m4a", "mp3", "aac", "wav"),
+}
+_TG_MEDIA = {
+    "voice_message": "[voice note]",
+    "video_message": "[video]",
+    "video_file": "[video]",
+    "audio_file": "[audio]",
+    "sticker": "[sticker]",
+    "animation": "[GIF]",
+}
 
 
 def _by_ext(name: str) -> str:
@@ -299,8 +370,7 @@ def wa_media(text: str) -> str:
     low = text.strip().strip("\u200e").lower()
     if low == "<media omitted>":
         return "[media]"
-    if m := re.fullmatch(r"(image|video|audio|sticker|gif|document|contact card) omitted",
-                         low):
+    if m := re.fullmatch(r"(image|video|audio|sticker|gif|document|contact card) omitted", low):
         return _WA_OMITTED[m.group(1)]
     if low.startswith("<attached:"):
         return _by_ext(low.removesuffix(">"))
@@ -340,8 +410,7 @@ def _whatsapp(text: str):
     for g, rest in rows:
         who, sep, said = rest.partition(": ")
         # iOS puts the encryption notice under the chat's name, not the owner's: not a sender
-        if not sep or said.lstrip("‎ ").startswith(
-                "Messages and calls are end-to-end encrypted"):
+        if not sep or said.lstrip("‎ ").startswith("Messages and calls are end-to-end encrypted"):
             msgs.append("a system line")
             continue
         senders[who.strip("\u200e ")] += 1
@@ -362,8 +431,10 @@ def _whatsapp(text: str):
             continue
         day, hm, said = x
         said = wa_media(said.strip())
-        if said.lower().strip("\u200e ") in ("this message was deleted",
-                                             "you deleted this message"):
+        if said.lower().strip("\u200e ") in (
+            "this message was deleted",
+            "you deleted this message",
+        ):
             yield "deleted"
         elif not said.strip():
             yield "empty"
@@ -373,24 +444,35 @@ def _whatsapp(text: str):
 
 def _tg_text(t) -> str:
     if isinstance(t, list):
-        return "".join(x if isinstance(x, str) else str(x.get("text", "")) for x in t
-                       if isinstance(x, str | dict))
+        return "".join(
+            x if isinstance(x, str) else str(x.get("text", ""))
+            for x in t
+            if isinstance(x, str | dict)
+        )
     return t if isinstance(t, str) else ""
 
 
 def _telegram(data):
     """Items of Telegram's Saved Messages (a single-chat result.json, or the full export's
     chat of type saved_messages): the owner's own messages; forwarded ones are skipped."""
-    chats = [data] if isinstance(data, dict) and "messages" in data else \
-        ((data.get("chats") or {}).get("list") or []) if isinstance(data, dict) else []
+    chats = (
+        [data]
+        if isinstance(data, dict) and "messages" in data
+        else ((data.get("chats") or {}).get("list") or [])
+        if isinstance(data, dict)
+        else []
+    )
     saved = [c for c in chats if isinstance(c, dict) and c.get("type") == "saved_messages"]
     if not saved:
         yield "not a chat with yourself"
         return
     for chat in saved:
         msgs = [m for m in chat.get("messages") or [] if isinstance(m, dict)]
-        owner = Counter(m.get("from_id") for m in msgs if m.get("type") == "message"
-                        and not m.get("forwarded_from")).most_common(1)
+        owner = Counter(
+            m.get("from_id")
+            for m in msgs
+            if m.get("type") == "message" and not m.get("forwarded_from")
+        ).most_common(1)
         for m in msgs:
             if m.get("type") != "message":
                 yield "a system line"
@@ -405,14 +487,18 @@ def _telegram(data):
             if not re.match(r"\d{4}-\d\d-\d\dT\d\d:\d\d", when):
                 yield "malformed file"
                 continue
-            tag = "[photo]" if m.get("photo") else _TG_MEDIA.get(m.get("media_type"), "") \
-                or ("[file]" if m.get("file") else "")
+            tag = (
+                "[photo]"
+                if m.get("photo")
+                else _TG_MEDIA.get(m.get("media_type"), "") or ("[file]" if m.get("file") else "")
+            )
             said = " ".join(x for x in (tag, _tg_text(m.get("text")).strip()) if x)
             if not said:
                 yield "empty"
                 continue
-            yield sources.Item(when[:10], when[:10],
-                               f"{when[:10]} {when[11:16]} Telegram: {_one_line(said)}")
+            yield sources.Item(
+                when[:10], when[:10], f"{when[:10]} {when[11:16]} Telegram: {_one_line(said)}"
+            )
 
 
 def selfchat_source(path: Path) -> sources.Source:
@@ -420,14 +506,20 @@ def selfchat_source(path: Path) -> sources.Source:
     file, folder or .zip) into one private page per month: the owner's own messages, a line
     each, media as "[photo]" and the like."""
     import json
+
     path = Path(path)
-    found = [f for f in importers._files(path)
-             if f[0].lower().endswith(".txt") and _WA.match(
-                 f[3](512).decode("utf-8-sig", "replace").lstrip("\ufeff").split("\n", 1)[0])
-             or f[0].lower().endswith(".json")]
+    found = [
+        f
+        for f in importers._files(path)
+        if f[0].lower().endswith(".txt")
+        and _WA.match(f[3](512).decode("utf-8-sig", "replace").lstrip("\ufeff").split("\n", 1)[0])
+        or f[0].lower().endswith(".json")
+    ]
     if not found:
-        raise VaultError("invalid_argument", f"Found no WhatsApp chat (.txt) or Telegram "
-                         f"result.json in {path.name}.")
+        raise VaultError(
+            "invalid_argument",
+            f"Found no WhatsApp chat (.txt) or Telegram result.json in {path.name}.",
+        )
 
     def items():
         for name, _size, _mtime, read in found:
@@ -441,22 +533,38 @@ def selfchat_source(path: Path) -> sources.Source:
                 continue
             try:
                 data = json.loads(raw.decode("utf-8-sig"))
-            except (ValueError, UnicodeDecodeError):
+            except ValueError, UnicodeDecodeError:
                 yield "malformed file"
                 continue
             yield from _telegram(data)
 
-    return sources.Source("selfchat", "Notes to self", "file", items, default_tier=LOCAL,
-                          page="month", noun="messages", skips=SELF_SKIPS)
+    return sources.Source(
+        "selfchat",
+        "Notes to self",
+        "file",
+        items,
+        default_tier=LOCAL,
+        page="month",
+        noun="messages",
+        skips=SELF_SKIPS,
+    )
 
 
 # ---- location: a city per day ----
 
-LOC_SKIPS = ("no place name", "not a location file", "raw points (not read)",
-             "malformed file", "over 200 MB")
-_STREET = re.compile(r"\b(?:road|rd|street|st|avenue|ave|lane|ln|marg|drive|dr|blvd|boulevard|"
-                     r"way|highway|hwy|cross|floor|block|sector|plot|house|flat|apt|suite|"
-                     r"building|tower|nagar|layout|colony)\b", re.I)
+LOC_SKIPS = (
+    "no place name",
+    "not a location file",
+    "raw points (not read)",
+    "malformed file",
+    "over 200 MB",
+)
+_STREET = re.compile(
+    r"\b(?:road|rd|street|st|avenue|ave|lane|ln|marg|drive|dr|blvd|boulevard|"
+    r"way|highway|hwy|cross|floor|block|sector|plot|house|flat|apt|suite|"
+    r"building|tower|nagar|layout|colony)\b",
+    re.I,
+)
 
 
 def city(address: str) -> str | None:
@@ -486,9 +594,10 @@ def _when_day(value) -> str:
         return s[:10]
     if s.isdigit():
         from datetime import UTC, datetime
+
         try:
             return datetime.fromtimestamp(int(s) / 1000, UTC).date().isoformat()
-        except (ValueError, OverflowError, OSError):
+        except ValueError, OverflowError, OSError:
             return ""
     return ""
 
@@ -503,8 +612,10 @@ def _visits(data):
             v = o.get("placeVisit") if isinstance(o, dict) else None
             if isinstance(v, dict):
                 dur, loc = v.get("duration") or {}, v.get("location") or {}
-                yield (_when_day(dur.get("startTimestamp") or dur.get("startTimestampMs")),
-                       loc.get("address"))
+                yield (
+                    _when_day(dur.get("startTimestamp") or dur.get("startTimestampMs")),
+                    loc.get("address"),
+                )
         return
     segs = data.get("semanticSegments") if isinstance(data, dict) else data
     if not isinstance(segs, list):
@@ -514,9 +625,10 @@ def _visits(data):
         if isinstance(visit, dict):
             top = visit.get("topCandidate") or {}
             place = top.get("placeLocation")
-            yield (_when_day(s.get("startTime")),
-                   top.get("address") or (place.get("address") if isinstance(place, dict)
-                                          else None))
+            yield (
+                _when_day(s.get("startTime")),
+                top.get("address") or (place.get("address") if isinstance(place, dict) else None),
+            )
 
 
 def location_file(name: str) -> bool:
@@ -526,8 +638,13 @@ def location_file(name: str) -> bool:
     return low.endswith(".json") and (
         "semantic location history/" in low
         or base in ("timeline.json", "location-history.json", "records.json")
-        or re.fullmatch(r"\d{4}_(?:january|february|march|april|may|june|july|august|"
-                        r"september|october|november|december)\.json", base) is not None)
+        or re.fullmatch(
+            r"\d{4}_(?:january|february|march|april|may|june|july|august|"
+            r"september|october|november|december)\.json",
+            base,
+        )
+        is not None
+    )
 
 
 def location_source(path: Path) -> sources.Source:
@@ -536,11 +653,11 @@ def location_source(path: Path) -> sources.Source:
     movements are never read into a page; a day with no address is skipped (no network, no
     reverse geocoding)."""
     import json
+
     path = Path(path)
     found = [f for f in importers._files(path) if f[0].lower().endswith(".json")]
     if not found:
-        raise VaultError("invalid_argument", f"Found no location history .json in "
-                         f"{path.name}.")
+        raise VaultError("invalid_argument", f"Found no location history .json in {path.name}.")
 
     def items():
         days = defaultdict(Counter)
@@ -555,10 +672,9 @@ def location_source(path: Path) -> sources.Source:
                 yield "over 200 MB"
                 continue
             except ValueError as e:
-                yield "not a location file" if str(e) == "not a location file" \
-                    else "malformed file"
+                yield "not a location file" if str(e) == "not a location file" else "malformed file"
                 continue
-            except (AttributeError, TypeError):  # a list of something else
+            except AttributeError, TypeError:  # a list of something else
                 yield "not a location file"
                 continue
             for day, address in visits:
@@ -571,14 +687,33 @@ def location_source(path: Path) -> sources.Source:
                 continue
             yield sources.Item(day, day, f"{day}: {cities.most_common(1)[0][0]}")
 
-    return sources.Source("location", "Location", "file", items, default_tier=LOCAL,
-                          page="month", noun="places", coarse_place=True, skips=LOC_SKIPS)
+    return sources.Source(
+        "location",
+        "Location",
+        "file",
+        items,
+        default_tier=LOCAL,
+        page="month",
+        noun="places",
+        coarse_place=True,
+        skips=LOC_SKIPS,
+    )
 
 
 # ---- photo dates and albums ----
 
-PHOTO_SUFFIXES = (".jpg", ".jpeg", ".png", ".heic", ".heif", ".webp", ".tif", ".tiff", ".dng",
-                  ".gif")
+PHOTO_SUFFIXES = (
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".heic",
+    ".heif",
+    ".webp",
+    ".tif",
+    ".tiff",
+    ".dng",
+    ".gif",
+)
 ALBUMS = 5  # album names per day, then "and N more"
 
 
@@ -599,6 +734,7 @@ def photo_day(p: Path) -> str:
         except Exception:  # noqa: BLE001 - Pillow raises many types on a damaged image
             pass
     from datetime import datetime
+
     return datetime.fromtimestamp(p.stat().st_mtime).date().isoformat()
 
 
@@ -611,8 +747,9 @@ def photos_source(path: Path) -> sources.Source:
 
     def items():
         days = defaultdict(Counter)
-        for p in importers._walk(root, lambda rel: any(
-                x.startswith(".") for x in rel.split("/")), []):
+        for p in importers._walk(
+            root, lambda rel: any(x.startswith(".") for x in rel.split("/")), []
+        ):
             if not p.is_file() or p.name.startswith("."):
                 continue
             if p.suffix.lower() not in PHOTO_SUFFIXES:
@@ -620,31 +757,49 @@ def photos_source(path: Path) -> sources.Source:
                 continue
             try:
                 day = photo_day(p)
-            except (OSError, ValueError, OverflowError):
+            except OSError, ValueError, OverflowError:
                 yield "unreadable"
                 continue
             days[day][p.parent.name if p.parent != root else root.name] += 1
         for day, albums in sorted(days.items()):
             n, names = sum(albums.values()), sorted(albums)
             more = len(names) - ALBUMS
-            yield sources.Item(day, day, f"{day}: {n} photo{_s(n)} ("
-                               + ", ".join(names[:ALBUMS])
-                               + (f" and {more} more" if more > 0 else "") + ")")
+            yield sources.Item(
+                day,
+                day,
+                f"{day}: {n} photo{_s(n)} ("
+                + ", ".join(names[:ALBUMS])
+                + (f" and {more} more" if more > 0 else "")
+                + ")",
+            )
 
-    return sources.Source("photos", "Photos", "folder", items, page="month", noun="days",
-                          coarse_place=True, skips=("not a photo", "unreadable"))
+    return sources.Source(
+        "photos",
+        "Photos",
+        "folder",
+        items,
+        page="month",
+        noun="days",
+        coarse_place=True,
+        skips=("not a photo", "unreadable"),
+    )
 
 
 # ---- Spotify, a page per year ----
 
 TOP, TOP_PODCASTS = 20, 10
-SPOTIFY_SKIPS = ("not a listening history file", "covered by the extended history",
-                 "malformed file", "over 200 MB", "no liked songs")
+SPOTIFY_SKIPS = (
+    "not a listening history file",
+    "covered by the extended history",
+    "malformed file",
+    "over 200 MB",
+    "no liked songs",
+)
 LIKED = "Spotify liked songs"  # the liked songs page's title; Chat's liked_songs reads it
 
 
 def spotify_file(name: str) -> str | None:
-    """"extended" (Streaming_History_Audio_*.json, endsong_*.json), "account"
+    """ "extended" (Streaming_History_Audio_*.json, endsong_*.json), "account"
     (StreamingHistory*.json, music and podcasts), "library" (YourLibrary.json: liked songs)
     or None."""
     base = name.lower().replace("\\", "/").rsplit("/", 1)[-1]
@@ -672,9 +827,18 @@ def _plays(rows: list, kind: str, years: dict) -> None:
         ms = r.get("ms_played" if extended else "msPlayed")
         if not re.match(r"\d{4}-\d\d-\d\d", when) or not isinstance(ms, int | float) or ms <= 0:
             continue
-        y = years.setdefault(when[:4], {"total": 0, "music": 0, "podcasts": 0,
-                                        "artists": Counter(), "tracks": Counter(),
-                                        "shows": Counter(), "last": ""})
+        y = years.setdefault(
+            when[:4],
+            {
+                "total": 0,
+                "music": 0,
+                "podcasts": 0,
+                "artists": Counter(),
+                "tracks": Counter(),
+                "shows": Counter(),
+                "last": "",
+            },
+        )
         y["total"] += ms
         y["last"] = max(y["last"], when[:10])
         track = r.get("master_metadata_track_name" if extended else "trackName")
@@ -690,16 +854,25 @@ def _plays(rows: list, kind: str, years: dict) -> None:
 
 
 def _year_text(year: str, y: dict) -> str:
-    head = (f"My Spotify listening in {year}: {_hours(y['total'])} hours (music "
-            f"{_hours(y['music'])}, podcasts {_hours(y['podcasts'])}).")
+    head = (
+        f"My Spotify listening in {year}: {_hours(y['total'])} hours (music "
+        f"{_hours(y['music'])}, podcasts {_hours(y['podcasts'])})."
+    )
     out = [head]
     for title, rows in (
-            (f"Top {TOP} artists", [f"{a}: {_hours(ms)} hours"
-                                    for a, ms in y["artists"].most_common(TOP)]),
-            (f"Top {TOP} tracks", [f"\"{t}\" by {a}: {_hours(ms)} hours"
-                                   for (t, a), ms in y["tracks"].most_common(TOP)]),
-            ("Top podcasts", [f"{s}: {_hours(ms)} hours"
-                              for s, ms in y["shows"].most_common(TOP_PODCASTS)])):
+        (
+            f"Top {TOP} artists",
+            [f"{a}: {_hours(ms)} hours" for a, ms in y["artists"].most_common(TOP)],
+        ),
+        (
+            f"Top {TOP} tracks",
+            [f'"{t}" by {a}: {_hours(ms)} hours' for (t, a), ms in y["tracks"].most_common(TOP)],
+        ),
+        (
+            "Top podcasts",
+            [f"{s}: {_hours(ms)} hours" for s, ms in y["shows"].most_common(TOP_PODCASTS)],
+        ),
+    ):
         if rows:
             out.append(f"## {title}\n" + "\n".join(f"{i}. {x}" for i, x in enumerate(rows, 1)))
     return "\n\n".join(out)
@@ -711,9 +884,13 @@ def _liked(data) -> list[tuple[str, str]] | None:
     rows = data.get("tracks") if isinstance(data, dict) else None
     if not isinstance(rows, list):
         return None
-    return [(t, a) for r in rows if isinstance(r, dict)
-            and (t := " ".join(str(r.get("track") or "").split()))
-            and (a := " ".join(str(r.get("artist") or "").split()))]
+    return [
+        (t, a)
+        for r in rows
+        if isinstance(r, dict)
+        and (t := " ".join(str(r.get("track") or "").split()))
+        and (a := " ".join(str(r.get("artist") or "").split()))
+    ]
 
 
 def spotify_source(path: Path) -> sources.Source:
@@ -724,12 +901,16 @@ def spotify_source(path: Path) -> sources.Source:
     YourLibrary.json becomes one page of liked songs (LIKED), dated by the file (Spotify gives
     no dates), rewritten in place by a newer export."""
     import json
+
     path = Path(path)
     found = [(f, k) for f in importers._files(path) if (k := spotify_file(f[0]))]
     if not found:
-        raise VaultError("invalid_argument", f"Found no Spotify streaming history "
-                         f"(StreamingHistory*.json or Streaming_History_Audio_*.json) or liked "
-                         f"songs (YourLibrary.json) in {path.name}.")
+        raise VaultError(
+            "invalid_argument",
+            f"Found no Spotify streaming history "
+            f"(StreamingHistory*.json or Streaming_History_Audio_*.json) or liked "
+            f"songs (YourLibrary.json) in {path.name}.",
+        )
     extended = any(k == "extended" for _, k in found)
 
     def items():
@@ -751,23 +932,45 @@ def spotify_source(path: Path) -> sources.Source:
                     yield "no liked songs"
                     continue
                 n = len(liked)
-                yield sources.Item(LIKED, date.fromtimestamp(mtime).isoformat(), "\n".join(
-                    [f"My liked songs on Spotify: {n} song{_s(n)}, as the export lists them.",
-                     "", *(f"- {t} — {a}" for t, a in liked)]), key="spotify liked")
+                yield sources.Item(
+                    LIKED,
+                    date.fromtimestamp(mtime).isoformat(),
+                    "\n".join(
+                        [
+                            f"My liked songs on Spotify: {n} song{_s(n)}, as the export lists them.",
+                            "",
+                            *(f"- {t} — {a}" for t, a in liked),
+                        ]
+                    ),
+                    key="spotify liked",
+                )
                 continue
             if not isinstance(rows, list):
                 yield "not a listening history file"
                 continue
             _plays(rows, kind, years)
         for year, y in sorted(years.items()):
-            yield sources.Item(f"Spotify {year}", y["last"], _year_text(year, y),
-                               key=f"spotify {year}")
+            yield sources.Item(
+                f"Spotify {year}", y["last"], _year_text(year, y), key=f"spotify {year}"
+            )
 
-    return sources.Source("spotify", "Spotify", "file", items, prefix="listening",
-                          updates=True, skips=SPOTIFY_SKIPS,
-                          size=_figure(r"My Spotify listening in \d{4}: ([\d,.]+) hours"))
+    return sources.Source(
+        "spotify",
+        "Spotify",
+        "file",
+        items,
+        prefix="listening",
+        updates=True,
+        skips=SPOTIFY_SKIPS,
+        size=_figure(r"My Spotify listening in \d{4}: ([\d,.]+) hours"),
+    )
 
 
-SOURCE_OF = {"mail": mail_source, "selfchat": selfchat_source, "location": location_source,
-             "photos": photos_source, "spotify": spotify_source,
-             "voice-memos": voice_memos.voice_source}
+SOURCE_OF = {
+    "mail": mail_source,
+    "selfchat": selfchat_source,
+    "location": location_source,
+    "photos": photos_source,
+    "spotify": spotify_source,
+    "voice-memos": voice_memos.voice_source,
+}

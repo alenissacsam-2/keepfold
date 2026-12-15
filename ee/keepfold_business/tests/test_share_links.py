@@ -27,9 +27,14 @@ def w(team_root, team_cfg, https_app, monkeypatch):
     w = sign_in_both(build_world(team_root, team_cfg, https_app))
     hr = spaces.space_root(w.root, "hr")
     plant(hr, OTHER_PAGE, "Other page", f"Never shared {OTHER_WORD}", "other")
-    plant(hr, LINKS_PAGE, "Links page",
-          "See [click](http://evil.test/x) ![pic](http://evil.test/i.png) <script>alert(1)</script>"
-          " R&D <b>bold</b> https://evil.test/raw", "links")
+    plant(
+        hr,
+        LINKS_PAGE,
+        "Links page",
+        "See [click](http://evil.test/x) ![pic](http://evil.test/i.png) <script>alert(1)</script>"
+        " R&D <b>bold</b> https://evil.test/raw",
+        "links",
+    )
     spaces.refresh(w.root)
     return w
 
@@ -70,6 +75,7 @@ def the_404(w):
 
 # ---- policy ----------------------------------------------------------------------------------
 
+
 def test_off_by_default_so_create_is_refused(w):
     assert call(w, "admin", "GET", POLICY).json() == {"on": False, "max_days": 7}
     r = make(w)
@@ -93,6 +99,7 @@ def test_the_switch_is_audited(w):
 
 
 # ---- create and open -------------------------------------------------------------------------
+
 
 def test_create_then_open_shows_the_page_and_nothing_else(w):
     turn_on(w)
@@ -124,15 +131,25 @@ def test_the_open_carries_the_security_headers(w):
 def test_one_cache_control_and_one_referrer_policy_whoever_sets_them(w, https_app):
     from starlette.responses import PlainTextResponse
     from starlette.routing import Route
+
     turn_on(w)
     for r in (opened(w, link(w)["token"]), the_404(w)):
         assert r.headers.get_list("cache-control") == ["no-store"]
         assert r.headers.get_list("referrer-policy") == ["no-referrer"]
         assert len(r.headers.get_list("content-security-policy")) == 1
-    own = {"Cache-Control": "private", "referrer-policy": "same-origin", "x-own": "1",
-           "Content-Security-Policy": "default-src *", "X-Frame-Options": "ALLOWALL"}
-    c = https_app([Route("/own", lambda r: PlainTextResponse("x", headers=own)),
-                   Route("/plain", lambda r: PlainTextResponse("x"))])
+    own = {
+        "Cache-Control": "private",
+        "referrer-policy": "same-origin",
+        "x-own": "1",
+        "Content-Security-Policy": "default-src *",
+        "X-Frame-Options": "ALLOWALL",
+    }
+    c = https_app(
+        [
+            Route("/own", lambda r: PlainTextResponse("x", headers=own)),
+            Route("/plain", lambda r: PlainTextResponse("x")),
+        ]
+    )
     guard = c.get("/plain").headers
     r = c.get("/own")  # cache-control and referrer-policy stay as the route set them
     assert r.headers.get_list("cache-control") == ["private"]
@@ -169,9 +186,13 @@ def test_a_member_who_cannot_read_the_page_cannot_share_it(w):
 
 # ---- a dead link is the same 404 as an unknown token ------------------------------------------
 
+
 def _expire(w, tok):
-    sql(w, "UPDATE shares SET expires=?",
-        (datetime.now(UTC) - timedelta(seconds=5)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    sql(
+        w,
+        "UPDATE shares SET expires=?",
+        (datetime.now(UTC) - timedelta(seconds=5)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    )
 
 
 def _revoke(w, tok):
@@ -193,8 +214,12 @@ def _delete_user(w, tok):
 
 
 def _forget(w, tok):
-    cascade.forget(w.root, policy.view_for(w.root, policy.Principal(w.ids["a"], "web", None, "t")),
-                   "all", HR_REF)
+    cascade.forget(
+        w.root,
+        policy.view_for(w.root, policy.Principal(w.ids["a"], "web", None, "t")),
+        "all",
+        HR_REF,
+    )
 
 
 def _policy_off(w, tok):
@@ -205,8 +230,10 @@ def _space_gone(w, tok):
     w.store.spaces_delete("hr")
 
 
-@pytest.mark.parametrize("kill", [_expire, _revoke, _lose_grant, _disable, _delete_user, _forget,
-                                  _policy_off, _space_gone])
+@pytest.mark.parametrize(
+    "kill",
+    [_expire, _revoke, _lose_grant, _disable, _delete_user, _forget, _policy_off, _space_gone],
+)
 def test_a_dead_link_reads_like_an_unknown_token(w, kill):
     turn_on(w)
     tok = link(w)["token"]
@@ -222,8 +249,13 @@ def test_a_forgotten_page_made_again_under_the_same_id_does_not_show_under_the_o
     turn_on(w)
     tok = link(w)["token"]
     _forget(w, tok)
-    plant(spaces.space_root(w.root, "hr"), HR_PAGE, f"Merger plan {CANARIES['hr_title']}",
-          f"Again {CANARIES['hr_body']}", "again")
+    plant(
+        spaces.space_root(w.root, "hr"),
+        HR_PAGE,
+        f"Merger plan {CANARIES['hr_title']}",
+        f"Again {CANARIES['hr_body']}",
+        "again",
+    )
     spaces.refresh(w.root)
     assert call(w, "a", "GET", f"/api/team/read?ref={HR_REF}").status_code == 200  # it is back
     dead, unknown = opened(w, tok), the_404(w)
@@ -273,6 +305,7 @@ def test_a_link_shows_that_one_page_whatever_the_request_asks(w):
 
 # ---- the token is never stored ----------------------------------------------------------------
 
+
 def test_the_token_is_stored_only_as_a_hash(w):
     turn_on(w)
     tok = link(w)["token"]
@@ -289,6 +322,7 @@ def test_the_token_is_stored_only_as_a_hash(w):
 
 
 # ---- list and revoke -------------------------------------------------------------------------
+
 
 def test_a_member_lists_their_own_links_never_the_token(w):
     turn_on(w)
@@ -333,6 +367,7 @@ def test_prune_removes_only_long_dead_links(w):
 
 # ---- the rate limit and the audit ------------------------------------------------------------
 
+
 def test_opens_are_rate_limited_per_address(w, monkeypatch):
     turn_on(w)
     tok = link(w)["token"]
@@ -342,8 +377,11 @@ def test_opens_are_rate_limited_per_address(w, monkeypatch):
 
 
 def _sign_in_attempt(w):
-    return w.client.post("/auth/login", headers={"Origin": "https://team.test"},
-                         json={"email": "a@firm.test", "password": "wrong-password-1"})
+    return w.client.post(
+        "/auth/login",
+        headers={"Origin": "https://team.test"},
+        json={"email": "a@firm.test", "password": "wrong-password-1"},
+    )
 
 
 def test_opens_and_sign_ins_have_separate_rate_limits(w, monkeypatch):
@@ -363,8 +401,11 @@ def test_the_audit_names_the_link_and_never_the_token_or_the_page(w):
     opened(w, got["token"])
     call(w, "a", "POST", SHARE + "/revoke", {"id": got["id"]})
     audit.flush(w.root)
-    recs = [r for a in ("share.create", "share.open", "share.revoke")
-            for r in audit.rows(w.root, {"action": a})]
+    recs = [
+        r
+        for a in ("share.create", "share.open", "share.revoke")
+        for r in audit.rows(w.root, {"action": a})
+    ]
     assert sorted(r["action"] for r in recs) == ["share.create", "share.open", "share.revoke"]
     blob = json.dumps(audit.rows(w.root, None, 0, 1000)).lower()
     assert got["token"].lower() not in blob
@@ -377,6 +418,7 @@ def test_the_audit_names_the_link_and_never_the_token_or_the_page(w):
 
 
 # ---- no SYSTEM ---------------------------------------------------------------------------------
+
 
 def test_share_never_uses_the_system_caller():
     assert system_users({"keepfold_business.share"}) == set()

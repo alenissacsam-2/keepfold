@@ -10,14 +10,19 @@ spec.loader.exec_module(lo)
 
 
 def _q(qid, answers, sessions):
-    return {"question_id": qid, "answer_session_ids": answers,
-            "haystack_session_ids": [s for s, _ in sessions],
-            "haystack_sessions": [turns for _, turns in sessions]}
+    return {
+        "question_id": qid,
+        "answer_session_ids": answers,
+        "haystack_session_ids": [s for s, _ in sessions],
+        "haystack_sessions": [turns for _, turns in sessions],
+    }
 
 
 USER_HIT = [{"role": "user", "content": "x", "has_answer": True}]
-ASSIST_HIT = [{"role": "user", "content": "x"},
-              {"role": "assistant", "content": "y", "has_answer": True}]
+ASSIST_HIT = [
+    {"role": "user", "content": "x"},
+    {"role": "assistant", "content": "y", "has_answer": True},
+]
 PLAIN = [{"role": "user", "content": "z"}]
 
 
@@ -34,9 +39,11 @@ def test_rank_two_is_undiscounted_as_in_their_dcg():
 
 
 def test_abs_and_unlabelled_questions_are_skipped():
-    data = [_q("q1", ["a1"], [("a1", USER_HIT), ("n1", PLAIN)]),
-            _q("q2_abs", ["a1"], [("a1", USER_HIT)]),
-            _q("q3", ["a2"], [("a2", ASSIST_HIT)])]
+    data = [
+        _q("q1", ["a1"], [("a1", USER_HIT), ("n1", PLAIN)]),
+        _q("q2_abs", ["a1"], [("a1", USER_HIT)]),
+        _q("q3", ["a2"], [("a2", ASSIST_HIT)]),
+    ]
     run = {"bm25": {"search": {"got": ["a1", "n1"]}, "recall": {"got": ["n1"]}}}
     result = {"rows": [{"id": q["question_id"], "type": "t", "runs": run} for q in data]}
     out = lo.table(result, data)

@@ -17,10 +17,12 @@ def _plant(home, vault):
     logs = home / ".keepfold" / "logs"
     logs.mkdir(parents=True)
     (logs / "app.log").write_text(
-        f"started {home}\\x.txt key {KEY}\nmail {MAIL}\nlast line ok\n", encoding="utf-8")
+        f"started {home}\\x.txt key {KEY}\nmail {MAIL}\nlast line ok\n", encoding="utf-8"
+    )
     (vault / "notes").mkdir(exist_ok=True)
     (vault / "notes" / "secret.md").write_text(
-        f"---\ntitle: {TITLE}\n---\nbody\n", encoding="utf-8")
+        f"---\ntitle: {TITLE}\n---\nbody\n", encoding="utf-8"
+    )
 
 
 def test_nothing_private_but_counts_and_not_found_lines(fake_home):  # noqa: F811

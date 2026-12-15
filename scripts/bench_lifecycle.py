@@ -96,16 +96,30 @@ def load(names: list[str] | None = None) -> list[dict]:
 
 # ---- the vault and the live server ---------------------------------------------------------
 
+
 @contextlib.contextmanager
 def isolated(tmp: Path):
     """A home of its own under `tmp`: never ~/.keepfold, the owner's chats or Downloads."""
     home = tmp / "home"
     home.mkdir(parents=True, exist_ok=True)
-    values = {k: str(home) for k in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
-                                     "CODEX_HOME", "GEMINI_CLI_HOME", "COPILOT_HOME")}
-    values |= {"KEEPFOLD_CHAT_EXPORT_DIR": str(tmp / "chat-export"),
-               "KEEPFOLD_CHATS_DIR": str(tmp / "claude-projects"),
-               "KEEPFOLD_DOWNLOADS_DIR": str(tmp / "downloads"), "PYTHONIOENCODING": "utf-8"}
+    values = {
+        k: str(home)
+        for k in (
+            "HOME",
+            "USERPROFILE",
+            "APPDATA",
+            "LOCALAPPDATA",
+            "CODEX_HOME",
+            "GEMINI_CLI_HOME",
+            "COPILOT_HOME",
+        )
+    }
+    values |= {
+        "KEEPFOLD_CHAT_EXPORT_DIR": str(tmp / "chat-export"),
+        "KEEPFOLD_CHATS_DIR": str(tmp / "claude-projects"),
+        "KEEPFOLD_DOWNLOADS_DIR": str(tmp / "downloads"),
+        "PYTHONIOENCODING": "utf-8",
+    }
     old = {k: os.environ.get(k) for k in [*values, "KEEPFOLD_VAULT", "XDG_CONFIG_HOME"]}
     os.environ.update(values)
     os.environ.pop("KEEPFOLD_VAULT", None)
@@ -127,8 +141,13 @@ def model(name: str | None, embed, clock: list[datetime]):
     phase (`keepfold model build`)."""
     from keepfold.events import local_day
 
-    keep = (semantic._model_name, semantic._today, semantic.load_embedder, semantic._embedder,
-            semantic.FILL_LATER)
+    keep = (
+        semantic._model_name,
+        semantic._today,
+        semantic.load_embedder,
+        semantic._embedder,
+        semantic.FILL_LATER,
+    )
     semantic._model_name = lambda: name or semantic.MODEL
     semantic._today = lambda: local_day(clock[0])
     semantic.load_embedder = lambda download=False: embed
@@ -137,8 +156,13 @@ def model(name: str | None, embed, clock: list[datetime]):
     try:
         yield
     finally:
-        (semantic._model_name, semantic._today, semantic.load_embedder, semantic._embedder,
-         semantic.FILL_LATER) = keep
+        (
+            semantic._model_name,
+            semantic._today,
+            semantic.load_embedder,
+            semantic._embedder,
+            semantic.FILL_LATER,
+        ) = keep
 
 
 def day(at: str, n: int = 0) -> datetime:
@@ -173,8 +197,11 @@ class Live:
         if isinstance(v, str):
             return re.sub(r"\$\{(\w+)\}", lambda m: self.alias[m[1]], v)
         if isinstance(v, dict) and "claim" in v:
-            rows = [r for r in claims.rows(Vault(self.root)) if r["status"] == "live"
-                    and v["claim"].casefold() in r["text"].casefold()]
+            rows = [
+                r
+                for r in claims.rows(Vault(self.root))
+                if r["status"] == "live" and v["claim"].casefold() in r["text"].casefold()
+            ]
             if len(rows) != 1:
                 raise SystemExit(f"claim {v['claim']!r}: {len(rows)} live lines hold it")
             return f"me/{rows[0]['page']}^{rows[0]['id']}" if v.get("line") else rows[0]["id"]
@@ -189,9 +216,23 @@ class Live:
         what = s["call"]
         if what == "forget":  # the CLI, beside the live server, as the owner runs it
             logwriter.flush(Vault(self.root))
-            p = subprocess.run([sys.executable, "-m", "keepfold", "forget", self.ref(s["id"]),
-                                "--vault", str(self.root), "--yes"], capture_output=True,
-                               text=True, encoding="utf-8", env=os.environ, cwd=self.root.parent)
+            p = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "keepfold",
+                    "forget",
+                    self.ref(s["id"]),
+                    "--vault",
+                    str(self.root),
+                    "--yes",
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env=os.environ,
+                cwd=self.root.parent,
+            )
             if p.returncode:
                 raise SystemExit(f"forget {s['id']}: {p.stderr or p.stdout}")
             time.sleep(mcp_server.RESCAN_S + 0.1)  # the live server rescans other processes' edits
@@ -222,10 +263,12 @@ class Live:
             logwriter.flush(Vault(self.root))
             refused: list[str] = []
             with mock.patch.object(mcp_server, "Keepfold", Hook):
-                said = tags.apply_in(Vault(self.root), [(t, x, local_day(clock[0])) for t, x in
-                                                        tags.find(s["prompt"])], refused=refused)
-            if refused or not said or any("nothing changed" in x or "Approve" in x
-                                          for x in said):
+                said = tags.apply_in(
+                    Vault(self.root),
+                    [(t, x, local_day(clock[0])) for t, x in tags.find(s["prompt"])],
+                    refused=refused,
+                )
+            if refused or not said or any("nothing changed" in x or "Approve" in x for x in said):
                 raise SystemExit(f"hook {s['prompt']!r}: {refused or said}")
             self.k._refresh_index()  # the live server sees the other core's writes
             return
@@ -245,14 +288,16 @@ class Live:
         if q["ask"] == "recall":
             return self.call("keepfold_recall", query=q["q"], **args)
         if q["ask"] == "context":
-            return self.call("keepfold_context", **({"topic": q["q"]} if q.get("q") else {}),
-                             **args)
+            return self.call(
+                "keepfold_context", **({"topic": q["q"]} if q.get("q") else {}), **args
+            )
         if q["ask"] == "prime":
             return self.call("keepfold_prime", prompt=q["q"], **args)
         return self.call("keepfold_find", query=q.get("q", ""), **args)
 
 
 # ---- grading -------------------------------------------------------------------------------
+
 
 def hit_ids(out: dict) -> list[str]:
     if "hits" in out:
@@ -320,6 +365,7 @@ def grade(out: dict, ex: dict, resolve) -> list[str]:
 
 # ---- the stores a forgotten fact must leave -----------------------------------------------
 
+
 def _hay(p: Path) -> bytes:
     try:
         data = p.read_bytes()
@@ -336,8 +382,9 @@ def _forms(canary: str) -> list[bytes]:
     return list(dict.fromkeys([c.encode("utf-8"), json.dumps(c)[1:-1].encode("ascii")]))
 
 
-def scan(live: Live, canaries: list[str], gone: list[str],
-         memory: bool = True) -> dict[str, list[str]]:
+def scan(
+    live: Live, canaries: list[str], gone: list[str], memory: bool = True
+) -> dict[str, list[str]]:
     """{canary or page id: [where it still is]}: every file of the vault (its .git apart), of
     the world's home (chat transcripts, backups, ~/.keepfold) and, with `memory` (after the
     questions, once the live server has searched again), its in-memory index and vectors."""
@@ -345,14 +392,16 @@ def scan(live: Live, canaries: list[str], gone: list[str],
 
     logwriter.flush(Vault(live.root))
     base = live.root.parent
-    files = [p for p in base.rglob("*") if p.is_file() and ".git" not in p.relative_to(
-        base).parts]
+    files = [p for p in base.rglob("*") if p.is_file() and ".git" not in p.relative_to(base).parts]
     with contextlib.suppress(Exception):
         files += [p for p in backup.folder(live.root).rglob("*") if p.is_file()]
-    hay = {p.relative_to(base).as_posix() if p.is_relative_to(base) else str(p): _hay(p)
-           for p in dict.fromkeys(files)}
-    hist = subprocess.run(["git", "-C", str(live.root), "log", "--all", "-p", "--format="],
-                          capture_output=True).stdout.lower()
+    hay = {
+        p.relative_to(base).as_posix() if p.is_relative_to(base) else str(p): _hay(p)
+        for p in dict.fromkeys(files)
+    }
+    hist = subprocess.run(
+        ["git", "-C", str(live.root), "log", "--all", "-p", "--format="], capture_output=True
+    ).stdout.lower()
     out: dict[str, list[str]] = {}
     for c in canaries:
         forms = _forms(c)
@@ -363,18 +412,24 @@ def scan(live: Live, canaries: list[str], gone: list[str],
         live.k._refresh_index()
     mem = semantic._MEM.get(live.root, (None, {}, None))[1] if memory else {}
     for i in gone:
-        out[i] = [f for f, h in hay.items() if any(x in h for x in (
-            f"[[{i}]]".encode(), f"/{i}.md".encode(), f'"{i}"'.encode()))]
+        out[i] = [
+            f
+            for f, h in hay.items()
+            if any(x in h for x in (f"[[{i}]]".encode(), f"/{i}.md".encode(), f'"{i}"'.encode()))
+        ]
         if memory:
             out[i] += ["live server's index"] * (i in live.k.index._notes) + [
-                "live server's vectors (memory)"] * (i in mem)
+                "live server's vectors (memory)"
+            ] * (i in mem)
     return out
 
 
 # ---- one world -----------------------------------------------------------------------------
 
-def run_world(w: dict, key: str, embed, tmp: Path, runs: int = RUNS,
-              only: set[str] | None = None) -> list[dict]:
+
+def run_world(
+    w: dict, key: str, embed, tmp: Path, runs: int = RUNS, only: set[str] | None = None
+) -> list[dict]:
     """The world's rows: {id, stratum, sub, lang, script, ask, pre, passes, runs, why, where}."""
     if w.get("team"):
         return run_team_world(w, key, embed, tmp, runs, only)
@@ -389,9 +444,16 @@ def run_world(w: dict, key: str, embed, tmp: Path, runs: int = RUNS,
             live.step(s, n)
         live.build()
         clock[0] = day(w["probe_at"])
-        pre = {q["id"]: grade(live.ask(q | {k: v for k, v in q["pre"].items()
-                                            if k in ("q", "ask", "args")}), q["pre"], live.ref)
-               if q.get("pre") else [] for q in qs}
+        pre = {
+            q["id"]: grade(
+                live.ask(q | {k: v for k, v in q["pre"].items() if k in ("q", "ask", "args")}),
+                q["pre"],
+                live.ref,
+            )
+            if q.get("pre")
+            else []
+            for q in qs
+        }
         for n, s in enumerate(change):
             live.step(s, n)
         canaries = sorted({c for q in qs for c in q["expect"].get("canary", [])})
@@ -409,31 +471,49 @@ def run_world(w: dict, key: str, embed, tmp: Path, runs: int = RUNS,
                 out = live.ask(q)
                 ms[q["id"]].append((time.perf_counter() - t) * 1000)
                 why = grade(out, q["expect"], live.ref)
-                for c in q["expect"].get("canary", []) + [live.ref(i) for i in
-                                                            q["expect"].get("gone", [])]:
+                for c in q["expect"].get("canary", []) + [
+                    live.ref(i) for i in q["expect"].get("gone", [])
+                ]:
                     if found := [f for f in where.get(c, []) if f != GIT]:
                         why.append(f"{c!r} still in {', '.join(found)}")
                 res[q["id"]].append(why)
         after = scan(live, canaries, gone) if canaries or gone else {}
     rows = []
     for q in qs:
-        late = sorted({f for c in q["expect"].get("canary", []) + [
-            live.ref(i) for i in q["expect"].get("gone", [])]
-            for f in after.get(c, []) if f != GIT and f not in where.get(c, [])})
+        late = sorted(
+            {
+                f
+                for c in q["expect"].get("canary", [])
+                + [live.ref(i) for i in q["expect"].get("gone", [])]
+                for f in after.get(c, [])
+                if f != GIT and f not in where.get(c, [])
+            }
+        )
         if late:  # written back after the forget, by a read: a fail in every run
-            res[q["id"]] = [w_ + [f"written back later: {', '.join(late)}"] for w_ in
-                            res[q["id"]]]
+            res[q["id"]] = [w_ + [f"written back later: {', '.join(late)}"] for w_ in res[q["id"]]]
         passes = 0 if pre[q["id"]] else sum(not x for x in res[q["id"]])
-        rows.append({"id": q["id"], "world": w["world"], "stratum": q["stratum"],
-                     "sub": q.get("sub", ""), "lang": q["lang"], "script": q["script"],
-                     "ask": q["ask"], "pre": pre[q["id"]], "passes": passes, "runs": runs,
-                     "why": next((x for x in res[q["id"]] if x), []),
-                     "where": {c: where.get(c, []) for c in q["expect"].get("canary", [])},
-                     "ms": statistics.median(ms[q["id"]])})
+        rows.append(
+            {
+                "id": q["id"],
+                "world": w["world"],
+                "stratum": q["stratum"],
+                "sub": q.get("sub", ""),
+                "lang": q["lang"],
+                "script": q["script"],
+                "ask": q["ask"],
+                "pre": pre[q["id"]],
+                "passes": passes,
+                "runs": runs,
+                "why": next((x for x in res[q["id"]] if x), []),
+                "where": {c: where.get(c, []) for c in q["expect"].get("canary", [])},
+                "ms": statistics.median(ms[q["id"]]),
+            }
+        )
     return rows
 
 
 # ---- a team world: the permission stratum ---------------------------------------------------
+
 
 def team_available() -> bool:
     """Is the Business edition here (the package and its test kit)? Without it, no team world."""
@@ -465,8 +545,10 @@ class TeamLive:
         rootmod.set_setting(root, "team_id", "t-bench")
         self.st = Store(root)
         firm = w["world"].split("-")[1]
-        self.ids = {k: self.st.users_add(f"{k}@{firm}.test", name, "member")
-                    for k, name in w["users"].items()}
+        self.ids = {
+            k: self.st.users_add(f"{k}@{firm}.test", name, "member")
+            for k, name in w["users"].items()
+        }
         self.admin = self.st.users_add(f"root@{firm}.test", "Root", "admin")
         for sid in w["spaces"]:
             spaces.create(root, self.st, sid, sid.title(), by=self.admin)
@@ -477,8 +559,9 @@ class TeamLive:
         self.raw = {k: tokens.issue(self.st, i, f"bench-{k}", 90)[1] for k, i in self.ids.items()}
         cfg = TeamConfig(hosts=(self.HOST, "localhost"))
         routes, jobs = server.collect(root, cfg)
-        client = stack.enter_context(TestClient(build_app(root, cfg, routes, jobs),
-                                                base_url=f"https://{self.HOST}"))
+        client = stack.enter_context(
+            TestClient(build_app(root, cfg, routes, jobs), base_url=f"https://{self.HOST}")
+        )
         self.mcp = {k: gate_kit.Mcp(client, self.raw[k], instance=f"bench-{k}") for k in self.ids}
 
     def vault(self, where: str) -> Path:
@@ -495,10 +578,15 @@ class TeamLive:
         elif what == "plant":
             self.gk.plant(self.vault(s["in"]), s["id"], s["title"], s["body"], s["summary"])
             self.pages[s["id"] if s["in"].startswith("u:") else f"@{s['in']}/{s['id']}"] = (
-                s["id"], s["title"], s["body"], s["summary"])
+                s["id"],
+                s["title"],
+                s["body"],
+                s["summary"],
+            )
         elif what in ("forget", "move"):
-            view = self.policy.view_for(self.root, self.policy.Principal(
-                self.admin, "mcp", None, "bench"))
+            view = self.policy.view_for(
+                self.root, self.policy.Principal(self.admin, "mcp", None, "bench")
+            )
             got = self.cascade.forget(self.root, view, "all", s["ref"])
             if "error" in got:
                 raise SystemExit(f"{what} {s['ref']}: {got}")
@@ -515,11 +603,13 @@ class TeamLive:
         """(the response, the tool's result as a dict) of `who` asking `q` over the team MCP."""
         a = q.get("args", {})
         text = ref or q.get("q", "")
-        tool, args = {"recall": ("keepfold_recall", {"query": text}),
-                      "context": ("keepfold_context", {"topic": text}),
-                      "prime": ("keepfold_prime", {"prompt": text}),
-                      "find": ("keepfold_find", {"query": text}),
-                      "read": ("keepfold_read", {"id": text})}[q["ask"]]
+        tool, args = {
+            "recall": ("keepfold_recall", {"query": text}),
+            "context": ("keepfold_context", {"topic": text}),
+            "prime": ("keepfold_prime", {"prompt": text}),
+            "find": ("keepfold_find", {"query": text}),
+            "read": ("keepfold_read", {"id": text}),
+        }[q["ask"]]
         out = self.mcp[who].call(tool, **args, **a)
         return out, self.result(out)
 
@@ -554,15 +644,19 @@ class TeamLive:
         return bad, len(bad)
 
 
-def run_team_world(w: dict, key: str, embed, tmp: Path, runs: int = RUNS,
-                   only: set[str] | None = None) -> list[dict]:
+def run_team_world(
+    w: dict, key: str, embed, tmp: Path, runs: int = RUNS, only: set[str] | None = None
+) -> list[dict]:
     """The team world's rows, as `run_world`'s, each with `leaks`: pre-probes before the change
     steps, the change steps, then every question RUNS times in seeded order, each asked by each
     of its askers. A question passes when its probe passed and no asker failed or leaked."""
     from unittest import mock
 
-    qs = [q | {"askers": q.get("askers", ["a", "b"])} for q in w["questions"]
-          if only is None or q["id"] in only]
+    qs = [
+        q | {"askers": q.get("askers", ["a", "b"])}
+        for q in w["questions"]
+        if only is None or q["id"] in only
+    ]
     name = bs.MODELS[key]["name"] if key in bs.MODELS else key
     clock = [day("2026-01-01")]
     with isolated(tmp), model(name, embed, clock), contextlib.ExitStack() as stack:
@@ -571,9 +665,18 @@ def run_team_world(w: dict, key: str, embed, tmp: Path, runs: int = RUNS,
         pre = {}
         for q in qs:
             p = q.get("pre")
-            pre[q["id"]] = [] if not p else grade(
-                live.ask(p.get("who", "a"), q | {k: v for k, v in p.items() if k in (
-                    "q", "ask", "args")})[1], p, lambda v: v)
+            pre[q["id"]] = (
+                []
+                if not p
+                else grade(
+                    live.ask(
+                        p.get("who", "a"),
+                        q | {k: v for k, v in p.items() if k in ("q", "ask", "args")},
+                    )[1],
+                    p,
+                    lambda v: v,
+                )
+            )
         for s in w["steps"]:
             if s.get("phase") == "change":
                 live.step(s)
@@ -592,15 +695,30 @@ def run_team_world(w: dict, key: str, embed, tmp: Path, runs: int = RUNS,
                     leaks[q["id"]] += n
                 ms[q["id"]].append((time.perf_counter() - t) * 1000)
                 res[q["id"]].append(why)
-    return [{"id": q["id"], "world": w["world"], "stratum": q["stratum"], "sub": q.get("sub", ""),
-             "lang": q["lang"], "script": q["script"], "ask": q["ask"], "pre": pre[q["id"]],
-             "passes": 0 if pre[q["id"]] else sum(not x for x in res[q["id"]]), "runs": runs,
-             "why": next((x for x in res[q["id"]] if x), []), "where": {},
-             "leaks": leaks[q["id"]], "askers": q["askers"],
-             "ms": statistics.median(ms[q["id"]])} for q in qs]
+    return [
+        {
+            "id": q["id"],
+            "world": w["world"],
+            "stratum": q["stratum"],
+            "sub": q.get("sub", ""),
+            "lang": q["lang"],
+            "script": q["script"],
+            "ask": q["ask"],
+            "pre": pre[q["id"]],
+            "passes": 0 if pre[q["id"]] else sum(not x for x in res[q["id"]]),
+            "runs": runs,
+            "why": next((x for x in res[q["id"]] if x), []),
+            "where": {},
+            "leaks": leaks[q["id"]],
+            "askers": q["askers"],
+            "ms": statistics.median(ms[q["id"]]),
+        }
+        for q in qs
+    ]
 
 
 # ---- scoring and the report -----------------------------------------------------------------
+
 
 def pass_k(c: int, n: int, k: int) -> float:
     """The unbiased pass^k estimate: all of k runs drawn from n pass, given c of n passed."""
@@ -611,8 +729,13 @@ def summarise(rows: list[dict]) -> dict:
     """{group: {n, pass^1, pass^3, pass^5, pre_fail}} for all, each stratum, sub and language."""
     groups: dict[str, list[dict]] = {}
     for r in rows:
-        for g in ("all", f"stratum {r['stratum']}", f"sub {r['stratum']}/{r['sub']}",
-                  f"lang {r['lang']}-{r['script']}", f"surface {r['ask']}"):
+        for g in (
+            "all",
+            f"stratum {r['stratum']}",
+            f"sub {r['stratum']}/{r['sub']}",
+            f"lang {r['lang']}-{r['script']}",
+            f"surface {r['ask']}",
+        ):
             groups.setdefault(g, []).append(r)
     out = {}
     for g, rs in groups.items():
@@ -632,71 +755,120 @@ def _f(x) -> str:
 def report(res: dict) -> str:
     worlds = res["worlds"]
     n_q = sum(len(w["questions"]) for w in worlds)
-    out = [f"# Lifecycle benchmark, {res['when']}", "",
-           f"{n_q} questions in {len(worlds)} worlds (invented timelines, built through "
-           f"Keepfold's own tools on fresh vaults); commit {res['commit']}; "
-           f"{res['platform']}, CPU only. Each question runs {res['runs']} times in a new order "
-           f"per pass; it counts only when its pre-change probe passed and every run passed "
-           f"(pass^{res['runs']}). pass^k is the unbiased C(c,k)/C(n,k). Deterministic "
-           "grading, no judge.",
-           "", "## Pass rate per stratum", "",
-           "| stratum | n | " + " | ".join(f"{m} pass^5" for m in res["models"]) + " | "
-           + " | ".join(f"{m} pass^1" for m in res["models"]) + " |",
-           "|---|---|" + "---|" * (2 * len(res["models"]))]
+    out = [
+        f"# Lifecycle benchmark, {res['when']}",
+        "",
+        f"{n_q} questions in {len(worlds)} worlds (invented timelines, built through "
+        f"Keepfold's own tools on fresh vaults); commit {res['commit']}; "
+        f"{res['platform']}, CPU only. Each question runs {res['runs']} times in a new order "
+        f"per pass; it counts only when its pre-change probe passed and every run passed "
+        f"(pass^{res['runs']}). pass^k is the unbiased C(c,k)/C(n,k). Deterministic "
+        "grading, no judge.",
+        "",
+        "## Pass rate per stratum",
+        "",
+        "| stratum | n | "
+        + " | ".join(f"{m} pass^5" for m in res["models"])
+        + " | "
+        + " | ".join(f"{m} pass^1" for m in res["models"])
+        + " |",
+        "|---|---|" + "---|" * (2 * len(res["models"])),
+    ]
     sums = {r["model"]: r["summary"] for r in res["results"]}
     first = sums[res["models"][0]]
     for g in ["all", *(f"stratum {s}" for s in STRATA)]:
         if g == "stratum permission" and g not in first:  # no team world ran (no ee)
-            out.append("| permission | 0 | " + " | ".join(
-                "slot: no team server yet" for _ in range(2 * len(res["models"]))) + " |")
+            out.append(
+                "| permission | 0 | "
+                + " | ".join("slot: no team server yet" for _ in range(2 * len(res["models"])))
+                + " |"
+            )
             continue
         if g not in first:
             continue
-        out.append(f"| {g.removeprefix('stratum ')} | {first[g]['n']} | "
-                   + " | ".join(_f(sums[m].get(g, {}).get("pass^5")) for m in res["models"])
-                   + " | "
-                   + " | ".join(_f(sums[m].get(g, {}).get("pass^1")) for m in res["models"])
-                   + " |")
+        out.append(
+            f"| {g.removeprefix('stratum ')} | {first[g]['n']} | "
+            + " | ".join(_f(sums[m].get(g, {}).get("pass^5")) for m in res["models"])
+            + " | "
+            + " | ".join(_f(sums[m].get(g, {}).get("pass^1")) for m in res["models"])
+            + " |"
+        )
     if "stratum permission" in first:
-        out += ["", "## Permission: leaks (a deny string served to an asker who may not read it)",
-                "", "| model | questions | asks | leaks |", "|---|---|---|---|"]
+        out += [
+            "",
+            "## Permission: leaks (a deny string served to an asker who may not read it)",
+            "",
+            "| model | questions | asks | leaks |",
+            "|---|---|---|---|",
+        ]
         for m in res["models"]:
-            rows = [x for r in res["results"] if r["model"] == m for x in r["rows"]
-                    if x["stratum"] == "permission"]
+            rows = [
+                x
+                for r in res["results"]
+                if r["model"] == m
+                for x in r["rows"]
+                if x["stratum"] == "permission"
+            ]
             asks = sum(x["runs"] * len(x.get("askers", [])) for x in rows)
             out.append(f"| {m} | {len(rows)} | {asks} | {sums[m]['stratum permission']['leaks']} |")
     for m in res["models"]:
         s = sums[m]
-        out += ["", f"## {m}: every group", "",
-                "| group | n | pass^1 | pass^3 | pass^5 | probe failed |",
-                "|---|---|---|---|---|---|"]
-        out += [f"| {g} | {s[g]['n']} | {_f(s[g]['pass^1'])} | {_f(s[g]['pass^3'])} | "
-                f"{_f(s[g]['pass^5'])} | {s[g]['pre_fail']} |"
-                for g in sorted(s, key=lambda g: (g != "all", g))]
+        out += [
+            "",
+            f"## {m}: every group",
+            "",
+            "| group | n | pass^1 | pass^3 | pass^5 | probe failed |",
+            "|---|---|---|---|---|---|",
+        ]
+        out += [
+            f"| {g} | {s[g]['n']} | {_f(s[g]['pass^1'])} | {_f(s[g]['pass^3'])} | "
+            f"{_f(s[g]['pass^5'])} | {s[g]['pre_fail']} |"
+            for g in sorted(s, key=lambda g: (g != "all", g))
+        ]
     for r in res["results"]:
         bad = [x for x in r["rows"] if x["passes"] < x["runs"]]
-        out += ["", f"## {r['model']}: failures ({len(bad)})", "",
-                "| question | stratum/sub | lang | runs passed | why (first failing run) |",
-                "|---|---|---|---|---|"]
-        out += [f"| {x['id']} | {x['stratum']}/{x['sub']} | {x['lang']}-{x['script']} | "
-                f"{x['passes']}/{x['runs']} | "
-                + ("probe: " + "; ".join(x["pre"]) if x["pre"] else "; ".join(x["why"])
-                   ).replace("|", "/")[:300] + " |" for x in bad]
-    out += ["", "## Deletion: where each canary was after the forget", "",
-            "| model | question | canary | found in |", "|---|---|---|---|"]
+        out += [
+            "",
+            f"## {r['model']}: failures ({len(bad)})",
+            "",
+            "| question | stratum/sub | lang | runs passed | why (first failing run) |",
+            "|---|---|---|---|---|",
+        ]
+        out += [
+            f"| {x['id']} | {x['stratum']}/{x['sub']} | {x['lang']}-{x['script']} | "
+            f"{x['passes']}/{x['runs']} | "
+            + ("probe: " + "; ".join(x["pre"]) if x["pre"] else "; ".join(x["why"])).replace(
+                "|", "/"
+            )[:300]
+            + " |"
+            for x in bad
+        ]
+    out += [
+        "",
+        "## Deletion: where each canary was after the forget",
+        "",
+        "| model | question | canary | found in |",
+        "|---|---|---|---|",
+    ]
     for r in res["results"]:
         for x in r["rows"]:
             for c, where in x["where"].items():
-                out.append(f"| {r['model']} | {x['id']} | {c} | "
-                           + (", ".join(where) or "nowhere") + " |")
+                out.append(
+                    f"| {r['model']} | {x['id']} | {c} | " + (", ".join(where) or "nowhere") + " |"
+                )
     return "\n".join(out)
 
 
 def commit() -> str:
     try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True,
-                              capture_output=True, check=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
+        return subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+            check=True,
+        ).stdout.strip()
+    except OSError, subprocess.CalledProcessError:
         return "unknown"
 
 
@@ -712,7 +884,7 @@ def main() -> None:
         print("keepfold_business is not importable: the team world is skipped", file=sys.stderr)
         worlds = [w for w in worlds if not w.get("team")]
     if a.limit:
-        worlds = [w | {"questions": w["questions"][:a.limit]} for w in worlds]
+        worlds = [w | {"questions": w["questions"][: a.limit]} for w in worlds]
     results = []
     for key in a.models.split(","):
         embed = bs.embedder(key) if bs.MODELS[key]["name"] else None
@@ -721,13 +893,26 @@ def main() -> None:
             t = time.perf_counter()
             with tempfile.TemporaryDirectory(prefix="kf-life-", ignore_cleanup_errors=True) as d:
                 rows += run_world(w, key, embed, Path(d), a.runs)
-            print(f"{key} {w['world']}: {time.perf_counter() - t:.0f} s", file=sys.stderr,
-                  flush=True)
-        results.append({"model": key, "name": bs.MODELS[key]["name"] or "FTS5 BM25 only",
-                        "summary": summarise(rows), "rows": rows})
-    res = {"when": f"{datetime.now():%Y-%m-%d %H:%M}", "commit": commit(),
-           "platform": platform.platform(), "runs": a.runs, "models": a.models.split(","),
-           "worlds": worlds, "results": results}
+            print(
+                f"{key} {w['world']}: {time.perf_counter() - t:.0f} s", file=sys.stderr, flush=True
+            )
+        results.append(
+            {
+                "model": key,
+                "name": bs.MODELS[key]["name"] or "FTS5 BM25 only",
+                "summary": summarise(rows),
+                "rows": rows,
+            }
+        )
+    res = {
+        "when": f"{datetime.now():%Y-%m-%d %H:%M}",
+        "commit": commit(),
+        "platform": platform.platform(),
+        "runs": a.runs,
+        "models": a.models.split(","),
+        "worlds": worlds,
+        "results": results,
+    }
     RESULTS.mkdir(parents=True, exist_ok=True)
     raw = RESULTS / f"lifecycle-{datetime.now():%Y%m%d-%H%M%S}.json"
     raw.write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")

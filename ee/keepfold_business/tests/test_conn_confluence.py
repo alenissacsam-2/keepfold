@@ -44,14 +44,17 @@ from keepfold.vault import VaultError
 FIX = Path(__file__).parent / "fixtures" / "confluence"
 CID, CLOUD, ORG = "cf", "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "org-0001"
 CLIENT, SECRET_V, ORG_KEY = "client-abc123", "s3cr3t-value-xyz-987", "org-key-ABCDEF-55"
-BLOB = json.dumps({"client_id": CLIENT, "client_secret": SECRET_V,
-                   "org_api_key": ORG_KEY}).encode()
+BLOB = json.dumps({"client_id": CLIENT, "client_secret": SECRET_V, "org_api_key": ORG_KEY}).encode()
 CFG = {"cloud_id": CLOUD, "org_id": ORG, "site": "acme.atlassian.net"}
 BASE = "https://acme.atlassian.net/wiki"
 LEAK = "leaky-upstream-text-123"
 T0 = "2026-12-08T12:00:00Z"
-ALICE, BOB, CAROL, DAVE = ("712020:alice0001", "712020:bob00002", "5b10ac8d82e05b22cc7d4ef5",
-                           "712020:dave0004")
+ALICE, BOB, CAROL, DAVE = (
+    "712020:alice0001",
+    "712020:bob00002",
+    "5b10ac8d82e05b22cc7d4ef5",
+    "712020:dave0004",
+)
 GENG, GOPS = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
 
 
@@ -64,8 +67,18 @@ def g(gid: str) -> str:
 
 
 U = {"alice": u(ALICE), "bob": u(BOB), "carol": u(CAROL), "dave": u(DAVE)}
-WORDS = ("handbook", "runbook", "salary", "payroll", "operations", "teamonly", "folderdoc",
-         "editlocked", "grouprestricted", "embedded")
+WORDS = (
+    "handbook",
+    "runbook",
+    "salary",
+    "payroll",
+    "operations",
+    "teamonly",
+    "folderdoc",
+    "editlocked",
+    "grouprestricted",
+    "embedded",
+)
 P = {n: f"page:{n}" for n in range(101, 114)}
 OPEN_READERS = {u(DAVE), g(GENG)}  # ENG's space readers, groups as groups
 
@@ -95,8 +108,18 @@ class FakeConf:
     def paths(self, part: str = "") -> list[str]:
         return [p for _, _, p, *_ in self.calls if part in p]
 
-    def __call__(self, url, *, hosts, method="GET", headers=None, body=None, max_bytes=0,
-                 zero_egress=True, private=None):
+    def __call__(
+        self,
+        url,
+        *,
+        hosts,
+        method="GET",
+        headers=None,
+        body=None,
+        max_bytes=0,
+        zero_egress=True,
+        private=None,
+    ):
         u_ = urlsplit(url)
         assert u_.scheme == "https" and u_.hostname in hosts, url
         assert method in ("GET", "POST")
@@ -105,8 +128,11 @@ class FakeConf:
         self.calls.append((method, u_.hostname, path, q, hdr))
         for part, st in self.status.items():
             if part in path:
-                return st, ({"retry-after": "120"} if st == 429 else {}), (
-                    f'{{"message": "upstream said {LEAK} {SECRET_V}"}}'.encode())
+                return (
+                    st,
+                    ({"retry-after": "120"} if st == 429 else {}),
+                    (f'{{"message": "upstream said {LEAK} {SECRET_V}"}}'.encode()),
+                )
         if u_.hostname == "auth.atlassian.com":
             self.token_n += 1
             tok = f"cf-token-{self.token_n}-0123456789abcdef"
@@ -121,7 +147,7 @@ class FakeConf:
             return 401, {}, b"{}"
         root = f"/ex/confluence/{CLOUD}"
         assert path.startswith(root), path
-        return self.route(path[len(root):], q)
+        return self.route(path[len(root) :], q)
 
     @staticmethod
     def ok(d):
@@ -133,15 +159,24 @@ class FakeConf:
         links = {"base": BASE}
         if off + n < len(rows):
             links["next"] = f"{path}?cursor=c{off + n}&limit={n}"
-        return self.ok({"results": rows[off:off + n], "_links": links})
+        return self.ok({"results": rows[off : off + n], "_links": links})
 
     def page_json(self, p, q):
         key = next(s["key"] for i, s in self.spaces.items() if i == p["spaceId"])
-        d = {"id": p["id"], "status": p["status"], "title": p["title"], "spaceId": p["spaceId"],
-             "parentId": p["parentId"], "parentType": p["parentType"], "authorId": ALICE,
-             "version": {"createdAt": p["modified"], "number": 1},
-             "_links": {"base": BASE, "webui": f"/spaces/{key}/pages/{p['id']}/"
-                        + p["title"].replace(" ", "+")}}
+        d = {
+            "id": p["id"],
+            "status": p["status"],
+            "title": p["title"],
+            "spaceId": p["spaceId"],
+            "parentId": p["parentId"],
+            "parentType": p["parentType"],
+            "authorId": ALICE,
+            "version": {"createdAt": p["modified"], "number": 1},
+            "_links": {
+                "base": BASE,
+                "webui": f"/spaces/{key}/pages/{p['id']}/" + p["title"].replace(" ", "+"),
+            },
+        }
         if q.get("body-format") == "storage":
             d["body"] = {"storage": {"representation": "storage", "value": p["body"]}}
         return d
@@ -153,9 +188,15 @@ class FakeConf:
     def route(self, p, q):
         no = (404, {}, b"{}")
         if p == "/wiki/api/v2/pages":
-            rows = sorted((x for x in self.pages.values() if x["status"] == q.get(
-                "status", "current") and not x.get("hidden")),
-                key=lambda x: (x["modified"], int(x["id"])), reverse=True)
+            rows = sorted(
+                (
+                    x
+                    for x in self.pages.values()
+                    if x["status"] == q.get("status", "current") and not x.get("hidden")
+                ),
+                key=lambda x: (x["modified"], int(x["id"])),
+                reverse=True,
+            )
             return self.v2([self.page_json(x, q) for x in rows], q, p)
         if m := re.fullmatch(r"/wiki/api/v2/pages/(\d+)", p):
             pg = self.visible_page(m[1])
@@ -184,14 +225,16 @@ class FakeConf:
         if m := re.fullmatch(r"/wiki/rest/api/group/([^/]+)/membersByGroupId", p):
             if m[1] not in self.groups:
                 return no
-            rows = [{"accountId": a, "accountType": "atlassian", "active": True}
-                    for a in self.groups[m[1]]["members"]]
+            rows = [
+                {"accountId": a, "accountType": "atlassian", "active": True}
+                for a in self.groups[m[1]]["members"]
+            ]
             return self.v1(rows, q)
         raise AssertionError(f"the fake has no {p}")
 
     def v1(self, rows, q):
         start, n = int(q.get("start", 0)), min(int(q.get("limit", 50)), self.v1_cap)
-        chunk = rows[start:start + n]
+        chunk = rows[start : start + n]
         return self.ok({"results": chunk, "start": start, "limit": n, "size": len(chunk)})
 
     def chain(self, pid):
@@ -210,19 +253,38 @@ class FakeConf:
         start, n = int(q.get("start", 0)), min(int(q.get("limit", 100)), self.v1_cap)
 
         def part(rows, f):
-            ch = rows[start:start + n]
+            ch = rows[start : start + n]
             return {"results": [f(x) for x in ch], "start": start, "limit": n, "size": len(ch)}
-        return self.ok({"operation": "read", "restrictions": {
-            "user": part(node["users"], lambda a: {"accountId": a, "accountType": "atlassian",
-                                                    "type": "known"}),
-            "group": part(node["groups"], lambda x: {
-                "type": "group", "id": x, "name": self.groups.get(x, {}).get("name", "")})},
-            "_links": {}})
+
+        return self.ok(
+            {
+                "operation": "read",
+                "restrictions": {
+                    "user": part(
+                        node["users"],
+                        lambda a: {"accountId": a, "accountType": "atlassian", "type": "known"},
+                    ),
+                    "group": part(
+                        node["groups"],
+                        lambda x: {
+                            "type": "group",
+                            "id": x,
+                            "name": self.groups.get(x, {}).get("name", ""),
+                        },
+                    ),
+                },
+                "_links": {},
+            }
+        )
 
 
 def http_for(fake: FakeConf, clock=None) -> conn_sync._Http:
-    run = SimpleNamespace(clock=clock or conn_kit.Clock(T0), check=lambda: None, requests=0,
-                          s=SimpleNamespace(max_requests=600))
+    run = SimpleNamespace(
+        clock=clock or conn_kit.Clock(T0),
+        check=lambda: None,
+        requests=0,
+        s=SimpleNamespace(max_requests=600),
+    )
     return conn_sync._Http(run, ("api.atlassian.com", "auth.atlassian.com"), fake, True, None)
 
 
@@ -249,9 +311,11 @@ def _clean(monkeypatch):
 
     def sleep(*a):  # a connector or the job never sleeps
         import sys
+
         if sys._getframe(1).f_globals["__name__"].startswith("keepfold_business.conn"):
             raise AssertionError("sleep")
         real(*a)
+
     monkeypatch.setattr(time, "sleep", sleep)
     creds = conn_kit.use_fake_creds()
     yield creds
@@ -292,22 +356,39 @@ def round_(c, http, cursor=None, calls=40):
 
 # ---- config --------------------------------------------------------------------------------------
 
+
 def test_config_defaults_and_cleaning():
     got = conn.check_config("confluence", {**CFG, "site": "Acme.Atlassian.net", "in_prime": True})
-    assert got == {"cloud_id": CLOUD, "org_id": ORG, "site": "acme.atlassian.net",
-                   "max_pages": 5000, "reconcile_every_minutes": 60, "in_prime": True}
-    assert conn.check_config("confluence", {"cloud_id": CLOUD, "max_pages": 50_000,
-                                            "reconcile_every_minutes": 120}) == {
-        "cloud_id": CLOUD, "max_pages": 50_000, "reconcile_every_minutes": 120}
+    assert got == {
+        "cloud_id": CLOUD,
+        "org_id": ORG,
+        "site": "acme.atlassian.net",
+        "max_pages": 5000,
+        "reconcile_every_minutes": 60,
+        "in_prime": True,
+    }
+    assert conn.check_config(
+        "confluence", {"cloud_id": CLOUD, "max_pages": 50_000, "reconcile_every_minutes": 120}
+    ) == {"cloud_id": CLOUD, "max_pages": 50_000, "reconcile_every_minutes": 120}
 
 
-@pytest.mark.parametrize("bad", [
-    {}, {"cloud_id": "nope"}, {"cloud_id": CLOUD, "typo": 1}, {"cloud_id": CLOUD, "max_pages": 0},
-    {"cloud_id": CLOUD, "max_pages": 50_001}, {"cloud_id": CLOUD, "max_pages": True},
-    {"cloud_id": CLOUD, "max_pages": "5"}, {"cloud_id": CLOUD, "org_id": ""},
-    {"cloud_id": CLOUD, "site": "evil.example"}, {"cloud_id": CLOUD, "site": "a.atlassian.net/x"},
-    {"cloud_id": CLOUD, "reconcile_every_minutes": 30},
-    {"cloud_id": CLOUD, "acl_every_minutes": 60}])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {},
+        {"cloud_id": "nope"},
+        {"cloud_id": CLOUD, "typo": 1},
+        {"cloud_id": CLOUD, "max_pages": 0},
+        {"cloud_id": CLOUD, "max_pages": 50_001},
+        {"cloud_id": CLOUD, "max_pages": True},
+        {"cloud_id": CLOUD, "max_pages": "5"},
+        {"cloud_id": CLOUD, "org_id": ""},
+        {"cloud_id": CLOUD, "site": "evil.example"},
+        {"cloud_id": CLOUD, "site": "a.atlassian.net/x"},
+        {"cloud_id": CLOUD, "reconcile_every_minutes": 30},
+        {"cloud_id": CLOUD, "acl_every_minutes": 60},
+    ],
+)
 def test_config_refuses_typos_zero_and_out_of_range(bad):
     with pytest.raises(ValueError):
         conn.check_config("confluence", bad)
@@ -323,6 +404,7 @@ def test_the_kind_is_registered_hourly_and_names_the_atlassian_hosts(cf):
 
 
 # ---- scopes and keys -----------------------------------------------------------------------------
+
 
 def test_scopes_are_the_current_pages_the_account_can_see_and_never_public(cf):
     c, fake, h, _ = cf
@@ -348,6 +430,7 @@ def test_a_listing_that_fails_midway_raises_and_returns_no_part(cf):
         if len(n) == 2:
             return 500, {}, b"{}"
         return real(rows, q, path)
+
     fake.v2 = flaky
     with pytest.raises(Transient):
         c.scopes(h)
@@ -364,6 +447,7 @@ def test_keys_is_the_page_itself_while_it_is_current(cf):
 
 
 # ---- the ACL: computed ---------------------------------------------------------------------------
+
 
 @pytest.mark.parametrize("n", [101, 102, 108])
 def test_an_unrestricted_page_is_read_by_the_space_readers_users_and_groups(cf, n):
@@ -455,8 +539,11 @@ def test_the_space_the_ancestors_and_the_groups_are_cached_five_minutes(fake, cl
     c, h = started(fake, clock)
     acl_of(c, h, 109)
     acl_of(c, h, 104)
-    n = (len(fake.paths("/permissions")), len(fake.paths("/membersByGroupId")),
-         len(fake.paths("/pages/103/restriction-state")))
+    n = (
+        len(fake.paths("/permissions")),
+        len(fake.paths("/membersByGroupId")),
+        len(fake.paths("/pages/103/restriction-state")),
+    )
     # the permissions pages of ENG; the two members pages of eng; 103 asked once, as 104's ancestor
     assert n == (2, 2, 1)
     clock.advance(minutes=4)
@@ -475,8 +562,9 @@ def test_the_space_the_ancestors_and_the_groups_are_cached_five_minutes(fake, cl
 def test_the_closure_the_framework_asked_for_fills_the_group_cache(fake, clock):
     c, h = started(fake, clock)
     pairs = c.members(h)
-    assert sorted(pairs) == sorted([(GENG, account_ext(ALICE)), (GENG, account_ext(BOB)),
-                                    (GOPS, account_ext(CAROL))])
+    assert sorted(pairs) == sorted(
+        [(GENG, account_ext(ALICE)), (GENG, account_ext(BOB)), (GOPS, account_ext(CAROL))]
+    )
     n = len(fake.paths("/membersByGroupId"))
     assert acl_of(c, h, 109).readers == {U["alice"], U["bob"]}
     assert len(fake.paths("/membersByGroupId")) == n  # no second listing of the group
@@ -486,13 +574,19 @@ def test_lists_longer_than_one_page_are_read_whole(cf):
     c, fake, h, _ = cf
     sp = fake.spaces["1001"]
     for i in range(7):  # more permission rows than a page, read grants for users
-        sp["permissions"].append({"id": f"x{i}", "principal": {"type": "user", "id": f"7:u{i}"},
-                                  "operation": {"key": "read", "targetType": "space"}})
+        sp["permissions"].append(
+            {
+                "id": f"x{i}",
+                "principal": {"type": "user", "id": f"7:u{i}"},
+                "operation": {"key": "read", "targetType": "space"},
+            }
+        )
     fake.pages["103"]["users"] = [ALICE] + [f"7:u{i}" for i in range(5)]  # five restricted users
     got = acl_of(c, h, 103).readers
     assert got == {U["alice"], *(u(f"7:u{i}") for i in range(5))}
     assert {x for x in fake.paths("/restriction/byOperation/read")} == {
-        f"/ex/confluence/{CLOUD}/wiki/rest/api/content/103/restriction/byOperation/read"}
+        f"/ex/confluence/{CLOUD}/wiki/rest/api/content/103/restriction/byOperation/read"
+    }
     # 6 users, two to a page: v1 gives no total, so a full last page costs one empty page more
     assert len(fake.paths("/content/103/restriction")) == 4
 
@@ -512,6 +606,7 @@ def test_an_ancestor_chain_that_may_be_cut_or_has_a_bad_row_fails_the_scope(cf):
 
 # ---- the space readers: the two modes ------------------------------------------------------------
 
+
 def test_roles_mode_reads_role_assignments_for_roles_that_hold_read_space(cf):
     c, fake, h, _ = cf
     fake.mode = "ROLES"
@@ -528,11 +623,17 @@ def test_an_access_class_grants_nobody_and_the_spaces_other_grants_still_apply(c
     fake.mode = "ROLES"
     fake.spaces["1001"]["role_assignments"] = [
         {"principal": {"principalType": p, "principalId": i}, "roleId": "role-viewer"}
-        for p, i in (("ACCESS_CLASS", "anonymous-users"), ("ACCESS_CLASS", "authenticated-users"),
-                     ("ACCESS_CLASS", "all-licensed-users"), ("WEIRD", "x"))]
+        for p, i in (
+            ("ACCESS_CLASS", "anonymous-users"),
+            ("ACCESS_CLASS", "authenticated-users"),
+            ("ACCESS_CLASS", "all-licensed-users"),
+            ("WEIRD", "x"),
+        )
+    ]
     assert acl_of(c, h, 101).readers == frozenset()  # the space opened to everyone: still nobody
     fake.spaces["1001"]["role_assignments"].append(
-        {"principal": {"principalType": "USER", "principalId": DAVE}, "roleId": "role-viewer"})
+        {"principal": {"principalType": "USER", "principalId": DAVE}, "roleId": "role-viewer"}
+    )
     conn_confluence._CACHE.clear()
     assert acl_of(c, h, 101).readers == {u(DAVE)}
 
@@ -565,13 +666,16 @@ def test_a_site_with_no_role_mode_answer_uses_permissions_and_a_refusal_fails_th
 
 # ---- text ----------------------------------------------------------------------------------------
 
+
 def test_storage_text_drops_macros_markup_and_scripts():
-    xhtml = ("<h1>Title</h1><p>One &amp; two &lt;3 <b>bold</b></p><ul><li>a</li><li>b</li></ul>"
-             "<ac:structured-macro ac:name='x'><ac:parameter>p</ac:parameter>"
-             "<ac:rich-text-body><p>inside <ac:structured-macro ac:name='y'/>"
-             "deep</p></ac:rich-text-body></ac:structured-macro><p>after</p>"
-             "<script>alert(1)</script><ac:link><ri:page ri:content-title='T'/></ac:link>"
-             "<![CDATA[ not text ]]>")
+    xhtml = (
+        "<h1>Title</h1><p>One &amp; two &lt;3 <b>bold</b></p><ul><li>a</li><li>b</li></ul>"
+        "<ac:structured-macro ac:name='x'><ac:parameter>p</ac:parameter>"
+        "<ac:rich-text-body><p>inside <ac:structured-macro ac:name='y'/>"
+        "deep</p></ac:rich-text-body></ac:structured-macro><p>after</p>"
+        "<script>alert(1)</script><ac:link><ri:page ri:content-title='T'/></ac:link>"
+        "<![CDATA[ not text ]]>"
+    )
     got = storage_text(xhtml)
     assert "Title" in got and "One & two <3 bold" in got and "after" in got
     for gone in ("inside", "deep", "alert", "ac:", "<p>", "not text"):
@@ -582,8 +686,13 @@ def test_storage_text_drops_macros_markup_and_scripts():
 def test_text_is_the_page_with_its_title_url_and_time_and_macros_dropped(cf):
     c, fake, h, _ = cf
     it = c.text(h, P[101])
-    assert (it.key, it.scope, it.kind, it.title, it.origin) == (P[101], P[101], "page", "Handbook",
-                                                                "member")
+    assert (it.key, it.scope, it.kind, it.title, it.origin) == (
+        P[101],
+        P[101],
+        "page",
+        "Handbook",
+        "member",
+    )
     assert "Welcome to the handbook & the rules." in it.body and "macrosecret" not in it.body
     assert it.url == f"{BASE}/spaces/ENG/pages/101/Handbook" and it.author == ""
     assert it.updated == "2026-12-01T09:00:00.000Z"
@@ -594,8 +703,12 @@ def test_the_link_comes_from_the_site_or_a_plain_atlassian_base_and_nowhere_else
     h = http_for(fake, clock)
     h.auth = c.auth(BLOB, h)
     assert c.text(h, P[101]).url == f"{BASE}/spaces/ENG/pages/101/Handbook"
-    for base in ("http://acme.atlassian.net/wiki", "https://evil.example/wiki",
-                 "https://acme.atlassian.net.evil.example/wiki", "https://acme.atlassian.net/x"):
+    for base in (
+        "http://acme.atlassian.net/wiki",
+        "https://evil.example/wiki",
+        "https://acme.atlassian.net.evil.example/wiki",
+        "https://acme.atlassian.net/x",
+    ):
         assert c._link_url({"webui": "/spaces/ENG", "base": base}) == ""
     assert c._link_url({"webui": "//evil.example/x", "base": BASE}) == ""
     assert c._link_url({"webui": "/a b", "base": BASE}) == ""
@@ -623,12 +736,14 @@ def test_text_of_a_trashed_page_is_none_and_of_a_missing_one_is_gone_for_the_fra
 
 # ---- changes -------------------------------------------------------------------------------------
 
+
 def test_the_first_round_lists_current_pages_newest_first_with_their_text_in_hand(cf):
     c, fake, h, _ = cf
     got, cursor, n = round_(c, h)
     live = [x for x in got if not x.deleted]
     assert [x.key for x in live] == [
-        P[n] for n in (111, 109, 108, 107, 106, 105, 104, 103, 102, 101)]
+        P[n] for n in (111, 109, 108, 107, 106, 105, 104, 103, 102, 101)
+    ]
     assert all(x.scope == x.key and x.updated for x in live)
     assert {x.key for x in got if x.deleted} == {P[112], P[113]}  # trashed and archived: deletions
     assert not fake.paths("/wiki/api/v2/pages/10")  # the text came with the list: no second call
@@ -699,11 +814,15 @@ def test_a_next_link_is_only_a_token_never_a_url_to_follow(cf):
         if "next" in d["_links"]:
             d["_links"]["next"] = "https://evil.example" + d["_links"]["next"]
         return st, hd, json.dumps(d).encode()
+
     fake.v2 = evil
     c.scopes(h)
     assert all(host in ("api.atlassian.com", "auth.atlassian.com") for _, host, *_ in fake.calls)
-    fake.v2 = lambda rows, q, path: (200, {}, json.dumps(
-        {"results": rows[:1], "_links": {"next": "/x?nocursor=1"}}).encode())
+    fake.v2 = lambda rows, q, path: (
+        200,
+        {},
+        json.dumps({"results": rows[:1], "_links": {"next": "/x?nocursor=1"}}).encode(),
+    )
     with pytest.raises(SyncError) as e:
         Confluence(cfg()).scopes(h)
     assert e.value.reason == "bad_link"
@@ -711,16 +830,20 @@ def test_a_next_link_is_only_a_token_never_a_url_to_follow(cf):
 
 def test_identities_are_the_active_managed_accounts_and_none_without_the_org_key(fake, clock):
     c, h = started(fake, clock)
-    assert sorted(c.identities(h)) == sorted([
-        (account_ext(ALICE), "email", "alice@acme.example"),
-        (account_ext(BOB), "email", "bob@acme.example"),
-        (account_ext(CAROL), "email", "carol@acme.example")])
+    assert sorted(c.identities(h)) == sorted(
+        [
+            (account_ext(ALICE), "email", "alice@acme.example"),
+            (account_ext(BOB), "email", "bob@acme.example"),
+            (account_ext(CAROL), "email", "carol@acme.example"),
+        ]
+    )
     c2, h2 = Confluence(cfg()), http_for(fake, clock)
     h2.auth = c2.auth(json.dumps({"client_id": CLIENT, "client_secret": SECRET_V}).encode(), h2)
     assert c2.identities(h2) == []
 
 
 # ---- end to end through the sync job -------------------------------------------------------------
+
 
 class World:
     """`conn_sync.sync_all` with the fake Confluence as `fetch`, a fake clock, a fake credential."""
@@ -729,13 +852,15 @@ class World:
         self.root, self.clock = root, conn_kit.Clock(T0)
         self.fake = fake or FakeConf()
         self.team = store or Store(root)
-        self.team.connectors_add(CID, "confluence", conn.check_config(
-            "confluence", {**CFG, **(cfg_ or {})}), ["*"], "t")
+        self.team.connectors_add(
+            CID, "confluence", conn.check_config("confluence", {**CFG, **(cfg_ or {})}), ["*"], "t"
+        )
         credstore.put(conn.cred_name(CID), BLOB)
 
     def sync(self):
-        return conn_sync.sync_all(self.root, clock=self.clock, rng=lambda: 1.0,
-                                  fetch=self.fake).get(CID)
+        return conn_sync.sync_all(
+            self.root, clock=self.clock, rng=lambda: 1.0, fetch=self.fake
+        ).get(CID)
 
     def reader(self):
         return ConnStore.reader(self.root, CID, "confluence", self.clock)
@@ -744,17 +869,25 @@ class World:
         s = self.reader()
         try:
             mine = {U[who]} if who in U else set()
-            return {s.key_of(h["iid"]) for w in WORDS
-                    for h in s.search(mine, w, stale_after=timedelta(hours=1), limit=200)}
+            return {
+                s.key_of(h["iid"])
+                for w in WORDS
+                for h in s.search(mine, w, stale_after=timedelta(hours=1), limit=200)
+            }
         finally:
             s.close()
 
     def readers_of(self, key):
         s = self.reader()
         try:
-            return {r[0] for r in s._q(
-                "SELECT r.principal FROM readers r JOIN scopes s ON s.acl = r.acl "
-                "WHERE s.ext = ?", (key,))}
+            return {
+                r[0]
+                for r in s._q(
+                    "SELECT r.principal FROM readers r JOIN scopes s ON s.acl = r.acl "
+                    "WHERE s.ext = ?",
+                    (key,),
+                )
+            }
         finally:
             s.close()
 
@@ -806,7 +939,8 @@ def test_the_readers_of_every_page_are_the_acls_of_the_unit_tests_and_never_publ
 
 
 def test_t32_a_restriction_added_upstream_without_a_modified_change_hides_the_page_in_one_pass(
-        world):
+    world,
+):
     world.sync()
     assert P[102] in world.visible("bob") and P[102] in world.visible("dave")
     world.fake.pages["102"].update(state="VIEW_RESTRICTED", users=[ALICE])  # `modified` unchanged
@@ -874,8 +1008,9 @@ def test_a_purged_page_is_removed_by_the_scopes_pass_and_by_the_reconcile_alone(
     # the reconcile on its own: the scope is still known, the listing no longer has the page
     del world.fake.pages["102"]
     st = ConnStore.writer(world.root, CID, "confluence", world.clock)
-    run = conn_sync._Run(world.root, CID, st, conn.settings({}), world.clock, lambda: 0.0, 20.0,
-                         set())
+    run = conn_sync._Run(
+        world.root, CID, st, conn.settings({}), world.clock, lambda: 0.0, 20.0, set()
+    )
     c = Confluence(cfg())
     run.http = conn_sync._Http(run, c.hosts(), world.fake, True, None)
     run.http.auth = c.auth(BLOB, run.http)
@@ -889,8 +1024,9 @@ def test_a_purged_page_is_removed_by_the_scopes_pass_and_by_the_reconcile_alone(
 def test_a_reconcile_that_cannot_finish_deletes_nothing(world):
     world.sync()
     st = ConnStore.writer(world.root, CID, "confluence", world.clock)
-    run = conn_sync._Run(world.root, CID, st, conn.settings({}), world.clock, lambda: 0.0, 20.0,
-                         set())
+    run = conn_sync._Run(
+        world.root, CID, st, conn.settings({}), world.clock, lambda: 0.0, 20.0, set()
+    )
     c = Confluence(cfg())
     run.http = conn_sync._Http(run, c.hosts(), world.fake, True, None)
     run.http.auth = c.auth(BLOB, run.http)
@@ -973,8 +1109,11 @@ def test_t23_a_public_link_and_an_open_space_grant_nobody_and_no_link_is_ever_as
     f.pages["101"]["public_link"] = True  # a public link has no API: the mirror never knows
     f.mode = "ROLES"
     f.spaces["1001"]["role_assignments"] = [
-        {"principal": {"principalType": "ACCESS_CLASS", "principalId": "anonymous-users"},
-         "roleId": "role-viewer"}]
+        {
+            "principal": {"principalType": "ACCESS_CLASS", "principalId": "anonymous-users"},
+            "roleId": "role-viewer",
+        }
+    ]
     world.sync()
     assert world.readers_of(P[101]) == set() and world.visible("nobody") == set()
     assert all(world.visible(w) == set() for w in ("alice", "bob", "dave", "zed"))
@@ -999,16 +1138,23 @@ def test_no_secret_and_no_upstream_text_reaches_a_file_a_log_or_the_audit_chain(
     world.fake.status.clear()
     world.clock.advance(minutes=11)
     world.sync()  # the next turn buys a new token
-    blobs = b"".join(p.read_bytes() for p in Path(world.root).rglob("*")
-                     if p.is_file() and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
-                     and "-wal" not in p.name and "-shm" not in p.name)
+    blobs = b"".join(
+        p.read_bytes()
+        for p in Path(world.root).rglob("*")
+        if p.is_file()
+        and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
+        and "-wal" not in p.name
+        and "-shm" not in p.name
+    )
     logs = caplog.text + repr(r) + repr(r2)
     for secret in (SECRET_V, ORG_KEY, LEAK, "cf-token-"):
         assert secret.encode() not in blobs and secret not in logs
     assert len(world.fake.valid) >= 2  # a refused token was dropped: another one was bought
-    assert all(h.get("authorization", "").startswith("Bearer cf-token-")
-               for _, host, p, _, h in world.fake.calls
-               if host == "api.atlassian.com" and not p.startswith("/admin/"))
+    assert all(
+        h.get("authorization", "").startswith("Bearer cf-token-")
+        for _, host, p, _, h in world.fake.calls
+        if host == "api.atlassian.com" and not p.startswith("/admin/")
+    )
 
 
 @pytest.mark.parametrize("status", [400, 401, 403, 404, 429, 500, 503])
@@ -1024,12 +1170,21 @@ def test_an_error_names_a_reason_never_the_body_a_secret_a_token_or_a_url(fake, 
         Confluence(cfg()).auth(BLOB, http_for(fake, clock))
     for err in (e.value, e2.value):
         text = f"{err!s} {err!r} {getattr(err, 'reason', '')}"
-        for bad in (LEAK, SECRET_V, ORG_KEY, CLIENT, "cf-token", "https://", "atlassian.com",
-                    CLOUD):
+        for bad in (
+            LEAK,
+            SECRET_V,
+            ORG_KEY,
+            CLIENT,
+            "cf-token",
+            "https://",
+            "atlassian.com",
+            CLOUD,
+        ):
             assert bad not in text
 
 
 # ---- the member surfaces: find and read, as paired askers ----------------------------------------
+
 
 @pytest.fixture
 def gate(team_root, team_cfg, https_app, monkeypatch):
@@ -1085,8 +1240,11 @@ def test_a_page_in_a_restricted_folder_is_bobs_and_not_alices(gate):
     assert titles(w, "b", "folderdoc") == {"Folderdoc"}
     assert titles(w, "a", "folderdoc") == set() == titles(w, "admin", "folderdoc")
     # the group page: both engineers, not the Keepfold admin; a Team-restricted page: nobody
-    assert titles(w, "a", "grouprestricted") == {"Grouprestricted"} == titles(
-        w, "b", "grouprestricted")
+    assert (
+        titles(w, "a", "grouprestricted")
+        == {"Grouprestricted"}
+        == titles(w, "b", "grouprestricted")
+    )
     assert titles(w, "admin", "grouprestricted") == set()
     for who in ("a", "b", "admin"):
         assert titles(w, who, "teamonly") == set() == titles(w, who, "embedded")

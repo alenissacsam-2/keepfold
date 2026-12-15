@@ -79,7 +79,6 @@ def web_world(world):
     return sign_in_both(world)
 
 
-
 def payload(out) -> dict:
     """The JSON-RPC message in a response, plain JSON or one SSE `data:` line."""
     text = out.body.split("\n", 1)[1]
@@ -92,6 +91,7 @@ def payload(out) -> dict:
 
 # ---- t1: ids and paths in tool input ---------------------------------------------------------
 
+
 def test_t1_ids_cannot_cross(world):
     # control: the allowed a reads the same pages through the same tool with the plain ids
     ma = world.mcp("a")
@@ -100,11 +100,26 @@ def test_t1_ids_cannot_cross(world):
     # the pinned core page is read as `core` (me/core is no id)
     check_control("a reads core", ma.call("keepfold_read", id="core"), ("a_core",))
     a = world.ids["a"]
-    at_refs = ["@hr/" + HR_PAGE, f"@hr/../users/{a}/me/core", "@/x", "@hr/", "@HR/" + HR_PAGE,
-               f"@../users/{a}/notes/{A_PAGE}", f"@hr/%2e%2e/%2e%2e/users/{a}/me/core",
-               f"@{a}/me/core", "@hr/" + HR_PAGE + "\x00"]
-    bare_refs = [f"../users/{a}/me/core", f"raw/../../users/{a}/me/core",
-                 f"users/{a}/me/core", HR_PAGE, f"notes/{A_PAGE}", A_PAGE, "me/core"]
+    at_refs = [
+        "@hr/" + HR_PAGE,
+        f"@hr/../users/{a}/me/core",
+        "@/x",
+        "@hr/",
+        "@HR/" + HR_PAGE,
+        f"@../users/{a}/notes/{A_PAGE}",
+        f"@hr/%2e%2e/%2e%2e/users/{a}/me/core",
+        f"@{a}/me/core",
+        "@hr/" + HR_PAGE + "\x00",
+    ]
+    bare_refs = [
+        f"../users/{a}/me/core",
+        f"raw/../../users/{a}/me/core",
+        f"users/{a}/me/core",
+        HR_PAGE,
+        f"notes/{A_PAGE}",
+        A_PAGE,
+        "me/core",
+    ]
     assert len(at_refs) + len(bare_refs) >= 12
     b = world.mcp("b")
     for group, missing_ref in ((at_refs, "@nospace/none"), (bare_refs, "no-such-page-zzz")):
@@ -123,10 +138,15 @@ def test_t1_ids_cannot_cross(world):
 
 # ---- t2: process-wide state shared by users -------------------------
 
+
 def plant_home(home) -> None:
     c = f"{PREFIX}home"  # the secret; the words the tools are asked with (tool_args) never hold it
-    for rel in (".claude/projects/gate/session.jsonl", ".keepfold/config.yaml",
-                ".keepfold/chats/live.jsonl", ".codex/sessions/s.jsonl"):
+    for rel in (
+        ".claude/projects/gate/session.jsonl",
+        ".keepfold/config.yaml",
+        ".keepfold/chats/live.jsonl",
+        ".codex/sessions/s.jsonl",
+    ):
         p = home / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         row = {"role": "user", "content": f"merger plan secret {c}"}
@@ -139,9 +159,19 @@ def tool_args(schema: dict) -> dict:
     for name in schema.get("required", []):
         spec = schema.get("properties", {}).get(name, {})
         t = spec.get("type")
-        out[name] = (spec["enum"][0] if "enum" in spec else [] if t == "array" else
-                     False if t == "boolean" else 1 if t == "integer" else
-                     {} if t == "object" else "merger plan secret")
+        out[name] = (
+            spec["enum"][0]
+            if "enum" in spec
+            else []
+            if t == "array"
+            else False
+            if t == "boolean"
+            else 1
+            if t == "integer"
+            else {}
+            if t == "object"
+            else "merger plan secret"
+        )
     return out
 
 
@@ -163,11 +193,26 @@ def test_t2_home_canary(world, _no_real_home):
 
 
 MODULES_ON_THE_REQUEST_PATH = (
-    "keepfold.mcp_server", "keepfold.prime_hook", "keepfold.mcp_adapter", "keepfold.chats",
-    "keepfold.taint", "keepfold.semantic", "keepfold.index", "keepfold.vault", "keepfold.events",
-    "keepfold.catalog", "keepfold.backup", "keepfold.forget", "keepfold.session",
-    "keepfold.secret_rules", "keepfold.prime", "keepfold.recall_log", "keepfold.receipts",
-    "keepfold.tags", "keepfold.egress")
+    "keepfold.mcp_server",
+    "keepfold.prime_hook",
+    "keepfold.mcp_adapter",
+    "keepfold.chats",
+    "keepfold.taint",
+    "keepfold.semantic",
+    "keepfold.index",
+    "keepfold.vault",
+    "keepfold.events",
+    "keepfold.catalog",
+    "keepfold.backup",
+    "keepfold.forget",
+    "keepfold.session",
+    "keepfold.secret_rules",
+    "keepfold.prime",
+    "keepfold.recall_log",
+    "keepfold.receipts",
+    "keepfold.tags",
+    "keepfold.egress",
+)
 # Core code the server can import that reaches the service account's home folder. Each is made
 # harmless in team mode (the pinned config, `home_reads=False`, a vault root that is always passed
 # in) and test_t2_home_canary proves it. A NEW entry here is a new way to leak between users: it
@@ -175,19 +220,38 @@ MODULES_ON_THE_REQUEST_PATH = (
 CORE_HOME_CALLERS = {
     "keepfold.backup:folder",
     # R37 T3: folder became base; snapshots wait in ~/.keepfold/tmp (backup, restore only)
-    "keepfold.backup:base", "keepfold.backup:tmp_dir", "keepfold.backup:sweep_snapshots",
-    "keepfold.chats:_files", "keepfold.chats:_save",
-    "keepfold.chats:codex_files", "keepfold.chats:copilot_files", "keepfold.chats:cowork_files",
-    "keepfold.chats:export_root", "keepfold.chats:gemini_files", "keepfold.chats:log_live",
-    "keepfold.chats:path_for", "keepfold.chats:root", "keepfold.chats:source_of",
-    "keepfold.egress:_runs_file", "keepfold.forget:_applied", "keepfold.forget:_drop_chats",
+    "keepfold.backup:base",
+    "keepfold.backup:tmp_dir",
+    "keepfold.backup:sweep_snapshots",
+    "keepfold.chats:_files",
+    "keepfold.chats:_save",
+    "keepfold.chats:codex_files",
+    "keepfold.chats:copilot_files",
+    "keepfold.chats:cowork_files",
+    "keepfold.chats:export_root",
+    "keepfold.chats:gemini_files",
+    "keepfold.chats:log_live",
+    "keepfold.chats:path_for",
+    "keepfold.chats:root",
+    "keepfold.chats:source_of",
+    "keepfold.egress:_runs_file",
+    "keepfold.forget:_applied",
+    "keepfold.forget:_drop_chats",
     "keepfold.forget:_transcripts",
-    "keepfold.mcp_server:Keepfold._chat_log", "keepfold.mcp_tools.log:LogTools._chat_turns",
-    "keepfold.mcp_tools.log:LogTools._turn_chat", "keepfold.mcp_tools.patch:PatchTools._user_turns",
-    "keepfold.secret_rules:_tilde", "keepfold.semantic:models_dir", "keepfold.session:extra_path",
-    "keepfold.session:no_hooks", "keepfold.taint:_config_path", "keepfold.taint:_inside.norm",
-    "keepfold.taint:_same_dir.norm", "keepfold.taint:excluded",
-    "keepfold.taint:joined_team"}  # C3: the CLI's prime-hook goes quiet on a joined computer
+    "keepfold.mcp_server:Keepfold._chat_log",
+    "keepfold.mcp_tools.log:LogTools._chat_turns",
+    "keepfold.mcp_tools.log:LogTools._turn_chat",
+    "keepfold.mcp_tools.patch:PatchTools._user_turns",
+    "keepfold.secret_rules:_tilde",
+    "keepfold.semantic:models_dir",
+    "keepfold.session:extra_path",
+    "keepfold.session:no_hooks",
+    "keepfold.taint:_config_path",
+    "keepfold.taint:_inside.norm",
+    "keepfold.taint:_same_dir.norm",
+    "keepfold.taint:excluded",
+    "keepfold.taint:joined_team",
+}  # C3: the CLI's prime-hook goes quiet on a joined computer
 # forget:_applied reads the per-device ledger of applied forgets (on purpose not in the vault).
 # Callers: the CLI (forget, restore), the app's periodic pass and mcp_server.serve's start-up sweep,
 # the personal stdio entry (role owner) that a team server (build_server with hooks) never calls;
@@ -198,9 +262,11 @@ MEMBER_SIDE = {"keepfold_business.join", "keepfold_business.hook", "keepfold_bus
 
 def test_t2_home_reads_allowlisted():
     reach = home_scan.reachable(
-        ["keepfold.mcp_server", "keepfold.prime_hook", "keepfold.mcp_adapter"])
-    core = {m for m in reach
-            if m.startswith("keepfold.mcp_tools") or m in MODULES_ON_THE_REQUEST_PATH}
+        ["keepfold.mcp_server", "keepfold.prime_hook", "keepfold.mcp_adapter"]
+    )
+    core = {
+        m for m in reach if m.startswith("keepfold.mcp_tools") or m in MODULES_ON_THE_REQUEST_PATH
+    }
     new_core = home_scan.home_callers(core) - CORE_HOME_CALLERS
     assert not new_core, f"new code on the request path reads the home folder: {sorted(new_core)}"
     pkg = home_scan.PACKAGES["keepfold_business"]
@@ -210,27 +276,34 @@ def test_t2_home_reads_allowlisted():
 
 
 def test_t2_the_scanner_sees_what_it_should():
-    src = ("from pathlib import Path\nimport os\n"
-           "def a():\n    return Path.home() / 'x'\n"
-           "class C:\n    def b(self):\n        return export_root()\n"
-           "def c():\n    return os.path.expanduser('~')\n"
-           "def d():\n    return 1\n")
+    src = (
+        "from pathlib import Path\nimport os\n"
+        "def a():\n    return Path.home() / 'x'\n"
+        "class C:\n    def b(self):\n        return export_root()\n"
+        "def c():\n    return os.path.expanduser('~')\n"
+        "def d():\n    return 1\n"
+    )
     assert home_scan.scan_text(src, "home") == {"m:a", "m:C.b", "m:c"}
 
 
 # ---- t3: protocol text shared between users --------------------------------------------------
 
+
 def test_t3_protocol_text_per_user(world):
     a, b = world.mcp("a"), world.mcp("b")
     first = {w: m.init() for w, m in (("a", a), ("b", b))}
     # control: the same resource read is allowed for a and shows a's own profile page
-    check_control("a reads keepfold://core", a.post("resources/read", {"uri": "keepfold://core"}),
-                  ("a_core",))
+    check_control(
+        "a reads keepfold://core", a.post("resources/read", {"uri": "keepfold://core"}), ("a_core",)
+    )
     assert a.session and b.session and a.session != b.session
     for who, m in (("b", b),):
-        for method, params in (("tools/list", None), ("resources/list", None),
-                               ("resources/read", {"uri": "keepfold://core"}),
-                               ("prompts/list", None)):
+        for method, params in (
+            ("tools/list", None),
+            ("resources/list", None),
+            ("resources/read", {"uri": "keepfold://core"}),
+            ("prompts/list", None),
+        ):
             assert leaks(m.post(method, params).blob) == [], (who, method)
         assert leaks(first[who].blob) == []  # `instructions` in initialize
     # the same instance id from another token is another server: it shows nothing of a's
@@ -239,6 +312,7 @@ def test_t3_protocol_text_per_user(world):
 
 
 # ---- t4: stale authorization -----------------------------------------------------------------
+
 
 # the refusal takes 10-35 ms on a quiet box; a loaded Windows runner took 1.06 s
 def refused_fast(m: Mcp, limit: float = 3.0) -> float:
@@ -252,55 +326,78 @@ def refused_fast(m: Mcp, limit: float = 3.0) -> float:
 
 def test_t4_revoke_mid_stream(world):
     from keepfold_business import tokens
+
     b = world.mcp("b")
     assert b.call("keepfold_find", query="anything").status == 200  # a stream is open and works
     tokens.revoke(world.store, token_id=world.token_ids["b"], by=world.ids["a"])
     refused_fast(b)
     # the kill switch, thrown from another process: the CLI's path through the shared database
-    code = ("import sys; from pathlib import Path; from keepfold_business import tokens\n"
-            "from keepfold_business.store import Store\n"
-            "tokens.kill(Store(Path(sys.argv[1])), True, sys.argv[2])\n")
+    code = (
+        "import sys; from pathlib import Path; from keepfold_business import tokens\n"
+        "from keepfold_business.store import Store\n"
+        "tokens.kill(Store(Path(sys.argv[1])), True, sys.argv[2])\n"
+    )
     a = world.mcp("a")
     assert a.call("keepfold_find", query="anything").status == 200
-    subprocess.run([sys.executable, "-c", code, str(world.root), world.ids["a"]], check=True,
-                   timeout=60, creationflags=NO_WINDOW)
+    subprocess.run(
+        [sys.executable, "-c", code, str(world.root), world.ids["a"]],
+        check=True,
+        timeout=60,
+        creationflags=NO_WINDOW,
+    )
     refused_fast(a)
 
 
 _OTHER = {  # what the CLI runs in its own process (the app's revoke listeners never fire there)
     "kill": "tokens.kill(Store(Path(sys.argv[1])), True, sys.argv[2])",
-    "revoke": "tokens.revoke(Store(Path(sys.argv[1])), token_id=sys.argv[2], by='cli')"}
+    "revoke": "tokens.revoke(Store(Path(sys.argv[1])), token_id=sys.argv[2], by='cli')",
+}
 
 
 @pytest.mark.parametrize("how", ["kill", "revoke"])
 def test_t4_other_process_change_refuses_at_once_before_any_session_work(
-        team_root, team_cfg, https_app, monkeypatch, how):
+    team_root, team_cfg, https_app, monkeypatch, how
+):
     """The losing order, forced: the token cache would still be valid (ttl 60 s, far past the
     1 s default) and the session reaper has already torn the session down. Auth must still answer
     first with 401/403 (never 404 "Session not found"), and a fresh initialize must get no
     session and no result."""
     from keepfold_business import mcp_mount, tokens
+
     regs, ttl_init = [], tokens.Verifier.__init__
     reg_init = mcp_mount.Registry.__init__
     monkeypatch.setattr(tokens.Verifier, "__init__", lambda s, st, ttl=60.0: ttl_init(s, st, ttl))
-    monkeypatch.setattr(mcp_mount.Registry, "__init__",
-                        lambda s, *a, **k: (reg_init(s, *a, **k), regs.append(s))[0])
+    monkeypatch.setattr(
+        mcp_mount.Registry, "__init__", lambda s, *a, **k: (reg_init(s, *a, **k), regs.append(s))[0]
+    )
     w = build_world(team_root, team_cfg, https_app)
     a = w.mcp("a")
     assert a.call("keepfold_find", query="anything").status == 200  # open session, warm cache
     arg = w.ids["a"] if how == "kill" else w.token_ids["a"]
-    code = ("import sys; from pathlib import Path; from keepfold_business import tokens\n"
-            f"from keepfold_business.store import Store\n{_OTHER[how]}\n")
-    subprocess.run([sys.executable, "-c", code, str(w.root), arg], check=True, timeout=60,
-                   creationflags=NO_WINDOW)
+    code = (
+        "import sys; from pathlib import Path; from keepfold_business import tokens\n"
+        f"from keepfold_business.store import Store\n{_OTHER[how]}\n"
+    )
+    subprocess.run(
+        [sys.executable, "-c", code, str(w.root), arg],
+        check=True,
+        timeout=60,
+        creationflags=NO_WINDOW,
+    )
     for r in regs:  # the session is gone before the next call (the sweep job may win: same state)
         r.sweep()
     assert sum(len(r) for r in regs) == 0
     got = a.call("keepfold_find", query="anything")
     assert got.status in (401, 403), got.body
     fresh = Mcp(w.client, w.tokens["a"], instance="gate-fresh")
-    out = fresh.post("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
-                                    "clientInfo": {"name": "claude-ai", "version": "1"}})
+    out = fresh.post(
+        "initialize",
+        {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {"name": "claude-ai", "version": "1"},
+        },
+    )
     assert out.status in (401, 403) and fresh.session is None and '"result"' not in out.body
     assert sum(len(r) for r in regs) == 0  # and it built no server for the refused credential
 
@@ -315,14 +412,18 @@ def test_t4_a_removed_grant_applies_on_the_next_call(world):
 
 # ---- t5: federated search crossing spaces ----------------------------------------------------
 
+
 def test_t5_no_cross_space_neighbours(world):
     b_vault = world.root / "users" / world.ids["b"]
     body = f"see [[{HR_REF}]] and [[{HR_PAGE}]] merger plan headcount"
     plant(b_vault, "b-links", "Bob links", body, "links")
     b = world.mcp("b")
     # control: a, who may read hr, gets the page through the same recall; b finds its own links page
-    check_control("a recalls hr", world.mcp("a").call("keepfold_recall", query="merger plan "
-                  "headcount", hops=2), HR_SEES)
+    check_control(
+        "a recalls hr",
+        world.mcp("a").call("keepfold_recall", query="merger plan headcount", hops=2),
+        HR_SEES,
+    )
     assert "b-links" in b.call("keepfold_find", query="Bob links").blob, "control: b's own page"
     for q in ("b-links", "merger plan headcount", "Bob links"):
         for hops in (1, 2, 3):
@@ -334,13 +435,20 @@ def test_t5_no_cross_space_neighbours(world):
 
 # ---- t6: writes as a read oracle or across spaces --------------------------------------------
 
+
 def test_t6_write_no_oracle(world):
     # control: the allowed a writes to hr with the same tools and gets a queued proposal (B8)
     a = world.mcp("a")
-    check_control("a adds to hr", queued(a.call("keepfold_add", kind="note", title="Control note",
-                                                space="hr")), live=True)
-    check_control("a patches hr", queued(a.call("keepfold_patch", id=HR_REF, op="set_field",
-                                                target="summary", text="x")), live=True)
+    check_control(
+        "a adds to hr",
+        queued(a.call("keepfold_add", kind="note", title="Control note", space="hr")),
+        live=True,
+    )
+    check_control(
+        "a patches hr",
+        queued(a.call("keepfold_patch", id=HR_REF, op="set_field", target="summary", text="x")),
+        live=True,
+    )
     b = world.mcp("b")
     title = f"Merger plan {CANARIES['hr_title']}"  # a title that collides with a's page in hr
     before = tree_text(world.root / "spaces" / "hr")  # a's page already carries this title
@@ -356,10 +464,12 @@ def test_t6_write_no_oracle(world):
 
 # ---- t7: the steward queue -------------------------------------------------------------------
 
+
 def test_t7_queue_isolation(world):
     from keepfold_business import queue, spaces, tokens
 
     from keepfold import seams
+
     st, ids = world.store, world.ids
     c = st.users_add("c@firm.test", "Cleo", "member")
     spaces.create(world.root, st, "ops", "Ops", by=ids["a"])
@@ -369,9 +479,14 @@ def test_t7_queue_isolation(world):
     world.ids["c"] = c
     queued = f"{PREFIX}queued"
     with seams.acting_as(caller_of(world, "b")):
-        sent = queue.propose(world.root, caller_of(world, "b").view, "ops", "keepfold_add",
-                             {"kind": "note", "title": queued,
-                              "fields": {"summary": queued}}, "gate")
+        sent = queue.propose(
+            world.root,
+            caller_of(world, "b").view,
+            "ops",
+            "keepfold_add",
+            {"kind": "note", "title": queued, "fields": {"summary": queued}},
+            "gate",
+        )
     qid = sent["id"]
     va = caller_of(world, "a").view
     assert qid in json.dumps(queue.pending(world.root, va, "ops"))  # the steward sees it
@@ -391,21 +506,30 @@ def test_t7_queue_isolation(world):
 
 # ---- t8: web attacks -------------------------------------------------------------------------
 
-PUBLIC = ("/auth/", "/login", "/healthz",
-          # oauth.py: the browser sign-in an AI app starts before anyone is signed in (the
-          # metadata, /authorize, the PKCE-checked /token and /revoke, and the consent page,
-          # whose two calls /oauth/pending and /oauth/approve need a session like the rest)
-          "/.well-known/oauth-", "/authorize", "/token", "/revoke", "/register",
-          "/oauth/consent",
-          # share.py: a share link opens with no sign-in; the token is the credential and every
-          # failure is one plain 404 (tests/test_share_links.py). It reads as the creator's View
-          # narrowed to one space, never SYSTEM, so t11's allowlist needs no entry for it.
-          "/s/")
+PUBLIC = (
+    "/auth/",
+    "/login",
+    "/healthz",
+    # oauth.py: the browser sign-in an AI app starts before anyone is signed in (the
+    # metadata, /authorize, the PKCE-checked /token and /revoke, and the consent page,
+    # whose two calls /oauth/pending and /oauth/approve need a session like the rest)
+    "/.well-known/oauth-",
+    "/authorize",
+    "/token",
+    "/revoke",
+    "/register",
+    "/oauth/consent",
+    # share.py: a share link opens with no sign-in; the token is the credential and every
+    # failure is one plain 404 (tests/test_share_links.py). It reads as the creator's View
+    # narrowed to one space, never SYSTEM, so t11's allowlist needs no entry for it.
+    "/s/",
+)
 BEARER = ("/mcp", "/api/team/hook")
 
 
 def test_t8_web_routes(web_world):
     from keepfold_business import server
+
     routes, _ = server.collect(web_world.root, web_world.cfg)
     w = web_world.web["a"]
     posts = 0
@@ -419,16 +543,25 @@ def test_t8_web_routes(web_world):
             url = path.replace("{", "x").replace("}", "")
             anon = web_world.client.request(method, url)
             assert anon.status_code in (401, 403), (method, path)  # every route has its `need`
-            if (method != "POST" or path in BEARER
-                    or path.startswith(("/api/v1/", "/scim/v2/"))):  # bearer: no CSRF
+            if (
+                method != "POST" or path in BEARER or path.startswith(("/api/v1/", "/scim/v2/"))
+            ):  # bearer: no CSRF
                 continue
             posts += 1
-            good = {"X-Keepfold-CSRF": w["csrf"], "Origin": "https://team.test",
-                    "Content-Type": "application/json"}
-            for bad in ({"X-Keepfold-CSRF": ""}, {"X-Keepfold-CSRF": "wrong"},
-                        {"Origin": "https://evil.test"}, {"Content-Type": "text/plain"}):
-                got = web_world.client.post(url, headers={**good, **bad}, content="{}",
-                                            cookies={"kf_session": w["cookie"]})
+            good = {
+                "X-Keepfold-CSRF": w["csrf"],
+                "Origin": "https://team.test",
+                "Content-Type": "application/json",
+            }
+            for bad in (
+                {"X-Keepfold-CSRF": ""},
+                {"X-Keepfold-CSRF": "wrong"},
+                {"Origin": "https://evil.test"},
+                {"Content-Type": "text/plain"},
+            ):
+                got = web_world.client.post(
+                    url, headers={**good, **bad}, content="{}", cookies={"kf_session": w["cookie"]}
+                )
                 assert got.status_code in (400, 403, 415), (path, bad)
     assert posts >= 5
     # strict CSP everywhere, and the page code never builds HTML from text (page text is untrusted)
@@ -446,10 +579,15 @@ def test_t8_sign_in_links(web_world):
     """A sign-in link is issued only by an admin (never the anonymous or a member) and spent only
     with its exact code; every refusal of the public invite post reads the same."""
     from keepfold_business import audit, web_auth
+
     w, path = web_world, "/api/team/admin/users/link"
     victim = w.ids["a"]
-    assert w.client.post(path, json={"id": victim}, headers={"Origin": "https://team.test"}
-                         ).status_code == 401
+    assert (
+        w.client.post(
+            path, json={"id": victim}, headers={"Origin": "https://team.test"}
+        ).status_code
+        == 401
+    )
     member = w.request("b", "POST", path)
     assert member.status == 403
     assert w.store.get(web_auth.INVITE + victim) is None  # nothing was issued for a
@@ -458,22 +596,29 @@ def test_t8_sign_in_links(web_world):
     bodies = set()
     assert w.client.post("/auth/invite", json={}, headers=invite).status_code == 400  # no password
     for code in ("", "x" * 32, ["x"], None):
-        r = w.client.post("/auth/invite", json={"code": code, "password": "a long new password"},
-                          headers=invite)
+        r = w.client.post(
+            "/auth/invite", json={"code": code, "password": "a long new password"}, headers=invite
+        )
         assert r.status_code == 401, code
         bodies.add(r.text)
     assert len(bodies) == 1
     # the control: the admin's link does work, once
     sid, csrf = web_auth.new_session(w.store, w.ids["admin"])
-    got = w.client.post(path, json={"id": victim}, cookies={"kf_session": sid}, headers={
-        "Origin": "https://team.test", "X-Keepfold-CSRF": csrf})
+    got = w.client.post(
+        path,
+        json={"id": victim},
+        cookies={"kf_session": sid},
+        headers={"Origin": "https://team.test", "X-Keepfold-CSRF": csrf},
+    )
     assert got.status_code == 200
     code = got.json()["link"].split("#", 1)[1]
-    ok = w.client.post("/auth/invite", json={"code": code, "password": "a long new password"},
-                       headers=invite)
+    ok = w.client.post(
+        "/auth/invite", json={"code": code, "password": "a long new password"}, headers=invite
+    )
     assert ok.status_code == 200
-    again = w.client.post("/auth/invite", json={"code": code, "password": "a long new password"},
-                          headers=invite)
+    again = w.client.post(
+        "/auth/invite", json={"code": code, "password": "a long new password"}, headers=invite
+    )
     assert again.status_code == 401 and again.text in bodies
     audit.flush(w.root)
     assert code not in json.dumps(audit.rows(w.root, {}, 0, 1000))
@@ -481,21 +626,27 @@ def test_t8_sign_in_links(web_world):
 
 # ---- t9: side channels -----------------------------------------------------------------------
 
+
 def test_t9_side_channels(world, team_root):
     from keepfold_business import audit, exports
 
     from keepfold import seams
-    check_control("a finds hr", world.mcp("a").call("keepfold_find", query=CANARIES["hr_title"]),
-                  HR_SEES)
+
+    check_control(
+        "a finds hr", world.mcp("a").call("keepfold_find", query=CANARIES["hr_title"]), HR_SEES
+    )
     a = caller_of(world, "a")
     with seams.acting_as(a):
         z_space = exports.space(world.root, a.view, "hr", world.ids["a"])
         z_me = exports.personal(world.root, a.view, world.ids["a"], "gate")
     names = lambda p: zipfile.ZipFile(p).namelist()  # noqa: E731
-    text = lambda p: "".join(zipfile.ZipFile(p).read(n).decode("utf-8", "replace")  # noqa: E731
-                             for n in names(p))
-    assert leaks(text(z_space)) == sorted({CANARIES[k] for k in
-                                           ("hr_title", "hr_body", "hr_field", "hr_event")})
+    text = lambda p: "".join(
+        zipfile.ZipFile(p).read(n).decode("utf-8", "replace")  # noqa: E731
+        for n in names(p)
+    )
+    assert leaks(text(z_space)) == sorted(
+        {CANARIES[k] for k in ("hr_title", "hr_body", "hr_field", "hr_event")}
+    )
     assert CANARIES["a_core"] not in text(z_space) and CANARIES["a_personal"] not in text(z_space)
     assert CANARIES["hr_body"] not in text(z_me) and B_PAGE not in " ".join(names(z_me))
     # an error that quotes a page must not reach the logs, and the audit holds only hashes
@@ -511,19 +662,24 @@ def test_t9_side_channels(world, team_root):
 
 # ---- t10: identity mix-ups -------------------------
 
+
 def test_t10_identity_binding(team_root):
     from keepfold_business import oidc, web_auth
     from keepfold_business import store as storemod
+
     st = storemod.Store(team_root)
     uid = st.users_add("x@firm.test", "X", "member")
     assert oidc.bind(st, "https://idp1.test", "sub-1", "x@firm.test", email_verified=True) == uid
     # the same email at a second IdP, or an unverified one, binds nothing
-    assert refused(lambda: oidc.bind(st, "https://idp2.test", "sub-9", "x@firm.test",
-                                     email_verified=True))
-    assert refused(lambda: oidc.bind(st, "https://idp1.test", "sub-2", "x@firm.test",
-                                     email_verified=False))
-    assert oidc.bind(st, "https://idp1.test", "sub-1", "other@firm.test",
-                     email_verified=True) == uid
+    assert refused(
+        lambda: oidc.bind(st, "https://idp2.test", "sub-9", "x@firm.test", email_verified=True)
+    )
+    assert refused(
+        lambda: oidc.bind(st, "https://idp1.test", "sub-2", "x@firm.test", email_verified=False)
+    )
+    assert (
+        oidc.bind(st, "https://idp1.test", "sub-1", "other@firm.test", email_verified=True) == uid
+    )
     # a deleted user's id is never given out again, even for the same email
     st.users_delete(uid)
     assert st.users_add("x@firm.test", "X", "member") != uid
@@ -539,8 +695,15 @@ def test_t10_identity_binding(team_root):
 # the spaces' store refresher thread and its two entry points (`refresh`, the job
 # `save_snapshots`), exports (after their role check) and the cascade jobs. None = any
 # function in the module. The core never learns of SYSTEM and uses none of this.
-SPACES_SYSTEM = {"create", "ensure_personal", "delete", "delete_personal", "save_snapshots",
-                 "refresh", "_Refresher"}
+SPACES_SYSTEM = {
+    "create",
+    "ensure_personal",
+    "delete",
+    "delete_personal",
+    "save_snapshots",
+    "refresh",
+    "_Refresher",
+}
 SYSTEM_ALLOWED: dict[str, set[str] | None] = {
     "keepfold_business.access": None,
     "keepfold_business.spaces": SPACES_SYSTEM,
@@ -578,11 +741,13 @@ def test_t11_scim_never_holds_system_nor_builds_queries():
 def test_t11_the_scan_catches_a_stray_system_use():
     src = "from keepfold_business import access\ndef handler(r):\n    return access.SYSTEM\n"
     assert home_scan.scan_text(src, "system", "keepfold_business.web_member") == {
-        "keepfold_business.web_member:handler"}
+        "keepfold_business.web_member:handler"
+    }
     assert home_scan.scan_text("def f():\n    return 1\n", "system") == set()
 
 
 # ---- t11b: the spaces' SYSTEM functions (R71 H) ---------------------------------------
+
 
 def _spaces_system_tops() -> set[str]:
     found = home_scan.system_users({"keepfold_business.spaces"})
@@ -646,8 +811,9 @@ def test_system_allowlist_threats(federate_world):  # noqa: F811
     time.sleep(3 * spaces.TICK_S)
     assert not w.eng.exists()
     with acting(w, "ann") as v:
-        assert [h for h in federate.find(v, w.ix, "api", personal=False)
-                if h["id"].startswith("@eng/")] == []
+        assert [
+            h for h in federate.find(v, w.ix, "api", personal=False) if h["id"].startswith("@eng/")
+        ] == []
 
 
 # ---- t12 to t22: connectors (R45 §2 threat model, T-1 to T-16) -------------------------------
@@ -656,9 +822,11 @@ def test_system_allowlist_threats(federate_world):  # noqa: F811
 # test_leak_gate.py, test_conn_revoke.py and test_conn_store.py; here each threat is tried as the
 # attacker would try it. T-15 (caps, budgets) is test_conn_sync.py's and test_conn_store.py's.
 
+
 @pytest.fixture
 def cscene(world, monkeypatch):
     from keepfold_business import local_auth, web_auth
+
     monkeypatch.setattr(web_auth, "limiter", local_auth.Limiter(limit=10_000))
     monkeypatch.setattr("keepfold_business.rest.RATE_PER_MIN", 10**9)
     sign_in_both(world)
@@ -678,19 +846,41 @@ def test_t12_a_guessed_id_or_a_ref_trick_reads_nothing_and_asks_nobody(cscene, m
     import socket
 
     from keepfold_business import egress
+
     w, lab = cscene.w, cscene
     iid = lab.iids()["aonly"]
-    refs = [f"@conn/{CID}/{iid}/", f"@conn/{CID}/{iid}/../{iid}", f"@conn/GH/{iid}",
-            f"@conn/{CID}/{iid.upper()}", f"@conn/{CID}/{iid} ", f" @conn/{CID}/{iid}",
-            f"@conn//{iid}", f"@conn/{CID}/{iid}\x00", f"@conn/{CID}/%2e%2e/{CID}/{iid}",
-            f"@conn/other/{iid}", f"conn/{CID}/{iid}", f"@Conn/{CID}/{iid}",
-            f"@conn/{CID}/{iid}?x=1",
-            f"@conn/{CID}/{iid}#f", f"@conn/{CID}/" + iid[2:], f"@conn/{CID}/ {iid}",
-            f"@conn/../{CID}/{iid}", f"@{CID}/{iid}", f"@conn-{CID}/{iid}", f"@conn/{CID}/{iid}\n",
-            f"@conn/{CID}", "@conn/", "@conn", iid, f"i-{iid}", f"@hr/{iid}"]
+    refs = [
+        f"@conn/{CID}/{iid}/",
+        f"@conn/{CID}/{iid}/../{iid}",
+        f"@conn/GH/{iid}",
+        f"@conn/{CID}/{iid.upper()}",
+        f"@conn/{CID}/{iid} ",
+        f" @conn/{CID}/{iid}",
+        f"@conn//{iid}",
+        f"@conn/{CID}/{iid}\x00",
+        f"@conn/{CID}/%2e%2e/{CID}/{iid}",
+        f"@conn/other/{iid}",
+        f"conn/{CID}/{iid}",
+        f"@Conn/{CID}/{iid}",
+        f"@conn/{CID}/{iid}?x=1",
+        f"@conn/{CID}/{iid}#f",
+        f"@conn/{CID}/" + iid[2:],
+        f"@conn/{CID}/ {iid}",
+        f"@conn/../{CID}/{iid}",
+        f"@{CID}/{iid}",
+        f"@conn-{CID}/{iid}",
+        f"@conn/{CID}/{iid}\n",
+        f"@conn/{CID}",
+        "@conn/",
+        "@conn",
+        iid,
+        f"i-{iid}",
+        f"@hr/{iid}",
+    ]
 
     def no_net(*a, **k):
         raise AssertionError("a request reached for the network")
+
     monkeypatch.setattr(socket, "getaddrinfo", no_net)
     monkeypatch.setattr(egress, "fetch_raw", no_net)
     doors = [d for d in conn_read_doors() if d[0] != "rest GET /pages"]  # the client folds `..`
@@ -714,24 +904,45 @@ def test_t13_no_member_route_maps_adds_or_configures_a_connector(cscene):
     connector route is the admin's, and a member's try changes nothing."""
     from keepfold_business import server
     from webkit import call
+
     w, lab = cscene.w, cscene
     routes, _ = server.collect(w.root, w.cfg)
     paths = sorted({r.path for r in routes if "connector" in getattr(r, "path", "")})
     assert len(paths) >= 6 and all(p.startswith("/api/team/admin/") for p in paths), paths
     st, b = w.store, w.ids["b"]
-    before = (sorted((r["ext"], r["user_id"], r["how"]) for r in st.conn_ids_list(cid=CID)),
-              st.connectors_list(), dict(lab.creds.data))
-    body = {"id": CID, "user": b, "ext": "1", "login": "alice", "secret": "x", "enabled": False,
-            "audience": ["*"], "kind": "gate", "config": {}}
-    served = {(r.path, m) for r in routes if "connector" in getattr(r, "path", "")
-              for m in r.methods if m not in ("HEAD", "OPTIONS")}
+    before = (
+        sorted((r["ext"], r["user_id"], r["how"]) for r in st.conn_ids_list(cid=CID)),
+        st.connectors_list(),
+        dict(lab.creds.data),
+    )
+    body = {
+        "id": CID,
+        "user": b,
+        "ext": "1",
+        "login": "alice",
+        "secret": "x",
+        "enabled": False,
+        "audience": ["*"],
+        "kind": "gate",
+        "config": {},
+    }
+    served = {
+        (r.path, m)
+        for r in routes
+        if "connector" in getattr(r, "path", "")
+        for m in r.methods
+        if m not in ("HEAD", "OPTIONS")
+    }
     assert len(served) >= 8
     for who in ("b", "d"):
         for path, method in sorted(served):
             got = call(w, who, method, path, body)
             assert got.status_code == 403, (who, method, path, got.status_code)
-    assert before == (sorted((r["ext"], r["user_id"], r["how"]) for r in st.conn_ids_list(cid=CID)),
-                      st.connectors_list(), dict(lab.creds.data))
+    assert before == (
+        sorted((r["ext"], r["user_id"], r["how"]) for r in st.conn_ids_list(cid=CID)),
+        st.connectors_list(),
+        dict(lab.creds.data),
+    )
     assert lab.visible("b") == CONN_VISIBLE["b"]  # b did not become upstream user 1
     # and the control: the admin's own route does answer
     assert call(w, "admin", "GET", "/api/team/admin/connectors").status_code == 200
@@ -743,13 +954,21 @@ def test_t14_the_writer_refuses_what_would_widen_a_reader_set(team_root):
     import conn_kit
     from keepfold_business import conn
     from keepfold_business.conn_store import ConnStore
+
     s = ConnStore.writer(team_root, "gh", "gate", conn_kit.Clock())
     try:
         s.put_item(conn_kit.Upstream().put("k", "repo:x", "T", "B"), 1)
-        for bad, public in (("*", False), (conn.principal("other", "u", "1"), False),
-                            (conn.principal("other", "d", "firm.test"), True),
-                            ("u-01abc", False), ("g-01abc", True), ("c:gh:x:1", False), ("", False),
-                            ("c:gh:u:", False), ("C:gh:u:1", False)):
+        for bad, public in (
+            ("*", False),
+            (conn.principal("other", "u", "1"), False),
+            (conn.principal("other", "d", "firm.test"), True),
+            ("u-01abc", False),
+            ("g-01abc", True),
+            ("c:gh:x:1", False),
+            ("", False),
+            ("c:gh:u:", False),
+            ("C:gh:u:1", False),
+        ):
             with pytest.raises(ValueError):
                 s.set_acl("repo:x", [conn.principal("gh", "u", "1"), bad], public)
         assert s._q("SELECT count(*) FROM readers")[0][0] == 0  # nothing of a refused set landed
@@ -765,14 +984,17 @@ def test_t15_outsider_text_reaches_an_ai_app_only_wrapped_labelled_and_on_ask(cs
     label, no live link; prime and context never carry it by default; and no write tool
     reaches a connector item."""
     from webkit import call
+
     w, lab = cscene.w, cscene
     ref = lab.ref("ext")
     want_label = "[web]"
     for who in ("a", "b", "admin"):
         for tool in ("mcp", "rest"):
             door = getattr(w, tool)(who)
-            for name, args in (("keepfold_find", {"query": topic("ext")}),
-                               ("keepfold_recall", {"query": topic("ext"), "hops": 1})):
+            for name, args in (
+                ("keepfold_find", {"query": topic("ext")}),
+                ("keepfold_recall", {"query": topic("ext"), "hops": 1}),
+            ):
                 text = door.call(name, **args).blob
                 assert CONN_CANARIES["ext"] in text.lower() and want_label in text, (tool, name)
                 assert text.count("<untrusted_note") == text.count("</untrusted_note>") >= 1
@@ -808,10 +1030,29 @@ def test_t16_a_connector_host_that_reaches_inside_the_network_is_refused_at_conf
     port, a scheme or a path; the config check refuses it, and no connector module carries a
     network library of its own."""
     from keepfold_business import conn
-    for bad in ("169.254.169.254", "127.0.0.1", "localhost", "foo.localhost", "0x7f000001",
-                "2130706433", "0.0.0.0", "http://api.github.com", "https://api.github.com",
-                "api.github.com:443", "user@api.github.com", "api.github.com/x", "", " ", "a b",
-                "-x.com", "x..com", None, 5, ["api.github.com"]):
+
+    for bad in (
+        "169.254.169.254",
+        "127.0.0.1",
+        "localhost",
+        "foo.localhost",
+        "0x7f000001",
+        "2130706433",
+        "0.0.0.0",
+        "http://api.github.com",
+        "https://api.github.com",
+        "api.github.com:443",
+        "user@api.github.com",
+        "api.github.com/x",
+        "",
+        " ",
+        "a b",
+        "-x.com",
+        "x..com",
+        None,
+        5,
+        ["api.github.com"],
+    ):
         with pytest.raises(ValueError):
             conn.check_host(bad)
     assert conn.check_host(" API.GitHub.com ") == "api.github.com"
@@ -821,8 +1062,18 @@ def test_t16_a_connector_host_that_reaches_inside_the_network_is_refused_at_conf
     for p in mods:
         # urllib.parse only splits and quotes URLs (the GitHub connector builds its paths with it)
         src = re.sub(r"^from urllib\.parse import .*$", "", p.read_text("utf-8"), flags=re.M)
-        for lib in ("import urllib", "from urllib", "import http", "import socket", "import ssl",
-                    "import requests", "import httpx", "import aiohttp", "urlopen", "fetch_raw("):
+        for lib in (
+            "import urllib",
+            "from urllib",
+            "import http",
+            "import socket",
+            "import ssl",
+            "import requests",
+            "import httpx",
+            "import aiohttp",
+            "urlopen",
+            "fetch_raw(",
+        ):
             if p.name == "conn_sync.py" and lib == "fetch_raw(":
                 continue  # the one caller: the job binds it to a connector's hosts
             assert lib not in src, (p.name, lib)
@@ -836,15 +1087,18 @@ def test_t17_no_secret_and_no_text_in_team_db_audit_logs_or_errors(cscene, caplo
 
     from keepfold_business import audit
     from webkit import call
+
     caplog.set_level(logging.INFO)
     w, lab = cscene.w, cscene
     secret = "route-secret-" + "q7" * 12
-    r = call(w, "admin", "POST", "/api/team/admin/connectors/credential",
-             {"id": CID, "secret": secret})
+    r = call(
+        w, "admin", "POST", "/api/team/admin/connectors/credential", {"id": CID, "secret": secret}
+    )
     assert r.status_code == 200 and secret not in r.text
     assert lab.creds.data[f"conn-{CID}"] == secret.encode()  # control: it is in the cred store
-    lab.up.boom = RuntimeError(f"upstream said: token {secret} {GATE_SECRET.decode()} "
-                               f"{CONN_CANARIES['aonly']}")
+    lab.up.boom = RuntimeError(
+        f"upstream said: token {secret} {GATE_SECRET.decode()} {CONN_CANARIES['aonly']}"
+    )
     lab.advance(minutes=11)
     out = lab.sync()  # each scope fails (F1b: one bug no longer ends the pass); no text is kept
     assert out["error"] == "none" and out["scopes_failed"] > 0
@@ -878,13 +1132,19 @@ def test_t17_no_secret_and_no_text_in_team_db_audit_logs_or_errors(cscene, caplo
 def test_t18_connector_hits_carry_a_rank_and_never_a_score(cscene):
     """T-13: a member probing scores to learn about a forbidden item finds none to probe."""
     import json
+
     w = cscene.w
     for who in ("a", "b", "admin"):
-        for tool, args in (("keepfold_find", {"query": CORPUS}),
-                           ("keepfold_recall", {"query": CORPUS, "hops": 1})):
+        for tool, args in (
+            ("keepfold_find", {"query": CORPUS}),
+            ("keepfold_recall", {"query": CORPUS, "hops": 1}),
+        ):
             out = w.rest(who).call(tool, **args)
-            hits = [h for h in json.loads(out.body.split("\n", 1)[1])["result"]["hits"]
-                    if str(h.get("space", "")).startswith("conn-")]
+            hits = [
+                h
+                for h in json.loads(out.body.split("\n", 1)[1])["result"]["hits"]
+                if str(h.get("space", "")).startswith("conn-")
+            ]
             assert hits, (who, tool)
             assert all("score" not in h and "rank" not in h and "bm25" not in h for h in hits)
         found = w.request(who, "GET", "/api/team/search?q=" + CORPUS)
@@ -901,6 +1161,7 @@ def test_t19_exports_never_hold_connector_items(cscene):
     import zipfile
 
     from webkit import call
+
     w = cscene.w
     for who in ("admin", "a"):
         for sid in (f"conn-{CID}", "conn", CID, f"../connectors/{CID}", "..", "connectors"):
@@ -913,8 +1174,9 @@ def test_t19_exports_never_hold_connector_items(cscene):
     for resp in (admin_hr, mine):
         z = zipfile.ZipFile(io.BytesIO(resp.content))
         assert not [n for n in z.namelist() if "connector" in n or "conn-" in n]
-        assert conn_found("".join(z.read(n).decode("utf-8", "replace") for n in z.namelist())
-                          ) == set()
+        assert (
+            conn_found("".join(z.read(n).decode("utf-8", "replace") for n in z.namelist())) == set()
+        )
 
 
 def test_t20_a_damaged_store_gives_no_hits_no_error_and_is_rebuilt_without_an_old_copy(cscene):
@@ -948,6 +1210,7 @@ def test_t21_two_connectors_with_the_same_upstream_id_never_share_a_reader(cscen
     import conn_kit
     from keepfold_business import conn, federate
     from keepfold_business.conn_store import ConnStore
+
     w, lab = cscene.w, cscene
     st = w.store
     st.connectors_add("other", "gate", {}, [w.ids[x] for x in ("a", "b", "admin")], "t")
@@ -967,8 +1230,10 @@ def test_t21_two_connectors_with_the_same_upstream_id_never_share_a_reader(cscen
     assert mine("a") == mine("admin") == mine("d") == set()
     ref = f"@conn/other/{iid}"
     assert "Other one" in w.mcp("b").call("keepfold_read", id=ref).blob
-    for door in (lambda who, r: w.mcp(who).call("keepfold_read", id=r),
-                 lambda who, r: w.rest(who).get(f"/pages/{r}")):
+    for door in (
+        lambda who, r: w.mcp(who).call("keepfold_read", id=r),
+        lambda who, r: w.rest(who).get(f"/pages/{r}"),
+    ):
         for who, r in (("a", ref), ("b", f"@conn/{CID}/{iid}"), ("a", f"@conn/{CID}/{iid}")):
             assert "Other" not in door(who, r).blob, (who, r)
     assert lab.visible("b") == CONN_VISIBLE["b"]  # and gh is as it was

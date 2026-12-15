@@ -112,15 +112,18 @@ def test_no_hit_on_fixture_prose():
             continue
         try:
             text = p.read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
+        except UnicodeDecodeError, OSError:
             continue  # a binary fixture
-        if (rx := vault.secret_pattern(text)):
+        if rx := vault.secret_pattern(text):
             hits[p.relative_to(FIXTURES).as_posix()] = rx
     assert set(hits) <= SECRET_FIXTURES, hits
     # the rules added in A13 hit nothing under fixtures, the deliberate ones included
-    assert not [p for p in FIXTURES.rglob("*.*") if p.suffix in {".md", ".json", ".jsonl", ".html"}
-                and any(rx.search(p.read_text(encoding="utf-8", errors="ignore"))
-                        for rx in SECRET_RES[16:])]
+    assert not [
+        p
+        for p in FIXTURES.rglob("*.*")
+        if p.suffix in {".md", ".json", ".jsonl", ".html"}
+        and any(rx.search(p.read_text(encoding="utf-8", errors="ignore")) for rx in SECRET_RES[16:])
+    ]
 
 
 def test_logs_hold_no_canary(home, capsys):
@@ -160,8 +163,14 @@ def test_logs_hold_no_canary(home, capsys):
 @pytest.mark.perf  # its time bound needs the machine alone: 1.3 s alone, over 5 s beside 7 workers
 def test_rules_stay_linear_on_keyword_runs():
     """A long run of keywords with no space must not make a scan quadratic."""
-    runs = ["token==" * 50000, "secret" * 40000, "a1" * 100000, "SERVICE_KEY" * 20000,
-            "sid" + " " * 100000 + "x", "token=" + "a" * 100000]
+    runs = [
+        "token==" * 50000,
+        "secret" * 40000,
+        "a1" * 100000,
+        "SERVICE_KEY" * 20000,
+        "sid" + " " * 100000 + "x",
+        "token=" + "a" * 100000,
+    ]
     t0 = time.perf_counter()
     for r in runs:
         mask(r)
@@ -183,8 +192,16 @@ ML_WORDS = [
 
 @pytest.mark.parametrize("id_", [ULID, UUID])
 def test_no_hit_on_ids_and_ml_words(id_):
-    lines = [f"session: {id_}", f"session_id: {id_}", f"sid: {id_}", f"session={id_}",
-             f'- session: "{id_}"', f"sessionId: {id_}", f"token: {id_}.", *ML_WORDS]
+    lines = [
+        f"session: {id_}",
+        f"session_id: {id_}",
+        f"sid: {id_}",
+        f"session={id_}",
+        f'- session: "{id_}"',
+        f"sessionId: {id_}",
+        f"token: {id_}.",
+        *ML_WORDS,
+    ]
     for text in lines:
         assert vault.secret_pattern(text) is None, text
         vault.scan_secrets(f"# note\n\n{text}\n")

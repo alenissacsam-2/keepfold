@@ -22,9 +22,7 @@ def _build(tmp_path, dataset, make, worlds=("en-1",), runs=2):
 
 def test_cost_stats_percentiles_hand_computed():
     one = report.cost_stats([7], 1)
-    assert (one["median"], one["p95"]) == (7, 7) and one["passes_per_1k"] == pytest.approx(
-        1000 / 7
-    )
+    assert (one["median"], one["p95"]) == (7, 7) and one["passes_per_1k"] == pytest.approx(1000 / 7)
     two = report.cost_stats([10, 4], 1)  # sorted [4, 10]: median 7, p95 index ceil(1.9) - 1 = 1
     assert (two["median"], two["p95"]) == (7, 10)
     xs = list(range(1, 21))  # n = 20: p95 index ceil(19) - 1 = 18, the value 19; median 10.5

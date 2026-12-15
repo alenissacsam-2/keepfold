@@ -39,11 +39,13 @@ CREATE TABLE IF NOT EXISTS vecs(id TEXT PRIMARY KEY, manifest TEXT NOT NULL,
 CREATE INDEX IF NOT EXISTS vecs_gen ON vecs(gen);
 """
 # the row with more chunks built wins for the same manifest (the chunking is deterministic)
-_UPSERT = ("INSERT INTO vecs VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
-           "manifest = excluded.manifest, full = excluded.full, n = excluded.n, "
-           "starts = excluded.starts, vecs = excluded.vecs, gen = excluded.gen "
-           "WHERE excluded.manifest != vecs.manifest "
-           "OR (excluded.full, excluded.n) > (vecs.full, vecs.n)")
+_UPSERT = (
+    "INSERT INTO vecs VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
+    "manifest = excluded.manifest, full = excluded.full, n = excluded.n, "
+    "starts = excluded.starts, vecs = excluded.vecs, gen = excluded.gen "
+    "WHERE excluded.manifest != vecs.manifest "
+    "OR (excluded.full, excluded.n) > (vecs.full, vecs.n)"
+)
 SUFFIXES = quarantine.SUFFIXES
 COLS = ["id", "manifest", "full", "n", "starts", "vecs", "gen"]  # the vecs table, as _DDL makes it
 
@@ -58,8 +60,10 @@ def _open(path: Path) -> sqlite3.Connection:
         quarantine.check(con, path, "vecs", COLS)  # once per process
         if get_meta(con, "epoch") is None:
             with tx(con):
-                con.execute("INSERT OR IGNORE INTO meta VALUES ('epoch', ?)",
-                            (json.dumps(os.urandom(8).hex()),))
+                con.execute(
+                    "INSERT OR IGNORE INTO meta VALUES ('epoch', ?)",
+                    (json.dumps(os.urandom(8).hex()),),
+                )
     except BaseException:
         con.close()
         raise
@@ -140,10 +144,16 @@ def rows(con: sqlite3.Connection, dim: int, since: int | None = None):
     """(id, manifest, full, starts int32, vecs float16 (n, dim)) of every row, or of those
     saved after gen `since`; the arrays are views of the stored bytes."""
     q = "SELECT id, manifest, full, starts, vecs FROM vecs"
-    for i, m, full, s, v in (con.execute(q) if since is None
-                             else con.execute(q + " WHERE gen > ?", (since,))):
-        yield (i, m, bool(full), np.frombuffer(s, np.int32),
-               np.frombuffer(v, np.float16).reshape(-1, dim))
+    for i, m, full, s, v in (
+        con.execute(q) if since is None else con.execute(q + " WHERE gen > ?", (since,))
+    ):
+        yield (
+            i,
+            m,
+            bool(full),
+            np.frombuffer(s, np.int32),
+            np.frombuffer(v, np.float16).reshape(-1, dim),
+        )
 
 
 def heads(con: sqlite3.Connection, dim: int) -> tuple[list[str], np.ndarray]:
@@ -184,10 +194,21 @@ def put(con: sqlite3.Connection, items: dict) -> None:
         return
     with tx(con):
         g = _bump(con, "gen")
-        con.executemany(_UPSERT, [
-            (i, m, int(full), len(s), np.asarray(s, np.int32).tobytes(),
-             np.asarray(v, np.float16).tobytes(), g)
-            for i, (m, full, s, v) in items.items()])
+        con.executemany(
+            _UPSERT,
+            [
+                (
+                    i,
+                    m,
+                    int(full),
+                    len(s),
+                    np.asarray(s, np.int32).tobytes(),
+                    np.asarray(v, np.float16).tobytes(),
+                    g,
+                )
+                for i, (m, full, s, v) in items.items()
+            ],
+        )
 
 
 def delete(con: sqlite3.Connection, ids) -> int:

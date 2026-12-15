@@ -137,6 +137,7 @@ def test_verify_leaves_no_ledger_record_for_the_temp_copy(made, home, monkeypatc
         f = tombstone.mirror_file(tombstone._vault_id(v))
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text("{}\n", encoding="utf-8")
+
     monkeypatch.setattr(backup, "_mirror", record)
     d = home / ".keepfold" / tombstone.MIRROR
     before = set(d.glob("*.jsonl")) if d.is_dir() else set()

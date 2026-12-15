@@ -54,6 +54,7 @@ _BIDI = dict.fromkeys([*range(0x202A, 0x202F), *range(0x2066, 0x206A)])  # bidi 
 
 # ---- the protocol (D9) -------------------------------------------------------------------------
 
+
 @dataclass(frozen=True)
 class Change:
     key: str
@@ -91,9 +92,16 @@ class Http(Protocol):
     """What a connector gets in place of a network library: `egress.fetch_raw` bound to the
     connector's hosts, credential, rate limiter and run budget (built by the sync job)."""
 
-    def __call__(self, url: str, *, method: str = "GET", headers: dict | None = None,
-                 body: bytes | None = None,
-                 auth: bool = True) -> tuple[int, dict[str, str], bytes]: ...
+    def __call__(
+        self,
+        url: str,
+        *,
+        method: str = "GET",
+        headers: dict | None = None,
+        body: bytes | None = None,
+        auth: bool = True,
+    ) -> tuple[int, dict[str, str], bytes]: ...
+
     # auth=False: send none of the kind's auth headers (X3: a pre-authenticated download URL, so
     # the token never goes to another host). The URL is then a bearer secret: never log or store it.
 
@@ -103,8 +111,9 @@ class Connector(Protocol):
 
     def hosts(self) -> tuple[str, ...]: ...  # the egress allowlist for this config
     def scopes(self, http: Http) -> list[tuple[str, bool]]: ...  # every scope now, with public
-    def changes(self, http: Http, cursor: str | None,
-                limit: int) -> tuple[list[Change], str | None, bool]: ...
+    def changes(
+        self, http: Http, cursor: str | None, limit: int
+    ) -> tuple[list[Change], str | None, bool]: ...
     def text(self, http: Http, key: str) -> ItemText | None: ...  # None: gone upstream
     def acl(self, http: Http, scope: str, etag: str | None) -> Acl: ...  # whole, or raise
     def keys(self, http: Http, scope: str) -> list[str]: ...  # the reconcile listing
@@ -120,6 +129,7 @@ class Connector(Protocol):
 
 
 # ---- ids, refs, principals, untrusted strings ----------------------------------------------------
+
 
 def new_iid() -> str:
     return f"i-{str(ULID()).lower()}"
@@ -253,33 +263,45 @@ def check_config(kind: str, config) -> dict:
 
 def settings(config: dict) -> Settings:
     """The common settings of a stored (checked) config, defaults filled in."""
+
     def get(key):
         return config.get(key, COMMON[key][0])
+
     return Settings(
         stale_after=timedelta(minutes=get("stale_after_minutes")),
         changes_every=timedelta(minutes=get("changes_every_minutes")),
         acl_every=timedelta(minutes=get("acl_every_minutes")),
         identities_every=timedelta(minutes=get("identities_every_minutes")),
         reconcile_every=timedelta(minutes=get("reconcile_every_minutes")),
-        max_requests=get("max_requests"), max_items=get("max_items"),
-        max_age_days=get("max_age_days"), in_prime=config.get("in_prime", FLAGS["in_prime"]))
+        max_requests=get("max_requests"),
+        max_items=get("max_items"),
+        max_age_days=get("max_age_days"),
+        in_prime=config.get("in_prime", FLAGS["in_prime"]),
+    )
 
 
 def check_audience(st: Store, raw) -> list[str]:
     """A connector's audience: `*`, live groups and active-or-invited users, at least one. There is
     no default: an admin always says who may see the connector."""
-    if not isinstance(raw, list) or not 1 <= len(raw) <= 50 or not all(isinstance(p, str)
-                                                                       for p in raw):
+    if (
+        not isinstance(raw, list)
+        or not 1 <= len(raw) <= 50
+        or not all(isinstance(p, str) for p in raw)
+    ):
         raise ValueError("audience is a list of 1 to 50 of *, g-... and u-...")
     for p in raw:
-        ok = (p == "*" or (GROUP_RE.fullmatch(p) and st.groups_get(p))
-              or (USER_RE.fullmatch(p) and (u := st.users_get(p)) and u["status"] != "deleted"))
+        ok = (
+            p == "*"
+            or (GROUP_RE.fullmatch(p) and st.groups_get(p))
+            or (USER_RE.fullmatch(p) and (u := st.users_get(p)) and u["status"] != "deleted")
+        )
         if not ok:
             raise ValueError("audience names an unknown user or group")
     return sorted(set(raw))
 
 
 # ---- the kind registry ---------------------------------------------------------------------------
+
 
 class Kind(NamedTuple):
     check: Callable[[dict], dict]  # the kind's own non-secret keys: cleaned, or ValueError
@@ -290,7 +312,10 @@ class Kind(NamedTuple):
 
 KINDS: dict[str, Kind] = {}
 KIND_MODULES = (  # imported on first need; each module calls `register`
-    "conn_github", "conn_slack", "conn_linear", "conn_notion",
+    "conn_github",
+    "conn_slack",
+    "conn_linear",
+    "conn_notion",
     "conn_sharepoint",
     "conn_gdrive",
     "conn_confluence",
@@ -299,13 +324,20 @@ KIND_MODULES = (  # imported on first need; each module calls `register`
     "conn_outlook",
     "conn_gmail",
     "conn_hubspot",
-    "conn_zoom", "conn_gmeet",
+    "conn_zoom",
+    "conn_gmeet",
     "conn_salesforce",
 )
 
 
-def register(name: str, check: Callable[[dict], dict], make: Callable[[dict], Connector], *,
-             defaults: Mapping[str, int] | None = None, email_verified: bool = True) -> None:
+def register(
+    name: str,
+    check: Callable[[dict], dict],
+    make: Callable[[dict], Connector],
+    *,
+    defaults: Mapping[str, int] | None = None,
+    email_verified: bool = True,
+) -> None:
     """`email_verified=False` (L4): the upstream does not say an email is verified (Notion, Linear),
     so `conn_ids` maps its `email` identities only for a team domain. `defaults`: COMMON keys whose
     default differs for this kind (X6: a kind with no deletion feed reconciles hourly).
@@ -338,6 +370,7 @@ def find_kind(name) -> Kind | None:
 
 # ---- admin operations (shared by the web routes and the CLI) -------------------------------------
 
+
 def cred_name(cid: str) -> str:
     return f"conn-{cid}"
 
@@ -362,8 +395,9 @@ def add(root, st: Store, actor: str, via: str, cid, kind, audience, config) -> N
     _note(root, "connector.add", actor, via, connector=cid, kind=kind)
 
 
-def update(root, st: Store, actor: str, via: str, cid, *, enabled=None, audience=None,
-           config=None) -> None:
+def update(
+    root, st: Store, actor: str, via: str, cid, *, enabled=None, audience=None, config=None
+) -> None:
     """Enable or disable a connector, or replace its audience or its config (checked whole)."""
     c, fields = _live(st, cid), {}
     if enabled is not None:
@@ -399,15 +433,29 @@ def set_credential(root, st: Store, actor: str, via: str, cid, secret: bytes) ->
         raise ValueError("secret")
     change = "rotate" if credstore.get(cred_name(c["id"])) is not None else "set"
     credstore.put(cred_name(c["id"]), secret)
-    _note(root, "connector.credential", actor, via, connector=c["id"], change=change,
-          backend=credstore.backend().replace(" ", "-"))
+    _note(
+        root,
+        "connector.credential",
+        actor,
+        via,
+        connector=c["id"],
+        change=change,
+        backend=credstore.backend().replace(" ", "-"),
+    )
 
 
 def clear_credential(root, st: Store, actor: str, via: str, cid) -> bool:
     c = _live(st, cid)
     gone = credstore.delete(cred_name(c["id"]))
-    _note(root, "connector.credential", actor, via, connector=c["id"], change="delete",
-          backend=credstore.backend().replace(" ", "-"))
+    _note(
+        root,
+        "connector.credential",
+        actor,
+        via,
+        connector=c["id"],
+        change="delete",
+        backend=credstore.backend().replace(" ", "-"),
+    )
     return gone
 
 
@@ -420,10 +468,18 @@ def has_credential(cid: str) -> bool:
 
 # ---- admin routes --------------------------------------------------------------------------------
 
+
 def _row(c: dict) -> dict:
-    return {"id": c["id"], "kind": c["kind"], "enabled": c["enabled"], "audience": c["audience"],
-            "config": c["config"], "created_at": c["created_at"], "updated_at": c["updated_at"],
-            "credential": has_credential(c["id"])}
+    return {
+        "id": c["id"],
+        "kind": c["kind"],
+        "enabled": c["enabled"],
+        "audience": c["audience"],
+        "config": c["config"],
+        "created_at": c["created_at"],
+        "updated_at": c["updated_at"],
+        "credential": has_credential(c["id"]),
+    }
 
 
 def _list(request, p, view, body):
@@ -431,15 +487,31 @@ def _list(request, p, view, body):
 
 
 def _add(request, p, view, body):
-    add(request.app.state.root, store(request), p.user_id, "web", body.get("id"),
-        body.get("kind"), body.get("audience"), body.get("config", {}))
+    add(
+        request.app.state.root,
+        store(request),
+        p.user_id,
+        "web",
+        body.get("id"),
+        body.get("kind"),
+        body.get("audience"),
+        body.get("config", {}),
+    )
     return {"ok": True}
 
 
 def _update(request, p, view, body):
     """`{"id", "enabled"?, "audience"?, "config"?}`; a config replaces the whole config."""
-    update(request.app.state.root, store(request), p.user_id, "web", body.get("id"),
-           enabled=body.get("enabled"), audience=body.get("audience"), config=body.get("config"))
+    update(
+        request.app.state.root,
+        store(request),
+        p.user_id,
+        "web",
+        body.get("id"),
+        enabled=body.get("enabled"),
+        audience=body.get("audience"),
+        config=body.get("config"),
+    )
     return {"ok": True}
 
 
@@ -450,8 +522,14 @@ def _remove(request, p, view, body):
 
 def _credential(request, p, view, body):
     """`{"id", "secret"}`: the secret is stored, never echoed."""
-    set_credential(request.app.state.root, store(request), p.user_id, "web", body.get("id"),
-                   text(body, "secret", SECRET_MAX).encode())
+    set_credential(
+        request.app.state.root,
+        store(request),
+        p.user_id,
+        "web",
+        body.get("id"),
+        text(body, "secret", SECRET_MAX).encode(),
+    )
     return {"ok": True}
 
 
@@ -462,41 +540,63 @@ def _credential_remove(request, p, view, body):
 
 def routes() -> list:
     g, po = ["GET"], ["POST"]
-    table = [("connectors", g, _list), ("connectors", po, _add),
-             ("connectors/update", po, _update), ("connectors/remove", po, _remove),
-             ("connectors/credential", po, _credential),
-             ("connectors/credential/remove", po, _credential_remove)]
-    return [Route(f"/api/team/admin/{path}", endpoint(work, "admin"), methods=m)
-            for path, m, work in table]
+    table = [
+        ("connectors", g, _list),
+        ("connectors", po, _add),
+        ("connectors/update", po, _update),
+        ("connectors/remove", po, _remove),
+        ("connectors/credential", po, _credential),
+        ("connectors/credential/remove", po, _credential_remove),
+    ]
+    return [
+        Route(f"/api/team/admin/{path}", endpoint(work, "admin"), methods=m)
+        for path, m, work in table
+    ]
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
     from keepfold_business import conn_ids, conn_sync
+
     return [*routes(), *conn_ids.routes()], [conn_sync.job(root, cfg)]
 
 
 # ---- command line --------------------------------------------------------------------------------
 
+
 def cli_connector(args: list[str]) -> int:
     if args[:1] == ["map"]:  # identity mapping lives in conn_ids
         from keepfold_business import conn_ids
+
         return conn_ids.cli_map(args[1:])
-    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business connector",
-                                 description="Connectors: mirror an upstream system under its "
-                                 "own access rules.")
+    ap = argparse.ArgumentParser(
+        parents=[ROOT],
+        prog="keepfold business connector",
+        description="Connectors: mirror an upstream system under its own access rules.",
+    )
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list", help="List connectors.", parents=[ROOT])
     p = sub.add_parser("add", help="Add a connector (it has no credential yet).", parents=[ROOT])
     p.add_argument("id", help="A short id: lowercase letters, digits and dashes.")
     p.add_argument("--kind", required=True)
-    p.add_argument("--audience", action="append", required=True, metavar="WHO",
-                   help="Who may see it: * or a group (g-...) or user (u-...) id; repeatable.")
+    p.add_argument(
+        "--audience",
+        action="append",
+        required=True,
+        metavar="WHO",
+        help="Who may see it: * or a group (g-...) or user (u-...) id; repeatable.",
+    )
     p.add_argument("--config", default="{}", help="Settings as a JSON object (no secrets).")
-    for name, what in (("enable", "Turn a connector on."), ("disable", "Turn a connector off."),
-                       ("rm", "Delete a connector, its credential and its stored items.")):
+    for name, what in (
+        ("enable", "Turn a connector on."),
+        ("disable", "Turn a connector off."),
+        ("rm", "Delete a connector, its credential and its stored items."),
+    ):
         sub.add_parser(name, help=what, parents=[ROOT]).add_argument("id")
-    p = sub.add_parser("credential", help="Set the credential: typed hidden, or piped on "
-                       "standard input. Never an argument.", parents=[ROOT])
+    p = sub.add_parser(
+        "credential",
+        help="Set the credential: typed hidden, or piped on standard input. Never an argument.",
+        parents=[ROOT],
+    )
     p.add_argument("id")
     p.add_argument("--remove", action="store_true", help="Delete the credential instead.")
     a = ap.parse_args(args)
@@ -506,17 +606,20 @@ def cli_connector(args: list[str]) -> int:
     try:
         if a.cmd == "list":
             for c in st.connectors_list():
-                print(f"{c['id']}  {c['kind']}  {'on' if c['enabled'] else 'off'}  "
-                      f"credential {'set' if has_credential(c['id']) else 'missing'}  "
-                      f"for {', '.join(c['audience'])}")
+                print(
+                    f"{c['id']}  {c['kind']}  {'on' if c['enabled'] else 'off'}  "
+                    f"credential {'set' if has_credential(c['id']) else 'missing'}  "
+                    f"for {', '.join(c['audience'])}"
+                )
         elif a.cmd == "add":
             try:
                 cfg = json.loads(a.config)
             except ValueError:
                 raise ValueError("config is not JSON") from None
             add(root, st, "cli", "cli", a.id, a.kind, a.audience, cfg)
-            print(f"Added {a.id}. Set its credential: keepfold business connector credential "
-                  f"{a.id}")
+            print(
+                f"Added {a.id}. Set its credential: keepfold business connector credential {a.id}"
+            )
         elif a.cmd in ("enable", "disable"):
             update(root, st, "cli", "cli", a.id, enabled=a.cmd == "enable")
         elif a.cmd == "rm":

@@ -1,4 +1,5 @@
 """R64 T2: the GPU pack's install, seal and remove. A fake runner only: no GPU, no download."""
+
 from __future__ import annotations
 
 import re
@@ -27,8 +28,9 @@ class Fake:
     def __call__(self, cmd, **kw):
         self.calls.append((cmd, kw))
         if cmd[0] == "nvidia-smi":
-            return SimpleNamespace(returncode=self.smi_code, stdout=SMI.format(self.driver),
-                                   stderr="")
+            return SimpleNamespace(
+                returncode=self.smi_code, stdout=SMI.format(self.driver), stderr=""
+            )
         if cmd[1:3] == ["pip", "install"]:
             if self.uv_fails:
                 raise OSError("uv died")
@@ -113,12 +115,15 @@ def test_remove():
     assert pack.remove() is True and not pack.installed()
 
 
-@pytest.mark.parametrize("setup, text", [
-    (lambda m: m.setattr(sys, "platform", "darwin"), "this Mac"),
-    (lambda m: m.setattr(pack.platform, "machine", lambda: "arm64"), "ARM"),
-    (lambda m: m.setattr(detect, "_exe", lambda: None), "No NVIDIA"),
-    (lambda m: m.setattr(pack, "_uv", lambda: (None, None)), "uv is not on PATH"),
-])
+@pytest.mark.parametrize(
+    "setup, text",
+    [
+        (lambda m: m.setattr(sys, "platform", "darwin"), "this Mac"),
+        (lambda m: m.setattr(pack.platform, "machine", lambda: "arm64"), "ARM"),
+        (lambda m: m.setattr(detect, "_exe", lambda: None), "No NVIDIA"),
+        (lambda m: m.setattr(pack, "_uv", lambda: (None, None)), "uv is not on PATH"),
+    ],
+)
 def test_refusals(monkeypatch, setup, text):
     setup(monkeypatch)
     f = Fake()
@@ -139,8 +144,10 @@ def test_the_cli_says_it_in_a_sentence(monkeypatch):
     assert r.exit_code == 1 and "this Mac" in r.output and "Traceback" not in r.output
     r = CliRunner().invoke(cli.app, ["model", "download", "--gpu", "--voice"])
     assert r.exit_code != 0 and "--gpu stands alone" in r.output
-    assert CliRunner().invoke(cli.app, ["model", "remove", "--gpu"]).output.strip() == \
-        "no GPU pack installed"
+    assert (
+        CliRunner().invoke(cli.app, ["model", "remove", "--gpu"]).output.strip()
+        == "no GPU pack installed"
+    )
     assert CliRunner().invoke(cli.app, ["model", "remove"]).exit_code != 0
 
 
@@ -151,8 +158,11 @@ def test_the_pin_equals_the_lock():
 
 
 def test_every_requirement_has_a_sha256():
-    lines = [x for x in pack.REQUIREMENTS.read_text(encoding="utf-8").splitlines()
-             if x.strip() and not x.startswith("#")]
+    lines = [
+        x
+        for x in pack.REQUIREMENTS.read_text(encoding="utf-8").splitlines()
+        if x.strip() and not x.startswith("#")
+    ]
     pins = [i for i, x in enumerate(lines) if not x.startswith(" ")]
     assert len(pins) == 8 and all(re.fullmatch(r"[\w.-]+==\S+ \\", lines[i]) for i in pins)
     for i in pins:  # at least one hash under each pin, and nothing else

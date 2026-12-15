@@ -20,9 +20,11 @@ from keepfold.vault import Vault, VaultError, is_private, secret_pattern
 MAX_CHARS = 6000
 LINE_MAX = 300
 REPO = Path(__file__).resolve().parents[2]  # the Keepfold code checkout (src/keepfold/..)
-HEADER = ("# About me (Keepfold snapshot, {day})\n\n"
-          "Exported from my Keepfold vault on {day}; it does not update. It holds only lines I "
-          "confirmed.")
+HEADER = (
+    "# About me (Keepfold snapshot, {day})\n\n"
+    "Exported from my Keepfold vault on {day}; it does not update. It holds only lines I "
+    "confirmed."
+)
 
 
 def _clean(text: str, limit: int = LINE_MAX) -> str:
@@ -43,9 +45,13 @@ def build(vault: Vault, events: list[dict], now: datetime) -> tuple[str, int]:
     """(the Markdown snapshot within MAX_CHARS, how many live claim lines were left out as not
     act-grade)."""
     served = prime.served_claims(vault, events)
-    keeps = {"preferences": lambda h: True, "setup": lambda h: True,
-             "personality": lambda h: h in prime.PERSONALITY_HEADINGS["all"],
-             "goals": lambda h: h == "now", "profile": lambda h: True}
+    keeps = {
+        "preferences": lambda h: True,
+        "setup": lambda h: True,
+        "personality": lambda h: h in prime.PERSONALITY_HEADINGS["all"],
+        "goals": lambda h: h == "now",
+        "profile": lambda h: True,
+    }
     rows: dict[str, list] = {"preferences": [], "goals": [], "profile": []}
     skipped = 0
     unsafe = {(x["page"], x["id"]) for x in review.unsafe_lines(vault, events)}  # G6
@@ -53,9 +59,14 @@ def build(vault: Vault, events: list[dict], now: datetime) -> tuple[str, int]:
     replaced = prime.implicit_fold(vault, events, every)[0]  # S07: a value a newer one replaced
     for i, r in enumerate(every):
         keep = keeps.get(r["page"])
-        if (keep is None or not keep(r["section"].lower()) or not _page_ok(vault, r["page"])
-                or (r["page"], r["id"]) in unsafe or r["id"] in replaced
-                or claims.expired(r["text"], local_day(now))):  # agenda 4
+        if (
+            keep is None
+            or not keep(r["section"].lower())
+            or not _page_ok(vault, r["page"])
+            or (r["page"], r["id"]) in unsafe
+            or r["id"] in replaced
+            or claims.expired(r["text"], local_day(now))
+        ):  # agenda 4
             continue
         label, score = served.get((r["page"], r["section"], r["text"]), ("", 0.5))
         if not claims.act_grade(r, label):
@@ -64,15 +75,24 @@ def build(vault: Vault, events: list[dict], now: datetime) -> tuple[str, int]:
         if (text := _clean(r["text"])) and r["page"] == "profile":
             rows["profile"].append(f"- {text}")  # page order
         elif text:
-            line = (f"- {text}" if r["page"] == "goals"
-                    else f"- [{render.plain(r['section'], 60)}] {text}")
+            line = (
+                f"- {text}"
+                if r["page"] == "goals"
+                else f"- [{render.plain(r['section'], 60)}] {text}"
+            )
             rows["goals" if r["page"] == "goals" else "preferences"].append((-score, -i, line))
     sections = []
     if _page_ok(vault, "profile"):  # its summary: field, else its act-grade claim lines only
         summary = str(prime.me(vault, "profile").fields.get("summary") or "")
         summary = "" if summary.strip() == prime.PROFILE_TEMPLATE else summary  # no fact in it
-        summary = "" if claims.expired(summary, local_day(now)) or claims.unsafe(  # G6
-            summary, "profile") else _clean(claims._ANY_ID.sub("", summary), 600)
+        summary = (
+            ""
+            if claims.expired(summary, local_day(now))
+            or claims.unsafe(  # G6
+                summary, "profile"
+            )
+            else _clean(claims._ANY_ID.sub("", summary), 600)
+        )
         sections.append(("Profile", [summary] if summary else rows["profile"]))
     if _page_ok(vault, "teaching-contract"):
         rules = [s for s in map(_clean, prime.contract_core(prime.contract(vault, set()))) if s]
@@ -80,8 +100,9 @@ def build(vault: Vault, events: list[dict], now: datetime) -> tuple[str, int]:
     sections.append(("Current goals", [x[-1] for x in sorted(rows["goals"])]))
     sections.append(("Preferences", [x[-1] for x in sorted(rows["preferences"])]))
     # pasted into cloud assistants: ID numbers hidden (idmask), before the cut
-    return _fit(HEADER.format(day=local_day(now)),
-                idmask.mask_obj(sections, idmask.active())), skipped
+    return _fit(
+        HEADER.format(day=local_day(now)), idmask.mask_obj(sections, idmask.active())
+    ), skipped
 
 
 def _fit(header: str, sections: list[tuple[str, list[str]]]) -> str:
@@ -105,9 +126,15 @@ def check_target(path: Path, vault: Vault) -> Path:
     p = path.expanduser().resolve()
     for root, what in ((vault.root.resolve(), "the vault"), (REPO, "the Keepfold repo")):
         if p == root or root in p.parents:
-            raise VaultError("invalid_argument", f"Refusing to write inside {what}; pick a "
-                             "path outside it, or omit it to print to stdout.")
+            raise VaultError(
+                "invalid_argument",
+                f"Refusing to write inside {what}; pick a "
+                "path outside it, or omit it to print to stdout.",
+            )
     if folder := taint.excluded(p.parent):
-        raise VaultError("invalid_argument", f"{folder} is excluded in ~/.keepfold/config.yaml; "
-                         "refusing to write your profile there.")
+        raise VaultError(
+            "invalid_argument",
+            f"{folder} is excluded in ~/.keepfold/config.yaml; "
+            "refusing to write your profile there.",
+        )
     return p

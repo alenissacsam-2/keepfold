@@ -38,8 +38,10 @@ def test_the_adapter_writes_lessons_the_way_an_owner_does_and_answers_a_task(sys
         # one is served, first, with its page read after the playbook line
         assert "en-1-les1-1" not in rows
         old = v.path_for("note", "en-1-les1-1").read_text(encoding="utf-8")
-        assert "playbook-past" in old.split("---")[1] and "Retired " in v.read(
-            "note", "en-1-les1-1").body
+        assert (
+            "playbook-past" in old.split("---")[1]
+            and "Retired " in v.read("note", "en-1-les1-1").body
+        )
         assert rows["en-1-les1-2"]["served"] is True
         q, rec = got["lesson_current"]
         assert score_record(q, rec)

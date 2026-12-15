@@ -53,14 +53,16 @@ def test_every_policy_change_bumps_policy_gen(team_root):
     st = Store(team_root)
     g = st.gen()
     uid = kit.user(st)
-    for change in (lambda: st.users_set(uid, role="viewer"),
-                   lambda: st.spaces_add("hr", "HR"),
-                   lambda: st.grants_add("hr", uid, "read", "kit"),
-                   lambda: st.grants_remove("hr", uid),
-                   lambda: st.spaces_set("hr", retention_days=30),
-                   lambda: st.spaces_delete("hr"),
-                   lambda: st.tokens_revoke("kit", all=True),
-                   lambda: st.set("kill", "1", bump=True)):
+    for change in (
+        lambda: st.users_set(uid, role="viewer"),
+        lambda: st.spaces_add("hr", "HR"),
+        lambda: st.grants_add("hr", uid, "read", "kit"),
+        lambda: st.grants_remove("hr", uid),
+        lambda: st.spaces_set("hr", retention_days=30),
+        lambda: st.spaces_delete("hr"),
+        lambda: st.tokens_revoke("kit", all=True),
+        lambda: st.set("kill", "1", bump=True),
+    ):
         before = st.gen()
         change()
         assert st.gen() == before + 1
@@ -91,7 +93,9 @@ def test_spaces_and_grants(team_root):
     st.grants_add("hr", uid, "steward", "kit")  # replaces
     st.grants_add("hr", "*", "read", "kit")
     assert [(g["principal"], g["perm"]) for g in st.grants_list("hr")] == [
-        ("*", "read"), (uid, "steward")]
+        ("*", "read"),
+        (uid, "steward"),
+    ]
     assert st.spaces_delete("hr") and not st.spaces_delete("hr")
     assert st.spaces_list() == [] and len(st.spaces_list(include_deleted=True)) == 1
     with pytest.raises(ValueError):
@@ -131,8 +135,7 @@ def test_seat_cap_at_activation(team_root):
         st.users_set(invited, status="active")
     st.users_set(ids[0], status="disabled")
     st.users_set(invited, status="active")  # a seat came free
-    assert st.active_count() == 5 and all(
-        st.users_get(i)["status"] == "active" for i in ids[1:])
+    assert st.active_count() == 5 and all(st.users_get(i)["status"] == "active" for i in ids[1:])
     st.users_set(ids[1], role="viewer")  # a change that is not an activation needs no seat
 
 
@@ -140,8 +143,10 @@ def test_another_process_change_is_seen_on_the_next_call(team_root):
     st = Store(team_root)
     assert st.users_list() == []
     gen = st.gen()
-    kit.other_process("import sys; from pathlib import Path; from keepfold_business.store "
-                      "import Store; Store(Path(sys.argv[1])).users_add('z@firm.test')",
-                      str(team_root))
+    kit.other_process(
+        "import sys; from pathlib import Path; from keepfold_business.store "
+        "import Store; Store(Path(sys.argv[1])).users_add('z@firm.test')",
+        str(team_root),
+    )
     assert [u["email"] for u in st.users_list()] == ["z@firm.test"]
     assert st.gen() == gen + 1

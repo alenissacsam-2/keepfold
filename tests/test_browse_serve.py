@@ -1,5 +1,6 @@
 """browse_serve: the receiver, now the background import (no port since 0.3.2, which removed
 the capture extension). Tmp vaults only."""
+
 import ast
 import json
 import logging
@@ -27,7 +28,8 @@ def test_serve_runs_until_stopped_and_opens_no_port(vault):
     """The receiver is the background import only: no server, socket or token."""
     tree = ast.parse(Path(bs.__file__).read_text(encoding="utf-8"))
     mods = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names} | {
-        n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+        n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)
+    }
     assert not mods & {"socket", "http.server", "hmac", "secrets"}
     assert not any(hasattr(bs, x) for x in ("make_server", "pair", "PORT"))
     stop = threading.Event()
@@ -60,8 +62,11 @@ def _aged(monkeypatch, run, root):
 
 def test_one_run_at_a_time(monkeypatch, tmp_path):
     runs, started, release = [], threading.Event(), threading.Event()
-    p, clock, _ = _aged(monkeypatch, lambda v, **kw: (runs.append(kw["srcs"]), started.set(),
-                                                      release.wait(5)), tmp_path)
+    p, clock, _ = _aged(
+        monkeypatch,
+        lambda v, **kw: (runs.append(kw["srcs"]), started.set(), release.wait(5)),
+        tmp_path,
+    )
     t = threading.Thread(target=p.tick)
     t.start()
     assert started.wait(5)
@@ -86,8 +91,14 @@ def test_a_failed_run_logs_no_text(monkeypatch, caplog, tmp_path):
 def test_processing_prints_counts_only_progress(monkeypatch, tmp_path):
     def fake(v, progress=None, srcs=None):
         progress("comet/Default", 12, 5, None)
-        return {"days_from": "2026-11-01", "private_written": 3, "kept": 9, "private": 2,
-                "dropped": 1, "model": True}
+        return {
+            "days_from": "2026-11-01",
+            "private_written": 3,
+            "kept": 9,
+            "private": 2,
+            "dropped": 1,
+            "model": True,
+        }
 
     p, _, lines = _aged(monkeypatch, fake, tmp_path)
     assert p.tick()
@@ -106,10 +117,12 @@ def test_run_import_is_the_whole_import_with_no_since(vault, home, monkeypatch):
 
     got = {}
     monkeypatch.setattr(sources, "discover", lambda: ["a source"])
-    monkeypatch.setattr(semantic, "load_embedder", lambda download=False: got.update(
-        download=download))
-    monkeypatch.setattr(build, "run", lambda v, srcs, settings, **kw: got.update(
-        root=v.root, srcs=srcs, **kw) or {})
+    monkeypatch.setattr(
+        semantic, "load_embedder", lambda download=False: got.update(download=download)
+    )
+    monkeypatch.setattr(
+        build, "run", lambda v, srcs, settings, **kw: got.update(root=v.root, srcs=srcs, **kw) or {}
+    )
     bs.run_import(bs.Vault(vault))
     assert got["srcs"] == ["a source"] and got["root"] == vault and got["download"] is False
     assert got["runner"] is None and got["budget"] is None and "since" not in got
@@ -125,9 +138,20 @@ def test_run_import_still_imports_the_inbox_the_extension_left(vault, home, monk
     monkeypatch.setattr(semantic, "load_embedder", lambda download=False: None)
     d = vault / ".keepfold" / "browse"
     d.mkdir(parents=True)
-    (d / f"inbox-{DAY}.jsonl").write_text(json.dumps({
-        "url": "https://example.com/a", "title": "Fourier series notes", "start": START,
-        "active_ms": 60_000, "excerpt": "Some text.", "kind": "page"}) + "\n", encoding="utf-8")
+    (d / f"inbox-{DAY}.jsonl").write_text(
+        json.dumps(
+            {
+                "url": "https://example.com/a",
+                "title": "Fourier series notes",
+                "start": START,
+                "active_ms": 60_000,
+                "excerpt": "Some text.",
+                "kind": "page",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     bs.run_import(bs.Vault(vault), srcs=[])
     page = vault / "browse" / "private" / f"browse-private-{DAY}.md"
     assert "Fourier series notes" in page.read_text(encoding="utf-8")
@@ -137,10 +161,18 @@ def test_run_import_still_imports_the_inbox_the_extension_left(vault, home, monk
 
 def _last_run(vault, when: datetime) -> None:
     from keepfold.browse import build
+
     p = vault / build.STATE  # what a finished import leaves
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps({"last_run": when.strftime("%Y-%m-%dT%H:%M:%SZ"), "sources": {
-        "comet/Default": {"cursor": 1}}}), encoding="utf-8")
+    p.write_text(
+        json.dumps(
+            {
+                "last_run": when.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "sources": {"comet/Default": {"cursor": 1}},
+            }
+        ),
+        encoding="utf-8",
+    )
 
 
 def test_receiver_imports_by_itself_when_the_last_import_is_old(vault, home, monkeypatch):
@@ -148,12 +180,21 @@ def test_receiver_imports_by_itself_when_the_last_import_is_old(vault, home, mon
     start then every 10 minutes; never before a first import, never with 0, never while the
     browse-wide lock is held (a forget or deepen). Only the profiles imported before."""
     from keepfold.browse import build, sites, sources
+
     runs, lines = [], []
-    monkeypatch.setattr(sources, "discover", lambda *a, **k: [
-        sources.Source("chrome", "Default", vault / "a"),
-        sources.Source("comet", "Default", vault / "b")])
-    monkeypatch.setattr(bs, "run_import", lambda v, progress=None, srcs=None: runs.append(
-        [s.key for s in srcs]) or {})
+    monkeypatch.setattr(
+        sources,
+        "discover",
+        lambda *a, **k: [
+            sources.Source("chrome", "Default", vault / "a"),
+            sources.Source("comet", "Default", vault / "b"),
+        ],
+    )
+    monkeypatch.setattr(
+        bs,
+        "run_import",
+        lambda v, progress=None, srcs=None: runs.append([s.key for s in srcs]) or {},
+    )
     monkeypatch.setattr(bs, "run_deepen", lambda v, say=None, background=False: None)  # no model
     now = datetime(2026, 11, 19, 12, tzinfo=UTC)
     t = [0.0]
@@ -199,20 +240,22 @@ def test_an_unreadable_config_stops_every_browsing_import(vault, home, caplog):
     from keepfold import taint
     from keepfold.browse import Settings, build, store
     from keepfold.vault import VaultError
+
     v = bs.Vault(vault)
     _last_run(vault, datetime.now(UTC) - timedelta(hours=7))
     assert bs.auto_import_due(v)
     (home / ".keepfold").mkdir(exist_ok=True)
-    (home / ".keepfold" / "config.yaml").write_text("browse:\n  deny: [bank.example\n",
-                                                  encoding="utf-8")
+    (home / ".keepfold" / "config.yaml").write_text(
+        "browse:\n  deny: [bank.example\n", encoding="utf-8"
+    )
     err = taint.config_error()
     assert err and err.endswith("ParserError at line 3")
     with caplog.at_level(logging.WARNING, logger=bs.__name__):
         assert not bs.auto_import_due(v) and not bs.auto_import_due(v, live=True)
     assert [r.getMessage() for r in caplog.records] == [
-        f"browse: automatic import skipped: {err}"] * 2
-    for go in (lambda: build.run(v, [], Settings()),
-               lambda: store.migrate(v, settings=Settings())):
+        f"browse: automatic import skipped: {err}"
+    ] * 2
+    for go in (lambda: build.run(v, [], Settings()), lambda: store.migrate(v, settings=Settings())):
         with pytest.raises(VaultError, match="so the browsing import is off"):
             go()
 
@@ -230,6 +273,7 @@ def test_a_failing_check_never_ends_the_receivers_loop(tmp_path, monkeypatch):
 
     from keepfold import browse_serve
     from keepfold.vault import Vault
+
     (tmp_path / ".keepfold").mkdir()
     proc = browse_serve.Processor(Vault(tmp_path))
     calls = []
@@ -240,6 +284,7 @@ def test_a_failing_check_never_ends_the_receivers_loop(tmp_path, monkeypatch):
             raise PermissionError("a profile folder")
         stop.set()
         return False
+
     stop = threading.Event()
     monkeypatch.setattr(proc, "tick", tick)
     proc.loop(stop, every=0.01)
@@ -250,9 +295,11 @@ def test_auto_sources_is_empty_when_the_browsers_cannot_be_listed(tmp_path, monk
     from keepfold import browse_serve
     from keepfold.browse import sources
     from keepfold.vault import Vault
+
     (tmp_path / ".keepfold").mkdir()
 
     def denied(*a, **k):
         raise PermissionError("denied")
+
     monkeypatch.setattr(sources, "chosen", denied)
     assert browse_serve.auto_sources(Vault(tmp_path)) == []

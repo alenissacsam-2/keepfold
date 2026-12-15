@@ -36,14 +36,21 @@ VARIANTS = {  # name -> (semantic.LIGHT, semantic.ORT_LEVEL)
     "light": (True, "ORT_ENABLE_ALL"),
     "light-ext": (True, "ORT_ENABLE_EXTENDED"),
 }
-TEXTS = ["keepfold", "what do I know about graphs", "Photosynthesis converts light. " * 150,
-         "日本語 emoji 😀 café", "", "x" * 3000,
-         *[f"note {i} about topic {i % 7} spaced repetition" for i in range(30)]]
+TEXTS = [
+    "keepfold",
+    "what do I know about graphs",
+    "Photosynthesis converts light. " * 150,
+    "日本語 emoji 😀 café",
+    "",
+    "x" * 3000,
+    *[f"note {i} about topic {i % 7} spaced repetition" for i in range(30)],
+]
 
 
 def peak_ws_mb() -> float:
     if sys.platform != "win32":
         import resource
+
         return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024  # KB on Linux
     sys.path.insert(0, str(HERE))
     from memory_probe import MB, _Counters
@@ -68,9 +75,17 @@ def child(variant: str) -> None:
     t2 = time.perf_counter()
     emb([semantic.QUERY_PREFIX + "keepfold"])
     t3 = time.perf_counter()
-    print(json.dumps({"import": (t1 - t0) * 1000, "load": (t2 - t1) * 1000,
-                      "first": (t3 - t2) * 1000, "peak_mb": peak_ws_mb(),
-                      "fastembed": "fastembed" in sys.modules}))
+    print(
+        json.dumps(
+            {
+                "import": (t1 - t0) * 1000,
+                "load": (t2 - t1) * 1000,
+                "first": (t3 - t2) * 1000,
+                "peak_mb": peak_ws_mb(),
+                "fastembed": "fastembed" in sys.modules,
+            }
+        )
+    )
 
 
 def diff() -> None:
@@ -85,8 +100,10 @@ def diff() -> None:
     ref = out["fastembed"]
     for name, v in out.items():
         cos = (v * ref).sum(1)
-        print(f"{name:10s} max abs diff vs fastembed {np.abs(v - ref).max():.3g}, "
-              f"min cosine {cos.min():.7f}, {len(v)} texts")
+        print(
+            f"{name:10s} max abs diff vs fastembed {np.abs(v - ref).max():.3g}, "
+            f"min cosine {cos.min():.7f}, {len(v)} texts"
+        )
 
 
 def _times() -> tuple[int, int] | None:
@@ -117,8 +134,12 @@ def main() -> None:
     before = _times()
     for _ in range(a.runs):
         for n in names:
-            r = subprocess.run([sys.executable, __file__, "--home", a.home, "--child", n],
-                               capture_output=True, text=True, check=True)
+            r = subprocess.run(
+                [sys.executable, __file__, "--home", a.home, "--child", n],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
             rows[n].append(json.loads(r.stdout.strip().splitlines()[-1]))
     after = _times()
     if before and after:
@@ -129,10 +150,14 @@ def main() -> None:
         xs = sorted(xs)
         return xs[min(len(xs) - 1, round(p * (len(xs) - 1)))]
 
-    print(f"n={a.runs} fresh processes per variant, alternating; ms (median / p95), "
-          "MB peak working set")
-    print(f"{'variant':10s} {'import':>14s} {'load':>14s} {'first embed':>14s} {'total':>14s} "
-          f"{'peak MB':>12s}")
+    print(
+        f"n={a.runs} fresh processes per variant, alternating; ms (median / p95), "
+        "MB peak working set"
+    )
+    print(
+        f"{'variant':10s} {'import':>14s} {'load':>14s} {'first embed':>14s} {'total':>14s} "
+        f"{'peak MB':>12s}"
+    )
     for n in names:
         cells = []
         for k in ("import", "load", "first", "total", "peak_mb"):

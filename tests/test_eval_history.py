@@ -40,7 +40,7 @@ def test_runs_pair_only_on_the_same_day_and_index_across_commits(root, monkeypat
     run(root, "aaa", monkeypatch)  # same commit: appended, but not a before/after pair
     again = recall_rows(root)
     assert len(again) == 2 * len(rows)
-    assert again[:len(rows)] == again[len(rows):]  # nothing changed: identical rows
+    assert again[: len(rows)] == again[len(rows) :]  # nothing changed: identical rows
 
     after = run(root, "bbb", monkeypatch)
     assert "vs aaa" in after and "+0.000" in after
@@ -86,10 +86,22 @@ def test_a_page_edit_changes_the_index_key(root, monkeypatch):  # noqa: F811
 def test_rows_and_empty_runs():
     learning = {"n": 41, "brier": 0.157, "brier_base": 0.238}
     rows = eval_history.rows({}, 0, 8, learning, date="2026-11-16", sha="a", index="i")
-    assert rows == [{"date": "2026-11-16", "git_sha": "a", "index": "i", "metric": "brier",
-                     "variant": "all", "value": 0.157, "n": 41, "baseline_value": 0.238}]
+    assert rows == [
+        {
+            "date": "2026-11-16",
+            "git_sha": "a",
+            "index": "i",
+            "metric": "brier",
+            "variant": "all",
+            "value": 0.157,
+            "n": 41,
+            "baseline_value": 0.238,
+        }
+    ]
     assert "-0.081" in eval_history.text(rows, {})
-    assert eval_history.rows({"current": (0.0, 0.0)}, 0, 8, {"n": 0}, date="d", sha="a",
-                             index="i") == []
+    assert (
+        eval_history.rows({"current": (0.0, 0.0)}, 0, 8, {"n": 0}, date="d", sha="a", index="i")
+        == []
+    )
     assert eval_history.text([], {}).startswith("nothing to measure yet")
     assert eval_history.git_sha()  # this checkout's commit, or "unknown"

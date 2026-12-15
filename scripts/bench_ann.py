@@ -45,8 +45,14 @@ def _pct(xs, p):
     return float(np.percentile(xs, p))
 
 
-def synthetic(rows: int, out: Path | None, dim: int = 384, queries: int = 200, k: int = 50,
-              tmp: Path = Path("ann-bench")) -> None:
+def synthetic(
+    rows: int,
+    out: Path | None,
+    dim: int = 384,
+    queries: int = 200,
+    k: int = 50,
+    tmp: Path = Path("ann-bench"),
+) -> None:
     """The matrix lives in a memory-mapped file under `tmp` (3 GB at 2M rows), so the run needs
     little RAM beyond the index (0.8 GB at 2M rows); the exact top k is one blocked pass."""
     from usearch.index import Index
@@ -59,8 +65,14 @@ def synthetic(rows: int, out: Path | None, dim: int = 384, queries: int = 200, k
     centers = rng.normal(size=(max(100, rows // 1000), dim)).astype(np.float32)
     centers /= np.linalg.norm(centers, axis=1, keepdims=True)
     mat = np.lib.format.open_memmap(f, mode="w+", dtype=np.float32, shape=(rows, dim))
-    index = Index(ndim=dim, metric="cos", dtype="i8", connectivity=au.CONNECTIVITY,
-                  expansion_add=au.EXPANSION_ADD, expansion_search=au.EXPANSION_SEARCH)
+    index = Index(
+        ndim=dim,
+        metric="cos",
+        dtype="i8",
+        connectivity=au.CONNECTIVITY,
+        expansion_add=au.EXPANSION_ADD,
+        expansion_search=au.EXPANSION_SEARCH,
+    )
     build = 0.0
     for a in range(0, rows, au.BLOCK):
         b = min(rows, a + au.BLOCK)
@@ -78,10 +90,11 @@ def synthetic(rows: int, out: Path | None, dim: int = 384, queries: int = 200, k
     top = np.zeros((queries, k), np.int64)
     best = np.full((queries, k), -2.0, np.float32)
     for a in range(0, rows, 100_000):  # one pass: the exact top k of every query
-        blk = qs @ np.asarray(mat[a:a + 100_000]).T
+        blk = qs @ np.asarray(mat[a : a + 100_000]).T
         cand = np.concatenate([best, blk], axis=1)
-        ids = np.concatenate([top, np.broadcast_to(np.arange(a, a + blk.shape[1]), blk.shape)],
-                             axis=1)
+        ids = np.concatenate(
+            [top, np.broadcast_to(np.arange(a, a + blk.shape[1]), blk.shape)], axis=1
+        )
         o = np.argpartition(-cand, k - 1, axis=1)[:, :k]
         best, top = np.take_along_axis(cand, o, 1), np.take_along_axis(ids, o, 1)
     ms, rec, rec_k = [], [], []
@@ -96,12 +109,23 @@ def synthetic(rows: int, out: Path | None, dim: int = 384, queries: int = 200, k
     mb = index.memory_usage / 1e6
     del mat
     f.unlink(missing_ok=True)
-    _out(out, "synthetic.jsonl", {
-        "mode": "synthetic", "rows": rows, "dim": dim, "build_s": round(build, 1),
-        "index_mb": round(mb, 1), "search_ms_p50": round(_pct(ms, 50), 2),
-        "search_ms_p95": round(_pct(ms, 95), 2), "recall@50": round(statistics.mean(rec), 4),
-        "recall@40_at_limit10": round(statistics.mean(rec_k), 4), "queries": queries,
-        "load": os.environ.get("BENCH_LOAD", "unrecorded")})
+    _out(
+        out,
+        "synthetic.jsonl",
+        {
+            "mode": "synthetic",
+            "rows": rows,
+            "dim": dim,
+            "build_s": round(build, 1),
+            "index_mb": round(mb, 1),
+            "search_ms_p50": round(_pct(ms, 50), 2),
+            "search_ms_p95": round(_pct(ms, 95), 2),
+            "recall@50": round(statistics.mean(rec), 4),
+            "recall@40_at_limit10": round(statistics.mean(rec_k), 4),
+            "queries": queries,
+            "load": os.environ.get("BENCH_LOAD", "unrecorded"),
+        },
+    )
 
 
 def planted(pages: int, tmp: Path, out: Path | None) -> None:
@@ -177,7 +201,7 @@ def planted(pages: int, tmp: Path, out: Path | None) -> None:
 
     ann._TIERS.clear()
     old = ann.EXACT_LIMIT_ROWS
-    ann.EXACT_LIMIT_ROWS = 10 ** 9
+    ann.EXACT_LIMIT_ROWS = 10**9
     ex50, exnd, extops = ranking()
     ann.EXACT_LIMIT_ROWS = 0
     ann.register(ann.APPROX, tier)
@@ -187,18 +211,33 @@ def planted(pages: int, tmp: Path, out: Path | None) -> None:
     r50, rnd, rtops = ranking()
     same_rebuild = sum(a[:10] == b[:10] for a, b in zip(atops, rtops, strict=True))
     ann.EXACT_LIMIT_ROWS = old
-    _out(out, "planted.jsonl", {
-        "mode": "planted", "pages": pages, "chunk_rows": rows_n, "questions": len(qs),
-        "embed_s": round(embed_s, 1), "build_s": round(build_s, 1),
-        "index_mb": round(path.stat().st_size / 1e6, 1),
-        "gate1_recall@50_real": round(g1_real, 4), "gate1_recall@50_synthetic": round(g1_synth, 4),
-        "gate1_recall@50_all": round(g1_all, 4), "cand_ms_p50": round(p50, 2),
-        "cand_ms_p95": round(p95, 2), "exact_recall@50": round(ex50, 4),
-        "tier_recall@50": round(a50, 4), "exact_ndcg10": round(exnd, 4),
-        "tier_ndcg10": round(annd, 4), "gate2_ndcg_drop": round(exnd - annd, 4),
-        "top10_same_as_exact": f"{same_rank}/{len(qs)}",
-        "rebuild_top10_same": f"{same_rebuild}/{len(qs)}", "rebuild_ndcg10": round(rnd, 4),
-        "load": os.environ.get("BENCH_LOAD", "unrecorded")})
+    _out(
+        out,
+        "planted.jsonl",
+        {
+            "mode": "planted",
+            "pages": pages,
+            "chunk_rows": rows_n,
+            "questions": len(qs),
+            "embed_s": round(embed_s, 1),
+            "build_s": round(build_s, 1),
+            "index_mb": round(path.stat().st_size / 1e6, 1),
+            "gate1_recall@50_real": round(g1_real, 4),
+            "gate1_recall@50_synthetic": round(g1_synth, 4),
+            "gate1_recall@50_all": round(g1_all, 4),
+            "cand_ms_p50": round(p50, 2),
+            "cand_ms_p95": round(p95, 2),
+            "exact_recall@50": round(ex50, 4),
+            "tier_recall@50": round(a50, 4),
+            "exact_ndcg10": round(exnd, 4),
+            "tier_ndcg10": round(annd, 4),
+            "gate2_ndcg_drop": round(exnd - annd, 4),
+            "top10_same_as_exact": f"{same_rank}/{len(qs)}",
+            "rebuild_top10_same": f"{same_rebuild}/{len(qs)}",
+            "rebuild_ndcg10": round(rnd, 4),
+            "load": os.environ.get("BENCH_LOAD", "unrecorded"),
+        },
+    )
     semantic.release()
 
 
@@ -207,8 +246,9 @@ def main() -> None:
     ap.add_argument("mode", choices=("synthetic", "planted"))
     ap.add_argument("--rows", type=int, default=2_000_000)
     ap.add_argument("--pages", type=int, default=50_000)
-    ap.add_argument("--tmp", type=Path, default=Path(os.environ.get("KEEPFOLD_BENCH_TMP", "")
-                                                     or "ann-bench"))
+    ap.add_argument(
+        "--tmp", type=Path, default=Path(os.environ.get("KEEPFOLD_BENCH_TMP", "") or "ann-bench")
+    )
     ap.add_argument("--out", type=Path)
     a = ap.parse_args()
     if a.mode == "synthetic":

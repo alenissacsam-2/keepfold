@@ -8,8 +8,10 @@ from test_web_home import H, approve, propose
 from test_web_home import w as w  # noqa: F401
 from webkit import call
 
-MARKUP = ("<script>alert(1)</script> [click](http://evil.test/x) ![i](http://x/y.png) "
-          "<img src=x onerror=1> " + "x" * 90)
+MARKUP = (
+    "<script>alert(1)</script> [click](http://evil.test/x) ![i](http://x/y.png) "
+    "<img src=x onerror=1> " + "x" * 90
+)
 
 
 def _clean(title: str):

@@ -30,8 +30,11 @@ def hello() -> None:
 def _installed(monkeypatch):
     """Only what each test registers is installed: no business package."""
     eps = EntryPoints([])
-    monkeypatch.setattr(seams, "entry_points", lambda group, name=None: eps.select(
-        group=group, **({"name": name} if name else {})))
+    monkeypatch.setattr(
+        seams,
+        "entry_points",
+        lambda group, name=None: eps.select(group=group, **({"name": name} if name else {})),
+    )
     seams.filter.cache_clear()
     yield
     seams.filter.cache_clear()
@@ -72,8 +75,12 @@ def test_a_plain_vault_has_nothing_to_release(root):
 
 
 def test_cli_entry_points_mount_as_sub_apps(monkeypatch):
-    eps = EntryPoints([EntryPoint("extra", "test_vault_release:plugin", "keepfold.cli"),
-                       EntryPoint("odd", "test_vault_release:FIXTURE", "keepfold.cli")])
+    eps = EntryPoints(
+        [
+            EntryPoint("extra", "test_vault_release:plugin", "keepfold.cli"),
+            EntryPoint("odd", "test_vault_release:FIXTURE", "keepfold.cli"),
+        ]
+    )
     monkeypatch.setattr(seams, "entry_points", lambda group, name=None: eps.select(group=group))
     target = typer.Typer()
     target.command()(lambda: None)

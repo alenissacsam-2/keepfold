@@ -245,7 +245,10 @@ def browser() -> str:
         if found := shutil.which(name):
             return found
     for var in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
-        for rel in ("Google/Chrome/Application/chrome.exe", "Microsoft/Edge/Application/msedge.exe"):
+        for rel in (
+            "Google/Chrome/Application/chrome.exe",
+            "Microsoft/Edge/Application/msedge.exe",
+        ):
             if os.environ.get(var) and (p := Path(os.environ[var]) / rel).is_file():
                 return str(p)
     sys.exit("no Chrome or Edge found (KEEPFOLD_TEST_BROWSER)")
@@ -272,9 +275,21 @@ def blob_for(n: int, work: Path) -> tuple[dict, float]:
         layout_s = round(time.perf_counter() - t, 2)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    d = {"brain": blob, "pages": [{"id": p["id"], "title": p["title"], "cluster": p["cluster"],
-                                    "links": p["links"], "updated": p["updated"], "date": None}
-                                   for p in pages], "layout_s": layout_s}
+    d = {
+        "brain": blob,
+        "pages": [
+            {
+                "id": p["id"],
+                "title": p["title"],
+                "cluster": p["cluster"],
+                "links": p["links"],
+                "updated": p["updated"],
+                "date": None,
+            }
+            for p in pages
+        ],
+        "layout_s": layout_s,
+    }
     cache.write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
     return d, layout_s
 
@@ -282,14 +297,33 @@ def blob_for(n: int, work: Path) -> tuple[dict, float]:
 def js_text(ref: str | None) -> str:
     if not ref:
         return JS.read_text(encoding="utf-8")
-    return subprocess.run(["git", "-C", str(ROOT), "show", f"{ref}:src/keepfold/assets/brain3d.js"],
-                          capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    return subprocess.run(
+        ["git", "-C", str(ROOT), "show", f"{ref}:src/keepfold/assets/brain3d.js"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    ).stdout
 
 
-def drive(work: Path, n: int, js: str, tag: str, *, shot: Path | None = None, frames: int = 120,
-          picks: int = 40, reduced: bool = False, limit: int = 600, camera: str = "undefined", prof: bool = False) -> dict:
+def drive(
+    work: Path,
+    n: int,
+    js: str,
+    tag: str,
+    *,
+    shot: Path | None = None,
+    frames: int = 120,
+    picks: int = 40,
+    reduced: bool = False,
+    limit: int = 600,
+    camera: str = "undefined",
+    prof: bool = False,
+) -> dict:
     d, _ = blob_for(n, work)
-    blob = json.dumps({"brain": d["brain"], "pages": d["pages"]}, separators=(",", ":")).replace("<", "\\u003c")
+    blob = json.dumps({"brain": d["brain"], "pages": d["pages"]}, separators=(",", ":")).replace(
+        "<", "\\u003c"
+    )
     page = work / f"page-{n}-{tag}.html"
     page.write_text(PAGE % (W, H, blob, js), encoding="utf-8")
     run = work / f"run-{n}-{tag}"
@@ -297,14 +331,38 @@ def drive(work: Path, n: int, js: str, tag: str, *, shot: Path | None = None, fr
     run.mkdir()
     (run / "driver.cjs").write_text(DRIVER, encoding="utf-8")
     (run / "hook.js").write_text(HOOK, encoding="utf-8")
-    script = (SCRIPT.replace("__FRAMES__", str(frames)).replace("__PICKS__", str(picks))
-              .replace("__SHOT__", "true" if shot else "false").replace("__CAM__", camera).replace("__HOVERS__", "20"))
-    (run / "cfg.json").write_text(json.dumps({
-        "browser": browser(), "profile": str(run / "profile"), "page": str(page), "hook": str(run / "hook.js"),
-        "script": script, "w": W, "h": H, "reduced": reduced, "limit": limit,
-        "shot": str(shot) if shot else "", "prof": prof}), encoding="utf-8")
-    r = subprocess.run(["node", str(run / "driver.cjs"), str(run / "cfg.json")], capture_output=True,
-                       text=True, encoding="utf-8", timeout=limit + 120)
+    script = (
+        SCRIPT.replace("__FRAMES__", str(frames))
+        .replace("__PICKS__", str(picks))
+        .replace("__SHOT__", "true" if shot else "false")
+        .replace("__CAM__", camera)
+        .replace("__HOVERS__", "20")
+    )
+    (run / "cfg.json").write_text(
+        json.dumps(
+            {
+                "browser": browser(),
+                "profile": str(run / "profile"),
+                "page": str(page),
+                "hook": str(run / "hook.js"),
+                "script": script,
+                "w": W,
+                "h": H,
+                "reduced": reduced,
+                "limit": limit,
+                "shot": str(shot) if shot else "",
+                "prof": prof,
+            }
+        ),
+        encoding="utf-8",
+    )
+    r = subprocess.run(
+        ["node", str(run / "driver.cjs"), str(run / "cfg.json")],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=limit + 120,
+    )
     line = (r.stdout.strip().splitlines() or ["{}"])[-1]
     out = json.loads(line)
     if "fatal" in out:
@@ -321,8 +379,11 @@ def diff(a: Path, b: Path) -> dict:
     if x.shape != y.shape:
         return {"error": f"sizes differ {x.size} {y.size}"}
     d = np.abs(x - y).reshape(-1, 4)[:, :3]
-    return {"mean_abs": round(float(d.mean()), 4), "max": int(d.max()),
-            "share_over_8": round(float((d.max(axis=1) > 8).mean()), 6)}
+    return {
+        "mean_abs": round(float(d.mean()), 4),
+        "max": int(d.max()),
+        "share_over_8": round(float((d.max(axis=1) > 8).mean()), 6),
+    }
 
 
 def med_of(rs: list[dict], *path: str) -> float | None:
@@ -344,12 +405,23 @@ def main() -> None:
     ap.add_argument("--ref", help="a git revision whose brain3d.js is measured instead of the file")
     ap.add_argument("--label", default="")
     ap.add_argument("--out", default=str(ROOT / "docs" / "design" / "v12" / "brain-bench"))
-    ap.add_argument("--work", default=os.path.join(os.environ.get("TMP", tempfile.gettempdir()), "bench-brain3d"))
-    ap.add_argument("--shot", help="write a raw RGBA picture of the preset view (needs one --sizes)")
+    ap.add_argument(
+        "--work",
+        default=os.path.join(os.environ.get("TMP", tempfile.gettempdir()), "bench-brain3d"),
+    )
+    ap.add_argument(
+        "--shot", help="write a raw RGBA picture of the preset view (needs one --sizes)"
+    )
     ap.add_argument("--diff", nargs=2, metavar=("A", "B"))
-    ap.add_argument("--same", metavar="REF", help="the 10k view of this file against REF's: exit 1 when it differs")
+    ap.add_argument(
+        "--same",
+        metavar="REF",
+        help="the 10k view of this file against REF's: exit 1 when it differs",
+    )
     ap.add_argument("--note", default="")
-    ap.add_argument("--profile", action="store_true", help="one run, print the CPU self-time top 25")
+    ap.add_argument(
+        "--profile", action="store_true", help="one run, print the CPU self-time top 25"
+    )
     a = ap.parse_args()
     if a.diff:
         print(json.dumps(diff(Path(a.diff[0]), Path(a.diff[1]))))
@@ -375,8 +447,13 @@ def main() -> None:
         r = drive(work, a.sizes[0], js, "prof", prof=True, frames=a.frames)
         print("\n".join(r["profile"] + r["mount_lines"]))
         return
-    res: dict = {"label": a.label or (a.ref or "worktree"), "host": f"{platform.processor()} {os.cpu_count()} cpus",
-                 "note": a.note, "runs": a.runs, "sizes": {}}
+    res: dict = {
+        "label": a.label or (a.ref or "worktree"),
+        "host": f"{platform.processor()} {os.cpu_count()} cpus",
+        "note": a.note,
+        "runs": a.runs,
+        "sizes": {},
+    }
     for n in a.sizes:
         _, layout_s = blob_for(n, work)
         rs = []
@@ -384,29 +461,51 @@ def main() -> None:
             r = drive(work, n, js, f"r{k}", frames=a.frames)
             assert not r["errors"], r["errors"][:3]
             rs.append(r)
-            print(n, k, json.dumps({x: r[x] for x in ("mount_sync_ms", "mount_ms", "frame", "pick", "hover")}), flush=True)
+            print(
+                n,
+                k,
+                json.dumps(
+                    {x: r[x] for x in ("mount_sync_ms", "mount_ms", "frame", "pick", "hover")}
+                ),
+                flush=True,
+            )
         res["sizes"][str(n)] = {
-            "runs": rs, "layout_s": layout_s, "mount_ms": med_of(rs, "mount_ms"), "mount_sync_ms": med_of(rs, "mount_sync_ms"),
-            "frame_median_ms": med_of(rs, "frame", "median"), "frame_p95_ms": med_of(rs, "frame", "p95"),
-            "frame_cpu_median_ms": med_of(rs, "frame_cpu", "median"), "frame_cpu_p95_ms": med_of(rs, "frame_cpu", "p95"),
-            "pick_median_ms": med_of(rs, "pick", "median"), "pick_p95_ms": med_of(rs, "pick", "p95"),
-            "hover_call_median_ms": med_of(rs, "hover", "call_median"), "hover_call_p95_ms": med_of(rs, "hover", "call_p95"),
+            "runs": rs,
+            "layout_s": layout_s,
+            "mount_ms": med_of(rs, "mount_ms"),
+            "mount_sync_ms": med_of(rs, "mount_sync_ms"),
+            "frame_median_ms": med_of(rs, "frame", "median"),
+            "frame_p95_ms": med_of(rs, "frame", "p95"),
+            "frame_cpu_median_ms": med_of(rs, "frame_cpu", "median"),
+            "frame_cpu_p95_ms": med_of(rs, "frame_cpu", "p95"),
+            "pick_median_ms": med_of(rs, "pick", "median"),
+            "pick_p95_ms": med_of(rs, "pick", "p95"),
+            "hover_call_median_ms": med_of(rs, "hover", "call_median"),
+            "hover_call_p95_ms": med_of(rs, "hover", "call_p95"),
             "hover_frame_median_ms": med_of(rs, "hover", "frame_median"),
-            "renderer": rs[0].get("renderer")}
+            "renderer": rs[0].get("renderer"),
+        }
     text = json.dumps(res, indent=1, sort_keys=True)
     d = Path(a.out)
     d.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     (d / f"brain3d-{res['label']}-{stamp}.json").write_text(text, encoding="utf-8")
-    rows = ["| pages | mount call ms | mount ms | frame med | frame p95 | cpu med | cpu p95 | pick med | pick p95 | hover call med | hover call p95 | layout s (Python) |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    rows = [
+        "| pages | mount call ms | mount ms | frame med | frame p95 | cpu med | cpu p95 | pick med | pick p95 | hover call med | hover call p95 | layout s (Python) |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
     for n, s in res["sizes"].items():
-        rows.append(f"| {n} | {s['mount_sync_ms']} | {s['mount_ms']} | {s['frame_median_ms']} | {s['frame_p95_ms']} | {s['frame_cpu_median_ms']} | "
-                    f"{s['frame_cpu_p95_ms']} | {s['pick_median_ms']} | {s['pick_p95_ms']} | {s['hover_call_median_ms']} | {s['hover_call_p95_ms']} | {s['layout_s']} |")
+        rows.append(
+            f"| {n} | {s['mount_sync_ms']} | {s['mount_ms']} | {s['frame_median_ms']} | {s['frame_p95_ms']} | {s['frame_cpu_median_ms']} | "
+            f"{s['frame_cpu_p95_ms']} | {s['pick_median_ms']} | {s['pick_p95_ms']} | {s['hover_call_median_ms']} | {s['hover_call_p95_ms']} | {s['layout_s']} |"
+        )
     print("\n".join(rows))
     (d / f"brain3d-{res['label']}-{stamp}.md").write_text(
-        f"brain3d bench, {res['label']}, median of {a.runs} runs (a loaded box is noisy). {a.note}\n\n" + "\n".join(rows) + "\n",
-        encoding="utf-8")
+        f"brain3d bench, {res['label']}, median of {a.runs} runs (a loaded box is noisy). {a.note}\n\n"
+        + "\n".join(rows)
+        + "\n",
+        encoding="utf-8",
+    )
 
 
 if __name__ == "__main__":

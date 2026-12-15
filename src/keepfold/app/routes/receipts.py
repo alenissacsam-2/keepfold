@@ -22,6 +22,7 @@ class ReceiptsRoutes:
 
     def receipts(self, query: dict | None = None) -> dict:
         from keepfold import receipts
+
         raw = ((query or {}).get("since") or [None])[0]
         now = datetime.now(UTC)
         if raw is None:  # the Keepfold day's start (04:00 local)
@@ -38,14 +39,22 @@ class ReceiptsRoutes:
         key = (v.root, EventLog(v).signature(), since)
         if _LAST.get("key") != key:  # the 15 s poll reads the same log again and again
             _LAST.update(key=key, out=receipts.fold(v, since))
-        return {"receipts": _LAST["out"], "undo_for": receipts.UNDO_FOR,
-                "now": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
+        return {
+            "receipts": _LAST["out"],
+            "undo_for": receipts.UNDO_FOR,
+            "now": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
 
     def receipts_undo(self, body: dict) -> dict:
         from keepfold import receipts, undo
+
         ids = body.get("events")
-        if (not isinstance(ids, list) or not ids or len(ids) > MAX_EVENTS
-                or not all(isinstance(i, str) and EVENT_ID.fullmatch(i) for i in ids)):
+        if (
+            not isinstance(ids, list)
+            or not ids
+            or len(ids) > MAX_EVENTS
+            or not all(isinstance(i, str) and EVENT_ID.fullmatch(i) for i in ids)
+        ):
             raise ValueError("events must be a receipt's event ids")
         v = self._vault()
         found = receipts.find(v, ids)

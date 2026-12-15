@@ -40,7 +40,7 @@ def _request(url, body, timeout):
     if url.startswith(OLLAMA):
         if not (fake := os.environ.get("KEEPFOLD_E2E_OLLAMA")):
             raise OSError("no Ollama in the E2E tests")
-        url = fake + url[len(OLLAMA):]
+        url = fake + url[len(OLLAMA) :]
     return _real_request(url, body, timeout)
 
 

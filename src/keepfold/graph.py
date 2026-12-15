@@ -89,12 +89,16 @@ def keys(text: str) -> set[str]:
         for n in ns:
             if _junk_pair(n):
                 continue
-            out.add(textnorm.han_fold(n) if cascade._HAN.search(n)
-                    else textnorm.normalize_for_search(n).casefold())
+            out.add(
+                textnorm.han_fold(n)
+                if cascade._HAN.search(n)
+                else textnorm.normalize_for_search(n).casefold()
+            )
     if CASELESS_WORDS:
         for m in cascade._TOKEN.finditer(text):
-            if (w := textnorm.normalize_for_search(m.group()).casefold()) not in cascade._STOP \
-                    and _INDIC_WORD.fullmatch(w):
+            if (
+                w := textnorm.normalize_for_search(m.group()).casefold()
+            ) not in cascade._STOP and _INDIC_WORD.fullmatch(w):
                 out.add(w)
     out.discard("")
     if MAX_KEYS and len(out) > MAX_KEYS:
@@ -124,7 +128,8 @@ def pending(store, cap: int | None = None) -> int:
         g = int(store._meta("graph_gen") or 0) if store._meta("graph_rule") == _rule() else 0
         return store.db.execute(
             "SELECT count(*) FROM (SELECT 1 FROM pages WHERE state = 0 AND gen > ? LIMIT ?)",
-            (g, cap if cap is not None else -1)).fetchone()[0]
+            (g, cap if cap is not None else -1),
+        ).fetchone()[0]
 
 
 def _batch(store, only_open: bool = False) -> tuple[int, int]:
@@ -135,27 +140,36 @@ def _batch(store, only_open: bool = False) -> tuple[int, int]:
             return -1, 0
         got = store.db.execute(
             "SELECT id, gen, title, body FROM pages WHERE state = 0 AND gen > ? ORDER BY gen "
-            "LIMIT ?", (_adopt(store), BATCH)).fetchall()
+            "LIMIT ?",
+            (_adopt(store), BATCH),
+        ).fetchall()
     if not got:
         return 0, 0
     # paced: the fill thread rests for a running tool call before each page's keys (R71 B8; a
     # fill called by a tool, `ensure`, is on no background thread: no rest)
-    new = [(id, gen, keys(f"{title or ''}\n{body or ''}"))
-           for id, gen, title, body in callgate.paced(got, PACE_PAGES)]
+    new = [
+        (id, gen, keys(f"{title or ''}\n{body or ''}"))
+        for id, gen, title, body in callgate.paced(got, PACE_PAGES)
+    ]
     with store.lock:
         if only_open and not store.is_open():
             return -1, 0
         with store._tx():
-            now = dict(store.db.execute(
-                "SELECT id, gen FROM pages WHERE state = 0 AND id IN (SELECT value FROM "
-                "json_each(?))", (json.dumps([n[0] for n in new]),)))
+            now = dict(
+                store.db.execute(
+                    "SELECT id, gen FROM pages WHERE state = 0 AND id IN (SELECT value FROM "
+                    "json_each(?))",
+                    (json.dumps([n[0] for n in new]),),
+                )
+            )
             wrote = 0
             for id, gen, ks in new:
                 if now.get(id) != gen:  # changed, made private or dropped since the read
                     continue
                 store.db.execute("DELETE FROM ment WHERE src = ?", (id,))
-                store.db.executemany("INSERT OR IGNORE INTO ment VALUES (?, ?)",
-                                     [(k, id) for k in ks])
+                store.db.executemany(
+                    "INSERT OR IGNORE INTO ment VALUES (?, ?)", [(k, id) for k in ks]
+                )
                 wrote += 1
             top = max(g for _, g, _ in new)  # a skipped page has a higher gen: the next batch
             store._set_meta("graph_gen", str(max(top, int(store._meta("graph_gen") or 0))))
@@ -193,8 +207,9 @@ def fill_later(store) -> threading.Thread | None:
     with _LOCK:
         if (t := _FILLS.get(id(store))) is not None and t.is_alive():
             return None
-        t = _FILLS[id(store)] = threading.Thread(target=_run, args=(store,), daemon=True,
-                                                 name="keepfold-graph-fill")
+        t = _FILLS[id(store)] = threading.Thread(
+            target=_run, args=(store,), daemon=True, name="keepfold-graph-fill"
+        )
         t.start()
     return t
 
@@ -224,8 +239,11 @@ def _df(index, keys_: list[str]) -> dict[str, int]:
     have = hit[1]
     if todo := [k for k in keys_ if k not in have]:
         for k, df in index._q(
-                "SELECT j.value, (SELECT count(*) FROM (SELECT 1 FROM ment x WHERE x.key = j.value"
-                "{nw} LIMIT ?2)) FROM json_each(?1) j", (json.dumps(todo), DF_CAP + 1), "x.src"):
+            "SELECT j.value, (SELECT count(*) FROM (SELECT 1 FROM ment x WHERE x.key = j.value"
+            "{nw} LIMIT ?2)) FROM json_each(?1) j",
+            (json.dumps(todo), DF_CAP + 1),
+            "x.src",
+        ):
             have[k] = df
     return have
 
@@ -246,12 +264,15 @@ def neighbours(index, seeds: list[str]) -> dict[str, list[tuple[str, float]]]:
     index._fresh()
     sj = json.dumps(sorted(set(seeds)))
     with index._store.lock:
-        held = index._store.db.execute("SELECT src, key FROM ment WHERE src IN "
-                                       "(SELECT value FROM json_each(?))", (sj,)).fetchall()
+        held = index._store.db.execute(
+            "SELECT src, key FROM ment WHERE src IN (SELECT value FROM json_each(?))", (sj,)
+        ).fetchall()
     if not held:
         return out
-    n = index.memo("graph_n", lambda: index._q("SELECT count(*) FROM pages WHERE state = 0{nw}",
-                                               (), "id")[0][0])
+    n = index.memo(
+        "graph_n",
+        lambda: index._q("SELECT count(*) FROM pages WHERE state = 0{nw}", (), "id")[0][0],
+    )
     df = _df(index, sorted({k for _, k in held}))
     mine: dict[str, list[tuple[int, str]]] = {}
     for s, k in held:
@@ -271,8 +292,11 @@ def neighbours(index, seeds: list[str]) -> dict[str, list[tuple[str, float]]]:
         return out
     pages: dict[str, list[str]] = {}
     for k, src in index._q(
-            "SELECT key, src FROM ment WHERE key IN (SELECT value FROM json_each(?)){nw1}",
-            (json.dumps(sorted({k for ks in use.values() for _, k in ks})),), "", "src"):
+        "SELECT key, src FROM ment WHERE key IN (SELECT value FROM json_each(?)){nw1}",
+        (json.dumps(sorted({k for ks in use.values() for _, k in ks})),),
+        "",
+        "src",
+    ):
         pages.setdefault(k, []).append(src)
     own = set(seeds)
     one = math.log(n / 2)  # a name two pages share is a full bridge (p 1.0); a hub's is faint

@@ -62,8 +62,16 @@ ENUMS = {
     # taken: the test is done and the result is not out yet; only pending counts as coming up
     ("assessment", "outcome"): {"pending", "taken", "pass", "fail", "unknown"},
     # planner.STAGES in order (interview: the rounds), then the two that end an application
-    ("application", "status"): {"applied", "oa", "interview", "offer", "accepted", "joining_letter",
-                                "rejected", "withdrawn"},
+    ("application", "status"): {
+        "applied",
+        "oa",
+        "interview",
+        "offer",
+        "accepted",
+        "joining_letter",
+        "rejected",
+        "withdrawn",
+    },
     # phase4-wiki.md §2, §2a
     ("resource", "resource_type"): {"book", "paper", "course", "video", "repo", "article", "other"},
     ("resource", "status"): {"queued", "reading", "done", "reference"},
@@ -92,8 +100,9 @@ def _bump(root: Path) -> None:
     file). Where `_CHANGES` is this process's own count, this one is every process's: a fixed
     8 bytes, so it never grows. A vault with no `.keepfold/` yet has no brain to tell."""
     try:
-        fd = os.open(root / prefetch.WRITES,
-                     os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o600)
+        fd = os.open(
+            root / prefetch.WRITES, os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o600
+        )
     except OSError:
         return
     try:
@@ -112,13 +121,13 @@ def _remember(path: Path, hit: tuple) -> None:
     if len(_PARSED) > _PARSED_MAX:
         try:
             del _PARSED[next(iter(_PARSED))]
-        except (StopIteration, KeyError, RuntimeError):  # another thread changed it: next time
+        except StopIteration, KeyError, RuntimeError:  # another thread changed it: next time
             pass
 
 
 # A stored `fields` holding a time of day: the YAML loader reads an unquoted one as a datetime,
 # whose str() is not the ISO text JSON keeps, so that page is read from its file
-_TIMESTAMP_RE = re.compile(r'\d{4}-\d\d-\d\dT\d\d:\d\d')
+_TIMESTAMP_RE = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d")
 
 
 def _store_lookup(root: Path, con):
@@ -137,19 +146,24 @@ def _store_lookup(root: Path, con):
             if held["kind"] != kind:
                 held["kind"], held["rows"] = kind, {}  # the old kind's rows go before the query
                 held["rows"] = index_ro.page_rows(
-                    con, kind, "browse/sites/" if kind == "browse" else None)
+                    con, kind, "browse/sites/" if kind == "browse" else None
+                )
             s = str(path)
-            rel = (s[len(prefix):] if s.startswith(prefix) else path.relative_to(root).as_posix()
-                   ).replace(os.sep, "/")
+            rel = (
+                s[len(prefix) :] if s.startswith(prefix) else path.relative_to(root).as_posix()
+            ).replace(os.sep, "/")
             r = held["rows"].get(rel)
-            if r is None or (r[0], r[1]) != tuple(stat) or r[2] != path.stem \
-                    or _TIMESTAMP_RE.search(r[3]):
+            if (
+                r is None
+                or (r[0], r[1]) != tuple(stat)
+                or r[2] != path.stem
+                or _TIMESTAMP_RE.search(r[3])
+            ):
                 return None
             fields = json.loads(r[3])
-        except (sqlite3.Error, ValueError, TypeError):  # a store being rebuilt, a thread clash
+        except sqlite3.Error, ValueError, TypeError:  # a store being rebuilt, a thread clash
             return None
-        return Note(path, kind, path.stem, fields, r[4] or "") if isinstance(fields, dict) \
-            else None
+        return Note(path, kind, path.stem, fields, r[4] or "") if isinstance(fields, dict) else None
 
     return look
 
@@ -193,14 +207,14 @@ def in_temp_folder(p: Path | str) -> bool:
         return False
     if os.name == "nt":
         t, q = tuple(x.casefold() for x in t), tuple(x.casefold() for x in q)
-    return q[:len(t)] == t
+    return q[: len(t)] == t
 
 
 def sqlite_ro_uri(p: PurePath) -> str:
     """A read-only SQLite URI for `p`. SQLite rejects a URI authority, so a UNC path (a share,
     or a mapped drive after resolve()) keeps an empty one: file:////server/share/..."""
     u = p.as_uri()
-    return ("file:////" + u[len("file://"):] if not u.startswith("file:///") else u) + "?mode=ro"
+    return ("file:////" + u[len("file://") :] if not u.startswith("file:///") else u) + "?mode=ro"
 
 
 class VaultError(Exception):
@@ -226,8 +240,11 @@ def disk_full(e: OSError) -> VaultError | None:
     """A VaultError("disk_full") when `e` is a full-disk failure (ENOSPC; Windows 39 and 112),
     else None."""
     if e.errno == errno.ENOSPC or getattr(e, "winerror", None) in (39, 112):
-        return VaultError("disk_full", "The disk holding the notes folder is full. Free some "
-                          "space and try again. Nothing was changed.")
+        return VaultError(
+            "disk_full",
+            "The disk holding the notes folder is full. Free some "
+            "space and try again. Nothing was changed.",
+        )
     return None
 
 
@@ -236,8 +253,10 @@ def check_page_size(text: str, old: str | None = None) -> None:
     the same size, so an old big page is never locked out of a small edit."""
     n = len(text.encode("utf-8"))
     if n > MAX_PAGE_BYTES and (old is None or n > len(old.encode("utf-8"))):
-        raise invalid(f"The page is {n // 1024} KB; the limit is {MAX_PAGE_BYTES // 1024} KB; "
-                      "split it into several pages.")
+        raise invalid(
+            f"The page is {n // 1024} KB; the limit is {MAX_PAGE_BYTES // 1024} KB; "
+            "split it into several pages."
+        )
 
 
 def vault_dir(path: Path | None) -> Path:
@@ -248,20 +267,28 @@ def vault_dir(path: Path | None) -> Path:
     if path is None and (v := taint.config().get("vault")):
         path = Path(v)
     if path is None:
-        raise VaultError("invalid_argument", "No vault set; run `keepfold app` (or `keepfold "
-                         "setup` in a terminal) to set Keepfold up, or pass --vault PATH or set "
-                         "KEEPFOLD_VAULT.")
+        raise VaultError(
+            "invalid_argument",
+            "No vault set; run `keepfold app` (or `keepfold "
+            "setup` in a terminal) to set Keepfold up, or pass --vault PATH or set "
+            "KEEPFOLD_VAULT.",
+        )
     if not Path(path).is_dir():
-        raise VaultError("invalid_argument", f"The vault folder {path} does not exist; "
-                         "run `keepfold init <path>`.")
+        raise VaultError(
+            "invalid_argument",
+            f"The vault folder {path} does not exist; run `keepfold init <path>`.",
+        )
     return Path(path)
 
 
 def check_day(name: str, value) -> None:
     """B10: YYYY-MM-DD and a real day, or the exam clock silently skips the note."""
     try:
-        ok = bool(isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value)
-                  and date.fromisoformat(value))
+        ok = bool(
+            isinstance(value, str)
+            and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value)
+            and date.fromisoformat(value)
+        )
     except ValueError:
         ok = False
     if not ok:
@@ -299,8 +326,10 @@ def secret_pattern(text: str) -> str | None:
 
 def scan_secrets(text: str) -> None:
     if secret_pattern(text):
-        raise VaultError("secret_detected", "The text looks like it holds a key or token; "
-                         "remove it and try again.")
+        raise VaultError(
+            "secret_detected",
+            "The text looks like it holds a key or token; remove it and try again.",
+        )
 
 
 def _yaml() -> YAML:
@@ -420,8 +449,9 @@ def _section(lines: list[str], heading: str) -> tuple[int, int]:
                 if n and len(n.group(1)) <= level:
                     return i + 1, j
             return i + 1, len(lines)
-    raise VaultError("invalid_argument", f"Heading '{want}' is not in the note; "
-                     "use an existing heading.")
+    raise VaultError(
+        "invalid_argument", f"Heading '{want}' is not in the note; use an existing heading."
+    )
 
 
 def _touch(path: Path) -> None:
@@ -457,9 +487,16 @@ def _pid_started(pid: int) -> float | None:
     try:
         if sys.platform == "darwin":  # no /proc: ps's elapsed time is locale-free
             from keepfold._proc import NO_WINDOW
-            secs = _etime_s(subprocess.run(["ps", "-o", "etime=", "-p", str(pid)],
-                                           capture_output=True, text=True, timeout=2,
-                                           creationflags=NO_WINDOW).stdout)
+
+            secs = _etime_s(
+                subprocess.run(
+                    ["ps", "-o", "etime=", "-p", str(pid)],
+                    capture_output=True,
+                    text=True,
+                    timeout=2,
+                    creationflags=NO_WINDOW,
+                ).stdout
+            )
             return None if secs is None else time.time() - secs
         if os.name == "nt":
             import ctypes
@@ -474,15 +511,25 @@ def _pid_started(pid: int) -> float | None:
             ok = k32.GetProcessTimes(wintypes.HANDLE(h), *map(ctypes.byref, t))
             k32.CloseHandle(wintypes.HANDLE(h))
             # creation time: 100 ns ticks since 1601
-            return ((t[0].dwHighDateTime << 32 | t[0].dwLowDateTime) / 1e7 - 11644473600
-                    if ok else None)
+            return (
+                (t[0].dwHighDateTime << 32 | t[0].dwLowDateTime) / 1e7 - 11644473600 if ok else None
+            )
         # field 22 of /proc/<pid>/stat: clock ticks since boot; /proc/stat btime: the boot
         ticks = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19])
-        boot = next(float(line.split()[1]) for line in
-                    Path("/proc/stat").read_text().splitlines() if line.startswith("btime "))
+        boot = next(
+            float(line.split()[1])
+            for line in Path("/proc/stat").read_text().splitlines()
+            if line.startswith("btime ")
+        )
         return boot + ticks / os.sysconf("SC_CLK_TCK")
-    except (OSError, ValueError, IndexError, StopIteration, AttributeError,
-            subprocess.SubprocessError):
+    except (
+        OSError,
+        ValueError,
+        IndexError,
+        StopIteration,
+        AttributeError,
+        subprocess.SubprocessError,
+    ):
         return None
 
 
@@ -500,23 +547,38 @@ def _holder_text(path: Path) -> str:
     where = f"the lock file .keepfold/{path.name}"  # no full path: it reaches AI apps
     try:
         pid, ts, host, *rest = path.read_text(encoding="utf-8", errors="replace").split()
-        started = time.strftime("%Y-%m-%d %H:%M", time.localtime(float(rest[0]) or float(ts)
-                                if rest else float(ts)))
+        started = time.strftime(
+            "%Y-%m-%d %H:%M", time.localtime(float(rest[0]) or float(ts) if rest else float(ts))
+        )
         who = f"process {int(pid)}" + ("" if host == socket.gethostname() else f" on {host}")
         where = f"{who} (started {started}), which holds {where}"
-    except (OSError, ValueError, IndexError):
+    except OSError, ValueError, IndexError:
         where = f"another program holds {where}"
-    return (f"Keepfold cannot use the vault yet: {where}. Close the other Keepfold window or "
-            "wait a minute, then try again. A lock left by a crash clears itself after a while.")
+    return (
+        f"Keepfold cannot use the vault yet: {where}. Close the other Keepfold window or "
+        "wait a minute, then try again. A lock left by a crash clears itself after a while."
+    )
 
 
 class Vault:
     KIND_DIRS = {
-        "concept": "concepts", "area": "areas", "domain": "domains", "mistake": "mistakes",
-        "problem": "problems", "assessment": "assessments", "application": "applications",
-        "track": "tracks", "session": "sessions", "me": "me", "resource": "resources",
-        "note": "notes", "project": "projects", "decision": "decisions",
-        "journal": "journal", "loop": "loops", "person": "people",
+        "concept": "concepts",
+        "area": "areas",
+        "domain": "domains",
+        "mistake": "mistakes",
+        "problem": "problems",
+        "assessment": "assessments",
+        "application": "applications",
+        "track": "tracks",
+        "session": "sessions",
+        "me": "me",
+        "resource": "resources",
+        "note": "notes",
+        "project": "projects",
+        "decision": "decisions",
+        "journal": "journal",
+        "loop": "loops",
+        "person": "people",
         "browse": "browse",  # browse-brain.md §3: generated day pages; browse/private/ is not read
         "rollup": "rollups",  # keepfold.rollups: generated week, month and year pages
     }
@@ -534,6 +596,7 @@ class Vault:
         # the move from Cortex (keepfold.migrate), before anything reads or writes .keepfold/:
         # a set lookup after the first Vault of this root, two stats with nothing to move
         from keepfold import migrate
+
         if why := migrate.on_open(self.root):
             raise VaultError("vault_locked", why)
         self._tlock = threading.RLock()
@@ -573,14 +636,22 @@ class Vault:
 
     def path_for(self, kind: str, id: str) -> Path:
         if kind not in self.KIND_DIRS:
-            raise VaultError("invalid_argument", f"Unknown kind '{kind}'; use one of "
-                             f"{', '.join(self.KIND_DIRS)}.")
+            raise VaultError(
+                "invalid_argument",
+                f"Unknown kind '{kind}'; use one of {', '.join(self.KIND_DIRS)}.",
+            )
         if not isinstance(id, str) or not ID_RE.fullmatch(id):
             raise VaultError("invalid_id", "IDs must match ^[a-z0-9][a-z0-9.-]{0,80}$.")
         path = self._contained(self.root / self.KIND_DIRS[kind] / f"{id}.md")
         if not path.is_file():  # an extra folder's page; else the main folder's path
-            return next((p for d in self.EXTRA_DIRS.get(kind, ())
-                         if (p := self._contained(self.root / d / f"{id}.md")).is_file()), path)
+            return next(
+                (
+                    p
+                    for d in self.EXTRA_DIRS.get(kind, ())
+                    if (p := self._contained(self.root / d / f"{id}.md")).is_file()
+                ),
+                path,
+            )
         return path
 
     def _contained(self, path: Path) -> Path:
@@ -635,8 +706,9 @@ class Vault:
         try:
             return self._parse(path, kind)
         except Exception as e:  # YAML, fence or encoding errors
-            raise VaultError("invalid_argument",
-                             f"{path.name} cannot be parsed: {parse_error(e)}") from e
+            raise VaultError(
+                "invalid_argument", f"{path.name} cannot be parsed: {parse_error(e)}"
+            ) from e
 
     def read_path(self, path: Path) -> Note:
         """Read a vault file outside the kind folders, such as BRIEF.md, Today.md or inbox.md."""
@@ -646,12 +718,17 @@ class Vault:
         kinds = {d: k for k, d in self.KIND_DIRS.items()}
         extra = {d: k for k, ds in self.EXTRA_DIRS.items() for d in ds}
         try:
-            return self._parse(p, "file" if p.parent == self.root else
-                               extra.get(p.parent.relative_to(self.root).as_posix())
-                               or kinds.get(p.parent.name, "file"))
+            return self._parse(
+                p,
+                "file"
+                if p.parent == self.root
+                else extra.get(p.parent.relative_to(self.root).as_posix())
+                or kinds.get(p.parent.name, "file"),
+            )
         except Exception as e:
-            raise VaultError("invalid_argument",
-                             f"{p.name} cannot be parsed: {parse_error(e)}") from e
+            raise VaultError(
+                "invalid_argument", f"{p.name} cannot be parsed: {parse_error(e)}"
+            ) from e
 
     def note_paths(self, kind: str) -> list[Path]:
         """The .md files of a kind folder (note_entries)."""
@@ -665,8 +742,10 @@ class Vault:
             return
         deep, normcase = kind == "browse", os.path.normcase
         hidden = normcase(self.root / PRIVATE_BROWSE_DIR)
-        todo = [str(self.root / d) for d in reversed(
-            (self.KIND_DIRS[kind],) if deep else self.dirs(kind))]
+        todo = [
+            str(self.root / d)
+            for d in reversed((self.KIND_DIRS[kind],) if deep else self.dirs(kind))
+        ]
         while todo:
             try:
                 with os.scandir(todo.pop()) as it:
@@ -678,13 +757,13 @@ class Vault:
                 # as glob: any case on Windows; a plain ".md" skips normcase (50k files a scan)
                 if e.name.endswith(".md") or normcase(e.name).endswith(".md"):
                     yield e
-                if deep and e.is_dir(follow_symlinks=False) and os.path.normcase(
-                        e.path) != hidden:
+                if deep and e.is_dir(follow_symlinks=False) and os.path.normcase(e.path) != hidden:
                     sub.append(e.path)
             todo += reversed(sub)
 
-    def iter_notes(self, kind: str | None = None, snap=None, readonly: bool = False
-                   ) -> Iterator[Note]:
+    def iter_notes(
+        self, kind: str | None = None, snap=None, readonly: bool = False
+    ) -> Iterator[Note]:
         """Every note of `kind` (None: all kinds). `snap`: index.snapshot_lookup's, for a
         read-only walk; its notes hold JSON values. `readonly` (for a caller that never writes
         a note back, see `read_notes`): `snap` is the search store's, read through a read-only
@@ -729,8 +808,10 @@ class Vault:
         """Exclusive vault lock: .keepfold/lock (O_EXCL) holding "pid ts host". Reentrant per
         Vault."""
         if not self._tlock.acquire(timeout=timeout):
-            raise VaultError("vault_locked", "Keepfold is busy with another task here; wait a "
-                             "few seconds and try again.")
+            raise VaultError(
+                "vault_locked",
+                "Keepfold is busy with another task here; wait a few seconds and try again.",
+            )
         try:
             if self._depth == 0:
                 self._acquire_file(timeout)
@@ -790,12 +871,14 @@ class Vault:
             # the 4th field, born, is this process's start time (audit #2). An older Keepfold
             # splits it into the host, sees another PC and applies the 120 s age rule: the same
             # as a hostname change, accepted
-            token = (f"{os.getpid()} {time.time():.3f}{next(_SEQ) % 1000:03d} "
-                     f"{socket.gethostname()} {_born(os.getpid()):.0f}")
+            token = (
+                f"{os.getpid()} {time.time():.3f}{next(_SEQ) % 1000:03d} "
+                f"{socket.gethostname()} {_born(os.getpid()):.0f}"
+            )
             _HELD.add(token)  # before the file shows it, so no reader takes it for a leftover
             try:
                 fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            except (FileExistsError, PermissionError):
+            except FileExistsError, PermissionError:
                 _HELD.discard(token)
                 if self._steal_if_stale(path):
                     continue
@@ -836,8 +919,11 @@ class Vault:
                 return False  # the holder itself, whatever the clock did since the take
             if known and _FIXED_START:
                 pass  # another start time on a fixed clock: a reused pid, so stale
-            elif (started <= ts + 5 if started is not None  # 5 s of clock slack
-                    else age <= 10 * LOCK_STALE_S):
+            elif (
+                started <= ts + 5
+                if started is not None  # 5 s of clock slack
+                else age <= 10 * LOCK_STALE_S
+            ):
                 return False
         elif not local and age <= LOCK_STALE_S:
             return False
@@ -869,8 +955,9 @@ class Vault:
 
     # ---- writing --------------------------------------------------------------
 
-    def _atomic_write(self, path: Path, text: str | bytes,
-                      expect: os.stat_result | None = None) -> bool:
+    def _atomic_write(
+        self, path: Path, text: str | bytes, expect: os.stat_result | None = None
+    ) -> bool:
         """Temp file + os.replace with retry. Returns False if the file changed since `expect`."""
         seams.check(self.root, "write")
 
@@ -899,8 +986,9 @@ class Vault:
                     st = path.stat()
                     text = path.read_bytes().decode("utf-8")
                 except FileNotFoundError:
-                    raise VaultError("unknown_id", f"{path.name} does not exist; check the "
-                                     "id with find.") from None
+                    raise VaultError(
+                        "unknown_id", f"{path.name} does not exist; check the id with find."
+                    ) from None
                 new = change(text)
                 if new == text:
                     return False
@@ -929,18 +1017,22 @@ class Vault:
 
     def set_field(self, kind: str, id: str, field: str, value) -> None:
         if field in TOOL_PROPS or field == "merged_into":
-            raise VaultError("invalid_argument", f"'{field}' is computed by Keepfold and cannot "
-                             "be set by hand.")
+            raise VaultError(
+                "invalid_argument", f"'{field}' is computed by Keepfold and cannot be set by hand."
+            )
         if field not in SET_FIELD_WHITELIST.get(kind, set()):
             allowed = sorted(SET_FIELD_WHITELIST.get(kind, set()))
-            raise VaultError("invalid_argument", f"'{field}' cannot be set on a {kind}; "
-                             f"settable fields: {', '.join(allowed)}.")
+            raise VaultError(
+                "invalid_argument",
+                f"'{field}' cannot be set on a {kind}; settable fields: {', '.join(allowed)}.",
+            )
         if isinstance(value, bool) or not isinstance(value, (str, int, float)):
             raise VaultError("invalid_argument", "The value must be a string or a number.")
         allowed_values = ENUMS.get((kind, field))
         if allowed_values and value not in allowed_values:
-            raise VaultError("invalid_argument", f"{field} must be one of "
-                             f"{', '.join(sorted(allowed_values))}.")
+            raise VaultError(
+                "invalid_argument", f"{field} must be one of {', '.join(sorted(allowed_values))}."
+            )
         if (kind, field) in (("assessment", "date"), ("track", "deadline")):
             check_day(field, value)
         scan_secrets(str(value))
@@ -950,8 +1042,9 @@ class Vault:
         """Write keepfold_status and keepfold_next; a None next_date removes keepfold_next."""
         self._edit_fields(kind, id, {"keepfold_status": status, "keepfold_next": next_date})
 
-    def append_to_section(self, kind: str, id: str, heading: str, text: str,
-                          cap: bool = True) -> None:
+    def append_to_section(
+        self, kind: str, id: str, heading: str, text: str, cap: bool = True
+    ) -> None:
         scan_secrets(text)
 
         def change(full: str) -> str:
@@ -976,8 +1069,7 @@ class Vault:
 
         self._mutate(self.path_for(kind, id), change, cap)
 
-    def check_item(self, kind: str, id: str, section: str, item_text: str,
-                   ask: str = "") -> bool:
+    def check_item(self, kind: str, id: str, section: str, item_text: str, ask: str = "") -> bool:
         """Tick the one unchecked item in `section` containing `item_text`; `ask` (an AI app's
         tick, DONEW: " (ask)") is appended to the item, for the user to remove when they agree.
 
@@ -991,29 +1083,44 @@ class Vault:
             prefix = "".join(parts[:3]) if parts else ""
             lines = (parts[3] if parts else full).splitlines(keepends=True)
             start, end = _section(lines, section)
-            hits = [i for i in range(start, end)
-                    if UNCHECKED_RE.match(lines[i]) and item_text in lines[i]]
+            hits = [
+                i
+                for i in range(start, end)
+                if UNCHECKED_RE.match(lines[i]) and item_text in lines[i]
+            ]
             if len(hits) > 1:
-                raise VaultError("invalid_argument", f"{len(hits)} items in '{section}' match; "
-                                 "give more of the item text.")
+                raise VaultError(
+                    "invalid_argument",
+                    f"{len(hits)} items in '{section}' match; give more of the item text.",
+                )
             if not hits:
-                if any(CHECKED_RE.match(lines[i]) and item_text in lines[i]
-                       for i in range(start, end)):
+                if any(
+                    CHECKED_RE.match(lines[i]) and item_text in lines[i] for i in range(start, end)
+                ):
                     changed = False
                     return full
-                raise VaultError("invalid_argument", f"No unchecked item in '{section}' "
-                                 "matches; check the item text.")
+                raise VaultError(
+                    "invalid_argument",
+                    f"No unchecked item in '{section}' matches; check the item text.",
+                )
             line = lines[hits[0]].replace("[ ]", "[x]", 1)
             body = line.rstrip("\r\n")
-            lines[hits[0]] = body + ask + line[len(body):]
+            lines[hits[0]] = body + ask + line[len(body) :]
             changed = True
             return prefix + "".join(lines)
 
         self._mutate(self.path_for(kind, id), change)
         return changed
 
-    def create_note(self, kind: str, id: str, fields: dict, body: str,
-                    folder: str | None = None, cap: bool = True) -> Path:
+    def create_note(
+        self,
+        kind: str,
+        id: str,
+        fields: dict,
+        body: str,
+        folder: str | None = None,
+        cap: bool = True,
+    ) -> Path:
         """A new page in its kind's folder, or in `folder`, one of Vault.dirs(kind). A page
         over MAX_PAGE_BYTES is refused unless `cap` is False (importers of the owner's data)."""
         seams.check(self.root, "write")  # before the clash checks, which name existing pages
@@ -1034,20 +1141,37 @@ class Vault:
         scan_secrets(text)
         with self.lock():
             if path.exists():
-                raise VaultError("invalid_argument", f"{kind} '{id}' already exists; patch it "
-                                 "instead.")
+                raise VaultError(
+                    "invalid_argument", f"{kind} '{id}' already exists; patch it instead."
+                )
             # ids are unique across kinds: the index keys nodes by id alone
             # and across the stamp's declared folders, a newer Keepfold's kinds too (D7 §1.6)
-            other = next((k for k in self.KIND_DIRS for d in self.dirs(k)
-                          if (self.root / d / f"{id}.md").is_file()), None) or next(
-                ("page" for d in vault_format.declared_dirs(self.root)
-                 if (self.root / d / f"{id}.md").is_file()), None)
+            other = next(
+                (
+                    k
+                    for k in self.KIND_DIRS
+                    for d in self.dirs(k)
+                    if (self.root / d / f"{id}.md").is_file()
+                ),
+                None,
+            ) or next(
+                (
+                    "page"
+                    for d in vault_format.declared_dirs(self.root)
+                    if (self.root / d / f"{id}.md").is_file()
+                ),
+                None,
+            )
             if other:
                 title = fields.get("title") or id
-                raise VaultError("invalid_id", f"The id '{id}' is already the {other} "
-                                 f"'{id}', and ids are unique across kinds (force does not "
-                                 f"override this); use that note or choose another title, "
-                                 f"such as '{title} {kind}' (id {id}-{kind}).", [id])
+                raise VaultError(
+                    "invalid_id",
+                    f"The id '{id}' is already the {other} "
+                    f"'{id}', and ids are unique across kinds (force does not "
+                    f"override this); use that note or choose another title, "
+                    f"such as '{title} {kind}' (id {id}-{kind}).",
+                    [id],
+                )
             path.parent.mkdir(parents=True, exist_ok=True)
             self._atomic_write(path, text)
         return path
@@ -1061,9 +1185,12 @@ class Vault:
         with self.lock():
             if not self.path_for("journal", day).is_file():
                 up = journal_up(self, day)  # Obsidian's graph: day -> month -> topic map
-                self.create_note("journal", day, {"title": f"Journal {day}", "kind": "journal",
-                                                  "date": day},
-                                 (f"Up: [[{up}]]\n\n" if up else "") + "## Log\n")
+                self.create_note(
+                    "journal",
+                    day,
+                    {"title": f"Journal {day}", "kind": "journal", "date": day},
+                    (f"Up: [[{up}]]\n\n" if up else "") + "## Log\n",
+                )
             self.append_to_section("journal", day, "Log", f"- {hhmm} {text}")
 
     def append_log(self, day: str, type: str, title: str) -> None:
@@ -1103,19 +1230,25 @@ class Vault:
         than `older_than` seconds, in the vault folder, `.keepfold/` and the kind folders (one
         scandir each, not a walk of the vault), under the vault lock. A vault that refuses
         writes, or a busy lock, leaves them. Returns how many were deleted."""
-        if not seams.allowed(self.root, "write") or \
-                vault_format.state(self.root).status not in ("current", "needs_upgrade"):
+        if not seams.allowed(self.root, "write") or vault_format.state(self.root).status not in (
+            "current",
+            "needs_upgrade",
+        ):
             return 0
-        folders = [self.root, self.root / ".keepfold",
-                   *(self.root / d for k in self.KIND_DIRS for d in self.dirs(k))]
+        folders = [
+            self.root,
+            self.root / ".keepfold",
+            *(self.root / d for k in self.KIND_DIRS for d in self.dirs(k)),
+        ]
         cut, gone = time.time() - older_than, 0
         try:
             with self.lock(timeout=1.0):
                 for folder in folders:
                     try:
                         with os.scandir(folder) as it:
-                            found = [e for e in it if e.name.startswith(".")
-                                     and e.name.endswith(".tmp")]
+                            found = [
+                                e for e in it if e.name.startswith(".") and e.name.endswith(".tmp")
+                            ]
                     except OSError:  # no such folder (yet)
                         continue
                     for e in found:
@@ -1138,15 +1271,18 @@ class Vault:
         with self.lock():
             st, data = src.stat(), src.read_bytes()
             if dst.exists() and dst.read_bytes() != data:
-                raise VaultError("invalid_argument", f"{dst.name} is already in "
-                                 f"{dst.parent.relative_to(self.root).as_posix()}/.")
+                raise VaultError(
+                    "invalid_argument",
+                    f"{dst.name} is already in {dst.parent.relative_to(self.root).as_posix()}/.",
+                )
             dst.parent.mkdir(parents=True, exist_ok=True)
             self._atomic_write(dst, data)
             os.utime(dst, ns=(st.st_atime_ns, st.st_mtime_ns))  # pages keep their dates
             self.remove(src)
 
-    def update_text(self, path: Path, change: Callable[[str], str], default: str = "",
-                    cap: bool = True) -> bool:
+    def update_text(
+        self, path: Path, change: Callable[[str], str], default: str = "", cap: bool = True
+    ) -> bool:
         """Read-modify-write a page the owner may edit at the same time (B13): `change` (which
         may run more than once) gets the text, or `default` if the file is missing, and an
         outside edit made meanwhile is reread instead of overwritten. False: nothing changed."""

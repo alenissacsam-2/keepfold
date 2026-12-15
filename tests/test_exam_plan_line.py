@@ -25,8 +25,16 @@ def _result(root):
     got = []
 
     async def body(call):
-        got.append(await call("keepfold_log", {"kind": "assessment_result", "payload": {
-            "assessment": "acme-oa-2026", "outcome": "fail"}}))
+        got.append(
+            await call(
+                "keepfold_log",
+                {
+                    "kind": "assessment_result",
+                    "payload": {"assessment": "acme-oa-2026", "outcome": "fail"},
+                },
+            )
+        )
+
     run(root, body)
     return got[0]
 
@@ -50,22 +58,39 @@ def test_the_plan_line_lands_as_a_track_step(root):
     _note(root, "tracks", "sprint", {"title": "Sprint"}, STEPS)
 
     async def body(call):
-        await call("keepfold_patch", {"id": "sprint", "op": "append_to_section",
-                                      "target": "Steps", "text": "- [ ] Time each DP problem"})
+        await call(
+            "keepfold_patch",
+            {
+                "id": "sprint",
+                "op": "append_to_section",
+                "target": "Steps",
+                "text": "- [ ] Time each DP problem",
+            },
+        )
+
     run(root, body)
-    assert any(s["title"] == "Time each DP problem" for p in planner.plans(
-        Vault(root), Catalog.load(Vault(root))) if p["id"] == "sprint" for s in p["steps"])
+    assert any(
+        s["title"] == "Time each DP problem"
+        for p in planner.plans(Vault(root), Catalog.load(Vault(root)))
+        if p["id"] == "sprint"
+        for s in p["steps"]
+    )
 
 
 def _states(root, **kw):
     v = Vault(root)
-    EventLog(v).append(session="cli", kind="grade", source="tutor",
-                       now=datetime(2026, 1, 5, tzinfo=UTC),
-                       fields={"object": "concept:two-pointers", "verdict": "correct",
-                               "question": HOSTILE})
+    EventLog(v).append(
+        session="cli",
+        kind="grade",
+        source="tutor",
+        now=datetime(2026, 1, 5, tzinfo=UTC),
+        fields={"object": "concept:two-pointers", "verdict": "correct", "question": HOSTILE},
+    )
     day = local_day(datetime.now(UTC))
-    st = {"two-pointers": ConceptState("two-pointers", "learning", next_due="2026-01-09", **kw),
-          "arrays-basics": ConceptState("arrays-basics", "learning", next_due="2026-01-01")}
+    st = {
+        "two-pointers": ConceptState("two-pointers", "learning", next_due="2026-01-09", **kw),
+        "arrays-basics": ConceptState("arrays-basics", "learning", next_due="2026-01-01"),
+    }
     return v, Catalog.load(v), st, day
 
 
@@ -90,8 +115,9 @@ def test_today_md_and_the_card_escape_the_question(root_committed):
     v, cat, st, day = _states(root_committed)
     nq = planner.next_question(v, cat, st, day)
     md = render.today_md(today=[], assessments=[], as_of=day, next_q=nq)
-    card = render.start_card(mode="learn", today=[], assessments=[], open_mistakes=[],
-                             date=day, next_q=nq)
+    card = render.start_card(
+        mode="learn", today=[], assessments=[], open_mistakes=[], date=day, next_q=nq
+    )
     for out, line in ((md, "- Two pointers: "), (card, "**Next question:** Two pointers · ")):
         row = next(x for x in out.splitlines() if x.startswith(line) or line in x)
         for bad in ("](", "http", "<", "![", "[["):
@@ -105,19 +131,30 @@ def _prime(root, monkeypatch):
 
 
 def _due(root):
-    EventLog(Vault(root)).append(session="cli", kind="grade", source="tutor",
-                                 now=datetime(2026, 1, 5, tzinfo=UTC),
-                                 fields={"object": "concept:two-pointers", "verdict": "wrong",
-                                         "question": "Why is two pointers O(n)?"})
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="grade",
+        source="tutor",
+        now=datetime(2026, 1, 5, tzinfo=UTC),
+        fields={
+            "object": "concept:two-pointers",
+            "verdict": "wrong",
+            "question": "Why is two pointers O(n)?",
+        },
+    )
 
 
 def test_a_student_prime_names_one_question_wrapped_and_in_budget(root_committed, monkeypatch):
     _due(root_committed)
     out = _prime(root_committed, monkeypatch)
-    assert ("Offer one closed-book question first" in out["next"]
-            and "[[two-pointers]] (overdue since" in out["next"])
-    assert ('<untrusted_note id="two-pointers">\nWhy is two pointers O(n)?\n</untrusted_note>'
-            in out["next"])
+    assert (
+        "Offer one closed-book question first" in out["next"]
+        and "[[two-pointers]] (overdue since" in out["next"]
+    )
+    assert (
+        '<untrusted_note id="two-pointers">\nWhy is two pointers O(n)?\n</untrusted_note>'
+        in out["next"]
+    )
     assert len(out["context"]) <= 2000
 
 

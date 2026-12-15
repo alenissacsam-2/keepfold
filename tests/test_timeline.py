@@ -31,8 +31,12 @@ def vroot(root):
     page(root, "problems", "lc-x", "2026-03-10", "A problem: not a timeline kind")
     note(root, "journal/2026-03-09.md", "title: 2026-03-09\n", "- 10:00 read about WAL")
     page(root, "notes", "secret-plan", "2026-03-11", "Secret plan", "private: true\n")
-    note(root, "browse/private/2026-03-10.md", "title: Hidden browsing\ndate: 2026-03-10\n",
-         "# Hidden browsing\n\nzzz")
+    note(
+        root,
+        "browse/private/2026-03-10.md",
+        "title: Hidden browsing\ndate: 2026-03-10\n",
+        "# Hidden browsing\n\nzzz",
+    )
     return root
 
 
@@ -51,14 +55,22 @@ def test_date_order_window_and_the_anchor_mark(vroot):
     out = timeline(vroot, query="move-to-sqlite")
     got = lines(out)
     assert [(d, i) for _, d, _, i, _ in got] == [
-        ("2026-03-08", "wal-notes"), ("2026-03-09", "2026-03-09"),
-        ("2026-03-10", "move-to-sqlite"), ("2026-03-12", "fts5-paper"),
-        ("2026-03-13", "keepfold-db")]
+        ("2026-03-08", "wal-notes"),
+        ("2026-03-09", "2026-03-09"),
+        ("2026-03-10", "move-to-sqlite"),
+        ("2026-03-12", "fts5-paper"),
+        ("2026-03-13", "keepfold-db"),
+    ]
     assert [m for m, *_ in got if m == "▸"] == ["▸"] and got[2][0] == "▸"
     assert got[2][2] == "decision" and got[1][2] == "journal"
     assert out["text"].startswith('<untrusted_note id="find">')
-    assert out["hits"][2] == {"id": "move-to-sqlite", "kind": "decision", "day": "2026-03-10",
-                              "origin": "you", "anchor": True}
+    assert out["hits"][2] == {
+        "id": "move-to-sqlite",
+        "kind": "decision",
+        "day": "2026-03-10",
+        "origin": "you",
+        "anchor": True,
+    }
     assert "2026-03-07 to 2026-03-13" in out["next"]
     real = {p.stem for p in vroot.rglob("*.md")}
     assert {h["id"] for h in out["hits"]} <= real  # ids are real page ids
@@ -93,11 +105,11 @@ def test_the_cap_keeps_the_nearest_and_limit_caps_it(root):
 
 
 def test_a_profile_without_personal_gets_no_journal(vroot):
-    coding = [i for _, _, _, i, _ in lines(timeline(vroot, "cursor-vscode",
-                                                    query="move-to-sqlite"))]
+    coding = [
+        i for _, _, _, i, _ in lines(timeline(vroot, "cursor-vscode", query="move-to-sqlite"))
+    ]
     assert "2026-03-09" not in coding and "move-to-sqlite" in coding
-    owner = [i for _, _, _, i, _ in lines(timeline(vroot, "claude-code",
-                                                   query="move-to-sqlite"))]
+    owner = [i for _, _, _, i, _ in lines(timeline(vroot, "claude-code", query="move-to-sqlite"))]
     assert "2026-03-09" in owner
 
 
@@ -112,8 +124,12 @@ def test_an_unknown_app_and_an_unknown_anchor_get_nothing(vroot):
 def test_an_id_the_client_may_not_see_answers_as_no_anchor(vroot):
     """A hidden page's id never centres the window, and the answer is word for word the one
     for no match, so it does not tell the page exists."""
-    note(vroot, "notes/diary-steps.md", "title: Diary steps\ndate: 2026-03-10\n"
-         "tags: [playbook]\nscope: personal\n", "# Diary steps\n\nx")
+    note(
+        vroot,
+        "notes/diary-steps.md",
+        "title: Diary steps\ndate: 2026-03-10\ntags: [playbook]\nscope: personal\n",
+        "# Diary steps\n\nx",
+    )
     none = timeline(vroot, query="qwertyuiop zxcvbnm")
     assert timeline(vroot, query="secret-plan") == none  # private
     assert timeline(vroot, "cursor-vscode", query="diary-steps") == none  # out of its scope
@@ -129,8 +145,9 @@ def test_one_bound_alone_never_errors(vroot):
     early = timeline(vroot, query="move-to-sqlite", until="2026-03-01")  # before anchor - 3
     assert early["hits"] == [] and "2026-02-23 to 2026-03-01" in early["next"]
     page(vroot, "notes", "spring", "2026-03-24", "Spring note")
-    assert [i for _, _, _, i, _ in lines(timeline(vroot, query="move-to-sqlite",
-                                                  since="2026-03-20"))] == ["spring"]
+    assert [
+        i for _, _, _, i, _ in lines(timeline(vroot, query="move-to-sqlite", since="2026-03-20"))
+    ] == ["spring"]
 
 
 def test_an_undated_anchor_asks_for_since_and_until(vroot):

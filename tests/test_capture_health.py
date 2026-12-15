@@ -19,8 +19,9 @@ CANARY = "Zanzibarquux"
 
 
 def change(root, **c):
-    EventLog(Vault(root)).append(session="cli", kind="change", source="tutor",
-                                 fields={"payload": {"change": c}})
+    EventLog(Vault(root)).append(
+        session="cli", kind="change", source="tutor", fields={"payload": {"change": c}}
+    )
 
 
 @pytest.fixture
@@ -33,8 +34,9 @@ def seeded(root):
     change(root, id="preferences", kind="me", tier="agent", claim="c-bbbbb")
     change(root, id="preferences", kind="me", op="retire", claim="c-ccccc")
     v = Vault(root)
-    xray.record(v, "keepfold_prime", "claude-code", {"preferences": ["^c-aaaaa", "^c-bbbbb"]},
-                {}, 10)
+    xray.record(
+        v, "keepfold_prime", "claude-code", {"preferences": ["^c-aaaaa", "^c-bbbbb"]}, {}, 10
+    )
     xray.record(v, "keepfold_prime", "claude-code", {"preferences": ["^c-aaaaa", "page-x"]}, {}, 10)
     for c in ("warm", "warm", "cold", "lost"):
         prime_hook.ring_add(root, {"c": c, "ms": 5})

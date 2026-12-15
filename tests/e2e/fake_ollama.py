@@ -46,20 +46,28 @@ class FakeOllama:
                 if self.path != "/api/chat":
                     self._send(404, {"error": "not found"})
                     return
-                self._send(200, {"model": body.get("model"), "done": True,
-                                 "message": {"role": "assistant", "content": fake.reply(body)}})
+                self._send(
+                    200,
+                    {
+                        "model": body.get("model"),
+                        "done": True,
+                        "message": {"role": "assistant", "content": fake.reply(body)},
+                    },
+                )
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), H)
         self.server.daemon_threads = True
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
-        threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.05},
-                         daemon=True).start()
+        threading.Thread(
+            target=self.server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True
+        ).start()
 
     def reply(self, body: dict) -> str:
         if body.get("format") != "json":
             return self.answer
-        system = next((m["content"] for m in body.get("messages", [])
-                       if m.get("role") == "system"), "")
+        system = next(
+            (m["content"] for m in body.get("messages", []) if m.get("role") == "system"), ""
+        )
         m = _LABELS.search(system)
         label = json.loads(m.group(1))[0] if m else "other"
         if "numbered" in system:

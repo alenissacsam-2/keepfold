@@ -78,6 +78,7 @@ def state(row: dict) -> str:
 
 # ---- create, list, revoke (a signed-in member) ---------------------------------------------------
 
+
 def _create(request, p, view, body):
     st, root = Store(request.app.state.root), request.app.state.root
     on, longest = policy.share_policy(st)
@@ -100,23 +101,39 @@ def _create(request, p, view, body):
     raw, link_id = secrets.token_urlsafe(32), f"sl-{str(ULID()).lower()}"
     expires = _stamp(datetime.now(UTC) + timedelta(days=days))
     st.shares_add(link_id, _h(raw), sid, pid, p.user_id, expires)
-    _note(root, "share.create", p.user_id, "web", {"id": link_id, "space": sid, "page": pid},
-          days=days)
-    return {"id": link_id, "token": raw, "path": f"/s/{raw}", "expires_at": expires,
-            "title": out["title"]}
+    _note(
+        root,
+        "share.create",
+        p.user_id,
+        "web",
+        {"id": link_id, "space": sid, "page": pid},
+        days=days,
+    )
+    return {
+        "id": link_id,
+        "token": raw,
+        "path": f"/s/{raw}",
+        "expires_at": expires,
+        "title": out["title"],
+    }
 
 
 def _list(request, p, view, body):
     st = Store(request.app.state.root)
-    return {"links": [{**{k: r[k] for k in ("id", "space", "page", "created", "expires")},
-                       "state": state(r)} for r in st.shares_list(p.user_id)]}
+    return {
+        "links": [
+            {**{k: r[k] for k in ("id", "space", "page", "created", "expires")}, "state": state(r)}
+            for r in st.shares_list(p.user_id)
+        ]
+    }
 
 
 def _revoke(request, p, view, body):
     st, root = Store(request.app.state.root), request.app.state.root
     row = st.shares_get(text(body, "id"))
-    if row is None or not (row["creator"] == p.user_id or view.role == "admin"
-                           or row["space"] in view.steward):
+    if row is None or not (
+        row["creator"] == p.user_id or view.role == "admin" or row["space"] in view.steward
+    ):
         raise Refuse(404, "unknown_id")  # unknown and not yours read the same
     if st.shares_revoke(row["id"], p.user_id):
         _note(root, "share.revoke", p.user_id, "web", row)
@@ -124,6 +141,7 @@ def _revoke(request, p, view, body):
 
 
 # ---- the admin switch ------------------------------------------------------------------------
+
 
 def _policy(request, p, view, body):
     on, days = policy.share_policy(Store(request.app.state.root))
@@ -134,12 +152,19 @@ def _policy_set(request, p, view, body):
     st = Store(request.app.state.root)
     on, days = body.get("on"), body.get("max_days")
     policy.share_policy_set(st, on, days)  # a ValueError is a 400
-    _note(request.app.state.root, "policy.set", p.user_id, "web", share="on" if on else "off",
-          days=policy.share_policy(st)[1])
+    _note(
+        request.app.state.root,
+        "policy.set",
+        p.user_id,
+        "web",
+        share="on" if on else "off",
+        days=policy.share_policy(st)[1],
+    )
     return {"ok": True}
 
 
 # ---- open (no sign-in) -----------------------------------------------------------------------
+
 
 def _gone() -> Response:
     return PlainTextResponse("Not found.", 404, NO_STORE)
@@ -148,9 +173,18 @@ def _gone() -> Response:
 def _narrow(root, cur: View, sid: str) -> Caller:
     """The creator, reading the one space `sid` and nothing else."""
     root = Path(root)
-    return Caller(Principal(cur.user_id, "web", None, "share"),
-                  View(user_id=cur.user_id, role=cur.role, personal=root / "users" / "share-link",
-                       read=frozenset({sid}), write=frozenset(), steward=frozenset(), gen=cur.gen))
+    return Caller(
+        Principal(cur.user_id, "web", None, "share"),
+        View(
+            user_id=cur.user_id,
+            role=cur.role,
+            personal=root / "users" / "share-link",
+            read=frozenset({sid}),
+            write=frozenset(),
+            steward=frozenset(),
+            gen=cur.gen,
+        ),
+    )
 
 
 def _open_page(root, token: str) -> Response:
@@ -172,7 +206,7 @@ def _open_page(root, token: str) -> Response:
     try:
         with seams.acting_as(caller):
             out = federate.read(caller.view, indexes(root), f"@{row['space']}/{row['page']}")
-    except (VaultError, ValueError):
+    except VaultError, ValueError:
         return _gone()
     _note(root, "share.open", row["creator"], "share", row)
     lines = [render_plain(ln, LINE_MAX) for ln in plain(out["text"]).splitlines()]
@@ -180,25 +214,28 @@ def _open_page(root, token: str) -> Response:
     title = html.escape(render_plain(out["title"], 200))
     return HTMLResponse(
         f'<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
-        f"<title>{title}</title><h1>{title}</h1>{body}", headers=NO_STORE)
+        f"<title>{title}</title><h1>{title}</h1>{body}",
+        headers=NO_STORE,
+    )
 
 
 async def _open(request: Request) -> Response:
     # its own key per address: opens never use up the sign-in budget, nor sign-ins the opens'
     if not web_auth.limiter.allow("share:" + (web_auth._ip(request) or "-")):
         return PlainTextResponse("Too many attempts. Wait a few minutes.", 429)
-    return await run_in_threadpool(_open_page, request.app.state.root,
-                                   request.path_params["token"])
+    return await run_in_threadpool(_open_page, request.app.state.root, request.path_params["token"])
 
 
 def routes() -> list:
     g, post = ["GET"], ["POST"]
-    return [Route("/s/{token}", _open, methods=g),
-            Route("/api/team/share", endpoint(_list), methods=g),
-            Route("/api/team/share", endpoint(_create), methods=post),
-            Route("/api/team/share/revoke", endpoint(_revoke), methods=post),
-            Route("/api/team/admin/share", endpoint(_policy, "admin"), methods=g),
-            Route("/api/team/admin/share", endpoint(_policy_set, "admin"), methods=post)]
+    return [
+        Route("/s/{token}", _open, methods=g),
+        Route("/api/team/share", endpoint(_list), methods=g),
+        Route("/api/team/share", endpoint(_create), methods=post),
+        Route("/api/team/share/revoke", endpoint(_revoke), methods=post),
+        Route("/api/team/admin/share", endpoint(_policy, "admin"), methods=g),
+        Route("/api/team/admin/share", endpoint(_policy_set, "admin"), methods=post),
+    ]
 
 
 def prune(root) -> int:

@@ -8,9 +8,15 @@ from __future__ import annotations
 
 from keepfold import claims, foldcache, prime, review
 
-_MODULES = ("keepfold.prime", "keepfold.review", "keepfold.claims", "keepfold.xray",
-            "keepfold.implicit", "keepfold.translit",
-            "keepfold.vault_format")
+_MODULES = (
+    "keepfold.prime",
+    "keepfold.review",
+    "keepfold.claims",
+    "keepfold.xray",
+    "keepfold.implicit",
+    "keepfold.translit",
+    "keepfold.vault_format",
+)
 _KINDS = frozenset({"change", "log:reconfirm", "void"})  # tiers' kinds, which hold the rest's
 
 # held: unsafe_lines, outside_lines, recorded_pairs and (an `update` pair) tiers. Pages: the claim
@@ -20,13 +26,13 @@ HELD_SPEC = foldcache.Spec("prime.held", _MODULES, _KINDS, "day", True)
 # cross_app: each `open` event's client, plus tiers; `client` is an argument, so it is in the key.
 CROSS_SPEC = foldcache.Spec("prime.cross_app", _MODULES, _KINDS | {"open"}, "none", True)
 # served_claims: tiers, half_lived (reconfirm, void), the pages (goal_lines, privacy) and `today`.
-SERVED_SPEC = foldcache.Spec("prime.served_claims", (*_MODULES, "keepfold.origin",
-                                                     "keepfold.cascade"), _KINDS, "day", True)
+SERVED_SPEC = foldcache.Spec(
+    "prime.served_claims", (*_MODULES, "keepfold.origin", "keepfold.cascade"), _KINDS, "day", True
+)
 
 foldcache.memo(HELD_SPEC, lambda evs, ctx: prime.held(ctx.vault, evs, ctx.today))
 foldcache.memo(CROSS_SPEC, lambda evs, ctx: prime.cross_app(ctx.vault, evs, ctx.client))
-foldcache.memo(SERVED_SPEC,
-               lambda evs, ctx: prime.served_claims(ctx.vault, evs, today=ctx.today))
+foldcache.memo(SERVED_SPEC, lambda evs, ctx: prime.served_claims(ctx.vault, evs, today=ctx.today))
 
 
 def cached_held(view, ctx) -> set[str]:

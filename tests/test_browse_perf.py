@@ -30,8 +30,14 @@ def chrome_raw(t: datetime) -> int:
     return int((t - sources.EPOCH).total_seconds() * 1e6) + sources.CHROME_OFFSET_US
 
 
-def heavy_history(path, n: int = 60_000, n_sites: int = 2_500, days: int = 90,
-                  start_id: int = 1, end: datetime = NOW):
+def heavy_history(
+    path,
+    n: int = 60_000,
+    n_sites: int = 2_500,
+    days: int = 90,
+    start_id: int = 1,
+    end: datetime = NOW,
+):
     """A Chromium History of `n` visits over `days` days: ~20k distinct titles, a Google search
     every 15th visit (3k distinct terms), every 100th visit an adult site."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -42,7 +48,8 @@ def heavy_history(path, n: int = 60_000, n_sites: int = 2_500, days: int = 90,
         "visit_time INTEGER, visit_duration INTEGER, transition INTEGER);"
         "CREATE TABLE IF NOT EXISTS keyword_search_terms(keyword_id INTEGER, url_id INTEGER, "
         "term TEXT, normalized_term TEXT);"
-        "CREATE INDEX IF NOT EXISTS kst_url ON keyword_search_terms(url_id);")  # as Chrome has
+        "CREATE INDEX IF NOT EXISTS kst_url ON keyword_search_terms(url_id);"
+    )  # as Chrome has
     t0 = end - timedelta(days=days)
     step = days * 86400 / n
     urls, visits, terms = [], [], []
@@ -54,8 +61,10 @@ def heavy_history(path, n: int = 60_000, n_sites: int = 2_500, days: int = 90,
             url, title = f"https://www.pornhub.com/view_video.php?viewkey={i}", f"clip {i}"
         elif i % 15 == 0:
             term = f"how to {w} {i % 3000}"
-            url, title = (f"https://www.google.com/search?q={term.replace(' ', '+')}",
-                          f"{term} - Google Search")
+            url, title = (
+                f"https://www.google.com/search?q={term.replace(' ', '+')}",
+                f"{term} - Google Search",
+            )
             terms.append((1, vid, term, term))
         else:
             s, p = (i * 7) % n_sites, i % 8
@@ -116,10 +125,21 @@ class Embed:
         return out
 
 
-STEPS = [(sources.Since, "__enter__"), (store, "ingest"), (store, "items"), (build, "_ask"),
-         (titles, "check"), (build, "hubs"),
-         (build, "place"), (build, "write_day"), (build, "write_index"), (build, "signals"),
-         (sites, "record"), (sites, "write"), (forget, "purge")]
+STEPS = [
+    (sources.Since, "__enter__"),
+    (store, "ingest"),
+    (store, "items"),
+    (build, "_ask"),
+    (titles, "check"),
+    (build, "hubs"),
+    (build, "place"),
+    (build, "write_day"),
+    (build, "write_index"),
+    (build, "signals"),
+    (sites, "record"),
+    (sites, "write"),
+    (forget, "purge"),
+]
 
 
 def profile(monkeypatch, run):
@@ -134,6 +154,7 @@ def profile(monkeypatch, run):
                 return _fn(*a, **k)
             finally:
                 took[_name] += time.perf_counter() - t
+
         monkeypatch.setattr(mod, name, timed)
     t = time.perf_counter()
     report = run()
@@ -142,8 +163,10 @@ def profile(monkeypatch, run):
 
 
 def table(title, took, model, embed):
-    lines = [f"{title}: {took['total']:.1f} s; model calls {dict(model.calls)}; "
-             f"texts embedded {embed.texts}"]
+    lines = [
+        f"{title}: {took['total']:.1f} s; model calls {dict(model.calls)}; "
+        f"texts embedded {embed.texts}"
+    ]
     lines += [f"  {k:12s} {v:7.2f} s" for k, v in took.items() if k != "total"]
     print("\n".join(lines))
 
@@ -155,17 +178,29 @@ def test_heavy_profile(root, tmp_path, monkeypatch):
     local = tmp_path / "local"
     hist = heavy_history(local / "Google" / "Chrome" / "User Data" / "Default" / "History")
     model = FakeModel()
-    monkeypatch.setattr(localllm.Runner, "_post", lambda r, url, body, timeout:
-                        model.post(url, body, timeout))
+    monkeypatch.setattr(
+        localllm.Runner, "_post", lambda r, url, body, timeout: model.post(url, body, timeout)
+    )
     runner = localllm.Runner("ollama", "http://127.0.0.1:1", "qwen3.5:2b")
     settings = Settings(visible_to_claude=True, hidden_from_claude=("adult",))
     v = Vault(root)
     srcs = sources.discover(local, tmp_path / "roaming")
     embed = Embed()
     store.migrate(v, settings=settings)  # as the app's job: no site page yet, the store holds them
-    rep, took = profile(monkeypatch, lambda: build.run(
-        v, srcs, settings, embed=embed, runner=runner, budget=localllm.Budget(300), tz=UTC,
-        now=NOW, summaries=False))
+    rep, took = profile(
+        monkeypatch,
+        lambda: build.run(
+            v,
+            srcs,
+            settings,
+            embed=embed,
+            runner=runner,
+            budget=localllm.Budget(300),
+            tz=UTC,
+            now=NOW,
+            summaries=False,
+        ),
+    )
     table("first import", took, model, embed)
     assert rep["sources"] == 1
     # every title the model saw went in batches of titles.BATCH, none one at a time
@@ -173,16 +208,38 @@ def test_heavy_profile(root, tmp_path, monkeypatch):
     batches = math.ceil(rep["vet_asked"] / titles.BATCH)
     assert rep["vet_calls"] == model.calls["classify_batch"] == batches
     calls1 = sum(model.calls.values())
-    rep, took = profile(monkeypatch, lambda: build.run(
-        v, srcs, settings, embed=embed, runner=runner, budget=localllm.Budget(300), tz=UTC,
-        now=NOW, summaries=False))
+    rep, took = profile(
+        monkeypatch,
+        lambda: build.run(
+            v,
+            srcs,
+            settings,
+            embed=embed,
+            runner=runner,
+            budget=localllm.Budget(300),
+            tz=UTC,
+            now=NOW,
+            summaries=False,
+        ),
+    )
     table("nothing new", took, model, embed)
     assert sum(model.calls.values()) == calls1 and not rep.get("visits_new")
     assert took["total"] < 2.0, took  # the History file is not even copied
     heavy_history(hist, n=50, start_id=100_000, days=9 / 1440, end=NOW + timedelta(minutes=10))
-    rep, took = profile(monkeypatch, lambda: build.run(
-        v, srcs, settings, embed=embed, runner=runner, budget=localllm.Budget(300), tz=UTC,
-        now=NOW + timedelta(minutes=10), summaries=False))
+    rep, took = profile(
+        monkeypatch,
+        lambda: build.run(
+            v,
+            srcs,
+            settings,
+            embed=embed,
+            runner=runner,
+            budget=localllm.Budget(300),
+            tz=UTC,
+            now=NOW + timedelta(minutes=10),
+            summaries=False,
+        ),
+    )
     table("50 new visits", took, model, embed)
     assert rep["visits_new"] == 50
     # only the changed day's titles go to the model, and only its pages are made again

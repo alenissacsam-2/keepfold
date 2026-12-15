@@ -46,8 +46,14 @@ def _windows_probe_sees_a_drive(monkeypatch):
     if os.name == "nt":
         return
     from keepfold import fde
-    monkeypatch.setattr(fde, "os", SimpleNamespace(path=SimpleNamespace(
-        splitdrive=lambda p: ("C:", str(p)), ismount=os.path.ismount)))
+
+    monkeypatch.setattr(
+        fde,
+        "os",
+        SimpleNamespace(
+            path=SimpleNamespace(splitdrive=lambda p: ("C:", str(p)), ismount=os.path.ismount)
+        ),
+    )
 
 
 @pytest.fixture
@@ -63,23 +69,27 @@ def team_root(tmp_path) -> Path:
 def team_cfg():
     """A TeamConfig answering to team.test (and localhost), with the production defaults."""
     from keepfold_business.config import TeamConfig
+
     return TeamConfig(hosts=(HOST, "localhost"))
 
 
 def _signalling(fn, done: threading.Event):
     """`fn` (sync or async) that sets `done` when its first run ends, however it ends."""
     if inspect.iscoroutinefunction(fn):
+
         async def run():
             try:
                 return await fn()
             finally:
                 done.set()
     else:
+
         def run():
             try:
                 return fn()
             finally:
                 done.set()
+
     return run
 
 
@@ -90,6 +100,7 @@ def https_app(team_root, team_cfg):
     No sockets. The real TLS handshake is tested in test_server.py."""
     from keepfold_business.server import build_app
     from starlette.testclient import TestClient
+
     stack = ExitStack()
 
     def make(routers=(), jobs=()):

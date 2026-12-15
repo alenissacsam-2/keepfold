@@ -51,11 +51,13 @@ def client(e: dict, apps: dict) -> str:
     """Who saved it: the AI app (tonight.clients), the Night shift, the chat app an import
     read, else Keepfold's own (the CLI, the app, a //tag the prime hook saved)."""
     from keepfold import tonight
+
     if undo._night(e):
         return tonight.NIGHT
     p = _payload(e)
     if e.get("session") not in apps and p.get("kind") == "chat_saved":
         from keepfold.chat_import import LABELS
+
         return LABELS.get(p.get("source")) or plain(str(p.get("source")), 40)
     return tonight._source(e, apps)
 
@@ -69,18 +71,19 @@ def pages(vault, e: dict) -> list[str]:
     inbox line or a proposal, the hubs of a set_topics), a saved chat's pages, a night item's
     page and hubs."""
     from keepfold.night import record
+
     p, out = _payload(e), []
 
     def add(kind, nid):
         try:
             out.append(_rel(vault, vault.path_for(kind, nid)))
-        except (VaultError, ValueError):
+        except VaultError, ValueError:
             pass
 
     def page(nid):
         try:
             out.append(_rel(vault, record.page_path(vault, nid)))
-        except (VaultError, ValueError):
+        except VaultError, ValueError:
             pass
 
     c = p.get("change") if e.get("kind") == "change" else None
@@ -105,14 +108,18 @@ def pages(vault, e: dict) -> list[str]:
 
 
 def _what(parts: dict) -> str:
-    """"2 lines to your profile", "1 page", "3 records", joined."""
+    """ "2 lines to your profile", "1 page", "3 records", joined."""
+
     def n(k, one, many=None):
         return f"{parts[k]} {one if parts[k] == 1 else many or one + 's'}"
+
     out = []
     if parts["lines"]:
         where = parts["where"]
-        out.append(n("lines", "line") + (f" to your {where[0].replace('-', ' ')}"
-                                         if len(where) == 1 else " about you"))
+        out.append(
+            n("lines", "line")
+            + (f" to your {where[0].replace('-', ' ')}" if len(where) == 1 else " about you")
+        )
     if parts["chats"]:
         out.append(n("chats", "chat"))
     if parts["pages"]:
@@ -129,10 +136,11 @@ def fold(vault, since: datetime, events=None, tz: tzinfo | None = None) -> list[
     from keepfold import claims, planner, tonight
     from keepfold.catalog import Catalog
     from keepfold.review import _private
+
     events = list(EventLog(vault).iter_events() if events is None else events)
     since = since.astimezone(UTC)
     # ts is fixed-width UTC, so strings sort as times (no parse of every event)
-    at = (since + timedelta(seconds=1) if since.microsecond else since)
+    at = since + timedelta(seconds=1) if since.microsecond else since
     at = at.strftime("%Y-%m-%dT%H:%M:%SZ")
     mine = [e for e in events if e["ts"] >= at and writes(e)]
     if not mine:
@@ -168,26 +176,35 @@ def fold(vault, since: datetime, events=None, tz: tzinfo | None = None) -> list[
                 parts["pages"] += 1
             elif not c:
                 parts["records"] += 1
-            s = tonight._shown(vault, c, hide, me_private, lines) if c and c.get(
-                "tool") != "propose" else None
+            s = (
+                tonight._shown(vault, c, hide, me_private, lines)
+                if c and c.get("tool") != "propose"
+                else None
+            )
             if s is not None:
-                text = s[0] + (" (ask)" if undo._guess(e) and not s[0].endswith("(ask)")
-                               else "")
+                text = s[0] + (" (ask)" if undo._guess(e) and not s[0].endswith("(ask)") else "")
                 if c.get("op") == "retire":
                     text = "Retired: " + text
                 shown.append(text)
         if not any(v for k, v in parts.items() if k != "where"):
             parts["records"] = len(evs)  # edits of existing pages, say: one record each
         night = g["client"] == tonight.NIGHT
-        out.append({
-            "id": evs[0]["id"], "client": g["client"], "ts": evs[0]["ts"],
-            "time": g["at"].astimezone(tz).strftime("%H:%M"), "day": local_day(g["at"], tz),
-            "night": night, "toast": not night and any(e.get("kind") == "change" for e in evs),
-            "text": f"{g['client']} saved {_what(parts)}.",
-            "lines": list(dict.fromkeys(shown))[:LINES_MAX],
-            "events": [e["id"] for e in evs],
-            "pages": list(dict.fromkeys(x for e in evs for x in pages(vault, e))),
-            "undone": not any(f.in_effect(e) for e in evs)})
+        out.append(
+            {
+                "id": evs[0]["id"],
+                "client": g["client"],
+                "ts": evs[0]["ts"],
+                "time": g["at"].astimezone(tz).strftime("%H:%M"),
+                "day": local_day(g["at"], tz),
+                "night": night,
+                "toast": not night and any(e.get("kind") == "change" for e in evs),
+                "text": f"{g['client']} saved {_what(parts)}.",
+                "lines": list(dict.fromkeys(shown))[:LINES_MAX],
+                "events": [e["id"] for e in evs],
+                "pages": list(dict.fromkeys(x for e in evs for x in pages(vault, e))),
+                "undone": not any(f.in_effect(e) for e in evs),
+            }
+        )
     return out
 
 

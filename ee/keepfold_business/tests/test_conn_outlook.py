@@ -51,10 +51,13 @@ MA, MB, MS = U["1"], U["2"], U["b"]  # Alice's mailbox, Bob's, and the shared su
 WORD = "mailcorpus"
 MARK = "MailSecret123"  # what an upstream error body "says": it must reach no log or file
 MSGS = {  # file -> (mailbox, folder, key)
-    "alice_inbox_1": (MA, "inbox"), "alice_inbox_2": (MA, "inbox"),
+    "alice_inbox_1": (MA, "inbox"),
+    "alice_inbox_2": (MA, "inbox"),
     "alice_sent_1": (MA, "sentitems"),
-    "bob_inbox_1": (MB, "inbox"), "support_inbox_1": (MS, "inbox"),
-    "support_sent_1": (MS, "sentitems")}
+    "bob_inbox_1": (MB, "inbox"),
+    "support_inbox_1": (MS, "inbox"),
+    "support_sent_1": (MS, "sentitems"),
+}
 
 
 def fx(name: str):
@@ -75,15 +78,20 @@ def prin(tag: str, ext: str) -> str:
 
 def new_key() -> bytes:
     return rsa.generate_private_key(65537, 2048).private_bytes(
-        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
-        serialization.NoEncryption())
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
 
 
 KEY = new_key()
 PUB = serialization.load_der_private_key(KEY, None).public_key()
 THUMB_HEX = hashlib.sha256(b"the certificate").hexdigest()
-RAW = {"tenant": TENANT, "client_id": CLIENT, "thumbprint": THUMB_HEX, "rbac_confirmed": True,
-       "mailboxes": [MA, MB, {"id": MS, "readers_group": G1}]}
+RAW = {
+    "tenant": TENANT,
+    "client_id": CLIENT,
+    "thumbprint": THUMB_HEX,
+    "rbac_confirmed": True,
+    "mailboxes": [MA, MB, {"id": MS, "readers_group": G1}],
+}
 CFG = conn.check_config("outlook", RAW) | {"cid": CID}
 
 
@@ -146,8 +154,18 @@ class FakeMS:
 
     # -- the wire
 
-    def __call__(self, url, *, hosts, method="GET", headers=None, body=None, max_bytes=0,
-                 zero_egress=True, private=None):
+    def __call__(
+        self,
+        url,
+        *,
+        hosts,
+        method="GET",
+        headers=None,
+        body=None,
+        max_bytes=0,
+        zero_egress=True,
+        private=None,
+    ):
         u = urlsplit(url)
         assert u.scheme == "https" and u.hostname in hosts, "a host the kind did not list"
         path, q = unquote(u.path), dict(parse_qsl(u.query))
@@ -163,12 +181,20 @@ class FakeMS:
 
     def _token(self, url, body):
         form = dict(parse_qsl(body.decode()))
-        jwt.decode(form["client_assertion"], PUB, algorithms=["PS256"], audience=url.split("?")[0],
-                   options={"verify_exp": False, "verify_nbf": False, "verify_iat": False})
+        jwt.decode(
+            form["client_assertion"],
+            PUB,
+            algorithms=["PS256"],
+            audience=url.split("?")[0],
+            options={"verify_exp": False, "verify_nbf": False, "verify_iat": False},
+        )
         tok = f"tok-{urlsplit(form['scope']).hostname}-{len(self.issued) + 1}"
         self.issued.append(tok)
-        return 200, {}, json.dumps({"token_type": "Bearer", "expires_in": 3599,
-                                    "access_token": tok}).encode()
+        return (
+            200,
+            {},
+            json.dumps({"token_type": "Bearer", "expires_in": 3599, "access_token": tok}).encode(),
+        )
 
     @staticmethod
     def _ok(obj):
@@ -190,8 +216,11 @@ class FakeMS:
         if m := re.fullmatch(r"/v1.0/users/([^/]+)/messages/([^/]+)", path):
             assert 'outlook.body-content-type="text"' in hdr["prefer"]
             msg = self.msgs.get((m[1], m[2]))
-            return self._ok(msg) if msg is not None and m[1] not in self.gone_boxes else (
-                404, {}, b"{}")
+            return (
+                self._ok(msg)
+                if msg is not None and m[1] not in self.gone_boxes
+                else (404, {}, b"{}")
+            )
         if m := re.fullmatch(r"/v1.0/users/([^/]+)/mailFolders/([^/]+)/messages/delta", path):
             return self._delta(m[1], m[2], q)
         return 404, {}, b"{}"
@@ -211,7 +240,7 @@ class FakeMS:
             mode, v, k = q["$skiptoken"].split(".")
             v, k = int(v), int(k)
         rows = self._rows(oid, folder, mode, v)
-        out: dict = {"value": rows[k:k + self.PAGE]}
+        out: dict = {"value": rows[k : k + self.PAGE]}
         if k + self.PAGE < len(rows):
             out["@odata.nextLink"] = f"{base}?$skiptoken={mode}.{v}.{k + self.PAGE}"
         else:
@@ -222,14 +251,17 @@ class FakeMS:
         def row(m):
             msg = self.msgs.get((oid, m), {})
             return {"id": m, "receivedDateTime": msg.get("receivedDateTime")}
+
         if mode == "f":
             return [row(m) for m in self.where.get((oid, folder), [])]
         last: dict[str, bool] = {}
         for ver, o, f, m, removed in self.log:
             if ver > v and o == oid and f == folder:
                 last[m] = removed
-        return [{"id": m, "@removed": {"reason": "deleted"}} if removed else row(m)
-                for m, removed in last.items()]
+        return [
+            {"id": m, "@removed": {"reason": "deleted"}} if removed else row(m)
+            for m, removed in last.items()
+        ]
 
 
 @pytest.fixture(autouse=True)
@@ -271,29 +303,44 @@ def fresh(fake, clock, cfg=CFG) -> tuple[Outlook, object]:
 
 # ---- config and keys -----------------------------------------------------------------------------
 
+
 def test_config_normalises_and_records_the_admins_rbac_statement():
-    got = conn.check_config("outlook", {**RAW, "mailboxes": [
-        MA.upper(), MA, {"id": MS.upper(), "readers_group": G1.upper()}]})
+    got = conn.check_config(
+        "outlook",
+        {**RAW, "mailboxes": [MA.upper(), MA, {"id": MS.upper(), "readers_group": G1.upper()}]},
+    )
     assert got["mailboxes"] == [MA, {"id": MS, "readers_group": G1}]
     assert got["rbac_confirmed"] is True and got["thumbprint"] and "cid" not in got
     assert conn.check_config("outlook", {**RAW, "max_age_days": 30})["max_age_days"] == 30
 
 
-@pytest.mark.parametrize("bad", [
-    {"mailboxes": []}, {"mailboxes": "x"}, {"mailboxes": None}, {"mailboxes": [5]},
-    {"mailboxes": ["alice@contoso.com"]}, {"mailboxes": [MA, MA[:-1] + "x"]},
-    {"mailboxes": [f"{MA[:-2]}{n:02x}" for n in range(51)]},
-    {"mailboxes": [{"id": MS}]},  # a shared mailbox without readers_group is refused
-    {"mailboxes": [{"id": MS, "readers_group": None}]},
-    {"mailboxes": [{"id": MS, "readers_group": "everyone"}]},
-    {"mailboxes": [{"readers_group": G1}]},
-    {"mailboxes": [{"id": MS, "readers_group": G1, "owner": MA}]},
-    {"mailboxes": [MS, {"id": MS, "readers_group": G1}]},  # one mailbox, two meanings
-    {"mailboxes": [{"id": MS, "readers_group": G1}, {"id": MS, "readers_group": G2}]},
-    {"rbac_confirmed": False}, {"rbac_confirmed": "yes"}, {"rbac_confirmed": 1},
-    {"nope": 1}, {"sharepoint_host": "contoso.sharepoint.com"}, {"tenant": "common"},
-    {"thumbprint": "abc"}, {"max_age_days": 0},
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"mailboxes": []},
+        {"mailboxes": "x"},
+        {"mailboxes": None},
+        {"mailboxes": [5]},
+        {"mailboxes": ["alice@contoso.com"]},
+        {"mailboxes": [MA, MA[:-1] + "x"]},
+        {"mailboxes": [f"{MA[:-2]}{n:02x}" for n in range(51)]},
+        {"mailboxes": [{"id": MS}]},  # a shared mailbox without readers_group is refused
+        {"mailboxes": [{"id": MS, "readers_group": None}]},
+        {"mailboxes": [{"id": MS, "readers_group": "everyone"}]},
+        {"mailboxes": [{"readers_group": G1}]},
+        {"mailboxes": [{"id": MS, "readers_group": G1, "owner": MA}]},
+        {"mailboxes": [MS, {"id": MS, "readers_group": G1}]},  # one mailbox, two meanings
+        {"mailboxes": [{"id": MS, "readers_group": G1}, {"id": MS, "readers_group": G2}]},
+        {"rbac_confirmed": False},
+        {"rbac_confirmed": "yes"},
+        {"rbac_confirmed": 1},
+        {"nope": 1},
+        {"sharepoint_host": "contoso.sharepoint.com"},
+        {"tenant": "common"},
+        {"thumbprint": "abc"},
+        {"max_age_days": 0},
+    ],
+)
 def test_config_refuses_every_bad_value(bad):
     with pytest.raises(ValueError):
         conn.check_config("outlook", {**RAW, **bad})
@@ -330,6 +377,7 @@ def test_a_key_and_a_scope_round_trip_and_bad_ids_are_not_mirrored():
 
 # ---- the mailboxes: only the listed ones, only two folders ---------------------------------------
 
+
 def test_scopes_are_the_listed_mailboxes_and_never_public(env):
     fake, c, http = env
     assert c.scopes(http) == [(f"mbox:{o}", False) for o in sorted((MA, MB, MS))]
@@ -348,8 +396,9 @@ def test_a_mailbox_deleted_upstream_is_not_listed_and_a_failed_lookup_lists_noth
 
 def test_only_the_listed_mailboxes_and_the_two_folders_are_ever_requested(env):
     fake, c, http = env
-    cfg = conn.check_config("outlook", {**RAW, "mailboxes": [MA, {"id": MS, "readers_group": G1}]}
-                            ) | {"cid": CID}
+    cfg = conn.check_config(
+        "outlook", {**RAW, "mailboxes": [MA, {"id": MS, "readers_group": G1}]}
+    ) | {"cid": CID}
     c, http = fresh(fake, http.run.clock, cfg)
     c.scopes(http)
     c.acl(http, f"mbox:{MA}", None)
@@ -378,11 +427,15 @@ def test_every_mail_call_asks_for_immutable_ids_and_text_bodies(env):
         assert 'outlook.body-content-type="text"' in hdr["prefer"], path
     delta = [c_ for c_ in calls if c_[1].endswith("/delta")]
     assert all("odata.maxpagesize=50" in c_[3]["prefer"] for c_ in delta)
-    assert all(c_[2].get("$select") for c_ in delta if "$deltatoken" not in c_[2]
-               and "$skiptoken" not in c_[2])
+    assert all(
+        c_[2].get("$select")
+        for c_ in delta
+        if "$deltatoken" not in c_[2] and "$skiptoken" not in c_[2]
+    )
 
 
 # ---- who may read: the mailbox ACL ---------------------------------------------------------------
+
 
 def test_a_user_mailbox_is_read_by_its_owner_alone(env):
     fake, c, http = env
@@ -400,9 +453,17 @@ def test_a_shared_mailbox_is_read_by_its_declared_group_alone(env):
     assert a.public is False and a.etag
 
 
-@pytest.mark.parametrize("patch", [
-    {"userType": "Guest"}, {"accountEnabled": False}, {"accountEnabled": None},
-    {"accountEnabled": "true"}, {"userType": None}, {"userType": "member"}])
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"userType": "Guest"},
+        {"accountEnabled": False},
+        {"accountEnabled": None},
+        {"accountEnabled": "true"},
+        {"userType": None},
+        {"userType": "member"},
+    ],
+)
 def test_a_user_mailbox_whose_owner_is_not_an_enabled_member_is_read_by_nobody(env, patch):
     fake, c, http = env
     row = next(r for r in fake.users["value"] if r["id"] == MA)
@@ -431,7 +492,8 @@ def test_an_acl_that_cannot_be_read_raises_and_returns_no_readers(env):
     other = next(r for r in fake.users["value"] if r["id"] == U["9"])
     for body in (other, {"id": "not a guid"}, [], {}):  # not this mailbox's owner, or no shape
         fake._graph = lambda path, q, hdr, body=body: (
-            fake._ok(body) if path == f"/v1.0/users/{MA}" else real(path, q, hdr))
+            fake._ok(body) if path == f"/v1.0/users/{MA}" else real(path, q, hdr)
+        )
         with pytest.raises(SyncError) as e:
             Outlook(CFG).acl(http, f"mbox:{MA}", None)
         assert e.value.reason == "bad_answer"
@@ -457,6 +519,7 @@ def test_an_owner_who_leaves_loses_the_mailbox_at_the_next_acl_read(env):
 
 
 # ---- the group closure (X1) ----------------------------------------------------------------------
+
 
 def test_members_is_the_flat_closure_of_the_readers_group_and_only_users(env):
     fake, c, http = env
@@ -484,6 +547,7 @@ def test_a_group_that_is_gone_has_no_members_and_a_broken_one_fails_the_whole_cl
 
 # ---- changes: delta, @removed, 410 ---------------------------------------------------------------
 
+
 def round_(c: Outlook, http, cursor=None, limit=50, calls=60):
     out, n = [], 0
     while n < calls:
@@ -503,13 +567,18 @@ def test_the_first_round_lists_every_message_of_both_folders_across_pages(env):
     fake, c, http = env
     got, cur, _ = round_(c, http)
     assert sorted((x.key, x.scope, x.deleted) for x in got) == sorted(
-        (key(n), f"mbox:{MSGS[n][0]}", False) for n in MSGS)
+        (key(n), f"mbox:{MSGS[n][0]}", False) for n in MSGS
+    )
     assert {x.key: x.updated for x in got}[key("alice_sent_1")] == "2026-12-01T10:00:00Z"
     st = json.loads(cur)
-    assert sorted(st["t"]) == sorted(f"{o}/{f}" for o in (MA, MB, MS)
-                                     for f in ("inbox", "sentitems"))
-    assert st["d"] == [] and st["c"] == "" and all(
-        v.startswith(f"https://{GRAPH}/v1.0/users/") for v in st["t"].values())
+    assert sorted(st["t"]) == sorted(
+        f"{o}/{f}" for o in (MA, MB, MS) for f in ("inbox", "sentitems")
+    )
+    assert (
+        st["d"] == []
+        and st["c"] == ""
+        and all(v.startswith(f"https://{GRAPH}/v1.0/users/") for v in st["t"].values())
+    )
     skip = [c_ for c_ in fake.calls if "$skiptoken" in c_[2]]
     assert skip  # Alice's inbox is two items on a page of two: the other folders paged too
 
@@ -518,13 +587,21 @@ def test_the_next_round_uses_the_links_and_removed_deletes(env):
     fake, c, http = env
     _, cur, _ = round_(c, http)
     fake.remove(MA, "inbox", mid("alice_inbox_2"))
-    fake.put(MB, "inbox", {**fx("msg_bob_inbox_1"), "id": "AAMkBob-Inbox-2",
-                           "receivedDateTime": "2026-12-04T00:00:00Z"})
+    fake.put(
+        MB,
+        "inbox",
+        {
+            **fx("msg_bob_inbox_1"),
+            "id": "AAMkBob-Inbox-2",
+            "receivedDateTime": "2026-12-04T00:00:00Z",
+        },
+    )
     fake.calls.clear()
     c2, http2 = fresh(fake, http.run.clock)
     got, cur2, _ = round_(c2, http2, cur)
-    assert sorted((x.key, x.deleted, x.scope) for x in got) == sorted([
-        (key("alice_inbox_2"), True, ""), (msg_key(MB, "AAMkBob-Inbox-2"), False, f"mbox:{MB}")])
+    assert sorted((x.key, x.deleted, x.scope) for x in got) == sorted(
+        [(key("alice_inbox_2"), True, ""), (msg_key(MB, "AAMkBob-Inbox-2"), False, f"mbox:{MB}")]
+    )
     assert [x.updated for x in got if not x.deleted] == ["2026-12-04T00:00:00Z"]
     assert all("$deltatoken" in q for _, p, q, _ in fake.calls if p.endswith("/delta"))
     got3, _, _ = round_(*fresh(fake, http.run.clock), cur2)
@@ -536,8 +613,9 @@ def test_a_move_between_the_folders_keeps_the_message_and_changes_its_folder(env
     _, cur, _ = round_(c, http)
     fake.move(MA, mid("alice_inbox_2"), "inbox", "sentitems")
     got, _, _ = round_(*fresh(fake, http.run.clock), cur)
-    assert sorted((x.key, x.deleted) for x in got) == sorted([
-        (key("alice_inbox_2"), True), (key("alice_inbox_2"), False)])  # removed, then listed again
+    assert sorted((x.key, x.deleted) for x in got) == sorted(
+        [(key("alice_inbox_2"), True), (key("alice_inbox_2"), False)]
+    )  # removed, then listed again
 
 
 def test_a_410_on_a_stored_link_restarts_that_folder_from_a_full_listing(env):
@@ -546,8 +624,11 @@ def test_a_410_on_a_stored_link_restarts_that_folder_from_a_full_listing(env):
     fake.dead.add((MA, "inbox"))
     fake.calls.clear()
     got, cur2, _ = round_(*fresh(fake, http.run.clock), cur)
-    full = [c_ for c_ in fake.calls if c_[1].endswith("/delta") and "$deltatoken" not in c_[2]
-            and "$skiptoken" not in c_[2]]
+    full = [
+        c_
+        for c_ in fake.calls
+        if c_[1].endswith("/delta") and "$deltatoken" not in c_[2] and "$skiptoken" not in c_[2]
+    ]
     assert [c_[1] for c_ in full] == [f"/v1.0/users/{MA}/mailFolders/inbox/messages/delta"]
     assert {x.key for x in got if not x.deleted} == {key("alice_inbox_1"), key("alice_inbox_2")}
     assert f"{MA}/inbox" in json.loads(cur2)["t"]  # a new link; the other folders kept theirs
@@ -581,9 +662,11 @@ def test_a_junk_cursor_starts_a_round_and_foreign_or_off_host_links_are_never_fo
     got, _, _ = round_(c, http, cursor="not json")
     assert len(got) == len(MSGS)
     base = f"https://{GRAPH}/v1.0/users/"
-    for link in (f"{base}{MB}/mailFolders/inbox/messages/delta?$deltatoken=0",  # another mailbox
-                 f"{base}{MA}/mailFolders/drafts/messages/delta?$deltatoken=0",  # another folder
-                 "https://evil.test/x?token=1"):  # another host
+    for link in (
+        f"{base}{MB}/mailFolders/inbox/messages/delta?$deltatoken=0",  # another mailbox
+        f"{base}{MA}/mailFolders/drafts/messages/delta?$deltatoken=0",  # another folder
+        "https://evil.test/x?token=1",
+    ):  # another host
         fake.calls.clear()
         c2, http2 = fresh(fake, http.run.clock)
         got2, _, _ = round_(c2, http2, json.dumps({"t": {f"{MA}/inbox": link}}))
@@ -591,8 +674,10 @@ def test_a_junk_cursor_starts_a_round_and_foreign_or_off_host_links_are_never_fo
         assert not [c_ for c_ in fake.calls if c_[2].get("$deltatoken") == "0"]
         assert not [c_ for c_ in fake.calls if "drafts" in c_[1]]
     with pytest.raises(SyncError) as e:  # a page link off the Graph host is refused
-        round_(*fresh(fake, http.run.clock), json.dumps({"u": "https://evil.test/x",
-                                                         "c": f"{MA}/inbox"}))
+        round_(
+            *fresh(fake, http.run.clock),
+            json.dumps({"u": "https://evil.test/x", "c": f"{MA}/inbox"}),
+        )
     assert e.value.reason == "bad_host"
 
 
@@ -609,8 +694,11 @@ def test_max_age_days_asks_the_delta_for_recent_mail_only(env):
     cfg = conn.check_config("outlook", {**RAW, "max_age_days": 30}) | {"cid": CID}
     c2, http2 = fresh(fake, http.run.clock, cfg)
     round_(c2, http2)
-    starts = [q for _, p, q, _ in fake.calls if p.endswith("/delta") and "$skiptoken" not in q
-              and "$deltatoken" not in q]
+    starts = [
+        q
+        for _, p, q, _ in fake.calls
+        if p.endswith("/delta") and "$skiptoken" not in q and "$deltatoken" not in q
+    ]
     since = "receivedDateTime ge 2026-11-08T12:00:00Z"
     assert starts and all(q["$filter"] == since for q in starts)
     fake.calls.clear()
@@ -620,11 +708,16 @@ def test_max_age_days_asks_the_delta_for_recent_mail_only(env):
 
 # ---- one message ---------------------------------------------------------------------------------
 
+
 def test_a_message_is_its_subject_text_sender_and_link_and_always_external(env):
     fake, c, http = env
     it = c.text(http, key("alice_inbox_1"))
     assert (it.key, it.scope, it.kind, it.origin) == (
-        key("alice_inbox_1"), f"mbox:{MA}", "mail", "external")
+        key("alice_inbox_1"),
+        f"mbox:{MA}",
+        "mail",
+        "external",
+    )
     assert it.title == "Quarterly forecast alphamail" and "alicealpha" in it.body
     assert it.author == "Carol Contoso" and it.updated == "2026-12-01T09:30:00Z"
     assert it.url.startswith("https://outlook.office365.com/")
@@ -659,6 +752,7 @@ def test_a_message_gone_upstream_is_not_found_for_the_framework(env):
 
 # ---- the reconcile listing -----------------------------------------------------------------------
 
+
 def test_keys_of_a_mailbox_is_a_fresh_full_listing_of_both_folders(env):
     fake, c, http = env
     got = c.keys(http, f"mbox:{MA}")
@@ -676,12 +770,14 @@ def test_a_listing_that_does_not_finish_raises_and_returns_no_part(env):
         if q.get("$skiptoken"):
             return 404, {}, b"{}"
         return real(path, q, hdr)
+
     fake._graph = graph
     with pytest.raises(SyncError) as e:  # not "the mailbox is gone": its mail stays
         c.keys(http, f"mbox:{MA}")
     assert e.value.reason == "listing_lost"
-    fake._graph = lambda path, q, hdr: fake._ok({"value": []}) if path.endswith("/delta") \
-        else real(path, q, hdr)
+    fake._graph = lambda path, q, hdr: (
+        fake._ok({"value": []}) if path.endswith("/delta") else real(path, q, hdr)
+    )
     with pytest.raises(SyncError) as e:  # no delta link at the end: not a whole listing
         Outlook(CFG).keys(http, f"mbox:{MA}")
     assert e.value.reason == "bad_answer"
@@ -689,8 +785,9 @@ def test_a_listing_that_does_not_finish_raises_and_returns_no_part(env):
 
 def test_a_next_link_off_the_graph_host_is_refused_and_never_requested(env):
     fake, c, http = env
-    fake._graph = lambda path, q, hdr: fake._ok({"value": [], "@odata.nextLink":
-                                                 "https://evil.test/x?t=1"})
+    fake._graph = lambda path, q, hdr: fake._ok(
+        {"value": [], "@odata.nextLink": "https://evil.test/x?t=1"}
+    )
     with pytest.raises(SyncError) as e:
         c.keys(http, f"mbox:{MA}")
     assert e.value.reason == "bad_next_link"
@@ -709,6 +806,7 @@ def test_keys_of_a_mailbox_that_is_gone_or_not_configured_is_not_found(env):
 
 # ---- identities ----------------------------------------------------------------------------------
 
+
 def test_identities_are_enabled_members_of_a_verified_domain_and_never_a_guest(env):
     fake, c, http = env
     got = c.identities(http)
@@ -719,21 +817,31 @@ def test_identities_are_enabled_members_of_a_verified_domain_and_never_a_guest(e
 
 # ---- no secret, no URL token in a log, an error or a result --------------------------------------
 
+
 def test_no_key_token_or_upstream_text_reaches_a_log_or_an_error(env, caplog):
     fake, c, http = env
     caplog.set_level(logging.DEBUG)
-    seen = [repr(c.scopes(http)), repr(c.acl(http, f"mbox:{MA}", None)),
-            repr(c.text(http, key("alice_inbox_1"))), repr(c.members(http))]
-    for path in (f"/v1.0/users/{MA}", f"/v1.0/users/{MA}/messages/{mid('alice_inbox_1')}",
-                 f"/v1.0/users/{MA}/mailFolders/inbox/messages/delta",
-                 f"/v1.0/groups/{G1}/transitiveMembers"):
+    seen = [
+        repr(c.scopes(http)),
+        repr(c.acl(http, f"mbox:{MA}", None)),
+        repr(c.text(http, key("alice_inbox_1"))),
+        repr(c.members(http)),
+    ]
+    for path in (
+        f"/v1.0/users/{MA}",
+        f"/v1.0/users/{MA}/messages/{mid('alice_inbox_1')}",
+        f"/v1.0/users/{MA}/mailFolders/inbox/messages/delta",
+        f"/v1.0/groups/{G1}/transitiveMembers",
+    ):
         for st in (403, 500, 400):
             fake.status[path] = st
-            for call in (lambda: Outlook(CFG).acl(http, f"mbox:{MA}", None),
-                         lambda: Outlook(CFG).text(http, key("alice_inbox_1")),
-                         lambda: Outlook(CFG).keys(http, f"mbox:{MA}"),
-                         lambda: Outlook(CFG).members(http), lambda: round_(
-                             Outlook(CFG), http)):
+            for call in (
+                lambda: Outlook(CFG).acl(http, f"mbox:{MA}", None),
+                lambda: Outlook(CFG).text(http, key("alice_inbox_1")),
+                lambda: Outlook(CFG).keys(http, f"mbox:{MA}"),
+                lambda: Outlook(CFG).members(http),
+                lambda: round_(Outlook(CFG), http),
+            ):
                 try:
                     call()
                 except Exception as e:  # noqa: BLE001
@@ -748,6 +856,7 @@ def test_no_key_token_or_upstream_text_reaches_a_log_or_an_error(env, caplog):
 
 # ---- end to end through the sync job -------------------------------------------------------------
 
+
 class World:
     """`conn_sync.sync_all` with the fake Microsoft as `fetch`, a fake clock and credential."""
 
@@ -757,8 +866,9 @@ class World:
         credstore.put(conn.cred_name(CID), KEY)
 
     def sync(self):
-        return conn_sync.sync_all(self.root, clock=self.clock, rng=lambda: 1.0,
-                                  fetch=self.fake).get(CID)
+        return conn_sync.sync_all(
+            self.root, clock=self.clock, rng=lambda: 1.0, fetch=self.fake
+        ).get(CID)
 
     def reader(self):
         return ConnStore.reader(self.root, CID, "outlook", self.clock)
@@ -766,8 +876,14 @@ class World:
     def readers(self, scope) -> set[str]:
         s = self.reader()
         try:
-            return {r[0] for r in s._q("SELECT principal FROM readers r JOIN scopes s ON "
-                                       "s.acl = r.acl WHERE s.ext = ?", (scope,))}
+            return {
+                r[0]
+                for r in s._q(
+                    "SELECT principal FROM readers r JOIN scopes s ON "
+                    "s.acl = r.acl WHERE s.ext = ?",
+                    (scope,),
+                )
+            }
         finally:
             s.close()
 
@@ -858,8 +974,9 @@ def test_paired_askers_find_and_read_only_their_own(gate):
 def test_revoke_a_person_removed_from_the_readers_group_loses_the_mailbox_at_the_next_pass(gate):
     w, world = gate
     assert titles(w, "admin") == titles_of(*SUPPORT)
-    world.fake.groups[G1]["value"] = [v for v in world.fake.groups[G1]["value"]
-                                      if v["id"] != U["6"]]
+    world.fake.groups[G1]["value"] = [
+        v for v in world.fake.groups[G1]["value"] if v["id"] != U["6"]
+    ]
     assert titles(w, "admin") == titles_of(*SUPPORT)  # nothing has refreshed yet
     world.clock.advance(minutes=11)
     r = world.sync()
@@ -919,10 +1036,17 @@ def test_a_mailbox_deleted_upstream_loses_its_items_and_nothing_else(gate):
 def test_a_removed_event_deletes_the_message_and_a_new_message_shows_to_its_owner_only(gate):
     w, world = gate
     world.fake.remove(MA, "inbox", mid("alice_inbox_2"))
-    world.fake.put(MA, "inbox", {**fx("msg_alice_inbox_1"), "id": "AAMkAlice-Inbox-3",
-                                 "subject": "Fresh newword",
-                                 "receivedDateTime": "2026-12-07T01:00:00Z",
-                                 "body": {"contentType": "text", "content": f"newword {WORD}"}})
+    world.fake.put(
+        MA,
+        "inbox",
+        {
+            **fx("msg_alice_inbox_1"),
+            "id": "AAMkAlice-Inbox-3",
+            "subject": "Fresh newword",
+            "receivedDateTime": "2026-12-07T01:00:00Z",
+            "body": {"contentType": "text", "content": f"newword {WORD}"},
+        },
+    )
     world.clock.advance(minutes=6)
     r = world.sync()
     assert r["error"] == "none" and r["deleted"] >= 1 and r["added"] == 1
@@ -983,16 +1107,23 @@ def test_a_turn_that_cannot_list_the_mailboxes_hides_everything_at_stale_after(g
 
 def test_a_hostile_subject_is_cleaned_by_the_store_and_the_body_stays_text(gate):
     w, world = gate
-    world.fake.put(MA, "inbox", {**fx("msg_alice_inbox_1"), "id": "AAMkAlice-Evil",
-                                 "subject": "Re:\u202e evil\x07 hostile",
-                                 "body": {"contentType": "text",
-                                          "content": f"<script>x</script> [i](a.test) {WORD}"}})
+    world.fake.put(
+        MA,
+        "inbox",
+        {
+            **fx("msg_alice_inbox_1"),
+            "id": "AAMkAlice-Evil",
+            "subject": "Re:\u202e evil\x07 hostile",
+            "body": {"contentType": "text", "content": f"<script>x</script> [i](a.test) {WORD}"},
+        },
+    )
     world.clock.advance(minutes=6)
     world.sync()
     s = world.reader()
     try:
-        title, body = s._q("SELECT title, body FROM items WHERE ext = ?",
-                           (msg_key(MA, "AAMkAlice-Evil"),))[0]
+        title, body = s._q(
+            "SELECT title, body FROM items WHERE ext = ?", (msg_key(MA, "AAMkAlice-Evil"),)
+        )[0]
     finally:
         s.close()
     assert "\u202e" not in title and "\x07" not in title and "hostile" in title
@@ -1000,7 +1131,8 @@ def test_a_hostile_subject_is_cleaned_by_the_store_and_the_body_stays_text(gate)
 
 
 def test_max_age_days_drops_old_mail_without_fetching_a_single_body(
-        team_root, team_cfg, https_app, monkeypatch, clock):
+    team_root, team_cfg, https_app, monkeypatch, clock
+):
     monkeypatch.setattr(web_auth, "limiter", local_auth.Limiter(limit=10_000))
     w = sign_in_both(build_world(team_root, team_cfg, https_app))
     world = World(w.root, clock, w.store, {**RAW, "max_age_days": 3})  # the mail is from 1 to 3 Dec
@@ -1020,15 +1152,21 @@ def test_the_token_goes_only_to_graph_and_no_secret_reaches_any_file_or_log(gate
     world.fake.status.clear()
     world.clock.advance(minutes=11)
     world.sync()
-    blobs = b"".join(p.read_bytes() for p in Path(world.root).rglob("*")
-                     if p.is_file() and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
-                     and "-wal" not in p.name and "-shm" not in p.name)
+    blobs = b"".join(
+        p.read_bytes()
+        for p in Path(world.root).rglob("*")
+        if p.is_file()
+        and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
+        and "-wal" not in p.name
+        and "-shm" not in p.name
+    )
     logs = caplog.text + repr(r)
     for secret in (MARK.encode(), *(t.encode() for t in world.fake.issued), KEY):
         assert secret not in blobs, secret[:12]
         assert secret.decode("latin-1") not in logs
     assert b"upstream said" not in blobs and "upstream said" not in logs
-    audit_log = "\n".join(p.read_text("utf-8", "replace")
-                          for p in Path(world.root).rglob("*.jsonl"))
+    audit_log = "\n".join(
+        p.read_text("utf-8", "replace") for p in Path(world.root).rglob("*.jsonl")
+    )
     assert "deltatoken" not in audit_log and "skiptoken" not in audit_log
     assert not [c_ for c_ in world.fake.calls if c_[0] == "POST" and "authorization" in c_[3]]

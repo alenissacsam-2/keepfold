@@ -37,8 +37,15 @@ class World:
         return out
 
     def say(self, text, **kw) -> dict:
-        return self("keepfold_patch", id="me/profile", op="append_to_section",
-                    target="Background", text=f"- {text}", user_confirmed=True, **kw)
+        return self(
+            "keepfold_patch",
+            id="me/profile",
+            op="append_to_section",
+            target="Background",
+            text=f"- {text}",
+            user_confirmed=True,
+            **kw,
+        )
 
     def rows(self) -> dict[str, dict]:
         return {r["id"]: r for r in claims.rows(Vault(self.root))}
@@ -53,12 +60,14 @@ def lived(tmp_path):
     w = World(tmp_path / "vault").at("2026-06-10")
     w.old = w.say(OLD)["claim"]
     w.at("2026-09-01")
-    w.new = w("keepfold_patch", id="me/profile", op="revise", target=w.old, text=NEW,
-              user_confirmed=True)["claim"]
+    w.new = w(
+        "keepfold_patch", id="me/profile", op="revise", target=w.old, text=NEW, user_confirmed=True
+    )["claim"]
     return w.at("2026-12-05")
 
 
 # ---- goal 1: superseding closes a fact ---------------------------------------------------
+
 
 def _closed_and_opened(w, old, new, day):
     rows = w.rows()
@@ -75,8 +84,15 @@ def test_a_revise_with_until_opens_the_new_fact_the_day_the_old_one_closed(tmp_p
     w = World(tmp_path / "vault").at("2026-06-10")
     old = w.say(OLD)["claim"]
     w.at("2026-09-05")
-    new = w("keepfold_patch", id="me/profile", op="revise", target=old, text=NEW,
-            user_confirmed=True, until="2026-09-01")["claim"]
+    new = w(
+        "keepfold_patch",
+        id="me/profile",
+        op="revise",
+        target=old,
+        text=NEW,
+        user_confirmed=True,
+        until="2026-09-01",
+    )["claim"]
     _closed_and_opened(w, old, new, "2026-09-01")
 
 
@@ -89,6 +105,7 @@ def test_a_supersedes_add_closes_the_old_fact_and_opens_the_new_one(tmp_path):
 
 
 # ---- goal 2: "as of" answers from the folds ----------------------------------------------
+
 
 def test_as_of_a_day_inside_the_old_interval_answers_the_old_fact(lived):
     got = lived.as_of("where did I live in July 2026")
@@ -121,8 +138,11 @@ def test_the_context_tool_serves_the_same_lines(lived):
 
 def test_as_of_serves_no_page_the_client_may_not_see(lived):
     page = lived.root / "me" / "profile.md"
-    page.write_text("---\nid: profile\ntitle: Profile\nprivate: true\n---\n"
-                    + page.read_text("utf-8").split("---\n", 2)[-1], "utf-8")
+    page.write_text(
+        "---\nid: profile\ntitle: Profile\nprivate: true\n---\n"
+        + page.read_text("utf-8").split("---\n", 2)[-1],
+        "utf-8",
+    )
     assert lived.as_of("where did I live in July 2026") == ""
 
 
@@ -132,28 +152,46 @@ def _row(text, status="live", id="c-aaaaa", page="profile"):
 
 
 def test_valid_between_reads_since_written_day_until_and_past_stamps():
-    rows = [_row("Kochi (since 2026-06-10)", id="c-aaaaa"),
-            _row("Pune ^x", id="c-bbbbb"),
-            _row("Delhi (until 2026-02-01 → ^c-aaaaa)", "past", "c-ccccc"),
-            _row("Lucknow", "past", "c-ddddd"),  # no end day: never counts
-            _row("Goa (rejected 2026-01-01)", "not_me", "c-eeeee"),
-            _row("Surat (until 2026-08-01)", id="c-fffff")]
+    rows = [
+        _row("Kochi (since 2026-06-10)", id="c-aaaaa"),
+        _row("Pune ^x", id="c-bbbbb"),
+        _row("Delhi (until 2026-02-01 → ^c-aaaaa)", "past", "c-ccccc"),
+        _row("Lucknow", "past", "c-ddddd"),  # no end day: never counts
+        _row("Goa (rejected 2026-01-01)", "not_me", "c-eeeee"),
+        _row("Surat (until 2026-08-01)", id="c-fffff"),
+    ]
     written = {("profile", "c-bbbbb"): "2026-07-15"}
     got = claims.valid_between(rows, written, "2026-07-01", "2026-07-31", "2026-12-05")
     assert [(r["id"], r["start"], r["end"]) for r in got] == [
-        ("c-aaaaa", "2026-06-10", None), ("c-bbbbb", "2026-07-15", None)]  # Surat: no start
+        ("c-aaaaa", "2026-06-10", None),
+        ("c-bbbbb", "2026-07-15", None),
+    ]  # Surat: no start
     today = claims.valid_between(rows, written, "2026-12-05", "2026-12-05", "2026-12-05")
     assert [r["id"] for r in today] == ["c-aaaaa", "c-bbbbb"]  # Surat ended in August
 
 
 def test_written_days_takes_the_first_unvoided_change():
-    ev = [{"kind": "change", "id": "e1", "day": "2026-01-02",
-           "payload": {"change": {"id": "profile", "op": "append_to_section", "claim": "c-a"}}},
-          {"kind": "change", "id": "e2", "day": "2026-01-09",
-           "payload": {"change": {"id": "profile", "op": "revise", "claim": "c-a"}}},
-          {"kind": "change", "id": "e3", "day": "2026-01-03",
-           "payload": {"change": {"id": "profile", "op": "revise", "claim": "c-b"}}},
-          {"kind": "void", "ref": "e3", "day": "2026-01-04"}]
+    ev = [
+        {
+            "kind": "change",
+            "id": "e1",
+            "day": "2026-01-02",
+            "payload": {"change": {"id": "profile", "op": "append_to_section", "claim": "c-a"}},
+        },
+        {
+            "kind": "change",
+            "id": "e2",
+            "day": "2026-01-09",
+            "payload": {"change": {"id": "profile", "op": "revise", "claim": "c-a"}},
+        },
+        {
+            "kind": "change",
+            "id": "e3",
+            "day": "2026-01-03",
+            "payload": {"change": {"id": "profile", "op": "revise", "claim": "c-b"}},
+        },
+        {"kind": "void", "ref": "e3", "day": "2026-01-04"},
+    ]
     assert claims.written_days(ev) == {("profile", "c-a"): "2026-01-02"}
 
 
@@ -181,14 +219,22 @@ def test_a_word_for_a_kind_of_page_lists_that_kind_in_the_range():
 
 
 def test_a_hindi_function_word_is_no_search_word():
-    assert query.parse("rehne ke baare mein sabse pehle kya decide kiya tha", TODAY).topic \
+    assert (
+        query.parse("rehne ke baare mein sabse pehle kya decide kiya tha", TODAY).topic
         == "rehne kya decision kiya"
+    )
 
 
-@pytest.mark.parametrize("text", [
-    "rehne ke baare mein kya decide kiya tha", "रहने के बारे में क्या फैसला किया",
-    "सितंबर 2026 से पहले रहने के लिए क्या decide किया था",
-    "padanathe kurichu eduthu theerumanam", "പഠനത്തെ കുറിച്ച് എടുത്ത തീരുമാനം"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "rehne ke baare mein kya decide kiya tha",
+        "रहने के बारे में क्या फैसला किया",
+        "सितंबर 2026 से पहले रहने के लिए क्या decide किया था",
+        "padanathe kurichu eduthu theerumanam",
+        "പഠനത്തെ കുറിച്ച് എടുത്ത തീരുമാനം",
+    ],
+)
 def test_a_word_for_deciding_reads_as_decision(text):
     assert "decision" in query.parse(text, TODAY).topic.split()
 

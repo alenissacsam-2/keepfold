@@ -34,8 +34,10 @@ _HI = {
 _ML_C = dict(
     zip(
         "കഖഗഘങചഛജഝഞടഠഡഢണതഥദധനപഫബഭമയരലവശഷസഹളഴറ",
-        ("k kh g gh ng ch chh j jh nj t th d dh n th th d dh n p ph b bh m y r l v sh sh s h "
-         "l zh r").split(),
+        (
+            "k kh g gh ng ch chh j jh nj t th d dh n th th d dh n p ph b bh m y r l v sh sh s h "
+            "l zh r"
+        ).split(),
         strict=True,
     )
 )

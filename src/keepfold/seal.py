@@ -46,11 +46,11 @@ EXCLUSIVE_TYPES = {"scrypt"}  # a stanza of these types must be the only one in 
 
 _MSG = {
     "sealed_damaged": "This backup file is damaged or was changed after it was made, so nothing "
-                      "was restored.",
+    "was restored.",
     "sealed_wrong_key": "That passphrase or recovery key does not open this backup.",
     "sealed_no_key": "This backup is encrypted. Type its passphrase (keepfold restore FILE asks "
-                     "for it), use your written recovery key, or restore it on the computer that "
-                     "made it.",
+    "for it), use your written recovery key, or restore it on the computer that "
+    "made it.",
 }
 
 
@@ -151,9 +151,9 @@ def _bech_decode(s: str, hrp: str) -> bytes:
     s = s.lower()
     pos = s.rfind("1")
     try:
-        if s[:pos] != hrp or pos < 1 or len(s) - pos < 7 or any(c not in _CS for c in s[pos + 1:]):
+        if s[:pos] != hrp or pos < 1 or len(s) - pos < 7 or any(c not in _CS for c in s[pos + 1 :]):
             raise ValueError
-        d5 = [_CS.index(c) for c in s[pos + 1:]]
+        d5 = [_CS.index(c) for c in s[pos + 1 :]]
         if _polymod(_hrp_expand(hrp) + d5) != 1:
             raise ValueError
         return bytes(_bits(d5[:-6], 5, 8, False))
@@ -200,8 +200,10 @@ class X25519Recipient:
         if shared == bytes(32):
             raise invalid("That key is not valid.")
         key = _hkdf(shared, share + self._pub, b"age-encryption.org/v1/X25519")
-        return Stanza(("X25519", _b64e(share).decode()),
-                      ChaCha20Poly1305(key).encrypt(_ZERO12, file_key, None))
+        return Stanza(
+            ("X25519", _b64e(share).decode()),
+            ChaCha20Poly1305(key).encrypt(_ZERO12, file_key, None),
+        )
 
 
 class X25519Identity:
@@ -264,8 +266,10 @@ class ScryptRecipient:
     def wrap(self, file_key: bytes) -> Stanza:
         salt = os.urandom(16)
         key = _scrypt(self._pw, salt, self._log2n)
-        return Stanza(("scrypt", _b64e(salt).decode(), str(self._log2n)),
-                      ChaCha20Poly1305(key).encrypt(_ZERO12, file_key, None))
+        return Stanza(
+            ("scrypt", _b64e(salt).decode(), str(self._log2n)),
+            ChaCha20Poly1305(key).encrypt(_ZERO12, file_key, None),
+        )
 
 
 class ScryptIdentity:
@@ -278,8 +282,11 @@ class ScryptIdentity:
         return "ScryptIdentity(<hidden>)"
 
     def unwrap(self, st: Stanza) -> bytes | None:
-        if (len(st.args) != 3 or len(st.body) != 32
-                or not re.fullmatch(r"[1-9][0-9]{0,2}", st.args[2])):
+        if (
+            len(st.args) != 3
+            or len(st.body) != 32
+            or not re.fullmatch(r"[1-9][0-9]{0,2}", st.args[2])
+        ):
             raise damaged()
         salt, log2n = _b64d(st.args[1]), int(st.args[2])
         if len(salt) != 16 or not SCRYPT_MIN <= log2n <= SCRYPT_MAX:
@@ -292,6 +299,7 @@ class ScryptIdentity:
 
 # ---- header ----------------------------------------------------------------------------------
 
+
 def _header(stanzas: Sequence[Stanza], file_key: bytes) -> bytes:
     out = bytearray(INTRO + b"\n")
     for st in stanzas:
@@ -299,7 +307,7 @@ def _header(stanzas: Sequence[Stanza], file_key: bytes) -> bytes:
             raise invalid("A key stanza is not valid.")
         out += b"-> " + " ".join(st.args).encode() + b"\n"
         b = _b64e(st.body)
-        lines = [b[i:i + 64] for i in range(0, len(b), 64)]
+        lines = [b[i : i + 64] for i in range(0, len(b), 64)]
         if not lines or len(lines[-1]) == 64:
             lines.append(b"")
         out += b"\n".join(lines) + b"\n"
@@ -349,13 +357,14 @@ def _parse_header(f: BinaryIO) -> tuple[list[Stanza], bytes, bytes, int]:
                 raise damaged()
             if len(stanzas) > 1 and any(s.type in EXCLUSIVE_TYPES for s in stanzas):
                 raise damaged()
-            return stanzas, head[:start + 3], mac, pos
+            return stanzas, head[: start + 3], mac, pos
         else:
             raise damaged()
 
 
-def _file_key(stanzas: list[Stanza], signed: bytes, mac: bytes,
-              identities: Sequence[Identity]) -> bytes:
+def _file_key(
+    stanzas: list[Stanza], signed: bytes, mac: bytes, identities: Sequence[Identity]
+) -> bytes:
     held = {i.stanza_type for i in identities}
     for st in stanzas:
         for ident in identities:
@@ -374,6 +383,7 @@ def _file_key(stanzas: list[Stanza], signed: bytes, mac: bytes,
 
 
 # ---- payload ---------------------------------------------------------------------------------
+
 
 def _nonce(i: int, last: bool) -> bytes:
     return i.to_bytes(11, "big") + (b"\x01" if last else b"\x00")
@@ -416,7 +426,7 @@ class _Encoder:
             self._buf.clear()
             pos = need
         while len(mv) - pos > CHUNK:
-            self._emit(mv[pos:pos + CHUNK])
+            self._emit(mv[pos : pos + CHUNK])
             pos += CHUNK
         self._buf += mv[pos:]
 
@@ -465,6 +475,7 @@ class _Decoder:
 
 
 # ---- file objects ----------------------------------------------------------------------------
+
 
 class SealedWriter(io.RawIOBase):
     """A write-only, non-seekable file: `zipfile.ZipFile(writer, "w")` streams through it. The
@@ -584,14 +595,14 @@ class SealedReader(io.RawIOBase):
         out = []
         while self._pos < end:
             i, off = divmod(self._pos, CHUNK)
-            piece = memoryview(self._d.chunk(i))[off:off + end - self._pos]  # no per-piece copy
+            piece = memoryview(self._d.chunk(i))[off : off + end - self._pos]  # no per-piece copy
             out.append(piece)
             self._pos += len(piece)
         return out[0].obj if len(out) == 1 and len(out[0]) == len(out[0].obj) else b"".join(out)
 
     def readinto(self, b) -> int:
         data = self.read(len(b))
-        b[:len(data)] = data
+        b[: len(data)] = data
         return len(data)
 
     def close(self) -> None:
@@ -601,6 +612,7 @@ class SealedReader(io.RawIOBase):
 
 
 # ---- whole-file helpers ----------------------------------------------------------------------
+
 
 def seal_bytes(data: bytes, recipients: Sequence[Recipient]) -> bytes:
     out: list[bytes] = []

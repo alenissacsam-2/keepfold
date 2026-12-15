@@ -52,8 +52,18 @@ def rates(t: dict) -> tuple[float, float]:
 
 def test_fixture_shape():
     assert len(ROWS) >= 60 and len({r["id"] for r in ROWS}) == len(ROWS)
-    assert {"fact", "question", "hypothetical", "other", "quote", "joke", "assistant", "negation",
-            "change", "mixed"} <= {r["category"] for r in ROWS}
+    assert {
+        "fact",
+        "question",
+        "hypothetical",
+        "other",
+        "quote",
+        "joke",
+        "assistant",
+        "negation",
+        "change",
+        "mixed",
+    } <= {r["category"] for r in ROWS}
     assert any(r["gold"] for r in ROWS) and any(not r["gold"] for r in ROWS)
 
 

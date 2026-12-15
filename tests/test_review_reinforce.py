@@ -21,6 +21,7 @@ HINDI = "मैं दिल्ली में रहता हूँ"
 
 # ---- R30c: Unicode words ----
 
+
 def test_words_keep_accents_hindi_and_cjk():
     assert review._words("Lives in München") == ["lives", "in", "münchen"]
     assert review._words(HINDI) == ["मैं", "दिल्ली", "में", "रहता", "हूँ"]  # matras stay
@@ -42,20 +43,31 @@ def test_non_english_copies_still_merge_and_others_stay(root):
     (root / ".keepfold").mkdir(exist_ok=True)
     (root / "me" / "profile.md").write_text(
         f"# Profile\n\n## About\n- {HINDI}\n- {HINDI} \n- {HINDI.replace('दिल्ली', 'मुंबई')}\n"
-        "- Lives in München\n- Lives in Mönchen\n", encoding="utf-8")
+        "- Lives in München\n- Lives in Mönchen\n",
+        encoding="utf-8",
+    )
     assert Keepfold(Vault(root)).tidy()["retired"] == 1  # only the exact Hindi copy
     assert len([r for r in claims.rows(Vault(root)) if r["status"] == "live"]) == 4
 
 
 # ---- R13b: reinforce ----
 
+
 def patch(root, client, text, confirmed=False):
     c = Keepfold(Vault(root))
     c.sessions.client = client  # as the MCP handshake sets it
     try:
-        return c._call("keepfold_patch", c.keepfold_patch, {
-            "id": "me/preferences", "op": "append_to_section", "target": "Coding",
-            "text": text, "user_confirmed": confirmed})
+        return c._call(
+            "keepfold_patch",
+            c.keepfold_patch,
+            {
+                "id": "me/preferences",
+                "op": "append_to_section",
+                "target": "Coding",
+                "text": text,
+                "user_confirmed": confirmed,
+            },
+        )
     finally:
         c.sessions.close()
 
@@ -82,17 +94,23 @@ def test_a_swapped_comparative_is_a_change_of_mind_not_a_repeat(root, app):  # n
 
 def test_reinforce_event_shape_and_fold(root):
     (root / ".keepfold").mkdir(exist_ok=True)
-    (root / "me" / "preferences.md").write_text("# Preferences\n\n## Coding\n- Uses Vim\n",
-                                                encoding="utf-8")
+    (root / "me" / "preferences.md").write_text(
+        "# Preferences\n\n## Coding\n- Uses Vim\n", encoding="utf-8"
+    )
     (cid,) = [r["id"] for r in claims.rows(Vault(root)) if r["page"] == "preferences"]
     log = EventLog(Vault(root))
     review.reinforce(log, "cli", "preferences", cid, "cursor")
     (e,) = [e for e in events(root) if e["payload"].get("note") == review.REINFORCE]
     assert e["kind"] == "change" and e["session"] == "cli" and e["day"] == today()
-    assert e["payload"] == {"note": "reinforce", "page": "preferences", "claim": cid,
-                            "client": "cursor"}
+    assert e["payload"] == {
+        "note": "reinforce",
+        "page": "preferences",
+        "claim": cid,
+        "client": "cursor",
+    }
     assert review.reinforced(events(root)) == {
-        cid: {"sessions": {"cli"}, "apps": {"cursor"}, "last": today(), "days": {"cli": today()}}}
+        cid: {"sessions": {"cli"}, "apps": {"cursor"}, "last": today(), "days": {"cli": today()}}
+    }
     review.reinforce(log, "not a session", "preferences", cid)  # refused by the log: no raise
     assert len(review.reinforced(events(root))[cid]["sessions"]) == 1
 
@@ -101,7 +119,9 @@ def test_a_line_that_came_back_is_not_stale(root):
     (root / ".keepfold").mkdir(exist_ok=True)
     (root / "me" / "preferences.md").write_text(
         f"# Preferences\n\n## Coding\n- Old habit (confirmed {ago(300)})\n"
-        f"- Other old habit (confirmed {ago(300)})\n", encoding="utf-8")
+        f"- Other old habit (confirmed {ago(300)})\n",
+        encoding="utf-8",
+    )
     v = Vault(root)
     k = {r["text"].split(" (")[0]: r["id"] for r in claims.rows(v)}
     rows = review.live_rows(v, events(root), today())
@@ -114,8 +134,8 @@ def test_a_line_that_came_back_is_not_stale(root):
 def test_prime_ranks_a_line_that_came_back_first_among_equals(root):
     (root / ".keepfold").mkdir(exist_ok=True)
     (root / "me" / "preferences.md").write_text(
-        "# Preferences\n\n## Coding\n- Uses Vim\n- Uses tabs\n- Uses dark mode\n",
-        encoding="utf-8")
+        "# Preferences\n\n## Coding\n- Uses Vim\n- Uses tabs\n- Uses dark mode\n", encoding="utf-8"
+    )
     v = Vault(root)
     k = {r["text"]: r["id"] for r in claims.rows(v)}
     now = dt.datetime.now(dt.UTC)
@@ -130,27 +150,49 @@ def test_prime_ranks_a_line_that_came_back_first_among_equals(root):
     review.reinforce(EventLog(v), "cli", "preferences", k["Uses Vim"])
     after = order()
     assert after == [before[2], *before[:2]] and order() == after  # stable from call to call
-    rows = prime.pref_rows(v, "", {}, today(), [], back={xray.claim(k["Uses tabs"]): "2026-01-01",
-                                                         xray.claim(k["Uses Vim"]): "2026-02-01"})
-    assert [r[6] for r in rows] == [xray.claim(k[t]) for t in
-                                    ("Uses Vim", "Uses tabs", "Uses dark mode")]
+    rows = prime.pref_rows(
+        v,
+        "",
+        {},
+        today(),
+        [],
+        back={xray.claim(k["Uses tabs"]): "2026-01-01", xray.claim(k["Uses Vim"]): "2026-02-01"},
+    )
+    assert [r[6] for r in rows] == [
+        xray.claim(k[t]) for t in ("Uses Vim", "Uses tabs", "Uses dark mode")
+    ]
 
 
 # ---- R28a: promote to Core ----
 
+
 def prefs(root, lines):
     (root / "me" / "preferences.md").write_text(
-        "# Preferences\n\n## Coding\n" + "".join(f"- {ln}\n" for ln in lines), encoding="utf-8")
-    return {r["text"].split(" (")[0]: r["id"] for r in claims.rows(Vault(root))
-            if r["page"] == "preferences"}
+        "# Preferences\n\n## Coding\n" + "".join(f"- {ln}\n" for ln in lines), encoding="utf-8"
+    )
+    return {
+        r["text"].split(" (")[0]: r["id"]
+        for r in claims.rows(Vault(root))
+        if r["page"] == "preferences"
+    }
 
 
 def back(root, cid, n, apps=("claude-code", "cursor")):
     log = EventLog(Vault(root))
     for i in range(n):
-        log.append(session=f"s_{'0' * 25}{'ABCDEFGH'[i]}", kind="change", source="tutor",
-                   fields={"payload": {"note": "reinforce", "page": "preferences", "claim": cid,
-                                       "client": apps[i % len(apps)]}})
+        log.append(
+            session=f"s_{'0' * 25}{'ABCDEFGH'[i]}",
+            kind="change",
+            source="tutor",
+            fields={
+                "payload": {
+                    "note": "reinforce",
+                    "page": "preferences",
+                    "claim": cid,
+                    "client": apps[i % len(apps)],
+                }
+            },
+        )
 
 
 def cards(root, day=None):
@@ -166,7 +208,11 @@ def test_promote_needs_four_proofs_from_two_apps(root, app):  # noqa: F811
     back(root, k["Writes tests first"], 4)
     (x,) = cards(root)
     assert (x["id"], x["text"], x["proofs"], x["apps"]) == (
-        k["Writes tests first"], "Writes tests first", 4, 2)
+        k["Writes tests first"],
+        "Writes tests first",
+        4,
+        2,
+    )
     assert app.review()["more"] >= 1
 
 
@@ -209,8 +255,11 @@ def test_not_now_keeps_a_line_off_for_six_months(root, app):  # noqa: F811
     (x,) = app.review()["promote"]
     assert app.review_promote_later({"id": x["id"]})["promote"] == []
     (c,) = changes(root, "promote_core")
-    assert (c["tool"], c["card"], c["hash"]) == ("dismiss", "promote_core",
-                                                review.text_hash(x["id"]))
+    assert (c["tool"], c["card"], c["hash"]) == (
+        "dismiss",
+        "promote_core",
+        review.text_hash(x["id"]),
+    )
     assert "Writes tests first" in (root / "me" / "preferences.md").read_text("utf-8")
     day = dt.date.fromisoformat(today())
     assert cards(root, (day + dt.timedelta(days=150)).isoformat()) == []
@@ -235,10 +284,17 @@ def test_a_near_copy_dropped_at_write_time_reinforces_the_kept_line(root):
     k = prefs(root, ["Uses Vim for editing code"])
     out = patch(root, "cursor", "Uses Vim for code editing")
     assert out["changed"] is False and out["duplicate_of"]["id"] == k["Uses Vim for editing code"]
-    (e,) = [e for e in events(root) if e["kind"] == "change"
-            and e["payload"].get("note") == review.REINFORCE]
-    assert e["payload"] == {"note": "reinforce", "page": "preferences",
-                            "claim": k["Uses Vim for editing code"], "client": "cursor"}
+    (e,) = [
+        e
+        for e in events(root)
+        if e["kind"] == "change" and e["payload"].get("note") == review.REINFORCE
+    ]
+    assert e["payload"] == {
+        "note": "reinforce",
+        "page": "preferences",
+        "claim": k["Uses Vim for editing code"],
+        "client": "cursor",
+    }
     v = Vault(root)
     got = review.reinforced(EventLog(v).iter_events(), review.known_texts(v))
     assert got[k["Uses Vim for editing code"]]["apps"] == {"cursor"}

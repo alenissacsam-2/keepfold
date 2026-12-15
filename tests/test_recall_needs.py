@@ -16,8 +16,10 @@ NEED = "I am allergic to latex."
 
 
 def chat(day, text):
-    return (f"# Chat\n\nTimeline: · Source: Claude · Date: {day} · My turns only\n\n"
-            f"### {day} 09:30\n**Me:** {text}\n")
+    return (
+        f"# Chat\n\nTimeline: · Source: Claude · Date: {day} · My turns only\n\n"
+        f"### {day} 09:30\n**Me:** {text}\n"
+    )
 
 
 def _server(root, role="owner"):
@@ -29,10 +31,18 @@ def _server(root, role="owner"):
 @pytest.fixture
 def vault(root, monkeypatch):
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
-    note(root, "resources/chat-2026-06-01-latex.md", "title: Latex gloves\nkind: resource\n",
-         chat("2026-06-01", NEED))
-    note(root, "resources/chat-2026-06-10-clinic.md", "title: Clinic visit\nkind: resource\n",
-         chat("2026-06-10", "The nearby clinic opens at nine."))
+    note(
+        root,
+        "resources/chat-2026-06-01-latex.md",
+        "title: Latex gloves\nkind: resource\n",
+        chat("2026-06-01", NEED),
+    )
+    note(
+        root,
+        "resources/chat-2026-06-10-clinic.md",
+        "title: Clinic visit\nkind: resource\n",
+        chat("2026-06-10", "The nearby clinic opens at nine."),
+    )
     return root
 
 
@@ -55,10 +65,13 @@ def test_check_mode_never_adds_needs(vault):
 
 
 def test_needs_from_a_withheld_page_stay_out(vault):
-    note(vault, "resources/chat-2026-06-20-vegan.md",
-         "title: Diet\nkind: resource\nprivate: true\n", chat("2026-06-20", "I am vegan."))
-    note(vault, "me/health.md", "title: Health\nkind: me\nshare: self\n",
-         "- I use a wheelchair.\n")
+    note(
+        vault,
+        "resources/chat-2026-06-20-vegan.md",
+        "title: Diet\nkind: resource\nprivate: true\n",
+        chat("2026-06-20", "I am vegan."),
+    )
+    note(vault, "me/health.md", "title: Health\nkind: me\nshare: self\n", "- I use a wheelchair.\n")
     owner = _server(vault).keepfold_recall("which clinic is nearby?")["needs"]
     assert "vegan" not in owner  # private page, for anyone
     assert "wheelchair" in owner
@@ -74,13 +87,27 @@ def test_the_needs_text_is_wrapped_untrusted(vault):
 
 
 def test_the_default_voice_page_takes_no_need_slot(vault):
-    for i, line in enumerate(["I use a wheelchair.", "I am vegan.", "My budget is 500 dollars.",
-                              "Nothing can happen before 19th of July, my exams run until then."]):
-        note(vault, f"resources/chat-2026-06-{11 + i}-n.md", "title: N\nkind: resource\n",
-             chat(f"2026-06-{11 + i}", line))
-    note(vault, "me/voice.md", "title: How I write\nkind: me\n",
-         'Style rules per audience: one `## <audience>` section each (professor, friend, '
-         'people/<slug>), e.g. `- Formal greeting, at most 5 sentences, signs "Regards"`.')
+    for i, line in enumerate(
+        [
+            "I use a wheelchair.",
+            "I am vegan.",
+            "My budget is 500 dollars.",
+            "Nothing can happen before 19th of July, my exams run until then.",
+        ]
+    ):
+        note(
+            vault,
+            f"resources/chat-2026-06-{11 + i}-n.md",
+            "title: N\nkind: resource\n",
+            chat(f"2026-06-{11 + i}", line),
+        )
+    note(
+        vault,
+        "me/voice.md",
+        "title: How I write\nkind: me\n",
+        "Style rules per audience: one `## <audience>` section each (professor, friend, "
+        'people/<slug>), e.g. `- Formal greeting, at most 5 sentences, signs "Regards"`.',
+    )
     block = _server(vault).keepfold_recall("which clinic is nearby?")["needs"]
     assert "Style rules" not in block
     assert block.count("\n- [[") == 5  # latex, wheelchair, vegan, budget, July

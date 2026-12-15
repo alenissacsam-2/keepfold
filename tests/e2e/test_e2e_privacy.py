@@ -44,9 +44,26 @@ class Opener:
 
     def open(self, req, timeout=None):
         self.reqs.append(req)
-        return io.BytesIO(json.dumps({"choices": [{"message": {"content": json.dumps(
-            {"category": "other", "description": "A site.", "related": [],
-             "topics": []})}}]}).encode())
+        return io.BytesIO(
+            json.dumps(
+                {
+                    "choices": [
+                        {
+                            "message": {
+                                "content": json.dumps(
+                                    {
+                                        "category": "other",
+                                        "description": "A site.",
+                                        "related": [],
+                                        "topics": [],
+                                    }
+                                )
+                            }
+                        }
+                    ]
+                }
+            ).encode()
+        )
 
     def sent(self) -> str:
         return "\n".join(r.data.decode("utf-8") for r in self.reqs)
@@ -55,8 +72,11 @@ class Opener:
 def set_config(home, browse: dict, vault) -> None:
     p = home / ".keepfold" / "config.yaml"
     p.parent.mkdir(exist_ok=True)
-    data = {"vault": str(vault), "browse": browse,
-            "cloudllm": {"provider": "openai", "model": "m", "api_key_env": KEY_ENV}}
+    data = {
+        "vault": str(vault),
+        "browse": browse,
+        "cloudllm": {"provider": "openai", "model": "m", "api_key_env": KEY_ENV},
+    }
     with p.open("w", encoding="utf-8") as f:
         YAML(typ="safe").dump(data, f)
 
@@ -74,18 +94,24 @@ def private_pages(root) -> None:
     (root / "notes" / "kitchen-diary.md").write_bytes(
         "﻿---\r\nid: kitchen-diary\r\ntitle: ZQPRIVNOTE pasta recipe cooking\r\n"
         "kind: note\r\nprivate: true\r\n---\r\n# ZQPRIVNOTE\r\n\r\nzqdiaryline pasta recipe "
-        "cooking kitchen\r\n".encode())
+        "cooking kitchen\r\n".encode()
+    )
     due = (date.today() + timedelta(days=3)).isoformat()
     (root / "assessments" / "secret-oa.md").write_text(
         f'---\nid: "secret-oa"\ncompany: "ZQPRIVCO"\nkind: "oa"\ndate: "{due}"\n'
         'outcome: "pending"\nprivate: true\ntests: {"domain:dsa": 1.0}\n---\n'
-        "# ZQPRIVCO OA\n\n## Notes\nzqoaline\n", encoding="utf-8")
+        "# ZQPRIVCO OA\n\n## Notes\nzqoaline\n",
+        encoding="utf-8",
+    )
 
 
 def tree(root, under: str = "") -> dict[str, bytes]:
     base = root / under if under else root
-    return {p.relative_to(root).as_posix(): p.read_bytes()
-            for p in base.rglob("*") if p.is_file()} if base.is_dir() else {}
+    return (
+        {p.relative_to(root).as_posix(): p.read_bytes() for p in base.rglob("*") if p.is_file()}
+        if base.is_dir()
+        else {}
+    )
 
 
 def hits(blobs: dict[str, str | bytes], markers) -> list[tuple[str, str]]:
@@ -101,31 +127,61 @@ async def _mcp(root) -> tuple[dict[str, str], str, set[str]]:
     srv = mcp_server.build_server(Vault(root))
     out: dict[str, str] = {}
     async with Client(srv) as c:
+
         async def call(name, args):
             r = await c.call_tool(name, args)
             assert not r.is_error, (name, args, r.content)
             text = json.dumps(r.structured_content) + "".join(
-                getattr(x, "text", "") for x in r.content)
+                getattr(x, "text", "") for x in r.content
+            )
             out[f"{name} {json.dumps(args)}"] = text
             return r.structured_content or {}
 
         found = set()
-        for q in ("pasta recipe cooking", "browsing", "browse", "flu", "holdings", "clip",
-                  "google search", "ZQPRIVNOTE", "ZQPRIVCO", "zqhealthterm", "Acme"):
+        for q in (
+            "pasta recipe cooking",
+            "browsing",
+            "browse",
+            "flu",
+            "holdings",
+            "clip",
+            "google search",
+            "ZQPRIVNOTE",
+            "ZQPRIVCO",
+            "zqhealthterm",
+            "Acme",
+        ):
             got = await call("keepfold_find", {"query": q})
             found |= {h["id"] for h in got.get("hits", [])}
         for kind in ("assessment", "note", "due"):
             got = await call("keepfold_find", {"kind": kind})
             found |= {h["id"] for h in got.get("hits", [])}
-        for q in ("pasta recipe cooking kitchen", "health flu symptoms money holdings adult",
-                  "what did I browse this week"):
+        for q in (
+            "pasta recipe cooking kitchen",
+            "health flu symptoms money holdings adult",
+            "what did I browse this week",
+        ):
             got = await call("keepfold_recall", {"query": q})
             found |= {h["id"] for h in got.get("hits", [])}
-        await call("keepfold_prime", {"prompt": "What have I been browsing and cooking lately, "
-                                              "and which assessment is next?"})
-        for i in sorted(found | {"browse-index", "browse-private-index", "kitchen-diary",
-                                 "secret-oa", "browse-private-2026-11-10", "browse-profile",
-                                 "browse-sites"}):
+        await call(
+            "keepfold_prime",
+            {
+                "prompt": "What have I been browsing and cooking lately, "
+                "and which assessment is next?"
+            },
+        )
+        for i in sorted(
+            found
+            | {
+                "browse-index",
+                "browse-private-index",
+                "kitchen-diary",
+                "secret-oa",
+                "browse-private-2026-11-10",
+                "browse-profile",
+                "browse-sites",
+            }
+        ):
             await call("keepfold_read", {"id": i})
         index = srv.keepfold.index
         rows = "\n".join(index.db.iterdump())
@@ -136,8 +192,10 @@ async def _mcp(root) -> tuple[dict[str, str], str, set[str]]:
 def outward(root, opener: Opener, outputs: list[str]) -> dict[str, str | bytes]:
     """Step 4: everything that leaves the vault."""
     out: dict[str, str | bytes] = {
-        f"file {k}": v for k, v in tree(root, "browse").items()
-        if not k.startswith("browse/private/")}
+        f"file {k}": v
+        for k, v in tree(root, "browse").items()
+        if not k.startswith("browse/private/")
+    }
     mcp, rows, _ = anyio.run(_mcp, root)
     out.update(mcp)
     out["index rows"] = rows
@@ -169,6 +227,7 @@ def world(root, home, monkeypatch):
 
     def no_network(url, body, timeout):  # status probes of Ollama and LM Studio
         raise OSError("no local model in E2")
+
     monkeypatch.setattr(localllm, "_request", no_network)
     return root, opener
 
@@ -187,23 +246,33 @@ def test_e2_privacy(world, home):
     assert not hits(tree(root), DROPPED + ADULT)  # dropped and skipped: nowhere at all
 
     # 3. visible on; health and money local only; adult never saved
-    set_config(home, {"visible_to_claude": True, "hidden_from_claude": ["health", "money"],
-                      "skip_categories": ["adult"], "cloud_processing": True}, root)
+    set_config(
+        home,
+        {
+            "visible_to_claude": True,
+            "hidden_from_claude": ["health", "money"],
+            "skip_categories": ["adult"],
+            "cloud_processing": True,
+        },
+        root,
+    )
     outputs.append(cli("browse", "import", "--vault", root))
     everything = tree(root)  # .keepfold and .git included
     assert not hits(everything, DROPPED + ADULT), hits(everything, DROPPED + ADULT)
     # private pages are committed to the vault's local git like any page (browse-brain.md §2,
     # "known and accepted"); .keepfold/browse/ is the local archive's own cache
-    outside = {k: v for k, v in everything.items()
-               if not k.startswith(("browse/private/", ".keepfold/browse/", ".git/"))}
+    outside = {
+        k: v
+        for k, v in everything.items()
+        if not k.startswith(("browse/private/", ".keepfold/browse/", ".git/"))
+    }
     assert not hits(outside, SENSITIVE), hits(outside, SENSITIVE)
     private = tree(root, "browse/private")
     kept = b"".join(private.values()).lower()
     assert all(w.encode() in kept for w in SENSITIVE)
     public = tree(root, "browse")
     assert "browse/browse-2026-11-10.md" in public
-    touches = [e for e in live(events(root))
-               if str(e.get("key", "")).startswith("browse:touch:")]
+    touches = [e for e in live(events(root)) if str(e.get("key", "")).startswith("browse:touch:")]
     assert touches
 
     # 4. collect everything outward; the cloud runner (on, visible pages only) included
@@ -213,26 +282,36 @@ def test_e2_privacy(world, home):
     out = outward(root, opener, outputs)
     leaks = hits(out, NEVER_OUT)
     assert not leaks, leaks
-    assert any("browse-2026-11-10" in v for k, v in out.items()
-               if k.startswith("keepfold_find") and isinstance(v, str))  # the public page shows
+    assert any(
+        "browse-2026-11-10" in v
+        for k, v in out.items()
+        if k.startswith("keepfold_find") and isinstance(v, str)
+    )  # the public page shows
     _, _, ids = anyio.run(_mcp, root)
     assert "browse-2026-11-10" in ids and not any(i.startswith("browse-private") for i in ids)
 
     # 5. visibility off and re-import: public pages, index rows and touches go; private stays
-    set_config(home, {"hidden_from_claude": ["health", "money"],
-                      "skip_categories": ["adult"], "cloud_processing": True}, root)
+    set_config(
+        home,
+        {
+            "hidden_from_claude": ["health", "money"],
+            "skip_categories": ["adult"],
+            "cloud_processing": True,
+        },
+        root,
+    )
     outputs.append(cli("browse", "import", "--vault", root))
     assert all(k.startswith("browse/private/") for k in tree(root, "browse"))
     assert tree(root, "browse/private")
-    assert not [e for e in live(events(root))
-                if str(e.get("key", "")).startswith("browse:touch:")]
+    assert not [e for e in live(events(root)) if str(e.get("key", "")).startswith("browse:touch:")]
     sent_before = len(opener.reqs)
     cli("browse", "deepen", "--vault", root)
     assert len(opener.reqs) == sent_before  # nothing is cloud audience any more
     out = outward(root, opener, outputs)
     _, _, ids = anyio.run(_mcp, root)
-    assert not any(i.startswith("browse") for i in ids), sorted(i for i in ids
-                                                                 if i.startswith("browse"))
+    assert not any(i.startswith("browse") for i in ids), sorted(
+        i for i in ids if i.startswith("browse")
+    )
     assert not [k for k in out if k.startswith("file ")]
     # 6. the private note and assessment, and every hidden row, stay out of all of it
     leaks = hits(out, NEVER_OUT)

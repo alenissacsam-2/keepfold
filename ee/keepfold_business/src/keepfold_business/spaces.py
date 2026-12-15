@@ -59,8 +59,11 @@ def personal_root(root, user_id: str) -> Path:
 
 
 def _check_sid(sid) -> str:
-    if not (isinstance(sid, str) and ID_RE.fullmatch(sid)) or sid in RESERVED \
-            or sid.startswith("u-"):
+    if (
+        not (isinstance(sid, str) and ID_RE.fullmatch(sid))
+        or sid in RESERVED
+        or sid.startswith("u-")
+    ):
         raise ValueError("a space id is a lowercase slug, not users, server or u-…")
     return sid
 
@@ -79,6 +82,7 @@ def parse_ref(ref) -> tuple[str, str] | None:
 
 def _team_id(root: Path) -> str:
     from keepfold_business import root as rootmod
+
     return rootmod.setting(root, "team_id") or ""
 
 
@@ -87,6 +91,7 @@ def _pinned(root: Path) -> dict:
     key naming the team root, so `cli._init` never moves the service account's pointer."""
     from keepfold_business import config as cfgmod
     from keepfold_business import server
+
     return server.pinned_config(root, cfgmod.load(root))
 
 
@@ -94,6 +99,7 @@ def _make(path: Path, root: Path, kind: str) -> Path:
     """`cli._init` on `path` under the pinned config, then the marker. The caller runs it as
     SYSTEM. A shared space gets no me/ pages."""
     from keepfold import cli
+
     with taint.pinned(_pinned(root)):
         cli._init(path)
         if kind == "space":
@@ -111,6 +117,7 @@ def _make(path: Path, root: Path, kind: str) -> Path:
 def ensure_personal(root, user_id: str) -> Path:
     """The user's personal space, made on first use; a marked one is left as it is."""
     from keepfold_business import access
+
     path = personal_root(root, user_id)
     if not (path / seams.MARKER).is_file():
         with seams.acting_as(access.SYSTEM):
@@ -124,6 +131,7 @@ def create(root, store, sid: str, name: str, by: str) -> Path:
     never reused, so a failed make leaves the row marked deleted. `by` is for the caller's audit
     record (space.create): this function writes none."""
     from keepfold_business import access
+
     path = space_root(root, sid)
     if path.exists():
         raise ValueError("that space id is taken (ids are never reused)")
@@ -149,6 +157,7 @@ def _remove_vault(path: Path) -> None:
     """Compact every SQLite store of the vault (so no freed page or WAL frame outlives the
     folder), then remove it. A Windows sharing error is retried."""
     from keepfold import forget
+
     if not path.is_dir():
         return
     _REFRESHER.forget(path)  # first: no refresh opens the store of a folder that is going
@@ -174,6 +183,7 @@ def delete(root, store, sid: str, by: str) -> None:
     """Remove a shared space: its row is marked deleted first (its grants stop counting at
     once), then the vault is compacted and removed. Backups and exports are not touched."""
     from keepfold_business import access
+
     path = space_root(root, sid)
     store.spaces_delete(sid)
     with seams.acting_as(access.SYSTEM):
@@ -183,6 +193,7 @@ def delete(root, store, sid: str, by: str) -> None:
 def delete_personal(root, user_id: str) -> None:
     """Remove a user's personal space (offboarding): compacted, then removed."""
     from keepfold_business import access
+
     with seams.acting_as(access.SYSTEM):
         _remove_vault(personal_root(root, user_id))
 
@@ -190,8 +201,15 @@ def delete_personal(root, user_id: str) -> None:
 CLIENT_PREFIX = "client-"
 
 
-def import_clients(root, store, srcs: dict, actor: str, dry_run: bool = False, via: str = "cli",
-                   tier: str = "normal") -> dict[str, dict]:
+def import_clients(
+    root,
+    store,
+    srcs: dict,
+    actor: str,
+    dry_run: bool = False,
+    via: str = "cli",
+    tier: str = "normal",
+) -> dict[str, dict]:
     """R52: each client's Source (`keepfold.importers.tally_sources` / `gst_sources`: slug ->
     Source) runs into that client's own space `client-<slug>`, made when missing. A client's
     pages go nowhere else: not into another client's space, not into a personal space. Who may
@@ -203,6 +221,7 @@ def import_clients(root, store, srcs: dict, actor: str, dry_run: bool = False, v
 
     from keepfold import sources
     from keepfold_business import audit, teamimport
+
     t, out = sources.tier(tier), {}
     for slug, src in srcs.items():
         sid, path = CLIENT_PREFIX + slug, space_root(root, CLIENT_PREFIX + slug)
@@ -221,13 +240,25 @@ def import_clients(root, store, srcs: dict, actor: str, dry_run: bool = False, v
         with teamimport._system(root):
             out[slug] = r = sources.run(Vault(path), src, t, dry_run)
         if not dry_run:
-            audit.record(root, "import.run", actor=actor, via=via, space=sid,
-                         meta={"tool": src.id, "read": r["read"], "imported": r["imported"],
-                               "updated": r["updated"], "duplicate": r["duplicate"]})
+            audit.record(
+                root,
+                "import.run",
+                actor=actor,
+                via=via,
+                space=sid,
+                meta={
+                    "tool": src.id,
+                    "read": r["read"],
+                    "imported": r["imported"],
+                    "updated": r["updated"],
+                    "duplicate": r["duplicate"],
+                },
+            )
     return out
 
 
 # ---- one store per space, one view per request path ---------------------------------------------
+
 
 class _Watch:
     """A space's search store as this process keeps it level with the files. Everything that
@@ -288,6 +319,7 @@ class _Watch:
                 self.scanned = time.monotonic()
             if self.want_withhold and (n or not self.built):
                 from keepfold import profiles
+
                 self.withheld = frozenset(profiles.withheld(self.vault, None))
             # shortcut: a store another process holds busy for 5 s makes `sync` return empty and
             # this mark the first build done; the next scan finds the pages. Check when it bites.
@@ -362,8 +394,9 @@ class _Refresher:
             w.users.add(user)
             w.want_withhold = w.want_withhold or personal
             if self._thread is None or not self._thread.is_alive():
-                self._thread = threading.Thread(target=self._run, name="keepfold-spaces",
-                                                daemon=True)
+                self._thread = threading.Thread(
+                    target=self._run, name="keepfold-spaces", daemon=True
+                )
                 self._thread.start()
         return w
 
@@ -378,14 +411,16 @@ class _Refresher:
         """Stop serving the vault at `path` and everything under it (it is being removed): a
         step that is running finishes first, and none opens its store again."""
         with self._lock:
-            gone = [self._watches.pop(p) for p in [p for p in self._watches
-                                                   if p.is_relative_to(path)]]
+            gone = [
+                self._watches.pop(p) for p in [p for p in self._watches if p.is_relative_to(path)]
+            ]
         for w in gone:
             with w.store.lock:
                 w.gone = True
 
     def _run(self) -> None:
         from keepfold_business import access
+
         with seams.acting_as(access.SYSTEM):
             while True:
                 self._wake.wait(TICK_S)
@@ -468,12 +503,14 @@ class Indexes:
 
 # ---- the SYSTEM job ------------------------------------------------------------------------------
 
+
 def refresh(root) -> None:
     """Bring the store of every space of this team that a request has opened level with its
     files now, by a stat scan, as SYSTEM (the refresher does it every SCAN_S; this is for a caller
     that just edited files outside Keepfold). It returns nothing: a count of changed pages would
     tell any caller whether another space changed."""
     from keepfold_business import access
+
     with seams.acting_as(access.SYSTEM):
         for w in _REFRESHER.under(_root(root)):
             w.step(time.monotonic(), scan=True)
@@ -484,14 +521,16 @@ def _save_one(path: Path) -> bool:
     installed (never downloaded). True when a page was applied or the vectors changed. Builds
     no `Index`: the watch's own view, made once, serves the vectors."""
     from keepfold import semantic
+
     w = _REFRESHER.watch(path, _JOB)
     changed = w.step(time.monotonic(), scan=True) > 0
     if (embed := semantic.embedder_at(path)) is not None:
         dim = len(embed(["keepfold"])[0])
         model = semantic.model_of(embed, dim)
         before = semantic.stamp(path, model)
-        semantic.vectors(w.make_owner(), embed, dim, VECTOR_SECONDS, heads=VECTOR_SECONDS,
-                         save_every=5.0)
+        semantic.vectors(
+            w.make_owner(), embed, dim, VECTOR_SECONDS, heads=VECTOR_SECONDS, save_every=5.0
+        )
         changed |= semantic.stamp(path, model) != before
     return changed
 
@@ -501,6 +540,7 @@ def save_snapshots(root) -> int:
     the vectors' one writer, and a second hand to the refresher for the stores. A space that
     fails is logged by type only and the rest go on. Returns how many spaces changed."""
     from keepfold_business import access
+
     spaces = _root(root) / "spaces"
     n = 0
     with seams.acting_as(access.SYSTEM):
@@ -516,5 +556,9 @@ def save_snapshots(root) -> int:
 def team_parts(root, cfg) -> tuple[list, list]:
     """No routes; the job that keeps each space's store and vectors current."""
     from keepfold_business.server import Job
-    return [], [Job("spaces.snapshots", lambda: save_snapshots(root), every=SNAPSHOT_EVERY_S,
-                    on_start=False)]
+
+    return [], [
+        Job(
+            "spaces.snapshots", lambda: save_snapshots(root), every=SNAPSHOT_EVERY_S, on_start=False
+        )
+    ]

@@ -30,8 +30,10 @@ HERE = Path(__file__).resolve().parent
 TODAY = date(2026, 11, 18)
 ALL_ON = {"notes": True, "chats": True, "browsing": True, "private": True}
 BROWSERS = ("chrome", "edge", "firefox")
-WORDS = ("intro guide notes graph tree heap stack queue sort search cache memory thread "
-         "lock index query model vector learn topic review lecture video forum").split()
+WORDS = (
+    "intro guide notes graph tree heap stack queue sort search cache memory thread "
+    "lock index query model vector learn topic review lecture video forum"
+).split()
 
 
 def _bench_index():
@@ -49,8 +51,10 @@ def site_days(rng: random.Random, days: int, keys: int, urls: int, sites: int) -
     """{day: {site key: counts}} in `sites.record`'s format; each site has a pool of pages it
     revisits, so a URL recurs across days as in real history."""
     names = [f"s{i}.example" for i in range(sites)]
-    pool = {s: [f"https://{'docs.' if j % 5 == 0 else 'www.'}{s}/p/{j}" for j in range(urls * 2)]
-            for s in names}
+    pool = {
+        s: [f"https://{'docs.' if j % 5 == 0 else 'www.'}{s}/p/{j}" for j in range(urls * 2)]
+        for s in names
+    }
     titles = {u: _words(rng, 5).title() for ps in pool.values() for u in ps}
     out: dict = {}
     for d in range(days):
@@ -62,10 +66,19 @@ def site_days(rng: random.Random, days: int, keys: int, urls: int, sites: int) -
             n = rng.randint(1, 60)
             a = base + rng.randint(0, 40000)
             w = {b: c for b in BROWSERS if (c := rng.randint(0, n))}
-            p = {u: [titles[u], rng.randint(1, 5), rng.randint(0, 600)]
-                 for u in rng.sample(pool[s], urls)}
-            e = {"n": n, "s": rng.randint(0, 3600), "a": a, "b": a + rng.randint(0, 40000),
-                 "w": w, "hr": {str(rng.randint(0, 23)): n}, "p": p}
+            p = {
+                u: [titles[u], rng.randint(1, 5), rng.randint(0, 600)]
+                for u in rng.sample(pool[s], urls)
+            }
+            e = {
+                "n": n,
+                "s": rng.randint(0, 3600),
+                "a": a,
+                "b": a + rng.randint(0, 40000),
+                "w": w,
+                "hr": {str(rng.randint(0, 23)): n},
+                "p": p,
+            }
             if rng.random() < 0.1:
                 e["q"] = {_words(rng, 3): 1}
             if rng.random() < 0.1:
@@ -77,9 +90,13 @@ def site_days(rng: random.Random, days: int, keys: int, urls: int, sites: int) -
 
 def llm_cache(rng: random.Random, sites: int) -> dict:
     cats = ("programming", "learning", "news", "video", "reference")
-    return {f"s{i}.example": {"category": rng.choice(cats),
-                              "v": {"desc": f"A made-up site about {_words(rng, 3)}"}}
-            for i in range(sites)}
+    return {
+        f"s{i}.example": {
+            "category": rng.choice(cats),
+            "v": {"desc": f"A made-up site about {_words(rng, 3)}"},
+        }
+        for i in range(sites)
+    }
 
 
 def catalog(concepts: list[str]) -> str:
@@ -87,8 +104,12 @@ def catalog(concepts: list[str]) -> str:
     for a in range(8):
         lines += [f'      - id: "bench.a{a}"', f'        title: "Area {a}"', "        concepts:"]
         for c in concepts[a::8]:
-            lines += [f'          - id: "{c}"', f'            title: "Concept {c}"',
-                      "            aliases: []", "            requires: []"]
+            lines += [
+                f'          - id: "{c}"',
+                f'            title: "Concept {c}"',
+                "            aliases: []",
+                "            requires: []",
+            ]
     return "\n".join(lines) + "\n"
 
 
@@ -100,9 +121,15 @@ def events(rng: random.Random, root: Path, n: int, concepts: list[str], mistakes
     for _ in range(n):
         t = start + timedelta(seconds=rng.randint(0, 90 * 86400))
         kind = rng.choices(("grade", "taught", "ask"), (7, 2, 1))[0]
-        ev = {"id": str(ULID.from_datetime(t)), "ts": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
-              "day": t.date().isoformat(), "session": "cli", "kind": kind, "source": "tutor",
-              "object": f"concept:{rng.choice(concepts)}"}
+        ev = {
+            "id": str(ULID.from_datetime(t)),
+            "ts": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "day": t.date().isoformat(),
+            "session": "cli",
+            "kind": kind,
+            "source": "tutor",
+            "object": f"concept:{rng.choice(concepts)}",
+        }
         ev["key"] = ev["id"]
         if kind == "grade":
             ev["verdict"] = rng.choice(("correct", "partial", "wrong"))
@@ -119,8 +146,17 @@ def events(rng: random.Random, root: Path, n: int, concepts: list[str], mistakes
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def build(root: Path, *, days: int, keys: int, urls: int, sites: int, notes: int,
-          n_events: int, seed: int = 0) -> None:
+def build(
+    root: Path,
+    *,
+    days: int,
+    keys: int,
+    urls: int,
+    sites: int,
+    notes: int,
+    n_events: int,
+    seed: int = 0,
+) -> None:
     """A synthetic vault at `root` (made-up data only)."""
     rng = random.Random(seed)
     _bench_index().generate(root, notes, seed)
@@ -131,10 +167,11 @@ def build(root: Path, *, days: int, keys: int, urls: int, sites: int, notes: int
     browse = root / ".keepfold" / "browse"
     browse.mkdir(parents=True)
     (browse / "site-days.json").write_text(
-        json.dumps(site_days(rng, days, keys, urls, sites), separators=(",", ":")),
-        encoding="utf-8")
-    (browse / "sites.json").write_text(json.dumps({"llm": llm_cache(rng, sites), "hashes": {}}),
-                                       encoding="utf-8")
+        json.dumps(site_days(rng, days, keys, urls, sites), separators=(",", ":")), encoding="utf-8"
+    )
+    (browse / "sites.json").write_text(
+        json.dumps({"llm": llm_cache(rng, sites), "hashes": {}}), encoding="utf-8"
+    )
     from keepfold.browse import legacy
     from keepfold.vault import Vault
 
@@ -156,24 +193,38 @@ def calls(vault) -> dict:
 
     def reply():
         out: list = []
-        chat.reply(vault, None, "which sites did I visit last week?", None, out.append, None,
-                   dict(chat.DEFAULTS, sources=ALL_ON, history=False), today=TODAY)
+        chat.reply(
+            vault,
+            None,
+            "which sites did I visit last week?",
+            None,
+            out.append,
+            None,
+            dict(chat.DEFAULTS, sources=ALL_ON, history=False),
+            today=TODAY,
+        )
         assert any(e["t"] == "done" for e in out), out
+
     week = (TODAY - timedelta(days=6), TODAY)
     return {
         "load_days": lambda: sites.load_days(vault),
         "lean_days": lambda: sites.lean_days(vault),
         "sides (build + every key)": sides,
         "site_list all days": lambda: chat.site_list(
-            vault, "which sites did I visit?", None, ALL_ON),
+            vault, "which sites did I visit?", None, ALL_ON
+        ),
         "site_list one day": lambda: chat.site_list(
-            vault, "which sites did I visit yesterday?", when("yesterday"), ALL_ON),
+            vault, "which sites did I visit yesterday?", when("yesterday"), ALL_ON
+        ),
         "site_list one browser": lambda: chat.site_list(
-            vault, "which sites did I visit in Chrome?", None, ALL_ON),
+            vault, "which sites did I visit in Chrome?", None, ALL_ON
+        ),
         "digest a day": lambda: chat.digest(vault, TODAY, TODAY, ALL_ON, TODAY),
         "digest a week": lambda: chat.digest(vault, *week, ALL_ON, TODAY),
-        **{f"study {k}": (lambda k=k: chat_study.answer(vault, k, (*week, None), TODAY))
-           for k in ("plan", "due", "weak", "range", "progress")},
+        **{
+            f"study {k}": (lambda k=k: chat_study.answer(vault, k, (*week, None), TODAY))
+            for k in ("plan", "due", "weak", "range", "progress")
+        },
         "reply (site question)": reply,
     }
 
@@ -213,13 +264,22 @@ def main() -> None:
             # a few private domains, one a subdomain: sites._sides checks page URLs for it
             (home / ".keepfold" / "config.yaml").write_text(
                 "browse:\n  private_domains: [s1.example, docs.s2.example, s3.example]\n",
-                encoding="utf-8")
-            build(root, days=args.days, keys=args.keys, urls=args.urls, sites=args.sites,
-                  notes=args.notes, n_events=args.events)
+                encoding="utf-8",
+            )
+            build(
+                root,
+                days=args.days,
+                keys=args.keys,
+                urls=args.urls,
+                sites=args.sites,
+                notes=args.notes,
+                n_events=args.events,
+            )
         # the import's one-time migration renamed it after reading it into the store
         size = (root / ".keepfold/browse/site-days.json.migrated").stat().st_size / 1e6
         print(f"built in {time.perf_counter() - t:.1f} s: site-days.json {size:.0f} MB")
         from keepfold.vault import Vault
+
         vault = Vault(root)
         for name, fn in calls(vault).items():
             if args.profile and name.startswith(args.profile):

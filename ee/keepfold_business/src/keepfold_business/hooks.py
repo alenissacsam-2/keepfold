@@ -43,23 +43,40 @@ WRITE_TOOLS = ("keepfold_add", "keepfold_write")  # the tools that take `space`
 READS = READ_ONLY_TOOLS | {"keepfold_prime"}  # audited as mcp.read; every other tool as mcp.write
 NO_SHARED_FIND = frozenset(STATE_KINDS) | {"timeline", "resurface"}  # personal-only listings
 CONTEXT_CAP = 1200
-DENIED = {"error": "denied", "message": "This token is no longer allowed on the team server.",
-          "next": "Do not retry; ask the team admin for a new token."}
-APP_OFF = {"error": "app_policy", "message": "The team admin turned this tool off for this app.",
-           "next": "Do not retry; use another tool, or ask the team admin."}
-NO_SPACE = {"error": "not_allowed", "message": "You cannot write to that space.",
-            "next": "Call again without space to save it to your own Keepfold."}
-NO_QUEUE = {"error": "not_available", "message": "Shared writes are not available on this "
-            "server yet.", "next": "Save it to your own Keepfold instead (no space)."}
-INSTRUCTIONS = ("Team server: ids written @<space>/<page-id> are pages of a shared space of the "
-                "user's firm; bare ids are the user's own. A write with space=<id> (or to an "
-                "@ id) waits for that space's steward.")
+DENIED = {
+    "error": "denied",
+    "message": "This token is no longer allowed on the team server.",
+    "next": "Do not retry; ask the team admin for a new token.",
+}
+APP_OFF = {
+    "error": "app_policy",
+    "message": "The team admin turned this tool off for this app.",
+    "next": "Do not retry; use another tool, or ask the team admin.",
+}
+NO_SPACE = {
+    "error": "not_allowed",
+    "message": "You cannot write to that space.",
+    "next": "Call again without space to save it to your own Keepfold.",
+}
+NO_QUEUE = {
+    "error": "not_available",
+    "message": "Shared writes are not available on this server yet.",
+    "next": "Save it to your own Keepfold instead (no space).",
+}
+INSTRUCTIONS = (
+    "Team server: ids written @<space>/<page-id> are pages of a shared space of the "
+    "user's firm; bare ids are the user's own. A write with space=<id> (or to an "
+    "@ id) waits for that space's steward."
+)
 
 
 def _error(code: str, message: str) -> dict:
     """A refusal shaped as the core's `_call` shapes a VaultError."""
-    return {"error": code, "message": message,
-            "next": ERROR_NEXT.get(code, "Fix the call as the message says and retry.")}
+    return {
+        "error": code,
+        "message": message,
+        "next": ERROR_NEXT.get(code, "Fix the call as the message says and retry."),
+    }
 
 
 ECHO_KEYS = ("message", "next", "notice", "searched")  # the lines where the core quotes input
@@ -74,13 +91,23 @@ def unecho(name: str, kwargs: dict, out):
     and in keepfold_context's `## Topic:` line; page text and ids are left as they are."""
     if not isinstance(out, dict):
         return out
-    said = [v.strip() for k, v in kwargs.items() if k != "ctx" and isinstance(v, str)
-            and len(v.strip()) >= 3]
+    said = [
+        v.strip()
+        for k, v in kwargs.items()
+        if k != "ctx" and isinstance(v, str) and len(v.strip()) >= 3
+    ]
     if not said:
         return out
-    words = re.compile("|".join(sorted({re.escape(w) for v in said
-                                        for w in [v, *re.findall(r"\w{5,}", v)]},
-                                       key=len, reverse=True)), re.I)
+    words = re.compile(
+        "|".join(
+            sorted(
+                {re.escape(w) for v in said for w in [v, *re.findall(r"\w{5,}", v)]},
+                key=len,
+                reverse=True,
+            )
+        ),
+        re.I,
+    )
 
     def scrub(x):
         if isinstance(x, str):
@@ -155,8 +182,11 @@ class TeamHooks:
     def after(self, name: str, kwargs: dict, out: dict) -> dict:
         n = 0
         one = name == "keepfold_find" and kwargs.get("space") is not None  # drops personal hits
-        if isinstance(out, dict) and "error" not in out and (
-                self.view.read or one or federate.has_conns(self.root)):
+        if (
+            isinstance(out, dict)
+            and "error" not in out
+            and (self.view.read or one or federate.has_conns(self.root))
+        ):
             try:
                 with seams.acting_as(self.caller()):
                     out, n = self._merge(name, kwargs, out)
@@ -167,8 +197,13 @@ class TeamHooks:
 
     def params(self, name: str) -> dict[str, tuple[object, object, str]]:
         if name == "keepfold_find":
-            return {"space": (str | None, None, "Search one readable shared space (or "
-                              "'personal') instead of all of them.")}
+            return {
+                "space": (
+                    str | None,
+                    None,
+                    "Search one readable shared space (or 'personal') instead of all of them.",
+                )
+            }
         return {"space": (str | None, None, self.space_help())} if name in WRITE_TOOLS else {}
 
     def instructions(self, client: str) -> str:
@@ -185,8 +220,10 @@ class TeamHooks:
             except Exception:  # noqa: BLE001  (the last View stands; the next call refuses)
                 out = {**out, "tools": []}
             else:
-                out = {**out, "tools": [t for t in out.get("tools", [])
-                                        if t.get("name") not in self.off]}
+                out = {
+                    **out,
+                    "tools": [t for t in out.get("tools", []) if t.get("name") not in self.off],
+                }
             for t in out.get("tools", []):
                 prop = (t.get("inputSchema") or {}).get("properties", {}).get("space")
                 if t.get("name") in WRITE_TOOLS and isinstance(prop, dict):
@@ -195,16 +232,24 @@ class TeamHooks:
 
     def space_help(self) -> str:
         mine = ", ".join(sorted(self.view.write)) or "none"
-        return ("A shared space to save into instead of the user's own Keepfold; a steward "
-                f"approves it first. Writable spaces: {mine}.")
+        return (
+            "A shared space to save into instead of the user's own Keepfold; a steward "
+            f"approves it first. Writable spaces: {mine}."
+        )
 
     # ---- the parts -------------------------------------------------------------------------------
 
     def _read(self, ref: str, kwargs: dict) -> dict:
         try:
             with seams.acting_as(self.caller()):
-                out = federate.read(self.view, self.idx, ref, kwargs.get("sections"),
-                                    kwargs.get("at"), kwargs.get("window"))
+                out = federate.read(
+                    self.view,
+                    self.idx,
+                    ref,
+                    kwargs.get("sections"),
+                    kwargs.get("at"),
+                    kwargs.get("window"),
+                )
         except VaultError as e:
             out = _error(e.code, str(e))
         if "error" in out:
@@ -252,21 +297,48 @@ class TeamHooks:
             if not q.strip() or kind in NO_SHARED_FIND:
                 return out, 0
             hits = federate.find(
-                v, idx, q, kind, kw.get("limit") or MAX_HITS, personal=False,
-                since=kw.get("since"), until=kw.get("until"), source=kw.get("source"),
-                where=kw.get("where"), only=None if space is None else str(space))
+                v,
+                idx,
+                q,
+                kind,
+                kw.get("limit") or MAX_HITS,
+                personal=False,
+                since=kw.get("since"),
+                until=kw.get("until"),
+                source=kw.get("source"),
+                where=kw.get("where"),
+                only=None if space is None else str(space),
+            )
             keys = ("id", "kind", "state", "glyph", "space", "origin", "updated", "url")
         elif name == "keepfold_recall":
             q = str(kw.get("query") or "")
             if not q.strip() or kw.get("check") or kw.get("chats"):
                 return out, 0
             hits = federate.recall(v, idx, q, kw.get("limit") or 8, personal=False)
-            keys = ("id", "kind", "score", "match", "via", "space", "at", "passage", "origin",
-                    "updated", "url")
+            keys = (
+                "id",
+                "kind",
+                "score",
+                "match",
+                "via",
+                "space",
+                "at",
+                "passage",
+                "origin",
+                "updated",
+                "url",
+            )
         elif name in ("keepfold_context", "keepfold_prime"):
             q = str(kw.get("topic" if name == "keepfold_context" else "prompt") or "")
-            block = (federate.context_block(v, idx, q, CONTEXT_CAP) if name == "keepfold_context"
-                     else federate.prime_block(v, idx, q)) if q.strip() else ""
+            block = (
+                (
+                    federate.context_block(v, idx, q, CONTEXT_CAP)
+                    if name == "keepfold_context"
+                    else federate.prime_block(v, idx, q)
+                )
+                if q.strip()
+                else ""
+            )
             if not block:
                 return out, 0
             return {**out, "context": "\n\n".join(filter(None, (out.get("context"), block)))}, 1
@@ -274,21 +346,42 @@ class TeamHooks:
             return out, 0
         if not hits:
             return out, 0
-        return {**out, "hits": [*out.get("hits", []),
-                                *({k: h[k] for k in keys if k in h} for h in hits)],
-                "spaces": "\n".join(h["text"] for h in hits)}, len(hits)
+        return {
+            **out,
+            "hits": [*out.get("hits", []), *({k: h[k] for k in keys if k in h} for h in hits)],
+            "spaces": "\n".join(h["text"] for h in hits),
+        }, len(hits)
 
-    def _audit(self, name: str, out, *, space: str | None = None, ids=(), shared: int = 0,
-               code: str | None = None, app: str | None = None) -> None:
+    def _audit(
+        self,
+        name: str,
+        out,
+        *,
+        space: str | None = None,
+        ids=(),
+        shared: int = 0,
+        code: str | None = None,
+        app: str | None = None,
+    ) -> None:
         """One record per tool call: the tool, ok or error, hashed ids of a shared page read; the
         app too when its policy refused the call."""
         err = out.get("error") if isinstance(out, dict) else None
-        meta = {"tool": name, **({"shared": shared} if shared else {}),
-                **({"app": policy.app_tag(app)} if app else {}),
-                **({"error": str(code or err)[:40]} if err else {})}
+        meta = {
+            "tool": name,
+            **({"shared": shared} if shared else {}),
+            **({"app": policy.app_tag(app)} if app else {}),
+            **({"error": str(code or err)[:40]} if err else {}),
+        }
         try:
-            audit.record(self.root, "mcp.read" if name in READS else "mcp.write",
-                         actor=self.principal.user_id, via=self.VIA, space=space, ids=ids,
-                         result="error" if err else "ok", meta=meta)
+            audit.record(
+                self.root,
+                "mcp.read" if name in READS else "mcp.write",
+                actor=self.principal.user_id,
+                via=self.VIA,
+                space=space,
+                ids=ids,
+                result="error" if err else "ok",
+                meta=meta,
+            )
         except Exception as e:  # noqa: BLE001  (never fail the call; the type only)
             log.error("audit record failed: %s", type(e).__name__)

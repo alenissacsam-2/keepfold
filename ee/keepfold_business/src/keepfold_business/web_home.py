@@ -56,20 +56,34 @@ def _changed(root, st, view, since: str) -> list[dict]:
             if e.get("kind") == "open":
                 opened[e["session"]] = (e.get("payload") or {}).get("client")
             c = (e.get("payload") or {}).get("change") if e.get("kind") == "change" else None
-            if not (isinstance(c, dict) and e["ts"] >= since and isinstance(c.get("id"), str)
-                    and isinstance(c.get("kind"), str) and c["kind"] != "me"):
+            if not (
+                isinstance(c, dict)
+                and e["ts"] >= since
+                and isinstance(c.get("id"), str)
+                and isinstance(c.get("kind"), str)
+                and c["kind"] != "me"
+            ):
                 continue
             stamp = str((e.get("grader") or {}).get("client") or opened.get(e.get("session")) or "")
             cands[sid, c["id"]] = (e["ts"], s["name"], c["kind"], stamp.partition("/")[0], vault)
     rows: list[dict] = []
     for (sid, pid), (when, sname, kind, who, vault) in sorted(
-            cands.items(), key=lambda kv: kv[1][0], reverse=True):
+        cands.items(), key=lambda kv: kv[1][0], reverse=True
+    ):
         try:
             title = plain(str(vault.read(kind, pid).fields.get("title") or pid), TITLE)
-        except (VaultError, ValueError):
+        except VaultError, ValueError:
             continue  # a page that is gone is not news
-        rows.append({"space": sid, "space_name": sname, "page": f"@{sid}/{pid}",
-                     "title": title, "when": when, "by_name": _name(st, who)})
+        rows.append(
+            {
+                "space": sid,
+                "space_name": sname,
+                "page": f"@{sid}/{pid}",
+                "title": title,
+                "when": when,
+                "by_name": _name(st, who),
+            }
+        )
         if len(rows) == CHANGED:
             break
     return rows
@@ -85,9 +99,15 @@ def _review(root, st, view) -> dict:
         for r in pending:
             n += 1
             if len(out) < REVIEW:
-                out.append({"qid": r["id"], "space": sid, "tool": r["tool"],
-                            "age_days": max(0, (now - parse_ts(r["ts"])).days),
-                            "proposer_name": _name(st, r["by"])})
+                out.append(
+                    {
+                        "qid": r["id"],
+                        "space": sid,
+                        "tool": r["tool"],
+                        "age_days": max(0, (now - parse_ts(r["ts"])).days),
+                        "proposer_name": _name(st, r["by"]),
+                    }
+                )
     return {"count": n, "rows": out, "mine_open": len(queue.mine(root, view))}
 
 
@@ -97,7 +117,7 @@ def _last_records(root, n: int) -> list[dict]:
     audit.flush(root)
     out: list[str] = []
     for seg in reversed(audit._segments(root)):
-        out = [raw for _s, _n, raw in audit._iter(root, [seg])][-(n - len(out)):] + out
+        out = [raw for _s, _n, raw in audit._iter(root, [seg])][-(n - len(out)) :] + out
         if len(out) >= n:
             break
     return [json.loads(raw) for raw in reversed(out)]
@@ -128,8 +148,15 @@ def _home(request, p, view, body):
     out = {"changed": _changed(root, st, view, since), "review": _review(root, st, view)}
     if view.role == "admin":
         out["health"] = _health(root, request.app.state.cfg, st)
-        out["audit"] = [{"action": r["action"], "actor_name": _actor(st, r["actor"]), "ts": r["ts"],
-                         "result": r["result"]} for r in _last_records(root, 10)]
+        out["audit"] = [
+            {
+                "action": r["action"],
+                "actor_name": _actor(st, r["actor"]),
+                "ts": r["ts"],
+                "result": r["result"],
+            }
+            for r in _last_records(root, 10)
+        ]
     return out
 
 

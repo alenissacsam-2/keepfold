@@ -99,15 +99,34 @@ CREATE TABLE IF NOT EXISTS items(key TEXT PRIMARY KEY, url TEXT NOT NULL, title 
     secs REAL NOT NULL, ts REAL NOT NULL, text TEXT NOT NULL);
 """
 _INDEXES = (("visits_day", "visits(day, ts)"), ("visits_tkey", "visits(tkey)"))
-_COLS = ("source", "native", "ts", "day", "url", "title", "host", "site", "category", "maybe",
-         "search", "engine", "video", "channel", "excerpt", "secs", "tkey")
+_COLS = (
+    "source",
+    "native",
+    "ts",
+    "day",
+    "url",
+    "title",
+    "host",
+    "site",
+    "category",
+    "maybe",
+    "search",
+    "engine",
+    "video",
+    "channel",
+    "excerpt",
+    "secs",
+    "tkey",
+)
 # a row saved again counts as new only when its time on the page or its title changed (the
 # last visit of a read is measured again on the next one)
-_UPSERT = (f"INSERT INTO visits({', '.join(_COLS)}) VALUES ({', '.join('?' * len(_COLS))}) "
-           "ON CONFLICT(source, native) DO UPDATE SET secs = excluded.secs, "
-           "title = excluded.title, excerpt = excluded.excerpt, channel = excluded.channel "
-           "WHERE visits.secs != excluded.secs OR visits.title != excluded.title "
-           "RETURNING day, ts")
+_UPSERT = (
+    f"INSERT INTO visits({', '.join(_COLS)}) VALUES ({', '.join('?' * len(_COLS))}) "
+    "ON CONFLICT(source, native) DO UPDATE SET secs = excluded.secs, "
+    "title = excluded.title, excerpt = excluded.excerpt, channel = excluded.channel "
+    "WHERE visits.secs != excluded.secs OR visits.title != excluded.title "
+    "RETURNING day, ts"
+)
 
 
 def exists(vault: Vault) -> bool:
@@ -145,8 +164,9 @@ def indexes(con: sqlite3.Connection, make: bool = True) -> None:
     """Make the visits' indexes (when missing), or with `make` False drop them: a first
     import into an empty store saves its rows first and makes them once after (`bulk`)."""
     for name, on in _INDEXES:
-        con.execute(f"CREATE INDEX IF NOT EXISTS {name} ON {on}" if make
-                    else f"DROP INDEX IF EXISTS {name}")
+        con.execute(
+            f"CREATE INDEX IF NOT EXISTS {name} ON {on}" if make else f"DROP INDEX IF EXISTS {name}"
+        )
 
 
 @contextmanager
@@ -190,20 +210,38 @@ def set_meta(con: sqlite3.Connection, k: str, v) -> None:
 
 # ---- saving visits ------------------------------------------------------------------------
 
+
 def cursor(con: sqlite3.Connection, key: str) -> tuple[int | None, int | None, str | None]:
     """(newest visit id, newest raw time, History file stat) read from source `key` before."""
-    row = con.execute("SELECT id_cursor, time_cursor, stat FROM sources WHERE key = ?",
-                      (key,)).fetchone()
+    row = con.execute(
+        "SELECT id_cursor, time_cursor, stat FROM sources WHERE key = ?", (key,)
+    ).fetchone()
     return (row[0], row[1], row[2]) if row else (None, None, None)
 
 
-def set_cursor(con: sqlite3.Connection, key: str, id_: int | None, raw: int | None,
-               stat: str | None, now: datetime) -> None:
+def set_cursor(
+    con: sqlite3.Connection,
+    key: str,
+    id_: int | None,
+    raw: int | None,
+    stat: str | None,
+    now: datetime,
+) -> None:
     old_id, old_raw, _ = cursor(con, key)
-    con.execute("INSERT OR REPLACE INTO sources VALUES (?, ?, ?, ?, ?)", (
-        key, max(x for x in (old_id, id_, -1) if x is not None) if (old_id, id_) != (None, None)
-        else None, max(x for x in (old_raw, raw, -1) if x is not None)
-        if (old_raw, raw) != (None, None) else None, stat, now.strftime("%Y-%m-%dT%H:%M:%SZ")))
+    con.execute(
+        "INSERT OR REPLACE INTO sources VALUES (?, ?, ?, ?, ?)",
+        (
+            key,
+            max(x for x in (old_id, id_, -1) if x is not None)
+            if (old_id, id_) != (None, None)
+            else None,
+            max(x for x in (old_raw, raw, -1) if x is not None)
+            if (old_raw, raw) != (None, None)
+            else None,
+            stat,
+            now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        ),
+    )
 
 
 def file_stat(path) -> str | None:
@@ -232,8 +270,11 @@ _NEUTRAL = Settings()  # no deny, allow or private domains: `judge` before the u
 def _lists_hash() -> str:
     from keepfold.browse import lists
 
-    blob = json.dumps({k: v for k, v in vars(lists).items() if k.isupper()}, sort_keys=True,
-                      default=lambda x: sorted(x) if isinstance(x, set | frozenset) else repr(x))
+    blob = json.dumps(
+        {k: v for k, v in vars(lists).items() if k.isupper()},
+        sort_keys=True,
+        default=lambda x: sorted(x) if isinstance(x, set | frozenset) else repr(x),
+    )
     return hashlib.sha256(blob.encode()).hexdigest()[:16]
 
 
@@ -245,15 +286,19 @@ def memo_version() -> str:
 
 
 def _memo_key(rec: tuple) -> str:
-    return hashlib.sha256("\0".join(x or "" for x in rec).encode("utf-8", "replace")
-                          ).hexdigest()[:32]
+    return hashlib.sha256("\0".join(x or "" for x in rec).encode("utf-8", "replace")).hexdigest()[
+        :32
+    ]
 
 
 def _settle(k: Kept | None, settings: Settings) -> Kept | None:
     """`judge` under `settings` from `judge` under _NEUTRAL: the deny and allow lists drop by
     host, the private list makes it private."""
-    if k is None or privacy.in_domains(k.host, settings.deny) or (
-            settings.allow and not privacy.in_domains(k.host, settings.allow)):
+    if (
+        k is None
+        or privacy.in_domains(k.host, settings.deny)
+        or (settings.allow and not privacy.in_domains(k.host, settings.allow))
+    ):
         return None
     return replace(k, private=True) if privacy.in_domains(k.host, settings.private) else k
 
@@ -268,13 +313,14 @@ def _memo(con: sqlite3.Connection, keys: list[str]) -> dict[str, Kept]:
             set_meta(con, "judged_version", v)
     out = {}
     for chunk in _chunks(keys, 500):
-        for h, kept in con.execute(f"SELECT h, kept FROM judged WHERE h IN "
-                                   f"({', '.join('?' * len(chunk))})", chunk):
+        for h, kept in con.execute(
+            f"SELECT h, kept FROM judged WHERE h IN ({', '.join('?' * len(chunk))})", chunk
+        ):
             try:
                 d = json.loads(kept)
                 d.pop("channel", None)
                 out[h] = Kept(**d)
-            except (ValueError, TypeError):  # judged again
+            except ValueError, TypeError:  # judged again
                 pass
     return out
 
@@ -286,9 +332,16 @@ def _host(url: str) -> str:
         return ""
 
 
-def ingest(con: sqlite3.Connection, visits: list, settings: Settings, tz, *,
-           quiet_until: float | None = None, seen: dict | None = None,
-           tomb: tombstone.Tombstone | None = None) -> Counter:
+def ingest(
+    con: sqlite3.Connection,
+    visits: list,
+    settings: Settings,
+    tz,
+    *,
+    quiet_until: float | None = None,
+    seen: dict | None = None,
+    tomb: tombstone.Tombstone | None = None,
+) -> Counter:
     """Filter `visits` (sources.Visit with `.source` and `.native`) and save the ones kept,
     CHUNK per transaction. A new or changed row marks its day dirty, except a row no newer
     than `quiet_until` (epoch seconds: a vault imported before the store existed already has
@@ -306,38 +359,57 @@ def ingest(con: sqlite3.Connection, visits: list, settings: Settings, tz, *,
     seen = {} if seen is None else seen
     if len(seen) > SEEN_CAP:  # bounded however long the history: judged again after
         seen.clear()
-    keys = {rec: _memo_key(rec) for rec in {(v.url, v.title, v.channel) for v in visits}
-            if rec not in seen}
+    keys = {
+        rec: _memo_key(rec)
+        for rec in {(v.url, v.title, v.channel) for v in visits}
+        if rec not in seen
+    }
     memo = _memo(con, list(keys.values()))
     add, stale, rows = [], [], []
     for v in visits:
         rec = (v.url, v.title, v.channel)
         if rec not in seen:
             h = keys[rec]
-            k = memo.get(h) or privacy.judge(v.url, v.title, settings=_NEUTRAL,
-                                             channel=v.channel)
+            k = memo.get(h) or privacy.judge(v.url, v.title, settings=_NEUTRAL, channel=v.channel)
             ks = _settle(k, settings)
             a = privacy.apply(ks, settings=settings)
             if a is None and h in memo:
                 stale.append((h,))
             elif a is not None and h not in memo:
-                add.append((h, json.dumps({**asdict(k), "channel": v.channel or ""},
-                                          ensure_ascii=False)))
+                add.append(
+                    (h, json.dumps({**asdict(k), "channel": v.channel or ""}, ensure_ascii=False))
+                )
             seen[rec] = (ks, a)
         k, a = seen[rec]
         if a is None:
             c["dropped"] += 1
             continue
         text = text_of(k)
-        rows.append((v.source, v.native, v.start.timestamp(), local_day(v.start, tz), k.url,
-                     k.title, k.host, sites.site_of(k.host, urlsplit(k.url).path), k.category,
-                     int(k.maybe), k.search, k.engine, k.video, v.channel or "",
-                     "" if a.private else v.excerpt or "", float(v.secs),
-                     privacy.text_key(text) if text else None))
+        rows.append(
+            (
+                v.source,
+                v.native,
+                v.start.timestamp(),
+                local_day(v.start, tz),
+                k.url,
+                k.title,
+                k.host,
+                sites.site_of(k.host, urlsplit(k.url).path),
+                k.category,
+                int(k.maybe),
+                k.search,
+                k.engine,
+                k.video,
+                v.channel or "",
+                "" if a.private else v.excerpt or "",
+                float(v.secs),
+                privacy.text_key(text) if text else None,
+            )
+        )
     for i in range(0, len(rows), CHUNK):
         with con:
             days = set()
-            for r in rows[i:i + CHUNK]:  # one by one: executemany returns no RETURNING rows
+            for r in rows[i : i + CHUNK]:  # one by one: executemany returns no RETURNING rows
                 for day, ts in con.execute(_UPSERT, r).fetchall():
                     c["new"] += 1
                     if quiet_until is None or ts > quiet_until:
@@ -354,8 +426,15 @@ def native_of(*parts) -> str:
     return hashlib.sha1("|".join(map(str, parts)).encode("utf-8", "replace")).hexdigest()[:20]
 
 
-def ingest_files(con: sqlite3.Connection, vault: Vault, settings: Settings, tz, folders,
-                 *, quiet_until: float | None = None) -> Counter:
+def ingest_files(
+    con: sqlite3.Connection,
+    vault: Vault,
+    settings: Settings,
+    tz,
+    folders,
+    *,
+    quiet_until: float | None = None,
+) -> Counter:
     """The extension's inbox files (and the archive of consumed ones) not read since they last
     changed. A record's key is a hash of its start, URL and title, so the same record in the
     inbox and later in the archive is one row. The extension is gone (0.3.2) and no new files
@@ -386,14 +465,18 @@ def ingest_files(con: sqlite3.Connection, vault: Vault, settings: Settings, tz, 
                 for v in vs:
                     v.native = native_of(r.get("start"), r["url"], r.get("title") or "")
                 visits += vs
-            c.update(ingest(con, visits, settings, tz, quiet_until=quiet_until,
-                            tomb=tombstone.load(vault)))
+            c.update(
+                ingest(
+                    con, visits, settings, tz, quiet_until=quiet_until, tomb=tombstone.load(vault)
+                )
+            )
             with con:
                 con.execute("INSERT OR REPLACE INTO files VALUES (?, ?)", (name, stat))
     return c
 
 
 # ---- dirty days ---------------------------------------------------------------------------
+
 
 def mark(con: sqlite3.Connection, days) -> None:
     con.executemany("INSERT OR IGNORE INTO dirty VALUES (?)", [(d,) for d in days])
@@ -415,8 +498,10 @@ def days(con: sqlite3.Connection) -> set[str]:
 
 def browsing_days(con: sqlite3.Connection) -> set[str]:
     """Days a browser or the extension holds a visit of (Google activity counts on others)."""
-    return {d for (d,) in con.execute(
-        "SELECT DISTINCT day FROM visits WHERE source NOT LIKE 'takeout%'")}
+    return {
+        d
+        for (d,) in con.execute("SELECT DISTINCT day FROM visits WHERE source NOT LIKE 'takeout%'")
+    }
 
 
 def partial(con: sqlite3.Connection) -> set[str]:
@@ -435,20 +520,33 @@ def mark_unsummarised(con: sqlite3.Connection, days, on: bool) -> None:
 
 def unsummarised(con: sqlite3.Connection, limit: int) -> list[str]:
     """Days made without the local model's lines, newest first."""
-    return [d for (d,) in con.execute(
-        "SELECT day FROM unsummarised ORDER BY day DESC LIMIT ?", (limit,))]
+    return [
+        d
+        for (d,) in con.execute("SELECT day FROM unsummarised ORDER BY day DESC LIMIT ?", (limit,))
+    ]
 
 
 # ---- the pages' items ---------------------------------------------------------------------
+
 
 def _kept(row, settings: Settings) -> Kept | None:
     """A stored row as the settings of now keep it: None when they drop it."""
     _, ts, day, url, title, host, cat, maybe, search, engine, video, *_ = row
     if privacy.in_domains(host, settings.deny) or (
-            settings.allow and not privacy.in_domains(host, settings.allow)):
+        settings.allow and not privacy.in_domains(host, settings.allow)
+    ):
         return None
-    k = Kept(url, title, host, cat, privacy.in_domains(host, settings.private), search, engine,
-             video, bool(maybe))
+    k = Kept(
+        url,
+        title,
+        host,
+        cat,
+        privacy.in_domains(host, settings.private),
+        search,
+        engine,
+        video,
+        bool(maybe),
+    )
     return privacy.apply(k, settings=settings)
 
 
@@ -465,7 +563,9 @@ def items(con: sqlite3.Connection, days_: set[str], settings: Settings) -> tuple
         rows += con.execute(
             "SELECT source, ts, day, url, title, host, category, maybe, search, engine, video, "
             "channel, excerpt, secs FROM visits WHERE day IN "
-            f"({', '.join('?' * len(chunk))})", chunk).fetchall()
+            f"({', '.join('?' * len(chunk))})",
+            chunk,
+        ).fetchall()
     rank = {True: 0, False: 1}
     browsing = {r[2] for r in rows if not r[0].startswith("takeout")}
     rows = [r for r in rows if not r[0].startswith("takeout") or r[2] not in browsing]
@@ -495,10 +595,11 @@ def items(con: sqlite3.Connection, days_: set[str], settings: Settings) -> tuple
 
 def _chunks(xs: list, n: int):
     for i in range(0, len(xs), n):
-        yield xs[i:i + n]
+        yield xs[i : i + n]
 
 
 # ---- the local model's verdicts (C1) ------------------------------------------------------
+
 
 def verdicts(vault: Vault) -> dict[str, str]:
     """{text hash: label} the store holds; {} when there is no store."""
@@ -520,18 +621,23 @@ def put_verdicts(con: sqlite3.Connection, got: dict[str, str]) -> None:
     with con:
         con.executemany("INSERT OR REPLACE INTO verdicts VALUES (?, ?)", got.items())
         for chunk in _chunks(list(got), 500):
-            con.execute("INSERT OR IGNORE INTO dirty SELECT DISTINCT day FROM visits WHERE tkey "
-                        f"IN ({', '.join('?' * len(chunk))})", chunk)
+            con.execute(
+                "INSERT OR IGNORE INTO dirty SELECT DISTINCT day FROM visits WHERE tkey "
+                f"IN ({', '.join('?' * len(chunk))})",
+                chunk,
+            )
 
 
-def pending(con: sqlite3.Connection, settings: Settings, have: dict[str, str], limit: int
-            ) -> dict[str, str]:
+def pending(
+    con: sqlite3.Connection, settings: Settings, have: dict[str, str], limit: int
+) -> dict[str, str]:
     """Up to `limit` texts the local model has not labelled yet, newest visit first:
     {text hash: text}. Only texts vet would ask about: no category, no private domain."""
     out: dict[str, str] = {}
     for h, search, title, host, _ in con.execute(
-            "SELECT tkey, search, title, host, MAX(ts) AS m FROM visits WHERE tkey IS NOT NULL "
-            "AND category IS NULL GROUP BY tkey ORDER BY m DESC"):
+        "SELECT tkey, search, title, host, MAX(ts) AS m FROM visits WHERE tkey IS NOT NULL "
+        "AND category IS NULL GROUP BY tkey ORDER BY m DESC"
+    ):
         if h in have or h in out or privacy.in_domains(host, settings.private):
             continue
         out[h] = search or title
@@ -542,12 +648,15 @@ def pending(con: sqlite3.Connection, settings: Settings, have: dict[str, str], l
 
 # ---- topic hubs per day (the weekly interest lines) ---------------------------------------
 
+
 def put_hub_days(con: sqlite3.Connection, days_: set[str], rows: dict) -> None:
     """Replace the public time per hub of `days_`: rows {(day, hub): (secs, last ts)}."""
     with con:
         con.executemany("DELETE FROM hub_days WHERE day = ?", [(d,) for d in days_])
-        con.executemany("INSERT INTO hub_days VALUES (?, ?, ?, ?)",
-                        [(d, h, s, t) for (d, h), (s, t) in rows.items()])
+        con.executemany(
+            "INSERT INTO hub_days VALUES (?, ?, ?, ?)",
+            [(d, h, s, t) for (d, h), (s, t) in rows.items()],
+        )
 
 
 def hub_weeks(con: sqlite3.Connection, mondays: set[str]) -> dict:
@@ -556,15 +665,20 @@ def hub_weeks(con: sqlite3.Connection, mondays: set[str]) -> dict:
     for m in mondays:
         end = (date.fromisoformat(m) + timedelta(days=6)).isoformat()
         for hub, secs, n, last in con.execute(
-                "SELECT hub, SUM(secs), COUNT(DISTINCT day), MAX(last) FROM hub_days "
-                "WHERE day BETWEEN ? AND ? GROUP BY hub", (m, end)):
-            day = con.execute("SELECT day FROM hub_days WHERE hub = ? AND last = ? AND day "
-                              "BETWEEN ? AND ?", (hub, last, m, end)).fetchone()[0]
+            "SELECT hub, SUM(secs), COUNT(DISTINCT day), MAX(last) FROM hub_days "
+            "WHERE day BETWEEN ? AND ? GROUP BY hub",
+            (m, end),
+        ):
+            day = con.execute(
+                "SELECT day FROM hub_days WHERE hub = ? AND last = ? AND day BETWEEN ? AND ?",
+                (hub, last, m, end),
+            ).fetchone()[0]
             out[(hub, m)] = (secs, n, day, last)
     return out
 
 
 # ---- site pages (once migrated) -----------------------------------------------------------
+
 
 def migrated(vault: Vault) -> bool:
     """True once `migrate` moved the site pages out of the vault: from then on the site pages
@@ -578,14 +692,19 @@ def migrated(vault: Vault) -> bool:
         return False
 
 
-def put_pages(con: sqlite3.Connection, allp: dict, llm: dict, only: set[str] | None = None
-              ) -> None:
+def put_pages(con: sqlite3.Connection, allp: dict, llm: dict, only: set[str] | None = None) -> None:
     """Replace the site page rows with `allp` (sites.pages: {(site, hidden): Page}): all of
     them, or with `only` the rows of those sites (a live read: the sites its days hold). A row
     also keeps what the CSVs and profiles read of its page (`prof`, `pages_for_lists`)."""
-    ids = {} if only is None else {  # page id -> (site, hidden) of the rows that stay
-        sites.page_id(s, bool(h)): (s, bool(h))
-        for s, h in con.execute("SELECT site, hidden FROM site_pages") if s not in only}
+    ids = (
+        {}
+        if only is None
+        else {  # page id -> (site, hidden) of the rows that stay
+            sites.page_id(s, bool(h)): (s, bool(h))
+            for s, h in con.execute("SELECT site, hidden FROM site_pages")
+            if s not in only
+        }
+    )
     ids.update({p.id: (p.site, p.hidden) for p in allp.values()})
     rows = []
     for p in allp.values():
@@ -603,21 +722,31 @@ def put_pages(con: sqlite3.Connection, allp: dict, llm: dict, only: set[str] | N
         for hub in (entry or {}).get("topics") or []:
             hubs.setdefault(hub, 0)
         pages = sorted(p.pages.values(), key=lambda x: (-x[1], -x[2], x[0]))
-        prof = {"hours": p.hours, "weekdays": p.weekdays, "months": p.months,
-                "msecs": p.month_secs}
+        prof = {"hours": p.hours, "weekdays": p.weekdays, "months": p.months, "msecs": p.month_secs}
         if p.hidden:  # only the private profile lists searches, by category
             terms = Counter()
             for cat, t, n in p.searches:
                 terms[(cat, t)] += n
             prof["searches"] = sorted([c, t, n] for (c, t), n in terms.items())
-        rows.append((p.site, int(p.hidden), p.category, p.visits, p.secs, p.first, p.last,
-                     json.dumps(sorted({d for d, _ in p.src})),
-                     json.dumps([t for t, *_ in pages if t][:sites.TOP_PAGES]),
-                     json.dumps(sorted(p.here.items(), key=lambda x: (-x[1], x[0]))),
-                     json.dumps(sorted(p.led.items(), key=lambda x: (-x[1], x[0]))),
-                     json.dumps(sorted(hubs.items(), key=lambda x: (-x[1], x[0]))),
-                     json.dumps(rel[:sites.TOP_RELATED]),
-                     sites._valid_desc(entry, p) or "", json.dumps(prof)))
+        rows.append(
+            (
+                p.site,
+                int(p.hidden),
+                p.category,
+                p.visits,
+                p.secs,
+                p.first,
+                p.last,
+                json.dumps(sorted({d for d, _ in p.src})),
+                json.dumps([t for t, *_ in pages if t][: sites.TOP_PAGES]),
+                json.dumps(sorted(p.here.items(), key=lambda x: (-x[1], x[0]))),
+                json.dumps(sorted(p.led.items(), key=lambda x: (-x[1], x[0]))),
+                json.dumps(sorted(hubs.items(), key=lambda x: (-x[1], x[0]))),
+                json.dumps(rel[: sites.TOP_RELATED]),
+                sites._valid_desc(entry, p) or "",
+                json.dumps(prof),
+            )
+        )
     with con:
         if only is None:
             con.execute("DELETE FROM site_pages")
@@ -636,20 +765,31 @@ def pages_for_lists(con: sqlite3.Connection) -> list:
     map, titles or co-visits), so they are made without the per-day counts."""
     out = []
     for site, hidden, cat, visits, secs, first, last, hubs, prof in con.execute(
-            "SELECT site, hidden, category, visits, secs, first, last, hubs, prof "
-            "FROM site_pages"):
+        "SELECT site, hidden, category, visits, secs, first, last, hubs, prof FROM site_pages"
+    ):
         pr = json.loads(prof or "{}")
-        out.append(sites.Page(
-            site, bool(hidden), cat, visits, secs, first, last,
-            hubs=Counter({h: n for h, n in json.loads(hubs or "[]") if n > 0}),
-            hours=Counter({int(k): n for k, n in pr.get("hours", {}).items()}),
-            weekdays=Counter({int(k): n for k, n in pr.get("weekdays", {}).items()}),
-            months=Counter(pr.get("months", {})), month_secs=Counter(pr.get("msecs", {})),
-            searches=[tuple(x) for x in pr.get("searches", [])]))
+        out.append(
+            sites.Page(
+                site,
+                bool(hidden),
+                cat,
+                visits,
+                secs,
+                first,
+                last,
+                hubs=Counter({h: n for h, n in json.loads(hubs or "[]") if n > 0}),
+                hours=Counter({int(k): n for k, n in pr.get("hours", {}).items()}),
+                weekdays=Counter({int(k): n for k, n in pr.get("weekdays", {}).items()}),
+                months=Counter(pr.get("months", {})),
+                month_secs=Counter(pr.get("msecs", {})),
+                searches=[tuple(x) for x in pr.get("searches", [])],
+            )
+        )
     return out
 
 
 # ---- per-day site counts (sites.load_days) ------------------------------------------------
+
 
 def _replace_days(con: sqlite3.Connection, days_, rows: list) -> None:
     con.executemany("DELETE FROM site_days WHERE day = ?", [(d,) for d in days_])
@@ -690,16 +830,14 @@ def day_rows(con: sqlite3.Connection, col: str = "counts", days_=None, sites_=No
     by, vals = ("day", days_) if days_ is not None else ("site", sites_)
     out: list = []
     for chunk in _chunks(sorted(vals), 500):
-        out += con.execute(f"{q} WHERE {by} IN ({', '.join('?' * len(chunk))})",
-                           chunk).fetchall()
+        out += con.execute(f"{q} WHERE {by} IN ({', '.join('?' * len(chunk))})", chunk).fetchall()
     return out
 
 
 _SITES_CACHE: dict = {}
 
 
-def site_rows(vault: Vault, since: str | None = None, include_private: bool = False
-              ) -> list[dict]:
+def site_rows(vault: Vault, since: str | None = None, include_private: bool = False) -> list[dict]:
     """The read API for the brain and Chat: one record per site, most visits first.
     `include_private=False` (anything Claude or a cloud model may read): the visible side
     only, with the titles and search terms its page showed (`sites._shown`: a search term only
@@ -718,10 +856,12 @@ def site_rows(vault: Vault, since: str | None = None, include_private: bool = Fa
     if (hit := _SITES_CACHE.get(include_private)) is not None and hit[0] == key:
         return hit[1]
     with closing(connect(vault)) as con:  # the JSON columns as one array: one parse a row
-        rows = con.execute("SELECT site, hidden, category, visits, secs, first, last, '[' || "
-                           "days || ',' || titles || ',' || searches || ',' || led || ',' || "
-                           "hubs || ',' || related || ']', description FROM site_pages"
-                           + ("" if include_private else " WHERE hidden = 0")).fetchall()
+        rows = con.execute(
+            "SELECT site, hidden, category, visits, secs, first, last, '[' || "
+            "days || ',' || titles || ',' || searches || ',' || led || ',' || "
+            "hubs || ',' || related || ']', description FROM site_pages"
+            + ("" if include_private else " WHERE hidden = 0")
+        ).fetchall()
     by: dict[str, dict] = {}
     for site, hidden, cat, visits, secs, first, last, lists, desc in rows:
         days_, titles, here, led, hubs, rel = json.loads(lists)
@@ -729,11 +869,23 @@ def site_rows(vault: Vault, since: str | None = None, include_private: bool = Fa
             continue
         r = by.get(site)
         if r is None:
-            by[site] = {"site": site, "category": cat, "hidden": bool(hidden),
-                        "audience": "local" if hidden else "cloud", "visits": visits,
-                        "secs": secs, "first": first, "last": last, "days": days_,
-                        "titles": titles, "searches": here, "led": led, "hubs": hubs,
-                        "related": rel, "description": desc or ""}
+            by[site] = {
+                "site": site,
+                "category": cat,
+                "hidden": bool(hidden),
+                "audience": "local" if hidden else "cloud",
+                "visits": visits,
+                "secs": secs,
+                "first": first,
+                "last": last,
+                "days": days_,
+                "titles": titles,
+                "searches": here,
+                "led": led,
+                "hubs": hubs,
+                "related": rel,
+                "description": desc or "",
+            }
             continue
         # both sides of one site (include_private): one record, hidden when any part is
         r["hidden"] = r["hidden"] or bool(hidden)
@@ -754,12 +906,13 @@ def site_rows(vault: Vault, since: str | None = None, include_private: bool = Fa
         r["description"] = r["description"] or desc or ""
     out = sorted(by.values(), key=lambda r: (-r["visits"], r["site"]))
     for r in out:
-        r["related"] = [s for s in r["related"] if s != r["site"]][:sites.TOP_RELATED]
+        r["related"] = [s for s in r["related"] if s != r["site"]][: sites.TOP_RELATED]
     _SITES_CACHE[include_private] = (key, out)
     return out
 
 
 # ---- moving the site pages out of the vault -----------------------------------------------
+
 
 def _site_page_files(vault: Vault) -> list:
     """The site Markdown pages `sites.write` made (and the site indexes beside them)."""
@@ -778,13 +931,18 @@ def _page_site(path) -> tuple[str, bool] | None:
     return m.group(1), bool(re.search(r"^private: true$", head, re.M))
 
 
-MIGRATE_STEPS = ("saving the site rows", "zipping the site pages", "removing the site pages",
-                 "making the profiles")
+MIGRATE_STEPS = (
+    "saving the site rows",
+    "zipping the site pages",
+    "removing the site pages",
+    "making the profiles",
+)
 
 
 @sites.held
-def migrate(vault: Vault, *, settings: Settings, dry_run: bool = False, step=None,
-            today: str | None = None) -> dict:
+def migrate(
+    vault: Vault, *, settings: Settings, dry_run: bool = False, step=None, today: str | None = None
+) -> dict:
     """The once-only move of the site Markdown pages into the store (the explicit step the app
     runs first): the site rows are made from the counts (`sites.write` into the store), every
     page on disk must then be in the store (else nothing moves, `missing` says how many),
@@ -793,13 +951,20 @@ def migrate(vault: Vault, *, settings: Settings, dry_run: bool = False, step=Non
     reports what it would do and changes nothing. `step(n, done, total)` as each of
     MIGRATE_STEPS goes (n from 1). Under the browse-wide lock. Counts only."""
     from keepfold import taint
+
     taint.check_config("the browsing import")  # `settings` may be the defaults read in its place
     step = step or (lambda n, done, total: None)
     step(1, 0, 1)
     files = _site_page_files(vault)
     pages = [(p, _page_site(p)) for p in files]
-    report = {"pages": sum(1 for _, s in pages if s), "files": len(files), "missing": 0,
-              "zip": None, "removed": 0, "already": False}
+    report = {
+        "pages": sum(1 for _, s in pages if s),
+        "files": len(files),
+        "missing": 0,
+        "zip": None,
+        "removed": 0,
+        "already": False,
+    }
     from keepfold.browse import legacy  # the counts from before the store first (F3)
 
     moved = {} if dry_run else legacy.migrate(vault)
@@ -859,8 +1024,9 @@ def _zip(vault: Vault, files: list, today: str) -> str:
                 z.write(p, p.relative_to(vault.root).as_posix())
         with zipfile.ZipFile(tmp) as z:
             if len(z.namelist()) != len(files) or z.testzip() is not None:
-                raise VaultError("backup_failed", "The site pages' zip is incomplete; nothing "
-                                 "was removed.")
+                raise VaultError(
+                    "backup_failed", "The site pages' zip is incomplete; nothing was removed."
+                )
         os.replace(tmp, dest)
     finally:
         tmp.unlink(missing_ok=True)
@@ -891,7 +1057,7 @@ def forget_zips(vault: Vault, rule) -> Counter:
         try:
             with zipfile.ZipFile(zp) as z:
                 entries = [(i, z.read(i)) for i in z.infolist()]
-        except (OSError, zipfile.BadZipFile):
+        except OSError, zipfile.BadZipFile:
             continue
         keep = []
         for info, data in entries:
@@ -901,8 +1067,11 @@ def forget_zips(vault: Vault, rule) -> Counter:
             goes = bool(m) and rule.site(m.group(1), cat.group(1) if cat else "", llm)
             if m and not goes:
                 host = sites.host_of(m.group(1))
-                goes = any(rule.text(host, ln[2:].rsplit(" · ", 1)[0])
-                           for ln in text.splitlines() if ln.startswith("- "))
+                goes = any(
+                    rule.text(host, ln[2:].rsplit(" · ", 1)[0])
+                    for ln in text.splitlines()
+                    if ln.startswith("- ")
+                )
             if goes:
                 c["zip_pages"] += 1
             else:
@@ -935,9 +1104,10 @@ def forget_rows(vault: Vault, rule, gone: dict, text_sig, hosts: set | None = No
     llm = rule.llm or {}
     with closing(connect(vault)) as con:
         drop, blank, days_, pairs = [], [], set(), set()
-        for (rid, day, url, title, host, site, cat, search, channel, excerpt,
-             video) in con.execute("SELECT rowid, day, url, title, host, site, category, "
-                                   "search, channel, excerpt, video FROM visits"):
+        for rid, day, url, title, host, site, cat, search, channel, excerpt, video in con.execute(
+            "SELECT rowid, day, url, title, host, site, category, "
+            "search, channel, excerpt, video FROM visits"
+        ):
             goes, k = _goes(rule, llm, url, title, host, site, cat, search, channel)
             if k is not None and k.private and excerpt:
                 blank.append(rid)
@@ -955,22 +1125,32 @@ def forget_rows(vault: Vault, rule, gone: dict, text_sig, hosts: set | None = No
             try:
                 d = json.loads(kept)
                 url, host = d["url"], d["host"]
-                goes = _goes(rule, llm, url, d["title"], host,
-                             sites.site_of(host, urlsplit(url).path), d.get("category"),
-                             d.get("search"), d.get("channel") or "")[0]
-            except (ValueError, KeyError, TypeError):  # unreadable: it goes too
+                goes = _goes(
+                    rule,
+                    llm,
+                    url,
+                    d["title"],
+                    host,
+                    sites.site_of(host, urlsplit(url).path),
+                    d.get("category"),
+                    d.get("search"),
+                    d.get("channel") or "",
+                )[0]
+            except ValueError, KeyError, TypeError:  # unreadable: it goes too
                 goes = True
             if goes:
                 memo.append((h,))
         with con:
             con.executemany("DELETE FROM visits WHERE rowid = ?", [(r,) for r in drop])
-            con.executemany("UPDATE visits SET excerpt = '' WHERE rowid = ?",
-                            [(r,) for r in blank])
+            con.executemany("UPDATE visits SET excerpt = '' WHERE rowid = ?", [(r,) for r in blank])
             con.executemany("DELETE FROM judged WHERE h = ?", memo)
             c["store_items"] = items.drop(con, pairs)  # their items' titles go now too
             mark(con, days_)
-            sites_gone = [(s, h) for s, h, cat in con.execute(
-                "SELECT site, hidden, category FROM site_pages") if rule.site(s, cat or "", llm)]
+            sites_gone = [
+                (s, h)
+                for s, h, cat in con.execute("SELECT site, hidden, category FROM site_pages")
+                if rule.site(s, cat or "", llm)
+            ]
             con.executemany("DELETE FROM site_pages WHERE site = ? AND hidden = ?", sites_gone)
             c["store_sites"] = len(sites_gone)
         if drop or blank or memo or sites_gone:  # the old page images leave the WAL too
@@ -981,12 +1161,16 @@ def forget_rows(vault: Vault, rule, gone: dict, text_sig, hosts: set | None = No
     return +c
 
 
-def _goes(rule, llm: dict, url: str, title: str, host: str, site: str, cat, search,
-          channel: str) -> tuple[bool, Kept | None]:
+def _goes(
+    rule, llm: dict, url: str, title: str, host: str, site: str, cat, search, channel: str
+) -> tuple[bool, Kept | None]:
     """`forget_rows`' test of one stored record: (it goes, the record as the rule's settings
     keep it when it stays)."""
-    if (rule.host(host) or rule.site(site, cat or "", llm)
-            or rule.text(host, title, search or "", channel, path=urlsplit(url).path)):
+    if (
+        rule.host(host)
+        or rule.site(site, cat or "", llm)
+        or rule.text(host, title, search or "", channel, path=urlsplit(url).path)
+    ):
         return True, None
     if rule.settings is None:
         return False, None
@@ -1000,8 +1184,13 @@ def by_day(con: sqlite3.Connection, days_: set[str] | None = None) -> dict[str, 
         return dict(con.execute("SELECT day, COUNT(*) FROM visits GROUP BY day"))
     out: dict[str, int] = {}
     for chunk in _chunks(sorted(days_), 500):
-        out.update(con.execute("SELECT day, COUNT(*) FROM visits WHERE day IN "
-                               f"({', '.join('?' * len(chunk))}) GROUP BY day", chunk))
+        out.update(
+            con.execute(
+                "SELECT day, COUNT(*) FROM visits WHERE day IN "
+                f"({', '.join('?' * len(chunk))}) GROUP BY day",
+                chunk,
+            )
+        )
     return out
 
 

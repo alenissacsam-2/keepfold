@@ -8,6 +8,7 @@ items are written by manager.put and by store.put in the exact shape langmem's e
 (`{"kind": schema.__repr_name__(), "content": schema.model_dump(mode="json")}`, extraction.py).
 The dump is the three-line loop of the adapter's docstring. Synthetic data only (Asha).
 """
+
 import json
 import sys
 import time
@@ -19,15 +20,17 @@ from langmem.knowledge.extraction import Memory
 
 out = sys.argv[1]
 store = InMemoryStore()
-mgr = create_memory_store_manager(GenericFakeChatModel(messages=iter([])), store=store,
-                                  namespace=("memories", "{user_id}"))
+mgr = create_memory_store_manager(
+    GenericFakeChatModel(messages=iter([])), store=store, namespace=("memories", "{user_id}")
+)
 cfg = {"configurable": {"user_id": "asha"}}
 
 
 def put(key: str, content: str) -> None:
     v = Memory(content=content)
-    store.put(("memories", "asha"), key,
-              {"kind": v.__repr_name__(), "content": v.model_dump(mode="json")})
+    store.put(
+        ("memories", "asha"), key, {"kind": v.__repr_name__(), "content": v.model_dump(mode="json")}
+    )
 
 
 put("m-coffee", "Asha likes strong filter coffee.")

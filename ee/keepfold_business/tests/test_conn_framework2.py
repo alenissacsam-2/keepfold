@@ -61,9 +61,15 @@ def flaky(team_root):
 
 # ---- 1. the ACL pass --------------------------------------------------------------------------
 
-@pytest.mark.parametrize(("exc", "word"), [(conn_sync.Transient("network"), "network"),
-                                           (RuntimeError("boom SECRET-TEXT"), "runtimeerror"),
-                                           (conn_sync.Denied(), "denied")])
+
+@pytest.mark.parametrize(
+    ("exc", "word"),
+    [
+        (conn_sync.Transient("network"), "network"),
+        (RuntimeError("boom SECRET-TEXT"), "runtimeerror"),
+        (conn_sync.Denied(), "denied"),
+    ],
+)
 def test_one_failing_scope_fails_only_that_scope_and_the_audit_counts_its_word(flaky, exc, word):
     w = flaky
     w.up.acl_err = {"repo:a": exc}  # the first scope in order: the old code stopped here
@@ -124,8 +130,9 @@ def test_a_rate_limit_or_a_stop_in_a_scope_still_ends_the_turn(flaky):
 
 def test_a_failing_scope_listing_still_fails_the_whole_pass(flaky, monkeypatch):
     w = flaky
-    monkeypatch.setattr(Flaky, "scopes", lambda self, http: (_ for _ in ()).throw(
-        conn_sync.Transient("network")))
+    monkeypatch.setattr(
+        Flaky, "scopes", lambda self, http: (_ for _ in ()).throw(conn_sync.Transient("network"))
+    )
     w.advance(minutes=10)
     r = w.sync()
     assert r["error"] == "network" and r["acls"] == 0 and w.keys(U2) == set()
@@ -133,9 +140,9 @@ def test_a_failing_scope_listing_still_fails_the_whole_pass(flaky, monkeypatch):
 
 # ---- 1b. the reconcile pass -------------------------------------------------------------------
 
+
 def test_one_failing_scope_in_a_reconcile_fails_only_that_scope(team_root):
-    w = World(team_root, cfg={"stale_after_minutes": 180, "reconcile_every_minutes": 60},
-              cls=Flaky)
+    w = World(team_root, cfg={"stale_after_minutes": 180, "reconcile_every_minutes": 60}, cls=Flaky)
     w.stale = timedelta(minutes=180)
     w.up.acl_err, w.up.keys_err = {}, {}
     for s in "abc":
@@ -159,9 +166,11 @@ def test_one_failing_scope_in_a_reconcile_fails_only_that_scope(team_root):
 
 # ---- 2. L4: unverified upstream emails need a team domain --------------------------------------
 
+
 @pytest.fixture
 def mapped(team_root):
     """A kind that does not vouch for emails; two users; the upstream names three emails."""
+
     def build(verified=False):
         w = World(team_root, cls=Web)
         k = conn.KINDS["fake"]
@@ -170,6 +179,7 @@ def mapped(team_root):
         w.b = w.team.users_add("b@other.test")
         w.up.idents = [("1", "email", "a@firm.test"), ("2", "email", "B@Other.test")]
         return w
+
     return build
 
 
@@ -224,7 +234,8 @@ def test_register_takes_email_verified_and_it_defaults_true(monkeypatch):
 def test_team_domains_are_the_union_of_oidc_and_saml_domains():
     cfg = SimpleNamespace(
         oidc=({"issuer": "x", "domains": ["Firm.Test", " a.test "]}, {"issuer": "y"}, "junk"),
-        saml=({"domains": ["firm.test", "b.test", 5, ""]}, {"domains": "c.test"}))
+        saml=({"domains": ["firm.test", "b.test", 5, ""]}, {"domains": "c.test"}),
+    )
     assert conn_ids.team_domains(cfg) == {"firm.test", "a.test", "b.test"}
     assert conn_ids.team_domains(SimpleNamespace(oidc=(), saml=())) == frozenset()
 
@@ -232,13 +243,18 @@ def test_team_domains_are_the_union_of_oidc_and_saml_domains():
 def test_the_job_hands_the_team_domains_to_every_tick(team_root, monkeypatch):
     seen = {}
     monkeypatch.setattr(conn_sync, "sync_all", lambda root, **kw: seen.update(kw) or {})
-    cfg = SimpleNamespace(zero_egress=True, zero_egress_except_connectors=(),
-                          oidc=({"domains": ["firm.test"]},), saml=())
+    cfg = SimpleNamespace(
+        zero_egress=True,
+        zero_egress_except_connectors=(),
+        oidc=({"domains": ["firm.test"]},),
+        saml=(),
+    )
     conn_sync.job(team_root, cfg).fn()
     assert seen["team_domains"] == {"firm.test"}
 
 
 # ---- 3. read-side closure freshness ------------------------------------------------------------
+
 
 @pytest.fixture
 def g(team_root):

@@ -64,6 +64,7 @@ def code(fn, *args):
 
 # ---- start -----------------------------------------------------------------------
 
+
 def test_start(mgr, clock):
     s = mgr.start("learn", topic="two pointers", model="m")
     assert s.id.startswith("s_") and s.mode == "learn" and s.started == T0
@@ -72,6 +73,7 @@ def test_start(mgr, clock):
 
 
 # ---- require ------------------------------------------------------------------------
+
 
 def test_require_without_session(mgr, root):
     for tool in ("find", "read", "context", "lint"):
@@ -129,15 +131,20 @@ def test_start_while_open_auto_closes(mgr, root):
     assert first.id != second.id and mgr.current is second
     evs = list(EventLog(Vault(root)).iter_events(first.id))
     assert [(e["kind"], e.get("summary")) for e in evs] == [
-        ("open", None), ("close", "auto-closed: new session started")]
+        ("open", None),
+        ("close", "auto-closed: new session started"),
+    ]
 
 
 # ---- exposure that sticks (v6 T2 + T3) ------------------------------------------------
 
+
 def _change(mgr, id):
     mgr.require("patch")
-    mgr.note("patched", change={"tool": "patch", "id": id, "kind": "note", "op": "set_field",
-                                "target": "status"})
+    mgr.note(
+        "patched",
+        change={"tool": "patch", "id": id, "kind": "note", "op": "set_field", "target": "status"},
+    )
 
 
 def test_exposure_lasts_two_hours_after_the_last_outside_read(mgr, clock, root):
@@ -181,8 +188,9 @@ def test_exposed_pages_ignore_file_mtime(mgr, clock, root):
     page stays exposed."""
     mgr.expose()
     mgr.require("patch")
-    mgr.note("added", "two-pointers", change={"tool": "add", "id": "two-pointers",
-                                              "kind": "concept"})
+    mgr.note(
+        "added", "two-pointers", change={"tool": "add", "id": "two-pointers", "kind": "concept"}
+    )
     mgr.close()
     assert "keepfold_status" in (root / "concepts" / "two-pointers.md").read_text("utf-8")
     assert sm_mod.exposed_pages(EventLog(Vault(root)).iter_events()) == {"two-pointers"}
@@ -190,24 +198,50 @@ def test_exposed_pages_ignore_file_mtime(mgr, clock, root):
 
 # ---- close --------------------------------------------------------------------------
 
+
 def test_close_pipeline(mgr, clock, root):
     s = mgr.start()
     clock.tick(minutes=20)
-    mgr.log.append(session=s.id, kind="grade", source="tutor", mode="learn", now=clock.t,
-                   fields={"object": "concept:two-pointers", "verdict": "correct", "hints": 0,
-                           "confidence": 3})
+    mgr.log.append(
+        session=s.id,
+        kind="grade",
+        source="tutor",
+        mode="learn",
+        now=clock.t,
+        fields={
+            "object": "concept:two-pointers",
+            "verdict": "correct",
+            "hints": 0,
+            "confidence": 3,
+        },
+    )
     mgr.note("graded", "two-pointers")
-    mgr.log.append(session=s.id, kind="taught", source="tutor", mode="learn", now=clock.t,
-                   fields={"object": "concept:arrays-basics"})
+    mgr.log.append(
+        session=s.id,
+        kind="taught",
+        source="tutor",
+        mode="learn",
+        now=clock.t,
+        fields={"object": "concept:arrays-basics"},
+    )
     mgr.note("logged", "arrays-basics")
     out = mgr.close("Worked on [two pointers](http://x) <b>")
     assert mgr.current is None
     assert out["session"] == s.id and out["counts"]["graded"] == 1
     assert out["moved"] == [
-        {"id": "arrays-basics", "title": "Array basics", "before": "not_started",
-         "after": "unverified"},
-        {"id": "two-pointers", "title": "Two pointers", "before": "not_started",
-         "after": "learning"}]
+        {
+            "id": "arrays-basics",
+            "title": "Array basics",
+            "before": "not_started",
+            "after": "unverified",
+        },
+        {
+            "id": "two-pointers",
+            "title": "Two pointers",
+            "before": "not_started",
+            "after": "learning",
+        },
+    ]
     assert out["unchecked"] == [{"id": "arrays-basics", "title": "Array basics"}]
     assert kinds(root, s.id)[-1] == "close"
     notes = list((root / "sessions").glob(f"2026-11-13-learn-{s.id[-8:].lower()}.md"))
@@ -217,12 +251,16 @@ def test_close_pipeline(mgr, clock, root):
     assert "Worked on two pointers" in text and "http" not in text and "<b>" not in text
     assert "# Today" in (root / "Today.md").read_text(encoding="utf-8")
     assert 'keepfold_status: "learning"' in (root / "concepts/two-pointers.md").read_text(
-        encoding="utf-8")
-    assert out["commit"] and git(root, "log", "-1", "--format=%s").strip() == \
-        f"keepfold: session {s.id} learn"
+        encoding="utf-8"
+    )
+    assert (
+        out["commit"]
+        and git(root, "log", "-1", "--format=%s").strip() == f"keepfold: session {s.id} learn"
+    )
     assert git(root, "status", "--porcelain") == ""
     assert "session learn: 0 changes, 1 graded" in (root / "journal/2026-11-13.md").read_text(
-        encoding="utf-8")
+        encoding="utf-8"
+    )
     assert "] session | learn, 0 changes" in (root / "log.md").read_text(encoding="utf-8")
 
 
@@ -230,8 +268,16 @@ def test_session_page_escapes_hostile_text():
     """Session pages follow render.esc like cards: no links, images, URLs, controls; capped."""
     bad = "[click](http://evil.example) ![img](http://x/p.png) https://raw.example/a \x1b[31m\x00"
     rows = [{"id": "c1", "title": bad, "before": None, "after": "learning"}]
-    text = sm_mod._session_md("S1", "learn", T0, T0 + timedelta(minutes=5), {}, rows,
-                              [{"id": "c2", "title": bad}], bad + " x" * 2500)
+    text = sm_mod._session_md(
+        "S1",
+        "learn",
+        T0,
+        T0 + timedelta(minutes=5),
+        {},
+        rows,
+        [{"id": "c2", "title": bad}],
+        bad + " x" * 2500,
+    )
     assert "http" not in text and "evil" not in text and "](" not in text and "img" not in text
     assert "\x1b" not in text and "\x00" not in text
     assert "click" in text  # the link text stays
@@ -240,20 +286,38 @@ def test_session_page_escapes_hostile_text():
 
 
 def test_close_unchecked_follows_the_7_day_rule(mgr, clock, root):
-    mgr.log.append(session="cli", kind="taught", source="tutor", mode="learn",
-                   now=clock.t - timedelta(days=10), fields={"object": "concept:arrays-basics"})
+    mgr.log.append(
+        session="cli",
+        kind="taught",
+        source="tutor",
+        mode="learn",
+        now=clock.t - timedelta(days=10),
+        fields={"object": "concept:arrays-basics"},
+    )
     s = mgr.start()
     clock.tick(minutes=5)
-    mgr.log.append(session=s.id, kind="taught", source="tutor", mode="learn", now=clock.t,
-                   fields={"object": "concept:two-pointers"})
+    mgr.log.append(
+        session=s.id,
+        kind="taught",
+        source="tutor",
+        mode="learn",
+        now=clock.t,
+        fields={"object": "concept:two-pointers"},
+    )
     mgr.note("logged", "two-pointers")
     mgr.note("logged", "arrays-basics")  # touched again, but taught 10 days ago
     assert mgr.close("")["unchecked"] == [{"id": "two-pointers", "title": "Two pointers"}]
 
 
 def _touch(mgr, s):
-    mgr.log.append(session=s.id, kind="log", source="tutor", mode=s.mode, now=mgr._now(),
-                   fields={"payload": {"kind": "touch", "ids": ["two-pointers"]}})
+    mgr.log.append(
+        session=s.id,
+        kind="log",
+        source="tutor",
+        mode=s.mode,
+        now=mgr._now(),
+        fields={"payload": {"kind": "touch", "ids": ["two-pointers"]}},
+    )
     mgr.note("logged", log_kind="touch")
 
 
@@ -273,8 +337,14 @@ def test_a_touch_only_session_closes_quietly(mgr, clock, root, swept, monkeypatc
     (events,) = files_in(root, commit)  # its commit holds only its own event file
     assert events.endswith(f"/{s.id}.jsonl")
     assert subjects(root)[0] == f"keepfold: session {s.id} ambient"
-    for quiet in ("journal", "sessions", "log.md", "Today.md", "index.md",
-                  ".keepfold/dashboard.html"):
+    for quiet in (
+        "journal",
+        "sessions",
+        "log.md",
+        "Today.md",
+        "index.md",
+        ".keepfold/dashboard.html",
+    ):
         assert not (root / quiet).exists(), quiet
     assert git(root, "status", "--porcelain") == ""
 
@@ -423,14 +493,23 @@ def test_budget_hint_once_on_crossing(mgr):
     mgr.start()
     hints = [mgr.note("patched") for _ in range(13)]
     assert hints[:10] == [""] * 10 and hints[11:] == ["", ""]
-    assert hints[10] == (" This session has made 11 changes; consider wrapping up with "
-                         "keepfold_end.")
+    assert hints[10] == (
+        " This session has made 11 changes; consider wrapping up with keepfold_end."
+    )
 
 
 def test_close_lists_changes_in_session_note(mgr, root):
     s = mgr.start()
-    mgr.note("patched", change={"tool": "patch", "id": "profile", "kind": "me",
-                                "op": "append_to_section", "target": "Brief"})
+    mgr.note(
+        "patched",
+        change={
+            "tool": "patch",
+            "id": "profile",
+            "kind": "me",
+            "op": "append_to_section",
+            "target": "Brief",
+        },
+    )
     out = mgr.close()
     assert out["changes"][0]["id"] == "profile"
     note = next((root / "sessions").glob(f"*-{s.id[-8:].lower()}.md"))
@@ -440,16 +519,24 @@ def test_close_lists_changes_in_session_note(mgr, root):
     mgr.note("graded", "two-pointers")
     mgr.close()
     assert "## Changed" not in next(
-        (root / "sessions").glob(f"*-{s2.id[-8:].lower()}.md")).read_text(encoding="utf-8")
+        (root / "sessions").glob(f"*-{s2.id[-8:].lower()}.md")
+    ).read_text(encoding="utf-8")
 
 
 # ---- sweep, CLI ---------------------------------------------------------------------
 
+
 def _orphan(root, when, concept="two-pointers"):
     log = EventLog(Vault(root))
     sid = f"s_{log._new_id(when)}"
-    log.append(session=sid, kind="grade", source="tutor", mode="review", now=when,
-               fields={"object": f"concept:{concept}", "verdict": "correct", "hints": 0})
+    log.append(
+        session=sid,
+        kind="grade",
+        source="tutor",
+        mode="review",
+        now=when,
+        fields={"object": f"concept:{concept}", "verdict": "correct", "hints": 0},
+    )
     return sid
 
 
@@ -461,7 +548,8 @@ def test_sweep(root, clock):
     assert kinds(root, recent) == ["grade"]
     assert list((root / "sessions").glob(f"*-review-{old[-8:].lower()}.md"))
     assert 'keepfold_status: "learning"' in (root / "concepts/two-pointers.md").read_text(
-        encoding="utf-8")
+        encoding="utf-8"
+    )
     assert sweep(Vault(root), clock) == []  # already closed
 
 
@@ -484,10 +572,18 @@ def test_exam_retention_agrees_across_start_close_and_replay(mgr, root, monkeypa
     # retention: due before today, where 0.85 would still call it Solid. Two Good
     # application passes 7 days apart reach stability ~21 and the gap pass Solid needs.
     for day in (15, 22):
-        mgr.log.append(session="cli", kind="grade", source="tutor",
-                       now=datetime(2026, 10, day, 10, tzinfo=UTC),
-                       fields={"object": "concept:two-pointers", "verdict": "correct",
-                               "hints": 0, "item_type": "application"})
+        mgr.log.append(
+            session="cli",
+            kind="grade",
+            source="tutor",
+            now=datetime(2026, 10, day, 10, tzinfo=UTC),
+            fields={
+                "object": "concept:two-pointers",
+                "verdict": "correct",
+                "hints": 0,
+                "item_type": "application",
+            },
+        )
     mgr.start()
     mgr.note("asked", "two-pointers")  # touched, but no new evidence
     out = mgr.close()
@@ -509,31 +605,61 @@ def test_exam_retention_agrees_across_start_close_and_replay(mgr, root, monkeypa
 
 # ---- sweep keeps Changed: and closes sessions of exited servers (§15.2 N2, N3) ------------
 
+
 def test_sweep_close_rebuilds_changed_counts_and_journal(mgr, clock, root, monkeypatch):
     s = mgr.start("ambient")
-    mgr.note("patched", change={"tool": "patch", "id": "profile", "kind": "me",
-                                "op": "append_to_section", "target": "Brief"})
-    mgr.note("added", "two-pointers", change={"tool": "add", "id": "two-pointers",
-                                              "kind": "concept", "op": "create", "target": None})
+    mgr.note(
+        "patched",
+        change={
+            "tool": "patch",
+            "id": "profile",
+            "kind": "me",
+            "op": "append_to_section",
+            "target": "Brief",
+        },
+    )
+    mgr.note(
+        "added",
+        "two-pointers",
+        change={
+            "tool": "add",
+            "id": "two-pointers",
+            "kind": "concept",
+            "op": "create",
+            "target": None,
+        },
+    )
     mgr.current = None  # the process dies; no close
     monkeypatch.setattr(sm_mod, "_pid_alive", lambda pid: False)
     clock.tick(hours=3)
     assert sweep(Vault(root), clock) == [s.id]
-    text = next((root / "sessions").glob(f"*-{s.id[-8:].lower()}.md")).read_text(
-        encoding="utf-8")
+    text = next((root / "sessions").glob(f"*-{s.id[-8:].lower()}.md")).read_text(encoding="utf-8")
     assert "patched 1, added 1" in text
     assert "## Changed\n- patched me/profile § Brief (append)\n" in text
     assert "two-pointers" in text.split("## Changed")[1]
     assert "session ambient: 2 changes" in (root / "journal/2026-11-13.md").read_text(
-        encoding="utf-8")
+        encoding="utf-8"
+    )
     assert [e["kind"] for e in EventLog(Vault(root)).iter_events(s.id)] == [
-        "open", "change", "change", "close"]
+        "open",
+        "change",
+        "change",
+        "close",
+    ]
 
 
 def test_a_session_closes_exactly_once(mgr, clock, root):
     s = mgr.start("ambient")
-    mgr.note("patched", change={"tool": "patch", "id": "profile", "kind": "me",
-                                "op": "append_to_section", "target": "Brief"})
+    mgr.note(
+        "patched",
+        change={
+            "tool": "patch",
+            "id": "profile",
+            "kind": "me",
+            "op": "append_to_section",
+            "target": "Brief",
+        },
+    )
     assert sweep(Vault(root), clock, force=True) == [s.id]  # e.g. a sweep in another process
     assert mgr.close("done")["already_closed"] is True
     assert mgr.current is None
@@ -542,14 +668,14 @@ def test_a_session_closes_exactly_once(mgr, clock, root):
     assert journal.count("session ambient:") == 1
 
 
-def test_sweep_closes_a_session_at_once_when_its_server_has_exited(mgr, clock, root,
-                                                                   monkeypatch):
+def test_sweep_closes_a_session_at_once_when_its_server_has_exited(mgr, clock, root, monkeypatch):
     gone = mgr.start()
     live = SessionManager(Vault(root), clock=clock).start()
     log = EventLog(Vault(root))
     (path,) = (root / "events").glob(f"*/*/{gone.id}.jsonl")
-    path.write_text(path.read_text(encoding="utf-8").replace('"pid":', '"pid":1'),
-                    encoding="utf-8")  # e.g. pid 12345 -> 112345, not this process
+    path.write_text(
+        path.read_text(encoding="utf-8").replace('"pid":', '"pid":1'), encoding="utf-8"
+    )  # e.g. pid 12345 -> 112345, not this process
     dead = next(e["payload"]["pid"] for e in log.iter_events(gone.id))
     monkeypatch.setattr(sm_mod, "_pid_alive", lambda pid: pid != dead)
     clock.tick(minutes=5)  # far from the 2 h idle close
@@ -603,6 +729,7 @@ def test_a_sweep_dates_an_idle_close_at_the_last_event(root, clock):
 
 # ---- per-session commits (outside review: undo isolation) --------------------------------
 
+
 def files_in(root, rev):
     return set(git(root, "show", "--name-only", "--format=", rev).split())
 
@@ -614,9 +741,19 @@ def subjects(root):
 def test_session_commit_holds_only_its_files_and_undo_spares_the_rest(root, clock):
     mgr = SessionManager(Vault(root), clock=clock)
     s = mgr.start()
-    mgr.log.append(session=s.id, kind="grade", source="tutor", mode="learn", now=clock.t,
-                   fields={"object": "concept:two-pointers", "verdict": "correct", "hints": 0,
-                           "confidence": 3})
+    mgr.log.append(
+        session=s.id,
+        kind="grade",
+        source="tutor",
+        mode="learn",
+        now=clock.t,
+        fields={
+            "object": "concept:two-pointers",
+            "verdict": "correct",
+            "hints": 0,
+            "confidence": 3,
+        },
+    )
     mgr.note("graded", "two-pointers")
     (root / "notes").mkdir()
     (root / "notes/hand.md").write_text("# Written in Obsidian\n", encoding="utf-8")
@@ -628,8 +765,10 @@ def test_session_commit_holds_only_its_files_and_undo_spares_the_rest(root, cloc
     assert cli_events.startswith("events/") and cli_events.endswith("/cli.jsonl")
     clock.tick(minutes=20)
     commit = mgr.close()["commit"]
-    assert subjects(root)[:2] == [f"keepfold: session {s.id} learn",
-                                  f"keepfold: other changes before session {s.id}"]
+    assert subjects(root)[:2] == [
+        f"keepfold: session {s.id} learn",
+        f"keepfold: other changes before session {s.id}",
+    ]
     assert files_in(root, "HEAD~1") == {"notes/hand.md", "inbox.md"}
     mine = files_in(root, commit)
     assert not mine & {"notes/hand.md", "inbox.md", cli_events}
@@ -656,13 +795,17 @@ def test_two_open_sessions_each_commit_only_their_own_notes(tmp_path, clock):
     for m, nid in ((a, "note-a"), (b, "note-b")):
         m.start()
         m.vault.create_note("note", nid, {"title": nid}, "# x\n")
-        m.note("added", change={"tool": "add", "id": nid, "kind": "note", "op": "create",
-                                "target": None})
+        m.note(
+            "added",
+            change={"tool": "add", "id": nid, "kind": "note", "op": "create", "target": None},
+        )
     sa, sb = a.current.id, b.current.id
     clock.tick(minutes=5)
     a.close()
-    assert subjects(root) == [f"keepfold: session {sa} learn",
-                              f"keepfold: other changes before session {sa}"]
+    assert subjects(root) == [
+        f"keepfold: session {sa} learn",
+        f"keepfold: other changes before session {sa}",
+    ]
     first, other = files_in(root, "HEAD"), files_in(root, "HEAD~1")
     assert "notes/note-a.md" in first and "concepts/two-pointers.md" in other
     assert "notes/note-b.md" not in first | other
@@ -708,10 +851,14 @@ def test_a_new_file_deleted_before_the_commit_does_not_fail_it(tmp_path):
     import subprocess
 
     from keepfold import session as s
+
     top = tmp_path / "r"
     top.mkdir()
-    for args in (["init", "-q"], ["config", "user.email", "t@example.com"],
-                 ["config", "user.name", "t"]):
+    for args in (
+        ["init", "-q"],
+        ["config", "user.email", "t@example.com"],
+        ["config", "user.name", "t"],
+    ):
         subprocess.run(["git", *args], cwd=top, check=True)
     (top / "keep.md").write_text("a", encoding="utf-8")
     (top / "old.md").write_text("b", encoding="utf-8")
@@ -728,8 +875,12 @@ def test_extra_path_mac(home, monkeypatch):
     Command Line Tools are added."""
     monkeypatch.setattr(sys, "platform", "darwin")
     assert real_extra_path().split(os.pathsep) == [
-        "/opt/homebrew/bin", "/usr/local/bin", str(home / ".local/bin"),
-        str(home / ".npm-global/bin"), "/Library/Developer/CommandLineTools/usr/bin"]
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+        str(home / ".local/bin"),
+        str(home / ".npm-global/bin"),
+        "/Library/Developer/CommandLineTools/usr/bin",
+    ]
 
 
 def test_extra_path_linux(home, monkeypatch):
@@ -746,8 +897,13 @@ def test_extra_path_windows_is_registry(monkeypatch):
 def test_git_exe_found_in_extra_path_off_windows(home, monkeypatch):
     monkeypatch.setattr(sys, "platform", "darwin")
     # only the real list's home folders: a Mac runner's own /opt/homebrew/bin/git comes first
-    monkeypatch.setattr(sm_mod, "extra_path", lambda: os.pathsep.join(
-        d for d in real_extra_path().split(os.pathsep) if d.startswith(str(home))))
+    monkeypatch.setattr(
+        sm_mod,
+        "extra_path",
+        lambda: os.pathsep.join(
+            d for d in real_extra_path().split(os.pathsep) if d.startswith(str(home))
+        ),
+    )
     monkeypatch.setenv("PATH", "")
     exe = home / ".local" / "bin" / "git"
     exe.parent.mkdir(parents=True)
@@ -759,8 +915,9 @@ def test_git_exe_found_in_extra_path_off_windows(home, monkeypatch):
 def test_git_stub_is_not_git(monkeypatch):
     """macOS ships /usr/bin/git as a stub that only offers the Command Line Tools."""
     monkeypatch.setattr(sys, "platform", "darwin")
-    monkeypatch.setattr(sm_mod.shutil, "which", lambda cmd, path=None, **k: (
-        "/usr/bin/git" if path is None else None))  # nothing in extra_path
+    monkeypatch.setattr(
+        sm_mod.shutil, "which", lambda cmd, path=None, **k: "/usr/bin/git" if path is None else None
+    )  # nothing in extra_path
     monkeypatch.setattr(sm_mod, "_clt_ok", lambda: False)
     assert sm_mod.git_exe() is None
     monkeypatch.setattr(sm_mod, "_clt_ok", lambda: True)
@@ -777,6 +934,7 @@ def test_git_missing_tool(monkeypatch):
     def missing(args, **k):
         ran.append(args)
         raise FileNotFoundError(args[0])
+
     monkeypatch.setattr(targets.subprocess, "run", missing)
     assert sm_mod._clt_ok() is False
     assert ran == [["xcode-select", "-p"]]
@@ -792,14 +950,20 @@ def test_homebrew_git_wins_over_the_stub(tmp_path, monkeypatch):
     exe.write_bytes(b"")
     exe.chmod(0o755)
     real_which = shutil.which
-    monkeypatch.setattr(sm_mod.shutil, "which", lambda cmd, *a, path=None, **k: (
-        "/usr/bin/git" if path is None else real_which(cmd, *a, path=path, **k)))
+    monkeypatch.setattr(
+        sm_mod.shutil,
+        "which",
+        lambda cmd, *a, path=None, **k: (
+            "/usr/bin/git" if path is None else real_which(cmd, *a, path=path, **k)
+        ),
+    )
     monkeypatch.setattr(sm_mod, "_clt_ok", lambda: False)
     monkeypatch.setattr(sm_mod, "extra_path", lambda: str(brew))
     assert sm_mod.git_exe() == str(exe)
 
 
 # ---- housekeeping: stale index.lock, hourly temp sweep (A15r) -----------------------------
+
 
 def _aged_lock(root, age_s):
     lock = root / ".git" / "index.lock"
@@ -861,6 +1025,7 @@ def test_sweep_cleans_temp_files_at_most_once_an_hour(root, clock, monkeypatch):
 
 def test_doctor_shows_the_last_commit_and_a_left_lock(root):
     from keepfold import doctor
+
     last, lock = doctor.check_git_state(root)
     assert last[:2] == ("PASS", "Last vault commit") and last[2] != "none yet"
     assert lock == ("PASS", "index.lock present", "no", "")

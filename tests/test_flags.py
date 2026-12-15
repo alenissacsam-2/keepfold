@@ -6,8 +6,12 @@ from conftest import events, run
 
 from keepfold import doctor, flags, taint
 
-DEFAULTS = {flags.night: False, flags.warm_hook: True, flags.prime_rank: "words",
-            flags.mcp_tools: "all"}
+DEFAULTS = {
+    flags.night: False,
+    flags.warm_hook: True,
+    flags.prime_rank: "words",
+    flags.mcp_tools: "all",
+}
 
 
 def cfg(home, text):
@@ -23,11 +27,20 @@ def test_defaults(home):
 def test_set_values_are_read(home):
     cfg(home, "app: {night: true, warm_hook: true}\nprime: {rank: other}\nmcp: {tools: few}\n")
     assert (flags.night(), flags.warm_hook(), flags.prime_rank(), flags.mcp_tools()) == (
-        True, True, "other", "few")
+        True,
+        True,
+        "other",
+        "few",
+    )
 
 
-@pytest.mark.parametrize("text", ["app: {night: yes please, warm_hook: 1}\nprime: 3\nmcp: [x]\n",
-                                  "app: [night]\nprime: {rank: 5}\nmcp: {tools: ''}\n"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "app: {night: yes please, warm_hook: 1}\nprime: 3\nmcp: [x]\n",
+        "app: [night]\nprime: {rank: 5}\nmcp: {tools: ''}\n",
+    ],
+)
 def test_odd_values_give_the_defaults(home, text):
     cfg(home, text)
     for fn, want in DEFAULTS.items():
@@ -43,8 +56,11 @@ def test_a_broken_config_fails_closed(home):
 
 
 def test_doctor_does_not_warn_on_the_new_keys(home):
-    cfg(home, "exclude: [x]\napp: {night: true, warm_hook: true}\nprime: {rank: words}\n"
-              "mcp: {tools: all}\n")
+    cfg(
+        home,
+        "exclude: [x]\napp: {night: true, warm_hook: true}\nprime: {rank: words}\n"
+        "mcp: {tools: all}\n",
+    )
     assert taint.unknown_keys() == []
     assert doctor.check_exclude()[0] == "PASS"
 
@@ -52,8 +68,13 @@ def test_doctor_does_not_warn_on_the_new_keys(home):
 def test_a_payload_source_night_gets_the_servers_source(root):
     async def body(call):
         await call("keepfold_start", {"model": "test-model"})
-        await call("keepfold_log", {"kind": "self_report", "payload": {
-            "concept": "arrays-basics", "verdict": "correct", "source": "night"}})
+        await call(
+            "keepfold_log",
+            {
+                "kind": "self_report",
+                "payload": {"concept": "arrays-basics", "verdict": "correct", "source": "night"},
+            },
+        )
         await call("keepfold_end", {})
 
     run(root, body)

@@ -39,8 +39,9 @@ def test_golden(name: str) -> None:
     got = list(mem_paste.read(FIX / name))
     golden = (FIX / name).with_suffix(".records.jsonl")
     if os.environ.get("KEEPFOLD_WRITE_GOLDEN") == "1":
-        golden.write_text("".join(memrec.dumps(r) + "\n" for r in got), encoding="utf-8",
-                          newline="\n")
+        golden.write_text(
+            "".join(memrec.dumps(r) + "\n" for r in got), encoding="utf-8", newline="\n"
+        )
         return
     want = [json.loads(line) for line in golden.read_text(encoding="utf-8").splitlines()]
     assert [memrec.to_dict(r) for r in got] == want
@@ -85,9 +86,14 @@ def test_bullet_then_date(tmp_path: Path) -> None:
 
 def test_bullets_fixture(tmp_path: Path) -> None:
     recs, rep = run(tmp_path, (FIX / "bullets.txt").read_bytes())
-    assert texts(recs)[:6] == ["Asha prefers tea", "Asha likes maps", "Asha reads at night",
-                               "Asha uses a laptop", "Asha is a student",
-                               "Asha wants to learn Hindi"]
+    assert texts(recs)[:6] == [
+        "Asha prefers tea",
+        "Asha likes maps",
+        "Asha reads at night",
+        "Asha uses a laptop",
+        "Asha is a student",
+        "Asha wants to learn Hindi",
+    ]
     assert rep.reasons == {"not an entry": 2, "duplicate": 1}  # heading and prose line
     assert rep.blank == 1 and balanced(rep)
 
@@ -110,8 +116,12 @@ def test_prose_and_heading_skipped(tmp_path: Path) -> None:
 
 def test_fence_lines_and_content(tmp_path: Path) -> None:
     recs, rep = run(tmp_path, (FIX / "fenced.md").read_bytes())
-    assert texts(recs) == ["Asha likes jazz", "Asha moved to Delhi", "Asha has a brother",
-                           "Asha owns a bike"]
+    assert texts(recs) == [
+        "Asha likes jazz",
+        "Asha moved to Delhi",
+        "Asha has a brother",
+        "Asha owns a bike",
+    ]
     assert recs[1].source_time == "2026-05-02" and recs[0].source_time is None
     assert rep.reasons == {"fence": 3, "not an entry": 2} and balanced(rep)
 
@@ -189,15 +199,35 @@ def test_registered() -> None:
 
 # ---- mutation property ----
 
-ODD = st.sampled_from(["\x00", "\ud800", " ", "‮", "\U0001f600", "é", "```", "~~~",
-                       "- ", "1. ", "[", "(2026-02-30)", "2026-03-14", "﻿"])
+ODD = st.sampled_from(
+    [
+        "\x00",
+        "\ud800",
+        " ",
+        "‮",
+        "\U0001f600",
+        "é",
+        "```",
+        "~~~",
+        "- ",
+        "1. ",
+        "[",
+        "(2026-02-30)",
+        "2026-03-14",
+        "﻿",
+    ]
+)
 POOL = [ln for name in FIXTURES for ln in (FIX / name).read_text(encoding="utf-8").splitlines()]
-line = st.one_of(st.sampled_from(POOL), st.text(max_size=40),
-                 st.text(max_size=3000, alphabet="ab -"),
-                 st.builds(lambda a, b: a + b, ODD, st.sampled_from(POOL)),
-                 st.builds("".join, st.lists(ODD, max_size=5)))
-mutated = st.builds(lambda ls, eol: eol.join(ls), st.lists(line, max_size=25),
-                    st.sampled_from(["\n", "\r\n", "\r"]))
+line = st.one_of(
+    st.sampled_from(POOL),
+    st.text(max_size=40),
+    st.text(max_size=3000, alphabet="ab -"),
+    st.builds(lambda a, b: a + b, ODD, st.sampled_from(POOL)),
+    st.builds("".join, st.lists(ODD, max_size=5)),
+)
+mutated = st.builds(
+    lambda ls, eol: eol.join(ls), st.lists(line, max_size=25), st.sampled_from(["\n", "\r\n", "\r"])
+)
 as_bytes = mutated.map(lambda s: s.encode("utf-8", "surrogatepass")) | st.binary(max_size=500)
 
 
@@ -205,6 +235,7 @@ as_bytes = mutated.map(lambda s: s.encode("utf-8", "surrogatepass")) | st.binary
 @given(as_bytes, st.sampled_from(mem_paste.TOOLS))
 def test_mutated_input_never_breaks(data: bytes, tool: str) -> None:
     import tempfile
+
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "x.txt"
         p.write_bytes(data)

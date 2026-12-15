@@ -26,27 +26,34 @@ def chrome_history(path: Path, rows) -> Path:
         "CREATE TABLE visits(id INTEGER PRIMARY KEY, url INTEGER, visit_time INTEGER, "
         "visit_duration INTEGER, transition INTEGER);"
         "CREATE TABLE keyword_search_terms(keyword_id INTEGER, url_id INTEGER, term TEXT, "
-        "normalized_term TEXT);")
+        "normalized_term TEXT);"
+    )
     for t, url, title, *term in rows:
         uid = con.execute("INSERT INTO urls(url, title) VALUES (?, ?)", (url, title)).lastrowid
         raw = int((t - sources.EPOCH).total_seconds() * 1e6) + sources.CHROME_OFFSET_US
-        con.execute("INSERT INTO visits(url, visit_time, visit_duration, transition) "
-                    "VALUES (?, ?, 0, ?)", (uid, raw, LINK))
+        con.execute(
+            "INSERT INTO visits(url, visit_time, visit_duration, transition) VALUES (?, ?, 0, ?)",
+            (uid, raw, LINK),
+        )
         if term:
-            con.execute("INSERT INTO keyword_search_terms VALUES (1, ?, ?, ?)",
-                        (uid, term[0], term[0].lower()))
+            con.execute(
+                "INSERT INTO keyword_search_terms VALUES (1, ?, ?, ?)",
+                (uid, term[0], term[0].lower()),
+            )
     con.commit()
     con.close()
     return path
 
 
-def fake_profile_root(tmp: Path, browsers: dict[str, list[tuple[datetime, str, str]]],
-                      profile: str = "Default") -> Path:
+def fake_profile_root(
+    tmp: Path, browsers: dict[str, list[tuple[datetime, str, str]]], profile: str = "Default"
+) -> Path:
     """`tmp` as %LOCALAPPDATA% holding one `profile` per Chromium browser (chrome, edge, brave,
     comet) with `rows` as its History. Returns `tmp`."""
     for browser, rows in browsers.items():
-        chrome_history(tmp.joinpath(*sources.CHROMIUM[browser], "User Data", profile,
-                                    "History"), rows)
+        chrome_history(
+            tmp.joinpath(*sources.CHROMIUM[browser], "User Data", profile, "History"), rows
+        )
     return tmp
 
 

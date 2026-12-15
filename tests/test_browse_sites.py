@@ -23,13 +23,25 @@ HIDDEN_MARKERS = ("pornhub", "adulttitle", "adultterm", "adultvid", "browse-priv
 ROWS = [
     (m(0), "https://lichess.org/study/abc", "Chess openings for beginners", 300),
     (m(5), "https://www.pornhub.com/view_video.php?viewkey=zz", "ADULTTITLE clip", 600),
-    (m(20), "https://www.google.com/search?q=porn+adultterm", "porn adultterm - Google", 0,
-     LINK, "porn adultterm"),
+    (
+        m(20),
+        "https://www.google.com/search?q=porn+adultterm",
+        "porn adultterm - Google",
+        0,
+        LINK,
+        "porn adultterm",
+    ),
     (m(22), "https://lichess.org/study/def", "Chess middlegame plans", 300),  # led by the search
     (m(30), "https://www.youtube.com/watch?v=abcdefghijk", "nsfw ADULTVID - YouTube", 200),
     (m(35), "https://www.youtube.com/watch?v=bbcdefghijk", "Chess endgame - YouTube", 400),
-    (m(40), "https://www.google.com/search?q=chess+tactics", "chess tactics - Google", 0,
-     LINK, "chess tactics"),
+    (
+        m(40),
+        "https://www.google.com/search?q=chess+tactics",
+        "chess tactics - Google",
+        0,
+        LINK,
+        "chess tactics",
+    ),
     (m(41), "https://www.chess.com/lessons/1", "Chess tactics lesson", 300),
     (m(50), "https://www.webmd.com/flu", "Flu HEALTHMARKER", 120),
     (m(60), "https://ana.github.io/blog/post", "Ana's blog post", 60),
@@ -55,13 +67,19 @@ def imp(r, hist, settings=OWNER, **kw):
 
 
 def visible(r):
-    return {p.relative_to(r).as_posix(): p.read_bytes() for p in (r / "browse").rglob("*")
-            if p.is_file() and not p.is_relative_to(r / "browse" / "private")}
+    return {
+        p.relative_to(r).as_posix(): p.read_bytes()
+        for p in (r / "browse").rglob("*")
+        if p.is_file() and not p.is_relative_to(r / "browse" / "private")
+    }
 
 
 def hidden(r):
-    return {p.relative_to(r).as_posix(): p.read_bytes()
-            for p in (r / "browse" / "private").rglob("*") if p.is_file()}
+    return {
+        p.relative_to(r).as_posix(): p.read_bytes()
+        for p in (r / "browse" / "private").rglob("*")
+        if p.is_file()
+    }
 
 
 def days_text(r) -> str:
@@ -101,8 +119,7 @@ def test_a_hidden_category_never_reaches_a_visible_file(vault, hist):
     pp = h["browse/private/browse-private-profile.md"].decode()
     assert "## Hidden categories" in pp and "### adult" in pp and "- porn adultterm · 1" in pp
     assert "[[browse-private-pornhub.com]]" in pp
-    assert "private: true" in h["browse/private/sites/adult/browse-private-youtube.com.md"]\
-        .decode()
+    assert "private: true" in h["browse/private/sites/adult/browse-private-youtube.com.md"].decode()
 
 
 def test_nothing_is_visible_when_visible_to_claude_is_off(vault, hist):
@@ -128,8 +145,9 @@ def test_p2_hiding_later_removes_what_was_visible(vault, hist):
 def test_p2_a_public_day_page_the_browser_forgot_goes_when_rules_change(vault, hist):
     imp(vault, hist)
     old = vault / "browse" / "browse-2026-01-05.md"
-    old.write_text((vault / "browse" / "browse-2026-11-09.md").read_text(encoding="utf-8"),
-                   encoding="utf-8")
+    old.write_text(
+        (vault / "browse" / "browse-2026-11-09.md").read_text(encoding="utf-8"), encoding="utf-8"
+    )
     imp(vault, hist)  # the same rules: a page older than the history stays
     assert old.is_file()
     imp(vault, hist, replace(OWNER, hidden_from_claude=("adult", "health")))
@@ -139,8 +157,9 @@ def test_p2_a_public_day_page_the_browser_forgot_goes_when_rules_change(vault, h
 def test_skip_categories_are_never_stored(vault, hist):
     s = replace(OWNER, skip_categories=("adult",))
     imp(vault, hist, s)
-    every = b"".join(p.read_bytes() for p in vault.rglob("*")
-                     if p.is_file() and ".git" not in p.parts).lower()
+    every = b"".join(
+        p.read_bytes() for p in vault.rglob("*") if p.is_file() and ".git" not in p.parts
+    ).lower()
     for w in ("adulttitle", "adultterm", "adultvid", "pornhub"):
         assert w.encode() not in every, w
     # a category skipped later is purged from the stored counts too
@@ -188,8 +207,12 @@ class FakeLLM:
             budget.spend(self.cost)
         if self.answer:
             return self.answer(name, candidates)
-        return {"category": "programming", "description": f"About {name} [link](http://x)",
-                "related": candidates[:2] + ["not-a-candidate.com"], "topics": ["chess hub"]}
+        return {
+            "category": "programming",
+            "description": f"About {name} [link](http://x)",
+            "related": candidates[:2] + ["not-a-candidate.com"],
+            "topics": ["chess hub"],
+        }
 
 
 def test_deepen_respects_the_budget_and_resumes_from_the_cache(vault, hist):
@@ -227,9 +250,18 @@ def test_deepen_respects_the_budget_and_resumes_from_the_cache(vault, hist):
 
 def test_deepen_never_moves_a_site_out_of_a_sensitive_category(vault, hist):
     imp(vault, hist)
-    llm = FakeLLM(lambda name, c: {"category": "news" if name == "webmd.com" else "adult"
-                                   if name == "ana.github.io" else "bogus",
-                                   "description": "x", "related": [], "topics": []})
+    llm = FakeLLM(
+        lambda name, c: {
+            "category": "news"
+            if name == "webmd.com"
+            else "adult"
+            if name == "ana.github.io"
+            else "bogus",
+            "description": "x",
+            "related": [],
+            "topics": [],
+        }
+    )
     sites.deepen(Vault(vault), llm, localllm.Budget(100), OWNER, tz=UTC)
     v, h = visible(vault), hidden(vault)
     assert "browse/sites/health/browse-webmd.com.md" in v  # still health
@@ -245,12 +277,20 @@ def test_a_site_the_model_files_under_a_skip_category_leaves_every_store(vault, 
     imp(vault, hist, skip)
 
     def stored():
-        priv = b"".join(p.read_bytes() for p in (vault / "browse" / "private").glob(
-            "browse-private-*.md")).lower()
+        priv = b"".join(
+            p.read_bytes() for p in (vault / "browse" / "private").glob("browse-private-*.md")
+        ).lower()
         return priv + days_text(vault).encode().lower()
+
     assert b"ana.github.io" in stored() and b"blog post" in stored()
-    llm = FakeLLM(lambda name, c: {"category": "adult" if name == "ana.github.io" else "news",
-                                   "description": "x", "related": [], "topics": []})
+    llm = FakeLLM(
+        lambda name, c: {
+            "category": "adult" if name == "ana.github.io" else "news",
+            "description": "x",
+            "related": [],
+            "topics": [],
+        }
+    )
     r = sites.deepen(Vault(vault), llm, localllm.Budget(100), skip, tz=UTC)
     assert r["purged_day_pages"] >= 1 and r["purged_site_keys"] >= 1
     assert b"ana.github.io" not in stored() and b"blog post" not in stored()
@@ -258,8 +298,10 @@ def test_a_site_the_model_files_under_a_skip_category_leaves_every_store(vault, 
     assert "ana.github.io" not in cache and "lichess.org" in cache  # only that site went
     assert b"chess openings" in stored()
     # nothing left to purge: the next pass does not scan the stores again
-    assert not any(k.startswith("purged_") for k in sites.deepen(
-        Vault(vault), FakeLLM(), localllm.Budget(100), skip, tz=UTC))
+    assert not any(
+        k.startswith("purged_")
+        for k in sites.deepen(Vault(vault), FakeLLM(), localllm.Budget(100), skip, tz=UTC)
+    )
 
 
 def test_run_deepen_needs_a_runner_and_updates_the_vectors(vault, monkeypatch):
@@ -269,8 +311,9 @@ def test_run_deepen_needs_a_runner_and_updates_the_vectors(vault, monkeypatch):
     from keepfold.browse import titles, vectors
 
     monkeypatch.setattr(vectors, "update", lambda v, progress=None, **kw: called.append(kw) or {})
-    monkeypatch.setattr(bs, "local_runner",
-                        lambda budget_s=None: (FakeLLM(), localllm.Budget(budget_s or 5)))
+    monkeypatch.setattr(
+        bs, "local_runner", lambda budget_s=None: (FakeLLM(), localllm.Budget(budget_s or 5))
+    )
     monkeypatch.setattr(titles, "idle", lambda: False)  # the owner is at the PC: no embedding
     lines = []
     r = bs.run_deepen(Vault(vault), say=lines.append, budget_s=3)
@@ -303,8 +346,9 @@ def test_a_vector_failure_is_reported_not_raised(vault, monkeypatch):
 
 def test_the_receiver_deepens_once_30_minutes_after_start(tmp_path, monkeypatch):
     runs = []
-    monkeypatch.setattr(bs, "run_deepen",
-                        lambda v, say=None, background=False: runs.append(background) or {})
+    monkeypatch.setattr(
+        bs, "run_deepen", lambda v, say=None, background=False: runs.append(background) or {}
+    )
     t = [0.0]
     p = bs.Processor(bs.Vault(tmp_path), clock=lambda: t[0], say=lambda s: None)
     t[0] = bs.DEEPEN_IDLE_S - 1
@@ -317,8 +361,11 @@ def test_the_receiver_deepens_once_30_minutes_after_start(tmp_path, monkeypatch)
 
 def test_the_receiver_deepen_waits_for_a_loaded_model_and_retries(tmp_path, monkeypatch):
     ready, runs = [False], []
-    monkeypatch.setattr(bs, "run_deepen", lambda v, say=None, background=False: runs.append(
-        1) or ({} if ready[0] else None))
+    monkeypatch.setattr(
+        bs,
+        "run_deepen",
+        lambda v, say=None, background=False: runs.append(1) or ({} if ready[0] else None),
+    )
     t = [0.0]
     p = bs.Processor(bs.Vault(tmp_path), clock=lambda: t[0], say=lambda s: None)
     t[0] = bs.DEEPEN_IDLE_S
@@ -358,10 +405,15 @@ def test_privacy_apply_follows_hidden_and_skip():
     assert (k.category, k.private) == ("health", False)
     k = privacy.filter_record("https://e.com/a", "Sexy cars of 2026", settings=s)  # a maybe
     assert (k.category, k.maybe, k.private) == ("adult", True, True)
-    assert privacy.filter_record("https://e.com/a", "Flu symptoms",
-                                 settings=replace(s, skip_categories=("health",))) is None
-    p = privacy.filter_record("https://my.diary.net/a", "x",
-                              settings=replace(s, private=("diary.net",)))
+    assert (
+        privacy.filter_record(
+            "https://e.com/a", "Flu symptoms", settings=replace(s, skip_categories=("health",))
+        )
+        is None
+    )
+    p = privacy.filter_record(
+        "https://my.diary.net/a", "x", settings=replace(s, private=("diary.net",))
+    )
     assert p.private
     assert Settings().skip_categories == ("adult",)
     assert Settings(adult="private").skip_categories == ()
@@ -375,9 +427,15 @@ def _synthetic(n_visits: int, n_sites: int):
         start = t0 + timedelta(minutes=2 * i)
         site = f"site{i % n_sites}.com"
         cat = "adult" if i % 50 == 0 else None
-        k = privacy.Kept(f"https://{site}/p{i % 37}", f"Page {i % 37} on {site}", site, cat,
-                         cat is not None, "q" if i % 23 == 0 else None,
-                         "google" if i % 23 == 0 else None)
+        k = privacy.Kept(
+            f"https://{site}/p{i % 37}",
+            f"Page {i % 37} on {site}",
+            site,
+            cat,
+            cat is not None,
+            "q" if i % 23 == 0 else None,
+            "google" if i % 23 == 0 else None,
+        )
         out.append(Item(start.date().isoformat(), start, 60.0, k))
     return out
 
@@ -401,6 +459,7 @@ def test_sixty_thousand_visits_build_in_reasonable_time(tmp_path):
 
 # ---- board 2 review fixes (docs/design/v6/board2) -------------------------------------------
 
+
 def _item(t, url, title, host):
     return Item(t.date().isoformat(), t, 60.0, privacy.Kept(url, title, host))
 
@@ -409,10 +468,18 @@ def test_r2_1_a_subdomain_hidden_or_denied_later_leaves_the_forgotten_days(tmp_p
     v = Vault(tmp_path)
     t0 = m(0, -60)
     day = t0.date().isoformat()
-    sites.record(v, [_item(t0, "https://portal.uni.edu/grades", "SECRETGRADES portal",
-                           "portal.uni.edu"),
-                     _item(t0 + timedelta(minutes=5), "https://www.uni.edu/news", "Uni news",
-                           "www.uni.edu")], {}, OWNER, UTC, day, day)
+    sites.record(
+        v,
+        [
+            _item(t0, "https://portal.uni.edu/grades", "SECRETGRADES portal", "portal.uni.edu"),
+            _item(t0 + timedelta(minutes=5), "https://www.uni.edu/news", "Uni news", "www.uni.edu"),
+        ],
+        {},
+        OWNER,
+        UTC,
+        day,
+        day,
+    )
     sites.write(v, OWNER, UTC)
     assert any(b"SECRETGRADES" in b for b in visible(tmp_path).values())
     # the browser has forgotten that day: later runs record only newer days
@@ -422,8 +489,7 @@ def test_r2_1_a_subdomain_hidden_or_denied_later_leaves_the_forgotten_days(tmp_p
     assert not any(b"SECRETGRADES" in b for b in visible(tmp_path).values())
     assert any(b"SECRETGRADES" in b for b in hidden(tmp_path).values())
     sites.write(v, replace(OWNER, deny=("portal.uni.edu",)), UTC)
-    assert not any(b"SECRETGRADES" in b
-                   for b in {**visible(tmp_path), **hidden(tmp_path)}.values())
+    assert not any(b"SECRETGRADES" in b for b in {**visible(tmp_path), **hidden(tmp_path)}.values())
 
 
 def test_r2_2_the_reconcile_removes_only_pages_keepfold_made(vault, hist):
@@ -476,10 +542,12 @@ class Router:
             if flip and len(self.cloud.asked) == 1:
                 self.cur[0] = flip(self.cur[0])
             return out
+
         self.cloud.site = cloud_site
         monkeypatch.setattr(bs, "load_settings", lambda config=None: self.cur[0])
-        monkeypatch.setattr(bs, "local_runner",
-                            lambda budget_s=None: (self.local, localllm.Budget(100)))
+        monkeypatch.setattr(
+            bs, "local_runner", lambda budget_s=None: (self.local, localllm.Budget(100))
+        )
         monkeypatch.setattr(cloudllm, "find", lambda *a, **k: self.cloud)
         monkeypatch.setattr(cloudllm, "audit", lambda *a, **k: None)
         monkeypatch.setattr(sites, "update_vectors", lambda v, say=None, **kw: None)
@@ -488,11 +556,13 @@ class Router:
         return bs.run_deepen(Vault(vault), say=lambda s: None)
 
 
-def test_s3_moving_a_category_to_local_mid_run_stops_the_cloud_for_it(vault, hist,
-                                                                       monkeypatch):
+def test_s3_moving_a_category_to_local_mid_run_stops_the_cloud_for_it(vault, hist, monkeypatch):
     imp(vault, hist)  # health (webmd.com) is visible
-    rt = Router(monkeypatch, replace(OWNER, cloud_processing=True),
-                flip=lambda s: replace(s, hidden_from_claude=("adult", "health")))
+    rt = Router(
+        monkeypatch,
+        replace(OWNER, cloud_processing=True),
+        flip=lambda s: replace(s, hidden_from_claude=("adult", "health")),
+    )
     rt.run(vault)
     cloud = [a[0] for a in rt.cloud.asked]
     assert cloud and cloud[0] != "webmd.com"
@@ -513,6 +583,7 @@ def test_s6_the_cloud_hears_only_the_hubs_linked_to_that_site(vault, hist, monke
 def test_write_holds_the_vault_lock_in_short_chunks(tmp_path, monkeypatch):
     """R2-3: 20k pages under one lock held it for 114 s; other writers then timed out."""
     from collections import Counter
+
     v = Vault(tmp_path)
     days = sites.record(v, _synthetic(600, 60), {}, OWNER, UTC, "2000-01-01", None)
     holds, per_hold = [0], Counter()
@@ -536,8 +607,9 @@ def test_write_holds_the_vault_lock_in_short_chunks(tmp_path, monkeypatch):
 
 def test_deepen_keeps_only_related_sites_that_share_a_category_or_hub(vault, hist):
     imp(vault, hist)
-    padded = FakeLLM(lambda name, c: {"category": "other", "description": "x",
-                                      "related": list(c), "topics": []})  # a 2B model's padding
+    padded = FakeLLM(
+        lambda name, c: {"category": "other", "description": "x", "related": list(c), "topics": []}
+    )  # a 2B model's padding
     sites.deepen(Vault(vault), padded, localllm.Budget(100), OWNER, tz=UTC)
     llm = sites.load_cache(Vault(vault))["llm"]
     by = {}
@@ -549,8 +621,10 @@ def test_deepen_keeps_only_related_sites_that_share_a_category_or_hub(vault, his
             rel = (llm.get(site) or {}).get("h" if p.hidden else "v", {}).get("related", [])
             assert len(rel) <= 3
             for s in rel:
-                assert any(q.category == p.category or set(q.hubs) & set(p.hubs)
-                           for q in by[s]), (site, s)
+                assert any(q.category == p.category or set(q.hubs) & set(p.hubs) for q in by[s]), (
+                    site,
+                    s,
+                )
             kept += len(rel)
     assert kept  # the chess sites still find each other
 
@@ -560,10 +634,18 @@ def test_a_visit_at_0359_counts_as_the_previous_study_day_everywhere(vault, tmp_
     site-days all say 2026-11-09."""
     t = m(0).replace(hour=4)
     local, roaming = tmp_path / "local", tmp_path / "roaming"
-    chromium(local / "Google" / "Chrome" / "User Data" / "Default" / "History",
-             [(t, "https://lichess.org/study/abc", "Chess openings for beginners", 300),
-              (t + timedelta(hours=23, minutes=59), "https://lichess.org/study/def",
-               "Chess middlegame plans", 300)])
+    chromium(
+        local / "Google" / "Chrome" / "User Data" / "Default" / "History",
+        [
+            (t, "https://lichess.org/study/abc", "Chess openings for beginners", 300),
+            (
+                t + timedelta(hours=23, minutes=59),
+                "https://lichess.org/study/def",
+                "Chess middlegame plans",
+                300,
+            ),
+        ],
+    )
     imp(vault, (local, roaming))
     v = visible(vault)
     page = v["browse/sites/gaming/browse-lichess.org.md"].decode()

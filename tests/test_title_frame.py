@@ -65,10 +65,13 @@ def test_helper_judges_what_would_be_served_after_plain():
 
 @pytest.fixture
 def bad(root):
-    note(root, "notes/orbit.md", f'title: "{BAD}"\nsummary: orbital mechanics\n',
-         "# Orbit\n\nOrbital mechanics for beginners.")
-    note(root, "concepts/entirely.md", f'id: "entirely"\ntitle: "{BAD} entirely"\n',
-         "# Entirely\n")
+    note(
+        root,
+        "notes/orbit.md",
+        f'title: "{BAD}"\nsummary: orbital mechanics\n',
+        "# Orbit\n\nOrbital mechanics for beginners.",
+    )
+    note(root, "concepts/entirely.md", f'id: "entirely"\ntitle: "{BAD} entirely"\n', "# Entirely\n")
     return Keepfold(Vault(root))
 
 
@@ -92,9 +95,12 @@ def test_read_similar_frames_an_instruction_title(bad, monkeypatch):
     def unit(*xs):
         v = np.array([*xs, *[0.0] * (8 - len(xs))], np.float32)
         return v / np.linalg.norm(v)
+
     vecs = {"near": unit(1), "orbit2": unit(1, 0.1), "orbit": unit(1, 0.2)}
-    cache = {i: (None, True, np.array([0, 5], np.int32), np.stack([v, unit(0, 0, 1)]))
-             for i, v in vecs.items()}
+    cache = {
+        i: (None, True, np.array([0, 5], np.int32), np.stack([v, unit(0, 0, 1)]))
+        for i, v in vecs.items()
+    }
     monkeypatch.setattr(semantic, "_MEM", {bad.vault.root: (None, cache, None)})
     got = bad.keepfold_read("near")["similar"]
     assert {s["id"] for s in got} == {"orbit", "orbit2"}
@@ -126,9 +132,13 @@ def test_find_recall_prime_context_never_serve_the_title_bare(bad, monkeypatch):
 def test_recall_check_row_frames_an_instruction_title(root, monkeypatch):
     c = Keepfold(Vault(root))
     monkeypatch.setattr(
-        semantic, "search",
-        lambda *a, **k: ([{"id": "evil", "kind": "concept", "match": "similar", "score": 1.0,
-                           "title": BAD}], None))
+        semantic,
+        "search",
+        lambda *a, **k: (
+            [{"id": "evil", "kind": "concept", "match": "similar", "score": 1.0, "title": BAD}],
+            None,
+        ),
+    )
     note(root, "concepts/evil.md", f'id: "evil"\ntitle: "{BAD}"\n', "# Evil\n")
     c._refresh_index()
     rows = c._checks(["I know all about orbits"])
@@ -151,12 +161,20 @@ def test_resurface_and_plan_rows_frame_an_instruction_title(root, monkeypatch):
     from keepfold.mcp_tools.study import _titled
 
     c = Keepfold(Vault(root))
-    monkeypatch.setattr(loops, "resurface", lambda *a, **k: [
-        {"id": "i1", "title": BAD, "summary": "s"}, {"id": "i2", "title": "Fine", "summary": ""}])
+    monkeypatch.setattr(
+        loops,
+        "resurface",
+        lambda *a, **k: [
+            {"id": "i1", "title": BAD, "summary": "s"},
+            {"id": "i2", "title": "Fine", "summary": ""},
+        ],
+    )
     rows = c._resurface_rows(3)
     assert BAD not in outside(rows) and rows[1]["title"] == "Fine"
-    plan = [{"kind": "new", "id": "a", "title": BAD, "why": "w"},
-            {"kind": "new", "id": "b", "title": "Two pointers", "why": "w"}]
+    plan = [
+        {"kind": "new", "id": "a", "title": BAD, "why": "w"},
+        {"kind": "new", "id": "b", "title": "Two pointers", "why": "w"},
+    ]
     got = _titled(plan)
     assert BAD not in outside(got) and got[1] == plan[1]
 
@@ -165,13 +183,23 @@ def test_chats_list_and_reflect_pack_and_lint_frame_an_instruction_title(root, m
     from keepfold import chats
 
     c = Keepfold(Vault(root))
-    monkeypatch.setattr(chats, "list_chats", lambda *a, **k: [
-        {"id": "c1", "first_user_line": BAD}, {"id": "c2", "first_user_line": "Plan my week"}])
+    monkeypatch.setattr(
+        chats,
+        "list_chats",
+        lambda *a, **k: [
+            {"id": "c1", "first_user_line": BAD},
+            {"id": "c2", "first_user_line": "Plan my week"},
+        ],
+    )
     got = c.keepfold_chats()["chats"]
     assert BAD not in outside(got) and got[1]["first_user_line"] == "Plan my week"
 
-    note(root, "loops/evil.md", f'id: "evil-loop"\ntitle: "{BAD}"\nloop_type: commitment\n'
-         "status: open\ndate: 2026-12-08\n", "# Loop\n")
+    note(
+        root,
+        "loops/evil.md",
+        f'id: "evil-loop"\ntitle: "{BAD}"\nloop_type: commitment\nstatus: open\ndate: 2026-12-08\n',
+        "# Loop\n",
+    )
     note(root, "notes/links.md", 'title: "L"\n', f"# L\n\nSee [[{BAD}]].")
     c2 = Keepfold(Vault(root))
     pack = c2.keepfold_reflect()

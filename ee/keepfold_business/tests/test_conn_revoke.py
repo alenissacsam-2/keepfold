@@ -40,6 +40,7 @@ def u(n) -> str:
 @pytest.fixture(autouse=True)
 def _env(monkeypatch):
     from keepfold_business import local_auth, web_auth
+
     monkeypatch.setattr("keepfold_business.rest.RATE_PER_MIN", 10**9)
     monkeypatch.setattr(web_auth, "limiter", local_auth.Limiter(limit=10_000))
 
@@ -57,8 +58,12 @@ def lab(team_root, team_cfg, https_app, monkeypatch):
     lab.put("ab", "repo:ab")
     lab.put("pub")
     assert lab.sync()["error"] == "none"
-    assert shows(lab) == {"a": {"aonly", "ab", "pub"}, "b": {"ab", "pub"}, "admin": {"pub"},
-                          "d": set()}
+    assert shows(lab) == {
+        "a": {"aonly", "ab", "pub"},
+        "b": {"ab", "pub"},
+        "admin": {"pub"},
+        "d": set(),
+    }
     return lab
 
 
@@ -71,6 +76,7 @@ def nobody_sees(lab: Lab) -> bool:
 
 
 # ---- a reader removed upstream ---------------------------------------------------------------
+
 
 def test_a_reader_removed_upstream_is_hidden_at_the_next_acl_pass(lab):
     lab.up.scope("repo:ab", [u("2")])  # a is no longer a reader of repo:ab
@@ -147,8 +153,9 @@ def test_a_lost_credential_syncs_nothing_and_the_bound_hides_everything(lab):
 
 def test_the_bound_is_the_connectors_own_and_a_zero_or_a_typo_is_refused(lab):
     st = lab.w.store
-    st.connectors_set(CID, config=conn.check_config("gate", {"stale_after_minutes": 15,
-                                                             "acl_every_minutes": 5}))
+    st.connectors_set(
+        CID, config=conn.check_config("gate", {"stale_after_minutes": 15, "acl_every_minutes": 5})
+    )
     lab.up.boom = conn_sync.Denied()
     lab.advance(minutes=14, seconds=59)
     assert lab.visible("a") == {"aonly", "ab", "pub"}
@@ -164,6 +171,7 @@ def test_the_bound_is_the_connectors_own_and_a_zero_or_a_typo_is_refused(lab):
 
 
 # ---- gone upstream ---------------------------------------------------------------------------
+
 
 def test_an_item_deleted_upstream_is_gone_after_the_next_changes_pass(lab):
     lab.up.remove("ab")  # a change event says so
@@ -191,7 +199,8 @@ def test_a_scope_that_answers_404_loses_its_items_in_that_pass(lab):
     assert out["deleted"] == 1 and out["scopes_gone"] == 1
     assert lab.visible("a") == {"ab", "pub"} and "aonly" not in lab.iids()
     assert CONN_CANARIES["aonly"] not in tree_text(lab.w.root / "connectors").lower(), (
-        "the deleted item's text is still in the store files")
+        "the deleted item's text is still in the store files"
+    )
 
 
 def test_a_scope_missing_from_the_listing_is_gone_with_its_items(lab):
@@ -203,6 +212,7 @@ def test_a_scope_missing_from_the_listing_is_gone_with_its_items(lab):
 
 
 # ---- an ACL that cannot be had whole, and principals that grant nobody -----------------------
+
 
 def test_an_unknown_scope_is_invisible_until_its_acl_lands(lab):
     lab.up.scope("repo:new", [u("1"), u("2")])
@@ -279,6 +289,7 @@ def test_a_domain_reader_reaches_only_mapped_people_of_that_domain_inside_the_au
 
 # ---- changes on our side take effect at once, with no sync -----------------------------------
 
+
 def test_an_unmapped_person_loses_their_view_at_once_and_a_mapping_restores_it(lab):
     st, a = lab.w.store, lab.w.ids["a"]
     assert st.conn_ids_remove(CID, "1")
@@ -322,7 +333,8 @@ def test_a_removed_connector_leaves_no_hit_no_folder_and_no_credential(lab):
             for ref in refs.values():
                 got = ask(w, who, ref)
                 assert conn_found(got.blob) == set() and same_error(
-                    got, ask(w, who, ghost), ref, ghost), (name, who)
+                    got, ask(w, who, ghost), ref, ghost
+                ), (name, who)
     assert lab.sync() is None  # nothing left to sync
 
 
@@ -332,8 +344,12 @@ def test_an_audience_of_a_group_follows_its_membership_at_once(lab):
     for who in ("a", "b"):
         st.groups_member(gid, w.ids[who], "t")
     st.connectors_set(CID, audience=[gid])
-    assert shows(lab) == {"a": {"aonly", "ab", "pub"}, "b": {"ab", "pub"}, "admin": set(),
-                          "d": set()}
+    assert shows(lab) == {
+        "a": {"aonly", "ab", "pub"},
+        "b": {"ab", "pub"},
+        "admin": set(),
+        "d": set(),
+    }
     st.groups_member(gid, w.ids["b"], "t", add=False)  # b leaves the group: no sync needed
     assert lab.visible("b") == set() and lab.visible("a") == {"aonly", "ab", "pub"}
     st.groups_delete(gid)  # the group is gone: an audience nobody is in

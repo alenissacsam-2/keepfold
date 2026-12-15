@@ -23,8 +23,14 @@ def demo(tmp_path):
     w.say("I study computer science and prefer to revise in the mornings")
     w.say("My sister Anu lives in Kochi and we call every Sunday")
     w.at("2026-04-01")
-    w("keepfold_patch", id="me/profile", op="revise", target=old, text=NEW_RENT,
-      user_confirmed=True)
+    w(
+        "keepfold_patch",
+        id="me/profile",
+        op="revise",
+        target=old,
+        text=NEW_RENT,
+        user_confirmed=True,
+    )
     w.say("I am learning Hindi and Malayalam alongside English")
     return w.at("2026-04-20")
 

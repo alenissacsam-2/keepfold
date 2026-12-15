@@ -43,13 +43,18 @@ def test_cli_path_mac_bundle(monkeypatch):
         assert bundle.app_path() is None and bundle.cli_path() is None
 
 
-@pytest.mark.parametrize("exe, moved", [
-    ("/private/var/folders/x1/T/AppTranslocation/0A1B-2C/d/Keepfold.app/Contents/MacOS/Keepfold",
-     True),
-    ("/Volumes/Keepfold/Keepfold.app/Contents/MacOS/Keepfold", True),  # run from the DMG
-    (MAC_EXE, False),
-    ("/Users/me/Applications/Keepfold.app/Contents/MacOS/Keepfold", False),
-])
+@pytest.mark.parametrize(
+    "exe, moved",
+    [
+        (
+            "/private/var/folders/x1/T/AppTranslocation/0A1B-2C/d/Keepfold.app/Contents/MacOS/Keepfold",
+            True,
+        ),
+        ("/Volumes/Keepfold/Keepfold.app/Contents/MacOS/Keepfold", True),  # run from the DMG
+        (MAC_EXE, False),
+        ("/Users/me/Applications/Keepfold.app/Contents/MacOS/Keepfold", False),
+    ],
+)
 def test_translocated_paths(monkeypatch, exe, moved):
     _on(monkeypatch, exe=exe)
     assert bundle.translocated() is moved
@@ -74,10 +79,14 @@ def test_connect_refused_while_translocated(monkeypatch, home, vault):
 def test_move_endpoint_moves_and_stops(monkeypatch, vault):
     app = server.App(vault)
     moved = []
-    monkeypatch.setattr(bundle, "move_to_applications",
-                        lambda: moved.append(1) or Path("/Applications/Keepfold.app"))
-    monkeypatch.setattr(server.threading, "Timer", lambda s, fn: type(
-        "T", (), {"start": lambda self: fn()})())
+    monkeypatch.setattr(
+        bundle,
+        "move_to_applications",
+        lambda: moved.append(1) or Path("/Applications/Keepfold.app"),
+    )
+    monkeypatch.setattr(
+        server.threading, "Timer", lambda s, fn: type("T", (), {"start": lambda self: fn()})()
+    )
     assert app.app_move({}) == {"ok": True}
     assert moved and app.stop.is_set()
 
@@ -89,8 +98,7 @@ def mac_app(monkeypatch, tmp_path):
     _on(monkeypatch, exe=src)
     calls = []
     monkeypatch.setattr(bundle, "_ditto", lambda a, b: calls.append(("ditto", a, b)) or (True, ""))
-    monkeypatch.setattr(bundle, "_open_after",
-                        lambda dest, pid: calls.append(("open", dest, pid)))
+    monkeypatch.setattr(bundle, "_open_after", lambda dest, pid: calls.append(("open", dest, pid)))
     monkeypatch.setattr(bundle, "APPLICATIONS", tmp_path / "Applications")
     return calls
 

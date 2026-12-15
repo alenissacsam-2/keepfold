@@ -21,9 +21,15 @@ SCHEMA = desktop.GNOME_SCHEMA
 # ---- GNOME: the custom keybinding, merged into the list -----------------------------------
 
 
-@pytest.mark.parametrize(("text", "want"), [
-    ("@as []\n", []), ("[]", []), ("['/a/', '/b/']\n", ["/a/", "/b/"]),
-    ("['/org/x/custom0/']", ["/org/x/custom0/"])])
+@pytest.mark.parametrize(
+    ("text", "want"),
+    [
+        ("@as []\n", []),
+        ("[]", []),
+        ("['/a/', '/b/']\n", ["/a/", "/b/"]),
+        ("['/org/x/custom0/']", ["/org/x/custom0/"]),
+    ],
+)
 def test_the_gsettings_list_parses(text, want):
     assert desktop._gnome_list(text) == want
 
@@ -75,9 +81,11 @@ def test_gnome_on_adds_keepfolds_entry_keeping_the_others(gnome):
     assert isinstance(h, desktop.GnomeHotkey)
     h.start()
     assert desktop._gnome_list(gnome.listed) == ["/a/", KB]  # merged, never replaced
-    assert gnome.keys == {"name": "'Keepfold quick capture'",
-                          "command": "'/home/u/bin/keepfold capture'",
-                          "binding": "'<Control><Alt>space'"}
+    assert gnome.keys == {
+        "name": "'Keepfold quick capture'",
+        "command": "'/home/u/bin/keepfold capture'",
+        "binding": "'<Control><Alt>space'",
+    }
     # the entry is complete before the list names it
     assert gnome.sets()[-1][:3] == ("set", SCHEMA, "custom-keybindings")
     assert h.label() == "Ctrl+Alt+Space" and h.taken is False
@@ -102,8 +110,10 @@ def test_gnome_change_and_off_remove_only_keepfolds_entry(gnome):
     assert ("reset-recursively", f"{SCHEMA}.custom-keybinding:{KB}") in gnome.calls
     assert h.label() is None and h.taken is False
     h.change()  # off again: nothing to remove, nothing written
-    assert gnome.sets()[-1][0] == "reset-recursively" and len(
-        [c for c in gnome.calls if c[:2] == ("set", SCHEMA)]) == 1
+    assert (
+        gnome.sets()[-1][0] == "reset-recursively"
+        and len([c for c in gnome.calls if c[:2] == ("set", SCHEMA)]) == 1
+    )
 
 
 def test_gnome_an_empty_list_and_the_deb_command(gnome, monkeypatch):
@@ -157,14 +167,17 @@ def test_the_mac_hotkey_installs_its_handler_then_registers(mac):
     h = desktop._hotkey(lambda: pressed.append(1))
     assert isinstance(h, desktop.MacHotkey)
     h.start()
-    assert mac.calls == [("target",), ("install", 7, 1, desktop.KEYB, desktop.HOTKEY_PRESSED),
-                         ("target",), ("register", CTRL_OPT, desktop.KVK_SPACE, 7)]
+    assert mac.calls == [
+        ("target",),
+        ("install", 7, 1, desktop.KEYB, desktop.HOTKEY_PRESSED),
+        ("target",),
+        ("register", CTRL_OPT, desktop.KVK_SPACE, 7),
+    ]
     assert h.label() == "Ctrl+Option+Space" and not h.taken
     assert mac.press() == 0 and pressed == [1]  # noErr
     desktop.save_hotkey({"hotkey": "ctrl+alt+k"})
     h.change()
-    assert mac.calls[4:] == [("unregister",), ("target",),
-                             ("register", CTRL_OPT, desktop.KVK_K, 7)]
+    assert mac.calls[4:] == [("unregister",), ("target",), ("register", CTRL_OPT, desktop.KVK_K, 7)]
     assert h.label() == "Ctrl+Option+K"
     desktop.save_hotkey({"hotkey": "off"})
     h.change()
@@ -189,6 +202,7 @@ def test_a_mac_key_another_app_holds_is_taken(mac):
 def test_a_failed_press_never_ends_the_mac_hotkey(mac):
     def boom():
         raise RuntimeError("no box")
+
     h = desktop.MacHotkey(boom)
     h.start()
     assert mac.press() == 0
@@ -199,7 +213,9 @@ def test_the_box_is_centred_on_the_screen_with_the_mouse():
     right = ((1440, -200, 1920, 1080), (1440, -200, 1920, 1055))
     size = (560, 120)
     assert desktop._box_origin((2000, 300), [main, right], size) == (
-        1440 + (1920 - 560) / 2, -200 + 1055 * 2 / 3 - 60)
+        1440 + (1920 - 560) / 2,
+        -200 + 1055 * 2 / 3 - 60,
+    )
     assert desktop._box_origin((10, 10), [main, right], size) == (440, 875 * 2 / 3 - 60)
     assert desktop._box_origin((-5000, 0), [main, right], size) == (440, 875 * 2 / 3 - 60)
 
@@ -233,10 +249,20 @@ def test_the_capture_endpoint_and_show_capture(root_committed, home):
 @pytest.fixture
 def capture(monkeypatch):
     seen = {"started": 0, "shown": [], "urls": []}
-    monkeypatch.setattr(bundle, "start_app", lambda: seen.__setitem__(
-        "started", seen["started"] + 1))
-    monkeypatch.setattr(server, "running_url", lambda: seen["urls"].pop(0) if seen["urls"]
-                        else "http://127.0.0.1:1/?t=k" if seen["started"] else None)
+    monkeypatch.setattr(
+        bundle, "start_app", lambda: seen.__setitem__("started", seen["started"] + 1)
+    )
+    monkeypatch.setattr(
+        server,
+        "running_url",
+        lambda: (
+            seen["urls"].pop(0)
+            if seen["urls"]
+            else "http://127.0.0.1:1/?t=k"
+            if seen["started"]
+            else None
+        ),
+    )
     monkeypatch.setattr(server, "show_capture", lambda url: seen["shown"].append(url) or True)
     monkeypatch.setattr(cli.time, "sleep", lambda s: None)
     return seen
@@ -271,12 +297,19 @@ def test_keepfold_capture_gives_up_when_the_app_never_answers(capture, monkeypat
     assert r.exit_code == 1 and capture["started"] == 1 and capture["shown"] == []
 
 
-@pytest.mark.parametrize(("platform", "mode", "exe", "want"), [
-    ("darwin", "app", "/Applications/Keepfold.app/Contents/MacOS/keepfold-cli",
-     ["open", "/Applications/Keepfold.app"]),
-    ("linux", "app", "/opt/keepfold/0.7.0/keepfold", ["/usr/bin/keepfold-app"]),
-    ("linux", "dev", "/venv/bin/python", ["/venv/bin/python", "-m", "keepfold.app.launch"]),
-])
+@pytest.mark.parametrize(
+    ("platform", "mode", "exe", "want"),
+    [
+        (
+            "darwin",
+            "app",
+            "/Applications/Keepfold.app/Contents/MacOS/keepfold-cli",
+            ["open", "/Applications/Keepfold.app"],
+        ),
+        ("linux", "app", "/opt/keepfold/0.7.0/keepfold", ["/usr/bin/keepfold-app"]),
+        ("linux", "dev", "/venv/bin/python", ["/venv/bin/python", "-m", "keepfold.app.launch"]),
+    ],
+)
 def test_start_app_per_os(monkeypatch, platform, mode, exe, want):
     seen = []
     monkeypatch.setattr(sys, "platform", platform)

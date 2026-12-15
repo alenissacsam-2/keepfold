@@ -62,8 +62,11 @@ def _scopes(v, where: str) -> list[str]:
 def check(data) -> dict:
     """`data` as stored: {"profiles": [{"match", "scopes", "tools"?}], "unknown": scopes};
     ValueError when it is not that shape."""
-    if not isinstance(data, dict) or not isinstance(data.get("profiles"), list) \
-            or len(data["profiles"]) > MAX_PROFILES:
+    if (
+        not isinstance(data, dict)
+        or not isinstance(data.get("profiles"), list)
+        or len(data["profiles"]) > MAX_PROFILES
+    ):
         raise ValueError(f"profiles must be a list of at most {MAX_PROFILES}")
     out = []
     for p in data["profiles"]:
@@ -82,8 +85,9 @@ def load(vault: Vault) -> dict:
     """The owner's profiles, else DEFAULT (no file yet, or one Keepfold cannot read)."""
     p = vault.root / PATH
     try:
-        return _renamed(check(json.loads(p.read_bytes()))) if p.is_file() \
-            else copy.deepcopy(DEFAULT)
+        return (
+            _renamed(check(json.loads(p.read_bytes()))) if p.is_file() else copy.deepcopy(DEFAULT)
+        )
     except (OSError, ValueError) as e:
         logging.getLogger(__name__).warning("%s ignored, using the defaults: %s", PATH, e)
         return copy.deepcopy(DEFAULT)
@@ -114,8 +118,11 @@ def save(vault: Vault, data) -> dict:
 def match(data: dict, client: str) -> int | None:
     """The index of the first profile matching `client`, else None (it gets `unknown`)."""
     name = norm(client)
-    return next((i for i, p in enumerate(data["profiles"]) if norm(p["match"]) in name),
-                None) if name else None
+    return (
+        next((i for i, p in enumerate(data["profiles"]) if norm(p["match"]) in name), None)
+        if name
+        else None
+    )
 
 
 def scopes_of(data: dict, client: str) -> list[str]:
@@ -169,6 +176,10 @@ def withheld(vault: Vault, scopes) -> set[str]:
     out = {n.id for n in vault.iter_notes("me") if is_private(n)}
     if scopes is not None:
         out |= {p.stem for p in vault.note_paths("me") if not access.scope_page(scopes, p.stem)}
-        out |= {p.stem for k in access.KIND_SCOPE if not access.scope_kind(scopes, k)
-                for p in vault.note_paths(k)}
+        out |= {
+            p.stem
+            for k in access.KIND_SCOPE
+            if not access.scope_kind(scopes, k)
+            for p in vault.note_paths(k)
+        }
     return out

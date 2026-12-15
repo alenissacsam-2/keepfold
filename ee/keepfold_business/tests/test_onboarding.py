@@ -35,6 +35,7 @@ def w(team_root, team_cfg, https_app, monkeypatch):
 
     def stamped(self, **kw):
         return orig(self, **{**kw, **({"now": Clock.now} if Clock.now else {})})
+
     monkeypatch.setattr(EventLog, "append", stamped)
     Clock.now = None
     w = build_world(team_root, team_cfg, https_app)
@@ -58,8 +59,11 @@ def view(w, who):
 def make(w, sid, pid, title, kind="note"):
     with seams.acting_as(access.SYSTEM):
         Vault(spaces.space_root(w.root, sid)).create_note(
-            kind, pid, {"title": title, **({"status": "accepted"} if kind == "decision" else {})},
-            f"# {title}\n\n## Notes\n")
+            kind,
+            pid,
+            {"title": title, **({"status": "accepted"} if kind == "decision" else {})},
+            f"# {title}\n\n## Notes\n",
+        )
 
 
 def write(w, sid, pid, text, who, days_ago=0):
@@ -67,9 +71,14 @@ def write(w, sid, pid, text, who, days_ago=0):
     Clock.now = datetime.now(UTC) - timedelta(days=days_ago) if days_ago else None
     v = view(w, who)
     with seams.acting_as(policy.Caller(policy.Principal(w.ids[who], "mcp", None, "t"), v)):
-        q = queue.propose(w.root, v, sid, "keepfold_patch",
-                          {"id": pid, "op": "append_to_section", "target": "Notes", "text": text},
-                          "app")["id"]
+        q = queue.propose(
+            w.root,
+            v,
+            sid,
+            "keepfold_patch",
+            {"id": pid, "op": "append_to_section", "target": "Notes", "text": text},
+            "app",
+        )["id"]
     va = view(w, "a")
     with seams.acting_as(policy.Caller(policy.Principal(w.ids["a"], "mcp", None, "t"), va)):
         assert queue.approve(w.root, va, sid, q)["ok"]
@@ -98,7 +107,10 @@ def test_who_ranks_members_by_approved_lines(w):
     seed_who(w)
     body = who(w, "b").json()
     assert [(p["name"], p["lines"], p["approved"]) for p in body["people"]] == [
-        ("Alice", 0, 4), ("Cleo", 3, 0), ("Dora", 1, 0)]
+        ("Alice", 0, 4),
+        ("Cleo", 3, 0),
+        ("Dora", 1, 0),
+    ]
     cleo = body["people"][1]
     assert cleo["pages"] == ["@ops/plan"] and cleo["last_day"]
     assert {h["id"] for h in body["pages"]} == {"@ops/plan", "@ops/plan2"}
@@ -111,8 +123,9 @@ def test_an_unreadable_space_never_shows_in_who(w):
     text = who(w, "b").text
     for leak in ("Root", SECRET, "@hr/", "secret", "hr root"):
         assert leak not in text
-    assert '"approved": 4' in json.dumps(who(w, "b").json()["people"][0]).replace('"approved":4',
-                                                                                  '"approved": 4')
+    assert '"approved": 4' in json.dumps(who(w, "b").json()["people"][0]).replace(
+        '"approved":4', '"approved": 4'
+    )
     # the control: the steward of both spaces sees Root, the title and the hr ref
     full = who(w, "a").text
     assert "Root" in full and "@hr/secret" in full and SECRET in full
@@ -137,18 +150,25 @@ def test_who_with_a_blank_or_missing_query(w):
 def test_who_writes_one_audit_note_and_no_vault_file(w):
     seed_who(w)
     from keepfold_business import audit
+
     n = len(audit.rows(w.root, {}, 0, 10**6))
-    before = sorted(p for p in w.root.rglob("*") if p.is_file() and "audit" not in p.parts
-                    and "server" not in p.parts and p.suffix == ".md")
+    before = sorted(
+        p
+        for p in w.root.rglob("*")
+        if p.is_file() and "audit" not in p.parts and "server" not in p.parts and p.suffix == ".md"
+    )
     who(w, "b")
     rows = audit.rows(w.root, {}, 0, 10**6)
     assert len(rows) == n + 1 and rows[0]["action"] == "web.read"
-    assert before == sorted(p for p in w.root.rglob("*") if p.is_file()
-                            and "audit" not in p.parts and "server" not in p.parts
-                            and p.suffix == ".md")
+    assert before == sorted(
+        p
+        for p in w.root.rglob("*")
+        if p.is_file() and "audit" not in p.parts and "server" not in p.parts and p.suffix == ".md"
+    )
 
 
 # ---- the pack ----------------------------------------------------------------------------------
+
 
 def pack(w, who_="b"):
     r = call(w, who_, "GET", "/api/team/onboarding")
@@ -190,8 +210,11 @@ def test_decisions_come_newest_first_and_the_window_is_90_days(w):
     seed_pack(w)
     s = pack(w).json()["spaces"][0]
     assert [d["ref"] for d in s["decisions"]] == ["@ops/d1", "@ops/d0", "@ops/d2"]
-    assert s["decisions"][0] == {"ref": "@ops/d1", "title": "Second choice",
-                                 "day": s["decisions"][0]["day"]}
+    assert s["decisions"][0] == {
+        "ref": "@ops/d1",
+        "title": "Second choice",
+        "day": s["decisions"][0]["day"],
+    }
     refs = {a["ref"]: a["writes"] for a in s["active"]}
     assert refs == {"@ops/busy": 3, "@ops/d0": 1, "@ops/d1": 1, "@ops/quiet": 1}  # no d2, old
     assert s["active"][0]["ref"] == "@ops/busy"
@@ -224,7 +247,6 @@ def test_the_pack_leaves_a_deleted_user_out(w):
 # ---- perf --------------------------------------------------------------------------------------
 
 
-
 def fill(w, sid, pages, events, rng, word=None):
     path = spaces.space_root(w.root, sid)
     for i in range(pages):
@@ -234,7 +256,9 @@ def fill(w, sid, pages, events, rng, word=None):
             (path / "decisions").mkdir(exist_ok=True)
             (path / "decisions" / f"p{i}.md").write_text(
                 f'---\nid: "p{i}"\ntitle: "Page {i}"\nkind: "decision"\nstatus: "accepted"\n'
-                f'summary: "{text}"\n---\n# Page {i}\n\n## Notes\n{text}\n', "utf-8")
+                f'summary: "{text}"\n---\n# Page {i}\n\n## Notes\n{text}\n',
+                "utf-8",
+            )
         else:
             plant(path, f"p{i}", f"Page {i}", text, "s")
     with seams.acting_as(access.SYSTEM), pytest.MonkeyPatch.context() as mp:
@@ -243,8 +267,14 @@ def fill(w, sid, pages, events, rng, word=None):
         log = EventLog(Vault(path))
         with log.vault.lock():  # reentrant: each append takes the lock file once, not per event
             for _ in range(events):
-                payload = {"kind": "queue_done", "result": "approved", "by": w.ids["a"],
-                           "ref": "x", "events": [], "lines": [f"h{rng.random()}"]}
+                payload = {
+                    "kind": "queue_done",
+                    "result": "approved",
+                    "by": w.ids["a"],
+                    "ref": "x",
+                    "events": [],
+                    "lines": [f"h{rng.random()}"],
+                }
                 log.append(session="cli", kind="log", source="self", fields={"payload": payload})
 
 

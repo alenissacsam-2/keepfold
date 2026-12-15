@@ -52,15 +52,22 @@ def actions(root) -> list[str]:
 
 # ---- the View ------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("perm,read,write,steward", [
-    ("read", True, False, False), ("write", True, True, False), ("steward", True, True, True)])
+
+@pytest.mark.parametrize(
+    "perm,read,write,steward",
+    [("read", True, False, False), ("write", True, True, False), ("steward", True, True, True)],
+)
 def test_a_group_grant_gives_a_member_the_level_and_a_non_member_nothing(
-        team_root, team, perm, read, write, steward):
+    team_root, team, perm, read, write, steward
+):
     st, ann, bob, gid = team
     st.grants_add("eng", gid, perm, "kit")
     v = view(team_root, ann)
-    assert (policy.can(v, "read", "eng"), policy.can(v, "write", "eng"),
-            policy.can(v, "steward", "eng")) == (read, write, steward)
+    assert (
+        policy.can(v, "read", "eng"),
+        policy.can(v, "write", "eng"),
+        policy.can(v, "steward", "eng"),
+    ) == (read, write, steward)
     assert view(team_root, bob).read == frozenset()
 
 
@@ -131,6 +138,7 @@ def test_a_group_on_a_deleted_space_grants_nothing(team_root, team):
 
 # ---- grants and the tables -----------------------------------------------------------------------
 
+
 def test_grants_add_takes_a_live_group_and_refuses_the_rest(team):
     st, _, _, gid = team
     st.grants_add("eng", gid, "read", "kit")
@@ -189,6 +197,7 @@ def test_a_team_db_from_before_groups_opens_and_works(team_root):
 
 # ---- principals ----------------------------------------------------------------------------------
 
+
 def test_principals_are_the_user_star_live_groups_and_bound_identities(team_root, team):
     st, ann, bob, gid = team
     gone = st.groups_add("Old", "kit")
@@ -200,6 +209,7 @@ def test_principals_are_the_user_star_live_groups_and_bound_identities(team_root
 
 
 # ---- sync ----------------------------------------------------------------------------------------
+
 
 @pytest.fixture
 def mapped(team_root, st):
@@ -236,15 +246,24 @@ def test_sync_bumps_the_generation_only_when_something_changed(team_root, mapped
     assert st.gen() == gen
 
 
-@pytest.mark.parametrize("claims,reason", [
-    ({}, "missing"), ({"groups": "eng"}, "not_list"), ({"groups": {"eng": 1}}, "not_list"),
-    ({"_claim_names": {"groups": "src1"}}, "overage"), ({"hasgroups": True}, "overage"),
-    ({"groups": ["eng"], "hasgroups": True}, "overage"),
-    ({"groups": ["eng"] * (groups.MAX_VALUES + 1)}, "too_many"),
-    ({"groups": ["eng", 5]}, "bad_value"), ({"groups": ["eng", "x" * 257]}, "bad_value"),
-    ({"groups": ["eng", ""]}, "bad_value")])
+@pytest.mark.parametrize(
+    "claims,reason",
+    [
+        ({}, "missing"),
+        ({"groups": "eng"}, "not_list"),
+        ({"groups": {"eng": 1}}, "not_list"),
+        ({"_claim_names": {"groups": "src1"}}, "overage"),
+        ({"hasgroups": True}, "overage"),
+        ({"groups": ["eng"], "hasgroups": True}, "overage"),
+        ({"groups": ["eng"] * (groups.MAX_VALUES + 1)}, "too_many"),
+        ({"groups": ["eng", 5]}, "bad_value"),
+        ({"groups": ["eng", "x" * 257]}, "bad_value"),
+        ({"groups": ["eng", ""]}, "bad_value"),
+    ],
+)
 def test_sync_skips_and_keeps_memberships_when_the_claim_cannot_be_used(
-        team_root, mapped, claims, reason):
+    team_root, mapped, claims, reason
+):
     st, ann, g = mapped
     st.groups_member(g["ops"], ann, "kit")
     before = members(st, ann)
@@ -292,12 +311,17 @@ def test_sign_in_sets_memberships_from_the_groups_claim(team_root, idp, mapped):
 
     from keepfold_business.server import build_app
     from starlette.testclient import TestClient
+
     st, ann, g = mapped
     ann_email = st.users_get(ann)["email"]
-    cfg = TeamConfig(hosts=("team.test", "localhost"), oidc=(
-        {"issuer": ISS, "client_id": idpmod.CLIENT, "groups_claim": "groups"},))
-    with TestClient(build_app(team_root, cfg, [web_auth.routes()], ()),
-                    base_url="https://team.test") as client:
+    cfg = TeamConfig(
+        hosts=("team.test", "localhost"),
+        oidc=({"issuer": ISS, "client_id": idpmod.CLIENT, "groups_claim": "groups"},),
+    )
+    with TestClient(
+        build_app(team_root, cfg, [web_auth.routes()], ()), base_url="https://team.test"
+    ) as client:
+
         def sign_in(**claims):
             idp.token_claims = claims
             r = client.get("/auth/oidc/start?p=0", follow_redirects=False)
@@ -305,6 +329,7 @@ def test_sign_in_sets_memberships_from_the_groups_claim(team_root, idp, mapped):
             code = idp.authorize(r.headers["location"], sub="sub-1", email=ann_email)
             done = client.get(f"/auth/oidc/callback?code={code}&state={q['state']}")
             assert done.status_code == 200
+
         sign_in(groups=["eng"])
         assert members(st, ann) == {g["eng"], g["mine"], g["theirs"]}
         sign_in(groups=None)  # no claim: nothing changes, and the sign-in still works
@@ -327,6 +352,7 @@ def test_a_provider_with_no_groups_claim_never_syncs(team_root, st):
 
 # ---- remove_user ---------------------------------------------------------------------------------
 
+
 def test_remove_user_drops_their_memberships_and_says_how_many(team_root, team):
     st, ann, bob, gid = team
     other = st.groups_add("Ops", "kit")
@@ -346,13 +372,19 @@ def test_remove_user_drops_their_memberships_and_says_how_many(team_root, team):
 
 # ---- the admin routes ----------------------------------------------------------------------------
 
+
 @pytest.fixture
 def w(team_root, team_cfg, https_app):
     return sign_in_both(build_world(team_root, team_cfg, https_app))
 
 
-ROUTES = [("GET", "groups"), ("POST", "groups"), ("POST", "groups/remove"),
-          ("POST", "groups/members"), ("POST", "groups/map")]
+ROUTES = [
+    ("GET", "groups"),
+    ("POST", "groups"),
+    ("POST", "groups/remove"),
+    ("POST", "groups/members"),
+    ("POST", "groups/map"),
+]
 
 
 @pytest.mark.parametrize("method,path", ROUTES)
@@ -368,31 +400,48 @@ def test_routes_make_fill_map_and_delete_a_group(w):
     st = Store(w.root)
     r = call(w, "admin", "POST", A + "groups", {"name": "Eng"})
     gid = r.json()["id"]
-    assert r.status_code == 200 and call(w, "admin", "POST", A + "groups", {"name": "Eng"}
-                                         ).status_code == 400
+    assert (
+        r.status_code == 200
+        and call(w, "admin", "POST", A + "groups", {"name": "Eng"}).status_code == 400
+    )
     assert call(w, "admin", "POST", A + "groups", {}).status_code == 400
     m = {"id": gid, "user": w.ids["b"], "action": "add"}
     assert call(w, "admin", "POST", A + "groups/members", m).status_code == 200
-    for bad in ({**m, "user": NO_USER}, {**m, "action": "x"}, {**m, "id": NO_GROUP},
-                {**m, "user": 5}, {**m, "id": 5}):
+    for bad in (
+        {**m, "user": NO_USER},
+        {**m, "action": "x"},
+        {**m, "id": NO_GROUP},
+        {**m, "user": 5},
+        {**m, "id": 5},
+    ):
         assert call(w, "admin", "POST", A + "groups/members", bad).status_code in (400, 404)
     listed = call(w, "admin", "GET", A + "groups").json()["groups"]
     assert [(x["id"], x["name"], x["members"], x["source"]) for x in listed] == [
-        (gid, "Eng", 1, "local")]
+        (gid, "Eng", 1, "local")
+    ]
     # a grant to the group shows in the spaces list under the group's name, and gives b access
     g = call(w, "admin", "POST", A + "grants", {"space": "hr", "user": gid, "perm": "read"})
     assert g.status_code == 200
-    assert call(w, "admin", "POST", A + "grants", {"space": "hr", "user": NO_GROUP,
-                                                   "perm": "read"}).status_code == 400
+    assert (
+        call(
+            w, "admin", "POST", A + "grants", {"space": "hr", "user": NO_GROUP, "perm": "read"}
+        ).status_code
+        == 400
+    )
     hr = [s for s in call(w, "admin", "GET", A + "spaces").json()["spaces"] if s["id"] == "hr"][0]
     assert {"user": gid, "who": "Eng", "perm": "read"} in hr["grants"]
     assert policy.can(view(w.root, w.ids["b"]), "read", "hr")
     # mapping needs a configured provider; unmap with nulls
-    for bad in ({"id": gid, "issuer": "https://nope.test", "external_id": "x"},
-                {"id": gid, "issuer": ISS, "external_id": ""}, {"id": gid, "issuer": ISS}):
+    for bad in (
+        {"id": gid, "issuer": "https://nope.test", "external_id": "x"},
+        {"id": gid, "issuer": ISS, "external_id": ""},
+        {"id": gid, "issuer": ISS},
+    ):
         assert call(w, "admin", "POST", A + "groups/map", bad).status_code == 400
-    assert call(w, "admin", "POST", A + "groups/map", {"id": NO_GROUP, "issuer": None}
-                ).status_code == 404
+    assert (
+        call(w, "admin", "POST", A + "groups/map", {"id": NO_GROUP, "issuer": None}).status_code
+        == 404
+    )
     assert call(w, "admin", "POST", A + "groups/map", {"id": gid}).status_code == 200
     m["action"] = "remove"
     assert call(w, "admin", "POST", A + "groups/members", m).status_code == 200
@@ -406,22 +455,31 @@ def test_routes_make_fill_map_and_delete_a_group(w):
 
 
 def test_the_map_route_sets_a_configured_issuer(team_root, https_app):
-    cfg = TeamConfig(hosts=("team.test", "localhost"), oidc=(
-        {"issuer": ISS, "client_id": idpmod.CLIENT},))
+    cfg = TeamConfig(
+        hosts=("team.test", "localhost"), oidc=({"issuer": ISS, "client_id": idpmod.CLIENT},)
+    )
     from keepfold_business.server import build_app
     from starlette.testclient import TestClient
-    w = build_world(team_root, cfg, lambda routers=(), jobs=(): TestClient(
-        build_app(team_root, cfg, routers, jobs), base_url="https://team.test"))
+
+    w = build_world(
+        team_root,
+        cfg,
+        lambda routers=(), jobs=(): TestClient(
+            build_app(team_root, cfg, routers, jobs), base_url="https://team.test"
+        ),
+    )
     sign_in_both(w)
     gid = Store(team_root).groups_add("Eng", "kit")
-    ok = call(w, "admin", "POST", A + "groups/map",
-              {"id": gid, "issuer": ISS, "external_id": "eng"})
+    ok = call(
+        w, "admin", "POST", A + "groups/map", {"id": gid, "issuer": ISS, "external_id": "eng"}
+    )
     assert ok.status_code == 200
     g = call(w, "admin", "GET", A + "groups").json()["groups"][0]
     assert (g["source"], g["external_id"]) == (ISS, "eng")
     other = Store(team_root).groups_add("Ops", "kit")
-    dup = call(w, "admin", "POST", A + "groups/map", {"id": other, "issuer": ISS,
-                                                      "external_id": "eng"})
+    dup = call(
+        w, "admin", "POST", A + "groups/map", {"id": other, "issuer": ISS, "external_id": "eng"}
+    )
     assert dup.status_code == 400
     assert call(w, "admin", "POST", A + "groups/map", {"id": gid}).status_code == 200
     assert Store(team_root).groups_get(gid)["source"] == "local"
@@ -430,23 +488,41 @@ def test_the_map_route_sets_a_configured_issuer(team_root, https_app):
 def test_the_audit_has_each_group_action_and_no_token(w):
     gid = call(w, "admin", "POST", A + "groups", {"name": "Eng"}).json()["id"]
     call(w, "admin", "POST", A + "groups/members", {"id": gid, "user": w.ids["b"], "action": "add"})
-    call(w, "admin", "POST", A + "groups/members",
-         {"id": gid, "user": w.ids["b"], "action": "remove"})
+    call(
+        w,
+        "admin",
+        "POST",
+        A + "groups/members",
+        {"id": gid, "user": w.ids["b"], "action": "remove"},
+    )
     call(w, "admin", "POST", A + "groups/remove", {"id": gid})
     audit.flush(w.root)
     rows = [r for r in audit.rows(w.root, {}, 0, 200) if r["action"].startswith("group.")][::-1]
-    assert [r["action"] for r in rows] == ["group.create", "group.member.add",
-                                                 "group.member.remove", "group.delete"]
+    assert [r["action"] for r in rows] == [
+        "group.create",
+        "group.member.add",
+        "group.member.remove",
+        "group.delete",
+    ]
     assert all(r["actor"] == w.ids["admin"] and r["via"] == "web" for r in rows)
     assert rows[0]["meta"] == {"group": gid}
-    blob = json.dumps(rows) + "".join(p.read_text(encoding="utf-8", errors="replace")
-                                      for p in (w.root / "server" / "audit").rglob("*.jsonl"))
+    blob = json.dumps(rows) + "".join(
+        p.read_text(encoding="utf-8", errors="replace")
+        for p in (w.root / "server" / "audit").rglob("*.jsonl")
+    )
     assert "kft_" not in blob and w.web["admin"]["cookie"] not in blob
-    assert {"group.create", "group.delete", "group.member.add", "group.member.remove",
-            "group.map", "group.sync"} <= audit.ACTIONS
+    assert {
+        "group.create",
+        "group.delete",
+        "group.member.add",
+        "group.member.remove",
+        "group.map",
+        "group.sync",
+    } <= audit.ACTIONS
 
 
 # ---- the command line ----------------------------------------------------------------------------
+
 
 def test_cli_list_add_members_map_and_rm(team_root, st, capsys):
     ann = kit.user(st, "ann")
@@ -471,11 +547,17 @@ def test_cli_list_add_members_map_and_rm(team_root, st, capsys):
     assert run("map", "Eng")[0] == 0 and st.groups_get(gid)["source"] == "local"
     assert run("members", "Eng", "--remove", ann)[0] == 0
     assert run("rm", "Nope")[0] == 1 and run("rm", "Eng")[0] == 0 and st.groups_list() == []
-    assert {"group.create", "group.member.add", "group.member.remove", "group.map",
-            "group.delete"} <= set(actions(team_root))
+    assert {
+        "group.create",
+        "group.member.add",
+        "group.member.remove",
+        "group.map",
+        "group.delete",
+    } <= set(actions(team_root))
 
 
 def test_the_cli_command_is_registered():
     import typer.main
     from keepfold_business import cli
+
     assert "groups" in typer.main.get_command(cli.app).commands

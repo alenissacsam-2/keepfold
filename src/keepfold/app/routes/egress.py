@@ -13,9 +13,15 @@ class EgressRoutes:
     def egress_view(self) -> dict:
         from keepfold import egress
         from keepfold.app import status, targets
+
         apps = 0
         if status.vault(self.root)["ok"]:
             entry = self.entry()
-            apps = sum(1 for t in status.kept(("targets", json.dumps(entry, sort_keys=True)),
-                                              lambda: targets.describe(entry)) if t["connected"])
+            apps = sum(
+                1
+                for t in status.kept(
+                    ("targets", json.dumps(entry, sort_keys=True)), lambda: targets.describe(entry)
+                )
+                if t["connected"]
+            )
         return {"rows": egress.rows(), "apps": apps}

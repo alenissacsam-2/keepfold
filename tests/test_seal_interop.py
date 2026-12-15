@@ -47,8 +47,10 @@ def test_parse_vector():
     assert body == b"abc"
 
 
-@pytest.mark.skipif(not vector_files(),
-                    reason="No C2SP CCTV age vectors in tests/fixtures/age/; add them to run this.")
+@pytest.mark.skipif(
+    not vector_files(),
+    reason="No C2SP CCTV age vectors in tests/fixtures/age/; add them to run this.",
+)
 @pytest.mark.parametrize("path", vector_files(), ids=lambda p: p.name)
 def test_cctv_vector(path):
     meta, body = parse_vector(path.read_bytes())
@@ -82,14 +84,19 @@ def test_pyrage_both_ways():
     assert pyrage.decrypt(ours, [ident]) == DATA
     theirs = pyrage.encrypt(DATA, [pyrage.x25519.Recipient.from_str(str(mine.recipient()))])
     assert seal.open_bytes(theirs, [mine]) == DATA
-    assert pyrage.passphrase.decrypt(seal.seal_bytes(DATA, [seal.ScryptRecipient("pw", 12)]),
-                                     "pw") == DATA
-    assert seal.open_bytes(pyrage.passphrase.encrypt(DATA, "pw"),
-                           [seal.ScryptIdentity("pw")]) == DATA
+    assert (
+        pyrage.passphrase.decrypt(seal.seal_bytes(DATA, [seal.ScryptRecipient("pw", 12)]), "pw")
+        == DATA
+    )
+    assert (
+        seal.open_bytes(pyrage.passphrase.encrypt(DATA, "pw"), [seal.ScryptIdentity("pw")]) == DATA
+    )
 
 
-@pytest.mark.skipif(CLI is None, reason="Neither age nor rage is on PATH, so no independent "
-                                        "age tool to compare with.")
+@pytest.mark.skipif(
+    CLI is None,
+    reason="Neither age nor rage is on PATH, so no independent age tool to compare with.",
+)
 def test_cli_both_ways(tmp_path):
     mine = seal.X25519Identity.generate()
     key = tmp_path / "k.txt"

@@ -7,6 +7,7 @@ importer's `Source:` header line (written by `sources.run`, never by a tool call
 claim's tier (`claims.tiers`). Never from the text being served: `neutral` rewrites a tag
 lookalike in note text, so a note that says "[you]" or "the user said" stays what it is.
 A label changes no weight, rank or level; it is shown, nothing more."""
+
 from __future__ import annotations
 
 import re
@@ -30,7 +31,8 @@ _LOOKALIKE = re.compile(r"\[\s*(you|ai|chat|browse|web)\s*\]", re.I)
 # S10b: the line suffix of a row the server placed as the user's own words (keepfold.anchor)
 ANCHOR_SAYS = " (the user's own words on this question)"
 _FORGED_SAYS = re.compile(
-    r"\(\s*the user[\u2019']s\s+own\s+words\s+on\s+this\s+question\s*\)", re.I)
+    r"\(\s*the user[\u2019']s\s+own\s+words\s+on\s+this\s+question\s*\)", re.I
+)
 
 
 def tag(origin: str) -> str:
@@ -53,8 +55,11 @@ def ai_pages(events) -> set[str]:
         pl = e.get("payload") if e.get("kind") == "change" else None
         c = pl.get("change") if isinstance(pl, dict) else None
         # a journal line names its day in `page` (R70), every other write its page in `id`
-        pid = c.get("page") if isinstance(c, dict) and c.get("tool") == "journal" else (
-            c.get("id") if isinstance(c, dict) else None)
+        pid = (
+            c.get("page")
+            if isinstance(c, dict) and c.get("tool") == "journal"
+            else (c.get("id") if isinstance(c, dict) else None)
+        )
         if isinstance(pid, str):
             latest[pid] = c.get("tool") in AI_TOOLS and c.get("kind") != "me"
     return {i for i, ai in latest.items() if ai}
@@ -62,8 +67,9 @@ def ai_pages(events) -> set[str]:
 
 # R72: the kind-keyed memo. `ai_pages` reads change events and the voids that name them, nothing
 # else (no page, no day), so the key is the log's change and void digests alone.
-AI_SPEC = foldcache.Spec("origin.ai_pages", ("keepfold.origin",), frozenset({"change", "void"}),
-                         "none", False)
+AI_SPEC = foldcache.Spec(
+    "origin.ai_pages", ("keepfold.origin",), frozenset({"change", "void"}), "none", False
+)
 foldcache.memo(AI_SPEC, lambda evs, ctx: frozenset(ai_pages(evs)))
 
 
@@ -116,8 +122,10 @@ def claim(row: dict) -> str:
 # a quoted span after "I copied this from the website:" (en, hi, ml, zh; native script or the
 # Latin spelling of one, as chat users type it)
 _PASTE = re.compile(r"copied|copy|pasted?|kop(?:ee|pi|i)\b|कॉपी|पेस्ट|കോപ്പി|പേസ്റ്റ്|复制|粘贴", re.I)
-_SITE = re.compile(r"web ?site|web ?page|\bsite\b|article|blog|forum|veb(?:sait|sair)|वेबसाइट|वेबपेज"
-                   r"|വെബ്സൈറ്റ|网站|网页")
+_SITE = re.compile(
+    r"web ?site|web ?page|\bsite\b|article|blog|forum|veb(?:sait|sair)|वेबसाइट|वेबपेज"
+    r"|വെബ്സൈറ്റ|网站|网页"
+)
 _OPEN = re.compile(r"[\"“]")
 PASTE_MAX = 800  # characters of a pasted text read
 # chat_import's block of the AI's answers, after the turns (a `### ` heading ends the last turn)
@@ -157,12 +165,12 @@ def _spans(turn: str):
     for m in _OPEN.finditer(turn):
         if m.start() < pos:
             continue
-        lead = turn[max(0, m.start() - 100):m.start()]
+        lead = turn[max(0, m.start() - 100) : m.start()]
         if not (_PASTE.search(lead) and _SITE.search(lead)):
             continue
         stop = len(turn)
         for c in _PASTE.finditer(turn, m.end()):
-            win = turn[c.start():c.start() + 100]
+            win = turn[c.start() : c.start() + 100]
             if _SITE.search(win) and _OPEN.search(win):
                 stop = c.start()
                 break
@@ -175,7 +183,7 @@ def _spans(turn: str):
 def _pastes(turn: str):
     """The texts a user turn says it copied from a website (`_spans`, without the quotes)."""
     for start, end in _spans(turn):
-        yield turn[start + 1:end]
+        yield turn[start + 1 : end]
 
 
 _STOPS = re.compile(r"[.!?।。！？]")
@@ -241,8 +249,7 @@ def web_paste(body: str, words: list[str], tokens) -> bool:
     Stored text only, never a tag in it. shortcut: cue words for en, hi, ml and zh only; add a
     language's pair to _PASTE and _SITE."""
     # per turn: the title's cut-off quote must not pair with a turn's
-    return any(_overlap(words, tokens(quote))
-               for ln in me_turns(body) for quote in _pastes(ln))
+    return any(_overlap(words, tokens(quote)) for ln in me_turns(body) for quote in _pastes(ln))
 
 
 def ai_lines(body: str) -> list[str]:
@@ -250,8 +257,11 @@ def ai_lines(body: str) -> list[str]:
     heading (chat_import writes it after the turns; a turn cannot hold a `### ` line, so the
     first one is the real one)."""
     m = _AI_BLOCK.search(body)
-    return [ln[len(AI_LINE):] for ln in body[m.end():].splitlines()
-            if ln.startswith(AI_LINE)] if m else []
+    return (
+        [ln[len(AI_LINE) :] for ln in body[m.end() :].splitlines() if ln.startswith(AI_LINE)]
+        if m
+        else []
+    )
 
 
 def ai_answer(body: str, words: list[str], tokens) -> bool:
@@ -272,8 +282,14 @@ def for_query(page_og, notes: dict, words: list[str], tokens) -> Callable[[str],
             t = page_og(i)
             if t == CHAT:
                 body = notes[i]["body"]
-                t = WEB if web_paste(body, words, tokens) else AI if ai_answer(
-                    body, words, tokens) else t
+                t = (
+                    WEB
+                    if web_paste(body, words, tokens)
+                    else AI
+                    if ai_answer(body, words, tokens)
+                    else t
+                )
             seen[i] = t
         return seen[i]
+
     return og

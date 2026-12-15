@@ -18,15 +18,33 @@ from keepfold_business import egress
 from keepfold import egress as core
 
 SRC = Path(keepfold_business.__file__).parent
-NET_MODULES = {"urllib.request", "http.client", "socket", "ssl", "requests", "httpx", "aiohttp",
-               "websocket", "websockets", "ftplib", "smtplib", "urllib3"}
-NET_CALLS = {"urlopen", "HTTPConnection", "HTTPSConnection", "create_connection",
-             "build_opener", "PyJWKClient"}
+NET_MODULES = {
+    "urllib.request",
+    "http.client",
+    "socket",
+    "ssl",
+    "requests",
+    "httpx",
+    "aiohttp",
+    "websocket",
+    "websockets",
+    "ftplib",
+    "smtplib",
+    "urllib3",
+}
+NET_CALLS = {
+    "urlopen",
+    "HTTPConnection",
+    "HTTPSConnection",
+    "create_connection",
+    "build_opener",
+    "PyJWKClient",
+}
 # module: why it is flagged though it sends nothing out (so it is not in egress.REGISTRY)
 ALLOWED = {
     "root.py": "socket.gethostname() names this PC in team.yaml's default hosts; no connection",
     "server.py": "socket.getaddrinfo() asks the OS resolver whether an OIDC issuer is private "
-                 "(the one lookup zero egress allows); no connection",
+    "(the one lookup zero egress allows); no connection",
     "tls.py": "ssl builds the server's own TLS 1.3 listening context; it connects nowhere",
     # B7: not the server's egress at all. The bridge runs on a member's PC and connects only to
     # the team server URL in ~/.keepfold/team.json (MCP JSON-RPC with the member's token, TLS
@@ -49,8 +67,11 @@ def _hits(path: Path):
         if isinstance(node, ast.Import):
             yield from ((f"import {a.name}", node.lineno) for a in node.names if _net(a.name))
         elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
-            yield from ((f"from {node.module} import {a.name}", node.lineno) for a in node.names
-                        if _net(node.module) or _net(f"{node.module}.{a.name}"))
+            yield from (
+                (f"from {node.module} import {a.name}", node.lineno)
+                for a in node.names
+                if _net(node.module) or _net(f"{node.module}.{a.name}")
+            )
         elif isinstance(node, ast.Call):
             f = node.func
             name = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")
@@ -59,8 +80,9 @@ def _hits(path: Path):
 
 
 def _flagged(src: Path) -> dict[str, list]:
-    return {p.relative_to(src).as_posix(): h for p in sorted(src.rglob("*.py"))
-            if (h := list(_hits(p)))}
+    return {
+        p.relative_to(src).as_posix(): h for p in sorted(src.rglob("*.py")) if (h := list(_hits(p)))
+    }
 
 
 def test_only_registered_modules_reach_the_network():
@@ -94,12 +116,14 @@ def test_the_registry_is_oidc_client_metadata_webhooks_and_connectors_and_still_
 
 
 def test_the_scan_finds_a_new_network_module(tmp_path):
-    (tmp_path / "leak.py").write_text("import httpx\nfrom urllib.request import urlopen\n"
-                                      "urlopen('https://x.invalid')\n", encoding="utf-8")
+    (tmp_path / "leak.py").write_text(
+        "import httpx\nfrom urllib.request import urlopen\nurlopen('https://x.invalid')\n",
+        encoding="utf-8",
+    )
     (tmp_path / "fine.py").write_text("from urllib.parse import quote\n", encoding="utf-8")
-    assert _flagged(tmp_path) == {"leak.py": [("import httpx", 1),
-                                              ("from urllib.request import urlopen", 2),
-                                              ("urlopen", 3)]}
+    assert _flagged(tmp_path) == {
+        "leak.py": [("import httpx", 1), ("from urllib.request import urlopen", 2), ("urlopen", 3)]
+    }
 
 
 class _Wire:
@@ -130,8 +154,16 @@ def never(monkeypatch):
     monkeypatch.setattr(egress, "_OPENER", _Never())
 
 
-@pytest.mark.parametrize("url", ["http://idp.lan/x", "ftp://idp.lan/x", "file:///etc/passwd",
-                                 "https://user:pw@idp.lan/x", "https:///nohost"])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://idp.lan/x",
+        "ftp://idp.lan/x",
+        "file:///etc/passwd",
+        "https://user:pw@idp.lan/x",
+        "https:///nohost",
+    ],
+)
 def test_fetch_refuses_anything_but_plain_https(never, url):
     with pytest.raises(egress.EgressError):
         egress.fetch(url, zero_egress=False)
@@ -147,10 +179,18 @@ def test_zero_egress_refuses_a_public_host_before_connecting(never, monkeypatch)
     assert seen == ["https://idp.example/x"]
 
 
-@pytest.mark.parametrize("addrs, why", [
-    (["127.0.0.1"], "loopback"), (["10.0.0.5"], "not_public"), (["169.254.169.254"], "link_local"),
-    (["::1"], "loopback"), (["93.184.216.34", "192.168.1.9"], "not_public"),
-    (["0.0.0.0"], "loopback"), ([], "unresolved")])
+@pytest.mark.parametrize(
+    "addrs, why",
+    [
+        (["127.0.0.1"], "loopback"),
+        (["10.0.0.5"], "not_public"),
+        (["169.254.169.254"], "link_local"),
+        (["::1"], "loopback"),
+        (["93.184.216.34", "192.168.1.9"], "not_public"),
+        (["0.0.0.0"], "loopback"),
+        ([], "unresolved"),
+    ],
+)
 def test_public_only_refuses_any_non_public_address_before_connecting(monkeypatch, addrs, why):
     """An AI app's client metadata URL is the app's choice (SSRF): one non-public address, or none
     at all, refuses it. The opener's own single lookup does it (no second, early lookup)."""
@@ -181,10 +221,14 @@ def test_fetch_caps_the_answer_and_wants_a_json_object(monkeypatch):
 
                 def __exit__(self, *a):
                     pass
+
             return R(self.body)
 
-    for body, why in ((b"x" * (egress.MAX_BYTES + 5), "too_large"), (b"[1]", "not_json"),
-                      (b"<html>", "not_json")):
+    for body, why in (
+        (b"x" * (egress.MAX_BYTES + 5), "too_large"),
+        (b"[1]", "not_json"),
+        (b"<html>", "not_json"),
+    ):
         monkeypatch.setattr(egress, "_OPENER", Big(body))
         with pytest.raises(egress.EgressError, match=why):
             egress.fetch("https://10.0.0.5/x")
@@ -194,6 +238,7 @@ def test_fetch_caps_the_answer_and_wants_a_json_object(monkeypatch):
 
 def test_a_trickling_answer_hits_the_total_deadline(monkeypatch):
     """Each read is quick (under the socket timeout), but the whole answer is bounded."""
+
     class Trickle:
         reads = 0
 
@@ -210,6 +255,7 @@ def test_a_trickling_answer_hits_the_total_deadline(monkeypatch):
             Trickle.reads += 1
             time.sleep(0.02)
             return b" "
+
     monkeypatch.setattr(egress, "TIMEOUT", 0.2)
     monkeypatch.setattr(egress, "_OPENER", Trickle())
     with pytest.raises(egress.EgressError, match="timeout"):
@@ -226,12 +272,21 @@ def test_no_proxy_and_no_redirects():
 
 
 # ---- R75: the address is pinned, NAT64 counts as the IPv4 inside, and the guard stays on -------
-@pytest.mark.parametrize("addr, why", [
-    ("64:ff9b::a9fe:a9fe", "link_local"), ("64:ff9b::a00:1", "not_public"),
-    ("64:ff9b::7f00:1", "loopback"), ("::ffff:169.254.169.254", "link_local"),
-    ("fd00:ec2::254", "link_local"), ("2002:a9fe:a9fe::1", "link_local"),
-    ("2002:c0a8:101::1", "not_public"), ("fec0::1", "not_public"),
-    ("::a9fe:a9fe", "link_local"), ("100.100.100.200", "link_local")])
+@pytest.mark.parametrize(
+    "addr, why",
+    [
+        ("64:ff9b::a9fe:a9fe", "link_local"),
+        ("64:ff9b::a00:1", "not_public"),
+        ("64:ff9b::7f00:1", "loopback"),
+        ("::ffff:169.254.169.254", "link_local"),
+        ("fd00:ec2::254", "link_local"),
+        ("2002:a9fe:a9fe::1", "link_local"),
+        ("2002:c0a8:101::1", "not_public"),
+        ("fec0::1", "not_public"),
+        ("::a9fe:a9fe", "link_local"),
+        ("100.100.100.200", "link_local"),
+    ],
+)
 def test_public_only_sees_the_ipv4_inside_nat64_6to4_and_mapped_addresses(monkeypatch, addr, why):
     wire = _Wire(monkeypatch, [addr])
     with pytest.raises(egress.EgressError, match=why):
@@ -245,11 +300,11 @@ def test_nat64_of_a_public_address_is_still_public(monkeypatch):
         egress.fetch("https://app.example/c.json", zero_egress=False, public_only=True)
     assert wire.connected == [("64:ff9b::808:808", 443)]
 
-
     """DNS and connect, recorded; the real opener runs, nothing is sent."""
 
     def __init__(self, monkeypatch, *answers):
         import socket
+
         self.answers, self.looked_up, self.connected = list(answers), [], []
         monkeypatch.setattr(core, "resolve", self.resolve)
         monkeypatch.setattr(socket, "create_connection", self.connect)
@@ -261,6 +316,7 @@ def test_nat64_of_a_public_address_is_still_public(monkeypatch):
     def connect(self, address, timeout=None, source_address=None):
         self.connected.append(address)
         raise OSError("stop here: nothing is sent in a test")
+
 
 def test_the_client_metadata_fetch_is_pinned_against_a_rebind(monkeypatch):
     """R20: the AI app's client id is its own choice. The name answers a public address, then the
@@ -292,13 +348,16 @@ def test_a_redirect_is_an_error_not_a_second_request(monkeypatch):
 
         def getresponse(self):
             r = http.client.HTTPResponse(socket.socket())
-            r.fp = io.BytesIO(b"HTTP/1.1 302 Found\r\nLocation: https://169.254.169.254/x\r\n"
-                              b"Content-Length: 0\r\n\r\n")
+            r.fp = io.BytesIO(
+                b"HTTP/1.1 302 Found\r\nLocation: https://169.254.169.254/x\r\n"
+                b"Content-Length: 0\r\n\r\n"
+            )
             r.begin()
             return r
 
         def close(self):
             pass
+
     opener = core.opener()
     monkeypatch.setattr(http.client, "HTTPSConnection", Conn)
     monkeypatch.setattr(egress, "_OPENER", opener)
@@ -326,6 +385,7 @@ def test_with_the_guard_on_a_public_fetch_dies_at_the_socket(monkeypatch):
     def spy(addr):
         seen.append(addr[0])
         real(addr)
+
     monkeypatch.setattr(core, "_check_connect", spy)
     monkeypatch.setattr(core, "resolve", lambda h, p: ["93.184.216.34"])
     with core.guard(), pytest.raises(egress.EgressError, match="URLError"):

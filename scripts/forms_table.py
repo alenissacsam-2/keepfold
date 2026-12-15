@@ -1,6 +1,6 @@
 """Print the six-form tables of docs/benchmarks/forms.md from the committed MemLife score files.
 
-    uv run python scripts/forms_table.py
+uv run python scripts/forms_table.py
 """
 
 import json

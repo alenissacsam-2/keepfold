@@ -58,8 +58,9 @@ def test_via_carries_no_name(tmp_path):
 
 def test_explicit_link_outranks_entity(tmp_path, monkeypatch):
     monkeypatch.setattr(semantic, "ENTITY_SLOTS", "reserved")
-    ix = make(tmp_path, {"a": A, "b": B, "x": "Unrelated gizmo notes."} | FILL,
-              a={"related": ["[[x]]"]})
+    ix = make(
+        tmp_path, {"a": A, "b": B, "x": "Unrelated gizmo notes."} | FILL, a={"related": ["[[x]]"]}
+    )
     hits = by_id(rec(ix, limit=4))  # one reserved linked slot
     assert "x" in hits and hits["x"]["via"].startswith("a (")
     assert "b" not in hits
@@ -74,8 +75,14 @@ def test_df_cap_ignores_hub_key(tmp_path, monkeypatch):
 def test_withheld_page_no_effect(tmp_path):
     base = {"a": A, "b": B} | FILL
     plain = rec(make(tmp_path, base))
-    held = rec(make(tmp_path, base | {"c": "Fenwick Bay has a new library."},
-                    withhold=lambda _: {"c"}, name="w"))
+    held = rec(
+        make(
+            tmp_path,
+            base | {"c": "Fenwick Bay has a new library."},
+            withhold=lambda _: {"c"},
+            name="w",
+        )
+    )
     assert held == plain and "c" not in by_id(held)
 
 
@@ -114,8 +121,10 @@ def test_explain_has_entity(tmp_path):
 def test_compete_takes_no_reserved_slot(tmp_path, monkeypatch):
     # spare pages that match well stay: B only displaces a spare on a higher score
     spares = {f"s{i}": f"My cousin settled in spring, note {i}." for i in range(6)}
-    ix = make(tmp_path, {"a": A + " Cousin settled spring, cousin settled spring.", "b": B}
-              | spares | FILL)
+    ix = make(
+        tmp_path,
+        {"a": A + " Cousin settled spring, cousin settled spring.", "b": B} | spares | FILL,
+    )
     monkeypatch.setattr(semantic, "ENTITY_SLOTS", "reserved")
     assert "b" in by_id(rec(ix, limit=4))  # reserved: B takes the linked slot
     monkeypatch.setattr(semantic, "ENTITY_SLOTS", "compete")
@@ -145,8 +154,16 @@ def test_hub_key_seed_does_not_crowd_out_a_name_bridge(tmp_path):
     # S18 q050: the best-matching page shared only the hub name "Claude" with a dozen pages and
     # its bridges (p was 1.0, the seed's best) outscored the second hop of a lower-ranked seed
     hubs = {f"h{i}": f"Chat {i} with Claude about gadgets." for i in range(12)}
-    pages = ({"a": A, "b": B, "c": "Cousin settled spring, ask Claude.",
-              "d": "My cousin settled spring days."} | hubs | FILL)
+    pages = (
+        {
+            "a": A,
+            "b": B,
+            "c": "Cousin settled spring, ask Claude.",
+            "d": "My cousin settled spring days.",
+        }
+        | hubs
+        | FILL
+    )
     hits = by_id(rec(make(tmp_path, pages), limit=4))
     assert hits["a"]["match"] == "keyword"
     assert hits["b"]["match"] == "linked" and hits["b"]["via"] == "a (entity)"

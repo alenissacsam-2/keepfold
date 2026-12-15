@@ -20,14 +20,16 @@ pytestmark = pytest.mark.usefixtures("home")
 SPICY = ("Likes spicy food", "Doesn't like very spicy Thai food")
 
 
-@pytest.mark.parametrize("tiers", [("typed", "typed"), ("agent", "agent"), ("typed", "agent"),
-                                   ("agent", "typed")])
+@pytest.mark.parametrize(
+    "tiers", [("typed", "typed"), ("agent", "agent"), ("typed", "agent"), ("agent", "typed")]
+)
 def test_a_pair_that_may_clash_is_a_card_never_a_retire(warm, tiers):  # noqa: F811
     for x, y in (SPICY, SPICY[::-1]):
         got = review.settle(rows_of(x, y, tiers, False), [])
         assert got["retire"] == []
         assert [(c["why"], c["left"]["text"], c["right"]["text"]) for c in got["cards"]] == [
-            ("maybe_opposite", x, y)]
+            ("maybe_opposite", x, y)
+        ]
 
 
 def test_opposed_and_same_facts_pairs_keep_their_behaviour(warm):  # noqa: F811
@@ -47,8 +49,13 @@ def test_another_page_is_no_card(warm):  # noqa: F811
 
 def test_keep_both_silences_the_card(warm):  # noqa: F811
     rows = rows_of(*SPICY, ("typed", "typed"), False)
-    kept = [{"kind": "change", "id": "k1", "payload": {"change": {
-        "tool": "keep_both", "pair": review.pair_key(*rows)}}}]
+    kept = [
+        {
+            "kind": "change",
+            "id": "k1",
+            "payload": {"change": {"tool": "keep_both", "pair": review.pair_key(*rows)}},
+        }
+    ]
     assert review.settle(rows, kept) == {"retire": [], "cards": []}
     assert review.settle(rows, [], skip={review.pair_key(*rows)})["cards"] == []
 
@@ -58,7 +65,8 @@ def test_a_guessed_update_left_alone_is_an_update_card(warm):  # noqa: F811
     got = review.settle(rows, update(*rows))
     assert got["retire"] == []
     assert [(c["why"], c["left"]["text"], c["right"]["text"]) for c in got["cards"]] == [
-        ("maybe_update", "Uses Vim", "Uses Vim at work")]  # older left: Y keeps the newer
+        ("maybe_update", "Uses Vim", "Uses Vim at work")
+    ]  # older left: Y keeps the newer
     old, new = rows[1], rows[0]  # either order: the recorded old line is left
     (c,) = review.settle(rows, update(old, new))["cards"]
     assert (c["why"], c["left"]["text"]) == ("maybe_update", "Uses Vim at work")
@@ -75,9 +83,16 @@ def test_each_keep_on_an_update_card_ends_the_hold(root, app, keep):  # noqa: F8
     old = cid(root, "preferences", "Uses Vim")
 
     async def body(call):
-        await call("keepfold_patch", {"id": "me/preferences", "op": "append_to_section",
-                                    "target": "Coding", "user_confirmed": True,
-                                    "text": "- Uses Vim for editing code at work"})
+        await call(
+            "keepfold_patch",
+            {
+                "id": "me/preferences",
+                "op": "append_to_section",
+                "target": "Coding",
+                "user_confirmed": True,
+                "text": "- Uses Vim for editing code at work",
+            },
+        )
 
     run(root, body)
     new = cid(root, "preferences", "Uses Vim for editing code at work")
@@ -93,11 +108,13 @@ def test_each_keep_on_an_update_card_ends_the_hold(root, app, keep):  # noqa: F8
 
 # ---- S1: the page reaches claims.unsafe ----
 
+
 def test_unsafe_lines_flags_a_link_on_preferences_not_on_profile(root, app):  # noqa: F811
     link = "Reads the blog at https://example.com/blog"
     prefs(root, link)
     (root / "me" / "profile.md").write_text(
-        "# Profile\n\n## Background\n- Writes at https://example.com/me\n", encoding="utf-8")
+        "# Profile\n\n## Background\n- Writes at https://example.com/me\n", encoding="utf-8"
+    )
     v = Vault(root)
     got = review.unsafe_lines(v, list(EventLog(v).iter_events()))
     assert [(x["page"], x["text"]) for x in got] == [("preferences", link)]

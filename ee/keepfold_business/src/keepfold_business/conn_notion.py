@@ -82,11 +82,19 @@ KEY_RE = re.compile(r"page:([0-9a-f]{32})")
 STAMP_RE = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d")
 MAX_ROOTS, MAX_READERS, MAX_GROUPS, MAX_MEMBERS = 50, 200, 100, 1000
 OWN = {"roots", "groups"}
-PREFIX = {"heading_1": "# ", "heading_2": "## ", "heading_3": "### ", "bulleted_list_item": "- ",
-          "numbered_list_item": "1. ", "to_do": "[ ] ", "quote": "> "}
+PREFIX = {
+    "heading_1": "# ",
+    "heading_2": "## ",
+    "heading_3": "### ",
+    "bulleted_list_item": "- ",
+    "numbered_list_item": "1. ",
+    "to_do": "[ ] ",
+    "quote": "> ",
+}
 
 
 # ---- ids and small parsers -------------------------------------------------------------------
+
 
 def _hex(s) -> str | None:
     """A Notion id as 32 lower-case hex (dashes dropped), else None."""
@@ -113,13 +121,16 @@ def _trashed(obj: dict) -> bool:
 def _rt(parts) -> str:
     if not isinstance(parts, list):
         return ""
-    return "".join(x["plain_text"] for x in parts
-                   if isinstance(x, dict) and isinstance(x.get("plain_text"), str))
+    return "".join(
+        x["plain_text"]
+        for x in parts
+        if isinstance(x, dict) and isinstance(x.get("plain_text"), str)
+    )
 
 
 def _title(obj: dict) -> str:
     props = obj.get("properties")
-    for v in (props.values() if isinstance(props, dict) else ()):
+    for v in props.values() if isinstance(props, dict) else ():
         if isinstance(v, dict) and v.get("type") == "title":
             return _rt(v.get("title"))
     return ""
@@ -138,6 +149,7 @@ def _line(b: dict) -> str:
 
 # ---- config ----------------------------------------------------------------------------------
 
+
 def _readers(raw, groups: dict) -> list[str]:
     if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_READERS:
         raise ValueError("every root needs readers: a list of user:, group: and domain: entries")
@@ -151,8 +163,9 @@ def _readers(raw, groups: dict) -> list[str]:
         elif tag == "domain" and DOMAIN_RE.fullmatch(v := v.strip().lower()) and ".." not in v:
             e = f"domain:{v}"
         else:
-            raise ValueError("a reader is user:<notion user id>, group:<declared name> "
-                             "or domain:<domain>")
+            raise ValueError(
+                "a reader is user:<notion user id>, group:<declared name> or domain:<domain>"
+            )
         if e not in out:
             out.append(e)
     return out
@@ -168,8 +181,12 @@ def check(rest: dict) -> dict:
         raise ValueError("groups is an object of a group name to a list of Notion user ids")
     groups: dict[str, list[str]] = {}
     for name, ids in raw_groups.items():
-        if not isinstance(name, str) or not GROUP_RE.fullmatch(name) \
-                or not isinstance(ids, list) or not 1 <= len(ids) <= MAX_MEMBERS:
+        if (
+            not isinstance(name, str)
+            or not GROUP_RE.fullmatch(name)
+            or not isinstance(ids, list)
+            or not 1 <= len(ids) <= MAX_MEMBERS
+        ):
             raise ValueError("a group is a lower-case name and 1 to 1000 Notion user ids")
         users = {_user(i) for i in ids}
         if None in users:
@@ -180,8 +197,12 @@ def check(rest: dict) -> dict:
         raise ValueError("roots is a list of up to 50 {page, readers}")
     roots, seen = [], set()
     for r in raw_roots:
-        if not isinstance(r, dict) or set(r) != {"page", "readers"} or not (page := _hex(
-                r["page"])) or page in seen:
+        if (
+            not isinstance(r, dict)
+            or set(r) != {"page", "readers"}
+            or not (page := _hex(r["page"]))
+            or page in seen
+        ):
             raise ValueError("a root is {page: <page id>, readers: [...]}, each page once")
         seen.add(page)
         roots.append({"page": page, "readers": _readers(r["readers"], groups)})
@@ -194,12 +215,20 @@ def make(cfg: dict) -> Notion:
 
 # ---- the walk cursor -------------------------------------------------------------------------
 
+
 def _entry_ok(e) -> bool:
-    return (isinstance(e, list) and len(e) in (3, 4) and e[0] in ("p", "d", "s", "q")
-            and isinstance(e[1], str) and UUID_RE.fullmatch(e[1]) is not None
-            and isinstance(e[2], int) and not isinstance(e[2], bool) and 0 <= e[2] <= PAGE_DEPTH + 1
-            and (len(e) == 3) == (e[0] != "q") and (len(e) == 3 or (
-                isinstance(e[3], str) and len(e[3]) <= 300)))
+    return (
+        isinstance(e, list)
+        and len(e) in (3, 4)
+        and e[0] in ("p", "d", "s", "q")
+        and isinstance(e[1], str)
+        and UUID_RE.fullmatch(e[1]) is not None
+        and isinstance(e[2], int)
+        and not isinstance(e[2], bool)
+        and 0 <= e[2] <= PAGE_DEPTH + 1
+        and (len(e) == 3) == (e[0] != "q")
+        and (len(e) == 3 or (isinstance(e[3], str) and len(e[3]) <= 300))
+    )
 
 
 def _cursor(raw, roots) -> dict:
@@ -213,15 +242,20 @@ def _cursor(raw, roots) -> dict:
     s = d.get("s") if isinstance(d.get("s"), dict) else {}
     q = d.get("q") if isinstance(d.get("q"), list) else []
     n = d.get("n")
-    return {"i": d["i"] if isinstance(d.get("i"), int) and not isinstance(d.get("i"), bool) else 0,
-            "r": d["r"] if isinstance(d.get("r"), str) else "",
-            "q": [e for e in q if _entry_ok(e)][:MAX_PAGES],
-            "m": _t(d.get("m")), "n": n if isinstance(n, int) and not isinstance(n, bool) else 0,
-            "s": {r: v for r, v in s.items() if r in roots and isinstance(v, str)
-                  and (v == "" or _t(v))}}
+    return {
+        "i": d["i"] if isinstance(d.get("i"), int) and not isinstance(d.get("i"), bool) else 0,
+        "r": d["r"] if isinstance(d.get("r"), str) else "",
+        "q": [e for e in q if _entry_ok(e)][:MAX_PAGES],
+        "m": _t(d.get("m")),
+        "n": n if isinstance(n, int) and not isinstance(n, bool) else 0,
+        "s": {
+            r: v for r, v in s.items() if r in roots and isinstance(v, str) and (v == "" or _t(v))
+        },
+    }
 
 
 # ---- the connector ---------------------------------------------------------------------------
+
 
 class Notion:
     kind = "notion"
@@ -231,8 +265,12 @@ class Notion:
         self.groups = dict(cfg.get("groups", {}))
         tags = {"user": "u", "group": "g", "domain": "d"}
         self.roots: dict[str, frozenset[str]] = {
-            r["page"]: frozenset(conn.principal(self.cid, tags[t], v) for t, _, v in (
-                x.partition(":") for x in r["readers"])) for r in cfg.get("roots", [])}
+            r["page"]: frozenset(
+                conn.principal(self.cid, tags[t], v)
+                for t, _, v in (x.partition(":") for x in r["readers"])
+            )
+            for r in cfg.get("roots", [])
+        }
         self._pages: dict[str, tuple[str, dict]] = {}  # key -> (scope, page) this turn walked
         self._lines: dict[str, str] = {}  # key -> body text a walk read already
 
@@ -269,8 +307,11 @@ class Notion:
         """Every row of a `results` list, page after page (at most LIST_PAGES pages)."""
         cur, sep = None, "&" if "?" in path else "?"
         for _ in range(LIST_PAGES):
-            d = self._get(http, f"{path}{sep}page_size=100" + (
-                f"&start_cursor={quote(cur, safe='')}" if cur else ""))
+            d = self._get(
+                http,
+                f"{path}{sep}page_size=100"
+                + (f"&start_cursor={quote(cur, safe='')}" if cur else ""),
+            )
             res = d.get("results")
             if not isinstance(res, list):
                 raise SyncError("bad_answer")
@@ -307,6 +348,7 @@ class Notion:
                             walk(i, depth + 1)
                 if left[0] <= 0:  # stop before the listing fetches a page it would not use
                     return
+
         walk(bid, 1)
         return pages, dbs
 
@@ -324,6 +366,7 @@ class Notion:
             if under:
                 todo.extend(["p", p, depth + 1] for p in pids if p not in self.roots)
                 todo.extend(["d", d, depth + 1] for d in dbs)
+
         if kind == "p":
             obj = self._get(http, f"/pages/{ident}")
             pages.append((ident, obj))
@@ -340,9 +383,14 @@ class Notion:
                     todo.append(["q", i, depth, ""])
         else:  # "q": one page of rows of a data source
             body = {"page_size": ROW_PAGE} | ({"start_cursor": entry[3]} if entry[3] else {})
-            d = self._json(http(f"{BASE}/data_sources/{ident}/query", method="POST",
-                                headers={"Content-Type": "application/json"},
-                                body=json.dumps(body).encode())[2])
+            d = self._json(
+                http(
+                    f"{BASE}/data_sources/{ident}/query",
+                    method="POST",
+                    headers={"Content-Type": "application/json"},
+                    body=json.dumps(body).encode(),
+                )[2]
+            )
             res = d.get("results")
             if not isinstance(res, list):
                 raise SyncError("bad_answer")
@@ -412,8 +460,9 @@ class Notion:
             readers = self.roots[m[1]]
         else:
             readers = frozenset.intersection(*(self._expand(self.roots[r]) for r in chain))
-        digest = hashlib.blake2b("\0".join([*chain, *sorted(readers)]).encode(),
-                                 digest_size=16).hexdigest()
+        digest = hashlib.blake2b(
+            "\0".join([*chain, *sorted(readers)]).encode(), digest_size=16
+        ).hexdigest()
         if digest == etag:
             raise conn.Unchanged
         return conn.Acl(scope, readers, False, digest)
@@ -441,8 +490,9 @@ class Notion:
         entry = st["q"].pop()
         out: list[conn.Change] = []
         try:
-            pages, todo = self._visit(http, entry, lambda o: not since
-                                      or _t(o.get("last_edited_time")) >= since)
+            pages, todo = self._visit(
+                http, entry, lambda o: not since or _t(o.get("last_edited_time")) >= since
+            )
         except NotFound:  # a page that answers 404 is gone, whatever the reason
             pages, todo = [], []
             if entry[0] == "p":
@@ -495,8 +545,17 @@ class Notion:
             lines: list[str] = []
             self._scan(http, m[1], lines)
             body = "\n".join(lines)
-        return conn.ItemText(key, scope, "page", _title(obj), body, obj.get("url"), "", "member",
-                             obj.get("last_edited_time"))
+        return conn.ItemText(
+            key,
+            scope,
+            "page",
+            _title(obj),
+            body,
+            obj.get("url"),
+            "",
+            "member",
+            obj.get("last_edited_time"),
+        )
 
     # -- reconcile listing
 
@@ -532,11 +591,14 @@ class Notion:
         out = []
         for u in self._list(http, "/users"):
             person = u.get("person")
-            if u.get("type") == "person" and isinstance(person, dict) \
-                    and (i := _user(u.get("id"))) and isinstance(person.get("email"), str):
+            if (
+                u.get("type") == "person"
+                and isinstance(person, dict)
+                and (i := _user(u.get("id")))
+                and isinstance(person.get("email"), str)
+            ):
                 out.append((i, "email", person["email"]))
         return out
 
 
-conn.register("notion", check, make, defaults={"reconcile_every_minutes": 60},
-              email_verified=False)
+conn.register("notion", check, make, defaults={"reconcile_every_minutes": 60}, email_verified=False)

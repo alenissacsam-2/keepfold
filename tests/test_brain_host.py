@@ -41,7 +41,7 @@ def procs():
     for js in (proto.home() / "brains").glob("*.json"):  # the real brains: a venv's python.exe
         try:  # on Windows is a launcher, and killing it leaves its child running
             hard_kill(json.loads(js.read_text(encoding="utf-8"))["pid"])
-        except (OSError, ValueError, KeyError):
+        except OSError, ValueError, KeyError:
             pass
     for p in made:
         if p.poll() is None:
@@ -58,9 +58,12 @@ def hard_kill(pid: int) -> None:
 
 
 def start(procs, vault) -> subprocess.Popen:
-    p = subprocess.Popen([sys.executable, "-m", "keepfold", "brain", "--vault", str(vault)],
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL)
+    p = subprocess.Popen(
+        [sys.executable, "-m", "keepfold", "brain", "--vault", str(vault)],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
     procs.append(p)
     return p
 
@@ -95,6 +98,7 @@ def lock_free(vault, wait_s: float = 10.0) -> bool:
 
 
 # -- the election ---------------------------------------------------------------------------
+
 
 def test_single_brain_election(procs, vault):
     ps = [start(procs, vault) for _ in range(10)]  # ten at once
@@ -153,6 +157,7 @@ def test_ping_and_a_stale_json_is_ignored(procs, vault):
 
 # -- the handshake and the limits (a Host in a thread) --------------------------------------
 
+
 def host(ops, **kw):
     key = os.urandom(32)
     h = brain_host.Host(key, ops, **kw)
@@ -182,7 +187,7 @@ def shut(pair) -> None:
 def closed(s) -> bool:
     try:
         return s.recv(4096) == b""
-    except (ConnectionResetError, ConnectionAbortedError):
+    except ConnectionResetError, ConnectionAbortedError:
         return True
 
 
@@ -192,13 +197,15 @@ def test_hmac_refuses_bad_mac():
     async def op(conn, req):
         ran.append(req)
         await conn.send({"ok": True})
+
     h, key = host({"count": op})
     try:
         s, hello = raw(h)
         with s:
             n_c = "a" * 64
-            s.sendall(proto.line({"v": 2, "n": n_c, "mac": proto.mac(b"x" * 32, "c", hello["n"],
-                                                                      n_c)}))
+            s.sendall(
+                proto.line({"v": 2, "n": n_c, "mac": proto.mac(b"x" * 32, "c", hello["n"], n_c)})
+            )
             assert json.loads(s.makefile("rb").readline()) == {"ok": False, "why": "auth"}
             assert closed(s)
             try:  # the op sent on anyway must never run (Windows may reset the dead socket)
@@ -224,6 +231,7 @@ def test_preauth_and_conn_limits():
     async def hold(conn, req):
         await conn.send({"ok": True})
         await conn.buf.receive(1)  # keeps its slot until the client lets go
+
     h, key = host({"hold": hold}, pre_max=2, conn_max=3, op_s=30)
     held = []
     try:
@@ -238,7 +246,7 @@ def test_preauth_and_conn_limits():
                 try:
                     s, f = login(h, key)
                     break
-                except (OSError, ValueError, AssertionError):
+                except OSError, ValueError, AssertionError:
                     time.sleep(0.05)
             else:
                 pytest.fail("a slot never freed")
@@ -253,7 +261,7 @@ def test_preauth_and_conn_limits():
             try:
                 shut(login(h, key))
                 break
-            except (OSError, ValueError, AssertionError):
+            except OSError, ValueError, AssertionError:
                 time.sleep(0.05)
         else:
             pytest.fail("a closed connection's slot was never freed")
@@ -292,6 +300,7 @@ def test_a_new_brain_leaves_at_once_when_a_brain_runs(vault):
 def test_idle_exit(vault):
     async def echo(conn, req):
         await conn.send({"ok": True, "echo": req.get("x")})
+
     brain_host.register_op("echo", echo)  # what G adds the mcp op with
     try:
         t, code = run_thread(vault, idle_s=1.0)
@@ -309,6 +318,7 @@ def test_idle_exit(vault):
 
 
 # -- yield: the app takes the vault over ----------------------------------------------------
+
 
 def test_yield_hands_over_to_app(procs, vault):
     daemon = start(procs, vault)
@@ -339,14 +349,22 @@ def test_yield_hands_over_to_app(procs, vault):
 
 # -- the prime hook through the daemon, no app ----------------------------------------------
 
+
 def test_hook_prime_via_daemon(procs, root, monkeypatch):
     assert not brain.brain_file().exists() and not (brain_host.proto.home() / "app.json").exists()
     start(procs, root)
     assert pids.alive(ping(root)["pid"])
     monkeypatch.setenv("KEEPFOLD_VAULT", str(root))
     monkeypatch.setattr(brain_client, "SLACK_S", 30.0)
-    out = brain_client.prime(json.dumps({"session_id": SID, "hook_event_name": "UserPromptSubmit",
-                                         "prompt": "How does a car motor work?"}))
+    out = brain_client.prime(
+        json.dumps(
+            {
+                "session_id": SID,
+                "hook_event_name": "UserPromptSubmit",
+                "prompt": "How does a car motor work?",
+            }
+        )
+    )
     assert isinstance(out, str) and prime_hook.HEAD in out  # served by the daemon, not cold
     other = root.parent / "elsewhere"
     other.mkdir()
@@ -355,6 +373,7 @@ def test_hook_prime_via_daemon(procs, root, monkeypatch):
 
 
 # -- spawn, and its Windows flags -----------------------------------------------------------
+
 
 def test_spawn_to_ping_under_5s(procs, vault):
     start_t = time.monotonic()
@@ -396,13 +415,15 @@ def test_spawn_new_session_posix(vault, monkeypatch):
 
 # -- identity -------------------------------------------------------------------------------
 
+
 @pytest.mark.skipif(not WINDOWS, reason="case-insensitive paths and junctions")
 def test_vault_key_same_for_case_and_junction(tmp_path):
     real = tmp_path / "RealVault"
     real.mkdir()
     link = tmp_path / "link"
-    subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(real)], check=True,
-                   capture_output=True)
+    subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(link), str(real)], check=True, capture_output=True
+    )
     other = tmp_path / "other"
     other.mkdir()
     key = brain_host.vault_key(real)
@@ -414,6 +435,7 @@ def test_vault_key_same_for_case_and_junction(tmp_path):
 
 def test_the_app_hosts_its_vault_brain(root, monkeypatch):
     from keepfold.app import server
+
     monkeypatch.setattr(server, "PORT", 0)  # never the real app's port
     (root / ".keepfold").mkdir(exist_ok=True)  # a vault the app knows (server.entry)
     srv, app, _ = server.start(root, echo=lambda *_: None)
@@ -433,8 +455,21 @@ def test_vault_key_without_inodes_uses_the_real_path(tmp_path, monkeypatch):
 
     def zero(p, *args, **kw):
         st = real(p, *args, **kw)
-        return os.stat_result((st.st_mode, 0, st.st_dev, st.st_nlink, st.st_uid, st.st_gid,
-                               st.st_size, st.st_atime, st.st_mtime, st.st_ctime))
+        return os.stat_result(
+            (
+                st.st_mode,
+                0,
+                st.st_dev,
+                st.st_nlink,
+                st.st_uid,
+                st.st_gid,
+                st.st_size,
+                st.st_atime,
+                st.st_mtime,
+                st.st_ctime,
+            )
+        )
+
     monkeypatch.setattr(os, "stat", zero)  # FAT and some network drives report inode 0
     assert brain_host.vault_key(a) != brain_host.vault_key(b)
     assert brain_host.vault_key(a) == brain_host.vault_key(a)
@@ -444,6 +479,7 @@ def test_cli_brain_command(vault, monkeypatch):
     from typer.testing import CliRunner
 
     from keepfold import cli
+
     seen = []
     monkeypatch.setattr(brain_host, "run", lambda v, **kw: seen.append(v) or 0)
     r = CliRunner().invoke(cli.app, ["brain", "--vault", str(vault)])
@@ -467,6 +503,7 @@ def test_the_brain_writes_fold_checkpoints_and_flushes_them_at_shutdown(vault, m
 
     def boom():
         raise RuntimeError("disk")
+
     monkeypatch.setattr(foldcache, "flush", boom)
     t, code = run_thread(vault, idle_s=0.5)
     assert ping(vault, 15)

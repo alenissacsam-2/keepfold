@@ -14,14 +14,28 @@ from keepfold.vault import Vault, VaultError
 
 def test_a_track_is_added_finished_and_leaves_the_plans(root):
     async def body(call):
-        out = await call("keepfold_add", {"kind": "track", "title": "Placement phase 2 sprint",
-                                        "fields": {"deadline": "2027-01-01",
-                                                   "summary": "30 days before phase 2"}})
+        out = await call(
+            "keepfold_add",
+            {
+                "kind": "track",
+                "title": "Placement phase 2 sprint",
+                "fields": {"deadline": "2027-01-01", "summary": "30 days before phase 2"},
+            },
+        )
         assert out["id"] == "placement-phase-2-sprint"
-        await call("keepfold_patch", {"id": "placement-phase-2-sprint", "op": "append_to_section",
-                                      "target": "Steps", "text": "- [ ] [[lc-1]] Two Sum again"})
-        await call("keepfold_patch", {"id": "sprint-test", "op": "set_field",
-                                      "target": "status", "text": "done"})
+        await call(
+            "keepfold_patch",
+            {
+                "id": "placement-phase-2-sprint",
+                "op": "append_to_section",
+                "target": "Steps",
+                "text": "- [ ] [[lc-1]] Two Sum again",
+            },
+        )
+        await call(
+            "keepfold_patch",
+            {"id": "sprint-test", "op": "set_field", "target": "status", "text": "done"},
+        )
 
     run(root, body)
     v = Vault(root)
@@ -45,10 +59,19 @@ def test_a_track_status_and_deadline_are_checked(root):
     assert v.read("track", "sprint-test").fields["deadline"] == "2027-01-01"
 
 
-@pytest.mark.parametrize(("kind", "title"), [("interview", "InMobi interview"),
-                                             ("oa", "InMobi OA"), (None, "InMobi")])
+@pytest.mark.parametrize(
+    ("kind", "title"), [("interview", "InMobi interview"), ("oa", "InMobi OA"), (None, "InMobi")]
+)
 def test_a_logged_assessment_page_has_a_plain_title(root, kind, title):
     v = Vault(root)
-    log_assessment(EventLog(v), session="cli", source="external", assessment="inmobi-x",
-                   outcome="taken", company="InMobi", kind=kind, date="2026-11-30")
+    log_assessment(
+        EventLog(v),
+        session="cli",
+        source="external",
+        assessment="inmobi-x",
+        outcome="taken",
+        company="InMobi",
+        kind=kind,
+        date="2026-11-30",
+    )
     assert v.read("assessment", "inmobi-x").body.startswith(f"# {title}\n")

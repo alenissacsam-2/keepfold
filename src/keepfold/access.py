@@ -23,22 +23,39 @@ from keepfold.vault import Note, is_private
 class Audience(StrEnum):
     """SKIP: never stored or shown. LOCAL: local models (and the owner at a private terminal)
     only. CLOUD: anyone the owner lets read Keepfold. Values match `browse.privacy.audience`."""
+
     SKIP = "skip"
     LOCAL = "local"
     CLOUD = "cloud"
 
 
 KINDS = ("note", "chat", "browse", "study")
-VIEWERS = ("mcp", "dashboard", "page_public", "today_md", "start_card", "terminal",
-           "chat_local", "cloud_model", "app_home")
+VIEWERS = (
+    "mcp",
+    "dashboard",
+    "page_public",
+    "today_md",
+    "start_card",
+    "terminal",
+    "chat_local",
+    "cloud_model",
+    "app_home",
+)
 # Chat's switch (ask.SOURCES) for each kind's CLOUD records; studying sits under "notes"
 KIND_SWITCH = {"note": "notes", "chat": "chats", "browse": "browsing", "study": "notes"}
 _CLOUD_ONLY = ("mcp", "dashboard", "page_public", "today_md", "start_card")
 
 
-def may_see(viewer: str, audience: Audience | str, kind: str,
-            switches: Mapping[str, bool] | None = None, *, private_flag: bool = False,
-            tty: bool = False, cloud_opt_in: bool = False) -> bool:
+def may_see(
+    viewer: str,
+    audience: Audience | str,
+    kind: str,
+    switches: Mapping[str, bool] | None = None,
+    *,
+    private_flag: bool = False,
+    tty: bool = False,
+    cloud_opt_in: bool = False,
+) -> bool:
     """May `viewer` see a `kind` record of `audience`? SKIP: nobody. The other cells:
 
     - mcp, dashboard, page_public, today_md, start_card: CLOUD only.
@@ -69,6 +86,7 @@ def may_see(viewer: str, audience: Audience | str, kind: str,
         key = "private" if audience is Audience.LOCAL else KIND_SWITCH[kind]
         return bool(switches.get(key))
     from keepfold import taint  # local model only counts cloud as skip (the one config read)
+
     return audience is Audience.CLOUD and cloud_opt_in and not taint.local_model_only()
 
 
@@ -79,8 +97,9 @@ def audience_of_note(note: Note, hidden: Iterable[str] | None = None) -> Audienc
     return Audience.LOCAL if is_private(note) or note.id in (hidden or ()) else Audience.CLOUD
 
 
-def audience_of_browse(category: str | None, settings: privacy.Settings, *,
-                       host: str = "", private: bool = False) -> Audience:
+def audience_of_browse(
+    category: str | None, settings: privacy.Settings, *, host: str = "", private: bool = False
+) -> Audience:
     """A browse item or site: its category's audience (`browse.privacy.audience`), with a
     `private_domains` host or an item already marked private (`Kept.private` or `Kept.local`)
     LOCAL. A skipped category stays SKIP whatever the host."""
@@ -90,13 +109,13 @@ def audience_of_browse(category: str | None, settings: privacy.Settings, *,
     return a
 
 
-def audience_of_study(subjects: Iterable[str], hidden: Iterable[str], *,
-                      note_private: bool = False) -> Audience:
+def audience_of_study(
+    subjects: Iterable[str], hidden: Iterable[str], *, note_private: bool = False
+) -> Audience:
     """A study item (concept, mistake, assessment): LOCAL when any of its subject ids is in
     `hidden` (`planner.hidden`) or its own note is private (`note_private`), else CLOUD."""
     hidden = set(hidden)
-    return Audience.LOCAL if note_private or any(s in hidden for s in subjects) \
-        else Audience.CLOUD
+    return Audience.LOCAL if note_private or any(s in hidden for s in subjects) else Audience.CLOUD
 
 
 # ---- per-agent profiles (plan v9 item 8) ----------------------------------------------------
@@ -105,8 +124,17 @@ def audience_of_study(subjects: Iterable[str], hidden: Iterable[str], *,
 # `## ` sections each sit under one (the keepfold_context scopes: a preferences section is named
 # after its scope). Journal and people pages are personal; project pages are projects;
 # assessments are learning and job applications career (R12).
-SCOPES = ("all", "core", "coding", "communication", "learning", "projects", "environment",
-          "career", "personal")
+SCOPES = (
+    "all",
+    "core",
+    "coding",
+    "communication",
+    "learning",
+    "projects",
+    "environment",
+    "career",
+    "personal",
+)
 SECTIONED = ("preferences", "personality")
 # me/ pages outside SECTIONED: their scope (the teaching contract is for tutors, not coding
 # agents; setup, the hardware and software, is for them); a page not listed is "personal"
@@ -114,8 +142,13 @@ PAGE_SCOPE = {"core": "core", "teaching-contract": "learning", "setup": "environ
 PERSONALITY_SCOPE = {"communication": "communication", "how i think": "learning"}
 # preferences sections not named after a scope: the scope they sit under
 PREFERENCE_SCOPE = {"workflow": "coding"}
-KIND_SCOPE = {"journal": "personal", "person": "personal", "project": "projects",
-              "assessment": "learning", "application": "career"}
+KIND_SCOPE = {
+    "journal": "personal",
+    "person": "personal",
+    "project": "projects",
+    "assessment": "learning",
+    "application": "career",
+}
 
 
 def _all(scopes) -> bool:

@@ -32,8 +32,9 @@ def app_path() -> Path | None:
 def translocated() -> bool:
     """The Mac app runs from a temporary path: Gatekeeper's App Translocation, or the DMG."""
     p = app_path()
-    return p is not None and ("/AppTranslocation/" in p.as_posix()
-                              or p.as_posix().startswith("/Volumes/"))
+    return p is not None and (
+        "/AppTranslocation/" in p.as_posix() or p.as_posix().startswith("/Volumes/")
+    )
 
 
 def cli_path() -> Path | None:
@@ -79,23 +80,40 @@ def start_app() -> None:  # tests replace this: never a real app start in a test
         args = [str(LINUX_APP)]
     else:
         args = [sys.executable, "-m", "keepfold.app.launch"]
-    subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, start_new_session=True, creationflags=NO_WINDOW)
+    subprocess.Popen(
+        args,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+        creationflags=NO_WINDOW,
+    )
 
 
 def _ditto(src: Path, dest: Path) -> tuple[bool, str]:  # tests replace this
     from keepfold.app import targets
+
     return targets._run(["ditto", str(src), str(dest)])
 
 
 def _open_after(dest: Path, pid: int) -> None:  # tests replace this
     """Open `dest` once process `pid` (this app) has ended; while it runs, its local server
     would answer the new copy's start and only show this window."""
-    subprocess.Popen(["/bin/sh", "-c", 'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; '
-                      'exec open "$2"', "sh", str(pid), str(dest)],
-                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, start_new_session=True,
-                     creationflags=NO_WINDOW)
+    subprocess.Popen(
+        [
+            "/bin/sh",
+            "-c",
+            'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; exec open "$2"',
+            "sh",
+            str(pid),
+            str(dest),
+        ],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+        creationflags=NO_WINDOW,
+    )
 
 
 def move_to_applications() -> Path:
@@ -110,8 +128,10 @@ def move_to_applications() -> Path:
         folder.mkdir(exist_ok=True)
     dest = folder / src.name
     if dest.exists():  # never copied over: ditto would merge two versions' files
-        raise ValueError(f"Keepfold is already in {folder}. Quit this copy and open that one, "
-                         "or drag this one over it in Finder.")
+        raise ValueError(
+            f"Keepfold is already in {folder}. Quit this copy and open that one, "
+            "or drag this one over it in Finder."
+        )
     ok, out = _ditto(src, dest)
     if not ok:
         raise ValueError(f"Could not copy Keepfold to {folder}: {out}")

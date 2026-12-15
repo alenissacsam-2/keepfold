@@ -30,9 +30,16 @@ def _encrypt():
     taint.write_config({"backup": {"recovery": "age1x"}})
 
 
-@pytest.mark.parametrize("enc,days,want", [
-    (True, None, True), (True, 7.1, True), (True, 3, False), (False, None, False),
-    (False, 30, False)])
+@pytest.mark.parametrize(
+    "enc,days,want",
+    [
+        (True, None, True),
+        (True, 7.1, True),
+        (True, 3, False),
+        (False, None, False),
+        (False, 30, False),
+    ],
+)
 def test_due(root, enc, days, want):
     if enc:
         _encrypt()
@@ -71,6 +78,7 @@ def test_server_check_skips_busy_and_disk_full(root, monkeypatch, code):
 
     def boom(*a, **k):
         raise VaultError(code, "no")
+
     monkeypatch.setattr(backup, "backup", boom)
     assert SystemRoutes.auto_backup(app) is True  # started; the job logged and skipped
     assert len(logged) == 1 and "skipped" in logged[0]
@@ -93,6 +101,7 @@ def test_doctor_rows(root, monkeypatch):
 
 def test_doctor_free_space_row(root, monkeypatch):
     import shutil
+
     free = lambda n: SimpleNamespace(total=n, used=0, free=n)  # noqa: E731
     monkeypatch.setattr(shutil, "disk_usage", lambda p: free(5e8))
     r = {r[1]: r for r in doctor.check_backups(root)}["Free space"]
@@ -115,6 +124,7 @@ def test_auto_rotation_keeps_newest_four(root):
     assert backup.KEEP["auto"] == 4
     from keepfold import vault_format
     from keepfold.vault import Vault
+
     vault_format.write_stamp(Vault(root))  # the zips' folder is named by the vault id
     for i in range(5):
         _zip(root, f"keepfold-2026010{i + 1}-000000-auto.zip", days=20 - i)

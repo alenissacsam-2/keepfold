@@ -73,29 +73,37 @@ SAVES = "Recent saves"  # the tray item opening Tonight's Saves board (memory re
 MOD_ALT, MOD_CONTROL, MOD_WIN, MOD_NOREPEAT = 0x1, 0x2, 0x8, 0x4000
 VK_SPACE, VK_K = 0x20, 0x4B
 WM_QUIT, WM_HOTKEY, WM_APP = 0x12, 0x312, 0x8000  # WM_APP: app.hotkey changed, register again
-HOTKEYS = {"ctrl+alt+space": (MOD_CONTROL | MOD_ALT, VK_SPACE, "Ctrl+Alt+Space"),
-           "win+alt+space": (MOD_WIN | MOD_ALT, VK_SPACE, "Win+Alt+Space"),
-           "ctrl+alt+k": (MOD_CONTROL | MOD_ALT, VK_K, "Ctrl+Alt+K"),
-           "off": None}
+HOTKEYS = {
+    "ctrl+alt+space": (MOD_CONTROL | MOD_ALT, VK_SPACE, "Ctrl+Alt+Space"),
+    "win+alt+space": (MOD_WIN | MOD_ALT, VK_SPACE, "Win+Alt+Space"),
+    "ctrl+alt+k": (MOD_CONTROL | MOD_ALT, VK_K, "Ctrl+Alt+K"),
+    "off": None,
+}
 HOTKEY_DEFAULT = "ctrl+alt+space"
 # the same choices on a Mac (Carbon: modifiers, virtual key code, label) and on GNOME (an
 # accelerator for its custom keybinding, label)
 MAC_CMD, MAC_SHIFT, MAC_OPTION, MAC_CONTROL = 0x100, 0x200, 0x800, 0x1000
 KVK_SPACE, KVK_K = 0x31, 0x28
 KEYB, HOTKEY_PRESSED = int.from_bytes(b"keyb", "big"), 5  # kEventClassKeyboard, ...HotKeyPressed
-MAC_HOTKEYS = {"ctrl+alt+space": (MAC_CONTROL | MAC_OPTION, KVK_SPACE, "Ctrl+Option+Space"),
-               # not Cmd+Option+Space: a stock Mac opens a Finder search window with it
-               "win+alt+space": (MAC_CMD | MAC_SHIFT, KVK_SPACE, "Cmd+Shift+Space"),
-               "ctrl+alt+k": (MAC_CONTROL | MAC_OPTION, KVK_K, "Ctrl+Option+K"),
-               "off": None}
-GNOME_HOTKEYS = {"ctrl+alt+space": ("<Control><Alt>space", "Ctrl+Alt+Space"),
-                 "win+alt+space": ("<Super><Alt>space", "Super+Alt+Space"),
-                 "ctrl+alt+k": ("<Control><Alt>k", "Ctrl+Alt+K"),
-                 "off": None}
+MAC_HOTKEYS = {
+    "ctrl+alt+space": (MAC_CONTROL | MAC_OPTION, KVK_SPACE, "Ctrl+Option+Space"),
+    # not Cmd+Option+Space: a stock Mac opens a Finder search window with it
+    "win+alt+space": (MAC_CMD | MAC_SHIFT, KVK_SPACE, "Cmd+Shift+Space"),
+    "ctrl+alt+k": (MAC_CONTROL | MAC_OPTION, KVK_K, "Ctrl+Option+K"),
+    "off": None,
+}
+GNOME_HOTKEYS = {
+    "ctrl+alt+space": ("<Control><Alt>space", "Ctrl+Alt+Space"),
+    "win+alt+space": ("<Super><Alt>space", "Super+Alt+Space"),
+    "ctrl+alt+k": ("<Control><Alt>k", "Ctrl+Alt+K"),
+    "off": None,
+}
 GNOME_SCHEMA = "org.gnome.settings-daemon.plugins.media-keys"
 GNOME_KB = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/keepfold/"
-HOTKEY_NOTE = ("The quick capture key works on GNOME. On this desktop, add a keyboard shortcut "
-               "in its settings that runs: keepfold capture")
+HOTKEY_NOTE = (
+    "The quick capture key works on GNOME. On this desktop, add a keyboard shortcut "
+    "in its settings that runs: keepfold capture"
+)
 BOX = (560, 120)  # the quick-capture box, CSS px
 BOX_MAX = 440  # its height with the `?` hits listed
 # `--smoke` (release-apps.yml): wait this long for the page to load, then keep the window up this
@@ -117,7 +125,7 @@ def state_file() -> Path:
 def load_state() -> dict:
     try:
         d = json.loads(state_file().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return {}
     return d if isinstance(d, dict) else {}
 
@@ -139,8 +147,10 @@ def _app_cfg() -> dict:
 def _merge_app(fn) -> None:
     """`app:` in config.yaml becomes fn(app) (its other keys kept), under the config lock."""
     from keepfold import taint
-    taint.write_config(lambda cfg: {"app": fn(
-        cfg["app"] if isinstance(cfg.get("app"), dict) else {})})
+
+    taint.write_config(
+        lambda cfg: {"app": fn(cfg["app"] if isinstance(cfg.get("app"), dict) else {})}
+    )
 
 
 # ---- Start with Windows -----------------------------------------------------------------------
@@ -150,14 +160,18 @@ def autostart_command() -> str:
     """`Keepfold.exe -m keepfold.app.launch --hidden` (installed), else `keepfold-app --hidden`
     (beside `keepfold`): Keepfold starts in the tray, window hidden."""
     from keepfold.app.launch import installed_app
+
     if app := installed_app():
         return f'"{app}" -m keepfold.app.launch --hidden'
     from keepfold import clients
+
     keepfold = Path(clients.keepfold_command())
     exe = keepfold.with_name("keepfold-app" + keepfold.suffix)
     if not exe.is_file():
-        raise ValueError(f"{exe.name} is not beside {keepfold.name}; reinstall Keepfold to start "
-                         "it with Windows.")
+        raise ValueError(
+            f"{exe.name} is not beside {keepfold.name}; reinstall Keepfold to start "
+            "it with Windows."
+        )
     return f'"{exe}" --hidden'
 
 
@@ -182,14 +196,17 @@ def autostart_args() -> list[str]:
     """What the Linux login entry runs: the .deb's stable launcher, starting in the tray, never
     this version's own path (an update replaces it)."""
     from keepfold import update
+
     if update.mode() != "app":
         raise ValueError("Start at login comes with the Keepfold app.")
     from keepfold.app import bundle
+
     return [bundle.LINUX_APP.as_posix(), "--hidden"]
 
 
 def _autostart_supported() -> bool:
     from keepfold import update
+
     return sys.platform == "win32" or (autostart_file() is not None and update.mode() == "app")
 
 
@@ -197,11 +214,13 @@ def _smapp():  # tests replace this: never the real login items in a test
     """The frozen Mac app as its own login item (SMAppService, macOS 13+). Spike S4: a
     LaunchAgent shows as "Unknown Developer" and notifies again after every update."""
     from ServiceManagement import SMAppService
+
     return SMAppService.mainAppService()
 
 
 def autostart_state() -> dict:
     from keepfold.app import bundle
+
     if bundle._mac_app():
         st = _smapp().status()
         out = {"supported": True, "enabled": st == SM_ENABLED, "label": autostart_label()}
@@ -219,15 +238,16 @@ def set_autostart(enabled: bool) -> dict:
     (D-11: the first-run guide's ticked box, the tray, Settings). Either choice counts as made
     (`autostart_asked`), so the guide's box shows it next time instead of its default."""
     from keepfold.app import bundle
+
     if bundle._mac_app():
         svc = _smapp()
-        ok, err = (svc.registerAndReturnError_ if enabled
-                   else svc.unregisterAndReturnError_)(None)
+        ok, err = (svc.registerAndReturnError_ if enabled else svc.unregisterAndReturnError_)(None)
         # registered but waiting for approval counts as on; autostart_state says where
         if not ok and (svc.status() in (SM_ENABLED, SM_APPROVAL)) != enabled:
             why = err.localizedDescription() if err is not None else "no reason given"
-            raise ValueError(f"Start at login could not be turned {'on' if enabled else 'off'}:"
-                             f" {why}")
+            raise ValueError(
+                f"Start at login could not be turned {'on' if enabled else 'off'}: {why}"
+            )
         autostart_file().unlink(missing_ok=True)  # the LaunchAgent this replaces
     elif sys.platform == "win32":
         if enabled:
@@ -238,8 +258,9 @@ def set_autostart(enabled: bool) -> dict:
         raise ValueError("Start at login is not offered on this system.")
     elif enabled:
         kind = f.suffix
-        text = status.render_login(kind, AUTOSTART_ID if kind == ".plist" else "Keepfold",
-                                   autostart_args())
+        text = status.render_login(
+            kind, AUTOSTART_ID if kind == ".plist" else "Keepfold", autostart_args()
+        )
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(text, encoding="utf-8", newline="\n")
     else:
@@ -269,6 +290,7 @@ def save_notify(body: dict) -> dict:
     def merge(a: dict) -> dict:
         old = a.get("notify") if isinstance(a.get("notify"), dict) else {}
         return {**a, "notify": {**old, **body}}
+
     _merge_app(merge)
     return notify_settings()
 
@@ -289,6 +311,7 @@ def save_hotkey(body: dict) -> str:
 
 def _user32():  # tests replace this: never a real global hotkey in a test
     import ctypes
+
     return ctypes.windll.user32
 
 
@@ -310,7 +333,7 @@ class Hotkey:
         self.thread: threading.Thread | None = None
 
     def label(self) -> str | None:
-        """"Ctrl+Alt+Space" while registered, else None (off, taken, not started)."""
+        """ "Ctrl+Alt+Space" while registered, else None (off, taken, not started)."""
         return HOTKEYS[self.key][2] if self.on and self.key else None
 
     def start(self) -> None:
@@ -324,14 +347,16 @@ class Hotkey:
             self.on = False
         self.key = hotkey_setting()
         spec = HOTKEYS[self.key]
-        self.on = bool(spec) and bool(u.RegisterHotKey(None, self.ID, spec[0] | MOD_NOREPEAT,
-                                                       spec[1]))
+        self.on = bool(spec) and bool(
+            u.RegisterHotKey(None, self.ID, spec[0] | MOD_NOREPEAT, spec[1])
+        )
         self.taken = bool(spec) and not self.on
         self.done.set()
 
     def loop(self) -> None:
         import ctypes
         from ctypes import wintypes
+
         u = _user32()
         msg = wintypes.MSG()
         self.tid = threading.get_native_id()  # GetCurrentThreadId
@@ -371,14 +396,20 @@ class Hotkey:
 
 def hotkey_label(k: str) -> str:
     """A choice's name on this OS ("Off" for off)."""
-    table = (MAC_HOTKEYS if sys.platform == "darwin" else
-             GNOME_HOTKEYS if sys.platform.startswith("linux") else HOTKEYS)
+    table = (
+        MAC_HOTKEYS
+        if sys.platform == "darwin"
+        else GNOME_HOTKEYS
+        if sys.platform.startswith("linux")
+        else HOTKEYS
+    )
     return table[k][-1] if table[k] else "Off"
 
 
 def _gnome() -> bool:
     return sys.platform.startswith("linux") and "GNOME" in os.environ.get(
-        "XDG_CURRENT_DESKTOP", "").upper().split(":")
+        "XDG_CURRENT_DESKTOP", ""
+    ).upper().split(":")
 
 
 def _hotkey(on_press):
@@ -408,10 +439,22 @@ def _carbon():  # tests replace this: never a real global hotkey in a test
     p = ctypes.POINTER(ctypes.c_void_p)
     c.GetApplicationEventTarget.restype = ctypes.c_void_p
     c.GetApplicationEventTarget.argtypes = []
-    c.InstallEventHandler.argtypes = [ctypes.c_void_p, _HANDLER, ctypes.c_ulong,
-                                      ctypes.POINTER(_EventTypeSpec), ctypes.c_void_p, p]
-    c.RegisterEventHotKey.argtypes = [ctypes.c_uint32, ctypes.c_uint32, _EventHotKeyID,
-                                      ctypes.c_void_p, ctypes.c_uint32, p]
+    c.InstallEventHandler.argtypes = [
+        ctypes.c_void_p,
+        _HANDLER,
+        ctypes.c_ulong,
+        ctypes.POINTER(_EventTypeSpec),
+        ctypes.c_void_p,
+        p,
+    ]
+    c.RegisterEventHotKey.argtypes = [
+        ctypes.c_uint32,
+        ctypes.c_uint32,
+        _EventHotKeyID,
+        ctypes.c_void_p,
+        ctypes.c_uint32,
+        p,
+    ]
     c.UnregisterEventHotKey.argtypes = [ctypes.c_void_p]
     for f in (c.InstallEventHandler, c.RegisterEventHotKey, c.UnregisterEventHotKey):
         f.restype = ctypes.c_int32
@@ -421,6 +464,7 @@ def _carbon():  # tests replace this: never a real global hotkey in a test
 def _on_main(fn) -> None:  # tests replace this
     """fn() on the Mac's main thread, in the NSApplication loop `webview.start` runs."""
     from PyObjCTools import AppHelper
+
     AppHelper.callAfter(fn)
 
 
@@ -454,8 +498,14 @@ class MacHotkey:
     def start(self) -> None:
         self.c = _carbon()
         spec = _EventTypeSpec(KEYB, HOTKEY_PRESSED)
-        self.c.InstallEventHandler(self.c.GetApplicationEventTarget(), self.proc, 1,
-                                   ctypes.byref(spec), None, ctypes.byref(self.handler))
+        self.c.InstallEventHandler(
+            self.c.GetApplicationEventTarget(),
+            self.proc,
+            1,
+            ctypes.byref(spec),
+            None,
+            ctypes.byref(self.handler),
+        )
         self._register()
 
     def _release(self) -> None:
@@ -467,9 +517,18 @@ class MacHotkey:
         self._release()
         self.key = hotkey_setting()
         spec = MAC_HOTKEYS[self.key]
-        self.on = bool(spec) and self.c.RegisterEventHotKey(
-            spec[1], spec[0], _EventHotKeyID(self.SIGNATURE, 1),
-            self.c.GetApplicationEventTarget(), 0, ctypes.byref(self.ref)) == 0
+        self.on = (
+            bool(spec)
+            and self.c.RegisterEventHotKey(
+                spec[1],
+                spec[0],
+                _EventHotKeyID(self.SIGNATURE, 1),
+                self.c.GetApplicationEventTarget(),
+                0,
+                ctypes.byref(self.ref),
+            )
+            == 0
+        )
         self.taken = bool(spec) and not self.on
         self.done.set()
 
@@ -501,6 +560,7 @@ def _gnome_list(text: str) -> list[str]:
 
 def _gsettings(*args: str) -> tuple[bool, str]:
     from keepfold.app import targets
+
     return targets._run(["gsettings", *args], timeout=10)
 
 
@@ -518,15 +578,20 @@ def _gnome_binding(accel: str | None) -> bool:
     entry = f"{GNOME_SCHEMA}.custom-keybinding:{GNOME_KB}"
     if accel is None:
         if GNOME_KB in paths:
-            ok = _gsettings("set", GNOME_SCHEMA, "custom-keybindings",
-                            repr([p for p in paths if p != GNOME_KB]))[0]
+            ok = _gsettings(
+                "set", GNOME_SCHEMA, "custom-keybindings", repr([p for p in paths if p != GNOME_KB])
+            )[0]
         return _gsettings("reset-recursively", entry)[0] and ok
     from keepfold import clients
     from keepfold.app import bundle
+
     cli = bundle.cli_path()
     command = f"{shlex.quote(cli.as_posix() if cli else clients.keepfold_command())} capture"
-    for key, value in (("name", "Keepfold quick capture"), ("command", command),
-                       ("binding", accel)):
+    for key, value in (
+        ("name", "Keepfold quick capture"),
+        ("command", command),
+        ("binding", accel),
+    ):
         if not _gsettings("set", entry, key, repr(value))[0]:
             return False
     if GNOME_KB in paths:
@@ -562,13 +627,18 @@ class GnomeHotkey:
 
 def _letter_note(lt: dict) -> str | None:
     """`night.letter.note` in the app's language (the same counts, worded at send time)."""
-    say = {"filed": lambda n: tn(n, "{count} chat filed", "{count} chats filed", count=f"{n:,}"),
-           "found": lambda n: tn(n, "{count} thing found about you",
-                                 "{count} things found about you", count=f"{n:,}"),
-           "stale": lambda n: tn(n, "{count} fact may be out of date",
-                                 "{count} facts may be out of date", count=f"{n:,}"),
-           "pages": lambda n: tn(n, "{count} new page waiting", "{count} new pages waiting",
-                                 count=f"{n:,}")}
+    say = {
+        "filed": lambda n: tn(n, "{count} chat filed", "{count} chats filed", count=f"{n:,}"),
+        "found": lambda n: tn(
+            n, "{count} thing found about you", "{count} things found about you", count=f"{n:,}"
+        ),
+        "stale": lambda n: tn(
+            n, "{count} fact may be out of date", "{count} facts may be out of date", count=f"{n:,}"
+        ),
+        "pages": lambda n: tn(
+            n, "{count} new page waiting", "{count} new pages waiting", count=f"{n:,}"
+        ),
+    }
     parts = []
     for ln in lt.get("lines") or ():
         if ln["id"] in say:
@@ -586,6 +656,7 @@ def daily_notes(root: Path, now: datetime) -> list[tuple[str, str]]:
     from keepfold.catalog import Catalog
     from keepfold.events import local_day
     from keepfold.vault import Vault
+
     on, vault, day = notify_settings(), Vault(root), local_day(now)
     out = []
     if on["reviews"]:
@@ -599,12 +670,16 @@ def daily_notes(root: Path, now: datetime) -> list[tuple[str, str]]:
         for a in planner._upcoming(vault, date.fromisoformat(day)):
             if not a["private"] and a["days"] in EXAM_DAYS:
                 name = (a["company"] or a["id"])[:60]
-                text = (t("{name} test tomorrow", name=name) if a["days"] == 1
-                        else t("{name} test in {days} days", name=name, days=a["days"]))
+                text = (
+                    t("{name} test tomorrow", name=name)
+                    if a["days"] == 1
+                    else t("{name} test in {days} days", name=name, days=a["days"])
+                )
                 out.append((f"exam:{a['id']}:{a['date']}:{a['days']}", text))
     if on["letter"] and LETTER_HOURS[0] <= now.astimezone().hour < LETTER_HOURS[1]:
         from keepfold.browse import titles
         from keepfold.night import letter
+
         if not titles.full_screen() and (text := _letter_note(letter.build(vault, now))):
             out.append((f"letter:{day}", text))  # once a letter; a full screen waits
     return out
@@ -618,6 +693,7 @@ class Notifier:
 
     def daily(self, now: datetime | None = None) -> None:
         from keepfold.events import local_day
+
         if self.app.entry() is None:  # no vault yet
             return
         now = now or datetime.now(UTC)
@@ -629,9 +705,13 @@ class Notifier:
             self.send(text)
         if new:
             keep = (date.fromisoformat(day) - timedelta(KEEP_DAYS)).isoformat()
-            save_state("notified", {**{k: v for k, v in sent.items()
-                                       if isinstance(v, str) and v >= keep},
-                                    **{k: day for k, _ in new}})
+            save_state(
+                "notified",
+                {
+                    **{k: v for k, v in sent.items() if isinstance(v, str) and v >= keep},
+                    **{k: day for k, _ in new},
+                },
+            )
 
     def loop(self, echo=print) -> None:
         wait = FIRST_S
@@ -643,14 +723,15 @@ class Notifier:
                 echo(f"Keepfold app: the notification check failed ({type(e).__name__})")
 
     def job_ended(self, job) -> None:
-        """"<job> finished" or "<job> failed"; a cancelled job, or a background one whose result
+        """ "<job> finished" or "<job> failed"; a cancelled job, or a background one whose result
         is `quiet` (it found nothing to do), says nothing. Job names are the app's own words,
         never a page's title."""
         quiet = isinstance(job.result, dict) and job.result.get("quiet") is True
         if job.cancelled.is_set() or quiet or not notify_settings()["jobs"]:
             return
         failed = job.error is not None or (
-            isinstance(job.result, dict) and job.result.get("ok") is False)
+            isinstance(job.result, dict) and job.result.get("ok") is False
+        )
         name = t(job.name)
         self.send(t("{job} failed", job=name) if failed else t("{job} finished", job=name))
 
@@ -663,24 +744,28 @@ def _shutting_down() -> bool:  # tests replace this
     if sys.platform != "win32":
         return False
     import ctypes
+
     return bool(ctypes.windll.user32.GetSystemMetrics(SM_SHUTTINGDOWN))
 
 
 def _appkit():  # tests replace this
     """pyobjc's AppKit, on a Mac only (pywebview's Cocoa window brings it)."""
     import AppKit
+
     return AppKit
 
 
 def _gio():  # tests replace this
     """PyGObject's Gio, on Linux only (pywebview's GTK window brings it)."""
     from gi.repository import Gio
+
     return Gio
 
 
 def _unc():  # tests replace this
     """pyobjc's UserNotifications, on a Mac only."""
     import UserNotifications
+
     return UserNotifications
 
 
@@ -696,13 +781,19 @@ def _notify_mac(text: str) -> None:
     osascript, whose notification belongs to Script Editor, only when the framework is missing
     or there is no bundle (a source run)."""
     from keepfold.app import launch
+
     try:
         un = _unc()
         center = un.UNUserNotificationCenter.currentNotificationCenter()
     except Exception:  # noqa: BLE001  (no pyobjc framework, or no bundle: no center)
         try:
-            launch._run_alert(["osascript", "-e", "display notification "
-                               f'{launch._quote_applescript(text)} with title "Keepfold"'])
+            launch._run_alert(
+                [
+                    "osascript",
+                    "-e",
+                    f'display notification {launch._quote_applescript(text)} with title "Keepfold"',
+                ]
+            )
         except OSError:
             pass
         return
@@ -713,7 +804,10 @@ def _notify_mac(text: str) -> None:
         c.setBody_(text)
         center.addNotificationRequest_withCompletionHandler_(
             un.UNNotificationRequest.requestWithIdentifier_content_trigger_(
-                os.urandom(8).hex(), c, None), None)
+                os.urandom(8).hex(), c, None
+            ),
+            None,
+        )
 
     def answered(granted, _error):
         with _NOTE_LOCK:
@@ -733,13 +827,15 @@ def _notify_mac(text: str) -> None:
         _MAC["pending"].append(post)
     if ask:
         center.requestAuthorizationWithOptions_completionHandler_(
-            un.UNAuthorizationOptionAlert | un.UNAuthorizationOptionSound, answered)
+            un.UNAuthorizationOptionAlert | un.UNAuthorizationOptionSound, answered
+        )
 
 
 def _notify_linux(text: str) -> None:
     """Gio.Notification through a Gio.Application whose id is the .desktop id, so the shell
     shows Keepfold's name and icon; notify-send without gi or a session bus."""
     from keepfold.app import launch
+
     try:
         gio = _gio()
         with _NOTE_LOCK:
@@ -763,11 +859,18 @@ def _tray_host() -> bool:  # tests replace this
     try:
         gio = _gio()
         f = gio.DBusProxyFlags
-        return gio.DBusProxy.new_for_bus_sync(
-            gio.BusType.SESSION,
-            f.DO_NOT_LOAD_PROPERTIES | f.DO_NOT_CONNECT_SIGNALS | f.DO_NOT_AUTO_START, None,
-            "org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher",
-            "org.kde.StatusNotifierWatcher", None).get_name_owner() is not None
+        return (
+            gio.DBusProxy.new_for_bus_sync(
+                gio.BusType.SESSION,
+                f.DO_NOT_LOAD_PROPERTIES | f.DO_NOT_CONNECT_SIGNALS | f.DO_NOT_AUTO_START,
+                None,
+                "org.kde.StatusNotifierWatcher",
+                "/StatusNotifierWatcher",
+                "org.kde.StatusNotifierWatcher",
+                None,
+            ).get_name_owner()
+            is not None
+        )
     except Exception:  # noqa: BLE001  (no gi, no session bus: no tray)
         return False
 
@@ -778,9 +881,13 @@ def _watch_logout(quit):  # tests replace this
     keeps the watch alive; None on Windows, where `_shutting_down` does this."""
     if sys.platform == "darwin":  # posted on the main thread before the OS asks apps to quit
         ak = _appkit()
-        return ak.NSWorkspace.sharedWorkspace().notificationCenter() \
+        return (
+            ak.NSWorkspace.sharedWorkspace()
+            .notificationCenter()
             .addObserverForName_object_queue_usingBlock_(
-                ak.NSWorkspaceWillPowerOffNotification, None, None, lambda _note: quit())
+                ak.NSWorkspaceWillPowerOffNotification, None, None, lambda _note: quit()
+            )
+        )
     if not sys.platform.startswith("linux"):
         return None
     gio, me = _gio(), os.environ.get("XDG_SESSION_ID")
@@ -788,11 +895,20 @@ def _watch_logout(quit):  # tests replace this
     def on_signal(_bus, _sender, _path, _iface, name, params):
         args = params.unpack()
         if (name == "PrepareForShutdown" and args[0]) or (
-                name == "SessionRemoved" and me and args[0] == me):
+            name == "SessionRemoved" and me and args[0] == me
+        ):
             quit()
+
     bus = gio.bus_get_sync(gio.BusType.SYSTEM, None)  # logind; signals reach the GTK loop
-    bus.signal_subscribe("org.freedesktop.login1", "org.freedesktop.login1.Manager", None,
-                         "/org/freedesktop/login1", None, gio.DBusSignalFlags.NONE, on_signal)
+    bus.signal_subscribe(
+        "org.freedesktop.login1",
+        "org.freedesktop.login1.Manager",
+        None,
+        "/org/freedesktop/login1",
+        None,
+        gio.DBusSignalFlags.NONE,
+        on_signal,
+    )
     return bus
 
 
@@ -801,7 +917,8 @@ def _when_launched(fn):  # tests replace this
     Apple Event is current. Returns what keeps the observer alive."""
     ak = _appkit()
     return ak.NSNotificationCenter.defaultCenter().addObserverForName_object_queue_usingBlock_(
-        ak.NSApplicationDidFinishLaunchingNotification, None, None, lambda _note: fn())
+        ak.NSApplicationDidFinishLaunchingNotification, None, None, lambda _note: fn()
+    )
 
 
 def _place(w) -> dict:
@@ -847,6 +964,7 @@ def _native(win, fn) -> bool:
         return False
     try:
         from System import Func, Type  # pythonnet: pywebview's WinForms backend loaded it
+
         form.Invoke(Func[Type](lambda: fn(form, control)))
         return True
     except Exception:  # noqa: BLE001  (closing at Quit; pythonnet's errors)
@@ -876,13 +994,14 @@ def _show_box(form, control) -> None:
 
     from System.Drawing import Point  # pythonnet, loaded by pywebview's WinForms backend
     from System.Windows.Forms import Cursor, Screen
+
     if not form.Visible:
         u, hwnd = ctypes.windll.user32, ctypes.c_void_p(form.Handle.ToInt64())
-        u.SetWindowLongW(hwnd, GWL_EXSTYLE, u.GetWindowLongW(hwnd, GWL_EXSTYLE)
-                         | WS_EX_TOOLWINDOW)
+        u.SetWindowLongW(hwnd, GWL_EXSTYLE, u.GetWindowLongW(hwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW)
     area = Screen.FromPoint(Cursor.Position).WorkingArea
-    form.Location = Point(area.X + (area.Width - form.Width) // 2,
-                          area.Y + area.Height // 3 - form.Height // 2)
+    form.Location = Point(
+        area.X + (area.Width - form.Width) // 2, area.Y + area.Height // 3 - form.Height // 2
+    )
     _show(form, control)
     control.Focus()
 
@@ -892,20 +1011,31 @@ def _box_origin(mouse, screens, size) -> tuple[float, float]:
     `mouse`, a third of the way down its visible area, as on Windows. `screens`: (frame,
     visibleFrame) pairs of (x, y, width, height), the main screen first (the fallback)."""
     mx, my = mouse
-    _, (x, y, w, h) = next((s for s in screens if s[0][0] <= mx <= s[0][0] + s[0][2]
-                            and s[0][1] <= my <= s[0][1] + s[0][3]), screens[0])
+    _, (x, y, w, h) = next(
+        (
+            s
+            for s in screens
+            if s[0][0] <= mx <= s[0][0] + s[0][2] and s[0][1] <= my <= s[0][1] + s[0][3]
+        ),
+        screens[0],
+    )
     return x + (w - size[0]) / 2, y + h * 2 / 3 - size[1] / 2
 
 
 def _place_box_mac(win) -> None:
     """Move the box to the screen with the mouse (on the main thread, before its show)."""
+
     def place():
         ak = _appkit()
         rect = lambda r: (r.origin.x, r.origin.y, r.size.width, r.size.height)  # noqa: E731
         m, f = ak.NSEvent.mouseLocation(), win.native.frame().size
-        x, y = _box_origin((m.x, m.y), [(rect(s.frame()), rect(s.visibleFrame()))
-                                        for s in ak.NSScreen.screens()], (f.width, f.height))
+        x, y = _box_origin(
+            (m.x, m.y),
+            [(rect(s.frame()), rect(s.visibleFrame())) for s in ak.NSScreen.screens()],
+            (f.width, f.height),
+        )
         win.native.setFrameOrigin_(ak.NSPoint(x, y))
+
     _on_main(place)
 
 
@@ -918,6 +1048,7 @@ def _hold(shown: bool) -> None:
     """The window shown keeps the search model loaded (semantic.HOLD); hidden in the tray, the
     idle drop applies again."""
     from keepfold import semantic
+
     semantic.HOLD = shown
 
 
@@ -1014,6 +1145,7 @@ class Desktop:
         """The box's hit: the dashboard opens (a full load, the key in its address) on that
         page's reader; the dashboard reads `#read=<id>` once its pages are in."""
         from urllib.parse import quote
+
         return self.show("#read=" + quote(pid, safe=""))
 
     def size_box(self, h: int) -> bool:
@@ -1154,8 +1286,11 @@ class Desktop:
         the app answers on its own address with its key (running_url, as a second launch
         checks); then the window stays up SMOKE_SHOW_S for a screenshot, and the app quits."""
         w = self.win  # None once the window failed
-        self.smoke_ok = (w is not None and bool(w.events.loaded.wait(SMOKE_LOAD_S))
-                         and server.running_url() is not None)
+        self.smoke_ok = (
+            w is not None
+            and bool(w.events.loaded.wait(SMOKE_LOAD_S))
+            and server.running_url() is not None
+        )
         echo(f"Keepfold app: smoke {'ok' if self.smoke_ok else 'FAILED'}")
         if self.smoke_ok:
             self.app.stop.wait(SMOKE_SHOW_S)
@@ -1174,20 +1309,28 @@ def _pts(flat: str) -> tuple[tuple[int, int], ...]:
     return tuple(zip(n[::2], n[1::2], strict=True))
 
 
-_BOX = tuple((c, _pts(p)) for c, p in (
-    (INK, "131 125 161 92 178 103 215 94 205 110 256 128 182 147"),
-    (GREIGE, "161 92 230 74 236 75 239 81 236 87 233 88 179 103 170 104"),  # the lid
-    (GREIGE, "189 111 205 107 256 128 224 133"),
-    (GREIGE, "131 125 182 147 182 226 131 203"),
-    (CREASE, "131 125 157 174 182 226 155 176"),  # the one crease line
-    (CREASE, "182 147 156 177 131 203 158 174"),
-    (INK, "182 147 256 128 256 206 182 226"),
-    (VERMILION, "175 125 204 118 204 131 182 147"),
-    (FLAP, "131 125 159 118 193 133 182 147"),
-))
-_LEGS = tuple(_pts(p) for p in (
-    "154 214 166 218 149 257 141 257", "188 225 198 222 197 246 190 246",
-    "220 216 230 213 245 257 237 257"))
+_BOX = tuple(
+    (c, _pts(p))
+    for c, p in (
+        (INK, "131 125 161 92 178 103 215 94 205 110 256 128 182 147"),
+        (GREIGE, "161 92 230 74 236 75 239 81 236 87 233 88 179 103 170 104"),  # the lid
+        (GREIGE, "189 111 205 107 256 128 224 133"),
+        (GREIGE, "131 125 182 147 182 226 131 203"),
+        (CREASE, "131 125 157 174 182 226 155 176"),  # the one crease line
+        (CREASE, "182 147 156 177 131 203 158 174"),
+        (INK, "182 147 256 128 256 206 182 226"),
+        (VERMILION, "175 125 204 118 204 131 182 147"),
+        (FLAP, "131 125 159 118 193 133 182 147"),
+    )
+)
+_LEGS = tuple(
+    _pts(p)
+    for p in (
+        "154 214 166 218 149 257 141 257",
+        "188 225 198 222 197 246 190 246",
+        "220 216 230 213 245 257 237 257",
+    )
+)
 _HAIR = _pts("182 147 256 128 256 206 182 226")  # a crease round the ink face, for a dark tray
 
 
@@ -1197,6 +1340,7 @@ def mark(size: int):
     go and the eyes grow. The tray, the window, the shortcuts and Keepfold.exe all use it
     (scripts/make_icon.py writes assets/keepfold.ico)."""
     from PIL import Image, ImageDraw
+
     k = 4  # drawn at 4x and scaled down
     legs, tiny = size >= 48, size <= 16
     x0, y0, w, h = (125, 101, 136, 130) if tiny else (124, 68, 140, 192 if legs else 162)
@@ -1218,7 +1362,7 @@ def mark(size: int):
         draw.polygon([p(q) for q in poly], fill=colour)
     draw.line([p(q) for q in _HAIR], fill=CREASE, width=max(1, round(6.3 * unit)), joint="curve")
     r = max((9 if tiny else 6.5 if size <= 32 else 5) * unit, k)  # an eye is 2 px across at least
-    for cx, cy in (((204, 178), (237, 169)) if tiny else ((203, 176), (238, 166))):
+    for cx, cy in ((204, 178), (237, 169)) if tiny else ((203, 176), (238, 166)):
         c = p((cx, cy))
         draw.ellipse((c[0] - r, c[1] - r, c[0] + r, c[1] + r), fill=EYE)
     return img.resize((size, size), Image.LANCZOS)
@@ -1242,15 +1386,25 @@ def _tray(d: Desktop):
             raise RuntimeError("nothing on this desktop shows tray icons")
         os.environ.setdefault("PYSTRAY_BACKEND", "appindicator")  # read when pystray loads
     import pystray
+
     item = pystray.MenuItem
-    icon = pystray.Icon("keepfold", _icon_image(), "Keepfold", pystray.Menu(
-        item(lambda _: t("Open Keepfold"), lambda: d.show(), default=True),
-        item(lambda _: d.capture_label(), lambda: d.capture()),
-        item(lambda _: t(SAVES), lambda: d.saves()),
-        item(lambda _: autostart_label(), lambda: d.toggle_autostart(),
-             checked=lambda _: autostart_state()["enabled"]),
-        pystray.Menu.SEPARATOR,
-        item(lambda _: t("Quit"), lambda: d.quit())))
+    icon = pystray.Icon(
+        "keepfold",
+        _icon_image(),
+        "Keepfold",
+        pystray.Menu(
+            item(lambda _: t("Open Keepfold"), lambda: d.show(), default=True),
+            item(lambda _: d.capture_label(), lambda: d.capture()),
+            item(lambda _: t(SAVES), lambda: d.saves()),
+            item(
+                lambda _: autostart_label(),
+                lambda: d.toggle_autostart(),
+                checked=lambda _: autostart_state()["enabled"],
+            ),
+            pystray.Menu.SEPARATOR,
+            item(lambda _: t("Quit"), lambda: d.quit()),
+        ),
+    )
     if linux or sys.platform == "darwin":
         icon.run_detached()
     else:
@@ -1260,18 +1414,25 @@ def _tray(d: Desktop):
 
 def _window_menu(d: Desktop, menu) -> list:
     """With no tray, its items in the window's own menu (pywebview's `webview.menu`)."""
-    return [menu.Menu("Keepfold", [
-        menu.MenuAction(t("Open Keepfold"), d.show),
-        menu.MenuAction(d.capture_label(), d.capture),
-        menu.MenuAction(t(SAVES), d.saves),
-        menu.MenuAction(autostart_label(), d.toggle_autostart),
-        menu.MenuSeparator(),
-        menu.MenuAction(t("Quit"), d.quit)])]
+    return [
+        menu.Menu(
+            "Keepfold",
+            [
+                menu.MenuAction(t("Open Keepfold"), d.show),
+                menu.MenuAction(d.capture_label(), d.capture),
+                menu.MenuAction(t(SAVES), d.saves),
+                menu.MenuAction(autostart_label(), d.toggle_autostart),
+                menu.MenuSeparator(),
+                menu.MenuAction(t("Quit"), d.quit),
+            ],
+        )
+    ]
 
 
 def _webview():
     """pywebview drawing with Edge WebView2, or an exception that says why not."""
     import webview
+
     if sys.platform == "win32":  # webview.guilib is None until start(); initialize() is reused
         if webview.initialize().renderer != "edgechromium":  # MSHTML cannot run the app page
             raise RuntimeError("the Microsoft Edge WebView2 Runtime is not installed")
@@ -1286,8 +1447,12 @@ def window_ground() -> str:
     if sys.platform == "win32":
         try:
             import winreg
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows"
-                                r"\CurrentVersion\Themes\Personalize") as k:
+
+            with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                r"Software\Microsoft\Windows"
+                r"\CurrentVersion\Themes\Personalize",
+            ) as k:
                 if winreg.QueryValueEx(k, "AppsUseLightTheme")[0] == 0:
                     return DARK_GROUND
         except OSError:  # no such value (an old Windows): light
@@ -1301,18 +1466,20 @@ def _geometry(webview) -> dict:
     out = {"width": SIZE[0], "height": SIZE[1]}
     try:
         width, height, x, y = (int(w[k]) for k in ("width", "height", "x", "y"))
-    except (KeyError, TypeError, ValueError):
+    except KeyError, TypeError, ValueError:
         return out
     if width >= MIN_SIZE[0] and height >= MIN_SIZE[1]:
         out.update(width=width, height=height)
-    if any(s.x <= x < s.x + s.width - 100 and s.y <= y < s.y + s.height - 100
-           for s in webview.screens):
+    if any(
+        s.x <= x < s.x + s.width - 100 and s.y <= y < s.y + s.height - 100 for s in webview.screens
+    ):
         out.update(x=x, y=y)
     return out
 
 
-def run(root: Path | None, *, hidden: bool = False, port: int = 0, echo=print,
-        smoke: bool = False) -> None:
+def run(
+    root: Path | None, *, hidden: bool = False, port: int = 0, echo=print, smoke: bool = False
+) -> None:
     """The desktop app until Quit; `hidden` starts it in the tray (Start with Windows). With no
     window possible, the browser app as `keepfold app` runs it (nothing when hidden). `smoke`:
     Desktop.smoke, then exit 1 unless it passed; no first-run Start at login."""
@@ -1330,13 +1497,18 @@ def run(root: Path | None, *, hidden: bool = False, port: int = 0, echo=print,
     # before any window: the taskbar shows and pins Keepfold, not Python
     if sys.platform == "win32":
         import ctypes
+
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
     srv, app, url = server.start(root, port=port, echo=echo, idle=False)
     d = app.desktop = Desktop(app, url)
     d.fresh = hidden
     _hold(not hidden)
-    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.5}, daemon=True,
-                     name="keepfold-app-http").start()
+    threading.Thread(
+        target=srv.serve_forever,
+        kwargs={"poll_interval": 0.5},
+        daemon=True,
+        name="keepfold-app-http",
+    ).start()
     try:
         d.tray = _tray(d)
     except Exception as e:  # noqa: BLE001  (no tray: closing the window quits)
@@ -1351,8 +1523,14 @@ def run(root: Path | None, *, hidden: bool = False, port: int = 0, echo=print,
     echo(f"Keepfold app: {url.split('?')[0]}")  # never the key (?t=): stdout may be a shared log
     echo("Closing the window keeps Keepfold in the tray; Quit there stops it.")
     try:
-        d.win = webview.create_window("Keepfold", url, hidden=hidden, min_size=MIN_SIZE,
-                                      background_color=window_ground(), **_geometry(webview))
+        d.win = webview.create_window(
+            "Keepfold",
+            url,
+            hidden=hidden,
+            min_size=MIN_SIZE,
+            background_color=window_ground(),
+            **_geometry(webview),
+        )
         ev = d.win.events
         ev.closing += d.closing
         ev.minimized += d.minimized
@@ -1360,9 +1538,16 @@ def run(root: Path | None, *, hidden: bool = False, port: int = 0, echo=print,
         ev.restored += lambda: setattr(d, "state", "normal")
         parts = urlsplit(url)  # quick capture's box: made now, hidden, shown by the hotkey
         d.box = webview.create_window(
-            "Quick capture", f"{parts.scheme}://{parts.netloc}/capture?t={app.token}",
-            hidden=True, frameless=True, on_top=True, resizable=False, width=BOX[0],
-            height=BOX[1], background_color=window_ground())
+            "Quick capture",
+            f"{parts.scheme}://{parts.netloc}/capture?t={app.token}",
+            hidden=True,
+            frameless=True,
+            on_top=True,
+            resizable=False,
+            width=BOX[0],
+            height=BOX[1],
+            background_color=window_ground(),
+        )
         d.box.events.closing += d.box_closing
         d.sleep_later(d.box)  # hidden until the first press: no awake renderer meanwhile
         try:
@@ -1377,6 +1562,7 @@ def run(root: Path | None, *, hidden: bool = False, port: int = 0, echo=print,
             d.sleep_later()
         else:
             from keepfold.app import bundle
+
             if bundle._mac_app():  # its login item passes no --hidden: tell from the launch
                 try:
                     d.launch_watch = _when_launched(d.launched)
@@ -1388,11 +1574,13 @@ def run(root: Path | None, *, hidden: bool = False, port: int = 0, echo=print,
             ev.closed += d.quit  # the hidden box would keep webview.start running
         threading.Thread(target=d.end, daemon=True, name="keepfold-end").start()
         if smoke:
-            threading.Thread(target=d.smoke, args=(echo,), daemon=True,
-                             name="keepfold-smoke").start()
+            threading.Thread(
+                target=d.smoke, args=(echo,), daemon=True, name="keepfold-smoke"
+            ).start()
         elif not hidden and sys.platform != "win32":  # WebView2 failing raises below instead
-            threading.Thread(target=d.watch_first_load, args=(echo,), daemon=True,
-                             name="keepfold-first-load").start()
+            threading.Thread(
+                target=d.watch_first_load, args=(echo,), daemon=True, name="keepfold-first-load"
+            ).start()
         # blocks this (main) thread until the window is destroyed
         webview.start(icon=str(_window_icon()), **menu)
     except Exception as e:  # noqa: BLE001  (WebView2 failed to start: the page in the browser)
@@ -1420,10 +1608,11 @@ def _smoke_deadline(on: bool) -> None:
     stack to stderr (the app log) and exits 1 after SMOKE_DEADLINE_S, so CI fails with the
     cause instead of hanging until its job timeout. faulthandler's watchdog needs no GIL."""
     import faulthandler
+
     try:
         if on:
             faulthandler.dump_traceback_later(SMOKE_DEADLINE_S, exit=True, file=sys.stderr)
         else:
             faulthandler.cancel_dump_traceback_later()
-    except (AttributeError, ValueError, OSError):  # a stderr with no fileno: no deadline
+    except AttributeError, ValueError, OSError:  # a stderr with no fileno: no deadline
         pass

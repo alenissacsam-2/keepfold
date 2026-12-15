@@ -18,16 +18,22 @@ from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 
-PREFS = ("# Preferences\n\n## Coding\n- Python first, type hints.\n\n## Personal\n"
-         "- Weekend motor racing fan.\n")
+PREFS = (
+    "# Preferences\n\n## Coding\n- Python first, type hints.\n\n## Personal\n"
+    "- Weekend motor racing fan.\n"
+)
 
 
 @pytest.fixture
 def vault(root, monkeypatch):
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
     (root / ".keepfold").mkdir(exist_ok=True)
-    note(root, "notes/engines.md", "title: Engines\nsummary: how a motor works\n",
-         "# Engines\n\nAutomobile car motor basics.")
+    note(
+        root,
+        "notes/engines.md",
+        "title: Engines\nsummary: how a motor works\n",
+        "# Engines\n\nAutomobile car motor basics.",
+    )
     note(root, "notes/pasta.md", "title: Pasta\n", "# Pasta\n\nA recipe from the kitchen.")
     (root / "me/preferences.md").write_text(PREFS, encoding="utf-8")
     return root
@@ -55,8 +61,9 @@ def test_ring_records_ids_only_and_stays_bounded(vault, monkeypatch):
     assert first["client"] == "claude-ai" and first["chars"] > 0
     assert "engines" in first["served"]["related"]
     # A21: profile lines are served ranked by the prompt, so each is recorded by its claim id
-    assert first["served"]["profile"] and all(i.startswith("^c-")
-                                              for i in first["served"]["profile"])
+    assert first["served"]["profile"] and all(
+        i.startswith("^c-") for i in first["served"]["profile"]
+    )
     assert claim_id(vault, "Weekend motor racing fan.") in first["served"]["preferences"]
     raw = (vault / xray.RING).read_text("utf-8")
     for text in ("car motor", "take", "motor racing", "Python first", "Engines", "how a motor"):
@@ -65,10 +72,10 @@ def test_ring_records_ids_only_and_stays_bounded(vault, monkeypatch):
 
 
 def test_trimmed_ids_are_recorded(vault, monkeypatch):
-    lines = "".join(f"- Preference number {n} about coding style and habits.\n"
-                    for n in range(30))
-    (vault / "me/preferences.md").write_text(f"# Preferences\n\n## Coding\n{lines}",
-                                             encoding="utf-8")
+    lines = "".join(f"- Preference number {n} about coding style and habits.\n" for n in range(30))
+    (vault / "me/preferences.md").write_text(
+        f"# Preferences\n\n## Coding\n{lines}", encoding="utf-8"
+    )
     xr: dict = {}
     parts, _ = prime.core(Vault(vault), "coding style", [], datetime.now(UTC), xr=xr)
     served, cut = xr["served"]["preferences"], xr["trimmed"]["preferences"]
@@ -89,29 +96,37 @@ def test_slice_misses_count_reads_the_prime_left_out(vault):
     def row(mmss, tool, client, **served):
         return {"ts": f"2026-11-30T10:{mmss}Z", "tool": tool, "client": client, "served": served}
 
-    rs = [row("00:00", "keepfold_prime", "cursor", related=["a"], core=["me/profile"]),
-          row("01:00", "keepfold_read", "cursor", read=["me/profile"]),
-          row("02:00", "keepfold_read", "cursor", read=["c"]),  # a miss
-          row("03:00", "keepfold_read", "claude-code", read=["c"]),  # no prime in this app
-          row("05:00", "prime-hook", "claude-code", related=["c"]),
-          row("05:01", "keepfold_prime", "claude-code", related=["d"]),
-          row("06:00", "keepfold_read", "claude-code", read=["c"]),  # the hook served it
-          row("06:30", "keepfold_read", "claude-code"),  # a raw file: no page id
-          row("20:00", "keepfold_read", "cursor", read=["z"])]  # past MISS_MINUTES
+    rs = [
+        row("00:00", "keepfold_prime", "cursor", related=["a"], core=["me/profile"]),
+        row("01:00", "keepfold_read", "cursor", read=["me/profile"]),
+        row("02:00", "keepfold_read", "cursor", read=["c"]),  # a miss
+        row("03:00", "keepfold_read", "claude-code", read=["c"]),  # no prime in this app
+        row("05:00", "prime-hook", "claude-code", related=["c"]),
+        row("05:01", "keepfold_prime", "claude-code", related=["d"]),
+        row("06:00", "keepfold_read", "claude-code", read=["c"]),  # the hook served it
+        row("06:30", "keepfold_read", "claude-code"),  # a raw file: no page id
+        row("20:00", "keepfold_read", "cursor", read=["z"]),
+    ]  # past MISS_MINUTES
     assert xray.slice_misses(rs[::-1]) == {"primes": 3, "reads": 3, "missed": 1}
 
 
 def test_view_never_names_a_private_page(vault):
     v = Vault(vault)
-    xray.record(v, "keepfold_prime", "claude-code", {"related": ["secret-diary", "engines"]},
-                {"related": ["secret-diary"]}, 120)
+    xray.record(
+        v,
+        "keepfold_prime",
+        "claude-code",
+        {"related": ["secret-diary", "engines"]},
+        {"related": ["secret-diary"]},
+        120,
+    )
     xray.set_flag(v, "mute", "secret-diary", True)
     view = xray.view(v)
     dumped = json.dumps(view)
     assert "secret-diary" not in dumped and "Private concept" not in dumped
     (g,) = view["clients"]
     assert g["client"] == "Claude Code"
-    (served, *_), = [c["served"] for c in g["calls"]]
+    ((served, *_),) = [c["served"] for c in g["calls"]]
     assert [x["title"] for x in served["items"]] == ["a private page", "Engines"]
     (m,) = view["muted"]
     assert m["title"] == "a private page" and "id" not in m
@@ -158,8 +173,10 @@ def test_pin_and_mute_cannot_be_set_over_mcp(vault):
             for t in tools:  # no tool takes a pin or mute argument
                 props = set(t.input_schema.get("properties", {}))
                 assert not props & {"pin", "mute", "pinned", "muted", "xray"}, t.name
-            r = await client.call_tool("keepfold_patch", {
-                "id": ".keepfold/xray", "op": "append_to_section", "target": "x", "text": "pin"})
+            r = await client.call_tool(
+                "keepfold_patch",
+                {"id": ".keepfold/xray", "op": "append_to_section", "target": "x", "text": "pin"},
+            )
             assert r.is_error or "error" in (r.structured_content or {})
 
     anyio.run(main)
@@ -191,10 +208,18 @@ PROMPT = "How does a car motor work? I love motor racing and Python."
 
 def _aperture(root):
     note(root, "me/core.md", "id: core\n", "# Core\n\n## Core\n- Call me Sam.\n")
-    note(root, "notes/secret-motor.md", "title: Secret motor diary\nprivate: true\n",
-         "# Secret motor diary\n\nCar motor racing secrets.")
-    note(root, "journal/2026-11-20.md", "id: 2026-11-20\ntitle: Day\n",
-         "- Watched car motor racing today.")
+    note(
+        root,
+        "notes/secret-motor.md",
+        "title: Secret motor diary\nprivate: true\n",
+        "# Secret motor diary\n\nCar motor racing secrets.",
+    )
+    note(
+        root,
+        "journal/2026-11-20.md",
+        "id: 2026-11-20\ntitle: Day\n",
+        "- Watched car motor racing today.",
+    )
 
 
 def _blocks(d):
@@ -214,7 +239,8 @@ def test_dry_run_serves_what_a_real_prime_serves(vault, client):
     assert _blocks(dry["trimmed"]) == real["trimmed"]
     assert dry["chars"] == real["chars"] == len(ctx)
     ids = {i for b in dry["served"].values() for i in b} | {
-        i for b in dry["trimmed"].values() for i in b}
+        i for b in dry["trimmed"].values() for i in b
+    }
     assert "secret-motor" not in ids  # a private page never goes to an AI app
     core = {cid for (p, _, _), cid in prime.claim_ids(v).items() if p == "core"}
     if client == "mcp":  # an app no rule names: `unknown`, the core only
@@ -228,6 +254,7 @@ def test_dry_run_serves_what_a_real_prime_serves(vault, client):
 
 def test_dry_run_writes_nothing(vault, home, monkeypatch):
     from keepfold import index
+
     _aperture(vault)
     v = Vault(vault)
     c = Keepfold(v)
@@ -251,10 +278,19 @@ def test_dry_run_writes_nothing(vault, home, monkeypatch):
 def _withheld_pages(root):
     """_aperture, plus a private browsing page and a playbook only `personal` may get."""
     _aperture(root)
-    note(root, "browse/browse-private-2026-11-20.md", "id: browse-private-2026-11-20\n"
-         "title: Private browsing\nprivate: true\n", "# Private browsing\n\nCar motor racing.")
-    note(root, "notes/race-steps.md", "title: Race day steps\nkind: note\ntags: [playbook]\n"
-         "scope: personal\nsummary: car motor racing\n", "# Race day steps\n\nCar motor race.")
+    note(
+        root,
+        "browse/browse-private-2026-11-20.md",
+        "id: browse-private-2026-11-20\ntitle: Private browsing\nprivate: true\n",
+        "# Private browsing\n\nCar motor racing.",
+    )
+    note(
+        root,
+        "notes/race-steps.md",
+        "title: Race day steps\nkind: note\ntags: [playbook]\n"
+        "scope: personal\nsummary: car motor racing\n",
+        "# Race day steps\n\nCar motor race.",
+    )
 
 
 def _ids(d):
@@ -263,7 +299,10 @@ def _ids(d):
 
 def _same(a, b):
     return (_blocks(a["served"]), _blocks(a["trimmed"]), a["chars"]) == (
-        _blocks(b["served"]), _blocks(b["trimmed"]), b["chars"])
+        _blocks(b["served"]),
+        _blocks(b["trimmed"]),
+        b["chars"],
+    )
 
 
 def test_a_shared_index_serves_each_client_what_a_fresh_one_does(vault):
@@ -272,6 +311,7 @@ def test_a_shared_index_serves_each_client_what_a_fresh_one_does(vault):
     left in the index for the next."""
     from keepfold.catalog import Catalog
     from keepfold.index import Index
+
     _withheld_pages(vault)
     v = Vault(vault)
     shared = Index(v, Catalog.load(v), save=False)
@@ -285,7 +325,10 @@ def test_a_shared_index_serves_each_client_what_a_fresh_one_does(vault):
             got, fresh = dry_prime(v, client, PROMPT, index=shared), dry_prime(v, client, PROMPT)
             assert _same(got, fresh), client
             assert (_blocks(got["served"]), _blocks(got["trimmed"]), got["chars"]) == (
-                real["served"], real["trimmed"], len(ctx)), client
+                real["served"],
+                real["trimmed"],
+                len(ctx),
+            ), client
             ids = _ids(got)
             assert not ids & {"secret-motor", "browse-private-2026-11-20"}, client  # private
             if client == "claude-ai":  # every scope: the journal, the playbook, the line
@@ -301,6 +344,7 @@ def test_a_shared_index_serves_each_client_what_a_fresh_one_does(vault):
 def test_a_shared_index_sees_pages_added_edited_and_deleted(vault):
     from keepfold.catalog import Catalog
     from keepfold.index import Index
+
     v = Vault(vault)
     shared = Index(v, Catalog.load(v), save=False)
     try:
@@ -329,14 +373,28 @@ def test_a_shared_index_takes_each_runs_catalog(vault):
     def domains(with_concepts):
         out = ""
         for d, private in (("racing", True), ("cars", False)):
-            note(vault, f"domains/{d}.md", f"id: {d}\ntitle: {d.title()}\nkind: domain\n"
-                 + ("private: true\n" if private else ""), f"# {d.title()}")
-            note(vault, f"areas/{d}.motors.md", f"id: {d}.motors\ntitle: Motors\nkind: area\n"
-                 f"domain: {d}\n", "# Motors")
-            out += (f'  - id: "{d}"\n    title: "{d.title()}"\n    areas:\n'
-                    f'      - id: "{d}.motors"\n        title: "Motors"\n        concepts:'
-                    + (f'\n          - id: "{d}-turbo"\n            title: "Turbo"\n'
-                       if with_concepts else " []\n"))
+            note(
+                vault,
+                f"domains/{d}.md",
+                f"id: {d}\ntitle: {d.title()}\nkind: domain\n"
+                + ("private: true\n" if private else ""),
+                f"# {d.title()}",
+            )
+            note(
+                vault,
+                f"areas/{d}.motors.md",
+                f"id: {d}.motors\ntitle: Motors\nkind: area\ndomain: {d}\n",
+                "# Motors",
+            )
+            out += (
+                f'  - id: "{d}"\n    title: "{d.title()}"\n    areas:\n'
+                f'      - id: "{d}.motors"\n        title: "Motors"\n        concepts:'
+                + (
+                    f'\n          - id: "{d}-turbo"\n            title: "Turbo"\n'
+                    if with_concepts
+                    else " []\n"
+                )
+            )
         return out
 
     cat = (vault / "catalog.yaml").read_text(encoding="utf-8")
@@ -346,9 +404,12 @@ def test_a_shared_index_takes_each_runs_catalog(vault):
     try:
         dry_prime(v, "claude-ai", PROMPT, index=shared)
         for d in ("racing", "cars"):
-            note(vault, f"concepts/{d}-turbo.md", f'id: {d}-turbo\ntitle: "Turbo car motor"\n'
-                 f'parent: "[[{d}.motors]]"\ndomain: {d}\n',
-                 "# Turbo car motor\n\nHow a car motor turbo works, for motor racing.")
+            note(
+                vault,
+                f"concepts/{d}-turbo.md",
+                f'id: {d}-turbo\ntitle: "Turbo car motor"\nparent: "[[{d}.motors]]"\ndomain: {d}\n',
+                "# Turbo car motor\n\nHow a car motor turbo works, for motor racing.",
+            )
         (vault / "catalog.yaml").write_text(cat + domains(True), encoding="utf-8")
         got = dry_prime(v, "claude-ai", PROMPT, index=shared)
         assert "racing-turbo" not in _ids(got) and "cars-turbo" in _ids(got)
@@ -360,6 +421,7 @@ def test_a_shared_index_takes_each_runs_catalog(vault):
 def test_a_shared_index_writes_nothing(vault, home, monkeypatch):
     from keepfold import index
     from keepfold.catalog import Catalog
+
     _withheld_pages(vault)
     v = Vault(vault)
     c = Keepfold(v)
@@ -385,6 +447,7 @@ def test_a_shared_index_writes_nothing(vault, home, monkeypatch):
 
 def test_the_app_keeps_one_dry_run_index_and_lets_it_go(vault, monkeypatch):
     from keepfold.app import server
+
     _aperture(vault)
     srv, app = _serve(vault)
     try:
@@ -392,8 +455,15 @@ def test_the_app_keeps_one_dry_run_index_and_lets_it_go(vault, monkeypatch):
         first = call(app, "POST", "/api/xray/dryrun", body)[1]
         held = app.dry_index[1]
         assert call(app, "POST", "/api/xray/dryrun", {**body, "client": "mcp"})[0] == 200
-        assert call(app, "POST", "/api/xray/compare", {"prompt": PROMPT, "a": "claude-ai",
-                                                       "b": "cursor"})[0] == 200
+        assert (
+            call(
+                app,
+                "POST",
+                "/api/xray/compare",
+                {"prompt": PROMPT, "a": "claude-ai", "b": "cursor"},
+            )[0]
+            == 200
+        )
         assert app.dry_index[1] is held  # one index for dry runs and compares
         assert call(app, "POST", "/api/xray/dryrun", body)[1] == first
         assert not app.drop_dry()  # used just now
@@ -415,6 +485,7 @@ def test_dry_runs_on_a_shared_index_stay_quick_on_5k_notes(tmp_path, capsys):
 
     from keepfold.catalog import Catalog
     from keepfold.index import Index
+
     root = tmp_path / "big"
     _big(root)
     v = Vault(root)
@@ -428,8 +499,12 @@ def test_dry_runs_on_a_shared_index_stay_quick_on_5k_notes(tmp_path, capsys):
     finally:
         shared.db.close()
     with capsys.disabled():
-        print("\nX-ray dry runs on a shared index, 5k notes: " + ", ".join(
-            f"{c} {s:.2f} s" for c, s in zip(("claude-ai", "unknown") * 2, took, strict=True)))
+        print(
+            "\nX-ray dry runs on a shared index, 5k notes: "
+            + ", ".join(
+                f"{c} {s:.2f} s" for c, s in zip(("claude-ai", "unknown") * 2, took, strict=True)
+            )
+        )
     # ~0.5-1.0 s each here (a fresh index per run: ~1.3 s for claude-ai, ~6 s for unknown);
     # the bound guards against a regression
     assert max(took[1:]) < 1.5
@@ -437,12 +512,19 @@ def test_dry_runs_on_a_shared_index_stay_quick_on_5k_notes(tmp_path, capsys):
 
 def test_scope_bar_and_served_most_often(vault):
     from keepfold import profiles
+
     v = Vault(vault)
-    for client, ids in (("claude-code", ["engines", "pasta"]), ("claude-code", ["engines"]),
-                        ("claude-ai", ["engines"]), ("mystery-app", ["pasta"]),
-                        (None, ["pasta"]), ("cursor", ["engines"])):
-        xray.record(v, "keepfold_prime", client, {"related": ids, "profile": ["me/profile"]},
-                    {}, 10)
+    for client, ids in (
+        ("claude-code", ["engines", "pasta"]),
+        ("claude-code", ["engines"]),
+        ("claude-ai", ["engines"]),
+        ("mystery-app", ["pasta"]),
+        (None, ["pasta"]),
+        ("cursor", ["engines"]),
+    ):
+        xray.record(
+            v, "keepfold_prime", client, {"related": ids, "profile": ["me/profile"]}, {}, 10
+        )
     data = profiles.load(v)
     view = xray.view(v)
     g = {c["client"]: c for c in view["clients"]}
@@ -450,22 +532,34 @@ def test_scope_bar_and_served_most_often(vault):
     assert g["Claude Code"]["shared"] == ["Claude Desktop"]
     assert g["Claude Desktop"]["shared"] == ["Claude Code"]
     assert (g["Cursor"]["rule"], g["Cursor"]["scopes"], g["Cursor"]["shared"]) == (
-        "cursor", profiles.CODING, [])
+        "cursor",
+        profiles.CODING,
+        [],
+    )
     m = g["mystery-app"]
-    assert (m["name"], m["rule"], m["scopes"], m["shared"]) == ("mystery-app", None, ["core"],
-                                                                 [])
+    assert (m["name"], m["rule"], m["scopes"], m["shared"]) == ("mystery-app", None, ["core"], [])
     u = g["unknown"]
     assert (u["name"], u["rule"], u["scopes"]) == ("", None, ["core"])
     assert [(x["id"], x["count"]) for x in g["Claude Code"]["often"]] == [
-        ("engines", 2), ("pasta", 1)]  # me/ pages, served every time, are left out
+        ("engines", 2),
+        ("pasta", 1),
+    ]  # me/ pages, served every time, are left out
     assert view["profiles"] == data and view["profiles_max"] == profiles.MAX_PROFILES
     assert view["all_scopes"][0] == "all"
     # one matcher: scopes_for agrees with the rule the view shows
     assert profiles.scopes_for(data, "mystery-app") == frozenset(["core"])
     assert profiles.match(data, "Claude Code") == 0 and profiles.match(data, "") is None
     # the coding apps' own MCP client names get the coding profile, not the core only
-    for name in ("windsurf-client", "Windsurf", "antigravity-client", "Cline", "opencode",
-                 "JetBrains-IU-copilot-intellij", "gemini-cli-mcp-client", "cursor-vscode"):
+    for name in (
+        "windsurf-client",
+        "Windsurf",
+        "antigravity-client",
+        "Cline",
+        "opencode",
+        "JetBrains-IU-copilot-intellij",
+        "gemini-cli-mcp-client",
+        "cursor-vscode",
+    ):
         assert profiles.scopes_for(profiles.DEFAULT, name) == frozenset(profiles.CODING), name
 
 
@@ -475,9 +569,14 @@ def test_dry_run_endpoint(vault):
     try:
         body = {"client": "claude-ai", "prompt": PROMPT}
         assert call(app, "POST", "/api/xray/dryrun", body, token=False)[0] == 401
-        for bad in ({"client": 7, "prompt": PROMPT}, {"client": "x" * 101, "prompt": PROMPT},
-                    {"client": "cursor", "prompt": 7}, {"client": "cursor", "prompt": " "},
-                    {"client": "cursor", "prompt": "a" * 2001}, {"prompt": PROMPT}):
+        for bad in (
+            {"client": 7, "prompt": PROMPT},
+            {"client": "x" * 101, "prompt": PROMPT},
+            {"client": "cursor", "prompt": 7},
+            {"client": "cursor", "prompt": " "},
+            {"client": "cursor", "prompt": "a" * 2001},
+            {"prompt": PROMPT},
+        ):
             assert call(app, "POST", "/api/xray/dryrun", bad)[0] == 400, bad
         status, js, *_ = call(app, "POST", "/api/xray/dryrun", body)
         assert status == 200 and js["chars"] > 0 and set(js) == {"served", "trimmed", "chars"}
@@ -494,35 +593,47 @@ def test_dry_run_endpoint(vault):
 
 def test_test_recall_endpoint_ranks_with_scores_and_writes_nothing(vault, home, monkeypatch):
     from keepfold import index
+
     _withheld_pages(vault)
     monkeypatch.setattr(index, "SNAPSHOT_MIN", 0)  # any refresh would save the snapshot
     srv, app = _serve(vault)
     try:
         body = {"client": "claude-ai", "query": "car motor"}
         assert call(app, "POST", "/api/xray/recall", body, token=False)[0] == 401
-        for bad in ({"client": 7, "query": "x"}, {"client": "cursor", "query": 7},
-                    {"client": "cursor", "query": " "}, {"client": "cursor", "query": "a" * 501},
-                    {"query": "x"}):
+        for bad in (
+            {"client": 7, "query": "x"},
+            {"client": "cursor", "query": 7},
+            {"client": "cursor", "query": " "},
+            {"client": "cursor", "query": "a" * 501},
+            {"query": "x"},
+        ):
             assert call(app, "POST", "/api/xray/recall", bad)[0] == 400, bad
 
         def files():
-            return {p: p.read_bytes() for d in (vault, home) for p in d.rglob("*")
-                    if p.is_file() and ".keepfold/lock" not in p.as_posix()}
+            return {
+                p: p.read_bytes()
+                for d in (vault, home)
+                for p in d.rglob("*")
+                if p.is_file() and ".keepfold/lock" not in p.as_posix()
+            }
 
         call(app, "POST", "/api/xray/recall", body)  # builds the shared index once
         before = files()
         status, js, *_ = call(app, "POST", "/api/xray/recall", body)
         assert status == 200 and set(js) == {"hits", "ms", "keyword_only"} and js["ms"] >= 0
-        assert js["hits"] and all(isinstance(h["score"], float) and h["why"].endswith(".")
-                                  for h in js["hits"])
-        assert [h["score"] for h in js["hits"]] == sorted((h["score"] for h in js["hits"]),
-                                                          reverse=True)
+        assert js["hits"] and all(
+            isinstance(h["score"], float) and h["why"].endswith(".") for h in js["hits"]
+        )
+        assert [h["score"] for h in js["hits"]] == sorted(
+            (h["score"] for h in js["hits"]), reverse=True
+        )
         assert "Engines" in [h["title"] for h in js["hits"]]
         dumped = json.dumps(js)
         for text in ("Secret motor", "secret-motor", "browse-private"):
             assert text not in dumped  # a private page never shows
-        coding = json.dumps(call(app, "POST", "/api/xray/recall",
-                                 {"client": "cursor", "query": "car motor"})[1])
+        coding = json.dumps(
+            call(app, "POST", "/api/xray/recall", {"client": "cursor", "query": "car motor"})[1]
+        )
         assert "Race day steps" in dumped and "Race day steps" not in coding  # its rule limits it
         assert files() == before  # no eval row, no recall log, no event, no cache
         assert not (vault / xray.RING).exists()

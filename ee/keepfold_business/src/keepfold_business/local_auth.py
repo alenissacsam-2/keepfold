@@ -32,7 +32,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from keepfold_business.store import Store
 from keepfold_business.tokens import audit
 
-SCRYPT_N, SCRYPT_R, SCRYPT_P = 2 ** 15, 8, 1  # about 50-100 ms; tests may lower N
+SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**15, 8, 1  # about 50-100 ms; tests may lower N
 MIN_PW, MAX_PW = 12, 1024  # the cap stops a megabyte password from being a scrypt DoS
 LOCK_AFTER, LOCK_MINUTES = 5, 15
 STEP, DIGITS, DRIFT = 30, 6, 1
@@ -52,14 +52,16 @@ class WeakPassword(ValueError):
 
 # ---- passwords -----------------------------------------------------------------------------------
 
+
 def check_policy(password: str) -> None:
     if not isinstance(password, str) or not MIN_PW <= len(password) <= MAX_PW:
         raise WeakPassword(f"a password is {MIN_PW} to {MAX_PW} characters")
 
 
 def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
-    return hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, dklen=64,
-                          maxmem=256 * r * n * p)
+    return hashlib.scrypt(
+        password.encode(), salt=salt, n=n, r=r, p=p, dklen=64, maxmem=256 * r * n * p
+    )
 
 
 def _b64(b: bytes) -> str:
@@ -83,7 +85,7 @@ def check_password(stored: str | None, password: str) -> bytes | None:
     try:
         kind, n, r, p, salt, want = (stored or "").split("$")
         n, r, p = int(n), int(r), int(p)
-        if kind != "scrypt" or not (2 <= n <= 2 ** 20 and 1 <= r <= 32 and 1 <= p <= 16):
+        if kind != "scrypt" or not (2 <= n <= 2**20 and 1 <= r <= 32 and 1 <= p <= 16):
             raise ValueError
         salt, want = _unb64(salt), _unb64(want)
     except ValueError:
@@ -97,6 +99,7 @@ def check_password(stored: str | None, password: str) -> bytes | None:
 
 # ---- TOTP (RFC 6238) -----------------------------------------------------------------------------
 
+
 def new_secret() -> str:
     return base64.b32encode(secrets.token_bytes(20)).decode()  # 32 characters, no padding
 
@@ -108,8 +111,8 @@ def totp(secret_b32: str, at: float, *, step: int = STEP, digits: int = DIGITS) 
 def _code(key: bytes, counter: int, digits: int = DIGITS) -> str:
     mac = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
     off = mac[-1] & 0x0F
-    n = struct.unpack(">I", mac[off:off + 4])[0] & 0x7FFFFFFF
-    return str(n % 10 ** digits).zfill(digits)
+    n = struct.unpack(">I", mac[off : off + 4])[0] & 0x7FFFFFFF
+    return str(n % 10**digits).zfill(digits)
 
 
 def match(secret_b32: str, code: str, last: int, now: float) -> int | None:
@@ -126,8 +129,10 @@ def match(secret_b32: str, code: str, last: int, now: float) -> int | None:
 
 def otpauth(email: str, secret_b32: str) -> str:
     label = quote(f"{ISSUER}:{email}", safe="@:")
-    return (f"otpauth://totp/{label}?secret={secret_b32}&issuer={ISSUER}"
-            f"&algorithm=SHA1&digits={DIGITS}&period={STEP}")
+    return (
+        f"otpauth://totp/{label}?secret={secret_b32}&issuer={ISSUER}"
+        f"&algorithm=SHA1&digits={DIGITS}&period={STEP}"
+    )
 
 
 def _seal(key: bytes, user_id: str, secret_b32: str, last: int) -> str:
@@ -144,11 +149,12 @@ def _open(key: bytes, user_id: str, sealed: str | None) -> tuple[str, int] | Non
             return None
         secret, last = AESGCM(key).decrypt(raw[:12], raw[12:], user_id.encode()).decode().split(":")
         return secret, int(last)
-    except (ValueError, InvalidTag):
+    except ValueError, InvalidTag:
         return None
 
 
 # ---- enrolment and sign-in -----------------------------------------------------------------------
+
 
 def enroll(st: Store, user_id: str, email: str, password: str) -> dict:
     """Set a user's password and a new TOTP secret (any earlier ones stop working; the lockout is
@@ -156,8 +162,14 @@ def enroll(st: Store, user_id: str, email: str, password: str) -> dict:
     check_policy(password)
     stored, key = hash_password(password)
     secret = new_secret()
-    st.creds_set(user_id, pw=stored, totp_secret=_seal(key, user_id, secret, 0), totp_on=1,
-                 failures=0, locked_until=None)
+    st.creds_set(
+        user_id,
+        pw=stored,
+        totp_secret=_seal(key, user_id, secret, 0),
+        totp_on=1,
+        failures=0,
+        locked_until=None,
+    )
     return {"totp_secret": secret, "otpauth": otpauth(email, secret)}
 
 
@@ -168,8 +180,15 @@ def _stamp(t: datetime) -> str:
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def sign_in(st: Store, email: str, password: str, code: str, *, ip: str | None = None,
-            now: float | None = None) -> str:
+def sign_in(
+    st: Store,
+    email: str,
+    password: str,
+    code: str,
+    *,
+    ip: str | None = None,
+    now: float | None = None,
+) -> str:
     """The user id for a right email, password and current TOTP code; SignInFailed otherwise.
     An invited user becomes active (taking a seat) at their first sign-in. Audited: auth.signin,
     auth.fail, auth.lockout."""
@@ -198,14 +217,16 @@ def sign_in(st: Store, email: str, password: str, code: str, *, ip: str | None =
         if step is None:
             failures = (c["failures"] or 0) + 1
             if failures >= LOCK_AFTER:
-                st.creds_set(uid, failures=0,
-                             locked_until=_stamp(t + timedelta(minutes=LOCK_MINUTES)))
+                st.creds_set(
+                    uid, failures=0, locked_until=_stamp(t + timedelta(minutes=LOCK_MINUTES))
+                )
                 audit(st.root, "auth.lockout", uid, "web", minutes=LOCK_MINUTES, ip=ip)
             else:
                 st.creds_set(uid, failures=failures)
             raise fail(uid, "password" if key is None else "totp")
-        st.creds_set(uid, totp_secret=_seal(key, uid, opened[0], step), failures=0,
-                     locked_until=None)
+        st.creds_set(
+            uid, totp_secret=_seal(key, uid, opened[0], step), failures=0, locked_until=None
+        )
     if u["status"] == "invited":
         try:
             st.users_set(uid, status="active")
@@ -218,6 +239,7 @@ def sign_in(st: Store, email: str, password: str, code: str, *, ip: str | None =
 
 
 # ---- per-IP limits -------------------------------------------------------------------------------
+
 
 class Limiter:
     """At most `limit` attempts per `window` seconds from one IP address. shortcut: in this
@@ -233,8 +255,9 @@ class Limiter:
         key = ip or "-"
         with self._lock:
             if len(self._hits) > 10_000:  # forget idle addresses so memory stays bounded
-                self._hits = {k: q for k, q in self._hits.items()
-                              if q and q[-1] > now - self.window}
+                self._hits = {
+                    k: q for k, q in self._hits.items() if q and q[-1] > now - self.window
+                }
             q = self._hits.setdefault(key, deque())
             while q and q[0] <= now - self.window:
                 q.popleft()

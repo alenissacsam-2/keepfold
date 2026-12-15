@@ -30,12 +30,20 @@ def parse_one(job: tuple[str, str, str, bool, str]) -> tuple[Any, ...]:
         data = path.read_bytes()
         text = data.decode("utf-8")
         parts = vault_mod._split(text)
-        note = Note(path, kind, path.stem,
-                    CommentedMap() if parts is None else vault_mod._load_fm(parts[1]),
-                    text if parts is None else parts[3])
+        note = Note(
+            path,
+            kind,
+            path.stem,
+            CommentedMap() if parts is None else vault_mod._load_fm(parts[1]),
+            text if parts is None else parts[3],
+        )
         derived = index_cols.derive(note)  # on the ruamel values, as the serial path does
         note = Note(path, kind, note.id, index_cols.plain(note.fields), note.body)
-        return ("ok", note, derived, hashlib.blake2b(data, digest_size=16).digest()
-                if hash_it else None)
+        return (
+            "ok",
+            note,
+            derived,
+            hashlib.blake2b(data, digest_size=16).digest() if hash_it else None,
+        )
     except Exception as e:  # noqa: BLE001  (YAML, encoding: the main process skips the page)
         return ("err", type(e).__name__, vault_mod.parse_error(e))

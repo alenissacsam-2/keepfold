@@ -41,9 +41,14 @@ BACKLOG_S_PER_K = {10_000: 60.0, 50_000: 72.0}  # 10 min and 60 min for the whol
 SIZES = [10_000] + ([50_000] if os.environ.get("KEEPFOLD_PERF_50K") == "1" else [])
 NAMES = [f"Person{chr(97 + i // 26)}{chr(97 + i % 26)}" for i in range(300)]
 THINGS = "boxes lamps clocks jars chairs kites cards pots bikes bags".split()
-FRAMES = ["{N} keeps {k} {o} in the shed.", "{N} has {k} {o} at home.",
-          "{N} does not keep {k} {o} in the shed.", "{N} sells {k} {o} every week.",
-          "{N} signed the lease on 2026-03-{d:02d}.", "{N} was hired on 2026-04-{d:02d}."]
+FRAMES = [
+    "{N} keeps {k} {o} in the shed.",
+    "{N} has {k} {o} at home.",
+    "{N} does not keep {k} {o} in the shed.",
+    "{N} sells {k} {o} every week.",
+    "{N} signed the lease on 2026-03-{d:02d}.",
+    "{N} was hired on 2026-04-{d:02d}.",
+]
 
 
 def make_pages(root: Path, n: int) -> None:
@@ -51,12 +56,19 @@ def make_pages(root: Path, n: int) -> None:
     (root / "resources").mkdir()
     rng = random.Random(7)
     for i in range(n):
-        lines = [FRAMES[rng.randrange(len(FRAMES))].format(
-            N=rng.choice(NAMES), o=rng.choice(THINGS), k=rng.randrange(3, 60),
-            d=rng.randrange(1, 29)) for _ in range(6)]
+        lines = [
+            FRAMES[rng.randrange(len(FRAMES))].format(
+                N=rng.choice(NAMES),
+                o=rng.choice(THINGS),
+                k=rng.randrange(3, 60),
+                d=rng.randrange(1, 29),
+            )
+            for _ in range(6)
+        ]
         body = "\n".join(f"- {ln}" for ln in lines)
         (root / "resources" / f"r-{i}.md").write_text(
-            f'---\ntitle: "Page {i}"\n---\n# Page {i}\n\n{body}\n', encoding="utf-8")
+            f'---\ntitle: "Page {i}"\n---\n# Page {i}\n\n{body}\n', encoding="utf-8"
+        )
 
 
 def _ledger_all_done(root: Path) -> int:
@@ -125,10 +137,12 @@ def test_night_nli_cost(tmp_path, pages, monkeypatch, capsys):
     res = _tick(app)[1]
     assert res["left"] == 0 and res["pages"] == 0 and res["flags"] == 0
     med = statistics.median(tick_s)
-    report = [f"[{pages} pages] build+ledger {build_s:.0f}s",
-              f"no-change tick: first {first:.3f}s, then median {med:.3f}s p95 "
-              f"{_p95(tick_s):.3f}s | floor (index+ledger open): median "
-              f"{statistics.median(floor_s):.3f}s p95 {_p95(floor_s):.3f}s"]
+    report = [
+        f"[{pages} pages] build+ledger {build_s:.0f}s",
+        f"no-change tick: first {first:.3f}s, then median {med:.3f}s p95 "
+        f"{_p95(tick_s):.3f}s | floor (index+ledger open): median "
+        f"{statistics.median(floor_s):.3f}s p95 {_p95(floor_s):.3f}s",
+    ]
     if med > NO_CHANGE_S:
         prof = cProfile.Profile()
         prof.runcall(nli.run, app, time.monotonic() + CAP_S)
@@ -159,8 +173,10 @@ def test_night_nli_cost(tmp_path, pages, monkeypatch, capsys):
     monkeypatch.setattr(nli.EventLog, "append", lambda self, **kw: {})
     secs, out = _tick(app)
     per_k = secs / max(out["pages"], 1) * 1000
-    report.append(f"backlog, rules only, budgets lifted: {out['pages']} pages in {secs:.1f}s = "
-                  f"{per_k:.1f}s per 1k pages ({dict(out)}); longest tick {max(TICKS):.2f}s")
+    report.append(
+        f"backlog, rules only, budgets lifted: {out['pages']} pages in {secs:.1f}s = "
+        f"{per_k:.1f}s per 1k pages ({dict(out)}); longest tick {max(TICKS):.2f}s"
+    )
     with capsys.disabled():
         print("\n" + "\n".join(report))
     assert med <= NO_CHANGE_S, f"no-change tick {med:.2f}s > {NO_CHANGE_S}s"

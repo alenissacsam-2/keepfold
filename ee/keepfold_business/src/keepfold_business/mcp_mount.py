@@ -110,15 +110,23 @@ class Registry:
         from keepfold.mcp_adapter import add_middleware
         from keepfold.mcp_server import build_server
         from keepfold.vault import Vault
+
         spaces.ensure_personal(self.root, p.user_id)
         hooks = self.hooks_cls(self.root, self.store, p, view, self.indexes)
         server = build_server(Vault(view.personal), "owner", hooks=hooks)
         add_middleware(server, hooks.tools_list)
         # the app's own Host allowlist guards DNS rebinding; the SDK's would refuse team names
-        server.streamable_http_app(session_idle_timeout=IDLE_S, transport_security=(
-            TransportSecuritySettings(enable_dns_rebinding_protection=False)))
-        return _Entry((p.token_id or "", instance), Caller(p, view), server,
-                      server.session_manager, hooks=hooks)
+        server.streamable_http_app(
+            session_idle_timeout=IDLE_S,
+            transport_security=(TransportSecuritySettings(enable_dns_rebinding_protection=False)),
+        )
+        return _Entry(
+            (p.token_id or "", instance),
+            Caller(p, view),
+            server,
+            server.session_manager,
+            hooks=hooks,
+        )
 
     async def _run(self, e: _Entry, *, task_status=anyio.TASK_STATUS_IGNORED) -> None:
         e.loop, e.stop = asyncio.get_running_loop(), anyio.Event()
@@ -178,21 +186,24 @@ class Registry:
             return 0
         now = time.monotonic() if now is None else now
         killed = tokens.killed(self.store)
-        live = {} if killed else {
-            t["id"]: t["user_id"] for t in self.store.tokens_list(live=True)}
+        live = {} if killed else {t["id"]: t["user_id"] for t in self.store.tokens_list(live=True)}
         if not killed:
             # an app's sign-in (oauth.py: one tokens row per grant, its hash rotated at each
             # refresh) keeps its server from its access token's expiry to its next refresh
-            live |= {r["id"]: r["user_id"] for r in self.store._all(
-                "SELECT t.id, t.user_id FROM tokens t JOIN oauth_codes c ON c.token_id = t.id "
-                "AND c.kind = 'refresh' AND c.used_at IS NULL AND c.expires_at > ? "
-                "WHERE t.revoked_at IS NULL", store_now())}
+            live |= {
+                r["id"]: r["user_id"]
+                for r in self.store._all(
+                    "SELECT t.id, t.user_id FROM tokens t JOIN oauth_codes c ON c.token_id = t.id "
+                    "AND c.kind = 'refresh' AND c.used_at IS NULL AND c.expires_at > ? "
+                    "WHERE t.revoked_at IS NULL",
+                    store_now(),
+                )
+            }
         active = {u["id"] for u in self.store.users_list("active")}
         stale = {e.key[0] for e in entries if live.get(e.key[0]) not in active}
         idle = [e.key for e in entries if not e.busy and now - e.last > IDLE_S]
         with self._lock:
-            gone = [self._entries.pop(k) for k in list(self._entries)
-                    if k[0] in stale or k in idle]
+            gone = [self._entries.pop(k) for k in list(self._entries) if k[0] in stale or k in idle]
         self._stop(gone)
         return len(gone)
 
@@ -202,21 +213,27 @@ class Registry:
 _fails: dict[tuple[Path, str], float] = {}
 
 
-def _unauthorized(root: Path, code: str, given: bool, host: str = "",
-                  via: str = "mcp") -> Response:
+def _unauthorized(root: Path, code: str, given: bool, host: str = "", via: str = "mcp") -> Response:
     t = time.monotonic()
     if t - _fails.get((root, via), -AUTH_FAIL_EVERY) >= AUTH_FAIL_EVERY:
         _fails[root, via] = t
         try:
-            audit.record(root, "auth.fail", actor="-", via=via, result="error",
-                         meta={"code": code})
+            audit.record(root, "auth.fail", actor="-", via=via, result="error", meta={"code": code})
         except Exception as e:  # noqa: BLE001
             log.error("audit record failed: %s", type(e).__name__)
-    return JSONResponse({"error": "unauthorized", "message": "A valid team token is needed."},
-                        401, headers={"WWW-Authenticate": REALM + (
-                            f', resource_metadata="https://{host}{PRM_PATH}{MCP_PATH}"'
-                            if HOST_RE.fullmatch(host) else "") + (
-                            ', error="invalid_token"' if given else "")})
+    return JSONResponse(
+        {"error": "unauthorized", "message": "A valid team token is needed."},
+        401,
+        headers={
+            "WWW-Authenticate": REALM
+            + (
+                f', resource_metadata="https://{host}{PRM_PATH}{MCP_PATH}"'
+                if HOST_RE.fullmatch(host)
+                else ""
+            )
+            + (', error="invalid_token"' if given else "")
+        },
+    )
 
 
 def _host(scope) -> str:
@@ -255,8 +272,9 @@ class _Auth:
         if isinstance(got, Denied):
             if got.code == "policy" and raw is not None:
                 return JSONResponse({"error": "forbidden"}, 403)
-            return await anyio.to_thread.run_sync(_unauthorized, self.root, got.code,
-                                                  raw is not None, host, self.via)
+            return await anyio.to_thread.run_sync(
+                _unauthorized, self.root, got.code, raw is not None, host, self.via
+            )
         scope.setdefault("state", {})["user_id"] = got[0].user_id  # for the access log
         return got
 
@@ -273,15 +291,17 @@ class Dispatcher(_Auth):
         if isinstance(got, Response):
             return await got(scope, receive, send)
         p, view = got
-        instance = next((v.decode("latin-1") for k, v in scope["headers"]
-                         if k == INSTANCE.encode()), "default")
+        instance = next(
+            (v.decode("latin-1") for k, v in scope["headers"] if k == INSTANCE.encode()), "default"
+        )
         if not INSTANCE_RE.match(instance):
             return await PlainTextResponse("Bad X-Keepfold-Instance.", 400)(scope, receive, send)
         with seams.acting_as(Caller(p, view)):
             e = await self.registry.get(scope["app"].state.task_group, p, view, instance)
             if e.closed:  # revoked between the check and here
                 return await _unauthorized(self.root, "auth", True, _host(scope))(
-                    scope, receive, send)
+                    scope, receive, send
+                )
             e.busy += 1
             try:
                 await e.mgr.handle_request(scope, receive, send)
@@ -292,6 +312,7 @@ class Dispatcher(_Auth):
 
 # ---- the prime hook ------------------------------------------------------------------------------
 
+
 def _hook_answer(root: Path, indexes, p: Principal, view: View, raw: str, client: str) -> str:
     """The core prime hook on the member's personal space, plus the shared spaces' prime block
     for a real prompt (the client's prompt event, a valid session id, not a machine line, the
@@ -299,8 +320,11 @@ def _hook_answer(root: Path, indexes, p: Principal, view: View, raw: str, client
     personal space (so the hook's root is that space, never the team root)."""
     from keepfold import idmask, prime_hook
     from keepfold_business import federate
-    with seams.acting_as(Caller(p, view)), taint.pinned({**taint.config(),
-                                                         "vault": str(view.personal)}):
+
+    with (
+        seams.acting_as(Caller(p, view)),
+        taint.pinned({**taint.config(), "vault": str(view.personal)}),
+    ):
         spaces.ensure_personal(root, p.user_id)
         out, _late = prime_hook.answer(raw, client, vault_env=str(view.personal))
         n = 0
@@ -308,23 +332,41 @@ def _hook_answer(root: Path, indexes, p: Principal, view: View, raw: str, client
             hook = json.loads(raw)
             ask = prime_hook.CLIENTS[client][1]
             prompt = hook.get("prompt") if isinstance(hook, dict) else None
-            real = (isinstance(prompt, str) and prompt.strip() and hook.get("hook_event_name")
-                    == ask and isinstance(sid := hook.get("session_id"), str)
-                    and prime_hook.SID_RE.fullmatch(sid) and not prime_hook.MACHINE.match(prompt)
-                    and prime_hook.OFF_LINE not in out)
-            got = json.loads(out) if out.startswith("{") else {
-                "hookSpecificOutput": {"hookEventName": ask, "additionalContext": ""}}
+            real = (
+                isinstance(prompt, str)
+                and prompt.strip()
+                and hook.get("hook_event_name") == ask
+                and isinstance(sid := hook.get("session_id"), str)
+                and prime_hook.SID_RE.fullmatch(sid)
+                and not prime_hook.MACHINE.match(prompt)
+                and prime_hook.OFF_LINE not in out
+            )
+            got = (
+                json.loads(out)
+                if out.startswith("{")
+                else {"hookSpecificOutput": {"hookEventName": ask, "additionalContext": ""}}
+            )
             spec = got.get("hookSpecificOutput")
             if real and (view.read or federate.has_conns(root)) and isinstance(spec, dict):
                 if block := federate.prime_block(view, indexes, prompt):
-                    spec["additionalContext"] = "\n\n".join(filter(None, (
-                        spec.get("additionalContext"), idmask.mask(block, idmask.active()))))
+                    spec["additionalContext"] = "\n\n".join(
+                        filter(
+                            None,
+                            (spec.get("additionalContext"), idmask.mask(block, idmask.active())),
+                        )
+                    )
                     out, n = json.dumps(got), 1
         except Exception as e:  # noqa: BLE001  (the personal answer stands; the type only)
             log.error("shared prime for the hook failed: %s", type(e).__name__)
     try:
-        audit.record(root, "mcp.read", actor=p.user_id, via="mcp", result="ok",
-                     meta={"tool": "hook", **({"shared": n} if n else {})})
+        audit.record(
+            root,
+            "mcp.read",
+            actor=p.user_id,
+            via="mcp",
+            result="ok",
+            meta={"tool": "hook", **({"shared": n} if n else {})},
+        )
     except Exception as e:  # noqa: BLE001
         log.error("audit record failed: %s", type(e).__name__)
     return out
@@ -334,6 +376,7 @@ def routes(root: Path, store: Store, cfg, indexes) -> list:
     """`/mcp` and `/api/team/hook`, with one Registry (as `routes(...)[0].endpoint.registry`
     through the Dispatcher)."""
     from keepfold import prime_hook
+
     registry = Registry(root, store, indexes)
     mcp = Dispatcher(root, store, registry)
     auth = _Auth(root, store)
@@ -349,13 +392,16 @@ def routes(root: Path, store: Store, cfg, indexes) -> list:
         out = await anyio.to_thread.run_sync(_hook_answer, auth.root, indexes, *got, raw, client)
         return PlainTextResponse(out)
 
-    return [Route(MCP_PATH, mcp, methods=["GET", "POST", "DELETE"]),
-            Route(HOOK_PATH, hook, methods=["POST"])]
+    return [
+        Route(MCP_PATH, mcp, methods=["GET", "POST", "DELETE"]),
+        Route(HOOK_PATH, hook, methods=["POST"]),
+    ]
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
     """The MCP mount, the hook relay, and the sweep job (revoked, disabled and idle servers)."""
     from keepfold_business.server import Job
+
     store = Store(Path(root))
     r = routes(root, store, cfg, spaces.Indexes(root))
     registry = r[0].endpoint.registry

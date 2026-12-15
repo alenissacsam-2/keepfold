@@ -41,14 +41,16 @@ def test_golden(case: str) -> None:
     recs, _ = fixture(case)
     golden = FIX / (case.rsplit(".", 1)[0] + ".records.jsonl")
     if os.environ.get("KEEPFOLD_WRITE_GOLDEN") == "1":
-        golden.write_text("".join(memrec.dumps(r) + "\n" for r in recs), encoding="utf-8",
-                          newline="\n")
+        golden.write_text(
+            "".join(memrec.dumps(r) + "\n" for r in recs), encoding="utf-8", newline="\n"
+        )
         return
     want = [json.loads(ln) for ln in golden.read_text(encoding="utf-8").splitlines()]
     assert [memrec.to_dict(r) for r in recs] == want
 
 
 # ---- inputs ----
+
 
 def test_dump_report() -> None:
     recs, rep = fixture("dump_users.json")
@@ -103,24 +105,61 @@ def test_missing_file_raises_oserror(tmp_path: Path) -> None:
 
 # ---- profile lines ----
 
-@pytest.mark.parametrize(("topic", "hint"), [
-    ("basic_info", "profile"), ("contact_info", "profile"), ("education", "profile"),
-    ("demographics", "profile"), ("work", "profile"), ("life_event", "profile"),
-    ("interest", "preference"), ("Psychological", "preference"), ("custom", "other")])
+
+@pytest.mark.parametrize(
+    ("topic", "hint"),
+    [
+        ("basic_info", "profile"),
+        ("contact_info", "profile"),
+        ("education", "profile"),
+        ("demographics", "profile"),
+        ("work", "profile"),
+        ("life_event", "profile"),
+        ("interest", "preference"),
+        ("Psychological", "preference"),
+        ("custom", "other"),
+    ],
+)
 def test_topic_hint(topic: str, hint: str, tmp_path: Path) -> None:
     (rec,), _ = unit(tmp_path, profiles=[prof("a", "t", topic)])
     assert rec.kind_hint == hint
 
 
 def test_profile_fields(tmp_path: Path) -> None:
-    (rec,), _ = run({"project": "pr", "users": [{"id": "u7", "profiles": [prof(
-        "a", " Alice ", "basic_info", "name", created_at="2026-01-05T10:00:00Z",
-        updated_at="2026-02-01")]}]}, tmp_path)
-    assert (rec.kind, rec.text, rec.source_id, rec.source_tool) == ("claim", "name: Alice", "a",
-                                                                    "memobase")
+    (rec,), _ = run(
+        {
+            "project": "pr",
+            "users": [
+                {
+                    "id": "u7",
+                    "profiles": [
+                        prof(
+                            "a",
+                            " Alice ",
+                            "basic_info",
+                            "name",
+                            created_at="2026-01-05T10:00:00Z",
+                            updated_at="2026-02-01",
+                        )
+                    ],
+                }
+            ],
+        },
+        tmp_path,
+    )
+    assert (rec.kind, rec.text, rec.source_id, rec.source_tool) == (
+        "claim",
+        "name: Alice",
+        "a",
+        "memobase",
+    )
     assert rec.scope == {"user": "u7", "project": "pr"}
     assert (rec.category, rec.tags, rec.origin, rec.inference) == (
-        "basic_info", ("basic_info", "name"), "ai", True)
+        "basic_info",
+        ("basic_info", "name"),
+        "ai",
+        True,
+    )
     assert (rec.source_time, rec.time_source) == ("2026-01-05T10:00:00Z", "created")
     assert rec.extra == {"updated_at": "2026-02-01"}
 
@@ -139,34 +178,52 @@ def test_bad_created_at_is_not_a_time(tmp_path: Path) -> None:
 
 # ---- history from profile_delta ----
 
+
 def _ev(eid: str, when: str, *deltas: tuple[str, str, str]) -> dict[str, Any]:
-    return {"id": eid, "created_at": when, "event_data": {"profile_delta": [
-        {"content": c, "attributes": {"topic": t, "sub_topic": s}} for c, t, s in deltas]}}
+    return {
+        "id": eid,
+        "created_at": when,
+        "event_data": {
+            "profile_delta": [
+                {"content": c, "attributes": {"topic": t, "sub_topic": s}} for c, t, s in deltas
+            ]
+        },
+    }
 
 
 def test_delta_chain_becomes_past_claims(tmp_path: Path) -> None:
     recs, _ = unit(
         tmp_path,
         profiles=[prof("p", "jazz", "interest", "genre", updated_at="2026-04-10T00:00:00Z")],
-        events=[_ev("e2", "2026-03-01T00:00:00Z", ("rock", "interest", "genre")),
-                _ev("e1", "2026-02-01T00:00:00Z", ("pop", "interest", "genre"))])
+        events=[
+            _ev("e2", "2026-03-01T00:00:00Z", ("rock", "interest", "genre")),
+            _ev("e1", "2026-02-01T00:00:00Z", ("pop", "interest", "genre")),
+        ],
+    )
     assert [(r.source_id, r.status, r.text, r.valid_to) for r in recs] == [
         ("e1@d1", "past", "genre: pop", "2026-03-01T00:00:00Z"),
         ("e2@d1", "past", "genre: rock", "2026-04-10T00:00:00Z"),
-        ("p", "live", "genre: jazz", None)]
+        ("p", "live", "genre: jazz", None),
+    ]
     assert recs[2].supersedes == "e2@d1"
     assert recs[0].note == "memobase profile_delta" and recs[0].time_source == "created"
 
 
 def test_delta_equal_to_live_line_is_not_a_past_claim(tmp_path: Path) -> None:
-    recs, _ = unit(tmp_path, profiles=[prof("p", "Asha", "basic_info", "name")],
-                   events=[_ev("e", "2026-01-01T00:00:00Z", ("Asha", "basic_info", "name"))])
+    recs, _ = unit(
+        tmp_path,
+        profiles=[prof("p", "Asha", "basic_info", "name")],
+        events=[_ev("e", "2026-01-01T00:00:00Z", ("Asha", "basic_info", "name"))],
+    )
     assert [r.source_id for r in recs] == ["p"] and recs[0].supersedes == ""
 
 
 def test_delta_matches_by_topic_and_sub_topic_ignoring_case(tmp_path: Path) -> None:
-    recs, _ = unit(tmp_path, profiles=[prof("p", "new", "Interest", "Genre")],
-                   events=[_ev("e", "2026-01-01T00:00:00Z", ("old", "interest", "genre"))])
+    recs, _ = unit(
+        tmp_path,
+        profiles=[prof("p", "new", "Interest", "Genre")],
+        events=[_ev("e", "2026-01-01T00:00:00Z", ("old", "interest", "genre"))],
+    )
     assert [r.status for r in recs] == ["past", "live"]
 
 
@@ -184,25 +241,47 @@ def test_bad_delta_shapes_are_ignored(tmp_path: Path) -> None:
 
 # ---- events and gists ----
 
+
 def test_gist_and_tip_are_episodes(tmp_path: Path) -> None:
-    recs, _ = unit(tmp_path, gists=[{"id": "g", "gist_data": {"content": "Did a thing."},
-                                     "created_at": "2026-04-10T08:00:00Z", "similarity": 0.5}],
-                   events=[{"id": "e", "created_at": "2026-02-01T00:00:00Z", "event_data": {
-                       "event_tip": "Tip text", "event_tags": [
-                           {"tag": "mood", "value": "ok"}, {"tag": "", "value": "x"}, 4]}}])
+    recs, _ = unit(
+        tmp_path,
+        gists=[
+            {
+                "id": "g",
+                "gist_data": {"content": "Did a thing."},
+                "created_at": "2026-04-10T08:00:00Z",
+                "similarity": 0.5,
+            }
+        ],
+        events=[
+            {
+                "id": "e",
+                "created_at": "2026-02-01T00:00:00Z",
+                "event_data": {
+                    "event_tip": "Tip text",
+                    "event_tags": [{"tag": "mood", "value": "ok"}, {"tag": "", "value": "x"}, 4],
+                },
+            }
+        ],
+    )
     g, t = recs
     assert (g.source_id, g.text, g.kind_hint, g.origin) == ("g", "Did a thing.", "episode", "ai")
     assert (g.source_time, g.time_source) == ("2026-04-10T08:00:00Z", "created")
-    assert (t.source_id, t.text, t.tags, t.kind_hint) == ("e@tip", "Tip text", ("mood:ok",),
-                                                          "episode")
+    assert (t.source_id, t.text, t.tags, t.kind_hint) == (
+        "e@tip",
+        "Tip text",
+        ("mood:ok",),
+        "episode",
+    )
     assert not memrec.FORBIDDEN & set(memrec.to_dict(g)) and "similarity" not in g.extra
 
 
 @pytest.mark.parametrize("bad", [1, "mood", {"tag": "mood"}])
 def test_tip_with_non_list_tags_keeps_the_tip(tmp_path: Path, bad: object) -> None:
     # found by test_memimport_props: an int here raised TypeError and lost the whole export
-    recs, _ = unit(tmp_path, events=[{"id": "e", "event_data": {
-        "event_tip": "Tip text", "event_tags": bad}}])
+    recs, _ = unit(
+        tmp_path, events=[{"id": "e", "event_data": {"event_tip": "Tip text", "event_tags": bad}}]
+    )
     assert [(r.text, r.tags) for r in recs] == [("Tip text", ())]
 
 
@@ -213,40 +292,72 @@ def test_gist_without_text_is_skipped(tmp_path: Path) -> None:
 
 # ---- blobs ----
 
+
 def _blob(kind: str, data: dict[str, Any], **kw: Any) -> dict[str, Any]:
     return {"blob_type": kind, "blob_data": data, **kw}
 
 
 def test_chat_blob_keeps_user_turns_only(tmp_path: Path) -> None:
-    (rec,), _ = unit(tmp_path, blobs=[_blob("chat", {"messages": [
-        {"role": "assistant", "content": "a"}, {"role": "User", "content": "u1",
-                                                "created_at": "2026-01-01T00:00:00Z"},
-        {"role": "user", "content": 4}, {"role": "user", "content": "u2", "alias": "Bob"}]},
-        id="b", created_at="2026-01-01T00:00:00Z")])
+    (rec,), _ = unit(
+        tmp_path,
+        blobs=[
+            _blob(
+                "chat",
+                {
+                    "messages": [
+                        {"role": "assistant", "content": "a"},
+                        {"role": "User", "content": "u1", "created_at": "2026-01-01T00:00:00Z"},
+                        {"role": "user", "content": 4},
+                        {"role": "user", "content": "u2", "alias": "Bob"},
+                    ]
+                },
+                id="b",
+                created_at="2026-01-01T00:00:00Z",
+            )
+        ],
+    )
     assert (rec.kind, rec.source_id, rec.origin) == ("chat", "b", "unknown")
     assert [(t.role, t.text, t.time) for t in rec.turns] == [
-        ("user", "u1", "2026-01-01T00:00:00Z"), ("user", "u2", None)]
+        ("user", "u1", "2026-01-01T00:00:00Z"),
+        ("user", "u2", None),
+    ]
 
 
 def test_chat_blob_without_user_turns_is_skipped(tmp_path: Path) -> None:
-    recs, rep = unit(tmp_path, blobs=[_blob("chat", {"messages": [{"role": "assistant",
-                                                                    "content": "a"}]})])
+    recs, rep = unit(
+        tmp_path, blobs=[_blob("chat", {"messages": [{"role": "assistant", "content": "a"}]})]
+    )
     assert recs == [] and rep.skips == [(1, "no turns")]
 
 
 def test_doc_and_summary_blobs(tmp_path: Path) -> None:
-    d, s = unit(tmp_path, blobs=[
-        _blob("doc", {"content": "body"}, id="d", fields={"title": "T", "n": 2, "o": {"x": 1}}),
-        _blob("summary", {"summary": "sum"}, id="s")])[0]
+    d, s = unit(
+        tmp_path,
+        blobs=[
+            _blob("doc", {"content": "body"}, id="d", fields={"title": "T", "n": 2, "o": {"x": 1}}),
+            _blob("summary", {"summary": "sum"}, id="s"),
+        ],
+    )[0]
     assert (d.kind, d.text, d.title, d.origin, d.extra) == (
-        "page", "body", "T", "unknown", {"field.title": "T", "field.n": "2"})
+        "page",
+        "body",
+        "T",
+        "unknown",
+        {"field.title": "T", "field.n": "2"},
+    )
     assert (s.kind, s.text, s.kind_hint, s.origin) == ("page", "sum", "summary", "ai")
 
 
-@pytest.mark.parametrize(("kind", "reason"), [
-    ("code", "code blob"), ("image", "unsupported blob type"),
-    ("transcript", "unsupported blob type"), ("nope", "unsupported blob type"),
-    ("", "unsupported blob type")])
+@pytest.mark.parametrize(
+    ("kind", "reason"),
+    [
+        ("code", "code blob"),
+        ("image", "unsupported blob type"),
+        ("transcript", "unsupported blob type"),
+        ("nope", "unsupported blob type"),
+        ("", "unsupported blob type"),
+    ],
+)
 def test_skipped_blob_types(kind: str, reason: str, tmp_path: Path) -> None:
     recs, rep = unit(tmp_path, blobs=[_blob(kind, {"content": "x"})])
     assert recs == [] and rep.skips == [(1, reason)]
@@ -264,12 +375,22 @@ def test_flat_blob_form(tmp_path: Path) -> None:
 
 # ---- poison ----
 
+
 def test_poisoned_fixture() -> None:
     recs, rep = fixture("poisoned.json")
     assert [r.source_id for r in recs] == ["z1", "z2", "zg", "ze@tip", "zb"]
     assert [r for _, r in rep.skips] == ["not an object", "no text"]
-    assert rep.forbidden == {"embedding": 2, "token": 1, "score": 1, "api_key": 1, "password": 1,
-                             "weight": 1, "rank": 1, "secret": 1, "tool_code": 1}
+    assert rep.forbidden == {
+        "embedding": 2,
+        "token": 1,
+        "score": 1,
+        "api_key": 1,
+        "password": 1,
+        "weight": 1,
+        "rank": 1,
+        "secret": 1,
+        "tool_code": 1,
+    }
     assert rep.lines == rep.blank + rep.yielded + rep.skipped
     for r in recs:
         d = memrec.to_dict(r)
@@ -296,11 +417,19 @@ def test_long_field_deep_nesting_and_bad_utf8(tmp_path: Path) -> None:
 
 # ---- manifest, registry ----
 
+
 def test_manifest() -> None:
     m = mem_memobase.manifest(FIX / "dump_users.json")
-    assert m == memrec.Manifest(
-        source_tool="memobase", tool_version="dump", exported_at="2026-12-02T08:00:00Z",
-        adapter_version="1", counts={"claim": 9, "page": 2, "chat": 1, "past": 2}).to_dict()
+    assert (
+        m
+        == memrec.Manifest(
+            source_tool="memobase",
+            tool_version="dump",
+            exported_at="2026-12-02T08:00:00Z",
+            adapter_version="1",
+            counts={"claim": 9, "page": 2, "chat": 1, "past": 2},
+        ).to_dict()
+    )
     assert mem_memobase.manifest(FIX / "users.jsonl")["exported_at"] is None
 
 

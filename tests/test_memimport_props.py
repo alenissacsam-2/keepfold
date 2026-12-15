@@ -11,8 +11,11 @@ from memimport_kit import adapter, fixtures, materialize, mutated_case
 
 from keepfold import memrec
 
-PROP = settings(max_examples=150, deadline=None,
-                suppress_health_check=[HealthCheck.function_scoped_fixture, HealthCheck.too_slow])
+PROP = settings(
+    max_examples=150,
+    deadline=None,
+    suppress_health_check=[HealthCheck.function_scoped_fixture, HealthCheck.too_slow],
+)
 NAMES = pytest.mark.parametrize("name", memrec.ADAPTERS)
 
 
@@ -114,8 +117,9 @@ def test_starts_no_thread(name, data):
 def test_manifest_matches_read_on_fixtures(name):
     for p in fixtures(name):
         counts = adapter(name).manifest(p)["counts"]
-        assert all(isinstance(c, int) and not isinstance(c, bool) and c >= 0
-                   for c in counts.values())
+        assert all(
+            isinstance(c, int) and not isinstance(c, bool) and c >= 0 for c in counts.values()
+        )
         recs = list(adapter(name).read(p))
         for k in memrec.KINDS:
             assert counts.get(k, 0) == sum(r.kind == k for r in recs), (p.name, k)
@@ -127,16 +131,27 @@ def test_manifest_matches_read_on_fixtures(name):
 def test_manifest_counts_are_nonnegative_ints(name, data):
     with materialize(data.draw(cases(name))) as p:
         counts = adapter(name).manifest(p)["counts"]
-    assert all(isinstance(c, int) and not isinstance(c, bool) and c >= 0
-               for c in counts.values())
+    assert all(isinstance(c, int) and not isinstance(c, bool) and c >= 0 for c in counts.values())
 
 
 # Floors: derandomized 60 mutated examples, how many still yield >= 1 record.
 # Observed counts: mem0 58, paste 60, supermemory 54, mempalace 46, basicmem 60, cogx 56,
 # letta 48, langmem 46, memobase 44, memos 44, redis 54 of 60.
 # about half the observed
-FLOOR = {"mem0": 29, "paste": 30, "supermemory": 27, "zep": 29, "mempalace": 23, "basicmem": 30,
-         "cogx": 28, "letta": 24, "langmem": 23, "memobase": 22, "memos": 22, "redis": 27}
+FLOOR = {
+    "mem0": 29,
+    "paste": 30,
+    "supermemory": 27,
+    "zep": 29,
+    "mempalace": 23,
+    "basicmem": 30,
+    "cogx": 28,
+    "letta": 24,
+    "langmem": 23,
+    "memobase": 22,
+    "memos": 22,
+    "redis": 27,
+}
 FLOOR_NEW = 15  # an adapter with no measured floor yet (a quarter of 60); measure and add it
 
 
@@ -144,8 +159,9 @@ FLOOR_NEW = 15  # an adapter with no measured floor yet (a quarter of 60); measu
 def test_mutations_are_not_vacuous(name):
     hits: list[bool] = []
 
-    @settings(derandomize=True, max_examples=60, deadline=None,
-              suppress_health_check=list(HealthCheck))
+    @settings(
+        derandomize=True, max_examples=60, deadline=None, suppress_health_check=list(HealthCheck)
+    )
     @given(case=st.sampled_from(fixtures(name)).flatmap(mutated_case))
     def probe(case):
         with materialize(case) as p:

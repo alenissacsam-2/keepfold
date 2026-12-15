@@ -19,11 +19,12 @@ def _pairs_before(p, h, q):
     key = (c[:, 0] * dim[1] + c[:, 1]) * dim[2] + c[:, 2]
     o = np.argsort(key, kind="stable")
     sk = key[o]
-    off = np.array([(x * dim[1] + y) * dim[2] + z
-                    for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)])
+    off = np.array(
+        [(x * dim[1] + y) * dim[2] + z for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)]
+    )
     out = []
     for s in range(0, max(len(q), 1), 1024):
-        qs = q[s:s + 1024]
+        qs = q[s : s + 1024]
         nk = key[qs][:, None] + off
         lo = np.searchsorted(sk, nk).ravel()
         cnt = np.searchsorted(sk, nk, "right").ravel() - lo

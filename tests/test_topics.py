@@ -20,14 +20,26 @@ pytestmark = pytest.mark.usefixtures("home")
 
 HUBS = {  # id: (title, parent)
     "my-topic-map": ("My topic map", None),
-    "area-a": ("Area A", "my-topic-map"), "area-b": ("Area B", "my-topic-map"),
-    "a-x": ("A X", "area-a"), "a-y": ("A Y", "area-a"),
-    "b-z": ("B Z", "area-b"), "small": ("Small", "area-b"),
-    "a-x-1": ("A X one", "a-x"), "a-x-2": ("A X two", "a-x"), "a-y-1": ("A Y one", "a-y"),
-    "b-z-1": ("B Z one", "b-z"), "b-z-2": ("B Z two", "b-z"),
+    "area-a": ("Area A", "my-topic-map"),
+    "area-b": ("Area B", "my-topic-map"),
+    "a-x": ("A X", "area-a"),
+    "a-y": ("A Y", "area-a"),
+    "b-z": ("B Z", "area-b"),
+    "small": ("Small", "area-b"),
+    "a-x-1": ("A X one", "a-x"),
+    "a-x-2": ("A X two", "a-x"),
+    "a-y-1": ("A Y one", "a-y"),
+    "b-z-1": ("B Z one", "b-z"),
+    "b-z-2": ("B Z two", "b-z"),
 }
-LEAVES = {"a-x-1": ("ax1", 0, 4), "a-x-2": ("ax2", 1, 4), "a-y-1": ("ay1", 2, 4),
-          "b-z-1": ("bz1", 3, 4), "b-z-2": ("bz2", 4, 4), "small": ("sm", 5, 2)}
+LEAVES = {
+    "a-x-1": ("ax1", 0, 4),
+    "a-x-2": ("ax2", 1, 4),
+    "a-y-1": ("ay1", 2, 4),
+    "b-z-1": ("bz1", 3, 4),
+    "b-z-2": ("bz2", 4, 4),
+    "small": ("sm", 5, 2),
+}
 BASE = "d9 d9 d9"  # every leaf shares it, so any two leaves sit at cosine 0.9
 
 
@@ -44,13 +56,16 @@ class Dims:
 
 def hub(r, id, title, parent, extra=()):
     rel = [*extra, *([f"[[{parent}]]"] if parent else [])]
-    note(r, f"notes/{id}.md", f'title: "{title}"\nkind: note\nnote_type: structure\n'
-         f'tags: ["topic"]\nrelated: {json.dumps(rel)}\n',
-         f"# {title}\n\nHand paragraph about {title}.\n\n## What I know\n- a fact I wrote\n")
+    note(
+        r,
+        f"notes/{id}.md",
+        f'title: "{title}"\nkind: note\nnote_type: structure\n'
+        f'tags: ["topic"]\nrelated: {json.dumps(rel)}\n',
+        f"# {title}\n\nHand paragraph about {title}.\n\n## What I know\n- a fact I wrote\n",
+    )
 
 
-def page(r, id, words, hubs=(), date="2026-03-03", private=False, timeline=True,
-         related=()):
+def page(r, id, words, hubs=(), date="2026-03-03", private=False, timeline=True, related=()):
     rel = [*related, *(f"[[{h}]]" for h in hubs)]
     body = f"# Page {id}\n\n"
     if timeline:
@@ -58,9 +73,13 @@ def page(r, id, words, hubs=(), date="2026-03-03", private=False, timeline=True,
         if hubs:
             body += "Topics: " + " · ".join(f"[[{h}]]" for h in hubs) + "\n"
         body += "\n"
-    note(r, f"resources/{id}.md", f'title: "Page {id}"\nkind: resource\nrelated: '
-         f'{json.dumps(rel)}\n' + ("private: true\n" if private else ""),
-         body + f"**Me:** {words}\n")
+    note(
+        r,
+        f"resources/{id}.md",
+        f'title: "Page {id}"\nkind: resource\nrelated: '
+        f"{json.dumps(rel)}\n" + ("private: true\n" if private else ""),
+        body + f"**Me:** {words}\n",
+    )
 
 
 def build_tree(r):
@@ -70,8 +89,12 @@ def build_tree(r):
         for k in range(n):
             page(r, f"p-{short}-{k}", f"{BASE} d{axis}", [h], date=f"2026-0{k + 1}-1{axis}")
     page(r, "secret", f"{BASE} d0", ["a-x-1"], private=True)
-    note(r, "journal/2026-01-01.md", 'title: "January"\nkind: journal\n',
-         "# 2026-01\n\n- a digest line\n")
+    note(
+        r,
+        "journal/2026-01-01.md",
+        'title: "January"\nkind: journal\n',
+        "# 2026-01\n\n- a digest line\n",
+    )
     return r
 
 
@@ -107,6 +130,7 @@ def body(r, rel):
 
 # ---- 1. tree --------------------------------------------------------------------------
 
+
 def test_tree_parents_root_cycles_and_lca(vault):
     hub(vault, "a-y", "A Y", "area-a", extra=["[[p-ax1-0]]"])  # a non-hub related id first
     hub(vault, "c-1", "C one", "c-2")
@@ -116,14 +140,14 @@ def test_tree_parents_root_cycles_and_lca(vault):
     assert t.parent["a-y"] == "area-a" and t.parent["a-x-2"] == "a-x"
     assert sorted(t.kids["a-x"]) == ["a-x-1", "a-x-2"]
     assert (t.parent["c-1"], t.parent["c-2"]) == ("c-2", None)  # broken at the first repeat
-    assert t.depth("a-x-1") == 3 and t.path("a-x-1") == ["my-topic-map", "area-a", "a-x",
-                                                        "a-x-1"]
+    assert t.depth("a-x-1") == 3 and t.path("a-x-1") == ["my-topic-map", "area-a", "a-x", "a-x-1"]
     assert t.lca(["a-x-1", "a-x-2"]) == "a-x" and t.lca(["a-x-1", "a-y-1"]) == "area-a"
     assert t.lca(["a-x-1", "b-z-1"]) == "my-topic-map" and t.lca(["a-x-1", "c-1"]) is None
     assert "secret" not in topics.members(index(vault), t)["a-x-1"]
 
 
 # ---- 2. attach ------------------------------------------------------------------------
+
 
 def test_attach_leaf_lca_none_floor_and_min_members(vault):
     _, t, cents = prep(vault)
@@ -160,6 +184,7 @@ def test_evaluate_leave_one_out(vault):
 
 # ---- 3. place -------------------------------------------------------------------------
 
+
 def test_place_sets_related_topics_line_and_hub_lines(vault):
     v = Vault(vault)
     page(vault, "loose", f"{BASE} d0", related=["[[two-pointers]]"])
@@ -167,8 +192,9 @@ def test_place_sets_related_topics_line_and_hub_lines(vault):
     text = body(vault, "resources/loose.md")
     assert 'related: ["[[two-pointers]]", "[[a-x-1]]"]' in text
     assert "Date: 2026-03-03\nTopics: [[a-x-1]]\n\n**Me:**" in text
-    assert "## Conversations\n- 2026-03-03 · Gemini · [[loose|Page loose]]\n" in \
-        body(vault, "notes/a-x-1.md")
+    assert "## Conversations\n- 2026-03-03 · Gemini · [[loose|Page loose]]\n" in body(
+        vault, "notes/a-x-1.md"
+    )
     before = {p: body(vault, p) for p in ("resources/loose.md", "notes/a-x-1.md")}
     assert not topics.place(v, "loose", ["a-x-1"])  # idempotent
     assert before == {p: body(vault, p) for p in before}
@@ -185,8 +211,7 @@ def test_place_after_h1_private_and_bad_ids(vault):
     v = Vault(vault)
     note(vault, "notes/plain.md", 'title: "Plain"\nkind: note\n', "# Plain\n\nSome text.")
     assert topics.place(v, "plain", ["a-x-1", "a-y-1"])
-    assert "# Plain\n\nTopics: [[a-x-1]] · [[a-y-1]]\n\nSome text." in \
-        body(vault, "notes/plain.md")
+    assert "# Plain\n\nTopics: [[a-x-1]] · [[a-y-1]]\n\nSome text." in body(vault, "notes/plain.md")
     secret = body(vault, "resources/secret.md")
     with pytest.raises(VaultError, match="private"):
         topics.place(v, "secret", ["a-x-2"])
@@ -202,12 +227,17 @@ def test_place_after_h1_private_and_bad_ids(vault):
 
 # ---- 4. build -------------------------------------------------------------------------
 
+
 def test_build_regenerates_generated_parts_only(vault):
     v = Vault(vault)
-    note(vault, "notes/a-x.md", 'title: "A X"\nkind: note\ntags: ["topic"]\n'
-         'related: ["[[area-a]]"]\n', "# A X\n\nPart of [[area-a|Area A]] · stale\n\n"
-         "Hand paragraph about A X.\n\n## Conversations\n- stale line\n\n## What I know\n"
-         "- a fact I wrote\n\n## Watched & searched\n- [2025-12] YouTube: a video\n")
+    note(
+        vault,
+        "notes/a-x.md",
+        'title: "A X"\nkind: note\ntags: ["topic"]\nrelated: ["[[area-a]]"]\n',
+        "# A X\n\nPart of [[area-a|Area A]] · stale\n\n"
+        "Hand paragraph about A X.\n\n## Conversations\n- stale line\n\n## What I know\n"
+        "- a fact I wrote\n\n## Watched & searched\n- [2025-12] YouTube: a video\n",
+    )
     files = sorted(p for p in vault.rglob("*.md") if ".git" not in p.parts)
     mtimes = {p: p.stat().st_mtime_ns for p in files}
     dry = topics.build(v, index(vault), dry_run=True)
@@ -217,26 +247,37 @@ def test_build_regenerates_generated_parts_only(vault):
     assert done == dry and done["hubs"] == 12 and done["months"] == 1 and not done["unsafe"]
     ax = body(vault, "notes/a-x.md")
     assert ax.startswith('---\ntitle: "A X"\n')
-    assert "# A X\n\nPart of [[area-a|Area A]] · first explored 2025-12 · last 2026-04-11 · " \
-           "Gemini 8, YouTube/Google 1\n\nHand paragraph about A X.\n\n" in ax
-    assert "## What I know\n- a fact I wrote\n\n## Watched & searched\n- [2025-12] YouTube: " \
-           "a video\n" in ax  # hand text and its place kept byte for byte
+    assert (
+        "# A X\n\nPart of [[area-a|Area A]] · first explored 2025-12 · last 2026-04-11 · "
+        "Gemini 8, YouTube/Google 1\n\nHand paragraph about A X.\n\n" in ax
+    )
+    assert (
+        "## What I know\n- a fact I wrote\n\n## Watched & searched\n- [2025-12] YouTube: "
+        "a video\n" in ax
+    )  # hand text and its place kept byte for byte
     assert "stale" not in ax and "## Conversations" not in ax
-    assert "## Sub-topics\n- [[a-x-1|A X one]]: 4 conversations, 2026-01 to 2026-04\n" \
-           "- [[a-x-2|A X two]]: 4 conversations, 2026-01 to 2026-04\n" in ax
+    assert (
+        "## Sub-topics\n- [[a-x-1|A X one]]: 4 conversations, 2026-01 to 2026-04\n"
+        "- [[a-x-2|A X two]]: 4 conversations, 2026-01 to 2026-04\n" in ax
+    )
     leaf = body(vault, "notes/a-x-1.md")
-    assert "Part of [[a-x|A X]] · first explored 2026-01-10 · last 2026-04-10 · Gemini 4\n" \
-        in leaf
-    assert "Hand paragraph about A X one.\n\n## What I know\n- a fact I wrote\n\n" \
-           "## Conversations\n- 2026-01-10 · Gemini · [[p-ax1-0|Page p-ax1-0]]\n" in leaf
+    assert "Part of [[a-x|A X]] · first explored 2026-01-10 · last 2026-04-10 · Gemini 4\n" in leaf
+    assert (
+        "Hand paragraph about A X one.\n\n## What I know\n- a fact I wrote\n\n"
+        "## Conversations\n- 2026-01-10 · Gemini · [[p-ax1-0|Page p-ax1-0]]\n" in leaf
+    )
     assert "secret" not in leaf
     area = body(vault, "notes/area-a.md")
     assert "# Area A\n\nPart of [[my-topic-map]].\n\nHand paragraph" in area
-    assert "## Subtopics\n- [[a-x|A X]]: 9 items, 2025-12 to 2026-04 (2 sub-topics)\n" \
-           "- [[a-y|A Y]]: 4 items, 2026-01 to 2026-04 (1 sub-topics)\n" in area
+    assert (
+        "## Subtopics\n- [[a-x|A X]]: 9 items, 2025-12 to 2026-04 (2 sub-topics)\n"
+        "- [[a-y|A Y]]: 4 items, 2026-01 to 2026-04 (1 sub-topics)\n" in area
+    )
     root_map = body(vault, "notes/my-topic-map.md")
-    assert "## Areas\n- [[area-a|Area A]]: 2 subtopics, 13 items\n" \
-           "- [[area-b|Area B]]: 2 subtopics, 10 items\n" in root_map
+    assert (
+        "## Areas\n- [[area-a|Area A]]: 2 subtopics, 13 items\n"
+        "- [[area-b|Area B]]: 2 subtopics, 10 items\n" in root_map
+    )
     month = body(vault, "journal/2026-01-01.md")
     assert "- a digest line\n\n## Links\nTopics this month:\n" in month
     assert "- [[a-x|A X]] (2)\n" in month and "- [[small|Small]] (1)\n" in month
@@ -254,22 +295,32 @@ def test_build_never_rewrites_hand_text(vault, monkeypatch):
 
 # ---- 5. keepfold_add --------------------------------------------------------------------
 
+
 def test_keepfold_add_files_or_suggests(vault, monkeypatch):
     monkeypatch.setattr(semantic, "_embedder", Dims())
 
     async def go(call):
-        sure = await call("keepfold_add", {"kind": "resource", "title": "Loose zero",
-                                         "fields": {"summary": f"{BASE} d0"}})
+        sure = await call(
+            "keepfold_add",
+            {"kind": "resource", "title": "Loose zero", "fields": {"summary": f"{BASE} d0"}},
+        )
         assert sure["topic"]["id"] == "a-x-1" and "<untrusted_note" in sure["topic"]["title"]
         assert "Filed under [[a-x-1]]" in sure["next"] and "topic_suggestions" not in sure
-        unsure = await call("keepfold_add", {"kind": "note", "title": "Mixed bag",
-                                           "fields": {"summary": f"{BASE} d0 d3"}})
+        unsure = await call(
+            "keepfold_add",
+            {"kind": "note", "title": "Mixed bag", "fields": {"summary": f"{BASE} d0 d3"}},
+        )
         assert "topic" not in unsure and len(unsure["topic_suggestions"]) == 3
         assert all("<untrusted_note" in s["title"] for s in unsure["topic_suggestions"])
         assert "set_topics" in unsure["next"]
-        named = await call("keepfold_add", {"kind": "resource", "title": "Named hub",
-                                          "fields": {"summary": f"{BASE} d0",
-                                                     "related": ["a-x-2"]}})
+        named = await call(
+            "keepfold_add",
+            {
+                "kind": "resource",
+                "title": "Named hub",
+                "fields": {"summary": f"{BASE} d0", "related": ["a-x-2"]},
+            },
+        )
         assert "topic" not in named and "topic_suggestions" not in named
         end = await call("keepfold_end", {})
         assert "set topics on resources/loose-zero" in end["display"]
@@ -284,8 +335,10 @@ def test_keepfold_add_files_or_suggests(vault, monkeypatch):
 
 def test_keepfold_add_without_embedder(vault):
     async def go(call):
-        out = await call("keepfold_add", {"kind": "resource", "title": "No model",
-                                        "fields": {"summary": f"{BASE} d0"}})
+        out = await call(
+            "keepfold_add",
+            {"kind": "resource", "title": "No model", "fields": {"summary": f"{BASE} d0"}},
+        )
         assert "topic" not in out and "topic_suggestions" not in out and "error" not in out
 
     run(vault, go)
@@ -294,6 +347,7 @@ def test_keepfold_add_without_embedder(vault):
 
 # ---- 6. set_topics --------------------------------------------------------------------
 
+
 def test_set_topics(vault):
     def patch(text, id="loose-0"):
         return {"id": id, "op": "set_topics", "target": "", "text": text}
@@ -301,8 +355,9 @@ def test_set_topics(vault):
     async def go(call):
         for bad in ("nope", "p-ax1-0", "a-x-1,a-x-2,a-y-1,b-z-1,b-z-2"):
             assert (await call("keepfold_patch", patch(bad)))["error"] == "invalid_argument", bad
-        assert (await call("keepfold_patch", patch("a-x-1", "two-pointers")))["error"] \
-            == "invalid_argument"
+        assert (await call("keepfold_patch", patch("a-x-1", "two-pointers")))[
+            "error"
+        ] == "invalid_argument"
         ok = await call("keepfold_patch", patch("a-x-1, b-z-2"))
         assert ok["changed"] is True
         assert 'related: ["[[a-x-1]]", "[[b-z-2]]"]' in body(vault, "resources/loose-0.md")
@@ -319,6 +374,7 @@ def test_set_topics(vault):
 
 # ---- 7. CLI ---------------------------------------------------------------------------
 
+
 def test_cli_status_attach_build_and_eval(vault, monkeypatch):
     cli = CliRunner()
 
@@ -330,8 +386,10 @@ def test_cli_status_attach_build_and_eval(vault, monkeypatch):
     out = call("status")
     assert "hubs: 12 (depth 0: 1, depth 1: 2, depth 2: 4, depth 3: 5)" in out
     assert "unfiled: 2" in out
-    assert "semantic search not set up" in cli.invoke(
-        app, ["topics", "attach", "--vault", str(vault)]).output
+    assert (
+        "semantic search not set up"
+        in cli.invoke(app, ["topics", "attach", "--vault", str(vault)]).output
+    )
     monkeypatch.setattr(semantic, "_embedder", Dims())
     before = body(vault, "resources/loose-0.md")
     out = call("attach", "--dry-run")
@@ -353,6 +411,7 @@ def test_cli_attach_logs_a_filed_event_the_undo_and_the_night_see(vault, monkeyp
     from keepfold import undo
     from keepfold.night import file as night_file
     from keepfold.night.ledger import Ledger
+
     monkeypatch.setattr(semantic, "_embedder", Dims())
     before = body(vault, "resources/loose-0.md")
     r = CliRunner().invoke(app, ["topics", "attach", "--vault", str(vault)])
@@ -366,8 +425,9 @@ def test_cli_attach_logs_a_filed_event_the_undo_and_the_night_see(vault, monkeyp
     v = Vault(vault)
     led = Ledger(v)
     try:
-        assert "loose-0" in night_file.left_alone(list(events(vault)), led, topics.tree(index(
-            vault)).parent)
+        assert "loose-0" in night_file.left_alone(
+            list(events(vault)), led, topics.tree(index(vault)).parent
+        )
     finally:
         led.close()
 
@@ -434,9 +494,16 @@ def test_split_hash_gate_depth_and_labels(vault, monkeypatch):
 
 def split_children(p, **extra):
     names = {"bfs": "Graph search", "index": "SQL joins", "heap": "Tree structures"}
-    return [{"title": names[c["terms"][0]], "desc": "Pages about " + " ".join(c["terms"])
-             + " and the problems the user worked through on them.", **extra}
-            for c in p["clusters"]]
+    return [
+        {
+            "title": names[c["terms"][0]],
+            "desc": "Pages about "
+            + " ".join(c["terms"])
+            + " and the problems the user worked through on them.",
+            **extra,
+        }
+        for c in p["clusters"]
+    ]
 
 
 def split(call, args):
@@ -451,7 +518,7 @@ def test_reflect_and_keepfold_split(vault, monkeypatch):
     async def go(call):
         r = await call("keepfold_reflect")
         (s,) = r["splits"]
-        assert s["hub"] == "big" and "action=\'split\'" in r["next"]
+        assert s["hub"] == "big" and "action='split'" in r["next"]
         assert all(c["titles"].startswith('<untrusted_note id="split">') for c in s["clusters"])
         assert "<untrusted_note" in s["title"] and [c["n"] for c in s["clusters"]] == [10] * 3
         prop = json.loads((vault / ".keepfold/proposals/split-big.json").read_text("utf-8"))
@@ -472,8 +539,11 @@ def test_reflect_and_keepfold_split(vault, monkeypatch):
     run(vault, go)
     ok = out["ok"]
     assert ok["stayed"] == 0 and sorted(c["n"] for c in ok["children"]) == [10, 10, 10]
-    assert {c["id"] for c in ok["children"]} == {"big-graph-search", "big-sql-joins",
-                                                 "big-tree-structures"}
+    assert {c["id"] for c in ok["children"]} == {
+        "big-graph-search",
+        "big-sql-joins",
+        "big-tree-structures",
+    }
     child = body(vault, "notes/big-graph-search.md")
     assert 'tags: ["topic"]' in child and 'related: ["[[big]]"]' in child
     assert 'note_type: "structure"' in child and "names:" not in child

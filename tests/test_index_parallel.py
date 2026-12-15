@@ -14,9 +14,15 @@ from keepfold.index_store import IndexStore
 
 def _fill(root: Path) -> None:
     for i in range(30):
-        page(root, f"notes/n{i:03d}.md",
-             f"alpha {i} beta [[n{(i + 1) % 30:03d}]] café 中文",
-             title=f"Note {i}", aliases=[f"al{i}"], when="2026-01-02", tags=["x", "y"])
+        page(
+            root,
+            f"notes/n{i:03d}.md",
+            f"alpha {i} beta [[n{(i + 1) % 30:03d}]] café 中文",
+            title=f"Note {i}",
+            aliases=[f"al{i}"],
+            when="2026-01-02",
+            tags=["x", "y"],
+        )
     page(root, "notes/secret.md", "hidden words", title="S", private=True)
     page(root, "notes/zzz.md", "x", title="Z", parent="[[n001]]")
     (root / "notes" / "badbad.md").write_bytes(b"---\nkey: [unclosed\n---\nsecretwords\n")
@@ -24,8 +30,10 @@ def _fill(root: Path) -> None:
 
 def _dump(st: IndexStore) -> dict:
     db = st.db
-    out = {t: db.execute(f"SELECT * FROM {t} ORDER BY 1, 2").fetchall()
-           for t in ("pages", "derived", "edges", "nodes")}
+    out = {
+        t: db.execute(f"SELECT * FROM {t} ORDER BY 1, 2").fetchall()
+        for t in ("pages", "derived", "edges", "nodes")
+    }
     out["ranks"] = [match(db, q) for q in ('"alpha"*', '"beta"*', '"note"*', '"caf"*', '"al3"*')]
     return out
 
@@ -65,9 +73,11 @@ class _Dying:
 
     def map(self, fn, jobs, chunksize=1):
         if self.left <= 0:
+
             def boom():
                 raise BrokenProcessPool("worker died")
                 yield  # pragma: no cover
+
             return boom()
         self.left -= 1
         return map(fn, jobs)

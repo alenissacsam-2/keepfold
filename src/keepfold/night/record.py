@@ -42,6 +42,7 @@ SOURCE = "night"  # Keepfold's own night code is the only writer of this source 
 
 # ---- pages --------------------------------------------------------------------------------
 
+
 def page_path(vault, page: str):
     return vault.path_for(topics.page_kind(vault, page), page)
 
@@ -54,7 +55,7 @@ def page_hash(vault, page: str) -> str | None:
     """The page's bytes, hashed; None when it is gone (or not a resource or note)."""
     try:
         return hashlib.sha256(page_path(vault, page).read_bytes()).hexdigest()[:16]
-    except (VaultError, OSError):
+    except VaultError, OSError:
         return None
 
 
@@ -64,8 +65,11 @@ def page_text(vault, page: str) -> str:
 
 def hubs_of(vault, note) -> list[str]:
     """The page's topic hubs, as topics.place reads them."""
-    return [t for t in dict.fromkeys(_edge_targets(note.fields.get("related") or []))
-            if topics._hub_page(vault, t) is not None]
+    return [
+        t
+        for t in dict.fromkeys(_edge_targets(note.fields.get("related") or []))
+        if topics._hub_page(vault, t) is not None
+    ]
 
 
 def covers_of(note) -> list[str]:
@@ -74,6 +78,7 @@ def covers_of(note) -> list[str]:
 
 def covers_change(add=(), drop=()):
     """A page change: `add` ids appended to `covers` (those not there yet), `drop` ids removed."""
+
     def change(text: str) -> str:
         parts = _split(text)
         if parts is None:
@@ -84,7 +89,8 @@ def covers_change(add=(), drop=()):
         items = [str(x) for x in (cur if isinstance(cur, list) else [cur] if cur else [])]
         have = set(_edge_targets(items))
         new = [x for x in items if _target(x) not in drop] + [
-            f"[[{i}]]" for i in dict.fromkeys(add) if i not in have]
+            f"[[{i}]]" for i in dict.fromkeys(add) if i not in have
+        ]
         if new == items:
             return text
         data["covers"] = _to_yaml(new)
@@ -99,6 +105,7 @@ def _conv_missing(vault, hub: str) -> bool:
 
 
 # ---- items --------------------------------------------------------------------------------
+
 
 def filed_item(vault, page: str, hubs, how: str) -> dict | None:
     """The `filed` item placing `page` under `hubs`, or None when it is there already.
@@ -116,8 +123,14 @@ def filed_item(vault, page: str, hubs, how: str) -> dict | None:
         return None
     text = page_text(vault, page)
     after = topics._page_change(prev, hubs)(text)
-    item = {"page": page, "hubs": hubs, "prev": prev, "how": how, "was": text_hash(text),
-            "hash": text_hash(after)}
+    item = {
+        "page": page,
+        "hubs": hubs,
+        "prev": prev,
+        "how": how,
+        "was": text_hash(text),
+        "hash": text_hash(after),
+    }
     if new := [h for h in hubs if h not in prev and _conv_missing(vault, h)]:
         item["new"] = new  # hubs whose conversation list this filing starts (Undo drops it)
     if "related" not in note.fields:
@@ -131,11 +144,12 @@ def _insertion(before: str, after: str) -> tuple[int, str] | None:
     """(offset, text) when `after` is `before` with one text inserted, else None."""
     n = len(after) - len(before)
     p = len(os.path.commonprefix([before, after]))
-    return (p, after[p:p + n]) if n > 0 and after[:p] + after[p + n:] == before else None
+    return (p, after[p : p + n]) if n > 0 and after[:p] + after[p + n :] == before else None
 
 
 def _drop_key(key: str):
     """A page change: an empty `key` list taken out of the front matter."""
+
     def change(text: str) -> str:
         head, fm, close, body = _split(text)
         data = _load_fm(fm)
@@ -150,12 +164,17 @@ def _drop_key(key: str):
 def unfile_change(now: list[str], hubs: list[str], it: dict):
     """An Undo's page change from hubs `now` back to `hubs` (the filing's prev): its exact
     inverse when the filing logged `at`/`ins` and `had`, else what topics.place would write."""
+
     def change(text: str) -> str:
         head, fm, close, body = _split(text)
         ins, at = it.get("ins"), it.get("at")
-        if not hubs and isinstance(ins, str) and isinstance(at, int) \
-                and body[at:at + len(ins)] == ins:
-            text = head + fm + close + body[:at] + body[at + len(ins):]
+        if (
+            not hubs
+            and isinstance(ins, str)
+            and isinstance(at, int)
+            and body[at : at + len(ins)] == ins
+        ):
+            text = head + fm + close + body[:at] + body[at + len(ins) :]
         text = topics._page_change(now, hubs)(text)
         return _drop_key("related")(text) if it.get("had") is False else text
 
@@ -175,8 +194,14 @@ def linked_item(vault, page: str, ids) -> dict | None:
     if not add:
         return None
     text = page_text(vault, page)
-    item = {"page": page, "add": add, "prev": prev, "op": "add", "was": text_hash(text),
-            "hash": text_hash(covers_change(add)(text))}
+    item = {
+        "page": page,
+        "add": add,
+        "prev": prev,
+        "op": "add",
+        "was": text_hash(text),
+        "hash": text_hash(covers_change(add)(text)),
+    }
     if "covers" not in note.fields:
         item["had"] = False  # Undo drops the key again rather than leave `covers: []`
     return item
@@ -195,9 +220,12 @@ def apply_filed(vault, it: dict) -> None:
     page, hubs, prev = it["page"], it["hubs"], it["prev"]
     path = page_path(vault, page)
     note = vault.read(topics.page_kind(vault, page), page)
-    line = topics.conv_line(page, str(note.fields.get("title") or page),
-                            topics.page_date(page, note.fields, note.body),
-                            topics.page_source(note.body))
+    line = topics.conv_line(
+        page,
+        str(note.fields.get("title") or page),
+        topics.page_date(page, note.fields, note.body),
+        topics.page_source(note.body),
+    )
     undo = it.get("how") == "undo"
     for h in hubs:
         vault._mutate(vault.path_for("note", h), topics._hub_add(page, line))
@@ -206,8 +234,7 @@ def apply_filed(vault, it: dict) -> None:
             vault._mutate(vault.path_for("note", h), topics._hub_drop(page))
     for h in (it.get("new") or ()) if undo else ():
         vault._mutate(vault.path_for("note", h), _drop_empty_conv)
-    vault._mutate(path, unfile_change(prev, hubs, it) if undo
-                  else topics._page_change(prev, hubs))
+    vault._mutate(path, unfile_change(prev, hubs, it) if undo else topics._page_change(prev, hubs))
 
 
 def apply_linked(vault, it: dict) -> None:
@@ -219,7 +246,7 @@ def _drop_empty_conv(text: str) -> str:
     prefix, body = topics._parts(text)
     lines = body.splitlines(keepends=True)
     sec = topics._find(lines, topics.CONV)
-    if sec is None or any(ln.strip() for ln in lines[sec[0]:sec[1]]):
+    if sec is None or any(ln.strip() for ln in lines[sec[0] : sec[1]]):
         return text
     return prefix + topics._set_section(body, topics.CONV[0], [], _newline(text), alts=topics.CONV)
 
@@ -229,6 +256,7 @@ APPLY = {"filed": apply_filed, "linked": apply_linked}
 
 # ---- events -------------------------------------------------------------------------------
 
+
 def event_key(pass_: str, keys) -> str:
     return f"night:{pass_}:" + hashlib.sha1("\n".join(sorted(keys)).encode()).hexdigest()[:16]
 
@@ -237,8 +265,15 @@ def _item_key(kind: str, it: dict) -> str:
     return f"{kind}:{it['page']}:{it['was']}"
 
 
-def settle(vault, ledger: Ledger, pass_: str, ev: dict, state: str = "done",
-           ext: str | None = None, only=None) -> Counter:
+def settle(
+    vault,
+    ledger: Ledger,
+    pass_: str,
+    ev: dict,
+    state: str = "done",
+    ext: str | None = None,
+    only=None,
+) -> Counter:
     """Steps 2 and 3 for each item of the logged event `ev` (or its items on pages `only`):
     the write when the page still has the bytes the event saw, then the ledger row (`state`,
     or `owner` when someone else changed the page meanwhile). A redo writes nothing twice.
@@ -260,24 +295,39 @@ def settle(vault, ledger: Ledger, pass_: str, ev: dict, state: str = "done",
                 if now != it["hash"]:
                     log.warning("a night %s write left an unexpected page", kind)
         ok = now == it["hash"]
-        ledger.put(pass_, it["page"], state if ok else "owner", hash=it["hash"], ext=ext,
-                   at=time.time())
+        ledger.put(
+            pass_, it["page"], state if ok else "owner", hash=it["hash"], ext=ext, at=time.time()
+        )
         out["done" if ok else "changed"] += 1
     return out
 
 
-def log_items(vault, pass_: str, kind: str, items: list[dict], *, source: str = SOURCE,
-              session: str = SESSION, key: str | None = None, extra: dict | None = None,
-              now=None, log: EventLog | None = None) -> dict:
+def log_items(
+    vault,
+    pass_: str,
+    kind: str,
+    items: list[dict],
+    *,
+    source: str = SOURCE,
+    session: str = SESSION,
+    key: str | None = None,
+    extra: dict | None = None,
+    now=None,
+    log: EventLog | None = None,
+) -> dict:
     """One keyed `log` event of `items` (its key from the items unless given): the logged event
     (the earlier one when the key exists, so a redo gets back what was logged). `log`: an
     EventLog a caller writing many events keeps, as each new one reads every key afresh."""
     if not TOKEN.fullmatch(pass_):
         raise ValueError("pass must be a type-name token")
     return (log or EventLog(vault)).append(
-        session=session, kind="log", source=source, now=now,
+        session=session,
+        kind="log",
+        source=source,
+        now=now,
         key=key or event_key(pass_, [_item_key(kind, it) for it in items]),
-        fields={"payload": {"kind": kind, "items": items, **(extra or {})}})
+        fields={"payload": {"kind": kind, "items": items, **(extra or {})}},
+    )
 
 
 def _logged(vault, kind: str) -> tuple[dict, dict]:
@@ -289,8 +339,13 @@ def _logged(vault, kind: str) -> tuple[dict, dict]:
     was, left = {}, {}
     for e in evs:
         p = e.get("payload")
-        if (e.get("source") == SOURCE and e.get("kind") == "log" and isinstance(p, dict)
-                and p.get("kind") == kind and e.get("id") not in voided):
+        if (
+            e.get("source") == SOURCE
+            and e.get("kind") == "log"
+            and isinstance(p, dict)
+            and p.get("kind") == kind
+            and e.get("id") not in voided
+        ):
             for it in p.get("items") or ():
                 was[(it.get("page"), it.get("was"))] = e
                 left[(it.get("page"), it.get("hash"))] = e
@@ -306,7 +361,7 @@ def _write(vault, pass_, kind, make, pairs, ext, ledger, now, by=None) -> Counte
         for i in range(0, len(pairs), BATCH):
             items, redo = [], {}
             with vault.lock():  # reads only: the items as the pages are now
-                for page, x in pairs[i:i + BATCH]:
+                for page, x in pairs[i : i + BATCH]:
                     h = page_hash(vault, page)
                     # logged and not written yet; or written, with nothing new to do (its
                     # ledger row may be missing): steps 2 and 3 of that event's item
@@ -317,8 +372,15 @@ def _write(vault, pass_, kind, make, pairs, ext, ledger, now, by=None) -> Counte
             for ev, pages in redo.values():  # logged before a crash: only steps 2 and 3
                 out += settle(vault, ledger, pass_, ev, ext=ext, only=pages)
             if items:
-                ev = log_items(vault, pass_, kind, items, extra={"ext": ext} if ext else None,
-                               now=now, **(by or {}))
+                ev = log_items(
+                    vault,
+                    pass_,
+                    kind,
+                    items,
+                    extra={"ext": ext} if ext else None,
+                    now=now,
+                    **(by or {}),
+                )
                 out += settle(vault, ledger, pass_, ev, ext=ext)
     finally:
         if own:
@@ -326,20 +388,47 @@ def _write(vault, pass_, kind, make, pairs, ext, ledger, now, by=None) -> Counte
     return out
 
 
-def file(vault, pass_: str, placements, *, how: str = "sure", ext: str | None = None,
-         ledger: Ledger | None = None, now=None, by: dict | None = None) -> Counter:
+def file(
+    vault,
+    pass_: str,
+    placements,
+    *,
+    how: str = "sure",
+    ext: str | None = None,
+    ledger: Ledger | None = None,
+    now=None,
+    by: dict | None = None,
+) -> Counter:
     """File each (page id, hub ids) as pass `pass_`: `filed` events, then topics.place, then
     the ledger. Counts done and changed (left to the owner) items. `by`: {source, session} of
     a filing that is not the night's own (`keepfold topics attach`: the owner's command)."""
-    return _write(vault, pass_, "filed", lambda p, h: filed_item(vault, p, h, how),
-                  list(placements), ext, ledger, now, by)
+    return _write(
+        vault,
+        pass_,
+        "filed",
+        lambda p, h: filed_item(vault, p, h, how),
+        list(placements),
+        ext,
+        ledger,
+        now,
+        by,
+    )
 
 
-def link(vault, pass_: str, links, *, ext: str | None = None, ledger: Ledger | None = None,
-         now=None) -> Counter:
+def link(
+    vault, pass_: str, links, *, ext: str | None = None, ledger: Ledger | None = None, now=None
+) -> Counter:
     """Add each (page id, concept ids) to the page's covers as pass `pass_`."""
-    return _write(vault, pass_, "linked", lambda p, ids: linked_item(vault, p, ids),
-                  list(links), ext, ledger, now)
+    return _write(
+        vault,
+        pass_,
+        "linked",
+        lambda p, ids: linked_item(vault, p, ids),
+        list(links),
+        ext,
+        ledger,
+        now,
+    )
 
 
 def propose(vault, pass_: str, proposal: dict, now=None) -> dict:
@@ -350,6 +439,11 @@ def propose(vault, pass_: str, proposal: dict, now=None) -> dict:
         raise ValueError("a proposal needs its pid")
     if not TOKEN.fullmatch(pass_):
         raise ValueError("pass must be a type-name token")
-    return EventLog(vault).append(session=SESSION, kind="log", source=SOURCE, now=now,
-                                  key=event_key(pass_, [pid]),
-                                  fields={"payload": {**proposal, "kind": "proposed"}})
+    return EventLog(vault).append(
+        session=SESSION,
+        kind="log",
+        source=SOURCE,
+        now=now,
+        key=event_key(pass_, [pid]),
+        fields={"payload": {**proposal, "kind": "proposed"}},
+    )

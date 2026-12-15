@@ -19,6 +19,7 @@ class ChatRoutes:
         switch is locked: counts by category only (`locked`), no row."""
         from keepfold import chat_import
         from keepfold.events import EventLog
+
         try:
             at = max(0, int((query.get("offset") or ["0"])[0]))
         except ValueError:
@@ -29,10 +30,20 @@ class ChatRoutes:
         for r in rows:
             cats[r["category"]] = cats.get(r["category"], 0) + 1
         if not self.private_unlocked:  # titles only while the Private switch is open
-            return {"rows": [], "total": len(rows), "offset": 0, "locked": True,
-                    "by_category": cats}
-        return {"rows": rows[at:at + PAGE_ROWS], "total": len(rows), "offset": at,
-                "locked": False, "by_category": cats}
+            return {
+                "rows": [],
+                "total": len(rows),
+                "offset": 0,
+                "locked": True,
+                "by_category": cats,
+            }
+        return {
+            "rows": rows[at : at + PAGE_ROWS],
+            "total": len(rows),
+            "offset": at,
+            "locked": False,
+            "by_category": cats,
+        }
 
     def need_private(self) -> None:
         """D-16: what only the Private switch may show or save needs the unlock (one Hello
@@ -47,9 +58,13 @@ class ChatRoutes:
         holds (`refuse_private`; the switch or Unlock Private still can). A vault with nothing
         private never asks. None: the saved settings as they are."""
         from keepfold import chat
+
         s = chat.get_settings()
-        if not s["sources"]["private"] or self.private_unlocked \
-                or not chat.has_private(self._vault()):
+        if (
+            not s["sources"]["private"]
+            or self.private_unlocked
+            or not chat.has_private(self._vault())
+        ):
             return None
         off = {**s, "sources": {**s["sources"], "private": False}}
         if time.monotonic() < self.private_refused_until:
@@ -67,6 +82,7 @@ class ChatRoutes:
         """What the Chat page needs to open: the missing pieces (search model, local model),
         the model's name, the settings and the past chats."""
         from keepfold import chat, localllm
+
         if self.entry() is None:
             return {"vault": False}
         st = localllm.status()  # read-only: a GET never starts LM Studio or loads a model
@@ -75,38 +91,70 @@ class ChatRoutes:
         # is not missing; `loads` names it for the "loads when you ask" line
         config, cfg = localllm._cfg(None)
         wanted = localllm._wanted(cfg.get("model"))
-        loads = wanted if runner is None and why is None and wanted and localllm.enabled(
-            config) and (cfg.get("runner") == "lmstudio" or cfg.get("url")) and (
-            st["lmstudio"] or localllm.lmstudio_state(config)) is not None else None
-        missing = [k for k, gone in (("embed", not status.embedding()["downloaded"]),
-                                     ("llm", runner is None and not loads)) if gone]
-        return {"vault": True, "missing": missing, "llm_error": why, "loads": loads,
-                "model": runner.model if runner else loads, "settings": chat.get_settings(),
-                "chats": chat.list(self._vault()), "files": self.files.list()}
+        loads = (
+            wanted
+            if runner is None
+            and why is None
+            and wanted
+            and localllm.enabled(config)
+            and (cfg.get("runner") == "lmstudio" or cfg.get("url"))
+            and (st["lmstudio"] or localllm.lmstudio_state(config)) is not None
+            else None
+        )
+        missing = [
+            k
+            for k, gone in (
+                ("embed", not status.embedding()["downloaded"]),
+                ("llm", runner is None and not loads),
+            )
+            if gone
+        ]
+        return {
+            "vault": True,
+            "missing": missing,
+            "llm_error": why,
+            "loads": loads,
+            "model": runner.model if runner else loads,
+            "settings": chat.get_settings(),
+            "chats": chat.list(self._vault()),
+            "files": self.files.list(),
+        }
 
     def chat_list(self) -> dict:
         from keepfold import chat
+
         return {"chats": chat.list(self._vault())}
 
     def chat_get(self, query: dict) -> dict:
         from keepfold import chat
+
         cid = (query.get("id") or [None])[0]
         if cid is None:
             return {"id": None, "messages": [], "remembers": 0}
         msgs = chat.load(self._vault(), cid)  # load checks the id
-        return {"id": cid, "messages": msgs,  # where the model's memory starts, for its line
-                "remembers": chat.remembers(msgs, chat.get_settings()["sources"])}
+        return {
+            "id": cid,
+            "messages": msgs,  # where the model's memory starts, for its line
+            "remembers": chat.remembers(msgs, chat.get_settings()["sources"]),
+        }
 
     def chat_passage(self, query: dict) -> dict:
         """The passage an answer cited (?path=&at=&len=), under Chat's source switches of now
         (`chat.passage`): a page under a switch that is off is refused, never shown."""
         from keepfold import chat
+
         q = {k: (query.get(k) or [""])[0] for k in ("path", "at", "len")}
         if not q["path"]:  # no page named: not found, as /api/home/site
             raise NotFound
         try:
-            return chat.passage(self._vault(), q["path"], q["at"] or 0, q["len"] or 0,
-                                chat.get_settings()["sources"], self.private_unlocked)
+            return chat.passage(
+                self._vault(),
+                q["path"],
+                q["at"] or 0,
+                q["len"] or 0,
+                chat.get_settings()["sources"],
+                self.private_unlocked,
+            )
         except PermissionError as e:
             raise ValueError(str(e)) from None
 
@@ -116,20 +164,25 @@ class ChatRoutes:
         an order or a service in the words was read as (keepfold.query), for later UI use."""
         from keepfold import chat
         from keepfold import query as qparse
+
         q = (query.get("q") or [""])[0][:200]
         today = chat._today()
         said = qparse.parse(q, today).explain()
-        return {"pages": chat.pick_list(self._vault(), q, chat.get_settings()["sources"],
-                                        today), **({"explain": said} if said else {})}
+        return {
+            "pages": chat.pick_list(self._vault(), q, chat.get_settings()["sources"], today),
+            **({"explain": said} if said else {}),
+        }
 
     def chat_settings_get(self) -> dict:
         from keepfold import chat
+
         return chat.get_settings()
 
     def chat_begin(self, body: dict) -> tuple:
         """Check a chat turn and take the one chat slot: (vault, id or None, text). Busy while
         another answer streams; ValueError on a bad body."""
         from keepfold import chat
+
         cid, text = body.get("id"), body.get("text")
         if not isinstance(text, str) or not text.strip() or len(text) > chat.MAX_TEXT:
             raise ValueError(f"Type a message (up to {chat.MAX_TEXT:,} characters).")
@@ -142,6 +195,7 @@ class ChatRoutes:
 
     def chat_delete(self, body: dict) -> dict:
         from keepfold import chat
+
         if self.chatting.locked():  # the answer's final save would bring the chat back
             raise Busy("An answer is still being written; press Stop first, then delete.")
         if body.get("all") is True:
@@ -151,9 +205,13 @@ class ChatRoutes:
 
     def chat_settings(self, body: dict) -> dict:
         from keepfold import chat
+
         src = body.get("sources")
-        if isinstance(src, dict) and src.get("private") is True \
-                and not chat.get_settings()["sources"]["private"]:
+        if (
+            isinstance(src, dict)
+            and src.get("private") is True
+            and not chat.get_settings()["sources"]["private"]
+        ):
             self.need_private()  # turning private notes on for Chat
         return chat.save_settings(body)
 
@@ -163,6 +221,7 @@ class ChatRoutes:
         the attached files: parsed in the child, chunked and embedded in memory. The uploaded
         copy is deleted at once, read or not."""
         from keepfold import askfile
+
         uid = body.get("upload")
         p = self.uploads.pop(uid, None) if isinstance(uid, str) else None
         if p is None:
@@ -188,6 +247,7 @@ class ChatRoutes:
         committed as other imports are; {saved: {title, path}, files}."""
         from keepfold import askfile
         from keepfold.vault import Vault
+
         got = self.files.get([body.get("id")])
         if not got:
             raise ValueError("That file is no longer attached; attach it again.")
@@ -202,17 +262,37 @@ class ChatRoutes:
         from keepfold import chat_eval
 
         def run(job):
-            r = chat_eval.run(cancel=job.cancelled, progress=lambda d, n, qid: job.progress(
-                1, 1, d, n, f"Question {qid}"))
-            return {"kind": "chat_eval", "passed": r["passed"], "ran": r["ran"],
-                    "result": r["result"], "manifest": r["manifest"][:12],
-                    "queries": {k: v["rate"] for k, v in r["queries"].items()},
-                    "misses": {k: len(v) for k, v in r["misses"].items()},
-                    "blocked": r["blocked"], "total": r["total"], "bar": r["pass_bar"],
-                    "model": r["model"], "model_note": r["model_note"], "stopped": r["stopped"],
-                    "blockers": [{k: b[k] for k in ("name", "state")} for b in r["blockers"]],
-                    "failures": [{"id": q["id"], "question": q["question"],
-                                  "why": "; ".join(q["why"]), "answer": q["answer"][:300]}
-                                 for q in r["questions"] if q["status"] == "fail"],
-                    "recall": r["retrieval"]["recall"], "median_s": r["latency"]["median"]}
+            r = chat_eval.run(
+                cancel=job.cancelled,
+                progress=lambda d, n, qid: job.progress(1, 1, d, n, f"Question {qid}"),
+            )
+            return {
+                "kind": "chat_eval",
+                "passed": r["passed"],
+                "ran": r["ran"],
+                "result": r["result"],
+                "manifest": r["manifest"][:12],
+                "queries": {k: v["rate"] for k, v in r["queries"].items()},
+                "misses": {k: len(v) for k, v in r["misses"].items()},
+                "blocked": r["blocked"],
+                "total": r["total"],
+                "bar": r["pass_bar"],
+                "model": r["model"],
+                "model_note": r["model_note"],
+                "stopped": r["stopped"],
+                "blockers": [{k: b[k] for k in ("name", "state")} for b in r["blockers"]],
+                "failures": [
+                    {
+                        "id": q["id"],
+                        "question": q["question"],
+                        "why": "; ".join(q["why"]),
+                        "answer": q["answer"][:300],
+                    }
+                    for q in r["questions"]
+                    if q["status"] == "fail"
+                ],
+                "recall": r["retrieval"]["recall"],
+                "median_s": r["latency"]["median"],
+            }
+
         return self.jobs.start("Running the Chat test", "chat", run, cancellable=True)

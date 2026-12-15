@@ -24,14 +24,18 @@ def fake(table):
 MANAGE_BDE = "Conversion Status:    Fully Encrypted\n  Encryption Method:    XTS-AES 256\n"
 
 
-WINDOWS = pytest.mark.skipif(sys.platform != "win32",
-                             reason="the Windows probe needs a real Windows path")
+WINDOWS = pytest.mark.skipif(
+    sys.platform != "win32", reason="the Windows probe needs a real Windows path"
+)
 
 
 @WINDOWS
 def test_windows_bitlocker(tmp_path):
-    on = fde.status(tmp_path, runner=fake({"powershell": (0, "1\r\n"),
-                                           "manage-bde": (0, MANAGE_BDE)}), system="Windows")
+    on = fde.status(
+        tmp_path,
+        runner=fake({"powershell": (0, "1\r\n"), "manage-bde": (0, MANAGE_BDE)}),
+        system="Windows",
+    )
     assert on.state == "on" and on.on and on.method == "BitLocker XTS-AES 256"
     # not elevated: manage-bde fails, the shell property alone still says on
     plain = fde.status(tmp_path, runner=fake({"powershell": (0, "1\n")}), system="Windows")
@@ -59,14 +63,17 @@ def test_macos_filevault(tmp_path):
     assert fde.status(tmp_path, runner=plist(FileVault=False), system="Darwin").state == "off"
     assert fde.status(tmp_path, runner=plist(Encryption=True), system="Darwin").on
     assert fde.status(tmp_path, runner=plist(Other=1), system="Darwin").state == "unknown"
-    assert fde.status(tmp_path, runner=fake({"diskutil": (0, "not a plist")}),
-                      system="Darwin").state == "unknown"
+    assert (
+        fde.status(tmp_path, runner=fake({"diskutil": (0, "not a plist")}), system="Darwin").state
+        == "unknown"
+    )
     assert fde.status(tmp_path, runner=fake({}), system="Darwin").state == "unknown"
 
 
 def test_linux_luks_and_zfs(tmp_path):
-    crypt = fake({"findmnt": (0, "/dev/mapper/cryptroot ext4\n"),
-                  "lsblk": (0, "crypt\npart\ndisk\n")})
+    crypt = fake(
+        {"findmnt": (0, "/dev/mapper/cryptroot ext4\n"), "lsblk": (0, "crypt\npart\ndisk\n")}
+    )
     s = fde.status(tmp_path, runner=crypt, system="Linux")
     assert s.on and s.method == "LUKS/dm-crypt"
     plain = fake({"findmnt": (0, "/dev/sda2 ext4\n"), "lsblk": (0, "part\ndisk\n")})

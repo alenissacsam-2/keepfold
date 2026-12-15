@@ -41,8 +41,11 @@ def folder() -> str | None:
 
 
 def _set(on: bool) -> None:
-    taint.write_config(lambda cfg: {"app": {
-        **(cfg["app"] if isinstance(cfg.get("app"), dict) else {}), "chats_archive": on}})
+    taint.write_config(
+        lambda cfg: {
+            "app": {**(cfg["app"] if isinstance(cfg.get("app"), dict) else {}), "chats_archive": on}
+        }
+    )
 
 
 def ensure_ignored(vault: Vault) -> bool:
@@ -54,8 +57,7 @@ def ensure_ignored(vault: Vault) -> bool:
     old = ignore.read_bytes().decode("utf-8") if ignore.is_file() else ""
     if IGNORE in old.splitlines():
         return False
-    vault.write_text(ignore, old + ("" if old.endswith("\n") or not old else "\n")
-                     + IGNORE + "\n")
+    vault.write_text(ignore, old + ("" if old.endswith("\n") or not old else "\n") + IGNORE + "\n")
     return True
 
 
@@ -64,15 +66,19 @@ def pages(vault: Vault, undo: bool = False) -> list[str]:
     the archive."""
     if undo:
         d = vault.root / CHAT_ARCHIVE
-        return sorted(p.stem for p in d.glob("*.md") if ID_RE.fullmatch(p.stem)) \
-            if d.is_dir() else []
+        return (
+            sorted(p.stem for p in d.glob("*.md") if ID_RE.fullmatch(p.stem)) if d.is_dir() else []
+        )
     from keepfold.chat_import import _ledger, _pid  # lazy: chat_import imports this module
     from keepfold.events import EventLog
 
     auto = {_pid(e) for e in _ledger(EventLog(vault).iter_events()).values() if e.get("auto")}
     main = vault.root / MAIN
-    return sorted(n.id for n in vault.iter_notes("resource") if n.path.parent == main
-                  and (n.id in auto or topics.page_source(n.body)))
+    return sorted(
+        n.id
+        for n in vault.iter_notes("resource")
+        if n.path.parent == main and (n.id in auto or topics.page_source(n.body))
+    )
 
 
 def move(vault: Vault, *, undo: bool = False, dry_run: bool = False) -> dict:
@@ -99,8 +105,10 @@ def move(vault: Vault, *, undo: bool = False, dry_run: bool = False) -> dict:
         if undo:
             vault.remove(vault.root / MARKER)
         else:  # when, and how many moved (R3-10: the app's Status line reads it)
-            vault.write_text(vault.root / MARKER,
-                             f"{datetime.now(UTC).isoformat(timespec='seconds')} {len(moved)}\n")
+            vault.write_text(
+                vault.root / MARKER,
+                f"{datetime.now(UTC).isoformat(timespec='seconds')} {len(moved)}\n",
+            )
     _set(not undo)
     return {"ids": moved, "kept": kept, "git": git}
 
@@ -127,7 +135,7 @@ def last_move(vault: Vault) -> dict | None:
         return None
     try:
         n = int(parts[1])
-    except (IndexError, ValueError):
+    except IndexError, ValueError:
         d = vault.root / CHAT_ARCHIVE
         n = sum(1 for _ in d.glob("*.md")) if d.is_dir() else 0
     return {"day": parts[0][:10], "count": n, "folder": IGNORE, "undo": UNDO_HOW} if n else None
@@ -156,10 +164,13 @@ def _git(vault: Vault, ids: list[str], undo: bool) -> str:
             return "git: none of them was tracked in the vault's repo."
         spec = "\0".join(rels)
         for args in (("rm", "--cached", "-q", "--ignore-unmatch"), ("commit", "-q", "-m", MESSAGE)):
-            r = session._gitz(root, *args, "--pathspec-from-file=-", "--pathspec-file-nul",
-                              input=spec)
+            r = session._gitz(
+                root, *args, "--pathspec-from-file=-", "--pathspec-file-nul", input=spec
+            )
             if r.returncode:
                 return f"git {args[0]} failed: {r.stderr.strip()[:200]}"
     n = len(rels)
-    return (f"git: ran `git rm --cached` on {n} page{'s' * (n != 1)} in the vault's repo and "
-            f"committed it; older commits still hold them (history is never rewritten).")
+    return (
+        f"git: ran `git rm --cached` on {n} page{'s' * (n != 1)} in the vault's repo and "
+        f"committed it; older commits still hold them (history is never rewritten)."
+    )

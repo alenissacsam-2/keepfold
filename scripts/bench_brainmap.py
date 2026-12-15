@@ -50,8 +50,16 @@ def make(root: Path, n: int, seed: int = 4, dim: int = DIM):
     pages, vecs, count = [], {}, {}
 
     def add(i, cluster, title, links, vec):
-        pages.append({"id": i, "title": title, "cluster": cluster, "links": links,
-                      "updated": f"2026-11-{1 + len(pages) % 28:02d}", "date": None})
+        pages.append(
+            {
+                "id": i,
+                "title": title,
+                "cluster": cluster,
+                "links": links,
+                "updated": f"2026-11-{1 + len(pages) % 28:02d}",
+                "date": None,
+            }
+        )
         count[cluster] = count.get(cluster, 0) + 1
         if vec is not None:
             vecs[i] = vec
@@ -61,23 +69,49 @@ def make(root: Path, n: int, seed: int = 4, dim: int = DIM):
         subs = unit(cent[k] + 0.6 * unit(rng.normal(size=(4, dim))))
         for i in range(size[k]):
             links = [f"hub-{k}"] + ([f"p-{k}-{i - 1}"] if i % 2 else [])
-            add(f"p-{k}-{i}", f"hub-{k}", f"Page {k} {i}", links,
-                unit(subs[i % 4] + 0.3 * unit(rng.normal(size=dim))) if rng.random() > 0.05
-                else None)
+            add(
+                f"p-{k}-{i}",
+                f"hub-{k}",
+                f"Page {k} {i}",
+                links,
+                unit(subs[i % 4] + 0.3 * unit(rng.normal(size=dim)))
+                if rng.random() > 0.05
+                else None,
+            )
     for i in range(chats):
-        add(f"chat-{i}", "chats-group", f"Chat {i}", [],
-            unit(cent[i % topics] + 0.3 * unit(rng.normal(size=dim))))
+        add(
+            f"chat-{i}",
+            "chats-group",
+            f"Chat {i}",
+            [],
+            unit(cent[i % topics] + 0.3 * unit(rng.normal(size=dim))),
+        )
     for i in range(loose):
         add(f"loose-{i}", "unfiled", f"Loose {i}", [], unit(rng.normal(size=dim)))
-    clusters = [{"id": c, "title": c, "kind": ("group" if c == "chats-group" else
-                                                "unfiled" if c == "unfiled" else "topic"),
-                 "count": k} for c, k in sorted(count.items(), key=lambda x: (-x[1], x[0]))]
+    clusters = [
+        {
+            "id": c,
+            "title": c,
+            "kind": ("group" if c == "chats-group" else "unfiled" if c == "unfiled" else "topic"),
+            "count": k,
+        }
+        for c, k in sorted(count.items(), key=lambda x: (-x[1], x[0]))
+    ]
     (root / ".keepfold").mkdir(parents=True, exist_ok=True)
     with closing(vecstore.connect(root / CACHE)) as con:
         vecstore.prepare(con, {"model": "fake", "dim": dim})
-        vecstore.put(con, {i: (hashlib.md5(v.tobytes()).hexdigest(), True,
-                               np.zeros(1, np.int32), np.asarray(v, np.float32)[None])
-                           for i, v in vecs.items()})
+        vecstore.put(
+            con,
+            {
+                i: (
+                    hashlib.md5(v.tobytes()).hexdigest(),
+                    True,
+                    np.zeros(1, np.int32),
+                    np.asarray(v, np.float32)[None],
+                )
+                for i, v in vecs.items()
+            },
+        )
     return pages, clusters, vecs
 
 
@@ -91,8 +125,10 @@ def change(root: Path, page: str, dim: int = DIM) -> None:
         page = page if page in ids else ids[0]  # (a page may have no vector)
         u = heads[ids.index(page)]
         u = unit(u + np.float32(0.05) * np.roll(u, 7))
-        vecstore.put(con, {page: (hashlib.md5(u.tobytes()).hexdigest(), True,
-                                  np.zeros(1, np.int32), u[None])})
+        vecstore.put(
+            con,
+            {page: (hashlib.md5(u.tobytes()).hexdigest(), True, np.zeros(1, np.int32), u[None])},
+        )
 
 
 def digest(blob: dict, root: Path) -> dict:
@@ -102,11 +138,12 @@ def digest(blob: dict, root: Path) -> dict:
 
     flat = json.dumps({k: v for k, v in blob.items() if k != "mesh"}, sort_keys=True)
     lay = (root / brainmap.LAYOUT).read_bytes() if (root / brainmap.LAYOUT).is_file() else b""
-    return {"blob": hashlib.sha256(flat.encode()).hexdigest(),
-            "layout": hashlib.sha256(lay).hexdigest(),
-            "near": hashlib.sha256(blob["near"]["ids"].encode()).hexdigest(),
-            "fibres": hashlib.sha256(
-                json.dumps(blob["fibres"], sort_keys=True).encode()).hexdigest()}
+    return {
+        "blob": hashlib.sha256(flat.encode()).hexdigest(),
+        "layout": hashlib.sha256(lay).hexdigest(),
+        "near": hashlib.sha256(blob["near"]["ids"].encode()).hexdigest(),
+        "fibres": hashlib.sha256(json.dumps(blob["fibres"], sort_keys=True).encode()).hexdigest(),
+    }
 
 
 def run(n: int, keep: bool, tmp: str | None, profile: bool) -> dict:
@@ -128,6 +165,7 @@ def run(n: int, keep: bool, tmp: str | None, profile: bool) -> dict:
             if profile:
                 import cProfile
                 import pstats
+
                 pr = cProfile.Profile()
                 got = pr.runcall(fn)
                 print(f"--- {label}")
@@ -174,7 +212,8 @@ def main() -> None:
         d = Path(a.out)
         d.mkdir(parents=True, exist_ok=True)
         (d / f"brainmap-{a.pages}-{time.strftime('%Y%m%d-%H%M%S')}.json").write_text(
-            text, encoding="utf-8")
+            text, encoding="utf-8"
+        )
 
 
 if __name__ == "__main__":

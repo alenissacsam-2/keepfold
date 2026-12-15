@@ -30,8 +30,19 @@ WHO = [(U1,), (U2,), (U3,), ()]
 OLD = {"A": {U1, U2}, "B": {U2}, "C": {U1}, "D": {"*"}}
 NEW = {"A": {U2}, "B": {U2}, "D": {"*"}, "N": {"*"}, "M": {U1}}
 STAY = {"A1", "A2", "B2", "D1"}  # nothing ever deletes these
-STORE_OPS = ("put_item", "delete_item", "set_acl", "confirm", "fail_scope", "gone_scope",
-             "reconcile_scopes", "set_cursor", "begin_run", "end_run", "delete_aged")
+STORE_OPS = (
+    "put_item",
+    "delete_item",
+    "set_acl",
+    "confirm",
+    "fail_scope",
+    "gone_scope",
+    "reconcile_scopes",
+    "set_cursor",
+    "begin_run",
+    "end_run",
+    "delete_aged",
+)
 
 
 def build(root) -> World:
@@ -44,8 +55,15 @@ def build(root) -> World:
     up.scope("B", [U2])
     up.scope("C", [U1])
     up.scope("D", public=True)
-    for key, scope in (("A1", "A"), ("A2", "A"), ("B1", "B"), ("B2", "B"), ("C1", "C"),
-                       ("D1", "D"), ("D2", "D")):
+    for key, scope in (
+        ("A1", "A"),
+        ("A2", "A"),
+        ("B1", "B"),
+        ("B2", "B"),
+        ("C1", "C"),
+        ("D1", "D"),
+        ("D2", "D"),
+    ):
         up.add(key, scope)
     w.sync()
     return w
@@ -71,12 +89,17 @@ def snapshot(w: World) -> dict:
     try:
         stored = dict(s._q("SELECT i.ext, sc.ext FROM items i JOIN scopes sc ON sc.sid = i.scope"))
         acls: dict[str, set] = {}
-        for scope, p in s._q("SELECT s.ext, r.principal FROM scopes s JOIN readers r "
-                             "ON r.acl = s.acl"):
+        for scope, p in s._q(
+            "SELECT s.ext, r.principal FROM scopes s JOIN readers r ON r.acl = s.acl"
+        ):
             acls.setdefault(scope, set()).add(p)
-        return {"stored": stored, "states": {x["ext"]: x["state"] for x in s.scopes()},
-                "acls": acls, "rec": {sc: s.get_cursor(f"rec:{sc}") for sc in "ABCD"},
-                "visible": {p: w.keys(*p) for p in WHO}}
+        return {
+            "stored": stored,
+            "states": {x["ext"]: x["state"] for x in s.scopes()},
+            "acls": acls,
+            "rec": {sc: s.get_cursor(f"rec:{sc}") for sc in "ABCD"},
+            "visible": {p: w.keys(*p) for p in WHO},
+        }
     finally:
         s.close()
 
@@ -120,6 +143,7 @@ def run_crash(root, mode, k, monkeypatch):
                         if n[0] == k:
                             raise Crash
                         return _real(self, *a, **kw)
+
                     m.setattr(ConnStore, name, wrap)
             w.sync()
     except Crash:
@@ -175,6 +199,7 @@ def test_crash_at_every_store_write(tmp_path, monkeypatch):
             def wrap(self, *a, _real=real, **kw):
                 count[0] += 1
                 return _real(self, *a, **kw)
+
             m.setattr(ConnStore, name, wrap)
         w.sync()
     ref = snapshot(w)

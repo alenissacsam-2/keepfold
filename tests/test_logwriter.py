@@ -28,6 +28,7 @@ def _hold_log_writes(monkeypatch, gate: threading.Event, fail: list | None = Non
                 raise fail.pop(0)
             assert gate.wait(10)
         return real(self, path, text)
+
     monkeypatch.setattr(Vault, "write_text", write)
 
 
@@ -70,10 +71,12 @@ def test_a_failed_write_is_kept_and_logged_by_type_only(tmp_path, monkeypatch, c
     assert "OSError" in said and "Secret" not in said and "not written at exit" not in said
 
 
-def test_a_vault_that_refuses_writes_drops_its_rows_and_never_stalls_a_reader(tmp_path,
-                                                                             monkeypatch):
+def test_a_vault_that_refuses_writes_drops_its_rows_and_never_stalls_a_reader(
+    tmp_path, monkeypatch
+):
     def refuse(self, path, text):
         raise VaultError("vault_too_new", "Secret page text")
+
     monkeypatch.setattr(Vault, "write_text", refuse)
     v = Vault(tmp_path)
     xray.record(v, "keepfold_find", "c", {"found": ["a"]}, {}, 1)
@@ -88,7 +91,6 @@ def test_a_reader_holding_the_vault_lock_does_not_wait(tmp_path):
     assert [r["served"] for r in xray.rows(v)] == [{"found": ["a"]}]
 
 
-
 def test_one_vault_failing_never_holds_up_or_cuts_short_another(tmp_path, monkeypatch):
     """A vault another process keeps locked (its rows wait for a retry) neither delays another
     vault's rows nor makes that vault's reader go on before its rows land (CI, 5 Dec: one test's
@@ -101,6 +103,7 @@ def test_one_vault_failing_never_holds_up_or_cuts_short_another(tmp_path, monkey
         with a.lock(timeout=1):
             held.set()
             release.wait(30)
+
     t = threading.Thread(target=hold)
     t.start()
     try:
@@ -120,8 +123,10 @@ def test_one_vault_failing_never_holds_up_or_cuts_short_another(tmp_path, monkey
 
 def _quick_lock(real):
     """Vault.lock with a 0.2 s wait: the writer's try on a held vault fails fast."""
+
     def lock(self, timeout=5.0):
         return real(self, timeout=min(timeout, 0.2))
+
     return lock
 
 
@@ -145,8 +150,9 @@ for n in range(5):
 
 def test_process_exit_flushes_queued_rows(tmp_path):
     src = str(Path(__file__).resolve().parents[1] / "src")
-    subprocess.run([sys.executable, "-c", EXIT.format(src=src, root=str(tmp_path))],
-                   check=True, timeout=60)
+    subprocess.run(
+        [sys.executable, "-c", EXIT.format(src=src, root=str(tmp_path))], check=True, timeout=60
+    )
     v = Vault(tmp_path)
     assert [r["served"]["found"] for r in xray.rows(v)] == [[str(n)] for n in range(5)]
     assert [r["id"] for r in recall_log.rows(v)] == [str(n) for n in range(5)]
@@ -174,8 +180,7 @@ def test_a_hook_row_waits_out_this_process_own_short_lock(root):  # noqa: F811
     assert [r["c"] for r in prime_hook.ring(root)][-1:] == ["cold"]
 
 
-def test_a_row_rewritten_while_the_writer_waits_for_the_lock_lands_rewritten(tmp_path,
-                                                                           monkeypatch):
+def test_a_row_rewritten_while_the_writer_waits_for_the_lock_lands_rewritten(tmp_path, monkeypatch):
     """The writer took its batch and waits for the vault lock; `rewrite` (under that lock)
     replaces one row and drops another: only the new line is written, the old ones never."""
     entered, real = threading.Event(), logwriter._write
@@ -185,8 +190,9 @@ def test_a_row_rewritten_while_the_writer_waits_for_the_lock_lands_rewritten(tmp
         recall_log.log_open(v, "r1", "secret-page")
         recall_log.log_open(v, "r2", "gone-page")
         assert entered.wait(10)  # its batch holds both rows; the lock keeps it waiting
-        n = logwriter.rewrite(v, lambda ln: None if "gone-page" in ln
-                              else ln.replace("secret-page", "kept"))
+        n = logwriter.rewrite(
+            v, lambda ln: None if "gone-page" in ln else ln.replace("secret-page", "kept")
+        )
     assert n == 2
     logwriter.at_exit()
     assert [r["id"] for r in recall_log.rows(v)] == ["kept"]
@@ -198,6 +204,7 @@ def test_rows_are_written_as_the_caller_that_queued_them(tmp_path, monkeypatch):
     from test_seams import Allow, register
 
     from keepfold import seams
+
     register(monkeypatch, "test_seams:Allow")
     Allow.asked = []
     try:

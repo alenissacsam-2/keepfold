@@ -56,17 +56,30 @@ class Runner:
 def chat(r, id, *turns, when=WHEN, day=DAY, private=False):
     body = f"# Chat {id}\n\nTimeline: · Source: Claude · Date: {day} · My turns only\n\n"
     body += "".join(f"### {when}\n**Me:** {t}\n\n" for t in turns)
-    note(r, f"resources/{id}.md", f'title: "Chat {id}"\nkind: resource\nresource_type: other\n'
-         + ("private: true\n" if private else ""), body)
+    note(
+        r,
+        f"resources/{id}.md",
+        f'title: "Chat {id}"\nkind: resource\nresource_type: other\n'
+        + ("private: true\n" if private else ""),
+        body,
+    )
 
 
 def hub(r):
     """A topic hub `topic-windows` with three member pages on axis 0."""
-    note(r, "notes/topic-windows.md", 'title: "Window tricks"\nkind: note\ntags: ["topic"]\n'
-         "related: []\n", "# Window tricks\n")
+    note(
+        r,
+        "notes/topic-windows.md",
+        'title: "Window tricks"\nkind: note\ntags: ["topic"]\nrelated: []\n',
+        "# Window tricks\n",
+    )
     for k in range(3):
-        note(r, f"resources/win-{k}.md", f'title: "Win {k}"\nkind: resource\n'
-             'related: ["[[topic-windows]]"]\n', f"# Win {k}\n\nsliding window notes {k}\n")
+        note(
+            r,
+            f"resources/win-{k}.md",
+            f'title: "Win {k}"\nkind: resource\nrelated: ["[[topic-windows]]"]\n',
+            f"# Win {k}\n\nsliding window notes {k}\n",
+        )
 
 
 def mine(root):
@@ -79,16 +92,22 @@ def go(root, runner=None, embed=None, **kw):
 
 # ---- skip rules ---------------------------------------------------------------------------
 
+
 def test_layer1_touches_once_and_a_second_pass_is_a_no_op(root):
     chat(root, "c1", "How do two pointers work on an array?", "And array basics again?")
     out = go(root)
     assert out["chats"] == 1 and out["touches"] == 2
     [e] = mine(root)
     assert e["kind"] == "log" and e["session"] == "import"
-    assert e["payload"] == {"kind": "touch", "ids": ["two-pointers", "arrays-basics"],
-                            "auto": "safety_net", "chat": "c1"}
-    assert "Safety net: from 1 chat, 0 new concepts, 0 taught, 2 touches" in \
-        (root / "journal" / f"{local_day(NOW)}.md").read_text(encoding="utf-8")
+    assert e["payload"] == {
+        "kind": "touch",
+        "ids": ["two-pointers", "arrays-basics"],
+        "auto": "safety_net",
+        "chat": "c1",
+    }
+    assert "Safety net: from 1 chat, 0 new concepts, 0 taught, 2 touches" in (
+        root / "journal" / f"{local_day(NOW)}.md"
+    ).read_text(encoding="utf-8")
     assert go(root) == {}  # the ledger: stats only
     with open(root / "resources" / "c1.md", "a", encoding="utf-8") as f:
         f.write(f"### {WHEN}\n**Me:** Two pointers once more, then 2 pointers\n")
@@ -98,9 +117,13 @@ def test_layer1_touches_once_and_a_second_pass_is_a_no_op(root):
 
 def test_a_chat_with_some_learning_logged_still_gets_the_rest(root):
     chat(root, "c1", "Teach me two pointers, then heap sort and array basics")
-    EventLog(Vault(root)).append(session="cli", kind="taught", source="tutor",
-                                 fields={"object": "concept:two-pointers"},
-                                 now=AT + timedelta(minutes=10))
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="taught",
+        source="tutor",
+        fields={"object": "concept:two-pointers"},
+        now=AT + timedelta(minutes=10),
+    )
     out = go(root, Runner({"concepts": ["Two pointers", "Heap sort"]}))
     assert out["chats"] == 1 and out["taught"] == 1 and out["new_ids"] == ["heap-sort"]
     [touch] = [e for e in mine(root) if e["kind"] == "log"]
@@ -112,9 +135,13 @@ def test_a_chat_with_some_learning_logged_still_gets_the_rest(root):
 
 def test_learning_outside_the_chat_span_does_not_skip(root):
     chat(root, "c1", "Teach me two pointers")
-    EventLog(Vault(root)).append(session="cli", kind="taught", source="tutor",
-                                 fields={"object": "concept:two-pointers"},
-                                 now=AT - timedelta(hours=3))
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="taught",
+        source="tutor",
+        fields={"object": "concept:two-pointers"},
+        now=AT - timedelta(hours=3),
+    )
     assert go(root)["touches"] == 1
 
 
@@ -122,25 +149,53 @@ def test_private_hidden_old_and_coding_pages_are_skipped(root):
     chat(root, "c-private", "two pointers in my diary", private=True)
     chat(root, "c-hidden", "two pointers and my Private concept")  # secret-diary is private
     old = (AT - timedelta(days=30)).astimezone()
-    chat(root, "c-old", "two pointers", when=old.strftime("%Y-%m-%d %H:%M"),
-         day=old.date().isoformat())
-    note(root, "resources/c-code.md", 'title: "proj: fix"\nkind: resource\n',
-         f"# proj: fix\n\nTimeline: · Source: Claude Code · Date: {DAY}\n\n"
-         "Coding session in proj: two pointers\n")
+    chat(
+        root,
+        "c-old",
+        "two pointers",
+        when=old.strftime("%Y-%m-%d %H:%M"),
+        day=old.date().isoformat(),
+    )
+    note(
+        root,
+        "resources/c-code.md",
+        'title: "proj: fix"\nkind: resource\n',
+        f"# proj: fix\n\nTimeline: · Source: Claude Code · Date: {DAY}\n\n"
+        "Coding session in proj: two pointers\n",
+    )
     out = go(root, Runner({"concepts": ["Two pointers"]}), Embed())
-    assert out == {"skipped_private": 1, "skipped_hidden": 1, "skipped_old": 1,
-                   "skipped_not_chat": 1}
+    assert out == {
+        "skipped_private": 1,
+        "skipped_hidden": 1,
+        "skipped_old": 1,
+        "skipped_not_chat": 1,
+    }
     assert mine(root) == []
 
 
 # ---- layer 2 ------------------------------------------------------------------------------
 
+
 def test_layer2_matches_existing_and_creates_new_under_the_hub(root):
     hub(root)
-    chat(root, "c1", "Explain the sliding window idea next to two pointers",
-         "and how a kitchen timer works")
-    run = Runner({"concepts": ["Two pointers", "Sliding window", "programming",
-                               "Quantum chromodynamics", KEY, "x" * 70]})
+    chat(
+        root,
+        "c1",
+        "Explain the sliding window idea next to two pointers",
+        "and how a kitchen timer works",
+    )
+    run = Runner(
+        {
+            "concepts": [
+                "Two pointers",
+                "Sliding window",
+                "programming",
+                "Quantum chromodynamics",
+                KEY,
+                "x" * 70,
+            ]
+        }
+    )
     out = go(root, run, Embed())
     assert out["taught"] == 2 and out["new"] == 1 and out["new_ids"] == ["sliding-window"]
     assert run.calls and "sliding window" in run.calls[0]
@@ -150,8 +205,9 @@ def test_layer2_matches_existing_and_creates_new_under_the_hub(root):
     assert "[[topic-windows]]" in page  # related: the hub topics.attach picked
     taught = [e for e in mine(root) if e["kind"] == "taught"]
     assert [e["object"] for e in taught] == ["concept:two-pointers", "concept:sliding-window"]
-    assert all(e["payload"] == {"kind": "taught", "auto": "safety_net", "chat": "c1"}
-               for e in taught)
+    assert all(
+        e["payload"] == {"kind": "taught", "auto": "safety_net", "chat": "c1"} for e in taught
+    )
     [touch] = [e for e in mine(root) if e["kind"] == "log"]
     assert set(touch["payload"]["ids"]) == {"two-pointers", "topic-windows"}  # name + vector
     journal = (root / "journal" / f"{local_day(NOW)}.md").read_text(encoding="utf-8")
@@ -169,8 +225,12 @@ def test_layer2_puts_a_concept_with_no_area_in_from_chats(root):
 
 def test_layer2_semantic_match_and_did_you_mean(root):
     hub(root)
-    note(root, "concepts/window-sliding.md", 'title: "Window sliding"\nparent: "[[dsa.arrays]]"\n'
-         'domain: "dsa"\n', "# Window sliding\n")
+    note(
+        root,
+        "concepts/window-sliding.md",
+        'title: "Window sliding"\nparent: "[[dsa.arrays]]"\ndomain: "dsa"\n',
+        "# Window sliding\n",
+    )
     Catalog.load(Vault(root)).add("concept", "Window sliding", "dsa.arrays")  # adopts the note
     chat(root, "c1", "the sliding window trick", "two-pointer techniques")
     out = go(root, Runner({"concepts": ["Sliding window", "Two-pointer techniques"]}), Embed())
@@ -182,8 +242,9 @@ def test_layer2_semantic_match_and_did_you_mean(root):
 def test_layer2_caps_per_chat_and_per_pass(root, monkeypatch):
     for k in range(12):
         chat(root, f"c{k:02}", f"two pointers, heap sort, merge sort, quick sort, radix sort {k}")
-    run = Runner({"concepts": ["Heap sort", "Merge sort", "Quick sort", "Radix sort",
-                               "Two pointers"]})
+    run = Runner(
+        {"concepts": ["Heap sort", "Merge sort", "Quick sort", "Radix sort", "Two pointers"]}
+    )
     out = go(root, run)
     assert len(mine(root)) <= sn.MAX_EVENTS and out["left"] > 0
     per_chat = {}
@@ -215,8 +276,19 @@ def test_junk_names_are_refused():
     text = "binary search on a sorted list and the heap"
     assert sn.clean_name("Binary search", text) == "Binary search"
     assert sn.clean_name("  heap.  ", text) == "heap"
-    for bad in ("programming", "help", "the", "a" * 70, "one two three four five six seven",
-                KEY, "[[x]]", "http://x.y", "Quantum gravity", 42, "binary\nsearch"):
+    for bad in (
+        "programming",
+        "help",
+        "the",
+        "a" * 70,
+        "one two three four five six seven",
+        KEY,
+        "[[x]]",
+        "http://x.y",
+        "Quantum gravity",
+        42,
+        "binary\nsearch",
+    ):
         assert sn.clean_name(bad, text + " gravity " + KEY) is None or bad == "Quantum gravity"
     assert sn.clean_name("Quantum gravity", text) is None  # not in the chat
     # a script name's words whole: \w+ cut them into pieces under 4 letters, so none counted
@@ -237,6 +309,7 @@ def test_no_model_skips_layer2_until_one_is_loaded(root):
 
 
 # ---- undo, dry run, CLI -------------------------------------------------------------------
+
 
 def test_undo_voids_every_safety_net_event(root):
     chat(root, "c1", "Explain heap sort and two pointers")

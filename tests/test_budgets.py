@@ -68,28 +68,49 @@ def test_mcp_start_import_budget(root):
     GIL with the reply (Keepfold.start_index), and has not parsed catalog.yaml (ruamel's
     round trip took ~0.6 s at ~500 entries; Keepfold.catalog)."""
     assert (root / "catalog.yaml").is_file()  # so a parse would show
-    r = subprocess.run([sys.executable, "-c", MCP_PROBE, str(root)], capture_output=True,
-                       text=True, encoding="utf-8", timeout=120)
+    r = subprocess.run(
+        [sys.executable, "-c", MCP_PROBE, str(root)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=120,
+    )
     line = next((x for x in r.stderr.splitlines() if x.startswith("IMPORTS ")), None)
     assert line, r.stderr
     got = json.loads(line.removeprefix("IMPORTS "))
     assert "mcp" in got["third"] and "keepfold.mcp_server" in got["keepfold"]  # the path ran
     assert not {"numpy", "fastembed", "onnxruntime", "tokenizers", "typer"} & set(got["third"])
     assert not {"keepfold.cli", "keepfold.app", "keepfold.semantic", "keepfold.dates"} & set(
-        got["keepfold"]), got["keepfold"]
+        got["keepfold"]
+    ), got["keepfold"]
     assert got["indexing"] is False
     assert got["catalog"] is False
 
 
-@pytest.mark.parametrize("cmd, payload", [
-    ("prime-hook", {"session_id": "c1", "hook_event_name": "UserPromptSubmit",
-                    "prompt": "How do two pointers work?"}),
-    ("taint", {"session_id": "c1", "tool_name": "WebFetch"}),
-])
+@pytest.mark.parametrize(
+    "cmd, payload",
+    [
+        (
+            "prime-hook",
+            {
+                "session_id": "c1",
+                "hook_event_name": "UserPromptSubmit",
+                "prompt": "How do two pointers work?",
+            },
+        ),
+        ("taint", {"session_id": "c1", "tool_name": "WebFetch"}),
+    ],
+)
 def test_hook_import_budget(root, cmd, payload):
-    r = subprocess.run([sys.executable, "-c", PROBE, cmd], input=json.dumps(payload),
-                       capture_output=True, text=True, encoding="utf-8", timeout=120,
-                       env={**os.environ, "KEEPFOLD_VAULT": str(root)})
+    r = subprocess.run(
+        [sys.executable, "-c", PROBE, cmd],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=120,
+        env={**os.environ, "KEEPFOLD_VAULT": str(root)},
+    )
     line = next(x for x in r.stderr.splitlines() if x.startswith("IMPORTS "))
     got = json.loads(line.removeprefix("IMPORTS "))
     # the path really ran: prime loaded its module, taint reached the vault write
@@ -101,11 +122,20 @@ def test_hook_import_budget(root, cmd, payload):
 def test_a_tagged_prompt_saves_without_the_sdk(root):
     """QA 22 Nov: a //tag took the hook from ~0.9 s to ~4 s; the mcp SDK import (~1.6 s) and
     an unused index build were most of it. mcp_server comes in, the SDK does not."""
-    payload = {"session_id": "c1", "hook_event_name": "UserPromptSubmit",
-               "prompt": "Explain heaps\n//pref: Replies in British English"}
-    r = subprocess.run([sys.executable, "-c", PROBE, "prime-hook"], input=json.dumps(payload),
-                       capture_output=True, text=True, encoding="utf-8", timeout=120,
-                       env={**os.environ, "KEEPFOLD_VAULT": str(root)})
+    payload = {
+        "session_id": "c1",
+        "hook_event_name": "UserPromptSubmit",
+        "prompt": "Explain heaps\n//pref: Replies in British English",
+    }
+    r = subprocess.run(
+        [sys.executable, "-c", PROBE, "prime-hook"],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=120,
+        env={**os.environ, "KEEPFOLD_VAULT": str(root)},
+    )
     line = next(x for x in r.stderr.splitlines() if x.startswith("IMPORTS "))
     got = json.loads(line.removeprefix("IMPORTS "))
     assert "keepfold.mcp_server" in got["keepfold"] and "Keepfold saved" in r.stdout
@@ -121,8 +151,10 @@ PAGES = 500
 
 def page(i: int) -> str:
     body = f"Page {i} text about topic t{i % 40}, linking [[r-{(i + 7) % PAGES}]].\n" * 25
-    return (f'---\ntitle: "Page {i}"\ntags: ["t{i % 40}"]\nrelated: ["[[r-{i + 1}]]"]\n---\n'
-            f"# Page {i}\n\n{body}")
+    return (
+        f'---\ntitle: "Page {i}"\ntags: ["t{i % 40}"]\nrelated: ["[[r-{i + 1}]]"]\n---\n'
+        f"# Page {i}\n\n{body}"
+    )
 
 
 @pytest.mark.slow  # about 10 s here
@@ -143,8 +175,9 @@ def test_close_budget(root, monkeypatch):
     monkeypatch.setattr(vault_mod, "_PARSED", {})  # a cold parse, as in the SessionEnd sweep
     scanned = []  # v6 T7: the commit-time secret scan reads only the files being committed
     real_pattern = session_mod.secret_pattern
-    monkeypatch.setattr(session_mod, "secret_pattern",
-                        lambda text: scanned.append(text) or real_pattern(text))
+    monkeypatch.setattr(
+        session_mod, "secret_pattern", lambda text: scanned.append(text) or real_pattern(text)
+    )
     t0 = time.perf_counter()
     out = mgr.close(summary="budget")
     took = time.perf_counter() - t0

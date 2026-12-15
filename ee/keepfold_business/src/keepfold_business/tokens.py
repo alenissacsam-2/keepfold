@@ -76,8 +76,15 @@ def _fire(ids: list[str]) -> None:
             log.warning("a revoke listener failed: %s", type(e).__name__)
 
 
-def issue(store: Store, user_id: str, label: str, ttl_days: int = TTL_DAYS, *,
-          by: str | None = None, via: str = "cli") -> tuple[str, str]:
+def issue(
+    store: Store,
+    user_id: str,
+    label: str,
+    ttl_days: int = TTL_DAYS,
+    *,
+    by: str | None = None,
+    via: str = "cli",
+) -> tuple[str, str]:
     """(token id, raw token) for an active user. Only the hash is kept; show the raw token once
     and never log it."""
     if not isinstance(label, str) or not LABEL_RE.match(label) or not 1 <= ttl_days <= MAX_DAYS:
@@ -110,16 +117,21 @@ def verify(store: Store, raw: str, resource: str | None = None) -> Principal:
     if row is None or not hmac.compare_digest(row["hash"], h):
         raise Denied("auth")
     t = storemod.now()
-    if row["revoked_at"] or row["expires_at"] <= t or (row["resource"] and not (
-            resource and hmac.compare_digest(row["resource"], resource))):
+    if (
+        row["revoked_at"]
+        or row["expires_at"] <= t
+        or (row["resource"] and not (resource and hmac.compare_digest(row["resource"], resource)))
+    ):
         raise Denied("auth")
     if row["user_status"] != "active":
         raise Denied("disabled")
     if row["kill"] == "1":
         raise Denied("killed")
     last = row["last_used_at"]
-    if not last or (datetime.fromisoformat(t) - datetime.fromisoformat(last)).total_seconds() \
-            >= USED_EVERY:
+    if (
+        not last
+        or (datetime.fromisoformat(t) - datetime.fromisoformat(last)).total_seconds() >= USED_EVERY
+    ):
         try:
             store.tokens_used(row["id"])
         except sqlite3.Error:
@@ -127,12 +139,27 @@ def verify(store: Store, raw: str, resource: str | None = None) -> Principal:
     return Principal(user_id=row["user_id"], via="mcp", token_id=row["id"], label=row["label"])
 
 
-def revoke(store: Store, *, token_id: str | None = None, user_id: str | None = None,
-           all: bool = False, by: str, via: str = "cli") -> list[str]:  # noqa: A002  (§9)
+def revoke(
+    store: Store,
+    *,
+    token_id: str | None = None,
+    user_id: str | None = None,
+    all: bool = False,
+    by: str,
+    via: str = "cli",
+) -> list[str]:  # noqa: A002  (§9)
     """Revoke one token, every token of a user, or all of them; the ids revoked."""
     ids = store.tokens_revoke(by, token_id=token_id, user_id=user_id, all=all)
-    audit(store.root, "token.revoke", by, via, count=len(ids), token=token_id, user=user_id,
-          all=bool(all))
+    audit(
+        store.root,
+        "token.revoke",
+        by,
+        via,
+        count=len(ids),
+        token=token_id,
+        user=user_id,
+        all=bool(all),
+    )
     _fire(ids)
     return ids
 
@@ -153,6 +180,7 @@ def killed(store: Store) -> bool:
 class Verifier:
     """`verify` with a short cache (see the module text). `principal(raw)` raises Denied;
     `verify_token` is the SDK's TokenVerifier (None when refused)."""
+
     TTL = 1.0
 
     def __init__(self, store: Store, ttl: float = TTL):
@@ -186,19 +214,24 @@ class Verifier:
             p = await anyio.to_thread.run_sync(self.principal, token, resource)
         except Denied:
             return None
-        return AccessToken(token=token, client_id=p.token_id or "", scopes=[], subject=p.user_id,
-                           resource=resource)
+        return AccessToken(
+            token=token, client_id=p.token_id or "", scopes=[], subject=p.user_id, resource=resource
+        )
 
 
 # ---- the CLI (`keepfold business token ...` and `kill ...`, through cli.py) ---------------------
 
 ROOT = argparse.ArgumentParser(add_help=False)  # `--root` before or after the subcommand
-ROOT.add_argument("--root", default=argparse.SUPPRESS,
-                  help="The team root (default: KEEPFOLD_TEAM_ROOT or this folder).")
+ROOT.add_argument(
+    "--root",
+    default=argparse.SUPPRESS,
+    help="The team root (default: KEEPFOLD_TEAM_ROOT or this folder).",
+)
 
 
 def cli_store(root: str | None) -> Store | None:
     from keepfold_business.license import _team_root
+
     found = _team_root(Path(root) if root else None)
     return Store(found) if found else None
 
@@ -211,8 +244,11 @@ def cli_user(store: Store, who: str) -> dict | None:
 
 
 def cli_token(args: list[str]) -> int:
-    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business token",
-                                 description="Issue, list and revoke member tokens.")
+    ap = argparse.ArgumentParser(
+        parents=[ROOT],
+        prog="keepfold business token",
+        description="Issue, list and revoke member tokens.",
+    )
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("issue", help="Make a token for a user; it is shown once.", parents=[ROOT])
     p.add_argument("user", help="The user's id (u-...) or email.")
@@ -249,10 +285,11 @@ def cli_token(args: list[str]) -> int:
             uid = u["id"]
         t = storemod.now()
         for r in store.tokens_list(uid, live=a.live):
-            state = ("revoked" if r["revoked_at"] else "expired" if r["expires_at"] <= t
-                     else "live")
-            print(f"{r['id']}  {r['user_id']}  {r['label']:<16} {state:<8} "
-                  f"expires {r['expires_at'][:10]}  last used {(r['last_used_at'] or '-')[:16]}")
+            state = "revoked" if r["revoked_at"] else "expired" if r["expires_at"] <= t else "live"
+            print(
+                f"{r['id']}  {r['user_id']}  {r['label']:<16} {state:<8} "
+                f"expires {r['expires_at'][:10]}  last used {(r['last_used_at'] or '-')[:16]}"
+            )
         return 0
     uid = None
     if a.user:
@@ -265,8 +302,11 @@ def cli_token(args: list[str]) -> int:
 
 
 def cli_kill(args: list[str]) -> int:
-    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business kill",
-                                 description="The kill switch: refuse every token at once.")
+    ap = argparse.ArgumentParser(
+        parents=[ROOT],
+        prog="keepfold business kill",
+        description="The kill switch: refuse every token at once.",
+    )
     ap.add_argument("state", choices=("on", "off", "status"))
     a = ap.parse_args(args)
     if (store := cli_store(getattr(a, "root", None))) is None:

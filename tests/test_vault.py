@@ -22,8 +22,9 @@ def code(excinfo):
     return excinfo.value.code
 
 
-@pytest.mark.parametrize("bad", ["", "Upper", "-lead", "a/b", "a\\b", "..", "../me/profile",
-                                 "x" * 82, "a b", "a_b"])
+@pytest.mark.parametrize(
+    "bad", ["", "Upper", "-lead", "a/b", "a\\b", "..", "../me/profile", "x" * 82, "a b", "a_b"]
+)
 def test_invalid_ids_rejected(v, bad):
     with pytest.raises(VaultError) as e:
         v.path_for("concept", bad)
@@ -69,8 +70,9 @@ def test_iter_notes_skips_unparsable(v, caplog):
 
 def test_parse_errors_never_quote_the_note(v, caplog):
     """D1 §4.2: ruamel quotes the bad line; logs and MCP errors get the class and line only."""
-    (v.root / "concepts" / "leaky.md").write_text("---\ntitle: ok\nbad: [unclosed SECRETWORD\n"
-                                                  "---\nx\n")
+    (v.root / "concepts" / "leaky.md").write_text(
+        "---\ntitle: ok\nbad: [unclosed SECRETWORD\n---\nx\n"
+    )
     with pytest.raises(VaultError) as e:
         v.read("concept", "leaky")
     msg = str(e.value)
@@ -147,16 +149,19 @@ def test_set_field_new_field_and_int(v):
     assert 'status: "todo"\nsolved_on: "2026-11-13"\n---\n' in text
 
 
-@pytest.mark.parametrize("kind,id,field,value", [
-    ("concept", "two-pointers", "title", "x"),
-    ("problem", "lc-1", "url", "https://x"),
-    ("me", "profile", "title", "x"),
-    ("problem", "lc-1", "status", "done"),  # not in the enum
-    ("problem", "lc-1", "status", ["solved"]),
-    ("concept", "two-pointers", "keepfold_status", "solid"),  # computed by Keepfold
-    ("concept", "two-pointers", "keepfold_next", "2026-11-15"),
-    ("concept", "two-pointers", "merged_into", "[[arrays-basics]]"),
-])
+@pytest.mark.parametrize(
+    "kind,id,field,value",
+    [
+        ("concept", "two-pointers", "title", "x"),
+        ("problem", "lc-1", "url", "https://x"),
+        ("me", "profile", "title", "x"),
+        ("problem", "lc-1", "status", "done"),  # not in the enum
+        ("problem", "lc-1", "status", ["solved"]),
+        ("concept", "two-pointers", "keepfold_status", "solid"),  # computed by Keepfold
+        ("concept", "two-pointers", "keepfold_next", "2026-11-15"),
+        ("concept", "two-pointers", "merged_into", "[[arrays-basics]]"),
+    ],
+)
 def test_set_field_rejects(v, kind, id, field, value):
     with pytest.raises(VaultError) as e:
         v.set_field(kind, id, field, value)
@@ -181,7 +186,8 @@ def test_append_to_section(v):
     path = v.path_for("mistake", "dsa.off-by-one")
     v.append_to_section("mistake", "dsa.off-by-one", "Pattern", "Also at the start.")
     assert "one short when the end index is inclusive.\nAlso at the start.\n\n## Fix" in (
-        path.read_text())
+        path.read_text()
+    )
     v.append_to_section("concept", "arrays-basics", "## Notes", "- first")
     assert v.read("concept", "arrays-basics").body.endswith("## Notes\n- first\n")
 
@@ -218,11 +224,17 @@ def test_check_item_ambiguous_or_missing(v):
 
 
 def test_create_note(v):
-    path = v.create_note("problem", "lc-15", {"title": "3Sum", "concepts": ["[[two-pointers]]"],
-                                               "status": "todo"}, "# 3Sum\n\n## Notes\n")
-    assert path.read_bytes() == (b'---\nid: "lc-15"\ntitle: "3Sum"\n'
-                                 b'concepts: ["[[two-pointers]]"]\nstatus: "todo"\n---\n'
-                                 b"# 3Sum\n\n## Notes\n")
+    path = v.create_note(
+        "problem",
+        "lc-15",
+        {"title": "3Sum", "concepts": ["[[two-pointers]]"], "status": "todo"},
+        "# 3Sum\n\n## Notes\n",
+    )
+    assert path.read_bytes() == (
+        b'---\nid: "lc-15"\ntitle: "3Sum"\n'
+        b'concepts: ["[[two-pointers]]"]\nstatus: "todo"\n---\n'
+        b"# 3Sum\n\n## Notes\n"
+    )
     assert v.read("problem", "lc-15").fields["concepts"] == ["[[two-pointers]]"]
 
 
@@ -234,14 +246,17 @@ def test_create_note_refuses_overwrite(v):
     assert v.path_for("problem", "lc-1").read_bytes() == before
 
 
-@pytest.mark.parametrize("secret", [
-    "sk-ant-api03-" + "a" * 30,
-    "ghp_" + "A" * 36,
-    "github_pat_" + "B" * 30,
-    "AKIAIOSFODNN7EXAMPLE",
-    "-----BEGIN RSA PRIVATE KEY-----",
-    "api_key = abcdef123456789",
-])
+@pytest.mark.parametrize(
+    "secret",
+    [
+        "sk-ant-api03-" + "a" * 30,
+        "ghp_" + "A" * 36,
+        "github_pat_" + "B" * 30,
+        "AKIAIOSFODNN7EXAMPLE",
+        "-----BEGIN RSA PRIVATE KEY-----",
+        "api_key = abcdef123456789",
+    ],
+)
 def test_secret_rejected(v, secret):
     before = v.path_for("problem", "lc-1").read_bytes()
     with pytest.raises(VaultError) as e:
@@ -258,20 +273,25 @@ def test_secret_rejected(v, secret):
     v.write_text(v.root / ".keepfold" / "dashboard.html", secret)  # git-ignored view: not scanned
 
 
-@pytest.mark.parametrize("secret, near_miss", [  # SEC-3; built by concatenation, no real keys
-    ("sk_live_" + "a1" * 12, "sk_live_ is the Stripe prefix"),
-    ("rk_live_" + "Z9" * 12, "rk_live_short"),
-    ("xoxb-" + "1234567890-abcdef", "xoxb-short"),
-    ("AIza" + "B" * 35, "AIza is a name"),
-    ("glpat-" + "c" * 20, "glpat-abc"),
-    ("hf_" + "d" * 30, "hf_model and hf_hub_download"),
-    ("npm_" + "e1" * 18, "npm_config_cache"),
-    ("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJlLXg", "eyJ.eyJ.x"),
-    ("https://alice:s3cr3t@db.example.invalid", "https://example.invalid:8080/a@b"),
-    ("Password = hunter22", "the password is long"),
-    ("const privateKeyHex = '" + "ab" * 32 + "'",
-     "tx hash 0x" + "ab" * 32 + " and, much later in the line, where a private key goes"),
-])
+@pytest.mark.parametrize(
+    "secret, near_miss",
+    [  # SEC-3; built by concatenation, no real keys
+        ("sk_live_" + "a1" * 12, "sk_live_ is the Stripe prefix"),
+        ("rk_live_" + "Z9" * 12, "rk_live_short"),
+        ("xoxb-" + "1234567890-abcdef", "xoxb-short"),
+        ("AIza" + "B" * 35, "AIza is a name"),
+        ("glpat-" + "c" * 20, "glpat-abc"),
+        ("hf_" + "d" * 30, "hf_model and hf_hub_download"),
+        ("npm_" + "e1" * 18, "npm_config_cache"),
+        ("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJlLXg", "eyJ.eyJ.x"),
+        ("https://alice:s3cr3t@db.example.invalid", "https://example.invalid:8080/a@b"),
+        ("Password = hunter22", "the password is long"),
+        (
+            "const privateKeyHex = '" + "ab" * 32 + "'",
+            "tx hash 0x" + "ab" * 32 + " and, much later in the line, where a private key goes",
+        ),
+    ],
+)
 def test_secret_patterns(secret, near_miss):
     with pytest.raises(VaultError):
         scan_secrets(f"note {secret}")
@@ -362,10 +382,18 @@ def test_a_lock_this_process_failed_to_delete_is_taken_back(v, monkeypatch):
     failing leaves this pid's lock behind, and the long-running server must not wait on its own
     leftover forever. A lock another Vault of this process holds still waits."""
     from pathlib import Path
+
     lock = v.root / ".keepfold" / "lock"
     real = Path.unlink
-    monkeypatch.setattr(Path, "unlink", lambda self, *a, **k: (_ for _ in ()).throw(
-        PermissionError("in use")) if self == lock else real(self, *a, **k))
+    monkeypatch.setattr(
+        Path,
+        "unlink",
+        lambda self, *a, **k: (
+            (_ for _ in ()).throw(PermissionError("in use"))
+            if self == lock
+            else real(self, *a, **k)
+        ),
+    )
     with v.lock(timeout=0.3):
         pass
     assert lock.read_text().startswith(f"{os.getpid()} ")  # left behind
@@ -395,6 +423,7 @@ def test_a_coarse_clock_never_lets_a_second_taker_steal_a_live_lock(v, monkeypat
 
 def test_release_retries_a_briefly_busy_lock_file(v, monkeypatch):
     from pathlib import Path
+
     lock = v.root / ".keepfold" / "lock"
     real, fails = Path.unlink, []
 
@@ -418,6 +447,7 @@ def test_pid_started_reads_this_process():
 
 def test_lock_records_pid_host_and_born(v):
     import socket
+
     vault_mod._born.cache_clear()  # another test may have filled it under a fake _pid_started
     with v.lock():
         pid, _ts, host, born = (v.root / ".keepfold" / "lock").read_text().split()
@@ -431,6 +461,7 @@ def test_a_live_holder_with_its_born_survives_a_clock_that_went_back(v, monkeypa
     """Audit #2: after the clock jumps back past the holder's uptime its ts is older than its
     start time, which looked like a reused pid; the born field says it is the same process."""
     import socket
+
     lock = v.root / ".keepfold" / "lock"
     lock.parent.mkdir(exist_ok=True)
     born = time.time() - 600
@@ -457,6 +488,7 @@ def test_a_live_holder_with_its_born_survives_a_clock_that_went_back(v, monkeypa
 def test_a_born_mismatch_on_a_moving_clock_falls_back_to_the_ts_rule(v, monkeypatch):
     """/proc's and ps's start times shift with a clock step, so there a mismatch is no proof."""
     import socket
+
     lock = v.root / ".keepfold" / "lock"
     lock.parent.mkdir(exist_ok=True)
     ts = time.time() - 3600
@@ -475,13 +507,16 @@ def test_a_born_mismatch_on_a_moving_clock_falls_back_to_the_ts_rule(v, monkeypa
 
 def test_an_unknown_born_keeps_the_ts_rule(v, monkeypatch):
     import socket
+
     lock = v.root / ".keepfold" / "lock"
     lock.parent.mkdir(exist_ok=True)
     ts = time.time() - 3600
     monkeypatch.setattr(vault_mod, "_pid_alive", lambda pid: True)
     monkeypatch.setattr(vault_mod, "_pid_started", lambda pid: ts - 60)
-    for token in (f"4242 {ts:.3f} {socket.gethostname()}", f"4242 {ts:.3f} "
-                  f"{socket.gethostname()} 0"):
+    for token in (
+        f"4242 {ts:.3f} {socket.gethostname()}",
+        f"4242 {ts:.3f} {socket.gethostname()} 0",
+    ):
         lock.write_text(token)
         with pytest.raises(VaultError):
             with v.lock(timeout=0.3):
@@ -492,19 +527,33 @@ def test_an_unknown_born_keeps_the_ts_rule(v, monkeypatch):
     assert not lock.exists()
 
 
-@pytest.mark.parametrize("out, secs", [
-    ("05:07", 307), ("1:02:03", 3723), ("3-04:05:06", 273906), ("  12:34\n", 754),
-    ("", None), ("garbage", None), ("1-05:07", None), ("12", None), ("ps: no such pid", None),
-])
+@pytest.mark.parametrize(
+    "out, secs",
+    [
+        ("05:07", 307),
+        ("1:02:03", 3723),
+        ("3-04:05:06", 273906),
+        ("  12:34\n", 754),
+        ("", None),
+        ("garbage", None),
+        ("1-05:07", None),
+        ("12", None),
+        ("ps: no such pid", None),
+    ],
+)
 def test_etime_parser(out, secs):
     assert vault_mod._etime_s(out) == secs
 
 
 def test_pid_started_on_a_mac_reads_ps_and_survives_its_absence(monkeypatch):
     import subprocess
+
     monkeypatch.setattr(vault_mod.sys, "platform", "darwin")
-    monkeypatch.setattr(vault_mod.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(
-        a[0], 0, stdout="  01:40\n"))
+    monkeypatch.setattr(
+        vault_mod.subprocess,
+        "run",
+        lambda *a, **k: subprocess.CompletedProcess(a[0], 0, stdout="  01:40\n"),
+    )
     assert abs(vault_mod._pid_started(4242) - (time.time() - 100)) < 2
 
     def missing(*a, **k):
@@ -544,8 +593,11 @@ def test_concurrent_edit_rereads(v, monkeypatch):
     def edit_then_write(self, p, text, expect=None):
         if not seen:  # Obsidian saves the note while Keepfold is mid-edit
             raw = path.read_bytes()
-            path.write_bytes(raw.replace(b"- Hash map version first.",
-                                         b"- Hash map version first.\n- Obsidian edit."))
+            path.write_bytes(
+                raw.replace(
+                    b"- Hash map version first.", b"- Hash map version first.\n- Obsidian edit."
+                )
+            )
         seen.append(text)
         return real_write(self, p, text, expect)
 
@@ -584,8 +636,10 @@ def _flag(v, flag: str):
     return v.read("problem", "lc-1")
 
 
-@pytest.mark.parametrize("flag", ["true", "True", "yes", "Yes", "YES", "y", "on", "ON", "1",
-                                  '"true"', "'yes'", '"1"', '" on "'])
+@pytest.mark.parametrize(
+    "flag",
+    ["true", "True", "yes", "Yes", "YES", "y", "on", "ON", "1", '"true"', "'yes'", '"1"', '" on "'],
+)
 def test_private_in_any_truthy_form_is_private(v, flag):
     # privacy: `private: yes` (and friends) used to read as public
     assert is_private(_flag(v, flag))
@@ -608,8 +662,10 @@ def test_replace_always_failing_is_vault_locked(v, monkeypatch):
     assert not list(v.path_for("problem", "lc-1").parent.glob("*.tmp"))
 
 
-SITE_FM = ('id: "browse-a.com"\ntitle: "a \\"b\\" \\u00e9 \\\\ c \u00e9"\nkind: "browse"\n'
-           'visits: 12\nneg: -3\nseen: true\nhidden: false\n')
+SITE_FM = (
+    'id: "browse-a.com"\ntitle: "a \\"b\\" \\u00e9 \\\\ c \u00e9"\nkind: "browse"\n'
+    "visits: 12\nneg: -3\nseen: true\nhidden: false\n"
+)
 
 
 @pytest.mark.parametrize("fm", [SITE_FM, SITE_FM.replace("\n", "\r\n"), "x: 1\n", ""])
@@ -622,8 +678,18 @@ def test_flat_frontmatter_reads_like_ruamel_without_it(fm, monkeypatch):
     assert got == want and [type(x) for x in got.values()] == [type(x) for x in want.values()]
 
 
-@pytest.mark.parametrize("fm", ["tags: [a, b]\n", "a: 1\na: 2\n", "a: 1 # c\n", "a: 007\n",
-                                "a: plain\n", 'a: "\\x41"\n', "a: |\n  b\n"])
+@pytest.mark.parametrize(
+    "fm",
+    [
+        "tags: [a, b]\n",
+        "a: 1\na: 2\n",
+        "a: 1 # c\n",
+        "a: 007\n",
+        "a: plain\n",
+        'a: "\\x41"\n',
+        "a: |\n  b\n",
+    ],
+)
 def test_other_frontmatter_still_goes_through_ruamel(fm):
     real = vault_mod._yaml
     try:
@@ -639,8 +705,11 @@ def test_iter_notes_leaves_out_browse_site_pages(tmp_path):
     """R2-10: whole-vault walks (dashboard, lint) skip the generated site pages; the index
     still reads them through note_paths."""
     v = Vault(tmp_path)
-    for rel in ("browse/2026-11-09.md", "browse/sites/browse-sites.md",
-                "browse/sites/news/browse-a.com.md"):
+    for rel in (
+        "browse/2026-11-09.md",
+        "browse/sites/browse-sites.md",
+        "browse/sites/news/browse-a.com.md",
+    ):
         p = tmp_path / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(f'---\nid: "{p.stem}"\nkind: "browse"\n---\nx\n', encoding="utf-8")
@@ -692,14 +761,14 @@ def test_sqlite_ro_uri_gives_a_unc_path_an_empty_authority(tmp_path):
     from pathlib import PureWindowsPath
 
     from keepfold.vault import sqlite_ro_uri
+
     unc = sqlite_ro_uri(PureWindowsPath(r"\\nas\share\v\x.sqlite"))
     assert unc == "file:////nas/share/v/x.sqlite?mode=ro"
     assert sqlite_ro_uri(PureWindowsPath(r"C:\v\x.sqlite")) == "file:///C:/v/x.sqlite?mode=ro"
     db = tmp_path / "Zoë #1.sqlite"
     sqlite3.connect(db).close()
     with pytest.raises(sqlite3.OperationalError, match="authority"):  # the old URI's failure
-        sqlite3.connect(PureWindowsPath(r"\\nas\share\v\x.sqlite").as_uri() + "?mode=ro",
-                        uri=True)
+        sqlite3.connect(PureWindowsPath(r"\\nas\share\v\x.sqlite").as_uri() + "?mode=ro", uri=True)
     con = sqlite3.connect(sqlite_ro_uri(db), uri=True)
     try:
         assert con.execute("select 1").fetchone() == (1,)
@@ -708,6 +777,7 @@ def test_sqlite_ro_uri_gives_a_unc_path_an_empty_authority(tmp_path):
 
 
 # ---- sweep_tmp (A15r) ------------------------------------------------------------------
+
 
 def _tmp(path: Path, age_s: float) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -718,12 +788,16 @@ def _tmp(path: Path, age_s: float) -> Path:
 
 
 def test_sweep_tmp_leaves_young_files(v):
-    old = [_tmp(v.root / "concepts" / ".two-pointers.md.ab12cd34.tmp", 7200),
-           _tmp(v.root / ".keepfold" / ".config.yaml.zz99yy88.tmp", 7200),
-           _tmp(v.root / ".Today.md.q1w2e3r4.tmp", 7200)]
+    old = [
+        _tmp(v.root / "concepts" / ".two-pointers.md.ab12cd34.tmp", 7200),
+        _tmp(v.root / ".keepfold" / ".config.yaml.zz99yy88.tmp", 7200),
+        _tmp(v.root / ".Today.md.q1w2e3r4.tmp", 7200),
+    ]
     young = _tmp(v.root / "concepts" / ".fresh.md.ab12cd34.tmp", 60)  # a write running now
-    other = [_tmp(v.root / "concepts" / "plain.tmp", 7200),  # not atomic's name
-             _tmp(v.root / "concepts" / ".hidden.md", 7200)]
+    other = [
+        _tmp(v.root / "concepts" / "plain.tmp", 7200),  # not atomic's name
+        _tmp(v.root / "concepts" / ".hidden.md", 7200),
+    ]
     deep = _tmp(v.root / "concepts" / "sub" / ".x.md.ab12cd34.tmp", 7200)  # one folder deep: left
     assert v.sweep_tmp() == 3
     assert not any(p.exists() for p in old)
@@ -752,11 +826,16 @@ def test_note_parses_share_one_yaml_per_thread_and_read_the_same(monkeypatch):
 
     from ruamel.yaml import YAMLError
 
-    fms = [p for f in sorted(Path(__file__).parent.joinpath("fixtures").rglob("*.md"))
-           if (p := vault_mod._split(f.read_text(encoding="utf-8"))) and p[1].strip()]
+    fms = [
+        p
+        for f in sorted(Path(__file__).parent.joinpath("fixtures").rglob("*.md"))
+        if (p := vault_mod._split(f.read_text(encoding="utf-8"))) and p[1].strip()
+    ]
     fms = [p[1] for p in fms] + [
         "# lead\na: 1  # note\nb: &x [1, 'two', \"three\"]\nc: *x\nd: |\n  block\n  text\n",
-        "title: x\r\ntags: [a, b]\r\nwhen: 2026-12-04\r\n", "a: {k: v}\nb: ~\nc: yes\n"]
+        "title: x\r\ntags: [a, b]\r\nwhen: 2026-12-04\r\n",
+        "a: {k: v}\nb: ~\nc: yes\n",
+    ]
     fresh = vault_mod._yaml
     want = [vault_mod._dump_fm(fresh().load(fm), "\n") for fm in fms]
     made = []

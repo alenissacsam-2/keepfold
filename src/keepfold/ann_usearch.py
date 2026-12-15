@@ -38,8 +38,10 @@ PIN = "usearch==2.26.6"  # the `ann` extra in pyproject.toml
 BLOCK = 65_536  # rows added per call: bounds the float32 copy of an int8 index build
 CONNECTIVITY, EXPANSION_ADD, EXPANSION_SEARCH = 16, 128, 96
 CHUNKS_PER_PAGE = 4  # chunk rows asked per wanted page (a page has several near rows)
-NEEDS = ("The fast search index needs the usearch package. Install it with "
-         "`keepfold model download --ann`.")
+NEEDS = (
+    "The fast search index needs the usearch package. Install it with "
+    "`keepfold model download --ann`."
+)
 
 _LOCK = threading.Lock()
 _OPEN: dict[str, tuple] = {}  # index path -> (sidecar mtime_ns, Index)
@@ -53,11 +55,11 @@ def available() -> bool:
 
 def _db(path: Path) -> Path:
     """The vector store .db an index file `path` belongs to."""
-    return path.parent.parent / (path.name[:-len(f"-{ann.APPROX}{ann.SUFFIX}")] + ".db")
+    return path.parent.parent / (path.name[: -len(f"-{ann.APPROX}{ann.SUFFIX}")] + ".db")
 
 
 def _stamp_file(path: Path) -> Path:
-    return path.with_name(path.name[:-len(ann.SUFFIX)] + ".stamp" + ann.SUFFIX)
+    return path.with_name(path.name[: -len(ann.SUFFIX)] + ".stamp" + ann.SUFFIX)
 
 
 def _replace(src: Path, dst: Path) -> None:
@@ -84,13 +86,14 @@ class Tier:
                 held = _OPEN.get(str(path))
                 if held is None or held[0] != mtime:
                     from usearch.index import Index
+
                     # read in, not mapped: a mapped file would block a forget's delete on Windows
                     held = _OPEN[str(path)] = (mtime, Index.restore(str(path), view=False))
             if len(held[1]) != side["live"]:
                 return False  # a torn pair of files
             _HERE.cur = (held[1], _db(path), side["dim"])
             return True
-        except (OSError, ValueError, KeyError, TypeError, ImportError):
+        except OSError, ValueError, KeyError, TypeError, ImportError:
             return False
 
     def candidates(self, q: np.ndarray, k: int) -> Iterable[str]:
@@ -137,10 +140,16 @@ def build(db: Path, dim: int) -> Path | None:
     out = ann._file(ann.base(db))
     live = np.flatnonzero(np.repeat(st.alive, st.n))
     TIER.drop(out.parent)  # this process drops its copy of the old index first
-    index = Index(ndim=dim, metric="cos", dtype="i8", connectivity=CONNECTIVITY,
-                  expansion_add=EXPANSION_ADD, expansion_search=EXPANSION_SEARCH)
+    index = Index(
+        ndim=dim,
+        metric="cos",
+        dtype="i8",
+        connectivity=CONNECTIVITY,
+        expansion_add=EXPANSION_ADD,
+        expansion_search=EXPANSION_SEARCH,
+    )
     for a in range(0, len(live), BLOCK):
-        rows = live[a:a + BLOCK]
+        rows = live[a : a + BLOCK]
         index.add(rows.astype(np.uint64), np.asarray(st.arr[rows], np.float32))
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(out.stem + ".tmp" + ann.SUFFIX)  # a name `ann.drop` also deletes
@@ -151,8 +160,9 @@ def build(db: Path, dim: int) -> Path | None:
     stamp_tmp = side.with_name(side.stem + ".tmp" + ann.SUFFIX)
     try:
         _replace(tmp, out)
-        stamp_tmp.write_text(json.dumps({"stamp": list(st.stamp()), "live": len(live),
-                                         "dim": dim}), encoding="utf-8")
+        stamp_tmp.write_text(
+            json.dumps({"stamp": list(st.stamp()), "live": len(live), "dim": dim}), encoding="utf-8"
+        )
         _replace(stamp_tmp, side)
         # a forget that ran since the rows were read changed the stamp before its own `ann.drop`,
         # which may have run before these files landed: whichever came last, no forgotten vector
@@ -194,8 +204,10 @@ def install(say=print) -> None:
     d = update.install_dir()
     uv = str(d / "uv.exe") if d and (d / "uv.exe").is_file() else shutil.which("uv")
     if not uv:
-        raise RuntimeError(f"uv is not on PATH, so usearch cannot be installed. "
-                           f"Install uv, or run: uv pip install {PIN}")
+        raise RuntimeError(
+            f"uv is not on PATH, so usearch cannot be installed. "
+            f"Install uv, or run: uv pip install {PIN}"
+        )
     cmd = [uv, "pip", "install", "--python", sys.executable, PIN]
     env = dict(os.environ)
     cwd = None

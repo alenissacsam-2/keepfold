@@ -59,6 +59,7 @@ def _dir(root: Path) -> Path:
 
 # ---- config ------------------------------------------------------------------------------------
 
+
 def validate(entries) -> None:
     """Static checks at load (no DNS): https, no credentials in the URL, a unique name, the name
     of an environment variable for the secret, known-shaped event filters."""
@@ -72,18 +73,25 @@ def validate(entries) -> None:
         seen.add(name)
         try:
             parts = urlsplit(url) if isinstance(url, str) else None
-            ok = bool(parts and parts.scheme == "https" and parts.hostname
-                      and not (parts.username or parts.password))
+            ok = bool(
+                parts
+                and parts.scheme == "https"
+                and parts.hostname
+                and not (parts.username or parts.password)
+            )
         except ValueError:
             ok = False
         if not ok:
             raise ConfigError(f"team.yaml: webhook {name}: url must be https with no credentials")
         if not isinstance(e.get("secret_env"), str) or not _ENV.match(e["secret_env"]):
-            raise ConfigError(f"team.yaml: webhook {name}: secret_env must name an environment "
-                              "variable (the secret itself is never put in team.yaml)")
+            raise ConfigError(
+                f"team.yaml: webhook {name}: secret_env must name an environment "
+                "variable (the secret itself is never put in team.yaml)"
+            )
         ev = e.get("events", [])
         if not isinstance(ev, list | tuple) or not all(
-                isinstance(x, str) and _EVENT.match(x) for x in ev):
+            isinstance(x, str) and _EVENT.match(x) for x in ev
+        ):
             raise ConfigError(f"team.yaml: webhook {name}: events must be a list of audit actions")
         if set(e) - {"name", "url", "secret_env", "events"}:
             raise ConfigError(f"team.yaml: webhook {name}: unknown key")
@@ -96,37 +104,47 @@ def _wants(ep: dict, action: str) -> bool:
 
 # ---- signing -----------------------------------------------------------------------------------
 
+
 def sign(secret: str, timestamp: int | str, body: bytes) -> str:
     mac = hmac.new(secret.encode(), f"{timestamp}.".encode() + body, hashlib.sha256)
     return "v1=" + mac.hexdigest()
 
 
-def verify(secret: str, headers: dict, body: bytes, tolerance_s: int = 300,
-           now: float | None = None) -> bool:
+def verify(
+    secret: str, headers: dict, body: bytes, tolerance_s: int = 300, now: float | None = None
+) -> bool:
     """A receiver's check: the signature matches (constant-time) and the timestamp is within
     `tolerance_s` of now. Header names are matched without regard to case."""
     h = {k.lower(): v for k, v in headers.items()}
     ts, sig = h.get("x-keepfold-timestamp", ""), h.get("x-keepfold-signature", "")
     try:
         stale = abs((time.time() if now is None else now) - int(ts)) > tolerance_s
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return False
     return not stale and hmac.compare_digest(sign(secret, ts, body), str(sig))
 
 
 # ---- outbox ------------------------------------------------------------------------------------
 
+
 def _payload(etype: str, event_id: str, rec: dict) -> str:
-    return audit._canon({"id": event_id, "type": etype, "seq": rec["seq"], "hash": rec["hash"],
-                         "record": rec})
+    return audit._canon(
+        {"id": event_id, "type": etype, "seq": rec["seq"], "hash": rec["hash"], "record": rec}
+    )
 
 
 def _put(root: Path, ep: dict, etype: str, event_id: str, rec: dict) -> None:
     out = _dir(root) / "outbox"
     out.mkdir(parents=True, exist_ok=True)
     tag = hashlib.sha256(event_id.encode()).hexdigest()[:8]
-    item = {"id": event_id, "ep": ep["name"], "type": etype, "body": _payload(etype, event_id, rec),
-            "tries": 0, "next_at": 0.0}
+    item = {
+        "id": event_id,
+        "ep": ep["name"],
+        "type": etype,
+        "body": _payload(etype, event_id, rec),
+        "tries": 0,
+        "next_at": 0.0,
+    }
     atomic.replace(out / f"{rec['seq']:012d}-{ep['name']}-{tag}.json", json.dumps(item))
 
 
@@ -170,14 +188,24 @@ def _head(root: Path, eps: tuple[dict, ...]) -> None:
 
 # ---- delivery ----------------------------------------------------------------------------------
 
+
 def _send(ep: dict, item: dict, zero_egress: bool) -> None:
     secret = os.environ.get(ep["secret_env"], "")
     if not secret:
         raise egress.EgressError("no_secret")
     body, ts = item["body"].encode(), int(time.time())
-    egress.fetch(ep["url"], body=body, expect_json=False, zero_egress=zero_egress, headers={
-        "Content-Type": "application/json", "X-Keepfold-Event-Id": item["id"],
-        "X-Keepfold-Timestamp": str(ts), "X-Keepfold-Signature": sign(secret, ts, body)})
+    egress.fetch(
+        ep["url"],
+        body=body,
+        expect_json=False,
+        zero_egress=zero_egress,
+        headers={
+            "Content-Type": "application/json",
+            "X-Keepfold-Event-Id": item["id"],
+            "X-Keepfold-Timestamp": str(ts),
+            "X-Keepfold-Signature": sign(secret, ts, body),
+        },
+    )
 
 
 def pump(root: Path, cfg, now: float | None = None) -> int:
@@ -200,7 +228,7 @@ def pump(root: Path, cfg, now: float | None = None) -> int:
                 continue
             try:
                 item = json.loads(f.read_text("utf-8"))
-            except (OSError, ValueError):
+            except OSError, ValueError:
                 with contextlib.suppress(OSError):
                     f.rename(f.with_suffix(".bad"))
                 continue
@@ -219,8 +247,13 @@ def pump(root: Path, cfg, now: float | None = None) -> int:
                 blocked = why in ("zero_egress", "link_local", "https_only")
                 stats["blocked" if blocked else "failed"] += 1
                 item["tries"] += 1
-                log.info("webhook %s event %s failed: %s (try %d)", ep["name"], item["id"][:16],
-                         why, item["tries"])
+                log.info(
+                    "webhook %s event %s failed: %s (try %d)",
+                    ep["name"],
+                    item["id"][:16],
+                    why,
+                    item["tries"],
+                )
                 skip.add(item["ep"])
                 if item["tries"] >= MAX_TRIES:
                     atomic.replace(f, json.dumps(item))
@@ -239,22 +272,30 @@ def pump(root: Path, cfg, now: float | None = None) -> int:
 
 # ---- server ------------------------------------------------------------------------------------
 
+
 def team_parts(root: Path, cfg) -> tuple[list, list]:
     """No routes; the pump job (every 2 s). Refuses to start with zero_egress on and a webhook
     host outside the private network (the OIDC rule), and hooks the audit chain."""
     from keepfold_business.server import Job
+
     if not cfg.webhooks:
         audit.LISTENERS.pop(str(root), None)
         return [], []
     if cfg.zero_egress:
         for e in cfg.webhooks:
             if not egress._private(e["url"]):
-                raise ConfigError(f"webhook {e['name']}: zero_egress is on and the host is outside "
-                                  "the private network")
+                raise ConfigError(
+                    f"webhook {e['name']}: zero_egress is on and the host is outside "
+                    "the private network"
+                )
     eps = tuple(cfg.webhooks)
     for e in eps:
         if not os.environ.get(e["secret_env"]):  # the name only, never a value
-            log.warning("webhook %s: environment variable %s is empty or unset; deliveries will "
-                        "fail until it is set", e["name"], e["secret_env"])
+            log.warning(
+                "webhook %s: environment variable %s is empty or unset; deliveries will "
+                "fail until it is set",
+                e["name"],
+                e["secret_env"],
+            )
     audit.LISTENERS[str(root)] = lambda recs: _enqueue(root, eps, recs)
     return [], [Job("webhooks.pump", lambda: pump(root, cfg), every=2.0, on_start=False)]

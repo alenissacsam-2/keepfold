@@ -20,8 +20,9 @@ SHOW_NAMES, NAME_MAX = 5, 40  # caller-sent names echoed in the error: a bounded
 
 def _shown(names: list[str]) -> str:
     """At most SHOW_NAMES of the caller's names, each printable-only and cut to NAME_MAX."""
-    out = ", ".join("'" + "".join(c for c in n if c.isprintable())[:NAME_MAX] + "'"
-                    for n in names[:SHOW_NAMES])
+    out = ", ".join(
+        "'" + "".join(c for c in n if c.isprintable())[:NAME_MAX] + "'" for n in names[:SHOW_NAMES]
+    )
     return out + (f" and {len(names) - SHOW_NAMES} more" if len(names) > SHOW_NAMES else "")
 
 
@@ -42,10 +43,20 @@ def add_params(tool, fn, extra: dict[str, tuple[Any, Any, str]]) -> None:
     from pydantic import Field
 
     sig = inspect.signature(fn, eval_str=True)
-    tool.__signature__ = sig.replace(parameters=[*sig.parameters.values(), *(
-        inspect.Parameter(k, inspect.Parameter.KEYWORD_ONLY, default=d,
-                          annotation=Annotated[t, Field(description=h)])
-        for k, (t, d, h) in extra.items())])
+    tool.__signature__ = sig.replace(
+        parameters=[
+            *sig.parameters.values(),
+            *(
+                inspect.Parameter(
+                    k,
+                    inspect.Parameter.KEYWORD_ONLY,
+                    default=d,
+                    annotation=Annotated[t, Field(description=h)],
+                )
+                for k, (t, d, h) in extra.items()
+            ),
+        ]
+    )
 
 
 def client_name(ctx: Any) -> str:
@@ -84,10 +95,14 @@ def add_instructions(server: Any, extra) -> None:
     `initialize` result, or a 2026-07-28 client's `server/discover` (no handshake there). At
     `initialize` the SDK sets `client_params` only after the chain returns, so the name comes
     from the request's own clientInfo."""
+
     async def instructions(ctx, call_next):
         out = await call_next(ctx)
-        if ctx.method not in ("initialize", "server/discover") or not isinstance(out, dict) \
-                or not isinstance(out.get("instructions"), str):
+        if (
+            ctx.method not in ("initialize", "server/discover")
+            or not isinstance(out, dict)
+            or not isinstance(out.get("instructions"), str)
+        ):
             return out
         info = ctx.params.get("clientInfo") if isinstance(ctx.params, Mapping) else None
         name = client_name(ctx)
@@ -106,10 +121,15 @@ def add_profile(server: Any, pick, shape, route) -> None:
     (the instructions) and `tools/list` in place; `route(pick, name, args)` gives the (name,
     args) a `tools/call` runs, calling `pick` only when it needs the profile. Add it before
     add_contract, which checks the routed call."""
+
     async def profile(ctx, call_next):
         p = ctx.params
-        if ctx.method == "tools/call" and isinstance(p, Mapping) and isinstance(
-                p.get("name"), str) and isinstance(p.get("arguments") or {}, Mapping):
+        if (
+            ctx.method == "tools/call"
+            and isinstance(p, Mapping)
+            and isinstance(p.get("name"), str)
+            and isinstance(p.get("arguments") or {}, Mapping)
+        ):
             sent = dict(p.get("arguments") or {})
             name, args = route(lambda: pick(client_name(ctx)), p["name"], sent)
             if (name, args) != (p["name"], sent):
@@ -118,8 +138,11 @@ def add_profile(server: Any, pick, shape, route) -> None:
         out = await call_next(ctx)
         if ctx.method in ("initialize", "server/discover", "tools/list") and isinstance(out, dict):
             info = p.get("clientInfo") if isinstance(p, Mapping) else None
-            name = (str(info.get("name") or "") if isinstance(info, Mapping) else "") \
-                if ctx.method == "initialize" else client_name(ctx)  # no session params yet
+            name = (
+                (str(info.get("name") or "") if isinstance(info, Mapping) else "")
+                if ctx.method == "initialize"
+                else client_name(ctx)
+            )  # no session params yet
             shape(pick(name), out)
         return out
 
@@ -132,6 +155,7 @@ def add_contract(server: Any) -> None:
     argument silently, or (a misspelt required one) fails pydantic validation with its own text.
     Answered here, before validation: a tool wrapper never sees the call when the misspelling
     leaves a required argument missing."""
+
     async def contract(ctx, call_next):
         p = ctx.params
         if ctx.method != "tools/call" or not isinstance(p, Mapping):
@@ -144,10 +168,12 @@ def add_contract(server: Any) -> None:
         if not (unknown := sorted(set(args) - set(props))):
             return await call_next(ctx)
         known = ", ".join(props) or "none"
-        err = {"error": "invalid_argument",
-               "message": f"{name} has no argument{'s' * (len(unknown) > 1)} "
-                          f"{_shown(unknown)}; its arguments are: {known}.",
-               "next": FIX_NEXT}
+        err = {
+            "error": "invalid_argument",
+            "message": f"{name} has no argument{'s' * (len(unknown) > 1)} "
+            f"{_shown(unknown)}; its arguments are: {known}.",
+            "next": FIX_NEXT,
+        }
         # the tool's own result conversion: the same wire shape as any tool's error dict
         return tool.fn_metadata.convert_result(err)
 
@@ -156,6 +182,7 @@ def add_contract(server: Any) -> None:
 
 # -- the brain's MCP pipe (keepfold.brain_mcp): the SDK's stdio_server, over any byte lines ------
 
+
 def line_streams():
     """((read send, read receive), (write send, write receive)): the context-aware memory
     streams mcp.server.stdio.stdio_server makes. The lowlevel server reads `read receive` and
@@ -163,8 +190,10 @@ def line_streams():
     from mcp.shared._context_streams import create_context_streams
     from mcp.shared.message import SessionMessage
 
-    return (create_context_streams[SessionMessage | Exception](0),
-            create_context_streams[SessionMessage](0))
+    return (
+        create_context_streams[SessionMessage | Exception](0),
+        create_context_streams[SessionMessage](0),
+    )
 
 
 def parse_line(line: bytes):

@@ -33,13 +33,24 @@ def env(tmp_path) -> dict[str, str]:
     tmp_path/home; no KEEPFOLD_* or Claude variables; and PATH without the venv's `keepfold` (a
     new user has not put it on PATH yet)."""
     home = tmp_path / "home"
-    e = {k: v for k, v in os.environ.items()
-         if not k.upper().startswith(("KEEPFOLD_", "CLAUDE")) and k.upper() not in
-         ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "PYTHONPATH")}
-    e.update(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home / "AppData" / "Roaming"),
-             LOCALAPPDATA=str(home / "AppData" / "Local"),
-             PATH=os.pathsep.join(p for p in e.get("PATH", "").split(os.pathsep)
-                                  if p and not shutil.which("keepfold", path=p)))
+    e = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.upper().startswith(("KEEPFOLD_", "CLAUDE"))
+        and k.upper()
+        not in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "PYTHONPATH")
+    }
+    e.update(
+        HOME=str(home),
+        USERPROFILE=str(home),
+        APPDATA=str(home / "AppData" / "Roaming"),
+        LOCALAPPDATA=str(home / "AppData" / "Local"),
+        PATH=os.pathsep.join(
+            p
+            for p in e.get("PATH", "").split(os.pathsep)
+            if p and not shutil.which("keepfold", path=p)
+        ),
+    )
     for k in ("APPDATA", "LOCALAPPDATA"):
         Path(e[k]).mkdir(parents=True)
     return e
@@ -48,10 +59,19 @@ def env(tmp_path) -> dict[str, str]:
 @pytest.fixture
 def run_cli(env, tmp_path):
     """run_cli(*args, timeout=120) -> CompletedProcess (text, utf-8), cwd tmp_path."""
+
     def run(*args, timeout: float = 120) -> subprocess.CompletedProcess:
-        return subprocess.run([*CLI, *map(str, args)], env=env, cwd=tmp_path,
-                              capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=timeout)
+        return subprocess.run(
+            [*CLI, *map(str, args)],
+            env=env,
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+        )
+
     return run
 
 

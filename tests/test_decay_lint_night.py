@@ -69,8 +69,10 @@ def test_decay_changes_nothing_else(root_plain, monkeypatch):
 
     def snap():
         hits = Index(v, Catalog.load(v)).find("pointers")
-        return ([h["id"] for h in hits],
-                {k: (s.level, s.confidence) for k, s in levels.fold([], TODAY)[0].items()})
+        return (
+            [h["id"] for h in hits],
+            {k: (s.level, s.confidence) for k, s in levels.fold([], TODAY)[0].items()},
+        )
 
     before = snap()
 
@@ -86,11 +88,26 @@ def test_night_pass_reports_orphan_and_recorded_contradiction_not_private(root_p
     r = root_plain
     note(r, "notes/lonely.md", 'id: "lonely"\ntitle: "Lonely"\nnote_type: "fleeting"\n', "alone")
     note(r, "notes/secret-lonely.md", 'id: "secret-lonely"\nprivate: true\n', "alone")
-    note(r, "me/preferences.md", 'id: "preferences"\n',
-         "## Food\n- Likes spicy food ^c-aaaaa\n- Hates spicy food ^c-bbbbb\n")
-    EventLog(Vault(r)).append(session="cli", kind="change", source="self", fields={"payload": {
-        "change": {"id": "preferences", "claim": "c-bbbbb",
-                   "update_of": {"page": "preferences", "claim": "c-aaaaa"}}}})
+    note(
+        r,
+        "me/preferences.md",
+        'id: "preferences"\n',
+        "## Food\n- Likes spicy food ^c-aaaaa\n- Hates spicy food ^c-bbbbb\n",
+    )
+    EventLog(Vault(r)).append(
+        session="cli",
+        kind="change",
+        source="self",
+        fields={
+            "payload": {
+                "change": {
+                    "id": "preferences",
+                    "claim": "c-bbbbb",
+                    "update_of": {"page": "preferences", "claim": "c-aaaaa"},
+                }
+            }
+        },
+    )
     findings, _ = lint_report(Vault(r))
     assert {f["kind"] for f in findings} >= {"orphan", "contradiction"}
     assert "secret-lonely" not in {f["id"] for f in findings}

@@ -59,6 +59,7 @@ def source_checkout() -> bool:
 
 def _version() -> str:
     from importlib.metadata import PackageNotFoundError, version
+
     try:
         return version("keepfold")
     except PackageNotFoundError:
@@ -68,6 +69,7 @@ def _version() -> str:
 def _fresh(lock: Path) -> bool:
     """`lock` was written in the last LOCK_STALE_S: its process is active."""
     from keepfold.vault import LOCK_STALE_S
+
     try:
         return time.time() - lock.stat().st_mtime < LOCK_STALE_S
     except OSError:
@@ -90,7 +92,7 @@ def _replace(old: Path, new: Path) -> str:
         if new.exists() and not old.exists():
             return "peer"
         if attempt < TRIES - 1:
-            time.sleep(BACKOFF * 2 ** attempt)
+            time.sleep(BACKOFF * 2**attempt)
     return "blocked"
 
 
@@ -99,10 +101,14 @@ def _blocked(what: Path) -> dict:
 
 
 def _both(old: Path, new: Path) -> dict:
-    return {"state": "both", "old": str(old), "new": str(new),
-            "message": f"Both {old} and {new} exist. Keepfold uses {new} and left {old} as it "
-                       f"was (nothing is merged). If {old} holds what you want, close Keepfold, "
-                       f"rename {new}, then open Keepfold again."}
+    return {
+        "state": "both",
+        "old": str(old),
+        "new": str(new),
+        "message": f"Both {old} and {new} exist. Keepfold uses {new} and left {old} as it "
+        f"was (nothing is merged). If {old} holds what you want, close Keepfold, "
+        f"rename {new}, then open Keepfold again.",
+    }
 
 
 # ---- home ---------------------------------------------------------------------------------
@@ -112,15 +118,15 @@ def _old_app(old: Path) -> bool:
     """The old Cortex app runs: its ~/.cortex/app.json names a port that answers its token."""
     import http.client
     import json
+
     try:
         s = json.loads((old / "app.json").read_text(encoding="utf-8"))
         port, token = int(s["port"]), str(s["token"])
-    except (OSError, ValueError, KeyError, TypeError):
+    except OSError, ValueError, KeyError, TypeError:
         return False
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
     try:
-        c.request("GET", "/api/job", headers={"Host": f"127.0.0.1:{port}",
-                                              "X-Cortex-Token": token})
+        c.request("GET", "/api/job", headers={"Host": f"127.0.0.1:{port}", "X-Cortex-Token": token})
         return c.getresponse().status == 200
     except OSError:
         return False
@@ -162,6 +168,7 @@ def _take_old(v, lock: Path, wait: float) -> str | None:
     peer may have just moved it). None: the folder is gone, or the lock is still held after
     `wait`."""
     import socket
+
     deadline = time.monotonic() + wait
     while True:
         token = f"{os.getpid()} {time.time():.3f} {socket.gethostname()}"
@@ -169,7 +176,7 @@ def _take_old(v, lock: Path, wait: float) -> str | None:
             fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         except FileNotFoundError:
             return None
-        except (FileExistsError, PermissionError):
+        except FileExistsError, PermissionError:
             if v._steal_if_stale(lock):
                 continue
             if time.monotonic() >= deadline:
@@ -216,7 +223,7 @@ def _ignore(v, final: bool) -> None:
     for p in (v.root / ".gitignore", v.root / ".git" / "info" / "exclude"):
         try:
             text = p.read_bytes().decode("utf-8")
-        except (OSError, ValueError):
+        except OSError, ValueError:
             continue
         if OLD in text and (new := _ignore_text(text, final)) != text:
             v._atomic_write(p, new)  # under the old or the vault lock (callers hold one)
@@ -229,6 +236,7 @@ def _key_change(text: str) -> str:
     import re
 
     from keepfold.vault import _split
+
     parts = _split(text)
     if parts is None:
         return text
@@ -245,6 +253,7 @@ def _keys(v) -> tuple[int, int]:
     """Every note with an old key rewritten through Vault._mutate (lock, temp file, os.replace,
     and an owner's edit meanwhile is reread). (rewritten, skipped: unreadable front matter)."""
     from keepfold.vault import Vault, VaultError
+
     done = skipped = 0
     for kind in Vault.KIND_DIRS:
         if kind == "browse":  # generated site pages carry no tool keys; browse/ is never read
@@ -253,7 +262,7 @@ def _keys(v) -> tuple[int, int]:
             try:
                 if b"cortex_" in p.read_bytes() and v._mutate(p, _key_change):
                     done += 1
-            except (OSError, ValueError, VaultError):
+            except OSError, ValueError, VaultError:
                 skipped += 1  # the page keeps its old key; nothing is lost
     return done, skipped
 
@@ -261,18 +270,23 @@ def _keys(v) -> tuple[int, int]:
 def _views(v) -> None:
     """Keepfold's Obsidian views (views/*.base), graph colours and property types name the keys
     too."""
+
     def change(text: str) -> str:
         for old, new in KEYS.items():
             text = text.replace(old, new)
         return text
 
     from keepfold.vault import VaultError
-    for p in [*(v.root / "views").glob("*.base"), v.root / ".obsidian" / "graph.json",
-              v.root / ".obsidian" / "types.json"]:
+
+    for p in [
+        *(v.root / "views").glob("*.base"),
+        v.root / ".obsidian" / "graph.json",
+        v.root / ".obsidian" / "types.json",
+    ]:
         try:
             if p.is_file() and b"cortex_" in p.read_bytes():
                 v._mutate(p, change)
-        except (OSError, ValueError, VaultError):
+        except OSError, ValueError, VaultError:
             pass  # a view the owner broke stays as it is
 
 
@@ -289,10 +303,11 @@ def _old_names(v) -> None:
     ring = new / "xray.jsonl"
     try:
         text = ring.read_bytes().decode("utf-8")
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return
     fixed = text.replace('"tool":"cortex_', '"tool":"keepfold_').replace(
-        '"client":"cortex-app"', '"client":"keepfold-app"')
+        '"client":"cortex-app"', '"client":"keepfold-app"'
+    )
     if fixed != text:
         v.write_text(ring, fixed)
 
@@ -300,6 +315,7 @@ def _old_names(v) -> None:
 def _identity(root: Path) -> None:
     """The vault repo's own identity: Cortex <cortex@localhost> becomes Keepfold's."""
     from keepfold import session
+
     if not (root / ".git").is_dir() or session.git_exe() is None:
         return
     if session._git(root, "config", "--local", "user.email").stdout.strip() != OLD_IDENTITY[1]:
@@ -313,6 +329,7 @@ def _finish(v) -> dict:
     """Every step after the folder move, under the vault lock; each is idempotent, so a rerun
     after a crash finishes the work. Returns counts."""
     from keepfold import session
+
     new = v.root / NEW
     with v.lock(PEER_WAIT):  # another Keepfold process may be finishing it now
         if not (new / DOING).is_file() and (new / MARKER).is_file():
@@ -339,6 +356,7 @@ def _same(a: Path, b: Path) -> bool:
 def vault(root: Path) -> dict:
     """Move one vault's .cortex/ to .keepfold/ and finish the steps after it."""
     from keepfold.vault import Vault, VaultError
+
     root = Path(root).resolve()
     old, new = root / OLD, root / NEW
     out = {"path": str(root)}
@@ -352,17 +370,24 @@ def vault(root: Path) -> dict:
             return {**out, **_vault(Vault(root), old, new)}
         except Exception as e:  # noqa: BLE001  (reported in plain words; nothing is lost)
             if isinstance(e, VaultError) and e.code == "vault_locked":
-                return {**out, "state": "blocked", "message": f"{root} is busy: another "
-                        f"program holds its files. {CLOSE}"}
-            return {**out, "state": "error",
-                    "message": f"Moving {old} failed ({type(e).__name__}); nothing was "
-                               "deleted. Run `keepfold migrate` to try again."}
+                return {
+                    **out,
+                    "state": "blocked",
+                    "message": f"{root} is busy: another program holds its files. {CLOSE}",
+                }
+            return {
+                **out,
+                "state": "error",
+                "message": f"Moving {old} failed ({type(e).__name__}); nothing was "
+                "deleted. Run `keepfold migrate` to try again.",
+            }
         finally:
             roots.discard(str(root))
 
 
 def _vault(v, old: Path, new: Path) -> dict:
     from keepfold.vault import Vault
+
     if old.is_dir():
         if new.exists():
             if (new / MARKER).is_file():
@@ -400,8 +425,10 @@ def on_open(root: Path) -> str | None:
     key = str(root)
     if key in _SEEN or key in (getattr(_IN, "roots", None) or ()):
         return None
-    if source_checkout() or (not os.path.isdir(os.path.join(key, OLD))
-                             and not os.path.isfile(os.path.join(key, NEW, DOING))):
+    if source_checkout() or (
+        not os.path.isdir(os.path.join(key, OLD))
+        and not os.path.isfile(os.path.join(key, NEW, DOING))
+    ):
         _SEEN.add(key)
         return None
     r = vault(root)
@@ -422,17 +449,26 @@ def _apps() -> dict:
     (keepfold.app.targets.migrate_old_entries): {state, rows, message}."""
     try:
         from keepfold.app import targets
+
         rows = targets.migrate_old_entries()
     except Exception as e:  # noqa: BLE001  (an app part that fails must not stop the move)
-        return {"state": "error", "rows": [], "message": f"Repointing the AI apps failed "
-                f"({type(e).__name__}); run `keepfold doctor` to see what is left."}
+        return {
+            "state": "error",
+            "rows": [],
+            "message": f"Repointing the AI apps failed "
+            f"({type(e).__name__}); run `keepfold doctor` to see what is left.",
+        }
     errors = [r for r in rows if r["action"] == "error"]
     left = [r for r in rows if r["action"] == "left"]
     message = " ".join(f"{r['app']}: {r['note']}" for r in errors) or (
         "Some AI-app entries were not Keepfold's own and were left as they were; "
-        "`keepfold doctor` lists them." if left else "")
-    state = "error" if errors else "done" if any(r["action"] == "moved" for r in rows) \
-        else "nothing"
+        "`keepfold doctor` lists them."
+        if left
+        else ""
+    )
+    state = (
+        "error" if errors else "done" if any(r["action"] == "moved" for r in rows) else "nothing"
+    )
     return {"state": state, "rows": rows, "message": message}
 
 
@@ -445,8 +481,10 @@ def _summary(state: str, parts: list[dict]) -> str:
     for p in parts:
         if p.get("state") == state and p.get("message"):
             return p["message"]
-    return {"done": "Your Cortex settings, notes and AI-app connections now use Keepfold.",
-            "nothing": "Nothing from Cortex was left to move."}.get(state, "")
+    return {
+        "done": "Your Cortex settings, notes and AI-app connections now use Keepfold.",
+        "nothing": "Nothing from Cortex was left to move.",
+    }.get(state, "")
 
 
 def everything(roots: list[Path] | None = None, apps: bool = True) -> dict:
@@ -458,13 +496,15 @@ def everything(roots: list[Path] | None = None, apps: bool = True) -> dict:
     if h["state"] not in ("blocked", "error"):
         if roots is None:
             from keepfold import taint
+
             roots = [r] if (r := taint._vault_root()) else []
         for r in roots:
             if Path(r).is_dir():
                 out["vaults"].append(vault(Path(r)))
             else:
-                out["vaults"].append({"path": str(r), "state": "nothing",
-                                      "message": f"{r} does not exist."})
+                out["vaults"].append(
+                    {"path": str(r), "state": "nothing", "message": f"{r} does not exist."}
+                )
         if apps:
             out["apps"] = _apps()
             if out["apps"]["state"] != "error" and (Path.home() / NEW).is_dir():
@@ -474,8 +514,12 @@ def everything(roots: list[Path] | None = None, apps: bool = True) -> dict:
                     pass  # the app's start repoints again next time; a second run finds nothing
     parts = [h, *out["vaults"], *([out["apps"]] if out["apps"] else [])]
     state = _overall(*(p["state"] for p in parts))
-    return {"state": state, "exit": {"error": 1, "blocked": 2}.get(state, 0),
-            "message": _summary(state, parts), **out}
+    return {
+        "state": state,
+        "exit": {"error": 1, "blocked": 2}.get(state, 0),
+        "message": _summary(state, parts),
+        **out,
+    }
 
 
 def at_start(argv: list[str]) -> int | None:
@@ -489,8 +533,11 @@ def at_start(argv: list[str]) -> int | None:
     hook = cmd in ("taint", "prime-hook")
     if source_checkout():
         if not hook and not os.path.exists(os.path.join(Path.home(), NEW)):
-            print("keepfold: Cortex settings found in ~/.cortex; run `keepfold migrate` to move "
-                  "them to ~/.keepfold.", file=sys.stderr)
+            print(
+                "keepfold: Cortex settings found in ~/.cortex; run `keepfold migrate` to move "
+                "them to ~/.keepfold.",
+                file=sys.stderr,
+            )
         return None
     r = home()
     if r["state"] not in ("blocked", "error") or cmd in ("doctor", "", "--help", "--version"):
@@ -534,8 +581,14 @@ def status(root: Path | None) -> tuple[str, str, str]:
             notes.append(f"{name}: {_both(old, new)['message']}")
         elif old.is_dir():
             states.append("pending")
-            notes.append(f"{name}: {old} is not moved yet. {CLOSE}" + (
-                "" if not source_checkout() else " (From a source checkout: `keepfold migrate`.)"))
+            notes.append(
+                f"{name}: {old} is not moved yet. {CLOSE}"
+                + (
+                    ""
+                    if not source_checkout()
+                    else " (From a source checkout: `keepfold migrate`.)"
+                )
+            )
         else:
             states.append("done" if marker.is_file() else "nothing")
     if "pending" in states:

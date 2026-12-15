@@ -88,14 +88,17 @@ GENERIC = frozenset(
     "concept concepts topic topics idea ideas programming code coding example examples question "
     "questions answer answers help thing things data function functions learning study studying "
     "chat explanation overview basics basic introduction intro general misc other none unknown "
-    "test tests problem problems solution solutions method methods approach way ways".split())
+    "test tests problem problems solution solutions method methods approach way ways".split()
+)
 _AT = re.compile(r"^### (\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*$", re.M)
 _BAD = re.compile(r"[\[\]{}<>|\\/`#*\n]|https?:|www\.", re.I)
-SYSTEM = ("You read the user's side of a study chat with an AI tutor. Name the specific "
-          f"concepts the tutor explained: at most {PER_CHAT}, each 1 to 5 words, as a textbook "
-          'would title it (for example "Binary search" or "Two pointers"). Never generic words '
-          'such as "programming" or "help". If nothing was taught, give an empty list. Reply '
-          'with JSON only: {"concepts": ["..."]}')
+SYSTEM = (
+    "You read the user's side of a study chat with an AI tutor. Name the specific "
+    f"concepts the tutor explained: at most {PER_CHAT}, each 1 to 5 words, as a textbook "
+    'would title it (for example "Binary search" or "Two pointers"). Never generic words '
+    'such as "programming" or "help". If nothing was taught, give an empty list. Reply '
+    'with JSON only: {"concepts": ["..."]}'
+)
 
 
 @dataclass
@@ -145,7 +148,7 @@ def recorded(chat: Chat, learning: list[dict]) -> set[str]:
         if chat.start is not None:
             try:
                 t = parse_ts(e["ts"])
-            except (KeyError, TypeError, ValueError):
+            except KeyError, TypeError, ValueError:
                 continue
             if not chat.start - BEFORE <= t <= chat.end + AFTER:
                 continue
@@ -171,8 +174,12 @@ def _learning(events) -> list[dict]:
 
 def hidden_pattern(catalog: Catalog, hide: set[str]) -> re.Pattern | None:
     """Whole-word titles and aliases of the hidden concepts (planner.hidden), or None."""
-    return _pattern(n for e in catalog.entries.values() if e.kind == "concept"
-                    and e.id in hide for n in (e.title, *e.aliases))
+    return _pattern(
+        n
+        for e in catalog.entries.values()
+        if e.kind == "concept" and e.id in hide
+        for n in (e.title, *e.aliases)
+    )
 
 
 def skip_reason(note, chat: Chat, ctx, hidden: re.Pattern | None, now: datetime) -> str | None:
@@ -195,8 +202,9 @@ def _usable(name: str, least: int = MIN_NAME) -> bool:
 
 
 def _pattern(names) -> re.Pattern | None:
-    alts = sorted({r"\s+".join(map(re.escape, n.split())) for n in names if _usable(n)},
-                  key=len, reverse=True)
+    alts = sorted(
+        {r"\s+".join(map(re.escape, n.split())) for n in names if _usable(n)}, key=len, reverse=True
+    )
     return re.compile(r"(?<!\w)(?:" + "|".join(alts) + r")(?!\w)", re.I) if alts else None
 
 
@@ -207,9 +215,15 @@ def clean_name(raw, text: str | None = None) -> str | None:
     if not isinstance(raw, str):
         return None
     name = " ".join(raw.split()).strip(" .,;:-'\"")
-    if not name or len(name) > NAME_CHARS or len(name.split()) > NAME_WORDS or _BAD.search(raw) \
-            or not re.search(r"[^\W\d_]", name) or secret_pattern(name) \
-            or not _usable(name, 2 if text is None else MIN_NAME):
+    if (
+        not name
+        or len(name) > NAME_CHARS
+        or len(name.split()) > NAME_WORDS
+        or _BAD.search(raw)
+        or not re.search(r"[^\W\d_]", name)
+        or secret_pattern(name)
+        or not _usable(name, 2 if text is None else MIN_NAME)
+    ):
         return None
     if text is None:
         return name
@@ -235,10 +249,11 @@ def ask_model(runner, chat: Chat) -> list[str]:
 
 # ---- the pass ---------------------------------------------------------------------------------
 
+
 def _load(vault: Vault, state: str = STATE) -> dict:
     try:
         d = json.loads((vault.root / state).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return {}
     return d if isinstance(d, dict) else {}
 
@@ -266,8 +281,13 @@ class Linker:
     in memory, or None; the vectors are built on first use."""
 
     def __init__(self, vault: Vault, catalog: Catalog, index: Index, hide: set[str], embed=None):
-        self.vault, self.catalog, self.index, self.hide, self.embed = \
-            vault, catalog, index, hide, embed
+        self.vault, self.catalog, self.index, self.hide, self.embed = (
+            vault,
+            catalog,
+            index,
+            hide,
+            embed,
+        )
         self.tree = topics.tree(index)
         self.hidden = hidden_pattern(catalog, hide)
         self._vecs = None
@@ -279,14 +299,20 @@ class Linker:
         if self._vecs is None:
             stack = topics.head_stack(self.index, self.embed)
             hv = topics.heads(stack)
-            ids = [c for c, e in self.catalog.entries.items()
-                   if e.kind == "concept" and c in hv and c not in self.hide]
-            self._vecs = (topics.centroids(self.index, self.tree, stack),
-                          (ids, [hv[c] for c in ids]) if ids else None)
+            ids = [
+                c
+                for c, e in self.catalog.entries.items()
+                if e.kind == "concept" and c in hv and c not in self.hide
+            ]
+            self._vecs = (
+                topics.centroids(self.index, self.tree, stack),
+                (ids, [hv[c] for c in ids]) if ids else None,
+            )
         return self._vecs
 
     def vec(self, text: str):
         from keepfold import semantic
+
         return semantic._embed(self.embed, [text])[0]
 
     def hub(self, text: str) -> str | None:
@@ -307,6 +333,7 @@ class Linker:
         v = self.vectors()
         if v is not None and v[1] is not None:
             import numpy as np
+
             ids, vs = v[1]
             cos = np.asarray(vs) @ self.vec(name)
             k = int(np.argmax(cos))
@@ -317,14 +344,22 @@ class Linker:
     def area(self, matched: list[str], hub: str | None = None) -> str:
         """The area most `matched` concepts share, else the one most concepts filed under `hub`
         share, else DOMAIN > AREA (made once)."""
+
         def common(ids):
-            areas = Counter(e.parent for c in ids if (e := self.catalog.entries.get(c))
-                            and e.kind == "concept" and c not in self.hide
-                            and e.parent and e.parent not in self.hide)
+            areas = Counter(
+                e.parent
+                for c in ids
+                if (e := self.catalog.entries.get(c))
+                and e.kind == "concept"
+                and c not in self.hide
+                and e.parent
+                and e.parent not in self.hide
+            )
             return areas.most_common(1)[0][0] if areas else None
 
-        aid = common(matched) or (hub and common(sorted(
-            topics.members(self.index, self.tree).get(hub, ()))))
+        aid = common(matched) or (
+            hub and common(sorted(topics.members(self.index, self.tree).get(hub, ())))
+        )
         if aid:
             return aid
         cat = self.catalog
@@ -374,8 +409,11 @@ class _Pass:
         evs = live(self.evlog.iter_events())
         self.learning = _learning(evs)
         today = local_day(now)
-        self.taught_today = sum(1 for e in evs if e.get("kind") == "taught"
-                                and e.get("source") == SOURCE and e.get("day") == today)
+        self.taught_today = sum(
+            1
+            for e in evs
+            if e.get("kind") == "taught" and e.get("source") == SOURCE and e.get("day") == today
+        )
         self.ctx = chat_import.Ctx(vault)
         self.counts: Counter = Counter()
         self.new_ids: list[str] = []
@@ -404,25 +442,32 @@ class _Pass:
         return skip_reason(note, chat, self.ctx, self.link.hidden, self.now)
 
     def layer1(self, chat: Chat) -> list[str]:
-        ids = list(dict.fromkeys(self.by_name[" ".join(m[0].casefold().split())]
-                                 for m in (self.public.finditer(chat.text) if self.public else ())))
+        ids = list(
+            dict.fromkeys(
+                self.by_name[" ".join(m[0].casefold().split())]
+                for m in (self.public.finditer(chat.text) if self.public else ())
+            )
+        )
         if (hub := self.link.hub(chat.text[:EMBED_CHARS])) and hub not in ids:
             ids.append(hub)
         return ids
 
-
     def _append(self, kind: str, fields: dict, key: str) -> None:
         if not self.dry:
-            self.evlog.append(session="import", kind=kind, source=SOURCE, fields=fields, key=key,
-                              now=self.now)
+            self.evlog.append(
+                session="import", kind=kind, source=SOURCE, fields=fields, key=key, now=self.now
+            )
         self.events += 1
 
     def touch(self, chat: Chat, h: str, ids: list[str], rec: dict) -> None:
         new = [i for i in ids if i not in rec["touched"]][:TOUCHES]
         if not new:
             return
-        self._append("log", {"payload": {"kind": "touch", "ids": new, "auto": SOURCE,
-                                         "chat": chat.id}}, f"safety-net:{chat.id}:{h}:touch")
+        self._append(
+            "log",
+            {"payload": {"kind": "touch", "ids": new, "auto": SOURCE, "chat": chat.id}},
+            f"safety-net:{chat.id}:{h}:touch",
+        )
         rec["touched"] += new
         self.counts["touches"] += len(new)
 
@@ -450,9 +495,14 @@ class _Pass:
             elif cid in rec["taught"] or cid in done:  # the chat model logged it already
                 continue
             matched.append(cid)
-            self._append("taught", {"object": f"concept:{cid}", "payload": {
-                "kind": "taught", "auto": SOURCE, "chat": chat.id}},
-                f"safety-net:{chat.id}:taught:{cid}")
+            self._append(
+                "taught",
+                {
+                    "object": f"concept:{cid}",
+                    "payload": {"kind": "taught", "auto": SOURCE, "chat": chat.id},
+                },
+                f"safety-net:{chat.id}:taught:{cid}",
+            )
             rec["taught"].append(cid)
             self.counts["taught"] += 1
             self.taught_today += 1
@@ -468,16 +518,22 @@ class _Pass:
         ids = self.layer1(chat)
         self.touch(chat, h, [i for i in ids if i not in done], rec)
         if self.runner is not None:
-            self.layer2(chat, [i for i in dict.fromkeys([*ids, *sorted(done)])
-                               if i in self.catalog.entries], rec, done)
+            self.layer2(
+                chat,
+                [i for i in dict.fromkeys([*ids, *sorted(done)]) if i in self.catalog.entries],
+                rec,
+                done,
+            )
         rec["l2"] = self.runner is not None
         return rec
 
     def line(self) -> str:
         n = self.counts
-        s = (f"Safety net: from {n['chats']} chat{'s' * (n['chats'] != 1)}, {n['new']} new "
-             f"concept{'s' * (n['new'] != 1)}, {n['taught']} taught, {n['touches']} "
-             f"touch{'es' * (n['touches'] != 1)}")
+        s = (
+            f"Safety net: from {n['chats']} chat{'s' * (n['chats'] != 1)}, {n['new']} new "
+            f"concept{'s' * (n['new'] != 1)}, {n['taught']} taught, {n['touches']} "
+            f"touch{'es' * (n['touches'] != 1)}"
+        )
         if self.new_ids:
             s += " (new: " + ", ".join(f"[[{i}]]" for i in self.new_ids) + ")"
         rest = [i for i in self.taught_ids if i not in self.new_ids]
@@ -486,8 +542,9 @@ class _Pass:
         return s
 
 
-def run(vault: Vault, runner=None, embed=None, *, dry_run: bool = False,
-        now: datetime | None = None) -> dict:
+def run(
+    vault: Vault, runner=None, embed=None, *, dry_run: bool = False, now: datetime | None = None
+) -> dict:
     """One pass. `runner`: a local runner whose model is already loaded, or None (layer 2 is
     skipped); `embed`: an embedder already in memory, or None. Returns counts (chats, touches,
     taught, new, skipped_<why>), `new_ids`, `taught_ids` and `line` when anything was recorded.
@@ -513,14 +570,24 @@ def run(vault: Vault, runner=None, embed=None, *, dry_run: bool = False,
                 skipped["skipped_not_chat"] += 1
                 ledger[path.stem] = {"what": "not_chat", "sig": sig, "hash": h}
             else:
-                work.append((note, chat, sig, h, rec if rec.get("hash") == h else
-                                {k: rec[k] for k in ("touched", "taught") if k in rec}))
+                work.append(
+                    (
+                        note,
+                        chat,
+                        sig,
+                        h,
+                        rec
+                        if rec.get("hash") == h
+                        else {k: rec[k] for k in ("touched", "taught") if k in rec},
+                    )
+                )
         work.sort(key=lambda x: (x[1].last_day(), x[0].id), reverse=True)  # newest first
         try:
             for note, chat, sig, h, rec in work:
                 p = p or _Pass(vault, runner, embed, dry_run, now)
                 if p.skip(note, chat) is None and (
-                        p.counts["chats"] >= MAX_CHATS or p.events + 1 + PER_CHAT > MAX_EVENTS):
+                    p.counts["chats"] >= MAX_CHATS or p.events + 1 + PER_CHAT > MAX_EVENTS
+                ):
                     p.counts["left"] += 1  # next pass
                     continue
                 ledger[note.id] = {**p.one(note, chat, h, rec), "sig": sig, "hash": h}
@@ -541,6 +608,7 @@ def pending(vault: Vault) -> bool:
     for a loaded model."""
     return bool(_todo(vault, _load(vault), True))
 
+
 def undo(vault: Vault, chat: str | None = None, now: datetime | None = None) -> int:
     """Void every live safety-net event (only `chat`'s with a page id); returns how many. The
     ledger keeps those chats done, so the next pass does not record them again."""
@@ -548,10 +616,20 @@ def undo(vault: Vault, chat: str | None = None, now: datetime | None = None) -> 
     n = 0
     for e in live(evlog.iter_events()):
         p = e.get("payload")
-        if e.get("source") == SOURCE and isinstance(p, dict) and p.get("auto") == SOURCE \
-                and (chat is None or p.get("chat") == chat):
-            void_event(evlog, session="cli", event_id=e["id"], reason="safety net undo",
-                       source="external", now=now)
+        if (
+            e.get("source") == SOURCE
+            and isinstance(p, dict)
+            and p.get("auto") == SOURCE
+            and (chat is None or p.get("chat") == chat)
+        ):
+            void_event(
+                evlog,
+                session="cli",
+                event_id=e["id"],
+                reason="safety net undo",
+                source="external",
+                now=now,
+            )
             n += 1
     return n
 
@@ -563,6 +641,7 @@ def background_tools():
     it no longer than a person's last use would (M3: `semantic.loaded_embedder`)."""
     from keepfold import semantic
     from keepfold.browse import titles
+
     return titles.may_run()[0], semantic.loaded_embedder()
 
 
@@ -570,6 +649,7 @@ def cli_tools():
     """(runner, embed) for `keepfold safety-net`: an already-loaded model (no idle wait: the
     owner ran it) and the downloaded embedder, if any; nothing is downloaded or loaded."""
     from keepfold import semantic
+
     try:
         runner = localllm.find_loaded()
     except ValueError:

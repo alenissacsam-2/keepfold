@@ -31,18 +31,35 @@ def page(root, name, *lines, front=""):
     (root / "me").mkdir(exist_ok=True)
     body = "".join(f"{ln}\n" for ln in lines)
     (root / "me" / f"{name}.md").write_text(
-        f"{front}# {name}\n\n## {SECTION.get(name, 'Notes')}\n{body}", encoding="utf-8")
+        f"{front}# {name}\n\n## {SECTION.get(name, 'Notes')}\n{body}", encoding="utf-8"
+    )
 
 
 def change(cid, day, pg="preferences"):
     """A yes clicked in the Keepfold app: tier confirmed, never a late relay."""
-    return {"kind": "change", "day": day, "session": "s1", "payload": {"change": {
-        "id": pg, "kind": "me", "tier": "confirmed", "claim": cid, "confirm": "clicked"}}}
+    return {
+        "kind": "change",
+        "day": day,
+        "session": "s1",
+        "payload": {
+            "change": {
+                "id": pg,
+                "kind": "me",
+                "tier": "confirmed",
+                "claim": cid,
+                "confirm": "clicked",
+            }
+        },
+    }
 
 
 def reconfirm(cid, day, eid="e1"):
-    return {"kind": "log", "id": eid, "day": day, "payload": {
-        "kind": "reconfirm", "claim": cid, "verdict": "yes"}}
+    return {
+        "kind": "log",
+        "id": eid,
+        "day": day,
+        "payload": {"kind": "reconfirm", "claim": cid, "verdict": "yes"},
+    }
 
 
 def labels(root, events, today=DAY):
@@ -131,8 +148,12 @@ def test_served_by_prime_with_the_legend(tmp_path):
 def test_context_over_mcp_marks_old_lines_and_withholds_private_pages(root_plain, private):
     from conftest import run
 
-    page(root_plain, "preferences", "- Old habit (confirmed 2026-01-01) ^c-aaaaa",
-         front="---\nprivate: true\n---\n" if private else "")
+    page(
+        root_plain,
+        "preferences",
+        "- Old habit (confirmed 2026-01-01) ^c-aaaaa",
+        front="---\nprivate: true\n---\n" if private else "",
+    )
 
     async def body(call):
         ctx = (await call("keepfold_context"))["context"]
@@ -148,14 +169,18 @@ def test_no_today_means_no_half_life(tmp_path):
     """Callers that pass no day (rules files, export) serve as before."""
     page(tmp_path, "preferences", "- Likes tea ^c-aaaaa")
     old = [change("c-aaaaa", aged(400))]
-    assert {t: lab for (_, _, t), (lab, _) in prime.served_claims(Vault(tmp_path), old).items()
-            } == {"Likes tea": ""}
+    assert {
+        t: lab for (_, _, t), (lab, _) in prime.served_claims(Vault(tmp_path), old).items()
+    } == {"Likes tea": ""}
 
 
-@settings(max_examples=60, deadline=None,
-          suppress_health_check=[HealthCheck.function_scoped_fixture])
-@given(ages=st.lists(st.integers(0, 5000), min_size=7, max_size=7),
-       yes=st.lists(st.one_of(st.none(), st.integers(0, 5000)), min_size=7, max_size=7))
+@settings(
+    max_examples=60, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture]
+)
+@given(
+    ages=st.lists(st.integers(0, 5000), min_size=7, max_size=7),
+    yes=st.lists(st.one_of(st.none(), st.integers(0, 5000)), min_size=7, max_size=7),
+)
 def test_serving_is_pure_and_matches_the_class(tmp_path_factory, ages, yes):
     """The same vault and events give the same marks twice, and each mark is exactly 'older
     than the page's half-life since its latest touch'."""
@@ -174,4 +199,3 @@ def test_serving_is_pure_and_matches_the_class(tmp_path_factory, ages, yes):
         touch = min([ages[i], *(y for y in [yes[i]] if y is not None)])
         life = claims.HALF_LIFE.get(pg)
         assert first[f"Line {pg}"] == (ASK if life is not None and touch > life else "")
-

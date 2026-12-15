@@ -86,18 +86,31 @@ TODAY_CARDS = ("pending", "conflict", "rule", GOAL, CONTRA)  # the kinds of card
 SIGHTINGS = 2  # chats that must propose the same line before it is offered in Today's 5
 SINGLE_DAYS = 14  # a line fewer chats proposed leaves the view this many days after its stamp
 # RR-10: what makes Review cards, as the Status line names them
-PRODUCERS = {"chats": "Lines chats suggest", "imports": "Lines from imported chats",
-             "corrections": "Corrections you repeat", "decisions": "Decisions in your commits",
-             "forget": "//forget cards", "night_facts": "Facts from your chats",
-             "night_pages": "Decisions and projects from your chats",  # N7: the night's
-             "night_filing": "Topics for your unsorted chats",  # night.cards (D8 §6.2)
-             "syllabus": "Topics and dates from your syllabus",  # G28 (night.proposals)
-             "night_contra": "Lines that may disagree"}  # night.nli (R61 T3)
+PRODUCERS = {
+    "chats": "Lines chats suggest",
+    "imports": "Lines from imported chats",
+    "corrections": "Corrections you repeat",
+    "decisions": "Decisions in your commits",
+    "forget": "//forget cards",
+    "night_facts": "Facts from your chats",
+    "night_pages": "Decisions and projects from your chats",  # N7: the night's
+    "night_filing": "Topics for your unsorted chats",  # night.cards (D8 §6.2)
+    "syllabus": "Topics and dates from your syllabus",  # G28 (night.proposals)
+    "night_contra": "Lines that may disagree",
+}  # night.nli (R61 T3)
 # R61 D8: the Keepfold words of a flag's `by` tag, and of a side's origin (night.nli.pending)
-CONTRA_BY = {"rule:polarity": "one says no", "rule:number": "different numbers",
-             "rule:date": "different dates", "nli": "meaning check"}
-CONTRA_ORIGIN = {"you": "you wrote", "chat": "you said in chat", "AI": "an AI wrote",
-                 "web": "from the web"}
+CONTRA_BY = {
+    "rule:polarity": "one says no",
+    "rule:number": "different numbers",
+    "rule:date": "different dates",
+    "nli": "meaning check",
+}
+CONTRA_ORIGIN = {
+    "you": "you wrote",
+    "chat": "you said in chat",
+    "AI": "an AI wrote",
+    "web": "from the web",
+}
 PAUSE_AFTER = 20  # decided cards before a producer whose rejects exceed its accepts pauses
 NIGHT = ("night_facts", "night_pages")  # N7: the night's producers (night.extract, proposals)
 # PLAN §11's L1 pause for them: UNDO_RUN rejects in a row, or over REJECT_SHARE of the last
@@ -115,21 +128,27 @@ PROMOTE = "promote_core"  # R28a: the "Pin it to Core?" card's stamp and its Not
 PROMOTE_PROOFS, PROMOTE_APPS = 4, 2  # sessions and AI apps a line came back in, to be offered
 PROMOTE_TOP, PROMOTE_SERVED = 5, 10  # or: primes that served it in their top 5 preferences
 PROMOTE_QUIET = 183  # days Not now keeps a line from being offered again
-_STOP = frozenset("a an the i me my mine to of and or in on at for with is are be am it its "
-                  "this that so as by from you your".split())
+_STOP = frozenset(
+    "a an the i me my mine to of and or in on at for with is are be am it its "
+    "this that so as by from you your".split()
+)
 # a line "says no" with one of these, a `_NEG_PHRASE` or any word ending n't: never/always,
 # don't/do, avoid/prefer, stopped using/uses
-_NEG = frozenset("no not never none nothing nor neither without avoid avoids avoiding stop "
-                 "stops stopped stopping quit quits quitting refuse refuses refused "
-                 "hate hates dislike dislikes dont cannot".split())
+_NEG = frozenset(
+    "no not never none nothing nor neither without avoid avoids avoiding stop "
+    "stops stopped stopping quit quits quitting refuse refuses refused "
+    "hate hates dislike dislikes dont cannot".split()
+)
 _NEG_PHRASE = re.compile(r"\b(?:no longer|g(?:ive|ives|ave|iving|iven) up)\b")
 # W1: a line that says something ended ("used to", "ex-") is never the same fact as one that
 # does not; past verb forms the stemmer merges ("lived") are `_past`'s
 _ENDED = re.compile(r"\b(?:used to|formerly|previously|no longer|back in \d{4})\b|\bex-")
 _NUM = re.compile(r"(\d+(?:[.,]\d+)*)\s*([^\s\d]\S*|)")  # a number and the word after it
 _CMP = re.compile(r"\b(rather than|instead of|over|than|before|after)\b")  # comparative order
-_COMPARE = re.compile(r"(\S+)\s+(rather than|instead of|over|than|before|after)\s+"
-                      r"(\S+)")  # a comparative with the word on each side (of `_words`)
+_COMPARE = re.compile(
+    r"(\S+)\s+(rather than|instead of|over|than|before|after)\s+"
+    r"(\S+)"
+)  # a comparative with the word on each side (of `_words`)
 _SUFFIX = re.compile(r"(?:(?<=..)ing|(?<!e)ed|es|s)$")
 _VECS: dict = {}  # normalised line -> unit vector, from the embedder in _VECS_OF[0]
 _VECS_OF: list = [None]
@@ -159,8 +178,9 @@ def _words(text: str) -> list[str]:
 
 def negated(text: str) -> bool:
     """Does the line say no (a `_NEG` word or phrase, or a word ending n't)?"""
-    return (any(w in _NEG or w.endswith("n't") for w in _words(text))
-            or bool(_NEG_PHRASE.search(" ".join(_words(text)))))
+    return any(w in _NEG or w.endswith("n't") for w in _words(text)) or bool(
+        _NEG_PHRASE.search(" ".join(_words(text)))
+    )
 
 
 def _stem(w: str) -> str:
@@ -175,8 +195,11 @@ def _stem(w: str) -> str:
 
 
 def _bag(text: str) -> frozenset:
-    return frozenset(_stem(w) for w in _NEG_PHRASE.sub(" ", " ".join(_words(text))).split()
-                     if w not in _STOP and w not in _NEG and not w.endswith("n't"))
+    return frozenset(
+        _stem(w)
+        for w in _NEG_PHRASE.sub(" ", " ".join(_words(text))).split()
+        if w not in _STOP and w not in _NEG and not w.endswith("n't")
+    )
 
 
 def ended(text: str) -> bool:
@@ -199,8 +222,15 @@ def _facts(text: str) -> tuple:
     norm = " ".join(_words(text))
     m = claims._UNTIL.search(text)
     order = tuple(s if k % 2 else _bag(s) for k, s in enumerate(_CMP.split(norm)))
-    return (_bag(text), negated(text), ended(text), _past(text), tuple(sorted(_NUM.findall(norm))),
-            m and m.group(1), order)
+    return (
+        _bag(text),
+        negated(text),
+        ended(text),
+        _past(text),
+        tuple(sorted(_NUM.findall(norm))),
+        m and m.group(1),
+        order,
+    )
 
 
 def same_facts(a: str, b: str) -> bool:
@@ -283,8 +313,9 @@ def scorer(texts: list[str]):
     vecs = _warm([claims.norm(t) for t in texts])
     if vecs is not None:
         return (lambda i, j: 0.0 if off(i, j) else float(vecs[i] @ vecs[j])), COS
-    return (lambda i, j: 0.0 if off(i, j)
-            else len(bags[i] & bags[j]) / (len(bags[i] | bags[j]) or 1)), JACCARD
+    return (
+        lambda i, j: 0.0 if off(i, j) else len(bags[i] & bags[j]) / (len(bags[i] | bags[j]) or 1)
+    ), JACCARD
 
 
 def collision(vault, page: str, text: str, today: str) -> dict | None:
@@ -298,8 +329,12 @@ def collision(vault, page: str, text: str, today: str) -> dict | None:
     live = [r for r in claims.rows(vault) if claims.is_live(r, today) and r["page"] not in hidden]
     if not claims.norm(text) or (k := _updates(text, page, live)) is None:
         return None
-    return {"page": live[k]["page"], "id": live[k]["id"], "text": live[k]["text"],
-            "apart": apart(text, live[k]["text"])}
+    return {
+        "page": live[k]["page"],
+        "id": live[k]["id"],
+        "text": live[k]["text"],
+        "apart": apart(text, live[k]["text"]),
+    }
 
 
 def _updates(text: str, page: str, live: list[dict]) -> int | None:
@@ -340,8 +375,9 @@ def _by_meaning(text: str, olds: list[str]) -> int | None:
     vecs = _warm([claims.norm(t) for t in (text, *(olds[i] for i in idx))]) if idx else None
     if vecs is None:
         return None
-    cos = sorted(((float(vecs[0] @ v), i) for v, i in zip(vecs[1:], idx, strict=True)),
-                 reverse=True)
+    cos = sorted(
+        ((float(vecs[0] @ v), i) for v, i in zip(vecs[1:], idx, strict=True)), reverse=True
+    )
     # a guess holds the older line back until Review (prime.held), so a weak one is no guess:
     # under the cut, or as close to another line of the page (no telling which one it updates)
     if cos[0][0] < cut or (len(cos) > 1 and cos[0][0] - cos[1][0] < MARGIN):
@@ -390,8 +426,10 @@ def kept_cover(rows: list[dict], events, known: dict | None = None):
     def covered(i: int, j: int) -> bool:
         if pair_key(rows[i], rows[j]) in kept:
             return True
-        return any((near(i, a) and near(j, a + 1)) or (near(i, a + 1) and near(j, a))
-                   for a in range(n, len(texts), 2))
+        return any(
+            (near(i, a) and near(j, a + 1)) or (near(i, a + 1) and near(j, a))
+            for a in range(n, len(texts), 2)
+        )
 
     return covered, score, cut, no
 
@@ -450,10 +488,20 @@ def settle(rows: list[dict], events, known: dict | None = None, skip=frozenset()
             drop(o, n, why, True)
     rep: dict[int, int] = {}  # a line -> the kept line it near-duplicates
     keep: list[int] = []
-    for i in sorted((i for i in range(len(rows)) if i not in gone),
-                    key=lambda i: rank(rows[i]), reverse=True):
-        k = next((k for k in keep if rows[k]["page"] == rows[i]["page"] and score(i, k) >= cut
-                  and same_facts(rows[i]["text"], rows[k]["text"]) and free(i, k)), None)
+    for i in sorted(
+        (i for i in range(len(rows)) if i not in gone), key=lambda i: rank(rows[i]), reverse=True
+    ):
+        k = next(
+            (
+                k
+                for k in keep
+                if rows[k]["page"] == rows[i]["page"]
+                and score(i, k) >= cut
+                and same_facts(rows[i]["text"], rows[k]["text"])
+                and free(i, k)
+            ),
+            None,
+        )
         if k is None or kept(i):
             keep.append(i)
         else:
@@ -464,8 +512,13 @@ def settle(rows: list[dict], events, known: dict | None = None, skip=frozenset()
     by: dict[frozenset, list[int]] = {}  # opposed lines share their bag less `_POLE`
     for a in keep:
         by.setdefault(_facts(rows[a]["text"])[0] - _POLE, []).append(a)
-    pairs += sorted((a, b) for g in by.values() for x, a in enumerate(g) for b in g[x + 1:]
-                    if opposed(rows[a]["text"], rows[b]["text"]))
+    pairs += sorted(
+        (a, b)
+        for g in by.values()
+        for x, a in enumerate(g)
+        for b in g[x + 1 :]
+        if opposed(rows[a]["text"], rows[b]["text"])
+    )
     cards, seen = [], set()
     for a, b in pairs:
         if a == b or a in gone or b in gone or frozenset((a, b)) in seen or not free(a, b):
@@ -489,13 +542,22 @@ def settle(rows: list[dict], events, known: dict | None = None, skip=frozenset()
             sides.setdefault(rows[a]["page"], ([], []))[no[a]].append(a)
     for yes, nay in sides.values():
         for a, b in sorted(tuple(sorted(p)) for p in itertools.product(yes, nay)):
-            if (frozenset((a, b)) not in seen and score(a, b) >= cut and free(a, b)
-                    and not opposed(rows[a]["text"], rows[b]["text"])):
+            if (
+                frozenset((a, b)) not in seen
+                and score(a, b) >= cut
+                and free(a, b)
+                and not opposed(rows[a]["text"], rows[b]["text"])
+            ):
                 seen.add(frozenset((a, b)))
                 cards.append((a, b, "maybe_opposite"))
-    return {"retire": out, "cards": [
-        {"key": pair_key(rows[a], rows[b]), "why": why, "left": rows[a], "right": rows[b]}
-        for a, b, why in cards if a not in gone and b not in gone]}
+    return {
+        "retire": out,
+        "cards": [
+            {"key": pair_key(rows[a], rows[b]), "why": why, "left": rows[a], "right": rows[b]}
+            for a, b, why in cards
+            if a not in gone and b not in gone
+        ],
+    }
 
 
 def conflicts(rows: list[dict], events: list[dict], known: dict | None = None) -> list[dict]:
@@ -510,8 +572,11 @@ def conflicts(rows: list[dict], events: list[dict], known: dict | None = None) -
 def copies(rows: list[dict], r: dict) -> list[dict]:
     """D5: `r` and the `rows` on its page that say the same (the `scorer` cut, W1
     `same_facts`), `r` first: what Keep first or second on a conflict card retires."""
-    same = [x for x in rows if x["page"] == r["page"] and x["id"] != r["id"]
-            and same_facts(x["text"], r["text"])]  # W1: never a line holding another fact
+    same = [
+        x
+        for x in rows
+        if x["page"] == r["page"] and x["id"] != r["id"] and same_facts(x["text"], r["text"])
+    ]  # W1: never a line holding another fact
     score, cut = scorer([r["text"], *(x["text"] for x in same)])
     return [r, *(x for i, x in enumerate(same, 1) if score(0, i) >= cut)]
 
@@ -525,8 +590,9 @@ def collapse(items: list[dict], text=lambda x: x["text"]) -> list[dict]:
     score, cut = scorer(texts)
     groups: list[list[int]] = []
     for i in range(len(items)):
-        g = next((g for g in groups if score(g[0], i) >= cut
-                  and same_facts(texts[g[0]], texts[i])), None)  # W1: the same facts only
+        g = next(
+            (g for g in groups if score(g[0], i) >= cut and same_facts(texts[g[0]], texts[i])), None
+        )  # W1: the same facts only
         if g is None:
             groups.append([i])
         else:
@@ -550,16 +616,24 @@ def _spare_left(events, today: str) -> int:
     voided, said = _voided(events), set()
     for e in events:
         c = _payload(e).get("change") if e.get("kind") == "change" else None
-        if (isinstance(c, dict) and c.get("card") in SPARE_CARDS and e.get("id") not in voided
-                and str(e.get("day") or "")[:7] == today[:7]):
+        if (
+            isinstance(c, dict)
+            and c.get("card") in SPARE_CARDS
+            and e.get("id") not in voided
+            and str(e.get("day") or "")[:7] == today[:7]
+        ):
             said.add(e.get("session"))
     return max(0, STALE_PER_MONTH - len(said))
 
 
 def _ids(blocks) -> set[str]:
     """The ids of an X-ray row's `served` or `trimmed` {block: [ids]}, whatever its shape."""
-    return {i for v in (blocks.values() if isinstance(blocks, dict) else ())
-            for i in (v if isinstance(v, list) else ()) if isinstance(i, str)}
+    return {
+        i
+        for v in (blocks.values() if isinstance(blocks, dict) else ())
+        for i in (v if isinstance(v, list) else ())
+        if isinstance(i, str)
+    }
 
 
 def crowded(vault, rows: list[dict]) -> tuple[list[dict], int]:
@@ -570,6 +644,7 @@ def crowded(vault, rows: list[dict]) -> tuple[list[dict], int]:
     from collections import Counter
 
     from keepfold import xray
+
     primes = [r for r in xray.rows(vault) if r.get("tool") in PRIMES][-WINDOW:]
     seen, cut = Counter(), Counter()
     for r in primes:
@@ -578,9 +653,13 @@ def crowded(vault, rows: list[dict]) -> tuple[list[dict], int]:
         cut.update(t - s)
     xs = xray.settings(vault)
     flagged = xs["pin"] | xs["mute"]
-    out = [{"page": r["page"], "id": r["id"], "text": r["text"], "cut": cut[c], "seen": seen[c]}
-           for r in rows if (c := xray.claim(r["id"])) not in flagged
-           and seen[c] >= CROWD_MIN and 2 * cut[c] > seen[c]]
+    out = [
+        {"page": r["page"], "id": r["id"], "text": r["text"], "cut": cut[c], "seen": seen[c]}
+        for r in rows
+        if (c := xray.claim(r["id"])) not in flagged
+        and seen[c] >= CROWD_MIN
+        and 2 * cut[c] > seen[c]
+    ]
     out.sort(key=lambda x: (-x["cut"] / x["seen"], x["page"], x["id"]))
     return out, len(primes)
 
@@ -593,6 +672,7 @@ def unused(vault, events, today: str) -> tuple[list[dict], int, str | None]:
     the X-ray holds no call. R27b: a keepfold_find, keepfold_recall or keepfold_read that returned a
     playbook counts as serving it too, which only ever keeps a playbook off this list."""
     from keepfold import xray
+
     calls = xray.rows(vault)
     if not calls:
         return [], 0, None
@@ -601,27 +681,46 @@ def unused(vault, events, today: str) -> tuple[list[dict], int, str | None]:
     voided, kept = _voided(events), set()
     for e in events:
         c = _payload(e).get("change") if e.get("kind") == "change" else None
-        if (isinstance(c, dict) and c.get("tool") == "dismiss" and c.get("id") == "playbooks"
-                and e.get("id") not in voided and str(e.get("day") or "") > since):
+        if (
+            isinstance(c, dict)
+            and c.get("tool") == "dismiss"
+            and c.get("id") == "playbooks"
+            and e.get("id") not in voided
+            and str(e.get("day") or "") > since
+        ):
             kept.add(c.get("hash"))
     mute = xray.settings(vault)["mute"]
     from keepfold import lesson_health
+
     sick = lesson_health.withheld(vault, events, today)  # R82 L4: its own card, `unhealthy`
     out = []
     for n in read_notes(vault, "note"):
         tags = n.fields.get("tags")
-        if (PLAYBOOK_TAG not in (tags if isinstance(tags, list) else [tags]) or is_private(n)
-                or n.id in mute or n.id in served or n.id in sick or text_hash(n.id) in kept):
+        if (
+            PLAYBOOK_TAG not in (tags if isinstance(tags, list) else [tags])
+            or is_private(n)
+            or n.id in mute
+            or n.id in served
+            or n.id in sick
+            or text_hash(n.id) in kept
+        ):
             continue
         changed = dt.date.fromtimestamp(n.path.stat().st_mtime).isoformat()
         if changed < since:
-            out.append({"id": n.id, "title": plain(str(n.fields.get("title") or n.id), SHOWN),
-                        "path": n.path.relative_to(vault.root).as_posix(), "changed": changed})
+            out.append(
+                {
+                    "id": n.id,
+                    "title": plain(str(n.fields.get("title") or n.id), SHOWN),
+                    "path": n.path.relative_to(vault.root).as_posix(),
+                    "changed": changed,
+                }
+            )
     out.sort(key=lambda x: (x["changed"], x["id"]))
     try:  # the oldest call's Keepfold day
         from keepfold.events import local_day
+
         first = local_day(dt.datetime.fromisoformat(str(calls[0].get("ts"))))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         first = None
     return out, len(calls), first
 
@@ -632,15 +731,22 @@ def unhealthy(vault, events, today: str) -> list[dict]:
     Keep (a `dismiss` change on id `lessons-health`) answers only hurt outweighing helped;
     forgotten or undone evidence stays withheld until Retire. Nothing here is stored."""
     from keepfold import lesson_health, xray
+
     sick = lesson_health.withheld(vault, events, today)
     if not sick:
         return []
     mute = xray.settings(vault)["mute"]
-    out = [{"id": n.id, "title": plain(str(n.fields.get("title") or n.id), SHOWN),
-            "path": n.path.relative_to(vault.root).as_posix(), "reason": sick[n.id],
-            "keepable": sick[n.id] not in (lesson_health.FORGOTTEN, lesson_health.UNDONE)}
-           for n in lesson_health._playbooks(vault)
-           if n.id in sick and not is_private(n) and n.id not in mute]
+    out = [
+        {
+            "id": n.id,
+            "title": plain(str(n.fields.get("title") or n.id), SHOWN),
+            "path": n.path.relative_to(vault.root).as_posix(),
+            "reason": sick[n.id],
+            "keepable": sick[n.id] not in (lesson_health.FORGOTTEN, lesson_health.UNDONE),
+        }
+        for n in lesson_health._playbooks(vault)
+        if n.id in sick and not is_private(n) and n.id not in mute
+    ]
     return sorted(out, key=lambda x: x["id"])
 
 
@@ -665,8 +771,13 @@ def quoted(events) -> set[str]:
     voided, out = _voided(events), set()
     for e in events:
         c = _payload(e).get("change") if e.get("kind") == "change" else None
-        if (isinstance(c, dict) and e.get("id") not in voided and c.get("producer") == "imports"
-                and c.get("chat") and c.get("claim")):
+        if (
+            isinstance(c, dict)
+            and e.get("id") not in voided
+            and c.get("producer") == "imports"
+            and c.get("chat")
+            and c.get("claim")
+        ):
             out.update(c["claim"] if isinstance(c["claim"], list) else [c["claim"]])
     return out
 
@@ -677,8 +788,13 @@ def dismissed(events, page: str, text: str) -> bool:
     voided = _voided(events)
     for e in events:
         c = _payload(e).get("change") if e.get("kind") == "change" else None
-        if (isinstance(c, dict) and c.get("tool") == "dismiss" and c.get("id") == page
-                and c.get("hash") == h and e.get("id") not in voided):
+        if (
+            isinstance(c, dict)
+            and c.get("tool") == "dismiss"
+            and c.get("id") == page
+            and c.get("hash") == h
+            and e.get("id") not in voided
+        ):
             return True
     return False
 
@@ -695,8 +811,12 @@ def unsafe_lines(vault, events) -> list[dict]:
     voided, kept = _voided(events), set()
     for e in events:
         c = _payload(e).get("change") if e.get("kind") == "change" else None
-        if (isinstance(c, dict) and c.get("tool") == "dismiss" and c.get("id") == "unsafe"
-                and e.get("id") not in voided):
+        if (
+            isinstance(c, dict)
+            and c.get("tool") == "dismiss"
+            and c.get("id") == "unsafe"
+            and e.get("id") not in voided
+        ):
             kept.add(c.get("hash"))
     out, sections = [], {}
     for r in claims.rows(vault):
@@ -710,9 +830,17 @@ def unsafe_lines(vault, events) -> list[dict]:
             continue
         key = hashlib.sha256(f"{r['page']}\n{r['section']}\n{r['text']}".encode()).hexdigest()[:16]
         if text_hash(key) not in kept:
-            out.append({"key": key, "page": r["page"], "id": r["id"], "section": r["section"],
-                        "text": r["text"], "what": what or cmd, **({"command": True} if cmd
-                                                                   else {})})
+            out.append(
+                {
+                    "key": key,
+                    "page": r["page"],
+                    "id": r["id"],
+                    "section": r["section"],
+                    "text": r["text"],
+                    "what": what or cmd,
+                    **({"command": True} if cmd else {}),
+                }
+            )
     if any(x.get("command") for x in out):
         by = {(t["page"], t["id"]): t for t in claims.tiers(vault, events)}
         out = [x for x in out if not x.get("command") or _by_app(by.get((x["page"], x["id"])))]
@@ -722,8 +850,10 @@ def unsafe_lines(vault, events) -> list[dict]:
 def _by_app(t: dict | None) -> bool:
     """G5b-6: a claims.tiers row an AI app wrote: not the owner's (a click or a //pref or
     //fact tag), nor a typed or legacy line."""
-    return bool(t) and (t["tier"] in INFERRED or (
-        t["tier"] == "confirmed" and t["confirm"] not in ("clicked", "tagged")))
+    return bool(t) and (
+        t["tier"] in INFERRED
+        or (t["tier"] == "confirmed" and t["confirm"] not in ("clicked", "tagged"))
+    )
 
 
 # R5a: the pages every AI app takes as standing orders. A line on them that Keepfold did not write
@@ -759,11 +889,17 @@ def guarded_lines(vault) -> list[dict]:
         for no, ln in enumerate(text.splitlines()):
             if claim and (m := claims._H2.match(ln)):
                 section = m.group(1)
-            if not ln.strip() or claim and (section is None
-                                            or section.lower() in claims.RESERVED):
+            if not ln.strip() or claim and (section is None or section.lower() in claims.RESERVED):
                 continue
-            out.append({"page": page, "section": section, "line": ln.rstrip(),
-                        "id": ids.get(no), "key": line_key(page, ln)})
+            out.append(
+                {
+                    "page": page,
+                    "section": section,
+                    "line": ln.rstrip(),
+                    "id": ids.get(no),
+                    "key": line_key(page, ln),
+                }
+            )
     return out
 
 
@@ -771,10 +907,11 @@ def _baseline(vault) -> dict | None:
     """R5a: GUARD_FILE's {page: line hashes}, None when it is missing or unreadable."""
     try:
         got = json.loads((vault.root / GUARD_FILE).read_bytes())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
-    return got.get("lines") if isinstance(got, dict) and isinstance(got.get("lines"),
-                                                                   dict) else None
+    return (
+        got.get("lines") if isinstance(got, dict) and isinstance(got.get("lines"), dict) else None
+    )
 
 
 def logged_baseline(events) -> dict | None:
@@ -799,7 +936,8 @@ def guard(vault, events) -> tuple[dict | None, set]:
     if base is None:
         base = logged_baseline(events)
     if base is None and "0006-baselines" in vault_format.applied_ids(
-            vault_format.state(vault.root).stamp):
+        vault_format.state(vault.root).stamp
+    ):
         base = {}
     voided, ok, kept = _voided(events), {p: set() for p in GUARDED}, set()
     for e in events:
@@ -827,8 +965,11 @@ def outside_lines(vault, events) -> list[dict]:
     ok, kept = guard(vault, events)
     if ok is None:
         return []
-    return [x for x in guarded_lines(vault) if line_hash(x["line"]) not in ok[x["page"]]
-            and text_hash(x["key"]) not in kept]
+    return [
+        x
+        for x in guarded_lines(vault)
+        if line_hash(x["line"]) not in ok[x["page"]] and text_hash(x["key"]) not in kept
+    ]
 
 
 def record_baseline(vault) -> bool:
@@ -862,8 +1003,9 @@ def _page_of(vault, section: str) -> str:
     want = f"## {section}".casefold()
     for page in PAGES:
         p = vault.root / "me" / f"{page}.md"
-        if p.is_file() and want in (ln.strip().casefold()
-                                    for ln in p.read_bytes().decode("utf-8").splitlines()):
+        if p.is_file() and want in (
+            ln.strip().casefold() for ln in p.read_bytes().decode("utf-8").splitlines()
+        ):
             return page
     return "preferences"
 
@@ -889,11 +1031,11 @@ def pending(vault, today: str) -> list[dict]:
         page = (m and m.group(2)) or _page_of(vault, section)
         if page not in PAGES or page in hidden:
             continue
-        key = hashlib.sha256(f"{page}\n{claims.norm(section)}\n{claims.norm(text)}".encode()
-                             ).hexdigest()[:16]
+        key = hashlib.sha256(
+            f"{page}\n{claims.norm(section)}\n{claims.norm(text)}".encode()
+        ).hexdigest()[:16]
         if key not in out or (since or "") > (out[key]["since"] or ""):
-            out[key] = {"key": key, "page": page, "section": section, "text": text,
-                        "since": since}
+            out[key] = {"key": key, "page": page, "section": section, "text": text, "since": since}
     return list(out.values())
 
 
@@ -908,9 +1050,19 @@ def reinforce(log, session: str, page: str, claim: str, client: str | None = Non
     the AI app as the server knows it (the MCP handshake), never tool input; id, day and
     session are stamped by the log. History only (`reinforced` folds it); best effort."""
     try:
-        log.append(session=session, kind="change", source="tutor", fields={"payload": {
-            "note": REINFORCE, "page": page, "claim": claim,
-            **({"client": client[:100]} if client else {})}})
+        log.append(
+            session=session,
+            kind="change",
+            source="tutor",
+            fields={
+                "payload": {
+                    "note": REINFORCE,
+                    "page": page,
+                    "claim": claim,
+                    **({"client": client[:100]} if client else {}),
+                }
+            },
+        )
     except VaultError:
         pass  # a sighting is never worth failing the write it rides on
 
@@ -957,9 +1109,15 @@ def reinforced(events, known: dict | None = None) -> dict[str, dict]:
         if c.get("tier") and c.get("claim"):
             for cid in c["claim"] if isinstance(c["claim"], list) else [c["claim"]]:
                 wrote[cid] = (sid, day, None)
-        if c.get("auto") and isinstance(k := c.get("kept"), dict) and (
-                c.get("why") == "duplicate" or c.get("why") == "update" and _same(
-                    known, (c.get("id"), c.get("claim")), (k.get("page"), k.get("claim")))):
+        if (
+            c.get("auto")
+            and isinstance(k := c.get("kept"), dict)
+            and (
+                c.get("why") == "duplicate"
+                or c.get("why") == "update"
+                and _same(known, (c.get("id"), c.get("claim")), (k.get("page"), k.get("claim")))
+            )
+        ):
             copy = c.get("claim")
             x = saw(c["kept"].get("claim"), wrote.get(copy) if isinstance(copy, str) else None)
             if x is not None and (y := out.pop(copy, None)) is not None:
@@ -973,8 +1131,9 @@ def reinforced(events, known: dict | None = None) -> dict[str, dict]:
     return out
 
 
-def use(vault, events, before: str | None = None, known: dict | None = None,
-        back: dict | None = None) -> dict[str, dict]:
+def use(
+    vault, events, before: str | None = None, known: dict | None = None, back: dict | None = None
+) -> dict[str, dict]:
     """G5b-4: {claim id: {n, last}}: how often a claim line was used and the last day it was:
     each X-ray call that served it to an AI app, each yes reconfirm and each time it came back
     (`back`: `reinforced` over `events`, folded here when not given; `known`: `known_texts`,
@@ -999,7 +1158,7 @@ def use(vault, events, before: str | None = None, known: dict | None = None,
     for r in xray.rows(vault):
         try:
             day = local_day(dt.datetime.fromisoformat(str(r.get("ts"))))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             continue
         for i in _ids(r.get("served")):
             if i.startswith("^"):
@@ -1008,8 +1167,12 @@ def use(vault, events, before: str | None = None, known: dict | None = None,
     voided = _voided(events)
     for e in events:
         pl = _payload(e)
-        if (e.get("kind") == "log" and pl.get("kind") == "reconfirm" and pl.get("verdict") == "yes"
-                and e.get("id") not in voided):
+        if (
+            e.get("kind") == "log"
+            and pl.get("kind") == "reconfirm"
+            and pl.get("verdict") == "yes"
+            and e.get("id") not in voided
+        ):
             add(pl.get("claim"), str(e.get("day") or ""))
     for cid, x in back.items():
         for day in x["days"].values():
@@ -1021,16 +1184,24 @@ def _same(known: dict | None, a: tuple, b: tuple) -> bool:
     """Do lines `a` and `b` ((page, id) in `known`) say the same facts, markers aside (a
     retired line carries its `(until …)`)?"""
     x, y = (known or {}).get(a), (known or {}).get(b)
-    return x is not None and y is not None and same_facts(claims._MARK.sub("", x),
-                                                          claims._MARK.sub("", y))
+    return (
+        x is not None
+        and y is not None
+        and same_facts(claims._MARK.sub("", x), claims._MARK.sub("", y))
+    )
 
 
 def _clicked_this_month(events, card: str, today: str) -> bool:
     """A click this calendar month whose change the app stamped with `card`."""
     voided = _voided(events)
-    return any(isinstance(c := _payload(e).get("change"), dict) and c.get("card") == card
-               and e.get("kind") == "change" and e.get("id") not in voided
-               and str(e.get("day") or "")[:7] == today[:7] for e in events)
+    return any(
+        isinstance(c := _payload(e).get("change"), dict)
+        and c.get("card") == card
+        and e.get("kind") == "change"
+        and e.get("id") not in voided
+        and str(e.get("day") or "")[:7] == today[:7]
+        for e in events
+    )
 
 
 def promote(vault, rows: list[dict], events, today: str) -> list[dict]:
@@ -1042,6 +1213,7 @@ def promote(vault, rows: list[dict], events, today: str) -> list[dict]:
     PROMOTE_TOP Preferences lines PROMOTE_SERVED times (the X-ray's rows). Most proofs first,
     then most served. As [{page, id, text (raw), proofs, apps, served}]."""
     from keepfold import xray
+
     events = list(events)
     if _clicked_this_month(events, PROMOTE, today):
         return []
@@ -1049,8 +1221,13 @@ def promote(vault, rows: list[dict], events, today: str) -> list[dict]:
     voided, later = _voided(events), set()
     for e in events:
         c = _payload(e).get("change") if e.get("kind") == "change" else None
-        if (isinstance(c, dict) and c.get("tool") == "dismiss" and c.get("id") == PROMOTE
-                and e.get("id") not in voided and str(e.get("day") or "") > since):
+        if (
+            isinstance(c, dict)
+            and c.get("tool") == "dismiss"
+            and c.get("id") == PROMOTE
+            and e.get("id") not in voided
+            and str(e.get("day") or "") > since
+        ):
             later.add(c.get("hash"))
     core = {claims.norm(r["text"]) for r in rows if r["page"] == "core"}
     top: dict[str, int] = {}
@@ -1064,21 +1241,36 @@ def promote(vault, rows: list[dict], events, today: str) -> list[dict]:
     out = []
     for r in rows:
         x = back.get(r["id"], {})
-        proofs, apps, served = len(x.get("sessions", ())), len(x.get("apps", ())), top.get(
-            xray.claim(r["id"]), 0)
-        if (r["page"] == "preferences" and r.get("tier") in ("confirmed", "legacy", "typed")
-                and claims.norm(r["text"]) not in core and xray.claim(r["id"]) not in mute
-                and text_hash(r["id"]) not in later
-                and ((proofs >= PROMOTE_PROOFS and apps >= PROMOTE_APPS)
-                     or served >= PROMOTE_SERVED)):
-            out.append({"page": r["page"], "id": r["id"], "text": r["text"], "proofs": proofs,
-                        "apps": apps, "served": served})
+        proofs, apps, served = (
+            len(x.get("sessions", ())),
+            len(x.get("apps", ())),
+            top.get(xray.claim(r["id"]), 0),
+        )
+        if (
+            r["page"] == "preferences"
+            and r.get("tier") in ("confirmed", "legacy", "typed")
+            and claims.norm(r["text"]) not in core
+            and xray.claim(r["id"]) not in mute
+            and text_hash(r["id"]) not in later
+            and ((proofs >= PROMOTE_PROOFS and apps >= PROMOTE_APPS) or served >= PROMOTE_SERVED)
+        ):
+            out.append(
+                {
+                    "page": r["page"],
+                    "id": r["id"],
+                    "text": r["text"],
+                    "proofs": proofs,
+                    "apps": apps,
+                    "served": served,
+                }
+            )
     out.sort(key=lambda x: (-x["proofs"], -x["served"], x["id"]))
     return out[:1]
 
 
-def stale(rows: list[dict], events: list[dict], today: str, known: dict | None = None
-          ) -> list[dict]:
+def stale(
+    rows: list[dict], events: list[dict], today: str, known: dict | None = None
+) -> list[dict]:
     """Live confirmed lines on the STALE_DAYS pages whose last confirm (a `(confirmed DAY)`
     marker, the confirming change event, a yes reconfirm or, R13b, the line coming back
     (`reinforced`'s last day, `known`: `known_texts`)) is older than the page's days, oldest
@@ -1109,27 +1301,43 @@ def stale(rows: list[dict], events: list[dict], today: str, known: dict | None =
     for r in rows:
         days = STALE_DAYS.get(r["page"])
         goal = r["page"] == "goals"
-        if days is None or claims.expired(r["text"], today) or (
-                goal and r["section"].lower() != "now"):
+        if (
+            days is None
+            or claims.expired(r["text"], today)
+            or (goal and r["section"].lower() != "now")
+        ):
             continue
         if r["tier"] in INFERRED:  # A21: a quoted guess G5b-2 no longer retires
             if r["id"] in asked and str(r["day"] or "~") < guess_cut:
-                out.append({"page": r["page"], "id": r["id"], "text": _shown(r["text"]),
-                            "since": str(r["day"]), "guess": True})
+                out.append(
+                    {
+                        "page": r["page"],
+                        "id": r["id"],
+                        "text": _shown(r["text"]),
+                        "since": str(r["day"]),
+                        "guess": True,
+                    }
+                )
             continue
         if r["tier"] not in ("confirmed", "legacy", "typed"):
             continue
-        last = max([*_CONFIRMED.findall(r["text"]), said.get(r["id"], ""),
-                    str(r["day"] or "") if r["tier"] == "confirmed" or goal else "",
-                    back.get(r["id"], {}).get("last", "")])
+        last = max(
+            [
+                *_CONFIRMED.findall(r["text"]),
+                said.get(r["id"], ""),
+                str(r["day"] or "") if r["tier"] == "confirmed" or goal else "",
+                back.get(r["id"], {}).get("last", ""),
+            ]
+        )
         if last and last < (dt.date.fromisoformat(today) - dt.timedelta(days=days)).isoformat():
-            out.append({"page": r["page"], "id": r["id"], "text": _shown(r["text"]),
-                        "since": last})
+            out.append({"page": r["page"], "id": r["id"], "text": _shown(r["text"]), "since": last})
     out.sort(key=lambda x: (x["since"], x["page"], x["id"]))
-    out = [{**{k: v for k, v in g.items() if k != "members"},
-            "ids": [m["id"] for m in g["members"]]} for g in collapse(out)]
+    out = [
+        {**{k: v for k, v in g.items() if k != "members"}, "ids": [m["id"] for m in g["members"]]}
+        for g in collapse(out)
+    ]
     goals = [{**x, "ask": GOAL_ASK, "key": x["id"]} for x in out if x["page"] == "goals"][:1]
-    return goals + [x for x in out if x["page"] != "goals"][:max(0, STALE_PER_MONTH - answered)]
+    return goals + [x for x in out if x["page"] != "goals"][: max(0, STALE_PER_MONTH - answered)]
 
 
 def live_rows(vault, events, today: str) -> list[dict]:
@@ -1145,8 +1353,12 @@ def _proposals(events) -> dict:
     voided, out = _voided(events), {}
     for e in events:
         c = _payload(e).get("change") if e.get("kind") == "change" else None
-        if (isinstance(c, dict) and c.get("tool") == "propose" and isinstance(c.get("hash"), str)
-                and e.get("id") not in voided):
+        if (
+            isinstance(c, dict)
+            and c.get("tool") == "propose"
+            and isinstance(c.get("hash"), str)
+            and e.get("id") not in voided
+        ):
             x = out.setdefault((c.get("id"), c["hash"]), {"sessions": set()})
             x["sessions"].add(e.get("session"))
             x["producer"] = c.get("producer") if c.get("producer") in PRODUCERS else "chats"
@@ -1167,8 +1379,12 @@ def producer_of(proposals: dict, page: str, text: str) -> str:
 def _guess(c: dict) -> bool:
     """A change saving an inferred about-me line (undo.py's guess): kind me, an inferred tier,
     a claim, not a retire."""
-    return (c.get("kind") == "me" and c.get("tier") in INFERRED and c.get("op") != "retire"
-            and bool(c.get("claim")))
+    return (
+        c.get("kind") == "me"
+        and c.get("tier") in INFERRED
+        and c.get("op") != "retire"
+        and bool(c.get("claim"))
+    )
 
 
 def ledger(events, legacy: dict | None = None, now: dt.datetime | None = None) -> dict:
@@ -1210,8 +1426,13 @@ def ledger(events, legacy: dict | None = None, now: dt.datetime | None = None) -
             continue
         p = c.get("producer")
         if p not in PRODUCERS:  # a click from before the stamp
-            p = ("decisions" if c.get("tool") == "decide" else c.get("id")
-                 if c.get("tool") == "dismiss" and c.get("id") in LEGACY_DISMISS else None)
+            p = (
+                "decisions"
+                if c.get("tool") == "decide"
+                else c.get("id")
+                if c.get("tool") == "dismiss" and c.get("id") in LEGACY_DISMISS
+                else None
+            )
         if p is None:
             continue
         no = c.get("tool") == "dismiss" or c.get("op") == "reject"
@@ -1224,8 +1445,13 @@ def ledger(events, legacy: dict | None = None, now: dt.datetime | None = None) -
             n = {k: n[k] + max(0, int(old.get(k) or 0)) for k in n}
         paused = n["accept"] + n["reject"] >= PAUSE_AFTER and n["reject"] > n["accept"]
         if p in NIGHT:
-            paused = paused or (len(seq) >= UNDO_RUN and all(seq[-UNDO_RUN:])) or (
-                len(seq) >= REJECT_OVER and sum(seq[-REJECT_OVER:]) > REJECT_SHARE * REJECT_OVER)
+            paused = (
+                paused
+                or (len(seq) >= UNDO_RUN and all(seq[-UNDO_RUN:]))
+                or (
+                    len(seq) >= REJECT_OVER and sum(seq[-REJECT_OVER:]) > REJECT_SHARE * REJECT_OVER
+                )
+            )
         out[p] = {**n, "paused": paused}
     return out
 
@@ -1241,10 +1467,17 @@ def answered_today(events, today: str, goals: set[str] = frozenset()) -> int:
             continue
         pl = _payload(e)
         c = pl.get("change") if e.get("kind") == "change" else None
-        if ((isinstance(c, dict) and c.get("card") in TODAY_CARDS
-             and not c.get("auto"))  # D1/D2: not a click
-                or (e.get("kind") == "log" and pl.get("kind") == "reconfirm"
-                    and pl.get("confirm") == "clicked" and pl.get("claim") in goals)):
+        if (
+            (
+                isinstance(c, dict) and c.get("card") in TODAY_CARDS and not c.get("auto")
+            )  # D1/D2: not a click
+            or (
+                e.get("kind") == "log"
+                and pl.get("kind") == "reconfirm"
+                and pl.get("confirm") == "clicked"
+                and pl.get("claim") in goals
+            )
+        ):
             said.add(e.get("session"))
     return len(said)
 
@@ -1267,23 +1500,42 @@ def view(vault, events, today: str, legacy: dict | None = None, private: bool = 
     def guess(cid) -> dict:
         return {"guess": True} if cid in inferred else {}
 
-    expired = [{"page": r["page"], "id": r["id"], "text": _shown(r["text"]), "until": until}
-               for r in rows if (until := claims.expired(r["text"], today))]
-    seen, cut = _proposals(events), (dt.date.fromisoformat(today)
-                                     - dt.timedelta(days=SINGLE_DAYS)).isoformat()
+    expired = [
+        {"page": r["page"], "id": r["id"], "text": _shown(r["text"]), "until": until}
+        for r in rows
+        if (until := claims.expired(r["text"], today))
+    ]
+    seen, cut = (
+        _proposals(events),
+        (dt.date.fromisoformat(today) - dt.timedelta(days=SINGLE_DAYS)).isoformat(),
+    )
 
     def single(p: dict) -> bool:
-        return p["page"] != "teaching-contract" and len(
-            seen.get((p["page"], text_hash(p["text"])), {}).get("sessions", ())) < SIGHTINGS
+        return (
+            p["page"] != "teaching-contract"
+            and len(seen.get((p["page"], text_hash(p["text"])), {}).get("sessions", ())) < SIGHTINGS
+        )
 
-    waiting = [{**p, "section": plain(p["section"], 80), "text": _shown(p["text"]),
-                "single": single(p), "guess": True}  # A23: a waiting line is an unconfirmed guess
-               for p in pending(vault, today) if not (single(p) and (p["since"] or "~") < cut)
-               and producer_of(seen, p["page"], p["text"]) not in off]
-    waiting = [{**{k: v for k, v in g.items() if k != "members"},
-                "keys": [m["key"] for m in g["members"]]}  # D5: one card per near-copy group
-               for page in dict.fromkeys(p["page"] for p in waiting)
-               for g in collapse([p for p in waiting if p["page"] == page])]
+    waiting = [
+        {
+            **p,
+            "section": plain(p["section"], 80),
+            "text": _shown(p["text"]),
+            "single": single(p),
+            "guess": True,
+        }  # A23: a waiting line is an unconfirmed guess
+        for p in pending(vault, today)
+        if not (single(p) and (p["since"] or "~") < cut)
+        and producer_of(seen, p["page"], p["text"]) not in off
+    ]
+    waiting = [
+        {
+            **{k: v for k, v in g.items() if k != "members"},
+            "keys": [m["key"] for m in g["members"]],
+        }  # D5: one card per near-copy group
+        for page in dict.fromkeys(p["page"] for p in waiting)
+        for g in collapse([p for p in waiting if p["page"] == page])
+    ]
     known = known_texts(vault)
     back = reinforced(events, known)
 
@@ -1294,77 +1546,146 @@ def view(vault, events, today: str, legacy: dict | None = None, private: bool = 
     old = [{**x, **said(x["id"])} for x in stale(rows, events, today, known)]
 
     def side(r: dict) -> dict:
-        return {"page": r["page"], "id": r["id"], "text": _shown(r["text"]), **said(r["id"]),
-                **guess(r["id"])}
+        return {
+            "page": r["page"],
+            "id": r["id"],
+            "text": _shown(r["text"]),
+            **said(r["id"]),
+            **guess(r["id"]),
+        }
 
     current = [r for r in rows if not claims.expired(r["text"], today)]  # = live_rows
-    pairs = [{"key": c["key"], "why": c["why"], "left": side(c["left"]),
-              "right": side(c["right"])} for c in conflicts(current, events, known)]
+    pairs = [
+        {"key": c["key"], "why": c["why"], "left": side(c["left"]), "right": side(c["right"])}
+        for c in conflicts(current, events, known)
+    ]
     from keepfold import corrections, more_sources  # read imported pages: only the Review asks
-    rules = [{"key": x["key"], "text": _shown(x["text"]), "chats": x["chats"],
-              "page": x["page"]}
-             for x in ([] if "corrections" in off else corrections.proposals(vault, events,
-                                                                              current))]
-    decisions = [{**x, "project": plain(x["project"], 80), "subject": plain(x["subject"], SHOWN)}
-                 for x in ([] if "decisions" in off
-                           else more_sources.decision_proposals(vault, events))]
+
+    rules = [
+        {"key": x["key"], "text": _shown(x["text"]), "chats": x["chats"], "page": x["page"]}
+        for x in ([] if "corrections" in off else corrections.proposals(vault, events, current))
+    ]
+    decisions = [
+        {**x, "project": plain(x["project"], 80), "subject": plain(x["subject"], SHOWN)}
+        for x in ([] if "decisions" in off else more_sources.decision_proposals(vault, events))
+    ]
     from keepfold import tags  # it imports this module
-    forget = [{"key": g["key"], "keys": [m["key"] for m in g["members"]],
-               "text": plain(g["text"], SHOWN),
-               "candidates": list({c["id"]: side(c) for m in g["members"]
-                                   for c in m["candidates"]}.values())}
-              for g in collapse([] if "forget" in off else tags.forget_cards(vault, events,
-                                                                             today))]
+
+    forget = [
+        {
+            "key": g["key"],
+            "keys": [m["key"] for m in g["members"]],
+            "text": plain(g["text"], SHOWN),
+            "candidates": list(
+                {c["id"]: side(c) for m in g["members"] for c in m["candidates"]}.values()
+            ),
+        }
+        for g in collapse([] if "forget" in off else tags.forget_cards(vault, events, today))
+    ]
     from keepfold import sources
-    imports = [{**x, "title": plain(x["title"], SHOWN)}
-               for x in sources.edited_pages(vault, events)]
-    unsafe = [{"key": g["key"], "page": g["page"], "id": g["id"], "what": g["what"],
-               "keys": [m["key"] for m in g["members"]], "ids": [m["id"] for m in g["members"]],
-               "invisible": claims.invisible(g["what"]), "command": bool(g.get("command")),
-               **guess(g["id"]),
-               "text": _shown("".join(c for c in g["text"] if c.isprintable()))}
-              for g in collapse([x for x in unsafe_lines(vault, events)
-                                 if x["page"] not in hidden])]
-    outside = [{"key": x["key"], "page": x["page"], "section": plain(x["section"] or "", 80),
-                "id": x["id"], **guess(x["id"]), "text": _shown("".join(
-                    c for c in claims.strip_id(x["line"]).removeprefix("- ") if c.isprintable()))}
-               for x in outside_lines(vault, events) if x["page"] not in hidden]
+
+    imports = [
+        {**x, "title": plain(x["title"], SHOWN)} for x in sources.edited_pages(vault, events)
+    ]
+    unsafe = [
+        {
+            "key": g["key"],
+            "page": g["page"],
+            "id": g["id"],
+            "what": g["what"],
+            "keys": [m["key"] for m in g["members"]],
+            "ids": [m["id"] for m in g["members"]],
+            "invisible": claims.invisible(g["what"]),
+            "command": bool(g.get("command")),
+            **guess(g["id"]),
+            "text": _shown("".join(c for c in g["text"] if c.isprintable())),
+        }
+        for g in collapse([x for x in unsafe_lines(vault, events) if x["page"] not in hidden])
+    ]
+    outside = [
+        {
+            "key": x["key"],
+            "page": x["page"],
+            "section": plain(x["section"] or "", 80),
+            "id": x["id"],
+            **guess(x["id"]),
+            "text": _shown(
+                "".join(c for c in claims.strip_id(x["line"]).removeprefix("- ") if c.isprintable())
+            ),
+        }
+        for x in outside_lines(vault, events)
+        if x["page"] not in hidden
+    ]
     spare = _spare_left(events, today)  # G7: crowded first, then unused, within the month's cap
     lines, window = crowded(vault, current) if spare else ([], 0)
-    crowd = [{**side(x), "cut": x["cut"], "seen": x["seen"], "window": window}
-             for x in lines[:spare]]
+    crowd = [
+        {**side(x), "cut": x["cut"], "seen": x["seen"], "window": window} for x in lines[:spare]
+    ]
     # R82 L4: the unhealthy playbooks share the monthly cap, after the crowded lines
-    sick = unhealthy(vault, events, today)[:spare - len(crowd)] if spare > len(crowd) else []
+    sick = unhealthy(vault, events, today)[: spare - len(crowd)] if spare > len(crowd) else []
     room = spare - len(crowd) - len(sick)
     books, calls, since = unused(vault, events, today) if room > 0 else ([], 0, None)
     books = [{**x, "calls": calls, "since": since} for x in books[:room]]
-    pin = [{**side(x), "proofs": x["proofs"], "apps": x["apps"], "served": x["served"]}
-           for x in promote(vault, current, events, today)]  # R28a: one a month at most
+    pin = [
+        {**side(x), "proofs": x["proofs"], "apps": x["apps"], "served": x["served"]}
+        for x in promote(vault, current, events, today)
+    ]  # R28a: one a month at most
     marked = {x["id"] for x in (*old, *unsafe, *outside, *crowd, *pin) if x.get("guess")}
     marked |= {s["id"] for c in pairs for s in (c["left"], c["right"]) if s.get("guess")}
     marked |= {c["id"] for g in forget for c in g["candidates"] if c.get("guess")}
-    left = max(0, TODAY_MAX - answered_today(events, today, {
-        r["id"] for r in rows if r["page"] == "goals"}))
+    left = max(
+        0,
+        TODAY_MAX - answered_today(events, today, {r["id"] for r in rows if r["page"] == "goals"}),
+    )
     contra = [] if "night_contra" in off else contra_cards(vault, events, today, private)
-    first = ([{"type": "unsafe", "key": x["key"]} for x in unsafe]  # G6: always asked, first
-             + [{"type": OUTSIDE, "key": x["key"]} for x in outside])  # R5a: likewise
+    first = (
+        [{"type": "unsafe", "key": x["key"]} for x in unsafe]  # G6: always asked, first
+        + [{"type": OUTSIDE, "key": x["key"]} for x in outside]
+    )  # R5a: likewise
     goal = [{"type": GOAL, "key": x["key"]} for x in old if x.get("ask")]  # 1b: next, when room
-    today_ = first + (goal + _today(waiting, pairs, rules, contra))[:max(0, left - len(first))]
+    today_ = first + (goal + _today(waiting, pairs, rules, contra))[: max(0, left - len(first))]
     from keepfold.night import cards  # CHAT-SORTING-3DEC §7: the unsorted chats' cards
+
     sort = [] if cards.PRODUCER in off else cards.view(vault, events)
-    return {"pending": waiting, "chats": sort, "expired": expired, "stale": old, "conflicts": pairs,
-            "contra": contra, "rules": rules, "decisions": decisions, "forget": forget,
-            "imports": imports,
-            "unsafe": unsafe, OUTSIDE: outside, "crowded": crowd, "unhealthy": sick,
-            "unused": books, "promote": pin,
-            "today": today_, "today_left": left,
-            "paused": [{"producer": p, "label": PRODUCERS[p], **led[p]} for p in sorted(off)],
-            "count": len(today_),  # D4: the badge counts only Today's 5 still unanswered
-            "guesses": len(waiting) + len(marked),  # A23: cards about a guess, in every board
-            "more": len(waiting) + len(expired) + len(old) + len(pairs) + len(contra)
-            + len(rules) + len(decisions) + len(forget) + len(imports) + len(unsafe) + len(outside)
-            + len(crowd) + len(sick)
-            + len(books) + len(pin) + len(sort)}
+    return {
+        "pending": waiting,
+        "chats": sort,
+        "expired": expired,
+        "stale": old,
+        "conflicts": pairs,
+        "contra": contra,
+        "rules": rules,
+        "decisions": decisions,
+        "forget": forget,
+        "imports": imports,
+        "unsafe": unsafe,
+        OUTSIDE: outside,
+        "crowded": crowd,
+        "unhealthy": sick,
+        "unused": books,
+        "promote": pin,
+        "today": today_,
+        "today_left": left,
+        "paused": [{"producer": p, "label": PRODUCERS[p], **led[p]} for p in sorted(off)],
+        "count": len(today_),  # D4: the badge counts only Today's 5 still unanswered
+        "guesses": len(waiting) + len(marked),  # A23: cards about a guess, in every board
+        "more": len(waiting)
+        + len(expired)
+        + len(old)
+        + len(pairs)
+        + len(contra)
+        + len(rules)
+        + len(decisions)
+        + len(forget)
+        + len(imports)
+        + len(unsafe)
+        + len(outside)
+        + len(crowd)
+        + len(sick)
+        + len(books)
+        + len(pin)
+        + len(sort),
+    }
 
 
 def contra_cards(vault, events, today: str, private: bool = False) -> list[dict]:
@@ -1377,6 +1698,7 @@ def contra_cards(vault, events, today: str, private: bool = False) -> list[dict]
     from keepfold.catalog import Catalog
     from keepfold.index import Index
     from keepfold.night import nli
+
     if not nli.live(events, today) and not (private and nli.stored_live(vault, events, today)):
         return []  # no flag waits: no index is opened
     idx = Index(vault, Catalog.load(vault))
@@ -1392,11 +1714,26 @@ def contra_cards(vault, events, today: str, private: bool = False) -> list[dict]
             word = "imported"
         if x["private"]:
             word += ", Private page"
-        return {"page": x["page"], "path": paths.get(x["page"]), "title": plain(x["title"], 80),
-                "date": x["date"] or "", "origin": word, "private": x["private"],
-                "text": plain(x["text"], SHOWN)}
-    return [{"key": f["pid"], "by": CONTRA_BY.get(f["by"], "meaning check"),
-             "a": side(f["a"]), "b": side(f["b"]), "private": f["private"]} for f in flags]
+        return {
+            "page": x["page"],
+            "path": paths.get(x["page"]),
+            "title": plain(x["title"], 80),
+            "date": x["date"] or "",
+            "origin": word,
+            "private": x["private"],
+            "text": plain(x["text"], SHOWN),
+        }
+
+    return [
+        {
+            "key": f["pid"],
+            "by": CONTRA_BY.get(f["by"], "meaning check"),
+            "a": side(f["a"]),
+            "b": side(f["b"]),
+            "private": f["private"],
+        }
+        for f in flags
+    ]
 
 
 def contra_asks(vault, view, idx, today: str, memo: dict, in_scope) -> dict[str, tuple[str, str]]:
@@ -1408,6 +1745,7 @@ def contra_asks(vault, view, idx, today: str, memo: dict, in_scope) -> dict[str,
     if not view.of_kinds(("log:contradiction",)):
         return {}
     from keepfold.night import nli
+
     key = (view.kinds(("log:contradiction", "change", "void")), idx.gen, today)
     if memo.get("key") != key:
         memo["flags"] = nli.pending(vault, today, view.events, idx)
@@ -1420,19 +1758,25 @@ def contra_asks(vault, view, idx, today: str, memo: dict, in_scope) -> dict[str,
     return out
 
 
-def _today(waiting: list[dict], pairs: list[dict], rules: list[dict],
-           contra: list[dict] = ()) -> list[dict]:
+def _today(
+    waiting: list[dict], pairs: list[dict], rules: list[dict], contra: list[dict] = ()
+) -> list[dict]:
     """R3-4's order, as {type, key} of cards in the boards (after G6's unsafe lines, which
     `view` puts first): teaching-rule proposals, then contradiction pairs, repeated
     corrections, and last the other waiting lines that 2+ chats proposed (a single inference
     never)."""
     rule = [p for p in waiting if p["page"] == "teaching-contract"]
-    return ([{"type": "pending", "key": p["key"]} for p in rule]
-            + [{"type": "conflict", "key": c["key"]} for c in pairs]
-            + [{"type": CONTRA, "key": c["key"]} for c in contra]
-            + [{"type": "rule", "key": x["key"]} for x in rules]
-            + [{"type": "pending", "key": p["key"]} for p in waiting
-               if p not in rule and not p["single"]])
+    return (
+        [{"type": "pending", "key": p["key"]} for p in rule]
+        + [{"type": "conflict", "key": c["key"]} for c in pairs]
+        + [{"type": CONTRA, "key": c["key"]} for c in contra]
+        + [{"type": "rule", "key": x["key"]} for x in rules]
+        + [
+            {"type": "pending", "key": p["key"]}
+            for p in waiting
+            if p not in rule and not p["single"]
+        ]
+    )
 
 
 # ---- R72 K registrations: kind-keyed memos of the folds above (src/keepfold/foldcache.py) ----
@@ -1442,12 +1786,19 @@ def _today(waiting: list[dict], pairs: list[dict], rules: list[dict],
 
 _MODULES = ("keepfold.review", "keepfold.claims")
 KNOWN_SPEC = foldcache.Spec("review.known_texts", _MODULES, frozenset(), "none", True)
-REINFORCED_SPEC = foldcache.Spec("review.reinforced", _MODULES,
-                                 frozenset({"change", "open", "void"}), "none", True)
-OUTSIDE_SPEC = foldcache.Spec("review.outside_lines", (*_MODULES, "keepfold.vault_format"),
-                              frozenset({"change", "void"}), "none", True)
-UNSAFE_SPEC = foldcache.Spec("review.unsafe_lines", _MODULES,
-                             frozenset({"change", "log:reconfirm", "void"}), "none", True)
+REINFORCED_SPEC = foldcache.Spec(
+    "review.reinforced", _MODULES, frozenset({"change", "open", "void"}), "none", True
+)
+OUTSIDE_SPEC = foldcache.Spec(
+    "review.outside_lines",
+    (*_MODULES, "keepfold.vault_format"),
+    frozenset({"change", "void"}),
+    "none",
+    True,
+)
+UNSAFE_SPEC = foldcache.Spec(
+    "review.unsafe_lines", _MODULES, frozenset({"change", "log:reconfirm", "void"}), "none", True
+)
 USE_KINDS = frozenset({"log:reconfirm", "void"})  # `use` itself; its `back` is `reinforced`
 
 
@@ -1455,8 +1806,9 @@ def guard_ctx(ctx, *extra):
     """`ctx` keyed on the baseline file and the format stamp `guard` reads besides the log and
     the pages, plus `extra`."""
     root = ctx.vault.root
-    return claims.keyed(ctx, claims.stat_key(root / GUARD_FILE),
-                        claims.stat_key(root / vault_format.STAMP), *extra)
+    return claims.keyed(
+        ctx, claims.stat_key(root / GUARD_FILE), claims.stat_key(root / vault_format.STAMP), *extra
+    )
 
 
 def warm_key() -> bool:

@@ -23,8 +23,13 @@ ASK = f"how do I do the {WORD} routine"
 
 def world(root):
     note(root, "notes/proof.md", "title: Proof\nkind: note\n", "# Proof\n\nZqfacts about it.")
-    lesson(root, "zxq-lesson", "[[proof]]", cue=f"When the {WORD} routine starts.",
-           title=f"{WORD} routine")
+    lesson(
+        root,
+        "zxq-lesson",
+        "[[proof]]",
+        cue=f"When the {WORD} routine starts.",
+        title=f"{WORD} routine",
+    )
 
 
 def surfaces(c) -> dict[str, bool]:
@@ -45,13 +50,19 @@ def test_a_lesson_whose_evidence_was_forgotten_is_in_no_mcp_path(root):
     forget.page(Vault(root), "proof")
     assert (root / "notes/zxq-lesson.md").exists()  # the owner's page is not deleted
     assert lesson_health.withheld(Vault(root), EventLog(Vault(root)).iter_events(), "") == {
-        "zxq-lesson": lesson_health.FORGOTTEN}
+        "zxq-lesson": lesson_health.FORGOTTEN
+    }
     assert surfaces(server(root)) == dict.fromkeys(("find", "recall", "read", "prime"), False)
 
 
 def test_a_lesson_hurt_twice_is_in_no_mcp_path(root):
-    lesson(root, "zxq-lesson", "no links", cue=f"When the {WORD} routine starts.",
-           title=f"{WORD} routine")
+    lesson(
+        root,
+        "zxq-lesson",
+        "no links",
+        cue=f"When the {WORD} routine starts.",
+        title=f"{WORD} routine",
+    )
     assert all(surfaces(server(root)).values())
     hurt(root, "zxq-lesson", 2)
     assert not any(surfaces(server(root)).values())
@@ -71,8 +82,12 @@ def test_a_keep_brings_back_a_lesson_withheld_by_rule_a(root):
     world(root)
     hurt(root, "zxq-lesson", 2)
     assert not any(surfaces(server(root)).values())
-    EventLog(Vault(root)).append(session="cli", kind="change", source="tutor", fields={
-        "payload": {"change": keep(1, "zxq-lesson")["payload"]["change"]}})
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="change",
+        source="tutor",
+        fields={"payload": {"change": keep(1, "zxq-lesson")["payload"]["change"]}},
+    )
     assert all(surfaces(server(root)).values())
 
 
@@ -81,9 +96,12 @@ def test_an_owner_edit_that_drops_the_forgotten_link_brings_it_back(root):
     c = server(root)  # one core across the change: the memo must see the page change
     forget.page(Vault(root), "proof")
     assert not any(surfaces(c).values())
-    note(root, "notes/zxq-lesson.md",
-         f"title: {WORD} routine\nkind: note\ntags: [playbook]\n",
-         f"# L\n\n## Cue\nWhen the {WORD} routine starts.\n\n## Evidence\nthe owner's say-so\n")
+    note(
+        root,
+        "notes/zxq-lesson.md",
+        f"title: {WORD} routine\nkind: note\ntags: [playbook]\n",
+        f"# L\n\n## Cue\nWhen the {WORD} routine starts.\n\n## Evidence\nthe owner's say-so\n",
+    )
     assert all(surfaces(c).values())
 
 
@@ -98,8 +116,12 @@ def test_the_lesson_part_is_memoized_on_the_log_and_the_pages(root, monkeypatch)
     call(c, "keepfold_find", query=WORD)
     call(c, "keepfold_find", query="proof")
     assert len(runs) == first  # nothing changed: a dict lookup, no fold
-    EventLog(Vault(root)).append(session="cli", kind="log", source="external", fields={
-        "payload": {"kind": "journal", "text": "a new event"}})
+    EventLog(Vault(root)).append(
+        session="cli",
+        kind="log",
+        source="external",
+        fields={"payload": {"kind": "journal", "text": "a new event"}},
+    )
     call(c, "keepfold_find", query=WORD)
     assert len(runs) == first + 1  # the log moved
     call(c, "keepfold_find", query=WORD)

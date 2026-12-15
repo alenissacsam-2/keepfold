@@ -21,7 +21,8 @@ CANARY = "exportcanary9q"
 def plant(vault, pid, text):
     (vault / "notes").mkdir(parents=True, exist_ok=True)
     (vault / "notes" / f"{pid}.md").write_text(
-        f'---\nid: "{pid}"\ntitle: "{text}"\nkind: "note"\n---\n# {text}\n', "utf-8")
+        f'---\nid: "{pid}"\ntitle: "{text}"\nkind: "note"\n---\n# {text}\n', "utf-8"
+    )
 
 
 class World:
@@ -70,8 +71,17 @@ def test_an_admin_exports_any_space_and_the_record_says_so(w):
     assert rec["actor"] == w.admin and rec["space"] == "ops" and rec["meta"] == {"admin": True}
 
 
-@pytest.mark.parametrize("who,sid", [("w", "hr"), ("w", "ops"), ("stew", "ops"), ("stew", "nope"),
-                                     ("stew", "../users"), ("stew", "")])
+@pytest.mark.parametrize(
+    "who,sid",
+    [
+        ("w", "hr"),
+        ("w", "ops"),
+        ("stew", "ops"),
+        ("stew", "nope"),
+        ("stew", "../users"),
+        ("stew", ""),
+    ],
+)
 def test_everyone_else_is_refused_the_same_way(w, who, sid):
     with pytest.raises(policy.Denied) as e:
         exports.space(w.root, w.view(getattr(w, who)), sid, "x")
@@ -119,8 +129,10 @@ def test_the_gate_still_closes_the_vault_to_a_plain_view(w):
     with seams.acting_as(policy.Caller(kit.principal(w.w), v)):
         with pytest.raises(Exception, match="not open to this caller"):
             from keepfold.vault import Vault
+
             Vault(w.root / "spaces" / "ops").note_paths("note")
             from keepfold import backup
+
             backup.backup(w.root / "spaces" / "ops", w.root / "x")
 
 
@@ -136,8 +148,14 @@ def test_exports_expire_after_seven_days(w):
 # ---- sealed exports (R37 T6) -----------------------------------------------------------------
 
 PW = "correct horse battery staple"
-MAGIC = (b"PK\x03\x04", b"PK\x05\x06", b"SQLite format 3\0", CANARY.encode(), b"wesprivate",
-         b"gusprivate")
+MAGIC = (
+    b"PK\x03\x04",
+    b"PK\x05\x06",
+    b"SQLite format 3\0",
+    CANARY.encode(),
+    b"wesprivate",
+    b"gusprivate",
+)
 
 
 @pytest.fixture
@@ -157,13 +175,13 @@ def sealed_text(root, z):
 
 def export_ring(w):
     s = rootbackup.sealing(w.root, True)
-    return rootbackup.open_ring(w.root, s, rootbackup.keys_dir(w.root)
-                                / rootbackup.EXPORT_KEYRING_FILE)
+    return rootbackup.open_ring(
+        w.root, s, rootbackup.keys_dir(w.root) / rootbackup.EXPORT_KEYRING_FILE
+    )
 
 
 def nothing_plain(w):
-    for d in (w.root / "server" / "exports", w.root / "server" / "tmp",
-              w.root / "server" / "keys"):
+    for d in (w.root / "server" / "exports", w.root / "server" / "tmp", w.root / "server" / "keys"):
         for p in d.rglob("*") if d.is_dir() else ():
             if p.is_file():
                 data = p.read_bytes()
@@ -208,9 +226,12 @@ def test_the_export_key_never_reaches_the_backup_keyring_or_its_escrow(sealed, t
     d = tmp_path / "out" / "bk"
     rootbackup.backup_root(w.root, d, runner=lambda a: (0, "0\n"), system="Windows")
     exports.space(w.root, w.view(w.admin), "ops", w.admin)
-    ring = rootbackup.open_ring(w.root, rootbackup.sealing(w.root, True),
-                                rootbackup.keys_dir(w.root) / rootbackup.KEYRING_FILE,
-                                d.parent / "keyring.age")
+    ring = rootbackup.open_ring(
+        w.root,
+        rootbackup.sealing(w.root, True),
+        rootbackup.keys_dir(w.root) / rootbackup.KEYRING_FILE,
+        d.parent / "keyring.age",
+    )
     exp = export_ring(w)
     assert not set(ring.kids()) & set(exp.kids()) and len(exp.kids()) == 2
     assert not (set(ring.shredded) & set(exp.kids()))
@@ -273,6 +294,7 @@ def test_a_failed_export_leaves_no_file_no_plaintext_and_no_key(sealed, monkeypa
 
     def boom(*a, **k):
         raise exc
+
     monkeypatch.setattr(backup, "backup", boom)
     monkeypatch.setattr(export_notes, "export", boom)
     with pytest.raises(type(exc)):
@@ -308,6 +330,7 @@ def test_the_export_keyring_is_also_sealed_to_the_key_service(sealed, monkeypatc
 
         def unwrap(self, blob, ctx):
             return blob[1:]
+
     monkeypatch.setattr(rootbackup, "_wrapper", lambda root, team: Kms())
     exports.space(w.root, w.view(w.stew), "hr", w.stew)
     ring_file = w.root / "server" / "keys" / rootbackup.EXPORT_KEYRING_FILE
@@ -322,13 +345,15 @@ def test_no_key_or_passphrase_in_logs_errors_or_audit_for_exports(sealed, caplog
     exports.expire(w.root)
     audit.flush(w.root)
     blob = "\n".join(r.getMessage() for r in caplog.records) + "\n".join(
-        str(r) for r in audit.rows(w.root, {}, 0, 500))
+        str(r) for r in audit.rows(w.root, {}, 0, 500)
+    )
     assert w.recovery not in blob and PW not in blob and CANARY not in blob
 
 
 def test_cli_export_says_a_sealed_export_is_encrypted_with_a_server_only_key(sealed):
     from keepfold_business.cli import app
     from typer.testing import CliRunner
+
     r = CliRunner().invoke(app, ["export", "hr", "--root", str(sealed.root)])
     assert r.exit_code == 0, r.output
     assert "encrypted with a key only this server holds" in r.output and "plain zip" not in r.output
@@ -344,11 +369,13 @@ def test_the_team_key_is_not_the_cores_so_a_core_backup_on_the_server_stays_plai
 
 
 def test_the_web_export_download_is_a_plain_zip_once_the_team_has_a_recovery_key(
-        team_root, team_cfg, https_app, monkeypatch):
+    team_root, team_cfg, https_app, monkeypatch
+):
     import io
 
     from gate_kit import build_world, sign_in_both
     from webkit import call
+
     monkeypatch.setattr(seal, "SCRYPT_LOG2N", 10)
     credstore.use(None)
     w = sign_in_both(build_world(team_root, team_cfg, https_app))
@@ -377,6 +404,7 @@ def test_open_plain_yields_the_zip_bytes_of_a_sealed_and_a_plain_export(sealed, 
 def test_cli_export_out_writes_a_plain_zip_and_says_to_protect_it(sealed, tmp_path):
     from keepfold_business.cli import app
     from typer.testing import CliRunner
+
     out = tmp_path / "copy.zip"
     r = CliRunner().invoke(app, ["export", "hr", "--root", str(sealed.root), "--out", str(out)])
     assert r.exit_code == 0, r.output

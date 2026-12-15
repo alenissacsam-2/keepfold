@@ -26,9 +26,15 @@ CODE = re.findall(r"`([^`\n]+)`", TEXT)
 
 def _tools(root) -> set[str]:
     async def main():
-        return {t.name for build in (lambda: build_server(Vault(root)),
-                                     lambda: build_server(Vault(root), private=True))
-                for t in await build().list_tools()}
+        return {
+            t.name
+            for build in (
+                lambda: build_server(Vault(root)),
+                lambda: build_server(Vault(root), private=True),
+            )
+            for t in await build().list_tools()
+        }
+
     return anyio.run(main)
 
 
@@ -93,7 +99,8 @@ def test_stability_names_only_real_surfaces(root):
     assert ".keepfold/vectors.db" in backup.DBS and "`vectors.db`" in TEXT
     # the event file layout and `schema: 1`, from a real append
     ev = events.EventLog(Vault(root)).append(
-        session="cli", kind="change", source="tutor", fields={"payload": {"note": "x"}})
+        session="cli", kind="change", source="tutor", fields={"payload": {"note": "x"}}
+    )
     assert ev["schema"] == 1 and "`schema: 1`" in TEXT
     (path,) = (root / "events").glob("*/*/cli.jsonl")
     assert "events/YYYY/MM/<session>.jsonl" in TEXT and path.suffix == ".jsonl"
@@ -117,12 +124,21 @@ def test_stability_is_linked():
 
 def test_stability_seams_section_names_real_seams():
     from keepfold import seams
+
     assert seams.API == 1 and "`seams.API`" in TEXT and "today 1" in TEXT
     assert f"`{seams.GROUP}`" in TEXT and f"`{seams.MARKER}`" in TEXT
     for name in re.findall(r"`seams\.([a-z_]+)`", TEXT):
         assert hasattr(seams, name), f"seams has no {name}"
-    for name in ("check", "allowed", "acting_as", "caller", "business_mode", "mark", "release",
-                 "plugins"):
+    for name in (
+        "check",
+        "allowed",
+        "acting_as",
+        "caller",
+        "business_mode",
+        "mark",
+        "release",
+        "plugins",
+    ):
         assert f"`seams.{name}`" in TEXT, f"the page does not name seams.{name}"
     assert "allows(root, mode, caller)" in TEXT and "keepfold.cli" in TEXT
 

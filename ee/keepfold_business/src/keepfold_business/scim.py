@@ -113,15 +113,19 @@ NOT_FOUND = ScimError(404, None, "Resource not found.")
 
 # ---- the filter -------------------------------------------------------------------------------
 
+
 def parse_filter(text: str, allowed: tuple[str, ...]) -> tuple[str, str]:
     """(attribute in lower case, value) of `attr eq "value"` with the attribute in `allowed`, else
     ScimError 400 `invalidFilter`. Never raises anything else and never builds a query."""
     if not isinstance(text, str) or len(text) > 400:
-        raise ScimError(400, "invalidFilter", "Only attr eq \"value\" filters are supported.")
+        raise ScimError(400, "invalidFilter", 'Only attr eq "value" filters are supported.')
     m = FILTER_RE.fullmatch(text.strip())
     if not m or m.group(1).lower() not in allowed:
-        raise ScimError(400, "invalidFilter", "Only attr eq \"value\" filters are supported, on "
-                        + ", ".join(allowed) + ".")
+        raise ScimError(
+            400,
+            "invalidFilter",
+            'Only attr eq "value" filters are supported, on ' + ", ".join(allowed) + ".",
+        )
     return m.group(1).lower(), re.sub(r"\\(.)", r"\1", m.group(2))
 
 
@@ -140,12 +144,20 @@ def _page(request: Request) -> tuple[int, int]:
 
 
 def _listing(items: list[dict], start: int, count: int) -> Response:
-    page = items[start - 1:start - 1 + count]
-    return _respond({"schemas": [S_LIST], "totalResults": len(items), "startIndex": start,
-                     "itemsPerPage": len(page), "Resources": page})
+    page = items[start - 1 : start - 1 + count]
+    return _respond(
+        {
+            "schemas": [S_LIST],
+            "totalResults": len(items),
+            "startIndex": start,
+            "itemsPerPage": len(page),
+            "Resources": page,
+        }
+    )
 
 
 # ---- value checks -----------------------------------------------------------------------------
+
 
 def _text(v, attr: str, *, empty: bool = False, n: int | None = None) -> str:
     """A string within its cap, printable; None or "" gives "" where `empty` is allowed."""
@@ -178,15 +190,17 @@ def _emails(v) -> str:
     """The work email out of an `emails` list (work, else primary, else the first)."""
     if not isinstance(v, list) or not v or not all(isinstance(x, dict) for x in v):
         raise ScimError(400, "invalidValue", "emails is a list of objects.")
-    pick = next((x for x in v if str(x.get("type", "")).lower() == "work"),
-                next((x for x in v if x.get("primary") is True), v[0]))
+    pick = next(
+        (x for x in v if str(x.get("type", "")).lower() == "work"),
+        next((x for x in v if x.get("primary") is True), v[0]),
+    )
     return _email(pick.get("value"))
 
 
 def _json(body: bytes) -> dict:
     try:
         got = json.loads(body or b"")
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         got = None
     if not isinstance(got, dict):
         raise ScimError(400, "invalidSyntax", "Send a JSON object.")
@@ -207,8 +221,16 @@ def _members(v, op: str) -> list[str]:
 
 # ---- users: path handling shared by POST, PUT and PATCH ---------------------------------------
 
-USER_PATHS = {"active", "username", "displayname", "externalid", "name.formatted",
-              "name.givenname", "name.familyname", "emails.work"}
+USER_PATHS = {
+    "active",
+    "username",
+    "displayname",
+    "externalid",
+    "name.formatted",
+    "name.givenname",
+    "name.familyname",
+    "emails.work",
+}
 READ_ONLY = {"id", "meta", "groups"}  # 400 mutability
 PREFIXES = (S_USER.lower() + ":", S_GROUP.lower() + ":")
 
@@ -272,8 +294,15 @@ def _body_fields(body: dict) -> dict:
         if k in body:
             _set_user(w, k.lower(), body[k], False)
     if isinstance(body.get("name"), dict):
-        _object(w, {k: v for k, v in body["name"].items()
-                    if k in ("formatted", "givenName", "familyName")}, "name.")
+        _object(
+            w,
+            {
+                k: v
+                for k, v in body["name"].items()
+                if k in ("formatted", "givenName", "familyName")
+            },
+            "name.",
+        )
     if "emails" in body:
         w["email_work"] = _emails(body["emails"])
     return w
@@ -321,37 +350,62 @@ def _name_of(current: str, w: dict) -> str | None:
 
 # ---- the resources ----------------------------------------------------------------------------
 
+
 def _meta(kind: str, created: str, modified: str, location: str) -> dict:
-    return {"resourceType": kind, "created": created, "lastModified": modified,
-            "location": location}
+    return {
+        "resourceType": kind,
+        "created": created,
+        "lastModified": modified,
+        "location": location,
+    }
 
 
 def user_doc(u: dict, base: str) -> dict:
     first, _, rest = (u["name"] or "").partition(" ")
-    doc = {"schemas": [S_USER], "id": u["id"], "userName": u["email"],
-           "name": {"formatted": u["name"], "givenName": first, "familyName": rest.strip()},
-           "displayName": u["name"], "active": u["status"] != "disabled",
-           "emails": [{"value": u["email"], "type": "work", "primary": True}],
-           "meta": _meta("User", u["created_at"], u["disabled_at"] or u["created_at"],
-                         f"{base}{BASE}/Users/{u['id']}")}
+    doc = {
+        "schemas": [S_USER],
+        "id": u["id"],
+        "userName": u["email"],
+        "name": {"formatted": u["name"], "givenName": first, "familyName": rest.strip()},
+        "displayName": u["name"],
+        "active": u["status"] != "disabled",
+        "emails": [{"value": u["email"], "type": "work", "primary": True}],
+        "meta": _meta(
+            "User",
+            u["created_at"],
+            u["disabled_at"] or u["created_at"],
+            f"{base}{BASE}/Users/{u['id']}",
+        ),
+    }
     if u.get("external_id"):
         doc["externalId"] = u["external_id"]
     return doc
 
 
 def group_doc(g: dict, base: str, members: bool = True) -> dict:
-    doc = {"schemas": [S_GROUP], "id": g["id"], "displayName": g["name"],
-           "externalId": g["external_id"] or g["id"],
-           "meta": _meta("Group", g["created_at"], g["created_at"],
-                         f"{base}{BASE}/Groups/{g['id']}")}
+    doc = {
+        "schemas": [S_GROUP],
+        "id": g["id"],
+        "displayName": g["name"],
+        "externalId": g["external_id"] or g["id"],
+        "meta": _meta("Group", g["created_at"], g["created_at"], f"{base}{BASE}/Groups/{g['id']}"),
+    }
     if members:
         doc["members"] = [{"value": i, "type": "User"} for i in g.get("member_ids", [])]
     return doc
 
 
 def _attr(name, typ="string", mut="readWrite", req=False, multi=False, sub=None, unique="none"):
-    a = {"name": name, "type": typ, "multiValued": multi, "required": req, "caseExact": False,
-         "mutability": mut, "returned": "default", "uniqueness": unique}
+    a = {
+        "name": name,
+        "type": typ,
+        "multiValued": multi,
+        "required": req,
+        "caseExact": False,
+        "mutability": mut,
+        "returned": "default",
+        "uniqueness": unique,
+    }
     if sub:
         a["subAttributes"] = sub
     return a
@@ -360,47 +414,101 @@ def _attr(name, typ="string", mut="readWrite", req=False, multi=False, sub=None,
 def static_docs(base: str) -> dict[str, dict]:
     """ServiceProviderConfig, ResourceTypes and Schemas: what is and is not supported."""
     loc = lambda p: f"{base}{BASE}{p}"  # noqa: E731
-    spc = {"schemas": [S_SPC], "patch": {"supported": True},
-           "bulk": {"supported": False, "maxOperations": 0, "maxPayloadSize": 0},
-           "filter": {"supported": True, "maxResults": MAX_COUNT},
-           "changePassword": {"supported": False}, "sort": {"supported": False},
-           "etag": {"supported": False},
-           "authenticationSchemes": [{
-               "type": "oauthbearertoken", "name": "SCIM bearer token", "primary": True,
-               "description": "A SCIM token made by an admin (keepfold business scim token new).",
-               "specUri": "https://www.rfc-editor.org/info/rfc6750"}],
-           "meta": {"resourceType": "ServiceProviderConfig",
-                    "location": loc("/ServiceProviderConfig")}}
-    rts = [{"schemas": [S_RT], "id": n, "name": n, "endpoint": f"/{n}s", "schema": s,
-            "meta": {"resourceType": "ResourceType", "location": loc(f"/ResourceTypes/{n}")}}
-           for n, s in (("User", S_USER), ("Group", S_GROUP))]
-    user = {"id": S_USER, "name": "User", "description": "A person on the team server.",
-            "attributes": [
-                _attr("userName", req=True, unique="server"), _attr("externalId"),
-                _attr("displayName"),
-                _attr("name", "complex", sub=[_attr("formatted"), _attr("givenName"),
-                                              _attr("familyName")]),
-                _attr("emails", "complex", multi=True, sub=[
-                    _attr("value"), _attr("type"), _attr("primary", "boolean")]),
-                _attr("active", "boolean")]}
-    group = {"id": S_GROUP, "name": "Group", "description": "A group of people.",
-             "attributes": [_attr("displayName", req=True), _attr("externalId"),
-                            _attr("members", "complex", multi=True, sub=[
-                                _attr("value", mut="immutable"), _attr("type", mut="immutable")])]}
-    schemas = [{"schemas": [S_SCHEMA], **s, "meta": {
-        "resourceType": "Schema", "location": loc(f"/Schemas/{s['id']}")}} for s in (user, group)]
+    spc = {
+        "schemas": [S_SPC],
+        "patch": {"supported": True},
+        "bulk": {"supported": False, "maxOperations": 0, "maxPayloadSize": 0},
+        "filter": {"supported": True, "maxResults": MAX_COUNT},
+        "changePassword": {"supported": False},
+        "sort": {"supported": False},
+        "etag": {"supported": False},
+        "authenticationSchemes": [
+            {
+                "type": "oauthbearertoken",
+                "name": "SCIM bearer token",
+                "primary": True,
+                "description": "A SCIM token made by an admin (keepfold business scim token new).",
+                "specUri": "https://www.rfc-editor.org/info/rfc6750",
+            }
+        ],
+        "meta": {
+            "resourceType": "ServiceProviderConfig",
+            "location": loc("/ServiceProviderConfig"),
+        },
+    }
+    rts = [
+        {
+            "schemas": [S_RT],
+            "id": n,
+            "name": n,
+            "endpoint": f"/{n}s",
+            "schema": s,
+            "meta": {"resourceType": "ResourceType", "location": loc(f"/ResourceTypes/{n}")},
+        }
+        for n, s in (("User", S_USER), ("Group", S_GROUP))
+    ]
+    user = {
+        "id": S_USER,
+        "name": "User",
+        "description": "A person on the team server.",
+        "attributes": [
+            _attr("userName", req=True, unique="server"),
+            _attr("externalId"),
+            _attr("displayName"),
+            _attr(
+                "name", "complex", sub=[_attr("formatted"), _attr("givenName"), _attr("familyName")]
+            ),
+            _attr(
+                "emails",
+                "complex",
+                multi=True,
+                sub=[_attr("value"), _attr("type"), _attr("primary", "boolean")],
+            ),
+            _attr("active", "boolean"),
+        ],
+    }
+    group = {
+        "id": S_GROUP,
+        "name": "Group",
+        "description": "A group of people.",
+        "attributes": [
+            _attr("displayName", req=True),
+            _attr("externalId"),
+            _attr(
+                "members",
+                "complex",
+                multi=True,
+                sub=[_attr("value", mut="immutable"), _attr("type", mut="immutable")],
+            ),
+        ],
+    }
+    schemas = [
+        {
+            "schemas": [S_SCHEMA],
+            **s,
+            "meta": {"resourceType": "Schema", "location": loc(f"/Schemas/{s['id']}")},
+        }
+        for s in (user, group)
+    ]
 
     def lst(items):
-        return {"schemas": [S_LIST], "totalResults": len(items), "startIndex": 1,
-                "itemsPerPage": len(items), "Resources": items}
+        return {
+            "schemas": [S_LIST],
+            "totalResults": len(items),
+            "startIndex": 1,
+            "itemsPerPage": len(items),
+            "Resources": items,
+        }
 
     return {"ServiceProviderConfig": spc, "ResourceTypes": lst(rts), "Schemas": lst(schemas)}
 
 
 # ---- tokens -----------------------------------------------------------------------------------
 
-def issue(store: Store, label: str, days: int = TTL_DAYS, *, by: str, via: str = "cli"
-          ) -> tuple[str, str]:
+
+def issue(
+    store: Store, label: str, days: int = TTL_DAYS, *, by: str, via: str = "cli"
+) -> tuple[str, str]:
     """(id, raw token) of a new SCIM token. Only the hash is kept; show the raw token once."""
     if not isinstance(label, str) or not LABEL_RE.match(label) or not 1 <= days <= MAX_DAYS:
         raise ValueError(f"a label is 1-40 letters, digits, . _ or -; days are 1-{MAX_DAYS}")
@@ -437,8 +545,10 @@ def verify(store: Store, raw: str) -> dict:
     if row["kill"] == "1":
         raise Denied("killed")
     last = row["last_used_at"]
-    if not last or (datetime.fromisoformat(t) - datetime.fromisoformat(last)).total_seconds() \
-            >= USED_EVERY:
+    if (
+        not last
+        or (datetime.fromisoformat(t) - datetime.fromisoformat(last)).total_seconds() >= USED_EVERY
+    ):
         try:
             store.scim_tokens_used(row["id"])
         except sqlite3.Error:
@@ -448,10 +558,18 @@ def verify(store: Store, raw: str) -> dict:
 
 # ---- the service ------------------------------------------------------------------------------
 
+
 def _operator(root: Path) -> Caller:
     """The caller `exports.personal` needs for a deprovision export: an admin named `scim`."""
-    view = View("scim", "admin", Path(root).resolve() / "users" / "scim", frozenset(),
-                frozenset(), frozenset(), 0)
+    view = View(
+        "scim",
+        "admin",
+        Path(root).resolve() / "users" / "scim",
+        frozenset(),
+        frozenset(),
+        frozenset(),
+        0,
+    )
     return Caller(Principal("scim", "scim", None, "scim"), view)
 
 
@@ -490,8 +608,14 @@ class Scim:
         if t - _fails.get(self.root, -AUTH_FAIL_EVERY) >= AUTH_FAIL_EVERY:
             _fails[self.root] = t
             try:
-                audit.record(self.root, "auth.fail", actor="-", via="scim", result="error",
-                             meta={"code": code})
+                audit.record(
+                    self.root,
+                    "auth.fail",
+                    actor="-",
+                    via="scim",
+                    result="error",
+                    meta={"code": code},
+                )
             except Exception as e:  # noqa: BLE001
                 log.error("audit record failed: %s", type(e).__name__)
 
@@ -511,11 +635,16 @@ class Scim:
         rows = [u for u in st.users_list() if u["status"] != "deleted"]
         if text:
             attr, val = parse_filter(text, USER_ATTRS)
-            rows = [u for u in rows if {
-                "username": u["email"] == val.lower(),
-                "externalid": u["external_id"] == val,
-                "displayname": u["name"].casefold() == val.casefold(),
-                "id": u["id"] == val}[attr]]
+            rows = [
+                u
+                for u in rows
+                if {
+                    "username": u["email"] == val.lower(),
+                    "externalid": u["external_id"] == val,
+                    "displayname": u["name"].casefold() == val.casefold(),
+                    "id": u["id"] == val,
+                }[attr]
+            ]
         base, (start, count) = str(request.base_url).rstrip("/"), _page(request)
         return _listing([user_doc(u, base) for u in rows], start, count)
 
@@ -537,8 +666,9 @@ class Scim:
             if old["disabled_by"] != "scim":
                 if active:
                     self._rec("scim.user.reactivate", token, result="refused", user=old["id"])
-                    raise ScimError(409, None,
-                                    "user was disabled by an admin; re-enable in Keepfold")
+                    raise ScimError(
+                        409, None, "user was disabled by an admin; re-enable in Keepfold"
+                    )
                 raise ScimError(409, "uniqueness", "A user with that userName exists.")
             fields = {**({"external_id": ext} if ext else {}), **({"name": name} if name else {})}
             if fields:
@@ -548,14 +678,21 @@ class Scim:
                 self._rec("scim.user.reactivate", token, user=old["id"])
             uid = old["id"]
         else:
-            uid = self._store(lambda: st.users_add(
-                email, name, "member", "invited" if active else "disabled",
-                disabled_by=None if active else "scim"))
+            uid = self._store(
+                lambda: st.users_add(
+                    email,
+                    name,
+                    "member",
+                    "invited" if active else "disabled",
+                    disabled_by=None if active else "scim",
+                )
+            )
             if ext:
                 st.users_update(uid, external_id=ext)
             self._rec("scim.user.create", token, user=uid)
-        return _respond(user_doc(st.users_get(uid), base), 201,
-                        location=f"{base}{BASE}/Users/{uid}")
+        return _respond(
+            user_doc(st.users_get(uid), base), 201, location=f"{base}{BASE}/Users/{uid}"
+        )
 
     def user_put(self, request, token, params, body):
         doc = _json(body)
@@ -609,17 +746,23 @@ class Scim:
         return Response(status_code=204)
 
     def _guard_admin(self, u: dict) -> None:
-        if u["role"] == "admin" and u["status"] == "active" and not any(
+        if (
+            u["role"] == "admin"
+            and u["status"] == "active"
+            and not any(
                 x["role"] == "admin" and x["status"] == "active" and x["id"] != u["id"]
-                for x in self.store.users_list()):
+                for x in self.store.users_list()
+            )
+        ):
             raise ScimError(403, None, "The last active admin cannot be deprovisioned here.")
 
     def _activate(self, uid: str) -> None:
         try:
             self.store.users_set(uid, status="active")
         except Denied:
-            raise ScimError(403, None, "No seat is free; the license's seats are all taken.") \
-                from None
+            raise ScimError(
+                403, None, "No seat is free; the license's seats are all taken."
+            ) from None
 
     def _deprovision(self, u: dict, token: dict) -> None:
         """Disable, revoke every token, zip the personal space. Never removes it."""
@@ -656,17 +799,24 @@ class Scim:
         rows = [g for g in self.store.groups_list() if g["source"] == "scim"]
         if text := request.query_params.get("filter"):
             attr, val = parse_filter(text, GROUP_ATTRS)
-            rows = [g for g in rows if {
-                "displayname": g["name"].casefold() == val.casefold(),
-                "externalid": (g["external_id"] or g["id"]) == val, "id": g["id"] == val}[attr]]
+            rows = [
+                g
+                for g in rows
+                if {
+                    "displayname": g["name"].casefold() == val.casefold(),
+                    "externalid": (g["external_id"] or g["id"]) == val,
+                    "id": g["id"] == val,
+                }[attr]
+            ]
         base, (start, count) = str(request.base_url).rstrip("/"), _page(request)
         skip = "members" in request.query_params.get("excludedAttributes", "").lower().split(",")
         return _listing([group_doc(g, base, not skip) for g in rows], start, count)
 
     def group_get(self, request, token, params, body):
         skip = "members" in request.query_params.get("excludedAttributes", "").lower().split(",")
-        return _respond(group_doc(self._group(params["id"]), str(request.base_url).rstrip("/"),
-                                  not skip))
+        return _respond(
+            group_doc(self._group(params["id"]), str(request.base_url).rstrip("/"), not skip)
+        )
 
     def _check_ids(self, ids) -> None:
         for i in ids:
@@ -683,24 +833,29 @@ class Scim:
         try:
             gid = st.groups_add(name, token["id"], "scim", ext)
         except ValueError:
-            raise ScimError(409, "uniqueness", "A group with that displayName or externalId "
-                            "exists.") from None
+            raise ScimError(
+                409, "uniqueness", "A group with that displayName or externalId exists."
+            ) from None
         if ext is None:
             st.groups_map(gid, "scim", gid)  # externalId is the group's own id when none is sent
         for i in dict.fromkeys(ids):
             st.groups_member(gid, i, token["id"], True)
         self._rec("scim.group.create", token, group=gid, members=len(set(ids)))
         base = str(request.base_url).rstrip("/")
-        return _respond(group_doc(self._group(gid), base), 201,
-                        location=f"{base}{BASE}/Groups/{gid}")
+        return _respond(
+            group_doc(self._group(gid), base), 201, location=f"{base}{BASE}/Groups/{gid}"
+        )
 
     def group_put(self, request, token, params, body):
         doc, g = _json(body), self._group(params["id"])
         if "id" in doc and doc["id"] != g["id"]:
             raise ScimError(400, "mutability", "id cannot change.")
         name = _text(doc.get("displayName"), "displayName", n=GROUP_NAME)
-        ext = (_text(doc.get("externalId"), "externalId", empty=True) or g["id"]
-               if "externalId" in doc else None)
+        ext = (
+            _text(doc.get("externalId"), "externalId", empty=True) or g["id"]
+            if "externalId" in doc
+            else None
+        )
         want = set(_members(doc.get("members") or [], "replace"))
         return self._group_apply(request, token, g, name, ext, want)
 
@@ -728,17 +883,24 @@ class Scim:
                     ids = _members(v, op)
                     seen += len(ids)
                     if seen > MAX_MEMBERS:
-                        raise ScimError(400, "tooMany",
-                                        f"At most {MAX_MEMBERS} members in one request.")
-                    have = (have - set(ids)) if op == "remove" else (
-                        set(ids) if op == "replace" else have | set(ids))
+                        raise ScimError(
+                            400, "tooMany", f"At most {MAX_MEMBERS} members in one request."
+                        )
+                    have = (
+                        (have - set(ids))
+                        if op == "remove"
+                        else (set(ids) if op == "replace" else have | set(ids))
+                    )
                 elif k == "displayname":
                     if op == "remove":
                         raise ScimError(400, "mutability", "displayName is required.")
                     name = _text(v, "displayName", n=GROUP_NAME)
                 else:
-                    ext = g["id"] if op == "remove" else (
-                        _text(v, "externalId", empty=True) or g["id"])
+                    ext = (
+                        g["id"]
+                        if op == "remove"
+                        else (_text(v, "externalId", empty=True) or g["id"])
+                    )
         return self._group_apply(request, token, g, name, ext, have)
 
     def _group_apply(self, request, token, g, name, ext, want: set[str]) -> Response:
@@ -747,30 +909,44 @@ class Scim:
         st = self.store
         have = set(g["member_ids"])
         self._check_ids(want - have)
-        changed = {"name": name is not None and name != g["name"],
-                   "ext": ext is not None and ext != (g["external_id"] or g["id"])}
+        changed = {
+            "name": name is not None and name != g["name"],
+            "ext": ext is not None and ext != (g["external_id"] or g["id"]),
+        }
         try:
             if changed["name"]:
                 st.groups_rename(g["id"], name)
             if changed["ext"]:
                 st.groups_map(g["id"], "scim", ext)
         except ValueError:
-            raise ScimError(409, "uniqueness", "A group with that displayName or externalId "
-                            "exists.") from None
+            raise ScimError(
+                409, "uniqueness", "A group with that displayName or externalId exists."
+            ) from None
         for i in sorted(want - have):
             st.groups_member(g["id"], i, token["id"], True)
         for i in sorted(have - want):
             st.groups_member(g["id"], i, token["id"], False)
         if any(changed.values()) or want != have:
-            self._rec("scim.group.update", token, group=g["id"], added=len(want - have),
-                      removed=len(have - want), renamed=changed["name"])
+            self._rec(
+                "scim.group.update",
+                token,
+                group=g["id"],
+                added=len(want - have),
+                removed=len(have - want),
+                renamed=changed["name"],
+            )
         return _respond(group_doc(self._group(g["id"]), str(request.base_url).rstrip("/")))
 
     def group_delete(self, request, token, params, body):
         g = self._group(params["id"])
         gone = self.store.groups_delete(g["id"])
-        self._rec("scim.group.delete", token, group=g["id"], grants=gone[0] if gone else 0,
-                  members=gone[1] if gone else 0)
+        self._rec(
+            "scim.group.delete",
+            token,
+            group=g["id"],
+            grants=gone[0] if gone else 0,
+            members=gone[1] if gone else 0,
+        )
         return Response(status_code=204)
 
     # -- the rest ----------------------------------------------------------------------------
@@ -778,6 +954,7 @@ class Scim:
     def static(self, name: str):
         def get(request, token, params, body):
             return _respond(static_docs(str(request.base_url).rstrip("/"))[name])
+
         return get
 
     def bulk(self, request, token, params, body):
@@ -793,6 +970,7 @@ class Scim:
                 return got
             body = await request.body() if request.method in ("POST", "PUT", "PATCH") else b""
             return await run_in_threadpool(self._work, work, request, got, body)
+
         return handler
 
     @staticmethod
@@ -813,13 +991,20 @@ def routes(root, store: Store) -> list:
         ("/ServiceProviderConfig", g, s.static("ServiceProviderConfig")),
         ("/ResourceTypes", g, s.static("ResourceTypes")),
         ("/Schemas", g, s.static("Schemas")),
-        ("/Users", g, s.users_list), ("/Users", po, s.user_create),
-        ("/Users/{id}", g, s.user_get), ("/Users/{id}", ["PUT"], s.user_put),
-        ("/Users/{id}", ["PATCH"], s.user_patch), ("/Users/{id}", ["DELETE"], s.user_delete),
-        ("/Groups", g, s.groups_list), ("/Groups", po, s.group_create),
-        ("/Groups/{id}", g, s.group_get), ("/Groups/{id}", ["PUT"], s.group_put),
-        ("/Groups/{id}", ["PATCH"], s.group_patch), ("/Groups/{id}", ["DELETE"], s.group_delete),
-        ("/Bulk", po, s.bulk)]
+        ("/Users", g, s.users_list),
+        ("/Users", po, s.user_create),
+        ("/Users/{id}", g, s.user_get),
+        ("/Users/{id}", ["PUT"], s.user_put),
+        ("/Users/{id}", ["PATCH"], s.user_patch),
+        ("/Users/{id}", ["DELETE"], s.user_delete),
+        ("/Groups", g, s.groups_list),
+        ("/Groups", po, s.group_create),
+        ("/Groups/{id}", g, s.group_get),
+        ("/Groups/{id}", ["PUT"], s.group_put),
+        ("/Groups/{id}", ["PATCH"], s.group_patch),
+        ("/Groups/{id}", ["DELETE"], s.group_delete),
+        ("/Bulk", po, s.bulk),
+    ]
     return [Route(BASE + path, s.endpoint(work), methods=m) for path, m, work in table]
 
 
@@ -829,9 +1014,13 @@ def team_parts(root, cfg) -> tuple[list, list]:
 
 # ---- the CLI (`keepfold business scim token new|list|revoke`) ---------------------------------
 
+
 def cli_scim(args: list[str]) -> int:
-    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business scim",
-                                 description="SCIM provisioning for your sign-in provider.")
+    ap = argparse.ArgumentParser(
+        parents=[ROOT],
+        prog="keepfold business scim",
+        description="SCIM provisioning for your sign-in provider.",
+    )
     top = ap.add_subparsers(dest="what", required=True)
     tp = top.add_parser("token", help="SCIM tokens: valid on /scim/v2 only.", parents=[ROOT])
     sub = tp.add_subparsers(dest="cmd", required=True)
@@ -857,10 +1046,11 @@ def cli_scim(args: list[str]) -> int:
     if a.cmd == "list":
         t = now()
         for r in store.scim_tokens_list():
-            state = ("revoked" if r["revoked_at"] else "expired" if r["expires_at"] <= t
-                     else "live")
-            print(f"{r['id']}  {r['label']:<16} {state:<8} expires {r['expires_at'][:10]}  "
-                  f"last used {(r['last_used_at'] or '-')[:16]}")
+            state = "revoked" if r["revoked_at"] else "expired" if r["expires_at"] <= t else "live"
+            print(
+                f"{r['id']}  {r['label']:<16} {state:<8} expires {r['expires_at'][:10]}  "
+                f"last used {(r['last_used_at'] or '-')[:16]}"
+            )
         return 0
     if not revoke(store, a.token_id, by="cli"):
         print(f"No live SCIM token {a.token_id!r}.")

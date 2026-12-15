@@ -42,19 +42,32 @@ log = logging.getLogger(__name__)
 # SPEC §0 U4: reads never need or open a session; the first write with none opens "ambient".
 # Permission names: resurface, lint, split, void and quiz_result are actions of find, reflect,
 # log and grade (mcp_server._action) that keep the rights of the tools they replaced.
-READS = frozenset({"find", "read", "context", "lint", "reflect", "chats",
-                   "resurface", "recall", "as_me", "prime"})  # as_me (PHASE4 V3) logs access
+READS = frozenset(
+    {"find", "read", "context", "lint", "reflect", "chats", "resurface", "recall", "as_me", "prime"}
+)  # as_me (PHASE4 V3) logs access
 WRITES = frozenset({"ask", "grade", "quiz_result", "log", "patch", "add", "void", "split"})
 _ALL = READS | WRITES | {"start", "end"}
 _READ_ONLY = READS | {"start", "end"}
 # docs/tools.md "Mode permissions". Review's ban on adding concepts/areas/domains depends on the
 # add kind, so the MCP layer checks that; here review allows `add`.
 ALLOWED = {
-    "home": _ALL, "learn": _ALL, "short": _ALL, "review": _ALL,
+    "home": _ALL,
+    "learn": _ALL,
+    "short": _ALL,
+    "review": _ALL,
     "log": _READ_ONLY | {"log", "patch", "add", "split"},
-    "about": _READ_ONLY, "week": _READ_ONLY, "ambient": _ALL,
-    "capture": _ALL, "reflect": _ALL, "project": _ALL, "save": _ALL, "history": _ALL,
-    "sweep": _ALL, "mock": _ALL, "tidy": _ALL, "harvest": _ALL,
+    "about": _READ_ONLY,
+    "week": _READ_ONLY,
+    "ambient": _ALL,
+    "capture": _ALL,
+    "reflect": _ALL,
+    "project": _ALL,
+    "save": _ALL,
+    "history": _ALL,
+    "sweep": _ALL,
+    "mock": _ALL,
+    "tidy": _ALL,
+    "harvest": _ALL,
 }
 IDLE_CLOSE = timedelta(hours=2)
 LIVE_CLOSE = timedelta(hours=24)  # B2: a sweep closes a live server's session only this idle
@@ -80,7 +93,7 @@ class Session:
     counts: dict[str, int] = field(default_factory=lambda: dict.fromkeys(COUNT_KINDS, 0))
     ledger: int = 0  # how many of counts["logged"] were LEDGER_LOG_KINDS
     touched: set[str] = field(default_factory=set)
-    over_events: bool = False   # write budget flags: set when exceeded, never block
+    over_events: bool = False  # write budget flags: set when exceeded, never block
     over_patches: bool = False
     changes: list[dict] = field(default_factory=list)  # {tool, id, kind, op, target} per write
     before: dict = field(default_factory=dict, repr=False)  # levels snapshot at start
@@ -140,8 +153,12 @@ class SessionManager:
         """True while the session that served a harvest bundle is current and not idle-closed
         (the guards run before `require` would close an idle one)."""
         s = self.current
-        return (bool(self.served) and s is not None and s.id == self.served_sid
-                and self._now() - s.last_activity <= IDLE_CLOSE)
+        return (
+            bool(self.served)
+            and s is not None
+            and s.id == self.served_sid
+            and self._now() - s.last_activity <= IDLE_CLOSE
+        )
 
     def _now(self) -> datetime:
         return _utc(self.clock())
@@ -170,8 +187,9 @@ class SessionManager:
         if t > self._taint_since and self._now() - t < IDLE_CLOSE:
             self.expose(t)
 
-    def start(self, mode: str = "learn", topic: str | None = None,
-              model: str | None = None) -> Session:
+    def start(
+        self, mode: str = "learn", topic: str | None = None, model: str | None = None
+    ) -> Session:
         if mode not in MODES:
             raise VaultError("invalid_argument", f"mode must be one of {', '.join(sorted(MODES))}.")
         if self.current is not None:
@@ -180,15 +198,33 @@ class SessionManager:
         now = self._now()
         before, _ = planner.current_states(self.vault, local_day(now))
         recent = self._exposed_at is not None and now - self._exposed_at < IDLE_CLOSE
-        self.current = Session(id=f"s_{ULID.from_datetime(now)}", mode=mode, topic=topic,
-                               model=model, started=now, last_activity=now, before=before,
-                               mark=self.vault.writes, exposed=mode == "capture" or recent)
+        self.current = Session(
+            id=f"s_{ULID.from_datetime(now)}",
+            mode=mode,
+            topic=topic,
+            model=model,
+            started=now,
+            last_activity=now,
+            before=before,
+            mark=self.vault.writes,
+            exposed=mode == "capture" or recent,
+        )
         # an event so a sweep can find (and close and commit) a session that wrote no others;
         # the pid lets a sweep close it as soon as this server process has gone; `client` (the
         # MCP handshake's name, never tool input) names the AI app for the app's Tonight tab
-        self.log.append(session=self.current.id, kind="open", source="tutor", mode=mode,
-                        fields={"payload": {"pid": os.getpid(), **(
-                            {"client": self.client[:100]} if self.client else {})}}, now=now)
+        self.log.append(
+            session=self.current.id,
+            kind="open",
+            source="tutor",
+            mode=mode,
+            fields={
+                "payload": {
+                    "pid": os.getpid(),
+                    **({"client": self.client[:100]} if self.client else {}),
+                }
+            },
+            now=now,
+        )
         return self.current
 
     def require(self, tool: str, label: str | None = None) -> Session | None:
@@ -199,12 +235,16 @@ class SessionManager:
         now = self._now()
         if s is not None and now - s.last_activity > IDLE_CLOSE:
             # B15: it ended at its last activity (+1 s: the close sorts after its last event)
-            self.close(summary="auto-closed after 2 h idle",
-                       ended=s.last_activity + timedelta(seconds=1))
+            self.close(
+                summary="auto-closed after 2 h idle", ended=s.last_activity + timedelta(seconds=1)
+            )
             s = None
         self._check_taint()
-        if s is not None and tool in WRITES and any(
-                e.get("kind") == "close" for e in self.log.iter_events(session=s.id)):
+        if (
+            s is not None
+            and tool in WRITES
+            and any(e.get("kind") == "close" for e in self.log.iter_events(session=s.id))
+        ):
             # B2: another process closed it (a sweep, `keepfold session close`); a write there
             # would miss its commit and `keepfold undo`, so it goes to a fresh session
             self._closed()
@@ -219,16 +259,26 @@ class SessionManager:
             raise _no_session()
         idle = now - s.last_activity
         if idle > RESUME_AFTER:
-            self.log.append(session=s.id, kind="resume", source="tutor", mode=s.mode,
-                            fields={}, now=now)
+            self.log.append(
+                session=s.id, kind="resume", source="tutor", mode=s.mode, fields={}, now=now
+            )
         if tool not in ALLOWED[s.mode]:
-            raise VaultError("read_only_mode", f"{label or 'keepfold_' + tool} is not available "
-                             f"in {s.mode} mode; call keepfold_end first, then retry.")
+            raise VaultError(
+                "read_only_mode",
+                f"{label or 'keepfold_' + tool} is not available "
+                f"in {s.mode} mode; call keepfold_end first, then retry.",
+            )
         s.last_activity = now
         return s
 
-    def note(self, kind: str, concept: str | None = None, change: dict | None = None, *,
-             log_kind: str | None = None) -> str:
+    def note(
+        self,
+        kind: str,
+        concept: str | None = None,
+        change: dict | None = None,
+        *,
+        log_kind: str | None = None,
+    ) -> str:
         """Count a write; `change` is its record for the end card; `log_kind` is a logged
         write's keepfold_log kind. Returns a soft hint the call that first pushes patches/adds
         over budget appends to its `next`, else ""."""
@@ -256,19 +306,29 @@ class SessionManager:
         crossed = not s.over_patches and writes > PATCH_BUDGET
         s.over_patches = s.over_patches or crossed
         wrap = "; consider wrapping up with keepfold_end."
-        return ((f" This session has made {writes} changes{wrap}" if crossed else "")
-                + (f" This session has recorded {events} events{wrap}" if crossed_ev else ""))
+        return (f" This session has made {writes} changes{wrap}" if crossed else "") + (
+            f" This session has recorded {events} events{wrap}" if crossed_ev else ""
+        )
 
     def _persist(self, s: Session, kind: str, concept: str | None, change: dict | None) -> None:
         """A `change` event so a sweep-close rebuilds the counts and Changed list (levels and
         the planner ignore it). It must never fail the write it records. `exposed` (v6 T3) is
         stamped from the session, never from tool input."""
-        payload = {"note": kind, **({"concept": concept} if concept else {}),
-                   **({"change": change} if change else {}),
-                   **({"exposed": True} if s.exposed else {})}
+        payload = {
+            "note": kind,
+            **({"concept": concept} if concept else {}),
+            **({"change": change} if change else {}),
+            **({"exposed": True} if s.exposed else {}),
+        }
         try:
-            self.log.append(session=s.id, kind="change", source="tutor", mode=s.mode,
-                            fields={"payload": payload}, now=self._now())
+            self.log.append(
+                session=s.id,
+                kind="change",
+                source="tutor",
+                mode=s.mode,
+                fields={"payload": payload},
+                now=self._now(),
+            )
         except VaultError as e:
             log.warning("change event not recorded: %s", e)
 
@@ -277,11 +337,23 @@ class SessionManager:
         s = self.current
         if s is None:
             raise _no_session()
-        return _end(self.vault, self.log, sid=s.id, mode=s.mode, started=s.started,
-                    ended=ended or self._now(), now=self._now(), counts=s.counts,
-                    touched=s.touched, before=s.before,
-                    summary=summary, changes=s.changes, mark=s.mark, ledger=s.ledger,
-                    on_closed=self._closed)
+        return _end(
+            self.vault,
+            self.log,
+            sid=s.id,
+            mode=s.mode,
+            started=s.started,
+            ended=ended or self._now(),
+            now=self._now(),
+            counts=s.counts,
+            touched=s.touched,
+            before=s.before,
+            summary=summary,
+            changes=s.changes,
+            mark=s.mark,
+            ledger=s.ledger,
+            on_closed=self._closed,
+        )
 
     def _closed(self) -> None:
         self.current = None
@@ -289,6 +361,7 @@ class SessionManager:
 
 
 # ---- end pipeline -------------------------------------------------------------------
+
 
 def _state_word(state: str | None) -> str:
     state = state or "not_started"
@@ -299,18 +372,26 @@ def _minutes(started: datetime, ended: datetime) -> int:
     return max(0, round((ended - started).total_seconds() / 60))
 
 
-def _session_md(sid, mode, started, ended, counts, rows, unchecked, summary,
-                changes=(), left_out: int = 0) -> str:
+def _session_md(
+    sid, mode, started, ended, counts, rows, unchecked, summary, changes=(), left_out: int = 0
+) -> str:
     """`left_out`: how many private or hidden topics `_end` kept off the page."""
     mins = _minutes(started, ended)
-    lines = [f"# Session {sid}", "",
-             f"- Mode: {mode}",
-             f"- Started: {started.astimezone():%Y-%m-%d %H:%M}",
-             f"- Duration: {mins} min",
-             "- Counts: " + ", ".join(f"{k} {counts.get(k, 0)}" for k in COUNT_KINDS),
-             "", "## Concepts"]
-    lines += [f"- {render.esc(r['title'])} ({r['id']}): {_state_word(r['before'])} → "
-              f"{_state_word(r['after'])}" for r in rows] or ([] if left_out else ["- none"])
+    lines = [
+        f"# Session {sid}",
+        "",
+        f"- Mode: {mode}",
+        f"- Started: {started.astimezone():%Y-%m-%d %H:%M}",
+        f"- Duration: {mins} min",
+        "- Counts: " + ", ".join(f"{k} {counts.get(k, 0)}" for k in COUNT_KINDS),
+        "",
+        "## Concepts",
+    ]
+    lines += [
+        f"- {render.esc(r['title'])} ({r['id']}): {_state_word(r['before'])} → "
+        f"{_state_word(r['after'])}"
+        for r in rows
+    ] or ([] if left_out else ["- none"])
     if left_out:
         lines.append(f"- {left_out} private topic{'s' if left_out > 1 else ''} not listed.")
     lines += ["", "## Taught, not yet checked"]
@@ -327,6 +408,7 @@ def git_choice(config: dict | None = None) -> tuple[bool, bool]:
     is committed too, and only counts while enabled. Anything but a real true/false is its
     default."""
     from keepfold import taint
+
     g = (taint.config() if config is None else config).get("git")
     g = g if isinstance(g, dict) else {}
     on = g.get("enabled") is not False
@@ -342,10 +424,15 @@ def _registry_path() -> str:
     if sys.platform != "win32":
         return ""
     import winreg
+
     out = []
-    for hive, key in ((winreg.HKEY_CURRENT_USER, "Environment"),
-                      (winreg.HKEY_LOCAL_MACHINE,
-                       r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment")):
+    for hive, key in (
+        (winreg.HKEY_CURRENT_USER, "Environment"),
+        (
+            winreg.HKEY_LOCAL_MACHINE,
+            r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment",
+        ),
+    ):
         try:
             with winreg.OpenKey(hive, key) as k:
                 out.append(os.path.expandvars(str(winreg.QueryValueEx(k, "Path")[0])))
@@ -361,8 +448,13 @@ def extra_path() -> str:
         return _registry_path()
     home = Path.home()
     if sys.platform == "darwin":
-        dirs = ["/opt/homebrew/bin", "/usr/local/bin", str(home / ".local/bin"),
-                str(home / ".npm-global/bin"), "/Library/Developer/CommandLineTools/usr/bin"]
+        dirs = [
+            "/opt/homebrew/bin",
+            "/usr/local/bin",
+            str(home / ".local/bin"),
+            str(home / ".npm-global/bin"),
+            "/Library/Developer/CommandLineTools/usr/bin",
+        ]
     else:
         dirs = [str(home / ".local/bin")]
     return os.pathsep.join(dirs)
@@ -376,6 +468,7 @@ def _clt_ok() -> bool:  # tests replace this: never the real xcode-select
     global _clt_found
     if not _clt_found:
         from keepfold.app import targets
+
         _clt_found = targets._run(["xcode-select", "-p"], timeout=5)[0]
     return _clt_found
 
@@ -392,9 +485,14 @@ def git_exe() -> str | None:
         return found or shutil.which("git", path=extra_path())
     if found := shutil.which("git"):
         return found
-    dirs = [str(Path(base, *sub, "Git", "cmd")) for base, sub in (
-        (os.environ.get("ProgramFiles"), ()), (os.environ.get("LOCALAPPDATA"), ("Programs",)))
-        if base]
+    dirs = [
+        str(Path(base, *sub, "Git", "cmd"))
+        for base, sub in (
+            (os.environ.get("ProgramFiles"), ()),
+            (os.environ.get("LOCALAPPDATA"), ("Programs",)),
+        )
+        if base
+    ]
     dirs += extra_path().split(os.pathsep)
     return shutil.which("git", path=os.pathsep.join(d for d in dirs if d.strip()))
 
@@ -403,8 +501,12 @@ def no_hooks() -> list[str]:
     """git options that run no hook and no fsmonitor a vault or a scanned repo plants (D6 fix
     4): hooks are looked for in a folder Keepfold never makes, in ~/.keepfold, which only the
     owner can write (an empty core.hooksPath would mean the drive's root folder)."""
-    return ["-c", f"core.hooksPath={Path.home() / '.keepfold' / 'no-hooks'}",
-            "-c", "core.fsmonitor=false"]
+    return [
+        "-c",
+        f"core.hooksPath={Path.home() / '.keepfold' / 'no-hooks'}",
+        "-c",
+        "core.fsmonitor=false",
+    ]
 
 
 def _run_git(cmd: list[str], input: str | None = None) -> subprocess.CompletedProcess:
@@ -412,8 +514,14 @@ def _run_git(cmd: list[str], input: str | None = None) -> subprocess.CompletedPr
     failed run (returncode 1), with a warning. `cmd[0]` "git" becomes the git `git_exe` finds."""
     cmd = [git_exe() or cmd[0], *no_hooks(), *cmd[1:]]
     try:
-        return subprocess.run(cmd, input=input, capture_output=True, encoding="utf-8",
-                              timeout=GIT_TIMEOUT_S, creationflags=NO_WINDOW)
+        return subprocess.run(
+            cmd,
+            input=input,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=GIT_TIMEOUT_S,
+            creationflags=NO_WINDOW,
+        )
     except subprocess.TimeoutExpired:
         log.warning("vault git timed out after %d s: %s", GIT_TIMEOUT_S, " ".join(cmd[1:]))
         return subprocess.CompletedProcess(cmd, 1, "", f"git timed out after {GIT_TIMEOUT_S} s")
@@ -460,8 +568,11 @@ def _status_paths(out: str) -> list[str]:
 
 
 def _rel(vault: Vault, paths) -> set[str]:
-    return {Path(p).relative_to(vault.root).as_posix() for p in paths
-            if Path(p).is_relative_to(vault.root)}
+    return {
+        Path(p).relative_to(vault.root).as_posix()
+        for p in paths
+        if Path(p).is_relative_to(vault.root)
+    }
 
 
 def _commit_paths(top: str, paths: list[str], message: str) -> bool:
@@ -501,8 +612,7 @@ def _unchanged(top: str, paths: list[str], stats: dict[str, tuple | None]) -> li
         if _stat(top, rel) == stats[rel]:
             keep.append(rel)
         else:
-            log.debug("vault commit left %s for a later commit: it changed after the snapshot",
-                      rel)
+            log.debug("vault commit left %s for a later commit: it changed after the snapshot", rel)
     return keep
 
 
@@ -517,21 +627,35 @@ def _withhold_secrets(top: str, paths: list[str], withheld: list[str]) -> list[s
     for rel in paths:
         p = Path(top) / rel
         try:
-            hit = p.is_file() and p.stat().st_size <= SCAN_MAX_BYTES and secret_pattern(
-                p.read_bytes().decode("utf-8", errors="ignore"))
+            hit = (
+                p.is_file()
+                and p.stat().st_size <= SCAN_MAX_BYTES
+                and secret_pattern(p.read_bytes().decode("utf-8", errors="ignore"))
+            )
         except OSError:
             hit = None
         if hit:
             withheld.append(f"{rel}: {hit}")
-            log.warning("vault commit left %s uncommitted: it matches secret pattern %s; "
-                        "remove the key and close again", rel, hit)
+            log.warning(
+                "vault commit left %s uncommitted: it matches secret pattern %s; "
+                "remove the key and close again",
+                rel,
+                hit,
+            )
         else:
             keep.append(rel)
     return keep
 
 
-def _commit(vault: Vault, message: str, mine=None, *, before: str | None = None,
-            exclude=(), withheld: list[str] | None = None) -> str | None:
+def _commit(
+    vault: Vault,
+    message: str,
+    mine=None,
+    *,
+    before: str | None = None,
+    exclude=(),
+    withheld: list[str] | None = None,
+) -> str | None:
     """Commit in the vault repo. With `mine` (vault file paths), only those of them that
     changed go in, and every other change, less `exclude`, first gets its own commit `before`
     (with no `before` it stays uncommitted); with no `mine`, every change goes in. A changed
@@ -555,9 +679,12 @@ def _commit(vault: Vault, message: str, mine=None, *, before: str | None = None,
         # line) is never committed; `untrack_private` takes it out of the index. With
         # `git.private_browsing` on, the owner chose to commit it like any other page.
         # C5: nor is a page in the chat archive, even with its .gitignore line missing
-        changed = [c for c in _status_paths(status.stdout)
-                   if (keep_private or not c.startswith(pre + PRIVATE_IGNORE))
-                   and not c.startswith(pre + CHAT_ARCHIVE + "/")]
+        changed = [
+            c
+            for c in _status_paths(status.stdout)
+            if (keep_private or not c.startswith(pre + PRIVATE_IGNORE))
+            and not c.startswith(pre + CHAT_ARCHIVE + "/")
+        ]
         if status.returncode or not changed:
             return None
         if busy := git_busy(vault.root):
@@ -588,8 +715,7 @@ def _commit(vault: Vault, message: str, mine=None, *, before: str | None = None,
         return None
     # HEAD may already be another process's later commit: the newest with our message
     shas = _gitz(top, "log", "-z", "-n", "20", "--format=%H %B").stdout.split("\0")
-    return next((h for h, _, b in (s.partition(" ") for s in shas) if b.strip() == message),
-                None)
+    return next((h for h, _, b in (s.partition(" ") for s in shas) if b.strip() == message), None)
 
 
 _DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -601,8 +727,13 @@ def _owned(vault: Vault, events) -> dict[str, set[Path]]:
     out: dict[str, set[Path]] = {}
     for e in events:
         sid, day = e.get("session"), e.get("day")
-        if not (isinstance(sid, str) and sid.startswith("s_") and SESSION_RE.fullmatch(sid)
-                and isinstance(day, str) and _DAY_RE.fullmatch(day)):
+        if not (
+            isinstance(sid, str)
+            and sid.startswith("s_")
+            and SESSION_RE.fullmatch(sid)
+            and isinstance(day, str)
+            and _DAY_RE.fullmatch(day)
+        ):
             continue
         paths = out.setdefault(sid, set())
         paths.add(vault.root / "events" / day[:4] / day[5:7] / f"{sid}.jsonl")
@@ -611,7 +742,7 @@ def _owned(vault: Vault, events) -> dict[str, set[Path]]:
         if isinstance(ch, dict):
             try:
                 paths.add(vault.path_for(ch.get("kind"), ch.get("id")))
-            except (VaultError, TypeError):
+            except VaultError, TypeError:
                 pass
     return out
 
@@ -629,8 +760,9 @@ def exposed_pages(events) -> set[str]:
     return {i for i, exposed in latest.items() if exposed}
 
 
-def _commit_session(vault: Vault, evlog: EventLog, sid: str, mode: str, mark: int,
-                    withheld: list[str] | None = None) -> str | None:
+def _commit_session(
+    vault: Vault, evlog: EventLog, sid: str, mode: str, mark: int, withheld: list[str] | None = None
+) -> str | None:
     """Commit what this session wrote: the files this process wrote since `mark` plus what its
     events show. Other changes (hand edits, CLI writes, other processes) go in a commit of
     their own first, so `keepfold undo <sid>` never touches them; files other still-open
@@ -641,10 +773,14 @@ def _commit_session(vault: Vault, evlog: EventLog, sid: str, mode: str, mark: in
         owned.setdefault(s, set()).update(vault.root / p for p in ps)
     closed = {e.get("session") for e in events if e.get("kind") == "close"}
     others = set().union(*(ps for s, ps in owned.items() if s != sid and s not in closed))
-    commit = _commit(vault, f"keepfold: session {sid} {mode}",
-                     owned.get(sid, set()) | vault.wrote_since(mark),
-                     before=f"keepfold: other changes before session {sid}", exclude=others,
-                     withheld=withheld)
+    commit = _commit(
+        vault,
+        f"keepfold: session {sid} {mode}",
+        owned.get(sid, set()) | vault.wrote_since(mark),
+        before=f"keepfold: other changes before session {sid}",
+        exclude=others,
+        withheld=withheld,
+    )
     try:  # closed sessions leave the lease file; a failure here never fails the close
         with vault.lock():
             if (held := leases(vault)).keys() & (closed | {sid}):
@@ -662,10 +798,13 @@ def leases(vault: Vault) -> dict[str, list[str]]:
     process last leased them ({} when there is no readable file)."""
     try:
         data = json.loads((vault.root / LEASES).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return {}
-    return {s: [p for p in ps if isinstance(p, str)] for s, ps in data.items()
-            if isinstance(ps, list)} if isinstance(data, dict) else {}
+    return (
+        {s: [p for p in ps if isinstance(p, str)] for s, ps in data.items() if isinstance(ps, list)}
+        if isinstance(data, dict)
+        else {}
+    )
 
 
 def _write_leases(vault: Vault, data: dict[str, list[str]]) -> None:
@@ -678,18 +817,35 @@ def lease(vault: Vault, sid: str, paths) -> None:
     another process's close swept those into its `other changes` commit and `undo sid` missed
     them; a sweep close of `sid` commits them as its own."""
     root = vault.root
-    rels = sorted(p.relative_to(root).as_posix() for p in map(Path, paths)
-                  if p.is_relative_to(root) and not p.is_relative_to(root / ".keepfold"))
+    rels = sorted(
+        p.relative_to(root).as_posix()
+        for p in map(Path, paths)
+        if p.is_relative_to(root) and not p.is_relative_to(root / ".keepfold")
+    )
     with vault.lock():
         data = leases(vault)
         if data.get(sid, []) != rels:
             _write_leases(vault, {**data, sid: rels})
 
 
-def _end(vault: Vault, evlog: EventLog, *, sid: str, mode: str, started: datetime,
-         ended: datetime, counts: dict, touched: set[str], before: dict, summary: str,
-         changes=(), on_closed=None, mark: int = 0, ledger: int = 0,
-         now: datetime | None = None) -> dict:
+def _end(
+    vault: Vault,
+    evlog: EventLog,
+    *,
+    sid: str,
+    mode: str,
+    started: datetime,
+    ended: datetime,
+    counts: dict,
+    touched: set[str],
+    before: dict,
+    summary: str,
+    changes=(),
+    on_closed=None,
+    mark: int = 0,
+    ledger: int = 0,
+    now: datetime | None = None,
+) -> dict:
     """`mark`: vault.writes when the session started in this process; files written since
     then belong to it. `ledger`: how many of counts["logged"] were LEDGER_LOG_KINDS; a session
     with nothing else is quiet. `ended` dates the close event, duration and journal line;
@@ -700,11 +856,19 @@ def _end(vault: Vault, evlog: EventLog, *, sid: str, mode: str, started: datetim
         if any(e.get("kind") == "close" for e in evlog.iter_events(session=sid)):
             if on_closed:
                 on_closed()
-            return {"session": sid, "mode": mode, "counts": dict(counts), "moved": [],
-                    "unchecked": [], "today": [], "minutes": _minutes(started, ended),
-                    "changes": list(changes), "commit": None, "already_closed": True}
-        evlog.append(session=sid, kind="close", source="tutor", mode=mode, fields=fields,
-                     now=ended)
+            return {
+                "session": sid,
+                "mode": mode,
+                "counts": dict(counts),
+                "moved": [],
+                "unchecked": [],
+                "today": [],
+                "minutes": _minutes(started, ended),
+                "changes": list(changes),
+                "commit": None,
+                "already_closed": True,
+            }
+        evlog.append(session=sid, kind="close", source="tutor", mode=mode, fields=fields, now=ended)
     if on_closed:
         on_closed()  # the session is closed from here on, whatever fails below
     catalog = Catalog.load(vault)
@@ -715,40 +879,77 @@ def _end(vault: Vault, evlog: EventLog, *, sid: str, mode: str, started: datetim
         return e.title if e else c
 
     rows = []
-    unchecked = [{"id": c, "title": title(c)} for c in planner.fresh_unchecked(
-        {c: after[c] for c in touched if c in after}, local_day(now))]
+    unchecked = [
+        {"id": c, "title": title(c)}
+        for c in planner.fresh_unchecked(
+            {c: after[c] for c in touched if c in after}, local_day(now)
+        )
+    ]
     for c in sorted(touched):
         b, a = before.get(c), after.get(c)
-        rows.append({"id": c, "title": title(c), "before": b.state if b else "not_started",
-                     "after": a.state if a else "not_started"})
+        rows.append(
+            {
+                "id": c,
+                "title": title(c),
+                "before": b.state if b else "not_started",
+                "after": a.state if a else "not_started",
+            }
+        )
         try:
-            vault.set_tool_props("concept", c, a.state if a else "not_started",
-                                 a.next_due if a else None)
+            vault.set_tool_props(
+                "concept", c, a.state if a else "not_started", a.next_due if a else None
+            )
         except VaultError as e:
             if e.code not in ("unknown_id", "invalid_id"):
                 raise
     today = planner.today(vault, catalog, after, now=now)
-    quiet = not changes and counts.get("logged", 0) == ledger and not any(
-        counts.get(k) for k in COUNT_KINDS if k != "logged")
+    quiet = (
+        not changes
+        and counts.get("logged", 0) == ledger
+        and not any(counts.get(k) for k in COUNT_KINDS if k != "logged")
+    )
     # the page, Today/home and the end card never name a private or hidden topic (E1 privacy
     # gate); events, levels and tool props above still cover every touched concept
     hide = _private_ids(vault, catalog, changes)
     left = {r["id"] for r in rows if r["id"] in hide} | {
-        c["id"] for c in changes if c.get("id") in hide}
+        c["id"] for c in changes if c.get("id") in hide
+    }
     rows = [r for r in rows if r["id"] not in hide]
     unchecked = [u for u in unchecked if u["id"] not in hide]
     changes = [c for c in changes if c.get("id") not in hide]
     moved = [r for r in rows if r["before"] != r["after"]]
     if not quiet:
-        _record(vault, sid=sid, mode=mode, started=started, ended=ended, counts=counts,
-                rows=rows, unchecked=unchecked, summary=summary, changes=changes, today=today,
-                as_of=local_day(now), left_out=len(left),
-                next_q=planner.next_question(vault, catalog, after, local_day(now)))
+        _record(
+            vault,
+            sid=sid,
+            mode=mode,
+            started=started,
+            ended=ended,
+            counts=counts,
+            rows=rows,
+            unchecked=unchecked,
+            summary=summary,
+            changes=changes,
+            today=today,
+            as_of=local_day(now),
+            left_out=len(left),
+            next_q=planner.next_question(vault, catalog, after, local_day(now)),
+        )
     withheld: list[str] = []
     commit = _commit_session(vault, evlog, sid, mode, mark, withheld)
-    return {"session": sid, "mode": mode, "counts": dict(counts), "moved": moved,
-            "unchecked": unchecked, "today": today, "minutes": _minutes(started, ended),
-            "changes": list(changes), "commit": commit, "not_committed": withheld}
+    return {
+        "session": sid,
+        "mode": mode,
+        "counts": dict(counts),
+        "moved": moved,
+        "unchecked": unchecked,
+        "today": today,
+        "minutes": _minutes(started, ended),
+        "changes": list(changes),
+        "commit": commit,
+        "not_committed": withheld,
+    }
+
 
 # The journal line a session close writes. AUTO_JOURNAL matches it so the portrait gate
 # (reflect.portrait) can tell Keepfold's own lines from the learner's; keep the two in sync.
@@ -763,8 +964,7 @@ def _private_ids(vault: Vault, catalog: Catalog, changes) -> set[str]:
     hide = planner.hidden(vault, catalog)
     for c in changes:
         kind, id = c.get("kind"), c.get("id")
-        if kind in Vault.KIND_DIRS and kind != "person" and isinstance(id, str) \
-                and id not in hide:
+        if kind in Vault.KIND_DIRS and kind != "person" and isinstance(id, str) and id not in hide:
             try:
                 if is_private(vault.read(kind, id)):
                     hide.add(id)
@@ -773,28 +973,61 @@ def _private_ids(vault: Vault, catalog: Catalog, changes) -> set[str]:
     return hide
 
 
-def _record(vault: Vault, *, sid, mode, started, ended, counts, rows, unchecked, summary,
-            changes, today, as_of, left_out: int = 0, next_q: dict | None = None) -> None:
+def _record(
+    vault: Vault,
+    *,
+    sid,
+    mode,
+    started,
+    ended,
+    counts,
+    rows,
+    unchecked,
+    summary,
+    changes,
+    today,
+    as_of,
+    left_out: int = 0,
+    next_q: dict | None = None,
+) -> None:
     """What a non-quiet close writes besides its event and commit: journal line, session
     note, Today.md (one planner pass, ~10 ms at 5k pages) and the log.md line."""
     try:
-        vault.append_journal(local_day(ended), f"{ended.astimezone():%H:%M}",
-                             SESSION_LINE.format(mode=mode, changes=len(changes),
-                                                 graded=counts.get("graded", 0)))
+        vault.append_journal(
+            local_day(ended),
+            f"{ended.astimezone():%H:%M}",
+            SESSION_LINE.format(mode=mode, changes=len(changes), graded=counts.get("graded", 0)),
+        )
     except Exception:  # the journal is a view of the day; it must never break close
         log.exception("journal line failed")
     name = f"{local_day(started)}-{mode}-{sid[-8:].lower()}"
-    text = _session_md(sid, mode, started, ended, counts, rows, unchecked, summary, changes,
-                       left_out)
-    day = next((d for d in (local_day(started), local_day(ended))
-                if vault.path_for("journal", d).is_file()), None)
-    vault.write_text(vault.path_for("session", name),
-                     relink.with_up(text, day) if day else text)  # Obsidian: session -> day
-    vault.write_text(vault.root / "Today.md", render.today_md(
-        today=today, assessments=planner.assessments(vault), as_of=as_of,
-        cues=planner.last_questions(vault), deadlines=planner.deadlines(vault, as_of),
-        overdue=planner.overdue_plans(vault, as_of),
-        applications=planner.applications(vault, as_of), next_q=next_q))
+    text = _session_md(
+        sid, mode, started, ended, counts, rows, unchecked, summary, changes, left_out
+    )
+    day = next(
+        (
+            d
+            for d in (local_day(started), local_day(ended))
+            if vault.path_for("journal", d).is_file()
+        ),
+        None,
+    )
+    vault.write_text(
+        vault.path_for("session", name), relink.with_up(text, day) if day else text
+    )  # Obsidian: session -> day
+    vault.write_text(
+        vault.root / "Today.md",
+        render.today_md(
+            today=today,
+            assessments=planner.assessments(vault),
+            as_of=as_of,
+            cues=planner.last_questions(vault),
+            deadlines=planner.deadlines(vault, as_of),
+            overdue=planner.overdue_plans(vault, as_of),
+            applications=planner.applications(vault, as_of),
+            next_q=next_q,
+        ),
+    )
     try:  # log.md is a view too; it must never break close
         vault.append_log(local_day(ended), "session", f"{mode}, {len(changes)} changes")
     except Exception:
@@ -810,8 +1043,13 @@ def _process_names() -> list[str]:
     """Image names of every process (Windows: a Toolhelp snapshot; elsewhere ps). Raises OSError
     when the list cannot be read."""
     if sys.platform != "win32":
-        r = subprocess.run(["ps", "-axo", "comm="], capture_output=True, text=True, timeout=5,
-                           creationflags=NO_WINDOW)
+        r = subprocess.run(
+            ["ps", "-axo", "comm="],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            creationflags=NO_WINDOW,
+        )
         if r.returncode:
             raise OSError("ps failed")
         return [Path(line.strip()).name for line in r.stdout.splitlines()]
@@ -819,11 +1057,18 @@ def _process_names() -> list[str]:
     from ctypes import wintypes as w
 
     class Entry(ctypes.Structure):  # PROCESSENTRY32W
-        _fields_ = [("dwSize", w.DWORD), ("cntUsage", w.DWORD), ("th32ProcessID", w.DWORD),
-                    ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", w.DWORD),
-                    ("cntThreads", w.DWORD), ("th32ParentProcessID", w.DWORD),
-                    ("pcPriClassBase", w.LONG), ("dwFlags", w.DWORD),
-                    ("szExeFile", w.WCHAR * 260)]
+        _fields_ = [
+            ("dwSize", w.DWORD),
+            ("cntUsage", w.DWORD),
+            ("th32ProcessID", w.DWORD),
+            ("th32DefaultHeapID", ctypes.c_size_t),
+            ("th32ModuleID", w.DWORD),
+            ("cntThreads", w.DWORD),
+            ("th32ParentProcessID", w.DWORD),
+            ("pcPriClassBase", w.LONG),
+            ("dwFlags", w.DWORD),
+            ("szExeFile", w.WCHAR * 260),
+        ]
 
     k = ctypes.WinDLL("kernel32", use_last_error=True)
     k.CreateToolhelp32Snapshot.restype = w.HANDLE
@@ -848,10 +1093,12 @@ def _git_running() -> bool:
     process list that cannot be read counts as yes: the lock then stays."""
     try:
         names = _process_names()
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         return True
-    return any((stem := n.casefold().removesuffix(".exe")) == "git" or stem.startswith("git-")
-               for n in names)
+    return any(
+        (stem := n.casefold().removesuffix(".exe")) == "git" or stem.startswith("git-")
+        for n in names
+    )
 
 
 def clear_index_lock(root: Path, *, now: float | None = None) -> bool:
@@ -906,8 +1153,14 @@ def sweep(vault: Vault, clock=datetime.now, *, force: bool = False) -> list[str]
     for sid, evs in by_session.items():
         if any(e.get("kind") == "close" for e in evs):
             continue
-        pid = next((e["payload"].get("pid") for e in evs if e.get("kind") == "open"
-                    and isinstance(e.get("payload"), dict)), None)
+        pid = next(
+            (
+                e["payload"].get("pid")
+                for e in evs
+                if e.get("kind") == "open" and isinstance(e.get("payload"), dict)
+            ),
+            None,
+        )
         alive = type(pid) is int and _pid_alive(pid)
         gone = type(pid) is int and not alive
         last = parse_ts(evs[-1]["ts"])
@@ -924,18 +1177,29 @@ def sweep(vault: Vault, clock=datetime.now, *, force: bool = False) -> list[str]
     # its own session, and differs from a fold without only it where two orphans share a concept
     closing = {sid for sid, _, _ in due}
     before, _ = planner.current_states(
-        vault, local_day(now), events=[e for e in events if e.get("session") not in closing])
+        vault, local_day(now), events=[e for e in events if e.get("session") not in closing]
+    )
     closed = []
     for sid, evs, last in due:
         kinds = [e.get("kind") for e in evs]
         counts = dict.fromkeys(COUNT_KINDS, 0)
-        counts.update(asked=kinds.count("ask"), graded=kinds.count("grade"),
-                      logged=kinds.count("log") + kinds.count("taught"))
-        ledger = sum(e.get("kind") == "log" and isinstance(e.get("payload"), dict)
-                     and e["payload"].get("kind") in LEDGER_LOG_KINDS for e in evs)
-        touched = {o.split(":", 1)[1] for e in evs
-                   for o in [e.get("object"), *(e.get("also") or [])]
-                   if isinstance(o, str) and o.startswith("concept:")}
+        counts.update(
+            asked=kinds.count("ask"),
+            graded=kinds.count("grade"),
+            logged=kinds.count("log") + kinds.count("taught"),
+        )
+        ledger = sum(
+            e.get("kind") == "log"
+            and isinstance(e.get("payload"), dict)
+            and e["payload"].get("kind") in LEDGER_LOG_KINDS
+            for e in evs
+        )
+        touched = {
+            o.split(":", 1)[1]
+            for e in evs
+            for o in [e.get("object"), *(e.get("also") or [])]
+            if isinstance(o, str) and o.startswith("concept:")
+        }
         changes = []
         for e in evs:  # what SessionManager.note recorded, as the in-memory close sees it
             p = e.get("payload") if e.get("kind") == "change" else None
@@ -952,10 +1216,22 @@ def sweep(vault: Vault, clock=datetime.now, *, force: bool = False) -> list[str]
             continue  # another process closed it since the scan; _end re-checks under the lock
         # B15: an idle or orphaned session ended at its last event (+1 s, so the close sorts
         # after it); `force` closes it now
-        res = _end(vault, evlog, sid=sid, mode=mode, started=parse_ts(evs[0]["ts"]),
-                   ended=now if force else min(now, last + timedelta(seconds=1)), now=now,
-                   counts=counts, touched=touched, before=before, summary="auto-closed",
-                   changes=changes, mark=vault.writes, ledger=ledger)  # another process ran it
+        res = _end(
+            vault,
+            evlog,
+            sid=sid,
+            mode=mode,
+            started=parse_ts(evs[0]["ts"]),
+            ended=now if force else min(now, last + timedelta(seconds=1)),
+            now=now,
+            counts=counts,
+            touched=touched,
+            before=before,
+            summary="auto-closed",
+            changes=changes,
+            mark=vault.writes,
+            ledger=ledger,
+        )  # another process ran it
         if not res.get("already_closed"):
             closed.append(sid)
     return closed

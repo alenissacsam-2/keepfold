@@ -27,13 +27,17 @@ def get(vault: Vault, id: str) -> dict | None:
     if not isinstance(id, str) or not id.startswith(PREFIX):
         return None
     try:
-        n = vault.read("person", id[len(PREFIX):])
+        n = vault.read("person", id[len(PREFIX) :])
     except VaultError:  # unknown, invalid or unparsable
         return None
     tier = str(n.fields.get("tier") or "work")
-    return {"id": id, "title": str(n.fields.get("title") or n.id),
-            "relation": str(n.fields.get("relation") or ""),
-            "tier": tier if tier in TIERS else "work", "body": n.body.strip()}
+    return {
+        "id": id,
+        "title": str(n.fields.get("title") or n.id),
+        "relation": str(n.fields.get("relation") or ""),
+        "tier": tier if tier in TIERS else "work",
+        "body": n.body.strip(),
+    }
 
 
 def add(vault: Vault, title: str, fields: dict) -> str:
@@ -41,24 +45,31 @@ def add(vault: Vault, title: str, fields: dict) -> str:
     `people/<slug>`."""
     extra = set(fields) - {"relation", "tier", "private"}
     if extra:
-        raise invalid(f"Fields not allowed on a person: {', '.join(sorted(extra))}; allowed: "
-                      "relation, tier, private.")
+        raise invalid(
+            f"Fields not allowed on a person: {', '.join(sorted(extra))}; allowed: "
+            "relation, tier, private."
+        )
     private = fields.get("private", True)
     if not isinstance(private, bool):
         raise invalid("private must be true or false.")
     relation = fields.get("relation")
     if not isinstance(relation, str) or not TAG_RE.fullmatch(relation):
-        raise invalid("A person needs fields.relation: a short tag like professor, friend, family "
-                      "or colleague ([a-z0-9-], at most 40).")
+        raise invalid(
+            "A person needs fields.relation: a short tag like professor, friend, family "
+            "or colleague ([a-z0-9-], at most 40)."
+        )
     tier = fields.get("tier", "work")
     if tier not in TIERS:
         raise invalid(f"tier must be one of {', '.join(TIERS)}.")
     slug = page_slug(title)[:81].rstrip("-.")
     if not slug:
         raise invalid("The title needs at least one letter or digit.")
-    vault.create_note("person", slug, {"title": title, "kind": "person", "relation": relation,
-                                       "tier": tier, "private": private},
-                      BODY.format(title=" ".join(title.split())))
+    vault.create_note(
+        "person",
+        slug,
+        {"title": title, "kind": "person", "relation": relation, "tier": tier, "private": private},
+        BODY.format(title=" ".join(title.split())),
+    )
     relink.apply(vault, relink.people_fixes(vault))  # hub, its profile link, the page's Up
     return PREFIX + slug
 

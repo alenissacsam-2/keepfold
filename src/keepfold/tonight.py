@@ -54,8 +54,14 @@ def clients(events) -> dict[str, str]:
             c = HARVEST if e.get("mode") == "harvest" else _payload(e).get("client")
         else:
             c = e["grader"].get("client") if isinstance(e.get("grader"), dict) else None
-        if (isinstance(s, str) and s.startswith("s_") and s not in out and isinstance(c, str)
-                and c.strip() and c not in OWN_CLIENTS):
+        if (
+            isinstance(s, str)
+            and s.startswith("s_")
+            and s not in out
+            and isinstance(c, str)
+            and c.strip()
+            and c not in OWN_CLIENTS
+        ):
             out[s] = plain(c, 60)
     return out
 
@@ -64,6 +70,7 @@ def chat_turns(day: str, tz: tzinfo | None = None) -> list[datetime]:
     """The times of today's user turns in the live chat logs (`chats.log_live`, outside the
     vault). Counts only: no text leaves here."""
     from keepfold import chats
+
     folder = chats.export_root() / chats.LIVE
     since = datetime.fromisoformat(day).replace(tzinfo=UTC) - timedelta(days=1)  # any zone
     out = []
@@ -78,7 +85,7 @@ def chat_turns(day: str, tz: tzinfo | None = None) -> list[datetime]:
             try:
                 x = json.loads(line)
                 when = datetime.fromisoformat(x["timestamp"])
-            except (ValueError, KeyError, TypeError):
+            except ValueError, KeyError, TypeError:
                 continue
             if x.get("type") == "user" and when.tzinfo and local_day(when, tz) == day:
                 out.append(when)
@@ -135,13 +142,19 @@ def night(vault, events: list[dict], now: datetime, tz: tzinfo | None = None) ->
     `now`'s), newest first, each with its item count and how many are still in effect
     (keepfold.undo). Ids, kinds, times and counts only."""
     from keepfold import undo
+
     last = undo.last_night(now, tz)
     fold = undo.Fold(vault, events)
-    rows = [{"id": e["id"], "kind": _payload(e).get("kind") or e.get("kind"),
-             "time": parse_ts(e["ts"]).astimezone(tz).strftime("%H:%M"),
-             "n": len(undo.items(e)) or 1,
-             "in_effect": len(fold.live_items(e)) if undo.items(e) else int(fold.in_effect(e))}
-            for e in undo.night_events(events, last)]
+    rows = [
+        {
+            "id": e["id"],
+            "kind": _payload(e).get("kind") or e.get("kind"),
+            "time": parse_ts(e["ts"]).astimezone(tz).strftime("%H:%M"),
+            "n": len(undo.items(e)) or 1,
+            "in_effect": len(fold.live_items(e)) if undo.items(e) else int(fold.in_effect(e)),
+        }
+        for e in undo.night_events(events, last)
+    ]
     return {"title": NIGHT, "undo": UNDO_NIGHT, "day": last, "events": rows}
 
 
@@ -149,6 +162,7 @@ def view(vault, events: list[dict], now: datetime, tz: tzinfo | None = None) -> 
     """Everything the Tonight tab shows for the Keepfold day of `now` (`tz`: the local zone,
     the system's by default)."""
     from keepfold import claims, dashboard
+
     day = local_day(now, tz)
     todays = [e for e in events if e.get("day") == day]
     apps = clients(events)
@@ -169,10 +183,18 @@ def view(vault, events: list[dict], now: datetime, tz: tzinfo | None = None) -> 
         hours[hour_of(t, tz)] += 1
     if turns:
         from keepfold import chats
+
         sources[chats.LIVE] += len(turns)
     lv = levels(hours)
-    pulse = [{"from": f"{(START + i) % 24:02d}:00", "to": f"{(START + i + 1) % 24:02d}:00",
-              "n": n, "level": lv[i]} for i, n in enumerate(hours)]
+    pulse = [
+        {
+            "from": f"{(START + i) % 24:02d}:00",
+            "to": f"{(START + i + 1) % 24:02d}:00",
+            "n": n,
+            "level": lv[i],
+        }
+        for i, n in enumerate(hours)
+    ]
 
     cat = Catalog.load(vault)
     hide = planner.hidden(vault, cat)
@@ -183,32 +205,58 @@ def view(vault, events: list[dict], now: datetime, tz: tzinfo | None = None) -> 
     rows = 0
     for e in reversed(todays):  # newest first
         c = _payload(e).get("change") if e.get("kind") == "change" else None
-        if (rows >= LEARNED_MAX or not isinstance(c, dict) or e.get("session") not in apps
-                or e.get("id") in voided or _payload(e).get("note") not in ("added", "patched")):
+        if (
+            rows >= LEARNED_MAX
+            or not isinstance(c, dict)
+            or e.get("session") not in apps
+            or e.get("id") in voided
+            or _payload(e).get("note") not in ("added", "patched")
+        ):
             continue
         if (shown := _shown(vault, c, hide, me_private, lines)) is None:
             continue
-        g = groups.setdefault(e["session"], {"session": e["session"],
-                                             "client": apps[e["session"]], "rows": []})
-        g["rows"].append({"text": shown[0], "id": shown[1],
-                          "time": parse_ts(e["ts"]).astimezone(tz).strftime("%H:%M")})
+        g = groups.setdefault(
+            e["session"], {"session": e["session"], "client": apps[e["session"]], "rows": []}
+        )
+        g["rows"].append(
+            {
+                "text": shown[0],
+                "id": shown[1],
+                "time": parse_ts(e["ts"]).astimezone(tz).strftime("%H:%M"),
+            }
+        )
         rows += 1
 
     tomorrow = (date.fromisoformat(day) + timedelta(days=1)).isoformat()
     states, _ = planner.current_states(vault, day, cat, events)
-    due = [c for c, st in states.items() if c in cat.entries and c not in hide
-           and st.next_due and str(st.next_due)[:10] == tomorrow]
+    due = [
+        c
+        for c, st in states.items()
+        if c in cat.entries and c not in hide and st.next_due and str(st.next_due)[:10] == tomorrow
+    ]
 
     def title(i: str | None) -> str:
         e = cat.entries.get(i) if i else None
         return plain(e.title if e else (i or ""))
 
-    soon = sorted(({"id": c, "title": title(c), "subject": title(planner._subject(cat, c))}
-                   for c in due), key=lambda x: (x["subject"], x["title"]))
-    return {"day": day, "hour": hour_of(now, tz), "pulse": pulse,
-            "night": night(vault, events, now, tz),
-            "counts": {"added": counts["added"], "changed": counts["changed"],
-                       "chat_turns": len(turns), "recorded": counts["recorded"]},
-            "sources": [{"source": s, "n": n} for s, n in sources.most_common(SOURCES_MAX)],
-            "learned": list(groups.values()), "tomorrow": soon[:TOMORROW_MAX],
-            "tomorrow_day": tomorrow, "studies": dashboard.studies(vault, events)}
+    soon = sorted(
+        ({"id": c, "title": title(c), "subject": title(planner._subject(cat, c))} for c in due),
+        key=lambda x: (x["subject"], x["title"]),
+    )
+    return {
+        "day": day,
+        "hour": hour_of(now, tz),
+        "pulse": pulse,
+        "night": night(vault, events, now, tz),
+        "counts": {
+            "added": counts["added"],
+            "changed": counts["changed"],
+            "chat_turns": len(turns),
+            "recorded": counts["recorded"],
+        },
+        "sources": [{"source": s, "n": n} for s, n in sources.most_common(SOURCES_MAX)],
+        "learned": list(groups.values()),
+        "tomorrow": soon[:TOMORROW_MAX],
+        "tomorrow_day": tomorrow,
+        "studies": dashboard.studies(vault, events),
+    }

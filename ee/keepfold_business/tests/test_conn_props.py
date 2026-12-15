@@ -23,16 +23,20 @@ POOL = [*USERS, *GROUPS, DOMAIN]
 CLOCK = conn_kit.Clock()
 PROP = settings(max_examples=500, deadline=None, suppress_health_check=list(HealthCheck))
 
-scope_spec = st.fixed_dictionaries({
-    "state": st.sampled_from(["ok", "stale", "unknown", "gone"]),
-    "public": st.booleans(),
-    "readers": st.sets(st.sampled_from(POOL)),
-    "items": st.integers(0, 4),
-})
-worlds = st.fixed_dictionaries({
-    "scopes": st.lists(scope_spec, min_size=1, max_size=4),
-    "members": st.sets(st.tuples(st.sampled_from(GROUPS), st.sampled_from(USERS))),
-})
+scope_spec = st.fixed_dictionaries(
+    {
+        "state": st.sampled_from(["ok", "stale", "unknown", "gone"]),
+        "public": st.booleans(),
+        "readers": st.sets(st.sampled_from(POOL)),
+        "items": st.integers(0, 4),
+    }
+)
+worlds = st.fixed_dictionaries(
+    {
+        "scopes": st.lists(scope_spec, min_size=1, max_size=4),
+        "members": st.sets(st.tuples(st.sampled_from(GROUPS), st.sampled_from(USERS))),
+    }
+)
 callers = st.lists(st.sets(st.sampled_from(POOL)), min_size=1, max_size=4)
 
 
@@ -55,8 +59,20 @@ class World:
         s = self.s
         for n, sp in enumerate(spec["scopes"]):
             for k in range(sp["items"]):
-                iid, _ = s.put_item(conn.ItemText(f"k{n}-{k}", f"repo:{n}", "issue", f"t{n}{k}",
-                                                  "alpha beta", "", "", "member", ""), 1)
+                iid, _ = s.put_item(
+                    conn.ItemText(
+                        f"k{n}-{k}",
+                        f"repo:{n}",
+                        "issue",
+                        f"t{n}{k}",
+                        "alpha beta",
+                        "",
+                        "",
+                        "member",
+                        "",
+                    ),
+                    1,
+                )
                 self.items[iid] = n
             if sp["state"] in ("ok", "stale", "gone"):
                 s.set_acl(f"repo:{n}", _readers(sp), sp["public"], at=CLOCK() - _age(sp))
@@ -104,8 +120,12 @@ def test_an_unmapped_principal_changes_nobodys_view(spec, who, n):
         sp = spec["scopes"][n % len(spec["scopes"])]
         if sp["state"] in ("ok", "stale"):
             extra = {conn.principal(CID, "u", "nobody"), conn.principal(CID, "g", "none")}
-            w.s.set_acl(f"repo:{n % len(spec['scopes'])}", _readers(sp) | extra, sp["public"],
-                        at=CLOCK() - _age(sp))
+            w.s.set_acl(
+                f"repo:{n % len(spec['scopes'])}",
+                _readers(sp) | extra,
+                sp["public"],
+                at=CLOCK() - _age(sp),
+            )
         assert [w.search(m) for m in who] == before
     finally:
         w.close()
@@ -152,11 +172,16 @@ def test_non_interference_a_view_is_the_same_without_what_it_cannot_see(spec, wh
 
 
 @PROP
-@given(worlds, st.integers(0, 3), st.one_of(
-    st.just("*"),
-    st.sampled_from(["c:other:u:1", "c:gh:x:1", "u-01ARZ3NDEKTSV4RRFFQ69G5FAV", ""]),
-    st.text(max_size=20).map(lambda t: f"c:other:u:{t}"),
-    st.text(max_size=30)))
+@given(
+    worlds,
+    st.integers(0, 3),
+    st.one_of(
+        st.just("*"),
+        st.sampled_from(["c:other:u:1", "c:gh:x:1", "u-01ARZ3NDEKTSV4RRFFQ69G5FAV", ""]),
+        st.text(max_size=20).map(lambda t: f"c:other:u:{t}"),
+        st.text(max_size=30),
+    ),
+)
 def test_the_writer_refuses_star_on_private_and_foreign_principals(spec, n, bad):
     w = World(spec)
     try:

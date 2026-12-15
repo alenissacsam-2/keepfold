@@ -60,17 +60,25 @@ LOCK, BUSY = ".keepfold/night-extract.lock", "A night extract pass is already ru
 FACTS, PAGES = "night_facts", proposals.PRODUCER  # the night's review producers (D8 §6.2)
 # PLAN §11's L1: guesses a Keepfold day and unconfirmed live; proposals a day (PLAN says 3-5:
 # L1 takes the low end) and waiting; the pause rule's numbers are review.ledger's (RR-10)
-L1 = {"guesses_day": 5, "unconfirmed": 10, "proposals_day": 3, "open_max": 10,
-      "undo_run": review.UNDO_RUN, "reject_share": review.REJECT_SHARE,
-      "reject_over": review.REJECT_OVER}
+L1 = {
+    "guesses_day": 5,
+    "unconfirmed": 10,
+    "proposals_day": 3,
+    "open_max": 10,
+    "undo_run": review.UNDO_RUN,
+    "reject_share": review.REJECT_SHARE,
+    "reject_over": review.REJECT_OVER,
+}
 _ID_DAY = re.compile(r"chat-(\d{4}-\d{2}-\d{2})-")
 _NO_AGE = datetime(1970, 1, 8, tzinfo=UTC)  # skip_reason's 7-day rule never fires at this "now"
 
 
 # ---- caps ---------------------------------------------------------------------------------
 
-def caps(producer: str, events, vault: Vault, now: datetime | None = None,
-         legacy: dict | None = None) -> dict:
+
+def caps(
+    producer: str, events, vault: Vault, now: datetime | None = None, legacy: dict | None = None
+) -> dict:
     """PLAN §11's numbers (L1) for `producer`, and its standing as a fold over `events`:
     `guesses` saved today and `unconfirmed` still in effect (its guess changes, undo.Fold),
     `proposals` made today and `open` (its `proposed` events with no decide or dismiss click
@@ -94,25 +102,37 @@ def caps(producer: str, events, vault: Vault, now: datetime | None = None,
             n["unconfirmed"] += eid not in voided and fold.in_effect(e)
         elif eid in voided:
             continue
-        elif e.get("kind") == "log" and p.get("kind") == "proposed" and isinstance(
-                p.get("pid"), str):
+        elif (
+            e.get("kind") == "log" and p.get("kind") == "proposed" and isinstance(p.get("pid"), str)
+        ):
             n["proposals"] += e.get("day") == today
             asked[p["pid"]] = e.get("day") or ""
-        elif c.get("confirm") == "clicked" and c.get("tool") in ("decide", "dismiss") \
-                and c.get("id") == "night":
+        elif (
+            c.get("confirm") == "clicked"
+            and c.get("tool") in ("decide", "dismiss")
+            and c.get("id") == "night"
+        ):
             answered.add(c.get("hash"))
     rr10 = review.ledger(events, legacy, now).get(producer) or {
-        "accept": 0, "reject": 0, "paused": False}
+        "accept": 0,
+        "reject": 0,
+        "paused": False,
+    }
     n["open"] = sum(pid not in answered and day > fresh for pid, day in asked.items())
-    left = {"guesses_left": min(L1["guesses_day"] - n["guesses"],
-                                L1["unconfirmed"] - n["unconfirmed"]),
-            "proposals_left": min(L1["proposals_day"] - n["proposals"],
-                                  L1["open_max"] - n["open"])}
-    return {**L1, **{k: n[k] for k in ("guesses", "unconfirmed", "proposals", "open")}, **rr10,
-            **{k: 0 if rr10["paused"] else max(0, v) for k, v in left.items()}}
+    left = {
+        "guesses_left": min(L1["guesses_day"] - n["guesses"], L1["unconfirmed"] - n["unconfirmed"]),
+        "proposals_left": min(L1["proposals_day"] - n["proposals"], L1["open_max"] - n["open"]),
+    }
+    return {
+        **L1,
+        **{k: n[k] for k in ("guesses", "unconfirmed", "proposals", "open")},
+        **rr10,
+        **{k: 0 if rr10["paused"] else max(0, v) for k, v in left.items()},
+    }
 
 
 # ---- the pass -----------------------------------------------------------------------------
+
 
 def _waits(r: dict | None, sig: str, now: float, known=KNOWN) -> bool:
     """Is the page whose row is `r` nothing to do at `sig` (the module docstring)?"""
@@ -147,13 +167,17 @@ def _tags(body: str, turns: list[str]) -> list[tuple[str, str, str]]:
         at = body.find(t.split("\n", 1)[0])
         heads = list(sn._AT.finditer(body, 0, max(at, 0)))
         try:
-            day = local_day(datetime.strptime(heads[-1][1], "%Y-%m-%d %H:%M").astimezone()) \
-                if heads else ""
+            day = (
+                local_day(datetime.strptime(heads[-1][1], "%Y-%m-%d %H:%M").astimezone())
+                if heads
+                else ""
+            )
         except ValueError:
             day = ""
-        out += [i for tag, x in tags.find(typed) if tag != "off"
-                and (i := (tag, x, day)) not in out]
-    return out[:chat_import.TAGS]
+        out += [
+            i for tag, x in tags.find(typed) if tag != "off" and (i := (tag, x, day)) not in out
+        ]
+    return out[: chat_import.TAGS]
 
 
 def _wants(r: dict | None) -> bool:
@@ -162,20 +186,39 @@ def _wants(r: dict | None) -> bool:
     return r is not None and r["state"] == "done" and r["ext"] in (EXT, "legacy")
 
 
-def _resig(led: Ledger, pass_: str, page: str, r: dict | None, sig: str, h: str, now: float,
-           known=KNOWN) -> bool:
+def _resig(
+    led: Ledger, pass_: str, page: str, r: dict | None, sig: str, h: str, now: float, known=KNOWN
+) -> bool:
     """Row `r` of `pass_` takes `sig` when the body hash `h` is its own and it is settled:
     True (nothing to do); else False."""
     if r is None or r["hash"] != h or not _waits({**r, "sig": sig}, sig, now, known):
         return False
     if r["sig"] != sig:
-        led.put(pass_, page, r["state"], sig=sig, hash=h, tier=r["tier"], ext=r["ext"],
-                why=r["why"], tries=r["tries"], retry_at=r["retry_at"], at=r["at"])
+        led.put(
+            pass_,
+            page,
+            r["state"],
+            sig=sig,
+            hash=h,
+            tier=r["tier"],
+            ext=r["ext"],
+            why=r["why"],
+            tries=r["tries"],
+            retry_at=r["retry_at"],
+            at=r["at"],
+        )
     return True
 
 
-def run(vault: Vault, *, now: datetime | None = None, until: float | None = None, guard=None,
-        ledger: Ledger | None = None, batch: int = BATCH) -> Counter:
+def run(
+    vault: Vault,
+    *,
+    now: datetime | None = None,
+    until: float | None = None,
+    guard=None,
+    ledger: Ledger | None = None,
+    batch: int = BATCH,
+) -> Counter:
     """One tick of the pass (the module docstring). `until`: a time.monotonic() deadline, after
     which no chat is read; `guard`: a lock held while writing (the app's Review lock). Counts:
     chats, skipped_<why>, facts, candidates, proposed, capped, capped_proposals, tags, left
@@ -240,9 +283,12 @@ def _run(vault, now, until, guard, ledger, batch) -> Counter:
             if not facts_due and not (props_due and _wants(r)):
                 continue
             chat = sn.chat_of(note)
-            why = ("not_chat" if chat is None else sn.skip_reason(note, chat, ctx, hidden, _NO_AGE)
-                   or ("attended" if note.id in attended else "copy" if note.id in copies
-                       else None))
+            why = (
+                "not_chat"
+                if chat is None
+                else sn.skip_reason(note, chat, ctx, hidden, _NO_AGE)
+                or ("attended" if note.id in attended else "copy" if note.id in copies else None)
+            )
             if why:
                 led.put(PASS, note.id, "skip", sig=sig, hash=h, why=why, at=at)
                 out[f"skipped_{why}"] += 1
@@ -259,8 +305,16 @@ def _run(vault, now, until, guard, ledger, batch) -> Counter:
             facts = fact_harvest.tier0(turns, props)
             day = chat.day if DAY.fullmatch(chat.day) else None
             if facts_due and len(facts) > left:
-                led.put(PASS, note.id, "todo", sig=sig, hash=h, why="capped",
-                        retry_at=at + RETRY_S, at=at)
+                led.put(
+                    PASS,
+                    note.id,
+                    "todo",
+                    sig=sig,
+                    hash=h,
+                    why="capped",
+                    retry_at=at + RETRY_S,
+                    at=at,
+                )
                 out["capped"] += 1
             elif facts_due:
                 left -= len(facts)
@@ -273,8 +327,16 @@ def _run(vault, now, until, guard, ledger, batch) -> Counter:
                 continue
             out["candidates"] += len(props)
             if len(props) > pleft:
-                led.put(proposals.PASS, note.id, "todo", sig=sig, hash=h, why="capped",
-                        retry_at=at + RETRY_S, at=at)
+                led.put(
+                    proposals.PASS,
+                    note.id,
+                    "todo",
+                    sig=sig,
+                    hash=h,
+                    why="capped",
+                    retry_at=at + RETRY_S,
+                    at=at,
+                )
                 out["capped_proposals"] += 1
                 continue
             pleft -= len(props)
@@ -282,20 +344,21 @@ def _run(vault, now, until, guard, ledger, batch) -> Counter:
             qdone.append((note.id, sig, h))
         if found:
             with guard or nullcontext():
-                saved, _ = fact_harvest._save(vault, found, producer=FACTS, stamp={"ext": EXT},
-                                              since=since)
+                saved, _ = fact_harvest._save(
+                    vault, found, producer=FACTS, stamp={"ext": EXT}, since=since
+                )
             out.update(saved)
         if tagged:
             with guard or nullcontext():
-                out["tags"] += len(tags.apply_in(vault, tagged, forget_said=False,
-                                                 said=tags.SAID["import"]))
+                out["tags"] += len(
+                    tags.apply_in(vault, tagged, forget_said=False, said=tags.SAID["import"])
+                )
         for page, kind, word, clause, day in asks:
             out["proposed"] += proposals.make(vault, kind, clause, [page], word, day) is not None
         for page, sig, h, ext in done:  # after the writes: a crash reads the chat again
             led.put(PASS, page, "done", sig=sig, hash=h, tier=0, ext=ext, at=at)
         for page, sig, h in qdone:
-            led.put(proposals.PASS, page, "done", sig=sig, hash=h, tier=0, ext=proposals.EXT,
-                    at=at)
+            led.put(proposals.PASS, page, "done", sig=sig, hash=h, tier=0, ext=proposals.EXT, at=at)
     finally:
         if ledger is None:
             led.close()

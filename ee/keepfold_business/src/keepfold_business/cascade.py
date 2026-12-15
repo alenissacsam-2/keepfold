@@ -68,14 +68,16 @@ def _allowed(root: Path, view, st: Store, key: str) -> Path | None:
         if key.startswith("u-"):
             path = spaces.personal_root(root, key)
             row = None if key == view.user_id else st.users_get(key)
-            ok = key == view.user_id or (view.role == "admin" and row
-                                         and row["status"] in GONE)
+            ok = key == view.user_id or (view.role == "admin" and row and row["status"] in GONE)
         else:
             path = spaces.space_root(root, key)
             sp = st.spaces_get(key)
-            ok = sp and not sp["deleted_at"] and (
-                view.role == "admin" or exports.steward_of(root, view, key))
-    except (ValueError, AttributeError, TypeError):
+            ok = (
+                sp
+                and not sp["deleted_at"]
+                and (view.role == "admin" or exports.steward_of(root, view, key))
+            )
+    except ValueError, AttributeError, TypeError:
         return None
     return path if ok and _marked(path) else None
 
@@ -85,7 +87,8 @@ def _targets(root: Path, view, scope) -> dict[str, Path]:
     st = Store(root)
     if scope == "all":
         keys = [s["id"] for s in st.spaces_list()] + [
-            p.name for p in sorted((root / "users").glob("u-*")) if p.is_dir()]
+            p.name for p in sorted((root / "users").glob("u-*")) if p.is_dir()
+        ]
         return {k: p for k in keys if (p := _allowed(root, view, st, k))}
     if isinstance(scope, str) or not isinstance(scope, list | tuple | set | frozenset):
         raise Denied("policy")
@@ -99,7 +102,7 @@ def _ref(page_ref) -> tuple[str | None, str]:
     """(the one space a `@space/page` ref names or None, the bare page id)."""
     if not isinstance(page_ref, str) or not page_ref.strip():
         raise Denied("policy")
-    if (got := spaces.parse_ref(page_ref.strip())):
+    if got := spaces.parse_ref(page_ref.strip()):
         return got
     return None, page_ref.strip()
 
@@ -141,12 +144,26 @@ def _forget_conn(root: Path, view, cid: str, iid: str, reason: str | None) -> di
             log.warning("connector %s compact after forget failed: %s", cid, type(e).__name__)
     finally:
         st.close()
-    audit.record(root, "connector.forget", actor=view.user_id, via=_via(), space=f"conn-{cid}",
-                 ids=[iid], meta={"connector": cid, **({"reason": reason} if reason else {})})
-    return {"what": f"connector item {iid}", "vaults": [f"conn-{cid}"],
-            "removed": {"connector items": 1}, "notes": [], "skipped": [],
-            "left": [f"The text still exists upstream in {c['kind']}: Keepfold removed only its "
-                     "copy, and a later sync will not bring it back."]}
+    audit.record(
+        root,
+        "connector.forget",
+        actor=view.user_id,
+        via=_via(),
+        space=f"conn-{cid}",
+        ids=[iid],
+        meta={"connector": cid, **({"reason": reason} if reason else {})},
+    )
+    return {
+        "what": f"connector item {iid}",
+        "vaults": [f"conn-{cid}"],
+        "removed": {"connector items": 1},
+        "notes": [],
+        "skipped": [],
+        "left": [
+            f"The text still exists upstream in {c['kind']}: Keepfold removed only its "
+            "copy, and a later sync will not bring it back."
+        ],
+    }
 
 
 def find_everywhere(root, view, page_ref: str) -> list[dict]:
@@ -154,10 +171,13 @@ def find_everywhere(root, view, page_ref: str) -> list[dict]:
     [{"vault": key, "kind": "space"|"personal"|"connector", "what": "note page notes/x.md"}],
     no text."""
     root = Path(root).resolve()
-    if (got := _conn_ref(view, page_ref)):
+    if got := _conn_ref(view, page_ref):
         cid, iid = got
-        return ([{"vault": f"conn-{cid}", "kind": "connector", "what": f"connector item {iid}"}]
-                if Store(root).connectors_get(cid) and _conn_key(root, cid, iid) else [])
+        return (
+            [{"vault": f"conn-{cid}", "kind": "connector", "what": f"connector item {iid}"}]
+            if Store(root).connectors_get(cid) and _conn_key(root, cid, iid)
+            else []
+        )
     only, pid = _ref(page_ref)
     found = []
     with seams.acting_as(access.SYSTEM), taint.pinned(spaces._pinned(root)):
@@ -166,8 +186,13 @@ def find_everywhere(root, view, page_ref: str) -> list[dict]:
                 what = core_forget.check(Vault(path), pid)
             except VaultError:
                 continue
-            found.append({"vault": key, "kind": "personal" if key.startswith("u-") else "space",
-                          "what": what})
+            found.append(
+                {
+                    "vault": key,
+                    "kind": "personal" if key.startswith("u-") else "space",
+                    "what": what,
+                }
+            )
     return found
 
 
@@ -181,7 +206,7 @@ def forget(root, view, scope, page_ref: str, reason: str | None = None) -> dict:
     if reason is not None and reason not in FORGET_REASONS:
         raise ValueError("reason")
     root = Path(root).resolve()
-    if (got := _conn_ref(view, page_ref)):
+    if got := _conn_ref(view, page_ref):
         return _forget_conn(root, view, *got, reason)
     only, pid = _ref(page_ref)
     targets = _targets(root, view, [only] if only else scope)
@@ -195,9 +220,16 @@ def forget(root, view, scope, page_ref: str, reason: str | None = None) -> dict:
             except VaultError:
                 continue  # the page is not in that space: nothing to protect there
             sid = key if audit._SPACE.match(key) else None
-            audit.record(root, "forget.page", actor=view.user_id, via=via, space=sid,
-                         ids=[pid.rsplit("/", 1)[-1]] if sid else (), result="refused",
-                         meta={"held": True, **({} if sid else {"space": key})})
+            audit.record(
+                root,
+                "forget.page",
+                actor=view.user_id,
+                via=via,
+                space=sid,
+                ids=[pid.rsplit("/", 1)[-1]] if sid else (),
+                result="refused",
+                meta={"held": True, **({} if sid else {"space": key})},
+            )
             return {"error": "on_hold", "message": HOLD_REFUSAL, "skipped": []}
         for key, path in targets.items():
             try:
@@ -215,21 +247,35 @@ def forget(root, view, scope, page_ref: str, reason: str | None = None) -> dict:
             hit.append(key)
             if not key.startswith("u-"):  # share links to it die for good (share.py)
                 Store(root).shares_revoke_page(key, [pid.rsplit("/", 1)[-1]], view.user_id)
-            audit.record(root, "forget.page", actor=view.user_id, via=via, space=key,
-                         ids=[pid.rsplit("/", 1)[-1]],
-                         meta={"removed": sum(r["removed"].values()),
-                               **({"reason": reason} if reason else {})})
+            audit.record(
+                root,
+                "forget.page",
+                actor=view.user_id,
+                via=via,
+                space=key,
+                ids=[pid.rsplit("/", 1)[-1]],
+                meta={
+                    "removed": sum(r["removed"].values()),
+                    **({"reason": reason} if reason else {}),
+                },
+            )
     if not hit:
-        return {"error": "unknown_id", "message": "No such page in that scope.",
-                "skipped": skipped}
+        return {"error": "unknown_id", "message": "No such page in that scope.", "skipped": skipped}
     if zs := exports.listing(root):
-        left.append(f"Exports: {len(zs)} zip{'s' * (len(zs) != 1)} in {root / 'server' / 'exports'}"
-                    f" made earlier may hold it (they are deleted after {exports.KEEP_DAYS} days; "
-                    "delete them now to remove it).")
+        left.append(
+            f"Exports: {len(zs)} zip{'s' * (len(zs) != 1)} in {root / 'server' / 'exports'}"
+            f" made earlier may hold it (they are deleted after {exports.KEEP_DAYS} days; "
+            "delete them now to remove it)."
+        )
     left += _backups_left(root, hit)
-    return {"what": f"page {pid}", "vaults": hit, "removed": dict(removed),
-            "notes": list(dict.fromkeys(notes)), "left": list(dict.fromkeys(left)),
-            "skipped": skipped}
+    return {
+        "what": f"page {pid}",
+        "vaults": hit,
+        "removed": dict(removed),
+        "notes": list(dict.fromkeys(notes)),
+        "left": list(dict.fromkeys(left)),
+        "skipped": skipped,
+    }
 
 
 def cli_forget(args: list[str]) -> int:
@@ -241,10 +287,14 @@ def cli_forget(args: list[str]) -> int:
     import typer
 
     from keepfold_business.tokens import ROOT, cli_store
-    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business forget",
-                                 description="Forget a page everywhere in the team: its page, "
-                                 "events and caches in every space (@space/page-id: one space). "
-                                 "It cannot be undone.")
+
+    ap = argparse.ArgumentParser(
+        parents=[ROOT],
+        prog="keepfold business forget",
+        description="Forget a page everywhere in the team: its page, "
+        "events and caches in every space (@space/page-id: one space). "
+        "It cannot be undone.",
+    )
     ap.add_argument("ref", help="The page id, or @space/page-id.")
     ap.add_argument("--yes", action="store_true", help="Do not ask to type the ref to confirm.")
     a = ap.parse_args(args)
@@ -256,15 +306,19 @@ def cli_forget(args: list[str]) -> int:
         with seams.acting_as(op):
             found = find_everywhere(root, op.view, ref)
             if not found:
-                typer.echo("Nothing to forget: that page is in no space you may forget from.",
-                           err=True)
+                typer.echo(
+                    "Nothing to forget: that page is in no space you may forget from.", err=True
+                )
                 return 1
             typer.echo(f"Found {ref} in {len(found)} place(s):")
             for f in found:
                 typer.echo(f"  {f['vault']} ({f['kind']}): {f['what']}")
             if not a.yes:
-                typed = typer.prompt("Forgetting cannot be undone. Type the page ref to confirm",
-                                     default="", show_default=False)
+                typed = typer.prompt(
+                    "Forgetting cannot be undone. Type the page ref to confirm",
+                    default="",
+                    show_default=False,
+                )
                 if typed.strip() != ref:
                     typer.echo("Not confirmed: nothing was forgotten.", err=True)
                     return 1
@@ -279,14 +333,17 @@ def cli_forget(args: list[str]) -> int:
         typer.echo(f"Not forgotten: {out['message']}", err=True)
         return 1
     typer.echo(f"Forgotten from: {', '.join(out['vaults'])}")
-    typer.echo("Removed: " + (", ".join(f"{n} {k}" for k, n in sorted(out["removed"].items()))
-                             or "nothing counted"))
+    typer.echo(
+        "Removed: "
+        + (", ".join(f"{n} {k}" for k, n in sorted(out["removed"].items())) or "nothing counted")
+    )
     for line in [*out["notes"], *(x for x in out["left"] if not x.startswith(QUOTES))]:
         typer.echo(f"  - {line}")
     return 0
 
 
 # ---- legal hold ------------------------------------------------------------------------------
+
 
 def set_hold(root, store, space_id, on: bool, reason: str | None, by: str) -> dict:
     """Put a shared space on legal hold, or lift it (R24). The caller has checked `by` is an
@@ -303,13 +360,20 @@ def set_hold(root, store, space_id, on: bool, reason: str | None, by: str) -> di
     if on and not reason:
         return {"error": "invalid_argument", "message": "A legal hold needs a reason."}
     if on:
-        store.spaces_set(space_id, held_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                         hold_reason=reason)
+        store.spaces_set(
+            space_id, held_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), hold_reason=reason
+        )
     else:
         store.spaces_set(space_id, held_at=None, hold_reason=None)
     sid = space_id if audit._SPACE.match(space_id) else None
-    audit.record(root, "hold.set" if on else "hold.clear", actor=by, via=_via(), space=sid,
-                 meta={"reason": reason, **({} if sid else {"space": space_id})})
+    audit.record(
+        root,
+        "hold.set" if on else "hold.clear",
+        actor=by,
+        via=_via(),
+        space=sid,
+        meta={"reason": reason, **({} if sid else {"space": space_id})},
+    )
     return {"ok": True, "space": space_id, "held": on}
 
 
@@ -321,9 +385,13 @@ def cli_hold(args: list[str]) -> int:
     import typer
 
     from keepfold_business.tokens import ROOT, cli_store
-    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business hold",
-                                 description="Put a shared space on legal hold (no retention, "
-                                 "forget or sweep deletes in it) or lift the hold.")
+
+    ap = argparse.ArgumentParser(
+        parents=[ROOT],
+        prog="keepfold business hold",
+        description="Put a shared space on legal hold (no retention, "
+        "forget or sweep deletes in it) or lift the hold.",
+    )
     ap.add_argument("space", help="The space id.")
     ap.add_argument("--reason", default="", help="Why (needed to set a hold; 200 characters).")
     ap.add_argument("--clear", action="store_true", help="Lift the hold.")
@@ -353,7 +421,7 @@ def _escrow_parents(root: Path, dirs=()) -> dict[Path, list[tuple[Path, dict]]]:
     verified."""
     names = [*dirs]
     try:
-        if (bd := cfgmod.load(root).backup_dir):
+        if bd := cfgmod.load(root).backup_dir:
             names.insert(0, bd)
     except cfgmod.ConfigError:
         pass
@@ -363,7 +431,7 @@ def _escrow_parents(root: Path, dirs=()) -> dict[Path, list[tuple[Path, dict]]]:
         try:
             if not d.is_dir():
                 continue
-            if (m := rootbackup.read_manifest(d)):
+            if m := rootbackup.read_manifest(d):
                 out.setdefault(d.parent, {})[d] = m
                 continue
             out.setdefault(d, {})
@@ -380,7 +448,7 @@ def _kid(path: Path) -> str | None:
         for st in read_stanzas(path):
             if st.type in (bk.KEYRING, bk.SUBJECT) and len(st.args) > 1:
                 return st.args[1]
-    except (OSError, VaultError):
+    except OSError, VaultError:
         pass
     return None
 
@@ -457,11 +525,19 @@ def shred_backups(root, before: date, dirs=(), by: str = "cli") -> dict:
     root = Path(root).resolve()
     s = rootbackup.sealing(root, True)
     if not (parents := _escrow_parents(root, dirs)):
-        raise rootbackup.BackupError("No backup folder is known. Name one with --dir, or set "
-                                     "backup_dir in team.yaml.", "backup_dir_unknown")
+        raise rootbackup.BackupError(
+            "No backup folder is known. Name one with --dir, or set backup_dir in team.yaml.",
+            "backup_dir_unknown",
+        )
     cut = before.isoformat()
-    out = {"shredded": [], "backups": [], "subject_files": 0, "skipped": 0, "plain": [],
-           "escrows": 0}
+    out = {
+        "shredded": [],
+        "backups": [],
+        "subject_files": 0,
+        "skipped": 0,
+        "plain": [],
+        "escrows": 0,
+    }
     try:
         with rootbackup.keylock(root, "backup"):
             held = _held(root)
@@ -489,19 +565,43 @@ def shred_backups(root, before: date, dirs=(), by: str = "cli") -> dict:
                             names.add(f.name)
             hit = {c for k in kids for c in ring.covers(k)} & held
             if hit:
-                audit.record(root, "backup.shred", actor=by, via=_via(), result="refused",
-                             meta={"keys": 0, "held": len(hit), "blocked": len(kids),
-                                   **_kids_note(list(kids))})
-                return {"error": "on_hold", "message": HOLD_REFUSAL, "held": len(hit),
-                        "held_spaces": sorted(hit)}
+                audit.record(
+                    root,
+                    "backup.shred",
+                    actor=by,
+                    via=_via(),
+                    result="refused",
+                    meta={
+                        "keys": 0,
+                        "held": len(hit),
+                        "blocked": len(kids),
+                        **_kids_note(list(kids)),
+                    },
+                )
+                return {
+                    "error": "on_hold",
+                    "message": HOLD_REFUSAL,
+                    "held": len(hit),
+                    "held_spaces": sorted(hit),
+                }
             out["shredded"] = _shred_keys(root, ring, esc, list(kids), held)
             out["escrows"] = len(esc)
     except VaultError as e:
         raise rootbackup.BackupError(str(e), e.code) from None
     out["backups"] = sorted(names)
-    audit.record(root, "backup.shred", actor=by, via=_via(),
-                 meta={"keys": len(out["shredded"]), "held": 0, **_kids_note(out["shredded"]),
-                       "plain": len(out["plain"]), "skipped": out["skipped"]})
+    audit.record(
+        root,
+        "backup.shred",
+        actor=by,
+        via=_via(),
+        meta={
+            "keys": len(out["shredded"]),
+            "held": 0,
+            **_kids_note(out["shredded"]),
+            "plain": len(out["plain"]),
+            "skipped": out["skipped"],
+        },
+    )
     return out
 
 
@@ -525,8 +625,13 @@ def _shred_subject(root: Path, user_id: str, by: str) -> tuple[str, str | None]:
         code = "backup_io"
     else:
         if done:
-            audit.record(root, "backup.shred", actor=by, via=_via(),
-                         meta={"keys": 1, "held": 0, "subject": True, **_kids_note(done)})
+            audit.record(
+                root,
+                "backup.shred",
+                actor=by,
+                via=_via(),
+                meta={"keys": 1, "held": 0, "subject": True, **_kids_note(done)},
+            )
         return ("shredded" if done else "none"), None
     log.warning("backup key of a removed person was not shredded (%s)", code)
     return "failed", code
@@ -537,9 +642,11 @@ def _backups_left(root: Path, keys: list[str]) -> list[str]:
     team.yaml `backup_dir` names) are unreadable now (their key was shredded) and which still
     hold the vaults `keys` as they were. Without a known backup folder, or when the keyring
     cannot be read, the one general line."""
-    general = ["Backups of the team root (`keepfold business backup`) hold the page as it was "
-               "until you delete them, or shred their keys with `keepfold business "
-               "backup-shred`."]
+    general = [
+        "Backups of the team root (`keepfold business backup`) hold the page as it was "
+        "until you delete them, or shred their keys with `keepfold business "
+        "backup-shred`."
+    ]
     try:
         parents = _escrow_parents(root)
         if not parents:
@@ -559,21 +666,27 @@ def _backups_left(root: Path, keys: list[str]) -> list[str]:
                         ring, _ = _open_ring(root, rootbackup.sealing(root, True), [parent])
                     _, state = _probe(f.joinpath(*f"{rel}.zip.age".split("/")), ring)
                     (gone if state == "gone" else holds).append(f.name)
-    except (rootbackup.BackupError, VaultError, OSError):
+    except rootbackup.BackupError, VaultError, OSError:
         return general
     gone = sorted(set(gone) - set(holds))
     out = []
     if gone:
-        out.append(f"Backups made unreadable by a shredded key, though the files are still on "
-                   f"disk: {_names(gone)}.")
+        out.append(
+            f"Backups made unreadable by a shredded key, though the files are still on "
+            f"disk: {_names(gone)}."
+        )
     if holds:
-        out.append(f"Backups that still hold the page as it was: {_names(holds)}. Delete them, or "
-                   "run `keepfold business backup-shred --before DATE` (it refuses while a space "
-                   "is on legal hold).")
+        out.append(
+            f"Backups that still hold the page as it was: {_names(holds)}. Delete them, or "
+            "run `keepfold business backup-shred --before DATE` (it refuses while a space "
+            "is on legal hold)."
+        )
     if not (gone or holds):
         out.append("No backup in the backup folder holds it.")
-    out.append("Backups kept in other folders are not checked, and a copy of `keyring.age` made "
-               "before a shred still opens what that key covered.")
+    out.append(
+        "Backups kept in other folders are not checked, and a copy of `keyring.age` made "
+        "before a shred still opens what that key covered."
+    )
     return out
 
 
@@ -585,16 +698,26 @@ def cli_backup_shred(args: list[str]) -> int:
     import typer
 
     from keepfold_business.tokens import ROOT, cli_store
-    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business backup-shred",
-                                 description="Make old team backups unreadable: shred the keys of "
-                                 "the sealed backups made before a date. The files stay; nobody "
-                                 "can open them. Refused while a space on legal hold is in one. "
-                                 "Not erasure: a copy of keyring.age made before still opens them.")
-    ap.add_argument("--before", required=True, help="Shred backups made before this date "
-                    "(YYYY-MM-DD).")
-    ap.add_argument("--dir", action="append", default=[], metavar="FOLDER",
-                    help="A folder that holds backups and their keyring.age, besides the one "
-                    "backup_dir names in team.yaml (repeat for more).")
+
+    ap = argparse.ArgumentParser(
+        parents=[ROOT],
+        prog="keepfold business backup-shred",
+        description="Make old team backups unreadable: shred the keys of "
+        "the sealed backups made before a date. The files stay; nobody "
+        "can open them. Refused while a space on legal hold is in one. "
+        "Not erasure: a copy of keyring.age made before still opens them.",
+    )
+    ap.add_argument(
+        "--before", required=True, help="Shred backups made before this date (YYYY-MM-DD)."
+    )
+    ap.add_argument(
+        "--dir",
+        action="append",
+        default=[],
+        metavar="FOLDER",
+        help="A folder that holds backups and their keyring.age, besides the one "
+        "backup_dir names in team.yaml (repeat for more).",
+    )
     a = ap.parse_args(args)
     try:
         day = date.fromisoformat(a.before)
@@ -609,32 +732,46 @@ def cli_backup_shred(args: list[str]) -> int:
         with seams.acting_as(op):
             out = shred_backups(root, day, a.dir, by=op.view.user_id)
     except rootbackup.BackupError as e:
-        typer.echo(f"Not shredded ({e.code}): {e}" if e.code != "backup_refused"
-                   else f"Not shredded: {e}", err=True)
+        typer.echo(
+            f"Not shredded ({e.code}): {e}" if e.code != "backup_refused" else f"Not shredded: {e}",
+            err=True,
+        )
         return 1
     if "error" in out:
-        typer.echo(f"Not shredded: {out['message']} {out['held']} space(s) on hold are in "
-                   f"backups made before {day}: {', '.join(out['held_spaces'])}. Nothing was "
-                   "changed.", err=True)
+        typer.echo(
+            f"Not shredded: {out['message']} {out['held']} space(s) on hold are in "
+            f"backups made before {day}: {', '.join(out['held_spaces'])}. Nothing was "
+            "changed.",
+            err=True,
+        )
         return 1
     n = len(out["shredded"])
-    typer.echo(f"Shredded {n} backup key{'s' * (n != 1)}: {len(out['backups'])} backup(s) made "
-               f"before {day} can no longer be opened"
-               + (f" ({_names(out['backups'])})." if out["backups"] else "."))
+    typer.echo(
+        f"Shredded {n} backup key{'s' * (n != 1)}: {len(out['backups'])} backup(s) made "
+        f"before {day} can no longer be opened"
+        + (f" ({_names(out['backups'])})." if out["backups"] else ".")
+    )
     if out["subject_files"]:
-        typer.echo(f"{out['subject_files']} personal-space file(s) in them still open: a person's "
-                   "key is shredded when that person is removed.")
+        typer.echo(
+            f"{out['subject_files']} personal-space file(s) in them still open: a person's "
+            "key is shredded when that person is removed."
+        )
     if out["skipped"]:
-        typer.echo(f"Warning: {out['skipped']} file(s) do not open under this team's keyring "
-                   "(damaged, forged, or another server's), so nothing was shredded for them.",
-                   err=True)
+        typer.echo(
+            f"Warning: {out['skipped']} file(s) do not open under this team's keyring "
+            "(damaged, forged, or another server's), so nothing was shredded for them.",
+            err=True,
+        )
     if out["plain"]:
-        typer.echo(f"{len(out['plain'])} plain backup(s) are not encrypted; delete them: "
-                   f"{_names(out['plain'])}")
+        typer.echo(
+            f"{len(out['plain'])} plain backup(s) are not encrypted; delete them: "
+            f"{_names(out['plain'])}"
+        )
     return 0
 
 
 # ---- offboarding -----------------------------------------------------------------------------
+
 
 def _drop_proposals(root: Path, who, result: str) -> tuple[int, int]:
     """Delete (text and file) the open proposals of every live space for which `who(record)` is
@@ -656,16 +793,24 @@ def _drop_proposals(root: Path, who, result: str) -> tuple[int, int]:
             if rec is None or who(rec):
                 qid = p.stem
                 vault.remove(p)
-                queue._event(vault, "queue_done", {"ref": qid, "result": result, "by": "system"},
-                             "system")
+                queue._event(
+                    vault, "queue_done", {"ref": qid, "result": result, "by": "system"}, "system"
+                )
                 n += 1
         if n:
             queue.refresh(vault)  # the proposals left lose their refs to the deleted ones
     return n, kept
 
 
-def remove_user(root, store, user_id: str, by: str, export: bool = True,
-                keep_backup_key: bool = False, reason: str | None = None) -> dict:
+def remove_user(
+    root,
+    store,
+    user_id: str,
+    by: str,
+    export: bool = True,
+    keep_backup_key: bool = False,
+    reason: str | None = None,
+) -> dict:
     """Offboard a user who is already disabled (or deleted): their personal space is zipped first
     (`export`: the path is returned), then removed with its SQLite stores compacted; their open
     proposals are deleted, their tokens revoked and grants removed, and the user is marked deleted
@@ -718,33 +863,67 @@ def remove_user(root, store, user_id: str, by: str, export: bool = True,
     code = None
     if keep_backup_key:
         state = "kept"
-        audit.record(root, "backup.shred", actor=by, via=_via(), result="kept",
-                     meta={"keys": 0, "held": 0, "subject": True, "reason_len": len(reason),
-                           **_kids_note([rootbackup.subject_kid(user_id)])})
+        audit.record(
+            root,
+            "backup.shred",
+            actor=by,
+            via=_via(),
+            result="kept",
+            meta={
+                "keys": 0,
+                "held": 0,
+                "subject": True,
+                "reason_len": len(reason),
+                **_kids_note([rootbackup.subject_kid(user_id)]),
+            },
+        )
     else:
         state, code = _shred_subject(root, user_id, by)
-    audit.record(root, "forget.user", actor=by, via=_via(),
-                 meta={"export": bool(zipped), "proposals": dropped, "grants": len(grants),
-                       "groups": memberships, "mappings": mappings, "kept_under_hold": held,
-                       "backup_key": state, **({"backup_key_code": code} if code else {}),
-                       **({"reason_len": len(reason)} if keep_backup_key else {})})
-    left = {"shredded": "Their personal space in older team backups is now unreadable. Their name "
-                        "and email in older copies of team.db, and their pages and events in "
-                        "shared spaces, stay in those backups until the backups are shredded or "
-                        "deleted.",
-            "kept": "Their backup key was kept on purpose (legal claims): older backups still "
-                    "open with their personal space in them.",
-            "failed": "Their backup key could not be shredded now (the removal is done). Fix the "
-                      "cause and run the removal again.",
-            "none": "No backup key of theirs was found, so older backups are unchanged. Plain "
-                    "backups hold their personal space until you delete them."}[state]
-    return {"ok": True, "user": user_id, "export": str(zipped) if zipped else None,
-            "proposals": dropped, "grants": len(grants), "mappings": mappings,
-            "kept_under_hold": held, "backup_key": state, "left": [left],
-            **({"backup_key_code": code} if code else {})}
+    audit.record(
+        root,
+        "forget.user",
+        actor=by,
+        via=_via(),
+        meta={
+            "export": bool(zipped),
+            "proposals": dropped,
+            "grants": len(grants),
+            "groups": memberships,
+            "mappings": mappings,
+            "kept_under_hold": held,
+            "backup_key": state,
+            **({"backup_key_code": code} if code else {}),
+            **({"reason_len": len(reason)} if keep_backup_key else {}),
+        },
+    )
+    left = {
+        "shredded": "Their personal space in older team backups is now unreadable. Their name "
+        "and email in older copies of team.db, and their pages and events in "
+        "shared spaces, stay in those backups until the backups are shredded or "
+        "deleted.",
+        "kept": "Their backup key was kept on purpose (legal claims): older backups still "
+        "open with their personal space in them.",
+        "failed": "Their backup key could not be shredded now (the removal is done). Fix the "
+        "cause and run the removal again.",
+        "none": "No backup key of theirs was found, so older backups are unchanged. Plain "
+        "backups hold their personal space until you delete them.",
+    }[state]
+    return {
+        "ok": True,
+        "user": user_id,
+        "export": str(zipped) if zipped else None,
+        "proposals": dropped,
+        "grants": len(grants),
+        "mappings": mappings,
+        "kept_under_hold": held,
+        "backup_key": state,
+        "left": [left],
+        **({"backup_key_code": code} if code else {}),
+    }
 
 
 # ---- the jobs --------------------------------------------------------------------------------
+
 
 def _old_pages(vault: Vault, days: float) -> list[str]:
     """Ids of the pages not changed for `days` days (the file's time), oldest first."""
@@ -774,8 +953,14 @@ def retention_pass(root, store) -> list[dict]:
             if not days or not _marked(path):
                 continue
             if sp["held_at"]:  # legal hold: nothing is deleted
-                audit.record(root, "retention.pass", actor="system", via="job", space=sp["id"],
-                             meta={"pages": 0, "proposals": 0, "days": days, "held": True})
+                audit.record(
+                    root,
+                    "retention.pass",
+                    actor="system",
+                    via="job",
+                    space=sp["id"],
+                    meta={"pages": 0, "proposals": 0, "days": days, "held": True},
+                )
                 continue
             vault, gone = Vault(path), []
             old = _old_pages(vault, days)[:RETENTION_PAGES]
@@ -799,16 +984,26 @@ def retention_pass(root, store) -> list[dict]:
                 rec = queue._load(vault, p)
                 if rec is None or rec["ts"] < cut:
                     vault.remove(p)
-                    queue._event(vault, "queue_done", {"ref": p.stem, "result": "expired",
-                                                       "by": "system"}, "system")
+                    queue._event(
+                        vault,
+                        "queue_done",
+                        {"ref": p.stem, "result": "expired", "by": "system"},
+                        "system",
+                    )
                     props += 1
             if props:
                 queue.refresh(vault)
             if gone or props:
                 out.append({"space": sp["id"], "pages": len(gone), "proposals": props})
-                audit.record(root, "retention.pass", actor="system", via="job", space=sp["id"],
-                             ids=gone, meta={"pages": len(gone), "proposals": props,
-                                             "days": days})
+                audit.record(
+                    root,
+                    "retention.pass",
+                    actor="system",
+                    via="job",
+                    space=sp["id"],
+                    ids=gone,
+                    meta={"pages": len(gone), "proposals": props, "days": days},
+                )
     return out
 
 
@@ -818,7 +1013,8 @@ def forget_due_pass(root, store) -> int:
     vault that had any. A vault that fails is logged by type only and the rest go on."""
     root, total = Path(root).resolve(), 0
     keys = [s["id"] for s in store.spaces_list() if not s["held_at"]] + [  # held: no sweep
-        u["id"] for u in store.users_list() if u["status"] != "deleted"]
+        u["id"] for u in store.users_list() if u["status"] != "deleted"
+    ]
     with seams.acting_as(access.SYSTEM), taint.pinned(spaces._pinned(root)):
         for key in keys:
             path = root / ("users" if key.startswith("u-") else "spaces") / key
@@ -831,8 +1027,9 @@ def forget_due_pass(root, store) -> int:
                 continue
             if n:
                 total += n
-                audit.record(root, "forget.due", actor="system", via="job", space=key,
-                             meta={"lines": n})
+                audit.record(
+                    root, "forget.due", actor="system", via="job", space=key, meta={"lines": n}
+                )
     return total
 
 
@@ -840,10 +1037,19 @@ def team_parts(root, cfg) -> tuple[list, list]:
     """No routes; the three jobs: the //forget sweep, retention and the exports clean-up. None
     runs at start, so a server that has just come up does no deleting before it is asked."""
     from keepfold_business.server import Job
+
     return [], [
-        Job("cascade.forget_due", lambda: forget_due_pass(root, Store(root)),
-            every=FORGET_EVERY, on_start=False),
-        Job("cascade.retention", lambda: retention_pass(root, Store(root)),
-            every=RETENTION_EVERY, on_start=False),
-        Job("cascade.exports", lambda: exports.expire(root), every=EXPORTS_EVERY,
-            on_start=False)]
+        Job(
+            "cascade.forget_due",
+            lambda: forget_due_pass(root, Store(root)),
+            every=FORGET_EVERY,
+            on_start=False,
+        ),
+        Job(
+            "cascade.retention",
+            lambda: retention_pass(root, Store(root)),
+            every=RETENTION_EVERY,
+            on_start=False,
+        ),
+        Job("cascade.exports", lambda: exports.expire(root), every=EXPORTS_EVERY, on_start=False),
+    ]

@@ -34,6 +34,7 @@ def _loguru_quiet():
     """loguru's default sink keeps the stderr of whichever test imported it first (closed by
     now); only the download's own capture sink may run here."""
     from loguru import logger
+
     logger.remove()
     yield
     logger.add(sys.stderr)
@@ -44,25 +45,35 @@ def _download(monkeypatch, err):
         assert download
         if isinstance(err, tuple):  # (what fastembed logs, what it then raises)
             from loguru import logger
+
             logger.error(err[0])
             raise err[1]
         raise err
+
     monkeypatch.setattr(semantic, "load_embedder", fail)
     monkeypatch.setattr(semantic, "_snapshot", lambda *a: None)  # the pinned fetch (G11) too
     return CliRunner().invoke(cli.app, ["model", "download"])
 
 
-@pytest.mark.parametrize("err, words", [
-    (OSError(28, "No space left on device"), "disk is full"),
-    (ValueError("[WinError 112] os error 112"), "disk is full"),
-    (OSError("407 Proxy Authentication Required"), "proxy refused"),
-    (("Could not download model from HuggingFace: [SSL: CERTIFICATE_VERIFY_FAILED] "
-      "certificate verify failed", ValueError("Could not load model x from any source.")),
-     "Your network blocked huggingface.co"),
-    (TimeoutError("The read operation timed out"), "took too long"),
-    (ConnectionError("[Errno 11001] getaddrinfo failed"), "Could not reach huggingface.co"),
-    (RuntimeError("something odd"), "download stopped"),
-])
+@pytest.mark.parametrize(
+    "err, words",
+    [
+        (OSError(28, "No space left on device"), "disk is full"),
+        (ValueError("[WinError 112] os error 112"), "disk is full"),
+        (OSError("407 Proxy Authentication Required"), "proxy refused"),
+        (
+            (
+                "Could not download model from HuggingFace: [SSL: CERTIFICATE_VERIFY_FAILED] "
+                "certificate verify failed",
+                ValueError("Could not load model x from any source."),
+            ),
+            "Your network blocked huggingface.co",
+        ),
+        (TimeoutError("The read operation timed out"), "took too long"),
+        (ConnectionError("[Errno 11001] getaddrinfo failed"), "Could not reach huggingface.co"),
+        (RuntimeError("something odd"), "download stopped"),
+    ],
+)
 def test_each_failure_is_one_plain_sentence_and_exit_1(monkeypatch, trust, err, words, home):
     r = _download(monkeypatch, err)
     assert r.exit_code == 1, r.output
@@ -77,6 +88,7 @@ def test_each_failure_is_one_plain_sentence_and_exit_1(monkeypatch, trust, err, 
 
 def test_truststore_only_in_the_download_and_its_absence_is_fine(monkeypatch, trust):
     import keepfold  # noqa: F401  (importing keepfold never injects)
+
     assert trust == []
     monkeypatch.setitem(sys.modules, "truststore", None)  # import fails
     r = _download(monkeypatch, ConnectionError("getaddrinfo failed"))
@@ -84,12 +96,20 @@ def test_truststore_only_in_the_download_and_its_absence_is_fine(monkeypatch, tr
 
 
 def test_proxy_env_copies_the_system_proxy_only_when_unset(monkeypatch):
-    sys_proxy = {"https": "http://proxy.campus:8080", "http": "http://proxy.campus:8080",
-                 "ftp": "ftp://x", "no": "localhost"}
+    sys_proxy = {
+        "https": "http://proxy.campus:8080",
+        "http": "http://proxy.campus:8080",
+        "ftp": "ftp://x",
+        "no": "localhost",
+    }
     monkeypatch.setattr(_proc.urllib.request, "getproxies", lambda: sys_proxy)
     env = _proc.proxy_env({"PATH": "p"})
-    assert env == {"PATH": "p", "HTTPS_PROXY": "http://proxy.campus:8080",
-                   "HTTP_PROXY": "http://proxy.campus:8080", "NO_PROXY": "localhost"}
+    assert env == {
+        "PATH": "p",
+        "HTTPS_PROXY": "http://proxy.campus:8080",
+        "HTTP_PROXY": "http://proxy.campus:8080",
+        "NO_PROXY": "localhost",
+    }
     mine = {"https_proxy": "http://mine:1"}
     assert _proc.proxy_env(mine) == mine  # the user's own setting wins, nothing added
 
@@ -111,8 +131,9 @@ class _Proc:
 
 
 def test_download_children_get_the_system_proxy(monkeypatch):
-    monkeypatch.setattr(_proc.urllib.request, "getproxies",
-                        lambda: {"https": "http://proxy.campus:8080"})
+    monkeypatch.setattr(
+        _proc.urllib.request, "getproxies", lambda: {"https": "http://proxy.campus:8080"}
+    )
     for k in _proc._PROXY_VARS:
         monkeypatch.setenv(k, "")
     envs = []
@@ -137,4 +158,5 @@ def test_the_disk_sentence_names_the_model_and_its_size():
     nli = cli._download_error(full, [], "disagreement model", "about 359 MB")
     assert "the disagreement model needs about 359 MB free" in nli
     assert "The disagreement model download stopped" in cli._download_error(
-        RuntimeError("odd {x}"), [], "disagreement model")  # braces in the error stay inert
+        RuntimeError("odd {x}"), [], "disagreement model"
+    )  # braces in the error stay inert

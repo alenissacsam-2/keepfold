@@ -29,8 +29,19 @@ def ts(days_ago: int, hour: int = 10) -> str:
 
 def seed(root, recs):
     """Audit records with chosen timestamps: (days_ago, action, actor, space, result, hour)."""
-    rows = [{"ts": ts(d, h), "action": a, "actor": who, "via": "web", "space": sp, "ids": [],
-             "result": res, "meta": {"ip": IP}} for d, a, who, sp, res, h in recs]
+    rows = [
+        {
+            "ts": ts(d, h),
+            "action": a,
+            "actor": who,
+            "via": "web",
+            "space": sp,
+            "ids": [],
+            "result": res,
+            "meta": {"ip": IP},
+        }
+        for d, a, who, sp, res, h in recs
+    ]
     with audit._filelock(root):
         audit._append(root, sorted(rows, key=lambda r: r["ts"]))
 
@@ -49,14 +60,21 @@ def test_only_an_admin_may_ask(w):
 
 def test_counts_per_user_space_and_day_match_the_log(w):
     a, b = w.ids["a"], w.ids["b"]
-    seed(w.root, [
-        (0, "mcp.read", a, "hr", "ok", 9), (0, "web.read", a, "hr", "ok", 9),
-        (0, "mcp.read", b, None, "ok", 9), (0, "mcp.read", b, None, "denied", 9),
-        (0, "mcp.write", a, "hr", "ok", 11), (1, "mcp.write", a, "hr", "ok", 11),
-        (1, "queue.propose", b, "hr", "ok", 12), (1, "queue.approve", a, "hr", "ok", 12),
-        (2, "auth.signin", b, None, "ok", 8),
-        (40, "mcp.write", a, "hr", "ok", 8),  # outside a 30-day window
-    ])
+    seed(
+        w.root,
+        [
+            (0, "mcp.read", a, "hr", "ok", 9),
+            (0, "web.read", a, "hr", "ok", 9),
+            (0, "mcp.read", b, None, "ok", 9),
+            (0, "mcp.read", b, None, "denied", 9),
+            (0, "mcp.write", a, "hr", "ok", 11),
+            (1, "mcp.write", a, "hr", "ok", 11),
+            (1, "queue.propose", b, "hr", "ok", 12),
+            (1, "queue.approve", a, "hr", "ok", 12),
+            (2, "auth.signin", b, None, "ok", 8),
+            (40, "mcp.write", a, "hr", "ok", 8),  # outside a 30-day window
+        ],
+    )
     j = body(w).json()
     users = {u["id"]: u for u in j["users"]}
     ua, ub = users[a], users[b]
@@ -89,8 +107,11 @@ def test_daily_has_one_row_per_day_with_zeros(w):
     assert days == sorted(days) and days[-1] == ts(0)[:10] and days[0] == ts(6)[:10]
     assert next(d for d in j["daily"] if d["day"] == ts(3)[:10])["reads"] == 1
     assert next(d for d in j["daily"] if d["day"] == ts(5)[:10]) == {
-        "day": ts(5)[:10], "active_users": 0, "reads": 0, "writes": 0}
-
+        "day": ts(5)[:10],
+        "active_users": 0,
+        "reads": 0,
+        "writes": 0,
+    }
 
 
 def test_a_failed_sign_in_is_not_activity(w):
@@ -98,6 +119,7 @@ def test_a_failed_sign_in_is_not_activity(w):
     seed(w.root, [(5, "auth.fail", b, None, "ok", 9), (5, "auth.lockout", b, None, "ok", 9)])
     j = body(w, U + "?days=7").json()
     assert next(d for d in j["daily"] if d["day"] == ts(5)[:10])["active_users"] == 0
+
 
 def test_days_clamps_and_a_bad_value_falls_back(w):
     assert len(body(w, U + "?days=0").json()["daily"]) == 1

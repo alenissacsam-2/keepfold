@@ -28,9 +28,13 @@ def vroot(tmp_path):
     (r / ".keepfold").mkdir(parents=True)
     (r / "catalog.yaml").write_text("schema: 1\ndomains: []\n", encoding="utf-8")
     note(r, "me/core.md", "id: core\n", "# Core\n\n## Core\n- Call me Sam.\n")
-    note(r, "me/preferences.md", "id: preferences\n",
-         "# Preferences\n\n## Coding\n- CANARY-CODE-4Q Python first.\n\n"
-         "## Personal\n- CANARY-PERS-4Q likes long walks.\n")
+    note(
+        r,
+        "me/preferences.md",
+        "id: preferences\n",
+        "# Preferences\n\n## Coding\n- CANARY-CODE-4Q Python first.\n\n"
+        "## Personal\n- CANARY-PERS-4Q likes long walks.\n",
+    )
     return r
 
 
@@ -47,8 +51,9 @@ def session(root, client, body, mode=MODERN, **kw):
     add_middleware(server, spy)
 
     async def main():
-        async with Client(server, mode=mode, client_info=Implementation(name=client, version="1"),
-                          **kw) as c:
+        async with Client(
+            server, mode=mode, client_info=Implementation(name=client, version="1"), **kw
+        ) as c:
             return await body(c), c.protocol_version
 
     out, version = anyio.run(main)
@@ -73,10 +78,15 @@ def test_discover_not_initialize_carries_the_core(vroot):
     assert got == mcp_server.INSTRUCTIONS  # its prime hook gives Claude Code the core
 
 
-@pytest.mark.parametrize("client, core", [
-    ("claude-ai", True), ("cursor-vscode", True),
-    ("some-new-app", True),  # an unknown app: the core only
-    ("claude-code", False)])  # the name is read from this request's _meta, not a fallback
+@pytest.mark.parametrize(
+    "client, core",
+    [
+        ("claude-ai", True),
+        ("cursor-vscode", True),
+        ("some-new-app", True),  # an unknown app: the core only
+        ("claude-code", False),
+    ],
+)  # the name is read from this request's _meta, not a fallback
 def test_per_client_tools_list(vroot, client, core):
     got, seen, version = session(vroot, client, _prime_description)
     assert version == MODERN and "initialize" not in seen and "tools/list" in seen
@@ -84,9 +94,10 @@ def test_per_client_tools_list(vroot, client, core):
     assert got == (f"{plain}\n\n{CORE}" if core else plain)
 
 
-@pytest.mark.parametrize("client, seen", [
-    ("claude-ai", {"CODE", "PERS"}), ("cursor-vscode", {"CODE"}),
-    ("some-new-app", set())])  # an unknown app: the core only (fail closed)
+@pytest.mark.parametrize(
+    "client, seen",
+    [("claude-ai", {"CODE", "PERS"}), ("cursor-vscode", {"CODE"}), ("some-new-app", set())],
+)  # an unknown app: the core only (fail closed)
 def test_scoped_prime(vroot, client, seen):
     async def prime(c):
         r = await c.call_tool("keepfold_prime", {"prompt": "help me write python code and walk"})
@@ -110,9 +121,16 @@ def test_elicitation_without_initialize(vroot):
         return ElicitResult(action="accept", content={"yes": True})
 
     async def patch(c):
-        r = await c.call_tool("keepfold_patch", {
-            "id": "me/preferences", "op": "append_to_section", "target": "Coding",
-            "text": "- Tabs over spaces", "user_confirmed": True})
+        r = await c.call_tool(
+            "keepfold_patch",
+            {
+                "id": "me/preferences",
+                "op": "append_to_section",
+                "target": "Coding",
+                "text": "- Tabs over spaces",
+                "user_confirmed": True,
+            },
+        )
         assert not r.is_error, r.content
         return r.structured_content
 
@@ -120,6 +138,9 @@ def test_elicitation_without_initialize(vroot):
     assert version == MODERN and "initialize" not in seen
     assert out["changed"] is True and len(asked) == 1
     assert "Tabs over spaces" in asked[0].message
-    (change,) = [e["payload"]["change"] for e in events(vroot) if e["kind"] == "change"
-                 and e["payload"].get("change", {}).get("id") == "preferences"]
+    (change,) = [
+        e["payload"]["change"]
+        for e in events(vroot)
+        if e["kind"] == "change" and e["payload"].get("change", {}).get("id") == "preferences"
+    ]
     assert (change["tier"], change["confirm"]) == ("confirmed", "clicked")

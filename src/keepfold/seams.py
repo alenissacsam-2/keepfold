@@ -31,9 +31,11 @@ API = 1  # the business package refuses to load against another
 GROUP = "keepfold.business"
 MARKER = ".keepfold/business.json"
 RESTAT_S = 5.0  # how long a vault's marked or unmarked state is trusted before a new stat
-DENIED = ("This vault belongs to a Keepfold Business team and is not open to this caller. "
-          "Open it through the team server, or run `keepfold vault release <path>` to make it "
-          "a plain vault again.")
+DENIED = (
+    "This vault belongs to a Keepfold Business team and is not open to this caller. "
+    "Open it through the team server, or run `keepfold vault release <path>` to make it "
+    "a plain vault again."
+)
 
 _MARKED: dict[Path, tuple[float, bool]] = {}  # vault root -> (monotonic restat time, marked)
 _CALLER: ContextVar[object | None] = ContextVar("keepfold_caller", default=None)
@@ -54,9 +56,9 @@ def business_mode(root: Path) -> bool:
         try:
             os.stat(Path(root) / MARKER)
             marked = True
-        except (FileNotFoundError, NotADirectoryError):
+        except FileNotFoundError, NotADirectoryError:
             marked = False
-        except (OSError, ValueError):
+        except OSError, ValueError:
             marked = True
         hit = _MARKED[root] = (now + RESTAT_S, marked)
     return hit[1]
@@ -114,8 +116,11 @@ def filter() -> Filter | None:  # noqa: A001  (the design's name)
         log.warning("the business filter did not load: %s", type(e).__name__)
         return None
     if getattr(f, "api", None) != API:
-        log.warning("the business filter's API is %r, not %d; denying business vaults",
-                    getattr(f, "api", None), API)
+        log.warning(
+            "the business filter's API is %r, not %d; denying business vaults",
+            getattr(f, "api", None),
+            API,
+        )
         return None
     return f
 

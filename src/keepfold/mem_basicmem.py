@@ -39,15 +39,21 @@ MAX_DEPTH = 8
 MAX_FILES = 20000
 MAX_NOTE = 1024 * 1024
 _FM_LINES = 200
-_HINT = {"preference": "preference", "preferences": "preference", "decision": "decision",
-         "goal": "goal", "goals": "goal"}
-_AI = re.compile(r"\b(claude|gpt|chatgpt|gemini|copilot|llm|assistant|openai|anthropic|ai)\b",
-                 re.I)
+_HINT = {
+    "preference": "preference",
+    "preferences": "preference",
+    "decision": "decision",
+    "goal": "goal",
+    "goals": "goal",
+}
+_AI = re.compile(r"\b(claude|gpt|chatgpt|gemini|copilot|llm|assistant|openai|anthropic|ai)\b", re.I)
 _ORIGIN_KEYS = ("source", "author", "created_by", "generator", "agent")
 _KEY = re.compile(r"^([A-Za-z0-9_.-]{1,64})\s*:\s*(.*)$")
 _OBS = re.compile(r"^\s{0,8}[-*+]\s+\[([^\[\]\n]{1,64})\]\s+(\S.*)$")
-_REL = re.compile(r"^\s{0,8}[-*+]\s+(?:([A-Za-z][\w -]{0,62}?)\s+)?"
-                  r"\[\[([^\[\]\n|]{1,256})(?:\|[^\]\n]*)?\]\](.*)$")
+_REL = re.compile(
+    r"^\s{0,8}[-*+]\s+(?:([A-Za-z][\w -]{0,62}?)\s+)?"
+    r"\[\[([^\[\]\n|]{1,256})(?:\|[^\]\n]*)?\]\](.*)$"
+)
 _TAG = re.compile(r"(?:^|\s)#(\w[\w/-]*)")
 _FENCE = re.compile(r"^\s{0,3}(```|~~~)")
 _HEADING = re.compile(r"^#\s+(\S.*)$")
@@ -58,8 +64,9 @@ class _Note:
 
     def __init__(self, fm: dict[str, Any], body: str, stem: str) -> None:
         self.fm, self.body = fm, body
-        heading = next((m.group(1) for ln in body.split("\n", 50)[:50]
-                        if (m := _HEADING.match(ln))), "")
+        heading = next(
+            (m.group(1) for ln in body.split("\n", 50)[:50] if (m := _HEADING.match(ln))), ""
+        )
         self.title = str(fm.get("title") or "").strip() or heading.strip() or stem
 
 
@@ -73,8 +80,9 @@ def _frontmatter(text: str) -> tuple[dict[str, Any], str]:
     lines = text.split("\n")
     if lines[0].strip() != "---":
         return {}, text
-    end = next((i for i in range(1, min(len(lines), _FM_LINES)) if lines[i].strip() in
-                ("---", "...")), 0)
+    end = next(
+        (i for i in range(1, min(len(lines), _FM_LINES)) if lines[i].strip() in ("---", "...")), 0
+    )
     if not end:
         return {}, text
     fm: dict[str, Any] = {}
@@ -90,7 +98,7 @@ def _frontmatter(text: str) -> tuple[dict[str, Any], str]:
             fm[key].append(_unquote(ln.strip()[2:]))
         if len(fm) >= 100:
             break
-    return fm, "\n".join(lines[end + 1:]).strip()
+    return fm, "\n".join(lines[end + 1 :]).strip()
 
 
 class _State:
@@ -101,6 +109,7 @@ class _State:
 
 def _walk(path: Path, st: _State) -> Iterator[tuple[str, Path | None, str]]:
     """(relative path, file or None, skip reason), in sorted order, within the caps."""
+
     def one(p: Path, rel: str, size: int) -> tuple[str, Path | None, str] | None:
         if st.files >= MAX_FILES:
             return rel, None, "too many files"
@@ -129,7 +138,7 @@ def _walk(path: Path, st: _State) -> Iterator[tuple[str, Path | None, str]]:
                 else:
                     yield from rec(Path(e.path), r + "/", depth + 1)
             elif e.is_file(follow_symlinks=False) and e.name.lower().endswith(".md"):
-                if (x := one(Path(e.path), r, e.stat(follow_symlinks=False).st_size)):
+                if x := one(Path(e.path), r, e.stat(follow_symlinks=False).st_size):
                     yield x
 
     if path.is_dir():
@@ -195,24 +204,37 @@ def _items(path: Path, rep: memrec.Report) -> Iterator[tuple[int, Any]]:
     rep.truncated = st.cut
 
 
-def _note(rel: str, note: _Note, nid: str, names: dict[str, str], project: str,
-          rep: memrec.Report, n: int) -> Iterator[tuple[int, Any]]:
+def _note(
+    rel: str, note: _Note, nid: str, names: dict[str, str], project: str, rep: memrec.Report, n: int
+) -> Iterator[tuple[int, Any]]:
     fm = note.fm
     for k in fm:
         if k in memrec.FORBIDDEN:
             rep.forbidden[k] += 1
-    tags = [t.lstrip("#") for t in (fm["tags"] if isinstance(fm.get("tags"), list)
-                                    else _scalar(fm.get("tags")).split(",")) if t.strip()]
-    base: dict[str, Any] = {"source_tool": TOOL, "origin": _origin(fm),
-                            "scope": {"project": project} if project else {}}
+    tags = [
+        t.lstrip("#")
+        for t in (
+            fm["tags"] if isinstance(fm.get("tags"), list) else _scalar(fm.get("tags")).split(",")
+        )
+        if t.strip()
+    ]
+    base: dict[str, Any] = {
+        "source_tool": TOOL,
+        "origin": _origin(fm),
+        "scope": {"project": project} if project else {},
+    }
     if memrec._time(fm.get("created")) is not None:
         base["source_time"], base["time_source"] = fm["created"], "created"
     extra = {"type": _scalar(fm.get("type")) or "note", "path": rel}
     if _scalar(fm.get("permalink")):
         extra["permalink"] = _scalar(fm["permalink"])
     for k, v in fm.items():
-        if k not in ("title", "tags", "type", "permalink", "created") \
-                and k not in memrec.FORBIDDEN and isinstance(v, str) and v:
+        if (
+            k not in ("title", "tags", "type", "permalink", "created")
+            and k not in memrec.FORBIDDEN
+            and isinstance(v, str)
+            and v
+        ):
             extra[f"meta.{k}"] = v
     obs: list[dict[str, Any]] = []
     rels: list[dict[str, Any]] = []
@@ -226,22 +248,46 @@ def _note(rel: str, note: _Note, nid: str, names: dict[str, str], project: str,
             cat = m.group(1).strip()
             text = " ".join(_TAG.sub("", m.group(2)).split())
             otags = list(dict.fromkeys(_TAG.findall(m.group(2))))
-            obs.append(dict(base, kind="claim", text=text, category=cat, tags=otags,
-                            source_id=f"{nid}#o{len(obs) + 1}", title=note.title,
-                            kind_hint=_HINT.get(cat.lower(), "other")))
+            obs.append(
+                dict(
+                    base,
+                    kind="claim",
+                    text=text,
+                    category=cat,
+                    tags=otags,
+                    source_id=f"{nid}#o{len(obs) + 1}",
+                    title=note.title,
+                    kind_hint=_HINT.get(cat.lower(), "other"),
+                )
+            )
         elif m := _REL.match(ln):
             kind = "_".join((m.group(1) or "links_to").lower().split())  # not `rel`: the note path
             tgt = m.group(2).strip()
             rels.append({"id": names.get(tgt.lower(), tgt), "rel": kind, "_t": tgt})
-    page = dict(base, kind="page", text=note.body, title=note.title, tags=tags, source_id=nid,
-                extra=extra, links=[{"id": r["id"], "rel": r["rel"]} for r in rels])
+    page = dict(
+        base,
+        kind="page",
+        text=note.body,
+        title=note.title,
+        tags=tags,
+        source_id=nid,
+        extra=extra,
+        links=[{"id": r["id"], "rel": r["rel"]} for r in rels],
+    )
     yield n, page
     for r in obs:
         yield n, dict(r, extra={"type": extra["type"], "path": rel})
     for i, r in enumerate(rels, 1):
-        yield n, dict(base, kind="link", source_id=f"{nid}#r{i}",
-                      text=f"{note.title} {r['rel']} {r['_t']}", links=[
-                          {"id": r["id"], "rel": r["rel"]}])
+        yield (
+            n,
+            dict(
+                base,
+                kind="link",
+                source_id=f"{nid}#r{i}",
+                text=f"{note.title} {r['rel']} {r['_t']}",
+                links=[{"id": r["id"], "rel": r["rel"]}],
+            ),
+        )
 
 
 def read(path: str | Path, report: memrec.Report | None = None) -> Iterator[memrec.Record]:
@@ -255,5 +301,6 @@ def manifest(path: str | Path) -> dict[str, Any]:
     counts: dict[str, int] = {}
     for rec in read(path):
         counts[rec.kind] = counts.get(rec.kind, 0) + 1
-    return memrec.Manifest(source_tool=TOOL, adapter_version=ADAPTER_VERSION,
-                           counts=counts).to_dict()
+    return memrec.Manifest(
+        source_tool=TOOL, adapter_version=ADAPTER_VERSION, counts=counts
+    ).to_dict()

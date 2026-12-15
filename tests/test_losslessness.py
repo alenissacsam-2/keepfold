@@ -59,8 +59,10 @@ SAME = [
     ("Uses Vim", "uses vim"),
     ("Studies algorithms daily", "Studying algorithm daily"),
     ("Uses Vim for editing code", "Uses Vim for code editing"),
-    ("Preparing for GATE exam (until 2027-02-15)",
-     "Preparing for the GATE exam (until 2027-02-15)"),
+    (
+        "Preparing for GATE exam (until 2027-02-15)",
+        "Preparing for the GATE exam (until 2027-02-15)",
+    ),
     ("Walks 5 km every morning", "Walking 5 km every morning"),
     ("Prefers Rust over Go", "Prefers Rust over Go."),
 ]
@@ -75,8 +77,15 @@ def warm(request, monkeypatch):
 
 
 def row(text, tier, n, day):
-    return {"page": "preferences", "id": f"c-{'ab'[n] * 5}", "text": text, "tier": tier,
-            "day": day, "line_no": n, "section": "Coding"}
+    return {
+        "page": "preferences",
+        "id": f"c-{'ab'[n] * 5}",
+        "text": text,
+        "tier": tier,
+        "day": day,
+        "line_no": n,
+        "section": "Coding",
+    }
 
 
 def rows_of(a, b, tiers, newer_first):
@@ -85,12 +94,23 @@ def rows_of(a, b, tiers, newer_first):
 
 
 def update(old, new):  # a guessed `update_of` pair keepfold_patch recorded
-    return [{"kind": "change", "id": "e1", "payload": {"change": {
-        "id": "preferences", "claim": new["id"],
-        "update_of": {"page": "preferences", "claim": old["id"]}}}}]
+    return [
+        {
+            "kind": "change",
+            "id": "e1",
+            "payload": {
+                "change": {
+                    "id": "preferences",
+                    "claim": new["id"],
+                    "update_of": {"page": "preferences", "claim": old["id"]},
+                }
+            },
+        }
+    ]
 
 
 # ---- the predicates ----
+
 
 @pytest.mark.parametrize("a,b", LOSSY)
 def test_lossy_pairs_are_never_the_same_facts_nor_opposed(a, b):
@@ -114,8 +134,14 @@ def test_the_stemmer_and_the_negation_words():
     assert {review._stem(w) for w in ("use", "uses", "using", "used")} == {"us"}
     assert {review._stem(w) for w in ("study", "studies", "studying", "studied")} == {"study"}
     assert review._stem("need") == review._stem("needs")  # -eed is not a past ending
-    for t in ("Stopped using Vim", "Quits sugar", "Refused the offer", "No longer uses Vim",
-              "Gave up coffee", "Has given up coffee"):
+    for t in (
+        "Stopped using Vim",
+        "Quits sugar",
+        "Refused the offer",
+        "No longer uses Vim",
+        "Gave up coffee",
+        "Has given up coffee",
+    ):
         assert review.negated(t), t
     assert not review.negated("Uses Vim") and not review.negated("Gives updates weekly")
     assert review._bag("No longer uses Vim") == review._bag("Uses Vim")
@@ -125,6 +151,7 @@ def test_the_stemmer_and_the_negation_words():
 
 
 # ---- through settle: no line holding an extra fact is ever retired ----
+
 
 @pytest.mark.parametrize("a,b", LOSSY)
 @pytest.mark.parametrize("tiers", MIXES)
@@ -149,8 +176,9 @@ def test_settle_opposites_owner_beats_inferred_else_a_card(warm, a, b, newer_fir
         assert got["cards"] == []
         for tiers in (("typed", "typed"), ("agent", "agent")):
             got = review.settle(rows_of(x, y, tiers, newer_first), [])
-            assert got["retire"] == [] and [{c["left"]["text"], c["right"]["text"]}
-                                            for c in got["cards"]] == [{x, y}]
+            assert got["retire"] == [] and [
+                {c["left"]["text"], c["right"]["text"]} for c in got["cards"]
+            ] == [{x, y}]
 
 
 @pytest.mark.parametrize("a,b", SAME)
@@ -165,25 +193,45 @@ def test_settle_still_retires_the_same_facts(warm, a, b):
 
 # ---- every other one-click grouping ----
 
+
 def test_copies_and_collapse_never_group_a_line_holding_another_fact(warm):
-    lines = ["Allergic to peanuts", "Allergic to peanuts and shellfish", "Lived in Pune",
-             "Lives in Pune", "Using Vim", "Uses Vim", "Uses Vim at work"]
+    lines = [
+        "Allergic to peanuts",
+        "Allergic to peanuts and shellfish",
+        "Lived in Pune",
+        "Lives in Pune",
+        "Using Vim",
+        "Uses Vim",
+        "Uses Vim at work",
+    ]
     rows = [row(t, "typed", 0, None) | {"id": f"c-{n}"} for n, t in enumerate(lines)]
     assert [x["text"] for x in review.copies(rows, rows[0])] == ["Allergic to peanuts"]
     assert [x["text"] for x in review.copies(rows, rows[2])] == ["Lived in Pune"]
     assert [x["text"] for x in review.copies(rows, rows[4])] == ["Using Vim", "Uses Vim"]
     got = review.collapse([{"key": t, "text": t} for t in lines])
     assert [[m["text"] for m in g["members"]] for g in got] == [
-        ["Allergic to peanuts"], ["Allergic to peanuts and shellfish"], ["Lived in Pune"],
-        ["Lives in Pune"], ["Using Vim", "Uses Vim"], ["Uses Vim at work"]]
+        ["Allergic to peanuts"],
+        ["Allergic to peanuts and shellfish"],
+        ["Lived in Pune"],
+        ["Lives in Pune"],
+        ["Using Vim", "Uses Vim"],
+        ["Uses Vim at work"],
+    ]
     assert review.group([{"key": t, "text": t} for t in lines], "Uses Vim") == [
-        "Uses Vim", "Using Vim"]
+        "Uses Vim",
+        "Using Vim",
+    ]
 
 
 def test_keep_both_covers_only_lines_saying_the_same_facts(warm):
     known = {("preferences", "k1"): "Uses Vim", ("preferences", "k2"): "Doesn't use Vim"}
-    ev = [{"kind": "change", "id": "e1", "payload": {"change": {
-        "tool": "keep_both", "pair": "preferences/k1|preferences/k2"}}}]
+    ev = [
+        {
+            "kind": "change",
+            "id": "e1",
+            "payload": {"change": {"tool": "keep_both", "pair": "preferences/k1|preferences/k2"}},
+        }
+    ]
     same = [row("Using Vim", "typed", 0, None), row("Don't use Vim", "typed", 1, None)]
     more = [row("Uses Vim at work", "typed", 0, None), row("Doesn't use Vim", "typed", 1, None)]
     assert review.kept_cover(same, ev, known)[0](0, 1)
@@ -192,26 +240,35 @@ def test_keep_both_covers_only_lines_saying_the_same_facts(warm):
 
 # ---- fact_harvest: the quote must back the fact ----
 
-@pytest.mark.parametrize("fact,quote", [
-    ("Likes Python", "I don't like Python"),  # a negated quote
-    ("Uses Vim", "I used to use Vim"),  # it ended
-    ("Works at Acme", "I worked at Acme"),  # past tense
-    ("Worked at Acme", "I work at Acme"),
-    ("Works on the payments team at Acme in Pune", "I'm on the payments team"),  # low overlap
-    ("Uses Vim", "I stopped using Vim"),
-    ("Lives in Pune", "I moved to Pune last month"),  # R6b: half its words, under 60%
-])
+
+@pytest.mark.parametrize(
+    "fact,quote",
+    [
+        ("Likes Python", "I don't like Python"),  # a negated quote
+        ("Uses Vim", "I used to use Vim"),  # it ended
+        ("Works at Acme", "I worked at Acme"),  # past tense
+        ("Worked at Acme", "I work at Acme"),
+        ("Works on the payments team at Acme in Pune", "I'm on the payments team"),  # low overlap
+        ("Uses Vim", "I stopped using Vim"),
+        ("Lives in Pune", "I moved to Pune last month"),  # R6b: half its words, under 60%
+    ],
+)
 def test_harvest_drops_a_fact_its_quote_does_not_back(fact, quote):
     assert fh.check({"page": "preferences", "fact": fact, "quote": quote}, [quote]) is None
 
 
-@pytest.mark.parametrize("fact,quote", [
-    ("Moved to Pune", "I moved to Pune last month"),
-    ("Works on the payments team", "I'm on the payments team"),
-    ("Uses Neovim", "I use Neovim"),
-    ("Used to live in Delhi", "I used to live in Delhi"),
-    ("Doesn't like Java", "I don't like Java"),
-])
+@pytest.mark.parametrize(
+    "fact,quote",
+    [
+        ("Moved to Pune", "I moved to Pune last month"),
+        ("Works on the payments team", "I'm on the payments team"),
+        ("Uses Neovim", "I use Neovim"),
+        ("Used to live in Delhi", "I used to live in Delhi"),
+        ("Doesn't like Java", "I don't like Java"),
+    ],
+)
 def test_harvest_keeps_a_fact_its_quote_backs(fact, quote):
     assert fh.check({"page": "preferences", "fact": fact, "quote": quote}, [quote]) == (
-        "preferences", fact)
+        "preferences",
+        fact,
+    )

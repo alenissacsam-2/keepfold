@@ -1,4 +1,5 @@
 """localllm: fake loopback servers only; no network, no real vault."""
+
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -84,6 +85,7 @@ def oa_models(*ids):
 
 # ---------- find ----------
 
+
 def test_find_none_when_nothing_answers(monkeypatch):
     monkeypatch.setattr(localllm, "_PROBES", [("ollama", "http://127.0.0.1:9", "/api/tags")])
     assert localllm.find({}) is None
@@ -92,8 +94,9 @@ def test_find_none_when_nothing_answers(monkeypatch):
 def test_find_order_ollama_first(serve, monkeypatch):
     o = serve({("GET", "/api/tags"): tags("llama3:70b", "qwen3:4b")})
     a = serve({("GET", "/v1/models"): oa_models("x")})
-    monkeypatch.setattr(localllm, "_PROBES", [
-        ("ollama", o.base, "/api/tags"), ("openai", a.base, "/v1/models")])
+    monkeypatch.setattr(
+        localllm, "_PROBES", [("ollama", o.base, "/api/tags"), ("openai", a.base, "/v1/models")]
+    )
     r = localllm.find({})
     assert (r.kind, r.model) == ("ollama", "qwen3:4b")  # small model beats the first one
     assert not a.calls
@@ -103,8 +106,9 @@ def test_find_order_ollama_first(serve, monkeypatch):
 def test_find_falls_through_to_openai(serve, monkeypatch):
     o = serve({})  # answers 404 on tags
     a = serve({("GET", "/v1/models"): oa_models("big-70b", "gemma-3-4b")})
-    monkeypatch.setattr(localllm, "_PROBES", [
-        ("ollama", o.base, "/api/tags"), ("openai", a.base, "/v1/models")])
+    monkeypatch.setattr(
+        localllm, "_PROBES", [("ollama", o.base, "/api/tags"), ("openai", a.base, "/v1/models")]
+    )
     r = localllm.find({})
     assert (r.kind, r.model) == ("openai", "gemma-3-4b")
 
@@ -124,8 +128,9 @@ def test_background_work_asks_for_its_own_model_first(serve, monkeypatch):
     assert localllm.find(both, background=True).model == "qwen3.5:9b"
     gone = {"localllm": {"model": "qwen3.5:2b", "background_model": "llama3:70b"}}
     assert localllm.find(gone, background=True).model == "qwen3.5:2b"  # not held: falls back
-    assert localllm.find({"localllm": {"model": "qwen3.5:2b"}}, background=True).model \
-        == "qwen3.5:2b"
+    assert (
+        localllm.find({"localllm": {"model": "qwen3.5:2b"}}, background=True).model == "qwen3.5:2b"
+    )
 
 
 def test_find_uses_loaded_config_when_none(serve, monkeypatch):
@@ -142,16 +147,38 @@ def test_config_url_non_loopback_raises():
 
 # ---------- loopback guard ----------
 
-@pytest.mark.parametrize("url", [
-    "http://example.com", "http://127.0.0.1@evil.com", "http://evil.com@127.0.0.1",
-    "http://127.0.0.1.evil.com", "http://localhost.evil.com", "http://evil.com\\@127.0.0.1",
-    "http://2130706433", "http://0x7f000001", "http://0177.0.0.1", "http://10.0.0.5",
-    "http://192.168.1.2:8080", "http://0.0.0.0", "http://[::ffff:8.8.8.8]",
-    "http://[::2]", "http://[2001:db8::1]", "http://169.254.169.254",
-    "ftp://127.0.0.1", "file:///etc/passwd", "127.0.0.1:11434", "//127.0.0.1", "",
-    "http://127.0.0.1 .evil.com", "http://:@evil.com", "http://127.0.0.1:99999",
-    "http://[::1", "http://user:pw@127.0.0.1",
-])
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://example.com",
+        "http://127.0.0.1@evil.com",
+        "http://evil.com@127.0.0.1",
+        "http://127.0.0.1.evil.com",
+        "http://localhost.evil.com",
+        "http://evil.com\\@127.0.0.1",
+        "http://2130706433",
+        "http://0x7f000001",
+        "http://0177.0.0.1",
+        "http://10.0.0.5",
+        "http://192.168.1.2:8080",
+        "http://0.0.0.0",
+        "http://[::ffff:8.8.8.8]",
+        "http://[::2]",
+        "http://[2001:db8::1]",
+        "http://169.254.169.254",
+        "ftp://127.0.0.1",
+        "file:///etc/passwd",
+        "127.0.0.1:11434",
+        "//127.0.0.1",
+        "",
+        "http://127.0.0.1 .evil.com",
+        "http://:@evil.com",
+        "http://127.0.0.1:99999",
+        "http://[::1",
+        "http://user:pw@127.0.0.1",
+    ],
+)
 def test_non_loopback_refused(url):
     with pytest.raises(ValueError, match="localllm: only a loopback runner is allowed"):
         localllm._check_url(url)
@@ -159,18 +186,29 @@ def test_non_loopback_refused(url):
         Runner("ollama", url, "m").classify("x", ["a"])
 
 
-@pytest.mark.parametrize("url", [
-    "http://127.0.0.1", "http://127.0.0.1:11434",
-    "http://[::1]:1234", "https://127.0.0.1:1", "http://127.5.5.5", "http://[::ffff:127.0.0.1]",
-])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://127.0.0.1",
+        "http://127.0.0.1:11434",
+        "http://[::1]:1234",
+        "https://127.0.0.1:1",
+        "http://127.5.5.5",
+        "http://[::ffff:127.0.0.1]",
+    ],
+)
 def test_loopback_allowed(url):
     assert localllm._check_url(url) == url
 
 
-@pytest.mark.parametrize("url, want", [
-    ("http://localhost:8080", "http://127.0.0.1:8080"), ("http://LOCALHOST", "http://127.0.0.1"),
-    ("http://localhost:11434/api/chat", "http://127.0.0.1:11434/api/chat"),
-])
+@pytest.mark.parametrize(
+    "url, want",
+    [
+        ("http://localhost:8080", "http://127.0.0.1:8080"),
+        ("http://LOCALHOST", "http://127.0.0.1"),
+        ("http://localhost:11434/api/chat", "http://127.0.0.1:11434/api/chat"),
+    ],
+)
 def test_localhost_becomes_127(url, want):
     """RR-16: a hosts file can point `localhost` elsewhere; every request goes to 127.0.0.1."""
     assert localllm._check_url(url) == want
@@ -186,6 +224,7 @@ def test_proxy_env_is_ignored(serve, monkeypatch):
 
 
 # ---------- classify ----------
+
 
 def test_classify_ollama_request_shape(serve):
     f = serve({("POST", "/api/chat"): ollama_reply('{"label": "Health", "confidence": 0.9}')})
@@ -211,10 +250,17 @@ def test_classify_openai_shape(serve):
 
 def test_qwen_gets_no_think_and_its_reasoning_is_ignored(serve):
     def reply(body):
-        return {"choices": [{"message": {
-            "reasoning_content": '{"label":"cooking","confidence":1}',
-            "content": 'Sure.\n```json\n{"label": "programming", "confidence": 0.8}\n```'
-                       ' {"label":"sports","confidence":1}'}}]}
+        return {
+            "choices": [
+                {
+                    "message": {
+                        "reasoning_content": '{"label":"cooking","confidence":1}',
+                        "content": 'Sure.\n```json\n{"label": "programming", "confidence": 0.8}\n```'
+                        ' {"label":"sports","confidence":1}',
+                    }
+                }
+            ]
+        }
 
     f = serve({("POST", "/v1/chat/completions"): reply})
     r = Runner("openai", f.base, "Qwen3.5-2B-x")
@@ -226,8 +272,20 @@ def test_qwen_gets_no_think_and_its_reasoning_is_ignored(serve):
 
 
 def test_reasoning_only_answer_is_none(serve):
-    f = serve({("POST", "/v1/chat/completions"): lambda b: {"choices": [{"message": {
-        "reasoning_content": '{"label":"a","confidence":1}', "content": ""}}]}})
+    f = serve(
+        {
+            ("POST", "/v1/chat/completions"): lambda b: {
+                "choices": [
+                    {
+                        "message": {
+                            "reasoning_content": '{"label":"a","confidence":1}',
+                            "content": "",
+                        }
+                    }
+                ]
+            }
+        }
+    )
     assert Runner("openai", f.base, "qwen").classify("t", ["a"]) is None
     assert len(f.calls) == 2
 
@@ -245,10 +303,18 @@ def test_classify_retries_once_then_succeeds(serve):
     assert len(f.calls) == 2
 
 
-@pytest.mark.parametrize("bad", [
-    "nope", '{"label":"zzz","confidence":0.5}', '{"label":"a","confidence":2}',
-    '{"label":"a","confidence":"high"}', '{"label":"a"}', "[1]", '{"label":"a","confidence":true}',
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "nope",
+        '{"label":"zzz","confidence":0.5}',
+        '{"label":"a","confidence":2}',
+        '{"label":"a","confidence":"high"}',
+        '{"label":"a"}',
+        "[1]",
+        '{"label":"a","confidence":true}',
+    ],
+)
 def test_classify_bad_twice_is_none(serve, bad):
     f = serve({("POST", "/api/chat"): ollama_reply(bad, bad)})
     assert Runner("ollama", f.base, "m").classify("t", ["a"]) is None
@@ -261,13 +327,18 @@ def test_classify_strips_think(serve):
     assert Runner("ollama", f.base, "m").classify("t", ["a", "b"]) == ("a", 0.7)
 
 
-@pytest.mark.parametrize("raw,want", [
-    ("The answer.<|im_end|>", "The answer."),
-    ("</think>\n\nThe answer [1].", "The answer [1]."),
-    ("Yes<end_of_turn>", "Yes"), ("Done.<|eot_id|>", "Done."), ("<|endoftext|>", ""),
-    ("Use <|pipe|> and </b> as they are", "Use <|pipe|> and </b> as they are"),
-    ("<think>plan</think>Real text<|im_end|>", "Real text"),
-])
+@pytest.mark.parametrize(
+    "raw,want",
+    [
+        ("The answer.<|im_end|>", "The answer."),
+        ("</think>\n\nThe answer [1].", "The answer [1]."),
+        ("Yes<end_of_turn>", "Yes"),
+        ("Done.<|eot_id|>", "Done."),
+        ("<|endoftext|>", ""),
+        ("Use <|pipe|> and </b> as they are", "Use <|pipe|> and </b> as they are"),
+        ("<think>plan</think>Real text<|im_end|>", "Real text"),
+    ],
+)
 def test_clean_drops_leaked_tokens_not_words(raw, want):
     assert localllm._clean(raw) == want
 
@@ -303,9 +374,11 @@ def test_timeout_is_fast_none(serve):
 
 # ---------- summarise ----------
 
+
 def test_summarise_cleans_and_cuts(serve):
-    raw = ("<think>x</think>**Reading** about [rust](https://a.com/x?q=1) and <b>Go</b> "
-           + "w " * 300)
+    raw = (
+        "<think>x</think>**Reading** about [rust](https://a.com/x?q=1) and <b>Go</b> " + "w " * 300
+    )
     f = serve({("POST", "/api/chat"): ollama_reply(raw)})
     out = Runner("ollama", f.base, "m").summarise(["a", "b"], max_chars=50)
     assert out is not None and len(out) <= 50
@@ -335,6 +408,7 @@ def test_summarise_empty_answer_is_none(serve):
 
 
 # ---------- budget ----------
+
 
 def test_budget_blocks_and_spends(serve):
     f = serve({("POST", "/api/chat"): ollama_reply('{"label":"a","confidence":1}')})
@@ -386,11 +460,24 @@ def test_a_redirect_to_another_host_is_refused():
 
 # ---------- privacy review H3: cloud models and the enabled switch ----------
 
+
 def test_cloud_models_are_skipped(serve, monkeypatch):
-    o = serve({("GET", "/api/tags"): {"models": [
-        {"name": "gpt-oss:120b-cloud"}, {"name": "glm-4.6:cloud"},
-        {"name": "proxied:3b", "remote_host": "https://ollama.com:443", "remote_model": "x"},
-        {"name": "mistral:7b"}]}})
+    o = serve(
+        {
+            ("GET", "/api/tags"): {
+                "models": [
+                    {"name": "gpt-oss:120b-cloud"},
+                    {"name": "glm-4.6:cloud"},
+                    {
+                        "name": "proxied:3b",
+                        "remote_host": "https://ollama.com:443",
+                        "remote_model": "x",
+                    },
+                    {"name": "mistral:7b"},
+                ]
+            }
+        }
+    )
     monkeypatch.setattr(localllm, "_PROBES", [("ollama", o.base, "/api/tags")])
     assert localllm.find({}).model == "mistral:7b"  # "proxied:3b" would win if it counted
     only = serve({("GET", "/api/tags"): tags("kimi-k2:1t-cloud")})
@@ -399,8 +486,16 @@ def test_cloud_models_are_skipped(serve, monkeypatch):
 
 
 def test_a_configured_cloud_model_is_refused(serve, monkeypatch):
-    o = serve({("GET", "/api/tags"): {"models": [
-        {"name": "remote:4b", "remote_host": "https://ollama.com:443"}, {"name": "a:3b"}]}})
+    o = serve(
+        {
+            ("GET", "/api/tags"): {
+                "models": [
+                    {"name": "remote:4b", "remote_host": "https://ollama.com:443"},
+                    {"name": "a:3b"},
+                ]
+            }
+        }
+    )
     monkeypatch.setattr(localllm, "_PROBES", [("ollama", o.base, "/api/tags")])
     for model in ("gpt-oss:120b-cloud", "glm-4.6:cloud", "remote:4b"):
         with pytest.raises(ValueError, match="cloud model is refused"):
@@ -409,8 +504,13 @@ def test_a_configured_cloud_model_is_refused(serve, monkeypatch):
 
 def test_enabled_needs_an_explicit_true(monkeypatch):
     assert localllm.enabled({"localllm": {"enabled": True}})
-    for cfg in ({}, {"localllm": {}}, {"localllm": {"enabled": "yes"}}, {"localllm": True},
-                {"localllm": {"enabled": False}}):
+    for cfg in (
+        {},
+        {"localllm": {}},
+        {"localllm": {"enabled": "yes"}},
+        {"localllm": True},
+        {"localllm": {"enabled": False}},
+    ):
         assert not localllm.enabled(cfg)
     monkeypatch.setattr("keepfold.taint.config", lambda: {"localllm": {"enabled": True}})
     assert localllm.enabled()
@@ -418,19 +518,37 @@ def test_enabled_needs_an_explicit_true(monkeypatch):
 
 # ---------- second privacy review M2 ----------
 
+
 def test_r2_only_ollama_is_probed_on_its_own():
     assert [k for k, *_ in localllm._PROBES] == ["ollama"]
 
 
-@pytest.mark.parametrize("model", [
-    "gpt-oss:120b-cloud", "GPT-OSS:120B-CLOUD", "gpt-oss:120b-cloud ", " gpt-oss:120b-cloud",
-    "gpt-oss:120b-cloud\n", "gpt-oss:120b-cloud@sha256:abc",
-    "registry.ollama.ai/library/gpt-oss:120b-cloud", "deepseek-v3.1:671b-cloud",
-    "x-cloud-y:1b", "glm:CLOUD-latest"])
+@pytest.mark.parametrize(
+    "model",
+    [
+        "gpt-oss:120b-cloud",
+        "GPT-OSS:120B-CLOUD",
+        "gpt-oss:120b-cloud ",
+        " gpt-oss:120b-cloud",
+        "gpt-oss:120b-cloud\n",
+        "gpt-oss:120b-cloud@sha256:abc",
+        "registry.ollama.ai/library/gpt-oss:120b-cloud",
+        "deepseek-v3.1:671b-cloud",
+        "x-cloud-y:1b",
+        "glm:CLOUD-latest",
+    ],
+)
 def test_r2_a_cloud_model_name_is_refused_however_written(serve, monkeypatch, model):
-    o = serve({("GET", "/api/tags"): {"models": [
-        {"name": "gpt-oss:120b-cloud", "remote_host": "https://ollama.com:443"},
-        {"name": "qwen3:4b"}]}})
+    o = serve(
+        {
+            ("GET", "/api/tags"): {
+                "models": [
+                    {"name": "gpt-oss:120b-cloud", "remote_host": "https://ollama.com:443"},
+                    {"name": "qwen3:4b"},
+                ]
+            }
+        }
+    )
     monkeypatch.setattr(localllm, "_PROBES", [])
     with pytest.raises(ValueError, match="cloud model is refused"):
         localllm.find({"localllm": {"url": o.base, "model": model}})
@@ -456,7 +574,7 @@ def test_r2_an_openai_server_is_used_only_from_an_explicit_url(serve, monkeypatc
 
 # ---------- LM Studio through a fake `lms` (no real LM Studio) ----------
 
-FAKE_LMS = r'''
+FAKE_LMS = r"""
 import json, sys
 from pathlib import Path
 here = Path(__file__).parent
@@ -478,7 +596,7 @@ elif args[:1] == ["load"]:
 else:
     sys.exit(3)
 (here / "state.json").write_text(json.dumps(st))
-'''
+"""
 
 
 @pytest.fixture
@@ -490,8 +608,11 @@ def lms(tmp_path):
     def make(running=True, port=1235, loaded=(), disk=(), **cfg):
         (tmp_path / "lms.py").write_text(FAKE_LMS)
         (tmp_path / "calls.txt").unlink(missing_ok=True)
-        (tmp_path / "state.json").write_text(json.dumps(
-            {"running": running, "port": port, "loaded": list(loaded), "disk": list(disk)}))
+        (tmp_path / "state.json").write_text(
+            json.dumps(
+                {"running": running, "port": port, "loaded": list(loaded), "disk": list(disk)}
+            )
+        )
         if os.name == "nt":
             exe = tmp_path / "lms.cmd"
             exe.write_text(f'@"{sys.executable}" "{tmp_path / "lms.py"}" %*\n')
@@ -504,7 +625,9 @@ def lms(tmp_path):
         def calls():
             p = tmp_path / "calls.txt"
             return p.read_text().splitlines() if p.exists() else []
+
         return config, calls
+
     return make
 
 
@@ -567,8 +690,7 @@ def test_find_uses_lmstudio_from_lms(serve, lms, monkeypatch):
     a = serve({("GET", "/v1/models"): oa_models("phonon-40m", QWEN)})
     monkeypatch.setattr(localllm, "_PROBES", [])
     port = int(a.base.rsplit(":", 1)[1])
-    cfg, _ = lms(port=port, loaded=[{"identifier": QWEN, "deviceIdentifier": None}],
-                 model=QWEN)
+    cfg, _ = lms(port=port, loaded=[{"identifier": QWEN, "deviceIdentifier": None}], model=QWEN)
     r = localllm.find(cfg)
     assert (r.kind, r.model, r.base) == ("openai", QWEN, a.base)
     cfg["localllm"]["enabled"] = False  # off: lms is not even asked
@@ -576,8 +698,13 @@ def test_find_uses_lmstudio_from_lms(serve, lms, monkeypatch):
 
 
 def test_openai_rows_marked_remote_are_skipped(serve, monkeypatch):
-    a = serve({("GET", "/v1/models"): {"data": [
-        {"id": "far-3b", "deviceIdentifier": "laptop-2"}, {"id": "near-3b"}]}})
+    a = serve(
+        {
+            ("GET", "/v1/models"): {
+                "data": [{"id": "far-3b", "deviceIdentifier": "laptop-2"}, {"id": "near-3b"}]
+            }
+        }
+    )
     monkeypatch.setattr(localllm, "_PROBES", [])
     assert localllm.find({"localllm": {"url": a.base}}).model == "near-3b"
     with pytest.raises(ValueError, match="cloud model is refused"):
@@ -589,10 +716,12 @@ def test_cli_llm_test_sends_only_the_synthetic_prompt(serve, monkeypatch):
 
     from keepfold.cli import app
 
-    f = serve({("POST", "/v1/chat/completions"): openai_reply(
-        '{"label":"programming","confidence":0.9}')})
-    monkeypatch.setattr(localllm, "find",
-                        lambda config=None, background=False: Runner("openai", f.base, "qwen-x"))
+    f = serve(
+        {("POST", "/v1/chat/completions"): openai_reply('{"label":"programming","confidence":0.9}')}
+    )
+    monkeypatch.setattr(
+        localllm, "find", lambda config=None, background=False: Runner("openai", f.base, "qwen-x")
+    )
     out = CliRunner().invoke(app, ["llm", "test"])
     assert out.exit_code == 0, out.output
     assert "answer: programming (confidence 0.90)" in out.output and "time: " in out.output
@@ -707,6 +836,7 @@ def test_the_opener_refuses_file_and_link_local_even_for_a_local_runner():
     import urllib.request
 
     from keepfold import egress
+
     with pytest.raises(egress.EgressDenied):  # no file handler
         localllm._OPENER.open(urllib.request.Request("file:///etc/hosts"), timeout=1)
     req = urllib.request.Request("http://169.254.169.254/latest")  # the policy is public_only=False

@@ -86,18 +86,24 @@ TOKEN_RE = re.compile(r"[\x21-\x7e]{1,512}")
 TIME_RE = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z")
 
 FOLDER = "application/vnd.google-apps.folder"
-EXPORT = {"application/vnd.google-apps.document": "text/plain",
-          "application/vnd.google-apps.presentation": "text/plain",
-          "application/vnd.google-apps.spreadsheet": "text/csv"}
+EXPORT = {
+    "application/vnd.google-apps.document": "text/plain",
+    "application/vnd.google-apps.presentation": "text/plain",
+    "application/vnd.google-apps.spreadsheet": "text/csv",
+}
 PLAIN = frozenset({"text/plain", "text/markdown", "text/x-markdown"})
-OFFICE = {"application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
-          "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx"}
+OFFICE = {
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+}
 READ_ROLES = frozenset({"owner", "organizer", "fileOrganizer", "writer", "commenter", "reader"})
 SKIP_FETCH = frozenset({"too_large", "redirect"})  # `Transient` words that mean "not this file"
 
-FILE_FIELDS = ("id,name,mimeType,parents,size,modifiedTime,createdTime,webViewLink,trashed,"
-               "driveId,inheritedPermissionsDisabled,lastModifyingUser(emailAddress)")
+FILE_FIELDS = (
+    "id,name,mimeType,parents,size,modifiedTime,createdTime,webViewLink,trashed,"
+    "driveId,inheritedPermissionsDisabled,lastModifyingUser(emailAddress)"
+)
 
 
 # ---- config ------------------------------------------------------------------------------------
@@ -111,10 +117,14 @@ def check(rest: dict) -> dict:
     if set(rest) - OWN:
         raise ValueError("unknown setting")
     out = conn_google.check_account(
-        {k: v for k, v in rest.items() if k in conn_google.ACCOUNT_KEYS})
+        {k: v for k, v in rest.items() if k in conn_google.ACCOUNT_KEYS}
+    )
     drives = rest.get("drives")
-    if (not isinstance(drives, list) or not 1 <= len(drives) <= 50
-            or not all(isinstance(d, str) and DRIVE_RE.fullmatch(d) for d in drives)):
+    if (
+        not isinstance(drives, list)
+        or not 1 <= len(drives) <= 50
+        or not all(isinstance(d, str) and DRIVE_RE.fullmatch(d) for d in drives)
+    ):
         raise ValueError("drives is a list of 1 to 50 shared drive ids")
     out["drives"] = sorted(set(drives))
     out["max_files"] = conn._int("max_files", rest.get("max_files", 5000), 1, 5000)
@@ -126,6 +136,7 @@ def make(cfg: dict) -> Drive:
 
 
 # ---- small parsers -------------------------------------------------------------------------------
+
 
 def _obj(raw: bytes) -> dict:
     try:
@@ -164,16 +175,23 @@ def _row(f) -> dict | None:
     mail = who.get("emailAddress") if isinstance(who, dict) else None
     link = f.get("webViewLink")
     drive = f.get("driveId")
-    return {"id": fid, "mime": mime, "name": name if isinstance(name, str) else "",
-            "parents": parents if isinstance(parents, list) and all(
-                isinstance(p, str) and FILE_RE.fullmatch(p) for p in parents) else [],
-            "size": int(size) if isinstance(size, str) and size.isdigit() else None,
-            "modified": _stamp(f.get("modifiedTime")), "created": _stamp(f.get("createdTime")),
-            "link": link if isinstance(link, str) and link.startswith("https://") else "",
-            "trashed": f.get("trashed") is True,
-            "limited": f.get("inheritedPermissionsDisabled") is True,
-            "drive": drive if isinstance(drive, str) else "",
-            "by": mail.lower() if isinstance(mail, str) else ""}
+    return {
+        "id": fid,
+        "mime": mime,
+        "name": name if isinstance(name, str) else "",
+        "parents": parents
+        if isinstance(parents, list)
+        and all(isinstance(p, str) and FILE_RE.fullmatch(p) for p in parents)
+        else [],
+        "size": int(size) if isinstance(size, str) and size.isdigit() else None,
+        "modified": _stamp(f.get("modifiedTime")),
+        "created": _stamp(f.get("createdTime")),
+        "link": link if isinstance(link, str) and link.startswith("https://") else "",
+        "trashed": f.get("trashed") is True,
+        "limited": f.get("inheritedPermissionsDisabled") is True,
+        "drive": drive if isinstance(drive, str) else "",
+        "by": mail.lower() if isinstance(mail, str) else "",
+    }
 
 
 def _how(r: dict) -> str | None:
@@ -210,11 +228,14 @@ def _cursor(raw) -> dict:
             out[k] = {"t": t}
         elif isinstance(i, str) and TOKEN_RE.fullmatch(i):
             out[k] = {"i": i, "a": a if isinstance(a, str) and FILE_RE.fullmatch(a) else ""}
-    return {"p": d["p"] if isinstance(d.get("p"), int) and not isinstance(d["p"], bool) else 0,
-            "d": out}
+    return {
+        "p": d["p"] if isinstance(d.get("p"), int) and not isinstance(d["p"], bool) else 0,
+        "d": out,
+    }
 
 
 # ---- the connector ---------------------------------------------------------------------------
+
 
 class Drive:
     kind = "gdrive"
@@ -247,8 +268,9 @@ class Drive:
     # -- calls
 
     def _call(self, http, path: str, q: dict) -> bytes:
-        return self.g.request(http, f"{API}/{path}?{urlencode(q)}",
-                              scopes=conn_google.DRIVE_READ)[2]
+        return self.g.request(http, f"{API}/{path}?{urlencode(q)}", scopes=conn_google.DRIVE_READ)[
+            2
+        ]
 
     def _all(self, http, path: str, key: str, q: dict) -> list[dict]:
         """Every row of a paged list or the call raises: a part is never returned (D6 rule 2)."""
@@ -267,8 +289,13 @@ class Drive:
         raise SyncError("too_many_pages")
 
     def _meta_of(self, http, fid: str) -> dict | None:
-        return _row(_obj(self._call(http, f"files/{fid}", {
-            "supportsAllDrives": "true", "fields": FILE_FIELDS})))
+        return _row(
+            _obj(
+                self._call(
+                    http, f"files/{fid}", {"supportsAllDrives": "true", "fields": FILE_FIELDS}
+                )
+            )
+        )
 
     # -- the folder chain (limited access)
 
@@ -301,8 +328,13 @@ class Drive:
         return False
 
     def _mirrored(self, http, r: dict) -> bool:
-        return bool(r["drive"] in self.drives and not r["trashed"] and not r["limited"]
-                    and _how(r) and self._chain_ok(http, r["parents"]))
+        return bool(
+            r["drive"] in self.drives
+            and not r["trashed"]
+            and not r["limited"]
+            and _how(r)
+            and self._chain_ok(http, r["parents"])
+        )
 
     # -- the files of the listed drives
 
@@ -312,17 +344,29 @@ class Drive:
         if self._list is None:
             rows: dict[str, dict] = {}
             for d in self.drives:
-                for f in self._all(http, "files", "files", {
-                        "corpora": "drive", "driveId": d, "includeItemsFromAllDrives": "true",
-                        "supportsAllDrives": "true", "q": "trashed = false",
-                        "pageSize": LIST_PAGE, "fields": f"nextPageToken,files({FILE_FIELDS})"}):
+                for f in self._all(
+                    http,
+                    "files",
+                    "files",
+                    {
+                        "corpora": "drive",
+                        "driveId": d,
+                        "includeItemsFromAllDrives": "true",
+                        "supportsAllDrives": "true",
+                        "q": "trashed = false",
+                        "pageSize": LIST_PAGE,
+                        "fields": f"nextPageToken,files({FILE_FIELDS})",
+                    },
+                ):
                     if (r := _row(f)) is not None and r["drive"] == d:
                         rows[r["id"]] = r
             for r in rows.values():  # the whole folder map first: a chain never meets a gap
                 if r["mime"] == FOLDER:
                     self._folders[r["id"]] = _folder_info(r)
-            keep = sorted((r for r in rows.values() if self._mirrored(http, r)),
-                          key=lambda r: (r["created"], r["id"]))[:self.max_files]
+            keep = sorted(
+                (r for r in rows.values() if self._mirrored(http, r)),
+                key=lambda r: (r["created"], r["id"]),
+            )[: self.max_files]
             self._list = sorted(keep, key=lambda r: r["id"])
         return self._list
 
@@ -343,11 +387,18 @@ class Drive:
             raise NotFound
         snap = self.g.snapshot(http)
         readers: set[str] = set()
-        for p in self._all(http, f"files/{fid}/permissions", "permissions", {
-                "supportsAllDrives": "true", "includePermissionsForView": "published",
+        for p in self._all(
+            http,
+            f"files/{fid}/permissions",
+            "permissions",
+            {
+                "supportsAllDrives": "true",
+                "includePermissionsForView": "published",
                 "pageSize": PERM_PAGE,
                 "fields": "nextPageToken,permissions(id,type,emailAddress,domain,"
-                          "allowFileDiscovery,deleted,view,role)"}):
+                "allowFileDiscovery,deleted,view,role)",
+            },
+        ):
             if (who := self._reader(snap, p)) is not None:
                 readers.add(who)
         digest = hashlib.blake2b("\0".join(sorted(readers)).encode(), digest_size=16).hexdigest()
@@ -365,8 +416,11 @@ class Drive:
                 return conn.principal(self.cid, "u", uid)
             if typ == "group" and (gid := snap.group_id(p.get("emailAddress"))):
                 return conn.principal(self.cid, "g", gid)
-            if typ == "domain" and p.get("allowFileDiscovery") is True \
-                    and snap.verified(p.get("domain")):
+            if (
+                typ == "domain"
+                and p.get("allowFileDiscovery") is True
+                and snap.verified(p.get("domain"))
+            ):
                 return conn.principal(self.cid, "d", p["domain"].lower())
         except ValueError:  # a name that does not fit a principal grants nothing
             return None
@@ -386,8 +440,11 @@ class Drive:
         elif "i" in ds:
             got, done = self._first(http, drive, ds, limit)
         else:  # the token comes BEFORE the listing, so a change in between is replayed
-            tok = _obj(self._call(http, "changes/startPageToken", {
-                "driveId": drive, "supportsAllDrives": "true"})).get("startPageToken")
+            tok = _obj(
+                self._call(
+                    http, "changes/startPageToken", {"driveId": drive, "supportsAllDrives": "true"}
+                )
+            ).get("startPageToken")
             ds.update(i=_tok(tok), a="")
             got, done = [], False
         pos += done
@@ -414,11 +471,22 @@ class Drive:
 
     def _tail(self, http, drive: str, ds: dict, limit: int):
         try:
-            d = _obj(self._call(http, "changes", {
-                "pageToken": ds["t"], "driveId": drive, "includeItemsFromAllDrives": "true",
-                "supportsAllDrives": "true", "includeRemoved": "true", "pageSize": limit,
-                "fields": f"nextPageToken,newStartPageToken,changes(changeType,fileId,removed,"
-                          f"file({FILE_FIELDS}))"}))
+            d = _obj(
+                self._call(
+                    http,
+                    "changes",
+                    {
+                        "pageToken": ds["t"],
+                        "driveId": drive,
+                        "includeItemsFromAllDrives": "true",
+                        "supportsAllDrives": "true",
+                        "includeRemoved": "true",
+                        "pageSize": limit,
+                        "fields": f"nextPageToken,newStartPageToken,changes(changeType,fileId,removed,"
+                        f"file({FILE_FIELDS}))",
+                    },
+                )
+            )
         except Denied as e:
             if e.reason != "rejected":
                 raise
@@ -437,7 +505,9 @@ class Drive:
     def _change(self, http, c) -> conn.Change | None:
         fid = c.get("fileId") if isinstance(c, dict) else None
         if not (isinstance(fid, str) and FILE_RE.fullmatch(fid)) or c.get("changeType") not in (
-                None, "file"):
+            None,
+            "file",
+        ):
             return None  # a change of the drive itself, not of a file
         key = f"file:{fid}"
         r = None if c.get("removed") is True else _row(c.get("file"))
@@ -459,13 +529,25 @@ class Drive:
         if body is None:
             return None
         member = bool(r["by"] and self.g.snapshot(http).verified(r["by"].rpartition("@")[2]))
-        return conn.ItemText(key, key, "file", r["name"] or fid, body, r["link"], "",
-                             "member" if member else "external", r["modified"])
+        return conn.ItemText(
+            key,
+            key,
+            "file",
+            r["name"] or fid,
+            body,
+            r["link"],
+            "",
+            "member" if member else "external",
+            r["modified"],
+        )
 
     def _body(self, http, r: dict) -> str | None:
         how, fid = _how(r), quote(r["id"], safe="")
-        url = (f"{API}/files/{fid}/export?{urlencode({'mimeType': EXPORT[r['mime']]})}"
-               if how == "export" else f"{API}/files/{fid}?alt=media&supportsAllDrives=true")
+        url = (
+            f"{API}/files/{fid}/export?{urlencode({'mimeType': EXPORT[r['mime']]})}"
+            if how == "export"
+            else f"{API}/files/{fid}?alt=media&supportsAllDrives=true"
+        )
         try:
             raw = self.g.request(http, url, scopes=conn_google.DRIVE_READ)[2]
         except Denied:

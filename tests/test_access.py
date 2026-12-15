@@ -24,21 +24,25 @@ S, L, C = Audience.SKIP, Audience.LOCAL, Audience.CLOUD
 # Conditions: "private_flag", "private_flag+tty" (both), "cloud_opt_in", "sw:<switch>"
 # (Chat's switch on).
 MATRIX = {
-    "mcp":         {S: False, L: False,              C: True},
-    "dashboard":   {S: False, L: False,              C: True},
-    "page_public": {S: False, L: False,              C: True},
-    "today_md":    {S: False, L: False,              C: True},
-    "start_card":  {S: False, L: False,              C: True},
-    "terminal":    {S: False, L: "private_flag+tty", C: True},
-    "chat_local":  {S: False, L: "sw:private",
-                    C: {"note": "sw:notes", "chat": "sw:chats", "browse": "sw:browsing",
-                        "study": "sw:notes"}},
-    "cloud_model": {S: False, L: False,              C: "cloud_opt_in"},
-    "app_home":    {S: False, L: "private_flag",     C: True},
+    "mcp": {S: False, L: False, C: True},
+    "dashboard": {S: False, L: False, C: True},
+    "page_public": {S: False, L: False, C: True},
+    "today_md": {S: False, L: False, C: True},
+    "start_card": {S: False, L: False, C: True},
+    "terminal": {S: False, L: "private_flag+tty", C: True},
+    "chat_local": {
+        S: False,
+        L: "sw:private",
+        C: {"note": "sw:notes", "chat": "sw:chats", "browse": "sw:browsing", "study": "sw:notes"},
+    },
+    "cloud_model": {S: False, L: False, C: "cloud_opt_in"},
+    "app_home": {S: False, L: "private_flag", C: True},
 }
 SWITCHES = ("notes", "chats", "browsing", "private")
-SWITCH_SETS = [None, *(dict(zip(SWITCHES, bits, strict=True))
-                       for bits in product((False, True), repeat=4))]
+SWITCH_SETS = [
+    None,
+    *(dict(zip(SWITCHES, bits, strict=True)) for bits in product((False, True), repeat=4)),
+]
 
 
 def _expected(cell, kind, switches, private_flag, tty, cloud_opt_in) -> bool:
@@ -62,13 +66,16 @@ def test_matrix_covers_every_viewer_and_audience():
 @pytest.mark.parametrize("viewer", VIEWERS)
 def test_may_see_matrix(viewer):
     """Every audience, kind, switch set and flag; flags a viewer does not use never widen."""
-    for audience, kind, sw, pf, tty, opt in product(Audience, KINDS, SWITCH_SETS,
-                                                   (False, True), (False, True), (False, True)):
+    for audience, kind, sw, pf, tty, opt in product(
+        Audience, KINDS, SWITCH_SETS, (False, True), (False, True), (False, True)
+    ):
         want = _expected(MATRIX[viewer][audience], kind, sw, pf, tty, opt)
         got = may_see(viewer, audience, kind, sw, private_flag=pf, tty=tty, cloud_opt_in=opt)
         assert got is want, (viewer, audience, kind, sw, pf, tty, opt)
-        assert may_see(viewer, audience.value, kind, sw, private_flag=pf, tty=tty,
-                       cloud_opt_in=opt) is want  # browse.privacy's plain strings work too
+        assert (
+            may_see(viewer, audience.value, kind, sw, private_flag=pf, tty=tty, cloud_opt_in=opt)
+            is want
+        )  # browse.privacy's plain strings work too
 
 
 def test_terminal_needs_both_private_flag_and_tty():
@@ -81,8 +88,9 @@ def test_chat_local_without_switches_sees_nothing():
     assert not any(may_see("chat_local", a, k) for a in Audience for k in KINDS)
 
 
-@pytest.mark.parametrize("args", [("claude", C, "note"), ("mcp", "public", "note"),
-                                  ("mcp", C, "email")])
+@pytest.mark.parametrize(
+    "args", [("claude", C, "note"), ("mcp", "public", "note"), ("mcp", C, "email")]
+)
 def test_unknown_names_raise(args):
     with pytest.raises(ValueError):
         may_see(*args)
@@ -92,41 +100,51 @@ def _note(kind="note", id="n1", **fields) -> Note:
     return Note(Path(f"{id}.md"), kind, id, CommentedMap(fields), "")
 
 
-@pytest.mark.parametrize(("note", "hidden", "want"), [
-    (_note(), None, C),
-    (_note(private=True), None, L),
-    (_note(private="yes"), None, L),
-    (_note(private="true"), None, L),
-    (_note(private="On"), None, L),
-    (_note(private=1), None, L),
-    (_note(private=False), None, C),
-    (_note(private="no"), None, C),
-    (_note("person", "p1"), None, L),  # people pages are private by default
-    (_note("person", "p1", private=False), None, C),
-    (_note(id="c1"), {"c1"}, L),  # under a planner.hidden subject
-    (_note(id="c2"), {"c1"}, C),
-])
+@pytest.mark.parametrize(
+    ("note", "hidden", "want"),
+    [
+        (_note(), None, C),
+        (_note(private=True), None, L),
+        (_note(private="yes"), None, L),
+        (_note(private="true"), None, L),
+        (_note(private="On"), None, L),
+        (_note(private=1), None, L),
+        (_note(private=False), None, C),
+        (_note(private="no"), None, C),
+        (_note("person", "p1"), None, L),  # people pages are private by default
+        (_note("person", "p1", private=False), None, C),
+        (_note(id="c1"), {"c1"}, L),  # under a planner.hidden subject
+        (_note(id="c2"), {"c1"}, C),
+    ],
+)
 def test_audience_of_note(note, hidden, want):
     assert audience_of_note(note, hidden) is want
 
 
-SET = Settings(skip_categories=("adult",), hidden_from_claude=("health",),
-               visible_to_claude=True, private=("secret.example",))
+SET = Settings(
+    skip_categories=("adult",),
+    hidden_from_claude=("health",),
+    visible_to_claude=True,
+    private=("secret.example",),
+)
 
 
-@pytest.mark.parametrize(("category", "settings", "kw", "want"), [
-    ("adult", SET, {}, S),
-    ("health", SET, {}, L),
-    ("money", SET, {}, C),
-    (None, SET, {}, C),
-    ("money", SET, {"host": "www.secret.example"}, L),  # a private_domains host
-    ("adult", SET, {"host": "secret.example"}, S),  # skip wins over a private host
-    ("money", SET, {"private": True}, L),  # Kept.private / Kept.local
-    (None, Settings(), {}, L),  # code defaults: nothing reaches the cloud
-    ("health", Settings(), {}, L),
-    ("adult", Settings(), {}, S),  # adult is skipped by default
-    ("adult", Settings(adult="private", skip_categories=()), {}, L),
-])
+@pytest.mark.parametrize(
+    ("category", "settings", "kw", "want"),
+    [
+        ("adult", SET, {}, S),
+        ("health", SET, {}, L),
+        ("money", SET, {}, C),
+        (None, SET, {}, C),
+        ("money", SET, {"host": "www.secret.example"}, L),  # a private_domains host
+        ("adult", SET, {"host": "secret.example"}, S),  # skip wins over a private host
+        ("money", SET, {"private": True}, L),  # Kept.private / Kept.local
+        (None, Settings(), {}, L),  # code defaults: nothing reaches the cloud
+        ("health", Settings(), {}, L),
+        ("adult", Settings(), {}, S),  # adult is skipped by default
+        ("adult", Settings(adult="private", skip_categories=()), {}, L),
+    ],
+)
 def test_audience_of_browse(category, settings, kw, want):
     assert audience_of_browse(category, settings, **kw) is want
 
@@ -156,7 +174,8 @@ def test_exams_and_job_applications_have_a_scope(tmp_path):
     for client in ("cursor-vscode", "Visual Studio Code", "codex-mcp-client", "random-agent"):
         assert {"apex-oa", "apex-sde"} <= profiles.withheld(v, profiles.scopes_for(data, client))
     assert not {"apex-oa", "apex-sde"} & profiles.withheld(
-        v, profiles.scopes_for(data, "claude-code"))
+        v, profiles.scopes_for(data, "claude-code")
+    )
 
 
 def test_claude_desktop_agent_mode_gets_claudes_scopes(tmp_path):
@@ -168,9 +187,16 @@ def test_claude_desktop_agent_mode_gets_claudes_scopes(tmp_path):
 
     assert profiles.scopes_of(profiles.DEFAULT, "local-agent-mode-keepfold") == ["all"]
     v = Vault(tmp_path)
-    profiles.save(v, {"profiles": [{"match": "cursor", "scopes": ["core"]},
-                                   {"match": "local-agent-mode-cortex", "scopes": ["all"]}],
-                      "unknown": ["core"]})
+    profiles.save(
+        v,
+        {
+            "profiles": [
+                {"match": "cursor", "scopes": ["core"]},
+                {"match": "local-agent-mode-cortex", "scopes": ["all"]},
+            ],
+            "unknown": ["core"],
+        },
+    )
     data = profiles.load(v)
     assert [p["match"] for p in data["profiles"]] == ["cursor", "local-agent-mode"]
     assert profiles.scopes_of(data, "local-agent-mode-keepfold") == ["all"]

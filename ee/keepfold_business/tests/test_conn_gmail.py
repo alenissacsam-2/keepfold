@@ -44,8 +44,11 @@ from keepfold.vault import VaultError
 
 FIX = Path(__file__).parent / "fixtures" / "gmail"
 CID = "gm"
-ACCOUNT = {"client_email": "keepfold@proj-1.iam.gserviceaccount.com", "key_id": "0123456789abcdef",
-           "admin": "Manager@Firm.Test"}
+ACCOUNT = {
+    "client_email": "keepfold@proj-1.iam.gserviceaccount.com",
+    "key_id": "0123456789abcdef",
+    "admin": "Manager@Firm.Test",
+}
 CFG = {**ACCOUNT, "mailboxes": ["a@firm.test", "B@Firm.Test"]}
 T0 = "2026-12-10T12:00:00Z"
 MIN = timedelta(minutes=1)
@@ -71,8 +74,9 @@ def raw_fx(name: str) -> bytes:
 
 
 def der(k) -> bytes:
-    return k.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
-                           serialization.NoEncryption())
+    return k.private_bytes(
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
 
 
 KEY = rsa.generate_private_key(65537, 2048)
@@ -118,10 +122,19 @@ class FakeGmail:
     # -- the world, as an upstream user would change it
 
     def _seed(self):
-        self.add(BOX_A, "t-html", html="<style>.x{}</style><p>Report corpus <b>htmlonlyword</b>"
-                 "</p><script>evil()</script>", subject="Html report")
-        for tid, lab in (("t-spam", "SPAM"), ("t-trash", "TRASH"), ("t-draft", "DRAFT"),
-                         ("t-chat", "CHAT")):
+        self.add(
+            BOX_A,
+            "t-html",
+            html="<style>.x{}</style><p>Report corpus <b>htmlonlyword</b>"
+            "</p><script>evil()</script>",
+            subject="Html report",
+        )
+        for tid, lab in (
+            ("t-spam", "SPAM"),
+            ("t-trash", "TRASH"),
+            ("t-draft", "DRAFT"),
+            ("t-chat", "CHAT"),
+        ):
             self.add(BOX_A, tid, text=f"{tid} corpus {lab.lower()}word", labels=(lab,))
         self.add(BOX_A, "t-mixed", text="Mixed corpus mixedword")
         self.reply(BOX_A, "t-mixed", "draft reply", labels=("DRAFT",))
@@ -135,12 +148,22 @@ class FakeGmail:
     def _msg(self, tid, n, text, html, labels, subject, sender):
         self.tick += 1
         data, mime = (html, "text/html") if html is not None else (text, "text/plain")
-        return {"id": f"{tid}-{n}", "threadId": tid, "labelIds": list(labels),
-                "internalDate": str(1_790_000_000_000 + self.tick * 1000),
-                "payload": {"partId": "", "mimeType": mime, "filename": "", "headers": [
+        return {
+            "id": f"{tid}-{n}",
+            "threadId": tid,
+            "labelIds": list(labels),
+            "internalDate": str(1_790_000_000_000 + self.tick * 1000),
+            "payload": {
+                "partId": "",
+                "mimeType": mime,
+                "filename": "",
+                "headers": [
                     {"name": "From", "value": f"Someone <{sender}>"},
-                    {"name": "Subject", "value": subject}],
-                    "body": {"size": len(data), "data": b64(data, pad=False)}}}
+                    {"name": "Subject", "value": subject},
+                ],
+                "body": {"size": len(data), "data": b64(data, pad=False)},
+            },
+        }
 
     def _rec(self, box, **rec) -> int:
         self.hid[box] += 1
@@ -151,13 +174,17 @@ class FakeGmail:
     def _ref(m) -> dict:
         return {"id": m["id"], "threadId": m["threadId"], "labelIds": m["labelIds"]}
 
-    def add(self, box, tid, text=None, html=None, labels=("INBOX",), subject=None, sender=None,
-            log=True):
+    def add(
+        self, box, tid, text=None, html=None, labels=("INBOX",), subject=None, sender=None, log=True
+    ):
         m = self._msg(tid, 1, text, html, labels, subject or tid, sender or "pat@firm.test")
         self.threads[box][tid] = [m]
         if log:
-            self._rec(box, messages=[{"id": m["id"], "threadId": tid}],
-                      messagesAdded=[{"message": self._ref(m)}])
+            self._rec(
+                box,
+                messages=[{"id": m["id"], "threadId": tid}],
+                messagesAdded=[{"message": self._ref(m)}],
+            )
 
     def bulk(self, box, tids):
         """One history record that adds many threads (a bulk import)."""
@@ -166,23 +193,33 @@ class FakeGmail:
             m = self._msg(t, 1, f"{t} corpus", None, ("INBOX",), t, "pat@firm.test")
             self.threads[box][t] = [m]
             ms.append(m)
-        self._rec(box, messages=[{"id": m["id"], "threadId": m["threadId"]} for m in ms],
-                  messagesAdded=[{"message": self._ref(m)} for m in ms])
+        self._rec(
+            box,
+            messages=[{"id": m["id"], "threadId": m["threadId"]} for m in ms],
+            messagesAdded=[{"message": self._ref(m)} for m in ms],
+        )
 
     def reply(self, box, tid, text, labels=("INBOX",)):
         n = len(self.threads[box][tid]) + 1
         m = self._msg(tid, n, text, None, labels, "Re", "pat@firm.test")
         self.threads[box][tid].append(m)
-        self._rec(box, messages=[{"id": m["id"], "threadId": tid}],
-                  messagesAdded=[{"message": self._ref(m)}])
+        self._rec(
+            box,
+            messages=[{"id": m["id"], "threadId": tid}],
+            messagesAdded=[{"message": self._ref(m)}],
+        )
 
     def label(self, box, tid, add=(), remove=()):
         for m in self.threads[box][tid]:
             m["labelIds"] = [x for x in m["labelIds"] if x not in remove] + [
-                x for x in add if x not in m["labelIds"]]
+                x for x in add if x not in m["labelIds"]
+            ]
         ref = [{"message": self._ref(m), "labelIds": list(add)} for m in self.threads[box][tid]]
-        self._rec(box, messages=[{"id": m["id"], "threadId": tid} for m in self.threads[box][tid]],
-                  **({"labelsAdded": ref} if add else {"labelsRemoved": ref}))
+        self._rec(
+            box,
+            messages=[{"id": m["id"], "threadId": tid} for m in self.threads[box][tid]],
+            **({"labelsAdded": ref} if add else {"labelsRemoved": ref}),
+        )
 
     def trash(self, box, tid):
         self.label(box, tid, add=("TRASH",), remove=("INBOX",))
@@ -190,16 +227,29 @@ class FakeGmail:
     def delete(self, box, tid, log=True):
         ms = self.threads[box].pop(tid)
         if log:
-            self._rec(box, messages=[{"id": m["id"], "threadId": tid} for m in ms],
-                      messagesDeleted=[{"message": self._ref(m)} for m in ms])
+            self._rec(
+                box,
+                messages=[{"id": m["id"], "threadId": tid} for m in ms],
+                messagesDeleted=[{"message": self._ref(m)} for m in ms],
+            )
 
     def paths(self, prefix: str = "") -> list[str]:
         return [c[2] for c in self.calls if c[2].startswith(prefix)]
 
     # -- the wire
 
-    def __call__(self, url, *, hosts, method="GET", headers=None, body=None, max_bytes=0,
-                 zero_egress=True, private=None):
+    def __call__(
+        self,
+        url,
+        *,
+        hosts,
+        method="GET",
+        headers=None,
+        body=None,
+        max_bytes=0,
+        zero_egress=True,
+        private=None,
+    ):
         u_ = urlsplit(url)
         assert u_.scheme == "https" and u_.hostname in HOSTS and u_.hostname in hosts, url
         q = dict(parse_qsl(u_.query))
@@ -210,8 +260,9 @@ class FakeGmail:
             return self._token(method, body)
         tok = hdr.get("authorization", "").removeprefix("Bearer ")
         who = self.issued.get(tok)
-        self.calls.append((self.clock(), method, path, q, who[0] if who else "",
-                           who[1] if who else frozenset()))
+        self.calls.append(
+            (self.clock(), method, path, q, who[0] if who else "", who[1] if who else frozenset())
+        )
         if who is None:
             return 401, {}, b"{}"
         sub, scopes = who
@@ -227,8 +278,9 @@ class FakeGmail:
         if u_.hostname == "admin.googleapis.com":
             return self._directory(path)
         assert path.startswith("/gmail/v1/users/me/"), path
-        status, h, out = self._route(path.removeprefix("/gmail/v1/users/me/"),
-                                     parse_qsl(u_.query), sub, scopes)
+        status, h, out = self._route(
+            path.removeprefix("/gmail/v1/users/me/"), parse_qsl(u_.query), sub, scopes
+        )
         if len(out) > max_bytes:
             raise egress.EgressError("too_large")
         return status, h, out
@@ -236,9 +288,13 @@ class FakeGmail:
     def _token(self, method, body):
         assert method == "POST"
         form = dict(parse_qsl(body.decode()))
-        claims = jwt.decode(form["assertion"], PUB, algorithms=["RS256"],
-                            audience=conn_google.TOKEN_URL,
-                            options={"verify_exp": False, "verify_iat": False})
+        claims = jwt.decode(
+            form["assertion"],
+            PUB,
+            algorithms=["RS256"],
+            audience=conn_google.TOKEN_URL,
+            options={"verify_exp": False, "verify_iat": False},
+        )
         scopes = frozenset(claims["scope"].split())
         if not scopes <= self.delegated:  # the admin never authorized it for delegation
             return 400, {}, b'{"error": "unauthorized_client"}'
@@ -255,8 +311,8 @@ class FakeGmail:
         size = min(int(q.get("maxResults", cap)), self.page or cap, cap) or 1
         off = int(q.get("pageToken", 0))
         out = {**(extra or {})}
-        if rows[off:off + size]:
-            out[key] = rows[off:off + size]
+        if rows[off : off + size]:
+            out[key] = rows[off : off + size]
         if off + size < len(rows):
             out["nextPageToken"] = str(off + size)
         return self._j(out)
@@ -276,9 +332,11 @@ class FakeGmail:
             return 200, {}, json.dumps(self.delegates[sub]).encode()
         if d == "threads":
             assert q["includeSpamTrash"] == "false" and q["q"] == "-in:drafts -in:chats"
-            rows = [(t, ms) for t, ms in self.threads[sub].items()
-                    if not {x for m in ms for x in m["labelIds"]} & {"SPAM", "TRASH", "DRAFT",
-                                                                    "CHAT"}]
+            rows = [
+                (t, ms)
+                for t, ms in self.threads[sub].items()
+                if not {x for m in ms for x in m["labelIds"]} & {"SPAM", "TRASH", "DRAFT", "CHAT"}
+            ]
             rows.sort(key=lambda r: (-max(int(m["internalDate"]) for m in r[1]), r[0]))
             return self._paged([{"id": t} for t, _ in rows], "threads", q)
         if d.startswith("threads/"):
@@ -289,8 +347,9 @@ class FakeGmail:
             return self._j({"id": d.removeprefix("threads/"), "historyId": "1", "messages": ms})
         assert d == "history", d
         types = [v for k, v in pairs if k == "historyTypes"]
-        assert sorted(types) == sorted(["messageAdded", "messageDeleted", "labelAdded",
-                                        "labelRemoved"])
+        assert sorted(types) == sorted(
+            ["messageAdded", "messageDeleted", "labelAdded", "labelRemoved"]
+        )
         start = int(q["startHistoryId"])
         if start < self.oldest[sub]:
             return 404, {}, raw_fx("error_history_404")
@@ -309,6 +368,7 @@ class FakeGmail:
 
 # ---- harness -------------------------------------------------------------------------------------
 
+
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):
     conn_google._TOKENS.clear()
@@ -318,9 +378,11 @@ def _clean(monkeypatch):
 
     def sleep(*a):  # a connector or the job never sleeps (the vault index may, elsewhere)
         import sys
+
         if sys._getframe(1).f_globals["__name__"].startswith("keepfold_business.conn"):
             raise AssertionError("sleep")
         real(*a)
+
     monkeypatch.setattr(time, "sleep", sleep)
     creds = conn_kit.use_fake_creds()
     yield creds
@@ -338,8 +400,9 @@ class Unit:
         self.clock = conn_kit.Clock(T0)
         self.fake = fake or FakeGmail(self.clock)
         monkeypatch.setattr(conn_google, "_utcnow", self.clock)
-        run = conn_sync._Run(None, CID, None, conn.settings({}), self.clock, lambda: 0.0, 20.0,
-                             set())
+        run = conn_sync._Run(
+            None, CID, None, conn.settings({}), self.clock, lambda: 0.0, 20.0, set()
+        )
         self.http = conn_sync._Http(run, make().hosts(), self.fake, True, lambda url: True)
         self.c = make(**over)
         self.http.auth = self.c.auth(SECRET, self.http)
@@ -378,23 +441,45 @@ B_THREADS = {tkey(ID_B, "t-b1"), tkey(ID_B, "t-b2")}
 
 # ---- config and registration --------------------------------------------------------------------
 
+
 def test_config_is_cleaned_and_defaults():
-    got = conn.check_config("gmail", {**CFG, "mailboxes": ["B@Firm.Test", "a@firm.test",
-                                                           "b@firm.test"]})
-    assert got == {"client_email": ACCOUNT["client_email"], "key_id": ACCOUNT["key_id"],
-                   "admin": "manager@firm.test", "customer": "my_customer",
-                   "mailboxes": [BOX_A, BOX_B], "max_threads": 2000}
+    got = conn.check_config(
+        "gmail", {**CFG, "mailboxes": ["B@Firm.Test", "a@firm.test", "b@firm.test"]}
+    )
+    assert got == {
+        "client_email": ACCOUNT["client_email"],
+        "key_id": ACCOUNT["key_id"],
+        "admin": "manager@firm.test",
+        "customer": "my_customer",
+        "mailboxes": [BOX_A, BOX_B],
+        "max_threads": 2000,
+    }
     assert conn.check_config("gmail", {**CFG, "max_threads": 7})["max_threads"] == 7
     k = conn.find_kind("gmail")
     assert k is not None and k.email_verified and not k.defaults
 
 
-@pytest.mark.parametrize("over", [
-    {"mailboxes": []}, {"mailboxes": "a@firm.test"}, {"mailboxes": [5]}, {"mailboxes": ["nobody"]},
-    {"mailboxes": [f"u{i}@firm.test" for i in range(51)]}, {"mailboxes": ["a@firm.test", None]},
-    {"max_threads": 0}, {"max_threads": 20_001}, {"max_threads": True}, {"max_threads": "9"},
-    {"client_email": "x@gmail.com"}, {"admin": ""}, {"key_id": "bad"}, {"typo": 1}, {"host": "x"},
-    {"drives": ["x"]}])
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"mailboxes": []},
+        {"mailboxes": "a@firm.test"},
+        {"mailboxes": [5]},
+        {"mailboxes": ["nobody"]},
+        {"mailboxes": [f"u{i}@firm.test" for i in range(51)]},
+        {"mailboxes": ["a@firm.test", None]},
+        {"max_threads": 0},
+        {"max_threads": 20_001},
+        {"max_threads": True},
+        {"max_threads": "9"},
+        {"client_email": "x@gmail.com"},
+        {"admin": ""},
+        {"key_id": "bad"},
+        {"typo": 1},
+        {"host": "x"},
+        {"drives": ["x"]},
+    ],
+)
 def test_config_refuses_every_bad_value(over):
     with pytest.raises(ValueError):
         conn.check_config("gmail", {**CFG, **over})
@@ -416,6 +501,7 @@ def test_the_kind_has_no_group_hook_since_a_mailbox_has_no_group_reader():
 
 
 # ---- scopes and keys ----------------------------------------------------------------------------
+
 
 def test_scopes_are_the_listed_mailboxes_the_directory_knows_and_never_public(un):
     assert un.c.scopes(un.http) == [(f"mbox:{ID_A}", False), (f"mbox:{ID_B}", False)]
@@ -446,8 +532,10 @@ def test_keys_follow_pages_are_cut_at_max_threads_and_a_failing_page_returns_not
         un.fresh().keys(un.http, f"mbox:{ID_A}")
 
 
-@pytest.mark.parametrize("scope", ["", "x", "mbox:", "mbox:9999", "mbox:1003", "box:1001",
-                                   "mbox:1001:x", f"mbox:{ID_A}/x"])
+@pytest.mark.parametrize(
+    "scope",
+    ["", "x", "mbox:", "mbox:9999", "mbox:1003", "box:1001", "mbox:1001:x", f"mbox:{ID_A}/x"],
+)
 def test_keys_and_acl_of_an_unlisted_or_odd_mailbox_say_gone(un, scope):
     with pytest.raises(NotFound):
         un.c.keys(un.http, scope)
@@ -457,6 +545,7 @@ def test_keys_and_acl_of_an_unlisted_or_odd_mailbox_say_gone(un, scope):
 
 # ---- the ACL: who reads a mailbox ---------------------------------------------------------------
 
+
 def test_the_owner_and_an_accepted_delegate_read_and_nobody_else_does(un):
     a = un.c.acl(un.http, f"mbox:{ID_A}", None)
     # b accepted; d pending; the outsider is no Directory user; c is suspended; nobody is unknown
@@ -465,19 +554,26 @@ def test_the_owner_and_an_accepted_delegate_read_and_nobody_else_does(un):
     assert "*" not in a.readers
 
 
-@pytest.mark.parametrize("status", [
-    "pending", "rejected", "expired", "verificationStatusUnspecified", "ACCEPTED", "", None, 5])
+@pytest.mark.parametrize(
+    "status",
+    ["pending", "rejected", "expired", "verificationStatusUnspecified", "ACCEPTED", "", None, 5],
+)
 def test_only_the_exact_word_accepted_makes_a_delegate(un, status):
-    un.fake.delegates[BOX_A] = {"delegates": [
-        {"delegateEmail": "d@firm.test", "verificationStatus": status}]}
+    un.fake.delegates[BOX_A] = {
+        "delegates": [{"delegateEmail": "d@firm.test", "verificationStatus": status}]
+    }
     assert un.c.acl(un.http, f"mbox:{ID_A}", None).readers == {u(ID_A)}
 
 
 def test_a_delegate_is_found_by_primary_email_in_any_case_and_an_odd_row_grants_nothing(un):
-    un.fake.delegates[BOX_A] = {"delegates": [
-        {"delegateEmail": "D@Firm.Test", "verificationStatus": "accepted"},
-        {"verificationStatus": "accepted"}, {"delegateEmail": 5, "verificationStatus": "accepted"},
-        {"delegateEmail": "e@pending.example", "verificationStatus": "accepted"}]}
+    un.fake.delegates[BOX_A] = {
+        "delegates": [
+            {"delegateEmail": "D@Firm.Test", "verificationStatus": "accepted"},
+            {"verificationStatus": "accepted"},
+            {"delegateEmail": 5, "verificationStatus": "accepted"},
+            {"delegateEmail": "e@pending.example", "verificationStatus": "accepted"},
+        ]
+    }
     got = un.c.acl(un.http, f"mbox:{ID_A}", None).readers
     assert got == {u(ID_A), u("1004"), u("1005")}  # e is a Directory user; only mapping gates her
 
@@ -490,8 +586,9 @@ def test_a_delegate_list_that_is_not_whole_raises_and_never_returns_a_part(un):
     un.fake.force[DELEGATES_PATH] = (200, b"not json")
     with pytest.raises(SyncError):
         un.c.acl(un.http, f"mbox:{ID_A}", None)
-    rows = [{"delegateEmail": f"u{i}@firm.test", "verificationStatus": "accepted"}
-            for i in range(1001)]  # Gmail's cap is 1000 (raised from 25 in 2021): more is odd
+    rows = [
+        {"delegateEmail": f"u{i}@firm.test", "verificationStatus": "accepted"} for i in range(1001)
+    ]  # Gmail's cap is 1000 (raised from 25 in 2021): more is odd
     un.fake.force[DELEGATES_PATH] = (200, json.dumps({"delegates": rows}).encode())
     with pytest.raises(SyncError, match="too_many_delegates"):
         un.c.acl(un.http, f"mbox:{ID_A}", None)
@@ -535,18 +632,22 @@ def test_if_both_scopes_are_refused_the_acl_raises(un):
 
 
 def test_no_other_write_scope_can_ever_be_asked_for(un):
-    for bad in ("https://www.googleapis.com/auth/gmail.modify",
-                "https://www.googleapis.com/auth/gmail.send",
-                "https://www.googleapis.com/auth/gmail.settings.sharing",
-                "https://mail.google.com/"):
+    for bad in (
+        "https://www.googleapis.com/auth/gmail.modify",
+        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/gmail.settings.sharing",
+        "https://mail.google.com/",
+    ):
         with pytest.raises(Denied, match="bad_scope"):
             un.c.g.token(un.http, BOX_A, bad)
     assert conn_google.GMAIL_SETTINGS in conn_google.ALLOWED_SCOPES
     assert conn_google.ALLOWED_SCOPES - {conn_google.GMAIL_SETTINGS} <= {
-        s for s in conn_google.ALLOWED_SCOPES if s.endswith(".readonly")}
+        s for s in conn_google.ALLOWED_SCOPES if s.endswith(".readonly")
+    }
 
 
 # ---- changes: first listing, history, restarts ---------------------------------------------------
+
 
 def test_the_first_sweep_lists_the_threads_each_mailbox_mirrors_and_no_other(un):
     got, cur = un.sweep()
@@ -644,8 +745,18 @@ def test_a_mailbox_added_or_removed_from_the_config_starts_or_drops_its_state(un
     assert set(json.loads(cur3)["m"]) == {ID_A, ID_B} and "i" in json.loads(cur3)["m"][ID_B]
 
 
-@pytest.mark.parametrize("cur", ["garbage", "[]", '{"p": "x", "m": 5}', '{"m": {"1001": {"h": 5}}}',
-                                 '{"m": {"1001": {"i": "x"}}}', '{"p": 99, "m": {}}', ""])
+@pytest.mark.parametrize(
+    "cur",
+    [
+        "garbage",
+        "[]",
+        '{"p": "x", "m": 5}',
+        '{"m": {"1001": {"h": 5}}}',
+        '{"m": {"1001": {"i": "x"}}}',
+        '{"p": 99, "m": {}}',
+        "",
+    ],
+)
 def test_a_damaged_cursor_only_restarts_the_listing(un, cur):
     got, _ = un.sweep(cur)
     assert keys(got) == A_THREADS | B_THREADS
@@ -653,9 +764,13 @@ def test_a_damaged_cursor_only_restarts_the_listing(un, cur):
 
 def test_a_history_answer_that_is_not_whole_raises(un):
     _, cur = un.sweep()
-    for bad in ({"history": [5], "historyId": "9"}, {"history": "x", "historyId": "9"},
-                {"history": [{"messages": [{"threadId": "a b"}]}], "historyId": "9"},
-                {"history": [], "historyId": "x"}, {"history": [], "nextPageToken": 5}):
+    for bad in (
+        {"history": [5], "historyId": "9"},
+        {"history": "x", "historyId": "9"},
+        {"history": [{"messages": [{"threadId": "a b"}]}], "historyId": "9"},
+        {"history": [], "historyId": "x"},
+        {"history": [], "nextPageToken": 5},
+    ):
         un.fake.force["/gmail/v1/users/me/history"] = (200, json.dumps(bad).encode())
         with pytest.raises(SyncError):
             un.c.changes(un.http, cur, 50)
@@ -663,10 +778,15 @@ def test_a_history_answer_that_is_not_whole_raises(un):
 
 # ---- one thread's text --------------------------------------------------------------------------
 
+
 def test_text_of_a_multipart_thread_takes_the_plain_part_and_skips_the_attachment(un):
     t = un.c.text(un.http, tkey(ID_A, F))
-    assert (t.key, t.scope, t.kind, t.title) == (tkey(ID_A, F), f"mbox:{ID_A}", "thread",
-                                                 "Quarterly plan")
+    assert (t.key, t.scope, t.kind, t.title) == (
+        tkey(ID_A, F),
+        f"mbox:{ID_A}",
+        "thread",
+        "Quarterly plan",
+    )
     assert "planword" in t.body and "htmlword" not in t.body  # plain wins over the html twin
     assert "plan.pdf" not in t.body and "ANGjdJ" not in t.body
     assert t.body.startswith("From: pat@firm.test\n")
@@ -693,10 +813,24 @@ def test_any_message_with_an_excluded_label_keeps_the_whole_thread_out(un, label
     assert un.c.text(un.http, tkey(ID_B, "t-b1")) is None
 
 
-@pytest.mark.parametrize("key", ["", "x", "thread:", "thread:1001", "thread:1001:",
-                                 "thread:1001:a b", "thread:9999:t-b1", f"thread:1003:{F}",
-                                 f"thread:{ID_A}:{F}:x", f"mbox:{ID_A}",
-                                 f"thread:../x:{F}", None, 5])
+@pytest.mark.parametrize(
+    "key",
+    [
+        "",
+        "x",
+        "thread:",
+        "thread:1001",
+        "thread:1001:",
+        "thread:1001:a b",
+        "thread:9999:t-b1",
+        f"thread:1003:{F}",
+        f"thread:{ID_A}:{F}:x",
+        f"mbox:{ID_A}",
+        f"thread:../x:{F}",
+        None,
+        5,
+    ],
+)
 def test_text_of_a_key_that_is_not_a_listed_mailboxs_thread_is_none(un, key):
     assert un.c.text(un.http, key) is None
     assert not un.fake.paths(THREADS_PATH)  # and nothing was asked of Gmail
@@ -720,12 +854,14 @@ def test_text_of_an_unreadable_thread_is_none_or_raises_never_half_a_thread(un):
 
 def test_a_charset_a_bad_charset_and_bad_base64_never_crash_the_text(un):
     m = un.fake.threads[BOX_B]["t-b1"][0]
-    m["payload"]["headers"].append({"name": "Content-Type",
-                                    "value": 'text/plain; charset="x-nope"'})
+    m["payload"]["headers"].append(
+        {"name": "Content-Type", "value": 'text/plain; charset="x-nope"'}
+    )
     assert "bobword" in un.c.text(un.http, tkey(ID_B, "t-b1")).body
     m["payload"]["headers"][-1]["value"] = "text/plain; charset=iso-8859-1"
-    m["payload"]["body"]["data"] = base64.urlsafe_b64encode("caf\xe9 corpus".encode("latin-1")
-                                                            ).decode()
+    m["payload"]["body"]["data"] = base64.urlsafe_b64encode(
+        "caf\xe9 corpus".encode("latin-1")
+    ).decode()
     assert "caf\xe9" in un.c.text(un.http, tkey(ID_B, "t-b1")).body
     m["payload"]["body"]["data"] = "a"  # one character is no base64
     assert un.c.text(un.http, tkey(ID_B, "t-b1")).body == "From: pat@firm.test\n"
@@ -737,14 +873,18 @@ def test_a_huge_mime_tree_and_a_deep_one_are_cut_not_followed(un):
         deep = {"mimeType": "multipart/mixed", "parts": [deep]}
     un.fake.threads[BOX_B]["t-b1"][0]["payload"] = {**deep, "headers": []}
     assert "deepword" not in un.c.text(un.http, tkey(ID_B, "t-b1")).body
-    wide = {"mimeType": "multipart/mixed", "headers": [], "parts": [
-        {"mimeType": "text/plain", "body": {"data": b64(f"w{i}")}} for i in range(500)]}
+    wide = {
+        "mimeType": "multipart/mixed",
+        "headers": [],
+        "parts": [{"mimeType": "text/plain", "body": {"data": b64(f"w{i}")}} for i in range(500)],
+    }
     un.fake.threads[BOX_B]["t-b1"][0]["payload"] = wide
     body = un.c.text(un.http, tkey(ID_B, "t-b1")).body
     assert "w1" in body and "w499" not in body
 
 
 # ---- rate limits and refusals through the real framework ----------------------------------------
+
 
 def test_a_403_that_names_a_rate_reason_is_a_pause_and_any_other_403_is_a_refusal(un):
     un.fake.force[f"{THREADS_PATH}/t-b1"] = (403, raw_fx("error_rate_limit"))
@@ -777,6 +917,7 @@ def test_each_mailbox_gets_its_own_token_for_its_owner(un):
 
 # ---- end to end through the sync job -------------------------------------------------------------
 
+
 class World:
     """`conn_sync.sync_all` with the fake Gmail as `fetch`, a fake clock and a fake credential. The
     team has users a, b and d (the Directory's a@, b@ and d@): identities map them by email."""
@@ -789,15 +930,20 @@ class World:
             fake_setup(self.fake)
         self.team = store or Store(root)
         have = {x["email"]: x["id"] for x in self.team.users_list()}
-        self.uid = {n: have.get(f"{n}@firm.test") or self.team.users_add(
-            f"{n}@firm.test", n.upper(), "member") for n in ("a", "b", "d")}
-        self.team.connectors_add(CID, "gmail", conn.check_config("gmail", {**CFG, **(cfg or {})}),
-                                 ["*"], "t")
+        self.uid = {
+            n: have.get(f"{n}@firm.test")
+            or self.team.users_add(f"{n}@firm.test", n.upper(), "member")
+            for n in ("a", "b", "d")
+        }
+        self.team.connectors_add(
+            CID, "gmail", conn.check_config("gmail", {**CFG, **(cfg or {})}), ["*"], "t"
+        )
         credstore.put(conn.cred_name(CID), SECRET)
 
     def sync(self):
-        return conn_sync.sync_all(self.root, clock=self.clock, rng=lambda: 1.0,
-                                  fetch=self.fake).get(CID)
+        return conn_sync.sync_all(
+            self.root, clock=self.clock, rng=lambda: 1.0, fetch=self.fake
+        ).get(CID)
 
     def advance(self, **kw):
         self.clock.advance(**kw)
@@ -815,10 +961,15 @@ class World:
     def visible(self, who):
         s = self.reader()
         try:
-            mine = conn_ids.caller_principals(self.team, CID, self.uid[who]) if who in self.uid \
+            mine = (
+                conn_ids.caller_principals(self.team, CID, self.uid[who])
+                if who in self.uid
                 else {"*"}
-            return {s.key_of(h["iid"]) for h in s.search(mine, "corpus",
-                                                         stale_after=timedelta(hours=1), limit=200)}
+            )
+            return {
+                s.key_of(h["iid"])
+                for h in s.search(mine, "corpus", stale_after=timedelta(hours=1), limit=200)
+            }
         finally:
             s.close()
 
@@ -841,8 +992,11 @@ def test_the_first_sync_shows_the_owner_the_delegate_and_nobody_else_their_mail(
     s.close()
     assert "*" not in readers and all(conn.reader_ok(CID, p, False) for p in readers)
     assert not world.fake.violations
-    assert {c[5] for c in world.fake.calls} <= {frozenset({READ}), frozenset(
-        conn_google.DIRECTORY_SCOPES), frozenset()}  # settings.basic was never needed or asked
+    assert {c[5] for c in world.fake.calls} <= {
+        frozenset({READ}),
+        frozenset(conn_google.DIRECTORY_SCOPES),
+        frozenset(),
+    }  # settings.basic was never needed or asked
     assert {c[1] for c in world.fake.calls} == {"GET", "POST"}
     assert {c[2] for c in world.fake.calls if c[1] == "POST"} == {"/token"}
 
@@ -850,8 +1004,13 @@ def test_the_first_sync_shows_the_owner_the_delegate_and_nobody_else_their_mail(
 def test_a_delegate_removed_upstream_loses_the_mail_at_the_next_acl_pass(world):
     world.sync()
     assert A_THREADS <= world.visible("b")
-    world.fake.delegates[BOX_A] = {"delegates": [
-        x for x in world.fake.delegates[BOX_A]["delegates"] if x["delegateEmail"] != "b@firm.test"]}
+    world.fake.delegates[BOX_A] = {
+        "delegates": [
+            x
+            for x in world.fake.delegates[BOX_A]["delegates"]
+            if x["delegateEmail"] != "b@firm.test"
+        ]
+    }
     world.advance(minutes=5)  # a changes pass, not yet an ACL pass: the last verified ACL stands
     world.sync()
     assert A_THREADS <= world.visible("b")
@@ -940,8 +1099,9 @@ def test_reconcile_deletes_what_a_scope_no_longer_lists_and_heals_what_it_lost(w
     world.sync()
     store = ConnStore.writer(world.root, CID, "gmail", world.clock)
     try:
-        run = conn_sync._Run(world.root, CID, store, conn.settings({}), world.clock, time.monotonic,
-                             20.0, set())
+        run = conn_sync._Run(
+            world.root, CID, store, conn.settings({}), world.clock, time.monotonic, 20.0, set()
+        )
         run.http = conn_sync._Http(run, make().hosts(), world.fake, True, lambda url: True)
         c = make()
         run.http.auth = c.auth(SECRET, run.http)
@@ -968,8 +1128,7 @@ def test_an_outdated_history_id_in_a_real_turn_deletes_nothing_and_keeps_the_sco
 
 def test_a_mailbox_removed_from_the_config_is_gone_and_its_items_are_deleted(world):
     world.sync()
-    world.team.connectors_set(CID, config=conn.check_config(
-        "gmail", {**CFG, "mailboxes": [BOX_A]}))
+    world.team.connectors_set(CID, config=conn.check_config("gmail", {**CFG, "mailboxes": [BOX_A]}))
     world.advance(minutes=11)
     r = world.sync()
     assert r["scopes_gone"] == 1 and world.stored() == A_THREADS
@@ -1044,9 +1203,14 @@ def test_no_secret_token_or_upstream_text_reaches_a_file_a_log_or_the_audit_chai
     world.fake.force.clear()
     world.advance(minutes=11)
     r3 = world.sync()
-    blobs = b"".join(p.read_bytes() for p in Path(world.root).rglob("*")
-                     if p.is_file() and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
-                     and "-wal" not in p.name and "-shm" not in p.name)
+    blobs = b"".join(
+        p.read_bytes()
+        for p in Path(world.root).rglob("*")
+        if p.is_file()
+        and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
+        and "-wal" not in p.name
+        and "-shm" not in p.name
+    )
     logs = caplog.text + repr(r) + repr(r2) + repr(r3)
     for tok in world.fake.issued:
         assert tok not in logs and tok.encode() not in blobs
@@ -1069,6 +1233,7 @@ def test_errors_are_reason_words_that_carry_no_address_token_or_url(un):
 
 
 # ---- the member surfaces: find and read, as paired askers ---------------------------------------
+
 
 @pytest.fixture
 def gate(team_root, team_cfg, https_app, monkeypatch):

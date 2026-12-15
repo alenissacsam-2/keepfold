@@ -32,11 +32,13 @@ def test_unmarked(): pass
 @pytest.fixture
 def inner(pytester):
     pytester.makepyfile(test_inner=SUITE)
-    plugin = SimpleNamespace(pytest_addoption=conftest.pytest_addoption,
-                             pytest_configure=conftest.pytest_configure)
+    plugin = SimpleNamespace(
+        pytest_addoption=conftest.pytest_addoption, pytest_configure=conftest.pytest_configure
+    )
 
     def run(*args):
         return pytester.inline_run("-p", "no:cacheprovider", *args, plugins=[plugin]).ret
+
     return run
 
 
@@ -51,7 +53,11 @@ def test_report_lists_every_gate_marked_test(inner, pytester):
     inner("--gate-report", str(out))
     got = json.loads(out.read_text(encoding="utf-8"))
     assert {g: (v["passed"], v["failed"], v["skipped"]) for g, v in got.items()} == {
-        "G1": (2, 0, 0), "G2": (0, 0, 1), "G3": (0, 1, 0), "G7": (1, 0, 0)}
+        "G1": (2, 0, 0),
+        "G2": (0, 0, 1),
+        "G3": (0, 1, 0),
+        "G7": (1, 0, 0),
+    }
     assert got["G2"]["tests"] == {"test_inner.py::test_skip": "skipped"}
 
 

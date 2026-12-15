@@ -23,21 +23,31 @@ def vault(root, home, monkeypatch):
 
     p = root / "concepts" / "secret-diary.md"
     p.write_text(p.read_text(encoding="utf-8") + f"\n{PRIV} diary line\n", encoding="utf-8")
-    note(root, "notes/private-thoughts.md",
-         'id: "private-thoughts"\ntitle: "Thoughts"\nprivate: true\ntags: [note]\n',
-         f"# Thoughts\n\n{PRIV} about arrays\n")
-    note(root, "browse/private/browse-private-2026-11-01.md",
-         'id: "browse-private-2026-11-01"\ntitle: "Browsing 2026-11-01 (private)"\n'
-         "private: true\n", f"# Browsing\n\n- {PRIV} search · google\n")
+    note(
+        root,
+        "notes/private-thoughts.md",
+        'id: "private-thoughts"\ntitle: "Thoughts"\nprivate: true\ntags: [note]\n',
+        f"# Thoughts\n\n{PRIV} about arrays\n",
+    )
+    note(
+        root,
+        "browse/private/browse-private-2026-11-01.md",
+        'id: "browse-private-2026-11-01"\ntitle: "Browsing 2026-11-01 (private)"\nprivate: true\n',
+        f"# Browsing\n\n- {PRIV} search · google\n",
+    )
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "private pages")
     (home / ".keepfold").mkdir(exist_ok=True)
-    (home / ".keepfold" / "config.yaml").write_text(f"vault: {json.dumps(str(root))}\n",
-                                                  encoding="utf-8")
+    (home / ".keepfold" / "config.yaml").write_text(
+        f"vault: {json.dumps(str(root))}\n", encoding="utf-8"
+    )
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
     real = sources.discover  # the selftest passes its own temp folders; nothing else is read
-    monkeypatch.setattr(sources, "discover", lambda local=None, roaming=None: (
-        real(local, roaming) if local is not None else []))
+    monkeypatch.setattr(
+        sources,
+        "discover",
+        lambda local=None, roaming=None: real(local, roaming) if local is not None else [],
+    )
     return root
 
 
@@ -127,8 +137,8 @@ def test_dashboard_index_and_html_leave_private_pages_out(vault):
 
     from keepfold import dashboard
     from keepfold.vault import Vault
-    assert CliRunner().invoke(app, ["dashboard", "--no-open", "--vault", str(vault)]
-                              ).exit_code == 0
+
+    assert CliRunner().invoke(app, ["dashboard", "--no-open", "--vault", str(vault)]).exit_code == 0
     index = (vault / "index.md").read_text(encoding="utf-8")
     html = dashboard.snapshot(Vault(vault), now=datetime.now(UTC))  # Export snapshot
     assert "[[two-pointers]]" in index  # the public pages are there
@@ -174,6 +184,15 @@ def test_changed_lines_never_names_a_person_and_caps():
     many = [{"kind": "note", "id": f"n{k}", "tool": "add"} for k in range(40)]
     lines = render.changed_lines(many)
     assert len(lines) == render.CHANGED_SHOWN + 1 and lines[-1] == "+25 more"
-    evil = render.changed_lines([{"kind": "note", "id": "x", "tool": "patch", "op": "set_field",
-                                  "target": "<img src=x>[a](http://evil.example)"}])[0]
+    evil = render.changed_lines(
+        [
+            {
+                "kind": "note",
+                "id": "x",
+                "tool": "patch",
+                "op": "set_field",
+                "target": "<img src=x>[a](http://evil.example)",
+            }
+        ]
+    )[0]
     assert "<" not in evil and "evil.example" not in evil

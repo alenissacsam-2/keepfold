@@ -111,6 +111,7 @@ def timed(label: str, fn, repeat: int = 1):
 
 # ---- vectors ------------------------------------------------------------------------------
 
+
 class FastEmbed:
     """Random unit-ish vectors: the store's cost, not the model's."""
 
@@ -143,25 +144,35 @@ def bench_vectors(tmp: Path, notes: int) -> None:
     for i in range(notes):
         (root / "resources" / f"bench-{i}.md").write_text(
             f'---\ntitle: "bench {i}"\nkind: resource\n---\n# bench {i}\n\n{_page(rng, 8300)}',
-            encoding="utf-8")
+            encoding="utf-8",
+        )
     v = Vault(root)
     index = timed("index build", lambda: Index(v, Catalog.load(v)))
     embed = FastEmbed()
-    ids, page, start, m = timed("first build (all chunks)",
-                                lambda: semantic.vectors(index, embed, DIM))
-    print(f"  {len(ids)} pages, {len(m)} chunks; on disk "
-          + ", ".join(f"{p.name} {p.stat().st_size / 1e6:.0f} MB"
-                      for p in sorted((root / ".keepfold").glob("vectors*")) if p.is_file()))
+    ids, page, start, m = timed(
+        "first build (all chunks)", lambda: semantic.vectors(index, embed, DIM)
+    )
+    print(
+        f"  {len(ids)} pages, {len(m)} chunks; on disk "
+        + ", ".join(
+            f"{p.name} {p.stat().st_size / 1e6:.0f} MB"
+            for p in sorted((root / ".keepfold").glob("vectors*"))
+            if p.is_file()
+        )
+    )
     q = np.asarray(embed(["query"])[0], np.float32)
 
     def query():
-        ids, page, start, m = semantic.vectors(index, embed, DIM, semantic.RECALL_BUDGET,
-                                               heads=semantic.HEAD_BUDGET)
+        ids, page, start, m = semantic.vectors(
+            index, embed, DIM, semantic.RECALL_BUDGET, heads=semantic.HEAD_BUDGET
+        )
         return semantic.best_chunks(page, start, m @ q, len(ids))
+
     timed("query (vector part, warm)", query, repeat=3)
     (root / "resources" / "bench-new.md").write_text(
         f'---\ntitle: "bench new"\nkind: resource\n---\n# new\n\n{_page(rng, 8300)}',
-        encoding="utf-8")
+        encoding="utf-8",
+    )
     index = Index(v, Catalog.load(v))
     before = embed.texts
     timed("add one page", lambda: semantic.vectors(index, embed, DIM))
@@ -171,6 +182,7 @@ def bench_vectors(tmp: Path, notes: int) -> None:
 
 
 # ---- vault --------------------------------------------------------------------------------
+
 
 def bench_vault(tmp: Path, pages: int) -> None:
     """A --pages vault of synthetic notes and resources (~1.5 KB each, linked in chains of
@@ -190,7 +202,10 @@ def bench_vault(tmp: Path, pages: int) -> None:
             link = f'related: ["[[page-{i - 1}]]"]\n' if i % 10 else ""
             (root / f"{kind}s" / f"page-{i}.md").write_text(
                 f'---\nid: page-{i}\ntitle: "Page {i}"\nkind: {kind}\n{link}---\n'
-                f"# Page {i}\n\n{_page(rng, 1500)}", encoding="utf-8")
+                f"# Page {i}\n\n{_page(rng, 1500)}",
+                encoding="utf-8",
+            )
+
     timed(f"write {pages} pages", write)
     v = Vault(root)
     index = timed("index build", lambda: Index(v, Catalog.load(v)))
@@ -201,6 +216,7 @@ def bench_vault(tmp: Path, pages: int) -> None:
 
 
 # ---- browse -------------------------------------------------------------------------------
+
 
 def bench_browse(tmp: Path, visits: int) -> None:
     sys.path.insert(0, str(TESTS))
@@ -215,14 +231,22 @@ def bench_browse(tmp: Path, visits: int) -> None:
     for hub, word in (("chess", "chess"), ("cooking", "cooking recipe")):
         (root / "notes" / f"{hub}.md").write_text(
             f'---\ntitle: "{hub.title()} hub"\nkind: note\nnote_type: structure\n'
-            f'tags: ["topic"]\nrelated: []\n---\n# {hub.title()}\n', encoding="utf-8")
+            f'tags: ["topic"]\nrelated: []\n---\n# {hub.title()}\n',
+            encoding="utf-8",
+        )
         for k in range(3):
             (root / "resources" / f"{hub}-{k}.md").write_text(
                 f'---\ntitle: "{hub} page {k}"\nkind: resource\nrelated: ["[[{hub}]]"]\n---\n'
-                f"# {hub} page\n\n{word} {word}\n", encoding="utf-8")
+                f"# {hub} page\n\n{word} {word}\n",
+                encoding="utf-8",
+            )
     local = tmp / "local"
-    hist = heavy_history(local / "Google" / "Chrome" / "User Data" / "Default" / "History",
-                         n=visits, n_sites=5000, days=365)
+    hist = heavy_history(
+        local / "Google" / "Chrome" / "User Data" / "Default" / "History",
+        n=visits,
+        n_sites=5000,
+        days=365,
+    )
     settings = Settings(visible_to_claude=True, hidden_from_claude=("adult",))
     v = Vault(root)
     srcs = sources.discover(local, tmp / "roaming")
@@ -230,14 +254,26 @@ def bench_browse(tmp: Path, visits: int) -> None:
     store.migrate(v, settings=settings)  # as the app's job: the store holds the site pages
 
     def run(now):
-        return build.run(v, srcs, settings, embed=embed, runner=None, tz=UTC, now=now,
-                         summaries=False, keep_local=False, ask=False)
+        return build.run(
+            v,
+            srcs,
+            settings,
+            embed=embed,
+            runner=None,
+            tz=UTC,
+            now=now,
+            summaries=False,
+            keep_local=False,
+            ask=False,
+        )
+
     rep = timed(f"first import ({visits} visits)", lambda: run(NOW))
-    print(f"  {rep.get('visits_new')} new, sites {rep.get('sites_visible')} visible "
-          f"{rep.get('sites_hidden')} hidden")
+    print(
+        f"  {rep.get('visits_new')} new, sites {rep.get('sites_visible')} visible "
+        f"{rep.get('sites_hidden')} hidden"
+    )
     timed("nothing new", lambda: run(NOW))
-    heavy_history(hist, n=50, start_id=10 * visits, days=9 / 1440,
-                  end=NOW + timedelta(minutes=10))
+    heavy_history(hist, n=50, start_id=10 * visits, days=9 / 1440, end=NOW + timedelta(minutes=10))
     took: Counter = Counter()
     for mod, name in STEPS:
         fn = getattr(mod, name)
@@ -248,6 +284,7 @@ def bench_browse(tmp: Path, visits: int) -> None:
                 return _fn(*a, **k)
             finally:
                 took[_name] += time.perf_counter() - t
+
         setattr(mod, name, wrapped)
     rep = timed("live read, 50 new visits", lambda: run(NOW + timedelta(minutes=10)))
     assert rep["visits_new"], rep  # not == 50: "new" counts changed rows, random URLs can drop
@@ -257,6 +294,7 @@ def bench_browse(tmp: Path, visits: int) -> None:
 
 
 # ---- home and brain -----------------------------------------------------------------------
+
 
 def home_vault(root: Path, pages: int, dim: int = DIM) -> None:
     """A vault of about `pages` pages shaped like a real one: topic hubs of uneven size (the
@@ -284,27 +322,39 @@ def home_vault(root: Path, pages: int, dim: int = DIM) -> None:
     chats, days = pages * 8 // 100, min(365, pages // 100)
     loose = pages * 3 // 100
     share = 1 / np.arange(1, topics + 1) ** 0.7
-    size = np.maximum(3, (share / share.sum() * (pages - topics - chats - days - loose))
-                      .astype(int))
+    size = np.maximum(
+        3, (share / share.sum() * (pages - topics - chats - days - loose)).astype(int)
+    )
     family = unit(rng.normal(size=((topics + 2) // 3, dim)))
     cent = unit(family[np.arange(topics) // 3] + 0.5 * unit(rng.normal(size=(topics, dim))))
     vecs, n = {}, 0
     for k in range(topics):
-        note("notes", f"hub-{k}", {"kind": "note", "title": f'"Topic {k}"', "tags": "[topic]"},
-             f"# Topic {k}\n\n{_page(rng, 400)}")
+        note(
+            "notes",
+            f"hub-{k}",
+            {"kind": "note", "title": f'"Topic {k}"', "tags": "[topic]"},
+            f"# Topic {k}\n\n{_page(rng, 400)}",
+        )
         vecs[f"hub-{k}"] = cent[k]
         subs = unit(cent[k] + 0.6 * unit(rng.normal(size=(4, dim))))
         for i in range(size[k]):
             rel = f'"[[hub-{k}]]"' + (f', "[[p-{k}-{i - 1}]]"' if i % 2 else "")
-            note("notes", f"p-{k}-{i}", {"kind": "note", "title": f'"Page {k} {i}"',
-                                         "related": f"[{rel}]"},
-                 f"# Page {k} {i}\n\n{_page(rng, 1200)}")
+            note(
+                "notes",
+                f"p-{k}-{i}",
+                {"kind": "note", "title": f'"Page {k} {i}"', "related": f"[{rel}]"},
+                f"# Page {k} {i}\n\n{_page(rng, 1200)}",
+            )
             if rng.random() > 0.05:
                 vecs[f"p-{k}-{i}"] = unit(subs[i % 4] + 0.3 * unit(rng.normal(size=dim)))
             n += 1
     for i in range(chats):
-        note("resources", f"chat-{i}", {"kind": "resource", "title": f'"Chat {i}"'},
-             f"Timeline: [[2026-03-01]] · Source: Gemini · Date: 2026-03-05\n{_page(rng, 1200)}")
+        note(
+            "resources",
+            f"chat-{i}",
+            {"kind": "resource", "title": f'"Chat {i}"'},
+            f"Timeline: [[2026-03-01]] · Source: Gemini · Date: 2026-03-05\n{_page(rng, 1200)}",
+        )
         vecs[f"chat-{i}"] = unit(cent[i % topics] + 0.3 * unit(rng.normal(size=dim)))
     for i in range(days):
         d = (date(2026, 11, 30) - timedelta(days=i)).isoformat()
@@ -315,11 +365,22 @@ def home_vault(root: Path, pages: int, dim: int = DIM) -> None:
         vecs[f"loose-{i}"] = unit(rng.normal(size=dim))
     with closing(vecstore.connect(root / CACHE)) as con:
         vecstore.prepare(con, {"model": "fake", "dim": dim})
-        vecstore.put(con, {i: (hashlib.md5(np.asarray(v).tobytes()).hexdigest(), True,
-                               np.zeros(1, np.int32), np.asarray(v, np.float32)[None])
-                           for i, v in vecs.items()})
-    print(f"  {topics} topics, {n} topic pages, {chats} chats, {days} days, {loose} unfiled, "
-          f"{len(vecs)} vectors")
+        vecstore.put(
+            con,
+            {
+                i: (
+                    hashlib.md5(np.asarray(v).tobytes()).hexdigest(),
+                    True,
+                    np.zeros(1, np.int32),
+                    np.asarray(v, np.float32)[None],
+                )
+                for i, v in vecs.items()
+            },
+        )
+    print(
+        f"  {topics} topics, {n} topic pages, {chats} chats, {days} days, {loose} unfiled, "
+        f"{len(vecs)} vectors"
+    )
 
 
 def _home_once(root: Path, edit: bool, miss: bool) -> dict:
@@ -345,6 +406,7 @@ def _home_once(root: Path, edit: bool, miss: bool) -> dict:
             return real(*a, **k)
         finally:
             took["brain"] += time.perf_counter() - t
+
     brainmap.build = build
     cache = HomeCache(Vault(root))
     t = time.perf_counter()
@@ -369,12 +431,22 @@ def _home_once(root: Path, edit: bool, miss: bool) -> dict:
 
         from keepfold import vecstore
         from keepfold.semantic import CACHE
+
         with closing(vecstore.connect(root / CACHE)) as con:
             v = vecstore.heads(con, DIM)
             i = v[0].index("p-0-1")
             u = v[1][i] + np.float32(0.01) * np.roll(v[1][i], 1)
-            vecstore.put(con, {"p-0-1": (hashlib.md5(u.tobytes()).hexdigest(), True,
-                                         np.zeros(1, np.int32), (u / np.linalg.norm(u))[None])})
+            vecstore.put(
+                con,
+                {
+                    "p-0-1": (
+                        hashlib.md5(u.tobytes()).hexdigest(),
+                        True,
+                        np.zeros(1, np.int32),
+                        (u / np.linalg.norm(u))[None],
+                    )
+                },
+            )
         took["brain"] = 0.0
         t = time.perf_counter()
         cache.get(False)
@@ -383,8 +455,7 @@ def _home_once(root: Path, edit: bool, miss: bool) -> dict:
     return out
 
 
-def bench_home(tmp: Path, pages: int, runs: int, vault: Path | None,
-               relayout: bool = True) -> None:
+def bench_home(tmp: Path, pages: int, runs: int, vault: Path | None, relayout: bool = True) -> None:
     """Home and its brain on a --pages vault (`home_vault`, or --vault from an earlier --keep),
     each app start a fresh process: the first layout (no stored layout; --no-relayout skips
     it), then `runs` pairs of starts with the layout stored, each the first home (cold: after
@@ -402,32 +473,41 @@ def bench_home(tmp: Path, pages: int, runs: int, vault: Path | None,
         timed(f"write ~{pages} pages", lambda: home_vault(root, pages))
     # as the app keeps it: the home's first build reads unchanged notes from its snapshot
     if not (root / ".keepfold" / "index-snapshot.json").is_file():
-        timed("search index (its snapshot)",
-              lambda: Index(Vault(root), Catalog.load(Vault(root))))
+        timed("search index (its snapshot)", lambda: Index(Vault(root), Catalog.load(Vault(root))))
     layout = root / ".keepfold" / "brain-layout.json"
 
     def start(*flags):
-        r = subprocess.run([sys.executable, __file__, "home-once", "--vault", str(root), *flags],
-                           capture_output=True, text=True,
-                           env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
+        r = subprocess.run(
+            [sys.executable, __file__, "home-once", "--vault", str(root), *flags],
+            capture_output=True,
+            text=True,
+            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+        )
         if r.returncode:
             raise SystemExit(r.stderr)
         return json.loads(r.stdout.strip().splitlines()[-1])
+
     if relayout:
         layout.unlink(missing_ok=True)
         first = start("--miss")
-        print(f"  {first['pages']} pages; first layout: home {first['cold']:.2f} s "
-              f"(brain {first['cold_brain']:.2f} s)")
+        print(
+            f"  {first['pages']} pages; first layout: home {first['cold']:.2f} s "
+            f"(brain {first['cold_brain']:.2f} s)"
+        )
     got, miss = [], []
     for _ in range(runs):  # a start after a change while closed, then one with nothing changed
         miss.append(start("--miss"))
         got.append(start("--edit"))
         print("  run", json.dumps({"miss": miss[-1], "hit": got[-1]}))
     rows = [(k, [g[k] for g in got]) for k in ("cold", "cold_brain")]
-    rows += [("cold_miss", [g["cold"] for g in miss]),
-             ("cold_miss_brain", [g["cold_brain"] for g in miss])]
-    rows += [(k, [g[k] for g in got])
-             for k in ("warm", "edit", "edit_brain", "embed", "embed_brain", "json")]
+    rows += [
+        ("cold_miss", [g["cold"] for g in miss]),
+        ("cold_miss_brain", [g["cold_brain"] for g in miss]),
+    ]
+    rows += [
+        (k, [g[k] for g in got])
+        for k in ("warm", "edit", "edit_brain", "embed", "embed_brain", "json")
+    ]
     for k, xs in rows:
         xs = sorted(xs)
         print(f"  {k:<16}median {xs[len(xs) // 2]:7.3f} s  min {xs[0]:7.3f}  max {xs[-1]:7.3f}")
@@ -456,14 +536,19 @@ def scale_vault(root: Path, pages: int, seed: int = 3) -> None:
         kind = "note" if i % 2 else "resource"
         link = f'related: ["[[page-{i - 1}]]"]\n' if i % 10 else ""
         words = VOCAB[(rng.zipf(1.2, 216) - 1) % len(VOCAB)]
-        body = "\n".join(" ".join(words[j:j + 12]) for j in range(0, 216, 12))
+        body = "\n".join(" ".join(words[j : j + 12]) for j in range(0, 216, 12))
         if GRAPH["names"]:  # --names: 6 capitalised two-word names a page, Zipf over 4,000 of them
             nm = (rng.zipf(1.3, 6) - 1) % 4000
-            body += "\nWe met " + ", ".join(
-                f"{VOCAB[n].title()} {_PLACE[n % len(_PLACE)]}" for n in nm) + " again.\n"
+            body += (
+                "\nWe met "
+                + ", ".join(f"{VOCAB[n].title()} {_PLACE[n % len(_PLACE)]}" for n in nm)
+                + " again.\n"
+            )
         (root / f"{kind}s" / f"page-{i}.md").write_text(
             f'---\nid: page-{i}\ntitle: "Page {i}"\nkind: {kind}\n{link}---\n'
-            f"# Page {i}\n\n{body}\n", encoding="utf-8")
+            f"# Page {i}\n\n{body}\n",
+            encoding="utf-8",
+        )
 
 
 RICH = {"on": False, "plant": None, "notes": []}  # --rich / --plant: scripts/gen_vault.py
@@ -514,8 +599,10 @@ def bench_recall(tmp: Path, pages: int) -> None:
             r50.append(sum(1 for i in q["rel"] if i in got[:50]) / len(q["rel"]))
             nd.append(bs.scores(got, q["rel"])["nDCG@10"])
     semantic.release()  # the mapped vector file: Windows cannot delete the folder under it
-    print(f"recall: pages={pages} questions={len(qs)} model=bge-small "
-          f"recall@50={statistics.mean(r50):.3f} ndcg@10={statistics.mean(nd):.3f}")
+    print(
+        f"recall: pages={pages} questions={len(qs)} model=bge-small "
+        f"recall@50={statistics.mean(r50):.3f} ndcg@10={statistics.mean(nd):.3f}"
+    )
 
 
 def _queries(n: int) -> list[str]:
@@ -525,13 +612,22 @@ def _queries(n: int) -> list[str]:
 
 
 class _Limits(ctypes.Structure):  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
-    _fields_ = [("user_time", ctypes.c_int64), ("job_time", ctypes.c_int64),
-                ("flags", ctypes.c_uint32), ("min_ws", ctypes.c_size_t),
-                ("max_ws", ctypes.c_size_t), ("active", ctypes.c_uint32),
-                ("affinity", ctypes.c_size_t), ("priority", ctypes.c_uint32),
-                ("scheduling", ctypes.c_uint32), ("io", ctypes.c_uint64 * 6),
-                ("process_limit", ctypes.c_size_t), ("job_limit", ctypes.c_size_t),
-                ("peak_process", ctypes.c_size_t), ("peak_job", ctypes.c_size_t)]
+    _fields_ = [
+        ("user_time", ctypes.c_int64),
+        ("job_time", ctypes.c_int64),
+        ("flags", ctypes.c_uint32),
+        ("min_ws", ctypes.c_size_t),
+        ("max_ws", ctypes.c_size_t),
+        ("active", ctypes.c_uint32),
+        ("affinity", ctypes.c_size_t),
+        ("priority", ctypes.c_uint32),
+        ("scheduling", ctypes.c_uint32),
+        ("io", ctypes.c_uint64 * 6),
+        ("process_limit", ctypes.c_size_t),
+        ("job_limit", ctypes.c_size_t),
+        ("peak_process", ctypes.c_size_t),
+        ("peak_job", ctypes.c_size_t),
+    ]
 
 
 def _cap_memory(gb: float):
@@ -543,13 +639,20 @@ def _cap_memory(gb: float):
     k = ctypes.WinDLL("kernel32", use_last_error=True)
     k.CreateJobObjectW.restype = k.GetCurrentProcess.restype = ctypes.c_void_p
     k.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
-    k.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
-                                          ctypes.c_uint32]
+    k.SetInformationJobObject.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        ctypes.c_uint32,
+    ]
     k.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
     job = k.CreateJobObjectW(None, None)
-    lim = _Limits(flags=0x100, process_limit=int(gb * 2 ** 30))
-    if not (job and k.SetInformationJobObject(job, 9, ctypes.byref(lim), ctypes.sizeof(lim))
-            and k.AssignProcessToJobObject(job, k.GetCurrentProcess())):
+    lim = _Limits(flags=0x100, process_limit=int(gb * 2**30))
+    if not (
+        job
+        and k.SetInformationJobObject(job, 9, ctypes.byref(lim), ctypes.sizeof(lim))
+        and k.AssignProcessToJobObject(job, k.GetCurrentProcess())
+    ):
         raise OSError(ctypes.get_last_error(), "the job object's memory cap failed")
     return job
 
@@ -568,8 +671,12 @@ def _memory() -> dict:
     c = _Counters()
     c.cb = ctypes.sizeof(c)
     k.K32GetProcessMemoryInfo(k.GetCurrentProcess(), ctypes.byref(c), c.cb)
-    return {"ws_mb": c.ws / MB, "private_mb": c.private / MB, "peak_ws_mb": c.peak_ws / MB,
-            "peak_private_mb": c.peak_pagefile / MB}
+    return {
+        "ws_mb": c.ws / MB,
+        "private_mb": c.private / MB,
+        "peak_ws_mb": c.peak_ws / MB,
+        "peak_private_mb": c.peak_pagefile / MB,
+    }
 
 
 def _lat(fn, items) -> dict:
@@ -580,8 +687,11 @@ def _lat(fn, items) -> dict:
         t = time.perf_counter()
         fn(x)
         xs.append((time.perf_counter() - t) * 1000)
-    return {"p50_ms": statistics.median(xs), "p95_ms": statistics.quantiles(xs, n=20)[18],
-            "n": len(xs)}
+    return {
+        "p50_ms": statistics.median(xs),
+        "p95_ms": statistics.quantiles(xs, n=20)[18],
+        "n": len(xs),
+    }
 
 
 def baseline_build(root: Path) -> dict:
@@ -610,6 +720,7 @@ def _graph_fill(idx) -> dict:
         with store.lock:
             store.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         return db.stat().st_size / 1e6
+
     before = size()
     t = time.perf_counter()
     th = graph.fill_later(store)
@@ -618,10 +729,18 @@ def _graph_fill(idx) -> dict:
     assert graph.pending(store) == 0, "the fill left pages"
     with store.lock:
         rows, pages_with = store.db.execute(
-            "SELECT count(*), count(DISTINCT src) FROM ment").fetchone()
+            "SELECT count(*), count(DISTINCT src) FROM ment"
+        ).fetchone()
         n = store.db.execute("SELECT count(*) FROM pages WHERE state = 0").fetchone()[0]
-    return {"fill_s": fill_s, "rows": rows, "pages": n, "keys_per_page": rows / max(n, 1),
-            "pages_with_keys": pages_with, "index_mb_before": before, "index_mb_after": size()}
+    return {
+        "fill_s": fill_s,
+        "rows": rows,
+        "pages": n,
+        "keys_per_page": rows / max(n, 1),
+        "pages_with_keys": pages_with,
+        "index_mb_before": before,
+        "index_mb_after": size(),
+    }
 
 
 def baseline_run(root: Path, n: int) -> dict:
@@ -644,6 +763,7 @@ def baseline_run(root: Path, n: int) -> dict:
         out["graph"] = _graph_run(core, qs[1:], out["prime"])
 
     from keepfold import semantic
+
     embed = FastEmbed()
     t = time.perf_counter()
     ids, _, _, m = semantic.vectors(core.index, embed, DIM)
@@ -651,9 +771,11 @@ def baseline_run(root: Path, n: int) -> dict:
 
     def vector_part(q):
         qv = np.asarray(embed([q])[0], np.float32)
-        ids, page, start, m = semantic.vectors(core.index, embed, DIM, semantic.RECALL_BUDGET,
-                                               heads=semantic.HEAD_BUDGET)
+        ids, page, start, m = semantic.vectors(
+            core.index, embed, DIM, semantic.RECALL_BUDGET, heads=semantic.HEAD_BUDGET
+        )
         return semantic.best_chunks(page, start, m @ qv, len(ids))
+
     out["recall_vectors"] = _lat(vector_part, qs[1:])
     return {**out, **_memory()}
 
@@ -666,6 +788,7 @@ def _graph_run(core, qs: list[str], prime: dict) -> dict:
 
     def prime_q(q):
         return core.keepfold_prime(f"what do I know about {q}?")
+
     real = semantic._entities
     semantic._entities = lambda index, seeds: {s: [] for s in seeds}
     try:
@@ -694,37 +817,49 @@ def _du(root: Path) -> tuple[float, float]:
 def _machine() -> str:
     class _Status(ctypes.Structure):  # MEMORYSTATUSEX
         _fields_ = [("len", ctypes.c_uint32), ("load", ctypes.c_uint32)] + [
-            (f, ctypes.c_uint64) for f in ("phys", "avail", "pf", "pf_avail", "virt",
-                                           "virt_avail", "ext")]
+            (f, ctypes.c_uint64)
+            for f in ("phys", "avail", "pf", "pf_avail", "virt", "virt_avail", "ext")
+        ]
+
     ram = ""
     if sys.platform == "win32":
         s = _Status(len=ctypes.sizeof(_Status))
         ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(s))
-        ram = f", {s.phys / 2 ** 30:.0f} GB RAM"
-    return (f"{platform.system()} {platform.release()} {platform.machine()}, "
-            f"{platform.processor() or '?'}, {os.cpu_count()} logical CPUs{ram}, "
-            f"Python {platform.python_version()}")
+        ram = f", {s.phys / 2**30:.0f} GB RAM"
+    return (
+        f"{platform.system()} {platform.release()} {platform.machine()}, "
+        f"{platform.processor() or '?'}, {os.cpu_count()} logical CPUs{ram}, "
+        f"Python {platform.python_version()}"
+    )
 
 
 def _table(rows: dict) -> str:
     def p(d):
         return f"{d['p50_ms']:.1f} / {d['p95_ms']:.1f}"
-    head = ("| pages | write s | index build s | build peak WS / private MB | cold start s "
-            "| find p50 / p95 ms | prime p50 / p95 ms | recall vectors p50 / p95 ms "
-            "| run peak WS / private MB | vault MB (md / all) |\n" + "|---" * 10 + "|\n")
+
+    head = (
+        "| pages | write s | index build s | build peak WS / private MB | cold start s "
+        "| find p50 / p95 ms | prime p50 / p95 ms | recall vectors p50 / p95 ms "
+        "| run peak WS / private MB | vault MB (md / all) |\n" + "|---" * 10 + "|\n"
+    )
     return head + "".join(
         f"| {k} | {r['write_s']:.1f} | {r['build']['index_build_s']:.2f} "
         f"| {r['build'].get('peak_ws_mb', 0):.0f} / {r['build'].get('peak_private_mb', 0):.0f} "
         f"| {r['run']['cold_start_s']:.2f} | {p(r['run']['find'])} | {p(r['run']['prime'])} "
         f"| {p(r['run']['recall_vectors'])} | {r['run'].get('peak_ws_mb', 0):.0f} / "
         f"{r['run'].get('peak_private_mb', 0):.0f} | {r['md_mb']:.0f} / {r['vault_mb']:.0f} |\n"
-        for k, r in sorted(rows.items(), key=lambda kv: (kv[1]["pages"], kv[0])))
+        for k, r in sorted(rows.items(), key=lambda kv: (kv[1]["pages"], kv[0]))
+    )
 
 
 def _child(what: str, flags: list[str]) -> dict:
     """A fresh process of this script (`what`); its last stdout line is the JSON result."""
-    r = subprocess.run([sys.executable, __file__, what, *flags], capture_output=True,
-                       text=True, env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
+    r = subprocess.run(
+        [sys.executable, __file__, what, *flags],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+    )
     if r.returncode:
         raise SystemExit(f"{what} failed:\n{r.stderr}")
     got = json.loads(r.stdout.strip().splitlines()[-1])
@@ -732,14 +867,16 @@ def _child(what: str, flags: list[str]) -> dict:
     return got
 
 
-def bench_baseline(tmp: Path, pages: int, cap_gb: float | None, n: int,
-                   tmp_root: str | None) -> None:
+def bench_baseline(
+    tmp: Path, pages: int, cap_gb: float | None, n: int, tmp_root: str | None
+) -> None:
     """One --pages row: the vault written here, then the build and run children (fresh
     processes); the row merged into scale.json and scale.md's table (between its markers)."""
     import compileall
     import sysconfig
 
     import keepfold
+
     # bytecode compiled once, as an installed Keepfold has it: with PYTHONDONTWRITEBYTECODE
     # (or uv's default of no compile) every cold start compiled ~1,000 modules (~3 s)
     for d in (Path(keepfold.__file__).parent, Path(sysconfig.get_paths()["purelib"])):
@@ -749,17 +886,33 @@ def bench_baseline(tmp: Path, pages: int, cap_gb: float | None, n: int,
     _fill(root, pages)
     write_s = time.perf_counter() - t
     print(f"  wrote {pages} pages in {write_s:.1f} s")
-    flags = ["--vault", str(root), "--queries", str(n)] + (["--graph"] if GRAPH["on"] else []) + (
-        ["--tmp", tmp_root] if tmp_root else []) + (["--cap-gb", str(cap_gb)] if cap_gb else [])
+    flags = (
+        ["--vault", str(root), "--queries", str(n)]
+        + (["--graph"] if GRAPH["on"] else [])
+        + (["--tmp", tmp_root] if tmp_root else [])
+        + (["--cap-gb", str(cap_gb)] if cap_gb else [])
+    )
 
     build, run = (_child(w, flags) for w in ("baseline-build", "baseline-run"))
     md_mb, vault_mb = _du(root)
-    label = f"{pages:,}" + (", rich" if RICH["on"] else "") + (
-        ", graph" if GRAPH["on"] else "") + (", names" if GRAPH["names"] else "") + (
-        f", {cap_gb:g} GB cap" if cap_gb else "")
-    row = {"pages": pages, "cap_gb": cap_gb, "write_s": write_s, "build": build, "run": run,
-           "md_mb": md_mb, "vault_mb": vault_mb, "machine": _machine(),
-           "date": date.today().isoformat()}
+    label = (
+        f"{pages:,}"
+        + (", rich" if RICH["on"] else "")
+        + (", graph" if GRAPH["on"] else "")
+        + (", names" if GRAPH["names"] else "")
+        + (f", {cap_gb:g} GB cap" if cap_gb else "")
+    )
+    row = {
+        "pages": pages,
+        "cap_gb": cap_gb,
+        "write_s": write_s,
+        "build": build,
+        "run": run,
+        "md_mb": md_mb,
+        "vault_mb": vault_mb,
+        "machine": _machine(),
+        "date": date.today().isoformat(),
+    }
     path = DOCS / "scale.json"
     data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"rows": {}}
     data["rows"][label] = row
@@ -767,8 +920,10 @@ def bench_baseline(tmp: Path, pages: int, cap_gb: float | None, n: int,
     md = DOCS / "scale.md"
     a, b = "<!-- table -->\n", "<!-- /table -->"
     if md.is_file() and a in (text := md.read_text(encoding="utf-8")):
-        md.write_text(text[:text.index(a) + len(a)] + _table(data["rows"])
-                      + text[text.index(b):], encoding="utf-8")
+        md.write_text(
+            text[: text.index(a) + len(a)] + _table(data["rows"]) + text[text.index(b) :],
+            encoding="utf-8",
+        )
     print(_table({label: row}))
 
 
@@ -779,8 +934,14 @@ REST_GATES = {  # seconds at 50,000 pages (docs/benchmarks/scale.md, "The rest a
     # dashboard's is the first layout of the brain (98 s measured since R58 T8g, a rebuild 53 s):
     # see the doc.
     # lint_s and night_lint_s: 1.5x the T8d runs (39 s and 42 s)
-    "dashboard_s": 150.0, "today_s": 8.0, "rollups_s": 35.0, "rollups_noop_s": 0.5,
-    "lint_s": 60.0, "night_lint_s": 65.0, "night_edges_s": 100.0}
+    "dashboard_s": 150.0,
+    "today_s": 8.0,
+    "rollups_s": 35.0,
+    "rollups_noop_s": 0.5,
+    "lint_s": 60.0,
+    "night_lint_s": 65.0,
+    "night_edges_s": 100.0,
+}
 
 
 def _med(fn, reps: int = 3, slow_s: float = 20.0) -> float:
@@ -813,6 +974,7 @@ def rest_run(root: Path) -> dict:
 
     def dash():
         dashboard.render_dash_snapshot(dashboard.build(vault, now=now))
+
     out["dashboard_s"] = _med(dash)
 
     def today():
@@ -820,10 +982,14 @@ def rest_run(root: Path) -> dict:
         states, _ = planner.current_states(vault, day, cat)
         render.today_md(
             today=planner.today(vault, cat, states, now=now),
-            assessments=planner.assessments(vault), as_of=day,
-            cues=planner.last_questions(vault), deadlines=planner.deadlines(vault, day),
+            assessments=planner.assessments(vault),
+            as_of=day,
+            cues=planner.last_questions(vault),
+            deadlines=planner.deadlines(vault, day),
             overdue=planner.overdue_plans(vault, day),
-            applications=planner.applications(vault, day))
+            applications=planner.applications(vault, day),
+        )
+
     out["today_s"] = _med(today)
 
     t = time.perf_counter()
@@ -837,6 +1003,7 @@ def rest_run(root: Path) -> dict:
     night_lint.run(app, time.monotonic() + 1e6)
     out["night_lint_s"] = time.perf_counter() - t
     from keepfold import edge_history
+
     t = time.perf_counter()
     edge_history.run(app, time.monotonic() + 1e6)
     out["night_edges_s"] = time.perf_counter() - t
@@ -857,12 +1024,25 @@ def bench_rest(tmp: Path, pages: int, tmp_root: str | None) -> None:
         print(f"rest: {pages:>6} {k:<16}{r[k]:9.2f} s  (gate {gate:g} s at 50k){verdict}")
     out = HERE.parent / ".bench"
     out.mkdir(exist_ok=True)
-    (out / f"rest-{pages}.json").write_text(json.dumps(
-        {"pages": pages, "rich": RICH["on"], "gates": REST_GATES, **r, "machine": _machine(),
-         "date": date.today().isoformat()}, indent=1) + "\n", encoding="utf-8")
+    (out / f"rest-{pages}.json").write_text(
+        json.dumps(
+            {
+                "pages": pages,
+                "rich": RICH["on"],
+                "gates": REST_GATES,
+                **r,
+                "machine": _machine(),
+                "date": date.today().isoformat(),
+            },
+            indent=1,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
 
 
 # ---- R71 modes ----------------------------------------------------------------------------
+
 
 def _need(mode: str, *mods: str) -> bool:
     """False, after printing "not available", while any of keepfold's `mods` does not exist."""
@@ -873,8 +1053,11 @@ def _need(mode: str, *mods: str) -> bool:
 
 
 def _flags(root: Path, tmp_root: str | None) -> list[str]:
-    return ["--vault", str(root)] + (["--tmp", tmp_root] if tmp_root else []) + (
-        ["--graph"] if GRAPH["on"] else [])
+    return (
+        ["--vault", str(root)]
+        + (["--tmp", tmp_root] if tmp_root else [])
+        + (["--graph"] if GRAPH["on"] else [])
+    )
 
 
 def _existing(vault: Path) -> Path:
@@ -897,13 +1080,16 @@ def _existing(vault: Path) -> Path:
     cfg = home / "config.yaml"
     if cfg.is_file():
         from ruamel.yaml import YAML
+
         walk(YAML(typ="safe").load(cfg.read_text(encoding="utf-8")))
     if any(root == n or n in root.parents or root in n.parents for n in named):
         raise SystemExit("--vault: refused, that is under ~/.keepfold or a vault its config names")
     if not root.is_dir():
         raise SystemExit(f"--vault: {root} is not a folder")
-    print(f"using the existing vault {root}: no writes except the incremental edits "
-          "(each edited page is restored byte for byte)")
+    print(
+        f"using the existing vault {root}: no writes except the incremental edits "
+        "(each edited page is restored byte for byte)"
+    )
     return root
 
 
@@ -934,8 +1120,10 @@ def bench_scan(tmp: Path, pages: int, tmp_root: str | None) -> None:
         t = time.perf_counter()
         index.refresh()
         xs.append((time.perf_counter() - t) * 1000)
-    print(f"scan: pages={pages} refresh_ms_median={statistics.median(xs):.1f} "
-          f"min={min(xs):.1f} max={max(xs):.1f}")
+    print(
+        f"scan: pages={pages} refresh_ms_median={statistics.median(xs):.1f} "
+        f"min={min(xs):.1f} max={max(xs):.1f}"
+    )
 
 
 CHECK_WAIT_S = 300.0  # the longest wait for the store's startup check
@@ -947,13 +1135,15 @@ def _checking(index) -> bool:
     return t is not None and t.is_alive()
 
 
-def bench_incremental(tmp: Path, pages: int, tmp_root: str | None,
-                      vault: Path | None = None) -> None:
+def bench_incremental(
+    tmp: Path, pages: int, tmp_root: str | None, vault: Path | None = None
+) -> None:
     """Edit one page through the vault (set_field), then time `refresh(scan=False)` (the MCP path
     for a page this process wrote) and the next find. Refreshes that ran while the store's
     startup check was going are reported apart; the rest wait until it ended."""
     if CHECK_DELAY["s"] is not None:
         from keepfold import index_store
+
         index_store.CHECK_DELAY_S = CHECK_DELAY["s"]
     v, index = _built(tmp, pages, vault)
     q = _queries(1)[0]
@@ -962,8 +1152,11 @@ def bench_incremental(tmp: Path, pages: int, tmp_root: str | None,
 
     def edit(k: int) -> bool:
         i = (pages // 7) * (k + 1) % pages
-        kind, pid = ("note", RICH["notes"][i % len(RICH["notes"])]) if RICH["on"] else (
-            _kind(i), f"page-{i}")
+        kind, pid = (
+            ("note", RICH["notes"][i % len(RICH["notes"])])
+            if RICH["on"]
+            else (_kind(i), f"page-{i}")
+        )
         if not v.path_for(kind, pid).is_file():
             return False
         path = v.path_for(kind, pid)
@@ -1002,8 +1195,10 @@ def bench_incremental(tmp: Path, pages: int, tmp_root: str | None,
         print("incremental: not available (no page-N pages to edit in the vault)")
         return
     ic = f"{statistics.median(in_check):.1f}" if in_check else "n/a"
-    print(f"incremental: pages={pages} refresh_ms_median={statistics.median(refresh):.1f} "
-          f"in_check_refresh_ms_median={ic} find_ms_median={statistics.median(find):.1f}")
+    print(
+        f"incremental: pages={pages} refresh_ms_median={statistics.median(refresh):.1f} "
+        f"in_check_refresh_ms_median={ic} find_ms_median={statistics.median(find):.1f}"
+    )
 
 
 def reopen_run(root: Path) -> dict:
@@ -1030,8 +1225,7 @@ FORGET_N = 100
 
 
 def _marker_bytes(root: Path, marker: bytes) -> int:
-    return sum(p.read_bytes().count(marker) for p in (root / ".keepfold").rglob("*")
-               if p.is_file())
+    return sum(p.read_bytes().count(marker) for p in (root / ".keepfold").rglob("*") if p.is_file())
 
 
 def forget_run(root: Path, loop: bool = True) -> dict:
@@ -1051,8 +1245,9 @@ def forget_run(root: Path, loop: bool = True) -> dict:
     for mark, ids in zip(marks, groups, strict=True):
         for i in ids:
             path = root / f"{_kind(i)}s" / f"page-{i}.md"
-            path.write_text(path.read_text(encoding="utf-8") + f"\n{mark.decode()}\n",
-                            encoding="utf-8")
+            path.write_text(
+                path.read_text(encoding="utf-8") + f"\n{mark.decode()}\n", encoding="utf-8"
+            )
     Index(v, Catalog.load(v))  # the markers are in the store now
     t = time.perf_counter()
     forget.batch(v, [f"page-{i}" for i in groups[0]])
@@ -1076,9 +1271,11 @@ def bench_forget(tmp: Path, pages: int, tmp_root: str | None, loop: bool = True)
     _fill(root, pages)
     _child("baseline-build", _flags(root, tmp_root))
     r = _child("forget-run", [*_flags(root, tmp_root), *([] if loop else ["--no-loop"])])
-    print(f"forget: pages={pages} n={FORGET_N} forget_s={r['forget_s']:.2f} "
-          + (f"forget_loop_s={r['forget_loop_s']:.2f} " if loop else "")
-          + f"leftover_bytes={r['leftover']}")
+    print(
+        f"forget: pages={pages} n={FORGET_N} forget_s={r['forget_s']:.2f} "
+        + (f"forget_loop_s={r['forget_loop_s']:.2f} " if loop else "")
+        + f"leftover_bytes={r['leftover']}"
+    )
 
 
 class McpClient:
@@ -1087,12 +1284,20 @@ class McpClient:
     def __init__(self, root: Path):
         self.p = subprocess.Popen(
             [sys.executable, "-m", "keepfold", "mcp", "--vault", str(root)],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
             # the bench needs the brain; a test run's KEEPFOLD_NO_BRAIN=1 must not reach it
-            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path), "KEEPFOLD_NO_BRAIN": ""})
+            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path), "KEEPFOLD_NO_BRAIN": ""},
+        )
         self.n = 0
-        self.call("initialize", protocolVersion="2025-06-18", capabilities={},
-                  clientInfo={"name": "bench", "version": "0"})
+        self.call(
+            "initialize",
+            protocolVersion="2025-06-18",
+            capabilities={},
+            clientInfo={"name": "bench", "version": "0"},
+        )
         self._send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
     def _send(self, msg: dict) -> None:
@@ -1145,8 +1350,11 @@ def bench_brain(tmp: Path, pages: int, tmp_root: str | None, vault: Path | None 
 
 def _kill_tree(pid: int) -> None:
     if os.name == "nt":
-        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True,
-                       creationflags=subprocess.CREATE_NO_WINDOW)
+        subprocess.run(
+            ["taskkill", "/F", "/T", "/PID", str(pid)],
+            capture_output=True,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
     else:
         os.kill(pid, 9)
 
@@ -1182,6 +1390,7 @@ def _stop_brain(root: Path) -> None:
     if pid is None:
         return
     from keepfold import brain_client, pids
+
     if (c := brain_client.connect(root)) is not None:
         with c:
             c.request({"op": "yield"})
@@ -1220,6 +1429,7 @@ def bench_clients(tmp: Path, pages: int, tmp_root: str | None) -> None:
                 _, w, p = usage(pid)
                 ws, pv = max(ws, w), max(pv, p)
         return ws, pv
+
     _, first = _first_find(root)
     pid = _brain_pid()
     assert pid, "the brain's discovery file is under ~/.keepfold/brains"
@@ -1228,9 +1438,11 @@ def bench_clients(tmp: Path, pages: int, tmp_root: str | None) -> None:
     three = peak([first, *others], pid)
     for c in (*others, first):
         c.close()
-    print(f"clients: pages={pages} one_ws_mb={one[0]:.0f} one_private_mb={one[1]:.0f} "
-          f"three_ws_mb={three[0]:.0f} three_private_mb={three[1]:.0f} "
-          f"private_ratio={three[1] / one[1]:.2f}")
+    print(
+        f"clients: pages={pages} one_ws_mb={one[0]:.0f} one_private_mb={one[1]:.0f} "
+        f"three_ws_mb={three[0]:.0f} three_private_mb={three[1]:.0f} "
+        f"private_ratio={three[1] / one[1]:.2f}"
+    )
 
 
 def _check_big(pages: int, tmp_root: str | None) -> None:
@@ -1261,6 +1473,7 @@ def prefetch_lat(root: Path, n: int) -> dict:
     def counted(self, *a, **k):
         computed.append(1)
         return real(self, *a, **k)
+
     PrimeTools._prime_select = counted
     prompts = [f"what do I know about {q}?" for q in _queries(n + 1)]
     server = mcp_server.build_server(Vault(root), "owner", None, call_lock=brain_mcp.CALL_LOCK)
@@ -1268,16 +1481,20 @@ def prefetch_lat(root: Path, n: int) -> dict:
 
     def stats(xs):
         q = statistics.quantiles(xs, n=20)
-        return {"p50_ms": statistics.median(xs), "p75_ms": statistics.quantiles(xs, n=4)[2],
-                "p95_ms": q[18], "n": len(xs)}
+        return {
+            "p50_ms": statistics.median(xs),
+            "p75_ms": statistics.quantiles(xs, n=4)[2],
+            "p95_ms": q[18],
+            "n": len(xs),
+        }
 
     def prefetched(p):
         assert prefetch._BUSY.acquire(blocking=False)
         prefetch._run(root, "claude-code", p, True)  # releases _BUSY
 
     async def main():
-        async with Client(server, client_info=Implementation(name="claude-code",
-                                                              version="1")) as c:
+        async with Client(server, client_info=Implementation(name="claude-code", version="1")) as c:
+
             async def call(p):
                 t = time.perf_counter()
                 r = await c.call_tool("keepfold_prime", {"prompt": p, "related_only": True})
@@ -1286,8 +1503,11 @@ def prefetch_lat(root: Path, n: int) -> dict:
             await call(prompts[0])  # the core's index ready, modules loaded
             # start-up work of a new store: not a call's cost, and a thread on the GIL it shares
             # (the format stamp, catalog sync, embedder, the name keys' fill)
-            late = [server.keepfold.stamping, server.keepfold.warming,
-                    *(t for t in threading.enumerate() if t.name == "keepfold-graph-fill")]
+            late = [
+                server.keepfold.stamping,
+                server.keepfold.warming,
+                *(t for t in threading.enumerate() if t.name == "keepfold-graph-fill"),
+            ]
             for th in late:
                 if th is not None:
                     await anyio.to_thread.run_sync(th.join, 300)
@@ -1320,55 +1540,119 @@ def bench_prefetch(tmp: Path, pages: int, tmp_root: str | None, n: int = 40) -> 
     from keepfold.catalog import Catalog
     from keepfold.index import Index
     from keepfold.vault import Vault
+
     Index(Vault(root), Catalog.load(Vault(root)))  # the store a brain starts from
     r = prefetch_lat(root, n)
-    print(f"prefetch: pages={pages} first_prefetch_s={r['first_prefetch_s']:.2f} "
-          + " ".join(f"{k}_{m}={r[k][m]:.1f}" for k in ("hit", "miss")
-                     for m in ("p50_ms", "p75_ms", "p95_ms")))
+    print(
+        f"prefetch: pages={pages} first_prefetch_s={r['first_prefetch_s']:.2f} "
+        + " ".join(
+            f"{k}_{m}={r[k][m]:.1f}"
+            for k in ("hit", "miss")
+            for m in ("p50_ms", "p75_ms", "p95_ms")
+        )
+    )
 
 
-R71 = {"reopen": bench_reopen, "incremental": bench_incremental, "scan": bench_scan,
-       "brain": bench_brain, "clients": bench_clients, "forget": bench_forget,
-       "failover": bench_failover, "rest": bench_rest, "prefetch": bench_prefetch}
+R71 = {
+    "reopen": bench_reopen,
+    "incremental": bench_incremental,
+    "scan": bench_scan,
+    "brain": bench_brain,
+    "clients": bench_clients,
+    "forget": bench_forget,
+    "failover": bench_failover,
+    "rest": bench_rest,
+    "prefetch": bench_prefetch,
+}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=("vectors", "browse", "vault", "home", "home-once",
-                                     "baseline", "baseline-build", "baseline-run", "reopen",
-                                     "reopen-run", "incremental", "scan", "brain", "clients",
-                                     "failover", "rest", "rest-run", "prefetch",
-                                     "forget", "forget-run", "recall"))
-    ap.add_argument("--rich", action="store_true",
-                    help="the vault from scripts/gen_vault.py (events, concepts, chats...)")
-    ap.add_argument("--graph", action="store_true",
-                    help="baseline, reopen: fill the name keys (graph.fill_later) after the build "
-                         "and measure prime with them on and off, and graph.neighbours")
-    ap.add_argument("--names", action="store_true",
-                    help="baseline, reopen: the plain vault's pages also hold 6 capitalised "
-                         "two-word names each, so the name graph has keys (the plain one has ~2)")
-    ap.add_argument("--plant", type=Path, nargs="?", const=TESTS / "fixtures" / "bench",
-                    help="with --rich or recall: plant the search fixture corpus (a folder)")
+    ap.add_argument(
+        "what",
+        choices=(
+            "vectors",
+            "browse",
+            "vault",
+            "home",
+            "home-once",
+            "baseline",
+            "baseline-build",
+            "baseline-run",
+            "reopen",
+            "reopen-run",
+            "incremental",
+            "scan",
+            "brain",
+            "clients",
+            "failover",
+            "rest",
+            "rest-run",
+            "prefetch",
+            "forget",
+            "forget-run",
+            "recall",
+        ),
+    )
+    ap.add_argument(
+        "--rich",
+        action="store_true",
+        help="the vault from scripts/gen_vault.py (events, concepts, chats...)",
+    )
+    ap.add_argument(
+        "--graph",
+        action="store_true",
+        help="baseline, reopen: fill the name keys (graph.fill_later) after the build "
+        "and measure prime with them on and off, and graph.neighbours",
+    )
+    ap.add_argument(
+        "--names",
+        action="store_true",
+        help="baseline, reopen: the plain vault's pages also hold 6 capitalised "
+        "two-word names each, so the name graph has keys (the plain one has ~2)",
+    )
+    ap.add_argument(
+        "--plant",
+        type=Path,
+        nargs="?",
+        const=TESTS / "fixtures" / "bench",
+        help="with --rich or recall: plant the search fixture corpus (a folder)",
+    )
     ap.add_argument("--cap-gb", type=float, help="baseline: cap committed memory (Windows)")
     ap.add_argument("--queries", type=int, default=30, help="baseline: warm queries per kind")
-    ap.add_argument("--tmp", default=os.environ.get("KEEPFOLD_BENCH_TMP"),
-                    help="the folder for temp vaults and HOMEs (default: the system temp)")
+    ap.add_argument(
+        "--tmp",
+        default=os.environ.get("KEEPFOLD_BENCH_TMP"),
+        help="the folder for temp vaults and HOMEs (default: the system temp)",
+    )
     ap.add_argument("--runs", type=int, default=5)
-    ap.add_argument("--vault", type=Path,
-                    help="home: reuse a vault an earlier --keep left; incremental, brain: use "
-                         "this existing vault and its store (refused under ~/.keepfold)")
-    ap.add_argument("--check-delay", type=float,
-                    help="incremental: IndexStore.CHECK_DELAY_S for the run (default: its own)")
+    ap.add_argument(
+        "--vault",
+        type=Path,
+        help="home: reuse a vault an earlier --keep left; incremental, brain: use "
+        "this existing vault and its store (refused under ~/.keepfold)",
+    )
+    ap.add_argument(
+        "--check-delay",
+        type=float,
+        help="incremental: IndexStore.CHECK_DELAY_S for the run (default: its own)",
+    )
     ap.add_argument("--edit", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--miss", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--notes", type=int, default=10_000)
     ap.add_argument("--visits", type=int, default=200_000)
     ap.add_argument("--pages", type=int, default=10_000)
     ap.add_argument("--keep", action="store_true", help="keep the temp folder")
-    ap.add_argument("--no-loop", action="store_true",
-                    help="forget: skip the loop of 100 single forgets (forget_loop_s)")
-    ap.add_argument("--no-relayout", action="store_true",
-                    help="home: keep the stored layout (no first-layout start)")
+    ap.add_argument(
+        "--no-loop",
+        action="store_true",
+        help="forget: skip the loop of 100 single forgets (forget_loop_s)",
+    )
+    ap.add_argument(
+        "--no-relayout",
+        action="store_true",
+        help="home: keep the stored layout (no first-layout start)",
+    )
     args = ap.parse_args()
     RICH["on"], RICH["plant"] = args.rich, args.plant
     GRAPH["on"], GRAPH["names"] = args.graph, args.names
@@ -1397,6 +1681,7 @@ def main() -> None:
             print(json.dumps(forget_run(args.vault, not args.no_loop)))
             return
         import keepfold
+
         print(f"{args.what} with {Path(keepfold.__file__).parent}")
         if args.what == "baseline":
             bench_baseline(tmp, args.pages, args.cap_gb, args.queries, args.tmp)

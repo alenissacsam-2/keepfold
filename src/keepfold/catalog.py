@@ -87,8 +87,9 @@ def _strs(value) -> list[str]:
 class Catalog:
     def __init__(self, vault: Vault, data: CommentedMap | None = None):
         self.vault = vault
-        self._data = data if data is not None else CommentedMap([("schema", 1),
-                                                                 ("domains", CommentedSeq())])
+        self._data = (
+            data if data is not None else CommentedMap([("schema", 1), ("domains", CommentedSeq())])
+        )
         self.entries: dict[str, Entry] = {}
         self.adopted = False  # set by add()
         self._index()
@@ -113,8 +114,9 @@ class Catalog:
                 try:
                     data = _yaml().load(path.read_bytes().decode("utf-8"))
                 except Exception as e:
-                    raise VaultError("invalid_argument",
-                                     f"{CATALOG} cannot be parsed: {parse_error(e, 0)}") from e
+                    raise VaultError(
+                        "invalid_argument", f"{CATALOG} cannot be parsed: {parse_error(e, 0)}"
+                    ) from e
                 if data is None:
                     return cls(vault)
                 if not isinstance(data, CommentedMap):
@@ -135,9 +137,16 @@ class Catalog:
     def _put(self, node, kind, parent, domain) -> None:
         id = str(node["id"])
         # a domain's `areas` is its child list; only a concept's `areas` holds extra parents
-        self.entries[id] = Entry(id, kind, str(node.get("title") or id), _strs(node.get("aliases")),
-                                 parent, domain, _strs(node.get("requires")),
-                                 _strs(node.get("areas")) if kind == "concept" else [])
+        self.entries[id] = Entry(
+            id,
+            kind,
+            str(node.get("title") or id),
+            _strs(node.get("aliases")),
+            parent,
+            domain,
+            _strs(node.get("requires")),
+            _strs(node.get("areas")) if kind == "concept" else [],
+        )
 
     def _reload(self) -> None:
         """Fresh, private data from disk; every writer calls this before it edits."""
@@ -194,8 +203,11 @@ class Catalog:
                     return id
         code = "unknown_concept" if "concept" in kinds else "unknown_id"
         suggestions = self.suggest(name, kinds, skip=skip)
-        hint = f"did you mean {', '.join(suggestions)}?" if suggestions else \
-            "add it with keepfold_add or check the spelling."
+        hint = (
+            f"did you mean {', '.join(suggestions)}?"
+            if suggestions
+            else "add it with keepfold_add or check the spelling."
+        )
         raise VaultError(code, f"No {'/'.join(kinds)} named '{name}'; {hint}", suggestions)
 
     def suggest(self, name: str, kinds=("concept",), n: int = 3, skip=()) -> list[str]:
@@ -210,15 +222,21 @@ class Catalog:
     def area_hint(self) -> str:
         """Where a new concept can go: up to 8 non-private area ids, the id format, and the
         calls that make a domain and an area. Walks only domain and area notes (privacy)."""
-        private = {n.id for k in ("domain", "area") for n in read_notes(self.vault, k)
-                   if is_private(n)}
-        areas = [e.id for e in self.entries.values()
-                 if e.kind == "area" and not {e.id, e.parent, e.domain} & private][:8]
-        return (f"Existing areas: {', '.join(areas)}. " if areas else "No areas yet. ") + \
-            "An area id is <domain>.<area>, e.g. dbms.database-design; a new one takes " \
-            'keepfold_add(kind="domain", title="DBMS") and then keepfold_add(kind="area", ' \
-            'title="Database design", parent="dbms"); then add the concept with ' \
+        private = {
+            n.id for k in ("domain", "area") for n in read_notes(self.vault, k) if is_private(n)
+        }
+        areas = [
+            e.id
+            for e in self.entries.values()
+            if e.kind == "area" and not {e.id, e.parent, e.domain} & private
+        ][:8]
+        return (
+            (f"Existing areas: {', '.join(areas)}. " if areas else "No areas yet. ")
+            + "An area id is <domain>.<area>, e.g. dbms.database-design; a new one takes "
+            'keepfold_add(kind="domain", title="DBMS") and then keepfold_add(kind="area", '
+            'title="Database design", parent="dbms"); then add the concept with '
             "parent=<area id>."
+        )
 
     def children(self, id: str) -> list[str]:
         return [e.id for e in self.entries.values() if e.parent == id]
@@ -230,17 +248,28 @@ class Catalog:
             if e.kind != kind or (kind == "area" and e.parent != parent):
                 continue
             for mine in names:
-                if any(difflib.SequenceMatcher(None, mine.casefold(), o.casefold()).ratio()
-                       >= DUP_RATIO or page_slug(mine) == page_slug(o)
-                       for o in (e.title, *e.aliases)):
+                if any(
+                    difflib.SequenceMatcher(None, mine.casefold(), o.casefold()).ratio()
+                    >= DUP_RATIO
+                    or page_slug(mine) == page_slug(o)
+                    for o in (e.title, *e.aliases)
+                ):
                     out.append(e.id)
                     break
         return out
 
     # ---- writes ---------------------------------------------------------------
 
-    def add(self, kind: str, title: str, parent: str | None = None, aliases=(), requires=(),
-            force: bool = False, areas=()) -> str:
+    def add(
+        self,
+        kind: str,
+        title: str,
+        parent: str | None = None,
+        aliases=(),
+        requires=(),
+        force: bool = False,
+        areas=(),
+    ) -> str:
         if kind not in KINDS:
             raise VaultError("invalid_argument", "kind must be domain, area or concept.")
         if areas and kind != "concept":
@@ -253,8 +282,11 @@ class Catalog:
         with self.vault.lock():
             self._reload()
             # a concept note made by hand with no catalog entry: adopt it from its frontmatter
-            adopt = kind == "concept" and slug not in self.entries and \
-                self.vault.path_for(kind, slug).is_file()
+            adopt = (
+                kind == "concept"
+                and slug not in self.entries
+                and self.vault.path_for(kind, slug).is_file()
+            )
             note_reqs, note_areas = [], []
             if adopt:
                 f = self.vault.read(kind, slug).fields
@@ -269,9 +301,11 @@ class Catalog:
                 if parent is not None:
                     raise VaultError("invalid_argument", "A domain has no parent.")
             elif not parent:
-                raise VaultError("invalid_argument", f"A {kind} needs a parent "
-                                 f"{PARENT_KIND[kind]}." +
-                                 (" " + self.area_hint() if kind == "concept" else ""))
+                raise VaultError(
+                    "invalid_argument",
+                    f"A {kind} needs a parent "
+                    f"{PARENT_KIND[kind]}." + (" " + self.area_hint() if kind == "concept" else ""),
+                )
             else:
                 parent = self.resolve(parent, kinds=(PARENT_KIND[kind],))
             domain = self.entries[parent].domain if parent else None
@@ -284,8 +318,9 @@ class Catalog:
                         raise
             reqs = list(dict.fromkeys(reqs))
             areas = [self.resolve(a, ("area",)) for a in areas]
-            areas += [a for a in note_areas if a in self.entries
-                      and self.entries[a].kind == "area"]  # a hand-written area may be unknown
+            areas += [
+                a for a in note_areas if a in self.entries and self.entries[a].kind == "area"
+            ]  # a hand-written area may be unknown
             areas = [a for a in dict.fromkeys(areas) if a != parent]
             prefix = f"{parent}." if kind == "area" else ""
             base = (prefix + slug)[:81].rstrip("-.")
@@ -294,9 +329,12 @@ class Catalog:
             if base in self.entries and base not in dups:
                 dups.append(base)
             if dups and not force:
-                raise VaultError("duplicate_suggested", f"'{title}' looks like "
-                                 f"{', '.join(dups)}; use the existing one or pass force=true.",
-                                 dups[:3])
+                raise VaultError(
+                    "duplicate_suggested",
+                    f"'{title}' looks like "
+                    f"{', '.join(dups)}; use the existing one or pass force=true.",
+                    dups[:3],
+                )
             id, n = base, 2
             while id in self.entries:  # force on a taken slug: number it
                 id = f"{base[:78].rstrip('-.')}-{n}"
@@ -332,8 +370,13 @@ class Catalog:
             if e.aliases:
                 fields["aliases"] = e.aliases
         else:
-            fields.update(parent=f"[[{e.parent}]]", domain=e.domain, aliases=e.aliases,
-                          requires=[f"[[{r}]]" for r in e.requires], mistakes=[])
+            fields.update(
+                parent=f"[[{e.parent}]]",
+                domain=e.domain,
+                aliases=e.aliases,
+                requires=[f"[[{r}]]" for r in e.requires],
+                mistakes=[],
+            )
             if e.areas:
                 fields["areas"] = [f"[[{a}]]" for a in e.areas]
         self.vault.create_note(e.kind, e.id, fields, f"# {e.title}\n\n## Notes\n")
@@ -365,14 +408,18 @@ class Catalog:
                         parent = str(f.get("domain") or id.partition(".")[0])
                     want = PARENT_KIND[kind]
                     if parent not in self.entries or self.entries[parent].kind != want:
-                        report["skipped"].append(f"{id}: parent {parent or '(none)'} is not "
-                                                 f"a known {want}")
+                        report["skipped"].append(
+                            f"{id}: parent {parent or '(none)'} is not a known {want}"
+                        )
                         continue
                 title = str(f.get("title") or (e.title if e else id))
                 areas = []
                 if kind == "concept":  # frontmatter wins: no `areas` means none
-                    areas = [a for a in dict.fromkeys(_edge_targets(f.get("areas") or []))
-                             if a != parent and getattr(self.entries.get(a), "kind", "") == "area"]
+                    areas = [
+                        a
+                        for a in dict.fromkeys(_edge_targets(f.get("areas") or []))
+                        if a != parent and getattr(self.entries.get(a), "kind", "") == "area"
+                    ]
                 if e is None:
                     mine = f.get("aliases") or []
                     mine = _strs(mine if isinstance(mine, list) else [mine])
@@ -431,8 +478,9 @@ class Catalog:
             if owner == id:
                 return
             if owner:
-                raise VaultError("invalid_argument", f"'{alias}' already names '{owner}'; "
-                                 "merge them instead.")
+                raise VaultError(
+                    "invalid_argument", f"'{alias}' already names '{owner}'; merge them instead."
+                )
             node = self._node(id)[1]
             node["aliases"] = _to_yaml([*e.aliases, alias])
             self._save()
@@ -559,8 +607,7 @@ def inbox_add(vault: Vault, name: str, context: str = "") -> str:
     return f"inbox:{slug}"
 
 
-def resolve_or_inbox(vault: Vault, catalog: Catalog, name: str, context: str = "",
-                     skip=()) -> str:
+def resolve_or_inbox(vault: Vault, catalog: Catalog, name: str, context: str = "", skip=()) -> str:
     """'concept:<id>' for a known name; otherwise park it in inbox.md and return 'inbox:<slug>'.
     `skip` as in Catalog.resolve: a hidden name is parked like an unknown one."""
     try:

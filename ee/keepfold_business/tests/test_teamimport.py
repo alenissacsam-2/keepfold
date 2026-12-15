@@ -19,8 +19,7 @@ from keepfold import claims, memrec
 from keepfold.vault import Vault
 
 FIXTURE = Path(__file__).parent / "fixtures" / "teamimport" / "mem0.jsonl"
-IDS = ("2345 6789 0124", "234567890124", "6789 0124", "4111111111111111", "ABCPE1234F",
-       "K1234567")
+IDS = ("2345 6789 0124", "234567890124", "6789 0124", "4111111111111111", "ABCPE1234F", "K1234567")
 CANARIES = ("sick leave", "surgery", "final warning", "performance review", "Priya Nair")
 
 
@@ -42,6 +41,7 @@ class World:
     def edit_map(self, **targets) -> Path:
         """The map with (`key:value` -> target) changes, as the admin would edit it."""
         from ruamel.yaml import YAML
+
         y = YAML(typ="safe")
         p = self.file.parent / teamimport.MAP_NAME
         data = y.load(p.read_text("utf-8"))
@@ -54,9 +54,15 @@ class World:
 
     def space_map(self) -> Path:
         """Every user row skipped, the project row to the eng space."""
-        return self.edit_map(**{"user:ann@firm.test": "skip", "user:bob@firm.test": "skip",
-                                "user:carol": "skip", "user:dave@old.test": "skip",
-                                "project:proj-eng": "space:eng"})
+        return self.edit_map(
+            **{
+                "user:ann@firm.test": "skip",
+                "user:bob@firm.test": "skip",
+                "user:carol": "skip",
+                "user:dave@old.test": "skip",
+                "project:proj-eng": "space:eng",
+            }
+        )
 
     def run(self, map_path: Path, yes: bool = True) -> dict:
         return teamimport.run_import(self.root, "mem0", self.file, map_path, yes)
@@ -75,8 +81,11 @@ class World:
         return out
 
     def text_under(self, base: Path) -> str:
-        return "\n".join(p.read_bytes().decode("utf-8", "replace")
-                         for p in sorted(base.rglob("*")) if p.is_file())
+        return "\n".join(
+            p.read_bytes().decode("utf-8", "replace")
+            for p in sorted(base.rglob("*"))
+            if p.is_file()
+        )
 
     def area(self, source_user: str) -> Path:
         return teamimport._area(self.root, teamimport._hid(self.root, source_user))
@@ -96,6 +105,7 @@ def rows(r: dict) -> dict[tuple[str, str], dict]:
 
 
 # ---- the dry run ----------------------------------------------------------------------------
+
 
 def test_dry_run_writes_only_the_map(w):
     before = w.tree()
@@ -118,6 +128,7 @@ def test_the_map_samples_are_masked_and_short(w):
     for n in IDS:
         assert n not in text
     from ruamel.yaml import YAML
+
     for row in YAML(typ="safe").load(text)["rows"]:
         assert len(row["samples"]) <= teamimport.SAMPLES
         assert all(len(s) <= teamimport.SAMPLE_CHARS for s in row["samples"])
@@ -138,8 +149,21 @@ def test_yes_needs_a_map(w):
 
 # ---- targets --------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("bad", ["person:nobody", "space:nope", "space:", "unclaimed:",
-                                 "unclaimed:\x00x", "everyone", "person:", "Skip", 5])
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "person:nobody",
+        "space:nope",
+        "space:",
+        "unclaimed:",
+        "unclaimed:\x00x",
+        "everyone",
+        "person:",
+        "Skip",
+        5,
+    ],
+)
 def test_a_bad_target_is_refused_before_anything_is_written(w, bad):
     w.dry()
     p = w.edit_map(**{"project:proj-eng": bad})
@@ -152,9 +176,13 @@ def test_a_bad_target_is_refused_before_anything_is_written(w, bad):
 def test_a_map_for_another_tool_and_a_repeated_row_are_refused(w):
     p = w.file.parent / teamimport.MAP_NAME
     row = {"key": "project", "value": "p", "target": "skip"}
-    for data in ({"source": "paste", "rows": [row]}, {"source": "mem0", "rows": [row, row]},
-                 {"source": "mem0", "rows": [{"key": "colour", "value": "p", "target": "skip"}]},
-                 {"source": "mem0", "rows": "x"}, ["not", "a", "map"]):
+    for data in (
+        {"source": "paste", "rows": [row]},
+        {"source": "mem0", "rows": [row, row]},
+        {"source": "mem0", "rows": [{"key": "colour", "value": "p", "target": "skip"}]},
+        {"source": "mem0", "rows": "x"},
+        ["not", "a", "map"],
+    ):
         p.write_text(json.dumps(data), "utf-8")  # JSON is YAML
         with pytest.raises(teamimport.ImportRefused):
             w.run(p)
@@ -165,18 +193,27 @@ def test_a_map_for_another_tool_and_a_repeated_row_are_refused(w):
 
 def test_an_unmatched_person_lands_nothing(w):
     w.dry()
-    p = w.edit_map(**{"user:dave@old.test": "person:dave@old.test", "user:carol": "skip",
-                      "user:ann@firm.test": "skip", "user:bob@firm.test": "skip"})
+    p = w.edit_map(
+        **{
+            "user:dave@old.test": "person:dave@old.test",
+            "user:carol": "skip",
+            "user:ann@firm.test": "skip",
+            "user:bob@firm.test": "skip",
+        }
+    )
     r = w.run(p)
     assert r["no_account"] == {"dave@old.test": 1}
     assert r["n"]["no_account"] == 1
-    assert not any("dave" in t.lower() for t in
-                   (w.text_under(w.root / "users"), w.text_under(w.root / "server" / "imports")))
+    assert not any(
+        "dave" in t.lower()
+        for t in (w.text_under(w.root / "users"), w.text_under(w.root / "server" / "imports"))
+    )
     assert not (w.root / "server" / "imports" / "unclaimed").exists()
     assert not (w.root / "users" / w.ann).exists()
 
 
 # ---- landing --------------------------------------------------------------------------------
+
 
 def test_people_get_their_own_lines_and_every_id_is_masked_everywhere(w):
     w.dry()
@@ -226,8 +263,9 @@ def test_the_space_never_gets_a_health_hr_or_private_line(w):
     area = next((w.root / "server" / "imports" / "unclaimed").iterdir())
     assert "final warning" in (area / "records.jsonl").read_text("utf-8")
     assert "allergy tablets" in w.text_under(w.vault(w.ann).root)
-    assert "allergy tablets" not in " ".join(x["text"] for x in claims.rows(w.vault(w.ann))
-                                             if x["status"] == "live")
+    assert "allergy tablets" not in " ".join(
+        x["text"] for x in claims.rows(w.vault(w.ann)) if x["status"] == "live"
+    )
 
 
 def test_a_claim_bound_for_a_space_becomes_a_page(w):
@@ -239,8 +277,13 @@ def test_a_claim_bound_for_a_space_becomes_a_page(w):
 
 
 def test_a_chat_is_never_put_in_a_space(w):
-    chat = memrec.Record(kind="chat", source_tool="mem0", source_id="c1", scope={"project": "p"},
-                         turns=(memrec.Turn("user", "hello team"),))
+    chat = memrec.Record(
+        kind="chat",
+        source_tool="mem0",
+        source_id="c1",
+        scope={"project": "p"},
+        turns=(memrec.Turn("user", "hello team"),),
+    )
     rt = teamimport.Router(w.root, w.st, {("project", "p"): "space:eng"})
     rt.place(chat)
     assert rt.n["chat_to_space"] == 1 and not rt.buckets
@@ -248,33 +291,51 @@ def test_a_chat_is_never_put_in_a_space(w):
 
 # ---- roles ----------------------------------------------------------------------------------
 
+
 def person(email, role, **scope):
-    return memrec.Record(kind="person", source_tool="mem0", source_id=f"x-{email}-{role}",
-                         text="a team member", scope=scope, extra={"email": email, "role": role})
+    return memrec.Record(
+        kind="person",
+        source_tool="mem0",
+        source_id=f"x-{email}-{role}",
+        text="a team member",
+        scope=scope,
+        extra={"email": email, "role": role},
+    )
 
 
 def test_a_role_record_is_a_grant_only_for_a_live_user_on_a_mapped_space(w):
     rt = teamimport.Router(w.root, w.st, {("project", "p"): "space:eng", ("org", "o"): "skip"})
-    for rec in (person("ann@firm.test", "write", project="p"),
-                person("ann@firm.test", "read", project="p"),  # never lowers
-                person("bob@firm.test", "steward", project="p"),  # never a steward
-                person("bob@firm.test", "admin", project="p"),  # not a grant
-                person("nobody@firm.test", "write", project="p"),  # no account
-                person("ann@firm.test", "write", org="o")):  # no space
+    for rec in (
+        person("ann@firm.test", "write", project="p"),
+        person("ann@firm.test", "read", project="p"),  # never lowers
+        person("bob@firm.test", "steward", project="p"),  # never a steward
+        person("bob@firm.test", "admin", project="p"),  # not a grant
+        person("nobody@firm.test", "write", project="p"),  # no account
+        person("ann@firm.test", "write", org="o"),
+    ):  # no space
         rt.place(rec)
     assert rt.grants == {("eng", w.ann): "write"}
     assert rt.n["roles_listed"] == 4 and not rt.buckets
 
 
 def test_a_grant_is_made_by_the_run_and_taken_back_by_undo(w, monkeypatch):
-    recs = [person("ann@firm.test", "write", project="proj-eng"),
-            person("bob@firm.test", "write", project="proj-eng")]
+    recs = [
+        person("ann@firm.test", "write", project="proj-eng"),
+        person("bob@firm.test", "write", project="proj-eng"),
+    ]
     monkeypatch.setattr("keepfold.mem_mem0.read", lambda p, rep=None: iter(recs))
     w.st.grants_add("eng", w.bob, "read", w.admin)
     w.st.grants_add("eng", w.ann, "steward", w.admin)  # never lowered
     p = w.file.parent / teamimport.MAP_NAME
-    p.write_text(json.dumps({"source": "mem0", "rows": [
-        {"key": "project", "value": "proj-eng", "target": "space:eng"}]}), "utf-8")
+    p.write_text(
+        json.dumps(
+            {
+                "source": "mem0",
+                "rows": [{"key": "project", "value": "proj-eng", "target": "space:eng"}],
+            }
+        ),
+        "utf-8",
+    )
     r = w.run(p)
     perms = {g["principal"]: g["perm"] for g in w.st.grants_list("eng")}
     assert perms == {w.ann: "steward", w.bob: "write"} and r["done"]["grants"] == 1
@@ -286,15 +347,22 @@ def test_a_grant_is_made_by_the_run_and_taken_back_by_undo(w, monkeypatch):
 
 # ---- undo, claim, drop, expiry --------------------------------------------------------------
 
+
 def test_undo_leaves_every_vault_as_it_was(w):
     w.dry()
     p = w.space_map()
-    p2 = w.edit_map(**{"user:ann@firm.test": "person:ann@firm.test",
-                       "user:bob@firm.test": "person:bob@firm.test",
-                       "user:carol": "unclaimed:carol", "project:proj-eng": "space:eng"})
+    p2 = w.edit_map(
+        **{
+            "user:ann@firm.test": "person:ann@firm.test",
+            "user:bob@firm.test": "person:bob@firm.test",
+            "user:carol": "unclaimed:carol",
+            "project:proj-eng": "space:eng",
+        }
+    )
     del p
-    ann_before = claims.rows(w.vault(w.ann) if (w.root / "users" / w.ann).exists()
-                             else _fresh(w, w.ann))
+    ann_before = claims.rows(
+        w.vault(w.ann) if (w.root / "users" / w.ann).exists() else _fresh(w, w.ann)
+    )
     ann_before = [(x["id"], x["text"], x["status"]) for x in ann_before]
     r = w.run(p2)
     assert (w.root / "server" / "imports" / "unclaimed").exists()
@@ -302,7 +370,8 @@ def test_undo_leaves_every_vault_as_it_was(w):
     assert got["vaults"] >= 2 and got["unclaimed"] >= 1
     assert not (w.root / "server" / "imports" / "batches" / f"{r['batch']}.json").exists()
     assert not (w.root / "server" / "imports" / "unclaimed").exists() or not list(
-        (w.root / "server" / "imports" / "unclaimed").iterdir())
+        (w.root / "server" / "imports" / "unclaimed").iterdir()
+    )
     after = [(x["id"], x["text"], x["status"]) for x in claims.rows(w.vault(w.ann))]
     assert after == ann_before
     assert claims.rows(w.vault(w.bob)) == []
@@ -397,7 +466,8 @@ def test_the_job_is_registered_and_nothing_is_served(w):
     routes, jobs = teamimport.team_parts(w.root, config.TeamConfig())
     assert routes == []
     assert [(j.name, j.every, j.on_start) for j in jobs] == [
-        ("teamimport.unclaimed_expire", 86400.0, False)]
+        ("teamimport.unclaimed_expire", 86400.0, False)
+    ]
     assert "teamimport" in server.PARTS
     _, all_jobs = server.collect(w.root, config.TeamConfig())
     assert "teamimport.unclaimed_expire" in {j.name for j in all_jobs}
@@ -405,29 +475,36 @@ def test_the_job_is_registered_and_nothing_is_served(w):
 
 # ---- the screen -----------------------------------------------------------------------------
 
-@pytest.mark.parametrize("line", [
-    "Priya Nair is on sick leave this week",
-    "Ask Rahul about the medication",
-    "Her diagnosis was shared with Meena",
-    "bob@firm.test mentioned a divorce",
-    "Raj's salary was raised",
-    "Anil is in a performance review",
-    "Sunita told us her wife is in hospital",
-    "Notes\nMeera filed a grievance",
-    "Teammate depression and Jo",
-    "ASHA has cancer",
-    "Rahul is cancer-free now",
-])
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Priya Nair is on sick leave this week",
+        "Ask Rahul about the medication",
+        "Her diagnosis was shared with Meena",
+        "bob@firm.test mentioned a divorce",
+        "Raj's salary was raised",
+        "Anil is in a performance review",
+        "Sunita told us her wife is in hospital",
+        "Notes\nMeera filed a grievance",
+        "Teammate depression and Jo",
+        "ASHA has cancer",
+        "Rahul is cancer-free now",
+    ],
+)
 def test_the_screen_holds_a_sensitive_word_near_a_name(line):
     assert teamimport.screen(line)
 
 
-@pytest.mark.parametrize("line", [
-    "the build uses gradle and the review of the code is on friday",
-    "salary bands are in the handbook",
-    "Standups are at half past nine",
-    "",
-])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "the build uses gradle and the review of the code is on friday",
+        "salary bands are in the handbook",
+        "Standups are at half past nine",
+        "",
+    ],
+)
 def test_the_screen_lets_plain_lines_through(line):
     assert not teamimport.screen(line)
 
@@ -440,25 +517,47 @@ def test_the_screen_knows_a_users_name_and_not_a_far_one():
 
 # ---- masking --------------------------------------------------------------------------------
 
+
 def test_mask_hides_ids_in_every_field_and_round_trips_the_rest():
     rec = memrec.Record(
-        kind="claim", source_tool="mem0", source_id="id 234567890124", title="PAN ABCPE1234F",
-        text="card 4111 1111 1111 1111", note="passport K1234567", category="c",
-        tags=("t 234567890124",), scope={"user": "u 4111111111111111"},
-        extra={"k": "ABCPE1234F"}, links=(memrec.Link("l 234567890124", "r"),),
-        turns=(memrec.Turn("user", "aadhaar 2345 6789 0124"),), time_source="created",
-        valid_from="2026-01-02", tier_hint="private", inference=True)
+        kind="claim",
+        source_tool="mem0",
+        source_id="id 234567890124",
+        title="PAN ABCPE1234F",
+        text="card 4111 1111 1111 1111",
+        note="passport K1234567",
+        category="c",
+        tags=("t 234567890124",),
+        scope={"user": "u 4111111111111111"},
+        extra={"k": "ABCPE1234F"},
+        links=(memrec.Link("l 234567890124", "r"),),
+        turns=(memrec.Turn("user", "aadhaar 2345 6789 0124"),),
+        time_source="created",
+        valid_from="2026-01-02",
+        tier_hint="private",
+        inference=True,
+    )
     got = teamimport.mask(rec)
     blob = json.dumps(memrec.to_dict(got))
     for n in ("234567890124", "4111", "ABCPE1234F", "K1234567", "2345 6789"):
         assert n not in blob
-    plain = memrec.Record(kind="page", source_tool="mem0", text="nothing here", title="T",
-                          tags=("a",), scope={"user": "x"}, valid_from="2026-01-02",
-                          time_source="world", extra={"k": "v"}, tier_hint="private")
+    plain = memrec.Record(
+        kind="page",
+        source_tool="mem0",
+        text="nothing here",
+        title="T",
+        tags=("a",),
+        scope={"user": "x"},
+        valid_from="2026-01-02",
+        time_source="world",
+        extra={"k": "v"},
+        tier_hint="private",
+    )
     assert teamimport.mask(plain) == plain
 
 
 # ---- paths ----------------------------------------------------------------------------------
+
 
 def test_a_hostile_source_user_id_is_only_ever_a_hash(w):
     evil = "../../../server/audit"
@@ -479,6 +578,7 @@ def test_nothing_under_server_imports_is_served(w):
 
 
 # ---- config ---------------------------------------------------------------------------------
+
 
 @pytest.mark.parametrize("bad", [0, -1, 366, "90", True, 1.5, [90], None.__class__])
 def test_config_refuses_a_bad_unclaimed_days(bad):
@@ -501,6 +601,7 @@ def test_the_imports_key_survives_a_save(tmp_path):
 
 
 # ---- the command ----------------------------------------------------------------------------
+
 
 def test_the_command_end_to_end(w, monkeypatch):
     monkeypatch.setenv("KEEPFOLD_TEAM_ROOT", str(w.root))
@@ -534,6 +635,7 @@ def test_the_command_end_to_end(w, monkeypatch):
 def test_a_failure_part_way_names_the_batch_and_undo_works(w, monkeypatch):
     from keepfold import memwrite
     from keepfold.vault import VaultError
+
     real, calls = memwrite.run, []
 
     def flaky(*a, **kw):
@@ -561,6 +663,7 @@ def test_a_damaged_manifest_is_a_clean_error_not_a_path(w):
 
 
 # ---- review fixes (Qoder pre-merge review, 9 Dec) ----------------------------------------------
+
 
 def test_a_held_line_whose_user_row_points_at_a_space_waits_for_its_owner(w):
     w.dry()

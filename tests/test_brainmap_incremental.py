@@ -36,8 +36,10 @@ EDIT = st.tuples(st.sampled_from(["change", "add", "drop"]), st.integers(0, 10**
 
 
 @settings(max_examples=60, deadline=None, suppress_health_check=[HealthCheck.too_slow])
-@given(seed=st.integers(0, 10**6), steps=st.lists(st.lists(EDIT, min_size=1, max_size=3),
-                                                  min_size=1, max_size=4))
+@given(
+    seed=st.integers(0, 10**6),
+    steps=st.lists(st.lists(EDIT, min_size=1, max_size=3), min_size=1, max_size=4),
+)
 def test_patched_neighbours_equal_a_full_search_after_random_edits(seed, steps):
     rng = np.random.default_rng(seed)
     pages = {f"p{i}": v for i, v in enumerate(_vecs(rng, 150))}
@@ -75,8 +77,11 @@ def test_one_changed_page_searches_only_its_own_and_its_holders_rows(monkeypatch
     y[7] = _unit(y[7] + 0.4 * _vecs(rng, 1)[0])
     seen = []
     real = brainmap._knn_rows
-    monkeypatch.setattr(brainmap, "_knn_rows", lambda a, rows, *r, **k: (
-        seen.append(len(rows)), real(a, rows, *r, **k))[1])
+    monkeypatch.setattr(
+        brainmap,
+        "_knn_rows",
+        lambda a, rows, *r, **k: (seen.append(len(rows)), real(a, rows, *r, **k))[1],
+    )
     monkeypatch.setattr(brainmap, "_knn", lambda *a, **k: pytest.fail("a full search"))
     got = brainmap._near(memo, keys, y, K)
     _same(got, real(y, None, K))
@@ -111,6 +116,7 @@ def test_a_search_out_of_time_goes_on_from_its_finished_blocks(monkeypatch):
 
 # ---- the bridge pairs ----------------------------------------------------------------------
 
+
 def _bridge_state(rng, n=160, lobes=6):
     """Pages near a few directions in `lobes` lobes, so many cross-lobe pairs pass BRIDGE_MIN."""
     base = _vecs(rng, 3, 8)
@@ -128,14 +134,17 @@ def _bridges(state, memo, r10_of):
     r10 = np.array([r10_of(i) for i in ids], np.float32)
     links = np.array([(a, a + 1) for a in range(0, len(ids) - 1, 7)]).reshape(-1, 2)
     names = [ids[r] for r in rows]
-    got = brainmap._bridges(vec, rows, pl, links, len(ids), r10, memo, names,
-                            np.array([lobe_ids[pl[r]] for r in rows]))
+    got = brainmap._bridges(
+        vec, rows, pl, links, len(ids), r10, memo, names, np.array([lobe_ids[pl[r]] for r in rows])
+    )
     return [(ids[a], ids[b], round(float(s), 5)) for a, b, s in zip(*got, strict=True)]
 
 
 @settings(max_examples=40, deadline=None, suppress_health_check=[HealthCheck.too_slow])
-@given(seed=st.integers(0, 10**6), steps=st.lists(st.lists(EDIT, min_size=1, max_size=3),
-                                                  min_size=1, max_size=3))
+@given(
+    seed=st.integers(0, 10**6),
+    steps=st.lists(st.lists(EDIT, min_size=1, max_size=3), min_size=1, max_size=3),
+)
 def test_kept_bridge_pairs_equal_a_full_search_after_random_edits(seed, steps):
     keep, brainmap.N_BRIDGES = brainmap.N_BRIDGES, 12
     try:
@@ -150,6 +159,7 @@ def _kept_bridges(seed, steps):
 
     def r10_of(i):
         return 0.4 + (sum(map(ord, i)) % 97) / 970
+
     assert _bridges(state, memo, r10_of) == _bridges(state, None, r10_of)
     for step in steps:
         for op, r in step:
@@ -157,8 +167,10 @@ def _kept_bridges(seed, steps):
             if op == "change":
                 i = ids[r % len(ids)]
                 lobe, v = state[i]
-                state[i] = (lobe if r % 3 else f"l{r % 6}",
-                            _unit(v + 0.3 * rng.normal(size=8)).astype(np.float32))
+                state[i] = (
+                    lobe if r % 3 else f"l{r % 6}",
+                    _unit(v + 0.3 * rng.normal(size=8)).astype(np.float32),
+                )
             elif op == "add":
                 state[f"p{nxt}"] = (f"l{r % 6}", _bridge_state(rng, 1)["p0"][1])
                 nxt += 1
@@ -183,6 +195,7 @@ def test_a_changed_page_does_not_search_every_pair_again(monkeypatch):
 
 # ---- MEMO, the night pass, the mapped file ---------------------------------------------------
 
+
 def test_a_restart_after_a_change_patches_the_stored_table(made, monkeypatch):  # noqa: F811
     root, vecs = made
     _brain(root, memo={})
@@ -206,6 +219,7 @@ def test_a_damaged_table_is_not_trusted(made):  # noqa: F811
         brainmap._knn_load([k, keys[:-1], dig, idx, sim])  # shapes are not the keys'
     bad = np.full(len(keys) * k, len(keys), "<u4")
     import base64
+
     with pytest.raises(ValueError):  # an index past the last page
         brainmap._knn_load([k, keys, dig, base64.b64encode(bad.tobytes()).decode(), sim])
     got["memo"]["knn"][3] = got["memo"]["knn"][3][:-4]  # edited without its digest
@@ -241,8 +255,11 @@ def test_the_night_pass_keeps_the_table_current(made, monkeypatch):  # noqa: F81
 
 def test_a_pass_out_of_time_reports_what_is_left_and_goes_on(made):  # noqa: F811
     root, vecs = made
-    assert brainmap.refresh(root, time.monotonic() - 1) == {"pages": len(vecs) - 1, "left": 1,
-                                                            "saved": 0}
+    assert brainmap.refresh(root, time.monotonic() - 1) == {
+        "pages": len(vecs) - 1,
+        "left": 1,
+        "saved": 0,
+    }
     assert brainmap.refresh(root, time.monotonic() + 60)["left"] == 0
 
 
@@ -255,7 +272,8 @@ def test_the_first_rows_come_from_the_mapped_file_when_it_holds_the_store(made):
     vecmap.Matrix.open(p, want[1].shape[1]).sync()
     got = brainmap._heads(root, key)
     assert dict(zip(got[0], map(bytes, got[1]), strict=True)) == dict(
-        zip(want[0], map(bytes, want[1]), strict=True))
+        zip(want[0], map(bytes, want[1]), strict=True)
+    )
     called = []
     real = semantic.heads
     brainmap.semantic.heads = lambda *a, **k: (called.append(1), real(*a, **k))[1]
@@ -275,6 +293,7 @@ def _forget_after_near(monkeypatch, root, page):
     from contextlib import closing
 
     from keepfold import vecstore
+
     real = brainmap._near
 
     def near(*a, **k):
@@ -282,6 +301,7 @@ def _forget_after_near(monkeypatch, root, page):
         with closing(vecstore.connect(root / semantic.CACHE)) as con:
             vecstore.delete(con, [page])
         return got
+
     monkeypatch.setattr(brainmap, "_near", near)
 
 
@@ -330,6 +350,7 @@ def test_a_forget_removes_brain_caches_written_before_its_prune(made, monkeypatc
         for rel in (brainmap.BLOB, brainmap.MEMO):  # (the fixture's fake manifests: no real prune)
             (root / rel).write_text('{"knn": ["p-0-01"]}', encoding="utf-8")
         return 0
+
     monkeypatch.setattr(semantic, "prune", late_write)
     forget.forget(Vault(root), "p-0-01")
     assert not (root / brainmap.BLOB).exists() and not (root / brainmap.MEMO).exists()

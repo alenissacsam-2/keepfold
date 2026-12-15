@@ -73,8 +73,9 @@ def test_request_path_never_scans_or_writes(w, quiet, monkeypatch):
     assert mine == [], f"a request thread scanned or wrote: {sorted(set(mine))}"
     # the one writer is the refresher: a write through Keepfold is applied by it, not by a request
     with acting(w, "ann") as v:
-        Vault(w.hr).write_text(w.hr / "notes" / "later.md",
-                               page("Later", "laterword", "x", "later"))
+        Vault(w.hr).write_text(
+            w.hr / "notes" / "later.md", page("Later", "laterword", "x", "later")
+        )
         assert [h["id"] for h in federate.find(v, w.ix, "laterword")] == ["@hr/later"]
     assert {s[0] for s in seen if s[1] in ("sync", "write")} == {REFRESHER}
     assert [s for s in seen if s[0] != REFRESHER] == []
@@ -97,8 +98,9 @@ def test_write_then_read_same_request(w, quiet):
         assert federate.find(v, w.ix, "freshword") == []
 
 
-def test_an_edit_outside_keepfold_shows_after_a_scan_and_the_catalog_loads_once(w, quiet,
-                                                                                monkeypatch):
+def test_an_edit_outside_keepfold_shows_after_a_scan_and_the_catalog_loads_once(
+    w, quiet, monkeypatch
+):
     with acting(w, "ann") as v:
         federate.find(v, w.ix, "headcount")
         plant(w.hr, "by-hand", "By hand", "handword", "h")  # nothing told the store
@@ -107,8 +109,11 @@ def test_an_edit_outside_keepfold_shows_after_a_scan_and_the_catalog_loads_once(
         assert [h["id"] for h in federate.find(v, w.ix, "handword")] == ["@hr/by-hand"]
         loads = []
         real = Catalog.load
-        monkeypatch.setattr(Catalog, "load", classmethod(
-            lambda cls, vault: loads.append(1) or real.__func__(cls, vault)))
+        monkeypatch.setattr(
+            Catalog,
+            "load",
+            classmethod(lambda cls, vault: loads.append(1) or real.__func__(cls, vault)),
+        )
         for _ in range(20):
             federate.find(v, w.ix, "headcount")
         assert loads == []  # no Catalog.load per call
@@ -127,8 +132,9 @@ def test_the_job_builds_no_index(w, quiet, monkeypatch):
     assert spaces.save_snapshots(w.root) == 2  # first run: the stores are built, the vectors too
     built = []
     real = Index.__init__
-    monkeypatch.setattr(Index, "__init__", lambda self, *a, **k: (built.append(1),
-                                                                  real(self, *a, **k))[1])
+    monkeypatch.setattr(
+        Index, "__init__", lambda self, *a, **k: (built.append(1), real(self, *a, **k))[1]
+    )
     assert spaces.save_snapshots(w.root) == 0  # nothing changed
     plant(w.hr, "cars", "Cars", "automobile garage", "about cars")
     assert spaces.save_snapshots(w.root) == 1  # the page was applied and embedded

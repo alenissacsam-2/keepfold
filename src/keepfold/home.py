@@ -54,8 +54,12 @@ from keepfold.vault import ID_RE, PRIVATE_BROWSE_DIR, Vault, VaultError, is_priv
 
 log = logging.getLogger(__name__)
 
-FILES = {"catalog": CATALOG, "inbox": "inbox.md", "layout": brainmap.LAYOUT,
-         "recall": recall_log.FILE}  # and the vectors search uses (`_scan`)
+FILES = {
+    "catalog": CATALOG,
+    "inbox": "inbox.md",
+    "layout": brainmap.LAYOUT,
+    "recall": recall_log.FILE,
+}  # and the vectors search uses (`_scan`)
 WEEK_DAYS = 7  # Today plus the six days before it
 FEED_CAP = 200  # items in each of Today and This week
 PER_GROUP = 20  # items of one kind for one subject on one day (an import adds hundreds)
@@ -72,13 +76,17 @@ _NOT_ADDED = {"journal", "browse", "session", "rollup"}  # their own items say m
 
 # ---- the version stamp ---------------------------------------------------------------------
 
+
 def _md(folder: str) -> list:
     """(name, mtime_ns, size) of the *.md entries directly in `folder`, as glob("*.md") finds
     them, in directory order. DirEntry.stat comes with the listing on Windows: no call per file."""
     try:
         with os.scandir(folder) as it:
-            return [(e.name, (st := e.stat()).st_mtime_ns, st.st_size) for e in it
-                    if e.name.endswith(".md")]
+            return [
+                (e.name, (st := e.stat()).st_mtime_ns, st.st_size)
+                for e in it
+                if e.name.endswith(".md")
+            ]
     except OSError:
         return []
 
@@ -86,8 +94,11 @@ def _md(folder: str) -> list:
 def _kind_md(root: str, kind: str) -> list:
     """(vault-relative path, mtime_ns, size) of a kind's *.md pages in all its folders
     (Vault.dirs: an archived chat page in archive/chats/ too)."""
-    return [(os.path.join(*d.split("/"), n), m, s) for d in Vault.dirs(kind)
-            for n, m, s in _md(os.path.join(root, *d.split("/")))]
+    return [
+        (os.path.join(*d.split("/"), n), m, s)
+        for d in Vault.dirs(kind)
+        for n, m, s in _md(os.path.join(root, *d.split("/")))
+    ]
 
 
 def _browse(root: str) -> list:
@@ -153,18 +164,26 @@ def _scan(root: Path, day: str) -> dict:
     """The listings `version` hashes: {"events", "notes": {kind: files}, FILES..., "day"}, in
     directory order (stable while a folder is unchanged)."""
     r = str(root)
-    notes = {kind: tuple(_browse(r) if kind == "browse" else _kind_md(r, kind))
-             for kind in Vault.KIND_DIRS}
+    notes = {
+        kind: tuple(_browse(r) if kind == "browse" else _kind_md(r, kind))
+        for kind in Vault.KIND_DIRS
+    }
     db = os.path.join(r, *store.PATH.split("/"))
     # the store of the model search uses (SEARCH4c: a switch moves to another file); saves
     # land in its -wal
-    vec = os.path.join(r, *semantic.store_rel(semantic.CACHE,
-                                              semantic.active_model(root)).split("/"))
-    return {"events": tuple(_events(r)), "notes": notes,
-            **{k: _stat(os.path.join(r, *f.split("/"))) for k, f in FILES.items()},
-            "vectors": _stat(vec), "vectors_wal": _stat(vec + "-wal"),
-            "browse": (_stat(db), _stat(db + "-wal")), "day": day,
-            "edition": flags.edition()}  # a switch in Settings rebuilds Home
+    vec = os.path.join(
+        r, *semantic.store_rel(semantic.CACHE, semantic.active_model(root)).split("/")
+    )
+    return {
+        "events": tuple(_events(r)),
+        "notes": notes,
+        **{k: _stat(os.path.join(r, *f.split("/"))) for k, f in FILES.items()},
+        "vectors": _stat(vec),
+        "vectors_wal": _stat(vec + "-wal"),
+        "browse": (_stat(db), _stat(db + "-wal")),
+        "day": day,
+        "edition": flags.edition(),
+    }  # a switch in Settings rebuilds Home
 
 
 def _hash(scan: dict) -> str:
@@ -179,6 +198,7 @@ def version(vault: Vault, now: datetime | None = None) -> str:
 
 # ---- the cache -----------------------------------------------------------------------------
 
+
 class _Served:
     """The vault for one build: `iter_notes` serves the cache's notes; the rest is the vault's."""
 
@@ -191,8 +211,9 @@ class _Served:
     def iter_notes(self, kind: str | None = None):
         if kind is not None and kind not in self._served:
             raise VaultError("invalid_argument", f"Unknown kind '{kind}'.")
-        return iter(self._served[kind] if kind else
-                    [n for k in Vault.KIND_DIRS for n in self._served[k]])
+        return iter(
+            self._served[kind] if kind else [n for k in Vault.KIND_DIRS for n in self._served[k]]
+        )
 
 
 class HomeCache:
@@ -241,17 +262,27 @@ class HomeCache:
             old = self._homes[private].get(since) if since else None
             if old is None:
                 return {**new, "full": True}
-            out = {"v": new["v"], "full": False, "sections": {
-                k: v for k, v in new.items() if k not in ("v", "pages", "brain")
-                and (k not in old or (old[k] is not v and old[k] != v))}}
+            out = {
+                "v": new["v"],
+                "full": False,
+                "sections": {
+                    k: v
+                    for k, v in new.items()
+                    if k not in ("v", "pages", "brain")
+                    and (k not in old or (old[k] is not v and old[k] != v))
+                },
+            }
             if old["pages"] is not new["pages"]:
                 was = {p["id"]: p for p in old["pages"]}
                 ids = {p["id"] for p in new["pages"]}
                 up = [p for p in new["pages"] if (q := was.get(p["id"])) is not p and q != p]
                 gone = [i for i in was if i not in ids]
                 if up or gone or [p["id"] for p in old["pages"]] != [p["id"] for p in new["pages"]]:
-                    out["pages"] = {"upsert": up, "removed": gone,
-                                    "order": [p["id"] for p in new["pages"]]}
+                    out["pages"] = {
+                        "upsert": up,
+                        "removed": gone,
+                        "order": [p["id"] for p in new["pages"]],
+                    }
             if old["brain"] is not new["brain"]:
                 out["brain"] = {"blob": new["brain"], **_brain_diff(old["brain"], new["brain"])}
             return out
@@ -275,14 +306,23 @@ class HomeCache:
 
         def text(x):
             return " ".join(term(x).split())[:300]
-        return {"site": r["site"], "category": r["category"] or "other", "private": not open_,
-                "visits": r["visits"], "secs": r["secs"], "days": r["days"],
-                "titles": [text(t) for t in r["titles"]],
-                "searches": [[text(t), n] for t, n in r["searches"][:SITE_LIST]],
-                "led": [[text(t), n] for t, n in r["led"][:SITE_LIST]],
-                "hubs": [{"id": h, "title": titles[h], "visits": n} for h, n in r["hubs"]
-                         if h in titles],
-                "related": list(r["related"]), "description": text(r["description"])}
+
+        return {
+            "site": r["site"],
+            "category": r["category"] or "other",
+            "private": not open_,
+            "visits": r["visits"],
+            "secs": r["secs"],
+            "days": r["days"],
+            "titles": [text(t) for t in r["titles"]],
+            "searches": [[text(t), n] for t, n in r["searches"][:SITE_LIST]],
+            "led": [[text(t), n] for t, n in r["led"][:SITE_LIST]],
+            "hubs": [
+                {"id": h, "title": titles[h], "visits": n} for h, n in r["hubs"] if h in titles
+            ],
+            "related": list(r["related"]),
+            "description": text(r["description"]),
+        }
 
     # ---- building ----
 
@@ -306,15 +346,29 @@ class HomeCache:
         out = brain
         if rows:
             cut = (date.fromisoformat(scan["day"]) - timedelta(days=STEM_DAYS)).isoformat()
-            shown = rows[:STEM_TOP] + sorted(
-                (r for r in rows[STEM_TOP:] if r["days"] and r["days"][-1] >= cut),
-                key=lambda r: (r["days"][-1], r["site"]), reverse=True)[:STEM_RECENT]
+            shown = (
+                rows[:STEM_TOP]
+                + sorted(
+                    (r for r in rows[STEM_TOP:] if r["days"] and r["days"][-1] >= cut),
+                    key=lambda r: (r["days"][-1], r["site"]),
+                    reverse=True,
+                )[:STEM_RECENT]
+            )
             brainmap.stem_order(pub, self._placed)  # the visible sites first: never placed by
             brainmap.stem_order(shown, self._placed)  # where private ones are
             open_ = {r["site"] for r in pub}
-            sites = sorted(({**r, "first_day": (r["days"] or [""])[0],
-                             "last_day": (r["days"] or [""])[-1], "private": r["site"] not in open_}
-                            for r in shown), key=lambda r: (self._placed[r["site"]][1], r["site"]))
+            sites = sorted(
+                (
+                    {
+                        **r,
+                        "first_day": (r["days"] or [""])[0],
+                        "last_day": (r["days"] or [""])[-1],
+                        "private": r["site"] not in open_,
+                    }
+                    for r in shown
+                ),
+                key=lambda r: (self._placed[r["site"]][1], r["site"]),
+            )
             out = brainmap.with_stem(brain, sites, self._placed, len(rows))
             if hit is not None and hit[1] is brain and hit[2] == out:
                 out = hit[2]  # only the store's file moved: no brain change to send
@@ -341,13 +395,20 @@ class HomeCache:
             # the build may have written the layout: stamp what it wrote, so the next poll
             # does not see a change of its own making
             wrote = self._memo.get("brain", {}).get("layout")
-            if wrote and wrote[0] == _stat(str(self.vault.root / brainmap.LAYOUT)) \
-                    and wrote[0] != scan["layout"]:
+            if (
+                wrote
+                and wrote[0] == _stat(str(self.vault.root / brainmap.LAYOUT))
+                and wrote[0] != scan["layout"]
+            ):
                 scan = {**scan, "layout": wrote[0]}
                 v = _hash(scan)
             self._scan = scan
-        home = {**self._data, "brain": self._stem(scan, private),
-                "feed": _split(self._items, scan["day"], private), "v": v}
+        home = {
+            **self._data,
+            "brain": self._stem(scan, private),
+            "feed": _split(self._items, scan["day"], private),
+            "v": v,
+        }
         homes[v] = home
         while len(homes) > KEEP:
             homes.popitem(last=False)
@@ -360,14 +421,25 @@ class HomeCache:
         if self._data is None or any(scan[k] != old.get(k) for k in learn):
             data = dashboard.build_data(served, now=now, auto_relayout=False, memo=self._memo)
             parts = self._memo["parts"]
-            self._data = {**data, "next_up": _next_up(data, parts, scan["day"]),
-                          "exams": [a for a in data["assessments"] if a["date"]],
-                          "cold_check": bool(cold_due(parts["states"], parts["catalog"],
-                                                      parts["hidden"], scan["day"]))}
+            self._data = {
+                **data,
+                "next_up": _next_up(data, parts, scan["day"]),
+                "exams": [a for a in data["assessments"] if a["date"]],
+                "cold_check": bool(
+                    cold_due(parts["states"], parts["catalog"], parts["hidden"], scan["day"])
+                ),
+            }
         elif any(scan[k] != old.get(k) for k in ("vectors", "vectors_wal", "layout")):
-            self._data = {**self._data, "brain": brainmap.build(
-                served, self._data["pages"], self._data["clusters"], auto_relayout=False,
-                memo=self._memo.setdefault("brain", {}))}
+            self._data = {
+                **self._data,
+                "brain": brainmap.build(
+                    served,
+                    self._data["pages"],
+                    self._data["clusters"],
+                    auto_relayout=False,
+                    memo=self._memo.setdefault("brain", {}),
+                ),
+            }
         if any(scan[k] != old.get(k) for k in (*learn, "recall")):
             self._items = _feed(self.vault, self._data, self._memo["parts"], scan["day"])
 
@@ -379,8 +451,11 @@ class HomeCache:
         for kind, files in listing.items():
             had = self._notes.get(kind)
             if had is None or had[0] != files:
-                miss += sum(1 for f in files if (got := (had or (0, {}))[1].get(f[0])) is None
-                            or got[0] != f[1:])
+                miss += sum(
+                    1
+                    for f in files
+                    if (got := (had or (0, {}))[1].get(f[0])) is None or got[0] != f[1:]
+                )
         if miss > 50:
             with dashboard._snapshot_parses(self.vault):
                 return self._parse(listing)
@@ -396,8 +471,9 @@ class HomeCache:
             # _browse paths are browse/-relative, _kind_md ones vault-relative
             d = Vault.KIND_DIRS[kind] if kind == "browse" else ""
             ns, old, by = [], (had or (0, {}))[1], {}
-            for rel, mtime, size in sorted(files, key=lambda f: os.path.normcase(f[0]).split(
-                    os.sep)):  # iter_notes' order
+            for rel, mtime, size in sorted(
+                files, key=lambda f: os.path.normcase(f[0]).split(os.sep)
+            ):  # iter_notes' order
                 got = old.get(rel)
                 if got is None or got[0] != (mtime, size):
                     if not ID_RE.fullmatch(os.path.basename(rel)[:-3]):
@@ -425,20 +501,28 @@ def prefs(vault: Vault) -> dict:
     a = a if isinstance(a, dict) else {}
     picks = intent.load(vault)
     edition = flags.edition()
-    out = {"home_layout": dashboard.home_layout({"app": a}),
-           "first_run_hidden": a.get("first_run_hidden") is True,
-           # PLAN §13.1: the picks order Home's boards and show Study from day one; they stay in
-           # this answer (the page's own), never in prime, context or the X-ray
-           "pick_order": intent.group_order(picks),
-           # PLAN §10: Personal and Business get their own Home and no Study
-           "edition": edition}
+    out = {
+        "home_layout": dashboard.home_layout({"app": a}),
+        "first_run_hidden": a.get("first_run_hidden") is True,
+        # PLAN §13.1: the picks order Home's boards and show Study from day one; they stay in
+        # this answer (the page's own), never in prime, context or the X-ray
+        "pick_order": intent.group_order(picks),
+        # PLAN §10: Personal and Business get their own Home and no Study
+        "edition": edition,
+    }
     if edition == "student" and ("student" in picks or "learning" in picks):
         out["studies"] = True
     return out
 
 
-def blob(vault: Vault, cache: HomeCache | None = None, *, private: bool = False,
-         stem: bool = True, now: datetime | None = None) -> dict:
+def blob(
+    vault: Vault,
+    cache: HomeCache | None = None,
+    *,
+    private: bool = False,
+    stem: bool = True,
+    now: datetime | None = None,
+) -> dict:
     """The home the page reads: the cache's home plus `prefs`. `GET /api/home` and the exported
     snapshot both build it here. The snapshot passes the public side with `stem=False`, so it
     holds no private page and no website (and it has no `connected` or `relock`: no live side)."""
@@ -448,11 +532,11 @@ def blob(vault: Vault, cache: HomeCache | None = None, *, private: bool = False,
 
 # ---- feed, next up -------------------------------------------------------------------------
 
+
 def _split(items: list[dict], day: str, private: bool) -> dict:
     """Today and This week for one Private setting: grouped by subject (the group of the
     newest item first), newest first in a group, FEED_CAP each."""
-    seen = [i for i in items if may_see("app_home", i["_aud"], i["_access"],
-                                        private_flag=private)]
+    seen = [i for i in items if may_see("app_home", i["_aud"], i["_access"], private_flag=private)]
     out = {}
     for name, keep in (("today", lambda d: d == day), ("week", lambda d: d < day)):
         got = [i for i in seen if keep(i["day"])][:FEED_CAP]
@@ -489,16 +573,18 @@ class _Lookup:
         if lobe is None:
             return None
         d = self.catalog.entries.get(lobe.removeprefix("domain:"))
-        return {"id": lobe, "title": self.ltitle.get(lobe)
-                or (plain(d.title) if d is not None and lobe.startswith("domain:") else lobe)}
+        return {
+            "id": lobe,
+            "title": self.ltitle.get(lobe)
+            or (plain(d.title) if d is not None and lobe.startswith("domain:") else lobe),
+        }
 
     def audience(self, i: str | None) -> Audience:
         if not i:
             return Audience.CLOUD
         n = self.notes.get(i)
         if i in self.catalog.entries:
-            return audience_of_study([i], self.hidden, note_private=n is not None
-                                     and is_private(n))
+            return audience_of_study([i], self.hidden, note_private=n is not None and is_private(n))
         return audience_of_note(n, self.hidden) if n is not None else Audience.CLOUD
 
 
@@ -527,10 +613,21 @@ def _feed(vault: Vault, data: dict, parts: dict, day: str) -> list[dict]:
 
     def add(ts, d, kind, i, title, detail="", access="note", aud=None, timed=True, code=None):
         # a `code` item carries data, not words: the page words it (title or detail stays empty)
-        items.append({"ts": ts, "day": d, "timed": timed, "kind": kind, "subject": look.subject(i),
-                      "title": plain(title, 200), "detail": plain(detail, 300), "id": i,
-                      **({"code": code} if code else {}),
-                      "_aud": aud or look.audience(i), "_access": access})
+        items.append(
+            {
+                "ts": ts,
+                "day": d,
+                "timed": timed,
+                "kind": kind,
+                "subject": look.subject(i),
+                "title": plain(title, 200),
+                "detail": plain(detail, 300),
+                "id": i,
+                **({"code": code} if code else {}),
+                "_aud": aud or look.audience(i),
+                "_access": access,
+            }
+        )
 
     graded: dict[str, str] = {}  # object id -> its last grade's ts
     answered = set()
@@ -558,8 +655,16 @@ def _feed(vault: Vault, data: dict, parts: dict, day: str) -> list[dict]:
             add(e["ts"], d, "ask", o, look.title(o), str(e.get("question") or ""), "study")
         elif kind == "taught" and o and graded.get(o, "") < e["ts"]:
             summary = str(p.get("summary") or "")
-            add(e["ts"], d, "taught", o, look.title(o), summary, "study",
-                code=None if summary else {"id": "taught_untested"})
+            add(
+                e["ts"],
+                d,
+                "taught",
+                o,
+                look.title(o),
+                summary,
+                "study",
+                code=None if summary else {"id": "taught_untested"},
+            )
         elif kind in ("open", "close") and e.get("session"):
             sessions.setdefault(e["session"], {})[kind] = e
         elif kind == "change" and p.get("note") == "added" and isinstance(p.get("change"), dict):
@@ -568,14 +673,27 @@ def _feed(vault: Vault, data: dict, parts: dict, day: str) -> list[dict]:
             if i and i in look.notes and i not in added:
                 added.add(i)
                 src = topics.page_source(look.notes[i].body).lower()
-                add(e["ts"], d, "chat" if src in dashboard.CHATS else "added", i, look.title(i),
-                    str(c.get("kind") or ""), "chat" if src in dashboard.CHATS else "note")
+                add(
+                    e["ts"],
+                    d,
+                    "chat" if src in dashboard.CHATS else "added",
+                    i,
+                    look.title(i),
+                    str(c.get("kind") or ""),
+                    "chat" if src in dashboard.CHATS else "note",
+                )
         elif pk == "problem_status" and (i := str(p.get("problem") or o or "")):
             add(e["ts"], d, "problem", i, look.title(i), str(p.get("status") or ""), "study")
         elif pk == "assessment_result" and (i := str(p.get("assessment") or o or "")):
-            add(e["ts"], d, "result", i, look.title(i),
+            add(
+                e["ts"],
+                d,
+                "result",
+                i,
+                look.title(i),
                 " ".join(str(p[k]) for k in ("outcome", "score") if p.get(k) is not None),
-                "study")
+                "study",
+            )
         elif pk == "chat_saved" and p.get("auto"):  # the automatic chat import: each page as
             for i in p.get("pages") or []:  # an added one, on the day it came in, once
                 if isinstance(i, str) and i in look.notes and i not in added:
@@ -585,21 +703,46 @@ def _feed(vault: Vault, data: dict, parts: dict, day: str) -> list[dict]:
             pages = [x for x in p.get("pages") or [] if isinstance(x, str)]
             i = pages[0] if pages else None
             title = str(p.get("title") or "")
-            add(e["ts"], d, "chat", i, title, str(p.get("source") or ""),
-                "chat", Audience.LOCAL if any(look.audience(x) is not Audience.CLOUD
-                                              for x in pages) else Audience.CLOUD,
-                code=None if title else {"id": "chat_untitled"})
+            add(
+                e["ts"],
+                d,
+                "chat",
+                i,
+                title,
+                str(p.get("source") or ""),
+                "chat",
+                Audience.LOCAL
+                if any(look.audience(x) is not Audience.CLOUD for x in pages)
+                else Audience.CLOUD,
+                code=None if title else {"id": "chat_untitled"},
+            )
     for (d, o), q in quiz.items():
         n = q["correct"] + q["partial"] + q["wrong"]
-        add(q["ts"], d, "quiz", o, look.title(o), "", "study",
-            code={"id": "quiz", "right": q["correct"], "of": n, "partial": q["partial"]})
+        add(
+            q["ts"],
+            d,
+            "quiz",
+            o,
+            look.title(o),
+            "",
+            "study",
+            code={"id": "quiz", "right": q["correct"], "of": n, "partial": q["partial"]},
+        )
     for s in sessions.values():
         e = s.get("close") or s["open"]
         mode = e.get("mode") or (s.get("open") or {}).get("mode")
         kind = "study" if mode in STUDY_MODES else mode if mode in ("tidy", "harvest") else "chat"
-        add(e["ts"], str(e["day"]), "session", None, "",
-            str((s.get("close") or {}).get("summary") or ""), "study", Audience.CLOUD,
-            code={"id": "session", "mode": kind})
+        add(
+            e["ts"],
+            str(e["day"]),
+            "session",
+            None,
+            "",
+            str((s.get("close") or {}).get("summary") or ""),
+            "study",
+            Audience.CLOUD,
+            code={"id": "session", "mode": kind},
+        )
     try:
         rows = recall_log.rows(vault)
     except (OSError, UnicodeDecodeError) as e:  # usage stats: the feed goes on without them
@@ -616,9 +759,19 @@ def _feed(vault: Vault, data: dict, parts: dict, day: str) -> list[dict]:
         if d < start:
             continue
         ids = [x for x in row.get("ids") or [] if isinstance(x, str)]
-        add(row["ts"], d, "research", ids[0] if ids else None, q, "",
-            "note", Audience.LOCAL if any(look.audience(x) is not Audience.CLOUD for x in ids)
-            else Audience.CLOUD, code={"id": "research", "n": len(ids)})
+        add(
+            row["ts"],
+            d,
+            "research",
+            ids[0] if ids else None,
+            q,
+            "",
+            "note",
+            Audience.LOCAL
+            if any(look.audience(x) is not Audience.CLOUD for x in ids)
+            else Audience.CLOUD,
+            code={"id": "research", "n": len(ids)},
+        )
     for n in parts["notes"]["journal"]:
         if not start <= n.id <= day:
             continue
@@ -632,8 +785,16 @@ def _feed(vault: Vault, data: dict, parts: dict, day: str) -> list[dict]:
         d = topics.page_date(i, n.fields, n.body)
         if start <= d <= day:
             src = topics.page_source(n.body).lower()
-            add(_ts(d, None), d, "chat" if src in dashboard.CHATS else "added", i,
-                look.title(i), n.kind, "chat" if src in dashboard.CHATS else "note", timed=False)
+            add(
+                _ts(d, None),
+                d,
+                "chat" if src in dashboard.CHATS else "added",
+                i,
+                look.title(i),
+                n.kind,
+                "chat" if src in dashboard.CHATS else "note",
+                timed=False,
+            )
     items.sort(key=lambda i: i["ts"], reverse=True)
     count: dict[tuple, int] = {}
     out = []
@@ -659,10 +820,23 @@ def _next_up(data: dict, parts: dict, day: str) -> list[dict]:
             steps.append(i)
     planned = {i["id"] for i in steps}
     for c in sorted(states):
-        if c not in planned and c not in hidden and c in look.catalog.entries \
-                and look.audience(c) is Audience.CLOUD and planner.is_due(states[c], day):
-            steps.append({"kind": "review", "id": c, "title": look.title(c),
-                          "state": states[c].state, "why": "", "why_code": "due_review"})
+        if (
+            c not in planned
+            and c not in hidden
+            and c in look.catalog.entries
+            and look.audience(c) is Audience.CLOUD
+            and planner.is_due(states[c], day)
+        ):
+            steps.append(
+                {
+                    "kind": "review",
+                    "id": c,
+                    "title": look.title(c),
+                    "state": states[c].state,
+                    "why": "",
+                    "why_code": "due_review",
+                }
+            )
     last: dict = {}  # subject id -> its latest study event (taught, asked, graded, self-report)
     for e in parts["events"]:
         p = e.get("payload") if isinstance(e.get("payload"), dict) else {}
@@ -676,19 +850,26 @@ def _next_up(data: dict, parts: dict, day: str) -> list[dict]:
             last[s["id"]] = max(last.get(s["id"], ""), e.get("ts", ""))
     sharp: dict = {}  # subject id -> FSRS stabilities (days) of its shown concepts
     for c, st in states.items():
-        if st.stability is not None and c not in hidden and c in look.catalog.entries \
-                and look.audience(c) is Audience.CLOUD and (subj := look.subject(c)):
+        if (
+            st.stability is not None
+            and c not in hidden
+            and c in look.catalog.entries
+            and look.audience(c) is Audience.CLOUD
+            and (subj := look.subject(c))
+        ):
             sharp.setdefault(subj["id"], []).append(st.stability)
     groups: dict = {}
     for s in steps:
         subj = look.subject(s["id"])
         sid = (subj or {}).get("id")
-        g = groups.setdefault(sid, {"subject": subj, "items": [],
-                                    "keep": _keep(sharp.get(sid, [])) if subj else None})
+        g = groups.setdefault(
+            sid, {"subject": subj, "items": [], "keep": _keep(sharp.get(sid, [])) if subj else None}
+        )
         if len(g["items"]) < NEXT_ITEMS:
             g["items"].append(s)
-    order = sorted(groups.values(), key=lambda g: last.get((g["subject"] or {}).get("id"), ""),
-                   reverse=True)  # stable: subjects never touched keep the plan's order
+    order = sorted(
+        groups.values(), key=lambda g: last.get((g["subject"] or {}).get("id"), ""), reverse=True
+    )  # stable: subjects never touched keep the plan's order
     return order[:NEXT_SUBJECTS]
 
 
@@ -721,8 +902,13 @@ def cold_due(states: dict, catalog, hidden: set[str], day: str) -> list[str]:
     """Concepts the check may offer: cloud-visible, due today or tomorrow (planner.is_due),
     most overdue (earliest next_due) first."""
     tomorrow = (date.fromisoformat(day) + timedelta(days=1)).isoformat()
-    due = [c for c, st in states.items() if c in catalog.entries
-           and audience_of_study([c], hidden) is Audience.CLOUD and planner.is_due(st, tomorrow)]
+    due = [
+        c
+        for c, st in states.items()
+        if c in catalog.entries
+        and audience_of_study([c], hidden) is Audience.CLOUD
+        and planner.is_due(st, tomorrow)
+    ]
     return sorted(due, key=lambda c: (states[c].next_due or "", c))
 
 
@@ -735,8 +921,9 @@ def _summary(vault: Vault, cid: str) -> str | None:
         return None
     s = str(n.fields.get("summary") or "")
     if not s.strip():
-        s = next((ln for ln in n.body.splitlines()
-                  if ln.strip() and not ln.lstrip().startswith("#")), "")
+        s = next(
+            (ln for ln in n.body.splitlines() if ln.strip() and not ln.lstrip().startswith("#")), ""
+        )
         s = s.strip().lstrip("-*+> ").strip()
     return plain(s, 200) or None
 
@@ -745,26 +932,40 @@ def cold_check(vault: Vault, now: datetime) -> list[dict]:
     """The 90-second check's items: up to COLD_N `cold_due` concepts with their titles and
     one-line summaries. Never a private concept."""
     from keepfold.catalog import Catalog
+
     day = local_day(now)
     catalog = Catalog.load(vault)
     states, _ = planner.current_states(vault, day, catalog)
     ids = cold_due(states, catalog, planner.hidden(vault, catalog), day)[:COLD_N]
-    return [{"id": c, "title": plain(catalog.entries[c].title) or c,
-             "summary": _summary(vault, c)} for c in ids]
+    return [
+        {"id": c, "title": plain(catalog.entries[c].title) or c, "summary": _summary(vault, c)}
+        for c in ids
+    ]
 
 
 def _brain_diff(old: dict, new: dict) -> dict:
     """Node ids added, removed, and kept but moved or restyled (place, lobe, depth, embedded,
     weight) between two brain blobs."""
+
     def cols(b):
         n = b["nodes"]
         lobes = [x["id"] for x in b["lobes"]]
-        arr = {k: np.frombuffer(base64.b64decode(n[k]), t).reshape(-1, w)
-               for k, t, w in (("xyz", "<f4", 3), ("depth", "<f4", 1), ("embedded", "u1", 1),
-                               ("weight", "<f4", 1))}
+        arr = {
+            k: np.frombuffer(base64.b64decode(n[k]), t).reshape(-1, w)
+            for k, t, w in (
+                ("xyz", "<f4", 3),
+                ("depth", "<f4", 1),
+                ("embedded", "u1", 1),
+                ("weight", "<f4", 1),
+            )
+        }
         lobe = np.frombuffer(base64.b64decode(n["lobe"]), "<u2")  # 65535: a stem site, no lobe
-        return ({i: k for k, i in enumerate(n["ids"])}, arr,
-                [lobes[k] if k < len(lobes) else None for k in lobe.tolist()])
+        return (
+            {i: k for k, i in enumerate(n["ids"])},
+            arr,
+            [lobes[k] if k < len(lobes) else None for k in lobe.tolist()],
+        )
+
     (oi, oa, ol), (ni, na, nl) = cols(old), cols(new)
     both = [i for i in ni if i in oi]
     a = np.array([oi[i] for i in both], np.int64)
@@ -773,5 +974,8 @@ def _brain_diff(old: dict, new: dict) -> dict:
     for k in oa:
         if len(both):
             moved |= (oa[k][a] != na[k][b]).any(1)
-    return {"added": [i for i in ni if i not in oi], "removed": [i for i in oi if i not in ni],
-            "changed": [i for k, i in enumerate(both) if moved[k] or ol[a[k]] != nl[b[k]]]}
+    return {
+        "added": [i for i in ni if i not in oi],
+        "removed": [i for i in oi if i not in ni],
+        "changed": [i for k, i in enumerate(both) if moved[k] or ol[a[k]] != nl[b[k]]],
+    }

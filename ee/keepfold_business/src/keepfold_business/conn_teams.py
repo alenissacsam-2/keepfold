@@ -75,6 +75,7 @@ def _utcnow() -> datetime:
 
 # ---- config --------------------------------------------------------------------------------------
 
+
 def check(rest: dict) -> dict:
     """The helper's keys (tenant, client id, thumbprint, hosts) and `teams`: the string `all` or a
     list of 1 to 200 team ids (GUIDs)."""
@@ -84,8 +85,11 @@ def check(rest: dict) -> dict:
     t = rest.get("teams")
     if t == "all":
         out["teams"] = "all"
-    elif (isinstance(t, list) and 1 <= len(t) <= MAX_TEAMS
-          and all(isinstance(x, str) and GUID_RE.fullmatch(x) for x in t)):
+    elif (
+        isinstance(t, list)
+        and 1 <= len(t) <= MAX_TEAMS
+        and all(isinstance(x, str) and GUID_RE.fullmatch(x) for x in t)
+    ):
         out["teams"] = sorted({x.lower() for x in t})
     else:
         raise ValueError(f"teams is all, or a list of 1 to {MAX_TEAMS} team ids")
@@ -98,6 +102,7 @@ def make(cfg: dict) -> Teams:
 
 # ---- small parsers -------------------------------------------------------------------------------
 
+
 def _guid(v) -> str | None:
     return v.lower() if isinstance(v, str) and GUID_RE.fullmatch(v) else None
 
@@ -109,7 +114,7 @@ def _stamp(s) -> str:
 def _time(s) -> datetime | None:
     try:
         t = datetime.fromisoformat(s)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return None
     return t if t.tzinfo else t.replace(tzinfo=UTC)
 
@@ -188,11 +193,14 @@ def _cursor(raw) -> dict:
     except ValueError:
         d = {}
     d = d if isinstance(d, dict) else {}
-    return {"p": d["p"] if isinstance(d.get("p"), int) and d["p"] >= 0 else 0,
-            "s": {k: v for k, v in d["s"].items() if isinstance(k, str) and isinstance(v, str)}
-            if isinstance(d.get("s"), dict) else {},
-            "u": d["u"] if isinstance(d.get("u"), str) else "",
-            "w": d["w"] if isinstance(d.get("w"), str) else ""}
+    return {
+        "p": d["p"] if isinstance(d.get("p"), int) and d["p"] >= 0 else 0,
+        "s": {k: v for k, v in d["s"].items() if isinstance(k, str) and isinstance(v, str)}
+        if isinstance(d.get("s"), dict)
+        else {},
+        "u": d["u"] if isinstance(d.get("u"), str) else "",
+        "w": d["w"] if isinstance(d.get("w"), str) else "",
+    }
 
 
 def _dump(st: dict) -> str:
@@ -200,6 +208,7 @@ def _dump(st: dict) -> str:
 
 
 # ---- the connector -------------------------------------------------------------------------------
+
 
 class Teams:
     kind = "teams"
@@ -247,8 +256,11 @@ class Teams:
         if self._lay is None:
             lay: dict[tuple[str, str], str] = {}
             for t in self._team_ids(http):
-                rows = self._pages(http, f"{self.g.base}/teams/{t}/channels"
-                                          "?$select=id,membershipType", gone_ok=True)
+                rows = self._pages(
+                    http,
+                    f"{self.g.base}/teams/{t}/channels?$select=id,membershipType",
+                    gone_ok=True,
+                )
                 for r in rows:
                     cid, kind = r.get("id"), r.get("membershipType")
                     if isinstance(cid, str) and CHAN_RE.fullmatch(cid) and kind in TYPES:
@@ -273,13 +285,19 @@ class Teams:
         snap, out = self.g.directory(http), set()
         for r in rows:
             oid, tid, roles = _guid(r.get("userId")), r.get("tenantId"), r.get("roles")
-            if (oid is None or r.get("@odata.type", "#microsoft.graph.aadUserConversationMember")
-                    != "#microsoft.graph.aadUserConversationMember"):
+            if (
+                oid is None
+                or r.get("@odata.type", "#microsoft.graph.aadUserConversationMember")
+                != "#microsoft.graph.aadUserConversationMember"
+            ):
                 continue
             if isinstance(roles, list) and "guest" in roles:
                 continue
-            if isinstance(tid, str) and GUID_RE.fullmatch(self.g.tenant) \
-                    and tid.lower() != self.g.tenant.lower():
+            if (
+                isinstance(tid, str)
+                and GUID_RE.fullmatch(self.g.tenant)
+                and tid.lower() != self.g.tenant.lower()
+            ):
                 continue  # a member of another tenant (a shared channel's guest team)
             if (u := snap.users.get(oid)) and u.member and u.enabled:
                 out.add(oid)
@@ -317,8 +335,10 @@ class Teams:
         team stream."""
         lay = self._layout(http)
         teams = sorted({t for t, _ in lay})
-        return sorted([(t, t, "") for t in teams]
-                      + [(f"{t}:{c}", t, c) for (t, c), k in lay.items() if k == "shared"])
+        return sorted(
+            [(t, t, "") for t in teams]
+            + [(f"{t}:{c}", t, c) for (t, c), k in lay.items() if k == "shared"]
+        )
 
     def changes(self, http, cursor: str | None, limit: int):
         """One page of one stream per call. The cursor is JSON: `p` the stream now read, `s` per
@@ -380,8 +400,11 @@ class Teams:
                 continue
             reply = m.get("replyToId")
             root = reply if isinstance(reply, str) else m.get("id")
-            if not isinstance(root, str) or not ROOT_RE.fullmatch(root) or (
-                    key := thread_key(team, c, root)) is None:
+            if (
+                not isinstance(root, str)
+                or not ROOT_RE.fullmatch(root)
+                or (key := thread_key(team, c, root)) is None
+            ):
                 continue
             gone_root = reply is None and bool(m.get("deletedDateTime"))
             latest = _time(m.get("lastModifiedDateTime"))
@@ -393,8 +416,9 @@ class Teams:
             if gone_root:
                 out[key] = conn.Change(key, scope_of(team, c), deleted=True)
             elif not (key in out and out[key].deleted):
-                out[key] = conn.Change(key, scope_of(team, c),
-                                       updated=_stamp(m.get("lastModifiedDateTime")))
+                out[key] = conn.Change(
+                    key, scope_of(team, c), updated=_stamp(m.get("lastModifiedDateTime"))
+                )
         return [out[k] for k in sorted(out)]
 
     # -- one item
@@ -408,8 +432,9 @@ class Teams:
         msg = _json(self.g.get(http, base)[2])  # a 404 is the framework's "gone"
         if not isinstance(msg, dict) or not _live(msg) or msg.get("replyToId"):
             return None  # a deleted root, a system event or a reply is no item
-        replies = [r for r in self._pages(http, f"{base}/replies?$top={PER}", gone_ok=True)
-                   if _live(r)]
+        replies = [
+            r for r in self._pages(http, f"{base}/replies?$top={PER}", gone_ok=True) if _live(r)
+        ]
         replies.sort(key=lambda r: str(r.get("createdDateTime")))
         lines = []
         for x in (msg, *replies):
@@ -420,8 +445,17 @@ class Teams:
         first = _plain(msg.get("body")).splitlines()
         title = (subject or (first[0] if first else "") or "(no text)")[:120]
         stamps = [s for x in [msg, *replies] if (s := _stamp(x.get("lastModifiedDateTime")))]
-        return conn.ItemText(key, scope_of(team, chan), "thread", title, body, msg.get("webUrl"),
-                             self._who(msg), self._origin(http, msg), max(stamps, default=""))
+        return conn.ItemText(
+            key,
+            scope_of(team, chan),
+            "thread",
+            title,
+            body,
+            msg.get("webUrl"),
+            self._who(msg),
+            self._origin(http, msg),
+            max(stamps, default=""),
+        )
 
     @staticmethod
     def _who(msg: dict) -> str:
@@ -452,19 +486,29 @@ class Teams:
         team, chan = m[1], m[2]
         self._channel(http, team, chan)
         cutoff, out = _utcnow() - self.age, []
-        rows = self._pages(http, f"{self.g.base}/teams/{team}/channels/{chan}/messages"
-                                  f"?$top={PER}&$expand=replies")
+        rows = self._pages(
+            http, f"{self.g.base}/teams/{team}/channels/{chan}/messages?$top={PER}&$expand=replies"
+        )
         for r in rows:
             root = r.get("id")
-            if (not isinstance(root, str) or not ROOT_RE.fullmatch(root) or r.get("replyToId")
-                    or not _live(r) or (key := thread_key(team, chan, root)) is None):
+            if (
+                not isinstance(root, str)
+                or not ROOT_RE.fullmatch(root)
+                or r.get("replyToId")
+                or not _live(r)
+                or (key := thread_key(team, chan, root)) is None
+            ):
                 continue
-            stamps = [_time(x.get("lastModifiedDateTime")) for x in [r, *(r.get("replies") or [])]
-                      if isinstance(x, dict)]
+            stamps = [
+                _time(x.get("lastModifiedDateTime"))
+                for x in [r, *(r.get("replies") or [])]
+                if isinstance(x, dict)
+            ]
             if any(t and t >= cutoff for t in stamps):
                 out.append(key)
         return sorted(out)
 
 
-conn.register("teams", check, make, defaults={"reconcile_every_minutes": 60,
-                                                "max_age_days": MAX_AGE_DEFAULT})
+conn.register(
+    "teams", check, make, defaults={"reconcile_every_minutes": 60, "max_age_days": MAX_AGE_DEFAULT}
+)

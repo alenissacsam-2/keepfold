@@ -53,9 +53,16 @@ def test_the_script_reads_two_result_files(tmp_path, capsys):
 
     def result(got):
         rows = [{"id": q["id"], "got": got, "ms": 1.0}]
-        return [{"model": "bm25", "runs": [{"rerank": "none", "mode": "weighted", "rows": rows,
-                                           "heldout": {"rows": []}}],
-                 "paths": [{"path": "recall", "rows": rows}]}]
+        return [
+            {
+                "model": "bm25",
+                "runs": [
+                    {"rerank": "none", "mode": "weighted", "rows": rows, "heldout": {"rows": []}}
+                ],
+                "paths": [{"path": "recall", "rows": rows}],
+            }
+        ]
+
     for name, got in (("old", []), ("new", best)):
         (tmp_path / f"{name}.json").write_text(json.dumps(result(got)), "utf-8")
     assert _cmp().main([str(tmp_path / "old.json"), str(tmp_path / "new.json"), "--n", "50"]) == 0

@@ -46,12 +46,32 @@ STAMPED = ("claim", "chat")
 # Fields and records of F that do not come back, each named as the Keepfold row of
 # docs/benchmarks/migration.md names it.
 DROPPED = (
-    "scope", "category", "note", "extra", "source_version", "supersedes", "valid_to", "expires",
-    "status", "inference", "assistant turns", "chat title", "claim and chat tags", "link rel",
-    "origin human", "origin of pages and chats", "source_time of a claim",
+    "scope",
+    "category",
+    "note",
+    "extra",
+    "source_version",
+    "supersedes",
+    "valid_to",
+    "expires",
+    "status",
+    "inference",
+    "assistant turns",
+    "chat title",
+    "claim and chat tags",
+    "link rel",
+    "origin human",
+    "origin of pages and chats",
+    "source_time of a claim",
     "kind_hint other than preference, goal and profile",
-    "turn time seconds", "past claims", "held claims", "private pages", "deleted claims",
-    "person records", "link records")
+    "turn time seconds",
+    "past claims",
+    "held claims",
+    "private pages",
+    "deleted claims",
+    "person records",
+    "link records",
+)
 ABSENT = {"rt-c5", "rt-c6", "rt-c7", "rt-c8", "rt-p3", "rt-n1", "rt-l1"}  # records E1 lacks
 
 
@@ -64,8 +84,9 @@ def empty_vault(tmp_path: Path, name: str) -> Vault:
 
 
 def land(v: Vault, records) -> memwrite.Result:
-    return memwrite.run(v, "mem0", yes=True, records=iter(list(records)),
-                        settings=privacy.Settings())
+    return memwrite.run(
+        v, "mem0", yes=True, records=iter(list(records)), settings=privacy.Settings()
+    )
 
 
 def export(v: Vault, dest: Path, **kw) -> Path:
@@ -96,6 +117,7 @@ def flow(tmp_path):
 
 # ---- 1. the fixed point -----------------------------------------------------------------------
 
+
 def test_the_second_export_is_the_first_byte_for_byte(flow):
     _, e1, e2, _ = flow
     a, b = e1.read_bytes(), e2.read_bytes()
@@ -115,17 +137,23 @@ def test_a_page_and_a_playbook_keep_their_source_id(flow):
 def test_the_manifest_is_one_memrec_reads(flow):
     _, e1, _, _ = flow
     m = memrec.read_manifest(e1.parent)
-    assert m.source_tool == "keepfold" and m.exported_at and m.counts == {
-        "chat": 1, "claim": 4, "page": 2, "playbook": 1}
+    assert (
+        m.source_tool == "keepfold"
+        and m.exported_at
+        and m.counts == {"chat": 1, "claim": 4, "page": 2, "playbook": 1}
+    )
 
 
 # ---- 2. what comes back -----------------------------------------------------------------------
 
+
 def test_each_kept_field_comes_back_and_each_dropped_one_is_gone(flow):
     f_records, e1, _, _ = flow
     got = list(memrec.read(e1))
-    assert len(got) == 8 and not any(r.text in ("Asha lived in Pune", "Asha may be a night owl",
-                                                "Private health details.") for r in got)
+    assert len(got) == 8 and not any(
+        r.text in ("Asha lived in Pune", "Asha may be a night owl", "Private health details.")
+        for r in got
+    )
     by_text = {r.text: r for r in got if r.kind != "chat"}
     by_title = {r.title: r for r in got if r.kind in ("page", "playbook")}
     src = {r.source_id: r for r in f_records}
@@ -134,8 +162,9 @@ def test_each_kept_field_comes_back_and_each_dropped_one_is_gone(flow):
     for sid in ("rt-c1", "rt-c2", "rt-c3", "rt-c4"):
         f, e = src[sid], by_text[src[sid].text]
         assert e.kind == "claim" and e.origin == "ai"  # an import is never confirmed
-        assert e.kind_hint == (f.kind_hint if f.kind_hint in ("preference", "goal", "profile")
-                               else "profile")
+        assert e.kind_hint == (
+            f.kind_hint if f.kind_hint in ("preference", "goal", "profile") else "profile"
+        )
         day = f.valid_from if f.time_source == "world" else f.source_time
         assert e.valid_from == day and e.time_source == ("world" if day else "none")
         assert e.tags == () and e.title == ""
@@ -163,14 +192,25 @@ def test_each_kept_field_comes_back_and_each_dropped_one_is_gone(flow):
     assert chat.title == "Help me plan my study week" != fc.title and chat.tags == ()
 
     # every field in DROPPED's first group is empty in every exported record, and F had it set
-    for name, empty in (("scope", {}), ("category", ""), ("note", ""), ("extra", {}),
-                        ("source_version", ""), ("supersedes", ""), ("valid_to", None),
-                        ("expires", None), ("status", "live"), ("inference", False)):
+    for name, empty in (
+        ("scope", {}),
+        ("category", ""),
+        ("note", ""),
+        ("extra", {}),
+        ("source_version", ""),
+        ("supersedes", ""),
+        ("valid_to", None),
+        ("expires", None),
+        ("status", "live"),
+        ("inference", False),
+    ):
         assert any(getattr(r, name) != empty for r in f_records), name
         assert all(getattr(r, name) == empty for r in got), name
     # F's human claim came back as ai; the export cannot tell who wrote a page or a chat
     assert Counter((r.kind == "claim", r.origin) for r in got) == {
-        (True, "ai"): 4, (False, "unknown"): 4}
+        (True, "ai"): 4,
+        (False, "unknown"): 4,
+    }
 
 
 def test_the_doc_names_every_dropped_field_and_the_fixture_counts(flow):
@@ -182,19 +222,29 @@ def test_the_doc_names_every_dropped_field_and_the_fixture_counts(flow):
 
 # ---- 3. privacy -------------------------------------------------------------------------------
 
+
 def test_private_hidden_and_forgotten_text_never_reaches_the_export(root, tmp_path):
     _setup(root)  # a private page, a hidden concept, a private chat, browse/private, a person
     v = Vault(root)
-    (root / "notes" / "forgot.md").write_text(f"---\ntitle: Forgot\n---\nKeep this. {FORGOT}\n",
-                                              "utf-8")
+    (root / "notes" / "forgot.md").write_text(
+        f"---\ntitle: Forgot\n---\nKeep this. {FORGOT}\n", "utf-8"
+    )
     with (root / "me" / "preferences.md").open("a", encoding="utf-8") as fh:
         fh.write(f"- Likes {FORGOT} a lot ^c-eeeee\n")
     land(v, memrec.read(F))  # its private page and its held claims are the writer's own
     tombstone.add(v, tombstone.phrases([FORGOT], [FORGOT]))
     dest = tmp_path / "out"
     raw = export(v, dest).read_bytes()
-    for gone in (CANARY, FORGOT, "hidden-topic", "Hidden topic", "Private health details.",
-                 "Health notes", "Asha may be a night owl", "Asha sees a doctor"):
+    for gone in (
+        CANARY,
+        FORGOT,
+        "hidden-topic",
+        "Hidden topic",
+        "Private health details.",
+        "Health notes",
+        "Asha may be a night owl",
+        "Asha sees a doctor",
+    ):
         assert gone.encode() not in raw, gone
     assert b"Study plan" in raw and b"Keep this." in raw and b"Open note" in raw
     assert CANARY.encode() not in (dest / "manifest.json").read_bytes()
@@ -223,11 +273,13 @@ def test_include_private_keeps_the_existing_guard(root, tmp_path, monkeypatch):
 
 # ---- 4. the command ---------------------------------------------------------------------------
 
+
 def test_the_cli_writes_memrec_jsonl(root, tmp_path):
     land(Vault(root), memrec.read(F))
     dest = tmp_path / "cli"
-    r = CliRunner().invoke(app, ["export", "notes", str(dest), "--format", "memrec",
-                                 "--vault", str(root)])
+    r = CliRunner().invoke(
+        app, ["export", "notes", str(dest), "--format", "memrec", "--vault", str(root)]
+    )
     assert r.exit_code == 0, r.output
     assert "(memrec)" in r.output and "records" in r.output
     rep = memrec.Report()
@@ -239,17 +291,39 @@ def test_the_cli_writes_memrec_jsonl(root, tmp_path):
 
 # ---- 5. the doc's numbers are the fixtures' ---------------------------------------------------
 
-FIELDS = ("text", "title", "turns", "kind_hint", "category", "tags", "valid_from", "valid_to",
-          "source_time", "expires", "status", "supersedes", "links", "origin", "inference",
-          "tier_hint", "scope", "note", "source_version")
+FIELDS = (
+    "text",
+    "title",
+    "turns",
+    "kind_hint",
+    "category",
+    "tags",
+    "valid_from",
+    "valid_to",
+    "source_time",
+    "expires",
+    "status",
+    "supersedes",
+    "links",
+    "origin",
+    "inference",
+    "tier_hint",
+    "scope",
+    "note",
+    "source_version",
+)
 NEUTRAL = {"kind_hint": "other", "status": "live", "origin": "unknown", "tier_hint": "normal"}
 
 
 def fill_line(adapter: str) -> str:
     """The golden records of `adapter` (every fixture but the poisoned ones), counted: how many
     records, by kind, how many have each field set, and the names of the `extra` keys."""
-    recs = [r for p in sorted((FIX / adapter).glob("*.records.jsonl"))
-            if "poisoned" not in p.name for r in memrec.read(p)]
+    recs = [
+        r
+        for p in sorted((FIX / adapter).glob("*.records.jsonl"))
+        if "poisoned" not in p.name
+        for r in memrec.read(p)
+    ]
     assert recs, adapter
     n = Counter()
     for r in recs:
@@ -258,14 +332,19 @@ def fill_line(adapter: str) -> str:
             n[f] += bool(v) and v != NEUTRAL.get(f)
     kinds = Counter(r.kind for r in recs)
     extra = sorted({k for r in recs for k in r.extra})
-    return (f"{len(recs)} records ({', '.join(f'{k} {kinds[k]}' for k in sorted(kinds))}); "
-            + ", ".join(f"{f} {n[f]}" for f in FIELDS if n[f])
-            + (f"; extra keys: {', '.join(extra)}" if extra else "; no extra keys"))
+    return (
+        f"{len(recs)} records ({', '.join(f'{k} {kinds[k]}' for k in sorted(kinds))}); "
+        + ", ".join(f"{f} {n[f]}" for f in FIELDS if n[f])
+        + (f"; extra keys: {', '.join(extra)}" if extra else "; no extra keys")
+    )
 
 
 def test_the_doc_has_a_row_per_adapter_with_the_fixtures_counts():
-    rows = {x.split("|")[1].strip(): x for x in DOC.read_text("utf-8").splitlines()
-            if x.startswith("| ")}
+    rows = {
+        x.split("|")[1].strip(): x
+        for x in DOC.read_text("utf-8").splitlines()
+        if x.startswith("| ")
+    }
     assert set(memrec.ADAPTERS) | {"Keepfold (round trip)"} <= set(rows)
     for a in memrec.ADAPTERS:
         assert fill_line(a) in rows[a], f"{a}: the doc differs from the fixtures: {fill_line(a)}"

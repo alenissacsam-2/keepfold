@@ -34,8 +34,16 @@ def _rank(how: str) -> int:
     return CONN_HOW.index(how)
 
 
-def _note(root, actor: str, via: str, cid: str, change: str, how: str, user: str | None = None,
-          ext: str | None = None) -> None:
+def _note(
+    root,
+    actor: str,
+    via: str,
+    cid: str,
+    change: str,
+    how: str,
+    user: str | None = None,
+    ext: str | None = None,
+) -> None:
     """One `connector.map` record. `ext` only when it is an upstream id (never a pending login)."""
     meta = {"connector": cid, "change": change, "how": how}
     if user:
@@ -46,6 +54,7 @@ def _note(root, actor: str, via: str, cid: str, change: str, how: str, user: str
 
 
 # ---- the caller's principals (D5) ----------------------------------------------------------------
+
 
 def caller_principals(st: Store, cid: str, user_id: str) -> frozenset[str]:
     """Principals the user holds for connector `cid`: `*`, `c:<cid>:u:<ext>` for each mapping,
@@ -70,6 +79,7 @@ def caller_principals(st: Store, cid: str, user_id: str) -> frozenset[str]:
 
 # ---- the identities pass (D8 sources idp and email, and resolving admin logins) ------------------
 
+
 def team_domains(cfg) -> frozenset[str]:
     """L4: the email domains the team's identity providers list (`domains` of every OIDC and SAML
     entry in team.yaml). None listed: empty, so an unverified upstream email grants nobody."""
@@ -81,9 +91,16 @@ def team_domains(cfg) -> frozenset[str]:
     return frozenset(out)
 
 
-def apply_identities(root, st: Store, cid: str, entries, *, actor: str = "system",
-                     via: str = "job",
-                     email_domains: frozenset[str] | None = None) -> dict[str, int]:
+def apply_identities(
+    root,
+    st: Store,
+    cid: str,
+    entries,
+    *,
+    actor: str = "system",
+    via: str = "job",
+    email_domains: frozenset[str] | None = None,
+) -> dict[str, int]:
     """Apply a connector's `identities()` answer: `(ext, how, value)` with `how` in `idp` or
     `email` (value: an email matched to exactly one active user) or `login` (value: the login
     that `ext` now has, which settles a pending admin mapping). Returns counts. Nothing is written
@@ -96,15 +113,23 @@ def apply_identities(root, st: Store, cid: str, entries, *, actor: str = "system
     logins: dict[str, set[str]] = {}
     cand: dict[str, dict[str, set[str]]] = {}  # ext -> how -> user ids
     for ext, how, value in entries:
-        if not (isinstance(ext, str) and isinstance(how, str) and isinstance(value, str)
-                and conn.EXT_RE.fullmatch(ext) and len(value) <= VALUE_MAX):
+        if not (
+            isinstance(ext, str)
+            and isinstance(how, str)
+            and isinstance(value, str)
+            and conn.EXT_RE.fullmatch(ext)
+            and len(value) <= VALUE_MAX
+        ):
             continue
         value = value.strip().lower()
         if how == "login":
             logins.setdefault(value, set()).add(ext)
         elif how in ("idp", "email") and "@" in value:
-            if how == "email" and email_domains is not None \
-                    and value.rpartition("@")[2] not in email_domains:
+            if (
+                how == "email"
+                and email_domains is not None
+                and value.rpartition("@")[2] not in email_domains
+            ):
                 continue  # not a team domain: this email is only the upstream's word
             u = st.users_by_email(value)
             ids = cand.setdefault(ext, {}).setdefault(how, set())
@@ -112,7 +137,7 @@ def apply_identities(root, st: Store, cid: str, entries, *, actor: str = "system
                 ids.add(u["id"])
     rows = {r["ext"]: r for r in st.conn_ids_list(cid=cid)}
     for r in [r for r in rows.values() if r["ext"].startswith(PENDING)]:  # admin logins first
-        exts = logins.get(r["ext"][len(PENDING):], set())
+        exts = logins.get(r["ext"][len(PENDING) :], set())
         if len(exts) != 1:  # not found yet, or two ids claim the login: stay pending
             continue
         (ext,) = exts
@@ -139,8 +164,9 @@ def apply_identities(root, st: Store, cid: str, entries, *, actor: str = "system
             continue
         (uid,) = ids
         held = rows.get(ext)
-        if held and (_rank(held["how"]) < _rank(how)
-                     or (held["how"] == how and held["user_id"] == uid)):
+        if held and (
+            _rank(held["how"]) < _rank(how) or (held["how"] == how and held["user_id"] == uid)
+        ):
             continue  # a stronger source, or already so: no write, no gen bump
         if st.conn_ids_set(cid, ext, uid, how, actor):
             _note(root, actor, via, cid, "changed" if held else "added", how, uid, ext)
@@ -149,6 +175,7 @@ def apply_identities(root, st: Store, cid: str, entries, *, actor: str = "system
 
 
 # ---- admin operations (shared by the web routes and the CLI) -------------------------------------
+
 
 def _key(ext, login) -> str:
     """The `conn_ids.ext` an admin means: an upstream id, or a pending `login:<name>`."""
@@ -194,40 +221,74 @@ def admin_unmap(root, st: Store, actor: str, via: str, cid, *, ext=None, login=N
 
 # ---- admin routes --------------------------------------------------------------------------------
 
+
 def _list(request, p, view, body):
     c = conn._live(conn.store(request), arg(request, "id", 40))
-    return {"mappings": [{"ext": r["ext"], "user_id": r["user_id"], "how": r["how"],
-                          "set_by": r["set_by"], "set_at": r["set_at"],
-                          "pending": r["ext"].startswith(PENDING)}
-                         for r in conn.store(request).conn_ids_list(cid=c["id"])]}
+    return {
+        "mappings": [
+            {
+                "ext": r["ext"],
+                "user_id": r["user_id"],
+                "how": r["how"],
+                "set_by": r["set_by"],
+                "set_at": r["set_at"],
+                "pending": r["ext"].startswith(PENDING),
+            }
+            for r in conn.store(request).conn_ids_list(cid=c["id"])
+        ]
+    }
 
 
 def _map(request, p, view, body):
     """`{"id", "user", "ext" | "login"}`: `user` is a user id or an email."""
-    admin_map(request.app.state.root, conn.store(request), p.user_id, "web", body.get("id"),
-              body.get("user"), ext=body.get("ext"), login=body.get("login"))
+    admin_map(
+        request.app.state.root,
+        conn.store(request),
+        p.user_id,
+        "web",
+        body.get("id"),
+        body.get("user"),
+        ext=body.get("ext"),
+        login=body.get("login"),
+    )
     return {"ok": True}
 
 
 def _unmap(request, p, view, body):
-    if not admin_unmap(request.app.state.root, conn.store(request), p.user_id, "web",
-                       body.get("id"), ext=body.get("ext"), login=body.get("login")):
+    if not admin_unmap(
+        request.app.state.root,
+        conn.store(request),
+        p.user_id,
+        "web",
+        body.get("id"),
+        ext=body.get("ext"),
+        login=body.get("login"),
+    ):
         raise Refuse(404, "unknown_id")
     return {"ok": True}
 
 
 def routes() -> list:
-    table = [("connectors/map", ["GET"], _list), ("connectors/map", ["POST"], _map),
-             ("connectors/map/remove", ["POST"], _unmap)]
-    return [Route(f"/api/team/admin/{path}", endpoint(work, "admin"), methods=m)
-            for path, m, work in table]
+    table = [
+        ("connectors/map", ["GET"], _list),
+        ("connectors/map", ["POST"], _map),
+        ("connectors/map/remove", ["POST"], _unmap),
+    ]
+    return [
+        Route(f"/api/team/admin/{path}", endpoint(work, "admin"), methods=m)
+        for path, m, work in table
+    ]
 
 
 # ---- command line (`keepfold business connector map ...`, dispatched from conn.cli_connector) ----
 
+
 def cli_map(args: list[str]) -> int:
-    ap = argparse.ArgumentParser(parents=[ROOT], prog="keepfold business connector map",
-                                 description="Map an upstream account to a Keepfold user.")
+    ap = argparse.ArgumentParser(
+        parents=[ROOT],
+        prog="keepfold business connector map",
+        description="Map an upstream account to a Keepfold user.",
+    )
     ap.add_argument("id", help="The connector id.")
     ap.add_argument("--list", action="store_true", help="List this connector's mappings.")
     ap.add_argument("--ext", help="The upstream account id (not a login).")
@@ -241,8 +302,10 @@ def cli_map(args: list[str]) -> int:
         if a.list:
             conn._live(st, a.id)
             for r in st.conn_ids_list(cid=a.id):
-                print(f"{r['ext']}  {r['user_id']}  {r['how']}"
-                      f"{'  pending' if r['ext'].startswith(PENDING) else ''}")
+                print(
+                    f"{r['ext']}  {r['user_id']}  {r['how']}"
+                    f"{'  pending' if r['ext'].startswith(PENDING) else ''}"
+                )
             return 0
         if a.remove:
             if not admin_unmap(st.root, st, "cli", "cli", a.id, ext=a.ext, login=a.login):

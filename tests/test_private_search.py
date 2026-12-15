@@ -18,11 +18,19 @@ PUB = "browse/browse-2026-11-09.md"
 
 
 def pages(root):
-    note(root, PRIV, "private: true\n",
-         "# Browsing 2026-11-09 (private)\n\n## Pages\n- Zebracorn pasta recipe kitchen\n")
+    note(
+        root,
+        PRIV,
+        "private: true\n",
+        "# Browsing 2026-11-09 (private)\n\n## Pages\n- Zebracorn pasta recipe kitchen\n",
+    )
     note(root, PUB, "", "# Browsing 2026-11-09\n\n## Hubs\n- 20 min, 3 pages\n")
-    note(root, "browse/private/browse-private-2026-11-10.md", "private: true\n",
-         "# Browsing 2026-11-10 (private)\n\n## Pages\n- Motor vehicle review\n")
+    note(
+        root,
+        "browse/private/browse-private-2026-11-10.md",
+        "private: true\n",
+        "# Browsing 2026-11-10 (private)\n\n## Pages\n- Motor vehicle review\n",
+    )
 
 
 @pytest.fixture
@@ -66,13 +74,18 @@ def test_vector_search_reaches_private_pages(root, fake):
     assert hits[0]["path"] == PRIV and hits[0]["title"] == "Browsing 2026-11-09 (private)"
     assert "Zebracorn" in hits[0]["snippet"] and 0 < hits[0]["score"] <= 1
     assert [h["path"] for h in vectors.search(Vault(root), "automobile", 1)] == [
-        "browse/private/browse-private-2026-11-10.md"]
+        "browse/private/browse-private-2026-11-10.md"
+    ]
     assert vectors.search(Vault(root), "   ") == []
 
 
 def test_vector_chunks_long_pages(root, fake):
-    p = note(root, PRIV, "private: true\n", "# Day\n" + "- filler line here\n" * 200
-             + "- pasta at the end\n")
+    p = note(
+        root,
+        PRIV,
+        "private: true\n",
+        "# Day\n" + "- filler line here\n" * 200 + "- pasta at the end\n",
+    )
     # \n on every OS: Windows' \r\n happened to start the last chunk on the match
     p.write_bytes(p.read_bytes().replace(b"\r\n", b"\n"))
     vectors.update(Vault(root))
@@ -152,8 +165,10 @@ def test_cli_private_refused_unless_turned_on(root, home, monkeypatch):
     assert seen[-1] == {"private": False}
 
 
-@pytest.mark.parametrize("name, refused", [("claude-ai", True), ("antigravity-client", True),
-                                            ("Cline", True), ("LM Studio", False)])
+@pytest.mark.parametrize(
+    "name, refused",
+    [("claude-ai", True), ("antigravity-client", True), ("Cline", True), ("LM Studio", False)],
+)
 def test_private_search_refuses_cloud_clients(root, home, fake, name, refused):
     from mcp import Client
     from mcp.types import Implementation

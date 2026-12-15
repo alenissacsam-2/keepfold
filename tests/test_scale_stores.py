@@ -75,14 +75,25 @@ def _legacy_npz(root, cache: dict) -> bytes:
     """The .npz cache as Keepfold wrote it before the store (the writer is gone: G-5-5)."""
     ids = list(cache)
     rows = [cache[i] for i in ids]
-    np.savez(root / semantic.NPZ, ids=np.array(ids, dtype=str),
-             full=np.array([e[1] for e in rows], dtype=bool),
-             page=np.repeat(np.arange(len(ids), dtype=np.int32), [len(e[2]) for e in rows]),
-             start=np.concatenate([e[2] for e in rows]),
-             vecs=np.concatenate([e[3] for e in rows]).astype(np.float16),
-             meta=np.array(json.dumps({"model": semantic.MODEL, "text": semantic.TEXT_VERSION,
-                                       "chunk": semantic.CHUNKING, "dim": 4,
-                                       "pages": {i: cache[i][0] for i in ids}})))
+    np.savez(
+        root / semantic.NPZ,
+        ids=np.array(ids, dtype=str),
+        full=np.array([e[1] for e in rows], dtype=bool),
+        page=np.repeat(np.arange(len(ids), dtype=np.int32), [len(e[2]) for e in rows]),
+        start=np.concatenate([e[2] for e in rows]),
+        vecs=np.concatenate([e[3] for e in rows]).astype(np.float16),
+        meta=np.array(
+            json.dumps(
+                {
+                    "model": semantic.MODEL,
+                    "text": semantic.TEXT_VERSION,
+                    "chunk": semantic.CHUNKING,
+                    "dim": 4,
+                    "pages": {i: cache[i][0] for i in ids},
+                }
+            )
+        ),
+    )
     return (root / semantic.NPZ).read_bytes()
 
 
@@ -137,12 +148,14 @@ def test_private_browse_vectors_never_reach_the_public_store(root, monkeypatch):
     semantic.vectors(index(root), fake, 4)
     with closing(vecstore.connect(root / semantic.CACHE, create=False)) as con:
         public = vecstore.manifests(con)
-    assert public and not any("browse/private" in m or i.startswith("browse-private")
-                              for i, m in public.items())
+    assert public and not any(
+        "browse/private" in m or i.startswith("browse-private") for i, m in public.items()
+    )
     private = set(vectors._read(Vault(root)))
     assert "browse/private/browse-private-2026-11-09.md" in private
     assert not private & {json.loads(m)[0] for m in public.values()} - {
-        "browse/browse-2026-11-09.md"}
+        "browse/browse-2026-11-09.md"
+    }
     assert vectors.CACHE != semantic.CACHE
 
 
@@ -180,6 +193,7 @@ def test_the_app_start_migrates_the_old_browse_files(root, monkeypatch):
     format migrations' step 0003, the installed app's first job (a source checkout skips it)."""
     from keepfold import migrate, vault_format
     from keepfold.app import server
+
     monkeypatch.setattr(migrate, "_dev", False)
     monkeypatch.setattr(vault_format, "AUTO_STAMP", True)
     (root / ".keepfold").mkdir(exist_ok=True)
@@ -193,7 +207,8 @@ def test_the_app_start_migrates_the_old_browse_files(root, monkeypatch):
             time.sleep(0.05)
         assert not app.jobs.running(), (
             f"the upgrade job is still running after {time.monotonic() - t0:.0f} s (slow runner, "
-            f"not a failed step): {app.jobs.view()}")
+            f"not a failed step): {app.jobs.view()}"
+        )
         assert app.jobs.cur is not None and app.jobs.cur.name == "Upgrading the notes"
         failed = vault_format.state(root).stamp.get("migrating")
         assert not p.exists() and (root / (sites.DAYS + legacy.DONE)).is_file(), (
@@ -201,7 +216,8 @@ def test_the_app_start_migrates_the_old_browse_files(root, monkeypatch):
             f"job {app.jobs.view()}; lines {app.jobs.cur.lines}; stamp marker {failed}; "
             "the cause is in the job lines or the stamp marker: a stopped step (vault.move or "
             "vault.remove hit a file another program holds open), or the vault lock was busy past "
-            "ensure's 5 s wait")
+            "ensure's 5 s wait"
+        )
         assert sites.load_days(Vault(root))[0] == DAYS
     finally:
         app.stop.set()
@@ -218,8 +234,9 @@ def test_a_store_migrated_by_an_earlier_version_only_renames_the_old_files(root)
         store.migrate_days(con, {}, [])
         store.put_verdicts(con, {"h1": "health"})
     p.write_text(json.dumps(DAYS), encoding="utf-8")
-    (root / sites.VERDICTS).write_text(json.dumps({"h1": "ordinary", "h2": "money"}),
-                                       encoding="utf-8")
+    (root / sites.VERDICTS).write_text(
+        json.dumps({"h1": "ordinary", "h2": "money"}), encoding="utf-8"
+    )
     assert legacy.migrate(v) == {sites.DAYS: "migrated", sites.VERDICTS: "migrated"}
     assert sites.load_days(v)[0] == {}
     assert sites.load_verdicts(v) == {"h1": "health", "h2": "money"}
@@ -235,8 +252,14 @@ def test_background_embedding_uses_a_capped_model_at_low_priority(home, monkeypa
     arenas = []
 
     class Model:
-        def __init__(self, name, cache_dir=None, local_files_only=True, threads=None,
-                     enable_cpu_mem_arena=True):
+        def __init__(
+            self,
+            name,
+            cache_dir=None,
+            local_files_only=True,
+            threads=None,
+            enable_cpu_mem_arena=True,
+        ):
             self.threads = threads
             arenas.append(enable_cpu_mem_arena)
 
@@ -266,7 +289,8 @@ def test_background_embedding_uses_a_capped_model_at_low_priority(home, monkeypa
     assert arenas == [False, False], (
         f"a model was loaded with the CPU arena on; semantic.ARENA is {semantic.ARENA} "
         "(`keepfold model build` sets it True for its own process: a test that ran it in this "
-        "worker without restoring it leaks it here)")
+        "worker without restoring it leaks it here)"
+    )
 
 
 class Counted:
@@ -290,8 +314,9 @@ class Counted:
 def counted(monkeypatch):
     monkeypatch.setattr(Counted, "loads", 0)
     monkeypatch.setattr(Counted, "gate", None)
-    monkeypatch.setattr(semantic, "_text_embedding",
-                        lambda download=False, threads=None: Counted(threads))
+    monkeypatch.setattr(
+        semantic, "_text_embedding", lambda download=False, threads=None: Counted(threads)
+    )
     semantic.models_dir().mkdir(parents=True)
     return REAL_LOAD()
 
@@ -367,6 +392,7 @@ def test_review_scores_with_the_embedder_only_while_it_is_in_memory(counted):
     memory, and that use keeps it no longer; after an idle drop it loads nothing and scores
     by words."""
     from keepfold import review
+
     used = semantic._main.used
     _, cut = review.scorer(["likes spicy food", "enjoys spicy dishes"])
     assert cut == review.COS and semantic._main.used == used  # in memory: the clock left alone
@@ -383,8 +409,9 @@ def test_background_import_setup_loads_no_model(home, root, monkeypatch):
 
     monkeypatch.setattr(semantic, "load_embedder", REAL_LOAD)
     monkeypatch.setattr(Counted, "loads", 0)
-    monkeypatch.setattr(semantic, "_text_embedding",
-                        lambda download=False, threads=None: Counted(threads))
+    monkeypatch.setattr(
+        semantic, "_text_embedding", lambda download=False, threads=None: Counted(threads)
+    )
     semantic.models_dir().mkdir(parents=True)
     with semantic.background():  # a models folder without the search model: not set up
         assert semantic.load_embedder() is None
@@ -407,18 +434,28 @@ def test_background_import_setup_loads_no_model(home, root, monkeypatch):
     assert trims == [1]  # no model left: the working set emptied too
     assert semantic._main.model is None and semantic._embedder is None
     from keepfold import safety_net
+
     assert safety_net.background_tools()[1] is None  # nothing in memory: the net uses none
 
 
 # ---- site counts in the browsing store ----------------------------------------------------
 
 
-DAYS = {"2026-11-09": {"lichess.org|gaming|0": {
-    "n": 2, "s": 60, "w": {"chrome": 2}, "p": {"https://lichess.org/a": ["Chess", 2, 60]}}}}
+DAYS = {
+    "2026-11-09": {
+        "lichess.org|gaming|0": {
+            "n": 2,
+            "s": 60,
+            "w": {"chrome": 2},
+            "p": {"https://lichess.org/a": ["Chess", 2, 60]},
+        }
+    }
+}
 
 
 def test_site_days_json_is_migrated_once_and_renamed(root):
     from keepfold import doctor
+
     v = Vault(root)
     p = root / sites.DAYS
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -430,15 +467,19 @@ def test_site_days_json_is_migrated_once_and_renamed(root):
     assert doctor.check_browse_legacy(root)[0] == "PASS"
     gen = sites.days_gen(v)
     assert sites.load_days(v)[0] == DAYS and gen
-    assert not p.exists() and (root / (sites.DAYS + legacy.DONE)).read_text(
-        encoding="utf-8") == text  # renamed, never deleted
+    assert (
+        not p.exists() and (root / (sites.DAYS + legacy.DONE)).read_text(encoding="utf-8") == text
+    )  # renamed, never deleted
     p.write_text(json.dumps({**DAYS, "2026-11-10": DAYS["2026-11-09"]}), encoding="utf-8")
     with pytest.raises(VaultError):  # a second file, but the backup name holds other bytes
         v.move(p, root / (sites.DAYS + legacy.DONE))
     assert legacy.migrate(v) == {sites.DAYS: "failed"} and sites.days_gen(v) == gen  # once
     assert sites.stored_days(v) == {"2026-11-09"} and p.is_file()  # left for doctor
     assert sites.lean_days(v)["2026-11-09"]["lichess.org|gaming|0"] == {
-        "n": 2, "w": {"chrome": 2}, "h": ["lichess.org"]}
+        "n": 2,
+        "w": {"chrome": 2},
+        "h": ["lichess.org"],
+    }
     sites._put_days(v, {"2026-11-09": {}})
     assert sites.load_days(v)[0] == {} and sites.days_gen(v) > gen
     assert sites.lean_days(v) == {}
@@ -447,12 +488,14 @@ def test_site_days_json_is_migrated_once_and_renamed(root):
 @pytest.fixture
 def bvault(root):
     from test_browse import hubbed
+
     return hubbed(root)
 
 
 @pytest.fixture
 def hist(tmp_path):
     from test_browse import chromium
+
     local = tmp_path / "local"
     chromium(local / "Google" / "Chrome" / "User Data" / "Default" / "History", ROWS)
     return local, tmp_path / "roaming"
@@ -478,15 +521,27 @@ def test_forget_takes_a_site_out_of_the_counts_their_backup_and_the_file(bvault,
 
 
 def visit(url, title, n, channel=""):
-    return sources.Visit(start=datetime(2026, 11, 9, 10, n, tzinfo=UTC), url=url, title=title,
-                         secs=30, source="t", native=f"n{n}", channel=channel)
+    return sources.Visit(
+        start=datetime(2026, 11, 9, 10, n, tzinfo=UTC),
+        url=url,
+        title=title,
+        secs=30,
+        source="t",
+        native=f"n{n}",
+        channel=channel,
+    )
 
 
-URLS = [r[1:3] for r in ROWS] + [("https://mail.google.com/mail/u/0", "Inbox (3) - me"),
-                                 ("https://www.youtube.com/watch?v=abcdefghijk", "x")]
-LISTS = [privacy.Settings(), privacy.Settings(deny=("lichess.org",)),
-         privacy.Settings(allow=("lichess.org", "google.com")),
-         privacy.Settings(private=("youtube.com", "mail.google.com"))]
+URLS = [r[1:3] for r in ROWS] + [
+    ("https://mail.google.com/mail/u/0", "Inbox (3) - me"),
+    ("https://www.youtube.com/watch?v=abcdefghijk", "x"),
+]
+LISTS = [
+    privacy.Settings(),
+    privacy.Settings(deny=("lichess.org",)),
+    privacy.Settings(allow=("lichess.org", "google.com")),
+    privacy.Settings(private=("youtube.com", "mail.google.com")),
+]
 
 
 @pytest.mark.parametrize("url, title", URLS)
@@ -499,23 +554,29 @@ def test_the_lists_on_a_neutral_verdict_are_the_verdict(url, title):
 def test_the_privacy_memo_judges_a_record_once_and_keeps_only_stored_ones(root, monkeypatch):
     calls = []
     real = privacy.judge
-    monkeypatch.setattr(privacy, "judge", lambda url, *a, **k: calls.append(url) or real(
-        url, *a, **k))
+    monkeypatch.setattr(
+        privacy, "judge", lambda url, *a, **k: calls.append(url) or real(url, *a, **k)
+    )
     s = privacy.Settings(adult="skip", visible_to_claude=True)
     chess = "https://lichess.org/a"
-    vs = [visit(chess, "Chess openings", 0), visit("https://www.pornhub.com/x", "ADULTTITLE", 1),
-          visit("https://netbanking.example.com/x", "Net banking", 2)]
+    vs = [
+        visit(chess, "Chess openings", 0),
+        visit("https://www.pornhub.com/x", "ADULTTITLE", 1),
+        visit("https://netbanking.example.com/x", "Net banking", 2),
+    ]
     with closing(store.connect(Vault(root))) as con:
         assert store.ingest(con, vs, s, UTC)["dropped"] == 2 and len(calls) == 3
 
         def memo():
             return [json.loads(k)["url"] for (k,) in con.execute("SELECT kept FROM judged")]
+
         assert memo() == [chess]  # a record not stored leaves no trace
         calls.clear()
         c = store.ingest(con, [replace(x, native=x.native + "b") for x in vs], s, UTC)
         assert c["new"] == 1 and c["dropped"] == 2 and chess not in calls  # a later run
-        c = store.ingest(con, [visit(chess, "Chess openings", 3)], replace(s, deny=(
-            "lichess.org",)), UTC)
+        c = store.ingest(
+            con, [visit(chess, "Chess openings", 3)], replace(s, deny=("lichess.org",)), UTC
+        )
         assert c["dropped"] == 1 and memo() == []  # the lists apply on top; it goes
         store.ingest(con, [visit(chess, "Chess openings", 4)], s, UTC)
         assert memo() == [chess]
@@ -524,8 +585,10 @@ def test_the_privacy_memo_judges_a_record_once_and_keeps_only_stored_ones(root, 
         store.ingest(con, [visit(chess, "Chess openings", 5)], s, UTC)
         assert calls == [chess]  # a new filter version: judged again
     gone = defaultdict(set)
-    assert store.forget_rows(Vault(root), forget.Rule(hosts=("lichess.org",)), gone,
-                             str)["store_memo"] == 1
+    assert (
+        store.forget_rows(Vault(root), forget.Rule(hosts=("lichess.org",)), gone, str)["store_memo"]
+        == 1
+    )
     with closing(store.connect(Vault(root))) as con:
         assert con.execute("SELECT COUNT(*) FROM judged").fetchone()[0] == 0
 
@@ -541,14 +604,32 @@ def test_a_big_vector_store_adds_a_page_without_rewriting_the_rest(tmp_path):
     with closing(vecstore.connect(p)) as con:
         vecstore.prepare(con, {"dim": dim})
         for b in range(10):
-            vecstore.put(con, {f"p{b}-{i}": (f"m{i}", True, np.arange(10, dtype=np.int32),
-                                             rng.standard_normal((10, dim)).astype(np.float32))
-                               for i in range(1000)})
+            vecstore.put(
+                con,
+                {
+                    f"p{b}-{i}": (
+                        f"m{i}",
+                        True,
+                        np.arange(10, dtype=np.int32),
+                        rng.standard_normal((10, dim)).astype(np.float32),
+                    )
+                    for i in range(1000)
+                },
+            )
         con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         size = p.stat().st_size
         t = time.perf_counter()
-        vecstore.put(con, {"new": ("m", True, np.arange(10, dtype=np.int32),
-                                   rng.standard_normal((10, dim)).astype(np.float32))})
+        vecstore.put(
+            con,
+            {
+                "new": (
+                    "m",
+                    True,
+                    np.arange(10, dtype=np.int32),
+                    rng.standard_normal((10, dim)).astype(np.float32),
+                )
+            },
+        )
         add = time.perf_counter() - t
         wrote = sum(f.stat().st_size for f in tmp_path.glob("v.db-wal"))
     t = time.perf_counter()
@@ -565,6 +646,7 @@ def test_a_big_vector_store_adds_a_page_without_rewriting_the_rest(tmp_path):
 def test_the_background_net_uses_the_embedder_only_while_it_is_in_memory(monkeypatch):
     from keepfold import safety_net
     from keepfold.browse import titles
+
     monkeypatch.setattr(titles, "may_run", lambda: (None, "no model"))
     monkeypatch.setattr(semantic, "_embedder", semantic._embed_real)
     monkeypatch.setattr(semantic._main, "model", None)  # dropped after IDLE_UNLOAD

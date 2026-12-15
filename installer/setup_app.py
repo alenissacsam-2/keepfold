@@ -45,12 +45,16 @@ UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Keepfold"
 LOG = Path(tempfile.gettempdir()) / "keepfold-setup.log"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 DETACHED = getattr(subprocess, "DETACHED_PROCESS", 0)
-KEPT = ("Your vault (your notes) and your settings in ~/.keepfold were kept. Delete them "
-        "yourself only if you want them gone.")
-ABOUT = ("Keepfold is your local second brain: notes, learning and a "
-         "memory your AI apps can use, all on this computer. This installs it for you only, "
-         "without admin rights. It needs an internet connection once, to download Python and "
-         "Keepfold's parts.")
+KEPT = (
+    "Your vault (your notes) and your settings in ~/.keepfold were kept. Delete them "
+    "yourself only if you want them gone."
+)
+ABOUT = (
+    "Keepfold is your local second brain: notes, learning and a "
+    "memory your AI apps can use, all on this computer. This installs it for you only, "
+    "without admin rights. It needs an internet connection once, to download Python and "
+    "Keepfold's parts."
+)
 
 
 class SetupError(Exception):
@@ -66,8 +70,13 @@ OLD_WHEELS = "cortex_learner-*.whl"
 # an old install in another folder: everything its setup made (as its uninstall deletes);
 # in the same folder: only what has an old name (bin, python... are Keepfold's now)
 OLD_INSTALLED = ("bin", "tools", "python", "cache", "uv.exe", "constraints.txt", OLD_EXE)
-OLD_IN_PLACE = ("tools/cortex-learner", "bin/cortex.exe", "bin/cortex-app.exe",
-                "bin/cortex-receiver.exe", OLD_EXE)
+OLD_IN_PLACE = (
+    "tools/cortex-learner",
+    "bin/cortex.exe",
+    "bin/cortex-app.exe",
+    "bin/cortex-receiver.exe",
+    OLD_EXE,
+)
 
 
 def _local() -> Path:
@@ -86,9 +95,10 @@ def _location(key: str) -> Path | None:
     """The InstallLocation of an Apps & Features entry (tests replace this)."""
     try:
         import winreg
+
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k:
             return Path(winreg.QueryValueEx(k, "InstallLocation")[0])
-    except (ImportError, OSError):
+    except ImportError, OSError:
         return None
 
 
@@ -131,17 +141,33 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--no-path", action="store_true")
     p.add_argument("--no-registry", action="store_true")
     p.add_argument("--uninstall", action="store_true")
-    p.add_argument("--keep-ai-apps", action="store_true",
-                   help="Uninstall without removing Keepfold from Claude and other AI apps.")
-    p.add_argument("--remove-app-data", action="store_true",
-                   help="Uninstall also deletes Keepfold's data folders in ~/.keepfold "
-                   "(never the vault, never backups unless --remove-backups).")
-    p.add_argument("--remove-backups", action="store_true",
-                   help="With --remove-app-data: also delete ~/.keepfold/backups.")
-    p.add_argument("--update", action="store_true",
-                   help="Update the existing install without questions, then open the app.")
-    p.add_argument("--wait-pid", type=int, default=None,
-                   help="First wait (up to 60 s) for this process to exit.")
+    p.add_argument(
+        "--keep-ai-apps",
+        action="store_true",
+        help="Uninstall without removing Keepfold from Claude and other AI apps.",
+    )
+    p.add_argument(
+        "--remove-app-data",
+        action="store_true",
+        help="Uninstall also deletes Keepfold's data folders in ~/.keepfold "
+        "(never the vault, never backups unless --remove-backups).",
+    )
+    p.add_argument(
+        "--remove-backups",
+        action="store_true",
+        help="With --remove-app-data: also delete ~/.keepfold/backups.",
+    )
+    p.add_argument(
+        "--update",
+        action="store_true",
+        help="Update the existing install without questions, then open the app.",
+    )
+    p.add_argument(
+        "--wait-pid",
+        type=int,
+        default=None,
+        help="First wait (up to 60 s) for this process to exit.",
+    )
     a = p.parse_args(argv)
     a.dir = (a.dir or (installed_dir() if a.update else suggested_dir())).expanduser().resolve()
     if a.update:  # the PATH entry already points at the same files; shortcuts: make_shortcuts
@@ -163,13 +189,17 @@ def version_of(wheel: Path) -> str:
 def uv_env(d: Path, base: dict | None = None) -> dict:
     """Everything uv writes stays inside the install folder; only uv's own Python is used."""
     env = dict(os.environ if base is None else base)
-    env.update(UV_TOOL_DIR=str(d / "tools"), UV_TOOL_BIN_DIR=str(d / "bin"),
-               UV_PYTHON_INSTALL_DIR=str(d / "python"), UV_CACHE_DIR=str(d / "cache"),
-               UV_PYTHON_PREFERENCE="only-managed",
-               # the Windows certificate store: school networks that inspect TLS still work
-               UV_NATIVE_TLS="1",
-               # compiled at install, so the first start (and Claude's first `keepfold mcp`) is fast
-               UV_COMPILE_BYTECODE="1")
+    env.update(
+        UV_TOOL_DIR=str(d / "tools"),
+        UV_TOOL_BIN_DIR=str(d / "bin"),
+        UV_PYTHON_INSTALL_DIR=str(d / "python"),
+        UV_CACHE_DIR=str(d / "cache"),
+        UV_PYTHON_PREFERENCE="only-managed",
+        # the Windows certificate store: school networks that inspect TLS still work
+        UV_NATIVE_TLS="1",
+        # compiled at install, so the first start (and Claude's first `keepfold mcp`) is fast
+        UV_COMPILE_BYTECODE="1",
+    )
     # a school or work proxy set in Windows settings: uv reads only the environment
     if not any(k.upper() in ("HTTPS_PROXY", "HTTP_PROXY") for k in env):
         proxies = urllib.request.getproxies()
@@ -182,6 +212,7 @@ def uv_env(d: Path, base: dict | None = None) -> dict:
 def _same(a: str, b: str) -> bool:
     def norm(s):
         return os.path.normcase(os.path.expandvars(s.strip().strip('"')).rstrip("\\/"))
+
     return norm(a) == norm(b)
 
 
@@ -198,17 +229,24 @@ def drop_path(current: str, entry: str) -> str:
 
 def uninstall_values(d: Path, version: str) -> dict:
     exe = d / EXE
-    return {"DisplayName": "Keepfold", "DisplayVersion": version, "Publisher": "Keepfold",
-            "InstallLocation": str(d), "DisplayIcon": str(app_exe.path(d)),
-            "UninstallString": f'"{exe}" --uninstall --dir "{d}"',
-            "QuietUninstallString": f'"{exe}" --uninstall --quiet --dir "{d}"'}
+    return {
+        "DisplayName": "Keepfold",
+        "DisplayVersion": version,
+        "Publisher": "Keepfold",
+        "InstallLocation": str(d),
+        "DisplayIcon": str(app_exe.path(d)),
+        "UninstallString": f'"{exe}" --uninstall --dir "{d}"',
+        "QuietUninstallString": f'"{exe}" --uninstall --quiet --dir "{d}"',
+    }
 
 
 # ---- Windows: registry, PATH broadcast, shortcuts -------------------------------------------
 
+
 # twin: src/keepfold/app/winpath.py (the app's Fix puts Keepfold first); a fix belongs in both
 def get_user_path() -> str:
     import winreg
+
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
             return winreg.QueryValueEx(k, "Path")[0]
@@ -219,6 +257,7 @@ def get_user_path() -> str:
 def set_user_path(value: str) -> None:
     import ctypes
     import winreg
+
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_SET_VALUE) as k:
         if value:
             winreg.SetValueEx(k, "Path", 0, winreg.REG_EXPAND_SZ, value)
@@ -230,6 +269,7 @@ def set_user_path(value: str) -> None:
 
 def register(d: Path, version: str) -> None:
     import winreg
+
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY) as k:
         for name, value in uninstall_values(d, version).items():
             winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
@@ -239,6 +279,7 @@ def register(d: Path, version: str) -> None:
 
 def unregister(key: str = UNINSTALL_KEY) -> None:
     import winreg
+
     try:
         winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key)
     except FileNotFoundError:
@@ -252,6 +293,7 @@ def shortcut_paths() -> list[Path]:
     """Start menu Programs\\Keepfold.lnk and Desktop\\Keepfold.lnk (wherever those folders
     are)."""
     import ctypes
+
     out = []
     for csidl in (0x02, 0x10):  # CSIDL_PROGRAMS, CSIDL_DESKTOPDIRECTORY
         buf = ctypes.create_unicode_buffer(260)
@@ -291,9 +333,11 @@ def make_shortcuts(d: Path, say, existing_only: bool = False) -> None:
 
 # ---- Windows: the programs that hold files in the install folder ----------------------------
 
+
 def _kernel32():
     import ctypes
     from ctypes import wintypes as w
+
     k = ctypes.WinDLL("kernel32", use_last_error=True)
     k.OpenProcess.restype = w.HANDLE
     k.OpenProcess.argtypes = (w.DWORD, w.BOOL, w.DWORD)
@@ -321,11 +365,18 @@ def _snapshot() -> list[tuple[int, int]]:
     from ctypes import wintypes as w
 
     class Entry(ctypes.Structure):  # PROCESSENTRY32W
-        _fields_ = [("dwSize", w.DWORD), ("cntUsage", w.DWORD), ("th32ProcessID", w.DWORD),
-                    ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", w.DWORD),
-                    ("cntThreads", w.DWORD), ("th32ParentProcessID", w.DWORD),
-                    ("pcPriClassBase", w.LONG), ("dwFlags", w.DWORD),
-                    ("szExeFile", w.WCHAR * 260)]
+        _fields_ = [
+            ("dwSize", w.DWORD),
+            ("cntUsage", w.DWORD),
+            ("th32ProcessID", w.DWORD),
+            ("th32DefaultHeapID", ctypes.c_size_t),
+            ("th32ModuleID", w.DWORD),
+            ("cntThreads", w.DWORD),
+            ("th32ParentProcessID", w.DWORD),
+            ("pcPriClassBase", w.LONG),
+            ("dwFlags", w.DWORD),
+            ("szExeFile", w.WCHAR * 260),
+        ]
 
     k = _kernel32()
     snap = k.CreateToolhelp32Snapshot(2, 0)  # TH32CS_SNAPPROCESS
@@ -350,6 +401,7 @@ def processes() -> list[tuple[int, str]]:
     """(pid, image path) of every process whose path this user may read."""
     import ctypes
     from ctypes import wintypes as w
+
     k = _kernel32()
     out = []
     for pid, _ in _snapshot():
@@ -370,8 +422,11 @@ def in_use(d: Path, procs: list[tuple[int, str]] | None = None) -> list[tuple[in
         procs = processes() if sys.platform == "win32" else []
     root = os.path.join(os.path.normcase(str(d.resolve())), "")
     me = {os.getpid(), os.getppid()}
-    return [(pid, path) for pid, path in procs
-            if pid not in me and os.path.normcase(path).startswith(root)]
+    return [
+        (pid, path)
+        for pid, path in procs
+        if pid not in me and os.path.normcase(path).startswith(root)
+    ]
 
 
 def in_use_all(d: Path) -> list[tuple[int, str]]:
@@ -392,6 +447,7 @@ def terminate(pids: list[int], *dirs: Path) -> None:
     program."""
     import ctypes
     from ctypes import wintypes as w
+
     k = _kernel32()
     roots = tuple(os.path.join(os.path.normcase(str(d.resolve())), "") for d in dirs)
     for pid in pids:
@@ -400,8 +456,10 @@ def terminate(pids: list[int], *dirs: Path) -> None:
         if not h:
             continue
         buf, n = ctypes.create_unicode_buffer(32768), w.DWORD(32768)
-        same = not roots or (k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n))
-                             and os.path.normcase(buf.value).startswith(roots))
+        same = not roots or (
+            k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n))
+            and os.path.normcase(buf.value).startswith(roots)
+        )
         if same:
             k.TerminateProcess(h, 1)
             k.WaitForSingleObject(h, 5000)
@@ -415,7 +473,7 @@ def brain_pids() -> set[int]:
     for js in (Path.home() / ".keepfold" / "brains").glob("*.json"):
         try:
             out.add(int(json.loads(js.read_text(encoding="utf-8"))["pid"]))
-        except (OSError, ValueError, KeyError, TypeError):
+        except OSError, ValueError, KeyError, TypeError:
             pass
     return out
 
@@ -443,37 +501,54 @@ def end_brains(busy: list[tuple[int, str]], again, *dirs: Path) -> list[tuple[in
 
 def in_use_text(procs: list[tuple[int, str]]) -> str:
     n = len(procs)
-    return (f"Keepfold is in use by {n} program{'s' * (n != 1)} (the Keepfold connection of AI "
-            "apps such as Claude, or the browsing receiver).")
+    return (
+        f"Keepfold is in use by {n} program{'s' * (n != 1)} (the Keepfold connection of AI "
+        "apps such as Claude, or the browsing receiver)."
+    )
 
 
 # ---- install and uninstall ------------------------------------------------------------------
 
+
 def run(args: list, env: dict, say, cwd: Path | None = None) -> None:
     say("running: " + subprocess.list2cmdline([str(a) for a in args]))
-    p = subprocess.Popen([str(a) for a in args], stdout=subprocess.PIPE,
-                         stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env, cwd=cwd,
-                         creationflags=NO_WINDOW, text=True, encoding="utf-8", errors="replace")
+    p = subprocess.Popen(
+        [str(a) for a in args],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        stdin=subprocess.DEVNULL,
+        env=env,
+        cwd=cwd,
+        creationflags=NO_WINDOW,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
     error = ""  # the tool's own reason, shown before any advice
     for line in p.stdout:
         say(line.rstrip())
         if line.lower().startswith("error:"):
             error = line.strip()
     if p.wait():
-        raise SetupError(f"{error + ' ' if error else ''}{Path(str(args[0])).name} stopped "
-                         f"with exit code {p.returncode}.")
+        raise SetupError(
+            f"{error + ' ' if error else ''}{Path(str(args[0])).name} stopped "
+            f"with exit code {p.returncode}."
+        )
 
 
 def check_dir(d: Path) -> None:
     if (d / ".keepfold").is_dir():
-        raise SetupError(f"{d} is a Keepfold vault (your notes). Pick another folder for the "
-                         "program.")
+        raise SetupError(
+            f"{d} is a Keepfold vault (your notes). Pick another folder for the program."
+        )
     # a folder holding only the setup (either name) is what an uninstall left while its window
     # was open
     others = [p for p in d.iterdir() if p.name not in (EXE, OLD_EXE)] if d.is_dir() else []
     if others and not ((d / MARKER).is_file() or (d / OLD_MARKER).is_file()):
-        raise SetupError(f"{d} already holds other files. Pick an empty folder, or the "
-                         "folder Keepfold was installed in before.")
+        raise SetupError(
+            f"{d} already holds other files. Pick an empty folder, or the "
+            "folder Keepfold was installed in before."
+        )
 
 
 # twin: src/keepfold/doctor.py lock_down (D6 fix 4); its skip rules belong in both
@@ -489,38 +564,58 @@ def lock_down(d: Path) -> str:
     d = Path(os.path.realpath(d))
     drive = os.path.splitdrive(str(d))[0]
     fs = ctypes.create_unicode_buffer(64)
-    why = ("it is on a network drive" if drive.startswith("\\\\") else
-           "it is on another drive than your user folder"
-           if drive.casefold() != os.path.splitdrive(os.path.realpath(_local()))[0].casefold()
-           else "its drive has no NTFS permissions"
-           if not ctypes.windll.kernel32.GetVolumeInformationW(
-               drive + "\\", None, 0, None, None, None, fs, 64) or fs.value != "NTFS"
-           else None)
+    why = (
+        "it is on a network drive"
+        if drive.startswith("\\\\")
+        else "it is on another drive than your user folder"
+        if drive.casefold() != os.path.splitdrive(os.path.realpath(_local()))[0].casefold()
+        else "its drive has no NTFS permissions"
+        if not ctypes.windll.kernel32.GetVolumeInformationW(
+            drive + "\\", None, 0, None, None, None, fs, 64
+        )
+        or fs.value != "NTFS"
+        else None
+    )
     me = None
     if not why:
         try:
-            out = subprocess.run([str(sysdir / "whoami.exe"), "/user", "/fo", "csv", "/nh"],
-                                 capture_output=True, text=True, errors="replace", timeout=15,
-                                 stdin=subprocess.DEVNULL, creationflags=NO_WINDOW).stdout
+            out = subprocess.run(
+                [str(sysdir / "whoami.exe"), "/user", "/fo", "csv", "/nh"],
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=15,
+                stdin=subprocess.DEVNULL,
+                creationflags=NO_WINDOW,
+            ).stdout
             me = out.strip().rpartition(",")[2].strip('"')
-        except (OSError, subprocess.SubprocessError):
+        except OSError, subprocess.SubprocessError:
             pass
         if not me or not me.startswith(("S-1-5-21-", "S-1-12-1-")):
             why = "whoami named no account"
     if why:
         return f"warning: the permissions of {d} were left as they are: {why}"
     # this account's entry first, inheritance off second: never a moment without access
-    for args in (["/grant:r", *(f"*{s}:(OI)(CI)F" for s in (me, "S-1-5-18", "S-1-5-32-544"))],
-                 ["/inheritance:r"]):
+    for args in (
+        ["/grant:r", *(f"*{s}:(OI)(CI)F" for s in (me, "S-1-5-18", "S-1-5-32-544"))],
+        ["/inheritance:r"],
+    ):
         try:
-            r = subprocess.run([str(sysdir / "icacls.exe"), str(d), *args, "/Q"],
-                               capture_output=True, text=True, errors="replace", timeout=120,
-                               stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
+            r = subprocess.run(
+                [str(sysdir / "icacls.exe"), str(d), *args, "/Q"],
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=120,
+                stdin=subprocess.DEVNULL,
+                creationflags=NO_WINDOW,
+            )
         except (OSError, subprocess.SubprocessError) as e:
             return f"warning: could not change the permissions of {d}: {e}"
         if r.returncode:
-            return (f"warning: could not change the permissions of {d}: "
-                    f"{(r.stdout + r.stderr).strip()}")
+            return (
+                f"warning: could not change the permissions of {d}: {(r.stdout + r.stderr).strip()}"
+            )
     return f"only you, SYSTEM and Administrators can change {d}"
 
 
@@ -529,12 +624,16 @@ INSTALLED = ("bin", "tools", "python", "cache", "uv.exe", "constraints.txt", EXE
 
 def installed_items(d: Path) -> list[Path]:
     """What install() put in `d` (uninstall deletes these and nothing else), marker aside."""
-    return [p for p in d.iterdir() if p.name in INSTALLED
-            or (p.name.startswith("keepfold-") and p.suffix == ".whl")]
+    return [
+        p
+        for p in d.iterdir()
+        if p.name in INSTALLED or (p.name.startswith("keepfold-") and p.suffix == ".whl")
+    ]
 
 
-def install(d: Path, opts: argparse.Namespace, say,
-            src: Path | None = None) -> tuple[int, str] | None:
+def install(
+    d: Path, opts: argparse.Namespace, say, src: Path | None = None
+) -> tuple[int, str] | None:
     """Install into `d`; over a Cortex install (0.6.1 and older) also move its data and retire
     it, returning `migrate`'s (exit code, message), else None."""
     src = src or payload_dir()
@@ -545,14 +644,16 @@ def install(d: Path, opts: argparse.Namespace, say,
     old = old_install()
     # uv cannot replace a running bin\keepfold.exe (os error 32); an old Cortex is closed too
     if busy := end_brains(in_use_all(d), lambda: in_use_all(d), *folders(d)):
-        raise SetupError(in_use_text(busy) + " Close them, then run setup again: "
-                         + "; ".join(f"{path} (process {pid})" for pid, path in busy))
+        raise SetupError(
+            in_use_text(busy)
+            + " Close them, then run setup again: "
+            + "; ".join(f"{path} (process {pid})" for pid, path in busy)
+        )
     fresh = not d.exists() or not any(d.iterdir())  # an install or update over one: left as is
     d.mkdir(parents=True, exist_ok=True)
     if fresh:
         say(lock_down(d))
-    (d / MARKER).write_text(f"Keepfold is installed in this folder ({EXE}).\n",
-                            encoding="utf-8")
+    (d / MARKER).write_text(f"Keepfold is installed in this folder ({EXE}).\n", encoding="utf-8")
     for old_wheel in d.glob("keepfold-*.whl"):
         if old_wheel.name != wheel.name:
             old_wheel.unlink()
@@ -568,13 +669,29 @@ def install(d: Path, opts: argparse.Namespace, say,
     try:
         # x64 Python on every PC: Windows on ARM runs it emulated, and some pinned packages
         # (cryptography, py-rust-stemmers) have no win_arm64 wheels
-        run([d / "uv.exe", "tool", "install", "--force", "--reinstall-package", "keepfold",
-             "--python", PYTHON, *pins, d / wheel.name], uv_env(d),
-            say, cwd=d)
+        run(
+            [
+                d / "uv.exe",
+                "tool",
+                "install",
+                "--force",
+                "--reinstall-package",
+                "keepfold",
+                "--python",
+                PYTHON,
+                *pins,
+                d / wheel.name,
+            ],
+            uv_env(d),
+            say,
+            cwd=d,
+        )
     except SetupError as e:
-        raise SetupError(f"{e} Check your internet connection; a school or work network may "
-                         "block the download, so another Wi-Fi can help. If Keepfold is open, "
-                         "close it (Quit on its page) and run setup again.") from None
+        raise SetupError(
+            f"{e} Check your internet connection; a school or work network may "
+            "block the download, so another Wi-Fi can help. If Keepfold is open, "
+            "close it (Quit on its page) and run setup again."
+        ) from None
     shutil.rmtree(d / "cache", ignore_errors=True)
     drop_old_pythons(d, say)
     try:
@@ -591,8 +708,10 @@ def install(d: Path, opts: argparse.Namespace, say,
         try:  # a managed PC can block the shortcut object: Keepfold is installed anyway
             make_shortcuts(d, say, existing_only=opts.update)
         except OSError as e:
-            say(f"warning: no Start menu shortcut ({e}). Open Keepfold with "
-                f"{d / 'bin' / 'keepfold-app.exe'}.")
+            say(
+                f"warning: no Start menu shortcut ({e}). Open Keepfold with "
+                f"{d / 'bin' / 'keepfold-app.exe'}."
+            )
     if not opts.no_registry:
         register(d, version_of(wheel))
         say("added to Apps & Features (uninstall from there)")
@@ -603,10 +722,12 @@ def install(d: Path, opts: argparse.Namespace, say,
         if answered:  # the new install runs: only now does the old one go
             retire_old(old, d, opts, say)
         else:
-            say(f"warning: the old Cortex program in {old} was kept; run {EXE} again to "
-                "finish.")
-    say("Keepfold is updated. AI apps connected to Keepfold reconnect when you restart them."
-        if opts.update else "Keepfold is installed.")
+            say(f"warning: the old Cortex program in {old} was kept; run {EXE} again to finish.")
+    say(
+        "Keepfold is updated. AI apps connected to Keepfold reconnect when you restart them."
+        if opts.update
+        else "Keepfold is installed."
+    )
     return moved
 
 
@@ -642,8 +763,10 @@ def drop_old_pythons(d: Path, say) -> None:
                 shutil.rmtree(p, onexc=_force)
             say(f"removed the old Python {p.name}")
         except OSError as e:
-            say(f"warning: the old Python {p.name} is in use, so it stays until the next "
-                f"update ({e}).")
+            say(
+                f"warning: the old Python {p.name} is in use, so it stays until the next "
+                f"update ({e})."
+            )
 
 
 def _force(func, path, _exc):  # uv's Python ships read-only files
@@ -661,22 +784,34 @@ def drop_login() -> None:
     scheduled task older versions made (they would fail at every login once the files are
     gone)."""
     import winreg
+
     for name in (LOGIN_NAME, AUTOSTART_NAME):
         try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
                 winreg.DeleteValue(k, name)
         except FileNotFoundError:
             pass
-    subprocess.run(["schtasks", "/Delete", "/F", "/TN", LOGIN_NAME], capture_output=True,
-                   stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
+    subprocess.run(
+        ["schtasks", "/Delete", "/F", "/TN", LOGIN_NAME],
+        capture_output=True,
+        stdin=subprocess.DEVNULL,
+        creationflags=NO_WINDOW,
+    )
 
 
 # ---- an upgrade over Cortex (0.6.1 and older) -----------------------------------------------
 
+
 def _capture(args: list, timeout: float) -> tuple[int, str]:
     """(exit code, stdout as UTF-8) of a program with no window (tests replace this)."""
-    p = subprocess.run([str(a) for a in args], capture_output=True, stdin=subprocess.DEVNULL,
-                       env=child_env(), creationflags=NO_WINDOW, timeout=timeout)
+    p = subprocess.run(
+        [str(a) for a in args],
+        capture_output=True,
+        stdin=subprocess.DEVNULL,
+        env=child_env(),
+        creationflags=NO_WINDOW,
+        timeout=timeout,
+    )
     return p.returncode, p.stdout.decode("utf-8", errors="replace")
 
 
@@ -696,20 +831,23 @@ def migrate(d: Path, say) -> tuple[tuple[int, str], bool]:
         except ValueError:
             continue
         if isinstance(answer, dict):
-            text = str(answer.get("message")
-                       or f"keepfold migrate stopped with exit code {code}.")
+            text = str(answer.get("message") or f"keepfold migrate stopped with exit code {code}.")
             say(f"migrate: exit {code}: {text}")
             return (code if code in (0, 2) else 1, text), True
     say(f"migrate: exit {code}, no answer")
-    return (1, f"keepfold.exe stopped without an answer ({lines[-1] if lines else 'no output'})."
-            ), False
+    return (
+        1,
+        f"keepfold.exe stopped without an answer ({lines[-1] if lines else 'no output'}).",
+    ), False
 
 
 def moved_text(code: int, text: str) -> str:
     """What the window and the log say about `migrate`'s result (the install is done)."""
     if code == 1:
-        return (f"Keepfold is installed, but moving your Cortex data stopped: {text} Run "
-                "keepfold doctor in a terminal to see what is left.")
+        return (
+            f"Keepfold is installed, but moving your Cortex data stopped: {text} Run "
+            "keepfold doctor in a terminal to see what is left."
+        )
     return text
 
 
@@ -721,16 +859,19 @@ def test_copy() -> bool:
         return False
     try:
         import winreg
+
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Volatile Environment") as k:
             real = winreg.QueryValueEx(k, "USERPROFILE")[0]
-    except (ImportError, OSError):
+    except ImportError, OSError:
         return False
     return os.path.normcase(os.path.realpath(real)) != os.path.normcase(
-        os.path.realpath(Path.home()))
+        os.path.realpath(Path.home())
+    )
 
 
 def run_get(name: str) -> str | None:
     import winreg
+
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
             return winreg.QueryValueEx(k, name)[0]
@@ -740,12 +881,14 @@ def run_get(name: str) -> str | None:
 
 def run_set(name: str, value: str) -> None:
     import winreg
+
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
         winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
 
 
 def run_delete(name: str) -> None:
     import winreg
+
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
             winreg.DeleteValue(k, name)
@@ -756,12 +899,15 @@ def run_delete(name: str) -> None:
 def old_task() -> str | None:
     """The arguments of the old Task Scheduler entry OLD_LOGIN (versions before the Run
     value), None when there is none."""
-    ps = ("[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
-          f"(Get-ScheduledTask -TaskName '{OLD_LOGIN}' -ErrorAction Stop).Actions[0].Arguments")
+    ps = (
+        "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
+        f"(Get-ScheduledTask -TaskName '{OLD_LOGIN}' -ErrorAction Stop).Actions[0].Arguments"
+    )
     try:
-        code, out = _capture(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
-                             timeout=60)
-    except (OSError, subprocess.SubprocessError):
+        code, out = _capture(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], timeout=60
+        )
+    except OSError, subprocess.SubprocessError:
         return None
     return out.strip() if code == 0 else None
 
@@ -821,8 +967,10 @@ def retire_old(old: Path, d: Path, opts: argparse.Namespace, say) -> None:
                 continue
             shutil.rmtree(p, onexc=_force) if p.is_dir() else p.unlink()
     except OSError as e:
-        say(f"warning: the old Cortex file {e.filename} is in use, so the old program stays; "
-            f"run {EXE} again once it is closed.")
+        say(
+            f"warning: the old Cortex file {e.filename} is in use, so the old program stays; "
+            f"run {EXE} again once it is closed."
+        )
         return
     if old != d and not opts.no_path:
         set_user_path(drop_path(get_user_path(), str(old / "bin")))
@@ -857,23 +1005,32 @@ def uninstall(d: Path, opts: argparse.Namespace, say) -> bool:
     caller must `remove_later(d)` once it has said goodbye."""
     marker = d / MARKER
     if not marker.is_file():
-        raise SetupError(f"{d} is not a Keepfold install folder (no {MARKER}); nothing was "
-                         "removed.")
+        raise SetupError(
+            f"{d} is not a Keepfold install folder (no {MARKER}); nothing was removed."
+        )
     if not opts.keep_ai_apps:
         disconnect_apps(d, say)
-    retry = (f"then uninstall again from Installed apps (or run {EXE} --uninstall in {d}). "
-             "Nothing else was removed.")
+    retry = (
+        f"then uninstall again from Installed apps (or run {EXE} --uninstall in {d}). "
+        "Nothing else was removed."
+    )
     if busy := end_brains(in_use(d), lambda: in_use(d), d):
-        raise SetupError(in_use_text(busy) + " Close them, " + retry + " Still running: "
-                         + "; ".join(f"{path} (process {pid})" for pid, path in busy))
+        raise SetupError(
+            in_use_text(busy)
+            + " Close them, "
+            + retry
+            + " Still running: "
+            + "; ".join(f"{path} (process {pid})" for pid, path in busy)
+        )
     me = Path(sys.executable).resolve()
     try:  # only the names install() creates: never a vault or other files kept here
         for p in installed_items(d):
             if p != me:
                 shutil.rmtree(p, onexc=_force) if p.is_dir() else p.unlink()
     except OSError as e:
-        raise SetupError(f"Could not remove {e.filename}: a program still uses it. Close "
-                         "it, " + retry) from None
+        raise SetupError(
+            f"Could not remove {e.filename}: a program still uses it. Close it, " + retry
+        ) from None
     # the files are gone: now the entries that point at them (kept until here, for a retry)
     if not opts.no_shortcuts:
         for lnk in shortcut_paths():
@@ -902,13 +1059,16 @@ def remove_later(d: Path) -> None:
     """A running exe cannot delete itself: cmd retries for 30 s after we exit, deleting only
     the setup (either name) and then the folder if it is empty (never anything else in it)."""
     new, old = d / EXE, d / OLD_EXE
-    subprocess.Popen(f'cmd /c for /l %i in (1,1,30) do @(ping -n 2 127.0.0.1 >nul & '
-                     f'del /f /q "{new}" 2>nul & del /f /q "{old}" 2>nul & '
-                     f'if not exist "{new}" if not exist "{old}" (rmdir "{d}" 2>nul & exit))',
-                     creationflags=DETACHED | NO_WINDOW)
+    subprocess.Popen(
+        f"cmd /c for /l %i in (1,1,30) do @(ping -n 2 127.0.0.1 >nul & "
+        f'del /f /q "{new}" 2>nul & del /f /q "{old}" 2>nul & '
+        f'if not exist "{new}" if not exist "{old}" (rmdir "{d}" 2>nul & exit))',
+        creationflags=DETACHED | NO_WINDOW,
+    )
 
 
 # ---- the window -----------------------------------------------------------------------------
+
 
 def child_env() -> dict:
     # the app must not inherit PyInstaller's temp-folder variables (they vanish when we exit)
@@ -916,8 +1076,9 @@ def child_env() -> dict:
 
 
 def start_app(d: Path) -> None:
-    subprocess.Popen([str(app_exe.path(d)), *app_exe.ENTRY], env=child_env(),
-                     creationflags=DETACHED)
+    subprocess.Popen(
+        [str(app_exe.path(d)), *app_exe.ENTRY], env=child_env(), creationflags=DETACHED
+    )
 
 
 def ask_close(root, title: str, busy: list, verb: str, d: Path) -> bool:
@@ -930,12 +1091,14 @@ def ask_close(root, title: str, busy: list, verb: str, d: Path) -> bool:
     dlg.transient(root)
     f = ttk.Frame(dlg, padding=16)
     f.pack(fill="both", expand=True)
-    ttk.Label(f, text=in_use_text(busy) + f" Close them and {verb}?", wraplength=420,
-              justify="left").pack(anchor="w")
+    ttk.Label(
+        f, text=in_use_text(busy) + f" Close them and {verb}?", wraplength=420, justify="left"
+    ).pack(anchor="w")
     row = ttk.Frame(f)
     row.pack(anchor="e", pady=(12, 0))
-    ttk.Button(row, text=f"Close them and {verb}",
-               command=lambda: (ok.append(1), dlg.destroy())).pack(side="left")
+    ttk.Button(
+        row, text=f"Close them and {verb}", command=lambda: (ok.append(1), dlg.destroy())
+    ).pack(side="left")
     ttk.Button(row, text="Cancel", command=dlg.destroy).pack(side="left", padx=(8, 0))
     dlg.grab_set()
     root.wait_window(dlg)
@@ -962,11 +1125,17 @@ def ask_app_data(root, title: str, opts: argparse.Namespace) -> None:
     f = ttk.Frame(dlg, padding=16)
     f.pack(fill="both", expand=True)
     a, b = tk.BooleanVar(), tk.BooleanVar()
-    ttk.Checkbutton(f, variable=a, text="Also remove Keepfold's data (models, logs, chat copies): "
-                    + appdata.human(data)).pack(anchor="w")
+    ttk.Checkbutton(
+        f,
+        variable=a,
+        text="Also remove Keepfold's data (models, logs, chat copies): " + appdata.human(data),
+    ).pack(anchor="w")
     if bak:
-        ttk.Checkbutton(f, variable=b, text="Also remove my backups: " + appdata.human(bak)
-                        + " (they cannot be recovered)").pack(anchor="w", pady=(6, 0))
+        ttk.Checkbutton(
+            f,
+            variable=b,
+            text="Also remove my backups: " + appdata.human(bak) + " (they cannot be recovered)",
+        ).pack(anchor="w", pady=(6, 0))
     ttk.Label(f, text="Your vault is never removed.").pack(anchor="w", pady=(6, 0))
 
     def ok():
@@ -991,9 +1160,18 @@ def press_enter(focused, lit) -> None:
 # the redesign's dark tokens (world/tokens.css): frame, field, card, text, rule. "lit" is paper on
 # dark (the primary button, the bar, the title); vermilion is the mascot's alone. ok and refresh are
 # the green and rose index-tab hues; every state also has a glyph or a word, never colour alone.
-NIGHT = {"ground": "#0C0C0B", "panel": "#1B1917", "band": "#2A2723", "ink": "#F1ECE2",
-         "ink2": "#CFC7B8", "ink3": "#A39B8D", "lit": "#F1ECE2", "rule": "#3D3833",
-         "refresh": "#D88FB0", "ok": "#8DBF8A"}
+NIGHT = {
+    "ground": "#0C0C0B",
+    "panel": "#1B1917",
+    "band": "#2A2723",
+    "ink": "#F1ECE2",
+    "ink2": "#CFC7B8",
+    "ink3": "#A39B8D",
+    "lit": "#F1ECE2",
+    "rule": "#3D3833",
+    "refresh": "#D88FB0",
+    "ok": "#8DBF8A",
+}
 LIT_HOVER, BAND_HOVER, PAPER_INK = "#FAF7F0", "#35312C", "#141414"  # lighter; button text
 # the window (install has the About lines too) and the open log, in 96-dpi pixels
 SIZE, DETAILS = {"update": (560, 380), "install": (560, 420)}, 190
@@ -1002,8 +1180,10 @@ SIZE, DETAILS = {"update": (560, 380), "install": (560, 420)}, 190
 def icon_path() -> Path | None:
     """Keepfold's .ico: beside the bundled payload (build.py), else the package's own."""
     here = Path(__file__).resolve().parent
-    for p in (Path(getattr(sys, "_MEIPASS", here)) / "keepfold.ico",
-              here.parent / "src" / "keepfold" / "assets" / "keepfold.ico"):
+    for p in (
+        Path(getattr(sys, "_MEIPASS", here)) / "keepfold.ico",
+        here.parent / "src" / "keepfold" / "assets" / "keepfold.ico",
+    ):
         if p.is_file():
             return p
     return None
@@ -1013,18 +1193,20 @@ def _dpi_aware() -> None:
     """Per-monitor DPI awareness before the Tk root, so text is sharp; older Windows falls
     back to system awareness, anything else to none."""
     import ctypes
+
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(2)
-    except (AttributeError, OSError):
+    except AttributeError, OSError:
         try:
             ctypes.windll.user32.SetProcessDPIAware()
-        except (AttributeError, OSError):
+        except AttributeError, OSError:
             pass
 
 
 def _dark_title(root) -> None:
     """A dark title bar (DWMWA_USE_IMMERSIVE_DARK_MODE: 20, 19 on early Windows 10)."""
     import ctypes
+
     try:
         root.update_idletasks()
         hwnd = ctypes.windll.user32.GetParent(root.winfo_id())
@@ -1032,7 +1214,7 @@ def _dark_title(root) -> None:
         for attr in (20, 19):
             if ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(on), 4) == 0:
                 return
-    except (AttributeError, OSError):
+    except AttributeError, OSError:
         pass
 
 
@@ -1053,43 +1235,104 @@ def _chrome(root, title: str) -> None:
 
 def _style(root, c: dict, ui: tuple, px):
     from tkinter import ttk
+
     st = ttk.Style(root)
     st.theme_use("clam")  # the one built-in theme whose colours can all be set
-    st.configure(".", background=c["ground"], foreground=c["ink"], font=ui,
-                 bordercolor=c["rule"], focuscolor=c["ink"])
+    st.configure(
+        ".",
+        background=c["ground"],
+        foreground=c["ink"],
+        font=ui,
+        bordercolor=c["rule"],
+        focuscolor=c["ink"],
+    )
     # the focus ring: a white border outside, the button's own text colour in the dotted inner box
-    for name, bg, fg, hover, inner in (("Lit", c["lit"], PAPER_INK, LIT_HOVER, PAPER_INK),
-                                       ("Quiet", c["band"], c["ink"], BAND_HOVER, c["ink"])):
-        st.configure(f"{name}.TButton", background=bg, foreground=fg, padding=(px(16), px(6)),
-                     bordercolor=bg, lightcolor=bg, darkcolor=bg, focuscolor=inner,
-                     focusthickness=2, relief="flat")
-        st.map(f"{name}.TButton", background=[("pressed", bg), ("active", hover)],
-               lightcolor=[("active", hover)], darkcolor=[("active", hover)],
-               bordercolor=[("focus", "#FFFFFF")])
-    st.configure("Link.TButton", background=c["ground"], foreground=c["ink2"],
-                 padding=(px(2), px(4)),
-                 bordercolor=c["ground"], lightcolor=c["ground"], darkcolor=c["ground"],
-                 focuscolor=c["ink2"], relief="flat")
-    st.map("Link.TButton", foreground=[("active", c["lit"])],
-           background=[("active", c["ground"])])
-    st.configure("Lit.Horizontal.TProgressbar", background=c["lit"], troughcolor=c["panel"],
-                 bordercolor=c["panel"], lightcolor=c["lit"], darkcolor=c["lit"],
-                 arrowsize=px(6))  # clam's bar thickness
-    st.configure("Failed.Horizontal.TProgressbar", background=c["refresh"],
-                 troughcolor=c["panel"], bordercolor=c["panel"], lightcolor=c["refresh"],
-                 darkcolor=c["refresh"], arrowsize=px(6))
-    st.configure("TEntry", fieldbackground=c["panel"], foreground=c["ink"],
-                 insertcolor=c["ink"], bordercolor=c["rule"], lightcolor=c["panel"],
-                 darkcolor=c["panel"], padding=(px(8), px(5)), selectbackground=c["lit"],
-                 selectforeground=PAPER_INK)
-    st.map("TEntry", bordercolor=[("disabled", c["rule"]), ("focus", c["lit"])],
-           fieldbackground=[("disabled", c["ground"])], foreground=[("disabled", c["ink3"])])
-    st.configure("Vertical.TScrollbar", background=c["band"], troughcolor=c["panel"],
-                 bordercolor=c["panel"], arrowcolor=c["ink3"], lightcolor=c["band"],
-                 darkcolor=c["band"])
+    for name, bg, fg, hover, inner in (
+        ("Lit", c["lit"], PAPER_INK, LIT_HOVER, PAPER_INK),
+        ("Quiet", c["band"], c["ink"], BAND_HOVER, c["ink"]),
+    ):
+        st.configure(
+            f"{name}.TButton",
+            background=bg,
+            foreground=fg,
+            padding=(px(16), px(6)),
+            bordercolor=bg,
+            lightcolor=bg,
+            darkcolor=bg,
+            focuscolor=inner,
+            focusthickness=2,
+            relief="flat",
+        )
+        st.map(
+            f"{name}.TButton",
+            background=[("pressed", bg), ("active", hover)],
+            lightcolor=[("active", hover)],
+            darkcolor=[("active", hover)],
+            bordercolor=[("focus", "#FFFFFF")],
+        )
+    st.configure(
+        "Link.TButton",
+        background=c["ground"],
+        foreground=c["ink2"],
+        padding=(px(2), px(4)),
+        bordercolor=c["ground"],
+        lightcolor=c["ground"],
+        darkcolor=c["ground"],
+        focuscolor=c["ink2"],
+        relief="flat",
+    )
+    st.map("Link.TButton", foreground=[("active", c["lit"])], background=[("active", c["ground"])])
+    st.configure(
+        "Lit.Horizontal.TProgressbar",
+        background=c["lit"],
+        troughcolor=c["panel"],
+        bordercolor=c["panel"],
+        lightcolor=c["lit"],
+        darkcolor=c["lit"],
+        arrowsize=px(6),
+    )  # clam's bar thickness
+    st.configure(
+        "Failed.Horizontal.TProgressbar",
+        background=c["refresh"],
+        troughcolor=c["panel"],
+        bordercolor=c["panel"],
+        lightcolor=c["refresh"],
+        darkcolor=c["refresh"],
+        arrowsize=px(6),
+    )
+    st.configure(
+        "TEntry",
+        fieldbackground=c["panel"],
+        foreground=c["ink"],
+        insertcolor=c["ink"],
+        bordercolor=c["rule"],
+        lightcolor=c["panel"],
+        darkcolor=c["panel"],
+        padding=(px(8), px(5)),
+        selectbackground=c["lit"],
+        selectforeground=PAPER_INK,
+    )
+    st.map(
+        "TEntry",
+        bordercolor=[("disabled", c["rule"]), ("focus", c["lit"])],
+        fieldbackground=[("disabled", c["ground"])],
+        foreground=[("disabled", c["ink3"])],
+    )
+    st.configure(
+        "Vertical.TScrollbar",
+        background=c["band"],
+        troughcolor=c["panel"],
+        bordercolor=c["panel"],
+        arrowcolor=c["ink3"],
+        lightcolor=c["band"],
+        darkcolor=c["band"],
+    )
     # clam greys a disabled scrollbar (a short log) light: keep it dark
-    st.map("Vertical.TScrollbar", background=[("disabled", c["band"]), ("active", BAND_HOVER)],
-           arrowcolor=[("disabled", c["ink3"])])
+    st.map(
+        "Vertical.TScrollbar",
+        background=[("disabled", c["band"]), ("active", BAND_HOVER)],
+        arrowcolor=[("disabled", c["ink3"])],
+    )
     return st
 
 
@@ -1125,8 +1368,15 @@ def window(opts: argparse.Namespace, say_file) -> int:
 
     def label(parent, text="", fg="ink", font=ui, **kw):
         kw.setdefault("anchor", "w")
-        return tk.Label(parent, text=text, bg=kw.pop("bg", c["ground"]), fg=c[fg], font=font,
-                        justify="left", **kw)
+        return tk.Label(
+            parent,
+            text=text,
+            bg=kw.pop("bg", c["ground"]),
+            fg=c[fg],
+            font=font,
+            justify="left",
+            **kw,
+        )
 
     main_ = tk.Frame(root, bg=c["ground"], width=w, height=h)
     main_.pack(fill="x")
@@ -1134,8 +1384,13 @@ def window(opts: argparse.Namespace, say_file) -> int:
     head = tk.Frame(main_, bg=c["ground"])
     head.pack(fill="x", padx=px(24), pady=(px(18), 0))
     label(head, "Keepfold", "lit", ("Segoe UI Semibold", 13)).pack(anchor="w")
-    label(head, ("Updating to " + version if version else "Updating Keepfold") if opts.update
-          else f"Installing {sp.keepfold(version)}", "ink2").pack(anchor="w")
+    label(
+        head,
+        ("Updating to " + version if version else "Updating Keepfold")
+        if opts.update
+        else f"Installing {sp.keepfold(version)}",
+        "ink2",
+    ).pack(anchor="w")
 
     foot = tk.Frame(main_, bg=c["ground"])
     foot.pack(side="bottom", fill="x", padx=px(24), pady=(0, px(18)))
@@ -1158,10 +1413,22 @@ def window(opts: argparse.Namespace, say_file) -> int:
     actions.pack(side="right")
 
     details = tk.Frame(root, bg=c["ground"])
-    log = tk.Text(details, height=1, bg=c["panel"], fg=c["ink2"], font=("Consolas", 9), bd=0,
-                  highlightthickness=0, wrap="word", padx=px(8), pady=px(6), state="disabled",
-                  insertbackground=c["ink"], selectbackground=c["lit"],
-                  selectforeground=PAPER_INK)
+    log = tk.Text(
+        details,
+        height=1,
+        bg=c["panel"],
+        fg=c["ink2"],
+        font=("Consolas", 9),
+        bd=0,
+        highlightthickness=0,
+        wrap="word",
+        padx=px(8),
+        pady=px(6),
+        state="disabled",
+        insertbackground=c["ink"],
+        selectbackground=c["lit"],
+        selectforeground=PAPER_INK,
+    )
     scroll = ttk.Scrollbar(details, orient="vertical", command=log.yview)
     log.configure(yscrollcommand=scroll.set)
     scroll.pack(side="right", fill="y")
@@ -1175,6 +1442,7 @@ def window(opts: argparse.Namespace, say_file) -> int:
             details.pack_forget()
         root.geometry(f"{w}x{h + px(DETAILS) * open_}")
         toggle.configure(text="Hide details" if open_ else "Show details")
+
     toggle.configure(command=show_details)
 
     # ---- the body: steps, or the in-use question, or the error -----------------------------
@@ -1183,8 +1451,7 @@ def window(opts: argparse.Namespace, say_file) -> int:
     folder = tk.StringVar(value=str(opts.dir))
     entry = ttk.Entry(steps_panel, textvariable=folder)
     if not opts.update:
-        label(steps_panel, ABOUT, "ink2", small, wraplength=wrap).pack(
-            fill="x", pady=(0, px(10)))
+        label(steps_panel, ABOUT, "ink2", small, wraplength=wrap).pack(fill="x", pady=(0, px(10)))
     for key, text in sp.steps(mode, version):
         r = tk.Frame(steps_panel, bg=c["ground"])
         mark = label(r, "○", "ink3", ("Segoe UI Symbol", 10), width=2)
@@ -1223,8 +1490,9 @@ def window(opts: argparse.Namespace, say_file) -> int:
                 mark.configure(text="✓", fg=c["ok"])
                 name.configure(fg=c["ink2"])
             elif i == cur:
-                mark.configure(text="✕" if st["failed"] else "◐",
-                               fg=c["refresh"] if st["failed"] else c["lit"])
+                mark.configure(
+                    text="✕" if st["failed"] else "◐", fg=c["refresh"] if st["failed"] else c["lit"]
+                )
                 name.configure(fg=c["ink"])
             else:
                 mark.configure(text="○", fg=c["ink3"])
@@ -1265,8 +1533,9 @@ def window(opts: argparse.Namespace, say_file) -> int:
         keys.update(enter=None, esc=esc)
         made = {}
         for text, cmd, lit in items:
-            b = made[text] = ttk.Button(actions, text=text, command=cmd,
-                                        style="Lit.TButton" if lit else "Quiet.TButton")
+            b = made[text] = ttk.Button(
+                actions, text=text, command=cmd, style="Lit.TButton" if lit else "Quiet.TButton"
+            )
             b.pack(side="left", padx=(px(8), 0))
             if lit:
                 keys["enter"] = cmd
@@ -1285,6 +1554,7 @@ def window(opts: argparse.Namespace, say_file) -> int:
                 root.after(0, finished, f"Something went wrong: {e}")
                 return
             root.after(0, then, out)
+
         threading.Thread(target=go, daemon=True).start()
 
     # ---- the flow -------------------------------------------------------------------------
@@ -1311,8 +1581,9 @@ def window(opts: argparse.Namespace, say_file) -> int:
             time.sleep(0.3)
 
     def check_busy() -> None:
-        if busy := end_brains(in_use_all(opts.dir), lambda: in_use_all(opts.dir),
-                              *folders(opts.dir)):
+        if busy := end_brains(
+            in_use_all(opts.dir), lambda: in_use_all(opts.dir), *folders(opts.dir)
+        ):
             ask_busy(busy)
         else:
             go()
@@ -1333,11 +1604,14 @@ def window(opts: argparse.Namespace, say_file) -> int:
                 rows["close"][0].pack(fill="x", pady=px(2), before=rows["install"][0])
             buttons([])
             n = len(busy)
-            say(f"closing {n} program{'s' * (n != 1)} that use Keepfold: "
-                + "; ".join(f"{path} (process {pid})" for pid, path in busy))
+            say(
+                f"closing {n} program{'s' * (n != 1)} that use Keepfold: "
+                + "; ".join(f"{path} (process {pid})" for pid, path in busy)
+            )
             # only those still running from the folder; install() checks again
-            run_in_thread(lambda: terminate([pid for pid, _ in busy], *folders(opts.dir)),
-                          lambda _: go())
+            run_in_thread(
+                lambda: terminate([pid for pid, _ in busy], *folders(opts.dir)), lambda _: go()
+            )
 
         def cancel() -> None:
             swap(steps_panel)
@@ -1345,11 +1619,17 @@ def window(opts: argparse.Namespace, say_file) -> int:
             paint()
             if not opts.update:
                 entry.configure(state="normal")
-            buttons([("Update" if opts.update else "Install", begin, True),
-                     ("Close", root.destroy, False)], esc=root.destroy)
+            buttons(
+                [
+                    ("Update" if opts.update else "Install", begin, True),
+                    ("Close", root.destroy, False),
+                ],
+                esc=root.destroy,
+            )
 
-        buttons([("Close them and continue", close_them, True), ("Cancel", cancel, False)],
-                esc=cancel)
+        buttons(
+            [("Close them and continue", close_them, True), ("Cancel", cancel, False)], esc=cancel
+        )
 
     def go() -> None:
         def work():
@@ -1361,6 +1641,7 @@ def window(opts: argparse.Namespace, say_file) -> int:
                 say_file(traceback.format_exc())
                 return f"Something went wrong: {e}"
             return None
+
         run_in_thread(work, finished)
 
     def finished(err: str | None) -> None:
@@ -1377,8 +1658,10 @@ def window(opts: argparse.Namespace, say_file) -> int:
             buttons([("Close", root.destroy, True)], esc=root.destroy)
             root.after(3000, root.destroy)
         else:
-            buttons([("Open Keepfold", open_app, True), ("Close", root.destroy, False)],
-                    esc=root.destroy)
+            buttons(
+                [("Open Keepfold", open_app, True), ("Close", root.destroy, False)],
+                esc=root.destroy,
+            )
 
     def moved_note(moved: tuple) -> None:
         """Installed, but the Cortex data did not move: 2 (an old Cortex holds files) can be
@@ -1388,8 +1671,10 @@ def window(opts: argparse.Namespace, say_file) -> int:
         if moved[0] == 2:
             buttons([("Retry", retry, True), ("Close", root.destroy, False)], esc=root.destroy)
         else:
-            buttons([("Open Keepfold", open_app, True), ("Close", root.destroy, False)],
-                    esc=root.destroy)
+            buttons(
+                [("Open Keepfold", open_app, True), ("Close", root.destroy, False)],
+                esc=root.destroy,
+            )
 
     def retry() -> None:
         buttons([])
@@ -1400,8 +1685,11 @@ def window(opts: argparse.Namespace, say_file) -> int:
                 return moved_note(moved)
             st["s"] = st["s"]._replace(status=f"Keepfold is {verb}.")
             paint()
-            buttons([("Open Keepfold", open_app, True), ("Close", root.destroy, False)],
-                    esc=root.destroy)
+            buttons(
+                [("Open Keepfold", open_app, True), ("Close", root.destroy, False)],
+                esc=root.destroy,
+            )
+
         run_in_thread(lambda: migrate(opts.dir, say)[0], after)
 
     def failed(err: str) -> None:
@@ -1412,12 +1700,20 @@ def window(opts: argparse.Namespace, say_file) -> int:
         tk.Frame(panel, bg=c["refresh"], width=px(3)).pack(side="left", fill="y")
         inner = tk.Frame(panel, bg=c["panel"])
         inner.pack(side="left", fill="both", expand=True, padx=px(14), pady=px(12))
-        label(inner, f"Keepfold was not {verb}.", "refresh", ("Segoe UI Semibold", 10),
-              bg=c["panel"]).pack(fill="x")
+        label(
+            inner, f"Keepfold was not {verb}.", "refresh", ("Segoe UI Semibold", 10), bg=c["panel"]
+        ).pack(fill="x")
         label(inner, err, "ink", bg=c["panel"], wraplength=wrap - px(34)).pack(
-            fill="x", pady=(px(4), 0))
-        label(inner, f"The full log is at {LOG}", "ink3", small, bg=c["panel"],
-              wraplength=wrap - px(34)).pack(fill="x", pady=(px(6), 0))
+            fill="x", pady=(px(4), 0)
+        )
+        label(
+            inner,
+            f"The full log is at {LOG}",
+            "ink3",
+            small,
+            bg=c["panel"],
+            wraplength=wrap - px(34),
+        ).pack(fill="x", pady=(px(6), 0))
         swap(panel, expand=False)
         bar.configure(style="Failed.Horizontal.TProgressbar")
         made: dict = {}
@@ -1439,8 +1735,7 @@ def window(opts: argparse.Namespace, say_file) -> int:
             bar.configure(style="Lit.Horizontal.TProgressbar")
             swap(steps_panel)
             paint()
-            buttons([("Install", begin, True), ("Cancel", root.destroy, False)],
-                    esc=root.destroy)
+            buttons([("Install", begin, True), ("Cancel", root.destroy, False)], esc=root.destroy)
             entry.focus_set()
 
         items = [("Try again", again, True)] if not opts.update else []
@@ -1473,14 +1768,19 @@ def uninstall_window(root, opts: argparse.Namespace, say_file) -> int:
     root.withdraw()
     _chrome(root, "Uninstall Keepfold")
     t = "Uninstall Keepfold"
-    if not messagebox.askyesno(t, f"Remove Keepfold from {opts.dir}?\n\n"
-                               "Your vault (your notes) and your settings in ~/.keepfold "
-                               "are kept."):
+    if not messagebox.askyesno(
+        t,
+        f"Remove Keepfold from {opts.dir}?\n\n"
+        "Your vault (your notes) and your settings in ~/.keepfold "
+        "are kept.",
+    ):
         return 1
     if not opts.keep_ai_apps:
         opts.keep_ai_apps = not messagebox.askyesno(
-            t, "Also remove Keepfold from Claude and other AI apps?\n\nYes is best: without "
-            "Keepfold installed, they would show a Keepfold error each time they start.")
+            t,
+            "Also remove Keepfold from Claude and other AI apps?\n\nYes is best: without "
+            "Keepfold installed, they would show a Keepfold error each time they start.",
+        )
     if not opts.remove_app_data:
         ask_app_data(root, t, opts)
     try:

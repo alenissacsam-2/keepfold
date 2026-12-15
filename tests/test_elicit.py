@@ -18,8 +18,13 @@ from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 
-PREF = {"id": "me/preferences", "op": "append_to_section", "target": "Coding",
-        "text": "- Tabs over [spaces](x.test/tabs)", "user_confirmed": True}
+PREF = {
+    "id": "me/preferences",
+    "op": "append_to_section",
+    "target": "Coding",
+    "text": "- Tabs over [spaces](x.test/tabs)",
+    "user_confirmed": True,
+}
 YES = ElicitResult(action="accept", content={"yes": True})
 NO_CAPABILITY = object()
 MODES = ("legacy", "auto")
@@ -52,14 +57,20 @@ def drive(root, reply, *calls, mode="legacy"):
 
 
 def stamps(root):
-    return [e["payload"]["change"] for e in events(root) if e["kind"] == "change"
-            and e["payload"].get("change", {}).get("id") == "preferences"]
+    return [
+        e["payload"]["change"]
+        for e in events(root)
+        if e["kind"] == "change" and e["payload"].get("change", {}).get("id") == "preferences"
+    ]
 
 
 def live(root):
     v = Vault(root)
-    return [(r["tier"], r["confirm"]) for r in claims.tiers(v, EventLog(v).iter_events())
-            if r["page"] == "preferences"]
+    return [
+        (r["tier"], r["confirm"])
+        for r in claims.tiers(v, EventLog(v).iter_events())
+        if r["page"] == "preferences"
+    ]
 
 
 @pytest.mark.parametrize("mode", MODES)
@@ -85,8 +96,14 @@ def test_accept_with_yes_stamps_clicked(root, reply, mode):
 
 
 @pytest.mark.parametrize("mode", MODES)
-@pytest.mark.parametrize("reply", [ElicitResult(action="decline"), ElicitResult(action="cancel"),
-                                   ElicitResult(action="accept", content={"yes": False})])
+@pytest.mark.parametrize(
+    "reply",
+    [
+        ElicitResult(action="decline"),
+        ElicitResult(action="cancel"),
+        ElicitResult(action="accept", content={"yes": False}),
+    ],
+)
 def test_no_writes_nothing(root, reply, mode):
     (out,), asked = drive(root, reply, mode=mode)
     assert len(asked) == 1
@@ -100,8 +117,10 @@ async def _slow():
     await anyio.sleep(5)
 
 
-@pytest.mark.parametrize("reply", [ErrorData(code=-32600, message="no dialog here"),
-                                   RuntimeError("client crashed"), _slow])
+@pytest.mark.parametrize(
+    "reply",
+    [ErrorData(code=-32600, message="no dialog here"), RuntimeError("client crashed"), _slow],
+)
 def test_dialog_failure_falls_back_to_relayed(root, monkeypatch, reply):
     """Handshake era only: a 2026-07-28 server waits on nothing, the client drives the retry."""
     monkeypatch.setattr(mcp_server, "ELICIT_WAIT", 0.2)  # _slow times out
@@ -146,9 +165,21 @@ def test_unconfirmed_patch_never_asks(root):
 
 def test_confirm_missing_on_old_events_reads_relayed(root):
     (root / "me" / "preferences.md").write_bytes(b"# Preferences\n\n## Coding\n- Old ^c-aaaaa\n")
-    old = {"kind": "change", "day": "2026-11-01", "payload": {"change": {
-        "tool": "patch", "id": "preferences", "kind": "me", "claim": "c-aaaaa",
-        "tier": "confirmed"}}}
+    old = {
+        "kind": "change",
+        "day": "2026-11-01",
+        "payload": {
+            "change": {
+                "tool": "patch",
+                "id": "preferences",
+                "kind": "me",
+                "claim": "c-aaaaa",
+                "tier": "confirmed",
+            }
+        },
+    }
     rows = claims.tiers(Vault(root), [old])
     assert sorted((r["page"], r["tier"], r["confirm"]) for r in rows) == [
-        ("preferences", "confirmed", "relayed"), ("profile", "legacy", None)]
+        ("preferences", "confirmed", "relayed"),
+        ("profile", "legacy", None),
+    ]

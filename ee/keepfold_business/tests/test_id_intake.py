@@ -36,8 +36,13 @@ def _swap_last(n: str) -> str:
 
 
 def _add(**more):
-    return {"kind": "resource", "title": "Vendor onboarding", "raw_text": f"Aadhaar {GROUPED}\n"
-            f"Card {CARD}", "fields": {"summary": f"PAN {PAN}. Passport: {PASSPORT}"}, **more}
+    return {
+        "kind": "resource",
+        "title": "Vendor onboarding",
+        "raw_text": f"Aadhaar {GROUPED}\nCard {CARD}",
+        "fields": {"summary": f"PAN {PAN}. Passport: {PASSPORT}"},
+        **more,
+    }
 
 
 def _meta(w, action):
@@ -58,7 +63,11 @@ def test_a_proposal_holds_no_id_number_before_or_after_approval(w):
     got = w.propose(args=_add())
     assert got["status"] == "queued"
     assert got["ids_masked"] == 4 and got["ids_masked_types"] == [
-        "aadhaar", "card", "pan", "passport"]
+        "aadhaar",
+        "card",
+        "pan",
+        "passport",
+    ]
     assert _clear(json.dumps(got), *SECRETS)
     assert _clear(tree_text(w.ops), *SECRETS) and "removed: shared space" in tree_text(w.ops)
     out = queue.approve(w.root, w.view(w.a), "ops", got["id"])
@@ -68,14 +77,17 @@ def test_a_proposal_holds_no_id_number_before_or_after_approval(w):
     assert "[PAN removed: shared space]" in page
     assert _clear(tree_text(w.ops), *SECRETS)
     assert _clear(json.dumps(audit.rows(w.root, {}, 0, 100)), *SECRETS)
-    assert _meta(w, "queue.propose") == [{"tool": "keepfold_add", "ids_masked": 4,
-                                          "ids_masked_types": "aadhaar,card,pan,passport"}]
+    assert _meta(w, "queue.propose") == [
+        {"tool": "keepfold_add", "ids_masked": 4, "ids_masked_types": "aadhaar,card,pan,passport"}
+    ]
 
 
 def test_a_patch_is_masked_too(w):
     page = queue.approve(w.root, w.view(w.a), "ops", w.propose()["id"])["result"]["id"]
-    got = w.propose(tool="keepfold_patch", args={"id": page, "op": "append_to_section",
-                                                 "target": "Notes", "text": f"PAN {PAN2}"})
+    got = w.propose(
+        tool="keepfold_patch",
+        args={"id": page, "op": "append_to_section", "target": "Notes", "text": f"PAN {PAN2}"},
+    )
     assert got["ids_masked"] == 1 and got["ids_masked_types"] == ["pan"]
     assert queue.approve(w.root, w.view(w.a), "ops", got["id"])["ok"]
     assert _clear(tree_text(w.ops), PAN2)
@@ -83,11 +95,13 @@ def test_a_patch_is_masked_too(w):
 
 def test_a_steward_edit_that_adds_a_pan_is_masked(w):
     qid = w.propose()["id"]
-    out = queue.approve(w.root, w.view(w.a), "ops", qid,
-                        edits={"fields": {"summary": f"PAN {PAN2}"}})
+    out = queue.approve(
+        w.root, w.view(w.a), "ops", qid, edits={"fields": {"summary": f"PAN {PAN2}"}}
+    )
     assert out["ok"] and out["ids_masked"] == 1 and out["ids_masked_types"] == ["pan"]
     assert "[PAN removed: shared space]" in (
-        w.ops / "notes" / f"{out['result']['id']}.md").read_text("utf-8")
+        w.ops / "notes" / f"{out['result']['id']}.md"
+    ).read_text("utf-8")
     assert _clear(tree_text(w.ops), PAN2)
     assert _clear(json.dumps(audit.rows(w.root, {}, 0, 100)), PAN2)
     assert _meta(w, "queue.approve")[0]["ids_masked_types"] == "pan"
@@ -113,11 +127,14 @@ def test_a_steward_reason_is_masked(w):
 
 def test_the_members_personal_space_keeps_the_number(w):
     from keepfold.mcp_server import Keepfold
+
     v = w.view(w.b)
     spaces.ensure_personal(w.root, w.b)
     path = v.personal
-    with seams.acting_as(policy.Caller(kit.principal(w.b), v)), \
-            taint.pinned(spaces._pinned(w.root)):
+    with (
+        seams.acting_as(policy.Caller(kit.principal(w.b), v)),
+        taint.pinned(spaces._pinned(w.root)),
+    ):
         core = Keepfold(Vault(path), "owner", build=None)
         core._ctx = contextvars.copy_context()  # the index thread acts as the same caller
         out = core._call("keepfold_add", core.keepfold_add, _add())
@@ -143,8 +160,13 @@ def test_a_team_can_choose_the_types(w):
 def test_a_number_that_fails_its_checksum_is_left_alone(w):
     bad_aadhaar, bad_card = _swap_last(AADHAAR), _swap_last(CARD)
     assert not idmask.verhoeff(bad_aadhaar) and not idmask.luhn(bad_card)
-    got = w.propose(args={"kind": "note", "title": "Ticket ref", "raw_text":
-                          f"ref {bad_aadhaar} and {bad_card}"})
+    got = w.propose(
+        args={
+            "kind": "note",
+            "title": "Ticket ref",
+            "raw_text": f"ref {bad_aadhaar} and {bad_card}",
+        }
+    )
     assert got["status"] == "queued" and "ids_masked" not in got
     assert bad_aadhaar in tree_text(w.ops) and bad_card in tree_text(w.ops)
 
@@ -163,4 +185,5 @@ def test_idmask_label_found_and_keys_leave_the_default_output_alone():
     assert _clear(out, AADHAAR, CARD, PAN, PASSPORT) and "ending" not in out
     assert idmask.mask_obj({PAN: "x"}) == {PAN: "x"}
     assert idmask.mask_obj({PAN: "x"}, keys=True, label="shared space") == {
-        "[PAN removed: shared space]": "x"}
+        "[PAN removed: shared space]": "x"
+    }

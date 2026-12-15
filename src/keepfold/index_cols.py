@@ -22,8 +22,21 @@ from keepfold import translit
 from keepfold.textnorm import MARKS, han_text, normalize_for_search
 from keepfold.vault import HEADING_RE, ID_RE, Note
 
-EDGE_KEYS = ("parent", "areas", "requires", "related", "mistakes", "concepts", "tests", "covers",
-             "applies", "decisions", "project", "assessments", "application")
+EDGE_KEYS = (
+    "parent",
+    "areas",
+    "requires",
+    "related",
+    "mistakes",
+    "concepts",
+    "tests",
+    "covers",
+    "applies",
+    "decisions",
+    "project",
+    "assessments",
+    "application",
+)
 WIKILINK_RE = re.compile(r"^\[\[([^\]|#^]+)(?:[|#^][^\]]*)?\]\]$")
 LINK_RE = re.compile(r"\[\[([^\]]+)\]\]")  # a [[link]] anywhere in text
 FENCE_RE = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.M | re.S)
@@ -76,27 +89,37 @@ def aliases(fields: Mapping) -> list[str]:
     """A page's `aliases:` (Obsidian's convention: a YAML list or one string), stripped, empty
     ones dropped. Untrusted note text, like a title."""
     a = fields.get("aliases") or []
-    return [s for x in (a if isinstance(a, (list, tuple)) else [a])
-            if x is not None and (s := str(x).strip())]
+    return [
+        s
+        for x in (a if isinstance(a, (list, tuple)) else [a])
+        if x is not None and (s := str(x).strip())
+    ]
 
 
 def edge_targets(value) -> list[str]:
-    items = value.keys() if isinstance(value, Mapping) else \
-        value if isinstance(value, (list, tuple)) else [value]
+    items = (
+        value.keys()
+        if isinstance(value, Mapping)
+        else value
+        if isinstance(value, (list, tuple))
+        else [value]
+    )
     return [t for t in (target(x) for x in items if x is not None) if t]
 
 
 def headings(body: str) -> list[str]:
-    return [m.group(2) for line in body.splitlines()
-            if line[:1] == "#" and (m := HEADING_RE.match(line))]
+    return [
+        m.group(2)
+        for line in body.splitlines()
+        if line[:1] == "#" and (m := HEADING_RE.match(line))
+    ]
 
 
 def title_of(fields: Mapping, heads: list[str], id: str) -> str:
     return str(fields.get("title") or (heads[0] if heads else id))
 
 
-def search_cols(names: tuple[str, str, str], heads: list[str], body: str
-                ) -> tuple[list[str], str]:
+def search_cols(names: tuple[str, str, str], heads: list[str], body: str) -> tuple[list[str], str]:
     """(the seven search columns of `FTS_COLUMNS`, `rest`): `names` are the title, the aliases
     joined and the summary. `rest` is what `phonetic` folds with the names."""
     cols = [*map(normalize_for_search, (*names[:2], " ".join(heads), body))]
@@ -117,8 +140,7 @@ def edges(note: Note) -> list[tuple[str, str]]:
     kind (RETR-6). Journals keep their old rule exactly; other kinds skip code fences and
     targets a frontmatter edge already has."""
     f = note.fields
-    out = {(t, key) for key in EDGE_KEYS if f.get(key) is not None
-           for t in edge_targets(f[key])}
+    out = {(t, key) for key in EDGE_KEYS if f.get(key) is not None for t in edge_targets(f[key])}
     journal, body = note.kind == "journal", note.body
     if not journal and "[[" in body and ("```" in body or "~~~" in body):  # else a no-op
         body = FENCE_RE.sub("", body)
@@ -131,6 +153,7 @@ class Derived(NamedTuple):
     """`cols`: the seven search columns; `raw`: the page's title, aliases, headings and summary
     as written (what `cols` come from). `parent`, `domain`: the frontmatter's, else the catalog
     entry's when `derive` was given one."""
+
     raw: tuple[str, str, str, str]
     cols: list[str]
     phon: list[str]
@@ -143,19 +166,24 @@ class Derived(NamedTuple):
 def derive(note: Note, catalog_entry: Any = None) -> Derived:
     f, heads = note.fields, headings(note.body)
     title = title_of(f, heads, note.id)
-    parent = (edge_targets(f["parent"]) or [None])[0] if f.get("parent") else \
-        (catalog_entry.parent if catalog_entry else None)
+    parent = (
+        (edge_targets(f["parent"]) or [None])[0]
+        if f.get("parent")
+        else (catalog_entry.parent if catalog_entry else None)
+    )
     domain = str(f.get("domain") or (catalog_entry.domain if catalog_entry else "") or "")
     names = (title, " ".join(aliases(f)), str(f.get("summary") or ""))
     # a chat turn's relative dates ("next Tuesday") also search as the days they meant: in the
     # derived columns only, never in the page. Imported here: `keepfold mcp` loads this module
     # before its `initialize` reply, which must not load the date rules (tests/test_budgets.py)
     from keepfold import reldates
+
     days = reldates.tail(note.body)
     cols, rest = search_cols(names, heads, f"{note.body}\n{days}" if days else note.body)
     phon, words = phonetic(cols, rest)
-    return Derived((title, names[1], " ".join(heads), names[2]), cols, phon, words, edges(note),
-                   parent, domain)
+    return Derived(
+        (title, names[1], " ".join(heads), names[2]), cols, phon, words, edges(note), parent, domain
+    )
 
 
 def _folds() -> str:
@@ -163,14 +191,20 @@ def _folds() -> str:
     translit and the Han table. Random when one cannot be read, so such a build never trusts its
     rows."""
     from keepfold import textnorm
+
     h = hashlib.sha256()
     try:
         here = Path(__file__)  # dates and reldates by path: FOLDS runs at import (test_budgets)
-        for f in (here, here.with_name("dates.py"), here.with_name("reldates.py"),
-                  textnorm.__file__, translit.__file__,
-                  Path(textnorm.__file__).parent / "assets" / "han_t2s.txt"):
+        for f in (
+            here,
+            here.with_name("dates.py"),
+            here.with_name("reldates.py"),
+            textnorm.__file__,
+            translit.__file__,
+            Path(textnorm.__file__).parent / "assets" / "han_t2s.txt",
+        ):
             h.update(Path(f).read_bytes())
-    except (OSError, TypeError):
+    except OSError, TypeError:
         return secrets.token_hex(8)
     return h.hexdigest()[:16]
 

@@ -32,9 +32,16 @@ def _seen() -> tuple[int, ...] | None:
 def record(version: str | None = None) -> None:
     """Remember `version` (the running one by default) as shown."""
     from keepfold import taint
+
     seen = version or update.current()
-    taint.write_config(lambda cfg: {"app": {
-        **(cfg["app"] if isinstance(cfg.get("app"), dict) else {}), "whats_new_seen": seen}})
+    taint.write_config(
+        lambda cfg: {
+            "app": {
+                **(cfg["app"] if isinstance(cfg.get("app"), dict) else {}),
+                "whats_new_seen": seen,
+            }
+        }
+    )
 
 
 # the last version without this card: an existing user with no record updated from it or earlier
@@ -55,6 +62,9 @@ def card(current: str | None = None) -> dict:
     cur = current or update.current()
     cv, seen, news = _v(cur), _seen(), _entries()
     keyed = sorted(((_v(k), k) for k in news if _v(k)), reverse=True)
-    show = [{"version": k, **news[k]} for v, k in keyed
-            if cv and seen and update.newer(v, seen) and not update.newer(v, cv)]
+    show = [
+        {"version": k, **news[k]}
+        for v, k in keyed
+        if cv and seen and update.newer(v, seen) and not update.newer(v, cv)
+    ]
     return {"show": show, "current": {"version": cur, **news[cur]} if cur in news else None}

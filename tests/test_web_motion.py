@@ -10,11 +10,21 @@ SRC = Path(__file__).resolve().parents[1] / "web" / "src"
 LIMIT_MS = 300
 # (file, animation name): why it may run longer. A looping animation (infinite) is exempt by rule, not listed.
 EXEMPT: dict[tuple[str, str], str] = {
-    ("mascot.css", "mascot-wake-eye"): "the mascot character state: the eye opening once when it wakes, not interface motion",
+    (
+        "mascot.css",
+        "mascot-wake-eye",
+    ): "the mascot character state: the eye opening once when it wakes, not interface motion",
 }
 
-_FILES = {p: re.sub(r"/\*.*?\*/", "", p.read_text(encoding="utf-8"), flags=re.S) for p in SRC.rglob("*.css")}
-_VARS = {m[1]: m[2].strip() for css in _FILES.values() for m in re.finditer(r"(--[\w-]+)\s*:\s*([^;}]+)", css)}
+_FILES = {
+    p: re.sub(r"/\*.*?\*/", "", p.read_text(encoding="utf-8"), flags=re.S)
+    for p in SRC.rglob("*.css")
+}
+_VARS = {
+    m[1]: m[2].strip()
+    for css in _FILES.values()
+    for m in re.finditer(r"(--[\w-]+)\s*:\s*([^;}]+)", css)
+}
 _TIME = re.compile(r"^-?[\d.]+m?s$")
 
 
@@ -40,13 +50,18 @@ def _offenders() -> list[str]:
                     continue
                 toks = part.split() if not longhand else [part]
                 # the first time value of a shorthand is the duration (the second is the delay)
-                dur = next((_ms(t) for t in re.findall(r"var\([^)]*\)|\S+", part) if _ms(t) is not None), None)
+                dur = next(
+                    (_ms(t) for t in re.findall(r"var\([^)]*\)|\S+", part) if _ms(t) is not None),
+                    None,
+                )
                 if dur is None or dur <= LIMIT_MS:
                     continue
                 name = toks[0] if prop == "animation" and not longhand else prop
                 if (path.name, name) in EXEMPT:
                     continue
-                bad.append(f"{path.relative_to(SRC)}: {prop}{longhand or ''}: {value.strip()} ({dur:g} ms)")
+                bad.append(
+                    f"{path.relative_to(SRC)}: {prop}{longhand or ''}: {value.strip()} ({dur:g} ms)"
+                )
     return bad
 
 
@@ -62,8 +77,14 @@ def test_the_scan_sees_the_motion_it_polices():
 def test_prefers_reduced_motion_covers_every_file_with_motion():
     theme = _FILES[SRC / "theme.css"]
     # a global reset in theme.css: animations shortened, transitions off, on every element
-    assert re.search(r"@media \(prefers-reduced-motion: reduce\)\s*\{\s*\*, \*::before, \*::after\s*\{[^}]*"
-                     r"animation-duration[^}]*transition-property: none", theme)
-    with_motion = [p for p, css in _FILES.items()
-                   if re.search(r"(?<![\w-])(transition|animation)\s*:\s*(?!none|0)", css)]
+    assert re.search(
+        r"@media \(prefers-reduced-motion: reduce\)\s*\{\s*\*, \*::before, \*::after\s*\{[^}]*"
+        r"animation-duration[^}]*transition-property: none",
+        theme,
+    )
+    with_motion = [
+        p
+        for p, css in _FILES.items()
+        if re.search(r"(?<![\w-])(transition|animation)\s*:\s*(?!none|0)", css)
+    ]
     assert with_motion  # each is covered by that reset; the list is what the reset protects

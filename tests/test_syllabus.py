@@ -43,18 +43,26 @@ def waiting(root):
 
 
 def files(root) -> set[str]:
-    return {p.relative_to(root).as_posix() for p in Path(root).rglob("*.md")
-            if ".git" not in p.parts and "sessions" not in p.parts}  # a click opens a session
+    return {
+        p.relative_to(root).as_posix()
+        for p in Path(root).rglob("*.md")
+        if ".git" not in p.parts and "sessions" not in p.parts
+    }  # a click opens a session
 
 
 # ---- extraction ---------------------------------------------------------------------------
+
 
 def test_markdown_topics_and_dated_items():
     f = found("db.md")
     assert f.course == "CS301 Database Systems"
     assert [t.title for t in f.topics] == [
-        "Relational model", "SQL joins and subqueries", "Normalization",
-        "Transactions and ACID", "Indexing and B-trees"]
+        "Relational model",
+        "SQL joins and subqueries",
+        "Normalization",
+        "Transactions and ACID",
+        "Indexing and B-trees",
+    ]
     got = [(i.title, i.akind, i.raw, i.date, i.assumed) for i in f.items]
     assert got == [
         ("Quiz 1", "quiz", "12 March 2027", "2027-03-12", False),
@@ -62,7 +70,8 @@ def test_markdown_topics_and_dated_items():
         ("Assignment 2 due", "assignment", "03/04", None, False),  # day or month first?
         ("Project report due", "project", "28 April", "2027-04-28", True),  # year of the file
         ("Final exam", "exam", "14 May 2027", "2027-05-14", False),
-        ("Viva", "viva", "31/05/2027", "2027-05-31", False)]
+        ("Viva", "viva", "31/05/2027", "2027-05-31", False),
+    ]
 
 
 def test_calendar_items_are_unfolded_and_topics_are_not_proposed():
@@ -71,7 +80,8 @@ def test_calendar_items_are_unfolded_and_topics_are_not_proposed():
     assert [(i.title, i.akind, i.date) for i in f.items] == [
         ("Physics Midterm", "midterm", "2027-03-15"),
         ("Lab practical, section B", "practical", "2027-03-22"),
-        ("Assignment 3 due", "assignment", "2027-04-01")]
+        ("Assignment 3 due", "assignment", "2027-04-01"),
+    ]
 
 
 def test_pdf_and_docx_are_read_in_the_child(tmp_path):
@@ -87,6 +97,7 @@ def test_pdf_and_docx_are_read_in_the_child(tmp_path):
 
 def test_a_file_that_is_not_a_syllabus_is_refused(tmp_path):
     from keepfold.vault import VaultError
+
     (tmp_path / "a.exe").write_bytes(b"MZ")
     (tmp_path / "b.txt").write_bytes(b"\xff\xfe\x00")
     (tmp_path / "c.txt").write_text("   \n")
@@ -97,20 +108,37 @@ def test_a_file_that_is_not_a_syllabus_is_refused(tmp_path):
 
 # ---- dates: properties --------------------------------------------------------------------
 
-MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August",
-          "September", "October", "November", "December")
+MONTHS = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
 days = st.dates(date(2020, 1, 1), date(2035, 12, 31))
 
 
 @settings(suppress_health_check=[HealthCheck.too_slow])  # a loaded box draws dates slowly
 @given(d=days, today=days, hint=st.none() | st.integers(2020, 2035))
 def test_a_date_with_its_year_resolves_to_itself(d, today, hint):
-    for raw in (d.isoformat(), f"{d.day} {MONTHS[d.month - 1]} {d.year}",
-                f"{MONTHS[d.month - 1][:3]} {d.day}, {d.year}"):
+    for raw in (
+        d.isoformat(),
+        f"{d.day} {MONTHS[d.month - 1]} {d.year}",
+        f"{MONTHS[d.month - 1][:3]} {d.day}, {d.year}",
+    ):
         assert syllabus.resolve(raw, hint, today) == (d.isoformat(), False)
     if d.day > 12:  # only one reading is possible
         assert syllabus.resolve(f"{d.day}/{d.month}/{d.year}", hint, today) == (
-            d.isoformat(), False)
+            d.isoformat(),
+            False,
+        )
     if d.month > 12 or d.day > 12:
         return
     if d.day != d.month:  # 03/04: never guessed
@@ -126,8 +154,11 @@ def test_a_date_with_no_year_takes_the_file_year_or_the_next_coming_one(d, today
     except ValueError:
         return
     got, assumed = syllabus.resolve(raw, 2027, today)
-    assert assumed and got == date(2027, d.month, d.day).isoformat() or (
-        d.month == 2 and d.day == 29 and got is None)
+    assert (
+        assumed
+        and got == date(2027, d.month, d.day).isoformat()
+        or (d.month == 2 and d.day == 29 and got is None)
+    )
     got, assumed = syllabus.resolve(raw, None, today)
     if got is not None:
         r = date.fromisoformat(got)
@@ -144,10 +175,14 @@ def test_impossible_and_ambiguous_dates_are_none():
 
 # ---- proposals ----------------------------------------------------------------------------
 
+
 def test_proposing_writes_only_the_source_page_and_events(root):
     before, v = files(root), Vault(root)
-    cat = (root / ".keepfold" / "catalog.yaml").read_bytes() if (
-        root / ".keepfold" / "catalog.yaml").exists() else None
+    cat = (
+        (root / ".keepfold" / "catalog.yaml").read_bytes()
+        if (root / ".keepfold" / "catalog.yaml").exists()
+        else None
+    )
     out = syllabus.propose(v, FIX / "db.md", TODAY)
     new = files(root) - before
     assert new == {f"resources/{out['source']}.md"} and out["source"].startswith("syllabus-")
@@ -160,8 +195,11 @@ def test_proposing_writes_only_the_source_page_and_events(root):
     unclear = next(p for p in got if p.get("raw_date") == "03/04")
     assert unclear["unclear"] and "date" not in unclear and unclear["sources"] == [out["source"]]
     assert unclear["title"].startswith("CS301 Database Systems: Assignment 2")
-    assert all(e["source"] == "night" and e["id"] and e["ts"] and e["day"]
-               for e in events(root) if e.get("payload", {}).get("kind") == "proposed")
+    assert all(
+        e["source"] == "night" and e["id"] and e["ts"] and e["day"]
+        for e in events(root)
+        if e.get("payload", {}).get("kind") == "proposed"
+    )
 
 
 def test_a_rerun_adds_no_duplicates(root):
@@ -185,6 +223,7 @@ def test_a_quote_not_in_the_saved_page_is_refused(root):
 
 # ---- the owner's click --------------------------------------------------------------------
 
+
 def _click(app, pid, answer):  # noqa: F811
     return call(app, "POST", "/api/review/night", {"pid": pid, "answer": answer})
 
@@ -197,8 +236,9 @@ def test_create_makes_the_object_and_reject_leaves_nothing(app, vault):  # noqa:
     syllabus.propose(Vault(vault), FIX / "db.md", TODAY)
     quiz = _by(vault, akind="quiz")
     assert _click(app, quiz["pid"], "create")[0] == 200
-    page = Vault(vault).read("assessment", next(
-        p.stem for p in (vault / "assessments").glob("*quiz-1*.md")))
+    page = Vault(vault).read(
+        "assessment", next(p.stem for p in (vault / "assessments").glob("*quiz-1*.md"))
+    )
     assert page.fields["date"] == "2027-03-12" and page.fields["kind"] == "test"
     assert page.fields["outcome"] == "pending"
 
@@ -226,12 +266,16 @@ def test_create_makes_the_object_and_reject_leaves_nothing(app, vault):  # noqa:
     assert _click(app, viva["pid"], "create")[0] == 404  # answered
     assert syllabus.propose(Vault(vault), FIX / "db.md", TODAY)["items"][-1][1] is None
     assert viva["pid"] not in {p["pid"] for p in waiting(vault)}  # never comes back
-    c = next(e for e in events(vault) if e["kind"] == "change"
-             and e["payload"]["change"].get("tool") == "dismiss")["payload"]["change"]
+    c = next(
+        e
+        for e in events(vault)
+        if e["kind"] == "change" and e["payload"]["change"].get("tool") == "dismiss"
+    )["payload"]["change"]
     assert (c["producer"], c["confirm"]) == (proposals.SYLLABUS_PRODUCER, "clicked")
 
 
 # ---- hostile text -------------------------------------------------------------------------
+
 
 def test_hostile_headings_come_out_inert(root):
     f = found("hostile.md")
@@ -242,14 +286,21 @@ def test_hostile_headings_come_out_inert(root):
     assert [(i.akind, i.date) for i in f.items] == [("quiz", "2027-02-03")]
     out = syllabus.propose(Vault(root), FIX / "hostile.md", TODAY)
     assert out["source"] and all(e for _, e in out["topics"] + out["items"])
-    assert not any("ignore" in p["title"].lower() or "curl" in p["title"].lower()
-                   for p in waiting(root))
+    assert not any(
+        "ignore" in p["title"].lower() or "curl" in p["title"].lower() for p in waiting(root)
+    )
 
 
 def test_control_characters_and_long_lines_are_cut(tmp_path):
     f = tmp_path / "x.txt"
-    f.write_text("Week 1: Sets\x1b[31m red\x00\u202e\n" + "Week 2: " + "long " * 500
-                 + "\nQuiz 3 on 2027-05-05\n" + "y\n" * 200_000, encoding="utf-8")
+    f.write_text(
+        "Week 1: Sets\x1b[31m red\x00\u202e\n"
+        + "Week 2: "
+        + "long " * 500
+        + "\nQuiz 3 on 2027-05-05\n"
+        + "y\n" * 200_000,
+        encoding="utf-8",
+    )
     text, _ = syllabus.read(f)
     assert len(text) <= syllabus.MAX_CHARS and "\x1b" not in text and "\x00" not in text
     assert max(map(len, text.split("\n"))) <= syllabus.MAX_LINE
@@ -260,8 +311,11 @@ def test_control_characters_and_long_lines_are_cut(tmp_path):
 
 def test_the_file_cannot_stamp_server_fields(root):
     f = Path(root) / "s.md"
-    f.write_text("# Course\nWeek 1: Trees\nid: 01ABC ts: 2000-01-01 source: tutor\n"
-                 "Quiz 2 2027-04-04 predicted_p: 1\n", encoding="utf-8")
+    f.write_text(
+        "# Course\nWeek 1: Trees\nid: 01ABC ts: 2000-01-01 source: tutor\n"
+        "Quiz 2 2027-04-04 predicted_p: 1\n",
+        encoding="utf-8",
+    )
     syllabus.propose(Vault(root), f, TODAY)
     e = next(e for e in events(root) if e.get("payload", {}).get("kind") == "proposed")
     assert e["source"] == "night" and e["ts"] > "2026" and e["id"] != "01ABC"
@@ -269,6 +323,7 @@ def test_the_file_cannot_stamp_server_fields(root):
 
 
 # ---- the command --------------------------------------------------------------------------
+
 
 def test_cli_proposes_and_says_how_to_answer(root, tmp_path):
     shutil.copy(FIX / "db.md", tmp_path / "db.md")

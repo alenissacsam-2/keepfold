@@ -29,8 +29,10 @@ def _gen(root, n: int = PAGES) -> None:
         text = " ".join(WORDS[(i * 7 + k * 3) % len(WORDS)] for k in range(8)) + f" unique{i}"
         if i % 50 == 0:
             rel, kind = f"resources/chat-{i}.md", "resource"
-            body = (f"# Chat {i}\n\nTimeline: 2026-11-{1 + i % 28:02d} · Source: ChatGPT\n\n"
-                    f"User: {text}\n\nAssistant: ok\n")
+            body = (
+                f"# Chat {i}\n\nTimeline: 2026-11-{1 + i % 28:02d} · Source: ChatGPT\n\n"
+                f"User: {text}\n\nAssistant: ok\n"
+            )
         elif i % 97 == 0:
             rel, kind = f"journal/2026-10-{1 + i % 28:02d}-{i}.md", "journal"
             body = f"# Day {i}\n\n{text}\n"
@@ -77,7 +79,8 @@ def test_lazy_body_equivalence(twins):
         for kind in (None, "note", "resource"):
             assert resident.keepfold_find(q, kind) == lazy.keepfold_find(q, kind), (q, kind)
     assert resident.keepfold_find(query="Source: ChatGPT") == lazy.keepfold_find(
-        query="Source: ChatGPT")
+        query="Source: ChatGPT"
+    )
     for id in ("page-101", "page-102", "chat-50", "page-1999"):
         assert resident.keepfold_read(id) == lazy.keepfold_read(id), id
     for kw in ({"sections": ["Part two"]}, {"window": 200}):
@@ -116,8 +119,15 @@ def test_threshold_comes_from_the_config_and_rejects_typos(monkeypatch):
 
     assert "index" in taint._known_keys()  # doctor's unknown-key check knows the key
     assert cfg({"lazy_bodies_above": 5}) == 5 and cfg({"lazy_bodies_above": 0}) == 0
-    for bad in ({"lazy_bodies_above": True}, {"lazy_bodies_above": "9"},
-                {"lazy_bodies_above": -1}, {"lazy_bodies_above": 1.5}, "yes", None, {}):
+    for bad in (
+        {"lazy_bodies_above": True},
+        {"lazy_bodies_above": "9"},
+        {"lazy_bodies_above": -1},
+        {"lazy_bodies_above": 1.5},
+        "yes",
+        None,
+        {},
+    ):
         assert cfg(bad) == index_store.LAZY_ABOVE, bad
 
 

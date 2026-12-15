@@ -58,11 +58,24 @@ def test_the_month_still_running_is_cut_at_today(lived):
     assert "HSR" in recall(lived, as_of="2026-12")["as_of"]
 
 
-@pytest.mark.parametrize("bad", ["", "July 2026", "2026", "2026-7", "2026-13", "2026-02-30",
-                                 "2026-07-1", "2026-07-15T00:00", " 2026-07"])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "",
+        "July 2026",
+        "2026",
+        "2026-7",
+        "2026-13",
+        "2026-02-30",
+        "2026-07-1",
+        "2026-07-15T00:00",
+        " 2026-07",
+    ],
+)
 def test_a_value_that_is_no_day_or_month_is_invalid(lived, bad):
-    out = lived.k._call("keepfold_recall", lived.k.keepfold_recall,
-                        {"query": "where do I live", "as_of": bad})
+    out = lived.k._call(
+        "keepfold_recall", lived.k.keepfold_recall, {"query": "where do I live", "as_of": bad}
+    )
     assert out["error"] == "invalid_argument"
     assert "as_of must be a day like 2026-07-15 or a month like 2026-07." in out["message"]
 
@@ -82,6 +95,9 @@ def test_the_hits_and_other_fields_are_the_same_with_and_without_as_of(lived):
 
 def test_a_withheld_page_gives_no_as_of_line(lived):
     page = lived.root / "me" / "profile.md"
-    page.write_text("---\nid: profile\ntitle: Profile\nprivate: true\n---\n"
-                    + page.read_text("utf-8").split("---\n", 2)[-1], "utf-8")
+    page.write_text(
+        "---\nid: profile\ntitle: Profile\nprivate: true\n---\n"
+        + page.read_text("utf-8").split("---\n", 2)[-1],
+        "utf-8",
+    )
     assert "as_of" not in recall(lived, as_of="2026-07")

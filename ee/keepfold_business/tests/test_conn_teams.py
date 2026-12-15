@@ -46,8 +46,9 @@ TENANT, CLIENT = "11111111-2222-4333-8444-555555555555", "aaaaaaaa-bbbb-4ccc-8dd
 GRAPH, LOGIN = "graph.microsoft.com", "login.microsoftonline.com"
 T0 = "2026-12-08T12:00:00Z"
 T1, T2 = "30000000-0000-4000-8000-000000000001", "30000000-0000-4000-8000-000000000002"
-GEN, PRIV, SHARED = (f"19:{n}@thread.tacv2" for n in ("aaaa1111general", "bbbb2222private",
-                                                      "cccc3333shared"))
+GEN, PRIV, SHARED = (
+    f"19:{n}@thread.tacv2" for n in ("aaaa1111general", "bbbb2222private", "cccc3333shared")
+)
 ODD, OPS = "19:dddd4444odd@thread.tacv2", "19:eeee5555ops@thread.tacv2"
 U = {n: f"10000000-0000-4000-8000-00000000000{n}" for n in "123456"}
 X1 = "10000000-0000-4000-8000-0000000000f1"  # a member of another tenant, not in /users
@@ -56,8 +57,9 @@ WORD = "teamscorpus"
 K_GEN1, K_GEN20 = thread_key(T1, GEN, "1700000000001"), thread_key(T1, GEN, "1700000000020")
 K_GEN80, K_PRIV = thread_key(T1, GEN, "1700000000080"), thread_key(T1, PRIV, "1700000000010")
 K_SHARED, K_OPS = thread_key(T1, SHARED, "1700000000030"), thread_key(T2, OPS, "1700000000060")
-S_GEN, S_PRIV, S_SHARED, S_OPS = (conn_teams.scope_of(t, c) for t, c in (
-    (T1, GEN), (T1, PRIV), (T1, SHARED), (T2, OPS)))
+S_GEN, S_PRIV, S_SHARED, S_OPS = (
+    conn_teams.scope_of(t, c) for t, c in ((T1, GEN), (T1, PRIV), (T1, SHARED), (T2, OPS))
+)
 
 
 def fx(name: str):
@@ -70,14 +72,18 @@ def prin(tag: str, ext: str) -> str:
 
 def new_key() -> bytes:
     return rsa.generate_private_key(65537, 2048).private_bytes(
-        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
-        serialization.NoEncryption())
+        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
 
 
 KEY = new_key()
 PUB = serialization.load_der_private_key(KEY, None).public_key()
-RAW = {"tenant": TENANT, "client_id": CLIENT,
-       "thumbprint": hashlib.sha256(b"the certificate").hexdigest(), "teams": [T2, T1]}
+RAW = {
+    "tenant": TENANT,
+    "client_id": CLIENT,
+    "thumbprint": hashlib.sha256(b"the certificate").hexdigest(),
+    "teams": [T2, T1],
+}
 CFG = conn.check_config("teams", RAW) | {"cid": CID}
 
 
@@ -85,15 +91,31 @@ def stamp(t: datetime) -> str:
     return t.strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
-def msg(mid: str, chan: str, text: str, *, team: str = T1, reply: str | None = None,
-        by: str = U["1"], mod: str = "2026-12-07T10:00:00.000Z", deleted: bool = False,
-        subject=None) -> dict:
-    return {"id": mid, "replyToId": reply, "messageType": "message", "createdDateTime": mod,
-            "lastModifiedDateTime": mod, "deletedDateTime": mod if deleted else None,
-            "subject": subject, "from": {"user": {"id": by, "displayName": "Alice"}},
-            "body": {"contentType": "text", "content": text},
-            "webUrl": f"https://teams.microsoft.com/l/message/{chan}/{mid}",
-            "channelIdentity": {"teamId": team, "channelId": chan}}
+def msg(
+    mid: str,
+    chan: str,
+    text: str,
+    *,
+    team: str = T1,
+    reply: str | None = None,
+    by: str = U["1"],
+    mod: str = "2026-12-07T10:00:00.000Z",
+    deleted: bool = False,
+    subject=None,
+) -> dict:
+    return {
+        "id": mid,
+        "replyToId": reply,
+        "messageType": "message",
+        "createdDateTime": mod,
+        "lastModifiedDateTime": mod,
+        "deletedDateTime": mod if deleted else None,
+        "subject": subject,
+        "from": {"user": {"id": by, "displayName": "Alice"}},
+        "body": {"contentType": "text", "content": text},
+        "webUrl": f"https://teams.microsoft.com/l/message/{chan}/{mid}",
+        "channelIdentity": {"teamId": team, "channelId": chan},
+    }
 
 
 class FakeTeams:
@@ -119,13 +141,29 @@ class FakeTeams:
         return [c for c in self.calls if c[2].endswith(suffix)]
 
     def kind_of(self, team: str, chan: str) -> str | None:
-        return next((c["membershipType"] for c in self.channels.get(team, {"value": []})["value"]
-                     if c["id"] == chan), None)
+        return next(
+            (
+                c["membershipType"]
+                for c in self.channels.get(team, {"value": []})["value"]
+                if c["id"] == chan
+            ),
+            None,
+        )
 
     # -- the wire
 
-    def __call__(self, url, *, hosts, method="GET", headers=None, body=None, max_bytes=0,
-                 zero_egress=True, private=None):
+    def __call__(
+        self,
+        url,
+        *,
+        hosts,
+        method="GET",
+        headers=None,
+        body=None,
+        max_bytes=0,
+        zero_egress=True,
+        private=None,
+    ):
         u = urlsplit(url)
         assert u.scheme == "https" and u.hostname in hosts, "a host the kind did not list"
         path, q = unquote(u.path), dict(parse_qsl(u.query))
@@ -141,12 +179,20 @@ class FakeTeams:
 
     def _token(self, url, body):
         form = dict(parse_qsl(body.decode()))
-        jwt.decode(form["client_assertion"], PUB, algorithms=["PS256"], audience=url.split("?")[0],
-                   options={"verify_exp": False, "verify_nbf": False, "verify_iat": False})
+        jwt.decode(
+            form["client_assertion"],
+            PUB,
+            algorithms=["PS256"],
+            audience=url.split("?")[0],
+            options={"verify_exp": False, "verify_nbf": False, "verify_iat": False},
+        )
         tok = f"tok-{urlsplit(form['scope']).hostname}-{len(self.issued) + 1}"
         self.issued.append(tok)
-        return 200, {}, json.dumps({"token_type": "Bearer", "expires_in": 3599,
-                                    "access_token": tok}).encode()
+        return (
+            200,
+            {},
+            json.dumps({"token_type": "Bearer", "expires_in": 3599, "access_token": tok}).encode(),
+        )
 
     @staticmethod
     def _ok(obj):
@@ -155,16 +201,19 @@ class FakeTeams:
     def _list(self, rows, path, q):
         start = int(q.get("$skiptoken", 0))
         size = self.page or len(rows) or 1
-        out = {"value": rows[start:start + size]}
+        out = {"value": rows[start : start + size]}
         if start + size < len(rows):
             nq = {k: v for k, v in q.items() if k != "$skiptoken"} | {"$skiptoken": start + size}
-            out["@odata.nextLink"] = (f"https://{GRAPH}{path}?"
-                                      + urlencode(nq, quote_via=quote))
+            out["@odata.nextLink"] = f"https://{GRAPH}{path}?" + urlencode(nq, quote_via=quote)
         return self._ok(out)
 
     def _of(self, team, chan=None):
-        return [m for m in self.msgs if m["channelIdentity"]["teamId"] == team
-                and (chan is None or m["channelIdentity"]["channelId"] == chan)]
+        return [
+            m
+            for m in self.msgs
+            if m["channelIdentity"]["teamId"] == team
+            and (chan is None or m["channelIdentity"]["channelId"] == chan)
+        ]
 
     def _graph(self, path, q):
         if path == "/v1.0/users":
@@ -191,8 +240,11 @@ class FakeTeams:
             if m[3] == "allMembers":
                 rows = self.cmembers.get((team, chan), {"value": []})["value"]
                 return self._list(rows, path, q)
-            roots = sorted((r for r in self._of(team, chan) if r["replyToId"] is None),
-                           key=lambda r: r["createdDateTime"], reverse=True)
+            roots = sorted(
+                (r for r in self._of(team, chan) if r["replyToId"] is None),
+                key=lambda r: r["createdDateTime"],
+                reverse=True,
+            )
             if q.get("$expand") == "replies":
                 roots = [{**r, "replies": self._replies(team, chan, r["id"])} for r in roots]
             return self._list(roots, path, q)
@@ -206,19 +258,28 @@ class FakeTeams:
         return 404, {}, b"{}"
 
     def _replies(self, team, chan, root):
-        return sorted((r for r in self._of(team, chan) if r["replyToId"] == root),
-                      key=lambda r: r["createdDateTime"])
+        return sorted(
+            (r for r in self._of(team, chan) if r["replyToId"] == root),
+            key=lambda r: r["createdDateTime"],
+        )
 
     def _all_messages(self, team, path, q):
         if self.expire_tokens and "$skiptoken" in q:
             return 404, {}, b"{}"
         bounds = dict(re.findall(r"lastModifiedDateTime (gt|lt) (\S+)", q["$filter"]))
         lo, hi = (datetime.fromisoformat(bounds[k]) for k in ("gt", "lt"))
-        rows = sorted((m for m in self._of(team)
-                       if lo < datetime.fromisoformat(m["lastModifiedDateTime"]) < hi
-                       and (self.shared_in_all
-                            or self.kind_of(team, m["channelIdentity"]["channelId"]) != "shared")),
-                      key=lambda m: (m["lastModifiedDateTime"], m["id"]))
+        rows = sorted(
+            (
+                m
+                for m in self._of(team)
+                if lo < datetime.fromisoformat(m["lastModifiedDateTime"]) < hi
+                and (
+                    self.shared_in_all
+                    or self.kind_of(team, m["channelIdentity"]["channelId"]) != "shared"
+                )
+            ),
+            key=lambda m: (m["lastModifiedDateTime"], m["id"]),
+        )
         return self._list(rows, path, q)
 
 
@@ -284,6 +345,7 @@ def keyed(changes) -> dict[str, bool]:
 
 # ---- config and registration ---------------------------------------------------------------------
 
+
 def test_config_defaults_and_normalises():
     got = conn.check_config("teams", {**RAW, "teams": [T1.upper(), T2, T1]})
     assert got["teams"] == [T1, T2]
@@ -294,13 +356,24 @@ def test_config_defaults_and_normalises():
     assert "cid" not in got and got["thumbprint"]
 
 
-@pytest.mark.parametrize("bad", [
-    {"teams": []}, {"teams": "some"}, {"teams": None}, {"teams": [5]}, {"teams": ["not-a-guid"]},
-    {"teams": [f"30000000-0000-4000-8000-{n:012d}" for n in range(201)]},
-    {"teams": [T1, "30000000-0000-4000-8000-0000000000zz"]}, {"nope": 1},
-    {"sharepoint_host": "x.sharepoint.com"}, {"tenant": "common"}, {"max_age_days": 0},
-    {"reconcile_every_minutes": 59}, {"thumbprint": "abc"},
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"teams": []},
+        {"teams": "some"},
+        {"teams": None},
+        {"teams": [5]},
+        {"teams": ["not-a-guid"]},
+        {"teams": [f"30000000-0000-4000-8000-{n:012d}" for n in range(201)]},
+        {"teams": [T1, "30000000-0000-4000-8000-0000000000zz"]},
+        {"nope": 1},
+        {"sharepoint_host": "x.sharepoint.com"},
+        {"tenant": "common"},
+        {"max_age_days": 0},
+        {"reconcile_every_minutes": 59},
+        {"thumbprint": "abc"},
+    ],
+)
 def test_config_refuses_every_bad_value(bad):
     with pytest.raises(ValueError):
         conn.check_config("teams", {**RAW, **bad})
@@ -315,20 +388,28 @@ def test_the_kind_names_the_two_hosts_and_has_an_egress_row():
     k = conn.find_kind("teams")
     assert k is not None and k.email_verified is True
     assert k.make(CFG).hosts() == (GRAPH, LOGIN)
-    assert any("`teams` connector" in row.what + row.dest and "Microsoft" in row.dest
-               for row in egress.REGISTRY)
+    assert any(
+        "`teams` connector" in row.what + row.dest and "Microsoft" in row.dest
+        for row in egress.REGISTRY
+    )
     assert any("never a chat" in row.what for row in egress.REGISTRY)
 
 
 def test_keys_are_immutable_ids_and_fit_the_framework_pattern():
     assert K_GEN1 == f"thread:{T1}:{GEN}:1700000000001" and conn.KEY_RE.fullmatch(K_GEN1)
     assert conn.KEY_RE.fullmatch(S_PRIV) and S_PRIV == f"chan:{T1}:{PRIV}"
-    for bad in (("x", GEN, "1"), (T1, "19:bad chan@thread.tacv2", "1"), (T1, GEN, "abc"),
-                (T1, GEN, ""), (T1, "not-a-channel", "1")):
+    for bad in (
+        ("x", GEN, "1"),
+        (T1, "19:bad chan@thread.tacv2", "1"),
+        (T1, GEN, "abc"),
+        (T1, GEN, ""),
+        (T1, "not-a-channel", "1"),
+    ):
         assert thread_key(*bad) is None
 
 
 # ---- the channels --------------------------------------------------------------------------------
+
 
 def test_scopes_are_standard_private_and_shared_channels_never_public_and_never_chats(env):
     fake, c, http = env
@@ -346,8 +427,11 @@ def test_teams_all_lists_the_tenants_teams_and_refuses_a_part(env, clock):
     http = run_http(fake, c, clock)
     assert len(c.scopes(http)) == 4 and len(fake.calls_to("/v1.0/teams")) == 1
     many = Teams(cfg)
-    fake.teams = {"value": [{"id": f"30000000-0000-4000-8000-{n:012d}"}
-                            for n in range(1, conn_teams.MAX_TEAMS + 2)]}
+    fake.teams = {
+        "value": [
+            {"id": f"30000000-0000-4000-8000-{n:012d}"} for n in range(1, conn_teams.MAX_TEAMS + 2)
+        ]
+    }
     with pytest.raises(SyncError) as e:  # more than we read: nothing is mirrored from a part
         many.scopes(http)
     assert e.value.reason == "too_many_teams"
@@ -364,6 +448,7 @@ def test_a_team_that_is_gone_has_no_scopes_and_a_failed_listing_returns_no_part(
 
 
 # ---- who may read: the plan's table --------------------------------------------------------------
+
 
 def test_a_standard_channel_is_read_through_its_team_group_and_makes_no_member_call(env):
     fake, c, http = env
@@ -385,17 +470,32 @@ def test_private_and_shared_channels_grant_only_enabled_members_of_this_tenant(e
 
 def test_a_member_row_that_is_not_an_entra_user_or_has_no_valid_id_grants_nobody(env):
     fake, c, http = env
-    fake.cmembers[T1, PRIV] = {"value": [
-        {"@odata.type": "#microsoft.graph.anonymousGuestConversationMember", "roles": [],
-         "userId": U["1"]},  # another member type, even with a good id
-        {"@odata.type": "#microsoft.graph.aadUserConversationMember", "roles": ["guest"],
-         "userId": U["3"]},  # a Member in the directory that the team marks a guest
-        {"@odata.type": "#microsoft.graph.aadUserConversationMember", "roles": [],
-         "userId": "bob"},
-        {"@odata.type": "#microsoft.graph.aadUserConversationMember", "roles": "owner",
-         "userId": U["2"].upper(), "tenantId": TENANT.upper()},  # case never matters
-        {"roles": []},
-    ]}
+    fake.cmembers[T1, PRIV] = {
+        "value": [
+            {
+                "@odata.type": "#microsoft.graph.anonymousGuestConversationMember",
+                "roles": [],
+                "userId": U["1"],
+            },  # another member type, even with a good id
+            {
+                "@odata.type": "#microsoft.graph.aadUserConversationMember",
+                "roles": ["guest"],
+                "userId": U["3"],
+            },  # a Member in the directory that the team marks a guest
+            {
+                "@odata.type": "#microsoft.graph.aadUserConversationMember",
+                "roles": [],
+                "userId": "bob",
+            },
+            {
+                "@odata.type": "#microsoft.graph.aadUserConversationMember",
+                "roles": "owner",
+                "userId": U["2"].upper(),
+                "tenantId": TENANT.upper(),
+            },  # case never matters
+            {"roles": []},
+        ]
+    }
     assert c.acl(http, S_PRIV, None).readers == frozenset({prin("u", U["2"])})
 
 
@@ -417,12 +517,18 @@ def test_an_unreadable_member_list_raises_and_never_returns_a_part(env, clock):
         c2.acl(http2, S_PRIV, None)
     del fake.status[f"/v1.0/teams/{T1}/channels/{PRIV}/allMembers"]
     fake.cmembers[T1, PRIV]["value"].append(
-        {"@odata.type": "#microsoft.graph.aadUserConversationMember", "roles": [],
-         "userId": U["2"], "tenantId": TENANT})
+        {
+            "@odata.type": "#microsoft.graph.aadUserConversationMember",
+            "roles": [],
+            "userId": U["2"],
+            "tenantId": TENANT,
+        }
+    )
     fake.page = 1  # the second page fails: the first page's readers are never an ACL
     real = fake._list
-    fake._list = lambda rows, path, q: (500, {}, b"{}") if "$skiptoken" in q else real(
-        rows, path, q)
+    fake._list = lambda rows, path, q: (
+        (500, {}, b"{}") if "$skiptoken" in q else real(rows, path, q)
+    )
     c3, http3 = fresh(fake, clock)
     with pytest.raises(Transient):
         c3.acl(http3, S_PRIV, None)
@@ -434,8 +540,13 @@ def test_an_unchanged_acl_is_unchanged_and_a_new_member_changes_it(env):
     with pytest.raises(conn.Unchanged):
         c.acl(http, S_PRIV, first.etag)
     fake.cmembers[T1, PRIV]["value"].append(
-        {"@odata.type": "#microsoft.graph.aadUserConversationMember", "roles": [],
-         "userId": U["2"], "tenantId": TENANT})
+        {
+            "@odata.type": "#microsoft.graph.aadUserConversationMember",
+            "roles": [],
+            "userId": U["2"],
+            "tenantId": TENANT,
+        }
+    )
     second = c.acl(http, S_PRIV, first.etag)
     assert second.etag != first.etag and prin("u", U["2"]) in second.readers
     with pytest.raises(conn.Unchanged):
@@ -446,8 +557,14 @@ def test_an_acl_for_a_channel_that_is_not_listed_is_gone(env):
     fake, c, http = env
     fake.channels[T1]["value"] = [r for r in fake.channels[T1]["value"] if r["id"] != PRIV]
     c2, http2 = fresh(fake, http.run.clock)
-    for scope in (S_PRIV, f"chan:{T1}:19:nosuch@thread.tacv2", S_PRIV.replace(T1, "x"), "garbage",
-                  None, 5):
+    for scope in (
+        S_PRIV,
+        f"chan:{T1}:19:nosuch@thread.tacv2",
+        S_PRIV.replace(T1, "x"),
+        "garbage",
+        None,
+        5,
+    ):
         with pytest.raises(NotFound):
             c2.acl(http2, scope, None)
 
@@ -457,15 +574,19 @@ def test_a_404_past_the_first_page_of_a_list_is_never_read_as_the_scope_being_go
     fake.page = 2
     fake.msgs += [msg(f"17000000002{n}", PRIV, "x") for n in range(5)]
     real = fake._list
-    for tail, call in (("/allMembers", lambda c, h: c.acl(h, S_PRIV, None)),
-                       ("/messages", lambda c, h: c.keys(h, S_PRIV)),
-                       ("/channels", lambda c, h: c.scopes(h)),
-                       ("/members", lambda c, h: c.members(h))):
+    for tail, call in (
+        ("/allMembers", lambda c, h: c.acl(h, S_PRIV, None)),
+        ("/messages", lambda c, h: c.keys(h, S_PRIV)),
+        ("/channels", lambda c, h: c.scopes(h)),
+        ("/members", lambda c, h: c.members(h)),
+    ):
         # the channel was just listed, then a later page of the list answers 404: not "gone"
-        fake._list = lambda rows, path, q, t=tail: (404, {}, b"{}") if (
-            path.endswith(t) and "$skiptoken" in q) else real(rows, path, q)
-        fake.channels[T1]["value"] = fake.channels[T1]["value"][:3] if tail != "/channels" else (
-            fake.channels[T1]["value"])
+        fake._list = lambda rows, path, q, t=tail: (
+            (404, {}, b"{}") if (path.endswith(t) and "$skiptoken" in q) else real(rows, path, q)
+        )
+        fake.channels[T1]["value"] = (
+            fake.channels[T1]["value"][:3] if tail != "/channels" else (fake.channels[T1]["value"])
+        )
         c, http = fresh(fake, clock)
         with pytest.raises(SyncError) as e:
             call(c, http)
@@ -473,6 +594,7 @@ def test_a_404_past_the_first_page_of_a_list_is_never_read_as_the_scope_being_go
 
 
 # ---- the group closure (X1) ----------------------------------------------------------------------
+
 
 def test_the_closure_is_flat_users_of_teams_with_a_standard_channel_and_no_guests(env):
     fake, c, http = env
@@ -484,8 +606,9 @@ def test_the_closure_is_flat_users_of_teams_with_a_standard_channel_and_no_guest
 
 def test_a_team_with_no_standard_channel_is_not_in_the_closure_and_is_not_read(env, clock):
     fake, _, _ = env
-    fake.channels[T1]["value"] = [r for r in fake.channels[T1]["value"]
-                                  if r["membershipType"] != "standard"]
+    fake.channels[T1]["value"] = [
+        r for r in fake.channels[T1]["value"] if r["membershipType"] != "standard"
+    ]
     c, http = fresh(fake, clock)
     assert c.members(http) == [(T2, U["3"])]
     assert not fake.calls_to(f"/v1.0/teams/{T1}/members")  # no ACL names `g:<T1>`: not fetched
@@ -495,8 +618,11 @@ def test_the_closure_is_whole_or_raises_and_a_gone_team_has_no_members(env, cloc
     fake, c, http = env
     fake.page = 1
     real = fake._list
-    fake._list = lambda rows, path, q: (500, {}, b"{}") if (
-        path.endswith("/members") and "$skiptoken" in q) else real(rows, path, q)
+    fake._list = lambda rows, path, q: (
+        (500, {}, b"{}")
+        if (path.endswith("/members") and "$skiptoken" in q)
+        else real(rows, path, q)
+    )
     with pytest.raises(Transient):
         c.members(http)
     fake._list = real
@@ -511,15 +637,25 @@ def test_the_closure_is_whole_or_raises_and_a_gone_team_has_no_members(env, cloc
 
 # ---- changes -------------------------------------------------------------------------------------
 
+
 def test_one_round_reads_each_team_and_each_shared_channel(env, clock):
     fake, _, _ = env
     got, cur = drain(fake, clock)
     # a reply and its root are one change; a deleted root is a delete; a system event, a channel of
     # a type we do not read, and a message older than max_age_days are none
-    assert keyed(got) == {K_GEN1: False, K_PRIV: False, K_GEN20: True, K_GEN80: False,
-                          K_SHARED: False, K_OPS: False}
-    assert all(c.scope == conn_teams.scope_of(m[1], m[2]) for c in got
-               if (m := conn_teams.KEY_RE.fullmatch(c.key)))
+    assert keyed(got) == {
+        K_GEN1: False,
+        K_PRIV: False,
+        K_GEN20: True,
+        K_GEN80: False,
+        K_SHARED: False,
+        K_OPS: False,
+    }
+    assert all(
+        c.scope == conn_teams.scope_of(m[1], m[2])
+        for c in got
+        if (m := conn_teams.KEY_RE.fullmatch(c.key))
+    )
     assert not any("0050" in c.key or "0070" in c.key or "0040" in c.key for c in got)
     firsts = [c for c in fake.calls_to("/getAllMessages")]
     flt = firsts[0][3]["$filter"]
@@ -564,12 +700,21 @@ def test_a_shared_channel_is_read_by_its_own_list_cut_to_the_window_and_sees_rep
     assert fake.calls_to(f"/channels/{SHARED}/messages")
     clock.advance(minutes=5)
     assert K_SHARED not in keyed(drain(fake, clock, cur)[0])  # old: not a change again
-    fake.msgs.append(msg("1700000000031", SHARED, "a new reply", reply="1700000000030",
-                         mod="2026-12-08T12:03:00.000Z", by=U["3"]))
+    fake.msgs.append(
+        msg(
+            "1700000000031",
+            SHARED,
+            "a new reply",
+            reply="1700000000030",
+            mod="2026-12-08T12:03:00.000Z",
+            by=U["3"],
+        )
+    )
     assert K_SHARED in keyed(drain(fake, clock, cur)[0])  # the root is old, its reply is not
     fake.msgs[:] = [m for m in fake.msgs if m["id"] != "1700000000031"]
     fake.msgs[[m["id"] for m in fake.msgs].index("1700000000030")]["deletedDateTime"] = (
-        "2026-12-04T09:30:00.000Z")
+        "2026-12-04T09:30:00.000Z"
+    )
     assert keyed(drain(fake, clock, cur)[0])[K_SHARED] is True  # a deleted root is a delete
 
 
@@ -588,12 +733,15 @@ def test_a_page_in_flight_resumes_from_the_cursor_in_a_new_turn(env, clock):
     c2, http2 = fresh(fake, clock)
     c2.changes(http2, cur, 50)
     assert fake.calls_to("/getAllMessages")[-1][3]["$skiptoken"] == "2"
-    assert fake.calls_to("/getAllMessages")[-1][3]["$filter"] == (
-        fake.calls_to("/getAllMessages")[0][3]["$filter"])
+    assert (
+        fake.calls_to("/getAllMessages")[-1][3]["$filter"]
+        == (fake.calls_to("/getAllMessages")[0][3]["$filter"])
+    )
 
 
-def test_an_expired_link_starts_the_stream_over_and_a_corrupt_cursor_starts_the_round_over(env,
-                                                                                         clock):
+def test_an_expired_link_starts_the_stream_over_and_a_corrupt_cursor_starts_the_round_over(
+    env, clock
+):
     fake, c, http = env
     fake.page = 2
     _, cur, _ = c.changes(http, None, 50)
@@ -602,8 +750,12 @@ def test_an_expired_link_starts_the_stream_over_and_a_corrupt_cursor_starts_the_
     got, cur2, more = c2.changes(http2, cur, 50)
     assert got == [] and more and json.loads(cur2)["u"] == ""
     fake.expire_tokens = False
-    for bad in ("not json", "[]", json.dumps({"p": "x", "s": 5, "u": 5, "w": 5}),
-                json.dumps({"p": 99, "s": {"x": 1}, "u": "https://other.test/x", "w": ""})):
+    for bad in (
+        "not json",
+        "[]",
+        json.dumps({"p": "x", "s": 5, "u": 5, "w": 5}),
+        json.dumps({"p": 99, "s": {"x": 1}, "u": "https://other.test/x", "w": ""}),
+    ):
         c3, http3 = fresh(fake, clock)
         assert c3.changes(http3, bad, 50)[0] is not None
     assert not any(c[1] != GRAPH and c[1] != LOGIN for c in fake.calls)  # never off the Graph host
@@ -614,7 +766,8 @@ def test_a_stream_whose_first_page_keeps_answering_404_is_passed_not_retried(env
     gone = c._streams(http)[0][1]  # the first stream is a team stream
     real = fake._all_messages
     fake._all_messages = lambda team, path, q: (
-        (404, {}, b"{}") if team == gone else real(team, path, q))
+        (404, {}, b"{}") if team == gone else real(team, path, q)
+    )
     got, cur, more = c.changes(http, None, 50)
     st = json.loads(cur)
     assert got == [] and more and st["p"] == 1 and st["u"] == "" and gone not in st["s"]
@@ -624,8 +777,14 @@ def test_a_stream_whose_first_page_keeps_answering_404_is_passed_not_retried(env
 
 def test_a_cursor_link_to_another_host_is_refused_not_followed(env, clock):
     fake, c, http = env
-    bad = json.dumps({"p": 0, "s": {}, "w": "2026-12-08T12:00:00.000Z",
-                      "u": "https://evil.test/v1.0/teams/x/channels/getAllMessages"})
+    bad = json.dumps(
+        {
+            "p": 0,
+            "s": {},
+            "w": "2026-12-08T12:00:00.000Z",
+            "u": "https://evil.test/v1.0/teams/x/channels/getAllMessages",
+        }
+    )
     with pytest.raises(SyncError) as e:
         c.changes(http, bad, 50)
     assert e.value.reason == "bad_host"
@@ -641,14 +800,17 @@ def test_no_team_means_no_changes_and_a_small_budget_is_fine(env, clock):
 
 def test_a_message_of_a_channel_that_is_not_listed_or_with_a_bad_id_is_never_a_change(env, clock):
     fake, _, _ = env
-    fake.msgs += [msg("1700000000100", "19:nosuch@thread.tacv2", "x"),
-                  msg("17000000001xx", GEN, "x"),
-                  msg("1700000000101", GEN, "x", team=T2)]  # a message that names the wrong team
+    fake.msgs += [
+        msg("1700000000100", "19:nosuch@thread.tacv2", "x"),
+        msg("17000000001xx", GEN, "x"),
+        msg("1700000000101", GEN, "x", team=T2),
+    ]  # a message that names the wrong team
     got, _ = drain(fake, clock)
     assert all("nosuch" not in c.key and "1xx" not in c.key and "101" not in c.key for c in got)
 
 
 # ---- one item ------------------------------------------------------------------------------------
+
 
 def test_a_thread_is_its_root_and_replies_as_plain_text(env):
     fake, c, http = env
@@ -704,13 +866,21 @@ def test_html_without_text_and_hostile_markup_never_crash(env):
 
 # ---- reconcile listing ---------------------------------------------------------------------------
 
+
 def test_keys_are_the_live_recent_roots_of_a_channel(env):
     fake, c, http = env
     assert c.keys(http, S_GEN) == sorted([K_GEN1, K_GEN80])  # not the tombstone, not June's
     assert c.keys(http, S_PRIV) == [K_PRIV] and c.keys(http, S_SHARED) == [K_SHARED]
     assert c.keys(http, S_OPS) == [K_OPS]
-    fake.msgs.append(msg("1700000000130", GEN, "a recent reply to June's root",
-                         reply="1700000000070", mod="2026-12-07T08:00:00.000Z"))
+    fake.msgs.append(
+        msg(
+            "1700000000130",
+            GEN,
+            "a recent reply to June's root",
+            reply="1700000000070",
+            mod="2026-12-07T08:00:00.000Z",
+        )
+    )
     assert thread_key(T1, GEN, "1700000000070") in c.keys(http, S_GEN)  # old root, new reply
 
 
@@ -718,8 +888,9 @@ def test_keys_raise_on_a_listing_that_does_not_finish_and_name_a_gone_scope(env,
     fake, c, http = env
     fake.page = 1
     real = fake._list
-    fake._list = lambda rows, path, q: (500, {}, b"{}") if "$skiptoken" in q else real(
-        rows, path, q)
+    fake._list = lambda rows, path, q: (
+        (500, {}, b"{}") if "$skiptoken" in q else real(rows, path, q)
+    )
     with pytest.raises(Transient):
         c.keys(http, S_GEN)
     fake._list = real
@@ -730,6 +901,7 @@ def test_keys_raise_on_a_listing_that_does_not_finish_and_name_a_gone_scope(env,
 
 
 # ---- identities ----------------------------------------------------------------------------------
+
 
 def test_identities_are_enabled_members_of_a_verified_domain_and_never_a_guest(env):
     fake, c, http = env
@@ -742,16 +914,25 @@ def test_identities_are_enabled_members_of_a_verified_domain_and_never_a_guest(e
 
 # ---- no secret in a log, an error or a result ----------------------------------------------------
 
+
 def test_no_key_or_token_reaches_a_log_an_error_or_a_result(env, caplog, clock):
     fake, c, http = env
     caplog.set_level(logging.DEBUG)
-    seen = [repr(c.scopes(http)), repr(c.acl(http, S_PRIV, None)), repr(c.text(http, K_GEN1)),
-            repr(c.members(http)), repr(c.keys(http, S_GEN)), repr(drain(fake, clock))]
+    seen = [
+        repr(c.scopes(http)),
+        repr(c.acl(http, S_PRIV, None)),
+        repr(c.text(http, K_GEN1)),
+        repr(c.members(http)),
+        repr(c.keys(http, S_GEN)),
+        repr(drain(fake, clock)),
+    ]
     for path in (f"/v1.0/teams/{T1}/channels/{PRIV}/allMembers", f"/v1.0/teams/{T1}/members"):
         fake.status[path] = 502
         c2, http2 = fresh(fake, clock)
-        for call in (lambda c=c2, h=http2: c.acl(h, S_PRIV, None),
-                     lambda c=c2, h=http2: c.members(h)):
+        for call in (
+            lambda c=c2, h=http2: c.acl(h, S_PRIV, None),
+            lambda c=c2, h=http2: c.members(h),
+        ):
             try:
                 call()
             except Exception as e:  # noqa: BLE001
@@ -764,6 +945,7 @@ def test_no_key_or_token_reaches_a_log_an_error_or_a_result(env, caplog, clock):
 
 # ---- end to end through the sync job -------------------------------------------------------------
 
+
 class World:
     """`conn_sync.sync_all` with the fake Teams as `fetch`, a fake clock and credential."""
 
@@ -773,8 +955,9 @@ class World:
         credstore.put(conn.cred_name(CID), KEY)
 
     def sync(self):
-        return conn_sync.sync_all(self.root, clock=self.clock, rng=lambda: self.rng,
-                                  fetch=self.fake).get(CID)
+        return conn_sync.sync_all(
+            self.root, clock=self.clock, rng=lambda: self.rng, fetch=self.fake
+        ).get(CID)
 
     def reader(self):
         return ConnStore.reader(self.root, CID, "teams", self.clock)
@@ -782,8 +965,14 @@ class World:
     def readers(self, key) -> set[str]:
         s = self.reader()
         try:
-            return {r[0] for r in s._q("SELECT principal FROM readers r JOIN scopes s ON "
-                                       "s.acl = r.acl WHERE s.ext = ?", (key,))}
+            return {
+                r[0]
+                for r in s._q(
+                    "SELECT principal FROM readers r JOIN scopes s ON "
+                    "s.acl = r.acl WHERE s.ext = ?",
+                    (key,),
+                )
+            }
         finally:
             s.close()
 
@@ -877,8 +1066,9 @@ def test_a_person_removed_from_a_private_channel_loses_read_within_one_acl_pass(
 
 def test_a_person_removed_from_a_team_loses_the_standard_channels_when_the_closure_refreshes(gate):
     w, world = gate
-    world.fake.tmembers[T1]["value"] = [r for r in world.fake.tmembers[T1]["value"]
-                                        if r.get("userId") != U["2"]]
+    world.fake.tmembers[T1]["value"] = [
+        r for r in world.fake.tmembers[T1]["value"] if r.get("userId") != U["2"]
+    ]
     world.clock.advance(minutes=11)
     assert world.sync()["error"] == "none"
     assert titles(w, "b") == set() and titles(w, "a") == {T_GEN1, T_GEN80, T_PRIV}
@@ -941,8 +1131,16 @@ def test_a_deleted_root_deletes_the_thread_and_a_deleted_reply_re_renders_it(gat
     r = world.sync()
     assert r["error"] == "none" and r["deleted"] >= 1
     assert K_GEN1 not in world.stored() and T_GEN1 not in titles(w, "a")
-    world.fake.msgs.append(msg("1700000000140", PRIV, "now with a fresh reply zzfresh", by=U["1"],
-                               reply="1700000000010", mod=recent(world)))
+    world.fake.msgs.append(
+        msg(
+            "1700000000140",
+            PRIV,
+            "now with a fresh reply zzfresh",
+            by=U["1"],
+            reply="1700000000010",
+            mod=recent(world),
+        )
+    )
     world.clock.advance(minutes=5)
     world.sync()
     s = world.reader()
@@ -954,8 +1152,9 @@ def test_a_deleted_root_deletes_the_thread_and_a_deleted_reply_re_renders_it(gat
 def test_a_thread_that_vanishes_without_an_event_leaves_at_the_reconcile(gate):
     w, world = gate
     assert K_OPS in world.stored() and K_SHARED in world.stored()
-    world.fake.msgs = [m for m in world.fake.msgs if m["id"] not in ("1700000000060",
-                                                                      "1700000000030")]
+    world.fake.msgs = [
+        m for m in world.fake.msgs if m["id"] not in ("1700000000060", "1700000000030")
+    ]
     world.clock.advance(minutes=61)
     r = world.sync()
     assert r["error"] == "none" and r["deleted"] >= 2
@@ -965,8 +1164,9 @@ def test_a_thread_that_vanishes_without_an_event_leaves_at_the_reconcile(gate):
 
 def test_a_channel_that_is_deleted_upstream_takes_its_threads_and_scope_with_it(gate):
     w, world = gate
-    world.fake.channels[T1]["value"] = [r for r in world.fake.channels[T1]["value"]
-                                        if r["id"] != PRIV]
+    world.fake.channels[T1]["value"] = [
+        r for r in world.fake.channels[T1]["value"] if r["id"] != PRIV
+    ]
     world.clock.advance(minutes=11)
     r = world.sync()
     assert r["error"] == "none" and K_PRIV not in world.stored()
@@ -976,8 +1176,15 @@ def test_a_channel_that_is_deleted_upstream_takes_its_threads_and_scope_with_it(
 def test_a_new_thread_shows_to_its_readers_only(gate):
     w, world = gate
     world.clock.advance(minutes=6)
-    world.fake.msgs.append(msg("1700000000150", PRIV, "fresh secret newprivword teamscorpus",
-                               mod=recent(world), subject="Fresh"))
+    world.fake.msgs.append(
+        msg(
+            "1700000000150",
+            PRIV,
+            "fresh secret newprivword teamscorpus",
+            mod=recent(world),
+            subject="Fresh",
+        )
+    )
     world.sync()
     assert "Fresh" in titles(w, "a") and "Fresh" not in titles(w, "b")
     assert "Fresh" not in titles(w, "admin")
@@ -1004,15 +1211,21 @@ def test_no_secret_token_or_chat_path_reaches_any_file_or_log(gate, caplog):
     world.fake.status.clear()
     world.clock.advance(minutes=11)
     world.sync()
-    blobs = b"".join(p.read_bytes() for p in Path(world.root).rglob("*")
-                     if p.is_file() and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
-                     and "-wal" not in p.name and "-shm" not in p.name)
+    blobs = b"".join(
+        p.read_bytes()
+        for p in Path(world.root).rglob("*")
+        if p.is_file()
+        and p.suffix in (".db", ".jsonl", ".yaml", ".log", "")
+        and "-wal" not in p.name
+        and "-shm" not in p.name
+    )
     logs = caplog.text + repr(r)
     for secret in (*(t.encode() for t in world.fake.issued), KEY):
         assert secret not in blobs, secret[:12]
         assert secret.decode("latin-1") not in logs
     assert b"upstream said" not in blobs and "upstream said" not in logs
-    audit_log = "\n".join(p.read_text("utf-8", "replace")
-                         for p in Path(world.root).rglob("*.jsonl"))
+    audit_log = "\n".join(
+        p.read_text("utf-8", "replace") for p in Path(world.root).rglob("*.jsonl")
+    )
     assert "tok-" not in audit_log and SECRET not in audit_log
     assert all(c[1] in (GRAPH, LOGIN) for c in world.fake.calls)

@@ -31,8 +31,12 @@ def test_a_prefetched_prime_p75_is_under_15_ms(tmp_path, capsys):
     Index(Vault(root), Catalog.load(Vault(root)))  # the store a brain starts from
     got = bench.prefetch_lat(root, 20)
     with capsys.disabled():
-        print("\nprefetched prime, 2,000 pages, hit / miss p50 p75 p95 ms: "
-              + " / ".join(" ".join(f"{got[k][m]:.1f}" for m in ("p50_ms", "p75_ms", "p95_ms"))
-                           for k in ("hit", "miss")))
+        print(
+            "\nprefetched prime, 2,000 pages, hit / miss p50 p75 p95 ms: "
+            + " / ".join(
+                " ".join(f"{got[k][m]:.1f}" for m in ("p50_ms", "p75_ms", "p95_ms"))
+                for k in ("hit", "miss")
+            )
+        )
     assert got["hit"]["p75_ms"] < 15, got["hit"]
     assert got["hit"]["p50_ms"] < got["miss"]["p50_ms"]

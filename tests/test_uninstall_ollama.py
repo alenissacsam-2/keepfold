@@ -1,4 +1,5 @@
 """`uninstall_steps` removes the Linux Ollama systemd user unit Setup wrote, never Ollama itself."""
+
 import types
 
 import pytest
@@ -6,8 +7,9 @@ import pytest
 from keepfold import cli
 from keepfold.app import actions, desktop, wizard
 
-OLLAMA_LINE = ("Ollama and its models stay; remove them from your apps list "
-               "if you no longer want them.")
+OLLAMA_LINE = (
+    "Ollama and its models stay; remove them from your apps list if you no longer want them."
+)
 
 
 @pytest.fixture
@@ -34,8 +36,10 @@ def test_unit_is_stopped_removed_and_reloaded(home, steps):
     out = []
     assert cli.uninstall_steps(out.append) is False
     assert not unit.exists()
-    assert steps == [["systemctl", "--user", "disable", "--now", "keepfold-ollama.service"],
-                     ["systemctl", "--user", "daemon-reload"]]
+    assert steps == [
+        ["systemctl", "--user", "disable", "--now", "keepfold-ollama.service"],
+        ["systemctl", "--user", "daemon-reload"],
+    ]
     assert any(line.startswith("removed ") and str(unit) in line for line in out)
     assert OLLAMA_LINE in out
 
