@@ -1499,18 +1499,23 @@ class IndexStore:
         not stay in the WAL) or the WAL passed WAL_CAP, else PASSIVE (a try that copies what no
         reader pins and never waits). A busy TRUNCATE leaves `_rewrote` set: the next step
         tries again."""
-        if self.path is None or self._db is None:
-            return
-        try:
-            big = self.path.with_name(DB_FILE + "-wal").stat().st_size > WAL_CAP
-        except OSError:
-            big = False
-        if self._rewrote or big:
-            was, self._rewrote = self._rewrote, False
-            if not self._checkpoint("TRUNCATE"):
-                self._rewrote = was
-        else:
-            self._checkpoint("PASSIVE")
+        if self.path is None or not self.lock.acquire(blocking=False):
+            return  # a busy store is tried at the next step; a release, which holds the lock
+        try:  # through its close, is never met by a connection of this step on the file
+            if self._db is None:
+                return
+            try:
+                big = self.path.with_name(DB_FILE + "-wal").stat().st_size > WAL_CAP
+            except OSError:
+                big = False
+            if self._rewrote or big:
+                was, self._rewrote = self._rewrote, False
+                if not self._checkpoint("TRUNCATE"):
+                    self._rewrote = was
+            else:
+                self._checkpoint("PASSIVE")
+        finally:
+            self.lock.release()
 
     def _prepare_items(self, items, start: int, snap, errors: list[str]
                        ) -> list[tuple[_Prep | None, tuple]]:
