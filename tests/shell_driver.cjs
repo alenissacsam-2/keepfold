@@ -13,6 +13,7 @@ const launch = () => spawn(cfg.browser, ['--headless=new', '--remote-debugging-p
   '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync',
   '--disable-background-networking', '--mute-audio', '--window-size=1440,900', 'about:blank'], { stdio: 'ignore' });
 let proc = launch();
+process.on('exit', () => { try { proc.kill(); } catch (e) { /* gone */ } });  // every exit path, the fatal ones too: a POSIX browser outlives its parent
 const out = { errors: [], csp: [], styles: 0, results: [] };
 // `where` is the step running and `lastCall` the CDP call sent last: a watchdog that names them tells a page that never loaded from a
 // step that never settled, and a browser that is gone from one that hangs
@@ -54,7 +55,7 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
     } else if (msg.method === 'Runtime.consoleAPICalled' && p.type === 'error') {
       out.errors.push('console.error ' + p.args.map((a) => a.value || a.description).join(' '));
     } else if (msg.method === 'Log.entryAdded' && p.entry.level === 'error') {
-      out.errors.push('log ' + p.entry.source + ': ' + p.entry.text);
+      out.errors.push('log ' + p.entry.source + ': ' + p.entry.text + (p.entry.url ? ' (' + p.entry.url + ')' : ''));
     }
     for (const w of once.splice(0)) if (!w(msg)) once.push(w);
   });
