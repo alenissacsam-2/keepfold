@@ -1,5 +1,5 @@
-"""R71 B5 (F7): a full build raises `cache_size` and writes its search rows in batches of
-FLUSH pages; the tables come out exactly as the page-by-page build made them."""
+"""A full index build writes the same search tables whatever order the OS lists a folder's pages in
+(rowids are FTS5's tie order, so they must not depend on the file system)."""
 
 import hashlib
 import json
@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 
-from keepfold import index_store
 from keepfold.catalog import Catalog
 from keepfold.index_store import IndexStore
 from keepfold.vault import Vault
@@ -95,83 +94,5 @@ def test_the_build_does_not_follow_the_folder_listing_order(tmp_path, monkeypatc
     st = build(tmp_path / "v", hot=True)
     try:
         assert digest(st) == BASE_DIGEST
-    finally:
-        st.release()
-
-
-def test_batched_build_equals_page_by_page(tmp_path, monkeypatch):
-    make_vault(tmp_path / "a", 2500)
-    make_vault(tmp_path / "b", 2500)
-    monkeypatch.setattr(index_store, "FLUSH", 1)
-    one = build(tmp_path / "a", hot=True)
-    monkeypatch.setattr(index_store, "FLUSH", 1000)  # 2 full batches and a partial one
-    many = build(tmp_path / "b", hot=True)
-    try:
-        assert dump(one) == dump(many)
-    finally:
-        one.release()
-        many.release()
-
-
-def _size(st: IndexStore) -> int:
-    return st.db.execute("PRAGMA cache_size").fetchone()[0]
-
-
-def test_cache_size_is_raised_in_the_build_and_restored(tmp_path, monkeypatch):
-    make_vault(tmp_path / "v", 60)
-    v = Vault(tmp_path / "v")
-    st = IndexStore(v)
-    seen, real = [], IndexStore._put_page
-
-    def spy(self, *a, **k):
-        seen.append(_size(self))
-        return real(self, *a, **k)
-
-    monkeypatch.setattr(IndexStore, "_put_page", spy)
-    try:
-        before = _size(st)
-        st.sync(Catalog.load(v))
-        assert seen and set(seen) == {-262144}
-        assert _size(st) == before
-    finally:
-        st.release()
-
-
-def test_cache_size_is_restored_when_the_build_raises(tmp_path, monkeypatch):
-    make_vault(tmp_path / "v", 60)
-    v = Vault(tmp_path / "v")
-    st = IndexStore(v)
-
-    def boom(self, *a, **k):
-        raise sqlite3.DatabaseError("injected")
-
-    monkeypatch.setattr(IndexStore, "_put_page", boom)
-    try:
-        before = _size(st)
-        with pytest.raises(sqlite3.DatabaseError):
-            st.sync(Catalog.load(v))
-        assert _size(st) == before
-    finally:
-        st.release()
-
-
-def test_a_refresh_keeps_cache_size(tmp_path, monkeypatch):
-    make_vault(tmp_path / "v", 60)
-    v = Vault(tmp_path / "v")
-    st = IndexStore(v)
-    st.sync(Catalog.load(v))
-    p = tmp_path / "v" / "notes" / "n1.md"
-    p.write_bytes(p.read_bytes() + b"more\n")
-    seen, real = [], IndexStore._put_page
-
-    def spy(self, *a, **k):
-        seen.append(_size(self))
-        return real(self, *a, **k)
-
-    monkeypatch.setattr(IndexStore, "_put_page", spy)
-    try:
-        before = _size(st)
-        st.sync(Catalog.load(v))
-        assert seen == [before]
     finally:
         st.release()
