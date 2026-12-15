@@ -1,2 +1,10 @@
 # ruff format over every Python file: mechanical, no hand edits
 d42ce3daec214d21d8a721b5f12dbaae9c55a227
+
+# ee connector readability pass: shared helpers and function splits, no behaviour change
+a1a08b323be1b7cd8a7056e8acd53ef26d864c02
+135b5d6109b458738b5a5b52e74154490b0ccbf9
+b9b359e6b9d0829d8f2a34a3fa5dbb0c682ecf1f
+c3f8d42e0d99c40fa568c890fd8a920b0221ccd0
+6ceaf5060749b2417ad70836edc77fb7905f2c05
+963e91db4001ea08a304d07ed72387bfcb3662e4
