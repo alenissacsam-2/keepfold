@@ -13,6 +13,8 @@ string of the table: a string that is both ("Profile" the page, "Profile" the wo
 The same helpers take the screenshots (KEEPFOLD_SHOTS=<folder>: `<lang>-<section>.png`, 1280x800, hi and ml)."""
 
 import json
+import os
+from pathlib import Path
 
 import pytest
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
@@ -37,8 +39,6 @@ TABS = ["home", "brain", "library", "you", "timeline", "ideas", "study", "help"]
 
 # window.__sweep(label, root) -> {label, text: [unbracketed visible text], over: [overflowing controls]}
 SWEEP = r"""
-// product names that read the same in every language and are not in the glossary's keep list
-const NAMES = new Set(['YouTube']);
 window.__sweep = (label, root = 'body') => {  // root: a selector, to judge one dialog and not the page behind it
   if (!document.querySelector(root)) return { label, text: ['no element for ' + root], over: [] };
   const skip = 'script,style,noscript,svg,canvas,textarea,kbd,[data-user-content],[translate=no],[lang]:not(html)';
@@ -52,7 +52,7 @@ window.__sweep = (label, root = 'body') => {  // root: a selector, to judge one 
     texts++;
     // bracketed, a part of a bracketed string, or the digits around a bracketed month name
     if (s.startsWith('[') || s.endsWith(']') || !/\p{L}/u.test(s.replace(/\[[^\]]*\]/g, ''))) continue;
-    if (NAMES.has(s) || (blob.includes(s) && !keys.has(s))) continue;  // what the server sent and the table does not hold
+    if ((blob.includes(s) && !keys.has(s))) continue;  // what the server sent and the table does not hold
     // a bracketed sentence cut by inline parts ("[Press ", <kbd>Ctrl</kbd>, "~~]"): the node sits inside a bracket opened earlier in a block near it
     let a = p, whole = false;
     for (let i = 0; i < 4 && a && a !== document.body && !whole; i++, a = a.parentElement) {
@@ -187,3 +187,26 @@ def test_the_sweep_sees_a_bare_word_a_cut_off_button_and_skips_user_content(tmp_
     probe = out["vals"][2]
     assert [t.split("  @")[0] for t in probe["text"]] == ["Bare words"], probe
     assert len(probe["over"]) == 2 and "wide" in probe["over"][0] and "tall" in probe["over"][1], probe
+
+
+@pytest.mark.skipif(not os.environ.get("KEEPFOLD_SHOTS"), reason="set KEEPFOLD_SHOTS=<folder> for the Hindi and Malayalam screenshots")
+@pytest.mark.parametrize("lang", ["hi", "ml"])
+def test_screenshots_of_every_section_tab_and_the_capture_window(tmp_path, live, monkeypatch, lang):
+    """The lead's eyes (G19 8.11): clipped matras, broken conjuncts, wrapping that hides meaning. 1280x800."""
+    monkeypatch.setenv("KEEPFOLD_LANG", lang)
+    d = Path(os.environ["KEEPFOLD_SHOTS"])
+    d.mkdir(parents=True, exist_ok=True)
+    base = f"http://127.0.0.1:{live.port}"
+    shot = lambda name: {"op": "shot", "path": str(d / f"{lang}-{name}.png")}  # noqa: E731
+    app = [until(f"document.documentElement.lang === '{lang}' && !!document.querySelector('main h1')", 20000), wait(600)]
+    for sec in SECTION_IDS:
+        app += go(sec) + [wait(300), shot(sec)]
+    out = run_page(tmp_path, f"{base}/manage?t={live.token}#tonight", app, width=1280, height=800, limit=200)
+    assert out["errors"] == [] and out["csp"] == []
+    dash = [until("!!document.querySelector('#view-home h1')", 20000), wait(800)]
+    for tab in TABS:
+        dash += [click(f"#tab-{tab}"), until(f"!!document.querySelector('#view-{tab}')", 8000), wait(1200), shot(f"dash-{tab}")]
+    out = run_page(tmp_path, f"{base}/?t={live.token}", dash, width=1280, height=800, limit=240)
+    assert out["errors"] == [] and out["csp"] == []
+    out = run_page(tmp_path, f"{base}/capture?t={live.token}", [until("!!document.getElementById('cap')", 15000), wait(400), shot("capture")], width=1280, height=800, limit=100)
+    assert out["errors"] == [] and out["csp"] == []

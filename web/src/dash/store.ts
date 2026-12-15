@@ -144,7 +144,7 @@ export async function setPrivate(on: boolean) {
 export async function applyUpdate() {
   try {
     await dapi('/api/update/apply', {});
-    toast('Keepfold is closing to install the update. It reopens by itself when it is done.');
+    toast(t('Keepfold is closing to install the update. It reopens by itself when it is done.'));
   } catch (e) {
     toast.error((e as Error).message);
   }

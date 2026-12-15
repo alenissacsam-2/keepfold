@@ -237,3 +237,22 @@ def test_no_text_literal_is_left_in_the_web_source():
     allow = json.loads((ROOT / "web" / "scripts" / "strings-allow.json").read_text(encoding="utf-8"))
     shown = [s for k, v in allow.items() if k != "_why" for s in v if re.search(r"[A-Za-z]{3}", s) and not re.fullmatch(r"[a-z{}][\w{} .:/-]*", s)]
     assert len(shown) < 40, shown
+
+
+@needs_node
+@needs_vite
+def test_the_literal_lint_flags_a_sentence_outside_jsx_but_not_a_wrapped_or_compared_one(tmp_path):
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "main.ts").write_text(
+        "import { t } from './i18n';\n"
+        "const a = 'A bare sentence here.';\n"  # flagged
+        "const b = t('A wrapped sentence here.');\n"
+        "if (a === 'Compared to this text.') console.log('Logged for developers.');\n"
+        "const c = `Template with ${a} inside.`;\n",  # flagged
+        encoding="utf-8")
+    none = tmp_path / "none.json"
+    none.write_text("{}", encoding="utf-8")
+    r = _strings(src, "--strict", "--allow", str(none))
+    assert r.returncode == 1
+    assert [ln.split(" prose ")[0] for ln in r.stdout.splitlines() if " prose " in ln] == ["main.ts:2:", "main.ts:5:"], r.stdout

@@ -193,7 +193,7 @@ export function ReviewCard({ c }: { c: CardSpec }) {
     if (cards.length && !cards.some((x) => x.getAttribute('tabindex') === '0')) roving(cards, 0);
   }, []);
   const label = c.label ?? c.title;
-  const acts: Act[] = c.skip ? [...c.acts, { text: 'Skip', aria: `Skip: ${label}`, key: 's', run: (el) => skip(el, c.skip as string) }] : c.acts;
+  const acts: Act[] = c.skip ? [...c.acts, { text: t('Skip'), aria: t('Skip: {label}', { label }), key: 's', run: (el) => skip(el, c.skip as string) }] : c.acts;
   return (
     <IndexCard
       ref={ref}
@@ -261,7 +261,7 @@ export function ReviewCard({ c }: { c: CardSpec }) {
   );
 }
 
-const CLEARED = 'That was the last one. Nothing more waits here.';
+const CLEARED = t('That was the last one. Nothing more waits here.');
 /** The cards of a board are sheets on the ground, an h2 over them; empty: one line in ink-soft. `empty` is the first-use line; a board that
  *  held cards in this view and now holds none shows `cleared` instead (RULES-13DEC: first use and cleared are two states). */
 export function Group({ title, note, action, id, empty, cleared = CLEARED, children }: { title: string; note?: ReactNode; action?: ReactNode; id?: string; empty?: string; cleared?: string; children?: ReactNode }) {

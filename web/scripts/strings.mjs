@@ -25,6 +25,7 @@ const ALLOW = resolve(opt('--allow', here('./strings-allow.json')));
 // the three pages (vite.config.ts): the entry files, and so which keys each page is sent
 const ENTRIES = { app: 'main.tsx', dash: 'dash.tsx', capture: 'capture.ts' };
 const CALLS = new Set(['t', 'tn', 'tc', 'tr']);
+const PROSE = true; // the sentences outside JSX count too (plan 8.1)
 const TEXT_ATTRS = new Set(['title', 'alt', 'placeholder', 'aria-label', 'aria-description', 'aria-roledescription', 'aria-valuetext', 'word', 'label', 'detail', 'help', 'heading', 'caption', 'hint', 'description', 'tooltip', 'text', 'summary', 'sub', 'right']);
 
 const posix = (p) => p.replaceAll('\\', '/');
@@ -139,6 +140,7 @@ function lint() {
   const found = [], inAttr = new Set(); // an attribute's own {...} is read with the attribute
   for (const [f, { ast, code }] of parsed) {
     const ok = new Set([...(allow['*'] ?? []), ...(allow['src/' + rel(f)] ?? [])]);
+    if (PROSE) for (const l of prose(f, ast, code, ok)) found.push(l);
     const add = (n, kind, text) => {
       const t = text.replace(/\s+/g, ' ').trim();
       if (hasLetter(t) && !ok.has(t)) found.push(`${rel(f)}:${lineOf(code, n.start)}: ${kind} "${t}"`);
@@ -154,6 +156,32 @@ function lint() {
     });
   }
   return found;
+}
+
+// ---- prose literals outside JSX (plan 8.1): a string or template that reads as a sentence, not wrapped in t/tn/tc/tr ----
+// Not text the user reads: console and Error arguments, imports, object keys, comparisons, DOM and string method arguments, fetch and API paths.
+const QUIET_CALLS = new Set(['fetch', 'querySelector', 'querySelectorAll', 'closest', 'matches', 'getElementById', 'getAttribute', 'setAttribute', 'hasAttribute',
+  'removeAttribute', 'addEventListener', 'removeEventListener', 'includes', 'startsWith', 'endsWith', 'indexOf', 'test', 'replace', 'replaceAll', 'split', 'match', 'getItem', 'setItem',
+  'removeItem', 'matchMedia', 'dispatchEvent', 'createElement', 'add', 'has', 'delete', 'get', 'set', 'push', 'join', 'padStart', 'padEnd', 'localeCompare', 'toLocaleString', 'format',
+  'RegExp', 'api', 'dapi', 'post', 'job', 'Error', 'TypeError', 'Date', 'CustomEvent', 'Event', 'URL', 'Intl']);
+const calleeName = (c) => (c?.type === 'Identifier' ? c.name : c?.type === 'MemberExpression' && !c.computed ? c.property.name : c?.type === 'MemberExpression' ? '' : '');
+const isProse = (t) => /\p{L}/u.test(t) && /\s/.test(t.trim()) && /^[A-Z]|[.?!:]$/.test(t.trim()) && !/^\/|:\/\//.test(t.trim());
+function prose(f, ast, code, ok) {
+  const out = [];
+  const go = (n, par, anc) => {
+    const text = n.type === 'Literal' && typeof n.value === 'string' ? n.value : n.type === 'TemplateLiteral' ? n.quasis.map((q) => q.value.cooked).join('{}') : null;
+    if (text !== null && !anc.some((a) => a.type === 'ImportDeclaration' || a.type === 'ExportNamedDeclaration' && a.source || a.type === 'JSXAttribute' || a.type === 'TSLiteralType' || a.type === 'TSTypeAnnotation')) {
+      const quiet = (par?.type === 'CallExpression' || par?.type === 'NewExpression') && (CALLS.has(calleeName(par.callee)) || QUIET_CALLS.has(calleeName(par.callee)) || calleeName(par.callee) === 'log' || par.callee?.object?.name === 'console')
+        || par?.type === 'ThrowStatement' || par?.type === 'SwitchCase' || par?.type === 'TaggedTemplateExpression' || par?.type === 'ExpressionStatement' // 'use strict' and a lone string
+        || par?.type === 'BinaryExpression' && ['===', '!==', '==', '!=', 'in'].includes(par.operator)
+        || par?.type === 'Property' && par.key === n && !par.computed || par?.type === 'MemberExpression' && par.computed || par?.type === 'MethodDefinition';
+      const t = text.replace(/\s+/g, ' ').trim();
+      if (!quiet && isProse(t) && !ok.has(t)) out.push(`${rel(f)}:${lineOf(code, n.start)}: prose "${t}"`);
+    }
+    for (const k of kids(n)) go(k, n, [...anc, n]);
+  };
+  go(ast, null, []);
+  return out;
 }
 
 // ---- --rename "old" "new" over the language files ----

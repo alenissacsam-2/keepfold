@@ -543,15 +543,6 @@
     ],
     "plural": false
   },
-  "Add date for {name}": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Exams.tsx"
-    ],
-    "plural": false
-  },
   "Add goal": {
     "where": [
       "app"
@@ -2788,6 +2779,15 @@
     "files": [
       "src/makers.tsx",
       "src/screens/review.tsx"
+    ],
+    "plural": false
+  },
+  "Could not be read; close that browser and scan again.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/HistoryRows.tsx"
     ],
     "plural": false
   },
@@ -6010,6 +6010,15 @@
     ],
     "plural": false
   },
+  "Keepfold is closing to install the update. It reopens by itself when it is done.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/store.ts"
+    ],
+    "plural": false
+  },
   "Keepfold is closing to install the update. It reopens by itself when it is done; you can close this tab.": {
     "where": [
       "app"
@@ -7129,60 +7138,6 @@
     ],
     "files": [
       "src/dash/home/Hero.tsx"
-    ],
-    "plural": false
-  },
-  "Mark {name} as no result": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Exams.tsx"
-    ],
-    "plural": false
-  },
-  "Mark {name} as not sure": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Exams.tsx"
-    ],
-    "plural": false
-  },
-  "Mark {name} done": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Exams.tsx"
-    ],
-    "plural": false
-  },
-  "Mark {name} failed": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Exams.tsx"
-    ],
-    "plural": false
-  },
-  "Mark {name} passed": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Exams.tsx"
-    ],
-    "plural": false
-  },
-  "Mark {name} taken": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Exams.tsx"
     ],
     "plural": false
   },
@@ -8500,6 +8455,15 @@
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Not counted yet: Scan reads the counts only.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/HistoryRows.tsx"
     ],
     "plural": false
   },
@@ -12288,15 +12252,6 @@
     ],
     "plural": false
   },
-  "Set a new deadline for {name}": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Exams.tsx"
-    ],
-    "plural": false
-  },
   "Set aside": {
     "where": [
       "app"
@@ -12818,6 +12773,7 @@
       "app"
     ],
     "files": [
+      "src/cards.tsx",
       "src/screens/setup.tsx"
     ],
     "plural": false
@@ -12839,6 +12795,15 @@
     "files": [
       "src/App.tsx",
       "src/dash/App.tsx"
+    ],
+    "plural": false
+  },
+  "Skip: {label}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/cards.tsx"
     ],
     "plural": false
   },
@@ -13723,6 +13688,15 @@
     ],
     "plural": false
   },
+  "That was the last one. Nothing more waits here.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/cards.tsx"
+    ],
+    "plural": false
+  },
   "The 3D brain could not start on this computer.": {
     "where": [
       "dash"
@@ -13738,6 +13712,15 @@
     ],
     "files": [
       "src/actions.tsx"
+    ],
+    "plural": false
+  },
+  "The Keepfold app has stopped. {reopen}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/api.ts"
     ],
     "plural": false
   },
@@ -13762,11 +13745,14 @@
   "The app answered {status}.": {
     "where": [
       "app",
+      "dash",
       "capture"
     ],
     "files": [
+      "src/api.ts",
       "src/capture.ts",
-      "src/chat/state.tsx"
+      "src/chat/state.tsx",
+      "src/dash/api.ts"
     ],
     "plural": false
   },
@@ -14215,6 +14201,15 @@
     ],
     "files": [
       "src/chat/state.tsx"
+    ],
+    "plural": false
+  },
+  "This page lost its key. {reopen}": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/api.ts"
     ],
     "plural": false
   },
@@ -16134,6 +16129,16 @@
     ],
     "plural": false
   },
+  "YouTube": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/model.ts",
+      "src/dash/library/lib.ts"
+    ],
+    "plural": false
+  },
   "YouTube and NotebookLM": {
     "where": [
       "dash"
@@ -17977,6 +17982,15 @@
     ],
     "files": [
       "src/dash/home/Help.tsx"
+    ],
+    "plural": false
+  },
+  "{action}: {name}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Exams.tsx"
     ],
     "plural": false
   },
