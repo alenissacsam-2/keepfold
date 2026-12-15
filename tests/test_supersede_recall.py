@@ -153,7 +153,8 @@ def pure(specs):
                 f"\n\n**Me:** {text}") if mine else f"# {i}\n\n{text}"
         notes[i] = {"kind": kind, "title": i, "body": body,
                     "fields": {"date": day} if day and not mine else {}}
-        hits.append({"id": i, "kind": kind, "title": i, "summary": "", "match": "similar"})
+        hits.append({"id": i, "kind": kind, "title": i, "summary": "", "score": 0.5,
+                     "match": "similar"})
         tags[i] = tag
     return hits, notes, tags.get
 
@@ -308,3 +309,91 @@ def test_a_lazy_row_reads_its_body_on_demand():
     lazy = {i: LazyRow(Store(), i, n["kind"], n["title"], n["fields"]) for i, n in notes.items()}
     assert ids(supersede.latest_first(hits, "What is my rent?", "What is my rent?", og, lazy)) \
         == ["b", "a"]
+
+
+# ---- a "now" question reaches a page the ranking left past the cut ------------------------------
+def pulling(held, pool, topic, calls=None):
+    """The ids latest_first serves over `held`, with `pool` as the pages `more` finds."""
+    hits, notes, og = pure(held + pool)
+    pool_ids = {s[0] for s in pool}
+    held_hits = [h for h in hits if h["id"] not in pool_ids]
+    more = [h for h in hits if h["id"] in pool_ids]
+    more.sort(key=lambda h: notes[h["id"]]["fields"].get("date") or "", reverse=True)
+
+    def find(want):
+        (calls if calls is not None else []).append(want)
+        return more
+    return ids(supersede.latest_first(held_hits, topic, topic, og, notes, find))
+
+
+def test_a_page_that_says_the_change_enters_over_an_older_stating_hit():
+    held = [("a", "chat", OLD, "I work at Acme Foods.", "resource"),
+            ("x", "chat", MID, "The bus was late today.", "resource")]
+    pool = [("n", "chat", NEW, "I changed jobs, so I now work at Zed Labs.", "resource")]
+    assert pulling(held, pool, "Where do I work now?") == ["n", "x"]
+
+
+def test_a_romanised_malayalam_update_enters_the_same_way():
+    held = [("a", "chat", OLD, "Njan pani cheyyunna company Acme aanu.", "resource"),
+            ("x", "chat", MID, "Innu mazha peythu.", "resource")]
+    pool = [("n", "chat", NEW, "Njan job maari, ippo Zed Labs-il pani cheyyunnu.", "resource")]
+    assert pulling(held, pool, "Ippo njan evide pani cheyyunnu?") == ["n", "x"]
+
+
+def test_a_plain_mention_past_the_cut_never_enters():
+    held = [("a", "chat", OLD, "I work at Acme Foods.", "resource"),
+            ("x", "chat", MID, "The bus was late today.", "resource")]
+    pool = [("n", "chat", NEW, "I listen to music while I work.", "resource")]
+    assert pulling(held, pool, "Where do I work now?") == ["a", "x"]
+
+
+def test_a_page_past_the_cut_takes_no_slot_when_no_hit_states_it():
+    held = [("x", "chat", MID, "The bus was late today.", "resource"),
+            ("y", "chat", OLD, "The canteen is shut.", "resource")]
+    pool = [("n", "chat", NEW, "I changed jobs, so I now work at Zed Labs.", "resource")]
+    assert pulling(held, pool, "Where do I work now?") == ["x", "y"]
+
+
+def test_an_older_page_past_the_cut_does_not_displace_a_newer_hit():
+    held = [("a", "chat", NEW, "I work at Zed Labs.", "resource"),
+            ("x", "chat", MID, "The bus was late today.", "resource")]
+    pool = [("n", "chat", OLD, "I changed jobs, so I now work at Acme Foods.", "resource")]
+    assert pulling(held, pool, "Where do I work now?") == ["a", "x"]
+
+
+def test_a_question_that_does_not_ask_now_never_looks_past_the_cut():
+    held = [("a", "chat", OLD, "I work at Acme Foods.", "resource"),
+            ("x", "chat", MID, "The bus was late today.", "resource")]
+    pool = [("n", "chat", NEW, "I changed jobs, so I now work at Zed Labs.", "resource")]
+    asked = []
+    assert pulling(held, pool, "Where do I work?", asked) == ["a", "x"] and asked == []
+
+
+def test_an_outside_page_past_the_cut_never_enters():
+    held = [("a", "chat", OLD, "I work at Acme Foods.", "resource"),
+            ("x", "chat", MID, "The bus was late today.", "resource")]
+    pool = [("n", "AI", NEW, "You changed jobs, so you now work at Zed Labs.", "note")]
+    assert pulling(held, pool, "Where do I work now?") == ["a", "x"]
+
+
+def test_a_common_word_ranking_still_serves_the_newest_change(root, monkeypatch):
+    # every page holds "work", so the ranking is near noise: with a cut of 3 the page that says
+    # the change would miss it. Dates run oldest first, so the change is the newest page.
+    chat(root, "first", "I work at Acme Foods.", OLD)
+    for n in range(8):
+        chat(root, f"filler{n}", "I work with music on. Work is calm now. Work, work.", MID)
+    chat(root, "change", FILLER * 3 + "I changed jobs, so I now work at Zed Labs. " + FILLER * 3,
+         NEW)
+    with monkeypatch.context() as m:
+        m.setattr(supersede, "latest_first", lambda hits, *a: hits)
+        assert "change" not in order(recall(root, "Where do I work now?", limit=3))
+    assert order(recall(root, "Where do I work now?", limit=3))[0] == "change"
+
+
+def test_a_page_past_the_cut_still_obeys_the_date_filter(root):
+    chat(root, "first", "I work at Acme Foods.", OLD)
+    for n in range(8):
+        chat(root, f"filler{n}", "I work with music on. Work is calm now. Work, work.", MID)
+    chat(root, "change", FILLER * 3 + "I changed jobs, so I now work at Zed Labs. " + FILLER * 3,
+         NEW)
+    assert "change" not in order(recall(root, "Where do I work now?", limit=3, until="2026-05-01"))

@@ -131,7 +131,8 @@ TAGS = 50  # //tags kept per chat (R3-5)
 # S9: the AI's answers a page keeps (Chat.reply): per reply, per page, characters a sentence, and
 # the question sentences of a user turn remembered
 PER_REPLY, ANSWERS, ANSWER_CHARS, ASKS = 2, 20, 300, 5
-_SPLIT = re.compile(r"(?<=[.!?])\s+|(?<=[।。！？])\s*|\n+")
+# a closing quote or bracket after the stop ends the sentence too: `aanu." weekend fees entha?`
+_SPLIT = re.compile(r"(?<=[.!?])\s+|(?<=[.!?][\"'”’)»])\s+|(?<=[।。！？])\s*|\n+")
 _BULLET = re.compile(r"^(?:[-*•>#]+|\d+[.)])\s+")
 UNDONE = {"undone": True}  # _ledger's entry for a chat whose latest chat_saved was voided
 # R6: a model's thinking trace in a turn (a pasted DeepSeek or Qwen answer): a closed <think> or
