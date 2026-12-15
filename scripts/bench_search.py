@@ -341,7 +341,7 @@ def _clean(folder: str) -> None:
 
 
 def dump_line(
-    out, key: str, mode: str, q: dict, hits: list[dict], explain: dict | None = None
+    out, key: str, mode: str, q: dict, hits: list[dict], *, explain: dict | None = None
 ) -> None:
     """One rank-dump line (--dump): the top 50 ids and scores of `hits`; a score of `explain`
     (recall's unrounded fused-and-weighted scores) wins over the hit's rounded one."""
@@ -367,6 +367,7 @@ def run(
     idx: Index,
     questions: list[dict],
     embed,
+    *,
     floor: float | None = None,
     fuse: str = "weighted",
     chats: bool = False,
@@ -394,24 +395,53 @@ def run(
             if dump is not None:
                 ex: dict = {}
                 deep = semantic._rank(idx, q["q"], embed, 50, 1, fuse, chats, explain=ex, near=True)
-                dump_line(dump, key, mode, q, deep, ex)
+                dump_line(dump, key, mode, q, deep, explain=ex)
     return out
 
 
+def _title_index() -> dict[str, list[str]]:
+    """A title as Chat's answers show it -> the ids of the docs that carry it."""
+    from keepfold import chat, chat_study
+
+    titles: dict[str, list[str]] = {}
+    for d in load("docs.jsonl"):
+        for t in {d["title"], " ".join(chat_study._title(chat._TAIL.sub("", d["title"])).split())}:
+            titles.setdefault(t, []).append(d["id"])
+    return titles
+
+
+def _chat_row(root: Path, q: dict, titles: dict, settings: dict, today: date) -> dict:
+    """The question through Chat: {id, got, ms, watch}; a code-made answer is scored by the
+    items it names, since the watch list cites whole day pages and a first-time answer none."""
+    from keepfold import chat
+
+    ev: list[dict] = []
+    t = time.perf_counter()
+    chat.reply(Vault(root), None, q["q"], None, ev.append, None, settings, today)
+    ms = (time.perf_counter() - t) * 1000
+    src = next((e for e in ev if e["t"] == "src"), {})
+    got = [Path(s["path"]).stem for s in src.get("sources") or src.get("searched") or []]
+    watch = chat.asks_watch(q["q"], today) is not None
+    if watch or any(e["t"] == "facts" for e in ev):
+        said = ""
+        for e in ev:
+            if e["t"] in ("tok", "text"):
+                said = (said if e["t"] == "tok" else "") + e["s"]
+        got = _listed(said, titles) or got
+    return {"id": q["id"], "got": got, "ms": ms, "watch": watch}
+
+
 def run_paths(
-    root: Path, questions: list[dict], embed, name: str | None = None, dump=None, key: str = ""
+    root: Path, questions: list[dict], embed, name: str | None = None, *, dump=None, key: str = ""
 ) -> dict[str, list[dict]]:
     """Each question through the product's own paths over the vault at `root` (--paths; see
     the module's docstring): {"recall"|"prime"|"chat": rows as `run`'s}, a Chat row with
     "watch" when Chat routes it to its watch list. No Chat rows without an embedder."""
-    from keepfold import chat, chat_study
+    from keepfold import chat
     from keepfold.mcp_server import Keepfold
 
     today = date.fromisoformat(TODAY)
-    titles: dict[str, list[str]] = {}  # a title as Chat's answers show it -> its ids
-    for d in load("docs.jsonl"):
-        for t in {d["title"], " ".join(chat_study._title(chat._TAIL.sub("", d["title"])).split())}:
-            titles.setdefault(t, []).append(d["id"])
+    titles = _title_index()
     out: dict[str, list[dict]] = {p: [] for p in PATHS}
     old = semantic.load_embedder
     semantic.load_embedder = lambda download=False: embed  # the product looks the model up
@@ -450,25 +480,9 @@ def run_paths(
                 )
                 if embed is None:  # Chat answers "download the search model"
                     continue
-                ev: list[dict] = []
-                t = time.perf_counter()
-                chat.reply(Vault(root), None, q["q"], None, ev.append, None, settings, today)
-                ms = (time.perf_counter() - t) * 1000
-                src = next((e for e in ev if e["t"] == "src"), {})
-                got = [
-                    Path(s["path"]).stem for s in src.get("sources") or src.get("searched") or []
-                ]
-                watch = chat.asks_watch(q["q"], today) is not None
-                if watch or any(e["t"] == "facts" for e in ev):
-                    # answered by code: the watch list cites whole day pages, a first-time
-                    # answer none, so score the items the answer names
-                    said = ""
-                    for e in ev:
-                        if e["t"] in ("tok", "text"):
-                            said = (said if e["t"] == "tok" else "") + e["s"]
-                    got = _listed(said, titles) or got
-                out["chat"].append({"id": q["id"], "got": got, "ms": ms, "watch": watch})
-                dump_line(dump, key, "paths:chat", q, [{"id": i} for i in got])
+                row = _chat_row(root, q, titles, settings, today)
+                out["chat"].append(row)
+                dump_line(dump, key, "paths:chat", q, [{"id": i} for i in row["got"]])
     finally:
         semantic.load_embedder = old
     return {p: rows for p, rows in out.items() if rows}
@@ -655,10 +669,64 @@ def embedder(key: str):
     return prefixed(embed, spec.get("query", ""), spec.get("passage", ""), spec.get("mrl", 0))
 
 
+def _mode_run(
+    idx: Index, embed, sets: tuple, mode: str, fill: float, *, key: str, name: str | None,
+    chats: bool, dump,
+) -> dict:  # fmt: skip
+    """One fusion mode at one fill: the questions, the held-out set and the no-answer set."""
+    questions, held, negs = sets
+    fuse, _, floor = mode.partition("@")
+    label = mode if fill >= 1 else f"{mode} fill {fill:g}"
+    with partial(fill):
+        kw = dict(
+            floor=float(floor) if floor else None,
+            fuse=fuse,
+            chats=chats,
+            name=name,
+            dump=dump,
+            key=key,
+            mode=label,
+        )
+        rows = run(idx, questions, embed, **kw)
+        h = run(idx, held, embed, **kw)
+        n = run(idx, negs, embed, **kw)
+    return {
+        "mode": label,
+        "rows": rows,
+        "summary": summarise(rows, questions),
+        "heldout": {"rows": h, "summary": summarise(h, held)},
+        "negatives": {"rows": n, "summary": summarise(n, negs)},
+    }
+
+
+def _path_summaries(
+    root: Path, embed, sets: tuple, *, key: str, name: str | None, enabled: bool, dump
+) -> list[dict]:
+    """The product's own paths (--paths), scored after every search-only run: they write events
+    into the vault."""
+    if not enabled:
+        return []
+    questions, held = sets
+    ends = []
+    for p, rows in run_paths(root, questions + held, embed, name, dump=dump, key=key).items():
+        main = [r for r in rows if not r["id"].startswith(HELD)]
+        ends.append(
+            {
+                "path": p,
+                "rows": rows,
+                "summary": summarise(main, questions),
+                "heldout": summarise([r for r in rows if r["id"].startswith(HELD)], held),
+                "watch": sum(r.get("watch", False) for r in main),
+            }
+        )
+    return ends
+
+
 def one_model(
     key: str,
     modes: list[str],
     questions: list[dict],
+    *,
     chats: bool = False,
     paths: bool = False,
     fills: tuple = (1.0,),
@@ -670,6 +738,7 @@ def one_model(
     with tempfile.TemporaryDirectory(prefix="keepfold-bench-", ignore_cleanup_errors=True) as tmp:
         atexit.register(_clean, tmp)
         idx = make_vault(Path(tmp) / "vault", docs)
+        extra = {"chats": chats, "dump": dump}
         before = peak_mb()
         embed, dim, chunks, index_s = None, 0, 0, 0.0
         if name:
@@ -681,41 +750,20 @@ def one_model(
         else:  # one mode is enough: with no embedder the floor and the fusion change nothing
             modes, fills = modes[:1], (1.0,)
         ram = peak_mb()  # the model and its index
-        runs = []
-        for fill in fills:
-            for mode in modes:
-                fuse, _, floor = mode.partition("@")
-                with partial(fill):
-                    at = float(floor) if floor else None
-                    label = mode if fill >= 1 else f"{mode} fill {fill:g}"
-                    rows = run(idx, questions, embed, at, fuse, chats, name, dump, key, label)
-                    h = run(idx, held, embed, at, fuse, chats, name, dump, key, label)
-                    n = run(idx, negs, embed, at, fuse, chats, name, dump, key, label)
-                runs.append(
-                    {
-                        "mode": mode if fill >= 1 else f"{mode} fill {fill:g}",
-                        "rows": rows,
-                        "summary": summarise(rows, questions),
-                        "heldout": {"rows": h, "summary": summarise(h, held)},
-                        "negatives": {"rows": n, "summary": summarise(n, negs)},
-                    }
-                )
-        ends = []  # after every search-only run: these paths write events into the vault
-        for p, rows in (
-            run_paths(Path(tmp) / "vault", questions + held, embed, name, dump, key)
-            if paths
-            else {}
-        ).items():
-            main = [r for r in rows if not r["id"].startswith(HELD)]
-            ends.append(
-                {
-                    "path": p,
-                    "rows": rows,
-                    "summary": summarise(main, questions),
-                    "heldout": summarise([r for r in rows if r["id"].startswith(HELD)], held),
-                    "watch": sum(r.get("watch", False) for r in main),
-                }
-            )
+        runs = [
+            _mode_run(idx, embed, (questions, held, negs), mode, fill, key=key, name=name, **extra)
+            for fill in fills
+            for mode in modes
+        ]
+        ends = _path_summaries(
+            Path(tmp) / "vault",
+            embed,
+            (questions, held),
+            key=key,
+            name=name,
+            enabled=paths,
+            dump=dump,
+        )
         semantic.release()  # the mapped vector file: Windows cannot delete the folder under it
         return {
             "model": key,
@@ -744,7 +792,8 @@ def _slices(s: dict) -> list[str]:
     return sorted((g for g in s if g != "latency"), key=lambda g: (g != "all", g))
 
 
-def report(results: list[dict], n_questions: int) -> str:
+def _overall_lines(results: list[dict], n_questions: int) -> list[str]:
+    """The title, the corpus note, the overall table and the note on RAM and index time."""
     out = [
         f"# Search benchmark, {datetime.now():%Y-%m-%d %H:%M}",
         "",
@@ -786,7 +835,12 @@ def report(results: list[dict], n_questions: int) -> str:
         f"Index time embeds every chunk ({chunks} for the corpus).",
         "",
     ]
-    modes = list(dict.fromkeys(x["mode"] for r in results for x in r["runs"]))
+    return out
+
+
+def _slice_tables(results: list[dict], modes: list[str]) -> list[str]:
+    """One nDCG@10-per-slice table for each fusion mode."""
+    out: list[str] = []
     for mode in modes:
         have = [(r, x) for r in results for x in r["runs"] if x["mode"] == mode]
         out += [
@@ -801,7 +855,12 @@ def report(results: list[dict], n_questions: int) -> str:
             ]
             out.append(f"| {g} | {have[0][1]['summary'][g]['n']} | " + " | ".join(cells) + " |")
         out.append("")
-    out += _ends(results)
+    return out
+
+
+def _split_tables(results: list[dict], modes: list[str]) -> list[str]:
+    """The held-out and no-answer tables, never mixed into the questions above."""
+    out: list[str] = []
     for mode in modes:  # the held-out split, never mixed into the questions above
         have = [
             (r["model"], x["heldout"]["summary"])
@@ -827,6 +886,12 @@ def report(results: list[dict], n_questions: int) -> str:
                 have,
                 "Empty",
             )
+    return out
+
+
+def _per_model_lines(results: list[dict]) -> list[str]:
+    """Every metric per slice, for each model and mode."""
+    out: list[str] = []
     for r in results:
         out += [f"## {r['model']} ({r['name']}, {r['dim']} dims): every metric per slice", ""]
         for x in r["runs"]:
@@ -844,6 +909,17 @@ def report(results: list[dict], n_questions: int) -> str:
                 for g in _slices(s)
             ]
             out.append("")
+    return out
+
+
+def report(results: list[dict], n_questions: int) -> str:
+    """The markdown report of the results of every model."""
+    out = _overall_lines(results, n_questions)
+    modes = list(dict.fromkeys(x["mode"] for r in results for x in r["runs"]))
+    out += _slice_tables(results, modes)
+    out += _ends(results)
+    out += _split_tables(results, modes)
+    out += _per_model_lines(results)
     return "\n".join(out)
 
 
@@ -906,7 +982,8 @@ def _ends(results: list[dict]) -> list[str]:
     )
 
 
-def main() -> None:
+def _parse_args() -> argparse.Namespace:
+    """The command line."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--models", default=DEFAULT_MODELS)
     ap.add_argument(
@@ -933,28 +1010,30 @@ def main() -> None:
     )
     ap.add_argument("--dump", help="also write the rank dump (JSON lines) to this file")
     ap.add_argument("--one", help=argparse.SUPPRESS)  # a child process: one model, JSON out
-    a = ap.parse_args()
-    questions = load("questions.jsonl")[: a.questions or None]
+    return ap.parse_args()
+
+
+def _run_child(a: argparse.Namespace, questions: list[dict]) -> None:
+    """The --one child: one model, its JSON on stdout."""
     modes, fills = a.modes.split(","), tuple(float(f) for f in a.fill.split(","))
-    if a.one:
-        if a.dump and any(os.environ.get(v) != "1" for v in BLAS_THREADS):
-            raise SystemExit(
-                f"--dump needs {', '.join(BLAS_THREADS)} = 1 before numpy loads; "
-                "run without --one, which sets them"
+    if a.dump and any(os.environ.get(v) != "1" for v in BLAS_THREADS):
+        raise SystemExit(
+            f"--dump needs {', '.join(BLAS_THREADS)} = 1 before numpy loads; "
+            "run without --one, which sets them"
+        )
+    with contextlib.ExitStack() as st:
+        f = st.enter_context(open(a.dump, "a", encoding="utf-8", newline="\n")) if a.dump else None
+        print(
+            json.dumps(
+                one_model(
+                    a.one, modes, questions, chats=a.chats, paths=a.paths, fills=fills, dump=f
+                )
             )
-        with contextlib.ExitStack() as st:
-            f = (
-                st.enter_context(open(a.dump, "a", encoding="utf-8", newline="\n"))
-                if a.dump
-                else None
-            )
-            print(json.dumps(one_model(a.one, modes, questions, a.chats, a.paths, fills, f)))
-        return
-    (BENCH / "results").mkdir(parents=True, exist_ok=True)
-    if a.dump:
-        Path(a.dump).write_text("", encoding="utf-8")  # the children append, model after model
-    stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
-    raw = BENCH / "results" / f"search-{stamp}.json"
+        )
+
+
+def _run_models(a: argparse.Namespace, raw: Path) -> list[dict]:
+    """Every model in its own child process, with a home that is not the real one."""
     with tempfile.TemporaryDirectory(prefix="keepfold-bench-home-") as home:
         # the child never sees the real home: no ~/.keepfold, no Hugging Face token or cache
         env = os.environ | {
@@ -994,6 +1073,21 @@ def main() -> None:
                 continue
             results.append(json.loads(p.stdout.strip().splitlines()[-1]))
             raw.write_text(json.dumps(results), encoding="utf-8")  # a late failure keeps these
+    return results
+
+
+def main() -> None:
+    a = _parse_args()
+    questions = load("questions.jsonl")[: a.questions or None]
+    if a.one:
+        _run_child(a, questions)
+        return
+    (BENCH / "results").mkdir(parents=True, exist_ok=True)
+    if a.dump:
+        Path(a.dump).write_text("", encoding="utf-8")  # the children append, model after model
+    stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
+    raw = BENCH / "results" / f"search-{stamp}.json"
+    results = _run_models(a, raw)
     if not results:
         raise SystemExit("no model ran")
     md = report(results, len(questions))

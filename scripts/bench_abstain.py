@@ -70,9 +70,9 @@ PROBE_SUBSET, PROBE_SEED = 60, 0
 CE_REPO = "models--Xenova--ms-marco-MiniLM-L-6-v2"
 BGE_REPO = "models--Qdrant--bge-small-en-v1.5-onnx-Q"
 
-# --- Pre-registration (11 Dec 2026, S08 plan §4): both lists are chosen by category before any
-# number is measured, on the model of G1b (2 Dec), and are not changed after the first run. T3
-# moves them to semantic.py.
+# --- Pre-registration (11 Dec 2026): both lists are chosen by category before any number is
+# measured, on the model of the 2 Dec gate, and are not changed after the first run. They move to
+# semantic.py once the gate passes.
 # The recall frame: words of a question about the chat or about asking, not about the topic.
 RECALL_FRAME = frozenset(
     """
@@ -348,7 +348,7 @@ def ollama(model: str, url: str | None = None):
 # --- rows -------------------------------------------------------------------------------------
 
 
-def collect(idx: Index, item: dict, embed, ce, runner, pages: dict, lexical: bool) -> dict:
+def collect(idx: Index, item: dict, embed, ce, runner, *, pages: dict, lexical: bool) -> dict:
     """The row of one question on one model: the item's own fields, then the features."""
     q = item["q"]
     hits = semantic.recall(idx, q, embed, LIMIT, chats=True, near=True)
@@ -388,7 +388,7 @@ def collect(idx: Index, item: dict, embed, ce, runner, pages: dict, lexical: boo
 
 
 def score_haystack(
-    root: Path, pages: dict, now, items: list[dict], models: list, ce, runner, done: set
+    root: Path, pages: dict, now, items: list[dict], *, models: list, ce, runner, done: set
 ) -> list[dict]:
     """Every item through every model on the vault at `root`, but the (id, mode) pairs in
     `done`: the new rows."""
@@ -402,7 +402,9 @@ def score_haystack(
             idx = Index(Vault(root), Catalog.load(Vault(root)))
             if embed is not None:  # every chunk, as `keepfold model build`
                 semantic.vectors(idx, embed, len(embed(["x"])[0]))
-            rows += [collect(idx, i, embed, ce, runner, pages, embed is None) for i in todo]
+            rows += [
+                collect(idx, i, embed, ce, runner, pages=pages, lexical=embed is None) for i in todo
+            ]
     semantic._MEM.clear()  # this vault's cached rows; the next haystack has another
     getattr(ce, "memo", {}).clear()
     return rows
@@ -466,7 +468,14 @@ def run_lme(
         t = time.perf_counter()
         root, pages, _ = lme.make_vault(tmp / str(n), q)
         rows = score_haystack(
-            root, pages, lme.when(q["question_date"]), items, models, ce, runner, done
+            root,
+            pages,
+            lme.when(q["question_date"]),
+            items,
+            models=models,
+            ce=ce,
+            runner=runner,
+            done=done,
         )
         append(out, rows)
         done |= {(r["id"], r["mode"]) for r in rows}
@@ -509,7 +518,9 @@ def run_locomo(
         now = max(s[1] for s in loc.sessions_of(conv)).replace(hour=12, minute=0) + timedelta(
             days=1
         )
-        rows = score_haystack(root, pages, now, items, models, ce, runner, done)
+        rows = score_haystack(
+            root, pages, now, items, models=models, ce=ce, runner=runner, done=done
+        )
         append(out, rows)
         done |= {(r["id"], r["mode"]) for r in rows}
         written += len(rows)
@@ -523,8 +534,9 @@ def run_locomo(
     return written
 
 
-def main() -> None:
-    models_dir = Path(os.path.expanduser("~")) / ".keepfold" / "models"  # before HOME moves
+def _parse_args() -> argparse.Namespace:
+    """The command line (the default models dir is read before HOME moves)."""
+    models_dir = Path(os.path.expanduser("~")) / ".keepfold" / "models"
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument(
         "--lme", type=Path, default=ROOT / ".bench" / "longmemeval" / "longmemeval_s_cleaned.json"
@@ -560,7 +572,11 @@ def main() -> None:
         help="tier 3 on an OpenAI-compatible server instead of Ollama (LM Studio: "
         "http://127.0.0.1:1234); --llm is then its model id",
     )
-    a = ap.parse_args()
+    return ap.parse_args()
+
+
+def main() -> None:
+    a = _parse_args()
     runs, keys = a.run.split(","), a.models.split(",")
     if not set(keys) <= {"bm25", "bge-small"}:
         raise SystemExit("--models: bm25 and bge-small only")
@@ -600,8 +616,8 @@ def main() -> None:
                 ce,
                 runner,
                 a.out / ("lme.jsonl" if n == 1 else f"lme-{k}of{n}.jsonl"),
-                Path(tmp) / "lme",
-                probe_ids(qs),
+                tmp=Path(tmp) / "lme",
+                probes=probe_ids(qs),
             )
         if "locomo" in runs:
             run_locomo(
@@ -610,8 +626,8 @@ def main() -> None:
                 ce,
                 runner,
                 a.out / "locomo.jsonl",
-                Path(tmp) / "locomo",
-                a.limit,
+                tmp=Path(tmp) / "locomo",
+                limit=a.limit,
             )
         print(f"done in {time.perf_counter() - t0:.0f} s", file=sys.stderr)
 

@@ -262,6 +262,7 @@ def cv(
     feats: tuple[str, ...],
     variant: str,
     seeds: int = SEEDS,
+    *,
     fixed: str | None = None,
     count_empty: bool = True,
 ) -> np.ndarray:
@@ -271,7 +272,7 @@ def cv(
         fold = folds(D.abs, seed)
         for k in range(FOLDS):
             test, train = np.flatnonzero(fold == k), np.flatnonzero(fold != k)
-            rule = fit_rule(D, train, feats, variant, fixed, count_empty)
+            rule = fit_rule(D, train, feats, variant, fixed=fixed, count_empty=count_empty)
             total[test] += fires(rule, D.X, test, D.has_hits)
     return total / seeds
 
@@ -351,8 +352,39 @@ def feature_auc(D: Data) -> dict:
     return out
 
 
+def tier_entry(
+    D: Data,
+    P0: Data | None,
+    feats: tuple[str, ...],
+    d: np.ndarray,
+    *,
+    seeds: int,
+    boot: int,
+    count_empty: bool,
+) -> dict:
+    """One tier's CV rows and all-rows rule for every variant, and which variant it chooses."""
+    allrows = np.arange(len(D))
+    entry: dict = {}
+    for variant in VARIANTS:
+        P = cv(D, feats, variant, seeds, count_empty=count_empty)
+        rule = fit_rule(D, allrows, feats, variant, count_empty=count_empty)
+        entry[variant] = {
+            "P": P,
+            "metrics": metrics(P, D, d),
+            "rule": rule,
+            "probes": probe_metrics(rule, P0, boot) if P0 is not None and len(P0) else None,
+        }
+    entry["P_logistic_vs_threshold"] = interval(
+        entry["logistic"]["P"][D.abs] - entry["threshold"]["P"][D.abs], d[0]
+    )
+    gain = entry["logistic"]["metrics"]["abs_absent"][0]
+    gain -= entry["threshold"]["metrics"]["abs_absent"][0]
+    entry["choice"] = "logistic" if gain >= LOGISTIC_GAIN else "threshold"
+    return entry
+
+
 def run_mode(
-    D: Data, P0: Data | None, seeds: int, boot: int, tiers=TIERS, count_empty: bool = True
+    D: Data, P0: Data | None, seeds: int, boot: int, *, tiers=TIERS, count_empty: bool = True
 ) -> dict:
     """Per tier and variant: the CV rows' absent shares and metrics, the rule fitted on all of D
     and its probe metrics; plus today's baseline and the single-feature table."""
@@ -371,33 +403,13 @@ def run_mode(
     }
     res["empty"] = {"P": empty, "metrics": metrics(empty, D, d)}
     res["auc"] = feature_auc(D)
-    allrows = np.arange(len(D))
     no_emb = np.isnan(D.X["d_emb"]).all()
     for tier, feats in tiers.items():
         if no_emb and tier == "0+1":
             continue  # no embedder in this mode: tier 1 does not exist
         if no_emb:  # the cross-encoder tier on lexical recall alone
             feats, tier = tuple(f for f in feats if f != "d_emb"), tier.replace("+1", "")
-        entry: dict = {}
-        for variant in VARIANTS:
-            P = cv(D, feats, variant, seeds, count_empty=count_empty)
-            rule = fit_rule(D, allrows, feats, variant, count_empty=count_empty)
-            entry[variant] = {
-                "P": P,
-                "metrics": metrics(P, D, d),
-                "rule": rule,
-                "probes": probe_metrics(rule, P0, boot) if P0 is not None and len(P0) else None,
-            }
-        entry["P_logistic_vs_threshold"] = interval(
-            entry["logistic"]["P"][D.abs] - entry["threshold"]["P"][D.abs], d[0]
-        )
-        entry["choice"] = (
-            "logistic"
-            if entry["logistic"]["metrics"]["abs_absent"][0]
-            - entry["threshold"]["metrics"]["abs_absent"][0]
-            >= LOGISTIC_GAIN
-            else "threshold"
-        )
+        entry = tier_entry(D, P0, feats, d, seeds=seeds, boot=boot, count_empty=count_empty)
         res["tiers"][tier] = entry
     for f in FEATURES:  # each feature alone, in the widest pool
         if not np.isnan(D.X[f]).all():
@@ -467,6 +479,40 @@ def describe(rule: dict | None) -> str:
     return f"logistic {terms} {rule['b']:+.2f} > {rule['thr']:.3f}"
 
 
+def _gate_rows(s: dict) -> list[str]:
+    """The table rows of every tier and variant."""
+    out = []
+    for tier, entry in s["tiers"].items():
+        for v in VARIANTS:
+            m, p = entry[v]["metrics"], (entry[v]["probes"] or {}).get("all")
+            out.append(
+                f"| {tier} | {v}{' (chosen)' if entry['choice'] == v else ''} | "
+                f"{f3(m['abs_absent'])} | {f3(m['abs_flagged'])} | {f3(m['r_effective'])} | "
+                f"{pt(m['r_delta'])} | {pct(m['false_absent'])} | {pct(m['gate_false_absent'])} | "
+                f"{pct(m['weak_answerable'])} | "
+                + (f"{f3(p['absent'])} | {f3(p['flagged'])} |" if p else "- | - |")
+            )
+    return out
+
+
+def _paired_lines(s: dict) -> list[str]:
+    """The paired differences between variants and between tiers, one line each."""
+    out = []
+    prev = None
+    for tier, entry in s["tiers"].items():
+        c = entry[entry["choice"]]
+        out.append(
+            f"- tier {tier}, logistic minus threshold: "
+            f"{d3(entry['P_logistic_vs_threshold'])} (a logistic is chosen only at "
+            f"+{LOGISTIC_GAIN:.2f} or more)."
+        )
+        if prev is not None:
+            q = interval(c["P"][s["abs"]] - prev["P"][s["abs"]], s["d"][0])
+            out.append(f"- tier {tier} minus the tier before, chosen gates: {d3(q)}.")
+        prev = c
+    return out
+
+
 def table(mode: str, scope: str, s: dict) -> list[str]:
     out = [
         f"### {mode}, {SCOPES[scope]}",
@@ -493,16 +539,7 @@ def table(mode: str, scope: str, s: dict) -> list[str]:
         f"{f3(e['r_effective'])} | {pt(e['r_delta'])} | {pct(e['false_absent'])} | 0 | "
         f"{pct(e['weak_answerable'])} | - | - |"
     )
-    for tier, entry in s["tiers"].items():
-        for v in VARIANTS:
-            m, p = entry[v]["metrics"], (entry[v]["probes"] or {}).get("all")
-            out.append(
-                f"| {tier} | {v}{' (chosen)' if entry['choice'] == v else ''} | "
-                f"{f3(m['abs_absent'])} | {f3(m['abs_flagged'])} | {f3(m['r_effective'])} | "
-                f"{pt(m['r_delta'])} | {pct(m['false_absent'])} | {pct(m['gate_false_absent'])} | "
-                f"{pct(m['weak_answerable'])} | "
-                + (f"{f3(p['absent'])} | {f3(p['flagged'])} |" if p else "- | - |")
-            )
+    out += _gate_rows(s)
     out.append(
         "| 0+1+2+3 | local 2B model | not run | not run | not run | not run | not run | "
         "not run | not run | not run | not run |"
@@ -517,18 +554,7 @@ def table(mode: str, scope: str, s: dict) -> list[str]:
         "point and 95% interval):",
         "",
     ]
-    prev = None
-    for tier, entry in s["tiers"].items():
-        c = entry[entry["choice"]]
-        out.append(
-            f"- tier {tier}, logistic minus threshold: "
-            f"{d3(entry['P_logistic_vs_threshold'])} (a logistic is chosen only at "
-            f"+{LOGISTIC_GAIN:.2f} or more)."
-        )
-        if prev is not None:
-            q = interval(c["P"][s["abs"]] - prev["P"][s["abs"]], s["d"][0])
-            out.append(f"- tier {tier} minus the tier before, chosen gates: {d3(q)}.")
-        prev = c
+    out += _paired_lines(s)
     out += [
         "",
         "Each feature alone (best direction per fold, false-absent budget 0.5%):",
