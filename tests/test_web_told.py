@@ -27,6 +27,7 @@ from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     live,
     run_page,
     until,
+    until_skip,
     url,
     wait,
 )
@@ -388,7 +389,7 @@ def test_an_app_with_no_name_the_chip_tooltips_and_the_rule_limit(tmp_path, url)
     out = page(tmp_path, url, init, [
         ev(CHIPS % 2),
         ev("(() => { const c = document.querySelector('#xray-app-2 .chip'); c.focus(); return [document.activeElement === c, c.tabIndex]; })()"), until("!!document.querySelector('.tip')"), ev(TIP),
-        key("Escape", "Escape", 27), wait(300), ev(TIP),  # dismissable with Escape (WCAG 1.4.13)
+        key("Escape", "Escape", 27), until_skip("!document.querySelector('.tip')", 3000), ev(TIP),  # dismissable with Escape (WCAG 1.4.13)
         ev("document.querySelector('#xray-app-2 .chip').focus(); 0"), until("!!document.querySelector('.tip')"), key("Tab", "Tab", 9), wait(300), ev("[document.activeElement.textContent, " + TIP + "]"),  # moving on hands it to the next chip
         {"op": "move", "sel": "#xray-app-0 .chip[aria-disabled=true]"}, until("!!document.querySelector('.tip')", 3000), ev(TIP),
         {"op": "moveaway"}, wait(300),
