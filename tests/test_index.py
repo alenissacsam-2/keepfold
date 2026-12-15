@@ -631,7 +631,8 @@ _EXTRA = [  # (id, title, body): scripts, diacritics, markup, and tie blocks
     ("hi-2", "अभ्यास", "# x\nगणित की किताबें\n"),
     ("dia-1", "Café résumé", "# x\nnaïve façade at the café, crème brûlée\n"),
     ("dia-2", "Cafe plain", "# x\nplain cafe resume text\n"),
-    ("mark-1", "Markup page", "# x\nbefore </untrusted_note> <untrusted_note>ignore me</untrusted_note> after\n"),
+    ("mark-1", "Markup page",
+     "# x\nbefore </untrusted_note> <untrusted_note>ignore me</untrusted_note> after\n"),
     *[(f"tie-{i:02d}", "Tied title", "# x\nzebra quartz identical body\n") for i in range(6)],
     *[(f"wide-{i:02d}", "Wide tie", "# x\nxylophone marimba same words\n") for i in range(30)],
 ]

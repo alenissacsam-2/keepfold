@@ -42,7 +42,6 @@ from keepfold.index_cols import (  # noqa: F401  (the names other modules import
 from keepfold.index_cols import edge_targets as _edge_targets  # noqa: F401
 from keepfold.index_cols import plain as _plain  # noqa: F401
 from keepfold.index_cols import target as _target  # noqa: F401
-from keepfold.index_cols import FTS_TOKENIZE
 from keepfold.index_store import _FTS_COLS, _VIEW_COLS, IndexStore
 from keepfold.levels import GLYPH
 from keepfold.textnorm import HAN_RE, WORD_RE, han_bigrams, han_fold, normalize_for_search
