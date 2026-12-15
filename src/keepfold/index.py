@@ -19,6 +19,7 @@ import json
 import logging
 import re
 import sqlite3
+import threading
 import unicodedata
 import weakref
 from collections.abc import Mapping
@@ -41,7 +42,8 @@ from keepfold.index_cols import (  # noqa: F401  (the names other modules import
 from keepfold.index_cols import edge_targets as _edge_targets  # noqa: F401
 from keepfold.index_cols import plain as _plain  # noqa: F401
 from keepfold.index_cols import target as _target  # noqa: F401
-from keepfold.index_store import IndexStore
+from keepfold.index_cols import FTS_TOKENIZE
+from keepfold.index_store import _FTS_COLS, _VIEW_COLS, IndexStore
 from keepfold.levels import GLYPH
 from keepfold.textnorm import HAN_RE, WORD_RE, han_bigrams, han_fold, normalize_for_search
 from keepfold.vault import (
@@ -424,6 +426,8 @@ class Index:
         self._wver = 0  # moves with `_withheld`: part of `gen` and of every cache below
         self._wname = f"w{next(_VIEWS)}"  # this view's temp table of withheld ids
         self._wbuilt = -1
+        self._mem: sqlite3.Connection | None = None  # `_cut`'s one in-memory FTS5 table
+        self._mem_lock = threading.Lock()
         weakref.finalize(self, _drop_temp, self._store, self._wname)
         self._over: dict[str, Any] = {}  # `_notes`, `_ids`, `_stats` as a copy sets them
         self._opened_gen = -1  # the store's gen once opened: later changes make the snapshot stale
@@ -539,29 +543,29 @@ class Index:
             f"SELECT rowid, {BM25} AS s FROM fts WHERE fts MATCH ? ORDER BY s LIMIT {int(limit)}",
             match)]
 
-    def _top(self, cols: str, where: str, args: tuple, limit: int, score: str = "bm25(fts)"
-             ) -> list[tuple]:
-        """`SELECT <cols> FROM fts WHERE <where> ORDER BY <score>, id LIMIT <limit>` (`cols` starts
-        with id). `, id` makes SQLite read every match's id from the content view (50k pages:
-        twice the time), so rank in SQL with a few rows to spare and break ties here; a tie that
-        runs past the spare rows takes the exact query."""
-        base = f"SELECT {cols}, {score} FROM fts WHERE {where}{{nw}} ORDER BY {score}"
-        rows = self._q(base + " LIMIT ?", (*args, limit + TIE_SPARE), "fts.id")
-        if len(rows) > limit:
-            edge = rows[limit - 1][-1]
-            if rows[-1][-1] == edge:
-                return self._tied(cols, where, args, limit, score, rows)
-            rows = [r for r in rows if r[-1] <= edge]
-        rows.sort(key=lambda r: (r[-1], r[0]))
-        return [r[:-1] for r in rows[:limit]]
+    def _win(self, where: str, args: tuple, limit: int, score: str = "bm25(fts)"
+             ) -> list[tuple[int, str]]:
+        """(rowid, id) of the best `limit` pages for `where`, by `score`, then id. The SQL ranks
+        rowids only: it reads no page text (a broad query matches thousands of pages), and `, id`
+        would make SQLite read every match's id from the content view (50k pages: twice the
+        time), so ids come from the store's rowid map, with a few rows to spare to break a tie
+        here. A tie that runs past the spare rows takes `_tied`."""
+        base = f"SELECT rowid, {score} FROM fts WHERE {where}{{nw}} ORDER BY {score}"
+        with self._store.lock:
+            rows = self._q(base + " LIMIT ?", (*args, limit + TIE_SPARE), "fts.id")
+            if len(rows) > limit:
+                edge = rows[limit - 1][1]
+                if rows[-1][1] == edge:
+                    return self._tied(where, args, limit, score)
+                rows = [r for r in rows if r[1] <= edge]
+            ids = self._ids_of(rows)
+            ranked = sorted((s, ids[r], r) for r, s in rows if r in ids)
+        return [(r, i) for _, i, r in ranked[:limit]]
 
-    def _tied(self, cols: str, where: str, args: tuple, limit: int, score: str, rows: list
-              ) -> list[tuple]:
-        """`_top` when a tie runs past its spare rows. `, id` in SQL reads every match's page text
-        (100 ms and more for a broad query), so rank the matches' rowids (no text) up to
-        TIE_WIDE, break the tie here by id (the store's rowid map) and read the text of the
-        winners only: from `rows` (the first query's) when it had them, else one probe each. A
-        tie wider than TIE_WIDE, or cut by withheld pages, takes the exact query."""
+    def _tied(self, where: str, args: tuple, limit: int, score: str) -> list[tuple[int, str]]:
+        """`_win` when a tie runs past its spare rows: rank up to TIE_WIDE matches' rowids and
+        break the tie here by id. A tie wider than TIE_WIDE, or cut by withheld pages, takes the
+        exact query."""
         with self._store.lock:
             fetched = self._store.db.execute(
                 f"SELECT rowid, {score} FROM fts WHERE {where} ORDER BY {score} LIMIT ?",
@@ -572,13 +576,44 @@ class Index:
             win = ranked[:limit]
             # complete: every match was read, or the winners score below the last one read
             if len(win) == limit and (len(fetched) < TIE_WIDE or win[-1][0] < fetched[-1][1]):
-                have = {r[0]: r for r in rows}
-                return [have[i][:-1] if i in have else self._store.db.execute(
-                    f"SELECT {cols} FROM fts WHERE {where} AND rowid = ?", (*args, r)).fetchone()
-                    for _, i, r in win]
-        return [r[:-1] for r in self._q(
-            f"SELECT {cols}, {score} FROM fts WHERE {where}{{nw}} ORDER BY {score}, id LIMIT ?",
-            (*args, limit), "fts.id")]
+                return [(r, i) for _, i, r in win]
+            rows = self._q(f"SELECT rowid, {score} FROM fts WHERE {where}{{nw}} "
+                           f"ORDER BY {score}, id LIMIT ?", (*args, limit), "fts.id")
+            ids = self._ids_of(rows)
+            return [(r, ids[r]) for r, _ in rows if r in ids]
+
+    def _cut(self, rowids: list[int], match: str, snippets: bool = True) -> dict[int, tuple]:
+        """{rowid: (id, kind, title, snippet)} of these pages. The snippet is `SNIP` as `fts`
+        cuts it, from an in-memory FTS5 table (same columns and tokenizer, never the store's own
+        copy) that holds just these rows: SQLite then cuts a snippet per winner, not per match.
+        `snippets=False`: an empty snippet. A rowid that is gone, or (with snippets)
+        no longer a match, is left out."""
+        if not rowids:
+            return {}
+        marks = ",".join("?" * len(rowids))
+        with self._store.lock:
+            rows = self._store.db.execute(
+                f"SELECT {', '.join(_VIEW_COLS)} FROM fts_v WHERE rowid IN ({marks})",
+                tuple(rowids)).fetchall()
+        base = {r[0]: (r[1], r[2], r[3], "") for r in rows}
+        if not snippets or not rows:
+            return base
+        out = {}
+        with self._mem_lock:
+            if self._mem is None:
+                self._mem = sqlite3.connect(":memory:", check_same_thread=False)
+                cols = ", ".join(c + (" UNINDEXED" if c in ("id", "kind") else "")
+                                 for c in _FTS_COLS)
+                self._mem.execute(f"CREATE VIRTUAL TABLE fts USING fts5({cols}, "
+                                  f'tokenize="{FTS_TOKENIZE}")')
+            db = self._mem
+            db.execute("DELETE FROM fts")
+            db.executemany(f"INSERT INTO fts({', '.join(_VIEW_COLS)}) VALUES "
+                           f"({', '.join('?' * len(_VIEW_COLS))})", rows)
+            for r, snip in db.execute(f"SELECT rowid, {SNIP} FROM fts WHERE fts MATCH ?",
+                                      (match,)):
+                out[r] = (*base[r][:3], snip)
+        return out
 
     @property
     def gen(self) -> int:
@@ -827,7 +862,7 @@ class Index:
     def fts_best(self, match: str, limit: int) -> list[str]:
         """The best `limit` ids for `match`, by rank then id."""
         self._fresh()
-        return [r[0] for r in self._top("id", "fts MATCH ?", (match,), limit, "rank")
+        return [i for _, i in self._win("fts MATCH ?", (match,), limit, "rank")
                 ] if limit > 0 else []
 
     def vocab(self, terms) -> tuple[int, dict[str, int]]:
@@ -924,14 +959,17 @@ class Index:
             return []
         where = "fts MATCH ?" + (" AND kind = ?" if kind else "")
         args = (match, kind) if kind else (match,)
-        snip = SNIP if snippets else "''"
         if keep is None:
-            return [self._hit(*row, query) for row in self._top(
-                f"id, kind, title, {snip}", where, args, limit, BM25)]
-        rows = self._q(f"SELECT id, kind, title, {snip} FROM fts WHERE {where}{{nw}} "
-                       f"ORDER BY {BM25}, id", args, "fts.id")
-        return [self._hit(*row, query) for row in itertools.islice(
-            (r for r in rows if keep is None or keep(r[0])), limit)]
+            win = self._win(where, args, limit, BM25)
+        else:  # every match, by score then id (the ids from the rowid map, not the SQL)
+            with self._store.lock:
+                rows = self._q(f"SELECT rowid, {BM25} FROM fts WHERE {where}{{nw}} "
+                               f"ORDER BY {BM25}", args, "fts.id")
+                ids = self._ids_of(rows)
+            ranked = sorted((s, ids[r], r) for r, s in rows if r in ids)
+            win = list(itertools.islice(((r, i) for _, i, r in ranked if keep(i)), limit))
+        cut = self._cut([r for r, _ in win], match, snippets)
+        return [self._hit(*cut[r], query) for r, _ in win if r in cut]
 
     def snippets_for(self, ids: list[str], query: str, any_word: bool = False,
                      syntax: bool = False) -> dict[str, str]:
@@ -948,11 +986,8 @@ class Index:
                              "id"))
         if not rowid:
             return {}
-        rows = [(rowid[r], snip) for r, snip in self._q(
-            f"SELECT rowid, {SNIP} FROM fts WHERE fts MATCH ? AND rowid IN "
-            f"({','.join('?' * len(rowid))})", (match, *rowid))]
         out = {}
-        for id, snip in rows:
+        for id, _, _, snip in self._cut(list(rowid), match).values():
             n = self._notes.get(id)
             if n is not None:
                 out[id] = _one_line(_shown(snip, n["fields"].get("summary"), query))
@@ -989,8 +1024,8 @@ class Index:
         if not match or not seams.allowed(self.vault.root, "read"):
             return []
         self._fresh()
-        return [r[0] for r in self._top(
-            "id", "fts MATCH ?" + (" AND kind = ?" if kind else ""),
+        return [i for _, i in self._win(
+            "fts MATCH ?" + (" AND kind = ?" if kind else ""),
             (f"{{title aliases}} : ({match})", *([kind] if kind else [])), limit, BM25)]
 
     def related(self, query: str, limit: int = 5) -> list[dict]:
