@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { app } from './state';
 
 const KEY = 'keepfold.key';
@@ -24,11 +25,11 @@ export function embedded(): { land?: string } | null {
 }
 
 // how this user reopens the app: the server says (the Start menu for an installer install)
-export const reopen = () => document.getElementById('root')?.dataset.reopen || 'Run keepfold app again to reopen it.';
+export const reopen = () => document.getElementById('root')?.dataset.reopen || t('Run keepfold app again to reopen it.');
 
 /** The app is gone: the banner shows, the shell goes inert, polling stops, the eyes sleep. */
 export function gone(text?: string) {
-  app.set({ gone: text ?? (app.get().gone || `The Keepfold app has stopped. ${reopen()}`) });
+  app.set({ gone: text ?? (app.get().gone || t('The Keepfold app has stopped. {reopen}', { reopen: reopen() })) });
 }
 
 // a 409 means another job holds the slot: job.ts shows it (poll(true)); set there to avoid a cycle
@@ -55,9 +56,9 @@ export async function api<R = any>(path: string, body?: unknown, raw = false, qu
   } catch {
     /* no body */
   }
-  if (r.status === 401 && !quiet) gone('This page lost its key. ' + reopen());
+  if (r.status === 401 && !quiet) gone(t('This page lost its key. {reopen}', { reopen: reopen() }));
   if (r.status === 409 && !quiet) hooks.onBusy();
-  if (!r.ok) throw new Error(data.error || `The app answered ${r.status}.`);
+  if (!r.ok) throw new Error(data.error || t('The app answered {status}.', { status: String(r.status) }));
   return data as R;
 }
 

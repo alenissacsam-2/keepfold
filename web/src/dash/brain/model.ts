@@ -10,7 +10,7 @@ export const STATES = ['solid', 'learning', 'needs_refresh', 'unverified', 'not_
 export const STATE_GLYPH: Record<string, string> = { solid: 'solid', learning: 'half', needs_refresh: 'refresh', unverified: 'ring', not_started: 'empty' };
 export const stateWord = (s: string | null | undefined) => (s ? STATE_WORD[s] ?? s : '');
 export const KGROUPS: [string, string][] = [['concept', t('Concepts')], ['note', t('Notes')], ['project', t('Projects')], ['decision', t('Decisions')],
-  ['chat', t('Chats')], ['youtube', 'YouTube'], ['person', t('People')], ['other', t('Other')]];
+  ['chat', t('Chats')], ['youtube', t('YouTube')], ['person', t('People')], ['other', t('Other')]];
 
 export type Lobe = { id: string; title: string; kind: string; count: number; slot?: number; archive?: boolean; [k: string]: any };
 export type Brain3 = {

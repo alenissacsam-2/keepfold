@@ -138,7 +138,7 @@ function mount(keep?: Keep): Ctl | null {
       onStyle(s: any) { saveStyle(s); bs.set({ style: s }); },
       onCrumbs(c: any[]) {
         syncFromBrain();
-        const words = (c || []).map((x) => (typeof x === 'string' ? x : x && (x.label || x.title))).filter(Boolean);
+        const words = (c || []).map((x) => (typeof x === 'string' ? x : x && (x.label || x.title))).filter(Boolean).map((w) => (w === 'Brain' ? t('Brain') : w)); // the engine's root crumb is English
         bs.set({ crumbs: words });
         if (words.length) say(words.join(' › '));
       },

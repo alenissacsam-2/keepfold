@@ -100,9 +100,9 @@ function Pages() {
             )} />
         ))}
       </Board>
-      <Board id="b-profile" title={t('Profile')} note={cur?.title}>
+      <Board id="b-profile" title={t('Profile')} note={cur?.title ? <span data-user-content>{cur.title}</span> : undefined}>
         {cur ? (
-          <div className="md me-view">{md(String(cur.body ?? ''), { resolve: (id) => byId.get(id) ?? null, onOpen: (id: string) => readerBus.open(id) })}</div>
+          <div className="md me-view" data-user-content>{md(String(cur.body ?? ''), { resolve: (id) => byId.get(id) ?? null, onOpen: (id: string) => readerBus.open(id) })}</div>
         ) : <Empty>{t('No profile yet. Tell any Claude chat about yourself.')}</Empty>}
       </Board>
     </div>

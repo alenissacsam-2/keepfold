@@ -8,7 +8,7 @@ import type { Page } from '../store';
 // the brain inspector's "Show in Library" and a topic's. `box` is the text in the search box, `q` what the debounce let through.
 export type Sort = 'date' | 'updated' | 'title';
 export const PRESETS: [string, string][] = [['all', t('All')], ['project', t('Projects')], ['note', t('Notes')], ['decision', t('Decisions')],
-  ['reading', t('Reading')], ['chat', t('Chats')], ['youtube', 'YouTube'], ['person', t('People')], ['topic', t('Topics')]];
+  ['reading', t('Reading')], ['chat', t('Chats')], ['youtube', t('YouTube')], ['person', t('People')], ['topic', t('Topics')]];
 export const STEP = 100;
 export const lib = createStore({ box: '', q: '', preset: 'all', lobe: '', tag: '', sort: 'date' as Sort, shown: STEP });
 

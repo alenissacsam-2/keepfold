@@ -54,7 +54,7 @@ export async function capture() {
 
 const go = (id: NavId) => () => (id === 'home' ? location.assign('/') : show(id, true));
 // the group names the palette shows; the English is the key the rows are grouped by (verb, Recent, Ask)
-const HEADS: Record<string, string> = { Recent: t('Recent'), Ask: t('Ask'), Capture: t('Capture'), Review: t('Review'), Test: t('Test'), Open: t('Open'), Export: t('Export'), 'Go to': t('Go to') };
+const HEADS: Record<string, string> = { Recent: t('Recent'), Ask: t('Ask'), Capture: t('Capture'), Review: t('Review'), Test: t('Test'), Open: t('Open'), Export: t('Export'), 'Go to': t('Go to'), Chat: t('Chat'), 'Switch space': t('Switch space') };
 export const headText = (h: string) => HEADS[h] ?? h;
 
 registerAction({ id: 'add-note', verb: 'Capture', title: t('Add a note'), keywords: 'quick capture write save', run: () => void capture() });

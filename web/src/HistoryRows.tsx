@@ -32,7 +32,7 @@ export function importTicked(h: History, from: string) {
   seedUntick(h);
   const all = h.sources.map((s) => s.key), keys = all.filter((k) => !untick.has(k));
   if (!keys.length) {
-    toast('Tick at least one browser.');
+    toast(t('Tick at least one browser.'));
     return undefined;
   }
   return job('/api/browse/import', { sources: keys, skip: all.filter((k) => untick.has(k)), from });
@@ -42,8 +42,8 @@ function Profile({ s, from }: { s: Source; from: string }) {
   const [on, setOn] = useState(!untick.has(s.key));
   const uid = useId();
   const counted = s.visits != null;
-  const sub = s.error ? 'Could not be read; close that browser and scan again.'
-    : !counted ? 'Not counted yet: Scan reads the counts only.'
+  const sub = s.error ? t('Could not be read; close that browser and scan again.')
+    : !counted ? t('Not counted yet: Scan reads the counts only.')
       : s.first ? t('From {first} to {last}. The privacy filter would leave out {dropped} and keep {private} private.', { first: s.first, last: s.last, dropped: s.dropped, private: s.private }) : t('No visits.');
   return (
     <Row

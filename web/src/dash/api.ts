@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { LIVE } from './mode';
 
 // The dashboard's own calls: the app's key as the app's other pages keep it (from the link once,
@@ -40,7 +41,7 @@ async function call(path: string, body?: unknown): Promise<Response> {
       /* no body */
     }
     // the app's own words when it gives them (409: "Wait: Importing is still running.")
-    throw new ApiError(typeof d.error === 'string' && d.error ? d.error : `The app answered ${r.status}.`, r.status);
+    throw new ApiError(typeof d.error === 'string' && d.error ? d.error : t('The app answered {status}.', { status: String(r.status) }), r.status);
   }
   return r;
 }

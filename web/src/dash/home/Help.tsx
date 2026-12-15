@@ -62,11 +62,11 @@ export default function Help() {
         {LIVE && <p>{t('New to Keepfold?')} <a href="/manage#welcome">{t('Show the welcome guide')}</a></p>}
       </div>
       <h2>{t('Commands')}</h2>
-      {src ? <div className="md help-cmds">{md(cut >= 0 ? src.slice(cut + 4) : src, opts).map((n) => withCopy(n))}</div> : <p className="hempty">{EMPTY}</p>}
+      {src ? <div className="md help-cmds" data-user-content>{md(cut >= 0 ? src.slice(cut + 4) : src, opts).map((n) => withCopy(n))}</div> : <p className="hempty">{EMPTY}</p>}
       <h2>{t('How saving works')}</h2>
       <ul className="prose">{SAVING.map((s) => <li key={s}>{s}</li>)}</ul>
       <h2>{t('The names')}</h2>
-      {h.glossary_md ? <div className="md">{md(h.glossary_md, opts)}</div> : <p className="hempty">{EMPTY}</p>}
+      {h.glossary_md ? <div className="md" data-user-content>{md(h.glossary_md, opts)}</div> : <p className="hempty">{EMPTY}</p>}
       <h2>{t('This dashboard')}</h2>
       <Board id="b-sections" title={t('Sections')}>
         <table className="help-sections">

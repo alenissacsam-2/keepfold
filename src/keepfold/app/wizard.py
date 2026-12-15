@@ -30,17 +30,21 @@ from keepfold._proc import proxy_env
 from keepfold.app import actions, status, targets
 from keepfold.i18n import t
 
+# The words of MODELS, by model id: models() words each through t() (the key check reads them).
+SIZE_TEXT = {"2b": "about 2 GB", "4b": "about 3 GB", "9b": "about 6 GB"}
+TRADEOFF_TEXT = {"2b": "Fast on any computer; good enough to sort pages into topics.",
+                 "4b": "Better one-line summaries.", "9b": "The best answers."}
 # The models Setup offers: edit tags and sizes here. Sizes are approximate (4-bit downloads).
 MODELS = [
     {"id": "2b", "label": "Qwen 3.5 2B", "min_gb": 0, "ollama": "qwen3.5:2b",
-     "lms": "qwen/qwen3.5-2b", "size": "about 2 GB", "bytes": 2 * 10**9,
-     "tradeoff": "Fast on any computer; good enough to sort pages into topics."},
+     "lms": "qwen/qwen3.5-2b", "size": SIZE_TEXT["2b"], "bytes": 2 * 10**9,
+     "tradeoff": TRADEOFF_TEXT["2b"]},
     {"id": "4b", "label": "Qwen 3.5 4B", "min_gb": 6, "ollama": "qwen3.5:4b",
-     "lms": "qwen/qwen3.5-4b", "size": "about 3 GB", "bytes": 3 * 10**9,
-     "tradeoff": "Better one-line summaries."},
+     "lms": "qwen/qwen3.5-4b", "size": SIZE_TEXT["4b"], "bytes": 3 * 10**9,
+     "tradeoff": TRADEOFF_TEXT["4b"]},
     {"id": "9b", "label": "Qwen 3.5 9B", "min_gb": 10, "ollama": "qwen3.5:9b",
-     "lms": "qwen/qwen3.5-9b", "size": "about 6 GB", "bytes": 6 * 10**9,
-     "tradeoff": "The best answers."},
+     "lms": "qwen/qwen3.5-9b", "size": SIZE_TEXT["9b"], "bytes": 6 * 10**9,
+     "tradeoff": TRADEOFF_TEXT["9b"]},
 ]
 EMBED = {"size": "about 65 MB", "source": "huggingface.co"}
 # council 18 Nov: connect first (the first useful result; recall falls back to keywords until
@@ -151,7 +155,8 @@ def recommend() -> str:
 def models() -> list[dict]:
     """MODELS as Setup shows them: `size` and `tradeoff` in the app's language (the label is
     the model's own name and `bytes` and the tags are data)."""
-    return [{**m, "size": t(m["size"]), "tradeoff": t(m["tradeoff"])} for m in MODELS]
+    return [{**m, "size": t(SIZE_TEXT[m["id"]]), "tradeoff": t(TRADEOFF_TEXT[m["id"]])}
+            for m in MODELS]
 
 
 def hardware_label(label: str) -> str:

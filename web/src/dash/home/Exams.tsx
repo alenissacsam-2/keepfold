@@ -23,15 +23,16 @@ const WHY: Record<string, (d: string) => string> = {
   'result not out': (d) => t('result not out, taken {day}', { day: fmtDay(d) }),
   'plan past deadline': (d) => t('plan past its deadline, {day}', { day: fmtDay(d) }),
 };
-// [button, body, aria-label, said], per reason; a null body opens the inline date form
-type Act = [string, Record<string, string> | null, string, string?];
+// [button, body, said], per reason; a null body opens the inline date form. The button's name is its words and the exam: "Failed: Acme OA"
+// (the visible words first, so the accessible name always holds them, in every language)
+type Act = [string, Record<string, string> | null, string?];
 const ACTS: Record<string, (n: string) => Act[]> = {
-  'no date': (n) => [[t('Add date'), null, t('Add date for {name}', { name: n })]],
-  'date passed': (n) => [[t('Taken'), { outcome: 'taken' }, t('Mark {name} taken', { name: n }), t('Saved: {name} taken.', { name: n })], [t('Passed'), { outcome: 'pass' }, t('Mark {name} passed', { name: n }), t('Saved: {name} passed.', { name: n })],
-    [t('Failed'), { outcome: 'fail' }, t('Mark {name} failed', { name: n }), t('Saved: {name} failed.', { name: n })], [t('Not sure'), { outcome: 'unknown' }, t('Mark {name} as not sure', { name: n }), t('Saved: {name}, result unknown.', { name: n })]],
-  'result not out': (n) => [[t('Passed'), { outcome: 'pass' }, t('Mark {name} passed', { name: n }), t('Saved: {name} passed.', { name: n })], [t('Failed'), { outcome: 'fail' }, t('Mark {name} failed', { name: n }), t('Saved: {name} failed.', { name: n })],
-    [t('No result'), { outcome: 'unknown' }, t('Mark {name} as no result', { name: n }), t('Saved: {name}, result unknown.', { name: n })]],
-  'plan past deadline': (n) => [[t('Done'), { plan: 'done' }, t('Mark {name} done', { name: n }), t('Saved: {name} done.', { name: n })], [t('New deadline'), null, t('Set a new deadline for {name}', { name: n })]],
+  'no date': (n) => [[t('Add date'), null]],
+  'date passed': (n) => [[t('Taken'), { outcome: 'taken' }, t('Saved: {name} taken.', { name: n })], [t('Passed'), { outcome: 'pass' }, t('Saved: {name} passed.', { name: n })],
+    [t('Failed'), { outcome: 'fail' }, t('Saved: {name} failed.', { name: n })], [t('Not sure'), { outcome: 'unknown' }, t('Saved: {name}, result unknown.', { name: n })]],
+  'result not out': (n) => [[t('Passed'), { outcome: 'pass' }, t('Saved: {name} passed.', { name: n })], [t('Failed'), { outcome: 'fail' }, t('Saved: {name} failed.', { name: n })],
+    [t('No result'), { outcome: 'unknown' }, t('Saved: {name}, result unknown.', { name: n })]],
+  'plan past deadline': (n) => [[t('Done'), { plan: 'done' }, t('Saved: {name} done.', { name: n })], [t('New deadline'), null]],
 };
 
 // The open forms and what is typed in them live here, not in the board: a board that moves to the other row when the
@@ -96,8 +97,8 @@ export function SettleRow({ u, openKey, setOpen, scope = '' }: { u: any; openKey
   return (
     <>
       <DashRow id={u.id} title={u.title} sub={(WHY[u.why] || (() => u.why))(u.date)} className="settle"
-        right={acts.length > 0 && acts.map(([text, body, label, said]) => (
-          <Button key={text} variant="quiet" aria-label={label} aria-disabled={busy || undefined}
+        right={acts.length > 0 && acts.map(([text, body, said]) => (
+          <Button key={text} variant="quiet" aria-label={t('{action}: {name}', { action: text, name: u.title })} aria-disabled={busy || undefined}
             onClick={(e) => { if (body) return run(body, said!); openerRef.current = e.currentTarget; setOpen(key); }}>{text}</Button>
         ))} />
       {live && openKey === key && <SettleForm scope={scope} u={u} opener={openerRef.current} done={() => drafts.set({ settling: null, settleDate: { ...drafts.get().settleDate, [u.id]: '' } })} />}

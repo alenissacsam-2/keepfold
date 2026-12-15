@@ -31,6 +31,10 @@ function initial(): boolean {
   return open;
 }
 
+// brainmap.LEGEND, as the server sends it (lower case): worded here; any other line shows as sent
+const LEGEND_EN = 'A colour separates the topics that touch, and the names tell them apart (eight colours serve every topic, so two far apart may share one); position = similar meaning (nearby points are related, distances are approximate); volume grows slower than the page count; counts are exact in text; bright fibres = your links; faint fibres = similar meaning; warm white fibres = bridges, the closest pages of two topics.';
+const legendText = (s: string) => { const up = s.charAt(0).toUpperCase() + s.slice(1); return up === LEGEND_EN ? t('A colour separates the topics that touch, and the names tell them apart (eight colours serve every topic, so two far apart may share one); position = similar meaning (nearby points are related, distances are approximate); volume grows slower than the page count; counts are exact in text; bright fibres = your links; faint fibres = similar meaning; warm white fibres = bridges, the closest pages of two topics.') : up; };
+
 export default function Legend() {
   const [open, setOpen] = useState(initial);
   const { home } = useStore(dash);
@@ -62,7 +66,7 @@ export default function Legend() {
         <ChevronRight className="lg-chev" size={14} strokeWidth={1.75} aria-hidden="true" />{t('Legend')}
       </button>
       <div id="legend" hidden={!open}>
-        {b.legend && three && <p className="honest">{b.legend.charAt(0).toUpperCase() + b.legend.slice(1)}</p>}
+        {b.legend && three && <p className="honest">{legendText(b.legend)}</p>}
         {three && mode === 'mastery' ? (
           <>
             <ul className="lg-states">

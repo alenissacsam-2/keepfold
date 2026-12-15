@@ -313,7 +313,6 @@ IN_SCOPE = ["desktop.py", "status.py", "wizard.py", "routes/setup.py", "actions.
 FIELDS = {"label", "value", "detail", "note", "action", "tradeoff", "title", "text"}
 WRAPS = {"t", "tn", "tc"}
 SINKS = {"item", "MenuAction", "send", "notify", "_notify_mac", "_notify_linux"}  # tray, toasts
-STRICT_MAX = 20
 
 # (module, the start of the literal) -> why it is not a UI string
 ALLOW = {
@@ -323,8 +322,6 @@ ALLOW = {
     ("wizard.py", "The best answers."): "MODELS source text; wizard.models() words it",
     ("wizard.py", " GB of"): "hardware() caches the English label; hardware_label() words it",
     ("wizard.py", "memory size unknown"): "hardware() caches the English label (as above)",
-    ("actions.py", "It transcribes on this computer"): "import preview note: outside S2 "
-                                                         "(only APP_FIX there); flip in Q1",
 }
 
 
@@ -373,9 +370,7 @@ def untranslated() -> list[tuple[str, int, str]]:
 def test_no_ui_literal_is_left_in_the_in_scope_modules():
     left = untranslated()
     report = "\n".join(f"{rel}:{line}: {s[:70]!r}" for rel, line, s in left)
-    if len(ALLOW) < STRICT_MAX:
-        assert not left, f"wrap these in t/tn/tc, or allow them with a reason:\n{report}"
-    print(f"literal check in report mode ({len(left)} left):\n{report}")
+    assert not left, f"wrap these in t/tn/tc, or allow them with a reason:\n{report}"
 
 
 def test_the_literal_check_sees_a_bare_literal(tmp_path, monkeypatch):
@@ -400,3 +395,23 @@ def test_the_bug_report_stays_english_in_a_hindi_ui(vault, hindi, monkeypatch):
     with i18n.english():
         assert i18n.current() == "en"
     assert i18n.current() == "hi"  # the override ends with the block
+
+
+def test_the_hindi_backup_row_has_no_english_sentence_and_the_doctor_is_english(vault, monkeypatch):
+    """The real hi table: the Backup row's value and next step are Hindi (the commands stay literal
+    code in backticks); backup.stale(), which the CLI doctor prints, is unchanged English."""
+    import re
+
+    from keepfold import backup
+    monkeypatch.setenv("KEEPFOLD_LANG", "hi")
+    for age, encrypted in ((None, False), (None, True), (15, True)):
+        monkeypatch.setattr(backup, "age_days", lambda *a, age=age, **k: age)
+        monkeypatch.setattr(backup, "encrypted", lambda encrypted=encrypted: encrypted)
+        row = status.backup_row(vault)
+        for text in (row["value"], row["detail"]):
+            assert re.search(r"[\u0900-\u097f]", text), text  # Hindi
+            outside = re.sub(r"`[^`]*`", "", text)  # the commands stay literal code
+            assert not re.search(r"[A-Za-z]{3,}", outside), text
+        assert ("`keepfold backup" in row["detail"])
+        want = "never backed up" if age is None else "last backup 15 days ago"
+        assert backup.stale(vault)[0] == want

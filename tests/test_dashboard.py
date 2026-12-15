@@ -963,7 +963,8 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # G19: a Hindi snapshot of an empty home (the Devanagari face inlined, about 344 KB, plus the dash
 # share of the string table: `@meta` only until the Hindi drafts land). Measured 1,525,058 bytes
 # at S1, +5%; the translation slice raises it once with the table's measured size.
-HI_SNAPSHOT_CAP = 1_602_000
+# Q1: +5,186 B of dash Hindi strings (1,607,186 measured).
+HI_SNAPSHOT_CAP = 1_610_000
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

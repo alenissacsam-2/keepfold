@@ -132,7 +132,7 @@ function App({ a, d, on, priv, setOn, setPriv }: { a: Target; d: Data; on: boole
   return (
     <div className="cn-t" data-off={off ? '' : undefined} data-id={a.id}>
       <SettingsRow
-        label={a.label}
+        label={<span data-user-content>{a.label}</span>}
         value={tag ? <span key={tag} className={'cn-tag' + (moved ? ' cn-fade' : '')}><State s={tag} word={tag === 'ok' ? t('Connected') : t('Out of date')} /></span> : undefined}
         detail={<><span className="block">{sub + (a.error ? ` ${a.error}` : '')}</span>{paste && <span className="block">{a.paste}</span>}</>}
         check={{ id: `cb-${a.id}`, checked: on, disabled: off, quiet: true, onChange: (v) => setOn(v) }}
@@ -231,7 +231,7 @@ function Seen({ d }: { d: Data }) {
 function Skill({ d }: { d: Data }) {
   return (
     <RCard title={t('Claude Desktop skill')} id="connect-skill">
-      <SettingsRow label="keepfold-skill.zip" value={d.skill_zip_found ? <code>{d.skill_zip}</code> : undefined} detail={SKILL_HOW}
+      <SettingsRow label={<span data-user-content>keepfold-skill.zip</span>} value={d.skill_zip_found ? <code>{d.skill_zip}</code> : undefined} detail={SKILL_HOW}
         actions={d.skill_zip_found ? (
           <>
             <Button aria-label={t('Open folder: Claude Desktop skill')} onClick={() => post('/api/open', { what: 'skill_zip' })}>{t('Open folder')}</Button>
@@ -369,7 +369,7 @@ function Profiles({ profiles, scopes }: { profiles: Prof; scopes: string[] }) {
             <thead>
               <tr>
                 <th scope="col"><span className="visually-hidden">{t('Rule')}</span></th>
-                {scopes.map((s) => <th key={s} scope="col">{scopeName(s)}</th>)}
+                {scopes.map((s) => <th key={s} scope="col" data-user-content={s === 'all' ? undefined : ''}>{scopeName(s)}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -419,7 +419,7 @@ function Ledger({ d, seen }: { d: Data; seen: Seen[] | null }) {
                 const last = s?.calls[0];
                 return (
                   <tr key={a.id} data-id={a.id}>
-                    <th scope="row"><span className="cn-ln">{a.label}</span><span className="cn-st">{a.stale ? t('Out of date') : a.connected ? t('Connected') : t('Not connected')}</span></th>
+                    <th scope="row"><span className="cn-ln" data-user-content>{a.label}</span><span className="cn-st">{a.stale ? t('Out of date') : a.connected ? t('Connected') : t('Not connected')}</span></th>
                     {a.connected ? (
                       <>
                         <td>{!seen ? <span className="cn-sk" aria-hidden="true" /> : last ? <DateLabel ts={last.ts} words={dayMonth(last.ts)} /> : <span className="date-label">{t('Not yet')}</span>}</td>
@@ -461,7 +461,7 @@ function PasteCard({ d, seen }: { d: Data; seen: Seen[] | null }) {
     <RCard title={t('Paste this into your agent')} id="connect-paste">
       <p className="pad soft">{t('For an agent Keepfold cannot set up by file: paste this into it once, and it reads Keepfold in every chat.')}</p>
       <div className="cn-paste inset" ref={ref}>
-        <pre tabIndex={0} aria-label={t('Instructions for your agent')}>{d.instructions}</pre>
+        <pre data-user-content tabIndex={0} aria-label={t('Instructions for your agent')}>{d.instructions}</pre>
         <CopyButton label={t('Copy for your agent')} variant="primary" text={() => d.instructions} fail={COPY_FAIL} onDone={() => setSince(Date.now())} />
       </div>
       <div role="status" className="cn-watch">

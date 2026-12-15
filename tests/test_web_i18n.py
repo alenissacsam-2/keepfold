@@ -225,3 +225,34 @@ def test_keys_json_matches_the_web_source():
     """The committed keys.json is what a fresh run writes (CI has the same check as `npm run strings:check`)."""
     r = subprocess.run([NODE, str(EXTRACTOR), "--check"], capture_output=True, text=True, encoding="utf-8", timeout=120)
     assert r.returncode == 0, r.stderr
+
+
+@needs_node
+@needs_vite
+def test_no_text_literal_is_left_in_the_web_source():
+    """G19 done bar 1: `npm run strings -- --strict` exits 0 with the committed allow list, and that list
+    stays short (ids, class names and codes are not text; real text is a handful of names and samples)."""
+    r = subprocess.run([NODE, str(EXTRACTOR), "--strict"], capture_output=True, text=True, encoding="utf-8", timeout=120)
+    assert r.returncode == 0, "wrap these in t/tn/tc (or allow them with a reason):\n" + r.stdout
+    allow = json.loads((ROOT / "web" / "scripts" / "strings-allow.json").read_text(encoding="utf-8"))
+    shown = [s for k, v in allow.items() if k != "_why" for s in v if re.search(r"[A-Za-z]{3}", s) and not re.fullmatch(r"[a-z{}][\w{} .:/-]*", s)]
+    assert len(shown) < 40, shown
+
+
+@needs_node
+@needs_vite
+def test_the_literal_lint_flags_a_sentence_outside_jsx_but_not_a_wrapped_or_compared_one(tmp_path):
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "main.ts").write_text(
+        "import { t } from './i18n';\n"
+        "const a = 'A bare sentence here.';\n"  # flagged
+        "const b = t('A wrapped sentence here.');\n"
+        "if (a === 'Compared to this text.') console.log('Logged for developers.');\n"
+        "const c = `Template with ${a} inside.`;\n",  # flagged
+        encoding="utf-8")
+    none = tmp_path / "none.json"
+    none.write_text("{}", encoding="utf-8")
+    r = _strings(src, "--strict", "--allow", str(none))
+    assert r.returncode == 1
+    assert [ln.split(" prose ")[0] for ln in r.stdout.splitlines() if " prose " in ln] == ["main.ts:2:", "main.ts:5:"], r.stdout
