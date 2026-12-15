@@ -77,49 +77,65 @@ def linked(
     others (rollups, topic hubs: they link everything) are left out."""
     if not seams.allowed(index.vault.root, "read"):
         return []
-
-    def words(i: str) -> list[str]:
-        return _WORD.findall(index._notes[i]["body"].lower())
-
-    def names(i: str) -> list[tuple[str, ...]]:
-        return _names(i, index._notes[i]["title"], aliases(index._notes[i]["fields"]))
-
-    def first(text: str) -> str:
-        return (m := _WORD.search(text.lower())) and m[0]
-
     count: dict[str, list] = {}  # id -> [links, first seed]
     for s, seed in enumerate(ids):
         if seed not in index._notes:
             continue
-        w = words(seed)
-        have = set(w)  # a name's first word must be here: skips _names for most pages
-        got = [
-            {n for n, _ in _neighbours(index, seed)},
-            {
-                i
-                for i, n in index._notes.items()
-                if (
-                    i in have
-                    or first(n["title"]) in have
-                    or any(first(a) in have for a in aliases(n["fields"]))
-                )
-                and any(_holds(w, name) for name in names(i))
-            },
-            {
-                i
-                for name in names(seed)
-                for i in _says(index, name)
-                if i in index._notes and _holds(words(i), name)
-            },
-        ]
+        got = _link_kinds(index, seed)
         for i in set().union(*got):
-            if (
-                i not in ids
-                and i in index._notes
-                and (quiet or {}).get(i) != 0
-                and index._notes[i]["kind"] != "rollup"
-                and not is_hub(index._notes[i])
-            ):
+            if _countable(index, i, ids, quiet):
                 c = count.setdefault(i, [0, s])
                 c[0] += sum(i in g for g in got)
     return sorted(count, key=lambda i: (-count[i][0], -(rank or {}).get(i, 0.0), count[i][1], i))
+
+
+def _page_words(index: Index, page_id: str) -> list[str]:
+    return _WORD.findall(index._notes[page_id]["body"].lower())
+
+
+def _page_names(index: Index, page_id: str) -> list[tuple[str, ...]]:
+    page = index._notes[page_id]
+    return _names(page_id, page["title"], aliases(page["fields"]))
+
+
+def _first_word(text: str) -> str:
+    return (m := _WORD.search(text.lower())) and m[0]
+
+
+def _link_kinds(index: Index, seed: str) -> list[set[str]]:
+    """The pages linked with `seed`, one set per kind of link: an edge either way, a page whose
+    name `seed` says, and a page that says `seed`'s name."""
+    first = _first_word
+    w = _page_words(index, seed)
+    have = set(w)  # a name's first word must be here: skips _names for most pages
+    return [
+        {n for n, _ in _neighbours(index, seed)},
+        {
+            i
+            for i, n in index._notes.items()
+            if (
+                i in have
+                or first(n["title"]) in have
+                or any(first(a) in have for a in aliases(n["fields"]))
+            )
+            and any(_holds(w, name) for name in _page_names(index, i))
+        },
+        {
+            i
+            for name in _page_names(index, seed)
+            for i in _says(index, name)
+            if i in index._notes and _holds(_page_words(index, i), name)
+        },
+    ]
+
+
+def _countable(index: Index, page_id: str, ids: list[str], quiet: dict[str, float] | None) -> bool:
+    """Whether a linked page counts: not one of `ids`, a quiet one, a page the index lacks, or a
+    page built over many others (rollups, topic hubs: they link everything)."""
+    return (
+        page_id not in ids
+        and page_id in index._notes
+        and (quiet or {}).get(page_id) != 0
+        and index._notes[page_id]["kind"] != "rollup"
+        and not is_hub(index._notes[page_id])
+    )

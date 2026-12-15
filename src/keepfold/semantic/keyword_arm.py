@@ -37,17 +37,21 @@ def _phon_terms(index: Index, query: str) -> list[tuple[str, str]]:
         for s in WORD_RE.findall(translit.skeleton(w)):
             if HAN_RE.search(s):  # Han has no sound skeleton: the han columns cover it
                 continue
-            t = f"{'{names body latin}' if script else PHON_SCRIPT} : {query_words._quoted([s])[0]}"
-            variant = len(s) >= translit.VARIANT_MIN and (
-                script or not index.fts_any(" OR ".join(query_words._quoted([w])))
-            )
-            out.append(
-                (
-                    f'({t} OR latin : "{s}")' if variant and not script else f"({t})",
-                    f'"{s}"' if variant else "",
-                )
-            )
+            out.append(_phon_term(index, w, s, script))
     return list(dict.fromkeys(out))
+
+
+def _phon_term(index: Index, word: str, skeleton: str, script) -> tuple[str, str]:
+    """The (phon match, phw match) of one skeleton `skeleton` of `word`; `script` is set for a
+    word in Devanagari or Malayalam."""
+    t = f"{'{names body latin}' if script else PHON_SCRIPT} : {query_words._quoted([skeleton])[0]}"
+    variant = len(skeleton) >= translit.VARIANT_MIN and (
+        script or not index.fts_any(" OR ".join(query_words._quoted([word])))
+    )
+    return (
+        f'({t} OR latin : "{skeleton}")' if variant and not script else f"({t})",
+        f'"{skeleton}"' if variant else "",
+    )
 
 
 def _cover(index: Index, query: str, phon: bool = False) -> dict[str, float]:

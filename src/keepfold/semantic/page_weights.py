@@ -145,13 +145,20 @@ def _factors(
     if id in older:
         f["older_version"] = STALE_WEIGHT
     if (current or chat or n["kind"] == "journal") and (d := page_date(id, n["fields"], n["body"])):
-        boost, days = (CURRENT_BOOST, CURRENT_DAYS) if current else (RECENT_BOOST, RECENT_DAYS)
-        try:
-            age = max(0, (date.fromisoformat(_today()) - date.fromisoformat(d)).days)
-            f["recency"] = 1 + boost * math.exp(-age / days)
-        except ValueError:  # a malformed day (2026-13-45) gets no boost
-            pass
+        if (recency := _recency(d, current)) is not None:
+            f["recency"] = recency
     return f
+
+
+def _recency(day: str, current: bool) -> float | None:
+    """The recency factor of a page dated `day`: up to 1 + RECENT_BOOST, fading over RECENT_DAYS
+    (a `current` query: 1 + CURRENT_BOOST over CURRENT_DAYS). None for a malformed day."""
+    boost, days = (CURRENT_BOOST, CURRENT_DAYS) if current else (RECENT_BOOST, RECENT_DAYS)
+    try:
+        age = max(0, (date.fromisoformat(_today()) - date.fromisoformat(day)).days)
+        return 1 + boost * math.exp(-age / days)
+    except ValueError:  # a malformed day (2026-13-45) gets no boost
+        return None
 
 
 def _plain(index: Index, id: str, seen: dict[str, bool]) -> bool:
