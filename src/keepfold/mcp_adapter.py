@@ -27,13 +27,17 @@ def _shown(names: list[str]) -> str:
 
 
 def inject_sdk_names(cls: type) -> None:
-    """Put SDK_NAMES into the globals of `cls`'s module and each base's (the tools mixins):
-    the tools' string annotations (Context, the click's Resolve) resolve there."""
+    """Put SDK_NAMES into the globals of `cls`'s module and each base's (the tools mixins), and
+    of tools.confirm (the click's dialog): the tools' string annotations (Context, Resolve) and
+    its `Elicit(...)` call resolve there."""
     from mcp.server import mcpserver as sdk
+
+    from keepfold.tools import confirm
 
     names = {n: getattr(sdk, n) for n in SDK_NAMES}
     for c in cls.__mro__[:-1]:  # not `object`
         vars(sys.modules[c.__module__]).update(names)
+    vars(confirm).update(names)
 
 
 def add_params(tool, fn, extra: dict[str, tuple[Any, Any, str]]) -> None:

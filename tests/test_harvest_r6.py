@@ -283,8 +283,9 @@ def test_quoted_guess_gets_still_true_not_retired(root):
     from test_review_conflicts import cid
     from test_time_salience import _ring
 
-    from keepfold import mcp_server, review
+    from keepfold import review
     from keepfold.events import EventLog
+    from keepfold.tools import limits
 
     (root / ".keepfold").mkdir(exist_ok=True)
     page(root, "preferences", ["Uses Vim", "Drinks green tea"])
@@ -323,4 +324,4 @@ def test_quoted_guess_gets_still_true_not_retired(root):
     events = list(EventLog(v).iter_events())
     (card,) = review.stale(review.live_rows(v, events, today()), events, today())
     assert (card["id"], card["ids"], card["since"], card["guess"]) == (vim, [vim], ago(40), True)
-    assert review.QUOTED_DAYS == mcp_server.GUESS_DAYS
+    assert review.QUOTED_DAYS == limits.GUESS_DAYS

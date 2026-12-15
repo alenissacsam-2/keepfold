@@ -11,7 +11,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 SKILL = ("skills", "keepfold", "SKILL.md")  # a checkout only: the wheel does not ship the skill
 HOOK_TEMPLATES = ("HEAD", "NEXT", "TAGGED", "NUDGE")  # keepfold.prime_hook's output
-HINTS = ("OFFER", "MOCK_BRIEF", "ASK_FOCUS")  # mcp_server `next` text not named *_NEXT
+HINTS = ("OFFER", "MOCK_BRIEF", "ASK_FOCUS")  # tools.hints `next` text not named *_NEXT
 # mcp_tools.add: a wrong-kind or undated add, and an application whose eligibility is unknown
 ADD_HINTS = ("NO_DATE", "EXAM_HINT", "PLAN_HINT", "PROFILE_ASK")
 # The channels that reach an app (by profiles.norm name): MCP reaches every client; the Claude
@@ -36,7 +36,7 @@ def _text(v) -> str | None:
 def sources() -> list[tuple[str, str, str]]:
     """(label, channel mcp|plugin|rules, text) of every fixed agent-facing string."""
     from keepfold import mcp_server, packs, prime_hook
-    from keepfold.tools import add
+    from keepfold.tools import add, hints
 
     out = [
         ("mcp_server.INSTRUCTIONS", "mcp", mcp_server.INSTRUCTIONS),
@@ -48,9 +48,9 @@ def sources() -> list[tuple[str, str, str]]:
     ]
     out += [(f"mcp_tools.add.{k}", "mcp", getattr(add, k)) for k in ADD_HINTS]
     out += [(f"mcp_server.DESCRIPTIONS[{k}]", "mcp", v) for k, v in mcp_server.DESCRIPTIONS.items()]
-    out += [
+    out += [  # labelled mcp_server.X, where these lived, so reports compare across versions
         (f"mcp_server.{k}", "mcp", t)
-        for k, v in sorted(vars(mcp_server).items())
+        for k, v in sorted(vars(hints).items())
         if k.isupper() and (k.endswith("_NEXT") or k in HINTS) and (t := _text(v))
     ]
     if (p := REPO.joinpath(*SKILL)).is_file():

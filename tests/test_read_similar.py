@@ -5,7 +5,8 @@ import pytest
 from conftest import note
 
 from keepfold import semantic
-from keepfold.mcp_server import READ_SIMILAR, Keepfold
+from keepfold.mcp_server import Keepfold
+from keepfold.tools.limits import READ_SIMILAR
 from keepfold.vault import Vault, VaultError
 
 pytestmark = pytest.mark.usefixtures("home")

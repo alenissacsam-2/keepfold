@@ -10,7 +10,8 @@ import pytest
 from conftest import FakeEmbed, note
 
 from keepfold import people, semantic
-from keepfold.mcp_server import Keepfold, served_title
+from keepfold.mcp_server import Keepfold
+from keepfold.tools.framing import served_title
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")

@@ -1,7 +1,4 @@
-"""The tool implementations behind every MCP tool, one mixin per group (A1).
+"""The tool implementations behind every MCP tool, free of any transport.
 
-`Keepfold` inherits them. Each module still imports its shared names from `keepfold.mcp_server`,
-so that module loads first.
+One mixin per group of tools; `keepfold.tools.keepfold.Keepfold` inherits them.
 """
-
-from keepfold import mcp_server  # noqa: F401

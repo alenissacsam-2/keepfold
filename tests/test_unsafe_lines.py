@@ -407,7 +407,7 @@ def _app_sees(root) -> str:
 
 
 def test_a_command_line_an_ai_app_wrote_waits_for_keep(prefs):
-    from keepfold import mcp_server
+    from keepfold.tools import hints
 
     root = prefs
     out = _tool(
@@ -418,7 +418,7 @@ def test_a_command_line_an_ai_app_wrote_waits_for_keep(prefs):
         target="Workflow",
         text=CMD,
     )
-    assert out["changed"] and out["next"].startswith(mcp_server.HELD_NEXT), out
+    assert out["changed"] and out["next"].startswith(hints.HELD_NEXT), out
     fine = _tool(
         _app(root),
         "keepfold_patch",
@@ -427,7 +427,7 @@ def test_a_command_line_an_ai_app_wrote_waits_for_keep(prefs):
         target="Workflow",
         text="Likes builds that finish fast",
     )
-    assert fine["changed"] and mcp_server.HELD_NEXT not in fine["next"]
+    assert fine["changed"] and hints.HELD_NEXT not in fine["next"]
     v = Vault(root)
     (x,) = review.unsafe_lines(v, EventLog(v).iter_events())
     assert x["id"] == out["claim"] and x["command"] is True
@@ -453,6 +453,7 @@ def test_a_command_line_an_ai_app_wrote_waits_for_keep(prefs):
 
 def test_a_held_line_with_an_unsaid_yes_says_only_that_it_waits(prefs, monkeypatch):
     from keepfold import mcp_server
+    from keepfold.tools import hints
 
     monkeypatch.setattr(mcp_server.Keepfold, "_unsaid", lambda self, line: "no turn says it")
     out = _tool(
@@ -464,7 +465,7 @@ def test_a_held_line_with_an_unsaid_yes_says_only_that_it_waits(prefs, monkeypat
         text=CMD,
         user_confirmed=True,
     )  # R3-2: written as a guess
-    assert out["changed"] and out["next"] == mcp_server.HELD_NEXT + "say so in one line and go on."
+    assert out["changed"] and out["next"] == hints.HELD_NEXT + "say so in one line and go on."
 
 
 def test_keep_it_out_retires_a_command_line(prefs):

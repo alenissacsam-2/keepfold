@@ -1228,13 +1228,13 @@
    "returns": 1
   },
   "src/keepfold/mcp_server.py": {
-   "cognitive": 8,
+   "cognitive": 7,
    "cyclomatic": 3,
    "long_functions": 2,
    "long_module": 1,
    "positional_args": 1,
-   "private_ids": 73,
-   "returns": 4
+   "private_ids": 53,
+   "returns": 3
   },
   "src/keepfold/mem_basicmem.py": {
    "cognitive": 3,
@@ -1604,6 +1604,20 @@
    "long_functions": 2,
    "positional_args": 2,
    "private_ids": 10
+  },
+  "src/keepfold/tools/confirm.py": {
+   "private_ids": 1,
+   "returns": 1
+  },
+  "src/keepfold/tools/framing.py": {
+   "cognitive": 1,
+   "private_ids": 2
+  },
+  "src/keepfold/tools/hints.py": {
+   "private_ids": 3
+  },
+  "src/keepfold/tools/limits.py": {
+   "private_ids": 14
   },
   "src/keepfold/tools/log.py": {
    "cognitive": 6,

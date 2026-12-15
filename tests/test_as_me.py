@@ -8,7 +8,7 @@ from conftest import events, run
 from keepfold import share
 from keepfold.cli import ME_PAGES
 from keepfold.events import EventLog
-from keepfold.mcp_server import AS_ME_NEXT
+from keepfold.tools.hints import AS_ME_NEXT
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")

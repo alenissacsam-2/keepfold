@@ -358,7 +358,8 @@ def test_related_skips_pages_already_served(root, monkeypatch):
     """L10: me/ pages (their lines are the blocks above) and a page served as a block (the
     Attempt first problem) stay out of keepfold_prime's Related and Lately."""
     from keepfold.events import EventLog
-    from keepfold.mcp_server import LATELY_HEAD, Keepfold
+    from keepfold.mcp_server import Keepfold
+    from keepfold.tools.hints import LATELY_HEAD
 
     monkeypatch.setattr(semantic, "_embedder", None)  # keyword and graph hits only
     _me(root, "profile", "# Profile\n\n## Brief\n- Drills Two Sum II with two pointers.\n")

@@ -9,6 +9,7 @@ import pytest
 from conftest import run
 
 from keepfold import agent_text, fact_harvest, loops, mcp_server, packs, prime_hook
+from keepfold.tools import hints
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -426,7 +427,7 @@ def test_the_fixed_agent_texts_name_tests_and_plans():
     for text in (mcp_server.INSTRUCTIONS, mcp_server.INSTRUCTIONS_FIVE):
         assert "assessment, track" in text
     assert "a track's status done|dropped ends a plan" in mcp_server.DESCRIPTIONS["keepfold_patch"]
-    assert "never a sprint, study plan or test" in mcp_server.HARVEST_NEXT
+    assert "never a sprint, study plan or test" in hints.HARVEST_NEXT
     assert (
         "assessment (its page id; else company+assessment_kind+date)"
         in (mcp_server.DESCRIPTIONS["keepfold_log"])

@@ -11,11 +11,12 @@ from keepfold.catalog import page_slug
 from keepfold.contract import MAX_CHARS as CONTRACT_MAX
 from keepfold.events import SESSION_RE, STUDY_MODES, _check_fields, local_day
 from keepfold.index import TRUNCATED
-from keepfold.mcp_server import (
+from keepfold.prime import CONTEXT_MAX
+from keepfold.reflect import unconfirmed
+from keepfold.tools.framing import served_title
+from keepfold.tools.hints import (
     ASK_FOCUS,
-    ASK_LONG,
     ASK_NEXT,
-    ASK_TRAPS,
     HOME_UNLEARNED,
     HOME_WAITING,
     MOCK_BRIEF,
@@ -23,17 +24,18 @@ from keepfold.mcp_server import (
     MORE_NEXT,
     PAPER_EMPTY_NEXT,
     PAPER_NEXT,
-    QUIZ_MAX,
     START_NEXT,
     SWEEP_NEXT,
+)
+from keepfold.tools.limits import (
+    ASK_LONG,
+    ASK_TRAPS,
+    QUIZ_MAX,
     WATCHED_PAGES,
     WHY_MAX,
     ItemType,
     Verdict,
-    served_title,
 )
-from keepfold.prime import CONTEXT_MAX
-from keepfold.reflect import unconfirmed
 from keepfold.vault import ID_RE, VaultError, invalid, is_private
 
 LOOP_LATE_DAYS = 7  # an open loop this many days past its due is asked about on the home card

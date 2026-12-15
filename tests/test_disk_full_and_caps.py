@@ -12,7 +12,7 @@ from conftest import run
 
 from keepfold import events
 from keepfold.events import EventLog
-from keepfold.mcp_server import ERROR_NEXT
+from keepfold.tools.hints import ERROR_NEXT
 from keepfold.vault import (
     MAX_EVENT_BYTES,
     MAX_PAGE_BYTES,

@@ -65,7 +65,7 @@ def test_future_vault_refused(v):
         assert e.value.code == "vault_too_new" and "vault format 99" in str(e.value)
     assert not (v.root / "notes" / "fresh.md").exists()
     assert not (v.root / ".keepfold" / "lock").exists()
-    from keepfold.mcp_server import ERROR_NEXT  # an agent is told not to retry
+    from keepfold.tools.hints import ERROR_NEXT
 
     assert "do not retry" in ERROR_NEXT["vault_too_new"]
     assert "do not retry" in ERROR_NEXT["format_unreadable"]

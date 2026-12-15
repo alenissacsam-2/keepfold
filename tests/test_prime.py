@@ -863,7 +863,7 @@ def test_lately_lists_recent_pages_from_the_related_budget(vault, monkeypatch):
 
     from keepfold import xray
     from keepfold.events import EventLog
-    from keepfold.mcp_server import LATELY_HEAD
+    from keepfold.tools.hints import LATELY_HEAD
 
     monkeypatch.setattr(semantic, "_embedder", None)  # keyword and graph hits only
     note(vault, "notes/diary.md", "title: Secret diary\nprivate: true\n", "# Secret diary\n")
