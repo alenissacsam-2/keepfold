@@ -27,7 +27,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from keepfold import seams
+from keepfold import hot, seams
+from keepfold._lazynp import lazy_np
 from keepfold.index_cols import (  # noqa: F401  (the names other modules import from here)
     EDGE_KEYS,
     FENCE_RE,
@@ -54,6 +55,7 @@ from keepfold.vault import (
 )
 
 log = logging.getLogger(__name__)
+np: Any = lazy_np(globals())
 
 GLYPHS = GLYPH  # mcp_server imports this name
 NOTE_KINDS = ("concept", "area", "domain", "mistake", "problem", "assessment", "application",
@@ -538,9 +540,67 @@ class Index:
     def fts_top(self, match: str, limit: int) -> list[str]:
         """The ids of the best `limit` pages this view shows for the FTS5 expression `match`, by
         the weighted BM25 that `semantic` ranks with, ties in no set order."""
+        if limit > 0 and (win := self._hot_win(match, int(limit), after=True)) is not None:
+            return [i for _, i in win]
         return [i for i, _ in self._by_rowid(
             f"SELECT rowid, {BM25} AS s FROM fts WHERE fts MATCH ? ORDER BY s LIMIT {int(limit)}",
             match)]
+
+    # ---- the hot postings (keepfold.hot): exact BM25 from stored postings, else FTS5 ------------
+
+    def hot_scores(self, words: list[tuple[str, bool]], mode: str):
+        """(rowids, BM25 scores) of the pages `words` ((word, prefix), joined by "and" / "or")
+        match, from the store's hot postings: FTS5's own scores, bit for bit, as numpy arrays. None
+        when FTS5 must answer: no word of them is hot yet, a count the entries cannot give exactly,
+        or an error (logged once). Withheld pages are in the result: they count in the IDF and
+        the caller drops them after scoring."""
+        try:
+            return self._store.hot.scores(words, mode)
+        except hot.Inexact:  # a count FTS5 does not reproduce here: its own answer
+            return None
+        except Exception as e:  # noqa: BLE001  (any failure: FTS5 answers, as it always did)
+            hot.errors.append(type(e).__name__)
+            if len(hot.errors) == 1:
+                log.warning("hot postings off for a query (%s)", type(e).__name__)
+            return None
+
+    def _hot_all(self, match: str):
+        if (p := hot.parse(match)) is None or not self._ok():
+            return None
+        return self.hot_scores(p[1], p[0])
+
+    def _rowid_ids(self, rows: list[int]) -> Mapping[int, str]:
+        ids = self._store.rowid_ids()
+        return ids if all(r in ids for r in rows) else self._store.rowid_ids(fresh=True)
+
+    def _hot_win(self, match: str, limit: int, after: bool = False) -> list[tuple[int, str]] | None:
+        """`_win`'s answer for a plain AND / OR of words, from the hot postings; None: take FTS5.
+        The best `limit` by (score, id), withheld pages dropped before the cut, or (`after`) from
+        the cut like `fts_top`. A tie wider than TIE_WIDE takes FTS5's own handling."""
+        self._fresh()
+        got = self._hot_all(match)
+        if got is None:
+            return None
+        rows, sc = got
+        n, take, held = len(sc), limit + TIE_SPARE, self._withheld
+        if not n:
+            return []
+        while True:
+            if take < n:
+                cand = np.flatnonzero(sc <= np.partition(sc, take - 1)[take - 1])
+            else:
+                cand = np.arange(n)
+            if len(cand) > TIE_WIDE:
+                return None
+            rl, sl = rows[cand].tolist(), sc[cand].tolist()
+            ids = self._rowid_ids(rl)
+            ranked = sorted((s, ids[r], r) for r, s in zip(rl, sl, strict=True) if r in ids)
+            if after:
+                return [(r, i) for _, i, r in ranked[:limit] if i not in held]
+            ranked = [x for x in ranked if x[1] not in held]
+            if len(ranked) >= limit or take >= n:
+                return [(r, i) for _, i, r in ranked[:limit]]
+            take *= 4
 
     def _win(self, where: str, args: tuple, limit: int, score: str = "bm25(fts)"
              ) -> list[tuple[int, str]]:
@@ -837,6 +897,13 @@ class Index:
 
     def fts_scores(self, match: str) -> list[tuple[str, float]]:
         """(id, BM25) of the pages this view shows that `match` finds."""
+        self._fresh()
+        if (got := self._hot_all(match)) is not None:
+            rows, sc = got
+            rl = rows.tolist()
+            ids, held = self._rowid_ids(rl), self._withheld
+            return [(i, s) for r, s in zip(rl, sc.tolist(), strict=True)
+                    if (i := ids.get(r)) is not None and i not in held]
         return self._by_rowid(f"SELECT rowid, {BM25} FROM fts WHERE fts MATCH ?", match)
 
     def _by_rowid(self, sql: str, match: str) -> list[tuple[str, Any]]:
@@ -959,7 +1026,9 @@ class Index:
         where = "fts MATCH ?" + (" AND kind = ?" if kind else "")
         args = (match, kind) if kind else (match,)
         if keep is None:
-            win = self._win(where, args, limit, BM25)
+            win = self._hot_win(match, limit) if kind is None else None
+            if win is None:
+                win = self._win(where, args, limit, BM25)
         else:  # every match, by score then id (the ids from the rowid map, not the SQL)
             with self._store.lock:
                 rows = self._q(f"SELECT rowid, {BM25} FROM fts WHERE {where}{{nw}} "
