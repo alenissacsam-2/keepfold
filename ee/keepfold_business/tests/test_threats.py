@@ -194,6 +194,9 @@ def test_t2_home_canary(world, _no_real_home):
 
 MODULES_ON_THE_REQUEST_PATH = (
     "keepfold.mcp_server",
+    "keepfold.mcp_text",
+    "keepfold.mcp_resources",
+    "keepfold.mcp_web_tools",
     "keepfold.prime_hook",
     "keepfold.mcp_adapter",
     "keepfold.chats",

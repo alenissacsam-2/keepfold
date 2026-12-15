@@ -12,14 +12,14 @@ from conftest import events, note
 from mcp import Client
 from mcp.types import ElicitResult, Implementation
 
-from keepfold import mcp_server
+from keepfold import mcp_server, mcp_text
 from keepfold.mcp_adapter import add_middleware
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 
 MODERN = "2026-07-28"
-CORE = f"{mcp_server.CORE_RULES_HEAD}\n- Call me Sam."
+CORE = f"{mcp_text.CORE_RULES_HEAD}\n- Call me Sam."
 
 
 @pytest.fixture
@@ -73,9 +73,9 @@ def test_discover_not_initialize_carries_the_core(vroot):
     result's instructions hold the client's core below the unchanged INSTRUCTIONS."""
     got, seen, version = session(vroot, "claude-ai", _instructions, mode="auto")
     assert version == MODERN and "initialize" not in seen and "server/discover" in seen
-    assert got == f"{mcp_server.INSTRUCTIONS}\n\n{CORE}"
+    assert got == f"{mcp_text.INSTRUCTIONS}\n\n{CORE}"
     got, seen, _ = session(vroot, "claude-code", _instructions, mode="auto")
-    assert got == mcp_server.INSTRUCTIONS  # its prime hook gives Claude Code the core
+    assert got == mcp_text.INSTRUCTIONS  # its prime hook gives Claude Code the core
 
 
 @pytest.mark.parametrize(
@@ -90,7 +90,7 @@ def test_discover_not_initialize_carries_the_core(vroot):
 def test_per_client_tools_list(vroot, client, core):
     got, seen, version = session(vroot, client, _prime_description)
     assert version == MODERN and "initialize" not in seen and "tools/list" in seen
-    plain = mcp_server.DESCRIPTIONS["keepfold_prime"]
+    plain = mcp_text.DESCRIPTIONS["keepfold_prime"]
     assert got == (f"{plain}\n\n{CORE}" if core else plain)
 
 

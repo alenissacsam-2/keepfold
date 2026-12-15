@@ -35,19 +35,19 @@ def _text(v) -> str | None:
 
 def sources() -> list[tuple[str, str, str]]:
     """(label, channel mcp|plugin|rules, text) of every fixed agent-facing string."""
-    from keepfold import mcp_server, packs, prime_hook
+    from keepfold import mcp_text, packs, prime_hook
     from keepfold.tools import add, hints
 
     out = [
-        ("mcp_server.INSTRUCTIONS", "mcp", mcp_server.INSTRUCTIONS),
-        ("mcp_server.INSTRUCTIONS_FIVE", FIVE, mcp_server.INSTRUCTIONS_FIVE),
+        ("mcp_server.INSTRUCTIONS", "mcp", mcp_text.INSTRUCTIONS),
+        ("mcp_server.INSTRUCTIONS_FIVE", FIVE, mcp_text.INSTRUCTIONS_FIVE),
     ]
     out += [
         (f"mcp_server.FIVE_DESCRIPTIONS[{k}]", FIVE, v)
-        for k, v in mcp_server.FIVE_DESCRIPTIONS.items()
+        for k, v in mcp_text.FIVE_DESCRIPTIONS.items()
     ]
     out += [(f"mcp_tools.add.{k}", "mcp", getattr(add, k)) for k in ADD_HINTS]
-    out += [(f"mcp_server.DESCRIPTIONS[{k}]", "mcp", v) for k, v in mcp_server.DESCRIPTIONS.items()]
+    out += [(f"mcp_server.DESCRIPTIONS[{k}]", "mcp", v) for k, v in mcp_text.DESCRIPTIONS.items()]
     out += [  # labelled mcp_server.X, where these lived, so reports compare across versions
         (f"mcp_server.{k}", "mcp", t)
         for k, v in sorted(vars(hints).items())

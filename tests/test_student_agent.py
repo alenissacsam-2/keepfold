@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from conftest import run
 
-from keepfold import agent_text, fact_harvest, loops, mcp_server, packs, prime_hook
+from keepfold import agent_text, fact_harvest, loops, mcp_text, packs, prime_hook
 from keepfold.tools import hints
 from keepfold.vault import Vault
 
@@ -424,13 +424,13 @@ def test_two_open_pages_make_a_result_by_company_ask_for_the_id(root):
 
 
 def test_the_fixed_agent_texts_name_tests_and_plans():
-    for text in (mcp_server.INSTRUCTIONS, mcp_server.INSTRUCTIONS_FIVE):
+    for text in (mcp_text.INSTRUCTIONS, mcp_text.INSTRUCTIONS_FIVE):
         assert "assessment, track" in text
-    assert "a track's status done|dropped ends a plan" in mcp_server.DESCRIPTIONS["keepfold_patch"]
+    assert "a track's status done|dropped ends a plan" in mcp_text.DESCRIPTIONS["keepfold_patch"]
     assert "never a sprint, study plan or test" in hints.HARVEST_NEXT
     assert (
         "assessment (its page id; else company+assessment_kind+date)"
-        in (mcp_server.DESCRIPTIONS["keepfold_log"])
+        in (mcp_text.DESCRIPTIONS["keepfold_log"])
     )
     assert "dated tests, study plans" in packs.USE_TEXT
     assert "dated tests, study plans" in prime_hook.NEXT
@@ -449,7 +449,7 @@ def test_agent_text_lists_the_five_channel_the_modes_and_the_add_hints():
         "mcp_tools.add.EXAM_HINT",
         "mcp_tools.add.PLAN_HINT",
     } <= labels
-    assert {f"mcp_server.FIVE_DESCRIPTIONS[{k}]" for k in mcp_server.FIVE_DESCRIPTIONS} <= labels
+    assert {f"mcp_server.FIVE_DESCRIPTIONS[{k}]" for k in mcp_text.FIVE_DESCRIPTIONS} <= labels
     assert "skills/keepfold/modes/graph.md" in labels
     got = dict(agent_text.sizes({"profiles": []}, srcs))
     assert got["five"] > 0 and got["modes"] > 0

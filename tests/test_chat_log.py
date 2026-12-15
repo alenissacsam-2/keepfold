@@ -16,7 +16,7 @@ from conftest import events
 from mcp import Client
 from mcp.types import Implementation
 
-from keepfold import chat_import, chats, doctor, harvest, mcp_server
+from keepfold import chat_import, chats, doctor, harvest, mcp_text
 from keepfold.mcp_server import build_server
 from keepfold.tools import engine
 from keepfold.vault import CHAT_ARCHIVE, Vault
@@ -205,7 +205,7 @@ def test_cowork_transcripts_are_imported(root_committed):
 
 
 def test_instructions_and_skill_say_every_chat_is_logged():
-    text = mcp_server.INSTRUCTIONS
+    text = mcp_text.INSTRUCTIONS
     assert "Every chat is logged in Keepfold; say so if asked" in text
     assert "keepfold_log(kind='chat_turn'" in text and len(text) < 1600
     skill = (ROOT / "skills" / "keepfold" / "SKILL.md").read_text("utf-8")

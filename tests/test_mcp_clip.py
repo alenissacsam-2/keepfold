@@ -6,7 +6,7 @@ import pytest
 from conftest import run
 from mcp import Client
 
-from keepfold import mcp_server, share, tombstone, webfetch
+from keepfold import mcp_server, mcp_web_tools, share, tombstone, webfetch
 from keepfold.vault import Vault
 from keepfold.webfetch import Page, WebFetchError
 
@@ -112,11 +112,11 @@ def test_preview_is_wrapped_capped_and_writes_nothing(root, on, net):
     assert net.calls == [URL]
     assert out["address"] == "https://example.org/posts/learning"
     assert out["text"].startswith('<untrusted_note id="web">') and out["truncated"] is True
-    assert out["chars"] > mcp_server.CLIP_PREVIEW
+    assert out["chars"] > mcp_web_tools.CLIP_PREVIEW
     inner = (
         out["text"].removeprefix('<untrusted_note id="web">\n').removesuffix("\n</untrusted_note>")
     )
-    assert len(inner) <= mcp_server.CLIP_PREVIEW + 200  # the cap, plus what escaping adds
+    assert len(inner) <= mcp_web_tools.CLIP_PREVIEW + 200  # the cap, plus what escaping adds
     assert out["text"].count("</untrusted_note>") == 1  # the forged closing tag is escaped
     assert out["title"].startswith('<untrusted_note id="web-title">')
     assert out["title"].count("</untrusted_note>") == 1
@@ -184,7 +184,7 @@ def test_a_forgotten_site_is_not_fetched_or_shown(root, on, net):
 
 def test_twenty_calls_an_hour_then_a_plain_refusal_with_nothing_fetched(root, on, net, monkeypatch):
     clock = [1000.0]
-    monkeypatch.setattr(mcp_server, "_mono", lambda: clock[0])
+    monkeypatch.setattr(mcp_web_tools, "_mono", lambda: clock[0])
     server = mcp_server.build_server(Vault(root))
 
     async def go():

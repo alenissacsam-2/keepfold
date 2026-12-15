@@ -10,13 +10,13 @@ from conftest import note
 from mcp import Client
 from mcp.types import Implementation
 
-from keepfold import mcp_server, profiles
+from keepfold import mcp_server, mcp_text, profiles
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 
 CORE = "- Answer in short sentences.\n- Never use semicolons.\n"
-HEAD = mcp_server.CORE_RULES_HEAD
+HEAD = mcp_text.CORE_RULES_HEAD
 
 
 @pytest.fixture
@@ -39,14 +39,14 @@ def tools(root, client, **kw):
 
 
 def test_core_in_prime_description_for_desktop_and_gemini(vroot):
-    plain = mcp_server.DESCRIPTIONS["keepfold_prime"]
+    plain = mcp_text.DESCRIPTIONS["keepfold_prime"]
     for client in ("claude-ai", "gemini-cli-mcp-client"):
         got = tools(vroot, client)
         assert got["keepfold_prime"] == (
             f"{plain}\n\n{HEAD}\n- Answer in short sentences.\n- Never use semicolons."
         )
         assert "keepfold_prime(prompt=" not in got["keepfold_prime"]  # no prime line from the block
-        for name, desc in mcp_server.DESCRIPTIONS.items():  # no other tool changes
+        for name, desc in mcp_text.DESCRIPTIONS.items():  # no other tool changes
             if name != "keepfold_prime":
                 assert got[name] == desc
 
@@ -57,9 +57,7 @@ def test_not_for_reader_or_excluded(vroot, kw):
 
 
 def test_not_for_claude_code(vroot):
-    assert (
-        tools(vroot, "claude-code")["keepfold_prime"] == mcp_server.DESCRIPTIONS["keepfold_prime"]
-    )
+    assert tools(vroot, "claude-code")["keepfold_prime"] == mcp_text.DESCRIPTIONS["keepfold_prime"]
 
 
 def test_nothing_without_pinned_lines_or_private_core(vroot):
@@ -81,8 +79,8 @@ def test_cap_whole_lines(vroot):
     many = "".join(f"- Rule {i}: " + "x" * 90 + "\n" for i in range(40))
     note(vroot, "me/core.md", "id: core\n", "# Core\n\n## Core\n" + many)
     desc = tools(vroot, "claude-ai")["keepfold_prime"]
-    added = desc[len(mcp_server.DESCRIPTIONS["keepfold_prime"]) + 2 :]
-    assert added.startswith(HEAD) and len(added) <= mcp_server.CORE_RULES_MAX
+    added = desc[len(mcp_text.DESCRIPTIONS["keepfold_prime"]) + 2 :]
+    assert added.startswith(HEAD) and len(added) <= mcp_text.CORE_RULES_MAX
     assert all(ln == HEAD or ln.endswith("x" * 90) for ln in added.splitlines())
     assert len(desc) < 1500  # well under the 2,048 some clients allow
 
@@ -131,12 +129,12 @@ def test_core_in_instructions_per_client(vroot, monkeypatch):
     from keepfold import claims, review
     from keepfold.events import EventLog
 
-    plain = mcp_server.INSTRUCTIONS
+    plain = mcp_text.INSTRUCTIONS
     core = f"{HEAD}\n- Answer in short sentences.\n- Never use semicolons."
     assert instructions(vroot, "claude-ai") == f"{plain}\n\n{core}"  # its profile: every scope
     assert instructions(vroot, "claude-code") == plain  # the prime hook gives it the core
     assert instructions(vroot, "claude-ai", role="reader") == plain
-    assert instructions(vroot, "claude-ai", excluded="D:/x") == mcp_server.EXCLUDED_INSTRUCTIONS
+    assert instructions(vroot, "claude-ai", excluded="D:/x") == mcp_text.EXCLUDED_INSTRUCTIONS
 
     v = Vault(vroot)
     profiles.save(v, {"profiles": [{"match": "gemini", "scopes": ["coding"]}], "unknown": ["core"]})
@@ -199,7 +197,7 @@ def test_core_in_instructions_picks_lines_within_500(vroot):
     a, b = "- A" + "a" * 297, "- B" + "b" * 147
     note(vroot, "me/core.md", "id: core\n", f"# Core\n\n## Core\n{a}\n{b}\n- Short one.\n")
     got = instructions(vroot, "claude-ai").split("\n\n")[-1]
-    assert got == f"{HEAD}\n{a}\n- Short one." and len(got) <= mcp_server.CORE_INSTRUCTIONS_MAX
+    assert got == f"{HEAD}\n{a}\n- Short one." and len(got) <= mcp_text.CORE_INSTRUCTIONS_MAX
     assert f"{a}\n{b}\n- Short one." in tools(vroot, "claude-ai")["keepfold_prime"]
 
 
@@ -228,7 +226,7 @@ def test_core_in_five_profile_instructions(vroot):
         },
     )
     assert instructions(vroot, "claude-ai") == (
-        f"{mcp_server.INSTRUCTIONS_FIVE}\n\n{HEAD}\n"
+        f"{mcp_text.INSTRUCTIONS_FIVE}\n\n{HEAD}\n"
         "- Answer in short sentences.\n"
         "- Never use semicolons."
     )
@@ -294,6 +292,6 @@ def test_tool_annotations(vroot):
             return {t.name: t.annotations for t in (await c.list_tools()).tools}
 
     got = anyio.run(main)
-    assert {n for n, a in got.items() if a.read_only_hint} == set(mcp_server.READ_ONLY_TOOLS)
+    assert {n for n, a in got.items() if a.read_only_hint} == set(mcp_text.READ_ONLY_TOOLS)
     assert all(a.open_world_hint is False for a in got.values())
     assert got["keepfold_patch"].read_only_hint is False

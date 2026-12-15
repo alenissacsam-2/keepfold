@@ -23,7 +23,8 @@ from conftest import events
 from mcp import Client
 
 from keepfold import tools5
-from keepfold.mcp_server import DESCRIPTIONS, build_server
+from keepfold.mcp_server import build_server
+from keepfold.mcp_text import DESCRIPTIONS
 from keepfold.tools.write import FIVE
 from keepfold.vault import Vault
 

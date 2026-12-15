@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from keepfold import agent_text, mcp_server, profiles
+from keepfold import agent_text, mcp_text, profiles
 from keepfold.cli import app
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -17,7 +17,7 @@ def test_every_listed_source_still_exists():
     labels = {label for label, _, _ in srcs}
     assert all(text.strip() for _, _, text in srcs)
     assert "mcp_server.INSTRUCTIONS" in labels
-    assert {f"mcp_server.DESCRIPTIONS[{k}]" for k in mcp_server.DESCRIPTIONS} <= labels
+    assert {f"mcp_server.DESCRIPTIONS[{k}]" for k in mcp_text.DESCRIPTIONS} <= labels
     assert {f"mcp_server.{k}" for k in agent_text.HINTS} <= labels  # getattr would hide none
     assert {"mcp_server.ASK_NEXT", "mcp_server.ERROR_NEXT", "mcp_server.START_NEXT"} <= labels
     assert {f"prime_hook.{k}" for k in agent_text.HOOK_TEMPLATES} <= labels

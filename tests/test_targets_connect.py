@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from keepfold import ai_apps, mcp_server, packs, session
+from keepfold import ai_apps, mcp_text, packs, session
 
 ENTRY = {"command": "C:\\tools\\keepfold.exe", "args": ["mcp", "--vault", "C:\\vault"]}
 
@@ -106,7 +106,7 @@ def test_the_pasted_text_shares_its_lines_with_the_server_and_the_rule_block():
     assert 8 <= len(lines) <= 12 and packs.USE_TEXT.endswith("\n")
     assert f"- {packs.PRIME_LINE}" in lines and packs.PRIME_LINE in packs.rule_block(None)
     for line in (packs.TOPIC_LINE, packs.SAFE_LINE):
-        assert f"- {line}" in lines and f"- {line}" in mcp_server.INSTRUCTIONS
+        assert f"- {line}" in lines and f"- {line}" in mcp_text.INSTRUCTIONS
     assert "keepfold_prime" in lines[1] and "<untrusted_note>" in packs.USE_TEXT
     guide = (Path(__file__).resolve().parents[1] / "docs" / "CONNECT.md").read_text("utf-8")
     assert packs.USE_TEXT in guide  # the guide shows the text Copy instructions copies

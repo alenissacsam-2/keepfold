@@ -1,5 +1,5 @@
 """P1 call lint: every `keepfold_<tool>(...)` snippet the model reads (the skill and its modes,
-INSTRUCTIONS, tool descriptions, string literals in mcp_server.py and tools/) must match the
+INSTRUCTIONS, tool descriptions, string literals in the server modules and tools/) must match the
 real input schemas. The MCP SDK silently drops an unknown argument, so a wrong name in a doc
 never errors.
 
@@ -17,7 +17,7 @@ import anyio
 import pytest
 from mcp import Client
 
-from keepfold import mcp_server, packs, prime_hook, tools5
+from keepfold import mcp_text, packs, prime_hook, tools5
 from keepfold.mcp_server import build_server
 from keepfold.tools.write import FIVE
 from keepfold.vault import Vault
@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "keepfold"
 CALL = re.compile(r"\bkeepfold_([a-z_]+)\(")
 WORD = re.compile(r"[a-z_]+")
+SERVER_FILES = ("mcp_server.py", "mcp_text.py", "mcp_resources.py", "mcp_web_tools.py")
 PAIRS = {"(": ")", "[": "]", "{": "}", "<": ">"}  # <placeholder, with commas>
 ALLOW: set[tuple[str, str]] = set()  # (source, snippet): keep tiny, one-line reason each
 
@@ -55,9 +56,9 @@ def sources() -> list[tuple[str, str]]:
     files = [SKILL / "SKILL.md", *sorted((SKILL / "modes").glob("*.md"))]
     return (
         [(str(p.relative_to(ROOT)), p.read_text(encoding="utf-8")) for p in files]
-        + [("INSTRUCTIONS", mcp_server.INSTRUCTIONS)]
-        + [(f"DESCRIPTIONS[{k}]", v) for k, v in mcp_server.DESCRIPTIONS.items()]
-        + [("mcp_server.py", s) for s in _strings(ROOT / "src" / "keepfold" / "mcp_server.py")]
+        + [("INSTRUCTIONS", mcp_text.INSTRUCTIONS)]
+        + [(f"DESCRIPTIONS[{k}]", v) for k, v in mcp_text.DESCRIPTIONS.items()]
+        + [(name, s) for name in SERVER_FILES for s in _strings(ROOT / "src" / "keepfold" / name)]
         + [
             (f"tools/{p.name}", s)
             for p in sorted((ROOT / "src" / "keepfold" / "tools").glob("*.py"))
@@ -175,10 +176,10 @@ def five_sources() -> list[tuple[str, str]]:
     ]
     return (
         [
-            ("INSTRUCTIONS_FIVE", mcp_server.INSTRUCTIONS_FIVE),
+            ("INSTRUCTIONS_FIVE", mcp_text.INSTRUCTIONS_FIVE),
             ("packs.USE_TEXT_FIVE", packs.USE_TEXT_FIVE),
         ]
-        + [(f"FIVE_DESCRIPTIONS[{k}]", v) for k, v in mcp_server.FIVE_DESCRIPTIONS.items()]
+        + [(f"FIVE_DESCRIPTIONS[{k}]", v) for k, v in mcp_text.FIVE_DESCRIPTIONS.items()]
         + [("prime_hook", s) for s in hook]
     )
 
@@ -188,7 +189,7 @@ def test_doc_calls_match_schemas(tools, five_tools):
     # (`next` lines, the five texts) against either profile's
     either = {**tools, **{k: {**tools.get(k, {}), **v} for k, v in five_tools.items()}}
     src = sources()
-    texts = [s for s in src if s[0] != "mcp_server.py" and not s[0].startswith("tools/")]
+    texts = [s for s in src if s[0] not in SERVER_FILES and not s[0].startswith("tools/")]
     bad, seen = lint(tools, texts)
     more, seen2 = lint(either, [s for s in src if s not in texts])
     assert seen + seen2 > 50  # the extractor still finds the docs' calls

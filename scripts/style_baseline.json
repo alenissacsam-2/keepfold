@@ -1227,11 +1227,24 @@
    "private_ids": 4,
    "returns": 1
   },
+  "src/keepfold/mcp_resources.py": {
+   "private_ids": 2
+  },
   "src/keepfold/mcp_server.py": {
-   "cognitive": 3,
-   "cyclomatic": 2,
-   "long_functions": 2,
-   "private_ids": 22,
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "private_ids": 15
+  },
+  "src/keepfold/mcp_text.py": {
+   "cognitive": 1,
+   "private_ids": 2
+  },
+  "src/keepfold/mcp_web_tools.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "private_ids": 1,
    "returns": 1
   },
   "src/keepfold/mem_basicmem.py": {

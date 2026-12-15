@@ -9,7 +9,7 @@ import pytest
 from conftest import run
 
 from keepfold.events import EventLog
-from keepfold.mcp_server import DESCRIPTIONS
+from keepfold.mcp_text import DESCRIPTIONS
 from keepfold.render import start_card
 from keepfold.tools.hints import (
     MOCK_NEXT,
