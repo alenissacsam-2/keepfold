@@ -350,7 +350,8 @@ def test_the_palette_groups_pages_with_kind_region_and_snippet_and_says_when_not
         E("heads", HEADINGS), E("rows", ITEMS), E("eyes", EYES), E("foot", "document.querySelector('.pal-foot').textContent"),
         # the first page for "limit" matches by title; Series only by its body, so it shows a snippet without [[ ]] or markup
         E("n", "document.querySelectorAll('[cmdk-item]').length"),
-        {"op": "eval", "js": "document.querySelector('.pal-input').select(); 1"}, *type_text("converges"), E("snip_row", ITEMS),
+        {"op": "eval", "js": "document.querySelector('.pal-input').select(); 1"}, *type_text("converges", settle=False),
+        U("snip_ready", f"({ITEMS}).length === 1 && ({ITEMS})[0].includes('converges')"), E("snip_row", ITEMS),
         {"op": "eval", "js": "document.querySelector('.pal-input').select(); 1"}, *type_text("zzzz"), U("none", "!!document.querySelector('.pal-empty')"),
         E("empty", "document.querySelector('.pal-empty').textContent"), E("empty_items", "document.querySelectorAll('[cmdk-item]').length"),
         key("Escape", "Escape", 27), U("closed", "!document.querySelector('.palette')"),
