@@ -1811,6 +1811,9 @@ def best_chunks(page: np.ndarray, start: np.ndarray, sims: np.ndarray,
 # end, so 吗啡 (morphine) and 呢子 (woollen cloth) stay whole.
 ZH_QUESTION = re.compile("为什么|為什麼|为何|為何|怎么样|怎麼樣|怎么|怎麼|怎样|怎樣|如何|什么|什麼|"
                          "哪里|哪裡|哪儿|哪兒|哪个|哪個|哪些|多少|(?:吗|嗎|呢)$")
+# the zh twin of ROMAN_FRAME: the "can you tell me / I want to know" frame of a Chinese question,
+# left out of the content words of origin's paste overlap (never of search ranking)
+ZH_FRAME = re.compile("你能告诉我|你可以告诉我|能告诉我|请告诉我|告诉我|我想知道|请问|你知道")
 
 
 def _words(query: str) -> list[str]:
