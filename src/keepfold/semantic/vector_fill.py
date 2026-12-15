@@ -13,7 +13,10 @@ import threading
 import time
 import weakref
 from collections import OrderedDict
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 
 from keepfold import callgate, quarantine, seams, vecstore
 from keepfold._lazynp import lazy_np
@@ -117,6 +120,51 @@ def embed_all(
     return out
 
 
+@dataclass
+class _Pass:
+    """One `vectors` pass: its arguments, the store it opened and the in-memory copy it brings
+    up to date (`st`, `cache` and `stack` are rebound as the pass goes)."""
+
+    index: Index
+    embed: Callable
+    dim: int
+    pages: dict  # page id -> manifest (relpath, mtime_ns, size)
+    budget: float | None
+    save_every: float | None
+    progress: Callable[[int, int], None] | None
+    heads: float | None
+    only: set[str] | None
+    save: bool
+    newest: bool
+    key: object  # the `_MEM` key; None for `fill_later`'s thread, which never replaces the copy
+    out: dict | None
+    st: object = None  # the store stamp the copy was read at
+    cache: dict = field(default_factory=dict)  # id -> (manifest, full, chunk starts, vectors)
+    stack: object = None  # the copy stacked into one matrix, or None to stack it again
+    con: object = None  # the open store; None for a dry run or a store that would not open
+
+
+@dataclass
+class _Changes:
+    """What a pass has changed in its copy and not saved yet."""
+
+    gone: list[str]  # pages dropped from the copy
+    changed: set[str] = field(default_factory=set)  # pages with new rows
+    dirty: bool = False  # the copy differs from what was read; a save does not reset it
+    last_save: float = 0.0  # when the pass last saved, `time.monotonic()`
+
+
+@dataclass
+class _TailRun:
+    """The page-by-page embedding of the chunks after chunk 0."""
+
+    started: float
+    step: int  # chunks per embed call
+    total: int  # chunks to build, for `progress`; 0 when there is none
+    work: dict  # id -> its chunks, when they were counted up front
+    done: int = 0
+
+
 def vectors(
     index: Index,
     embed,
@@ -156,67 +204,80 @@ def vectors(
     if not seams.allowed(root, "read"):  # nor a save: with no pages every stored row looks gone
         return vecstore.stack({}, dim)
     model = presets.model_of(embed, dim)
-    k = vector_cache._mem_key(root, model)
-    # A pass that found nothing missing, with this Index unchanged (`Index.gen`) and no process
-    # having saved since (the stamp), would walk every page again to change nothing.
-    mem = vector_cache._MEM.get(k)
+    mem_key = vector_cache._mem_key(root, model)
     if (
         save
         and keep
         and progress is None
-        and (d := vector_cache._DONE.get(k)) is not None
+        and (cached := _cached_stack(index, root, model, mem_key)) is not None
+    ):
+        if out is not None:
+            out["missing"] = False
+        return cached
+    pages = vector_cache._pages(index)
+    st, cache, stack = vector_cache._MEM.get(mem_key, (None, {}, None))
+    p = _Pass(
+        index=index,
+        embed=embed,
+        dim=dim,
+        pages=pages,
+        budget=budget,
+        save_every=save_every,
+        progress=progress,
+        heads=heads,
+        only=only,
+        save=save,
+        newest=newest,
+        key=vector_cache._mem_key(root, model) if keep else None,
+        out=out,
+        st=st,
+        cache=dict(cache),
+        stack=stack,
+    )
+    _open_store(p, root, model)
+    try:
+        return _vectors(p)
+    finally:
+        if p.con is not None:
+            p.con.close()
+
+
+def _cached_stack(index: Index, root: Path, model: str, mem_key):
+    """The stack of the last full pass that found nothing missing, when nothing has changed
+    since: the same Index unchanged (`Index.gen`) and no process having saved (the stamp). Such
+    a pass would otherwise walk every page again to change nothing. None when it must run."""
+    mem = vector_cache._MEM.get(mem_key)
+    if (
+        (d := vector_cache._DONE.get(mem_key)) is not None
         and mem is not None
         and d[0]() is index
         and d[1] == index.gen
         and d[2]() is mem[2][3]
         and vector_cache.stamp(root, model) == mem[0]
     ):
-        if out is not None:
-            out["missing"] = False
         return mem[2]
-    pages = vector_cache._pages(index)
-    st, cache, stack = vector_cache._MEM.get(k, (None, {}, None))
-    cache = dict(cache)
-    con = None
+    return None
+
+
+def _open_store(p: _Pass, root: Path, model: str) -> None:
+    """Open the store of `model` and read it into the pass's copy. A store that cannot be read
+    leaves the pass without one (`p.con` None): it embeds what it can and saves nothing."""
     try:
-        con = vector_cache._connect(root, dim, save, index.vault, model)
-        if save and con is not None:
-            vector_cache._code_heads_once(con, index)
-        if con is None:  # a dry run with no usable store: nothing cached
-            st, cache, stack = None, {}, None
+        p.con = vector_cache._connect(root, p.dim, p.save, p.index.vault, model)
+        if p.save and p.con is not None:
+            vector_cache._code_heads_once(p.con, p.index)
+        if p.con is None:  # a dry run with no usable store: nothing cached
+            p.st, p.cache, p.stack = None, {}, None
         else:
-            st, moved = vector_cache._sync(con, dim, st, cache)
-            stack = None if moved else stack
+            p.st, moved = vector_cache._sync(p.con, p.dim, p.st, p.cache)
+            p.stack = None if moved else p.stack
     except (sqlite3.Error, OSError) as e:  # a disposable cache: embed what this call can
         log.warning("vector cache not read: %s", e)
-        if con is not None:
-            con.close()
-        con = None
-        if save and quarantine.torn(e):  # damaged past the first open: the next call starts over
-            vecstore.heal(root / presets.store_rel(presets.CACHE, model), e, index.vault)
-    try:
-        return _vectors(
-            index,
-            embed,
-            dim,
-            pages,
-            st,
-            cache,
-            stack,
-            con,
-            budget,
-            save_every,
-            progress,
-            heads,
-            only,
-            save,
-            newest,
-            vector_cache._mem_key(root, model) if keep else None,
-            out,
-        )
-    finally:
-        if con is not None:
-            con.close()
+        if p.con is not None:
+            p.con.close()
+        p.con = None
+        if p.save and quarantine.torn(e):  # damaged past the first open: the next call starts over
+            vecstore.heal(root / presets.store_rel(presets.CACHE, model), e, p.index.vault)
 
 
 def _newest(index: Index, pages: dict, i: str) -> tuple[str, int]:
@@ -230,113 +291,169 @@ def _newest(index: Index, pages: dict, i: str) -> tuple[str, int]:
     return day, mtime
 
 
-def _vectors(
-    index: Index,
-    embed,
-    dim: int,
-    pages: dict,
-    st,
-    cache: dict,
-    stack,
-    con,
-    budget,
-    save_every,
-    progress,
-    heads,
-    only,
-    save: bool,
-    newest: bool,
-    key,
-    out=None,
-):
-    save = save and con is not None
-    gone = [i for i, e in callgate.paced(cache.items()) if pages.get(i) != e[0]]  # went, changed
-    for i in gone:  # or private now
-        del cache[i]
-    dirty, changed = bool(gone), set()
-    todo = [i for i in callgate.paced(pages) if i not in cache and (only is None or i in only)]
-    if newest:  # the keys first, a rest for a running tool call every few pages (R71 B8)
-        order = {i: _newest(index, pages, i) for i in callgate.paced(todo, 4)}
+def _vectors(p: _Pass):
+    """The fill pass behind `vectors`: drop what went, embed the missing chunk 0s, then the
+    other chunks, save, and publish the stacked matrix."""
+    p.save = p.save and p.con is not None
+    gone = _drop_gone(p)
+    changes = _Changes(gone, dirty=bool(gone))
+    todo = _missing_heads(p)
+    _embed_heads(p, todo, changes)
+    pending = _pending_tails(p)
+    _embed_tails(p, changes, pending)
+    _save_and_read_back(p, changes)
+    missing = _still_missing(p, todo, pending)
+    if p.out is not None:
+        p.out["missing"] = missing
+    return _publish(p, changes, missing)
+
+
+def _drop_gone(p: _Pass) -> list[str]:
+    """Drop the cache entries of pages that went, changed or are private now; their ids."""
+    gone = [i for i, e in callgate.paced(p.cache.items()) if p.pages.get(i) != e[0]]
+    for i in gone:
+        del p.cache[i]
+    return gone
+
+
+def _missing_heads(p: _Pass) -> list[str]:
+    """The pages with no chunk 0 yet (only those in `only`, if given), newest first for a
+    `newest` pass."""
+    todo = [
+        i for i in callgate.paced(p.pages) if i not in p.cache and (p.only is None or i in p.only)
+    ]
+    if p.newest:  # the keys first, a rest for a running tool call every few pages
+        order = {i: _newest(p.index, p.pages, i) for i in callgate.paced(todo, 4)}
         todo.sort(key=order.__getitem__, reverse=True)
-    t0 = last = time.monotonic()
-    step = BATCH if heads is None else TAIL_BATCH
+    return todo
+
+
+def _due_for_save(p: _Pass, changes: _Changes) -> bool:
+    """Whether this pass saves as it goes and `save_every` seconds have gone since it last did."""
+    return (
+        p.save and p.save_every is not None and time.monotonic() - changes.last_save >= p.save_every
+    )
+
+
+def _save_now(p: _Pass, changes: _Changes) -> None:
+    """One short transaction: a stopped pass resumes from the rows saved here."""
+    vector_cache._save(p.con, p.cache, changes.changed, changes.gone)
+    changes.changed, changes.gone = set(), []
+    changes.last_save = time.monotonic()
+
+
+def _embed_heads(p: _Pass, todo: list[str], changes: _Changes) -> None:
+    """Embed chunk 0 of the pages in `todo`, in batches, within `heads` seconds."""
+    started = changes.last_save = time.monotonic()
+    step = BATCH if p.heads is None else TAIL_BATCH
     for s in range(0, len(todo), step):
-        if heads is not None and time.monotonic() - t0 >= heads:
+        if p.heads is not None and time.monotonic() - started >= p.heads:
             break
         callgate.yield_now()  # the fill thread only: rests while a tool call runs
         batch = todo[s : s + step]
-        vecs = _embed(
-            embed, [chunking._text(index._notes[i]) for i in batch]
-        )  # outside a transaction
+        texts = [chunking._text(p.index._notes[i]) for i in batch]
+        vecs = _embed(p.embed, texts)  # outside a transaction
         for i, v in zip(batch, vecs, strict=True):
-            cache[i] = (pages[i], False, np.zeros(1, np.int32), v[None])
-        changed.update(batch)
-        dirty = True
-        if newest and save and save_every is not None and time.monotonic() - last >= save_every:
-            vector_cache._save(
-                con, cache, changed, gone
-            )  # one short transaction: a stop resumes from here
-            changed, gone = set(), []
-            last = time.monotonic()
-    pending = [i for i in callgate.paced(pages) if i in cache and not cache[i][1]]
+            p.cache[i] = (p.pages[i], False, np.zeros(1, np.int32), v[None])
+        changes.changed.update(batch)
+        changes.dirty = True
+        if p.newest and _due_for_save(p, changes):
+            _save_now(p, changes)
+
+
+def _pending_tails(p: _Pass) -> list[str]:
+    """The pages whose chunks are not all built."""
+    return [i for i in callgate.paced(p.pages) if i in p.cache and not p.cache[i][1]]
+
+
+def _count_tail_work(p: _Pass, pending: list[str]) -> tuple[int, dict]:
+    """(the chunks left to build, the chunks of each page when they fit in memory), for
+    `progress`; counted up front only for the CLI build."""
+    if not p.progress:
+        return 0, {}
+    lazy, total = p.index.lazy_bodies, -sum(len(p.cache[i][2]) for i in pending)
     work = {}
-    if progress:  # counted up front only for the CLI build
-        lazy, total = index.lazy_bodies, -sum(len(cache[i][2]) for i in pending)
-        for i in pending:
-            chunks = chunking._chunks(index._notes[i])
-            total += len(chunks)
-            if not lazy:  # lazy bodies: chunked again below, not all kept
-                work[i] = chunks
-    t0 = last = time.monotonic()
-    done, step = 0, (BATCH if budget is None else TAIL_BATCH)
+    for i in pending:
+        chunks = chunking._chunks(p.index._notes[i])
+        total += len(chunks)
+        if not lazy:  # lazy bodies: chunked again later, not all kept
+            work[i] = chunks
+    return total, work
+
+
+def _embed_tails(p: _Pass, changes: _Changes, pending: list[str]) -> None:
+    """Embed the chunks after chunk 0 of the `pending` pages, within `budget` seconds."""
+    total, work = _count_tail_work(p, pending)
+    started = changes.last_save = time.monotonic()
+    run = _TailRun(started, BATCH if p.budget is None else TAIL_BATCH, total, work)
     for i in callgate.paced(pending, 8):
-        meta, _, have, vecs = cache[i]
-        built = set(have.tolist())
-        rest = [
-            c for c in work.pop(i, None) or chunking._chunks(index._notes[i]) if c[0] not in built
-        ]
-        if not rest:  # short page: chunk 0 is all of it
-            cache[i], dirty = (meta, True, have, vecs), True
-            changed.add(i)
-        while rest and (budget is None or time.monotonic() - t0 < budget):
-            callgate.yield_now()
-            part, rest = rest[:step], rest[step:]
-            have = np.concatenate([have, np.array([s for s, _ in part], np.int32)])
-            vecs = np.concatenate([vecs, _embed(embed, [t for _, t in part])])
-            cache[i], dirty, done = (meta, not rest, have, vecs), True, done + len(part)
-            changed.add(i)
-            if progress:
-                progress(done, total)
-            if save and save_every is not None and time.monotonic() - last >= save_every:
-                vector_cache._save(con, cache, changed, gone)
-                changed, gone = set(), []
-                last = time.monotonic()
-        if budget is not None and time.monotonic() - t0 >= budget:
+        _embed_page_tail(p, changes, run, i)
+        if p.budget is not None and time.monotonic() - started >= p.budget:
             break
-    if save and (changed or gone):
-        vector_cache._save(con, cache, changed, gone)
-    if save and dirty:  # read back what this call and any other process saved since
+
+
+def _embed_page_tail(p: _Pass, changes: _Changes, run: _TailRun, page_id: str) -> None:
+    """Embed a page's unbuilt chunks, a batch at a time, while the budget lasts."""
+    meta, _, have, vecs = p.cache[page_id]
+    built = set(have.tolist())
+    rest = [
+        c
+        for c in run.work.pop(page_id, None) or chunking._chunks(p.index._notes[page_id])
+        if c[0] not in built
+    ]
+    if not rest:  # short page: chunk 0 is all of it
+        p.cache[page_id], changes.dirty = (meta, True, have, vecs), True
+        changes.changed.add(page_id)
+    while rest and (p.budget is None or time.monotonic() - run.started < p.budget):
+        callgate.yield_now()
+        part, rest = rest[: run.step], rest[run.step :]
+        have = np.concatenate([have, np.array([s for s, _ in part], np.int32)])
+        vecs = np.concatenate([vecs, _embed(p.embed, [t for _, t in part])])
+        p.cache[page_id], changes.dirty, run.done = (
+            (meta, not rest, have, vecs),
+            True,
+            run.done + len(part),
+        )
+        changes.changed.add(page_id)
+        if p.progress:
+            p.progress(run.done, run.total)
+        if _due_for_save(p, changes):
+            _save_now(p, changes)
+
+
+def _save_and_read_back(p: _Pass, changes: _Changes) -> None:
+    """Save what is unsaved, then read back what this call and any other process saved."""
+    if p.save and (changes.changed or changes.gone):
+        vector_cache._save(p.con, p.cache, changes.changed, changes.gone)
+    if p.save and changes.dirty:
         try:
-            st = vector_cache._sync(con, dim, st, cache)[0]
+            p.st = vector_cache._sync(p.con, p.dim, p.st, p.cache)[0]
         except sqlite3.Error as e:
             log.warning("vector cache not read back: %s", e)
-        for i in [i for i, e in cache.items() if pages.get(i) != e[0]]:
-            del cache[i]  # another process's newer page: in the store, not in this index yet
-    missing = any(i not in cache for i in todo) or any(
-        i in cache and not cache[i][1] for i in pending
-    )
-    if out is not None:
-        out["missing"] = missing
-    if key is None:  # fill_later's thread: the searches' copy stays theirs
+        for i in [i for i, e in p.cache.items() if p.pages.get(i) != e[0]]:
+            del p.cache[i]  # another process's newer page: in the store, not in this index yet
+
+
+def _still_missing(p: _Pass, todo: list[str], pending: list[str]) -> bool:
+    """Whether a page still lacks a chunk after this pass."""
+    cache = p.cache
+    return any(i not in cache for i in todo) or any(i in cache and not cache[i][1] for i in pending)
+
+
+def _publish(p: _Pass, changes: _Changes, missing: bool):
+    """Stack the copy and make it the process's (`_MEM`); returns the stack, None for a pass
+    that must leave the searches' copy alone (`fill_later`'s thread)."""
+    if p.key is None:
         return None
-    if dirty or stack is None:
+    stack = p.stack
+    if changes.dirty or stack is None:
         stack = vector_cache._stack(
-            index.vault.root, presets.model_of(embed, dim), dim, cache, save and con
+            p.index.vault.root, presets.model_of(p.embed, p.dim), p.dim, p.cache, p.save and p.con
         )
-    if save:
-        vector_cache._MEM[key] = (st, cache, stack)
-        if only is None and not missing and progress is None:
-            vector_cache._DONE[key] = (weakref.ref(index), index.gen, weakref.ref(stack[3]))
+    if p.save:
+        vector_cache._MEM[p.key] = (p.st, p.cache, stack)
+        if p.only is None and not missing and p.progress is None:
+            vector_cache._DONE[p.key] = (weakref.ref(p.index), p.index.gen, weakref.ref(stack[3]))
     return stack
 
 
