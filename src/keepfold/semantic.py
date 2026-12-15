@@ -1997,8 +1997,17 @@ def _outside_pair(index: Index, id: str, w: str) -> bool:
             drop |= {i, j}
     rest = [_ZH_PAIR.sub(" ", t) if HAN_RE.search(t) else t for i, t in enumerate(toks)
             if i not in drop]
-    seen = (lambda ts: any(w in t for t in ts)) if HAN_RE.search(w) else (lambda ts: w in ts)
-    return not seen(toks) or seen(rest)  # held by a looser form (sound-alike): as `held` has it
+    if HAN_RE.search(w):
+        return any(w in t for t in rest)
+    # a looser spelling ("mumy") counts at 4+ letters only; a page whose other "माँ" sits in a
+    # cut title ("माँ-…", dropped above) shows no token, so it holds nothing
+    return any(t == w or (min(len(t), len(w)) >= 4 and _one_edit(t, w)) for t in rest)
+
+
+def _one_edit(a: str, b: str) -> bool:
+    """Whether `a` and `b` differ by at most one letter changed, added or dropped."""
+    i = len(os.path.commonprefix([a, b]))
+    return a[i + 1:] == b[i + 1:] or a[i + 1:] == b[i:] or a[i:] == b[i + 1:]
 
 
 def _frame(w: str) -> bool:

@@ -369,7 +369,15 @@ def test_a_chinese_kin_term_after_wo_is_a_possessed_head(vault):
 
 
 def test_a_mother_held_in_a_form_the_tokens_miss_still_answers(vault):
-    """The pair rule drops a page only when it sees the kin word, as written, inside pairs alone;
-    a page `held` finds by a looser form (a stem, a sound-alike) stays as `held` has it."""
+    """A looser spelling of the kin word (one letter off, 4+ letters) still holds it."""
     c = _padded(vault, {"a": "Meri mumy ka naam Kavita hai."})
     assert "searched" not in c.keepfold_recall("meri mummy ka naam kya hai?")  # "mumy": sound-alike
+
+
+def test_a_kin_word_heard_only_in_a_sound_alike_is_not_held(vault):
+    """"माँ" (mother) and "मन" (mind) share the sound key "man": a page with only "मन" holds the
+    mother by sound, not by word, so "my mother's name" stays weak (MemLife hi-deva q028)."""
+    c = _padded(vault, {"a": "मेरी बहन का नाम दीपा है।",
+                        "b": "नोट्स बनाने का तरीका बदलने का मन है।"})
+    out = c.keepfold_recall("मेरी माँ का नाम क्या है?")
+    assert out["hits"] and 'No page has "माँ"' in out["next"]
