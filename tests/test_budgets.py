@@ -33,7 +33,12 @@ report()
 # import ruamel (taint.config reads the pointer with it; r1-systems P2) and the prime path
 # imports fsrs; those are allowed here until P2 lands.
 HEAVY = {"mcp", "numpy", "fastembed", "onnxruntime", "typer", "tokenizers"}
-HEAVY_KEEPFOLD = {"keepfold.mcp_server", "keepfold.semantic", "keepfold.cli"}
+HEAVY_KEEPFOLD = {
+    "keepfold.mcp_server",
+    "keepfold.tools.keepfold",
+    "keepfold.semantic",
+    "keepfold.cli",
+}
 
 
 # `keepfold mcp` as the console script runs it, stopped where serve() would start stdio: what it

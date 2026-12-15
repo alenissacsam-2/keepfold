@@ -238,7 +238,7 @@ CORE_HOME_CALLERS = {
     "keepfold.forget:_applied",
     "keepfold.forget:_drop_chats",
     "keepfold.forget:_transcripts",
-    "keepfold.mcp_server:Keepfold._chat_log",
+    "keepfold.tools.engine:Engine._chat_log",
     "keepfold.tools.log:LogTools._chat_turns",
     "keepfold.tools.log:LogTools._turn_chat",
     "keepfold.tools.patch:PatchTools._user_turns",

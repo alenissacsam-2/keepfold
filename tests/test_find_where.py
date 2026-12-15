@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from conftest import note
 
-from keepfold import mcp_server, where, xray
+from keepfold import mcp_server, planner, where, xray
 from keepfold.mcp_server import Keepfold
 from keepfold.vault import Vault, VaultError
 
@@ -255,7 +255,7 @@ def test_due_concepts(vroot, monkeypatch):
         c: S(state="needs_refresh", next_due="2026-01-01", open_mistakes=[])
         for c in ("arrays-basics", "two-pointers")
     }
-    monkeypatch.setattr(mcp_server.planner, "current_states", lambda *a, **k: (states, None))
+    monkeypatch.setattr(planner, "current_states", lambda *a, **k: (states, None))
     assert set(ids(find(vroot, kind="due"))) == {"arrays-basics", "two-pointers"}
     assert ids(find(vroot, kind="due", where="aliases~pointer")) == ["two-pointers"]
     assert ids(find(vroot, kind="due", where="mistakes=[[dsa.off-by-one]]")) == ["two-pointers"]

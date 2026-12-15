@@ -16,7 +16,8 @@ import pytest
 from conftest import FakeEmbed, events, git, note, run
 
 from keepfold import logwriter, prime, prime_hook, semantic, taint, topics
-from keepfold.mcp_server import PRIME_MAX, Keepfold
+from keepfold.mcp_server import Keepfold
+from keepfold.prime import PRIME_MAX
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -697,7 +698,7 @@ def test_prime_hook_stays_light(vault):
         "out = prime_hook.run(sys.stdin.read())\n"
         "heavy = sorted(m for m in sys.modules if m.split('.')[0] in "
         "('mcp', 'numpy', 'fastembed', 'onnxruntime') or m in "
-        "('keepfold.semantic', 'keepfold.mcp_server', 'keepfold.cli'))\n"
+        "('keepfold.semantic', 'keepfold.mcp_server', 'keepfold.tools.keepfold', 'keepfold.cli'))\n"
         "print(json.dumps({'out': out, 'heavy': heavy}))\n"
     )
     r = subprocess.run(

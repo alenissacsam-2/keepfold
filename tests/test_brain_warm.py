@@ -11,11 +11,12 @@ from pathlib import Path
 import pytest
 from conftest import note
 
-from keepfold import brain_proto, mcp_server
+from keepfold import brain_proto
 from keepfold.catalog import Catalog
 from keepfold.index import Index
 from keepfold.index_store import IndexStore
 from keepfold.mcp_server import Keepfold
+from keepfold.tools import engine
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -51,7 +52,7 @@ def scans(monkeypatch, vault):
 
 
 def test_a_second_core_within_rescan_s_does_not_scan_again(vault, monkeypatch, scans):
-    monkeypatch.setattr(mcp_server, "RESCAN_S", WITHIN)
+    monkeypatch.setattr(engine, "RESCAN_S", WITHIN)
     first = Keepfold(vault)
     first.index  # noqa: B018  (a build at a time: two at once would both scan)
     second = Keepfold(vault)
@@ -72,21 +73,21 @@ def test_scans_counts_only_the_scans_of_its_own_vault(vault, scans, tmp_path):
 
 
 def test_a_second_core_scans_once_the_scan_is_older_than_rescan_s(vault, monkeypatch, scans):
-    monkeypatch.setattr(mcp_server, "RESCAN_S", WITHIN)
+    monkeypatch.setattr(engine, "RESCAN_S", WITHIN)
     first = Keepfold(vault)
     first.index  # noqa: B018
     outside = note(vault.root, "notes/outside.md", "title: Outside\n", "# Outside\n\nzebraword")
     second = Keepfold(vault)
     second.index  # noqa: B018
     assert "outside" not in second.index._notes  # an outside edit may wait RESCAN_S
-    monkeypatch.setattr(mcp_server, "RESCAN_S", 0.0)
+    monkeypatch.setattr(engine, "RESCAN_S", 0.0)
     second._refresh_index()
     assert "outside" in second.index._notes and outside.is_file()
     assert len(scans) == 2
 
 
 def test_a_page_another_client_wrote_shows_at_once(vault, monkeypatch, scans):
-    monkeypatch.setattr(mcp_server, "RESCAN_S", WITHIN)
+    monkeypatch.setattr(engine, "RESCAN_S", WITHIN)
     writer = Keepfold(vault)
     writer.index  # noqa: B018
     reader = Keepfold(vault)
@@ -98,7 +99,7 @@ def test_a_page_another_client_wrote_shows_at_once(vault, monkeypatch, scans):
 
 
 def test_a_core_settles_its_own_view_without_a_scan(vault, monkeypatch, scans):
-    monkeypatch.setattr(mcp_server, "RESCAN_S", WITHIN)
+    monkeypatch.setattr(engine, "RESCAN_S", WITHIN)
     core = Keepfold(vault)
     core.index  # noqa: B018
     calls = []
@@ -133,7 +134,7 @@ def test_the_proxy_start_imports_neither_logging_nor_importlib_metadata():
 
 def test_the_rowid_map_follows_a_write_and_a_drop_in_place(vault):
     store = IndexStore.open(vault)
-    idx = Index(vault, mcp_server.Catalog.load(vault))
+    idx = Index(vault, Catalog.load(vault))
     ids = store.rowid_ids()
     assert len(ids) == store.count(open_only=False)
     vault.create_note("note", "fresh", {"title": "Fresh"}, "# Fresh\n\nbody\n")
@@ -163,7 +164,7 @@ def test_the_hidden_words_are_read_once_and_follow_an_edit_at_once(vault, monkey
 
 
 def test_a_clients_seen_mark_is_written_once_for_all_cores_of_a_process(vault, monkeypatch):
-    monkeypatch.setattr(mcp_server, "_SEEN_AT", {})
+    monkeypatch.setattr(engine, "_SEEN_AT", {})
     first, second = Keepfold(vault), Keepfold(vault)
     writes = []
     real = Vault.write_text
@@ -178,17 +179,17 @@ def test_a_clients_seen_mark_is_written_once_for_all_cores_of_a_process(vault, m
 
 
 def test_seen_marks_stop_at_64_new_names_and_the_memory_stays_bounded(vault, monkeypatch):
-    monkeypatch.setattr(mcp_server, "_SEEN_AT", {})
+    monkeypatch.setattr(engine, "_SEEN_AT", {})
     core = Keepfold(vault)
     for i in range(80):
         core._seen(f"app number {i}")
-    folder = vault.root / mcp_server.SEEN
-    assert len(list(folder.iterdir())) == mcp_server.SEEN_NAMES
+    folder = vault.root / engine.SEEN
+    assert len(list(folder.iterdir())) == engine.SEEN_NAMES
     before = (folder / "app-number-0.txt").stat().st_mtime_ns
-    mcp_server._SEEN_AT.clear()
+    engine._SEEN_AT.clear()
     core._seen("app number 0")  # a name already there keeps updating
     assert (folder / "app-number-0.txt").stat().st_mtime_ns >= before
-    assert len(list(folder.iterdir())) == mcp_server.SEEN_NAMES
-    for i in range(mcp_server.SEEN_KEYS + 5):
+    assert len(list(folder.iterdir())) == engine.SEEN_NAMES
+    for i in range(engine.SEEN_KEYS + 5):
         core._seen(f"more {i}")
-    assert len(mcp_server._SEEN_AT) <= mcp_server.SEEN_KEYS + 1
+    assert len(engine._SEEN_AT) <= engine.SEEN_KEYS + 1

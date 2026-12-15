@@ -9,9 +9,10 @@ from pathlib import Path
 import pytest
 from conftest import note
 
-from keepfold import index_store, mcp_server
+from keepfold import index_store
 from keepfold.index_store import IndexStore
 from keepfold.mcp_server import Keepfold
+from keepfold.tools import engine
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -95,7 +96,7 @@ def test_an_outside_edit_shows_after_the_background_scan(vault, big):
 
 
 def test_an_own_write_is_visible_at_once(vault, big, monkeypatch):
-    monkeypatch.setattr(mcp_server, "RESCAN_S", 600.0)  # the thread's next scan is far off
+    monkeypatch.setattr(engine, "RESCAN_S", 600.0)  # the thread's next scan is far off
     core = Keepfold(vault)
     core.index  # noqa: B018
     assert core.index._store.scanning()

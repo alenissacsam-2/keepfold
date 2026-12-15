@@ -623,7 +623,7 @@ def compare(vault: Vault, prompt: str, a: str, b: str, index=None) -> dict:
     from keepfold import claims, profiles
     from keepfold.catalog import Catalog
     from keepfold.index import Index
-    from keepfold.mcp_server import dry_prime
+    from keepfold.tools.keepfold import dry_prime
 
     data = profiles.load(vault)
     scopes = {n: profiles.scopes_for(data, "" if n == "unknown" else n) for n in (a, b)}

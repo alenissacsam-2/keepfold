@@ -18,6 +18,7 @@ from mcp.types import Implementation
 
 from keepfold import chat_import, chats, doctor, harvest, mcp_server
 from keepfold.mcp_server import build_server
+from keepfold.tools import engine
 from keepfold.vault import CHAT_ARCHIVE, Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -280,11 +281,11 @@ def test_doctor_shows_each_client_and_its_last_call(root, home, no_claude):
 
 
 def test_the_client_mark_is_written_at_most_once_a_minute(root, monkeypatch):
-    monkeypatch.setattr(mcp_server, "SEEN_EVERY", 3600.0)
+    monkeypatch.setattr(engine, "SEEN_EVERY", 3600.0)
 
     async def body(call):
         await call("keepfold_find", {"query": "x"})
-        mark = root / mcp_server.SEEN / "claude-ai.txt"
+        mark = root / engine.SEEN / "claude-ai.txt"
         os.utime(mark, (1, 1))
         await call("keepfold_find", {"query": "y"})
         assert mark.stat().st_mtime == 1  # not rewritten inside SEEN_EVERY

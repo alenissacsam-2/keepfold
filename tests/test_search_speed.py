@@ -92,9 +92,9 @@ def test_a_query_vector_is_made_once_per_model_and_text(monkeypatch):
 
 
 def test_a_skipped_rescan_still_finds_a_page_this_process_wrote(vault, monkeypatch):
-    from keepfold import mcp_server
+    from keepfold.tools import engine
 
-    monkeypatch.setattr(mcp_server, "RESCAN_S", 60.0)
+    monkeypatch.setattr(engine, "RESCAN_S", 60.0)
     srv = Keepfold(vault)
     srv._refresh_index()
     note(vault.root, "notes/outside.md", "title: Outside\n", "# Outside\n\nzebraword")

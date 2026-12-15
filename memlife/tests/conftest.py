@@ -79,11 +79,11 @@ def _no_real_home(tmp_path_factory, monkeypatch):
 @pytest.fixture(autouse=True)
 def _no_real_embedder(monkeypatch):
     from keepfold import logwriter, mcp_server, semantic
-    from keepfold.tools import restart
+    from keepfold.tools import engine, restart
 
     monkeypatch.setattr(logwriter, "FLUSH_S", 30.0)
     monkeypatch.setattr(mcp_server, "WARM_EMBEDDER", False)
-    monkeypatch.setattr(mcp_server, "RESCAN_S", 0.0)
+    monkeypatch.setattr(engine, "RESCAN_S", 0.0)
     monkeypatch.setattr(semantic, "FILL_LATER", False)
     monkeypatch.setattr(semantic, "HOLD", False)
     monkeypatch.setattr(semantic, "QUERY_LRU", 0)

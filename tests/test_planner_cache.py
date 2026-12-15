@@ -10,10 +10,11 @@ from pathlib import Path
 
 import pytest
 
-from keepfold import events, levels, mcp_server, planner
+from keepfold import events, levels, planner
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog, local_day
 from keepfold.mcp_server import Keepfold
+from keepfold.tools import engine
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -118,7 +119,7 @@ def test_no_keep_and_events_given_never_keep(vault, monkeypatch):
 
 
 def test_refresh_index_keeps_states_until_something_is_written(vault, monkeypatch):
-    monkeypatch.setattr(mcp_server, "RESCAN_S", 3600.0)
+    monkeypatch.setattr(engine, "RESCAN_S", 3600.0)
     core = Keepfold(vault)
     core._refresh_index()
     grade(vault, "concept:two-pointers", "correct", 3)

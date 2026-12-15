@@ -75,7 +75,7 @@ def test_the_writing_app_does_not_get_its_own_note(v):
 
 
 def test_related_only_serves_it_too_a_dry_run_does_not(v):
-    from keepfold.mcp_server import dry_prime
+    from keepfold.tools.keepfold import dry_prime
 
     save(app(v, "chatgpt"))
     dry_prime(v, "claude-ai", "hello there")

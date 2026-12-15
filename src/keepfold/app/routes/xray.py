@@ -62,7 +62,7 @@ class XrayRoutes:
         """What keepfold_prime would serve one AI app for a prompt (mcp_server.dry_prime), shown
         as an X-ray call: titles only. Nothing is written or logged, the prompt included."""
         from keepfold import xray
-        from keepfold.mcp_server import dry_prime
+        from keepfold.tools.keepfold import dry_prime
 
         client, prompt = body.get("client"), body.get("prompt")
         if not isinstance(client, str) or len(client) > 100:

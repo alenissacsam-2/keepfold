@@ -6,7 +6,7 @@ import time
 import pytest
 from conftest import events, run
 
-from keepfold import mcp_server
+from keepfold.catalog import Catalog
 from keepfold.tools import restart
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -48,7 +48,7 @@ def test_import_error_after_a_change_is_restart_needed(root, monkeypatch):
         raise ImportError("cannot import name 'PRIVATE_BROWSE_DIR' from 'keepfold.vault'")
 
     async def body(call):
-        monkeypatch.setattr(mcp_server.Catalog, "load", broken)
+        monkeypatch.setattr(Catalog, "load", broken)
         monkeypatch.setattr(restart, "CODE_MTIME", 10.0)
         # the cached scan still says unchanged; the error path rescans and sees the update
         monkeypatch.setattr(restart, "_scan", [time.monotonic(), 0.0])

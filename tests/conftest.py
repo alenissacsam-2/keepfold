@@ -512,11 +512,11 @@ def _no_real_embedder(monkeypatch):
     every query is embedded again (no QUERY_LRU), and every tool call rescans the vault (tests
     write pages directly, not through Keepfold)."""
     from keepfold import graph, mcp_server, semantic
-    from keepfold.tools import restart
+    from keepfold.tools import engine, restart
 
     monkeypatch.setattr(graph, "FILL_LATER", False)  # R60: name keys fill inline, on no thread
     monkeypatch.setattr(mcp_server, "WARM_EMBEDDER", False)
-    monkeypatch.setattr(mcp_server, "RESCAN_S", 0.0)
+    monkeypatch.setattr(engine, "RESCAN_S", 0.0)
     monkeypatch.setattr(semantic, "FILL_LATER", False)
     monkeypatch.setattr(semantic, "HOLD", False)
     monkeypatch.setattr(semantic, "QUERY_LRU", 0)  # tests count the texts each call embeds

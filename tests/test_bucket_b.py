@@ -11,8 +11,8 @@ from typer.testing import CliRunner
 from keepfold import session as session_mod
 from keepfold.cli import app
 from keepfold.events import EventLog, _check_fields
-from keepfold.mcp_server import _norm_answer
 from keepfold.planner import is_ready
+from keepfold.tools.engine import _norm_answer
 from keepfold.vault import Vault, VaultError
 
 pytestmark = pytest.mark.usefixtures("home")
